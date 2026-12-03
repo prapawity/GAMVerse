@@ -22,7 +22,6 @@ const SLOT_CLASSES: Readonly<Record<ThemeSlot, readonly string[]>> = {
   desk: ["surface"], chair: ["seat"], bed: ["floor"], storage: ["floor", "shelf"], lamp: ["floor"], rug: ["floor"], plant: ["floor"], decor: ["small"],
 };
 
-const wall = (needle: string) => (ROOM_PROP_CATALOG as readonly RoomPropDefinition[]).filter(item => item.asset.includes(needle)).map(item => item.asset);
 
 const COZY = /Cozy Home Interiors/, OFFICE = /Pixel Modern Office/, SUSHI = /Sushi Restaurant/, KAYKIT = /KayKit Forest Nature/, MINI_FOREST = /^Forest$/, KENNEY_NATURE = /Kenney Nature Kit/,
   DUNGEON = /^Dungeon$/, PIRATE = /^Pirate Kit$/, FACTORY = /^Factory$/, INDUSTRIAL = /^Industrial$/, FOOD = /^Food$/, QUATERNIUS = /Quaternius Stylized Nature/, PARK = /City Park and Playground/, SUBURBAN = /Outdoor · Landscaping/;
@@ -100,11 +99,3 @@ export function applyTeamTheme(placements: readonly StarterPlacement[], teamNumb
   });
 }
 
-/** Accent-wall assets that belong to a team's theme (empty when the theme has none). */
-export function teamThemeWallAssets(teamNumber: number): readonly string[] {
-  const id = teamThemeFor(teamNumber).id;
-  if (id === "cozy-home") return wall("cozy-home-interiors-wall-straight").concat(wall("cozy-home-interiors-wall-window"));
-  if (id === "modern-office") return wall("pixel-modern-office-wall-bay").concat(wall("pixel-modern-office-glass-partition"));
-  if (id === "sushi") return wall("quaternius-sushi-wall");
-  return [];
-}

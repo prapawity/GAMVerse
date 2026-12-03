@@ -6,9 +6,8 @@ const PATTERN_SIZE_M = 2;
 const PATTERN_MIN_SIZE_PX = 12;
 const SEAM_WIDTH_PX = 0.7;
 const WOOD_ROWS_COUNT = 4;
-const GRASS_TUFT_WIDTH_RATIO = 0.06;
-const GRASS_TUFT_HEIGHT_RATIO = 0.04;
-const GRASS_TUFT_POSITIONS = [[0.18, 0.22], [0.7, 0.65], [0.38, 0.83]] as const;
+const DECK_RIVET_INSET_RATIO = 0.08;
+const DECK_RIVET_SIZE_RATIO = 0.035;
 const CARPET_STRIPE_WIDTH_RATIO = 0.25;
 const TILE_ACCENT_INSET_RATIO = 0.08;
 const WOOD_EVEN_JOINT_RATIO = 0.25;
@@ -43,17 +42,14 @@ function drawTile(ctx: CanvasRenderingContext2D, sizePx: number, style: Map2dSur
   ctx.stroke();
 }
 
-function drawGrass(ctx: CanvasRenderingContext2D, sizePx: number, style: Map2dSurfaceStyle): void {
+/** Ship deck plating: one plate per tile with a seam and four rivets. */
+function drawDeck(ctx: CanvasRenderingContext2D, sizePx: number, style: Map2dSurfaceStyle): void {
   ctx.strokeStyle = style.seam;
-  ctx.beginPath();
-  for (const [xRatio, yRatio] of GRASS_TUFT_POSITIONS) {
-    const x = xRatio * sizePx;
-    const y = yRatio * sizePx;
-    ctx.moveTo(x - sizePx * GRASS_TUFT_WIDTH_RATIO, y);
-    ctx.lineTo(x, y + sizePx * GRASS_TUFT_HEIGHT_RATIO);
-    ctx.lineTo(x + sizePx * GRASS_TUFT_WIDTH_RATIO, y);
-  }
-  ctx.stroke();
+  ctx.strokeRect(0, 0, sizePx, sizePx);
+  ctx.fillStyle = style.accent;
+  const insetPx = sizePx * DECK_RIVET_INSET_RATIO;
+  const rivetPx = Math.max(1, sizePx * DECK_RIVET_SIZE_RATIO);
+  for (const x of [insetPx, sizePx - insetPx - rivetPx]) for (const y of [insetPx, sizePx - insetPx - rivetPx]) ctx.fillRect(x, y, rivetPx, rivetPx);
 }
 
 function drawCarpet(ctx: CanvasRenderingContext2D, sizePx: number, style: Map2dSurfaceStyle): void {
@@ -63,7 +59,7 @@ function drawCarpet(ctx: CanvasRenderingContext2D, sizePx: number, style: Map2dS
   ctx.fillRect(sizePx / 2, sizePx / 2, sizePx / 2, stripePx);
 }
 
-const PATTERN_DRAWERS = { wood: drawWood, tile: drawTile, grass: drawGrass, carpet: drawCarpet };
+const PATTERN_DRAWERS = { wood: drawWood, tile: drawTile, deck: drawDeck, carpet: drawCarpet };
 
 /** Patterns live only for one static bitmap rebuild, independent of the render loop. */
 export class Map2dSurfaces {

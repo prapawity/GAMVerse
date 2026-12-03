@@ -1,0 +1,588 @@
+[
+  {
+    "id": "desk-wood-monitor",
+    "source": "desk.png",
+    "assets": [
+      "kit:desk",
+      "desk"
+    ],
+    "prompt": "wooden office desk with a monitor and keyboard",
+    "heightM": 1.3
+  },
+  {
+    "id": "chair-office-orange",
+    "source": "chair.png",
+    "assets": [
+      "kit:chairdesk"
+    ],
+    "prompt": "office chair",
+    "heightM": 0.95
+  },
+  {
+    "id": "tree-leafy",
+    "source": "tree.png",
+    "assets": [
+      "nature-kenney-nature-kit-tree-blocks",
+      "nature-kenney-nature-kit-tree-blocks-dark",
+      "nature-kenney-nature-kit-tree-default",
+      "nature-kenney-nature-kit-tree-default-dark",
+      "nature-kenney-nature-kit-tree-detailed",
+      "nature-kenney-nature-kit-tree-detailed-dark",
+      "nature-kenney-nature-kit-tree-fat",
+      "nature-kenney-nature-kit-tree-oak",
+      "nature-kenney-nature-kit-tree-oak-dark",
+      "nature-kenney-nature-kit-tree-plateau",
+      "nature-kenney-nature-kit-tree-plateau-dark",
+      "nature-kenney-nature-kit-tree-simple",
+      "nature-kenney-nature-kit-tree-simple-dark",
+      "nature-kenney-nature-kit-tree-small",
+      "nature-kenney-nature-kit-tree-small-dark",
+      "nature-kenney-nature-kit-tree-fat-darkh"
+    ],
+    "animation": "sway",
+    "prompt": "broad leafy tree growing out of a round brushed-steel hydroponic planter pod with a thin glowing cyan rim, spaceship garden",
+    "heightM": 3.6
+  },
+  {
+    "id": "plant-monstera",
+    "source": "plant.png",
+    "assets": [
+      "kit:pottedplant"
+    ],
+    "prompt": "potted monstera plant",
+    "heightM": 0.95
+  },
+  {
+    "id": "bookcase-low",
+    "source": "bookcase-low.png",
+    "assets": [
+      "kit:bookcaseopenlow"
+    ],
+    "prompt": "low open wooden bookcase, two shelves with colourful books and a small plant",
+    "heightM": 1.0
+  },
+  {
+    "id": "books-stack",
+    "source": "books-stack.png",
+    "assets": [
+      "kit:books"
+    ],
+    "prompt": "small stack of three hardcover books",
+    "heightM": 0.22
+  },
+  {
+    "id": "chair-wood",
+    "source": "chair-wood.png",
+    "assets": [
+      "kit:chair"
+    ],
+    "prompt": "simple wooden dining chair seen from the front",
+    "heightM": 0.95
+  },
+  {
+    "id": "plant-small-fern",
+    "source": "plant-small-fern.png",
+    "assets": [
+      "kit:plantsmall1",
+      "kit:plantsmall3"
+    ],
+    "prompt": "small fern in a round white ceramic pot",
+    "heightM": 0.5
+  },
+  {
+    "id": "plant-small-succulent",
+    "source": "plant-small-succulent.png",
+    "assets": [
+      "kit:plantsmall2"
+    ],
+    "prompt": "small leafy plant in a square grey pot",
+    "heightM": 0.5
+  },
+  {
+    "id": "lamp-table",
+    "source": "lamp-table.png",
+    "assets": [
+      "kit:lampsquaretable"
+    ],
+    "prompt": "small square table lamp with warm glowing shade",
+    "heightM": 0.5
+  },
+  {
+    "id": "side-table-drawers",
+    "source": "side-table-drawers.png",
+    "assets": [
+      "kit:sidetabledrawers"
+    ],
+    "prompt": "small wooden bedside table with two drawers",
+    "heightM": 0.7
+  },
+  {
+    "id": "lamp-floor",
+    "source": "lamp-floor.png",
+    "assets": [
+      "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7"
+    ],
+    "prompt": "tall modern floor lamp with warm glowing round shade",
+    "heightM": 1.7
+  },
+  {
+    "id": "kitchen-cabinet",
+    "source": "kitchen-cabinet.png",
+    "assets": [
+      "kit:kitchencabinet"
+    ],
+    "prompt": "kitchen base cabinet with light countertop and two doors",
+    "heightM": 1.1
+  },
+  {
+    "id": "kitchen-fridge",
+    "source": "kitchen-fridge.png",
+    "assets": [
+      "kit:kitchenfridge"
+    ],
+    "prompt": "tall white two-door kitchen fridge",
+    "heightM": 1.9
+  },
+  {
+    "id": "keyboard",
+    "source": "keyboard.png",
+    "assets": [
+      "kit:computerkeyboard"
+    ],
+    "prompt": "computer keyboard and mouse",
+    "heightM": 0.12
+  },
+  {
+    "id": "kitchen-sink",
+    "source": "kitchen-sink.png",
+    "assets": [
+      "kit:kitchensink"
+    ],
+    "prompt": "kitchen counter with steel sink and tap",
+    "heightM": 1.1,
+    "facing": "fixed"
+  },
+  {
+    "id": "washer",
+    "source": "washer.png",
+    "assets": [
+      "kit:washer"
+    ],
+    "prompt": "front-loading white washing machine with round glass door",
+    "heightM": 1.05,
+    "facing": "fixed"
+  },
+  {
+    "id": "kitchen-stove",
+    "source": "kitchen-stove.png",
+    "assets": [
+      "kit:kitchenstove"
+    ],
+    "prompt": "kitchen stove with four burners and an oven door",
+    "heightM": 1.1,
+    "facing": "fixed"
+  },
+  {
+    "id": "desk-l-shaped",
+    "source": "desk-l-shaped.png",
+    "assets": [
+      "external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc"
+    ],
+    "prompt": "modern L-shaped office desk, light wood top, white legs, with a monitor whose screen is dark blue with a simple desktop",
+    "heightM": 1.4
+  },
+  {
+    "id": "bed-single",
+    "source": "bed-single.png",
+    "assets": [
+      "kit:bedsingle",
+      "external-cozy-home-interiors-cozy-home-interiors-single-bed-7cf46abc"
+    ],
+    "prompt": "single bed with blue blanket and white pillow",
+    "heightM": 1.3
+  },
+  {
+    "id": "sofa-three",
+    "source": "sofa-three.png",
+    "assets": [
+      "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9",
+      "kit:loungesofa"
+    ],
+    "prompt": "cozy three-seat fabric sofa in teal with cushions",
+    "heightM": 1.1
+  },
+  {
+    "id": "bookshelf-binders",
+    "source": "bookshelf-binders.png",
+    "assets": [
+      "external-pixel-modern-office-pixel-modern-office-bookshelf-binders-33ed7a74",
+      "external-cozy-home-interiors-cozy-home-interiors-bookcase-ca34c275"
+    ],
+    "prompt": "tall office bookshelf filled with coloured binders",
+    "heightM": 1.9
+  },
+  {
+    "id": "table-meeting",
+    "source": "table-meeting.png",
+    "assets": [
+      "table",
+      "quaternius-sushi-table"
+    ],
+    "prompt": "rectangular light wood meeting table",
+    "heightM": 1.0
+  },
+  {
+    "id": "monitor",
+    "source": "monitor.png",
+    "assets": [
+      "external-pixel-modern-office-pixel-modern-office-monitor-arm-54a8d67b",
+      "external-cozy-home-interiors-cozy-home-interiors-computer-monitor-3e762133",
+      "computerScreen"
+    ],
+    "prompt": "computer monitor on a stand, the screen is solid cyan #00FFFF",
+    "animation": "screen",
+    "heightM": 0.5,
+    "facing": "fixed"
+  },
+  {
+    "id": "tv-cabinet",
+    "source": "tv-cabinet.png",
+    "assets": [
+      "kit:cabinettelevision"
+    ],
+    "prompt": "low TV cabinet with a flat TV on top, the TV screen is solid cyan #00FFFF",
+    "animation": "screen",
+    "heightM": 1.3,
+    "facing": "fixed"
+  },
+  {
+    "id": "tv-modern",
+    "source": "tv-modern.png",
+    "assets": [
+      "kit:televisionmodern"
+    ],
+    "prompt": "modern flat TV on a slim stand, the screen is solid cyan #00FFFF",
+    "animation": "screen",
+    "heightM": 1.2,
+    "facing": "fixed"
+  },
+  {
+    "id": "table-coffee",
+    "source": "table-coffee.png",
+    "assets": [
+      "kit:tablecoffee"
+    ],
+    "prompt": "low wooden coffee table",
+    "heightM": 0.6
+  },
+  {
+    "id": "cup-coffee",
+    "source": "cup-coffee.png",
+    "assets": [
+      "kit-food-kit-cup-coffee"
+    ],
+    "prompt": "white coffee cup with hot coffee on a saucer",
+    "animation": "steam",
+    "heightM": 0.12
+  },
+  {
+    "id": "mug-notebook",
+    "source": "mug-notebook.png",
+    "assets": [
+      "external-pixel-modern-office-pixel-modern-office-mug-and-notebook-7ac38bf9"
+    ],
+    "prompt": "coffee mug next to an open notebook",
+    "heightM": 0.18
+  },
+  {
+    "id": "coffee-machine",
+    "source": "coffee-machine.png",
+    "assets": [
+      "kit:kitchencoffeemachine"
+    ],
+    "prompt": "kitchen espresso coffee machine with a cup",
+    "animation": "steam",
+    "heightM": 0.45,
+    "facing": "fixed"
+  },
+  {
+    "id": "laptop",
+    "source": "laptop.png",
+    "assets": [
+      "kit:laptop"
+    ],
+    "prompt": "open laptop, the screen is dark blue with a simple desktop",
+    "heightM": 0.28,
+    "facing": "fixed"
+  },
+  {
+    "id": "plant-large",
+    "source": "plant-large.png",
+    "assets": [
+      "external-cozy-home-interiors-cozy-home-interiors-plant-large-f54433e5",
+      "quaternius-sushi-plant-2",
+      "external-pixel-modern-office-pixel-modern-office-potted-monstera-ccc70f97"
+    ],
+    "prompt": "large leafy indoor plant in a tall woven basket pot",
+    "heightM": 1.4
+  },
+  {
+    "id": "toilet",
+    "source": "toilet.png",
+    "assets": [
+      "kit:toilet"
+    ],
+    "prompt": "white toilet",
+    "heightM": 0.85
+  },
+  {
+    "id": "bathroom-sink",
+    "source": "bathroom-sink.png",
+    "assets": [
+      "kit:bathroomsink"
+    ],
+    "prompt": "white bathroom sink on a pedestal with tap",
+    "heightM": 1.0
+  },
+  {
+    "id": "bathroom-mirror",
+    "source": "bathroom-mirror.png",
+    "assets": [
+      "kit:bathroommirror"
+    ],
+    "prompt": "rectangular bathroom wall mirror with light frame",
+    "heightM": 0.8,
+    "facing": "fixed"
+  },
+  {
+    "id": "bathtub",
+    "source": "bathtub.png",
+    "assets": [
+      "kit:bathtub"
+    ],
+    "prompt": "white bathtub",
+    "heightM": 0.85
+  },
+  {
+    "id": "shower",
+    "source": "shower.png",
+    "assets": [
+      "kit:shower"
+    ],
+    "prompt": "glass shower cabin with chrome shower head",
+    "heightM": 2.1
+  },
+  {
+    "id": "water-cooler",
+    "source": "water-cooler.png",
+    "assets": [
+      "external-pixel-modern-office-pixel-modern-office-water-cooler-33f143d4"
+    ],
+    "prompt": "office water cooler with blue water bottle",
+    "heightM": 1.3
+  },
+  {
+    "id": "bench-cushion",
+    "source": "bench-cushion.png",
+    "assets": [
+      "kit:benchcushionlow",
+      "kit:bench"
+    ],
+    "prompt": "wooden bench with soft cushions",
+    "heightM": 0.7
+  },
+  {
+    "id": "trash-can",
+    "source": "trash-can.png",
+    "assets": [
+      "kit:trashcan"
+    ],
+    "prompt": "small grey office trash can",
+    "heightM": 0.45
+  },
+  {
+    "id": "bin-park",
+    "source": "bin-park.png",
+    "assets": [
+      "external-city-park-and-playground-33675"
+    ],
+    "prompt": "wooden park litter bin",
+    "heightM": 0.9
+  },
+  {
+    "id": "cake",
+    "source": "cake.png",
+    "assets": [
+      "kit-food-kit-cake",
+      "kit-food-kit-cupcake"
+    ],
+    "prompt": "small round birthday cake with candles",
+    "heightM": 0.22
+  },
+  {
+    "id": "street-light",
+    "source": "street-light.png",
+    "assets": [
+      "kenney-city-kit-roads-light-curved",
+      "external-city-park-and-playground-33677"
+    ],
+    "prompt": "tall modern street light, curved pole",
+    "heightM": 4.5
+  },
+  {
+    "id": "podium",
+    "source": "podium.png",
+    "assets": [
+      "office-townhall-podium"
+    ],
+    "prompt": "wooden speaker podium with a small microphone",
+    "heightM": 1.2
+  },
+  {
+    "id": "board-games",
+    "source": "board-games.png",
+    "assets": [
+      "external-cozy-home-interiors-cozy-home-interiors-board-game-stack-a92b9283"
+    ],
+    "prompt": "stack of colourful board game boxes",
+    "heightM": 0.3
+  },
+  {
+    "id": "planter",
+    "source": "planter.png",
+    "assets": [
+      "kenney-city-kit-suburban-planter"
+    ],
+    "prompt": "rectangular brushed steel hydroponic planter box with leafy greens and a glowing cyan grow-light strip",
+    "heightM": 0.9,
+    "facing": "fixed"
+  },
+  {
+    "id": "bush",
+    "source": "bush.png",
+    "assets": [
+      "nature-kaykit-forest-nature-bush-2-b-color1",
+      "nature-kaykit-forest-nature-bush-1-b-color1"
+    ],
+    "prompt": "round green shrub in a low round steel hydroponic planter pod with a cyan rim",
+    "heightM": 0.9
+  },
+  {
+    "id": "flower-bed",
+    "source": "flower-bed.png",
+    "assets": [
+      "external-city-park-and-playground-33682"
+    ],
+    "prompt": "round hydroponic flower tray with colourful flowers and a brushed steel rim with small cyan lights",
+    "heightM": 0.6
+  },
+  {
+    "id": "wall-picture",
+    "source": "wall-picture.png",
+    "assets": [
+      "office-wall-picture"
+    ],
+    "prompt": "framed landscape painting",
+    "heightM": 0.6,
+    "facing": "fixed"
+  },
+  {
+    "id": "clay-pot",
+    "source": "clay-pot.png",
+    "assets": [
+      "kit-mini-dungeon-pot"
+    ],
+    "prompt": "terracotta clay pot",
+    "heightM": 0.45
+  },
+  {
+    "id": "barrel",
+    "source": "barrel.png",
+    "assets": [
+      "quaternius-pirate-barrel"
+    ],
+    "prompt": "wooden barrel with metal bands",
+    "heightM": 0.9
+  },
+  {
+    "id": "desk-chair-cozy",
+    "source": "desk-chair-cozy.png",
+    "assets": [
+      "external-cozy-home-interiors-cozy-home-interiors-desk-chair-03b83468"
+    ],
+    "prompt": "cozy office desk chair with fabric seat",
+    "heightM": 1.0
+  },
+  {
+    "id": "tree-autumn",
+    "source": "tree-autumn.png",
+    "assets": [
+      "nature-kenney-nature-kit-tree-tall-fall",
+      "nature-kenney-nature-kit-tree-blocks-fall",
+      "nature-kenney-nature-kit-tree-simple-fall",
+      "nature-kenney-nature-kit-tree-plateau-fall",
+      "nature-kenney-nature-kit-tree-small-fall",
+      "nature-kenney-nature-kit-tree-cone-fall",
+      "nature-kenney-nature-kit-tree-thin-fall"
+    ],
+    "prompt": "broad tree with orange and red leaves growing out of a hexagonal brushed-steel hydroponic planter with a glowing cyan rim, spaceship garden",
+    "animation": "sway",
+    "heightM": 3.6
+  },
+  {
+    "id": "tree-tall-green",
+    "source": "tree-tall-green.png",
+    "assets": [
+      "nature-kenney-nature-kit-tree-tall",
+      "nature-kenney-nature-kit-tree-thin-dark",
+      "nature-kenney-nature-kit-tree-tall-dark",
+      "nature-kenney-nature-kit-tree-thin",
+      "external-city-park-and-playground-33684"
+    ],
+    "prompt": "tall slender green tree growing inside a tall clear glass hydroponic tube planter on a steel base, spaceship garden",
+    "animation": "sway",
+    "heightM": 4.2
+  },
+  {
+    "id": "tree-pine-tall",
+    "source": "tree-pine-tall.png",
+    "assets": [
+      "nature-kenney-nature-kit-tree-cone-dark",
+      "nature-kenney-nature-kit-tree-pinetalla-detailed",
+      "nature-kenney-nature-kit-tree-pinetallb-detailed",
+      "nature-kenney-nature-kit-tree-pinetalld-detailed",
+      "nature-kenney-nature-kit-tree-pinetallc-detailed",
+      "nature-kenney-nature-kit-tree-pinedefaulta",
+      "nature-kenney-nature-kit-tree-pinedefaultb",
+      "nature-kenney-nature-kit-tree-pinetallc",
+      "nature-kenney-nature-kit-tree-cone",
+      "nature-kenney-nature-kit-tree-pinetalld",
+      "nature-kenney-nature-kit-tree-pinetallb",
+      "nature-kenney-nature-kit-tree-pinetalla",
+      "external-city-park-and-playground-33683"
+    ],
+    "prompt": "tall dark green conifer growing out of a tall cylindrical steel hydroponic planter with a cyan grow-light band",
+    "animation": "sway",
+    "heightM": 4.5
+  },
+  {
+    "id": "tree-pine-small",
+    "source": "tree-pine-small.png",
+    "assets": [
+      "nature-kenney-nature-kit-tree-pineroundf",
+      "nature-kenney-nature-kit-tree-pinesmalld",
+      "nature-kenney-nature-kit-tree-pinesmallb",
+      "nature-kenney-nature-kit-tree-pinegrounda",
+      "nature-kenney-nature-kit-tree-pineroundd",
+      "nature-kenney-nature-kit-tree-pineroundb",
+      "nature-kenney-nature-kit-tree-pineroundc",
+      "nature-kenney-nature-kit-tree-pinegroundb",
+      "nature-kenney-nature-kit-tree-pinerounde",
+      "nature-kenney-nature-kit-tree-pinesmalla",
+      "nature-kenney-nature-kit-tree-pinesmallc"
+    ],
+    "prompt": "small round conifer shrub in a compact steel hydroponic planter pod with a cyan rim",
+    "animation": "sway",
+    "heightM": 2.6
+  }
+]

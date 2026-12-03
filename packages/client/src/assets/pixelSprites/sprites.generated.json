@@ -1,0 +1,1793 @@
+{
+  "kit:desk": {
+    "file": "/assets/voxel/desk-wood-monitor/r0.png",
+    "widthPx": 47,
+    "heightPx": 47,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r0.png",
+        "widthPx": 47,
+        "heightPx": 47,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r1.png",
+        "widthPx": 24,
+        "heightPx": 55,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r2.png",
+        "widthPx": 47,
+        "heightPx": 45,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r3.png",
+        "widthPx": 24,
+        "heightPx": 55,
+        "groundOffsetM": 0.703125
+      }
+    ]
+  },
+  "desk": {
+    "file": "/assets/voxel/desk-wood-monitor/r0.png",
+    "widthPx": 47,
+    "heightPx": 47,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r0.png",
+        "widthPx": 47,
+        "heightPx": 47,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r1.png",
+        "widthPx": 24,
+        "heightPx": 55,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r2.png",
+        "widthPx": 47,
+        "heightPx": 45,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r3.png",
+        "widthPx": 24,
+        "heightPx": 55,
+        "groundOffsetM": 0.703125
+      }
+    ]
+  },
+  "kit:chairdesk": {
+    "file": "/assets/voxel/chair-office-orange/r0.png",
+    "widthPx": 20,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/chair-office-orange/r0.png",
+        "widthPx": 20,
+        "heightPx": 40,
+        "groundOffsetM": 0.28125
+      },
+      {
+        "file": "/assets/voxel/chair-office-orange/r1.png",
+        "widthPx": 20,
+        "heightPx": 37,
+        "groundOffsetM": 0.28125
+      },
+      {
+        "file": "/assets/voxel/chair-office-orange/r2.png",
+        "widthPx": 20,
+        "heightPx": 33,
+        "groundOffsetM": 0.28125
+      },
+      {
+        "file": "/assets/voxel/chair-office-orange/r3.png",
+        "widthPx": 20,
+        "heightPx": 37,
+        "groundOffsetM": 0.28125
+      }
+    ]
+  },
+  "nature-kenney-nature-kit-tree-blocks": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-blocks-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-default": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-default-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-detailed": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-detailed-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-fat": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-oak": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-oak-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-plateau": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-plateau-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-simple": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-simple-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-small": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-small-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-fat-darkh": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "kit:pottedplant": {
+    "file": "/assets/pixel/plant-monstera.png",
+    "widthPx": 26,
+    "heightPx": 32,
+    "pxPerM": 32
+  },
+  "kit:bookcaseopenlow": {
+    "file": "/assets/voxel/bookcase-low/r0.png",
+    "widthPx": 34,
+    "heightPx": 39,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bookcase-low/r0.png",
+        "widthPx": 34,
+        "heightPx": 39,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookcase-low/r1.png",
+        "widthPx": 13,
+        "heightPx": 50,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/voxel/bookcase-low/r2.png",
+        "widthPx": 34,
+        "heightPx": 39,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookcase-low/r3.png",
+        "widthPx": 13,
+        "heightPx": 50,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "kit:books": {
+    "file": "/assets/pixel/books-stack.png",
+    "widthPx": 8,
+    "heightPx": 9,
+    "pxPerM": 32
+  },
+  "kit:chair": {
+    "file": "/assets/voxel/chair-wood/r0.png",
+    "widthPx": 17,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/chair-wood/r0.png",
+        "widthPx": 17,
+        "heightPx": 40,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/voxel/chair-wood/r1.png",
+        "widthPx": 18,
+        "heightPx": 40,
+        "groundOffsetM": 0.234375
+      },
+      {
+        "file": "/assets/voxel/chair-wood/r2.png",
+        "widthPx": 17,
+        "heightPx": 33,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/voxel/chair-wood/r3.png",
+        "widthPx": 18,
+        "heightPx": 40,
+        "groundOffsetM": 0.234375
+      }
+    ]
+  },
+  "kit:plantsmall1": {
+    "file": "/assets/pixel/plant-small-fern.png",
+    "widthPx": 17,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "kit:plantsmall3": {
+    "file": "/assets/pixel/plant-small-fern.png",
+    "widthPx": 17,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "kit:plantsmall2": {
+    "file": "/assets/pixel/plant-small-succulent.png",
+    "widthPx": 16,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "kit:lampsquaretable": {
+    "file": "/assets/pixel/lamp-table.png",
+    "widthPx": 13,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "kit:sidetabledrawers": {
+    "file": "/assets/voxel/side-table-drawers/r0.png",
+    "widthPx": 18,
+    "heightPx": 27,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/side-table-drawers/r0.png",
+        "widthPx": 18,
+        "heightPx": 27,
+        "groundOffsetM": 0.203125
+      },
+      {
+        "file": "/assets/voxel/side-table-drawers/r1.png",
+        "widthPx": 15,
+        "heightPx": 29,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/voxel/side-table-drawers/r2.png",
+        "widthPx": 18,
+        "heightPx": 27,
+        "groundOffsetM": 0.203125
+      },
+      {
+        "file": "/assets/voxel/side-table-drawers/r3.png",
+        "widthPx": 15,
+        "heightPx": 29,
+        "groundOffsetM": 0.25
+      }
+    ]
+  },
+  "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7": {
+    "file": "/assets/pixel/lamp-floor.png",
+    "widthPx": 23,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "kit:kitchencabinet": {
+    "file": "/assets/voxel/kitchen-cabinet/r0.png",
+    "widthPx": 34,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/kitchen-cabinet/r0.png",
+        "widthPx": 34,
+        "heightPx": 40,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-cabinet/r1.png",
+        "widthPx": 21,
+        "heightPx": 47,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/voxel/kitchen-cabinet/r2.png",
+        "widthPx": 34,
+        "heightPx": 39,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-cabinet/r3.png",
+        "widthPx": 21,
+        "heightPx": 47,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "kit:kitchenfridge": {
+    "file": "/assets/voxel/kitchen-fridge/r0.png",
+    "widthPx": 28,
+    "heightPx": 72,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/kitchen-fridge/r0.png",
+        "widthPx": 28,
+        "heightPx": 72,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/kitchen-fridge/r1.png",
+        "widthPx": 24,
+        "heightPx": 74,
+        "groundOffsetM": 0.40625
+      },
+      {
+        "file": "/assets/voxel/kitchen-fridge/r2.png",
+        "widthPx": 28,
+        "heightPx": 71,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/kitchen-fridge/r3.png",
+        "widthPx": 24,
+        "heightPx": 74,
+        "groundOffsetM": 0.40625
+      }
+    ]
+  },
+  "kit:computerkeyboard": {
+    "file": "/assets/pixel/keyboard.png",
+    "widthPx": 12,
+    "heightPx": 6,
+    "pxPerM": 32
+  },
+  "kit:kitchensink": {
+    "file": "/assets/voxel/kitchen-sink/r0.png",
+    "widthPx": 34,
+    "heightPx": 39,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/kitchen-sink/r0.png",
+        "widthPx": 34,
+        "heightPx": 39,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-sink/r1.png",
+        "widthPx": 21,
+        "heightPx": 40,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/voxel/kitchen-sink/r2.png",
+        "widthPx": 34,
+        "heightPx": 35,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-sink/r3.png",
+        "widthPx": 21,
+        "heightPx": 39,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "kit:washer": {
+    "file": "/assets/voxel/washer/r0.png",
+    "widthPx": 21,
+    "heightPx": 38,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/washer/r0.png",
+        "widthPx": 21,
+        "heightPx": 38,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/washer/r1.png",
+        "widthPx": 21,
+        "heightPx": 38,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/washer/r2.png",
+        "widthPx": 21,
+        "heightPx": 38,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/washer/r3.png",
+        "widthPx": 21,
+        "heightPx": 38,
+        "groundOffsetM": 0.296875
+      }
+    ]
+  },
+  "kit:kitchenstove": {
+    "file": "/assets/voxel/kitchen-stove/r0.png",
+    "widthPx": 28,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/kitchen-stove/r0.png",
+        "widthPx": 28,
+        "heightPx": 40,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-stove/r1.png",
+        "widthPx": 21,
+        "heightPx": 44,
+        "groundOffsetM": 0.40625
+      },
+      {
+        "file": "/assets/voxel/kitchen-stove/r2.png",
+        "widthPx": 28,
+        "heightPx": 40,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-stove/r3.png",
+        "widthPx": 21,
+        "heightPx": 44,
+        "groundOffsetM": 0.40625
+      }
+    ]
+  },
+  "external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc": {
+    "file": "/assets/voxel/desk-l-shaped/r0.png",
+    "widthPx": 53,
+    "heightPx": 54,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/desk-l-shaped/r0.png",
+        "widthPx": 53,
+        "heightPx": 54,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/desk-l-shaped/r1.png",
+        "widthPx": 47,
+        "heightPx": 59,
+        "groundOffsetM": 0.796875
+      },
+      {
+        "file": "/assets/voxel/desk-l-shaped/r2.png",
+        "widthPx": 53,
+        "heightPx": 49,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/desk-l-shaped/r3.png",
+        "widthPx": 47,
+        "heightPx": 59,
+        "groundOffsetM": 0.796875
+      }
+    ]
+  },
+  "kit:bedsingle": {
+    "file": "/assets/voxel/bed-single/r0.png",
+    "widthPx": 34,
+    "heightPx": 53,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bed-single/r0.png",
+        "widthPx": 34,
+        "heightPx": 53,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/voxel/bed-single/r1.png",
+        "widthPx": 66,
+        "heightPx": 36,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/voxel/bed-single/r2.png",
+        "widthPx": 34,
+        "heightPx": 44,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/voxel/bed-single/r3.png",
+        "widthPx": 66,
+        "heightPx": 36,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-single-bed-7cf46abc": {
+    "file": "/assets/voxel/bed-single/r0.png",
+    "widthPx": 34,
+    "heightPx": 53,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bed-single/r0.png",
+        "widthPx": 34,
+        "heightPx": 53,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/voxel/bed-single/r1.png",
+        "widthPx": 66,
+        "heightPx": 36,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/voxel/bed-single/r2.png",
+        "widthPx": 34,
+        "heightPx": 44,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/voxel/bed-single/r3.png",
+        "widthPx": 66,
+        "heightPx": 36,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9": {
+    "file": "/assets/voxel/sofa-three/r0.png",
+    "widthPx": 69,
+    "heightPx": 41,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/sofa-three/r0.png",
+        "widthPx": 69,
+        "heightPx": 41,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/sofa-three/r1.png",
+        "widthPx": 31,
+        "heightPx": 58,
+        "groundOffsetM": 1.046875
+      },
+      {
+        "file": "/assets/voxel/sofa-three/r2.png",
+        "widthPx": 69,
+        "heightPx": 33,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/sofa-three/r3.png",
+        "widthPx": 31,
+        "heightPx": 58,
+        "groundOffsetM": 1.046875
+      }
+    ]
+  },
+  "kit:loungesofa": {
+    "file": "/assets/voxel/sofa-three/r0.png",
+    "widthPx": 69,
+    "heightPx": 41,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/sofa-three/r0.png",
+        "widthPx": 69,
+        "heightPx": 41,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/sofa-three/r1.png",
+        "widthPx": 31,
+        "heightPx": 58,
+        "groundOffsetM": 1.046875
+      },
+      {
+        "file": "/assets/voxel/sofa-three/r2.png",
+        "widthPx": 69,
+        "heightPx": 33,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/sofa-three/r3.png",
+        "widthPx": 31,
+        "heightPx": 58,
+        "groundOffsetM": 1.046875
+      }
+    ]
+  },
+  "external-pixel-modern-office-pixel-modern-office-bookshelf-binders-33ed7a74": {
+    "file": "/assets/voxel/bookshelf-binders/r0.png",
+    "widthPx": 31,
+    "heightPx": 69,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bookshelf-binders/r0.png",
+        "widthPx": 31,
+        "heightPx": 69,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r1.png",
+        "widthPx": 13,
+        "heightPx": 78,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r2.png",
+        "widthPx": 31,
+        "heightPx": 69,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r3.png",
+        "widthPx": 13,
+        "heightPx": 78,
+        "groundOffsetM": 0.453125
+      }
+    ]
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-bookcase-ca34c275": {
+    "file": "/assets/voxel/bookshelf-binders/r0.png",
+    "widthPx": 31,
+    "heightPx": 69,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bookshelf-binders/r0.png",
+        "widthPx": 31,
+        "heightPx": 69,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r1.png",
+        "widthPx": 13,
+        "heightPx": 78,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r2.png",
+        "widthPx": 31,
+        "heightPx": 69,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r3.png",
+        "widthPx": 13,
+        "heightPx": 78,
+        "groundOffsetM": 0.453125
+      }
+    ]
+  },
+  "table": {
+    "file": "/assets/voxel/table-meeting/r0.png",
+    "widthPx": 60,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/table-meeting/r0.png",
+        "widthPx": 60,
+        "heightPx": 40,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r1.png",
+        "widthPx": 31,
+        "heightPx": 55,
+        "groundOffsetM": 0.90625
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r2.png",
+        "widthPx": 60,
+        "heightPx": 40,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r3.png",
+        "widthPx": 31,
+        "heightPx": 55,
+        "groundOffsetM": 0.90625
+      }
+    ]
+  },
+  "quaternius-sushi-table": {
+    "file": "/assets/voxel/table-meeting/r0.png",
+    "widthPx": 60,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/table-meeting/r0.png",
+        "widthPx": 60,
+        "heightPx": 40,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r1.png",
+        "widthPx": 31,
+        "heightPx": 55,
+        "groundOffsetM": 0.90625
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r2.png",
+        "widthPx": 60,
+        "heightPx": 40,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r3.png",
+        "widthPx": 31,
+        "heightPx": 55,
+        "groundOffsetM": 0.90625
+      }
+    ]
+  },
+  "external-pixel-modern-office-pixel-modern-office-monitor-arm-54a8d67b": {
+    "file": "/assets/pixel/monitor.png",
+    "widthPx": 18,
+    "heightPx": 18,
+    "pxPerM": 32,
+    "animation": "screen",
+    "screenRect": {
+      "x": 2,
+      "y": 4,
+      "w": 14,
+      "h": 7
+    },
+    "facing": "fixed"
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-computer-monitor-3e762133": {
+    "file": "/assets/pixel/monitor.png",
+    "widthPx": 18,
+    "heightPx": 18,
+    "pxPerM": 32,
+    "animation": "screen",
+    "screenRect": {
+      "x": 2,
+      "y": 4,
+      "w": 14,
+      "h": 7
+    },
+    "facing": "fixed"
+  },
+  "computerScreen": {
+    "file": "/assets/pixel/monitor.png",
+    "widthPx": 18,
+    "heightPx": 18,
+    "pxPerM": 32,
+    "animation": "screen",
+    "screenRect": {
+      "x": 2,
+      "y": 4,
+      "w": 14,
+      "h": 7
+    },
+    "facing": "fixed"
+  },
+  "kit:cabinettelevision": {
+    "file": "/assets/pixel/tv-cabinet.png",
+    "widthPx": 48,
+    "heightPx": 44,
+    "pxPerM": 32,
+    "animation": "screen",
+    "screenRect": {
+      "x": 8,
+      "y": 5,
+      "w": 31,
+      "h": 15
+    },
+    "facing": "fixed"
+  },
+  "kit:televisionmodern": {
+    "file": "/assets/pixel/tv-modern.png",
+    "widthPx": 54,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "animation": "screen",
+    "screenRect": {
+      "x": 3,
+      "y": 6,
+      "w": 48,
+      "h": 22
+    },
+    "facing": "fixed"
+  },
+  "kit:tablecoffee": {
+    "file": "/assets/pixel/table-coffee.png",
+    "widthPx": 33,
+    "heightPx": 21,
+    "pxPerM": 32
+  },
+  "kit-food-kit-cup-coffee": {
+    "file": "/assets/pixel/cup-coffee.png",
+    "widthPx": 5,
+    "heightPx": 5,
+    "pxPerM": 32,
+    "animation": "steam"
+  },
+  "external-pixel-modern-office-pixel-modern-office-mug-and-notebook-7ac38bf9": {
+    "file": "/assets/pixel/mug-notebook.png",
+    "widthPx": 12,
+    "heightPx": 8,
+    "pxPerM": 32
+  },
+  "kit:kitchencoffeemachine": {
+    "file": "/assets/pixel/coffee-machine.png",
+    "widthPx": 13,
+    "heightPx": 16,
+    "pxPerM": 32,
+    "animation": "steam",
+    "facing": "fixed"
+  },
+  "kit:laptop": {
+    "file": "/assets/pixel/laptop.png",
+    "widthPx": 10,
+    "heightPx": 11,
+    "pxPerM": 32,
+    "facing": "fixed"
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-plant-large-f54433e5": {
+    "file": "/assets/pixel/plant-large.png",
+    "widthPx": 39,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "quaternius-sushi-plant-2": {
+    "file": "/assets/pixel/plant-large.png",
+    "widthPx": 39,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "external-pixel-modern-office-pixel-modern-office-potted-monstera-ccc70f97": {
+    "file": "/assets/pixel/plant-large.png",
+    "widthPx": 39,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "kit:toilet": {
+    "file": "/assets/voxel/toilet/r0.png",
+    "widthPx": 15,
+    "heightPx": 36,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/toilet/r0.png",
+        "widthPx": 15,
+        "heightPx": 36,
+        "groundOffsetM": 0.328125
+      },
+      {
+        "file": "/assets/voxel/toilet/r1.png",
+        "widthPx": 23,
+        "heightPx": 33,
+        "groundOffsetM": 0.203125
+      },
+      {
+        "file": "/assets/voxel/toilet/r2.png",
+        "widthPx": 15,
+        "heightPx": 29,
+        "groundOffsetM": 0.328125
+      },
+      {
+        "file": "/assets/voxel/toilet/r3.png",
+        "widthPx": 23,
+        "heightPx": 33,
+        "groundOffsetM": 0.203125
+      }
+    ]
+  },
+  "kit:bathroomsink": {
+    "file": "/assets/voxel/bathroom-sink/r0.png",
+    "widthPx": 21,
+    "heightPx": 35,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bathroom-sink/r0.png",
+        "widthPx": 21,
+        "heightPx": 35,
+        "groundOffsetM": 0.21875
+      },
+      {
+        "file": "/assets/voxel/bathroom-sink/r1.png",
+        "widthPx": 15,
+        "heightPx": 34,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/bathroom-sink/r2.png",
+        "widthPx": 21,
+        "heightPx": 32,
+        "groundOffsetM": 0.1875
+      },
+      {
+        "file": "/assets/voxel/bathroom-sink/r3.png",
+        "widthPx": 15,
+        "heightPx": 34,
+        "groundOffsetM": 0.296875
+      }
+    ]
+  },
+  "kit:bathroommirror": {
+    "file": "/assets/pixel/bathroom-mirror.png",
+    "widthPx": 47,
+    "heightPx": 28,
+    "pxPerM": 32,
+    "facing": "fixed"
+  },
+  "kit:bathtub": {
+    "file": "/assets/voxel/bathtub/r0.png",
+    "widthPx": 28,
+    "heightPx": 42,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bathtub/r0.png",
+        "widthPx": 28,
+        "heightPx": 42,
+        "groundOffsetM": 0.84375
+      },
+      {
+        "file": "/assets/voxel/bathtub/r1.png",
+        "widthPx": 56,
+        "heightPx": 33,
+        "groundOffsetM": 0.40625
+      },
+      {
+        "file": "/assets/voxel/bathtub/r2.png",
+        "widthPx": 28,
+        "heightPx": 42,
+        "groundOffsetM": 0.84375
+      },
+      {
+        "file": "/assets/voxel/bathtub/r3.png",
+        "widthPx": 56,
+        "heightPx": 33,
+        "groundOffsetM": 0.40625
+      }
+    ]
+  },
+  "kit:shower": {
+    "file": "/assets/voxel/shower/r0.png",
+    "widthPx": 31,
+    "heightPx": 84,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/shower/r0.png",
+        "widthPx": 31,
+        "heightPx": 84,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/shower/r1.png",
+        "widthPx": 31,
+        "heightPx": 84,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/shower/r2.png",
+        "widthPx": 31,
+        "heightPx": 84,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/shower/r3.png",
+        "widthPx": 31,
+        "heightPx": 84,
+        "groundOffsetM": 0.453125
+      }
+    ]
+  },
+  "external-pixel-modern-office-pixel-modern-office-water-cooler-33f143d4": {
+    "file": "/assets/pixel/water-cooler.png",
+    "widthPx": 20,
+    "heightPx": 44,
+    "pxPerM": 32
+  },
+  "kit:benchcushionlow": {
+    "file": "/assets/voxel/bench-cushion/r0.png",
+    "widthPx": 47,
+    "heightPx": 25,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bench-cushion/r0.png",
+        "widthPx": 47,
+        "heightPx": 25,
+        "groundOffsetM": 0.21875
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r1.png",
+        "widthPx": 16,
+        "heightPx": 39,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r2.png",
+        "widthPx": 47,
+        "heightPx": 19,
+        "groundOffsetM": 0.21875
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r3.png",
+        "widthPx": 16,
+        "heightPx": 39,
+        "groundOffsetM": 0.703125
+      }
+    ]
+  },
+  "kit:bench": {
+    "file": "/assets/voxel/bench-cushion/r0.png",
+    "widthPx": 47,
+    "heightPx": 25,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bench-cushion/r0.png",
+        "widthPx": 47,
+        "heightPx": 25,
+        "groundOffsetM": 0.21875
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r1.png",
+        "widthPx": 16,
+        "heightPx": 39,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r2.png",
+        "widthPx": 47,
+        "heightPx": 19,
+        "groundOffsetM": 0.21875
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r3.png",
+        "widthPx": 16,
+        "heightPx": 39,
+        "groundOffsetM": 0.703125
+      }
+    ]
+  },
+  "kit:trashcan": {
+    "file": "/assets/pixel/trash-can.png",
+    "widthPx": 12,
+    "heightPx": 16,
+    "pxPerM": 32
+  },
+  "external-city-park-and-playground-33675": {
+    "file": "/assets/pixel/bin-park.png",
+    "widthPx": 22,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "kit-food-kit-cake": {
+    "file": "/assets/pixel/cake.png",
+    "widthPx": 8,
+    "heightPx": 9,
+    "pxPerM": 32
+  },
+  "kit-food-kit-cupcake": {
+    "file": "/assets/pixel/cake.png",
+    "widthPx": 8,
+    "heightPx": 9,
+    "pxPerM": 32
+  },
+  "kenney-city-kit-roads-light-curved": {
+    "file": "/assets/pixel/street-light.png",
+    "widthPx": 86,
+    "heightPx": 146,
+    "pxPerM": 32
+  },
+  "external-city-park-and-playground-33677": {
+    "file": "/assets/pixel/street-light.png",
+    "widthPx": 86,
+    "heightPx": 146,
+    "pxPerM": 32
+  },
+  "office-townhall-podium": {
+    "file": "/assets/pixel/podium.png",
+    "widthPx": 32,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-board-game-stack-a92b9283": {
+    "file": "/assets/pixel/board-games.png",
+    "widthPx": 11,
+    "heightPx": 12,
+    "pxPerM": 32
+  },
+  "kenney-city-kit-suburban-planter": {
+    "file": "/assets/pixel/planter.png",
+    "widthPx": 40,
+    "heightPx": 31,
+    "pxPerM": 32,
+    "facing": "fixed"
+  },
+  "nature-kaykit-forest-nature-bush-2-b-color1": {
+    "file": "/assets/pixel/bush.png",
+    "widthPx": 24,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "nature-kaykit-forest-nature-bush-1-b-color1": {
+    "file": "/assets/pixel/bush.png",
+    "widthPx": 24,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "external-city-park-and-playground-33682": {
+    "file": "/assets/pixel/flower-bed.png",
+    "widthPx": 21,
+    "heightPx": 21,
+    "pxPerM": 32
+  },
+  "office-wall-picture": {
+    "file": "/assets/pixel/wall-picture.png",
+    "widthPx": 26,
+    "heightPx": 21,
+    "pxPerM": 32,
+    "facing": "fixed"
+  },
+  "kit-mini-dungeon-pot": {
+    "file": "/assets/pixel/clay-pot.png",
+    "widthPx": 14,
+    "heightPx": 16,
+    "pxPerM": 32
+  },
+  "quaternius-pirate-barrel": {
+    "file": "/assets/pixel/barrel.png",
+    "widthPx": 24,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-desk-chair-03b83468": {
+    "file": "/assets/voxel/desk-chair-cozy/r0.png",
+    "widthPx": 20,
+    "heightPx": 43,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/desk-chair-cozy/r0.png",
+        "widthPx": 20,
+        "heightPx": 43,
+        "groundOffsetM": 0.28125
+      },
+      {
+        "file": "/assets/voxel/desk-chair-cozy/r1.png",
+        "widthPx": 20,
+        "heightPx": 40,
+        "groundOffsetM": 0.28125
+      },
+      {
+        "file": "/assets/voxel/desk-chair-cozy/r2.png",
+        "widthPx": 20,
+        "heightPx": 36,
+        "groundOffsetM": 0.28125
+      },
+      {
+        "file": "/assets/voxel/desk-chair-cozy/r3.png",
+        "widthPx": 20,
+        "heightPx": 40,
+        "groundOffsetM": 0.28125
+      }
+    ]
+  },
+  "nature-kenney-nature-kit-tree-tall-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-blocks-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-simple-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-plateau-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-small-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-cone-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-thin-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-tall": {
+    "file": "/assets/pixel/tree-tall-green.png",
+    "widthPx": 43,
+    "heightPx": 136,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-thin-dark": {
+    "file": "/assets/pixel/tree-tall-green.png",
+    "widthPx": 43,
+    "heightPx": 136,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-tall-dark": {
+    "file": "/assets/pixel/tree-tall-green.png",
+    "widthPx": 43,
+    "heightPx": 136,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-thin": {
+    "file": "/assets/pixel/tree-tall-green.png",
+    "widthPx": 43,
+    "heightPx": 136,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "external-city-park-and-playground-33684": {
+    "file": "/assets/pixel/tree-tall-green.png",
+    "widthPx": 43,
+    "heightPx": 136,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-cone-dark": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetalla-detailed": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetallb-detailed": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetalld-detailed": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetallc-detailed": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinedefaulta": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinedefaultb": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetallc": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-cone": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetalld": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetallb": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetalla": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "external-city-park-and-playground-33683": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pineroundf": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinesmalld": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinesmallb": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinegrounda": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pineroundd": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pineroundb": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pineroundc": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinegroundb": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinerounde": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinesmalla": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinesmallc": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "car-sedan": {
+    "file": "/assets/voxel/hover-cart/r0.png",
+    "widthPx": 72,
+    "heightPx": 91,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/hover-cart/r0.png",
+        "widthPx": 72,
+        "heightPx": 91,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r1.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r2.png",
+        "widthPx": 72,
+        "heightPx": 84,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r3.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      }
+    ]
+  },
+  "car-hatchback-sports": {
+    "file": "/assets/voxel/hover-cart/r0.png",
+    "widthPx": 72,
+    "heightPx": 91,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/hover-cart/r0.png",
+        "widthPx": 72,
+        "heightPx": 91,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r1.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r2.png",
+        "widthPx": 72,
+        "heightPx": 84,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r3.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      }
+    ]
+  },
+  "car-taxi": {
+    "file": "/assets/voxel/hover-cart/r0.png",
+    "widthPx": 72,
+    "heightPx": 91,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/hover-cart/r0.png",
+        "widthPx": 72,
+        "heightPx": 91,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r1.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r2.png",
+        "widthPx": 72,
+        "heightPx": 84,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r3.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      }
+    ]
+  },
+  "car-kart-oopi": {
+    "file": "/assets/voxel/hover-cart/r0.png",
+    "widthPx": 72,
+    "heightPx": 91,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/hover-cart/r0.png",
+        "widthPx": 72,
+        "heightPx": 91,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r1.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r2.png",
+        "widthPx": 72,
+        "heightPx": 84,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r3.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      }
+    ]
+  },
+  "vehicle-speedster": {
+    "file": "/assets/voxel/hover-cart/r0.png",
+    "widthPx": 72,
+    "heightPx": 91,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/hover-cart/r0.png",
+        "widthPx": 72,
+        "heightPx": 91,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r1.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r2.png",
+        "widthPx": 72,
+        "heightPx": 84,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r3.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      }
+    ]
+  },
+  "vehicle-racer": {
+    "file": "/assets/voxel/hover-cart/r0.png",
+    "widthPx": 72,
+    "heightPx": 91,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/hover-cart/r0.png",
+        "widthPx": 72,
+        "heightPx": 91,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r1.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r2.png",
+        "widthPx": 72,
+        "heightPx": 84,
+        "groundOffsetM": 2.203125
+      },
+      {
+        "file": "/assets/voxel/hover-cart/r3.png",
+        "widthPx": 143,
+        "heightPx": 61,
+        "groundOffsetM": 1.09375
+      }
+    ]
+  },
+  "vehicle-suv": {
+    "file": "/assets/voxel/hover-hauler/r0.png",
+    "widthPx": 88,
+    "heightPx": 131,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/hover-hauler/r0.png",
+        "widthPx": 88,
+        "heightPx": 131,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/voxel/hover-hauler/r1.png",
+        "widthPx": 162,
+        "heightPx": 94,
+        "groundOffsetM": 1.34375
+      },
+      {
+        "file": "/assets/voxel/hover-hauler/r2.png",
+        "widthPx": 88,
+        "heightPx": 115,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/voxel/hover-hauler/r3.png",
+        "widthPx": 162,
+        "heightPx": 94,
+        "groundOffsetM": 1.34375
+      }
+    ]
+  },
+  "vehicle-monster-truck": {
+    "file": "/assets/voxel/hover-hauler/r0.png",
+    "widthPx": 88,
+    "heightPx": 131,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/hover-hauler/r0.png",
+        "widthPx": 88,
+        "heightPx": 131,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/voxel/hover-hauler/r1.png",
+        "widthPx": 162,
+        "heightPx": 94,
+        "groundOffsetM": 1.34375
+      },
+      {
+        "file": "/assets/voxel/hover-hauler/r2.png",
+        "widthPx": 88,
+        "heightPx": 115,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/voxel/hover-hauler/r3.png",
+        "widthPx": 162,
+        "heightPx": 94,
+        "groundOffsetM": 1.34375
+      }
+    ]
+  },
+  "vehicle-truck": {
+    "file": "/assets/voxel/hover-hauler/r0.png",
+    "widthPx": 88,
+    "heightPx": 131,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/hover-hauler/r0.png",
+        "widthPx": 88,
+        "heightPx": 131,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/voxel/hover-hauler/r1.png",
+        "widthPx": 162,
+        "heightPx": 94,
+        "groundOffsetM": 1.34375
+      },
+      {
+        "file": "/assets/voxel/hover-hauler/r2.png",
+        "widthPx": 88,
+        "heightPx": 115,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/voxel/hover-hauler/r3.png",
+        "widthPx": 162,
+        "heightPx": 94,
+        "groundOffsetM": 1.34375
+      }
+    ]
+  }
+}

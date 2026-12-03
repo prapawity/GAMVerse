@@ -58,7 +58,7 @@ export function ModifyPropsEditor({ open, officeName, dimension, props, catalog 
   const categories = useMemo(() => section === "Objects" ? ["All", ...MODIFY_PROPS_CATEGORIES] : ["All"], [section]);
   const filteredCatalog = useMemo(() => catalog.filter((item) => {
     if (item.editorRole === "map-component" || item.editorRole === "building-prefab") return false;
-    if (section === "Building components" ? item.editorRole !== "building-component" : item.editorRole === "building-component") return false;
+    if (item.editorRole === "building-component") return false;
     const categoryMatch = category === "All" || classifyModifyProp(item) === category;
     return categoryMatch && `${item.label} ${item.asset}`.toLowerCase().includes(query.trim().toLowerCase());
   }), [catalog, category, query, section]);

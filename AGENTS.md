@@ -47,7 +47,7 @@ This is the single rulebook for coding agents (Claude, Codex) and contributors. 
 - Map geometry and office props have separate versioned persistence paths. A stale map draft must not erase newer props.
 - Every message payload is validated in `shared` (for example `isValidMovementInput`) before the server uses it. Extend the validator in the same change that adds a field.
 - Schema changes go in a new numbered SQL migration plus its `initializeDatabase()` entry. Never edit an applied migration.
-- Load runtime models from `packages/client/public/assets` through the asset helpers. `packages/client/assets` holds source packs. Keep every third-party license notice with its assets.
+- Load runtime models from `packages/client/public/assets` through the asset helpers. `packages/client/assets` holds the generated art sources (`pixel-sources`, `voxel-sources`); build them with `pnpm --filter @gammyverse/client pixel-sprites`. Keep every third-party license notice with its assets.
 - Keep the API/realtime process split and the private internal-service token boundary.
 
 ## Plans and docs
@@ -59,6 +59,9 @@ This is the single rulebook for coding agents (Claude, Codex) and contributors. 
   - `docs/GATHER_2D_PLAN.md` — Gather-style 2D play mode, chat, reactions, interactive objects, spotlight
   - `docs/MEDIA_SESSION_PLAN.md` — LiveKit session stability ("Client initiated disconnect", zone/proximity churn)
   - `docs/GOOGLE_LOGIN_PLAN.md` — Google sign-in, explicit account linking, username-only sign-up
+  - `docs/PIXEL_WORLD_GOAL.md` — pixel sprite art shared by 3D and 2.5D, generated asset pipeline, render budgets
+  - `docs/ROOM_SCALE_PLAN.md` — room, civic building and road sizes for 1.3–1.5 m people
+  - `docs/SPACESHIP_THEME_PLAN.md` — reskin of the campus as a crewed ship in deep space
 - Update `README.md` for setup or public behaviour changes, and the current section of `PROJECT_DOCS.md` for durable architecture decisions. Do not start other project-wide Markdown files outside `docs/`.
 
 ## Verifying work

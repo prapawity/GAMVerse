@@ -1,3 +1,5 @@
+import { pixelSpriteEntry, pixelSpriteForRotation, pixelSpriteImages } from "../../assets/pixelSprites/pixelSprites";
+import { drawMap2dPixelSprite } from "./map2dPixelSprite";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { MAP2D_DETAIL_PALETTE, map2dPropStyle } from "./map2dStaticDetail";
@@ -351,6 +353,15 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   const kind = map2dPropKind(prop.asset, definition?.label);
   const tallLandmark = isTallLandmark(kind, definition?.height ?? 0, prop.asset, definition?.label);
   const detailVisible = map2dPropDetailVisible(widthPx, depthPx);
+  const spriteBase = pixelSpriteEntry(prop.asset);
+  const turned = spriteBase ? pixelSpriteForRotation(spriteBase, prop.rotation, prop.depth / 2) : null;
+  const sprite = turned?.entry;
+  const spriteImage = sprite ? pixelSpriteImages.get(sprite) : null;
+  if (sprite && spriteImage && turned) {
+    drawMap2dPixelSprite(ctx, spriteImage, sprite, prop.id, screen.x, screen.y + turned.groundOffsetM * p.pxPerM, p.pxPerM);
+    if (prop.interaction) drawInteractionBadge(ctx, screen.x, screen.y, widthPx, depthPx);
+    return;
+  }
   ctx.save();
   ctx.translate(screen.x, screen.y);
   // A ground-plane yaw must not tip upright tree and streetlight sprites onto their sides.

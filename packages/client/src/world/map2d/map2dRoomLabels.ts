@@ -1,5 +1,5 @@
 import type { RoomLayoutZone } from "@gammyverse/shared";
-import { MAP2D_COLORS } from "./constants";
+import { MAP2D_COLORS, MAP2D_DEFAULT_SCALE_PX_PER_M } from "./constants";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { abbreviateRoomName } from "../roomLabel";
 const ROOM_LABEL_FONT_PX = 10;
@@ -10,7 +10,10 @@ const ROOM_LABEL_ZONE_INSET_PX = 2;
 const ROOM_LABEL_HEIGHT_PX = ROOM_LABEL_FONT_PX + ROOM_LABEL_VERTICAL_PADDING_PX * 2;
 const ROOM_LABEL_RADIUS_PX = 8;
 const ROOM_LABEL_BACKGROUND_COLOR = "rgba(255,253,247,0.94)";
+/** Room labels appear only once the map is zoomed in past the default view, so the overview stays clean like Gather's. */
+export const ROOM_LABEL_MIN_SCALE_PX_PER_M = MAP2D_DEFAULT_SCALE_PX_PER_M * 1.4;
 export function drawMap2dRoomLabels(ctx: CanvasRenderingContext2D, p: Map2dProjection, zones: readonly RoomLayoutZone[]): void {
+  if (p.pxPerM < ROOM_LABEL_MIN_SCALE_PX_PER_M) return;
   ctx.save();
   ctx.font = `600 ${ROOM_LABEL_FONT_PX}px system-ui`;
   ctx.textAlign = "center";

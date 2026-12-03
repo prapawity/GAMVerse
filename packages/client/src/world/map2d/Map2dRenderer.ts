@@ -1,3 +1,7 @@
+import { spaceStarTile } from "../spaceBackdrop";
+import { propAnimationTick } from "../../assets/pixelSprites/pixelSpriteAnimation";
+import { layoutHasAnimatedSprites, setMap2dPropAnimationTick } from "./map2dPixelSprite";
+import { pixelSpriteImages } from "../../assets/pixelSprites/pixelSprites";
 import type { Map2dPresentation } from "./map2dPresentation";
 import { drawMap2dRoomLabels } from "./map2dRoomLabels";
 import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
@@ -225,7 +229,7 @@ export class Map2dRenderer {
     const sceneChanged = this.changes.update(
       state,
       p,
-      map2dPropModelImages.revision + propPreviewImages.revision,
+      map2dPropModelImages.revision + propPreviewImages.revision + pixelSpriteImages.revision,
       this.portraits.revision + this.petSprites.revision,
     );
     let animatingSprite = false;
@@ -237,12 +241,16 @@ export class Map2dRenderer {
       }
     }
     const spriteAnimationDue = petSpriteAnimationRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs);
-    if (playersChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged) {
+    const propTick = state.reduceMotion ? 0 : propAnimationTick(state.nowMs);
+    const propAnimationDue = propTick !== this.lastPropAnimationTick && layoutHasAnimatedSprites(state.layout);
+    if (propAnimationDue) { this.lastPropAnimationTick = propTick; setMap2dPropAnimationTick(propTick); }
+    if (playersChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue) {
       this.drawFrame(state);
       if (animatingSprite) this.lastSpriteAnimationDrawMs = state.nowMs;
     }
     return p.center;
   }
+  private lastPropAnimationTick = -1;
   private readonly propIndexes = new WeakMap<readonly RoomLayoutProp[], Map<string, RoomLayoutProp>>();
 
   private drawFrame(state: Map2dFrame): void {
@@ -250,7 +258,7 @@ export class Map2dRenderer {
     const ctx = this.canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(p.dpr, 0, 0, p.dpr, 0, 0);
-    ctx.fillStyle = MAP2D_COLORS.outside;
+    ctx.fillStyle = ctx.createPattern(spaceStarTile(), "repeat") ?? MAP2D_COLORS.outside;
     ctx.fillRect(0, 0, p.widthPx, p.heightPx);
     const movingVehicleProps: RoomLayoutProp[] = [];
     const movingVehicleIds = new Set<string>();

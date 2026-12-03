@@ -2,9 +2,9 @@ import { StaticSceneGroup } from "./staticSceneGroup";
 import { renderQualitySettings } from "./renderQuality";
 import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
-import { isRoomPropBed, zoneAtWithExitMargin } from "@gammyverse/shared";
+import { defaultWallFinish, isRoomPropBed, snapPropCenterToGrid, zoneAtWithExitMargin } from "@gammyverse/shared";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
-import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, TEMPLATE_PRIVATE_WALL_ASSETS, templatePrivateWallAsset, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
+import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createRenderActivityController } from "./renderActivity/renderActivityController";
@@ -37,6 +37,17 @@ import { createDomeSmoothers, type DomeEntry } from "./proximityGroupShape";
 import { ProximityDomeTopologyCache } from "./proximityDomeTopologyCache";
 import { writeProximityDomePoints } from "./proximityDomePoints";
 import { fitWallAssetModel } from "./wallAssetTransform";
+import { createWallFinishSegment } from "./wallFinishMesh";
+import { createDirectionalSpriteObject, createPixelSpriteObject, updatePixelSpriteAnimations } from "./pixelSpriteObject";
+import { createInstancedPixelSpriteBatches, updateInstancedPixelSprites } from "./instancedPixelSprites";
+import { createHullRim } from "./hullRim";
+import { createShipHull } from "./shipHull";
+import { createShipDomes } from "./shipDomes";
+import { SHIP_PALETTE } from "./shipPalette";
+import { spaceBackgroundTexture } from "./spaceBackdrop";
+import { createVoxelObject, voxelEntry } from "../assets/voxels/voxelModels";
+import { createFloorFinishMaterial } from "./floorFinishMaterial";
+import { pixelSpriteEntry } from "../assets/pixelSprites/pixelSprites";
 import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFit";
 import { cameraReducer, createCameraState, isBehindCharacterLocked, type CameraEvent } from "./camera/cameraState";
 import { isLockedBackwardHeld } from "./camera/lockedMovement";
@@ -65,7 +76,7 @@ import { CAMPUS_GRASS_COLOR, CAMPUS_STONE_COLOR, civicRoomFloorColor, ZONE_COLOR
 import { PropModelVisibility, propVisibilityFocus } from "./propModelVisibility";
 import { coveredZones, isCoveredPosition, isInsideZone } from "./zoneVisibility";
 import { ZoneRoofs } from "./zoneRoofs";
-import { makeCivicParkGround, makeEastFootballFieldVisual, makeWestPublicParkVisual } from "./civicParkSurface";
+import { createShipCivicLots } from "./shipCivicLots";
 import { RoadsideSceneryVisibility } from "./roadsideScenery";
 import { diffProps, isIncrementalProp, sceneStructureLayout, sceneStructureSignature } from "./props/incrementalProps";
 import { createInstancedSceneryBatches, isInstancedScenery } from "./instancedScenery";
@@ -79,7 +90,7 @@ type BlasterShotEvent = { shooterSessionId: string; start: BlasterVector; end: B
 
 const ROOM_LABEL_RADIUS_BLOCKS = 50;
 const MAP_GESTURE_THRESHOLD_PX = 10;
-const ROAD_SURFACE_COLOR = "#45484a";
+const ROAD_SURFACE_COLOR = SHIP_PALETTE.corridor;
 const ROAD_JOIN_OVERLAP_M = 0.08;
 const CHARACTER_NAME_TAG_HEIGHT_M = 1.85;
 const CHARACTER_NAME_TAG_CLEARANCE_M = 0.3;
@@ -574,6 +585,10 @@ function makeAvatar(color: number) {
 }
 
 function loadObjModel(name: string, onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) {
+  const voxel = voxelEntry(name);
+  if (voxel) { void createVoxelObject(voxel).then(onLoad, onError); return; }
+  const sprite = pixelSpriteEntry(name);
+  if (sprite) { onLoad(createPixelSpriteObject(sprite)); return; }
   const catalog = ROOM_PROP_CATALOG.find((item) => item.asset === name);
   if (catalog?.geometry) {
     const model = createOfficePropGeometry(catalog.geometry);
@@ -585,6 +600,8 @@ function loadObjModel(name: string, onLoad: (object: THREE.Group) => void, onErr
 
 /** Match the rendered size used by an occupied vehicle (2.2 m longest side). */
 function fitVehicleToDriveScale(object: THREE.Object3D) {
+  // Generated vehicles are already at real size; a sprite's bounds would also change with the camera angle.
+  if (object.userData.realScale) return;
   const bounds = new THREE.Box3().setFromObject(object);
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
@@ -697,8 +714,8 @@ function makeRoadSurfaceTexture(roadways: NonNullable<RoomLayout["roadways"]>, m
       for (const [start, end] of ranges) {
         for (const side of [-1, 1]) {
           const offset = side * (width / 2 - 0.28);
-          if (horizontal) drawRect(road.x + (start + end) / 2, road.z + offset, end - start, paintWidth, "#e9eeee");
-          else drawRect(road.x + offset, road.z + (start + end) / 2, paintWidth, end - start, "#e9eeee");
+          if (horizontal) drawRect(road.x + (start + end) / 2, road.z + offset, end - start, paintWidth, SHIP_PALETTE.corridorEdge);
+          else drawRect(road.x + offset, road.z + (start + end) / 2, paintWidth, end - start, SHIP_PALETTE.corridorEdge);
         }
         const dashLength = major ? 2.8 : 1.5;
         const dashGap = major ? 2.4 : 2.5;
@@ -707,7 +724,7 @@ function makeRoadSurfaceTexture(roadways: NonNullable<RoomLayout["roadways"]>, m
         for (let along = firstDash; along < end - 0.5; along += dashLength + dashGap) {
           const segment = Math.min(dashLength, end - 0.5 - along);
           if (segment <= 0) continue;
-          const color = major ? "#f5c842" : "#e9eeee";
+          const color = major ? SHIP_PALETTE.guideLight : SHIP_PALETTE.guideLightDim;
           if (horizontal) drawRect(road.x + along + segment / 2, road.z, segment, paintWidth, color);
           else drawRect(road.x, road.z + along + segment / 2, paintWidth, segment, color);
         }
@@ -723,23 +740,17 @@ function makeRoadSurfaceTexture(roadways: NonNullable<RoomLayout["roadways"]>, m
 }
 
 /**
- * Snap the prop's footprint edges to the 1 m office grid. Snapping its center
- * to an integer put 1 × 1 props on grid intersections, straddling four cells.
+ * Snap the prop's footprint edges to the editor grid (ROOM_PROP_BLOCK_SIZE_M). Snapping its center
+ * to a grid line put one-cell props on grid intersections, straddling four cells.
  */
 function snapCampusPropPoint(point: { x: number; z: number }, width: number, depth: number, rotation = 0, bounds: { width: number; depth: number } = { width: CAMPUS_WORLD.width, depth: CAMPUS_WORLD.depth }) {
   const cos = Math.abs(Math.cos(rotation));
   const sin = Math.abs(Math.sin(rotation));
   const footprintWidth = Math.max(0, width) * cos + Math.max(0, depth) * sin;
   const footprintDepth = Math.max(0, depth) * cos + Math.max(0, width) * sin;
-  const halfWidth = footprintWidth / 2;
-  const halfDepth = footprintDepth / 2;
-  // The footprint's lower edge is an integer grid coordinate. Clamp that edge
-  // to the last whole grid coordinate that keeps the footprint in the office.
-  const maxCellX = Math.max(0, Math.floor(bounds.width - footprintWidth));
-  const maxCellZ = Math.max(0, Math.floor(bounds.depth - footprintDepth));
   return {
-    x: THREE.MathUtils.clamp(Math.round(point.x - halfWidth), 0, maxCellX) + halfWidth,
-    z: THREE.MathUtils.clamp(Math.round(point.z - halfDepth), 0, maxCellZ) + halfDepth,
+    x: snapPropCenterToGrid(point.x, footprintWidth, 0, bounds.width) ?? point.x,
+    z: snapPropCenterToGrid(point.z, footprintDepth, 0, bounds.depth) ?? point.z,
   };
 }
 
@@ -755,17 +766,9 @@ function snapCampusPropPointInZone(
   const maxX = zone.x + zone.width / 2 + bounds.width / 2 - wallClearance;
   const minZ = zone.z - zone.depth / 2 + bounds.depth / 2 + wallClearance;
   const maxZ = zone.z + zone.depth / 2 + bounds.depth / 2 - wallClearance;
-  const minCellX = Math.ceil(minX);
-  const maxCellX = Math.floor(maxX - width);
-  const minCellZ = Math.ceil(minZ);
-  const maxCellZ = Math.floor(maxZ - depth);
-  if (minCellX > maxCellX || minCellZ > maxCellZ) return null;
-  const halfWidth = width / 2;
-  const halfDepth = depth / 2;
-  return {
-    x: THREE.MathUtils.clamp(Math.round(point.x - halfWidth), minCellX, maxCellX) + halfWidth,
-    z: THREE.MathUtils.clamp(Math.round(point.z - halfDepth), minCellZ, maxCellZ) + halfDepth,
-  };
+  const x = snapPropCenterToGrid(point.x, width, minX, maxX);
+  const z = snapPropCenterToGrid(point.z, depth, minZ, maxZ);
+  return x === null || z === null ? null : { x, z };
 }
 
 export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelFeedback = null, travelRequesting = false, onCancelTravel, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, personalDeskZone = null, onReturnToDesk, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItem, selectedMapItemId = null, onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorUsername = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange }: Props) {
@@ -1033,7 +1036,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const cameraOcclusion = new CameraOcclusion();
     const scene = new THREE.Scene();
     cacheLocalMatrix(scene);
-    scene.background = new THREE.Color("#d8e5df");
+    scene.background = spaceBackgroundTexture();
     scene.fog = null;
     const camera = new THREE.PerspectiveCamera(TPP_FOV_DEG, 1, CAMERA_NEAR_MAX_M, CAMERA_FAR_MIN_M);
     if (cameraPositionRef.current) camera.position.copy(cameraPositionRef.current);
@@ -1433,13 +1436,12 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       floorGroup.add(campusFloor.group);
       campusFloor.boundaryWalls.forEach((wall) => cameraOcclusion.register(wall));
     }
+    campusRoot.add(createHullRim(mapWorld), createShipHull(mapWorld));
     if (roomLayout) {
-      const civicParkGround = makeCivicParkGround(roomLayout, mapWorld);
-      if (civicParkGround) campusRoot.add(civicParkGround);
-      const westPublicPark = makeWestPublicParkVisual(roomLayout, mapWorld);
-      if (westPublicPark) campusRoot.add(westPublicPark);
-      const eastFootballField = makeEastFootballFieldVisual(roomLayout, mapWorld);
-      if (eastFootballField) campusRoot.add(eastFootballField);
+      const civicLots = createShipCivicLots(roomLayout, mapWorld);
+      if (civicLots) campusRoot.add(civicLots);
+      const shipDomes = createShipDomes(roomLayout, mapWorld);
+      if (shipDomes) campusRoot.add(shipDomes);
     }
     const roadwayGroup = new THREE.Group();
     roadwayGroup.name = "Generated office roads";
@@ -1593,7 +1595,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     campusSun.shadow.camera.top = 125;
     campusSun.shadow.camera.bottom = -125;
     campusSun.shadow.camera.far = 280;
-    campusRoot.add(new THREE.HemisphereLight(0xf5fbff, 0x706757, 1.25), campusSun);
+    campusRoot.add(new THREE.HemisphereLight(0xe4ecff, 0x5a6478, 1.25), campusSun);
     scene.add(campusRoot);
 
     const kenneyFloor = new StaticSceneGroup();
@@ -1709,9 +1711,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const civicFloorColor = civicRoomFloorColor(zone);
         const zoneMesh = new THREE.Mesh(
           new THREE.BoxGeometry(zone.width, 0.018, zone.depth),
-          new THREE.MeshStandardMaterial(civicFloorColor === null
-            ? { color: zone.color, transparent: true, opacity: ZONE_COLOR_OPACITY, roughness: 1 }
-            : { color: civicFloorColor, roughness: 0.96 }),
+          civicFloorColor === null
+            ? new THREE.MeshStandardMaterial({ color: zone.color, transparent: true, opacity: ZONE_COLOR_OPACITY, roughness: 1 })
+            : createFloorFinishMaterial(zone, civicFloorColor),
         );
         zoneMesh.position.set(zone.x + mapWorld.width / 2, 0.018, zone.z + mapWorld.depth / 2);
         zoneMesh.receiveShadow = true;
@@ -1775,22 +1777,12 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           deskClaimButtons.push({ zoneId: zone.id, zoneName: zoneLabelText, zoneWidth: zone.width, zoneDepth: zone.depth, zoneLabel, anchor: zoneLabel.position, button });
         }
       }
-      const privateZoneIndices = new Map(roomLayout.zones.filter((zone) => zone.kind === "private").map((zone, index) => [zone.id, index]));
       for (const wall of roomLayout.walls) {
         const segments = roomWallSolidSegments(wall, roomLayout.doors);
         const owningZone = roomLayout.zones.find((zone) => wall.id.startsWith(`${zone.id}-wall-`));
-        const privateRoomIndex = owningZone ? privateZoneIndices.get(owningZone.id) : undefined;
-        const isPrivateWallAsset = owningZone?.kind === "private" && TEMPLATE_PRIVATE_WALL_ASSETS.some((asset) => asset === wall.asset);
-        const privateAccentAsset = privateRoomIndex == null ? undefined : templatePrivateWallAsset(privateRoomIndex);
-        const entranceWall = owningZone && roomLayout.doors.find((door) => door.id.startsWith(`${owningZone.id}-entrance-`))?.wallId;
-        const entranceSide = entranceWall?.slice(entranceWall.lastIndexOf("-") + 1);
-        const accentSide = entranceSide ? ({ n: "s", s: "n", e: "w", w: "e" } as const)[entranceSide as "n" | "s" | "e" | "w"] : undefined;
-        const isAccentWall = Boolean(owningZone && wall.id === `${owningZone.id}-wall-${accentSide}`);
-        const wallAsset = owningZone?.kind === "meeting"
-          ? wall.asset
-          : owningZone?.kind === "private" && isAccentWall
-            ? (isPrivateWallAsset ? wall.asset : privateAccentAsset)
-            : undefined;
+        // Spaceship theme (docs/SPACESHIP_THEME_PLAN.md): walls of generated rooms always draw their ship finish, also in
+        // offices saved with the old house-style accent wall models. Free-standing walls keep a model chosen in the editor.
+        const wallAsset = owningZone ? undefined : wall.asset;
         for (const segment of segments) {
           const segmentLength = segment.end - segment.start;
           const centerX = wall.x + (wall.axis === "horizontal" ? (segment.start + segment.end) / 2 : 0) + mapWorld.width / 2;
@@ -1831,13 +1823,12 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
               }, (error) => console.warn(`Could not load wall model ${wallAsset}.`, error));
             }
           } else {
-            const width = wall.axis === "horizontal" ? segmentLength : wall.thickness;
-            const depth = wall.axis === "horizontal" ? wall.thickness : segmentLength;
-            const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, wall.height, depth), new THREE.MeshStandardMaterial({ color: wall.color ?? "#63bbd0", roughness: 0.82 }));
-            mesh.position.set(centerX, wall.height / 2, centerZ);
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
+            // A private room's entrance wall faces its alley: glaze it so people can see out (and in).
+            const windowed = owningZone?.kind === "private" && (roomLayout?.doors ?? []).some((door) => door.wallId === wall.id);
+            const mesh = createWallFinishSegment({ axis: wall.axis, length: segmentLength, thickness: wall.thickness, height: wall.height, color: wall.color ?? "#63bbd0", finish: wall.finish ?? defaultWallFinish(owningZone), window: windowed });
+            mesh.position.set(centerX, 0, centerZ);
             mesh.userData.officeMapWallId = wall.id;
+            mesh.traverse((child) => { child.userData.officeMapWallId = wall.id; });
             campusMapProps.add(mesh);
             cameraOcclusion.register(mesh);
           }
@@ -1952,7 +1943,17 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         placements.push(prop);
         sceneryByAsset.set(prop.asset, placements);
       }
-      const instancedSceneryAssets = new Set([...sceneryByAsset].filter(([, props]) => props.length >= 4).map(([asset]) => asset));
+      const instancedSceneryAssets = new Set([...sceneryByAsset].filter(([asset, props]) => props.length >= 4 && !pixelSpriteEntry(asset)).map(([asset]) => asset));
+      // Outdoor sprite scenery is batched by sprite image, so every tree variant sharing one sprite is one draw call.
+      const spriteSceneryByFile = new Map<string, { entry: NonNullable<ReturnType<typeof pixelSpriteEntry>>; props: RoomLayoutProp[] }>();
+      for (const [asset, props] of sceneryByAsset) {
+        const entry = pixelSpriteEntry(asset);
+        if (!entry) continue;
+        instancedSceneryAssets.add(asset);
+        const group = spriteSceneryByFile.get(entry.file) ?? { entry, props: [] };
+        group.props.push(...props);
+        spriteSceneryByFile.set(entry.file, group);
+      }
       const instancedSceneryIds = new Set([...sceneryByAsset].filter(([asset]) => instancedSceneryAssets.has(asset)).flatMap(([, props]) => props.map(prop => prop.id)));
       type PropHandle = { removed: boolean; objects: THREE.Object3D[]; cullable: THREE.Object3D[]; onRemove: Array<() => void> };
       const propHandles = new Map<string, PropHandle>();
@@ -2048,8 +2049,11 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
               if (disposed || handle.removed) { disposeObjectResources(object); return; }
               const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
               if (!definition) { disposeObjectResources(object); return; }
-              normalizePropModel(object, definition.height);
-              renderedPropScales.set(prop.id, fitPropModelToFootprint(object, prop.width, prop.depth));
+              if (object.userData.pixelSprite || object.userData.realScale) renderedPropScales.set(prop.id, 1);
+              else {
+                normalizePropModel(object, definition.height);
+                renderedPropScales.set(prop.id, fitPropModelToFootprint(object, prop.width, prop.depth));
+              }
               // Keep the asset's centering offset local to a pivot at the saved prop
               // position. Applying rotation to the same object that carries the
               // offset rotates around its shifted origin and makes chairs/sofas
@@ -2139,8 +2143,14 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         for (const id of [...diff.removed, ...diff.changed.map((prop) => prop.id)]) { removePropVisuals(id); roadsideScenery.forget(id); }
         for (const prop of [...diff.changed, ...diff.added]) { addPropVisuals(prop); roadsideScenery.track(prop); }
       };
+      for (const { entry, props } of spriteSceneryByFile.values()) {
+        for (const batch of createInstancedPixelSpriteBatches(entry, props, mapWorld, roadsideScenery)) {
+          campusMapProps.add(batch);
+          furniturePieces.push(batch);
+        }
+      }
       for (const [asset, props] of sceneryByAsset) {
-        if (!instancedSceneryAssets.has(asset)) continue;
+        if (!instancedSceneryAssets.has(asset) || pixelSpriteEntry(asset)) continue;
         const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
         if (!definition) continue;
         loadObjModel(asset, (template) => {
@@ -2327,7 +2337,18 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       return model;
     };
     const getPetModel = (petId: string) => loadKenneyModel(petModels, petId, petModelUrl(petId));
-    const getVehicleModel = (vehicleId: string) => loadKenneyModel(vehicleModels, vehicleId, vehicleModelUrl(vehicleId));
+    // Spaceship theme: a generated voxel hover vehicle replaces the car model when one exists for this id.
+    const getVehicleModel = (vehicleId: string) => {
+      // Vehicles draw as 2.5D directional sprites: their carved voxel models showed layered artefacts.
+      const sprite = pixelSpriteEntry(vehicleId);
+      if (!sprite?.rotations?.length) return loadKenneyModel(vehicleModels, vehicleId, vehicleModelUrl(vehicleId));
+      let model = vehicleModels.get(vehicleId);
+      if (!model) {
+        model = Promise.resolve({ scene: createDirectionalSpriteObject(sprite) } as unknown as GLTF);
+        vehicleModels.set(vehicleId, model);
+      }
+      return model;
+    };
     const getCharacterModel = (characterId: CharacterModelId) => {
       let model = characterModels.get(characterId);
       if (!model) {
@@ -3215,7 +3236,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             const worldZ = parkedAt?.vehiclePropZ ?? prop.z;
             parked.position.set(worldX + (campusOverviewRef.current ? mapWorld.width / 2 : 0), 0, worldZ + (campusOverviewRef.current ? mapWorld.depth / 2 : 0));
             const parkedRotation = parkedAt?.vehiclePropRotation ?? prop.rotation;
-            parked.rotation.y = parkedRotation + (prop.vehicleId.startsWith("vehicle-") ? Math.PI : 0);
+            parked.rotation.y = parkedRotation + (prop.vehicleId.startsWith("vehicle-") && !voxelEntry(prop.vehicleId) ? Math.PI : 0);
           }
         }
         // A just-exited car is parked at its driver's position and remains usable there.
@@ -3528,15 +3549,17 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const vehicleRoot = vehicleGroups.get(id);
         if (vehicleRoot && vehicleId) {
           vehicleRoot.visible = true;
-          const vehiclePosition = vehiclePositions.get(id) ?? new THREE.Vector3(renderX, 0, renderZ);
-          vehiclePosition.x = THREE.MathUtils.lerp(vehiclePosition.x, renderX, blend);
-          vehiclePosition.z = THREE.MathUtils.lerp(vehiclePosition.z, renderZ, blend);
+          // Ride on the avatar's own smoothed position, so the car, its driver and the follow camera move together
+          // instead of three separately smoothed positions jittering against each other.
+          const vehiclePosition = vehiclePositions.get(id) ?? new THREE.Vector3(current.x, 0, current.z);
+          vehiclePosition.set(current.x, 0, current.z);
           vehiclePositions.set(id, vehiclePosition);
-          vehicleRoot.position.set(vehiclePosition.x, 0, vehiclePosition.z);
-          // Toy Car Kit models face local -Z; Car Kit cars face local +Z.
-          // Player movement rotation points along +Z at zero, so correct the
-          // toy models by a half turn to keep their nose aligned with travel.
-          vehicleRoot.rotation.y = player.rotation + (vehicleId.startsWith("vehicle-") ? Math.PI : 0);
+          vehicleRoot.position.copy(vehiclePosition);
+          // Toy Car Kit models face local -Z; Car Kit cars and generated voxel vehicles face local +Z.
+          // Player movement rotation points along +Z at zero, so the toy models get a half turn.
+          const targetVehicleRotation = player.rotation + (vehicleId.startsWith("vehicle-") && !voxelEntry(vehicleId) ? Math.PI : 0);
+          vehicleRoot.rotation.y = vehicleRoot.userData.steered ? lerpAngle(vehicleRoot.rotation.y, targetVehicleRotation, blend) : targetVehicleRotation;
+          vehicleRoot.userData.steered = true;
         }
       }
       updateVehicleEngineSound(Boolean(localPlayer?.vehicleId), localVehicleMoving);
@@ -3907,6 +3930,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         players: playersRef.current, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelFeedbackRef.current?.destination ?? null, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
       socialOverlay.frame({ camera, players: playersRef.current, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
       if (framePolicy.renderThreeScene) {
+        updatePixelSpriteAnimations(performance.now(), reduceMotion);
+        updateInstancedPixelSprites(performance.now(), reduceMotion);
         const renderStartedAtMs = performance.now();
         renderer.render(scene, camera);
         clientRuntimeMetrics.recordRender(performance.now() - renderStartedAtMs);

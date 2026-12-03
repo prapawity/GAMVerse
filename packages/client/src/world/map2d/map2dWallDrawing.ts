@@ -1,10 +1,14 @@
-import { roomWallSolidSegments, type RoomLayout, type RoomLayoutWall, type RoomLayoutDoor } from "@gammyverse/shared";
+import { roomWallSolidSegments, wallFinishFor, type RoomLayout, type RoomLayoutWall, type RoomLayoutDoor } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { map2dWallFootprint, map2dDoorFootprint, map2dWallThicknessPx } from "./map2dStaticDetail";
 import { mapZoneFloorColor } from "../zoneFloorColor";
+import { drawWallFinishFace } from "./map2dWallFinish";
 
 export const WALL_CAP_COLOR = "#63bbd0";
-const WALL_EDGE_COLOR = "#7e9190";
+const WALL_EDGE_COLOR = "#2a313b";
+/** Gather-style wall tops: one dark ship-trim colour across the map, so rooms read by their floors and wall faces. */
+export const WALL_TOP_COLOR = "#46505e";
+const WALL_TOP_HIGHLIGHT_COLOR = "#6fe3ff";
 const WALL_SHADOW_COLOR = "rgba(36, 56, 55, 0.16)";
 const WALL_SHADOW_OFFSET_PX = 3;
 const WALL_EDGE_WIDTH_PX = 1;
@@ -14,9 +18,10 @@ const WALL_HEIGHT_PROJECTION_RATIO = 0.62;
 const WALL_SIDE_PROJECTION_RATIO = 0.08;
 const WALL_OCCLUDED_OPACITY = 0.2;
 const ACTOR_OCCLUSION_WIDTH_M = 0.45;
-const DOOR_THRESHOLD_COLOR = "#b98f5c";
-const DOOR_FRAME_COLOR = "#c99c69";
-const DOOR_PANEL_COLOR = "#b88451";
+// Ship sliding doors: steel panels in a lit frame over a pale deck threshold (the old timber doors read as brown blocks).
+const DOOR_THRESHOLD_COLOR = "#c3cad2";
+const DOOR_FRAME_COLOR = "#6fe3ff";
+const DOOR_PANEL_COLOR = "#5b6675";
 const DOOR_FRAME_WIDTH_M = 0.12;
 const DOOR_THRESHOLD_WIDTH_PX = 2;
 type SolidWallSpan = ReturnType<typeof roomWallSolidSegments>[number];
@@ -91,6 +96,7 @@ function drawWallSpan(ctx: CanvasRenderingContext2D, p: Map2dProjection, wall: R
     }
     ctx.closePath();
     ctx.fill();
+    if (wall.finish && wall.axis === "horizontal") drawWallFinishFace(ctx, wall.finish, leftPx, topPx + depthPx - wallHeightPx, widthPx, wallHeightPx, p.pxPerM, WALL_HEIGHT_PROJECTION_RATIO);
   }
   if (p.pxPerM >= WALL_EDGE_WIDTH_PX) {
     const offsetX = wall.axis === "vertical" ? WALL_SHADOW_OFFSET_PX : 0;
@@ -98,9 +104,14 @@ function drawWallSpan(ctx: CanvasRenderingContext2D, p: Map2dProjection, wall: R
     ctx.fillStyle = WALL_SHADOW_COLOR;
     ctx.fillRect(leftPx + offsetX, topPx + offsetY, widthPx, depthPx);
   }
-  ctx.fillStyle = wallColor;
+  ctx.fillStyle = WALL_TOP_COLOR;
   if (wall.axis === "horizontal") ctx.fillRect(leftPx, topPx - wallHeightPx, widthPx, depthPx);
   else ctx.fillRect(leftPx + sideDepthPx, topPx - wallHeightPx, widthPx, depthPx);
+  // A thin guide-light line along the top's front edge, like the 3D wall trim.
+  if (wall.axis === "horizontal" && p.pxPerM >= WALL_EDGE_WIDTH_PX * 8) {
+    ctx.fillStyle = WALL_TOP_HIGHLIGHT_COLOR;
+    ctx.fillRect(leftPx, topPx - wallHeightPx + depthPx - 1, widthPx, 1);
+  }
   ctx.strokeStyle = WALL_EDGE_COLOR;
   ctx.lineWidth = WALL_EDGE_WIDTH_PX;
   if (wall.axis === "horizontal") ctx.strokeRect(leftPx, topPx - wallHeightPx, widthPx, depthPx);
@@ -164,6 +175,7 @@ function drawDoorway(ctx: CanvasRenderingContext2D, p: Map2dProjection, wall: Ro
       length: jambLength,
       height: jambHeight,
       color: DOOR_FRAME_COLOR,
+      finish: undefined,
     };
     drawWallSpan(ctx, p, jamb, faded);
   }
@@ -190,6 +202,7 @@ function drawDoorway(ctx: CanvasRenderingContext2D, p: Map2dProjection, wall: Ro
         thickness: leafThickness,
         height: Math.min(wall.height, 2.05),
         color: DOOR_PANEL_COLOR,
+        finish: undefined,
       };
       drawWallSpan(ctx, p, leaf, faded);
     }
@@ -242,7 +255,7 @@ export function map2dWallDrawItems(layout: RoomLayout): readonly Map2dWallDrawIt
   for (const wall of layout.walls) {
     const doors = doorsByWallId.get(wall.id) ?? [];
     for (const segment of roomWallSolidSegments(wall, doors)) {
-      const span = segmentWall({ ...wall, color: wallColors.get(wall.id) ?? WALL_CAP_COLOR }, segment);
+      const span = segmentWall({ ...wall, color: wallColors.get(wall.id) ?? WALL_CAP_COLOR, finish: wallFinishFor(wall, layout.zones) }, segment);
       // Sort horizontal walls at their near edge, not their centre, so a
       // character or prop just behind the wall cannot paint over its face.
       const depth = span.z + (span.axis === "horizontal" ? span.thickness / 2 : 0);

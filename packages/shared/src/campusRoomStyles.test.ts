@@ -21,7 +21,7 @@ test("every room the campus generator creates has a style", () => {
   }
 });
 
-test("walls, roof and floor of a room share one colour, the floor being the lighter tint", () => {
+test("shared rooms tint walls and a lighter floor alike; studios pair a timber floor with light cabin walls", () => {
   const { layout } = generateCampusMap(INPUTS[1]!);
   const channels = (rgb: number) => [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255];
   for (const zone of layout.zones) {
@@ -29,7 +29,11 @@ test("walls, roof and floor of a room share one colour, the floor being the ligh
     assert.equal(style.roofColor, style.wallColor, `${zone.id} roof matches its walls`);
     const wall = channels(Number.parseInt(style.wallColor.slice(1), 16));
     const floor = channels(style.floorColor);
-    wall.forEach((value, index) => assert.ok(floor[index]! >= value, `${zone.id} floor is never darker than its walls`));
+    if (zone.kind === "private") {
+      // Warm timber: red above green above blue, and darker than the light cabin walls.
+      assert.ok(floor[0]! > floor[1]! && floor[1]! > floor[2]!, `${zone.id} floor is a warm wood tone`);
+      assert.ok(floor.every((value, index) => value < wall[index]!), `${zone.id} walls are lighter than the floor`);
+    } else wall.forEach((value, index) => assert.ok(floor[index]! >= value, `${zone.id} floor is never darker than its walls`));
   }
 });
 

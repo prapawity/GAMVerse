@@ -59,6 +59,11 @@ function routeTo(participant: MeetTravelParticipant, destination: Position, worl
   if (Math.hypot(arrival.x - destination.x, arrival.z - destination.z) > ARRIVAL_TOLERANCE_M) return null;
   return { sessionId: participant.sessionId, points, destination: { x: arrival.x, z: arrival.z } };
 }
+function pointsConnected(a: Position, b: Position, world: WorldConfig): boolean {
+  const points = findAutoRoute(a, b, world);
+  const arrival = points?.at(-1);
+  return Boolean(arrival && Math.hypot(arrival.x - b.x, arrival.z - b.z) <= ARRIVAL_TOLERANCE_M);
+}
 export function planApproachRoute(participant: MeetTravelParticipant, target: Position, geometry: MeetGeometry): MeetWalkingRoute | null {
   if (!meetParticipantAvailable(participant)) return null;
   return approachRoute(participant, target, publicWorld(geometry));
@@ -82,7 +87,8 @@ function rendezvous(from: MeetTravelParticipant, to: MeetTravelParticipant, geom
     const first = routeTo(from, { x: center.x - PARTICIPANT_SEPARATION_M / 2, z: center.z }, world);
     if (!first) continue;
     const second = routeTo(to, { x: center.x + PARTICIPANT_SEPARATION_M / 2, z: center.z }, world);
-    if (second) return { routes: [first, second], geometryRevision: geometry.revision };
+    // Two people meet only where they could walk to each other, never face to face through a wall.
+    if (second && pointsConnected(first.destination, second.destination, world)) return { routes: [first, second], geometryRevision: geometry.revision };
   }
   return null;
 }

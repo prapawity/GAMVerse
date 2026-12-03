@@ -4,10 +4,13 @@ import type { RoomLayoutZone } from "./roomLayout.js";
 export type CampusRoomStyle = { floorColor: number; wallColor: string; roofColor: string };
 
 // Generated private rooms use one soft colour across the floor, walls and roof.
-const STUDIO_PASTEL_SATURATION_MIN = 0.22;
-const STUDIO_PASTEL_SATURATION_SPAN = 0.12;
-const STUDIO_PASTEL_LIGHTNESS_MIN = 0.82;
-const STUDIO_PASTEL_LIGHTNESS_SPAN = 0.08;
+const STUDIO_WOOD_HUE_DEG = 26;
+const STUDIO_WOOD_HUE_SPAN_DEG = 10;
+const STUDIO_PASTEL_SATURATION_MIN = 0.32;
+const STUDIO_PASTEL_SATURATION_SPAN = 0.1;
+const STUDIO_PASTEL_LIGHTNESS_MIN = 0.64;
+const STUDIO_PASTEL_LIGHTNESS_SPAN = 0.06;
+const STUDIO_WALL_COLOR = "#e6ebf0";
 const SHARED_FLOOR_LIFT_TOWARD_WHITE = 0.45;
 const BYTE_MAX = 255;
 const RED_SHIFT = 16;
@@ -20,7 +23,6 @@ function liftTowardWhite(rgb: number, amount: number): number {
   return (lift((rgb >> RED_SHIFT) & BLUE_MASK) << RED_SHIFT) | (lift((rgb >> GREEN_SHIFT) & BLUE_MASK) << GREEN_SHIFT) | lift(rgb & BLUE_MASK);
 }
 const sharedRoomStyleFromBase = (base: number): CampusRoomStyle => ({ floorColor: liftTowardWhite(base, SHARED_FLOOR_LIFT_TOWARD_WHITE), wallColor: toHex(base), roofColor: toHex(base) });
-const studioStyleFromBase = (base: number): CampusRoomStyle => ({ floorColor: base, wallColor: toHex(base), roofColor: toHex(base) });
 
 const FULL_TURN_DEG = 360;
 
@@ -41,12 +43,16 @@ function hslToRgbNumber(hueDeg: number, saturation: number, lightness: number): 
   return (channel(r) << RED_SHIFT) | (channel(g) << GREEN_SHIFT) | channel(b);
 }
 
+/**
+ * Studios share one warm timber floor in slightly different shades (Gather-style cohesion) with light cabin walls; the
+ * old per-room pastel hues turned a team block into a rainbow.
+ */
 function privateStudioStyle(teamNumber: number, officeNumber: number): CampusRoomStyle {
   const seed = roomStyleSeed(teamNumber, officeNumber);
-  const hue = seed % FULL_TURN_DEG;
+  const hue = STUDIO_WOOD_HUE_DEG + (seed % STUDIO_WOOD_HUE_SPAN_DEG);
   const saturation = STUDIO_PASTEL_SATURATION_MIN + ((seed >>> 9) % 100) / 100 * STUDIO_PASTEL_SATURATION_SPAN;
   const lightness = STUDIO_PASTEL_LIGHTNESS_MIN + ((seed >>> 17) % 100) / 100 * STUDIO_PASTEL_LIGHTNESS_SPAN;
-  return studioStyleFromBase(hslToRgbNumber(hue, saturation, lightness));
+  return { floorColor: hslToRgbNumber(hue, saturation, lightness), wallColor: STUDIO_WALL_COLOR, roofColor: STUDIO_WALL_COLOR };
 }
 
 // Meeting and shared rooms are formal: one shared look per room type.

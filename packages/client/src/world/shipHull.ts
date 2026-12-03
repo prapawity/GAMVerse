@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-// The ship around the walkable deck (docs/SPACESHIP_THEME_PLAN.md): a long hull whose bow tapers past the east edge
+// The ship around the walkable deck (PROJECT_DOCS.md, Spaceship theme): a long hull whose bow tapers past the east edge
 // and carries a bridge, a stern block with glowing engines past the west edge, side sponsons, and armour layers that
 // step inward below the deck. The deck itself stays the map's rectangle; everything here is decoration and ignores
 // raycasts. About thirty meshes, shared materials.
@@ -18,6 +18,8 @@ const ENGINE_LENGTH_M = 10;
 const SPONSON_WIDTH_M = 6;
 const SPONSON_LENGTH_RATIO = 0.55;
 const BRIDGE_HEIGHT_M = 5;
+const PORTHOLE_SPACING_M = 4;
+const PLATE_SEAM_SPACING_M = 9;
 const COLORS = {
   hull: "#6b7582",
   hullDark: "#4b5360",
@@ -104,6 +106,22 @@ export function createShipHull(world: { width: number; depth: number }): THREE.G
     box(world.width * SPONSON_LENGTH_RATIO, LAYER_HEIGHT_M, SPONSON_WIDTH_M, hull, -world.width * 0.08, -LAYER_HEIGHT_M / 2 - DECK_DROP_M, z);
     box(world.width * SPONSON_LENGTH_RATIO + 0.1, 0.15, 0.1, trim, -world.width * 0.08, -0.4, z + side * SPONSON_WIDTH_M / 2);
   }
+  // Detail so the large volumes do not read as plain boxes: rows of lit portholes along each sponson and the bridge,
+  // stepped bridge tiers, and armour plate seams along the beam.
+  const porthole = (x: number, y: number, z: number, alongX = true) => box(alongX ? 0.9 : 0.12, 0.45, alongX ? 0.12 : 0.9, windowLight, x, y, z);
+  for (const side of [-1, 1]) {
+    const faceZ = side * (halfBeam + SPONSON_WIDTH_M + 0.06);
+    const length = world.width * SPONSON_LENGTH_RATIO;
+    for (let along = -length / 2 + 2; along < length / 2 - 1; along += PORTHOLE_SPACING_M) porthole(-world.width * 0.08 + along, -LAYER_HEIGHT_M / 2, faceZ);
+    for (let along = -halfLength; along < halfLength; along += PLATE_SEAM_SPACING_M) {
+      box(0.12, LAYER_HEIGHT_M - 0.7, 0.08, hullDark, along, -DECK_DROP_M - LAYER_HEIGHT_M / 2, side * (halfBeam + 0.05));
+    }
+  }
+  for (let tier = 1; tier <= 2; tier += 1) {
+    const tierWidth = bowLength * (0.3 - tier * 0.07);
+    box(tierWidth, 1.4, halfBeam * (0.7 - tier * 0.15), tier % 2 ? plate : hull, bridgeX - tier * 0.6, BRIDGE_HEIGHT_M + 0.6 + tier * 1.3, 0);
+  }
+  for (let index = -3; index <= 3; index += 1) porthole(bridgeX + bowLength * 0.15 + 0.07, BRIDGE_HEIGHT_M - 2.6, index * halfBeam * 0.09, false);
   // The 3D scene puts the map's north-west corner at the origin.
   group.position.set(world.width / 2, 0, world.depth / 2);
   return group;

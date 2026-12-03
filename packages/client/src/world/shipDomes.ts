@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { CIVIC_LOT_DEPTH_M, compactCivicLots, type RoomLayout } from "@gammyverse/shared";
 import { SHIP_PALETTE } from "./shipPalette";
 
-// Garden dome over the park lot and a light frame around the sports deck (docs/SPACESHIP_THEME_PLAN.md, Phase B).
+// Garden dome over the park lot and a light frame around the sports deck (PROJECT_DOCS.md, Spaceship theme).
 // Purely visual: no collision, and the meshes ignore raycasts so clicks and auto-move reach the ground below.
 const DOME_HEIGHT_M = 9;
 const DOME_OPACITY = 0.1;

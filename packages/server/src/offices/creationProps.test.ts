@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool } from "pg";
-import { createCampusOfficeDraft, generateCampusMap, type RoomLayoutProp } from "@gammyverse/shared";
+import { createCampusOfficeDraft, generateCampusMap, shipAsset, type RoomLayoutProp } from "@gammyverse/shared";
 import { saveOfficeProps } from "./repository.js";
 
 const OFFICE_ID = "new-office";
@@ -49,7 +49,7 @@ test("creation saves every furnished campus prop through the office props valida
   );
   assert.equal(saved.props.length, furnished.props.length);
   assert.equal(saved.props.filter(prop => prop.asset === "civic-park-water").length, 2);
-  assert.equal(saved.props.filter(prop => prop.asset === "kit:chair" && prop.id.startsWith("shared-townhall-starter-")).length, 160, "one seat per person in rows of twenty");
+  assert.equal(saved.props.filter(prop => prop.asset === shipAsset("kit:chair") && prop.id.startsWith("shared-townhall-starter-")).length, 160, "one seat per person in rows of twenty");
   assert.equal(saved.props.filter(prop => prop.asset === "office-civic-screen" || prop.asset === "office-townhall-screen").length, 1);
 });
 

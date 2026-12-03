@@ -1,3 +1,4 @@
+import { shipAsset } from "./shipSubstitutes.js";
 import { STUDIO_SIZE_M } from "./campusPrivateRoomTemplate.js";
 import { appendCampusCityBlocks } from "./campusCityBlocks.js";
 import { campusRoomStyle } from "./campusRoomStyles.js";
@@ -158,7 +159,8 @@ export function teamRowOffsetM(row: number, roomDepthM: number, alleyM: number) 
   return row * roomDepthM + Math.ceil(row / 2) * alleyM;
 }
 
-function addProp(layout: RoomLayout, id: string, asset: string, x: number, z: number, rotation = 0, collisionOverride?: boolean, elevation?: number) {
+function addProp(layout: RoomLayout, id: string, templateAsset: string, x: number, z: number, rotation = 0, collisionOverride?: boolean, elevation?: number) {
+  const asset = shipAsset(templateAsset);
   const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
   if (!definition) return;
   layout.props.push({

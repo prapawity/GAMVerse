@@ -40,7 +40,7 @@ function surfaceMaterial(finish: Exclude<RoomWallFinish, "wainscot">, color: str
 }
 
 const trimMaterial = (color: string) => cachedMaterial(`trim|${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.6 }));
-const glassMaterial = () => cachedGlass ??= new THREE.MeshPhysicalMaterial({ color: "#9fdcff", transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.1, depthWrite: false });
+const glassMaterial = () => cachedGlass ??= new THREE.MeshPhysicalMaterial({ color: "#d6f1ff", transparent: true, opacity: 0.18, roughness: 0.02, metalness: 0, depthWrite: false, side: THREE.DoubleSide });
 let cachedGlass: THREE.MeshPhysicalMaterial | undefined;
 const panelMaterial = () => cachedMaterial("panel", () => new THREE.MeshStandardMaterial({ color: "#ffffff", map: finishTexture("panel", paintPanel), roughness: 0.7 }));
 
@@ -94,7 +94,7 @@ export function createWallFinishSegment(segment: WallFinishSegment): THREE.Group
     box(length, WINDOW_SILL_M, thickness, WINDOW_SILL_M / 2, surface);
     box(length, height - WINDOW_HEAD_M, thickness, (height + WINDOW_HEAD_M) / 2, surface);
     for (const side of [-1, 1]) box(WINDOW_SIDE_M, WINDOW_HEAD_M - WINDOW_SILL_M, thickness, (WINDOW_SILL_M + WINDOW_HEAD_M) / 2, surface, side * (length - WINDOW_SIDE_M) / 2);
-    const frame = trimMaterial("#c9d2dc");
+    const frame = trimMaterial("#8fdcff");
     for (const y of [WINDOW_SILL_M, WINDOW_HEAD_M]) box(glassLength, WINDOW_FRAME_M, thickness + 0.02, y, frame);
     const glass = box(glassLength, WINDOW_HEAD_M - WINDOW_SILL_M, 0.03, (WINDOW_SILL_M + WINDOW_HEAD_M) / 2, glassMaterial());
     glass.castShadow = false;

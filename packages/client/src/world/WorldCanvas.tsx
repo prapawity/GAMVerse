@@ -46,6 +46,7 @@ import { createShipDomes } from "./shipDomes";
 import { SHIP_PALETTE } from "./shipPalette";
 import { spaceBackgroundTexture } from "./spaceBackdrop";
 import { createVoxelObject, voxelEntry } from "../assets/voxels/voxelModels";
+import { boxModelFor, createBoxModelObject } from "../assets/boxModels/boxModels";
 import { createFloorFinishMaterial } from "./floorFinishMaterial";
 import { pixelSpriteEntry } from "../assets/pixelSprites/pixelSprites";
 import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFit";
@@ -585,6 +586,8 @@ function makeAvatar(color: number) {
 }
 
 function loadObjModel(name: string, onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) {
+  const boxModel = boxModelFor(name);
+  if (boxModel) { onLoad(createBoxModelObject(boxModel)); return; }
   const voxel = voxelEntry(name);
   if (voxel) { void createVoxelObject(voxel).then(onLoad, onError); return; }
   const sprite = pixelSpriteEntry(name);
@@ -1780,7 +1783,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       for (const wall of roomLayout.walls) {
         const segments = roomWallSolidSegments(wall, roomLayout.doors);
         const owningZone = roomLayout.zones.find((zone) => wall.id.startsWith(`${zone.id}-wall-`));
-        // Spaceship theme (docs/SPACESHIP_THEME_PLAN.md): walls of generated rooms always draw their ship finish, also in
+        // Spaceship theme (PROJECT_DOCS.md, Spaceship theme): walls of generated rooms always draw their ship finish, also in
         // offices saved with the old house-style accent wall models. Free-standing walls keep a model chosen in the editor.
         const wallAsset = owningZone ? undefined : wall.asset;
         for (const segment of segments) {
@@ -1861,7 +1864,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             wall.axis === "horizontal"
               ? new THREE.BoxGeometry(panelWidth, panelHeight, hingeThickness)
               : new THREE.BoxGeometry(hingeThickness, panelHeight, panelWidth),
-            new THREE.MeshStandardMaterial({ color: "#98613f", roughness: 0.72 }),
+            new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.doorPanel, roughness: 0.45, metalness: 0.4 }),
           );
           const along = side < 0 ? 1 : -1;
           panel.position.set(
@@ -1878,7 +1881,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             wall.axis === "horizontal"
               ? new THREE.BoxGeometry(Math.max(0.08, panelWidth - 0.18), Math.max(0.12, panelHeight - 0.28), 0.018)
               : new THREE.BoxGeometry(0.018, Math.max(0.12, panelHeight - 0.28), Math.max(0.08, panelWidth - 0.18)),
-            new THREE.MeshStandardMaterial({ color: "#b98257", roughness: 0.78 }),
+            new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.doorInset, roughness: 0.4, metalness: 0.45 }),
           );
           inset.position.copy(panel.position);
           inset.position.y += 0.01;
@@ -1888,7 +1891,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           hinge.add(inset);
           const handle = new THREE.Mesh(
             new THREE.SphereGeometry(0.045, 8, 6),
-            new THREE.MeshStandardMaterial({ color: "#ffb703", metalness: 0.35, roughness: 0.42 }),
+            new THREE.MeshBasicMaterial({ color: SHIP_PALETTE.guideLight }),
           );
           handle.position.copy(panel.position);
           handle.position.y = panelHeight * 0.48;
@@ -1923,13 +1926,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const postHeight = Math.min(wall.height, 2.15);
         const postWidth = 0.1;
         for (const side of [-1, 1]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? postWidth : frameDepth, postHeight, wall.axis === "vertical" ? postWidth : frameDepth), new THREE.MeshStandardMaterial({ color: "#fb8500", roughness: 0.7 }));
+          const post = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? postWidth : frameDepth, postHeight, wall.axis === "vertical" ? postWidth : frameDepth), new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.domeFrame, roughness: 0.4, metalness: 0.3 }));
           post.position.set(atX + (wall.axis === "horizontal" ? side * door.width / 2 : 0), postHeight / 2, atZ + (wall.axis === "vertical" ? side * door.width / 2 : 0));
           post.castShadow = true;
           campusMapProps.add(post);
           cameraOcclusion.register(post);
         }
-        const lintel = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? door.width + postWidth : frameDepth, 0.12, wall.axis === "vertical" ? door.width + postWidth : frameDepth), new THREE.MeshStandardMaterial({ color: "#fb8500", roughness: 0.7 }));
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? door.width + postWidth : frameDepth, 0.12, wall.axis === "vertical" ? door.width + postWidth : frameDepth), new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.domeFrame, roughness: 0.4, metalness: 0.3 }));
         lintel.position.set(atX, postHeight, atZ);
         lintel.castShadow = true;
         campusMapProps.add(lintel);
@@ -1938,7 +1941,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       const sceneryByAsset = new Map<string, RoomLayoutProp[]>();
       for (const prop of roomLayout.props) {
         const catalog = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
-        if (!isInstancedScenery(catalog) || roomLayout.zones.some(zone => isInsideZone(prop, zone))) continue;
+        // Vehicles are drawn only by the vehicle layer; batching them as scenery drew every car twice.
+        if (!isInstancedScenery(catalog) || catalog?.vehicleId || roomLayout.zones.some(zone => isInsideZone(prop, zone))) continue;
         const placements = sceneryByAsset.get(prop.asset) ?? [];
         placements.push(prop);
         sceneryByAsset.set(prop.asset, placements);
@@ -2339,12 +2343,15 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const getPetModel = (petId: string) => loadKenneyModel(petModels, petId, petModelUrl(petId));
     // Spaceship theme: a generated voxel hover vehicle replaces the car model when one exists for this id.
     const getVehicleModel = (vehicleId: string) => {
-      // Vehicles draw as 2.5D directional sprites: their carved voxel models showed layered artefacts.
+      // Vehicles keep a real 3D voxel model in 3D, so they hold their heading when the camera turns (a camera-facing
+      // sprite turned with the view). The 2D map draws their four-facing sprites instead.
+      const voxel = voxelEntry(vehicleId);
       const sprite = pixelSpriteEntry(vehicleId);
-      if (!sprite?.rotations?.length) return loadKenneyModel(vehicleModels, vehicleId, vehicleModelUrl(vehicleId));
+      if (!voxel && !sprite?.rotations?.length) return loadKenneyModel(vehicleModels, vehicleId, vehicleModelUrl(vehicleId));
       let model = vehicleModels.get(vehicleId);
       if (!model) {
-        model = Promise.resolve({ scene: createDirectionalSpriteObject(sprite) } as unknown as GLTF);
+        const boxModel = boxModelFor(vehicleId);
+        model = (boxModel ? Promise.resolve(createBoxModelObject(boxModel)) : voxel ? createVoxelObject(voxel) : Promise.resolve(createDirectionalSpriteObject(sprite!))).then((scene) => ({ scene }) as unknown as GLTF);
         vehicleModels.set(vehicleId, model);
       }
       return model;

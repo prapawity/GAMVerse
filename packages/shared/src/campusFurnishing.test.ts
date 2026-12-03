@@ -1,3 +1,4 @@
+import { shipAsset } from "./shipSubstitutes.js";
 import { CIVIC_LOT_DEPTH_M, compactCivicLots } from "./campusCompactPlan.js";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -27,13 +28,13 @@ test("civic campus has fifty-seat meeting rooms, a two-hundred-seat townhall and
   const { layout } = createCampusOfficeDraft(FIXTURES[2]!, "furnished");
   const inRoom = (id: string) => layout.props.filter(prop => prop.id.startsWith(`${id}-starter-`));
   // One Town Hall seat per person, in full rows of twenty (150 people → 160 seats).
-  assert.equal(inRoom("shared-townhall").filter(prop => prop.asset === "kit:chair").length, 160);
+  assert.equal(inRoom("shared-townhall").filter(prop => prop.asset === shipAsset("kit:chair")).length, 160);
   for (const zone of layout.zones.filter(zone => /^meeting-(small|large)-/.test(zone.id))) {
-    assert.equal(inRoom(zone.id).filter(prop => prop.asset === "kit:chair").length, 50, zone.id);
+    assert.equal(inRoom(zone.id).filter(prop => prop.asset === shipAsset("kit:chair")).length, 50, zone.id);
   }
   assert.ok(inRoom("shared-lobby").some(prop => prop.id.includes("reception")));
   for (const zone of layout.zones.filter(zone => /^meeting-(small|large)-/.test(zone.id))) {
-    assert.equal(inRoom(zone.id).filter(prop => prop.asset === "kit:chair").length, 50, zone.id);
+    assert.equal(inRoom(zone.id).filter(prop => prop.asset === shipAsset("kit:chair")).length, 50, zone.id);
   }
   assert.ok(inRoom("shared-lobby").some(prop => prop.id.includes("reception")));
   assert.equal(layout.props.filter(prop => prop.asset === "civic-park-water").length, 2);
@@ -235,7 +236,7 @@ test("furnished restrooms have the requested fixture counts and empty restrooms 
       ["kit:bathroomsink", 3],
       ["kit:bathroommirror", 3],
       ["kit:trashcan", 2],
-      ["kit:plantsmall1", 2],
+      [shipAsset("kit:plantsmall1"), 2],
     ] as const) {
       const emptyFixtures = empty.props.filter((prop) => prop.id.startsWith(`${zone.id}-starter-`) && prop.asset === asset);
       const furnishedFixtures = furnished.props.filter((prop) => prop.id.startsWith(`${zone.id}-starter-`) && prop.asset === asset);
@@ -265,7 +266,7 @@ test("furnished restrooms have the requested fixture counts and empty restrooms 
       "kit:bathroommirror",
       "kit:trashcan",
       "kit:loungesofa",
-      "kit:plantsmall1",
+      shipAsset("kit:plantsmall1"),
       "kit:shower",
       "kit:bathtub",
     ].includes(prop.asset)), `${zone.id} contains bathroom fixtures only`);
@@ -306,7 +307,7 @@ test("team meeting rooms start with exactly twenty chairs and a usable decoratio
     assert.equal(meetingZones.length, 10);
     for (const zone of meetingZones) {
       const starterProps = layout.props.filter((prop) => prop.id.startsWith(`${zone.id}-starter-`));
-      const chairs = starterProps.filter((prop) => prop.asset === "kit:chair");
+      const chairs = starterProps.filter((prop) => prop.asset === shipAsset("kit:chair"));
       // One chair per team member, four per row of the two islands (15 people → 16 chairs); 20 without a known team.
       const teamSize = layout.zones.filter((item) => item.id.startsWith(`team-${/\d+$/.exec(zone.name)?.[0]}-office-`)).length;
       const expected = teamSize ? 4 * Math.min(5, Math.max(2, Math.ceil(teamSize / 4))) : 20;
@@ -315,7 +316,7 @@ test("team meeting rooms start with exactly twenty chairs and a usable decoratio
         "table",
         "kit:televisionmodern",
         "office-townhall-podium",
-        "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9",
+        shipAsset("external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9"),
         "kit:kitchencoffeemachine",
         "external-pixel-modern-office-pixel-modern-office-bookshelf-binders-33ed7a74",
       ]) assert.ok(starterProps.some((prop) => prop.asset === asset), `${zone.id} includes ${asset}`);
@@ -323,15 +324,15 @@ test("team meeting rooms start with exactly twenty chairs and a usable decoratio
       assert.ok(starterProps.length <= 160, `${zone.id} stays within the starter prop budget`);
       // The 12 m-deep compact rooms trade the two lounges for one sofa by the door.
       const shallow = zone.depth < 20;
-      assert.equal(starterProps.filter((prop) => prop.asset === "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9").length, shallow ? 1 : 8, `${zone.id} has its lounge seating`);
+      assert.equal(starterProps.filter((prop) => prop.asset === shipAsset("external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9")).length, shallow ? 1 : 8, `${zone.id} has its lounge seating`);
       assert.ok(starterProps.some((prop) => prop.asset === "kit:laptop"));
       assert.ok(starterProps.some((prop) => prop.asset === "kit-food-kit-cup-coffee"));
-      assert.ok(starterProps.some((prop) => prop.asset === "kit:kitchencabinet"));
+      assert.ok(starterProps.some((prop) => prop.asset === shipAsset("kit:kitchencabinet")));
       const refreshmentProps = starterProps.filter(prop => prop.id.includes("-refreshment-"));
       assert.equal(refreshmentProps.length, 6, "one complete refreshment group");
       assert.ok(refreshmentProps.every(prop => Math.abs(prop.z - refreshmentProps[0]!.z) < FLOAT_TOLERANCE_M), "refreshments align along one counter wall");
       const machine = refreshmentProps.find(prop => prop.asset === "kit:kitchencoffeemachine")!;
-      assert.ok(refreshmentProps.some(prop => prop.asset === "kit:kitchencabinet" && Math.abs(prop.x - machine.x) <= 1.5), "floor coffee unit is integrated beside the cabinet run");
+      assert.ok(refreshmentProps.some(prop => prop.asset === shipAsset("kit:kitchencabinet") && Math.abs(prop.x - machine.x) <= 1.5), "floor coffee unit is integrated beside the cabinet run");
       const floorProps = starterProps.filter(prop => !prop.elevation);
       const rectangles = floorProps.map(prop => {
         const width = Math.abs(Math.cos(prop.rotation)) * prop.width + Math.abs(Math.sin(prop.rotation)) * prop.depth;

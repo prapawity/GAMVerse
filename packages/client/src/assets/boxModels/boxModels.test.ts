@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as THREE from "three";
+import { ROOM_PROP_CATALOG } from "@gammyverse/shared";
+import { boxModelFor, createBoxModelObject } from "./boxModels.ts";
+
+const MODEL_ASSETS = ["external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc", "kit:chairdesk", "kit:chair", "kit:bedsingle", "kit:loungesofa", "table", "car-sedan", "vehicle-truck"];
+// Vehicles are sized by their real footprint, not the catalog's toy-car bounds.
+const VEHICLE_SIZE_M = { "car-sedan": [2.2, 4.4], "vehicle-truck": [2.7, 5.0] } as Record<string, [number, number]>;
+
+test("box models stand on the floor at real size inside their catalog footprint", () => {
+  for (const asset of MODEL_ASSETS) {
+    const id = boxModelFor(asset);
+    assert.ok(id, `${asset} has a box model`);
+    const bounds = new THREE.Box3().setFromObject(createBoxModelObject(id!));
+    const size = bounds.getSize(new THREE.Vector3());
+    // Hover vehicles float a hand's width above the deck; furniture stands on it.
+    assert.ok(Math.abs(bounds.min.y) < (VEHICLE_SIZE_M[asset] ? 0.05 : 1e-6), `${asset} stands on y = 0`);
+    const catalog = ROOM_PROP_CATALOG.find((item) => item.asset === asset)!;
+    const [width, depth] = VEHICLE_SIZE_M[asset] ?? [catalog.width, catalog.depth];
+    assert.ok(size.x <= width + 0.1 && size.z <= depth + 0.1, `${asset} ${size.x.toFixed(2)} × ${size.z.toFixed(2)} fits ${width} × ${depth}`);
+  }
+});
+
+test("models share one geometry per id", () => {
+  const id = boxModelFor("kit:chair")!;
+  const first = createBoxModelObject(id).children[0] as THREE.Mesh;
+  const second = createBoxModelObject(id).children[0] as THREE.Mesh;
+  assert.equal(first.geometry, second.geometry);
+});
+
+test("every ship prop builds a box model on the floor inside its footprint", async () => {
+  const { SHIP_PROPS } = await import("@gammyverse/shared");
+  for (const prop of SHIP_PROPS) {
+    const id = boxModelFor(prop.asset);
+    assert.ok(id, `${prop.asset} has a box model`);
+    const bounds = new THREE.Box3().setFromObject(createBoxModelObject(id!));
+    const size = bounds.getSize(new THREE.Vector3());
+    assert.ok(bounds.min.y > -1e-6, `${prop.asset} does not sink below the floor`);
+    assert.ok(size.x <= prop.widthM + 0.05 && size.z <= prop.depthM + 0.05, `${prop.asset} ${size.x.toFixed(2)} × ${size.z.toFixed(2)} fits ${prop.widthM} × ${prop.depthM}`);
+  }
+});

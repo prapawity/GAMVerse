@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { CIVIC_LOT_DEPTH_M, compactCivicLots, type RoomLayout } from "@gammyverse/shared";
 
-// Ground art for the two open civic lots, sized from the saved layout (docs/SPACESHIP_THEME_PLAN.md, Phase B):
+// Ground art for the two open civic lots, sized from the saved layout (PROJECT_DOCS.md, Spaceship theme):
 // the garden under the dome (beds, cross paths and a round water tank) and the sports deck (turf, lines, centre circle).
 // Replaces the fixed-coordinate park and football field visuals that only fitted the old 52 m civic row.
 const GROUND_Y_M = 0.01;

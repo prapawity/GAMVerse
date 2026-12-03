@@ -1,4 +1,4 @@
-// Colours of the spaceship theme (docs/SPACESHIP_THEME_PLAN.md), shared by the 3D and 2D renderers.
+// Colours of the spaceship theme (PROJECT_DOCS.md, Spaceship theme), shared by the 3D and 2D renderers.
 export const SHIP_PALETTE = {
   /** Transit corridor floor (was asphalt). */
   corridor: "#2f3742",
@@ -13,4 +13,7 @@ export const SHIP_PALETTE = {
   /** Glass of the garden dome and the light frame of the sports deck. */
   domeGlass: "#bfeaff",
   domeFrame: "#8fdcff",
+  /** Sliding door leaf and its inset panel (doors used to be timber). */
+  doorPanel: "#5b6675",
+  doorInset: "#7f8b99",
 } as const;

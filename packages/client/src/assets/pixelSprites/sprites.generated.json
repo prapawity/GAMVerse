@@ -64,34 +64,34 @@
     ]
   },
   "kit:chairdesk": {
-    "file": "/assets/voxel/chair-office-orange/r0.png",
-    "widthPx": 20,
-    "heightPx": 40,
+    "file": "/assets/pixel/chair-office-orange-r0.png",
+    "widthPx": 28,
+    "heightPx": 41,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/chair-office-orange/r0.png",
-        "widthPx": 20,
-        "heightPx": 40,
-        "groundOffsetM": 0.28125
+        "file": "/assets/pixel/chair-office-orange-r0.png",
+        "widthPx": 28,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
       },
       {
-        "file": "/assets/voxel/chair-office-orange/r1.png",
-        "widthPx": 20,
-        "heightPx": 37,
-        "groundOffsetM": 0.28125
+        "file": "/assets/pixel/chair-office-orange-r1.png",
+        "widthPx": 25,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
       },
       {
-        "file": "/assets/voxel/chair-office-orange/r2.png",
-        "widthPx": 20,
-        "heightPx": 33,
-        "groundOffsetM": 0.28125
+        "file": "/assets/pixel/chair-office-orange-r2.png",
+        "widthPx": 28,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
       },
       {
-        "file": "/assets/voxel/chair-office-orange/r3.png",
-        "widthPx": 20,
-        "heightPx": 37,
-        "groundOffsetM": 0.28125
+        "file": "/assets/pixel/chair-office-orange-r3.png",
+        "widthPx": 25,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
       }
     ]
   },
@@ -252,34 +252,34 @@
     "pxPerM": 32
   },
   "kit:chair": {
-    "file": "/assets/voxel/chair-wood/r0.png",
-    "widthPx": 17,
+    "file": "/assets/pixel/chair-wood-r0.png",
+    "widthPx": 24,
     "heightPx": 40,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/chair-wood/r0.png",
-        "widthPx": 17,
+        "file": "/assets/pixel/chair-wood-r0.png",
+        "widthPx": 24,
         "heightPx": 40,
         "groundOffsetM": 0.25
       },
       {
-        "file": "/assets/voxel/chair-wood/r1.png",
-        "widthPx": 18,
+        "file": "/assets/pixel/chair-wood-r1.png",
+        "widthPx": 23,
         "heightPx": 40,
-        "groundOffsetM": 0.234375
+        "groundOffsetM": 0.23
       },
       {
-        "file": "/assets/voxel/chair-wood/r2.png",
-        "widthPx": 17,
-        "heightPx": 33,
+        "file": "/assets/pixel/chair-wood-r2.png",
+        "widthPx": 28,
+        "heightPx": 40,
         "groundOffsetM": 0.25
       },
       {
-        "file": "/assets/voxel/chair-wood/r3.png",
-        "widthPx": 18,
+        "file": "/assets/pixel/chair-wood-r3.png",
+        "widthPx": 24,
         "heightPx": 40,
-        "groundOffsetM": 0.234375
+        "groundOffsetM": 0.23
       }
     ]
   },
@@ -544,130 +544,130 @@
     ]
   },
   "kit:bedsingle": {
-    "file": "/assets/voxel/bed-single/r0.png",
-    "widthPx": 34,
+    "file": "/assets/pixel/bed-single-r0.png",
+    "widthPx": 41,
     "heightPx": 53,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/bed-single/r0.png",
-        "widthPx": 34,
+        "file": "/assets/pixel/bed-single-r0.png",
+        "widthPx": 41,
         "heightPx": 53,
         "groundOffsetM": 1
       },
       {
-        "file": "/assets/voxel/bed-single/r1.png",
-        "widthPx": 66,
-        "heightPx": 36,
+        "file": "/assets/pixel/bed-single-r1.png",
+        "widthPx": 57,
+        "heightPx": 37,
         "groundOffsetM": 0.5
       },
       {
-        "file": "/assets/voxel/bed-single/r2.png",
-        "widthPx": 34,
-        "heightPx": 44,
+        "file": "/assets/pixel/bed-single-r2.png",
+        "widthPx": 42,
+        "heightPx": 53,
         "groundOffsetM": 1
       },
       {
-        "file": "/assets/voxel/bed-single/r3.png",
-        "widthPx": 66,
-        "heightPx": 36,
+        "file": "/assets/pixel/bed-single-r3.png",
+        "widthPx": 52,
+        "heightPx": 37,
         "groundOffsetM": 0.5
       }
     ]
   },
   "external-cozy-home-interiors-cozy-home-interiors-single-bed-7cf46abc": {
-    "file": "/assets/voxel/bed-single/r0.png",
-    "widthPx": 34,
+    "file": "/assets/pixel/bed-single-r0.png",
+    "widthPx": 41,
     "heightPx": 53,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/bed-single/r0.png",
-        "widthPx": 34,
+        "file": "/assets/pixel/bed-single-r0.png",
+        "widthPx": 41,
         "heightPx": 53,
         "groundOffsetM": 1
       },
       {
-        "file": "/assets/voxel/bed-single/r1.png",
-        "widthPx": 66,
-        "heightPx": 36,
+        "file": "/assets/pixel/bed-single-r1.png",
+        "widthPx": 57,
+        "heightPx": 37,
         "groundOffsetM": 0.5
       },
       {
-        "file": "/assets/voxel/bed-single/r2.png",
-        "widthPx": 34,
-        "heightPx": 44,
+        "file": "/assets/pixel/bed-single-r2.png",
+        "widthPx": 42,
+        "heightPx": 53,
         "groundOffsetM": 1
       },
       {
-        "file": "/assets/voxel/bed-single/r3.png",
-        "widthPx": 66,
-        "heightPx": 36,
+        "file": "/assets/pixel/bed-single-r3.png",
+        "widthPx": 52,
+        "heightPx": 37,
         "groundOffsetM": 0.5
       }
     ]
   },
   "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9": {
-    "file": "/assets/voxel/sofa-three/r0.png",
-    "widthPx": 69,
-    "heightPx": 41,
+    "file": "/assets/pixel/sofa-three-r0.png",
+    "widthPx": 87,
+    "heightPx": 44,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/sofa-three/r0.png",
-        "widthPx": 69,
-        "heightPx": 41,
-        "groundOffsetM": 0.453125
+        "file": "/assets/pixel/sofa-three-r0.png",
+        "widthPx": 87,
+        "heightPx": 44,
+        "groundOffsetM": 0.45
       },
       {
-        "file": "/assets/voxel/sofa-three/r1.png",
-        "widthPx": 31,
-        "heightPx": 58,
-        "groundOffsetM": 1.046875
+        "file": "/assets/pixel/sofa-three-r1.png",
+        "widthPx": 72,
+        "heightPx": 63,
+        "groundOffsetM": 1.05
       },
       {
-        "file": "/assets/voxel/sofa-three/r2.png",
-        "widthPx": 69,
-        "heightPx": 33,
-        "groundOffsetM": 0.453125
+        "file": "/assets/pixel/sofa-three-r2.png",
+        "widthPx": 90,
+        "heightPx": 44,
+        "groundOffsetM": 0.45
       },
       {
-        "file": "/assets/voxel/sofa-three/r3.png",
-        "widthPx": 31,
-        "heightPx": 58,
-        "groundOffsetM": 1.046875
+        "file": "/assets/pixel/sofa-three-r3.png",
+        "widthPx": 55,
+        "heightPx": 63,
+        "groundOffsetM": 1.05
       }
     ]
   },
   "kit:loungesofa": {
-    "file": "/assets/voxel/sofa-three/r0.png",
-    "widthPx": 69,
-    "heightPx": 41,
+    "file": "/assets/pixel/sofa-three-r0.png",
+    "widthPx": 87,
+    "heightPx": 44,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/sofa-three/r0.png",
-        "widthPx": 69,
-        "heightPx": 41,
-        "groundOffsetM": 0.453125
+        "file": "/assets/pixel/sofa-three-r0.png",
+        "widthPx": 87,
+        "heightPx": 44,
+        "groundOffsetM": 0.45
       },
       {
-        "file": "/assets/voxel/sofa-three/r1.png",
-        "widthPx": 31,
-        "heightPx": 58,
-        "groundOffsetM": 1.046875
+        "file": "/assets/pixel/sofa-three-r1.png",
+        "widthPx": 72,
+        "heightPx": 63,
+        "groundOffsetM": 1.05
       },
       {
-        "file": "/assets/voxel/sofa-three/r2.png",
-        "widthPx": 69,
-        "heightPx": 33,
-        "groundOffsetM": 0.453125
+        "file": "/assets/pixel/sofa-three-r2.png",
+        "widthPx": 90,
+        "heightPx": 44,
+        "groundOffsetM": 0.45
       },
       {
-        "file": "/assets/voxel/sofa-three/r3.png",
-        "widthPx": 31,
-        "heightPx": 58,
-        "groundOffsetM": 1.046875
+        "file": "/assets/pixel/sofa-three-r3.png",
+        "widthPx": 55,
+        "heightPx": 63,
+        "groundOffsetM": 1.05
       }
     ]
   },
@@ -1152,13 +1152,13 @@
   },
   "kenney-city-kit-roads-light-curved": {
     "file": "/assets/pixel/street-light.png",
-    "widthPx": 86,
+    "widthPx": 55,
     "heightPx": 146,
     "pxPerM": 32
   },
   "external-city-park-and-playground-33677": {
     "file": "/assets/pixel/street-light.png",
-    "widthPx": 86,
+    "widthPx": 55,
     "heightPx": 146,
     "pxPerM": 32
   },
@@ -1219,34 +1219,34 @@
     "pxPerM": 32
   },
   "external-cozy-home-interiors-cozy-home-interiors-desk-chair-03b83468": {
-    "file": "/assets/voxel/desk-chair-cozy/r0.png",
-    "widthPx": 20,
+    "file": "/assets/pixel/desk-chair-cozy-r0.png",
+    "widthPx": 27,
     "heightPx": 43,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/desk-chair-cozy/r0.png",
-        "widthPx": 20,
+        "file": "/assets/pixel/desk-chair-cozy-r0.png",
+        "widthPx": 27,
         "heightPx": 43,
-        "groundOffsetM": 0.28125
+        "groundOffsetM": 0.275
       },
       {
-        "file": "/assets/voxel/desk-chair-cozy/r1.png",
-        "widthPx": 20,
-        "heightPx": 40,
-        "groundOffsetM": 0.28125
+        "file": "/assets/pixel/desk-chair-cozy-r1.png",
+        "widthPx": 27,
+        "heightPx": 43,
+        "groundOffsetM": 0.275
       },
       {
-        "file": "/assets/voxel/desk-chair-cozy/r2.png",
-        "widthPx": 20,
-        "heightPx": 36,
-        "groundOffsetM": 0.28125
+        "file": "/assets/pixel/desk-chair-cozy-r2.png",
+        "widthPx": 27,
+        "heightPx": 43,
+        "groundOffsetM": 0.275
       },
       {
-        "file": "/assets/voxel/desk-chair-cozy/r3.png",
-        "widthPx": 20,
-        "heightPx": 40,
-        "groundOffsetM": 0.28125
+        "file": "/assets/pixel/desk-chair-cozy-r3.png",
+        "widthPx": 25,
+        "heightPx": 43,
+        "groundOffsetM": 0.275
       }
     ]
   },
@@ -1503,290 +1503,290 @@
     "animation": "sway"
   },
   "car-sedan": {
-    "file": "/assets/voxel/hover-cart/r0.png",
-    "widthPx": 72,
-    "heightPx": 91,
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/hover-cart/r0.png",
-        "widthPx": 72,
-        "heightPx": 91,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r1.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       },
       {
-        "file": "/assets/voxel/hover-cart/r2.png",
-        "widthPx": 72,
-        "heightPx": 84,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r3.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       }
     ]
   },
   "car-hatchback-sports": {
-    "file": "/assets/voxel/hover-cart/r0.png",
-    "widthPx": 72,
-    "heightPx": 91,
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/hover-cart/r0.png",
-        "widthPx": 72,
-        "heightPx": 91,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r1.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       },
       {
-        "file": "/assets/voxel/hover-cart/r2.png",
-        "widthPx": 72,
-        "heightPx": 84,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r3.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       }
     ]
   },
   "car-taxi": {
-    "file": "/assets/voxel/hover-cart/r0.png",
-    "widthPx": 72,
-    "heightPx": 91,
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/hover-cart/r0.png",
-        "widthPx": 72,
-        "heightPx": 91,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r1.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       },
       {
-        "file": "/assets/voxel/hover-cart/r2.png",
-        "widthPx": 72,
-        "heightPx": 84,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r3.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       }
     ]
   },
   "car-kart-oopi": {
-    "file": "/assets/voxel/hover-cart/r0.png",
-    "widthPx": 72,
-    "heightPx": 91,
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/hover-cart/r0.png",
-        "widthPx": 72,
-        "heightPx": 91,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r1.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       },
       {
-        "file": "/assets/voxel/hover-cart/r2.png",
-        "widthPx": 72,
-        "heightPx": 84,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r3.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       }
     ]
   },
   "vehicle-speedster": {
-    "file": "/assets/voxel/hover-cart/r0.png",
-    "widthPx": 72,
-    "heightPx": 91,
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/hover-cart/r0.png",
-        "widthPx": 72,
-        "heightPx": 91,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r1.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       },
       {
-        "file": "/assets/voxel/hover-cart/r2.png",
-        "widthPx": 72,
-        "heightPx": 84,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r3.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       }
     ]
   },
   "vehicle-racer": {
-    "file": "/assets/voxel/hover-cart/r0.png",
-    "widthPx": 72,
-    "heightPx": 91,
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/hover-cart/r0.png",
-        "widthPx": 72,
-        "heightPx": 91,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r1.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       },
       {
-        "file": "/assets/voxel/hover-cart/r2.png",
-        "widthPx": 72,
-        "heightPx": 84,
-        "groundOffsetM": 2.203125
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
       },
       {
-        "file": "/assets/voxel/hover-cart/r3.png",
-        "widthPx": 143,
-        "heightPx": 61,
-        "groundOffsetM": 1.09375
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
       }
     ]
   },
   "vehicle-suv": {
-    "file": "/assets/voxel/hover-hauler/r0.png",
-    "widthPx": 88,
-    "heightPx": 131,
+    "file": "/assets/pixel/hover-hauler-r0.png",
+    "widthPx": 108,
+    "heightPx": 140,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/hover-hauler/r0.png",
-        "widthPx": 88,
-        "heightPx": 131,
+        "file": "/assets/pixel/hover-hauler-r0.png",
+        "widthPx": 108,
+        "heightPx": 140,
         "groundOffsetM": 2.5
       },
       {
-        "file": "/assets/voxel/hover-hauler/r1.png",
-        "widthPx": 162,
-        "heightPx": 94,
-        "groundOffsetM": 1.34375
+        "file": "/assets/pixel/hover-hauler-r1.png",
+        "widthPx": 226,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
       },
       {
-        "file": "/assets/voxel/hover-hauler/r2.png",
-        "widthPx": 88,
-        "heightPx": 115,
+        "file": "/assets/pixel/hover-hauler-r2.png",
+        "widthPx": 104,
+        "heightPx": 140,
         "groundOffsetM": 2.5
       },
       {
-        "file": "/assets/voxel/hover-hauler/r3.png",
-        "widthPx": 162,
-        "heightPx": 94,
-        "groundOffsetM": 1.34375
+        "file": "/assets/pixel/hover-hauler-r3.png",
+        "widthPx": 178,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
       }
     ]
   },
   "vehicle-monster-truck": {
-    "file": "/assets/voxel/hover-hauler/r0.png",
-    "widthPx": 88,
-    "heightPx": 131,
+    "file": "/assets/pixel/hover-hauler-r0.png",
+    "widthPx": 108,
+    "heightPx": 140,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/hover-hauler/r0.png",
-        "widthPx": 88,
-        "heightPx": 131,
+        "file": "/assets/pixel/hover-hauler-r0.png",
+        "widthPx": 108,
+        "heightPx": 140,
         "groundOffsetM": 2.5
       },
       {
-        "file": "/assets/voxel/hover-hauler/r1.png",
-        "widthPx": 162,
-        "heightPx": 94,
-        "groundOffsetM": 1.34375
+        "file": "/assets/pixel/hover-hauler-r1.png",
+        "widthPx": 226,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
       },
       {
-        "file": "/assets/voxel/hover-hauler/r2.png",
-        "widthPx": 88,
-        "heightPx": 115,
+        "file": "/assets/pixel/hover-hauler-r2.png",
+        "widthPx": 104,
+        "heightPx": 140,
         "groundOffsetM": 2.5
       },
       {
-        "file": "/assets/voxel/hover-hauler/r3.png",
-        "widthPx": 162,
-        "heightPx": 94,
-        "groundOffsetM": 1.34375
+        "file": "/assets/pixel/hover-hauler-r3.png",
+        "widthPx": 178,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
       }
     ]
   },
   "vehicle-truck": {
-    "file": "/assets/voxel/hover-hauler/r0.png",
-    "widthPx": 88,
-    "heightPx": 131,
+    "file": "/assets/pixel/hover-hauler-r0.png",
+    "widthPx": 108,
+    "heightPx": 140,
     "pxPerM": 32,
     "rotations": [
       {
-        "file": "/assets/voxel/hover-hauler/r0.png",
-        "widthPx": 88,
-        "heightPx": 131,
+        "file": "/assets/pixel/hover-hauler-r0.png",
+        "widthPx": 108,
+        "heightPx": 140,
         "groundOffsetM": 2.5
       },
       {
-        "file": "/assets/voxel/hover-hauler/r1.png",
-        "widthPx": 162,
-        "heightPx": 94,
-        "groundOffsetM": 1.34375
+        "file": "/assets/pixel/hover-hauler-r1.png",
+        "widthPx": 226,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
       },
       {
-        "file": "/assets/voxel/hover-hauler/r2.png",
-        "widthPx": 88,
-        "heightPx": 115,
+        "file": "/assets/pixel/hover-hauler-r2.png",
+        "widthPx": 104,
+        "heightPx": 140,
         "groundOffsetM": 2.5
       },
       {
-        "file": "/assets/voxel/hover-hauler/r3.png",
-        "widthPx": 162,
-        "heightPx": 94,
-        "groundOffsetM": 1.34375
+        "file": "/assets/pixel/hover-hauler-r3.png",
+        "widthPx": 178,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
       }
     ]
   }

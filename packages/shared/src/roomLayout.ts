@@ -1,3 +1,4 @@
+import { SHIP_PROP_CATALOG } from "./shipProps.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
 import { isRoomWallFinish, type RoomWallFinish } from "./wallFinish.js";
 import type { RoomLayoutProp, RoomPropDefinition, RoomPropEditorRole } from "./roomPropTypes.js";
@@ -861,7 +862,7 @@ const SUBURBAN_TREE_COLLISION_M: Readonly<Record<string, readonly [number, numbe
 };
 
 /** Shared behavioral hints for the prop library. Placement/interaction support can be enabled progressively. */
-export const ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [...ROOM_PROP_CATALOG_BASE, ...EXTERNAL_ROOM_PROP_CATALOG, ...NATURE_ROOM_PROP_CATALOG, ...KENNEY_EDITOR_PROP_CATALOG].map((item) => {
+export const ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [...ROOM_PROP_CATALOG_BASE, ...EXTERNAL_ROOM_PROP_CATALOG, ...NATURE_ROOM_PROP_CATALOG, ...KENNEY_EDITOR_PROP_CATALOG, ...SHIP_PROP_CATALOG].map((item) => {
   const isFinishedBuilding = FINISHED_BUILDING_PROP_ASSETS.has(item.asset);
   const environmentScale = ENVIRONMENT_PROP_SCALE[item.asset] ?? (/^kit-city-kit-industrial-building-[a-t]$/.test(item.asset) ? INDUSTRIAL_BUILDING_PREFAB_SCALE : 1);
   const baseScale = environmentScale * (isCampusTreeAsset(item.asset) ? CAMPUS_TREE_SCALE : 1);

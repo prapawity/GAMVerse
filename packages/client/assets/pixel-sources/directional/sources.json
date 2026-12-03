@@ -1,0 +1,251 @@
+[
+ {
+  "id": "chair-wood",
+  "assets": [
+   "kit:chair"
+  ],
+  "widthM": 0.46,
+  "depthM": 0.5,
+  "heightM": 0.95,
+  "prompt": "simple wooden dining chair with a slatted backrest and orange seat cushion"
+ },
+ {
+  "id": "chair-office-orange",
+  "assets": [
+   "kit:chairdesk"
+  ],
+  "widthM": 0.55,
+  "depthM": 0.55,
+  "heightM": 0.95,
+  "prompt": "orange office swivel chair with a five-star base"
+ },
+ {
+  "id": "desk-chair-cozy",
+  "assets": [
+   "external-cozy-home-interiors-cozy-home-interiors-desk-chair-03b83468"
+  ],
+  "widthM": 0.55,
+  "depthM": 0.55,
+  "heightM": 1,
+  "prompt": "cozy grey fabric desk chair on a swivel base"
+ },
+ {
+  "id": "bed-single",
+  "assets": [
+   "kit:bedsingle",
+   "external-cozy-home-interiors-cozy-home-interiors-single-bed-7cf46abc"
+  ],
+  "widthM": 1,
+  "depthM": 2,
+  "heightM": 0.6,
+  "prompt": "single bed: light wood frame, white pillow at the headboard end, solid blue blanket"
+ },
+ {
+  "id": "sofa-three",
+  "assets": [
+   "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9",
+   "kit:loungesofa"
+  ],
+  "widthM": 2.1,
+  "depthM": 0.9,
+  "heightM": 0.85,
+  "prompt": "three-seat sofa in solid teal fabric with low backrest and two armrests"
+ },
+ {
+  "id": "hover-cart",
+  "assets": [
+   "car-sedan",
+   "car-hatchback-sports",
+   "car-taxi",
+   "car-kart-oopi",
+   "vehicle-speedster",
+   "vehicle-racer"
+  ],
+  "widthM": 2.2,
+  "depthM": 4.4,
+  "heightM": 1.2,
+  "prompt": "small two-seat hover cart: smooth rounded white capsule body, tinted blue glass canopy, no wheels, thin cyan glow underneath"
+ },
+ {
+  "id": "hover-hauler",
+  "assets": [
+   "vehicle-suv",
+   "vehicle-monster-truck",
+   "vehicle-truck"
+  ],
+  "widthM": 2.7,
+  "depthM": 5,
+  "heightM": 1.8,
+  "prompt": "boxy cargo hover hauler: white body with orange side panels, small cab with blue window at the front, no wheels, thin cyan glow underneath"
+ },
+ {
+  "id": "ship-bed-pod",
+  "assets": [
+   "ship-bed-pod"
+  ],
+  "widthM": 1,
+  "depthM": 2,
+  "heightM": 0.9,
+  "prompt": "sleeping pod bed: white shell, blue blanket, soft cyan reading light"
+ },
+ {
+  "id": "ship-desk-compact",
+  "assets": [
+   "ship-desk-compact"
+  ],
+  "widthM": 1.2,
+  "depthM": 0.6,
+  "heightM": 0.75,
+  "prompt": "compact light wood desk on white legs with a slim monitor"
+ },
+ {
+  "id": "ship-armchair",
+  "assets": [
+   "ship-armchair"
+  ],
+  "widthM": 0.8,
+  "depthM": 0.8,
+  "heightM": 0.9,
+  "prompt": "cozy teal armchair with rounded arms"
+ },
+ {
+  "id": "ship-desk-chair",
+  "assets": [
+   "ship-desk-chair"
+  ],
+  "widthM": 0.55,
+  "depthM": 0.55,
+  "heightM": 0.95,
+  "prompt": "orange swivel desk chair on a five-star base"
+ },
+ {
+  "id": "ship-dining-chair",
+  "assets": [
+   "ship-dining-chair"
+  ],
+  "widthM": 0.45,
+  "depthM": 0.5,
+  "heightM": 0.9,
+  "prompt": "white dining chair with a teal seat"
+ },
+ {
+  "id": "ship-meeting-chair",
+  "assets": [
+   "ship-meeting-chair"
+  ],
+  "widthM": 0.55,
+  "depthM": 0.55,
+  "heightM": 0.9,
+  "prompt": "dark meeting chair with a teal seat on a swivel base"
+ },
+ {
+  "id": "ship-lounge-sofa",
+  "assets": [
+   "ship-lounge-sofa"
+  ],
+  "widthM": 2.1,
+  "depthM": 0.9,
+  "heightM": 0.85,
+  "prompt": "three-seat teal sofa with low back"
+ },
+ {
+  "id": "ship-lounge-chair",
+  "assets": [
+   "ship-lounge-chair"
+  ],
+  "widthM": 0.8,
+  "depthM": 0.8,
+  "heightM": 0.8,
+  "prompt": "white lounge chair with a teal cushion"
+ },
+ {
+  "id": "ship-reception-desk",
+  "assets": [
+   "ship-reception-desk"
+  ],
+  "widthM": 2.4,
+  "depthM": 0.9,
+  "heightM": 1.1,
+  "prompt": "curved white reception desk with a wood top and cyan glow"
+ },
+ {
+  "id": "ship-waiting-bench",
+  "assets": [
+   "ship-waiting-bench"
+  ],
+  "widthM": 1.6,
+  "depthM": 0.5,
+  "heightM": 0.45,
+  "prompt": "steel waiting bench with teal cushions"
+ },
+ {
+  "id": "ship-waiting-sofa",
+  "assets": [
+   "ship-waiting-sofa"
+  ],
+  "widthM": 1.8,
+  "depthM": 0.8,
+  "heightM": 0.8,
+  "prompt": "blue two-seat waiting sofa"
+ },
+ {
+  "id": "ship-auditorium-seat",
+  "assets": [
+   "ship-auditorium-seat"
+  ],
+  "widthM": 0.55,
+  "depthM": 0.6,
+  "heightM": 0.9,
+  "prompt": "red auditorium seat on a dark frame"
+ },
+ {
+  "id": "ship-workstation",
+  "assets": [
+   "ship-workstation"
+  ],
+  "widthM": 1.6,
+  "depthM": 0.8,
+  "heightM": 1.2,
+  "prompt": "white desk with two monitors and a keyboard"
+ },
+ {
+  "id": "ship-standing-desk",
+  "assets": [
+   "ship-standing-desk"
+  ],
+  "widthM": 1.4,
+  "depthM": 0.7,
+  "heightM": 1.1,
+  "prompt": "tall standing desk with a laptop"
+ },
+ {
+  "id": "ship-garden-bench",
+  "assets": [
+   "ship-garden-bench"
+  ],
+  "widthM": 1.6,
+  "depthM": 0.5,
+  "heightM": 0.5,
+  "prompt": "wood slat bench on steel legs"
+ },
+ {
+  "id": "ship-bleacher",
+  "assets": [
+   "ship-bleacher"
+  ],
+  "widthM": 3,
+  "depthM": 1.5,
+  "heightM": 1.2,
+  "prompt": "three-step steel bleacher with blue seats"
+ },
+ {
+  "id": "ship-hover-bike",
+  "assets": [
+   "ship-hover-bike"
+  ],
+  "widthM": 0.8,
+  "depthM": 2,
+  "heightM": 1,
+  "prompt": "red hover bike with a cyan glow underneath"
+ }
+]

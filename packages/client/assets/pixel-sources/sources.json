@@ -59,7 +59,7 @@
       "kit:bookcaseopenlow"
     ],
     "prompt": "low open wooden bookcase, two shelves with colourful books and a small plant",
-    "heightM": 1.0
+    "heightM": 1
   },
   {
     "id": "books-stack",
@@ -229,7 +229,7 @@
       "quaternius-sushi-table"
     ],
     "prompt": "rectangular light wood meeting table",
-    "heightM": 1.0
+    "heightM": 1
   },
   {
     "id": "monitor",
@@ -342,7 +342,7 @@
       "kit:bathroomsink"
     ],
     "prompt": "white bathroom sink on a pedestal with tap",
-    "heightM": 1.0
+    "heightM": 1
   },
   {
     "id": "bathroom-mirror",
@@ -426,7 +426,7 @@
       "kenney-city-kit-roads-light-curved",
       "external-city-park-and-playground-33677"
     ],
-    "prompt": "tall modern street light, curved pole",
+    "prompt": "spaceship deck light pylon: slim grey metal post with a glowing cyan light head on top",
     "heightM": 4.5
   },
   {
@@ -511,7 +511,7 @@
       "external-cozy-home-interiors-cozy-home-interiors-desk-chair-03b83468"
     ],
     "prompt": "cozy office desk chair with fabric seat",
-    "heightM": 1.0
+    "heightM": 1
   },
   {
     "id": "tree-autumn",
@@ -584,5 +584,725 @@
     "prompt": "small round conifer shrub in a compact steel hydroponic planter pod with a cyan rim",
     "animation": "sway",
     "heightM": 2.6
+  },
+  {
+    "id": "ship-nightstand",
+    "source": "ship/ship-nightstand.png",
+    "assets": [
+      "ship-nightstand"
+    ],
+    "prompt": "small white nightstand with one drawer and a cyan light strip",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-wardrobe",
+    "source": "ship/ship-wardrobe.png",
+    "assets": [
+      "ship-wardrobe"
+    ],
+    "prompt": "tall white wardrobe with two sliding doors and a cyan seam",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-bookshelf",
+    "source": "ship/ship-bookshelf.png",
+    "assets": [
+      "ship-bookshelf"
+    ],
+    "prompt": "tall white bookshelf with colourful books",
+    "heightM": 1.98
+  },
+  {
+    "id": "ship-floor-lamp",
+    "source": "ship/ship-floor-lamp.png",
+    "assets": [
+      "ship-floor-lamp"
+    ],
+    "prompt": "slim steel floor lamp with a warm glowing shade",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-table-lamp",
+    "source": "ship/ship-table-lamp.png",
+    "assets": [
+      "ship-table-lamp"
+    ],
+    "prompt": "small steel table lamp with a warm glowing shade",
+    "heightM": 0.53
+  },
+  {
+    "id": "ship-rug-round",
+    "source": "ship/ship-rug-round.png",
+    "assets": [
+      "ship-rug-round"
+    ],
+    "prompt": "round soft blue rug with a lighter ring",
+    "heightM": 0.82
+  },
+  {
+    "id": "ship-rug-long",
+    "source": "ship/ship-rug-long.png",
+    "assets": [
+      "ship-rug-long"
+    ],
+    "prompt": "rectangular teal rug with a light border",
+    "heightM": 0.62
+  },
+  {
+    "id": "ship-plant-small",
+    "source": "ship/ship-plant-small.png",
+    "assets": [
+      "ship-plant-small"
+    ],
+    "prompt": "small leafy plant in a white round pot",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-plant-tall",
+    "source": "ship/ship-plant-tall.png",
+    "assets": [
+      "ship-plant-tall"
+    ],
+    "prompt": "tall leafy plant in a white cylinder pot",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-side-table",
+    "source": "ship/ship-side-table.png",
+    "assets": [
+      "ship-side-table"
+    ],
+    "prompt": "small round light wood side table",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-dresser",
+    "source": "ship/ship-dresser.png",
+    "assets": [
+      "ship-dresser"
+    ],
+    "prompt": "low light wood dresser with three drawers",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-mirror-stand",
+    "source": "ship/ship-mirror-stand.png",
+    "assets": [
+      "ship-mirror-stand"
+    ],
+    "prompt": "tall standing mirror in a white frame",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-fridge",
+    "source": "ship/ship-fridge.png",
+    "assets": [
+      "ship-fridge"
+    ],
+    "prompt": "tall white two-door fridge with a cyan status light",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-counter",
+    "source": "ship/ship-counter.png",
+    "assets": [
+      "ship-counter"
+    ],
+    "prompt": "white galley counter with a grey top and two doors",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-sink-counter",
+    "source": "ship/ship-sink-counter.png",
+    "assets": [
+      "ship-sink-counter"
+    ],
+    "prompt": "white galley counter with a steel sink and tap",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-stove",
+    "source": "ship/ship-stove.png",
+    "assets": [
+      "ship-stove"
+    ],
+    "prompt": "dark induction stove with glowing red rings",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-coffee-machine",
+    "source": "ship/ship-coffee-machine.png",
+    "assets": [
+      "ship-coffee-machine"
+    ],
+    "prompt": "compact espresso machine with an orange light",
+    "heightM": 0.82
+  },
+  {
+    "id": "ship-water-dispenser",
+    "source": "ship/ship-water-dispenser.png",
+    "assets": [
+      "ship-water-dispenser"
+    ],
+    "prompt": "white water dispenser with a clear blue tank",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-food-printer",
+    "source": "ship/ship-food-printer.png",
+    "assets": [
+      "ship-food-printer"
+    ],
+    "prompt": "steel food printer cabinet with a glowing cyan window",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-microwave",
+    "source": "ship/ship-microwave.png",
+    "assets": [
+      "ship-microwave"
+    ],
+    "prompt": "small white microwave with a dark door",
+    "heightM": 0.5
+  },
+  {
+    "id": "ship-dining-table",
+    "source": "ship/ship-dining-table.png",
+    "assets": [
+      "ship-dining-table"
+    ],
+    "prompt": "white dining table on steel legs",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-bar-stool",
+    "source": "ship/ship-bar-stool.png",
+    "assets": [
+      "ship-bar-stool"
+    ],
+    "prompt": "steel bar stool with a round teal seat",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-bar-counter",
+    "source": "ship/ship-bar-counter.png",
+    "assets": [
+      "ship-bar-counter"
+    ],
+    "prompt": "tall white bar counter with a wood top and cyan strip",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-vending-machine",
+    "source": "ship/ship-vending-machine.png",
+    "assets": [
+      "ship-vending-machine"
+    ],
+    "prompt": "blue snack vending machine with a glass front",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-trash-sorter",
+    "source": "ship/ship-trash-sorter.png",
+    "assets": [
+      "ship-trash-sorter"
+    ],
+    "prompt": "steel recycling sorter with green and blue lids",
+    "heightM": 1.13
+  },
+  {
+    "id": "ship-conference-table",
+    "source": "ship/ship-conference-table.png",
+    "assets": [
+      "ship-conference-table"
+    ],
+    "prompt": "long white conference table with a cyan edge light",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-holo-table",
+    "source": "ship/ship-holo-table.png",
+    "assets": [
+      "ship-holo-table"
+    ],
+    "prompt": "round dark holo table with a glowing cyan top",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-wall-screen",
+    "source": "ship/ship-wall-screen.png",
+    "assets": [
+      "ship-wall-screen"
+    ],
+    "prompt": "large wall screen showing a blue chart",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-whiteboard",
+    "source": "ship/ship-whiteboard.png",
+    "assets": [
+      "ship-whiteboard"
+    ],
+    "prompt": "standing whiteboard with blue marker notes",
+    "heightM": 2
+  },
+  {
+    "id": "ship-podium",
+    "source": "ship/ship-podium.png",
+    "assets": [
+      "ship-podium"
+    ],
+    "prompt": "white speaker podium with a cyan stripe",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-coffee-table",
+    "source": "ship/ship-coffee-table.png",
+    "assets": [
+      "ship-coffee-table"
+    ],
+    "prompt": "low light wood coffee table",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-planter-box",
+    "source": "ship/ship-planter-box.png",
+    "assets": [
+      "ship-planter-box"
+    ],
+    "prompt": "long white planter box with green leaves",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-locker",
+    "source": "ship/ship-locker.png",
+    "assets": [
+      "ship-locker"
+    ],
+    "prompt": "steel storage lockers with cyan handles",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-info-kiosk",
+    "source": "ship/ship-info-kiosk.png",
+    "assets": [
+      "ship-info-kiosk"
+    ],
+    "prompt": "white information kiosk with a blue touch screen",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-stage-platform",
+    "source": "ship/ship-stage-platform.png",
+    "assets": [
+      "ship-stage-platform"
+    ],
+    "prompt": "dark stage platform with a cyan edge light",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-speaker-tower",
+    "source": "ship/ship-speaker-tower.png",
+    "assets": [
+      "ship-speaker-tower"
+    ],
+    "prompt": "tall dark speaker tower with a cyan ring",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-banner",
+    "source": "ship/ship-banner.png",
+    "assets": [
+      "ship-banner"
+    ],
+    "prompt": "tall blue standing banner with a white star logo",
+    "heightM": 2.35
+  },
+  {
+    "id": "ship-display-case",
+    "source": "ship/ship-display-case.png",
+    "assets": [
+      "ship-display-case"
+    ],
+    "prompt": "white display case with a glass top",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-ship-model",
+    "source": "ship/ship-ship-model.png",
+    "assets": [
+      "ship-ship-model"
+    ],
+    "prompt": "small model spaceship on a white plinth",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-indoor-tree",
+    "source": "ship/ship-indoor-tree.png",
+    "assets": [
+      "ship-indoor-tree"
+    ],
+    "prompt": "small indoor tree in a large white planter",
+    "heightM": 2.85
+  },
+  {
+    "id": "ship-wayfinding",
+    "source": "ship/ship-wayfinding.png",
+    "assets": [
+      "ship-wayfinding"
+    ],
+    "prompt": "dark wayfinding sign with glowing cyan arrows",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-toilet-pod",
+    "source": "ship/ship-toilet-pod.png",
+    "assets": [
+      "ship-toilet-pod"
+    ],
+    "prompt": "white wall-hung toilet with a steel flush plate",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-wash-basin",
+    "source": "ship/ship-wash-basin.png",
+    "assets": [
+      "ship-wash-basin"
+    ],
+    "prompt": "white wash basin on a steel stand with a mirror",
+    "heightM": 1.13
+  },
+  {
+    "id": "ship-mirror-panel",
+    "source": "ship/ship-mirror-panel.png",
+    "assets": [
+      "ship-mirror-panel"
+    ],
+    "prompt": "wall mirror with a cyan light frame",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-hand-dryer",
+    "source": "ship/ship-hand-dryer.png",
+    "assets": [
+      "ship-hand-dryer"
+    ],
+    "prompt": "white wall hand dryer",
+    "heightM": 0.53
+  },
+  {
+    "id": "ship-towel-rack",
+    "source": "ship/ship-towel-rack.png",
+    "assets": [
+      "ship-towel-rack"
+    ],
+    "prompt": "steel towel rack with folded blue towels",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-shower-pod",
+    "source": "ship/ship-shower-pod.png",
+    "assets": [
+      "ship-shower-pod"
+    ],
+    "prompt": "glass shower pod with a white base",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-partition",
+    "source": "ship/ship-partition.png",
+    "assets": [
+      "ship-partition"
+    ],
+    "prompt": "white restroom stall partition panel",
+    "heightM": 2.65
+  },
+  {
+    "id": "ship-bin-small",
+    "source": "ship/ship-bin-small.png",
+    "assets": [
+      "ship-bin-small"
+    ],
+    "prompt": "small steel bin with a dark lid",
+    "heightM": 0.6
+  },
+  {
+    "id": "ship-server-rack",
+    "source": "ship/ship-server-rack.png",
+    "assets": [
+      "ship-server-rack"
+    ],
+    "prompt": "dark server rack with blinking cyan lights",
+    "heightM": 2.45
+  },
+  {
+    "id": "ship-printer",
+    "source": "ship/ship-printer.png",
+    "assets": [
+      "ship-printer"
+    ],
+    "prompt": "white office printer",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-filing-cabinet",
+    "source": "ship/ship-filing-cabinet.png",
+    "assets": [
+      "ship-filing-cabinet"
+    ],
+    "prompt": "steel filing cabinet with four drawers",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-control-console",
+    "source": "ship/ship-control-console.png",
+    "assets": [
+      "ship-control-console"
+    ],
+    "prompt": "curved ship control console with glowing cyan buttons",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-terminal",
+    "source": "ship/ship-terminal.png",
+    "assets": [
+      "ship-terminal"
+    ],
+    "prompt": "steel terminal post with a blue screen",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-supply-cart",
+    "source": "ship/ship-supply-cart.png",
+    "assets": [
+      "ship-supply-cart"
+    ],
+    "prompt": "steel supply cart with orange bins",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-charging-dock",
+    "source": "ship/ship-charging-dock.png",
+    "assets": [
+      "ship-charging-dock"
+    ],
+    "prompt": "white charging dock with a cyan glow",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-hydro-tree",
+    "source": "ship/ship-hydro-tree.png",
+    "assets": [
+      "ship-hydro-tree"
+    ],
+    "prompt": "broad tree in a round steel hydroponic pod with a cyan rim",
+    "heightM": 3.9
+  },
+  {
+    "id": "ship-hydro-shrub",
+    "source": "ship/ship-hydro-shrub.png",
+    "assets": [
+      "ship-hydro-shrub"
+    ],
+    "prompt": "round shrub in a low steel pod with a cyan rim",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-flower-tray",
+    "source": "ship/ship-flower-tray.png",
+    "assets": [
+      "ship-flower-tray"
+    ],
+    "prompt": "round hydroponic tray of colourful flowers",
+    "heightM": 1
+  },
+  {
+    "id": "ship-planter-long",
+    "source": "ship/ship-planter-long.png",
+    "assets": [
+      "ship-planter-long"
+    ],
+    "prompt": "long steel hydroponic planter with leafy greens",
+    "heightM": 1
+  },
+  {
+    "id": "ship-water-tank",
+    "source": "ship/ship-water-tank.png",
+    "assets": [
+      "ship-water-tank"
+    ],
+    "prompt": "round steel water tank with a clear window",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-garden-lamp",
+    "source": "ship/ship-garden-lamp.png",
+    "assets": [
+      "ship-garden-lamp"
+    ],
+    "prompt": "short steel garden lamp with a cyan globe",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-stepping-plate",
+    "source": "ship/ship-stepping-plate.png",
+    "assets": [
+      "ship-stepping-plate"
+    ],
+    "prompt": "square steel stepping plate with cyan corners",
+    "heightM": 0.43
+  },
+  {
+    "id": "ship-trellis",
+    "source": "ship/ship-trellis.png",
+    "assets": [
+      "ship-trellis"
+    ],
+    "prompt": "steel trellis covered in green vines",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-grow-rack",
+    "source": "ship/ship-grow-rack.png",
+    "assets": [
+      "ship-grow-rack"
+    ],
+    "prompt": "steel grow rack with plants under purple grow lights",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-goal",
+    "source": "ship/ship-goal.png",
+    "assets": [
+      "ship-goal"
+    ],
+    "prompt": "white sports goal frame with a net",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-ball-rack",
+    "source": "ship/ship-ball-rack.png",
+    "assets": [
+      "ship-ball-rack"
+    ],
+    "prompt": "steel rack of orange and blue balls",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-scoreboard",
+    "source": "ship/ship-scoreboard.png",
+    "assets": [
+      "ship-scoreboard"
+    ],
+    "prompt": "dark scoreboard on legs with glowing numbers",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-fitness-bike",
+    "source": "ship/ship-fitness-bike.png",
+    "assets": [
+      "ship-fitness-bike"
+    ],
+    "prompt": "dark exercise bike with a cyan screen",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-weights-rack",
+    "source": "ship/ship-weights-rack.png",
+    "assets": [
+      "ship-weights-rack"
+    ],
+    "prompt": "dark weights rack with red dumbbells",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-light-pylon",
+    "source": "ship/ship-light-pylon.png",
+    "assets": [
+      "ship-light-pylon"
+    ],
+    "prompt": "slim steel light pylon with a glowing cyan head",
+    "heightM": 3.4
+  },
+  {
+    "id": "ship-recycler",
+    "source": "ship/ship-recycler.png",
+    "assets": [
+      "ship-recycler"
+    ],
+    "prompt": "steel recycler unit with a green lid",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-cargo-crate",
+    "source": "ship/ship-cargo-crate.png",
+    "assets": [
+      "ship-cargo-crate"
+    ],
+    "prompt": "orange cargo crate with dark corners",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-crate-stack",
+    "source": "ship/ship-crate-stack.png",
+    "assets": [
+      "ship-crate-stack"
+    ],
+    "prompt": "stack of steel and orange cargo crates",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-fuel-tank",
+    "source": "ship/ship-fuel-tank.png",
+    "assets": [
+      "ship-fuel-tank"
+    ],
+    "prompt": "tall white fuel tank with a red band",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-pipe-junction",
+    "source": "ship/ship-pipe-junction.png",
+    "assets": [
+      "ship-pipe-junction"
+    ],
+    "prompt": "steel pipe junction with valves",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-vent-grate",
+    "source": "ship/ship-vent-grate.png",
+    "assets": [
+      "ship-vent-grate"
+    ],
+    "prompt": "square floor vent grate",
+    "heightM": 0.54
+  },
+  {
+    "id": "ship-beacon",
+    "source": "ship/ship-beacon.png",
+    "assets": [
+      "ship-beacon"
+    ],
+    "prompt": "short dark beacon post with an amber light",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-airlock-frame",
+    "source": "ship/ship-airlock-frame.png",
+    "assets": [
+      "ship-airlock-frame"
+    ],
+    "prompt": "heavy steel airlock door frame with amber hazard stripes",
+    "heightM": 3.1
+  },
+  {
+    "id": "ship-maintenance-bot",
+    "source": "ship/ship-maintenance-bot.png",
+    "assets": [
+      "ship-maintenance-bot"
+    ],
+    "prompt": "small round white maintenance robot with a cyan eye",
+    "heightM": 1.1
   }
 ]

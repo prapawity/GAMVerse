@@ -1,7 +1,7 @@
 # Pixel sprite sources
 
 Generated for GAMVerse with the image generation tool in OpenAI Codex
-(Codex CLI 0.173, December 2026) from the style prompt in `docs/PIXEL_WORLD_GOAL.md`.
+(Codex CLI 0.173, December 2026) from the style prompt in `scripts/pixel-sprites/generate.ts`.
 Original output, not copied from any game. Cleaned into `public/assets/pixel/`
 by `scripts/pixel-sprites/build.ts`; edit `sources.json` and re-run to rebuild.
 

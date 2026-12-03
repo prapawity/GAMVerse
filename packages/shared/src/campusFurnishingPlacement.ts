@@ -1,3 +1,4 @@
+import { shipAsset } from "./shipSubstitutes.js";
 import { campusStarterPlacements, type StarterPlacement } from "./campusFurnishingTemplates.js";
 import { TEAM_MEETING_MIN_DEPTH_M, TEAM_MEETING_MIN_WIDTH_M, TEAM_MEETING_PROP_BUDGET_COUNT } from "./campusTeamMeetingTemplate.js";
 import { CIVIC_TOWNHALL_PROP_BUDGET_COUNT } from "./campusCivicRoomTemplates.js";
@@ -13,7 +14,8 @@ const MISSING_SUPPORT_LABEL = "A starter furnishing needs a compatible supportin
 const OUTSIDE_ROOM_LABEL = "A starter furnishing does not fit inside its room.";
 
 function starterProp(zone: RoomLayoutZone, placement: StarterPlacement, placed: readonly RoomLayoutProp[]): RoomLayoutProp {
-  const catalog = ROOM_PROP_CATALOG.find(item => item.asset === placement.asset);
+  const asset = shipAsset(placement.asset);
+  const catalog = ROOM_PROP_CATALOG.find(item => item.asset === asset);
   if (!catalog) throw new Error(MISSING_ASSET_LABEL);
   const prop: RoomLayoutProp = {
     id: `${zone.id}-starter-${placement.key}`, asset: catalog.asset,

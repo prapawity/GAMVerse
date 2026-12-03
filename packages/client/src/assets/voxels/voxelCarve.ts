@@ -113,3 +113,4 @@ export function buildVoxelMesh(views: VoxelViews, d: VoxelDims, solid: Uint8Arra
   }
   return { positions: new Float32Array(positions), normals: new Float32Array(normals), colors: new Float32Array(colors), indices: new Uint32Array(indices), faceCount: indices.length / 6 };
 }
+

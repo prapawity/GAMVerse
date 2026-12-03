@@ -1,3 +1,4 @@
+import { wallItem } from "./campusRoomDecor.js";
 import type { RoomLayoutZone } from "./roomLayout.js";
 import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 import { applyTeamTheme } from "./campusTeamThemes.js";
@@ -14,8 +15,9 @@ const BED_ASSET = "kit:bedsingle";
 const PLANT_ASSETS = ["kit:pottedplant", "kit:plantsmall1", "kit:plantsmall2", "kit:plantsmall3"] as const;
 const DECOR_ASSETS = ["kit:books", "kit:radio"] as const;
 const FLOOR_LAMP_ASSET = "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7";
+const WALL_PICTURE_ASSET = "office-wall-picture";
 const RUG_ASSET = "external-pixel-modern-office-pixel-modern-office-floor-tile-carpet-01352f6c";
-/** Studios are 6 × 6 m for 1.3–1.5 m people (see docs/ROOM_SCALE_PLAN.md). */
+/** Studios are 6 × 6 m for 1.3–1.5 m people (see PROJECT_DOCS.md, Spaceship theme). */
 export const STUDIO_SIZE_M = 6;
 const STUDIO_BASE_WIDTH_M = STUDIO_SIZE_M;
 const QUARTER_TURN_RAD = Math.PI / 2;
@@ -156,7 +158,15 @@ export function campusPrivateRoomPlacements(zone: RoomLayoutZone): readonly Star
   };
   // A rug in the middle of the entrance aisle ties the room together, as in Gather's rooms; it is walkable.
   const placements = [...LAYOUTS[variant("layout") % STUDIO_LAYOUT_COUNT]!(assets), { key: "rug", asset: RUG_ASSET, xM: 0, zM: 0, collision: false }];
-  const arranged = variant("mirror") % 2 === 1 ? mirrored(placements) : placements;
+  const mirroredLayout = variant("mirror") % 2 === 1 ? mirrored(placements) : placements;
+  // A framed picture above the bed and one above the desk, on the side walls (Gather rooms always have wall art).
+  const at = (key: string) => mirroredLayout.find((item) => item.key === key)!;
+  const sideWall = (xM: number): "west" | "east" => (xM < 0 ? "west" : "east");
+  const arranged = [
+    ...mirroredLayout,
+    wallItem("art-bed", WALL_PICTURE_ASSET, zone, sideWall(at("bed").xM), at("bed").zM),
+    wallItem("art-desk", WALL_PICTURE_ASSET, zone, sideWall(at("desk").xM), at("desk").zM),
+  ];
   // Each team restyles its studios from its own theme first; slots the theme cannot fill keep the default furniture.
   const team = /^team-(\d+)-office-/.exec(zone.id);
   const themed = team ? applyTeamTheme(arranged, Number(team[1]), zone.id) : arranged;

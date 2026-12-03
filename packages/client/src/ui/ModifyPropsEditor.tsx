@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
 import { preloadRoomPropAsset } from "../assets/loaders";
 import { roomPropAssetPaths } from "../assets/roomPropPaths";
+import { hasGeneratedArt } from "../assets/generatedArt";
 import { classifyModifyProp, MODIFY_PROPS_CATEGORIES, MODIFY_PROPS_SECTIONS } from "./modifyPropsCategories";
 import { PropInteractionEditor } from "./social/PropInteractionPanel";
 import { PropThumbnail } from "./PropThumbnail";
@@ -58,7 +59,7 @@ export function ModifyPropsEditor({ open, officeName, dimension, props, catalog 
   const categories = useMemo(() => section === "Objects" ? ["All", ...MODIFY_PROPS_CATEGORIES] : ["All"], [section]);
   const filteredCatalog = useMemo(() => catalog.filter((item) => {
     if (item.editorRole === "map-component" || item.editorRole === "building-prefab") return false;
-    if (item.editorRole === "building-component") return false;
+    if (item.editorRole === "building-component" || !hasGeneratedArt(item)) return false;
     const categoryMatch = category === "All" || classifyModifyProp(item) === category;
     return categoryMatch && `${item.label} ${item.asset}`.toLowerCase().includes(query.trim().toLowerCase());
   }), [catalog, category, query, section]);

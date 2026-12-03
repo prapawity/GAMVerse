@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-// The deck's outer hull (docs/SPACESHIP_THEME_PLAN.md): a low bulwark with a glowing guide strip, tall hull ribs
+// The deck's outer hull (PROJECT_DOCS.md, Spaceship theme): a low bulwark with a glowing guide strip, tall hull ribs
 // carrying a ring of viewport glass so the deck reads as the inside of a ship, and the hull slab beneath the deck.
 // Shared geometry and materials: a few dozen meshes, built once per map.
 const BULWARK_HEIGHT_M = 1.1;

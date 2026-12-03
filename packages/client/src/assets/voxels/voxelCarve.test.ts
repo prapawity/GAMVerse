@@ -80,3 +80,4 @@ test("a short step on a sloped top takes the top view's colour, a full wall keep
   assert.deepEqual(exposedFaceColour(views, d, solid, 0, 3, 0, [0, 0, 1]), [0, 0, 255], "the riser between the two steps blends into the top");
   assert.deepEqual(exposedFaceColour(views, d, solid, 0, 1, 1, [0, 0, 1]), [255, 0, 0], "the front wall keeps the front view");
 });
+

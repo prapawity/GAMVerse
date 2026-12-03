@@ -38,4 +38,23 @@ for (const [asset, rotations] of Object.entries(buildVoxels(root))) {
   const first = rotations[0]!;
   manifest[asset] = { file: first.file, widthPx: first.widthPx, heightPx: first.heightPx, pxPerM: PIXEL_SPRITE_PX_PER_M, rotations };
 }
+// Hand-drawn four-facing sprites replace the voxel renders where they exist: carved renders of seats, beds and vehicles
+// read as layered slices in 2D. Each facing is sized to the object's height plus half its foreshortened depth.
+type DirectionalSource = { id: string; assets: string[]; widthM: number; depthM: number; heightM: number };
+const directionalDir = join(root, "assets/pixel-sources/directional");
+const directionalSources = existsSync(join(directionalDir, "sources.json")) ? JSON.parse(readFileSync(join(directionalDir, "sources.json"), "utf8")) as DirectionalSource[] : [];
+for (const source of directionalSources) {
+  const paths = [0, 1, 2, 3].map(turn => join(directionalDir, source.id, `r${turn}.png`));
+  if (!paths.every(path => existsSync(path))) { console.warn(`${source.id}: directional facings incomplete, keeping voxel renders`); continue; }
+  const rotations = paths.map((path, turn) => {
+    const depthM = turn % 2 ? source.widthM : source.depthM;
+    const sprite = outline(cleanPixelSprite(decodePng(readFileSync(path)), source.heightM + depthM / 2));
+    const file = `/assets/pixel/${source.id}-r${turn}.png`;
+    writeFileSync(join(root, "public", file), encodePng(sprite));
+    return { file, widthPx: sprite.width, heightPx: sprite.height, groundOffsetM: depthM / 2 };
+  });
+  const first = rotations[0]!;
+  for (const asset of source.assets) manifest[asset] = { file: first.file, widthPx: first.widthPx, heightPx: first.heightPx, pxPerM: PIXEL_SPRITE_PX_PER_M, rotations };
+  console.log(`directional ${source.id}: ${rotations.map(view => `${view.widthPx}x${view.heightPx}`).join(" ")}`);
+}
 writeFileSync(join(root, "src/assets/pixelSprites/sprites.generated.json"), `${JSON.stringify(manifest, null, 2)}\n`);

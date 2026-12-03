@@ -9,7 +9,7 @@ export const isRoomWallFinish = (value: unknown): value is RoomWallFinish =>
 
 /**
  * Finish for a wall that has none stored, picked from the room it encloses (spaceship theme,
- * docs/SPACESHIP_THEME_PLAN.md): soft cabin panels in studios, meeting rooms and the lounge, bare hull
+ * PROJECT_DOCS.md, Spaceship theme): soft cabin panels in studios, meeting rooms and the lounge, bare hull
  * bulkheads in the big shared halls and outside rooms, tiles in restrooms.
  */
 export function defaultWallFinish(zone: Pick<RoomLayoutZone, "id" | "kind"> | undefined): RoomWallFinish {

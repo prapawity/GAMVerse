@@ -612,3 +612,5 @@ export * from "./deskAssignmentFences.js";
 export { CIVIC_PARK_ASSETS, campusCivicParkSurfaces, COMPACT_PARK_SCALE_Z, ORIGINAL_PARK_WIDTH_M, type CivicParkSurface } from "./campusCivicPark.js";
 export { CIVIC_LOT_DEPTH_M, compactCivicLots, planCompactCampus, type CompactCampusPlan } from "./campusCompactPlan.js";
 export { applyMapPropsPatch, buildMapPropsPatch, MAP_PROPS_PATCH_MAX_CHANGES, type MapPropsPatch, type ServerMapState } from "./mapPropsPatch.js";
+export { SHIP_PROPS, SHIP_PROP_CATALOG, type ShipProp, type ShipPropKind } from "./shipProps.js";
+export { SHIP_STARTER_SUBSTITUTES, shipAsset } from "./shipSubstitutes.js";

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-// Deep space around the ship (docs/SPACESHIP_THEME_PLAN.md, Phase A). Painted once on a canvas: the 3D view uses it as
+// Deep space around the ship (PROJECT_DOCS.md, Spaceship theme). Painted once on a canvas: the 3D view uses it as
 // an equirectangular scene background (no geometry), the 2D view tiles a small star pattern outside the map.
 const PANORAMA_WIDTH_PX = 2048;
 const PANORAMA_HEIGHT_PX = 1024;

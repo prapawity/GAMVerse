@@ -469,7 +469,8 @@ export function OfficeApp() {
   const blasterHitSequenceRef = useRef(0);
   const [officeName, setOfficeName] = useState("");
   const [createOfficeDialogOpen, setCreateOfficeDialogOpen] = useState(false);
-  const [createOfficeInteriors, setCreateOfficeInteriors] = useState<CampusInteriorPreset>("furnished");
+  // Empty rooms until the ship props are redesigned (PROJECT_DOCS.md, Open work).
+  const [createOfficeInteriors, setCreateOfficeInteriors] = useState<CampusInteriorPreset>("empty");
   const [deskManagerOpen, setDeskManagerOpen] = useState(false);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   const [lobbyBusy, setLobbyBusy] = useState(false);

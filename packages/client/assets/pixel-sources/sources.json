@@ -672,7 +672,7 @@
     "assets": [
       "ship-side-table"
     ],
-    "prompt": "small round light wood side table",
+    "prompt": "small round white side table on a steel pedestal with a cyan ring",
     "heightM": 0.75
   },
   {
@@ -681,7 +681,7 @@
     "assets": [
       "ship-dresser"
     ],
-    "prompt": "low light wood dresser with three drawers",
+    "prompt": "low white dresser with three steel-handled drawers and a cyan light strip",
     "heightM": 1.1
   },
   {
@@ -789,7 +789,7 @@
     "assets": [
       "ship-bar-counter"
     ],
-    "prompt": "tall white bar counter with a wood top and cyan strip",
+    "prompt": "tall white bar counter with a steel top and a cyan light strip",
     "heightM": 1.35
   },
   {
@@ -861,7 +861,7 @@
     "assets": [
       "ship-coffee-table"
     ],
-    "prompt": "low light wood coffee table",
+    "prompt": "low white composite coffee table on a steel frame with a cyan underglow",
     "heightM": 0.75
   },
   {
@@ -1304,5 +1304,8924 @@
     ],
     "prompt": "small round white maintenance robot with a cyan eye",
     "heightM": 1.1
+  },
+  {
+    "id": "ship-helm-console",
+    "source": "ship/ship-helm-console.png",
+    "assets": [
+      "ship-helm-console"
+    ],
+    "prompt": "curved helm console with a joystick and glowing cyan screens",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-nav-console",
+    "source": "ship/ship-nav-console.png",
+    "assets": [
+      "ship-nav-console"
+    ],
+    "prompt": "navigation console with amber star charts on its screens",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-radar-screen",
+    "source": "ship/ship-radar-screen.png",
+    "assets": [
+      "ship-radar-screen"
+    ],
+    "prompt": "round green radar display on a dark stand",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-star-map",
+    "source": "ship/ship-star-map.png",
+    "assets": [
+      "ship-star-map"
+    ],
+    "prompt": "round holographic star map table glowing purple and cyan",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-comms-panel",
+    "source": "ship/ship-comms-panel.png",
+    "assets": [
+      "ship-comms-panel"
+    ],
+    "prompt": "communications panel with a headset and blue screen",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-viewport-frame",
+    "source": "ship/ship-viewport-frame.png",
+    "assets": [
+      "ship-viewport-frame"
+    ],
+    "prompt": "large viewport frame showing stars and a planet",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-tactical-table",
+    "source": "ship/ship-tactical-table.png",
+    "assets": [
+      "ship-tactical-table"
+    ],
+    "prompt": "tactical table with a glowing cyan grid top",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-status-board",
+    "source": "ship/ship-status-board.png",
+    "assets": [
+      "ship-status-board"
+    ],
+    "prompt": "tall status board with amber and blue indicators",
+    "heightM": 1.95
+  },
+  {
+    "id": "ship-periscope",
+    "source": "ship/ship-periscope.png",
+    "assets": [
+      "ship-periscope"
+    ],
+    "prompt": "steel periscope column with a cyan eyepiece",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-alert-light",
+    "source": "ship/ship-alert-light.png",
+    "assets": [
+      "ship-alert-light"
+    ],
+    "prompt": "short post with a red rotating alert light",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-log-terminal",
+    "source": "ship/ship-log-terminal.png",
+    "assets": [
+      "ship-log-terminal"
+    ],
+    "prompt": "white captain's log terminal with a blue screen",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-helm-wheel",
+    "source": "ship/ship-helm-wheel.png",
+    "assets": [
+      "ship-helm-wheel"
+    ],
+    "prompt": "retro steering wheel helm on a steel pedestal",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-bridge-rail",
+    "source": "ship/ship-bridge-rail.png",
+    "assets": [
+      "ship-bridge-rail"
+    ],
+    "prompt": "steel safety rail with a cyan light strip",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-reactor-core",
+    "source": "ship/ship-reactor-core.png",
+    "assets": [
+      "ship-reactor-core"
+    ],
+    "prompt": "cylindrical reactor core glowing cyan inside steel rings",
+    "heightM": 4
+  },
+  {
+    "id": "ship-coolant-pipe",
+    "source": "ship/ship-coolant-pipe.png",
+    "assets": [
+      "ship-coolant-pipe"
+    ],
+    "prompt": "bundle of blue coolant pipes with valves",
+    "heightM": 2
+  },
+  {
+    "id": "ship-power-panel",
+    "source": "ship/ship-power-panel.png",
+    "assets": [
+      "ship-power-panel"
+    ],
+    "prompt": "dark electrical panel with amber gauges",
+    "heightM": 2
+  },
+  {
+    "id": "ship-robot-arm",
+    "source": "ship/ship-robot-arm.png",
+    "assets": [
+      "ship-robot-arm"
+    ],
+    "prompt": "orange industrial robot arm on a round base",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-generator",
+    "source": "ship/ship-generator.png",
+    "assets": [
+      "ship-generator"
+    ],
+    "prompt": "boxy steel generator with amber warning stripes",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-battery-bank",
+    "source": "ship/ship-battery-bank.png",
+    "assets": [
+      "ship-battery-bank"
+    ],
+    "prompt": "rack of battery cells with green charge lights",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-fuel-cell",
+    "source": "ship/ship-fuel-cell.png",
+    "assets": [
+      "ship-fuel-cell"
+    ],
+    "prompt": "white fuel cell canister with an orange band",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-pressure-gauge",
+    "source": "ship/ship-pressure-gauge.png",
+    "assets": [
+      "ship-pressure-gauge"
+    ],
+    "prompt": "steel post with a round pressure gauge",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-turbine",
+    "source": "ship/ship-turbine.png",
+    "assets": [
+      "ship-turbine"
+    ],
+    "prompt": "round turbine housing with cyan vents",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-control-lever",
+    "source": "ship/ship-control-lever.png",
+    "assets": [
+      "ship-control-lever"
+    ],
+    "prompt": "control pedestal with a big red lever",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-toolbox",
+    "source": "ship/ship-toolbox.png",
+    "assets": [
+      "ship-toolbox"
+    ],
+    "prompt": "red metal toolbox",
+    "heightM": 0.6
+  },
+  {
+    "id": "ship-workbench",
+    "source": "ship/ship-workbench.png",
+    "assets": [
+      "ship-workbench"
+    ],
+    "prompt": "steel workbench with tools on top",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-engine-vent",
+    "source": "ship/ship-engine-vent.png",
+    "assets": [
+      "ship-engine-vent"
+    ],
+    "prompt": "large floor vent glowing orange",
+    "heightM": 0.65
+  },
+  {
+    "id": "ship-cable-reel",
+    "source": "ship/ship-cable-reel.png",
+    "assets": [
+      "ship-cable-reel"
+    ],
+    "prompt": "orange cable reel on a stand",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-welding-station",
+    "source": "ship/ship-welding-station.png",
+    "assets": [
+      "ship-welding-station"
+    ],
+    "prompt": "welding station with a mask and blue torch",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-body-scanner",
+    "source": "ship/ship-body-scanner.png",
+    "assets": [
+      "ship-body-scanner"
+    ],
+    "prompt": "white body scanner ring with cyan light",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-medicine-cabinet",
+    "source": "ship/ship-medicine-cabinet.png",
+    "assets": [
+      "ship-medicine-cabinet"
+    ],
+    "prompt": "white medicine cabinet with a red cross and glass doors",
+    "heightM": 2
+  },
+  {
+    "id": "ship-med-screen",
+    "source": "ship/ship-med-screen.png",
+    "assets": [
+      "ship-med-screen"
+    ],
+    "prompt": "folding medical privacy screen",
+    "heightM": 1.95
+  },
+  {
+    "id": "ship-vitals-monitor",
+    "source": "ship/ship-vitals-monitor.png",
+    "assets": [
+      "ship-vitals-monitor"
+    ],
+    "prompt": "vitals monitor on a wheeled stand with green lines",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-iv-stand",
+    "source": "ship/ship-iv-stand.png",
+    "assets": [
+      "ship-iv-stand"
+    ],
+    "prompt": "steel IV stand with a clear bag",
+    "heightM": 2
+  },
+  {
+    "id": "ship-healing-pod",
+    "source": "ship/ship-healing-pod.png",
+    "assets": [
+      "ship-healing-pod"
+    ],
+    "prompt": "glass healing pod with soft green light",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-supply-shelf",
+    "source": "ship/ship-supply-shelf.png",
+    "assets": [
+      "ship-supply-shelf"
+    ],
+    "prompt": "white shelf of medical supply boxes",
+    "heightM": 2
+  },
+  {
+    "id": "ship-sanitizer",
+    "source": "ship/ship-sanitizer.png",
+    "assets": [
+      "ship-sanitizer"
+    ],
+    "prompt": "white hand sanitizer station",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-med-cart",
+    "source": "ship/ship-med-cart.png",
+    "assets": [
+      "ship-med-cart"
+    ],
+    "prompt": "white medical cart with red drawers",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-lab-bench",
+    "source": "ship/ship-lab-bench.png",
+    "assets": [
+      "ship-lab-bench"
+    ],
+    "prompt": "white lab bench with test tubes and green flasks",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-sample-fridge",
+    "source": "ship/ship-sample-fridge.png",
+    "assets": [
+      "ship-sample-fridge"
+    ],
+    "prompt": "glass-door sample fridge with blue vials",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-microscope",
+    "source": "ship/ship-microscope.png",
+    "assets": [
+      "ship-microscope"
+    ],
+    "prompt": "white microscope with a cyan light",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-culture-tank",
+    "source": "ship/ship-culture-tank.png",
+    "assets": [
+      "ship-culture-tank"
+    ],
+    "prompt": "tall glass culture tank with green liquid",
+    "heightM": 2.25
+  },
+  {
+    "id": "ship-fume-hood",
+    "source": "ship/ship-fume-hood.png",
+    "assets": [
+      "ship-fume-hood"
+    ],
+    "prompt": "white fume hood cabinet with a glass sash",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-centrifuge",
+    "source": "ship/ship-centrifuge.png",
+    "assets": [
+      "ship-centrifuge"
+    ],
+    "prompt": "round white centrifuge machine",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-specimen-case",
+    "source": "ship/ship-specimen-case.png",
+    "assets": [
+      "ship-specimen-case"
+    ],
+    "prompt": "display case of alien plant specimens",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-lab-stool",
+    "source": "ship/ship-lab-stool.png",
+    "assets": [
+      "ship-lab-stool"
+    ],
+    "prompt": "steel lab stool with a white seat",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-data-server",
+    "source": "ship/ship-data-server.png",
+    "assets": [
+      "ship-data-server"
+    ],
+    "prompt": "dark data server with purple lights",
+    "heightM": 2.35
+  },
+  {
+    "id": "ship-robot-assistant",
+    "source": "ship/ship-robot-assistant.png",
+    "assets": [
+      "ship-robot-assistant"
+    ],
+    "prompt": "white lab assistant robot with a cyan visor",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-chem-shelf",
+    "source": "ship/ship-chem-shelf.png",
+    "assets": [
+      "ship-chem-shelf"
+    ],
+    "prompt": "steel shelf of colourful chemical bottles",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-hologram-projector",
+    "source": "ship/ship-hologram-projector.png",
+    "assets": [
+      "ship-hologram-projector"
+    ],
+    "prompt": "small hologram projector showing a rotating DNA strand",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-pallet-rack",
+    "source": "ship/ship-pallet-rack.png",
+    "assets": [
+      "ship-pallet-rack"
+    ],
+    "prompt": "tall orange pallet rack with crates",
+    "heightM": 2.9
+  },
+  {
+    "id": "ship-cargo-container",
+    "source": "ship/ship-cargo-container.png",
+    "assets": [
+      "ship-cargo-container"
+    ],
+    "prompt": "blue cargo container with white markings",
+    "heightM": 2
+  },
+  {
+    "id": "ship-barrel-stack",
+    "source": "ship/ship-barrel-stack.png",
+    "assets": [
+      "ship-barrel-stack"
+    ],
+    "prompt": "cluster of steel barrels with red bands",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-loading-ramp",
+    "source": "ship/ship-loading-ramp.png",
+    "assets": [
+      "ship-loading-ramp"
+    ],
+    "prompt": "steel loading ramp with yellow hazard stripes",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-cargo-net",
+    "source": "ship/ship-cargo-net.png",
+    "assets": [
+      "ship-cargo-net"
+    ],
+    "prompt": "crates held down by a green cargo net",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-dock-charger",
+    "source": "ship/ship-dock-charger.png",
+    "assets": [
+      "ship-dock-charger"
+    ],
+    "prompt": "white vehicle charging post with a green plug",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-hazard-crate",
+    "source": "ship/ship-hazard-crate.png",
+    "assets": [
+      "ship-hazard-crate"
+    ],
+    "prompt": "yellow crate with black hazard stripes",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-scanner-gate",
+    "source": "ship/ship-scanner-gate.png",
+    "assets": [
+      "ship-scanner-gate"
+    ],
+    "prompt": "cargo scanner gate with red laser lines",
+    "heightM": 2.7
+  },
+  {
+    "id": "ship-fuel-pump",
+    "source": "ship/ship-fuel-pump.png",
+    "assets": [
+      "ship-fuel-pump"
+    ],
+    "prompt": "red ship fuel pump with a hose",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-parts-bin",
+    "source": "ship/ship-parts-bin.png",
+    "assets": [
+      "ship-parts-bin"
+    ],
+    "prompt": "steel bin of blue machine parts",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-cargo-drone",
+    "source": "ship/ship-cargo-drone.png",
+    "assets": [
+      "ship-cargo-drone"
+    ],
+    "prompt": "white hovering cargo drone carrying a crate",
+    "heightM": 1
+  },
+  {
+    "id": "ship-shuttle-pod",
+    "source": "ship/ship-shuttle-pod.png",
+    "assets": [
+      "ship-shuttle-pod"
+    ],
+    "prompt": "small white shuttle pod with orange stripes",
+    "heightM": 3.8
+  },
+  {
+    "id": "ship-landing-pad",
+    "source": "ship/ship-landing-pad.png",
+    "assets": [
+      "ship-landing-pad"
+    ],
+    "prompt": "round landing pad with a yellow H",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-airlock-door",
+    "source": "ship/ship-airlock-door.png",
+    "assets": [
+      "ship-airlock-door"
+    ],
+    "prompt": "large steel cargo door with hazard stripes",
+    "heightM": 3.3
+  },
+  {
+    "id": "ship-pool-table",
+    "source": "ship/ship-pool-table.png",
+    "assets": [
+      "ship-pool-table"
+    ],
+    "prompt": "space pool table with green felt and cyan edges",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-arcade-cabinet",
+    "source": "ship/ship-arcade-cabinet.png",
+    "assets": [
+      "ship-arcade-cabinet"
+    ],
+    "prompt": "retro arcade cabinet with a glowing screen",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-treadmill",
+    "source": "ship/ship-treadmill.png",
+    "assets": [
+      "ship-treadmill"
+    ],
+    "prompt": "dark treadmill with a cyan display",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-jukebox",
+    "source": "ship/ship-jukebox.png",
+    "assets": [
+      "ship-jukebox"
+    ],
+    "prompt": "retro-future jukebox with glowing tubes",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-movie-screen",
+    "source": "ship/ship-movie-screen.png",
+    "assets": [
+      "ship-movie-screen"
+    ],
+    "prompt": "big movie screen on a dark frame",
+    "heightM": 2.35
+  },
+  {
+    "id": "ship-game-table",
+    "source": "ship/ship-game-table.png",
+    "assets": [
+      "ship-game-table"
+    ],
+    "prompt": "round game table with a glowing board",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-dart-board",
+    "source": "ship/ship-dart-board.png",
+    "assets": [
+      "ship-dart-board"
+    ],
+    "prompt": "standing dart board with red rings",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-drum-kit",
+    "source": "ship/ship-drum-kit.png",
+    "assets": [
+      "ship-drum-kit"
+    ],
+    "prompt": "red electronic drum kit",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-vr-pod",
+    "source": "ship/ship-vr-pod.png",
+    "assets": [
+      "ship-vr-pod"
+    ],
+    "prompt": "white VR pod with a purple glowing ring",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-ping-pong",
+    "source": "ship/ship-ping-pong.png",
+    "assets": [
+      "ship-ping-pong"
+    ],
+    "prompt": "blue table tennis table with a net",
+    "heightM": 1.51
+  },
+  {
+    "id": "ship-snack-bar",
+    "source": "ship/ship-snack-bar.png",
+    "assets": [
+      "ship-snack-bar"
+    ],
+    "prompt": "white snack bar with orange stools",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-karaoke",
+    "source": "ship/ship-karaoke.png",
+    "assets": [
+      "ship-karaoke"
+    ],
+    "prompt": "karaoke stand with a microphone and pink screen",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-shop-counter",
+    "source": "ship/ship-shop-counter.png",
+    "assets": [
+      "ship-shop-counter"
+    ],
+    "prompt": "white shop counter with a blue till",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-display-fridge",
+    "source": "ship/ship-display-fridge.png",
+    "assets": [
+      "ship-display-fridge"
+    ],
+    "prompt": "glass-door drinks fridge with blue bottles",
+    "heightM": 2.25
+  },
+  {
+    "id": "ship-menu-board",
+    "source": "ship/ship-menu-board.png",
+    "assets": [
+      "ship-menu-board"
+    ],
+    "prompt": "glowing menu board on a stand",
+    "heightM": 2.35
+  },
+  {
+    "id": "ship-shelf-goods",
+    "source": "ship/ship-shelf-goods.png",
+    "assets": [
+      "ship-shelf-goods"
+    ],
+    "prompt": "white shelf of colourful packaged goods",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-checkout",
+    "source": "ship/ship-checkout.png",
+    "assets": [
+      "ship-checkout"
+    ],
+    "prompt": "white self checkout kiosk with a green screen",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-cafe-table",
+    "source": "ship/ship-cafe-table.png",
+    "assets": [
+      "ship-cafe-table"
+    ],
+    "prompt": "small round white cafe table",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-noodle-stall",
+    "source": "ship/ship-noodle-stall.png",
+    "assets": [
+      "ship-noodle-stall"
+    ],
+    "prompt": "red noodle stall with a lantern",
+    "heightM": 2
+  },
+  {
+    "id": "ship-ice-cream",
+    "source": "ship/ship-ice-cream.png",
+    "assets": [
+      "ship-ice-cream"
+    ],
+    "prompt": "pink ice cream cart with a canopy",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-mannequin",
+    "source": "ship/ship-mannequin.png",
+    "assets": [
+      "ship-mannequin"
+    ],
+    "prompt": "mannequin wearing a blue space suit",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-clothes-rack",
+    "source": "ship/ship-clothes-rack.png",
+    "assets": [
+      "ship-clothes-rack"
+    ],
+    "prompt": "steel rack of colourful clothes",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-atm",
+    "source": "ship/ship-atm.png",
+    "assets": [
+      "ship-atm"
+    ],
+    "prompt": "steel credit terminal with a green screen",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-wall-locker",
+    "source": "ship/ship-wall-locker.png",
+    "assets": [
+      "ship-wall-locker"
+    ],
+    "prompt": "tall white personal locker",
+    "heightM": 2.25
+  },
+  {
+    "id": "ship-sleep-capsule",
+    "source": "ship/ship-sleep-capsule.png",
+    "assets": [
+      "ship-sleep-capsule"
+    ],
+    "prompt": "white sleep capsule with a purple night light",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-laundry",
+    "source": "ship/ship-laundry.png",
+    "assets": [
+      "ship-laundry"
+    ],
+    "prompt": "white laundry machine with a round window",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-shoe-rack",
+    "source": "ship/ship-shoe-rack.png",
+    "assets": [
+      "ship-shoe-rack"
+    ],
+    "prompt": "low shoe rack with colourful boots",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-blanket-chest",
+    "source": "ship/ship-blanket-chest.png",
+    "assets": [
+      "ship-blanket-chest"
+    ],
+    "prompt": "white storage chest with a teal lid",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-night-light",
+    "source": "ship/ship-night-light.png",
+    "assets": [
+      "ship-night-light"
+    ],
+    "prompt": "small glowing purple night light",
+    "heightM": 0.4
+  },
+  {
+    "id": "ship-photo-frame",
+    "source": "ship/ship-photo-frame.png",
+    "assets": [
+      "ship-photo-frame"
+    ],
+    "prompt": "small framed photo of a blue planet",
+    "heightM": 0.35
+  },
+  {
+    "id": "ship-toy-box",
+    "source": "ship/ship-toy-box.png",
+    "assets": [
+      "ship-toy-box"
+    ],
+    "prompt": "yellow toy box with a toy rocket",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-planet-model",
+    "source": "ship/ship-planet-model.png",
+    "assets": [
+      "ship-planet-model"
+    ],
+    "prompt": "ringed planet model on a stand",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-aquarium",
+    "source": "ship/ship-aquarium.png",
+    "assets": [
+      "ship-aquarium"
+    ],
+    "prompt": "aquarium with orange fish on a dark stand",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-wall-clock",
+    "source": "ship/ship-wall-clock.png",
+    "assets": [
+      "ship-wall-clock"
+    ],
+    "prompt": "round ship clock with cyan hands",
+    "heightM": 0.45
+  },
+  {
+    "id": "ship-star-poster",
+    "source": "ship/ship-star-poster.png",
+    "assets": [
+      "ship-star-poster"
+    ],
+    "prompt": "framed nebula poster",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-globe",
+    "source": "ship/ship-globe.png",
+    "assets": [
+      "ship-globe"
+    ],
+    "prompt": "dark celestial globe with cyan stars",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-lava-lamp",
+    "source": "ship/ship-lava-lamp.png",
+    "assets": [
+      "ship-lava-lamp"
+    ],
+    "prompt": "plasma ball lamp glowing purple",
+    "heightM": 0.53
+  },
+  {
+    "id": "ship-sculpture",
+    "source": "ship/ship-sculpture.png",
+    "assets": [
+      "ship-sculpture"
+    ],
+    "prompt": "white abstract spiral sculpture on a plinth",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-trophy-case",
+    "source": "ship/ship-trophy-case.png",
+    "assets": [
+      "ship-trophy-case"
+    ],
+    "prompt": "glass trophy case with gold trophies",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-neon-sign",
+    "source": "ship/ship-neon-sign.png",
+    "assets": [
+      "ship-neon-sign"
+    ],
+    "prompt": "standing neon sign glowing pink and cyan",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-crystal-display",
+    "source": "ship/ship-crystal-display.png",
+    "assets": [
+      "ship-crystal-display"
+    ],
+    "prompt": "glowing purple crystal on a plinth",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-astronaut-statue",
+    "source": "ship/ship-astronaut-statue.png",
+    "assets": [
+      "ship-astronaut-statue"
+    ],
+    "prompt": "small statue of an astronaut on a base",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-flag-stand",
+    "source": "ship/ship-flag-stand.png",
+    "assets": [
+      "ship-flag-stand"
+    ],
+    "prompt": "blue crew flag on a stand",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-bonsai",
+    "source": "ship/ship-bonsai.png",
+    "assets": [
+      "ship-bonsai"
+    ],
+    "prompt": "small bonsai tree in a dark pot",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-moon-lamp",
+    "source": "ship/ship-moon-lamp.png",
+    "assets": [
+      "ship-moon-lamp"
+    ],
+    "prompt": "glowing moon lamp on a stand",
+    "heightM": 0.5
+  },
+  {
+    "id": "ship-meteor-rock",
+    "source": "ship/ship-meteor-rock.png",
+    "assets": [
+      "ship-meteor-rock"
+    ],
+    "prompt": "meteorite rock on a lit plinth",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-fish-bowl",
+    "source": "ship/ship-fish-bowl.png",
+    "assets": [
+      "ship-fish-bowl"
+    ],
+    "prompt": "round fish bowl with an orange fish",
+    "heightM": 0.45
+  },
+  {
+    "id": "ship-wall-shelf-deco",
+    "source": "ship/ship-wall-shelf-deco.png",
+    "assets": [
+      "ship-wall-shelf-deco"
+    ],
+    "prompt": "low shelf with plants and keepsakes",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-holo-frame",
+    "source": "ship/ship-holo-frame.png",
+    "assets": [
+      "ship-holo-frame"
+    ],
+    "prompt": "standing holographic photo frame",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-rug-star",
+    "source": "ship/ship-rug-star.png",
+    "assets": [
+      "ship-rug-star"
+    ],
+    "prompt": "dark round rug with a yellow star",
+    "heightM": 1.02
+  },
+  {
+    "id": "ship-rug-planet",
+    "source": "ship/ship-rug-planet.png",
+    "assets": [
+      "ship-rug-planet"
+    ],
+    "prompt": "round orange planet rug",
+    "heightM": 0.82
+  },
+  {
+    "id": "ship-mushroom-rack",
+    "source": "ship/ship-mushroom-rack.png",
+    "assets": [
+      "ship-mushroom-rack"
+    ],
+    "prompt": "rack of glowing mushrooms",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-fish-tank-farm",
+    "source": "ship/ship-fish-tank-farm.png",
+    "assets": [
+      "ship-fish-tank-farm"
+    ],
+    "prompt": "round fish farming tank",
+    "heightM": 2
+  },
+  {
+    "id": "ship-alien-tree",
+    "source": "ship/ship-alien-tree.png",
+    "assets": [
+      "ship-alien-tree"
+    ],
+    "prompt": "purple alien tree in a steel pod",
+    "heightM": 3.7
+  },
+  {
+    "id": "ship-alien-shrub",
+    "source": "ship/ship-alien-shrub.png",
+    "assets": [
+      "ship-alien-shrub"
+    ],
+    "prompt": "pink alien shrub in a steel pod",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-vertical-farm",
+    "source": "ship/ship-vertical-farm.png",
+    "assets": [
+      "ship-vertical-farm"
+    ],
+    "prompt": "vertical farm tower of greens under grow lights",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-seed-vault",
+    "source": "ship/ship-seed-vault.png",
+    "assets": [
+      "ship-seed-vault"
+    ],
+    "prompt": "steel seed vault with small drawers",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-compost-unit",
+    "source": "ship/ship-compost-unit.png",
+    "assets": [
+      "ship-compost-unit"
+    ],
+    "prompt": "green compost unit",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-water-recycler",
+    "source": "ship/ship-water-recycler.png",
+    "assets": [
+      "ship-water-recycler"
+    ],
+    "prompt": "white water recycler with blue tubes",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-fruit-tree",
+    "source": "ship/ship-fruit-tree.png",
+    "assets": [
+      "ship-fruit-tree"
+    ],
+    "prompt": "small orange fruit tree in a pod",
+    "heightM": 3.2
+  },
+  {
+    "id": "ship-herb-planter",
+    "source": "ship/ship-herb-planter.png",
+    "assets": [
+      "ship-herb-planter"
+    ],
+    "prompt": "white planter of herbs",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-moss-wall",
+    "source": "ship/ship-moss-wall.png",
+    "assets": [
+      "ship-moss-wall"
+    ],
+    "prompt": "standing living moss wall",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-pollinator-bot",
+    "source": "ship/ship-pollinator-bot.png",
+    "assets": [
+      "ship-pollinator-bot"
+    ],
+    "prompt": "small yellow pollinator robot",
+    "heightM": 0.85
+  },
+  {
+    "id": "ship-fire-cabinet",
+    "source": "ship/ship-fire-cabinet.png",
+    "assets": [
+      "ship-fire-cabinet"
+    ],
+    "prompt": "red fire extinguisher cabinet",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-suit-locker",
+    "source": "ship/ship-suit-locker.png",
+    "assets": [
+      "ship-suit-locker"
+    ],
+    "prompt": "locker holding an orange spacesuit",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-warning-sign",
+    "source": "ship/ship-warning-sign.png",
+    "assets": [
+      "ship-warning-sign"
+    ],
+    "prompt": "yellow warning sign on a post",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-fire-door",
+    "source": "ship/ship-fire-door.png",
+    "assets": [
+      "ship-fire-door"
+    ],
+    "prompt": "heavy red fire door frame",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-first-aid",
+    "source": "ship/ship-first-aid.png",
+    "assets": [
+      "ship-first-aid"
+    ],
+    "prompt": "white first aid station with a red cross",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-oxygen-tank",
+    "source": "ship/ship-oxygen-tank.png",
+    "assets": [
+      "ship-oxygen-tank"
+    ],
+    "prompt": "pair of white oxygen tanks with green tops",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-escape-pod",
+    "source": "ship/ship-escape-pod.png",
+    "assets": [
+      "ship-escape-pod"
+    ],
+    "prompt": "orange escape pod hatch",
+    "heightM": 2.9
+  },
+  {
+    "id": "ship-emergency-light",
+    "source": "ship/ship-emergency-light.png",
+    "assets": [
+      "ship-emergency-light"
+    ],
+    "prompt": "tall post with a red emergency light",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-intercom",
+    "source": "ship/ship-intercom.png",
+    "assets": [
+      "ship-intercom"
+    ],
+    "prompt": "steel intercom post with a speaker grille",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-tall-bookcase",
+    "source": "ship/ship-tall-bookcase.png",
+    "assets": [
+      "ship-tall-bookcase"
+    ],
+    "prompt": "very tall white bookcase full of books",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-reading-lamp",
+    "source": "ship/ship-reading-lamp.png",
+    "assets": [
+      "ship-reading-lamp"
+    ],
+    "prompt": "arched reading floor lamp",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-data-reader",
+    "source": "ship/ship-data-reader.png",
+    "assets": [
+      "ship-data-reader"
+    ],
+    "prompt": "white digital book reader stand",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-archive-drawers",
+    "source": "ship/ship-archive-drawers.png",
+    "assets": [
+      "ship-archive-drawers"
+    ],
+    "prompt": "steel archive drawer cabinet",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-book-cart",
+    "source": "ship/ship-book-cart.png",
+    "assets": [
+      "ship-book-cart"
+    ],
+    "prompt": "white book cart",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-library-ladder",
+    "source": "ship/ship-library-ladder.png",
+    "assets": [
+      "ship-library-ladder"
+    ],
+    "prompt": "rolling steel library ladder",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-globe-stand",
+    "source": "ship/ship-globe-stand.png",
+    "assets": [
+      "ship-globe-stand"
+    ],
+    "prompt": "planet globe on a floor stand",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-study-pod",
+    "source": "ship/ship-study-pod.png",
+    "assets": [
+      "ship-study-pod"
+    ],
+    "prompt": "white quiet study pod with a window",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-rowing-machine",
+    "source": "ship/ship-rowing-machine.png",
+    "assets": [
+      "ship-rowing-machine"
+    ],
+    "prompt": "dark rowing machine",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-punching-bag",
+    "source": "ship/ship-punching-bag.png",
+    "assets": [
+      "ship-punching-bag"
+    ],
+    "prompt": "red punching bag on a stand",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-yoga-mat",
+    "source": "ship/ship-yoga-mat.png",
+    "assets": [
+      "ship-yoga-mat"
+    ],
+    "prompt": "teal yoga mat",
+    "heightM": 0.92
+  },
+  {
+    "id": "ship-climbing-wall",
+    "source": "ship/ship-climbing-wall.png",
+    "assets": [
+      "ship-climbing-wall"
+    ],
+    "prompt": "white climbing wall with colourful holds",
+    "heightM": 3
+  },
+  {
+    "id": "ship-kettlebells",
+    "source": "ship/ship-kettlebells.png",
+    "assets": [
+      "ship-kettlebells"
+    ],
+    "prompt": "row of kettlebells on a mat",
+    "heightM": 0.6
+  },
+  {
+    "id": "ship-gym-mirror",
+    "source": "ship/ship-gym-mirror.png",
+    "assets": [
+      "ship-gym-mirror"
+    ],
+    "prompt": "wide gym mirror on a frame",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-water-station",
+    "source": "ship/ship-water-station.png",
+    "assets": [
+      "ship-water-station"
+    ],
+    "prompt": "white water refill station",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-anti-grav-trainer",
+    "source": "ship/ship-anti-grav-trainer.png",
+    "assets": [
+      "ship-anti-grav-trainer"
+    ],
+    "prompt": "ring-shaped gravity trainer",
+    "heightM": 2.9
+  },
+  {
+    "id": "ship-telescope",
+    "source": "ship/ship-telescope.png",
+    "assets": [
+      "ship-telescope"
+    ],
+    "prompt": "large white telescope on a tripod",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-orrery",
+    "source": "ship/ship-orrery.png",
+    "assets": [
+      "ship-orrery"
+    ],
+    "prompt": "brass orrery of planets",
+    "heightM": 2
+  },
+  {
+    "id": "ship-sky-chart",
+    "source": "ship/ship-sky-chart.png",
+    "assets": [
+      "ship-sky-chart"
+    ],
+    "prompt": "standing chart of constellations",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-comet-lamp",
+    "source": "ship/ship-comet-lamp.png",
+    "assets": [
+      "ship-comet-lamp"
+    ],
+    "prompt": "floor lamp shaped like a comet",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-radio-dish",
+    "source": "ship/ship-radio-dish.png",
+    "assets": [
+      "ship-radio-dish"
+    ],
+    "prompt": "small white radio dish on a mast",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-meteor-shower-rug",
+    "source": "ship/ship-meteor-shower-rug.png",
+    "assets": [
+      "ship-meteor-shower-rug"
+    ],
+    "prompt": "purple nebula rug",
+    "heightM": 0.72
+  },
+  {
+    "id": "ship-astro-camera",
+    "source": "ship/ship-astro-camera.png",
+    "assets": [
+      "ship-astro-camera"
+    ],
+    "prompt": "camera on a mini tripod",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-hot-tub",
+    "source": "ship/ship-hot-tub.png",
+    "assets": [
+      "ship-hot-tub"
+    ],
+    "prompt": "round white hot tub with blue water",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-spa-plant",
+    "source": "ship/ship-spa-plant.png",
+    "assets": [
+      "ship-spa-plant"
+    ],
+    "prompt": "tall bamboo in a white pot",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-towel-stack",
+    "source": "ship/ship-towel-stack.png",
+    "assets": [
+      "ship-towel-stack"
+    ],
+    "prompt": "stack of white and teal towels",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-zen-fountain",
+    "source": "ship/ship-zen-fountain.png",
+    "assets": [
+      "ship-zen-fountain"
+    ],
+    "prompt": "small stone water fountain",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-salt-lamp",
+    "source": "ship/ship-salt-lamp.png",
+    "assets": [
+      "ship-salt-lamp"
+    ],
+    "prompt": "orange glowing salt lamp",
+    "heightM": 0.55
+  },
+  {
+    "id": "ship-robe-hook",
+    "source": "ship/ship-robe-hook.png",
+    "assets": [
+      "ship-robe-hook"
+    ],
+    "prompt": "steel stand with a white robe",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-steam-pod",
+    "source": "ship/ship-steam-pod.png",
+    "assets": [
+      "ship-steam-pod"
+    ],
+    "prompt": "white steam pod with a misty window",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-galley-oven",
+    "source": "ship/ship-galley-oven.png",
+    "assets": [
+      "ship-galley-oven"
+    ],
+    "prompt": "steel galley oven with an orange glowing window",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-spice-rack",
+    "source": "ship/ship-spice-rack.png",
+    "assets": [
+      "ship-spice-rack"
+    ],
+    "prompt": "white rack of small sealed spice jars",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-ration-dispenser",
+    "source": "ship/ship-ration-dispenser.png",
+    "assets": [
+      "ship-ration-dispenser"
+    ],
+    "prompt": "white ration pack dispenser with a cyan button panel",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-galley-island",
+    "source": "ship/ship-galley-island.png",
+    "assets": [
+      "ship-galley-island"
+    ],
+    "prompt": "white galley island counter with a cyan edge light",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-tea-station",
+    "source": "ship/ship-tea-station.png",
+    "assets": [
+      "ship-tea-station"
+    ],
+    "prompt": "compact tea brewing station with teal kettles",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-dish-washer",
+    "source": "ship/ship-dish-washer.png",
+    "assets": [
+      "ship-dish-washer"
+    ],
+    "prompt": "steel dish washer with a cyan status light",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-fruit-bowl-table",
+    "source": "ship/ship-fruit-bowl-table.png",
+    "assets": [
+      "ship-fruit-bowl-table"
+    ],
+    "prompt": "small round table with a bowl of alien fruit",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-soup-pot",
+    "source": "ship/ship-soup-pot.png",
+    "assets": [
+      "ship-soup-pot"
+    ],
+    "prompt": "large steel soup cooker with a steaming lid",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-juice-bar",
+    "source": "ship/ship-juice-bar.png",
+    "assets": [
+      "ship-juice-bar"
+    ],
+    "prompt": "juice machine with green and orange fruit tanks",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-freezer-chest",
+    "source": "ship/ship-freezer-chest.png",
+    "assets": [
+      "ship-freezer-chest"
+    ],
+    "prompt": "white freezer chest with a frosted glass lid",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-bread-maker",
+    "source": "ship/ship-bread-maker.png",
+    "assets": [
+      "ship-bread-maker"
+    ],
+    "prompt": "food printer shaping golden bread loaves",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-galley-stool",
+    "source": "ship/ship-galley-stool.png",
+    "assets": [
+      "ship-galley-stool"
+    ],
+    "prompt": "steel galley stool with a white padded seat",
+    "heightM": 0.97
+  },
+  {
+    "id": "ship-pantry-shelf",
+    "source": "ship/ship-pantry-shelf.png",
+    "assets": [
+      "ship-pantry-shelf"
+    ],
+    "prompt": "steel pantry shelf with stacked ration boxes",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-water-cooler",
+    "source": "ship/ship-water-cooler.png",
+    "assets": [
+      "ship-water-cooler"
+    ],
+    "prompt": "white water cooler with a blue bottle",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-serving-cart",
+    "source": "ship/ship-serving-cart.png",
+    "assets": [
+      "ship-serving-cart"
+    ],
+    "prompt": "two-level steel serving cart with trays",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-fighter-wing",
+    "source": "ship/ship-fighter-wing.png",
+    "assets": [
+      "ship-fighter-wing"
+    ],
+    "prompt": "detached white starfighter wing on a stand",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-refuel-hose",
+    "source": "ship/ship-refuel-hose.png",
+    "assets": [
+      "ship-refuel-hose"
+    ],
+    "prompt": "coiled orange refuel hose on a wall reel",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-tool-cart",
+    "source": "ship/ship-tool-cart.png",
+    "assets": [
+      "ship-tool-cart"
+    ],
+    "prompt": "red rolling tool cart with drawers",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-engine-stand",
+    "source": "ship/ship-engine-stand.png",
+    "assets": [
+      "ship-engine-stand"
+    ],
+    "prompt": "small ship engine mounted on a repair stand",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-landing-light",
+    "source": "ship/ship-landing-light.png",
+    "assets": [
+      "ship-landing-light"
+    ],
+    "prompt": "low amber landing guide light",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-signal-wand-rack",
+    "source": "ship/ship-signal-wand-rack.png",
+    "assets": [
+      "ship-signal-wand-rack"
+    ],
+    "prompt": "rack of glowing orange signal wands",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-pilot-locker",
+    "source": "ship/ship-pilot-locker.png",
+    "assets": [
+      "ship-pilot-locker"
+    ],
+    "prompt": "blue pilot locker with a helmet decal",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-helmet-stand",
+    "source": "ship/ship-helmet-stand.png",
+    "assets": [
+      "ship-helmet-stand"
+    ],
+    "prompt": "stand holding a white flight helmet",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-hoist-crane",
+    "source": "ship/ship-hoist-crane.png",
+    "assets": [
+      "ship-hoist-crane"
+    ],
+    "prompt": "yellow gantry hoist crane with a hook",
+    "heightM": 3.1
+  },
+  {
+    "id": "ship-tire-stack",
+    "source": "ship/ship-tire-stack.png",
+    "assets": [
+      "ship-tire-stack"
+    ],
+    "prompt": "stack of landing gear wheels",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-drone-rack",
+    "source": "ship/ship-drone-rack.png",
+    "assets": [
+      "ship-drone-rack"
+    ],
+    "prompt": "rack of small white scout drones",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-flight-sim",
+    "source": "ship/ship-flight-sim.png",
+    "assets": [
+      "ship-flight-sim"
+    ],
+    "prompt": "egg shaped flight simulator pod on a motion base",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-pressure-washer",
+    "source": "ship/ship-pressure-washer.png",
+    "assets": [
+      "ship-pressure-washer"
+    ],
+    "prompt": "blue hull pressure washer on wheels",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-parts-shelf",
+    "source": "ship/ship-parts-shelf.png",
+    "assets": [
+      "ship-parts-shelf"
+    ],
+    "prompt": "steel shelf of spare ship parts in orange bins",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-hangar-marker",
+    "source": "ship/ship-hangar-marker.png",
+    "assets": [
+      "ship-hangar-marker"
+    ],
+    "prompt": "yellow and black hangar bay number sign",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-file-pod",
+    "source": "ship/ship-file-pod.png",
+    "assets": [
+      "ship-file-pod"
+    ],
+    "prompt": "small round white file pod with drawers",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-mail-slot",
+    "source": "ship/ship-mail-slot.png",
+    "assets": [
+      "ship-mail-slot"
+    ],
+    "prompt": "glass pneumatic mail tube station",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-desk-plant",
+    "source": "ship/ship-desk-plant.png",
+    "assets": [
+      "ship-desk-plant"
+    ],
+    "prompt": "tiny white pot with a glowing succulent",
+    "heightM": 0.65
+  },
+  {
+    "id": "ship-paper-shredder",
+    "source": "ship/ship-paper-shredder.png",
+    "assets": [
+      "ship-paper-shredder"
+    ],
+    "prompt": "small dark data shredder",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-meeting-pod",
+    "source": "ship/ship-meeting-pod.png",
+    "assets": [
+      "ship-meeting-pod"
+    ],
+    "prompt": "rounded glass meeting pod with a teal frame",
+    "heightM": 3.2
+  },
+  {
+    "id": "ship-phone-booth",
+    "source": "ship/ship-phone-booth.png",
+    "assets": [
+      "ship-phone-booth"
+    ],
+    "prompt": "single person soundproof call booth",
+    "heightM": 2.7
+  },
+  {
+    "id": "ship-sticky-board",
+    "source": "ship/ship-sticky-board.png",
+    "assets": [
+      "ship-sticky-board"
+    ],
+    "prompt": "board covered in colorful sticky notes",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-office-printer",
+    "source": "ship/ship-office-printer.png",
+    "assets": [
+      "ship-office-printer"
+    ],
+    "prompt": "white 3D printer with an orange print bed",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-standing-mat",
+    "source": "ship/ship-standing-mat.png",
+    "assets": [
+      "ship-standing-mat"
+    ],
+    "prompt": "dark anti fatigue mat with a cyan edge",
+    "heightM": 0.33
+  },
+  {
+    "id": "ship-coat-stand",
+    "source": "ship/ship-coat-stand.png",
+    "assets": [
+      "ship-coat-stand"
+    ],
+    "prompt": "slim steel coat stand with a jacket",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-umbrella-bin",
+    "source": "ship/ship-umbrella-bin.png",
+    "assets": [
+      "ship-umbrella-bin"
+    ],
+    "prompt": "steel umbrella bin",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-team-table",
+    "source": "ship/ship-team-table.png",
+    "assets": [
+      "ship-team-table"
+    ],
+    "prompt": "long white team table with power ports",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-focus-lamp",
+    "source": "ship/ship-focus-lamp.png",
+    "assets": [
+      "ship-focus-lamp"
+    ],
+    "prompt": "white arc desk lamp with a cyan glow",
+    "heightM": 0.65
+  },
+  {
+    "id": "ship-teacher-podium",
+    "source": "ship/ship-teacher-podium.png",
+    "assets": [
+      "ship-teacher-podium"
+    ],
+    "prompt": "white teaching podium with a screen",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-smart-board",
+    "source": "ship/ship-smart-board.png",
+    "assets": [
+      "ship-smart-board"
+    ],
+    "prompt": "large dark smart board with diagrams",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-solar-system-model",
+    "source": "ship/ship-solar-system-model.png",
+    "assets": [
+      "ship-solar-system-model"
+    ],
+    "prompt": "hanging solar system model",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-lab-kit-shelf",
+    "source": "ship/ship-lab-kit-shelf.png",
+    "assets": [
+      "ship-lab-kit-shelf"
+    ],
+    "prompt": "low shelf of green science kits",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-alphabet-rug",
+    "source": "ship/ship-alphabet-rug.png",
+    "assets": [
+      "ship-alphabet-rug"
+    ],
+    "prompt": "colorful rug with alien letters",
+    "heightM": 0.72
+  },
+  {
+    "id": "ship-cubby-shelf",
+    "source": "ship/ship-cubby-shelf.png",
+    "assets": [
+      "ship-cubby-shelf"
+    ],
+    "prompt": "white cubby shelf with orange bins",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-skeleton-model",
+    "source": "ship/ship-skeleton-model.png",
+    "assets": [
+      "ship-skeleton-model"
+    ],
+    "prompt": "model of a friendly alien skeleton on a stand",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-microscope-desk",
+    "source": "ship/ship-microscope-desk.png",
+    "assets": [
+      "ship-microscope-desk"
+    ],
+    "prompt": "bench with two student microscopes",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-art-easel",
+    "source": "ship/ship-art-easel.png",
+    "assets": [
+      "ship-art-easel"
+    ],
+    "prompt": "steel easel with a pink planet painting",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-crayon-bin",
+    "source": "ship/ship-crayon-bin.png",
+    "assets": [
+      "ship-crayon-bin"
+    ],
+    "prompt": "bin of chunky art crayons",
+    "heightM": 0.6
+  },
+  {
+    "id": "ship-reading-nook",
+    "source": "ship/ship-reading-nook.png",
+    "assets": [
+      "ship-reading-nook"
+    ],
+    "prompt": "cozy teal reading nook with cushions",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-robot-tutor",
+    "source": "ship/ship-robot-tutor.png",
+    "assets": [
+      "ship-robot-tutor"
+    ],
+    "prompt": "friendly white tutor robot with a screen face",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-class-clock",
+    "source": "ship/ship-class-clock.png",
+    "assets": [
+      "ship-class-clock"
+    ],
+    "prompt": "round white class timer",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-camera-pole",
+    "source": "ship/ship-camera-pole.png",
+    "assets": [
+      "ship-camera-pole"
+    ],
+    "prompt": "pole with a security camera and red light",
+    "heightM": 2.35
+  },
+  {
+    "id": "ship-id-scanner",
+    "source": "ship/ship-id-scanner.png",
+    "assets": [
+      "ship-id-scanner"
+    ],
+    "prompt": "badge scanner post with a blue screen",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-laser-fence",
+    "source": "ship/ship-laser-fence.png",
+    "assets": [
+      "ship-laser-fence"
+    ],
+    "prompt": "low barrier with red laser beams",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-vault-door",
+    "source": "ship/ship-vault-door.png",
+    "assets": [
+      "ship-vault-door"
+    ],
+    "prompt": "thick round steel vault door",
+    "heightM": 2.45
+  },
+  {
+    "id": "ship-weapon-locker",
+    "source": "ship/ship-weapon-locker.png",
+    "assets": [
+      "ship-weapon-locker"
+    ],
+    "prompt": "dark security gear locker",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-patrol-bot",
+    "source": "ship/ship-patrol-bot.png",
+    "assets": [
+      "ship-patrol-bot"
+    ],
+    "prompt": "white patrol robot with blue and red lights",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-monitor-wall",
+    "source": "ship/ship-monitor-wall.png",
+    "assets": [
+      "ship-monitor-wall"
+    ],
+    "prompt": "grid of security camera monitors",
+    "heightM": 1.95
+  },
+  {
+    "id": "ship-turnstile",
+    "source": "ship/ship-turnstile.png",
+    "assets": [
+      "ship-turnstile"
+    ],
+    "prompt": "steel turnstile gate with green arrows",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-evidence-shelf",
+    "source": "ship/ship-evidence-shelf.png",
+    "assets": [
+      "ship-evidence-shelf"
+    ],
+    "prompt": "shelf of labelled evidence boxes",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-alarm-panel",
+    "source": "ship/ship-alarm-panel.png",
+    "assets": [
+      "ship-alarm-panel"
+    ],
+    "prompt": "white alarm panel with a big red button",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-bollard",
+    "source": "ship/ship-bollard.png",
+    "assets": [
+      "ship-bollard"
+    ],
+    "prompt": "steel bollard with yellow stripes",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-key-cabinet",
+    "source": "ship/ship-key-cabinet.png",
+    "assets": [
+      "ship-key-cabinet"
+    ],
+    "prompt": "steel key card cabinet",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-guard-post",
+    "source": "ship/ship-guard-post.png",
+    "assets": [
+      "ship-guard-post"
+    ],
+    "prompt": "small glass guard booth",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-glow-mushroom",
+    "source": "ship/ship-glow-mushroom.png",
+    "assets": [
+      "ship-glow-mushroom"
+    ],
+    "prompt": "cluster of purple glowing mushrooms",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-crystal-tree",
+    "source": "ship/ship-crystal-tree.png",
+    "assets": [
+      "ship-crystal-tree"
+    ],
+    "prompt": "small tree with glassy crystal leaves",
+    "heightM": 3.3
+  },
+  {
+    "id": "ship-vine-arch",
+    "source": "ship/ship-vine-arch.png",
+    "assets": [
+      "ship-vine-arch"
+    ],
+    "prompt": "steel arch covered in flowering vines",
+    "heightM": 2.7
+  },
+  {
+    "id": "ship-cactus-pot",
+    "source": "ship/ship-cactus-pot.png",
+    "assets": [
+      "ship-cactus-pot"
+    ],
+    "prompt": "white pot with a round cactus and a pink flower",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-fern-planter",
+    "source": "ship/ship-fern-planter.png",
+    "assets": [
+      "ship-fern-planter"
+    ],
+    "prompt": "long steel planter of ferns",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-lily-pond",
+    "source": "ship/ship-lily-pond.png",
+    "assets": [
+      "ship-lily-pond"
+    ],
+    "prompt": "shallow pond with pink lilies",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-bulb-plant",
+    "source": "ship/ship-bulb-plant.png",
+    "assets": [
+      "ship-bulb-plant"
+    ],
+    "prompt": "alien plant with orange glowing bulbs",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-seedling-tray",
+    "source": "ship/ship-seedling-tray.png",
+    "assets": [
+      "ship-seedling-tray"
+    ],
+    "prompt": "table of tiny green seedlings",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-mist-sprayer",
+    "source": "ship/ship-mist-sprayer.png",
+    "assets": [
+      "ship-mist-sprayer"
+    ],
+    "prompt": "pole sprayer releasing cool mist",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-bamboo-pot",
+    "source": "ship/ship-bamboo-pot.png",
+    "assets": [
+      "ship-bamboo-pot"
+    ],
+    "prompt": "tall bamboo in a white pot",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-flower-arch",
+    "source": "ship/ship-flower-arch.png",
+    "assets": [
+      "ship-flower-arch"
+    ],
+    "prompt": "raised flower bed with pink flowers",
+    "heightM": 1
+  },
+  {
+    "id": "ship-tentacle-plant",
+    "source": "ship/ship-tentacle-plant.png",
+    "assets": [
+      "ship-tentacle-plant"
+    ],
+    "prompt": "wavy teal tentacle plant in a dark pot",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-palm-pot",
+    "source": "ship/ship-palm-pot.png",
+    "assets": [
+      "ship-palm-pot"
+    ],
+    "prompt": "small palm tree in a white pot",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-pollen-tank",
+    "source": "ship/ship-pollen-tank.png",
+    "assets": [
+      "ship-pollen-tank"
+    ],
+    "prompt": "glass tank full of floating amber pollen",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-root-tank",
+    "source": "ship/ship-root-tank.png",
+    "assets": [
+      "ship-root-tank"
+    ],
+    "prompt": "glass tank showing plant roots in water",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-robot-dog",
+    "source": "ship/ship-robot-dog.png",
+    "assets": [
+      "ship-robot-dog"
+    ],
+    "prompt": "white four-legged robot dog",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-mech-suit",
+    "source": "ship/ship-mech-suit.png",
+    "assets": [
+      "ship-mech-suit"
+    ],
+    "prompt": "parked orange mech suit",
+    "heightM": 2.9
+  },
+  {
+    "id": "ship-drone-pad",
+    "source": "ship/ship-drone-pad.png",
+    "assets": [
+      "ship-drone-pad"
+    ],
+    "prompt": "small round drone landing pad",
+    "heightM": 0.6
+  },
+  {
+    "id": "ship-bot-charger",
+    "source": "ship/ship-bot-charger.png",
+    "assets": [
+      "ship-bot-charger"
+    ],
+    "prompt": "robot charging alcove with green lights",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-parts-table",
+    "source": "ship/ship-parts-table.png",
+    "assets": [
+      "ship-parts-table"
+    ],
+    "prompt": "steel table with robot parts",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-servo-shelf",
+    "source": "ship/ship-servo-shelf.png",
+    "assets": [
+      "ship-servo-shelf"
+    ],
+    "prompt": "shelf of servo motors in blue boxes",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-cleaning-bot",
+    "source": "ship/ship-cleaning-bot.png",
+    "assets": [
+      "ship-cleaning-bot"
+    ],
+    "prompt": "round floor cleaning robot",
+    "heightM": 0.55
+  },
+  {
+    "id": "ship-butler-bot",
+    "source": "ship/ship-butler-bot.png",
+    "assets": [
+      "ship-butler-bot"
+    ],
+    "prompt": "tall white butler robot with a tray",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-android-pod",
+    "source": "ship/ship-android-pod.png",
+    "assets": [
+      "ship-android-pod"
+    ],
+    "prompt": "upright glass pod with a dormant android",
+    "heightM": 2.7
+  },
+  {
+    "id": "ship-circuit-board-wall",
+    "source": "ship/ship-circuit-board-wall.png",
+    "assets": [
+      "ship-circuit-board-wall"
+    ],
+    "prompt": "wall panel of glowing circuit boards",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-claw-arm",
+    "source": "ship/ship-claw-arm.png",
+    "assets": [
+      "ship-claw-arm"
+    ],
+    "prompt": "yellow claw arm on a base",
+    "heightM": 2
+  },
+  {
+    "id": "ship-test-track",
+    "source": "ship/ship-test-track.png",
+    "assets": [
+      "ship-test-track"
+    ],
+    "prompt": "robot test mat with a yellow track",
+    "heightM": 1.02
+  },
+  {
+    "id": "ship-bot-head-shelf",
+    "source": "ship/ship-bot-head-shelf.png",
+    "assets": [
+      "ship-bot-head-shelf"
+    ],
+    "prompt": "shelf lined with spare robot heads",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-power-cable-hub",
+    "source": "ship/ship-power-cable-hub.png",
+    "assets": [
+      "ship-power-cable-hub"
+    ],
+    "prompt": "hub with thick orange power cables",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-antenna-mast",
+    "source": "ship/ship-antenna-mast.png",
+    "assets": [
+      "ship-antenna-mast"
+    ],
+    "prompt": "tall antenna mast with a red tip",
+    "heightM": 2.85
+  },
+  {
+    "id": "ship-signal-booster",
+    "source": "ship/ship-signal-booster.png",
+    "assets": [
+      "ship-signal-booster"
+    ],
+    "prompt": "box with blue signal wave lights",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-holo-caller",
+    "source": "ship/ship-holo-caller.png",
+    "assets": [
+      "ship-holo-caller"
+    ],
+    "prompt": "pedestal projecting a cyan hologram person",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-cable-tray",
+    "source": "ship/ship-cable-tray.png",
+    "assets": [
+      "ship-cable-tray"
+    ],
+    "prompt": "floor cable tray with colored wires",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-switchboard",
+    "source": "ship/ship-switchboard.png",
+    "assets": [
+      "ship-switchboard"
+    ],
+    "prompt": "retro switchboard with patch cables",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-satellite-model",
+    "source": "ship/ship-satellite-model.png",
+    "assets": [
+      "ship-satellite-model"
+    ],
+    "prompt": "model satellite with gold panels",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-router-tower",
+    "source": "ship/ship-router-tower.png",
+    "assets": [
+      "ship-router-tower"
+    ],
+    "prompt": "router tower with blinking green lights",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-message-board",
+    "source": "ship/ship-message-board.png",
+    "assets": [
+      "ship-message-board"
+    ],
+    "prompt": "scrolling message board",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-headset-rack",
+    "source": "ship/ship-headset-rack.png",
+    "assets": [
+      "ship-headset-rack"
+    ],
+    "prompt": "rack of headsets",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-dish-small",
+    "source": "ship/ship-dish-small.png",
+    "assets": [
+      "ship-dish-small"
+    ],
+    "prompt": "small white satellite dish",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-fiber-junction",
+    "source": "ship/ship-fiber-junction.png",
+    "assets": [
+      "ship-fiber-junction"
+    ],
+    "prompt": "junction box with glowing fibers",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-wall-panel-light",
+    "source": "ship/ship-wall-panel-light.png",
+    "assets": [
+      "ship-wall-panel-light"
+    ],
+    "prompt": "white wall panel with a cyan light strip",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-floor-arrow",
+    "source": "ship/ship-floor-arrow.png",
+    "assets": [
+      "ship-floor-arrow"
+    ],
+    "prompt": "floor decal with a yellow arrow",
+    "heightM": 0.32
+  },
+  {
+    "id": "ship-deck-sign",
+    "source": "ship/ship-deck-sign.png",
+    "assets": [
+      "ship-deck-sign"
+    ],
+    "prompt": "deck directory sign",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-handrail",
+    "source": "ship/ship-handrail.png",
+    "assets": [
+      "ship-handrail"
+    ],
+    "prompt": "corridor handrail",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-vent-fan",
+    "source": "ship/ship-vent-fan.png",
+    "assets": [
+      "ship-vent-fan"
+    ],
+    "prompt": "round floor vent fan",
+    "heightM": 0.6
+  },
+  {
+    "id": "ship-bulkhead-pillar",
+    "source": "ship/ship-bulkhead-pillar.png",
+    "assets": [
+      "ship-bulkhead-pillar"
+    ],
+    "prompt": "white bulkhead pillar with a light",
+    "heightM": 2.9
+  },
+  {
+    "id": "ship-map-kiosk",
+    "source": "ship/ship-map-kiosk.png",
+    "assets": [
+      "ship-map-kiosk"
+    ],
+    "prompt": "deck map kiosk",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-poster-frame",
+    "source": "ship/ship-poster-frame.png",
+    "assets": [
+      "ship-poster-frame"
+    ],
+    "prompt": "lit poster frame of a nebula",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-floor-light",
+    "source": "ship/ship-floor-light.png",
+    "assets": [
+      "ship-floor-light"
+    ],
+    "prompt": "recessed cyan floor light",
+    "heightM": 0.25
+  },
+  {
+    "id": "ship-hatch",
+    "source": "ship/ship-hatch.png",
+    "assets": [
+      "ship-hatch"
+    ],
+    "prompt": "square floor maintenance hatch",
+    "heightM": 0.55
+  },
+  {
+    "id": "ship-pipe-arch",
+    "source": "ship/ship-pipe-arch.png",
+    "assets": [
+      "ship-pipe-arch"
+    ],
+    "prompt": "pipes arching over the corridor",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-recharge-post",
+    "source": "ship/ship-recharge-post.png",
+    "assets": [
+      "ship-recharge-post"
+    ],
+    "prompt": "device recharge post",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-air-purifier",
+    "source": "ship/ship-air-purifier.png",
+    "assets": [
+      "ship-air-purifier"
+    ],
+    "prompt": "white air purifier tower",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-trash-chute",
+    "source": "ship/ship-trash-chute.png",
+    "assets": [
+      "ship-trash-chute"
+    ],
+    "prompt": "steel trash chute",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-cocktail-bar",
+    "source": "ship/ship-cocktail-bar.png",
+    "assets": [
+      "ship-cocktail-bar"
+    ],
+    "prompt": "dark bar counter with purple lights",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-bottle-shelf",
+    "source": "ship/ship-bottle-shelf.png",
+    "assets": [
+      "ship-bottle-shelf"
+    ],
+    "prompt": "back bar shelf of glowing bottles",
+    "heightM": 2
+  },
+  {
+    "id": "ship-bar-table",
+    "source": "ship/ship-bar-table.png",
+    "assets": [
+      "ship-bar-table"
+    ],
+    "prompt": "tall round bar table",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-drink-mixer",
+    "source": "ship/ship-drink-mixer.png",
+    "assets": [
+      "ship-drink-mixer"
+    ],
+    "prompt": "robotic drink mixer",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-neon-palm",
+    "source": "ship/ship-neon-palm.png",
+    "assets": [
+      "ship-neon-palm"
+    ],
+    "prompt": "neon palm tree lamp",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-dj-booth",
+    "source": "ship/ship-dj-booth.png",
+    "assets": [
+      "ship-dj-booth"
+    ],
+    "prompt": "DJ booth with decks and lights",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-dance-floor",
+    "source": "ship/ship-dance-floor.png",
+    "assets": [
+      "ship-dance-floor"
+    ],
+    "prompt": "light-up tile dance floor",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-disco-orb",
+    "source": "ship/ship-disco-orb.png",
+    "assets": [
+      "ship-disco-orb"
+    ],
+    "prompt": "mirror ball on a pole",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-lounge-cube",
+    "source": "ship/ship-lounge-cube.png",
+    "assets": [
+      "ship-lounge-cube"
+    ],
+    "prompt": "soft glowing cube seat",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-ice-bucket",
+    "source": "ship/ship-ice-bucket.png",
+    "assets": [
+      "ship-ice-bucket"
+    ],
+    "prompt": "steel ice tub on a stand",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-bar-sign",
+    "source": "ship/ship-bar-sign.png",
+    "assets": [
+      "ship-bar-sign"
+    ],
+    "prompt": "neon bar sign",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-fruit-stall",
+    "source": "ship/ship-fruit-stall.png",
+    "assets": [
+      "ship-fruit-stall"
+    ],
+    "prompt": "market stall with alien fruit crates",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-gadget-stall",
+    "source": "ship/ship-gadget-stall.png",
+    "assets": [
+      "ship-gadget-stall"
+    ],
+    "prompt": "stall selling small gadgets",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-awning-cart",
+    "source": "ship/ship-awning-cart.png",
+    "assets": [
+      "ship-awning-cart"
+    ],
+    "prompt": "food cart with a striped awning",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-crystal-stall",
+    "source": "ship/ship-crystal-stall.png",
+    "assets": [
+      "ship-crystal-stall"
+    ],
+    "prompt": "stall of glowing crystals",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-plant-stall",
+    "source": "ship/ship-plant-stall.png",
+    "assets": [
+      "ship-plant-stall"
+    ],
+    "prompt": "tiered shelf of potted plants",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-price-board",
+    "source": "ship/ship-price-board.png",
+    "assets": [
+      "ship-price-board"
+    ],
+    "prompt": "chalk-style price board",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-scale",
+    "source": "ship/ship-scale.png",
+    "assets": [
+      "ship-scale"
+    ],
+    "prompt": "small digital weighing scale",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-basket-stack",
+    "source": "ship/ship-basket-stack.png",
+    "assets": [
+      "ship-basket-stack"
+    ],
+    "prompt": "stack of shopping baskets",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-lantern-string",
+    "source": "ship/ship-lantern-string.png",
+    "assets": [
+      "ship-lantern-string"
+    ],
+    "prompt": "post with paper lanterns",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-spice-sacks",
+    "source": "ship/ship-spice-sacks.png",
+    "assets": [
+      "ship-spice-sacks"
+    ],
+    "prompt": "open sacks of colourful spices",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-robot-vendor",
+    "source": "ship/ship-robot-vendor.png",
+    "assets": [
+      "ship-robot-vendor"
+    ],
+    "prompt": "vendor robot with a tray",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-parcel-locker",
+    "source": "ship/ship-parcel-locker.png",
+    "assets": [
+      "ship-parcel-locker"
+    ],
+    "prompt": "wall of parcel lockers",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-guitar-stand",
+    "source": "ship/ship-guitar-stand.png",
+    "assets": [
+      "ship-guitar-stand"
+    ],
+    "prompt": "electric guitar on a stand",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-amp-stack",
+    "source": "ship/ship-amp-stack.png",
+    "assets": [
+      "ship-amp-stack"
+    ],
+    "prompt": "stacked amplifiers",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-mic-stand",
+    "source": "ship/ship-mic-stand.png",
+    "assets": [
+      "ship-mic-stand"
+    ],
+    "prompt": "microphone on a stand",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-harp",
+    "source": "ship/ship-harp.png",
+    "assets": [
+      "ship-harp"
+    ],
+    "prompt": "harp with strings of light",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-record-shelf",
+    "source": "ship/ship-record-shelf.png",
+    "assets": [
+      "ship-record-shelf"
+    ],
+    "prompt": "shelf of colorful records",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-studio-desk",
+    "source": "ship/ship-studio-desk.png",
+    "assets": [
+      "ship-studio-desk"
+    ],
+    "prompt": "studio mixing desk with faders",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-drum-pad",
+    "source": "ship/ship-drum-pad.png",
+    "assets": [
+      "ship-drum-pad"
+    ],
+    "prompt": "glowing electronic drum pads",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-acoustic-panel",
+    "source": "ship/ship-acoustic-panel.png",
+    "assets": [
+      "ship-acoustic-panel"
+    ],
+    "prompt": "foam acoustic wall panel",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-sound-bowl",
+    "source": "ship/ship-sound-bowl.png",
+    "assets": [
+      "ship-sound-bowl"
+    ],
+    "prompt": "golden singing bowl on a stand",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-cello-case",
+    "source": "ship/ship-cello-case.png",
+    "assets": [
+      "ship-cello-case"
+    ],
+    "prompt": "standing instrument case",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-music-stand",
+    "source": "ship/ship-music-stand.png",
+    "assets": [
+      "ship-music-stand"
+    ],
+    "prompt": "music stand with a tablet",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-hoop",
+    "source": "ship/ship-hoop.png",
+    "assets": [
+      "ship-hoop"
+    ],
+    "prompt": "basketball hoop with a hover ring",
+    "heightM": 3.4
+  },
+  {
+    "id": "ship-arena-light",
+    "source": "ship/ship-arena-light.png",
+    "assets": [
+      "ship-arena-light"
+    ],
+    "prompt": "tall arena flood light",
+    "heightM": 3.3
+  },
+  {
+    "id": "ship-score-pylon",
+    "source": "ship/ship-score-pylon.png",
+    "assets": [
+      "ship-score-pylon"
+    ],
+    "prompt": "pylon showing the score",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-ball-launcher",
+    "source": "ship/ship-ball-launcher.png",
+    "assets": [
+      "ship-ball-launcher"
+    ],
+    "prompt": "orange ball launcher machine",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-net-barrier",
+    "source": "ship/ship-net-barrier.png",
+    "assets": [
+      "ship-net-barrier"
+    ],
+    "prompt": "net barrier panel",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-trophy-podium",
+    "source": "ship/ship-trophy-podium.png",
+    "assets": [
+      "ship-trophy-podium"
+    ],
+    "prompt": "three step winner podium",
+    "heightM": 1
+  },
+  {
+    "id": "ship-field-marker",
+    "source": "ship/ship-field-marker.png",
+    "assets": [
+      "ship-field-marker"
+    ],
+    "prompt": "glowing orange field cone",
+    "heightM": 0.55
+  },
+  {
+    "id": "ship-referee-bot",
+    "source": "ship/ship-referee-bot.png",
+    "assets": [
+      "ship-referee-bot"
+    ],
+    "prompt": "striped referee robot",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-gravity-ball",
+    "source": "ship/ship-gravity-ball.png",
+    "assets": [
+      "ship-gravity-ball"
+    ],
+    "prompt": "floating gravity ball on a base",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-sports-locker",
+    "source": "ship/ship-sports-locker.png",
+    "assets": [
+      "ship-sports-locker"
+    ],
+    "prompt": "row of blue sports lockers",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-cheer-banner",
+    "source": "ship/ship-cheer-banner.png",
+    "assets": [
+      "ship-cheer-banner"
+    ],
+    "prompt": "hanging team banner",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-slide",
+    "source": "ship/ship-slide.png",
+    "assets": [
+      "ship-slide"
+    ],
+    "prompt": "small rocket-shaped slide",
+    "heightM": 2
+  },
+  {
+    "id": "ship-ball-pit",
+    "source": "ship/ship-ball-pit.png",
+    "assets": [
+      "ship-ball-pit"
+    ],
+    "prompt": "ball pit full of colored balls",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-rocking-rocket",
+    "source": "ship/ship-rocking-rocket.png",
+    "assets": [
+      "ship-rocking-rocket"
+    ],
+    "prompt": "toy rocket rocker",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-play-tent",
+    "source": "ship/ship-play-tent.png",
+    "assets": [
+      "ship-play-tent"
+    ],
+    "prompt": "star-print play tent",
+    "heightM": 2
+  },
+  {
+    "id": "ship-kids-table",
+    "source": "ship/ship-kids-table.png",
+    "assets": [
+      "ship-kids-table"
+    ],
+    "prompt": "small round kids table",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-block-tower",
+    "source": "ship/ship-block-tower.png",
+    "assets": [
+      "ship-block-tower"
+    ],
+    "prompt": "tower of soft toy blocks",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-soft-mat",
+    "source": "ship/ship-soft-mat.png",
+    "assets": [
+      "ship-soft-mat"
+    ],
+    "prompt": "soft puzzle play mat",
+    "heightM": 1.03
+  },
+  {
+    "id": "ship-toy-robot",
+    "source": "ship/ship-toy-robot.png",
+    "assets": [
+      "ship-toy-robot"
+    ],
+    "prompt": "big toy robot",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-crayon-wall",
+    "source": "ship/ship-crayon-wall.png",
+    "assets": [
+      "ship-crayon-wall"
+    ],
+    "prompt": "wall covered in kids drawings",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-plush-alien",
+    "source": "ship/ship-plush-alien.png",
+    "assets": [
+      "ship-plush-alien"
+    ],
+    "prompt": "big plush alien toy",
+    "heightM": 1
+  },
+  {
+    "id": "ship-curtain-stage",
+    "source": "ship/ship-curtain-stage.png",
+    "assets": [
+      "ship-curtain-stage"
+    ],
+    "prompt": "small stage with red curtains",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-spotlight-rig",
+    "source": "ship/ship-spotlight-rig.png",
+    "assets": [
+      "ship-spotlight-rig"
+    ],
+    "prompt": "tall stage spotlight on a tripod",
+    "heightM": 2.7
+  },
+  {
+    "id": "ship-ticket-booth",
+    "source": "ship/ship-ticket-booth.png",
+    "assets": [
+      "ship-ticket-booth"
+    ],
+    "prompt": "small red ticket booth",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-prop-trunk",
+    "source": "ship/ship-prop-trunk.png",
+    "assets": [
+      "ship-prop-trunk"
+    ],
+    "prompt": "stage prop trunk with brass corners",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-costume-rack",
+    "source": "ship/ship-costume-rack.png",
+    "assets": [
+      "ship-costume-rack"
+    ],
+    "prompt": "rack of sparkly costumes",
+    "heightM": 1.95
+  },
+  {
+    "id": "ship-makeup-mirror",
+    "source": "ship/ship-makeup-mirror.png",
+    "assets": [
+      "ship-makeup-mirror"
+    ],
+    "prompt": "mirror ringed with bulbs",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-holo-actor",
+    "source": "ship/ship-holo-actor.png",
+    "assets": [
+      "ship-holo-actor"
+    ],
+    "prompt": "hologram actor on a projector disc",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-popcorn-machine",
+    "source": "ship/ship-popcorn-machine.png",
+    "assets": [
+      "ship-popcorn-machine"
+    ],
+    "prompt": "red popcorn machine",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-usher-bot",
+    "source": "ship/ship-usher-bot.png",
+    "assets": [
+      "ship-usher-bot"
+    ],
+    "prompt": "small usher robot with a light wand",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-film-projector",
+    "source": "ship/ship-film-projector.png",
+    "assets": [
+      "ship-film-projector"
+    ],
+    "prompt": "retro film projector on a stand",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-stage-speaker",
+    "source": "ship/ship-stage-speaker.png",
+    "assets": [
+      "ship-stage-speaker"
+    ],
+    "prompt": "wedge stage speaker",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-velvet-rope",
+    "source": "ship/ship-velvet-rope.png",
+    "assets": [
+      "ship-velvet-rope"
+    ],
+    "prompt": "brass posts with a red rope",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-meditation-cushion",
+    "source": "ship/ship-meditation-cushion.png",
+    "assets": [
+      "ship-meditation-cushion"
+    ],
+    "prompt": "round teal floor cushion",
+    "heightM": 0.55
+  },
+  {
+    "id": "ship-prayer-wheel",
+    "source": "ship/ship-prayer-wheel.png",
+    "assets": [
+      "ship-prayer-wheel"
+    ],
+    "prompt": "spinning calm wheel on a post",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-incense-stand",
+    "source": "ship/ship-incense-stand.png",
+    "assets": [
+      "ship-incense-stand"
+    ],
+    "prompt": "aroma diffuser stand with soft smoke",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-rock-garden",
+    "source": "ship/ship-rock-garden.png",
+    "assets": [
+      "ship-rock-garden"
+    ],
+    "prompt": "raked sand garden with stones",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-chime-tree",
+    "source": "ship/ship-chime-tree.png",
+    "assets": [
+      "ship-chime-tree"
+    ],
+    "prompt": "metal tree hung with wind chimes",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-float-tank",
+    "source": "ship/ship-float-tank.png",
+    "assets": [
+      "ship-float-tank"
+    ],
+    "prompt": "white sensory float pod",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-low-table",
+    "source": "ship/ship-low-table.png",
+    "assets": [
+      "ship-low-table"
+    ],
+    "prompt": "low tea table",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-paper-lamp",
+    "source": "ship/ship-paper-lamp.png",
+    "assets": [
+      "ship-paper-lamp"
+    ],
+    "prompt": "tall paper floor lamp",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-water-wall",
+    "source": "ship/ship-water-wall.png",
+    "assets": [
+      "ship-water-wall"
+    ],
+    "prompt": "panel with water trickling down",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-bonsai-stand",
+    "source": "ship/ship-bonsai-stand.png",
+    "assets": [
+      "ship-bonsai-stand"
+    ],
+    "prompt": "stand with a twisted bonsai",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-singing-crystal",
+    "source": "ship/ship-singing-crystal.png",
+    "assets": [
+      "ship-singing-crystal"
+    ],
+    "prompt": "humming purple crystal on a stand",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-gong",
+    "source": "ship/ship-gong.png",
+    "assets": [
+      "ship-gong"
+    ],
+    "prompt": "big brass gong in a frame",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-washing-pod",
+    "source": "ship/ship-washing-pod.png",
+    "assets": [
+      "ship-washing-pod"
+    ],
+    "prompt": "round-door washing pod",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-dryer-tower",
+    "source": "ship/ship-dryer-tower.png",
+    "assets": [
+      "ship-dryer-tower"
+    ],
+    "prompt": "stacked dryer tower",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-laundry-cart",
+    "source": "ship/ship-laundry-cart.png",
+    "assets": [
+      "ship-laundry-cart"
+    ],
+    "prompt": "laundry cart with blue bags",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-ironing-bot",
+    "source": "ship/ship-ironing-bot.png",
+    "assets": [
+      "ship-ironing-bot"
+    ],
+    "prompt": "robot pressing clothes on a board",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-mop-station",
+    "source": "ship/ship-mop-station.png",
+    "assets": [
+      "ship-mop-station"
+    ],
+    "prompt": "rack of mops and buckets",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-boiler",
+    "source": "ship/ship-boiler.png",
+    "assets": [
+      "ship-boiler"
+    ],
+    "prompt": "steel boiler with red valves",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-fuse-box",
+    "source": "ship/ship-fuse-box.png",
+    "assets": [
+      "ship-fuse-box"
+    ],
+    "prompt": "fuse box with warning stickers",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-filter-unit",
+    "source": "ship/ship-filter-unit.png",
+    "assets": [
+      "ship-filter-unit"
+    ],
+    "prompt": "air filter unit",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-supply-crate",
+    "source": "ship/ship-supply-crate.png",
+    "assets": [
+      "ship-supply-crate"
+    ],
+    "prompt": "white sealed supply crate",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-ladder",
+    "source": "ship/ship-ladder.png",
+    "assets": [
+      "ship-ladder"
+    ],
+    "prompt": "yellow step ladder",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-water-heater",
+    "source": "ship/ship-water-heater.png",
+    "assets": [
+      "ship-water-heater"
+    ],
+    "prompt": "tall water heater",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-junk-bin",
+    "source": "ship/ship-junk-bin.png",
+    "assets": [
+      "ship-junk-bin"
+    ],
+    "prompt": "bin of scrap metal",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-pet-bed",
+    "source": "ship/ship-pet-bed.png",
+    "assets": [
+      "ship-pet-bed"
+    ],
+    "prompt": "round padded pet bed",
+    "heightM": 0.55
+  },
+  {
+    "id": "ship-cat-tower",
+    "source": "ship/ship-cat-tower.png",
+    "assets": [
+      "ship-cat-tower"
+    ],
+    "prompt": "tall cat climbing tower",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-pet-feeder",
+    "source": "ship/ship-pet-feeder.png",
+    "assets": [
+      "ship-pet-feeder"
+    ],
+    "prompt": "automatic pet feeder",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-hamster-tube",
+    "source": "ship/ship-hamster-tube.png",
+    "assets": [
+      "ship-hamster-tube"
+    ],
+    "prompt": "maze of clear critter tubes",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-bird-cage",
+    "source": "ship/ship-bird-cage.png",
+    "assets": [
+      "ship-bird-cage"
+    ],
+    "prompt": "domed bird cage on a stand",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-xeno-terrarium",
+    "source": "ship/ship-xeno-terrarium.png",
+    "assets": [
+      "ship-xeno-terrarium"
+    ],
+    "prompt": "terrarium with a small alien lizard",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-pet-wash",
+    "source": "ship/ship-pet-wash.png",
+    "assets": [
+      "ship-pet-wash"
+    ],
+    "prompt": "raised pet wash tub",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-leash-hook",
+    "source": "ship/ship-leash-hook.png",
+    "assets": [
+      "ship-leash-hook"
+    ],
+    "prompt": "rack of pet leashes",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-pet-door",
+    "source": "ship/ship-pet-door.png",
+    "assets": [
+      "ship-pet-door"
+    ],
+    "prompt": "tiny sliding pet hatch",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-chew-toy-bin",
+    "source": "ship/ship-chew-toy-bin.png",
+    "assets": [
+      "ship-chew-toy-bin"
+    ],
+    "prompt": "bin of pet toys",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-jelly-pet-tank",
+    "source": "ship/ship-jelly-pet-tank.png",
+    "assets": [
+      "ship-jelly-pet-tank"
+    ],
+    "prompt": "tank of glowing space jellies",
+    "heightM": 2
+  },
+  {
+    "id": "ship-pottery-wheel",
+    "source": "ship/ship-pottery-wheel.png",
+    "assets": [
+      "ship-pottery-wheel"
+    ],
+    "prompt": "pottery wheel with clay",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-paint-rack",
+    "source": "ship/ship-paint-rack.png",
+    "assets": [
+      "ship-paint-rack"
+    ],
+    "prompt": "rack of paint tubes",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-canvas-stack",
+    "source": "ship/ship-canvas-stack.png",
+    "assets": [
+      "ship-canvas-stack"
+    ],
+    "prompt": "stack of blank canvases",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-sculpt-stand",
+    "source": "ship/ship-sculpt-stand.png",
+    "assets": [
+      "ship-sculpt-stand"
+    ],
+    "prompt": "stand with an abstract sculpture",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-kiln",
+    "source": "ship/ship-kiln.png",
+    "assets": [
+      "ship-kiln"
+    ],
+    "prompt": "round kiln with an orange glow",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-holo-canvas",
+    "source": "ship/ship-holo-canvas.png",
+    "assets": [
+      "ship-holo-canvas"
+    ],
+    "prompt": "floating hologram painting",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-art-stool",
+    "source": "ship/ship-art-stool.png",
+    "assets": [
+      "ship-art-stool"
+    ],
+    "prompt": "paint splattered stool",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-clay-bin",
+    "source": "ship/ship-clay-bin.png",
+    "assets": [
+      "ship-clay-bin"
+    ],
+    "prompt": "bin of wet clay",
+    "heightM": 1
+  },
+  {
+    "id": "ship-gallery-plinth",
+    "source": "ship/ship-gallery-plinth.png",
+    "assets": [
+      "ship-gallery-plinth"
+    ],
+    "prompt": "white plinth with a glass box",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-spray-booth",
+    "source": "ship/ship-spray-booth.png",
+    "assets": [
+      "ship-spray-booth"
+    ],
+    "prompt": "spray paint booth",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-mural-wall",
+    "source": "ship/ship-mural-wall.png",
+    "assets": [
+      "ship-mural-wall"
+    ],
+    "prompt": "mural panel of a galaxy",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-bread-shelf",
+    "source": "ship/ship-bread-shelf.png",
+    "assets": [
+      "ship-bread-shelf"
+    ],
+    "prompt": "shelf of fresh bread loaves",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-cake-case",
+    "source": "ship/ship-cake-case.png",
+    "assets": [
+      "ship-cake-case"
+    ],
+    "prompt": "glass cake display",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-dough-mixer",
+    "source": "ship/ship-dough-mixer.png",
+    "assets": [
+      "ship-dough-mixer"
+    ],
+    "prompt": "big dough mixer",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-bakery-oven",
+    "source": "ship/ship-bakery-oven.png",
+    "assets": [
+      "ship-bakery-oven"
+    ],
+    "prompt": "stacked bakery deck oven",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-cooling-rack",
+    "source": "ship/ship-cooling-rack.png",
+    "assets": [
+      "ship-cooling-rack"
+    ],
+    "prompt": "rack of cooling pastries",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-donut-sign",
+    "source": "ship/ship-donut-sign.png",
+    "assets": [
+      "ship-donut-sign"
+    ],
+    "prompt": "big donut shaped sign",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-flour-sack",
+    "source": "ship/ship-flour-sack.png",
+    "assets": [
+      "ship-flour-sack"
+    ],
+    "prompt": "stacked flour sacks",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-bakery-counter",
+    "source": "ship/ship-bakery-counter.png",
+    "assets": [
+      "ship-bakery-counter"
+    ],
+    "prompt": "pastel bakery counter",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-cafe-bistro",
+    "source": "ship/ship-cafe-bistro.png",
+    "assets": [
+      "ship-cafe-bistro"
+    ],
+    "prompt": "small bistro table",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-cupcake-tower",
+    "source": "ship/ship-cupcake-tower.png",
+    "assets": [
+      "ship-cupcake-tower"
+    ],
+    "prompt": "tower of cupcakes",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-xeno-rock",
+    "source": "ship/ship-xeno-rock.png",
+    "assets": [
+      "ship-xeno-rock"
+    ],
+    "prompt": "purple alien rock with glowing veins",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-geyser-vent",
+    "source": "ship/ship-geyser-vent.png",
+    "assets": [
+      "ship-geyser-vent"
+    ],
+    "prompt": "steaming ground vent",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-egg-cluster",
+    "source": "ship/ship-egg-cluster.png",
+    "assets": [
+      "ship-egg-cluster"
+    ],
+    "prompt": "cluster of glowing alien eggs",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-coral-tree",
+    "source": "ship/ship-coral-tree.png",
+    "assets": [
+      "ship-coral-tree"
+    ],
+    "prompt": "pink branching coral tree",
+    "heightM": 3.1
+  },
+  {
+    "id": "ship-spore-pod",
+    "source": "ship/ship-spore-pod.png",
+    "assets": [
+      "ship-spore-pod"
+    ],
+    "prompt": "bulbous plant releasing spores",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-habitat-dome",
+    "source": "ship/ship-habitat-dome.png",
+    "assets": [
+      "ship-habitat-dome"
+    ],
+    "prompt": "small glass habitat dome",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-slime-pool",
+    "source": "ship/ship-slime-pool.png",
+    "assets": [
+      "ship-slime-pool"
+    ],
+    "prompt": "pool of bubbling green slime",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-crystal-cluster",
+    "source": "ship/ship-crystal-cluster.png",
+    "assets": [
+      "ship-crystal-cluster"
+    ],
+    "prompt": "cluster of tall crystals",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-feeler-plant",
+    "source": "ship/ship-feeler-plant.png",
+    "assets": [
+      "ship-feeler-plant"
+    ],
+    "prompt": "plant with waving feelers",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-observation-glass",
+    "source": "ship/ship-observation-glass.png",
+    "assets": [
+      "ship-observation-glass"
+    ],
+    "prompt": "thick viewing window",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-moss-rock",
+    "source": "ship/ship-moss-rock.png",
+    "assets": [
+      "ship-moss-rock"
+    ],
+    "prompt": "rock covered in moss",
+    "heightM": 1
+  },
+  {
+    "id": "ship-giant-flower",
+    "source": "ship/ship-giant-flower.png",
+    "assets": [
+      "ship-giant-flower"
+    ],
+    "prompt": "giant alien flower",
+    "heightM": 2.7
+  },
+  {
+    "id": "ship-ore-cart",
+    "source": "ship/ship-ore-cart.png",
+    "assets": [
+      "ship-ore-cart"
+    ],
+    "prompt": "ore cart full of orange ore",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-drill-rig",
+    "source": "ship/ship-drill-rig.png",
+    "assets": [
+      "ship-drill-rig"
+    ],
+    "prompt": "yellow drill rig",
+    "heightM": 3.3
+  },
+  {
+    "id": "ship-ore-crusher",
+    "source": "ship/ship-ore-crusher.png",
+    "assets": [
+      "ship-ore-crusher"
+    ],
+    "prompt": "ore crusher machine",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-mining-helmet-rack",
+    "source": "ship/ship-mining-helmet-rack.png",
+    "assets": [
+      "ship-mining-helmet-rack"
+    ],
+    "prompt": "rack of mining helmets",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-sample-drill",
+    "source": "ship/ship-sample-drill.png",
+    "assets": [
+      "ship-sample-drill"
+    ],
+    "prompt": "core sample drill",
+    "heightM": 2
+  },
+  {
+    "id": "ship-ore-pile",
+    "source": "ship/ship-ore-pile.png",
+    "assets": [
+      "ship-ore-pile"
+    ],
+    "prompt": "pile of glowing ore",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-conveyor",
+    "source": "ship/ship-conveyor.png",
+    "assets": [
+      "ship-conveyor"
+    ],
+    "prompt": "conveyor belt with rocks",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-dynamite-crate",
+    "source": "ship/ship-dynamite-crate.png",
+    "assets": [
+      "ship-dynamite-crate"
+    ],
+    "prompt": "red crate of mining charges",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-support-beam",
+    "source": "ship/ship-support-beam.png",
+    "assets": [
+      "ship-support-beam"
+    ],
+    "prompt": "steel support beam frame",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-mine-lamp",
+    "source": "ship/ship-mine-lamp.png",
+    "assets": [
+      "ship-mine-lamp"
+    ],
+    "prompt": "rugged mine lamp",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-refinery",
+    "source": "ship/ship-refinery.png",
+    "assets": [
+      "ship-refinery"
+    ],
+    "prompt": "small refinery tower",
+    "heightM": 3.1
+  },
+  {
+    "id": "ship-mineral-scanner",
+    "source": "ship/ship-mineral-scanner.png",
+    "assets": [
+      "ship-mineral-scanner"
+    ],
+    "prompt": "mineral scanner",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-cloud-tank",
+    "source": "ship/ship-cloud-tank.png",
+    "assets": [
+      "ship-cloud-tank"
+    ],
+    "prompt": "glass tank with a tiny storm cloud",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-wind-vane",
+    "source": "ship/ship-wind-vane.png",
+    "assets": [
+      "ship-wind-vane"
+    ],
+    "prompt": "spinning wind vane",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-weather-globe",
+    "source": "ship/ship-weather-globe.png",
+    "assets": [
+      "ship-weather-globe"
+    ],
+    "prompt": "globe showing cloud cover",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-rain-gauge",
+    "source": "ship/ship-rain-gauge.png",
+    "assets": [
+      "ship-rain-gauge"
+    ],
+    "prompt": "clear rain gauge on a post",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-barometer",
+    "source": "ship/ship-barometer.png",
+    "assets": [
+      "ship-barometer"
+    ],
+    "prompt": "big round barometer",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-lightning-coil",
+    "source": "ship/ship-lightning-coil.png",
+    "assets": [
+      "ship-lightning-coil"
+    ],
+    "prompt": "tesla coil sparking purple",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-forecast-screen",
+    "source": "ship/ship-forecast-screen.png",
+    "assets": [
+      "ship-forecast-screen"
+    ],
+    "prompt": "weather forecast screen",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-snow-maker",
+    "source": "ship/ship-snow-maker.png",
+    "assets": [
+      "ship-snow-maker"
+    ],
+    "prompt": "snow machine",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-sun-lamp",
+    "source": "ship/ship-sun-lamp.png",
+    "assets": [
+      "ship-sun-lamp"
+    ],
+    "prompt": "big warm sun lamp",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-balloon-launcher",
+    "source": "ship/ship-balloon-launcher.png",
+    "assets": [
+      "ship-balloon-launcher"
+    ],
+    "prompt": "weather balloon launcher",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-snack-table",
+    "source": "ship/ship-snack-table.png",
+    "assets": [
+      "ship-snack-table"
+    ],
+    "prompt": "small snack table",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-film-poster",
+    "source": "ship/ship-film-poster.png",
+    "assets": [
+      "ship-film-poster"
+    ],
+    "prompt": "lit retro movie poster",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-candy-wall",
+    "source": "ship/ship-candy-wall.png",
+    "assets": [
+      "ship-candy-wall"
+    ],
+    "prompt": "wall of candy dispensers",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-soda-fountain",
+    "source": "ship/ship-soda-fountain.png",
+    "assets": [
+      "ship-soda-fountain"
+    ],
+    "prompt": "soda fountain",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-foot-rest",
+    "source": "ship/ship-foot-rest.png",
+    "assets": [
+      "ship-foot-rest"
+    ],
+    "prompt": "padded foot rest",
+    "heightM": 0.65
+  },
+  {
+    "id": "ship-projector-pod",
+    "source": "ship/ship-projector-pod.png",
+    "assets": [
+      "ship-projector-pod"
+    ],
+    "prompt": "round hologram projector",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-floor-screen",
+    "source": "ship/ship-floor-screen.png",
+    "assets": [
+      "ship-floor-screen"
+    ],
+    "prompt": "big cinema screen",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-aisle-light",
+    "source": "ship/ship-aisle-light.png",
+    "assets": [
+      "ship-aisle-light"
+    ],
+    "prompt": "small aisle floor light",
+    "heightM": 0.2
+  },
+  {
+    "id": "ship-fleet-table",
+    "source": "ship/ship-fleet-table.png",
+    "assets": [
+      "ship-fleet-table"
+    ],
+    "prompt": "table showing fleet holograms",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-medal-case",
+    "source": "ship/ship-medal-case.png",
+    "assets": [
+      "ship-medal-case"
+    ],
+    "prompt": "glass case of medals",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-flag-pair",
+    "source": "ship/ship-flag-pair.png",
+    "assets": [
+      "ship-flag-pair"
+    ],
+    "prompt": "two crossed fleet flags",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-globe-holo",
+    "source": "ship/ship-globe-holo.png",
+    "assets": [
+      "ship-globe-holo"
+    ],
+    "prompt": "hologram of a blue planet",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-briefing-screen",
+    "source": "ship/ship-briefing-screen.png",
+    "assets": [
+      "ship-briefing-screen"
+    ],
+    "prompt": "briefing wall screen",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-secure-safe",
+    "source": "ship/ship-secure-safe.png",
+    "assets": [
+      "ship-secure-safe"
+    ],
+    "prompt": "heavy safe",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-portrait",
+    "source": "ship/ship-portrait.png",
+    "assets": [
+      "ship-portrait"
+    ],
+    "prompt": "framed captain portrait",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-comm-orb",
+    "source": "ship/ship-comm-orb.png",
+    "assets": [
+      "ship-comm-orb"
+    ],
+    "prompt": "floating comm orb on a stand",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-hover-car-lift",
+    "source": "ship/ship-hover-car-lift.png",
+    "assets": [
+      "ship-hover-car-lift"
+    ],
+    "prompt": "hover car lift platform",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-tire-rack",
+    "source": "ship/ship-tire-rack.png",
+    "assets": [
+      "ship-tire-rack"
+    ],
+    "prompt": "rack of spare thrusters",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-oil-drum",
+    "source": "ship/ship-oil-drum.png",
+    "assets": [
+      "ship-oil-drum"
+    ],
+    "prompt": "blue coolant drum",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-air-compressor",
+    "source": "ship/ship-air-compressor.png",
+    "assets": [
+      "ship-air-compressor"
+    ],
+    "prompt": "red air compressor",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-paint-booth",
+    "source": "ship/ship-paint-booth.png",
+    "assets": [
+      "ship-paint-booth"
+    ],
+    "prompt": "vehicle paint bay",
+    "heightM": 3
+  },
+  {
+    "id": "ship-garage-door",
+    "source": "ship/ship-garage-door.png",
+    "assets": [
+      "ship-garage-door"
+    ],
+    "prompt": "roll-up garage door",
+    "heightM": 2.55
+  },
+  {
+    "id": "ship-tool-wall",
+    "source": "ship/ship-tool-wall.png",
+    "assets": [
+      "ship-tool-wall"
+    ],
+    "prompt": "pegboard tool wall",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-jack-stand",
+    "source": "ship/ship-jack-stand.png",
+    "assets": [
+      "ship-jack-stand"
+    ],
+    "prompt": "red jack stand",
+    "heightM": 0.85
+  },
+  {
+    "id": "ship-diagnostic-cart",
+    "source": "ship/ship-diagnostic-cart.png",
+    "assets": [
+      "ship-diagnostic-cart"
+    ],
+    "prompt": "diagnostic cart with a screen",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-mechanic-creeper",
+    "source": "ship/ship-mechanic-creeper.png",
+    "assets": [
+      "ship-mechanic-creeper"
+    ],
+    "prompt": "mechanic creeper board",
+    "heightM": 0.4
+  },
+  {
+    "id": "ship-parts-washer",
+    "source": "ship/ship-parts-washer.png",
+    "assets": [
+      "ship-parts-washer"
+    ],
+    "prompt": "parts washer sink",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-battery-charger",
+    "source": "ship/ship-battery-charger.png",
+    "assets": [
+      "ship-battery-charger"
+    ],
+    "prompt": "battery charger cart",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-data-crystal-rack",
+    "source": "ship/ship-data-crystal-rack.png",
+    "assets": [
+      "ship-data-crystal-rack"
+    ],
+    "prompt": "rack of glowing data crystals",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-scroll-shelf",
+    "source": "ship/ship-scroll-shelf.png",
+    "assets": [
+      "ship-scroll-shelf"
+    ],
+    "prompt": "shelf of ancient scrolls",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-map-cabinet",
+    "source": "ship/ship-map-cabinet.png",
+    "assets": [
+      "ship-map-cabinet"
+    ],
+    "prompt": "wide flat map drawers",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-artifact-case",
+    "source": "ship/ship-artifact-case.png",
+    "assets": [
+      "ship-artifact-case"
+    ],
+    "prompt": "glass case with an alien relic",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-holo-index",
+    "source": "ship/ship-holo-index.png",
+    "assets": [
+      "ship-holo-index"
+    ],
+    "prompt": "index terminal with a hologram",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-archive-robot",
+    "source": "ship/ship-archive-robot.png",
+    "assets": [
+      "ship-archive-robot"
+    ],
+    "prompt": "tall archive robot",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-tablet-stand",
+    "source": "ship/ship-tablet-stand.png",
+    "assets": [
+      "ship-tablet-stand"
+    ],
+    "prompt": "stone tablet on a stand",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-record-vault",
+    "source": "ship/ship-record-vault.png",
+    "assets": [
+      "ship-record-vault"
+    ],
+    "prompt": "vault of records",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-reading-table",
+    "source": "ship/ship-reading-table.png",
+    "assets": [
+      "ship-reading-table"
+    ],
+    "prompt": "long reading table with lamps",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-catalog-drawers",
+    "source": "ship/ship-catalog-drawers.png",
+    "assets": [
+      "ship-catalog-drawers"
+    ],
+    "prompt": "card catalog cabinet",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-xray-wall",
+    "source": "ship/ship-xray-wall.png",
+    "assets": [
+      "ship-xray-wall"
+    ],
+    "prompt": "light box with scans",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-stretcher",
+    "source": "ship/ship-stretcher.png",
+    "assets": [
+      "ship-stretcher"
+    ],
+    "prompt": "rolling stretcher",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-pill-dispenser",
+    "source": "ship/ship-pill-dispenser.png",
+    "assets": [
+      "ship-pill-dispenser"
+    ],
+    "prompt": "pill dispenser kiosk",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-eye-chart",
+    "source": "ship/ship-eye-chart.png",
+    "assets": [
+      "ship-eye-chart"
+    ],
+    "prompt": "eye test chart",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-oxygen-cart",
+    "source": "ship/ship-oxygen-cart.png",
+    "assets": [
+      "ship-oxygen-cart"
+    ],
+    "prompt": "cart with oxygen bottles",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-blood-fridge",
+    "source": "ship/ship-blood-fridge.png",
+    "assets": [
+      "ship-blood-fridge"
+    ],
+    "prompt": "bio sample fridge",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-privacy-screen",
+    "source": "ship/ship-privacy-screen.png",
+    "assets": [
+      "ship-privacy-screen"
+    ],
+    "prompt": "folding privacy screen",
+    "heightM": 2
+  },
+  {
+    "id": "ship-crutch-rack",
+    "source": "ship/ship-crutch-rack.png",
+    "assets": [
+      "ship-crutch-rack"
+    ],
+    "prompt": "rack of crutches",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-tea-counter",
+    "source": "ship/ship-tea-counter.png",
+    "assets": [
+      "ship-tea-counter"
+    ],
+    "prompt": "tea counter with jars",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-tea-jar-shelf",
+    "source": "ship/ship-tea-jar-shelf.png",
+    "assets": [
+      "ship-tea-jar-shelf"
+    ],
+    "prompt": "shelf of tea jars",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-floor-cushion-set",
+    "source": "ship/ship-floor-cushion-set.png",
+    "assets": [
+      "ship-floor-cushion-set"
+    ],
+    "prompt": "set of floor cushions around a mat",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-teapot-stand",
+    "source": "ship/ship-teapot-stand.png",
+    "assets": [
+      "ship-teapot-stand"
+    ],
+    "prompt": "brass samovar",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-hanging-lantern",
+    "source": "ship/ship-hanging-lantern.png",
+    "assets": [
+      "ship-hanging-lantern"
+    ],
+    "prompt": "red lantern on a post",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-tea-table",
+    "source": "ship/ship-tea-table.png",
+    "assets": [
+      "ship-tea-table"
+    ],
+    "prompt": "round tea table",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-screen-divider",
+    "source": "ship/ship-screen-divider.png",
+    "assets": [
+      "ship-screen-divider"
+    ],
+    "prompt": "paper folding screen",
+    "heightM": 1.95
+  },
+  {
+    "id": "ship-koi-pond",
+    "source": "ship/ship-koi-pond.png",
+    "assets": [
+      "ship-koi-pond"
+    ],
+    "prompt": "small pond with orange fish",
+    "heightM": 1
+  },
+  {
+    "id": "ship-lathe",
+    "source": "ship/ship-lathe.png",
+    "assets": [
+      "ship-lathe"
+    ],
+    "prompt": "metal lathe",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-drill-press",
+    "source": "ship/ship-drill-press.png",
+    "assets": [
+      "ship-drill-press"
+    ],
+    "prompt": "drill press",
+    "heightM": 2
+  },
+  {
+    "id": "ship-laser-cutter",
+    "source": "ship/ship-laser-cutter.png",
+    "assets": [
+      "ship-laser-cutter"
+    ],
+    "prompt": "laser cutter with a red beam",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-vise-bench",
+    "source": "ship/ship-vise-bench.png",
+    "assets": [
+      "ship-vise-bench"
+    ],
+    "prompt": "bench with a vise",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-scrap-shelf",
+    "source": "ship/ship-scrap-shelf.png",
+    "assets": [
+      "ship-scrap-shelf"
+    ],
+    "prompt": "shelf of metal scraps",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-anvil",
+    "source": "ship/ship-anvil.png",
+    "assets": [
+      "ship-anvil"
+    ],
+    "prompt": "anvil on a stump",
+    "heightM": 1
+  },
+  {
+    "id": "ship-forge",
+    "source": "ship/ship-forge.png",
+    "assets": [
+      "ship-forge"
+    ],
+    "prompt": "plasma forge glowing",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-goggle-rack",
+    "source": "ship/ship-goggle-rack.png",
+    "assets": [
+      "ship-goggle-rack"
+    ],
+    "prompt": "rack of safety goggles",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-hydraulic-press",
+    "source": "ship/ship-hydraulic-press.png",
+    "assets": [
+      "ship-hydraulic-press"
+    ],
+    "prompt": "hydraulic press",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-bolt-bins",
+    "source": "ship/ship-bolt-bins.png",
+    "assets": [
+      "ship-bolt-bins"
+    ],
+    "prompt": "wall of bolt bins",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-work-light",
+    "source": "ship/ship-work-light.png",
+    "assets": [
+      "ship-work-light"
+    ],
+    "prompt": "tripod work light",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-welding-screen",
+    "source": "ship/ship-welding-screen.png",
+    "assets": [
+      "ship-welding-screen"
+    ],
+    "prompt": "red welding curtain",
+    "heightM": 2
+  },
+  {
+    "id": "ship-lobby-fountain",
+    "source": "ship/ship-lobby-fountain.png",
+    "assets": [
+      "ship-lobby-fountain"
+    ],
+    "prompt": "round white fountain",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-welcome-bot",
+    "source": "ship/ship-welcome-bot.png",
+    "assets": [
+      "ship-welcome-bot"
+    ],
+    "prompt": "greeter robot",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-brochure-stand",
+    "source": "ship/ship-brochure-stand.png",
+    "assets": [
+      "ship-brochure-stand"
+    ],
+    "prompt": "brochure stand",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-lobby-table",
+    "source": "ship/ship-lobby-table.png",
+    "assets": [
+      "ship-lobby-table"
+    ],
+    "prompt": "glass lobby table",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-queue-post",
+    "source": "ship/ship-queue-post.png",
+    "assets": [
+      "ship-queue-post"
+    ],
+    "prompt": "queue post with a belt",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-logo-wall",
+    "source": "ship/ship-logo-wall.png",
+    "assets": [
+      "ship-logo-wall"
+    ],
+    "prompt": "glowing logo wall",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-luggage-cart",
+    "source": "ship/ship-luggage-cart.png",
+    "assets": [
+      "ship-luggage-cart"
+    ],
+    "prompt": "brass luggage cart",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-visitor-tablet",
+    "source": "ship/ship-visitor-tablet.png",
+    "assets": [
+      "ship-visitor-tablet"
+    ],
+    "prompt": "sign-in tablet stand",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-big-planter",
+    "source": "ship/ship-big-planter.png",
+    "assets": [
+      "ship-big-planter"
+    ],
+    "prompt": "big square planter",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-lobby-chandelier",
+    "source": "ship/ship-lobby-chandelier.png",
+    "assets": [
+      "ship-lobby-chandelier"
+    ],
+    "prompt": "tall light sculpture",
+    "heightM": 2.9
+  },
+  {
+    "id": "ship-coat-check",
+    "source": "ship/ship-coat-check.png",
+    "assets": [
+      "ship-coat-check"
+    ],
+    "prompt": "coat check counter",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-lobby-clock",
+    "source": "ship/ship-lobby-clock.png",
+    "assets": [
+      "ship-lobby-clock"
+    ],
+    "prompt": "tall atomic clock",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-shark-tank",
+    "source": "ship/ship-shark-tank.png",
+    "assets": [
+      "ship-shark-tank"
+    ],
+    "prompt": "big tank with a small space shark",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-tube-aquarium",
+    "source": "ship/ship-tube-aquarium.png",
+    "assets": [
+      "ship-tube-aquarium"
+    ],
+    "prompt": "tall tube aquarium with orange fish",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-touch-pool",
+    "source": "ship/ship-touch-pool.png",
+    "assets": [
+      "ship-touch-pool"
+    ],
+    "prompt": "touch pool with starfish",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-seaweed-tank",
+    "source": "ship/ship-seaweed-tank.png",
+    "assets": [
+      "ship-seaweed-tank"
+    ],
+    "prompt": "tank of swaying kelp",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-octo-tank",
+    "source": "ship/ship-octo-tank.png",
+    "assets": [
+      "ship-octo-tank"
+    ],
+    "prompt": "tank with a purple octopus",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-fish-food-kiosk",
+    "source": "ship/ship-fish-food-kiosk.png",
+    "assets": [
+      "ship-fish-food-kiosk"
+    ],
+    "prompt": "fish food dispenser",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-bubble-column",
+    "source": "ship/ship-bubble-column.png",
+    "assets": [
+      "ship-bubble-column"
+    ],
+    "prompt": "column of rising bubbles",
+    "heightM": 2.25
+  },
+  {
+    "id": "ship-diver-statue",
+    "source": "ship/ship-diver-statue.png",
+    "assets": [
+      "ship-diver-statue"
+    ],
+    "prompt": "old diving suit statue",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-shell-display",
+    "source": "ship/ship-shell-display.png",
+    "assets": [
+      "ship-shell-display"
+    ],
+    "prompt": "case of space shells",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-reef-tank",
+    "source": "ship/ship-reef-tank.png",
+    "assets": [
+      "ship-reef-tank"
+    ],
+    "prompt": "colourful reef tank",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-eel-tube",
+    "source": "ship/ship-eel-tube.png",
+    "assets": [
+      "ship-eel-tube"
+    ],
+    "prompt": "clear tube with glowing eels",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-card-table",
+    "source": "ship/ship-card-table.png",
+    "assets": [
+      "ship-card-table"
+    ],
+    "prompt": "green felt card table",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-slot-machine",
+    "source": "ship/ship-slot-machine.png",
+    "assets": [
+      "ship-slot-machine"
+    ],
+    "prompt": "flashing slot machine",
+    "heightM": 2
+  },
+  {
+    "id": "ship-roulette",
+    "source": "ship/ship-roulette.png",
+    "assets": [
+      "ship-roulette"
+    ],
+    "prompt": "spin wheel table",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-air-hockey",
+    "source": "ship/ship-air-hockey.png",
+    "assets": [
+      "ship-air-hockey"
+    ],
+    "prompt": "air hockey table",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-foosball",
+    "source": "ship/ship-foosball.png",
+    "assets": [
+      "ship-foosball"
+    ],
+    "prompt": "table football",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-claw-machine",
+    "source": "ship/ship-claw-machine.png",
+    "assets": [
+      "ship-claw-machine"
+    ],
+    "prompt": "claw prize machine",
+    "heightM": 2.35
+  },
+  {
+    "id": "ship-pinball",
+    "source": "ship/ship-pinball.png",
+    "assets": [
+      "ship-pinball"
+    ],
+    "prompt": "space pinball machine",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-chess-table",
+    "source": "ship/ship-chess-table.png",
+    "assets": [
+      "ship-chess-table"
+    ],
+    "prompt": "chess table",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-console-tv",
+    "source": "ship/ship-console-tv.png",
+    "assets": [
+      "ship-console-tv"
+    ],
+    "prompt": "TV with a game console",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-prize-counter",
+    "source": "ship/ship-prize-counter.png",
+    "assets": [
+      "ship-prize-counter"
+    ],
+    "prompt": "prize counter with plush toys",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-dance-machine",
+    "source": "ship/ship-dance-machine.png",
+    "assets": [
+      "ship-dance-machine"
+    ],
+    "prompt": "dance game with arrow pads",
+    "heightM": 2.7
+  },
+  {
+    "id": "ship-token-machine",
+    "source": "ship/ship-token-machine.png",
+    "assets": [
+      "ship-token-machine"
+    ],
+    "prompt": "token changer",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-bowling-lane",
+    "source": "ship/ship-bowling-lane.png",
+    "assets": [
+      "ship-bowling-lane"
+    ],
+    "prompt": "short bowling lane with pins",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-dress-form",
+    "source": "ship/ship-dress-form.png",
+    "assets": [
+      "ship-dress-form"
+    ],
+    "prompt": "dress form with a gown",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-shoe-wall",
+    "source": "ship/ship-shoe-wall.png",
+    "assets": [
+      "ship-shoe-wall"
+    ],
+    "prompt": "lit wall of shoes",
+    "heightM": 2
+  },
+  {
+    "id": "ship-fitting-room",
+    "source": "ship/ship-fitting-room.png",
+    "assets": [
+      "ship-fitting-room"
+    ],
+    "prompt": "curtained fitting room",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-jewelry-case",
+    "source": "ship/ship-jewelry-case.png",
+    "assets": [
+      "ship-jewelry-case"
+    ],
+    "prompt": "glass jewelry counter",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-hat-stand",
+    "source": "ship/ship-hat-stand.png",
+    "assets": [
+      "ship-hat-stand"
+    ],
+    "prompt": "stand with hats",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-full-mirror",
+    "source": "ship/ship-full-mirror.png",
+    "assets": [
+      "ship-full-mirror"
+    ],
+    "prompt": "tall gold mirror",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-bag-shelf",
+    "source": "ship/ship-bag-shelf.png",
+    "assets": [
+      "ship-bag-shelf"
+    ],
+    "prompt": "shelf of handbags",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-pouf",
+    "source": "ship/ship-pouf.png",
+    "assets": [
+      "ship-pouf"
+    ],
+    "prompt": "round pink pouf",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-window-display",
+    "source": "ship/ship-window-display.png",
+    "assets": [
+      "ship-window-display"
+    ],
+    "prompt": "display platform with a mannequin",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-tailor-table",
+    "source": "ship/ship-tailor-table.png",
+    "assets": [
+      "ship-tailor-table"
+    ],
+    "prompt": "tailor table with fabric",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-fabric-rolls",
+    "source": "ship/ship-fabric-rolls.png",
+    "assets": [
+      "ship-fabric-rolls"
+    ],
+    "prompt": "rack of fabric rolls",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-book-island",
+    "source": "ship/ship-book-island.png",
+    "assets": [
+      "ship-book-island"
+    ],
+    "prompt": "table of stacked books",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-comic-rack",
+    "source": "ship/ship-comic-rack.png",
+    "assets": [
+      "ship-comic-rack"
+    ],
+    "prompt": "rack of comics",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-book-ladder-shelf",
+    "source": "ship/ship-book-ladder-shelf.png",
+    "assets": [
+      "ship-book-ladder-shelf"
+    ],
+    "prompt": "tall shelf with a ladder",
+    "heightM": 2.25
+  },
+  {
+    "id": "ship-bestseller-stand",
+    "source": "ship/ship-bestseller-stand.png",
+    "assets": [
+      "ship-bestseller-stand"
+    ],
+    "prompt": "bestseller book stand",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-story-rug",
+    "source": "ship/ship-story-rug.png",
+    "assets": [
+      "ship-story-rug"
+    ],
+    "prompt": "round story time rug",
+    "heightM": 1.02
+  },
+  {
+    "id": "ship-globe-bookend",
+    "source": "ship/ship-globe-bookend.png",
+    "assets": [
+      "ship-globe-bookend"
+    ],
+    "prompt": "spiral tower of books",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-ebook-kiosk",
+    "source": "ship/ship-ebook-kiosk.png",
+    "assets": [
+      "ship-ebook-kiosk"
+    ],
+    "prompt": "e-book download kiosk",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-poster-rack",
+    "source": "ship/ship-poster-rack.png",
+    "assets": [
+      "ship-poster-rack"
+    ],
+    "prompt": "flip rack of posters",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-book-bin",
+    "source": "ship/ship-book-bin.png",
+    "assets": [
+      "ship-book-bin"
+    ],
+    "prompt": "bargain book bin",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-minibar",
+    "source": "ship/ship-minibar.png",
+    "assets": [
+      "ship-minibar"
+    ],
+    "prompt": "minibar fridge",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-bath-tub",
+    "source": "ship/ship-bath-tub.png",
+    "assets": [
+      "ship-bath-tub"
+    ],
+    "prompt": "freestanding bath tub",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-star-window",
+    "source": "ship/ship-star-window.png",
+    "assets": [
+      "ship-star-window"
+    ],
+    "prompt": "window with a nebula view",
+    "heightM": 1.95
+  },
+  {
+    "id": "ship-bedside-lamp",
+    "source": "ship/ship-bedside-lamp.png",
+    "assets": [
+      "ship-bedside-lamp"
+    ],
+    "prompt": "round bedside lamp",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-room-service",
+    "source": "ship/ship-room-service.png",
+    "assets": [
+      "ship-room-service"
+    ],
+    "prompt": "covered room service cart",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-suite-wardrobe",
+    "source": "ship/ship-suite-wardrobe.png",
+    "assets": [
+      "ship-suite-wardrobe"
+    ],
+    "prompt": "white closet with gold handles",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-fluffy-rug",
+    "source": "ship/ship-fluffy-rug.png",
+    "assets": [
+      "ship-fluffy-rug"
+    ],
+    "prompt": "fluffy white rug",
+    "heightM": 0.73
+  },
+  {
+    "id": "ship-fireplace",
+    "source": "ship/ship-fireplace.png",
+    "assets": [
+      "ship-fireplace"
+    ],
+    "prompt": "hologram fireplace",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-lectern",
+    "source": "ship/ship-lectern.png",
+    "assets": [
+      "ship-lectern"
+    ],
+    "prompt": "lectern with a mic",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-panel-table",
+    "source": "ship/ship-panel-table.png",
+    "assets": [
+      "ship-panel-table"
+    ],
+    "prompt": "long panel table with skirt",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-badge-table",
+    "source": "ship/ship-badge-table.png",
+    "assets": [
+      "ship-badge-table"
+    ],
+    "prompt": "badge pickup table",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-roll-banner",
+    "source": "ship/ship-roll-banner.png",
+    "assets": [
+      "ship-roll-banner"
+    ],
+    "prompt": "roll up banner",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-translation-booth",
+    "source": "ship/ship-translation-booth.png",
+    "assets": [
+      "ship-translation-booth"
+    ],
+    "prompt": "interpreter booth",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-camera-dolly",
+    "source": "ship/ship-camera-dolly.png",
+    "assets": [
+      "ship-camera-dolly"
+    ],
+    "prompt": "camera on a dolly",
+    "heightM": 2
+  },
+  {
+    "id": "ship-water-jug-table",
+    "source": "ship/ship-water-jug-table.png",
+    "assets": [
+      "ship-water-jug-table"
+    ],
+    "prompt": "table with water jugs",
+    "heightM": 1
+  },
+  {
+    "id": "ship-vote-pad",
+    "source": "ship/ship-vote-pad.png",
+    "assets": [
+      "ship-vote-pad"
+    ],
+    "prompt": "voting pad stand",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-led-wall",
+    "source": "ship/ship-led-wall.png",
+    "assets": [
+      "ship-led-wall"
+    ],
+    "prompt": "huge LED wall",
+    "heightM": 2.35
+  },
+  {
+    "id": "ship-stage-steps",
+    "source": "ship/ship-stage-steps.png",
+    "assets": [
+      "ship-stage-steps"
+    ],
+    "prompt": "steps up to a stage",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-coffee-urn-table",
+    "source": "ship/ship-coffee-urn-table.png",
+    "assets": [
+      "ship-coffee-urn-table"
+    ],
+    "prompt": "table with coffee urns",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-quantum-core",
+    "source": "ship/ship-quantum-core.png",
+    "assets": [
+      "ship-quantum-core"
+    ],
+    "prompt": "glass quantum computer core",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-cooling-tower",
+    "source": "ship/ship-cooling-tower.png",
+    "assets": [
+      "ship-cooling-tower"
+    ],
+    "prompt": "cooling tower",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-blade-rack",
+    "source": "ship/ship-blade-rack.png",
+    "assets": [
+      "ship-blade-rack"
+    ],
+    "prompt": "server blade rack",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-tape-library",
+    "source": "ship/ship-tape-library.png",
+    "assets": [
+      "ship-tape-library"
+    ],
+    "prompt": "tape storage vault",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-ups-unit",
+    "source": "ship/ship-ups-unit.png",
+    "assets": [
+      "ship-ups-unit"
+    ],
+    "prompt": "backup power unit",
+    "heightM": 2
+  },
+  {
+    "id": "ship-cable-ladder",
+    "source": "ship/ship-cable-ladder.png",
+    "assets": [
+      "ship-cable-ladder"
+    ],
+    "prompt": "cable ladder overhead",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-admin-console",
+    "source": "ship/ship-admin-console.png",
+    "assets": [
+      "ship-admin-console"
+    ],
+    "prompt": "admin console with green text",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-floor-tile-vent",
+    "source": "ship/ship-floor-tile-vent.png",
+    "assets": [
+      "ship-floor-tile-vent"
+    ],
+    "prompt": "perforated floor tile",
+    "heightM": 0.35
+  },
+  {
+    "id": "ship-ai-core",
+    "source": "ship/ship-ai-core.png",
+    "assets": [
+      "ship-ai-core"
+    ],
+    "prompt": "AI core with a red eye",
+    "heightM": 2.9
+  },
+  {
+    "id": "ship-fire-suppress",
+    "source": "ship/ship-fire-suppress.png",
+    "assets": [
+      "ship-fire-suppress"
+    ],
+    "prompt": "red gas fire suppressor",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-patch-panel",
+    "source": "ship/ship-patch-panel.png",
+    "assets": [
+      "ship-patch-panel"
+    ],
+    "prompt": "patch panel cabinet",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-beaker-shelf",
+    "source": "ship/ship-beaker-shelf.png",
+    "assets": [
+      "ship-beaker-shelf"
+    ],
+    "prompt": "shelf of beakers",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-distiller",
+    "source": "ship/ship-distiller.png",
+    "assets": [
+      "ship-distiller"
+    ],
+    "prompt": "glass distiller coils",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-eye-wash",
+    "source": "ship/ship-eye-wash.png",
+    "assets": [
+      "ship-eye-wash"
+    ],
+    "prompt": "green eye wash station",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-chem-hood",
+    "source": "ship/ship-chem-hood.png",
+    "assets": [
+      "ship-chem-hood"
+    ],
+    "prompt": "chemical hood",
+    "heightM": 2.65
+  },
+  {
+    "id": "ship-acid-cabinet",
+    "source": "ship/ship-acid-cabinet.png",
+    "assets": [
+      "ship-acid-cabinet"
+    ],
+    "prompt": "yellow acid cabinet",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-gas-bottles",
+    "source": "ship/ship-gas-bottles.png",
+    "assets": [
+      "ship-gas-bottles"
+    ],
+    "prompt": "gas bottles chained",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-periodic-board",
+    "source": "ship/ship-periodic-board.png",
+    "assets": [
+      "ship-periodic-board"
+    ],
+    "prompt": "element chart board",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-mixing-vat",
+    "source": "ship/ship-mixing-vat.png",
+    "assets": [
+      "ship-mixing-vat"
+    ],
+    "prompt": "mixing vat",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-safety-shower",
+    "source": "ship/ship-safety-shower.png",
+    "assets": [
+      "ship-safety-shower"
+    ],
+    "prompt": "safety shower frame",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-lab-sink",
+    "source": "ship/ship-lab-sink.png",
+    "assets": [
+      "ship-lab-sink"
+    ],
+    "prompt": "dark lab sink",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-particle-ring",
+    "source": "ship/ship-particle-ring.png",
+    "assets": [
+      "ship-particle-ring"
+    ],
+    "prompt": "small particle ring",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-laser-table",
+    "source": "ship/ship-laser-table.png",
+    "assets": [
+      "ship-laser-table"
+    ],
+    "prompt": "optics table with lasers",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-vacuum-chamber",
+    "source": "ship/ship-vacuum-chamber.png",
+    "assets": [
+      "ship-vacuum-chamber"
+    ],
+    "prompt": "vacuum chamber",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-magnet-coil",
+    "source": "ship/ship-magnet-coil.png",
+    "assets": [
+      "ship-magnet-coil"
+    ],
+    "prompt": "copper magnet coil",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-pendulum",
+    "source": "ship/ship-pendulum.png",
+    "assets": [
+      "ship-pendulum"
+    ],
+    "prompt": "big swinging pendulum",
+    "heightM": 2.9
+  },
+  {
+    "id": "ship-oscilloscope-cart",
+    "source": "ship/ship-oscilloscope-cart.png",
+    "assets": [
+      "ship-oscilloscope-cart"
+    ],
+    "prompt": "oscilloscope cart",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-gravity-well",
+    "source": "ship/ship-gravity-well.png",
+    "assets": [
+      "ship-gravity-well"
+    ],
+    "prompt": "funnel gravity demo",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-plasma-globe",
+    "source": "ship/ship-plasma-globe.png",
+    "assets": [
+      "ship-plasma-globe"
+    ],
+    "prompt": "plasma globe lamp",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-cryo-dewar",
+    "source": "ship/ship-cryo-dewar.png",
+    "assets": [
+      "ship-cryo-dewar"
+    ],
+    "prompt": "cryo dewar",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-equation-board",
+    "source": "ship/ship-equation-board.png",
+    "assets": [
+      "ship-equation-board"
+    ],
+    "prompt": "board of equations",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-suit-rack",
+    "source": "ship/ship-suit-rack.png",
+    "assets": [
+      "ship-suit-rack"
+    ],
+    "prompt": "rack of space suits",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-helmet-shelf",
+    "source": "ship/ship-helmet-shelf.png",
+    "assets": [
+      "ship-helmet-shelf"
+    ],
+    "prompt": "shelf of helmets",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-air-shower",
+    "source": "ship/ship-air-shower.png",
+    "assets": [
+      "ship-air-shower"
+    ],
+    "prompt": "air shower booth",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-jetpack-dock",
+    "source": "ship/ship-jetpack-dock.png",
+    "assets": [
+      "ship-jetpack-dock"
+    ],
+    "prompt": "rack of jetpacks",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-tether-reel",
+    "source": "ship/ship-tether-reel.png",
+    "assets": [
+      "ship-tether-reel"
+    ],
+    "prompt": "tether reel",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-suit-check",
+    "source": "ship/ship-suit-check.png",
+    "assets": [
+      "ship-suit-check"
+    ],
+    "prompt": "suit check terminal",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-o2-refill",
+    "source": "ship/ship-o2-refill.png",
+    "assets": [
+      "ship-o2-refill"
+    ],
+    "prompt": "oxygen refill station",
+    "heightM": 1.95
+  },
+  {
+    "id": "ship-mag-boots",
+    "source": "ship/ship-mag-boots.png",
+    "assets": [
+      "ship-mag-boots"
+    ],
+    "prompt": "pair of magnetic boots",
+    "heightM": 0.85
+  },
+  {
+    "id": "ship-suit-repair",
+    "source": "ship/ship-suit-repair.png",
+    "assets": [
+      "ship-suit-repair"
+    ],
+    "prompt": "bench with a suit under repair",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-docking-clamp",
+    "source": "ship/ship-docking-clamp.png",
+    "assets": [
+      "ship-docking-clamp"
+    ],
+    "prompt": "docking clamp arm",
+    "heightM": 2
+  },
+  {
+    "id": "ship-gangway",
+    "source": "ship/ship-gangway.png",
+    "assets": [
+      "ship-gangway"
+    ],
+    "prompt": "short boarding gangway",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-baggage-belt",
+    "source": "ship/ship-baggage-belt.png",
+    "assets": [
+      "ship-baggage-belt"
+    ],
+    "prompt": "baggage belt",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-departure-board",
+    "source": "ship/ship-departure-board.png",
+    "assets": [
+      "ship-departure-board"
+    ],
+    "prompt": "departure board",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-dock-light",
+    "source": "ship/ship-dock-light.png",
+    "assets": [
+      "ship-dock-light"
+    ],
+    "prompt": "dock signal light",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-fuel-line",
+    "source": "ship/ship-fuel-line.png",
+    "assets": [
+      "ship-fuel-line"
+    ],
+    "prompt": "red fuel line",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-cargo-scanner",
+    "source": "ship/ship-cargo-scanner.png",
+    "assets": [
+      "ship-cargo-scanner"
+    ],
+    "prompt": "cargo scanning arch",
+    "heightM": 2.7
+  },
+  {
+    "id": "ship-pool",
+    "source": "ship/ship-pool.png",
+    "assets": [
+      "ship-pool"
+    ],
+    "prompt": "small blue pool",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-parasol",
+    "source": "ship/ship-parasol.png",
+    "assets": [
+      "ship-parasol"
+    ],
+    "prompt": "striped parasol",
+    "heightM": 3
+  },
+  {
+    "id": "ship-diving-board",
+    "source": "ship/ship-diving-board.png",
+    "assets": [
+      "ship-diving-board"
+    ],
+    "prompt": "diving board",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-pool-float",
+    "source": "ship/ship-pool-float.png",
+    "assets": [
+      "ship-pool-float"
+    ],
+    "prompt": "inflatable pool ring",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-towel-cart",
+    "source": "ship/ship-towel-cart.png",
+    "assets": [
+      "ship-towel-cart"
+    ],
+    "prompt": "cart of towels",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-lifeguard-chair",
+    "source": "ship/ship-lifeguard-chair.png",
+    "assets": [
+      "ship-lifeguard-chair"
+    ],
+    "prompt": "tall lifeguard chair",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-pool-ladder",
+    "source": "ship/ship-pool-ladder.png",
+    "assets": [
+      "ship-pool-ladder"
+    ],
+    "prompt": "pool ladder",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-smoothie-bar",
+    "source": "ship/ship-smoothie-bar.png",
+    "assets": [
+      "ship-smoothie-bar"
+    ],
+    "prompt": "smoothie bar",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-outdoor-shower",
+    "source": "ship/ship-outdoor-shower.png",
+    "assets": [
+      "ship-outdoor-shower"
+    ],
+    "prompt": "deck shower",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-double-sink",
+    "source": "ship/ship-double-sink.png",
+    "assets": [
+      "ship-double-sink"
+    ],
+    "prompt": "double sink vanity",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-bidet-pod",
+    "source": "ship/ship-bidet-pod.png",
+    "assets": [
+      "ship-bidet-pod"
+    ],
+    "prompt": "smart toilet",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-towel-warmer",
+    "source": "ship/ship-towel-warmer.png",
+    "assets": [
+      "ship-towel-warmer"
+    ],
+    "prompt": "heated towel rail",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-bath-shelf",
+    "source": "ship/ship-bath-shelf.png",
+    "assets": [
+      "ship-bath-shelf"
+    ],
+    "prompt": "shelf of soaps",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-laundry-hamper",
+    "source": "ship/ship-laundry-hamper.png",
+    "assets": [
+      "ship-laundry-hamper"
+    ],
+    "prompt": "laundry hamper",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-bath-mat",
+    "source": "ship/ship-bath-mat.png",
+    "assets": [
+      "ship-bath-mat"
+    ],
+    "prompt": "bath mat",
+    "heightM": 0.32
+  },
+  {
+    "id": "ship-steam-shower",
+    "source": "ship/ship-steam-shower.png",
+    "assets": [
+      "ship-steam-shower"
+    ],
+    "prompt": "glass steam shower",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-hair-dryer-station",
+    "source": "ship/ship-hair-dryer-station.png",
+    "assets": [
+      "ship-hair-dryer-station"
+    ],
+    "prompt": "hair dryer station",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-toothbrush-dock",
+    "source": "ship/ship-toothbrush-dock.png",
+    "assets": [
+      "ship-toothbrush-dock"
+    ],
+    "prompt": "hygiene charging dock",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-urinal-panel",
+    "source": "ship/ship-urinal-panel.png",
+    "assets": [
+      "ship-urinal-panel"
+    ],
+    "prompt": "wall wash panel",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-dresser-tall",
+    "source": "ship/ship-dresser-tall.png",
+    "assets": [
+      "ship-dresser-tall"
+    ],
+    "prompt": "tall dresser",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-toy-shelf",
+    "source": "ship/ship-toy-shelf.png",
+    "assets": [
+      "ship-toy-shelf"
+    ],
+    "prompt": "shelf of ship models",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-closet-pod",
+    "source": "ship/ship-closet-pod.png",
+    "assets": [
+      "ship-closet-pod"
+    ],
+    "prompt": "round closet pod",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-night-table",
+    "source": "ship/ship-night-table.png",
+    "assets": [
+      "ship-night-table"
+    ],
+    "prompt": "floating nightstand",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-dream-lamp",
+    "source": "ship/ship-dream-lamp.png",
+    "assets": [
+      "ship-dream-lamp"
+    ],
+    "prompt": "star projector lamp",
+    "heightM": 0.6
+  },
+  {
+    "id": "ship-espresso-bar",
+    "source": "ship/ship-espresso-bar.png",
+    "assets": [
+      "ship-espresso-bar"
+    ],
+    "prompt": "espresso bar",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-bean-grinder",
+    "source": "ship/ship-bean-grinder.png",
+    "assets": [
+      "ship-bean-grinder"
+    ],
+    "prompt": "coffee grinder",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-pastry-case",
+    "source": "ship/ship-pastry-case.png",
+    "assets": [
+      "ship-pastry-case"
+    ],
+    "prompt": "pastry display",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-window-bar",
+    "source": "ship/ship-window-bar.png",
+    "assets": [
+      "ship-window-bar"
+    ],
+    "prompt": "window counter",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-cafe-stool",
+    "source": "ship/ship-cafe-stool.png",
+    "assets": [
+      "ship-cafe-stool"
+    ],
+    "prompt": "cafe stool",
+    "heightM": 0.97
+  },
+  {
+    "id": "ship-latte-bot",
+    "source": "ship/ship-latte-bot.png",
+    "assets": [
+      "ship-latte-bot"
+    ],
+    "prompt": "barista robot",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-cup-tower",
+    "source": "ship/ship-cup-tower.png",
+    "assets": [
+      "ship-cup-tower"
+    ],
+    "prompt": "tower of cups",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-chalk-menu",
+    "source": "ship/ship-chalk-menu.png",
+    "assets": [
+      "ship-chalk-menu"
+    ],
+    "prompt": "sidewalk chalk menu",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-cafe-plant-wall",
+    "source": "ship/ship-cafe-plant-wall.png",
+    "assets": [
+      "ship-cafe-plant-wall"
+    ],
+    "prompt": "green plant wall",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-sugar-station",
+    "source": "ship/ship-sugar-station.png",
+    "assets": [
+      "ship-sugar-station"
+    ],
+    "prompt": "condiment station",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-bin-wall",
+    "source": "ship/ship-bin-wall.png",
+    "assets": [
+      "ship-bin-wall"
+    ],
+    "prompt": "wall of storage bins",
+    "heightM": 2.25
+  },
+  {
+    "id": "ship-vacuum-sealed",
+    "source": "ship/ship-vacuum-sealed.png",
+    "assets": [
+      "ship-vacuum-sealed"
+    ],
+    "prompt": "vacuum sealed storage pods",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-mesh-cage",
+    "source": "ship/ship-mesh-cage.png",
+    "assets": [
+      "ship-mesh-cage"
+    ],
+    "prompt": "mesh storage cage",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-drum-rack",
+    "source": "ship/ship-drum-rack.png",
+    "assets": [
+      "ship-drum-rack"
+    ],
+    "prompt": "rack of drums",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-hand-truck",
+    "source": "ship/ship-hand-truck.png",
+    "assets": [
+      "ship-hand-truck"
+    ],
+    "prompt": "hand truck",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-box-tower",
+    "source": "ship/ship-box-tower.png",
+    "assets": [
+      "ship-box-tower"
+    ],
+    "prompt": "tower of boxes",
+    "heightM": 2
+  },
+  {
+    "id": "ship-cold-locker",
+    "source": "ship/ship-cold-locker.png",
+    "assets": [
+      "ship-cold-locker"
+    ],
+    "prompt": "cold storage locker",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-mag-shelf",
+    "source": "ship/ship-mag-shelf.png",
+    "assets": [
+      "ship-mag-shelf"
+    ],
+    "prompt": "magnetic shelf with floating boxes",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-label-printer",
+    "source": "ship/ship-label-printer.png",
+    "assets": [
+      "ship-label-printer"
+    ],
+    "prompt": "label printer stand",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-inventory-bot",
+    "source": "ship/ship-inventory-bot.png",
+    "assets": [
+      "ship-inventory-bot"
+    ],
+    "prompt": "scanning inventory robot",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-pallet",
+    "source": "ship/ship-pallet.png",
+    "assets": [
+      "ship-pallet"
+    ],
+    "prompt": "empty pallet",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-tarp-pile",
+    "source": "ship/ship-tarp-pile.png",
+    "assets": [
+      "ship-tarp-pile"
+    ],
+    "prompt": "tarp covered pile",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-solar-panel",
+    "source": "ship/ship-solar-panel.png",
+    "assets": [
+      "ship-solar-panel"
+    ],
+    "prompt": "tilted solar panel",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-thruster",
+    "source": "ship/ship-thruster.png",
+    "assets": [
+      "ship-thruster"
+    ],
+    "prompt": "ship thruster nozzle",
+    "heightM": 2
+  },
+  {
+    "id": "ship-hull-antenna",
+    "source": "ship/ship-hull-antenna.png",
+    "assets": [
+      "ship-hull-antenna"
+    ],
+    "prompt": "thin hull antenna",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-nav-light",
+    "source": "ship/ship-nav-light.png",
+    "assets": [
+      "ship-nav-light"
+    ],
+    "prompt": "green navigation light",
+    "heightM": 0.65
+  },
+  {
+    "id": "ship-sensor-dome",
+    "source": "ship/ship-sensor-dome.png",
+    "assets": [
+      "ship-sensor-dome"
+    ],
+    "prompt": "white sensor dome",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-hull-plate",
+    "source": "ship/ship-hull-plate.png",
+    "assets": [
+      "ship-hull-plate"
+    ],
+    "prompt": "riveted hull plate",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-hull-hatch",
+    "source": "ship/ship-hull-hatch.png",
+    "assets": [
+      "ship-hull-hatch"
+    ],
+    "prompt": "round hull hatch",
+    "heightM": 0.7
+  },
+  {
+    "id": "ship-radiator-fin",
+    "source": "ship/ship-radiator-fin.png",
+    "assets": [
+      "ship-radiator-fin"
+    ],
+    "prompt": "heat radiator fin",
+    "heightM": 2
+  },
+  {
+    "id": "ship-tow-hook",
+    "source": "ship/ship-tow-hook.png",
+    "assets": [
+      "ship-tow-hook"
+    ],
+    "prompt": "tow hook",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-laser-turret",
+    "source": "ship/ship-laser-turret.png",
+    "assets": [
+      "ship-laser-turret"
+    ],
+    "prompt": "small defence turret",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-hull-ladder",
+    "source": "ship/ship-hull-ladder.png",
+    "assets": [
+      "ship-hull-ladder"
+    ],
+    "prompt": "hull ladder rungs",
+    "heightM": 2.35
+  },
+  {
+    "id": "ship-comet-chunk",
+    "source": "ship/ship-comet-chunk.png",
+    "assets": [
+      "ship-comet-chunk"
+    ],
+    "prompt": "chunk of comet ice",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-obstacle-wall",
+    "source": "ship/ship-obstacle-wall.png",
+    "assets": [
+      "ship-obstacle-wall"
+    ],
+    "prompt": "obstacle course wall",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-target-board",
+    "source": "ship/ship-target-board.png",
+    "assets": [
+      "ship-target-board"
+    ],
+    "prompt": "practice target",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-spin-chair",
+    "source": "ship/ship-spin-chair.png",
+    "assets": [
+      "ship-spin-chair"
+    ],
+    "prompt": "astronaut spin chair",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-crawl-tube",
+    "source": "ship/ship-crawl-tube.png",
+    "assets": [
+      "ship-crawl-tube"
+    ],
+    "prompt": "crawl tube",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-jump-pad",
+    "source": "ship/ship-jump-pad.png",
+    "assets": [
+      "ship-jump-pad"
+    ],
+    "prompt": "glowing jump pad",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-rope-climb",
+    "source": "ship/ship-rope-climb.png",
+    "assets": [
+      "ship-rope-climb"
+    ],
+    "prompt": "climbing rope frame",
+    "heightM": 3.1
+  },
+  {
+    "id": "ship-sparring-ring",
+    "source": "ship/ship-sparring-ring.png",
+    "assets": [
+      "ship-sparring-ring"
+    ],
+    "prompt": "sparring mat",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-agility-ladder",
+    "source": "ship/ship-agility-ladder.png",
+    "assets": [
+      "ship-agility-ladder"
+    ],
+    "prompt": "floor agility ladder",
+    "heightM": 0.32
+  },
+  {
+    "id": "ship-hurdle",
+    "source": "ship/ship-hurdle.png",
+    "assets": [
+      "ship-hurdle"
+    ],
+    "prompt": "hurdle",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-trainer-bot",
+    "source": "ship/ship-trainer-bot.png",
+    "assets": [
+      "ship-trainer-bot"
+    ],
+    "prompt": "drill trainer robot",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-stopwatch-board",
+    "source": "ship/ship-stopwatch-board.png",
+    "assets": [
+      "ship-stopwatch-board"
+    ],
+    "prompt": "lap timer board",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-changing-table",
+    "source": "ship/ship-changing-table.png",
+    "assets": [
+      "ship-changing-table"
+    ],
+    "prompt": "changing table",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-mobile-stand",
+    "source": "ship/ship-mobile-stand.png",
+    "assets": [
+      "ship-mobile-stand"
+    ],
+    "prompt": "planet mobile on a stand",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-stroller",
+    "source": "ship/ship-stroller.png",
+    "assets": [
+      "ship-stroller"
+    ],
+    "prompt": "hover stroller",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-toy-chest-round",
+    "source": "ship/ship-toy-chest-round.png",
+    "assets": [
+      "ship-toy-chest-round"
+    ],
+    "prompt": "round toy drum",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-night-glow",
+    "source": "ship/ship-night-glow.png",
+    "assets": [
+      "ship-night-glow"
+    ],
+    "prompt": "moon night light",
+    "heightM": 0.55
+  },
+  {
+    "id": "ship-play-gym",
+    "source": "ship/ship-play-gym.png",
+    "assets": [
+      "ship-play-gym"
+    ],
+    "prompt": "baby play gym",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-bottle-warmer",
+    "source": "ship/ship-bottle-warmer.png",
+    "assets": [
+      "ship-bottle-warmer"
+    ],
+    "prompt": "bottle warmer station",
+    "heightM": 1
+  },
+  {
+    "id": "ship-nursery-rug",
+    "source": "ship/ship-nursery-rug.png",
+    "assets": [
+      "ship-nursery-rug"
+    ],
+    "prompt": "cloud shaped rug",
+    "heightM": 0.62
+  },
+  {
+    "id": "ship-festival-arch",
+    "source": "ship/ship-festival-arch.png",
+    "assets": [
+      "ship-festival-arch"
+    ],
+    "prompt": "arch strung with lights",
+    "heightM": 2.9
+  },
+  {
+    "id": "ship-lantern-tree",
+    "source": "ship/ship-lantern-tree.png",
+    "assets": [
+      "ship-lantern-tree"
+    ],
+    "prompt": "tree hung with lanterns",
+    "heightM": 3.1
+  },
+  {
+    "id": "ship-gift-pile",
+    "source": "ship/ship-gift-pile.png",
+    "assets": [
+      "ship-gift-pile"
+    ],
+    "prompt": "pile of wrapped gifts",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-confetti-cannon",
+    "source": "ship/ship-confetti-cannon.png",
+    "assets": [
+      "ship-confetti-cannon"
+    ],
+    "prompt": "confetti cannon",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-balloon-bunch",
+    "source": "ship/ship-balloon-bunch.png",
+    "assets": [
+      "ship-balloon-bunch"
+    ],
+    "prompt": "bunch of balloons",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-photo-booth",
+    "source": "ship/ship-photo-booth.png",
+    "assets": [
+      "ship-photo-booth"
+    ],
+    "prompt": "photo booth",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-firework-rack",
+    "source": "ship/ship-firework-rack.png",
+    "assets": [
+      "ship-firework-rack"
+    ],
+    "prompt": "rack of fireworks",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-cake-table",
+    "source": "ship/ship-cake-table.png",
+    "assets": [
+      "ship-cake-table"
+    ],
+    "prompt": "table with a tall cake",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-pinata",
+    "source": "ship/ship-pinata.png",
+    "assets": [
+      "ship-pinata"
+    ],
+    "prompt": "star pinata on a pole",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-stage-truss",
+    "source": "ship/ship-stage-truss.png",
+    "assets": [
+      "ship-stage-truss"
+    ],
+    "prompt": "light truss",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-countdown-sign",
+    "source": "ship/ship-countdown-sign.png",
+    "assets": [
+      "ship-countdown-sign"
+    ],
+    "prompt": "countdown display",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-candle-arch",
+    "source": "ship/ship-candle-arch.png",
+    "assets": [
+      "ship-candle-arch"
+    ],
+    "prompt": "stand of candles",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-sushi-belt",
+    "source": "ship/ship-sushi-belt.png",
+    "assets": [
+      "ship-sushi-belt"
+    ],
+    "prompt": "conveyor sushi counter",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-fish-case",
+    "source": "ship/ship-fish-case.png",
+    "assets": [
+      "ship-fish-case"
+    ],
+    "prompt": "chilled fish display",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-rice-cooker",
+    "source": "ship/ship-rice-cooker.png",
+    "assets": [
+      "ship-rice-cooker"
+    ],
+    "prompt": "big rice cooker",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-noren-door",
+    "source": "ship/ship-noren-door.png",
+    "assets": [
+      "ship-noren-door"
+    ],
+    "prompt": "short door curtain",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-sake-shelf",
+    "source": "ship/ship-sake-shelf.png",
+    "assets": [
+      "ship-sake-shelf"
+    ],
+    "prompt": "shelf of white bottles",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-tatami-table",
+    "source": "ship/ship-tatami-table.png",
+    "assets": [
+      "ship-tatami-table"
+    ],
+    "prompt": "low table on a mat",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-lucky-cat",
+    "source": "ship/ship-lucky-cat.png",
+    "assets": [
+      "ship-lucky-cat"
+    ],
+    "prompt": "waving lucky cat",
+    "heightM": 1
+  },
+  {
+    "id": "ship-paper-lantern-red",
+    "source": "ship/ship-paper-lantern-red.png",
+    "assets": [
+      "ship-paper-lantern-red"
+    ],
+    "prompt": "red round lantern",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-sushi-bot",
+    "source": "ship/ship-sushi-bot.png",
+    "assets": [
+      "ship-sushi-bot"
+    ],
+    "prompt": "robot sushi chef",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-tea-dispenser",
+    "source": "ship/ship-tea-dispenser.png",
+    "assets": [
+      "ship-tea-dispenser"
+    ],
+    "prompt": "hot tea tap",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-hair-wash",
+    "source": "ship/ship-hair-wash.png",
+    "assets": [
+      "ship-hair-wash"
+    ],
+    "prompt": "hair wash station",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-salon-mirror",
+    "source": "ship/ship-salon-mirror.png",
+    "assets": [
+      "ship-salon-mirror"
+    ],
+    "prompt": "lit salon mirror",
+    "heightM": 2
+  },
+  {
+    "id": "ship-hood-dryer",
+    "source": "ship/ship-hood-dryer.png",
+    "assets": [
+      "ship-hood-dryer"
+    ],
+    "prompt": "hood hair dryer",
+    "heightM": 1.95
+  },
+  {
+    "id": "ship-product-shelf",
+    "source": "ship/ship-product-shelf.png",
+    "assets": [
+      "ship-product-shelf"
+    ],
+    "prompt": "shelf of hair products",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-barber-pole",
+    "source": "ship/ship-barber-pole.png",
+    "assets": [
+      "ship-barber-pole"
+    ],
+    "prompt": "spinning barber pole",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-salon-trolley",
+    "source": "ship/ship-salon-trolley.png",
+    "assets": [
+      "ship-salon-trolley"
+    ],
+    "prompt": "salon tool trolley",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-wig-stand",
+    "source": "ship/ship-wig-stand.png",
+    "assets": [
+      "ship-wig-stand"
+    ],
+    "prompt": "head with a purple wig",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-waiting-pouf",
+    "source": "ship/ship-waiting-pouf.png",
+    "assets": [
+      "ship-waiting-pouf"
+    ],
+    "prompt": "big pink pouf",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-post-counter",
+    "source": "ship/ship-post-counter.png",
+    "assets": [
+      "ship-post-counter"
+    ],
+    "prompt": "post counter",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-mail-sorter",
+    "source": "ship/ship-mail-sorter.png",
+    "assets": [
+      "ship-mail-sorter"
+    ],
+    "prompt": "mail sorting shelf",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-parcel-scale",
+    "source": "ship/ship-parcel-scale.png",
+    "assets": [
+      "ship-parcel-scale"
+    ],
+    "prompt": "parcel scale",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-mailbox",
+    "source": "ship/ship-mailbox.png",
+    "assets": [
+      "ship-mailbox"
+    ],
+    "prompt": "blue mailbox",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-drone-launcher",
+    "source": "ship/ship-drone-launcher.png",
+    "assets": [
+      "ship-drone-launcher"
+    ],
+    "prompt": "delivery drone launch pad",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-sack-cart",
+    "source": "ship/ship-sack-cart.png",
+    "assets": [
+      "ship-sack-cart"
+    ],
+    "prompt": "cart of mail sacks",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-stamp-machine",
+    "source": "ship/ship-stamp-machine.png",
+    "assets": [
+      "ship-stamp-machine"
+    ],
+    "prompt": "stamp machine",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-po-box-wall",
+    "source": "ship/ship-po-box-wall.png",
+    "assets": [
+      "ship-po-box-wall"
+    ],
+    "prompt": "wall of PO boxes",
+    "heightM": 2
+  },
+  {
+    "id": "ship-packing-table",
+    "source": "ship/ship-packing-table.png",
+    "assets": [
+      "ship-packing-table"
+    ],
+    "prompt": "packing table with tape",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-queue-screen",
+    "source": "ship/ship-queue-screen.png",
+    "assets": [
+      "ship-queue-screen"
+    ],
+    "prompt": "queue number screen",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-coin-counter",
+    "source": "ship/ship-coin-counter.png",
+    "assets": [
+      "ship-coin-counter"
+    ],
+    "prompt": "coin counter",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-gold-stack",
+    "source": "ship/ship-gold-stack.png",
+    "assets": [
+      "ship-gold-stack"
+    ],
+    "prompt": "stack of gold credits",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-safe-deposit",
+    "source": "ship/ship-safe-deposit.png",
+    "assets": [
+      "ship-safe-deposit"
+    ],
+    "prompt": "safe deposit wall",
+    "heightM": 2.25
+  },
+  {
+    "id": "ship-exchange-board",
+    "source": "ship/ship-exchange-board.png",
+    "assets": [
+      "ship-exchange-board"
+    ],
+    "prompt": "exchange rate board",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-cheque-stand",
+    "source": "ship/ship-cheque-stand.png",
+    "assets": [
+      "ship-cheque-stand"
+    ],
+    "prompt": "form stand",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-laser-grid",
+    "source": "ship/ship-laser-grid.png",
+    "assets": [
+      "ship-laser-grid"
+    ],
+    "prompt": "laser alarm grid",
+    "heightM": 0.85
+  },
+  {
+    "id": "ship-street-lamp",
+    "source": "ship/ship-street-lamp.png",
+    "assets": [
+      "ship-street-lamp"
+    ],
+    "prompt": "tall street lamp",
+    "heightM": 3.05
+  },
+  {
+    "id": "ship-drinking-fountain",
+    "source": "ship/ship-drinking-fountain.png",
+    "assets": [
+      "ship-drinking-fountain"
+    ],
+    "prompt": "drinking fountain",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-picnic-table",
+    "source": "ship/ship-picnic-table.png",
+    "assets": [
+      "ship-picnic-table"
+    ],
+    "prompt": "picnic table with benches",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-flower-clock",
+    "source": "ship/ship-flower-clock.png",
+    "assets": [
+      "ship-flower-clock"
+    ],
+    "prompt": "round flower clock bed",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-swing-set",
+    "source": "ship/ship-swing-set.png",
+    "assets": [
+      "ship-swing-set"
+    ],
+    "prompt": "swing set",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-sandbox",
+    "source": "ship/ship-sandbox.png",
+    "assets": [
+      "ship-sandbox"
+    ],
+    "prompt": "sandbox",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-hedge",
+    "source": "ship/ship-hedge.png",
+    "assets": [
+      "ship-hedge"
+    ],
+    "prompt": "trimmed hedge",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-pond-bridge",
+    "source": "ship/ship-pond-bridge.png",
+    "assets": [
+      "ship-pond-bridge"
+    ],
+    "prompt": "arched little bridge",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-bird-bath",
+    "source": "ship/ship-bird-bath.png",
+    "assets": [
+      "ship-bird-bath"
+    ],
+    "prompt": "bird bath",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-topiary",
+    "source": "ship/ship-topiary.png",
+    "assets": [
+      "ship-topiary"
+    ],
+    "prompt": "rocket shaped topiary",
+    "heightM": 2
+  },
+  {
+    "id": "ship-gazebo",
+    "source": "ship/ship-gazebo.png",
+    "assets": [
+      "ship-gazebo"
+    ],
+    "prompt": "small white gazebo",
+    "heightM": 3.8
+  },
+  {
+    "id": "ship-bike-rack",
+    "source": "ship/ship-bike-rack.png",
+    "assets": [
+      "ship-bike-rack"
+    ],
+    "prompt": "bike rack",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-hydrant",
+    "source": "ship/ship-hydrant.png",
+    "assets": [
+      "ship-hydrant"
+    ],
+    "prompt": "fire hydrant",
+    "heightM": 1
+  },
+  {
+    "id": "ship-traffic-light",
+    "source": "ship/ship-traffic-light.png",
+    "assets": [
+      "ship-traffic-light"
+    ],
+    "prompt": "traffic light",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-bus-stop",
+    "source": "ship/ship-bus-stop.png",
+    "assets": [
+      "ship-bus-stop"
+    ],
+    "prompt": "shuttle stop shelter",
+    "heightM": 2.7
+  },
+  {
+    "id": "ship-newspaper-box",
+    "source": "ship/ship-newspaper-box.png",
+    "assets": [
+      "ship-newspaper-box"
+    ],
+    "prompt": "news box",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-street-sign",
+    "source": "ship/ship-street-sign.png",
+    "assets": [
+      "ship-street-sign"
+    ],
+    "prompt": "street name sign",
+    "heightM": 2.55
+  },
+  {
+    "id": "ship-trash-can",
+    "source": "ship/ship-trash-can.png",
+    "assets": [
+      "ship-trash-can"
+    ],
+    "prompt": "street bin",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-phone-pole",
+    "source": "ship/ship-phone-pole.png",
+    "assets": [
+      "ship-phone-pole"
+    ],
+    "prompt": "public call post",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-manhole",
+    "source": "ship/ship-manhole.png",
+    "assets": [
+      "ship-manhole"
+    ],
+    "prompt": "manhole cover",
+    "heightM": 0.45
+  },
+  {
+    "id": "ship-crosswalk",
+    "source": "ship/ship-crosswalk.png",
+    "assets": [
+      "ship-crosswalk"
+    ],
+    "prompt": "crosswalk stripes",
+    "heightM": 0.62
+  },
+  {
+    "id": "ship-parking-meter",
+    "source": "ship/ship-parking-meter.png",
+    "assets": [
+      "ship-parking-meter"
+    ],
+    "prompt": "vehicle charge meter",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-planter-bollard",
+    "source": "ship/ship-planter-bollard.png",
+    "assets": [
+      "ship-planter-bollard"
+    ],
+    "prompt": "round street planter",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-food-truck",
+    "source": "ship/ship-food-truck.png",
+    "assets": [
+      "ship-food-truck"
+    ],
+    "prompt": "small food truck",
+    "heightM": 2.8
+  },
+  {
+    "id": "ship-billboard",
+    "source": "ship/ship-billboard.png",
+    "assets": [
+      "ship-billboard"
+    ],
+    "prompt": "neon billboard",
+    "heightM": 2.85
+  },
+  {
+    "id": "ship-fire-pole",
+    "source": "ship/ship-fire-pole.png",
+    "assets": [
+      "ship-fire-pole"
+    ],
+    "prompt": "brass fire pole",
+    "heightM": 3
+  },
+  {
+    "id": "ship-hose-reel",
+    "source": "ship/ship-hose-reel.png",
+    "assets": [
+      "ship-hose-reel"
+    ],
+    "prompt": "fire hose reel",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-gear-rack",
+    "source": "ship/ship-gear-rack.png",
+    "assets": [
+      "ship-gear-rack"
+    ],
+    "prompt": "rack of fire gear",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-alarm-bell",
+    "source": "ship/ship-alarm-bell.png",
+    "assets": [
+      "ship-alarm-bell"
+    ],
+    "prompt": "big alarm bell",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-extinguisher-rack",
+    "source": "ship/ship-extinguisher-rack.png",
+    "assets": [
+      "ship-extinguisher-rack"
+    ],
+    "prompt": "row of extinguishers",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-rescue-bot",
+    "source": "ship/ship-rescue-bot.png",
+    "assets": [
+      "ship-rescue-bot"
+    ],
+    "prompt": "rescue robot",
+    "heightM": 2
+  },
+  {
+    "id": "ship-foam-tank",
+    "source": "ship/ship-foam-tank.png",
+    "assets": [
+      "ship-foam-tank"
+    ],
+    "prompt": "foam tank",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-axe-case",
+    "source": "ship/ship-axe-case.png",
+    "assets": [
+      "ship-axe-case"
+    ],
+    "prompt": "emergency tool case",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-ladder-rack",
+    "source": "ship/ship-ladder-rack.png",
+    "assets": [
+      "ship-ladder-rack"
+    ],
+    "prompt": "ladder storage rack",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-sorting-line",
+    "source": "ship/ship-sorting-line.png",
+    "assets": [
+      "ship-sorting-line"
+    ],
+    "prompt": "recycling sorting line",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-can-crusher",
+    "source": "ship/ship-can-crusher.png",
+    "assets": [
+      "ship-can-crusher"
+    ],
+    "prompt": "can crusher",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-bale-stack",
+    "source": "ship/ship-bale-stack.png",
+    "assets": [
+      "ship-bale-stack"
+    ],
+    "prompt": "baled scrap",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-glass-bin",
+    "source": "ship/ship-glass-bin.png",
+    "assets": [
+      "ship-glass-bin"
+    ],
+    "prompt": "glass recycling bin",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-paper-bin",
+    "source": "ship/ship-paper-bin.png",
+    "assets": [
+      "ship-paper-bin"
+    ],
+    "prompt": "paper recycling bin",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-bio-digester",
+    "source": "ship/ship-bio-digester.png",
+    "assets": [
+      "ship-bio-digester"
+    ],
+    "prompt": "bio digester tank",
+    "heightM": 2.5
+  },
+  {
+    "id": "ship-melt-furnace",
+    "source": "ship/ship-melt-furnace.png",
+    "assets": [
+      "ship-melt-furnace"
+    ],
+    "prompt": "plastic melt furnace",
+    "heightM": 2.3
+  },
+  {
+    "id": "ship-filament-spool",
+    "source": "ship/ship-filament-spool.png",
+    "assets": [
+      "ship-filament-spool"
+    ],
+    "prompt": "rack of 3D print spools",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-eco-sign",
+    "source": "ship/ship-eco-sign.png",
+    "assets": [
+      "ship-eco-sign"
+    ],
+    "prompt": "recycling info sign",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-compactor",
+    "source": "ship/ship-compactor.png",
+    "assets": [
+      "ship-compactor"
+    ],
+    "prompt": "trash compactor",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-goat-pen",
+    "source": "ship/ship-goat-pen.png",
+    "assets": [
+      "ship-goat-pen"
+    ],
+    "prompt": "small pen with a space goat",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-hen-coop",
+    "source": "ship/ship-hen-coop.png",
+    "assets": [
+      "ship-hen-coop"
+    ],
+    "prompt": "hen coop",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-hay-bale",
+    "source": "ship/ship-hay-bale.png",
+    "assets": [
+      "ship-hay-bale"
+    ],
+    "prompt": "hay bale",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-milk-tank",
+    "source": "ship/ship-milk-tank.png",
+    "assets": [
+      "ship-milk-tank"
+    ],
+    "prompt": "milk tank",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-feed-trough",
+    "source": "ship/ship-feed-trough.png",
+    "assets": [
+      "ship-feed-trough"
+    ],
+    "prompt": "feed trough",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-beehive",
+    "source": "ship/ship-beehive.png",
+    "assets": [
+      "ship-beehive"
+    ],
+    "prompt": "white beehive box",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-scarecrow-bot",
+    "source": "ship/ship-scarecrow-bot.png",
+    "assets": [
+      "ship-scarecrow-bot"
+    ],
+    "prompt": "scarecrow robot",
+    "heightM": 2
+  },
+  {
+    "id": "ship-harvester",
+    "source": "ship/ship-harvester.png",
+    "assets": [
+      "ship-harvester"
+    ],
+    "prompt": "small harvester",
+    "heightM": 2
+  },
+  {
+    "id": "ship-water-pump",
+    "source": "ship/ship-water-pump.png",
+    "assets": [
+      "ship-water-pump"
+    ],
+    "prompt": "hand water pump",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-veg-crate",
+    "source": "ship/ship-veg-crate.png",
+    "assets": [
+      "ship-veg-crate"
+    ],
+    "prompt": "crates of vegetables",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-windmill",
+    "source": "ship/ship-windmill.png",
+    "assets": [
+      "ship-windmill"
+    ],
+    "prompt": "small windmill",
+    "heightM": 3.1
+  },
+  {
+    "id": "ship-egg-incubator",
+    "source": "ship/ship-egg-incubator.png",
+    "assets": [
+      "ship-egg-incubator"
+    ],
+    "prompt": "egg incubator",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-fossil-stand",
+    "source": "ship/ship-fossil-stand.png",
+    "assets": [
+      "ship-fossil-stand"
+    ],
+    "prompt": "alien fossil skeleton",
+    "heightM": 2
+  },
+  {
+    "id": "ship-rocket-exhibit",
+    "source": "ship/ship-rocket-exhibit.png",
+    "assets": [
+      "ship-rocket-exhibit"
+    ],
+    "prompt": "old rocket model",
+    "heightM": 3.1
+  },
+  {
+    "id": "ship-meteor-case",
+    "source": "ship/ship-meteor-case.png",
+    "assets": [
+      "ship-meteor-case"
+    ],
+    "prompt": "meteorite in a glass case",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-info-plaque",
+    "source": "ship/ship-info-plaque.png",
+    "assets": [
+      "ship-info-plaque"
+    ],
+    "prompt": "tilted info plaque",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-museum-rope",
+    "source": "ship/ship-museum-rope.png",
+    "assets": [
+      "ship-museum-rope"
+    ],
+    "prompt": "barrier posts and rope",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-statue-bust",
+    "source": "ship/ship-statue-bust.png",
+    "assets": [
+      "ship-statue-bust"
+    ],
+    "prompt": "bust of a famous pilot",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-old-satellite",
+    "source": "ship/ship-old-satellite.png",
+    "assets": [
+      "ship-old-satellite"
+    ],
+    "prompt": "first space probe",
+    "heightM": 2.2
+  },
+  {
+    "id": "ship-moon-rock",
+    "source": "ship/ship-moon-rock.png",
+    "assets": [
+      "ship-moon-rock"
+    ],
+    "prompt": "moon rock on a stand",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-timeline-wall",
+    "source": "ship/ship-timeline-wall.png",
+    "assets": [
+      "ship-timeline-wall"
+    ],
+    "prompt": "history timeline wall",
+    "heightM": 1.7
+  },
+  {
+    "id": "ship-audio-guide",
+    "source": "ship/ship-audio-guide.png",
+    "assets": [
+      "ship-audio-guide"
+    ],
+    "prompt": "audio guide station",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-dino-egg",
+    "source": "ship/ship-dino-egg.png",
+    "assets": [
+      "ship-dino-egg"
+    ],
+    "prompt": "giant fossil egg",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-ice-floor",
+    "source": "ship/ship-ice-floor.png",
+    "assets": [
+      "ship-ice-floor"
+    ],
+    "prompt": "patch of ice floor",
+    "heightM": 1.53
+  },
+  {
+    "id": "ship-skate-rack",
+    "source": "ship/ship-skate-rack.png",
+    "assets": [
+      "ship-skate-rack"
+    ],
+    "prompt": "rack of skates",
+    "heightM": 1.6
+  },
+  {
+    "id": "ship-rink-board",
+    "source": "ship/ship-rink-board.png",
+    "assets": [
+      "ship-rink-board"
+    ],
+    "prompt": "rink side board",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-zamboni",
+    "source": "ship/ship-zamboni.png",
+    "assets": [
+      "ship-zamboni"
+    ],
+    "prompt": "ice cleaner",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-snowman",
+    "source": "ship/ship-snowman.png",
+    "assets": [
+      "ship-snowman"
+    ],
+    "prompt": "snowman",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-cocoa-stand",
+    "source": "ship/ship-cocoa-stand.png",
+    "assets": [
+      "ship-cocoa-stand"
+    ],
+    "prompt": "hot cocoa stand",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-skate-aid",
+    "source": "ship/ship-skate-aid.png",
+    "assets": [
+      "ship-skate-aid"
+    ],
+    "prompt": "penguin skate helper",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-ice-sculpture",
+    "source": "ship/ship-ice-sculpture.png",
+    "assets": [
+      "ship-ice-sculpture"
+    ],
+    "prompt": "ice sculpture of a ship",
+    "heightM": 2
+  },
+  {
+    "id": "ship-snow-tree",
+    "source": "ship/ship-snow-tree.png",
+    "assets": [
+      "ship-snow-tree"
+    ],
+    "prompt": "snowy pine tree",
+    "heightM": 3.1
+  },
+  {
+    "id": "ship-sand-patch",
+    "source": "ship/ship-sand-patch.png",
+    "assets": [
+      "ship-sand-patch"
+    ],
+    "prompt": "patch of sand",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-beach-umbrella",
+    "source": "ship/ship-beach-umbrella.png",
+    "assets": [
+      "ship-beach-umbrella"
+    ],
+    "prompt": "beach umbrella",
+    "heightM": 3
+  },
+  {
+    "id": "ship-sandcastle",
+    "source": "ship/ship-sandcastle.png",
+    "assets": [
+      "ship-sandcastle"
+    ],
+    "prompt": "sandcastle",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-palm-tree",
+    "source": "ship/ship-palm-tree.png",
+    "assets": [
+      "ship-palm-tree"
+    ],
+    "prompt": "palm tree",
+    "heightM": 3.8
+  },
+  {
+    "id": "ship-surf-rack",
+    "source": "ship/ship-surf-rack.png",
+    "assets": [
+      "ship-surf-rack"
+    ],
+    "prompt": "rack of surfboards",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-wave-pool",
+    "source": "ship/ship-wave-pool.png",
+    "assets": [
+      "ship-wave-pool"
+    ],
+    "prompt": "wave pool edge",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-tiki-bar",
+    "source": "ship/ship-tiki-bar.png",
+    "assets": [
+      "ship-tiki-bar"
+    ],
+    "prompt": "thatched beach bar",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-volleyball-net",
+    "source": "ship/ship-volleyball-net.png",
+    "assets": [
+      "ship-volleyball-net"
+    ],
+    "prompt": "volleyball net",
+    "heightM": 2.55
+  },
+  {
+    "id": "ship-tent",
+    "source": "ship/ship-tent.png",
+    "assets": [
+      "ship-tent"
+    ],
+    "prompt": "orange dome tent",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-campfire",
+    "source": "ship/ship-campfire.png",
+    "assets": [
+      "ship-campfire"
+    ],
+    "prompt": "hologram campfire with stones",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-camp-lantern",
+    "source": "ship/ship-camp-lantern.png",
+    "assets": [
+      "ship-camp-lantern"
+    ],
+    "prompt": "lantern on a hook post",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-cooler-box",
+    "source": "ship/ship-cooler-box.png",
+    "assets": [
+      "ship-cooler-box"
+    ],
+    "prompt": "cooler box",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-backpack-pile",
+    "source": "ship/ship-backpack-pile.png",
+    "assets": [
+      "ship-backpack-pile"
+    ],
+    "prompt": "pile of backpacks",
+    "heightM": 1
+  },
+  {
+    "id": "ship-pine-tree",
+    "source": "ship/ship-pine-tree.png",
+    "assets": [
+      "ship-pine-tree"
+    ],
+    "prompt": "pine tree",
+    "heightM": 3.7
+  },
+  {
+    "id": "ship-boulder",
+    "source": "ship/ship-boulder.png",
+    "assets": [
+      "ship-boulder"
+    ],
+    "prompt": "grey boulder",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-camp-stove",
+    "source": "ship/ship-camp-stove.png",
+    "assets": [
+      "ship-camp-stove"
+    ],
+    "prompt": "camp stove",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-pharmacy-shelf",
+    "source": "ship/ship-pharmacy-shelf.png",
+    "assets": [
+      "ship-pharmacy-shelf"
+    ],
+    "prompt": "pharmacy shelf",
+    "heightM": 2.05
+  },
+  {
+    "id": "ship-flower-bucket",
+    "source": "ship/ship-flower-bucket.png",
+    "assets": [
+      "ship-flower-bucket"
+    ],
+    "prompt": "buckets of flowers",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-toy-wall",
+    "source": "ship/ship-toy-wall.png",
+    "assets": [
+      "ship-toy-wall"
+    ],
+    "prompt": "wall of toys",
+    "heightM": 2
+  },
+  {
+    "id": "ship-gadget-table",
+    "source": "ship/ship-gadget-table.png",
+    "assets": [
+      "ship-gadget-table"
+    ],
+    "prompt": "table of demo gadgets",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-tv-wall",
+    "source": "ship/ship-tv-wall.png",
+    "assets": [
+      "ship-tv-wall"
+    ],
+    "prompt": "wall of TVs",
+    "heightM": 2
+  },
+  {
+    "id": "ship-burger-counter",
+    "source": "ship/ship-burger-counter.png",
+    "assets": [
+      "ship-burger-counter"
+    ],
+    "prompt": "fast food counter",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-fry-station",
+    "source": "ship/ship-fry-station.png",
+    "assets": [
+      "ship-fry-station"
+    ],
+    "prompt": "fry station",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-order-kiosk",
+    "source": "ship/ship-order-kiosk.png",
+    "assets": [
+      "ship-order-kiosk"
+    ],
+    "prompt": "order screen kiosk",
+    "heightM": 1.95
+  },
+  {
+    "id": "ship-shopping-cart",
+    "source": "ship/ship-shopping-cart.png",
+    "assets": [
+      "ship-shopping-cart"
+    ],
+    "prompt": "shopping cart",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-gift-wrap",
+    "source": "ship/ship-gift-wrap.png",
+    "assets": [
+      "ship-gift-wrap"
+    ],
+    "prompt": "gift wrap table",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-perfume-case",
+    "source": "ship/ship-perfume-case.png",
+    "assets": [
+      "ship-perfume-case"
+    ],
+    "prompt": "perfume case",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-souvenir-rack",
+    "source": "ship/ship-souvenir-rack.png",
+    "assets": [
+      "ship-souvenir-rack"
+    ],
+    "prompt": "spinning souvenir rack",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-meal-tray",
+    "source": "ship/ship-meal-tray.png",
+    "assets": [
+      "ship-meal-tray"
+    ],
+    "prompt": "over-bed table",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-curtain-track",
+    "source": "ship/ship-curtain-track.png",
+    "assets": [
+      "ship-curtain-track"
+    ],
+    "prompt": "bed curtain",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-get-well-flowers",
+    "source": "ship/ship-get-well-flowers.png",
+    "assets": [
+      "ship-get-well-flowers"
+    ],
+    "prompt": "vase of flowers",
+    "heightM": 0.8
+  },
+  {
+    "id": "ship-sharps-bin",
+    "source": "ship/ship-sharps-bin.png",
+    "assets": [
+      "ship-sharps-bin"
+    ],
+    "prompt": "small sharps bin",
+    "heightM": 0.55
+  },
+  {
+    "id": "ship-ward-monitor",
+    "source": "ship/ship-ward-monitor.png",
+    "assets": [
+      "ship-ward-monitor"
+    ],
+    "prompt": "monitor on a pole",
+    "heightM": 1.85
+  },
+  {
+    "id": "ship-glass-floor",
+    "source": "ship/ship-glass-floor.png",
+    "assets": [
+      "ship-glass-floor"
+    ],
+    "prompt": "glass floor panel with stars below",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-star-bar",
+    "source": "ship/ship-star-bar.png",
+    "assets": [
+      "ship-star-bar"
+    ],
+    "prompt": "bar with a starry top",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-telescope-coin",
+    "source": "ship/ship-telescope-coin.png",
+    "assets": [
+      "ship-telescope-coin"
+    ],
+    "prompt": "coin viewing telescope",
+    "heightM": 1.8
+  },
+  {
+    "id": "ship-nebula-lamp",
+    "source": "ship/ship-nebula-lamp.png",
+    "assets": [
+      "ship-nebula-lamp"
+    ],
+    "prompt": "nebula glow lamp",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-lounge-table-glass",
+    "source": "ship/ship-lounge-table-glass.png",
+    "assets": [
+      "ship-lounge-table-glass"
+    ],
+    "prompt": "glass side table",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-planet-swing",
+    "source": "ship/ship-planet-swing.png",
+    "assets": [
+      "ship-planet-swing"
+    ],
+    "prompt": "swing seat shaped like a ringed planet",
+    "heightM": 2.7
+  },
+  {
+    "id": "ship-sky-planter",
+    "source": "ship/ship-sky-planter.png",
+    "assets": [
+      "ship-sky-planter"
+    ],
+    "prompt": "floating planter",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-comet-rug",
+    "source": "ship/ship-comet-rug.png",
+    "assets": [
+      "ship-comet-rug"
+    ],
+    "prompt": "rug with a comet tail",
+    "heightM": 0.62
+  },
+  {
+    "id": "ship-flower-arch-white",
+    "source": "ship/ship-flower-arch-white.png",
+    "assets": [
+      "ship-flower-arch-white"
+    ],
+    "prompt": "white flower arch",
+    "heightM": 2.9
+  },
+  {
+    "id": "ship-banquet-table",
+    "source": "ship/ship-banquet-table.png",
+    "assets": [
+      "ship-banquet-table"
+    ],
+    "prompt": "long banquet table",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-tiered-cake",
+    "source": "ship/ship-tiered-cake.png",
+    "assets": [
+      "ship-tiered-cake"
+    ],
+    "prompt": "tiered cake on a stand",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-champagne-tower",
+    "source": "ship/ship-champagne-tower.png",
+    "assets": [
+      "ship-champagne-tower"
+    ],
+    "prompt": "tower of glasses",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-gift-table",
+    "source": "ship/ship-gift-table.png",
+    "assets": [
+      "ship-gift-table"
+    ],
+    "prompt": "table of gifts",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-candle-pillar",
+    "source": "ship/ship-candle-pillar.png",
+    "assets": [
+      "ship-candle-pillar"
+    ],
+    "prompt": "pillar candle stand",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-aisle-runner",
+    "source": "ship/ship-aisle-runner.png",
+    "assets": [
+      "ship-aisle-runner"
+    ],
+    "prompt": "white aisle runner",
+    "heightM": 1.52
+  },
+  {
+    "id": "ship-dance-sign",
+    "source": "ship/ship-dance-sign.png",
+    "assets": [
+      "ship-dance-sign"
+    ],
+    "prompt": "neon love sign",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-string-light-pole",
+    "source": "ship/ship-string-light-pole.png",
+    "assets": [
+      "ship-string-light-pole"
+    ],
+    "prompt": "pole with string lights",
+    "heightM": 2.6
+  },
+  {
+    "id": "ship-fishing-rod-rack",
+    "source": "ship/ship-fishing-rod-rack.png",
+    "assets": [
+      "ship-fishing-rod-rack"
+    ],
+    "prompt": "rack of fishing rods",
+    "heightM": 2
+  },
+  {
+    "id": "ship-bait-cooler",
+    "source": "ship/ship-bait-cooler.png",
+    "assets": [
+      "ship-bait-cooler"
+    ],
+    "prompt": "bait cooler",
+    "heightM": 0.75
+  },
+  {
+    "id": "ship-fish-cleaning",
+    "source": "ship/ship-fish-cleaning.png",
+    "assets": [
+      "ship-fish-cleaning"
+    ],
+    "prompt": "fish cleaning sink",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-dock-post",
+    "source": "ship/ship-dock-post.png",
+    "assets": [
+      "ship-dock-post"
+    ],
+    "prompt": "dock post with rope",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-net-pile",
+    "source": "ship/ship-net-pile.png",
+    "assets": [
+      "ship-net-pile"
+    ],
+    "prompt": "pile of nets",
+    "heightM": 1
+  },
+  {
+    "id": "ship-life-ring",
+    "source": "ship/ship-life-ring.png",
+    "assets": [
+      "ship-life-ring"
+    ],
+    "prompt": "life ring on a stand",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-boat-small",
+    "source": "ship/ship-boat-small.png",
+    "assets": [
+      "ship-boat-small"
+    ],
+    "prompt": "small rowboat",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-fish-barrel",
+    "source": "ship/ship-fish-barrel.png",
+    "assets": [
+      "ship-fish-barrel"
+    ],
+    "prompt": "barrel of fish",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-anchor",
+    "source": "ship/ship-anchor.png",
+    "assets": [
+      "ship-anchor"
+    ],
+    "prompt": "big anchor",
+    "heightM": 1.45
+  },
+  {
+    "id": "ship-puzzle-box",
+    "source": "ship/ship-puzzle-box.png",
+    "assets": [
+      "ship-puzzle-box"
+    ],
+    "prompt": "glowing puzzle box",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-code-lock",
+    "source": "ship/ship-code-lock.png",
+    "assets": [
+      "ship-code-lock"
+    ],
+    "prompt": "door with a keypad",
+    "heightM": 2.4
+  },
+  {
+    "id": "ship-clue-board",
+    "source": "ship/ship-clue-board.png",
+    "assets": [
+      "ship-clue-board"
+    ],
+    "prompt": "board with string and clues",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-secret-shelf",
+    "source": "ship/ship-secret-shelf.png",
+    "assets": [
+      "ship-secret-shelf"
+    ],
+    "prompt": "bookshelf hiding a door",
+    "heightM": 2.25
+  },
+  {
+    "id": "ship-laser-maze",
+    "source": "ship/ship-laser-maze.png",
+    "assets": [
+      "ship-laser-maze"
+    ],
+    "prompt": "laser maze frame",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-hint-bot",
+    "source": "ship/ship-hint-bot.png",
+    "assets": [
+      "ship-hint-bot"
+    ],
+    "prompt": "small hint robot",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-timer-clock",
+    "source": "ship/ship-timer-clock.png",
+    "assets": [
+      "ship-timer-clock"
+    ],
+    "prompt": "red countdown timer",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-mystery-chest",
+    "source": "ship/ship-mystery-chest.png",
+    "assets": [
+      "ship-mystery-chest"
+    ],
+    "prompt": "locked mystery chest",
+    "heightM": 1
+  },
+  {
+    "id": "ship-rune-pillar",
+    "source": "ship/ship-rune-pillar.png",
+    "assets": [
+      "ship-rune-pillar"
+    ],
+    "prompt": "pillar with glowing runes",
+    "heightM": 1.9
+  },
+  {
+    "id": "ship-gear-wall",
+    "source": "ship/ship-gear-wall.png",
+    "assets": [
+      "ship-gear-wall"
+    ],
+    "prompt": "wall of turning gears",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-key-pedestal",
+    "source": "ship/ship-key-pedestal.png",
+    "assets": [
+      "ship-key-pedestal"
+    ],
+    "prompt": "pedestal holding a glowing key",
+    "heightM": 1.35
+  },
+  {
+    "id": "ship-uv-lamp",
+    "source": "ship/ship-uv-lamp.png",
+    "assets": [
+      "ship-uv-lamp"
+    ],
+    "prompt": "UV light lamp",
+    "heightM": 0.65
+  },
+  {
+    "id": "ship-pc-monitor",
+    "source": "ship/ship-pc-monitor.png",
+    "assets": [
+      "ship-pc-monitor"
+    ],
+    "prompt": "slim computer monitor with a cyan screen",
+    "heightM": 0.4
+  },
+  {
+    "id": "ship-pc-keyboard",
+    "source": "ship/ship-pc-keyboard.png",
+    "assets": [
+      "ship-pc-keyboard"
+    ],
+    "prompt": "low keyboard with cyan backlight",
+    "heightM": 0.1
+  },
+  {
+    "id": "ship-laptop",
+    "source": "ship/ship-laptop.png",
+    "assets": [
+      "ship-laptop"
+    ],
+    "prompt": "open silver laptop",
+    "heightM": 0.34
+  },
+  {
+    "id": "ship-holo-pad",
+    "source": "ship/ship-holo-pad.png",
+    "assets": [
+      "ship-holo-pad"
+    ],
+    "prompt": "tablet projecting a small hologram",
+    "heightM": 0.3
+  },
+  {
+    "id": "ship-coffee-mug",
+    "source": "ship/ship-coffee-mug.png",
+    "assets": [
+      "ship-coffee-mug"
+    ],
+    "prompt": "white mug of coffee",
+    "heightM": 0.17
+  },
+  {
+    "id": "ship-pen-cup",
+    "source": "ship/ship-pen-cup.png",
+    "assets": [
+      "ship-pen-cup"
+    ],
+    "prompt": "cup of pens",
+    "heightM": 0.2
+  },
+  {
+    "id": "ship-paper-stack",
+    "source": "ship/ship-paper-stack.png",
+    "assets": [
+      "ship-paper-stack"
+    ],
+    "prompt": "stack of papers",
+    "heightM": 0.19
+  },
+  {
+    "id": "ship-mini-clock",
+    "source": "ship/ship-mini-clock.png",
+    "assets": [
+      "ship-mini-clock"
+    ],
+    "prompt": "small digital clock",
+    "heightM": 0.19
+  },
+  {
+    "id": "ship-tiny-cactus",
+    "source": "ship/ship-tiny-cactus.png",
+    "assets": [
+      "ship-tiny-cactus"
+    ],
+    "prompt": "tiny cactus in a pot",
+    "heightM": 0.26
+  },
+  {
+    "id": "ship-headphones",
+    "source": "ship/ship-headphones.png",
+    "assets": [
+      "ship-headphones"
+    ],
+    "prompt": "headphones on a stand",
+    "heightM": 0.33
+  },
+  {
+    "id": "ship-book-pile",
+    "source": "ship/ship-book-pile.png",
+    "assets": [
+      "ship-book-pile"
+    ],
+    "prompt": "small pile of books",
+    "heightM": 0.31
+  },
+  {
+    "id": "ship-webcam-light",
+    "source": "ship/ship-webcam-light.png",
+    "assets": [
+      "ship-webcam-light"
+    ],
+    "prompt": "small ring light",
+    "heightM": 0.4
+  },
+  {
+    "id": "ship-speaker-mini",
+    "source": "ship/ship-speaker-mini.png",
+    "assets": [
+      "ship-speaker-mini"
+    ],
+    "prompt": "round mini speaker",
+    "heightM": 0.28
+  },
+  {
+    "id": "ship-mini-globe",
+    "source": "ship/ship-mini-globe.png",
+    "assets": [
+      "ship-mini-globe"
+    ],
+    "prompt": "small desk globe",
+    "heightM": 0.38
+  },
+  {
+    "id": "ship-name-plate",
+    "source": "ship/ship-name-plate.png",
+    "assets": [
+      "ship-name-plate"
+    ],
+    "prompt": "desk name plate",
+    "heightM": 0.11
+  },
+  {
+    "id": "ship-inbox-tray",
+    "source": "ship/ship-inbox-tray.png",
+    "assets": [
+      "ship-inbox-tray"
+    ],
+    "prompt": "two-level paper tray",
+    "heightM": 0.28
+  },
+  {
+    "id": "ship-stapler",
+    "source": "ship/ship-stapler.png",
+    "assets": [
+      "ship-stapler"
+    ],
+    "prompt": "red stapler",
+    "heightM": 0.1
+  },
+  {
+    "id": "ship-sticky-pad",
+    "source": "ship/ship-sticky-pad.png",
+    "assets": [
+      "ship-sticky-pad"
+    ],
+    "prompt": "pad of sticky notes",
+    "heightM": 0.09
+  },
+  {
+    "id": "ship-phone-dock",
+    "source": "ship/ship-phone-dock.png",
+    "assets": [
+      "ship-phone-dock"
+    ],
+    "prompt": "phone on a charging dock",
+    "heightM": 0.2
+  },
+  {
+    "id": "ship-mini-robot",
+    "source": "ship/ship-mini-robot.png",
+    "assets": [
+      "ship-mini-robot"
+    ],
+    "prompt": "tiny desk robot toy",
+    "heightM": 0.33
+  },
+  {
+    "id": "ship-water-bottle",
+    "source": "ship/ship-water-bottle.png",
+    "assets": [
+      "ship-water-bottle"
+    ],
+    "prompt": "clear water bottle",
+    "heightM": 0.29
+  },
+  {
+    "id": "ship-mini-fan",
+    "source": "ship/ship-mini-fan.png",
+    "assets": [
+      "ship-mini-fan"
+    ],
+    "prompt": "small desk fan",
+    "heightM": 0.36
+  },
+  {
+    "id": "ship-snow-globe",
+    "source": "ship/ship-snow-globe.png",
+    "assets": [
+      "ship-snow-globe"
+    ],
+    "prompt": "snow globe with a tiny ship",
+    "heightM": 0.21
+  },
+  {
+    "id": "ship-photo-cube",
+    "source": "ship/ship-photo-cube.png",
+    "assets": [
+      "ship-photo-cube"
+    ],
+    "prompt": "small standing photo frame",
+    "heightM": 0.2
+  },
+  {
+    "id": "ship-plate-meal",
+    "source": "ship/ship-plate-meal.png",
+    "assets": [
+      "ship-plate-meal"
+    ],
+    "prompt": "plate with a hot meal",
+    "heightM": 0.21
+  },
+  {
+    "id": "ship-plate-stack",
+    "source": "ship/ship-plate-stack.png",
+    "assets": [
+      "ship-plate-stack"
+    ],
+    "prompt": "stack of plates",
+    "heightM": 0.29
+  },
+  {
+    "id": "ship-drink-glass",
+    "source": "ship/ship-drink-glass.png",
+    "assets": [
+      "ship-drink-glass"
+    ],
+    "prompt": "glass of orange juice",
+    "heightM": 0.19
+  },
+  {
+    "id": "ship-tea-cup",
+    "source": "ship/ship-tea-cup.png",
+    "assets": [
+      "ship-tea-cup"
+    ],
+    "prompt": "tea cup on a saucer",
+    "heightM": 0.14
+  },
+  {
+    "id": "ship-teapot",
+    "source": "ship/ship-teapot.png",
+    "assets": [
+      "ship-teapot"
+    ],
+    "prompt": "round teapot",
+    "heightM": 0.26
+  },
+  {
+    "id": "ship-fruit-bowl",
+    "source": "ship/ship-fruit-bowl.png",
+    "assets": [
+      "ship-fruit-bowl"
+    ],
+    "prompt": "bowl of fruit",
+    "heightM": 0.3
+  },
+  {
+    "id": "ship-bread-basket",
+    "source": "ship/ship-bread-basket.png",
+    "assets": [
+      "ship-bread-basket"
+    ],
+    "prompt": "basket of bread",
+    "heightM": 0.22
+  },
+  {
+    "id": "ship-pizza",
+    "source": "ship/ship-pizza.png",
+    "assets": [
+      "ship-pizza"
+    ],
+    "prompt": "pizza on a tray",
+    "heightM": 0.21
+  },
+  {
+    "id": "ship-burger-plate",
+    "source": "ship/ship-burger-plate.png",
+    "assets": [
+      "ship-burger-plate"
+    ],
+    "prompt": "burger and fries plate",
+    "heightM": 0.24
+  },
+  {
+    "id": "ship-noodle-bowl",
+    "source": "ship/ship-noodle-bowl.png",
+    "assets": [
+      "ship-noodle-bowl"
+    ],
+    "prompt": "bowl of noodles",
+    "heightM": 0.19
+  },
+  {
+    "id": "ship-sushi-platter",
+    "source": "ship/ship-sushi-platter.png",
+    "assets": [
+      "ship-sushi-platter"
+    ],
+    "prompt": "sushi platter",
+    "heightM": 0.15
+  },
+  {
+    "id": "ship-cake-slice",
+    "source": "ship/ship-cake-slice.png",
+    "assets": [
+      "ship-cake-slice"
+    ],
+    "prompt": "slice of cake on a plate",
+    "heightM": 0.17
+  },
+  {
+    "id": "ship-cupcake",
+    "source": "ship/ship-cupcake.png",
+    "assets": [
+      "ship-cupcake"
+    ],
+    "prompt": "cupcake",
+    "heightM": 0.14
+  },
+  {
+    "id": "ship-donut-box",
+    "source": "ship/ship-donut-box.png",
+    "assets": [
+      "ship-donut-box"
+    ],
+    "prompt": "open box of donuts",
+    "heightM": 0.25
+  },
+  {
+    "id": "ship-salt-pepper",
+    "source": "ship/ship-salt-pepper.png",
+    "assets": [
+      "ship-salt-pepper"
+    ],
+    "prompt": "salt and pepper shakers",
+    "heightM": 0.13
+  },
+  {
+    "id": "ship-cutting-board",
+    "source": "ship/ship-cutting-board.png",
+    "assets": [
+      "ship-cutting-board"
+    ],
+    "prompt": "board with chopped vegetables",
+    "heightM": 0.17
+  },
+  {
+    "id": "ship-pot-stew",
+    "source": "ship/ship-pot-stew.png",
+    "assets": [
+      "ship-pot-stew"
+    ],
+    "prompt": "pot of stew",
+    "heightM": 0.35
+  },
+  {
+    "id": "ship-kettle",
+    "source": "ship/ship-kettle.png",
+    "assets": [
+      "ship-kettle"
+    ],
+    "prompt": "electric kettle",
+    "heightM": 0.33
+  },
+  {
+    "id": "ship-toaster",
+    "source": "ship/ship-toaster.png",
+    "assets": [
+      "ship-toaster"
+    ],
+    "prompt": "toaster with toast",
+    "heightM": 0.28
+  },
+  {
+    "id": "ship-blender",
+    "source": "ship/ship-blender.png",
+    "assets": [
+      "ship-blender"
+    ],
+    "prompt": "blender with a smoothie",
+    "heightM": 0.38
+  },
+  {
+    "id": "ship-wine-bottle",
+    "source": "ship/ship-wine-bottle.png",
+    "assets": [
+      "ship-wine-bottle"
+    ],
+    "prompt": "glass bottle",
+    "heightM": 0.34
+  },
+  {
+    "id": "ship-candle-jar",
+    "source": "ship/ship-candle-jar.png",
+    "assets": [
+      "ship-candle-jar"
+    ],
+    "prompt": "candle in a jar",
+    "heightM": 0.16
+  },
+  {
+    "id": "ship-napkin-holder",
+    "source": "ship/ship-napkin-holder.png",
+    "assets": [
+      "ship-napkin-holder"
+    ],
+    "prompt": "napkin holder",
+    "heightM": 0.16
+  },
+  {
+    "id": "ship-flower-vase",
+    "source": "ship/ship-flower-vase.png",
+    "assets": [
+      "ship-flower-vase"
+    ],
+    "prompt": "vase of flowers",
+    "heightM": 0.38
+  },
+  {
+    "id": "ship-ice-cream-cup",
+    "source": "ship/ship-ice-cream-cup.png",
+    "assets": [
+      "ship-ice-cream-cup"
+    ],
+    "prompt": "cup of ice cream",
+    "heightM": 0.2
+  },
+  {
+    "id": "ship-soup-bowl",
+    "source": "ship/ship-soup-bowl.png",
+    "assets": [
+      "ship-soup-bowl"
+    ],
+    "prompt": "bowl of soup",
+    "heightM": 0.17
+  },
+  {
+    "id": "ship-lunch-box",
+    "source": "ship/ship-lunch-box.png",
+    "assets": [
+      "ship-lunch-box"
+    ],
+    "prompt": "bento lunch box",
+    "heightM": 0.19
+  },
+  {
+    "id": "ship-spice-jars",
+    "source": "ship/ship-spice-jars.png",
+    "assets": [
+      "ship-spice-jars"
+    ],
+    "prompt": "row of spice jars",
+    "heightM": 0.17
+  },
+  {
+    "id": "ship-coffee-pot",
+    "source": "ship/ship-coffee-pot.png",
+    "assets": [
+      "ship-coffee-pot"
+    ],
+    "prompt": "coffee pot",
+    "heightM": 0.33
+  },
+  {
+    "id": "ship-cookie-jar",
+    "source": "ship/ship-cookie-jar.png",
+    "assets": [
+      "ship-cookie-jar"
+    ],
+    "prompt": "jar of cookies",
+    "heightM": 0.28
+  },
+  {
+    "id": "ship-violin-stand",
+    "source": "ship/ship-violin-stand.png",
+    "assets": [
+      "ship-violin-stand"
+    ],
+    "prompt": "violin on a stand",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-cello",
+    "source": "ship/ship-cello.png",
+    "assets": [
+      "ship-cello"
+    ],
+    "prompt": "cello on a stand",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-double-bass",
+    "source": "ship/ship-double-bass.png",
+    "assets": [
+      "ship-double-bass"
+    ],
+    "prompt": "double bass",
+    "heightM": 2.15
+  },
+  {
+    "id": "ship-saxophone",
+    "source": "ship/ship-saxophone.png",
+    "assets": [
+      "ship-saxophone"
+    ],
+    "prompt": "gold saxophone on a stand",
+    "heightM": 1.1
+  },
+  {
+    "id": "ship-trumpet-stand",
+    "source": "ship/ship-trumpet-stand.png",
+    "assets": [
+      "ship-trumpet-stand"
+    ],
+    "prompt": "trumpet on a stand",
+    "heightM": 0.85
+  },
+  {
+    "id": "ship-tuba",
+    "source": "ship/ship-tuba.png",
+    "assets": [
+      "ship-tuba"
+    ],
+    "prompt": "big tuba",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-flute-stand",
+    "source": "ship/ship-flute-stand.png",
+    "assets": [
+      "ship-flute-stand"
+    ],
+    "prompt": "silver flute on a stand",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-clarinet",
+    "source": "ship/ship-clarinet.png",
+    "assets": [
+      "ship-clarinet"
+    ],
+    "prompt": "clarinet on a stand",
+    "heightM": 1.05
+  },
+  {
+    "id": "ship-bass-guitar",
+    "source": "ship/ship-bass-guitar.png",
+    "assets": [
+      "ship-bass-guitar"
+    ],
+    "prompt": "blue bass guitar",
+    "heightM": 1.5
+  },
+  {
+    "id": "ship-acoustic-guitar",
+    "source": "ship/ship-acoustic-guitar.png",
+    "assets": [
+      "ship-acoustic-guitar"
+    ],
+    "prompt": "acoustic guitar",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-ukulele",
+    "source": "ship/ship-ukulele.png",
+    "assets": [
+      "ship-ukulele"
+    ],
+    "prompt": "ukulele on a stand",
+    "heightM": 0.85
+  },
+  {
+    "id": "ship-banjo",
+    "source": "ship/ship-banjo.png",
+    "assets": [
+      "ship-banjo"
+    ],
+    "prompt": "banjo",
+    "heightM": 1.15
+  },
+  {
+    "id": "ship-grand-piano",
+    "source": "ship/ship-grand-piano.png",
+    "assets": [
+      "ship-grand-piano"
+    ],
+    "prompt": "black grand piano",
+    "heightM": 2
+  },
+  {
+    "id": "ship-organ",
+    "source": "ship/ship-organ.png",
+    "assets": [
+      "ship-organ"
+    ],
+    "prompt": "organ with pipes",
+    "heightM": 1.75
+  },
+  {
+    "id": "ship-timpani",
+    "source": "ship/ship-timpani.png",
+    "assets": [
+      "ship-timpani"
+    ],
+    "prompt": "copper kettle drum",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-snare-drum",
+    "source": "ship/ship-snare-drum.png",
+    "assets": [
+      "ship-snare-drum"
+    ],
+    "prompt": "snare drum on a stand",
+    "heightM": 0.9
+  },
+  {
+    "id": "ship-bongo",
+    "source": "ship/ship-bongo.png",
+    "assets": [
+      "ship-bongo"
+    ],
+    "prompt": "bongos on a stand",
+    "heightM": 0.85
+  },
+  {
+    "id": "ship-conga",
+    "source": "ship/ship-conga.png",
+    "assets": [
+      "ship-conga"
+    ],
+    "prompt": "pair of congas",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-cymbal-stand",
+    "source": "ship/ship-cymbal-stand.png",
+    "assets": [
+      "ship-cymbal-stand"
+    ],
+    "prompt": "cymbal on a stand",
+    "heightM": 1.65
+  },
+  {
+    "id": "ship-harp-grand",
+    "source": "ship/ship-harp-grand.png",
+    "assets": [
+      "ship-harp-grand"
+    ],
+    "prompt": "golden concert harp",
+    "heightM": 2.1
+  },
+  {
+    "id": "ship-accordion",
+    "source": "ship/ship-accordion.png",
+    "assets": [
+      "ship-accordion"
+    ],
+    "prompt": "accordion on a stand",
+    "heightM": 0.95
+  },
+  {
+    "id": "ship-theremin",
+    "source": "ship/ship-theremin.png",
+    "assets": [
+      "ship-theremin"
+    ],
+    "prompt": "theremin with antennas",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-dj-decks",
+    "source": "ship/ship-dj-decks.png",
+    "assets": [
+      "ship-dj-decks"
+    ],
+    "prompt": "pair of turntables",
+    "heightM": 1.3
+  },
+  {
+    "id": "ship-drum-machine",
+    "source": "ship/ship-drum-machine.png",
+    "assets": [
+      "ship-drum-machine"
+    ],
+    "prompt": "small drum machine with pads",
+    "heightM": 0.21
+  },
+  {
+    "id": "ship-harmonica",
+    "source": "ship/ship-harmonica.png",
+    "assets": [
+      "ship-harmonica"
+    ],
+    "prompt": "harmonica",
+    "heightM": 0.05
+  },
+  {
+    "id": "ship-music-box",
+    "source": "ship/ship-music-box.png",
+    "assets": [
+      "ship-music-box"
+    ],
+    "prompt": "little music box",
+    "heightM": 0.18
+  },
+  {
+    "id": "ship-metronome",
+    "source": "ship/ship-metronome.png",
+    "assets": [
+      "ship-metronome"
+    ],
+    "prompt": "metronome",
+    "heightM": 0.25
+  },
+  {
+    "id": "ship-tambourine",
+    "source": "ship/ship-tambourine.png",
+    "assets": [
+      "ship-tambourine"
+    ],
+    "prompt": "tambourine",
+    "heightM": 0.17
+  },
+  {
+    "id": "ship-pan-drum",
+    "source": "ship/ship-pan-drum.png",
+    "assets": [
+      "ship-pan-drum"
+    ],
+    "prompt": "steel pan drum",
+    "heightM": 1.2
+  },
+  {
+    "id": "ship-light-keytar",
+    "source": "ship/ship-light-keytar.png",
+    "assets": [
+      "ship-light-keytar"
+    ],
+    "prompt": "keytar on a stand",
+    "heightM": 1.25
+  },
+  {
+    "id": "ship-didgeridoo",
+    "source": "ship/ship-didgeridoo.png",
+    "assets": [
+      "ship-didgeridoo"
+    ],
+    "prompt": "long wooden horn",
+    "heightM": 1.55
+  },
+  {
+    "id": "ship-sitar",
+    "source": "ship/ship-sitar.png",
+    "assets": [
+      "ship-sitar"
+    ],
+    "prompt": "sitar",
+    "heightM": 1.4
+  },
+  {
+    "id": "ship-french-horn",
+    "source": "ship/ship-french-horn.png",
+    "assets": [
+      "ship-french-horn"
+    ],
+    "prompt": "french horn",
+    "heightM": 1
+  },
+  {
+    "id": "ship-gong-small",
+    "source": "ship/ship-gong-small.png",
+    "assets": [
+      "ship-gong-small"
+    ],
+    "prompt": "frame of tuned bells",
+    "heightM": 1.4
   }
 ]

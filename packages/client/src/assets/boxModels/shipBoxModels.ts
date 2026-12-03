@@ -7,7 +7,15 @@ export type Box = readonly [x: number, y: number, z: number, w: number, h: numbe
 
 const DARK = "#2b2f36";
 
+/** Builds the boxes for a ship prop, squeezed horizontally so fixed-size details (legs, trims) never overhang tiny tabletop props. */
 export function shipPropBoxes(prop: ShipProp): Box[] {
+  const boxes = kindBoxes(prop);
+  const extent = (axis: 0 | 2, size: 3 | 5) => Math.max(...boxes.map((box) => Math.abs(box[axis]) + box[size] / 2)) * 2;
+  const sx = Math.min(1, prop.widthM / extent(0, 3)), sz = Math.min(1, prop.depthM / extent(2, 5));
+  return sx === 1 && sz === 1 ? boxes : boxes.map(([x, y, z, w, h, d, color]) => [x * sx, y, z * sz, w * sx, h, d * sz, color]);
+}
+
+function kindBoxes(prop: ShipProp): Box[] {
   const { widthM: w, depthM: d, heightM: h } = prop;
   const [main, second, accent] = prop.colors;
   const hw = w / 2, hd = d / 2;

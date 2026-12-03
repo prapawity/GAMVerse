@@ -229,3 +229,9 @@ test("seat collision follows chair and sofa model footprints instead of the 1 m 
   assert.equal(isPositionWalkable({ x: 0.36, z: 0 }, world), false);
   assert.equal(isPositionWalkable({ x: 0.38, z: 0 }, world), true);
 });
+
+test("ship tables hold tabletop items, and small ship items sit on them", () => {
+  const definition = (asset: string) => ROOM_PROP_CATALOG.find((entry) => entry.asset === asset)!;
+  for (const asset of ["ship-galley-island", "ship-workstation", "ship-dining-table"]) assert.equal(definition(asset).supportsPlacement, "tabletop", asset);
+  for (const asset of ["ship-coffee-mug", "ship-plate-meal", "ship-pc-monitor", "ship-holo-pad", "ship-mini-fan"]) assert.equal(definition(asset).placementClass, "small", asset);
+});

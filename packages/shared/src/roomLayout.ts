@@ -804,7 +804,7 @@ const ROOM_PROP_CATALOG_BASE: ReadonlyArray<RoomPropDefinition> = [
 const isShelfProp = (item: RoomPropDefinition) => !item.wallMounted && !item.group?.startsWith("Wall ·") && /shelf|bookcase|bookshelf/i.test(`${item.asset} ${item.label}`);
 const isSeatProp = (item: RoomPropDefinition) => /chair|stool|bench|sofa|couch/i.test(`${item.asset} ${item.label}`);
 export const isRoomPropBed = (asset: string) => asset === "kit:bedbunk" || asset === "kit:beddouble" || asset === "kit:bedsingle";
-const isSurfaceProp = (item: RoomPropDefinition) => /desk|table|counter/i.test(`${item.asset} ${item.label}`);
+const isSurfaceProp = (item: RoomPropDefinition) => item.placementClass === "surface" || /desk|table|counter/i.test(`${item.asset} ${item.label}`);
 const FINISHED_BUILDING_PROP_ASSETS = new Set([
   ..."abcdefghijklmnopqrst".split("").map((suffix) => `kit-city-kit-industrial-building-${suffix}`),
   "external-cozy-home-interiors-cozy-home-interiors-home-connector-cases-1b43f818-starter-scene",

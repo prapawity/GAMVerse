@@ -170,7 +170,7 @@ Props are moving from third-party GLTF models to generated pixel art that serves
 
 ### Spaceship theme
 
-- **Ship props:** `shared/src/shipProps.ts` lists the ship prop set (97 `ship-*` props in cabin, galley, meeting, lobby, washroom, work, garden dome, sports deck and corridor groups) with size, colours and a Codex prompt, and appends it to the catalog. 3D draws hand-authored box models (`client/src/assets/boxModels`: a builder per kind, plus nine individual models for desks, chairs, bed, sofa, table and hover vehicles); 2D draws Codex sprites (one image, or four facings for seats, beds, desks and vehicles). New offices place ship props through `shared/src/shipSubstitutes.ts`, which maps each template asset to a ship prop with the same grid footprint, collision and placement class.
+- **Ship props:** `shared/src/shipProps.ts` lists the ship prop set (97 base `ship-*` props plus expansion rounds in `shipPropsRound*.ts`, 1,185 in total) with size, colours and a Codex prompt, and appends it to the catalog. 3D draws hand-authored box models (`client/src/assets/boxModels`: a builder per kind, plus nine individual models for desks, chairs, bed, sofa, table and hover vehicles); 2D draws Codex sprites (one image, or four facings for seats, beds, desks and vehicles). New offices place ship props through `shared/src/shipSubstitutes.ts`, which maps each template asset to a ship prop with the same grid footprint, collision and placement class.
 
 The campus is a crewed ship in deep space .
 
@@ -195,6 +195,9 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 Plans for multi-phase work are kept here, one short subsection each, and removed once done.
 
 ### Spaceship theme and 2D
+- Room furnishing is paused: new offices start with empty rooms (the furnished option is hidden in Create office)
+  until the 1,000-prop ship set is generated (rounds of 200, `shared/src/shipPropsRound*.ts`); then the room templates
+  are redesigned around it.
 - The sparse layout (team counts outside 5–10, or more than 15 people per team) keeps the old road widths, fixed civic
   coordinates and 20 m meeting rooms; only compact campuses use the ship layout.
 - Props without generated art still render their third-party GLTF models; replace them through the pixel/voxel

@@ -27,23 +27,20 @@ export type ShipProp = {
   editorRole?: RoomPropEditorRole;
 };
 
-const WHITE = "#eef1f4", STEEL = "#8d97a3", DARK = "#3a414c", CYAN = "#6fe3ff", WOOD = "#d9b98a", TEAL = "#4fb3a8", ORANGE = "#f0902f";
-const GREEN = "#5f9e58", BLUE = "#4a7fd0", RED = "#e05a47", GLASS = "#8cc9f0";
-
-type Row = [asset: string, label: string, kind: ShipPropKind, w: number, d: number, h: number, collision: boolean, colors: readonly [string, string, string], prompt: string, directional?: boolean];
-/** Only props whose facing reads clearly in 2D get four Codex-drawn facings; the rest use one sprite (cost: ~20k tokens per facing set). */
-const DIRECTIONAL_KINDS: ReadonlySet<ShipPropKind> = new Set(["chair", "armchair", "sofa", "bench", "bed", "desk", "bleacher", "hover-bike"]);
-const group = (name: string, editorRole: RoomPropEditorRole | undefined, rows: Row[]): ShipProp[] => rows.map(([slug, label, kind, widthM, depthM, heightM, collision, colors, prompt]) => ({
-  asset: `ship-${slug}`, label, group: `Ship · ${name}`, kind, widthM, depthM, heightM, collision, colors, prompt,
-  ...(DIRECTIONAL_KINDS.has(kind) ? { directional: true } : {}), ...(editorRole ? { editorRole } : {}),
-}));
+import { BLUE, CYAN, DARK, GLASS, GREEN, group, ORANGE, RED, STEEL, TEAL, WHITE, WOOD } from "./shipPropRows.js";
+import { SHIP_PROPS_ROUND_1 } from "./shipPropsRound1.js";
+import { SHIP_PROPS_ROUND_2 } from "./shipPropsRound2.js";
+import { SHIP_PROPS_ROUND_3 } from "./shipPropsRound3.js";
+import { SHIP_PROPS_ROUND_4 } from "./shipPropsRound4.js";
+import { SHIP_PROPS_ROUND_5 } from "./shipPropsRound5.js";
+import { SHIP_PROPS_ROUND_6 } from "./shipPropsRound6.js";
 
 export const SHIP_PROPS: readonly ShipProp[] = [
   ...group("Cabin", undefined, [
     ["bed-pod", "Bed pod", "bed", 1.0, 2.0, 0.9, true, [WHITE, BLUE, CYAN], "sleeping pod bed: white shell, blue blanket, soft cyan reading light", true],
     ["nightstand", "Nightstand", "cabinet", 0.5, 0.4, 0.55, true, [WHITE, STEEL, CYAN], "small white nightstand with one drawer and a cyan light strip"],
     ["wardrobe", "Wardrobe", "wardrobe", 1.0, 0.6, 2.0, true, [WHITE, STEEL, CYAN], "tall white wardrobe with two sliding doors and a cyan seam", true],
-    ["desk-compact", "Compact desk", "desk", 1.2, 0.6, 0.75, true, [WOOD, WHITE, DARK], "compact light wood desk on white legs with a slim monitor", true],
+    ["desk-compact", "Compact desk", "desk", 1.2, 0.6, 0.75, true, [WHITE, STEEL, DARK], "compact white composite desk on a steel frame with a cyan edge light and a slim monitor", true],
     ["bookshelf", "Bookshelf", "shelf", 0.9, 0.35, 1.8, true, [WHITE, WOOD, BLUE], "tall white bookshelf with colourful books", true],
     ["floor-lamp", "Floor lamp", "floor-lamp", 0.4, 0.4, 1.6, true, [STEEL, "#fff3c4", DARK], "slim steel floor lamp with a warm glowing shade"],
     ["table-lamp", "Table lamp", "table-lamp", 0.25, 0.25, 0.4, false, [STEEL, "#fff3c4", DARK], "small steel table lamp with a warm glowing shade"],
@@ -52,8 +49,8 @@ export const SHIP_PROPS: readonly ShipProp[] = [
     ["plant-small", "Small plant", "pot-plant", 0.4, 0.4, 0.6, true, [GREEN, WHITE, STEEL], "small leafy plant in a white round pot"],
     ["plant-tall", "Tall plant", "pot-plant", 0.5, 0.5, 1.4, true, ["#4f8e4a", WHITE, STEEL], "tall leafy plant in a white cylinder pot"],
     ["armchair", "Armchair", "armchair", 0.8, 0.8, 0.9, true, [TEAL, "#3f9e94", DARK], "cozy teal armchair with rounded arms", true],
-    ["side-table", "Side table", "round-table", 0.5, 0.5, 0.5, true, [WOOD, WHITE, DARK], "small round light wood side table"],
-    ["dresser", "Dresser", "cabinet", 1.2, 0.5, 0.85, true, [WOOD, WHITE, STEEL], "low light wood dresser with three drawers", true],
+    ["side-table", "Side table", "round-table", 0.5, 0.5, 0.5, true, [WHITE, STEEL, CYAN], "small round white side table on a steel pedestal with a cyan ring"],
+    ["dresser", "Dresser", "cabinet", 1.2, 0.5, 0.85, true, [WHITE, STEEL, CYAN], "low white dresser with three steel-handled drawers and a cyan light strip", true],
     ["mirror-stand", "Standing mirror", "frame", 0.6, 0.3, 1.7, true, [WHITE, GLASS, STEEL], "tall standing mirror in a white frame", true],
     ["desk-chair", "Desk chair", "chair", 0.55, 0.55, 0.95, true, [ORANGE, DARK, STEEL], "orange swivel desk chair on a five-star base", true],
   ]),
@@ -69,7 +66,7 @@ export const SHIP_PROPS: readonly ShipProp[] = [
     ["dining-table", "Dining table", "table", 1.4, 0.9, 0.75, true, [WHITE, STEEL, WOOD], "white dining table on steel legs"],
     ["dining-chair", "Dining chair", "chair", 0.45, 0.5, 0.9, true, [WHITE, TEAL, STEEL], "white dining chair with a teal seat", true],
     ["bar-stool", "Bar stool", "stool", 0.4, 0.4, 0.75, true, [STEEL, TEAL, DARK], "steel bar stool with a round teal seat"],
-    ["bar-counter", "Bar counter", "cabinet", 2.0, 0.6, 1.05, true, [WHITE, WOOD, CYAN], "tall white bar counter with a wood top and cyan strip", true],
+    ["bar-counter", "Bar counter", "cabinet", 2.0, 0.6, 1.05, true, [WHITE, STEEL, CYAN], "tall white bar counter with a steel top and a cyan light strip", true],
     ["vending-machine", "Vending machine", "appliance", 0.9, 0.8, 1.9, true, [BLUE, GLASS, CYAN], "blue snack vending machine with a glass front", true],
     ["trash-sorter", "Recycling sorter", "cabinet", 0.9, 0.45, 0.9, true, [STEEL, GREEN, BLUE], "steel recycling sorter with green and blue lids", true],
   ]),
@@ -82,7 +79,7 @@ export const SHIP_PROPS: readonly ShipProp[] = [
     ["podium", "Podium", "podium", 0.7, 0.5, 1.15, true, [WHITE, STEEL, CYAN], "white speaker podium with a cyan stripe", true],
     ["lounge-sofa", "Lounge sofa", "sofa", 2.1, 0.9, 0.85, true, [TEAL, "#3f9e94", DARK], "three-seat teal sofa with low back", true],
     ["lounge-chair", "Lounge chair", "armchair", 0.8, 0.8, 0.8, true, [WHITE, TEAL, STEEL], "white lounge chair with a teal cushion", true],
-    ["coffee-table", "Coffee table", "table", 1.0, 0.6, 0.45, true, [WOOD, WHITE, STEEL], "low light wood coffee table"],
+    ["coffee-table", "Coffee table", "table", 1.0, 0.6, 0.45, true, [WHITE, STEEL, CYAN], "low white composite coffee table on a steel frame with a cyan underglow"],
     ["planter-box", "Planter box", "planter", 1.2, 0.4, 0.7, true, [WHITE, GREEN, CYAN], "long white planter box with green leaves", true],
     ["locker", "Storage locker", "locker", 0.9, 0.5, 1.9, true, [STEEL, DARK, CYAN], "steel storage lockers with cyan handles", true],
   ]),
@@ -115,7 +112,7 @@ export const SHIP_PROPS: readonly ShipProp[] = [
     ["server-rack", "Server rack", "rack", 0.7, 0.9, 2.0, true, [DARK, STEEL, CYAN], "dark server rack with blinking cyan lights", true],
     ["printer", "Printer", "appliance", 0.6, 0.5, 0.45, true, [WHITE, DARK, CYAN], "white office printer", true],
     ["filing-cabinet", "Filing cabinet", "cabinet", 0.5, 0.6, 1.3, true, [STEEL, DARK, CYAN], "steel filing cabinet with four drawers", true],
-    ["standing-desk", "Standing desk", "desk", 1.4, 0.7, 1.1, true, [WOOD, DARK, "#3b6fb5"], "tall standing desk with a laptop", true],
+    ["standing-desk", "Standing desk", "desk", 1.4, 0.7, 1.1, true, [WHITE, DARK, "#3b6fb5"], "tall white composite standing desk on a steel column with a laptop and a cyan edge light", true],
     ["control-console", "Control console", "console", 1.6, 0.8, 1.1, true, [DARK, STEEL, CYAN], "curved ship control console with glowing cyan buttons", true],
     ["terminal", "Terminal", "kiosk", 0.5, 0.5, 1.3, true, [STEEL, "#3b6fb5", CYAN], "steel terminal post with a blue screen", true],
     ["supply-cart", "Supply cart", "rack", 0.8, 0.5, 0.9, true, [STEEL, ORANGE, DARK], "steel supply cart with orange bins", true],
@@ -126,7 +123,7 @@ export const SHIP_PROPS: readonly ShipProp[] = [
     ["hydro-shrub", "Hydroponic shrub", "pot-plant", 0.9, 0.9, 1.0, true, [GREEN, STEEL, CYAN], "round shrub in a low steel pod with a cyan rim"],
     ["flower-tray", "Flower tray", "planter", 1.2, 1.2, 0.4, true, ["#e97379", STEEL, "#f4c95d"], "round hydroponic tray of colourful flowers"],
     ["planter-long", "Long planter", "planter", 2.0, 0.6, 0.7, true, [STEEL, GREEN, CYAN], "long steel hydroponic planter with leafy greens", true],
-    ["garden-bench", "Garden bench", "bench", 1.6, 0.5, 0.5, true, [WOOD, STEEL, DARK], "wood slat bench on steel legs", true],
+    ["garden-bench", "Garden bench", "bench", 1.6, 0.5, 0.5, true, [STEEL, WHITE, CYAN], "steel bench with white composite slats and a cyan glow underneath", true],
     ["water-tank", "Water tank", "tank", 1.2, 1.2, 1.6, true, [STEEL, GLASS, CYAN], "round steel water tank with a clear window"],
     ["garden-lamp", "Garden lamp", "floor-lamp", 0.3, 0.3, 1.2, true, [STEEL, CYAN, DARK], "short steel garden lamp with a cyan globe"],
     ["stepping-plate", "Stepping plate", "rug", 0.8, 0.8, 0.03, false, ["#c3cad2", STEEL, CYAN], "square steel stepping plate with cyan corners"],
@@ -154,10 +151,19 @@ export const SHIP_PROPS: readonly ShipProp[] = [
     ["maintenance-bot", "Maintenance bot", "bot", 0.6, 0.6, 0.8, true, [WHITE, DARK, CYAN], "small round white maintenance robot with a cyan eye", true],
     ["hover-bike", "Hover bike", "hover-bike", 0.8, 2.0, 1.0, true, [RED, DARK, CYAN], "red hover bike with a cyan glow underneath", true],
   ]),
+  ...SHIP_PROPS_ROUND_1,
+  ...SHIP_PROPS_ROUND_2,
+  ...SHIP_PROPS_ROUND_3,
+  ...SHIP_PROPS_ROUND_4,
+  ...SHIP_PROPS_ROUND_5,
+  ...SHIP_PROPS_ROUND_6,
 ];
 
 /** Catalog entries for the ship props, appended to ROOM_PROP_CATALOG. */
+/** Ship tables, desks and counters hold tabletop items, whatever their label says. */
+const SURFACE_KINDS: ReadonlySet<ShipPropKind> = new Set(["table", "round-table", "desk"]);
+
 export const SHIP_PROP_CATALOG: RoomPropDefinition[] = SHIP_PROPS.map((prop) => ({
   asset: prop.asset, label: prop.label, group: prop.group, width: prop.widthM, depth: prop.depthM, height: prop.heightM,
-  collision: prop.collision, ...(prop.editorRole ? { editorRole: prop.editorRole } : {}),
+  collision: prop.collision, ...(SURFACE_KINDS.has(prop.kind) ? { placementClass: "surface" as const } : {}), ...(prop.editorRole ? { editorRole: prop.editorRole } : {}),
 }));

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isPositionWalkable, WORLD, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
-import { autoMoveLandingPoint } from "./autoTeleport.js";
+import { autoMoveLandingPoint, autoMoveTeleportLanding } from "./autoTeleport.js";
 
 const TEST_WORLD_SIZE_M = 20;
 const BLOCKING_OBSTACLE = { x: 0, z: 0, width: 2, depth: 2 };
@@ -43,4 +43,21 @@ test("teleport reports no landing point when the entire map is blocked", () => {
   const smallWorld = world({ width: 4, depth: 4 });
   const fullyBlocked = { x: 0, z: 0, width: 8, depth: 8 };
   assert.equal(autoMoveLandingPoint({ x: 0, z: 0 }, { ...smallWorld, obstacles: [fullyBlocked] }), null);
+});
+
+test("double-click auto-move lands on the nearest legal spot, never routes", () => {
+  const map = world({ obstacles: [BLOCKING_OBSTACLE] });
+  const start = { x: -8, z: -8 };
+  const landing = autoMoveTeleportLanding({ x: 0, z: 0 }, start, [], map, () => true)!;
+  assert.ok(landing, "a click on furniture still lands beside it");
+  assert.ok(isPositionWalkable(landing, map));
+  assert.ok(Math.hypot(landing.x, landing.z) <= 2, "lands next to the clicked spot");
+  assert.deepEqual(autoMoveTeleportLanding({ x: 5, z: 5 }, start, [], map, () => true), { x: 5, z: 5 }, "an open click lands exactly");
+});
+
+test("auto-move refuses clicks off the map and rooms the player may not enter", () => {
+  const map = world();
+  assert.equal(autoMoveTeleportLanding({ x: 50, z: 0 }, { x: 0, z: 0 }, [], map, () => true), null);
+  assert.equal(autoMoveTeleportLanding({ x: 1, z: 1 }, { x: -8, z: -8 }, [PRIVATE_ZONE], map, () => false), null, "locked room");
+  assert.ok(autoMoveTeleportLanding({ x: 1, z: 1 }, { x: 0.5, z: 0.5 }, [PRIVATE_ZONE], map, () => false), "already inside the same room");
 });

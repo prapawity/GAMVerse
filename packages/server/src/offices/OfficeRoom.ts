@@ -35,7 +35,7 @@ import { autoMoveDriveSpeed } from "./autoMoveTiming.js";
 import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import { autoMoveTravelMode, findAutoRoute } from "./routeNavigation.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
-import { autoMoveLandingPoint } from "./autoTeleport.js";
+import { autoMoveLandingPoint, autoMoveTeleportLanding } from "./autoTeleport.js";
 import { isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
@@ -167,7 +167,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private seatApproachWorldsBySessionId = new Map<string, SeatApproachWorld>();
   private autoRoutes = new Map<string, AutoRoute>();
   private routeWorkLimiter = new RouteWorkLimiter();
-  private pendingAutoMovesBySessionId = new Map<string, { client: Client; payload: unknown; timer: ReturnType<typeof setTimeout> }>();
   private ghostModeBySessionId = new Map<string, boolean>();
   private ghostHintAtBySessionId = new Map<string, number>();
   private pendingSitsBySessionId = new Map<string, PendingSit>();
@@ -479,7 +478,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       start: (sessionId, player, zone) => this.startDeskRoute(sessionId, player, zone),
     });
     registerDeskMessages(this, this.deskTravel);
-    this.onMessage("auto-move", this.handleAutoMove.bind(this));
+    this.onMessage("auto-move", (client, payload) => this.handleAutoMove(client, payload));
     this.onMessage("ghost-mode", (client: Client, payload: unknown) => {
       this.deskTravel?.invalidate(client.sessionId);
       const player = this.state.players.get(client.sessionId);
@@ -522,7 +521,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     });
     this.onMessage("auto-move-to-player", this.handleAutoMoveToPlayer.bind(this));
     this.onMessage("auto-move-cancel", (client: Client) => {
-      this.clearPendingAutoMove(client.sessionId);
       const pendingDesk = this.deskTravel?.invalidate(client.sessionId);
       const pendingRoute = this.pendingRouteSearchBySessionId.has(client.sessionId);
       this.pendingRouteSearchBySessionId.delete(client.sessionId);
@@ -895,7 +893,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.pendingSeatSearchBySessionId.delete(sessionId);
     this.seatSearchRetryAtBySessionId.delete(sessionId);
     this.seatSearchRetryCountBySessionId.delete(sessionId);
-    this.clearPendingAutoMove(sessionId);
     this.routeWorkLimiter.forget(sessionId);
     this.conversationActions?.removeSession(sessionId);
     this.privacy?.removeSession(sessionId,false);
@@ -935,8 +932,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     OfficeRoom.routeSearchPool?.removeSnapshot(this.roomId);
     for (const sessionId of this.routeIntentRevisionBySessionId.keys()) this.invalidateRouteIntent(sessionId);
     this.routeIntentRevisionBySessionId.clear();
-    for (const pending of this.pendingAutoMovesBySessionId.values()) clearTimeout(pending.timer);
-    this.pendingAutoMovesBySessionId.clear();
     void this.privacy?.dispose();
     this.conversationActions?.dispose();
     this.deskTravel?.invalidateAll();
@@ -1683,139 +1678,25 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     client.send("auto-move-status", { status: "arrived", teleported: true });
   }
 
-  private clearPendingAutoMove(sessionId: string) {
-    const pending = this.pendingAutoMovesBySessionId.get(sessionId);
-    if (!pending) return;
-    clearTimeout(pending.timer);
-    this.pendingAutoMovesBySessionId.delete(sessionId);
-  }
-
-  private queueAutoMove(client: Client, payload: unknown) {
-    const sessionId = client.sessionId;
-    this.clearPendingAutoMove(sessionId);
-    const pending = { client, payload, timer: undefined as unknown as ReturnType<typeof setTimeout> };
-    pending.timer = setTimeout(() => {
-      if (this.pendingAutoMovesBySessionId.get(sessionId) !== pending) return;
-      this.pendingAutoMovesBySessionId.delete(sessionId);
-      if (this.clients.some((connected) => connected.sessionId === sessionId)) this.handleAutoMove(client, payload);
-    }, this.routeWorkLimiter.delayMs(sessionId) + 1);
-    this.pendingAutoMovesBySessionId.set(sessionId, pending);
-  }
-
+  /** Double-click auto-move: always a teleport to the nearest legal spot (see autoMoveTeleportLanding). */
   private handleAutoMove(client: Client, payload: unknown) {
-    this.deskTravel?.invalidate(client.sessionId);
-    const player = this.state.players.get(client.sessionId);
+    const sessionId = client.sessionId;
+    this.deskTravel?.invalidate(sessionId);
+    const player = this.state.players.get(sessionId);
     if (!player || !isValidAutoMoveInput(payload)) {
       client.send("auto-move-status", { status: "unreachable" });
       return;
     }
-    const { x, z } = payload;
-    if (Math.abs(x) > this.world.width / 2 || Math.abs(z) > this.world.depth / 2) {
+    this.navigationIntent(sessionId);
+    this.stopFollowing(sessionId);
+    const world = this.movementAccessWorld(sessionId, this.worldForVehicle(player));
+    const landing = autoMoveTeleportLanding({ x: payload.x, z: payload.z }, player, this.mapLayout.zones, world,
+      (zoneId) => this.canEnterMediaZone(sessionId, zoneId));
+    if (!landing) {
       client.send("auto-move-status", { status: "unreachable" });
       return;
     }
-    if (!this.routeWorkLimiter.admit(client.sessionId)) {
-      this.queueAutoMove(client, payload);
-      return;
-    }
-    this.clearPendingAutoMove(client.sessionId);
-    this.navigationIntent(client.sessionId);
-    this.stopFollowing(client.sessionId);
-    this.autoRoutes.delete(client.sessionId);
-    player.sittingPropId = "";
-    player.dancing = false;
-    this.pendingSitsBySessionId.delete(client.sessionId);
-    const previousVehicle = player.vehicleId;
-    const previousVehicleMode = player.vehicleMode;
-    const previousVehiclePropId = player.vehiclePropId;
-    const start = { x: player.x, z: player.z };
-    const intentRevision = this.routeIntentRevisionBySessionId.get(client.sessionId);
-    const geometryRevision = this.navigationGeometryRevision;
-    const accessSignature = this.routeAccessSignature(client.sessionId);
-    const destination = { x, z };
-    const destinationZone = this.mapLayout.zones
-      .filter((zone) => Math.abs(x - zone.x) <= zone.width / 2 && Math.abs(z - zone.z) <= zone.depth / 2)
-      .sort((a, b) => a.width * a.depth - b.width * b.depth)[0];
-    const sourceZone = this.mapLayout.zones
-      .filter((zone) => Math.abs(start.x - zone.x) <= zone.width / 2 && Math.abs(start.z - zone.z) <= zone.depth / 2)
-      .sort((a, b) => a.width * a.depth - b.width * b.depth)[0];
-    if (autoMoveTravelMode(Math.hypot(destination.x - start.x, destination.z - start.z)) === "teleport") {
-      const lockedDestination = Boolean(destinationZone && !this.canEnterMediaZone(client.sessionId, destinationZone.id) && sourceZone?.id !== destinationZone.id);
-      const landing = lockedDestination
-        ? null
-        : autoMoveLandingPoint(destination, this.movementAccessWorld(client.sessionId, this.worldForVehicle(player)), destinationZone ?? undefined);
-      if (landing) {
-        this.completeAutoMoveTeleport(client, player, landing);
-        return;
-      }
-      client.send("auto-move-status", { status: "unreachable" });
-      return;
-    }
-    const lockedDestination = Boolean(destinationZone && !this.canEnterMediaZone(client.sessionId, destinationZone.id) && sourceZone?.id !== destinationZone.id);
-    if (lockedDestination) {
-      client.send("auto-move-status", { status: "unreachable" });
-      return;
-    }
-    // Auto-move vehicles are temporary. Interactively driven vehicles retain
-    // their manual state and prop binding when an auto route is requested.
-    // 2D map clicks request an on-foot route; 3D campus auto-move and explicit
-    // workspace travel may request a vehicle. Older clients omit the flag and
-    // keep the historical vehicle behavior.
-    const randomVehicle = payload.randomVehicle !== false;
-    const candidateVehicleId = previousVehicle || (randomVehicle ? KENNEY_VEHICLE_IDS[Math.floor(Math.random() * KENNEY_VEHICLE_IDS.length)]! : "");
-    const vehicleRoute = Boolean(previousVehicle || randomVehicle);
-    const routeWorld = vehicleRoute
-      ? { ...(previousVehicle ? this.worldForVehicle(player) : this.world), playerRadius: Math.max(this.world.playerRadius, AUTO_MOVE_VEHICLE_COLLISION_RADIUS_M) }
-      : this.world;
-    if (!previousVehicle && !isPositionWalkable(start, routeWorld)) {
-      client.send("auto-move-status", { status: "unreachable" });
-      return;
-    }
-    // Search the same access-constrained geometry that the movement tick will
-    // enforce, so a route cannot be planned through a locked room.
-    const navigationWorld = this.movementAccessWorld(client.sessionId, routeWorld);
-    this.movementInputs.set(client.sessionId, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
-    this.pendingRouteSearchBySessionId.set(client.sessionId, intentRevision ?? -1);
-    void this.searchRoute(start, destination, client.sessionId, navigationWorld).then((points) => {
-      if (this.pendingRouteSearchBySessionId.get(client.sessionId) === intentRevision) this.pendingRouteSearchBySessionId.delete(client.sessionId);
-      const intentStillCurrent = this.routeIntentRevisionBySessionId.get(client.sessionId) === intentRevision;
-      if (!points) {
-        if (intentStillCurrent && this.clients.includes(client)) client.send("auto-move-status", { status: "unreachable" });
-        return;
-      }
-      if (!this.clients.includes(client) || this.state.players.get(client.sessionId) !== player ||
-          !intentStillCurrent || this.navigationGeometryRevision !== geometryRevision ||
-          !this.routeSessionIsActive(client.sessionId, player) || this.routeAccessSignature(client.sessionId) !== accessSignature ||
-          Math.hypot(player.x - start.x, player.z - start.z) > 0.75) return;
-      const currentZone = this.mapLayout.zones
-        .filter((zone) => Math.abs(x - zone.x) <= zone.width / 2 && Math.abs(z - zone.z) <= zone.depth / 2)
-        .sort((a, b) => a.width * a.depth - b.width * b.depth)[0];
-      if (currentZone && !this.canEnterMediaZone(client.sessionId, currentZone.id) && sourceZone?.id !== currentZone.id) {
-        client.send("auto-move-status", { status: "unreachable" });
-        return;
-      }
-      const currentBaseWorld = previousVehicle ? this.worldForVehicle(player) : this.world;
-      const currentWorld = this.movementAccessWorld(client.sessionId, vehicleRoute
-        ? { ...currentBaseWorld, playerRadius: Math.max(this.world.playerRadius, AUTO_MOVE_VEHICLE_COLLISION_RADIUS_M) }
-        : currentBaseWorld);
-      if (!routeIsWalkable(start, points, currentWorld) || !isPositionWalkable(destination, currentWorld)) {
-        client.send("auto-move-status", { status: "unreachable" });
-        return;
-      }
-      if (!previousVehicle && randomVehicle) {
-        player.vehicleId = candidateVehicleId;
-        player.vehicleMode = "auto";
-        player.vehiclePropId = "";
-      }
-      const routeSpeed = this.world.movementSpeed * (vehicleRoute ? 5 : 1);
-      this.autoRoutes.set(client.sessionId, { points, index: 0, stalledTicks: 0, driveSpeedMps: autoMoveDriveSpeed(start, points, routeSpeed), destination });
-      this.pendingSitsBySessionId.delete(client.sessionId);
-      if (!previousVehicle && player.vehicleId) {
-        const username = this.usernamesBySessionId.get(client.sessionId);
-        if (username) void recordOfficeActivity(this.officeId, username, "vehicle.enter", player.vehicleId);
-      }
-      client.send("auto-move-status", { status: "started", randomVehicle: Boolean(player.vehicleId), vehicleId: player.vehicleId });
-    });
+    this.completeAutoMoveTeleport(client, player, landing);
   }
 
   private handleAutoMoveToPlayer(client: Client, payload: unknown) {

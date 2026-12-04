@@ -117,7 +117,8 @@ export const boxModelBoxes = (asset: string): readonly Box[] | undefined => {
 /** The hand-authored model id for a catalog asset, if it has one. */
 export const boxModelFor = (asset: string): string | undefined => MODEL_OF_ASSET.get(asset);
 
-function boxModelGeometry(id: string): THREE.BufferGeometry {
+/** Shared merged geometry of a box model (cached; never dispose it). */
+export function boxModelGeometry(id: string): THREE.BufferGeometry {
   let geometry = geometries.get(id);
   if (geometry) return geometry;
   const color = new THREE.Color();
@@ -137,10 +138,15 @@ function boxModelGeometry(id: string): THREE.BufferGeometry {
   return geometry;
 }
 
+/** The one vertex-coloured material every box model shares (never dispose it). */
+export function boxModelMaterial(): THREE.MeshStandardMaterial {
+  material ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true });
+  return material;
+}
+
 /** One mesh at real size standing on y = 0; geometry and material are shared, so callers must not dispose them. */
 export function createBoxModelObject(id: string): THREE.Group {
-  material ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true });
-  const mesh = new THREE.Mesh(boxModelGeometry(id), material);
+  const mesh = new THREE.Mesh(boxModelGeometry(id), boxModelMaterial());
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.userData.sharedRoomPropGeometry = true;

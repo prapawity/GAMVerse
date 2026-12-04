@@ -44,6 +44,7 @@ export class OfficeMapSceneLayers {
       root.position.y += offset.y;
       root.position.z += offset.z;
       if (!root.matrixAutoUpdate) root.updateMatrix();
+      (root.userData.syncInstance as (() => void) | undefined)?.();
     }
     this.pickTargets.invalidate();
     this.collisionOverlays.invalidate();

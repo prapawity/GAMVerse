@@ -34,7 +34,14 @@ export class ClientRuntimeMetrics {
     }
   }
   resetFrameSequence() { this.previousFrameAtMs = undefined; }
-  recordRender(durationMs: number) { this.renders.add(durationMs); }
+  private latestDrawCalls = 0;
+  private latestTriangles = 0;
+  /** Submission time plus the renderer's draw calls and triangles for the frame (renderer.info.render, shadows included). */
+  recordRender(durationMs: number, drawCalls = 0, triangles = 0) {
+    this.renders.add(durationMs);
+    this.latestDrawCalls = drawCalls;
+    this.latestTriangles = triangles;
+  }
   recordStateApply(durationMs: number, playerCount: number) {
     this.stateApplyCount += 1;
     this.latestSnapshotPlayers = playerCount;
@@ -49,6 +56,8 @@ export class ClientRuntimeMetrics {
       stateApplyCount: this.stateApplyCount,
       stateApplyDurationMs: this.stateApplies.snapshot(),
       latestSnapshotPlayers: this.latestSnapshotPlayers,
+      drawCalls: this.latestDrawCalls,
+      triangles: this.latestTriangles,
     };
   }
 }

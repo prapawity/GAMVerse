@@ -1,5 +1,5 @@
 import { StaticSceneGroup } from "./staticSceneGroup";
-import { renderQualitySettings } from "./renderQuality";
+import { renderQualitySettings, SHADOW_REFRESH_INTERVAL_MS } from "./renderQuality";
 import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
 import { defaultWallFinish, isRoomPropBed, snapPropCenterToGrid, zoneAtWithExitMargin } from "@gammyverse/shared";
@@ -8,6 +8,11 @@ import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, J
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import { roomWallHasWindow } from "./roomWindows";
+import { mergeWallGroups } from "./wallMerge";
+import { createDoorLeafMesh } from "./doorLeafMesh";
+import { createZoneOutlineBatch, type ZoneOutline } from "./zoneOutlineBatch";
+import { sceneDrawBreakdown } from "./sceneDrawBreakdown";
+import { BoxModelInstances } from "./props/boxModelInstances";
 import { doorRoom, doorShouldOpen, roomOccupied } from "./doorOccupancy";
 import { createRenderActivityController } from "./renderActivity/renderActivityController";
 import { shouldSkipFrame } from "./renderActivity/renderActivityPolicy";
@@ -1040,6 +1045,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
 
     const cameraOcclusion = new CameraOcclusion();
     const scene = new THREE.Scene();
+    (window as Window & { __gammyverseSceneBreakdown?: () => Record<string, number> }).__gammyverseSceneBreakdown = () => sceneDrawBreakdown(scene);
     cacheLocalMatrix(scene);
     scene.background = spaceBackgroundTexture();
     scene.fog = null;
@@ -1352,8 +1358,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     scene.add(new THREE.HemisphereLight(0xe9f5ff, 0x8b7964, 2.1));
     const sunlight = new THREE.DirectionalLight(0xfff4df, 2.4);
     sunlight.position.set(-7, 14, 8);
-    sunlight.castShadow = true;
-    sunlight.shadow.mapSize.set(1024, 1024);
+    // The campus sun below casts every shadow; a second caster only re-rendered the scene into another map each frame.
+    sunlight.castShadow = false;
     scene.add(sunlight);
 
     let disposed = false;
@@ -1640,6 +1646,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     floorTemplatePromise.catch((error) => console.warn("Could not load the Kenney floor tile; keeping the procedural floor.", error));
 
     const furniturePieces: THREE.Object3D[] = [];
+    const boxModelInstances = new BoxModelInstances(campusMapProps);
+    const zoneBorderOutlines: ZoneOutline[] = [];
     const renderedPropScales = new Map<string, number>();
 
     const grid = new THREE.GridHelper(WORLD.width, 24, "#c7d2c9", "#d5ddd3");
@@ -1744,10 +1752,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         zoneSelection.add(zoneSelectionFill, zoneSelectionOutline);
         campusMapProps.add(zoneSelection);
         mapZoneSelectionHighlights.set(zone.id, zoneSelection);
-        const zoneBorder = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(zone.width, 0.02, zone.depth)), new THREE.LineBasicMaterial({ color: zone.color }));
-        zoneBorder.position.set(zone.x + mapWorld.width / 2, 0.03, zone.z + mapWorld.depth / 2);
-        zoneBorder.userData.officeMapZoneId = zone.id;
-        campusMapProps.add(zoneBorder);
+        // Every zone border joins one line batch (drawn once, below).
+        zoneBorderOutlines.push({ x: zone.x + mapWorld.width / 2, z: zone.z + mapWorld.depth / 2, width: zone.width, depth: zone.depth, color: zone.color });
         const zoneLabelText = zone.kind === "private"
           ? zone.ownerUsername ? `${zone.ownerUsername}'s desk` : "Available desk"
           : abbreviateRoomName(zone.name);
@@ -1783,6 +1789,17 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           deskClaimButtons.push({ zoneId: zone.id, zoneName: zoneLabelText, zoneWidth: zone.width, zoneDepth: zone.depth, zoneLabel, anchor: zoneLabel.position, button });
         }
       }
+      if (zoneBorderOutlines.length) campusMapProps.add(createZoneOutlineBatch(zoneBorderOutlines, 0.03));
+      const roomWallPieces = new Map<string, THREE.Object3D[]>();
+      // Door frames are static: they join their room's merged walls; frames of doors outside any room stand alone.
+      const doorFrameMaterial = new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.domeFrame, roughness: 0.4, metalness: 0.3 });
+      const addDoorFrame = (piece: THREE.Mesh, zoneId: string | undefined) => {
+        piece.userData.sharedRoomPropMaterials = true;
+        const pieces = zoneId ? roomWallPieces.get(zoneId) : undefined;
+        if (pieces) pieces.push(piece);
+        else if (zoneId) roomWallPieces.set(zoneId, [piece]);
+        else { campusMapProps.add(piece); cameraOcclusion.register(piece); }
+      };
       for (const wall of roomLayout.walls) {
         const segments = roomWallSolidSegments(wall, roomLayout.doors);
         const owningZone = roomLayout.zones.find((zone) => wall.id.startsWith(`${zone.id}-wall-`));
@@ -1835,8 +1852,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             mesh.position.set(centerX, 0, centerZ);
             mesh.userData.officeMapWallId = wall.id;
             mesh.traverse((child) => { child.userData.officeMapWallId = wall.id; });
-            campusMapProps.add(mesh);
-            cameraOcclusion.register(mesh);
+            if (owningZone) {
+              const pieces = roomWallPieces.get(owningZone.id);
+              if (pieces) pieces.push(mesh); else roomWallPieces.set(owningZone.id, [mesh]);
+            } else {
+              campusMapProps.add(mesh);
+              cameraOcclusion.register(mesh);
+            }
           }
         }
       }
@@ -1863,46 +1885,11 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           hinge.position.set(hingeX, 0, hingeZ);
           hinge.userData.officeMapDoorId = door.id;
           const panelWidth = Math.max(0.25, leafWidth - 0.025);
-          const panel = new THREE.Mesh(
-            wall.axis === "horizontal"
-              ? new THREE.BoxGeometry(panelWidth, panelHeight, hingeThickness)
-              : new THREE.BoxGeometry(hingeThickness, panelHeight, panelWidth),
-            new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.doorPanel, roughness: 0.45, metalness: 0.4 }),
-          );
           const along = side < 0 ? 1 : -1;
-          panel.position.set(
-            wall.axis === "horizontal" ? along * leafWidth / 2 : inward * (wall.thickness / 2 + hingeThickness / 2),
-            panelHeight / 2,
-            wall.axis === "vertical" ? along * leafWidth / 2 : inward * (wall.thickness / 2 + hingeThickness / 2),
-          );
-          panel.castShadow = true;
-          panel.receiveShadow = true;
-          panel.userData.officeMapDoorId = door.id;
-          hinge.add(panel);
-          // A shallow inset gives the slab a recognizable front face while it swings.
-          const inset = new THREE.Mesh(
-            wall.axis === "horizontal"
-              ? new THREE.BoxGeometry(Math.max(0.08, panelWidth - 0.18), Math.max(0.12, panelHeight - 0.28), 0.018)
-              : new THREE.BoxGeometry(0.018, Math.max(0.12, panelHeight - 0.28), Math.max(0.08, panelWidth - 0.18)),
-            new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.doorInset, roughness: 0.4, metalness: 0.45 }),
-          );
-          inset.position.copy(panel.position);
-          inset.position.y += 0.01;
-          inset.position.z += wall.axis === "horizontal" ? inward * (hingeThickness / 2 + 0.009) : 0;
-          inset.position.x += wall.axis === "vertical" ? inward * (hingeThickness / 2 + 0.009) : 0;
-          inset.castShadow = true;
-          hinge.add(inset);
-          const handle = new THREE.Mesh(
-            new THREE.SphereGeometry(0.045, 8, 6),
-            new THREE.MeshBasicMaterial({ color: SHIP_PALETTE.guideLight }),
-          );
-          handle.position.copy(panel.position);
-          handle.position.y = panelHeight * 0.48;
-          if (wall.axis === "horizontal") handle.position.x += along * (leafWidth / 2 - 0.16);
-          else handle.position.z += along * (leafWidth / 2 - 0.16);
-          handle.position.z += wall.axis === "horizontal" ? inward * (hingeThickness / 2 + 0.035) : 0;
-          handle.position.x += wall.axis === "vertical" ? inward * (hingeThickness / 2 + 0.035) : 0;
-          hinge.add(handle);
+          // Panel, inset and glowing handle are one vertex-coloured mesh per leaf (doorLeafMesh.ts): one draw call.
+          const leafMesh = createDoorLeafMesh({ axis: wall.axis, panelWidth, panelHeight, hingeThickness, leafWidth, wallThickness: wall.thickness, inward, along });
+          leafMesh.userData.officeMapDoorId = door.id;
+          hinge.add(leafMesh);
           const swing = THREE.MathUtils.degToRad(88) * (wall.axis === "horizontal" ? -inward : inward) * (side < 0 ? 1 : -1);
           doorAnimation.hinges.push({ group: hinge, openAngle: swing });
           campusMapProps.add(hinge);
@@ -1929,17 +1916,24 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const postHeight = Math.min(wall.height, 2.15);
         const postWidth = 0.1;
         for (const side of [-1, 1]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? postWidth : frameDepth, postHeight, wall.axis === "vertical" ? postWidth : frameDepth), new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.domeFrame, roughness: 0.4, metalness: 0.3 }));
+          const post = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? postWidth : frameDepth, postHeight, wall.axis === "vertical" ? postWidth : frameDepth), doorFrameMaterial);
           post.position.set(atX + (wall.axis === "horizontal" ? side * door.width / 2 : 0), postHeight / 2, atZ + (wall.axis === "vertical" ? side * door.width / 2 : 0));
           post.castShadow = true;
-          campusMapProps.add(post);
-          cameraOcclusion.register(post);
+          addDoorFrame(post, doorZone?.id);
         }
-        const lintel = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? door.width + postWidth : frameDepth, 0.12, wall.axis === "vertical" ? door.width + postWidth : frameDepth), new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.domeFrame, roughness: 0.4, metalness: 0.3 }));
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? door.width + postWidth : frameDepth, 0.12, wall.axis === "vertical" ? door.width + postWidth : frameDepth), doorFrameMaterial);
         lintel.position.set(atX, postHeight, atZ);
         lintel.castShadow = true;
-        campusMapProps.add(lintel);
-        cameraOcclusion.register(lintel);
+        addDoorFrame(lintel, doorZone?.id);
+      }
+      // A room's walls merge into one mesh per material (wallMerge.ts): ~a dozen draw calls per room become ~three.
+      // The room's walls fade together when they come between the camera and the player.
+      for (const pieces of roomWallPieces.values()) {
+        const merged = mergeWallGroups(pieces);
+        pieces.forEach((piece) => piece.traverse((child) => { if (child instanceof THREE.Mesh) child.geometry.dispose(); }));
+        cacheStaticModelLocalMatrices(merged);
+        campusMapProps.add(merged);
+        cameraOcclusion.register(merged);
       }
       const sceneryByAsset = new Map<string, RoomLayoutProp[]>();
       for (const prop of roomLayout.props) {
@@ -2052,6 +2046,22 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           deferredLoad.start = () => {
             if (deferredLoad.started) return;
             deferredLoad.started = true;
+            // Box-model props draw as instances of one mesh per model (props/boxModelInstances.ts): no per-prop draw call,
+            // and no per-prop camera-occlusion fade (walls still fade).
+            const boxModelId = boxModelFor(prop.asset);
+            if (boxModelId) {
+              const proxy = boxModelInstances.add(boxModelId, position, prop.rotation, prop.id);
+              proxy.visible = !isCoveredPosition(prop, coveredZones(roomLayout.zones, localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined, mapEditModeRef.current || buildModeRef.current)) && (roadsideScenery.visibilityFor(prop.id) ?? true);
+              renderedPropScales.set(prop.id, 1);
+              distanceCulledPropVisuals.push(proxy);
+              handle.onRemove.push(() => {
+                const culled = distanceCulledPropVisuals.indexOf(proxy);
+                if (culled >= 0) distanceCulledPropVisuals.splice(culled, 1);
+                renderedPropScales.delete(prop.id);
+                proxy.release();
+              });
+              return;
+            }
             loadObjModel(prop.asset, (object) => {
               if (disposed || handle.removed) { disposeObjectResources(object); return; }
               const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
@@ -2490,7 +2500,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       for (const object of visualRoots) {
         hiddenVisuals.push({ object, visible: object.visible });
         object.visible = false;
-        const clone = SkeletonUtils.clone(object) as THREE.Object3D;
+        // Instanced box-model props have an empty proxy; preview them with a standalone copy of the model.
+        const clone = typeof object.userData.boxModelId === "string" ? createBoxModelObject(object.userData.boxModelId) : SkeletonUtils.clone(object) as THREE.Object3D;
+        if (typeof object.userData.boxModelId === "string") { clone.position.copy(object.position); clone.rotation.copy(object.rotation); }
         clone.traverse((child) => {
           if (child instanceof THREE.Mesh) {
             child.material = Array.isArray(child.material) ? child.material.map((material) => material.clone()) : child.material.clone();
@@ -3052,6 +3064,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
 
     clientRuntimeMetrics.resetFrameSequence();
     let lastRenderedAtMs = 0;
+    let lastShadowRefreshAtMs = Number.NEGATIVE_INFINITY;
+    renderer.shadowMap.autoUpdate = false;
     const render = (now: number) => {
       const activity = renderActivity.current();
       if (activity.mode === "paused") return;
@@ -3940,11 +3954,17 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         players: playersRef.current, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelFeedbackRef.current?.destination ?? null, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
       socialOverlay.frame({ camera, players: playersRef.current, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
       if (framePolicy.renderThreeScene) {
+        // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their
+        // shadows) instead of re-rendering every caster into it every frame.
+        if (renderer.shadowMap.enabled && now - lastShadowRefreshAtMs >= SHADOW_REFRESH_INTERVAL_MS) {
+          renderer.shadowMap.needsUpdate = true;
+          lastShadowRefreshAtMs = now;
+        }
         updatePixelSpriteAnimations(performance.now(), reduceMotion);
         updateInstancedPixelSprites(performance.now(), reduceMotion);
         const renderStartedAtMs = performance.now();
         renderer.render(scene, camera);
-        clientRuntimeMetrics.recordRender(performance.now() - renderStartedAtMs);
+        clientRuntimeMetrics.recordRender(performance.now() - renderStartedAtMs, renderer.info.render.calls, renderer.info.render.triangles);
       }
       if (renderActivity.current().mode !== "paused") {
         clientRuntimeMetrics.recordFrame(performance.now() - frameStartedAtMs, now);
@@ -4006,6 +4026,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       firstPersonEffects.length = 0;
       if (blasterAudio) void blasterAudio.close();
       furniturePieces.forEach(disposeObjectResources);
+      boxModelInstances.dispose();
       campusPropTemplates.forEach(disposeObjectResources);
       if (floorTemplate) disposeObjectResources(floorTemplate);
       if (wallTemplate) disposeObjectResources(wallTemplate);

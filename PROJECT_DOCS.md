@@ -178,6 +178,16 @@ The campus is a crewed ship in deep space .
 - **Rooms:** 6 × 6 m studios with nine pieces and a glazed entrance wall, 12 m-deep team meeting rooms seating the team, a Town Hall seating everyone in rows of twenty, 8 × 6 m restrooms, a 12 × 14 m lobby. Walls of generated rooms always draw their ship finish (`panel` or `hull`); studio floors are warm timber.
 - **Map:** compact campuses pair team rows back to back, share one alley between teams, use 6 m avenues and no outer street; vehicles are eight generated hover carts and haulers.
 
+### 3D render cost
+
+- Box-model props draw as one `InstancedMesh` per model (`client/src/world/props/boxModelInstances.ts`); each prop keeps an
+  empty proxy for culling and editor lookups. These props no longer fade when they block the camera; walls still do.
+- A room's walls and door frames merge into one mesh per material (`wallMerge.ts`), door leaves are one vertex-coloured
+  mesh each (`doorLeafMesh.ts`) and zone outlines are one line batch. A room's walls fade together.
+- One light casts shadows and its shadow map refreshes every 200 ms; the render resolution is capped at 1.5×.
+- `__gammyverseRuntimeMetrics()` reports draw calls and triangles; `__gammyverseSceneBreakdown()` counts drawables by kind.
+  A furnished 3,180-prop office measured about 240 draw calls and 2.4 ms render submission per frame.
+
 ### Development and deployment
 
 - `docker compose up -d` (or `podman compose up -d`) runs the complete development stack at `https://localhost:5173` by default. Development Caddy uses a local CA certificate. Set `DEV_HOST` in an ignored `.env` file for another local hostname.

@@ -1,6 +1,6 @@
 export const MAP2D_REFERENCE_SCALE_PX_PER_M = 60;
-/** Gather-like framing: a person reads about one 32 px tile wide, so a room fills a good part of the screen. */
-export const MAP2D_DEFAULT_SCALE_PX_PER_M = MAP2D_REFERENCE_SCALE_PX_PER_M * 0.95;
+/** Gather-like framing at a whole-number scale (2 × the 32 px art grid), so pixel art stays crisp; a person is ~one tile wide. */
+export const MAP2D_DEFAULT_SCALE_PX_PER_M = 64;
 export const MAP2D_MIN_SCALE_PX_PER_M = 2.4;
 export const MAP2D_MAX_SCALE_PX_PER_M = 80;
 export const MAP2D_DRAG_THRESHOLD_PX = 5;

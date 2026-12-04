@@ -1,3 +1,4 @@
+import { NIGHT } from "./map2dPalette";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { type RoomLayout } from "@gammyverse/shared";
@@ -27,10 +28,11 @@ test("vertical doorway stays clear of solid wall fills and shadows at play and m
     // Door jambs and their shadows are DOOR_FRAME_WIDTH_M thick and sit on the opening edge by design; only wall spans must stay clear.
     const isDoorJamb = (fill: { top: number; bottom: number }) => fill.bottom - fill.top <= DOOR_FRAME_WIDTH_M * pxPerM + 0.01;
     for (const fill of fills.filter(item => !isDoorJamb(item))) {
-      const raised = fill.color === WALL_TOP_COLOR;
+      // Wall tops and the post caps on them are raised by the wall height; everything else lies on the ground.
+      const raised = fill.color === WALL_TOP_COLOR || fill.color === NIGHT.post || fill.color === NIGHT.cyan;
       const opening = raised ? { top: groundOpening.top - raisedPx, bottom: groundOpening.bottom - raisedPx } : groundOpening;
       assert.ok(fill.bottom <= opening.top || fill.top >= opening.bottom,
-        `${raised ? "wall face" : "shadow"} fill at ${pxPerM}px/m intrudes into doorway`);
+        `${raised ? "wall face" : "shadow"} fill at ${pxPerM}px/m intrudes into doorway ${JSON.stringify(fill)} ${JSON.stringify(opening)}`);
     }
     assert.ok(fills.some((fill) => fill.color !== WALL_TOP_COLOR), "ground shadow fills are checked too");
   }

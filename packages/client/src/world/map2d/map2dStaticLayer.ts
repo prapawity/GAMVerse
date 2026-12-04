@@ -26,6 +26,10 @@ export class Map2dStaticLayer {
   readonly canvas: HTMLCanvasElement;
   private cacheKey = "";
   private scalePxPerM = 0;
+  /** Identity of the static content, so higher-resolution tiles know when to drop their cache. */
+  get contentKey() { return this.cacheKey; }
+  /** Resolution of the whole-map bitmap, in px per metre. */
+  get bitmapPxPerM() { return this.scalePxPerM; }
   private previousLayout: RoomLayout | null | undefined;
   private previousInputs = "";
   constructor() {

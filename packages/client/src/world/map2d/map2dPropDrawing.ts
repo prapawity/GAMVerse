@@ -1,7 +1,10 @@
 import { pixelSpriteEntry, pixelSpriteForRotation, pixelSpriteImages } from "../../assets/pixelSprites/pixelSprites";
 import { drawMap2dPixelSprite } from "./map2dPixelSprite";
 import { boxModelBoxes } from "../../assets/boxModels/boxModels";
-import { drawBoxModel, quarterTurn } from "./boxModelSprite";
+import { boxModelGlows, drawBoxModel, glowPulse, quarterTurn } from "./boxModelSprite";
+import { map2dPropAnimationTick } from "./map2dPixelSprite";
+import { propAnimationPhase } from "../../assets/pixelSprites/pixelSpriteAnimation";
+import { isFlatGroundProp, smallPropEmphasis } from "./map2dPropLayering";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { MAP2D_DETAIL_PALETTE, map2dPropStyle } from "./map2dStaticDetail";
@@ -360,7 +363,11 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   // Art hung on a side wall faces sideways; seen from above it would only show as a dark post, so 2D leaves it out.
   if (boxes && definition?.wallMounted && quarterTurn(prop.rotation) % 2 === 1) return;
   if (boxes) {
-    drawBoxModel(ctx, prop.asset, boxes, prop.rotation, screen.x, screen.y, p.pxPerM);
+    // Small things people should notice (mugs, monitors, potted plants) draw larger, as Gather exaggerates them (E1).
+    const flat = isFlatGroundProp(definition, prop.elevation);
+    const emphasis = flat ? 1 : smallPropEmphasis(definition);
+    const glow = boxModelGlows(prop.asset) ? glowPulse(map2dPropAnimationTick(), propAnimationPhase(prop.id)) : 0;
+    drawBoxModel(ctx, prop.asset, boxes, prop.rotation, screen.x, screen.y, p.pxPerM * emphasis, flat, glow);
     if (prop.interaction) drawInteractionBadge(ctx, screen.x, screen.y, widthPx, depthPx);
     return;
   }

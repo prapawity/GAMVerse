@@ -1,3 +1,4 @@
+import { NIGHT } from "./map2dPalette";
 // Solid ship-panel face for 2D walls (Gather-style: an opaque wall band with clear detail), replacing the faint
 // painted finish. Pure layout math lives in shipWallFaceParts so it can be tested without a canvas.
 
@@ -9,8 +10,7 @@ const WINDOW_SILL_M = 0.9;
 const WINDOW_HEAD_M = 2.05;
 const WINDOW_SIDE_M = 0.3;
 const WINDOW_MIN_LENGTH_M = 1.4;
-const PANEL_MIX = 0.6;
-const STEEL = "#4b5563";
+const ROOM_TINT = 0.15;
 
 export type FacePart = { x: number; y: number; w: number; h: number; color: string };
 
@@ -25,20 +25,22 @@ function mix(a: string, b: string, t: number) {
  * and `lengthM` long: panel base tinted toward the room colour, seams, baseboard, top lip and an optional window.
  */
 export function shipWallFaceParts(roomColor: string, lengthM: number, wallHeightM: number, widthPx: number, heightPx: number, windowed: boolean): FacePart[] {
-  const valid = /^#[0-9a-f]{6}$/i.test(roomColor) ? roomColor : STEEL;
-  const base = mix(valid, STEEL, PANEL_MIX);
+  // Dark steel panels with just a hint of the room colour, so walls sit below floors and props in value.
+  const valid = /^#[0-9a-f]{6}$/i.test(roomColor) ? roomColor : NIGHT.wallFace;
+  const base = mix(NIGHT.wallFace, valid, ROOM_TINT);
   const parts: FacePart[] = [{ x: 0, y: 0, w: widthPx, h: heightPx, color: base }];
   const pxPerM = widthPx / Math.max(lengthM, 0.01);
   const yAt = (heightM: number) => heightPx - (heightM / wallHeightM) * heightPx;
   if (windowed && lengthM >= WINDOW_MIN_LENGTH_M && wallHeightM > WINDOW_HEAD_M) {
     const x = WINDOW_SIDE_M * pxPerM, w = widthPx - 2 * x, top = yAt(WINDOW_HEAD_M), h = yAt(WINDOW_SILL_M) - top;
-    parts.push({ x: x - 1, y: top - 1, w: w + 2, h: h + 2, color: "#2b2f36" }, { x, y: top, w, h, color: "#8cc9f0" },
-      { x, y: top, w, h: Math.max(1, h * 0.35), color: "#b9e2f8" }, { x: x + w * 0.15, y: top, w: Math.max(1, w * 0.06), h, color: "#d8f0fb" });
+    // A window onto space: dark glass with a few stars and a thin cyan frame, not a bright sky band.
+    parts.push({ x: x - 1, y: top - 1, w: w + 2, h: h + 2, color: NIGHT.cyan }, { x, y: top, w, h, color: NIGHT.glass });
+    for (const [sx, sy] of [[0.18, 0.3], [0.42, 0.65], [0.63, 0.25], [0.86, 0.55]] as const) parts.push({ x: x + w * sx, y: top + h * sy, w: 1, h: 1, color: NIGHT.glassStar });
   } else {
-    for (let at = SEAM_SPACING_M; at < lengthM - 0.2; at += SEAM_SPACING_M) parts.push({ x: at * pxPerM, y: 0, w: 1, h: heightPx, color: mix(base, "#000000", 0.25) });
+    for (let at = SEAM_SPACING_M; at < lengthM - 0.2; at += SEAM_SPACING_M) parts.push({ x: at * pxPerM, y: 0, w: 1, h: heightPx, color: NIGHT.wallSeam });
   }
-  parts.push({ x: 0, y: heightPx * (1 - BASEBOARD_RATIO), w: widthPx, h: heightPx * BASEBOARD_RATIO, color: mix(base, "#000000", 0.35) });
-  parts.push({ x: 0, y: 0, w: widthPx, h: Math.max(1, heightPx * TOP_LIP_RATIO), color: mix(base, "#ffffff", 0.25) });
+  parts.push({ x: 0, y: heightPx * (1 - BASEBOARD_RATIO), w: widthPx, h: heightPx * BASEBOARD_RATIO, color: NIGHT.wallSeam });
+  parts.push({ x: 0, y: 0, w: widthPx, h: Math.max(1, heightPx * TOP_LIP_RATIO), color: NIGHT.wallFaceLight });
   return parts;
 }
 

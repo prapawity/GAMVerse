@@ -2,7 +2,8 @@ import { SHIP_PALETTE } from "../shipPalette";
 import { type RoomLayout, type RoomLayoutZone, type RoomLayoutRoadway } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { MAP2D_DETAIL_PALETTE } from "./map2dStaticDetail";
-import { civicRoomFloorColor, mapZoneFloorColor } from "../zoneFloorColor";
+import { nightFloorColor } from "./map2dPalette";
+import { drawRoomShading } from "./map2dRoomShading";
 import { floorFinishCanvas, floorFinishFor, FLOOR_PX_PER_M } from "../floorFinish";
 
 /** Below this zoom the floor pattern turns to noise, so rooms keep their flat colour. */
@@ -10,9 +11,9 @@ const FLOOR_PATTERN_MIN_PX_PER_M = 8;
 
 /** Generated rooms get the same pixel floor tile as in 3D, anchored to the room corner. */
 function drawFloorFinish(ctx: CanvasRenderingContext2D, zone: RoomLayoutZone, x: number, y: number, w: number, h: number, pxPerM: number): void {
-  const colour = civicRoomFloorColor(zone);
-  if (colour === null || pxPerM < FLOOR_PATTERN_MIN_PX_PER_M) return;
-  const canvas = floorFinishCanvas(floorFinishFor(zone), `#${colour.toString(16).padStart(6, "0")}`);
+  if (pxPerM < FLOOR_PATTERN_MIN_PX_PER_M) return;
+  // The pixel floor tile, tinted with the 2D night palette (map2dPalette.ts) instead of the 3D floor colour.
+  const canvas = floorFinishCanvas(floorFinishFor(zone), nightFloorColor(zone));
   const pattern = canvas && ctx.createPattern(canvas, "repeat");
   if (!pattern) return;
   const scale = pxPerM / FLOOR_PX_PER_M;
@@ -119,9 +120,10 @@ function drawZone(ctx: CanvasRenderingContext2D, p: Map2dProjection, zone: RoomL
   ctx.save();
   ctx.translate(screen.x, screen.y);
   drawGroundSides(ctx, widthPx, depthPx, extrusionPx, FLOOR_FACE_COLOR);
-  ctx.fillStyle = mapZoneFloorColor(zone, hasRoadways);
+  ctx.fillStyle = nightFloorColor(zone);
   ctx.fillRect(-widthPx / 2, -depthPx / 2, widthPx, depthPx);
   drawFloorFinish(ctx, zone, -widthPx / 2, -depthPx / 2, widthPx, depthPx, p.pxPerM);
+  drawRoomShading(ctx, -widthPx / 2, -depthPx / 2, widthPx, depthPx, p.pxPerM);
   ctx.strokeStyle = ZONE_EDGE_COLOR;
   ctx.lineWidth = OUTLINE_WIDTH_PX;
   ctx.strokeRect(-widthPx / 2, -depthPx / 2, widthPx, depthPx);

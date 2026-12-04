@@ -7,6 +7,8 @@ export type Box = readonly [x: number, y: number, z: number, w: number, h: numbe
 
 const DARK = "#2b2f36";
 const LINEN = "#f4f1ea", PILLOW = "#ffffff";
+/** Amber readout lines on screens, beside the accent colour. */
+const AMBER_TEXT = "#f4c95d";
 
 /** The prop colour that reads most as foliage (most green), so a palm listed as [wood, green, amber] gets green leaves. */
 export function foliage(colors: readonly string[]) {
@@ -37,6 +39,11 @@ function kindBoxes(prop: ShipProp): Box[] {
   // Seen from above, the top is most of what shows: give storage and machines an inset top panel and a trim line.
   const topInset = (y: number, color = tint(main, 1.12)): Box[] => [[0, y, 0, w * 0.84, 0.012, d * 0.8, color], [0, y, -hd + d * 0.12, w * 0.84, 0.014, 0.03, accent]];
   const handle = (x: number, y: number, tall: number): Box => [x, y, hd + 0.015, 0.04, tall, 0.03, DARK];
+  // A round column built from three overlapping boxes (a stepped octagon), so drums, stools and tubs read round from
+  // above instead of as squares (E3).
+  const round = (x: number, y: number, z: number, rw: number, rh: number, rd: number, color: string): Box[] => [
+    [x, y, z, rw, rh, rd * 0.62, color], [x, y, z, rw * 0.62, rh, rd, color], [x, y, z, rw * 0.86, rh, rd * 0.86, color],
+  ];
   switch (prop.kind) {
     case "bed": {
       // Headboard at -z, blanket over the front of the mattress, one pillow per sleeper.
@@ -94,7 +101,9 @@ function kindBoxes(prop: ShipProp): Box[] {
     case "chair": return [
       [0, 0, 0, w * 0.8, 0.04, 0.08, second], [0, 0, 0, 0.08, 0.04, d * 0.8, second], [0, 0.04, 0, 0.06, h * 0.4, 0.06, second],
       [0, h * 0.44, -0.02, w, 0.07, d * 0.9, main], [0, h * 0.51, -0.04, w * 0.86, 0.025, d * 0.74, tint(main, 1.15)],
-      [0, h * 0.51, hd - 0.05, w * 0.95, h * 0.49, 0.08, main], [0, h * 0.58, hd - 0.095, w * 0.78, h * 0.36, 0.01, tint(main, 1.15)],
+      // A curved backrest: a taller middle panel with lower wings angled forward, so the top edge arcs (E3).
+      [0, h * 0.51, hd - 0.05, w * 0.56, h * 0.49, 0.08, main], [0, h * 0.58, hd - 0.095, w * 0.46, h * 0.36, 0.01, tint(main, 1.15)],
+      [-w * 0.37, h * 0.51, hd - 0.09, w * 0.22, h * 0.4, 0.08, main], [w * 0.37, h * 0.51, hd - 0.09, w * 0.22, h * 0.4, 0.08, main],
       [0, h * 0.55, hd - 0.005, w * 0.8, h * 0.4, 0.01, accent],
       [-hw + 0.03, h * 0.51, -0.02, 0.05, h * 0.16, d * 0.6, second], [hw - 0.03, h * 0.51, -0.02, 0.05, h * 0.16, d * 0.6, second],
     ];
@@ -115,53 +124,56 @@ function kindBoxes(prop: ShipProp): Box[] {
         ...Array.from({ length: seats }, (_, i): Box => [at(i), 0.05 + h * 0.35, -0.06, seatW - 0.03, h * 0.14, d * 0.68, tint(main, 1.15)]),
         [0, 0.05 + h * 0.35, hd - 0.12, w - 0.32, h * 0.6, 0.24, main],
         ...Array.from({ length: seats }, (_, i): Box => [at(i), h * 0.5, hd - 0.27, seatW - 0.05, h * 0.36, 0.1, tint(main, 1.1)]),
-        [-hw + 0.08, 0.05, 0, 0.16, h * 0.6, d, main], [hw - 0.08, 0.05, 0, 0.16, h * 0.6, d, main],
-        [-hw + 0.08, 0.05 + h * 0.6, 0, 0.16, 0.02, d, tint(main, 1.2)], [hw - 0.08, 0.05 + h * 0.6, 0, 0.16, 0.02, d, tint(main, 1.2)],
+        // Rolled arms: a body plus a round cap at the front end, lighter on top (E3).
+        ...[-1, 1].flatMap((side): Box[] => [
+          [side * (hw - 0.08), 0.05, -0.08, 0.16, h * 0.6, d - 0.16, main],
+          ...round(side * (hw - 0.08), 0.05, -hd + 0.09, 0.17, h * 0.62, 0.18, main),
+          [side * (hw - 0.08), 0.05 + h * 0.6, -0.08, 0.14, 0.02, d - 0.2, tint(main, 1.2)],
+        ]),
         [at(0), 0.05 + h * 0.49, hd - 0.36, seatW * 0.45, h * 0.24, 0.08, second], [at(seats - 1), 0.05 + h * 0.49, hd - 0.36, seatW * 0.45, h * 0.24, 0.08, accent],
         ...legs(0.06, 0.05, DARK),
       ];
     }
-    case "stool": return [[0, 0, 0, w * 0.6, 0.04, d * 0.6, accent], [0, 0.04, 0, 0.06, h - 0.1, 0.06, main], [0, h - 0.08, 0, w, 0.08, d, second]];
+    case "stool": return [...round(0, 0, 0, w * 0.6, 0.04, d * 0.6, accent), [0, 0.04, 0, 0.06, h - 0.1, 0.06, main], ...round(0, h - 0.08, 0, w, 0.08, d, second), ...round(0, h, 0, w * 0.7, 0.012, d * 0.7, tint(second, 1.15))];
     case "bench": return [
       ...[-0.3, 0, 0.3].map((t): Box => [0, h * 0.86, t * d, w, h * 0.12, d * 0.26, second]),
       [0, h * 0.8, 0, w * 0.96, h * 0.06, d * 0.9, tint(second, 0.8)], [0, h * 0.8 - 0.02, hd - 0.02, w * 0.9, 0.02, 0.02, accent],
       ...legs(0.07, h * 0.8, main, 0.1), [0, h * 0.25, 0, w - 0.26, 0.04, 0.04, main],
     ];
     case "shelf": return [[-hw + 0.02, 0, 0, 0.04, h, d, main], [hw - 0.02, 0, 0, 0.04, h, d, main], [0, 0, -hd + 0.01, w, h, 0.02, main], ...[0, 0.25, 0.5, 0.75, 0.97].map((t): Box => [0, h * t, 0, w, 0.03, d, main]), ...[0.03, 0.28, 0.53, 0.78].flatMap((t, i): Box[] => [[-w * 0.2, h * t, 0, w * 0.25, h * 0.17, d * 0.7, i % 2 ? second : accent], [w * 0.15, h * t, 0, w * 0.3, h * 0.15, d * 0.7, i % 2 ? accent : "#e05a47"]])];
-    case "floor-lamp": return [[0, 0, 0, w * 0.7, 0.04, d * 0.7, accent], [0, 0.04, 0, 0.04, h * 0.75, 0.04, main], [0, h * 0.75, 0, w, h * 0.25, d, second]];
+    case "floor-lamp": return [[0, 0, 0, w * 0.7, 0.04, d * 0.7, accent], [0, 0.04, 0, 0.04, h * 0.75, 0.04, main], ...round(0, h * 0.75, 0, w, h * 0.25, d, second)];
     case "table-lamp": return [[0, 0, 0, w * 0.6, 0.03, d * 0.6, accent], [0, 0.03, 0, 0.03, h * 0.5, 0.03, main], [0, h * 0.5, 0, w, h * 0.5, d, second]];
     case "rug": return [[0, 0, 0, w, Math.max(h, 0.015), d, main], [0, 0.001, 0, w * 0.75, Math.max(h, 0.015), d * 0.75, second]];
     case "pot-plant": {
-      // Pot with a rim and soil, then leaf clumps in three greens around a taller centre.
+      // Round pot, soil, then a round bushy crown in three tones (E3).
       const leaf = foliage(prop.colors), light = tint(leaf, 1.25), dark = tint(leaf, 0.75);
       return [
-        [0, 0, 0, w * 0.55, h * 0.32, d * 0.55, second], [0, h * 0.3, 0, w * 0.62, 0.04, d * 0.62, accent], [0, h * 0.32, 0, w * 0.5, 0.02, d * 0.5, "#5a4632"],
-        [-w * 0.2, h * 0.34, 0, w * 0.45, h * 0.3, d * 0.5, dark], [w * 0.2, h * 0.34, 0.02, w * 0.45, h * 0.34, d * 0.5, leaf],
-        [0, h * 0.34, -d * 0.18, w * 0.5, h * 0.38, d * 0.4, leaf], [0, h * 0.34, d * 0.2, w * 0.5, h * 0.28, d * 0.4, dark],
-        [0, h * 0.55, 0, w * 0.45, h * 0.3, d * 0.45, light], [w * 0.08, h * 0.8, -d * 0.04, w * 0.25, h * 0.2, d * 0.25, light],
+        ...round(0, 0, 0, w * 0.55, h * 0.32, d * 0.55, second), ...round(0, h * 0.3, 0, w * 0.62, 0.04, d * 0.62, accent), [0, h * 0.32, 0, w * 0.5, 0.02, d * 0.5, "#5a4632"],
+        ...round(0, h * 0.34, 0, w, h * 0.3, d, dark), ...round(0, h * 0.5, 0, w * 0.82, h * 0.26, d * 0.82, leaf),
+        ...round(w * 0.05, h * 0.72, -d * 0.04, w * 0.5, h * 0.2, d * 0.5, light),
       ];
     }
     case "tree": {
+      // Trunk, then a round canopy in three stacked rings (dark under, lit on top) that reads as a bushy crown (E3).
       const leaf = foliage(prop.colors), light = tint(leaf, 1.25), dark = tint(leaf, 0.75);
       return [
-        [0, 0, 0, w * 0.5, h * 0.16, d * 0.5, second], [0, h * 0.15, 0, w * 0.56, 0.04, d * 0.56, accent],
+        ...round(0, 0, 0, w * 0.5, h * 0.16, d * 0.5, second), ...round(0, h * 0.15, 0, w * 0.56, 0.04, d * 0.56, accent),
         [0, h * 0.16, 0, 0.14, h * 0.4, 0.14, "#8a5a3a"],
-        [0, h * 0.42, 0, w, h * 0.22, d * 0.8, dark], [0, h * 0.42, 0, w * 0.8, h * 0.24, d, dark],
-        [0, h * 0.6, 0, w * 0.85, h * 0.18, d * 0.7, leaf], [-w * 0.1, h * 0.6, d * 0.05, w * 0.6, h * 0.22, d * 0.85, leaf],
-        [w * 0.05, h * 0.76, 0, w * 0.55, h * 0.16, d * 0.55, light], [0, h * 0.9, 0, w * 0.3, h * 0.1, d * 0.3, light],
+        ...round(0, h * 0.42, 0, w, h * 0.22, d, dark), ...round(0, h * 0.6, 0, w * 0.86, h * 0.2, d * 0.86, leaf),
+        ...round(-w * 0.06, h * 0.76, -d * 0.04, w * 0.56, h * 0.14, d * 0.56, light), ...round(0, h * 0.9, 0, w * 0.26, h * 0.1, d * 0.26, light),
       ];
     }
     case "screen": return [[0, 0, 0, 0.08, h * 0.5, 0.08, main], [0, h * 0.35, 0, w, h * 0.65, Math.min(d, 0.08), main], [0, h * 0.38, Math.min(d, 0.08) / 2, w * 0.92, h * 0.58, 0.01, second], [0, h * 0.4, Math.min(d, 0.08) / 2 + 0.005, w * 0.5, h * 0.05, 0.01, accent]];
-    case "console": return [[0, 0, 0, w, h * 0.65, d * 0.7, main], [0, h * 0.65, 0.05, w, 0.06, d, second], [0, h * 0.71, -hd + 0.1, w * 0.8, h * 0.29, 0.06, main], [0, h * 0.74, -hd + 0.135, w * 0.72, h * 0.22, 0.01, accent], ...[-0.3, 0, 0.3].map((x): Box => [x * w, h * 0.71, 0.1, 0.08, 0.02, 0.08, accent])];
+    case "console": return [[0, 0, 0, w, h * 0.65, d * 0.7, main], [0, h * 0.65, 0.05, w, 0.06, d, second], [0, h * 0.71, -hd + 0.1, w * 0.8, h * 0.29, 0.06, main], [0, h * 0.74, -hd + 0.135, w * 0.72, h * 0.22, 0.01, accent], ...[-0.3, 0, 0.3].map((x): Box => [x * w, h * 0.71, 0.1, 0.08, 0.02, 0.08, accent]), ...[-0.28, -0.12, 0.04, 0.2].map((t, i): Box => [t * w, h * (0.78 + (i % 2) * 0.06), -hd + 0.14, w * 0.12, h * 0.03, 0.012, i % 2 ? AMBER_TEXT : tint(accent, 1.2)])];
     case "kiosk": return [[0, 0, 0, w, 0.08, d, main], [0, 0.08, 0, w * 0.5, h * 0.55, d * 0.4, main], [0, h * 0.6, 0, w, h * 0.4, d * 0.3, main], [0, h * 0.63, d * 0.15, w * 0.88, h * 0.34, 0.01, second], [0, h * 0.6, d * 0.15 + 0.005, w * 0.5, 0.02, 0.01, accent]];
     case "rack": return [[-hw + 0.03, 0, -hd + 0.03, 0.05, h, 0.05, main], [hw - 0.03, 0, -hd + 0.03, 0.05, h, 0.05, main], [-hw + 0.03, 0, hd - 0.03, 0.05, h, 0.05, main], [hw - 0.03, 0, hd - 0.03, 0.05, h, 0.05, main], ...[0.05, 0.38, 0.7].flatMap((t): Box[] => [[0, h * t, 0, w, 0.04, d, main], [0, h * t + 0.04, 0, w * 0.8, h * 0.18, d * 0.7, second]]), [0, h * 0.95, hd, w * 0.6, 0.03, 0.01, accent]];
-    case "tank": return [[0, 0, 0, w, h * 0.9, d, main], [0, h * 0.9, 0, w * 0.85, h * 0.1, d * 0.85, second], [0, h * 0.4, 0, w * 1.02, h * 0.08, d * 1.02, accent]];
+    case "tank": return [...round(0, 0, 0, w, h * 0.9, d, main), ...round(0, h * 0.9, 0, w * 0.82, h * 0.1, d * 0.82, second), ...round(0, h * 0.4, 0, w * 1.0, h * 0.08, d * 1.0, accent), [-w * 0.18, h * 0.55, d * 0.3, w * 0.12, h * 0.25, 0.02, tint(main, 1.25)]];
     case "crate": return [[0, 0, 0, w, h, d, main], ...[-1, 1].flatMap((sx): Box[] => [[sx * (hw - 0.04), 0, hd, 0.08, h, 0.02, second], [sx * (hw - 0.04), 0, -hd, 0.08, h, 0.02, second]]), [0, h * 0.45, hd + 0.01, w * 0.5, 0.08, 0.01, accent]];
     case "pod": return [[0, 0, 0, w, 0.12, d, main], [0, 0.12, -hd + 0.03, w, h - 0.12, 0.06, main], [-hw + 0.03, 0.12, 0, 0.06, h - 0.12, d, second], [hw - 0.03, 0.12, 0, 0.06, h - 0.12, d, second], [0, 0.12, hd - 0.03, w * 0.6, h - 0.12, 0.04, second], [0, h - 0.05, 0, w, 0.05, d, accent]];
     case "basin": return [[0, 0, -hd + 0.1, 0.12, h * 0.85, 0.12, second], [0, h * 0.82, 0, w, h * 0.12, d, main], [0, h * 0.86, -0.02, w * 0.7, 0.02, d * 0.6, "#cfe7f3"], [0, h * 0.94, -hd + 0.08, 0.04, 0.12, 0.04, second], [0, h * 1.05, -hd + 0.02, w * 0.9, h * 0.6, 0.02, accent]];
     case "toilet": return [[0, 0, 0.05, w * 0.6, h * 0.5, d * 0.7, main], [0, h * 0.45, 0.02, w, h * 0.08, d * 0.75, main], [0, 0, -hd + 0.08, w, h, 0.16, main], [0, h * 0.75, -hd + 0.165, w * 0.4, h * 0.12, 0.01, second]];
     case "sign": return [[0, 0, 0, w * 0.6, 0.05, d, DARK], [0, 0.05, 0, 0.06, h * 0.3, 0.06, second], [0, h * 0.3, 0, w, h * 0.7, Math.min(d, 0.08), main], [0, h * 0.55, Math.min(d, 0.08) / 2, w * 0.6, h * 0.25, 0.01, accent]];
-    case "podium": return [[0, 0, 0, w, h * 0.9, d * 0.8, main], [0, h * 0.85, -0.03, w, h * 0.15, d, second], [0, h * 0.4, d * 0.4, w * 0.8, 0.06, 0.01, accent]];
+    case "podium": return [...round(0, 0, 0, w, h * 0.12, d * 0.9, tint(main, 0.85)), [0, h * 0.12, 0, w * 0.8, h * 0.76, d * 0.7, main], ...round(0, h * 0.85, -0.03, w, h * 0.15, d, second), [0, h * 0.4, d * 0.35, w * 0.6, 0.06, 0.01, accent]];
     case "stage": return [[0, 0, 0, w, h, d, main], [0, h, 0, w * 0.96, 0.01, d * 0.96, second], [0, h * 0.4, hd + 0.005, w, 0.05, 0.01, accent]];
     case "trellis": return [[-hw + 0.04, 0, 0, 0.06, h, 0.06, main], [hw - 0.04, 0, 0, 0.06, h, 0.06, main], ...[0.3, 0.6, 0.9].map((t): Box => [0, h * t, 0, w, 0.04, 0.04, main]), [0, 0.1, 0, w * 0.9, h * 0.85, d * 0.6, second], [0, 0, 0, w, 0.25, d, accent]];
     case "goal": return [[-hw + 0.05, 0, 0, 0.08, h, 0.08, main], [hw - 0.05, 0, 0, 0.08, h, 0.08, main], [0, h - 0.08, 0, w, 0.08, 0.08, main], [0, 0.1, -hd + 0.05, w * 0.95, h * 0.85, 0.02, second], [0, 0, 0, w, 0.03, d, accent]];

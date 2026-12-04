@@ -5,8 +5,8 @@ import { ROOM_PROP_CATALOG } from "@gammyverse/shared";
 import { boxModelFor, createBoxModelObject } from "./boxModels.ts";
 
 const MODEL_ASSETS = ["external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc", "kit:chairdesk", "kit:chair", "kit:bedsingle", "kit:loungesofa", "table", "car-sedan", "vehicle-truck"];
-// Vehicles are sized by their real footprint, not the catalog's toy-car bounds.
-const VEHICLE_SIZE_M = { "car-sedan": [2.2, 4.4], "vehicle-truck": [2.7, 5.0] } as Record<string, [number, number]>;
+// Vehicles are scaled to the drive size (about 2.2 m long), so they sit beside 1.5 m avatars like karts, not cars.
+const VEHICLE_SIZE_M = { "car-sedan": [1.2, 2.45], "vehicle-truck": [1.5, 2.8] } as Record<string, [number, number]>;
 
 test("box models stand on the floor at real size inside their catalog footprint", () => {
   for (const asset of MODEL_ASSETS) {

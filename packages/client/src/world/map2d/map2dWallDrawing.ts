@@ -4,12 +4,13 @@ import { map2dWallFootprint, map2dDoorFootprint, map2dWallThicknessPx } from "./
 import { mapZoneFloorColor } from "../zoneFloorColor";
 import { drawWallFinishFace } from "./map2dWallFinish";
 import { drawShipWallFace, shipWallFaceParts } from "./map2dShipWall";
+import { NIGHT } from "./map2dPalette";
 import { roomWallHasWindow } from "../roomWindows";
 
 export const WALL_CAP_COLOR = "#63bbd0";
 const WALL_EDGE_COLOR = "#2a313b";
 /** Gather-style wall tops: one dark ship-trim colour across the map, so rooms read by their floors and wall faces. */
-export const WALL_TOP_COLOR = "#46505e";
+export const WALL_TOP_COLOR = NIGHT.wallTop;
 const WALL_TOP_HIGHLIGHT_COLOR = "#6fe3ff";
 const WALL_SHADOW_COLOR = "rgba(36, 56, 55, 0.16)";
 const WALL_SHADOW_OFFSET_PX = 3;
@@ -70,6 +71,8 @@ function wallOccludesActor(wall: RoomLayoutWall, actor: Map2dActorPoint): boolea
   return withinLength && behindWall && withinProjectedHeight;
 }
 
+/** A room's south (front) wall is drawn as a low parapet so the room behind it stays visible, as Gather's open fronts. */
+export const FRONT_WALL_HEIGHT_RATIO = 0.35;
 function drawWallSpan(ctx: CanvasRenderingContext2D, p: Map2dProjection, wall: RoomLayoutWall, faded = false, windowed = false): void {
   ctx.save();
   if (faded) ctx.globalAlpha = WALL_OCCLUDED_OPACITY;
@@ -83,7 +86,7 @@ function drawWallSpan(ctx: CanvasRenderingContext2D, p: Map2dProjection, wall: R
   const sideDepthPx = wallHeightPx * WALL_SIDE_PROJECTION_RATIO;
   const wallColor = wall.color ?? WALL_CAP_COLOR;
   if (wallHeightPx > 0.5) {
-    ctx.fillStyle = darkenWallColor(wallColor, wall.axis === "horizontal" ? 0.82 : 0.7);
+    ctx.fillStyle = wall.id.includes(":") ? darkenWallColor(wallColor, wall.axis === "horizontal" ? 0.82 : 0.7) : wall.axis === "horizontal" ? NIGHT.wallFace : NIGHT.wallSeam;
     ctx.beginPath();
     if (wall.axis === "horizontal") {
       ctx.moveTo(leftPx, topPx + depthPx);
@@ -120,6 +123,17 @@ function drawWallSpan(ctx: CanvasRenderingContext2D, p: Map2dProjection, wall: R
   ctx.lineWidth = WALL_EDGE_WIDTH_PX;
   if (wall.axis === "horizontal") ctx.strokeRect(leftPx, topPx - wallHeightPx, widthPx, depthPx);
   else ctx.strokeRect(leftPx + sideDepthPx, topPx - wallHeightPx, widthPx, depthPx);
+  // Divider walls end in a lit post cap, so partitions read as built pieces rather than lines.
+  if (wall.axis === "vertical" && !wall.id.includes(":") && p.pxPerM >= 8) {
+    const cap = Math.max(3, Math.round(depthPx > widthPx ? widthPx * 1.8 : widthPx * 1.8));
+    // Round each cap inward so it never spills past the span's end into a doorway.
+    for (const end of [Math.ceil(topPx - wallHeightPx), Math.floor(topPx + depthPx - wallHeightPx - cap)]) {
+      ctx.fillStyle = NIGHT.post;
+      ctx.fillRect(Math.round(leftPx + sideDepthPx + widthPx / 2 - cap / 2), end, cap, cap);
+      ctx.fillStyle = NIGHT.cyan;
+      ctx.fillRect(Math.round(leftPx + sideDepthPx + widthPx / 2 - 1), end + 1, 2, 1);
+    }
+  }
   ctx.restore();
 }
 
@@ -259,9 +273,10 @@ export function map2dWallDrawItems(layout: RoomLayout): readonly Map2dWallDrawIt
   for (const wall of layout.walls) {
     const doors = doorsByWallId.get(wall.id) ?? [];
     const owner = layout.zones.find((zone) => wall.id.startsWith(`${zone.id}-wall-`));
-    const windowed = roomWallHasWindow(wall, owner, layout.zones, layout.doors);
+    const front = Boolean(owner) && wall.axis === "horizontal" && wall.z > owner!.z;
+    const windowed = !front && roomWallHasWindow(wall, owner, layout.zones, layout.doors);
     for (const segment of roomWallSolidSegments(wall, doors)) {
-      const span = segmentWall({ ...wall, color: wallColors.get(wall.id) ?? WALL_CAP_COLOR, finish: wallFinishFor(wall, layout.zones) }, segment);
+      const span = segmentWall({ ...wall, height: front ? wall.height * FRONT_WALL_HEIGHT_RATIO : wall.height, color: wallColors.get(wall.id) ?? WALL_CAP_COLOR, finish: wallFinishFor(wall, layout.zones) }, segment);
       // Sort horizontal walls at their near edge, not their centre, so a
       // character or prop just behind the wall cannot paint over its face.
       const depth = span.z + (span.axis === "horizontal" ? span.thickness / 2 : 0);

@@ -1,6 +1,7 @@
 import type { RoomLayout } from "@gammyverse/shared";
 import { pixelSpriteEntry, type PixelSpriteEntry } from "../../assets/pixelSprites/pixelSprites";
 import { propAnimationFrame, propAnimationPhase } from "../../assets/pixelSprites/pixelSpriteAnimation";
+import { boxModelGlows } from "./boxModelSprite";
 import { pixelSpriteFrames } from "../../assets/pixelSprites/pixelSpriteFrames";
 
 const SPRITE_SHADOW_COLOR = "rgba(40, 32, 48, 0.22)";
@@ -10,6 +11,7 @@ const SPRITE_SHADOW_DEPTH_RATIO = 0.12;
 /** Animation tick for the frame being drawn; the renderer sets it (0 when motion is reduced). */
 let currentTick = 0;
 export function setMap2dPropAnimationTick(tick: number): void { currentTick = tick; }
+export function map2dPropAnimationTick(): number { return currentTick; }
 
 const animatedLayouts = new WeakMap<RoomLayout, boolean>();
 /** Whether any prop in the layout animates, so idle maps never redraw on the animation clock. */
@@ -17,7 +19,8 @@ export function layoutHasAnimatedSprites(layout: RoomLayout | null | undefined):
   if (!layout) return false;
   let animated = animatedLayouts.get(layout);
   if (animated === undefined) {
-    animated = layout.props.some(prop => Boolean(pixelSpriteEntry(prop.asset)?.animation));
+    // Box models with cyan light strips pulse too (boxModelSprite.ts), so their layouts redraw on the animation clock.
+    animated = layout.props.some(prop => Boolean(pixelSpriteEntry(prop.asset)?.animation) || boxModelGlows(prop.asset));
     animatedLayouts.set(layout, animated);
   }
   return animated;

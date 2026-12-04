@@ -10,6 +10,9 @@ import { legacyBoxModels } from "./legacyBoxModels";
 // Coordinates: x across, y up from the floor, z front (+z) to back. Seats face -z (the seat's forward direction), so a
 // chair's backrest sits at +z; desks face +z where their chair stands.
 type BoxModel = { assets: readonly string[]; boxes: readonly Box[] };
+/** Cart ≈ 2.4 m long, hauler ≈ 2.7 m (from 4.4 m and 4.8 m authored lengths). */
+const VEHICLE_CART_SCALE = 2.4 / 4.4;
+const VEHICLE_HAULER_SCALE = 2.7 / 4.8;
 
 const WOOD = "#e8d3a8", WHITE = "#f2f2f0", DARK = "#2b2f36", STEEL = "#5b6068", CYAN = "#6fe3ff", GLASS = "#5aa8e0";
 
@@ -98,6 +101,12 @@ const BOX_MODELS: Record<string, BoxModel> = {
     ],
   },
 };
+
+// Vehicles are authored at real-car size (4.4–5 m); scale them to the game's drive size (VEHICLE_MODEL_LENGTH_M is
+// 2.2 m) so a parked car is not twice the car being driven, nor three people long next to a 1.5 m avatar.
+const scaleBoxes = (boxes: readonly Box[], k: number): Box[] => boxes.map(([x, y, z, w, h, d, c]) => [x * k, y * k, z * k, w * k, h * k, d * k, c]);
+BOX_MODELS["hover-cart"]!.boxes = scaleBoxes(BOX_MODELS["hover-cart"]!.boxes, VEHICLE_CART_SCALE);
+BOX_MODELS["hover-hauler"]!.boxes = scaleBoxes(BOX_MODELS["hover-hauler"]!.boxes, VEHICLE_HAULER_SCALE);
 
 // The ship prop set builds its boxes from kind, size and colours; its model id is the asset id.
 for (const prop of SHIP_PROPS) BOX_MODELS[prop.asset] = { assets: [prop.asset], boxes: shipPropBoxes(prop) };

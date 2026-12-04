@@ -1,4 +1,6 @@
-import { isFlatGroundProp } from "./map2dPropLayering";
+import { boxModelBoxes } from "../../assets/boxModels/boxModels";
+import { drawSeatFront } from "./boxModelSprite";
+import { isFlatGroundProp, map2dHalfDepthM } from "./map2dPropLayering";
 import { doorRoom, roomOccupied } from "../doorOccupancy";
 import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { shouldRenderDistanceCulledProp } from "../propDistanceCulling";
@@ -45,6 +47,7 @@ export function drawMap2dSceneOverlay(
   for (const id of propDistanceVisibility.keys()) if (!currentPropIds.has(id)) propDistanceVisibility.delete(id);
   const items: DrawItem[] = [];
   const actorPoints = actors.map(({ x, z, local }) => ({ x, z, local }));
+  const seated = new Map(actors.filter((actor) => actor.seatPropId).map((actor) => [actor.seatPropId!, actor]));
   const localActor = actorPoints.find(actor => actor.local);
   // Match the 3D renderer: normal play follows the local character, while
   // editor views use their camera focus supplied by the caller.
@@ -103,7 +106,19 @@ export function drawMap2dSceneOverlay(
       : null;
     // Rugs and floor tiles lie under everything standing on them, whatever their centre.
     const flat = isFlatGroundProp(definition, prop.elevation);
-    items.push({ depth: flat ? Number.NEGATIVE_INFINITY : support?.prop.z ?? prop.z, elevation: prop.elevation ?? 0, order: 1,
+    // Standing props sort by their near (south) edge, as Gather y-sorts by an object's base, so a person
+    // standing just in front of a desk draws over it and one behind it is hidden by it.
+    const nearEdgeZ = (support ? support.prop.z + map2dHalfDepthM(support.prop) : prop.z + halfDepthPx / projection.pxPerM);
+    // A seat in use draws just behind the person on it; its front parts are drawn again just in front (F3).
+    const sitter = seated.get(prop.id);
+    const seatFront = sitter && boxModelBoxes(prop.asset);
+    if (sitter && seatFront) {
+      const anchor = { x: sitter.x - prop.x, z: sitter.z - prop.z, y: (sitter.elevation ?? 0) - (prop.elevation ?? 0) };
+      const ground = worldToScreen(projection, prop);
+      items.push({ depth: sitter.z, elevation: (sitter.elevation ?? 0) + 1e-3, order: 3,
+        draw: () => drawSeatFront(ctx, prop.asset, seatFront, prop.rotation, anchor, ground.x, ground.y - (prop.elevation ?? 0) * projection.pxPerM, projection.pxPerM) });
+    }
+    items.push({ depth: flat ? Number.NEGATIVE_INFINITY : sitter ? sitter.z - 1e-3 : nearEdgeZ, elevation: prop.elevation ?? 0, order: 1,
       draw: () => withMap2dPropWallClip(ctx, projection, prop,
         definition?.wallMounted ? null : layout,
         () => drawMap2dProp(ctx, projection, prop)) });

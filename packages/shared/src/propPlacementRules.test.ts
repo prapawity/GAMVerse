@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { duplicatePosition, propPlacementIssue, rowPositions, seatFacingRotation, seatUnreachable } from "./propPlacementRules.ts";
+import type { RoomLayoutProp, RoomLayoutZone } from "./roomLayout.ts";
+
+const room: RoomLayoutZone = { id: "r", name: "R", kind: "meeting", x: 0, z: 0, width: 10, depth: 10, color: "#fff" };
+const wall = { id: "r-wall-s", axis: "horizontal" as const, x: 0, z: 4.91, length: 10, thickness: 0.18, height: 2.5 };
+const door = { id: "d", wallId: "r-wall-s", offset: 0, width: 1.6 };
+const crate = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "ship-cargo-crate", x, z, width: 1, depth: 1, rotation: 0, collision: true });
+const rug = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "ship-rug-round", x, z, width: 2, depth: 2, rotation: 0, collision: false });
+const layout = (props: RoomLayoutProp[]) => ({ props, walls: [wall], doors: [door], zones: [room] });
+
+test("P1: blockers may not overlap; rugs may", () => {
+  assert.equal(propPlacementIssue(crate("b", 0.5, 0), layout([crate("a", 0, 0)])), "overlap");
+  assert.equal(propPlacementIssue(crate("b", 1, 0), layout([crate("a", 0, 0)])), null, "touching is fine");
+  assert.equal(propPlacementIssue(rug("r", 0, 0), layout([crate("a", 0, 0)])), null);
+  assert.equal(propPlacementIssue(crate("b", 0, 0), layout([rug("r", 0, 0)])), null, "a crate can stand on a rug");
+});
+
+test("P2: a doorway keeps 1 m clear on each side", () => {
+  assert.equal(propPlacementIssue(crate("b", 0, 4), layout([])), "door");
+  assert.equal(propPlacementIssue(crate("b", 2, 4), layout([])), null);
+});
+
+test("P3: no prop across a wall or out of its room", () => {
+  assert.equal(propPlacementIssue(crate("b", 3, 4.8), layout([])), "wall");
+  assert.equal(propPlacementIssue(crate("b", 4.8, 0), layout([])), "outside");
+});
+
+test("every room the furnished templates lay out passes the placement rules, so its props stay editable", async () => {
+  const { createCampusOfficeDraft } = await import("./campusFurnishing.ts");
+  const { layout } = createCampusOfficeDraft({ totalPeople: 60, peoplePerTeam: 6, teamCount: 10, seed: 3 }, "furnished");
+  const refused = layout.props.filter((prop) => propPlacementIssue(prop, layout)).map((prop) => prop.id);
+  assert.deepEqual(refused, []);
+});
+
+test("a duplicate lands on the nearest free grid step", () => {
+  assert.deepEqual(duplicatePosition(crate("a", 0, 0), layout([crate("a", 0, 0), crate("b", 1, 0)])), { x: 0, z: 1 });
+});
+
+test("a row of copies steps one footprint at a time and stops before a wall", () => {
+  const row = rowPositions(crate("a", 0, 0), layout([crate("a", 0, 0)]), 10, 1, 0);
+  assert.deepEqual(row.map((p) => p.x), [1, 2, 3, 4], "x 4 is the last whole crate inside the 10 m room");
+});
+
+const chair = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "ship-dining-chair", x, z, width: 1, depth: 1, rotation: 0, collision: true });
+const table: RoomLayoutProp = { id: "t", asset: "ship-dining-table", x: 0, z: 0, width: 2, depth: 1, rotation: 0, collision: true };
+
+test("a chair placed beside a table turns to face it", () => {
+  assert.equal(seatFacingRotation(chair("c", 0, 1.2), [table]), 0, "south of the table: faces north (-z)");
+  assert.equal(Math.abs(seatFacingRotation(chair("c", 0, -1.2), [table])!), Math.PI, "north of the table: half turn");
+  assert.equal(seatFacingRotation(chair("c", 6, 6), [table]), null, "nothing near");
+});
+
+test("a seat boxed in on every side is flagged unreachable", () => {
+  const seat = chair("s", 0, 0);
+  const box = [crate("n", 0, -1), crate("s2", 0, 1), crate("w", -1, 0), crate("e", 1, 0)];
+  assert.equal(seatUnreachable(seat, layout([seat, ...box])), true);
+  assert.equal(seatUnreachable(seat, layout([seat, ...box.slice(1)])), false);
+});

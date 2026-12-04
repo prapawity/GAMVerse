@@ -1,3 +1,4 @@
+import { changedPropPlacementError } from "./propPlacementCheck.js";
 import { tokenHash } from "../infra/tokenHash.js";
 import { DeskRepository, projectOfficeDeskConfig, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
 import type { Pool } from "pg";
@@ -129,9 +130,10 @@ function normalizeOfficeProps(rawProps: unknown[], dimensions: { width: number; 
   return props;
 }
 
-async function officeMapDimensions(storage: NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>, officeId: string) {
+async function officeMapGeometry(storage: NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>, officeId: string) {
   const mapConfigResult = await storage.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
-  return readRoomLayout(mapConfigResult.rows[0]?.config).dimensions ?? { width: 200, depth: 250 };
+  const layout = readRoomLayout(mapConfigResult.rows[0]?.config);
+  return { dimensions: layout.dimensions ?? { width: 200, depth: 250 }, walls: layout.walls, doors: layout.doors, zones: layout.zones };
 }
 
 export async function saveOfficeProps(username: string, officeId: string, value: unknown, isMaintainer = false, dependencies = officePersistenceDependencies()): Promise<OfficePropsSnapshot> {
@@ -143,7 +145,8 @@ export async function saveOfficeProps(username: string, officeId: string, value:
   if (!Number.isInteger(body.configVersion) || Number(body.configVersion) < 1) throw new Error("Office props version is invalid.");
   if (!Array.isArray(body.props) || body.props.length > MAX_OFFICE_PROPS) throw new Error(`Office props limit exceeded (maximum ${MAX_OFFICE_PROPS.toLocaleString()}).`);
   validateOfficePropInteractions(body.props);
-  const dimensions = await officeMapDimensions(storage, officeId);
+  const geometry = await officeMapGeometry(storage, officeId);
+  const dimensions = geometry.dimensions;
 
   const client = await storage.connect();
   try {
@@ -167,6 +170,8 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     }
     const previousProps = readRoomLayout({ layout: { props: row.props } }).props;
     const props = normalizeOfficeProps(body.props, dimensions, previousProps);
+    const placementError = changedPropPlacementError(previousProps, props, geometry);
+    if (placementError) throw new Error(placementError);
     const next = await client.query<{ props: unknown; config_version: number }>(
       `UPDATE app_office_props SET config_version = config_version + 1, props = $2::jsonb, updated_at = now()
        WHERE office_id = $1 RETURNING props, config_version`, [officeId, JSON.stringify(props)],
@@ -236,7 +241,8 @@ async function drainPropOps(officeId: string, queue: { pending: PropOpsRequest[]
 async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, opsLists: PropOp[][]): Promise<OfficePropOpsResult[]> {
   // Read the map size before taking a connection; asking the pool for a second connection
   // while holding one starves the pool as soon as several saves queue on the row lock.
-  const dimensions = await officeMapDimensions(storage, officeId);
+  const geometry = await officeMapGeometry(storage, officeId);
+  const dimensions = geometry.dimensions;
   const client = await storage.connect();
   try {
     await client.query("BEGIN");
@@ -266,6 +272,8 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
     if (state.length > MAX_OFFICE_PROPS) throw new Error(`Office props limit exceeded (maximum ${MAX_OFFICE_PROPS.toLocaleString()}).`);
     // The merged result goes through the same validation as a full save.
     const props = normalizeOfficeProps(state, dimensions, previousProps);
+    const placementError = changedPropPlacementError(previousProps, props, geometry);
+    if (placementError) throw new Error(placementError);
     const next = await client.query<{ config_version: number }>(
       `UPDATE app_office_props SET config_version = config_version + 1, props = $2::jsonb, updated_at = now()
        WHERE office_id = $1 RETURNING config_version`, [officeId, JSON.stringify(props)],

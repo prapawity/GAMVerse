@@ -235,7 +235,7 @@ function segmentWall(wall: RoomLayoutWall, segment: SolidWallSpan): RoomLayoutWa
     z: wall.z + (wall.axis === "vertical" ? midpointM : 0) };
 }
 
-export type Map2dWallDrawItem = { depth: number; draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, actors?: readonly Map2dActorPoint[], doorProgress?: ReadonlyMap<string, number>): void };
+export type Map2dWallDrawItem = { depth: number; /** Ground footprint of a vertical span, for the person-beside-wall rule. */ bounds?: { left: number; right: number; far: number; near: number }; draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, actors?: readonly Map2dActorPoint[], doorProgress?: ReadonlyMap<string, number>): void };
 const wallDrawItemsCache = new WeakMap<RoomLayout, readonly Map2dWallDrawItem[]>();
 
 type Map2dWallLayoutIndex = {
@@ -280,7 +280,8 @@ export function map2dWallDrawItems(layout: RoomLayout): readonly Map2dWallDrawIt
       // Sort horizontal walls at their near edge, not their centre, so a
       // character or prop just behind the wall cannot paint over its face.
       const depth = span.z + (span.axis === "horizontal" ? span.thickness / 2 : 0);
-      items.push({ depth, draw: (ctx, p, actors = []) => drawWallSpan(ctx, p, span, actors.some(actor => actor.local && wallOccludesActor(span, actor)), windowed) });
+      const bounds = span.axis === "vertical" ? { left: span.x - span.thickness / 2, right: span.x + span.thickness / 2, far: span.z - span.length / 2, near: span.z + span.length / 2 } : undefined;
+      items.push({ depth, ...(bounds ? { bounds } : {}), draw: (ctx, p, actors = []) => drawWallSpan(ctx, p, span, actors.some(actor => actor.local && wallOccludesActor(span, actor)), windowed) });
     }
     for (const door of doors) {
       const thresholdDepth = wall.z + (wall.axis === "vertical" ? door.offset : 0);

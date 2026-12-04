@@ -126,3 +126,17 @@
   .modify-props-thumb { height: 48px; }
   .modify-props-footer > span { display: none; }
 }
+
+/* Selected-prop tools and ready-made sets: wrapping rows so nothing overflows the panel. */
+.modify-props-tools, .modify-props-sets { display: grid; gap: 8px; margin: 0 0 10px; border-radius: 9px; padding: 10px; background: rgba(142,202,230,.16); font-size: 11px; }
+.modify-props-tools-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.modify-props-tools-title span, .modify-props-sets summary span { opacity: .7; font-weight: 400; }
+.modify-props-tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.modify-props-tools-row button { min-height: 28px; border: 1px solid rgba(2,48,71,.16); border-radius: 7px; padding: 0 10px; color: #023047; background: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+.modify-props-tools-row input { width: 52px; min-height: 28px; border: 1px solid rgba(2,48,71,.16); border-radius: 7px; padding: 0 6px; color: #023047; background: #fff; font-weight: 700; }
+.modify-props-sets summary { cursor: pointer; font-weight: 700; }
+
+/* The selected-prop tools stay pinned at the top while the prop list scrolls under them. */
+.modify-props-tools { position: sticky; top: 0; z-index: 2; background: #2c2547; box-shadow: 0 6px 12px rgba(7,11,26,.35); }
+/* A fade at the right edge says the category strip scrolls sideways. */
+.modify-props-categories { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }

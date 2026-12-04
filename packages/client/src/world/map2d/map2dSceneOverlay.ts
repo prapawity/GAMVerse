@@ -1,6 +1,9 @@
 import { boxModelBoxes } from "../../assets/boxModels/boxModels";
 import { drawSeatFront } from "./boxModelSprite";
-import { isFlatGroundProp, map2dHalfDepthM } from "./map2dPropLayering";
+import { isFlatGroundProp, isWalkOnPlatform, map2dHalfDepthM } from "./map2dPropLayering";
+import { actorSortDepth, DEEP_OBSTACLE_MIN_DEPTH_M, type DeepObstacle } from "./map2dActorDepth";
+/** Walk-on platforms draw after rugs (negative infinity) and before everything standing. */
+const PLATFORM_DEPTH = -1e9;
 import { doorRoom, roomOccupied } from "../doorOccupancy";
 import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { shouldRenderDistanceCulledProp } from "../propDistanceCulling";
@@ -73,7 +76,9 @@ export function drawMap2dSceneOverlay(
     doorProgress.set(door.id, progress.progress);
     doorAnimationActive ||= progress.animating;
   }
+  const deepObstacles: DeepObstacle[] = [];
   for (const wall of layout ? map2dWallDrawItems(layout) : []) {
+    if (wall.bounds && wall.bounds.near - wall.bounds.far > DEEP_OBSTACLE_MIN_DEPTH_M) deepObstacles.push(wall.bounds);
     items.push({ depth: wall.depth, elevation: 0, order: 0, draw: actors => wall.draw(ctx, projection, actors, doorProgress) });
   }
   const hasElevatedProps = props.some(prop => (prop.elevation ?? 0) > 0);
@@ -106,6 +111,10 @@ export function drawMap2dSceneOverlay(
       : null;
     // Rugs and floor tiles lie under everything standing on them, whatever their centre.
     const flat = isFlatGroundProp(definition, prop.elevation);
+    const platform = isWalkOnPlatform(definition);
+    const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM;
+    if (!flat && !platform && !prop.elevation && halfDepthM * 2 > DEEP_OBSTACLE_MIN_DEPTH_M)
+      deepObstacles.push({ left: prop.x - halfWidthM, right: prop.x + halfWidthM, far: prop.z - halfDepthM, near: prop.z + halfDepthM });
     // Standing props sort by their near (south) edge, as Gather y-sorts by an object's base, so a person
     // standing just in front of a desk draws over it and one behind it is hidden by it.
     const nearEdgeZ = (support ? support.prop.z + map2dHalfDepthM(support.prop) : prop.z + halfDepthPx / projection.pxPerM);
@@ -118,7 +127,7 @@ export function drawMap2dSceneOverlay(
       items.push({ depth: sitter.z, elevation: (sitter.elevation ?? 0) + 1e-3, order: 3,
         draw: () => drawSeatFront(ctx, prop.asset, seatFront, prop.rotation, anchor, ground.x, ground.y - (prop.elevation ?? 0) * projection.pxPerM, projection.pxPerM) });
     }
-    items.push({ depth: flat ? Number.NEGATIVE_INFINITY : sitter ? sitter.z - 1e-3 : nearEdgeZ, elevation: prop.elevation ?? 0, order: 1,
+    items.push({ depth: flat ? Number.NEGATIVE_INFINITY : platform ? PLATFORM_DEPTH : sitter ? sitter.z - 1e-3 : nearEdgeZ, elevation: prop.elevation ?? 0, order: 1,
       draw: () => withMap2dPropWallClip(ctx, projection, prop,
         definition?.wallMounted ? null : layout,
         () => drawMap2dProp(ctx, projection, prop)) });
@@ -127,7 +136,7 @@ export function drawMap2dSceneOverlay(
     const dx = actor.x - projection.center.x;
     const dz = actor.z - projection.center.z;
     if (dx * dx + dz * dz > MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M * MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M) continue;
-    items.push({ depth: actor.z, elevation: actor.elevation ?? 0, order: 2, draw: () => actor.draw(ctx, projection) });
+    items.push({ depth: actor.seatPropId ? actor.z : actorSortDepth(actor, deepObstacles), elevation: actor.elevation ?? 0, order: 2, draw: () => actor.draw(ctx, projection) });
   }
   items.sort((a, b) => a.depth - b.depth || a.elevation - b.elevation || a.order - b.order);
   for (const item of items) item.draw(actorPoints);

@@ -107,6 +107,10 @@ The server validates map dimensions, counts, allowlisted assets, entrances, spaw
 
 ### Realtime and media
 
+LiveKit publishing (`client/src/ui/media/mediaPublishDefaults.ts`): video prefers VP9 with a VP8 backup codec, cameras
+add 180p/360p simulcast layers and degrade "balanced" (smooth before sharp), screen shares keep resolution, and audio
+keeps RED and DTX on explicitly.
+
 The 3D client caches fitted static model local matrices and uses focused static
 prop/wall `StaticSceneGroup` roots to skip unchanged descendant world-matrix traversal. Identity
 scene/campus ancestors do not force updates each frame. Editor translations
@@ -212,6 +216,14 @@ Plans for multi-phase work are kept here, one short subsection each, and removed
 - Props without generated art still render their third-party GLTF models; replace them through the pixel/voxel
   pipeline (`pnpm --filter @gammyverse/client pixel-sprites`, sources under `packages/client/assets`).
 - Vehicles are 2.5D directional sprites; check their facing against travel direction in the browser.
+
+### 2D layering and prop placement (remaining)
+Done: walk-on platforms and people beside deep props in 2D; placement rules (`shared/src/propPlacementRules.ts`,
+re-checked by the server for changed props); duplicate, rows, ready-made sets (`shared/src/propSets.ts`), Shift-click
+multi-select with group move/rotate/delete, seats facing tables, unreachable-seat warning, red ghost and alignment
+guides in the 3D editor. Still open: box (drag) selection, rotating a set before placing it, the red ghost and guides in
+the 2D map view, and 2D layering cases S3 (props in front of a seat cover only its lower part), G3 (shadows on the ground
+layer) and T2 (outline for fully hidden people).
 
 ### Realtime capacity
 - Workload separation (route search in workers) has phases 0–1 locally; no capacity certification or production

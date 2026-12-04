@@ -1,3 +1,4 @@
+import { mediaPublishDefaults } from "./mediaPublishDefaults";
 import type { Room } from "livekit-client";
 import type { VoiceRoomAdapter } from "./voiceRoomSession";
 import { isVoiceDeniedStatus } from "./voiceToken";
@@ -6,11 +7,12 @@ import { mediaDeviceCaptureDefaults, readMediaDevicePreferences } from "./mediaD
 const VOICE_DISCONNECTED_ERROR_LABEL = "Voice disconnected.";
 
 export async function createVoiceRoom(): Promise<VoiceRoomAdapter<Room>> {
-  const { Room, RoomEvent, ConnectionError, DisconnectReason } = await import("livekit-client");
+  const { Room, RoomEvent, ConnectionError, DisconnectReason, VideoPreset } = await import("livekit-client");
   const devices = readMediaDevicePreferences();
   return {
     room: new Room({
       adaptiveStream: true, dynacast: true,
+      publishDefaults: mediaPublishDefaults(VideoPreset),
       // Membership rotation disconnects proximity rooms; the session republishes only after a fresh grant.
       stopLocalTrackOnUnpublish: false,
       ...mediaDeviceCaptureDefaults(devices),

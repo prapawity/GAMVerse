@@ -9,6 +9,7 @@ import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import { roomWallHasWindow } from "./roomWindows";
 import { mergeWallGroups } from "./wallMerge";
+import { placementFeedback } from "./placementFeedback";
 import { createDoorLeafMesh } from "./doorLeafMesh";
 import { createZoneOutlineBatch, type ZoneOutline } from "./zoneOutlineBatch";
 import { sceneDrawBreakdown } from "./sceneDrawBreakdown";
@@ -166,8 +167,10 @@ interface Props {
   onMoveProp?: (id: string, position: { x: number; z: number; elevation?: number }) => void;
   onRotateProp?: (id: string) => void;
   onDeleteProp?: (id: string) => void;
-  onSelectMapItem?: (id: string | null) => void;
+  onSelectMapItem?: (id: string | null, options?: { additive?: boolean }) => void;
   selectedMapItemId?: string | null;
+  /** Props picked in addition to the primary one (Shift-click), highlighted too. */
+  selectedMapItemIds?: readonly string[];
   onDrawPrivateZone?: (first: { x: number; z: number }, second: { x: number; z: number }) => void;
   zoneDrawing?: boolean;
   onZoneAreaDrawn?: (area: { x: number; z: number; width: number; depth: number }) => void;
@@ -781,7 +784,7 @@ function snapCampusPropPointInZone(
   return x === null || z === null ? null : { x, z };
 }
 
-export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelFeedback = null, travelRequesting = false, onCancelTravel, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, personalDeskZone = null, onReturnToDesk, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItem, selectedMapItemId = null, onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorUsername = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange }: Props) {
+export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelFeedback = null, travelRequesting = false, onCancelTravel, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, personalDeskZone = null, onReturnToDesk, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorUsername = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const currentPrivateZoneIdRef = useRef(currentPrivateZoneId);
   currentPrivateZoneIdRef.current = currentPrivateZoneId;
@@ -919,6 +922,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   cameraRoomKeyRef.current = cameraRoomKey;
   const buildModeRef = useRef(buildMode); buildModeRef.current = buildMode;
   const selectedMapItemIdRef = useRef(selectedMapItemId); selectedMapItemIdRef.current = selectedMapItemId;
+  const selectedMapItemIdsRef = useRef(selectedMapItemIds); selectedMapItemIdsRef.current = selectedMapItemIds;
   const selectedMapZoneIdRef = useRef(selectedMapZoneId); selectedMapZoneIdRef.current = selectedMapZoneId;
   const buildToolRef = useRef(buildTool); buildToolRef.current = buildTool;
   const selectedAssetRef = useRef(selectedAsset); selectedAssetRef.current = selectedAsset;
@@ -1431,6 +1435,11 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     placementOutline.position.y = 0.055;
     placementOutline.renderOrder = 6;
     placementGhost.add(placementOutline);
+    const placementGuides = new THREE.Group();
+    placementGuides.name = "Placement alignment guides";
+    const placementGuideMaterial = new THREE.LineBasicMaterial({ color: "#6fe3ff", depthTest: false });
+    let placementFeedbackKey = "";
+    scene.add(placementGuides);
     let placementGhostAsset: string | null = null;
     let placementGhostLoadId = 0;
     let placementGhostPosition = { x: mapWorld.width / 2, z: mapWorld.depth / 2 };
@@ -2642,8 +2651,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           return;
         }
         const propId = getOfficePropIdAt(event.clientX, event.clientY);
-        buildCallbacksRef.current.onSelectMapItem?.(propId);
-        if (propId) {
+        buildCallbacksRef.current.onSelectMapItem?.(propId, { additive: event.shiftKey });
+        if (propId && !event.shiftKey) {
           setPropActionMenu({ id: propId, ...getOfficePropActionPosition(propId, event.clientX, event.clientY) });
         }
         if (propId && movePropArmedIdRef.current === propId) {
@@ -3637,7 +3646,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         entry.label.visible = lobbyRoomNamesVisible && isWithinRoomLabelRadius(entry.root.position.x, entry.root.position.z);
       }
       mapSceneLayers.setEditing(buildModeRef.current);
-      for (const [id, highlight] of mapPropSelectionHighlights) highlight.visible = buildModeRef.current && selectedMapItemIdRef.current === id;
+      for (const [id, highlight] of mapPropSelectionHighlights) highlight.visible = buildModeRef.current && (selectedMapItemIdRef.current === id || selectedMapItemIdsRef.current.includes(id));
       for (const [id, highlight] of mapZoneSelectionHighlights) highlight.visible = mapEditModeRef.current && selectedMapZoneIdRef.current === id;
       mapEditOverlay.visible = campusOverviewRef.current && (mapEditModeRef.current || buildModeRef.current);
       // A lobby session renders and moves on the shared campus map; meeting/private
@@ -3875,7 +3884,27 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       placementGhost.visible = Boolean(activePlacementAsset && hasPlacementPointer && campusOverviewRef.current && buildModeRef.current);
       if (placementGhost.visible) {
         placementGhost.position.set(placementGhostPosition.x, placementGhostElevation, placementGhostPosition.z);
+        // Red ghost when the spot breaks a placement rule; cyan guides to props lined up with it (placementFeedback.ts).
+        const layoutX = placementGhostPosition.x - mapWorld.width / 2, layoutZ = placementGhostPosition.z - mapWorld.depth / 2;
+        const feedbackKey = `${activePlacementAsset}|${layoutX.toFixed(2)}|${layoutZ.toFixed(2)}|${fullLayoutRef.current?.props.length ?? 0}`;
+        if (feedbackKey !== placementFeedbackKey && fullLayoutRef.current && activePlacementAsset) {
+          placementFeedbackKey = feedbackKey;
+          const feedback = placementFeedback(activePlacementAsset, layoutX, layoutZ, fullLayoutRef.current);
+          const definition = ROOM_PROP_CATALOG.find((item) => item.asset === activePlacementAsset);
+          (placementFootprint.material as THREE.MeshBasicMaterial).color.set(feedback.issue ? "#e63946" : definition?.collision ? "#ffb703" : "#219ebc");
+          (placementOutline.material as THREE.LineBasicMaterial).color.set(feedback.issue ? "#e63946" : definition?.collision ? "#fb8500" : "#219ebc");
+          for (const child of placementGuides.children) (child as THREE.Line).geometry.dispose();
+          placementGuides.clear();
+          for (const guide of feedback.guides) {
+            const a = guide.axis === "x" ? new THREE.Vector3(guide.at, 0.07, guide.from) : new THREE.Vector3(guide.from, 0.07, guide.at);
+            const b = guide.axis === "x" ? new THREE.Vector3(guide.at, 0.07, guide.to) : new THREE.Vector3(guide.to, 0.07, guide.at);
+            const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), placementGuideMaterial);
+            line.position.set(mapWorld.width / 2, 0, mapWorld.depth / 2);
+            placementGuides.add(line);
+          }
+        }
       }
+      placementGuides.visible = placementGhost.visible;
       zoneRoofs.update(roofZones, players.values(), camera, framePolicy.update3dPresentation && campusOverviewRef.current);
       renderer.domElement.style.opacity = showMap2d ? "0" : "1";
       if (map2dViewRef) map2dViewRef.current = showMap2d;

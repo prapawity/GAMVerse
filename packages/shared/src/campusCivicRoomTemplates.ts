@@ -75,7 +75,8 @@ export function campusLobbyPlacements(zone: RoomLayoutZone): StarterPlacement[] 
       { key: `waiting-lamp-${side}`, asset: "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7", xM: zone.width / 2 - 1, zM: side * 3.8 },
     ]),
     { key: "reception-library", asset: "external-pixel-modern-office-pixel-modern-office-bookshelf-binders-33ed7a74", xM: -2.5, zM: northM },
-    { key: "reception-coffee", asset: "kit:kitchencoffeemachine", xM: -1, zM: northM },
+    // The 1.5 m coffee unit stands a little further in, so it does not cross the north wall.
+    { key: "reception-coffee", asset: "kit:kitchencoffeemachine", xM: -1, zM: northM + 0.25 },
     { key: "reception-bin", asset: "kit:trashcan", xM: 0, zM: northM },
     { key: "reception-wayfinding", asset: "office-wayfinding-sign", xM: zone.width / 2 - 1, zM: -1.5 },
     // Ship lobby dressing: rugs under the reception and waiting groups, an info kiosk opposite the sign by the east door,

@@ -23,3 +23,9 @@ export function smallPropEmphasis(definition: Pick<RoomPropDefinition, "width" |
   const t = Math.min(1, Math.max(0, (size - SMALL_PROP_FULL_M) / (SMALL_PROP_NONE_M - SMALL_PROP_FULL_M)));
   return SMALL_PROP_EMPHASIS + (1 - SMALL_PROP_EMPHASIS) * t;
 }
+
+/** Walk-on platforms (a stage, a landing pad): low, non-blocking and large. People stand on them, so 2D draws them as
+ * ground, under everyone, instead of sorting them by their front edge (which hid whoever was on the stage). */
+export function isWalkOnPlatform(definition: Pick<RoomPropDefinition, "collision" | "height" | "width" | "depth"> | undefined) {
+  return Boolean(definition && !definition.collision && definition.height <= 0.7 && definition.height > FLAT_PROP_MAX_HEIGHT_M && Math.max(definition.width, definition.depth) >= 1.5);
+}

@@ -1,3 +1,6 @@
+import { CAMERA_DEGRADATION_PREFERENCE, SCREEN_DEGRADATION_PREFERENCE } from "./media/mediaPublishDefaults";
+import { moveSelection, selectedPropIds, selectProp } from "./propSelection";
+import { roomPropCollisionFootprint, overlappingProp, PROP_SETS, rotatedPropSetItems, rowPositions, seatFacingRotation, seatUnreachable, duplicatePosition, PROP_PLACEMENT_ISSUE_LABEL, propPlacementIssue } from "@gammyverse/shared";
 import { VoiceMediaWorkspace } from "./media/VoiceMediaWorkspace";
 import { BrandMark } from "./BrandMark";
 import { BrandWordmark } from "./BrandWordmark";
@@ -177,7 +180,6 @@ const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "A
 const CAMERA_MAX_BITRATE_BPS = 1_500_000;
 const SCREEN_MAX_BITRATE_BPS = 4_000_000;
 const MEDIA_MAX_FRAMERATE_FPS = 30;
-const MEDIA_DEGRADATION_PREFERENCE = "maintain-resolution";
 const RECONNECT_VOICE_LABEL = "Reconnect voice";
 
 function usePanelPresence(isOpen: boolean, exitDuration = 260) {
@@ -1500,7 +1502,7 @@ export function OfficeApp() {
     const enable = !cameraEnabled;
     await room.localParticipant.setCameraEnabled(enable, CAMERA_CAPTURE_720P30, {
       videoEncoding: { maxBitrate: CAMERA_MAX_BITRATE_BPS, maxFramerate: MEDIA_MAX_FRAMERATE_FPS },
-      degradationPreference: MEDIA_DEGRADATION_PREFERENCE,
+      degradationPreference: CAMERA_DEGRADATION_PREFERENCE,
     });
     if (enable && cameraBackgroundModeRef.current !== "off") {
       const { Track } = await import("livekit-client");
@@ -1522,7 +1524,7 @@ export function OfficeApp() {
       : [];
     await room.localParticipant.setScreenShareEnabled(!sharing, SCREEN_CAPTURE_1080P30, {
       screenShareEncoding: { maxBitrate: SCREEN_MAX_BITRATE_BPS, maxFramerate: MEDIA_MAX_FRAMERATE_FPS },
-      degradationPreference: MEDIA_DEGRADATION_PREFERENCE,
+      degradationPreference: SCREEN_DEGRADATION_PREFERENCE,
     });
     tracks.forEach(track => track.stop());
   }, "screen_share");
@@ -1980,6 +1982,86 @@ export function OfficeApp() {
     setSelectedModifyPropAsset(null);
   };
 
+  // Placement rules (shared/src/propPlacementRules.ts): a placement that overlaps, blocks a door, crosses a wall or
+  // sticks out of its room is refused and the editor says why.
+  // A seat with every side blocked still places, with a warning: nobody could walk up and sit on it.
+  const warnIfSeatUnreachable = (prop: RoomLayoutProp, draft: readonly RoomLayoutProp[]) => {
+    if (!officeMapLayout || !seatUnreachable(prop, { props: [...draft], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones })) return;
+    queueMicrotask(() => setModifyPropsError("Placed, but nobody can reach this seat: every side is blocked."));
+  };
+  const placementRefused = (prop: RoomLayoutProp, draft: readonly RoomLayoutProp[]) => {
+    if (!officeMapLayout) return false;
+    const issue = propPlacementIssue(prop, { props: [...draft], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
+    queueMicrotask(() => setModifyPropsError(issue ? `Can't place here: ${PROP_PLACEMENT_ISSUE_LABEL[issue]}.` : null));
+    return Boolean(issue);
+  };
+  const duplicateOfficeProp = (id: string) => {
+    const source = modifyPropsDraft.find((prop) => prop.id === id);
+    if (!source || !officeMapLayout) return;
+    const spot = duplicatePosition(source, { props: modifyPropsDraft, walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
+    if (!spot) { setModifyPropsError("No free spot within 4 m to put a copy."); return; }
+    const copy: RoomLayoutProp = { ...source, id: `prop-${crypto.randomUUID()}`, x: spot.x, z: spot.z };
+    setModifyPropsDraft((current) => [...current, copy]);
+    setSelectedModifyPropId(copy.id);
+    setModifyPropsError(null);
+  };
+  // Cmd/Ctrl+D duplicates the selected prop while the props editor is open.
+  const duplicateShortcutRef = useRef<() => boolean>(() => false);
+  duplicateShortcutRef.current = () => {
+    if (!modifyPropsOpen || !selectedModifyPropId) return false;
+    duplicateOfficeProp(selectedModifyPropId);
+    return true;
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "d") return;
+      // Only take the browser's bookmark shortcut while a prop is selected in the editor.
+      if (duplicateShortcutRef.current()) event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // Ready-made sets (shared/src/propSets.ts) go down around where your character stands, all or nothing.
+  const placeOfficeSet = (setId: string, quarter = 0) => {
+    const set = PROP_SETS.find((item) => item.id === setId);
+    const me = localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined;
+    if (!set || !me || !officeMapLayout) return;
+    const anchor = { x: Math.round(me.x), z: Math.round(me.z) };
+    const added: RoomLayoutProp[] = [];
+    for (const item of rotatedPropSetItems(set, quarter)) {
+      const definition = ROOM_PROP_CATALOG.find((entry) => entry.asset === item.asset);
+      if (!definition) continue;
+      const prop: RoomLayoutProp = { id: `prop-${crypto.randomUUID()}`, asset: item.asset, x: anchor.x + item.dx, z: anchor.z + item.dz, rotation: item.rotation ?? 0, collision: definition.collision, width: definition.width, depth: definition.depth };
+      if (item.onSurface) {
+        const support = roomPropPlacementSupport([...modifyPropsDraft, ...added], item.asset, prop.x, prop.z, prop.rotation);
+        if (!support) continue;
+        prop.elevation = support.elevation;
+      }
+      const issue = propPlacementIssue(prop, { props: [...modifyPropsDraft, ...added], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
+      if (issue) { setModifyPropsError(`Can't place "${set.label}" here: ${PROP_PLACEMENT_ISSUE_LABEL[issue]}. Stand somewhere more open.`); return; }
+      added.push(prop);
+    }
+    setModifyPropsDraft((current) => [...current, ...added]);
+    setModifyPropsError(null);
+  };
+  const rowOfficeProp = (id: string, count: number, dirX: number, dirZ: number) => {
+    const source = modifyPropsDraft.find((prop) => prop.id === id);
+    if (!source || !officeMapLayout) return;
+    const spots = rowPositions(source, { props: modifyPropsDraft, walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones }, count, dirX, dirZ);
+    if (!spots.length) {
+      // Say what blocks the first spot, e.g. "the first spot overlaps Conifer Park Tree".
+      const step = { width: Math.max(1, Math.ceil(roomPropCollisionFootprint(source).width)), depth: Math.max(1, Math.ceil(roomPropCollisionFootprint(source).depth)) };
+      const first = { ...source, id: "~row", x: source.x + dirX * step.width, z: source.z + dirZ * step.depth };
+      const layout = { props: modifyPropsDraft, walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones };
+      const issue = propPlacementIssue(first, layout);
+      const blocker = issue === "overlap" ? overlappingProp(first, modifyPropsDraft) : undefined;
+      const name = blocker ? ROOM_PROP_CATALOG.find((item) => item.asset === blocker.asset)?.label ?? "another prop" : undefined;
+      setModifyPropsError(`No room for a row that way: the first spot ${name ? `overlaps ${name}` : issue ? PROP_PLACEMENT_ISSUE_LABEL[issue].toLowerCase() : "is blocked"}.`);
+      return;
+    }
+    setModifyPropsDraft((current) => [...current, ...spots.map((spot) => ({ ...source, id: `prop-${crypto.randomUUID()}`, x: spot.x, z: spot.z }))]);
+    setModifyPropsError(spots.length < count ? `Placed ${spots.length} of ${count}: the row ran into a wall, a door or another prop.` : null);
+  };
   const placeOfficeProp = (asset: RoomLayoutProp["asset"], position: { x: number; z: number; elevation?: number }) => {
     const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
     if (!definition) return;
@@ -1992,7 +2074,11 @@ export function OfficeApp() {
       const support = roomPropPlacementSupport(current, asset, x, z);
       if (definition.placementClass === "small" && !definition.allowFloorPlacement && !support) return current;
       const elevation = support?.elevation ?? 0;
-      const prop: RoomLayoutProp = { id, asset, x, z, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth, ...(elevation > 0 ? { elevation } : {}) };
+      // A seat dropped beside a table, desk or counter turns to face it (phase 5).
+      const rotation = elevation > 0 ? 0 : seatFacingRotation({ asset, x, z }, current) ?? 0;
+      const prop: RoomLayoutProp = { id, asset, x, z, rotation, collision: definition.collision, width: definition.width, depth: definition.depth, ...(elevation > 0 ? { elevation } : {}) };
+      if (placementRefused(prop, current)) return current;
+      warnIfSeatUnreachable(prop, [...current, prop]);
       return [...current, prop];
     });
     setSelectedModifyPropId(id);
@@ -2015,13 +2101,22 @@ export function OfficeApp() {
   };
 
   const moveOfficeProp = (id: string, position: { x: number; z: number; elevation?: number }) => {
+    // Dragging one prop of a multi-selection moves the whole selection by the same offset (all or nothing).
+    const group = selectedPropIds({ primary: selectedModifyPropId, extra: extraSelectedPropIds });
+    if (group.length > 1 && group.includes(id)) {
+      setModifyPropsDraft((current) => moveSelection(current, group, id, position, (moved, others) => placementRefused(moved, others.filter((other) => other.id !== moved.id))) ?? current);
+      return;
+    }
     setModifyPropsDraft((current) => current.map((prop) => {
       if (prop.id !== id) return prop;
       const support = roomPropPlacementSupport(current.filter((item) => item.id !== id), prop.asset, position.x, position.z, prop.rotation);
       const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
       if (definition?.placementClass === "small" && !definition.allowFloorPlacement && !support) return prop;
       const elevation = support?.elevation ?? 0;
-      return { ...prop, x: position.x, z: position.z, ...(elevation > 0 ? { elevation } : { elevation: undefined }) };
+      const moved = { ...prop, x: position.x, z: position.z, ...(elevation > 0 ? { elevation } : { elevation: undefined }) };
+      if (placementRefused(moved, current)) return prop;
+      warnIfSeatUnreachable(moved, current.map((item) => item.id === id ? moved : item));
+      return moved;
     }));
   };
 
@@ -2043,13 +2138,14 @@ export function OfficeApp() {
     // invalid overhang or silently dropping it to the floor.
     if (wasElevated && !support) return prop;
     const elevation = support?.elevation ?? 0;
-    return {
+    const rotated = {
       ...prop,
       rotation,
       x,
       z,
       ...(elevation > 0 ? { elevation } : { elevation: undefined }),
     };
+    return placementRefused(rotated, current) ? prop : rotated;
   }));
 
   const moveMapBuilding = (id: string, position: { x: number; z: number; elevation?: number }) => setOfficeMapLayout((layout) => {
@@ -2087,6 +2183,20 @@ export function OfficeApp() {
   const deleteMapBuilding = (id: string) => {
     setOfficeMapLayout((layout) => layout ? { ...layout, props: layout.props.filter((prop) => prop.id !== id) } : layout);
     setSelectedModifyPropId((current) => current === id ? null : current);
+  };
+  // Shift-click multi-selection (propSelection.ts): the extra props beside the primary selected one.
+  const [extraSelectedPropIds, setExtraSelectedPropIds] = useState<readonly string[]>([]);
+  const selectMapItem = (id: string | null, options?: { additive?: boolean }) => {
+    const next = selectProp({ primary: selectedModifyPropId, extra: extraSelectedPropIds }, id, Boolean(options?.additive));
+    setSelectedModifyPropId(next.primary);
+    setExtraSelectedPropIds(next.extra);
+  };
+  const rotateSelection = () => { for (const id of selectedPropIds({ primary: selectedModifyPropId, extra: extraSelectedPropIds })) rotateOfficeProp(id); };
+  const deleteSelection = () => {
+    const ids = new Set(selectedPropIds({ primary: selectedModifyPropId, extra: extraSelectedPropIds }));
+    setModifyPropsDraft((current) => current.filter((prop) => !ids.has(prop.id)));
+    setSelectedModifyPropId(null);
+    setExtraSelectedPropIds([]);
   };
   const deleteOfficeProp = (id: string) => {
     setModifyPropsDraft((current) => current.filter((prop) => prop.id !== id));
@@ -3220,7 +3330,7 @@ export function OfficeApp() {
         {(status === "error" || status === "disconnected") && <button type="button" onClick={() => clearSelectedOffice()}>Return to lobby</button>}
       </div>}
       {profileDialog}
-      <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelFeedback={travel.feedback} travelRequesting={travel.requesting} onCancelTravel={() => roomRef.current?.send("auto-move-cancel", {})} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} personalDeskZone={personalDeskZone} onReturnToDesk={returnToDesk} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={inboundAudioMutedRef.current} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen || userStatus !== "available"} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={selectedModifyPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) setSelectedModifyPropAsset(null); else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={setSelectedModifyPropId} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorUsername={mapEditorUsername} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={(destination, randomVehicle) => { if (appPausedRef.current) return; if (!travel.expectDestination(destination)) return; heldKeysRef.current.clear(); lockedMovementRef.current = null; roomRef.current?.send("auto-move", { ...destination, randomVehicle }); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
+      <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelFeedback={travel.feedback} travelRequesting={travel.requesting} onCancelTravel={() => roomRef.current?.send("auto-move-cancel", {})} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} personalDeskZone={personalDeskZone} onReturnToDesk={returnToDesk} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={inboundAudioMutedRef.current} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen || userStatus !== "available"} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={selectedModifyPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) setSelectedModifyPropAsset(null); else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} selectedMapItemIds={extraSelectedPropIds} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorUsername={mapEditorUsername} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={(destination, randomVehicle) => { if (appPausedRef.current) return; if (!travel.expectDestination(destination)) return; heldKeysRef.current.clear(); lockedMovementRef.current = null; roomRef.current?.send("auto-move", { ...destination, randomVehicle }); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
       <OfficeSocialOverlay social={social} room={status === "connected" ? roomRef.current as unknown as ChatTransport : null} endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} sessionKey={localSessionIdRef.current} chatTarget={chatTarget} chatTargetRevision={chatTargetRevision} chatContainer={chatContainer} chatVisible={activeLeftTab === "chat" && workspacePanelOpen} onUnread={setChatUnread} doNotDisturb={mediaSuppressed} zoneUsernames={zoneAudioUsernames} />
       {zoneMapOpen && <ZoneMapOverlay layout={displayedOfficeMapLayout} playersRef={playersRef} localSessionIdRef={localSessionIdRef} onClose={() => setZoneMapOpen(false)} />}
       <Minimap layout={displayedOfficeMapLayout} configVersion={mapPropsConfigVersion} playersRef={playersRef} localSessionIdRef={localSessionIdRef} cameraYawRef={cameraYawRef} northUpRef={map2dViewRef} hidden={mapEditMode || modifyPropsOpen} />
@@ -3505,7 +3615,7 @@ export function OfficeApp() {
           <button type="button" className="lobby-button primary" onClick={() => setFeatureDisabledDialog(null)}>OK</button>
         </section>
       </WorkspaceDialog>}
-      {modifyPropsOpen && officeMapLayout && <ModifyPropsEditor open={modifyPropsOpen} officeName={activeOffice.name} dimension={{ width: mapDimensions.width, depth: mapDimensions.depth, gridSize: 1 }} props={modifyPropsDraft} selectedPropId={selectedModifyPropId} placingAsset={selectedModifyPropAsset} error={modifyPropsError} onDraftChange={setModifyPropsDraft} onRequestPlacement={(asset) => setSelectedModifyPropAsset(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onRotateProp={rotateOfficeProp} onSave={saveModifyProps} onCancel={() => { setModifyPropsOpen(false); setSelectedModifyPropAsset(null); setSelectedModifyPropId(null); setModifyPropsError(null); }} />}
+      {modifyPropsOpen && officeMapLayout && <ModifyPropsEditor open={modifyPropsOpen} officeName={activeOffice.name} dimension={{ width: mapDimensions.width, depth: mapDimensions.depth, gridSize: 1 }} props={modifyPropsDraft} selectedPropId={selectedModifyPropId} placingAsset={selectedModifyPropAsset} error={modifyPropsError} onDraftChange={setModifyPropsDraft} onRequestPlacement={(asset) => setSelectedModifyPropAsset(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onRotateProp={rotateOfficeProp} onDuplicateProp={duplicateOfficeProp} onRowProp={rowOfficeProp} onPlaceSet={placeOfficeSet} extraSelectedCount={extraSelectedPropIds.length} onRotateSelection={rotateSelection} onDeleteSelection={deleteSelection} onSave={saveModifyProps} onCancel={() => { setModifyPropsOpen(false); setSelectedModifyPropAsset(null); setSelectedModifyPropId(null); setModifyPropsError(null); }} />}
       {modifyPropsBusy && <FullScreenLoading label="Loading office props…" />}
     </main>
   );

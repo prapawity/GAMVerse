@@ -71,3 +71,18 @@ test("lamps throw a light pool: models with a warm shade colour count as lamps",
   assert.equal(hasLampLight(boxModelBoxes("ship-floor-lamp")!), true);
   assert.equal(hasLampLight(boxModelBoxes("ship-dining-table")!), false);
 });
+
+test("G3: the ground part holds the contact shadow and the body part never does", async () => {
+  const { drawBoxModel } = await import("./boxModelSprite");
+  const { boxModelBoxes } = await import("../../assets/boxModels/boxModels");
+  const fills = (part: "body" | "ground") => {
+    const colors: string[] = [];
+    let fill = "";
+    const ctx = { set fillStyle(v: string) { fill = v; }, get fillStyle() { return fill; }, save() {}, restore() {}, fillRect() { colors.push(fill); } } as unknown as CanvasRenderingContext2D;
+    drawBoxModel(ctx, "ship-cargo-crate", boxModelBoxes("ship-cargo-crate")!, 0, 100, 100, 64, false, 0, part);
+    return colors;
+  };
+  const isShadow = (color: string) => color.startsWith("rgba(28, 20, 48");
+  assert.ok(fills("ground").some(isShadow) && fills("ground").every(isShadow));
+  assert.ok(!fills("body").some(isShadow));
+});

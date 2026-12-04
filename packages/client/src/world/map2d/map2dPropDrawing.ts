@@ -347,6 +347,14 @@ function drawInteractionBadge(ctx: CanvasRenderingContext2D, screenX: number, sc
   ctx.fillText(INTERACTION_GLYPH, xPx, yPx);
   ctx.restore();
 }
+/** The ground part of a box-model prop (contact shadow, lamp light pool), drawn on the ground layer under people (G3). */
+export function drawMap2dPropGround(ctx: CanvasRenderingContext2D, p: Map2dProjection, prop: RoomLayoutProp): void {
+  const boxes = boxModelBoxes(prop.asset);
+  const definition = PROP_DEFINITIONS.get(prop.asset);
+  if (!boxes || isFlatGroundProp(definition, prop.elevation) || (definition?.wallMounted && quarterTurn(prop.rotation) % 2 === 1)) return;
+  const ground = worldToScreen(p, prop);
+  drawBoxModel(ctx, prop.asset, boxes, prop.rotation, ground.x, ground.y - (prop.elevation ?? 0) * p.pxPerM, p.pxPerM * smallPropEmphasis(definition), false, 0, "ground");
+}
 /** Local normalized shapes retain the authoritative saved footprint and rotation. */
 export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection, prop: RoomLayoutProp): void {
   const ground = worldToScreen(p, prop);
@@ -367,7 +375,7 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
     const flat = isFlatGroundProp(definition, prop.elevation);
     const emphasis = flat ? 1 : smallPropEmphasis(definition);
     const glow = boxModelGlows(prop.asset) ? glowPulse(map2dPropAnimationTick(), propAnimationPhase(prop.id)) : 0;
-    drawBoxModel(ctx, prop.asset, boxes, prop.rotation, screen.x, screen.y, p.pxPerM * emphasis, flat, glow);
+    drawBoxModel(ctx, prop.asset, boxes, prop.rotation, screen.x, screen.y, p.pxPerM * emphasis, flat, glow, flat ? "all" : "body");
     if (prop.interaction) drawInteractionBadge(ctx, screen.x, screen.y, widthPx, depthPx);
     return;
   }

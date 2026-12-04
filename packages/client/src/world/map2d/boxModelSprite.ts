@@ -83,7 +83,10 @@ function facesFor(asset: string, boxes: readonly Box[], quarter: number) {
 /** Draws the model with its ground centre at (centerX, groundY) on screen, in three passes: a soft ground shadow, a dark
  * silhouette (every face grown by the outline width, so only the outer edge stays dark), then the faces with a light
  * rim on top faces and a crease where a front face meets the top above it. */
-function paintBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: readonly Box[], rotationRad: number, centerX: number, groundY: number, pxPerM: number, flat = false, shadow = true) {
+/** "ground" paints only the light pool and contact shadow, "body" everything else, "all" both (G3: the ground part is
+ * drawn on the ground layer so it never covers a person standing behind the prop). */
+export type BoxModelPart = "all" | "body" | "ground";
+function paintBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: readonly Box[], rotationRad: number, centerX: number, groundY: number, pxPerM: number, flat = false, shadow = true, part: BoxModelPart = "all") {
   const quarter = quarterTurn(rotationRad);
   const faces = facesFor(asset, boxes, quarter);
   // Pixel-art line work: one "art pixel" is 1/32 m (the 32 px tile grid), so outlines and trims scale with the zoom and
@@ -100,7 +103,8 @@ function paintBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: read
   const footprint = groundFootprint(turnedBoxes(asset, boxes, quarter));
   ctx.save();
   // Lamps throw a warm pool of light on the floor around them (D4), under everything else they draw.
-  if (!flat && shadow && hasLampLight(boxes)) {
+  const ground = part !== "body", body = part !== "ground";
+  if (ground && !flat && shadow && hasLampLight(boxes)) {
     const cx = centerX + footprint.x * pxPerM, cy = groundY + footprint.z * pxPerM, r = LAMP_POOL_RADIUS_M * pxPerM;
     const pool = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
     pool.addColorStop(0, "rgba(255, 214, 150, 0.32)");
@@ -117,7 +121,7 @@ function paintBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: read
     const sx = Math.round(centerX + (footprint.x - footprint.halfW) * pxPerM + offset);
     const sy = Math.round(groundY + (footprint.z - footprint.halfD) * pxPerM + offset);
     const sw = Math.max(2, Math.round(footprint.halfW * 2 * pxPerM)), sh = Math.max(2, Math.round(footprint.halfD * 2 * pxPerM));
-    if (shadow) {
+    if (shadow && ground) {
       ctx.fillStyle = SHADOW;
       ctx.fillRect(sx, sy, sw, sh);
       ctx.fillStyle = SHADOW_SOFT;
@@ -126,7 +130,7 @@ function paintBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: read
     }
     // Outline in each part's own darkest tone (C2), drawn as four edge strips so the corners stay open and the
     // silhouette reads rounded (C4). Inner parts paint over it, so only the outer edge stays dark.
-    for (const { face, x0, x1, y0, y1 } of rects) {
+    for (const { face, x0, x1, y0, y1 } of body ? rects : []) {
       ctx.fillStyle = darken(face.color, OUTLINE_DARKEN);
       ctx.fillRect(x0, y0 - art, x1 - x0, art);
       ctx.fillRect(x0, y1, x1 - x0, art);
@@ -134,7 +138,7 @@ function paintBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: read
       ctx.fillRect(x1, y0, art, y1 - y0);
     }
   }
-  for (const { face, x0, x1, y0, y1 } of rects) {
+  for (const { face, x0, x1, y0, y1 } of body ? rects : []) {
     ctx.fillStyle = face.color;
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     const w = x1 - x0, h = y1 - y0;
@@ -162,8 +166,8 @@ function paintBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: read
 const SPRITE_CACHE_LIMIT = 800;
 const spriteCache = new Map<string, { canvas: HTMLCanvasElement; originX: number; originY: number }>();
 
-function cachedSprite(asset: string, boxes: readonly Box[], quarter: number, pxPerM: number, flat: boolean) {
-  const key = `${asset}|${quarter}|${pxPerM.toFixed(3)}|${flat ? 1 : 0}`;
+function cachedSprite(asset: string, boxes: readonly Box[], quarter: number, pxPerM: number, flat: boolean, part: BoxModelPart) {
+  const key = `${asset}|${quarter}|${pxPerM.toFixed(3)}|${flat ? 1 : 0}|${part}`;
   let sprite = spriteCache.get(key);
   if (sprite) return sprite;
   const faces = facesFor(asset, boxes, quarter);
@@ -179,21 +183,21 @@ function cachedSprite(asset: string, boxes: readonly Box[], quarter: number, pxP
   canvas.width = Math.max(1, Math.ceil(right - left + margin * 2));
   canvas.height = Math.max(1, Math.ceil(bottom - top + margin * 2));
   const ctx = canvas.getContext("2d");
-  if (ctx) paintBoxModel(ctx, asset, boxes, quarter * Math.PI / 2, originX, originY, pxPerM, flat);
+  if (ctx) paintBoxModel(ctx, asset, boxes, quarter * Math.PI / 2, originX, originY, pxPerM, flat, true, part);
   if (spriteCache.size >= SPRITE_CACHE_LIMIT) spriteCache.clear();
   spriteCache.set(key, sprite = { canvas, originX, originY });
   return sprite;
 }
 
 /** Draws the model with its ground centre at (centerX, groundY) on screen, from the per-model sprite cache. */
-export function drawBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: readonly Box[], rotationRad: number, centerX: number, groundY: number, pxPerM: number, flat = false, glow = 0) {
-  if (typeof document === "undefined") { paintBoxModel(ctx, asset, boxes, rotationRad, centerX, groundY, pxPerM, flat); return; }
+export function drawBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: readonly Box[], rotationRad: number, centerX: number, groundY: number, pxPerM: number, flat = false, glow = 0, part: BoxModelPart = "all") {
+  if (typeof document === "undefined") { paintBoxModel(ctx, asset, boxes, rotationRad, centerX, groundY, pxPerM, flat, true, part); return; }
   const quarter = quarterTurn(rotationRad);
-  const sprite = cachedSprite(asset, boxes, quarter, pxPerM, flat);
+  const sprite = cachedSprite(asset, boxes, quarter, pxPerM, flat, part);
   const x = Math.round(centerX), y = Math.round(groundY);
   ctx.drawImage(sprite.canvas, x - sprite.originX, y - sprite.originY);
   // Cyan light strips pulse (H1): a light overlay on just those faces, strength `glow` (0..1) from the animation clock.
-  if (glow <= 0) return;
+  if (glow <= 0 || part === "ground") return;
   ctx.fillStyle = `rgba(214, 252, 255, ${(GLOW_MAX_ALPHA * glow).toFixed(3)})`;
   for (const face of facesFor(asset, boxes, quarter)) {
     if (!isGlowColor(face.color)) continue;

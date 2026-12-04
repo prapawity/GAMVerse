@@ -1,9 +1,12 @@
 import { boxModelBoxes } from "../../assets/boxModels/boxModels";
 import { drawSeatFront } from "./boxModelSprite";
+import { drawMap2dPropGround } from "./map2dPropDrawing";
 import { isFlatGroundProp, isWalkOnPlatform, map2dHalfDepthM } from "./map2dPropLayering";
 import { actorSortDepth, DEEP_OBSTACLE_MIN_DEPTH_M, type DeepObstacle } from "./map2dActorDepth";
 /** Walk-on platforms draw after rugs (negative infinity) and before everything standing. */
 const PLATFORM_DEPTH = -1e9;
+/** Ground shadows draw after rugs and before platforms. */
+const GROUND_SHADOW_DEPTH = -2e9;
 import { doorRoom, roomOccupied } from "../doorOccupancy";
 import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { shouldRenderDistanceCulledProp } from "../propDistanceCulling";
@@ -127,6 +130,8 @@ export function drawMap2dSceneOverlay(
       items.push({ depth: sitter.z, elevation: (sitter.elevation ?? 0) + 1e-3, order: 3,
         draw: () => drawSeatFront(ctx, prop.asset, seatFront, prop.rotation, anchor, ground.x, ground.y - (prop.elevation ?? 0) * projection.pxPerM, projection.pxPerM) });
     }
+    // Shadows and light pools of standing props lie on the ground layer, under every person (G3).
+    if (!flat && !(prop.elevation ?? 0)) items.push({ depth: GROUND_SHADOW_DEPTH, elevation: 0, order: 0, draw: () => drawMap2dPropGround(ctx, projection, prop) });
     items.push({ depth: flat ? Number.NEGATIVE_INFINITY : platform ? PLATFORM_DEPTH : sitter ? sitter.z - 1e-3 : nearEdgeZ, elevation: prop.elevation ?? 0, order: 1,
       draw: () => withMap2dPropWallClip(ctx, projection, prop,
         definition?.wallMounted ? null : layout,

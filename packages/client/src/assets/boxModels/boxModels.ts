@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { SHIP_PROPS } from "@gammyverse/shared";
 import { shipPropBoxes, type Box } from "./shipBoxModels";
+import { legacyBoxModels } from "./legacyBoxModels";
 
 // Hand-authored voxel-art models: each prop is a few flat-coloured boxes at real size (metres), like Crossy Road
 // furniture. Carving voxels from generated views turned seats, beds and vehicles into striped staircases and loose
@@ -100,9 +101,18 @@ const BOX_MODELS: Record<string, BoxModel> = {
 
 // The ship prop set builds its boxes from kind, size and colours; its model id is the asset id.
 for (const prop of SHIP_PROPS) BOX_MODELS[prop.asset] = { assets: [prop.asset], boxes: shipPropBoxes(prop) };
+// Older assets that room templates still place, unless a hand-authored model above already covers them.
+const HAND_AUTHORED = new Set(Object.values(BOX_MODELS).flatMap((model) => model.assets));
+for (const [asset, boxes] of legacyBoxModels()) if (!HAND_AUTHORED.has(asset)) BOX_MODELS[`legacy:${asset}`] = { assets: [asset], boxes };
 const MODEL_OF_ASSET = new Map(Object.entries(BOX_MODELS).flatMap(([id, model]) => model.assets.map((asset) => [asset, id] as const)));
 const geometries = new Map<string, THREE.BufferGeometry>();
 let material: THREE.MeshStandardMaterial | null = null;
+
+/** The boxes of an asset's box model (shared, do not mutate), for the 2D map's drawing of the same model. */
+export const boxModelBoxes = (asset: string): readonly Box[] | undefined => {
+  const id = MODEL_OF_ASSET.get(asset);
+  return id ? BOX_MODELS[id]!.boxes : undefined;
+};
 
 /** The hand-authored model id for a catalog asset, if it has one. */
 export const boxModelFor = (asset: string): string | undefined => MODEL_OF_ASSET.get(asset);

@@ -7,6 +7,8 @@ import { applyLyingCharacterPose } from "./lyingCharacterPose";
 import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
+import { roomWallHasWindow } from "./roomWindows";
+import { doorRoom, doorShouldOpen, roomOccupied } from "./doorOccupancy";
 import { createRenderActivityController } from "./renderActivity/renderActivityController";
 import { shouldSkipFrame } from "./renderActivity/renderActivityPolicy";
 import { updateFootstepSound, updateVehicleEngineSound } from "../audio/movementSounds";
@@ -1226,6 +1228,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       z: number;
       hinges: Array<{ group: THREE.Group; openAngle: number }>;
       openUntil: number;
+      room: RoomLayoutZone | undefined;
     }> = [];
     // Prop definitions do not change during this canvas lifetime. Resolve the
     // driveable catalog once instead of rebuilding this list every animation frame.
@@ -1826,8 +1829,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
               }, (error) => console.warn(`Could not load wall model ${wallAsset}.`, error));
             }
           } else {
-            // A private room's entrance wall faces its alley: glaze it so people can see out (and in).
-            const windowed = owningZone?.kind === "private" && (roomLayout?.doors ?? []).some((door) => door.wallId === wall.id);
+            // Entrance walls and some walls that do not back onto another room are glazed (roomWindows.ts).
+            const windowed = roomWallHasWindow(wall, owningZone, roomLayout.zones, roomLayout.doors ?? []);
             const mesh = createWallFinishSegment({ axis: wall.axis, length: segmentLength, thickness: wall.thickness, height: wall.height, color: wall.color ?? "#63bbd0", finish: wall.finish ?? defaultWallFinish(owningZone), window: windowed });
             mesh.position.set(centerX, 0, centerZ);
             mesh.userData.officeMapWallId = wall.id;
@@ -1849,7 +1852,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const leafWidth = door.width / leaves;
         const hingeThickness = 0.075;
         const panelHeight = Math.min(wall.height - 0.15, 2.05);
-        const doorAnimation: (typeof animatedDoors)[number] = { x: atX - mapWorld.width / 2, z: atZ - mapWorld.depth / 2, hinges: [], openUntil: 0 };
+        const doorAnimation: (typeof animatedDoors)[number] = { x: atX - mapWorld.width / 2, z: atZ - mapWorld.depth / 2, hinges: [], openUntil: 0, room: doorRoom(door.id, roomLayout.zones) };
         for (let leaf = 0; leaf < leaves; leaf += 1) {
           // Each leaf has its own jamb pivot. Two leaf doors hinge at the outer
           // edges and swing independently toward the zone interior.
@@ -3178,7 +3181,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           if (dx * dx + dz * dz < 1.65 * 1.65) { someoneNearby = true; break; }
         }
         if (someoneNearby) door.openUntil = now + 700;
-        const shouldOpen = someoneNearby || now < door.openUntil;
+        const shouldOpen = doorShouldOpen(someoneNearby, now < door.openUntil, roomOccupied(door.room, players.values()));
         const easing = 1 - Math.exp(-delta * (shouldOpen ? 8 : 5));
         for (const leaf of door.hinges) {
           const targetAngle = shouldOpen ? leaf.openAngle : 0;

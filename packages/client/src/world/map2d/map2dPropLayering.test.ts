@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { roomPropDefinition } from "@gammyverse/shared";
+import { isFlatGroundProp } from "./map2dPropLayering";
+
+test("rugs and floor tiles are ground cover, desks and tabletop items are not", () => {
+  assert.equal(isFlatGroundProp(roomPropDefinition("external-pixel-modern-office-pixel-modern-office-floor-tile-carpet-01352f6c")), true);
+  assert.equal(isFlatGroundProp(roomPropDefinition("ship-rug-round")), true);
+  assert.equal(isFlatGroundProp(roomPropDefinition("external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc")), false);
+  assert.equal(isFlatGroundProp(roomPropDefinition("ship-sticky-pad"), 0.75), false, "a flat item on a desk stays with the desk");
+});

@@ -3,6 +3,8 @@ import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { map2dWallFootprint, map2dDoorFootprint, map2dWallThicknessPx } from "./map2dStaticDetail";
 import { mapZoneFloorColor } from "../zoneFloorColor";
 import { drawWallFinishFace } from "./map2dWallFinish";
+import { drawShipWallFace, shipWallFaceParts } from "./map2dShipWall";
+import { roomWallHasWindow } from "../roomWindows";
 
 export const WALL_CAP_COLOR = "#63bbd0";
 const WALL_EDGE_COLOR = "#2a313b";
@@ -68,7 +70,7 @@ function wallOccludesActor(wall: RoomLayoutWall, actor: Map2dActorPoint): boolea
   return withinLength && behindWall && withinProjectedHeight;
 }
 
-function drawWallSpan(ctx: CanvasRenderingContext2D, p: Map2dProjection, wall: RoomLayoutWall, faded = false): void {
+function drawWallSpan(ctx: CanvasRenderingContext2D, p: Map2dProjection, wall: RoomLayoutWall, faded = false, windowed = false): void {
   ctx.save();
   if (faded) ctx.globalAlpha = WALL_OCCLUDED_OPACITY;
   const footprint = map2dWallFootprint(wall, p.pxPerM);
@@ -96,7 +98,9 @@ function drawWallSpan(ctx: CanvasRenderingContext2D, p: Map2dProjection, wall: R
     }
     ctx.closePath();
     ctx.fill();
-    if (wall.finish && wall.axis === "horizontal") drawWallFinishFace(ctx, wall.finish, leftPx, topPx + depthPx - wallHeightPx, widthPx, wallHeightPx, p.pxPerM, WALL_HEIGHT_PROJECTION_RATIO);
+    // Horizontal walls show their face: a solid ship panel band with seams, trim and (for glazed room walls) a window.
+    if (wall.axis === "horizontal" && !wall.id.includes(":")) drawShipWallFace(ctx, leftPx, topPx + depthPx - wallHeightPx, shipWallFaceParts(wallColor, wall.length, wall.height, widthPx, wallHeightPx, windowed));
+    else if (wall.finish && wall.axis === "horizontal") drawWallFinishFace(ctx, wall.finish, leftPx, topPx + depthPx - wallHeightPx, widthPx, wallHeightPx, p.pxPerM, WALL_HEIGHT_PROJECTION_RATIO);
   }
   if (p.pxPerM >= WALL_EDGE_WIDTH_PX) {
     const offsetX = wall.axis === "vertical" ? WALL_SHADOW_OFFSET_PX : 0;
@@ -254,12 +258,14 @@ export function map2dWallDrawItems(layout: RoomLayout): readonly Map2dWallDrawIt
   const { doorsByWallId, wallColors } = map2dWallLayoutIndex(layout);
   for (const wall of layout.walls) {
     const doors = doorsByWallId.get(wall.id) ?? [];
+    const owner = layout.zones.find((zone) => wall.id.startsWith(`${zone.id}-wall-`));
+    const windowed = roomWallHasWindow(wall, owner, layout.zones, layout.doors);
     for (const segment of roomWallSolidSegments(wall, doors)) {
       const span = segmentWall({ ...wall, color: wallColors.get(wall.id) ?? WALL_CAP_COLOR, finish: wallFinishFor(wall, layout.zones) }, segment);
       // Sort horizontal walls at their near edge, not their centre, so a
       // character or prop just behind the wall cannot paint over its face.
       const depth = span.z + (span.axis === "horizontal" ? span.thickness / 2 : 0);
-      items.push({ depth, draw: (ctx, p, actors = []) => drawWallSpan(ctx, p, span, actors.some(actor => actor.local && wallOccludesActor(span, actor))) });
+      items.push({ depth, draw: (ctx, p, actors = []) => drawWallSpan(ctx, p, span, actors.some(actor => actor.local && wallOccludesActor(span, actor)), windowed) });
     }
     for (const door of doors) {
       const thresholdDepth = wall.z + (wall.axis === "vertical" ? door.offset : 0);

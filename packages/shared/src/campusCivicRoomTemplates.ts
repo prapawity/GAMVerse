@@ -78,5 +78,16 @@ export function campusLobbyPlacements(zone: RoomLayoutZone): StarterPlacement[] 
     { key: "reception-coffee", asset: "kit:kitchencoffeemachine", xM: -1, zM: northM },
     { key: "reception-bin", asset: "kit:trashcan", xM: 0, zM: northM },
     { key: "reception-wayfinding", asset: "office-wayfinding-sign", xM: zone.width / 2 - 1, zM: -1.5 },
+    // Ship lobby dressing: rugs under the reception and waiting groups, an info kiosk opposite the sign by the east door,
+    // a ship model and banners on the west wall, and a display case and water by the south wall (the north sofa's back must stay reachable).
+    { key: "dress-rug-reception", asset: "ship-rug-long", xM: deskX_M, zM: 0, rotationRad: QUARTER_TURN_RAD, collision: false },
+    ...[-1, 1].flatMap(side => [
+      { key: `dress-rug-waiting-${side}`, asset: "ship-rug-long", xM: 2, zM: side * 3.8, collision: false },
+      { key: `dress-banner-${side}`, asset: "ship-banner", xM: -zone.width / 2 + 0.7, zM: side * 3.2 },
+    ]),
+    { key: "dress-info-kiosk", asset: "ship-info-kiosk", xM: zone.width / 2 - 1, zM: 1.5 },
+    { key: "dress-ship-model", asset: "ship-ship-model", xM: -zone.width / 2 + 0.8, zM: 0 },
+    { key: "dress-water", asset: "ship-water-dispenser", xM: -3, zM: zone.depth / 2 - 0.8 },
+    { key: "dress-display-south", asset: "ship-display-case", xM: -1.5, zM: zone.depth / 2 - 0.8 },
   ];
 }

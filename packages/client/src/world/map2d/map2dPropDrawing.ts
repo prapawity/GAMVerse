@@ -1,5 +1,7 @@
 import { pixelSpriteEntry, pixelSpriteForRotation, pixelSpriteImages } from "../../assets/pixelSprites/pixelSprites";
 import { drawMap2dPixelSprite } from "./map2dPixelSprite";
+import { boxModelBoxes } from "../../assets/boxModels/boxModels";
+import { drawBoxModel, quarterTurn } from "./boxModelSprite";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { MAP2D_DETAIL_PALETTE, map2dPropStyle } from "./map2dStaticDetail";
@@ -353,6 +355,15 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   const kind = map2dPropKind(prop.asset, definition?.label);
   const tallLandmark = isTallLandmark(kind, definition?.height ?? 0, prop.asset, definition?.label);
   const detailVisible = map2dPropDetailVisible(widthPx, depthPx);
+  // Props with a 3D box model draw that same model, so 2D matches 3D and turns with the prop.
+  const boxes = boxModelBoxes(prop.asset);
+  // Art hung on a side wall faces sideways; seen from above it would only show as a dark post, so 2D leaves it out.
+  if (boxes && definition?.wallMounted && quarterTurn(prop.rotation) % 2 === 1) return;
+  if (boxes) {
+    drawBoxModel(ctx, prop.asset, boxes, prop.rotation, screen.x, screen.y, p.pxPerM);
+    if (prop.interaction) drawInteractionBadge(ctx, screen.x, screen.y, widthPx, depthPx);
+    return;
+  }
   const spriteBase = pixelSpriteEntry(prop.asset);
   const turned = spriteBase ? pixelSpriteForRotation(spriteBase, prop.rotation, prop.depth / 2) : null;
   const sprite = turned?.entry;

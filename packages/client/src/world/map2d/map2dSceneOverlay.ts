@@ -1,3 +1,5 @@
+import { isFlatGroundProp } from "./map2dPropLayering";
+import { doorRoom, roomOccupied } from "../doorOccupancy";
 import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { shouldRenderDistanceCulledProp } from "../propDistanceCulling";
 import { drawMap2dProp } from "./map2dPropDrawing";
@@ -64,7 +66,7 @@ export function drawMap2dSceneOverlay(
     if (!wall || door.kind === "opening") continue;
     const progress = map2dDoorProgress(door.id,
       wall.x + (wall.axis === "horizontal" ? door.offset : 0),
-      wall.z + (wall.axis === "vertical" ? door.offset : 0), actorPoints, nowMs);
+      wall.z + (wall.axis === "vertical" ? door.offset : 0), actorPoints, nowMs, roomOccupied(doorRoom(door.id, zones), actorPoints));
     doorProgress.set(door.id, progress.progress);
     doorAnimationActive ||= progress.animating;
   }
@@ -99,7 +101,9 @@ export function drawMap2dSceneOverlay(
     const support = (prop.elevation ?? 0) > 0
       ? supportIndex?.find(prop.asset, prop.x, prop.z, prop.rotation, prop.id) ?? null
       : null;
-    items.push({ depth: support?.prop.z ?? prop.z, elevation: prop.elevation ?? 0, order: 1,
+    // Rugs and floor tiles lie under everything standing on them, whatever their centre.
+    const flat = isFlatGroundProp(definition, prop.elevation);
+    items.push({ depth: flat ? Number.NEGATIVE_INFINITY : support?.prop.z ?? prop.z, elevation: prop.elevation ?? 0, order: 1,
       draw: () => withMap2dPropWallClip(ctx, projection, prop,
         definition?.wallMounted ? null : layout,
         () => drawMap2dProp(ctx, projection, prop)) });

@@ -56,7 +56,7 @@ export class RoomSeatIndex {
     return this.seats.has(roomPropSeatReference(seat.propId, seat.seatIndex));
   }
 
-  nearest(position: { x: number; z: number }, radiusM: number, occupied: ReadonlySet<string>) {
+  nearest(position: { x: number; z: number }, radiusM: number, occupied: ReadonlySet<string>, accept: (seat: IndexedSeat) => boolean = () => true) {
     const candidates = new Set<IndexedSeat>();
     for (let x = Math.floor((position.x - radiusM) / SEAT_BUCKET_SIZE_M); x <= Math.floor((position.x + radiusM) / SEAT_BUCKET_SIZE_M); x++) {
       for (let z = Math.floor((position.z - radiusM) / SEAT_BUCKET_SIZE_M); z <= Math.floor((position.z + radiusM) / SEAT_BUCKET_SIZE_M); z++) {
@@ -66,7 +66,7 @@ export class RoomSeatIndex {
     realtimeRuntimeMetrics.increment("seatCandidates", candidates.size);
     let best: (IndexedSeat & { distanceFromEdge: number }) | undefined;
     for (const seat of candidates) {
-      if (occupied.has(seat.seatId)) continue;
+      if (occupied.has(seat.seatId) || !accept(seat)) continue;
       const { prop, cos, sin } = seat;
       const dx = position.x - prop.x, dz = position.z - prop.z;
       const bed = isRoomPropBed(prop.asset);

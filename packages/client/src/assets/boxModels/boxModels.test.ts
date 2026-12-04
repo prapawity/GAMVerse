@@ -40,3 +40,11 @@ test("every ship prop builds a box model on the floor inside its footprint", asy
     assert.ok(size.x <= prop.widthM + 0.05 && size.z <= prop.depthM + 0.05, `${prop.asset} ${size.x.toFixed(2)} × ${size.z.toFixed(2)} fits ${prop.widthM} × ${prop.depthM}`);
   }
 });
+
+test("every prop the furnished room templates place inside rooms has a box model", async () => {
+  const { createCampusOfficeDraft } = await import("@gammyverse/shared");
+  const { layout } = createCampusOfficeDraft({ totalPeople: 60, peoplePerTeam: 6, teamCount: 10, seed: 3 }, "furnished");
+  const inRooms = layout.props.filter((prop) => layout.zones.some((zone) => Math.abs(prop.x - zone.x) < zone.width / 2 && Math.abs(prop.z - zone.z) < zone.depth / 2));
+  const missing = [...new Set(inRooms.filter((prop) => !boxModelFor(prop.asset)).map((prop) => prop.asset))];
+  assert.deepEqual(missing, []);
+});

@@ -235,3 +235,8 @@ test("ship tables hold tabletop items, and small ship items sit on them", () => 
   for (const asset of ["ship-galley-island", "ship-workstation", "ship-dining-table"]) assert.equal(definition(asset).supportsPlacement, "tabletop", asset);
   for (const asset of ["ship-coffee-mug", "ship-plate-meal", "ship-pc-monitor", "ship-holo-pad", "ship-mini-fan"]) assert.equal(definition(asset).placementClass, "small", asset);
 });
+
+test("the L-shaped desk blocks only its 1.6 × 1.4 m box model, leaving the rest of the rug walkable", () => {
+  const desk = ROOM_PROP_CATALOG.find((entry) => entry.asset === "external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc")!;
+  assert.deepEqual(roomPropCollisionFootprint({ asset: desk.asset, width: 2, depth: 2, rotation: 0 }), { width: 1.6, depth: 1.4 });
+});

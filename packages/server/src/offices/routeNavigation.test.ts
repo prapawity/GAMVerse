@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { campusWorldFromConfig, generateCampusMap, isPositionWalkable, WORLD, type Position, type RoomLayoutZone } from "@gammyverse/shared";
 import { restrictedZoneWorld } from "./privateMovement.js";
-import { findAutoRoute } from "./routeNavigation.js";
+import { findAutoRoute, findSeatApproachRoute } from "./routeNavigation.js";
 
 const GENERATED_OFFICE = generateCampusMap({ totalPeople: 150, peoplePerTeam: 15, teamCount: 10, seed: 12345 });
 const OFFICE_WORLD = { ...campusWorldFromConfig({ version: 1, layout: GENERATED_OFFICE.layout }), playerRadius: 0.48 };
@@ -92,4 +92,13 @@ test("generated campus destinations within 200 blocks produce short, walkable ro
     assert.ok(Math.hypot(finalPoint.x - destination.x, finalPoint.z - destination.z) <= Math.SQRT2);
     assertRouteWalkable(ROUTE_START, route);
   }
+});
+
+test("the worker's seat search also approaches a wall-side seat from inside its room", () => {
+  const zone = { id: "room", name: "Room", kind: "private" as const, x: 0, z: 0, width: 10, depth: 10, color: "#fff" };
+  const seat = { id: "bed", asset: "chair", x: 4.4, z: 0, width: 1, depth: 1, rotation: 0, collision: true };
+  const world = { ...WORLD, width: 20, depth: 20, playerRadius: 0.2, walls: [], obstacles: [], collisionGrid: undefined };
+  const result = findSeatApproachRoute({ x: 8, z: 0 }, zone, [seat], world, new Set());
+  assert.ok(result);
+  assert.ok(Math.abs(result.points.at(-1)!.x) <= 4.8);
 });

@@ -248,7 +248,7 @@ export const EXTERNAL_ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [
     "depth": 2,
     "collision": true,
     "collisionWidth": 1.6,
-    "collisionDepth": 2,
+    "collisionDepth": 1.4,
     "modelUrl": "/assets/external/pixel-modern-office/props/pixel-modern-office-desk-l-shaped-e63b68bc.glb",
     "format": "gltf",
     "group": "Imported · Pixel Modern Office"

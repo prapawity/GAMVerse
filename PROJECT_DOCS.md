@@ -195,9 +195,8 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 Plans for multi-phase work are kept here, one short subsection each, and removed once done.
 
 ### Spaceship theme and 2D
-- Room furnishing is paused: new offices start with empty rooms (the furnished option is hidden in Create office)
-  until the 1,000-prop ship set is generated (rounds of 200, `shared/src/shipPropsRound*.ts`); then the room templates
-  are redesigned around it.
+- Room templates still use their original layouts; every piece they place now draws a box model
+  (`client/src/assets/boxModels/legacyBoxModels.ts`). Meeting rooms are sparse and could be laid out more densely.
 - The sparse layout (team counts outside 5–10, or more than 15 people per team) keeps the old road widths, fixed civic
   coordinates and 20 m meeting rooms; only compact campuses use the ship layout.
 - Props without generated art still render their third-party GLTF models; replace them through the pixel/voxel

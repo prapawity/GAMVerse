@@ -16,7 +16,15 @@ export function floorFinishFor(zone: Pick<RoomLayoutZone, "id" | "kind">): Floor
   if (zone.id === "shared-cafeteria") return "checker";
   if (zone.id === "shared-lounge") return "planks";
   if (zone.kind === "meeting") return "carpet";
-  return "parquet";
+  // Private rooms pick one of four floors from their id, so neighbouring rooms differ but each room stays the same.
+  return PRIVATE_FLOORS[hashId(zone.id) % PRIVATE_FLOORS.length]!;
+}
+
+const PRIVATE_FLOORS: readonly FloorFinish[] = ["parquet", "carpet", "planks", "deck"];
+function hashId(id: string) {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i += 1) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
 }
 
 type Rgb = [number, number, number];

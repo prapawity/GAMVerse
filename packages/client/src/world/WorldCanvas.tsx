@@ -54,7 +54,7 @@ import { createShipDomes } from "./shipDomes";
 import { SHIP_PALETTE } from "./shipPalette";
 import { spaceBackgroundTexture } from "./spaceBackdrop";
 import { createVoxelObject, voxelEntry } from "../assets/voxels/voxelModels";
-import { boxModelFor, createBoxModelObject } from "../assets/boxModels/boxModels";
+import { boxModelFor, createBoxModelObject, setVoxelAnimationTime } from "../assets/boxModels/boxModels";
 import { createFloorFinishMaterial } from "./floorFinishMaterial";
 import { pixelSpriteEntry } from "../assets/pixelSprites/pixelSprites";
 import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFit";
@@ -4103,6 +4103,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           lastShadowRefreshAtMs = now;
         }
         updatePixelSpriteAnimations(performance.now(), reduceMotion);
+        if (!reduceMotion) setVoxelAnimationTime(performance.now() / 1000);
         updateInstancedPixelSprites(performance.now(), reduceMotion);
         const renderStartedAtMs = performance.now();
         renderer.render(scene, camera);

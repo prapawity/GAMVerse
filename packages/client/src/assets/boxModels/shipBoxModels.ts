@@ -3,7 +3,8 @@ import type { ShipProp } from "@gammyverse/shared";
 // Box models for the spaceship prop set, built from each prop's kind, real size and three colours (main, second,
 // accent). Same conventions as boxModels.ts: [x, bottom y, z, width, height, depth, colour]; +z is a prop's front, and
 // seats face -z, so their backrest is at +z.
-export type Box = readonly [x: number, y: number, z: number, w: number, h: number, d: number, color: string];
+/** The optional eighth value is a voxel animation channel (VOXEL_ANIM in shared). */
+export type Box = readonly [x: number, y: number, z: number, w: number, h: number, d: number, color: string, anim?: number];
 
 const DARK = "#2b2f36";
 const LINEN = "#f4f1ea", PILLOW = "#ffffff";

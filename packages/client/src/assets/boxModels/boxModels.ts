@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { SHIP_PROPS } from "@gammyverse/shared";
+import { SHIP_PROPS, VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
 import { shipPropBoxes, type Box } from "./shipBoxModels";
 import shipPalettes from "./shipPalettes.generated.json";
 import { atlasSpriteUvs, type SpriteView } from "./spriteProjection";
@@ -135,6 +135,11 @@ const shipColours = (asset: string, catalog: readonly [string, string, string]):
   const sprite = SHIP_PALETTES[asset];
   return sprite ? [0, 1, 2].map((i) => LIGHT_COLOURS.has(catalog[i]!.toLowerCase()) ? catalog[i]! : sprite[i]!) as [string, string, string] : [...catalog];
 };
+// GAMVerse's own voxel props (shared/src/voxelProps): merged boxes, built the first time a model is drawn.
+for (const def of VOXEL_PROPS) {
+  let boxes: Box[] | undefined;
+  BOX_MODELS[def.asset] = { assets: [def.asset], get boxes() { return (boxes ??= voxelPropBoxes(def)); } };
+}
 for (const prop of SHIP_PROPS) BOX_MODELS[prop.asset] = { assets: [prop.asset], boxes: shipPropBoxes({ ...prop, colors: shipColours(prop.asset, prop.colors) }) };
 // Older assets that room templates still place, unless a hand-authored model above already covers them.
 const HAND_AUTHORED = new Set(Object.values(BOX_MODELS).flatMap((model) => model.assets));
@@ -153,7 +158,7 @@ export const boxModelBoxes = (asset: string): readonly Box[] | undefined => {
 export const boxModelFor = (asset: string): string | undefined => MODEL_OF_ASSET.get(asset);
 
 /** Texels per metre of the pixel grain, the same density as the pixel sprites (pxPerM 32). */
-const PIXEL_GRAIN_PER_M = 32;
+const PIXEL_GRAIN_PER_M = 16;
 const PIXEL_GRAIN_SIZE_PX = 16;
 /** Darkest grain texel; 1 is the plain vertex colour. */
 const PIXEL_GRAIN_MIN = 0.86;
@@ -205,13 +210,14 @@ export function boxModelGeometry(id: string): THREE.BufferGeometry {
   let geometry = geometries.get(id);
   if (geometry) return geometry;
   const color = new THREE.Color();
-  const parts = BOX_MODELS[id]!.boxes.map(([x, y, z, w, h, d, hex]) => {
+  const parts = BOX_MODELS[id]!.boxes.map(([x, y, z, w, h, d, hex, anim = 0]) => {
     const part = new THREE.BoxGeometry(w, h, d).toNonIndexed();
     part.translate(x, y + h / 2, z);
     color.set(hex);
     const colors = new Float32Array(part.getAttribute("position").count * 3);
     for (let index = 0; index < colors.length; index += 3) colors.set([color.r, color.g, color.b], index);
     part.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    part.setAttribute("anim", new THREE.BufferAttribute(new Float32Array(part.getAttribute("position").count).fill(anim), 1));
     worldPixelUvs(part);
     return part;
   });
@@ -223,6 +229,45 @@ export function boxModelGeometry(id: string): THREE.BufferGeometry {
   return geometry;
 }
 
+/** Seconds on the voxel animation clock; WorldCanvas advances it each frame (held still for reduced motion). */
+const voxelTime = { value: 0 };
+export function setVoxelAnimationTime(seconds: number): void { voxelTime.value = seconds; }
+
+/** Leaf sway, steam rising, screen glow and blinking lights, from each vertex's `anim` channel (VOXEL_ANIM). */
+const VOXEL_ANIM_VERTEX = /* glsl */ `
+  vAnim = anim; vSteam = 0.0;
+  float voxelPhase = 0.0;
+  #ifdef USE_INSTANCING
+    voxelPhase = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61;
+  #endif
+  if (anim > 0.5 && anim < 1.5) {
+    float bend = 0.035 * transformed.y;
+    transformed.x += sin(uVoxelTime * 1.7 + voxelPhase + transformed.y * 3.0) * bend;
+    transformed.z += cos(uVoxelTime * 1.3 + voxelPhase) * bend * 0.7;
+  }
+  if (anim > 2.5 && anim < 3.5) {
+    float rise = fract(uVoxelTime * 0.35 + voxelPhase + transformed.x * 3.1 + transformed.z * 2.3);
+    transformed.y += rise * 0.22;
+    vSteam = rise;
+  }
+  if (anim > 4.5 && anim < 5.5) {
+    float a = uVoxelTime * 2.0 + voxelPhase;
+    transformed.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * transformed.xz;
+  }`;
+const VOXEL_ANIM_FRAGMENT = /* glsl */ `
+  if (vAnim > 1.5 && vAnim < 2.5) totalEmissiveRadiance += diffuseColor.rgb * (0.55 + 0.2 * sin(uVoxelTime * 2.0));
+  if (vAnim > 3.5 && vAnim < 4.5) totalEmissiveRadiance += diffuseColor.rgb * step(0.5, fract(uVoxelTime * 0.7)) * 1.2;
+  if (vAnim > 2.5 && vAnim < 3.5) { if (vSteam > 0.8) discard; totalEmissiveRadiance += vec3(0.35); }`;
+function animateVoxels(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.uniforms.uVoxelTime = voxelTime;
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", "#include <common>\nattribute float anim;\nuniform float uVoxelTime;\nvarying float vAnim;\nvarying float vSteam;")
+    .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VOXEL_ANIM_VERTEX}`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform float uVoxelTime;\nvarying float vAnim;\nvarying float vSteam;")
+    .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${VOXEL_ANIM_FRAGMENT}`);
+}
+
 /** The vertex-coloured material box models share; ship models with a sprite get their own (never dispose them). */
 export function boxModelMaterial(id?: string): THREE.MeshStandardMaterial {
   const sprite = id ? modelSprite(id) : undefined;
@@ -231,7 +276,11 @@ export function boxModelMaterial(id?: string): THREE.MeshStandardMaterial {
     if (!own) { own = spriteMaterial(spriteViews(sprite)); spriteMaterials.set(sprite.file, own); }
     return own;
   }
-  material ??= new THREE.MeshStandardMaterial({ vertexColors: true, map: pixelGrainTexture(), roughness: 0.8, flatShading: true });
+  if (!material) {
+    material = new THREE.MeshStandardMaterial({ vertexColors: true, map: pixelGrainTexture(), roughness: 0.8, flatShading: true });
+    material.onBeforeCompile = animateVoxels;
+    material.customProgramCacheKey = () => "box-model-voxel-anim";
+  }
   return material;
 }
 

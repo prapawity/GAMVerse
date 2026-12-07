@@ -213,6 +213,17 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 
 Plans for multi-phase work are kept here, one short subsection each, and removed once done.
 
+### In-house voxel art (replaces every third-party and pixel-sprite asset)
+
+Owner decision (2026-12-07): every asset taken from outside packs goes, with its licence notice, and Codex's ship pixel props go too. Props, characters, pets and vehicles become GAMVerse's own voxel models (1 voxel = 1/16 m), one style in 2D and 3D. Each phase is one PR and leaves the game playable.
+
+1. **Voxel engine.** Voxel models defined in code (`client/src/assets/voxelProps/`), greedy-meshed with vertex colours, one instanced mesh per model; the 2D map draws a top-down render of the same model. Animation channels: leaf sway, screen glow, steam, blink, spin. Ten sample props.
+2. **Catalog of ~1,000 voxel props** in categories (bedroom, living, office, meeting, kitchen, café, bathroom, storage, lighting, tech and screens, plants, outdoor and street, sports and games, decor, sci-fi), built from parametric families with variants. Starter furnishing, studio and showcase pools use them. Saved offices keep working through a shared old-asset → voxel-asset map applied when props load.
+3. **Remove old props:** third-party prop files and licences, ship pixel sprites and sources, and their catalog entries and code paths.
+4. **Characters:** in-house voxel avatars replace Polygonal Mind, KayKit and Kenney presets; saved avatar choices map to the new presets.
+5. **Pets and vehicles:** voxel pets and vehicles replace Gobkit, Quaternius and Kenney kits.
+6. **Sounds:** footsteps and engine sounds synthesised in the browser; the recorded files and their licences go. README and *Assets and licenses* updated.
+
 ### Retro Nebula UI restyle
 Direction D: retro-console structure, rounded frames (18 px panels, 12 px controls), nebula colours (page `#120d24`,
 surface `#231a45`, pink primary `#ff8fc7`, violet secondary `#9d8cff`), pixel headings over a plain body font.

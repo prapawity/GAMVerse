@@ -1225,7 +1225,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         model.rotation.y = Math.PI;
         firstPersonWeapon.add(model);
         mountedFirstPersonBlaster = id;
-      }).catch((error: unknown) => { if (requestedFirstPersonBlaster === id) requestedFirstPersonBlaster = ""; console.warn(`Could not load Kenney ${id}.`, error); });
+      }).catch((error: unknown) => { if (requestedFirstPersonBlaster === id) requestedFirstPersonBlaster = ""; console.warn(`Could not load blaster ${id}.`, error); });
     };
     const makeLaserBeam = (start: THREE.Vector3, end: THREE.Vector3) => {
       const beam = new THREE.Group();
@@ -3378,7 +3378,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             avatarModelsFailed.add(id);
             if (!avatarLoadFailureLogged && !disposed) {
               avatarLoadFailureLogged = true;
-              console.warn("Could not load the Kenney character; keeping the procedural avatar.", error);
+              console.warn("Could not load the character; keeping the procedural avatar.", error);
             }
           });
         }
@@ -4179,7 +4179,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             {selectedBlasterId === weaponId && <small>Equipped</small>}
           </button>)}
         </div>
-        <p>18 Kenney Blaster Kit models · Press B to close · Click the scene to fire.</p>
+        <p>18 blasters · Press B to close · Click the scene to fire.</p>
       </section>}
     </>
   );

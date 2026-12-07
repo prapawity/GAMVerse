@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
+import { characterBoxes, petBoxes } from "../voxelAvatars";
+import { KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
 import type { Box } from "./boxModelTypes";
 
 // Hand-authored voxel-art models: each prop is a few flat-coloured boxes at real size (metres), like Crossy Road
@@ -72,6 +73,10 @@ KENNEY_BLASTER_IDS.forEach((id, i) => {
   if (Math.floor(i / 6) === 2) boxes.push([0.055, 0.12, 0, 0.01, 0.03, 0.2, glow], [-0.055, 0.12, 0, 0.01, 0.03, 0.2, glow]);
   BOX_MODELS[id] = { assets: [id], boxes };
 });
+
+// Characters and pets as plain boxes, for picker cards and portraits (the world draws their rigged version).
+for (const id of KENNEY_CHARACTER_IDS) { let boxes: Box[] | undefined; BOX_MODELS[id] = { assets: [id], get boxes() { return (boxes ??= characterBoxes(id)); } }; }
+for (const id of KENNEY_PET_IDS) { let boxes: Box[] | undefined; BOX_MODELS[id] = { assets: [id], get boxes() { return (boxes ??= petBoxes(id)); } }; }
 
 // GAMVerse's own voxel props (shared/src/voxelProps): merged boxes, built the first time a model is drawn.
 for (const def of VOXEL_PROPS) {

@@ -83,8 +83,8 @@ import { OfficeContextOverlay } from "./workspace/OfficeContextOverlay";
 import { applyConversationMediaIntent, ConversationAdmissionIntent } from "./media/conversationMediaIntent";
 import type { LocalAudioTrack, LocalVideoTrack, RemoteAudioTrack, Room as LiveKitRoomInstance, RoomEvent } from "livekit-client";
 import { CharacterPreview3D } from "../world/CharacterPreview3D";
-import { PetThumbnail } from "./PetThumbnail";
-import { gobkitPet, kaykitCharacter, petModelUrl, petPreviewUrl, polygonalMindCharacter, QUATERNIUS_CHARACTERS, quaterniusPet } from "../assets/characterAssets";
+import { characterLabel, petLabel as voxelPetLabel, petModelUrl } from "../assets/characterAssets";
+import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
 import { CHARACTER_SAVE_TIMEOUT_MS, characterSaveError } from "./characterSaveError";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
 import { AuthCard, type AuthSubmission } from "./auth/AuthCard";
@@ -204,17 +204,8 @@ function usePanelPresence(isOpen: boolean, exitDuration = 260) {
 function CharacterPicker({ value, currentCharacterId, onChange }: { value: CharacterSelectionId | null; currentCharacterId: CharacterSelectionId | null; onChange: (id: KenneyCharacterId) => void }) {
   return <div className="character-picker" role="radiogroup" aria-label="Choose a character">
     {KENNEY_CHARACTER_IDS.map((id, index) => {
-      const blocky = id.startsWith("character-blocky-");
-      const suffix = blocky ? id.slice("character-blocky-".length) : id.replace("character-", "");
-      const quaternius = QUATERNIUS_CHARACTERS[id as keyof typeof QUATERNIUS_CHARACTERS];
-      const polygonalMind = polygonalMindCharacter(id);
-      const kaykit = kaykitCharacter(id);
-      const label = quaternius?.label ?? polygonalMind?.label ?? kaykit?.label ?? (blocky
-        ? `Blocky ${suffix.toUpperCase()}`
-        : suffix.replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()));
-      const preview = quaternius?.preview ?? polygonalMind?.preview ?? kaykit?.preview ?? (blocky
-        ? `/assets/kenney/blocky-characters/Previews/character-${suffix}.png`
-        : `/assets/kenney/mini-characters/Previews/${id}.png`);
+      const label = characterLabel(id, index);
+      const preview = boxModelThumbnailUrl(id);
       return <button type="button" className={`character-option${value === id ? " selected" : ""}`} key={id} role="radio" aria-checked={value === id} onClick={() => onChange(id)}>
         {preview ? <img src={preview} alt="" loading="lazy" /> : <span className={`character-option-avatar-placeholder tone-${index % 6}`} aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="19" r="12" /><path d="M13 58c1-14 8-23 19-23s18 9 19 23H13Z" /></svg></span>}
         <span>{label}</span>
@@ -243,19 +234,11 @@ function characterDetails(characterId: CharacterSelectionId, models: PersonalAva
     const customModel = models.find((model) => model.id === characterId);
     return { label: customModel?.label ?? "Uploaded model", source: "Your uploaded model", preview: null };
   }
-  const blocky = characterId.startsWith("character-blocky-");
-  const quaternius = QUATERNIUS_CHARACTERS[characterId as keyof typeof QUATERNIUS_CHARACTERS];
-  const polygonalMind = polygonalMindCharacter(characterId);
-  const kaykit = kaykitCharacter(characterId);
-  const suffix = blocky ? characterId.slice("character-blocky-".length) : characterId.replace("character-", "");
-  return {
-    label: quaternius?.label ?? polygonalMind?.label ?? kaykit?.label ?? (blocky ? `Blocky ${suffix.toUpperCase()}` : suffix.replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())),
-    source: quaternius?.source ?? polygonalMind?.source ?? kaykit?.source ?? (blocky ? "Kenney Blocky Characters" : "Kenney Mini Characters"),
-    preview: quaternius?.preview ?? polygonalMind?.preview ?? kaykit?.preview ?? (blocky ? `/assets/kenney/blocky-characters/Previews/character-${suffix}.png` : `/assets/kenney/mini-characters/Previews/${characterId}.png`),
-  };
+  const index = (KENNEY_CHARACTER_IDS as readonly string[]).indexOf(characterId);
+  return { label: characterLabel(characterId, Math.max(0, index)), source: "GAMVerse voxel character", preview: boxModelThumbnailUrl(characterId) };
 }
 
-const petLabel = (id: KenneyPetId) => gobkitPet(id)?.label ?? quaterniusPet(id)?.label ?? id.replace("animal-", "").replace(/(^|-)([a-z])/g, (_match, dash: string, letter: string) => `${dash ? " " : ""}${letter.toUpperCase()}`);
+const petLabel = (id: KenneyPetId) => voxelPetLabel(id);
 function TouchMoveButton({
   label,
   code,
@@ -3417,10 +3400,10 @@ export function OfficeApp() {
           <section className="companion-section" aria-label="Choose a companion pet">
             <div className="personal-models-heading"><div><span className="eyebrow">COMPANION</span><p className="personal-model-help">Choose a pet to follow you around the office.</p></div><button type="button" className="companion-none" aria-pressed={!activePetId} onClick={() => { localPetIdRef.current = ""; setActivePetId(""); window.localStorage.removeItem(`gammyverse.pet.${authUser.username}`); roomRef.current?.send("pet", ""); }}>None</button></div>
             {activePetId && <section className="character-preview-card companion-preview-card" aria-label={`3D preview of ${petLabel(activePetId)}`}>
-              <CharacterPreview3D characterId={activePetId} modelUrl={petModelUrl(activePetId)} endpoint={endpoint} label={petLabel(activePetId)} fallbackImage={petPreviewUrl(activePetId)} />
+              <CharacterPreview3D characterId={activePetId} modelUrl={petModelUrl(activePetId)} endpoint={endpoint} label={petLabel(activePetId)} fallbackImage={boxModelThumbnailUrl(activePetId) ?? ""} />
               <div className="character-preview-copy"><span className="eyebrow">PET PREVIEW</span><strong>{petLabel(activePetId)}</strong><span>Drag the model to rotate it</span></div>
             </section>}
-            <div className="companion-picker" role="group" aria-label="Available pets">{KENNEY_PET_IDS.map((petId) => <button type="button" key={petId} className={`companion-card${activePetId === petId ? " selected" : ""}`} aria-pressed={activePetId === petId} title={petLabel(petId)} onClick={() => { localPetIdRef.current = petId; setActivePetId(petId); window.localStorage.setItem(`gammyverse.pet.${authUser.username}`, petId); roomRef.current?.send("pet", petId); }}><PetThumbnail petId={petId} fallbackPreview={petPreviewUrl(petId)} /><span>{petLabel(petId)}</span></button>)}</div>
+            <div className="companion-picker" role="group" aria-label="Available pets">{KENNEY_PET_IDS.map((petId) => <button type="button" key={petId} className={`companion-card${activePetId === petId ? " selected" : ""}`} aria-pressed={activePetId === petId} title={petLabel(petId)} onClick={() => { localPetIdRef.current = petId; setActivePetId(petId); window.localStorage.setItem(`gammyverse.pet.${authUser.username}`, petId); roomRef.current?.send("pet", petId); }}><img className="companion-thumbnail-static" src={boxModelThumbnailUrl(petId) ?? ""} alt="" loading="lazy" /><span>{petLabel(petId)}</span></button>)}</div>
           </section>
         </div>
         <footer className="profile-dialog-footer">{characterError && <p className="auth-error" role="alert">{characterError}</p>}<button type="button" className="auth-submit" aria-busy={characterBusy} disabled={characterBusy || !characterDraft || (characterDraft === authUser.characterId && activePetId === characterDialogInitialPetId)} onClick={() => { if (characterDraft === authUser.characterId) setCharacterDialogOpen(false); else void saveCharacter(); }}>{characterBusy ? "Saving…" : "Save character"}</button></footer>

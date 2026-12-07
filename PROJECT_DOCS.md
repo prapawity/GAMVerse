@@ -26,7 +26,7 @@ flowchart LR
 ```
 
 - `packages/client/src/ui/OfficeApp.tsx` owns the current single-page route, office controls, map/prop editing, presence and media UI. `packages/client/src/world/WorldCanvas.tsx` renders the world, avatars, and camera, and delegates the top-down view to focused `world/map2d/` modules.
-- `packages/shared/src/kenneyEditorProps.ts` adds licensed Kenney model entries to the shared Edit Map and Props catalog; runtime GLBs, previews and license notices live under `packages/client/public/assets/kenney`. It is now a frozen file: the Kenney, incoming and Poly Pizza source packs and their copy scripts were removed in the spaceship-theme cleanup, so new art comes from the generated pixel/voxel pipeline instead.
+- `packages/shared/src/voxelProps/` defines every Edit Map and Props catalog prop as an in-house voxel model.
 - Uploaded character animation selection is shared by the 3D world, character preview and 2D sprite snapshots. Models without usable locomotion clips fall back to procedural humanoid motion. Uploaded rigs first use skeleton hierarchy and limb positions to calibrate upright T/A-pose humanoids, then fall back to known bone names; bundled rigs retain their existing named poses. Detection runs at model setup, not per frame. This requires a skeleton bound to the mesh and does not create one for unrigged meshes or retarget arbitrary creatures.
 - `world/map2d/petSpriteAtlases.ts` lazily renders each active pet GLB through the shared portrait renderer into an 8-direction transparent atlas with one idle and four walk poses. While its owner walks, the 2D renderer advances pet walk frames on a 1.208-second cycle; static pet GLBs use a small rendered waddle. The atlas cache is capped at 64 pets (about 40 MiB of RGBA canvas pixels at the current tile size), and only nearby active players request sprites.
 - `WorldCanvas` keeps the shared movement, audio, presence, travel and map work running in 2D, while deferring main-scene avatar/pet model construction and skipping 3D mixers, procedural animation, labels and rendering. Returning to 3D resumes from current state and rejects stale asset completions. The 2D proximity overlay reuses cached spatial-bucket topology, ignores coarse position markers, and draws the server-confirmed own-group fallback without using domes for authorization.
@@ -158,7 +158,7 @@ Office navigation and people presentation live under `client/src/ui/workspace/`;
 
 ### Assets and licenses
 
-Deployable models, previews, textures, and pack license notices are under `packages/client/public/assets`. All props are in-house voxel models or procedural geometry; third-party prop packs, Codex pixel sprites and their sources were deleted. Remaining third-party assets (characters, pets, vehicle and blaster kits, floor tile, destination beacon, two sounds) go in phases 4–6 below. The shared prop catalog allowlists usable items; the client asset loaders resolve their URLs. The character picker includes a curated 22-model Polygonal Mind 100 Avatars subset (CC0, VRM/GLB-based) with per-model transparent PNG thumbnails rendered from each textured model, plus six KayKit Adventurers CC0 GLB presets with included sample thumbnails. Polygonal Mind and KayKit Adventurers presets use an application-provided lowered-arm idle pose and procedural walk cycle because their models contain no animation clips; the rig adapter recognizes their Mixamo and normalized KayKit bone names. The pet picker renders per-model thumbnails for the 68 Gobkit CC0 GLB pets. Keep each pack's license notice alongside any redistributed assets. No license is currently selected for the GAMVerse application source code.
+All art is GAMVerse's own and built in code: props (`shared/src/voxelProps/`), hover vehicles and blasters (`client/src/assets/boxModels/boxModels.ts`), and characters and pets (`client/src/assets/voxelAvatars.ts`). Characters and pets are skinned box meshes with one bone per limb and their own Idle/Walk/Run/Sit clips; pets load through `loadGltfAsset` with a `voxel-pet:` URL. Picker cards and portraits are drawn from the same boxes (`world/map2d/boxModelThumbnail.ts`). Footsteps and the engine hum are synthesised (`client/src/audio/synthMovementSounds.ts`) and the travel beacon is drawn in code. Saved character, pet, vehicle and blaster ids are unchanged. `packages/client/public/assets` holds only the auth image, the Draco decoder, office-prop SVG previews and video backgrounds; fonts keep their OFL licences in `client/public/fonts`. No license is currently selected for the GAMVerse application source code.
 
 ### Voxel props and finishes
 
@@ -204,19 +204,6 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 
 Plans for multi-phase work are kept here, one short subsection each, and removed once done.
 
-### In-house voxel art (replaces every third-party and pixel-sprite asset)
-
-Owner decision (2026-12-07): every asset taken from outside packs goes, with its licence notice, and Codex's ship pixel props go too. Props, characters, pets and vehicles become GAMVerse's own voxel models (1 voxel = 1/16 m), one style in 2D and 3D. Each phase is one PR and leaves the game playable.
-
-Done: 1–3.
-
-1. **Voxel engine.** Voxel models defined in code (`client/src/assets/voxelProps/`), greedy-meshed with vertex colours, one instanced mesh per model; the 2D map draws a top-down render of the same model. Animation channels: leaf sway, screen glow, steam, blink, spin. Ten sample props.
-2. **Catalog of ~1,000 voxel props** in categories (bedroom, living, office, meeting, kitchen, café, bathroom, storage, lighting, tech and screens, plants, outdoor and street, sports and games, decor, sci-fi), built from parametric families with variants. Starter furnishing, studio and showcase pools use them. No conversion of old saved props (owner decision).
-3. **Remove old props:** third-party prop files and licences, ship pixel sprites and sources, and their catalog entries and code paths.
-4. **Characters:** in-house voxel avatars replace Polygonal Mind, KayKit and Kenney presets; saved avatar choices map to the new presets.
-5. **Pets and vehicles:** voxel pets and vehicles replace Gobkit, Quaternius and Kenney kits.
-6. **Sounds:** footsteps and engine sounds synthesised in the browser; the recorded files and their licences go. README and *Assets and licenses* updated.
-
 ### Retro Nebula UI restyle
 Direction D: retro-console structure, rounded frames (18 px panels, 12 px controls), nebula colours (page `#120d24`,
 surface `#231a45`, pink primary `#ff8fc7`, violet secondary `#9d8cff`), pixel headings over a plain body font.
@@ -229,7 +216,6 @@ Fonts: Silkscreen and IBM Plex Sans (OFL, licences in `client/public/fonts`), de
 - Meeting rooms are sparse and could be laid out more densely.
 - The sparse layout (team counts outside 5–10, or more than 15 people per team) keeps the old road widths, fixed civic
   coordinates and 20 m meeting rooms; only compact campuses use the ship layout.
-- Vehicles are 2.5D directional sprites; check their facing against travel direction in the browser.
 
 ### 2D layering and prop placement (remaining)
 Done: walk-on platforms and people beside deep props in 2D; 2D props editing (place, select, red ghost, guides) and Shift-drag box selection; placement rules (`shared/src/propPlacementRules.ts`,

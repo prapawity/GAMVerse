@@ -1,32 +1,15 @@
-import { GOBKIT_PET_THUMBNAIL_ATLAS, gobkitPetThumbnailPosition, petPreviewUrl, quaterniusPetPreviewCrop } from "../../assets/characterAssets";
+import { boxModelThumbnailUrl } from "./boxModelThumbnail";
 import { PET_SPRITE_ATLAS_HEIGHT_PX, PET_SPRITE_ATLAS_WIDTH_PX, PET_SPRITE_DIRECTION_COUNT, PET_SPRITE_POSE_COUNT,
   PET_SPRITE_TILE_SIZE_PX, PET_SPRITE_WALK_FRAME_COUNT, petSpriteWalkRootPose } from "./petSpriteGeometry";
 
-const PET_THUMBNAIL_COLUMNS = 8;
-const PET_THUMBNAIL_ROWS = 9;
 const PET_THUMBNAIL_INSET_RATIO = 0.76;
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
 
 export type PetThumbnailSource = { x: number; y: number; width: number; height: number };
 
+/** The pet's voxel card drawn from its box model; the whole image is the source. */
 export function petThumbnailSource(petId: string, imageWidth: number, imageHeight: number): { url: string; source: PetThumbnailSource } {
-  const position = gobkitPetThumbnailPosition(petId);
-  if (position) {
-    const tileWidth = imageWidth / PET_THUMBNAIL_COLUMNS;
-    const tileHeight = imageHeight / PET_THUMBNAIL_ROWS;
-    return { url: GOBKIT_PET_THUMBNAIL_ATLAS,
-      source: { x: position.x * tileWidth, y: position.y * tileHeight, width: tileWidth, height: tileHeight } };
-  }
-  const monsterCrop = quaterniusPetPreviewCrop(petId);
-  if (monsterCrop) {
-    const scaleX = imageWidth / 1920;
-    const scaleY = imageHeight / 1080;
-    return { url: petPreviewUrl(petId), source: {
-      x: monsterCrop.x * scaleX, y: monsterCrop.y * scaleY,
-      width: monsterCrop.width * scaleX, height: monsterCrop.height * scaleY,
-    } };
-  }
-  return { url: petPreviewUrl(petId), source: { x: 0, y: 0, width: imageWidth, height: imageHeight } };
+  return { url: boxModelThumbnailUrl(petId) ?? "", source: { x: 0, y: 0, width: imageWidth, height: imageHeight } };
 }
 
 export function drawPetFallbackAtlas(
@@ -71,9 +54,9 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 
 /** Bake existing pet artwork into the map atlas without requiring WebGL. */
 export async function createPetFallbackAtlas(petId: string): Promise<HTMLCanvasElement | null> {
-  const preview = petPreviewUrl(petId);
-  const gobkitPosition = gobkitPetThumbnailPosition(petId);
-  const image = await loadImage(gobkitPosition ? GOBKIT_PET_THUMBNAIL_ATLAS : preview);
+  const preview = boxModelThumbnailUrl(petId);
+  if (!preview) return null;
+  const image = await loadImage(preview);
   const source = petThumbnailSource(petId, image.naturalWidth, image.naturalHeight).source;
   const canvas = document.createElement("canvas");
   canvas.width = PET_SPRITE_ATLAS_WIDTH_PX;

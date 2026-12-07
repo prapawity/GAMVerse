@@ -11,7 +11,7 @@ type RoomPropAssetPathDefinition = {
 export function roomPropAssetPaths(item: RoomPropAssetPathDefinition) {
   const model = item.model ?? item.asset;
   if (item.format === "gltf") {
-    const assetRoot = item.pack?.startsWith("poly-pizza/") ? "/assets" : "/assets/kenney";
+    const assetRoot = "/assets";
     if (item.modelUrl) return { format: "gltf" as const, modelUrl: item.modelUrl };
     if (item.pack) return { format: "gltf" as const, modelUrl: `${assetRoot}/${item.pack}/Models/${model}.glb` };
 
@@ -26,7 +26,7 @@ export function roomPropAssetPaths(item: RoomPropAssetPathDefinition) {
     }
   }
   if (item.materialUrl) return { format: "obj" as const, materialUrl: item.materialUrl, modelUrl: item.modelUrl ?? `${item.asset}.obj` };
-  const base = item.model ? "/assets/kenney/furniture-kit/Models/" : "/assets/kenney/furniture/";
+  const base = "/assets/props/";
   return { format: "obj" as const, materialUrl: `${base}${model}.mtl`, modelUrl: `${base}${model}.obj` };
 }
 

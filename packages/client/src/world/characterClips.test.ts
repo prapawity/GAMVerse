@@ -44,7 +44,7 @@ test("an uploaded model with no walk clip is driven by the procedural rig, one w
   assert.equal(shouldUseProceduralRig(customId, pickCharacterClips([])), true);
   assert.equal(shouldUseProceduralRig(customId, pickCharacterClips(clips("Idle"))), true, "idle alone leaves the legs still while moving");
   assert.equal(shouldUseProceduralRig(customId, pickCharacterClips(clips("Idle", "Walk"))), false);
-  assert.equal(shouldUseProceduralRig("character-pm-jimmy", pickCharacterClips(clips("Idle", "Walk"))), true);
+  assert.equal(shouldUseProceduralRig("character-pm-jimmy", pickCharacterClips(clips("Idle", "Walk"))), false, "voxel presets play their own clips");
   assert.equal(shouldUseProceduralRig("character-kenney-a", pickCharacterClips([])), false);
 });
 

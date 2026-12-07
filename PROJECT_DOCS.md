@@ -164,7 +164,7 @@ Deployable models, previews, textures, and pack license notices are under `packa
 
 - **Props** are GAMVerse's own voxel models defined in code (`shared/src/voxelProps/`, 16 voxels per metre, parametric families with variants, about 2,000 props). Roles on each model (surface, shelf, small, seat, wall-mounted, editor role) become catalog fields through `voxelPropCatalogEntry`. Procedural office geometry (stage, podium, partitions, signs) and the hover vehicles are the only other props.
 - **3D** greedy-meshes each model once with vertex colours and shares the geometry; **2D** draws a cached top-down render of the same model (`world/map2d/boxModelSprite.ts`).
-- **Animation channels** per box: sway (gentle lean that grows with height), glow, steam, blink, spin. 3D animates them in the vertex shader; 2D redraws only animated parts at 6 fps over a 12-frame loop (`world/map2d/boxModelAnimation2d.ts`, `map2dPropAnimation.ts`). Reduced motion stops them.
+- **Animation channels** per box: glow, steam, blink, spin. 3D animates them in the vertex shader; 2D redraws only animated parts at 6 fps over a 12-frame loop (`world/map2d/boxModelAnimation2d.ts`, `map2dPropAnimation.ts`). Reduced motion stops them. Trees and plants stand still: `VoxelGrid.set` drops sway (owner decision, 2026-12-07).
 - **Finishes:** wall finishes are stored on walls (`finish`, validated in `shared/src/wallFinish.ts`, defaulted per room type); generated-room floors are picked per room type in `client/src/world/floorFinish.ts`. Both are painted in code and shared by 2D and 3D.
 - Old third-party and ship prop ids were removed without conversion; new offices furnish with voxel props only.
 

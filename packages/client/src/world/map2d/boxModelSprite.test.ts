@@ -86,3 +86,23 @@ test("G3: the ground part holds the contact shadow and the body part never does"
   assert.ok(fills("ground").some(isShadow) && fills("ground").every(isShadow));
   assert.ok(!fills("body").some(isShadow));
 });
+
+test("zooming reuses sprites: nearby scales share one cached size", async () => {
+  const { spriteScaleBucket } = await import("./boxModelSprite");
+  assert.equal(spriteScaleBucket(32), 32);
+  assert.equal(spriteScaleBucket(32.4), spriteScaleBucket(33.1), "a smooth zoom step paints no new sprite");
+  assert.ok(new Set(Array.from({ length: 200 }, (_, i) => spriteScaleBucket(16 + i * 0.08))).size <= 5, "a full zoom doubling paints at most five sizes");
+});
+
+test("paint order stays fast for voxel models with thousands of boxes", async () => {
+  const { paintOrder } = await import("./boxModelSprite");
+  const boxes: Box[] = [];
+  for (let x = 0; x < 16; x += 1) for (let y = 0; y < 12; y += 1) for (let z = 0; z < 16; z += 1) boxes.push([x / 16, y / 16, z / 16, 1 / 16, 1 / 16, 1 / 16, "#888888"]);
+  const start = performance.now();
+  const order = paintOrder(boxes);
+  assert.equal(order.length, boxes.length);
+  assert.ok(performance.now() - start < 1500, "3,072 boxes sort in well under the old O(n³) tens of seconds");
+  const index = new Map(order.map((box, i) => [box, i]));
+  const back = boxes.find((b) => b[0] === 0 && b[1] === 0 && b[2] === 0)!, front = boxes.find((b) => b[0] === 0 && b[1] === 0 && b[2] === 15 / 16)!;
+  assert.ok(index.get(back)! < index.get(front)!, "boxes further back paint first");
+});

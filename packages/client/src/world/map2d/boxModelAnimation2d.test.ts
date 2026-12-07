@@ -20,3 +20,12 @@ test("leaves lean both ways, lights blink and steam rises then fades over the lo
   assert.notEqual(blinkOn(0, 0), blinkOn(6, 0));
   assert.ok(steamState(10, 0).riseM > steamState(1, 0).riseM && steamState(10, 0).alpha < steamState(1, 0).alpha);
 });
+
+test("trees and plants stand still: no voxel prop carries sway", async () => {
+  const { boxModelBoxes } = await import("../../assets/boxModels/boxModels");
+  for (const asset of ["vx-tree-palm-green", "vx-potted-ficus-white", "vx-tree-bush-green"]) {
+    const boxes = boxModelBoxes(asset);
+    assert.ok(boxes?.length, asset);
+    assert.ok(!boxes!.some((box) => box[7] === VOXEL_ANIM.sway), asset);
+  }
+});

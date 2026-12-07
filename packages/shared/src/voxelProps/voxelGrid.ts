@@ -58,7 +58,9 @@ export class VoxelGrid {
     let p = this.paletteIndex.get(key);
     if (p === undefined) { p = this.palette.length; this.palette.push(key); this.paletteIndex.set(key, p); }
     this.cells[i] = p + 1;
-    this.anims[i] = anim;
+    // Owner decision (2026-12-07): trees and plants stand still. Sway is dropped here, so leaves also merge into
+    // fewer, bigger boxes.
+    this.anims[i] = anim === VOXEL_ANIM.sway ? VOXEL_ANIM.none : anim;
     return this;
   }
 

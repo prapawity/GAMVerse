@@ -53,8 +53,8 @@ function tableGroup(key: string, xM: number, zM: number): StarterPlacement[] {
 }
 
 /** `seats` is the number of people the room serves (whole office for the Town Hall, one team for its meeting room). */
-export function campusStarterPlacements(zone: RoomLayoutZone, seats?: number): readonly StarterPlacement[] {
-  if (zone.kind === "private") return campusPrivateRoomPlacements(zone);
+export function campusStarterPlacements(zone: RoomLayoutZone, seats?: number, studioOrdinal?: number, officeOffset?: number): readonly StarterPlacement[] {
+  if (zone.kind === "private") return campusPrivateRoomPlacements(zone, studioOrdinal, officeOffset);
   // Restroom fixtures are added directly by the campus map generator.
   if (zone.kind === "restroom") return [];
   if (zone.id === "shared-townhall") return [...campusTownhallPlacements(zone, seats), ...townhallDecor(zone)];

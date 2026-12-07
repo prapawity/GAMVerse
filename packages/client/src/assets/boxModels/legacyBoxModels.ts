@@ -8,7 +8,7 @@ const WHITE = "#eef1f4", STEEL = "#8d97a3", DARK = "#3a414c", CYAN = "#6fe3ff", 
 const BLUE = "#4a7fd0", RED = "#e05a47", AMBER = "#f4c95d", TEAL = "#4fb3a8", GLASS = "#8cc9f0";
 
 const LEGACY: Record<string, [ShipPropKind, readonly [string, string, string]]> = {
-  "office-wall-picture": ["frame", [DARK, "#2f5d8a", AMBER]],
+  "office-wall-picture": ["frame", ["#c9a36b", "#2f5d8a", AMBER]],
   "kit:kitchenfridge": ["appliance", [WHITE, STEEL, CYAN]],
   "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7": ["floor-lamp", [DARK, "#fff2c4", AMBER]],
   "kit:bookcaseopenlow": ["shelf", [WOOD, BLUE, AMBER]],

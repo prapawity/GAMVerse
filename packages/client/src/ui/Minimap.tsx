@@ -112,7 +112,10 @@ export function Minimap({
         ctx.fill();
       }
       if (compassRoseRef.current) {
-        compassRoseRef.current.style.transform = `rotate(${compassRotationDeg(yaw)}deg)`;
+        // The rose turns with the view; each letter turns back so it always reads upright.
+        const deg = compassRotationDeg(yaw);
+        compassRoseRef.current.style.transform = `rotate(${deg}deg)`;
+        compassRoseRef.current.style.setProperty("--compass-letter-rotation", `${-deg}deg`);
       }
       return true;
     };

@@ -94,11 +94,11 @@ test("studio variants are bounded, collision-free and supported at catalog surfa
       const sin = Math.abs(Math.sin(prop.rotation));
       assert.ok(Math.abs(prop.x - zone.x) + (prop.width * cos + prop.depth * sin) / 2 < HALF_M);
       assert.ok(Math.abs(prop.z - zone.z) + (prop.width * sin + prop.depth * cos) / 2 < HALF_M);
-      if (["monitor", "keyboard", "decor"].some((key) => prop.id.endsWith(`-starter-${key}`))) {
+      if (["monitor", "keyboard", "decor"].some((key) => prop.id.endsWith(`-starter-${key}`)) || prop.id.includes("-starter-shelf-decor")) {
         const support = roomPropPlacementSupport(props.filter((item) => item.id !== prop.id), prop.asset, prop.x, prop.z, prop.rotation);
         assert.ok(support, `${prop.id} has compatible support`);
         assert.equal(prop.elevation, support.elevation);
-        assert.equal(support.prop.id, `${zone.id}-starter-${prop.id.endsWith("-decor") ? "storage" : "desk"}`);
+        assert.equal(support.prop.id, `${zone.id}-starter-${prop.id.includes("decor") ? "storage" : "desk"}`);
       } else if (!WALL_MOUNTED_ASSETS.has(prop.asset)) assert.equal(prop.elevation, undefined);
     }
     // Rugs lie under furniture by design, so they are not part of the clearance rule.
@@ -127,12 +127,12 @@ test("studio variants are bounded, collision-free and supported at catalog surfa
       }
     }
     // Nothing is drawn through anything else: no rug under the desk, no second monitor on the L-desk.
-    assert.ok(props.every((prop) => !prop.elevation || WALL_MOUNTED_ASSETS.has(prop.asset)), "studio pieces stand on the floor; only wall art hangs");
+    assert.ok(props.every((prop) => !prop.elevation || WALL_MOUNTED_ASSETS.has(prop.asset) || prop.id.includes("-starter-shelf-decor")), "studio pieces stand on the floor; only wall art hangs and decor sits on the bookcase");
     assert.equal(props.filter((prop) => prop.id.includes("-starter-art-")).length, 2, "a picture above the bed and one above the desk");
     const rugs = props.filter((prop) => prop.id.endsWith("-starter-rug"));
     assert.equal(rugs.length, 1, "one rug in the middle of the room");
     assert.equal(rugs[0]!.collision, false, "the rug stays walkable");
-    assert.ok(props.length <= 13, `a studio stays uncluttered (${props.length} pieces)`);
+    assert.ok(props.length <= 15, `a studio stays uncluttered (${props.length} pieces)`);
   }
 });
 

@@ -17,7 +17,7 @@ import { pruneMap2dPropLod } from "./map2dPropLod";
 import { map2dDoorProgress, pruneMap2dDoorAnimations } from "./map2dDoorAnimation";
 import { withMap2dPropWallClip } from "./map2dPropWallClip";
 import type { Map2dSceneActor } from "./map2dDynamicLayer";
-import { coveredZones, frostedZones, isInsideZone } from "../zoneVisibility";
+import { coveredZones, frostedZones, isInsideZone, MAP2D_ZONE_ROOFS_ENABLED } from "../zoneVisibility";
 import { drawMap2dFrostedZones } from "./map2dFrostedZones";
 
 const MODEL_SPRITE_HEIGHT_PROJECTION_RATIO = 0.62;
@@ -58,7 +58,7 @@ export function drawMap2dSceneOverlay(
   // Match the 3D renderer: normal play follows the local character, while
   // editor views use their camera focus supplied by the caller.
   const zones = layout?.zones ?? [];
-  const covered = coveredZones(zones, localActor, zoneVisibility.editing);
+  const covered = coveredZones(zones, localActor, zoneVisibility.editing, MAP2D_ZONE_ROOFS_ENABLED);
   // Every room's props stay visible, in play and in the editors (Gather-style); no room is isolated.
   const doors = layout?.doors ?? [];
   pruneMap2dDoorAnimations(new Set(doors.map(door => door.id)));

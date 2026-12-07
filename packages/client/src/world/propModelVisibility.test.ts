@@ -63,3 +63,14 @@ test("the prop editor loads and shows every prop however far the camera focus is
   assert.equal(far.started, true);
   assert.equal(farVisual.visible, true);
 });
+test("in play, props the camera looks at stay visible even behind the character", () => {
+  const controller = new PropModelVisibility();
+  const behind = new Object3D();
+  behind.position.set(100, 0, 40);
+  behind.userData.officeMapPropId = "behind";
+  const roadside = new RoadsideSceneryVisibility([{ id: "behind", x: 0, z: -60, width: 1, depth: 1, rotation: 0 }]);
+  const offset = { x: 100, z: 100 };
+  // The character faces +z; the camera has orbited round to look toward -z.
+  controller.update(0, false, { x: 0, z: 0, rotation: 0 }, propVisibilityFocus({ x: 100, z: 110 }, { x: 100, z: 90 }), roadside, [], [behind], [], offset);
+  assert.equal(behind.visible, true);
+});

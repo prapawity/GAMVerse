@@ -16,7 +16,7 @@ class ModelBatch {
     this.mesh = this.create(INITIAL_CAPACITY);
   }
   private create(capacity: number) {
-    const mesh = new THREE.InstancedMesh(boxModelGeometry(this.id), boxModelMaterial(), capacity);
+    const mesh = new THREE.InstancedMesh(boxModelGeometry(this.id), boxModelMaterial(this.id), capacity);
     mesh.count = 0;
     mesh.castShadow = true;
     mesh.receiveShadow = true;

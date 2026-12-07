@@ -141,3 +141,4 @@
 /* A fade at the right edge says the category strip scrolls sideways. */
 .modify-props-categories { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
 
+.modify-props-thumb img.is-box-model { image-rendering: pixelated; }

@@ -48,3 +48,18 @@ test("every prop the furnished room templates place inside rooms has a box model
   const missing = [...new Set(inRooms.filter((prop) => !boxModelFor(prop.asset)).map((prop) => prop.asset))];
   assert.deepEqual(missing, []);
 });
+
+test("ship box models wear the colours of Codex's pixel sprite", async () => {
+  const { boxModelBoxes } = await import("./boxModels.ts");
+  const palettes = (await import("./shipPalettes.generated.json", { with: { type: "json" } })).default as Record<string, string[]>;
+  const colours = new Set(boxModelBoxes("ship-nightstand")!.map((box) => box[6]));
+  assert.ok(palettes["ship-nightstand"]!.some((colour) => colours.has(colour)));
+});
+
+test("only flat-fronted ship kinds wear the projected sprite; seats keep plain colours", async () => {
+  const { boxModelWearsSprite } = await import("./boxModels.ts");
+  assert.equal(boxModelWearsSprite("ship-armchair"), false);
+  assert.equal(boxModelWearsSprite("ship-bunk-bed"), false);
+  assert.equal(boxModelWearsSprite("ship-bank-desk"), false, "desk sprites include a chair");
+  assert.equal(boxModelWearsSprite("ship-display-fridge"), true);
+});

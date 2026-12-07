@@ -187,3 +187,10 @@ test("opening an editor keeps the current view", () => {
   assert.equal(cameraReducer(in2d, { type: "edit", active: true }).mode, "map2d");
   assert.equal(cameraReducer(ready, { type: "edit", active: true }).mode, "free");
 });
+
+test("entering an office frames the character in 3D from 15 m", () => {
+  const entered = cameraReducer(createCameraState(true), { type: "avatar-ready" });
+  assert.equal(entered.view, "3d");
+  assert.equal(entered.mode, "tpp");
+  assert.equal(entered.distanceM, 15);
+});

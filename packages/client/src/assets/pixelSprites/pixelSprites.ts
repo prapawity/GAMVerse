@@ -49,3 +49,6 @@ class PixelSpriteImages {
 }
 
 export const pixelSpriteImages = new PixelSpriteImages();
+
+/** Ship props draw Codex's pixel sprite in 2D, 3D and the prop cards (one art style); their box models stay as a fallback. */
+export const prefersPixelSprite = (asset: string): boolean => asset.startsWith("ship-") && Boolean(ENTRIES[asset]);

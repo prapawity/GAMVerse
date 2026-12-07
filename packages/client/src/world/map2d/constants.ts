@@ -1,8 +1,9 @@
 export const MAP2D_REFERENCE_SCALE_PX_PER_M = 60;
 /** Gather-like framing at a whole-number scale (2 × the 32 px art grid), so pixel art stays crisp; a person is ~one tile wide. */
 export const MAP2D_DEFAULT_SCALE_PX_PER_M = 64;
-export const MAP2D_MIN_SCALE_PX_PER_M = 2.4;
-export const MAP2D_MAX_SCALE_PX_PER_M = 80;
+/** The zoom readout is scale / reference; 2D zoom spans 10 %–130 % of it. */
+export const MAP2D_MIN_SCALE_PX_PER_M = MAP2D_REFERENCE_SCALE_PX_PER_M * 0.1;
+export const MAP2D_MAX_SCALE_PX_PER_M = MAP2D_REFERENCE_SCALE_PX_PER_M * 1.3;
 export const MAP2D_DRAG_THRESHOLD_PX = 5;
 export const MAP2D_PICK_RADIUS_PX = 18;
 export const MAP2D_SCREEN_YAW_RAD = 0;

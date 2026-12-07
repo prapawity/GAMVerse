@@ -206,8 +206,8 @@ button:focus-visible { outline: 3px solid var(--color-focus, #5b52d6); outline-o
 .world-idle-paused { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--color-surface) 45%, transparent); backdrop-filter: blur(6px); color: #fff; font: 700 15px/1.4 "DM Sans", sans-serif; text-align: center; pointer-events: none; }
 .world-canvas canvas { display: block; width: 100%; height: 100%; outline: none; cursor: grab; }
 .vehicle-name-overlay { position: absolute; z-index: 3; inset: 0; overflow: hidden; pointer-events: none; }
-.vehicle-name-label { position: absolute; transform: translate(-50%, -100%); min-width: 50px; max-width: 180px; padding: 3px 11px; overflow: hidden; border: 1px solid var(--color-border); border-radius: 999px; color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45); font: 700 11px/1.2 "DM Sans", sans-serif; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-.vehicle-name-label[data-status-icon]::before { content: attr(data-status-icon); display: inline-block; margin-right: 4px; font-weight: 800; }
+.vehicle-name-label { position: absolute; transform: translate(-50%, -100%); min-width: 50px; max-width: 260px; padding: 3px 11px; overflow: hidden; border: 1px solid var(--color-border); border-radius: 999px; color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45); font: 700 11px/1.2 "DM Sans", sans-serif; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.vehicle-name-label[data-status-icon]::before { content: attr(data-status-icon); display: inline-block; margin-right: 4px; font-weight: 800; vertical-align: top; }
 .voice-participant-roster { position: fixed; z-index: 20; top: calc(var(--office-header-height, 70px) + 12px); left: 50%; display: grid; justify-items: center; gap: 6px; width: max-content; max-width: min(384px, calc(100vw - 32px)); max-height: calc(100dvh - 250px); overflow: auto; padding: 3px 6px 7px; border: 1px solid var(--color-border); border-radius: 14px; background: color-mix(in srgb, var(--color-surface) 70%, transparent); box-shadow: 0 8px 28px rgba(2,48,71,.16); transform: translateX(-50%); backdrop-filter: blur(14px); pointer-events: auto; }
 .voice-participant-roster-heading { color: var(--color-muted); font: 750 10px/1.2 "DM Sans", sans-serif; letter-spacing: .1em; }
 .voice-participant-roster-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; max-width: 100%; }
@@ -698,10 +698,12 @@ button.voice-participant-media:disabled { opacity: .45; cursor: default; }
   .touch-controls { position: absolute; z-index: 2; left: 14px; bottom: 100px; display: grid; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(2, 42px); gap: 4px; touch-action: none; }
   .touch-move-button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); border-radius: 13px; background: color-mix(in srgb, var(--color-surface) 92%, transparent); color: var(--color-muted); box-shadow: 0 8px 22px rgba(32, 55, 42, .12); font-size: 18px; font-weight: 700; touch-action: none; user-select: none; }
 
-/* touch-move-button:nth-child(1) { grid-column: 2; grid-row: 1; }
+  /* The D-pad is a cross: forward on top, left / back / right below. */
+  .touch-move-button:nth-child(1) { grid-column: 2; grid-row: 1; }
   .touch-move-button:nth-child(2) { grid-column: 1; grid-row: 2; }
   .touch-move-button:nth-child(3) { grid-column: 2; grid-row: 2; }
   .touch-move-button:nth-child(4) { grid-column: 3; grid-row: 2; }
+  /*
   .bottom-dock { bottom: 15px; width: auto; justify-content: center; gap: 2px; padding: 5px; overflow: visible; }
   .bottom-dock::-webkit-scrollbar { display: none; }
   .dock-button, .leave-button { flex-basis: 36px; width: 36px; min-width: 36px; height: 36px; }
@@ -1350,19 +1352,22 @@ button:focus-visible, .focus-character-control:focus-visible { outline-color: va
 .user-status-option .user-status-dot { width: 22px; height: 22px; border-width: 1px; }
 .user-status-check { margin-left: auto; color: var(--color-primary); font-weight: 800; }
 .availability-dim-overlay { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--color-surface) 36%, transparent); }
-.availability-dim-notice { display: flex; width: min(300px, 100%); max-height: calc(100dvh - 32px); flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; padding: 14px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 12px; background: color-mix(in srgb, var(--color-surface) 94%, transparent); box-shadow: 0 10px 32px rgba(0,0,0,.2); color: #fff; text-align: center; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+/* A light card like every other office popup, whatever the colour scheme of the page behind it. */
+.availability-dim-notice { color-scheme: light; --color-ink: #22163f; --color-muted: #5f5482; --color-surface: #ffffff; display: flex; width: min(300px, 100%); max-height: calc(100dvh - 32px); flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; padding: 14px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 12px; background: color-mix(in srgb, var(--color-surface) 94%, transparent); box-shadow: 0 10px 32px rgba(0,0,0,.2); color: var(--color-ink); text-align: center; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .availability-dim-notice > .user-status-dot { width: 24px; height: 24px; border-width: 1px; font-size: 11px; }
 .availability-dim-notice > span:nth-of-type(2) { display: grid; gap: 3px; }
 .availability-dim-notice strong { font-size: 12px; }
-.availability-dim-notice small { color: rgba(255,255,255,.72); font-size: 10px; line-height: 1.3; }
+.availability-dim-notice small { color: var(--color-muted); font-size: 10px; line-height: 1.3; }
 .availability-dim-notice .availability-back-button { box-sizing: border-box; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: #2f9e62; color: #fff; font: 700 10px "DM Sans", sans-serif; cursor: pointer; }
 .availability-dim-notice .availability-back-button:disabled { cursor: wait; opacity: .65; }
 .availability-dim-list { width: 100%; }
 .availability-dim-list .availability-menu { align-items: stretch; }
-.availability-dim-list .availability-menu-label { color: rgba(255,255,255,.72); }
+.availability-dim-list .availability-menu-label { color: var(--color-muted); }
 .availability-dim-list .availability-status-options { gap: 1px; }
-.availability-dim-list .availability-menu .availability-status-option { min-height: 31px; padding: 4px 6px; color: #fff; font-size: 11px; }
-.availability-dim-list .availability-menu .availability-status-option:hover:not(:disabled), .availability-dim-list .availability-menu .availability-status-option.is-selected { background: color-mix(in srgb, var(--color-surface) 12%, transparent); }
+.availability-dim-list .availability-menu .availability-status-option { min-height: 31px; padding: 4px 6px; color: var(--color-ink); font-size: 11px; }
+.availability-dim-list .availability-menu .availability-status-option:hover:not(:disabled), .availability-dim-list .availability-menu .availability-status-option.is-selected { background: var(--color-surface-soft, color-mix(in srgb, var(--color-ink) 8%, transparent)); }
+/* The status list sits inside the menu or the paused notice, which already draw the frame: one card, not a card in a card. */
+:root .app-shell :is(.user-status-menu, .availability-dim-list) .availability-menu { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .leave-button { color: #ffcf70; }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -1418,10 +1423,10 @@ button:focus-visible, .focus-character-control:focus-visible { outline-color: va
 .office-minimap { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; border-radius: 50%; }
 .office-minimap-compass-rose { position: absolute; inset: 0; color: #f5fbff; font-size: 9px; font-weight: 800; text-shadow: 0 1px 3px rgba(2, 24, 34, .95), 0 0 5px rgba(2, 24, 34, .7); transition: transform 80ms linear; }
 .office-minimap-compass-rose > span { position: absolute; line-height: 1; }
-.office-minimap-north { top: 7px; left: 50%; color: var(--color-error-text); transform: translateX(-50%); }
-.office-minimap-east { top: 50%; right: 7px; transform: translateY(-50%); }
-.office-minimap-south { bottom: 7px; left: 50%; transform: translateX(-50%); }
-.office-minimap-west { top: 50%; left: 7px; transform: translateY(-50%); }
+.office-minimap-north { top: 7px; left: 50%; color: var(--color-error-text); transform: translateX(-50%) rotate(var(--compass-letter-rotation, 0deg)); }
+.office-minimap-east { top: 50%; right: 7px; transform: translateY(-50%) rotate(var(--compass-letter-rotation, 0deg)); }
+.office-minimap-south { bottom: 7px; left: 50%; transform: translateX(-50%) rotate(var(--compass-letter-rotation, 0deg)); }
+.office-minimap-west { top: 50%; left: 7px; transform: translateY(-50%) rotate(var(--compass-letter-rotation, 0deg)); }
 .office-minimap-player { position: absolute; top: 50%; left: 50%; width: 11px; height: 11px; border: 2px solid var(--color-border); border-radius: 50%; background: var(--color-secondary); box-shadow: 0 0 0 2px rgba(2,48,71,.72), 0 1px 5px rgba(0,0,0,.55); transform: translate(-50%, -50%); }
 .app-shell:has(.office-sidebar.is-open) .office-minimap-frame { visibility: hidden; }
 .sidebar-chat-container { display: none; min-width: 0; min-height: 0; overflow: hidden; }

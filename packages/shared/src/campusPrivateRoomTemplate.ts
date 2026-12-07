@@ -1,7 +1,9 @@
 import { wallItem } from "./campusRoomDecor.js";
-import type { RoomLayoutZone } from "./roomLayout.js";
+import { ROOM_PROP_CATALOG, type RoomLayoutZone } from "./roomLayout.js";
+import { shipAsset } from "./shipSubstitutes.js";
 import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 import { applyTeamTheme } from "./campusTeamThemes.js";
+import { studioFloorAccent, studioShowcase, studioVariant, swapStudioFurniture } from "./campusStudioVariety.js";
 
 const DESK_ASSET = "external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc";
 const KEYBOARD_ASSET = "kit:computerkeyboard";
@@ -37,6 +39,8 @@ const DESKTOP_ROW_OFFSET_M = 0.5;
 /** Chair stands just clear of the 2 m desk. */
 const DESK_TO_CHAIR_M = 1.25;
 const SMALL_UNIT_OFFSET_M = 0.25;
+/** Two decor pieces share the 1 m bookcase top, a quarter metre either side of its centre. */
+const SHELF_DECOR_OFFSET_M = 0.25;
 
 export const STUDIO_LAYOUT_COUNT = 3;
 /** Keys every studio layout provides, whatever its arrangement. */
@@ -60,7 +64,8 @@ function workstation(side: 1 | -1, facing: 1 | -1, assets: Pick3): StarterPlacem
   const deskX = side * DESK_X_M;
   const deskZ = -facing * DESK_Z_M;
   return [
-    { key: "desk", asset: DESK_ASSET, xM: deskX, zM: deskZ },
+    // The desk front (+z in its model) and the chair both face into the room, towards each other.
+    { key: "desk", asset: DESK_ASSET, xM: deskX, zM: deskZ, rotationRad: facing > 0 ? 0 : HALF_TURN_RAD },
     { key: "chair", asset: "kit:chairdesk", xM: deskX, zM: deskZ + facing * DESK_TO_CHAIR_M, rotationRad: facing > 0 ? 0 : HALF_TURN_RAD },
   ];
 }
@@ -77,7 +82,8 @@ function kitchen(side: 1 | -1, direction: 1 | -1): StarterPlacement[] {
 /** Washer, storage (carrying decor), plant and lamp in the south half of a side column. */
 function utilities(side: 1 | -1, assets: Pick3): StarterPlacement[] {
   return [
-    { key: "storage", asset: "kit:bookcaseopenlow", xM: side * WALL_UNIT_X_M, zM: WALL_UNIT_X_M },
+    // Against the +z wall, so its open front (+z in the model) turns round to face the room.
+    { key: "storage", asset: "kit:bookcaseopenlow", xM: side * WALL_UNIT_X_M, zM: WALL_UNIT_X_M, rotationRad: HALF_TURN_RAD },
     { key: "plant", asset: assets.plant, xM: side * INNER_UNIT_X_M, zM: 1 },
     { key: "lamp", asset: FLOOR_LAMP_ASSET, xM: side * (INNER_UNIT_X_M + SMALL_UNIT_OFFSET_M), zM: WALL_M - SMALL_UNIT_OFFSET_M },
   ];
@@ -149,17 +155,23 @@ function sideWings(widthM: number): StarterPlacement[] {
  * Fixed 6 × 6 m studio in one of three layouts, optionally mirrored. The choice is stable per room id, and the
  * central north/south entrance aisle stays empty in every layout.
  */
-export function campusPrivateRoomPlacements(zone: RoomLayoutZone): readonly StarterPlacement[] {
+export function campusPrivateRoomPlacements(zone: RoomLayoutZone, ordinal?: number, officeOffset?: number): readonly StarterPlacement[] {
   const variant = (key: string) => identityHash(`${zone.id}:${key}`);
+  // With its ordinal among same-looking studios the studio gets a combination no other one has (campusStudioVariety.ts).
+  const chosen = ordinal === undefined ? null : studioVariant(ordinal);
+  // With an office offset the accent and one shelf piece come from the ship prop rotation instead.
+  const showcase = ordinal === undefined || officeOffset === undefined ? null : studioShowcase(ordinal, officeOffset);
   const assets: Pick3 = {
     monitor: MONITOR_ASSETS[variant("computer") % MONITOR_ASSETS.length]!,
     plant: PLANT_ASSETS[variant("plant") % PLANT_ASSETS.length]!,
     decor: DECOR_ASSETS[variant("decor") % DECOR_ASSETS.length]!,
   };
   // A rug in the middle of the entrance aisle ties the room together, as in Gather's rooms; it is walkable.
-  const placements = [...LAYOUTS[variant("layout") % STUDIO_LAYOUT_COUNT]!(assets), { key: "rug", asset: RUG_ASSET, xM: 0, zM: 0, collision: false }];
-  const mirroredLayout = variant("mirror") % 2 === 1 ? mirrored(placements) : placements;
+  const layoutIndex = chosen ? chosen.layout : variant("layout") % STUDIO_LAYOUT_COUNT;
+  const placements = [...LAYOUTS[layoutIndex]!(assets), { key: "rug", asset: RUG_ASSET, xM: 0, zM: 0, collision: false }];
+  const mirroredLayout = (chosen ? chosen.mirror : variant("mirror") % 2 === 1) ? mirrored(placements) : placements;
   // A framed picture above the bed and one above the desk, on the side walls (Gather rooms always have wall art).
+  // Pictures hang over the template slot, so a smaller piece pushed into the corner does not drag one into the corner.
   const at = (key: string) => mirroredLayout.find((item) => item.key === key)!;
   const sideWall = (xM: number): "west" | "east" => (xM < 0 ? "west" : "east");
   const arranged = [
@@ -169,7 +181,27 @@ export function campusPrivateRoomPlacements(zone: RoomLayoutZone): readonly Star
   ];
   // Each team restyles its studios from its own theme first; slots the theme cannot fill keep the default furniture.
   const team = /^team-(\d+)-office-/.exec(zone.id);
-  const themed = team ? applyTeamTheme(arranged, Number(team[1]), zone.id) : arranged;
+  const teamThemed = team ? applyTeamTheme(arranged, Number(team[1]), zone.id) : arranged;
+  // A slot the theme left alone gets the studio's own bed, desk, chair, fridge or bookcase (campusStudioVariety.ts).
+  const own = chosen ? Object.fromEntries(Object.entries(chosen.furniture).filter(([slot]) =>
+    teamThemed.find((item) => item.key === slot)?.asset === arranged.find((item) => item.key === slot)?.asset)) : {};
+  const themed = chosen ? swapStudioFurniture(teamThemed, own, { width: STUDIO_BASE_WIDTH_M, depth: zone.depth }) : teamThemed;
+  if (chosen) {
+    // Variety pieces come after the theme so it cannot restyle them: decor on the bookcase and one wall accent.
+    const storage = themed.find((item) => item.key === "storage")!;
+    // A theme may swap the bookcase for a chest or crate; decor only goes on a piece with a top to stand on.
+    const top = ROOM_PROP_CATALOG.find((item) => item.asset === shipAsset(storage.asset));
+    // A 1 m top holds two pieces side by side; a narrow bookcase holds one, centred.
+    if (top?.supportsPlacement && top.width >= 2 * SHELF_DECOR_OFFSET_M * 2)
+      themed.push(
+        { key: "shelf-decor", asset: chosen.shelfDecor[0], xM: storage.xM - SHELF_DECOR_OFFSET_M, zM: storage.zM, supported: true },
+        { key: "shelf-decor-2", asset: showcase?.shelf ?? chosen.shelfDecor[1], xM: storage.xM + SHELF_DECOR_OFFSET_M, zM: storage.zM, supported: true },
+      );
+    else if (top?.supportsPlacement) themed.push({ key: "shelf-decor", asset: chosen.shelfDecor[0], xM: storage.xM, zM: storage.zM, supported: true });
+    const accent = studioFloorAccent(themed, { width: STUDIO_BASE_WIDTH_M, depth: zone.depth }, showcase?.floor ?? chosen.floorAccent, chosen.accentSide)
+      ?? (showcase ? studioFloorAccent(themed, { width: STUDIO_BASE_WIDTH_M, depth: zone.depth }, chosen.floorAccent, chosen.accentSide) : null);
+    if (accent) themed.push(accent);
+  }
   // A wider studio keeps the 6 m layout around its central entrance aisle and furnishes a side wing beyond each column.
   return zone.width > STUDIO_BASE_WIDTH_M ? [...themed, ...sideWings(zone.width)] : themed;
 }

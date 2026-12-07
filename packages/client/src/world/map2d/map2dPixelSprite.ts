@@ -32,7 +32,13 @@ export function layoutHasAnimatedSprites(layout: RoomLayout | null | undefined):
  * 3/4 view and are not rotated with the prop. Animated sprites pick their frame
  * from the shared tick plus a per-prop phase.
  */
-export function drawMap2dPixelSprite(ctx: CanvasRenderingContext2D, image: HTMLImageElement, entry: PixelSpriteEntry, propId: string, centerX: number, baseY: number, pxPerM: number): void {
+/** Scale that makes a sprite exactly as wide as the footprint it stands on (1 when no footprint is given). */
+export function spriteFitScale(entry: Pick<PixelSpriteEntry, "widthPx" | "pxPerM">, footprintWidthM?: number): number {
+  return footprintWidthM && footprintWidthM > 0 ? footprintWidthM / (entry.widthPx / entry.pxPerM) : 1;
+}
+
+export function drawMap2dPixelSprite(ctx: CanvasRenderingContext2D, image: HTMLImageElement, entry: PixelSpriteEntry, propId: string, centerX: number, baseY: number, pxPerM: number, footprintWidthM?: number): void {
+  pxPerM *= spriteFitScale(entry, footprintWidthM);
   const frames = pixelSpriteFrames(entry, image);
   const source = frames ? frames.frames[propAnimationFrame(currentTick, propAnimationPhase(propId))]! : image;
   const widthPx = (frames?.widthPx ?? entry.widthPx) / entry.pxPerM * pxPerM;

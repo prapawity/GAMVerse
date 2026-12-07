@@ -616,3 +616,5 @@ export { SHIP_PROPS, SHIP_PROP_CATALOG, type ShipProp, type ShipPropKind } from 
 export { SHIP_STARTER_SUBSTITUTES, shipAsset } from "./shipSubstitutes.js";
 export { DOOR_CLEARANCE_M, overlappingProp, duplicatePosition, rowPositions, seatFacingRotation, seatUnreachable, PROP_PLACEMENT_ISSUE_LABEL, propPlacementIssue, createPropPlacementIndex, type PropPlacementIssue, type PropPlacementIndex } from "./propPlacementRules.js";
 export { PROP_SETS, rotatedPropSetItems, type PropSet, type PropSetItem } from "./propSets.js";
+export { refurnishCampusStudios } from "./campusFurnishingPlacement.js";
+export { STUDIO_FLOOR_ACCENTS, STUDIO_SHELF_DECOR, STUDIO_VARIANT_COUNT, studioOrdinals, studioVariant, STUDIO_SHOWCASE_FLOOR_POOL, STUDIO_SHOWCASE_SHELF_POOL, studioShowcase, showcaseOffset } from "./campusStudioVariety.js";

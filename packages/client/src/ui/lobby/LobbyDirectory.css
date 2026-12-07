@@ -73,3 +73,8 @@
 :root .lobby-shell .office-id-chip .office-id-chip-feedback:not(:empty) { color: var(--color-primary); font-weight: 600; }
 :root .lobby-shell .office-id-chip .office-id-chip-feedback.is-error:not(:empty) { color: var(--color-error-text, #a3362c); }
 :root .lobby-shell .invite-list .office-id-chip { margin: 6px 0 0; }
+
+/* The lobby's floating "?" button must not sit on top of the list's last row and pager. */
+@media (max-width: 760px) {
+  :root .lobby-shell .lobby-content { padding-bottom: 96px; }
+}

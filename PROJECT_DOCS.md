@@ -179,6 +179,11 @@ Props are moving from third-party GLTF models to generated pixel art that serves
 The campus is a crewed ship in deep space .
 
 - **World:** a painted starfield panorama is the 3D background and a star tile fills the 2D outside (`world/spaceBackdrop.ts`); `world/shipHull.ts` builds the hull (tapered bow and bridge, stern engines, sponsons, stepped armour) and `world/hullRim.ts` the bulwark, ribs and viewport glass. Outdoor ground is deck plating, roads are corridors (`world/shipPalette.ts`), the park is a garden under a glass dome and the field a sports deck (`world/shipDomes.ts`, `world/shipCivicLots.ts`).
+- **Desk studios:** no two studios of an office are furnished alike. A studio's ordinal in the office (natural id order) picks one of 720 combinations of layout, mirroring, two decor pieces on the bookcase and a wall accent (`shared/src/campusStudioVariety.ts`); only pieces team themes never restyle carry the variety. `refurnishCampusStudios` clears and refurnishes every studio of an existing office (`server/src/offices/refurnishStudios.ts`, one-off).
+- **Ship prop rotation**: every ship prop has a destination pool — studio wall accent (floor ≤ 1 × 1 m) or bookcase top
+  (`campusStudioVariety.ts`), team meeting room walls (1–4 m², `campusMeetingShowcase.ts`), or a road verge (everything else,
+  `campusOutdoorShowcase.ts`). A new office starts each pool at its own offset (`showcaseOffset`), so offices show different
+  runs and between them use every prop; a test fails if a ship prop has no pool. Big offices have fewer free verges.
 - **Rooms:** 6 × 6 m studios with nine pieces and a glazed entrance wall, 12 m-deep team meeting rooms seating the team, a Town Hall seating everyone in rows of twenty, 8 × 6 m restrooms, a 12 × 14 m lobby. Walls of generated rooms always draw their ship finish (`panel` or `hull`); studio floors are warm timber.
 - **Map:** compact campuses pair team rows back to back, share one alley between teams, use 6 m avenues and no outer street; vehicles are eight generated hover carts and haulers.
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { RoomLayoutZone } from "@gammyverse/shared";
-import { coveredZones, frostedZones, isCoveredPosition, zoneOccupantRows, zoneRoofHeightM, DEFAULT_ZONE_ROOF_HEIGHT_M, zoneRoofColor } from "./zoneVisibility";
+import { MAP2D_ZONE_ROOFS_ENABLED, coveredZones, frostedZones, isCoveredPosition, zoneOccupantRows, zoneRoofHeightM, DEFAULT_ZONE_ROOF_HEIGHT_M, zoneRoofColor } from "./zoneVisibility";
 const room: RoomLayoutZone = { id: "room", name: "Room", kind: "private", x: 0, z: 0, width: 10, depth: 10, color: "#fff" };
 const restroom: RoomLayoutZone = { ...room, id: "wc", kind: "restroom", x: 20 };
 test("outside zones have roofs, local zone including restroom stays open", () => {
@@ -13,9 +13,9 @@ test("boundaries and overlapping zones do not put roofs over the local player", 
   assert.deepEqual(coveredZones([room, { ...room, id: "inner", width: 2 }], { x: 1, z: 0 }, false, true), []);
   assert.deepEqual(coveredZones([room], { x: 5, z: 5 }, false, true), []);
 });
-test("every interior is open by default, from anywhere on the map", () => {
-  assert.deepEqual(coveredZones([room, restroom], { x: 40, z: 0 }), []);
-  assert.deepEqual(coveredZones([room], undefined), []);
+test("3D roofs every room you are not in; the 2D map keeps every interior open", () => {
+  assert.deepEqual(coveredZones([room, restroom], { x: 40, z: 0 }), [room, restroom]);
+  assert.deepEqual(coveredZones([room, restroom], { x: 40, z: 0 }, false, MAP2D_ZONE_ROOFS_ENABLED), []);
 });
 test("editing opens all rooms and missing local presence covers all rooms", () => {
   assert.deepEqual(coveredZones([room], undefined, false, true), [room]);

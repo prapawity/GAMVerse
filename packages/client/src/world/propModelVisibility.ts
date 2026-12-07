@@ -31,7 +31,9 @@ export class PropModelVisibility {
     const hiddenInWorld = (position: ZonePosition) => hiddenInLayout({ x: position.x - offset.x, z: position.z - offset.z });
     if (now >= this.nextCullAtMs) {
       // Both editors show every prop wherever the camera turns, zooms or pans, so nothing is edited blind.
-      const observer = editing ? undefined : local;
+      // In play the roadside area is centred on the character but faces where the camera looks, so orbiting
+      // the camera never leaves on-screen props behind the character's short back range.
+      const observer = editing || !local ? undefined : { ...local, rotation: focus.rotation ?? local.rotation };
       roadsideScenery.update(observer, editing, prop => hiddenInLayout(prop));
     }
     if (now >= this.nextLoadAtMs) {

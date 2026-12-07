@@ -8,9 +8,10 @@ export function isInsideZone(position: ZonePosition, zone: RoomLayoutZone): bool
   return Math.abs(position.x - zone.x) <= zone.width / 2 && Math.abs(position.z - zone.z) <= zone.depth / 2;
 }
 
-/** Rooms used to get a roof (hiding their props and people) unless you stood inside.
- * Every interior is now shown; distance culling in propModelVisibility keeps the cost down. */
-export const ZONE_ROOFS_ENABLED = false;
+/** 3D: every room you are not standing in has a roof that hides its props and people.
+ * The 2D map has no roofs (it shows every interior) and passes `MAP2D_ZONE_ROOFS_ENABLED`. */
+export const ZONE_ROOFS_ENABLED = true;
+export const MAP2D_ZONE_ROOFS_ENABLED = false;
 
 export function coveredZones(zones: readonly RoomLayoutZone[], local: ZonePosition | undefined, editing = false, roofsEnabled = ZONE_ROOFS_ENABLED): RoomLayoutZone[] {
   if (!roofsEnabled || editing) return [];

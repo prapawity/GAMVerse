@@ -1,4 +1,4 @@
-import { pixelSpriteEntry, pixelSpriteForRotation, pixelSpriteImages } from "../../assets/pixelSprites/pixelSprites";
+import { pixelSpriteEntry, pixelSpriteForRotation, pixelSpriteImages, prefersPixelSprite } from "../../assets/pixelSprites/pixelSprites";
 import { drawMap2dPixelSprite } from "./map2dPixelSprite";
 import { boxModelBoxes } from "../../assets/boxModels/boxModels";
 import { boxModelGlows, drawBoxModel, glowPulse, quarterTurn } from "./boxModelSprite";
@@ -349,7 +349,7 @@ function drawInteractionBadge(ctx: CanvasRenderingContext2D, screenX: number, sc
 }
 /** The ground part of a box-model prop (contact shadow, lamp light pool), drawn on the ground layer under people (G3). */
 export function drawMap2dPropGround(ctx: CanvasRenderingContext2D, p: Map2dProjection, prop: RoomLayoutProp): void {
-  const boxes = boxModelBoxes(prop.asset);
+  const boxes = prefersPixelSprite(prop.asset) ? undefined : boxModelBoxes(prop.asset);
   const definition = PROP_DEFINITIONS.get(prop.asset);
   if (!boxes || isFlatGroundProp(definition, prop.elevation) || (definition?.wallMounted && quarterTurn(prop.rotation) % 2 === 1)) return;
   const ground = worldToScreen(p, prop);
@@ -367,7 +367,7 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   const tallLandmark = isTallLandmark(kind, definition?.height ?? 0, prop.asset, definition?.label);
   const detailVisible = map2dPropDetailVisible(widthPx, depthPx);
   // Props with a 3D box model draw that same model, so 2D matches 3D and turns with the prop.
-  const boxes = boxModelBoxes(prop.asset);
+  const boxes = prefersPixelSprite(prop.asset) ? undefined : boxModelBoxes(prop.asset);
   // Art hung on a side wall faces sideways; seen from above it would only show as a dark post, so 2D leaves it out.
   if (boxes && definition?.wallMounted && quarterTurn(prop.rotation) % 2 === 1) return;
   if (boxes) {
@@ -384,7 +384,12 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   const sprite = turned?.entry;
   const spriteImage = sprite ? pixelSpriteImages.get(sprite) : null;
   if (sprite && spriteImage && turned) {
-    drawMap2dPixelSprite(ctx, spriteImage, sprite, prop.id, screen.x, screen.y + turned.groundOffsetM * p.pxPerM, p.pxPerM);
+    if (prefersPixelSprite(prop.asset)) {
+      // Ship sprites fit the footprint across the screen and stand on its front edge, so neighbours and walls stay clear.
+      const sideways = quarterTurn(prop.rotation) % 2 === 1;
+      const acrossM = sideways ? prop.depth : prop.width, deepM = sideways ? prop.width : prop.depth;
+      drawMap2dPixelSprite(ctx, spriteImage, sprite, prop.id, screen.x, screen.y + (deepM / 2) * p.pxPerM, p.pxPerM, acrossM);
+    } else drawMap2dPixelSprite(ctx, spriteImage, sprite, prop.id, screen.x, screen.y + turned.groundOffsetM * p.pxPerM, p.pxPerM);
     if (prop.interaction) drawInteractionBadge(ctx, screen.x, screen.y, widthPx, depthPx);
     return;
   }

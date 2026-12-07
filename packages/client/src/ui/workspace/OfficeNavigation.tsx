@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BrandMark } from "../BrandMark";
 import "./OfficeNavigation.css";
+import "./OfficeMobile.css";
 
 export type OfficePanel = "workspace" | "people" | "chat" | "activity";
 

@@ -1,6 +1,7 @@
 import { generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
 import { appendCampusStarterProps } from "./campusFurnishingPlacement.js";
 import { MAX_OFFICE_PROPS } from "./officePropLimits.js";
+import { showcaseOffset } from "./campusStudioVariety.js";
 
 export type CampusInteriorPreset = "furnished" | "empty";
 const PROP_LIMIT_LABEL = "This campus exceeds the office prop limit. Choose fewer people or teams.";
@@ -21,5 +22,10 @@ export function createCampusOfficeDraft(inputs: CampusMapGeneratorInputs, interi
       },
     };
   }
-  return { ...generated, layout: { ...generated.layout, props: appendCampusStarterProps(generated.layout) } };
+  return { ...generated, layout: { ...generated.layout, props: appendCampusStarterProps(generated.layout, officeShowcaseOffset(inputs)) } };
+}
+
+/** Each new office starts the ship prop rotation somewhere else, so between them every ship prop gets used. */
+function officeShowcaseOffset(inputs: CampusMapGeneratorInputs): number {
+  return showcaseOffset(inputs.seed ?? Math.floor(Math.random() * 2 ** 31));
 }

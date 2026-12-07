@@ -49,6 +49,7 @@ export type Map2dFrame = {
   editing?: boolean;
   editProps?: boolean;
   currentPrivateZoneId?: string | null;
+  lockedZoneIds?: readonly string[];
   visible: boolean;
   view: "2d" | "3d";
   layout: RoomLayout | null;
@@ -194,13 +195,18 @@ export class Map2dRenderer {
     }
     const point = this.point(event);
     const before = screenToWorld(this.projection, point);
-    const scale = map2dWheelScale(this.projection.pxPerM, event.deltaY);
+    const scale = map2dWheelScale(this.projection.pxPerM, event.deltaY, event.ctrlKey);
     this.listener.zoom(scale);
     const after = screenToWorld({ ...this.projection, pxPerM: scale }, point);
-    this.listener.pan({
+    const center = {
       x: this.projection.center.x + before.x - after.x,
       z: this.projection.center.z + before.z - after.z,
-    });
+    };
+    this.listener.pan(center);
+    // A trackpad sends several wheel events per frame; apply this one now so the
+    // next builds on it instead of on the last rendered frame (which dropped steps).
+    this.projection.pxPerM = scale;
+    this.projection.center = center;
   };
   private resizeCanvas(): void {
     const p = this.projection;
@@ -348,6 +354,7 @@ export class Map2dRenderer {
           editing: Boolean(state.editing),
           editProps: Boolean(state.editProps),
           currentPrivateZoneId: state.currentPrivateZoneId,
+          lockedZoneIds: state.lockedZoneIds,
         }); },
       () => drawMap2dInteraction(
         ctx,

@@ -5,8 +5,8 @@
 .maintainer-account-safety-info small, .maintainer-account-card-meta small { color: var(--color-muted); }
 .maintainer-account-card-meta { display: flex; align-items: center; gap: 10px; }
 .maintainer-account-card-open { color: var(--color-muted); font-size: 24px; line-height: 1; }
-.maintainer-account-status { border-radius: 999px; padding: 4px 8px; background: #e7f4ec; color: #267148; font-size: 10px; font-weight: 700; }
-.maintainer-account-status.is-suspended { background: #fae9e6; color: #a34d42; }
+.maintainer-account-status { border-radius: 999px; padding: 4px 8px; background: var(--color-surface-soft); color: #267148; font-size: 10px; font-weight: 700; }
+.maintainer-account-status.is-suspended { background: var(--color-surface-soft); color: var(--color-muted); }
 .maintainer-account-dialog { width: min(560px, calc(100vw - 32px)); max-width: 560px; max-height: min(760px, calc(100dvh - 32px)); padding: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 22px; background: var(--color-surface); color: var(--color-ink); box-shadow: 0 24px 80px rgb(20 38 34 / 24%); }
 .maintainer-account-dialog::backdrop { background: rgb(18 32 30 / 42%); backdrop-filter: blur(5px); }
 .maintainer-account-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 24px 18px; border-bottom: 1px solid var(--color-border); }
@@ -23,7 +23,7 @@
 .maintainer-account-dialog-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .maintainer-account-note { display: block; margin-top: 12px; color: var(--color-muted); }
 .maintainer-account-dialog .maintainer-account-feedback { margin: 14px 0 0; color: #267148; }
-.maintainer-account-dialog .maintainer-account-feedback.is-error { color: #a34d42; }
+.maintainer-account-dialog .maintainer-account-feedback.is-error { color: var(--color-muted); }
 .maintainer-account-dialog .maintainer-account-reset-link { margin-top: 12px; }
 @media (max-width: 600px) {
   .maintainer-account-card { gap: 8px; padding: 12px 10px; }

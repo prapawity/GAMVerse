@@ -83,7 +83,7 @@ import { campusOverviewMapScalePxPerM } from "./map2d/map2dProjection";
 import { clientRuntimeMetrics } from "./clientRuntimeMetrics";
 import { CAMPUS_GRASS_COLOR, CAMPUS_STONE_COLOR, civicRoomFloorColor, ZONE_COLOR_OPACITY } from "./zoneFloorColor";
 import { PropModelVisibility, propVisibilityFocus } from "./propModelVisibility";
-import { coveredZones, isCoveredPosition, isInsideZone } from "./zoneVisibility";
+import { coveredZones, frostedZones, isCoveredPosition, isInsideZone } from "./zoneVisibility";
 import { ZoneRoofs } from "./zoneRoofs";
 import { createShipCivicLots } from "./shipCivicLots";
 import { RoadsideSceneryVisibility } from "./roadsideScenery";
@@ -938,6 +938,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   zoneDrawingRef.current = zoneDrawing;
   const zoneStartRef = useRef<{ x: number; z: number } | null>(null);
   const zoneLockIconsRef = useRef(new Map<string, THREE.Sprite>());
+  const lockedZoneIdsRef = useRef(lockedZoneIds);
+  lockedZoneIdsRef.current = lockedZoneIds;
   useEffect(() => {
     for (const [zoneId, icon] of zoneLockIconsRef.current) icon.visible = lockedZoneIds.includes(zoneId);
   }, [lockedZoneIds]);
@@ -3722,6 +3724,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       camera.lookAt(visiblePose.lookAt);
       camera.updateMatrixWorld(true);
       const roofZones = coveredZones(roomLayout?.zones ?? [], localPlayerState, editing);
+      const frostedRoomZones = frostedZones(roomLayout?.zones ?? [], localPlayerState, lockedZoneIdsRef.current, editing);
       propModelVisibility.update(now, editing, localPlayerState, propVisibilityFocus(visiblePose.position, visiblePose.lookAt),
         roadsideScenery, deferredPropModelLoads, distanceCulledPropVisuals, roofZones, mapOffset, buildModeRef.current && !mapEditModeRef.current, roomLayout?.zones ?? [], currentPrivateZoneIdRef.current);
       for (const parked of parkedVehicleGroups.values()) parked.visible &&= !isCoveredPosition({ x: parked.position.x - mapOffset.x, z: parked.position.z - mapOffset.z }, roofZones);
@@ -3911,7 +3914,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         }
       }
       placementGuides.visible = placementGhost.visible;
-      zoneRoofs.update(roofZones, players.values(), camera, framePolicy.update3dPresentation && campusOverviewRef.current);
+      zoneRoofs.update(roofZones, players.values(), camera, framePolicy.update3dPresentation && campusOverviewRef.current, frostedRoomZones);
       renderer.domElement.style.opacity = showMap2d ? "0" : "1";
       if (map2dViewRef) map2dViewRef.current = showMap2d;
       const locate = locateRequestRef?.current;
@@ -3965,7 +3968,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const nameHeight = isDriving ? VEHICLE_NAME_TAG_HEIGHT_M : characterHeightM === undefined ? CHARACTER_NAME_TAG_HEIGHT_M : characterHeightM + CHARACTER_NAME_TAG_CLEARANCE_M;
           const showNameTag = nameAnchor !== undefined && shouldShowNameTag({
             isLocal: id === localId, map2d: false, firstPerson: firstPersonViewRef.current,
-            covered: campusOverviewRef.current && isCoveredPosition(player, roofZones), distanceToCameraM: nameAnchor.distanceTo(camera.position),
+            covered: (campusOverviewRef.current && isCoveredPosition(player, roofZones)) || isCoveredPosition(player, frostedRoomZones), distanceToCameraM: nameAnchor.distanceTo(camera.position),
           });
           if (!nameAnchor || !showNameTag) { if (label.style.display !== "none") label.style.display = "none"; continue; }
           const projected = vehicleNameProjection.set(nameAnchor.x, nameAnchor.y + nameHeight, nameAnchor.z).project(camera);
@@ -3984,6 +3987,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       map2dCenterRef.current = map2dRenderer.frame({ presentation: mapPresentationRef.current, editing, reduceMotion, idleAnimationsEnabled: idleAnimationsEnabledRef.current,
         editProps: buildModeRef.current && !mapEditModeRef.current,
         currentPrivateZoneId: currentPrivateZoneIdRef.current,
+        lockedZoneIds: lockedZoneIdsRef.current,
         visible: showMap2d, following: cameraStateRef.current.following, view: cameraStateRef.current.view, layout: fullLayoutRef.current, widthM: mapWorld.width, depthM: mapWorld.depth, configVersion: propsConfigVersion,
         projection: { center: map2dCenterRef.current, pxPerM: cameraStateRef.current.map2dScalePxPerM, widthPx: host.clientWidth, heightPx: host.clientHeight, dpr: window.devicePixelRatio || 1 },
         players: playersRef.current, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelFeedbackRef.current?.destination ?? null, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;

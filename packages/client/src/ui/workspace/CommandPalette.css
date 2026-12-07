@@ -8,7 +8,7 @@
   background: var(--workspace-surface, #fff);
   box-shadow: 0 1rem 4rem #0003;
 }
-.command-palette::backdrop { background: #11182780; }
+.command-palette::backdrop { background: color-mix(in srgb, var(--color-surface) 50%, transparent); }
 .command-palette-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .command-palette-heading h2 { margin: 0 0 1rem; font-size: 1rem; }
 .command-palette-heading > button { align-self: start; border: 0; background: transparent; color: inherit; font-size: 1.5rem; cursor: pointer; }
@@ -23,4 +23,4 @@
 .command-palette-copy { display: grid; gap: .2rem; overflow-wrap: anywhere; }
 .command-palette-copy small { color: var(--workspace-muted, #596175); }
 .command-palette-notice, .command-palette-empty { color: var(--workspace-muted, #596175); font-size: .875rem; }
-.command-palette :focus-visible { outline: 2px solid var(--workspace-accent, #4263cf); outline-offset: 2px; }
+.command-palette:focus-visible { outline: 2px solid var(--workspace-accent, #4263cf); outline-offset: 2px; }

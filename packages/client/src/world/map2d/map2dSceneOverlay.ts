@@ -18,7 +18,8 @@ import { pruneMap2dPropLod } from "./map2dPropLod";
 import { map2dDoorProgress, pruneMap2dDoorAnimations } from "./map2dDoorAnimation";
 import { withMap2dPropWallClip } from "./map2dPropWallClip";
 import type { Map2dSceneActor } from "./map2dDynamicLayer";
-import { coveredZones, isInsideZone } from "../zoneVisibility";
+import { coveredZones, frostedZones, isInsideZone } from "../zoneVisibility";
+import { drawMap2dFrostedZones } from "./map2dFrostedZones";
 
 const MODEL_SPRITE_HEIGHT_PROJECTION_RATIO = 0.62;
 const MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M = 60;
@@ -34,7 +35,7 @@ function cachedSupportIndex(props: readonly RoomLayoutProp[]): ReturnType<typeof
 }
 
 type DrawItem = { depth: number; elevation: number; order: number; draw(actors: readonly Map2dActorPoint[]): void };
-type Map2dZoneVisibility = { editing: boolean; editProps: boolean; currentPrivateZoneId?: string | null };
+type Map2dZoneVisibility = { editing: boolean; editProps: boolean; currentPrivateZoneId?: string | null; lockedZoneIds?: readonly string[] };
 
 /** Draw wall segments and props in world depth order so foreground walls occlude furniture. */
 export function drawMap2dSceneOverlay(
@@ -60,11 +61,10 @@ export function drawMap2dSceneOverlay(
   const renderFocus = distanceFocus ?? localActor ?? projection.center;
   const zones = layout?.zones ?? [];
   const covered = coveredZones(zones, localActor, zoneVisibility.editing);
+  // Normal play shows every room (Gather-style); only the private-room prop editor isolates its room.
   const privateRoom = zoneVisibility.editProps
     ? zones.find(zone => zone.kind === "private" && isInsideZone(renderFocus, zone))
-    : !zoneVisibility.editing && zoneVisibility.currentPrivateZoneId
-      ? zones.find(zone => zone.id === zoneVisibility.currentPrivateZoneId && zone.kind === "private")
-      : undefined;
+    : undefined;
   const doors = layout?.doors ?? [];
   pruneMap2dDoorAnimations(new Set(doors.map(door => door.id)));
   const doorProgress = new Map<string, number>();
@@ -145,5 +145,6 @@ export function drawMap2dSceneOverlay(
   }
   items.sort((a, b) => a.depth - b.depth || a.elevation - b.elevation || a.order - b.order);
   for (const item of items) item.draw(actorPoints);
+  drawMap2dFrostedZones(ctx, projection, frostedZones(zones, localActor, zoneVisibility.lockedZoneIds ?? [], zoneVisibility.editing));
   return doorAnimationActive;
 }

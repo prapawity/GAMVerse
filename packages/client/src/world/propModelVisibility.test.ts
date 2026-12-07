@@ -57,3 +57,13 @@ test("editing loads and renders around the camera focus while distant props rema
   assert.equal(farVisual.visible, true);
   assert.equal(nearVisual.visible, false);
 });
+test("standing at your own desk still shows the props in the rooms next to it", () => {
+  const desk: RoomLayoutZone = { id: "desk", name: "Desk", kind: "private", x: 0, z: 0, width: 4, depth: 4, color: "#fff" };
+  const controller = new PropModelVisibility();
+  const offset = { x: 100, z: 100 };
+  const neighbour = new Object3D();
+  neighbour.position.set(106, 0, 100);
+  const local = { x: 0, z: 0 };
+  controller.update(0, false, local, offset, new RoadsideSceneryVisibility([]), [], [neighbour], [], offset, false, [desk], "desk");
+  assert.equal(neighbour.visible, true);
+});

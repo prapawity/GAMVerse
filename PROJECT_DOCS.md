@@ -208,6 +208,14 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 
 Plans for multi-phase work are kept here, one short subsection each, and removed once done.
 
+### Retro Nebula UI restyle
+Direction D: retro-console structure, rounded frames (18 px panels, 12 px controls), nebula colours (page `#120d24`,
+surface `#231a45`, pink primary `#ff8fc7`, violet secondary `#9d8cff`), pixel headings over a plain body font.
+Theme rules live in `client/src/ui/theme/retroNebula.css`, loaded last. One PR per phase:
+Done: 1. tokens, fonts and auth pages; 2. lobby and top bar; 3. In-office HUD (sidebar, cards, media bar,
+map controls); 4. props editor; 5. hard-coded colours in the UI stylesheets mapped to tokens (zone, material and video overlay colours kept). Remove this section after browser checks of every theme.
+Fonts: Silkscreen and IBM Plex Sans (OFL, licences in `client/public/fonts`), declared in `client/src/ui/theme/fonts.css`.
+
 ### Spaceship theme and 2D
 - Room templates still use their original layouts; every piece they place now draws a box model
   (`client/src/assets/boxModels/legacyBoxModels.ts`). Meeting rooms are sparse and could be laid out more densely.

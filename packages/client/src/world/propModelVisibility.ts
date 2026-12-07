@@ -22,9 +22,11 @@ export class PropModelVisibility {
     // checks in layout space and anchor normal play to the character so zooming
     // the campus overview cannot pull distant props into render range.
     const distanceObserver = editing ? focusInLayout : local ?? focusInLayout;
+    // Normal play shows every room (Gather-style); only the private-room prop editor isolates its room.
+    void currentPrivateZoneId;
     const privateRoom = editProps
       ? zones.find(zone => zone.kind === "private" && isInsideZone(focusInLayout, zone))
-      : !editing && currentPrivateZoneId ? zones.find(zone => zone.id === currentPrivateZoneId && zone.kind === "private") : undefined;
+      : undefined;
     const key = JSON.stringify([covered.map(zone => zone.id), privateRoom?.id ?? null]);
     if (this.coveredKey !== key) { this.nextCullAtMs = 0; this.coveredKey = key; }
     const hiddenInLayout = (position: ZonePosition) => {

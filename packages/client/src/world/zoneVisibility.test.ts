@@ -1,21 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { RoomLayoutZone } from "@gammyverse/shared";
-import { coveredZones, isCoveredPosition, zoneOccupantRows, zoneRoofHeightM, DEFAULT_ZONE_ROOF_HEIGHT_M, zoneRoofColor } from "./zoneVisibility";
+import { coveredZones, frostedZones, isCoveredPosition, zoneOccupantRows, zoneRoofHeightM, DEFAULT_ZONE_ROOF_HEIGHT_M, zoneRoofColor } from "./zoneVisibility";
 const room: RoomLayoutZone = { id: "room", name: "Room", kind: "private", x: 0, z: 0, width: 10, depth: 10, color: "#fff" };
 const restroom: RoomLayoutZone = { ...room, id: "wc", kind: "restroom", x: 20 };
 test("outside zones have roofs, local zone including restroom stays open", () => {
-  assert.deepEqual(coveredZones([room, restroom], { x: 0, z: 0 }), [restroom]);
-  assert.deepEqual(coveredZones([room, restroom], { x: 20, z: 0 }), [room]);
-  assert.deepEqual(coveredZones([room, restroom], { x: 40, z: 0 }), [room, restroom]);
+  assert.deepEqual(coveredZones([room, restroom], { x: 0, z: 0 }, false, true), [restroom]);
+  assert.deepEqual(coveredZones([room, restroom], { x: 20, z: 0 }, false, true), [room]);
+  assert.deepEqual(coveredZones([room, restroom], { x: 40, z: 0 }, false, true), [room, restroom]);
 });
 test("boundaries and overlapping zones do not put roofs over the local player", () => {
-  assert.deepEqual(coveredZones([room, { ...room, id: "inner", width: 2 }], { x: 1, z: 0 }), []);
-  assert.deepEqual(coveredZones([room], { x: 5, z: 5 }), []);
+  assert.deepEqual(coveredZones([room, { ...room, id: "inner", width: 2 }], { x: 1, z: 0 }, false, true), []);
+  assert.deepEqual(coveredZones([room], { x: 5, z: 5 }, false, true), []);
+});
+test("every interior is open by default, from anywhere on the map", () => {
+  assert.deepEqual(coveredZones([room, restroom], { x: 40, z: 0 }), []);
+  assert.deepEqual(coveredZones([room], undefined), []);
 });
 test("editing opens all rooms and missing local presence covers all rooms", () => {
-  assert.deepEqual(coveredZones([room], undefined), [room]);
-  assert.deepEqual(coveredZones([room], undefined, true), []);
+  assert.deepEqual(coveredZones([room], undefined, false, true), [room]);
+  assert.deepEqual(coveredZones([room], undefined, true, true), []);
 });
 test("occupant names follow current position, preserve Unicode, and fall back to username", () => {
   assert.deepEqual(zoneOccupantRows(room, [
@@ -52,4 +56,12 @@ test("occupant rows use existing presence colors and reflect status-only changes
   assert.deepEqual(zoneOccupantRows(room, [occupant]), [{ name: "Alice", color: "#dc3545", statusLabel: "Busy (Do not disturb)" }]);
   occupant.status = "unknown";
   assert.equal(zoneOccupantRows(room, [occupant])[0].color, "#2f9e62");
+});
+
+test("locked rooms are frosted for people outside, clear for people inside and while editing", () => {
+  assert.deepEqual(frostedZones([room, restroom], { x: 40, z: 0 }, ["room"]), [room]);
+  assert.deepEqual(frostedZones([room, restroom], { x: 0, z: 0 }, ["room"]), []);
+  assert.deepEqual(frostedZones([room], undefined, ["room"]), [room]);
+  assert.deepEqual(frostedZones([room], { x: 40, z: 0 }, ["room"], true), []);
+  assert.deepEqual(frostedZones([room], { x: 40, z: 0 }, []), []);
 });

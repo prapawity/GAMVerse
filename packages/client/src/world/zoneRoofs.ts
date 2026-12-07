@@ -1,15 +1,20 @@
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Camera } from "three";
+import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3, type Camera } from "three";
 import type { RoomLayoutZone, RoomLayoutWall } from "@gammyverse/shared";
 import { zoneRoofColor, zoneRoofHeightM, zoneOccupantRows, type ZoneOccupant } from "./zoneVisibility";
 
 const ZONE_ROOF_THICKNESS_M = 0.16;
 const ZONE_ROOF_LABEL_OFFSET_M = 0.3;
+/** Frosted glass over locked rooms: transmission + roughness blurs what is under it. */
+const FROSTED_GLASS_ROUGHNESS = 0.6;
+const FROSTED_GLASS_THICKNESS_M = 1.2;
+const FROSTED_GLASS_TINT = "#efe9ff";
 
 /** Roof geometry stays in the scene; only visibility and changed label text update. */
 export class ZoneRoofs {
   readonly root = new Group();
   private readonly projection = new Vector3();
-  private readonly entries = new Map<string, { roof: Mesh; label: HTMLDivElement; zone: RoomLayoutZone; rowsKey: string }>();
+  private readonly entries = new Map<string, { roof: Mesh; frost: Mesh; label: HTMLDivElement; zone: RoomLayoutZone; rowsKey: string }>();
+  private readonly frostMaterial = new MeshPhysicalMaterial({ color: FROSTED_GLASS_TINT, transmission: 1, roughness: FROSTED_GLASS_ROUGHNESS, thickness: FROSTED_GLASS_THICKNESS_M, ior: 1.3, metalness: 0 });
   constructor(zones: readonly RoomLayoutZone[], private readonly host: HTMLElement, offset: { x: number; z: number }, walls: readonly RoomLayoutWall[] = []) {
     this.root.name = "Covered zone roofs";
     for (const zone of zones) {
@@ -18,15 +23,24 @@ export class ZoneRoofs {
       roof.visible = false;
       roof.receiveShadow = true;
       this.root.add(roof);
+      const frost = new Mesh(roof.geometry, this.frostMaterial);
+      frost.position.copy(roof.position);
+      frost.visible = false;
+      frost.name = `Frosted ${zone.id}`;
+      this.root.add(frost);
       const label = document.createElement("div");
       label.style.cssText = "position:absolute;transform:translate(-50%,-100%);pointer-events:none;text-align:left;background:rgba(255,253,247,0.94);color:#10212c;border-radius:6px;padding:4px 8px;font:600 8px system-ui;display:none";
       host.append(label);
-      this.entries.set(zone.id, { roof, label, zone, rowsKey: "" });
+      this.entries.set(zone.id, { roof, frost, label, zone, rowsKey: "" });
     }
   }
-  update(covered: readonly RoomLayoutZone[], players: Iterable<ZoneOccupant>, camera: Camera, visible: boolean): void {
+  update(covered: readonly RoomLayoutZone[], players: Iterable<ZoneOccupant>, camera: Camera, visible: boolean, frosted: readonly RoomLayoutZone[] = []): void {
     const ids = new Set(covered.map(zone => zone.id));
-    for (const [id, entry] of this.entries) entry.roof.visible = ids.has(id);
+    const frostedIds = new Set(frosted.map(zone => zone.id));
+    for (const [id, entry] of this.entries) {
+      entry.roof.visible = ids.has(id);
+      entry.frost.visible = !entry.roof.visible && frostedIds.has(id);
+    }
     if (!visible) {
       for (const { label } of this.entries.values()) if (label.style.display !== "none") label.style.display = "none";
       return;
@@ -67,6 +81,7 @@ export class ZoneRoofs {
       roof.geometry.dispose();
       (roof.material as MeshStandardMaterial).dispose();
     }
+    this.frostMaterial.dispose();
     this.root.removeFromParent();
     this.entries.clear();
   }

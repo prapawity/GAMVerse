@@ -7,6 +7,9 @@ export const MAP2D_DRAG_THRESHOLD_PX = 5;
 export const MAP2D_PICK_RADIUS_PX = 18;
 export const MAP2D_SCREEN_YAW_RAD = 0;
 export const MAP2D_ZOOM_WHEEL_FACTOR_PER_PX = 0.001;
+/** Chrome and Safari report a trackpad pinch as ctrl+wheel with deltaY = -100·ln(scale), so this factor
+ * makes the map scale exactly with the fingers. */
+export const MAP2D_PINCH_FACTOR_PER_PX = 0.01;
 export const MAP2D_AVATAR_RADIUS_PX = 9;
 export const MAP2D_NAME_OFFSET_PX = 19;
 export const MAP2D_FONT_PX = 11;

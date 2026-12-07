@@ -8,8 +8,19 @@ export function isInsideZone(position: ZonePosition, zone: RoomLayoutZone): bool
   return Math.abs(position.x - zone.x) <= zone.width / 2 && Math.abs(position.z - zone.z) <= zone.depth / 2;
 }
 
-export function coveredZones(zones: readonly RoomLayoutZone[], local: ZonePosition | undefined, editing = false): RoomLayoutZone[] {
-  return editing ? [] : zones.filter(zone => !local || !isInsideZone(local, zone));
+/** Rooms used to get a roof (hiding their props and people) unless you stood inside.
+ * Every interior is now shown; distance culling in propModelVisibility keeps the cost down. */
+export const ZONE_ROOFS_ENABLED = false;
+
+export function coveredZones(zones: readonly RoomLayoutZone[], local: ZonePosition | undefined, editing = false, roofsEnabled = ZONE_ROOFS_ENABLED): RoomLayoutZone[] {
+  if (!roofsEnabled || editing) return [];
+  return zones.filter(zone => !local || !isInsideZone(local, zone));
+}
+
+/** Locked rooms you are not in are shown through frosted glass: their props and people blur, names hide. */
+export function frostedZones(zones: readonly RoomLayoutZone[], local: ZonePosition | undefined, lockedZoneIds: readonly string[], editing = false): RoomLayoutZone[] {
+  if (editing || lockedZoneIds.length === 0) return [];
+  return zones.filter(zone => lockedZoneIds.includes(zone.id) && !(local && isInsideZone(local, zone)));
 }
 
 export function isCoveredPosition(position: ZonePosition, zones: readonly RoomLayoutZone[]): boolean {

@@ -22,11 +22,11 @@
 .office-rail-item:hover { background: var(--workspace-hover); color: var(--workspace-ink); }
 .office-rail-item.is-active { background: var(--workspace-selected); color: var(--workspace-ink); }
 .office-rail-item.is-active::before { content: ""; position: absolute; left: -6px; width: 3px; height: 24px; border-radius: 0 3px 3px 0; background: var(--workspace-ink); }
-.office-rail-item .office-rail-badge { position: absolute; right: 1px; top: 3px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 3px; border: 2px solid var(--workspace-subtle); border-radius: 9px; background: #c74751; color: var(--color-surface); font-size: 9px; }
+.office-rail-item .office-rail-badge { position: absolute; right: 1px; top: 3px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 3px; border: 2px solid var(--workspace-subtle); border-radius: 9px; background: var(--color-danger); color: var(--color-surface); font-size: 9px; }
 .office-header { position: absolute; z-index: 41; inset: 0 0 auto; height: var(--office-header-height); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 20px; padding: 0 20px; border-bottom: 1px solid var(--workspace-chrome-edge); color: var(--office-ink); }
 .office-header-context { grid-column: 2; grid-row: 1; display: grid; justify-items: center; gap: 2px; min-width: 0; max-width: min(54vw, 440px); text-align: center; }
 .office-header-office-name { max-width: 100%; overflow: hidden; color: var(--workspace-ink); font: 700 13px/1.15 "Manrope", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
-.office-online-status { display: inline-flex; align-items: center; gap: 5px; min-height: 15px; padding: 0 7px; border: 1px solid #c7e7d5; border-radius: 999px; background: #edf8f1; color: #397b56; font: 700 9px/1 "DM Sans", sans-serif; letter-spacing: .01em; }
+.office-online-status { display: inline-flex; align-items: center; gap: 5px; min-height: 15px; padding: 0 7px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-muted); font: 700 9px/1 "DM Sans", sans-serif; letter-spacing: .01em; }
 .office-online-status i { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: #36a66a; box-shadow: 0 0 0 2px #d9f0e2; }
 .office-header-actions { grid-column: 3; grid-row: 1; display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
 .office-account-button { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid var(--workspace-edge); border-radius: 50%; background: var(--workspace-selected); color: var(--workspace-ink); font: 700 14px "DM Sans", sans-serif; cursor: pointer; }
@@ -62,7 +62,7 @@
 .office-experience .dock-button:hover:not(:disabled) { color: var(--workspace-ink); background: var(--workspace-hover); }
 .office-experience .dock-button.active { background: var(--workspace-selected); color: var(--workspace-accent); }
 .office-experience .dock-separator { height: 24px; background: var(--workspace-edge); }
-.office-experience .leave-button { color: #b8474b; background: #fcf0f0; }
+.office-experience .leave-button { color: var(--color-muted); background: var(--color-surface); }
 .office-experience .reaction-picker-popover { border-color: var(--workspace-chrome-edge); }
 .office-experience .user-status-dot { width: 21px; height: 21px; box-shadow: none; border-width: 1px; }
 .office-experience .user-status-menu { border-color: var(--workspace-chrome-edge); }

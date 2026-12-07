@@ -2331,7 +2331,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       return model;
     };
     const getPetModel = (petId: string) => loadKenneyModel(petModels, petId, petModelUrl(petId));
-    // Vehicles draw as GAMVerse's own hover-cart and hover-hauler box models.
+    // Every transporter draws its own box model (assets/boxModels/transporterBoxModels.ts).
     const getVehicleModel = (vehicleId: string) => {
       const boxModel = boxModelFor(vehicleId);
       if (!boxModel) return Promise.reject(new Error(`No model for vehicle ${vehicleId}`));

@@ -1,3 +1,4 @@
+import { TRANSPORTERS } from "./transporters.js";
 import { STUDIO_SIZE_M } from "./campusPrivateRoomTemplate.js";
 import { appendCampusCityBlocks } from "./campusCityBlocks.js";
 import { campusRoomStyle } from "./campusRoomStyles.js";
@@ -78,6 +79,8 @@ const ROADSIDE_TREE_LIMIT = 160;
 const VEHICLE_DOOR_CLEARANCE_M = 7;
 /** Half a car's length plus a margin from the map edge. */
 const VEHICLE_EDGE_CLEARANCE_M = 4;
+/** Closest two parked transporters may stand, centre to centre. */
+const VEHICLE_MIN_GAP_M = 5;
 const UTILITY_POLE_ASSET = "vx-street-lamp-steel";
 const UTILITY_POLE_SPACING_M = 36;
 const UTILITY_POLE_OFFSET_M = 2.6;
@@ -363,27 +366,35 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   // Cars are parked on the wide roads with enough room between them to drive through.
   // A seeded shuffle gives variety while keeping the saved layout reproducible.
   const random = seededRandom(input.seed ?? (totalPeople * 31 + peoplePerTeam * 17 + teamCount));
-  const vehicleAssets = ["vehicle-speedster", "vehicle-racer", "vehicle-suv", "vehicle-monster-truck", "vehicle-truck", "car-sedan", "car-hatchback-sports", "car-taxi", "car-kart-oopi"];
-  // Twenty cars, two lanes per street in opposite directions. Compact campuses spread them over the cross streets and the
+  // Every transporter type once, in a seeded order, before any repeats.
+  const vehicleAssets = TRANSPORTERS.map((t) => t.id);
+  for (let i = vehicleAssets.length - 1; i > 0; i -= 1) { const j = Math.floor(random() * (i + 1)); [vehicleAssets[i], vehicleAssets[j]] = [vehicleAssets[j]!, vehicleAssets[i]!]; }
+  // Up to twenty-six transporters, two lanes per street in opposite directions. Compact campuses spread them over the cross streets and the
   // perimeter ring; the generic layout keeps its original parking spots.
   const QUARTER = Math.PI / 2;
   const compactVehicleSpots = () => {
     if (!compactPlan) return [];
-    // One car on each of the four cross streets plus four on the side streets: eight in all.
+    // Six on each edge street, four on each team street (fewer where doors line it) and three on each side street.
     // Lane centres sit a quarter of the avenue width either side of its centre line.
     const lane = COMPACT_AVENUE_WIDTH_M / 4;
     const spots: Array<{ x: number; z: number; rotation: number }> = [];
     const reach = width / 2 - 52;
-    for (const streetZ of [-compactPlan.edgeRoadZ, -COMPACT_TEAM_ROAD_Z_M, COMPACT_TEAM_ROAD_Z_M, compactPlan.edgeRoadZ]) {
-      // One car per cross street, alternating lanes and sides, keeps the deck from looking like a car park.
-      const first = spots.length % 2 === 0;
-      spots.push(first ? { x: -reach * 0.4, z: streetZ - lane, rotation: QUARTER } : { x: reach * 0.4, z: streetZ + lane, rotation: -QUARTER });
+    // Spread along every street: four per cross street at staggered positions (so streets do not line up into a
+    // grid), alternating lanes and directions, and three per side street.
+    for (const [row, streetZ] of [-compactPlan.edgeRoadZ, -COMPACT_TEAM_ROAD_Z_M, COMPACT_TEAM_ROAD_Z_M, compactPlan.edgeRoadZ].entries()) {
+      const edgeRoad = row === 0 || row === 3;
+      for (const [slot, fraction] of (edgeRoad ? [-0.9, -0.55, -0.2, 0.15, 0.5, 0.85] : [-0.85, -0.35, 0.15, 0.65]).entries()) {
+        const x = (fraction + (edgeRoad ? 0 : (row % 2) * 0.2)) * reach;
+        spots.push((row + slot) % 2 === 0 ? { x, z: streetZ - lane, rotation: QUARTER } : { x, z: streetZ + lane, rotation: -QUARTER });
+      }
     }
     const sideX = width / 2 - COMPACT_SIDE_VERGE_M - COMPACT_AVENUE_WIDTH_M / 2;
-    spots.push(
-      { x: -sideX - lane, z: -compactPlan.edgeRoadZ * 0.6, rotation: 0 }, { x: -sideX + lane, z: compactPlan.edgeRoadZ * 0.4, rotation: Math.PI },
-      { x: sideX + lane, z: -compactPlan.edgeRoadZ * 0.4, rotation: Math.PI }, { x: sideX - lane, z: compactPlan.edgeRoadZ * 0.6, rotation: 0 },
-    );
+    for (const side of [-1, 1] as const) {
+      for (const [slot, fraction] of [-0.7, 0.05, 0.75].entries()) {
+        const forward = (slot + (side > 0 ? 1 : 0)) % 2 === 0;
+        spots.push({ x: side * sideX + (forward ? -lane : lane), z: compactPlan.edgeRoadZ * fraction, rotation: forward ? 0 : Math.PI });
+      }
+    }
     return spots;
   };
   const vehicleSpots = compactCampus ? compactVehicleSpots() : [
@@ -398,6 +409,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     return doorWall ? [doorWall.axis === "horizontal" ? { x: doorWall.x + door.offset, z: doorWall.z } : { x: doorWall.x, z: doorWall.z + door.offset }] : [];
   });
   const nearDoor = (x: number, z: number) => doorPoints.some((point) => Math.abs(point.x - x) < VEHICLE_DOOR_CLEARANCE_M && Math.abs(point.z - z) < VEHICLE_DOOR_CLEARANCE_M);
+  const parkedVehicles: Array<{ x: number; z: number }> = [];
   for (let index = 0; index < vehicleSpots.length; index += 1) {
     // Slide a car along its street, alternately ahead and behind, until it is clear of every doorway and still on the map.
     // A street lined with doors (a team row opening onto it) has no such spot; the car then parks on the side street.
@@ -416,7 +428,10 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     const spot = findSpot(start)
       ?? findSpot({ x: Math.sign(start.x || 1) * sideStreetX, z: start.z * 0.3, rotation: 0 })
       ?? start;
-    const asset = vehicleAssets[Math.floor(random() * vehicleAssets.length)]!;
+    // Streets lined with doors push their cars onto the side street; skip any that would park on another one.
+    if (parkedVehicles.some((other) => Math.hypot(other.x - spot.x, other.z - spot.z) < VEHICLE_MIN_GAP_M)) continue;
+    parkedVehicles.push(spot);
+    const asset = vehicleAssets[(parkedVehicles.length - 1) % vehicleAssets.length]!;
     const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
     if (!definition) continue;
     layout.props.push({ id: `campus-vehicle-${index + 1}`, asset, ...spot, collision: definition.collision, width: definition.width, depth: definition.depth });

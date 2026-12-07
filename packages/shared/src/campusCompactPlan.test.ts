@@ -31,6 +31,16 @@ test("every compact campus is clear of overlaps, has a clear entrance on every r
     assert.deepEqual(roomZoneEntranceIssues(layout), [], `${teamCount}×${peoplePerTeam} entrances`);
     const lots = compactCivicLots(layout);
     assert.ok(lots && lots.park.width >= 30 && lots.field.width >= 40, `${teamCount}×${peoplePerTeam} lots`);
-    assert.equal(layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-")).length, 8);
+    assert.equal(layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-")).length >= 16, true);
   }
+});
+
+test("parked transporters are spread over the streets: different types, never bunched together", () => {
+  const { layout } = generateCampusMap({ totalPeople: 60, peoplePerTeam: 6, teamCount: 10, seed: 3 });
+  const vehicles = layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-"));
+  assert.ok(vehicles.length >= 16);
+  assert.equal(new Set(vehicles.map((v) => v.asset)).size, vehicles.length, "each parked transporter is a different type");
+  for (const a of vehicles) for (const b of vehicles) if (a.id < b.id) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 5, `${a.id} / ${b.id}`);
+  const xs = vehicles.map((v) => v.x), zs = vehicles.map((v) => v.z);
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 150 && Math.max(...zs) - Math.min(...zs) > 30, "they cover the map, not one corner");
 });

@@ -7,6 +7,7 @@ import { readRoomLayoutProps, ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint } f
 import { CIVIC_PARK_PROP_CATALOG } from "./campusCivicParkCatalog.js";
 import { CIVIC_ROOM_PROP_CATALOG } from "./campusCivicRoomCatalog.js";
 import { VEHICLE_MODEL_LENGTH_M, VEHICLE_MODEL_WIDTH_M } from "./vehicleFootprints.js";
+import { TRANSPORTERS } from "./transporters.js";
 /** Office-owned shared props snapshot; configVersion is independent from the admin map version. */
 export type { RoomLayoutProp, RoomPropDefinition, RoomPropEditorRole } from "./roomPropTypes.js";
 export { ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint, snapPropCenterToGrid } from "./roomLayoutProps.js";
@@ -63,15 +64,7 @@ const ROOM_PROP_CATALOG_BASE: ReadonlyArray<RoomPropDefinition> = [
   ...OFFICE_GEOMETRY_PROPS,
   ...CIVIC_PARK_PROP_CATALOG,
   ...CIVIC_ROOM_PROP_CATALOG,
-  { asset: "vehicle-speedster", label: "Speedster", height: 1.1, width: 2.4, depth: 4.2, collision: true, group: "Vehicles", vehicleId: "vehicle-speedster" },
-  { asset: "vehicle-racer", label: "Racer", height: 1.1, width: 2.4, depth: 4.2, collision: true, group: "Vehicles", vehicleId: "vehicle-racer" },
-  { asset: "vehicle-suv", label: "SUV", height: 1.6, width: 2.7, depth: 4.8, collision: true, group: "Vehicles", vehicleId: "vehicle-suv" },
-  { asset: "vehicle-monster-truck", label: "Monster truck", height: 2.2, width: 3.1, depth: 4.5, collision: true, group: "Vehicles", vehicleId: "vehicle-monster-truck" },
-  { asset: "vehicle-truck", label: "Truck", height: 1.8, width: 2.7, depth: 5.2, collision: true, group: "Vehicles", vehicleId: "vehicle-truck" },
-  { asset: "car-sedan", label: "Sedan", height: 1.3, width: 2.2, depth: 4.5, collision: true, group: "Vehicles", vehicleId: "car-sedan" },
-  { asset: "car-hatchback-sports", label: "Sports hatchback", height: 1.3, width: 2.2, depth: 4.0, collision: true, group: "Vehicles", vehicleId: "car-hatchback-sports" },
-  { asset: "car-taxi", label: "Taxi", height: 1.4, width: 2.2, depth: 4.5, collision: true, group: "Vehicles", vehicleId: "car-taxi" },
-  { asset: "car-kart-oopi", label: "Kart", height: 1.0, width: 1.8, depth: 2.8, collision: true, group: "Vehicles", vehicleId: "car-kart-oopi" },
+  ...TRANSPORTERS.map((t): RoomPropDefinition => ({ asset: t.id, label: t.label, height: t.heightM, width: t.widthM + 0.2, depth: VEHICLE_MODEL_LENGTH_M + 0.2, collision: true, group: "Vehicles", vehicleId: t.id })),
 ];
 
 export const isRoomPropBed = (asset: string) => /^vx-(bed|bunk-bed)-/.test(asset);

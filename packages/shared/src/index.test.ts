@@ -165,10 +165,10 @@ test("multiple small props fit side by side on a single-cell table", async () =>
 
 test("vehicles and narrow props use model dimensions for collision", () => {
   const car = { asset: "vehicle-speedster", width: 3, depth: 5, rotation: 0 };
-  assert.deepEqual(roomPropCollisionFootprint(car), { width: 1.383, depth: 2.2 });
+  assert.deepEqual(roomPropCollisionFootprint(car), { width: 1.2, depth: 2.2 });
   const rotated = roomPropCollisionFootprint({ ...car, rotation: Math.PI / 2 });
   assert.ok(Math.abs(rotated.width - 2.2) < 1e-9);
-  assert.ok(Math.abs(rotated.depth - 1.383) < 1e-9);
+  assert.ok(Math.abs(rotated.depth - 1.2) < 1e-9);
 
 });
 

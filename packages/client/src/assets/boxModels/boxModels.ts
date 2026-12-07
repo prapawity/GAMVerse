@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { characterBoxes, petBoxes } from "../voxelAvatars";
-import { KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
+import { KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
 import type { Box } from "./boxModelTypes";
+import { TRANSPORTER_BOX_MODELS } from "./transporterBoxModels";
 
 // Hand-authored voxel-art models: each prop is a few flat-coloured boxes at real size (metres), like Crossy Road
 // furniture. Carving voxels from generated views turned seats, beds and vehicles into striped staircases and loose
@@ -10,49 +11,11 @@ import type { Box } from "./boxModelTypes";
 // Coordinates: x across, y up from the floor, z front (+z) to back. Seats face -z (the seat's forward direction), so a
 // chair's backrest sits at +z; desks face +z where their chair stands.
 type BoxModel = { assets: readonly string[]; boxes: readonly Box[] };
-/** Cart ≈ 2.4 m long, hauler ≈ 2.7 m (from 4.4 m and 4.8 m authored lengths). */
-const VEHICLE_CART_SCALE = 2.4 / 4.4;
-const VEHICLE_HAULER_SCALE = 2.7 / 4.8;
 
-const WHITE = "#f2f2f0", CYAN = "#6fe3ff", GLASS = "#5aa8e0";
+const BOX_MODELS: Record<string, BoxModel> = {};
 
-const BOX_MODELS: Record<string, BoxModel> = {
-  "hover-cart": {
-    assets: ["car-sedan", "car-hatchback-sports", "car-taxi", "car-kart-oopi", "vehicle-speedster", "vehicle-racer"],
-    boxes: [
-      [-0.8, 0.02, -1.4, 0.4, 0.16, 0.7, "#3a414c"], [0.8, 0.02, -1.4, 0.4, 0.16, 0.7, "#3a414c"], [-0.8, 0.02, 1.4, 0.4, 0.16, 0.7, "#3a414c"], [0.8, 0.02, 1.4, 0.4, 0.16, 0.7, "#3a414c"],
-      [0, 0.18, 0, 2.06, 0.06, 4.0, CYAN],
-      [0, 0.24, 0, 2.0, 0.46, 3.9, WHITE], [0, 0.26, 2.05, 1.6, 0.36, 0.25, WHITE], [0, 0.26, -2.05, 1.7, 0.4, 0.2, "#e4e4df"],
-      [0, 0.7, -0.15, 1.6, 0.46, 2.0, GLASS], [0, 0.7, 0.95, 1.5, 0.3, 0.22, "#8cc9f0"],
-      [-0.7, 0.42, 2.18, 0.3, 0.1, 0.02, CYAN], [0.7, 0.42, 2.18, 0.3, 0.1, 0.02, CYAN],
-      [-0.7, 0.42, -2.16, 0.3, 0.08, 0.02, "#ff6b6b"], [0.7, 0.42, -2.16, 0.3, 0.08, 0.02, "#ff6b6b"],
-    ],
-  },
-  "hover-hauler": {
-    assets: ["vehicle-suv", "vehicle-monster-truck", "vehicle-truck"],
-    boxes: [
-      [0, 0.02, 0, 2.4, 0.18, 4.6, "#3a414c"], [0, 0.2, 0, 2.54, 0.06, 4.8, CYAN],
-      [0, 0.26, 1.8, 2.4, 1.1, 1.3, WHITE], [0, 0.86, 2.46, 2.0, 0.42, 0.02, GLASS], [0, 1.36, 1.8, 2.3, 0.08, 1.2, "#e4e4df"],
-      [0, 0.26, -0.65, 2.6, 1.3, 3.4, WHITE],
-      [-1.31, 0.45, -0.65, 0.02, 0.85, 3.1, "#e8742a"], [1.31, 0.45, -0.65, 0.02, 0.85, 3.1, "#e8742a"],
-      [0, 1.56, -0.65, 2.5, 0.06, 3.3, "#e4e4df"],
-      [-0.9, 0.5, 2.46, 0.3, 0.1, 0.02, CYAN], [0.9, 0.5, 2.46, 0.3, 0.1, 0.02, CYAN],
-    ],
-  },
-};
-
-// Vehicles are authored at real-car size (4.4–5 m); scale them to the game's drive size (VEHICLE_MODEL_LENGTH_M is
-// 2.2 m) so a parked car is not twice the car being driven, nor three people long next to a 1.5 m avatar.
-const scaleBoxes = (boxes: readonly Box[], k: number): Box[] => boxes.map(([x, y, z, w, h, d, c]) => [x * k, y * k, z * k, w * k, h * k, d * k, c]);
-BOX_MODELS["hover-cart"]!.boxes = scaleBoxes(BOX_MODELS["hover-cart"]!.boxes, VEHICLE_CART_SCALE);
-BOX_MODELS["hover-hauler"]!.boxes = scaleBoxes(BOX_MODELS["hover-hauler"]!.boxes, VEHICLE_HAULER_SCALE);
-
-// Every vehicle id draws one of the two hover models: work vehicles and trucks get the hauler, the rest the cart.
-const HAULER_VEHICLE = /truck|tractor|van|delivery|ambulance|garbage|suv/;
-for (const id of KENNEY_VEHICLE_IDS) {
-  const model = BOX_MODELS[HAULER_VEHICLE.test(id) ? "hover-hauler" : "hover-cart"]!;
-  if (!Object.values(BOX_MODELS).some((m) => m.assets.includes(id))) model.assets = [...model.assets, id];
-}
+// Every transporter (vehicle id) has its own model at drive size (transporterBoxModels.ts).
+for (const [id, boxes] of TRANSPORTER_BOX_MODELS) BOX_MODELS[id] = { assets: [id], boxes };
 
 // Blasters: 18 in-house box models, ~0.5 m long, barrel along -z (forward), grip down. Each id varies body colour,
 // barrel length, a scope and a drum, so the inventory cards differ.

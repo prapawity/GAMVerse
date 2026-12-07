@@ -1,0 +1,573 @@
+/* Retro Nebula theme (direction D): retro-console structure, rounded frames,
+   nebula colours. Loaded after every other stylesheet. Colours come only from
+   the theme tokens (styles.css sets them per data-app-theme: app, dark, light,
+   system); a new theme only needs a token block, plus the overrides below. */
+:root {
+  --radius-panel: 18px;
+  --radius-control: 12px;
+  --font-body: "IBM Plex Sans", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-pixel: "Silkscreen", "Press Start 2P", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --color-danger: #e5484d;
+  --color-chip: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  --color-on-danger: #fff;
+  --color-error-text: #ff9aa0;
+  --retro-depth-color: color-mix(in srgb, var(--color-border) 70%, #000);
+  --retro-ambient-shadow: 0 24px 60px rgba(5, 2, 16, .55);
+  --retro-frame-shadow: 0 0 0 1px var(--color-border), 0 4px 0 0 var(--retro-depth-color), var(--retro-ambient-shadow);
+  font-family: var(--font-body);
+}
+
+/* Light themes: softer depth and shadow, darker error text. */
+:root:is([data-app-theme="light"], [data-app-theme="system"]) {
+  --color-error-text: #b42332;
+  --retro-depth-color: var(--color-border);
+  --retro-ambient-shadow: 0 18px 44px rgba(60, 40, 110, .14);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-app-theme="system"] {
+    --color-error-text: #ff9aa0;
+    --retro-depth-color: color-mix(in srgb, var(--color-border) 70%, #000);
+    --retro-ambient-shadow: 0 24px 60px rgba(5, 2, 16, .55);
+  }
+}
+
+/* Auth: login, register, Google sign-up, maintainer sign-in */
+:root .auth-shell {
+  background:
+    radial-gradient(ellipse 60% 45% at 20% 10%, color-mix(in srgb, var(--color-secondary) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 85% 90%, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 70%),
+    var(--color-page);
+}
+:root .auth-card {
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--retro-frame-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root .auth-card .eyebrow {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-chip);
+  color: var(--color-primary);
+  font: 400 10px var(--font-pixel);
+  letter-spacing: .08em;
+}
+:root .auth-card h1 {
+  color: var(--color-ink);
+  font: 400 22px/1.25 var(--font-pixel);
+  letter-spacing: .02em;
+}
+:root .auth-card > p { color: var(--color-muted); }
+:root .auth-card label { color: var(--color-muted); font: 400 10px var(--font-pixel); letter-spacing: .06em; text-transform: uppercase; }
+:root .auth-card input {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-page);
+  color: var(--color-ink);
+  font: 500 14px var(--font-body);
+  text-transform: none;
+  letter-spacing: 0;
+}
+:root .auth-card input:focus { border-color: var(--color-secondary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-secondary) 28%, transparent); }
+:root .password-visibility-toggle { color: var(--color-muted); border-radius: 8px; }
+:root .auth-submit {
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  box-shadow: 0 3px 0 0 color-mix(in srgb, var(--color-primary) 55%, #000);
+  font: 400 12px var(--font-pixel);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+:root .auth-submit:hover:not(:disabled) { background: color-mix(in srgb, var(--color-primary) 88%, #fff); }
+:root .auth-submit:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 0 transparent; }
+:root .auth-switch { color: var(--color-secondary); border-radius: 8px; }
+:root .auth-switch:hover { color: var(--color-ink); }
+:root .auth-error { color: var(--color-error-text) !important; }
+
+/* Shared retro pieces: buttons, pixel headings and chips used across pages. */
+:root .eyebrow { color: var(--color-secondary); font: 400 9px var(--font-pixel); letter-spacing: .1em; }
+:root .lobby-button {
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  transition: transform .08s ease, box-shadow .08s ease, background-color .12s ease;
+}
+:root .lobby-button.primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  box-shadow: 0 3px 0 0 color-mix(in srgb, var(--color-primary) 55%, #000);
+}
+:root .lobby-button.primary:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+:root .lobby-button.danger { color: var(--color-error-text); }
+
+/* Lobby: office directory, invites, maintainer tabs */
+:root .lobby-shell {
+  background:
+    radial-gradient(ellipse 55% 40% at 10% 0%, color-mix(in srgb, var(--color-secondary) 14%, transparent), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 95% 100%, color-mix(in srgb, var(--color-primary) 10%, transparent), transparent 70%),
+    var(--color-page);
+}
+:root .lobby-shell .lobby-intro h1 { font: 400 26px/1.2 var(--font-pixel); letter-spacing: .02em; color: var(--color-ink); }
+:root .lobby-shell .lobby-panel .card-heading h2,
+:root .lobby-shell .office-tile h3 { font: 400 15px/1.3 var(--font-pixel); letter-spacing: .03em; }
+:root .lobby-shell .lobby-section-tabs {
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-soft);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+:root .lobby-shell .lobby-section-tabs button { border-radius: 999px; font-weight: 600; }
+:root .lobby-shell .lobby-section-tabs button.active { background: var(--color-chip); color: var(--color-primary); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 45%, transparent); }
+:root .lobby-shell .lobby-section-tabs button span { border-radius: 999px; background: var(--color-surface); color: var(--color-muted); }
+:root .lobby-shell :is(.lobby-panel, .office-tile) {
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--retro-frame-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root .lobby-shell .office-tile { transition: transform .12s ease, box-shadow .12s ease; }
+:root .lobby-shell .office-tile:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, var(--color-border)), 0 6px 0 0 var(--retro-depth-color), var(--retro-ambient-shadow); }
+:root .lobby-shell .lobby-collection-search input,
+:root .lobby-shell .maintainer-audit-filters input { border-radius: var(--radius-control); background: var(--color-page); }
+:root .lobby-shell .office-id-chip { border-radius: 999px; background: var(--color-chip); }
+:root .lobby-shell .office-id-chip code { font-family: var(--font-pixel); font-size: 10px; }
+:root .lobby-diagnostics-entry { border-radius: var(--radius-panel); }
+:root .lobby-shell :is(.manager-dialog, .create-office-dialog, .password-dialog) {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--retro-frame-shadow);
+}
+:root .lobby-shell .manager-dialog h2 { font: 400 17px var(--font-pixel); }
+
+/* Top bar shared by lobby and office */
+:root .topbar {
+  background: color-mix(in srgb, var(--color-page) 88%, transparent);
+  border-bottom: 1px solid var(--color-border);
+}
+:root .topbar-title, :root .topbar-title strong { font-family: var(--font-pixel); font-weight: 400; letter-spacing: .03em; }
+:root .brand-mark { border-radius: var(--radius-control); }
+
+/* In-office HUD: rail, header, side panels, bottom dock, floating map controls */
+:root .office-experience {
+  --workspace-hover: color-mix(in srgb, var(--color-secondary) 16%, var(--color-surface));
+  --workspace-selected: var(--color-chip);
+  --workspace-danger: var(--color-danger);
+  --workspace-chrome-shadow: none;
+  --workspace-nav-shadow: none;
+}
+:root .office-rail {
+  background: var(--color-page);
+  border-right: 1px solid var(--color-border);
+}
+:root .office-rail-item { border-radius: var(--radius-control); font-weight: 600; }
+:root .office-rail-item.is-active { color: var(--color-primary); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 40%, transparent); }
+:root .office-rail-item.is-active::before { background: var(--color-primary); }
+:root .office-rail-item .office-rail-badge { background: var(--color-primary); color: var(--color-on-primary); border-color: var(--color-page); }
+:root .office-header {
+  background: color-mix(in srgb, var(--color-page) 90%, transparent);
+  border-bottom: 1px solid var(--color-border);
+}
+:root .office-header-office-name { font: 400 13px/1.2 var(--font-pixel); letter-spacing: .04em; }
+:root .office-online-status {
+  border-color: color-mix(in srgb, #3ddc97 40%, transparent);
+  background: color-mix(in srgb, #3ddc97 12%, transparent);
+  color: #3ddc97;
+}
+:root:is([data-app-theme="light"], [data-app-theme="system"]) .office-online-status { color: #127a4d; }
+:root .office-online-status i { background: #3ddc97; box-shadow: 0 0 0 2px color-mix(in srgb, #3ddc97 25%, transparent); }
+:root .office-account-button { border-color: var(--color-border); }
+
+:root :is(.office-sidebar, .character-drawer) {
+  border: 0;
+  background: var(--color-surface);
+  box-shadow: var(--retro-frame-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root .office-sidebar :is(h2, h3), :root .character-drawer-header h2 { font-family: var(--font-pixel); font-weight: 400; letter-spacing: .03em; }
+:root .settings-menu-row { border-radius: var(--radius-control); }
+:root .icon-button { border-radius: 10px; color: var(--color-muted); }
+
+:root .bottom-dock {
+  gap: 6px;
+  padding: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: var(--retro-frame-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root :is(.dock-button, .leave-button) { border-radius: 50%; }
+:root .dock-button.active {
+  background: var(--color-chip);
+  color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 45%, transparent);
+}
+:root .leave-button { background: var(--color-danger); color: var(--color-on-danger); }
+:root .leave-button:hover { background: color-mix(in srgb, var(--color-danger) 85%, #fff); }
+:root .dock-separator { background: var(--color-border); }
+
+:root :is(.camera-view-control, .edit-map-control, .modify-props-control, .world-control-trigger,
+  .left-sidebar-tab, .right-character-tab, .focus-character-control) {
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border), 0 3px 0 0 var(--retro-depth-color);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root :is(.left-sidebar-tab, .right-character-tab).selected { color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface)); }
+
+:root :is(.profile-dialog, .manager-dialog, .workspace-dialog, .settings-dialog) {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--retro-frame-shadow);
+}
+:root :is(.profile-dialog-header h2, .manager-dialog h2, .workspace-dialog h2) { font-family: var(--font-pixel); font-weight: 400; letter-spacing: .03em; }
+
+/* Props editor */
+:root .modify-props-editor { border-radius: var(--radius-panel); }
+:root .modify-props-editor :is(h2, h3) { font-family: var(--font-pixel); font-weight: 400; letter-spacing: .03em; }
+:root :is(.modify-props-action-row button, .modify-props-secondary, .modify-props-primary) { border-radius: var(--radius-control); }
+:root .modify-props-primary:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+
+/* Page headings everywhere: pixel font for page titles and card titles */
+:root :is(.maintainer-workspace-heading h1, .diagnostics-intro h1, .lobby-shell h1) {
+  font: 400 clamp(22px, 2.6vw, 30px)/1.2 var(--font-pixel);
+  letter-spacing: .02em;
+  color: var(--color-ink);
+}
+:root .card-heading h2 { font-family: var(--font-pixel); font-weight: 400; letter-spacing: .04em; }
+:root .auth-world-copy h2 { font-family: var(--font-pixel); font-weight: 400; letter-spacing: .01em; line-height: 1.15; }
+:root .auth-world-kicker { color: var(--color-secondary); font: 400 10px var(--font-pixel); letter-spacing: .1em; text-transform: uppercase; }
+
+/* Maintainer: section tabs, service and count cards, shortcuts */
+:root .maintainer-workspace-nav {
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-soft);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+:root .maintainer-workspace-nav a { min-height: 38px; border-radius: 999px; }
+:root .maintainer-workspace-nav a[aria-current="page"] { background: var(--color-chip); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 45%, transparent); }
+:root .maintainer-workspace-nav a[aria-current="page"]::after { content: none; }
+:root :is(.maintainer-system-card, .maintainer-system-count, .maintainer-feature-toggles) {
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-soft);
+  box-shadow: 0 0 0 1px var(--color-border), 0 3px 0 0 var(--retro-depth-color);
+}
+:root .maintainer-system-count strong { font-family: var(--font-pixel); font-weight: 400; color: var(--color-primary); }
+:root .maintainer-workspace-shortcut {
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--retro-frame-shadow);
+  transition: transform .12s ease;
+}
+:root .maintainer-workspace-shortcut:hover { transform: translateY(-2px); }
+:root .maintainer-workspace-shortcut strong { font-family: var(--font-pixel); font-weight: 400; letter-spacing: .03em; }
+
+/* Diagnostics */
+:root :is(.diagnostics-collection, .diagnostics-table-scroll, .diagnostics-filters) { border-radius: var(--radius-control); }
+:root .count-chip { border-radius: 999px; background: var(--color-chip); color: var(--color-primary); }
+
+/* Remaining pages and dialogs: one frame for every floating surface */
+:root :is(.signout-dialog, .share-office-dialog, .public-conversation-dialog, .platform-feature-disabled-dialog,
+  .password-settings-dialog, .office-creation-dialog, .meeting-reservations-dialog, .meeting-recording-dialog,
+  .meeting-notes-dialog, .maintainer-account-dialog, .desk-manager-dialog, .availability-dialog,
+  .create-office-dialog, .password-dialog, .profile-edit-dialog, .character-select-dialog,
+  .character-onboarding-card, .meeting-prejoin-card, .meet-offer-card, .knock-status-card,
+  .maintainer-account-card, .person-detail-panel, .meeting-tools-panel, .command-palette, .map-building-picker) {
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--retro-frame-shadow);
+}
+:root .character-select-dialog { border-radius: 0; }
+:root :is(.office-main-menu, .user-status-menu, .availability-menu, .meeting-tools-menu, .reaction-picker-popover,
+  .share-office-type-picker, .companion-picker, .character-picker) {
+  border-radius: var(--radius-control);
+}
+:root :is(.office-main-menu, .user-status-menu, .availability-menu, .meeting-tools-menu, .reaction-picker-popover) {
+  border: 0;
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border), 0 3px 0 0 var(--retro-depth-color), var(--retro-ambient-shadow);
+}
+:root :is(.signout-dialog, .share-office-dialog, .public-conversation-dialog, .platform-feature-disabled-dialog,
+  .password-settings-dialog, .office-creation-dialog, .meeting-reservations-dialog, .meeting-recording-dialog,
+  .meeting-notes-dialog, .maintainer-account-dialog, .desk-manager-dialog, .availability-dialog, .create-office-dialog,
+  .password-dialog, .profile-edit-dialog, .character-onboarding-card, .meeting-prejoin-card, .settings-dialog,
+  .workspace-dialog) :is(h1, h2) {
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  letter-spacing: .03em;
+}
+:root .character-onboarding { background:
+  radial-gradient(ellipse 60% 45% at 20% 10%, color-mix(in srgb, var(--color-secondary) 22%, transparent), transparent 70%),
+  radial-gradient(ellipse 50% 40% at 85% 90%, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 70%),
+  var(--color-page); }
+:root :is(.character-preview-card, .character-current, .character-account, .user-settings-section, .settings-section-nav) {
+  border-radius: var(--radius-control);
+}
+:root .settings-section-nav button[aria-current="page"], :root .settings-section-nav button.active {
+  background: var(--color-chip);
+  color: var(--color-primary);
+}
+
+/* Form controls used across settings and dialogs */
+:root :is(.workspace-dialog, .settings-dialog, .profile-dialog, .manager-dialog, .character-onboarding-card,
+  .meeting-prejoin-card, .office-creation-dialog, .create-office-dialog, .password-dialog,
+  .password-settings-dialog, .maintainer-account-dialog, .desk-manager-dialog, .availability-dialog)
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+:root :is(input, select, textarea):focus-visible { outline: 2px solid var(--color-secondary); outline-offset: 1px; }
+:root :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--color-primary); }
+:root .invite-link-box { border-radius: var(--radius-control); background: var(--color-page); border-color: var(--color-border); }
+
+/* Floating islands: the map fills the screen; navigation, office title and HUD
+   are compact dark islands with a light rim, so they read over both the bright
+   floor and the dark space sky. One island style for everything over the map. */
+:root {
+  --island-bg: color-mix(in srgb, #140f2c 94%, transparent);
+  --island-rim: color-mix(in srgb, #ffffff 14%, transparent);
+  --island-ink: #f5efff;
+  --island-muted: #b9aed8;
+  --island-shadow: 0 0 0 1px var(--island-rim), 0 10px 28px rgba(5, 2, 16, .45);
+  --island-gap: 12px;
+}
+:root:is([data-app-theme="light"], [data-app-theme="system"]) {
+  --island-bg: color-mix(in srgb, #ffffff 95%, transparent);
+  --island-rim: color-mix(in srgb, #3a2a7a 16%, transparent);
+  --island-ink: #22163f;
+  --island-muted: #5f5482;
+  --island-shadow: 0 0 0 1px var(--island-rim), 0 10px 28px rgba(40, 20, 90, .18);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-app-theme="system"] {
+    --island-bg: color-mix(in srgb, #140f2c 94%, transparent);
+    --island-rim: color-mix(in srgb, #ffffff 14%, transparent);
+    --island-ink: #f5efff;
+    --island-muted: #b9aed8;
+    --island-shadow: 0 0 0 1px var(--island-rim), 0 10px 28px rgba(5, 2, 16, .45);
+  }
+}
+:root .office-experience { --office-rail-width: 84px; --office-header-height: 68px; }
+@media (max-width: 760px) { :root .office-experience { --office-rail-width: 72px; --office-header-height: 60px; } }
+
+/* Every island */
+:root .office-experience :is(.office-rail, .office-header-context, .office-account-button, .bottom-dock,
+  .zone-access-control, .camera-view-control, .edit-map-control, .modify-props-control, .world-control-trigger,
+  .overview-zoom-controls, .tpp-zoom-panel, .focus-character-control, .office-sidebar, .character-drawer),
+:root .office-experience:is(.office-rail, .office-sidebar, .character-drawer, .bottom-dock, .camera-view-control,
+  .edit-map-control, .modify-props-control, .world-control-trigger) {
+  border: 0;
+  background: var(--island-bg);
+  color: var(--island-ink);
+  box-shadow: var(--island-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Navigation rail: a floating pill on the left */
+:root .office-experience .office-rail {
+  inset: var(--island-gap) auto var(--island-gap) var(--island-gap);
+  width: calc(var(--office-rail-width) - 2 * var(--island-gap));
+  padding: 8px 6px 70px;
+  border-radius: 22px;
+}
+:root .office-experience .office-rail-brand { flex-basis: 48px; }
+:root .office-experience .office-rail-item { width: 100%; border-radius: 14px; color: var(--island-muted); }
+:root .office-experience .office-rail-item:hover { background: color-mix(in srgb, var(--island-ink) 8%, transparent); color: var(--island-ink); }
+:root .office-experience .office-rail-item.is-active {
+  border: 0;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  box-shadow: 0 3px 0 0 color-mix(in srgb, var(--color-primary) 50%, #000);
+}
+:root .office-experience .office-rail-item.is-active::before { content: none; }
+
+/* Header: no band; the office title and account button float on their own */
+:root .office-experience .office-header {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root .office-experience .office-header > * { pointer-events: auto; }
+:root .office-experience .office-header-context {
+  padding: 8px 18px 7px;
+  border-radius: 999px;
+  margin-top: 6px;
+}
+:root .office-experience .office-header-office-name { color: var(--island-ink); }
+:root .office-experience .office-account-button { margin: 6px 2px 0 0; color: var(--island-ink); }
+
+/* Side panels float beside the rail instead of touching screen edges */
+:root .office-experience .office-sidebar {
+  inset: var(--office-header-height) auto var(--island-gap) var(--office-rail-width);
+  border-radius: var(--radius-panel);
+}
+:root .office-experience .character-drawer {
+  top: var(--office-header-height);
+  right: var(--island-gap);
+  bottom: var(--island-gap);
+  border-radius: var(--radius-panel);
+}
+
+/* HUD details */
+:root .office-experience .bottom-dock { border-radius: 999px; }
+:root .office-experience .dock-button { color: color-mix(in srgb, var(--island-ink) 82%, transparent); }
+:root .office-experience .dock-button.active {
+  background: var(--color-chip);
+  color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 55%, transparent);
+}
+:root .office-experience .zone-access-control { border-radius: var(--radius-panel); }
+:root .office-experience .zone-access-control strong { color: var(--color-primary); font-family: var(--font-pixel); font-weight: 400; letter-spacing: .04em; }
+:root .office-experience .office-minimap-frame { box-shadow: var(--island-shadow); }
+
+/* Office navigation is always light, in every theme: the rail, the office title,
+   the account button, the bottom dock and the map buttons. Re-scoping the theme
+   tokens makes everything inside them (icons, badges, menus) follow. */
+:root .office-experience :is(.office-rail, .office-header-context, .office-account-button, .bottom-dock,
+  .camera-view-control, .edit-map-control, .modify-props-control, .world-control-trigger,
+  .overview-zoom-controls, .tpp-zoom-panel, .focus-character-control, .zone-access-control,
+  .office-sidebar, .character-drawer,
+  .profile-dialog, .manager-dialog, .workspace-dialog, .settings-dialog, .profile-edit-dialog,
+  .signout-dialog, .share-office-dialog, .public-conversation-dialog, .platform-feature-disabled-dialog,
+  .password-settings-dialog, .meeting-reservations-dialog, .meeting-recording-dialog, .meeting-notes-dialog,
+  .desk-manager-dialog, .availability-dialog, .meeting-prejoin-card, .meet-offer-card, .knock-status-card,
+  .person-detail-panel, .meeting-tools-panel, .command-palette, .map-building-picker,
+  .office-main-menu, .user-status-menu, .availability-menu, .meeting-tools-menu, .reaction-picker-popover,
+  .modify-props-editor, .map-edit-controls, .map-edit-mode-bar),
+:root .office-experience:is(.modify-props-editor, .office-rail, .office-sidebar, .character-drawer, .bottom-dock, .camera-view-control, .edit-map-control,
+  .modify-props-control, .world-control-trigger) ,
+:root:has(.app-shell.office-experience) :is(.profile-dialog, .manager-dialog, .workspace-dialog, .settings-dialog, .profile-edit-dialog,
+  .signout-dialog, .share-office-dialog, .public-conversation-dialog, .platform-feature-disabled-dialog,
+  .password-settings-dialog, .meeting-reservations-dialog, .meeting-recording-dialog, .meeting-notes-dialog,
+  .desk-manager-dialog, .availability-dialog, .meeting-prejoin-card, .command-palette) {
+  color-scheme: light;
+  --color-ink: #22163f;
+  --color-muted: #5f5482;
+  --color-surface: #ffffff;
+  --color-surface-soft: #f1ebff;
+  --color-border: #d8ccf5;
+  --color-primary: #d6418f;
+  --color-on-primary: #ffffff;
+  --color-chip: color-mix(in srgb, #d6418f 12%, transparent);
+  --island-ink: #22163f;
+  --island-muted: #5f5482;
+  --retro-depth-color: #d8ccf5;
+  /* workspace/office tokens were resolved on .office-experience with the theme
+     colours, so they must be re-pointed here too */
+  --workspace-ink: #22163f;
+  --workspace-muted: #5f5482;
+  --workspace-edge: #e4dbf8;
+  --workspace-surface: #ffffff;
+  --workspace-subtle: #f6f2ff;
+  --workspace-hover: #f1ebff;
+  --workspace-selected: color-mix(in srgb, #d6418f 12%, #ffffff);
+  --workspace-accent: #d6418f;
+  --workspace-focus: #d6418f;
+  --workspace-action: #d6418f;
+  --workspace-on-action: #ffffff;
+  --workspace-chrome-edge: #e4dbf8;
+  --office-ink: #22163f;
+  --office-muted: #5f5482;
+  --office-edge: #e4dbf8;
+  --office-accent: #d6418f;
+  --glass-edge: #e4dbf8;
+  --glass-surface: #ffffff;
+  --glass-surface-strong: #ffffff;
+  background: color-mix(in srgb, #ffffff 96%, transparent);
+  color: var(--color-ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, #3a2a7a 14%, transparent), 0 10px 28px rgba(10, 5, 30, .35);
+}
+
+:root .office-experience .zone-access-control { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root .office-experience .zone-access-control strong { color: #d6418f; }
+/* Guide button sits inside the light rail */
+:root .app-shell.office-experience .page-tutorial-reopen {
+  border: 1px solid #d8ccf5;
+  background: #f1ebff;
+  color: #22163f;
+  box-shadow: none;
+}
+:root .app-shell.office-experience .page-tutorial-reopen:hover { background: #d6418f; border-color: #d6418f; color: #fff; }
+
+/* Side panels are content, not glass: fully opaque */
+:root .office-experience :is(.office-sidebar, .character-drawer),
+:root .office-experience:is(.office-sidebar, .character-drawer) { background: #ffffff; }
+:root .office-experience .office-sidebar :is(h2, h3) { color: var(--color-ink); }
+/* The context overlay scrolls, which clips island shadows into a grey box:
+   give the shadow room inside the scroll area. */
+:root .office-experience .office-context-overlay-content { padding: 2px 24px 30px 2px; margin: -2px -24px -30px -2px; }
+/* Centre the guide button inside the floating rail */
+:root .app-shell.office-experience .page-tutorial-reopen {
+  --guide-size: 36px;
+  width: var(--guide-size);
+  height: var(--guide-size);
+  left: calc(var(--island-gap) + (var(--office-rail-width) - 2 * var(--island-gap) - var(--guide-size)) / 2);
+  bottom: calc(var(--island-gap) + 14px);
+  font-size: 15px;
+}
+@media (max-width: 760px) { :root .app-shell.office-experience .page-tutorial-reopen { bottom: calc(var(--island-gap) + 14px); } }
+
+/* Dialogs and menus in the office are light too; keep them opaque */
+:root .office-experience :is(.profile-dialog, .manager-dialog, .workspace-dialog, .settings-dialog, .profile-edit-dialog,
+  .signout-dialog, .share-office-dialog, .public-conversation-dialog, .platform-feature-disabled-dialog,
+  .password-settings-dialog, .meeting-reservations-dialog, .meeting-recording-dialog, .meeting-notes-dialog,
+  .desk-manager-dialog, .availability-dialog, .meeting-prejoin-card, .command-palette),
+:root:has(.app-shell.office-experience) :is(.profile-dialog, .manager-dialog, .workspace-dialog, .settings-dialog, .profile-edit-dialog,
+  .signout-dialog, .share-office-dialog, .public-conversation-dialog, .platform-feature-disabled-dialog,
+  .password-settings-dialog, .meeting-reservations-dialog, .meeting-recording-dialog, .meeting-notes-dialog,
+  .desk-manager-dialog, .availability-dialog, .meeting-prejoin-card, .command-palette) {
+  --color-page: #f6f2ff;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #e4dbf8, 0 4px 0 0 #d8ccf5, 0 24px 60px rgba(10, 5, 30, .4);
+}
+:root:has(.app-shell.office-experience) :is(.profile-dialog, .manager-dialog, .workspace-dialog, .settings-dialog) :is(h1, h2) { color: var(--color-primary); }
+
+/* Editors: opaque light panels; the tools strip and footer follow */
+:root .office-experience :is(.modify-props-editor, .map-edit-controls) { background: #ffffff; }
+:root .office-experience .modify-props-tools { background: #ffffff; box-shadow: 0 6px 12px rgba(40, 20, 90, .08); }
+:root .office-experience .modify-props-thumb { background: #f1ebff; }
+
+/* Dialog backdrops dim the page in every theme (they used to mix the ink
+   colour, which turns into a pale wash in dark themes). */
+:root :is(.manager-backdrop, .profile-dialog-backdrop),
+:root .lobby-shell .manager-backdrop {
+  background: rgba(8, 4, 20, .62);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+:root :is(.workspace-dialog, .command-palette)::backdrop { background: rgba(8, 4, 20, .62); }
+/* Account drawer outside the office (lobby, maintainer): opaque, not glass */
+:root .character-drawer,
+:root .lobby-shell .character-drawer { background: var(--color-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root .character-drawer .settings-menu-row { background: var(--color-surface-soft); }
+/* Account drawer: each menu row sits in its own section, so drop the section dividers */
+:root .character-drawer .user-settings-section { border: 0; }
+:root .app-shell.office-experience .character-drawer {
+  top: var(--office-header-height);
+  right: var(--island-gap);
+  bottom: var(--island-gap);
+  border-radius: var(--radius-panel);
+}

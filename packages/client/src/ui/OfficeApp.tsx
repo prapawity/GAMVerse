@@ -1,3 +1,7 @@
+import { CAMERA_DEGRADATION_PREFERENCE, SCREEN_DEGRADATION_PREFERENCE } from "./media/mediaPublishDefaults";
+import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
+import { rotatedPropElevation } from "./propRotation";
+import { roomPropCollisionFootprint, overlappingProp, PROP_SETS, rotatedPropSetItems, rowPositions, seatFacingRotation, seatUnreachable, duplicatePosition, PROP_PLACEMENT_ISSUE_LABEL, propPlacementIssue } from "@gammyverse/shared";
 import { VoiceMediaWorkspace } from "./media/VoiceMediaWorkspace";
 import { BrandMark } from "./BrandMark";
 import { BrandWordmark } from "./BrandWordmark";
@@ -48,6 +52,8 @@ import { DeskManagerDialog } from "./workspace/DeskManagerDialog";
 import { useDeskAssignmentNotice } from "./workspace/useDeskAssignmentNotice";
 import { diffProps } from "../world/props/incrementalProps";
 import { createCampusOfficeDraft, type CampusInteriorPreset } from "@gammyverse/shared";
+import { ROOM_WALL_FINISHES, snapPropCenterToGrid, type RoomWallFinish } from "@gammyverse/shared";
+import { WALL_FINISH_LABELS } from "./wallFinishLabels";
 import { createOfficeWithLayout } from "./workspace/officeCreation";
 import { availabilityPolicy, USER_STATUSES, type UserStatus, type CustomStatus } from "@gammyverse/shared";
 import type { PersonActionCallbacks, PersonActionContext } from "./workspace/personActions";
@@ -77,8 +83,8 @@ import { OfficeContextOverlay } from "./workspace/OfficeContextOverlay";
 import { applyConversationMediaIntent, ConversationAdmissionIntent } from "./media/conversationMediaIntent";
 import type { LocalAudioTrack, LocalVideoTrack, RemoteAudioTrack, Room as LiveKitRoomInstance, RoomEvent } from "livekit-client";
 import { CharacterPreview3D } from "../world/CharacterPreview3D";
-import { PetThumbnail } from "./PetThumbnail";
-import { gobkitPet, kaykitCharacter, petModelUrl, petPreviewUrl, polygonalMindCharacter, QUATERNIUS_CHARACTERS, quaterniusPet } from "../assets/characterAssets";
+import { characterLabel, petLabel as voxelPetLabel, petModelUrl } from "../assets/characterAssets";
+import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
 import { CHARACTER_SAVE_TIMEOUT_MS, characterSaveError } from "./characterSaveError";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
 import { AuthCard, type AuthSubmission } from "./auth/AuthCard";
@@ -175,7 +181,6 @@ const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "A
 const CAMERA_MAX_BITRATE_BPS = 1_500_000;
 const SCREEN_MAX_BITRATE_BPS = 4_000_000;
 const MEDIA_MAX_FRAMERATE_FPS = 30;
-const MEDIA_DEGRADATION_PREFERENCE = "maintain-resolution";
 const RECONNECT_VOICE_LABEL = "Reconnect voice";
 
 function usePanelPresence(isOpen: boolean, exitDuration = 260) {
@@ -199,17 +204,8 @@ function usePanelPresence(isOpen: boolean, exitDuration = 260) {
 function CharacterPicker({ value, currentCharacterId, onChange }: { value: CharacterSelectionId | null; currentCharacterId: CharacterSelectionId | null; onChange: (id: KenneyCharacterId) => void }) {
   return <div className="character-picker" role="radiogroup" aria-label="Choose a character">
     {KENNEY_CHARACTER_IDS.map((id, index) => {
-      const blocky = id.startsWith("character-blocky-");
-      const suffix = blocky ? id.slice("character-blocky-".length) : id.replace("character-", "");
-      const quaternius = QUATERNIUS_CHARACTERS[id as keyof typeof QUATERNIUS_CHARACTERS];
-      const polygonalMind = polygonalMindCharacter(id);
-      const kaykit = kaykitCharacter(id);
-      const label = quaternius?.label ?? polygonalMind?.label ?? kaykit?.label ?? (blocky
-        ? `Blocky ${suffix.toUpperCase()}`
-        : suffix.replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()));
-      const preview = quaternius?.preview ?? polygonalMind?.preview ?? kaykit?.preview ?? (blocky
-        ? `/assets/kenney/blocky-characters/Previews/character-${suffix}.png`
-        : `/assets/kenney/mini-characters/Previews/${id}.png`);
+      const label = characterLabel(id, index);
+      const preview = boxModelThumbnailUrl(id);
       return <button type="button" className={`character-option${value === id ? " selected" : ""}`} key={id} role="radio" aria-checked={value === id} onClick={() => onChange(id)}>
         {preview ? <img src={preview} alt="" loading="lazy" /> : <span className={`character-option-avatar-placeholder tone-${index % 6}`} aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="19" r="12" /><path d="M13 58c1-14 8-23 19-23s18 9 19 23H13Z" /></svg></span>}
         <span>{label}</span>
@@ -238,19 +234,11 @@ function characterDetails(characterId: CharacterSelectionId, models: PersonalAva
     const customModel = models.find((model) => model.id === characterId);
     return { label: customModel?.label ?? "Uploaded model", source: "Your uploaded model", preview: null };
   }
-  const blocky = characterId.startsWith("character-blocky-");
-  const quaternius = QUATERNIUS_CHARACTERS[characterId as keyof typeof QUATERNIUS_CHARACTERS];
-  const polygonalMind = polygonalMindCharacter(characterId);
-  const kaykit = kaykitCharacter(characterId);
-  const suffix = blocky ? characterId.slice("character-blocky-".length) : characterId.replace("character-", "");
-  return {
-    label: quaternius?.label ?? polygonalMind?.label ?? kaykit?.label ?? (blocky ? `Blocky ${suffix.toUpperCase()}` : suffix.replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())),
-    source: quaternius?.source ?? polygonalMind?.source ?? kaykit?.source ?? (blocky ? "Kenney Blocky Characters" : "Kenney Mini Characters"),
-    preview: quaternius?.preview ?? polygonalMind?.preview ?? kaykit?.preview ?? (blocky ? `/assets/kenney/blocky-characters/Previews/character-${suffix}.png` : `/assets/kenney/mini-characters/Previews/${characterId}.png`),
-  };
+  const index = (KENNEY_CHARACTER_IDS as readonly string[]).indexOf(characterId);
+  return { label: characterLabel(characterId, Math.max(0, index)), source: "GAMVerse voxel character", preview: boxModelThumbnailUrl(characterId) };
 }
 
-const petLabel = (id: KenneyPetId) => gobkitPet(id)?.label ?? quaterniusPet(id)?.label ?? id.replace("animal-", "").replace(/(^|-)([a-z])/g, (_match, dash: string, letter: string) => `${dash ? " " : ""}${letter.toUpperCase()}`);
+const petLabel = (id: KenneyPetId) => voxelPetLabel(id);
 function TouchMoveButton({
   label,
   code,
@@ -467,6 +455,7 @@ export function OfficeApp() {
   const blasterHitSequenceRef = useRef(0);
   const [officeName, setOfficeName] = useState("");
   const [createOfficeDialogOpen, setCreateOfficeDialogOpen] = useState(false);
+  // Empty rooms until the ship props are redesigned (PROJECT_DOCS.md, Open work).
   const [createOfficeInteriors, setCreateOfficeInteriors] = useState<CampusInteriorPreset>("furnished");
   const [deskManagerOpen, setDeskManagerOpen] = useState(false);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
@@ -538,6 +527,7 @@ export function OfficeApp() {
   const [mapZoneWallAsset, setMapZoneWallAsset] = useState<(typeof ROOM_WALL_MODEL_ASSETS)[number]>(ROOM_WALL_MODEL_ASSETS[0]);
   const selectedWallAssetDefinition = ROOM_WALL_OPTIONS.find((item) => item.asset === mapZoneWallAsset);
   const [mapZoneWallColor, setMapZoneWallColor] = useState("#023047");
+  const [mapZoneWallFinish, setMapZoneWallFinish] = useState<RoomWallFinish>("wainscot");
   const [mapZoneDoorStyle, setMapZoneDoorStyle] = useState<"geometry" | "asset">("geometry");
   const [ghostSessionIds, setGhostSessionIds] = useState<Set<string>>(() => new Set());
   const [mapZoneSaving, setMapZoneSaving] = useState(false);
@@ -1496,7 +1486,7 @@ export function OfficeApp() {
     const enable = !cameraEnabled;
     await room.localParticipant.setCameraEnabled(enable, CAMERA_CAPTURE_720P30, {
       videoEncoding: { maxBitrate: CAMERA_MAX_BITRATE_BPS, maxFramerate: MEDIA_MAX_FRAMERATE_FPS },
-      degradationPreference: MEDIA_DEGRADATION_PREFERENCE,
+      degradationPreference: CAMERA_DEGRADATION_PREFERENCE,
     });
     if (enable && cameraBackgroundModeRef.current !== "off") {
       const { Track } = await import("livekit-client");
@@ -1518,7 +1508,7 @@ export function OfficeApp() {
       : [];
     await room.localParticipant.setScreenShareEnabled(!sharing, SCREEN_CAPTURE_1080P30, {
       screenShareEncoding: { maxBitrate: SCREEN_MAX_BITRATE_BPS, maxFramerate: MEDIA_MAX_FRAMERATE_FPS },
-      degradationPreference: MEDIA_DEGRADATION_PREFERENCE,
+      degradationPreference: SCREEN_DEGRADATION_PREFERENCE,
     });
     tracks.forEach(track => track.stop());
   }, "screen_share");
@@ -1976,6 +1966,86 @@ export function OfficeApp() {
     setSelectedModifyPropAsset(null);
   };
 
+  // Placement rules (shared/src/propPlacementRules.ts): a placement that overlaps, blocks a door, crosses a wall or
+  // sticks out of its room is refused and the editor says why.
+  // A seat with every side blocked still places, with a warning: nobody could walk up and sit on it.
+  const warnIfSeatUnreachable = (prop: RoomLayoutProp, draft: readonly RoomLayoutProp[]) => {
+    if (!officeMapLayout || !seatUnreachable(prop, { props: [...draft], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones })) return;
+    queueMicrotask(() => setModifyPropsError("Placed, but nobody can reach this seat: every side is blocked."));
+  };
+  const placementRefused = (prop: RoomLayoutProp, draft: readonly RoomLayoutProp[]) => {
+    if (!officeMapLayout) return false;
+    const issue = propPlacementIssue(prop, { props: [...draft], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
+    queueMicrotask(() => setModifyPropsError(issue ? `Can't place here: ${PROP_PLACEMENT_ISSUE_LABEL[issue]}.` : null));
+    return Boolean(issue);
+  };
+  const duplicateOfficeProp = (id: string) => {
+    const source = modifyPropsDraft.find((prop) => prop.id === id);
+    if (!source || !officeMapLayout) return;
+    const spot = duplicatePosition(source, { props: modifyPropsDraft, walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
+    if (!spot) { setModifyPropsError("No free spot within 4 m to put a copy."); return; }
+    const copy: RoomLayoutProp = { ...source, id: `prop-${crypto.randomUUID()}`, x: spot.x, z: spot.z };
+    setModifyPropsDraft((current) => [...current, copy]);
+    setSelectedModifyPropId(copy.id);
+    setModifyPropsError(null);
+  };
+  // Cmd/Ctrl+D duplicates the selected prop while the props editor is open.
+  const duplicateShortcutRef = useRef<() => boolean>(() => false);
+  duplicateShortcutRef.current = () => {
+    if (!modifyPropsOpen || !selectedModifyPropId) return false;
+    duplicateOfficeProp(selectedModifyPropId);
+    return true;
+  };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "d") return;
+      // Only take the browser's bookmark shortcut while a prop is selected in the editor.
+      if (duplicateShortcutRef.current()) event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // Ready-made sets (shared/src/propSets.ts) go down around where your character stands, all or nothing.
+  const placeOfficeSet = (setId: string, quarter = 0) => {
+    const set = PROP_SETS.find((item) => item.id === setId);
+    const me = localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined;
+    if (!set || !me || !officeMapLayout) return;
+    const anchor = { x: Math.round(me.x), z: Math.round(me.z) };
+    const added: RoomLayoutProp[] = [];
+    for (const item of rotatedPropSetItems(set, quarter)) {
+      const definition = ROOM_PROP_CATALOG.find((entry) => entry.asset === item.asset);
+      if (!definition) continue;
+      const prop: RoomLayoutProp = { id: `prop-${crypto.randomUUID()}`, asset: item.asset, x: anchor.x + item.dx, z: anchor.z + item.dz, rotation: item.rotation ?? 0, collision: definition.collision, width: definition.width, depth: definition.depth };
+      if (item.onSurface) {
+        const support = roomPropPlacementSupport([...modifyPropsDraft, ...added], item.asset, prop.x, prop.z, prop.rotation);
+        if (!support) continue;
+        prop.elevation = support.elevation;
+      }
+      const issue = propPlacementIssue(prop, { props: [...modifyPropsDraft, ...added], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
+      if (issue) { setModifyPropsError(`Can't place "${set.label}" here: ${PROP_PLACEMENT_ISSUE_LABEL[issue]}. Stand somewhere more open.`); return; }
+      added.push(prop);
+    }
+    setModifyPropsDraft((current) => [...current, ...added]);
+    setModifyPropsError(null);
+  };
+  const rowOfficeProp = (id: string, count: number, dirX: number, dirZ: number) => {
+    const source = modifyPropsDraft.find((prop) => prop.id === id);
+    if (!source || !officeMapLayout) return;
+    const spots = rowPositions(source, { props: modifyPropsDraft, walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones }, count, dirX, dirZ);
+    if (!spots.length) {
+      // Say what blocks the first spot, e.g. "the first spot overlaps Conifer Park Tree".
+      const step = { width: Math.max(1, Math.ceil(roomPropCollisionFootprint(source).width)), depth: Math.max(1, Math.ceil(roomPropCollisionFootprint(source).depth)) };
+      const first = { ...source, id: "~row", x: source.x + dirX * step.width, z: source.z + dirZ * step.depth };
+      const layout = { props: modifyPropsDraft, walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones };
+      const issue = propPlacementIssue(first, layout);
+      const blocker = issue === "overlap" ? overlappingProp(first, modifyPropsDraft) : undefined;
+      const name = blocker ? ROOM_PROP_CATALOG.find((item) => item.asset === blocker.asset)?.label ?? "another prop" : undefined;
+      setModifyPropsError(`No room for a row that way: the first spot ${name ? `overlaps ${name}` : issue ? PROP_PLACEMENT_ISSUE_LABEL[issue].toLowerCase() : "is blocked"}.`);
+      return;
+    }
+    setModifyPropsDraft((current) => [...current, ...spots.map((spot) => ({ ...source, id: `prop-${crypto.randomUUID()}`, x: spot.x, z: spot.z }))]);
+    setModifyPropsError(spots.length < count ? `Placed ${spots.length} of ${count}: the row ran into a wall, a door or another prop.` : null);
+  };
   const placeOfficeProp = (asset: RoomLayoutProp["asset"], position: { x: number; z: number; elevation?: number }) => {
     const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
     if (!definition) return;
@@ -1988,7 +2058,11 @@ export function OfficeApp() {
       const support = roomPropPlacementSupport(current, asset, x, z);
       if (definition.placementClass === "small" && !definition.allowFloorPlacement && !support) return current;
       const elevation = support?.elevation ?? 0;
-      const prop: RoomLayoutProp = { id, asset, x, z, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth, ...(elevation > 0 ? { elevation } : {}) };
+      // A seat dropped beside a table, desk or counter turns to face it (phase 5).
+      const rotation = elevation > 0 ? 0 : seatFacingRotation({ asset, x, z }, current) ?? 0;
+      const prop: RoomLayoutProp = { id, asset, x, z, rotation, collision: definition.collision, width: definition.width, depth: definition.depth, ...(elevation > 0 ? { elevation } : {}) };
+      if (placementRefused(prop, current)) return current;
+      warnIfSeatUnreachable(prop, [...current, prop]);
       return [...current, prop];
     });
     setSelectedModifyPropId(id);
@@ -2011,13 +2085,22 @@ export function OfficeApp() {
   };
 
   const moveOfficeProp = (id: string, position: { x: number; z: number; elevation?: number }) => {
+    // Dragging one prop of a multi-selection moves the whole selection by the same offset (all or nothing).
+    const group = selectedPropIds({ primary: selectedModifyPropId, extra: extraSelectedPropIds });
+    if (group.length > 1 && group.includes(id)) {
+      setModifyPropsDraft((current) => moveSelection(current, group, id, position, (moved, others) => placementRefused(moved, others.filter((other) => other.id !== moved.id))) ?? current);
+      return;
+    }
     setModifyPropsDraft((current) => current.map((prop) => {
       if (prop.id !== id) return prop;
       const support = roomPropPlacementSupport(current.filter((item) => item.id !== id), prop.asset, position.x, position.z, prop.rotation);
       const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
       if (definition?.placementClass === "small" && !definition.allowFloorPlacement && !support) return prop;
       const elevation = support?.elevation ?? 0;
-      return { ...prop, x: position.x, z: position.z, ...(elevation > 0 ? { elevation } : { elevation: undefined }) };
+      const moved = { ...prop, x: position.x, z: position.z, ...(elevation > 0 ? { elevation } : { elevation: undefined }) };
+      if (placementRefused(moved, current)) return prop;
+      warnIfSeatUnreachable(moved, current.map((item) => item.id === id ? moved : item));
+      return moved;
     }));
   };
 
@@ -2029,27 +2112,20 @@ export function OfficeApp() {
     const sin = Math.abs(Math.sin(rotation));
     const footprintWidth = prop.width * cos + prop.depth * sin;
     const footprintDepth = prop.depth * cos + prop.width * sin;
-    const snapCenter = (center: number, footprint: number, boundary: number) => {
-      const half = footprint / 2;
-      const maxCell = Math.max(0, Math.floor(boundary - footprint));
-      return Math.min(maxCell, Math.max(0, Math.round(center - half))) + half;
-    };
+    const snapCenter = (center: number, footprint: number, boundary: number) => snapPropCenterToGrid(center, footprint, 0, boundary) ?? center;
     const x = isTabletopItem ? prop.x : snapCenter(prop.x + mapDimensions.width / 2, footprintWidth, mapDimensions.width) - mapDimensions.width / 2;
     const z = isTabletopItem ? prop.z : snapCenter(prop.z + mapDimensions.depth / 2, footprintDepth, mapDimensions.depth) - mapDimensions.depth / 2;
-    const wasElevated = (prop.elevation ?? 0) > 0.001;
     const support = roomPropPlacementSupport(current.filter((item) => item.id !== id), prop.asset, x, z, rotation);
-    // Keep supported props on their table/shelf after rotation. If the rotated
-    // footprint no longer fits, leave the prop unchanged instead of saving an
-    // invalid overhang or silently dropping it to the floor.
-    if (wasElevated && !support) return prop;
-    const elevation = support?.elevation ?? 0;
-    return {
+    const elevation = rotatedPropElevation(prop.elevation, support);
+    if (elevation === null) return prop;
+    const rotated = {
       ...prop,
       rotation,
       x,
       z,
       ...(elevation > 0 ? { elevation } : { elevation: undefined }),
     };
+    return placementRefused(rotated, current) ? prop : rotated;
   }));
 
   const moveMapBuilding = (id: string, position: { x: number; z: number; elevation?: number }) => setOfficeMapLayout((layout) => {
@@ -2073,11 +2149,7 @@ export function OfficeApp() {
       const sin = Math.abs(Math.sin(rotation));
       const footprintWidth = prop.width * cos + prop.depth * sin;
       const footprintDepth = prop.depth * cos + prop.width * sin;
-      const snapCenter = (center: number, footprint: number, boundary: number) => {
-        const half = footprint / 2;
-        const maxCell = Math.max(0, Math.floor(boundary - footprint));
-        return Math.min(maxCell, Math.max(0, Math.round(center - half))) + half;
-      };
+      const snapCenter = (center: number, footprint: number, boundary: number) => snapPropCenterToGrid(center, footprint, 0, boundary) ?? center;
       const x = snapCenter(prop.x + mapDimensions.width / 2, footprintWidth, mapDimensions.width) - mapDimensions.width / 2;
       const z = snapCenter(prop.z + mapDimensions.depth / 2, footprintDepth, mapDimensions.depth) - mapDimensions.depth / 2;
       const wasElevated = (prop.elevation ?? 0) > 0.001;
@@ -2091,6 +2163,25 @@ export function OfficeApp() {
   const deleteMapBuilding = (id: string) => {
     setOfficeMapLayout((layout) => layout ? { ...layout, props: layout.props.filter((prop) => prop.id !== id) } : layout);
     setSelectedModifyPropId((current) => current === id ? null : current);
+  };
+  // Shift-click multi-selection (propSelection.ts): the extra props beside the primary selected one.
+  const [extraSelectedPropIds, setExtraSelectedPropIds] = useState<readonly string[]>([]);
+  const selectMapItem = (id: string | null, options?: { additive?: boolean }) => {
+    const next = selectProp({ primary: selectedModifyPropId, extra: extraSelectedPropIds }, id, Boolean(options?.additive));
+    setSelectedModifyPropId(next.primary);
+    setExtraSelectedPropIds(next.extra);
+  };
+  const selectMapItems = (ids: readonly string[], options?: { additive?: boolean }) => {
+    const next = selectProps({ primary: selectedModifyPropId, extra: extraSelectedPropIds }, ids, Boolean(options?.additive));
+    setSelectedModifyPropId(next.primary);
+    setExtraSelectedPropIds(next.extra);
+  };
+  const rotateSelection = () => { for (const id of selectedPropIds({ primary: selectedModifyPropId, extra: extraSelectedPropIds })) rotateOfficeProp(id); };
+  const deleteSelection = () => {
+    const ids = new Set(selectedPropIds({ primary: selectedModifyPropId, extra: extraSelectedPropIds }));
+    setModifyPropsDraft((current) => current.filter((prop) => !ids.has(prop.id)));
+    setSelectedModifyPropId(null);
+    setExtraSelectedPropIds([]);
   };
   const deleteOfficeProp = (id: string) => {
     setModifyPropsDraft((current) => current.filter((prop) => prop.id !== id));
@@ -2161,7 +2252,7 @@ export function OfficeApp() {
         id: `${id}-${wall.side}`, axis: wall.axis,
         x: wall.x, z: wall.z,
         length: wall.length, thickness: wallThickness, height: wallHeight,
-        ...(mapZoneWallStyle === "asset" ? { asset: mapZoneWallAsset } : { color: mapZoneWallColor }),
+        ...(mapZoneWallStyle === "asset" ? { asset: mapZoneWallAsset } : { color: mapZoneWallColor, finish: mapZoneWallFinish }),
       };
     });
     const selectedEntrance = wallSpecs.find((wall) => wall.side === mapZoneEntranceSide)!;
@@ -3224,10 +3315,10 @@ export function OfficeApp() {
         {(status === "error" || status === "disconnected") && <button type="button" onClick={() => clearSelectedOffice()}>Return to lobby</button>}
       </div>}
       {profileDialog}
-      <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelFeedback={travel.feedback} travelRequesting={travel.requesting} onCancelTravel={() => roomRef.current?.send("auto-move-cancel", {})} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} personalDeskZone={personalDeskZone} onReturnToDesk={returnToDesk} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={inboundAudioMutedRef.current} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen || userStatus !== "available"} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={selectedModifyPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) setSelectedModifyPropAsset(null); else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={setSelectedModifyPropId} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorUsername={mapEditorUsername} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={(destination, randomVehicle) => { if (appPausedRef.current) return; if (!travel.expectDestination(destination)) return; heldKeysRef.current.clear(); lockedMovementRef.current = null; roomRef.current?.send("auto-move", { ...destination, randomVehicle }); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
+      <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelFeedback={travel.feedback} travelRequesting={travel.requesting} onCancelTravel={() => roomRef.current?.send("auto-move-cancel", {})} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} personalDeskZone={personalDeskZone} onReturnToDesk={returnToDesk} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={inboundAudioMutedRef.current} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen || userStatus !== "available"} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={selectedModifyPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) setSelectedModifyPropAsset(null); else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorUsername={mapEditorUsername} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={(destination, randomVehicle) => { if (appPausedRef.current) return; if (!travel.expectDestination(destination)) return; heldKeysRef.current.clear(); lockedMovementRef.current = null; roomRef.current?.send("auto-move", { ...destination, randomVehicle }); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
       <OfficeSocialOverlay social={social} room={status === "connected" ? roomRef.current as unknown as ChatTransport : null} endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} sessionKey={localSessionIdRef.current} chatTarget={chatTarget} chatTargetRevision={chatTargetRevision} chatContainer={chatContainer} chatVisible={activeLeftTab === "chat" && workspacePanelOpen} onUnread={setChatUnread} doNotDisturb={mediaSuppressed} zoneUsernames={zoneAudioUsernames} />
       {zoneMapOpen && <ZoneMapOverlay layout={displayedOfficeMapLayout} playersRef={playersRef} localSessionIdRef={localSessionIdRef} onClose={() => setZoneMapOpen(false)} />}
-      <Minimap layout={displayedOfficeMapLayout} configVersion={mapPropsConfigVersion} playersRef={playersRef} localSessionIdRef={localSessionIdRef} cameraYawRef={cameraYawRef} hidden={mapEditMode || modifyPropsOpen} />
+      <Minimap layout={displayedOfficeMapLayout} configVersion={mapPropsConfigVersion} playersRef={playersRef} localSessionIdRef={localSessionIdRef} cameraYawRef={cameraYawRef} northUpRef={map2dViewRef} hidden={mapEditMode || modifyPropsOpen} />
       <VoiceMediaWorkspace viewer={remoteMediaViewer} people={voiceRosterPeople} speakingUsernames={speakingUsernames} activities={voiceRosterActivities}
         audioLevels={participantAudioLevels} canMuteAll={voiceRosterPeople.filter(person => !person.local).length > 1 && ["owner", "admin"].includes(activeOffice.role)}
         onSetAudioLevel={setParticipantAudioLevel}
@@ -3309,10 +3400,10 @@ export function OfficeApp() {
           <section className="companion-section" aria-label="Choose a companion pet">
             <div className="personal-models-heading"><div><span className="eyebrow">COMPANION</span><p className="personal-model-help">Choose a pet to follow you around the office.</p></div><button type="button" className="companion-none" aria-pressed={!activePetId} onClick={() => { localPetIdRef.current = ""; setActivePetId(""); window.localStorage.removeItem(`gammyverse.pet.${authUser.username}`); roomRef.current?.send("pet", ""); }}>None</button></div>
             {activePetId && <section className="character-preview-card companion-preview-card" aria-label={`3D preview of ${petLabel(activePetId)}`}>
-              <CharacterPreview3D characterId={activePetId} modelUrl={petModelUrl(activePetId)} endpoint={endpoint} label={petLabel(activePetId)} fallbackImage={petPreviewUrl(activePetId)} />
+              <CharacterPreview3D characterId={activePetId} modelUrl={petModelUrl(activePetId)} endpoint={endpoint} label={petLabel(activePetId)} fallbackImage={boxModelThumbnailUrl(activePetId) ?? ""} />
               <div className="character-preview-copy"><span className="eyebrow">PET PREVIEW</span><strong>{petLabel(activePetId)}</strong><span>Drag the model to rotate it</span></div>
             </section>}
-            <div className="companion-picker" role="group" aria-label="Available pets">{KENNEY_PET_IDS.map((petId) => <button type="button" key={petId} className={`companion-card${activePetId === petId ? " selected" : ""}`} aria-pressed={activePetId === petId} title={petLabel(petId)} onClick={() => { localPetIdRef.current = petId; setActivePetId(petId); window.localStorage.setItem(`gammyverse.pet.${authUser.username}`, petId); roomRef.current?.send("pet", petId); }}><PetThumbnail petId={petId} fallbackPreview={petPreviewUrl(petId)} /><span>{petLabel(petId)}</span></button>)}</div>
+            <div className="companion-picker" role="group" aria-label="Available pets">{KENNEY_PET_IDS.map((petId) => <button type="button" key={petId} className={`companion-card${activePetId === petId ? " selected" : ""}`} aria-pressed={activePetId === petId} title={petLabel(petId)} onClick={() => { localPetIdRef.current = petId; setActivePetId(petId); window.localStorage.setItem(`gammyverse.pet.${authUser.username}`, petId); roomRef.current?.send("pet", petId); }}><img className="companion-thumbnail-static" src={boxModelThumbnailUrl(petId) ?? ""} alt="" loading="lazy" /><span>{petLabel(petId)}</span></button>)}</div>
           </section>
         </div>
         <footer className="profile-dialog-footer">{characterError && <p className="auth-error" role="alert">{characterError}</p>}<button type="button" className="auth-submit" aria-busy={characterBusy} disabled={characterBusy || !characterDraft || (characterDraft === authUser.characterId && activePetId === characterDialogInitialPetId)} onClick={() => { if (characterDraft === authUser.characterId) setCharacterDialogOpen(false); else void saveCharacter(); }}>{characterBusy ? "Saving…" : "Save character"}</button></footer>
@@ -3359,7 +3450,7 @@ export function OfficeApp() {
           {mapZoneEnclosureEnabled ? <>
             <label>Wall style<select value={mapZoneWallStyle} onChange={(event) => setMapZoneWallStyle(event.target.value as "geometry" | "asset")}><option value="geometry">Geometry wall</option><option value="asset">Asset model</option></select></label>
             {mapZoneWallStyle === "asset" && <><label>Wall model<select value={mapZoneWallAsset} onChange={(event) => setMapZoneWallAsset(event.target.value as (typeof ROOM_WALL_MODEL_ASSETS)[number])}>{ROOM_WALL_OPTION_GROUPS.map((group) => <optgroup key={group.label} label={group.label}>{group.items.map((item) => <option key={item.asset} value={item.asset}>{item.label}</option>)}</optgroup>)}</select></label>{selectedWallAssetDefinition?.preview ? <img src={selectedWallAssetDefinition.preview} alt={`${selectedWallAssetDefinition.label} preview`} style={{ width: "100%", height: 78, objectFit: "contain", borderRadius: 10, background: "rgba(255,255,255,.55)" }} /> : selectedWallAssetDefinition ? <PropModelPreview item={selectedWallAssetDefinition} className="wall-asset-model-preview" label={`${selectedWallAssetDefinition.label} preview`} /> : null}</>}
-            {mapZoneWallStyle === "geometry" && <label>Wall color<input type="color" value={mapZoneWallColor} onChange={(event) => setMapZoneWallColor(event.target.value)} /></label>}
+            {mapZoneWallStyle === "geometry" && <><label>Wall finish<select value={mapZoneWallFinish} onChange={(event) => setMapZoneWallFinish(event.target.value as RoomWallFinish)}>{ROOM_WALL_FINISHES.map((finish) => <option key={finish} value={finish}>{WALL_FINISH_LABELS[finish]}</option>)}</select></label><label>Wall color<input type="color" value={mapZoneWallColor} onChange={(event) => setMapZoneWallColor(event.target.value)} /></label></>}
             {mapZoneEntranceKind === "door" && <label>Door frame<select value={mapZoneDoorStyle} onChange={(event) => setMapZoneDoorStyle(event.target.value as "geometry" | "asset")}><option value="geometry">Geometry frame</option><option value="asset">Kenney doorway · Building Kit</option></select></label>}
             <div className="map-zone-wizard-row"><label>Door wall<select value={mapZoneEntranceSide} onChange={(event) => { const side = event.target.value as "north" | "east" | "south" | "west"; setMapZoneEntranceSide(side); changeMapZoneDoorCount(mapZoneDoorCount, side); }}><option value="north">North wall</option><option value="east">East wall</option><option value="south">South wall</option><option value="west">West wall</option></select></label><label>Entrance<select value={mapZoneEntranceKind} onChange={(event) => setMapZoneEntranceKind(event.target.value as "door" | "opening")}><option value="door">Door</option><option value="opening">Open gap</option></select></label></div>
             <div className="map-zone-wizard-row"><label>Number of doors<select value={mapZoneDoorCount} onChange={(event) => changeMapZoneDoorCount(Number(event.target.value))}><option value={1}>1 entrance</option><option value={2}>2 entrances</option><option value={3}>3 entrances</option><option value={4}>4 entrances</option></select></label>{mapZoneEntranceKind === "door" && <label>Door leaves<select value={mapZoneDoorLeaves} onChange={(event) => { const leaves = Number(event.target.value) as 1 | 2; setMapZoneDoorLeaves(leaves); changeMapZoneDoorCount(mapZoneDoorCount, mapZoneEntranceSide, leaves); }}><option value={1}>Single leaf</option><option value={2}>Double leaf</option></select></label>}</div>
@@ -3509,7 +3600,7 @@ export function OfficeApp() {
           <button type="button" className="lobby-button primary" onClick={() => setFeatureDisabledDialog(null)}>OK</button>
         </section>
       </WorkspaceDialog>}
-      {modifyPropsOpen && officeMapLayout && <ModifyPropsEditor open={modifyPropsOpen} officeName={activeOffice.name} dimension={{ width: mapDimensions.width, depth: mapDimensions.depth, gridSize: 1 }} props={modifyPropsDraft} selectedPropId={selectedModifyPropId} placingAsset={selectedModifyPropAsset} error={modifyPropsError} onDraftChange={setModifyPropsDraft} onRequestPlacement={(asset) => setSelectedModifyPropAsset(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onRotateProp={rotateOfficeProp} onSave={saveModifyProps} onCancel={() => { setModifyPropsOpen(false); setSelectedModifyPropAsset(null); setSelectedModifyPropId(null); setModifyPropsError(null); }} />}
+      {modifyPropsOpen && officeMapLayout && <ModifyPropsEditor open={modifyPropsOpen} officeName={activeOffice.name} dimension={{ width: mapDimensions.width, depth: mapDimensions.depth, gridSize: 1 }} props={modifyPropsDraft} selectedPropId={selectedModifyPropId} placingAsset={selectedModifyPropAsset} error={modifyPropsError} onDraftChange={setModifyPropsDraft} onRequestPlacement={(asset) => setSelectedModifyPropAsset(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onRotateProp={rotateOfficeProp} onDuplicateProp={duplicateOfficeProp} onRowProp={rowOfficeProp} onPlaceSet={placeOfficeSet} extraSelectedCount={extraSelectedPropIds.length} onRotateSelection={rotateSelection} onDeleteSelection={deleteSelection} onSave={saveModifyProps} onCancel={() => { setModifyPropsOpen(false); setSelectedModifyPropAsset(null); setSelectedModifyPropId(null); setModifyPropsError(null); }} />}
       {modifyPropsBusy && <FullScreenLoading label="Loading office props…" />}
     </main>
   );

@@ -1,4 +1,4 @@
-import { compactCivicLots } from "./campusCompactPlan.js";
+import { CIVIC_LOT_DEPTH_M, compactCivicLots } from "./campusCompactPlan.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createCampusOfficeDraft } from "./campusFurnishing.js";
@@ -26,13 +26,14 @@ const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 test("civic campus has fifty-seat meeting rooms, a two-hundred-seat townhall and finished buildings", () => {
   const { layout } = createCampusOfficeDraft(FIXTURES[2]!, "furnished");
   const inRoom = (id: string) => layout.props.filter(prop => prop.id.startsWith(`${id}-starter-`));
-  assert.equal(inRoom("shared-townhall").filter(prop => prop.asset === "kit:chair").length, 200);
+  // One Town Hall seat per person, in full rows of twenty (150 people → 160 seats).
+  assert.equal(inRoom("shared-townhall").filter(prop => prop.asset === "vx-chair-compact-wood-oak").length, 160);
   for (const zone of layout.zones.filter(zone => /^meeting-(small|large)-/.test(zone.id))) {
-    assert.equal(inRoom(zone.id).filter(prop => prop.asset === "kit:chair").length, 50, zone.id);
+    assert.equal(inRoom(zone.id).filter(prop => prop.asset === "vx-chair-compact-wood-oak").length, 50, zone.id);
   }
   assert.ok(inRoom("shared-lobby").some(prop => prop.id.includes("reception")));
   for (const zone of layout.zones.filter(zone => /^meeting-(small|large)-/.test(zone.id))) {
-    assert.equal(inRoom(zone.id).filter(prop => prop.asset === "kit:chair").length, 50, zone.id);
+    assert.equal(inRoom(zone.id).filter(prop => prop.asset === "vx-chair-compact-wood-oak").length, 50, zone.id);
   }
   assert.ok(inRoom("shared-lobby").some(prop => prop.id.includes("reception")));
   assert.equal(layout.props.filter(prop => prop.asset === "civic-park-water").length, 2);
@@ -45,7 +46,7 @@ test("civic campus has fifty-seat meeting rooms, a two-hundred-seat townhall and
     const parkLayout = generateCampusMap(fixture).layout;
     // Compact campuses use the leftovers of the civic row for finished buildings; the park and field lots are reserved instead.
     const lots = compactCivicLots(parkLayout);
-    if (lots) assert.ok(parkLayout.props.filter(prop => prop.id.startsWith("campus-finished-building-")).every(prop => !(Math.abs(prop.x - lots.park.x) < lots.park.width / 2 && Math.abs(prop.z) < 26) && !(Math.abs(prop.x - lots.field.x) < lots.field.width / 2 && Math.abs(prop.z) < 26)), "buildings stay out of the park and field lots");
+    if (lots) assert.ok(parkLayout.props.filter(prop => prop.id.startsWith("campus-finished-building-")).every(prop => !(Math.abs(prop.x - lots.park.x) < lots.park.width / 2 && Math.abs(prop.z) < CIVIC_LOT_DEPTH_M / 2) && !(Math.abs(prop.x - lots.field.x) < lots.field.width / 2 && Math.abs(prop.z) < CIVIC_LOT_DEPTH_M / 2)), "buildings stay out of the park and field lots");
   }
 });
 
@@ -74,7 +75,9 @@ function assertCatalogPlacement(prop: RoomLayoutProp, layout: RoomLayout) {
   assert.equal(prop.width, catalog.width);
   assert.equal(prop.depth, catalog.depth);
   const restroomGreenery = prop.id.includes("-starter-tree-") || prop.id.includes("-starter-greenery-");
-  assert.equal(prop.collision, restroomGreenery ? false : catalog.collision);
+  // Studio rugs lie in the walking aisle, so the template makes them walkable whatever the catalog says.
+  const walkableRug = prop.id.endsWith("-starter-rug") || /-starter-mirror-/.test(prop.id);
+  assert.equal(prop.collision, restroomGreenery || walkableRug ? false : catalog.collision);
   const zone = layout.zones.find(item => prop.id.startsWith(`${item.id}${STARTER_ID_MARKER}`));
   assert.ok(zone);
   const rotatedWidth = Math.abs(Math.cos(prop.rotation)) * prop.width + Math.abs(Math.sin(prop.rotation)) * prop.depth;
@@ -82,7 +85,7 @@ function assertCatalogPlacement(prop: RoomLayoutProp, layout: RoomLayout) {
   assert.ok(Math.abs(prop.x - zone.x) + rotatedWidth / 2 < zone.width / 2);
   assert.ok(Math.abs(prop.z - zone.z) + rotatedDepth / 2 < zone.depth / 2);
   if (!prop.elevation) return;
-  if (prop.asset === "kit:bathroommirror") {
+  if (prop.asset === "vx-bathroom-mirror-white") {
     assert.equal(prop.elevation, 1.15);
     return;
   }
@@ -227,16 +230,12 @@ test("furnished restrooms have the requested fixture counts and empty restrooms 
   for (const { empty, furnished } of layouts) for (const zone of empty.zones.filter((item) => item.kind === "restroom")) {
     assert.equal(empty.props.filter((prop) => prop.id.startsWith(`${zone.id}-starter-`)).length, 0, `${zone.id} stays empty in the empty preset`);
     for (const [asset, expected] of [
-      ["kit:toilet", 10],
-      ["office-restroom-partition", 10],
-      ["office-restroom-wash-backboard", 1],
-      ["kit:bathroomsink", 5],
-      ["kit:bathroommirror", 5],
-      ["kit:trashcan", 2],
-      ["kit:loungesofa", 2],
-      ["kit:plantsmall1", 2],
-      ["kit:shower", 2],
-      ["kit:bathtub", 2],
+      ["vx-bathroom-toilet-white", 4],
+      ["office-restroom-partition", 4],
+      ["vx-bathroom-basin-white", 3],
+      ["vx-bathroom-mirror-white", 3],
+      ["vx-street-bin-graphite", 2],
+      ["vx-potted-fern-terracotta", 2],
     ] as const) {
       const emptyFixtures = empty.props.filter((prop) => prop.id.startsWith(`${zone.id}-starter-`) && prop.asset === asset);
       const furnishedFixtures = furnished.props.filter((prop) => prop.id.startsWith(`${zone.id}-starter-`) && prop.asset === asset);
@@ -244,14 +243,14 @@ test("furnished restrooms have the requested fixture counts and empty restrooms 
       assert.equal(furnishedFixtures.length, expected, `${zone.id} has ${asset} in furnished interiors without duplicates`);
     }
     const sinks = furnished.props.filter((prop) => prop.id.startsWith(`${zone.id}-starter-sink-`));
-    assert.ok(Math.abs(sinks.reduce((sum, sink) => sum + sink.x, 0) / sinks.length - zone.x) < 2, `${zone.id} wash island is near the room center`);
-    assert.ok(Math.abs(sinks.reduce((sum, sink) => sum + sink.z, 0) / sinks.length - zone.z) < 2, `${zone.id} wash island is near the room center`);
+    assert.ok(Math.abs(sinks.reduce((sum, sink) => sum + sink.x, 0) / sinks.length - zone.x) < 2, `${zone.id} vanity is centred on the room`);
+    assert.ok(sinks.every((sink) => Math.abs(sink.z - sinks[0]!.z) < FLOAT_TOLERANCE_M), `${zone.id} basins form one vanity along the far wall`);
     for (const mirror of furnished.props.filter((prop) => prop.id.startsWith(`${zone.id}-starter-mirror-`))) {
       assert.ok(sinks.some((sink) => Math.hypot(mirror.x - sink.x, mirror.z - sink.z) <= 1), `${mirror.id} is paired with a sink`);
       assert.equal(mirror.elevation, 1.15, `${mirror.id} is above the basin, not on the floor`);
     }
     for (const side of ["west", "east"] as const) {
-      const decor = ["sofa", "plant", "trashcan"].map((key) =>
+      const decor = ["plant", "trashcan"].map((key) =>
         furnished.props.find((prop) => prop.id === `${zone.id}-starter-${key}-${side}`),
       );
       assert.ok(decor.every((prop) => prop), `${zone.id} has a complete ${side} decor set`);
@@ -259,14 +258,14 @@ test("furnished restrooms have the requested fixture counts and empty restrooms 
     }
     const restroomProps = furnished.props.filter((prop) => prop.id.startsWith(`${zone.id}-starter-`));
     assert.ok(restroomProps.every((prop) => [
-      "kit:toilet",
+      "vx-bathroom-toilet-white",
       "office-restroom-partition",
       "office-restroom-wash-backboard",
-      "kit:bathroomsink",
-      "kit:bathroommirror",
-      "kit:trashcan",
-      "kit:loungesofa",
-      "kit:plantsmall1",
+      "vx-bathroom-basin-white",
+      "vx-bathroom-mirror-white",
+      "vx-street-bin-graphite",
+      "vx-sofa-two-teal",
+      "vx-potted-fern-terracotta",
       "kit:shower",
       "kit:bathtub",
     ].includes(prop.asset)), `${zone.id} contains bathroom fixtures only`);
@@ -307,27 +306,32 @@ test("team meeting rooms start with exactly twenty chairs and a usable decoratio
     assert.equal(meetingZones.length, 10);
     for (const zone of meetingZones) {
       const starterProps = layout.props.filter((prop) => prop.id.startsWith(`${zone.id}-starter-`));
-      const chairs = starterProps.filter((prop) => prop.asset === "kit:chair");
-      assert.equal(chairs.length, 20, `${zone.id} has twenty meeting chairs`);
+      const chairs = starterProps.filter((prop) => prop.asset === "vx-chair-compact-wood-oak");
+      // One chair per team member, four per row of the two islands (15 people → 16 chairs); 20 without a known team.
+      const teamSize = layout.zones.filter((item) => item.id.startsWith(`team-${/\d+$/.exec(zone.name)?.[0]}-office-`)).length;
+      const expected = teamSize ? 4 * Math.min(5, Math.max(2, Math.ceil(teamSize / 4))) : 20;
+      assert.equal(chairs.length, expected, `${zone.id} seats its team`);
       for (const asset of [
-        "table",
-        "kit:televisionmodern",
+        "vx-meeting-table-eight-oak",
+        "vx-tv-stand-tv-walnut",
         "office-townhall-podium",
-        "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9",
-        "kit:kitchencoffeemachine",
-        "external-pixel-modern-office-pixel-modern-office-bookshelf-binders-33ed7a74",
+        "vx-sofa-three-teal",
+        "vx-kitchen-counter-coffee-birch",
+        "vx-shelving-books-oak",
       ]) assert.ok(starterProps.some((prop) => prop.asset === asset), `${zone.id} includes ${asset}`);
       assert.ok(starterProps.some(prop => prop.id.includes("-carpet-conference-")), `${zone.id} defines coherent carpeted conference islands`);
       assert.ok(starterProps.length <= 160, `${zone.id} stays within the starter prop budget`);
-      assert.equal(starterProps.filter((prop) => prop.asset === "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9").length, 8, `${zone.id} has two facing lounge groups`);
-      assert.ok(starterProps.some((prop) => prop.asset === "kit:laptop"));
-      assert.ok(starterProps.some((prop) => prop.asset === "kit-food-kit-cup-coffee"));
-      assert.ok(starterProps.some((prop) => prop.asset === "kit:kitchencabinet"));
+      // The 12 m-deep compact rooms trade the two lounges for one sofa by the door.
+      const shallow = zone.depth < 20;
+      assert.equal(starterProps.filter((prop) => prop.asset === "vx-sofa-three-teal").length, shallow ? 1 : 8, `${zone.id} has its lounge seating`);
+      assert.ok(starterProps.some((prop) => prop.asset === "vx-gadget-laptop-steel"));
+      assert.ok(starterProps.some((prop) => prop.asset === "vx-appliance-kettle-white"));
+      assert.ok(starterProps.some((prop) => prop.asset === "vx-kitchen-counter-cabinet-birch"));
       const refreshmentProps = starterProps.filter(prop => prop.id.includes("-refreshment-"));
       assert.equal(refreshmentProps.length, 6, "one complete refreshment group");
       assert.ok(refreshmentProps.every(prop => Math.abs(prop.z - refreshmentProps[0]!.z) < FLOAT_TOLERANCE_M), "refreshments align along one counter wall");
-      const machine = refreshmentProps.find(prop => prop.asset === "kit:kitchencoffeemachine")!;
-      assert.ok(refreshmentProps.some(prop => prop.asset === "kit:kitchencabinet" && Math.abs(prop.x - machine.x) <= 1.5), "floor coffee unit is integrated beside the cabinet run");
+      const machine = refreshmentProps.find(prop => prop.asset === "vx-kitchen-counter-coffee-birch")!;
+      assert.ok(refreshmentProps.some(prop => prop.asset === "vx-kitchen-counter-cabinet-birch" && Math.abs(prop.x - machine.x) <= 1.5), "floor coffee unit is integrated beside the cabinet run");
       const floorProps = starterProps.filter(prop => !prop.elevation);
       const rectangles = floorProps.map(prop => {
         const width = Math.abs(Math.cos(prop.rotation)) * prop.width + Math.abs(Math.sin(prop.rotation)) * prop.depth;
@@ -349,10 +353,14 @@ test("team meeting rooms start with exactly twenty chairs and a usable decoratio
         occupiedAreaM2 += (right - left) * coveredDepthM;
       }
       const coverage = occupiedAreaM2 / (zone.width * zone.depth);
-      assert.ok(coverage >= 0.25 && coverage <= 0.36, `${zone.id} carpet and furniture ground coverage is ${coverage}`);
+      assert.ok(shallow ? coverage <= 0.36 : coverage >= 0.25 && coverage <= 0.36, `${zone.id} carpet and furniture ground coverage is ${coverage}`);
       for (const chair of chairs) {
-        const tableX = zone.x + Math.sign(chair.x - zone.x) * 6.5;
-        assert.ok((tableX - chair.x) * -Math.sin(chair.rotation) > 0, `${chair.id} faces its table`);
+        const tables = starterProps.filter((prop) => prop.asset === "vx-meeting-table-eight-oak");
+        const tableX = tables.reduce((best, table) => Math.abs(table.x - chair.x) < Math.abs(best - chair.x) ? table.x : best, tables[0]!.x);
+        if (shallow) {
+          // Rows run along the room: each chair faces the island's centre line across z.
+          assert.ok(Math.abs(Math.sign(-Math.cos(chair.rotation)) - Math.sign(zone.z - chair.z)) < 1e-9 || Math.abs(chair.z - zone.z) < 1e-9, `${chair.id} faces its table`);
+        } else assert.ok((tableX - chair.x) * -Math.sin(chair.rotation) > 0, `${chair.id} faces its table`);
       }
       for (const prop of starterProps.filter(prop => prop.id.includes("-carpet-"))) {
         assert.equal(prop.collision, false, "carpets preserve walkability");

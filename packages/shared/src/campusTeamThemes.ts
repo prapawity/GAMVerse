@@ -5,8 +5,8 @@ import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 export type ThemeSlot = "desk" | "chair" | "bed" | "storage" | "lamp" | "rug" | "plant" | "decor";
 export type TeamTheme = { id: string; label: string; wallAssets?: readonly string[] };
 
-/** [catalog group pattern, exact label] pairs, tried in order, for each slot a theme can restyle. */
-type Pick = readonly [group: RegExp, label: string];
+/** Asset patterns, tried in order, for each slot a theme can restyle. */
+type Pick = RegExp;
 type ThemeSource = { theme: TeamTheme; slots: Partial<Record<ThemeSlot, readonly Pick[]>> };
 
 const GEOMETRY_TOLERANCE_M = 0.25;
@@ -19,29 +19,24 @@ const SLOT_OF_KEY: Readonly<Record<string, ThemeSlot>> = {
 };
 /** What kind of catalog item may stand in for each slot, so a bed never becomes a rug and decor still rests on a surface. */
 const SLOT_CLASSES: Readonly<Record<ThemeSlot, readonly string[]>> = {
-  desk: ["surface"], chair: ["seat"], bed: ["floor"], storage: ["floor", "shelf"], lamp: ["floor"], rug: ["floor"], plant: ["floor"], decor: ["small"],
+  desk: ["surface"], chair: ["seat"], bed: ["floor", "seat"], storage: ["floor", "shelf"], lamp: ["floor"], rug: ["floor"], plant: ["floor"], decor: ["small"],
 };
 
-const wall = (needle: string) => (ROOM_PROP_CATALOG as readonly RoomPropDefinition[]).filter(item => item.asset.includes(needle)).map(item => item.asset);
-
-const COZY = /Cozy Home Interiors/, OFFICE = /Pixel Modern Office/, SUSHI = /Sushi Restaurant/, KAYKIT = /KayKit Forest Nature/, MINI_FOREST = /^Forest$/, KENNEY_NATURE = /Kenney Nature Kit/,
-  DUNGEON = /^Dungeon$/, PIRATE = /^Pirate Kit$/, FACTORY = /^Factory$/, INDUSTRIAL = /^Industrial$/, FOOD = /^Food$/, QUATERNIUS = /Quaternius Stylized Nature/, PARK = /City Park and Playground/, SUBURBAN = /Outdoor · Landscaping/;
-
 /**
- * One look per team, cycled when a campus has more than ten teams. A slot a theme cannot fill keeps the default
- * studio furniture, so a thin theme (Pirate, Café) restyles only what its own pack offers.
+ * One look per team, cycled when a campus has more than ten teams. Each is a palette over the voxel families; a slot
+ * a theme cannot fill at the default's size keeps the default studio furniture.
  */
 const SOURCES: readonly ThemeSource[] = [
-  { theme: { id: "cozy-home", label: "Cozy Home" }, slots: { desk: [[COZY, "Bedroom Desk"]], chair: [[COZY, "Desk Chair"]], bed: [[COZY, "Single Bed"]], storage: [[COZY, "Bookcase"]], rug: [[COZY, "Throw Blanket"]], plant: [[COZY, "Plant Large"]], decor: [[COZY, "Board Game Stack"]] } },
-  { theme: { id: "modern-office", label: "Modern Office" }, slots: { desk: [[OFFICE, "L Shaped Desk"]], chair: [[OFFICE, "Task Chair"]], storage: [[OFFICE, "Bookshelf With Binders"]], plant: [[OFFICE, "Potted Monstera"]], decor: [[OFFICE, "Mug And Notebook Set"]] } },
-  { theme: { id: "sushi", label: "Sushi House" }, slots: { desk: [[SUSHI, "Table"]], chair: [[SUSHI, "Chair 1"]], plant: [[SUSHI, "Plant 2"]], decor: [[SUSHI, "Onigiri"], [SUSHI, "Ramen"]] } },
-  { theme: { id: "forest-cabin", label: "Forest Cabin" }, slots: { bed: [[KENNEY_NATURE, "Bed"]], rug: [[MINI_FOREST, "Patch Grass"]], plant: [[KAYKIT, "Bush 1 B Color1"], [KAYKIT, "Bush 2 B Color1"]], decor: [[MINI_FOREST, "Plant"]] } },
-  { theme: { id: "dungeon", label: "Dungeon" }, slots: { desk: [[DUNGEON, "Table"]], chair: [[DUNGEON, "Chair"]], storage: [[DUNGEON, "Chest"]], rug: [[DUNGEON, "Dirt"]], plant: [[DUNGEON, "Pot"]], decor: [[DUNGEON, "Potion"], [DUNGEON, "Key"]] } },
-  { theme: { id: "pirate", label: "Pirate Cove" }, slots: { storage: [[PIRATE, "Chest"]], plant: [[PIRATE, "Barrel"]] } },
-  { theme: { id: "industrial-loft", label: "Industrial Loft" }, slots: { storage: [[FACTORY, "Box Small"]], rug: [[FACTORY, "Conveyor Bars Stripe"]], plant: [[INDUSTRIAL, "Detail Tank"]] } },
-  { theme: { id: "cafe", label: "Café" }, slots: { decor: [[FOOD, "Cup Coffee"], [FOOD, "Cake"], [FOOD, "Cupcake"]] } },
-  { theme: { id: "meadow", label: "Meadow" }, slots: { bed: [[KENNEY_NATURE, "Bed"]], rug: [[QUATERNIUS, "RockPath Square Small 2"]], plant: [[QUATERNIUS, "Clover 1"], [QUATERNIUS, "Clover 2"]] } },
-  { theme: { id: "small-town", label: "Small Town" }, slots: { rug: [[QUATERNIUS, "RockPath Square Small 2"]], plant: [[SUBURBAN, "Planter"]], lamp: [[PARK, "Park Lamp Post"]] } },
+  { theme: { id: "cozy-home", label: "Cozy Home" }, slots: { desk: [/^vx-desk-.*-cherry$/], chair: [/^vx-chair-compact-fabric-rust$/], bed: [/^vx-bed-single-rust$/], storage: [/^vx-shelving-books-cherry$/], rug: [/^vx-rug-.*-rust$/], plant: [/^vx-potted-.*-terracotta$/], decor: [/^vx-decor-(candles|photo)-rust$/] } },
+  { theme: { id: "modern-office", label: "Modern Office" }, slots: { desk: [/^vx-desk-.*-birch$/], chair: [/^vx-chair-compact-fabric-navy$/], storage: [/^vx-shelving-boxes-birch$/], plant: [/^vx-potted-.*-white$/], decor: [/^vx-gadget-.*-white$/] } },
+  { theme: { id: "night-owl", label: "Night Owl" }, slots: { desk: [/^vx-desk-.*-walnut$/], chair: [/^vx-chair-compact-fabric-plum$/], bed: [/^vx-bed-single-plum$/], rug: [/^vx-rug-.*-plum$/], plant: [/^vx-potted-.*-black$/], decor: [/^vx-gadget-game-.*$/] } },
+  { theme: { id: "forest-cabin", label: "Forest Cabin" }, slots: { bed: [/^vx-bed-single-teal$/], rug: [/^vx-rug-.*-teal$/], plant: [/^vx-potted-(fern|monstera)-terracotta$/], decor: [/^vx-decor-plant-.*$/] } },
+  { theme: { id: "arcade", label: "Arcade" }, slots: { chair: [/^vx-chair-compact-fabric-teal$/], storage: [/^vx-shelving-boxes-.*$/], decor: [/^vx-toy-.*$/] } },
+  { theme: { id: "harbour", label: "Harbour" }, slots: { storage: [/^vx-shelving-books-oak$/], rug: [/^vx-rug-stripes-navy$/], plant: [/^vx-potted-.*-blue$/] } },
+  { theme: { id: "workshop", label: "Workshop" }, slots: { storage: [/^vx-crate-.*$/], rug: [/^vx-rug-diamond-.*$/], decor: [/^vx-gadget-robot-.*$/] } },
+  { theme: { id: "cafe", label: "Café" }, slots: { decor: [/^vx-appliance-(kettle|toaster)-.*$/, /^vx-decor-vase-.*$/] } },
+  { theme: { id: "meadow", label: "Meadow" }, slots: { bed: [/^vx-bed-single-teal$/], rug: [/^vx-rug-round-.*$/], plant: [/^vx-potted-flower-.*$/] } },
+  { theme: { id: "small-town", label: "Small Town" }, slots: { rug: [/^vx-rug-border-.*$/], plant: [/^vx-potted-cactus-.*$/], lamp: [/^vx-lamp-lantern-.*$/] } },
 ];
 
 export const TEAM_THEME_COUNT = SOURCES.length;
@@ -55,8 +50,6 @@ export function teamThemeFor(teamNumber: number): TeamTheme {
 }
 
 const catalog = ROOM_PROP_CATALOG as readonly RoomPropDefinition[];
-/** Catalog labels carry a pack prefix ("Dungeon · Chair") and a source suffix ("(Pixel Modern Office)"); themes name the item only. */
-const plainLabel = (label: string) => label.replace(/ \(.*\)$/, "").replace(/^.* · /, "");
 const byAsset = new Map(catalog.map(item => [item.asset, item]));
 const candidateCache = new Map<string, readonly RoomPropDefinition[]>();
 
@@ -66,7 +59,7 @@ function themeCandidates(themeIndex: number, slot: ThemeSlot): readonly RoomProp
   const cached = candidateCache.get(cacheKey);
   if (cached) return cached;
   const picks = SOURCES[themeIndex]!.slots[slot] ?? [];
-  const found = picks.flatMap(([group, label]) => catalog.filter(item => group.test(item.group ?? "") && plainLabel(item.label) === label));
+  const found = picks.flatMap((pattern) => catalog.filter((item) => pattern.test(item.asset)));
   candidateCache.set(cacheKey, found);
   return found;
 }
@@ -100,11 +93,3 @@ export function applyTeamTheme(placements: readonly StarterPlacement[], teamNumb
   });
 }
 
-/** Accent-wall assets that belong to a team's theme (empty when the theme has none). */
-export function teamThemeWallAssets(teamNumber: number): readonly string[] {
-  const id = teamThemeFor(teamNumber).id;
-  if (id === "cozy-home") return wall("cozy-home-interiors-wall-straight").concat(wall("cozy-home-interiors-wall-window"));
-  if (id === "modern-office") return wall("pixel-modern-office-wall-bay").concat(wall("pixel-modern-office-glass-partition"));
-  if (id === "sushi") return wall("quaternius-sushi-wall");
-  return [];
-}

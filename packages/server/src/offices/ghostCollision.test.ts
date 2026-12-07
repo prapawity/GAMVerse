@@ -42,12 +42,11 @@ test("prop hint detection catches a blocked walking step and ignores a wall-only
   assert.equal(movementBlockedByProps(wallStep, ghostWallStep), false);
 });
 
-test("ghost collision keeps map walls and wall-model props solid while passing through furniture", () => {
+test("ghost collision keeps map walls solid while passing through furniture", () => {
   const world = campusWorldFromConfig({ version: 1, layout: {
     version: 1,
     props: [
-      { id: "wall-model", asset: "kit-building-kit-wall", x: 0, z: 0, rotation: 0, collision: false, elevation: 1.5 },
-      { id: "desk", asset: "desk", x: 5, z: 0, rotation: 0, collision: true },
+      { id: "desk", asset: "vx-desk-computer-oak", x: 5, z: 0, rotation: 0, collision: true },
     ],
     zones: [],
     walls: [{ id: "room-wall", axis: "horizontal", x: 0, z: 5, length: 8, thickness: 0.5, height: 3 }],
@@ -55,7 +54,6 @@ test("ghost collision keeps map walls and wall-model props solid while passing t
   } });
   const ghostWorld = ghostCollisionWorld(world);
 
-  assert.equal(isPositionWalkable({ x: 0, z: 0 }, ghostWorld), false);
   assert.equal(isPositionWalkable({ x: 0, z: 5 }, ghostWorld), false);
   assert.equal(isPositionWalkable({ x: 5, z: 0 }, ghostWorld), true);
 });

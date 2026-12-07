@@ -28,21 +28,9 @@ test("read layout preserves normalized interaction without trusting extra metada
   });
 });
 
-test("shower catalog height renders a full-size shower instead of normalizing it to one meter", () => {
-  const shower = ROOM_PROP_CATALOG.find((item) => item.asset === "kit:shower");
+test("voxel props keep their drawn size in the catalog, so a shower stands full height", () => {
+  const shower = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-bathroom-shower-white");
   assert.ok(shower);
-  assert.equal(shower.height, 2);
+  assert.equal(shower.height, 34 / 16);
   assert.equal(shower.width, 1);
-  assert.equal(shower.depth, 1);
-});
-
-test("campus trees are scaled fifty percent above their previous size", () => {
-  for (const [asset, sourceHeight] of [
-    ["kit-mini-forest-tree", 1.684],
-    ["kit-mini-forest-tree-high", 2.284],
-  ] as const) {
-    const tree = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
-    assert.ok(tree);
-    assert.ok(Math.abs(tree.height - sourceHeight * 1.9 * 1.5) < 1e-9);
-  }
 });

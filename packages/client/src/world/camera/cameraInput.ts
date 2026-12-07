@@ -83,13 +83,24 @@ export function cameraPanDistanceM(state: CameraState, campusFitDistanceM: numbe
     : state.distanceM;
 }
 
-export function cameraWheelEvent(state: CameraState, deltaYPixel: number, maxDistanceM: number = CAMERA.maxZoom): CameraEvent {
+/** Chrome/Safari report a trackpad pinch as ctrl+wheel with deltaY = -100·ln(scale); this makes zoom follow the fingers. */
+export const CAMERA_PINCH_SENSITIVITY_PER_PIXEL = 0.01;
+
+/**
+ * Where the camera target moves so the ground point under the cursor stays put while the view zooms by `factor`
+ * (new distance / old distance). The camera is a homothety about that point: T' = P + (T - P)·factor.
+ */
+export function zoomAnchorTarget(target: { x: number; z: number }, anchor: { x: number; z: number }, factor: number): { x: number; z: number } {
+  return { x: anchor.x + (target.x - anchor.x) * factor, z: anchor.z + (target.z - anchor.z) * factor };
+}
+
+export function cameraWheelEvent(state: CameraState, deltaYPixel: number, maxDistanceM: number = CAMERA.maxZoom, pinch = false): CameraEvent {
   if (state.campus && (state.mode === "tpp" || state.mode === "free" && !state.editing) && state.arrival === "ready") {
     const distanceM = state.distanceM + Math.sign(deltaYPixel) * CAMERA.zoomStep;
     return { type: "distance", distanceM, maxDistanceM };
   }
   if (state.campus) {
-    const ratio = state.zoomRatio * Math.exp(deltaYPixel * CAMERA_WHEEL_SENSITIVITY_PER_PIXEL);
+    const ratio = state.zoomRatio * Math.exp(deltaYPixel * (pinch ? CAMERA_PINCH_SENSITIVITY_PER_PIXEL : CAMERA_WHEEL_SENSITIVITY_PER_PIXEL));
     return { type: "zoom", ratio };
   }
   return { type: "distance", distanceM: state.distanceM + Math.sign(deltaYPixel) * CAMERA.zoomStep };
@@ -122,4 +133,15 @@ export function panEditorCamera(target: Vector3, keys: ReadonlySet<string>, yawR
 
 export function cameraZoomButtonEvent(state: CameraState, factor: number): CameraEvent {
   return state.view === "2d" ? { type: "map2d-scale", pxPerM: state.map2dScalePxPerM * factor } : { type: "zoom", ratio: state.zoomRatio / factor };
+}
+
+/** Radians of yaw per pixel of sideways two-finger scroll. */
+export const TRACKPAD_ROTATE_RAD_PER_PX = 0.006;
+
+/**
+ * How a wheel event drives the 3D camera. Two fingers sideways on a trackpad rotate it (mouse wheels never scroll
+ * sideways, so mice keep zooming); a pinch (the browser adds ctrlKey) and up/down scrolling zoom.
+ */
+export function wheelGesture(event: { deltaX: number; deltaY: number; ctrlKey: boolean }): "rotate" | "zoom" {
+  return !event.ctrlKey && Math.abs(event.deltaX) > Math.abs(event.deltaY) ? "rotate" : "zoom";
 }

@@ -56,6 +56,8 @@ export function createInstancedSceneryBatches(
         matrices.forEach((matrix, index) => { if (visible[index]) instances.setMatrixAt(count++, matrix); });
         instances.count = count;
         instances.instanceMatrix.needsUpdate = true;
+        // The visible subset is compacted to the front, so a cached bounding sphere would cull the wrong instances.
+        instances.boundingSphere = null;
       }
       batch.visible = visible.some(Boolean);
     });

@@ -10,7 +10,8 @@ export const TPP_ELEVATION_MIN_DEG = 8;
 export const TPP_ELEVATION_MAX_DEG = 68;
 export const FPP_PITCH_LIMIT_DEG = 75;
 export const FPP_INITIAL_PITCH_DEG = 6;
-export const LIVE_OFFICE_FOCUS_DISTANCE_M = 30;
+/** Entering an office (and Locate) frames the character from 15 m in 3D, the closest TPP zoom. */
+export const LIVE_OFFICE_FOCUS_DISTANCE_M = 15;
 const TPP_DEFAULT_RISE_M = 1.5;
 const TPP_DEFAULT_RUN_M = 5.2;
 export const DEFAULT_TPP_ELEVATION_RAD = Math.atan2(TPP_DEFAULT_RISE_M, TPP_DEFAULT_RUN_M);

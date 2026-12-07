@@ -1,18 +1,28 @@
+import { boxModelBoxes } from "../../assets/boxModels/boxModels";
+import { drawSeatFront } from "./boxModelSprite";
+import { drawMap2dPropGround } from "./map2dPropDrawing";
+import { isFlatGroundProp, isWalkOnPlatform, map2dHalfDepthM } from "./map2dPropLayering";
+import { actorSortDepth, DEEP_OBSTACLE_MIN_DEPTH_M, type DeepObstacle } from "./map2dActorDepth";
+/** Walk-on platforms draw after rugs (negative infinity) and before everything standing. */
+const PLATFORM_DEPTH = -1e9;
+/** Ground shadows draw after rugs and before platforms. */
+const GROUND_SHADOW_DEPTH = -2e9;
+import { doorRoom, roomOccupied } from "../doorOccupancy";
 import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
-import { shouldRenderDistanceCulledProp } from "../propDistanceCulling";
 import { drawMap2dProp } from "./map2dPropDrawing";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { map2dWallDrawItems, map2dWallLayoutIndex, type Map2dActorPoint } from "./map2dWallDrawing";
-import { map2dPropModelImages } from "./map2dPropModelImages";
 import { pruneMap2dPropLod } from "./map2dPropLod";
 import { map2dDoorProgress, pruneMap2dDoorAnimations } from "./map2dDoorAnimation";
 import { withMap2dPropWallClip } from "./map2dPropWallClip";
 import type { Map2dSceneActor } from "./map2dDynamicLayer";
-import { coveredZones, isInsideZone } from "../zoneVisibility";
+import { coveredZones, frostedZones, isInsideZone, MAP2D_ZONE_ROOFS_ENABLED } from "../zoneVisibility";
+import { drawMap2dFrostedZones } from "./map2dFrostedZones";
 
 const MODEL_SPRITE_HEIGHT_PROJECTION_RATIO = 0.62;
 const MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M = 60;
-const propDistanceVisibility = new Map<string, boolean>();
+/** Extra room (metres) around the screen before a prop counts as off screen; covers tall sprites rising above their footprint. */
+const MAP2D_OFFSCREEN_MARGIN_M = 6;
 const supportIndexByProps = new WeakMap<readonly RoomLayoutProp[], ReturnType<typeof createRoomPropSupportIndex>>();
 
 function cachedSupportIndex(props: readonly RoomLayoutProp[]): ReturnType<typeof createRoomPropSupportIndex> {
@@ -24,7 +34,7 @@ function cachedSupportIndex(props: readonly RoomLayoutProp[]): ReturnType<typeof
 }
 
 type DrawItem = { depth: number; elevation: number; order: number; draw(actors: readonly Map2dActorPoint[]): void };
-type Map2dZoneVisibility = { editing: boolean; editProps: boolean; currentPrivateZoneId?: string | null };
+type Map2dZoneVisibility = { editing: boolean; editProps: boolean; currentPrivateZoneId?: string | null; lockedZoneIds?: readonly string[] };
 
 /** Draw wall segments and props in world depth order so foreground walls occlude furniture. */
 export function drawMap2dSceneOverlay(
@@ -37,23 +47,17 @@ export function drawMap2dSceneOverlay(
   distanceFocus?: { x: number; z: number },
   zoneVisibility: Map2dZoneVisibility = { editing: false, editProps: false },
 ): boolean {
-  map2dPropModelImages.beginFrame();
   const currentPropIds = new Set(props.map(prop => prop.id));
   pruneMap2dPropLod(currentPropIds);
-  for (const id of propDistanceVisibility.keys()) if (!currentPropIds.has(id)) propDistanceVisibility.delete(id);
   const items: DrawItem[] = [];
   const actorPoints = actors.map(({ x, z, local }) => ({ x, z, local }));
+  const seated = new Map(actors.filter((actor) => actor.seatPropId).map((actor) => [actor.seatPropId!, actor]));
   const localActor = actorPoints.find(actor => actor.local);
   // Match the 3D renderer: normal play follows the local character, while
   // editor views use their camera focus supplied by the caller.
-  const renderFocus = distanceFocus ?? localActor ?? projection.center;
   const zones = layout?.zones ?? [];
-  const covered = coveredZones(zones, localActor, zoneVisibility.editing);
-  const privateRoom = zoneVisibility.editProps
-    ? zones.find(zone => zone.kind === "private" && isInsideZone(renderFocus, zone))
-    : !zoneVisibility.editing && zoneVisibility.currentPrivateZoneId
-      ? zones.find(zone => zone.id === zoneVisibility.currentPrivateZoneId && zone.kind === "private")
-      : undefined;
+  const covered = coveredZones(zones, localActor, zoneVisibility.editing, MAP2D_ZONE_ROOFS_ENABLED);
+  // Every room's props stay visible, in play and in the editors (Gather-style); no room is isolated.
   const doors = layout?.doors ?? [];
   pruneMap2dDoorAnimations(new Set(doors.map(door => door.id)));
   const doorProgress = new Map<string, number>();
@@ -64,11 +68,13 @@ export function drawMap2dSceneOverlay(
     if (!wall || door.kind === "opening") continue;
     const progress = map2dDoorProgress(door.id,
       wall.x + (wall.axis === "horizontal" ? door.offset : 0),
-      wall.z + (wall.axis === "vertical" ? door.offset : 0), actorPoints, nowMs);
+      wall.z + (wall.axis === "vertical" ? door.offset : 0), actorPoints, nowMs, roomOccupied(doorRoom(door.id, zones), actorPoints));
     doorProgress.set(door.id, progress.progress);
     doorAnimationActive ||= progress.animating;
   }
+  const deepObstacles: DeepObstacle[] = [];
   for (const wall of layout ? map2dWallDrawItems(layout) : []) {
+    if (wall.bounds && wall.bounds.near - wall.bounds.far > DEEP_OBSTACLE_MIN_DEPTH_M) deepObstacles.push(wall.bounds);
     items.push({ depth: wall.depth, elevation: 0, order: 0, draw: actors => wall.draw(ctx, projection, actors, doorProgress) });
   }
   const hasElevatedProps = props.some(prop => (prop.elevation ?? 0) > 0);
@@ -76,11 +82,12 @@ export function drawMap2dSceneOverlay(
     ? cachedSupportIndex(layout?.props ?? props)
     : null;
   for (const prop of props) {
-    if (covered.some(zone => isInsideZone(prop, zone)) || (privateRoom && !isInsideZone(prop, privateRoom))) continue;
-    const visibleByDistance = shouldRenderDistanceCulledProp(prop, renderFocus,
-      propDistanceVisibility.get(prop.id) ?? true);
-    propDistanceVisibility.set(prop.id, visibleByDistance);
-    if (!visibleByDistance) continue;
+    if (covered.some(zone => isInsideZone(prop, zone))) continue;
+    // The 2D map draws every prop on screen, however far from the player (no render distance); only
+    // props wholly off screen are skipped, which costs nothing to see.
+    const onScreen = worldToScreen(projection, prop);
+    const marginPx = (Math.max(prop.width, prop.depth) + MAP2D_OFFSCREEN_MARGIN_M) * projection.pxPerM;
+    if (onScreen.x < -marginPx || onScreen.x > projection.widthPx + marginPx || onScreen.y < -marginPx || onScreen.y > projection.heightPx + marginPx) continue;
     const widthPx = prop.width * projection.pxPerM;
     const depthPx = prop.depth * projection.pxPerM;
 
@@ -99,7 +106,27 @@ export function drawMap2dSceneOverlay(
     const support = (prop.elevation ?? 0) > 0
       ? supportIndex?.find(prop.asset, prop.x, prop.z, prop.rotation, prop.id) ?? null
       : null;
-    items.push({ depth: support?.prop.z ?? prop.z, elevation: prop.elevation ?? 0, order: 1,
+    // Rugs and floor tiles lie under everything standing on them, whatever their centre.
+    const flat = isFlatGroundProp(definition, prop.elevation);
+    const platform = isWalkOnPlatform(definition);
+    const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM;
+    if (!flat && !platform && !prop.elevation && halfDepthM * 2 > DEEP_OBSTACLE_MIN_DEPTH_M)
+      deepObstacles.push({ left: prop.x - halfWidthM, right: prop.x + halfWidthM, far: prop.z - halfDepthM, near: prop.z + halfDepthM });
+    // Standing props sort by their near (south) edge, as Gather y-sorts by an object's base, so a person
+    // standing just in front of a desk draws over it and one behind it is hidden by it.
+    const nearEdgeZ = (support ? support.prop.z + map2dHalfDepthM(support.prop) : prop.z + halfDepthPx / projection.pxPerM);
+    // A seat in use draws just behind the person on it; its front parts are drawn again just in front (F3).
+    const sitter = seated.get(prop.id);
+    const seatFront = sitter && boxModelBoxes(prop.asset);
+    if (sitter && seatFront) {
+      const anchor = { x: sitter.x - prop.x, z: sitter.z - prop.z, y: (sitter.elevation ?? 0) - (prop.elevation ?? 0) };
+      const ground = worldToScreen(projection, prop);
+      items.push({ depth: sitter.z, elevation: (sitter.elevation ?? 0) + 1e-3, order: 3,
+        draw: () => drawSeatFront(ctx, prop.asset, seatFront, prop.rotation, anchor, ground.x, ground.y - (prop.elevation ?? 0) * projection.pxPerM, projection.pxPerM) });
+    }
+    // Shadows and light pools of standing props lie on the ground layer, under every person (G3).
+    if (!flat && !(prop.elevation ?? 0)) items.push({ depth: GROUND_SHADOW_DEPTH, elevation: 0, order: 0, draw: () => drawMap2dPropGround(ctx, projection, prop) });
+    items.push({ depth: flat ? Number.NEGATIVE_INFINITY : platform ? PLATFORM_DEPTH : sitter ? sitter.z - 1e-3 : nearEdgeZ, elevation: prop.elevation ?? 0, order: 1,
       draw: () => withMap2dPropWallClip(ctx, projection, prop,
         definition?.wallMounted ? null : layout,
         () => drawMap2dProp(ctx, projection, prop)) });
@@ -108,9 +135,10 @@ export function drawMap2dSceneOverlay(
     const dx = actor.x - projection.center.x;
     const dz = actor.z - projection.center.z;
     if (dx * dx + dz * dz > MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M * MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M) continue;
-    items.push({ depth: actor.z, elevation: actor.elevation ?? 0, order: 2, draw: () => actor.draw(ctx, projection) });
+    items.push({ depth: actor.seatPropId ? actor.z : actorSortDepth(actor, deepObstacles), elevation: actor.elevation ?? 0, order: 2, draw: () => actor.draw(ctx, projection) });
   }
   items.sort((a, b) => a.depth - b.depth || a.elevation - b.elevation || a.order - b.order);
   for (const item of items) item.draw(actorPoints);
+  drawMap2dFrostedZones(ctx, projection, frostedZones(zones, localActor, zoneVisibility.lockedZoneIds ?? [], zoneVisibility.editing));
   return doorAnimationActive;
 }

@@ -6,16 +6,16 @@ const HALF_TURN_RAD = Math.PI;
 const QUARTER_TURN_RAD = Math.PI / 2;
 const SERVING_LINE_INSET_M = 1.2;
 const CORNER_INSET_M = 2.5;
-const TABLE_ASSET = "table";
-const CHAIR_ASSET = "kit:chair";
+const TABLE_ASSET = "vx-meeting-table-eight-oak";
+const CHAIR_ASSET = "vx-chair-compact-wood-oak";
 const TABLE_SEAT_X_M = [-0.8, 0.8];
 const TABLE_SEAT_Z_M = [-1.8, 1.8];
 const SERVICE_ASSET = {
-  cabinet: "kit:kitchencabinet",
-  fridge: "kit:kitchenfridge",
-  coffee: "kit:kitchencoffeemachine",
-  cooler: "external-pixel-modern-office-pixel-modern-office-water-cooler-33f143d4",
-  snacks: "external-pixel-modern-office-pixel-modern-office-snack-shelf-aee54379",
+  cabinet: "vx-kitchen-counter-cabinet-birch",
+  fridge: "vx-slim-fridge-white",
+  coffee: "vx-kitchen-counter-coffee-birch",
+  cooler: "vx-fridge-mini-mint",
+  snacks: "vx-shelving-plants-birch",
 } as const;
 
 function diningGroup(key: string, xM: number, zM: number): StarterPlacement[] {
@@ -66,10 +66,10 @@ export function campusLoungePlacements(zone: RoomLayoutZone): StarterPlacement[]
     const groupX = side * 7;
     placements.push(
       { key: `lounge-rug-${side}`, asset: DECOR_ASSETS.rug, xM: groupX, zM: -6 },
-      { key: `lounge-table-${side}`, asset: "kit:tablecoffee", xM: groupX, zM: -6 },
-      { key: `lounge-sofa-north-${side}`, asset: "kit:loungesofa", xM: groupX, zM: -9, rotationRad: HALF_TURN_RAD },
-      { key: `lounge-sofa-south-${side}`, asset: "kit:loungesofa", xM: groupX, zM: -3 },
-      { key: `lounge-armchair-${side}`, asset: "external-pixel-modern-office-pixel-modern-office-armchair-86e0acaa", xM: side * 12, zM: 3, rotationRad: side < 0 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD },
+      { key: `lounge-table-${side}`, asset: "vx-coffee-table-rect-oak", xM: groupX, zM: -6 },
+      { key: `lounge-sofa-north-${side}`, asset: "vx-sofa-two-teal", xM: groupX, zM: -9, rotationRad: HALF_TURN_RAD },
+      { key: `lounge-sofa-south-${side}`, asset: "vx-sofa-two-teal", xM: groupX, zM: -3 },
+      { key: `lounge-armchair-${side}`, asset: "vx-armchair-club-navy", xM: side * 12, zM: 3, rotationRad: side < 0 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD },
       { key: `lounge-lamp-${side}`, asset: DECOR_ASSETS.lamp, xM: side * 12, zM: -6 },
       { key: `lounge-plant-${side}`, asset: DECOR_ASSETS.largePlant, xM: side * (zone.width / 2 - CORNER_INSET_M + 1), zM: zone.depth / 2 - CORNER_INSET_M },
       { key: `lounge-corner-plant-${side}`, asset: DECOR_ASSETS.plant, xM: side * (zone.width / 2 - CORNER_INSET_M + 1), zM: -zone.depth / 2 + CORNER_INSET_M },
@@ -77,7 +77,7 @@ export function campusLoungePlacements(zone: RoomLayoutZone): StarterPlacement[]
     for (const [index, z] of [-8, 0, 8].entries()) placements.push(wallItem(`lounge-picture-${side}-${index}`, DECOR_ASSETS.picture, zone, side < 0 ? "west" : "east", z));
   }
   for (const [index, xM] of spread(8, 2).entries()) {
-    placements.push({ key: `lounge-bookcase-${index}`, asset: "kit:bookcaseclosedwide", xM, zM: -zone.depth / 2 + 0.9, rotationRad: HALF_TURN_RAD });
+    placements.push({ key: `lounge-bookcase-${index}`, asset: "vx-shelving-boxes-oak", xM, zM: -zone.depth / 2 + 0.9, rotationRad: HALF_TURN_RAD });
   }
   return placements;
 }

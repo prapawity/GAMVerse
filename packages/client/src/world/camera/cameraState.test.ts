@@ -140,7 +140,7 @@ test("explicit 2D survives arrival, ignores FPP toggle and 3D toggle resets over
   assert.equal(cameraReducer(cameraReducer(map, { type: "room-change", campus: false, alignBehind: false }), { type: "avatar-ready" }).mode, "map2d");
   const free = cameraReducer(map, { type: "manual-drag" });
   assert.equal(cameraReducer(free, { type: "walk-input" }).following, true);
-  assert.equal(cameraReducer(map, { type: "edit", active: true }).mode, "free");
+  assert.equal(cameraReducer(map, { type: "edit", active: true }).mode, "map2d", "editing from the 2D map stays in 2D");
   const fpp = cameraReducer(readyState(), { type: "toggle-fpp" });
   assert.equal(cameraReducer(fpp, { type: "toggle-2d" }).mode, "map2d");
   const zoomed = cameraReducer(map, { type: "zoom", ratio: CAMPUS_MAX_ZOOM_RATIO });
@@ -179,4 +179,18 @@ test("V preserves explicit 2D and can enter FPP from zoomed 3D", () => {
   assert.equal(cameraReducer(map, { type: "toggle-fpp" }), map);
   const overview = cameraReducer(ready, { type: "zoom", ratio: CAMPUS_MAX_ZOOM_RATIO });
   assert.equal(cameraReducer(overview, { type: "toggle-fpp" }).mode, "fpp");
+});
+
+test("opening an editor keeps the current view", () => {
+  const ready = cameraReducer(createCameraState(true), { type: "avatar-ready" });
+  const in2d = cameraReducer(ready, { type: "set-view", view: "2d" });
+  assert.equal(cameraReducer(in2d, { type: "edit", active: true }).mode, "map2d");
+  assert.equal(cameraReducer(ready, { type: "edit", active: true }).mode, "free");
+});
+
+test("entering an office frames the character in 3D from 15 m", () => {
+  const entered = cameraReducer(createCameraState(true), { type: "avatar-ready" });
+  assert.equal(entered.view, "3d");
+  assert.equal(entered.mode, "tpp");
+  assert.equal(entered.distanceM, 15);
 });

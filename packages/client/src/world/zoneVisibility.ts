@@ -8,8 +8,20 @@ export function isInsideZone(position: ZonePosition, zone: RoomLayoutZone): bool
   return Math.abs(position.x - zone.x) <= zone.width / 2 && Math.abs(position.z - zone.z) <= zone.depth / 2;
 }
 
-export function coveredZones(zones: readonly RoomLayoutZone[], local: ZonePosition | undefined, editing = false): RoomLayoutZone[] {
-  return editing ? [] : zones.filter(zone => !local || !isInsideZone(local, zone));
+/** 3D: every room you are not standing in has a roof that hides its props and people.
+ * The 2D map has no roofs (it shows every interior) and passes `MAP2D_ZONE_ROOFS_ENABLED`. */
+export const ZONE_ROOFS_ENABLED = true;
+export const MAP2D_ZONE_ROOFS_ENABLED = false;
+
+export function coveredZones(zones: readonly RoomLayoutZone[], local: ZonePosition | undefined, editing = false, roofsEnabled = ZONE_ROOFS_ENABLED): RoomLayoutZone[] {
+  if (!roofsEnabled || editing) return [];
+  return zones.filter(zone => !local || !isInsideZone(local, zone));
+}
+
+/** Locked rooms you are not in are shown through frosted glass: their props and people blur, names hide. */
+export function frostedZones(zones: readonly RoomLayoutZone[], local: ZonePosition | undefined, lockedZoneIds: readonly string[], editing = false): RoomLayoutZone[] {
+  if (editing || lockedZoneIds.length === 0) return [];
+  return zones.filter(zone => lockedZoneIds.includes(zone.id) && !(local && isInsideZone(local, zone)));
 }
 
 export function isCoveredPosition(position: ZonePosition, zones: readonly RoomLayoutZone[]): boolean {

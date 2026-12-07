@@ -44,7 +44,7 @@
   --office-accent: var(--workspace-accent);
   color: var(--workspace-ink);
 }
-:root .office-experience :is(.office-rail, .office-header, .office-sidebar, .character-drawer,
+:root .office-experience:is(.office-rail, .office-header, .office-sidebar, .character-drawer,
   .bottom-dock, .user-status-menu, .reaction-picker-popover) {
   background: var(--workspace-chrome-surface);
   color: var(--workspace-ink);
@@ -53,7 +53,7 @@
   -webkit-backdrop-filter: var(--workspace-chrome-filter);
   backdrop-filter: var(--workspace-chrome-filter);
 }
-:root .office-experience :is(.office-rail, .office-header, .office-sidebar, .character-drawer) {
+:root .office-experience:is(.office-rail, .office-header, .office-sidebar, .character-drawer) {
   background-clip: padding-box;
   box-shadow: var(--workspace-chrome-shadow), inset 0 1px 0 color-mix(in srgb, var(--workspace-surface) 62%, transparent);
 }
@@ -82,7 +82,7 @@
   -webkit-backdrop-filter: blur(14px) saturate(135%);
   backdrop-filter: blur(14px) saturate(135%);
 }
-:root .office-experience :is(.camera-view-control, .edit-map-control, .modify-props-control, .world-control-trigger) {
+:root .office-experience:is(.camera-view-control, .edit-map-control, .modify-props-control, .world-control-trigger) {
   background: linear-gradient(145deg, color-mix(in srgb, var(--workspace-surface) 60%, transparent), color-mix(in srgb, var(--workspace-subtle) 60%, transparent));
 }
 :root .office-experience .office-space-card { background: transparent; color: var(--workspace-ink); }
@@ -140,8 +140,8 @@
 :root .office-experience .nickname-settings > small:not(.nickname-saved):not(.auth-error),
 :root .office-experience .sound-device-note { color: var(--workspace-muted); }
 :root .office-experience .settings-menu-row:focus-visible,
-:root .office-experience .profile-dialog :focus-visible,
-:root .office-experience .manager-dialog :focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
+:root .office-experience .profile-dialog:focus-visible,
+:root .office-experience .manager-dialog:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
 :root .office-experience .office-main-menu-trigger { width: 100%; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 :root .office-experience .office-main-menu-trigger:hover { background: var(--workspace-hover); }
 .workspace-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--workspace-edge); border-radius: 16px; background: var(--workspace-surface); color: var(--workspace-ink); box-shadow: 0 18px 70px #0005; color-scheme: light; }
@@ -159,8 +159,8 @@
 .meeting-reservations-submit { min-height: 40px; justify-self: start; border: 1px solid var(--workspace-action); border-radius: 9px; padding: 0 16px; background: var(--workspace-action); color: var(--workspace-on-action); font: inherit; font-weight: 700; cursor: pointer; }
 .meeting-reservations-submit:disabled { opacity: .55; cursor: not-allowed; }
 .meeting-reservations-form > p, .meeting-reservations-list > p { margin: 0; color: var(--workspace-muted); font-size: 12px; }
-.meeting-reservations-form > .meeting-reservations-unavailable { color: #a33d50; }
-.meeting-reservations-error { border: 1px solid color-mix(in srgb, #c54f62 30%, var(--workspace-edge)); border-radius: 9px; padding: 9px 11px; background: color-mix(in srgb, #c54f62 8%, var(--workspace-surface)); color: #a33d50; font-size: 12px; }
+.meeting-reservations-form > .meeting-reservations-unavailable { color: var(--color-error-text); }
+.meeting-reservations-error { border: 1px solid color-mix(in srgb, var(--color-danger) 30%, var(--workspace-edge)); border-radius: 9px; padding: 9px 11px; background: color-mix(in srgb, var(--color-danger) 8%, var(--workspace-surface)); color: var(--color-error-text); font-size: 12px; }
 .meeting-reservations-list { margin-top: 18px; }
 .meeting-reservations-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .meeting-reservations-list-heading h3 { margin: 0; color: var(--workspace-ink); font-size: 15px; }
@@ -229,7 +229,7 @@
 .office-switcher-list button span { overflow-wrap: anywhere; }
 .office-switcher-list button small { flex-shrink: 0; color: var(--workspace-muted); }
 .office-switcher-list button[aria-current] { background: var(--workspace-selected); border-color: var(--workspace-accent); }
-.workspace-dialog :focus-visible,
+.workspace-dialog:focus-visible,
 .office-main-menu-trigger:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
 .office-theme-settings h3 { margin: 5px 0 6px; color: var(--workspace-ink); font-size: 18px; }
 .office-theme-choices { display: grid; gap: 8px; margin-top: 14px; }
@@ -256,7 +256,7 @@
   .workspace-dialog.settings-dialog .settings-section-content { box-sizing: border-box; width: 100%; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root .office-experience :is(.office-rail, .office-header, .office-sidebar, .character-drawer,
+  :root .office-experience:is(.office-rail, .office-header, .office-sidebar, .character-drawer,
     .bottom-dock, .user-status-menu, .reaction-picker-popover) {
     background: var(--workspace-chrome-solid);
     -webkit-backdrop-filter: none;
@@ -264,7 +264,7 @@
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root .office-experience :is(.office-rail, .office-header, .office-sidebar, .character-drawer,
+  :root .office-experience:is(.office-rail, .office-header, .office-sidebar, .character-drawer,
     .bottom-dock, .user-status-menu, .reaction-picker-popover) {
     background: var(--workspace-chrome-solid);
     -webkit-backdrop-filter: none;

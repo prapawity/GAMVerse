@@ -43,3 +43,9 @@ test("wheel scroll up zooms in, scroll down zooms out, and result is clamped", (
   assert.ok(map2dWheelScale(START_PX_PER_M, WHEEL_PX) < START_PX_PER_M);
   assert.equal(map2dWheelScale(MAP2D_MAX_SCALE_PX_PER_M, -WHEEL_PX), MAP2D_MAX_SCALE_PX_PER_M);
 });
+test("a pinch follows the fingers: ctrl+wheel deltaY of -100·ln(2) doubles the scale", () => {
+  const START = 20;
+  const doubled = map2dWheelScale(START, -100 * Math.log(2), true);
+  assert.ok(Math.abs(doubled - START * 2) < 1e-9);
+  assert.ok(map2dWheelScale(START, -100 * Math.log(2)) < doubled);
+});

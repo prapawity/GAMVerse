@@ -7,7 +7,7 @@ test("static content cache ignores prop edits and camera zoom", () => {
     props: [
       {
         id: "p",
-        asset: "desk" as const,
+        asset: "vx-desk-computer-oak" as const,
         x: 0,
         z: 0,
         width: 1,

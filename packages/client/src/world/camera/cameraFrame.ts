@@ -30,6 +30,9 @@ type CameraFrameInput = {
   pitch: number;
   campusFitDistanceM: number;
 };
+/** The editors open looking north (the 2D map's orientation); the user can still orbit afterwards. */
+export const EDITOR_NORTH_YAW_RAD = Math.PI;
+
 export type CameraFrame = { pose: CameraPose; focus: Vector3; mode: CameraState["mode"]; near: number; far: number };
 
 export function computeCameraFrame(input: CameraFrameInput): CameraFrame {

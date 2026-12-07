@@ -28,7 +28,7 @@ export async function runPropsEditorsLoad(options) {
   const first = await request(0, "GET", "/props");
   if (first.status !== 200 || !Array.isArray(first.body?.props)) throw new Error(`Could not read office props (status ${first.status}).`);
   const baselineCount = first.body.props.length;
-  const template = first.body.props.find((prop) => !(prop.elevation > 0) && String(prop.asset).startsWith("kit:") && !String(prop.asset).includes("mirror") && Math.abs(prop.x) < 50 && Math.abs(prop.z) < 50);
+  const template = first.body.props.find((prop) => !(prop.elevation > 0) && String(prop.asset).startsWith("vx-") && !String(prop.asset).includes("mirror") && Math.abs(prop.x) < 50 && Math.abs(prop.z) < 50);
   if (!template) throw new Error("No suitable template prop found to copy.");
   const baseProp = (id, dx, dz, rotation = 0) => ({ ...template, id, x: Math.round((template.x + dx) * 100) / 100, z: Math.round((template.z + dz) * 100) / 100, rotation });
   const jitter = () => Math.round((random() * 8 - 4) * 100) / 100;

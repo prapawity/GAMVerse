@@ -3,21 +3,21 @@ import test from "node:test";
 import { map2dPropDetailVisible, map2dPropKind } from "./map2dPropVisual";
 
 test("actual desk, seat and storage assets get their furniture silhouette", () => {
-  assert.equal(map2dPropKind("desk"), "table");
-  assert.equal(map2dPropKind("kit:chairdesk"), "chair");
-  assert.equal(map2dPropKind("quaternius-sushi-sofa"), "sofa");
-  assert.equal(map2dPropKind("kit:benchcushion"), "bench");
-  assert.equal(map2dPropKind("kit:bookcaseopen"), "bookcase");
-  assert.equal(map2dPropKind("kit:bookcasecloseddoors"), "storage");
+  assert.equal(map2dPropKind("vx-desk-computer-oak"), "table");
+  assert.equal(map2dPropKind("vx-chair-compact-fabric-navy"), "chair");
+  assert.equal(map2dPropKind("vx-sofa-two-teal"), "sofa");
+  assert.equal(map2dPropKind("vx-bench-slat-oak"), "bench");
+  assert.equal(map2dPropKind("vx-shelving-books-oak"), "bookcase");
+  assert.equal(map2dPropKind("vx-shelving-boxes-oak"), "storage");
 });
 test("monitor and foliage use actual object name, not pack name", () => {
-  assert.equal(map2dPropKind("computerScreen"), "monitor");
-  assert.equal(map2dPropKind("pottedPlant"), "plant");
-  assert.equal(map2dPropKind("nature-riclmbr-low-poly-trees-palm-tree"), "tree");
-  assert.equal(map2dPropKind("nature-riclmbr-low-poly-trees-stump"), "fallback");
+  assert.equal(map2dPropKind("vx-gadget-laptop-graphite"), "monitor");
+  assert.equal(map2dPropKind("vx-potted-ficus-white"), "plant");
+  assert.equal(map2dPropKind("vx-tree-palm-green"), "tree");
+  assert.equal(map2dPropKind("vx-tree-bush-green"), "fallback");
 });
 test("unsupported compound geometry and unrelated names retain catalog previews", () => {
-  for (const asset of ["kit:deskcorner", "kit:loungesofacorner", "kit:lamproundtable", "kit:tablecloth", "kit:computermouse", "unknown-chairlift"])
+  for (const asset of ["vx-desk-dual-oak", "vx-sofa-three-teal", "vx-lamp-table-white", "vx-dining-table-four-oak", "vx-gadget-phone-dock-steel", "unknown-chairlift"])
     assert.equal(map2dPropKind(asset), "fallback", asset);
 });
 test("fine furniture detail requires readable width and depth", () => {

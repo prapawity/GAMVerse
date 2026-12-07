@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PET_SPRITE_ATLAS_HEIGHT_PX, PET_SPRITE_ATLAS_WIDTH_PX } from "./petSpriteGeometry";
-import { QUATERNIUS_PETS } from "../../assets/characterAssets";
 import { PetSpriteAtlases } from "./petSpriteAtlases";
 import { drawPetFallbackAtlas, petThumbnailSource } from "./petSpriteFallback";
 
@@ -70,21 +69,8 @@ test("a failed active fallback does not retry on every map redraw", async () => 
   atlases.dispose();
 });
 
-test("existing thumbnail sources crop GobKit atlas cells, named Quaternius faces and Kenney previews", () => {
-  const gobkit = petThumbnailSource("gobkit-pet-animal-corgi", 1024, 792);
-  assert.equal(gobkit.url, "/assets/external/pets/gobkit/gobkit-pet-thumbnails.png");
-  assert.deepEqual(gobkit.source, { x: 256, y: 88, width: 128, height: 88 });
-  const kenney = petThumbnailSource("animal-cat", 256, 256);
-  assert.equal(kenney.url, "/assets/kenney/cube-pets/Previews/animal-cat.png");
-  assert.deepEqual(kenney.source, { x: 0, y: 0, width: 256, height: 256 });
-  const quaterniusIds = Object.keys(QUATERNIUS_PETS);
-  const quaterniusSources = quaterniusIds.map(id => petThumbnailSource(id, 1920, 1080));
-  assert.equal(new Set(quaterniusSources.map(({ source }) => `${source.x}:${source.y}`)).size, quaterniusIds.length);
-  assert.equal(quaterniusSources.length, 21);
-  assert.ok(quaterniusSources.every(({ source }) => source.width > 0 && source.height > 0
-    && source.x >= 0 && source.y >= 0 && source.x + source.width <= 1920 && source.y + source.height <= 1080));
-  assert.deepEqual(quaterniusSources[0]?.source, { x: 980, y: 600, width: 260, height: 240 });
-  assert.deepEqual(quaterniusSources[20]?.source, { x: 75, y: 85, width: 220, height: 210 });
+test("the pet fallback uses the whole voxel card as its source", () => {
+  assert.deepEqual(petThumbnailSource("animal-cat", 96, 96).source, { x: 0, y: 0, width: 96, height: 96 });
 });
 
 test("the 2D fallback bakes a full directional atlas with animated walk poses", () => {

@@ -1,7 +1,8 @@
+import { NIGHT } from "./map2dPalette";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { type RoomLayout } from "@gammyverse/shared";
-import { drawMap2dWalls } from "./map2dWallDrawing";
+import { drawMap2dWalls, WALL_TOP_COLOR } from "./map2dWallDrawing";
 
 // Walls are drawn as 2.5D faces raised by height * ratio (a2b30fcf); the ground shadow stays on the footprint.
 const WALL_HEIGHT_PROJECTION_RATIO = 0.62;
@@ -23,15 +24,16 @@ test("vertical doorway stays clear of solid wall fills and shadows at play and m
     const raisedPx = WALL_HEIGHT_M * pxPerM * WALL_HEIGHT_PROJECTION_RATIO;
     const groundOpening = { top: 100 - pxPerM, bottom: 100 + pxPerM };
     assert.ok(fills.length > 0, "solid spans are rendered");
-    assert.ok(fills.some((fill) => fill.color === "#63bbd0"), "wall uses its saved room color");
+    assert.ok(fills.some((fill) => fill.color === WALL_TOP_COLOR), "wall top uses the shared ship-trim colour");
     // Door jambs and their shadows are DOOR_FRAME_WIDTH_M thick and sit on the opening edge by design; only wall spans must stay clear.
     const isDoorJamb = (fill: { top: number; bottom: number }) => fill.bottom - fill.top <= DOOR_FRAME_WIDTH_M * pxPerM + 0.01;
     for (const fill of fills.filter(item => !isDoorJamb(item))) {
-      const raised = fill.color === "#63bbd0";
+      // Wall tops and the post caps on them are raised by the wall height; everything else lies on the ground.
+      const raised = fill.color === WALL_TOP_COLOR || fill.color === NIGHT.post || fill.color === NIGHT.cyan;
       const opening = raised ? { top: groundOpening.top - raisedPx, bottom: groundOpening.bottom - raisedPx } : groundOpening;
       assert.ok(fill.bottom <= opening.top || fill.top >= opening.bottom,
-        `${raised ? "wall face" : "shadow"} fill at ${pxPerM}px/m intrudes into doorway`);
+        `${raised ? "wall face" : "shadow"} fill at ${pxPerM}px/m intrudes into doorway ${JSON.stringify(fill)} ${JSON.stringify(opening)}`);
     }
-    assert.ok(fills.some((fill) => fill.color !== "#63bbd0"), "ground shadow fills are checked too");
+    assert.ok(fills.some((fill) => fill.color !== WALL_TOP_COLOR), "ground shadow fills are checked too");
   }
 });

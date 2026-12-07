@@ -1,12 +1,20 @@
 import { StaticSceneGroup } from "./staticSceneGroup";
-import { renderQualitySettings } from "./renderQuality";
+import { renderQualitySettings, SHADOW_REFRESH_INTERVAL_MS } from "./renderQuality";
 import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
-import { isRoomPropBed, zoneAtWithExitMargin } from "@gammyverse/shared";
+import { defaultWallFinish, isRoomPropBed, snapPropCenterToGrid, zoneAtWithExitMargin } from "@gammyverse/shared";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
-import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, TEMPLATE_PRIVATE_WALL_ASSETS, templatePrivateWallAsset, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
+import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
+import { roomWallHasWindow } from "./roomWindows";
+import { mergeWallGroups } from "./wallMerge";
+import { placementFeedback } from "./placementFeedback";
+import { createDoorLeafMesh } from "./doorLeafMesh";
+import { createZoneOutlineBatch, type ZoneOutline } from "./zoneOutlineBatch";
+import { sceneDrawBreakdown } from "./sceneDrawBreakdown";
+import { BoxModelInstances } from "./props/boxModelInstances";
+import { doorRoom, doorShouldOpen, roomOccupied } from "./doorOccupancy";
 import { createRenderActivityController } from "./renderActivity/renderActivityController";
 import { shouldSkipFrame } from "./renderActivity/renderActivityPolicy";
 import { updateFootstepSound, updateVehicleEngineSound } from "../audio/movementSounds";
@@ -16,7 +24,6 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { loadCharacterAsset, petModelUrl, type LoadedCharacterAsset } from "../assets/characterAssets";
 import { loadGltfAsset, loadRoomPropAsset } from "../assets/loaders";
 import { roomPropAssetPaths } from "../assets/roomPropPaths";
-import { vehicleModelUrl } from "../assets/vehicleAssets";
 import { VEHICLE_MODEL_LENGTH_M } from "@gammyverse/shared";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
 import { createOfficePropGeometry } from "./officePropGeometry";
@@ -37,11 +44,19 @@ import { createDomeSmoothers, type DomeEntry } from "./proximityGroupShape";
 import { ProximityDomeTopologyCache } from "./proximityDomeTopologyCache";
 import { writeProximityDomePoints } from "./proximityDomePoints";
 import { fitWallAssetModel } from "./wallAssetTransform";
+import { createWallFinishSegment } from "./wallFinishMesh";
+import { createHullRim } from "./hullRim";
+import { createShipHull } from "./shipHull";
+import { createShipDomes } from "./shipDomes";
+import { SHIP_PALETTE } from "./shipPalette";
+import { spaceBackgroundTexture } from "./spaceBackdrop";
+import { boxModelFor, createBoxModelObject, setVoxelAnimationTime } from "../assets/boxModels/boxModels";
+import { createFloorFinishMaterial } from "./floorFinishMaterial";
 import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFit";
 import { cameraReducer, createCameraState, isBehindCharacterLocked, type CameraEvent } from "./camera/cameraState";
 import { isLockedBackwardHeld } from "./camera/lockedMovement";
-import { computeCameraFrame, applyCameraProjection, campusOverviewDistance } from "./camera/cameraFrame";
-import { rotateFirstPersonAim, panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, findClosestScreenTarget, cameraWheelEvent, panEditorCamera, hasCameraMovement, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./camera/cameraInput";
+import { computeCameraFrame, applyCameraProjection, campusOverviewDistance, EDITOR_NORTH_YAW_RAD } from "./camera/cameraFrame";
+import { rotateFirstPersonAim, panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, findClosestScreenTarget, cameraWheelEvent, zoomAnchorTarget, wheelGesture, TRACKPAD_ROTATE_RAD_PER_PX, panEditorCamera, hasCameraMovement, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./camera/cameraInput";
 import { CameraOcclusion } from "./camera/cameraOcclusion";
 import { smoothCameraPose, type CameraPose } from "./camera/cameraPose";
 import { CAMERA_MOVEMENT_KEY_CODES, CAMERA_FAR_MIN_M, CAMERA_NEAR_MAX_M, CAMERA_PAN_DRAG_SENSITIVITY, CAMPUS_3D_DISTANCE_LIMIT_RATIO, CAMPUS_BOUNDARY_WALL_HEIGHT_M, FOLLOW_FACING_RESPONSE_PER_SECOND, FPP_INITIAL_PITCH_DEG, FPP_POINTER_SENSITIVITY_RAD_PER_PIXEL, LOOK_TARGET_HEIGHT_M, TPP_FOV_DEG } from "./camera/constants";
@@ -51,7 +66,8 @@ import { makeUserStatusBadge } from "./playerStatusBadge";
 import { useMap2dPresentation } from "./map2d/useMap2dPresentation";
 import type { Map2dTravelFeedback } from "./map2d/map2dTravelFeedback";
 import { WorldSocialOverlay } from "./WorldSocialOverlay";
-import { Map2dRenderer, readMap2dPreference, persistMap2dPreference } from "./map2d/Map2dRenderer";
+import { boxModelThumbnailUrl } from "./map2d/boxModelThumbnail";
+import { Map2dRenderer, persistMap2dPreference } from "./map2d/Map2dRenderer";
 import { mountMap2dWithoutWebgl } from "./map2d/map2dNoWebgl";
 import { rememberWebglFailure, retryWebglAfterReload, webglFailedInThisTab } from "./webglFailureSession";
 import { smoothAvatarPose, avatarPoseBlend } from "./map2d/avatarPoseSmoother";
@@ -63,12 +79,15 @@ import { campusOverviewMapScalePxPerM } from "./map2d/map2dProjection";
 import { clientRuntimeMetrics } from "./clientRuntimeMetrics";
 import { CAMPUS_GRASS_COLOR, CAMPUS_STONE_COLOR, civicRoomFloorColor, ZONE_COLOR_OPACITY } from "./zoneFloorColor";
 import { PropModelVisibility, propVisibilityFocus } from "./propModelVisibility";
-import { coveredZones, isCoveredPosition, isInsideZone } from "./zoneVisibility";
+import { PropMarquee, propsInScreenBox } from "./propMarquee";
+import { pickMap2dProp } from "./map2d/map2dPropEditing";
+import { coveredZones, frostedZones, isCoveredPosition, isInsideZone } from "./zoneVisibility";
 import { ZoneRoofs } from "./zoneRoofs";
-import { makeCivicParkGround, makeEastFootballFieldVisual, makeWestPublicParkVisual } from "./civicParkSurface";
+import { createShipCivicLots } from "./shipCivicLots";
 import { RoadsideSceneryVisibility } from "./roadsideScenery";
 import { diffProps, isIncrementalProp, sceneStructureLayout, sceneStructureSignature } from "./props/incrementalProps";
 import { createInstancedSceneryBatches, isInstancedScenery } from "./instancedScenery";
+import { changedSceneryGroups, planScenery } from "./props/sceneryPlan";
 
 type CharacterModelId = KenneyCharacterId | `custom-${string}`;
 type PlayerStatus = UserStatus;
@@ -79,7 +98,7 @@ type BlasterShotEvent = { shooterSessionId: string; start: BlasterVector; end: B
 
 const ROOM_LABEL_RADIUS_BLOCKS = 50;
 const MAP_GESTURE_THRESHOLD_PX = 10;
-const ROAD_SURFACE_COLOR = "#45484a";
+const ROAD_SURFACE_COLOR = SHIP_PALETTE.corridor;
 const ROAD_JOIN_OVERLAP_M = 0.08;
 const CHARACTER_NAME_TAG_HEIGHT_M = 1.85;
 const CHARACTER_NAME_TAG_CLEARANCE_M = 0.3;
@@ -147,8 +166,11 @@ interface Props {
   onMoveProp?: (id: string, position: { x: number; z: number; elevation?: number }) => void;
   onRotateProp?: (id: string) => void;
   onDeleteProp?: (id: string) => void;
-  onSelectMapItem?: (id: string | null) => void;
+  onSelectMapItem?: (id: string | null, options?: { additive?: boolean }) => void;
+  onSelectMapItems?: (ids: readonly string[], options?: { additive?: boolean }) => void;
   selectedMapItemId?: string | null;
+  /** Props picked in addition to the primary one (Shift-click), highlighted too. */
+  selectedMapItemIds?: readonly string[];
   onDrawPrivateZone?: (first: { x: number; z: number }, second: { x: number; z: number }) => void;
   zoneDrawing?: boolean;
   onZoneAreaDrawn?: (area: { x: number; z: number; width: number; depth: number }) => void;
@@ -573,7 +595,12 @@ function makeAvatar(color: number) {
   return { group, proceduralRig, body: torso, head, bodyPivot, leftLeg, rightLeg, leftArm, rightArm };
 }
 
+/** Scenery is never drawn as camera-facing sprites any more; every prop has a box model. */
+const NO_SCENERY_SPRITE = (_asset: string): { file: string } | undefined => undefined;
+
 function loadObjModel(name: string, onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) {
+  const boxModel = boxModelFor(name);
+  if (boxModel) { onLoad(createBoxModelObject(boxModel)); return; }
   const catalog = ROOM_PROP_CATALOG.find((item) => item.asset === name);
   if (catalog?.geometry) {
     const model = createOfficePropGeometry(catalog.geometry);
@@ -585,6 +612,8 @@ function loadObjModel(name: string, onLoad: (object: THREE.Group) => void, onErr
 
 /** Match the rendered size used by an occupied vehicle (2.2 m longest side). */
 function fitVehicleToDriveScale(object: THREE.Object3D) {
+  // Generated vehicles are already at real size; a sprite's bounds would also change with the camera angle.
+  if (object.userData.realScale) return;
   const bounds = new THREE.Box3().setFromObject(object);
   const size = bounds.getSize(new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
@@ -697,8 +726,8 @@ function makeRoadSurfaceTexture(roadways: NonNullable<RoomLayout["roadways"]>, m
       for (const [start, end] of ranges) {
         for (const side of [-1, 1]) {
           const offset = side * (width / 2 - 0.28);
-          if (horizontal) drawRect(road.x + (start + end) / 2, road.z + offset, end - start, paintWidth, "#e9eeee");
-          else drawRect(road.x + offset, road.z + (start + end) / 2, paintWidth, end - start, "#e9eeee");
+          if (horizontal) drawRect(road.x + (start + end) / 2, road.z + offset, end - start, paintWidth, SHIP_PALETTE.corridorEdge);
+          else drawRect(road.x + offset, road.z + (start + end) / 2, paintWidth, end - start, SHIP_PALETTE.corridorEdge);
         }
         const dashLength = major ? 2.8 : 1.5;
         const dashGap = major ? 2.4 : 2.5;
@@ -707,7 +736,7 @@ function makeRoadSurfaceTexture(roadways: NonNullable<RoomLayout["roadways"]>, m
         for (let along = firstDash; along < end - 0.5; along += dashLength + dashGap) {
           const segment = Math.min(dashLength, end - 0.5 - along);
           if (segment <= 0) continue;
-          const color = major ? "#f5c842" : "#e9eeee";
+          const color = major ? SHIP_PALETTE.guideLight : SHIP_PALETTE.guideLightDim;
           if (horizontal) drawRect(road.x + along + segment / 2, road.z, segment, paintWidth, color);
           else drawRect(road.x, road.z + along + segment / 2, paintWidth, segment, color);
         }
@@ -723,23 +752,17 @@ function makeRoadSurfaceTexture(roadways: NonNullable<RoomLayout["roadways"]>, m
 }
 
 /**
- * Snap the prop's footprint edges to the 1 m office grid. Snapping its center
- * to an integer put 1 × 1 props on grid intersections, straddling four cells.
+ * Snap the prop's footprint edges to the editor grid (ROOM_PROP_BLOCK_SIZE_M). Snapping its center
+ * to a grid line put one-cell props on grid intersections, straddling four cells.
  */
 function snapCampusPropPoint(point: { x: number; z: number }, width: number, depth: number, rotation = 0, bounds: { width: number; depth: number } = { width: CAMPUS_WORLD.width, depth: CAMPUS_WORLD.depth }) {
   const cos = Math.abs(Math.cos(rotation));
   const sin = Math.abs(Math.sin(rotation));
   const footprintWidth = Math.max(0, width) * cos + Math.max(0, depth) * sin;
   const footprintDepth = Math.max(0, depth) * cos + Math.max(0, width) * sin;
-  const halfWidth = footprintWidth / 2;
-  const halfDepth = footprintDepth / 2;
-  // The footprint's lower edge is an integer grid coordinate. Clamp that edge
-  // to the last whole grid coordinate that keeps the footprint in the office.
-  const maxCellX = Math.max(0, Math.floor(bounds.width - footprintWidth));
-  const maxCellZ = Math.max(0, Math.floor(bounds.depth - footprintDepth));
   return {
-    x: THREE.MathUtils.clamp(Math.round(point.x - halfWidth), 0, maxCellX) + halfWidth,
-    z: THREE.MathUtils.clamp(Math.round(point.z - halfDepth), 0, maxCellZ) + halfDepth,
+    x: snapPropCenterToGrid(point.x, footprintWidth, 0, bounds.width) ?? point.x,
+    z: snapPropCenterToGrid(point.z, footprintDepth, 0, bounds.depth) ?? point.z,
   };
 }
 
@@ -755,20 +778,17 @@ function snapCampusPropPointInZone(
   const maxX = zone.x + zone.width / 2 + bounds.width / 2 - wallClearance;
   const minZ = zone.z - zone.depth / 2 + bounds.depth / 2 + wallClearance;
   const maxZ = zone.z + zone.depth / 2 + bounds.depth / 2 - wallClearance;
-  const minCellX = Math.ceil(minX);
-  const maxCellX = Math.floor(maxX - width);
-  const minCellZ = Math.ceil(minZ);
-  const maxCellZ = Math.floor(maxZ - depth);
-  if (minCellX > maxCellX || minCellZ > maxCellZ) return null;
-  const halfWidth = width / 2;
-  const halfDepth = depth / 2;
-  return {
-    x: THREE.MathUtils.clamp(Math.round(point.x - halfWidth), minCellX, maxCellX) + halfWidth,
-    z: THREE.MathUtils.clamp(Math.round(point.z - halfDepth), minCellZ, maxCellZ) + halfDepth,
-  };
+  const x = snapPropCenterToGrid(point.x, width, minX, maxX);
+  const z = snapPropCenterToGrid(point.z, depth, minZ, maxZ);
+  return x === null || z === null ? null : { x, z };
 }
 
-export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelFeedback = null, travelRequesting = false, onCancelTravel, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, personalDeskZone = null, onReturnToDesk, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItem, selectedMapItemId = null, onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorUsername = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange }: Props) {
+/** Where the placed-prop action menu opens in the 2D map: beside the pointer, kept on screen. */
+function map2dActionMenuPosition(client: { x: number; y: number }) {
+  return { x: Math.min(Math.max(8, client.x + 12), window.innerWidth - 174), y: Math.min(Math.max(8, client.y + 12), window.innerHeight - 142) };
+}
+
+export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelFeedback = null, travelRequesting = false, onCancelTravel, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, personalDeskZone = null, onReturnToDesk, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorUsername = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const currentPrivateZoneIdRef = useRef(currentPrivateZoneId);
   currentPrivateZoneIdRef.current = currentPrivateZoneId;
@@ -778,7 +798,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   const fullLayoutRef = useRef<RoomLayout | null>(fullRoomLayout);
   fullLayoutRef.current = fullRoomLayout;
   const stableSceneLayoutRef = useRef<{ signature: string; layout: RoomLayout | null }>({ signature: "", layout: null });
-  const sceneSignature = sceneStructureSignature(fullRoomLayout);
+  // Serialising thousands of props on every render stalls the frame; only re-sign a new layout object.
+  const sceneSignatureCacheRef = useRef<{ layout: RoomLayout | null; signature: string } | null>(null);
+  if (sceneSignatureCacheRef.current?.layout !== fullRoomLayout) sceneSignatureCacheRef.current = { layout: fullRoomLayout, signature: sceneStructureSignature(fullRoomLayout) };
+  const sceneSignature = sceneSignatureCacheRef.current.signature;
   if (stableSceneLayoutRef.current.signature !== sceneSignature || (fullRoomLayout === null) !== (stableSceneLayoutRef.current.layout === null)) {
     stableSceneLayoutRef.current = { signature: sceneSignature, layout: fullRoomLayout ? sceneStructureLayout(fullRoomLayout) : null };
   }
@@ -865,7 +888,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   };
   const toggleMap2d = () => setMap2dView(cameraStateRef.current.mode === "map2d" ? "3d" : "2d");
   if (map2dToggleRef) map2dToggleRef.current = toggleMap2d;
-  useEffect(() => { if (readMap2dPreference()) setMap2dView("2d"); }, []);
+  // Entering an office always starts in 3D; the 2D map is chosen per visit, not restored.
   const dispatchCamera = (event: CameraEvent) => {
     const nextState = cameraReducer(cameraStateRef.current, event);
     if (nextState === cameraStateRef.current) return;
@@ -906,13 +929,14 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   cameraRoomKeyRef.current = cameraRoomKey;
   const buildModeRef = useRef(buildMode); buildModeRef.current = buildMode;
   const selectedMapItemIdRef = useRef(selectedMapItemId); selectedMapItemIdRef.current = selectedMapItemId;
+  const selectedMapItemIdsRef = useRef(selectedMapItemIds); selectedMapItemIdsRef.current = selectedMapItemIds;
   const selectedMapZoneIdRef = useRef(selectedMapZoneId); selectedMapZoneIdRef.current = selectedMapZoneId;
   const buildToolRef = useRef(buildTool); buildToolRef.current = buildTool;
   const selectedAssetRef = useRef(selectedAsset); selectedAssetRef.current = selectedAsset;
   const spawnPlacementModeRef = useRef(spawnPlacementMode); spawnPlacementModeRef.current = spawnPlacementMode;
   const ghostSessionIdsRef = useRef(ghostSessionIds); ghostSessionIdsRef.current = ghostSessionIds;
-  const buildCallbacksRef = useRef({ onPlaceProp, onPlacementComplete, onMoveProp, onSelectMapItem, onDrawPrivateZone, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, onMoveSpawnPoint, onClaimDeskZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, onJump });
-  buildCallbacksRef.current = { onPlaceProp, onPlacementComplete, onMoveProp, onSelectMapItem, onDrawPrivateZone, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, onMoveSpawnPoint, onClaimDeskZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, onJump };
+  const buildCallbacksRef = useRef({ onPlaceProp, onPlacementComplete, onMoveProp, onSelectMapItem, onSelectMapItems, onDrawPrivateZone, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, onMoveSpawnPoint, onClaimDeskZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, onJump });
+  buildCallbacksRef.current = { onPlaceProp, onPlacementComplete, onMoveProp, onSelectMapItem, onSelectMapItems, onDrawPrivateZone, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, onMoveSpawnPoint, onClaimDeskZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, onJump };
   const canClaimDeskRef = useRef(canClaimDesk);
   canClaimDeskRef.current = canClaimDesk;
   const deskClaimingZoneIdRef = useRef(deskClaimingZoneId);
@@ -921,6 +945,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   zoneDrawingRef.current = zoneDrawing;
   const zoneStartRef = useRef<{ x: number; z: number } | null>(null);
   const zoneLockIconsRef = useRef(new Map<string, THREE.Sprite>());
+  const lockedZoneIdsRef = useRef(lockedZoneIds);
+  lockedZoneIdsRef.current = lockedZoneIds;
   useEffect(() => {
     for (const [zoneId, icon] of zoneLockIconsRef.current) icon.visible = lockedZoneIds.includes(zoneId);
   }, [lockedZoneIds]);
@@ -928,6 +954,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   useEffect(() => { const canvas = hostRef.current?.querySelector("canvas"); if (canvas) canvas.style.cursor = zoneDrawing ? "crosshair" : buildMode ? (buildTool === "place" ? "copy" : "crosshair") : "default"; }, [buildMode, buildTool, zoneDrawing]);
   useEffect(() => {
     if (!buildMode && !mapEditMode) return;
+    cameraYawRef.current = EDITOR_NORTH_YAW_RAD;
     setFirstPersonView(false);
     firstPersonViewRef.current = false;
     setWeaponInventoryOpen(false);
@@ -962,6 +989,48 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (!buildModeRef.current && !mapEditModeRef.current) buildCallbacksRef.current.onAutoMove?.(destination, false);
       },
       selectPlayer: (id: string, x: number, y: number) => buildCallbacksRef.current.onSelectPlayer?.(id, x, y),
+      // 2D props editor (map2dPropEditing.ts): place the armed catalog prop, or select the prop under the pointer.
+      editClick: (point: { x: number; z: number }, additive: boolean, client: { x: number; y: number }) => {
+        if (!buildModeRef.current || mapEditModeRef.current) return;
+        const asset = selectedAssetRef.current;
+        const definition = asset ? ROOM_PROP_CATALOG.find((item) => item.asset === asset) : undefined;
+        if (asset && definition) {
+          const snapped = snapPlacementPoint({ x: point.x + mapWorld.width / 2, z: point.z + mapWorld.depth / 2 }, definition);
+          if (!snapped) return;
+          const x = snapped.x - mapWorld.width / 2, z = snapped.z - mapWorld.depth / 2;
+          const elevation = roomPropPlacementSupport(fullLayoutRef.current?.props ?? [], definition.asset, x, z)?.elevation ?? 0;
+          buildCallbacksRef.current.onPlaceProp?.(asset as RoomLayoutProp["asset"], { x, z, elevation });
+          const repeatPlacement = definition.group === "Floor tiles" || definition.group === "Roads · Tiles" || definition.group === "Roads · Paths";
+          if (!repeatPlacement) buildCallbacksRef.current.onPlacementComplete?.();
+          return;
+        }
+        const picked = pickMap2dProp(fullLayoutRef.current?.props ?? [], point)?.id ?? null;
+        buildCallbacksRef.current.onSelectMapItem?.(picked, { additive });
+        // The same Rotate/Delete menu as in 3D, next to the pointer.
+        setPropActionMenu(picked && !additive ? { id: picked, ...map2dActionMenuPosition(client) } : null);
+      },
+      editSelectBox: (propIds: readonly string[]) => {
+        if (!buildModeRef.current || mapEditModeRef.current) return;
+        buildCallbacksRef.current.onSelectMapItems?.(propIds, { additive: true });
+        setPropActionMenu(null);
+      },
+      editMove: (propId: string, point: { x: number; z: number }, client: { x: number; y: number }) => {
+        if (!buildModeRef.current || mapEditModeRef.current) return;
+        const props = fullLayoutRef.current?.props ?? [];
+        const prop = props.find((item) => item.id === propId);
+        const definition = prop ? ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset) : undefined;
+        if (!prop || !definition) return;
+        const snapped = snapPlacementPoint({ x: point.x + mapWorld.width / 2, z: point.z + mapWorld.depth / 2 }, definition);
+        if (!snapped) return;
+        const x = snapped.x - mapWorld.width / 2, z = snapped.z - mapWorld.depth / 2;
+        const others = props.filter((item) => item.id !== propId);
+        const elevation = roomPropPlacementSupport(others, definition.asset, x, z)?.elevation ?? 0;
+        // Dragging one prop of a multi-selection moves the whole selection (OfficeApp moveOfficeProp), so keep it.
+        const selected = selectedMapItemIdRef.current === propId || selectedMapItemIdsRef.current.includes(propId);
+        if (!selected) buildCallbacksRef.current.onSelectMapItem?.(propId);
+        buildCallbacksRef.current.onMoveProp?.(propId, { x, z, elevation });
+        setPropActionMenu({ id: propId, ...map2dActionMenuPosition(client) });
+      },
     };
     const dimensions = roomLayout?.dimensions ?? CAMPUS_LAYOUT.floors[0]!;
     const mapWorld = { ...CAMPUS_WORLD, ...dimensions };
@@ -1032,8 +1101,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
 
     const cameraOcclusion = new CameraOcclusion();
     const scene = new THREE.Scene();
+    (window as Window & { __gammyverseSceneBreakdown?: () => Record<string, number> }).__gammyverseSceneBreakdown = () => sceneDrawBreakdown(scene);
     cacheLocalMatrix(scene);
-    scene.background = new THREE.Color("#d8e5df");
+    scene.background = spaceBackgroundTexture();
     scene.fog = null;
     const camera = new THREE.PerspectiveCamera(TPP_FOV_DEG, 1, CAMERA_NEAR_MAX_M, CAMERA_FAR_MIN_M);
     if (cameraPositionRef.current) camera.position.copy(cameraPositionRef.current);
@@ -1084,7 +1154,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       toggle: toggleMap2d,
     });
     // Compact shooter-style first-person viewmodel. The arms are simple
-    // stylized shapes; the blaster itself is Kenney's CC0 model.
+    // stylized shapes; the blaster is an in-house box model.
     const firstPersonViewModel = new THREE.Group();
     const firstPersonWeapon = new THREE.Group();
     firstPersonViewModel.add(firstPersonWeapon);
@@ -1124,18 +1194,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const loadBlasterTemplate = (id: KenneyBlasterId) => {
       let pending = blasterTemplates.get(id);
       if (!pending) {
-        pending = loadGltfAsset(`/assets/kenney/blaster-kit/${id}.glb`).then(({ scene: model }) => {
-          if (disposed) { disposeObjectResources(model); throw new Error("World was disposed while loading the blaster."); }
+        pending = Promise.resolve().then(() => {
+          const model = createBoxModelObject(boxModelFor(id)!);
+          // Box models are metres at real size; the viewmodel and held-weapon code expect a Kenney-sized (≈1 unit) blaster.
+          model.scale.setScalar(2.2);
           const bounds = new THREE.Box3().setFromObject(model);
           model.position.sub(bounds.getCenter(new THREE.Vector3()));
-          model.traverse((child) => {
-            if (child instanceof THREE.Mesh) {
-              child.castShadow = true;
-              child.userData.sharedKenneyAvatarResources = true;
-              const materials = Array.isArray(child.material) ? child.material : [child.material];
-              for (const material of materials) material.side = THREE.DoubleSide;
-            }
-          });
+          model.traverse((child) => { if (child instanceof THREE.Mesh) { child.castShadow = true; child.userData.sharedKenneyAvatarResources = true; } });
           return model;
         });
         blasterTemplates.set(id, pending);
@@ -1160,7 +1225,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         model.rotation.y = Math.PI;
         firstPersonWeapon.add(model);
         mountedFirstPersonBlaster = id;
-      }).catch((error: unknown) => { if (requestedFirstPersonBlaster === id) requestedFirstPersonBlaster = ""; console.warn(`Could not load Kenney ${id}.`, error); });
+      }).catch((error: unknown) => { if (requestedFirstPersonBlaster === id) requestedFirstPersonBlaster = ""; console.warn(`Could not load blaster ${id}.`, error); });
     };
     const makeLaserBeam = (start: THREE.Vector3, end: THREE.Vector3) => {
       const beam = new THREE.Group();
@@ -1220,6 +1285,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       z: number;
       hinges: Array<{ group: THREE.Group; openAngle: number }>;
       openUntil: number;
+      room: RoomLayoutZone | undefined;
     }> = [];
     // Prop definitions do not change during this canvas lifetime. Resolve the
     // driveable catalog once instead of rebuilding this list every animation frame.
@@ -1343,8 +1409,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     scene.add(new THREE.HemisphereLight(0xe9f5ff, 0x8b7964, 2.1));
     const sunlight = new THREE.DirectionalLight(0xfff4df, 2.4);
     sunlight.position.set(-7, 14, 8);
-    sunlight.castShadow = true;
-    sunlight.shadow.mapSize.set(1024, 1024);
+    // The campus sun below casts every shadow; a second caster only re-rendered the scene into another map each frame.
+    sunlight.castShadow = false;
     scene.add(sunlight);
 
     let disposed = false;
@@ -1416,6 +1482,11 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     placementOutline.position.y = 0.055;
     placementOutline.renderOrder = 6;
     placementGhost.add(placementOutline);
+    const placementGuides = new THREE.Group();
+    placementGuides.name = "Placement alignment guides";
+    const placementGuideMaterial = new THREE.LineBasicMaterial({ color: "#6fe3ff", depthTest: false });
+    let placementFeedbackKey = "";
+    scene.add(placementGuides);
     let placementGhostAsset: string | null = null;
     let placementGhostLoadId = 0;
     let placementGhostPosition = { x: mapWorld.width / 2, z: mapWorld.depth / 2 };
@@ -1433,13 +1504,12 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       floorGroup.add(campusFloor.group);
       campusFloor.boundaryWalls.forEach((wall) => cameraOcclusion.register(wall));
     }
+    campusRoot.add(createHullRim(mapWorld), createShipHull(mapWorld));
     if (roomLayout) {
-      const civicParkGround = makeCivicParkGround(roomLayout, mapWorld);
-      if (civicParkGround) campusRoot.add(civicParkGround);
-      const westPublicPark = makeWestPublicParkVisual(roomLayout, mapWorld);
-      if (westPublicPark) campusRoot.add(westPublicPark);
-      const eastFootballField = makeEastFootballFieldVisual(roomLayout, mapWorld);
-      if (eastFootballField) campusRoot.add(eastFootballField);
+      const civicLots = createShipCivicLots(roomLayout, mapWorld);
+      if (civicLots) campusRoot.add(civicLots);
+      const shipDomes = createShipDomes(roomLayout, mapWorld);
+      if (shipDomes) campusRoot.add(shipDomes);
     }
     const roadwayGroup = new THREE.Group();
     roadwayGroup.name = "Generated office roads";
@@ -1593,7 +1663,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     campusSun.shadow.camera.top = 125;
     campusSun.shadow.camera.bottom = -125;
     campusSun.shadow.camera.far = 280;
-    campusRoot.add(new THREE.HemisphereLight(0xf5fbff, 0x706757, 1.25), campusSun);
+    campusRoot.add(new THREE.HemisphereLight(0xe4ecff, 0x5a6478, 1.25), campusSun);
     scene.add(campusRoot);
 
     const kenneyFloor = new StaticSceneGroup();
@@ -1605,33 +1675,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     fallbackFloor.rotation.x = -Math.PI / 2;
     fallbackFloor.receiveShadow = true;
     scene.add(fallbackFloor);
-    const buildingBase = "/assets/kenney/building/";
-    let floorTemplate: THREE.Object3D | null = null;
-    const floorTemplatePromise = loadGltfAsset(`${buildingBase}floor.glb`);
-    floorTemplatePromise.then((gltf) => {
-      if (disposed) { disposeObjectResources(gltf.scene); return; }
-      floorTemplate = gltf.scene;
-      for (let x = -6; x < 6; x += 2) {
-        for (let z = -4; z < 6; z += 2) {
-          const tile = SkeletonUtils.clone(gltf.scene);
-          tile.position.set(x, -0.04, z);
-          tile.traverse((object) => {
-            if (!(object instanceof THREE.Mesh)) return;
-            object.receiveShadow = true;
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach((material) => {
-              if (material instanceof THREE.MeshStandardMaterial) material.color.set("#dedfd4");
-            });
-          });
-          kenneyFloor.add(tile);
-          fallbackFloor.visible = false;
-        }
-      }
-    }).catch((error) => console.warn("Could not load the Kenney floor tile; keeping the procedural floor.", error));
-    scene.add(kenneyFloor);
-    floorTemplatePromise.catch((error) => console.warn("Could not load the Kenney floor tile; keeping the procedural floor.", error));
 
     const furniturePieces: THREE.Object3D[] = [];
+    const boxModelInstances = new BoxModelInstances(campusMapProps);
+    const zoneBorderOutlines: ZoneOutline[] = [];
     const renderedPropScales = new Map<string, number>();
 
     const grid = new THREE.GridHelper(WORLD.width, 24, "#c7d2c9", "#d5ddd3");
@@ -1640,78 +1687,17 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
 
     const kenneyWalls = new StaticSceneGroup();
     scene.add(kenneyWalls);
-    const wallPlacements = [
-      { x: 0, z: -4, rotation: Math.PI / 2, count: 6 },
-      { x: -6, z: 1, rotation: 0, count: 5 },
-    ];
-    let wallTemplate: THREE.Object3D | null = null;
-    const wallTemplatePromise = loadGltfAsset(`${buildingBase}wall-low.glb`);
-    wallTemplatePromise.then((gltf) => {
-      if (disposed) { disposeObjectResources(gltf.scene); return; }
-      wallTemplate = gltf.scene;
-      for (const wall of wallPlacements) {
-        for (let i = 0; i < wall.count; i += 1) {
-          const segment = SkeletonUtils.clone(gltf.scene);
-          const offset = (i - (wall.count - 1) / 2) * 2;
-          segment.position.set(wall.x + (wall.rotation ? offset : 0), 0, wall.z + (wall.rotation ? 0 : offset));
-          segment.rotation.y = wall.rotation;
-          segment.traverse((object) => {
-            if (!(object instanceof THREE.Mesh)) return;
-            object.castShadow = true;
-            object.receiveShadow = true;
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach((material) => {
-              if (material instanceof THREE.MeshStandardMaterial) material.color.set("#d8d4ca");
-            });
-          });
-          kenneyWalls.add(segment);
-          cameraOcclusion.register(segment);
-        }
-      }
-    }).catch((error) => console.warn("Could not load Kenney wall segments.", error));
 
     const furniture = new THREE.Group();
     scene.add(furniture);
-    if (!roomLayout) loadObjModel("desk", (desk) => {
-      if (disposed) { disposeObjectResources(desk); return; }
-      normalizePropModel(desk, 1.05);
-      desk.position.set(-2.4, 0, -2.4);
-      furniture.add(desk);
-      cameraOcclusion.register(desk);
-      furniturePieces.push(desk);
-    }, (error) => console.warn("Could not load the Kenney desk; keeping the procedural room furnishing.", error));
-    if (!roomLayout) loadObjModel("chairDesk", (chair) => {
-      if (disposed) { disposeObjectResources(chair); return; }
-      normalizePropModel(chair, 0.9);
-      chair.position.set(-2.4, 0, -0.85);
-      furniture.add(chair);
-      cameraOcclusion.register(chair);
-      furniturePieces.push(chair);
-    }, (error) => console.warn("Could not load the Kenney chair.", error));
-    if (!roomLayout) loadObjModel("computerScreen", (monitor) => {
-      if (disposed) { disposeObjectResources(monitor); return; }
-      normalizePropModel(monitor, 0.65);
-      monitor.position.set(-2.4, 1.03, -2.45);
-      furniture.add(monitor);
-      cameraOcclusion.register(monitor);
-      furniturePieces.push(monitor);
-    }, (error) => console.warn("Could not load the Kenney monitor.", error));
-    if (!roomLayout) loadObjModel("pottedPlant", (plant) => {
-      if (disposed) { disposeObjectResources(plant); return; }
-      normalizePropModel(plant, 1.1);
-      plant.position.set(3.2, 0, -1.8);
-      furniture.add(plant);
-      cameraOcclusion.register(plant);
-      furniturePieces.push(plant);
-    }, (error) => console.warn("Could not load the Kenney plant.", error));
     if (roomLayout) {
       for (const zone of roomLayout.zones) {
         const civicFloorColor = civicRoomFloorColor(zone);
         const zoneMesh = new THREE.Mesh(
           new THREE.BoxGeometry(zone.width, 0.018, zone.depth),
-          new THREE.MeshStandardMaterial(civicFloorColor === null
-            ? { color: zone.color, transparent: true, opacity: ZONE_COLOR_OPACITY, roughness: 1 }
-            : { color: civicFloorColor, roughness: 0.96 }),
+          civicFloorColor === null
+            ? new THREE.MeshStandardMaterial({ color: zone.color, transparent: true, opacity: ZONE_COLOR_OPACITY, roughness: 1 })
+            : createFloorFinishMaterial(zone, civicFloorColor),
         );
         zoneMesh.position.set(zone.x + mapWorld.width / 2, 0.018, zone.z + mapWorld.depth / 2);
         zoneMesh.receiveShadow = true;
@@ -1736,10 +1722,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         zoneSelection.add(zoneSelectionFill, zoneSelectionOutline);
         campusMapProps.add(zoneSelection);
         mapZoneSelectionHighlights.set(zone.id, zoneSelection);
-        const zoneBorder = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(zone.width, 0.02, zone.depth)), new THREE.LineBasicMaterial({ color: zone.color }));
-        zoneBorder.position.set(zone.x + mapWorld.width / 2, 0.03, zone.z + mapWorld.depth / 2);
-        zoneBorder.userData.officeMapZoneId = zone.id;
-        campusMapProps.add(zoneBorder);
+        // Every zone border joins one line batch (drawn once, below).
+        zoneBorderOutlines.push({ x: zone.x + mapWorld.width / 2, z: zone.z + mapWorld.depth / 2, width: zone.width, depth: zone.depth, color: zone.color });
         const zoneLabelText = zone.kind === "private"
           ? zone.ownerUsername ? `${zone.ownerUsername}'s desk` : "Available desk"
           : abbreviateRoomName(zone.name);
@@ -1775,22 +1759,23 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           deskClaimButtons.push({ zoneId: zone.id, zoneName: zoneLabelText, zoneWidth: zone.width, zoneDepth: zone.depth, zoneLabel, anchor: zoneLabel.position, button });
         }
       }
-      const privateZoneIndices = new Map(roomLayout.zones.filter((zone) => zone.kind === "private").map((zone, index) => [zone.id, index]));
+      if (zoneBorderOutlines.length) campusMapProps.add(createZoneOutlineBatch(zoneBorderOutlines, 0.03));
+      const roomWallPieces = new Map<string, THREE.Object3D[]>();
+      // Door frames are static: they join their room's merged walls; frames of doors outside any room stand alone.
+      const doorFrameMaterial = new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.domeFrame, roughness: 0.4, metalness: 0.3 });
+      const addDoorFrame = (piece: THREE.Mesh, zoneId: string | undefined) => {
+        piece.userData.sharedRoomPropMaterials = true;
+        const pieces = zoneId ? roomWallPieces.get(zoneId) : undefined;
+        if (pieces) pieces.push(piece);
+        else if (zoneId) roomWallPieces.set(zoneId, [piece]);
+        else { campusMapProps.add(piece); cameraOcclusion.register(piece); }
+      };
       for (const wall of roomLayout.walls) {
         const segments = roomWallSolidSegments(wall, roomLayout.doors);
         const owningZone = roomLayout.zones.find((zone) => wall.id.startsWith(`${zone.id}-wall-`));
-        const privateRoomIndex = owningZone ? privateZoneIndices.get(owningZone.id) : undefined;
-        const isPrivateWallAsset = owningZone?.kind === "private" && TEMPLATE_PRIVATE_WALL_ASSETS.some((asset) => asset === wall.asset);
-        const privateAccentAsset = privateRoomIndex == null ? undefined : templatePrivateWallAsset(privateRoomIndex);
-        const entranceWall = owningZone && roomLayout.doors.find((door) => door.id.startsWith(`${owningZone.id}-entrance-`))?.wallId;
-        const entranceSide = entranceWall?.slice(entranceWall.lastIndexOf("-") + 1);
-        const accentSide = entranceSide ? ({ n: "s", s: "n", e: "w", w: "e" } as const)[entranceSide as "n" | "s" | "e" | "w"] : undefined;
-        const isAccentWall = Boolean(owningZone && wall.id === `${owningZone.id}-wall-${accentSide}`);
-        const wallAsset = owningZone?.kind === "meeting"
-          ? wall.asset
-          : owningZone?.kind === "private" && isAccentWall
-            ? (isPrivateWallAsset ? wall.asset : privateAccentAsset)
-            : undefined;
+        // Spaceship theme (PROJECT_DOCS.md, Spaceship theme): walls of generated rooms always draw their ship finish, also in
+        // offices saved with the old house-style accent wall models. Free-standing walls keep a model chosen in the editor.
+        const wallAsset = owningZone ? undefined : wall.asset;
         for (const segment of segments) {
           const segmentLength = segment.end - segment.start;
           const centerX = wall.x + (wall.axis === "horizontal" ? (segment.start + segment.end) / 2 : 0) + mapWorld.width / 2;
@@ -1831,15 +1816,19 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
               }, (error) => console.warn(`Could not load wall model ${wallAsset}.`, error));
             }
           } else {
-            const width = wall.axis === "horizontal" ? segmentLength : wall.thickness;
-            const depth = wall.axis === "horizontal" ? wall.thickness : segmentLength;
-            const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, wall.height, depth), new THREE.MeshStandardMaterial({ color: wall.color ?? "#63bbd0", roughness: 0.82 }));
-            mesh.position.set(centerX, wall.height / 2, centerZ);
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
+            // Entrance walls and some walls that do not back onto another room are glazed (roomWindows.ts).
+            const windowed = roomWallHasWindow(wall, owningZone, roomLayout.zones, roomLayout.doors ?? []);
+            const mesh = createWallFinishSegment({ axis: wall.axis, length: segmentLength, thickness: wall.thickness, height: wall.height, color: wall.color ?? "#63bbd0", finish: wall.finish ?? defaultWallFinish(owningZone), window: windowed });
+            mesh.position.set(centerX, 0, centerZ);
             mesh.userData.officeMapWallId = wall.id;
-            campusMapProps.add(mesh);
-            cameraOcclusion.register(mesh);
+            mesh.traverse((child) => { child.userData.officeMapWallId = wall.id; });
+            if (owningZone) {
+              const pieces = roomWallPieces.get(owningZone.id);
+              if (pieces) pieces.push(mesh); else roomWallPieces.set(owningZone.id, [mesh]);
+            } else {
+              campusMapProps.add(mesh);
+              cameraOcclusion.register(mesh);
+            }
           }
         }
       }
@@ -1855,7 +1844,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const leafWidth = door.width / leaves;
         const hingeThickness = 0.075;
         const panelHeight = Math.min(wall.height - 0.15, 2.05);
-        const doorAnimation: (typeof animatedDoors)[number] = { x: atX - mapWorld.width / 2, z: atZ - mapWorld.depth / 2, hinges: [], openUntil: 0 };
+        const doorAnimation: (typeof animatedDoors)[number] = { x: atX - mapWorld.width / 2, z: atZ - mapWorld.depth / 2, hinges: [], openUntil: 0, room: doorRoom(door.id, roomLayout.zones) };
         for (let leaf = 0; leaf < leaves; leaf += 1) {
           // Each leaf has its own jamb pivot. Two leaf doors hinge at the outer
           // edges and swing independently toward the zone interior.
@@ -1866,46 +1855,11 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           hinge.position.set(hingeX, 0, hingeZ);
           hinge.userData.officeMapDoorId = door.id;
           const panelWidth = Math.max(0.25, leafWidth - 0.025);
-          const panel = new THREE.Mesh(
-            wall.axis === "horizontal"
-              ? new THREE.BoxGeometry(panelWidth, panelHeight, hingeThickness)
-              : new THREE.BoxGeometry(hingeThickness, panelHeight, panelWidth),
-            new THREE.MeshStandardMaterial({ color: "#98613f", roughness: 0.72 }),
-          );
           const along = side < 0 ? 1 : -1;
-          panel.position.set(
-            wall.axis === "horizontal" ? along * leafWidth / 2 : inward * (wall.thickness / 2 + hingeThickness / 2),
-            panelHeight / 2,
-            wall.axis === "vertical" ? along * leafWidth / 2 : inward * (wall.thickness / 2 + hingeThickness / 2),
-          );
-          panel.castShadow = true;
-          panel.receiveShadow = true;
-          panel.userData.officeMapDoorId = door.id;
-          hinge.add(panel);
-          // A shallow inset gives the slab a recognizable front face while it swings.
-          const inset = new THREE.Mesh(
-            wall.axis === "horizontal"
-              ? new THREE.BoxGeometry(Math.max(0.08, panelWidth - 0.18), Math.max(0.12, panelHeight - 0.28), 0.018)
-              : new THREE.BoxGeometry(0.018, Math.max(0.12, panelHeight - 0.28), Math.max(0.08, panelWidth - 0.18)),
-            new THREE.MeshStandardMaterial({ color: "#b98257", roughness: 0.78 }),
-          );
-          inset.position.copy(panel.position);
-          inset.position.y += 0.01;
-          inset.position.z += wall.axis === "horizontal" ? inward * (hingeThickness / 2 + 0.009) : 0;
-          inset.position.x += wall.axis === "vertical" ? inward * (hingeThickness / 2 + 0.009) : 0;
-          inset.castShadow = true;
-          hinge.add(inset);
-          const handle = new THREE.Mesh(
-            new THREE.SphereGeometry(0.045, 8, 6),
-            new THREE.MeshStandardMaterial({ color: "#ffb703", metalness: 0.35, roughness: 0.42 }),
-          );
-          handle.position.copy(panel.position);
-          handle.position.y = panelHeight * 0.48;
-          if (wall.axis === "horizontal") handle.position.x += along * (leafWidth / 2 - 0.16);
-          else handle.position.z += along * (leafWidth / 2 - 0.16);
-          handle.position.z += wall.axis === "horizontal" ? inward * (hingeThickness / 2 + 0.035) : 0;
-          handle.position.x += wall.axis === "vertical" ? inward * (hingeThickness / 2 + 0.035) : 0;
-          hinge.add(handle);
+          // Panel, inset and glowing handle are one vertex-coloured mesh per leaf (doorLeafMesh.ts): one draw call.
+          const leafMesh = createDoorLeafMesh({ axis: wall.axis, panelWidth, panelHeight, hingeThickness, leafWidth, wallThickness: wall.thickness, inward, along });
+          leafMesh.userData.officeMapDoorId = door.id;
+          hinge.add(leafMesh);
           const swing = THREE.MathUtils.degToRad(88) * (wall.axis === "horizontal" ? -inward : inward) * (side < 0 ? 1 : -1);
           doorAnimation.hinges.push({ group: hinge, openAngle: swing });
           campusMapProps.add(hinge);
@@ -1932,28 +1886,27 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const postHeight = Math.min(wall.height, 2.15);
         const postWidth = 0.1;
         for (const side of [-1, 1]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? postWidth : frameDepth, postHeight, wall.axis === "vertical" ? postWidth : frameDepth), new THREE.MeshStandardMaterial({ color: "#fb8500", roughness: 0.7 }));
+          const post = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? postWidth : frameDepth, postHeight, wall.axis === "vertical" ? postWidth : frameDepth), doorFrameMaterial);
           post.position.set(atX + (wall.axis === "horizontal" ? side * door.width / 2 : 0), postHeight / 2, atZ + (wall.axis === "vertical" ? side * door.width / 2 : 0));
           post.castShadow = true;
-          campusMapProps.add(post);
-          cameraOcclusion.register(post);
+          addDoorFrame(post, doorZone?.id);
         }
-        const lintel = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? door.width + postWidth : frameDepth, 0.12, wall.axis === "vertical" ? door.width + postWidth : frameDepth), new THREE.MeshStandardMaterial({ color: "#fb8500", roughness: 0.7 }));
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? door.width + postWidth : frameDepth, 0.12, wall.axis === "vertical" ? door.width + postWidth : frameDepth), doorFrameMaterial);
         lintel.position.set(atX, postHeight, atZ);
         lintel.castShadow = true;
-        campusMapProps.add(lintel);
-        cameraOcclusion.register(lintel);
+        addDoorFrame(lintel, doorZone?.id);
       }
-      const sceneryByAsset = new Map<string, RoomLayoutProp[]>();
-      for (const prop of roomLayout.props) {
-        const catalog = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
-        if (!isInstancedScenery(catalog) || roomLayout.zones.some(zone => isInsideZone(prop, zone))) continue;
-        const placements = sceneryByAsset.get(prop.asset) ?? [];
-        placements.push(prop);
-        sceneryByAsset.set(prop.asset, placements);
+      // A room's walls merge into one mesh per material (wallMerge.ts): ~a dozen draw calls per room become ~three.
+      // The room's walls fade together when they come between the camera and the player.
+      for (const pieces of roomWallPieces.values()) {
+        const merged = mergeWallGroups(pieces);
+        pieces.forEach((piece) => piece.traverse((child) => { if (child instanceof THREE.Mesh) child.geometry.dispose(); }));
+        cacheStaticModelLocalMatrices(merged);
+        campusMapProps.add(merged);
+        cameraOcclusion.register(merged);
       }
-      const instancedSceneryAssets = new Set([...sceneryByAsset].filter(([, props]) => props.length >= 4).map(([asset]) => asset));
-      const instancedSceneryIds = new Set([...sceneryByAsset].filter(([asset]) => instancedSceneryAssets.has(asset)).flatMap(([, props]) => props.map(prop => prop.id)));
+      let sceneryPlan = planScenery(fullLayoutRef.current?.props ?? roomLayout.props, roomLayout.zones, NO_SCENERY_SPRITE);
+      const instancedSceneryIds = sceneryPlan.instancedIds;
       type PropHandle = { removed: boolean; objects: THREE.Object3D[]; cullable: THREE.Object3D[]; onRemove: Array<() => void> };
       const propHandles = new Map<string, PropHandle>();
       const addPropVisuals = (prop: RoomLayoutProp) => {
@@ -2044,12 +1997,31 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           deferredLoad.start = () => {
             if (deferredLoad.started) return;
             deferredLoad.started = true;
+            // Box-model props draw as instances of one mesh per model (props/boxModelInstances.ts): no per-prop draw call,
+            // and no per-prop camera-occlusion fade (walls still fade).
+            const boxModelId = boxModelFor(prop.asset);
+            if (boxModelId) {
+              const proxy = boxModelInstances.add(boxModelId, position, prop.rotation, prop.id);
+              proxy.visible = !isCoveredPosition(prop, coveredZones(roomLayout.zones, localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined, mapEditModeRef.current || buildModeRef.current)) && (roadsideScenery.visibilityFor(prop.id) ?? true);
+              renderedPropScales.set(prop.id, 1);
+              distanceCulledPropVisuals.push(proxy);
+              handle.onRemove.push(() => {
+                const culled = distanceCulledPropVisuals.indexOf(proxy);
+                if (culled >= 0) distanceCulledPropVisuals.splice(culled, 1);
+                renderedPropScales.delete(prop.id);
+                proxy.release();
+              });
+              return;
+            }
             loadObjModel(prop.asset, (object) => {
               if (disposed || handle.removed) { disposeObjectResources(object); return; }
               const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
               if (!definition) { disposeObjectResources(object); return; }
-              normalizePropModel(object, definition.height);
-              renderedPropScales.set(prop.id, fitPropModelToFootprint(object, prop.width, prop.depth));
+              if (object.userData.pixelSprite || object.userData.realScale) renderedPropScales.set(prop.id, 1);
+              else {
+                normalizePropModel(object, definition.height);
+                renderedPropScales.set(prop.id, fitPropModelToFootprint(object, prop.width, prop.depth));
+              }
               // Keep the asset's centering offset local to a pivot at the saved prop
               // position. Applying rotation to the same object that carries the
               // offset rotates around its shifted origin and makes chairs/sofas
@@ -2132,27 +2104,59 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       let appliedProps: readonly RoomLayoutProp[] = initialProps;
       const layoutHasRoadways = Boolean(roomLayout.roadways?.length);
       const incrementalOnly = (props: readonly RoomLayoutProp[]) => props.filter((prop) => isIncrementalProp(prop, layoutHasRoadways));
+      let syncScenery: (props: readonly RoomLayoutProp[]) => void = () => {};
       propSyncRef.current = (next) => {
         const nextProps = next?.props ?? [];
         const diff = diffProps(incrementalOnly(appliedProps), incrementalOnly(nextProps));
         appliedProps = nextProps;
         for (const id of [...diff.removed, ...diff.changed.map((prop) => prop.id)]) { removePropVisuals(id); roadsideScenery.forget(id); }
         for (const prop of [...diff.changed, ...diff.added]) { addPropVisuals(prop); roadsideScenery.track(prop); }
+        syncScenery(nextProps);
       };
-      for (const [asset, props] of sceneryByAsset) {
-        if (!instancedSceneryAssets.has(asset)) continue;
-        const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
-        if (!definition) continue;
-        loadObjModel(asset, (template) => {
-          if (disposed) { disposeObjectResources(template); return; }
+      // Each scenery batch is rebuilt on its own when its placements change, so editing a tree does not rebuild the scene.
+      const sceneryBatches = new Map<string, { objects: THREE.Object3D[]; ids: Set<string> }>();
+      const clearSceneryBatch = (key: string) => {
+        const current = sceneryBatches.get(key);
+        if (!current) return;
+        sceneryBatches.delete(key);
+        roadsideScenery.releaseInstances(current.ids);
+        for (const object of current.objects) {
+          object.removeFromParent();
+          const index = furniturePieces.indexOf(object);
+          if (index >= 0) furniturePieces.splice(index, 1);
+          object.traverse((child) => { if (child instanceof THREE.InstancedMesh) child.dispose(); });
+        }
+      };
+      const buildSceneryBatch = (group: NonNullable<ReturnType<typeof sceneryPlan.groups.get>>) => {
+        const slot = { objects: [] as THREE.Object3D[], ids: new Set(group.props.map((prop) => prop.id)) };
+        sceneryBatches.set(group.key, slot);
+        const attach = (batches: THREE.Object3D[]) => {
+          for (const batch of batches) { campusMapProps.add(batch); furniturePieces.push(batch); slot.objects.push(batch); }
+        };
+        if (group.kind === "sprite") return;
+        const definition = ROOM_PROP_CATALOG.find((item) => item.asset === group.asset);
+        if (!definition) return;
+        loadObjModel(group.asset, (template) => {
+          if (disposed || sceneryBatches.get(group.key) !== slot) { disposeObjectResources(template); return; }
           normalizePropModel(template, definition.height);
           fitPropModelToFootprint(template, definition.width, definition.depth);
-          for (const batch of createInstancedSceneryBatches(template, props, mapWorld, roadsideScenery)) {
-            campusMapProps.add(batch);
-            furniturePieces.push(batch);
-          }
-        }, (error) => console.warn(`Could not load instanced scenery ${asset}.`, error));
-      }
+          attach(createInstancedSceneryBatches(template, group.props, mapWorld, roadsideScenery));
+        }, (error) => console.warn(`Could not load instanced scenery ${group.asset}.`, error));
+      };
+      for (const group of sceneryPlan.groups.values()) buildSceneryBatch(group);
+      syncScenery = (props) => {
+        const next = planScenery(props, roomLayout.zones, NO_SCENERY_SPRITE);
+        const changed = changedSceneryGroups(sceneryPlan, next);
+        if (!changed.size) return;
+        // Props that move between "batched" and "drawn on their own" swap renderers.
+        const moved = [...new Set([...sceneryPlan.instancedIds, ...next.instancedIds])].filter((id) => sceneryPlan.instancedIds.has(id) !== next.instancedIds.has(id));
+        sceneryPlan = next;
+        instancedSceneryIds.clear();
+        for (const id of next.instancedIds) instancedSceneryIds.add(id);
+        for (const key of changed) { clearSceneryBatch(key); const group = next.groups.get(key); if (group) buildSceneryBatch(group); }
+        const byId = new Map(props.map((prop) => [prop.id, prop]));
+        for (const id of moved) { removePropVisuals(id); const prop = byId.get(id); if (prop) addPropVisuals(prop); }
+      };
     }
 
     const meetingRug = new THREE.Mesh(
@@ -2327,7 +2331,17 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       return model;
     };
     const getPetModel = (petId: string) => loadKenneyModel(petModels, petId, petModelUrl(petId));
-    const getVehicleModel = (vehicleId: string) => loadKenneyModel(vehicleModels, vehicleId, vehicleModelUrl(vehicleId));
+    // Vehicles draw as GAMVerse's own hover-cart and hover-hauler box models.
+    const getVehicleModel = (vehicleId: string) => {
+      const boxModel = boxModelFor(vehicleId);
+      if (!boxModel) return Promise.reject(new Error(`No model for vehicle ${vehicleId}`));
+      let model = vehicleModels.get(vehicleId);
+      if (!model) {
+        model = Promise.resolve(createBoxModelObject(boxModel)).then((scene) => ({ scene }) as unknown as GLTF);
+        vehicleModels.set(vehicleId, model);
+      }
+      return model;
+    };
     const getCharacterModel = (characterId: CharacterModelId) => {
       let model = characterModels.get(characterId);
       if (!model) {
@@ -2459,7 +2473,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       for (const object of visualRoots) {
         hiddenVisuals.push({ object, visible: object.visible });
         object.visible = false;
-        const clone = SkeletonUtils.clone(object) as THREE.Object3D;
+        // Instanced box-model props have an empty proxy; preview them with a standalone copy of the model.
+        const clone = typeof object.userData.boxModelId === "string" ? createBoxModelObject(object.userData.boxModelId) : SkeletonUtils.clone(object) as THREE.Object3D;
+        if (typeof object.userData.boxModelId === "string") { clone.position.copy(object.position); clone.rotation.copy(object.rotation); }
         clone.traverse((child) => {
           if (child instanceof THREE.Mesh) {
             child.material = Array.isArray(child.material) ? child.material.map((material) => material.clone()) : child.material.clone();
@@ -2500,6 +2516,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       buildCallbacksRef.current.onSelectMapItem?.(propId);
       setPropActionMenu({ id: propId, ...getOfficePropActionPosition(propId, event.clientX, event.clientY) });
     };
+    const propMarquee = new PropMarquee(host);
     const onPointerDown = (event: PointerEvent) => {
       if (appPausedRef.current && event.button !== 2) { event.preventDefault(); return; }
       // Never let a second button or pointer replace the gesture that already
@@ -2599,8 +2616,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           return;
         }
         const propId = getOfficePropIdAt(event.clientX, event.clientY);
-        buildCallbacksRef.current.onSelectMapItem?.(propId);
-        if (propId) {
+        buildCallbacksRef.current.onSelectMapItem?.(propId, { additive: event.shiftKey });
+        if (propId && !event.shiftKey) {
           setPropActionMenu({ id: propId, ...getOfficePropActionPosition(propId, event.clientX, event.clientY) });
         }
         if (propId && movePropArmedIdRef.current === propId) {
@@ -2618,6 +2635,11 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           event.preventDefault();
         } else if (propId) {
           renderer.domElement.style.cursor = "pointer";
+        } else if (event.shiftKey) {
+          // Shift-drag on empty map draws a selection box (propMarquee.ts).
+          propMarquee.begin(event.pointerId, event.clientX, event.clientY);
+          renderer.domElement.setPointerCapture(event.pointerId);
+          renderer.domElement.style.cursor = "crosshair";
         } else {
           // Empty space remains available for moving the map camera in editor mode.
           if (cameraStateRef.current.following) cameraPanTarget.copy(currentLookTarget);
@@ -2663,6 +2685,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       }
     };
     const onPointerMove = (event: PointerEvent) => {
+      if (propMarquee.owns(event.pointerId)) { propMarquee.move(event.clientX, event.clientY); return; }
       if (cameraDrag?.pointerId !== event.pointerId && campusOverviewRef.current && !firstPersonViewRef.current && !mapEditModeRef.current && !buildModeRef.current && roomLayout) {
         const point = mapPositionFromPointer(event);
         const x = point ? point.x - mapWorld.width / 2 : Number.NaN;
@@ -2775,10 +2798,41 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       // gesture. Keep that gesture dedicated to rotation instead of changing
       // the camera distance underneath it.
       if (cameraDrag?.mode === "rotate" || (event.buttons & 2) !== 0) return;
-      dispatchCamera(cameraWheelEvent(cameraStateRef.current, event.deltaY, tppMaxDistanceMRef.current));
+      // Two fingers sideways on a trackpad turn the 3D camera (the 2D map stays north-up).
+      if (cameraStateRef.current.view !== "2d" && !firstPersonViewRef.current && wheelGesture(event) === "rotate") {
+        dispatchCamera({ type: "manual-rotate" });
+        cameraYawRef.current -= event.deltaX * TRACKPAD_ROTATE_RAD_PER_PX;
+        return;
+      }
+      const ratioBefore = cameraStateRef.current.zoomRatio;
+      const zoomsByRatio = cameraStateRef.current.editing || cameraStateRef.current.mode === "map2d";
+      dispatchCamera(cameraWheelEvent(cameraStateRef.current, event.deltaY, tppMaxDistanceMRef.current, event.ctrlKey));
+      // Editor views zoom toward the cursor instead of the screen centre (zoomAnchorTarget).
+      const anchor = zoomsByRatio && cameraStateRef.current.zoomRatio !== ratioBefore ? mapPositionFromPointer(event) : null;
+      if (anchor) {
+        if (cameraStateRef.current.following) { cameraPanTarget.copy(currentLookTarget); dispatchCamera({ type: "manual-drag" }); }
+        const next = zoomAnchorTarget(cameraPanTarget, anchor, cameraStateRef.current.zoomRatio / ratioBefore);
+        cameraPanTarget.x = next.x;
+        cameraPanTarget.z = next.z;
+      }
       if (cameraStateRef.current.mode === "tpp" || cameraStateRef.current.mode === "free" && !cameraStateRef.current.editing) setActiveFloatingGroup("zoom");
     };
     const stopRotating = (event: PointerEvent) => {
+      if (propMarquee.owns(event.pointerId)) {
+        const box = propMarquee.end();
+        renderer.domElement.style.cursor = "";
+        if (box && fullLayoutRef.current) {
+          const canvasBox = renderer.domElement.getBoundingClientRect();
+          const point = new THREE.Vector3();
+          const ids = propsInScreenBox(fullLayoutRef.current.props, box, (prop) => {
+            point.set(prop.x + mapWorld.width / 2, prop.elevation ?? 0, prop.z + mapWorld.depth / 2).project(camera);
+            if (point.z < -1 || point.z > 1) return null;
+            return { x: canvasBox.left + (point.x + 1) / 2 * canvasBox.width, y: canvasBox.top + (1 - point.y) / 2 * canvasBox.height };
+          });
+          buildCallbacksRef.current.onSelectMapItems?.(ids, { additive: true });
+        }
+        return;
+      }
       if (zoneAreaDrag?.pointerId === event.pointerId) {
         const point = zonePositionFromPointer(event);
         const end = point ? { x: Math.round(point.x), z: Math.round(point.z) } : zoneAreaDrag.start;
@@ -3021,6 +3075,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
 
     clientRuntimeMetrics.resetFrameSequence();
     let lastRenderedAtMs = 0;
+    let lastShadowRefreshAtMs = Number.NEGATIVE_INFINITY;
+    renderer.shadowMap.autoUpdate = false;
     const render = (now: number) => {
       const activity = renderActivity.current();
       if (activity.mode === "paused") return;
@@ -3150,7 +3206,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           if (dx * dx + dz * dz < 1.65 * 1.65) { someoneNearby = true; break; }
         }
         if (someoneNearby) door.openUntil = now + 700;
-        const shouldOpen = someoneNearby || now < door.openUntil;
+        const shouldOpen = doorShouldOpen(someoneNearby, now < door.openUntil, roomOccupied(door.room, players.values()));
         const easing = 1 - Math.exp(-delta * (shouldOpen ? 8 : 5));
         for (const leaf of door.hinges) {
           const targetAngle = shouldOpen ? leaf.openAngle : 0;
@@ -3215,7 +3271,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             const worldZ = parkedAt?.vehiclePropZ ?? prop.z;
             parked.position.set(worldX + (campusOverviewRef.current ? mapWorld.width / 2 : 0), 0, worldZ + (campusOverviewRef.current ? mapWorld.depth / 2 : 0));
             const parkedRotation = parkedAt?.vehiclePropRotation ?? prop.rotation;
-            parked.rotation.y = parkedRotation + (prop.vehicleId.startsWith("vehicle-") ? Math.PI : 0);
+            parked.rotation.y = parkedRotation + (prop.vehicleId.startsWith("vehicle-") && !boxModelFor(prop.vehicleId) ? Math.PI : 0);
           }
         }
         // A just-exited car is parked at its driver's position and remains usable there.
@@ -3322,7 +3378,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             avatarModelsFailed.add(id);
             if (!avatarLoadFailureLogged && !disposed) {
               avatarLoadFailureLogged = true;
-              console.warn("Could not load the Kenney character; keeping the procedural avatar.", error);
+              console.warn("Could not load the character; keeping the procedural avatar.", error);
             }
           });
         }
@@ -3528,15 +3584,17 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const vehicleRoot = vehicleGroups.get(id);
         if (vehicleRoot && vehicleId) {
           vehicleRoot.visible = true;
-          const vehiclePosition = vehiclePositions.get(id) ?? new THREE.Vector3(renderX, 0, renderZ);
-          vehiclePosition.x = THREE.MathUtils.lerp(vehiclePosition.x, renderX, blend);
-          vehiclePosition.z = THREE.MathUtils.lerp(vehiclePosition.z, renderZ, blend);
+          // Ride on the avatar's own smoothed position, so the car, its driver and the follow camera move together
+          // instead of three separately smoothed positions jittering against each other.
+          const vehiclePosition = vehiclePositions.get(id) ?? new THREE.Vector3(current.x, 0, current.z);
+          vehiclePosition.set(current.x, 0, current.z);
           vehiclePositions.set(id, vehiclePosition);
-          vehicleRoot.position.set(vehiclePosition.x, 0, vehiclePosition.z);
-          // Toy Car Kit models face local -Z; Car Kit cars face local +Z.
-          // Player movement rotation points along +Z at zero, so correct the
-          // toy models by a half turn to keep their nose aligned with travel.
-          vehicleRoot.rotation.y = player.rotation + (vehicleId.startsWith("vehicle-") ? Math.PI : 0);
+          vehicleRoot.position.copy(vehiclePosition);
+          // Toy Car Kit models face local -Z; Car Kit cars and generated voxel vehicles face local +Z.
+          // Player movement rotation points along +Z at zero, so the toy models get a half turn.
+          const targetVehicleRotation = player.rotation + (vehicleId.startsWith("vehicle-") && !boxModelFor(vehicleId) ? Math.PI : 0);
+          vehicleRoot.rotation.y = vehicleRoot.userData.steered ? lerpAngle(vehicleRoot.rotation.y, targetVehicleRotation, blend) : targetVehicleRotation;
+          vehicleRoot.userData.steered = true;
         }
       }
       updateVehicleEngineSound(Boolean(localPlayer?.vehicleId), localVehicleMoving);
@@ -3590,7 +3648,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         entry.label.visible = lobbyRoomNamesVisible && isWithinRoomLabelRadius(entry.root.position.x, entry.root.position.z);
       }
       mapSceneLayers.setEditing(buildModeRef.current);
-      for (const [id, highlight] of mapPropSelectionHighlights) highlight.visible = buildModeRef.current && selectedMapItemIdRef.current === id;
+      for (const [id, highlight] of mapPropSelectionHighlights) highlight.visible = buildModeRef.current && (selectedMapItemIdRef.current === id || selectedMapItemIdsRef.current.includes(id));
       for (const [id, highlight] of mapZoneSelectionHighlights) highlight.visible = mapEditModeRef.current && selectedMapZoneIdRef.current === id;
       mapEditOverlay.visible = campusOverviewRef.current && (mapEditModeRef.current || buildModeRef.current);
       // A lobby session renders and moves on the shared campus map; meeting/private
@@ -3660,6 +3718,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       camera.lookAt(visiblePose.lookAt);
       camera.updateMatrixWorld(true);
       const roofZones = coveredZones(roomLayout?.zones ?? [], localPlayerState, editing);
+      const frostedRoomZones = frostedZones(roomLayout?.zones ?? [], localPlayerState, lockedZoneIdsRef.current, editing);
       propModelVisibility.update(now, editing, localPlayerState, propVisibilityFocus(visiblePose.position, visiblePose.lookAt),
         roadsideScenery, deferredPropModelLoads, distanceCulledPropVisuals, roofZones, mapOffset, buildModeRef.current && !mapEditModeRef.current, roomLayout?.zones ?? [], currentPrivateZoneIdRef.current);
       for (const parked of parkedVehicleGroups.values()) parked.visible &&= !isCoveredPosition({ x: parked.position.x - mapOffset.x, z: parked.position.z - mapOffset.z }, roofZones);
@@ -3672,27 +3731,34 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (!buildModeRef.current || !campusOverviewRef.current || !actionMenu) {
           actionMenuElement.style.visibility = "hidden";
         } else {
-          const propObject = Array.from(mapSceneLayers.propRoots(campusMapProps)).find((child) => child.userData.officeMapPropId === actionMenu.id);
-          const prop = fullLayoutRef.current?.props.find((item) => item.id === actionMenu.id);
-          const definition = prop && ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
-          if (!propObject || !prop) {
+          // The 2D map anchors the menu above the prop's sprite; 3D projects the prop's top.
+          const rect = (cameraStateRef.current.mode === "map2d" ? map2dCanvas : renderer.domElement).getBoundingClientRect();
+          let anchorClient: { x: number; y: number } | null = null;
+          if (cameraStateRef.current.mode === "map2d") anchorClient = map2dRenderer.propMenuAnchor(actionMenu.id);
+          else {
+            const propObject = Array.from(mapSceneLayers.propRoots(campusMapProps)).find((child) => child.userData.officeMapPropId === actionMenu.id);
+            const prop = fullLayoutRef.current?.props.find((item) => item.id === actionMenu.id);
+            const definition = prop && ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
+            if (propObject && prop) {
+              const anchor = propObject.getWorldPosition(new THREE.Vector3());
+              anchor.y += (definition?.height ?? 0.5) + 0.18;
+              anchor.project(camera);
+              const inView = anchor.z >= -1 && anchor.z <= 1 && Math.abs(anchor.x) <= 1.15 && Math.abs(anchor.y) <= 1.15;
+              if (inView) anchorClient = { x: rect.left + (anchor.x + 1) * rect.width / 2, y: rect.top + (1 - anchor.y) * rect.height / 2 };
+            }
+          }
+          actionMenuElement.classList.toggle("is-compact", cameraStateRef.current.mode === "map2d");
+          if (!anchorClient) {
             actionMenuElement.style.visibility = "hidden";
           } else {
-            const anchor = propObject.getWorldPosition(new THREE.Vector3());
-            anchor.y += (definition?.height ?? 0.5) + 0.18;
-            anchor.project(camera);
-            const rect = renderer.domElement.getBoundingClientRect();
-            const inView = anchor.z >= -1 && anchor.z <= 1 && Math.abs(anchor.x) <= 1.15 && Math.abs(anchor.y) <= 1.15;
-            if (!inView) {
-              actionMenuElement.style.visibility = "hidden";
-            } else {
-              const anchorX = rect.left + (anchor.x + 1) * rect.width / 2;
-              const anchorY = rect.top + (1 - anchor.y) * rect.height / 2;
+            {
+              const anchorX = anchorClient.x;
+              const anchorY = anchorClient.y;
               const halfWidth = actionMenuElement.offsetWidth / 2;
               const left = THREE.MathUtils.clamp(anchorX, rect.left + halfWidth + 8, rect.right - halfWidth - 8);
               const top = anchorY - actionMenuElement.offsetHeight - 12 >= rect.top + 8
                 ? anchorY - actionMenuElement.offsetHeight - 12
-                : Math.min(rect.bottom - actionMenuElement.offsetHeight - 8, anchorY + 14);
+                : Math.max(rect.top + 8, Math.min(rect.bottom - actionMenuElement.offsetHeight - 8, anchorY + 14));
               actionMenuElement.style.left = `${left}px`;
               actionMenuElement.style.top = `${top}px`;
               actionMenuElement.style.visibility = "visible";
@@ -3828,8 +3894,28 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       placementGhost.visible = Boolean(activePlacementAsset && hasPlacementPointer && campusOverviewRef.current && buildModeRef.current);
       if (placementGhost.visible) {
         placementGhost.position.set(placementGhostPosition.x, placementGhostElevation, placementGhostPosition.z);
+        // Red ghost when the spot breaks a placement rule; cyan guides to props lined up with it (placementFeedback.ts).
+        const layoutX = placementGhostPosition.x - mapWorld.width / 2, layoutZ = placementGhostPosition.z - mapWorld.depth / 2;
+        const feedbackKey = `${activePlacementAsset}|${layoutX.toFixed(2)}|${layoutZ.toFixed(2)}|${fullLayoutRef.current?.props.length ?? 0}`;
+        if (feedbackKey !== placementFeedbackKey && fullLayoutRef.current && activePlacementAsset) {
+          placementFeedbackKey = feedbackKey;
+          const feedback = placementFeedback(activePlacementAsset, layoutX, layoutZ, fullLayoutRef.current);
+          const definition = ROOM_PROP_CATALOG.find((item) => item.asset === activePlacementAsset);
+          (placementFootprint.material as THREE.MeshBasicMaterial).color.set(feedback.issue ? "#e63946" : definition?.collision ? "#ffb703" : "#219ebc");
+          (placementOutline.material as THREE.LineBasicMaterial).color.set(feedback.issue ? "#e63946" : definition?.collision ? "#fb8500" : "#219ebc");
+          for (const child of placementGuides.children) (child as THREE.Line).geometry.dispose();
+          placementGuides.clear();
+          for (const guide of feedback.guides) {
+            const a = guide.axis === "x" ? new THREE.Vector3(guide.at, 0.07, guide.from) : new THREE.Vector3(guide.from, 0.07, guide.at);
+            const b = guide.axis === "x" ? new THREE.Vector3(guide.at, 0.07, guide.to) : new THREE.Vector3(guide.to, 0.07, guide.at);
+            const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), placementGuideMaterial);
+            line.position.set(mapWorld.width / 2, 0, mapWorld.depth / 2);
+            placementGuides.add(line);
+          }
+        }
       }
-      zoneRoofs.update(roofZones, players.values(), camera, framePolicy.update3dPresentation && campusOverviewRef.current);
+      placementGuides.visible = placementGhost.visible;
+      zoneRoofs.update(roofZones, players.values(), camera, framePolicy.update3dPresentation && campusOverviewRef.current, frostedRoomZones);
       renderer.domElement.style.opacity = showMap2d ? "0" : "1";
       if (map2dViewRef) map2dViewRef.current = showMap2d;
       const locate = locateRequestRef?.current;
@@ -3883,7 +3969,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const nameHeight = isDriving ? VEHICLE_NAME_TAG_HEIGHT_M : characterHeightM === undefined ? CHARACTER_NAME_TAG_HEIGHT_M : characterHeightM + CHARACTER_NAME_TAG_CLEARANCE_M;
           const showNameTag = nameAnchor !== undefined && shouldShowNameTag({
             isLocal: id === localId, map2d: false, firstPerson: firstPersonViewRef.current,
-            covered: campusOverviewRef.current && isCoveredPosition(player, roofZones), distanceToCameraM: nameAnchor.distanceTo(camera.position),
+            covered: (campusOverviewRef.current && isCoveredPosition(player, roofZones)) || isCoveredPosition(player, frostedRoomZones), distanceToCameraM: nameAnchor.distanceTo(camera.position),
           });
           if (!nameAnchor || !showNameTag) { if (label.style.display !== "none") label.style.display = "none"; continue; }
           const projected = vehicleNameProjection.set(nameAnchor.x, nameAnchor.y + nameHeight, nameAnchor.z).project(camera);
@@ -3902,14 +3988,24 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       map2dCenterRef.current = map2dRenderer.frame({ presentation: mapPresentationRef.current, editing, reduceMotion, idleAnimationsEnabled: idleAnimationsEnabledRef.current,
         editProps: buildModeRef.current && !mapEditModeRef.current,
         currentPrivateZoneId: currentPrivateZoneIdRef.current,
+        lockedZoneIds: lockedZoneIdsRef.current,
+        placingAsset: buildModeRef.current && !mapEditModeRef.current ? selectedAssetRef.current ?? null : null,
+        selectedPropIds: [selectedMapItemIdRef.current, ...(selectedMapItemIdsRef.current ?? [])].filter((id): id is string => Boolean(id)),
         visible: showMap2d, following: cameraStateRef.current.following, view: cameraStateRef.current.view, layout: fullLayoutRef.current, widthM: mapWorld.width, depthM: mapWorld.depth, configVersion: propsConfigVersion,
         projection: { center: map2dCenterRef.current, pxPerM: cameraStateRef.current.map2dScalePxPerM, widthPx: host.clientWidth, heightPx: host.clientHeight, dpr: window.devicePixelRatio || 1 },
         players: playersRef.current, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelFeedbackRef.current?.destination ?? null, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
       socialOverlay.frame({ camera, players: playersRef.current, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
       if (framePolicy.renderThreeScene) {
+        // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their
+        // shadows) instead of re-rendering every caster into it every frame.
+        if (renderer.shadowMap.enabled && now - lastShadowRefreshAtMs >= SHADOW_REFRESH_INTERVAL_MS) {
+          renderer.shadowMap.needsUpdate = true;
+          lastShadowRefreshAtMs = now;
+        }
+        if (!reduceMotion) setVoxelAnimationTime(performance.now() / 1000);
         const renderStartedAtMs = performance.now();
         renderer.render(scene, camera);
-        clientRuntimeMetrics.recordRender(performance.now() - renderStartedAtMs);
+        clientRuntimeMetrics.recordRender(performance.now() - renderStartedAtMs, renderer.info.render.calls, renderer.info.render.triangles);
       }
       if (renderActivity.current().mode !== "paused") {
         clientRuntimeMetrics.recordFrame(performance.now() - frameStartedAtMs, now);
@@ -3934,6 +4030,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       cameraPositionRef.current = camera.position.clone();
       cameraOcclusion.dispose();
       zoneRoofs.dispose();
+      propMarquee.dispose();
       disposed = true;
       zoneLockIconsRef.current.clear();
       cancelAnimationFrame(animationFrame);
@@ -3971,9 +4068,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       firstPersonEffects.length = 0;
       if (blasterAudio) void blasterAudio.close();
       furniturePieces.forEach(disposeObjectResources);
+      boxModelInstances.dispose();
       campusPropTemplates.forEach(disposeObjectResources);
-      if (floorTemplate) disposeObjectResources(floorTemplate);
-      if (wallTemplate) disposeObjectResources(wallTemplate);
       fallbackFloor.geometry.dispose();
       (fallbackFloor.material as THREE.Material).dispose();
       (meetingRug.geometry).dispose();
@@ -4052,8 +4148,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       </div>
       {buildMode && movePropArmedId && <div className="modify-props-move-toast" role="status">Click and drag the selected prop. Right-drag rotates the camera in 3D.</div>}
       {buildMode && propActionMenu && <div ref={propActionMenuElementRef} className="prop-action-menu" style={{ left: propActionMenu.x, top: propActionMenu.y }} role="toolbar" aria-label="Actions for selected prop" onPointerDown={(event) => event.stopPropagation()}>
-        <button type="button" title="Click, then left-drag on the map to move this prop" aria-label="Move prop" onClick={() => { onSelectMapItem?.(propActionMenu.id); onPlacementComplete?.(); movePropArmedIdRef.current = propActionMenu.id; setMovePropArmedId(propActionMenu.id); setPropActionMenu(null); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7M5 5v14" /></svg><span>Move</span></button>
-        <button type="button" title="Rotate prop 90 degrees" aria-label="Rotate prop 90 degrees" onClick={() => { onSelectMapItem?.(propActionMenu.id); onRotateProp?.(propActionMenu.id); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5M20 12a8 8 0 1 1-2.34-5.66L20 9" /></svg><span>Rotate</span></button>
+        {cameraState.mode !== "map2d" && <button type="button" title="Click, then left-drag on the map to move this prop" aria-label="Move prop" onClick={() => { onSelectMapItem?.(propActionMenu.id); onPlacementComplete?.(); movePropArmedIdRef.current = propActionMenu.id; setMovePropArmedId(propActionMenu.id); setPropActionMenu(null); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7M5 5v14" /></svg><span>Move</span></button>}
+        <button type="button" title="Rotate prop 90 degrees" aria-label="Rotate prop 90 degrees" onClick={() => { onSelectMapItem?.(propActionMenu.id); onRotateProp?.(propActionMenu.id); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg><span>Rotate</span></button>
         <button type="button" className="is-danger" title="Delete prop" aria-label="Delete prop" onClick={() => { onDeleteProp?.(propActionMenu.id); onSelectMapItem?.(null); setPropActionMenu(null); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg><span>Delete</span></button>
       </div>}
       {(nearbyVehicle || isDriving) && <div role="status" aria-live="polite" style={{ position: "absolute", zIndex: 6, left: "50%", bottom: "104px", transform: "translateX(-50%)", display: "flex", alignItems: "center", gap: 9, padding: "9px 13px", border: "1px solid rgba(255,255,255,.32)", borderRadius: 12, background: "rgba(2,48,71,.92)", color: "#f4fbff", boxShadow: "0 8px 24px rgba(2,26,39,.24)", fontSize: 12, fontWeight: 650, pointerEvents: "none", whiteSpace: "nowrap" }}>
@@ -4078,12 +4174,12 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         <header><div><span className="eyebrow">FIRST PERSON</span><h2>Weapon inventory</h2></div><button type="button" aria-label="Close weapon inventory" onClick={() => setWeaponInventoryOpen(false)}>×</button></header>
         <div className="weapon-inventory-grid" role="listbox" aria-label="Choose a blaster">
           {KENNEY_BLASTER_IDS.map((weaponId) => <button key={weaponId} className={`weapon-inventory-card${selectedBlasterId === weaponId ? " is-selected" : ""}`} type="button" role="option" aria-selected={selectedBlasterId === weaponId} onClick={() => { setSelectedBlasterId(weaponId); selectedBlasterIdRef.current = weaponId; buildCallbacksRef.current.onWeaponEquip?.(weaponId); setWeaponInventoryOpen(false); }}>
-            <img src={`/assets/kenney/blaster-kit/Previews/${weaponId}.png`} alt="" loading="lazy" />
+            <img src={boxModelThumbnailUrl(weaponId) ?? ""} alt="" loading="lazy" />
             <span>Blaster {weaponId.slice(-1).toUpperCase()}</span>
             {selectedBlasterId === weaponId && <small>Equipped</small>}
           </button>)}
         </div>
-        <p>18 Kenney Blaster Kit models · Press B to close · Click the scene to fire.</p>
+        <p>18 blasters · Press B to close · Click the scene to fire.</p>
       </section>}
     </>
   );

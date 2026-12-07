@@ -1,15 +1,15 @@
 import * as THREE from "three";
-import { loadGltfAsset } from "../assets/loaders";
 
 export type WorldDestination = { x: number; z: number };
 
-const MAGIC_CIRCLE_MODEL_URL = "/assets/pixor/magic-circle/magic-circle.glb";
+const BEACON_SPIN_RAD_PER_S = 1.2;
+const BEACON_PULSE_HZ = 1.4;
 const OFFSCREEN_INDICATOR_SIZE_PX = 44;
 
-/** A glowing animated magic circle placed at the active world-space destination. */
+/** Glowing rings drawn in code at the active world-space destination. */
 export function createWorldDestinationBeacon(host: HTMLElement, scene: THREE.Scene) {
   // Keep a small screen-space marker only when the destination is outside the
-  // camera view. The actual destination is marked by Pixor's animated GLB.
+  // camera view. The destination itself is marked by procedural rings.
   const offscreenIndicator = document.createElement("div");
   offscreenIndicator.className = "world-destination-beacon";
   offscreenIndicator.setAttribute("role", "img");
@@ -66,34 +66,25 @@ export function createWorldDestinationBeacon(host: HTMLElement, scene: THREE.Sce
 
   const target = new THREE.Vector3();
   let hasTarget = false;
-  let disposed = false;
-  let mixer: THREE.AnimationMixer | null = null;
   let lastFrameAt = performance.now();
-
+  const ringMaterial = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const flat = (mesh: THREE.Mesh) => { mesh.rotation.x = -Math.PI / 2; return mesh; };
+  const outer = flat(new THREE.Mesh(new THREE.RingGeometry(0.62, 0.72, 48), ringMaterial(0xc9a2ff, 0.9)));
+  const dashes = new THREE.Group();
+  for (let i = 0; i < 12; i += 1) {
+    const dash = flat(new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 6, 1, (i / 12) * Math.PI * 2, Math.PI / 12), ringMaterial(0xe8d8ff, 0.95)));
+    dashes.add(dash);
+  }
+  const core = flat(new THREE.Mesh(new THREE.CircleGeometry(0.16, 24), ringMaterial(0xffffff, 0.85)));
+  const glow = flat(new THREE.Mesh(new THREE.CircleGeometry(0.8, 32), ringMaterial(0x9466ff, 0.18)));
+  modelRoot.add(glow, outer, dashes, core);
   const disposeModel = (root: THREE.Object3D) => {
     root.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
       object.geometry.dispose();
-      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-        for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose();
-        material.dispose();
-      }
+      (object.material as THREE.Material).dispose();
     });
   };
-
-  void loadGltfAsset(MAGIC_CIRCLE_MODEL_URL).then((gltf) => {
-    if (disposed) {
-      disposeModel(gltf.scene);
-      return;
-    }
-    modelRoot.add(gltf.scene);
-    if (gltf.animations.length) {
-      mixer = new THREE.AnimationMixer(gltf.scene);
-      for (const clip of gltf.animations) mixer.clipAction(clip).play();
-    }
-  }).catch((error: unknown) => {
-    console.warn("Could not load the automove magic-circle model.", error);
-  });
 
   return {
     setTarget(position: WorldDestination) {
@@ -108,8 +99,11 @@ export function createWorldDestinationBeacon(host: HTMLElement, scene: THREE.Sce
     },
     render(camera: THREE.Camera, visible: boolean) {
       const now = performance.now();
-      mixer?.update(Math.min(0.05, Math.max(0, (now - lastFrameAt) / 1000)));
+      const dt = Math.min(0.05, Math.max(0, (now - lastFrameAt) / 1000));
       lastFrameAt = now;
+      outer.rotation.z += dt * BEACON_SPIN_RAD_PER_S;
+      dashes.rotation.y -= dt * BEACON_SPIN_RAD_PER_S * 1.4;
+      core.scale.setScalar(1 + 0.25 * Math.sin(now / 1000 * Math.PI * 2 * BEACON_PULSE_HZ));
       if (!hasTarget || !visible || host.clientWidth <= 0 || host.clientHeight <= 0) {
         modelRoot.visible = false;
         offscreenIndicator.style.display = "none";
@@ -136,10 +130,7 @@ export function createWorldDestinationBeacon(host: HTMLElement, scene: THREE.Sce
       innerRing.style.transform = `rotate(${-rotation * 1.4}deg)`;
     },
     dispose() {
-      disposed = true;
       hasTarget = false;
-      mixer?.stopAllAction();
-      mixer = null;
       scene.remove(modelRoot);
       disposeModel(modelRoot);
       offscreenIndicator.remove();

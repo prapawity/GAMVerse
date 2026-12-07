@@ -35,10 +35,9 @@ export function pickCharacterClips<T extends NamedClip>(clips: readonly T[], imp
 
 /**
  * Decides whether a model's limbs are driven by the bone-name based procedural rig instead of its own clips.
- * Packs that ship T-pose models always use it. An uploaded model uses it when it has no walk clip, otherwise it
+ * Preset voxel characters ship their own clips. An uploaded model uses it when it has no walk clip, otherwise it
  * would stay in its T-pose while moving.
  */
 export function shouldUseProceduralRig(characterId: string, clips: CharacterClips<NamedClip>): boolean {
-  if (characterId.startsWith("character-pm-") || characterId.startsWith("character-kaykit-")) return true;
   return characterId.startsWith("custom-") && !clips.walk;
 }

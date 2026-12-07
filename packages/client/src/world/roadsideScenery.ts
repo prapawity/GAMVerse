@@ -181,6 +181,11 @@ export class RoadsideSceneryVisibility {
     this.notify(listener);
   }
 
+  /** Drop the visibility listeners of batches being rebuilt (any listener covering one of these props). */
+  releaseInstances(propIds: ReadonlySet<string>) {
+    for (const listener of this.instanceListeners) if (listener.ids.some((id) => propIds.has(id))) this.instanceListeners.delete(listener);
+  }
+
   private notify(listener: { ids: readonly string[]; apply: (visible: boolean[]) => void; last: string }) {
     const flags = listener.ids.map(id => this.visibilityFor(id) ?? true);
     const key = flags.map(flag => (flag ? "1" : "0")).join("");

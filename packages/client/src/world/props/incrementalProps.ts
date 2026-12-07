@@ -1,5 +1,4 @@
 import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
-import { isInstancedScenery } from "../instancedScenery";
 
 const catalogByAsset = new Map<string, (typeof ROOM_PROP_CATALOG)[number]>();
 for (const definition of ROOM_PROP_CATALOG) if (!catalogByAsset.has(definition.asset)) catalogByAsset.set(definition.asset, definition);
@@ -7,13 +6,13 @@ for (const definition of ROOM_PROP_CATALOG) if (!catalogByAsset.has(definition.a
 const ROAD_TILE_GROUP = "Roads · Tiles";
 
 /**
- * Props the scene can add, move and remove one at a time. Vehicles (own layer
- * and handles), instanced scenery (batched by asset) and legacy road tiles
- * (replaced by the roadway network) still need a full scene rebuild.
+ * Props the scene can add, move and remove without a full rebuild. Instanced scenery
+ * rebuilds only its own batch (sceneryPlan.ts). Vehicles (own layer and handles) and
+ * legacy road tiles (replaced by the roadway network) still need a full scene rebuild.
  */
 export function isIncrementalProp(prop: Pick<RoomLayoutProp, "asset">, layoutHasRoadways: boolean) {
   const catalog = catalogByAsset.get(prop.asset);
-  if (!catalog || catalog.vehicleId || isInstancedScenery(catalog)) return false;
+  if (!catalog || catalog.vehicleId) return false;
   if (layoutHasRoadways && catalog.group === ROAD_TILE_GROUP) return false;
   return true;
 }

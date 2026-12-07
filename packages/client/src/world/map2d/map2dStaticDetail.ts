@@ -1,3 +1,4 @@
+import { SHIP_PALETTE } from "../shipPalette";
 import type { RoomLayoutWall, RoomLayoutDoor } from "@gammyverse/shared";
 
 const MAP2D_PROP_HUE_RANGE_DEG = 360;
@@ -11,8 +12,8 @@ export const MAP2D_ZONE_LABEL_MIN_FONT_PX = 10;
 export const MAP2D_ZONE_LABEL_MAX_FONT_PX = 18;
 export const MAP2D_WALL_MIN_THICKNESS_PX = 3;
 export const MAP2D_DETAIL_PALETTE = {
-  grass: "#c4d9b4", floor: "#efe1cc", grid: "#ded6c5", asphalt: "#798782",
-  roadLine: "#f9e6a0", wall: "#293c4a", door: "#d49d49", border: "#566c70",
+  grass: "#c4d9b4", floor: "#efe1cc", grid: "#ded6c5", asphalt: SHIP_PALETTE.corridor,
+  roadLine: SHIP_PALETTE.guideLight, wall: "#293c4a", door: "#d49d49", border: "#566c70",
   zone: { private: "#d6dfee", meeting: "#f0dfbd", restroom: "#c5e5df" },
   props: { nature: "#498957", furniture: "#bf8647", vehicles: "#467da6", technology: "#8772ac", walls: "#6e7783", outdoor: "#bb6860" },
 } as const;

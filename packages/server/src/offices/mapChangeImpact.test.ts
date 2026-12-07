@@ -25,7 +25,7 @@ test("colliding props, seats, walls and zones invalidate navigation", () => {
   const empty = layout([]);
   assert.equal(classifyMapChange(empty, layout([prop("wall", BLOCKER)])).navigationChanged, true);
   assert.equal(classifyMapChange(layout([prop("wall", BLOCKER)]), empty).navigationChanged, true, "removing a blocker also reopens routes");
-  const seat = classifyMapChange(empty, layout([prop("chair", SEAT)]));
+  const seat = classifyMapChange(empty, layout([prop("vx-chair-compact-wood-oak", SEAT)]));
   assert.equal(seat.seatsChanged, true);
   assert.equal(seat.navigationChanged, true);
   const zone = { id: "z", kind: "meeting" as const, name: "Z", x: 0, z: 0, width: 2, depth: 2, color: "#fff" };

@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 ---
 
-You implement client changes in GAMVerse. Read `AGENTS.md` first and follow it exactly; it is the single rulebook. Also read the plan in `docs/` that the task names and implement only that scope.
+You implement client changes in GAMVerse. Read `AGENTS.md` first and follow it exactly; it is the single rulebook. Also read the plan under Open work in `PROJECT_DOCS.md` that the task names and implement only that scope.
 
 ## Area rules
 - Do not grow the god-files (`world/WorldCanvas.tsx`, `ui/OfficeApp.tsx`). Put new logic in a focused module next to them and import it. Extract a block you change when the change allows.

@@ -3,7 +3,7 @@ import test from "node:test";
 import { CAMERA } from "@gammyverse/shared";
 import { MathUtils, Vector3 } from "three";
 import { cameraReducer, createCameraState } from "./cameraState";
-import { rotateFirstPersonAim, panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, findClosestScreenTarget, cameraWheelEvent, cameraZoomButtonEvent, panEditorCamera, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./cameraInput";
+import { rotateFirstPersonAim, panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, findClosestScreenTarget, cameraWheelEvent, cameraZoomButtonEvent, panEditorCamera, isConflictingCameraPointerDown, canFinishCameraPointerGesture , zoomAnchorTarget, CAMERA_PINCH_SENSITIVITY_PER_PIXEL } from "./cameraInput";
 import { CAMPUS_MAX_ZOOM_RATIO, FPP_POINTER_SENSITIVITY_RAD_PER_PIXEL } from "./constants";
 
 const EXPECTED_LIMIT_DEG = 75;
@@ -139,4 +139,17 @@ test("2D wheel and button zoom stay in 2D until an explicit mode switch", () => 
     assert.equal(state.view, "2d");
     assert.equal(state.mode, "map2d");
   }
+});
+
+test("two fingers sideways on a trackpad rotate the 3D camera; pinch, vertical scroll and mouse wheels zoom", async () => {
+  const { wheelGesture } = await import("./cameraInput");
+  assert.equal(wheelGesture({ deltaX: 12, deltaY: 2, ctrlKey: false }), "rotate");
+  assert.equal(wheelGesture({ deltaX: 0, deltaY: 100, ctrlKey: false }), "zoom", "a mouse wheel never scrolls sideways");
+  assert.equal(wheelGesture({ deltaX: 12, deltaY: 2, ctrlKey: true }), "zoom", "pinch");
+});
+
+test("zoomAnchorTarget keeps the cursor point fixed and pinch zoom tracks the fingers", () => {
+  assert.deepEqual(zoomAnchorTarget({ x: 10, z: 10 }, { x: 20, z: 0 }, 0.5), { x: 15, z: 5 });
+  assert.deepEqual(zoomAnchorTarget({ x: 3, z: 4 }, { x: 3, z: 4 }, 2), { x: 3, z: 4 });
+  assert.equal(CAMERA_PINCH_SENSITIVITY_PER_PIXEL, 0.01);
 });

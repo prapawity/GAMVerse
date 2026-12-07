@@ -27,6 +27,8 @@ type Props = {
   playersRef: MutableRefObject<Map<string, Map2dPoint & { presence?: string }>>;
   localSessionIdRef: MutableRefObject<string | null>;
   cameraYawRef: MutableRefObject<number>;
+  /** True while the 2D map is shown: it is always drawn north-up, so the minimap must not turn with the 3D camera. */
+  northUpRef?: MutableRefObject<boolean>;
   hidden: boolean;
 };
 export function minimapProjection(
@@ -47,6 +49,7 @@ export function Minimap({
   playersRef,
   localSessionIdRef,
   cameraYawRef,
+  northUpRef,
   hidden,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -81,7 +84,7 @@ export function Minimap({
       const mapProjection = localPlayer
         ? { ...projection, center: { x: localPlayer.x, z: localPlayer.z } }
         : projection;
-      const yaw = cameraYawRef.current;
+      const yaw = northUpRef?.current ? 0 : cameraYawRef.current;
       ctx.save();
       ctx.translate(MINIMAP_WIDTH_PX / 2, MINIMAP_HEIGHT_PX / 2);
       ctx.rotate(minimapRotationRad(yaw));
@@ -109,7 +112,10 @@ export function Minimap({
         ctx.fill();
       }
       if (compassRoseRef.current) {
-        compassRoseRef.current.style.transform = `rotate(${compassRotationDeg(yaw)}deg)`;
+        // The rose turns with the view; each letter turns back so it always reads upright.
+        const deg = compassRotationDeg(yaw);
+        compassRoseRef.current.style.transform = `rotate(${deg}deg)`;
+        compassRoseRef.current.style.setProperty("--compass-letter-rotation", `${-deg}deg`);
       }
       return true;
     };

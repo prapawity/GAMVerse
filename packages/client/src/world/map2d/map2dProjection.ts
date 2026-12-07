@@ -2,6 +2,7 @@ import {
   MAP2D_MIN_SCALE_PX_PER_M,
   MAP2D_MAX_SCALE_PX_PER_M,
   MAP2D_ZOOM_WHEEL_FACTOR_PER_PX,
+  MAP2D_PINCH_FACTOR_PER_PX,
 } from "./constants";
 
 export type Map2dPoint = { x: number; z: number };
@@ -87,9 +88,8 @@ export function clampMap2dScale(pxPerM: number): number {
   );
 }
 
-/** Wheel zoom: scrolling up (negative deltaY) zooms in. Result is clamped. */
-export function map2dWheelScale(pxPerM: number, deltaYPx: number): number {
-  return clampMap2dScale(
-    pxPerM * Math.exp(-deltaYPx * MAP2D_ZOOM_WHEEL_FACTOR_PER_PX),
-  );
+/** Wheel zoom: scrolling up (negative deltaY) zooms in. A pinch (ctrl+wheel) follows the fingers. Result is clamped. */
+export function map2dWheelScale(pxPerM: number, deltaYPx: number, pinch = false): number {
+  const factor = pinch ? MAP2D_PINCH_FACTOR_PER_PX : MAP2D_ZOOM_WHEEL_FACTOR_PER_PX;
+  return clampMap2dScale(pxPerM * Math.exp(-deltaYPx * factor));
 }

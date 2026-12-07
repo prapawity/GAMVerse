@@ -1,6 +1,7 @@
 import { campusRoomStyle, type RoomLayoutZone } from "@gammyverse/shared";
 
-export const CAMPUS_GRASS_COLOR = 0xb8d2a5;
+/** Outdoor ground of a campus: the ship's deck plating (see PROJECT_DOCS.md, Spaceship theme). */
+export const CAMPUS_GRASS_COLOR = 0xa7b0ba;
 export const CAMPUS_STONE_COLOR = 0xe9e8df;
 export const ZONE_COLOR_OPACITY = 0.22;
 

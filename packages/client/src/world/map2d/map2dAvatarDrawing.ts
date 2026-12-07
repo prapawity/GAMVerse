@@ -1,3 +1,4 @@
+import { outlinedAvatarFrame, outlineSourcePx } from "./avatarOutline";
 import { sampleAvatarDance } from "../avatarDance";
 import { MAP2D_COLORS } from "./constants";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
@@ -66,8 +67,15 @@ export function drawMap2dAvatar(
     const target = avatarSpriteScreenRect(screen.x, screen.y, p.pxPerM);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(sprite, source.x, source.y, source.width, source.height, target.x,
-      lying ? screen.y - target.height / 2 : target.y, target.width, target.height);
+    const targetY = lying ? screen.y - target.height / 2 : target.y;
+    if (typeof document === "undefined") ctx.drawImage(sprite, source.x, source.y, source.width, source.height, target.x, targetY, target.width, target.height);
+    else {
+      // Outlined like the props (avatarOutline.ts); the outline padding grows the drawn rect by the same ratio.
+      const outline = outlineSourcePx(source.width, target.width);
+      const frame = outlinedAvatarFrame(sprite, source, outline);
+      const k = target.width / source.width;
+      ctx.drawImage(frame, target.x - outline * k, targetY - outline * k, frame.width * k, frame.height * k);
+    }
   } else drawAvatarFallback(ctx, screen.x, screen.y, player, visual, avatarFallbackScale(p.pxPerM));
   ctx.restore();
   const markerScale = avatarMarkerScale(p.pxPerM);

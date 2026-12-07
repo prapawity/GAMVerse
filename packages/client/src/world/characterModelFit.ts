@@ -1,8 +1,13 @@
+import { PLAYER_HEIGHT_M, PLAYER_MIN_HEIGHT_M } from "@gammyverse/shared";
 import * as THREE from "three";
 
-export const CHARACTER_MAX_HEIGHT_M = 2.5;
-export const CHARACTER_MAX_WIDTH_M = 1.55;
-export const CHARACTER_MAX_DEPTH_M = 1.55;
+// People are 1.3 to 1.5 m tall and slim, in real scale with props (a desk is about 0.8 m).
+// Fitting is uniform, so a wide model shrinks as a whole instead of being squashed,
+// but never below the minimum height: height wins over the width envelope.
+export const CHARACTER_MAX_HEIGHT_M = PLAYER_HEIGHT_M;
+export const CHARACTER_MIN_HEIGHT_M = PLAYER_MIN_HEIGHT_M;
+export const CHARACTER_MAX_WIDTH_M = 0.7;
+export const CHARACTER_MAX_DEPTH_M = 0.7;
 
 type Point3 = { x: number; y: number; z: number };
 type CharacterBounds = { min: Point3; max: Point3 };
@@ -14,7 +19,8 @@ export function characterModelFitTransform({ min, max }: CharacterBounds): { sca
   const height = max.y - min.y;
   const depth = max.z - min.z;
   if (![width, height, depth].every(Number.isFinite) || width < 0 || height <= 0 || depth < 0) return null;
-  const scale = Math.min(CHARACTER_MAX_HEIGHT_M / height, CHARACTER_MAX_WIDTH_M / width, CHARACTER_MAX_DEPTH_M / depth);
+  const envelope = Math.min(CHARACTER_MAX_HEIGHT_M / height, CHARACTER_MAX_WIDTH_M / width, CHARACTER_MAX_DEPTH_M / depth);
+  const scale = Math.max(envelope, CHARACTER_MIN_HEIGHT_M / height);
   const offset = { x: -(min.x + width / 2) * scale, y: -min.y * scale, z: -(min.z + depth / 2) * scale };
   return scale > 0 && [scale, offset.x, offset.y, offset.z].every(Number.isFinite) ? { scale, offset } : null;
 }

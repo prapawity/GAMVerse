@@ -1,15 +1,18 @@
 import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 import type { RoomLayoutZone } from "./roomLayout.js";
 
-const STALL_COUNT_PER_SIDE = 5;
-const STALL_SPACING_M = 2.2;
-const TOILET_WALL_INSET_M = 1.4;
+/** An 8 × 6 m restroom: two stalls on each side wall, a three-basin vanity on the far wall, a plant and bin by the door. */
+export const RESTROOM_WIDTH_M = 8;
+export const RESTROOM_DEPTH_M = 6;
+const STALL_COUNT_PER_SIDE = 2;
+const STALL_SPACING_M = 2;
+const TOILET_WALL_INSET_M = 0.8;
 const PARTITION_REAR_OFFSET_M = 0.15;
-const WASH_ISLAND_X_M = -1.4;
-const WASH_BACKBOARD_X_M = -2.1;
+const VANITY_WALL_INSET_M = 0.6;
+const SINK_SPACING_M = 1.2;
+const SINK_COUNT = 3;
 const MIRROR_ELEVATION_M = 1.15;
-const WET_WALL_INSET_M = 1.5;
-const DECOR_WALL_INSET_M = 1.4;
+const DOOR_DECOR_INSET_M = 0.7;
 
 /** Author one south-entry plan, then rotate the entire plan with the actual door. */
 export function campusRestroomFixtures(
@@ -24,34 +27,26 @@ export function campusRestroomFixtures(
   for (const [side, sign] of [["west", -1], ["east", 1]] as const) {
     const xM = sign * (widthM / 2 - TOILET_WALL_INSET_M);
     for (let index = 0; index < STALL_COUNT_PER_SIDE; index += 1) {
-      const zM = (index - (STALL_COUNT_PER_SIDE - 1) / 2) * STALL_SPACING_M;
+      const zM = -depthM / 2 + 1.2 + index * STALL_SPACING_M;
       placements.push(
-        { key: `toilet-${side}-${index + 1}`, asset: "kit:toilet", xM, zM, rotationRad: sign * Math.PI / 2 },
+        { key: `toilet-${side}-${index + 1}`, asset: "vx-bathroom-toilet-white", xM, zM, rotationRad: sign * Math.PI / 2 },
         { key: `partition-${side}-${index + 1}`, asset: "office-restroom-partition", xM: xM + sign * PARTITION_REAR_OFFSET_M, zM, rotationRad: -sign * Math.PI / 2 },
       );
     }
-    const decorZ = depthM / 2 - 1.6;
-    const decorX = sign * (widthM / 2 - DECOR_WALL_INSET_M);
+    const decorZ = depthM / 2 - DOOR_DECOR_INSET_M;
     placements.push(
-      { key: `sofa-${side}`, asset: "kit:loungesofa", xM: decorX, zM: decorZ, rotationRad: sign * Math.PI / 2 },
-      { key: `plant-${side}`, asset: "kit:plantsmall1", xM: decorX - sign * 2.1, zM: decorZ },
-      { key: `trashcan-${side}`, asset: "kit:trashcan", xM: decorX - sign * 3.5, zM: decorZ },
+      { key: `plant-${side}`, asset: "vx-potted-fern-terracotta", xM: sign * (widthM / 2 - DOOR_DECOR_INSET_M), zM: decorZ },
+      { key: `trashcan-${side}`, asset: "vx-street-bin-graphite", xM: sign * (widthM / 2 - 1.5), zM: decorZ },
     );
   }
-  placements.push({ key: "wash-backboard", asset: "office-restroom-wash-backboard", xM: WASH_BACKBOARD_X_M, zM: 0, rotationRad: Math.PI / 2 });
-  for (let index = 0; index < STALL_COUNT_PER_SIDE; index += 1) {
-    const zM = (index - (STALL_COUNT_PER_SIDE - 1) / 2) * STALL_SPACING_M;
+  for (let index = 0; index < SINK_COUNT; index += 1) {
+    const xM = (index - (SINK_COUNT - 1) / 2) * SINK_SPACING_M;
+    const zM = -depthM / 2 + VANITY_WALL_INSET_M;
     placements.push(
-      { key: `sink-${index + 1}`, asset: "kit:bathroomsink", xM: WASH_ISLAND_X_M, zM, rotationRad: -Math.PI / 2 },
-      { key: `mirror-${index + 1}`, asset: "kit:bathroommirror", xM: WASH_BACKBOARD_X_M + 0.2, zM, rotationRad: -Math.PI / 2, elevationM: MIRROR_ELEVATION_M },
+      { key: `sink-${index + 1}`, asset: "vx-bathroom-basin-white", xM, zM, rotationRad: Math.PI },
+      { key: `mirror-${index + 1}`, asset: "vx-bathroom-mirror-white", xM, zM: zM - 0.2, rotationRad: Math.PI, elevationM: MIRROR_ELEVATION_M, collision: false },
     );
   }
-  for (const [key, asset, xM] of [
-    ["shower-1", "kit:shower", -5.4],
-    ["bathtub-1", "kit:bathtub", -1.8],
-    ["bathtub-2", "kit:bathtub", 1.8],
-    ["shower-2", "kit:shower", 5.4],
-  ] as const) placements.push({ key, asset, xM, zM: -depthM / 2 + WET_WALL_INSET_M, rotationRad: Math.PI });
   return placements.map((placement) => ({
     ...placement,
     xM: placement.xM * Math.cos(rotationRad) + placement.zM * Math.sin(rotationRad),

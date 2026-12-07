@@ -15,9 +15,9 @@ const BORDER_TREE_STEP_M = 3;
 const BORDER_TREE_INSET_M = 1.2;
 const BORDER_GATE_HALF_WIDTH_M = 4;
 const CITY_TREE_ASSETS = ROOM_PROP_CATALOG
-  .filter(item => (item.asset.startsWith("nature-kenney-nature-kit-tree-")
-    || item.asset.startsWith("kit-mini-forest-tree")
-    || item.asset.startsWith("kenney-city-kit-suburban-tree-"))
+  .filter(item => (item.asset.startsWith("vx-tree-")
+    
+    )
     && item.width <= 2 && item.depth <= 2 && item.height >= 1)
   .map(item => item.asset);
 
@@ -51,7 +51,7 @@ export function appendCampusCityBlocks(layout: RoomLayout) {
   }
   // Industrial finished buildings read as city office blocks; avoid the
   // residential cutaway prefabs in these deliberately repeated plazas.
-  const buildings = ROOM_PROP_CATALOG.filter(item => item.editorRole === "building-prefab" && item.asset.startsWith("kit-city-kit-industrial-building-"));
+  const buildings = ROOM_PROP_CATALOG.filter(item => item.editorRole === "building-prefab" && item.asset.startsWith("vx-building-"));
   for (const north of [true, false]) {
     const blocks = [...teams.values()].filter(rooms => (rooms[0]!.z < 0) === north).map(rooms => ({
       left: Math.min(...rooms.map(room => room.x - room.width / 2)),

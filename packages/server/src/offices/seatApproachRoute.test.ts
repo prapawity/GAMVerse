@@ -6,8 +6,8 @@ import { findSeatApproachRoute } from "./seatApproachRoute.js";
 const WORLD_SIZE_M = 20;
 const PLAYER_RADIUS_M = 0.2;
 const ZONE_SIZE_M = 10;
-const CHAIR_ASSET = "chair";
-const NON_SEAT_ASSET = "desk";
+const CHAIR_ASSET = "vx-chair-compact-wood-oak";
+const NON_SEAT_ASSET = "vx-desk-computer-oak";
 const CHAIR_ID = "chair";
 const OTHER_CHAIR_ID = "other-chair";
 const FIRST_SEAT_ID = `${CHAIR_ID}::seat:0`;
@@ -90,4 +90,12 @@ test("an occupied chair falls back to the next prop", () => {
 
 test("seats across an impassable wall return no route", () => {
   assert.equal(findSeatApproachRoute(WALL_START, ZONE, [chair({ x: OTHER_X_M })], world([WORLD_BLOCKING_WALL]), new Set()), null);
+});
+
+test("a seat against the room wall is approached from inside its room, never from the room next door", () => {
+  const edgeChair = chair({ x: BOUNDARY_X_M - 0.6 });
+  const result = findSeatApproachRoute({ x: 8, z: 0 }, ZONE, [edgeChair], world(), new Set());
+  assert.ok(result);
+  const end = result.points.at(-1)!;
+  assert.ok(Math.abs(end.x) <= BOUNDARY_X_M - PLAYER_RADIUS_M, `approach x ${end.x} stays inside the room`);
 });

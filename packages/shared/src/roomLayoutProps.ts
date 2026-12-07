@@ -5,7 +5,7 @@ const PROP_MAX_ELEVATION_M = 15;
 const PROP_MIN_PERSISTED_ELEVATION_M = 0.001;
 const FLOOR_TILE_MAX_SCALE_RATIO = 1.5;
 const FLOOR_TILE_GROUP = "Floor tiles";
-export const ROOM_PROP_BLOCK_SIZE_M = 1;
+export const ROOM_PROP_BLOCK_SIZE_M = 0.5;
 
 /** Round a prop's placement footprint up to whole map blocks. */
 export function roomPropBlockFootprint(width: number, depth: number): { width: number; depth: number } {
@@ -72,4 +72,18 @@ export function readRoomLayoutProps(
   return Array.isArray(value)
     ? value.flatMap((prop) => readProp(prop, catalog))
     : [];
+}
+
+/**
+ * Snap a prop's centre so its footprint's lower edge sits on the editor grid
+ * (ROOM_PROP_BLOCK_SIZE_M), clamped so the footprint stays inside [minEdge, maxEdge].
+ * Coordinates are edge-origin (0 at the map's or zone's lower edge).
+ */
+export function snapPropCenterToGrid(center: number, footprint: number, minEdge: number, maxEdge: number, step = ROOM_PROP_BLOCK_SIZE_M): number | null {
+  const half = footprint / 2;
+  const minCell = Math.ceil(minEdge / step - 1e-9) * step;
+  const maxCell = Math.floor((maxEdge - footprint) / step + 1e-9) * step;
+  if (minCell > maxCell + 1e-9) return null;
+  const cell = Math.round((center - half) / step) * step;
+  return Math.min(maxCell, Math.max(minCell, cell)) + half;
 }

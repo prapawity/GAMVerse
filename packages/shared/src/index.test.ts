@@ -90,19 +90,14 @@ test("every wall model id resolves to one catalog asset", () => {
   }
 });
 
-test("generated campus maps use varied nature assets and accept repeatable seeds", () => {
+test("generated campus maps use varied voxel greenery and accept repeatable seeds", () => {
   const inputs = { totalPeople: 150, peoplePerTeam: 15, teamCount: 10 };
   const first = generateCampusMap({ ...inputs, seed: 1234 });
   const repeat = generateCampusMap({ ...inputs, seed: 1234 });
   const different = generateCampusMap({ ...inputs, seed: 5678 });
-  const natureProps = first.layout.props.filter((prop) => prop.asset.startsWith("nature-"));
-  const wallAssets = new Set(first.layout.walls.flatMap((wall) => wall.asset ? [wall.asset] : []));
-
-  assert.ok(natureProps.length > 0, "generated street landscaping includes assets from the new nature packs");
+  const natureProps = first.layout.props.filter((prop) => /^vx-(tree|rock|flower-bed)-/.test(prop.asset));
   assert.ok(new Set(natureProps.map((prop) => prop.asset)).size >= 4, "one map should mix multiple natural asset types");
-  assert.ok(wallAssets.size >= 10, "generated rooms use a broad set of structural wall models");
-  assert.ok([...wallAssets].every((asset) => ROOM_WALL_MODEL_ASSETS.includes(asset)), "generated wall models are registered as wall assets");
-  assert.ok([...wallAssets].every((asset) => ROOM_PROP_CATALOG.some((item) => item.asset === asset)), "generated wall models resolve to catalog entries");
+  assert.equal(first.layout.walls.filter((wall) => wall.asset).length, 0, "generated rooms use finish walls only");
   assert.deepEqual(first.layout.props, repeat.layout.props, "the same seed should reproduce the same generated props");
   assert.notDeepEqual(first.layout.props, different.layout.props, "a new seed should produce a different decoration layout");
 });
@@ -128,8 +123,8 @@ test("all generated roads connect to one continuous network", () => {
 
 test("saved room prop layout drives server collision and supports non-blocking decor", () => {
   const world = roomWorldFromConfig({ layout: { version: 1, props: [
-    { id: "desk-1", asset: "desk", x: 1, z: 2, rotation: 0, collision: true },
-    { id: "screen-1", asset: "computerScreen", x: 1, z: 2, rotation: 0, collision: false },
+    { id: "desk-1", asset: "vx-desk-computer-oak", x: 1, z: 2, rotation: 0, collision: true },
+    { id: "screen-1", asset: "vx-gadget-laptop-graphite", x: 1, z: 2, rotation: 0, collision: false },
   ], zones: [] } });
   assert.equal(world.obstacles.length, 1);
   assert.equal(isPositionWalkable({ x: 1, z: 2 }, world), false);
@@ -141,8 +136,8 @@ test("saved room prop layout drives server collision and supports non-blocking d
 
 test("saved office map props use campus coordinates for server collision", () => {
   const world = campusWorldFromConfig({ version: 1, layout: { version: 1, props: [
-    { id: "desk-1", asset: "desk", x: 43, z: 53, rotation: 0, collision: true },
-    { id: "screen-1", asset: "computerScreen", x: 43, z: 53, rotation: 0, collision: false },
+    { id: "desk-1", asset: "vx-desk-computer-oak", x: 43, z: 53, rotation: 0, collision: true },
+    { id: "screen-1", asset: "vx-gadget-laptop-graphite", x: 43, z: 53, rotation: 0, collision: false },
   ], zones: [] } });
   assert.equal(world.obstacles.length, CAMPUS_WORLD.obstacles.length + 1);
   assert.equal(isPositionWalkable({ x: 43, z: 53 }, world), false);
@@ -151,45 +146,21 @@ test("saved office map props use campus coordinates for server collision", () =>
   assert.ok(stopped.z > 53.38);
 });
 
-test("wall model props stay in the wall collision set even when their catalog prop is non-colliding", () => {
-  assert.equal(isRoomWallProp({ asset: "kit-building-kit-wall" }), true);
-  assert.equal(isRoomWallProp({ asset: "kit-factory-kit-structure-wall" }), true);
-  assert.equal(isRoomWallProp({ asset: "kit-mini-dungeon-wall" }), true);
+test("wall-mounted decor is never part of the wall collision set", () => {
   assert.equal(isRoomWallProp({ asset: "office-wall-shelf" }), false);
-
-  const world = campusWorldFromConfig({ version: 1, layout: { version: 1, props: [
-    { id: "wall-prop", asset: "kit-building-kit-wall", x: 0, z: 0, rotation: 0, collision: false },
-    { id: "desk", asset: "desk", x: 5, z: 0, rotation: 0, collision: true },
-  ], zones: [] } });
-  assert.equal(world.walls.some((wall) => wall.x === 0 && wall.z === 0), true);
-  assert.equal(world.obstacles.length, 1);
-  assert.equal(isPositionWalkable({ x: 0, z: 0 }, world), false);
+  assert.equal(isRoomWallProp({ asset: "vx-wall-art-landscape-oak" }), false);
 });
 
 test("multiple small props fit side by side on a single-cell table", async () => {
   const { createRoomPropSupportIndex, roomPropPlacementSupport } = await import("./index.ts");
-  const item = ROOM_PROP_CATALOG.find((prop) => prop.asset === "computerScreen")!;
-  const table = { id: "table", asset: "desk", x: 0, z: 0, width: 1, depth: 1, rotation: 0, collision: true };
+  const item = ROOM_PROP_CATALOG.find((prop) => prop.asset === "vx-decor-books-teal")!;
+  const table = { id: "table", asset: "vx-desk-computer-oak", x: 0, z: 0, width: 1, depth: 1, rotation: 0, collision: true };
   const index = createRoomPropSupportIndex([table]);
   for (const z of [-0.25, 0.25]) {
     assert.equal(roomPropPlacementSupport([table], item.asset, 0, z)?.prop.id, table.id);
     assert.equal(index.find(item.asset, 0, z)?.prop.id, table.id);
   }
   assert.equal(index.find(item.asset, 0, 0.49), null);
-});
-
-test("the Pixel Modern Office keyboard and mouse keep their compact tabletop footprint", async () => {
-  const { readRoomLayout, roomPropDefinition, roomPropPlacementSupport } = await import("./index.ts");
-  const asset = "external-pixel-modern-office-pixel-modern-office-keyboard-and-mouse-fb746f0a";
-  const item = roomPropDefinition(asset)!;
-  const table = { id: "table", asset: "desk", x: 0, z: 0, width: 1, depth: 1, rotation: 0, collision: true };
-  assert.equal(item.collision, false);
-  assert.equal(item.allowFloorPlacement, true);
-  assert.deepEqual([item.width, item.depth], [0.555, 0.15]);
-  assert.equal(roomPropPlacementSupport([table], asset, 0, 0.25)?.prop.id, table.id);
-  const legacyProp = { ...table, asset, collision: false };
-  const normalized = readRoomLayout({ layout: { version: 1, props: [legacyProp] } }).props[0]!;
-  assert.deepEqual([normalized.width, normalized.depth, normalized.elevation], [0.555, 0.15, undefined]);
 });
 
 test("vehicles and narrow props use model dimensions for collision", () => {
@@ -199,32 +170,22 @@ test("vehicles and narrow props use model dimensions for collision", () => {
   assert.ok(Math.abs(rotated.width - 2.2) < 1e-9);
   assert.ok(Math.abs(rotated.depth - 1.383) < 1e-9);
 
-  const fence = { asset: "kenney-editor-graveyard-kit-iron-fence-bar", width: 1, depth: 1, rotation: 0 };
-  assert.deepEqual(roomPropCollisionFootprint(fence), { width: 0.045, depth: 0.045 });
 });
 
-test("seat collision follows chair and sofa model footprints instead of the 1 m editor cells", () => {
-  const chair = roomPropCollisionFootprint({ asset: "kit:chair", width: 1, depth: 1, rotation: 0 });
-  assert.ok(Math.abs(chair.width - 0.383 * 0.9) < 1e-9);
-  assert.ok(Math.abs(chair.depth - 0.383 * 0.9) < 1e-9);
+test("seat collision follows the seat's own footprint, shrunk a little so people can squeeze past", () => {
+  const chairDef = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-chair-compact-wood-oak")!;
+  const chair = roomPropCollisionFootprint({ asset: chairDef.asset, width: chairDef.width, depth: chairDef.depth, rotation: 0 });
+  assert.ok(Math.abs(chair.width - chairDef.collisionWidth! * 0.9) < 1e-9);
+  const sofaDef = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-sofa-two-teal")!;
+  const sofa = roomPropCollisionFootprint({ asset: sofaDef.asset, width: sofaDef.width, depth: sofaDef.depth, rotation: Math.PI / 2 });
+  assert.ok(Math.abs(sofa.depth - sofaDef.collisionWidth! * 0.9) < 1e-9, "a turned sofa swaps its footprint");
+  assert.equal(roomPropCollisionClearanceRadius({ asset: chairDef.asset }), 0.2);
+  assert.equal(roomPropCollisionClearanceRadius({ asset: "vx-desk-computer-oak" }), CAMPUS_WORLD.playerRadius);
+});
 
-  const sofa = roomPropCollisionFootprint({ asset: "kit:loungesofa", width: 1.917, depth: 1, rotation: 0 });
-  assert.ok(Math.abs(sofa.width - 1.917 * 0.9) < 1e-9);
-  assert.ok(Math.abs(sofa.depth - 0.802 * 0.9) < 1e-9);
-
-  const rotatedChair = roomPropCollisionFootprint({ asset: "kit:chair", width: 1, depth: 1, rotation: Math.PI / 2 });
-  assert.ok(Math.abs(rotatedChair.width - 0.383 * 0.9) < 1e-9);
-  assert.ok(Math.abs(rotatedChair.depth - 0.383 * 0.9) < 1e-9);
-  assert.equal(roomPropCollisionClearanceRadius({ asset: "kit:chair" }), 0.2);
-  assert.equal(roomPropCollisionClearanceRadius({ asset: "desk" }), CAMPUS_WORLD.playerRadius);
-
-  const world = roomWorldFromConfig({ layout: { version: 1, props: [
-    { id: "chair", asset: "kit:chair", x: 0, z: 0, rotation: 0, collision: true },
-    { id: "sofa", asset: "kit:loungesofa", x: 4, z: 0, rotation: 0, collision: true },
-  ] } });
-  assert.ok(Math.abs(world.obstacles.find((item) => item.x === 0)!.width - 0.383 * 0.9) < 1e-9);
-  assert.ok(Math.abs(world.obstacles.find((item) => item.x === 4)!.width - 1.917 * 0.9) < 1e-9);
-  assert.equal(world.obstacles.find((item) => item.x === 0)!.playerClearanceRadius, 0.2);
-  assert.equal(isPositionWalkable({ x: 0.36, z: 0 }, world), false);
-  assert.equal(isPositionWalkable({ x: 0.38, z: 0 }, world), true);
+test("voxel desks and tables hold tabletop items, and small voxel items sit on them", () => {
+  const definition = (asset: string) => ROOM_PROP_CATALOG.find((entry) => entry.asset === asset)!;
+  for (const asset of ["vx-desk-computer-oak", "vx-meeting-table-eight-oak", "vx-dining-table-four-oak"]) assert.equal(definition(asset).supportsPlacement, "tabletop", asset);
+  for (const asset of ["vx-gadget-laptop-graphite", "vx-decor-books-teal", "vx-appliance-kettle-white"]) assert.equal(definition(asset).placementClass, "small", asset);
+  assert.equal(definition("vx-shelving-books-oak").supportsPlacement, "shelf-top");
 });

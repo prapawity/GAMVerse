@@ -78,24 +78,24 @@ export function createOfficePropGeometry(kind: string): THREE.Group | null {
     box(0.4, 0.035, 0.02, materials.blue, -0.14, 1.52, 0.08);
     box(0.64, 0.1, 0.46, materials.dark, 0, 0.05, 0);
   } else if (kind === "wall-picture") {
-    // Front faces +Z. In the world this is rotated to sit flush against a wall.
+    // Front faces -Z like every prop; wall placement rotates it to sit flush against a wall.
     box(1.2, 0.9, 0.08, materials.wood, 0, 0.45, 0);
-    box(1.04, 0.74, 0.025, materials.navy, 0, 0.45, 0.052);
-    box(0.9, 0.6, 0.018, materials.pale, 0, 0.45, 0.075);
-    box(0.9, 0.22, 0.012, materials.blue, 0, 0.29, 0.09);
-    box(0.9, 0.12, 0.014, materials.mint, 0, 0.22, 0.1);
-    box(0.24, 0.3, 0.016, materials.gold, -0.24, 0.54, 0.098);
-    box(0.18, 0.22, 0.016, materials.wood, 0.14, 0.51, 0.098);
-    box(0.12, 0.12, 0.016, materials.blue, 0.32, 0.38, 0.098);
+    box(1.04, 0.74, 0.025, materials.navy, 0, 0.45, -0.052);
+    box(0.9, 0.6, 0.018, materials.pale, 0, 0.45, -0.075);
+    box(0.9, 0.22, 0.012, materials.blue, 0, 0.29, -0.09);
+    box(0.9, 0.12, 0.014, materials.mint, 0, 0.22, -0.1);
+    box(0.24, 0.3, 0.016, materials.gold, -0.24, 0.54, -0.098);
+    box(0.18, 0.22, 0.016, materials.wood, 0.14, 0.51, -0.098);
+    box(0.12, 0.12, 0.016, materials.blue, 0.32, 0.38, -0.098);
   } else if (kind === "wall-shelf") {
-    box(1.2, 0.1, 0.34, materials.wood, 0, 0.1, 0.08);
-    box(1.2, 0.44, 0.06, materials.wood, 0, 0.36, -0.09);
-    box(0.08, 0.2, 0.18, materials.dark, -0.43, 0.2, -0.015);
-    box(0.08, 0.2, 0.18, materials.dark, 0.43, 0.2, -0.015);
-    box(0.13, 0.25, 0.16, materials.blue, -0.3, 0.275, 0.04);
-    box(0.12, 0.3, 0.16, materials.mint, -0.14, 0.3, 0.04);
-    box(0.18, 0.22, 0.16, materials.gold, 0.08, 0.26, 0.04);
-    box(0.16, 0.28, 0.16, materials.navy, 0.28, 0.29, 0.04);
+    box(1.2, 0.1, 0.34, materials.wood, 0, 0.1, -0.08);
+    box(1.2, 0.44, 0.06, materials.wood, 0, 0.36, 0.09);
+    box(0.08, 0.2, 0.18, materials.dark, -0.43, 0.2, 0.015);
+    box(0.08, 0.2, 0.18, materials.dark, 0.43, 0.2, 0.015);
+    box(0.13, 0.25, 0.16, materials.blue, -0.3, 0.275, -0.04);
+    box(0.12, 0.3, 0.16, materials.mint, -0.14, 0.3, -0.04);
+    box(0.18, 0.22, 0.16, materials.gold, 0.08, 0.26, -0.04);
+    box(0.16, 0.28, 0.16, materials.navy, 0.28, 0.29, -0.04);
   } else {
     return null;
   }

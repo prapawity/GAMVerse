@@ -9,10 +9,10 @@ const zones: RoomLayoutZone[] = [
   { id: "office", name: "Office", kind: "private", x: 12, z: 0, width: 8, depth: 6, color: "#ddd" },
 ];
 const props: RoomLayoutProp[] = [
-  { id: "chair-1", asset: "kit:chair", x: -1, z: 0, rotation: 0, collision: true, width: 1, depth: 1 },
-  { id: "sofa-1", asset: "kit:loungesofa", x: 1, z: 0, rotation: 0, collision: true, width: 3, depth: 1 },
-  { id: "desk-chair", asset: "kit:chair", x: 12, z: 0, rotation: 0, collision: true, width: 1, depth: 1 },
-  { id: "table", asset: "kit:table", x: 0, z: 1, rotation: 0, collision: true, width: 1, depth: 1 },
+  { id: "chair-1", asset: "vx-chair-compact-wood-oak", x: -1, z: 0, rotation: 0, collision: true, width: 1, depth: 1 },
+  { id: "sofa-1", asset: "vx-sofa-two-teal", x: 1, z: 0, rotation: 0, collision: true, width: 3, depth: 1 },
+  { id: "desk-chair", asset: "vx-chair-compact-wood-oak", x: 12, z: 0, rotation: 0, collision: true, width: 1, depth: 1 },
+  { id: "table", asset: "vx-meeting-table-eight-oak", x: 0, z: 1, rotation: 0, collision: true, width: 1, depth: 1 },
 ];
 
 test("meeting room capacity counts seat anchors in meeting zones only", () => {

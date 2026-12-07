@@ -3,7 +3,7 @@ import test from "node:test";
 import { abbreviateRoomName } from "../roomLabel";
 import { avatarMarkerScale } from "./avatarSpriteGeometry";
 import { drawMap2dDynamic } from "./map2dDynamicLayer";
-import { drawMap2dRoomLabels } from "./map2dRoomLabels";
+import { drawMap2dRoomLabels, ROOM_LABEL_MIN_SCALE_PX_PER_M } from "./map2dRoomLabels";
 import { drawMap2dSimplified } from "./map2dSimplifiedDrawing";
 import type { RoomLayoutZone } from "@gammyverse/shared";
 
@@ -24,7 +24,7 @@ const projection = { center: { x: 0, z: 0 }, pxPerM: 1, widthPx: 800, heightPx: 
 test("overview room names remain abbreviated, unscaled screen text even for a tiny room", () => {
   const { ctx, calls } = drawingContext();
   const zone = { id: "room", name: "Engineering", x: 10, z: 20, width: 2, depth: 2, kind: "meeting" } as RoomLayoutZone;
-  drawMap2dRoomLabels(ctx, projection, [zone]);
+  drawMap2dRoomLabels(ctx, { ...projection, pxPerM: Math.max(projection.pxPerM, ROOM_LABEL_MIN_SCALE_PX_PER_M) }, [zone]);
   const text = calls.find((call) => call.method === "fillText");
   assert.ok(text);
   // Public room labels use the compact map abbreviation (b1b4d9ee), not the full name.
@@ -33,6 +33,12 @@ test("overview room names remain abbreviated, unscaled screen text even for a ti
   assert.equal(text.args.length, 3, "room names must not be horizontally compressed to tiny world bounds");
   const rect = calls.find((call) => call.method === "roundRect");
   assert.ok(rect && Number(rect.args[2]) > zone.width);
+});
+test("room labels stay hidden until the map is zoomed in past the default view", () => {
+  const { ctx, calls } = drawingContext();
+  const zone = { id: "room", name: "Engineering", x: 10, z: 20, width: 2, depth: 2, kind: "meeting" } as RoomLayoutZone;
+  drawMap2dRoomLabels(ctx, { ...projection, pxPerM: ROOM_LABEL_MIN_SCALE_PX_PER_M - 1 }, [zone]);
+  assert.equal(calls.filter((call) => call.method === "fillText").length, 0);
 });
 test("simplified people keep names, status and speaking rings while omitting facing geometry", () => {
   const player = { x: 10, z: 20, rotation: 1, username: "alice", displayName: "Alice" };
@@ -50,7 +56,7 @@ test("simplified people keep names, status and speaking rings while omitting fac
 test("simplified base layer leaves prop drawing to the shared top-down overlay", () => {
   const { ctx, calls } = drawingContext();
   drawMap2dSimplified(ctx, projection, { version: 1, walls: [], doors: [], zones: [], props: [
-    { id: "desk", asset: "desk", x: 10, z: 20, width: 4, depth: 2, rotation: Math.PI / 2, collision: true },
+    { id: "desk", asset: "vx-desk-computer-oak", x: 10, z: 20, width: 4, depth: 2, rotation: Math.PI / 2, collision: true },
   ] });
   assert.equal(calls.some((call) => call.method === "translate" || call.method === "fillRect"), false);
 });

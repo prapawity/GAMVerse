@@ -54,7 +54,7 @@ test("cancel drops pending updates and stops the timer", () => {
   assert.deepEqual(applied, [1, 3]);
 });
 
-const mapOf = (...ids: string[]) => ({ version: 1, layout: { props: ids.map((id) => ({ id, asset: "kit:chair", x: 0, z: 0, rotation: 0 })), zones: [], walls: [] } });
+const mapOf = (...ids: string[]) => ({ version: 1, layout: { props: ids.map((id) => ({ id, asset: "vx-chair-compact-wood-oak", x: 0, z: 0, rotation: 0 })), zones: [], walls: [] } });
 
 test("props patches apply in revision order even though the map configVersion never changes", () => {
   // Regression: saved props did not appear until a refresh because patches with an unchanged configVersion were dropped.

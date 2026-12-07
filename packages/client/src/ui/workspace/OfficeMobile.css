@@ -1,0 +1,32 @@
+/*
+ * Phone layout for the office. The rail stays a slim column on the left, so everything else starts to its right
+ * instead of sliding under it. Checked with Playwright at 390 × 844 (iPhone 13 upright) and 844 × 390 (sideways).
+ */
+.office-experience { --office-mobile-left: calc(12px + var(--office-rail-width) + 8px); }
+
+/* Upright phone (≤ 480 px wide). */
+@media (max-width: 480px) {
+  /* The dock fills the space right of the rail, so the rail's "?" button below it stays reachable. */
+  :root .app-shell.office-experience .bottom-dock {
+    left: var(--office-mobile-left); right: 8px; width: auto; max-width: none; transform: none;
+    justify-content: space-between; flex-wrap: nowrap;
+  }
+  :root .app-shell.office-experience :is(.dock-button, .leave-button, .user-status-dock-control) { flex: 1 1 0; width: auto; min-width: 26px; }
+  :root .app-shell.office-experience .dock-separator { display: none; }
+  /* Doubled class: the theme sets the same edges later at equal specificity. Drawers open beside the rail, above the dock. */
+  :root .app-shell.office-experience .character-drawer.character-drawer { left: var(--office-mobile-left); right: 8px; bottom: 76px; width: auto; }
+  /* The status menu opens above the dock, inside the screen, instead of centred on a button near the right edge. */
+  :root .app-shell.office-experience .user-status-menu.user-status-menu {
+    position: fixed; left: var(--office-mobile-left); right: 8px; bottom: 76px; width: auto; transform: none;
+  }
+}
+
+/* Any phone, upright or sideways. */
+@media (max-width: 480px), (max-height: 480px) {
+  .office-experience .availability-dim-overlay { padding-left: var(--office-mobile-left); }
+}
+
+/* Sideways phone (short and wide): the drawer keeps its width on the right and scrolls within the short screen. */
+@media (max-height: 480px) and (min-width: 481px) {
+  :root .app-shell.office-experience .character-drawer.character-drawer { bottom: 12px; width: min(360px, 50vw); overflow-y: auto; }
+}

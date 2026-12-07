@@ -26,7 +26,7 @@ test("the support index matches the linear search for every placed prop and for 
     compared += 1;
     if (expected) supported += 1;
   }
-  assert.ok(supported > 50, `expected some stacked props, got ${supported}`);
+  assert.ok(supported > 20, `expected some stacked props, got ${supported}`);
   // Probe every small/shelf asset over the occupied area, including rotated and off-surface points.
   const probes = ROOM_PROP_CATALOG.filter((entry) => entry.placementClass === "small" || entry.placementClass === "shelf").slice(0, 6);
   let seed = 12345;

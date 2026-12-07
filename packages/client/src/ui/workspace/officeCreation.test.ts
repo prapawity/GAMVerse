@@ -5,7 +5,7 @@ import { type RoomLayout } from "@gammyverse/shared";
 
 const ENDPOINT = "https://office.test";
 const OFFICE: CreatedOffice = { id: "office-1", name: "Studio", ownerUsername: "alice", role: "owner" };
-const PROP = { id: "starter-desk", asset: "kit:desk", x: 1, z: 2, rotation: 0, collision: true, width: 2, depth: 1 };
+const PROP = { id: "starter-desk", asset: "vx-desk-computer-oak", x: 1, z: 2, rotation: 0, collision: true, width: 2, depth: 1 };
 const furnishedLayout = (): RoomLayout => ({ props: [{ ...PROP }], zones: [], walls: [], doors: [] } as unknown as RoomLayout);
 const emptyLayout = (): RoomLayout => ({ props: [], zones: [], walls: [], doors: [] } as unknown as RoomLayout);
 

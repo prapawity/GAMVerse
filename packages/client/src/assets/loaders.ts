@@ -1,3 +1,4 @@
+import { buildVoxelPet, VOXEL_PET_URL_PREFIX } from "./voxelAvatars";
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -49,6 +50,7 @@ function waitForObjTexture(texture: THREE.Texture): Promise<void> {
 }
 
 export function loadGltfAsset(url: string): Promise<GLTF> {
+  if (url.startsWith(VOXEL_PET_URL_PREFIX)) return Promise.resolve(buildVoxelPet(url.slice(VOXEL_PET_URL_PREFIX.length)) as unknown as GLTF);
   return gltfLoader.loadAsync(encodeURI(url));
 }
 

@@ -1,4 +1,5 @@
 import { AMBIENT_SOUND_PREFERENCE_EVENT, readAmbientSoundsEnabled } from "./ambientSoundPreference";
+import { engineSamples, footstepSamples, samplesToBuffer } from "./synthMovementSounds";
 
 let audioContext: AudioContext | null = null;
 let footstepBuffer: AudioBuffer | null = null;
@@ -34,7 +35,7 @@ export function unlockMovementAudio() {
   }
 }
 
-/** Play the local walking recording while the local player walks. */
+/** Play synthesised footsteps while the local player walks. */
 export function updateFootstepSound(walking: boolean, sprinting: boolean, deltaS: number) {
   void deltaS;
   ensureAmbientPreferenceSync();
@@ -58,13 +59,8 @@ export function updateFootstepSound(walking: boolean, sprinting: boolean, deltaS
 
 async function loadFootsteps(context: AudioContext, sprinting: boolean) {
   if (!footstepLoad) {
-    footstepLoad = fetch(`${import.meta.env.BASE_URL}assets/walking-on-concrete.mp3`)
-      .then(response => {
-        if (!response.ok) throw new Error(`Footstep audio request failed: ${response.status}`);
-        return response.arrayBuffer();
-      })
-      .then(data => context.decodeAudioData(data))
-      .then(buffer => { footstepBuffer = buffer; })
+    footstepLoad = Promise.resolve()
+      .then(() => { footstepBuffer = samplesToBuffer(context, footstepSamples(context.sampleRate)); })
       .catch(() => { footstepLoad = null; footstepLoadFailed = true; });
   }
   await footstepLoad;
@@ -106,7 +102,7 @@ function stopFootsteps(context: AudioContext) {
   source.stop(context.currentTime + 0.12);
 }
 
-/** Keep the supplied car recording softly mixed while the local player is driving. */
+/** Keep a synthesised engine hum softly mixed while the local player is driving. */
 export function updateVehicleEngineSound(driving: boolean, moving: boolean) {
   try {
     ensureAmbientPreferenceSync();
@@ -132,13 +128,8 @@ export function updateVehicleEngineSound(driving: boolean, moving: boolean) {
 
 async function loadEngine(context: AudioContext) {
   if (!engineLoad) {
-    engineLoad = fetch(`${import.meta.env.BASE_URL}assets/car-engine.mp3`)
-      .then(response => {
-        if (!response.ok) throw new Error(`Vehicle audio request failed: ${response.status}`);
-        return response.arrayBuffer();
-      })
-      .then(data => context.decodeAudioData(data))
-      .then(buffer => { engineBuffer = buffer; })
+    engineLoad = Promise.resolve()
+      .then(() => { engineBuffer = samplesToBuffer(context, engineSamples(context.sampleRate)); })
       .catch(() => { engineLoad = null; engineLoadFailed = true; });
   }
   await engineLoad;

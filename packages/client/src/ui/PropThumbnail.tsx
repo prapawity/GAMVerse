@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ROOM_PROP_CATALOG } from "@gammyverse/shared";
-import { boxModelThumbnailUrl } from "./boxModelThumbnail";
+import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
 
 type CatalogItem = (typeof ROOM_PROP_CATALOG)[number];
 type Props = { item: CatalogItem; preview?: string };

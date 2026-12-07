@@ -24,7 +24,6 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { loadCharacterAsset, petModelUrl, type LoadedCharacterAsset } from "../assets/characterAssets";
 import { loadGltfAsset, loadRoomPropAsset } from "../assets/loaders";
 import { roomPropAssetPaths } from "../assets/roomPropPaths";
-import { vehicleModelUrl } from "../assets/vehicleAssets";
 import { VEHICLE_MODEL_LENGTH_M } from "@gammyverse/shared";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
 import { createOfficePropGeometry } from "./officePropGeometry";
@@ -67,6 +66,7 @@ import { makeUserStatusBadge } from "./playerStatusBadge";
 import { useMap2dPresentation } from "./map2d/useMap2dPresentation";
 import type { Map2dTravelFeedback } from "./map2d/map2dTravelFeedback";
 import { WorldSocialOverlay } from "./WorldSocialOverlay";
+import { boxModelThumbnailUrl } from "./map2d/boxModelThumbnail";
 import { Map2dRenderer, persistMap2dPreference } from "./map2d/Map2dRenderer";
 import { mountMap2dWithoutWebgl } from "./map2d/map2dNoWebgl";
 import { rememberWebglFailure, retryWebglAfterReload, webglFailedInThisTab } from "./webglFailureSession";
@@ -1154,7 +1154,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       toggle: toggleMap2d,
     });
     // Compact shooter-style first-person viewmodel. The arms are simple
-    // stylized shapes; the blaster itself is Kenney's CC0 model.
+    // stylized shapes; the blaster is an in-house box model.
     const firstPersonViewModel = new THREE.Group();
     const firstPersonWeapon = new THREE.Group();
     firstPersonViewModel.add(firstPersonWeapon);
@@ -1194,18 +1194,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const loadBlasterTemplate = (id: KenneyBlasterId) => {
       let pending = blasterTemplates.get(id);
       if (!pending) {
-        pending = loadGltfAsset(`/assets/kenney/blaster-kit/${id}.glb`).then(({ scene: model }) => {
-          if (disposed) { disposeObjectResources(model); throw new Error("World was disposed while loading the blaster."); }
+        pending = Promise.resolve().then(() => {
+          const model = createBoxModelObject(boxModelFor(id)!);
+          // Box models are metres at real size; the viewmodel and held-weapon code expect a Kenney-sized (≈1 unit) blaster.
+          model.scale.setScalar(2.2);
           const bounds = new THREE.Box3().setFromObject(model);
           model.position.sub(bounds.getCenter(new THREE.Vector3()));
-          model.traverse((child) => {
-            if (child instanceof THREE.Mesh) {
-              child.castShadow = true;
-              child.userData.sharedKenneyAvatarResources = true;
-              const materials = Array.isArray(child.material) ? child.material : [child.material];
-              for (const material of materials) material.side = THREE.DoubleSide;
-            }
-          });
+          model.traverse((child) => { if (child instanceof THREE.Mesh) { child.castShadow = true; child.userData.sharedKenneyAvatarResources = true; } });
           return model;
         });
         blasterTemplates.set(id, pending);
@@ -1680,31 +1675,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     fallbackFloor.rotation.x = -Math.PI / 2;
     fallbackFloor.receiveShadow = true;
     scene.add(fallbackFloor);
-    const buildingBase = "/assets/kenney/building/";
-    let floorTemplate: THREE.Object3D | null = null;
-    const floorTemplatePromise = loadGltfAsset(`${buildingBase}floor.glb`);
-    floorTemplatePromise.then((gltf) => {
-      if (disposed) { disposeObjectResources(gltf.scene); return; }
-      floorTemplate = gltf.scene;
-      for (let x = -6; x < 6; x += 2) {
-        for (let z = -4; z < 6; z += 2) {
-          const tile = SkeletonUtils.clone(gltf.scene);
-          tile.position.set(x, -0.04, z);
-          tile.traverse((object) => {
-            if (!(object instanceof THREE.Mesh)) return;
-            object.receiveShadow = true;
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach((material) => {
-              if (material instanceof THREE.MeshStandardMaterial) material.color.set("#dedfd4");
-            });
-          });
-          kenneyFloor.add(tile);
-          fallbackFloor.visible = false;
-        }
-      }
-    }).catch((error) => console.warn("Could not load the Kenney floor tile; keeping the procedural floor.", error));
-    scene.add(kenneyFloor);
-    floorTemplatePromise.catch((error) => console.warn("Could not load the Kenney floor tile; keeping the procedural floor.", error));
 
     const furniturePieces: THREE.Object3D[] = [];
     const boxModelInstances = new BoxModelInstances(campusMapProps);
@@ -1717,70 +1687,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
 
     const kenneyWalls = new StaticSceneGroup();
     scene.add(kenneyWalls);
-    const wallPlacements = [
-      { x: 0, z: -4, rotation: Math.PI / 2, count: 6 },
-      { x: -6, z: 1, rotation: 0, count: 5 },
-    ];
-    let wallTemplate: THREE.Object3D | null = null;
-    const wallTemplatePromise = loadGltfAsset(`${buildingBase}wall-low.glb`);
-    wallTemplatePromise.then((gltf) => {
-      if (disposed) { disposeObjectResources(gltf.scene); return; }
-      wallTemplate = gltf.scene;
-      for (const wall of wallPlacements) {
-        for (let i = 0; i < wall.count; i += 1) {
-          const segment = SkeletonUtils.clone(gltf.scene);
-          const offset = (i - (wall.count - 1) / 2) * 2;
-          segment.position.set(wall.x + (wall.rotation ? offset : 0), 0, wall.z + (wall.rotation ? 0 : offset));
-          segment.rotation.y = wall.rotation;
-          segment.traverse((object) => {
-            if (!(object instanceof THREE.Mesh)) return;
-            object.castShadow = true;
-            object.receiveShadow = true;
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach((material) => {
-              if (material instanceof THREE.MeshStandardMaterial) material.color.set("#d8d4ca");
-            });
-          });
-          kenneyWalls.add(segment);
-          cameraOcclusion.register(segment);
-        }
-      }
-    }).catch((error) => console.warn("Could not load Kenney wall segments.", error));
 
     const furniture = new THREE.Group();
     scene.add(furniture);
-    if (!roomLayout) loadObjModel("desk", (desk) => {
-      if (disposed) { disposeObjectResources(desk); return; }
-      normalizePropModel(desk, 1.05);
-      desk.position.set(-2.4, 0, -2.4);
-      furniture.add(desk);
-      cameraOcclusion.register(desk);
-      furniturePieces.push(desk);
-    }, (error) => console.warn("Could not load the Kenney desk; keeping the procedural room furnishing.", error));
-    if (!roomLayout) loadObjModel("chairDesk", (chair) => {
-      if (disposed) { disposeObjectResources(chair); return; }
-      normalizePropModel(chair, 0.9);
-      chair.position.set(-2.4, 0, -0.85);
-      furniture.add(chair);
-      cameraOcclusion.register(chair);
-      furniturePieces.push(chair);
-    }, (error) => console.warn("Could not load the Kenney chair.", error));
-    if (!roomLayout) loadObjModel("computerScreen", (monitor) => {
-      if (disposed) { disposeObjectResources(monitor); return; }
-      normalizePropModel(monitor, 0.65);
-      monitor.position.set(-2.4, 1.03, -2.45);
-      furniture.add(monitor);
-      cameraOcclusion.register(monitor);
-      furniturePieces.push(monitor);
-    }, (error) => console.warn("Could not load the Kenney monitor.", error));
-    if (!roomLayout) loadObjModel("pottedPlant", (plant) => {
-      if (disposed) { disposeObjectResources(plant); return; }
-      normalizePropModel(plant, 1.1);
-      plant.position.set(3.2, 0, -1.8);
-      furniture.add(plant);
-      cameraOcclusion.register(plant);
-      furniturePieces.push(plant);
-    }, (error) => console.warn("Could not load the Kenney plant.", error));
     if (roomLayout) {
       for (const zone of roomLayout.zones) {
         const civicFloorColor = civicRoomFloorColor(zone);
@@ -2425,7 +2334,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     // Vehicles draw as GAMVerse's own hover-cart and hover-hauler box models.
     const getVehicleModel = (vehicleId: string) => {
       const boxModel = boxModelFor(vehicleId);
-      if (!boxModel) return loadKenneyModel(vehicleModels, vehicleId, vehicleModelUrl(vehicleId));
+      if (!boxModel) return Promise.reject(new Error(`No model for vehicle ${vehicleId}`));
       let model = vehicleModels.get(vehicleId);
       if (!model) {
         model = Promise.resolve(createBoxModelObject(boxModel)).then((scene) => ({ scene }) as unknown as GLTF);
@@ -4161,8 +4070,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       furniturePieces.forEach(disposeObjectResources);
       boxModelInstances.dispose();
       campusPropTemplates.forEach(disposeObjectResources);
-      if (floorTemplate) disposeObjectResources(floorTemplate);
-      if (wallTemplate) disposeObjectResources(wallTemplate);
       fallbackFloor.geometry.dispose();
       (fallbackFloor.material as THREE.Material).dispose();
       (meetingRug.geometry).dispose();
@@ -4267,7 +4174,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         <header><div><span className="eyebrow">FIRST PERSON</span><h2>Weapon inventory</h2></div><button type="button" aria-label="Close weapon inventory" onClick={() => setWeaponInventoryOpen(false)}>×</button></header>
         <div className="weapon-inventory-grid" role="listbox" aria-label="Choose a blaster">
           {KENNEY_BLASTER_IDS.map((weaponId) => <button key={weaponId} className={`weapon-inventory-card${selectedBlasterId === weaponId ? " is-selected" : ""}`} type="button" role="option" aria-selected={selectedBlasterId === weaponId} onClick={() => { setSelectedBlasterId(weaponId); selectedBlasterIdRef.current = weaponId; buildCallbacksRef.current.onWeaponEquip?.(weaponId); setWeaponInventoryOpen(false); }}>
-            <img src={`/assets/kenney/blaster-kit/Previews/${weaponId}.png`} alt="" loading="lazy" />
+            <img src={boxModelThumbnailUrl(weaponId) ?? ""} alt="" loading="lazy" />
             <span>Blaster {weaponId.slice(-1).toUpperCase()}</span>
             {selectedBlasterId === weaponId && <small>Equipped</small>}
           </button>)}

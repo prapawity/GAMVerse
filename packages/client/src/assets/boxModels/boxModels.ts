@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
+import { KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
 import type { Box } from "./boxModelTypes";
 
 // Hand-authored voxel-art models: each prop is a few flat-coloured boxes at real size (metres), like Crossy Road
@@ -45,6 +45,33 @@ const BOX_MODELS: Record<string, BoxModel> = {
 const scaleBoxes = (boxes: readonly Box[], k: number): Box[] => boxes.map(([x, y, z, w, h, d, c]) => [x * k, y * k, z * k, w * k, h * k, d * k, c]);
 BOX_MODELS["hover-cart"]!.boxes = scaleBoxes(BOX_MODELS["hover-cart"]!.boxes, VEHICLE_CART_SCALE);
 BOX_MODELS["hover-hauler"]!.boxes = scaleBoxes(BOX_MODELS["hover-hauler"]!.boxes, VEHICLE_HAULER_SCALE);
+
+// Every vehicle id draws one of the two hover models: work vehicles and trucks get the hauler, the rest the cart.
+const HAULER_VEHICLE = /truck|tractor|van|delivery|ambulance|garbage|suv/;
+for (const id of KENNEY_VEHICLE_IDS) {
+  const model = BOX_MODELS[HAULER_VEHICLE.test(id) ? "hover-hauler" : "hover-cart"]!;
+  if (!Object.values(BOX_MODELS).some((m) => m.assets.includes(id))) model.assets = [...model.assets, id];
+}
+
+// Blasters: 18 in-house box models, ~0.5 m long, barrel along -z (forward), grip down. Each id varies body colour,
+// barrel length, a scope and a drum, so the inventory cards differ.
+const BLASTER_BODY = ["#e8742a", "#3f74c9", "#4aa36c", "#c25bd6", "#e04f5f", "#f2c14e"] as const;
+KENNEY_BLASTER_IDS.forEach((id, i) => {
+  const body = BLASTER_BODY[i % BLASTER_BODY.length]!, dark = "#2b2f36", glow = "#6fe3ff";
+  const barrel = 0.16 + (i % 3) * 0.08;
+  const boxes: Box[] = [
+    [0, 0.1, 0, 0.09, 0.1, 0.26, body],
+    [0, 0.13, -0.13 - barrel / 2, 0.05, 0.05, barrel, dark],
+    [0, 0.13, -0.13 - barrel - 0.01, 0.06, 0.06, 0.02, glow],
+    [0, 0, 0.07, 0.06, 0.12, 0.06, dark],
+    [0, 0.06, -0.01, 0.03, 0.05, 0.04, dark],
+    [0, 0.12, 0.16, 0.07, 0.07, 0.08, body],
+  ];
+  if (i % 2 === 0) boxes.push([0, 0.2, -0.02, 0.04, 0.04, 0.12, dark], [0, 0.205, -0.085, 0.035, 0.035, 0.01, glow]);
+  if (Math.floor(i / 6) === 1) boxes.push([0, 0.03, -0.06, 0.08, 0.08, 0.08, body]);
+  if (Math.floor(i / 6) === 2) boxes.push([0.055, 0.12, 0, 0.01, 0.03, 0.2, glow], [-0.055, 0.12, 0, 0.01, 0.03, 0.2, glow]);
+  BOX_MODELS[id] = { assets: [id], boxes };
+});
 
 // GAMVerse's own voxel props (shared/src/voxelProps): merged boxes, built the first time a model is drawn.
 for (const def of VOXEL_PROPS) {

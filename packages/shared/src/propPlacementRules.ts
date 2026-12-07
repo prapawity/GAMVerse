@@ -50,36 +50,53 @@ function isFloorBlocker(prop: RoomLayoutProp) {
  * Checks one prop against the layout (the prop itself, by id, is ignored). Supported tabletop items and wall-mounted
  * items are always allowed here: their own rules (support surface, wall height) are checked elsewhere.
  */
-export function propPlacementIssue(prop: RoomLayoutProp, layout: Pick<RoomLayout, "props" | "walls" | "doors" | "zones">): PropPlacementIssue | null {
+type PlacementLayout = Pick<RoomLayout, "props" | "walls" | "doors" | "zones">;
+
+/** Rectangles a placement check compares against, built once per layout instead of once per prop. */
+export type PropPlacementIndex = {
+  walls: Rect[];
+  doorClearances: Rect[];
+  blockers: { id: string; rect: Rect }[];
+};
+
+function wallRect(wall: RoomLayout["walls"][number]): Rect {
+  const half = wall.length / 2, t = wall.thickness / 2;
+  return wall.axis === "horizontal"
+    ? { left: wall.x - half, right: wall.x + half, top: wall.z - t, bottom: wall.z + t }
+    : { left: wall.x - t, right: wall.x + t, top: wall.z - half, bottom: wall.z + half };
+}
+
+export function createPropPlacementIndex(layout: PlacementLayout): PropPlacementIndex {
+  const wallsById = new Map(layout.walls.map((wall) => [wall.id, wall]));
+  const doorClearances: Rect[] = [];
+  for (const door of layout.doors) {
+    const wall = wallsById.get(door.wallId);
+    if (!wall) continue;
+    const horizontal = wall.axis === "horizontal";
+    const at = (horizontal ? wall.x : wall.z) + door.offset;
+    doorClearances.push(horizontal
+      ? { left: at - door.width / 2, right: at + door.width / 2, top: wall.z - DOOR_CLEARANCE_M, bottom: wall.z + DOOR_CLEARANCE_M }
+      : { left: wall.x - DOOR_CLEARANCE_M, right: wall.x + DOOR_CLEARANCE_M, top: at - door.width / 2, bottom: at + door.width / 2 });
+  }
+  return {
+    walls: layout.walls.map(wallRect),
+    doorClearances,
+    blockers: layout.props.filter(isFloorBlocker).map((prop) => ({ id: prop.id, rect: footprint(prop) })),
+  };
+}
+
+export function propPlacementIssue(prop: RoomLayoutProp, layout: PlacementLayout, index: PropPlacementIndex = createPropPlacementIndex(layout)): PropPlacementIssue | null {
   const definition = roomPropDefinition(prop.asset);
   if ((prop.elevation ?? 0) > 0 || definition?.wallMounted || isRoomWallProp(prop)) return null;
   const rect = footprint(prop);
   // Non-blocking props (rugs, privacy dividers) may run up to and under walls; blockers may not cross them.
-  for (const wall of prop.collision ? layout.walls : []) {
-    const half = wall.length / 2, t = wall.thickness / 2;
-    const wallRect = wall.axis === "horizontal"
-      ? { left: wall.x - half, right: wall.x + half, top: wall.z - t, bottom: wall.z + t }
-      : { left: wall.x - t, right: wall.x + t, top: wall.z - half, bottom: wall.z + half };
-    if (overlaps(rect, wallRect)) return "wall";
-  }
+  if (prop.collision && index.walls.some((wall) => overlaps(rect, wall))) return "wall";
   const room = layout.zones.find((zone) => Math.abs(prop.x - zone.x) <= zone.width / 2 && Math.abs(prop.z - zone.z) <= zone.depth / 2);
   if (room && (rect.left < room.x - room.width / 2 - TOUCH_TOLERANCE_M || rect.right > room.x + room.width / 2 + TOUCH_TOLERANCE_M
     || rect.top < room.z - room.depth / 2 - TOUCH_TOLERANCE_M || rect.bottom > room.z + room.depth / 2 + TOUCH_TOLERANCE_M)) return "outside";
   if (!isFloorBlocker(prop)) return null;
-  for (const door of layout.doors) {
-    const wall = layout.walls.find((item) => item.id === door.wallId);
-    if (!wall) continue;
-    const horizontal = wall.axis === "horizontal";
-    const at = (horizontal ? wall.x : wall.z) + door.offset;
-    const clear = horizontal
-      ? { left: at - door.width / 2, right: at + door.width / 2, top: wall.z - DOOR_CLEARANCE_M, bottom: wall.z + DOOR_CLEARANCE_M }
-      : { left: wall.x - DOOR_CLEARANCE_M, right: wall.x + DOOR_CLEARANCE_M, top: at - door.width / 2, bottom: at + door.width / 2 };
-    if (overlaps(rect, clear)) return "door";
-  }
-  for (const other of layout.props) {
-    if (other.id === prop.id || !isFloorBlocker(other)) continue;
-    if (overlaps(rect, footprint(other))) return "overlap";
-  }
+  if (index.doorClearances.some((clear) => overlaps(rect, clear))) return "door";
+  for (const other of index.blockers) if (other.id !== prop.id && overlaps(rect, other.rect)) return "overlap";
   return null;
 }
 

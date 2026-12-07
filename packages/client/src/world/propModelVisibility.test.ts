@@ -29,33 +29,17 @@ test("covered room props neither load nor render, entry renders immediately and 
   assert.equal(indoors.started, true);
   assert.equal(visual.visible, true);
 });
-test("editing loads and renders around the camera focus while distant props remain culled", () => {
+test("editing loads and renders every prop wherever the camera faces", () => {
   const controller = new PropModelVisibility();
-  const near = pending("near", 1000);
   const far = pending("far", 100);
-  const visual = (id: string, x: number) => {
-    const object = new Object3D();
-    object.position.set(x, 0, 100);
-    object.userData.officeMapPropId = id;
-    return object;
-  };
-  const nearVisual = visual("near", 1000);
-  const farVisual = visual("far", 100);
-  const roadside = new RoadsideSceneryVisibility([
-    { id: "near", x: 900, z: 0, width: 1, depth: 1, rotation: 0 },
-    { id: "far", x: 0, z: 0, width: 1, depth: 1, rotation: 0 },
-  ]);
+  const farVisual = new Object3D();
+  farVisual.position.set(100, 0, 100);
+  farVisual.userData.officeMapPropId = "far";
+  const roadside = new RoadsideSceneryVisibility([{ id: "far", x: 0, z: 0, width: 1, depth: 1, rotation: 0 }]);
   const offset = { x: 100, z: 100 };
-  const stationaryPlayer = { x: 0, z: 0, rotation: Math.PI };
-  controller.update(0, true, stationaryPlayer, propVisibilityFocus({ x: 1000, z: 200 }, { x: 1000, z: 100 }), roadside, [near, far], [nearVisual, farVisual], [], offset);
-  assert.equal(near.started, true);
-  assert.equal(nearVisual.visible, true);
-  assert.equal(far.started, false);
-  assert.equal(farVisual.visible, false);
-  controller.update(100, true, stationaryPlayer, propVisibilityFocus({ x: 100, z: 200 }, offset), roadside, [near, far], [nearVisual, farVisual], [], offset);
+  controller.update(0, true, { x: 0, z: 0, rotation: Math.PI }, propVisibilityFocus({ x: 1000, z: 200 }, { x: 1000, z: 100 }), roadside, [far], [farVisual], [], offset);
   assert.equal(far.started, true);
   assert.equal(farVisual.visible, true);
-  assert.equal(nearVisual.visible, false);
 });
 test("standing at your own desk still shows the props in the rooms next to it", () => {
   const desk: RoomLayoutZone = { id: "desk", name: "Desk", kind: "private", x: 0, z: 0, width: 4, depth: 4, color: "#fff" };
@@ -66,4 +50,16 @@ test("standing at your own desk still shows the props in the rooms next to it", 
   const local = { x: 0, z: 0 };
   controller.update(0, false, local, offset, new RoadsideSceneryVisibility([]), [], [neighbour], [], offset, false, [desk], "desk");
   assert.equal(neighbour.visible, true);
+});
+test("the prop editor loads and shows every prop however far the camera focus is", () => {
+  const controller = new PropModelVisibility();
+  const far = pending("far", 100);
+  const farVisual = new Object3D();
+  farVisual.position.set(100, 0, 100);
+  farVisual.userData.officeMapPropId = "far";
+  const roadside = new RoadsideSceneryVisibility([{ id: "far", x: 0, z: 0, width: 1, depth: 1, rotation: 0 }]);
+  const offset = { x: 100, z: 100 };
+  controller.update(0, true, { x: 0, z: 0 }, propVisibilityFocus({ x: 1000, z: 200 }, { x: 1000, z: 100 }), roadside, [far], [farVisual], [], offset, true);
+  assert.equal(far.started, true);
+  assert.equal(farVisual.visible, true);
 });

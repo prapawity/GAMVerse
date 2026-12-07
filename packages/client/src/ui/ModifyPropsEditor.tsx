@@ -53,7 +53,6 @@ export type ModifyPropsEditorProps = {
 export function ModifyPropsEditor({ open, officeName, dimension, props, catalog = ROOM_PROP_CATALOG, selectedPropId, placingAsset, error, onDraftChange, onRequestPlacement, onSelectProp, onRotateProp, onDuplicateProp, onRowProp, onPlaceSet, extraSelectedCount = 0, onRotateSelection, onDeleteSelection, onSave, onCancel }: ModifyPropsEditorProps) {
   const [draft, setDraft] = useState<RoomLayoutProp[]>(props);
   const [query, setQuery] = useState("");
-  const [rowCount, setRowCount] = useState(5);
   const [setQuarter, setSetQuarter] = useState(0);
   const [section, setSection] = useState<(typeof MODIFY_PROPS_SECTIONS)[number]>("Objects");
   const [category, setCategory] = useState("All");
@@ -82,7 +81,6 @@ export function ModifyPropsEditor({ open, officeName, dimension, props, catalog 
     setSaving(true);
     try { await onSave(draft); } catch { /* The parent displays the save error. */ } finally { setSaving(false); }
   };
-  const selectedDefinition = selectedPropId ? catalog.find((item) => item.asset === draft.find((prop) => prop.id === selectedPropId)?.asset) : undefined;
 
   return <div className="modify-props-backdrop" role="presentation">
     <section className="modify-props-editor" role="dialog" aria-modal="true" aria-labelledby="modify-props-title">
@@ -96,18 +94,7 @@ export function ModifyPropsEditor({ open, officeName, dimension, props, catalog 
           <input aria-label="Search props" className="modify-props-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search props" />
           <div className="modify-props-sections" aria-label="Prop type">{MODIFY_PROPS_SECTIONS.map((item) => <button type="button" key={item} className={section === item ? "is-active" : ""} onClick={() => { setSection(item); setCategory("All"); }}>{item}</button>)}</div>
           <div className="modify-props-categories" aria-label="Prop categories">{categories.map((item) => <button type="button" key={item} className={category === item ? "is-active" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div>
-          <p className="modify-props-list-hint">Pick a prop and click the map to place it. Click a placed prop to select it (Shift-click adds more).</p>
-          {selectedDefinition && <section className="modify-props-tools" aria-label="Selected prop">
-            <div className="modify-props-tools-title"><strong>{selectedDefinition.label}</strong>{extraSelectedCount > 0 && <span>+{extraSelectedCount} more selected</span>}</div>
-            <div className="modify-props-tools-row">
-              {extraSelectedCount > 0
-                ? <>{onRotateSelection && <button type="button" onClick={onRotateSelection}>Rotate all</button>}{onDeleteSelection && <button type="button" onClick={onDeleteSelection}>Delete all</button>}</>
-                : <>{onRotateProp && <button type="button" onClick={() => onRotateProp(selectedPropId!)}>Rotate</button>}{onDuplicateProp && <button type="button" title="Cmd/Ctrl+D" onClick={() => onDuplicateProp(selectedPropId!)}>Duplicate</button>}</>}
-            </div>
-            {onRowProp && extraSelectedCount === 0 && <div className="modify-props-tools-row"><span>Row of</span>
-              <input type="number" min={1} max={30} value={rowCount} aria-label="Copies in the row" onChange={(event) => setRowCount(Math.max(1, Math.min(30, Number(event.target.value) || 1)))} />
-              {([["→", 1, 0], ["↓", 0, 1], ["←", -1, 0], ["↑", 0, -1]] as const).map(([label, dx, dz]) => <button key={label} type="button" aria-label={`Row ${label}`} onClick={() => onRowProp(selectedPropId!, rowCount, dx, dz)}>{label}</button>)}</div>}
-          </section>}
+          <p className="modify-props-list-hint">Pick a prop and click the map to place it. Click a placed prop to select it (Shift-click adds more, Shift-drag on empty map selects a box).</p>
           {onPlaceSet && <details className="modify-props-sets"><summary>Ready-made sets <span>placed where you stand</span></summary>
             <div className="modify-props-tools-row">
               <button type="button" title="Turn the set before placing it" onClick={() => setSetQuarter((q) => (q + 1) % 4)}>Turn {setQuarter * 90}°</button>

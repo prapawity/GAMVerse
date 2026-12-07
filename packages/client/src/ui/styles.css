@@ -273,6 +273,13 @@ button.voice-participant-media:disabled { opacity: .45; cursor: default; }
 .prop-action-menu button:hover { background: var(--color-surface-soft); }
 .prop-action-menu button.is-danger { border-color: var(--color-border); color: var(--color-error-text); background: var(--color-surface); }
 .prop-action-menu button.is-danger:hover { background: var(--color-surface-soft); }
+/* 2D map: Gather-style icon bar centred over the selected prop. */
+.prop-action-menu.is-compact { transform: translateX(-50%); gap: 2px; padding: 4px; border-radius: 12px; background: #1d1830; box-shadow: 0 6px 18px rgba(8, 4, 20, .45); }
+.prop-action-menu.is-compact button { min-height: 32px; min-width: 34px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: #f4f0ff; }
+.prop-action-menu.is-compact button:hover { background: rgba(255, 255, 255, .12); }
+.prop-action-menu.is-compact button.is-danger { color: #ff8fa3; background: transparent; }
+.prop-action-menu.is-compact button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.prop-action-menu.is-compact button svg { width: 18px; height: 18px; }
 .modify-props-move-toast { position: absolute; z-index: 8; top: 84px; left: 50%; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--color-ink) 12%, transparent); border-radius: 10px; padding: 8px 12px; color: var(--color-ink); background: color-mix(in srgb, var(--color-surface) 94%, transparent); box-shadow: 0 6px 20px color-mix(in srgb, var(--color-ink) 14%, transparent); font-size: 11px; pointer-events: none; }
 .desk-map-claim-layer { position: absolute; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
 .desk-map-claim-chip { position: absolute; transform: translateY(-50%); min-width: 54px; height: 29px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: 999px; background: color-mix(in srgb, var(--color-surface) 94%, transparent); color: #f4fbff; box-shadow: 0 4px 14px rgba(2,26,39,.24); font: 650 11px/1 "DM Sans", sans-serif; cursor: pointer; pointer-events: auto; white-space: nowrap; }

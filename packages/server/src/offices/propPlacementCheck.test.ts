@@ -14,3 +14,13 @@ test("props that did not change are not re-checked, so older offices stay editab
   const legacy = [crate("a", 0), crate("b", 0.4)];
   assert.equal(changedPropPlacementError(legacy, [...legacy, crate("c", 3)], geometry), null);
 });
+
+test("a generated office's first save (thousands of new props) is checked quickly", () => {
+  const PROP_COUNT = 3000, WALL_COUNT = 1500, DOOR_COUNT = 400, BUDGET_MS = 1500;
+  const walls = Array.from({ length: WALL_COUNT }, (_, i) => ({ id: `w${i}`, x: (i % 50) * 20, z: Math.floor(i / 50) * 20 + 10, axis: "horizontal" as const, length: 4, thickness: 0.2, height: 2.5, color: "#fff" }));
+  const doors = Array.from({ length: DOOR_COUNT }, (_, i) => ({ id: `d${i}`, wallId: `w${i}`, offset: 0, width: 1 }));
+  const next = Array.from({ length: PROP_COUNT }, (_, i) => ({ id: `p${i}`, asset: "ship-plant-pot", x: (i % 60) * 15 + 3, z: Math.floor(i / 60) * 12 + 3, rotation: 0, width: 0.6, depth: 0.6, collision: true }));
+  const started = performance.now();
+  changedPropPlacementError([], next as never, { walls: walls as never, doors: doors as never, zones: [] });
+  assert.ok(performance.now() - started < BUDGET_MS, `took ${Math.round(performance.now() - started)} ms`);
+});

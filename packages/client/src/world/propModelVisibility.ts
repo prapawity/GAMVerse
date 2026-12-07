@@ -22,20 +22,16 @@ export class PropModelVisibility {
     // checks in layout space and anchor normal play to the character so zooming
     // the campus overview cannot pull distant props into render range.
     const distanceObserver = editing ? focusInLayout : local ?? focusInLayout;
-    // Normal play shows every room (Gather-style); only the private-room prop editor isolates its room.
-    void currentPrivateZoneId;
-    const privateRoom = editProps
-      ? zones.find(zone => zone.kind === "private" && isInsideZone(focusInLayout, zone))
-      : undefined;
-    const key = JSON.stringify([covered.map(zone => zone.id), privateRoom?.id ?? null]);
+    // Every room's props stay visible, in play and in the editors (Gather-style); no room is isolated.
+    const key = JSON.stringify([covered.map(zone => zone.id), editing]);
     if (this.coveredKey !== key) { this.nextCullAtMs = 0; this.coveredKey = key; }
     const hiddenInLayout = (position: ZonePosition) => {
-      if (privateRoom && !isInsideZone(position, privateRoom)) return true;
       return isCoveredPosition(position, covered);
     };
     const hiddenInWorld = (position: ZonePosition) => hiddenInLayout({ x: position.x - offset.x, z: position.z - offset.z });
     if (now >= this.nextCullAtMs) {
-      const observer = editing ? { ...focusInLayout, rotation: focus.rotation } : local;
+      // Both editors show every prop wherever the camera turns, zooms or pans, so nothing is edited blind.
+      const observer = editing ? undefined : local;
       roadsideScenery.update(observer, editing, prop => hiddenInLayout(prop));
     }
     if (now >= this.nextLoadAtMs) {
@@ -46,7 +42,7 @@ export class PropModelVisibility {
       const closest: Array<{ pending: typeof deferredPropModelLoads[number]; distanceSquared: number }> = [];
       for (const pending of deferredPropModelLoads) {
         const positionInLayout = { x: pending.position.x - offset.x, z: pending.position.z - offset.z };
-        if (pending.started || hiddenInWorld(pending.position) || !(roadsideScenery.visibilityFor(pending.propId) ?? shouldLoadPropModel(positionInLayout, distanceObserver))) continue;
+        if (pending.started || hiddenInWorld(pending.position) || !(editing || (roadsideScenery.visibilityFor(pending.propId) ?? shouldLoadPropModel(positionInLayout, distanceObserver)))) continue;
         const dx = positionInLayout.x - distanceObserver.x;
         const dz = positionInLayout.z - distanceObserver.z;
         const candidate = { pending, distanceSquared: dx * dx + dz * dz };
@@ -64,8 +60,8 @@ export class PropModelVisibility {
       this.nextCullAtMs = now + PROP_RENDER_CULL_INTERVAL_MS;
       for (const visual of distanceCulledPropVisuals) {
         const positionInLayout = { x: visual.position.x - offset.x, z: visual.position.z - offset.z };
-        visual.visible = !hiddenInWorld(visual.position) && (roadsideScenery.visibilityFor(visual.userData.officeMapPropId)
-          ?? shouldRenderDistanceCulledProp(positionInLayout, distanceObserver, visual.visible));
+        visual.visible = !hiddenInWorld(visual.position) && (editing || (roadsideScenery.visibilityFor(visual.userData.officeMapPropId)
+          ?? shouldRenderDistanceCulledProp(positionInLayout, distanceObserver, visual.visible)));
       }
     }
   }

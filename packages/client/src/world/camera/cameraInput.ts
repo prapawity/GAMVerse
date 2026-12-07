@@ -83,13 +83,24 @@ export function cameraPanDistanceM(state: CameraState, campusFitDistanceM: numbe
     : state.distanceM;
 }
 
-export function cameraWheelEvent(state: CameraState, deltaYPixel: number, maxDistanceM: number = CAMERA.maxZoom): CameraEvent {
+/** Chrome/Safari report a trackpad pinch as ctrl+wheel with deltaY = -100·ln(scale); this makes zoom follow the fingers. */
+export const CAMERA_PINCH_SENSITIVITY_PER_PIXEL = 0.01;
+
+/**
+ * Where the camera target moves so the ground point under the cursor stays put while the view zooms by `factor`
+ * (new distance / old distance). The camera is a homothety about that point: T' = P + (T - P)·factor.
+ */
+export function zoomAnchorTarget(target: { x: number; z: number }, anchor: { x: number; z: number }, factor: number): { x: number; z: number } {
+  return { x: anchor.x + (target.x - anchor.x) * factor, z: anchor.z + (target.z - anchor.z) * factor };
+}
+
+export function cameraWheelEvent(state: CameraState, deltaYPixel: number, maxDistanceM: number = CAMERA.maxZoom, pinch = false): CameraEvent {
   if (state.campus && (state.mode === "tpp" || state.mode === "free" && !state.editing) && state.arrival === "ready") {
     const distanceM = state.distanceM + Math.sign(deltaYPixel) * CAMERA.zoomStep;
     return { type: "distance", distanceM, maxDistanceM };
   }
   if (state.campus) {
-    const ratio = state.zoomRatio * Math.exp(deltaYPixel * CAMERA_WHEEL_SENSITIVITY_PER_PIXEL);
+    const ratio = state.zoomRatio * Math.exp(deltaYPixel * (pinch ? CAMERA_PINCH_SENSITIVITY_PER_PIXEL : CAMERA_WHEEL_SENSITIVITY_PER_PIXEL));
     return { type: "zoom", ratio };
   }
   return { type: "distance", distanceM: state.distanceM + Math.sign(deltaYPixel) * CAMERA.zoomStep };

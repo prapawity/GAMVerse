@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyPropSelection, moveSelection, selectedPropIds, selectProp } from "./propSelection";
+import { emptyPropSelection, moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 
 test("Shift-click builds a multi-selection; a plain click starts over", () => {
   let selection = selectProp(emptyPropSelection, "a", false);
@@ -18,4 +18,11 @@ test("dragging one selected prop moves the whole selection, or none of it when o
   const moved = moveSelection(props, ["a", "b"], "a", { x: 1, z: 1 }, () => false)!;
   assert.deepEqual(moved.map((p) => [p.id, p.x, p.z]), [["a", 1, 1], ["b", 3, 1], ["c", 9, 9]]);
   assert.equal(moveSelection(props, ["a", "b"], "a", { x: 1, z: 1 }, (p) => p.id === "b"), null);
+});
+test("a box replaces the selection, Shift+box adds to it without duplicates, an empty Shift+box keeps it", () => {
+  const current = { primary: "a", extra: ["b"] };
+  assert.deepEqual(selectProps(current, ["c", "d"], false), { primary: "c", extra: ["d"] });
+  assert.deepEqual(selectProps(current, ["b", "c"], true), { primary: "a", extra: ["b", "c"] });
+  assert.deepEqual(selectProps(current, [], true), current);
+  assert.deepEqual(selectProps(current, [], false), emptyPropSelection);
 });

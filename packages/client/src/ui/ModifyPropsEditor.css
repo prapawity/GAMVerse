@@ -140,3 +140,4 @@
 .modify-props-tools { position: sticky; top: 0; z-index: 2; background: var(--color-surface); box-shadow: 0 6px 12px rgba(7,11,26,.35); }
 /* A fade at the right edge says the category strip scrolls sideways. */
 .modify-props-categories { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
+

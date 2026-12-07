@@ -226,7 +226,7 @@ Fonts: Silkscreen and IBM Plex Sans (OFL, licences in `client/public/fonts`), de
 - Vehicles are 2.5D directional sprites; check their facing against travel direction in the browser.
 
 ### 2D layering and prop placement (remaining)
-Done: walk-on platforms and people beside deep props in 2D; placement rules (`shared/src/propPlacementRules.ts`,
+Done: walk-on platforms and people beside deep props in 2D; 2D props editing (place, select, red ghost, guides) and Shift-drag box selection; placement rules (`shared/src/propPlacementRules.ts`,
 re-checked by the server for changed props); duplicate, rows, ready-made sets (`shared/src/propSets.ts`), Shift-click
 multi-select with group move/rotate/delete, seats facing tables, unreachable-seat warning, red ghost and alignment
 guides in the 3D editor. Still open: box (drag) selection, rotating a set before placing it, the red ghost and guides in

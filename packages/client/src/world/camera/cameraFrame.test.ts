@@ -45,3 +45,4 @@ test("a distant orbit camera keeps the far:near ratio small enough to avoid z-fi
   assert.ok(frame.near >= 1, `near ${frame.near}`);
   assert.ok(frame.far / frame.near <= 10_000, `ratio ${frame.far / frame.near}`);
 });
+

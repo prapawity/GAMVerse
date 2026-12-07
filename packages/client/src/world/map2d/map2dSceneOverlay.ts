@@ -9,7 +9,6 @@ const PLATFORM_DEPTH = -1e9;
 const GROUND_SHADOW_DEPTH = -2e9;
 import { doorRoom, roomOccupied } from "../doorOccupancy";
 import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
-import { shouldRenderDistanceCulledProp } from "../propDistanceCulling";
 import { drawMap2dProp } from "./map2dPropDrawing";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { map2dWallDrawItems, map2dWallLayoutIndex, type Map2dActorPoint } from "./map2dWallDrawing";
@@ -23,7 +22,8 @@ import { drawMap2dFrostedZones } from "./map2dFrostedZones";
 
 const MODEL_SPRITE_HEIGHT_PROJECTION_RATIO = 0.62;
 const MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M = 60;
-const propDistanceVisibility = new Map<string, boolean>();
+/** Extra room (metres) around the screen before a prop counts as off screen; covers tall sprites rising above their footprint. */
+const MAP2D_OFFSCREEN_MARGIN_M = 6;
 const supportIndexByProps = new WeakMap<readonly RoomLayoutProp[], ReturnType<typeof createRoomPropSupportIndex>>();
 
 function cachedSupportIndex(props: readonly RoomLayoutProp[]): ReturnType<typeof createRoomPropSupportIndex> {
@@ -51,20 +51,15 @@ export function drawMap2dSceneOverlay(
   map2dPropModelImages.beginFrame();
   const currentPropIds = new Set(props.map(prop => prop.id));
   pruneMap2dPropLod(currentPropIds);
-  for (const id of propDistanceVisibility.keys()) if (!currentPropIds.has(id)) propDistanceVisibility.delete(id);
   const items: DrawItem[] = [];
   const actorPoints = actors.map(({ x, z, local }) => ({ x, z, local }));
   const seated = new Map(actors.filter((actor) => actor.seatPropId).map((actor) => [actor.seatPropId!, actor]));
   const localActor = actorPoints.find(actor => actor.local);
   // Match the 3D renderer: normal play follows the local character, while
   // editor views use their camera focus supplied by the caller.
-  const renderFocus = distanceFocus ?? localActor ?? projection.center;
   const zones = layout?.zones ?? [];
   const covered = coveredZones(zones, localActor, zoneVisibility.editing);
-  // Normal play shows every room (Gather-style); only the private-room prop editor isolates its room.
-  const privateRoom = zoneVisibility.editProps
-    ? zones.find(zone => zone.kind === "private" && isInsideZone(renderFocus, zone))
-    : undefined;
+  // Every room's props stay visible, in play and in the editors (Gather-style); no room is isolated.
   const doors = layout?.doors ?? [];
   pruneMap2dDoorAnimations(new Set(doors.map(door => door.id)));
   const doorProgress = new Map<string, number>();
@@ -89,11 +84,12 @@ export function drawMap2dSceneOverlay(
     ? cachedSupportIndex(layout?.props ?? props)
     : null;
   for (const prop of props) {
-    if (covered.some(zone => isInsideZone(prop, zone)) || (privateRoom && !isInsideZone(prop, privateRoom))) continue;
-    const visibleByDistance = shouldRenderDistanceCulledProp(prop, renderFocus,
-      propDistanceVisibility.get(prop.id) ?? true);
-    propDistanceVisibility.set(prop.id, visibleByDistance);
-    if (!visibleByDistance) continue;
+    if (covered.some(zone => isInsideZone(prop, zone))) continue;
+    // The 2D map draws every prop on screen, however far from the player (no render distance); only
+    // props wholly off screen are skipped, which costs nothing to see.
+    const onScreen = worldToScreen(projection, prop);
+    const marginPx = (Math.max(prop.width, prop.depth) + MAP2D_OFFSCREEN_MARGIN_M) * projection.pxPerM;
+    if (onScreen.x < -marginPx || onScreen.x > projection.widthPx + marginPx || onScreen.y < -marginPx || onScreen.y > projection.heightPx + marginPx) continue;
     const widthPx = prop.width * projection.pxPerM;
     const depthPx = prop.depth * projection.pxPerM;
 

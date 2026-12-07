@@ -52,7 +52,8 @@ export function isBehindCharacterLocked(state: CameraState): boolean {
 }
 
 function resolveMode(state: CameraState): CameraState {
-  if (state.editing) return { ...state, mode: "free" };
+  // Editing keeps the view it was opened from: the 2D map edits in 2D, the 3D world in 3D.
+  if (state.editing) return { ...state, mode: state.view === "2d" ? "map2d" : "free" };
   if (state.mode === "fpp") return state;
   if (state.view === "2d") return { ...state, mode: "map2d" };
   return { ...state, mode: state.following ? "tpp" : "free" };

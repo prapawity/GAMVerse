@@ -28,3 +28,9 @@ export function moveSelection<T extends Placed>(props: readonly T[], ids: readon
   const moved = props.map((prop) => (chosen.has(prop.id) ? { ...prop, x: prop.x + dx, z: prop.z + dz } : prop));
   return moved.some((prop) => chosen.has(prop.id) && refused(prop, moved)) ? null : moved;
 }
+
+/** Applies a box selection. Shift adds the boxed props to the current selection; otherwise they replace it. */
+export function selectProps(selection: PropSelection, ids: readonly string[], additive: boolean): PropSelection {
+  const merged = additive ? [...selectedPropIds(selection), ...ids.filter((id) => !selectedPropIds(selection).includes(id))] : [...ids];
+  return merged.length ? { primary: merged[0]!, extra: merged.slice(1) } : (additive ? selection : emptyPropSelection);
+}

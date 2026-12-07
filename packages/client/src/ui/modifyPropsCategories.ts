@@ -12,7 +12,9 @@ export const MODIFY_PROPS_CATEGORIES = [
   "Decor & Equipment",
 ] as const;
 
-export const MODIFY_PROPS_SECTIONS = ["Objects", "Building components"] as const;
+// Spaceship theme: the third-party house-style walls and floor tiles ("Building components") are no longer offered;
+// rooms get ship walls and floors from their finishes. Saved props that use them still load.
+export const MODIFY_PROPS_SECTIONS = ["Objects"] as const;
 export type ModifyPropsSection = (typeof MODIFY_PROPS_SECTIONS)[number];
 
 export type ModifyPropsCategory = (typeof MODIFY_PROPS_CATEGORIES)[number];

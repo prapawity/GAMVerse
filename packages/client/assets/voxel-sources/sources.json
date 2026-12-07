@@ -1,0 +1,397 @@
+[
+ {
+  "id": "chair-wood",
+  "assets": [
+   "kit:chair"
+  ],
+  "widthM": 0.46,
+  "depthM": 0.5,
+  "heightM": 0.95,
+  "prompt": "simple wooden dining chair with four legs, a flat seat with an orange cushion and a slatted backrest at the back"
+ },
+ {
+  "id": "table-meeting",
+  "assets": [
+   "table",
+   "quaternius-sushi-table"
+  ],
+  "widthM": 1.8,
+  "depthM": 0.9,
+  "heightM": 0.75,
+  "prompt": "plain rectangular meeting table, light wood top on four slim white legs"
+ },
+ {
+  "id": "sofa-three",
+  "assets": [
+   "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9",
+   "kit:loungesofa"
+  ],
+  "widthM": 2.1,
+  "depthM": 0.9,
+  "heightM": 0.85,
+  "prompt": "simple three-seat sofa in solid teal fabric with a low backrest and two armrests"
+ },
+ {
+  "id": "bookcase-low",
+  "assets": [
+   "kit:bookcaseopenlow"
+  ],
+  "widthM": 1.0,
+  "depthM": 0.35,
+  "heightM": 1.0,
+  "prompt": "low open white bookcase with two shelves of a few colourful books"
+ },
+ {
+  "id": "books-stack",
+  "assets": [
+   "kit:books"
+  ],
+  "widthM": 0.25,
+  "depthM": 0.18,
+  "heightM": 0.15,
+  "prompt": "small stack of three hardcover books"
+ },
+ {
+  "id": "chair-office-orange",
+  "assets": [
+   "kit:chairdesk"
+  ],
+  "widthM": 0.55,
+  "depthM": 0.55,
+  "heightM": 0.95,
+  "prompt": "office chair"
+ },
+ {
+  "id": "desk-wood-monitor",
+  "assets": [
+   "kit:desk",
+   "desk"
+  ],
+  "widthM": 1.4,
+  "depthM": 0.7,
+  "heightM": 1.2,
+  "prompt": "wooden office desk with a monitor and keyboard"
+ },
+ {
+  "id": "lamp-table",
+  "assets": [
+   "kit:lampsquaretable"
+  ],
+  "widthM": 0.3,
+  "depthM": 0.3,
+  "heightM": 0.5,
+  "prompt": "small square table lamp with warm glowing shade"
+ },
+ {
+  "id": "side-table-drawers",
+  "assets": [
+   "kit:sidetabledrawers"
+  ],
+  "widthM": 0.5,
+  "depthM": 0.4,
+  "heightM": 0.6,
+  "prompt": "small wooden bedside table with two drawers"
+ },
+ {
+  "id": "lamp-floor",
+  "assets": [
+   "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7"
+  ],
+  "widthM": 0.4,
+  "depthM": 0.4,
+  "heightM": 1.7,
+  "prompt": "tall modern floor lamp with warm glowing round shade"
+ },
+ {
+  "id": "kitchen-cabinet",
+  "assets": [
+   "kit:kitchencabinet"
+  ],
+  "widthM": 1.0,
+  "depthM": 0.6,
+  "heightM": 0.9,
+  "prompt": "white kitchen base cabinet with light grey countertop and two doors"
+ },
+ {
+  "id": "kitchen-fridge",
+  "assets": [
+   "kit:kitchenfridge"
+  ],
+  "widthM": 0.8,
+  "depthM": 0.7,
+  "heightM": 1.85,
+  "prompt": "slim white two-door fridge with a steel handle"
+ },
+ {
+  "id": "keyboard",
+  "assets": [
+   "kit:computerkeyboard"
+  ],
+  "widthM": 0.45,
+  "depthM": 0.15,
+  "heightM": 0.05,
+  "prompt": "computer keyboard and mouse"
+ },
+ {
+  "id": "kitchen-sink",
+  "assets": [
+   "kit:kitchensink"
+  ],
+  "widthM": 1.0,
+  "depthM": 0.6,
+  "heightM": 0.9,
+  "prompt": "kitchen counter with steel sink and tap"
+ },
+ {
+  "id": "washer",
+  "assets": [
+   "kit:washer"
+  ],
+  "widthM": 0.6,
+  "depthM": 0.6,
+  "heightM": 0.85,
+  "prompt": "front-loading white washing machine with round glass door"
+ },
+ {
+  "id": "kitchen-stove",
+  "assets": [
+   "kit:kitchenstove"
+  ],
+  "widthM": 0.8,
+  "depthM": 0.6,
+  "heightM": 0.9,
+  "prompt": "kitchen stove with four burners and an oven door"
+ },
+ {
+  "id": "desk-l-shaped",
+  "assets": [
+   "external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc"
+  ],
+  "widthM": 1.6,
+  "depthM": 1.4,
+  "heightM": 1.2,
+  "prompt": "simple straight office desk, light wood top on white legs, with one slim black monitor and a keyboard on top; no clutter"
+ },
+ {
+  "id": "bed-single",
+  "assets": [
+   "kit:bedsingle",
+   "external-cozy-home-interiors-cozy-home-interiors-single-bed-7cf46abc"
+  ],
+  "widthM": 1.0,
+  "depthM": 2.0,
+  "heightM": 0.6,
+  "prompt": "simple single bed: light wood frame, plain white mattress and pillow, solid blue blanket folded at the foot; no people, no pattern"
+ },
+ {
+  "id": "bookshelf-binders",
+  "assets": [
+   "external-pixel-modern-office-pixel-modern-office-bookshelf-binders-33ed7a74",
+   "external-cozy-home-interiors-cozy-home-interiors-bookcase-ca34c275"
+  ],
+  "widthM": 0.9,
+  "depthM": 0.35,
+  "heightM": 1.9,
+  "prompt": "tall white office bookshelf with rows of colourful binders"
+ },
+ {
+  "id": "table-coffee",
+  "assets": [
+   "kit:tablecoffee"
+  ],
+  "widthM": 1.0,
+  "depthM": 0.6,
+  "heightM": 0.45,
+  "prompt": "low wooden coffee table"
+ },
+ {
+  "id": "laptop",
+  "assets": [
+   "kit:laptop"
+  ],
+  "widthM": 0.35,
+  "depthM": 0.25,
+  "heightM": 0.25,
+  "prompt": "open laptop, the screen is dark blue with a simple desktop"
+ },
+ {
+  "id": "toilet",
+  "assets": [
+   "kit:toilet"
+  ],
+  "widthM": 0.4,
+  "depthM": 0.65,
+  "heightM": 0.8,
+  "prompt": "simple white toilet with a closed lid and a small tank"
+ },
+ {
+  "id": "bathroom-sink",
+  "assets": [
+   "kit:bathroomsink"
+  ],
+  "widthM": 0.6,
+  "depthM": 0.45,
+  "heightM": 0.9,
+  "prompt": "white pedestal bathroom sink with a chrome tap"
+ },
+ {
+  "id": "bathtub",
+  "assets": [
+   "kit:bathtub"
+  ],
+  "widthM": 0.8,
+  "depthM": 1.7,
+  "heightM": 0.6,
+  "prompt": "white bathtub"
+ },
+ {
+  "id": "shower",
+  "assets": [
+   "kit:shower"
+  ],
+  "widthM": 0.9,
+  "depthM": 0.9,
+  "heightM": 2.1,
+  "prompt": "glass shower cabin with chrome shower head"
+ },
+ {
+  "id": "water-cooler",
+  "assets": [
+   "external-pixel-modern-office-pixel-modern-office-water-cooler-33f143d4"
+  ],
+  "widthM": 0.35,
+  "depthM": 0.35,
+  "heightM": 1.3,
+  "prompt": "office water cooler: white body with a blue water bottle on top"
+ },
+ {
+  "id": "bench-cushion",
+  "assets": [
+   "kit:benchcushionlow",
+   "kit:bench"
+  ],
+  "widthM": 1.4,
+  "depthM": 0.45,
+  "heightM": 0.5,
+  "prompt": "simple wooden bench with a flat grey cushion"
+ },
+ {
+  "id": "trash-can",
+  "assets": [
+   "kit:trashcan"
+  ],
+  "widthM": 0.35,
+  "depthM": 0.35,
+  "heightM": 0.45,
+  "prompt": "small grey office trash can"
+ },
+ {
+  "id": "bin-park",
+  "assets": [
+   "external-city-park-and-playground-33675"
+  ],
+  "widthM": 0.5,
+  "depthM": 0.5,
+  "heightM": 0.9,
+  "prompt": "spaceship recycler unit: compact grey metal bin with a rounded lid and a small cyan indicator light"
+ },
+ {
+  "id": "cake",
+  "assets": [
+   "kit-food-kit-cake",
+   "kit-food-kit-cupcake"
+  ],
+  "widthM": 0.25,
+  "depthM": 0.25,
+  "heightM": 0.18,
+  "prompt": "small round birthday cake with candles"
+ },
+ {
+  "id": "street-light",
+  "assets": [
+   "kenney-city-kit-roads-light-curved",
+   "external-city-park-and-playground-33677"
+  ],
+  "widthM": 0.4,
+  "depthM": 0.8,
+  "heightM": 4.5,
+  "prompt": "spaceship deck light pylon: slim grey metal post with a glowing cyan light head on top"
+ },
+ {
+  "id": "podium",
+  "assets": [
+   "office-townhall-podium"
+  ],
+  "widthM": 0.7,
+  "depthM": 0.5,
+  "heightM": 1.2,
+  "prompt": "simple speaker podium: light wood front panel, small slanted top"
+ },
+ {
+  "id": "board-games",
+  "assets": [
+   "external-cozy-home-interiors-cozy-home-interiors-board-game-stack-a92b9283"
+  ],
+  "widthM": 0.4,
+  "depthM": 0.3,
+  "heightM": 0.25,
+  "prompt": "stack of colourful board game boxes"
+ },
+ {
+  "id": "clay-pot",
+  "assets": [
+   "kit-mini-dungeon-pot"
+  ],
+  "widthM": 0.4,
+  "depthM": 0.4,
+  "heightM": 0.45,
+  "prompt": "terracotta clay pot"
+ },
+ {
+  "id": "barrel",
+  "assets": [
+   "quaternius-pirate-barrel"
+  ],
+  "widthM": 0.6,
+  "depthM": 0.6,
+  "heightM": 0.9,
+  "prompt": "wooden barrel with metal bands"
+ },
+ {
+  "id": "desk-chair-cozy",
+  "assets": [
+   "external-cozy-home-interiors-cozy-home-interiors-desk-chair-03b83468"
+  ],
+  "widthM": 0.55,
+  "depthM": 0.55,
+  "heightM": 1.0,
+  "prompt": "cozy office desk chair with fabric seat"
+ },
+ {
+  "id": "hover-cart",
+  "assets": [
+   "car-sedan",
+   "car-hatchback-sports",
+   "car-taxi",
+   "car-kart-oopi",
+   "vehicle-speedster",
+   "vehicle-racer"
+  ],
+  "widthM": 2.2,
+  "depthM": 4.4,
+  "heightM": 1.2,
+  "prompt": "small two-seat hover cart for a spaceship deck: smooth rounded white body shaped like a capsule, low wraparound tinted blue glass canopy covering the seats, no wheels, thin glowing cyan hover strip along the bottom edge, front faces forward"
+ },
+ {
+  "id": "hover-hauler",
+  "assets": [
+   "vehicle-suv",
+   "vehicle-monster-truck",
+   "vehicle-truck"
+  ],
+  "widthM": 2.7,
+  "depthM": 5.0,
+  "heightM": 1.8,
+  "prompt": "boxy cargo hover hauler for a spaceship deck: white body with orange side panels, small cab with blue window at the front, flat cargo box behind it, no wheels, thin glowing cyan hover strip along the bottom edge"
+ }
+]

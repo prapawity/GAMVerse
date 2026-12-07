@@ -6,7 +6,7 @@ test("room materials separate workspaces, meetings, restrooms and outdoor ground
   assert.equal(map2dSurfaceStyle("private").material, "carpet");
   assert.equal(map2dSurfaceStyle("meeting").material, "wood");
   assert.equal(map2dSurfaceStyle("restroom").material, "tile");
-  assert.equal(map2dSurfaceStyle(null, true).material, "grass");
+  assert.equal(map2dSurfaceStyle(null, true).material, "deck");
   assert.equal(map2dSurfaceStyle(null).material, "wood");
 });
 

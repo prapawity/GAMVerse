@@ -70,10 +70,8 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
           {visibleTeamIndexes.length > TEAM_NAME_PAGE_SIZE && <nav className="office-creation-team-pages" aria-label="Team name pages"><button type="button" disabled={visiblePage === 0} onClick={() => setTeamPage((page) => Math.max(0, page - 1))}>Previous</button><span>Page {visiblePage + 1} of {pageCount}</span><button type="button" disabled={visiblePage >= pageCount - 1} onClick={() => setTeamPage((page) => Math.min(pageCount - 1, page + 1))}>Next</button></nav>}
           {!props.teamNamesValid && <p role="alert">{REQUIRED_TEAM_NAME_LABEL}</p>}
         </fieldset>
-        <fieldset disabled={props.busy} className="office-creation-interiors"><legend>{INTERIORS_LABEL}</legend>
-          <label><input type="radio" name={`${id}-interiors`} value="furnished" checked={props.interiors === "furnished"} onChange={() => props.onInteriorsChange("furnished")} /><span><strong>{FURNISHED_LABEL}</strong><small>{FURNISHED_HINT}</small></span></label>
-          <label><input type="radio" name={`${id}-interiors`} value="empty" checked={props.interiors === "empty"} onChange={() => props.onInteriorsChange("empty")} /><span><strong>{EMPTY_LABEL}</strong><small>{EMPTY_HINT}</small></span></label>
-        </fieldset>
+        {/* Room furnishing is paused while the ship prop set is finished (PROJECT_DOCS.md, Open work): new offices start
+            with empty rooms, so the furnished/empty choice is hidden. */}
         {props.error && <p role="alert">{props.error}</p>}
       </div>
       <footer><button type="button" disabled={props.busy} onClick={close}>{CANCEL_LABEL}</button><button className="office-creation-submit" type="submit" disabled={props.busy || !props.inputsValid || !props.teamNamesValid}>{props.busy ? CREATING_LABEL : SUBMIT_LABEL}</button></footer>

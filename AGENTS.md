@@ -14,7 +14,7 @@ This is the single rulebook for coding agents (Claude, Codex) and contributors. 
 
 - The tooling is pinned to pnpm 11.25.0 (`packageManager`). If `pnpm` is not on PATH, use `corepack pnpm`. Dependencies are normally installed inside the dev container.
 - Each package's test script names its test files explicitly. **A new `*.test.ts` file does not run until you add it to that package's `test` script.**
-- Some tests are known to fail already. See `docs/PERFORMANCE_REVIEW.md` (P1, test baseline). Report new failures separately from these.
+- All shared, client and server tests pass; treat any failure as new.
 
 ## Where code goes
 
@@ -47,19 +47,13 @@ This is the single rulebook for coding agents (Claude, Codex) and contributors. 
 - Map geometry and office props have separate versioned persistence paths. A stale map draft must not erase newer props.
 - Every message payload is validated in `shared` (for example `isValidMovementInput`) before the server uses it. Extend the validator in the same change that adds a field.
 - Schema changes go in a new numbered SQL migration plus its `initializeDatabase()` entry. Never edit an applied migration.
-- Load runtime models from `packages/client/public/assets` through the asset helpers. `packages/client/assets` holds source packs. Keep every third-party license notice with its assets.
+- Load runtime models from `packages/client/public/assets` through the asset helpers. `packages/client/assets` holds the generated art sources (`pixel-sources`, `voxel-sources`); build them with `pnpm --filter @gammyverse/client pixel-sprites`. Keep every third-party license notice with its assets.
 - Keep the API/realtime process split and the private internal-service token boundary.
 
 ## Plans and docs
 
-- Multi-phase work gets a plan in `docs/` before coding. Each phase is one PR and leaves the game playable.
-- Current plans:
-  - `docs/CAMERA_VIEW_PLAN.md` — character camera, view modes and avatar facing
-  - `docs/PERFORMANCE_REVIEW.md` — infrastructure and performance findings
-  - `docs/GATHER_2D_PLAN.md` — Gather-style 2D play mode, chat, reactions, interactive objects, spotlight
-  - `docs/MEDIA_SESSION_PLAN.md` — LiveKit session stability ("Client initiated disconnect", zone/proximity churn)
-  - `docs/GOOGLE_LOGIN_PLAN.md` — Google sign-in, explicit account linking, username-only sign-up
-- Update `README.md` for setup or public behaviour changes, and the current section of `PROJECT_DOCS.md` for durable architecture decisions. Do not start other project-wide Markdown files outside `docs/`.
+- Multi-phase work gets a short plan under **Open work** in `PROJECT_DOCS.md` before coding, and the plan is removed once done. Each phase is one PR and leaves the game playable.
+- Update `README.md` for setup or public behaviour changes, and the current section of `PROJECT_DOCS.md` for durable architecture decisions. `PROJECT_DOCS.md` is the only project document; do not add other Markdown docs (images for the README live in `docs/media`).
 
 ## Verifying work
 

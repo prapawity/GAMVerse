@@ -40,11 +40,11 @@ export function townhallDecor(zone: RoomLayoutZone): StarterPlacement[] {
   for (const side of [-1, 1] as const) {
     const wall: Wall = side < 0 ? "west" : "east";
     const aisleX = side * (zone.width / 2 - PLANT_INSET_M - 0.3);
-    for (const [index, z] of [-15, -5, 5, 15].entries()) placements.push({ key: `decor-plant-${side}-${index}`, asset: index % 2 ? ASSET.plant : ASSET.largePlant, xM: aisleX, zM: z });
-    for (const [index, z] of [-10, 0, 10].entries()) placements.push(wallItem(`decor-picture-${side}-${index}`, ASSET.picture, zone, wall, z));
-    for (const [index, z] of [-10, 10].entries()) placements.push({ key: `decor-lamp-${side}-${index}`, asset: ASSET.lamp, xM: aisleX - side * 2.2, zM: z });
-    placements.push(wallItem(`decor-picture-north-${side}`, ASSET.picture, zone, "north", side * 10));
-    placements.push({ key: `decor-bench-${side}`, asset: ASSET.bench, xM: side * 8, zM: zone.depth / 2 - 1.2, rotationRad: HALF_TURN_RAD });
+    for (const [index, z] of spread(4, zone.depth / 5).entries()) placements.push({ key: `decor-plant-${side}-${index}`, asset: index % 2 ? ASSET.plant : ASSET.largePlant, xM: aisleX, zM: z });
+    for (const [index, z] of spread(3, zone.depth / 4).entries()) placements.push(wallItem(`decor-picture-${side}-${index}`, ASSET.picture, zone, wall, z));
+    for (const [index, z] of spread(2, zone.depth / 2.5).entries()) placements.push({ key: `decor-lamp-${side}-${index}`, asset: ASSET.lamp, xM: aisleX - side * 1.6, zM: z });
+    placements.push(wallItem(`decor-picture-north-${side}`, ASSET.picture, zone, "north", side * zone.width / 4));
+    placements.push({ key: `decor-bench-${side}`, asset: ASSET.bench, xM: side * 3.5, zM: zone.depth / 2 - 1.2, rotationRad: HALF_TURN_RAD });
   }
   return placements;
 }
@@ -65,7 +65,7 @@ export function civicMeetingDecor(zone: RoomLayoutZone): StarterPlacement[] {
 /** Lobby: pictures along the long walls and plants in the corners, clear of reception and the door. */
 export function lobbyDecor(zone: RoomLayoutZone): StarterPlacement[] {
   const placements: StarterPlacement[] = [];
-  for (const [index, x] of [-6, 0, 6].entries()) {
+  for (const [index, x] of spread(3, zone.width / 4).entries()) {
     placements.push(wallItem(`decor-picture-north-${index}`, ASSET.picture, zone, "north", x));
     placements.push(wallItem(`decor-picture-south-${index}`, ASSET.picture, zone, "south", x));
   }

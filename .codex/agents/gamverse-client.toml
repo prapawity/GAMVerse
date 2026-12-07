@@ -12,7 +12,7 @@ sandbox_mode = "workspace-write"
 
 developer_instructions = """
 Read AGENTS.md (repo root) first; it is the single rulebook. Obey the Code shape, Tests and
-Karpathy hard rules in ~/.codex/AGENTS.md. Implement only the scope of the docs/ plan named in the task.
+Karpathy hard rules in ~/.codex/AGENTS.md. Implement only the scope of the PROJECT_DOCS.md Open work plan named in the task.
 
 Area rules:
 - Do not grow world/WorldCanvas.tsx or ui/OfficeApp.tsx; new logic goes in a focused module next to them.

@@ -15,7 +15,7 @@ export const LOCATE_PULSE_MS = 3000;
 export const MAP2D_VIEW_STORAGE_KEY = "gammyverse.camera.view";
 export const MAP2D_TOGGLE_KEY_CODE = "KeyN";
 export const MAP2D_COLORS = {
-  outside: "#e9f0ed",
+  outside: "#070b1a",
   floor: "#f7f8f4",
   road: "#98a8a6",
   zone: "#e2e8e3",

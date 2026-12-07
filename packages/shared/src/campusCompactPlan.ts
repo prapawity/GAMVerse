@@ -1,22 +1,32 @@
+import { SHALLOW_TEAM_MEETING_DEPTH_M } from "./campusTeamMeetingTemplate.js";
+import { RESTROOM_WIDTH_M } from "./campusRestroomFixtures.js";
+import { STUDIO_SIZE_M } from "./campusPrivateRoomTemplate.js";
 import type { RoomLayout } from "./roomLayout.js";
 
-/** Private rooms are 14 m wide and 8 m deep; rows are separated by 4 m alleys. */
-export const COMPACT_ROOM_WIDTH_M = 14;
-export const COMPACT_ROOM_DEPTH_M = 8;
+/** Private rooms are the 6 × 6 m studio; rows are separated by 4 m alleys. */
+export const COMPACT_ROOM_WIDTH_M = STUDIO_SIZE_M;
+export const COMPACT_ROOM_DEPTH_M = STUDIO_SIZE_M;
 const ALLEY_M = 4;
-/** Gap between neighbouring team blocks: one alley on each side. */
-export const COMPACT_TEAM_GAP_M = 2 * ALLEY_M;
+/** Gap between neighbouring team blocks: one alley the two teams share. */
+export const COMPACT_TEAM_GAP_M = ALLEY_M;
+/** Avenues of a compact campus (team, edge and side streets). */
+export const COMPACT_AVENUE_WIDTH_M = 6;
+const HALF_AVENUE_M = COMPACT_AVENUE_WIDTH_M / 2;
 /** Cross street between the team bands and the civic row, centre line. */
-export const COMPACT_TEAM_ROAD_Z_M = 30;
-/** Ring street (8 m) plus its 4 m verge on every side of the map. */
-const RING_AND_VERGE_M = 12;
-/** From the edge avenue's centre: half its width, the 20 m meeting room, the ring street (8 m) and its 4 m verge. */
-const MEETING_RING_STACK_M = 4 + 20 + 8 + 4;
-const MIN_WIDTH_M = 224;
+export const COMPACT_TEAM_ROAD_Z_M = 14;
+/** Side street plus its 2 m verge at the hull. */
+export const COMPACT_SIDE_VERGE_M = 2;
+const RING_AND_VERGE_M = COMPACT_AVENUE_WIDTH_M + COMPACT_SIDE_VERGE_M;
+/** From the edge avenue's centre: half its width, the 12 m meeting room and a 2 m verge at the hull (no outer street). */
+export const COMPACT_HULL_VERGE_M = 2;
+const MEETING_RING_STACK_M = HALF_AVENUE_M + SHALLOW_TEAM_MEETING_DEPTH_M + COMPACT_HULL_VERGE_M;
+const MIN_WIDTH_M = 170;
 const MIN_SLOTS = 3;
 const MAX_SLOTS = 5;
 export const COMPACT_MAX_PEOPLE_PER_TEAM = 15;
-const COLUMN_CHOICES = [3, 4, 5, 6] as const;
+/** At least four 6 m studios per team, so a team slot (and its meeting room) is 32 m wide. */
+const COLUMN_CHOICES = [4, 5, 6] as const;
+const EMPTY_SLOT_PENALTY = 0.3;
 
 export interface CompactCampusPlan {
   /** Team slots in the widest band (teams per half). */
@@ -44,14 +54,19 @@ export function planCompactCampus(teamCount: number, peoplePerTeam: number): Com
   const slots = Math.ceil(teamCount / 2);
   if (slots < MIN_SLOTS || slots > MAX_SLOTS || peoplePerTeam > COMPACT_MAX_PEOPLE_PER_TEAM || peoplePerTeam < 1) return null;
   let best: { plan: CompactCampusPlan; score: number } | null = null;
-  for (const columns of COLUMN_CHOICES) {
+  // A team never gets more columns than people, so its rooms stay centred under its meeting room.
+  const columnChoices = COLUMN_CHOICES.filter((columns) => columns <= Math.max(peoplePerTeam, COLUMN_CHOICES[0]));
+  for (const columns of columnChoices) {
     const rows = Math.ceil(peoplePerTeam / columns);
-    const blockDepthM = rows * (COMPACT_ROOM_DEPTH_M + ALLEY_M) - ALLEY_M;
-    const edgeRoadZ = COMPACT_TEAM_ROAD_Z_M + 4 + blockDepthM + 4;
-    const width = compactBandWidth(slots, columns) + 2 * ALLEY_M + 2 * RING_AND_VERGE_M;
+    // Facing rows share an alley and back-to-back rows share a wall (see teamRowOffsetM).
+    const blockDepthM = rows * COMPACT_ROOM_DEPTH_M + Math.floor(rows / 2) * ALLEY_M;
+    const edgeRoadZ = COMPACT_TEAM_ROAD_Z_M + HALF_AVENUE_M + blockDepthM + HALF_AVENUE_M;
+    // Small rooms can make the team bands narrower than the civic row; the map then keeps the civic row's width.
+    const width = Math.max(MIN_WIDTH_M, compactBandWidth(slots, columns) + 2 * RING_AND_VERGE_M);
     const depth = 2 * (edgeRoadZ + MEETING_RING_STACK_M);
-    if (width < MIN_WIDTH_M) continue;
-    const score = Math.abs(Math.log(width / depth));
+    // Prefer full rows: every empty studio slot leaves a visible hole in the team block.
+    const emptySlots = rows * columns - peoplePerTeam;
+    const score = Math.abs(Math.log(width / depth)) + EMPTY_SLOT_PENALTY * emptySlots;
     if (!best || score < best.score - 1e-9) {
       best = { score, plan: { slots, columns, rows, slotWidthM: COMPACT_ROOM_WIDTH_M * columns + COMPACT_TEAM_GAP_M, blockDepthM, edgeRoadZ, width, depth } };
     }
@@ -59,9 +74,13 @@ export function planCompactCampus(teamCount: number, peoplePerTeam: number): Com
   return best?.plan ?? null;
 }
 
-const LOBBY_W_M = 24;
-const RESTROOM_W_M = 20;
-const TOWNHALL_W_M = 42;
+export const LOBBY_W_M = 12;
+export const LOBBY_D_M = 14;
+const RESTROOM_W_M = RESTROOM_WIDTH_M;
+export const TOWNHALL_W_M = 20;
+export const TOWNHALL_D_M = 18;
+/** Depth of the park and football-field lots between the two team cross streets. */
+export const CIVIC_LOT_DEPTH_M = 2 * (COMPACT_TEAM_ROAD_Z_M - 5);
 const ROW_GAP_M = 4;
 const ROW_END_GAP_M = 2;
 const PARK_SHARE = 0.44;

@@ -12,6 +12,7 @@ export * from "./reactions.js";
 export * from "./spotlight.js";
 export * from "./propInteraction.js";
 import { zoneAtWithExitMargin } from "./zoneMembership.js";
+import { PLAYER_RADIUS_M } from "./playerScale.js";
 export { ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
 import { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 import type { MovementInput } from "./inputDelivery.js";
@@ -26,9 +27,11 @@ export { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js"
 export { isRoomWallProp } from "./roomWallProps.js";
 export { CAMPUS_COUNTS, CAMPUS_LAYOUT, campusPropPlacements, legacyPortalToCampus } from "./campusLayout.js";
 export type { CampusPropPlacement, CampusRoom, CampusRoomKind } from "./campusLayout.js";
-export { ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_BLOCK_SIZE_M, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, isRoomPropBed, parseRoomPropSeatReference, readRoomLayout, roomPropBlockFootprint, roomPropCollisionClearanceRadius, roomPropCollisionFootprint, createRoomPropSupportIndex, roomPropDefinition, roomPropPlacementSupport, roomPropSeatAnchors, roomPropSeatReference, type RoomLayoutRoadway, type RoomPropEditorRole, type RoomPropSeatAnchor } from "./roomLayout.js";
+export { ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_BLOCK_SIZE_M, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, isRoomPropBed, parseRoomPropSeatReference, readRoomLayout, roomPropBlockFootprint, snapPropCenterToGrid, roomPropCollisionClearanceRadius, roomPropCollisionFootprint, createRoomPropSupportIndex, roomPropDefinition, roomPropPlacementSupport, roomPropSeatAnchors, roomPropSeatReference, type RoomLayoutRoadway, type RoomPropEditorRole, type RoomPropSeatAnchor } from "./roomLayout.js";
+export { PLAYER_HEIGHT_M, PLAYER_MIN_HEIGHT_M, PLAYER_RADIUS_M } from "./playerScale.js";
+export { defaultWallFinish, isRoomWallFinish, wallFinishFor, ROOM_WALL_FINISHES, type RoomWallFinish } from "./wallFinish.js";
 export { campusRoomStyle, type CampusRoomStyle } from "./campusRoomStyles.js";
-export { generateCampusMap, TEMPLATE_PRIVATE_WALL_ASSETS, templatePrivateWallAsset, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
+export { generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
 export { createCampusOfficeDraft, type CampusInteriorPreset } from "./campusFurnishing.js";
 export { MAX_OFFICE_PROPS } from "./officePropLimits.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
@@ -124,7 +127,7 @@ export const INTERACTABLE_VEHICLE_PROPS = [
 export const WORLD = {
   width: 24,
   depth: 18,
-  playerRadius: 0.38,
+  playerRadius: PLAYER_RADIUS_M,
   movementSpeed: 4.2,
   proximityRadius: 20,
   voiceFullVolumeRadius: 10,
@@ -228,7 +231,7 @@ const campusMeeting = { x: -82, z: -104 };
 export const CAMPUS_WORLD = {
   width: CAMPUS_FLOOR.width,
   depth: CAMPUS_FLOOR.depth,
-  playerRadius: 0.38,
+  playerRadius: PLAYER_RADIUS_M,
   movementSpeed: 4.2,
   proximityRadius: 10,
   voiceFullVolumeRadius: 5,
@@ -607,5 +610,7 @@ export * from "./desks.js";
 
 export * from "./deskAssignmentFences.js";
 export { CIVIC_PARK_ASSETS, campusCivicParkSurfaces, COMPACT_PARK_SCALE_Z, ORIGINAL_PARK_WIDTH_M, type CivicParkSurface } from "./campusCivicPark.js";
-export { compactCivicLots, planCompactCampus, type CompactCampusPlan } from "./campusCompactPlan.js";
+export { CIVIC_LOT_DEPTH_M, compactCivicLots, planCompactCampus, type CompactCampusPlan } from "./campusCompactPlan.js";
 export { applyMapPropsPatch, buildMapPropsPatch, MAP_PROPS_PATCH_MAX_CHANGES, type MapPropsPatch, type ServerMapState } from "./mapPropsPatch.js";
+export { SHIP_PROPS, SHIP_PROP_CATALOG, type ShipProp, type ShipPropKind } from "./shipProps.js";
+export { SHIP_STARTER_SUBSTITUTES, shipAsset } from "./shipSubstitutes.js";

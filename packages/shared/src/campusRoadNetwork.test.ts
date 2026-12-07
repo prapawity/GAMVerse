@@ -154,12 +154,13 @@ test("team blocks alternate with finished-building city gaps and a planted map b
       })).sort((a,b) => a.left - b.left);
       for (let index = 0; index < blocks.length - 1; index += 1) {
         const left = blocks[index]!, right = blocks[index + 1]!;
-        assert.ok(right.left - left.right >= 8, "every adjacent pair keeps its two alleys apart (compact campuses fill the rest with rooms)");
+        assert.ok(right.left - left.right >= (planCompactCampus(teamCount, 15) ? 4 : 8), "every adjacent pair keeps its two alleys apart (compact campuses fill the rest with rooms)");
         if (!planCompactCampus(teamCount, 15)) assert.ok(layout.props.some(prop => prop.id.startsWith("campus-city-building-") && prop.x > left.right && prop.x < right.left && (prop.z < 0) === north), "each gap contains a finished building");
       }
     }
     const border = layout.props.filter(prop => prop.id.startsWith("campus-border-tree-"));
-    assert.ok(border.length >= (dimensions.width + dimensions.depth) / 3, "the perimeter receives a dense tree rhythm");
+    // Compact maps run their streets and meeting rooms up to the hull, so only the sparse layout keeps a planted border.
+    if (!planCompactCampus(teamCount, 15)) assert.ok(border.length >= (dimensions.width + dimensions.depth) / 3, "the perimeter receives a dense tree rhythm");
     assert.ok(new Set(border.map(prop => prop.asset)).size >= 8, "the perimeter uses a broad mix of available tree assets");
     for (const axis of ["x", "z"] as const) for (const side of [-1,1]) {
       const half = dimensions[axis === "x" ? "width" : "depth"] / 2;

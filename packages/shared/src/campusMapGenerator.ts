@@ -1,12 +1,14 @@
+import { shipAsset } from "./shipSubstitutes.js";
+import { STUDIO_SIZE_M } from "./campusPrivateRoomTemplate.js";
 import { appendCampusCityBlocks } from "./campusCityBlocks.js";
-import { teamThemeWallAssets } from "./campusTeamThemes.js";
 import { campusRoomStyle } from "./campusRoomStyles.js";
 import { MAX_OFFICE_PROPS } from "./officePropLimits.js";
 import { placeCampusFinishedBuildings } from "./campusFinishedBuildings.js";
 import { campusRestroomFixtures } from "./campusFurnishingTemplates.js";
+import { RESTROOM_DEPTH_M, RESTROOM_WIDTH_M } from "./campusRestroomFixtures.js";
 import { roadsideVergePoints } from "./campusRoadNetwork.js";
 import { appendCampusCivicParkProps } from "./campusCivicPark.js";
-import { COMPACT_ROOM_DEPTH_M, COMPACT_ROOM_WIDTH_M, COMPACT_TEAM_GAP_M, COMPACT_TEAM_ROAD_Z_M, compactBandWidth, compactCivicRow, planCompactCampus } from "./campusCompactPlan.js";
+import { CIVIC_LOT_DEPTH_M, COMPACT_AVENUE_WIDTH_M, COMPACT_SIDE_VERGE_M, COMPACT_HULL_VERGE_M, LOBBY_D_M, LOBBY_W_M, TOWNHALL_D_M, TOWNHALL_W_M, COMPACT_ROOM_DEPTH_M, COMPACT_ROOM_WIDTH_M, COMPACT_TEAM_GAP_M, COMPACT_TEAM_ROAD_Z_M, compactBandWidth, compactCivicRow, planCompactCampus } from "./campusCompactPlan.js";
 import { campusLoopRoads } from "./campusLoopRoads.js";
 import { formatTemplateRoadways } from "./templateRoadwayFormat.js";
 import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "./roomLayout.js";
@@ -28,7 +30,7 @@ export interface GeneratedCampusMap {
   teamCount: number;
 }
 
-const ROOM_SIZE = 8;
+const ROOM_SIZE = STUDIO_SIZE_M;
 const TEAM_GAP = 4;
 const CENTRAL_ROAD = 8;
 const CITY_GAP_M = 48;
@@ -75,6 +77,8 @@ const ROADSIDE_TREE_OFFSET_M = 2.2;
 const ROADSIDE_TREE_LIMIT = 160;
 // Clear distance kept between a parked car and any doorway.
 const VEHICLE_DOOR_CLEARANCE_M = 7;
+/** Half a car's length plus a margin from the map edge. */
+const VEHICLE_EDGE_CLEARANCE_M = 4;
 const UTILITY_POLE_ASSET = "external-city-park-and-playground-33677";
 const UTILITY_POLE_SPACING_M = 36;
 const UTILITY_POLE_OFFSET_M = 2.6;
@@ -84,51 +88,9 @@ const FINISHED_BUILDING_PLANTING_CLEARANCE_M = 0.9;
 const COLORS = ["#ffb703", "#fb8500", "#219ebc", "#8ecae6", "#70c1b3", "#b8a1d9", "#e5989b", "#84a59d", "#f6bd60", "#90be6d"];
 // Lightened tints of brand palette colors 2–5 for generated room walls.
 const TEMPLATE_WALL_COLORS = ["#63bbd0", "#acd8ec", "#ffcf5c", "#fcaa4d"];
-// Simple structural assets are suitable for private offices. The more
-// distinctive themed walls remain exclusive to meeting rooms.
-export const TEMPLATE_PRIVATE_WALL_ASSETS = [
-  "kit-building-kit-wall-half",
-  "poly-kitchen-wall-plain",
-  "poly-kitchen-wall-plain-detail",
-  "external-pixel-modern-office-pixel-modern-office-wall-bay-plain-0439b504",
-  "external-pixel-modern-office-pixel-modern-office-wall-bay-window-84074f90",
-  "external-pixel-modern-office-pixel-modern-office-glass-partition-bay-9eb53e0c",
-  "external-cozy-home-interiors-cozy-home-interiors-wall-straight-1m-36e278fd",
-  "external-cozy-home-interiors-cozy-home-interiors-wall-straight-2m-c96dba78",
-  "external-cozy-home-interiors-cozy-home-interiors-wall-straight-3m-761deb7a",
-  "external-cozy-home-interiors-cozy-home-interiors-wall-window-2m-c5997f2f",
-  "external-cozy-home-interiors-cozy-home-interiors-wall-window-1m-8154ce2d",
-] as const satisfies readonly NonNullable<RoomLayoutWall["asset"]>[];
-
-/** Stable wall asset assignment for a generated private room, if it gets one. */
-export function templatePrivateWallAsset(privateRoomIndex: number) {
-  return privateRoomIndex % 2 === 0
-    ? TEMPLATE_PRIVATE_WALL_ASSETS[Math.floor(privateRoomIndex / 2) % TEMPLATE_PRIVATE_WALL_ASSETS.length]
-    : undefined;
-}
 
 // Themed walls can be visually busy when repeated across private offices;
 // use them only in meeting rooms where a stronger identity helps.
-const TEMPLATE_MEETING_WALL_ASSETS = [
-  "kit-building-kit-wall-half",
-  "poly-kitchen-wall-plain",
-  "poly-kitchen-wall-plain-detail",
-  "poly-kitchen-wall-tiles",
-  "poly-kitchen-wall-tiles-w",
-  "quaternius-sushi-wall-normal",
-  "quaternius-sushi-wall-redwood",
-  "quaternius-sushi-wall-shelves",
-  "quaternius-sushi-wall-shoji",
-  "quaternius-sushi-wall-shoji-interior",
-  "external-pixel-modern-office-pixel-modern-office-wall-bay-plain-0439b504",
-  "external-pixel-modern-office-pixel-modern-office-wall-bay-window-84074f90",
-  "external-pixel-modern-office-pixel-modern-office-glass-partition-bay-9eb53e0c",
-  "external-cozy-home-interiors-cozy-home-interiors-wall-straight-1m-36e278fd",
-  "external-cozy-home-interiors-cozy-home-interiors-wall-straight-2m-c96dba78",
-  "external-cozy-home-interiors-cozy-home-interiors-wall-straight-3m-761deb7a",
-  "external-cozy-home-interiors-cozy-home-interiors-wall-window-2m-c5997f2f",
-  "external-cozy-home-interiors-cozy-home-interiors-wall-window-1m-8154ce2d",
-] as const satisfies readonly NonNullable<RoomLayoutWall["asset"]>[];
 
 function seededRandom(seed: number) {
   let state = seed >>> 0;
@@ -140,20 +102,6 @@ function seededRandom(seed: number) {
 
 function addZone(layout: RoomLayout, zone: RoomLayoutZone, doorSide: "north" | "east" | "south" | "west" = "south") {
   const wallColor = campusRoomStyle(zone)?.wallColor ?? TEMPLATE_WALL_COLORS[layout.zones.length % TEMPLATE_WALL_COLORS.length]!;
-  const privateRoomIndex = layout.zones.filter((item) => item.kind === "private").length;
-  const meetingWallAsset = zone.kind === "meeting"
-    ? TEMPLATE_MEETING_WALL_ASSETS[layout.zones.length % TEMPLATE_MEETING_WALL_ASSETS.length]!
-    : undefined;
-  // Alternate private offices between a single fitted asset accent wall and
-  // the soft color palette. The other three walls stay simple and light.
-  const teamNumber = /^team-(\d+)-office-/.exec(zone.id)?.[1];
-  const themeWalls = teamNumber ? teamThemeWallAssets(Number(teamNumber)) : [];
-  // Themed teams use their own pack's accent walls on every other room; other teams keep the shared rotation.
-  const privateWallAsset = zone.kind === "private"
-    ? (themeWalls.length ? (privateRoomIndex % 2 === 0 ? themeWalls[Math.floor(privateRoomIndex / 2) % themeWalls.length] as NonNullable<RoomLayoutWall["asset"]> : undefined) : templatePrivateWallAsset(privateRoomIndex))
-    : undefined;
-  const oppositeDoorSide = { north: "south", east: "west", south: "north", west: "east" } as const;
-  const accentSide = oppositeDoorSide[doorSide];
   layout.zones.push(zone);
   const halfW = zone.width / 2;
   const halfD = zone.depth / 2;
@@ -161,10 +109,8 @@ function addZone(layout: RoomLayout, zone: RoomLayoutZone, doorSide: "north" | "
   const wallBase = zone.id;
   const entranceWallId = `${wallBase}-wall-${doorSide[0]}`;
   const makeWall = (side: "n" | "e" | "w" | "s", axis: RoomLayoutWall["axis"], x: number, z: number, length: number): RoomLayoutWall => {
-    const asset = zone.kind === "private"
-      ? (side === accentSide[0] ? privateWallAsset : undefined)
-      : meetingWallAsset;
-    return { id: `${wallBase}-wall-${side}`, axis, x, z, length, thickness: 0.18, height: 2.5, color: wallColor, ...(asset ? { asset } : {}) };
+    // Spaceship theme: generated walls carry no wall model; they draw their ship finish (panels or hull).
+    return { id: `${wallBase}-wall-${side}`, axis, x, z, length, thickness: 0.18, height: 2.5, color: wallColor };
   };
   const walls: RoomLayoutWall[] = [
     makeWall("n", "horizontal", zone.x, zone.z - halfD + inset, zone.width),
@@ -193,20 +139,28 @@ function addZone(layout: RoomLayout, zone: RoomLayoutZone, doorSide: "north" | "
   });
 }
 
-const RESTROOM_ZONE_SCALE = 0.8;
 
 /** Areas of the civic row that finished buildings must leave alone: the park and field lots and the lawn in front of each restroom door. */
 function compactCivicLotReservations(mapWidth: number) {
   const civic = compactCivicRow(mapWidth);
   return [
-    { x: civic.park.x, z: 0, width: civic.park.width, depth: 52 },
-    { x: civic.field.x, z: 0, width: civic.field.width, depth: 52 },
-    { x: civic.restroomWestX, z: -20, width: 24, depth: 14 },
-    { x: civic.restroomEastX, z: -20, width: 24, depth: 14 },
+    { x: civic.park.x, z: 0, width: civic.park.width, depth: CIVIC_LOT_DEPTH_M },
+    { x: civic.field.x, z: 0, width: civic.field.width, depth: CIVIC_LOT_DEPTH_M },
+    { x: civic.restroomWestX, z: -(RESTROOM_DEPTH_M / 2 + 3), width: RESTROOM_WIDTH_M + 4, depth: 6 },
+    { x: civic.restroomEastX, z: -(RESTROOM_DEPTH_M / 2 + 3), width: RESTROOM_WIDTH_M + 4, depth: 6 },
   ];
 }
 
-function addProp(layout: RoomLayout, id: string, asset: string, x: number, z: number, rotation = 0, collisionOverride?: boolean, elevation?: number) {
+/**
+ * Rows pair up: rows 0 and 1 face each other across an alley (doors south and north), rows 1 and 2 stand back to back.
+ * Halves the alleys a team block needs.
+ */
+export function teamRowOffsetM(row: number, roomDepthM: number, alleyM: number) {
+  return row * roomDepthM + Math.ceil(row / 2) * alleyM;
+}
+
+function addProp(layout: RoomLayout, id: string, templateAsset: string, x: number, z: number, rotation = 0, collisionOverride?: boolean, elevation?: number) {
+  const asset = shipAsset(templateAsset);
   const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
   if (!definition) return;
   layout.props.push({
@@ -268,13 +222,13 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     const roomWidthM = compactPlan ? COMPACT_ROOM_WIDTH_M : ROOM_SIZE;
     teamCenterX.set(teamNumber, startX + (compactPlan ? compactPlan.columns : genericColumns) * roomWidthM / 2);
     const startZ = compactCampus
-      ? half === "top" ? -(COMPACT_TEAM_ROAD_Z_M + 4 + compactPlan!.blockDepthM) : COMPACT_TEAM_ROAD_Z_M + 4
+      ? half === "top" ? -(COMPACT_TEAM_ROAD_Z_M + COMPACT_AVENUE_WIDTH_M / 2 + compactPlan!.blockDepthM) : COMPACT_TEAM_ROAD_Z_M + COMPACT_AVENUE_WIDTH_M / 2
       : half === "top" ? TOP_TEAM_START_Z : BOTTOM_TEAM_START_Z;
     for (let index = 0; index < peoplePerTeam; index += 1) {
       const columns = compactPlan ? compactPlan.columns : genericColumns;
       const col = index % columns;
       const row = Math.floor(index / columns);
-      const rowZ = startZ + 4 + row * (ROOM_SIZE + TEAM_GAP);
+      const rowZ = startZ + ROOM_SIZE / 2 + teamRowOffsetM(row, ROOM_SIZE, TEAM_GAP);
       const roomLabel = String(index + 1).padStart(2, "0");
       const teamName = input.teamNames?.[teamNumber - 1]?.trim() ?? `T${teamNumber}`;
       addZone(layout, {
@@ -300,9 +254,10 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   // perimeter road, with no leftover verge between their walls and either curb.
   const edgeRoadZ = compactPlan ? compactPlan.edgeRoadZ : MEETING_EDGE_ROAD_Z;
   const perimeterRoadZ = depth / 2 - PERIMETER_ROAD_INSET_M;
-  const meetingOuterZ = perimeterRoadZ - CENTRAL_ROAD / 2;
-  const meetingRoomDepth = meetingOuterZ - edgeRoadZ - CENTRAL_ROAD / 2;
-  const meetingRoomZ = (meetingOuterZ + edgeRoadZ + CENTRAL_ROAD / 2) / 2;
+  const meetingOuterZ = compactPlan ? depth / 2 - COMPACT_HULL_VERGE_M : perimeterRoadZ - CENTRAL_ROAD / 2;
+  const edgeHalfRoadM = (compactPlan ? COMPACT_AVENUE_WIDTH_M : CENTRAL_ROAD) / 2;
+  const meetingRoomDepth = meetingOuterZ - edgeRoadZ - edgeHalfRoadM;
+  const meetingRoomZ = (meetingOuterZ + edgeRoadZ + edgeHalfRoadM) / 2;
   if (compactPlan) {
     // Compact campus: each team has a meeting room as wide as its own slot, so the row of meeting rooms has no gaps.
     for (const [edge, direction, count] of [["north", -1, topTeams], ["south", 1, bottomTeams]] as const) {
@@ -371,18 +326,18 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     // Civic strip, west to east between the side streets, with 4 m of lawn between neighbours: Lobby (spawn), public park
     // (open lot), Restroom, Town Hall, Restroom, football field (open lot). The lots are planted and drawn separately.
     const civic = compactCivicRow(width);
-    addZone(layout, { id: "shared-lobby", name: "Lobby", kind: "meeting", x: civic.lobbyX, z: 0, width: 24, depth: 36, color: "#8ecae6" }, "east");
-    layout.spawnPoint = { x: civic.lobbyX, z: 14 };
-    addZone(layout, { id: "shared-townhall", name: "Town Hall", kind: "meeting", x: civic.townHallX, z: 0, width: 42, depth: 44, color: "#b8a1d9" });
+    addZone(layout, { id: "shared-lobby", name: "Lobby", kind: "meeting", x: civic.lobbyX, z: 0, width: LOBBY_W_M, depth: LOBBY_D_M, color: "#8ecae6" }, "east");
+    layout.spawnPoint = { x: civic.lobbyX, z: LOBBY_D_M / 2 - 2 };
+    addZone(layout, { id: "shared-townhall", name: "Town Hall", kind: "meeting", x: civic.townHallX, z: 0, width: TOWNHALL_W_M, depth: TOWNHALL_D_M, color: "#b8a1d9" });
     for (const [id, x] of [["shared-restroom-west", civic.restroomWestX], ["shared-restroom-east", civic.restroomEastX]] as const) {
-      addZone(layout, { id, name: "Restroom", kind: "restroom", x, z: 0, width: 20, depth: 26, color: "#70c1b3" }, "north");
+      addZone(layout, { id, name: "Restroom", kind: "restroom", x, z: 0, width: RESTROOM_WIDTH_M, depth: RESTROOM_DEPTH_M, color: "#70c1b3" }, "north");
     }
   } else {
-    addZone(layout, { id: "shared-townhall", name: "Town Hall", kind: "meeting", x: -79, z: 0, width: 42, depth: 46, color: "#b8a1d9" });
+    addZone(layout, { id: "shared-townhall", name: "Town Hall", kind: "meeting", x: -79, z: 0, width: TOWNHALL_W_M, depth: TOWNHALL_D_M, color: "#b8a1d9" });
     addZone(layout, { id: "shared-cafeteria", name: "Cafeteria", kind: "meeting", x: -29, z: 0, width: 38, depth: 46, color: "#f6bd60" });
-    addZone(layout, { id: "shared-restroom-west", name: "Restroom", kind: "restroom", x: 26, z: 0, width: 28 * RESTROOM_ZONE_SCALE, depth: 34 * RESTROOM_ZONE_SCALE, color: "#70c1b3" });
+    addZone(layout, { id: "shared-restroom-west", name: "Restroom", kind: "restroom", x: 26, z: 0, width: RESTROOM_WIDTH_M, depth: RESTROOM_DEPTH_M, color: "#70c1b3" });
     addZone(layout, { id: "shared-lounge", name: "Lounge", kind: "meeting", x: 63, z: 0, width: 28, depth: 34, color: "#90be6d" });
-    addZone(layout, { id: "shared-restroom-east", name: "Restroom", kind: "restroom", x: 98, z: 0, width: 28 * RESTROOM_ZONE_SCALE, depth: 34 * RESTROOM_ZONE_SCALE, color: "#70c1b3" });  }
+    addZone(layout, { id: "shared-restroom-east", name: "Restroom", kind: "restroom", x: 98, z: 0, width: RESTROOM_WIDTH_M, depth: RESTROOM_DEPTH_M, color: "#70c1b3" });  }
 
   // Add the furnished restroom plan here; the empty-interior draft removes
   // these starter fixtures when composing the new office.
@@ -415,19 +370,20 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   const QUARTER = Math.PI / 2;
   const compactVehicleSpots = () => {
     if (!compactPlan) return [];
-    // Two cars per lane on the four cross streets (opposite directions), plus four on the side streets: twenty in all.
+    // One car on each of the four cross streets plus four on the side streets: eight in all.
+    // Lane centres sit a quarter of the avenue width either side of its centre line.
+    const lane = COMPACT_AVENUE_WIDTH_M / 4;
     const spots: Array<{ x: number; z: number; rotation: number }> = [];
     const reach = width / 2 - 52;
     for (const streetZ of [-compactPlan.edgeRoadZ, -COMPACT_TEAM_ROAD_Z_M, COMPACT_TEAM_ROAD_Z_M, compactPlan.edgeRoadZ]) {
-      spots.push(
-        { x: -reach * 0.6, z: streetZ - 2, rotation: QUARTER }, { x: reach * 0.25, z: streetZ - 2, rotation: QUARTER },
-        { x: -reach * 0.25, z: streetZ + 2, rotation: -QUARTER }, { x: reach * 0.6, z: streetZ + 2, rotation: -QUARTER },
-      );
+      // One car per cross street, alternating lanes and sides, keeps the deck from looking like a car park.
+      const first = spots.length % 2 === 0;
+      spots.push(first ? { x: -reach * 0.4, z: streetZ - lane, rotation: QUARTER } : { x: reach * 0.4, z: streetZ + lane, rotation: -QUARTER });
     }
-    const sideX = width / 2 - 8;
+    const sideX = width / 2 - COMPACT_SIDE_VERGE_M - COMPACT_AVENUE_WIDTH_M / 2;
     spots.push(
-      { x: -sideX - 2, z: -compactPlan.edgeRoadZ * 0.6, rotation: 0 }, { x: -sideX + 2, z: compactPlan.edgeRoadZ * 0.4, rotation: Math.PI },
-      { x: sideX + 2, z: -compactPlan.edgeRoadZ * 0.4, rotation: Math.PI }, { x: sideX - 2, z: compactPlan.edgeRoadZ * 0.6, rotation: 0 },
+      { x: -sideX - lane, z: -compactPlan.edgeRoadZ * 0.6, rotation: 0 }, { x: -sideX + lane, z: compactPlan.edgeRoadZ * 0.4, rotation: Math.PI },
+      { x: sideX + lane, z: -compactPlan.edgeRoadZ * 0.4, rotation: Math.PI }, { x: sideX - lane, z: compactPlan.edgeRoadZ * 0.6, rotation: 0 },
     );
     return spots;
   };
@@ -444,11 +400,23 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   });
   const nearDoor = (x: number, z: number) => doorPoints.some((point) => Math.abs(point.x - x) < VEHICLE_DOOR_CLEARANCE_M && Math.abs(point.z - z) < VEHICLE_DOOR_CLEARANCE_M);
   for (let index = 0; index < vehicleSpots.length; index += 1) {
-    const spot = { ...vehicleSpots[index]! };
-    // Slide a car along its street until it is clear of every doorway.
-    for (let attempt = 0; attempt < 40 && nearDoor(spot.x, spot.z); attempt += 1) {
-      if (Math.abs(spot.rotation) === Math.PI / 2) spot.x += 3; else spot.z += 3;
-    }
+    // Slide a car along its street, alternately ahead and behind, until it is clear of every doorway and still on the map.
+    // A street lined with doors (a team row opening onto it) has no such spot; the car then parks on the side street.
+    const findSpot = (start: { x: number; z: number; rotation: number }) => {
+      const alongX = Math.abs(start.rotation) === Math.PI / 2;
+      const limit = (alongX ? width : depth) / 2 - VEHICLE_EDGE_CLEARANCE_M;
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const shift = Math.ceil(attempt / 2) * 3 * (attempt % 2 ? 1 : -1);
+        const candidate = alongX ? { ...start, x: start.x + shift } : { ...start, z: start.z + shift };
+        if (!nearDoor(candidate.x, candidate.z) && Math.abs(alongX ? candidate.x : candidate.z) <= limit) return candidate;
+      }
+      return null;
+    };
+    const start = vehicleSpots[index]!;
+    const sideStreetX = width / 2 - (compactPlan ? COMPACT_SIDE_VERGE_M + COMPACT_AVENUE_WIDTH_M / 2 : 8);
+    const spot = findSpot(start)
+      ?? findSpot({ x: Math.sign(start.x || 1) * sideStreetX, z: start.z * 0.3, rotation: 0 })
+      ?? start;
     const asset = vehicleAssets[Math.floor(random() * vehicleAssets.length)]!;
     const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
     if (!definition) continue;

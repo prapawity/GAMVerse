@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { fitCharacterModel, characterModelFitTransform, CHARACTER_MAX_HEIGHT_M, CHARACTER_MAX_WIDTH_M, CHARACTER_MAX_DEPTH_M } from "./characterModelFit";
+import { fitCharacterModel, characterModelFitTransform, CHARACTER_MAX_HEIGHT_M, CHARACTER_MIN_HEIGHT_M, CHARACTER_MAX_WIDTH_M, CHARACTER_MAX_DEPTH_M } from "./characterModelFit";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
 
 const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} != ${expected}`);
@@ -14,12 +14,15 @@ for (const [name, dimensions] of [["tall", [1, 10, 1]], ["wide", [10, 1, 1]], ["
     fitCharacterModel(model);
     const bounds = new THREE.Box3().setFromObject(model, true);
     const size = bounds.getSize(new THREE.Vector3());
-    assert.ok(size.x <= CHARACTER_MAX_WIDTH_M + 1e-8);
     assert.ok(size.y <= CHARACTER_MAX_HEIGHT_M + 1e-8);
-    assert.ok(size.z <= CHARACTER_MAX_DEPTH_M + 1e-8);
+    assert.ok(size.y >= CHARACTER_MIN_HEIGHT_M - 1e-8, "never shorter than the minimum height");
+    if (size.y > CHARACTER_MIN_HEIGHT_M + 1e-8) {
+      assert.ok(size.x <= CHARACTER_MAX_WIDTH_M + 1e-8);
+      assert.ok(size.z <= CHARACTER_MAX_DEPTH_M + 1e-8);
+    }
     close(size.x / dimensions[0], size.y / dimensions[1]);
     close(size.z / dimensions[2], size.y / dimensions[1]);
-    const limitingScale = Math.min(CHARACTER_MAX_WIDTH_M / dimensions[0], CHARACTER_MAX_HEIGHT_M / dimensions[1], CHARACTER_MAX_DEPTH_M / dimensions[2]);
+    const limitingScale = Math.max(CHARACTER_MIN_HEIGHT_M / dimensions[1], Math.min(CHARACTER_MAX_WIDTH_M / dimensions[0], CHARACTER_MAX_HEIGHT_M / dimensions[1], CHARACTER_MAX_DEPTH_M / dimensions[2]));
     close(size.y, dimensions[1] * limitingScale);
     close(model.userData.characterHeightM, size.y);
     close(bounds.min.y, 0);
@@ -90,9 +93,10 @@ test("skinned clones fit current bone transforms even when the mesh precedes its
   model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(model, true);
   const size = bounds.getSize(new THREE.Vector3());
-  close(size.x, CHARACTER_MAX_WIDTH_M * 3 / 4);
-  close(size.y, CHARACTER_MAX_DEPTH_M);
-  close(size.z, CHARACTER_MAX_DEPTH_M);
+  // Depth limits this square-sided model to 0.7 m tall, so the minimum height takes over.
+  close(size.x, CHARACTER_MIN_HEIGHT_M * 3 / 4);
+  close(size.y, CHARACTER_MIN_HEIGHT_M);
+  close(size.z, CHARACTER_MIN_HEIGHT_M);
   close(bounds.min.y, 0);
   close(bounds.min.x + bounds.max.x, 0);
   close(bounds.min.z + bounds.max.z, 0);

@@ -7,18 +7,18 @@ import { findAutoRoute } from "./routeNavigation.js";
 const GENERATED_OFFICE = generateCampusMap({ totalPeople: 150, peoplePerTeam: 15, teamCount: 10, seed: 12345 });
 const OFFICE_WORLD = { ...campusWorldFromConfig({ version: 1, layout: GENERATED_OFFICE.layout }), playerRadius: 0.48 };
 const ROUTE_START = GENERATED_OFFICE.layout.spawnPoint!;
-const SAMPLE_DESTINATIONS: Position[] = [
-  { x: -96, z: -108 },
-  { x: 0, z: -114 },
-  { x: 50, z: 30 },
-  { x: 60, z: 10 },
-  { x: 0, z: -100 },
-];
+// Five road centres spread over the map, so the samples follow the generator when room sizes change.
+const SAMPLE_DESTINATIONS: Position[] = (GENERATED_OFFICE.layout.roadways ?? [])
+  .map((road) => ({ x: Math.round(road.x), z: Math.round(road.z) }))
+  .filter((point) => Math.hypot(point.x - ROUTE_START.x, point.z - ROUTE_START.z) <= 200 && isPositionWalkable(point, OFFICE_WORLD))
+  .filter((_, index, all) => index % Math.max(1, Math.floor(all.length / 5)) === 0)
+  .slice(0, 5);
 
 test("a straight 200-block trip remains one fast route segment", () => {
   const openWorld = { ...OFFICE_WORLD, walls: [], obstacles: [], collisionGrid: undefined };
-  const start = { x: -100, z: 0 };
-  const destination = { x: 100, z: 0 };
+  const reachM = Math.min(100, GENERATED_OFFICE.layout.dimensions!.width / 2 - 2);
+  const start = { x: -reachM, z: 0 };
+  const destination = { x: reachM, z: 0 };
   assert.deepEqual(findAutoRoute(start, destination, openWorld), [destination]);
 });
 

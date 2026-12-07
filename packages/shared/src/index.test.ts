@@ -100,7 +100,8 @@ test("generated campus maps use varied nature assets and accept repeatable seeds
 
   assert.ok(natureProps.length > 0, "generated street landscaping includes assets from the new nature packs");
   assert.ok(new Set(natureProps.map((prop) => prop.asset)).size >= 4, "one map should mix multiple natural asset types");
-  assert.ok(wallAssets.size >= 10, "generated rooms use a broad set of structural wall models");
+  // Spaceship theme: generated walls use ship finishes, not house-style wall models.
+  assert.equal(wallAssets.size, 0, "generated rooms use finish walls only");
   assert.ok([...wallAssets].every((asset) => ROOM_WALL_MODEL_ASSETS.includes(asset)), "generated wall models are registered as wall assets");
   assert.ok([...wallAssets].every((asset) => ROOM_PROP_CATALOG.some((item) => item.asset === asset)), "generated wall models resolve to catalog entries");
   assert.deepEqual(first.layout.props, repeat.layout.props, "the same seed should reproduce the same generated props");
@@ -227,4 +228,10 @@ test("seat collision follows chair and sofa model footprints instead of the 1 m 
   assert.equal(world.obstacles.find((item) => item.x === 0)!.playerClearanceRadius, 0.2);
   assert.equal(isPositionWalkable({ x: 0.36, z: 0 }, world), false);
   assert.equal(isPositionWalkable({ x: 0.38, z: 0 }, world), true);
+});
+
+test("ship tables hold tabletop items, and small ship items sit on them", () => {
+  const definition = (asset: string) => ROOM_PROP_CATALOG.find((entry) => entry.asset === asset)!;
+  for (const asset of ["ship-galley-island", "ship-workstation", "ship-dining-table"]) assert.equal(definition(asset).supportsPlacement, "tabletop", asset);
+  for (const asset of ["ship-coffee-mug", "ship-plate-meal", "ship-pc-monitor", "ship-holo-pad", "ship-mini-fan"]) assert.equal(definition(asset).placementClass, "small", asset);
 });

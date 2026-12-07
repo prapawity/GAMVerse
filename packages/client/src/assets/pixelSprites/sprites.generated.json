@@ -1,0 +1,4511 @@
+{
+  "kit:desk": {
+    "file": "/assets/voxel/desk-wood-monitor/r0.png",
+    "widthPx": 47,
+    "heightPx": 47,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r0.png",
+        "widthPx": 47,
+        "heightPx": 47,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r1.png",
+        "widthPx": 24,
+        "heightPx": 55,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r2.png",
+        "widthPx": 47,
+        "heightPx": 45,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r3.png",
+        "widthPx": 24,
+        "heightPx": 55,
+        "groundOffsetM": 0.703125
+      }
+    ]
+  },
+  "desk": {
+    "file": "/assets/voxel/desk-wood-monitor/r0.png",
+    "widthPx": 47,
+    "heightPx": 47,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r0.png",
+        "widthPx": 47,
+        "heightPx": 47,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r1.png",
+        "widthPx": 24,
+        "heightPx": 55,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r2.png",
+        "widthPx": 47,
+        "heightPx": 45,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/desk-wood-monitor/r3.png",
+        "widthPx": 24,
+        "heightPx": 55,
+        "groundOffsetM": 0.703125
+      }
+    ]
+  },
+  "kit:chairdesk": {
+    "file": "/assets/pixel/chair-office-orange-r0.png",
+    "widthPx": 28,
+    "heightPx": 41,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/chair-office-orange-r0.png",
+        "widthPx": 28,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/chair-office-orange-r1.png",
+        "widthPx": 25,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/chair-office-orange-r2.png",
+        "widthPx": 28,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/chair-office-orange-r3.png",
+        "widthPx": 25,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
+      }
+    ]
+  },
+  "nature-kenney-nature-kit-tree-blocks": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-blocks-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-default": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-default-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-detailed": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-detailed-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-fat": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-oak": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-oak-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-plateau": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-plateau-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-simple": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-simple-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-small": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-small-dark": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-fat-darkh": {
+    "file": "/assets/pixel/tree-leafy.png",
+    "widthPx": 106,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "kit:pottedplant": {
+    "file": "/assets/pixel/plant-monstera.png",
+    "widthPx": 26,
+    "heightPx": 32,
+    "pxPerM": 32
+  },
+  "kit:bookcaseopenlow": {
+    "file": "/assets/voxel/bookcase-low/r0.png",
+    "widthPx": 34,
+    "heightPx": 39,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bookcase-low/r0.png",
+        "widthPx": 34,
+        "heightPx": 39,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookcase-low/r1.png",
+        "widthPx": 13,
+        "heightPx": 50,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/voxel/bookcase-low/r2.png",
+        "widthPx": 34,
+        "heightPx": 39,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookcase-low/r3.png",
+        "widthPx": 13,
+        "heightPx": 50,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "kit:books": {
+    "file": "/assets/pixel/books-stack.png",
+    "widthPx": 8,
+    "heightPx": 9,
+    "pxPerM": 32
+  },
+  "kit:chair": {
+    "file": "/assets/pixel/chair-wood-r0.png",
+    "widthPx": 24,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/chair-wood-r0.png",
+        "widthPx": 24,
+        "heightPx": 40,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/chair-wood-r1.png",
+        "widthPx": 23,
+        "heightPx": 40,
+        "groundOffsetM": 0.23
+      },
+      {
+        "file": "/assets/pixel/chair-wood-r2.png",
+        "widthPx": 28,
+        "heightPx": 40,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/chair-wood-r3.png",
+        "widthPx": 24,
+        "heightPx": 40,
+        "groundOffsetM": 0.23
+      }
+    ]
+  },
+  "kit:plantsmall1": {
+    "file": "/assets/pixel/plant-small-fern.png",
+    "widthPx": 17,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "kit:plantsmall3": {
+    "file": "/assets/pixel/plant-small-fern.png",
+    "widthPx": 17,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "kit:plantsmall2": {
+    "file": "/assets/pixel/plant-small-succulent.png",
+    "widthPx": 16,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "kit:lampsquaretable": {
+    "file": "/assets/pixel/lamp-table.png",
+    "widthPx": 13,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "kit:sidetabledrawers": {
+    "file": "/assets/voxel/side-table-drawers/r0.png",
+    "widthPx": 18,
+    "heightPx": 27,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/side-table-drawers/r0.png",
+        "widthPx": 18,
+        "heightPx": 27,
+        "groundOffsetM": 0.203125
+      },
+      {
+        "file": "/assets/voxel/side-table-drawers/r1.png",
+        "widthPx": 15,
+        "heightPx": 29,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/voxel/side-table-drawers/r2.png",
+        "widthPx": 18,
+        "heightPx": 27,
+        "groundOffsetM": 0.203125
+      },
+      {
+        "file": "/assets/voxel/side-table-drawers/r3.png",
+        "widthPx": 15,
+        "heightPx": 29,
+        "groundOffsetM": 0.25
+      }
+    ]
+  },
+  "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7": {
+    "file": "/assets/pixel/lamp-floor.png",
+    "widthPx": 23,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "kit:kitchencabinet": {
+    "file": "/assets/voxel/kitchen-cabinet/r0.png",
+    "widthPx": 34,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/kitchen-cabinet/r0.png",
+        "widthPx": 34,
+        "heightPx": 40,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-cabinet/r1.png",
+        "widthPx": 21,
+        "heightPx": 47,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/voxel/kitchen-cabinet/r2.png",
+        "widthPx": 34,
+        "heightPx": 39,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-cabinet/r3.png",
+        "widthPx": 21,
+        "heightPx": 47,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "kit:kitchenfridge": {
+    "file": "/assets/voxel/kitchen-fridge/r0.png",
+    "widthPx": 28,
+    "heightPx": 72,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/kitchen-fridge/r0.png",
+        "widthPx": 28,
+        "heightPx": 72,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/kitchen-fridge/r1.png",
+        "widthPx": 24,
+        "heightPx": 74,
+        "groundOffsetM": 0.40625
+      },
+      {
+        "file": "/assets/voxel/kitchen-fridge/r2.png",
+        "widthPx": 28,
+        "heightPx": 71,
+        "groundOffsetM": 0.34375
+      },
+      {
+        "file": "/assets/voxel/kitchen-fridge/r3.png",
+        "widthPx": 24,
+        "heightPx": 74,
+        "groundOffsetM": 0.40625
+      }
+    ]
+  },
+  "kit:computerkeyboard": {
+    "file": "/assets/pixel/keyboard.png",
+    "widthPx": 12,
+    "heightPx": 6,
+    "pxPerM": 32
+  },
+  "kit:kitchensink": {
+    "file": "/assets/voxel/kitchen-sink/r0.png",
+    "widthPx": 34,
+    "heightPx": 39,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/kitchen-sink/r0.png",
+        "widthPx": 34,
+        "heightPx": 39,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-sink/r1.png",
+        "widthPx": 21,
+        "heightPx": 40,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/voxel/kitchen-sink/r2.png",
+        "widthPx": 34,
+        "heightPx": 35,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-sink/r3.png",
+        "widthPx": 21,
+        "heightPx": 39,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "kit:washer": {
+    "file": "/assets/voxel/washer/r0.png",
+    "widthPx": 21,
+    "heightPx": 38,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/washer/r0.png",
+        "widthPx": 21,
+        "heightPx": 38,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/washer/r1.png",
+        "widthPx": 21,
+        "heightPx": 38,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/washer/r2.png",
+        "widthPx": 21,
+        "heightPx": 38,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/washer/r3.png",
+        "widthPx": 21,
+        "heightPx": 38,
+        "groundOffsetM": 0.296875
+      }
+    ]
+  },
+  "kit:kitchenstove": {
+    "file": "/assets/voxel/kitchen-stove/r0.png",
+    "widthPx": 28,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/kitchen-stove/r0.png",
+        "widthPx": 28,
+        "heightPx": 40,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-stove/r1.png",
+        "widthPx": 21,
+        "heightPx": 44,
+        "groundOffsetM": 0.40625
+      },
+      {
+        "file": "/assets/voxel/kitchen-stove/r2.png",
+        "widthPx": 28,
+        "heightPx": 40,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/kitchen-stove/r3.png",
+        "widthPx": 21,
+        "heightPx": 44,
+        "groundOffsetM": 0.40625
+      }
+    ]
+  },
+  "external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc": {
+    "file": "/assets/voxel/desk-l-shaped/r0.png",
+    "widthPx": 53,
+    "heightPx": 54,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/desk-l-shaped/r0.png",
+        "widthPx": 53,
+        "heightPx": 54,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/desk-l-shaped/r1.png",
+        "widthPx": 47,
+        "heightPx": 59,
+        "groundOffsetM": 0.796875
+      },
+      {
+        "file": "/assets/voxel/desk-l-shaped/r2.png",
+        "widthPx": 53,
+        "heightPx": 49,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/desk-l-shaped/r3.png",
+        "widthPx": 47,
+        "heightPx": 59,
+        "groundOffsetM": 0.796875
+      }
+    ]
+  },
+  "kit:bedsingle": {
+    "file": "/assets/pixel/bed-single-r0.png",
+    "widthPx": 41,
+    "heightPx": 53,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/bed-single-r0.png",
+        "widthPx": 41,
+        "heightPx": 53,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/bed-single-r1.png",
+        "widthPx": 57,
+        "heightPx": 37,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/bed-single-r2.png",
+        "widthPx": 42,
+        "heightPx": 53,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/bed-single-r3.png",
+        "widthPx": 52,
+        "heightPx": 37,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-single-bed-7cf46abc": {
+    "file": "/assets/pixel/bed-single-r0.png",
+    "widthPx": 41,
+    "heightPx": 53,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/bed-single-r0.png",
+        "widthPx": 41,
+        "heightPx": 53,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/bed-single-r1.png",
+        "widthPx": 57,
+        "heightPx": 37,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/bed-single-r2.png",
+        "widthPx": 42,
+        "heightPx": 53,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/bed-single-r3.png",
+        "widthPx": 52,
+        "heightPx": 37,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9": {
+    "file": "/assets/pixel/sofa-three-r0.png",
+    "widthPx": 87,
+    "heightPx": 44,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/sofa-three-r0.png",
+        "widthPx": 87,
+        "heightPx": 44,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/sofa-three-r1.png",
+        "widthPx": 72,
+        "heightPx": 63,
+        "groundOffsetM": 1.05
+      },
+      {
+        "file": "/assets/pixel/sofa-three-r2.png",
+        "widthPx": 90,
+        "heightPx": 44,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/sofa-three-r3.png",
+        "widthPx": 55,
+        "heightPx": 63,
+        "groundOffsetM": 1.05
+      }
+    ]
+  },
+  "kit:loungesofa": {
+    "file": "/assets/pixel/sofa-three-r0.png",
+    "widthPx": 87,
+    "heightPx": 44,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/sofa-three-r0.png",
+        "widthPx": 87,
+        "heightPx": 44,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/sofa-three-r1.png",
+        "widthPx": 72,
+        "heightPx": 63,
+        "groundOffsetM": 1.05
+      },
+      {
+        "file": "/assets/pixel/sofa-three-r2.png",
+        "widthPx": 90,
+        "heightPx": 44,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/sofa-three-r3.png",
+        "widthPx": 55,
+        "heightPx": 63,
+        "groundOffsetM": 1.05
+      }
+    ]
+  },
+  "external-pixel-modern-office-pixel-modern-office-bookshelf-binders-33ed7a74": {
+    "file": "/assets/voxel/bookshelf-binders/r0.png",
+    "widthPx": 31,
+    "heightPx": 69,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bookshelf-binders/r0.png",
+        "widthPx": 31,
+        "heightPx": 69,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r1.png",
+        "widthPx": 13,
+        "heightPx": 78,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r2.png",
+        "widthPx": 31,
+        "heightPx": 69,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r3.png",
+        "widthPx": 13,
+        "heightPx": 78,
+        "groundOffsetM": 0.453125
+      }
+    ]
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-bookcase-ca34c275": {
+    "file": "/assets/voxel/bookshelf-binders/r0.png",
+    "widthPx": 31,
+    "heightPx": 69,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bookshelf-binders/r0.png",
+        "widthPx": 31,
+        "heightPx": 69,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r1.png",
+        "widthPx": 13,
+        "heightPx": 78,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r2.png",
+        "widthPx": 31,
+        "heightPx": 69,
+        "groundOffsetM": 0.171875
+      },
+      {
+        "file": "/assets/voxel/bookshelf-binders/r3.png",
+        "widthPx": 13,
+        "heightPx": 78,
+        "groundOffsetM": 0.453125
+      }
+    ]
+  },
+  "table": {
+    "file": "/assets/voxel/table-meeting/r0.png",
+    "widthPx": 60,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/table-meeting/r0.png",
+        "widthPx": 60,
+        "heightPx": 40,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r1.png",
+        "widthPx": 31,
+        "heightPx": 55,
+        "groundOffsetM": 0.90625
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r2.png",
+        "widthPx": 60,
+        "heightPx": 40,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r3.png",
+        "widthPx": 31,
+        "heightPx": 55,
+        "groundOffsetM": 0.90625
+      }
+    ]
+  },
+  "quaternius-sushi-table": {
+    "file": "/assets/voxel/table-meeting/r0.png",
+    "widthPx": 60,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/table-meeting/r0.png",
+        "widthPx": 60,
+        "heightPx": 40,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r1.png",
+        "widthPx": 31,
+        "heightPx": 55,
+        "groundOffsetM": 0.90625
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r2.png",
+        "widthPx": 60,
+        "heightPx": 40,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/table-meeting/r3.png",
+        "widthPx": 31,
+        "heightPx": 55,
+        "groundOffsetM": 0.90625
+      }
+    ]
+  },
+  "external-pixel-modern-office-pixel-modern-office-monitor-arm-54a8d67b": {
+    "file": "/assets/pixel/monitor.png",
+    "widthPx": 18,
+    "heightPx": 18,
+    "pxPerM": 32,
+    "animation": "screen",
+    "screenRect": {
+      "x": 2,
+      "y": 4,
+      "w": 14,
+      "h": 7
+    },
+    "facing": "fixed"
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-computer-monitor-3e762133": {
+    "file": "/assets/pixel/monitor.png",
+    "widthPx": 18,
+    "heightPx": 18,
+    "pxPerM": 32,
+    "animation": "screen",
+    "screenRect": {
+      "x": 2,
+      "y": 4,
+      "w": 14,
+      "h": 7
+    },
+    "facing": "fixed"
+  },
+  "computerScreen": {
+    "file": "/assets/pixel/monitor.png",
+    "widthPx": 18,
+    "heightPx": 18,
+    "pxPerM": 32,
+    "animation": "screen",
+    "screenRect": {
+      "x": 2,
+      "y": 4,
+      "w": 14,
+      "h": 7
+    },
+    "facing": "fixed"
+  },
+  "kit:cabinettelevision": {
+    "file": "/assets/pixel/tv-cabinet.png",
+    "widthPx": 48,
+    "heightPx": 44,
+    "pxPerM": 32,
+    "animation": "screen",
+    "screenRect": {
+      "x": 8,
+      "y": 5,
+      "w": 31,
+      "h": 15
+    },
+    "facing": "fixed"
+  },
+  "kit:televisionmodern": {
+    "file": "/assets/pixel/tv-modern.png",
+    "widthPx": 54,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "animation": "screen",
+    "screenRect": {
+      "x": 3,
+      "y": 6,
+      "w": 48,
+      "h": 22
+    },
+    "facing": "fixed"
+  },
+  "kit:tablecoffee": {
+    "file": "/assets/pixel/table-coffee.png",
+    "widthPx": 33,
+    "heightPx": 21,
+    "pxPerM": 32
+  },
+  "kit-food-kit-cup-coffee": {
+    "file": "/assets/pixel/cup-coffee.png",
+    "widthPx": 5,
+    "heightPx": 5,
+    "pxPerM": 32,
+    "animation": "steam"
+  },
+  "external-pixel-modern-office-pixel-modern-office-mug-and-notebook-7ac38bf9": {
+    "file": "/assets/pixel/mug-notebook.png",
+    "widthPx": 12,
+    "heightPx": 8,
+    "pxPerM": 32
+  },
+  "kit:kitchencoffeemachine": {
+    "file": "/assets/pixel/coffee-machine.png",
+    "widthPx": 13,
+    "heightPx": 16,
+    "pxPerM": 32,
+    "animation": "steam",
+    "facing": "fixed"
+  },
+  "kit:laptop": {
+    "file": "/assets/pixel/laptop.png",
+    "widthPx": 10,
+    "heightPx": 11,
+    "pxPerM": 32,
+    "facing": "fixed"
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-plant-large-f54433e5": {
+    "file": "/assets/pixel/plant-large.png",
+    "widthPx": 39,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "quaternius-sushi-plant-2": {
+    "file": "/assets/pixel/plant-large.png",
+    "widthPx": 39,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "external-pixel-modern-office-pixel-modern-office-potted-monstera-ccc70f97": {
+    "file": "/assets/pixel/plant-large.png",
+    "widthPx": 39,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "kit:toilet": {
+    "file": "/assets/voxel/toilet/r0.png",
+    "widthPx": 15,
+    "heightPx": 36,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/toilet/r0.png",
+        "widthPx": 15,
+        "heightPx": 36,
+        "groundOffsetM": 0.328125
+      },
+      {
+        "file": "/assets/voxel/toilet/r1.png",
+        "widthPx": 23,
+        "heightPx": 33,
+        "groundOffsetM": 0.203125
+      },
+      {
+        "file": "/assets/voxel/toilet/r2.png",
+        "widthPx": 15,
+        "heightPx": 29,
+        "groundOffsetM": 0.328125
+      },
+      {
+        "file": "/assets/voxel/toilet/r3.png",
+        "widthPx": 23,
+        "heightPx": 33,
+        "groundOffsetM": 0.203125
+      }
+    ]
+  },
+  "kit:bathroomsink": {
+    "file": "/assets/voxel/bathroom-sink/r0.png",
+    "widthPx": 21,
+    "heightPx": 35,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bathroom-sink/r0.png",
+        "widthPx": 21,
+        "heightPx": 35,
+        "groundOffsetM": 0.21875
+      },
+      {
+        "file": "/assets/voxel/bathroom-sink/r1.png",
+        "widthPx": 15,
+        "heightPx": 34,
+        "groundOffsetM": 0.296875
+      },
+      {
+        "file": "/assets/voxel/bathroom-sink/r2.png",
+        "widthPx": 21,
+        "heightPx": 32,
+        "groundOffsetM": 0.1875
+      },
+      {
+        "file": "/assets/voxel/bathroom-sink/r3.png",
+        "widthPx": 15,
+        "heightPx": 34,
+        "groundOffsetM": 0.296875
+      }
+    ]
+  },
+  "kit:bathroommirror": {
+    "file": "/assets/pixel/bathroom-mirror.png",
+    "widthPx": 47,
+    "heightPx": 28,
+    "pxPerM": 32,
+    "facing": "fixed"
+  },
+  "kit:bathtub": {
+    "file": "/assets/voxel/bathtub/r0.png",
+    "widthPx": 28,
+    "heightPx": 42,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bathtub/r0.png",
+        "widthPx": 28,
+        "heightPx": 42,
+        "groundOffsetM": 0.84375
+      },
+      {
+        "file": "/assets/voxel/bathtub/r1.png",
+        "widthPx": 56,
+        "heightPx": 33,
+        "groundOffsetM": 0.40625
+      },
+      {
+        "file": "/assets/voxel/bathtub/r2.png",
+        "widthPx": 28,
+        "heightPx": 42,
+        "groundOffsetM": 0.84375
+      },
+      {
+        "file": "/assets/voxel/bathtub/r3.png",
+        "widthPx": 56,
+        "heightPx": 33,
+        "groundOffsetM": 0.40625
+      }
+    ]
+  },
+  "kit:shower": {
+    "file": "/assets/voxel/shower/r0.png",
+    "widthPx": 31,
+    "heightPx": 84,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/shower/r0.png",
+        "widthPx": 31,
+        "heightPx": 84,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/shower/r1.png",
+        "widthPx": 31,
+        "heightPx": 84,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/shower/r2.png",
+        "widthPx": 31,
+        "heightPx": 84,
+        "groundOffsetM": 0.453125
+      },
+      {
+        "file": "/assets/voxel/shower/r3.png",
+        "widthPx": 31,
+        "heightPx": 84,
+        "groundOffsetM": 0.453125
+      }
+    ]
+  },
+  "external-pixel-modern-office-pixel-modern-office-water-cooler-33f143d4": {
+    "file": "/assets/pixel/water-cooler.png",
+    "widthPx": 20,
+    "heightPx": 44,
+    "pxPerM": 32
+  },
+  "kit:benchcushionlow": {
+    "file": "/assets/voxel/bench-cushion/r0.png",
+    "widthPx": 47,
+    "heightPx": 25,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bench-cushion/r0.png",
+        "widthPx": 47,
+        "heightPx": 25,
+        "groundOffsetM": 0.21875
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r1.png",
+        "widthPx": 16,
+        "heightPx": 39,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r2.png",
+        "widthPx": 47,
+        "heightPx": 19,
+        "groundOffsetM": 0.21875
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r3.png",
+        "widthPx": 16,
+        "heightPx": 39,
+        "groundOffsetM": 0.703125
+      }
+    ]
+  },
+  "kit:bench": {
+    "file": "/assets/voxel/bench-cushion/r0.png",
+    "widthPx": 47,
+    "heightPx": 25,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/voxel/bench-cushion/r0.png",
+        "widthPx": 47,
+        "heightPx": 25,
+        "groundOffsetM": 0.21875
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r1.png",
+        "widthPx": 16,
+        "heightPx": 39,
+        "groundOffsetM": 0.703125
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r2.png",
+        "widthPx": 47,
+        "heightPx": 19,
+        "groundOffsetM": 0.21875
+      },
+      {
+        "file": "/assets/voxel/bench-cushion/r3.png",
+        "widthPx": 16,
+        "heightPx": 39,
+        "groundOffsetM": 0.703125
+      }
+    ]
+  },
+  "kit:trashcan": {
+    "file": "/assets/pixel/trash-can.png",
+    "widthPx": 12,
+    "heightPx": 16,
+    "pxPerM": 32
+  },
+  "external-city-park-and-playground-33675": {
+    "file": "/assets/pixel/bin-park.png",
+    "widthPx": 22,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "kit-food-kit-cake": {
+    "file": "/assets/pixel/cake.png",
+    "widthPx": 8,
+    "heightPx": 9,
+    "pxPerM": 32
+  },
+  "kit-food-kit-cupcake": {
+    "file": "/assets/pixel/cake.png",
+    "widthPx": 8,
+    "heightPx": 9,
+    "pxPerM": 32
+  },
+  "kenney-city-kit-roads-light-curved": {
+    "file": "/assets/pixel/street-light.png",
+    "widthPx": 55,
+    "heightPx": 146,
+    "pxPerM": 32
+  },
+  "external-city-park-and-playground-33677": {
+    "file": "/assets/pixel/street-light.png",
+    "widthPx": 55,
+    "heightPx": 146,
+    "pxPerM": 32
+  },
+  "office-townhall-podium": {
+    "file": "/assets/pixel/podium.png",
+    "widthPx": 32,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-board-game-stack-a92b9283": {
+    "file": "/assets/pixel/board-games.png",
+    "widthPx": 11,
+    "heightPx": 12,
+    "pxPerM": 32
+  },
+  "kenney-city-kit-suburban-planter": {
+    "file": "/assets/pixel/planter.png",
+    "widthPx": 40,
+    "heightPx": 31,
+    "pxPerM": 32,
+    "facing": "fixed"
+  },
+  "nature-kaykit-forest-nature-bush-2-b-color1": {
+    "file": "/assets/pixel/bush.png",
+    "widthPx": 24,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "nature-kaykit-forest-nature-bush-1-b-color1": {
+    "file": "/assets/pixel/bush.png",
+    "widthPx": 24,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "external-city-park-and-playground-33682": {
+    "file": "/assets/pixel/flower-bed.png",
+    "widthPx": 21,
+    "heightPx": 21,
+    "pxPerM": 32
+  },
+  "office-wall-picture": {
+    "file": "/assets/pixel/wall-picture.png",
+    "widthPx": 26,
+    "heightPx": 21,
+    "pxPerM": 32,
+    "facing": "fixed"
+  },
+  "kit-mini-dungeon-pot": {
+    "file": "/assets/pixel/clay-pot.png",
+    "widthPx": 14,
+    "heightPx": 16,
+    "pxPerM": 32
+  },
+  "quaternius-pirate-barrel": {
+    "file": "/assets/pixel/barrel.png",
+    "widthPx": 24,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "external-cozy-home-interiors-cozy-home-interiors-desk-chair-03b83468": {
+    "file": "/assets/pixel/desk-chair-cozy-r0.png",
+    "widthPx": 27,
+    "heightPx": 43,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/desk-chair-cozy-r0.png",
+        "widthPx": 27,
+        "heightPx": 43,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/desk-chair-cozy-r1.png",
+        "widthPx": 27,
+        "heightPx": 43,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/desk-chair-cozy-r2.png",
+        "widthPx": 27,
+        "heightPx": 43,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/desk-chair-cozy-r3.png",
+        "widthPx": 25,
+        "heightPx": 43,
+        "groundOffsetM": 0.275
+      }
+    ]
+  },
+  "nature-kenney-nature-kit-tree-tall-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-blocks-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-simple-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-plateau-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-small-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-cone-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-thin-fall": {
+    "file": "/assets/pixel/tree-autumn.png",
+    "widthPx": 112,
+    "heightPx": 117,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-tall": {
+    "file": "/assets/pixel/tree-tall-green.png",
+    "widthPx": 43,
+    "heightPx": 136,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-thin-dark": {
+    "file": "/assets/pixel/tree-tall-green.png",
+    "widthPx": 43,
+    "heightPx": 136,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-tall-dark": {
+    "file": "/assets/pixel/tree-tall-green.png",
+    "widthPx": 43,
+    "heightPx": 136,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-thin": {
+    "file": "/assets/pixel/tree-tall-green.png",
+    "widthPx": 43,
+    "heightPx": 136,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "external-city-park-and-playground-33684": {
+    "file": "/assets/pixel/tree-tall-green.png",
+    "widthPx": 43,
+    "heightPx": 136,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-cone-dark": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetalla-detailed": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetallb-detailed": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetalld-detailed": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetallc-detailed": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinedefaulta": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinedefaultb": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetallc": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-cone": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetalld": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetallb": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinetalla": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "external-city-park-and-playground-33683": {
+    "file": "/assets/pixel/tree-pine-tall.png",
+    "widthPx": 63,
+    "heightPx": 146,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pineroundf": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinesmalld": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinesmallb": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinegrounda": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pineroundd": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pineroundb": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pineroundc": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinegroundb": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinerounde": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinesmalla": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "nature-kenney-nature-kit-tree-pinesmallc": {
+    "file": "/assets/pixel/tree-pine-small.png",
+    "widthPx": 61,
+    "heightPx": 85,
+    "pxPerM": 32,
+    "animation": "sway"
+  },
+  "ship-nightstand": {
+    "file": "/assets/pixel/ship-nightstand.png",
+    "widthPx": 23,
+    "heightPx": 26,
+    "pxPerM": 32
+  },
+  "ship-wardrobe": {
+    "file": "/assets/pixel/ship-wardrobe.png",
+    "widthPx": 62,
+    "heightPx": 76,
+    "pxPerM": 32
+  },
+  "ship-bookshelf": {
+    "file": "/assets/pixel/ship-bookshelf.png",
+    "widthPx": 47,
+    "heightPx": 65,
+    "pxPerM": 32
+  },
+  "ship-floor-lamp": {
+    "file": "/assets/pixel/ship-floor-lamp.png",
+    "widthPx": 24,
+    "heightPx": 60,
+    "pxPerM": 32
+  },
+  "ship-table-lamp": {
+    "file": "/assets/pixel/ship-table-lamp.png",
+    "widthPx": 13,
+    "heightPx": 19,
+    "pxPerM": 32
+  },
+  "ship-rug-round": {
+    "file": "/assets/pixel/ship-rug-round.png",
+    "widthPx": 31,
+    "heightPx": 28,
+    "pxPerM": 32
+  },
+  "ship-rug-long": {
+    "file": "/assets/pixel/ship-rug-long.png",
+    "widthPx": 40,
+    "heightPx": 22,
+    "pxPerM": 32
+  },
+  "ship-plant-small": {
+    "file": "/assets/pixel/ship-plant-small.png",
+    "widthPx": 23,
+    "heightPx": 28,
+    "pxPerM": 32
+  },
+  "ship-plant-tall": {
+    "file": "/assets/pixel/ship-plant-tall.png",
+    "widthPx": 32,
+    "heightPx": 55,
+    "pxPerM": 32
+  },
+  "ship-side-table": {
+    "file": "/assets/pixel/ship-side-table.png",
+    "widthPx": 20,
+    "heightPx": 26,
+    "pxPerM": 32
+  },
+  "ship-dresser": {
+    "file": "/assets/pixel/ship-dresser.png",
+    "widthPx": 40,
+    "heightPx": 37,
+    "pxPerM": 32
+  },
+  "ship-mirror-stand": {
+    "file": "/assets/pixel/ship-mirror-stand.png",
+    "widthPx": 33,
+    "heightPx": 61,
+    "pxPerM": 32
+  },
+  "ship-fridge": {
+    "file": "/assets/pixel/ship-fridge.png",
+    "widthPx": 36,
+    "heightPx": 72,
+    "pxPerM": 32
+  },
+  "ship-counter": {
+    "file": "/assets/pixel/ship-counter.png",
+    "widthPx": 49,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "ship-sink-counter": {
+    "file": "/assets/pixel/ship-sink-counter.png",
+    "widthPx": 53,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "ship-stove": {
+    "file": "/assets/pixel/ship-stove.png",
+    "widthPx": 50,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "ship-coffee-machine": {
+    "file": "/assets/pixel/ship-coffee-machine.png",
+    "widthPx": 21,
+    "heightPx": 28,
+    "pxPerM": 32
+  },
+  "ship-water-dispenser": {
+    "file": "/assets/pixel/ship-water-dispenser.png",
+    "widthPx": 22,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-food-printer": {
+    "file": "/assets/pixel/ship-food-printer.png",
+    "widthPx": 40,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "ship-microwave": {
+    "file": "/assets/pixel/ship-microwave.png",
+    "widthPx": 20,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "ship-dining-table": {
+    "file": "/assets/pixel/ship-dining-table.png",
+    "widthPx": 63,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "ship-bar-stool": {
+    "file": "/assets/pixel/ship-bar-stool.png",
+    "widthPx": 20,
+    "heightPx": 32,
+    "pxPerM": 32
+  },
+  "ship-bar-counter": {
+    "file": "/assets/pixel/ship-bar-counter.png",
+    "widthPx": 106,
+    "heightPx": 45,
+    "pxPerM": 32
+  },
+  "ship-vending-machine": {
+    "file": "/assets/pixel/ship-vending-machine.png",
+    "widthPx": 54,
+    "heightPx": 76,
+    "pxPerM": 32
+  },
+  "ship-trash-sorter": {
+    "file": "/assets/pixel/ship-trash-sorter.png",
+    "widthPx": 39,
+    "heightPx": 38,
+    "pxPerM": 32
+  },
+  "ship-conference-table": {
+    "file": "/assets/pixel/ship-conference-table.png",
+    "widthPx": 109,
+    "heightPx": 45,
+    "pxPerM": 32
+  },
+  "ship-holo-table": {
+    "file": "/assets/pixel/ship-holo-table.png",
+    "widthPx": 59,
+    "heightPx": 55,
+    "pxPerM": 32
+  },
+  "ship-wall-screen": {
+    "file": "/assets/pixel/ship-wall-screen.png",
+    "widthPx": 67,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-whiteboard": {
+    "file": "/assets/pixel/ship-whiteboard.png",
+    "widthPx": 71,
+    "heightPx": 66,
+    "pxPerM": 32
+  },
+  "ship-podium": {
+    "file": "/assets/pixel/ship-podium.png",
+    "widthPx": 38,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "ship-coffee-table": {
+    "file": "/assets/pixel/ship-coffee-table.png",
+    "widthPx": 46,
+    "heightPx": 26,
+    "pxPerM": 32
+  },
+  "ship-planter-box": {
+    "file": "/assets/pixel/ship-planter-box.png",
+    "widthPx": 71,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "ship-locker": {
+    "file": "/assets/pixel/ship-locker.png",
+    "widthPx": 67,
+    "heightPx": 71,
+    "pxPerM": 32
+  },
+  "ship-info-kiosk": {
+    "file": "/assets/pixel/ship-info-kiosk.png",
+    "widthPx": 42,
+    "heightPx": 58,
+    "pxPerM": 32
+  },
+  "ship-stage-platform": {
+    "file": "/assets/pixel/ship-stage-platform.png",
+    "widthPx": 74,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "ship-speaker-tower": {
+    "file": "/assets/pixel/ship-speaker-tower.png",
+    "widthPx": 26,
+    "heightPx": 61,
+    "pxPerM": 32
+  },
+  "ship-banner": {
+    "file": "/assets/pixel/ship-banner.png",
+    "widthPx": 41,
+    "heightPx": 77,
+    "pxPerM": 32
+  },
+  "ship-display-case": {
+    "file": "/assets/pixel/ship-display-case.png",
+    "widthPx": 67,
+    "heightPx": 48,
+    "pxPerM": 32
+  },
+  "ship-ship-model": {
+    "file": "/assets/pixel/ship-ship-model.png",
+    "widthPx": 49,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "ship-indoor-tree": {
+    "file": "/assets/pixel/ship-indoor-tree.png",
+    "widthPx": 66,
+    "heightPx": 93,
+    "pxPerM": 32
+  },
+  "ship-wayfinding": {
+    "file": "/assets/pixel/ship-wayfinding.png",
+    "widthPx": 54,
+    "heightPx": 71,
+    "pxPerM": 32
+  },
+  "ship-toilet-pod": {
+    "file": "/assets/pixel/ship-toilet-pod.png",
+    "widthPx": 25,
+    "heightPx": 39,
+    "pxPerM": 32
+  },
+  "ship-wash-basin": {
+    "file": "/assets/pixel/ship-wash-basin.png",
+    "widthPx": 24,
+    "heightPx": 38,
+    "pxPerM": 32
+  },
+  "ship-mirror-panel": {
+    "file": "/assets/pixel/ship-mirror-panel.png",
+    "widthPx": 29,
+    "heightPx": 37,
+    "pxPerM": 32
+  },
+  "ship-hand-dryer": {
+    "file": "/assets/pixel/ship-hand-dryer.png",
+    "widthPx": 19,
+    "heightPx": 19,
+    "pxPerM": 32
+  },
+  "ship-towel-rack": {
+    "file": "/assets/pixel/ship-towel-rack.png",
+    "widthPx": 38,
+    "heightPx": 42,
+    "pxPerM": 32
+  },
+  "ship-shower-pod": {
+    "file": "/assets/pixel/ship-shower-pod.png",
+    "widthPx": 57,
+    "heightPx": 85,
+    "pxPerM": 32
+  },
+  "ship-partition": {
+    "file": "/assets/pixel/ship-partition.png",
+    "widthPx": 67,
+    "heightPx": 87,
+    "pxPerM": 32
+  },
+  "ship-bin-small": {
+    "file": "/assets/pixel/ship-bin-small.png",
+    "widthPx": 17,
+    "heightPx": 21,
+    "pxPerM": 32
+  },
+  "ship-server-rack": {
+    "file": "/assets/pixel/ship-server-rack.png",
+    "widthPx": 49,
+    "heightPx": 80,
+    "pxPerM": 32
+  },
+  "ship-printer": {
+    "file": "/assets/pixel/ship-printer.png",
+    "widthPx": 23,
+    "heightPx": 24,
+    "pxPerM": 32
+  },
+  "ship-filing-cabinet": {
+    "file": "/assets/pixel/ship-filing-cabinet.png",
+    "widthPx": 27,
+    "heightPx": 53,
+    "pxPerM": 32
+  },
+  "ship-control-console": {
+    "file": "/assets/pixel/ship-control-console.png",
+    "widthPx": 91,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-terminal": {
+    "file": "/assets/pixel/ship-terminal.png",
+    "widthPx": 27,
+    "heightPx": 52,
+    "pxPerM": 32
+  },
+  "ship-supply-cart": {
+    "file": "/assets/pixel/ship-supply-cart.png",
+    "widthPx": 35,
+    "heightPx": 39,
+    "pxPerM": 32
+  },
+  "ship-charging-dock": {
+    "file": "/assets/pixel/ship-charging-dock.png",
+    "widthPx": 45,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "ship-hydro-tree": {
+    "file": "/assets/pixel/ship-hydro-tree.png",
+    "widthPx": 124,
+    "heightPx": 127,
+    "pxPerM": 32
+  },
+  "ship-hydro-shrub": {
+    "file": "/assets/pixel/ship-hydro-shrub.png",
+    "widthPx": 42,
+    "heightPx": 48,
+    "pxPerM": 32
+  },
+  "ship-flower-tray": {
+    "file": "/assets/pixel/ship-flower-tray.png",
+    "widthPx": 29,
+    "heightPx": 34,
+    "pxPerM": 32
+  },
+  "ship-planter-long": {
+    "file": "/assets/pixel/ship-planter-long.png",
+    "widthPx": 75,
+    "heightPx": 34,
+    "pxPerM": 32
+  },
+  "ship-water-tank": {
+    "file": "/assets/pixel/ship-water-tank.png",
+    "widthPx": 55,
+    "heightPx": 72,
+    "pxPerM": 32
+  },
+  "ship-garden-lamp": {
+    "file": "/assets/pixel/ship-garden-lamp.png",
+    "widthPx": 21,
+    "heightPx": 45,
+    "pxPerM": 32
+  },
+  "ship-stepping-plate": {
+    "file": "/assets/pixel/ship-stepping-plate.png",
+    "widthPx": 16,
+    "heightPx": 16,
+    "pxPerM": 32
+  },
+  "ship-trellis": {
+    "file": "/assets/pixel/ship-trellis.png",
+    "widthPx": 59,
+    "heightPx": 72,
+    "pxPerM": 32
+  },
+  "ship-grow-rack": {
+    "file": "/assets/pixel/ship-grow-rack.png",
+    "widthPx": 53,
+    "heightPx": 68,
+    "pxPerM": 32
+  },
+  "ship-goal": {
+    "file": "/assets/pixel/ship-goal.png",
+    "widthPx": 118,
+    "heightPx": 79,
+    "pxPerM": 32
+  },
+  "ship-ball-rack": {
+    "file": "/assets/pixel/ship-ball-rack.png",
+    "widthPx": 35,
+    "heightPx": 42,
+    "pxPerM": 32
+  },
+  "ship-scoreboard": {
+    "file": "/assets/pixel/ship-scoreboard.png",
+    "widthPx": 99,
+    "heightPx": 85,
+    "pxPerM": 32
+  },
+  "ship-fitness-bike": {
+    "file": "/assets/pixel/ship-fitness-bike.png",
+    "widthPx": 34,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "ship-weights-rack": {
+    "file": "/assets/pixel/ship-weights-rack.png",
+    "widthPx": 56,
+    "heightPx": 48,
+    "pxPerM": 32
+  },
+  "ship-light-pylon": {
+    "file": "/assets/pixel/ship-light-pylon.png",
+    "widthPx": 33,
+    "heightPx": 111,
+    "pxPerM": 32
+  },
+  "ship-recycler": {
+    "file": "/assets/pixel/ship-recycler.png",
+    "widthPx": 32,
+    "heightPx": 44,
+    "pxPerM": 32
+  },
+  "ship-cargo-crate": {
+    "file": "/assets/pixel/ship-cargo-crate.png",
+    "widthPx": 44,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-crate-stack": {
+    "file": "/assets/pixel/ship-crate-stack.png",
+    "widthPx": 72,
+    "heightPx": 76,
+    "pxPerM": 32
+  },
+  "ship-fuel-tank": {
+    "file": "/assets/pixel/ship-fuel-tank.png",
+    "widthPx": 46,
+    "heightPx": 82,
+    "pxPerM": 32
+  },
+  "ship-pipe-junction": {
+    "file": "/assets/pixel/ship-pipe-junction.png",
+    "widthPx": 50,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-vent-grate": {
+    "file": "/assets/pixel/ship-vent-grate.png",
+    "widthPx": 19,
+    "heightPx": 19,
+    "pxPerM": 32
+  },
+  "ship-beacon": {
+    "file": "/assets/pixel/ship-beacon.png",
+    "widthPx": 19,
+    "heightPx": 39,
+    "pxPerM": 32
+  },
+  "ship-airlock-frame": {
+    "file": "/assets/pixel/ship-airlock-frame.png",
+    "widthPx": 108,
+    "heightPx": 101,
+    "pxPerM": 32
+  },
+  "ship-maintenance-bot": {
+    "file": "/assets/pixel/ship-maintenance-bot.png",
+    "widthPx": 35,
+    "heightPx": 37,
+    "pxPerM": 32
+  },
+  "ship-helm-console": {
+    "file": "/assets/pixel/ship-helm-console.png",
+    "widthPx": 73,
+    "heightPx": 52,
+    "pxPerM": 32
+  },
+  "ship-nav-console": {
+    "file": "/assets/pixel/ship-nav-console.png",
+    "widthPx": 57,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-radar-screen": {
+    "file": "/assets/pixel/ship-radar-screen.png",
+    "widthPx": 49,
+    "heightPx": 58,
+    "pxPerM": 32
+  },
+  "ship-star-map": {
+    "file": "/assets/pixel/ship-star-map.png",
+    "widthPx": 66,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-comms-panel": {
+    "file": "/assets/pixel/ship-comms-panel.png",
+    "widthPx": 56,
+    "heightPx": 58,
+    "pxPerM": 32
+  },
+  "ship-viewport-frame": {
+    "file": "/assets/pixel/ship-viewport-frame.png",
+    "widthPx": 111,
+    "heightPx": 72,
+    "pxPerM": 32
+  },
+  "ship-tactical-table": {
+    "file": "/assets/pixel/ship-tactical-table.png",
+    "widthPx": 76,
+    "heightPx": 52,
+    "pxPerM": 32
+  },
+  "ship-status-board": {
+    "file": "/assets/pixel/ship-status-board.png",
+    "widthPx": 40,
+    "heightPx": 64,
+    "pxPerM": 32
+  },
+  "ship-periscope": {
+    "file": "/assets/pixel/ship-periscope.png",
+    "widthPx": 35,
+    "heightPx": 68,
+    "pxPerM": 32
+  },
+  "ship-alert-light": {
+    "file": "/assets/pixel/ship-alert-light.png",
+    "widthPx": 18,
+    "heightPx": 36,
+    "pxPerM": 32
+  },
+  "ship-log-terminal": {
+    "file": "/assets/pixel/ship-log-terminal.png",
+    "widthPx": 54,
+    "heightPx": 52,
+    "pxPerM": 32
+  },
+  "ship-helm-wheel": {
+    "file": "/assets/pixel/ship-helm-wheel.png",
+    "widthPx": 41,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-bridge-rail": {
+    "file": "/assets/pixel/ship-bridge-rail.png",
+    "widthPx": 63,
+    "heightPx": 37,
+    "pxPerM": 32
+  },
+  "ship-reactor-core": {
+    "file": "/assets/pixel/ship-reactor-core.png",
+    "widthPx": 87,
+    "heightPx": 130,
+    "pxPerM": 32
+  },
+  "ship-coolant-pipe": {
+    "file": "/assets/pixel/ship-coolant-pipe.png",
+    "widthPx": 79,
+    "heightPx": 66,
+    "pxPerM": 32
+  },
+  "ship-power-panel": {
+    "file": "/assets/pixel/ship-power-panel.png",
+    "widthPx": 51,
+    "heightPx": 66,
+    "pxPerM": 32
+  },
+  "ship-robot-arm": {
+    "file": "/assets/pixel/ship-robot-arm.png",
+    "widthPx": 67,
+    "heightPx": 76,
+    "pxPerM": 32
+  },
+  "ship-generator": {
+    "file": "/assets/pixel/ship-generator.png",
+    "widthPx": 68,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-battery-bank": {
+    "file": "/assets/pixel/ship-battery-bank.png",
+    "widthPx": 61,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-fuel-cell": {
+    "file": "/assets/pixel/ship-fuel-cell.png",
+    "widthPx": 42,
+    "heightPx": 60,
+    "pxPerM": 32
+  },
+  "ship-pressure-gauge": {
+    "file": "/assets/pixel/ship-pressure-gauge.png",
+    "widthPx": 23,
+    "heightPx": 53,
+    "pxPerM": 32
+  },
+  "ship-turbine": {
+    "file": "/assets/pixel/ship-turbine.png",
+    "widthPx": 69,
+    "heightPx": 79,
+    "pxPerM": 32
+  },
+  "ship-control-lever": {
+    "file": "/assets/pixel/ship-control-lever.png",
+    "widthPx": 29,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-toolbox": {
+    "file": "/assets/pixel/ship-toolbox.png",
+    "widthPx": 33,
+    "heightPx": 21,
+    "pxPerM": 32
+  },
+  "ship-workbench": {
+    "file": "/assets/pixel/ship-workbench.png",
+    "widthPx": 54,
+    "heightPx": 44,
+    "pxPerM": 32
+  },
+  "ship-engine-vent": {
+    "file": "/assets/pixel/ship-engine-vent.png",
+    "widthPx": 33,
+    "heightPx": 23,
+    "pxPerM": 32
+  },
+  "ship-cable-reel": {
+    "file": "/assets/pixel/ship-cable-reel.png",
+    "widthPx": 28,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "ship-welding-station": {
+    "file": "/assets/pixel/ship-welding-station.png",
+    "widthPx": 50,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "ship-body-scanner": {
+    "file": "/assets/pixel/ship-body-scanner.png",
+    "widthPx": 82,
+    "heightPx": 92,
+    "pxPerM": 32
+  },
+  "ship-medicine-cabinet": {
+    "file": "/assets/pixel/ship-medicine-cabinet.png",
+    "widthPx": 57,
+    "heightPx": 66,
+    "pxPerM": 32
+  },
+  "ship-med-screen": {
+    "file": "/assets/pixel/ship-med-screen.png",
+    "widthPx": 72,
+    "heightPx": 64,
+    "pxPerM": 32
+  },
+  "ship-vitals-monitor": {
+    "file": "/assets/pixel/ship-vitals-monitor.png",
+    "widthPx": 30,
+    "heightPx": 61,
+    "pxPerM": 32
+  },
+  "ship-iv-stand": {
+    "file": "/assets/pixel/ship-iv-stand.png",
+    "widthPx": 29,
+    "heightPx": 66,
+    "pxPerM": 32
+  },
+  "ship-healing-pod": {
+    "file": "/assets/pixel/ship-healing-pod.png",
+    "widthPx": 52,
+    "heightPx": 72,
+    "pxPerM": 32
+  },
+  "ship-supply-shelf": {
+    "file": "/assets/pixel/ship-supply-shelf.png",
+    "widthPx": 55,
+    "heightPx": 66,
+    "pxPerM": 32
+  },
+  "ship-sanitizer": {
+    "file": "/assets/pixel/ship-sanitizer.png",
+    "widthPx": 18,
+    "heightPx": 53,
+    "pxPerM": 32
+  },
+  "ship-med-cart": {
+    "file": "/assets/pixel/ship-med-cart.png",
+    "widthPx": 33,
+    "heightPx": 42,
+    "pxPerM": 32
+  },
+  "ship-lab-bench": {
+    "file": "/assets/pixel/ship-lab-bench.png",
+    "widthPx": 55,
+    "heightPx": 45,
+    "pxPerM": 32
+  },
+  "ship-sample-fridge": {
+    "file": "/assets/pixel/ship-sample-fridge.png",
+    "widthPx": 45,
+    "heightPx": 71,
+    "pxPerM": 32
+  },
+  "ship-microscope": {
+    "file": "/assets/pixel/ship-microscope.png",
+    "widthPx": 18,
+    "heightPx": 24,
+    "pxPerM": 32
+  },
+  "ship-culture-tank": {
+    "file": "/assets/pixel/ship-culture-tank.png",
+    "widthPx": 36,
+    "heightPx": 74,
+    "pxPerM": 32
+  },
+  "ship-fume-hood": {
+    "file": "/assets/pixel/ship-fume-hood.png",
+    "widthPx": 61,
+    "heightPx": 79,
+    "pxPerM": 32
+  },
+  "ship-centrifuge": {
+    "file": "/assets/pixel/ship-centrifuge.png",
+    "widthPx": 36,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "ship-specimen-case": {
+    "file": "/assets/pixel/ship-specimen-case.png",
+    "widthPx": 61,
+    "heightPx": 48,
+    "pxPerM": 32
+  },
+  "ship-lab-stool": {
+    "file": "/assets/pixel/ship-lab-stool.png",
+    "widthPx": 22,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "ship-data-server": {
+    "file": "/assets/pixel/ship-data-server.png",
+    "widthPx": 48,
+    "heightPx": 77,
+    "pxPerM": 32
+  },
+  "ship-robot-assistant": {
+    "file": "/assets/pixel/ship-robot-assistant.png",
+    "widthPx": 40,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-chem-shelf": {
+    "file": "/assets/pixel/ship-chem-shelf.png",
+    "widthPx": 48,
+    "heightPx": 60,
+    "pxPerM": 32
+  },
+  "ship-hologram-projector": {
+    "file": "/assets/pixel/ship-hologram-projector.png",
+    "widthPx": 27,
+    "heightPx": 44,
+    "pxPerM": 32
+  },
+  "ship-pallet-rack": {
+    "file": "/assets/pixel/ship-pallet-rack.png",
+    "widthPx": 61,
+    "heightPx": 95,
+    "pxPerM": 32
+  },
+  "ship-cargo-container": {
+    "file": "/assets/pixel/ship-cargo-container.png",
+    "widthPx": 73,
+    "heightPx": 66,
+    "pxPerM": 32
+  },
+  "ship-barrel-stack": {
+    "file": "/assets/pixel/ship-barrel-stack.png",
+    "widthPx": 73,
+    "heightPx": 60,
+    "pxPerM": 32
+  },
+  "ship-loading-ramp": {
+    "file": "/assets/pixel/ship-loading-ramp.png",
+    "widthPx": 51,
+    "heightPx": 44,
+    "pxPerM": 32
+  },
+  "ship-cargo-net": {
+    "file": "/assets/pixel/ship-cargo-net.png",
+    "widthPx": 54,
+    "heightPx": 53,
+    "pxPerM": 32
+  },
+  "ship-dock-charger": {
+    "file": "/assets/pixel/ship-dock-charger.png",
+    "widthPx": 27,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-hazard-crate": {
+    "file": "/assets/pixel/ship-hazard-crate.png",
+    "widthPx": 47,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-scanner-gate": {
+    "file": "/assets/pixel/ship-scanner-gate.png",
+    "widthPx": 87,
+    "heightPx": 88,
+    "pxPerM": 32
+  },
+  "ship-fuel-pump": {
+    "file": "/assets/pixel/ship-fuel-pump.png",
+    "widthPx": 43,
+    "heightPx": 61,
+    "pxPerM": 32
+  },
+  "ship-parts-bin": {
+    "file": "/assets/pixel/ship-parts-bin.png",
+    "widthPx": 33,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "ship-cargo-drone": {
+    "file": "/assets/pixel/ship-cargo-drone.png",
+    "widthPx": 35,
+    "heightPx": 34,
+    "pxPerM": 32
+  },
+  "ship-shuttle-pod": {
+    "file": "/assets/pixel/ship-shuttle-pod.png",
+    "widthPx": 117,
+    "heightPx": 124,
+    "pxPerM": 32
+  },
+  "ship-landing-pad": {
+    "file": "/assets/pixel/ship-landing-pad.png",
+    "widthPx": 56,
+    "heightPx": 52,
+    "pxPerM": 32
+  },
+  "ship-airlock-door": {
+    "file": "/assets/pixel/ship-airlock-door.png",
+    "widthPx": 158,
+    "heightPx": 108,
+    "pxPerM": 32
+  },
+  "ship-pool-table": {
+    "file": "/assets/pixel/ship-pool-table.png",
+    "widthPx": 79,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-arcade-cabinet": {
+    "file": "/assets/pixel/ship-arcade-cabinet.png",
+    "widthPx": 42,
+    "heightPx": 71,
+    "pxPerM": 32
+  },
+  "ship-treadmill": {
+    "file": "/assets/pixel/ship-treadmill.png",
+    "widthPx": 49,
+    "heightPx": 76,
+    "pxPerM": 32
+  },
+  "ship-jukebox": {
+    "file": "/assets/pixel/ship-jukebox.png",
+    "widthPx": 42,
+    "heightPx": 60,
+    "pxPerM": 32
+  },
+  "ship-movie-screen": {
+    "file": "/assets/pixel/ship-movie-screen.png",
+    "widthPx": 101,
+    "heightPx": 77,
+    "pxPerM": 32
+  },
+  "ship-game-table": {
+    "file": "/assets/pixel/ship-game-table.png",
+    "widthPx": 44,
+    "heightPx": 45,
+    "pxPerM": 32
+  },
+  "ship-dart-board": {
+    "file": "/assets/pixel/ship-dart-board.png",
+    "widthPx": 45,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-drum-kit": {
+    "file": "/assets/pixel/ship-drum-kit.png",
+    "widthPx": 58,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-vr-pod": {
+    "file": "/assets/pixel/ship-vr-pod.png",
+    "widthPx": 69,
+    "heightPx": 85,
+    "pxPerM": 32
+  },
+  "ship-ping-pong": {
+    "file": "/assets/pixel/ship-ping-pong.png",
+    "widthPx": 62,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-snack-bar": {
+    "file": "/assets/pixel/ship-snack-bar.png",
+    "widthPx": 64,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "ship-karaoke": {
+    "file": "/assets/pixel/ship-karaoke.png",
+    "widthPx": 42,
+    "heightPx": 61,
+    "pxPerM": 32
+  },
+  "ship-shop-counter": {
+    "file": "/assets/pixel/ship-shop-counter.png",
+    "widthPx": 64,
+    "heightPx": 48,
+    "pxPerM": 32
+  },
+  "ship-display-fridge": {
+    "file": "/assets/pixel/ship-display-fridge.png",
+    "widthPx": 52,
+    "heightPx": 74,
+    "pxPerM": 32
+  },
+  "ship-menu-board": {
+    "file": "/assets/pixel/ship-menu-board.png",
+    "widthPx": 48,
+    "heightPx": 77,
+    "pxPerM": 32
+  },
+  "ship-shelf-goods": {
+    "file": "/assets/pixel/ship-shelf-goods.png",
+    "widthPx": 58,
+    "heightPx": 61,
+    "pxPerM": 32
+  },
+  "ship-checkout": {
+    "file": "/assets/pixel/ship-checkout.png",
+    "widthPx": 36,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "ship-cafe-table": {
+    "file": "/assets/pixel/ship-cafe-table.png",
+    "widthPx": 36,
+    "heightPx": 39,
+    "pxPerM": 32
+  },
+  "ship-noodle-stall": {
+    "file": "/assets/pixel/ship-noodle-stall.png",
+    "widthPx": 62,
+    "heightPx": 66,
+    "pxPerM": 32
+  },
+  "ship-ice-cream": {
+    "file": "/assets/pixel/ship-ice-cream.png",
+    "widthPx": 49,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "ship-mannequin": {
+    "file": "/assets/pixel/ship-mannequin.png",
+    "widthPx": 40,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-clothes-rack": {
+    "file": "/assets/pixel/ship-clothes-rack.png",
+    "widthPx": 47,
+    "heightPx": 61,
+    "pxPerM": 32
+  },
+  "ship-atm": {
+    "file": "/assets/pixel/ship-atm.png",
+    "widthPx": 39,
+    "heightPx": 58,
+    "pxPerM": 32
+  },
+  "ship-wall-locker": {
+    "file": "/assets/pixel/ship-wall-locker.png",
+    "widthPx": 30,
+    "heightPx": 74,
+    "pxPerM": 32
+  },
+  "ship-sleep-capsule": {
+    "file": "/assets/pixel/ship-sleep-capsule.png",
+    "widthPx": 66,
+    "heightPx": 76,
+    "pxPerM": 32
+  },
+  "ship-laundry": {
+    "file": "/assets/pixel/ship-laundry.png",
+    "widthPx": 31,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "ship-shoe-rack": {
+    "file": "/assets/pixel/ship-shoe-rack.png",
+    "widthPx": 32,
+    "heightPx": 26,
+    "pxPerM": 32
+  },
+  "ship-blanket-chest": {
+    "file": "/assets/pixel/ship-blanket-chest.png",
+    "widthPx": 29,
+    "heightPx": 26,
+    "pxPerM": 32
+  },
+  "ship-night-light": {
+    "file": "/assets/pixel/ship-night-light.png",
+    "widthPx": 12,
+    "heightPx": 14,
+    "pxPerM": 32
+  },
+  "ship-photo-frame": {
+    "file": "/assets/pixel/ship-photo-frame.png",
+    "widthPx": 13,
+    "heightPx": 13,
+    "pxPerM": 32
+  },
+  "ship-toy-box": {
+    "file": "/assets/pixel/ship-toy-box.png",
+    "widthPx": 24,
+    "heightPx": 26,
+    "pxPerM": 32
+  },
+  "ship-planet-model": {
+    "file": "/assets/pixel/ship-planet-model.png",
+    "widthPx": 37,
+    "heightPx": 44,
+    "pxPerM": 32
+  },
+  "ship-aquarium": {
+    "file": "/assets/pixel/ship-aquarium.png",
+    "widthPx": 48,
+    "heightPx": 55,
+    "pxPerM": 32
+  },
+  "ship-wall-clock": {
+    "file": "/assets/pixel/ship-wall-clock.png",
+    "widthPx": 16,
+    "heightPx": 16,
+    "pxPerM": 32
+  },
+  "ship-star-poster": {
+    "file": "/assets/pixel/ship-star-poster.png",
+    "widthPx": 37,
+    "heightPx": 42,
+    "pxPerM": 32
+  },
+  "ship-globe": {
+    "file": "/assets/pixel/ship-globe.png",
+    "widthPx": 19,
+    "heightPx": 24,
+    "pxPerM": 32
+  },
+  "ship-lava-lamp": {
+    "file": "/assets/pixel/ship-lava-lamp.png",
+    "widthPx": 12,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "ship-sculpture": {
+    "file": "/assets/pixel/ship-sculpture.png",
+    "widthPx": 30,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "ship-trophy-case": {
+    "file": "/assets/pixel/ship-trophy-case.png",
+    "widthPx": 56,
+    "heightPx": 60,
+    "pxPerM": 32
+  },
+  "ship-neon-sign": {
+    "file": "/assets/pixel/ship-neon-sign.png",
+    "widthPx": 35,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-crystal-display": {
+    "file": "/assets/pixel/ship-crystal-display.png",
+    "widthPx": 31,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-astronaut-statue": {
+    "file": "/assets/pixel/ship-astronaut-statue.png",
+    "widthPx": 40,
+    "heightPx": 72,
+    "pxPerM": 32
+  },
+  "ship-flag-stand": {
+    "file": "/assets/pixel/ship-flag-stand.png",
+    "widthPx": 42,
+    "heightPx": 79,
+    "pxPerM": 32
+  },
+  "ship-bonsai": {
+    "file": "/assets/pixel/ship-bonsai.png",
+    "widthPx": 22,
+    "heightPx": 24,
+    "pxPerM": 32
+  },
+  "ship-moon-lamp": {
+    "file": "/assets/pixel/ship-moon-lamp.png",
+    "widthPx": 14,
+    "heightPx": 18,
+    "pxPerM": 32
+  },
+  "ship-meteor-rock": {
+    "file": "/assets/pixel/ship-meteor-rock.png",
+    "widthPx": 31,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "ship-fish-bowl": {
+    "file": "/assets/pixel/ship-fish-bowl.png",
+    "widthPx": 15,
+    "heightPx": 16,
+    "pxPerM": 32
+  },
+  "ship-wall-shelf-deco": {
+    "file": "/assets/pixel/ship-wall-shelf-deco.png",
+    "widthPx": 57,
+    "heightPx": 39,
+    "pxPerM": 32
+  },
+  "ship-holo-frame": {
+    "file": "/assets/pixel/ship-holo-frame.png",
+    "widthPx": 42,
+    "heightPx": 50,
+    "pxPerM": 32
+  },
+  "ship-rug-star": {
+    "file": "/assets/pixel/ship-rug-star.png",
+    "widthPx": 43,
+    "heightPx": 35,
+    "pxPerM": 32
+  },
+  "ship-rug-planet": {
+    "file": "/assets/pixel/ship-rug-planet.png",
+    "widthPx": 32,
+    "heightPx": 28,
+    "pxPerM": 32
+  },
+  "ship-mushroom-rack": {
+    "file": "/assets/pixel/ship-mushroom-rack.png",
+    "widthPx": 55,
+    "heightPx": 68,
+    "pxPerM": 32
+  },
+  "ship-fish-tank-farm": {
+    "file": "/assets/pixel/ship-fish-tank-farm.png",
+    "widthPx": 67,
+    "heightPx": 66,
+    "pxPerM": 32
+  },
+  "ship-alien-tree": {
+    "file": "/assets/pixel/ship-alien-tree.png",
+    "widthPx": 94,
+    "heightPx": 120,
+    "pxPerM": 32
+  },
+  "ship-alien-shrub": {
+    "file": "/assets/pixel/ship-alien-shrub.png",
+    "widthPx": 40,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "ship-vertical-farm": {
+    "file": "/assets/pixel/ship-vertical-farm.png",
+    "widthPx": 43,
+    "heightPx": 82,
+    "pxPerM": 32
+  },
+  "ship-seed-vault": {
+    "file": "/assets/pixel/ship-seed-vault.png",
+    "widthPx": 50,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-compost-unit": {
+    "file": "/assets/pixel/ship-compost-unit.png",
+    "widthPx": 36,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "ship-water-recycler": {
+    "file": "/assets/pixel/ship-water-recycler.png",
+    "widthPx": 52,
+    "heightPx": 69,
+    "pxPerM": 32
+  },
+  "ship-fruit-tree": {
+    "file": "/assets/pixel/ship-fruit-tree.png",
+    "widthPx": 75,
+    "heightPx": 104,
+    "pxPerM": 32
+  },
+  "ship-herb-planter": {
+    "file": "/assets/pixel/ship-herb-planter.png",
+    "widthPx": 37,
+    "heightPx": 28,
+    "pxPerM": 32
+  },
+  "ship-moss-wall": {
+    "file": "/assets/pixel/ship-moss-wall.png",
+    "widthPx": 55,
+    "heightPx": 69,
+    "pxPerM": 32
+  },
+  "ship-pollinator-bot": {
+    "file": "/assets/pixel/ship-pollinator-bot.png",
+    "widthPx": 32,
+    "heightPx": 29,
+    "pxPerM": 32
+  },
+  "ship-fire-cabinet": {
+    "file": "/assets/pixel/ship-fire-cabinet.png",
+    "widthPx": 31,
+    "heightPx": 45,
+    "pxPerM": 32
+  },
+  "ship-suit-locker": {
+    "file": "/assets/pixel/ship-suit-locker.png",
+    "widthPx": 48,
+    "heightPx": 76,
+    "pxPerM": 32
+  },
+  "ship-warning-sign": {
+    "file": "/assets/pixel/ship-warning-sign.png",
+    "widthPx": 39,
+    "heightPx": 58,
+    "pxPerM": 32
+  },
+  "ship-fire-door": {
+    "file": "/assets/pixel/ship-fire-door.png",
+    "widthPx": 68,
+    "heightPx": 85,
+    "pxPerM": 32
+  },
+  "ship-first-aid": {
+    "file": "/assets/pixel/ship-first-aid.png",
+    "widthPx": 39,
+    "heightPx": 45,
+    "pxPerM": 32
+  },
+  "ship-oxygen-tank": {
+    "file": "/assets/pixel/ship-oxygen-tank.png",
+    "widthPx": 45,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "ship-escape-pod": {
+    "file": "/assets/pixel/ship-escape-pod.png",
+    "widthPx": 91,
+    "heightPx": 95,
+    "pxPerM": 32
+  },
+  "ship-emergency-light": {
+    "file": "/assets/pixel/ship-emergency-light.png",
+    "widthPx": 26,
+    "heightPx": 71,
+    "pxPerM": 32
+  },
+  "ship-intercom": {
+    "file": "/assets/pixel/ship-intercom.png",
+    "widthPx": 25,
+    "heightPx": 55,
+    "pxPerM": 32
+  },
+  "ship-tall-bookcase": {
+    "file": "/assets/pixel/ship-tall-bookcase.png",
+    "widthPx": 43,
+    "heightPx": 79,
+    "pxPerM": 32
+  },
+  "ship-reading-lamp": {
+    "file": "/assets/pixel/ship-reading-lamp.png",
+    "widthPx": 40,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "ship-data-reader": {
+    "file": "/assets/pixel/ship-data-reader.png",
+    "widthPx": 41,
+    "heightPx": 52,
+    "pxPerM": 32
+  },
+  "ship-archive-drawers": {
+    "file": "/assets/pixel/ship-archive-drawers.png",
+    "widthPx": 36,
+    "heightPx": 55,
+    "pxPerM": 32
+  },
+  "ship-book-cart": {
+    "file": "/assets/pixel/ship-book-cart.png",
+    "widthPx": 36,
+    "heightPx": 40,
+    "pxPerM": 32
+  },
+  "ship-library-ladder": {
+    "file": "/assets/pixel/ship-library-ladder.png",
+    "widthPx": 41,
+    "heightPx": 79,
+    "pxPerM": 32
+  },
+  "ship-globe-stand": {
+    "file": "/assets/pixel/ship-globe-stand.png",
+    "widthPx": 30,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "ship-study-pod": {
+    "file": "/assets/pixel/ship-study-pod.png",
+    "widthPx": 53,
+    "heightPx": 79,
+    "pxPerM": 32
+  },
+  "ship-rowing-machine": {
+    "file": "/assets/pixel/ship-rowing-machine.png",
+    "widthPx": 30,
+    "heightPx": 53,
+    "pxPerM": 32
+  },
+  "ship-punching-bag": {
+    "file": "/assets/pixel/ship-punching-bag.png",
+    "widthPx": 46,
+    "heightPx": 76,
+    "pxPerM": 32
+  },
+  "ship-yoga-mat": {
+    "file": "/assets/pixel/ship-yoga-mat.png",
+    "widthPx": 34,
+    "heightPx": 31,
+    "pxPerM": 32
+  },
+  "ship-climbing-wall": {
+    "file": "/assets/pixel/ship-climbing-wall.png",
+    "widthPx": 90,
+    "heightPx": 98,
+    "pxPerM": 32
+  },
+  "ship-kettlebells": {
+    "file": "/assets/pixel/ship-kettlebells.png",
+    "widthPx": 46,
+    "heightPx": 21,
+    "pxPerM": 32
+  },
+  "ship-gym-mirror": {
+    "file": "/assets/pixel/ship-gym-mirror.png",
+    "widthPx": 121,
+    "heightPx": 69,
+    "pxPerM": 32
+  },
+  "ship-water-station": {
+    "file": "/assets/pixel/ship-water-station.png",
+    "widthPx": 23,
+    "heightPx": 52,
+    "pxPerM": 32
+  },
+  "ship-anti-grav-trainer": {
+    "file": "/assets/pixel/ship-anti-grav-trainer.png",
+    "widthPx": 87,
+    "heightPx": 95,
+    "pxPerM": 32
+  },
+  "ship-telescope": {
+    "file": "/assets/pixel/ship-telescope.png",
+    "widthPx": 55,
+    "heightPx": 72,
+    "pxPerM": 32
+  },
+  "ship-orrery": {
+    "file": "/assets/pixel/ship-orrery.png",
+    "widthPx": 58,
+    "heightPx": 66,
+    "pxPerM": 32
+  },
+  "ship-sky-chart": {
+    "file": "/assets/pixel/ship-sky-chart.png",
+    "widthPx": 53,
+    "heightPx": 56,
+    "pxPerM": 32
+  },
+  "ship-comet-lamp": {
+    "file": "/assets/pixel/ship-comet-lamp.png",
+    "widthPx": 43,
+    "heightPx": 60,
+    "pxPerM": 32
+  },
+  "ship-radio-dish": {
+    "file": "/assets/pixel/ship-radio-dish.png",
+    "widthPx": 60,
+    "heightPx": 85,
+    "pxPerM": 32
+  },
+  "ship-meteor-shower-rug": {
+    "file": "/assets/pixel/ship-meteor-shower-rug.png",
+    "widthPx": 43,
+    "heightPx": 25,
+    "pxPerM": 32
+  },
+  "ship-astro-camera": {
+    "file": "/assets/pixel/ship-astro-camera.png",
+    "widthPx": 20,
+    "heightPx": 28,
+    "pxPerM": 32
+  },
+  "ship-hot-tub": {
+    "file": "/assets/pixel/ship-hot-tub.png",
+    "widthPx": 68,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-spa-plant": {
+    "file": "/assets/pixel/ship-spa-plant.png",
+    "widthPx": 26,
+    "heightPx": 48,
+    "pxPerM": 32
+  },
+  "ship-towel-stack": {
+    "file": "/assets/pixel/ship-towel-stack.png",
+    "widthPx": 22,
+    "heightPx": 24,
+    "pxPerM": 32
+  },
+  "ship-zen-fountain": {
+    "file": "/assets/pixel/ship-zen-fountain.png",
+    "widthPx": 40,
+    "heightPx": 47,
+    "pxPerM": 32
+  },
+  "ship-salt-lamp": {
+    "file": "/assets/pixel/ship-salt-lamp.png",
+    "widthPx": 15,
+    "heightPx": 20,
+    "pxPerM": 32
+  },
+  "ship-robe-hook": {
+    "file": "/assets/pixel/ship-robe-hook.png",
+    "widthPx": 41,
+    "heightPx": 63,
+    "pxPerM": 32
+  },
+  "ship-steam-pod": {
+    "file": "/assets/pixel/ship-steam-pod.png",
+    "widthPx": 58,
+    "heightPx": 82,
+    "pxPerM": 32
+  },
+  "car-sedan": {
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      }
+    ]
+  },
+  "car-hatchback-sports": {
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      }
+    ]
+  },
+  "car-taxi": {
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      }
+    ]
+  },
+  "car-kart-oopi": {
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      }
+    ]
+  },
+  "vehicle-speedster": {
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      }
+    ]
+  },
+  "vehicle-racer": {
+    "file": "/assets/pixel/hover-cart-r0.png",
+    "widthPx": 103,
+    "heightPx": 111,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/hover-cart-r0.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r1.png",
+        "widthPx": 93,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r2.png",
+        "widthPx": 103,
+        "heightPx": 111,
+        "groundOffsetM": 2.2
+      },
+      {
+        "file": "/assets/pixel/hover-cart-r3.png",
+        "widthPx": 82,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      }
+    ]
+  },
+  "vehicle-suv": {
+    "file": "/assets/pixel/hover-hauler-r0.png",
+    "widthPx": 108,
+    "heightPx": 140,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/hover-hauler-r0.png",
+        "widthPx": 108,
+        "heightPx": 140,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/pixel/hover-hauler-r1.png",
+        "widthPx": 226,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
+      },
+      {
+        "file": "/assets/pixel/hover-hauler-r2.png",
+        "widthPx": 104,
+        "heightPx": 140,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/pixel/hover-hauler-r3.png",
+        "widthPx": 178,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
+      }
+    ]
+  },
+  "vehicle-monster-truck": {
+    "file": "/assets/pixel/hover-hauler-r0.png",
+    "widthPx": 108,
+    "heightPx": 140,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/hover-hauler-r0.png",
+        "widthPx": 108,
+        "heightPx": 140,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/pixel/hover-hauler-r1.png",
+        "widthPx": 226,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
+      },
+      {
+        "file": "/assets/pixel/hover-hauler-r2.png",
+        "widthPx": 104,
+        "heightPx": 140,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/pixel/hover-hauler-r3.png",
+        "widthPx": 178,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
+      }
+    ]
+  },
+  "vehicle-truck": {
+    "file": "/assets/pixel/hover-hauler-r0.png",
+    "widthPx": 108,
+    "heightPx": 140,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/hover-hauler-r0.png",
+        "widthPx": 108,
+        "heightPx": 140,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/pixel/hover-hauler-r1.png",
+        "widthPx": 226,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
+      },
+      {
+        "file": "/assets/pixel/hover-hauler-r2.png",
+        "widthPx": 104,
+        "heightPx": 140,
+        "groundOffsetM": 2.5
+      },
+      {
+        "file": "/assets/pixel/hover-hauler-r3.png",
+        "widthPx": 178,
+        "heightPx": 103,
+        "groundOffsetM": 1.35
+      }
+    ]
+  },
+  "ship-bed-pod": {
+    "file": "/assets/pixel/ship-bed-pod-r0.png",
+    "widthPx": 43,
+    "heightPx": 63,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-bed-pod-r0.png",
+        "widthPx": 43,
+        "heightPx": 63,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/ship-bed-pod-r1.png",
+        "widthPx": 72,
+        "heightPx": 47,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-bed-pod-r2.png",
+        "widthPx": 43,
+        "heightPx": 63,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/ship-bed-pod-r3.png",
+        "widthPx": 72,
+        "heightPx": 47,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "ship-desk-compact": {
+    "file": "/assets/pixel/ship-desk-compact-r0.png",
+    "widthPx": 39,
+    "heightPx": 36,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-desk-compact-r0.png",
+        "widthPx": 39,
+        "heightPx": 36,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-desk-compact-r1.png",
+        "widthPx": 34,
+        "heightPx": 45,
+        "groundOffsetM": 0.6
+      },
+      {
+        "file": "/assets/pixel/ship-desk-compact-r2.png",
+        "widthPx": 39,
+        "heightPx": 36,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-desk-compact-r3.png",
+        "widthPx": 30,
+        "heightPx": 45,
+        "groundOffsetM": 0.6
+      }
+    ]
+  },
+  "ship-armchair": {
+    "file": "/assets/pixel/ship-armchair-r0.png",
+    "widthPx": 43,
+    "heightPx": 44,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-armchair-r0.png",
+        "widthPx": 43,
+        "heightPx": 44,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-armchair-r1.png",
+        "widthPx": 35,
+        "heightPx": 44,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-armchair-r2.png",
+        "widthPx": 43,
+        "heightPx": 44,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-armchair-r3.png",
+        "widthPx": 38,
+        "heightPx": 44,
+        "groundOffsetM": 0.4
+      }
+    ]
+  },
+  "ship-desk-chair": {
+    "file": "/assets/pixel/ship-desk-chair-r0.png",
+    "widthPx": 28,
+    "heightPx": 41,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-desk-chair-r0.png",
+        "widthPx": 28,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/ship-desk-chair-r1.png",
+        "widthPx": 24,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/ship-desk-chair-r2.png",
+        "widthPx": 27,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/ship-desk-chair-r3.png",
+        "widthPx": 24,
+        "heightPx": 41,
+        "groundOffsetM": 0.275
+      }
+    ]
+  },
+  "ship-dining-chair": {
+    "file": "/assets/pixel/ship-dining-chair-r0.png",
+    "widthPx": 23,
+    "heightPx": 39,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-dining-chair-r0.png",
+        "widthPx": 23,
+        "heightPx": 39,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/ship-dining-chair-r1.png",
+        "widthPx": 24,
+        "heightPx": 38,
+        "groundOffsetM": 0.225
+      },
+      {
+        "file": "/assets/pixel/ship-dining-chair-r2.png",
+        "widthPx": 28,
+        "heightPx": 39,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/ship-dining-chair-r3.png",
+        "widthPx": 25,
+        "heightPx": 38,
+        "groundOffsetM": 0.225
+      }
+    ]
+  },
+  "ship-meeting-chair": {
+    "file": "/assets/pixel/ship-meeting-chair-r0.png",
+    "widthPx": 27,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-meeting-chair-r0.png",
+        "widthPx": 27,
+        "heightPx": 40,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/ship-meeting-chair-r1.png",
+        "widthPx": 22,
+        "heightPx": 40,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/ship-meeting-chair-r2.png",
+        "widthPx": 27,
+        "heightPx": 40,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/ship-meeting-chair-r3.png",
+        "widthPx": 26,
+        "heightPx": 40,
+        "groundOffsetM": 0.275
+      }
+    ]
+  },
+  "ship-lounge-sofa": {
+    "file": "/assets/pixel/ship-lounge-sofa-r0.png",
+    "widthPx": 94,
+    "heightPx": 44,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-lounge-sofa-r0.png",
+        "widthPx": 94,
+        "heightPx": 44,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-lounge-sofa-r1.png",
+        "widthPx": 44,
+        "heightPx": 63,
+        "groundOffsetM": 1.05
+      },
+      {
+        "file": "/assets/pixel/ship-lounge-sofa-r2.png",
+        "widthPx": 99,
+        "heightPx": 44,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-lounge-sofa-r3.png",
+        "widthPx": 45,
+        "heightPx": 63,
+        "groundOffsetM": 1.05
+      }
+    ]
+  },
+  "ship-lounge-chair": {
+    "file": "/assets/pixel/ship-lounge-chair-r0.png",
+    "widthPx": 36,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-lounge-chair-r0.png",
+        "widthPx": 36,
+        "heightPx": 40,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-lounge-chair-r1.png",
+        "widthPx": 31,
+        "heightPx": 40,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-lounge-chair-r2.png",
+        "widthPx": 39,
+        "heightPx": 40,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-lounge-chair-r3.png",
+        "widthPx": 32,
+        "heightPx": 40,
+        "groundOffsetM": 0.4
+      }
+    ]
+  },
+  "ship-reception-desk": {
+    "file": "/assets/pixel/ship-reception-desk-r0.png",
+    "widthPx": 81,
+    "heightPx": 52,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-reception-desk-r0.png",
+        "widthPx": 81,
+        "heightPx": 52,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-reception-desk-r1.png",
+        "widthPx": 63,
+        "heightPx": 76,
+        "groundOffsetM": 1.2
+      },
+      {
+        "file": "/assets/pixel/ship-reception-desk-r2.png",
+        "widthPx": 81,
+        "heightPx": 52,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-reception-desk-r3.png",
+        "widthPx": 76,
+        "heightPx": 76,
+        "groundOffsetM": 1.2
+      }
+    ]
+  },
+  "ship-waiting-bench": {
+    "file": "/assets/pixel/ship-waiting-bench-r0.png",
+    "widthPx": 40,
+    "heightPx": 24,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-waiting-bench-r0.png",
+        "widthPx": 40,
+        "heightPx": 24,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/ship-waiting-bench-r1.png",
+        "widthPx": 35,
+        "heightPx": 42,
+        "groundOffsetM": 0.8
+      },
+      {
+        "file": "/assets/pixel/ship-waiting-bench-r2.png",
+        "widthPx": 43,
+        "heightPx": 24,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/ship-waiting-bench-r3.png",
+        "widthPx": 35,
+        "heightPx": 42,
+        "groundOffsetM": 0.8
+      }
+    ]
+  },
+  "ship-waiting-sofa": {
+    "file": "/assets/pixel/ship-waiting-sofa-r0.png",
+    "widthPx": 54,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-waiting-sofa-r0.png",
+        "widthPx": 54,
+        "heightPx": 40,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-waiting-sofa-r1.png",
+        "widthPx": 43,
+        "heightPx": 56,
+        "groundOffsetM": 0.9
+      },
+      {
+        "file": "/assets/pixel/ship-waiting-sofa-r2.png",
+        "widthPx": 59,
+        "heightPx": 40,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-waiting-sofa-r3.png",
+        "widthPx": 46,
+        "heightPx": 56,
+        "groundOffsetM": 0.9
+      }
+    ]
+  },
+  "ship-auditorium-seat": {
+    "file": "/assets/pixel/ship-auditorium-seat-r0.png",
+    "widthPx": 33,
+    "heightPx": 40,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-auditorium-seat-r0.png",
+        "widthPx": 33,
+        "heightPx": 40,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-auditorium-seat-r1.png",
+        "widthPx": 31,
+        "heightPx": 40,
+        "groundOffsetM": 0.275
+      },
+      {
+        "file": "/assets/pixel/ship-auditorium-seat-r2.png",
+        "widthPx": 35,
+        "heightPx": 40,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-auditorium-seat-r3.png",
+        "widthPx": 28,
+        "heightPx": 40,
+        "groundOffsetM": 0.275
+      }
+    ]
+  },
+  "ship-workstation": {
+    "file": "/assets/pixel/ship-workstation-r0.png",
+    "widthPx": 65,
+    "heightPx": 53,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-workstation-r0.png",
+        "widthPx": 65,
+        "heightPx": 53,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-workstation-r1.png",
+        "widthPx": 48,
+        "heightPx": 66,
+        "groundOffsetM": 0.8
+      },
+      {
+        "file": "/assets/pixel/ship-workstation-r2.png",
+        "widthPx": 71,
+        "heightPx": 53,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-workstation-r3.png",
+        "widthPx": 63,
+        "heightPx": 66,
+        "groundOffsetM": 0.8
+      }
+    ]
+  },
+  "ship-standing-desk": {
+    "file": "/assets/pixel/ship-standing-desk-r0.png",
+    "widthPx": 48,
+    "heightPx": 48,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-standing-desk-r0.png",
+        "widthPx": 48,
+        "heightPx": 48,
+        "groundOffsetM": 0.35
+      },
+      {
+        "file": "/assets/pixel/ship-standing-desk-r1.png",
+        "widthPx": 37,
+        "heightPx": 60,
+        "groundOffsetM": 0.7
+      },
+      {
+        "file": "/assets/pixel/ship-standing-desk-r2.png",
+        "widthPx": 49,
+        "heightPx": 48,
+        "groundOffsetM": 0.35
+      },
+      {
+        "file": "/assets/pixel/ship-standing-desk-r3.png",
+        "widthPx": 45,
+        "heightPx": 60,
+        "groundOffsetM": 0.7
+      }
+    ]
+  },
+  "ship-garden-bench": {
+    "file": "/assets/pixel/ship-garden-bench-r0.png",
+    "widthPx": 38,
+    "heightPx": 26,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-garden-bench-r0.png",
+        "widthPx": 38,
+        "heightPx": 26,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/ship-garden-bench-r1.png",
+        "widthPx": 45,
+        "heightPx": 44,
+        "groundOffsetM": 0.8
+      },
+      {
+        "file": "/assets/pixel/ship-garden-bench-r2.png",
+        "widthPx": 38,
+        "heightPx": 26,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/ship-garden-bench-r3.png",
+        "widthPx": 43,
+        "heightPx": 44,
+        "groundOffsetM": 0.8
+      }
+    ]
+  },
+  "ship-bleacher": {
+    "file": "/assets/pixel/ship-bleacher-r0.png",
+    "widthPx": 86,
+    "heightPx": 64,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-bleacher-r0.png",
+        "widthPx": 86,
+        "heightPx": 64,
+        "groundOffsetM": 0.75
+      },
+      {
+        "file": "/assets/pixel/ship-bleacher-r1.png",
+        "widthPx": 100,
+        "heightPx": 88,
+        "groundOffsetM": 1.5
+      },
+      {
+        "file": "/assets/pixel/ship-bleacher-r2.png",
+        "widthPx": 86,
+        "heightPx": 64,
+        "groundOffsetM": 0.75
+      },
+      {
+        "file": "/assets/pixel/ship-bleacher-r3.png",
+        "widthPx": 101,
+        "heightPx": 88,
+        "groundOffsetM": 1.5
+      }
+    ]
+  },
+  "ship-hover-bike": {
+    "file": "/assets/pixel/ship-hover-bike-r0.png",
+    "widthPx": 44,
+    "heightPx": 66,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-hover-bike-r0.png",
+        "widthPx": 44,
+        "heightPx": 66,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/ship-hover-bike-r1.png",
+        "widthPx": 89,
+        "heightPx": 47,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-hover-bike-r2.png",
+        "widthPx": 40,
+        "heightPx": 66,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/ship-hover-bike-r3.png",
+        "widthPx": 89,
+        "heightPx": 47,
+        "groundOffsetM": 0.4
+      }
+    ]
+  },
+  "ship-captain-chair": {
+    "file": "/assets/pixel/ship-captain-chair-r0.png",
+    "widthPx": 41,
+    "heightPx": 55,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-captain-chair-r0.png",
+        "widthPx": 41,
+        "heightPx": 55,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-captain-chair-r1.png",
+        "widthPx": 38,
+        "heightPx": 55,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-captain-chair-r2.png",
+        "widthPx": 41,
+        "heightPx": 55,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-captain-chair-r3.png",
+        "widthPx": 37,
+        "heightPx": 55,
+        "groundOffsetM": 0.45
+      }
+    ]
+  },
+  "ship-crew-seat": {
+    "file": "/assets/pixel/ship-crew-seat-r0.png",
+    "widthPx": 35,
+    "heightPx": 44,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-crew-seat-r0.png",
+        "widthPx": 35,
+        "heightPx": 44,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-crew-seat-r1.png",
+        "widthPx": 30,
+        "heightPx": 44,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-crew-seat-r2.png",
+        "widthPx": 35,
+        "heightPx": 44,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-crew-seat-r3.png",
+        "widthPx": 30,
+        "heightPx": 44,
+        "groundOffsetM": 0.3
+      }
+    ]
+  },
+  "ship-med-bed": {
+    "file": "/assets/pixel/ship-med-bed-r0.png",
+    "widthPx": 49,
+    "heightPx": 64,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-med-bed-r0.png",
+        "widthPx": 49,
+        "heightPx": 64,
+        "groundOffsetM": 1.05
+      },
+      {
+        "file": "/assets/pixel/ship-med-bed-r1.png",
+        "widthPx": 53,
+        "heightPx": 47,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-med-bed-r2.png",
+        "widthPx": 46,
+        "heightPx": 64,
+        "groundOffsetM": 1.05
+      },
+      {
+        "file": "/assets/pixel/ship-med-bed-r3.png",
+        "widthPx": 66,
+        "heightPx": 47,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "ship-med-desk": {
+    "file": "/assets/pixel/ship-med-desk-r0.png",
+    "widthPx": 62,
+    "heightPx": 48,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-med-desk-r0.png",
+        "widthPx": 62,
+        "heightPx": 48,
+        "groundOffsetM": 0.35
+      },
+      {
+        "file": "/assets/pixel/ship-med-desk-r1.png",
+        "widthPx": 60,
+        "heightPx": 60,
+        "groundOffsetM": 0.7
+      },
+      {
+        "file": "/assets/pixel/ship-med-desk-r2.png",
+        "widthPx": 67,
+        "heightPx": 48,
+        "groundOffsetM": 0.35
+      },
+      {
+        "file": "/assets/pixel/ship-med-desk-r3.png",
+        "widthPx": 61,
+        "heightPx": 60,
+        "groundOffsetM": 0.7
+      }
+    ]
+  },
+  "ship-exam-chair": {
+    "file": "/assets/pixel/ship-exam-chair-r0.png",
+    "widthPx": 33,
+    "heightPx": 53,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-exam-chair-r0.png",
+        "widthPx": 33,
+        "heightPx": 53,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-exam-chair-r1.png",
+        "widthPx": 34,
+        "heightPx": 50,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-exam-chair-r2.png",
+        "widthPx": 36,
+        "heightPx": 53,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-exam-chair-r3.png",
+        "widthPx": 34,
+        "heightPx": 50,
+        "groundOffsetM": 0.4
+      }
+    ]
+  },
+  "ship-forklift": {
+    "file": "/assets/pixel/ship-forklift-r0.png",
+    "widthPx": 88,
+    "heightPx": 95,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-forklift-r0.png",
+        "widthPx": 88,
+        "heightPx": 95,
+        "groundOffsetM": 1.1
+      },
+      {
+        "file": "/assets/pixel/ship-forklift-r1.png",
+        "widthPx": 97,
+        "heightPx": 79,
+        "groundOffsetM": 0.6
+      },
+      {
+        "file": "/assets/pixel/ship-forklift-r2.png",
+        "widthPx": 88,
+        "heightPx": 95,
+        "groundOffsetM": 1.1
+      },
+      {
+        "file": "/assets/pixel/ship-forklift-r3.png",
+        "widthPx": 100,
+        "heightPx": 79,
+        "groundOffsetM": 0.6
+      }
+    ]
+  },
+  "ship-bean-bag": {
+    "file": "/assets/pixel/ship-bean-bag-r0.png",
+    "widthPx": 36,
+    "heightPx": 36,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-bean-bag-r0.png",
+        "widthPx": 36,
+        "heightPx": 36,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-bean-bag-r1.png",
+        "widthPx": 36,
+        "heightPx": 36,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-bean-bag-r2.png",
+        "widthPx": 38,
+        "heightPx": 36,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-bean-bag-r3.png",
+        "widthPx": 37,
+        "heightPx": 36,
+        "groundOffsetM": 0.45
+      }
+    ]
+  },
+  "ship-piano": {
+    "file": "/assets/pixel/ship-piano-r0.png",
+    "widthPx": 78,
+    "heightPx": 44,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-piano-r0.png",
+        "widthPx": 78,
+        "heightPx": 44,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-piano-r1.png",
+        "widthPx": 53,
+        "heightPx": 60,
+        "groundOffsetM": 0.8
+      },
+      {
+        "file": "/assets/pixel/ship-piano-r2.png",
+        "widthPx": 77,
+        "heightPx": 44,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-piano-r3.png",
+        "widthPx": 48,
+        "heightPx": 60,
+        "groundOffsetM": 0.8
+      }
+    ]
+  },
+  "ship-lounge-pod": {
+    "file": "/assets/pixel/ship-lounge-pod-r0.png",
+    "widthPx": 42,
+    "heightPx": 56,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-lounge-pod-r0.png",
+        "widthPx": 42,
+        "heightPx": 56,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-lounge-pod-r1.png",
+        "widthPx": 39,
+        "heightPx": 56,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-lounge-pod-r2.png",
+        "widthPx": 42,
+        "heightPx": 56,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-lounge-pod-r3.png",
+        "widthPx": 42,
+        "heightPx": 56,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "ship-cafe-chair": {
+    "file": "/assets/pixel/ship-cafe-chair-r0.png",
+    "widthPx": 22,
+    "heightPx": 37,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-cafe-chair-r0.png",
+        "widthPx": 22,
+        "heightPx": 37,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/ship-cafe-chair-r1.png",
+        "widthPx": 25,
+        "heightPx": 36,
+        "groundOffsetM": 0.225
+      },
+      {
+        "file": "/assets/pixel/ship-cafe-chair-r2.png",
+        "widthPx": 21,
+        "heightPx": 37,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/ship-cafe-chair-r3.png",
+        "widthPx": 25,
+        "heightPx": 36,
+        "groundOffsetM": 0.225
+      }
+    ]
+  },
+  "ship-bunk-bed": {
+    "file": "/assets/pixel/ship-bunk-bed-r0.png",
+    "widthPx": 66,
+    "heightPx": 92,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-bunk-bed-r0.png",
+        "widthPx": 66,
+        "heightPx": 92,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/ship-bunk-bed-r1.png",
+        "widthPx": 59,
+        "heightPx": 76,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-bunk-bed-r2.png",
+        "widthPx": 66,
+        "heightPx": 92,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/ship-bunk-bed-r3.png",
+        "widthPx": 56,
+        "heightPx": 76,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "ship-hammock": {
+    "file": "/assets/pixel/ship-hammock-r0.png",
+    "widthPx": 115,
+    "heightPx": 76,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-hammock-r0.png",
+        "widthPx": 115,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      },
+      {
+        "file": "/assets/pixel/ship-hammock-r1.png",
+        "widthPx": 61,
+        "heightPx": 56,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-hammock-r2.png",
+        "widthPx": 115,
+        "heightPx": 76,
+        "groundOffsetM": 1.1
+      },
+      {
+        "file": "/assets/pixel/ship-hammock-r3.png",
+        "widthPx": 61,
+        "heightPx": 56,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "ship-vanity": {
+    "file": "/assets/pixel/ship-vanity-r0.png",
+    "widthPx": 47,
+    "heightPx": 55,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-vanity-r0.png",
+        "widthPx": 47,
+        "heightPx": 55,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/ship-vanity-r1.png",
+        "widthPx": 44,
+        "heightPx": 63,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-vanity-r2.png",
+        "widthPx": 56,
+        "heightPx": 55,
+        "groundOffsetM": 0.25
+      },
+      {
+        "file": "/assets/pixel/ship-vanity-r3.png",
+        "widthPx": 48,
+        "heightPx": 63,
+        "groundOffsetM": 0.5
+      }
+    ]
+  },
+  "ship-kids-bed": {
+    "file": "/assets/pixel/ship-kids-bed-r0.png",
+    "widthPx": 47,
+    "heightPx": 55,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-kids-bed-r0.png",
+        "widthPx": 47,
+        "heightPx": 55,
+        "groundOffsetM": 0.85
+      },
+      {
+        "file": "/assets/pixel/ship-kids-bed-r1.png",
+        "widthPx": 65,
+        "heightPx": 42,
+        "groundOffsetM": 0.45
+      },
+      {
+        "file": "/assets/pixel/ship-kids-bed-r2.png",
+        "widthPx": 48,
+        "heightPx": 55,
+        "groundOffsetM": 0.85
+      },
+      {
+        "file": "/assets/pixel/ship-kids-bed-r3.png",
+        "widthPx": 54,
+        "heightPx": 42,
+        "groundOffsetM": 0.45
+      }
+    ]
+  },
+  "ship-safety-barrier": {
+    "file": "/assets/pixel/ship-safety-barrier-r0.png",
+    "widthPx": 59,
+    "heightPx": 37,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-safety-barrier-r0.png",
+        "widthPx": 59,
+        "heightPx": 37,
+        "groundOffsetM": 0.2
+      },
+      {
+        "file": "/assets/pixel/ship-safety-barrier-r1.png",
+        "widthPx": 40,
+        "heightPx": 56,
+        "groundOffsetM": 0.8
+      },
+      {
+        "file": "/assets/pixel/ship-safety-barrier-r2.png",
+        "widthPx": 59,
+        "heightPx": 37,
+        "groundOffsetM": 0.2
+      },
+      {
+        "file": "/assets/pixel/ship-safety-barrier-r3.png",
+        "widthPx": 48,
+        "heightPx": 56,
+        "groundOffsetM": 0.8
+      }
+    ]
+  },
+  "ship-reading-chair": {
+    "file": "/assets/pixel/ship-reading-chair-r0.png",
+    "widthPx": 40,
+    "heightPx": 47,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-reading-chair-r0.png",
+        "widthPx": 40,
+        "heightPx": 47,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-reading-chair-r1.png",
+        "widthPx": 39,
+        "heightPx": 47,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-reading-chair-r2.png",
+        "widthPx": 40,
+        "heightPx": 47,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-reading-chair-r3.png",
+        "widthPx": 38,
+        "heightPx": 47,
+        "groundOffsetM": 0.4
+      }
+    ]
+  },
+  "ship-study-desk": {
+    "file": "/assets/pixel/ship-study-desk-r0.png",
+    "widthPx": 49,
+    "heightPx": 44,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-study-desk-r0.png",
+        "widthPx": 49,
+        "heightPx": 44,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-study-desk-r1.png",
+        "widthPx": 37,
+        "heightPx": 53,
+        "groundOffsetM": 0.6
+      },
+      {
+        "file": "/assets/pixel/ship-study-desk-r2.png",
+        "widthPx": 49,
+        "heightPx": 44,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-study-desk-r3.png",
+        "widthPx": 40,
+        "heightPx": 53,
+        "groundOffsetM": 0.6
+      }
+    ]
+  },
+  "ship-bench-press": {
+    "file": "/assets/pixel/ship-bench-press-r0.png",
+    "widthPx": 63,
+    "heightPx": 60,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-bench-press-r0.png",
+        "widthPx": 63,
+        "heightPx": 60,
+        "groundOffsetM": 0.6
+      },
+      {
+        "file": "/assets/pixel/ship-bench-press-r1.png",
+        "widthPx": 59,
+        "heightPx": 63,
+        "groundOffsetM": 0.7
+      },
+      {
+        "file": "/assets/pixel/ship-bench-press-r2.png",
+        "widthPx": 71,
+        "heightPx": 60,
+        "groundOffsetM": 0.6
+      },
+      {
+        "file": "/assets/pixel/ship-bench-press-r3.png",
+        "widthPx": 62,
+        "heightPx": 63,
+        "groundOffsetM": 0.7
+      }
+    ]
+  },
+  "ship-locker-bench": {
+    "file": "/assets/pixel/ship-locker-bench-r0.png",
+    "widthPx": 48,
+    "heightPx": 23,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-locker-bench-r0.png",
+        "widthPx": 48,
+        "heightPx": 23,
+        "groundOffsetM": 0.2
+      },
+      {
+        "file": "/assets/pixel/ship-locker-bench-r1.png",
+        "widthPx": 60,
+        "heightPx": 42,
+        "groundOffsetM": 0.8
+      },
+      {
+        "file": "/assets/pixel/ship-locker-bench-r2.png",
+        "widthPx": 49,
+        "heightPx": 23,
+        "groundOffsetM": 0.2
+      },
+      {
+        "file": "/assets/pixel/ship-locker-bench-r3.png",
+        "widthPx": 86,
+        "heightPx": 42,
+        "groundOffsetM": 0.8
+      }
+    ]
+  },
+  "ship-star-chair": {
+    "file": "/assets/pixel/ship-star-chair-r0.png",
+    "widthPx": 46,
+    "heightPx": 50,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-star-chair-r0.png",
+        "widthPx": 46,
+        "heightPx": 50,
+        "groundOffsetM": 0.7
+      },
+      {
+        "file": "/assets/pixel/ship-star-chair-r1.png",
+        "widthPx": 42,
+        "heightPx": 40,
+        "groundOffsetM": 0.4
+      },
+      {
+        "file": "/assets/pixel/ship-star-chair-r2.png",
+        "widthPx": 46,
+        "heightPx": 50,
+        "groundOffsetM": 0.7
+      },
+      {
+        "file": "/assets/pixel/ship-star-chair-r3.png",
+        "widthPx": 49,
+        "heightPx": 40,
+        "groundOffsetM": 0.4
+      }
+    ]
+  },
+  "ship-observation-bench": {
+    "file": "/assets/pixel/ship-observation-bench-r0.png",
+    "widthPx": 78,
+    "heightPx": 28,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-observation-bench-r0.png",
+        "widthPx": 78,
+        "heightPx": 28,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-observation-bench-r1.png",
+        "widthPx": 50,
+        "heightPx": 50,
+        "groundOffsetM": 1
+      },
+      {
+        "file": "/assets/pixel/ship-observation-bench-r2.png",
+        "widthPx": 86,
+        "heightPx": 28,
+        "groundOffsetM": 0.3
+      },
+      {
+        "file": "/assets/pixel/ship-observation-bench-r3.png",
+        "widthPx": 52,
+        "heightPx": 50,
+        "groundOffsetM": 1
+      }
+    ]
+  },
+  "ship-space-sofa": {
+    "file": "/assets/pixel/ship-space-sofa-r0.png",
+    "widthPx": 75,
+    "heightPx": 44,
+    "pxPerM": 32,
+    "rotations": [
+      {
+        "file": "/assets/pixel/ship-space-sofa-r0.png",
+        "widthPx": 75,
+        "heightPx": 44,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-space-sofa-r1.png",
+        "widthPx": 69,
+        "heightPx": 66,
+        "groundOffsetM": 1.2
+      },
+      {
+        "file": "/assets/pixel/ship-space-sofa-r2.png",
+        "widthPx": 81,
+        "heightPx": 44,
+        "groundOffsetM": 0.5
+      },
+      {
+        "file": "/assets/pixel/ship-space-sofa-r3.png",
+        "widthPx": 70,
+        "heightPx": 66,
+        "groundOffsetM": 1.2
+      }
+    ]
+  }
+}

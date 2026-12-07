@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool } from "pg";
-import { createCampusOfficeDraft, generateCampusMap, type RoomLayoutProp } from "@gammyverse/shared";
+import { createCampusOfficeDraft, generateCampusMap, shipAsset, type RoomLayoutProp } from "@gammyverse/shared";
 import { saveOfficeProps } from "./repository.js";
 
 const OFFICE_ID = "new-office";
@@ -49,7 +49,7 @@ test("creation saves every furnished campus prop through the office props valida
   );
   assert.equal(saved.props.length, furnished.props.length);
   assert.equal(saved.props.filter(prop => prop.asset === "civic-park-water").length, 2);
-  assert.equal(saved.props.filter(prop => prop.asset === "kit:chair" && prop.id.startsWith("shared-townhall-starter-")).length, 200);
+  assert.equal(saved.props.filter(prop => prop.asset === shipAsset("kit:chair") && prop.id.startsWith("shared-townhall-starter-")).length, 160, "one seat per person in rows of twenty");
   assert.equal(saved.props.filter(prop => prop.asset === "office-civic-screen" || prop.asset === "office-townhall-screen").length, 1);
 });
 
@@ -73,8 +73,8 @@ test("creation persists every generated prop, including elevated restroom mirror
 
 test("an elevated floor prop without a supporting surface is still rejected", async () => {
   const seam = seamForDraft();
-  const sofa = draft.props.find((prop) => prop.asset === "kit:loungesofa")!;
-  const floating: RoomLayoutProp = { ...sofa, id: "floating-sofa", elevation: 1.15 };
+  const bin = draft.props.find((prop) => prop.asset === "kit:trashcan")!;
+  const floating: RoomLayoutProp = { ...bin, id: "floating-bin", elevation: 1.15 };
   await assert.rejects(
     saveOfficeProps(USERNAME, OFFICE_ID, { configVersion: FIRST_VERSION, props: [floating] }, false, seam.dependencies()),
     /needs a table or shelf that fits its footprint/,

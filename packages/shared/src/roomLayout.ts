@@ -1,6 +1,9 @@
+import { SHIP_PROP_CATALOG } from "./shipProps.js";
+import { PLAYER_RADIUS_M } from "./playerScale.js";
+import { isRoomWallFinish, type RoomWallFinish } from "./wallFinish.js";
 import type { RoomLayoutProp, RoomPropDefinition, RoomPropEditorRole } from "./roomPropTypes.js";
 import { formatTemplateRoadways } from "./templateRoadwayFormat.js";
-import { readRoomLayoutProps, roomPropBlockFootprint } from "./roomLayoutProps.js";
+import { readRoomLayoutProps, ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint } from "./roomLayoutProps.js";
 import { EXTERNAL_ROOM_PROP_CATALOG, EXTERNAL_WALL_ASSET_IDS } from "./externalRoomProps.js";
 import { NATURE_ROOM_PROP_CATALOG } from "./natureRoomProps.js";
 import { CIVIC_PARK_PROP_CATALOG } from "./campusCivicParkCatalog.js";
@@ -9,7 +12,7 @@ import { KENNEY_EDITOR_PROP_CATALOG } from "./kenneyEditorProps.js";
 import { VEHICLE_MODEL_LENGTH_M, VEHICLE_MODEL_WIDTH_M } from "./vehicleFootprints.js";
 /** Office-owned shared props snapshot; configVersion is independent from the admin map version. */
 export type { RoomLayoutProp, RoomPropDefinition, RoomPropEditorRole } from "./roomPropTypes.js";
-export { ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint } from "./roomLayoutProps.js";
+export { ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint, snapPropCenterToGrid } from "./roomLayoutProps.js";
 export type OfficePropsSnapshot = { props: RoomLayoutProp[]; configVersion: number };
 
 export type RoomLayoutZone = { id: string; name: string; kind: "private" | "meeting" | "restroom"; ownerUsername?: string; x: number; z: number; width: number; depth: number; color: string };
@@ -17,7 +20,7 @@ export type RoomLayoutZone = { id: string; name: string; kind: "private" | "meet
 const BUILT_IN_WALL_MODEL_ASSETS = ["kit-building-kit-wall-half", "poly-kitchen-wall-plain", "poly-kitchen-wall-plain-detail", "poly-kitchen-wall-tiles", "poly-kitchen-wall-tiles-w", "quaternius-sushi-wall-normal", "quaternius-sushi-wall-redwood", "quaternius-sushi-wall-shelves", "quaternius-sushi-wall-shoji", "quaternius-sushi-wall-shoji-interior"] as const;
 export const ROOM_WALL_MODEL_ASSETS = [...BUILT_IN_WALL_MODEL_ASSETS, ...EXTERNAL_WALL_ASSET_IDS] as const;
 export const ROOM_DOOR_FRAME_ASSETS = ["kit-building-kit-wall-doorway-square"] as const;
-export type RoomLayoutWall = { id: string; axis: "horizontal" | "vertical"; x: number; z: number; length: number; thickness: number; height: number; color?: string; asset?: (typeof ROOM_WALL_MODEL_ASSETS)[number] };
+export type RoomLayoutWall = { id: string; axis: "horizontal" | "vertical"; x: number; z: number; length: number; thickness: number; height: number; color?: string; finish?: RoomWallFinish; asset?: (typeof ROOM_WALL_MODEL_ASSETS)[number] };
 export type RoomLayoutDoor = { id: string; wallId: string; offset: number; width: number; kind?: "door" | "opening"; leaves?: 1 | 2; asset?: (typeof ROOM_DOOR_FRAME_ASSETS)[number] };
 export type RoomLayoutRoadway = { id: string; x: number; z: number; width: number; depth: number; kind: "major" | "small" };
 export type RoomLayout = { version: 1; props: RoomLayoutProp[]; zones: RoomLayoutZone[]; walls: RoomLayoutWall[]; doors: RoomLayoutDoor[]; roadways?: RoomLayoutRoadway[]; dimensions?: { width: number; depth: number }; spawnPoint?: { x: number; z: number } };
@@ -40,13 +43,13 @@ export function roomPropCollisionFootprint(prop: Pick<RoomLayoutProp, "width" | 
 }
 
 /** Chairs and sofas need less clearance than the full avatar radius to avoid oversized no-go zones. */
-export function roomPropCollisionClearanceRadius(prop: Pick<RoomLayoutProp, "asset">, fallback = 0.38) {
+export function roomPropCollisionClearanceRadius(prop: Pick<RoomLayoutProp, "asset">, fallback = PLAYER_RADIUS_M) {
   const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
   return definition?.interaction === "sit" ? definition.collisionClearanceRadius ?? fallback : fallback;
 }
 
-/** Every prop occupies at least one 1 m map cell in each horizontal dimension. */
-const MIN_ROOM_PROP_FOOTPRINT = 1;
+/** Every prop occupies at least one editor grid cell in each horizontal dimension. */
+const MIN_ROOM_PROP_FOOTPRINT = ROOM_PROP_BLOCK_SIZE_M;
 
 type CityAssetSpec = readonly [model: string, label: string, width: number, depth: number, height: number, group: string, collision?: boolean];
 const kenneyRoadAssets = (pack: "city-kit-roads" | "city-kit-suburban", specs: readonly CityAssetSpec[]): RoomPropDefinition[] => specs.map(([model, label, width, depth, height, group, collision = false]) => ({
@@ -801,7 +804,7 @@ const ROOM_PROP_CATALOG_BASE: ReadonlyArray<RoomPropDefinition> = [
 const isShelfProp = (item: RoomPropDefinition) => !item.wallMounted && !item.group?.startsWith("Wall ·") && /shelf|bookcase|bookshelf/i.test(`${item.asset} ${item.label}`);
 const isSeatProp = (item: RoomPropDefinition) => /chair|stool|bench|sofa|couch/i.test(`${item.asset} ${item.label}`);
 export const isRoomPropBed = (asset: string) => asset === "kit:bedbunk" || asset === "kit:beddouble" || asset === "kit:bedsingle";
-const isSurfaceProp = (item: RoomPropDefinition) => /desk|table|counter/i.test(`${item.asset} ${item.label}`);
+const isSurfaceProp = (item: RoomPropDefinition) => item.placementClass === "surface" || /desk|table|counter/i.test(`${item.asset} ${item.label}`);
 const FINISHED_BUILDING_PROP_ASSETS = new Set([
   ..."abcdefghijklmnopqrst".split("").map((suffix) => `kit-city-kit-industrial-building-${suffix}`),
   "external-cozy-home-interiors-cozy-home-interiors-home-connector-cases-1b43f818-starter-scene",
@@ -859,7 +862,7 @@ const SUBURBAN_TREE_COLLISION_M: Readonly<Record<string, readonly [number, numbe
 };
 
 /** Shared behavioral hints for the prop library. Placement/interaction support can be enabled progressively. */
-export const ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [...ROOM_PROP_CATALOG_BASE, ...EXTERNAL_ROOM_PROP_CATALOG, ...NATURE_ROOM_PROP_CATALOG, ...KENNEY_EDITOR_PROP_CATALOG].map((item) => {
+export const ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [...ROOM_PROP_CATALOG_BASE, ...EXTERNAL_ROOM_PROP_CATALOG, ...NATURE_ROOM_PROP_CATALOG, ...KENNEY_EDITOR_PROP_CATALOG, ...SHIP_PROP_CATALOG].map((item) => {
   const isFinishedBuilding = FINISHED_BUILDING_PROP_ASSETS.has(item.asset);
   const environmentScale = ENVIRONMENT_PROP_SCALE[item.asset] ?? (/^kit-city-kit-industrial-building-[a-t]$/.test(item.asset) ? INDUSTRIAL_BUILDING_PREFAB_SCALE : 1);
   const baseScale = environmentScale * (isCampusTreeAsset(item.asset) ? CAMPUS_TREE_SCALE : 1);
@@ -1117,7 +1120,7 @@ export function readRoomLayout(config: unknown): RoomLayout {
     const wall = item as Partial<RoomLayoutWall>;
     if (typeof wall.id !== "string" || (wall.axis !== "horizontal" && wall.axis !== "vertical") || ![wall.x, wall.z, wall.length].every(Number.isFinite)) return [];
     const length = Math.min(200, Math.max(1, Number(wall.length)));
-    return [{ id: wall.id, axis: wall.axis, x: Number(wall.x), z: Number(wall.z), length, thickness: Math.min(1, Math.max(0.08, Number.isFinite(wall.thickness) ? Number(wall.thickness) : 0.2)), height: Math.min(6, Math.max(1, Number.isFinite(wall.height) ? Number(wall.height) : 2.4)), ...(typeof wall.color === "string" && /^#[0-9a-f]{6}$/i.test(wall.color) ? { color: wall.color } : {}), ...(ROOM_WALL_MODEL_ASSETS.includes(wall.asset as (typeof ROOM_WALL_MODEL_ASSETS)[number]) ? { asset: wall.asset as (typeof ROOM_WALL_MODEL_ASSETS)[number] } : {}) }];
+    return [{ id: wall.id, axis: wall.axis, x: Number(wall.x), z: Number(wall.z), length, thickness: Math.min(1, Math.max(0.08, Number.isFinite(wall.thickness) ? Number(wall.thickness) : 0.2)), height: Math.min(6, Math.max(1, Number.isFinite(wall.height) ? Number(wall.height) : 2.4)), ...(typeof wall.color === "string" && /^#[0-9a-f]{6}$/i.test(wall.color) ? { color: wall.color } : {}), ...(isRoomWallFinish(wall.finish) ? { finish: wall.finish } : {}), ...(ROOM_WALL_MODEL_ASSETS.includes(wall.asset as (typeof ROOM_WALL_MODEL_ASSETS)[number]) ? { asset: wall.asset as (typeof ROOM_WALL_MODEL_ASSETS)[number] } : {}) }];
   }).slice(0, 1000) : [];
   const wallIds = new Set(walls.map((wall) => wall.id));
   const doors = Array.isArray(record.doors) ? record.doors.flatMap((item): RoomLayoutDoor[] => {

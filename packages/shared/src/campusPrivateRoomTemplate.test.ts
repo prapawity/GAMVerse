@@ -1,30 +1,31 @@
+import { shipAsset } from "./shipSubstitutes.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { appendCampusStarterProps } from "./campusFurnishingPlacement.js";
-import { campusPrivateRoomPlacements, STUDIO_REQUIRED_KEYS } from "./campusPrivateRoomTemplate.js";
+import { WALL_MOUNTED_ASSETS } from "./campusRoomDecor.js";
+import { campusPrivateRoomPlacements, STUDIO_REQUIRED_KEYS, STUDIO_SIZE_M } from "./campusPrivateRoomTemplate.js";
 import { campusWorldFromConfig, isPositionWalkable } from "./index.js";
 import { ROOM_PROP_CATALOG, roomPropCollisionFootprint, roomPropPlacementSupport, type RoomLayout, type RoomLayoutZone } from "./roomLayout.js";
 
-const ZONE: RoomLayoutZone = { id: "private-0", name: "Studio", kind: "private", x: 0, z: 0, width: 8, depth: 8, color: "#ffffff" };
+const HALF_M = STUDIO_SIZE_M / 2;
+const ZONE: RoomLayoutZone = { id: "private-0", name: "Studio", kind: "private", x: 0, z: 0, width: STUDIO_SIZE_M, depth: STUDIO_SIZE_M, color: "#ffffff" };
 const EPSILON_M = 0.001;
 const GRID_STEP_M = 0.25;
 const RUG_ASSET = "external-pixel-modern-office-pixel-modern-office-floor-tile-carpet-01352f6c";
 const SEAT_APPROACH_M = 1.4;
 const VARIANTS = {
-  monitor: ["computerScreen", "external-pixel-modern-office-pixel-modern-office-monitor-arm-54a8d67b", "external-cozy-home-interiors-cozy-home-interiors-computer-monitor-3e762133"],
   bed: ["kit:bedsingle"],
   plant: ["kit:pottedplant", "kit:plantsmall1", "kit:plantsmall2", "kit:plantsmall3"],
-  decor: ["kit:books", "kit:radio"],
 };
 
 function studio(zone = ZONE): RoomLayout {
   return {
     version: 1, props: [], zones: [zone],
     walls: [
-      { id: "north", axis: "horizontal", x: zone.x, z: zone.z - 4, length: 8, thickness: 0.2, height: 3 },
-      { id: "south", axis: "horizontal", x: zone.x, z: zone.z + 4, length: 8, thickness: 0.2, height: 3 },
-      { id: "west", axis: "vertical", x: zone.x - 4, z: zone.z, length: 8, thickness: 0.2, height: 3 },
-      { id: "east", axis: "vertical", x: zone.x + 4, z: zone.z, length: 8, thickness: 0.2, height: 3 },
+      { id: "north", axis: "horizontal", x: zone.x, z: zone.z - HALF_M, length: STUDIO_SIZE_M, thickness: 0.2, height: 3 },
+      { id: "south", axis: "horizontal", x: zone.x, z: zone.z + HALF_M, length: STUDIO_SIZE_M, thickness: 0.2, height: 3 },
+      { id: "west", axis: "vertical", x: zone.x - HALF_M, z: zone.z, length: STUDIO_SIZE_M, thickness: 0.2, height: 3 },
+      { id: "east", axis: "vertical", x: zone.x + HALF_M, z: zone.z, length: STUDIO_SIZE_M, thickness: 0.2, height: 3 },
     ],
     doors: ["north", "south"].map((wallId) => ({ id: `${zone.id}-entrance-${wallId}`, wallId, offset: 0, width: 1.4 })),
   };
@@ -41,7 +42,9 @@ test("private studios provide the full inventory in one of three stable layouts,
     for (const key of STUDIO_REQUIRED_KEYS) assert.ok(keys.includes(key), `${zone.id} has ${key}`);
     assert.equal(new Set(keys).size, keys.length, "keys are unique");
     assert.deepEqual(placements, campusPrivateRoomPlacements({ ...zone, name: "Renamed", ownerUsername: "changed" }));
-    layouts.add(keys.slice().sort().join(","));
+    // Every layout has the same inventory; they differ in where the desk and the bed stand.
+    const at = (key: string) => placements.find((item) => item.key === key)!;
+    layouts.add(`${Math.abs(at("desk").xM - at("bed").xM) > 1}:${Math.sign(at("desk").zM)}`);
     mirrors.add(placements.find((item) => item.key === "desk")!.xM > 0);
     for (const [key, variants] of Object.entries(VARIANTS)) {
       const asset = placements.find((item) => item.key === key)!.asset;
@@ -50,9 +53,8 @@ test("private studios provide the full inventory in one of three stable layouts,
     }
     for (const [key, asset] of Object.entries({
       desk: "external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc",
-      keyboard: "kit:computerkeyboard",
-      chair: "kit:chairdesk", fridge: "kit:kitchenfridge", sink: "kit:kitchensink",
-      counter: "kit:kitchencabinet", stove: "kit:kitchenstove", washer: "kit:washer", storage: "kit:bookcaseopenlow",
+      chair: "kit:chairdesk", fridge: "kit:kitchenfridge",
+      counter: "kit:kitchencabinet", storage: "kit:bookcaseopenlow",
     })) assert.equal(placements.find((item) => item.key === key)?.asset, asset);
   }
   assert.ok(layouts.size >= 2, "more than one arrangement is used");
@@ -73,12 +75,8 @@ test("the three layouts really place the desk and the bed differently", () => {
 test("computer keyboards are tabletop items without classifying keyboard instruments as tabletop decor", () => {
   assert.equal(ROOM_PROP_CATALOG.find((item) => item.asset === "kit:computerkeyboard")?.placementClass, "small");
   assert.equal(ROOM_PROP_CATALOG.find((item) => item.asset.includes("keyboard-piano"))?.placementClass, "floor");
-  const layout = studio();
-  const props = appendCampusStarterProps(layout);
-  const keyboard = props.find((prop) => prop.id.endsWith("-keyboard"))!;
-  const desk = props.find((prop) => prop.id.endsWith("-desk"))!;
-  assert.equal(keyboard.elevation, ROOM_PROP_CATALOG.find((item) => item.asset === desk.asset)?.height);
-  assert.equal(roomPropPlacementSupport([], keyboard.asset, keyboard.x, keyboard.z), null);
+  // Studios no longer place a keyboard (the L-desk carries one), but a keyboard still needs a surface to stand on.
+  assert.equal(roomPropPlacementSupport([], "kit:computerkeyboard", 0, 0), null);
 });
 
 test("studio variants are bounded, collision-free and supported at catalog surface elevations", () => {
@@ -94,17 +92,17 @@ test("studio variants are bounded, collision-free and supported at catalog surfa
       assert.equal(prop.collision, definition.collision);
       const cos = Math.abs(Math.cos(prop.rotation));
       const sin = Math.abs(Math.sin(prop.rotation));
-      assert.ok(Math.abs(prop.x - zone.x) + (prop.width * cos + prop.depth * sin) / 2 < 4);
-      assert.ok(Math.abs(prop.z - zone.z) + (prop.width * sin + prop.depth * cos) / 2 < 4);
+      assert.ok(Math.abs(prop.x - zone.x) + (prop.width * cos + prop.depth * sin) / 2 < HALF_M);
+      assert.ok(Math.abs(prop.z - zone.z) + (prop.width * sin + prop.depth * cos) / 2 < HALF_M);
       if (["monitor", "keyboard", "decor"].some((key) => prop.id.endsWith(`-starter-${key}`))) {
         const support = roomPropPlacementSupport(props.filter((item) => item.id !== prop.id), prop.asset, prop.x, prop.z, prop.rotation);
         assert.ok(support, `${prop.id} has compatible support`);
         assert.equal(prop.elevation, support.elevation);
         assert.equal(support.prop.id, `${zone.id}-starter-${prop.id.endsWith("-decor") ? "storage" : "desk"}`);
-      } else assert.equal(prop.elevation, undefined);
+      } else if (!WALL_MOUNTED_ASSETS.has(prop.asset)) assert.equal(prop.elevation, undefined);
     }
     // Rugs lie under furniture by design, so they are not part of the clearance rule.
-    const floorProps = props.filter((prop) => !prop.elevation && prop.asset !== RUG_ASSET);
+    const floorProps = props.filter((prop) => !prop.elevation && prop.asset !== shipAsset(RUG_ASSET));
     for (let firstIndex = 0; firstIndex < floorProps.length; firstIndex += 1) {
       const first = floorProps[firstIndex]!;
       const firstSize = roomPropCollisionFootprint(first);
@@ -128,10 +126,13 @@ test("studio variants are bounded, collision-free and supported at catalog surfa
         );
       }
     }
-    const monitor = props.find((prop) => prop.id.endsWith("-monitor"))!;
-    const keyboard = props.find((prop) => prop.id.endsWith("-keyboard"))!;
-    assert.ok(Math.abs(monitor.z - keyboard.z) >= (monitor.depth + keyboard.depth) / 2 - EPSILON_M, "computer accessories do not overlap each other");
-    assert.ok(props.some((prop) => prop.asset === RUG_ASSET), "every studio has a rug under its main activity");
+    // Nothing is drawn through anything else: no rug under the desk, no second monitor on the L-desk.
+    assert.ok(props.every((prop) => !prop.elevation || WALL_MOUNTED_ASSETS.has(prop.asset)), "studio pieces stand on the floor; only wall art hangs");
+    assert.equal(props.filter((prop) => prop.id.includes("-starter-art-")).length, 2, "a picture above the bed and one above the desk");
+    const rugs = props.filter((prop) => prop.id.endsWith("-starter-rug"));
+    assert.equal(rugs.length, 1, "one rug in the middle of the room");
+    assert.equal(rugs[0]!.collision, false, "the rug stays walkable");
+    assert.ok(props.length <= 13, `a studio stays uncluttered (${props.length} pieces)`);
   }
 });
 
@@ -149,12 +150,12 @@ test("all studio layouts preserve the center, both entrances and every seat appr
         const x = current.x + dx * GRID_STEP_M;
         const z = current.z + dz * GRID_STEP_M;
         const key = `${x},${z}`;
-        if (Math.abs(x) > 4.5 || Math.abs(z) > 4.5 || visited.has(key)) continue;
+        if (Math.abs(x) > HALF_M + 0.5 || Math.abs(z) > HALF_M + 0.5 || visited.has(key)) continue;
         visited.add(key);
         if (isPositionWalkable({ x, z }, world)) points.push({ x, z });
       }
     }
-    for (const z of [-4.5, 4.5]) assert.ok(points.some((point) => point.x === 0 && point.z === z), `entrance ${z} reaches outside`);
+    for (const z of [-HALF_M - 0.5, HALF_M + 0.5]) assert.ok(points.some((point) => point.x === 0 && point.z === z), `entrance ${z} reaches outside`);
     const seats = layout.props.filter((prop) => ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset)?.interaction === "sit");
     assert.ok(seats.length >= 2, "a studio has at least a chair and a bed");
     for (const seat of seats) {

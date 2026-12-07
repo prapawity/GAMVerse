@@ -1,5 +1,6 @@
+import { shipAsset } from "./shipSubstitutes.js";
 import { campusStarterPlacements, type StarterPlacement } from "./campusFurnishingTemplates.js";
-import { TEAM_MEETING_PROP_BUDGET_COUNT } from "./campusTeamMeetingTemplate.js";
+import { TEAM_MEETING_MIN_DEPTH_M, TEAM_MEETING_MIN_WIDTH_M, TEAM_MEETING_PROP_BUDGET_COUNT } from "./campusTeamMeetingTemplate.js";
 import { CIVIC_TOWNHALL_PROP_BUDGET_COUNT } from "./campusCivicRoomTemplates.js";
 import { MAX_OFFICE_PROPS } from "./officePropLimits.js";
 import { ROOM_PROP_CATALOG, roomPropPlacementSupport, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone } from "./roomLayout.js";
@@ -13,12 +14,13 @@ const MISSING_SUPPORT_LABEL = "A starter furnishing needs a compatible supportin
 const OUTSIDE_ROOM_LABEL = "A starter furnishing does not fit inside its room.";
 
 function starterProp(zone: RoomLayoutZone, placement: StarterPlacement, placed: readonly RoomLayoutProp[]): RoomLayoutProp {
-  const catalog = ROOM_PROP_CATALOG.find(item => item.asset === placement.asset);
+  const asset = shipAsset(placement.asset);
+  const catalog = ROOM_PROP_CATALOG.find(item => item.asset === asset);
   if (!catalog) throw new Error(MISSING_ASSET_LABEL);
   const prop: RoomLayoutProp = {
     id: `${zone.id}-starter-${placement.key}`, asset: catalog.asset,
     x: zone.x + placement.xM, z: zone.z + placement.zM, rotation: placement.rotationRad ?? DEFAULT_ROTATION_RAD,
-    width: catalog.width, depth: catalog.depth, collision: catalog.collision,
+    width: catalog.width, depth: catalog.depth, collision: placement.collision ?? catalog.collision,
   };
   assertFitsRoom(zone, prop);
   if (placement.elevationM !== undefined && !placement.supported) prop.elevation = placement.elevationM;
@@ -35,16 +37,24 @@ function assertFitsRoom(zone: RoomLayoutZone, prop: RoomLayoutProp) {
   const sin = Math.abs(Math.sin(prop.rotation));
   const halfWidthM = (prop.width * cos + prop.depth * sin) / 2;
   const halfDepthM = (prop.width * sin + prop.depth * cos) / 2;
-  if (Math.abs(prop.x - zone.x) + halfWidthM >= zone.width / 2 || Math.abs(prop.z - zone.z) + halfDepthM >= zone.depth / 2) throw new Error(OUTSIDE_ROOM_LABEL);
+  if (Math.abs(prop.x - zone.x) + halfWidthM >= zone.width / 2 || Math.abs(prop.z - zone.z) + halfDepthM >= zone.depth / 2) throw new Error(`${OUTSIDE_ROOM_LABEL} (${zone.id} ${prop.id})`);
 }
 
 /** Creation-only: append starter objects to a fresh generated layout, preserving its landscaping. */
+/** People a shared room seats: every private room for the Town Hall, the matching team's rooms for "Meeting N". */
+function starterSeatCount(layout: RoomLayout, zone: RoomLayoutZone): number | undefined {
+  if (zone.id === "shared-townhall") return layout.zones.filter((item) => item.kind === "private").length || undefined;
+  const team = /^meeting-(?:north|south)-/.test(zone.id) ? /^Meeting (\d+)$/.exec(zone.name)?.[1] : undefined;
+  if (!team) return undefined;
+  return layout.zones.filter((item) => item.id.startsWith(`team-${team}-office-`)).length || undefined;
+}
+
 export function appendCampusStarterProps(layout: RoomLayout): RoomLayoutProp[] {
   const props = [...layout.props];
   for (const zone of layout.zones) {
-    const placements = campusStarterPlacements(zone);
+    const placements = campusStarterPlacements(zone, starterSeatCount(layout, zone));
     const roomBudget = zone.id === "shared-townhall" ? CIVIC_TOWNHALL_PROP_BUDGET_COUNT
-      : /^meeting-(north|south)-/.test(zone.id) && zone.width >= 40 && zone.depth >= 20 ? TEAM_MEETING_PROP_BUDGET_COUNT : MAX_STARTER_ROOM_PROPS_COUNT;
+      : /^meeting-(north|south)-/.test(zone.id) && zone.width >= TEAM_MEETING_MIN_WIDTH_M && zone.depth >= TEAM_MEETING_MIN_DEPTH_M ? TEAM_MEETING_PROP_BUDGET_COUNT : MAX_STARTER_ROOM_PROPS_COUNT;
     if (placements.length > roomBudget) throw new Error(ROOM_BUDGET_LABEL);
     if (props.length + placements.length > MAX_OFFICE_PROPS) throw new Error(PROP_LIMIT_LABEL);
     const roomProps: RoomLayoutProp[] = [];

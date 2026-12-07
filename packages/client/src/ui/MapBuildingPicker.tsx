@@ -1,11 +1,16 @@
 import { useMemo, useState } from "react";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
 import { PropThumbnail } from "./PropThumbnail";
+import { hasGeneratedArt } from "../assets/generatedArt";
 import "./MapBuildingPicker.css";
 
-const MAP_COMPONENTS = ROOM_PROP_CATALOG.filter((item) => item.editorRole === "map-component" && !item.vehicleId);
-const TRANSPORTERS = ROOM_PROP_CATALOG.filter((item) => item.editorRole === "map-component" && (Boolean(item.vehicleId) || item.group === "Transporter"));
-const BUILDING_PREFABS = ROOM_PROP_CATALOG.filter((item) => item.editorRole === "building-prefab");
+// Only items drawn from GAMVerse's own art are offered; placed third-party items still render and show under Placed.
+const OFFERED = ROOM_PROP_CATALOG.filter(hasGeneratedArt);
+const MAP_COMPONENTS = OFFERED.filter((item) => item.editorRole === "map-component" && !item.vehicleId);
+const TRANSPORTERS = OFFERED.filter((item) => item.editorRole === "map-component" && (Boolean(item.vehicleId) || item.group === "Transporter"));
+const BUILDING_PREFABS = OFFERED.filter((item) => item.editorRole === "building-prefab");
+const SECTIONS = (["Building components", "Transporter", "Finished buildings", "Placed"] as const)
+  .filter((tab) => tab !== "Finished buildings" || BUILDING_PREFABS.length > 0);
 type PickerSection = "Building components" | "Transporter" | "Finished buildings" | "Placed";
 
 type Props = {
@@ -28,7 +33,7 @@ export function MapBuildingPicker({ props, selectedAsset, selectedPropId, onSele
   return <section className="map-building-picker" aria-label="Map components and buildings">
     <header><div><span className="eyebrow">MAP EDITOR</span><strong>{section}</strong></div><button type="button" className="icon-button" aria-label="Close building picker" onClick={onClose}>×</button></header>
     <div className="map-building-picker-tabs" role="tablist" aria-label="Map component type">
-      {(["Building components", "Transporter", "Finished buildings", "Placed"] as const).map((tab) => <button type="button" role="tab" aria-selected={section === tab} className={section === tab ? "is-active" : ""} key={tab} onClick={() => { setSection(tab); setQuery(""); onSelectAsset(null); onSelectProp(null); }}>{tab === "Placed" ? `Placed (${props.length})` : tab}</button>)}
+      {SECTIONS.map((tab) => <button type="button" role="tab" aria-selected={section === tab} className={section === tab ? "is-active" : ""} key={tab} onClick={() => { setSection(tab); setQuery(""); onSelectAsset(null); onSelectProp(null); }}>{tab === "Placed" ? `Placed (${props.length})` : tab}</button>)}
     </div>
     {section === "Placed" ? <div className="map-building-picker-placed map-building-picker-placed-all">
       <strong>Placed on map <small>{placedItems.length}</small></strong>

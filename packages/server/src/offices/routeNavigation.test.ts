@@ -96,7 +96,7 @@ test("generated campus destinations within 200 blocks produce short, walkable ro
 
 test("the worker's seat search also approaches a wall-side seat from inside its room", () => {
   const zone = { id: "room", name: "Room", kind: "private" as const, x: 0, z: 0, width: 10, depth: 10, color: "#fff" };
-  const seat = { id: "bed", asset: "chair", x: 4.4, z: 0, width: 1, depth: 1, rotation: 0, collision: true };
+  const seat = { id: "bed", asset: "vx-chair-compact-wood-oak", x: 4.4, z: 0, width: 1, depth: 1, rotation: 0, collision: true };
   const world = { ...WORLD, width: 20, depth: 20, playerRadius: 0.2, walls: [], obstacles: [], collisionGrid: undefined };
   const result = findSeatApproachRoute({ x: 8, z: 0 }, zone, [seat], world, new Set());
   assert.ok(result);

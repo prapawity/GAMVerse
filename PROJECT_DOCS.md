@@ -158,32 +158,23 @@ Office navigation and people presentation live under `client/src/ui/workspace/`;
 
 ### Assets and licenses
 
-Deployable models, previews, textures, and pack license notices are under `packages/client/public/assets`. `packages/client/assets` now holds only the generated art sources (`pixel-sources`, `voxel-sources`); the third-party source packs were deleted (recoverable from git history). Runtime GLB/OBJ files of props that render as generated sprites or voxels were deleted too; their catalog ids remain so saved offices load. The Edit Props and Edit Map pickers offer only items drawn from GAMVerse's own art (generated sprites or voxels, or procedural geometry; `client/src/assets/generatedArt.ts`); third-party catalog items stay so props already placed in saved offices still render. The shared prop catalog allowlists usable items; the client asset loaders resolve their URLs. The character picker includes a curated 22-model Polygonal Mind 100 Avatars subset (CC0, VRM/GLB-based) with per-model transparent PNG thumbnails rendered from each textured model, plus six KayKit Adventurers CC0 GLB presets with included sample thumbnails. Polygonal Mind and KayKit Adventurers presets use an application-provided lowered-arm idle pose and procedural walk cycle because their models contain no animation clips; the rig adapter recognizes their Mixamo and normalized KayKit bone names. The pet picker renders per-model thumbnails for the 68 Gobkit CC0 GLB pets. Keep each pack's license notice alongside any redistributed assets. No license is currently selected for the GAMVerse application source code.
+Deployable models, previews, textures, and pack license notices are under `packages/client/public/assets`. All props are in-house voxel models or procedural geometry; third-party prop packs, Codex pixel sprites and their sources were deleted. Remaining third-party assets (characters, pets, vehicle and blaster kits, floor tile, destination beacon, two sounds) go in phases 4–6 below. The shared prop catalog allowlists usable items; the client asset loaders resolve their URLs. The character picker includes a curated 22-model Polygonal Mind 100 Avatars subset (CC0, VRM/GLB-based) with per-model transparent PNG thumbnails rendered from each textured model, plus six KayKit Adventurers CC0 GLB presets with included sample thumbnails. Polygonal Mind and KayKit Adventurers presets use an application-provided lowered-arm idle pose and procedural walk cycle because their models contain no animation clips; the rig adapter recognizes their Mixamo and normalized KayKit bone names. The pet picker renders per-model thumbnails for the 68 Gobkit CC0 GLB pets. Keep each pack's license notice alongside any redistributed assets. No license is currently selected for the GAMVerse application source code.
 
-### Pixel props, voxels and finishes
+### Voxel props and finishes
 
-Props are moving from third-party GLTF models to generated pixel art that serves both views .
-
-- **Sources** are generated with Codex's image tool and kept in `packages/client/assets/pixel-sources` (single 3/4 sprites) and `packages/client/assets/voxel-sources/<id>` (front, back, side and top orthographic views), with `PROVENANCE.md`. `pnpm --filter @gammyverse/client pixel-sprites` cleans them (magenta key, trim, majority resample to 32 px per metre, a 12-colour palette per voxel model) into `public/assets/pixel` and `public/assets/voxel` and writes the bundled manifests `src/assets/pixelSprites/sprites.generated.json` and `src/assets/voxels/voxels.generated.json`.
-- **Sizes** are real-world metres per source (`heightM`, or `widthM/depthM/heightM` for voxels); people are at most 1.5 m tall (`world/characterModelFit.ts`).
-- **3D:** voxel props are carved from their views and greedy-meshed once per model and shared; sprite props are camera-facing sprites; outdoor sprite scenery is instanced per sprite image with sway in the vertex shader. Flat sprites (`facing: "fixed"`: screens, mirrors, pictures, planter boxes, kitchen fronts) keep the prop's rotation instead of facing the camera.
-- **2D:** directional voxel props (seats, beds, desks, vehicles) draw from four build-time renders; other props use the generated pixel art. Walls share one dark ship-trim top, roads are drawn as one merged network, and room labels appear only when zoomed in past the default view.
-- **Living props** (tree sway, screen loops, steam) are a short frame loop at 6 fps, set per source by `animation`; reduced motion stops them.
+- **Props** are GAMVerse's own voxel models defined in code (`shared/src/voxelProps/`, 16 voxels per metre, parametric families with variants, about 2,000 props). Roles on each model (surface, shelf, small, seat, wall-mounted, editor role) become catalog fields through `voxelPropCatalogEntry`. Procedural office geometry (stage, podium, partitions, signs) and the hover vehicles are the only other props.
+- **3D** greedy-meshes each model once with vertex colours and shares the geometry; **2D** draws a cached top-down render of the same model (`world/map2d/boxModelSprite.ts`).
+- **Animation channels** per box: sway (gentle lean that grows with height), glow, steam, blink, spin. 3D animates them in the vertex shader; 2D redraws only animated parts at 6 fps over a 12-frame loop (`world/map2d/boxModelAnimation2d.ts`, `map2dPropAnimation.ts`). Reduced motion stops them.
 - **Finishes:** wall finishes are stored on walls (`finish`, validated in `shared/src/wallFinish.ts`, defaulted per room type); generated-room floors are picked per room type in `client/src/world/floorFinish.ts`. Both are painted in code and shared by 2D and 3D.
-- Catalog ids, footprints, collision and saved positions are unchanged; an asset with no sprite or voxel keeps its GLTF model.
+- Old third-party and ship prop ids were removed without conversion; new offices furnish with voxel props only.
 
 ### Spaceship theme
-
-- **Ship props:** `shared/src/shipProps.ts` lists the ship prop set (97 base `ship-*` props plus expansion rounds in `shipPropsRound*.ts`, 1,185 in total) with size, colours and a Codex prompt, and appends it to the catalog. 3D draws hand-authored box models (`client/src/assets/boxModels`: a builder per kind, plus nine individual models for desks, chairs, bed, sofa, table and hover vehicles); 2D draws Codex sprites (one image, or four facings for seats, beds, desks and vehicles). New offices place ship props through `shared/src/shipSubstitutes.ts`, which maps each template asset to a ship prop with the same grid footprint, collision and placement class.
 
 The campus is a crewed ship in deep space .
 
 - **World:** a painted starfield panorama is the 3D background and a star tile fills the 2D outside (`world/spaceBackdrop.ts`); `world/shipHull.ts` builds the hull (tapered bow and bridge, stern engines, sponsons, stepped armour) and `world/hullRim.ts` the bulwark, ribs and viewport glass. Outdoor ground is deck plating, roads are corridors (`world/shipPalette.ts`), the park is a garden under a glass dome and the field a sports deck (`world/shipDomes.ts`, `world/shipCivicLots.ts`).
 - **Desk studios:** no two studios of an office are furnished alike. A studio's ordinal in the office (natural id order) picks one of 720 combinations of layout, mirroring, two decor pieces on the bookcase and a wall accent (`shared/src/campusStudioVariety.ts`); only pieces team themes never restyle carry the variety. `refurnishCampusStudios` clears and refurnishes every studio of an existing office (`server/src/offices/refurnishStudios.ts`, one-off).
-- **Ship prop rotation**: every ship prop has a destination pool — studio wall accent (floor ≤ 1 × 1 m) or bookcase top
-  (`campusStudioVariety.ts`), team meeting room walls (1–4 m², `campusMeetingShowcase.ts`), or a road verge (everything else,
-  `campusOutdoorShowcase.ts`). A new office starts each pool at its own offset (`showcaseOffset`), so offices show different
-  runs and between them use every prop; a test fails if a ship prop has no pool. Big offices have fewer free verges.
+- **Prop rotation:** studio accents, shelf decor, meeting-room showcases and road verges each pick from voxel pools (`campusStudioVariety.ts`, `campusMeetingShowcase.ts`, `campusOutdoorShowcase.ts`); a new office starts each pool at its own offset (`showcaseOffset`).
 - **Rooms:** 6 × 6 m studios with nine pieces and a glazed entrance wall, 12 m-deep team meeting rooms seating the team, a Town Hall seating everyone in rows of twenty, 8 × 6 m restrooms, a 12 × 14 m lobby. Walls of generated rooms always draw their ship finish (`panel` or `hull`); studio floors are warm timber.
 - **Map:** compact campuses pair team rows back to back, share one alley between teams, use 6 m avenues and no outer street; vehicles are eight generated hover carts and haulers.
 
@@ -217,8 +208,10 @@ Plans for multi-phase work are kept here, one short subsection each, and removed
 
 Owner decision (2026-12-07): every asset taken from outside packs goes, with its licence notice, and Codex's ship pixel props go too. Props, characters, pets and vehicles become GAMVerse's own voxel models (1 voxel = 1/16 m), one style in 2D and 3D. Each phase is one PR and leaves the game playable.
 
+Done: 1–3.
+
 1. **Voxel engine.** Voxel models defined in code (`client/src/assets/voxelProps/`), greedy-meshed with vertex colours, one instanced mesh per model; the 2D map draws a top-down render of the same model. Animation channels: leaf sway, screen glow, steam, blink, spin. Ten sample props.
-2. **Catalog of ~1,000 voxel props** in categories (bedroom, living, office, meeting, kitchen, café, bathroom, storage, lighting, tech and screens, plants, outdoor and street, sports and games, decor, sci-fi), built from parametric families with variants. Starter furnishing, studio and showcase pools use them. Saved offices keep working through a shared old-asset → voxel-asset map applied when props load.
+2. **Catalog of ~1,000 voxel props** in categories (bedroom, living, office, meeting, kitchen, café, bathroom, storage, lighting, tech and screens, plants, outdoor and street, sports and games, decor, sci-fi), built from parametric families with variants. Starter furnishing, studio and showcase pools use them. No conversion of old saved props (owner decision).
 3. **Remove old props:** third-party prop files and licences, ship pixel sprites and sources, and their catalog entries and code paths.
 4. **Characters:** in-house voxel avatars replace Polygonal Mind, KayKit and Kenney presets; saved avatar choices map to the new presets.
 5. **Pets and vehicles:** voxel pets and vehicles replace Gobkit, Quaternius and Kenney kits.
@@ -233,12 +226,9 @@ map controls); 4. props editor; 5. hard-coded colours in the UI stylesheets mapp
 Fonts: Silkscreen and IBM Plex Sans (OFL, licences in `client/public/fonts`), declared in `client/src/ui/theme/fonts.css`.
 
 ### Spaceship theme and 2D
-- Room templates still use their original layouts; every piece they place now draws a box model
-  (`client/src/assets/boxModels/legacyBoxModels.ts`). Meeting rooms are sparse and could be laid out more densely.
+- Meeting rooms are sparse and could be laid out more densely.
 - The sparse layout (team counts outside 5–10, or more than 15 people per team) keeps the old road widths, fixed civic
   coordinates and 20 m meeting rooms; only compact campuses use the ship layout.
-- Props without generated art still render their third-party GLTF models; replace them through the pixel/voxel
-  pipeline (`pnpm --filter @gammyverse/client pixel-sprites`, sources under `packages/client/assets`).
 - Vehicles are 2.5D directional sprites; check their facing against travel direction in the browser.
 
 ### 2D layering and prop placement (remaining)

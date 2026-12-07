@@ -20,7 +20,7 @@ class FakeWorker extends EventEmitter {
   fail() { this.emit("error", new Error("worker crashed")); }
 }
 
-const snapshot: RouteSearchSnapshot = { roomId: "room-a", revision: 1, world: { width: 20, depth: 20, playerRadius: 0.3, movementSpeed: 2, proximityRadius: 5, voiceFullVolumeRadius: 2, meetingZone: { id: "meeting", x: 0, z: 0, radius: 1, exitRadius: 2 }, spawnPoints: [], walls: [], obstacles: [] }, seatLayout: { props: [{ id: "chair", asset: "chair", x: 1, z: 2, width: 1, depth: 1, rotation: 0, collision: false }], zones: [] } };
+const snapshot: RouteSearchSnapshot = { roomId: "room-a", revision: 1, world: { width: 20, depth: 20, playerRadius: 0.3, movementSpeed: 2, proximityRadius: 5, voiceFullVolumeRadius: 2, meetingZone: { id: "meeting", x: 0, z: 0, radius: 1, exitRadius: 2 }, spawnPoints: [], walls: [], obstacles: [] }, seatLayout: { props: [{ id: "chair", asset: "vx-chair-compact-wood-oak", x: 1, z: 2, width: 1, depth: 1, rotation: 0, collision: false }], zones: [] } };
 function request(id: string, sessionId: string, priority: RouteSearchRequest["priority"] = "interactive", roomId = "room-a"): RouteSearchRequest { return { roomId, sessionId, requestId: id, revision: 1, start: { x: 0, z: 0 }, destination: { x: 3, z: 0 }, priority }; }
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 const resolvesWithin = async (promise: Promise<unknown>, timeoutMs = 25) => Promise.race([

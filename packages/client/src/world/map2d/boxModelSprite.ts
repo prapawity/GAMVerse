@@ -1,6 +1,7 @@
-import type { Box } from "../../assets/boxModels/shipBoxModels";
+import type { Box } from "../../assets/boxModels/boxModelTypes";
 import { MAP2D_VERTICAL_LIFT_RATIO } from "./map2dProjection";
 import { boxModelBoxes } from "../../assets/boxModels/boxModels";
+import { animatedBoxParts, blinkOn, glowStrength, steamState, swayOffsetArtPx } from "./boxModelAnimation2d";
 
 // Draws a prop's 3D box model in the 2D map's 3/4 view (top face plus south-facing front face), so the 2D map shows
 // exactly the 3D model and turns with the prop in 90° steps. Units are metres around the prop's ground centre;
@@ -190,9 +191,11 @@ function cachedSprite(asset: string, boxes: readonly Box[], quarter: number, pxP
 }
 
 /** Draws the model with its ground centre at (centerX, groundY) on screen, from the per-model sprite cache. */
-export function drawBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: readonly Box[], rotationRad: number, centerX: number, groundY: number, pxPerM: number, flat = false, glow = 0, part: BoxModelPart = "all") {
+export function drawBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: readonly Box[], rotationRad: number, centerX: number, groundY: number, pxPerM: number, flat = false, glow = 0, part: BoxModelPart = "all", motion?: { tick: number; phase: number }) {
   if (typeof document === "undefined") { paintBoxModel(ctx, asset, boxes, rotationRad, centerX, groundY, pxPerM, flat, true, part); return; }
   const quarter = quarterTurn(rotationRad);
+  const moving = motion && !flat ? animatedBoxParts(asset, boxes) : null;
+  if (moving) { drawAnimatedBoxModel(ctx, asset, boxes, moving, quarter, centerX, groundY, pxPerM, part, motion!); return; }
   const sprite = cachedSprite(asset, boxes, quarter, pxPerM, flat, part);
   const x = Math.round(centerX), y = Math.round(groundY);
   ctx.drawImage(sprite.canvas, x - sprite.originX, y - sprite.originY);
@@ -202,6 +205,36 @@ export function drawBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes
   for (const face of facesFor(asset, boxes, quarter)) {
     if (!isGlowColor(face.color)) continue;
     ctx.fillRect(x + Math.round(face.left * pxPerM), y + Math.round(face.top * pxPerM), Math.max(1, Math.round((face.right - face.left) * pxPerM)), Math.max(1, Math.round((face.bottom - face.top) * pxPerM)));
+  }
+}
+
+const BLINK_ALPHA = 0.6;
+const STEAM_ALPHA = 0.7;
+/** Voxel models with moving parts: the still parts from the cache, then swaying leaves, light overlays and rising steam. */
+function drawAnimatedBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: readonly Box[], moving: NonNullable<ReturnType<typeof animatedBoxParts>>, quarter: number, centerX: number, groundY: number, pxPerM: number, part: BoxModelPart, motion: { tick: number; phase: number }) {
+  const x = Math.round(centerX), y = Math.round(groundY);
+  const blit = (key: string, parts: readonly Box[], dx = 0, dy = 0, drawPart: BoxModelPart = part) => {
+    if (!parts.length) return;
+    const sprite = cachedSprite(key, parts, quarter, pxPerM, false, drawPart);
+    ctx.drawImage(sprite.canvas, x + dx - sprite.originX, y + dy - sprite.originY);
+  };
+  // The ground pass (shadow, lamp pool) covers the whole model so moving parts still cast it.
+  if (part === "ground") { blit(asset, boxes); return; }
+  if (part === "all") blit(asset, boxes, 0, 0, "ground");
+  blit(`${asset}|still`, moving.still, 0, 0, "body");
+  blit(`${asset}|sway`, moving.sway, swayOffsetArtPx(motion.tick, motion.phase) * artPixelPx(pxPerM), 0, "body");
+  const overlay = (key: string, parts: readonly Box[], color: string) => {
+    ctx.fillStyle = color;
+    for (const face of facesFor(key, parts, quarter)) ctx.fillRect(x + Math.round(face.left * pxPerM), y + Math.round(face.top * pxPerM), Math.max(1, Math.round((face.right - face.left) * pxPerM)), Math.max(1, Math.round((face.bottom - face.top) * pxPerM)));
+  };
+  if (moving.glow.length) overlay(`${asset}|glow`, moving.glow, `rgba(255, 255, 255, ${(GLOW_MAX_ALPHA * 0.6 * glowStrength(motion.tick, motion.phase)).toFixed(3)})`);
+  if (moving.blink.length && !blinkOn(motion.tick, motion.phase)) overlay(`${asset}|blink`, moving.blink, `rgba(20, 16, 32, ${BLINK_ALPHA})`);
+  if (moving.steam.length) {
+    const steam = steamState(motion.tick, motion.phase);
+    ctx.save();
+    ctx.globalAlpha = STEAM_ALPHA * steam.alpha;
+    blit(`${asset}|steam`, moving.steam, 0, -Math.round(steam.riseM * pxPerM), "body");
+    ctx.restore();
   }
 }
 
@@ -235,12 +268,12 @@ const GLOW_COLORS = new Set(["#6fe3ff", "#5fe3ff"]);
 const isGlowColor = (color: string) => GLOW_COLORS.has(color.toLowerCase()) || color === darkenFront("#6fe3ff");
 function darkenFront(hex: string) { return shade(hex, FRONT_SHADE); }
 const glowingAssets = new Map<string, boolean>();
-/** True when an asset's box model has cyan light faces to pulse. */
+/** True when an asset's box model has cyan light faces to pulse or voxel parts that move (boxModelAnimation2d.ts). */
 export function boxModelGlows(asset: string): boolean {
   let glows = glowingAssets.get(asset);
   if (glows === undefined) {
     const boxes = boxModelBoxes(asset);
-    glows = Boolean(boxes?.some((box) => GLOW_COLORS.has(box[6].toLowerCase())));
+    glows = Boolean(boxes?.some((box) => GLOW_COLORS.has(box[6].toLowerCase()) || (box[7] ?? 0) > 0));
     glowingAssets.set(asset, glows);
   }
   return glows;

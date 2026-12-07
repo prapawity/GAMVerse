@@ -6,7 +6,7 @@ import { BoxModelInstances } from "./boxModelInstances";
 test("props of one box model share one instanced mesh, and hiding or removing a prop keeps the others", () => {
   const parent = new THREE.Group();
   const instances = new BoxModelInstances(parent);
-  const proxies = Array.from({ length: 40 }, (_, i) => instances.add("ship-dining-chair", new THREE.Vector3(i, 0, 0), 0, `chair-${i}`));
+  const proxies = Array.from({ length: 40 }, (_, i) => instances.add("vx-chair-compact-wood-oak", new THREE.Vector3(i, 0, 0), 0, `chair-${i}`));
   const meshes = parent.children.filter((child) => child instanceof THREE.InstancedMesh) as THREE.InstancedMesh[];
   assert.equal(meshes.length, 1, "one draw call for forty chairs");
   assert.equal(meshes[0]!.count, 40);

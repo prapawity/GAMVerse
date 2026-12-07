@@ -6,8 +6,8 @@ import type { RoomLayoutProp, RoomLayoutZone } from "./roomLayout.ts";
 const room: RoomLayoutZone = { id: "r", name: "R", kind: "meeting", x: 0, z: 0, width: 10, depth: 10, color: "#fff" };
 const wall = { id: "r-wall-s", axis: "horizontal" as const, x: 0, z: 4.91, length: 10, thickness: 0.18, height: 2.5 };
 const door = { id: "d", wallId: "r-wall-s", offset: 0, width: 1.6 };
-const crate = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "ship-cargo-crate", x, z, width: 1, depth: 1, rotation: 0, collision: true });
-const rug = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "ship-rug-round", x, z, width: 2, depth: 2, rotation: 0, collision: false });
+const crate = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "vx-crate-big-oak", x, z, width: 1, depth: 1, rotation: 0, collision: true });
+const rug = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "vx-rug-round-plum", x, z, width: 2, depth: 2, rotation: 0, collision: false });
 const layout = (props: RoomLayoutProp[]) => ({ props, walls: [wall], doors: [door], zones: [room] });
 
 test("P1: blockers may not overlap; rugs may", () => {
@@ -43,8 +43,8 @@ test("a row of copies steps one footprint at a time and stops before a wall", ()
   assert.deepEqual(row.map((p) => p.x), [1, 2, 3, 4], "x 4 is the last whole crate inside the 10 m room");
 });
 
-const chair = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "ship-dining-chair", x, z, width: 1, depth: 1, rotation: 0, collision: true });
-const table: RoomLayoutProp = { id: "t", asset: "ship-dining-table", x: 0, z: 0, width: 2, depth: 1, rotation: 0, collision: true };
+const chair = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "vx-chair-compact-wood-oak", x, z, width: 1, depth: 1, rotation: 0, collision: true });
+const table: RoomLayoutProp = { id: "t", asset: "vx-dining-table-four-oak", x: 0, z: 0, width: 2, depth: 1, rotation: 0, collision: true };
 
 test("a chair placed beside a table turns to face it", () => {
   assert.equal(seatFacingRotation(chair("c", 0, 1.2), [table]), 0, "south of the table: faces north (-z)");

@@ -1,4 +1,3 @@
-import { shipAsset } from "./shipSubstitutes.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { appendCampusStarterProps } from "./campusFurnishingPlacement.js";
@@ -11,11 +10,11 @@ const HALF_M = STUDIO_SIZE_M / 2;
 const ZONE: RoomLayoutZone = { id: "private-0", name: "Studio", kind: "private", x: 0, z: 0, width: STUDIO_SIZE_M, depth: STUDIO_SIZE_M, color: "#ffffff" };
 const EPSILON_M = 0.001;
 const GRID_STEP_M = 0.25;
-const RUG_ASSET = "external-pixel-modern-office-pixel-modern-office-floor-tile-carpet-01352f6c";
+const RUG_ASSET = "vx-rug-border-navy";
 const SEAT_APPROACH_M = 1.4;
 const VARIANTS = {
-  bed: ["kit:bedsingle"],
-  plant: ["kit:pottedplant", "kit:plantsmall1", "kit:plantsmall2", "kit:plantsmall3"],
+  bed: ["vx-bed-single-teal"],
+  plant: ["vx-potted-ficus-white", "vx-potted-fern-terracotta", "vx-potted-snake-terracotta", "vx-potted-cactus-terracotta"],
 };
 
 function studio(zone = ZONE): RoomLayout {
@@ -52,9 +51,9 @@ test("private studios provide the full inventory in one of three stable layouts,
       seen[key]!.add(asset);
     }
     for (const [key, asset] of Object.entries({
-      desk: "external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc",
-      chair: "kit:chairdesk", fridge: "kit:kitchenfridge",
-      counter: "kit:kitchencabinet", storage: "kit:bookcaseopenlow",
+      desk: "vx-desk-computer-oak",
+      chair: "vx-chair-compact-fabric-navy", fridge: "vx-slim-fridge-white",
+      counter: "vx-kitchen-counter-cabinet-birch", storage: "vx-shelving-books-oak",
     })) assert.equal(placements.find((item) => item.key === key)?.asset, asset);
   }
   assert.ok(layouts.size >= 2, "more than one arrangement is used");
@@ -73,10 +72,10 @@ test("the three layouts really place the desk and the bed differently", () => {
 });
 
 test("computer keyboards are tabletop items without classifying keyboard instruments as tabletop decor", () => {
-  assert.equal(ROOM_PROP_CATALOG.find((item) => item.asset === "kit:computerkeyboard")?.placementClass, "small");
-  assert.equal(ROOM_PROP_CATALOG.find((item) => item.asset.includes("keyboard-piano"))?.placementClass, "floor");
+  assert.equal(ROOM_PROP_CATALOG.find((item) => item.asset === "vx-gadget-laptop-graphite")?.placementClass, "small");
+  assert.equal(ROOM_PROP_CATALOG.find((item) => item.asset.startsWith("vx-music-piano-"))?.placementClass, "floor");
   // Studios no longer place a keyboard (the L-desk carries one), but a keyboard still needs a surface to stand on.
-  assert.equal(roomPropPlacementSupport([], "kit:computerkeyboard", 0, 0), null);
+  assert.equal(roomPropPlacementSupport([], "vx-gadget-laptop-graphite", 0, 0), null);
 });
 
 test("studio variants are bounded, collision-free and supported at catalog surface elevations", () => {
@@ -102,7 +101,7 @@ test("studio variants are bounded, collision-free and supported at catalog surfa
       } else if (!WALL_MOUNTED_ASSETS.has(prop.asset)) assert.equal(prop.elevation, undefined);
     }
     // Rugs lie under furniture by design, so they are not part of the clearance rule.
-    const floorProps = props.filter((prop) => !prop.elevation && prop.asset !== shipAsset(RUG_ASSET));
+    const floorProps = props.filter((prop) => !prop.elevation && prop.asset !== RUG_ASSET);
     for (let firstIndex = 0; firstIndex < floorProps.length; firstIndex += 1) {
       const first = floorProps[firstIndex]!;
       const firstSize = roomPropCollisionFootprint(first);

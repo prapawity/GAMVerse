@@ -3,7 +3,7 @@ import test from "node:test";
 import { ROOM_PROP_CATALOG, roomPropSeatReference, type RoomLayoutProp } from "@gammyverse/shared";
 import { RoomSeatIndex } from "./roomSeatIndex.js";
 
-const SEAT_DEFINITION = ROOM_PROP_CATALOG.find(item => item.interaction === "sit")!;
+const SEAT_DEFINITION = ROOM_PROP_CATALOG.find(item => item.asset === "vx-bench-slat-oak")!;
 const seatProp = (id: string, x = 0, z = 0): RoomLayoutProp => ({ id, asset: SEAT_DEFINITION.asset, x, z, width: 1, depth: 1, rotation: 0, collision: false });
 
 test("seat metadata preserves ties, occupied places and rotated deep benches", () => {

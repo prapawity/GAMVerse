@@ -6,9 +6,11 @@ import { MEETING_SHOWCASE_POOL } from "./campusMeetingShowcase.js";
  * Ship prop rotation, phase 3 (PROJECT_DOCS.md, Ship prop rotation): every ship prop the studios and meeting rooms
  * cannot hold stands on the verges beside the roads, so between them the three phases give every ship prop a place.
  */
+/** Pieces that belong outside: greenery, street furniture, fountains, picnic sets and statues. */
+const OUTDOOR_FAMILY = /^vx-(tree|planter|flower-bed|bench|street|fountain|picnic|umbrella|statue|game-hoop)-/;
 export const OUTDOOR_SHOWCASE_POOL: readonly string[] = (() => {
   const indoors = new Set([...STUDIO_SHOWCASE_FLOOR_POOL, ...STUDIO_SHOWCASE_SHELF_POOL, ...MEETING_SHOWCASE_POOL]);
-  return ROOM_PROP_CATALOG.filter((item) => item.asset.startsWith("ship-") && !indoors.has(item.asset) && !item.wallMounted
+  return ROOM_PROP_CATALOG.filter((item) => OUTDOOR_FAMILY.test(item.asset) && item.editorRole !== "building-prefab" && !indoors.has(item.asset) && !item.wallMounted
     // Small pieces that must stand on a table or shelf (a monitor) cannot stand on a verge; the server rejects them.
     && !(item.placementClass === "small" && !item.allowFloorPlacement)).map((item) => item.asset);
 })();

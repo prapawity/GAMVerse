@@ -28,7 +28,7 @@ const lamps = variants("lamp", "Lamp", "Lighting",
 const heart = (x: number, y: number) => (x * x + y * y - 1) ** 3 - x * x * y * y * y <= 0;
 
 const neonSigns = variants("neon-sign", "Neon sign", "Lighting", [{ id: "heart", name: "heart" }, { id: "star", name: "star" }, { id: "open", name: "OPEN bars" }, { id: "wave", name: "wave" }], NEON,
-  (shape, p) => ({ size: [16, 16, 2], collision: false, build: (g) => {
+  (shape, p) => ({ size: [16, 16, 2], collision: false, wallMounted: true, build: (g) => {
     g.box(0, 0, 0, 16, 16, 1, "#1e2128");
     g.box(1, 1, 1, 15, 15, 2, (x, y) => {
       const u = (x - 7.5) / 7, v = (y - 7.5) / 7;
@@ -77,7 +77,7 @@ const decorSmall = variants("decor", "Decoration", "Decor",
   } }));
 
 const wallArt = variants("wall-art", "Wall art", "Decor", [{ id: "landscape", name: "landscape" }, { id: "abstract", name: "abstract" }, { id: "portrait", name: "portrait" }, { id: "poster", name: "poster" }], WOODS,
-  (shape, p) => ({ size: [16, 12, 1], collision: false, build: (g) => {
+  (shape, p) => ({ size: [16, 12, 1], collision: false, wallMounted: true, build: (g) => {
     g.box(0, 0, 0, 16, 12, 1, p.dark).box(1, 1, 0, 15, 11, 1, (x, y) => {
       if (shape.id === "landscape") return y < 4 ? "#4aa36c" : y < 6 && Math.abs(x - 9) < 6 - y ? "#6b8f4a" : x > 11 && y > 8 ? "#ffd35f" : "#8fd3f0";
       if (shape.id === "abstract") return pick(["#d94f4f", "#f2c14e", "#3f74c9", "#f6f2ea"], x >> 2, y >> 2, 0);
@@ -98,7 +98,7 @@ const sports = variants("game", "Games", "Games and sport",
   [{ id: "ping-pong", name: "ping-pong table" }, { id: "pool", name: "pool table" }, { id: "foosball", name: "foosball" }, { id: "hoop", name: "basketball hoop" }, { id: "treadmill", name: "treadmill" }, { id: "dumbbells", name: "dumbbell rack" }, { id: "yoga", name: "yoga mat" }, { id: "dartboard", name: "dartboard" }],
   [WOODS[0]!, WOODS[1]!, METALS[1]!], (shape, p) => {
     const size: Record<string, [number, number, number]> = { "ping-pong": [44, 13, 24], pool: [40, 14, 22], foosball: [24, 15, 14], hoop: [16, 50, 12], treadmill: [14, 22, 28], dumbbells: [24, 12, 8], yoga: [10, 1, 28], dartboard: [10, 10, 1] };
-    return { size: size[shape.id]!, collision: shape.id !== "yoga" && shape.id !== "dartboard", build: (g) => {
+    return { size: size[shape.id]!, collision: shape.id !== "yoga" && shape.id !== "dartboard", ...(shape.id === "dartboard" ? { wallMounted: true } : {}), build: (g) => {
       if (shape.id === "ping-pong") { legs(g, 2, 2, 42, 22, 12, p.dark); g.box(0, 12, 0, 44, 13, 24, (x, _y, z) => (x === 21 || x === 22 ? "#f6f2ea" : z === 0 || z === 23 || x === 0 || x === 43 ? "#f6f2ea" : "#2f6fb0")).box(21, 13, 0, 23, 15, 24, "#f6f2ea"); }
       if (shape.id === "pool") { legs(g, 1, 1, 39, 21, 9, p.dark, 3); g.box(0, 9, 0, 40, 13, 22, grain(p)).box(2, 13, 2, 38, 13, 20, "#2f8a4a").clear(2, 12, 2, 38, 13, 20).box(2, 12, 2, 38, 13, 20, "#2f8a4a"); for (const [x, z, c] of [[10, 8, "#f6f2ea"], [26, 10, "#d94f4f"], [28, 12, "#f2c14e"], [27, 14, "#3f74c9"]] as const) g.box(x, 13, z, x + 1, 14, z + 1, c); }
       if (shape.id === "foosball") { legs(g, 1, 1, 23, 13, 8, p.dark); g.box(0, 8, 0, 24, 13, 14, grain(p)).box(1, 12, 1, 23, 13, 13, "#2f8a4a"); for (let x = 3; x < 22; x += 4) g.box(x, 13, -1, x + 1, 14, 15, "#9aa3ad").box(x, 12, 5, x + 1, 14, 6, x % 8 === 3 ? "#d94f4f" : "#3f74c9"); }

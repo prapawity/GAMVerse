@@ -119,7 +119,7 @@ const bathroom = variants("bathroom", "Bathroom", "Bathroom",
   [{ id: "toilet", name: "toilet" }, { id: "basin", name: "wash basin" }, { id: "bathtub", name: "bathtub" }, { id: "shower", name: "shower" }, { id: "mirror", name: "mirror cabinet" }],
   METALS.slice(2, 4), (shape, p) => {
     const size: Record<string, [number, number, number]> = { toilet: [8, 13, 11], basin: [10, 16, 8], bathtub: [28, 9, 13], shower: [14, 34, 14], mirror: [12, 14, 3] };
-    return { size: size[shape.id]!, collision: true, build: (g) => {
+    return { size: size[shape.id]!, collision: shape.id !== "mirror", ...(shape.id === "mirror" ? { wallMounted: true } : {}), build: (g) => {
       if (shape.id === "toilet") g.box(2, 0, 3, 6, 5, 9, p.main).box(1, 5, 3, 7, 7, 11, p.main).box(2, 6, 4, 6, 7, 10, "#9fd6ea").box(1, 7, 3, 7, 8, 11, p.light).box(0, 5, 0, 8, 13, 3, p.main).box(3, 12, 1, 5, 13, 2, "#9aa3ad");
       if (shape.id === "basin") g.box(3, 0, 2, 7, 11, 6, p.main).box(0, 11, 0, 10, 14, 8, p.main).box(1, 13, 1, 9, 14, 7, "#9fd6ea").box(4, 14, 0, 6, 16, 1, "#9aa3ad").box(4, 15, 0, 6, 16, 3, "#9aa3ad");
       if (shape.id === "bathtub") g.box(0, 0, 0, 28, 9, 13, p.main).clear(2, 3, 2, 26, 9, 11).box(2, 3, 2, 26, 7, 11, "#9fd6ea").box(4, 7, 4, 8, 8, 7, (x, y, z) => (n(x, y, z) > 0.3 ? "#ffffff" : null)).box(1, 9, 5, 3, 12, 7, "#9aa3ad");

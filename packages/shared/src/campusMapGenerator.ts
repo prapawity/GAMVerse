@@ -1,4 +1,3 @@
-import { shipAsset } from "./shipSubstitutes.js";
 import { STUDIO_SIZE_M } from "./campusPrivateRoomTemplate.js";
 import { appendCampusCityBlocks } from "./campusCityBlocks.js";
 import { campusRoomStyle } from "./campusRoomStyles.js";
@@ -53,7 +52,7 @@ const PERIMETER_ROAD_INSET_M = 8;
 // Outer verge plus the ring street: the strip every room must stay clear of.
 const MAP_EDGE_VERGE_M = 4;
 const RING_STREET_WIDTH_M = 8;
-const TEAM_MEETING_GAP_DECOR_ASSET = "external-city-park-and-playground-33682";
+const TEAM_MEETING_GAP_DECOR_ASSET = "vx-fountain-round-stone";
 const SMALL_MEETING_WIDTH_M = 20;
 const GENERIC_ROOM_COLUMNS = 3;
 const LARGE_TEAM_ROOM_COLUMNS = 4;
@@ -70,8 +69,8 @@ const STREET_FURNITURE_OFFSET_M = 1.2;
 const STREET_LIGHT_LIMIT = 120;
 // Utility poles reuse the 5 m park lamp post until a dedicated pole model exists.
 // Street trees alternate between a broadleaf and a conifer; accents are flower beds and benches.
-const ROADSIDE_TREE_ASSETS = ["external-city-park-and-playground-33684", "external-city-park-and-playground-33683"] as const;
-const ROADSIDE_ACCENT_ASSETS = ["external-city-park-and-playground-33682", "kit:benchcushionlow"] as const;
+const ROADSIDE_TREE_ASSETS = ["vx-tree-round-lime", "vx-tree-tall-green"] as const;
+const ROADSIDE_ACCENT_ASSETS = ["vx-fountain-round-stone", "vx-bench-slat-oak"] as const;
 const ROADSIDE_TREE_SPACING_M = 9;
 const ROADSIDE_TREE_OFFSET_M = 2.2;
 const ROADSIDE_TREE_LIMIT = 160;
@@ -79,7 +78,7 @@ const ROADSIDE_TREE_LIMIT = 160;
 const VEHICLE_DOOR_CLEARANCE_M = 7;
 /** Half a car's length plus a margin from the map edge. */
 const VEHICLE_EDGE_CLEARANCE_M = 4;
-const UTILITY_POLE_ASSET = "external-city-park-and-playground-33677";
+const UTILITY_POLE_ASSET = "vx-street-lamp-steel";
 const UTILITY_POLE_SPACING_M = 36;
 const UTILITY_POLE_OFFSET_M = 2.6;
 const UTILITY_POLE_LIMIT = 60;
@@ -160,7 +159,7 @@ export function teamRowOffsetM(row: number, roomDepthM: number, alleyM: number) 
 }
 
 function addProp(layout: RoomLayout, id: string, templateAsset: string, x: number, z: number, rotation = 0, collisionOverride?: boolean, elevation?: number) {
-  const asset = shipAsset(templateAsset);
+  const asset = templateAsset;
   const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
   if (!definition) return;
   layout.props.push({
@@ -426,9 +425,9 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   // Street furniture stays beside the road surface, outside room footprints,
   // and clear of parked cars. Keeping these as ordinary catalog props means
   // their assets remain editable while road slabs/markings stay lightweight.
-  const streetLight = ROOM_PROP_CATALOG.find((item) => item.asset === "kenney-city-kit-roads-light-curved");
-  const streetBin = ROOM_PROP_CATALOG.find((item) => item.asset === "external-city-park-and-playground-33675")
-    ?? ROOM_PROP_CATALOG.find((item) => item.asset === "kit:trashcan");
+  const streetLight = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-street-light-curved-steel");
+  const streetBin = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-flower-bed-mixed-green")
+    ?? ROOM_PROP_CATALOG.find((item) => item.asset === "vx-street-bin-graphite");
   const inFootprint = (x: number, z: number, centerX: number, centerZ: number, footprintWidth: number, footprintDepth: number) => Math.abs(x - centerX) < footprintWidth / 2 && Math.abs(z - centerZ) < footprintDepth / 2;
   const canPlaceStreetProp = (x: number, z: number, definition: NonNullable<typeof streetLight>) => {
     const halfW = definition.width / 2 + 0.7;
@@ -506,7 +505,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
 
   // Put traffic signals beside the main avenue intersections, beyond both road
   // edges. They are actual props, while the road surfaces remain lightweight.
-  const trafficLight = ROOM_PROP_CATALOG.find((item) => item.asset === "kenney-city-kit-roads-traffic-light");
+  const trafficLight = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-street-light-traffic-graphite");
   if (trafficLight) {
     let signalIndex = 0;
     const avenues = compactPlan ? [-(width / 2 - 8), width / 2 - 8] : [0];
@@ -532,28 +531,28 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   // landscaping candidates beside road edges only. Rooms and roadways are
   // excluded from the denominator, and model footprints cannot overlap them.
   const landscapingAssets = [
-    "external-city-park-and-playground-33682", // Flower bed
-    "external-city-park-and-playground-33684", // Broadleaf tree
-    "external-city-park-and-playground-33683", // Conifer tree
-    "external-city-park-and-playground-33685", // Shrub
-    "kenney-city-kit-suburban-tree-small",
-    "kit-mini-forest-rocks-low",
+    "vx-fountain-round-stone", // Flower bed
+    "vx-tree-round-lime", // Broadleaf tree
+    "vx-tree-tall-green", // Conifer tree
+    "vx-picnic-table-classic-oak", // Shrub
+    "vx-tree-round-green",
+    "vx-tree-bush-green",
     // New nature packs: vary the street canopy, flowering shrubs and rock beds.
-    "nature-kaykit-forest-nature-tree-1-a-color1",
-    "nature-kaykit-forest-nature-tree-2-a-color1",
-    "nature-kaykit-forest-nature-tree-3-a-color1",
-    "nature-kaykit-forest-nature-tree-4-a-color1",
-    "nature-kaykit-forest-nature-bush-2-c-color1",
-    "nature-kaykit-forest-nature-rock-1-d-color1",
-    "nature-quaternius-stylized-nature-megakit-commontree-1",
-    "nature-quaternius-stylized-nature-megakit-commontree-3",
-    "nature-quaternius-stylized-nature-megakit-bush-common-flowers",
-    "nature-quaternius-stylized-nature-megakit-flower-3-group",
-    "nature-quaternius-stylized-nature-megakit-flower-4-group",
-    "nature-quaternius-stylized-nature-megakit-plant-1",
-    "nature-quaternius-stylized-nature-megakit-rock-medium-1",
+    "vx-tree-round-green",
+    "vx-tree-tall-lime",
+    "vx-tree-round-autumn",
+    "vx-tree-pine-green",
+    "vx-tree-bush-lime",
+    "vx-tree-bush-autumn",
+    "vx-tree-tall-green",
+    "vx-tree-pine-lime",
+    "vx-flower-bed-tulips-green",
+    "vx-flower-bed-mixed-lime",
+    "vx-flower-bed-mixed-autumn",
+    "vx-tree-bush-green",
+    "vx-tree-bush-autumn",
   ].map((asset) => ROOM_PROP_CATALOG.find((item) => item.asset === asset)).filter((item): item is (typeof ROOM_PROP_CATALOG)[number] => Boolean(item));
-  const flowerBedAsset = "external-city-park-and-playground-33682";
+  const flowerBedAsset = "vx-fountain-round-stone";
   const landscapeFamilies = [
     landscapingAssets.filter((item) => /tree|conifer/i.test(item.asset)),
     landscapingAssets.filter((item) => /shrub|bush|flower|plant/i.test(item.asset) && item.asset !== flowerBedAsset),
@@ -648,7 +647,8 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
       return overlapsProp ? undefined : { cells: candidateCells, point };
     };
     for (const candidate of landscapingCandidates) {
-      if (occupiedOutdoorCells.size >= targetArea) break;
+      // Voxel greenery is compact, so the planted area alone could exceed the prop limit on the largest campuses.
+      if (occupiedOutdoorCells.size >= targetArea || layout.props.length >= MAX_OFFICE_PROPS) break;
       const point = cellPosition(candidate.column, candidate.row);
       // Keep compatible families together in 12 m patches: tree canopy,
       // understory, and rock accents each form their own small landscape

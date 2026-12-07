@@ -20,8 +20,8 @@ test("every ready-made set uses catalog props and fits in an open room without b
 test("a set turned a quarter keeps its chairs facing the table", () => {
   const meeting = PROP_SETS.find((set) => set.id === "meeting-6")!;
   const turned = rotatedPropSetItems(meeting, 1);
-  const eastRow = turned.filter((item) => item.asset === "ship-meeting-chair" && item.rotation === Math.PI / 2);
+  const eastRow = turned.filter((item) => item.asset === "vx-chair-compact-fabric-navy" && item.rotation === Math.PI / 2);
   assert.equal(eastRow.length, 3);
   assert.ok(eastRow.every((item) => item.dx === 1.5), "the south row now sits east of the table, facing west (-x) toward it");
-  assert.equal(turned.find((item) => item.asset === "ship-conference-table")!.rotation, Math.PI / 2, "the table turns too");
+  assert.equal(turned.find((item) => item.asset === "vx-meeting-table-eight-oak")!.rotation, Math.PI / 2, "the table turns too");
 });

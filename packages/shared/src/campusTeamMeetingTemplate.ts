@@ -22,13 +22,13 @@ const LOUNGE_SOFA_Z_M = 3;
 const LOUNGE_SOFA_X_M = 1.6;
 const WALL_FURNITURE_INSET_M = 1.2;
 const ASSET = {
-  carpet: "external-pixel-modern-office-pixel-modern-office-floor-tile-carpet-01352f6c",
-  sofa: "external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9",
-  coffeeTable: "kit:tablecoffee",
-  shelf: "external-pixel-modern-office-pixel-modern-office-bookshelf-binders-33ed7a74",
-  lamp: "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7",
-  coffee: "kit:kitchencoffeemachine",
-  water: "external-pixel-modern-office-pixel-modern-office-water-cooler-33f143d4",
+  carpet: "vx-rug-border-navy",
+  sofa: "vx-sofa-three-teal",
+  coffeeTable: "vx-coffee-table-rect-oak",
+  shelf: "vx-shelving-books-oak",
+  lamp: "vx-lamp-floor-steel",
+  coffee: "vx-kitchen-counter-coffee-birch",
+  water: "vx-fridge-mini-mint",
 } as const;
 
 /** Four rectangular floor finishes define furniture islands, leaving the entrance axis clear. */
@@ -58,13 +58,13 @@ export function campusTeamMeetingPlacements(zone: RoomLayoutZone, seats = CHAIR_
   for (const side of [-1, 1]) {
     const tableX = side * (narrow ? NARROW_TABLE_GROUP_X_M : TABLE_GROUP_X_M);
     placements.push(...carpetIsland(`conference-${side}`, tableX, narrow ? 2 : 4, 6));
-    for (const [index, tableZ] of TABLE_SEGMENT_Z_M.entries()) add(`conference-${side}-table-${index}`, "table", tableX, tableZ, QUARTER_TURN_RAD);
+    for (const [index, tableZ] of TABLE_SEGMENT_Z_M.entries()) add(`conference-${side}-table-${index}`, "vx-meeting-table-eight-oak", tableX, tableZ, QUARTER_TURN_RAD);
     for (const seatSide of [-1, 1]) for (const [index, seatZ] of chairZs.entries()) {
       // Seat forward is local -Z, so west-side chairs face east toward their table.
-      add(`conference-${side}-chair-${seatSide}-${index}`, "kit:chair", tableX + seatSide * CHAIR_SIDE_X_M, seatZ, seatSide < 0 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD);
+      add(`conference-${side}-chair-${seatSide}-${index}`, "vx-chair-compact-wood-oak", tableX + seatSide * CHAIR_SIDE_X_M, seatZ, seatSide < 0 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD);
     }
-    add(`conference-${side}-laptop`, "kit:laptop", tableX - 0.5, 0, 0, true);
-    add(`conference-${side}-coffee`, "kit-food-kit-cup-coffee", tableX + 0.5, 0, 0, true);
+    add(`conference-${side}-laptop`, "vx-gadget-laptop-steel", tableX, -0.5, QUARTER_TURN_RAD, true);
+    add(`conference-${side}-coffee`, "vx-appliance-kettle-white", tableX, 0.5, QUARTER_TURN_RAD, true);
     const loungeX = side * (halfWidthM - LOUNGE_WALL_INSET_M);
     placements.push(...carpetIsland(`lounge-${side}`, loungeX, narrow ? 2 : compact ? 3 : 4, narrow ? 3 : 4));
     // Facing sofa banks form a conversation area around shared coffee tables.
@@ -73,22 +73,22 @@ export function campusTeamMeetingPlacements(zone: RoomLayoutZone, seats = CHAIR_
     }
     for (const [index, offsetX] of [-LOUNGE_SOFA_X_M, LOUNGE_SOFA_X_M].entries()) add(`lounge-${side}-table-${index}`, ASSET.coffeeTable, loungeX + offsetX, 0);
     for (const end of [-1, 1]) {
-      add(`lounge-${side}-plant-${end}`, "kit:pottedplant", loungeX, end * 4.8);
+      add(`lounge-${side}-plant-${end}`, "vx-potted-ficus-white", loungeX, end * 4.8);
       add(`lounge-${side}-lamp-${end}`, ASSET.lamp, loungeX + side * 3.3, end * 4.8);
     }
     const serviceZ = -halfDepthM + WALL_FURNITURE_INSET_M;
     // Storage stays grouped behind each lounge, with all fronts facing the room.
     for (const [index, offsetX] of [-2.2, -1, 0.2].entries()) add(`library-${side}-${index}`, ASSET.shelf, loungeX + offsetX, serviceZ, HALF_TURN_RAD);
-    add(`library-${side}-plant`, "kit:pottedplant", loungeX + 2, serviceZ);
+    add(`library-${side}-plant`, "vx-potted-ficus-white", loungeX + 2, serviceZ);
   }
-  add("presentation-screen", "kit:televisionmodern", 0, -halfDepthM + 0.6);
+  add("presentation-screen", "vx-tv-stand-tv-walnut", 0, -halfDepthM + 0.6);
   add("presentation-podium", "office-townhall-podium", 2.5, -halfDepthM + 3);
   // A single refreshment wall flanks the entrance; machines stand beside the counter.
   const refreshmentZ = halfDepthM - WALL_FURNITURE_INSET_M;
-  for (const [index, xM] of [-8.5, -7.3, -6.1].entries()) add(`refreshment-counter-${index}`, "kit:kitchencabinet", xM, refreshmentZ);
+  for (const [index, xM] of [-8.5, -7.3, -6.1].entries()) add(`refreshment-counter-${index}`, "vx-kitchen-counter-cabinet-birch", xM, refreshmentZ);
   add("refreshment-coffee-machine", ASSET.coffee, -10, refreshmentZ);
   add("refreshment-water-cooler", ASSET.water, -11.5, refreshmentZ);
-  add("refreshment-fridge", "kit:kitchenfridge", -13, refreshmentZ);
+  add("refreshment-fridge", "vx-slim-fridge-white", -13, refreshmentZ);
   return placements;
 }
 
@@ -117,42 +117,42 @@ export function campusShallowTeamMeetingPlacements(zone: RoomLayoutZone, seats =
   for (const side of [-1, 1]) {
     const islandX = side * SHALLOW_ISLAND_X_M;
     placements.push(...carpetIsland(`conference-${side}`, islandX, 4, 2));
-    for (const [index, offset] of spreadM(tableCount, SHALLOW_TABLE_LENGTH_M).entries()) add(`conference-${side}-table-${index}`, "table", islandX + offset, 0);
+    for (const [index, offset] of spreadM(tableCount, SHALLOW_TABLE_LENGTH_M).entries()) add(`conference-${side}-table-${index}`, "vx-meeting-table-eight-oak", islandX + offset, 0);
     for (const row of [-1, 1]) for (const [index, offset] of spreadM(chairsPerSide, SHALLOW_CHAIR_SPACING_M).entries()) {
       // Seat forward is local -Z: the far row turns round to face the table.
-      add(`conference-${side}-chair-${row}-${index}`, "kit:chair", islandX + offset, row * SHALLOW_CHAIR_ROW_Z_M, row < 0 ? HALF_TURN_RAD : 0);
+      add(`conference-${side}-chair-${row}-${index}`, "vx-chair-compact-wood-oak", islandX + offset, row * SHALLOW_CHAIR_ROW_Z_M, row < 0 ? HALF_TURN_RAD : 0);
     }
-    add(`conference-${side}-laptop`, "kit:laptop", islandX - 0.5, 0, 0, true);
-    add(`conference-${side}-coffee`, "kit-food-kit-cup-coffee", islandX + 0.5, 0, 0, true);
+    add(`conference-${side}-laptop`, "vx-gadget-laptop-steel", islandX - 0.5, 0, 0, true);
+    add(`conference-${side}-coffee`, "vx-appliance-kettle-white", islandX + 0.5, 0, 0, true);
     add(`library-${side}`, ASSET.shelf, side * (halfWidthM - 1.5), -halfDepthM + WALL_FURNITURE_INSET_M, HALF_TURN_RAD);
-    add(`library-${side}-plant`, "kit:pottedplant", side * (halfWidthM - 3), -halfDepthM + WALL_FURNITURE_INSET_M);
+    add(`library-${side}-plant`, "vx-potted-ficus-white", side * (halfWidthM - 3), -halfDepthM + WALL_FURNITURE_INSET_M);
   }
-  add("presentation-screen", "kit:televisionmodern", 0, -halfDepthM + 0.6);
+  add("presentation-screen", "vx-tv-stand-tv-walnut", 0, -halfDepthM + 0.6);
   add("presentation-podium", "office-townhall-podium", 2.5, -halfDepthM + 1.8);
   const refreshmentZ = halfDepthM - WALL_FURNITURE_INSET_M;
-  for (const [index, xM] of [-8.5, -7.3, -6.1].entries()) add(`refreshment-counter-${index}`, "kit:kitchencabinet", xM, refreshmentZ);
+  for (const [index, xM] of [-8.5, -7.3, -6.1].entries()) add(`refreshment-counter-${index}`, "vx-kitchen-counter-cabinet-birch", xM, refreshmentZ);
   add("refreshment-coffee-machine", ASSET.coffee, -10, refreshmentZ);
   add("refreshment-water-cooler", ASSET.water, -11.5, refreshmentZ);
-  add("refreshment-fridge", "kit:kitchenfridge", -13, refreshmentZ);
+  add("refreshment-fridge", "vx-slim-fridge-white", -13, refreshmentZ);
   add("lounge-sofa", ASSET.sofa, halfWidthM - 3.5, refreshmentZ, HALF_TURN_RAD);
   // Fill the walls the way a Gather meeting room is: whiteboards and plants along the presentation wall, a lamp and
   // plants by the lounge, and a reading corner at each end when the islands leave room. The entrance aisle stays clear.
   const northZ = -halfDepthM + WALL_FURNITURE_INSET_M;
   for (const side of [-1, 1]) {
-    add(`decor-whiteboard-${side}`, "ship-whiteboard", side * 5.5, northZ);
-    add(`decor-plant-north-${side}`, "ship-plant-tall", side * 3.6, northZ);
-    add(`decor-plant-south-${side}`, "ship-plant-tall", side * 4, refreshmentZ);
+    add(`decor-whiteboard-${side}`, "vx-whiteboard-notes-white", side * 5.5, northZ);
+    add(`decor-plant-north-${side}`, "vx-potted-ficus-terracotta", side * 3.6, northZ);
+    add(`decor-plant-south-${side}`, "vx-potted-ficus-terracotta", side * 4, refreshmentZ);
     const cornerX = halfWidthM - SHALLOW_CORNER_INSET_M;
     // A low planter row behind each island separates it from the presentation wall.
-    for (const step of [-1, 0, 1]) add(`decor-planter-${side}-${step}`, "ship-planter-box", side * SHALLOW_ISLAND_X_M + step * 2.4, -3.4);
+    for (const step of [-1, 0, 1]) add(`decor-planter-${side}-${step}`, "vx-planter-long-oak", side * SHALLOW_ISLAND_X_M + step * 2.4, -3.4);
     if (cornerX - 0.6 > SHALLOW_ISLAND_X_M + 4.5) {
-      placements.push({ key: `decor-corner-${side}-rug`, asset: "ship-rug-round", xM: side * cornerX, zM: 0, collision: false });
-      add(`decor-corner-${side}-chair-north`, "ship-lounge-chair", side * cornerX, -1.2, HALF_TURN_RAD);
-      add(`decor-corner-${side}-table`, "ship-coffee-table", side * cornerX, 0, QUARTER_TURN_RAD);
-      add(`decor-corner-${side}-chair-south`, "ship-lounge-chair", side * cornerX, 1.2);
+      placements.push({ key: `decor-corner-${side}-rug`, asset: "vx-rug-round-plum", xM: side * cornerX, zM: 0, collision: false });
+      add(`decor-corner-${side}-chair-north`, "vx-armchair-club-teal", side * cornerX, -1.2, HALF_TURN_RAD);
+      add(`decor-corner-${side}-table`, "vx-coffee-table-square-oak", side * cornerX, 0, QUARTER_TURN_RAD);
+      add(`decor-corner-${side}-chair-south`, "vx-armchair-club-teal", side * cornerX, 1.2);
     }
   }
-  add("decor-lounge-lamp", "ship-floor-lamp", halfWidthM - 1.2, refreshmentZ);
+  add("decor-lounge-lamp", "vx-lamp-floor-oak", halfWidthM - 1.2, refreshmentZ);
   return placements;
 }
 const SHALLOW_CORNER_INSET_M = 1.4;

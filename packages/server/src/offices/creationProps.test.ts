@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool } from "pg";
-import { createCampusOfficeDraft, generateCampusMap, shipAsset, type RoomLayoutProp } from "@gammyverse/shared";
+import { createCampusOfficeDraft, generateCampusMap, type RoomLayoutProp } from "@gammyverse/shared";
 import { saveOfficeProps } from "./repository.js";
 
 const OFFICE_ID = "new-office";
@@ -49,12 +49,12 @@ test("creation saves every furnished campus prop through the office props valida
   );
   assert.equal(saved.props.length, furnished.props.length);
   assert.equal(saved.props.filter(prop => prop.asset === "civic-park-water").length, 2);
-  assert.equal(saved.props.filter(prop => prop.asset === shipAsset("kit:chair") && prop.id.startsWith("shared-townhall-starter-")).length, 160, "one seat per person in rows of twenty");
+  assert.equal(saved.props.filter(prop => prop.asset === "vx-chair-compact-wood-oak" && prop.id.startsWith("shared-townhall-starter-")).length, 160, "one seat per person in rows of twenty");
   assert.equal(saved.props.filter(prop => prop.asset === "office-civic-screen" || prop.asset === "office-townhall-screen").length, 1);
 });
 
 test("a generated campus draft places wall-mounted restroom mirrors above the floor", () => {
-  const mirrors = draft.props.filter((prop) => prop.asset === "kit:bathroommirror");
+  const mirrors = draft.props.filter((prop) => prop.asset === "vx-bathroom-mirror-white");
   assert.ok(mirrors.length > 0);
   assert.ok(mirrors.every((mirror) => (mirror.elevation ?? 0) > 1));
 });
@@ -66,14 +66,14 @@ test("creation persists every generated prop, including elevated restroom mirror
   );
   assert.equal(saved.props.length, draft.props.length);
   assert.equal(saved.configVersion, FIRST_VERSION + 1);
-  const savedMirrors = saved.props.filter((prop) => prop.asset === "kit:bathroommirror");
-  assert.equal(savedMirrors.length, draft.props.filter((prop) => prop.asset === "kit:bathroommirror").length);
+  const savedMirrors = saved.props.filter((prop) => prop.asset === "vx-bathroom-mirror-white");
+  assert.equal(savedMirrors.length, draft.props.filter((prop) => prop.asset === "vx-bathroom-mirror-white").length);
   assert.ok(savedMirrors.every((mirror) => (mirror.elevation ?? 0) > 1));
 });
 
 test("an elevated floor prop without a supporting surface is still rejected", async () => {
   const seam = seamForDraft();
-  const bin = draft.props.find((prop) => prop.asset === "kit:trashcan")!;
+  const bin = draft.props.find((prop) => prop.asset === "vx-street-bin-graphite")!;
   const floating: RoomLayoutProp = { ...bin, id: "floating-bin", elevation: 1.15 };
   await assert.rejects(
     saveOfficeProps(USERNAME, OFFICE_ID, { configVersion: FIRST_VERSION, props: [floating] }, false, seam.dependencies()),

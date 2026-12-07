@@ -12,7 +12,7 @@ const crates = variants("crate", "Crate", "Storage", [{ id: "wood", name: "woode
   } }));
 
 const shelving = variants("shelving", "Shelving unit", "Storage", [{ id: "books", name: "bookshelf", w: 16 }, { id: "wide-books", name: "wide bookshelf", w: 28 }, { id: "boxes", name: "storage cubes", w: 24 }, { id: "plants", name: "plant shelf", w: 16 }], WOODS,
-  (shape, p) => ({ size: [shape.w, 28, 8], collision: true, build: (g) => {
+  (shape, p) => ({ size: [shape.w, 28, 8], collision: true, shelf: true, build: (g) => {
     g.box(0, 0, 0, shape.w, 28, 8, p.main).clear(1, 1, 1, shape.w - 1, 27, 8);
     const rows = [1, 8, 15, 22];
     for (const y of [7, 14, 21]) g.box(1, y, 1, shape.w - 1, y + 1, 8, p.dark);

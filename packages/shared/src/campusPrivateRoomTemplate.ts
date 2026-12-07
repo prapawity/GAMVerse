@@ -1,24 +1,23 @@
 import { wallItem } from "./campusRoomDecor.js";
 import { ROOM_PROP_CATALOG, type RoomLayoutZone } from "./roomLayout.js";
-import { shipAsset } from "./shipSubstitutes.js";
 import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 import { applyTeamTheme } from "./campusTeamThemes.js";
 import { studioFloorAccent, studioShowcase, studioVariant, swapStudioFurniture } from "./campusStudioVariety.js";
 
-const DESK_ASSET = "external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc";
-const KEYBOARD_ASSET = "kit:computerkeyboard";
+const DESK_ASSET = "vx-desk-computer-oak";
+const KEYBOARD_ASSET = "vx-gadget-laptop-graphite";
 const MONITOR_ASSETS = [
   "computerScreen",
-  "external-pixel-modern-office-pixel-modern-office-monitor-arm-54a8d67b",
-  "external-cozy-home-interiors-cozy-home-interiors-computer-monitor-3e762133",
+  "vx-gadget-tablet-graphite",
+  "vx-gadget-laptop-graphite",
 ] as const;
 // A double bed cannot sit beside the entrance aisle of a 6 × 6 m studio, so every studio uses the single bed.
-const BED_ASSET = "kit:bedsingle";
-const PLANT_ASSETS = ["kit:pottedplant", "kit:plantsmall1", "kit:plantsmall2", "kit:plantsmall3"] as const;
-const DECOR_ASSETS = ["kit:books", "kit:radio"] as const;
-const FLOOR_LAMP_ASSET = "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7";
+const BED_ASSET = "vx-bed-single-teal";
+const PLANT_ASSETS = ["vx-potted-ficus-white", "vx-potted-fern-terracotta", "vx-potted-snake-terracotta", "vx-potted-cactus-terracotta"] as const;
+const DECOR_ASSETS = ["vx-decor-books-teal", "vx-gadget-speaker-graphite"] as const;
+const FLOOR_LAMP_ASSET = "vx-lamp-lantern-steel";
 const WALL_PICTURE_ASSET = "office-wall-picture";
-const RUG_ASSET = "external-pixel-modern-office-pixel-modern-office-floor-tile-carpet-01352f6c";
+const RUG_ASSET = "vx-rug-border-navy";
 /** Studios are 6 × 6 m for 1.3–1.5 m people (see PROJECT_DOCS.md, Spaceship theme). */
 export const STUDIO_SIZE_M = 6;
 const STUDIO_BASE_WIDTH_M = STUDIO_SIZE_M;
@@ -66,7 +65,7 @@ function workstation(side: 1 | -1, facing: 1 | -1, assets: Pick3): StarterPlacem
   return [
     // The desk front (+z in its model) and the chair both face into the room, towards each other.
     { key: "desk", asset: DESK_ASSET, xM: deskX, zM: deskZ, rotationRad: facing > 0 ? 0 : HALF_TURN_RAD },
-    { key: "chair", asset: "kit:chairdesk", xM: deskX, zM: deskZ + facing * DESK_TO_CHAIR_M, rotationRad: facing > 0 ? 0 : HALF_TURN_RAD },
+    { key: "chair", asset: "vx-chair-compact-fabric-navy", xM: deskX, zM: deskZ + facing * DESK_TO_CHAIR_M, rotationRad: facing > 0 ? 0 : HALF_TURN_RAD },
   ];
 }
 
@@ -74,8 +73,8 @@ function workstation(side: 1 | -1, facing: 1 | -1, assets: Pick3): StarterPlacem
 function kitchen(side: 1 | -1, direction: 1 | -1): StarterPlacement[] {
   const facing = -side * QUARTER_TURN_RAD;
   return [
-    { key: "fridge", asset: "kit:kitchenfridge", xM: side * (WALL_M - SMALL_UNIT_OFFSET_M), zM: direction > 0 ? 0.55 : -0.55, rotationRad: facing },
-    { key: "counter", asset: "kit:kitchencabinet", xM: side * WALL_UNIT_X_M, zM: direction * 1.6, rotationRad: facing },
+    { key: "fridge", asset: "vx-slim-fridge-white", xM: side * (WALL_M - SMALL_UNIT_OFFSET_M), zM: direction > 0 ? 0.55 : -0.55, rotationRad: facing },
+    { key: "counter", asset: "vx-kitchen-counter-cabinet-birch", xM: side * WALL_UNIT_X_M, zM: direction * 1.6, rotationRad: facing },
   ];
 }
 
@@ -83,7 +82,7 @@ function kitchen(side: 1 | -1, direction: 1 | -1): StarterPlacement[] {
 function utilities(side: 1 | -1, assets: Pick3): StarterPlacement[] {
   return [
     // Against the +z wall, so its open front (+z in the model) turns round to face the room.
-    { key: "storage", asset: "kit:bookcaseopenlow", xM: side * WALL_UNIT_X_M, zM: WALL_UNIT_X_M, rotationRad: HALF_TURN_RAD },
+    { key: "storage", asset: "vx-shelving-books-oak", xM: side * WALL_UNIT_X_M, zM: WALL_UNIT_X_M, rotationRad: HALF_TURN_RAD },
     { key: "plant", asset: assets.plant, xM: side * INNER_UNIT_X_M, zM: 1 },
     { key: "lamp", asset: FLOOR_LAMP_ASSET, xM: side * (INNER_UNIT_X_M + SMALL_UNIT_OFFSET_M), zM: WALL_M - SMALL_UNIT_OFFSET_M },
   ];
@@ -136,15 +135,15 @@ function sideWings(widthM: number): StarterPlacement[] {
     const facing = -side * QUARTER_TURN_RAD;
     const key = (item: string) => `wing-${name}-${item}`;
     for (const [index, zM] of [-2.4, -1.4, -0.4].entries()) {
-      wings.push({ key: key(`storage-${index + 1}`), asset: "kit:bookcaseopenlow", xM: side * wallX, zM, rotationRad: facing });
+      wings.push({ key: key(`storage-${index + 1}`), asset: "vx-shelving-books-oak", xM: side * wallX, zM, rotationRad: facing });
       if (index !== 1) wings.push({ key: key(`decor-${index + 1}`), asset: DECOR_ASSETS[index % DECOR_ASSETS.length]!, xM: side * wallX, zM, supported: true });
     }
     wings.push(
       { key: key("plant-1"), asset: PLANT_ASSETS[0], xM: side * wallX, zM: -3.4 },
       { key: key("plant-2"), asset: PLANT_ASSETS[1], xM: side * (wallX - 1.6), zM: -3.4 },
-      { key: key("cabinet"), asset: "kit:sidetabledrawers", xM: side * wallX, zM: 1.6, rotationRad: facing },
+      { key: key("cabinet"), asset: "vx-dresser-wide-oak", xM: side * wallX, zM: 1.6, rotationRad: facing },
       { key: key("decor-4"), asset: DECOR_ASSETS[1], xM: side * wallX, zM: 1.6, supported: true },
-      { key: key("sidetable"), asset: "kit:lampsquaretable", xM: side * wallX, zM: 3.4 },
+      { key: key("sidetable"), asset: "vx-nightstand-lamp-oak", xM: side * wallX, zM: 3.4 },
       { key: key("plant-3"), asset: PLANT_ASSETS[2], xM: side * (wallX - 1.6), zM: 3.4 },
     );
   }
@@ -190,7 +189,7 @@ export function campusPrivateRoomPlacements(zone: RoomLayoutZone, ordinal?: numb
     // Variety pieces come after the theme so it cannot restyle them: decor on the bookcase and one wall accent.
     const storage = themed.find((item) => item.key === "storage")!;
     // A theme may swap the bookcase for a chest or crate; decor only goes on a piece with a top to stand on.
-    const top = ROOM_PROP_CATALOG.find((item) => item.asset === shipAsset(storage.asset));
+    const top = ROOM_PROP_CATALOG.find((item) => item.asset === storage.asset);
     // A 1 m top holds two pieces side by side; a narrow bookcase holds one, centred.
     if (top?.supportsPlacement && top.width >= 2 * SHELF_DECOR_OFFSET_M * 2)
       themed.push(

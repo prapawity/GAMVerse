@@ -10,11 +10,11 @@ const PLANT_INSET_M = 1.2;
 const ASSET = {
   picture: "office-wall-picture",
   shelf: "office-wall-shelf",
-  plant: "kit:pottedplant",
-  largePlant: "external-cozy-home-interiors-cozy-home-interiors-plant-large-f54433e5",
-  lamp: "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7",
-  bench: "kit:bench",
-  rug: "external-pixel-modern-office-pixel-modern-office-floor-tile-carpet-01352f6c",
+  plant: "vx-potted-ficus-white",
+  largePlant: "vx-potted-monstera-terracotta",
+  lamp: "vx-lamp-floor-steel",
+  bench: "vx-bench-backless-oak",
+  rug: "vx-rug-border-navy",
 } as const;
 
 type Wall = "north" | "south" | "east" | "west";

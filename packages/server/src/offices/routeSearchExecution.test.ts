@@ -5,7 +5,7 @@ import { executeRouteSearch } from "./routeSearchExecution.js";
 import type { RouteSearchRequest, RouteSearchSnapshot } from "./routeSearchProtocol.js";
 import { publicNavigationDeniedZones } from "./meetRoutePlanner.js";
 
-const chairDefinition = ROOM_PROP_CATALOG.find((item) => item.asset === "chair")!;
+const chairDefinition = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-chair-compact-wood-oak")!;
 const zone: RoomLayoutZone = { id: "meeting", kind: "meeting", name: "Meeting", x: 0, z: 0, width: 10, depth: 10, color: "#ffffff" };
 const chair: RoomLayoutProp = { id: "bench", asset: chairDefinition.asset, x: 0, z: 0, width: 3, depth: 1, rotation: 0, collision: false };
 const snapshot: RouteSearchSnapshot = {

@@ -15,7 +15,7 @@ const beds = variants("bed", "Bed", "Bedroom",
     { id: "kids", name: "kids", w: 14, l: 26, head: 12, style: "dotted" as const },
   ],
   FABRICS.slice(0, 6),
-  (shape, p) => ({ size: [shape.w, shape.head, shape.l], collision: true, build: (g) => {
+  (shape, p) => ({ size: [shape.w, shape.head, shape.l], collision: true, seat: 8, build: (g) => {
     const wood = { main: "#8a5a3b", dark: "#6a4028", light: "#a8744d", accent: "", id: "", name: "" };
     g.box(0, 0, 0, shape.w, 5, shape.l, grain(wood)).box(0, 0, 0, shape.w, shape.head, 2, grain(wood)).box(1, shape.head - 2, 0, shape.w - 1, shape.head - 1, 2, wood.light);
     g.box(1, 5, 2, shape.w - 1, 8, shape.l - 1, "#f3efe6");
@@ -25,7 +25,7 @@ const beds = variants("bed", "Bed", "Bedroom",
   } }));
 
 const bunk = variants("bunk-bed", "Bunk bed", "Bedroom", [{ id: "metal", name: "metal", c: "#6b737c" }, { id: "wood", name: "wood", c: "#9b6a40" }], FABRICS.slice(0, 4),
-  (shape, p) => ({ size: [16, 30, 32], collision: true, build: (g) => {
+  (shape, p) => ({ size: [16, 30, 32], collision: true, seat: 8, build: (g) => {
     for (const [x, z] of [[0, 0], [14, 0], [0, 30], [14, 30]] as const) g.box(x, 0, z, x + 2, 30, z + 2, shape.c);
     for (const y of [3, 17]) { g.box(0, y, 0, 16, y + 2, 32, shape.c).box(1, y + 2, 1, 15, y + 4, 31, "#f3efe6").box(1, y + 4, 12, 15, y + 5, 31, fabric(p)).box(2, y + 4, 2, 14, y + 6, 7, "#ffffff"); }
     g.box(0, 22, 0, 16, 23, 2, shape.c).box(0, 22, 30, 16, 23, 32, shape.c);

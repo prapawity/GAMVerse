@@ -123,18 +123,18 @@ test("prop save returns interaction metadata and a new version after persistence
 
 test("unrelated saves tolerate an existing unsupported prop but reject moving it to another unsupported point", async () => {
   const seam = new PersistenceSeam();
-  const monitor = { id: "old-monitor", asset: "computerScreen", x: 0, z: 0, rotation: 0 };
+  const monitor = { id: "old-monitor", asset: "vx-gadget-laptop-graphite", x: 0, z: 0, rotation: 0 };
   seam.props = [monitor];
   const save = (props: unknown[]) => saveOfficeProps(USERNAME, OFFICE_ID,
     { configVersion: seam.propsVersion, props }, false, seam.dependencies());
   const saved = await save([monitor, PROP]);
   assert.equal(saved.props.length, 2);
-  await assert.rejects(save([{ ...monitor, x: 1 }, PROP]), /"Monitor" needs a table or shelf/);
-  const desk = { id: "desk", asset: "desk", x: 0, z: 0, rotation: 0 };
+  await assert.rejects(save([{ ...monitor, x: 1 }, PROP]), /needs a table or shelf/);
+  const desk = { id: "desk", asset: "vx-desk-computer-oak", x: 0, z: 0, rotation: 0 };
   const elevation = ROOM_PROP_CATALOG.find((item) => item.asset === desk.asset)!.height;
   const supported = { ...monitor, elevation };
   await save([desk, supported, PROP]);
-  await assert.rejects(save([supported, PROP]), /"Monitor" would lose its support/);
+  await assert.rejects(save([supported, PROP]), /would lose its support/);
 });
 
 test("stale prop version returns current interaction and does not overwrite it", async () => {

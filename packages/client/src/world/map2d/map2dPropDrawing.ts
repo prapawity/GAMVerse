@@ -1,17 +1,11 @@
-import { pixelSpriteEntry, pixelSpriteForRotation, pixelSpriteImages, prefersPixelSprite } from "../../assets/pixelSprites/pixelSprites";
-import { drawMap2dPixelSprite } from "./map2dPixelSprite";
 import { boxModelBoxes } from "../../assets/boxModels/boxModels";
 import { boxModelGlows, drawBoxModel, glowPulse, quarterTurn } from "./boxModelSprite";
-import { map2dPropAnimationTick } from "./map2dPixelSprite";
-import { propAnimationPhase } from "../../assets/pixelSprites/pixelSpriteAnimation";
+import { map2dPropAnimationTick, propAnimationPhase } from "./map2dPropAnimation";
 import { isFlatGroundProp, smallPropEmphasis } from "./map2dPropLayering";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { MAP2D_DETAIL_PALETTE, map2dPropStyle } from "./map2dStaticDetail";
-import { drawMap2dProjectedModelImage, drawMap2dPropImage } from "./map2dPropImageDrawing";
 import { map2dPropDetailVisible, map2dPropKind, type Map2dPropKind } from "./map2dPropVisual";
-import { hasTopdownPropImage, propPreviewImages } from "./propPreviewImages";
-import { map2dPropModelImages } from "./map2dPropModelImages";
 import { map2dPropUsesCompactLod } from "./map2dPropLod";
 
 const PROP_DEFINITIONS = new Map(ROOM_PROP_CATALOG.map(item => [item.asset, item]));
@@ -349,7 +343,7 @@ function drawInteractionBadge(ctx: CanvasRenderingContext2D, screenX: number, sc
 }
 /** The ground part of a box-model prop (contact shadow, lamp light pool), drawn on the ground layer under people (G3). */
 export function drawMap2dPropGround(ctx: CanvasRenderingContext2D, p: Map2dProjection, prop: RoomLayoutProp): void {
-  const boxes = prefersPixelSprite(prop.asset) ? undefined : boxModelBoxes(prop.asset);
+  const boxes = boxModelBoxes(prop.asset);
   const definition = PROP_DEFINITIONS.get(prop.asset);
   if (!boxes || isFlatGroundProp(definition, prop.elevation) || (definition?.wallMounted && quarterTurn(prop.rotation) % 2 === 1)) return;
   const ground = worldToScreen(p, prop);
@@ -367,7 +361,7 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   const tallLandmark = isTallLandmark(kind, definition?.height ?? 0, prop.asset, definition?.label);
   const detailVisible = map2dPropDetailVisible(widthPx, depthPx);
   // Props with a 3D box model draw that same model, so 2D matches 3D and turns with the prop.
-  const boxes = prefersPixelSprite(prop.asset) ? undefined : boxModelBoxes(prop.asset);
+  const boxes = boxModelBoxes(prop.asset);
   // Art hung on a side wall faces sideways; seen from above it would only show as a dark post, so 2D leaves it out.
   if (boxes && definition?.wallMounted && quarterTurn(prop.rotation) % 2 === 1) return;
   if (boxes) {
@@ -375,21 +369,7 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
     const flat = isFlatGroundProp(definition, prop.elevation);
     const emphasis = flat ? 1 : smallPropEmphasis(definition);
     const glow = boxModelGlows(prop.asset) ? glowPulse(map2dPropAnimationTick(), propAnimationPhase(prop.id)) : 0;
-    drawBoxModel(ctx, prop.asset, boxes, prop.rotation, screen.x, screen.y, p.pxPerM * emphasis, flat, glow, flat ? "all" : "body");
-    if (prop.interaction) drawInteractionBadge(ctx, screen.x, screen.y, widthPx, depthPx);
-    return;
-  }
-  const spriteBase = pixelSpriteEntry(prop.asset);
-  const turned = spriteBase ? pixelSpriteForRotation(spriteBase, prop.rotation, prop.depth / 2) : null;
-  const sprite = turned?.entry;
-  const spriteImage = sprite ? pixelSpriteImages.get(sprite) : null;
-  if (sprite && spriteImage && turned) {
-    if (prefersPixelSprite(prop.asset)) {
-      // Ship sprites fit the footprint across the screen and stand on its front edge, so neighbours and walls stay clear.
-      const sideways = quarterTurn(prop.rotation) % 2 === 1;
-      const acrossM = sideways ? prop.depth : prop.width, deepM = sideways ? prop.width : prop.depth;
-      drawMap2dPixelSprite(ctx, spriteImage, sprite, prop.id, screen.x, screen.y + (deepM / 2) * p.pxPerM, p.pxPerM, acrossM);
-    } else drawMap2dPixelSprite(ctx, spriteImage, sprite, prop.id, screen.x, screen.y + turned.groundOffsetM * p.pxPerM, p.pxPerM);
+    drawBoxModel(ctx, prop.asset, boxes, prop.rotation, screen.x, screen.y, p.pxPerM * emphasis, flat, glow, flat ? "all" : "body", { tick: map2dPropAnimationTick(), phase: propAnimationPhase(prop.id) });
     if (prop.interaction) drawInteractionBadge(ctx, screen.x, screen.y, widthPx, depthPx);
     return;
   }
@@ -399,19 +379,13 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   if (!tallLandmark) ctx.rotate(-prop.rotation);
   ctx.lineWidth = OUTLINE_WIDTH_PX;
   const useCompactLod = map2dPropUsesCompactLod(prop.id, Math.max(widthPx, depthPx));
-  const topdownImage = hasTopdownPropImage(definition) ? propPreviewImages.get(definition) : null;
-  const modelImage = tallLandmark || useCompactLod || topdownImage ? null : map2dPropModelImages.get(definition);
   // Trees and poles are read by their upright silhouette in this oblique map.
   // A footprint-fitted top-down/model thumbnail turns them into flat tiles when
   // zoomed out, so keep their landmark LOD at every zoom level.
   if (tallLandmark)
     drawCompactLandmark(ctx, tallLandmark, widthPx, definition?.height ?? 1.8, p.pxPerM, prop.asset);
   else if (useCompactLod) drawCompactProp(ctx, prop, kind, widthPx, depthPx, definition);
-  else if (!useCompactLod && (topdownImage || modelImage)) {
-    if (modelImage && definition)
-      drawMap2dProjectedModelImage(ctx, modelImage, widthPx, depthPx, definition.height * p.pxPerM);
-    else drawMap2dPropImage(ctx, topdownImage!, widthPx, depthPx);
-  } else if (kind === "fallback") drawFallback(ctx, prop, widthPx, depthPx);
+  else if (kind === "fallback") drawFallback(ctx, prop, widthPx, depthPx);
   else {
     ctx.scale(widthPx, depthPx);
     ctx.lineWidth = OUTLINE_WIDTH_PX / Math.min(widthPx, depthPx);

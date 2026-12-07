@@ -33,7 +33,7 @@ test("actual room ticks use parsed zones and indexed seats, recheck occupancy an
       pendingSitsBySessionId: Map<string, unknown>;
       movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
     };
-    const config = { version: 1, layout: { version: 1, dimensions: { width: 50, depth: 50 }, props: [seatProp("chair")], zones: [], walls: [], doors: [] } };
+    const config = { version: 1, layout: { version: 1, dimensions: { width: 50, depth: 50 }, props: [seatProp("vx-chair-compact-wood-oak")], zones: [], walls: [], doors: [] } };
     internals.applyMapConfig(config, 2);
     const player = new PlayerState(); player.presence = "online"; player.x = 0; player.z = 1.5; player.sittingPropId = "";
     room.state.players.set(SESSION_ID, player);
@@ -46,7 +46,7 @@ test("actual room ticks use parsed zones and indexed seats, recheck occupancy an
     nowMs += 100;
     internals.step(0.02);
     assert.equal(nearest.mock.callCount(), 1);
-    const other = new PlayerState(); other.presence = "online"; other.x = 20; other.z = 20; other.sittingPropId = roomPropSeatReference("chair", 0);
+    const other = new PlayerState(); other.presence = "online"; other.x = 20; other.z = 20; other.sittingPropId = roomPropSeatReference("vx-chair-compact-wood-oak", 0);
     room.state.players.set("second", other);
     nowMs += 3_000;
     internals.step(0.02);
@@ -54,7 +54,7 @@ test("actual room ticks use parsed zones and indexed seats, recheck occupancy an
     room.state.players.delete("second");
     nowMs += 250; internals.step(0.02);
     nowMs += 3_000; internals.step(0.02);
-    assert.equal(player.sittingPropId, roomPropSeatReference("chair", 0));
+    assert.equal(player.sittingPropId, roomPropSeatReference("vx-chair-compact-wood-oak", 0));
     internals.movementInputs.set(SESSION_ID, { x: 1, z: 0, sprint: false, receivedAt: nowMs });
     internals.step(0.02);
     assert.equal(player.sittingPropId, "", "movement stands up from the walkable point");

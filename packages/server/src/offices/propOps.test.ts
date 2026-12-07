@@ -3,7 +3,7 @@ import test from "node:test";
 import type { RoomLayoutProp } from "@gammyverse/shared";
 import { MAX_PROP_OPS, mergePropOps, parsePropOps, samePropContent } from "./propOps.js";
 
-const prop = (id: string, x = 0, extra: Record<string, unknown> = {}) => ({ id, asset: "kit:chair", x, z: 0, rotation: 0, collision: true, width: 1, depth: 1, ...extra }) as unknown as RoomLayoutProp;
+const prop = (id: string, x = 0, extra: Record<string, unknown> = {}) => ({ id, asset: "vx-chair-compact-wood-oak", x, z: 0, rotation: 0, collision: true, width: 1, depth: 1, ...extra }) as unknown as RoomLayoutProp;
 const ids = (list: unknown[]) => list.map((item) => (item as { id: string }).id);
 
 test("two members editing different props both land, with no conflict", () => {
@@ -49,14 +49,14 @@ test("a new id that already exists with different content conflicts instead of o
 });
 
 test("server-owned footprint fields and zero elevation do not count as differences", () => {
-  assert.equal(samePropContent(prop("a", 0, { elevation: 0 }), { id: "a", asset: "kit:chair", x: 0, z: 0, rotation: 0 }), true);
+  assert.equal(samePropContent(prop("a", 0, { elevation: 0 }), { id: "a", asset: "vx-chair-compact-wood-oak", x: 0, z: 0, rotation: 0 }), true);
   assert.equal(samePropContent(prop("a", 0, { elevation: 0.8 }), prop("a")), false);
 });
 
 test("malformed or oversized change lists are rejected", () => {
   assert.throws(() => parsePropOps([]));
   assert.throws(() => parsePropOps("x"));
-  assert.throws(() => parsePropOps([{ op: "upsert", prop: { asset: "kit:chair" } }]));
+  assert.throws(() => parsePropOps([{ op: "upsert", prop: { asset: "vx-chair-compact-wood-oak" } }]));
   assert.throws(() => parsePropOps([{ op: "remove", id: "" }]));
   assert.throws(() => parsePropOps([{ op: "explode", id: "a" }]));
   assert.throws(() => parsePropOps(Array.from({ length: MAX_PROP_OPS + 1 }, () => ({ op: "remove", id: "a" }))));

@@ -29,22 +29,22 @@ export function campusRestroomFixtures(
     for (let index = 0; index < STALL_COUNT_PER_SIDE; index += 1) {
       const zM = -depthM / 2 + 1.2 + index * STALL_SPACING_M;
       placements.push(
-        { key: `toilet-${side}-${index + 1}`, asset: "kit:toilet", xM, zM, rotationRad: sign * Math.PI / 2 },
+        { key: `toilet-${side}-${index + 1}`, asset: "vx-bathroom-toilet-white", xM, zM, rotationRad: sign * Math.PI / 2 },
         { key: `partition-${side}-${index + 1}`, asset: "office-restroom-partition", xM: xM + sign * PARTITION_REAR_OFFSET_M, zM, rotationRad: -sign * Math.PI / 2 },
       );
     }
     const decorZ = depthM / 2 - DOOR_DECOR_INSET_M;
     placements.push(
-      { key: `plant-${side}`, asset: "kit:plantsmall1", xM: sign * (widthM / 2 - DOOR_DECOR_INSET_M), zM: decorZ },
-      { key: `trashcan-${side}`, asset: "kit:trashcan", xM: sign * (widthM / 2 - 1.5), zM: decorZ },
+      { key: `plant-${side}`, asset: "vx-potted-fern-terracotta", xM: sign * (widthM / 2 - DOOR_DECOR_INSET_M), zM: decorZ },
+      { key: `trashcan-${side}`, asset: "vx-street-bin-graphite", xM: sign * (widthM / 2 - 1.5), zM: decorZ },
     );
   }
   for (let index = 0; index < SINK_COUNT; index += 1) {
     const xM = (index - (SINK_COUNT - 1) / 2) * SINK_SPACING_M;
     const zM = -depthM / 2 + VANITY_WALL_INSET_M;
     placements.push(
-      { key: `sink-${index + 1}`, asset: "kit:bathroomsink", xM, zM, rotationRad: Math.PI },
-      { key: `mirror-${index + 1}`, asset: "kit:bathroommirror", xM, zM: zM - 0.2, rotationRad: Math.PI, elevationM: MIRROR_ELEVATION_M },
+      { key: `sink-${index + 1}`, asset: "vx-bathroom-basin-white", xM, zM, rotationRad: Math.PI },
+      { key: `mirror-${index + 1}`, asset: "vx-bathroom-mirror-white", xM, zM: zM - 0.2, rotationRad: Math.PI, elevationM: MIRROR_ELEVATION_M, collision: false },
     );
   }
   return placements.map((placement) => ({

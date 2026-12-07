@@ -8,7 +8,7 @@ export { campusRestroomFixtures } from "./campusRestroomFixtures.js";
 
 export type StarterPlacement = { key: string; asset: string; xM: number; zM: number; rotationRad?: number; supported?: boolean; collision?: boolean; elevationM?: number };
 const ASSETS = {
-  chair: "kit:chair", plant: "kit:pottedplant", table: "table",
+  chair: "vx-chair-compact-wood-oak", plant: "vx-potted-ficus-white", table: "vx-meeting-table-eight-oak",
 } as const;
 const HALF_TURN_RAD = Math.PI;
 const ROOM_EDGE_INSET_M = 3;

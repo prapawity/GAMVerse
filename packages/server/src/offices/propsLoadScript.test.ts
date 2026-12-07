@@ -9,7 +9,7 @@ const scriptUrl = new URL("../../../../scripts/props-load-test/propsEditorsCore.
 
 // A non-blocking floor prop: the script piles copies at random spots to exercise concurrent saves, which the
 // placement rules (no overlapping blockers) would otherwise refuse.
-const floor = ROOM_PROP_CATALOG.find((item) => item.asset.startsWith("kit:") && !item.asset.includes("mirror") && item.placementClass === "floor" && !item.wallMounted && !item.vehicleId && !item.collision)!;
+const floor = ROOM_PROP_CATALOG.find((item) => item.asset.startsWith("vx-rug-") && item.placementClass === "floor" && !item.wallMounted && !item.vehicleId && !item.collision)!;
 const seed = { id: "template", asset: floor.asset, x: 5, z: 5, rotation: 0, collision: floor.collision === true, width: floor.width, depth: floor.depth } as unknown as RoomLayoutProp;
 
 class Seam {

@@ -7,7 +7,7 @@ const plank = (a: string, b: string) => (x: number, _y: number, z: number) => ((
 const leg = (g: import("./voxelGrid.js").VoxelGrid, x: number, z: number, h: number, c: string, s = 2) => g.box(x, 0, z, x + s, h, z + s, c);
 
 export const SAMPLE_VOXEL_PROPS: VoxelPropDef[] = [
-  { asset: "vx-bed-single-checked", label: "Single bed, checked blanket", group: "Bedroom", size: [16, 14, 32], collision: true, build: (g) => {
+  { asset: "vx-bed-single-checked", label: "Single bed, checked blanket", group: "Bedroom", size: [16, 14, 32], collision: true, seat: 8, build: (g) => {
     g.box(0, 0, 0, 16, 5, 32, wood("#8a5a3b", "#7a4c30")).box(0, 0, 0, 16, 14, 2, wood("#8a5a3b", "#7a4c30")).box(1, 12, 0, 15, 13, 2, "#a8744d");
     g.box(1, 5, 2, 15, 8, 31, "#f3efe6").box(2, 8, 3, 14, 10, 9, "#ffffff");
     g.box(0, 7, 12, 16, 9, 32, (x, _y, z) => (((x >> 1) + (z >> 1)) % 2 ? "#3f74c9" : "#4a83d8")).box(0, 8, 12, 16, 9, 14, "#d9e6ff");
@@ -45,7 +45,7 @@ export const SAMPLE_VOXEL_PROPS: VoxelPropDef[] = [
     g.box(3, 8, 5, 7, 12, 7, "#f2c14e").box(25, 8, 5, 29, 12, 7, "#ef7b6b");
     for (const [x, z] of [[1, 1], [29, 1], [1, 11], [29, 11]] as const) leg(g, x, z, 1, "#3b2a26");
   } },
-  { asset: "vx-bookshelf-mixed", label: "Bookshelf, mixed books", group: "Storage", size: [16, 28, 7], collision: true, build: (g) => {
+  { asset: "vx-bookshelf-mixed", label: "Bookshelf, mixed books", group: "Storage", size: [16, 28, 7], collision: true, shelf: true, build: (g) => {
     const books = ["#d94f4f", "#3f74c9", "#f2c14e", "#4aa36c", "#9a76d1", "#ef7b6b", "#2fa596"];
     g.box(0, 0, 0, 16, 28, 7, "#8a5a3b").clear(1, 1, 1, 15, 27, 7);
     for (const y of [7, 14, 21]) g.box(1, y, 1, 15, y + 1, 7, "#9b6a40");

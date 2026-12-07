@@ -10,19 +10,19 @@ const row = (asset: string, xs: readonly number[], dz: number, rotation = 0): Pr
 
 export const PROP_SETS: readonly PropSet[] = [
   { id: "meeting-6", label: "Meeting table, 6 chairs", items: [
-    { asset: "ship-conference-table", dx: 0, dz: 0 },
-    ...row("ship-meeting-chair", [-1, 0, 1], -1.5, HALF_TURN), ...row("ship-meeting-chair", [-1, 0, 1], 1.5),
+    { asset: "vx-meeting-table-eight-oak", dx: 0, dz: 0 },
+    ...row("vx-chair-compact-fabric-navy", [-1, 0, 1], -1.5, HALF_TURN), ...row("vx-chair-compact-fabric-navy", [-1, 0, 1], 1.5),
   ] },
   { id: "desk", label: "Desk, chair, monitor", items: [
-    { asset: "ship-holo-desk", dx: 0, dz: 0 }, { asset: "ship-ergonomic-chair", dx: 0, dz: 1 },
-    { asset: "ship-pc-monitor", dx: 0, dz: -0.15, onSurface: true }, { asset: "ship-desk-plant", dx: 0.55, dz: 0.1, onSurface: true },
+    { asset: "vx-desk-writing-oak", dx: 0, dz: 0 }, { asset: "vx-office-chair-task-navy", dx: 0, dz: 1 },
+    { asset: "vx-gadget-laptop-graphite", dx: -0.3, dz: 0, onSurface: true }, { asset: "vx-decor-plant-mini-teal", dx: 0.35, dz: 0, onSurface: true },
   ] },
   { id: "lounge", label: "Lounge corner", items: [
-    { asset: "ship-coffee-table", dx: 0, dz: 0 }, { asset: "ship-lounge-sofa", dx: 0, dz: 1 },
-    { asset: "ship-lounge-chair", dx: -1.5, dz: 0, rotation: -QUARTER }, { asset: "ship-lounge-chair", dx: 1.5, dz: 0, rotation: QUARTER },
-    { asset: "ship-plant-tall", dx: -1.5, dz: 1 }, { asset: "ship-floor-lamp", dx: 1.5, dz: 1 },
+    { asset: "vx-coffee-table-rect-oak", dx: 0, dz: 0 }, { asset: "vx-sofa-two-teal", dx: 0, dz: 1 },
+    { asset: "vx-armchair-club-teal", dx: -1.5, dz: 0, rotation: -QUARTER }, { asset: "vx-armchair-club-teal", dx: 1.5, dz: 0, rotation: QUARTER },
+    { asset: "vx-potted-ficus-terracotta", dx: -1.5, dz: 1 }, { asset: "vx-lamp-floor-oak", dx: 1.5, dz: 1 },
   ] },
-  { id: "seating-rows", label: "Seating, 4 rows of 6 (facing north)", items: [0, 1, 2, 3].flatMap((r) => row("ship-auditorium-seat", [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5], r)) },
+  { id: "seating-rows", label: "Seating, 4 rows of 6 (facing north)", items: [0, 1, 2, 3].flatMap((r) => row("vx-chair-compact-fabric-plum", [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5], r)) },
 ];
 
 /** A set's items turned by `quarter` quarter turns about its anchor, the same way prop rotation turns (x' = x cos + z sin). */

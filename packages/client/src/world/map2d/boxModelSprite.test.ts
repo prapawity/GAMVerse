@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Box } from "../../assets/boxModels/shipBoxModels";
+import type { Box } from "../../assets/boxModels/boxModelTypes";
 import { groundFootprint, paintOrder, projectBoxFaces, quarterTurn, turnBoxes } from "./boxModelSprite";
 
 const seat: Box = [0, 0.4, 0, 0.5, 0.1, 0.5, "#ff0000"];
@@ -47,8 +47,8 @@ test("line work scales with the 32 px art grid and outlines take each part's own
 
 test("cyan light strips pulse: models with cyan parts glow on a slow per-prop cycle", async () => {
   const { boxModelGlows, glowPulse } = await import("./boxModelSprite");
-  assert.equal(boxModelGlows("ship-helm-console"), true, "a console with cyan screens glows");
-  assert.equal(boxModelGlows("ship-plant-small"), false);
+  assert.equal(boxModelGlows("vx-scifi-console-cyan"), true, "a console with cyan screens glows");
+  assert.equal(boxModelGlows("vx-crate-big-oak"), false);
   assert.ok(glowPulse(0, 0) === 0.5 && glowPulse(3, 0) > 0.99, "peaks a quarter of the 12-frame loop in");
 });
 
@@ -68,8 +68,8 @@ test("a seated person gets the seat's low front parts drawn over them, not its t
 test("lamps throw a light pool: models with a warm shade colour count as lamps", async () => {
   const { hasLampLight } = await import("./boxModelSprite");
   const { boxModelBoxes } = await import("../../assets/boxModels/boxModels");
-  assert.equal(hasLampLight(boxModelBoxes("ship-floor-lamp")!), true);
-  assert.equal(hasLampLight(boxModelBoxes("ship-dining-table")!), false);
+  assert.equal(hasLampLight(boxModelBoxes("vx-lamp-floor-oak")!), true);
+  assert.equal(hasLampLight(boxModelBoxes("vx-dining-table-four-oak")!), false);
 });
 
 test("G3: the ground part holds the contact shadow and the body part never does", async () => {
@@ -79,7 +79,7 @@ test("G3: the ground part holds the contact shadow and the body part never does"
     const colors: string[] = [];
     let fill = "";
     const ctx = { set fillStyle(v: string) { fill = v; }, get fillStyle() { return fill; }, save() {}, restore() {}, fillRect() { colors.push(fill); } } as unknown as CanvasRenderingContext2D;
-    drawBoxModel(ctx, "ship-cargo-crate", boxModelBoxes("ship-cargo-crate")!, 0, 100, 100, 64, false, 0, part);
+    drawBoxModel(ctx, "vx-crate-big-oak", boxModelBoxes("vx-crate-big-oak")!, 0, 100, 100, 64, false, 0, part);
     return colors;
   };
   const isShadow = (color: string) => color.startsWith("rgba(28, 20, 48");

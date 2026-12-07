@@ -67,16 +67,16 @@ export const CAMPUS_LAYOUT = {
 /** Shared prop placements keep visible models and server-side blockers aligned. */
 export function campusPropPlacements(room: CampusRoom): CampusPropPlacement[] {
   if (room.kind === "private-office") return [
-    { asset: "desk", height: 0.74, x: 0, y: 0, z: -0.55, collisionWidth: 1.414, collisionDepth: 0.755, collision: true },
-    { asset: "chairDesk", height: 0.72, x: 0, y: 0, z: 0.45, collisionWidth: 0.397, collisionDepth: 0.372, collision: true },
-    { asset: "computerScreen", height: 0.5, x: 0, y: 0.74, z: -0.55, collisionWidth: 0.667, collisionDepth: 0.177, collision: false },
+    { asset: "vx-desk-computer-oak", height: 0.74, x: 0, y: 0, z: -0.55, collisionWidth: 1.414, collisionDepth: 0.755, collision: true },
+    { asset: "vx-chair-compact-fabric-navy", height: 0.72, x: 0, y: 0, z: 0.45, collisionWidth: 0.397, collisionDepth: 0.372, collision: true },
+    { asset: "vx-gadget-tablet-graphite", height: 0.5, x: 0, y: 0.74, z: -0.55, collisionWidth: 0.667, collisionDepth: 0.177, collision: false },
   ];
   if (room.kind === "daily-meeting") return [
-    { asset: "table", height: 1.05, x: 0, y: 0, z: 0, collisionWidth: 2.704, collisionDepth: 1.438, collision: true },
-    ...Array.from({ length: 7 }, (_, index) => ({ asset: "chair", height: 0.8, x: -3.2 + index * 1.07, y: 0, z: -1.45, collisionWidth: 0.34, collisionDepth: 0.34, collision: true })),
-    ...Array.from({ length: 6 }, (_, index) => ({ asset: "chair", height: 0.8, x: -2.675 + index * 1.07, y: 0, z: 1.45, collisionWidth: 0.34, collisionDepth: 0.34, collision: true })),
-    { asset: "chair", height: 0.8, x: -3.4, y: 0, z: 0, collisionWidth: 0.34, collisionDepth: 0.34, collision: true },
-    { asset: "chair", height: 0.8, x: 3.4, y: 0, z: 0, collisionWidth: 0.34, collisionDepth: 0.34, collision: true },
+    { asset: "vx-meeting-table-eight-oak", height: 1.05, x: 0, y: 0, z: 0, collisionWidth: 2.704, collisionDepth: 1.438, collision: true },
+    ...Array.from({ length: 7 }, (_, index) => ({ asset: "vx-chair-compact-wood-oak", height: 0.8, x: -3.2 + index * 1.07, y: 0, z: -1.45, collisionWidth: 0.34, collisionDepth: 0.34, collision: true })),
+    ...Array.from({ length: 6 }, (_, index) => ({ asset: "vx-chair-compact-wood-oak", height: 0.8, x: -2.675 + index * 1.07, y: 0, z: 1.45, collisionWidth: 0.34, collisionDepth: 0.34, collision: true })),
+    { asset: "vx-chair-compact-wood-oak", height: 0.8, x: -3.4, y: 0, z: 0, collisionWidth: 0.34, collisionDepth: 0.34, collision: true },
+    { asset: "vx-chair-compact-wood-oak", height: 0.8, x: 3.4, y: 0, z: 0, collisionWidth: 0.34, collisionDepth: 0.34, collision: true },
   ];
   if (room.kind === "cafeteria") return Array.from({ length: 20 }, (_, index) => {
     const row = Math.floor(index / 5);
@@ -84,9 +84,9 @@ export function campusPropPlacements(room: CampusRoom): CampusPropPlacement[] {
     const x = -6 + column * 2.9;
     const z = -4.2 + row * 2.7;
     return [
-      { asset: "table", height: 0.9, x, y: 0, z, collisionWidth: 2.318, collisionDepth: 1.232, collision: true },
-      { asset: "chair", height: 0.78, x: x - 0.9, y: 0, z, collisionWidth: 0.332, collisionDepth: 0.332, collision: true },
-      { asset: "chair", height: 0.78, x: x + 0.9, y: 0, z, collisionWidth: 0.332, collisionDepth: 0.332, collision: true },
+      { asset: "vx-meeting-table-eight-oak", height: 0.9, x, y: 0, z, collisionWidth: 2.318, collisionDepth: 1.232, collision: true },
+      { asset: "vx-chair-compact-wood-oak", height: 0.78, x: x - 0.9, y: 0, z, collisionWidth: 0.332, collisionDepth: 0.332, collision: true },
+      { asset: "vx-chair-compact-wood-oak", height: 0.78, x: x + 0.9, y: 0, z, collisionWidth: 0.332, collisionDepth: 0.332, collision: true },
     ];
   }).flat();
   if (room.kind === "restroom") return [

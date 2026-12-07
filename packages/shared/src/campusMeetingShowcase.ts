@@ -1,5 +1,4 @@
 import { ROOM_PROP_CATALOG, type RoomLayoutZone } from "./roomLayout.js";
-import { shipAsset } from "./shipSubstitutes.js";
 import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 
 /**
@@ -14,15 +13,15 @@ const WALL_INSET_M = 0.25;
 const SCAN_STEP_M = 0.5;
 
 type Item = { asset: string; placementClass?: string; width: number; depth: number; collision?: boolean };
-const shipItems = (ROOM_PROP_CATALOG as readonly Item[]).filter((item) => item.asset.startsWith("ship-"));
+const shipItems = (ROOM_PROP_CATALOG as readonly Item[]).filter((item) => item.asset.startsWith("vx-"));
 /** Standing pieces bigger than a studio accent but no more than 2 × 2 m. */
 export const MEETING_SHOWCASE_POOL: readonly string[] = shipItems
-  .filter((item) => ["floor", "seat", "surface"].includes(item.placementClass ?? "") && item.width <= 2 && item.depth <= 2 && item.width * item.depth > 1)
+  .filter((item) => !/^vx-(tree|planter|flower-bed|bench|street|fountain|picnic|umbrella|statue|game-hoop|building)-/.test(item.asset) && ["floor", "seat", "surface"].includes(item.placementClass ?? "") && item.width <= 2 && item.depth <= 2 && item.width * item.depth > 1)
   .map((item) => item.asset);
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
 function rectOf(asset: string, xM: number, zM: number, rotationRad = 0, pad = 0): Rect | null {
-  const item = ROOM_PROP_CATALOG.find((entry) => entry.asset === shipAsset(asset));
+  const item = ROOM_PROP_CATALOG.find((entry) => entry.asset === asset);
   if (!item) return null;
   const turned = Math.abs(Math.sin(rotationRad)) > 0.5;
   const hx = (turned ? item.depth : item.width) / 2 + pad, hz = (turned ? item.width : item.depth) / 2 + pad;

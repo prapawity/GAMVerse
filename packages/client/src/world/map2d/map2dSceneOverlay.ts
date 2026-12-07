@@ -12,7 +12,6 @@ import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type R
 import { drawMap2dProp } from "./map2dPropDrawing";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { map2dWallDrawItems, map2dWallLayoutIndex, type Map2dActorPoint } from "./map2dWallDrawing";
-import { map2dPropModelImages } from "./map2dPropModelImages";
 import { pruneMap2dPropLod } from "./map2dPropLod";
 import { map2dDoorProgress, pruneMap2dDoorAnimations } from "./map2dDoorAnimation";
 import { withMap2dPropWallClip } from "./map2dPropWallClip";
@@ -48,7 +47,6 @@ export function drawMap2dSceneOverlay(
   distanceFocus?: { x: number; z: number },
   zoneVisibility: Map2dZoneVisibility = { editing: false, editProps: false },
 ): boolean {
-  map2dPropModelImages.beginFrame();
   const currentPropIds = new Set(props.map(prop => prop.id));
   pruneMap2dPropLod(currentPropIds);
   const items: DrawItem[] = [];

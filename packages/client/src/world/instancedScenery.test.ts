@@ -66,5 +66,5 @@ test("instancing eligibility still excludes interactive furniture and vehicles",
   for (const excluded of [{ geometry: {} }, { interaction: "sit" }, { vehicleId: "car" }, { supportsPlacement: true }]) {
     assert.equal(isInstancedScenery({ ...catalog, ...excluded }), false);
   }
-  assert.equal(isInstancedScenery({ asset: "desk", label: "Desk" }), false);
+  assert.equal(isInstancedScenery({ asset: "vx-desk-computer-oak", label: "Desk" }), false);
 });

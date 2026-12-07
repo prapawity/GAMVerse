@@ -1,11 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { SHIP_PROPS, VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
-import { shipPropBoxes, type Box } from "./shipBoxModels";
-import shipPalettes from "./shipPalettes.generated.json";
-import { atlasSpriteUvs, type SpriteView } from "./spriteProjection";
-import { pixelSpriteEntry, type PixelSpriteEntry } from "../pixelSprites/pixelSprites";
-import { legacyBoxModels } from "./legacyBoxModels";
+import { VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
+import type { Box } from "./boxModelTypes";
 
 // Hand-authored voxel-art models: each prop is a few flat-coloured boxes at real size (metres), like Crossy Road
 // furniture. Carving voxels from generated views turned seats, beds and vehicles into striped staircases and loose
@@ -17,70 +13,9 @@ type BoxModel = { assets: readonly string[]; boxes: readonly Box[] };
 const VEHICLE_CART_SCALE = 2.4 / 4.4;
 const VEHICLE_HAULER_SCALE = 2.7 / 4.8;
 
-const WOOD = "#e8d3a8", WHITE = "#f2f2f0", DARK = "#2b2f36", STEEL = "#5b6068", CYAN = "#6fe3ff", GLASS = "#5aa8e0";
-
-const officeChair = (fabric: string, fabricDark: string): Box[] => [
-  [0, 0, 0, 0.5, 0.05, 0.08, DARK], [0, 0, 0, 0.08, 0.05, 0.5, DARK],
-  [0, 0.06, 0, 0.06, 0.34, 0.06, STEEL],
-  [0, 0.4, -0.02, 0.5, 0.08, 0.46, fabric],
-  [0, 0.48, 0.2, 0.48, 0.46, 0.08, fabric], [0, 0.5, 0.245, 0.44, 0.4, 0.02, fabricDark],
-  [-0.25, 0.48, 0, 0.05, 0.04, 0.3, DARK], [0.25, 0.48, 0, 0.05, 0.04, 0.3, DARK],
-  [-0.25, 0.4, 0, 0.04, 0.08, 0.04, DARK], [0.25, 0.4, 0, 0.04, 0.08, 0.04, DARK],
-];
+const WHITE = "#f2f2f0", CYAN = "#6fe3ff", GLASS = "#5aa8e0";
 
 const BOX_MODELS: Record<string, BoxModel> = {
-  "desk-l-shaped": {
-    assets: ["external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc"],
-    boxes: [
-      [0, 0.72, -0.35, 1.6, 0.04, 0.7, WOOD], [-0.5, 0.72, 0.35, 0.6, 0.04, 0.7, WOOD],
-      [-0.77, 0, -0.67, 0.05, 0.72, 0.05, WHITE], [0.77, 0, -0.67, 0.05, 0.72, 0.05, WHITE], [0.77, 0, -0.03, 0.05, 0.72, 0.05, WHITE],
-      [-0.77, 0, 0.67, 0.05, 0.72, 0.05, WHITE], [-0.23, 0, 0.67, 0.05, 0.72, 0.05, WHITE],
-      [0, 0.76, -0.55, 0.08, 0.16, 0.06, DARK], [0, 0.88, -0.56, 0.72, 0.42, 0.04, DARK], [0, 0.91, -0.535, 0.66, 0.36, 0.01, "#3b6fb5"],
-      [0, 0.76, -0.2, 0.46, 0.02, 0.15, "#3a3f47"], [0.32, 0.76, -0.18, 0.06, 0.02, 0.09, "#3a3f47"],
-      [0.6, 0.76, -0.3, 0.08, 0.1, 0.08, "#e05a47"],
-    ],
-  },
-  "chair-office-orange": { assets: ["kit:chairdesk"], boxes: officeChair("#f0902f", "#c96f1d") },
-  "desk-chair-cozy": { assets: ["external-cozy-home-interiors-cozy-home-interiors-desk-chair-03b83468"], boxes: officeChair("#9aa3ad", "#7a838d") },
-  "chair-wood": {
-    assets: ["kit:chair"],
-    boxes: [
-      [-0.19, 0, -0.21, 0.05, 0.45, 0.05, "#a8692e"], [0.19, 0, -0.21, 0.05, 0.45, 0.05, "#a8692e"],
-      [-0.19, 0, 0.21, 0.05, 0.45, 0.05, "#a8692e"], [0.19, 0, 0.21, 0.05, 0.45, 0.05, "#a8692e"],
-      [0, 0.45, 0, 0.46, 0.05, 0.5, "#c98a3f"], [0, 0.5, -0.01, 0.4, 0.04, 0.42, "#e07a3a"],
-      [-0.19, 0.5, 0.22, 0.05, 0.45, 0.05, "#a8692e"], [0.19, 0.5, 0.22, 0.05, 0.45, 0.05, "#a8692e"],
-      [0, 0.62, 0.22, 0.36, 0.05, 0.03, "#c98a3f"], [0, 0.76, 0.22, 0.36, 0.05, 0.03, "#c98a3f"], [0, 0.89, 0.22, 0.44, 0.06, 0.05, "#a8692e"],
-    ],
-  },
-  "bed-single": {
-    assets: ["kit:bedsingle", "external-cozy-home-interiors-cozy-home-interiors-single-bed-7cf46abc"],
-    boxes: [
-      [0, 0.1, 0, 1.0, 0.2, 2.0, "#d9b37a"],
-      [-0.46, 0, -0.96, 0.08, 0.1, 0.08, "#b8894f"], [0.46, 0, -0.96, 0.08, 0.1, 0.08, "#b8894f"], [-0.46, 0, 0.96, 0.08, 0.1, 0.08, "#b8894f"], [0.46, 0, 0.96, 0.08, 0.1, 0.08, "#b8894f"],
-      [0, 0.3, 0.02, 0.92, 0.14, 1.9, "#f4f1ea"],
-      [0, 0.1, -0.97, 1.0, 0.5, 0.06, "#c99a5e"], [0, 0.1, 0.97, 1.0, 0.3, 0.06, "#c99a5e"],
-      [0, 0.44, -0.72, 0.7, 0.1, 0.32, "#ffffff"],
-      [0, 0.44, 0.33, 0.94, 0.05, 1.2, "#4a7fd0"], [0, 0.44, -0.22, 0.94, 0.07, 0.12, "#7aa3e6"],
-    ],
-  },
-  "sofa-three": {
-    assets: ["external-cozy-home-interiors-cozy-home-interiors-sofa-three-seat-8d2d33f9", "kit:loungesofa"],
-    boxes: [
-      [0, 0.06, 0, 2.1, 0.32, 0.9, "#3f9e94"],
-      [-0.64, 0.38, -0.08, 0.6, 0.12, 0.62, "#4fb3a8"], [0, 0.38, -0.08, 0.6, 0.12, 0.62, "#4fb3a8"], [0.64, 0.38, -0.08, 0.6, 0.12, 0.62, "#4fb3a8"],
-      [0, 0.38, 0.33, 1.78, 0.44, 0.24, "#3f9e94"],
-      [-0.64, 0.46, 0.18, 0.58, 0.34, 0.1, "#4fb3a8"], [0, 0.46, 0.18, 0.58, 0.34, 0.1, "#4fb3a8"], [0.64, 0.46, 0.18, 0.58, 0.34, 0.1, "#4fb3a8"],
-      [-0.97, 0.06, 0, 0.16, 0.56, 0.9, "#38897f"], [0.97, 0.06, 0, 0.16, 0.56, 0.9, "#38897f"],
-      [-0.95, 0, -0.38, 0.08, 0.06, 0.08, DARK], [0.95, 0, -0.38, 0.08, 0.06, 0.08, DARK], [-0.95, 0, 0.38, 0.08, 0.06, 0.08, DARK], [0.95, 0, 0.38, 0.08, 0.06, 0.08, DARK],
-    ],
-  },
-  "table-meeting": {
-    assets: ["table", "quaternius-sushi-table"],
-    boxes: [
-      [0, 0.71, 0, 1.8, 0.04, 0.9, WOOD], [0, 0.68, 0, 1.7, 0.03, 0.8, "#d6bd8c"],
-      [-0.82, 0, -0.38, 0.06, 0.68, 0.06, WHITE], [0.82, 0, -0.38, 0.06, 0.68, 0.06, WHITE], [-0.82, 0, 0.38, 0.06, 0.68, 0.06, WHITE], [0.82, 0, 0.38, 0.06, 0.68, 0.06, WHITE],
-    ],
-  },
   "hover-cart": {
     assets: ["car-sedan", "car-hatchback-sports", "car-taxi", "car-kart-oopi", "vehicle-speedster", "vehicle-racer"],
     boxes: [
@@ -111,39 +46,11 @@ const scaleBoxes = (boxes: readonly Box[], k: number): Box[] => boxes.map(([x, y
 BOX_MODELS["hover-cart"]!.boxes = scaleBoxes(BOX_MODELS["hover-cart"]!.boxes, VEHICLE_CART_SCALE);
 BOX_MODELS["hover-hauler"]!.boxes = scaleBoxes(BOX_MODELS["hover-hauler"]!.boxes, VEHICLE_HAULER_SCALE);
 
-// The ship prop set builds its boxes from kind, size and colours; its model id is the asset id.
-// Its colours come from Codex's pixel sprite (shipPalettes.generated.json), so 3D matches the 2D art. Light colours
-// (lamp shades, cyan screens) stay as catalogued, because lamp pools and screen glow are keyed to them.
-const SHIP_PALETTES = shipPalettes as unknown as Record<string, [string, string, string]>;
-/** Ship kinds whose front is -z (seats); their sprite is projected from that side. */
-const SEAT_KINDS = new Set(["chair", "armchair", "sofa", "stool", "bench", "bleacher"]);
-const SHIP_SEATS = new Set(SHIP_PROPS.filter((prop) => SEAT_KINDS.has(prop.kind)).map((prop) => prop.asset));
-/** The front-view sprite a ship model wears (Codex's art), if it has one. */
-/** The drawn views, in rotation order: four when Codex drew every side, else the one front view. */
-const spriteViews = (entry: PixelSpriteEntry) => entry.rotations?.length === 4 ? entry.rotations : [entry];
-/**
- * Kinds with one flat front (cabinets, shelves, machines, signs) wear the sprite well. Seats, beds and plants are many
- * small boxes; the projected art breaks into scraps across them, so they keep the plain sprite colours instead.
- */
-const SPRITE_FACE_KINDS = new Set(["cabinet", "wardrobe", "shelf", "appliance", "locker", "console", "kiosk", "screen", "rack", "sign", "frame", "tank", "crate", "podium"]);
-const SHIP_SPRITE_FACED = new Set(SHIP_PROPS.filter((prop) => SPRITE_FACE_KINDS.has(prop.kind)).map((prop) => prop.asset));
-const modelSprite = (id: string) => SHIP_SPRITE_FACED.has(id) ? pixelSpriteEntry(id) : undefined;
-/** Whether a box model wears its pixel sprite in 3D. */
-export const boxModelWearsSprite = (id: string): boolean => Boolean(modelSprite(id));
-const LIGHT_COLOURS = new Set(["#fff2c4", "#fff3c4", "#6fe3ff", "#5fe3ff"]);
-const shipColours = (asset: string, catalog: readonly [string, string, string]): [string, string, string] => {
-  const sprite = SHIP_PALETTES[asset];
-  return sprite ? [0, 1, 2].map((i) => LIGHT_COLOURS.has(catalog[i]!.toLowerCase()) ? catalog[i]! : sprite[i]!) as [string, string, string] : [...catalog];
-};
 // GAMVerse's own voxel props (shared/src/voxelProps): merged boxes, built the first time a model is drawn.
 for (const def of VOXEL_PROPS) {
   let boxes: Box[] | undefined;
   BOX_MODELS[def.asset] = { assets: [def.asset], get boxes() { return (boxes ??= voxelPropBoxes(def)); } };
 }
-for (const prop of SHIP_PROPS) BOX_MODELS[prop.asset] = { assets: [prop.asset], boxes: shipPropBoxes({ ...prop, colors: shipColours(prop.asset, prop.colors) }) };
-// Older assets that room templates still place, unless a hand-authored model above already covers them.
-const HAND_AUTHORED = new Set(Object.values(BOX_MODELS).flatMap((model) => model.assets));
-for (const [asset, boxes] of legacyBoxModels()) if (!HAND_AUTHORED.has(asset)) BOX_MODELS[`legacy:${asset}`] = { assets: [asset], boxes };
 const MODEL_OF_ASSET = new Map(Object.entries(BOX_MODELS).flatMap(([id, model]) => model.assets.map((asset) => [asset, id] as const)));
 const geometries = new Map<string, THREE.BufferGeometry>();
 let material: THREE.MeshStandardMaterial | null = null;
@@ -199,12 +106,6 @@ function pixelGrainTexture(): THREE.DataTexture {
   return grain;
 }
 
-/** Replaces the grain UVs with the sprite views projected onto the faces they show (seats turn half round first). */
-function projectSpriteUvs(geometry: THREE.BufferGeometry, views: readonly SpriteView[], frontIsNegZ: boolean) {
-  const uv = atlasSpriteUvs(geometry.getAttribute("position").array, geometry.getAttribute("normal").array, views, frontIsNegZ ? 2 : 0);
-  geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-}
-
 /** Shared merged geometry of a box model (cached; never dispose it). */
 export function boxModelGeometry(id: string): THREE.BufferGeometry {
   let geometry = geometries.get(id);
@@ -223,8 +124,6 @@ export function boxModelGeometry(id: string): THREE.BufferGeometry {
   });
   geometry = mergeGeometries(parts)!;
   parts.forEach((part) => part.dispose());
-  const sprite = modelSprite(id);
-  if (sprite) projectSpriteUvs(geometry, spriteViews(sprite), SHIP_SEATS.has(id));
   geometries.set(id, geometry);
   return geometry;
 }
@@ -241,9 +140,11 @@ const VOXEL_ANIM_VERTEX = /* glsl */ `
     voxelPhase = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61;
   #endif
   if (anim > 0.5 && anim < 1.5) {
-    float bend = 0.035 * transformed.y;
-    transformed.x += sin(uVoxelTime * 1.7 + voxelPhase + transformed.y * 3.0) * bend;
-    transformed.z += cos(uVoxelTime * 1.3 + voxelPhase) * bend * 0.7;
+    // One slow, gentle lean for the whole canopy: no per-height phase, so blocks never shear apart.
+    float bend = 0.012 * transformed.y * transformed.y / (1.0 + transformed.y);
+    float gust = sin(uVoxelTime * 0.9 + voxelPhase) * 0.7 + sin(uVoxelTime * 2.3 + voxelPhase * 1.7) * 0.3;
+    transformed.x += gust * bend;
+    transformed.z += gust * bend * 0.4;
   }
   if (anim > 2.5 && anim < 3.5) {
     float rise = fract(uVoxelTime * 0.35 + voxelPhase + transformed.x * 3.1 + transformed.z * 2.3);
@@ -268,47 +169,14 @@ function animateVoxels(shader: THREE.WebGLProgramParametersWithUniforms) {
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${VOXEL_ANIM_FRAGMENT}`);
 }
 
-/** The vertex-coloured material box models share; ship models with a sprite get their own (never dispose them). */
-export function boxModelMaterial(id?: string): THREE.MeshStandardMaterial {
-  const sprite = id ? modelSprite(id) : undefined;
-  if (sprite && typeof document !== "undefined") {
-    let own = spriteMaterials.get(sprite.file);
-    if (!own) { own = spriteMaterial(spriteViews(sprite)); spriteMaterials.set(sprite.file, own); }
-    return own;
-  }
+/** The vertex-coloured material every box model shares (never dispose it). */
+export function boxModelMaterial(_id?: string): THREE.MeshStandardMaterial {
   if (!material) {
     material = new THREE.MeshStandardMaterial({ vertexColors: true, map: pixelGrainTexture(), roughness: 0.8, flatShading: true });
     material.onBeforeCompile = animateVoxels;
     material.customProgramCacheKey = () => "box-model-voxel-anim";
   }
   return material;
-}
-
-const spriteMaterials = new Map<string, THREE.MeshStandardMaterial>();
-/** Codex's views side by side in one canvas texture, matching atlasSpriteUvs; the box colour shows where it is clear. */
-function spriteMaterial(views: ReadonlyArray<SpriteView & { file: string }>): THREE.MeshStandardMaterial {
-  const cellW = Math.max(...views.map((v) => v.widthPx)), cellH = Math.max(...views.map((v) => v.heightPx));
-  const canvas = document.createElement("canvas");
-  canvas.width = cellW * views.length;
-  canvas.height = cellH;
-  const texture = new THREE.CanvasTexture(canvas);
-  views.forEach((view, k) => {
-    const image = new Image();
-    image.onload = () => { canvas.getContext("2d")!.drawImage(image, k * cellW, cellH - view.heightPx); texture.needsUpdate = true; };
-    image.src = view.file;
-  });
-  texture.magFilter = texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
-  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const own = new THREE.MeshStandardMaterial({ vertexColors: true, map: texture, roughness: 0.85, flatShading: true });
-  own.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <map_fragment>", "vec4 spriteTexel = texture2D( map, vMapUv );")
-      .replace("#include <color_fragment>", "diffuseColor.rgb *= mix( vec3( vColor ), spriteTexel.rgb, step( 0.5, spriteTexel.a ) * step( 0.0, vMapUv.x ) );");
-  };
-  own.customProgramCacheKey = () => "box-model-sprite";
-  return own;
 }
 
 /** One mesh at real size standing on y = 0; geometry and material are shared, so callers must not dispose them. */

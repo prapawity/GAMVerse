@@ -20,7 +20,7 @@ const MEETING_STAGE_Z_M = -6;
 /** Theatre seating with a clear central aisle and a transverse entrance aisle. */
 function audience(rowsM: readonly number[], columnsPerBank: number, centerAisleHalfWidthM: number, columnStepM: number): StarterPlacement[] {
   return rowsM.flatMap((zM, row) => [-1, 1].flatMap(side => Array.from({ length: columnsPerBank }, (_, column) => ({
-    key: `audience-${row}-${side}-${column}`, asset: "kit:chair", xM: side * (centerAisleHalfWidthM + column * columnStepM), zM,
+    key: `audience-${row}-${side}-${column}`, asset: "vx-chair-compact-wood-oak", xM: side * (centerAisleHalfWidthM + column * columnStepM), zM,
   }))));
 }
 
@@ -30,9 +30,9 @@ export function campusCivicMeetingPlacements(): StarterPlacement[] {
     { key: "presentation-stage", asset: "office-townhall-stage", xM: 0, zM: MEETING_STAGE_Z_M },
     { key: "presentation-screen", asset: "office-civic-screen", xM: 0, zM: -6.8 },
     { key: "presentation-podium", asset: "office-townhall-podium", xM: 4.5, zM: -6.4 },
-    ...[-1, 1].map(side => ({ key: `presentation-plant-${side}`, asset: "kit:pottedplant", xM: side * 8.5, zM: -6.4 })),
-    { key: "refreshment-coffee", asset: "kit:kitchencoffeemachine", xM: -8.5, zM: 6.5 },
-    { key: "refreshment-bin", asset: "kit:trashcan", xM: 8.5, zM: 6.5 },
+    ...[-1, 1].map(side => ({ key: `presentation-plant-${side}`, asset: "vx-potted-ficus-white", xM: side * 8.5, zM: -6.4 })),
+    { key: "refreshment-coffee", asset: "vx-kitchen-counter-coffee-birch", xM: -8.5, zM: 6.5 },
+    { key: "refreshment-bin", asset: "vx-street-bin-graphite", xM: 8.5, zM: 6.5 },
   ];
 }
 
@@ -50,10 +50,10 @@ export function campusTownhallPlacements(zone: RoomLayoutZone, seats = TOWNHALL_
     { key: "presentation-screen", asset: "office-townhall-screen", xM: 0, zM: northM + 0.6 },
     { key: "presentation-podium", asset: "office-townhall-podium", xM: 0, zM: northM + 4.2 },
     ...[-1, 1].flatMap(side => [
-      { key: `presentation-plant-${side}`, asset: "kit:pottedplant", xM: side * (sideM - 1), zM: northM + 1.5 },
-      { key: `welcome-desk-${side}`, asset: "kit:desk", xM: side * (sideM - 2.5), zM: southM - 3 },
-      { key: `welcome-chair-${side}`, asset: "kit:chairdesk", xM: side * (sideM - 2.5), zM: southM - 1.8 },
-      { key: `entry-plant-${side}`, asset: "kit:pottedplant", xM: side * (sideM - 1), zM: southM - 1 },
+      { key: `presentation-plant-${side}`, asset: "vx-potted-ficus-white", xM: side * (sideM - 1), zM: northM + 1.5 },
+      { key: `welcome-desk-${side}`, asset: "vx-desk-writing-oak", xM: side * (sideM - 2.5), zM: southM - 3 },
+      { key: `welcome-chair-${side}`, asset: "vx-chair-compact-fabric-navy", xM: side * (sideM - 2.5), zM: southM - 1.8 },
+      { key: `entry-plant-${side}`, asset: "vx-potted-ficus-white", xM: side * (sideM - 1), zM: southM - 1 },
     ]),
   ];
 }
@@ -64,31 +64,31 @@ export function campusLobbyPlacements(zone: RoomLayoutZone): StarterPlacement[] 
   const northM = -zone.depth / 2 + 0.8;
   return [
     ...[-1.5, 1.5].flatMap((zM, index) => [
-      { key: `reception-desk-${index}`, asset: "kit:desk", xM: deskX_M, zM, rotationRad: QUARTER_TURN_RAD },
-      { key: `reception-chair-${index}`, asset: "kit:chairdesk", xM: deskX_M - 1.2, zM, rotationRad: -QUARTER_TURN_RAD },
-      { key: `reception-laptop-${index}`, asset: "kit:laptop", xM: deskX_M, zM, rotationRad: QUARTER_TURN_RAD, supported: true },
+      { key: `reception-desk-${index}`, asset: "vx-desk-computer-oak", xM: deskX_M, zM, rotationRad: QUARTER_TURN_RAD },
+      { key: `reception-chair-${index}`, asset: "vx-chair-compact-fabric-navy", xM: deskX_M - 1.2, zM, rotationRad: -QUARTER_TURN_RAD },
+      { key: `reception-laptop-${index}`, asset: "vx-gadget-laptop-steel", xM: deskX_M, zM, rotationRad: QUARTER_TURN_RAD, supported: true },
     ]),
     ...[-1, 1].flatMap(side => [
-      { key: `waiting-sofa-back-${side}`, asset: "kit:loungesofa", xM: 2, zM: side * 5.2, rotationRad: side < 0 ? HALF_TURN_RAD : 0 },
-      { key: `waiting-sofa-front-${side}`, asset: "kit:loungesofa", xM: 2, zM: side * 2.4, rotationRad: side < 0 ? 0 : HALF_TURN_RAD },
-      { key: `waiting-table-${side}`, asset: "kit:tablecoffee", xM: 2, zM: side * 3.8 },
-      { key: `waiting-lamp-${side}`, asset: "external-pixel-modern-office-pixel-modern-office-floor-lamp-34798ca7", xM: zone.width / 2 - 1, zM: side * 3.8 },
+      { key: `waiting-sofa-back-${side}`, asset: "vx-sofa-two-teal", xM: 2, zM: side * 5.2, rotationRad: side < 0 ? HALF_TURN_RAD : 0 },
+      { key: `waiting-sofa-front-${side}`, asset: "vx-sofa-two-teal", xM: 2, zM: side * 2.4, rotationRad: side < 0 ? 0 : HALF_TURN_RAD },
+      { key: `waiting-table-${side}`, asset: "vx-coffee-table-rect-oak", xM: 2, zM: side * 3.8 },
+      { key: `waiting-lamp-${side}`, asset: "vx-lamp-floor-steel", xM: zone.width / 2 - 1, zM: side * 3.8 },
     ]),
-    { key: "reception-library", asset: "external-pixel-modern-office-pixel-modern-office-bookshelf-binders-33ed7a74", xM: -2.5, zM: northM },
+    { key: "reception-library", asset: "vx-shelving-books-oak", xM: -2.5, zM: northM },
     // The 1.5 m coffee unit stands a little further in, so it does not cross the north wall.
-    { key: "reception-coffee", asset: "kit:kitchencoffeemachine", xM: -1, zM: northM + 0.25 },
-    { key: "reception-bin", asset: "kit:trashcan", xM: 0, zM: northM },
+    { key: "reception-coffee", asset: "vx-kitchen-counter-coffee-birch", xM: -1, zM: northM + 0.25 },
+    { key: "reception-bin", asset: "vx-street-bin-graphite", xM: 0, zM: northM },
     { key: "reception-wayfinding", asset: "office-wayfinding-sign", xM: zone.width / 2 - 1, zM: -1.5 },
     // Ship lobby dressing: rugs under the reception and waiting groups, an info kiosk opposite the sign by the east door,
     // a ship model and banners on the west wall, and a display case and water by the south wall (the north sofa's back must stay reachable).
-    { key: "dress-rug-reception", asset: "ship-rug-long", xM: deskX_M, zM: 0, rotationRad: QUARTER_TURN_RAD, collision: false },
+    { key: "dress-rug-reception", asset: "vx-rug-stripes-teal", xM: deskX_M, zM: 0, rotationRad: QUARTER_TURN_RAD, collision: false },
     ...[-1, 1].flatMap(side => [
-      { key: `dress-rug-waiting-${side}`, asset: "ship-rug-long", xM: 2, zM: side * 3.8, collision: false },
-      { key: `dress-banner-${side}`, asset: "ship-banner", xM: -zone.width / 2 + 0.7, zM: side * 3.2 },
+      { key: `dress-rug-waiting-${side}`, asset: "vx-rug-stripes-teal", xM: 2, zM: side * 3.8, collision: false },
+      { key: `dress-banner-${side}`, asset: "vx-street-sign-mint", xM: -zone.width / 2 + 0.7, zM: side * 3.2 },
     ]),
-    { key: "dress-info-kiosk", asset: "ship-info-kiosk", xM: zone.width / 2 - 1, zM: 1.5 },
-    { key: "dress-ship-model", asset: "ship-ship-model", xM: -zone.width / 2 + 0.8, zM: 0 },
-    { key: "dress-water", asset: "ship-water-dispenser", xM: -3, zM: zone.depth / 2 - 0.8 },
-    { key: "dress-display-south", asset: "ship-display-case", xM: -1.5, zM: zone.depth / 2 - 0.8 },
+    { key: "dress-info-kiosk", asset: "vx-screen-kiosk-steel", xM: zone.width / 2 - 1, zM: 1.5 },
+    { key: "dress-ship-model", asset: "vx-statue-orb-bronze", xM: -zone.width / 2 + 0.8, zM: 0 },
+    { key: "dress-water", asset: "vx-fridge-mini-white", xM: -3, zM: zone.depth / 2 - 0.8 },
+    { key: "dress-display-south", asset: "vx-bar-shelf-walnut", xM: -1.5, zM: zone.depth / 2 - 0.8 },
   ];
 }

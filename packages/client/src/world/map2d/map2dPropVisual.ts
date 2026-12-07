@@ -1,6 +1,15 @@
 export type Map2dPropKind = "table" | "chair" | "sofa" | "bench" | "monitor" | "storage" | "bookcase" | "bed" | "rug" | "lamp" | "appliance" | "toilet" | "sink" | "bathtub" | "bin" | "rock" | "television" | "plant" | "tree" | "fallback";
 export const MAP2D_PROP_DETAIL_MIN_SIZE_PX = 12;
 const PROP_KIND_PATTERNS: readonly [RegExp, Map2dPropKind][] = [
+  [/^vx-gadget-laptop-/, "monitor"],
+  [/^vx-desk-computer-/, "table"],
+  [/^vx-chair-/, "chair"],
+  [/^vx-sofa-two-/, "sofa"],
+  [/^vx-bench-/, "bench"],
+  [/^vx-shelving-books-/, "bookcase"],
+  [/^vx-shelving-boxes-/, "storage"],
+  [/^vx-potted-/, "plant"],
+  [/^vx-tree-(?!bush-)/, "tree"],
   [/^(?:kit:)?computerscreen$/, "monitor"],
   [/^(?:kit:)?(?:bed(?:single|double|bunk)?|mattress)$/, "bed"],
   [/^(?:kit:)?(?:desk|table(?:coffee(?:glass)?(?:square)?|glass|round|cross(?:cloth)?)?|sidetable(?:drawers)?)$|^quaternius-sushi-table$/, "table"],

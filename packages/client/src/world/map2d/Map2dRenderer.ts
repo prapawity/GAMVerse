@@ -1,7 +1,5 @@
 import { spaceStarTile } from "../spaceBackdrop";
-import { propAnimationTick } from "../../assets/pixelSprites/pixelSpriteAnimation";
-import { layoutHasAnimatedSprites, setMap2dPropAnimationTick } from "./map2dPixelSprite";
-import { pixelSpriteImages } from "../../assets/pixelSprites/pixelSprites";
+import { layoutHasAnimatedProps, propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
 import type { Map2dPresentation } from "./map2dPresentation";
 import { drawMap2dRoomLabels } from "./map2dRoomLabels";
 import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
@@ -34,8 +32,6 @@ import {
 import type { DomeEntry } from "../proximityGroupShape";
 import { drawMap2dProximityDomes } from "./map2dProximityDome";
 import { drawMap2dSceneOverlay } from "./map2dSceneOverlay";
-import { map2dPropModelImages } from "./map2dPropModelImages";
-import { propPreviewImages } from "./propPreviewImages";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
 import { petSpriteAnimationRedrawDue } from "./petSpriteGeometry";
 import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, map2dPropVisualBox, type Map2dPropMove } from "./map2dPropEditing";
@@ -339,7 +335,7 @@ export class Map2dRenderer {
     const sceneChanged = this.changes.update(
       state,
       p,
-      map2dPropModelImages.revision + propPreviewImages.revision + pixelSpriteImages.revision,
+      0,
       this.portraits.revision + this.petSprites.revision,
     );
     let animatingSprite = false;
@@ -352,7 +348,7 @@ export class Map2dRenderer {
     }
     const spriteAnimationDue = petSpriteAnimationRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs);
     const propTick = state.reduceMotion ? 0 : propAnimationTick(state.nowMs);
-    const propAnimationDue = propTick !== this.lastPropAnimationTick && layoutHasAnimatedSprites(state.layout);
+    const propAnimationDue = propTick !== this.lastPropAnimationTick && layoutHasAnimatedProps(state.layout);
     if (propAnimationDue) { this.lastPropAnimationTick = propTick; setMap2dPropAnimationTick(propTick); }
     // Keep redrawing while floor tiles are still being built, so a still map sharpens within a few frames.
     const tilesPending = this.detailTilesPending;

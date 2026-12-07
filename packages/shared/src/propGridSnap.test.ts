@@ -7,7 +7,7 @@ test("the editor grid is half a metre, so small furniture takes real-size cells"
   assert.equal(ROOM_PROP_BLOCK_SIZE_M, 0.5);
   assert.deepEqual(roomPropBlockFootprint(0.38, 0.38), { width: 0.5, depth: 0.5 });
   assert.deepEqual(roomPropBlockFootprint(1.2, 0.6), { width: 1.5, depth: 1 });
-  const chair = ROOM_PROP_CATALOG.find(item => item.asset === "kit:chair")!;
+  const chair = ROOM_PROP_CATALOG.find(item => item.asset === "vx-chair-compact-wood-oak")!;
   assert.deepEqual([chair.width, chair.depth], [0.5, 0.5]);
 });
 

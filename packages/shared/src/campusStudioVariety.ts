@@ -1,4 +1,3 @@
-import { shipAsset } from "./shipSubstitutes.js";
 import { ROOM_PROP_CATALOG, type RoomLayoutZone } from "./roomLayout.js";
 import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 
@@ -11,9 +10,9 @@ import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 export const STUDIO_LAYOUT_CHOICES = 3;
 export const STUDIO_MIRROR_CHOICES = 2;
 /** Small things on the bookcase top: Quarters pieces with drawn art in 2D and 3D. */
-export const STUDIO_SHELF_DECOR = ["kit:books", "kit:radio", "ship-photo-frame", "ship-night-light"] as const;
+export const STUDIO_SHELF_DECOR = ["vx-decor-books-teal", "vx-decor-clock-teal", "vx-decor-photo-teal", "vx-lamp-table-white"] as const;
 /** One accent standing against a free stretch of side wall. */
-export const STUDIO_FLOOR_ACCENTS = ["ship-blanket-chest", "ship-toy-box", "ship-shoe-rack", "ship-dream-lamp", "ship-plant-small"] as const;
+export const STUDIO_FLOOR_ACCENTS = ["vx-lamp-lantern-white", "vx-rack-umbrella-oak", "vx-nightstand-plain-oak", "vx-music-guitar-walnut", "vx-scifi-beacon-cyan"] as const;
 /** Two different decor pieces, left and right on the bookcase top: every ordered pair. */
 const SHELF_PAIRS: readonly (readonly [string, string])[] = STUDIO_SHELF_DECOR.flatMap((left) => STUDIO_SHELF_DECOR.filter((right) => right !== left).map((right) => [left, right] as const));
 /** Which side wall the accent tries first. */
@@ -23,11 +22,11 @@ export const STUDIO_ACCENT_SIDES = [-1, 1] as const;
  * is the template's own piece. A pick that does not fit its slot (see `swapStudioFurniture`) keeps the template piece.
  */
 export const STUDIO_FURNITURE_POOLS = {
-  bed: ["kit:bedsingle", "ship-single-bed", "ship-bed-pod", "ship-loft-bed", "ship-kids-bed", "ship-bunk-bed"],
-  desk: ["external-pixel-modern-office-pixel-modern-office-desk-l-shaped-e63b68bc", "ship-desk-compact", "ship-study-desk", "ship-gaming-desk", "ship-suite-desk", "ship-holo-desk", "kit:desk"],
-  chair: ["kit:chairdesk", "ship-student-chair", "ship-dining-chair", "ship-conference-chair", "ship-chiavari-chair"],
-  fridge: ["kit:kitchenfridge", "ship-display-fridge", "ship-sample-fridge"],
-  storage: ["kit:bookcaseopenlow", "ship-bookshelf", "ship-toy-shelf", "ship-book-ladder-shelf"],
+  bed: ["vx-bed-single-teal", "vx-bed-single-navy", "vx-bed-single-plum", "vx-bunk-bed-metal-navy", "vx-bed-kids-teal", "vx-bunk-bed-metal-teal"],
+  desk: ["vx-desk-computer-oak", "vx-desk-writing-birch", "vx-desk-writing-oak", "vx-desk-computer-walnut", "vx-desk-writing-walnut", "vx-desk-computer-birch"],
+  chair: ["vx-chair-compact-fabric-navy", "vx-chair-compact-fabric-plum", "vx-chair-compact-wood-oak", "vx-chair-compact-fabric-teal", "vx-chair-compact-wood-walnut"],
+  fridge: ["vx-slim-fridge-white", "vx-fridge-glass-steel", "vx-fridge-tall-steel"],
+  storage: ["vx-shelving-books-oak", "vx-shelving-books-birch", "vx-shelving-plants-oak", "vx-shelving-books-walnut"],
 } as const;
 export type StudioFurnitureSlot = keyof typeof STUDIO_FURNITURE_POOLS;
 const FURNITURE_SLOTS = Object.keys(STUDIO_FURNITURE_POOLS) as StudioFurnitureSlot[];
@@ -73,7 +72,7 @@ const ACCENT_STEP_M = 0.25;
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
 function footprint(asset: string, xM: number, zM: number, rotationRad = 0): Rect | null {
-  const definition = ROOM_PROP_CATALOG.find((item) => item.asset === shipAsset(asset));
+  const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
   if (!definition) return null;
   const turned = Math.abs(Math.sin(rotationRad)) > 0.5;
   const halfX = (turned ? definition.depth : definition.width) / 2, halfZ = (turned ? definition.width : definition.depth) / 2;
@@ -86,7 +85,7 @@ const overlaps = (a: Rect, b: Rect) => a.minX < b.maxX + CLEARANCE_M && b.minX <
  * Rugs and wall art do not block it; standing furniture and the chair's approach do. Null when no stretch is free.
  */
 export function studioFloorAccent(placements: readonly StarterPlacement[], zone: Pick<RoomLayoutZone, "width" | "depth">, asset: string, firstSide: -1 | 1 = -1): StarterPlacement | null {
-  const definition = ROOM_PROP_CATALOG.find((item) => item.asset === shipAsset(asset));
+  const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
   if (!definition) return null;
   const blockers = placements
     .filter((item) => item.collision !== false && item.elevationM === undefined && !item.supported)
@@ -110,7 +109,7 @@ export function studioFloorAccent(placements: readonly StarterPlacement[], zone:
 
 /** Template pieces stand edge to edge (the desk chair touches its desk), so a swap only refuses a real overlap. */
 const touches = (a: Rect, b: Rect) => a.minX < b.maxX - 1e-6 && b.minX < a.maxX - 1e-6 && a.minZ < b.maxZ - 1e-6 && b.minZ < a.maxZ - 1e-6;
-const classOf = (asset: string) => ROOM_PROP_CATALOG.find((item) => item.asset === shipAsset(asset))?.placementClass;
+const classOf = (asset: string) => ROOM_PROP_CATALOG.find((item) => item.asset === asset)?.placementClass;
 
 /**
  * Puts each chosen piece in its template slot. The new piece keeps to the same wall corner (its centre moves so its
@@ -154,8 +153,10 @@ export function swapStudioFurniture(placements: readonly StarterPlacement[], fur
  * A studio takes the item at (office offset + its ordinal) in each pool, so one office shows a run of different items and
  * other offices, with other offsets, show the rest.
  */
-const shipItems = (ROOM_PROP_CATALOG as readonly { asset: string; placementClass?: string; width: number; depth: number }[]).filter((item) => item.asset.startsWith("ship-"));
-export const STUDIO_SHOWCASE_FLOOR_POOL: readonly string[] = shipItems.filter((item) => item.placementClass === "floor" && item.width <= 1 && item.depth <= 1).map((item) => item.asset);
+const shipItems = (ROOM_PROP_CATALOG as readonly { asset: string; placementClass?: string; width: number; depth: number }[]).filter((item) => item.asset.startsWith("vx-"));
+/** Slim decorative pieces that stand against a wall without crowding the studio. */
+const STUDIO_ACCENT_FAMILY = /^vx-(potted|lamp-(floor|lantern)|statue|rack|crate|music-(guitar|amp)|scifi-(crystal|beacon|drone)|floor-lamp|nightstand|filing-cabinet|street-(bin|vending|mailbox)|screen-(arcade|kiosk)|fridge-mini|planter-square|tree-potted)-/;
+export const STUDIO_SHOWCASE_FLOOR_POOL: readonly string[] = shipItems.filter((item) => STUDIO_ACCENT_FAMILY.test(item.asset) && item.width <= 1 && item.depth <= 0.75).map((item) => item.asset);
 export const STUDIO_SHOWCASE_SHELF_POOL: readonly string[] = shipItems.filter((item) => item.placementClass === "small" && item.width <= 0.5 && item.depth <= 0.5).map((item) => item.asset);
 export function studioShowcase(ordinal: number, officeOffset: number): { floor: string; shelf: string } {
   const at = (pool: readonly string[]) => pool[(((Math.floor(officeOffset) + Math.floor(ordinal)) % pool.length) + pool.length) % pool.length]!;

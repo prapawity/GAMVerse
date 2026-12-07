@@ -54,7 +54,7 @@ const BENCH_LIGHT_OFFSET_M = 3;
 const BENCH_BIN_OFFSET_M = -2;
 const GEOMETRY_TOLERANCE_M = 0.001;
 const PARK_TREE_ASSETS = ROOM_PROP_CATALOG
-  .filter(item => (item.asset.startsWith("nature-kenney-nature-kit-tree-") || item.asset.startsWith("kit-mini-forest-tree"))
+  .filter(item => (item.asset.startsWith("vx-tree-"))
     && item.width <= 2 && item.depth <= 2 && item.height >= 1)
   .map(item => item.asset);
 const PARK_ROCK_ASSETS = ROOM_PROP_CATALOG
@@ -128,7 +128,7 @@ export function appendCampusCivicParkProps(layout: RoomLayout, compact: boolean,
       add(`west-public-park-tree-${index}`, asset, px(x), pz(z), (index % 4) * QUARTER_TURN_RAD, TREE_CLEARANCE_M);
     }
     for (const [index, [x, z]] of ([[-164, -16], [-164, 16], [-156, -14], [-156, 14], [-148, -14], [-148, 14]] as const).entries()) {
-      add(`west-public-park-bench-${index}`, "kit:benchcushionlow", px(x), pz(z), index % 2 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD, TREE_CLEARANCE_M);
+      add(`west-public-park-bench-${index}`, "vx-bench-slat-oak", px(x), pz(z), index % 2 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD, TREE_CLEARANCE_M);
     }
     for (const [index, [x, z]] of ([[-160, -6], [-160, 6], [-140, -6], [-140, 6], [-130, -6], [-130, 6]] as const).entries()) {
       const asset = PARK_ROCK_ASSETS[(index * 5 + 2) % PARK_ROCK_ASSETS.length]!;
@@ -137,13 +137,13 @@ export function appendCampusCivicParkProps(layout: RoomLayout, compact: boolean,
     // Finishing touches: flower beds around the pond and at the corners, lamps and bins along the path loop, and a second
     // row of mixed trees in the east half of the lawn.
     for (const [index, [x, z]] of ([[-158, -11], [-142, -11], [-158, 11], [-142, 11], [-166, -24], [-98, -24], [-166, 24], [-98, 24], [-132, -16], [-132, 16]] as const).entries()) {
-      add(`west-public-park-flowerbed-${index}`, "external-city-park-and-playground-33682", px(x), pz(z), 0, 0.3);
+      add(`west-public-park-flowerbed-${index}`, "vx-fountain-round-stone", px(x), pz(z), 0, 0.3);
     }
     for (const [index, [x, z]] of ([[-168, -26], [-96, -26], [-168, 26], [-96, 26], [-132, -26], [-132, 26], [-168, 0], [-96, 0]] as const).entries()) {
-      add(`west-public-park-light-${index}`, "kenney-city-kit-roads-light-square", px(x), pz(z), 0, 0.3);
+      add(`west-public-park-light-${index}`, "vx-street-light-square-steel", px(x), pz(z), 0, 0.3);
     }
     for (const [index, [x, z]] of ([[-150, -22], [-114, -22], [-150, 22], [-114, 22]] as const).entries()) {
-      add(`west-public-park-bin-${index}`, "kit:trashcan", px(x), pz(z), HALF_TURN_RAD, 0.3);
+      add(`west-public-park-bin-${index}`, "vx-street-bin-graphite", px(x), pz(z), HALF_TURN_RAD, 0.3);
     }
     let eastTreeIndex = 0;
     for (const x of [-122, -112, -102] as const) for (const z of [-22, -12, 12, 22] as const) {
@@ -159,19 +159,19 @@ export function appendCampusCivicParkProps(layout: RoomLayout, compact: boolean,
 
   const gardenSpots = compact ? COMPACT_GARDEN_CENTERS_M : GENERIC_GARDEN_CENTERS_M;
   for (const [index, [x, z]] of gardenSpots.entries()) {
-    add(`tree-${index}`, "external-city-park-and-playground-33684", x, z, 0, TREE_CLEARANCE_M);
-    add(`flowerbed-${index}`, "external-city-park-and-playground-33682", x, z + Math.sign(-z) * FLOWERBED_OFFSET_M, 0, TREE_CLEARANCE_M);
+    add(`tree-${index}`, "vx-tree-round-lime", x, z, 0, TREE_CLEARANCE_M);
+    add(`flowerbed-${index}`, "vx-fountain-round-stone", x, z + Math.sign(-z) * FLOWERBED_OFFSET_M, 0, TREE_CLEARANCE_M);
   }
   const canopyX_M = compact ? COMPACT_CANOPY_X_M : GENERIC_CANOPY_X_M;
   const canopyZ_M = compact ? COMPACT_CANOPY_Z_M : GENERIC_CANOPY_Z_M;
   for (const [index, x] of canopyX_M.entries()) for (const side of [-1, 1]) {
-    add(`canopy-${side}-${index}`, "external-city-park-and-playground-33684", x, side * canopyZ_M, 0, TREE_CLEARANCE_M);
+    add(`canopy-${side}-${index}`, "vx-tree-round-lime", x, side * canopyZ_M, 0, TREE_CLEARANCE_M);
   }
   const benches = compact ? COMPACT_BENCH_CENTERS_M : GENERIC_BENCH_CENTERS_M;
   for (const [index, [x, z]] of benches.entries()) {
-    add(`bench-${index}`, "kit:benchcushionlow", x, z, index % 2 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD, TREE_CLEARANCE_M);
-    add(`light-${index}`, "kenney-city-kit-roads-light-square", x, z + BENCH_LIGHT_OFFSET_M, 0, TREE_CLEARANCE_M);
-    add(`bin-${index}`, "kit:trashcan", x, z + BENCH_BIN_OFFSET_M, HALF_TURN_RAD, TREE_CLEARANCE_M);
+    add(`bench-${index}`, "vx-bench-slat-oak", x, z, index % 2 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD, TREE_CLEARANCE_M);
+    add(`light-${index}`, "vx-street-light-square-steel", x, z + BENCH_LIGHT_OFFSET_M, 0, TREE_CLEARANCE_M);
+    add(`bin-${index}`, "vx-street-bin-graphite", x, z + BENCH_BIN_OFFSET_M, HALF_TURN_RAD, TREE_CLEARANCE_M);
   }
 
   // Turn the broad left and right lawns into planted groves around the water,
@@ -208,14 +208,14 @@ export function appendCampusCivicParkProps(layout: RoomLayout, compact: boolean,
     ? [[-92, -4], [-58, 4], [-20, -4], [20, 4], [58, -4], [92, 4]] as const
     : [[-96, 4], [-48, -4], [0, 4], [48, -4], [96, 4]] as const;
   for (const [index, [x, z]] of extraBenchSpots.entries()) {
-    add(`garden-bench-${index}`, "kit:benchcushionlow", x, z, index % 2 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD, TREE_CLEARANCE_M);
+    add(`garden-bench-${index}`, "vx-bench-slat-oak", x, z, index % 2 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD, TREE_CLEARANCE_M);
   }
   // Seating along the western lawn: try several rows per column and keep the first few that fit, since narrow maps lose some spots to roads and rooms.
   let westBenchesPlaced = 0;
   for (let x = -136; x <= -52 && westBenchesPlaced < WEST_BENCH_TARGET; x += 14) for (const z of WEST_BENCH_ROWS_Z_M) {
     if (westBenchesPlaced >= WEST_BENCH_TARGET) break;
     const rotation = Math.sign(z) > 0 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD;
-    if (add(`west-garden-bench-${westBenchesPlaced}`, "kit:benchcushionlow", x, z, rotation, TREE_CLEARANCE_M)) westBenchesPlaced += 1;
+    if (add(`west-garden-bench-${westBenchesPlaced}`, "vx-bench-slat-oak", x, z, rotation, TREE_CLEARANCE_M)) westBenchesPlaced += 1;
   }
 
   if (compact) {
@@ -238,7 +238,7 @@ export function appendCampusCivicParkProps(layout: RoomLayout, compact: boolean,
       add(`west-public-park-tree-${index}`, asset, x, z, (index % 4) * QUARTER_TURN_RAD, TREE_CLEARANCE_M);
     }
     for (const [index, [x, z]] of ([[-164, -16], [-164, 16], [-156, -14], [-156, 14], [-148, -14], [-148, 14]] as const).entries()) {
-      add(`west-public-park-bench-${index}`, "kit:benchcushionlow", x, z, index % 2 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD, TREE_CLEARANCE_M);
+      add(`west-public-park-bench-${index}`, "vx-bench-slat-oak", x, z, index % 2 ? -QUARTER_TURN_RAD : QUARTER_TURN_RAD, TREE_CLEARANCE_M);
     }
     for (const [index, [x, z]] of ([[-160, -6], [-160, 6], [-140, -6], [-140, 6], [-130, -6], [-130, 6]] as const).entries()) {
       const asset = PARK_ROCK_ASSETS[(index * 5 + 2) % PARK_ROCK_ASSETS.length]!;

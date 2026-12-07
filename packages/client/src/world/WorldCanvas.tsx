@@ -46,17 +46,13 @@ import { ProximityDomeTopologyCache } from "./proximityDomeTopologyCache";
 import { writeProximityDomePoints } from "./proximityDomePoints";
 import { fitWallAssetModel } from "./wallAssetTransform";
 import { createWallFinishSegment } from "./wallFinishMesh";
-import { createDirectionalSpriteObject, createPixelSpriteObject, updatePixelSpriteAnimations } from "./pixelSpriteObject";
-import { createInstancedPixelSpriteBatches, updateInstancedPixelSprites } from "./instancedPixelSprites";
 import { createHullRim } from "./hullRim";
 import { createShipHull } from "./shipHull";
 import { createShipDomes } from "./shipDomes";
 import { SHIP_PALETTE } from "./shipPalette";
 import { spaceBackgroundTexture } from "./spaceBackdrop";
-import { createVoxelObject, voxelEntry } from "../assets/voxels/voxelModels";
 import { boxModelFor, createBoxModelObject, setVoxelAnimationTime } from "../assets/boxModels/boxModels";
 import { createFloorFinishMaterial } from "./floorFinishMaterial";
-import { pixelSpriteEntry } from "../assets/pixelSprites/pixelSprites";
 import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFit";
 import { cameraReducer, createCameraState, isBehindCharacterLocked, type CameraEvent } from "./camera/cameraState";
 import { isLockedBackwardHeld } from "./camera/lockedMovement";
@@ -599,13 +595,12 @@ function makeAvatar(color: number) {
   return { group, proceduralRig, body: torso, head, bodyPivot, leftLeg, rightLeg, leftArm, rightArm };
 }
 
+/** Scenery is never drawn as camera-facing sprites any more; every prop has a box model. */
+const NO_SCENERY_SPRITE = (_asset: string): { file: string } | undefined => undefined;
+
 function loadObjModel(name: string, onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) {
   const boxModel = boxModelFor(name);
   if (boxModel) { onLoad(createBoxModelObject(boxModel)); return; }
-  const voxel = voxelEntry(name);
-  if (voxel) { void createVoxelObject(voxel).then(onLoad, onError); return; }
-  const sprite = pixelSpriteEntry(name);
-  if (sprite) { onLoad(createPixelSpriteObject(sprite)); return; }
   const catalog = ROOM_PROP_CATALOG.find((item) => item.asset === name);
   if (catalog?.geometry) {
     const model = createOfficePropGeometry(catalog.geometry);
@@ -2001,7 +1996,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         campusMapProps.add(merged);
         cameraOcclusion.register(merged);
       }
-      let sceneryPlan = planScenery(fullLayoutRef.current?.props ?? roomLayout.props, roomLayout.zones, pixelSpriteEntry);
+      let sceneryPlan = planScenery(fullLayoutRef.current?.props ?? roomLayout.props, roomLayout.zones, NO_SCENERY_SPRITE);
       const instancedSceneryIds = sceneryPlan.instancedIds;
       type PropHandle = { removed: boolean; objects: THREE.Object3D[]; cullable: THREE.Object3D[]; onRemove: Array<() => void> };
       const propHandles = new Map<string, PropHandle>();
@@ -2229,7 +2224,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const attach = (batches: THREE.Object3D[]) => {
           for (const batch of batches) { campusMapProps.add(batch); furniturePieces.push(batch); slot.objects.push(batch); }
         };
-        if (group.kind === "sprite") { attach(createInstancedPixelSpriteBatches(group.entry, group.props, mapWorld, roadsideScenery)); return; }
+        if (group.kind === "sprite") return;
         const definition = ROOM_PROP_CATALOG.find((item) => item.asset === group.asset);
         if (!definition) return;
         loadObjModel(group.asset, (template) => {
@@ -2241,7 +2236,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       };
       for (const group of sceneryPlan.groups.values()) buildSceneryBatch(group);
       syncScenery = (props) => {
-        const next = planScenery(props, roomLayout.zones, pixelSpriteEntry);
+        const next = planScenery(props, roomLayout.zones, NO_SCENERY_SPRITE);
         const changed = changedSceneryGroups(sceneryPlan, next);
         if (!changed.size) return;
         // Props that move between "batched" and "drawn on their own" swap renderers.
@@ -2427,17 +2422,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       return model;
     };
     const getPetModel = (petId: string) => loadKenneyModel(petModels, petId, petModelUrl(petId));
-    // Spaceship theme: a generated voxel hover vehicle replaces the car model when one exists for this id.
+    // Vehicles draw as GAMVerse's own hover-cart and hover-hauler box models.
     const getVehicleModel = (vehicleId: string) => {
-      // Vehicles keep a real 3D voxel model in 3D, so they hold their heading when the camera turns (a camera-facing
-      // sprite turned with the view). The 2D map draws their four-facing sprites instead.
-      const voxel = voxelEntry(vehicleId);
-      const sprite = pixelSpriteEntry(vehicleId);
-      if (!voxel && !sprite?.rotations?.length) return loadKenneyModel(vehicleModels, vehicleId, vehicleModelUrl(vehicleId));
+      const boxModel = boxModelFor(vehicleId);
+      if (!boxModel) return loadKenneyModel(vehicleModels, vehicleId, vehicleModelUrl(vehicleId));
       let model = vehicleModels.get(vehicleId);
       if (!model) {
-        const boxModel = boxModelFor(vehicleId);
-        model = (boxModel ? Promise.resolve(createBoxModelObject(boxModel)) : voxel ? createVoxelObject(voxel) : Promise.resolve(createDirectionalSpriteObject(sprite!))).then((scene) => ({ scene }) as unknown as GLTF);
+        model = Promise.resolve(createBoxModelObject(boxModel)).then((scene) => ({ scene }) as unknown as GLTF);
         vehicleModels.set(vehicleId, model);
       }
       return model;
@@ -3371,7 +3362,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             const worldZ = parkedAt?.vehiclePropZ ?? prop.z;
             parked.position.set(worldX + (campusOverviewRef.current ? mapWorld.width / 2 : 0), 0, worldZ + (campusOverviewRef.current ? mapWorld.depth / 2 : 0));
             const parkedRotation = parkedAt?.vehiclePropRotation ?? prop.rotation;
-            parked.rotation.y = parkedRotation + (prop.vehicleId.startsWith("vehicle-") && !voxelEntry(prop.vehicleId) ? Math.PI : 0);
+            parked.rotation.y = parkedRotation + (prop.vehicleId.startsWith("vehicle-") && !boxModelFor(prop.vehicleId) ? Math.PI : 0);
           }
         }
         // A just-exited car is parked at its driver's position and remains usable there.
@@ -3692,7 +3683,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           vehicleRoot.position.copy(vehiclePosition);
           // Toy Car Kit models face local -Z; Car Kit cars and generated voxel vehicles face local +Z.
           // Player movement rotation points along +Z at zero, so the toy models get a half turn.
-          const targetVehicleRotation = player.rotation + (vehicleId.startsWith("vehicle-") && !voxelEntry(vehicleId) ? Math.PI : 0);
+          const targetVehicleRotation = player.rotation + (vehicleId.startsWith("vehicle-") && !boxModelFor(vehicleId) ? Math.PI : 0);
           vehicleRoot.rotation.y = vehicleRoot.userData.steered ? lerpAngle(vehicleRoot.rotation.y, targetVehicleRotation, blend) : targetVehicleRotation;
           vehicleRoot.userData.steered = true;
         }
@@ -4102,9 +4093,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           renderer.shadowMap.needsUpdate = true;
           lastShadowRefreshAtMs = now;
         }
-        updatePixelSpriteAnimations(performance.now(), reduceMotion);
         if (!reduceMotion) setVoxelAnimationTime(performance.now() / 1000);
-        updateInstancedPixelSprites(performance.now(), reduceMotion);
         const renderStartedAtMs = performance.now();
         renderer.render(scene, camera);
         clientRuntimeMetrics.recordRender(performance.now() - renderStartedAtMs, renderer.info.render.calls, renderer.info.render.triangles);

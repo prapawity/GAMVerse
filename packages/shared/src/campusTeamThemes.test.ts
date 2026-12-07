@@ -7,7 +7,7 @@ import { TEAM_THEMES, TEAM_THEME_COUNT, teamThemeFor, themedAsset } from "./camp
 import { ROOM_PROP_CATALOG } from "./roomLayout.js";
 
 const COZY_INDEX = 0;
-const KIT_BED = "kit:bedsingle";
+const KIT_BED = "vx-bed-single-teal";
 
 test("ten distinct team themes cycle for larger campuses", () => {
   assert.equal(TEAM_THEME_COUNT, 10);
@@ -18,9 +18,9 @@ test("ten distinct team themes cycle for larger campuses", () => {
 test("a theme supplies its own asset first and falls back to the default when it has none", () => {
   const cozyBed = themedAsset(COZY_INDEX, "bed", KIT_BED, "room");
   assert.notEqual(cozyBed, KIT_BED);
-  assert.match(ROOM_PROP_CATALOG.find((item) => item.asset === cozyBed)!.group ?? "", /Cozy Home/);
-  const pirateIndex = TEAM_THEMES.findIndex((theme) => theme.id === "pirate");
-  assert.equal(themedAsset(pirateIndex, "bed", KIT_BED, "room"), KIT_BED, "Pirate Cove has no bed, so the default stays");
+  assert.match(cozyBed, /-rust$/);
+  const cafeIndex = TEAM_THEMES.findIndex((theme) => theme.id === "cafe");
+  assert.equal(themedAsset(cafeIndex, "bed", KIT_BED, "room"), KIT_BED, "Café has no bed, so the default stays");
 });
 
 test("themed studios keep every placement key and a valid catalog asset", () => {

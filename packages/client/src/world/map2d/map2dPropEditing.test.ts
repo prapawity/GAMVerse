@@ -4,7 +4,7 @@ import type { RoomLayoutProp } from "@gammyverse/shared";
 import { beginMap2dPropMove, map2dPropMoveTarget, pickMap2dProp } from "./map2dPropEditing";
 
 const prop = (id: string, x: number, width: number, depth: number, rotation = 0): RoomLayoutProp =>
-  ({ id, asset: "ship-cargo-crate", x, z: 0, width, depth, rotation, collision: true });
+  ({ id, asset: "vx-crate-big-oak", x, z: 0, width, depth, rotation, collision: true });
 
 test("a click picks the smallest prop under the pointer, so a lamp on a desk wins over the desk", () => {
   const desk = prop("desk", 0, 2, 1), lamp = prop("lamp", 0.5, 0.3, 0.3);

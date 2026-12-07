@@ -1,3 +1,4 @@
+import { sameRoom } from "./seatRoom.js";
 import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 import { proximityNeighbors } from "./proximityNeighbors.js";
 import { affectedDeskOwners, sendDeskAssignmentNotices } from "./deskAssignmentNotices.js";
@@ -2128,7 +2129,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
           );
           // Measure the 3 m radius from the seat's nearest edge rather than its
           // center, so larger chairs/benches have a useful and consistent range.
-          const nearbySeat = this.seatIndex.nearest(player, autoSitSeatRadius, occupiedSeatIds);
+          // Only seats in the player's own room: a bed behind a shared wall is within 3 m but out of reach.
+          const nearbySeat = this.seatIndex.nearest(player, autoSitSeatRadius, occupiedSeatIds, (seat) => sameRoom(player, seat.prop, this.mapLayout.zones));
           if (!nearbySeat) {
             this.pendingSitsBySessionId.delete(sessionId);
           } else if (!pendingSit || pendingSit.propId !== nearbySeat.seatId || pendingPositionChanged) {

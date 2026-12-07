@@ -20,6 +20,7 @@ import {
 } from "./map2dDynamicLayer";
 import { isMap2dDrag, pickMap2dPlayer } from "./map2dInput";
 import { Map2dStaticLayer } from "./map2dStaticLayer";
+import { Map2dDetailTiles } from "./map2dDetailTiles";
 import { AvatarPortraits } from "./avatarPortraits";
 import { PetSpriteAtlases } from "./petSpriteAtlases";
 import {
@@ -83,6 +84,8 @@ export function persistMap2dPreference(view: "2d" | "3d"): void {
 }
 export class Map2dRenderer {
   readonly staticLayer = new Map2dStaticLayer();
+  private readonly detailTiles = new Map2dDetailTiles();
+  private detailTilesPending = false;
   private readonly portraits = new AvatarPortraits();
   private readonly petSprites = new PetSpriteAtlases();
   private state: Map2dFrame | null = null;
@@ -244,7 +247,10 @@ export class Map2dRenderer {
     const propTick = state.reduceMotion ? 0 : propAnimationTick(state.nowMs);
     const propAnimationDue = propTick !== this.lastPropAnimationTick && layoutHasAnimatedSprites(state.layout);
     if (propAnimationDue) { this.lastPropAnimationTick = propTick; setMap2dPropAnimationTick(propTick); }
-    if (playersChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue) {
+    // Keep redrawing while floor tiles are still being built, so a still map sharpens within a few frames.
+    const tilesPending = this.detailTilesPending;
+    this.detailTilesPending = false;
+    if (playersChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending) {
       this.drawFrame(state);
       if (animatingSprite) this.lastSpriteAnimationDrawMs = state.nowMs;
     }
@@ -318,6 +324,9 @@ export class Map2dRenderer {
       state.presentation,
     );
     this.staticLayer.blit(ctx, p);
+    // Sharp floors at play zoom: full-resolution tiles over the capped whole-map bitmap (map2dDetailTiles.ts).
+    if (this.staticLayout && state.presentation !== "simplified" && p.pxPerM > this.staticLayer.bitmapPxPerM * 1.25
+        && this.detailTiles.draw(ctx, p, this.staticLayout, this.staticLayer.contentKey)) this.detailTilesPending = true;
     if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes);
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
     let doorAnimationActive = false;
@@ -362,6 +371,7 @@ export class Map2dRenderer {
     if (this.doorAnimationFrame) cancelAnimationFrame(this.doorAnimationFrame);
     this.doorAnimationFrame = 0;
     this.staticLayer.dispose();
+    this.detailTiles.dispose();
     this.portraits.dispose();
     this.petSprites.dispose();
     this.playerFrames.clear();

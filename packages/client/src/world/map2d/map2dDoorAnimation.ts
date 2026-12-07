@@ -1,3 +1,4 @@
+import { doorShouldOpen } from "../doorOccupancy";
 import type { Map2dActorPoint } from "./map2dWallDrawing";
 
 const DOOR_TRIGGER_RADIUS_M = 1.65;
@@ -10,7 +11,7 @@ type DoorMotion = { progress: number; openUntilMs: number; lastUpdateMs: number 
 const doorMotions = new Map<string, DoorMotion>();
 
 export function map2dDoorProgress(doorId: string, x: number, z: number,
-  actors: readonly Map2dActorPoint[], nowMs: number): { progress: number; animating: boolean } {
+  actors: readonly Map2dActorPoint[], nowMs: number, occupied = true): { progress: number; animating: boolean } {
   let motion = doorMotions.get(doorId);
   if (!motion) {
     motion = { progress: 0, openUntilMs: 0, lastUpdateMs: nowMs };
@@ -23,14 +24,14 @@ export function map2dDoorProgress(doorId: string, x: number, z: number,
     return dx * dx + dz * dz <= radiusSq;
   });
   if (nearby) motion.openUntilMs = nowMs + DOOR_HOLD_OPEN_MS;
-  const shouldOpen = nearby || nowMs < motion.openUntilMs;
+  const shouldOpen = doorShouldOpen(nearby, nowMs < motion.openUntilMs, occupied);
   const target = shouldOpen ? 1 : 0;
   const deltaS = Math.max(0, Math.min(0.1, (nowMs - motion.lastUpdateMs) / 1000));
   const rate = shouldOpen ? DOOR_OPEN_EASING_PER_SECOND : DOOR_CLOSE_EASING_PER_SECOND;
   motion.progress += (target - motion.progress) * (1 - Math.exp(-deltaS * rate));
   motion.lastUpdateMs = nowMs;
   if (Math.abs(target - motion.progress) <= DOOR_ANIMATION_EPSILON) motion.progress = target;
-  const waitingToClose = !nearby && motion.openUntilMs > nowMs;
+  const waitingToClose = occupied && !nearby && motion.openUntilMs > nowMs;
   return { progress: motion.progress, animating: motion.progress !== target || waitingToClose };
 }
 

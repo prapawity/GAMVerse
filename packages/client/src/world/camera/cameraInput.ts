@@ -123,3 +123,14 @@ export function panEditorCamera(target: Vector3, keys: ReadonlySet<string>, yawR
 export function cameraZoomButtonEvent(state: CameraState, factor: number): CameraEvent {
   return state.view === "2d" ? { type: "map2d-scale", pxPerM: state.map2dScalePxPerM * factor } : { type: "zoom", ratio: state.zoomRatio / factor };
 }
+
+/** Radians of yaw per pixel of sideways two-finger scroll. */
+export const TRACKPAD_ROTATE_RAD_PER_PX = 0.006;
+
+/**
+ * How a wheel event drives the 3D camera. Two fingers sideways on a trackpad rotate it (mouse wheels never scroll
+ * sideways, so mice keep zooming); a pinch (the browser adds ctrlKey) and up/down scrolling zoom.
+ */
+export function wheelGesture(event: { deltaX: number; deltaY: number; ctrlKey: boolean }): "rotate" | "zoom" {
+  return !event.ctrlKey && Math.abs(event.deltaX) > Math.abs(event.deltaY) ? "rotate" : "zoom";
+}

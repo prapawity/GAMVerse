@@ -17,3 +17,14 @@ test("seat metadata preserves ties, occupied places and rotated deep benches", (
   assert.equal(rotated.nearest({ x: 14.5, z: 16 }, 0, new Set())?.seatIndex, 3);
   assert.equal(rotated.nearest({ x: -100, z: -100 }, 3, new Set()), undefined);
 });
+
+test("auto-sit ignores a seat in the room next door, behind the shared wall", async () => {
+  const { sameRoom } = await import("./seatRoom.js");
+  const zones = [
+    { id: "a", name: "A", kind: "private" as const, x: 0, z: 0, width: 6, depth: 6, color: "#fff" },
+    { id: "b", name: "B", kind: "private" as const, x: 6, z: 0, width: 6, depth: 6, color: "#fff" },
+  ];
+  assert.equal(sameRoom({ x: 2.6, z: 0 }, { x: 3.6, z: 0 }, zones), false, "1 m away but across the wall");
+  assert.equal(sameRoom({ x: 2.6, z: 0 }, { x: 1, z: 1 }, zones), true);
+  assert.equal(sameRoom({ x: 20, z: 0 }, { x: 21, z: 0 }, zones), true, "both outside every room");
+});

@@ -135,8 +135,27 @@ export function campusShallowTeamMeetingPlacements(zone: RoomLayoutZone, seats =
   add("refreshment-water-cooler", ASSET.water, -11.5, refreshmentZ);
   add("refreshment-fridge", "kit:kitchenfridge", -13, refreshmentZ);
   add("lounge-sofa", ASSET.sofa, halfWidthM - 3.5, refreshmentZ, HALF_TURN_RAD);
+  // Fill the walls the way a Gather meeting room is: whiteboards and plants along the presentation wall, a lamp and
+  // plants by the lounge, and a reading corner at each end when the islands leave room. The entrance aisle stays clear.
+  const northZ = -halfDepthM + WALL_FURNITURE_INSET_M;
+  for (const side of [-1, 1]) {
+    add(`decor-whiteboard-${side}`, "ship-whiteboard", side * 5.5, northZ);
+    add(`decor-plant-north-${side}`, "ship-plant-tall", side * 3.6, northZ);
+    add(`decor-plant-south-${side}`, "ship-plant-tall", side * 4, refreshmentZ);
+    const cornerX = halfWidthM - SHALLOW_CORNER_INSET_M;
+    // A low planter row behind each island separates it from the presentation wall.
+    for (const step of [-1, 0, 1]) add(`decor-planter-${side}-${step}`, "ship-planter-box", side * SHALLOW_ISLAND_X_M + step * 2.4, -3.4);
+    if (cornerX - 0.6 > SHALLOW_ISLAND_X_M + 4.5) {
+      placements.push({ key: `decor-corner-${side}-rug`, asset: "ship-rug-round", xM: side * cornerX, zM: 0, collision: false });
+      add(`decor-corner-${side}-chair-north`, "ship-lounge-chair", side * cornerX, -1.2, HALF_TURN_RAD);
+      add(`decor-corner-${side}-table`, "ship-coffee-table", side * cornerX, 0, QUARTER_TURN_RAD);
+      add(`decor-corner-${side}-chair-south`, "ship-lounge-chair", side * cornerX, 1.2);
+    }
+  }
+  add("decor-lounge-lamp", "ship-floor-lamp", halfWidthM - 1.2, refreshmentZ);
   return placements;
 }
+const SHALLOW_CORNER_INSET_M = 1.4;
 
 function spreadM(count: number, step: number): number[] {
   return Array.from({ length: count }, (_, index) => (index - (count - 1) / 2) * step);

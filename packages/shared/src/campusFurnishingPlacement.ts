@@ -1,6 +1,6 @@
 import { shipAsset } from "./shipSubstitutes.js";
 import { campusStarterPlacements, type StarterPlacement } from "./campusFurnishingTemplates.js";
-import { TEAM_MEETING_MIN_DEPTH_M, TEAM_MEETING_MIN_WIDTH_M, TEAM_MEETING_PROP_BUDGET_COUNT } from "./campusTeamMeetingTemplate.js";
+import { SHALLOW_TEAM_MEETING_DEPTH_M, TEAM_MEETING_MIN_WIDTH_M, TEAM_MEETING_PROP_BUDGET_COUNT } from "./campusTeamMeetingTemplate.js";
 import { CIVIC_TOWNHALL_PROP_BUDGET_COUNT } from "./campusCivicRoomTemplates.js";
 import { MAX_OFFICE_PROPS } from "./officePropLimits.js";
 import { ROOM_PROP_CATALOG, roomPropPlacementSupport, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone } from "./roomLayout.js";
@@ -54,7 +54,7 @@ export function appendCampusStarterProps(layout: RoomLayout): RoomLayoutProp[] {
   for (const zone of layout.zones) {
     const placements = campusStarterPlacements(zone, starterSeatCount(layout, zone));
     const roomBudget = zone.id === "shared-townhall" ? CIVIC_TOWNHALL_PROP_BUDGET_COUNT
-      : /^meeting-(north|south)-/.test(zone.id) && zone.width >= TEAM_MEETING_MIN_WIDTH_M && zone.depth >= TEAM_MEETING_MIN_DEPTH_M ? TEAM_MEETING_PROP_BUDGET_COUNT : MAX_STARTER_ROOM_PROPS_COUNT;
+      : /^meeting-(north|south)-/.test(zone.id) && zone.width >= TEAM_MEETING_MIN_WIDTH_M && zone.depth >= SHALLOW_TEAM_MEETING_DEPTH_M ? TEAM_MEETING_PROP_BUDGET_COUNT : MAX_STARTER_ROOM_PROPS_COUNT;
     if (placements.length > roomBudget) throw new Error(ROOM_BUDGET_LABEL);
     if (props.length + placements.length > MAX_OFFICE_PROPS) throw new Error(PROP_LIMIT_LABEL);
     const roomProps: RoomLayoutProp[] = [];

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { SHIP_PROPS } from "@gammyverse/shared";
 import { shipPropBoxes, type Box } from "./shipBoxModels";
+import { legacyBoxModels } from "./legacyBoxModels";
 
 // Hand-authored voxel-art models: each prop is a few flat-coloured boxes at real size (metres), like Crossy Road
 // furniture. Carving voxels from generated views turned seats, beds and vehicles into striped staircases and loose
@@ -9,6 +10,9 @@ import { shipPropBoxes, type Box } from "./shipBoxModels";
 // Coordinates: x across, y up from the floor, z front (+z) to back. Seats face -z (the seat's forward direction), so a
 // chair's backrest sits at +z; desks face +z where their chair stands.
 type BoxModel = { assets: readonly string[]; boxes: readonly Box[] };
+/** Cart ≈ 2.4 m long, hauler ≈ 2.7 m (from 4.4 m and 4.8 m authored lengths). */
+const VEHICLE_CART_SCALE = 2.4 / 4.4;
+const VEHICLE_HAULER_SCALE = 2.7 / 4.8;
 
 const WOOD = "#e8d3a8", WHITE = "#f2f2f0", DARK = "#2b2f36", STEEL = "#5b6068", CYAN = "#6fe3ff", GLASS = "#5aa8e0";
 
@@ -98,16 +102,32 @@ const BOX_MODELS: Record<string, BoxModel> = {
   },
 };
 
+// Vehicles are authored at real-car size (4.4–5 m); scale them to the game's drive size (VEHICLE_MODEL_LENGTH_M is
+// 2.2 m) so a parked car is not twice the car being driven, nor three people long next to a 1.5 m avatar.
+const scaleBoxes = (boxes: readonly Box[], k: number): Box[] => boxes.map(([x, y, z, w, h, d, c]) => [x * k, y * k, z * k, w * k, h * k, d * k, c]);
+BOX_MODELS["hover-cart"]!.boxes = scaleBoxes(BOX_MODELS["hover-cart"]!.boxes, VEHICLE_CART_SCALE);
+BOX_MODELS["hover-hauler"]!.boxes = scaleBoxes(BOX_MODELS["hover-hauler"]!.boxes, VEHICLE_HAULER_SCALE);
+
 // The ship prop set builds its boxes from kind, size and colours; its model id is the asset id.
 for (const prop of SHIP_PROPS) BOX_MODELS[prop.asset] = { assets: [prop.asset], boxes: shipPropBoxes(prop) };
+// Older assets that room templates still place, unless a hand-authored model above already covers them.
+const HAND_AUTHORED = new Set(Object.values(BOX_MODELS).flatMap((model) => model.assets));
+for (const [asset, boxes] of legacyBoxModels()) if (!HAND_AUTHORED.has(asset)) BOX_MODELS[`legacy:${asset}`] = { assets: [asset], boxes };
 const MODEL_OF_ASSET = new Map(Object.entries(BOX_MODELS).flatMap(([id, model]) => model.assets.map((asset) => [asset, id] as const)));
 const geometries = new Map<string, THREE.BufferGeometry>();
 let material: THREE.MeshStandardMaterial | null = null;
 
+/** The boxes of an asset's box model (shared, do not mutate), for the 2D map's drawing of the same model. */
+export const boxModelBoxes = (asset: string): readonly Box[] | undefined => {
+  const id = MODEL_OF_ASSET.get(asset);
+  return id ? BOX_MODELS[id]!.boxes : undefined;
+};
+
 /** The hand-authored model id for a catalog asset, if it has one. */
 export const boxModelFor = (asset: string): string | undefined => MODEL_OF_ASSET.get(asset);
 
-function boxModelGeometry(id: string): THREE.BufferGeometry {
+/** Shared merged geometry of a box model (cached; never dispose it). */
+export function boxModelGeometry(id: string): THREE.BufferGeometry {
   let geometry = geometries.get(id);
   if (geometry) return geometry;
   const color = new THREE.Color();
@@ -127,10 +147,15 @@ function boxModelGeometry(id: string): THREE.BufferGeometry {
   return geometry;
 }
 
+/** The one vertex-coloured material every box model shares (never dispose it). */
+export function boxModelMaterial(): THREE.MeshStandardMaterial {
+  material ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true });
+  return material;
+}
+
 /** One mesh at real size standing on y = 0; geometry and material are shared, so callers must not dispose them. */
 export function createBoxModelObject(id: string): THREE.Group {
-  material ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true });
-  const mesh = new THREE.Mesh(boxModelGeometry(id), material);
+  const mesh = new THREE.Mesh(boxModelGeometry(id), boxModelMaterial());
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.userData.sharedRoomPropGeometry = true;

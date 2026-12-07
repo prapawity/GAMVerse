@@ -107,6 +107,10 @@ The server validates map dimensions, counts, allowlisted assets, entrances, spaw
 
 ### Realtime and media
 
+LiveKit publishing (`client/src/ui/media/mediaPublishDefaults.ts`): video prefers VP9 with a VP8 backup codec, cameras
+add 180p/360p simulcast layers and degrade "balanced" (smooth before sharp), screen shares keep resolution, and audio
+keeps RED and DTX on explicitly.
+
 The 3D client caches fitted static model local matrices and uses focused static
 prop/wall `StaticSceneGroup` roots to skip unchanged descendant world-matrix traversal. Identity
 scene/campus ancestors do not force updates each frame. Editor translations
@@ -178,6 +182,16 @@ The campus is a crewed ship in deep space .
 - **Rooms:** 6 × 6 m studios with nine pieces and a glazed entrance wall, 12 m-deep team meeting rooms seating the team, a Town Hall seating everyone in rows of twenty, 8 × 6 m restrooms, a 12 × 14 m lobby. Walls of generated rooms always draw their ship finish (`panel` or `hull`); studio floors are warm timber.
 - **Map:** compact campuses pair team rows back to back, share one alley between teams, use 6 m avenues and no outer street; vehicles are eight generated hover carts and haulers.
 
+### 3D render cost
+
+- Box-model props draw as one `InstancedMesh` per model (`client/src/world/props/boxModelInstances.ts`); each prop keeps an
+  empty proxy for culling and editor lookups. These props no longer fade when they block the camera; walls still do.
+- A room's walls and door frames merge into one mesh per material (`wallMerge.ts`), door leaves are one vertex-coloured
+  mesh each (`doorLeafMesh.ts`) and zone outlines are one line batch. A room's walls fade together.
+- One light casts shadows and its shadow map refreshes every 200 ms; the render resolution is capped at 1.5×.
+- `__gammyverseRuntimeMetrics()` reports draw calls and triangles; `__gammyverseSceneBreakdown()` counts drawables by kind.
+  A furnished 3,180-prop office measured about 240 draw calls and 2.4 ms render submission per frame.
+
 ### Development and deployment
 
 - `docker compose up -d` (or `podman compose up -d`) runs the complete development stack at `https://localhost:5173` by default. Development Caddy uses a local CA certificate. Set `DEV_HOST` in an ignored `.env` file for another local hostname.
@@ -195,14 +209,21 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 Plans for multi-phase work are kept here, one short subsection each, and removed once done.
 
 ### Spaceship theme and 2D
-- Room furnishing is paused: new offices start with empty rooms (the furnished option is hidden in Create office)
-  until the 1,000-prop ship set is generated (rounds of 200, `shared/src/shipPropsRound*.ts`); then the room templates
-  are redesigned around it.
+- Room templates still use their original layouts; every piece they place now draws a box model
+  (`client/src/assets/boxModels/legacyBoxModels.ts`). Meeting rooms are sparse and could be laid out more densely.
 - The sparse layout (team counts outside 5–10, or more than 15 people per team) keeps the old road widths, fixed civic
   coordinates and 20 m meeting rooms; only compact campuses use the ship layout.
 - Props without generated art still render their third-party GLTF models; replace them through the pixel/voxel
   pipeline (`pnpm --filter @gammyverse/client pixel-sprites`, sources under `packages/client/assets`).
 - Vehicles are 2.5D directional sprites; check their facing against travel direction in the browser.
+
+### 2D layering and prop placement (remaining)
+Done: walk-on platforms and people beside deep props in 2D; placement rules (`shared/src/propPlacementRules.ts`,
+re-checked by the server for changed props); duplicate, rows, ready-made sets (`shared/src/propSets.ts`), Shift-click
+multi-select with group move/rotate/delete, seats facing tables, unreachable-seat warning, red ghost and alignment
+guides in the 3D editor. Still open: box (drag) selection, rotating a set before placing it, the red ghost and guides in
+the 2D map view, and 2D layering cases S3 (props in front of a seat cover only its lower part), G3 (shadows on the ground
+layer) and T2 (outline for fully hidden people).
 
 ### Realtime capacity
 - Workload separation (route search in workers) has phases 0–1 locally; no capacity certification or production

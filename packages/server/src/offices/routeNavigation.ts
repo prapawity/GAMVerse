@@ -1,4 +1,5 @@
 import { isPositionWalkable, ROOM_PROP_CATALOG, roomPropCollisionClearanceRadius, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, type RoomLayout, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
+import { approachInsideRoom } from "./seatRoom.js";
 import { RouteSearchBudget } from "./routeWorkBudget.js";
 
 type Position = { x: number; z: number };
@@ -41,6 +42,7 @@ export function findSeatApproachRoute(start: Position, zone: RoomLayoutZone, pro
         z: prop.z - offset.x * Math.sin(prop.rotation) + offset.z * Math.cos(prop.rotation),
       })).sort((a, b) => Math.hypot(a.x - start.x, a.z - start.z) - Math.hypot(b.x - start.x, b.z - start.z));
       for (const approach of approaches) {
+        if (!approachInsideRoom(approach, zone, world.playerRadius)) continue;
         const points = findAutoRoute(start, approach, world, budget);
         if (points) return { points, propId: seatId, zoneId: zone.id };
       }

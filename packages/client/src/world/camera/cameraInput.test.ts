@@ -140,3 +140,10 @@ test("2D wheel and button zoom stay in 2D until an explicit mode switch", () => 
     assert.equal(state.mode, "map2d");
   }
 });
+
+test("two fingers sideways on a trackpad rotate the 3D camera; pinch, vertical scroll and mouse wheels zoom", async () => {
+  const { wheelGesture } = await import("./cameraInput");
+  assert.equal(wheelGesture({ deltaX: 12, deltaY: 2, ctrlKey: false }), "rotate");
+  assert.equal(wheelGesture({ deltaX: 0, deltaY: 100, ctrlKey: false }), "zoom", "a mouse wheel never scrolls sideways");
+  assert.equal(wheelGesture({ deltaX: 12, deltaY: 2, ctrlKey: true }), "zoom", "pinch");
+});

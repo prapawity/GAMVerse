@@ -1,4 +1,5 @@
 import { ROOM_PROP_CATALOG, roomPropCollisionClearanceRadius, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, type Position, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type RoomPropDefinition, type RoomPropSeatAnchor, type WorldConfig } from "@gammyverse/shared";
+import { approachInsideRoom } from "./seatRoom.js";
 import { findAutoRoute } from "./autoRoute.js";
 
 const SEAT_APPROACH_PADDING_M = 0.12;
@@ -18,7 +19,7 @@ function approachPoints(prop: RoomLayoutProp, anchor: RoomPropSeatAnchor, bounds
   })).sort((a, b) => Math.hypot(a.x - start.x, a.z - start.z) - Math.hypot(b.x - start.x, b.z - start.z));
 }
 
-function findPropApproachRoute(start: Position, seat: SeatCandidate, world: WorldConfig, occupiedSeatIds: Set<string>) {
+function findPropApproachRoute(start: Position, seat: SeatCandidate, world: WorldConfig, occupiedSeatIds: Set<string>, zone: RoomLayoutZone) {
   const { prop, definition } = seat;
   const localFootprint = roomPropCollisionFootprint({ ...prop, rotation: 0 });
   const seatClearance = roomPropCollisionClearanceRadius(prop, world.playerRadius);
@@ -30,6 +31,7 @@ function findPropApproachRoute(start: Position, seat: SeatCandidate, world: Worl
     const seatId = roomPropSeatReference(prop.id, anchor.index);
     if (occupiedSeatIds.has(seatId) || occupiedSeatIds.has(prop.id) && anchor.index === FIRST_SEAT_ANCHOR_INDEX) continue;
     for (const approach of approachPoints(prop, anchor, bounds, start)) {
+      if (!approachInsideRoom(approach, zone, world.playerRadius)) continue;
       const points = findAutoRoute(start, approach, world);
       if (points) return { points, propId: seatId };
     }
@@ -45,7 +47,7 @@ export function findSeatApproachRoute(start: Position, zone: RoomLayoutZone, pro
       && Math.abs(entry.prop.z - zone.z) <= zone.depth / 2)
     .sort((a, b) => Math.hypot(a.prop.x - preferredPoint.x, a.prop.z - preferredPoint.z) - Math.hypot(b.prop.x - preferredPoint.x, b.prop.z - preferredPoint.z));
   for (const seat of seats) {
-    const route = findPropApproachRoute(start, seat, world, occupiedSeatIds);
+    const route = findPropApproachRoute(start, seat, world, occupiedSeatIds, zone);
     if (route) return { ...route, zoneId: zone.id };
   }
   return null;

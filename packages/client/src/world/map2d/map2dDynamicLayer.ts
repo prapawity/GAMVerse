@@ -1,3 +1,4 @@
+import { NIGHT } from "./map2dPalette";
 import type { Map2dPresentation } from "./map2dPresentation";
 import { isRoomPropBed, parseRoomPropSeatReference, nearestInteractiveProp, type RoomLayoutProp } from "@gammyverse/shared";
 import { MAP2D_AVATAR_RADIUS_PX, MAP2D_COLORS, MAP2D_FONT_PX, MAP2D_NAME_OFFSET_PX } from "./constants";
@@ -24,7 +25,9 @@ const NAME_PILL_PADDING_PX = 5;
 const NAME_PILL_RADIUS_PX = 7;
 const NAME_BASELINE_PADDING_PX = 4;
 const NAME_MAX_TEXT_WIDTH_PX = 150;
-const NAME_PILL_COLOR = "rgba(38, 48, 53, 0.92)";
+// Name capsules are solid and take the 2D night palette (I1), not a translucent generic UI tooltip.
+const NAME_PILL_COLOR = NIGHT.wallTop;
+const NAME_PILL_BORDER = NIGHT.post;
 const AVATAR_OBSTACLE_PADDING_PX = 12;
 const NAME_AVATAR_CLEARANCE_PX = 4;
 const VEHICLE_OCCUPANT_SCALE = 0.42;
@@ -35,6 +38,8 @@ export type Map2dSceneActor = {
   z: number;
   elevation?: number;
   local: boolean;
+  /** The prop this actor sits or lies on, so the 2D scene can draw that prop's front parts over them (F3). */
+  seatPropId?: string;
   draw(ctx: CanvasRenderingContext2D, projection: Map2dProjection): void;
 };
 
@@ -65,7 +70,7 @@ function drawNames(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   const candidates: Map2dNameCandidate[] = [];
   const obstacles: Map2dNameRect[] = [];
   ctx.save();
-  ctx.font = `${fontPx}px system-ui`;
+  ctx.font = `600 ${fontPx}px system-ui`;
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   for (const [sessionId, player] of players) {
@@ -86,8 +91,11 @@ function drawNames(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   for (const label of layoutMap2dNames(candidates, p, obstacles)) {
     ctx.fillStyle = NAME_PILL_COLOR;
     ctx.beginPath();
-    ctx.roundRect(label.leftPx, label.topPx, label.widthPx, label.heightPx, NAME_PILL_RADIUS_PX);
+    ctx.roundRect(Math.round(label.leftPx) + 0.5, Math.round(label.topPx) + 0.5, Math.round(label.widthPx), Math.round(label.heightPx), NAME_PILL_RADIUS_PX);
     ctx.fill();
+    ctx.strokeStyle = NAME_PILL_BORDER;
+    ctx.lineWidth = 1;
+    ctx.stroke();
     ctx.fillStyle = MAP2D_COLORS.white;
     ctx.fillText(label.text, label.leftPx + label.widthPx / 2, label.topPx + label.heightPx - NAME_BASELINE_PADDING_PX);
   }
@@ -126,6 +134,7 @@ export function drawMap2dDynamic(
     z: player.z,
     elevation: player.renderElevationM ?? 0,
     local: id === localId,
+    seatPropId: player.sittingPropId && !player.vehicleId ? parseRoomPropSeatReference(player.sittingPropId)?.propId : undefined,
     draw: (target: CanvasRenderingContext2D, projection: Map2dProjection) =>
       drawAvatarBody(target, projection, id, player, localId, speaking, portraits, presentation, layoutProps, idleAnimationsEnabled ? nowMs : undefined),
   }));

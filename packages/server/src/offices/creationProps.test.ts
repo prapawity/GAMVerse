@@ -48,7 +48,7 @@ test("creation saves every furnished campus prop through the office props valida
     USERNAME, OFFICE_ID, { configVersion: FIRST_VERSION, props: furnished.props }, false, seam.dependencies(),
   );
   assert.equal(saved.props.length, furnished.props.length);
-  assert.equal(saved.props.filter(prop => prop.asset === "civic-park-water").length, 2);
+  assert.equal(saved.props.filter(prop => prop.asset === "civic-park-water").length, 0, "the compact park is a woodland without a pond");
   assert.equal(saved.props.filter(prop => prop.asset === "vx-chair-compact-wood-oak" && prop.id.startsWith("shared-townhall-starter-")).length, 160, "one seat per person in rows of twenty");
   assert.equal(saved.props.filter(prop => prop.asset === "office-civic-screen" || prop.asset === "office-townhall-screen").length, 1);
 });

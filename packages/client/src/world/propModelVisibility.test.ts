@@ -5,10 +5,21 @@ import type { RoomLayoutZone } from "@gammyverse/shared";
 import { PropModelVisibility, propVisibilityFocus, type DeferredPropModel } from "./propModelVisibility";
 import { PROP_RENDER_CULL_INTERVAL_MS } from "./propDistanceCulling";
 import { RoadsideSceneryVisibility } from "./roadsideScenery";
+import { coveredZoneIndex } from "./coveredZoneIndex";
+import { isCoveredPosition } from "./zoneVisibility";
 const room: RoomLayoutZone = { id: "room", name: "Room", kind: "meeting", x: 0, z: 0, width: 10, depth: 10, color: "#fff" };
 function pending(id: string, x: number): DeferredPropModel {
   return { propId: id, position: { x, z: 100 }, started: false, start() { this.started = true; } };
 }
+test("covered-room index matches direct checks at boundaries and for large rooms", () => {
+  const rooms = [room, { ...room, id: "negative", x: -16, z: -16, width: 12 }, { ...room, id: "large", x: 3000, width: 2000, depth: 2000 }];
+  const indexed = coveredZoneIndex(rooms);
+  for (const x of [-22.1, -22, -16, -10, -5, 0, 5, 5.1, 1999, 2000, 3000, 4000, 4001]) {
+    for (const z of [-22, -16, -10, -5, 0, 5, 6, 999, 1001]) {
+      assert.equal(indexed({ x, z }), isCoveredPosition({ x, z }, rooms), `x=${x}, z=${z}`);
+    }
+  }
+});
 test("covered room props neither load nor render, entry renders immediately and loads on the next interval", () => {
   const controller = new PropModelVisibility();
   const indoors = pending("in", 100);

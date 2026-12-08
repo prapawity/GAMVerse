@@ -5,7 +5,7 @@ import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { map2dHeadRadiusPx } from "./avatarPortraitGeometry";
 import type { AvatarPortraits } from "./avatarPortraits";
 import type { Map2dPlayer, Map2dAvatarVisual } from "./map2dAvatarVisual";
-import { avatarSpriteIdleCycle, avatarSpriteIdlePoseIndex, avatarSpriteScreenRect, avatarSpriteSourceRect, avatarSpriteScale, AVATAR_SPRITE_TARGET_HEIGHT_M, avatarFallbackScale, avatarMarkerScale } from "./avatarSpriteGeometry";
+import { avatarSpriteIdleCycle, avatarSpriteIdlePoseIndex, avatarSpriteDanceDuration, avatarSpriteDancePoseIndex, avatarSpriteScreenRect, avatarSpriteSourceRect, avatarSpriteScale, AVATAR_DISPLAY_SCALE, AVATAR_SPRITE_TARGET_HEIGHT_M, avatarFallbackScale, avatarMarkerScale } from "./avatarSpriteGeometry";
 import { drawAvatarFallback } from "./avatarSpriteFallback";
 
 const FULL_CIRCLE_RAD = Math.PI * 2;
@@ -53,16 +53,18 @@ export function drawMap2dAvatar(
   ctx.shadowBlur = Math.min(AVATAR_SHADOW_BLUR_MAX_PX, Math.max(1, p.pxPerM * AVATAR_SHADOW_BLUR_PER_M));
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = Math.min(AVATAR_SHADOW_OFFSET_MAX_PX, Math.max(1, p.pxPerM * 0.035));
-  const dance = visual.danceElapsedS === undefined ? undefined : sampleAvatarDance(visual.danceElapsedS, AVATAR_SPRITE_TARGET_HEIGHT_M / 2);
+  const clipDurationS = sprite && visual.danceElapsedS !== undefined ? avatarSpriteDanceDuration(sprite) : undefined;
+  const dance = visual.danceElapsedS === undefined || clipDurationS ? undefined : sampleAvatarDance(visual.danceElapsedS, AVATAR_SPRITE_TARGET_HEIGHT_M / 2);
   if (dance) {
-    const centerY = screen.y - AVATAR_SPRITE_TARGET_HEIGHT_M * p.pxPerM / 2;
+    const centerY = screen.y - AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_TARGET_HEIGHT_M * p.pxPerM / 2;
     ctx.translate(screen.x, centerY - dance.liftM * p.pxPerM);
     ctx.rotate(dance.pitchRad + dance.rollRad);
     ctx.translate(-screen.x, -centerY);
   }
   if (sprite) {
     const idleCycleMs = idleNowMs === undefined ? undefined : avatarSpriteIdleCycle(sprite);
-    const idlePose = idleCycleMs && idleNowMs !== undefined ? avatarSpriteIdlePoseIndex(idleNowMs, idleCycleMs) : 0;
+    const idlePose = clipDurationS && visual.danceElapsedS !== undefined ? avatarSpriteDancePoseIndex(visual.danceElapsedS, clipDurationS)
+      : idleCycleMs && idleNowMs !== undefined ? avatarSpriteIdlePoseIndex(idleNowMs, idleCycleMs) : 0;
     const source = avatarSpriteSourceRect(player.rotation + (dance?.yawRad ?? 0), visual, idlePose);
     const target = avatarSpriteScreenRect(screen.x, screen.y, p.pxPerM);
     ctx.imageSmoothingEnabled = true;
@@ -71,7 +73,7 @@ export function drawMap2dAvatar(
     if (typeof document === "undefined") ctx.drawImage(sprite, source.x, source.y, source.width, source.height, target.x, targetY, target.width, target.height);
     else {
       // Outlined like the props (avatarOutline.ts); the outline padding grows the drawn rect by the same ratio.
-      const outline = outlineSourcePx(source.width, target.width);
+      const outline = outlineSourcePx(source.width, target.width, 1);
       const frame = outlinedAvatarFrame(sprite, source, outline);
       const k = target.width / source.width;
       ctx.drawImage(frame, target.x - outline * k, targetY - outline * k, frame.width * k, frame.height * k);
@@ -80,7 +82,7 @@ export function drawMap2dAvatar(
   ctx.restore();
   const markerScale = avatarMarkerScale(p.pxPerM);
   const notchRadiusPx = outerRingRadiusPx(radiusPx, local, speaking, markerScale);
-  if (immersive) drawFacing(ctx, screen.x, screen.y, notchRadiusPx, player.rotation, markerScale);
+  if (immersive && !local) drawFacing(ctx, screen.x, screen.y, notchRadiusPx, player.rotation, markerScale);
 }
 /** Indicators form a separate pass so later portraits cannot cover active participants. */
 export function drawMap2dAvatarIndicators(ctx: CanvasRenderingContext2D, p: Map2dProjection,
@@ -88,7 +90,6 @@ export function drawMap2dAvatarIndicators(ctx: CanvasRenderingContext2D, p: Map2
   const screen = worldToScreen(p, player, player.renderElevationM);
   const radiusPx = map2dHeadRadiusPx(p.pxPerM);
   const scale = avatarMarkerScale(p.pxPerM);
-  if (local) drawPlayerRing(ctx, screen.x, screen.y, radiusPx + AVATAR_RING_GAP_PX * scale, MAP2D_COLORS.local, scale);
   if (speaking) drawPlayerRing(ctx, screen.x, screen.y, radiusPx + AVATAR_RING_GAP_PX * 2 * scale, MAP2D_COLORS.speaking, scale);
   ctx.beginPath();
   ctx.arc(screen.x + radiusPx, screen.y + radiusPx, STATUS_DOT_RADIUS_PX * scale, 0, FULL_CIRCLE_RAD);

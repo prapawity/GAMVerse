@@ -16,8 +16,8 @@ test("every generated prop, including park, building and restroom families, belo
   const chunked = groupRoadsideProps(layout.props).flatMap(chunk => chunk.props);
   assert.equal(chunked.length, layout.props.length);
   for (const family of [
-    // The generator now emits park props under the public-park id and has no canopy or city-building families (6b882a87 onward).
-    "campus-border-tree-", "campus-civic-park-west-public-park-tree", "campus-civic-park-surface", "campus-civic-park-pond",
+    // Compact parks use a dense grove in place of the old pond.
+    "campus-border-tree-", "campus-civic-park-west-public-park-tree", "campus-civic-park-surface", "campus-civic-park-west-public-park-dense-tree",
     "campus-roadside-tree", "campus-street-light", "campus-vehicle", "shared-restroom-",
   ]) {
     assert.ok(layout.props.some(item => item.id.startsWith(family)), family);

@@ -26,6 +26,21 @@ function failureText(body: Record<string, unknown>, fallback: string) {
   return typeof body.error === "string" && body.error.length > 0 ? body.error : fallback;
 }
 
+/** Read the current switch; unknown or unavailable state must not enable creation. */
+export async function readOfficeCreationAvailability(endpoint: string, fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<boolean> {
+  const response = await fetcher(`${endpoint}/offices/platform-features`, { credentials: "include", cache: "no-store", signal });
+  const body = await readJson(response);
+  if (!response.ok || typeof body.officeCreation !== "boolean") throw new Error(failureText(body, "Could not verify office creation availability."));
+  return body.officeCreation;
+}
+
+/** Check before generating a potentially large map; the server checks again on POST. */
+export async function checkOfficeCreationAvailability(endpoint: string, fetcher: typeof fetch = fetch): Promise<string | null> {
+  try {
+    return await readOfficeCreationAvailability(endpoint, fetcher) ? null : "Office creation is temporarily disabled by a maintainer.";
+  } catch { return "Could not verify office creation availability."; }
+}
+
 /**
  * Creation is three server steps: the office row, its map, then its props.
  * Map and prop persistence stay on separate versioned endpoints, so the props

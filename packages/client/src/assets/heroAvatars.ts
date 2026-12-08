@@ -1,10 +1,12 @@
 import * as THREE from "three";
+import { animeAvatars } from "./animeAvatars";
+import { titanAvatars } from "./titanAvatars";
 
-// GAMVerse's own shonen-style heroes: original designs (not based on any existing series). Each has an outfit,
+// Voxel heroes have an outfit,
 // props skinned to its limbs, and a signature move that plays as its Dance clip, with glowing effect boxes skinned to
 // "fx" bones that stay shrunk to nothing outside the move.
 
-export type AvatarBone = "body" | "legL" | "legR" | "armL" | "armR" | "legFL" | "legFR" | "legBL" | "legBR" | "tail" | "fx1" | "fx2";
+export type AvatarBone = "body" | "legL" | "legR" | "armL" | "armR" | "legFL" | "legFR" | "legBL" | "legBR" | "tail" | "fx1" | "fx2" | "fx3";
 export type AvatarBox = readonly [x: number, y: number, z: number, w: number, h: number, d: number, color: string, bone: AvatarBone];
 export type HairStyle = "short" | "long" | "bun" | "bald" | "cap" | "hood" | "wizard" | "helmet" | "spiky";
 export type HeroOutfit = { skin: string; hair: string; shirt: string; pants: string; shoes: string; hairStyle: HairStyle };
@@ -16,7 +18,7 @@ export type Hero = {
   /** Clothing and held props, in model metres (front +z). */
   extras: AvatarBox[];
   /** Effect bones (children of the model root, not the body, so they survive the body vanishing) and their boxes. */
-  fx: Partial<Record<"fx1" | "fx2", { pivot: Vec; boxes: AvatarBox[] }>>;
+  fx: Partial<Record<"fx1" | "fx2" | "fx3", { pivot: Vec; boxes: AvatarBox[] }>>;
   dance: () => THREE.KeyframeTrack[];
 };
 
@@ -36,7 +38,7 @@ export function move(bone: AvatarBone, property: "position" | "scale", keys: rea
   return new THREE.VectorKeyframeTrack(`${bone}.${property}`, keys.map(([t]) => t), keys.flatMap(([, x, y, z]) => [x, y, z]));
 }
 /** Uniform effect scale keys: [time, scale]. */
-const grow = (bone: "fx1" | "fx2", keys: readonly (readonly [number, number])[]) => move(bone, "scale", keys.map(([t, s]) => [t, s, s, s] as const));
+const grow = (bone: "fx1" | "fx2" | "fx3", keys: readonly (readonly [number, number])[]) => move(bone, "scale", keys.map(([t, s]) => [t, s, s, s] as const));
 /** A full spin about y in small steps (quaternion keys interpolate the short way round). */
 const spin = (bone: AvatarBone, from: number, to: number, turns: number, pitch = 0) =>
   turn(bone, Array.from({ length: turns * 8 + 1 }, (_, i) => [from + ((to - from) * i) / (turns * 8), pitch, (i * Math.PI) / 4] as const));
@@ -52,11 +54,11 @@ const orb = (cx: number, cy: number, cz: number, size: number, outer: string, in
 
 export const HEROES: Record<string, Hero> = {
   "character-hero-kaze": {
-    label: "Kaze · Wind Ninja", move: "Spiral Orb",
-    outfit: { skin: "#f1c9a5", hair: "#1d1d24", shirt: "#24304f", pants: "#24304f", shoes: "#1d1d24", hairStyle: "spiky" },
+    label: "Naruto", move: "Rasengan",
+    outfit: { skin: "#f1c9a5", hair: "#f2c14e", shirt: "#e8742a", pants: "#e8742a", shoes: "#24304f", hairStyle: "spiky" },
     extras: [
       [0, 1.0, 0, 0.46, 0.08, 0.3, "#e8742a", "body"], [0.12, 0.7, -0.165, 0.1, 0.32, 0.04, "#e8742a", "body"],
-      [0, 1.3, 0, 0.37, 0.05, 0.35, "#c2402f", "body"], [0, 0.64, 0, 0.43, 0.05, 0.25, "#e8742a", "body"],
+      [0, 1.3, 0, 0.37, 0.05, 0.35, "#24304f", "body"], [0, 1.3, 0.18, 0.16, 0.05, 0.02, "#c9d1d9", "body"], [0, 0.64, 0, 0.43, 0.05, 0.25, "#e8742a", "body"],
     ],
     fx: { fx1: { pivot: [0.29, 1.0, 0.62], boxes: orb(0.29, 1.0, 0.62, 0.24, "#8fe9ff", "#ffffff", "fx1") } },
     dance: () => [
@@ -70,12 +72,12 @@ export const HEROES: Record<string, Hero> = {
     ],
   },
   "character-hero-ren": {
-    label: "Ren · Moon Blade", move: "Crescent Slash",
-    outfit: { skin: "#e8b48a", hair: "#2b3a55", shirt: "#1f2a36", pants: "#1d1d24", shoes: "#2b2f36", hairStyle: "long" },
+    label: "Ichigo", move: "Getsuga Tensho",
+    outfit: { skin: "#e8b48a", hair: "#e8742a", shirt: "#1f2a36", pants: "#1d1d24", shoes: "#2b2f36", hairStyle: "spiky" },
     extras: [
       [0, 0.28, -0.13, 0.44, 0.38, 0.04, "#1f2a36", "body"], [0, 0.66, 0.121, 0.12, 0.38, 0.01, "#f2f2f0", "body"],
-      [0.29, 0.53, 0.02, 0.04, 0.1, 0.12, "#3a2a1a", "armR"], [0.29, 0.52, 0.1, 0.1, 0.06, 0.03, "#f2c14e", "armR"],
-      [0.29, 0.53, 0.5, 0.03, 0.07, 0.78, "#dfe6ee", "armR"],
+      [0.29, 0.53, 0.02, 0.05, 0.1, 0.12, "#e9e8dd", "armR"], [0.29, 0.52, 0.1, 0.12, 0.07, 0.03, "#6c6762", "armR"],
+      [0.29, 0.53, 0.5, 0.09, 0.13, 0.78, "#353a42", "armR"], [0.29, 0.53, 0.5, 0.015, 0.13, 0.76, "#dfe6ee", "armR"],
     ],
     fx: { fx1: { pivot: [0, 0.95, 0.85], boxes: Array.from({ length: 9 }, (_, i): AvatarBox => {
       const a = (i - 4) * 0.32;
@@ -90,15 +92,15 @@ export const HEROES: Record<string, Hero> = {
     ],
   },
   "character-hero-sora": {
-    label: "Sora · Star Sorcerer", move: "Twin Star Collapse",
-    outfit: { skin: "#f6d2b4", hair: "#5b3f8f", shirt: "#3d2a63", pants: "#3d2a63", shoes: "#1d1d24", hairStyle: "hood" },
+    label: "Gojo", move: "Hollow Purple",
+    outfit: { skin: "#f6d2b4", hair: "#f2f2f0", shirt: "#202039", pants: "#202039", shoes: "#1d1d24", hairStyle: "spiky" },
     extras: [
-      [0, 0.66, 0.121, 0.06, 0.4, 0.01, "#f2c14e", "body"], [0, 0.15, 0, 0.46, 0.46, 0.28, "#3d2a63", "body"],
-      [-0.07, 1.22, 0.162, 0.05, 0.05, 0.01, "#ffd35f", "body"], [0.07, 1.22, 0.162, 0.05, 0.05, 0.01, "#ffd35f", "body"],
+      [0, 1.2, 0.17, 0.35, 0.09, 0.03, "#1d1d24", "body"], [0, 0.99, 0, 0.32, 0.09, 0.27, "#202039", "body"],
     ],
     fx: {
       fx1: { pivot: [-0.5, 1.1, 0.45], boxes: orb(-0.5, 1.1, 0.45, 0.2, "#ff5a6e", "#ffd1d8", "fx1") },
       fx2: { pivot: [0.5, 1.1, 0.45], boxes: orb(0.5, 1.1, 0.45, 0.2, "#5aa8ff", "#d6ecff", "fx2") },
+      fx3: { pivot: [0, 1.15, 0.6], boxes: orb(0, 1.15, 0.6, 0.3, "#a857ed", "#f0d6ff", "fx3") },
     },
     dance: () => [
       turn("armL", [[0, 0], [0.5, -1.3], [2.3, -1.3], [2.6, -2.6], [3, 0]]),
@@ -106,17 +108,19 @@ export const HEROES: Record<string, Hero> = {
       move("body", "position", [[0, 0, 0, 0], [0.9, 0, 0.15, 0], [2.3, 0, 0.18, 0], [2.6, 0, 0.05, 0], [3, 0, 0, 0]]),
       move("fx1", "position", [[0, -0.5, 1.1, 0.45], [0.9, -0.5, 1.1, 0.45], [2.0, 0, 1.15, 0.6], [3, -0.5, 1.1, 0.45]]),
       move("fx2", "position", [[0, 0.5, 1.1, 0.45], [0.9, 0.5, 1.1, 0.45], [2.0, 0, 1.15, 0.6], [3, 0.5, 1.1, 0.45]]),
-      grow("fx1", [[0, E], [0.5, E], [0.9, 1], [2.0, 1], [2.3, 2.2], [2.6, E], [3, E]]),
-      grow("fx2", [[0, E], [0.5, E], [0.9, 1], [2.0, 1], [2.3, 2.2], [2.6, E], [3, E]]),
+      grow("fx1", [[0, E], [0.5, E], [0.9, 1], [1.9, 1], [2.05, E], [3, E]]),
+      grow("fx2", [[0, E], [0.5, E], [0.9, 1], [1.9, 1], [2.05, E], [3, E]]),
+      grow("fx3", [[0, E], [2.0, E], [2.15, 1], [2.35, 1.5], [2.65, E], [3, E]]),
+      move("fx3", "position", [[0, 0, 1.15, 0.6], [2.15, 0, 1.15, 0.6], [2.5, 0, 1.15, 1.05], [3, 0, 1.15, 0.6]]),
     ],
   },
   "character-hero-rocco": {
-    label: "Rocco · Storm Captain", move: "Cannon Barrage",
-    outfit: { skin: "#c98d60", hair: "#2b1d14", shirt: "#2f6b3a", pants: "#6b4f3a", shoes: "#2b1d14", hairStyle: "short" },
+    label: "Luffy", move: "Gum-Gum Gatling",
+    outfit: { skin: "#f1c9a5", hair: "#1d1d24", shirt: "#c2402f", pants: "#315b99", shoes: "#8a5a2b", hairStyle: "short" },
     extras: [
-      [0, 1.38, 0, 0.56, 0.04, 0.48, "#3a2a1a", "body"], [0, 1.42, 0, 0.36, 0.12, 0.32, "#3a2a1a", "body"], [0, 1.42, 0, 0.37, 0.03, 0.33, "#f2c14e", "body"],
-      [-0.07, 1.2, 0.162, 0.08, 0.08, 0.01, "#1d1d24", "body"], [0, 1.27, 0.162, 0.34, 0.02, 0.01, "#1d1d24", "body"],
-      [0, 0.32, -0.13, 0.44, 0.34, 0.04, "#2f6b3a", "body"], [0, 0.78, 0.121, 0.1, 0.24, 0.01, "#c98d60", "body"],
+      [0, 1.38, 0, 0.56, 0.04, 0.48, "#e8bd63", "body"], [0, 1.42, 0, 0.36, 0.12, 0.32, "#e8bd63", "body"], [0, 1.42, 0, 0.37, 0.03, 0.33, "#c2402f", "body"],
+      [-0.07, 1.18, 0.17, 0.09, 0.02, 0.01, "#a85e54", "body"],
+      [0, 0.78, 0.121, 0.1, 0.24, 0.01, "#f1c9a5", "body"],
     ],
     fx: { fx1: { pivot: [0, 1.0, 0.7], boxes: [[-0.28, 0.82], [-0.1, 1.08], [0.08, 0.9], [0.26, 1.12], [-0.2, 1.2], [0.18, 0.78]].flatMap(([x, y], i): AvatarBox[] => [
       [x!, y!, 0.68 + (i % 2) * 0.08, 0.13, 0.13, 0.13, "#f1c9a5", "fx1"], [x!, y! + 0.03, 0.56 + (i % 2) * 0.08, 0.08, 0.07, 0.14, "#ffb347", "fx1"]]) } },
@@ -167,5 +171,7 @@ export const HEROES: Record<string, Hero> = {
     ],
   },
 };
+
+Object.assign(HEROES, animeAvatars(HEROES), titanAvatars());
 
 export const heroFor = (id: string): Hero | undefined => HEROES[id];

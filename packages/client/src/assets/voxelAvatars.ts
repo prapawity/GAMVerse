@@ -1,3 +1,5 @@
+import { petSpeciesDetails } from "./petSpeciesDetails";
+import { sampleHeroDetails } from "./sampleHeroDetails";
 import * as THREE from "three";
 import type { Box } from "./boxModels/boxModelTypes";
 import { FX_HIDDEN_SCALE, HERO_DANCE_S, heroFor, type AvatarBone, type AvatarBox, type HeroOutfit } from "./heroAvatars";
@@ -16,7 +18,7 @@ type Vec3 = readonly [number, number, number];
 type AvatarSpec = {
   boxes: AvatarBox[]; pivots: Partial<Record<Bone, Vec3>>; kind: "person" | "quadruped" | "biped" | "floater";
   /** Effect bones at the model root, hidden outside the Dance clip. */
-  fxPivots?: Partial<Record<"fx1" | "fx2", Vec3>>;
+  fxPivots?: Partial<Record<"fx1" | "fx2" | "fx3", Vec3>>;
   dance?: () => THREE.KeyframeTrack[];
 };
 
@@ -88,9 +90,9 @@ function personSpec(id: string): AvatarSpec {
   const spec: AvatarSpec = { boxes: b, kind: "person", pivots: { legL: [-LEG_X, HIP_Y, 0], legR: [LEG_X, HIP_Y, 0], armL: [-ARM_X, SHOULDER_Y, 0], armR: [ARM_X, SHOULDER_Y, 0] } };
   const hero = heroFor(id);
   if (hero) {
-    b.push(...hero.extras);
+    b.push(...hero.extras, ...sampleHeroDetails(id));
     spec.fxPivots = {};
-    for (const [bone, fx] of Object.entries(hero.fx) as ["fx1" | "fx2", { pivot: Vec3; boxes: AvatarBox[] }][]) { spec.fxPivots[bone] = fx.pivot; b.push(...fx.boxes); }
+    for (const [bone, fx] of Object.entries(hero.fx) as ["fx1" | "fx2" | "fx3", { pivot: Vec3; boxes: AvatarBox[] }][]) { spec.fxPivots[bone] = fx.pivot; b.push(...fx.boxes); }
     spec.dance = hero.dance;
   }
   return spec;
@@ -107,7 +109,7 @@ const PET_COLOURS: readonly [RegExp, string, string][] = [
   [/frog|cactus|alien|demon|dino|ankylo|oviraptor|pachy|plesio|ptero|spino|stego|trex|tricer|caterpillar|tree|cthulhu|minion|green/, "#5fae5a", "#2f6b3a"],
   [/fish|jelly|fugu|anglerfish|crab|blue|parrot|macaw|peacock|hummingbird|platypus|cyclops|mushroom|bat/, "#3f9ad1", "#e04f5f"],
 ];
-function petPlan(id: string): AvatarSpec["kind"] {
+function petPlan(id: string): "quadruped" | "biped" | "floater" {
   if (/fish|shark|whale|jelly|fugu|bluetang|ghost|bee|bat|ptero|plesio|cthulhu|skull|mushroom/.test(id)) return "floater";
   if (/bird|chick|parrot|penguin|duck|owl|goose|rooster|eagle|flamingo|kiwi|macaw|peacock|pelican|toucan|hummingbird|chicken|minion|alien|cyclops|yeti|demon|trex|oviraptor|carnotaurus|spino|tree|cactus/.test(id)) return "biped";
   return "quadruped";
@@ -123,10 +125,12 @@ function petSpec(id: string): AvatarSpec {
     const s = (v: number) => v * big;
     for (const [x, z, leg] of [[-1, 1, "legFL"], [1, 1, "legFR"], [-1, -1, "legBL"], [1, -1, "legBR"]] as const) b.push([x * s(0.09), 0, z * s(0.13), s(0.07), s(0.14), s(0.07), main, leg]);
     b.push([0, s(0.14), 0, s(0.26), s(0.16), s(0.38), main, "body"], [0, s(0.15), s(0.02), s(0.2), s(0.06), s(0.3), accent, "body"]);
-    b.push([0, s(0.22), s(0.24), s(0.2), s(0.18), s(0.18), main, "body"], [0, s(0.24), s(0.335), s(0.1), s(0.07), s(0.04), accent, "body"]);
-    b.push([-s(0.07), s(0.4), s(0.22), s(0.05), s(0.06), s(0.04), main, "body"], [s(0.07), s(0.4), s(0.22), s(0.05), s(0.06), s(0.04), main, "body"]);
-    eyes(s(0.32), s(0.331), s(0.05));
+    const neck = /giraffe/.test(id) ? s(0.32) : 0;
+    b.push([0, s(0.22) + neck, s(0.24), s(0.2), s(0.18), s(0.18), main, "body"], [0, s(0.24) + neck, s(0.335), s(0.1), s(0.07), s(0.04), accent, "body"]);
+    b.push([-s(0.07), s(0.4) + neck, s(0.22), s(0.05), s(0.06), s(0.04), main, "body"], [s(0.07), s(0.4) + neck, s(0.22), s(0.05), s(0.06), s(0.04), main, "body"]);
+    eyes(s(0.32) + neck, s(0.331), s(0.05));
     b.push([0, s(0.24), -s(0.22), s(0.05), s(0.05), s(0.1), main, "tail"]);
+    b.push(...petSpeciesDetails(id, kind, main, accent, big));
     return { boxes: b, kind, pivots: { legFL: [-s(0.09), s(0.14), s(0.13)], legFR: [s(0.09), s(0.14), s(0.13)], legBL: [-s(0.09), s(0.14), -s(0.13)], legBR: [s(0.09), s(0.14), -s(0.13)], tail: [0, s(0.26), -s(0.18)] } };
   }
   if (kind === "biped") {
@@ -135,6 +139,7 @@ function petSpec(id: string): AvatarSpec {
     b.push([-0.13, 0.18, 0, 0.03, 0.14, 0.16, main, "armL"], [0.13, 0.18, 0, 0.03, 0.14, 0.16, main, "armR"]);
     b.push([0, 0.38, 0.02, 0.2, 0.16, 0.2, main, "body"], [0, 0.42, 0.13, 0.06, 0.04, 0.06, "#f2a33a", "body"]);
     eyes(0.47, 0.121, 0.05);
+    b.push(...petSpeciesDetails(id, kind, main, accent));
     return { boxes: b, kind, pivots: { legL: [-0.06, 0.12, 0.02], legR: [0.06, 0.12, 0.02], armL: [-0.13, 0.3, 0], armR: [0.13, 0.3, 0] } };
   }
   // Floaters hover above the ground and only bob and wag their tail.
@@ -142,6 +147,7 @@ function petSpec(id: string): AvatarSpec {
   b.push([-0.15, 0.26, 0, 0.08, 0.02, 0.14, accent, "armL"], [0.15, 0.26, 0, 0.08, 0.02, 0.14, accent, "armR"]);
   eyes(0.3, 0.171, 0.06);
   b.push([0, 0.2, -0.22, 0.04, 0.14, 0.1, accent, "tail"]);
+  b.push(...petSpeciesDetails(id, kind, main, accent));
   return { boxes: b, kind, pivots: { armL: [-0.11, 0.27, 0], armR: [0.11, 0.27, 0], tail: [0, 0.27, -0.17] } };
 }
 

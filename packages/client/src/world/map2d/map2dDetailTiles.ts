@@ -11,6 +11,7 @@ const BUILD_PER_FRAME = 1;
 const CACHE_LIMIT = 96;
 /** Tiles are drawn at a rounded zoom and scaled by the small remainder, so smooth zooming does not rebuild every step. */
 const ZOOM_BUCKET_PX_PER_M = 4;
+const ZOOM_SETTLE_MS = 180;
 
 export type TileIndex = { tx: number; tz: number };
 
@@ -31,19 +32,24 @@ export function tileZoom(pxPerM: number) {
 export class Map2dDetailTiles {
   private readonly cache = new Map<string, HTMLCanvasElement>();
   private contentKey = "";
+  private previousZoom: number | undefined;
+  private zoomChangedAtMs = Number.NEGATIVE_INFINITY;
 
-  draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, layout: RoomLayout, contentKey: string) {
+  draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, layout: RoomLayout, contentKey: string, nowMs: number) {
     if (contentKey !== this.contentKey) { this.cache.clear(); this.contentKey = contentKey; }
+    if (this.previousZoom !== undefined && this.previousZoom !== p.pxPerM) this.zoomChangedAtMs = nowMs;
+    this.previousZoom = p.pxPerM;
     const zoom = tileZoom(p.pxPerM);
     const factor = p.pxPerM / zoom;
     let built = 0;
+    let pending = false;
     // Tile coordinates at the bucket zoom, for the area the screen covers at the real zoom.
     const reach = { center: p.center, widthPx: p.widthPx / factor, heightPx: p.heightPx / factor };
     for (const { tx, tz } of visibleTiles(reach, zoom)) {
       const key = `${zoom}:${tx}:${tz}`;
       let tile = this.cache.get(key);
       if (!tile) {
-        if (built >= BUILD_PER_FRAME) continue;
+        if (nowMs - this.zoomChangedAtMs < ZOOM_SETTLE_MS || built >= BUILD_PER_FRAME) { pending = true; continue; }
         built += 1;
         tile = this.build(layout, zoom, tx, tz);
         if (this.cache.size >= CACHE_LIMIT) this.cache.delete(this.cache.keys().next().value!);
@@ -53,7 +59,7 @@ export class Map2dDetailTiles {
       const top = p.heightPx / 2 + (tz * TILE_PX / zoom - p.center.z) * p.pxPerM;
       ctx.drawImage(tile, Math.round(left), Math.round(top), Math.ceil(TILE_PX * factor), Math.ceil(TILE_PX * factor));
     }
-    return built > 0;
+    return built > 0 || pending;
   }
 
   private build(layout: RoomLayout, zoom: number, tx: number, tz: number) {

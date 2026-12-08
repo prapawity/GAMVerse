@@ -8,10 +8,10 @@ const GUIDE_RANGE_M = 8;
 export type AlignmentGuide = { axis: "x" | "z"; at: number; from: number; to: number };
 export type PlacementFeedback = { issue: PropPlacementIssue | null; guides: AlignmentGuide[] };
 
-export function placementFeedback(asset: string, x: number, z: number, layout: Pick<RoomLayout, "props" | "walls" | "doors" | "zones">): PlacementFeedback {
+export function placementFeedback(asset: string, x: number, z: number, layout: Pick<RoomLayout, "props" | "walls" | "doors" | "zones">, rotation = 0): PlacementFeedback {
   const definition = roomPropDefinition(asset);
   if (!definition) return { issue: null, guides: [] };
-  const ghost = { id: "~ghost", asset, x, z, rotation: 0, width: definition.width, depth: definition.depth, collision: definition.collision };
+  const ghost = { id: "~ghost", asset, x, z, rotation, width: definition.width, depth: definition.depth, collision: definition.collision };
   const issue = definition.placementClass === "small" ? null : propPlacementIssue(ghost, layout);
   const guides: AlignmentGuide[] = [];
   for (const prop of layout.props) {

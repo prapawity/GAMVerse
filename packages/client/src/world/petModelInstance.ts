@@ -3,8 +3,8 @@ import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { hasLargeSkinnedMeshScale } from "./petModelCompatibility";
 
-const PET_HEIGHT_M = 0.92;
-const PET_MIN_MODEL_HEIGHT_M = 0.001;
+const PET_LONGEST_DIMENSION_M = 0.7;
+const PET_MIN_MODEL_DIMENSION_M = 0.001;
 
 export interface PetModelInstance {
   model: THREE.Object3D;
@@ -66,7 +66,7 @@ export async function createPetModelInstance(
     const bounds = new THREE.Box3().setFromObject(model);
     const size = bounds.getSize(new THREE.Vector3());
     const center = bounds.getCenter(new THREE.Vector3());
-    const scale = PET_HEIGHT_M / Math.max(size.y, PET_MIN_MODEL_HEIGHT_M);
+    const scale = PET_LONGEST_DIMENSION_M / Math.max(size.x, size.y, size.z, PET_MIN_MODEL_DIMENSION_M);
     model.scale.setScalar(scale);
     model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
     model.traverse(child => {

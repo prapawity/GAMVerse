@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { characterBoxes, petBoxes } from "../voxelAvatars";
-import { KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
+import { KENNEY_BLASTER_IDS, WEAPON_PRESETS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, VOXEL_PROPS, voxelPropBoxes } from "@gammyverse/shared";
 import type { Box } from "./boxModelTypes";
 import { TRANSPORTER_BOX_MODELS } from "./transporterBoxModels";
+import { blasterBoxes } from "./blasterBoxModels";
+import { weaponBoxes } from "./weaponBoxModels";
 
 // Hand-authored voxel-art models: each prop is a few flat-coloured boxes at real size (metres), like Crossy Road
 // furniture. Carving voxels from generated views turned seats, beds and vehicles into striped staircases and loose
@@ -17,25 +19,9 @@ const BOX_MODELS: Record<string, BoxModel> = {};
 // Every transporter (vehicle id) has its own model at drive size (transporterBoxModels.ts).
 for (const [id, boxes] of TRANSPORTER_BOX_MODELS) BOX_MODELS[id] = { assets: [id], boxes };
 
-// Blasters: 18 in-house box models, ~0.5 m long, barrel along -z (forward), grip down. Each id varies body colour,
-// barrel length, a scope and a drum, so the inventory cards differ.
-const BLASTER_BODY = ["#e8742a", "#3f74c9", "#4aa36c", "#c25bd6", "#e04f5f", "#f2c14e"] as const;
-KENNEY_BLASTER_IDS.forEach((id, i) => {
-  const body = BLASTER_BODY[i % BLASTER_BODY.length]!, dark = "#2b2f36", glow = "#6fe3ff";
-  const barrel = 0.16 + (i % 3) * 0.08;
-  const boxes: Box[] = [
-    [0, 0.1, 0, 0.09, 0.1, 0.26, body],
-    [0, 0.13, -0.13 - barrel / 2, 0.05, 0.05, barrel, dark],
-    [0, 0.13, -0.13 - barrel - 0.01, 0.06, 0.06, 0.02, glow],
-    [0, 0, 0.07, 0.06, 0.12, 0.06, dark],
-    [0, 0.06, -0.01, 0.03, 0.05, 0.04, dark],
-    [0, 0.12, 0.16, 0.07, 0.07, 0.08, body],
-  ];
-  if (i % 2 === 0) boxes.push([0, 0.2, -0.02, 0.04, 0.04, 0.12, dark], [0, 0.205, -0.085, 0.035, 0.035, 0.01, glow]);
-  if (Math.floor(i / 6) === 1) boxes.push([0, 0.03, -0.06, 0.08, 0.08, 0.08, body]);
-  if (Math.floor(i / 6) === 2) boxes.push([0.055, 0.12, 0, 0.01, 0.03, 0.2, glow], [-0.055, 0.12, 0, 0.01, 0.03, 0.2, glow]);
-  BOX_MODELS[id] = { assets: [id], boxes };
-});
+// Blasters share their silhouettes with the FPS view, world models and inventory previews.
+KENNEY_BLASTER_IDS.filter(id => id.startsWith("blaster-")).forEach((id, index) => { BOX_MODELS[id] = { assets: [id], boxes: blasterBoxes(index) }; });
+for (const weapon of WEAPON_PRESETS) BOX_MODELS[weapon.id] = { assets: [weapon.id], boxes: weaponBoxes(weapon.id) };
 
 // Characters and pets as plain boxes, for picker cards and portraits (the world draws their rigged version).
 for (const id of KENNEY_CHARACTER_IDS) { let boxes: Box[] | undefined; BOX_MODELS[id] = { assets: [id], get boxes() { return (boxes ??= characterBoxes(id)); } }; }

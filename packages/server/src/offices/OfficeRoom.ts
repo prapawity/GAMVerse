@@ -37,7 +37,7 @@ import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import { autoMoveTravelMode, findAutoRoute } from "./routeNavigation.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
 import { autoMoveLandingPoint, autoMoveTeleportLanding } from "./autoTeleport.js";
-import { isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig } from "@gammyverse/shared";
+import { isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
@@ -371,7 +371,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       const end = readVector(shot.end);
       if (!start || !end) return;
       const now = performance.now();
-      if (now - (this.lastBlasterShotAtBySessionId.get(client.sessionId) ?? 0) < 220) return;
+      const action = weaponAction(shooter.weaponId);
+      if (now - (this.lastBlasterShotAtBySessionId.get(client.sessionId) ?? 0) < action.cooldownMs) return;
       const sceneX = shooter.x + this.world.width / 2;
       const sceneZ = shooter.z + this.world.depth / 2;
       if (Math.hypot(start.x - sceneX, start.z - sceneZ) > 4 || start.y < 0 || start.y > 8) return;
@@ -379,10 +380,10 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       // Keep both the tracer and hit scan inside a short, predictable range.
       // Map coordinates are expressed in world units, so 10 here is 10 grid
       // blocks/meters in the office map.
-      const maxShotRange = 10;
+      const maxShotRange = action.rangeM;
       if (shotDistance < 0.2 || shotDistance > maxShotRange) return;
       this.lastBlasterShotAtBySessionId.set(client.sessionId, now);
-      const event = { shooterSessionId: client.sessionId, start, end };
+      const event = { shooterSessionId: client.sessionId, weaponId: shooter.weaponId, start, end };
       // Send transient tracer events only to active clients within 100 map
       // units of the shooter, rather than broadcasting to the whole office.
       for (const recipient of this.clients) {
@@ -403,6 +404,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       if (shooterZone !== targetZone) return;
       const targetX = target.x + this.world.width / 2;
       const targetZ = target.z + this.world.depth / 2;
+      if ((action.kind === "blade" || action.kind === "staff") && Math.hypot(targetX - sceneX, targetZ - sceneZ) > action.rangeM + 1) return;
       const rayX = end.x - start.x;
       const rayY = end.y - start.y;
       const rayZ = end.z - start.z;

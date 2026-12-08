@@ -2,7 +2,8 @@ import type { Object3D } from "three";
 import type { RoomLayoutZone } from "@gammyverse/shared";
 import { PROP_MODEL_LOAD_BATCH_SIZE, PROP_RENDER_CULL_INTERVAL_MS, shouldLoadPropModel, shouldRenderDistanceCulledProp } from "./propDistanceCulling";
 import type { RoadsideSceneryVisibility } from "./roadsideScenery";
-import { isCoveredPosition, isInsideZone, type ZonePosition } from "./zoneVisibility";
+import { type ZonePosition } from "./zoneVisibility";
+import { coveredZoneIndex } from "./coveredZoneIndex";
 export type DeferredPropModel = { propId: string; position: ZonePosition; started: boolean; start: () => void };
 type PropVisibilityFocus = ZonePosition & { rotation?: number };
 /** Camera forward uses the same (sin, cos) convention as player facing. */
@@ -13,6 +14,7 @@ export class PropModelVisibility {
   private nextLoadAtMs = 0;
   private nextCullAtMs = 0;
   private coveredKey = "";
+  private isCovered = coveredZoneIndex([]);
   update(now: number, editing: boolean, local: (ZonePosition & { rotation?: number }) | undefined, focus: PropVisibilityFocus,
     roadsideScenery: RoadsideSceneryVisibility, deferredPropModelLoads: readonly DeferredPropModel[], distanceCulledPropVisuals: readonly Object3D[],
     covered: readonly RoomLayoutZone[], offset: ZonePosition, editProps = false, zones: readonly RoomLayoutZone[] = [], currentPrivateZoneId: string | null = null): void {
@@ -24,10 +26,8 @@ export class PropModelVisibility {
     const distanceObserver = editing ? focusInLayout : local ?? focusInLayout;
     // Every room's props stay visible, in play and in the editors (Gather-style); no room is isolated.
     const key = JSON.stringify([covered.map(zone => zone.id), editing]);
-    if (this.coveredKey !== key) { this.nextCullAtMs = 0; this.coveredKey = key; }
-    const hiddenInLayout = (position: ZonePosition) => {
-      return isCoveredPosition(position, covered);
-    };
+    if (this.coveredKey !== key) { this.nextCullAtMs = 0; this.coveredKey = key; this.isCovered = coveredZoneIndex(covered); }
+    const hiddenInLayout = this.isCovered;
     const hiddenInWorld = (position: ZonePosition) => hiddenInLayout({ x: position.x - offset.x, z: position.z - offset.z });
     if (now >= this.nextCullAtMs) {
       // Both editors show every prop wherever the camera turns, zooms or pans, so nothing is edited blind.

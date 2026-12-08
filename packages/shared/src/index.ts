@@ -1,3 +1,6 @@
+export { AIRFIELD_PAD_RADIUS_M, CIVIC_TRACK_WIDTH_M, campusCivicDesign } from "./campusCivicDesign.js";
+import { WEAPON_PRESETS } from "./weaponPresets.js";
+export * from "./weaponPresets.js";
 export * from "./officeShareLinks.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
@@ -59,6 +62,25 @@ export const KENNEY_CHARACTER_IDS = [
   "character-kaykit-barbarian", "character-kaykit-knight", "character-kaykit-mage", "character-kaykit-ranger",
   "character-kaykit-rogue", "character-kaykit-rogue-hooded",
   "character-hero-kaze", "character-hero-ren", "character-hero-sora", "character-hero-rocco", "character-hero-yami", "character-hero-gou",
+  "character-anime-zoro", "character-anime-sasuke", "character-anime-sukuna", "character-anime-rukia",
+  "character-anime-tanjiro", "character-anime-nezuko", "character-anime-saitama", "character-anime-genos",
+  "character-anime-goku", "character-anime-vegeta",
+  "character-aot-eren", "character-aot-mikasa", "character-aot-armin", "character-aot-levi", "character-aot-erwin", "character-aot-hange",
+  "character-aot-attack-titan", "character-aot-colossal-titan", "character-aot-armored-titan", "character-aot-female-titan",
+  "character-anime-nami", "character-anime-sanji", "character-anime-robin", "character-anime-usopp",
+  "character-anime-chopper", "character-anime-franky", "character-anime-brook", "character-anime-jinbe",
+  "character-anime-sakura", "character-anime-kakashi", "character-anime-hinata", "character-anime-itachi",
+  "character-anime-gaara", "character-anime-minato", "character-anime-jiraiya", "character-anime-rock-lee",
+  "character-anime-yuji", "character-anime-megumi", "character-anime-nobara", "character-anime-yuta",
+  "character-anime-maki", "character-anime-nanami", "character-anime-toji", "character-anime-mahito",
+  "character-anime-byakuya", "character-anime-renji", "character-anime-toshiro", "character-anime-kenpachi",
+  "character-anime-uryu", "character-anime-orihime", "character-anime-aizen", "character-anime-yoruichi",
+  "character-anime-zenitsu", "character-anime-inosuke", "character-anime-rengoku", "character-anime-giyu",
+  "character-anime-shinobu", "character-anime-mitsuri", "character-anime-tengen", "character-anime-muichiro",
+  "character-anime-tatsumaki", "character-anime-fubuki", "character-anime-king", "character-anime-garou",
+  "character-anime-mumen-rider", "character-anime-speed-o-sound-sonic", "character-anime-bang", "character-anime-atomic-samurai",
+  "character-anime-gohan", "character-anime-piccolo", "character-anime-krillin", "character-anime-trunks",
+  "character-anime-bulma", "character-anime-frieza", "character-anime-android-18", "character-anime-cell",
 ] as const;
 export type KenneyCharacterId = typeof KENNEY_CHARACTER_IDS[number];
 export const DEFAULT_CHARACTER_ID: KenneyCharacterId = "character-female-a";
@@ -97,6 +119,7 @@ export const KENNEY_BLASTER_IDS = [
   "blaster-a", "blaster-b", "blaster-c", "blaster-d", "blaster-e", "blaster-f",
   "blaster-g", "blaster-h", "blaster-i", "blaster-j", "blaster-k", "blaster-l",
   "blaster-m", "blaster-n", "blaster-o", "blaster-p", "blaster-q", "blaster-r",
+  ...WEAPON_PRESETS.map((weapon) => weapon.id),
 ] as const;
 export type KenneyBlasterId = (typeof KENNEY_BLASTER_IDS)[number];
 export type KenneyPetId = typeof KENNEY_PET_IDS[number];
@@ -111,6 +134,7 @@ export const KENNEY_VEHICLE_IDS = [
   "kenney-editor-car-kit-tractor-shovel", "kenney-editor-car-kit-tractor", "kenney-editor-car-kit-truck-flat",
   "kenney-editor-car-kit-truck", "kenney-editor-car-kit-van",
   "transport-hover-bike", "transport-mini-bus", "transport-saucer", "transport-scooter",
+  "transport-airplane", "transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airship",
 ] as const;
 export type KenneyVehicleId = typeof KENNEY_VEHICLE_IDS[number];
 

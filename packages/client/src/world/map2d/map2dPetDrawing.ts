@@ -4,6 +4,9 @@ import { petSpriteSourceRect } from "./petSpriteGeometry";
 import { petFollowTarget } from "../petFollowPosition";
 
 const PET_HEIGHT_M = 0.92;
+const PET_DISPLAY_SCALE = 1.7;
+const PET_MIN_SIZE_PX = 24;
+const PET_MAX_SIZE_PX = 110;
 
 export type Map2dPetActor = { x: number; z: number; elevation: 0; local: false; draw(ctx: CanvasRenderingContext2D, projection: Map2dProjection): void };
 type PetSpriteSource = { get(petId: string | undefined): HTMLCanvasElement | null };
@@ -18,7 +21,7 @@ export function map2dPetActor(sessionId: string, player: Map2dPlayer, sprites?: 
       const screen = worldToScreen(projection, { x, z });
       const sprite = sprites?.get(player.petId);
       if (!sprite) return;
-      const size = Math.max(18, Math.min(64, PET_HEIGHT_M * projection.pxPerM));
+      const size = Math.max(PET_MIN_SIZE_PX, Math.min(PET_MAX_SIZE_PX, PET_HEIGHT_M * PET_DISPLAY_SCALE * projection.pxPerM));
       const source = petSpriteSourceRect(player.rotation, player.visual ?? { motion: "idle", stridePhaseRad: 0 }, nowMs);
       ctx.save();
       ctx.shadowColor = "rgba(23, 33, 30, 0.3)";

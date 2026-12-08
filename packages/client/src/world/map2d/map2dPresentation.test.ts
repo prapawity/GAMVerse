@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { map2dStaticCacheKey } from "./map2dStaticLayer";
-import { parseMap2dPresentationPreference, resolveMap2dPresentation } from "./map2dPresentation";
+import { map2dPresentationForScale, parseMap2dPresentationPreference, resolveMap2dPresentation } from "./map2dPresentation";
 import { Map2dFrameChanges } from "./map2dFrameChanges";
+
+test("20 percent zoom and below show zone overview, except while editing", () => {
+  assert.equal(map2dPresentationForScale(12, false), "simplified");
+  assert.equal(map2dPresentationForScale(6, false), "simplified");
+  assert.equal(map2dPresentationForScale(12.01, false), "immersive");
+  assert.equal(map2dPresentationForScale(6, true), "immersive");
+});
 
 test("presentation changes invalidate the static bitmap even at identical geometry and zoom", () => {
   assert.notEqual(map2dStaticCacheKey(null, 1, 12, "simplified"), map2dStaticCacheKey(null, 1, 12, "immersive"));

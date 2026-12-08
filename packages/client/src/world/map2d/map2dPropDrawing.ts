@@ -1,3 +1,5 @@
+import { FOREST_TREES, isCivicForestThicket } from "../civicForest";
+import { drawCivicSurface } from "./map2dCivicSurfaces";
 import { boxModelBoxes } from "../../assets/boxModels/boxModels";
 import { boxModelGlows, drawBoxModel, glowPulse, quarterTurn } from "./boxModelSprite";
 import { map2dPropAnimationTick, propAnimationPhase } from "./map2dPropAnimation";
@@ -351,6 +353,20 @@ export function drawMap2dPropGround(ctx: CanvasRenderingContext2D, p: Map2dProje
 }
 /** Local normalized shapes retain the authoritative saved footprint and rotation. */
 export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection, prop: RoomLayoutProp): void {
+  if (isCivicForestThicket(prop)) {
+    const cosine = Math.cos(prop.rotation), sine = Math.sin(prop.rotation);
+    const trees = FOREST_TREES.map(tree => ({ ...tree,
+      xM: prop.x + tree.x * prop.width * cosine + tree.z * prop.depth * sine,
+      zM: prop.z - tree.x * prop.width * sine + tree.z * prop.depth * cosine,
+    })).sort((a, b) => a.zM - b.zM);
+    for (const tree of trees) {
+      const boxes = boxModelBoxes(tree.asset);
+      if (!boxes) continue;
+      const point = worldToScreen(p, { x: tree.xM, z: tree.zM });
+      drawBoxModel(ctx, tree.asset, boxes, prop.rotation, point.x, point.y - (prop.elevation ?? 0) * p.pxPerM, p.pxPerM * tree.scale);
+    }
+    return;
+  }
   const ground = worldToScreen(p, prop);
   const elevationPx = (prop.elevation ?? 0) * p.pxPerM;
   const screen = { x: ground.x, y: ground.y - elevationPx };
@@ -378,6 +394,7 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   // A ground-plane yaw must not tip upright tree and streetlight sprites onto their sides.
   if (!tallLandmark) ctx.rotate(-prop.rotation);
   ctx.lineWidth = OUTLINE_WIDTH_PX;
+  if (drawCivicSurface(ctx, prop, widthPx, depthPx)) { ctx.restore(); return; }
   const useCompactLod = map2dPropUsesCompactLod(prop.id, Math.max(widthPx, depthPx));
   // Trees and poles are read by their upright silhouette in this oblique map.
   // A footprint-fitted top-down/model thumbnail turns them into flat tiles when

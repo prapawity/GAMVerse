@@ -1,6 +1,6 @@
 import { spaceStarTile } from "../spaceBackdrop";
 import { layoutHasAnimatedProps, propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
-import type { Map2dPresentation } from "./map2dPresentation";
+import { map2dPresentationForScale, type Map2dPresentation } from "./map2dPresentation";
 import { drawMap2dRoomLabels } from "./map2dRoomLabels";
 import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import {
@@ -37,6 +37,7 @@ import { petSpriteAnimationRedrawDue } from "./petSpriteGeometry";
 import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, map2dPropVisualBox, type Map2dPropMove } from "./map2dPropEditing";
 import { placementFeedback, type PlacementFeedback } from "../placementFeedback";
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
+import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./boxModelSprite";
 
 const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)";
 const MARQUEE_STROKE = "#ffffff";
@@ -97,6 +98,7 @@ export function persistMap2dPreference(view: "2d" | "3d"): void {
 }
 export class Map2dRenderer {
   readonly staticLayer = new Map2dStaticLayer();
+  private readonly overviewLayer = new Map2dStaticLayer();
   private readonly detailTiles = new Map2dDetailTiles();
   private detailTilesPending = false;
   private readonly portraits = new AvatarPortraits();
@@ -131,6 +133,7 @@ export class Map2dRenderer {
     canvas.style.touchAction = "none";
     canvas.addEventListener("pointerdown", this.pointerDown);
     canvas.addEventListener("pointermove", this.pointerMove);
+    canvas.addEventListener("pointerleave", this.pointerLeave);
     canvas.addEventListener("pointerup", this.pointerUp);
     canvas.addEventListener("pointercancel", this.pointerCancel);
     canvas.addEventListener("lostpointercapture", this.pointerCancel);
@@ -161,14 +164,18 @@ export class Map2dRenderer {
       // Shift-click on a prop adds it to the selection; Shift-drag on empty map boxes props, as in 3D.
       if (!event.shiftKey) this.pointer.moveProp = move;
       else if (!move) this.pointer.marquee = point;
+      this.changes.invalidate();
     }
   };
   private hoverWorld: Map2dPoint | null = null;
-  private ghostFeedback: { key: string; feedback: PlacementFeedback } | null = null;
+  private ghostFeedback: { key: string; layout: RoomLayout; feedback: PlacementFeedback } | null = null;
   private readonly pointerMove = (event: PointerEvent): void => {
     const pointer = this.pointer;
     const state = this.state;
-    if (state?.visible && state.editProps) this.hoverWorld = screenToWorld(this.projection, this.point(event));
+    if (state?.visible && state.editProps) {
+      this.hoverWorld = screenToWorld(this.projection, this.point(event));
+      this.changes.invalidate();
+    }
     if (!pointer || pointer.id !== event.pointerId || !state?.visible) return;
     const point = this.point(event);
     pointer.dragged ||= isMap2dDrag(pointer.start, point);
@@ -193,10 +200,17 @@ export class Map2dRenderer {
       });
     pointer.previous = point;
   };
+  private readonly pointerLeave = (): void => {
+    if (!this.pointer && this.hoverWorld) {
+      this.hoverWorld = null;
+      this.changes.invalidate();
+    }
+  };
   private readonly pointerUp = (event: PointerEvent): void => {
     const pointer = this.pointer;
     if (!pointer || pointer.id !== event.pointerId) return;
     this.pointer = null;
+    if (this.state?.editProps) this.changes.invalidate();
     if (pointer.button !== 0) return;
     const state = this.state;
     const point = this.point(event);
@@ -234,7 +248,11 @@ export class Map2dRenderer {
   };
   private readonly contextMenu = (event: MouseEvent): void => { event.preventDefault(); };
   private readonly pointerCancel = (event: PointerEvent): void => {
-    if (this.pointer?.id === event.pointerId) this.pointer = null;
+    if (this.pointer?.id === event.pointerId) {
+      this.pointer = null;
+      this.hoverWorld = null;
+      this.changes.invalidate();
+    }
   };
   private readonly wheel = (event: WheelEvent): void => {
     const state = this.state;
@@ -277,12 +295,13 @@ export class Map2dRenderer {
     if (move?.target && state.layout) {
       // Check the new spot against the layout without the moved prop, so it does not collide with itself.
       const others = { ...state.layout, props: props.filter((prop) => prop.id !== move.id) };
+      const dragged = props.find((prop) => prop.id === move.id);
+      const rotation = dragged?.rotation ?? 0;
       const key = `move|${move.id}|${move.target.x.toFixed(2)}|${move.target.z.toFixed(2)}`;
-      if (this.ghostFeedback?.key !== key) this.ghostFeedback = { key, feedback: placementFeedback(move.asset, move.target.x, move.target.z, others) };
-      drawMap2dPlacementGhost(ctx, p, move.asset, move.target, this.ghostFeedback.feedback);
+      if (this.ghostFeedback?.key !== key || this.ghostFeedback.layout !== state.layout) this.ghostFeedback = { key, layout: state.layout, feedback: placementFeedback(move.asset, move.target.x, move.target.z, others, rotation) };
+      drawMap2dPlacementGhost(ctx, p, move.asset, move.target, this.ghostFeedback.feedback, rotation);
       // The rest of a multi-selection follows by the same offset (outline only; the drop checks every prop).
       const selected = state.selectedPropIds ?? [];
-      const dragged = props.find((prop) => prop.id === move.id);
       if (dragged && selected.length > 1 && selected.includes(move.id)) {
         const dx = move.target.x - dragged.x, dz = move.target.z - dragged.z;
         const followers = props.filter((prop) => prop.id !== move.id && selected.includes(prop.id)).map((prop) => ({ ...prop, x: prop.x + dx, z: prop.z + dz }));
@@ -293,7 +312,7 @@ export class Map2dRenderer {
     const asset = state.placingAsset, hover = this.hoverWorld, layout = state.layout;
     if (!asset || !hover || !layout) return;
     const key = `${asset}|${hover.x.toFixed(2)}|${hover.z.toFixed(2)}|${props.length}`;
-    if (this.ghostFeedback?.key !== key) this.ghostFeedback = { key, feedback: placementFeedback(asset, hover.x, hover.z, layout) };
+    if (this.ghostFeedback?.key !== key || this.ghostFeedback.layout !== layout) this.ghostFeedback = { key, layout, feedback: placementFeedback(asset, hover.x, hover.z, layout) };
     drawMap2dPlacementGhost(ctx, p, asset, hover, this.ghostFeedback.feedback);
   }
   /** Props editor: where the selected prop's action menu sits (top-centre of its drawing, in client pixels). */
@@ -315,6 +334,7 @@ export class Map2dRenderer {
     this.changes.invalidate();
   }
   frame(state: Map2dFrame): Map2dPoint | undefined {
+    state = { ...state, presentation: map2dPresentationForScale(state.projection.pxPerM, Boolean(state.editing || state.editProps)) };
     const idleAnimationsChanged = state.idleAnimationsEnabled !== this.state?.idleAnimationsEnabled;
     this.state = state;
     this.canvas.style.display = state.visible ? "block" : "none";
@@ -346,9 +366,9 @@ export class Map2dRenderer {
         break;
       }
     }
-    const spriteAnimationDue = petSpriteAnimationRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs);
+    const spriteAnimationDue = state.presentation !== "simplified" && petSpriteAnimationRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs);
     const propTick = state.reduceMotion ? 0 : propAnimationTick(state.nowMs);
-    const propAnimationDue = propTick !== this.lastPropAnimationTick && layoutHasAnimatedProps(state.layout);
+    const propAnimationDue = state.presentation !== "simplified" && propTick !== this.lastPropAnimationTick && layoutHasAnimatedProps(state.layout);
     if (propAnimationDue) { this.lastPropAnimationTick = propTick; setMap2dPropAnimationTick(propTick); }
     // Keep redrawing while floor tiles are still being built, so a still map sharpens within a few frames.
     const tilesPending = this.detailTilesPending;
@@ -366,6 +386,7 @@ export class Map2dRenderer {
     const p = this.projection;
     const ctx = this.canvas.getContext("2d");
     if (!ctx) return;
+    beginMap2dSpriteFrame();
     ctx.setTransform(p.dpr, 0, 0, p.dpr, 0, 0);
     ctx.fillStyle = ctx.createPattern(spaceStarTile(), "repeat") ?? MAP2D_COLORS.outside;
     ctx.fillRect(0, 0, p.widthPx, p.heightPx);
@@ -418,7 +439,8 @@ export class Map2dRenderer {
     }
     const staticProps = this.staticLayout?.props ?? [];
     const visibleProps = movingVehicleProps.length ? [...staticProps, ...movingVehicleProps] : staticProps;
-    this.staticLayer.update(
+    const background = state.presentation === "simplified" ? this.overviewLayer : this.staticLayer;
+    background.update(
       this.staticLayout,
       state.widthM,
       state.depthM,
@@ -426,10 +448,10 @@ export class Map2dRenderer {
       p.pxPerM,
       state.presentation,
     );
-    this.staticLayer.blit(ctx, p);
+    background.blit(ctx, p);
     // Sharp floors at play zoom: full-resolution tiles over the capped whole-map bitmap (map2dDetailTiles.ts).
     if (this.staticLayout && state.presentation !== "simplified" && p.pxPerM > this.staticLayer.bitmapPxPerM * 1.25
-        && this.detailTiles.draw(ctx, p, this.staticLayout, this.staticLayer.contentKey)) this.detailTilesPending = true;
+        && this.detailTiles.draw(ctx, p, this.staticLayout, this.staticLayer.contentKey, state.nowMs)) this.detailTilesPending = true;
     if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes);
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
     let doorAnimationActive = false;
@@ -446,7 +468,7 @@ export class Map2dRenderer {
       movingVehicleProps,
       undefined,
       state.layout?.props,
-      actors => { doorAnimationActive = drawMap2dSceneOverlay(ctx, p, visibleProps, this.staticLayout, actors,
+      state.presentation === "simplified" ? undefined : actors => { doorAnimationActive = drawMap2dSceneOverlay(ctx, p, visibleProps, this.staticLayout, actors,
         state.nowMs, state.editing ? p.center : undefined, {
           editing: Boolean(state.editing),
           editProps: Boolean(state.editProps),
@@ -454,7 +476,7 @@ export class Map2dRenderer {
           lockedZoneIds: state.lockedZoneIds,
         }); },
       () => {
-        drawMap2dInteraction(ctx, p, visibleProps, state.localId ? this.playerFrames.players.get(state.localId) : undefined);
+        if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.localId ? this.playerFrames.players.get(state.localId) : undefined);
         if (state.editProps) this.drawPropEditing(ctx, p, state);
       },
       this.petSprites,
@@ -468,11 +490,13 @@ export class Map2dRenderer {
       });
     }
     drawMap2dRoomLabels(ctx, p, state.layout?.zones ?? []);
+    if (endMap2dSpriteFrame()) this.detailTilesPending = true;
   }
   dispose(): void {
     if (this.doorAnimationFrame) cancelAnimationFrame(this.doorAnimationFrame);
     this.doorAnimationFrame = 0;
     this.staticLayer.dispose();
+    this.overviewLayer.dispose();
     this.detailTiles.dispose();
     this.portraits.dispose();
     this.petSprites.dispose();
@@ -482,6 +506,7 @@ export class Map2dRenderer {
     this.staticLayout = null;
     this.canvas.removeEventListener("pointerdown", this.pointerDown);
     this.canvas.removeEventListener("pointermove", this.pointerMove);
+    this.canvas.removeEventListener("pointerleave", this.pointerLeave);
     this.canvas.removeEventListener("pointerup", this.pointerUp);
     this.canvas.removeEventListener("pointercancel", this.pointerCancel);
     this.canvas.removeEventListener("lostpointercapture", this.pointerCancel);

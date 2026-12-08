@@ -94,6 +94,32 @@ test("zooming reuses sprites: nearby scales share one cached size", async () => 
   assert.ok(new Set(Array.from({ length: 200 }, (_, i) => spriteScaleBucket(16 + i * 0.08))).size <= 5, "a full zoom doubling paints at most five sizes");
 });
 
+test("new prop sprites are built over multiple frames and reuse another scale while waiting", async () => {
+  const { beginMap2dSpriteFrame, endMap2dSpriteFrame, drawBoxModel } = await import("./boxModelSprite");
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  let created = 0, drawn = 0;
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { createElement: () => { created++; return { width: 0, height: 0, getContext: () => null }; } } });
+  const ctx = { drawImage() { drawn++; } } as unknown as CanvasRenderingContext2D;
+  const draw = (scale: number) => { for (const id of ["frame-budget-a", "frame-budget-b", "frame-budget-c"]) drawBoxModel(ctx, id, [seat], 0, 0, 0, scale); };
+  try {
+    beginMap2dSpriteFrame(); draw(32);
+    assert.equal(created, 2);
+    assert.equal(endMap2dSpriteFrame(), true);
+    beginMap2dSpriteFrame(); draw(32);
+    assert.equal(created, 3);
+    assert.equal(endMap2dSpriteFrame(), false);
+    drawn = 0;
+    beginMap2dSpriteFrame(); draw(64);
+    assert.equal(endMap2dSpriteFrame(), true);
+    assert.equal(drawn, 3, "the delayed sprite uses its cached smaller version");
+    beginMap2dSpriteFrame(); draw(64);
+    assert.equal(endMap2dSpriteFrame(), false);
+  } finally {
+    endMap2dSpriteFrame();
+    if (original) Object.defineProperty(globalThis, "document", original); else Reflect.deleteProperty(globalThis, "document");
+  }
+});
+
 test("paint order stays fast for voxel models with thousands of boxes", async () => {
   const { paintOrder } = await import("./boxModelSprite");
   const boxes: Box[] = [];

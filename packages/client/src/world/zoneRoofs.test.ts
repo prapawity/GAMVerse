@@ -57,3 +57,23 @@ test("3D roof rows show left names and right status dots, update status, and reu
   }
   assert.equal(host.children[0].removed, true);
 });
+
+test("roster layout reads host dimensions once even with several occupied rooms", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { createElement: () => new Element() } });
+  const host = new Element();
+  let widths = 0, heights = 0;
+  Object.defineProperties(host, { clientWidth: { get() { widths++; return 800; } }, clientHeight: { get() { heights++; return 600; } } });
+  const zones: RoomLayoutZone[] = [0, 1, 2].map(i => ({ id: `room-${i}`, name: "Room", kind: "meeting", x: i, z: 0, width: 10, depth: 10, color: "#fff" }));
+  const camera = new OrthographicCamera(-10, 10, 10, -10, 0.1, 100);
+  camera.position.z = 10; camera.updateMatrixWorld(true);
+  const roofs = new ZoneRoofs(zones, host as unknown as HTMLElement, { x: 0, z: 0 });
+  try {
+    roofs.update(zones, [{ x: 0, z: 0, username: "a", displayName: "Alice" }], camera, true);
+    assert.equal(widths, 1);
+    assert.equal(heights, 1);
+  } finally {
+    roofs.dispose();
+    if (original) Object.defineProperty(globalThis, "document", original); else Reflect.deleteProperty(globalThis, "document");
+  }
+});

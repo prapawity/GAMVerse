@@ -1,3 +1,6 @@
+import { keepRoadVehicleSpot } from "./campusRoadVehicleSelection.js";
+import { appendCampusCivicHangouts } from "./campusCivicHangout.js";
+import { campusCivicDesign } from "./campusCivicDesign.js";
 import { TRANSPORTERS } from "./transporters.js";
 import { STUDIO_SIZE_M } from "./campusPrivateRoomTemplate.js";
 import { appendCampusCityBlocks } from "./campusCityBlocks.js";
@@ -53,7 +56,7 @@ const PERIMETER_ROAD_INSET_M = 8;
 // Outer verge plus the ring street: the strip every room must stay clear of.
 const MAP_EDGE_VERGE_M = 4;
 const RING_STREET_WIDTH_M = 8;
-const TEAM_MEETING_GAP_DECOR_ASSET = "vx-fountain-round-stone";
+const TEAM_MEETING_GAP_DECOR_ASSET = "vx-flower-bed-mixed-green";
 const SMALL_MEETING_WIDTH_M = 20;
 const GENERIC_ROOM_COLUMNS = 3;
 const LARGE_TEAM_ROOM_COLUMNS = 4;
@@ -63,6 +66,7 @@ const SMALL_MEETING_DEPTH_M = 16;
 const LARGE_MEETING_WIDTH_M = 28;
 const LARGE_MEETING_DEPTH_M = 20;
 const OUTDOOR_FLOOR_COVERAGE = 0.09;
+const MAX_ROADSIDE_LANDSCAPING_PROPS = 1200;
 // Street furniture rhythm along the kerb, in metres.
 const STREET_LIGHT_SPACING_M = 18;
 const STREET_BIN_SPACING_M = 24;
@@ -71,7 +75,7 @@ const STREET_LIGHT_LIMIT = 120;
 // Utility poles reuse the 5 m park lamp post until a dedicated pole model exists.
 // Street trees alternate between a broadleaf and a conifer; accents are flower beds and benches.
 const ROADSIDE_TREE_ASSETS = ["vx-tree-round-lime", "vx-tree-tall-green"] as const;
-const ROADSIDE_ACCENT_ASSETS = ["vx-fountain-round-stone", "vx-bench-slat-oak"] as const;
+const ROADSIDE_ACCENT_ASSETS = ["vx-flower-bed-mixed-green", "vx-bench-slat-oak"] as const;
 const ROADSIDE_TREE_SPACING_M = 9;
 const ROADSIDE_TREE_OFFSET_M = 2.2;
 const ROADSIDE_TREE_LIMIT = 160;
@@ -361,6 +365,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   const roads = formatTemplateRoadways(campusLoopRoads(layout.zones, { width, depth }, compactCampus, compactPlan?.edgeRoadZ));
   layout.roadways = roads;
   appendCampusCivicParkProps(layout, compactCampus, { width, depth });
+  appendCampusCivicHangouts(layout);
   appendCampusCityBlocks(layout);
 
   // Cars are parked on the wide roads with enough room between them to drive through.
@@ -411,6 +416,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   const nearDoor = (x: number, z: number) => doorPoints.some((point) => Math.abs(point.x - x) < VEHICLE_DOOR_CLEARANCE_M && Math.abs(point.z - z) < VEHICLE_DOOR_CLEARANCE_M);
   const parkedVehicles: Array<{ x: number; z: number }> = [];
   for (let index = 0; index < vehicleSpots.length; index += 1) {
+    if (!keepRoadVehicleSpot(index)) continue;
     // Slide a car along its street, alternately ahead and behind, until it is clear of every doorway and still on the map.
     // A street lined with doors (a team row opening onto it) has no such spot; the car then parks on the side street.
     const findSpot = (start: { x: number; z: number; rotation: number }) => {
@@ -437,6 +443,24 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     layout.props.push({ id: `campus-vehicle-${index + 1}`, asset, ...spot, collision: definition.collision, width: definition.width, depth: definition.depth });
   }
 
+  // Add aircraft as ordinary persisted transporter props on new campuses.
+  const civic = campusCivicDesign(layout);
+  if (civic) for (const [index, pad] of civic.pads.entries()) {
+    const asset = ["transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airplane"][index]!;
+    const definition = ROOM_PROP_CATALOG.find(item => item.asset === asset);
+    if (!definition) continue;
+    if (layout.props.some(prop => Math.abs(prop.x - pad.x) < (prop.width + definition.width) / 2 + 1 && Math.abs(prop.z - pad.z) < (prop.depth + definition.depth) / 2 + 1)) continue;
+    layout.props.push({ id: `campus-airfield-aircraft-${index + 1}`, asset, ...pad, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth });
+  }
+
+  if (civic) for (const [index, spot] of civic.parkingSpots.entries()) {
+    const asset = ["car-sedan", "car-taxi", "vehicle-suv", "vehicle-speedster", "transport-scooter", "transport-mini-bus"][index]!;
+    const definition = ROOM_PROP_CATALOG.find(item => item.asset === asset);
+    if (!definition) continue;
+    if (layout.props.some(prop => Math.abs(prop.x - spot.x) < (prop.width + definition.width) / 2 + 0.5 && Math.abs(prop.z - spot.z) < (prop.depth + definition.depth) / 2 + 0.5)) continue;
+    layout.props.push({ id: `campus-car-park-${index + 1}`, asset, ...spot, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth });
+  }
+
   // Street furniture stays beside the road surface, outside room footprints,
   // and clear of parked cars. Keeping these as ordinary catalog props means
   // their assets remain editable while road slabs/markings stay lightweight.
@@ -452,6 +476,8 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     if (roads.some((road) => inFootprint(x, z, road.x, road.z, road.width + definition.width + 0.2, road.depth + definition.depth + 0.2))) return false;
     if (layout.zones.some((zone) => Math.abs(x - zone.x) < zone.width / 2 + halfW && Math.abs(z - zone.z) < zone.depth / 2 + halfD)) return false;
     if (layout.props.some((prop) => Math.abs(x - prop.x) < (prop.width + definition.width) / 2 + 0.7 && Math.abs(z - prop.z) < (prop.depth + definition.depth) / 2 + 0.7)) return false;
+    if (/^vx-street-(?:lamp|light-(?!traffic))/.test(definition.asset) && layout.props.some(prop =>
+      /^vx-street-(?:lamp|light-(?!traffic))/.test(prop.asset) && Math.hypot(x - prop.x, z - prop.z) < 10)) return false;
     return Math.abs(x) + definition.width / 2 <= width / 2 && Math.abs(z) + definition.depth / 2 <= depth / 2;
   };
   if (streetLight) {
@@ -546,7 +572,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   // landscaping candidates beside road edges only. Rooms and roadways are
   // excluded from the denominator, and model footprints cannot overlap them.
   const landscapingAssets = [
-    "vx-fountain-round-stone", // Flower bed
+    "vx-flower-bed-mixed-green", // Flower bed
     "vx-tree-round-lime", // Broadleaf tree
     "vx-tree-tall-green", // Conifer tree
     "vx-picnic-table-classic-oak", // Shrub
@@ -567,7 +593,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     "vx-tree-bush-green",
     "vx-tree-bush-autumn",
   ].map((asset) => ROOM_PROP_CATALOG.find((item) => item.asset === asset)).filter((item): item is (typeof ROOM_PROP_CATALOG)[number] => Boolean(item));
-  const flowerBedAsset = "vx-fountain-round-stone";
+  const flowerBedAsset = "vx-flower-bed-mixed-green";
   const landscapeFamilies = [
     landscapingAssets.filter((item) => /tree|conifer/i.test(item.asset)),
     landscapingAssets.filter((item) => /shrub|bush|flower|plant/i.test(item.asset) && item.asset !== flowerBedAsset),
@@ -663,7 +689,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     };
     for (const candidate of landscapingCandidates) {
       // Voxel greenery is compact, so the planted area alone could exceed the prop limit on the largest campuses.
-      if (occupiedOutdoorCells.size >= targetArea || layout.props.length >= MAX_OFFICE_PROPS) break;
+      if (occupiedOutdoorCells.size >= targetArea || landscapingIndex >= MAX_ROADSIDE_LANDSCAPING_PROPS || layout.props.length >= MAX_OFFICE_PROPS) break;
       const point = cellPosition(candidate.column, candidate.row);
       // Keep compatible families together in 12 m patches: tree canopy,
       // understory, and rock accents each form their own small landscape

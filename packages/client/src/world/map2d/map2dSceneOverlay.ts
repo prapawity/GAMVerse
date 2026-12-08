@@ -1,3 +1,5 @@
+import { wallVisible } from "./map2dWallVisibility";
+import { isCivicForestThicket } from "../civicForest";
 import { boxModelBoxes } from "../../assets/boxModels/boxModels";
 import { drawSeatFront } from "./boxModelSprite";
 import { drawMap2dPropGround } from "./map2dPropDrawing";
@@ -74,6 +76,7 @@ export function drawMap2dSceneOverlay(
   }
   const deepObstacles: DeepObstacle[] = [];
   for (const wall of layout ? map2dWallDrawItems(layout) : []) {
+    if (!wallVisible(wall.visualBounds, projection)) continue;
     if (wall.bounds && wall.bounds.near - wall.bounds.far > DEEP_OBSTACLE_MIN_DEPTH_M) deepObstacles.push(wall.bounds);
     items.push({ depth: wall.depth, elevation: 0, order: 0, draw: actors => wall.draw(ctx, projection, actors, doorProgress) });
   }
@@ -98,7 +101,7 @@ export function drawMap2dSceneOverlay(
     const halfDepthPx = (sine * prop.width + cosine * prop.depth) * projection.pxPerM / 2;
     const definition = roomPropDefinition(prop.asset);
     const elevationPx = (prop.elevation ?? 0) * projection.pxPerM;
-    const liftPx = (definition?.height ?? 0) * MODEL_SPRITE_HEIGHT_PROJECTION_RATIO * projection.pxPerM;
+    const liftPx = (isCivicForestThicket(prop) ? 3.5 : definition?.height ?? 0) * MODEL_SPRITE_HEIGHT_PROJECTION_RATIO * projection.pxPerM;
     if (center.x + halfWidthPx < 0 || center.x - halfWidthPx > projection.widthPx
       || center.y - elevationPx + halfDepthPx < 0
       || center.y - elevationPx - halfDepthPx - liftPx > projection.heightPx) continue;
@@ -107,7 +110,7 @@ export function drawMap2dSceneOverlay(
       ? supportIndex?.find(prop.asset, prop.x, prop.z, prop.rotation, prop.id) ?? null
       : null;
     // Rugs and floor tiles lie under everything standing on them, whatever their centre.
-    const flat = isFlatGroundProp(definition, prop.elevation);
+    const flat = !isCivicForestThicket(prop) && isFlatGroundProp(definition, prop.elevation);
     const platform = isWalkOnPlatform(definition);
     const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM;
     if (!flat && !platform && !prop.elevation && halfDepthM * 2 > DEEP_OBSTACLE_MIN_DEPTH_M)

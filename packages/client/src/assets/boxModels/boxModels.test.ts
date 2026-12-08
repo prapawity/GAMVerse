@@ -36,3 +36,29 @@ test("every prop the furnished room templates place inside rooms has a box model
   const missing = [...new Set(inRooms.filter((prop) => !boxModelFor(prop.asset) && !roomPropDefinition(prop.asset)?.geometry).map((prop) => prop.asset))];
   assert.deepEqual(missing, []);
 });
+
+test("FPS blasters have six distinct silhouettes and all variants render", async () => {
+  const { KENNEY_BLASTER_IDS } = await import("@gammyverse/shared");
+  const { blasterBoxes } = await import("./blasterBoxModels");
+  const silhouettes = Array.from({ length: 6 }, (_, family) => JSON.stringify(blasterBoxes(family * 3).map(box => box.slice(0, 6))));
+  assert.equal(new Set(silhouettes).size, 6);
+  for (const id of KENNEY_BLASTER_IDS) {
+    const model = boxModelFor(id);
+    assert.ok(model, id);
+    assert.ok(createBoxModelObject(model).children.length > 0, id);
+  }
+});
+
+test("all twenty additional weapons have distinct selectable models", async () => {
+  const { WEAPON_PRESETS, KENNEY_BLASTER_IDS } = await import("@gammyverse/shared");
+  const { boxModelBoxes } = await import("./boxModels");
+  assert.equal(WEAPON_PRESETS.length, 20);
+  const appearances = new Set<string>();
+  for (const weapon of WEAPON_PRESETS) {
+    assert.ok((KENNEY_BLASTER_IDS as readonly string[]).includes(weapon.id), weapon.id);
+    const boxes = boxModelBoxes(weapon.id);
+    assert.ok(boxes && boxes.length >= 1, weapon.id);
+    appearances.add(JSON.stringify(boxes));
+  }
+  assert.equal(appearances.size, WEAPON_PRESETS.length);
+});

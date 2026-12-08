@@ -46,6 +46,9 @@ export class ZoneRoofs {
       return;
     }
     const occupants = [...players];
+    // Read host dimensions before updating any labels to avoid repeated synchronous layout per occupied room.
+    const hostWidth = this.host.clientWidth;
+    const hostHeight = this.host.clientHeight;
     for (const [id, entry] of this.entries) {
       const { roof, label, zone } = entry;
       const rows = roof.visible ? zoneOccupantRows(zone, occupants) : [];
@@ -70,8 +73,8 @@ export class ZoneRoofs {
       const inView = rows.length > 0 && this.projection.z >= -1 && this.projection.z <= 1 && Math.abs(this.projection.x) <= 1 && Math.abs(this.projection.y) <= 1;
       label.style.display = inView ? "block" : "none";
       if (inView) {
-        label.style.left = `${(this.projection.x + 1) * this.host.clientWidth / 2}px`;
-        label.style.top = `${(1 - this.projection.y) * this.host.clientHeight / 2}px`;
+        label.style.left = `${(this.projection.x + 1) * hostWidth / 2}px`;
+        label.style.top = `${(1 - this.projection.y) * hostHeight / 2}px`;
       }
     }
   }

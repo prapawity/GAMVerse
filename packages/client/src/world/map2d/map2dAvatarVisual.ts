@@ -43,7 +43,7 @@ export function advanceMap2dAvatarVisual(visual: Map2dAvatarVisual, step: Map2dA
   const stridePhaseRad = motion === "walking"
     ? (visual.stridePhaseRad + Math.min(distanceM / WALK_STRIDE_LENGTH_M, step.deltaS * WALK_MAX_CYCLES_PER_S) * FULL_CIRCLE_RAD) % FULL_CIRCLE_RAD : 0;
   const danceElapsedS = motion === "idle" && step.dancing
-    ? visual.danceElapsedS === undefined ? 0 : (visual.danceElapsedS + step.deltaS) % AVATAR_DANCE_DURATION_S
+    ? visual.danceElapsedS === undefined ? 0 : (visual.danceElapsedS + step.deltaS) % (AVATAR_DANCE_DURATION_S * 3)
     : undefined;
   const changed = visual.motion !== motion || visual.stridePhaseRad !== stridePhaseRad ||
     (visual.danceElapsedS === undefined) !== (danceElapsedS === undefined);

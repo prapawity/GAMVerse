@@ -1,5 +1,4 @@
 import type { Map2dTravelFeedback } from "./map2d/map2dTravelFeedback";
-import type { RoomLayoutZone } from "@gammyverse/shared";
 import type { Dispatch, SetStateAction } from "react";
 import { cameraZoomButtonEvent } from "./camera/cameraInput";
 import type { CameraEvent, CameraState } from "./camera/cameraState";
@@ -12,8 +11,6 @@ interface WorldControlsProps {
   campusOverview: boolean;
   firstPersonView: boolean;
   appPaused: boolean;
-  personalDeskZone: RoomLayoutZone | null;
-  currentPrivateZoneId: string | null;
   activeFloatingGroup: "character" | "edit" | "view" | "zoom" | null;
   setActiveFloatingGroup: Dispatch<SetStateAction<"character" | "edit" | "view" | "zoom" | null>>;
   canEditMap: boolean;
@@ -25,7 +22,6 @@ interface WorldControlsProps {
   onToggleWeaponInventory: () => void;
   toggleCameraView: () => void;
   dispatchCamera: (event: CameraEvent) => void;
-  onGoToDesk: () => void;
   onReserveMeetingRoom?: () => void;
   tppZoomMaxDistanceM: number;
   travelFeedback?: Map2dTravelFeedback | null;
@@ -88,9 +84,7 @@ function CharacterControls(props: WorldControlsProps) {
       <button data-tutorial-target="office-camera-lock" type="button" className={`world-control-trigger${cameraLocked ? " is-active" : ""}`} aria-label={cameraLocked ? "Unlock camera angle" : "Lock camera behind character"} title={cameraLocked ? "Unlock camera angle" : "Lock camera behind character"} aria-pressed={cameraLocked} disabled={cameraState.mode === "fpp" || cameraState.editing} onClick={() => dispatchCamera({ type: "set-camera-lock", locked: !cameraLocked })}>
         <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{cameraLocked ? <><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0"/></> : <><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.2-2.4"/></>}</svg>
       </button>
-      {props.personalDeskZone && props.currentPrivateZoneId !== props.personalDeskZone.id && <button type="button" className="world-control-trigger" aria-label="Go to your desk" title="Go to your desk" disabled={props.appPaused} onClick={() => { setActiveFloatingGroup(null); props.onGoToDesk(); }}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11h18M5 11v9m14-9v9M7 11V4h10v7M10 7h4"/></svg>
-      </button>}
+
     </div>}
     <button data-tutorial-target="office-focus-character" type="button" className="world-control-trigger" aria-label="Character actions" title="Character actions" aria-expanded={isOpen} aria-controls="map-character-actions" onClick={() => setActiveFloatingGroup(group => group === "character" ? null : "character")}>
       <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.3 3-5 7-5s6.4 1.7 7 5"/></svg>
@@ -122,17 +116,14 @@ function MeetingScheduleControl({ appPaused, onReserveMeetingRoom }: Pick<WorldC
 }
 
 export function WorldControls(props: WorldControlsProps) {
-  const { cameraState, appPaused, personalDeskZone, currentPrivateZoneId, setActiveFloatingGroup, dispatchCamera, onGoToDesk } = props;
+  const { cameraState, appPaused, setActiveFloatingGroup, dispatchCamera } = props;
   if (cameraState.mode === "map2d") return <Map2dControls
     scalePxPerM={cameraState.map2dScalePxPerM}
     following={cameraState.following}
     disabled={appPaused}
-    hasDesk={Boolean(personalDeskZone)}
-    atDesk={Boolean(personalDeskZone && currentPrivateZoneId === personalDeskZone.id)}
     onZoom={(factor) => { dispatchCamera({ type: "set-view", view: "2d" }); if (!cameraState.following) dispatchCamera({ type: "manual-drag" }); dispatchCamera({ type: "map2d-scale", pxPerM: cameraState.map2dScalePxPerM * factor }); }}
     onFocus={() => { dispatchCamera({ type: "set-view", view: "2d" }); dispatchCamera({ type: "focus-character" }); }}
     onToggleFollow={() => dispatchCamera(cameraState.following ? { type: "manual-drag" } : { type: "focus-character" })}
-    onGoToDesk={onGoToDesk}
     tools={<><MeetingScheduleControl appPaused={appPaused} onReserveMeetingRoom={props.onReserveMeetingRoom} /><EditingControls {...props} /></>}
     travelFeedback={props.travelFeedback}
     onCancelTravel={props.onCancelTravel}

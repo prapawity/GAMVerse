@@ -26,3 +26,33 @@ test("fine furniture detail requires readable width and depth", () => {
   assert.equal(map2dPropDetailVisible(12, 12), true);
   assert.equal(map2dPropDetailVisible(120, 40), true);
 });
+
+test("park water, paths and bridges use their own ground colors instead of green fallback tiles", async () => {
+  const { drawMap2dProp } = await import("./map2dPropDrawing");
+  const fills: string[] = [];
+  let fillStyle = "";
+  const ctx = new Proxy({} as CanvasRenderingContext2D, {
+    get: (_target, key) => key === "fillRect" ? () => fills.push(fillStyle) : () => undefined,
+    set: (_target, key, value) => { if (key === "fillStyle") fillStyle = String(value); return true; },
+  });
+  const p = { center: { x: 0, z: 0 }, pxPerM: 10, widthPx: 400, heightPx: 400, dpr: 1 };
+  for (const asset of ["civic-park-water", "civic-park-path", "civic-park-bridge"]) {
+    drawMap2dProp(ctx, p, { id: asset, asset, x: 0, z: 0, width: 2, depth: 2, rotation: 0, collision: false });
+  }
+  assert.deepEqual(fills.filter(color => ["#4da5b8", "#e0d5bb", "#b28d69"].includes(color)), ["#4da5b8", "#e0d5bb", "#b28d69"]);
+});
+
+test("generated park ponds use the actual tree models while user water stays water", async () => {
+  const { isCivicForestThicket, createCivicForestThicket, FOREST_TREES } = await import("../civicForest");
+  const generated = { id: "campus-civic-park-pond-3-1", asset: "civic-park-water", width: 6, depth: 8 };
+  assert.ok(isCivicForestThicket(generated));
+  assert.equal(isCivicForestThicket({ ...generated, id: "my-water" }), false);
+  const model = createCivicForestThicket(generated.width, generated.depth);
+  assert.equal(model.children.length, FOREST_TREES.length);
+  assert.equal(model.userData.realScale, true);
+  for (const [index, child] of model.children.entries()) {
+    assert.equal(child.position.x, FOREST_TREES[index]!.x * generated.width);
+    assert.equal(child.position.z, FOREST_TREES[index]!.z * generated.depth);
+    assert.ok(child.children.some(mesh => mesh.userData.sharedRoomPropGeometry), "uses a real shared voxel tree model");
+  }
+});

@@ -33,4 +33,9 @@ export const TRANSPORTERS: readonly Transporter[] = [
   { id: "transport-mini-bus", label: "Mini bus", widthM: 1.3, heightM: 1.25 },
   { id: "transport-saucer", label: "Saucer", widthM: 1.6, heightM: 0.8 },
   { id: "transport-scooter", label: "Scooter", widthM: 0.5, heightM: 0.9 },
+  { id: "transport-airplane", label: "Hover airplane", widthM: 1.8, heightM: 0.85 },
+  { id: "transport-helicopter", label: "Hover helicopter", widthM: 1.8, heightM: 1.05 },
+  { id: "transport-shuttle", label: "Space shuttle", widthM: 1.4, heightM: 0.9 },
+  { id: "transport-starfighter", label: "Starfighter", widthM: 1.7, heightM: 0.7 },
+  { id: "transport-airship", label: "Airship", widthM: 1.4, heightM: 1.25 },
 ];

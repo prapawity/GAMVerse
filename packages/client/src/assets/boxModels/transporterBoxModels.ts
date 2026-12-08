@@ -1,5 +1,6 @@
 import { TRANSPORTERS, VEHICLE_MODEL_LENGTH_M, VOXEL_ANIM } from "@gammyverse/shared";
 import type { Box } from "./boxModelTypes";
+import { AERIAL_TRANSPORTER_BUILDERS } from "./aerialTransporterBoxModels";
 
 // One box model per transporter, authored at the drive size: VEHICLE_MODEL_LENGTH_M long along z, front at +z,
 // width from TRANSPORTERS. Everything hovers on dark pads over a glowing cyan skirt, the GAMVerse ship look.
@@ -46,6 +47,7 @@ function truck(w: number, cab: string, cargo: Box[]): Box[] {
 }
 
 const BUILDERS: Record<string, (w: number) => Box[]> = {
+  ...AERIAL_TRANSPORTER_BUILDERS,
   "car-sedan": (w) => car({ w, body: WHITE }),
   "car-hatchback-sports": (w) => [...car({ w, body: "#e04f5f", cabinZ: -0.2, cabinL: 0.9, cabinH: 0.22 }), [0, 0.45, -HALF + 0.12, w * 0.9, 0.04, 0.2, DARK]],
   "car-taxi": (w) => [...car({ w, body: "#f2c14e" }), [0, 0.75, -0.1, 0.36, 0.1, 0.16, WHITE, BLINK], [0, 0.3, 0, w + 0.01, 0.06, L - 0.3, DARK]],

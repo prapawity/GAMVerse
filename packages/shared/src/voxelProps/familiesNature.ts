@@ -106,4 +106,16 @@ const umbrellas = variants("umbrella", "Patio umbrella", "Outdoor", [{ id: "stri
     for (let y = 30; y < 38; y += 1) g.cylinder(16, y, 16, (38 - y) * 2, 1, (x, _y, z) => (shape.id === "striped" && Math.floor((Math.atan2(z - 16, x - 16) + Math.PI) / (Math.PI / 4)) % 2 ? p.light : p.main), A.sway);
   } }));
 
-export const NATURE_FAMILIES: VoxelPropDef[] = [...trees, ...potted, ...planters, ...flowers, ...benches, ...street, ...fountains, ...picnic, ...umbrellas];
+const foodCarts = variants("food-cart", "Food cart", "Outdoor", [{ id: "market", name: "market" }], [
+  { id: "red", name: "red", main: "#d86650", dark: "#a54b40", light: "#fff2da", accent: "#e8bb67" },
+  { id: "teal", name: "teal", main: "#56a99d", dark: "#337e78", light: "#fff2da", accent: "#e8bb67" },
+], (_shape, p) => ({ size: [32, 32, 20], collision: true, build: (g) => {
+  g.box(2, 3, 2, 30, 17, 18, p.main).box(2, 16, 1, 30, 18, 19, p.light);
+  for (const x of [5, 25]) for (const z of [1, 17]) g.box(x, 0, z, x + 3, 5, z + 3, DARK);
+  for (const x of [3, 27]) g.box(x, 18, 3, x + 2, 29, 5, p.dark);
+  g.box(0, 28, 1, 32, 31, 19, p.light);
+  for (let x = 0; x < 32; x += 8) g.box(x, 28, 1, x + 4, 31, 19, p.main);
+  g.box(5, 18, 12, 27, 19, 19, p.accent).box(8, 19, 14, 11, 23, 17, "#f2c14e").box(15, 19, 14, 18, 23, 17, "#7fb77e");
+} }));
+
+export const NATURE_FAMILIES: VoxelPropDef[] = [...trees, ...potted, ...planters, ...flowers, ...benches, ...street, ...fountains, ...picnic, ...umbrellas, ...foodCarts];

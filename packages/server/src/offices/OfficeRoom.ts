@@ -53,6 +53,8 @@ import { isMeetingRecordingMessage, MeetingRecordingConsent } from "./meetingRec
 // At most ceil(1000 / 30) = 34 input messages/s. Allow a three-second
 // buffered movement burst (102) plus 26 control/handshake messages.
 const OFFICE_MAX_MESSAGES_PER_SECOND_COUNT = 128;
+// Large offices can keep the browser busy building the world for longer than Colyseus's 15 s default.
+const SEAT_RESERVATION_TIMEOUT_S = 60;
 const DESK_MAP_CHANGED_LABEL = "The office desk map changed. Choose your desk again.";
 const INITIAL_MESSAGE_COUNT = 0;
 const PROXIMITY_GROUP_ID_BYTES = 12;
@@ -236,6 +238,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const maxClients = Number(process.env.ROOM_MAX_CLIENTS ?? 150);
     if (!Number.isInteger(maxClients) || maxClients < 1) throw new Error("ROOM_MAX_CLIENTS must be a positive integer.");
     this.maxClients = maxClients;
+    this.seatReservationTimeout = SEAT_RESERVATION_TIMEOUT_S;
     const rooms = OfficeRoom.roomsByOffice.get(options.officeId) ?? new Set<OfficeRoom>();
     rooms.add(this);
     OfficeRoom.roomsByOffice.set(options.officeId, rooms);

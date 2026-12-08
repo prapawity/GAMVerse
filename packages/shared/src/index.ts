@@ -58,6 +58,7 @@ export const KENNEY_CHARACTER_IDS = [
   "character-pm-mikel", "character-pm-baldman",
   "character-kaykit-barbarian", "character-kaykit-knight", "character-kaykit-mage", "character-kaykit-ranger",
   "character-kaykit-rogue", "character-kaykit-rogue-hooded",
+  "character-hero-kaze", "character-hero-ren", "character-hero-sora", "character-hero-rocco", "character-hero-yami", "character-hero-gou",
 ] as const;
 export type KenneyCharacterId = typeof KENNEY_CHARACTER_IDS[number];
 export const DEFAULT_CHARACTER_ID: KenneyCharacterId = "character-female-a";

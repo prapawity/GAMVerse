@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Box } from "./boxModels/boxModelTypes";
+import { FX_HIDDEN_SCALE, HERO_DANCE_S, heroFor, type AvatarBone, type AvatarBox, type HeroOutfit } from "./heroAvatars";
 
 // GAMVerse's own blocky characters and pets, built from boxes in code. Every box is skinned rigidly to one bone (body,
 // a leg or an arm), so the same model walks, runs, idles and sits through the clip names characterClips.ts and
@@ -10,9 +11,14 @@ const HIP_Y = 0.6, SHOULDER_Y = 1.0, LEG_X = 0.09, ARM_X = 0.29;
 const WALK_S = 0.9, RUN_S = 0.55, IDLE_S = 2.4, CLIP_SAMPLES = 17;
 const X_AXIS = new THREE.Vector3(1, 0, 0), Y_AXIS = new THREE.Vector3(0, 1, 0);
 
-type Bone = "body" | "legL" | "legR" | "armL" | "armR" | "legFL" | "legFR" | "legBL" | "legBR" | "tail";
-type AvatarBox = readonly [x: number, y: number, z: number, w: number, h: number, d: number, color: string, bone: Bone];
-type AvatarSpec = { boxes: AvatarBox[]; pivots: Partial<Record<Bone, readonly [number, number, number]>>; kind: "person" | "quadruped" | "biped" | "floater" };
+type Bone = AvatarBone;
+type Vec3 = readonly [number, number, number];
+type AvatarSpec = {
+  boxes: AvatarBox[]; pivots: Partial<Record<Bone, Vec3>>; kind: "person" | "quadruped" | "biped" | "floater";
+  /** Effect bones at the model root, hidden outside the Dance clip. */
+  fxPivots?: Partial<Record<"fx1" | "fx2", Vec3>>;
+  dance?: () => THREE.KeyframeTrack[];
+};
 
 /** Stable 32-bit hash of an id, so a character always gets the same look. */
 function hash(id: string): number {
@@ -29,7 +35,7 @@ const PANTS = ["#2b3a55", "#3a3f47", "#6b4f3a", "#1f2a36", "#55606e", "#2f4a3a"]
 const SHOES = ["#2b2f36", "#f2f2f0", "#6b3f25", "#c2402f"] as const;
 const EYE = "#1d1d24";
 
-type Outfit = { skin: string; hair: string; shirt: string; pants: string; shoes: string; hairStyle: "short" | "long" | "bun" | "bald" | "cap" | "hood" | "wizard" | "helmet" };
+type Outfit = HeroOutfit;
 
 /** Fixed looks for the themed presets; everyone else is mixed from the palettes by id. */
 const THEMED: Record<string, Partial<Outfit>> = {
@@ -43,6 +49,8 @@ const THEMED: Record<string, Partial<Outfit>> = {
 };
 
 export function characterOutfit(id: string): Outfit {
+  const hero = heroFor(id);
+  if (hero) return hero.outfit;
   const seed = hash(id);
   const female = /female|kate|samuela|jennifer|erika|lydia|olivia|rose/.test(id);
   const styles: Outfit["hairStyle"][] = female ? ["long", "bun", "long", "short"] : ["short", "short", "cap", "bald", "short"];
@@ -73,9 +81,19 @@ function personSpec(id: string): AvatarSpec {
     case "hood": b.push([0, 1.38, -0.02, 0.4, 0.1, 0.38, o.hair, "body"], [-0.19, 1.08, -0.02, 0.03, 0.34, 0.36, o.hair, "body"], [0.19, 1.08, -0.02, 0.03, 0.34, 0.36, o.hair, "body"], [0, 1.08, -0.19, 0.4, 0.34, 0.03, o.hair, "body"]); break;
     case "wizard": b.push([0, 1.38, 0, 0.5, 0.04, 0.5, o.hair, "body"], [0, 1.42, 0, 0.3, 0.14, 0.3, o.hair, "body"], [0, 1.56, 0, 0.18, 0.12, 0.18, o.hair, "body"], [0, 1.68, 0, 0.08, 0.1, 0.08, "#f2c14e", "body"]); break;
     case "helmet": b.push([0, 1.36, 0, 0.38, 0.12, 0.36, o.hair, "body"], [-0.18, 1.12, 0, 0.03, 0.26, 0.34, o.hair, "body"], [0.18, 1.12, 0, 0.03, 0.26, 0.34, o.hair, "body"]); break;
+    case "spiky": b.push(hairTop, [0, 1.26, -0.15, 0.36, 0.14, 0.04, o.hair, "body"],
+      [-0.12, 1.44, 0, 0.09, 0.11, 0.09, o.hair, "body"], [0, 1.45, 0.04, 0.09, 0.14, 0.09, o.hair, "body"], [0.12, 1.44, 0, 0.09, 0.11, 0.09, o.hair, "body"], [0, 1.44, -0.12, 0.09, 0.11, 0.09, o.hair, "body"]); break;
     case "bald": break;
   }
-  return { boxes: b, kind: "person", pivots: { legL: [-LEG_X, HIP_Y, 0], legR: [LEG_X, HIP_Y, 0], armL: [-ARM_X, SHOULDER_Y, 0], armR: [ARM_X, SHOULDER_Y, 0] } };
+  const spec: AvatarSpec = { boxes: b, kind: "person", pivots: { legL: [-LEG_X, HIP_Y, 0], legR: [LEG_X, HIP_Y, 0], armL: [-ARM_X, SHOULDER_Y, 0], armR: [ARM_X, SHOULDER_Y, 0] } };
+  const hero = heroFor(id);
+  if (hero) {
+    b.push(...hero.extras);
+    spec.fxPivots = {};
+    for (const [bone, fx] of Object.entries(hero.fx) as ["fx1" | "fx2", { pivot: Vec3; boxes: AvatarBox[] }][]) { spec.fxPivots[bone] = fx.pivot; b.push(...fx.boxes); }
+    spec.dance = hero.dance;
+  }
+  return spec;
 }
 
 // Pets: one generator per body plan, coloured by the animal's name.
@@ -136,7 +154,7 @@ function specFor(id: string, pet: boolean): AvatarSpec {
 }
 
 /** The avatar as plain boxes, for thumbnails and the 2D map (same Box format as prop box models). */
-export const characterBoxes = (id: string): Box[] => specFor(id, false).boxes.map(([x, y, z, w, h, d, c]) => [x, y, z, w, h, d, c]);
+export const characterBoxes = (id: string): Box[] => specFor(id, false).boxes.filter((box) => !box[7].startsWith("fx")).map(([x, y, z, w, h, d, c]) => [x, y, z, w, h, d, c]);
 export const petBoxes = (id: string): Box[] => specFor(id, true).boxes.map(([x, y, z, w, h, d, c]) => [x, y, z, w, h, d, c]);
 
 function track(name: string, duration: number, sample: (phase: number) => THREE.Quaternion | THREE.Vector3) {
@@ -176,6 +194,13 @@ function clipsFor(spec: AvatarSpec, bones: Map<Bone, THREE.Bone>): THREE.Animati
       track("armL.quaternion", 1, still(swing(-0.5))), track("armR.quaternion", 1, still(swing(-0.5))),
     ]));
   }
+  if (spec.fxPivots) {
+    // Effects stay hidden, and the body whole, in every clip but the signature move.
+    const reset = [...Object.keys(spec.fxPivots).map((bone) => track(`${bone}.scale`, 1, () => new THREE.Vector3(FX_HIDDEN_SCALE, FX_HIDDEN_SCALE, FX_HIDDEN_SCALE))),
+      track("body.scale", 1, () => new THREE.Vector3(1, 1, 1))];
+    for (const clip of clips) clip.tracks.push(...reset.map((t) => t.clone()));
+  }
+  if (spec.dance) clips.push(new THREE.AnimationClip("Dance", HERO_DANCE_S, spec.dance()));
   return clips;
 }
 
@@ -197,6 +222,16 @@ function buildRigged(spec: AvatarSpec): { scene: THREE.Group; animations: THREE.
     body.add(bone);
     bones.set(name, bone);
     boneList.push(bone);
+  }
+  const fxBones: THREE.Bone[] = [];
+  for (const [name, [x, y, z]] of Object.entries(spec.fxPivots ?? {}) as [Bone, Vec3][]) {
+    const bone = new THREE.Bone();
+    bone.name = name;
+    bone.position.set(x, y, z);
+    scene.add(bone);
+    bones.set(name, bone);
+    boneList.push(bone);
+    fxBones.push(bone);
   }
   const parts: THREE.BufferGeometry[] = [];
   const colour = new THREE.Color();
@@ -224,6 +259,8 @@ function buildRigged(spec: AvatarSpec): { scene: THREE.Group; animations: THREE.
   scene.add(mesh);
   scene.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(boneList));
+  // Bound at full size (a zero scale would make the bind matrices singular), then hidden until the move plays.
+  for (const bone of fxBones) bone.scale.setScalar(FX_HIDDEN_SCALE);
   return { scene, animations: clipsFor(spec, bones) };
 }
 

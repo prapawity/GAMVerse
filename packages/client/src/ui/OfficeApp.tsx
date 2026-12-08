@@ -84,6 +84,7 @@ import { applyConversationMediaIntent, ConversationAdmissionIntent } from "./med
 import type { LocalAudioTrack, LocalVideoTrack, RemoteAudioTrack, Room as LiveKitRoomInstance, RoomEvent } from "livekit-client";
 import { CharacterPreview3D } from "../world/CharacterPreview3D";
 import { characterLabel, petLabel as voxelPetLabel, petModelUrl } from "../assets/characterAssets";
+import { heroFor } from "../assets/heroAvatars";
 import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
 import { CHARACTER_SAVE_TIMEOUT_MS, characterSaveError } from "./characterSaveError";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
@@ -235,7 +236,8 @@ function characterDetails(characterId: CharacterSelectionId, models: PersonalAva
     return { label: customModel?.label ?? "Uploaded model", source: "Your uploaded model", preview: null };
   }
   const index = (KENNEY_CHARACTER_IDS as readonly string[]).indexOf(characterId);
-  return { label: characterLabel(characterId, Math.max(0, index)), source: "GAMVerse voxel character", preview: boxModelThumbnailUrl(characterId) };
+  const hero = heroFor(characterId);
+  return { label: characterLabel(characterId, Math.max(0, index)), source: hero ? `Signature move · ${hero.move} (dance to use it)` : "GAMVerse voxel character", preview: boxModelThumbnailUrl(characterId) };
 }
 
 const petLabel = (id: KenneyPetId) => voxelPetLabel(id);

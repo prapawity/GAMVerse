@@ -3477,7 +3477,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (framePolicy.update3dPresentation && animation?.lyingModel) applyLyingCharacterPose(animation.lyingModel, lying, undefined, undefined, -1);
         else if (framePolicy.update3dPresentation && animation?.danceBasePosition && animation.danceBaseRotation)
           applyLyingCharacterPose(animation.model, lying, animation.danceBasePosition, animation.danceBaseRotation);
-        if (framePolicy.update3dAnimation && animation && dancing && !reduceMotion) applyAvatarDance(animation, delta);
+        if (framePolicy.update3dAnimation && animation && dancing && !reduceMotion && !animation.danceAction) applyAvatarDance(animation, delta);
         const blend = avatarPoseBlend(delta, id === localId);
         const rotationOffset = animation?.rotationOffset ?? Math.PI;
         // Kenney's authored sit clip faces the opposite local direction from

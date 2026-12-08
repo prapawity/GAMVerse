@@ -1,3 +1,5 @@
+import { parsePlatformFeatureUpdate } from "../http/platformFeatureUpdate.js";
+import { officeCreationEndpoint } from "../http/officeCreationEndpoint.js";
 import { registerShareLinkEndpoints } from "../http/shareLinkEndpoints.js";
 import { readDiagnostics } from "../http/diagnosticEndpoints.js";
 import { startDiagnostics } from "../infra/diagnostics.js";
@@ -232,16 +234,17 @@ function configureApi() {
         const session = await requestSession(request);
         if (!session || session.role !== "maintainer") { response.status(403).json({ error: "Maintainer access required." }); return; }
         const feature = request.params.feature;
-        const key = feature === "map-editing" ? "mapEditing" : feature === "prop-editing" ? "propEditing" : feature === "google-sign-in" ? "googleSignIn" : null;
-        if (!key || typeof request.body?.enabled !== "boolean") { response.status(400).json({ error: "A valid feature and enabled value are required." }); return; }
-        if (key === "googleSignIn" && request.body.enabled && !isGoogleLoginEnabled()) { response.status(409).json({ error: "Google sign-in keys are not configured on the server." }); return; }
+        const parsed = parsePlatformFeatureUpdate(feature, request.body);
+        if ("error" in parsed) { response.status(400).json({ error: parsed.error }); return; }
+        const { key, enabled } = parsed;
+        if (key === "googleSignIn" && enabled && !isGoogleLoginEnabled()) { response.status(409).json({ error: "Google sign-in keys are not configured on the server." }); return; }
         try {
-          const flags = await setPlatformFeatureFlag(key, request.body.enabled);
-          try { if (database) await recordAuditEvent(database as never, { actorUsername: session.username, action: "platform.feature_changed", targetType: "platform", targetId: String(feature), metadata: { feature: String(feature), enabled: request.body.enabled } }); }
+          const flags = await setPlatformFeatureFlag(key, enabled);
+          try { if (database) await recordAuditEvent(database as never, { actorUsername: session.username, action: "platform.feature_changed", targetType: "platform", targetId: String(feature), metadata: { feature: String(feature), enabled } }); }
           catch (error) { logServerError("api", "maintainer.feature.audit.failed", error, { feature }); }
           try { await notifyRealtime("platform/features", { mapEditing: String(flags.mapEditing), propEditing: String(flags.propEditing) }); }
           catch (error) { logServerError("api", "maintainer.feature.broadcast.failed", error, { feature }); }
-          logServerEvent("api", "maintainer.feature.updated", { actor: session.username, feature, enabled: request.body.enabled });
+          logServerEvent("api", "maintainer.feature.updated", { actor: session.username, feature, enabled });
           response.setHeader("Cache-Control", "no-store");
           response.json({ ...flags, googleConfigured: isGoogleLoginEnabled() });
         } catch { response.status(503).json({ error: "Could not update platform feature." }); }
@@ -374,10 +377,8 @@ function configureApi() {
         response.status(result.status).json(result.body);
       });
       app.post("/offices", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try { response.status(201).json({ office: await createOffice(session.username, request.body?.name) }); }
-        catch (error) { response.status(400).json({ error: errorMessage(error) }); }
+        const result = await officeCreationEndpoint(await requestSession(request), request.body?.name, { readFeatures: readPlatformFeatureFlags, create: createOffice });
+        response.status(result.status).json(result.body);
       });
       app.delete("/offices/:officeId", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);

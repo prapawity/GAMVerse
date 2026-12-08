@@ -182,6 +182,42 @@ function withPointerRenderer(check: (handlers: Map<string, EventListener>, walks
   }
 }
 
+test("2D editing pointer updates redraw an otherwise idle map", () => {
+  withPointerRenderer((handlers, _walks, _pans, renderer, frame) => {
+    frame.editProps = true;
+    let draws = 0;
+    (renderer as unknown as { drawFrame: () => void }).drawFrame = () => { draws++; };
+    renderer.frame(frame);
+    renderer.frame(frame);
+    const before = draws;
+    handlers.get("pointermove")!(pointerEvent(PRIMARY_POINTER_ID));
+    renderer.frame(frame);
+    assert.equal(draws, before + 1);
+    handlers.get("pointerleave")!(pointerEvent(PRIMARY_POINTER_ID));
+    renderer.frame(frame);
+    assert.equal(draws, before + 2);
+    handlers.get("pointerdown")!({ ...pointerEvent(PRIMARY_POINTER_ID), shiftKey: true } as PointerEvent);
+    handlers.get("pointermove")!(pointerEvent(PRIMARY_POINTER_ID, DRAG_END_CLIENT_PX));
+    renderer.frame(frame);
+    assert.equal(draws, before + 3);
+    handlers.get("pointercancel")!(pointerEvent(PRIMARY_POINTER_ID));
+    renderer.frame(frame);
+    assert.equal(draws, before + 4);
+  });
+});
+
+test("2D renderer switches to zone overview at 20 percent and keeps edits detailed", () => {
+  withPointerRenderer((_handlers, _walks, _pans, renderer, frame) => {
+    const modes: string[] = [];
+    (renderer as unknown as { drawFrame: (state: Map2dFrame) => void }).drawFrame = state => { modes.push(state.presentation!); };
+    const overview = { ...frame, projection: { ...frame.projection, pxPerM: 11 } };
+    renderer.frame(overview);
+    renderer.frame({ ...overview, editProps: true });
+    renderer.frame({ ...frame, projection: { ...frame.projection, pxPerM: 13 } });
+    assert.deepEqual(modes, ["simplified", "immersive", "immersive"]);
+  });
+});
+
 test("map travel clicks are independent from drag gestures", () => {
   withPointerRenderer((handlers, walks) => {
     handlers.get("pointerdown")!(pointerEvent(PRIMARY_POINTER_ID));

@@ -1,4 +1,5 @@
 import { compactCivicLots } from "./campusCompactPlan.js";
+import { campusCivicDesign } from "./campusCivicDesign.js";
 import { CIVIC_PARK_ASSETS } from "./campusCivicParkCatalog.js";
 import { groveCandidates, type GroveBand } from "./campusParkGrove.js";
 import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
@@ -6,8 +7,6 @@ export { CIVIC_PARK_ASSETS } from "./campusCivicParkCatalog.js";
 
 const PATH_TILE_STEP_M = 2;
 const POND_HALF_OFFSET_M = 5;
-// Water sections are 6 m wide; a 2 m gap between them carries the bridge.
-const COMPACT_POND_HALF_OFFSET_M = 4;
 const TREE_CLEARANCE_M = 0.8;
 const QUARTER_TURN_RAD = Math.PI / 2;
 const HALF_TURN_RAD = Math.PI;
@@ -114,9 +113,9 @@ export function appendCampusCivicParkProps(layout: RoomLayout, compact: boolean,
     // Coordinates follow the original park plan, shifted into the lot and flattened to fit the civic row.
     const lots = compactCivicLots(layout);
     if (!lots) return;
-    const px = (value: number) => (lots.park.width / ORIGINAL_PARK_WIDTH_M) * (value - ORIGINAL_PARK_CENTRE_X_M) + lots.park.x;
+    const garden = campusCivicDesign(layout)!.garden;
+    const px = (value: number) => (garden.width / ORIGINAL_PARK_WIDTH_M) * (value - ORIGINAL_PARK_CENTRE_X_M) + garden.x;
     const pz = (value: number) => value * COMPACT_PARK_SCALE_Z;
-    pond(px(-150), 0, 3, COMPACT_POND_HALF_OFFSET_M);
     for (const [x1, z1, x2, z2] of [
       [-170, -28, -94, -28], [-170, 28, -94, 28], [-170, -28, -170, 28], [-94, -28, -94, 28], [-170, 0, -158, 0],
     ] as const) path(px(x1), pz(z1), px(x2), pz(z2));
@@ -134,10 +133,9 @@ export function appendCampusCivicParkProps(layout: RoomLayout, compact: boolean,
       const asset = PARK_ROCK_ASSETS[(index * 5 + 2) % PARK_ROCK_ASSETS.length]!;
       add(`west-public-park-rock-${index}`, asset, px(x), pz(z), (index % 4) * QUARTER_TURN_RAD, 0.25);
     }
-    // Finishing touches: flower beds around the pond and at the corners, lamps and bins along the path loop, and a second
-    // row of mixed trees in the east half of the lawn.
+    // Lamps, planters and mixed trees complete the smaller woodland.
     for (const [index, [x, z]] of ([[-158, -11], [-142, -11], [-158, 11], [-142, 11], [-166, -24], [-98, -24], [-166, 24], [-98, 24], [-132, -16], [-132, 16]] as const).entries()) {
-      add(`west-public-park-flowerbed-${index}`, "vx-fountain-round-stone", px(x), pz(z), 0, 0.3);
+      add(`west-public-park-flowerbed-${index}`, ["vx-flower-bed-mixed-green", "vx-flower-bed-tulips-green", "vx-planter-square-oak"][index % 3]!, px(x), pz(z), 0, 0.3);
     }
     for (const [index, [x, z]] of ([[-168, -26], [-96, -26], [-168, 26], [-96, 26], [-132, -26], [-132, 26], [-168, 0], [-96, 0]] as const).entries()) {
       add(`west-public-park-light-${index}`, "vx-street-light-square-steel", px(x), pz(z), 0, 0.3);
@@ -146,10 +144,14 @@ export function appendCampusCivicParkProps(layout: RoomLayout, compact: boolean,
       add(`west-public-park-bin-${index}`, "vx-street-bin-graphite", px(x), pz(z), HALF_TURN_RAD, 0.3);
     }
     let eastTreeIndex = 0;
-    for (const x of [-122, -112, -102] as const) for (const z of [-22, -12, 12, 22] as const) {
+    for (const x of [-124, -118, -112, -106, -100] as const) for (const z of [-22, -14, -8, 8, 14, 22] as const) {
       const index = eastTreeIndex++;
       const asset = PARK_TREE_ASSETS[(index * 3 + 5) % PARK_TREE_ASSETS.length]!;
       add(`west-public-park-grove-tree-${index}`, asset, px(x), pz(z), (index % 4) * QUARTER_TURN_RAD, TREE_CLEARANCE_M);
+    }
+    for (let x = -167; x <= -97; x += 7) for (const z of [-18, -6, 6, 18]) {
+      const index = eastTreeIndex++;
+      add(`west-public-park-dense-tree-${index}`, PARK_TREE_ASSETS[(index * 3 + 5) % PARK_TREE_ASSETS.length]!, px(x), pz(z), (index % 4) * QUARTER_TURN_RAD, 0.3);
     }
     return;
   }
@@ -160,7 +162,7 @@ export function appendCampusCivicParkProps(layout: RoomLayout, compact: boolean,
   const gardenSpots = compact ? COMPACT_GARDEN_CENTERS_M : GENERIC_GARDEN_CENTERS_M;
   for (const [index, [x, z]] of gardenSpots.entries()) {
     add(`tree-${index}`, "vx-tree-round-lime", x, z, 0, TREE_CLEARANCE_M);
-    add(`flowerbed-${index}`, "vx-fountain-round-stone", x, z + Math.sign(-z) * FLOWERBED_OFFSET_M, 0, TREE_CLEARANCE_M);
+    add(`flowerbed-${index}`, ["vx-flower-bed-mixed-green", "vx-flower-bed-tulips-green", "vx-planter-square-oak"][index % 3]!, x, z + Math.sign(-z) * FLOWERBED_OFFSET_M, 0, TREE_CLEARANCE_M);
   }
   const canopyX_M = compact ? COMPACT_CANOPY_X_M : GENERIC_CANOPY_X_M;
   const canopyZ_M = compact ? COMPACT_CANOPY_Z_M : GENERIC_CANOPY_Z_M;

@@ -1,10 +1,10 @@
-import { AVATAR_SPRITE_FRAME_HEIGHT_M, AVATAR_SPRITE_ABOVE_ANCHOR_PX, AVATAR_SPRITE_TARGET_HEIGHT_M } from "./avatarSpriteGeometry";
+import { AVATAR_DISPLAY_SCALE, AVATAR_SPRITE_FRAME_HEIGHT_M, AVATAR_SPRITE_ABOVE_ANCHOR_PX, AVATAR_SPRITE_TARGET_HEIGHT_M } from "./avatarSpriteGeometry";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MAP2D_MIN_SCALE_PX_PER_M, MAP2D_MAX_SCALE_PX_PER_M } from "./constants";
 import { avatarMarkerScale, avatarSpriteScale } from "./avatarSpriteGeometry";
 import { map2dHeadRadiusPx } from "./avatarPortraitGeometry";
-import { drawMap2dAvatar } from "./map2dAvatarDrawing";
+import { drawMap2dAvatar, drawMap2dAvatarIndicators } from "./map2dAvatarDrawing";
 import { drawMap2dDynamic } from "./map2dDynamicLayer";
 import type { Map2dRenderedPlayer } from "./map2dAvatarVisual";
 
@@ -74,7 +74,7 @@ test("dense-scene speaking rings and raised hands render after every head", () =
     return ring || hand ? [index] : [];
   });
   assert.equal(headIndices.length, 2);
-  assert.ok(indicatorIndices.length >= 3);
+  assert.ok(indicatorIndices.length >= 2);
   assert.ok(indicatorIndices.every(index => index > lastHeadIndex), "later heads must never overpaint a speaker ring or raised hand");
 });
 
@@ -105,7 +105,7 @@ test("selected characters grow and shrink proportionally with map zoom independe
     for (const [index, args] of draws.entries()) {
       assert.equal(args[0], image);
       const pxPerM = [MAP2D_MIN_SCALE_PX_PER_M, 12, MAP2D_MAX_SCALE_PX_PER_M][index];
-      assert.ok(Math.abs(Number(args[8]) - AVATAR_SPRITE_FRAME_HEIGHT_M * pxPerM) < 0.000001);
+      assert.ok(Math.abs(Number(args[8]) - AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_FRAME_HEIGHT_M * pxPerM) < 0.000001);
       assert.ok(Math.abs(Number(args[7]) / Number(args[8]) - 44 / 56) < 0.000001);
       assert.equal(args.length, 9, "crop a directional full-body frame rather than a head portrait");
     }
@@ -135,10 +135,10 @@ test("name clearance and foreground indicators track the scaled character at bot
     const markerScale = avatarMarkerScale(pxPerM);
     const markerRadiusPx = map2dHeadRadiusPx(pxPerM);
     const rings = drawing.calls.filter(call => call.method === "arc" && call.args[0] === 400 && Number(call.args[2]) > markerRadiusPx);
-    assert.deepEqual(rings.map(call => call.args[2]), [markerRadiusPx + 4 * markerScale, markerRadiusPx + 8 * markerScale]);
+    assert.deepEqual(rings.map(call => call.args[2]), [markerRadiusPx + 8 * markerScale]);
     const label = drawing.calls.filter(call => call.method === "roundRect").at(-1)!;
     // Names clear the visible body height (AVATAR_SPRITE_TARGET_HEIGHT_M), not the padded sprite frame.
-    const characterTopPx = 300 - AVATAR_SPRITE_TARGET_HEIGHT_M * pxPerM;
+    const characterTopPx = 300 - AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_TARGET_HEIGHT_M * pxPerM;
     assert.ok(Number(label.args[1]) + Number(label.args[3]) < characterTopPx, "name stays above the scaled full body");
   }
 });
@@ -164,4 +164,25 @@ test("covered occupants lose only their individual names; open/local names and i
     assert.deepEqual(covered.filter(call => call.method === "arc"), open.filter(call => call.method === "arc"), "status/speaking/avatar indicators remain intact");
     assert.ok(open.some(call => call.method === "fillText" && call.args[0] === "Bob"), "name returns when room opens");
   }
+});
+
+test("the local player has no blue ring but speaking remains visible", () => {
+  const quiet = drawingContext();
+  drawMap2dAvatarIndicators(quiet.ctx, projection, player(), true, false);
+  assert.equal(quiet.calls.filter(call => call.method === "stroke").length, 0);
+  const speaking = drawingContext();
+  drawMap2dAvatarIndicators(speaking.ctx, projection, player(), true, true);
+  assert.equal(speaking.calls.filter(call => call.method === "stroke").length, 1);
+});
+
+test("a hero dance selects frames from its own clip instead of the generic dance transform", async () => {
+  const { setAvatarSpriteDanceDuration, AVATAR_SPRITE_POSE_COUNT, AVATAR_SPRITE_TILE_WIDTH_PX } = await import("./avatarSpriteGeometry");
+  const sprite = {} as HTMLCanvasElement;
+  setAvatarSpriteDanceDuration(sprite, 3);
+  const avatar = { ...player(), characterId: "character-hero-kaze", visual: { motion: "idle" as const, stridePhaseRad: 0, danceElapsedS: 1 } };
+  const drawing = drawingContext();
+  drawMap2dAvatar(drawing.ctx, projection, avatar, false, false, { get: () => sprite }, false);
+  const args = drawing.calls.find(call => call.method === "drawImage")!.args;
+  assert.equal(args[1], (AVATAR_SPRITE_POSE_COUNT + 2) * AVATAR_SPRITE_TILE_WIDTH_PX);
+  assert.equal(drawing.calls.some(call => call.method === "rotate"), false);
 });

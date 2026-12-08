@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CHARACTER_MAX_HEIGHT_M, CHARACTER_MAX_WIDTH_M } from "../characterModelFit";
-import { AVATAR_SPRITE_FRAME_HEIGHT_M, AVATAR_SPRITE_ABOVE_ANCHOR_PX, AVATAR_SPRITE_TARGET_HEIGHT_M, AVATAR_SPRITE_TILE_WIDTH_PX, AVATAR_SPRITE_TILE_HEIGHT_PX, avatarSpriteDirectionIndex, avatarSpriteIdlePoseIndex, avatarSpritePoseIndex, avatarSpriteSourceRect, avatarSpriteScreenRect } from "./avatarSpriteGeometry";
+import { AVATAR_DISPLAY_SCALE, AVATAR_SPRITE_CAMERA_TARGET_HEIGHT_M, AVATAR_SPRITE_FRAME_HEIGHT_M, AVATAR_SPRITE_ABOVE_ANCHOR_PX, AVATAR_SPRITE_TARGET_HEIGHT_M, AVATAR_SPRITE_TILE_WIDTH_PX, AVATAR_SPRITE_TILE_HEIGHT_PX, avatarSpriteDirectionIndex, avatarSpriteIdlePoseIndex, avatarSpritePoseIndex, avatarSpriteSourceRect, avatarSpriteScreenRect } from "./avatarSpriteGeometry";
 
 test("server yaw selects south, east, north and west sprites with wrapped angles", () => {
   assert.equal(avatarSpriteDirectionIndex(0), 0);
@@ -19,12 +19,13 @@ test("idle and sitting are distinct from the eight distance-driven walking poses
     { x: 576, y: 960, width: 192, height: 240 });
 });
 test("character frame occupies the full model envelope at every zoom, anchored at its feet", () => {
+  assert.equal(AVATAR_DISPLAY_SCALE, 1.7);
   for (const pxPerM of [2, 12, 80]) {
     const rect = avatarSpriteScreenRect(400, 300, pxPerM);
-    assert.ok(Math.abs(rect.height / pxPerM - AVATAR_SPRITE_FRAME_HEIGHT_M) < 1e-12);
+    assert.ok(Math.abs(rect.height / pxPerM - AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_FRAME_HEIGHT_M) < 1e-12);
     assert.ok(Math.abs(rect.width / rect.height - 44 / 56) < 1e-12);
     assert.ok(Math.abs(rect.y - (300 - rect.height * AVATAR_SPRITE_ABOVE_ANCHOR_PX / 56)) < 1e-12);
-    assert.ok(Math.abs(rect.y + rect.height * (0.5 + AVATAR_SPRITE_TARGET_HEIGHT_M / AVATAR_SPRITE_FRAME_HEIGHT_M) - 300) < 1e-12);
+    assert.ok(Math.abs(rect.y + rect.height * (0.5 + AVATAR_SPRITE_TARGET_HEIGHT_M / (2 * AVATAR_SPRITE_FRAME_HEIGHT_M)) - 300) < 1e-12);
   }
 });
 
@@ -45,4 +46,11 @@ test("imported idle frames loop without changing walking or seated frames", () =
   assert.deepEqual(poses, [0, 11, 12, 13, 0]);
   assert.equal(avatarSpriteSourceRect(0, idle, poses[1]).x, 11 * AVATAR_SPRITE_TILE_WIDTH_PX);
   assert.equal(avatarSpriteSourceRect(0, { ...idle, motion: "seated" }, poses[1]).x, 9 * AVATAR_SPRITE_TILE_WIDTH_PX);
+});
+
+test("the snapshot framing includes both feet and head", () => {
+  const halfFrame = AVATAR_SPRITE_FRAME_HEIGHT_M / 2;
+  const cameraTarget = AVATAR_SPRITE_CAMERA_TARGET_HEIGHT_M;
+  assert.ok(cameraTarget - halfFrame < 0, "ground is inside the frame");
+  assert.ok(cameraTarget + halfFrame > AVATAR_SPRITE_TARGET_HEIGHT_M * 1.4, "growing avatars remain inside the frame");
 });

@@ -32,7 +32,7 @@ const SUBMIT_LABEL = "Create office & map";
 const CREATING_LABEL = "Creating…";
 export interface CreateOfficeDialogProps {
   name: string; totalPeople: number; teamCount: number; teamNames: string[]; teamNamesValid: boolean; peoplePerTeam: number; inputsValid: boolean;
-  interiors: CampusInteriorPreset; busy: boolean; error: string | null;
+  interiors: CampusInteriorPreset; busy: boolean; error: string | null; creationEnabled: boolean | null;
   onNameChange(value: string): void; onTotalPeopleChange(value: number): void; onTeamCountChange(value: number): void; onTeamNameChange(index: number, value: string): void;
   onInteriorsChange(value: CampusInteriorPreset): void; onSubmit(event: FormEvent<HTMLFormElement>): void; onClose(): void;
 }
@@ -74,9 +74,10 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
           <label><input type="radio" name={`${id}-interiors`} value="furnished" checked={props.interiors === "furnished"} onChange={() => props.onInteriorsChange("furnished")} /><span><strong>{FURNISHED_LABEL}</strong><small>{FURNISHED_HINT}</small></span></label>
           <label><input type="radio" name={`${id}-interiors`} value="empty" checked={props.interiors === "empty"} onChange={() => props.onInteriorsChange("empty")} /><span><strong>{EMPTY_LABEL}</strong><small>{EMPTY_HINT}</small></span></label>
         </fieldset>
+        {props.creationEnabled !== true && <p role="status">{props.creationEnabled === false ? "Office creation is turned off by a maintainer." : "Office creation availability is being checked or is unavailable."}</p>}
         {props.error && <p role="alert">{props.error}</p>}
       </div>
-      <footer><button type="button" disabled={props.busy} onClick={close}>{CANCEL_LABEL}</button><button className="office-creation-submit" type="submit" disabled={props.busy || !props.inputsValid || !props.teamNamesValid}>{props.busy ? CREATING_LABEL : SUBMIT_LABEL}</button></footer>
+      <footer><button type="button" disabled={props.busy} onClick={close}>{CANCEL_LABEL}</button><button className="office-creation-submit" type="submit" disabled={props.busy || props.creationEnabled !== true || !props.inputsValid || !props.teamNamesValid}>{props.busy ? CREATING_LABEL : SUBMIT_LABEL}</button></footer>
     </form>
   </WorkspaceDialog>;
 }

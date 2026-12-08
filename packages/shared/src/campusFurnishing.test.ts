@@ -36,8 +36,8 @@ test("civic campus has fifty-seat meeting rooms, a two-hundred-seat townhall and
     assert.equal(inRoom(zone.id).filter(prop => prop.asset === "vx-chair-compact-wood-oak").length, 50, zone.id);
   }
   assert.ok(inRoom("shared-lobby").some(prop => prop.id.includes("reception")));
-  assert.equal(layout.props.filter(prop => prop.asset === "civic-park-water").length, 2);
-  assert.ok(layout.props.some(prop => prop.asset === "civic-park-bridge"));
+  assert.equal(layout.props.filter(prop => prop.asset === "civic-park-water").length, 0);
+  assert.ok(layout.props.some(prop => prop.id.startsWith("campus-civic-park-west-public-park") && prop.asset.startsWith("vx-tree-")));
   assert.ok(layout.props.some(prop => prop.asset === "civic-park-path"));
   for (const zone of layout.zones.filter(zone => /^meeting-(small|large)-/.test(zone.id) || zone.id === "shared-townhall" || zone.id === "shared-lobby")) {
     assertNoCollidingFixtures(inRoom(zone.id), zone.id);

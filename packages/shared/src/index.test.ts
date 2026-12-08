@@ -189,3 +189,13 @@ test("voxel desks and tables hold tabletop items, and small voxel items sit on t
   for (const asset of ["vx-gadget-laptop-graphite", "vx-decor-books-teal", "vx-appliance-kettle-white"]) assert.equal(definition(asset).placementClass, "small", asset);
   assert.equal(definition("vx-shelving-books-oak").supportsPlacement, "shelf-top");
 });
+
+test("weapon actions have server-enforceable range and cadence by category", async () => {
+  const { weaponAction, WEAPON_PRESETS } = await import("./weaponPresets.js");
+  assert.equal(WEAPON_PRESETS.length, 20);
+  assert.deepEqual(weaponAction("blaster-a"), { kind: "blaster", rangeM: 10, cooldownMs: 220 });
+  assert.deepEqual(weaponAction("weapon-bow"), { kind: "bow", rangeM: 10, cooldownMs: 700 });
+  assert.deepEqual(weaponAction("weapon-enma"), { kind: "blade", rangeM: 2, cooldownMs: 450 });
+  assert.deepEqual(weaponAction("weapon-halberd"), { kind: "staff", rangeM: 2.5, cooldownMs: 600 });
+  assert.ok(WEAPON_PRESETS.every(weapon => weaponAction(weapon.id).kind !== "blaster"));
+});

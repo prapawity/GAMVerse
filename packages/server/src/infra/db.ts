@@ -69,6 +69,10 @@ export async function initializeDatabase() {
     { version: 35, file: "035_google_identities.sql" },
     { version: 36, file: "036_google_sign_in_flag.sql" },
     { version: 37, file: "037_hero_character_presets.sql" },
+    { version: 38, file: "038_anime_character_presets.sql" },
+    { version: 39, file: "039_more_anime_presets.sql" },
+    { version: 40, file: "040_attack_titan_presets.sql" },
+    { version: 41, file: "041_office_creation_flag.sql" },
   ];
   const client = await database.connect();
   try {

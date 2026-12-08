@@ -1,5 +1,6 @@
+import { heroFor } from "../../assets/heroAvatars";
 import { getRealtimeEndpoint } from "../../realtimeEndpoint";
-import { AVATAR_SPRITE_TILE_WIDTH_PX, AVATAR_SPRITE_TILE_HEIGHT_PX, AVATAR_SPRITE_POSE_COUNT, AVATAR_SPRITE_DIRECTION_COUNT, AVATAR_SPRITE_ANIMATED_POSE_COUNT, avatarSpriteIdleCycle } from "./avatarSpriteGeometry";
+import { AVATAR_SPRITE_TILE_WIDTH_PX, AVATAR_SPRITE_TILE_HEIGHT_PX, AVATAR_SPRITE_POSE_COUNT, AVATAR_SPRITE_DIRECTION_COUNT, AVATAR_SPRITE_ANIMATED_POSE_COUNT, AVATAR_SPRITE_DANCE_FRAME_COUNT, avatarSpriteIdleCycle } from "./avatarSpriteGeometry";
 import { queueAvatarSnapshot } from "./avatarPortraitSnapshot";
 
 const PORTRAIT_CACHE_BUDGET_BYTES = 40 * 1024 * 1024;
@@ -28,7 +29,7 @@ export class AvatarPortraits {
     return portrait ? avatarSpriteIdleCycle(portrait) : undefined;
   }
   private reserveSlot(characterId: string): boolean {
-    const poseCount = (id: string) => id.startsWith("custom-") ? AVATAR_SPRITE_ANIMATED_POSE_COUNT : AVATAR_SPRITE_POSE_COUNT;
+    const poseCount = (id: string) => heroFor(id) ? AVATAR_SPRITE_POSE_COUNT + AVATAR_SPRITE_DANCE_FRAME_COUNT : id.startsWith("custom-") ? AVATAR_SPRITE_ANIMATED_POSE_COUNT : AVATAR_SPRITE_POSE_COUNT;
     let reservedPoses = poseCount(characterId);
     for (const id of this.pending) reservedPoses += poseCount(id);
     for (const id of this.portraits.keys()) reservedPoses += poseCount(id);

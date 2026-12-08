@@ -18,3 +18,30 @@ test("transporters fit the drive footprint: about the drive length and their cat
     assert.ok(xMax <= t.widthM / 2 + 0.15, `${t.id} width ${xMax * 2}`);
   }
 });
+
+test("aerial transporters have distinct hovering aircraft models", () => {
+  const ids = ["transport-airplane", "transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airship"];
+  for (const id of ids) {
+    const boxes = TRANSPORTER_BOX_MODELS.get(id);
+    assert.ok(boxes, `${id} has an authored model`);
+    assert.ok(Math.min(...boxes.map(box => box[1])) >= 0.2, `${id} visibly floats above the ground`);
+  }
+  const airplane = TRANSPORTER_BOX_MODELS.get("transport-airplane")!;
+  assert.ok(airplane.some(box => box[3] >= 1.6 && box[4] <= 0.1), "airplane has broad thin wings");
+  const helicopter = TRANSPORTER_BOX_MODELS.get("transport-helicopter")!;
+  assert.ok(helicopter.some(box => box[7] === 5 && box[3] >= 1.6), "helicopter has a spinning main rotor");
+});
+
+
+test("aircraft use the normal model loader at authored hover height", async () => {
+  const { boxModelFor, boxModelBoxes, createBoxModelObject } = await import("./boxModels");
+  const { Box3 } = await import("three");
+  for (const id of ["transport-airplane", "transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airship"]) {
+    assert.equal(boxModelFor(id), id);
+    assert.equal(boxModelBoxes(id), TRANSPORTER_BOX_MODELS.get(id));
+    const object = createBoxModelObject(id);
+    assert.equal(object.userData.realScale, true, `${id} keeps its authored altitude when mounted`);
+    const bounds = new Box3().setFromObject(object);
+    assert.ok(bounds.min.y > 0.2, `${id} remains visibly above ground`);
+  }
+});

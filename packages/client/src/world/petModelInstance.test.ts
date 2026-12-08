@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { KENNEY_PET_IDS } from "@gammyverse/shared";
+import { buildVoxelPet } from "../assets/voxelAvatars";
 import { createPetModelInstance, disposePetAsset } from "./petModelInstance.ts";
 
 function petAsset(largeScale = false) {
@@ -80,4 +82,18 @@ test("an already stale player does not clone or privately parse a template", asy
   const instance = await createPetModelInstance(template.asset, async () => { throw new Error("Unexpected parse"); }, () => false);
   assert.equal(instance, null);
   assert.equal(template.counts.geometry, 0);
+});
+
+
+test("all voxel pets fit within a consistent longest dimension, including wide bees", async () => {
+  for (const id of KENNEY_PET_IDS) {
+    const built = buildVoxelPet(id);
+    const asset = { ...built, scenes: [built.scene] } as unknown as GLTF;
+    const instance = await createPetModelInstance(asset, async () => { throw new Error("Unexpected private parse"); }, () => true);
+    assert.ok(instance, id);
+    const size = new THREE.Box3().setFromObject(instance.model).getSize(new THREE.Vector3());
+    assert.ok(Math.abs(Math.max(size.x, size.y, size.z) - 0.7) < 0.0001, `${id}: ${size.toArray()}`);
+    instance.dispose();
+    disposePetAsset(asset);
+  }
 });

@@ -9,7 +9,7 @@ import { playerName } from "../../identity/playerName";
 import { map2dNameFontPx, map2dNamePillTopPx, NAME_PILL_HEIGHT_PADDING_PX } from "./avatarPortraitGeometry";
 import { drawMap2dAvatar, drawMap2dAvatarIndicators } from "./map2dAvatarDrawing";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
-import { AVATAR_SPRITE_TARGET_HEIGHT_M } from "./avatarSpriteGeometry";
+import { AVATAR_DISPLAY_SCALE, AVATAR_SPRITE_TARGET_HEIGHT_M } from "./avatarSpriteGeometry";
 import { fitMap2dName, layoutMap2dNames, type Map2dNameCandidate, type Map2dNameRect } from "./map2dNameLayout";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
 import { map2dPetActor } from "./map2dPetDrawing";
@@ -48,6 +48,12 @@ function drawAvatarBody(ctx: CanvasRenderingContext2D, p: Map2dProjection, id: s
   presentation: Map2dPresentation, layoutProps: readonly RoomLayoutProp[], idleNowMs?: number): void {
   const local = id === localId;
   const isSpeaking = speaking.has(player.username.toLocaleLowerCase());
+  if (presentation === "simplified") {
+    const screen = worldToScreen(p, player);
+    ctx.fillStyle = local ? MAP2D_COLORS.local : MAP2D_COLORS.avatar;
+    ctx.beginPath(); ctx.arc(screen.x, screen.y, 4, 0, FULL_CIRCLE_RAD); ctx.fill();
+    return;
+  }
   if (player.vehicleId) {
     const screen = worldToScreen(p, player, player.renderElevationM);
     ctx.save();
@@ -76,14 +82,14 @@ function drawNames(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   for (const [sessionId, player] of players) {
     const screen = worldToScreen(p, player, player.renderElevationM);
     const bodyWidthPx = Math.max(12, 0.8 * p.pxPerM);
-    const bodyTopPx = screen.y - AVATAR_SPRITE_TARGET_HEIGHT_M * p.pxPerM;
+    const bodyTopPx = screen.y - AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_TARGET_HEIGHT_M * p.pxPerM;
     obstacles.push({ leftPx: screen.x - bodyWidthPx / 2 - NAME_AVATAR_CLEARANCE_PX, topPx: bodyTopPx - NAME_AVATAR_CLEARANCE_PX,
       widthPx: bodyWidthPx + NAME_AVATAR_CLEARANCE_PX * 2, heightPx: screen.y - bodyTopPx + AVATAR_OBSTACLE_PADDING_PX });
     if (hiddenNameIds.has(sessionId)) continue;
     const maxTextWidthPx = Math.max(0, Math.min(NAME_MAX_TEXT_WIDTH_PX, p.widthPx - NAME_PILL_PADDING_PX * 2));
     const text = fitMap2dName(playerName(player), maxTextWidthPx, name => ctx.measureText(name).width);
     candidates.push({ sessionId, text, xPx: screen.x,
-      topPx: map2dNamePillTopPx(screen.y, AVATAR_SPRITE_TARGET_HEIGHT_M * p.pxPerM, fontPx) - NAME_AVATAR_CLEARANCE_PX,
+      topPx: map2dNamePillTopPx(screen.y, AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_TARGET_HEIGHT_M * p.pxPerM, fontPx) - NAME_AVATAR_CLEARANCE_PX,
       widthPx: ctx.measureText(text).width + NAME_PILL_PADDING_PX * 2, heightPx: fontPx + NAME_PILL_HEIGHT_PADDING_PX,
       local: sessionId === localId, speaking: speaking.has(player.username.toLocaleLowerCase()), handRaised: Boolean(player.handRaised) });
 
@@ -122,13 +128,15 @@ export function drawMap2dDynamic(
   players = map2dRestingPlayers(players, layoutProps);
   const renderDistanceSquared = MAP2D_ACTOR_RENDER_DISTANCE_M * MAP2D_ACTOR_RENDER_DISTANCE_M;
   players = new Map(Array.from(players).filter(([id, player]) => {
-    if (id === localId) return true;
+    if (id === localId || presentation === "simplified") return true;
     const dx = player.x - p.center.x;
     const dz = player.z - p.center.z;
     return dx * dx + dz * dz <= renderDistanceSquared;
   }));
-  portraits?.setActiveCharacters(Array.from(players.values(), player => player.characterId));
-  petSprites?.setActivePets(Array.from(players.values(), player => player.petId));
+  if (presentation !== "simplified") {
+    portraits?.setActiveCharacters(Array.from(players.values(), player => player.characterId));
+    petSprites?.setActivePets(Array.from(players.values(), player => player.petId));
+  }
   const actors: Map2dSceneActor[] = Array.from(players, ([id, player]) => ({
     x: player.x,
     z: player.z,
@@ -138,7 +146,7 @@ export function drawMap2dDynamic(
     draw: (target: CanvasRenderingContext2D, projection: Map2dProjection) =>
       drawAvatarBody(target, projection, id, player, localId, speaking, portraits, presentation, layoutProps, idleAnimationsEnabled ? nowMs : undefined),
   }));
-  for (const [id, player] of players) {
+  if (presentation !== "simplified") for (const [id, player] of players) {
     const pet = map2dPetActor(id, player, petSprites, nowMs);
     if (pet) actors.push(pet);
   }
@@ -158,7 +166,7 @@ export function drawMap2dDynamic(
     ctx.fillText(
       decoration.text,
       screen.x,
-      map2dNamePillTopPx(screen.y, AVATAR_SPRITE_TARGET_HEIGHT_M * p.pxPerM, map2dNameFontPx(p.pxPerM)) -
+      map2dNamePillTopPx(screen.y, AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_TARGET_HEIGHT_M * p.pxPerM, map2dNameFontPx(p.pxPerM)) -
         DECORATION_GAP_PX -
         Math.sin(nowMs / DECORATION_ANIMATION_PERIOD_MS) * DECORATION_RISE_PX,
     );

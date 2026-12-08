@@ -1,3 +1,4 @@
+import { drawMap2dCivicLots } from "./map2dCivicLots";
 import { SHIP_PALETTE } from "../shipPalette";
 import { type RoomLayout, type RoomLayoutZone, type RoomLayoutRoadway } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
@@ -62,6 +63,13 @@ function drawGroundSides(ctx: CanvasRenderingContext2D, widthPx: number, depthPx
   ctx.fill();
 }
 
+/** Skip geometry outside a detail tile before creating paths or floor patterns. */
+export function map2dStaticFootprintVisible(p: Map2dProjection, item: { x: number; z: number; width: number; depth: number }): boolean {
+  const marginM = 1;
+  return Math.abs(item.x - p.center.x) <= item.width / 2 + p.widthPx / (2 * p.pxPerM) + marginM &&
+    Math.abs(item.z - p.center.z) <= item.depth / 2 + p.heightPx / (2 * p.pxPerM) + marginM;
+}
+
 /**
  * Roads are drawn in three passes over the whole network (side faces and curb, then surface, then centre lines), so
  * crossing and touching roads merge into one surface instead of stacking outlined rectangles at every junction.
@@ -69,7 +77,7 @@ function drawGroundSides(ctx: CanvasRenderingContext2D, widthPx: number, depthPx
 function drawRoads(ctx: CanvasRenderingContext2D, p: Map2dProjection, roads: readonly RoomLayoutRoadway[]): void {
   const extrusionPx = groundDepthPx(p);
   const curbPx = Math.max(ROAD_CURB_MIN_WIDTH_PX, ROAD_CURB_WIDTH_M * p.pxPerM);
-  const rects = roads.map((road) => {
+  const rects = roads.filter(road => map2dStaticFootprintVisible(p, road)).map((road) => {
     const screen = worldToScreen(p, road);
     const widthPx = road.width * p.pxPerM;
     const depthPx = road.depth * p.pxPerM;
@@ -132,5 +140,6 @@ function drawZone(ctx: CanvasRenderingContext2D, p: Map2dProjection, zone: RoomL
 
 export function drawMap2dStaticDetail(ctx: CanvasRenderingContext2D, p: Map2dProjection, layout: RoomLayout): void {
   drawRoads(ctx, p, layout.roadways ?? []);
-  for (const zone of layout.zones) drawZone(ctx, p, zone, Boolean(layout.roadways?.length));
+  drawMap2dCivicLots(ctx, p, layout);
+  for (const zone of layout.zones) if (map2dStaticFootprintVisible(p, zone)) drawZone(ctx, p, zone, Boolean(layout.roadways?.length));
 }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { drawMap2dDynamic, type Map2dSceneActor } from "./map2dDynamicLayer";
 import { map2dPetActor } from "./map2dPetDrawing";
+import { worldToScreen } from "./map2dProjection";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
 import { PET_SPRITE_TILE_SIZE_PX } from "./petSpriteGeometry";
 
@@ -77,4 +78,21 @@ test("pet actor draws different atlas cells over time while its owner walks", ()
     return sourceRects[0]?.[0];
   };
   assert.notEqual(drawAt(0), drawAt(700));
+});
+
+test("pet sprites grow with zoom and stay anchored to their ground position", () => {
+  const sprite = {} as HTMLCanvasElement;
+  const calls: number[][] = [];
+  const context = new Proxy({} as CanvasRenderingContext2D, {
+    get: (_target, key) => key === "drawImage" ? (...args: number[]) => calls.push(args) : () => {},
+    set: () => true,
+  });
+  const actor = map2dPetActor("local", { ...owner, petId: "corgi" }, { get: () => sprite })!;
+  for (const pxPerM of [12, 64, 78]) actor.draw(context, { ...projection, pxPerM });
+  assert.equal(calls[0]![7], 24);
+  assert.ok(Number(calls[1]![7]) > 90);
+  assert.equal(calls[2]![7], 110);
+  assert.equal(calls[1]![7], calls[1]![8]);
+  const ground = worldToScreen({ ...projection, pxPerM: 64 }, actor);
+  assert.ok(Math.abs(Number(calls[1]![6]) + Number(calls[1]![8]) * 0.78 - ground.y) < 1e-9);
 });

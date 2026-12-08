@@ -48,10 +48,10 @@ function screenRect(projection: Map2dProjection, center: Map2dPoint, half: { x: 
   return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
 }
 
-export function drawMap2dPlacementGhost(ctx: CanvasRenderingContext2D, projection: Map2dProjection, asset: string, point: Map2dPoint, feedback: PlacementFeedback): void {
+export function drawMap2dPlacementGhost(ctx: CanvasRenderingContext2D, projection: Map2dProjection, asset: string, point: Map2dPoint, feedback: PlacementFeedback, rotation = 0): void {
   const definition = roomPropDefinition(asset);
   if (!definition) return;
-  const rect = screenRect(projection, point, { x: definition.width / 2, z: definition.depth / 2 });
+  const rect = screenRect(projection, point, halfExtents({ ...definition, rotation }));
   ctx.save();
   ctx.fillStyle = feedback.issue ? GHOST_FILL_BAD : GHOST_FILL_OK;
   ctx.strokeStyle = feedback.issue ? GHOST_STROKE_BAD : GHOST_STROKE_OK;

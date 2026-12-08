@@ -194,10 +194,18 @@ function paintBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes: read
 // with garbage-collection pauses. Each model is painted once per facing, zoom and flatness into an offscreen canvas and
 // then blitted with one drawImage.
 const SPRITE_CACHE_LIMIT = 4000;
-const spriteCache = new Map<string, { canvas: HTMLCanvasElement; originX: number; originY: number; pxPerM: number }>();
+type Sprite = { canvas: HTMLCanvasElement; originX: number; originY: number; pxPerM: number };
+const spriteCache = new Map<string, Sprite>();
+const spriteVariants = new Map<string, Map<string, Sprite>>();
+const SPRITE_BUILDS_PER_FRAME = 2;
+const SPRITE_BUILD_BUDGET_MS = 4;
+let spriteFrame: { startedAtMs: number; built: number; pending: boolean } | null = null;
 
-/** Sprite scales step by 2^(1/4) (≈19 %), so zooming reuses a few cached sprites instead of painting new ones every frame. */
-const SPRITE_SCALE_STEPS_PER_DOUBLING = 4;
+export function beginMap2dSpriteFrame(): void { spriteFrame = { startedAtMs: performance.now(), built: 0, pending: false }; }
+export function endMap2dSpriteFrame(): boolean { const pending = spriteFrame?.pending ?? false; spriteFrame = null; return pending; }
+
+/** Reuse nearby zoom levels to avoid repainting many props during a continuous zoom. */
+const SPRITE_SCALE_STEPS_PER_DOUBLING = 2;
 export function spriteScaleBucket(pxPerM: number): number {
   return 2 ** (Math.round(Math.log2(Math.max(1e-3, pxPerM)) * SPRITE_SCALE_STEPS_PER_DOUBLING) / SPRITE_SCALE_STEPS_PER_DOUBLING);
 }
@@ -209,9 +217,19 @@ function blitSprite(ctx: CanvasRenderingContext2D, sprite: { canvas: HTMLCanvasE
 }
 function cachedSprite(asset: string, boxes: readonly Box[], quarter: number, requestedPxPerM: number, flat: boolean, part: BoxModelPart) {
   const pxPerM = spriteScaleBucket(requestedPxPerM);
-  const key = `${asset}|${quarter}|${pxPerM.toFixed(3)}|${flat ? 1 : 0}|${part}`;
+  const variant = `${asset}|${quarter}|${flat ? 1 : 0}|${part}`;
+  const key = `${variant}|${pxPerM.toFixed(3)}`;
   let sprite = spriteCache.get(key);
   if (sprite) { spriteCache.delete(key); spriteCache.set(key, sprite); return sprite; }
+  if (spriteFrame && (spriteFrame.built >= SPRITE_BUILDS_PER_FRAME || (spriteFrame.built > 0 && performance.now() - spriteFrame.startedAtMs >= SPRITE_BUILD_BUDGET_MS))) {
+    spriteFrame.pending = true;
+    let nearest: Sprite | undefined;
+    for (const candidate of spriteVariants.get(variant)?.values() ?? []) {
+      if (!nearest || Math.abs(Math.log(candidate.pxPerM / pxPerM)) < Math.abs(Math.log(nearest.pxPerM / pxPerM))) nearest = candidate;
+    }
+    return nearest;
+  }
+  if (spriteFrame) spriteFrame.built++;
   const faces = facesFor(asset, boxes, quarter);
   const footprint = groundFootprint(turnedBoxes(asset, boxes, quarter));
   const margin = artPixelPx(pxPerM) * 2 + Math.max(CONTACT_SHADOW_OFFSET_PX, artPixelPx(pxPerM) * 1.5) * 2 + 2
@@ -228,8 +246,17 @@ function cachedSprite(asset: string, boxes: readonly Box[], quarter: number, req
   if (ctx) paintBoxModel(ctx, asset, boxes, quarter * Math.PI / 2, originX, originY, pxPerM, flat, true, part);
   // Evict the oldest quarter instead of clearing: a full clear made every frame rebuild every sprite once animated parts
   // pushed the working set past the limit, freezing the 2D map.
-  if (spriteCache.size >= SPRITE_CACHE_LIMIT) for (const old of [...spriteCache.keys()].slice(0, SPRITE_CACHE_LIMIT / 4)) spriteCache.delete(old);
+  if (spriteCache.size >= SPRITE_CACHE_LIMIT) for (const old of [...spriteCache.keys()].slice(0, SPRITE_CACHE_LIMIT / 4)) {
+    spriteCache.delete(old);
+    const group = old.slice(0, old.lastIndexOf("|"));
+    const variants = spriteVariants.get(group);
+    variants?.delete(old);
+    if (!variants?.size) spriteVariants.delete(group);
+  }
   spriteCache.set(key, sprite = { canvas, originX, originY, pxPerM });
+  let variants = spriteVariants.get(variant);
+  if (!variants) spriteVariants.set(variant, variants = new Map());
+  variants.set(key, sprite);
   return sprite;
 }
 
@@ -241,6 +268,7 @@ export function drawBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxes
   if (moving) { drawAnimatedBoxModel(ctx, asset, boxes, moving, quarter, centerX, groundY, pxPerM, part, motion!); return; }
   const sprite = cachedSprite(asset, boxes, quarter, pxPerM, flat, part);
   const x = Math.round(centerX), y = Math.round(groundY);
+  if (!sprite) return;
   blitSprite(ctx, sprite, pxPerM, x, y);
   // Cyan light strips pulse (H1): a light overlay on just those faces, strength `glow` (0..1) from the animation clock.
   if (glow <= 0 || part === "ground") return;
@@ -259,7 +287,7 @@ function drawAnimatedBoxModel(ctx: CanvasRenderingContext2D, asset: string, boxe
   const blit = (key: string, parts: readonly Box[], dx = 0, dy = 0, drawPart: BoxModelPart = part) => {
     if (!parts.length) return;
     const sprite = cachedSprite(key, parts, quarter, pxPerM, false, drawPart);
-    blitSprite(ctx, sprite, pxPerM, x + dx, y + dy);
+    if (sprite) blitSprite(ctx, sprite, pxPerM, x + dx, y + dy);
   };
   // The ground pass (shadow, lamp pool) covers the whole model so moving parts still cast it.
   if (part === "ground") { blit(asset, boxes); return; }

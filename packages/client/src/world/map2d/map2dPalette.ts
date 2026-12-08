@@ -17,9 +17,9 @@ export const NIGHT = {
 } as const;
 
 /** Room floors: four deep tones, one per room picked from its id so neighbours differ but a room stays the same. */
-export const NIGHT_FLOORS = ["#3a4463", "#4a3f58", "#3c4b4a", "#55473d"] as const;
+export const NIGHT_FLOORS = ["#b3c4d2", "#cfbfce", "#bdd2c3", "#dbc7b0"] as const;
 /** Shared rooms by kind. */
-const NIGHT_ROOM_FLOORS: Record<string, string> = { meeting: "#3d3a5c", restroom: "#46505c" };
+const NIGHT_ROOM_FLOORS: Record<string, string> = { meeting: "#c6c1db", restroom: "#b9d3d7" };
 
 function hashId(id: string) {
   let h = 2166136261;

@@ -1,10 +1,15 @@
+import { createCivicForestThicket, isCivicForestThicket } from "./civicForest";
+import { mountedVehicleHoverHeightM } from "./vehicles/aerialHover";
+import { createWeaponAttackTrace, updateWeaponAttackTrace } from "./weapons/weaponAttackTrace";
+import { mountWeaponAtGrip } from "./weapons/weaponGrip";
+import { firstPersonWeaponPose } from "./weapons/firstPersonWeaponPose";
 import { StaticSceneGroup } from "./staticSceneGroup";
 import { renderQualitySettings, SHADOW_REFRESH_INTERVAL_MS } from "./renderQuality";
 import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
 import { defaultWallFinish, isRoomPropBed, snapPropCenterToGrid, zoneAtWithExitMargin } from "@gammyverse/shared";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
-import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
+import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, WEAPON_PRESETS, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import { roomWallHasWindow } from "./roomWindows";
@@ -47,7 +52,6 @@ import { fitWallAssetModel } from "./wallAssetTransform";
 import { createWallFinishSegment } from "./wallFinishMesh";
 import { createHullRim } from "./hullRim";
 import { createShipHull } from "./shipHull";
-import { createShipDomes } from "./shipDomes";
 import { SHIP_PALETTE } from "./shipPalette";
 import { spaceBackgroundTexture } from "./spaceBackdrop";
 import { boxModelFor, createBoxModelObject, setVoxelAnimationTime } from "../assets/boxModels/boxModels";
@@ -94,7 +98,7 @@ type PlayerStatus = UserStatus;
 type PlayerSnapshot = { x: number; z: number; rotation: number; username: string; displayName: string; isMaintainer?: boolean; characterId: CharacterModelId; petId?: string; weaponId?: KenneyBlasterId | ""; vehicleId?: string; vehicleMode?: "" | "manual" | "auto"; vehiclePropId?: string; vehiclePropX?: number; vehiclePropZ?: number; vehiclePropRotation?: number; sittingPropId?: string; dancing?: boolean; status?: PlayerStatus; handRaised?: boolean; presence?: "online" | "away"; hasDetailedPosition?: boolean };
 type RoomPortalVisual = { roomKey: string; name: string; x: number; z: number; isLocked: boolean };
 type BlasterVector = { x: number; y: number; z: number };
-type BlasterShotEvent = { shooterSessionId: string; start: BlasterVector; end: BlasterVector };
+type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: BlasterVector; end: BlasterVector };
 
 const ROOM_LABEL_RADIUS_BLOCKS = 50;
 const MAP_GESTURE_THRESHOLD_PX = 10;
@@ -147,8 +151,6 @@ interface Props {
   onCancelTravel?: () => void;
   roomPortals?: RoomPortalVisual[];
   roomLayout: RoomLayout | null;
-  personalDeskZone?: RoomLayoutZone | null;
-  onReturnToDesk?: () => void;
   currentPrivateZoneId?: string | null;
   inboundAudioMuted?: boolean;
   appPaused?: boolean;
@@ -788,7 +790,7 @@ function map2dActionMenuPosition(client: { x: number; y: number }) {
   return { x: Math.min(Math.max(8, client.x + 12), window.innerWidth - 174), y: Math.min(Math.max(8, client.y + 12), window.innerHeight - 142) };
 }
 
-export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelFeedback = null, travelRequesting = false, onCancelTravel, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, personalDeskZone = null, onReturnToDesk, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorUsername = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange }: Props) {
+export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelFeedback = null, travelRequesting = false, onCancelTravel, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorUsername = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const currentPrivateZoneIdRef = useRef(currentPrivateZoneId);
   currentPrivateZoneIdRef.current = currentPrivateZoneId;
@@ -1157,6 +1159,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     // stylized shapes; the blaster is an in-house box model.
     const firstPersonViewModel = new THREE.Group();
     const firstPersonWeapon = new THREE.Group();
+    const firstPersonWeaponModel = new THREE.Group();
+    firstPersonWeapon.add(firstPersonWeaponModel);
     firstPersonViewModel.add(firstPersonWeapon);
     camera.add(firstPersonViewModel);
     firstPersonViewModel.visible = false;
@@ -1164,18 +1168,18 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const handMaterial = new THREE.MeshStandardMaterial({ color: 0xf2bd91, roughness: 0.9 });
     const armGeometry = new THREE.CapsuleGeometry(0.055, 0.3, 4, 8);
     const handGeometry = new THREE.SphereGeometry(0.075, 12, 8);
-    const addForearm = (start: THREE.Vector3, end: THREE.Vector3, palm: THREE.Vector3) => {
+    const addForearm = (parent: THREE.Group, start: THREE.Vector3, end: THREE.Vector3, palm: THREE.Vector3) => {
       const arm = new THREE.Mesh(armGeometry, sleeveMaterial);
       const direction = end.clone().sub(start);
       arm.position.copy(start).add(end).multiplyScalar(0.5);
       arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize());
-      firstPersonViewModel.add(arm);
+      parent.add(arm);
       const hand = new THREE.Mesh(handGeometry, handMaterial);
       hand.position.copy(palm);
-      firstPersonViewModel.add(hand);
+      parent.add(hand);
     };
-    addForearm(new THREE.Vector3(-0.52, -0.62, -0.38), new THREE.Vector3(-0.2, -0.38, -0.65), new THREE.Vector3(-0.17, -0.36, -0.68));
-    addForearm(new THREE.Vector3(0.62, -0.67, -0.28), new THREE.Vector3(0.28, -0.42, -0.58), new THREE.Vector3(0.27, -0.4, -0.61));
+    addForearm(firstPersonViewModel, new THREE.Vector3(-0.52, -0.62, -0.38), new THREE.Vector3(-0.2, -0.38, -0.65), new THREE.Vector3(-0.17, -0.36, -0.68));
+    addForearm(firstPersonWeapon, new THREE.Vector3(0.35, -0.28, 0.32), new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 0));
     const gunMuzzleFlash = new THREE.Mesh(
       new THREE.SphereGeometry(0.075, 10, 8),
       new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.95 }),
@@ -1215,38 +1219,18 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       // Remove the previously equipped model as soon as selection changes.
       // Waiting for the next GLTF to finish left the old weapon visible while
       // the inventory already showed the new selection.
-      firstPersonWeapon.clear();
+      firstPersonWeaponModel.clear();
       mountedFirstPersonBlaster = "";
       void loadBlasterTemplate(id).then((template) => {
         if (disposed || requestedFirstPersonBlaster !== id || selectedBlasterIdRef.current !== id) return;
         const model = SkeletonUtils.clone(template) as THREE.Group;
-        model.scale.setScalar(0.9);
-        model.position.set(0.27, -0.25, -0.76);
-        model.rotation.y = Math.PI;
-        firstPersonWeapon.add(model);
+        mountWeaponAtGrip(model, id);
+        firstPersonWeaponModel.add(model);
         mountedFirstPersonBlaster = id;
       }).catch((error: unknown) => { if (requestedFirstPersonBlaster === id) requestedFirstPersonBlaster = ""; console.warn(`Could not load blaster ${id}.`, error); });
     };
-    const makeLaserBeam = (start: THREE.Vector3, end: THREE.Vector3) => {
-      const beam = new THREE.Group();
-      const direction = end.clone().sub(start);
-      const length = Math.max(direction.length(), 0.02);
-      const midpoint = start.clone().add(end).multiplyScalar(0.5);
-      beam.position.copy(midpoint);
-      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
-      const layers = [
-        { radius: 0.065, color: 0xfb8500, opacity: 0.9 },
-        { radius: 0.026, color: 0xfffbe8, opacity: 1 },
-      ];
-      for (const layer of layers) {
-        const material = new THREE.MeshBasicMaterial({ color: layer.color, transparent: true, opacity: layer.opacity, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false });
-        const ray = new THREE.Mesh(new THREE.CylinderGeometry(layer.radius, layer.radius, length, 10, 1, true), material);
-        ray.renderOrder = 20;
-        beam.add(ray);
-      }
-      return beam;
-    };
-    const playBlasterShotSound = () => {
+    const makeLaserBeam = createWeaponAttackTrace;
+    const playBlasterShotSound = (kind: string = "blaster") => {
       if (inboundAudioMutedRef.current) return;
       const now = performance.now();
       if (now - lastBlasterSoundAt < 180) return;
@@ -1257,9 +1241,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const oscillator = blasterAudio.createOscillator();
         const gain = blasterAudio.createGain();
         oscillator.type = "triangle";
-        oscillator.frequency.setValueAtTime(760, blasterAudio.currentTime);
-        oscillator.frequency.exponentialRampToValueAtTime(240, blasterAudio.currentTime + 0.11);
-        gain.gain.setValueAtTime(0.12, blasterAudio.currentTime);
+        oscillator.frequency.setValueAtTime(kind === "bow" ? 430 : kind === "blade" ? 650 : kind === "staff" ? 300 : 760, blasterAudio.currentTime);
+        oscillator.frequency.exponentialRampToValueAtTime(kind === "bow" ? 180 : kind === "blade" ? 300 : kind === "staff" ? 110 : 240, blasterAudio.currentTime + 0.11);
+        gain.gain.setValueAtTime(kind === "blaster" ? 0.12 : 0.05, blasterAudio.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, blasterAudio.currentTime + 0.12);
         oscillator.connect(gain);
         gain.connect(blasterAudio.destination);
@@ -1508,8 +1492,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     if (roomLayout) {
       const civicLots = createShipCivicLots(roomLayout, mapWorld);
       if (civicLots) campusRoot.add(civicLots);
-      const shipDomes = createShipDomes(roomLayout, mapWorld);
-      if (shipDomes) campusRoot.add(shipDomes);
     }
     const roadwayGroup = new THREE.Group();
     roadwayGroup.name = "Generated office roads";
@@ -2013,7 +1995,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
               });
               return;
             }
-            loadObjModel(prop.asset, (object) => {
+            const loadProp = isCivicForestThicket(prop)
+              ? (onLoad: (object: THREE.Group) => void, _onError: (error: unknown) => void) => onLoad(createCivicForestThicket(prop.width, prop.depth))
+              : (onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) => loadObjModel(prop.asset, onLoad, onError);
+            loadProp((object) => {
               if (disposed || handle.removed) { disposeObjectResources(object); return; }
               const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
               if (!definition) { disposeObjectResources(object); return; }
@@ -2178,11 +2163,12 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       const now = performance.now();
       // Visual-only firing is deliberately rate limited so rapid clicks do
       // not create an unbounded number of transient effects/audio nodes.
-      if (now - lastFirstPersonShotAt < 240) return;
+      const action = weaponAction(selectedBlasterIdRef.current);
+      if (now - lastFirstPersonShotAt < Math.max(240, action.cooldownMs)) return;
       lastFirstPersonShotAt = now;
-      weaponRecoilUntil = now + 110;
-      muzzleFlashUntil = now + 65;
-      gunMuzzleFlash.visible = true;
+      weaponRecoilUntil = now + firstPersonWeaponPose(action.kind, 0).durationMs;
+      muzzleFlashUntil = action.kind === "blaster" ? now + 65 : 0;
+      gunMuzzleFlash.visible = action.kind === "blaster";
 
       // Update the camera orientation from the live mouse-look values first.
       // A pointer event can arrive between render frames, so relying on the
@@ -2209,7 +2195,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       const aimOrigin = localFireRaycaster.ray.origin.clone();
       const direction = localFireRaycaster.ray.direction.clone().normalize();
       localFireRaycaster.near = 0.05;
-      localFireRaycaster.far = 10;
+      localFireRaycaster.far = action.rangeM;
       const localId = localSessionIdRef.current;
       const targets = [...avatars.entries()].filter(([id]) => id !== localId).map(([, avatar]) => avatar);
       const hits = localFireRaycaster.intersectObjects([campusRoot, ...targets], true);
@@ -2231,9 +2217,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       // below the 10-unit server maximum. A distant camera-ray hit is capped,
       // and must not count as a player hit if the visible trace stops short.
       const muzzleToAim = aimedPoint.clone().sub(muzzle);
-      const exceedsMuzzleRange = muzzleToAim.length() > 9.95;
+      const exceedsMuzzleRange = muzzleToAim.length() > action.rangeM - 0.05;
       const impact = exceedsMuzzleRange
-        ? muzzle.clone().add(muzzleToAim.normalize().multiplyScalar(9.95))
+        ? muzzle.clone().add(muzzleToAim.normalize().multiplyScalar(action.rangeM - 0.05))
         : aimedPoint;
       let hitSessionId: string | undefined;
       if (hit && !exceedsMuzzleRange) {
@@ -2277,7 +2263,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         end: { x: impact.x, y: impact.y, z: impact.z },
         ...(hitSessionId ? { targetSessionId: hitSessionId } : {}),
       });
-      const beam = makeLaserBeam(muzzle, impact);
+      const beam = makeLaserBeam(muzzle, impact, action.kind);
       scene.add(beam);
       if (effect) {
         scene.add(effect);
@@ -2285,7 +2271,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       } else {
         firstPersonEffects.push({ group: beam, createdAt: now, duration: 500, beamOnly: true });
       }
-      playBlasterShotSound();
+      playBlasterShotSound(action.kind);
     };
     const avatarCharacterIds = new Map<string, CharacterModelId>();
     const avatarAnimations = new Map<string, AvatarAnimationState>();
@@ -3087,10 +3073,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       const showMap2d = framePolicy.showMap2d;
       const remoteShots = blasterEventsRef?.current.splice(0, 12) ?? [];
       for (const shot of remoteShots) {
-        const beam = makeLaserBeam(new THREE.Vector3(shot.start.x, shot.start.y, shot.start.z), new THREE.Vector3(shot.end.x, shot.end.y, shot.end.z));
+        const beam = makeLaserBeam(new THREE.Vector3(shot.start.x, shot.start.y, shot.start.z), new THREE.Vector3(shot.end.x, shot.end.y, shot.end.z), weaponAction(shot.weaponId ?? "").kind);
         scene.add(beam);
         firstPersonEffects.push({ group: beam, createdAt: now, duration: 500, beamOnly: true });
-        playBlasterShotSound();
+        playBlasterShotSound(weaponAction(shot.weaponId ?? "").kind);
       }
       if (mapEditModeRef.current !== lastMapEditMode) {
         lastMapEditMode = mapEditModeRef.current;
@@ -3587,7 +3573,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           // Ride on the avatar's own smoothed position, so the car, its driver and the follow camera move together
           // instead of three separately smoothed positions jittering against each other.
           const vehiclePosition = vehiclePositions.get(id) ?? new THREE.Vector3(current.x, 0, current.z);
-          vehiclePosition.set(current.x, 0, current.z);
+          vehiclePosition.set(current.x, mountedVehicleHoverHeightM(vehicleId), current.z);
           vehiclePositions.set(id, vehiclePosition);
           vehicleRoot.position.copy(vehiclePosition);
           // Toy Car Kit models face local -Z; Car Kit cars and generated voxel vehicles face local +Z.
@@ -3719,7 +3705,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       camera.updateMatrixWorld(true);
       const roofZones = coveredZones(roomLayout?.zones ?? [], localPlayerState, editing);
       const frostedRoomZones = frostedZones(roomLayout?.zones ?? [], localPlayerState, lockedZoneIdsRef.current, editing);
-      propModelVisibility.update(now, editing, localPlayerState, propVisibilityFocus(visiblePose.position, visiblePose.lookAt),
+      if (framePolicy.update3dAssets) propModelVisibility.update(now, editing, localPlayerState, propVisibilityFocus(visiblePose.position, visiblePose.lookAt),
         roadsideScenery, deferredPropModelLoads, distanceCulledPropVisuals, roofZones, mapOffset, buildModeRef.current && !mapEditModeRef.current, roomLayout?.zones ?? [], currentPrivateZoneIdRef.current);
       for (const parked of parkedVehicleGroups.values()) parked.visible &&= !isCoveredPosition({ x: parked.position.x - mapOffset.x, z: parked.position.z - mapOffset.z }, roofZones);
       previousCameraPose = pose;
@@ -3766,8 +3752,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           }
         }
       }
-      const viewmodelProgress = weaponRecoilUntil > now ? (weaponRecoilUntil - now) / 110 : 0;
-      firstPersonWeapon.position.z = viewmodelProgress * 0.075;
+      const currentAction = weaponAction(selectedBlasterIdRef.current);
+      const weaponPose = firstPersonWeaponPose(currentAction.kind, weaponRecoilUntil - now);
+      firstPersonWeapon.position.set(weaponPose.position.x, weaponPose.position.y, weaponPose.position.z);
+      firstPersonWeapon.rotation.set(weaponPose.rotation.x, weaponPose.rotation.y, weaponPose.rotation.z);
       gunMuzzleFlash.visible = firstPersonViewModel.visible && muzzleFlashUntil > now;
       for (let index = firstPersonEffects.length - 1; index >= 0; index -= 1) {
         const entry = firstPersonEffects[index];
@@ -3800,6 +3788,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             }
           }
         }
+        updateWeaponAttackTrace(entry.beam ?? effect, elapsed);
         if (progress >= 1) {
           scene.remove(effect);
           disposeObjectResources(effect);
@@ -4159,27 +4148,25 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       {campusOverview && !mapEditMode && !buildMode && <WorldControls
         travelFeedback={travelFeedback} onCancelTravel={onCancelTravel}
         cameraState={cameraState} campusOverview={campusOverview} firstPersonView={firstPersonView} appPaused={appPaused}
-        personalDeskZone={personalDeskZone} currentPrivateZoneId={currentPrivateZoneId}
         activeFloatingGroup={activeFloatingGroup} setActiveFloatingGroup={setActiveFloatingGroup}
         canEditMap={canEditMap && !webglUnavailable} mapEditorUsername={mapEditorUsername} mapEditLockPending={mapEditLockPending}
         onEditMap={webglUnavailable ? undefined : onEditMap} onModifyProps={webglUnavailable ? undefined : onModifyProps} weaponInventoryOpen={weaponInventoryOpen}
         onToggleWeaponInventory={() => { setWeaponInventoryOpen((open) => !open); if (!weaponInventoryOpen && document.pointerLockElement) document.exitPointerLock(); }}
         toggleCameraView={toggleCameraView} dispatchCamera={dispatchCamera}
-        onGoToDesk={() => { setActiveFloatingGroup(null); onReturnToDesk?.(); }}
         onReserveMeetingRoom={onReserveMeetingRoom}
         tppZoomMaxDistanceM={tppZoomMaxDistanceM}
       />}
       {campusOverview && firstPersonView && !buildMode && <span className="camera-aim-reticle" aria-hidden="true" />}
       {campusOverview && firstPersonView && !buildMode && weaponInventoryOpen && <section className="weapon-inventory" role="dialog" aria-label="Weapon inventory">
         <header><div><span className="eyebrow">FIRST PERSON</span><h2>Weapon inventory</h2></div><button type="button" aria-label="Close weapon inventory" onClick={() => setWeaponInventoryOpen(false)}>×</button></header>
-        <div className="weapon-inventory-grid" role="listbox" aria-label="Choose a blaster">
+        <div className="weapon-inventory-grid" role="listbox" aria-label="Choose a weapon">
           {KENNEY_BLASTER_IDS.map((weaponId) => <button key={weaponId} className={`weapon-inventory-card${selectedBlasterId === weaponId ? " is-selected" : ""}`} type="button" role="option" aria-selected={selectedBlasterId === weaponId} onClick={() => { setSelectedBlasterId(weaponId); selectedBlasterIdRef.current = weaponId; buildCallbacksRef.current.onWeaponEquip?.(weaponId); setWeaponInventoryOpen(false); }}>
             <img src={boxModelThumbnailUrl(weaponId) ?? ""} alt="" loading="lazy" />
-            <span>Blaster {weaponId.slice(-1).toUpperCase()}</span>
+            <span>{WEAPON_PRESETS.find((weapon) => weapon.id === weaponId)?.name ?? `Blaster ${weaponId.slice(-1).toUpperCase()}`}</span>
             {selectedBlasterId === weaponId && <small>Equipped</small>}
           </button>)}
         </div>
-        <p>18 blasters · Press B to close · Click the scene to fire.</p>
+        <p>{KENNEY_BLASTER_IDS.length} weapons · Press B to close · Click to attack.</p>
       </section>}
     </>
   );

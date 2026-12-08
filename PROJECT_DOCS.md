@@ -5,6 +5,10 @@ The single project document: how the code works today and what is still open. Se
 
 ## Current implementation
 
+- Platform feature switches include `office_creation`, default on; the authenticated create-office API reads the current switch for every request and fails closed if it cannot read it. Only maintainers can change the switch.
+
+Occupied aircraft-style transporters rise an additional 0.65 m visually while using the existing server-authoritative ground movement and collision. Sword waves are cosmetic and do not extend the server-validated melee range.
+
 ### Product
 
 GAMVerse is a browser-based virtual office. Users register or sign in, create or join offices, move through a shared campus, claim private workrooms, enter meeting and social spaces, and use zone- or proximity-scoped media. Office owners and admins can edit map geometry; office members can edit props and their interactions. The fixed-angle oblique 2.5D play view is selected explicitly or at the campus zoom threshold; map clicks request server-authoritative on-foot auto-movement. 3D and 2.5D display decisions do not change the server-owned world state.
@@ -172,7 +176,7 @@ All art is GAMVerse's own and built in code: props (`shared/src/voxelProps/`), h
 
 The campus is a crewed ship in deep space .
 
-- **World:** a painted starfield panorama is the 3D background and a star tile fills the 2D outside (`world/spaceBackdrop.ts`); `world/shipHull.ts` builds the hull (tapered bow and bridge, stern engines, sponsons, stepped armour) and `world/hullRim.ts` the bulwark, ribs and viewport glass. Outdoor ground is deck plating, roads are corridors (`world/shipPalette.ts`), the park is a garden under a glass dome and the field a sports deck (`world/shipDomes.ts`, `world/shipCivicLots.ts`).
+- **World:** a painted starfield panorama is the 3D background and a star tile fills the 2D outside (`world/spaceBackdrop.ts`); `world/shipHull.ts` builds the hull (tapered bow and bridge, stern engines, sponsons, stepped armour) and `world/hullRim.ts` the bulwark, ribs and viewport glass. Outdoor ground is deck plating, roads are corridors (`world/shipPalette.ts`), the compact civic row has a wooded garden, a ground-vehicle car park, an aircraft landing area and a football pitch, encircled by a running track (`campusCivicDesign.ts`, `world/shipCivicLots.ts`, `world/map2d/map2dCivicLots.ts`). New campuses include parked aircraft as ordinary editable props. On entry by an owner, admin or maintainer, the client attempts a conflict-checked update to move aircraft still at their original generated positions; the newer car and landscaping arrangement applies only to newly generated offices. Original generated civic pond props render as groups of existing voxel trees in both views while retaining their saved footprints and collision; user-placed water keeps its water appearance.
 - **Desk studios:** no two studios of an office are furnished alike. A studio's ordinal in the office (natural id order) picks one of 720 combinations of layout, mirroring, two decor pieces on the bookcase and a wall accent (`shared/src/campusStudioVariety.ts`); only pieces team themes never restyle carry the variety. `refurnishCampusStudios` clears and refurnishes every studio of an existing office (`server/src/offices/refurnishStudios.ts`, one-off).
 - **Prop rotation:** studio accents, shelf decor, meeting-room showcases and road verges each pick from voxel pools (`campusStudioVariety.ts`, `campusMeetingShowcase.ts`, `campusOutdoorShowcase.ts`); a new office starts each pool at its own offset (`showcaseOffset`).
 - **Rooms:** 6 × 6 m studios with nine pieces and a glazed entrance wall, 12 m-deep team meeting rooms seating the team, a Town Hall seating everyone in rows of twenty, 8 × 6 m restrooms, a 12 × 14 m lobby. Walls of generated rooms always draw their ship finish (`panel` or `hull`); studio floors are warm timber.
@@ -202,7 +206,22 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 
 ## Open work
 
+### Follow-up after multiplayer check
+- Check 2D zoom performance in a browser on a populated office; the off-screen wall culling has only been measured using a mock canvas.
+- Browser-check the new Dragon Ball moves and the 2D placement ghost and marquee; remaining layering cases are listed below.
+- Independently review and split the accumulated changes into focused changesets before merging.
+
 Plans for multi-phase work are kept here, one short subsection each, and removed once done.
+
+### Character and world improvements
+- Walk to desk is in the bottom dock; the character picker groups eight series, including ten Attack on Titan chibi presets. Aircraft rise visually when occupied and pets have additional species features.
+- Improve the fidelity of existing moves against references; Dragon Ball presets now have individual clips.
+- Verify representative 2D/3D visuals and multiplayer behaviour; preserve current maps and account selections.
+
+### Anime moves and FPS weapons
+- Phase 1: Give Zoro three swords and a dedicated move; diversify existing FPS blaster models without changing their server rules.
+- Phase 2 onward: Demon Slayer, One Piece, Naruto, Jujutsu Kaisen, Bleach, One Punch Man, Attack on Titan and Dragon Ball presets have dedicated clips. Verify each move in 3D and 2D and retain multiplayer checks.
+
 
 ### Retro Nebula UI restyle
 Direction D: retro-console structure, rounded frames (18 px panels, 12 px controls), nebula colours (page `#120d24`,
@@ -221,8 +240,8 @@ Fonts: Silkscreen and IBM Plex Sans (OFL, licences in `client/public/fonts`), de
 Done: walk-on platforms and people beside deep props in 2D; 2D props editing (place, select, red ghost, guides) and Shift-drag box selection; placement rules (`shared/src/propPlacementRules.ts`,
 re-checked by the server for changed props); duplicate, rows, ready-made sets (`shared/src/propSets.ts`), Shift-click
 multi-select with group move/rotate/delete, seats facing tables, unreachable-seat warning, red ghost and alignment
-guides in the 3D editor. Still open: box (drag) selection, rotating a set before placing it, the red ghost and guides in
-the 2D map view, and 2D layering cases S3 (props in front of a seat cover only its lower part), G3 (shadows on the ground
+guides in the 3D editor. The 2D editor also has a ghost, guides and Shift-drag selection; browser verification remains.
+Still open: 2D layering cases S3 (props in front of a seat cover only its lower part), G3 (shadows on the ground
 layer) and T2 (outline for fully hidden people).
 
 ### Realtime capacity

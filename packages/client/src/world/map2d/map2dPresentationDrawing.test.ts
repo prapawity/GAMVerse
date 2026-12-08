@@ -45,7 +45,7 @@ test("simplified people keep names, status and speaking rings while omitting fac
   const simple = drawingContext();
   const immersive = drawingContext();
   for (const [drawing, mode] of [[simple, "simplified"], [immersive, "immersive"]] as const)
-    drawMap2dDynamic(drawing.ctx, projection, new Map([["alice", player]]), "alice", new Set(["alice"]), [], 0, undefined, mode);
+    drawMap2dDynamic(drawing.ctx, projection, new Map([["alice", player]]), null, new Set(["alice"]), [], 0, undefined, mode);
   assert.equal(simple.calls.some((call) => call.method === "lineTo"), false);
   assert.equal(immersive.calls.some((call) => call.method === "lineTo"), true);
   assert.ok(simple.calls.some((call) => call.method === "fillText" && call.args[0] === "Alice"));

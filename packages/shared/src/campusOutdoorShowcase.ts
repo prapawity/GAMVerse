@@ -10,9 +10,23 @@ import { MEETING_SHOWCASE_POOL } from "./campusMeetingShowcase.js";
 const OUTDOOR_FAMILY = /^vx-(tree|planter|flower-bed|bench|street|fountain|picnic|umbrella|statue|game-hoop)-/;
 export const OUTDOOR_SHOWCASE_POOL: readonly string[] = (() => {
   const indoors = new Set([...STUDIO_SHOWCASE_FLOOR_POOL, ...STUDIO_SHOWCASE_SHELF_POOL, ...MEETING_SHOWCASE_POOL]);
-  return ROOM_PROP_CATALOG.filter((item) => OUTDOOR_FAMILY.test(item.asset) && item.editorRole !== "building-prefab" && !indoors.has(item.asset) && !item.wallMounted
-    // Small pieces that must stand on a table or shelf (a monitor) cannot stand on a verge; the server rejects them.
-    && !(item.placementClass === "small" && !item.allowFloorPlacement)).map((item) => item.asset);
+  const candidates = ROOM_PROP_CATALOG.filter((item) => OUTDOOR_FAMILY.test(item.asset) && item.editorRole !== "building-prefab" && !indoors.has(item.asset) && !item.wallMounted
+    && !/^vx-(?:street-(?:lamp|light)|fountain)-/.test(item.asset)
+    && !(item.placementClass === "small" && !item.allowFloorPlacement));
+  // Alternate families rather than lining up every colour of the same prop.
+  const groups = new Map<string, string[]>();
+  for (const item of candidates) {
+    const family = item.asset.split("-")[1]!;
+    const group = groups.get(family) ?? [];
+    group.push(item.asset);
+    groups.set(family, group);
+  }
+  const result: string[] = [];
+  while ([...groups.values()].some(group => group.length)) for (const group of groups.values()) {
+    const asset = group.shift();
+    if (asset) result.push(asset);
+  }
+  return result;
 })();
 /** Gap from the road edge to a piece, and between pieces along the verge. */
 const VERGE_GAP_M = 1.2;

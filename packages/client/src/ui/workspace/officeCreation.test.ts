@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createOfficeWithLayout, type CreatedOffice } from "./officeCreation.js";
+import { checkOfficeCreationAvailability, createOfficeWithLayout, type CreatedOffice } from "./officeCreation.js";
 import { type RoomLayout } from "@gammyverse/shared";
 
 const ENDPOINT = "https://office.test";
@@ -94,4 +94,22 @@ test("a failed office request reports the server error without an office", async
   const { fetcher } = recorder({ "/offices": { status: 403, body: { error: "Office limit reached." } } });
   const outcome = await createOfficeWithLayout({ endpoint: ENDPOINT, name: "Studio", layout: furnishedLayout(), fetcher });
   assert.deepEqual(outcome, { ok: false, office: null, error: "Office limit reached." });
+});
+
+test("a disabled creation switch shows the server message and does not create a map", async () => {
+  const { calls, fetcher } = recorder({ "/offices": { status: 423, body: { error: "Office creation is temporarily disabled by a maintainer." } } });
+  assert.deepEqual(await createOfficeWithLayout({ endpoint: ENDPOINT, name: "Studio", layout: furnishedLayout(), fetcher }), {
+    ok: false, office: null, error: "Office creation is temporarily disabled by a maintainer.",
+  });
+  assert.deepEqual(calls.map(call => call.url), ["/offices"]);
+});
+
+
+test("creation preflight blocks an off switch and fails closed if availability is missing", async () => {
+  const off = recorder({ "/offices/platform-features": { status: 200, body: { officeCreation: false } } });
+  assert.match((await checkOfficeCreationAvailability(ENDPOINT, off.fetcher))!, /disabled/);
+  const on = recorder({ "/offices/platform-features": { status: 200, body: { officeCreation: true } } });
+  assert.equal(await checkOfficeCreationAvailability(ENDPOINT, on.fetcher), null);
+  const missing = recorder({ "/offices/platform-features": { status: 200, body: {} } });
+  assert.match((await checkOfficeCreationAvailability(ENDPOINT, missing.fetcher))!, /verify/);
 });

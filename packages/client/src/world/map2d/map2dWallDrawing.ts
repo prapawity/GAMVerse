@@ -1,3 +1,4 @@
+import { wallVisualBounds, type WallVisualBounds } from "./map2dWallVisibility";
 import { roomWallSolidSegments, wallFinishFor, type RoomLayout, type RoomLayoutWall, type RoomLayoutDoor } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { map2dWallFootprint, map2dDoorFootprint, map2dWallThicknessPx } from "./map2dStaticDetail";
@@ -235,7 +236,7 @@ function segmentWall(wall: RoomLayoutWall, segment: SolidWallSpan): RoomLayoutWa
     z: wall.z + (wall.axis === "vertical" ? midpointM : 0) };
 }
 
-export type Map2dWallDrawItem = { depth: number; /** Ground footprint of a vertical span, for the person-beside-wall rule. */ bounds?: { left: number; right: number; far: number; near: number }; draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, actors?: readonly Map2dActorPoint[], doorProgress?: ReadonlyMap<string, number>): void };
+export type Map2dWallDrawItem = { depth: number; visualBounds: WallVisualBounds; /** Ground footprint of a vertical span, for the person-beside-wall rule. */ bounds?: { left: number; right: number; far: number; near: number }; draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, actors?: readonly Map2dActorPoint[], doorProgress?: ReadonlyMap<string, number>): void };
 const wallDrawItemsCache = new WeakMap<RoomLayout, readonly Map2dWallDrawItem[]>();
 
 type Map2dWallLayoutIndex = {
@@ -281,11 +282,16 @@ export function map2dWallDrawItems(layout: RoomLayout): readonly Map2dWallDrawIt
       // character or prop just behind the wall cannot paint over its face.
       const depth = span.z + (span.axis === "horizontal" ? span.thickness / 2 : 0);
       const bounds = span.axis === "vertical" ? { left: span.x - span.thickness / 2, right: span.x + span.thickness / 2, far: span.z - span.length / 2, near: span.z + span.length / 2 } : undefined;
-      items.push({ depth, ...(bounds ? { bounds } : {}), draw: (ctx, p, actors = []) => drawWallSpan(ctx, p, span, actors.some(actor => actor.local && wallOccludesActor(span, actor)), windowed) });
+      const visualBounds = wallVisualBounds(span.x, span.z, span.axis === "horizontal" ? span.length : span.thickness,
+        span.axis === "horizontal" ? span.thickness : span.length, span.height);
+      items.push({ depth, visualBounds, ...(bounds ? { bounds } : {}), draw: (ctx, p, actors = []) => drawWallSpan(ctx, p, span, actors.some(actor => actor.local && wallOccludesActor(span, actor)), windowed) });
     }
     for (const door of doors) {
       const thresholdDepth = wall.z + (wall.axis === "vertical" ? door.offset : 0);
-      items.push({ depth: thresholdDepth, draw: (ctx, p, actors = [], doorProgress) => drawDoorway(ctx, p, wall, door, actors, doorProgress?.get(door.id) ?? 0) });
+      const horizontal = wall.axis === "horizontal";
+      const visualBounds = wallVisualBounds(wall.x + (horizontal ? door.offset : 0), wall.z + (horizontal ? 0 : door.offset),
+        horizontal ? door.width : wall.thickness, horizontal ? wall.thickness : door.width, wall.height);
+      items.push({ depth: thresholdDepth, visualBounds, draw: (ctx, p, actors = [], doorProgress) => drawDoorway(ctx, p, wall, door, actors, doorProgress?.get(door.id) ?? 0) });
     }
   }
   items.sort((a, b) => a.depth - b.depth);

@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in GAMVerse does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Security problems go to the private report described in SECURITY.md, not here. Do not paste passwords, tokens, invite links or real people's names.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create an office with 48 people and 6 teams
+        2. Press N to open the 2D map
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - 3D world / camera
+        - 2D map
+        - Voice, camera or screen share
+        - Map or props editor
+        - Chat, people, meetings
+        - Accounts, sign-in, invitations
+        - Maintainer portal
+        - Local setup / Compose
+        - Production profile
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v1.2.0 or a commit hash
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 131 on Windows 11
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console or server logs
+      description: Browser console errors or `docker compose logs office-dev` output, if any.
+      render: text

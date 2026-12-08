@@ -47,6 +47,8 @@ This is the single rulebook for coding agents (Claude, Codex) and contributors. 
 - Map geometry and office props have separate versioned persistence paths. A stale map draft must not erase newer props.
 - Every message payload is validated in `shared` (for example `isValidMovementInput`) before the server uses it. Extend the validator in the same change that adds a field.
 - Schema changes go in a new numbered SQL migration plus its `initializeDatabase()` entry. Never edit an applied migration.
+- Adding a character preset also needs a new migration that rebuilds the `app_users_character_id_allowed` constraint from the full shared preset list (see migrations `037`–`040`); otherwise choosing it fails with HTTP 500. A server test keeps the newest constraint migration in step with `KENNEY_CHARACTER_IDS`.
+- Transporter types live once in `packages/shared/src/transporters.ts`; the catalog, collision widths and id list derive from it.
 - Load runtime models from `packages/client/public/assets` through the asset helpers. Props are voxel models defined in code in `packages/shared/src/voxelProps/`. Keep every third-party license notice with its assets.
 - Keep the API/realtime process split and the private internal-service token boundary.
 

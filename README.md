@@ -203,4 +203,8 @@ To enable Google sign-in in production:
 
 ## Assets and licensing
 
-All art and sounds are made in-house in code; the bundled fonts keep their OFL licences in `packages/client/public/fonts`. **No license has been selected for the GAMVerse application source code.** Add a project `LICENSE` before publishing if reuse by others is intended; the asset licenses do not license the application code.
+The GAMVerse source code is licensed under the **GNU Affero General Public License v3.0** ([LICENSE](LICENSE), SPDX `AGPL-3.0-only`). You may use, modify and self-host it; if you run a modified version for other people over a network, you must offer them its source code under the same license.
+
+Art and sounds are made in-house in code and are covered by the same license; the bundled fonts keep their own OFL licences in `packages/client/public/fonts`. Anime characters offered as avatar presets belong to their respective rights holders and are **not** licensed by this project.
+
+Contributions are accepted under the same license. See [CONTRIBUTING](.github/CONTRIBUTING.md) and the [code of conduct](.github/CODE_OF_CONDUCT.md).

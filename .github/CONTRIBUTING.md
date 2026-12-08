@@ -1,6 +1,6 @@
 # Contributing to GAMVerse
 
-Thanks for helping. The full rulebook for contributors and coding agents is [AGENTS.md](../AGENTS.md): read it before changing code. This page is the short version.
+Thanks for helping. By contributing you agree that your work is licensed under the project's [AGPL-3.0 license](../LICENSE) and that you follow the [code of conduct](CODE_OF_CONDUCT.md). The full rulebook for contributors and coding agents is [AGENTS.md](../AGENTS.md): read it before changing code. This page is the short version.
 
 ## Set up
 

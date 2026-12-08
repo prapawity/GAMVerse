@@ -55,7 +55,7 @@ This is the single rulebook for coding agents (Claude, Codex) and contributors. 
 ## Plans and docs
 
 - Multi-phase work gets a short plan under **Open work** in `PROJECT_DOCS.md` before coding, and the plan is removed once done. Each phase is one PR and leaves the game playable.
-- Update `README.md` for setup or public behaviour changes, and the current section of `PROJECT_DOCS.md` for durable architecture decisions. `PROJECT_DOCS.md` is the only project document; do not add other Markdown docs (images for the README live in `docs/media`). The GitHub community files in `.github/` (`CONTRIBUTING.md`, `SECURITY.md`, the pull request and issue templates) are the exception; keep them short and pointing back here.
+- Update `README.md` for setup or public behaviour changes, and the current section of `PROJECT_DOCS.md` for durable architecture decisions. `PROJECT_DOCS.md` is the only project document; do not add other Markdown docs (images for the README live in `docs/media`). The GitHub community files in `.github/` (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, the pull request and issue templates) are the exception; keep them short and pointing back here.
 
 ## Verifying work
 

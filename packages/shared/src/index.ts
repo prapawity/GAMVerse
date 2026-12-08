@@ -22,6 +22,7 @@ import { readRoomLayout, roomPropCollisionClearanceRadius, roomPropCollisionFoot
 import { isRoomWallProp } from "./roomWallProps.js";
 import type { RoomLayout } from "./roomLayout.js";
 export { VEHICLE_MODEL_LENGTH_M } from "./vehicleFootprints.js";
+export { TRANSPORTERS, type Transporter } from "./transporters.js";
 
 export { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 export { isRoomWallProp } from "./roomWallProps.js";
@@ -57,6 +58,7 @@ export const KENNEY_CHARACTER_IDS = [
   "character-pm-mikel", "character-pm-baldman",
   "character-kaykit-barbarian", "character-kaykit-knight", "character-kaykit-mage", "character-kaykit-ranger",
   "character-kaykit-rogue", "character-kaykit-rogue-hooded",
+  "character-hero-kaze", "character-hero-ren", "character-hero-sora", "character-hero-rocco", "character-hero-yami", "character-hero-gou",
 ] as const;
 export type KenneyCharacterId = typeof KENNEY_CHARACTER_IDS[number];
 export const DEFAULT_CHARACTER_ID: KenneyCharacterId = "character-female-a";
@@ -108,6 +110,7 @@ export const KENNEY_VEHICLE_IDS = [
   "kenney-editor-car-kit-suv-luxury", "kenney-editor-car-kit-suv", "kenney-editor-car-kit-tractor-police",
   "kenney-editor-car-kit-tractor-shovel", "kenney-editor-car-kit-tractor", "kenney-editor-car-kit-truck-flat",
   "kenney-editor-car-kit-truck", "kenney-editor-car-kit-van",
+  "transport-hover-bike", "transport-mini-bus", "transport-saucer", "transport-scooter",
 ] as const;
 export type KenneyVehicleId = typeof KENNEY_VEHICLE_IDS[number];
 

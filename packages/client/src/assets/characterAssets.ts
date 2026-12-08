@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { loadGltfAsset } from "./loaders";
 import { prepareStaticAvatarRig } from "./staticAvatarRig";
 import { buildVoxelCharacter, VOXEL_PET_URL_PREFIX } from "./voxelAvatars";
+import { heroFor } from "./heroAvatars";
 
 export type LoadedCharacterAsset = { scene: THREE.Group; animations: THREE.AnimationClip[] };
 
@@ -15,6 +16,8 @@ const THEMED_LABELS: Record<string, string> = {
 const titleCase = (text: string) => text.replaceAll("-", " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
 export function characterLabel(id: string, index = 0): string {
+  const hero = heroFor(id);
+  if (hero) return hero.label;
   if (THEMED_LABELS[id]) return THEMED_LABELS[id]!;
   const pm = /^character-pm-(.+)$/.exec(id);
   if (pm) return titleCase(pm[1]!);

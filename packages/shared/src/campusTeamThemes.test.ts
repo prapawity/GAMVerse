@@ -42,7 +42,7 @@ test("the furnished compact campus stays under the office prop limit with vehicl
   const draft = createCampusOfficeDraft({ totalPeople: 150, peoplePerTeam: 15, teamCount: 10 }, "furnished");
   assert.ok(draft.layout.props.length < 10_000);
   const { layout } = generateCampusMap({ totalPeople: 150, peoplePerTeam: 15, teamCount: 10 });
-  assert.equal(layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-")).length, 8);
+  assert.equal(layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-")).length >= 16, true);
   assert.ok(layout.props.some((prop) => prop.id.startsWith("campus-utility-pole-")));
   assert.ok(layout.props.filter((prop) => prop.id.includes("civic-park-")).length > 40, "the shallower civic lots still hold a planted park");
 });

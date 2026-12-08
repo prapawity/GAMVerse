@@ -2331,7 +2331,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       return model;
     };
     const getPetModel = (petId: string) => loadKenneyModel(petModels, petId, petModelUrl(petId));
-    // Vehicles draw as GAMVerse's own hover-cart and hover-hauler box models.
+    // Every transporter draws its own box model (assets/boxModels/transporterBoxModels.ts).
     const getVehicleModel = (vehicleId: string) => {
       const boxModel = boxModelFor(vehicleId);
       if (!boxModel) return Promise.reject(new Error(`No model for vehicle ${vehicleId}`));
@@ -3477,7 +3477,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (framePolicy.update3dPresentation && animation?.lyingModel) applyLyingCharacterPose(animation.lyingModel, lying, undefined, undefined, -1);
         else if (framePolicy.update3dPresentation && animation?.danceBasePosition && animation.danceBaseRotation)
           applyLyingCharacterPose(animation.model, lying, animation.danceBasePosition, animation.danceBaseRotation);
-        if (framePolicy.update3dAnimation && animation && dancing && !reduceMotion) applyAvatarDance(animation, delta);
+        if (framePolicy.update3dAnimation && animation && dancing && !reduceMotion && !animation.danceAction) applyAvatarDance(animation, delta);
         const blend = avatarPoseBlend(delta, id === localId);
         const rotationOffset = animation?.rotationOffset ?? Math.PI;
         // Kenney's authored sit clip faces the opposite local direction from

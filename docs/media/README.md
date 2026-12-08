@@ -1,6 +1,6 @@
 # Demo media for the README
 
-`demo.gif` and the screenshots here were captured headless (single account, software WebGL, so some 3D trees render black). Re-record or extend them for voice and multi-user features on the Compose stack (`docker compose up -d`, https://localhost:5173) with two browser sessions so voice and presence are visible. Do not include real names, emails or invite links in a take.
+`demo.gif` and the screenshots here were captured for v1.2.0 with Playwright driving a visible Chromium window (GPU WebGL) on the local Compose stack: one synthetic account with an original GAMVerse character, a 48-person, six-team compact campus. Keep licensed-character presets out of the media. Re-record or extend them for voice and multi-user features on the Compose stack (`docker compose up -d`, https://localhost:5173) with two browser sessions so voice and presence are visible. Do not include real names, emails or invite links in a take.
 
 ## Shot list (about 30–45 s)
 

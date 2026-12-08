@@ -68,6 +68,7 @@ export async function initializeDatabase() {
     { version: 34, file: "034_character_model_upload_limit.sql" },
     { version: 35, file: "035_google_identities.sql" },
     { version: 36, file: "036_google_sign_in_flag.sql" },
+    { version: 37, file: "037_hero_character_presets.sql" },
   ];
   const client = await database.connect();
   try {

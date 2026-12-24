@@ -69,7 +69,7 @@ import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
 import { MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange } from "@gammyverse/shared";
 import { INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, campusWorldFromConfig, isPositionWalkable, isValidJumpEvent, readRoomLayout, roomLayoutZoneAt, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "@gammyverse/shared";
-import { createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, missedMapChange, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates";
+import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, missedMapChange, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
@@ -2296,7 +2296,9 @@ export function OfficeApp() {
     recordMapServerVersion(result.configVersion);
     if (!mapEditModeRef.current || !mapDraftDirtyRef.current && !mapCommitInFlightRef.current) {
       setMapConfigVersion(result.configVersion);
-      setOfficeMapLayout(readRoomLayout(result.config));
+      setOfficeMapLayout((current) => applyDeskOwners(current, result.desks));
+      // The map editor compares with this copy; without it the claim would look like an unsaved edit.
+      setMapEditBaseline((current) => applyDeskOwners(current, result.desks));
     }
     setSelectedDeskZoneId(action === "claim" ? zoneId : null);
   };

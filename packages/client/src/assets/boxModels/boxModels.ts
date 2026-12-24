@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { characterBoxes, petBoxes } from "../voxelAvatars";
-import { KENNEY_BLASTER_IDS, WEAPON_PRESETS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, VOXEL_PROPS, buildVoxelProp, gridFaces, gridFromBoxes, gridFromVoxels, type ArtGrid } from "@gammyverse/shared";
+import { ART_MODELS, artModelDef, KENNEY_BLASTER_IDS, WEAPON_PRESETS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, VOXEL_PROPS, buildVoxelProp, gridFaces, gridFromBoxes, gridFromVoxels, type ArtGrid } from "@gammyverse/shared";
 import { artGeometry } from "../voxelArt/artGeometry";
 import { createArtMaterial } from "../voxelArt/artMaterial";
 import { ArtTexture } from "../voxelArt/artTexture";
@@ -33,7 +33,7 @@ for (const id of KENNEY_PET_IDS) { let boxes: Box[] | undefined; BOX_MODELS[id] 
 
 const MODEL_OF_ASSET = new Map([
   ...Object.entries(BOX_MODELS).flatMap(([id, model]) => model.assets.map((asset) => [asset, id] as const)),
-  ...[...VOXEL_MODELS.keys()].map((asset) => [asset, asset] as const),
+  ...[...VOXEL_MODELS.keys(), ...ART_MODELS.map((def) => def.asset)].map((asset) => [asset, asset] as const),
 ]);
 const geometries = new Map<string, THREE.BufferGeometry>();
 let material: THREE.MeshLambertMaterial | null = null;
@@ -43,12 +43,17 @@ export const boxModelFor = (asset: string): string | undefined => MODEL_OF_ASSET
 
 /** The grid of an asset's model, for the 3D geometry and the 2D sprite. */
 export function artGridOf(id: string): ArtGrid {
-  const voxelProp = VOXEL_MODELS.get(id);
-  if (!voxelProp) return gridFromBoxes(BOX_MODELS[id]!.boxes);
-  const grid = gridFromVoxels(buildVoxelProp(voxelProp));
   // Seats are sculpted facing +z, while the rest of the game expects them to face -z.
-  return voxelProp.seat === undefined ? grid : grid.turned(2);
+  return facesAway(id) ? sculptedGrid(id).turned(2) : sculptedGrid(id);
 }
+/** The model with its front toward the viewer, for catalog cards. */
+export function sculptedGrid(id: string): ArtGrid {
+  const model = artModelDef(id);
+  if (model) return model.build();
+  const voxelProp = VOXEL_MODELS.get(id);
+  return voxelProp ? gridFromVoxels(buildVoxelProp(voxelProp)) : gridFromBoxes(BOX_MODELS[id]!.boxes);
+}
+const facesAway = (id: string) => (artModelDef(id)?.seat ?? VOXEL_MODELS.get(id)?.seat) !== undefined;
 
 let artTexture: ArtTexture | undefined;
 const sharedArtTexture = () => (artTexture ??= new ArtTexture());

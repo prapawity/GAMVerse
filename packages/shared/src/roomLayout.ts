@@ -1,4 +1,5 @@
 import { VOXEL_PROP_CATALOG } from "./voxelProps/index.js";
+import { ART_CATALOG } from "./artLibrary/index.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
 import { isRoomWallFinish, type RoomWallFinish } from "./wallFinish.js";
 import type { RoomLayoutProp, RoomPropDefinition, RoomPropEditorRole } from "./roomPropTypes.js";
@@ -76,7 +77,7 @@ function roomPropEditorRole(item: RoomPropDefinition): RoomPropEditorRole {
 }
 
 /** Shared behavioral hints for the prop library. Placement/interaction support can be enabled progressively. */
-export const ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [...ROOM_PROP_CATALOG_BASE, ...VOXEL_PROP_CATALOG].map((item) => {
+export const ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [...ART_CATALOG, ...ROOM_PROP_CATALOG_BASE, ...VOXEL_PROP_CATALOG].map((item) => {
   const sizedItem = item;
   // Every prop declares its placement role (voxelPropTypes.ts); nothing is guessed from names.
   const shelf = sizedItem.placementClass === "shelf";

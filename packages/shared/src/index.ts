@@ -644,4 +644,5 @@ export { PROP_SETS, rotatedPropSetItems, type PropSet, type PropSetItem } from "
 export { refurnishCampusStudios } from "./campusFurnishingPlacement.js";
 export { STUDIO_FLOOR_ACCENTS, STUDIO_SHELF_DECOR, STUDIO_VARIANT_COUNT, studioOrdinals, studioVariant, STUDIO_SHOWCASE_FLOOR_POOL, STUDIO_SHOWCASE_SHELF_POOL, studioShowcase, showcaseOffset } from "./campusStudioVariety.js";
 export * from "./voxelArt/index.js";
+export * from "./artLibrary/index.js";
 export { VOXEL_ANIM, VOXEL_PROPS, VOXEL_PROP_CATALOG, VOXELS_PER_M, VoxelGrid, buildVoxelProp, voxelBoxes, voxelNoise, voxelPropBoxes, voxelPropDef, type VoxelAnim, type VoxelBox, type VoxelPropDef } from "./voxelProps/index.js";

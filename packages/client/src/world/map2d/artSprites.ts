@@ -1,5 +1,5 @@
 import { ART_EFFECT, ART_VOXELS_PER_M, GROUND_SHADOW, bakeSprite, cellEffect, type ArtGrid, type ArtSprite } from "@gammyverse/shared";
-import { artGridOf, boxModelFor } from "../../assets/boxModels/boxModels";
+import { artGridOf, boxModelFor, sculptedGrid } from "../../assets/boxModels/boxModels";
 import { artClockFrame, blinkOn, glowStrength, steamState } from "./artMotion";
 
 // Draws the models of the 3D world as pixel sprites in the 2D map (shared voxelArt/spriteBake.ts). A sprite is painted
@@ -167,7 +167,7 @@ export function drawSeatFront(ctx: CanvasRenderingContext2D, asset: string, seat
 export function artThumbnail(asset: string, sizePx: number, fill: number): string | null {
   const id = boxModelFor(asset);
   if (!id || typeof document === "undefined") return null;
-  const grid = artGridOf(id), { canvas } = picture(grid, bakeSprite(grid), (pixel) => pixel);
+  const grid = sculptedGrid(id), { canvas } = picture(grid, bakeSprite(grid), (pixel) => pixel);
   const card = document.createElement("canvas");
   card.width = card.height = sizePx;
   const ctx = card.getContext("2d");

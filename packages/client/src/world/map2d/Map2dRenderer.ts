@@ -19,6 +19,7 @@ import {
 import { isMap2dDrag, pickMap2dPlayer } from "./map2dInput";
 import { Map2dStaticLayer } from "./map2dStaticLayer";
 import { Map2dDetailTiles } from "./map2dDetailTiles";
+import { Map2dGround } from "./map2dGround";
 import { AvatarPortraits } from "./avatarPortraits";
 import { PetSpriteAtlases } from "./petSpriteAtlases";
 import {
@@ -100,6 +101,7 @@ export class Map2dRenderer {
   readonly staticLayer = new Map2dStaticLayer();
   private readonly overviewLayer = new Map2dStaticLayer();
   private readonly detailTiles = new Map2dDetailTiles();
+  private readonly ground = new Map2dGround();
   private detailTilesPending = false;
   private readonly portraits = new AvatarPortraits();
   private readonly petSprites = new PetSpriteAtlases();
@@ -441,19 +443,7 @@ export class Map2dRenderer {
     }
     const staticProps = this.staticLayout?.props ?? [];
     const visibleProps = movingVehicleProps.length ? [...staticProps, ...movingVehicleProps] : staticProps;
-    const background = state.presentation === "simplified" ? this.overviewLayer : this.staticLayer;
-    background.update(
-      this.staticLayout,
-      state.widthM,
-      state.depthM,
-      state.configVersion,
-      p.pxPerM,
-      state.presentation,
-    );
-    background.blit(ctx, p);
-    // Sharp floors at play zoom: full-resolution tiles over the capped whole-map bitmap (map2dDetailTiles.ts).
-    if (this.staticLayout && state.presentation !== "simplified" && p.pxPerM > this.staticLayer.bitmapPxPerM * 1.25
-        && this.detailTiles.draw(ctx, p, this.staticLayout, this.staticLayer.contentKey, state.nowMs)) this.detailTilesPending = true;
+    this.drawBackground(ctx, p, state);
     if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes);
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
     let doorAnimationActive = false;
@@ -496,12 +486,25 @@ export class Map2dRenderer {
     if (sprites.pending) this.detailTilesPending = true;
     this.propsMove = sprites.moving;
   }
+  private drawBackground(ctx: CanvasRenderingContext2D, p: Map2dProjection, state: Map2dFrame): void {
+    if (this.staticLayout?.ground && state.presentation !== "simplified") {
+      if (this.ground.draw(ctx, p, this.staticLayout)) this.detailTilesPending = true;
+      return;
+    }
+    const background = state.presentation === "simplified" ? this.overviewLayer : this.staticLayer;
+    background.update(this.staticLayout, state.widthM, state.depthM, state.configVersion, p.pxPerM, state.presentation);
+    background.blit(ctx, p);
+    // Sharp floors at play zoom: full-resolution tiles over the capped whole-map bitmap (map2dDetailTiles.ts).
+    if (this.staticLayout && state.presentation !== "simplified" && p.pxPerM > this.staticLayer.bitmapPxPerM * 1.25
+        && this.detailTiles.draw(ctx, p, this.staticLayout, this.staticLayer.contentKey, state.nowMs)) this.detailTilesPending = true;
+  }
   dispose(): void {
     if (this.doorAnimationFrame) cancelAnimationFrame(this.doorAnimationFrame);
     this.doorAnimationFrame = 0;
     this.staticLayer.dispose();
     this.overviewLayer.dispose();
     this.detailTiles.dispose();
+    this.ground.dispose();
     this.portraits.dispose();
     this.petSprites.dispose();
     this.playerFrames.clear();

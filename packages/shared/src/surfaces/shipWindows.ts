@@ -1,4 +1,4 @@
-import type { RoomLayoutDoor, RoomLayoutWall, RoomLayoutZone } from "@gammyverse/shared";
+import type { RoomLayoutDoor, RoomLayoutWall, RoomLayoutZone } from "../roomLayout.js";
 
 /** How far past a wall we look for a neighbouring room, and the share of free (non-shared, door-less) walls that get glazed. */
 const NEIGHBOUR_PROBE_M = 0.6;

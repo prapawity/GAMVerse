@@ -12,14 +12,15 @@ import { applyLyingCharacterPose } from "./lyingCharacterPose";
 import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, WEAPON_PRESETS, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
-import { roomWallHasWindow } from "./roomWindows";
-import { mergeWallGroups } from "./wallMerge";
 import { placementFeedback } from "./placementFeedback";
-import { createDoorLeafMesh } from "./doorLeafMesh";
 import { createZoneOutlineBatch, type ZoneOutline } from "./zoneOutlineBatch";
 import { sceneDrawBreakdown } from "./sceneDrawBreakdown";
 import { BoxModelInstances } from "./props/boxModelInstances";
-import { doorRoom, doorShouldOpen, roomOccupied } from "./doorOccupancy";
+import { MapDoors } from "./surfaces/mapDoors";
+import { MapGround3d } from "./surfaces/mapGround3d";
+import { MapLights3d } from "./surfaces/mapLights3d";
+import { MapWalls3d } from "./surfaces/mapWalls3d";
+import { PaintedLight } from "./surfaces/paintedLight";
 import { createRenderActivityController } from "./renderActivity/renderActivityController";
 import { shouldSkipFrame } from "./renderActivity/renderActivityPolicy";
 import { updateFootstepSound, updateVehicleEngineSound } from "../audio/movementSounds";
@@ -48,8 +49,6 @@ import { createProximityDomeSet } from "./proximityDome";
 import { createDomeSmoothers, type DomeEntry } from "./proximityGroupShape";
 import { ProximityDomeTopologyCache } from "./proximityDomeTopologyCache";
 import { writeProximityDomePoints } from "./proximityDomePoints";
-import { fitWallAssetModel } from "./wallAssetTransform";
-import { createWallFinishSegment } from "./wallFinishMesh";
 import { createHullRim } from "./hullRim";
 import { createShipHull } from "./shipHull";
 import { SHIP_PALETTE } from "./shipPalette";
@@ -102,6 +101,8 @@ type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: Bl
 
 const ROOM_LABEL_RADIUS_BLOCKS = 50;
 const MAP_GESTURE_THRESHOLD_PX = 10;
+/** The camera stands south of the character and looks north, the way the 2D map is drawn. */
+const NORTHWARD_YAW_RAD = 0;
 const ROAD_SURFACE_COLOR = SHIP_PALETTE.corridor;
 const ROAD_JOIN_OVERLAP_M = 0.08;
 const CHARACTER_NAME_TAG_HEIGHT_M = 1.85;
@@ -1264,13 +1265,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     host.appendChild(deskClaimLayer);
     const deskClaimButtons: Array<{ zoneId: string; zoneName: string; zoneWidth: number; zoneDepth: number; zoneLabel: THREE.Sprite; anchor: THREE.Vector3; button: HTMLButtonElement }> = [];
     let hoveredClaimZoneId: string | null = null;
-    const animatedDoors: Array<{
-      x: number;
-      z: number;
-      hinges: Array<{ group: THREE.Group; openAngle: number }>;
-      openUntil: number;
-      room: RoomLayoutZone | undefined;
-    }> = [];
     // Prop definitions do not change during this canvas lifetime. Resolve the
     // driveable catalog once instead of rebuilding this list every animation frame.
     const driveableProps = (fullLayoutRef.current?.props ?? []).flatMap((placed) => {
@@ -1390,12 +1384,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       return mapPositionFromPointer(event);
     };
 
-    scene.add(new THREE.HemisphereLight(0xe9f5ff, 0x8b7964, 2.1));
+    const paintedLight = roomLayout?.ground ? new PaintedLight(renderer, scene) : null;
+    if (paintedLight) scene.add(paintedLight.root); else scene.add(new THREE.HemisphereLight(0xe9f5ff, 0x8b7964, 2.1));
     const sunlight = new THREE.DirectionalLight(0xfff4df, 2.4);
     sunlight.position.set(-7, 14, 8);
     // The campus sun below casts every shadow; a second caster only re-rendered the scene into another map each frame.
     sunlight.castShadow = false;
-    scene.add(sunlight);
+    if (!paintedLight) scene.add(sunlight);
 
     let disposed = false;
 
@@ -1477,7 +1472,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     let placementGhostElevation = 0;
     let hasPlacementPointer = false;
     const campusFloorGroups = new Map<number, StaticSceneGroup>();
-    for (const floor of [activeFloor]) {
+    // A painted map brings its own ground. Older layouts keep the ship: coloured floor, hull, lots and roads.
+    const mapGround = roomLayout?.ground ? new MapGround3d(roomLayout) : null;
+    if (mapGround) campusRoot.add(mapGround.mesh);
+    for (const floor of mapGround ? [] : [activeFloor]) {
       const floorGroup = new StaticSceneGroup();
       floorGroup.name = `Campus floor ${floor.id}`;
       floorGroup.userData.blasterSurface = "floor";
@@ -1488,14 +1486,14 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       floorGroup.add(campusFloor.group);
       campusFloor.boundaryWalls.forEach((wall) => cameraOcclusion.register(wall));
     }
-    campusRoot.add(createHullRim(mapWorld), createShipHull(mapWorld));
-    if (roomLayout) {
+    if (!mapGround) campusRoot.add(createHullRim(mapWorld), createShipHull(mapWorld));
+    if (roomLayout && !mapGround) {
       const civicLots = createShipCivicLots(roomLayout, mapWorld);
       if (civicLots) campusRoot.add(civicLots);
     }
     const roadwayGroup = new THREE.Group();
     roadwayGroup.name = "Generated office roads";
-    const roads = roomLayout?.roadways ?? [];
+    const roads = mapGround ? [] : roomLayout?.roadways ?? [];
     if (roads.length) {
       const texture = makeRoadSurfaceTexture(roads, mapWorld.width, mapWorld.depth);
       texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -1645,7 +1643,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     campusSun.shadow.camera.top = 125;
     campusSun.shadow.camera.bottom = -125;
     campusSun.shadow.camera.far = 280;
-    campusRoot.add(new THREE.HemisphereLight(0xe4ecff, 0x5a6478, 1.25), campusSun);
+    if (!paintedLight) campusRoot.add(new THREE.HemisphereLight(0xe4ecff, 0x5a6478, 1.25), campusSun);
     scene.add(campusRoot);
 
     const kenneyFloor = new StaticSceneGroup();
@@ -1660,6 +1658,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
 
     const furniturePieces: THREE.Object3D[] = [];
     const boxModelInstances = new BoxModelInstances(campusMapProps);
+    let mapWalls: MapWalls3d | null = null;
+    let mapDoors: MapDoors | null = null;
+    const mapLights = new MapLights3d(mapOffset);
+    campusMapProps.add(mapLights.root);
     const zoneBorderOutlines: ZoneOutline[] = [];
     const renderedPropScales = new Map<string, number>();
 
@@ -1677,12 +1679,14 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const civicFloorColor = civicRoomFloorColor(zone);
         const zoneMesh = new THREE.Mesh(
           new THREE.BoxGeometry(zone.width, 0.018, zone.depth),
-          civicFloorColor === null
+          mapGround
+            ? new THREE.MeshBasicMaterial({ visible: false })
+            : civicFloorColor === null
             ? new THREE.MeshStandardMaterial({ color: zone.color, transparent: true, opacity: ZONE_COLOR_OPACITY, roughness: 1 })
             : createFloorFinishMaterial(zone, civicFloorColor),
         );
         zoneMesh.position.set(zone.x + mapWorld.width / 2, 0.018, zone.z + mapWorld.depth / 2);
-        zoneMesh.receiveShadow = true;
+        zoneMesh.receiveShadow = !mapGround;
         zoneMesh.userData.roomZone = zone.id;
         zoneMesh.userData.officeMapZoneId = zone.id;
         campusMapProps.add(zoneMesh);
@@ -1708,7 +1712,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         zoneBorderOutlines.push({ x: zone.x + mapWorld.width / 2, z: zone.z + mapWorld.depth / 2, width: zone.width, depth: zone.depth, color: zone.color });
         const zoneLabelText = zone.kind === "private"
           ? zone.ownerUsername ? `${zone.ownerUsername}'s desk` : "Available desk"
-          : abbreviateRoomName(zone.name);
+          : mapGround ? zone.name : abbreviateRoomName(zone.name);
         const zoneLabel = makeNameTag(zoneLabelText);
         zoneLabel.position.set(zone.x + mapWorld.width / 2, 0.8, zone.z + mapWorld.depth / 2);
         zoneLabel.scale.set(Math.max(2.8, Math.min(6, zone.width * 0.7)), 0.7, 1);
@@ -1742,151 +1746,12 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         }
       }
       if (zoneBorderOutlines.length) campusMapProps.add(createZoneOutlineBatch(zoneBorderOutlines, 0.03));
-      const roomWallPieces = new Map<string, THREE.Object3D[]>();
-      // Door frames are static: they join their room's merged walls; frames of doors outside any room stand alone.
-      const doorFrameMaterial = new THREE.MeshStandardMaterial({ color: SHIP_PALETTE.domeFrame, roughness: 0.4, metalness: 0.3 });
-      const addDoorFrame = (piece: THREE.Mesh, zoneId: string | undefined) => {
-        piece.userData.sharedRoomPropMaterials = true;
-        const pieces = zoneId ? roomWallPieces.get(zoneId) : undefined;
-        if (pieces) pieces.push(piece);
-        else if (zoneId) roomWallPieces.set(zoneId, [piece]);
-        else { campusMapProps.add(piece); cameraOcclusion.register(piece); }
-      };
-      for (const wall of roomLayout.walls) {
-        const segments = roomWallSolidSegments(wall, roomLayout.doors);
-        const owningZone = roomLayout.zones.find((zone) => wall.id.startsWith(`${zone.id}-wall-`));
-        // Spaceship theme (PROJECT_DOCS.md, Spaceship theme): walls of generated rooms always draw their ship finish, also in
-        // offices saved with the old house-style accent wall models. Free-standing walls keep a model chosen in the editor.
-        const wallAsset = owningZone ? undefined : wall.asset;
-        for (const segment of segments) {
-          const segmentLength = segment.end - segment.start;
-          const centerX = wall.x + (wall.axis === "horizontal" ? (segment.start + segment.end) / 2 : 0) + mapWorld.width / 2;
-          const centerZ = wall.z + (wall.axis === "vertical" ? (segment.start + segment.end) / 2 : 0) + mapWorld.depth / 2;
-          if (wallAsset) {
-            const catalog = ROOM_PROP_CATALOG.find((item) => item.asset === wallAsset);
-            if (!catalog) continue;
-            // Private accent walls use their authored module size; tile them
-            // along the span instead of stretching a 1–3 m model into an
-            // oversized full-room panel.
-            const moduleLength = owningZone?.kind === "private"
-              ? Math.max(0.5, catalog.width * wall.height / Math.max(catalog.height, 0.01))
-              : segmentLength;
-            let tiledLength = 0;
-            while (tiledLength < segmentLength - 0.001) {
-              const fittedLength = Math.min(moduleLength, segmentLength - tiledLength);
-              const offset = tiledLength + fittedLength / 2;
-              const moduleCenterX = centerX + (wall.axis === "horizontal" ? offset - segmentLength / 2 : 0);
-              const moduleCenterZ = centerZ + (wall.axis === "vertical" ? offset - segmentLength / 2 : 0);
-              tiledLength += fittedLength;
-              loadObjModel(wallAsset, (model) => {
-              if (disposed) { disposeObjectResources(model); return; }
-              fitWallAssetModel(model, { height: wall.height, length: fittedLength, wallAxis: catalog.wallAxis ?? "z", wallOrientation: wall.axis });
-              // Keep the fit helper's local recentering and floor alignment.
-              // Positioning the model directly here overwrote those offsets,
-              // which made assets with non-centered origins drift into nearby rooms.
-              const wallAnchor = new StaticSceneGroup();
-              wallAnchor.position.set(moduleCenterX, 0, moduleCenterZ);
-              wallAnchor.userData.officeMapWallId = wall.id;
-              model.userData.officeMapWallId = wall.id;
-              model.traverse((child) => { if (child instanceof THREE.Mesh) { child.castShadow = true; child.receiveShadow = true; } });
-              wallAnchor.add(model);
-              cacheStaticModelLocalMatrices(model);
-              cacheLocalMatrix(wallAnchor);
-              campusMapProps.add(wallAnchor);
-              cameraOcclusion.register(wallAnchor);
-              furniturePieces.push(wallAnchor);
-              }, (error) => console.warn(`Could not load wall model ${wallAsset}.`, error));
-            }
-          } else {
-            // Entrance walls and some walls that do not back onto another room are glazed (roomWindows.ts).
-            const windowed = roomWallHasWindow(wall, owningZone, roomLayout.zones, roomLayout.doors ?? []);
-            const mesh = createWallFinishSegment({ axis: wall.axis, length: segmentLength, thickness: wall.thickness, height: wall.height, color: wall.color ?? "#63bbd0", finish: wall.finish ?? defaultWallFinish(owningZone), window: windowed });
-            mesh.position.set(centerX, 0, centerZ);
-            mesh.userData.officeMapWallId = wall.id;
-            mesh.traverse((child) => { child.userData.officeMapWallId = wall.id; });
-            if (owningZone) {
-              const pieces = roomWallPieces.get(owningZone.id);
-              if (pieces) pieces.push(mesh); else roomWallPieces.set(owningZone.id, [mesh]);
-            } else {
-              campusMapProps.add(mesh);
-              cameraOcclusion.register(mesh);
-            }
-          }
-        }
-      }
-      for (const door of roomLayout.doors) {
-        if (door.kind === "opening") continue;
-        const wall = roomLayout.walls.find((candidate) => candidate.id === door.wallId);
-        if (!wall) continue;
-        const atX = wall.x + (wall.axis === "horizontal" ? door.offset : 0) + mapWorld.width / 2;
-        const atZ = wall.z + (wall.axis === "vertical" ? door.offset : 0) + mapWorld.depth / 2;
-        const doorZone = roomLayout.zones.find((zone) => door.id.startsWith(`${zone.id}-entrance-`));
-        const inward = wall.axis === "horizontal" ? Math.sign((doorZone?.z ?? wall.z + 1) - wall.z) || 1 : Math.sign((doorZone?.x ?? wall.x + 1) - wall.x) || 1;
-        const leaves = door.leaves ?? 1;
-        const leafWidth = door.width / leaves;
-        const hingeThickness = 0.075;
-        const panelHeight = Math.min(wall.height - 0.15, 2.05);
-        const doorAnimation: (typeof animatedDoors)[number] = { x: atX - mapWorld.width / 2, z: atZ - mapWorld.depth / 2, hinges: [], openUntil: 0, room: doorRoom(door.id, roomLayout.zones) };
-        for (let leaf = 0; leaf < leaves; leaf += 1) {
-          // Each leaf has its own jamb pivot. Two leaf doors hinge at the outer
-          // edges and swing independently toward the zone interior.
-          const side = leaves === 1 ? -1 : (leaf === 0 ? -1 : 1);
-          const hingeX = atX + (wall.axis === "horizontal" ? side * door.width / 2 : 0);
-          const hingeZ = atZ + (wall.axis === "vertical" ? side * door.width / 2 : 0);
-          const hinge = new THREE.Group();
-          hinge.position.set(hingeX, 0, hingeZ);
-          hinge.userData.officeMapDoorId = door.id;
-          const panelWidth = Math.max(0.25, leafWidth - 0.025);
-          const along = side < 0 ? 1 : -1;
-          // Panel, inset and glowing handle are one vertex-coloured mesh per leaf (doorLeafMesh.ts): one draw call.
-          const leafMesh = createDoorLeafMesh({ axis: wall.axis, panelWidth, panelHeight, hingeThickness, leafWidth, wallThickness: wall.thickness, inward, along });
-          leafMesh.userData.officeMapDoorId = door.id;
-          hinge.add(leafMesh);
-          const swing = THREE.MathUtils.degToRad(88) * (wall.axis === "horizontal" ? -inward : inward) * (side < 0 ? 1 : -1);
-          doorAnimation.hinges.push({ group: hinge, openAngle: swing });
-          campusMapProps.add(hinge);
-          cameraOcclusion.register(hinge);
-        }
-        animatedDoors.push(doorAnimation);
-        if (door.asset) {
-          const catalog = ROOM_PROP_CATALOG.find((item) => item.asset === door.asset);
-          if (catalog) loadObjModel(door.asset, (model) => {
-            if (disposed) { disposeObjectResources(model); return; }
-            normalizePropModel(model, wall.height);
-            model.scale.z *= door.width / Math.max(catalog.depth, 0.01);
-            model.rotation.y = wall.axis === "horizontal" ? Math.PI / 2 : 0;
-            model.position.set(atX, 0, atZ);
-            model.userData.officeMapDoorId = door.id;
-            model.traverse((child) => { if (child instanceof THREE.Mesh) { child.castShadow = true; child.receiveShadow = true; } });
-            campusMapProps.add(model);
-            cameraOcclusion.register(model);
-            furniturePieces.push(model);
-          }, (error) => console.warn(`Could not load doorway model ${door.asset}.`, error));
-          continue;
-        }
-        const frameDepth = Math.max(0.12, wall.thickness * 1.5);
-        const postHeight = Math.min(wall.height, 2.15);
-        const postWidth = 0.1;
-        for (const side of [-1, 1]) {
-          const post = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? postWidth : frameDepth, postHeight, wall.axis === "vertical" ? postWidth : frameDepth), doorFrameMaterial);
-          post.position.set(atX + (wall.axis === "horizontal" ? side * door.width / 2 : 0), postHeight / 2, atZ + (wall.axis === "vertical" ? side * door.width / 2 : 0));
-          post.castShadow = true;
-          addDoorFrame(post, doorZone?.id);
-        }
-        const lintel = new THREE.Mesh(new THREE.BoxGeometry(wall.axis === "horizontal" ? door.width + postWidth : frameDepth, 0.12, wall.axis === "vertical" ? door.width + postWidth : frameDepth), doorFrameMaterial);
-        lintel.position.set(atX, postHeight, atZ);
-        lintel.castShadow = true;
-        addDoorFrame(lintel, doorZone?.id);
-      }
-      // A room's walls merge into one mesh per material (wallMerge.ts): ~a dozen draw calls per room become ~three.
-      // The room's walls fade together when they come between the camera and the player.
-      for (const pieces of roomWallPieces.values()) {
-        const merged = mergeWallGroups(pieces);
-        pieces.forEach((piece) => piece.traverse((child) => { if (child instanceof THREE.Mesh) child.geometry.dispose(); }));
-        cacheStaticModelLocalMatrices(merged);
-        campusMapProps.add(merged);
-        cameraOcclusion.register(merged);
-      }
+      // Walls, door leaves and their frames are one batch of painted boxes, the same pictures as in 2D (surfaces/).
+      mapWalls = new MapWalls3d(roomLayout, mapOffset);
+      campusMapProps.add(mapWalls.root);
+      cameraOcclusion.registerThings(mapWalls.fading);
+      mapDoors = new MapDoors(roomLayout);
+      mapLights.show(fullLayoutRef.current?.props ?? roomLayout.props);
       let sceneryPlan = planScenery(fullLayoutRef.current?.props ?? roomLayout.props, roomLayout.zones, NO_SCENERY_SPRITE);
       const instancedSceneryIds = sceneryPlan.instancedIds;
       type PropHandle = { removed: boolean; objects: THREE.Object3D[]; cullable: THREE.Object3D[]; onRemove: Array<() => void> };
@@ -2097,6 +1962,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         for (const id of [...diff.removed, ...diff.changed.map((prop) => prop.id)]) { removePropVisuals(id); roadsideScenery.forget(id); }
         for (const prop of [...diff.changed, ...diff.added]) { addPropVisuals(prop); roadsideScenery.track(prop); }
         syncScenery(nextProps);
+        mapLights.show(nextProps);
       };
       // Each scenery batch is rebuilt on its own when its placements change, so editing a tree does not rebuild the scene.
       const sceneryBatches = new Map<string, { objects: THREE.Object3D[]; ids: Set<string> }>();
@@ -3181,24 +3047,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       if (framePolicy.update3dPresentation) {
         proximityDomes.update(sharedDomes, campusOverviewRef.current ? { x: mapWorld.width / 2, z: mapWorld.depth / 2 } : { x: 0, z: 0 });
       }
-      // Proximity based opening is client side, so doors animate without any
-      // extra realtime messages. Keep them open while someone is in the doorway
-      // and briefly after they pass through.
-      for (const door of animatedDoors) {
-        let someoneNearby = false;
-        for (const player of players.values()) {
-          const dx = player.x - door.x;
-          const dz = player.z - door.z;
-          if (dx * dx + dz * dz < 1.65 * 1.65) { someoneNearby = true; break; }
-        }
-        if (someoneNearby) door.openUntil = now + 700;
-        const shouldOpen = doorShouldOpen(someoneNearby, now < door.openUntil, roomOccupied(door.room, players.values()));
-        const easing = 1 - Math.exp(-delta * (shouldOpen ? 8 : 5));
-        for (const leaf of door.hinges) {
-          const targetAngle = shouldOpen ? leaf.openAngle : 0;
-          leaf.group.rotation.y = THREE.MathUtils.lerp(leaf.group.rotation.y, targetAngle, easing);
-        }
-      }
+      mapDoors?.update(players.values(), now, delta, (doorId, progress) => mapWalls?.openDoor(doorId, progress));
+      if (localPlayer) mapGround?.update(localPlayer.x + mapOffset.x, localPlayer.z + mapOffset.z);
       const nextIsDriving = Boolean(localPlayer?.vehicleId);
       if (drivingRef.current !== nextIsDriving) {
         drivingRef.current = nextIsDriving;
@@ -3658,7 +3508,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       const heldKeys = heldKeysRef?.current;
       const backwardHeld = heldKeys ? isLockedBackwardHeld(heldKeys) : false;
       if (cameraStateRef.current.arrival === "awaiting-avatar" && local && localPlayerState) {
-        if (cameraStateRef.current.alignBehind && !backwardHeld) cameraYawRef.current = localPlayerState.rotation + Math.PI;
+        if (cameraStateRef.current.alignBehind && !backwardHeld) cameraYawRef.current = mapGround ? NORTHWARD_YAW_RAD : localPlayerState.rotation + Math.PI;
         dispatchCamera({ type: "avatar-ready" });
         previousCameraPose = null;
       }
@@ -3703,7 +3553,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       camera.position.copy(visiblePose.position);
       camera.lookAt(visiblePose.lookAt);
       camera.updateMatrixWorld(true);
-      const roofZones = coveredZones(roomLayout?.zones ?? [], localPlayerState, editing);
+      // One looks into the rooms of a painted map from above, as in 2D.
+      const roofZones = mapGround ? [] : coveredZones(roomLayout?.zones ?? [], localPlayerState, editing);
       const frostedRoomZones = frostedZones(roomLayout?.zones ?? [], localPlayerState, lockedZoneIdsRef.current, editing);
       if (framePolicy.update3dAssets) propModelVisibility.update(now, editing, localPlayerState, propVisibilityFocus(visiblePose.position, visiblePose.lookAt),
         roadsideScenery, deferredPropModelLoads, distanceCulledPropVisuals, roofZones, mapOffset, buildModeRef.current && !mapEditModeRef.current, roomLayout?.zones ?? [], currentPrivateZoneIdRef.current);
@@ -3988,6 +3839,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their
         // shadows) instead of re-rendering every caster into it every frame.
         if (renderer.shadowMap.enabled && now - lastShadowRefreshAtMs >= SHADOW_REFRESH_INTERVAL_MS) {
+          paintedLight?.follow(currentLookTarget, camera.position);
           renderer.shadowMap.needsUpdate = true;
           lastShadowRefreshAtMs = now;
         }
@@ -4058,6 +3910,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       if (blasterAudio) void blasterAudio.close();
       furniturePieces.forEach(disposeObjectResources);
       boxModelInstances.dispose();
+      mapWalls?.dispose();
+      mapLights.dispose();
+      mapGround?.dispose();
+      paintedLight?.dispose();
       campusPropTemplates.forEach(disposeObjectResources);
       fallbackFloor.geometry.dispose();
       (fallbackFloor.material as THREE.Material).dispose();

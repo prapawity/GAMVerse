@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createCampusOfficeDraft, type RoomLayoutZone } from "@gammyverse/shared";
-import { roomWallHasWindow, wallBacksOntoRoom } from "./roomWindows";
+import { createCampusOfficeDraft, type RoomLayoutZone } from "../index.js";
+import { roomWallHasWindow, wallBacksOntoRoom } from "./shipWindows.js";
 
 const zone = (id: string, x: number, z: number): RoomLayoutZone => ({ id, name: id, kind: "private", x, z, width: 4, depth: 4, color: "#fff" });
 const wall = (id: string, axis: "horizontal" | "vertical", x: number, z: number) => ({ id, axis, x, z, length: 4, thickness: 0.18, height: 2.5 });

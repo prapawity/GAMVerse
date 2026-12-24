@@ -8,6 +8,9 @@ const OPACITY_SNAP_TOLERANCE_RATIO = 0.001;
 const SIGHTLINE_PADDING_M = 0.2;
 const FULL_OPACITY_RATIO = 1;
 
+/** Part of a batch that can fade by itself: its box in the world and how to change its opacity. */
+export type FadingThing = { bounds: Box3; setOpacity(opacityRatio: number): void };
+
 type MaterialBinding = { original: Material; faded: Material };
 type MeshBinding = { mesh: Mesh; original: Material | Material[]; materials: MaterialBinding[]; castShadow: boolean };
 
@@ -33,6 +36,18 @@ function applyOpacity(binding: MeshBinding, opacityRatio: number): void {
     if (faded.opacity !== opacity) faded.opacity = opacity;
     if (faded.depthWrite !== depthWrite) faded.depthWrite = depthWrite;
   }
+}
+
+function hitWithin(ray: Ray, bounds: Box3, distanceM: number, hitPoint: Vector3): boolean {
+  if (bounds.containsPoint(ray.origin)) return true;
+  const hit = ray.intersectBox(bounds, hitPoint);
+  return hit !== null && hit.distanceTo(ray.origin) <= distanceM;
+}
+
+/** The next opacity on the way to clear or solid. */
+function fadeStep(opacityRatio: number, blocked: boolean, blend: number): number {
+  const targetRatio = blocked ? OCCLUDED_OPACITY_RATIO : FULL_OPACITY_RATIO, next = MathUtils.lerp(opacityRatio, targetRatio, blend);
+  return Math.abs(next - targetRatio) < OPACITY_SNAP_TOLERANCE_RATIO ? targetRatio : next;
 }
 
 function isWorldVisible(root: Object3D): boolean {
@@ -64,17 +79,11 @@ class FadingOccluder {
     if (!isWorldVisible(this.root)) return false;
     this.root.updateWorldMatrix(true, false);
     if (!this.worldMatrix.equals(this.root.matrixWorld)) this.updateBounds();
-    if (this.bounds.containsPoint(ray.origin)) return true;
-    const hit = ray.intersectBox(this.bounds, this.hitPoint);
-    return hit !== null && hit.distanceTo(ray.origin) <= distanceM;
+    return hitWithin(ray, this.bounds, distanceM, this.hitPoint);
   }
 
   update(blocked: boolean, blend: number): void {
-    const targetRatio = blocked ? OCCLUDED_OPACITY_RATIO : FULL_OPACITY_RATIO;
-    if (this.opacityRatio !== targetRatio) {
-      this.opacityRatio = MathUtils.lerp(this.opacityRatio, targetRatio, blend);
-      if (Math.abs(this.opacityRatio - targetRatio) < OPACITY_SNAP_TOLERANCE_RATIO) this.opacityRatio = targetRatio;
-    }
+    this.opacityRatio = fadeStep(this.opacityRatio, blocked, blend);
     for (const binding of this.bindings) applyOpacity(binding, this.opacityRatio);
   }
 
@@ -90,11 +99,18 @@ class FadingOccluder {
 /** Fades registered walls/doors/props without moving the camera or changing its lens. */
 export class CameraOcclusion {
   private readonly occluders: FadingOccluder[] = [];
+  private things: { thing: FadingThing; bounds: Box3; opacityRatio: number }[] = [];
   private readonly ray = new Ray();
+  private readonly hitPoint = new Vector3();
   private readonly direction = new Vector3();
 
   register(root: Object3D): void {
     this.occluders.push(new FadingOccluder(root));
+  }
+
+  /** Fades parts of a batch. Their boxes stay where they are. */
+  registerThings(things: readonly FadingThing[]): void {
+    for (const thing of things) this.things.push({ thing, bounds: thing.bounds.clone().expandByScalar(SIGHTLINE_PADDING_M), opacityRatio: FULL_OPACITY_RATIO });
   }
 
   /** Restore the root's own materials and stop fading it, for objects removed from the scene. */
@@ -114,11 +130,18 @@ export class CameraOcclusion {
     for (const occluder of this.occluders) {
       occluder.update(active && occluder.intersects(this.ray, distanceM), blend);
     }
+    for (const entry of this.things) {
+      const next = fadeStep(entry.opacityRatio, active && hitWithin(this.ray, entry.bounds, distanceM, this.hitPoint), blend);
+      if (next === entry.opacityRatio) continue;
+      entry.opacityRatio = next;
+      entry.thing.setOpacity(next);
+    }
     return pose;
   }
 
   dispose(): void {
     for (const occluder of this.occluders) occluder.dispose();
     this.occluders.length = 0;
+    this.things = [];
   }
 }

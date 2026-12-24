@@ -4,7 +4,7 @@ import type { Pool } from "pg";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
 import { applyOfficePropOps } from "./repository.js";
 
-const floor = ROOM_PROP_CATALOG.find((item) => item.placementClass === "floor" && !item.wallMounted && !item.vehicleId)!;
+const floor = ROOM_PROP_CATALOG.find((item) => item.asset === "office-townhall-stage")!;
 const make = (id: string, x: number, z = 0) => ({ id, asset: floor.asset, x, z, rotation: 0, collision: floor.collision === true, width: floor.width, depth: floor.depth }) as unknown as RoomLayoutProp;
 
 class Seam {

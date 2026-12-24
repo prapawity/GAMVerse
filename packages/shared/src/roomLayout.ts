@@ -9,6 +9,8 @@ import { CIVIC_PARK_PROP_CATALOG } from "./campusCivicParkCatalog.js";
 import { CIVIC_ROOM_PROP_CATALOG } from "./campusCivicRoomCatalog.js";
 import { VEHICLE_MODEL_LENGTH_M, VEHICLE_MODEL_WIDTH_M } from "./vehicleFootprints.js";
 import { TRANSPORTERS } from "./transporters.js";
+import type { FloorLookId } from "./surfaces/floorLooks.js";
+import { readFloors, readGround, readWallBack } from "./surfaces/readSurfaces.js";
 /** Office-owned shared props snapshot; configVersion is independent from the admin map version. */
 export type { RoomLayoutProp, RoomPropDefinition, RoomPropEditorRole } from "./roomPropTypes.js";
 export { ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint, snapPropCenterToGrid } from "./roomLayoutProps.js";
@@ -20,10 +22,16 @@ export type RoomLayoutZone = { id: string; name: string; kind: "private" | "meet
  * layouts that name an old model still read (the model is dropped and the wall draws in its finish). */
 export const ROOM_WALL_MODEL_ASSETS: readonly string[] = [];
 export const ROOM_DOOR_FRAME_ASSETS: readonly string[] = [];
-export type RoomLayoutWall = { id: string; axis: "horizontal" | "vertical"; x: number; z: number; length: number; thickness: number; height: number; color?: string; finish?: RoomWallFinish; asset?: string };
+export type RoomLayoutWall = { id: string; axis: "horizontal" | "vertical"; x: number; z: number; length: number; thickness: number; height: number; color?: string; finish?: RoomWallFinish;
+  /** Look of the north or west side when it differs from the other side. */
+  back?: { finish: RoomWallFinish; color?: string }; asset?: string };
 export type RoomLayoutDoor = { id: string; wallId: string; offset: number; width: number; kind?: "door" | "opening"; leaves?: 1 | 2; asset?: string };
 export type RoomLayoutRoadway = { id: string; x: number; z: number; width: number; depth: number; kind: "major" | "small" };
-export type RoomLayout = { version: 1; props: RoomLayoutProp[]; zones: RoomLayoutZone[]; walls: RoomLayoutWall[]; doors: RoomLayoutDoor[]; roadways?: RoomLayoutRoadway[]; dimensions?: { width: number; depth: number }; spawnPoint?: { x: number; z: number } };
+/** A piece of floor or ground, drawn over the ones before it. */
+export type RoomLayoutFloor = { id: string; x: number; z: number; width: number; depth: number; look: FloorLookId; color?: string; shape?: "round" };
+/** What lies under all floors. A map that has it is a painted map: its rooms draw no floor of their own. */
+export type RoomLayoutGround = { look: FloorLookId; color?: string };
+export type RoomLayout = { version: 1; ground?: RoomLayoutGround; floors?: RoomLayoutFloor[]; props: RoomLayoutProp[]; zones: RoomLayoutZone[]; walls: RoomLayoutWall[]; doors: RoomLayoutDoor[]; roadways?: RoomLayoutRoadway[]; dimensions?: { width: number; depth: number }; spawnPoint?: { x: number; z: number } };
 
 /** Axis-aligned ground footprint used by movement and collision for a rotated prop. */
 export function roomPropCollisionFootprint(prop: Pick<RoomLayoutProp, "width" | "depth" | "rotation"> & Partial<Pick<RoomLayoutProp, "asset">>) {
@@ -312,7 +320,7 @@ export function readRoomLayout(config: unknown): RoomLayout {
     const wall = item as Partial<RoomLayoutWall>;
     if (typeof wall.id !== "string" || (wall.axis !== "horizontal" && wall.axis !== "vertical") || ![wall.x, wall.z, wall.length].every(Number.isFinite)) return [];
     const length = Math.min(200, Math.max(1, Number(wall.length)));
-    return [{ id: wall.id, axis: wall.axis, x: Number(wall.x), z: Number(wall.z), length, thickness: Math.min(1, Math.max(0.08, Number.isFinite(wall.thickness) ? Number(wall.thickness) : 0.2)), height: Math.min(6, Math.max(1, Number.isFinite(wall.height) ? Number(wall.height) : 2.4)), ...(typeof wall.color === "string" && /^#[0-9a-f]{6}$/i.test(wall.color) ? { color: wall.color } : {}), ...(isRoomWallFinish(wall.finish) ? { finish: wall.finish } : {}), ...(typeof wall.asset === "string" && ROOM_WALL_MODEL_ASSETS.includes(wall.asset) ? { asset: wall.asset } : {}) }];
+    return [{ id: wall.id, axis: wall.axis, x: Number(wall.x), z: Number(wall.z), length, thickness: Math.min(1, Math.max(0.08, Number.isFinite(wall.thickness) ? Number(wall.thickness) : 0.2)), height: Math.min(6, Math.max(1, Number.isFinite(wall.height) ? Number(wall.height) : 2.4)), ...(typeof wall.color === "string" && /^#[0-9a-f]{6}$/i.test(wall.color) ? { color: wall.color } : {}), ...(isRoomWallFinish(wall.finish) ? { finish: wall.finish } : {}), ...readWallBack(wall.back), ...(typeof wall.asset === "string" && ROOM_WALL_MODEL_ASSETS.includes(wall.asset) ? { asset: wall.asset } : {}) }];
   }).slice(0, 1000) : [];
   const wallIds = new Set(walls.map((wall) => wall.id));
   const doors = Array.isArray(record.doors) ? record.doors.flatMap((item): RoomLayoutDoor[] => {
@@ -340,5 +348,6 @@ export function readRoomLayout(config: unknown): RoomLayout {
     return [{ id: road.id, x: Number(road.x), z: Number(road.z), width: Number(road.width), depth: Number(road.depth), kind: road.kind === "small" ? "small" as const : "major" as const }];
   }).slice(0, 500) : [];
   const formattedRoadways = formatTemplateRoadways(roadways);
-  return { version: 1, props, zones, walls, doors, ...(formattedRoadways.length ? { roadways: formattedRoadways } : {}), ...(dimensions ? { dimensions } : {}), ...(spawnPoint ? { spawnPoint } : {}) };
+  const ground = readGround((raw as { ground?: unknown }).ground), floors = readFloors((raw as { floors?: unknown }).floors);
+  return { version: 1, ...(ground ? { ground } : {}), ...(floors.length ? { floors } : {}), props, zones, walls, doors, ...(formattedRoadways.length ? { roadways: formattedRoadways } : {}), ...(dimensions ? { dimensions } : {}), ...(spawnPoint ? { spawnPoint } : {}) };
 }

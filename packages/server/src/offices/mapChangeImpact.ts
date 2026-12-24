@@ -1,4 +1,4 @@
-import type { Position, RoomLayout, RoomLayoutProp, WorldConfig } from "@gammyverse/shared";
+import { floorBlockers, type Position, type RoomLayout, type RoomLayoutProp, type WorldConfig } from "@gammyverse/shared";
 import { isAccessibleSpawn } from "./privateMovement.js";
 import { propDefinitionByAsset } from "./roomSeatIndex.js";
 
@@ -17,6 +17,7 @@ function structuralSignature(layout: RoomLayout) {
     doors: byId(layout.doors).map(({ id, wallId, offset, width, kind, leaves, asset }) => [id, wallId, offset, width, kind ?? null, leaves ?? null, asset ?? null]),
     roadways: byId(layout.roadways ?? []).map(({ id, x, z, width, depth, kind }) => [id, x, z, width, depth, kind]),
     spawnPoint: layout.spawnPoint ?? null,
+    water: floorBlockers(layout.floors),
   });
 }
 
@@ -33,6 +34,7 @@ function navigationSignature(layout: RoomLayout) {
     doors: byId(layout.doors),
     roadways: byId(layout.roadways ?? []),
     spawnPoint: layout.spawnPoint ?? null,
+    water: floorBlockers(layout.floors),
   });
 }
 

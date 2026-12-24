@@ -19,7 +19,7 @@ const INTERACTION = {
 } as const;
 const PROP = {
   id: "welcome-board",
-  asset: ROOM_PROP_CATALOG[0]!.asset,
+  asset: "office-townhall-stage",
   x: 0,
   z: 0,
   rotation: 0,
@@ -199,4 +199,18 @@ test("maintainers can save office map layouts", async () => {
   assert.equal(saved.configVersion, INITIAL_VERSION + 1);
   assert.ok(seam.calls.some(sql => sql.includes("NOT $4::boolean OR $3::boolean")));
   assert.equal(seam.released, true);
+});
+
+test("a map keeps its ground, floors and both sides of its walls, and refuses broken ones", async () => {
+  const save = (extra: Record<string, unknown>) => {
+    const seam = new PersistenceSeam();
+    return saveOfficeMapLayout(USERNAME, false, OFFICE_ID, { configVersion: INITIAL_VERSION, layout: { props: [], zones: [], walls: [], doors: [], ...extra } }, { ...seam.dependencies(), role: async () => "admin" });
+  };
+  const floor = { id: "lawn", x: 0, z: 0, width: 8, depth: 6, look: "grass" }, wall = { id: "wall", axis: "horizontal", x: 0, z: 10, length: 6, thickness: 0.2, height: 2.6, finish: "stripes", back: { finish: "brick" } };
+  const saved = readRoomLayout((await save({ ground: { look: "paving" }, floors: [floor], walls: [wall] })).config);
+  assert.deepEqual([saved.ground, saved.floors, saved.walls[0]?.back], [{ look: "paving" }, [floor], { finish: "brick" }]);
+  await assert.rejects(save({ floors: [{ ...floor, look: "lava" }] }), /malformed/);
+  await assert.rejects(save({ ground: { look: "lava" } }), /malformed/);
+  await assert.rejects(save({ floors: [{ ...floor, x: 1000 }] }), /outside/);
+  await assert.rejects(save({ floors: Array.from({ length: 601 }, (_, i) => ({ ...floor, id: `f${i}` })) }), /floors limit/);
 });

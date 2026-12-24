@@ -35,6 +35,13 @@ test("colliding props, seats, walls and zones invalidate navigation", () => {
   assert.equal(reassigned.worldGeometryChanged, false, "but it is not a geometry change");
 });
 
+test("water changes where people can walk, the look of a floor does not", () => {
+  const floor = (look: "water" | "grass" | "planks") => layout([], { floors: [{ id: "floor", x: 0, z: 0, width: 6, depth: 6, look }] });
+  assert.equal(classifyMapChange(floor("grass"), floor("water")).navigationChanged, true);
+  assert.equal(classifyMapChange(floor("grass"), floor("water")).worldGeometryChanged, true);
+  assert.deepEqual(classifyMapChange(floor("grass"), floor("planks")), { worldGeometryChanged: false, navigationChanged: false, seatsChanged: false, changedPropIds: [] });
+});
+
 test("an identical layout is a no-op and agrees with the geometry signature", () => {
   const same = layout([prop("a", DECORATION), prop("b", BLOCKER, 2, 2)]);
   const copy = layout([prop("b", BLOCKER, 2, 2), prop("a", DECORATION)]);

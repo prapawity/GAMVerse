@@ -3,20 +3,22 @@ import { isCivicForestThicket } from "../civicForest";
 import { boxModelFor } from "../../assets/boxModels/boxModels";
 import { drawSeatFront } from "./artSprites";
 import { drawMap2dPropGround } from "./map2dPropDrawing";
+import { drawPropLight, throwsLight } from "./map2dLights";
 import { isFlatGroundProp, isWalkOnPlatform, map2dHalfDepthM } from "./map2dPropLayering";
 import { actorSortDepth, DEEP_OBSTACLE_MIN_DEPTH_M, type DeepObstacle } from "./map2dActorDepth";
 /** Walk-on platforms draw after rugs (negative infinity) and before everything standing. */
 const PLATFORM_DEPTH = -1e9;
 /** Ground shadows draw after rugs and before platforms. */
 const GROUND_SHADOW_DEPTH = -2e9;
+/** Lamp and window light falls over the shadows. */
+const GROUND_LIGHT_DEPTH = -1.5e9;
 import { doorRoom, roomOccupied } from "../doorOccupancy";
 import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { drawMap2dProp } from "./map2dPropDrawing";
 import { MAP2D_VERTICAL_LIFT_RATIO, worldToScreen, type Map2dProjection } from "./map2dProjection";
-import { map2dWallDrawItems, map2dWallLayoutIndex, type Map2dActorPoint } from "./map2dWallDrawing";
+import { map2dWallDrawItems, map2dWallsById, type Map2dActorPoint } from "./map2dWallDrawing";
 import { pruneMap2dPropLod } from "./map2dPropLod";
 import { map2dDoorProgress, pruneMap2dDoorAnimations } from "./map2dDoorAnimation";
-import { withMap2dPropWallClip } from "./map2dPropWallClip";
 import type { Map2dSceneActor } from "./map2dDynamicLayer";
 import { coveredZones, frostedZones, isInsideZone, MAP2D_ZONE_ROOFS_ENABLED } from "../zoneVisibility";
 import { drawMap2dFrostedZones } from "./map2dFrostedZones";
@@ -63,7 +65,7 @@ export function drawMap2dSceneOverlay(
   pruneMap2dDoorAnimations(new Set(doors.map(door => door.id)));
   const doorProgress = new Map<string, number>();
   let doorAnimationActive = false;
-  const wallsById = layout ? map2dWallLayoutIndex(layout).wallsById : null;
+  const wallsById = layout ? map2dWallsById(layout) : null;
   if (layout) for (const door of doors) {
     const wall = wallsById?.get(door.wallId);
     if (!wall || door.kind === "opening") continue;
@@ -127,10 +129,9 @@ export function drawMap2dSceneOverlay(
     }
     // Shadows and light pools of standing props lie on the ground layer, under every person (G3).
     if (!flat && !(prop.elevation ?? 0)) items.push({ depth: GROUND_SHADOW_DEPTH, elevation: 0, order: 0, draw: () => drawMap2dPropGround(ctx, projection, prop) });
+    if (throwsLight(prop)) items.push({ depth: GROUND_LIGHT_DEPTH, elevation: 0, order: 0, draw: () => drawPropLight(ctx, projection, prop) });
     items.push({ depth: flat ? Number.NEGATIVE_INFINITY : platform ? PLATFORM_DEPTH : sitter ? sitter.z - 1e-3 : nearEdgeZ, elevation: prop.elevation ?? 0, order: 1,
-      draw: () => withMap2dPropWallClip(ctx, projection, prop,
-        definition?.wallMounted ? null : layout,
-        () => drawMap2dProp(ctx, projection, prop)) });
+      draw: () => drawMap2dProp(ctx, projection, prop) });
   }
   for (const actor of actors) {
     const dx = actor.x - projection.center.x;

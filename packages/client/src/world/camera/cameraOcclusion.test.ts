@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
 import { CameraOcclusion } from "./cameraOcclusion";
 import type { CameraPose } from "./cameraPose";
 import { cacheLocalMatrix, cacheStaticModelLocalMatrices } from "../staticModelTransforms";
@@ -263,4 +263,14 @@ test("unregistering an occluder restores its material and stops fading it", (t) 
   for (let step = 0; step < FADE_STEPS_COUNT; step += 1) occlusion.apply(rayPose(), "tpp", STEP_SEC, false);
   assert.equal(wall.material, originalMaterial, "it is not touched again after removal");
   occlusion.unregister(wall);
+});
+
+test("parts of a batch fade alone and come back", () => {
+  const occlusion = new CameraOcclusion(), opacity = { near: 1, beside: 1 };
+  const box = (x: number) => new Box3(new Vector3(x - 1, 0, WALL_CENTER_Z_M - 0.1), new Vector3(x + 1, WALL_HEIGHT_M, WALL_CENTER_Z_M + 0.1));
+  occlusion.registerThings([{ bounds: box(0), setOpacity: (value) => { opacity.near = value; } }, { bounds: box(6), setOpacity: (value) => { opacity.beside = value; } }]);
+  for (let i = 0; i < FADE_STEPS_COUNT; i += 1) occlusion.apply(rayPose(), "tpp", STEP_SEC, false);
+  assert.deepEqual(opacity, { near: 0.15, beside: 1 });
+  for (let i = 0; i < FADE_STEPS_COUNT; i += 1) occlusion.apply(rayPose(CLEAR_POSITION_X_M), "tpp", STEP_SEC, false);
+  assert.deepEqual(opacity, { near: 1, beside: 1 });
 });

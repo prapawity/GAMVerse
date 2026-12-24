@@ -7,7 +7,7 @@ import { recordAuditEvent } from "../infra/audit.js";
 import { randomBytes } from "node:crypto";
 import { MAX_OFFICE_PROPS } from "./limits.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
-import { campusWorldFromConfig, isPositionWalkable, isValidPropInteraction, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { MAX_MAP_FLOORS, campusWorldFromConfig, isPositionWalkable, isValidPropInteraction, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 export type OfficePersistenceDependencies = {
   store: Pool | null;
@@ -429,6 +429,7 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
       || Number((item as Record<string, unknown>).width) < 1 || Number((item as Record<string, unknown>).depth) < 1)) {
     throw new Error("Map contains unsupported or malformed roadways.");
   }
+  if (raw.floors !== undefined && (!Array.isArray(raw.floors) || raw.floors.length > MAX_MAP_FLOORS)) throw new Error("Map floors limit exceeded.");
   const wallInputs = Array.isArray(raw.walls) ? raw.walls : [];
   if (wallInputs.some((item) => typeof item === "object" && item !== null && "asset" in item && !ROOM_WALL_MODEL_ASSETS.some((asset) => asset === item.asset))) throw new Error("This wall model is not supported.");
   if (wallInputs.some((item) => typeof item === "object" && item !== null && "color" in item && (typeof item.color !== "string" || !/^#[0-9a-f]{6}$/i.test(item.color)))) throw new Error("Wall color must be a hex color.");
@@ -442,7 +443,9 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
   const config = { version: 1, layout };
   if (layout.zones.length !== (Array.isArray(raw.zones) ? raw.zones.length : 0) ||
       layout.walls.length !== (Array.isArray(raw.walls) ? raw.walls.length : 0) ||
-      layout.doors.length !== (Array.isArray(raw.doors) ? raw.doors.length : 0)) {
+      layout.doors.length !== (Array.isArray(raw.doors) ? raw.doors.length : 0) ||
+      (layout.floors?.length ?? 0) !== (Array.isArray(raw.floors) ? raw.floors.length : 0) ||
+      (raw.ground !== undefined && !layout.ground)) {
     throw new Error("Map contains unsupported or malformed items.");
   }
   if (raw.spawnPoint !== undefined && !layout.spawnPoint) throw new Error("Spawn point is invalid.");
@@ -453,6 +456,7 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
   if (layout.props.some((prop) => !inside(prop.x, prop.z, prop.width, prop.depth))) throw new Error(`A prop is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.zones.some((zone) => zone.width < 1 || zone.depth < 1 || !inside(zone.x, zone.z, zone.width, zone.depth))) throw new Error(`A zone is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.walls.some((wall) => !inside(wall.x, wall.z, wall.axis === "horizontal" ? wall.length : wall.thickness, wall.axis === "vertical" ? wall.length : wall.thickness))) throw new Error(`A wall is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
+  if (layout.floors?.some((floor) => !inside(floor.x, floor.z, floor.width, floor.depth))) throw new Error(`A floor is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.roadways?.some((road) => !inside(road.x, road.z, road.width, road.depth))) throw new Error(`A road is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.doors.some((door) => { const wall = layout.walls.find((entry) => entry.id === door.wallId); return !wall || Math.abs(door.offset) + door.width / 2 > wall.length / 2; })) throw new Error("A doorway must fit entirely within its wall.");
   const previousResult = await storage.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);

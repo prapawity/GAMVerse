@@ -1,5 +1,5 @@
 import { spaceStarTile } from "../spaceBackdrop";
-import { layoutHasAnimatedProps, propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
+import { propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
 import { map2dPresentationForScale, type Map2dPresentation } from "./map2dPresentation";
 import { drawMap2dRoomLabels } from "./map2dRoomLabels";
 import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
@@ -37,7 +37,7 @@ import { petSpriteAnimationRedrawDue } from "./petSpriteGeometry";
 import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, map2dPropVisualBox, type Map2dPropMove } from "./map2dPropEditing";
 import { placementFeedback, type PlacementFeedback } from "../placementFeedback";
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
-import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./boxModelSprite";
+import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./artSprites";
 
 const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)";
 const MARQUEE_STROKE = "#ffffff";
@@ -368,7 +368,7 @@ export class Map2dRenderer {
     }
     const spriteAnimationDue = state.presentation !== "simplified" && petSpriteAnimationRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs);
     const propTick = state.reduceMotion ? 0 : propAnimationTick(state.nowMs);
-    const propAnimationDue = state.presentation !== "simplified" && propTick !== this.lastPropAnimationTick && layoutHasAnimatedProps(state.layout);
+    const propAnimationDue = state.presentation !== "simplified" && propTick !== this.lastPropAnimationTick && this.propsMove;
     if (propAnimationDue) { this.lastPropAnimationTick = propTick; setMap2dPropAnimationTick(propTick); }
     // Keep redrawing while floor tiles are still being built, so a still map sharpens within a few frames.
     const tilesPending = this.detailTilesPending;
@@ -380,6 +380,8 @@ export class Map2dRenderer {
     return p.center;
   }
   private lastPropAnimationTick = -1;
+  /** Whether the last drawn frame showed a prop that glows, blinks or steams. */
+  private propsMove = false;
   private readonly propIndexes = new WeakMap<readonly RoomLayoutProp[], Map<string, RoomLayoutProp>>();
 
   private drawFrame(state: Map2dFrame): void {
@@ -490,7 +492,9 @@ export class Map2dRenderer {
       });
     }
     drawMap2dRoomLabels(ctx, p, state.layout?.zones ?? []);
-    if (endMap2dSpriteFrame()) this.detailTilesPending = true;
+    const sprites = endMap2dSpriteFrame();
+    if (sprites.pending) this.detailTilesPending = true;
+    this.propsMove = sprites.moving;
   }
   dispose(): void {
     if (this.doorAnimationFrame) cancelAnimationFrame(this.doorAnimationFrame);

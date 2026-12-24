@@ -1,7 +1,7 @@
 import { wallVisible } from "./map2dWallVisibility";
 import { isCivicForestThicket } from "../civicForest";
-import { boxModelBoxes } from "../../assets/boxModels/boxModels";
-import { drawSeatFront } from "./boxModelSprite";
+import { boxModelFor } from "../../assets/boxModels/boxModels";
+import { drawSeatFront } from "./artSprites";
 import { drawMap2dPropGround } from "./map2dPropDrawing";
 import { isFlatGroundProp, isWalkOnPlatform, map2dHalfDepthM } from "./map2dPropLayering";
 import { actorSortDepth, DEEP_OBSTACLE_MIN_DEPTH_M, type DeepObstacle } from "./map2dActorDepth";
@@ -12,7 +12,7 @@ const GROUND_SHADOW_DEPTH = -2e9;
 import { doorRoom, roomOccupied } from "../doorOccupancy";
 import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { drawMap2dProp } from "./map2dPropDrawing";
-import { worldToScreen, type Map2dProjection } from "./map2dProjection";
+import { MAP2D_VERTICAL_LIFT_RATIO, worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { map2dWallDrawItems, map2dWallLayoutIndex, type Map2dActorPoint } from "./map2dWallDrawing";
 import { pruneMap2dPropLod } from "./map2dPropLod";
 import { map2dDoorProgress, pruneMap2dDoorAnimations } from "./map2dDoorAnimation";
@@ -21,7 +21,6 @@ import type { Map2dSceneActor } from "./map2dDynamicLayer";
 import { coveredZones, frostedZones, isInsideZone, MAP2D_ZONE_ROOFS_ENABLED } from "../zoneVisibility";
 import { drawMap2dFrostedZones } from "./map2dFrostedZones";
 
-const MODEL_SPRITE_HEIGHT_PROJECTION_RATIO = 0.62;
 const MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M = 60;
 /** Extra room (metres) around the screen before a prop counts as off screen; covers tall sprites rising above their footprint. */
 const MAP2D_OFFSCREEN_MARGIN_M = 6;
@@ -100,8 +99,8 @@ export function drawMap2dSceneOverlay(
     const halfWidthPx = (cosine * prop.width + sine * prop.depth) * projection.pxPerM / 2;
     const halfDepthPx = (sine * prop.width + cosine * prop.depth) * projection.pxPerM / 2;
     const definition = roomPropDefinition(prop.asset);
-    const elevationPx = (prop.elevation ?? 0) * projection.pxPerM;
-    const liftPx = (isCivicForestThicket(prop) ? 3.5 : definition?.height ?? 0) * MODEL_SPRITE_HEIGHT_PROJECTION_RATIO * projection.pxPerM;
+    const elevationPx = (prop.elevation ?? 0) * MAP2D_VERTICAL_LIFT_RATIO * projection.pxPerM;
+    const liftPx = (isCivicForestThicket(prop) ? 3.5 : definition?.height ?? 0) * MAP2D_VERTICAL_LIFT_RATIO * projection.pxPerM;
     if (center.x + halfWidthPx < 0 || center.x - halfWidthPx > projection.widthPx
       || center.y - elevationPx + halfDepthPx < 0
       || center.y - elevationPx - halfDepthPx - liftPx > projection.heightPx) continue;
@@ -120,12 +119,11 @@ export function drawMap2dSceneOverlay(
     const nearEdgeZ = (support ? support.prop.z + map2dHalfDepthM(support.prop) : prop.z + halfDepthPx / projection.pxPerM);
     // A seat in use draws just behind the person on it; its front parts are drawn again just in front (F3).
     const sitter = seated.get(prop.id);
-    const seatFront = sitter && boxModelBoxes(prop.asset);
-    if (sitter && seatFront) {
-      const anchor = { x: sitter.x - prop.x, z: sitter.z - prop.z, y: (sitter.elevation ?? 0) - (prop.elevation ?? 0) };
-      const ground = worldToScreen(projection, prop);
+    if (sitter && boxModelFor(prop.asset)) {
+      const anchor = { z: sitter.z - prop.z, y: (sitter.elevation ?? 0) - (prop.elevation ?? 0) };
+      const place = worldToScreen(projection, prop, prop.elevation ?? 0);
       items.push({ depth: sitter.z, elevation: (sitter.elevation ?? 0) + 1e-3, order: 3,
-        draw: () => drawSeatFront(ctx, prop.asset, seatFront, prop.rotation, anchor, ground.x, ground.y - (prop.elevation ?? 0) * projection.pxPerM, projection.pxPerM) });
+        draw: () => drawSeatFront(ctx, prop.asset, anchor, { rotationRad: prop.rotation, x: place.x, y: place.y, pxPerM: projection.pxPerM }) });
     }
     // Shadows and light pools of standing props lie on the ground layer, under every person (G3).
     if (!flat && !(prop.elevation ?? 0)) items.push({ depth: GROUND_SHADOW_DEPTH, elevation: 0, order: 0, draw: () => drawMap2dPropGround(ctx, projection, prop) });

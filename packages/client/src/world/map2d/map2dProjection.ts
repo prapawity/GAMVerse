@@ -1,3 +1,4 @@
+import { ART_LIFT } from "@gammyverse/shared";
 import {
   MAP2D_MIN_SCALE_PX_PER_M,
   MAP2D_MAX_SCALE_PX_PER_M,
@@ -16,8 +17,8 @@ export type Map2dProjection = {
   dpr: number;
 };
 
-/** Pixel lift used to project elevated sprites into the shallow 2.5D view. */
-export const MAP2D_VERTICAL_LIFT_RATIO = 0.72;
+/** How far a metre of height moves up the screen, compared with a metre of ground. The sprites are painted with it. */
+export const MAP2D_VERTICAL_LIFT_RATIO = ART_LIFT;
 
 const CAMPUS_OVERVIEW_MIN_FIT_SCALE = 0.6;
 export function worldToScreen(

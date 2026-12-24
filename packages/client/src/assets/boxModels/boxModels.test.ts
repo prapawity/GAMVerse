@@ -51,14 +51,14 @@ test("FPS blasters have six distinct silhouettes and all variants render", async
 
 test("all twenty additional weapons have distinct selectable models", async () => {
   const { WEAPON_PRESETS, KENNEY_BLASTER_IDS } = await import("@gammyverse/shared");
-  const { boxModelBoxes } = await import("./boxModels");
+  const { artGridOf } = await import("./boxModels");
   assert.equal(WEAPON_PRESETS.length, 20);
   const appearances = new Set<string>();
   for (const weapon of WEAPON_PRESETS) {
     assert.ok((KENNEY_BLASTER_IDS as readonly string[]).includes(weapon.id), weapon.id);
-    const boxes = boxModelBoxes(weapon.id);
-    assert.ok(boxes && boxes.length >= 1, weapon.id);
-    appearances.add(JSON.stringify(boxes));
+    const grid = artGridOf(weapon.id);
+    assert.ok(grid.cells.some(Boolean), weapon.id);
+    appearances.add(`${grid.nx},${grid.ny},${grid.nz}:${grid.cells.join()}`);
   }
   assert.equal(appearances.size, WEAPON_PRESETS.length);
 });

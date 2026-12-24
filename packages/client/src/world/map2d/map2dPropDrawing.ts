@@ -1,9 +1,9 @@
 import { FOREST_TREES, isCivicForestThicket } from "../civicForest";
 import { drawCivicSurface } from "./map2dCivicSurfaces";
-import { boxModelBoxes } from "../../assets/boxModels/boxModels";
-import { boxModelGlows, drawBoxModel, glowPulse, quarterTurn } from "./boxModelSprite";
+import { boxModelFor } from "../../assets/boxModels/boxModels";
+import { drawArt, quarterTurn } from "./artSprites";
 import { map2dPropAnimationTick, propAnimationPhase } from "./map2dPropAnimation";
-import { isFlatGroundProp, smallPropEmphasis } from "./map2dPropLayering";
+import { isFlatGroundProp } from "./map2dPropLayering";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { MAP2D_DETAIL_PALETTE, map2dPropStyle } from "./map2dStaticDetail";
@@ -343,13 +343,19 @@ function drawInteractionBadge(ctx: CanvasRenderingContext2D, screenX: number, sc
   ctx.fillText(INTERACTION_GLYPH, xPx, yPx);
   ctx.restore();
 }
-/** The ground part of a box-model prop (contact shadow, lamp light pool), drawn on the ground layer under people (G3). */
+/** Where a prop's sprite stands on screen: its ground centre, moved up by the height of what it stands on. */
+function propPlace(p: Map2dProjection, prop: Pick<RoomLayoutProp, "x" | "z" | "elevation" | "rotation">) {
+  const ground = worldToScreen(p, prop, prop.elevation ?? 0);
+  return { rotationRad: prop.rotation, x: ground.x, y: ground.y, pxPerM: p.pxPerM };
+}
+/** Art on a side wall faces sideways; seen from the south it would only be a dark post, so 2D leaves it out. */
+const hangsSideways = (prop: RoomLayoutProp, wallMounted?: boolean) => Boolean(wallMounted && quarterTurn(prop.rotation) % 2 === 1);
+
+/** A prop's shadow, drawn on the ground layer under people. */
 export function drawMap2dPropGround(ctx: CanvasRenderingContext2D, p: Map2dProjection, prop: RoomLayoutProp): void {
-  const boxes = boxModelBoxes(prop.asset);
   const definition = PROP_DEFINITIONS.get(prop.asset);
-  if (!boxes || isFlatGroundProp(definition, prop.elevation) || (definition?.wallMounted && quarterTurn(prop.rotation) % 2 === 1)) return;
-  const ground = worldToScreen(p, prop);
-  drawBoxModel(ctx, prop.asset, boxes, prop.rotation, ground.x, ground.y - (prop.elevation ?? 0) * p.pxPerM, p.pxPerM * smallPropEmphasis(definition), false, 0, "ground");
+  if (!boxModelFor(prop.asset) || definition?.wallMounted || isFlatGroundProp(definition, prop.elevation)) return;
+  drawArt(ctx, prop.asset, { ...propPlace(p, prop), part: "ground" });
 }
 /** Local normalized shapes retain the authoritative saved footprint and rotation. */
 export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection, prop: RoomLayoutProp): void {
@@ -360,10 +366,8 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
       zM: prop.z - tree.x * prop.width * sine + tree.z * prop.depth * cosine,
     })).sort((a, b) => a.zM - b.zM);
     for (const tree of trees) {
-      const boxes = boxModelBoxes(tree.asset);
-      if (!boxes) continue;
-      const point = worldToScreen(p, { x: tree.xM, z: tree.zM });
-      drawBoxModel(ctx, tree.asset, boxes, prop.rotation, point.x, point.y - (prop.elevation ?? 0) * p.pxPerM, p.pxPerM * tree.scale);
+      const place = propPlace(p, { x: tree.xM, z: tree.zM, elevation: prop.elevation, rotation: prop.rotation });
+      drawArt(ctx, tree.asset, { ...place, pxPerM: p.pxPerM * tree.scale });
     }
     return;
   }
@@ -376,17 +380,12 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   const kind = map2dPropKind(prop.asset, definition?.label);
   const tallLandmark = isTallLandmark(kind, definition?.height ?? 0, prop.asset, definition?.label);
   const detailVisible = map2dPropDetailVisible(widthPx, depthPx);
-  // Props with a 3D box model draw that same model, so 2D matches 3D and turns with the prop.
-  const boxes = boxModelBoxes(prop.asset);
-  // Art hung on a side wall faces sideways; seen from above it would only show as a dark post, so 2D leaves it out.
-  if (boxes && definition?.wallMounted && quarterTurn(prop.rotation) % 2 === 1) return;
-  if (boxes) {
-    // Small things people should notice (mugs, monitors, potted plants) draw larger, as Gather exaggerates them (E1).
-    const flat = isFlatGroundProp(definition, prop.elevation);
-    const emphasis = flat ? 1 : smallPropEmphasis(definition);
-    const glow = boxModelGlows(prop.asset) ? glowPulse(map2dPropAnimationTick(), propAnimationPhase(prop.id)) : 0;
-    drawBoxModel(ctx, prop.asset, boxes, prop.rotation, screen.x, screen.y, p.pxPerM * emphasis, flat, glow, flat ? "all" : "body", { tick: map2dPropAnimationTick(), phase: propAnimationPhase(prop.id) });
-    if (prop.interaction) drawInteractionBadge(ctx, screen.x, screen.y, widthPx, depthPx);
+  // Props with a sculpted model draw that same model, so 2D matches 3D and turns with the prop.
+  if (boxModelFor(prop.asset)) {
+    if (hangsSideways(prop, definition?.wallMounted)) return;
+    const place = propPlace(p, prop), flat = isFlatGroundProp(definition, prop.elevation);
+    drawArt(ctx, prop.asset, { ...place, flat, part: "body", motion: { tick: map2dPropAnimationTick(), phase: propAnimationPhase(prop.id) } });
+    if (prop.interaction) drawInteractionBadge(ctx, place.x, place.y, widthPx, depthPx);
     return;
   }
   ctx.save();

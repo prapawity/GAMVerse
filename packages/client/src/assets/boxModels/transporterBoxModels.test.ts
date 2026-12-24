@@ -34,11 +34,10 @@ test("aerial transporters have distinct hovering aircraft models", () => {
 
 
 test("aircraft use the normal model loader at authored hover height", async () => {
-  const { boxModelFor, boxModelBoxes, createBoxModelObject } = await import("./boxModels");
+  const { boxModelFor, createBoxModelObject } = await import("./boxModels");
   const { Box3 } = await import("three");
   for (const id of ["transport-airplane", "transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airship"]) {
     assert.equal(boxModelFor(id), id);
-    assert.equal(boxModelBoxes(id), TRANSPORTER_BOX_MODELS.get(id));
     const object = createBoxModelObject(id);
     assert.equal(object.userData.realScale, true, `${id} keeps its authored altitude when mounted`);
     const bounds = new Box3().setFromObject(object);

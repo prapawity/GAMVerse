@@ -49,7 +49,7 @@ import { cacheLocalMatrix, cacheStaticModelLocalMatrices } from "./staticModelTr
 import { abbreviateRoomName } from "./roomLabel";
 import { Pets3d } from "./pets/pets3d";
 import { shouldShowNameTag } from "./nameTagVisibility";
-import { createTeamZoneLabels, showsZoneOutlines, zoneSign } from "./teamZoneLabels";
+import { createTeamZoneLabels, showsZoneOutlines, zoneSign, zoneSignPlace } from "./teamZoneLabels";
 import { makeSign } from "./signTexture";
 import { NameTags3d, type TaggedPerson } from "./people/nameTags3d";
 import { applyAvatarDance, restoreAvatarDance } from "./avatarDanceVisual";
@@ -1572,8 +1572,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         zoneSelection.add(zoneSelectionFill, zoneSelectionOutline);
         campusMapProps.add(zoneSelection);
         mapZoneSelectionHighlights.set(zone.id, zoneSelection);
-        const sign = zoneSign(zone, teamHouseList, mapGround ? undefined : abbreviateRoomName), zoneLabel = makeSign(sign.text, sign.heightM, zone.color);
-        zoneLabel.position.set(zone.x + mapWorld.width / 2, zoneGroundM + 0.8, zone.z + mapWorld.depth / 2);
+        const signAt = zoneSignPlace(zone, teamHouseList), sign = zoneSign(zone, teamHouseList, mapGround ? undefined : abbreviateRoomName), zoneLabel = makeSign(sign.text, sign.heightM, zone.color);
+        zoneLabel.position.set(signAt.x + mapWorld.width / 2, zoneGroundM + 0.8, signAt.z + mapWorld.depth / 2);
         zoneNameLabels.set(zone.id, {
           label: zoneLabel,
           silent: sign.silent,

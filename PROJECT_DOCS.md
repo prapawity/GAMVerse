@@ -32,7 +32,7 @@ flowchart LR
 - `packages/client/src/ui/OfficeApp.tsx` owns the current single-page route, office controls, map/prop editing, presence and media UI. `packages/client/src/world/WorldCanvas.tsx` renders the world, avatars, and camera, and delegates the top-down view to focused `world/map2d/` modules.
 - `packages/shared/src/voxelProps/` defines every Edit Map and Props catalog prop as an in-house voxel model.
 - Uploaded character animation selection is shared by the 3D world, character preview and 2D sprite snapshots. Models without usable locomotion clips fall back to procedural humanoid motion. Uploaded rigs first use skeleton hierarchy and limb positions to calibrate upright T/A-pose humanoids, then fall back to known bone names; bundled rigs retain their existing named poses. Detection runs at model setup, not per frame. This requires a skeleton bound to the mesh and does not create one for unrigged meshes or retarget arbitrary creatures.
-- `world/map2d/petSpriteAtlases.ts` lazily renders each active pet GLB through the shared portrait renderer into an 8-direction transparent atlas with one idle and four walk poses. While its owner walks, the 2D renderer advances pet walk frames on a 1.208-second cycle; static pet GLBs use a small rendered waddle. The atlas cache is capped at 64 pets (about 40 MiB of RGBA canvas pixels at the current tile size), and only nearby active players request sprites.
+- `packages/shared/src/pets/` holds the pets as figures like the people: `looks/` describes every species, `plans/` builds eight kinds of bodies (four legs, bird, fish, flyer, crawler, dinosaur, two-legged monster, blob) from it, and `petClips.ts` moves them (stand, walk, run, sit, sleep, happy). An unknown pet id becomes the dog. `client/src/world/pets/petCompanion.ts` decides in each browser where a pet walks and what it does; the server only knows the chosen id. Both views use it: `world/pets/pets3d.ts` through the figure rig (`assets/figures/petRig.ts`), and `world/map2d/petSprites.ts` as small painted pictures.
 - `WorldCanvas` keeps the shared movement, audio, presence, travel and map work running in 2D, while deferring main-scene avatar/pet model construction and skipping 3D mixers, procedural animation, labels and rendering. Returning to 3D resumes from current state and rejects stale asset completions. The 2D proximity overlay reuses cached spatial-bucket topology, ignores coarse position markers, and draws the server-confirmed own-group fallback without using domes for authorization.
 - `world/map2d/map2dProximityDome.ts` draws proximity groups as translucent top-down discs with the local group on top. Both the 2D canvas and 3D scene consume the same smoothed, decorative dome entries.
 - Character fitting uses one client module for the world, preview and 2D snapshots. Loaded bounds fit within 2.5 m height and 1.55 m width/depth using uniform scaling, preserving source proportions while centering X/Z and placing the feet at ground level. This is a visual load-time limit, independent of server collision and membership rules; animation poses can extend beyond the initial bounds.
@@ -174,7 +174,7 @@ Office navigation and people presentation live under `client/src/ui/workspace/`;
 
 ### Assets and licenses
 
-All art is GAMVerse's own and built in code: props (`shared/src/voxelProps/`), hover vehicles and blasters (`client/src/assets/boxModels/boxModels.ts`), and characters and pets (`client/src/assets/voxelAvatars.ts`). Characters and pets are skinned box meshes with one bone per limb and their own Idle/Walk/Run/Sit clips; pets load through `loadGltfAsset` with a `voxel-pet:` URL. Picker cards and portraits are drawn from the same boxes (`world/map2d/boxModelThumbnail.ts`). Footsteps and the engine hum are synthesised (`client/src/audio/synthMovementSounds.ts`) and the travel beacon is drawn in code. Saved character, pet, vehicle and blaster ids are unchanged. `packages/client/public/assets` holds only the auth image, the Draco decoder, office-prop SVG previews and video backgrounds; fonts keep their OFL licences in `client/public/fonts`. No license is currently selected for the GAMVerse application source code.
+All art is GAMVerse's own and built in code: props (`shared/src/voxelProps/`), hover vehicles and blasters (`client/src/assets/boxModels/boxModels.ts`), and characters and pets (`shared/src/people/`, `shared/src/pets/`). Characters and pets are figures of small cubes with one bone per joint, moved by the shared poses in both views. Picker cards are drawn from the same figures (`world/map2d/boxModelThumbnail.ts`). Footsteps and the engine hum are synthesised (`client/src/audio/synthMovementSounds.ts`) and the travel beacon is drawn in code. Saved character, pet, vehicle and blaster ids are unchanged. `packages/client/public/assets` holds only the auth image, the Draco decoder, office-prop SVG previews and video backgrounds; fonts keep their OFL licences in `client/public/fonts`. No license is currently selected for the GAMVerse application source code.
 
 ### Voxel props and finishes
 
@@ -220,7 +220,7 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 
 ### Follow-up after multiplayer check
 - Check 2D zoom performance in a browser on a populated office; the off-screen wall culling has only been measured using a mock canvas.
-- Browser-check the new Dragon Ball moves and the 2D placement ghost and marquee; remaining layering cases are listed below.
+- Browser-check the signature dances of the cast and the 2D placement ghost and marquee; remaining layering cases are listed below.
 - Independently review and split the accumulated changes into focused changesets before merging.
 
 Plans for multi-phase work are kept here, one short subsection each, and removed once done.
@@ -240,14 +240,21 @@ then things to click, then the ground. Nothing is told by colour alone.
 7. Measured speed: 100 people moving, tick time, traffic for each person, time to the first picture; before and after for each change.
 8. Split of the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`), then the Rust realtime server behind the same tests.
 
+### Gestures and things in the hand reach the game
+The poses, gestures and things are ready in `shared/src/people` and both views draw them, but nothing sends them yet. One step, one PR:
+1. Room (`offices/personSignals.ts`, called by `OfficeRoom`): messages "gesture" and "thing", checked with `isGestureId` and `isHandThingId`, limited in rate; state fields for the thing, the gesture and the time it began. Test: unknown ids are refused and change nothing.
+2. A menu built from `GESTURES` and `HAND_THINGS` in their groups, with `thingSprite` on the buttons and names in Thai and English.
+3. `WorldCanvas` hands both fields to the 2D map (`Map2dPlayer.thing`, `.gesture`) and to `PersonAnimator` (`personActivity`); the seconds count from the start time, so that the same gesture can begin again.
+
 ### Character and world improvements
-- Walk to desk is in the bottom dock; the character picker groups eight series, including ten Attack on Titan chibi presets. Aircraft rise visually when occupied and pets have additional species features.
-- Improve the fidelity of existing moves against references; Dragon Ball presets now have individual clips.
+- Walk to desk is in the bottom dock; the character picker groups GAMVerse's own cast by its eight guilds of ten. Aircraft rise visually when occupied and pets have additional species features.
+- Each member of the cast has a named dance of their own. The names are new; let the movements follow them (a fillet, a waltz, a snow-plough arc), one guild at a time.
 - Verify representative 2D/3D visuals and multiplayer behaviour; preserve current maps and account selections.
 
-### Anime moves and FPS weapons
-- Phase 1: Give Zoro three swords and a dedicated move; diversify existing FPS blaster models without changing their server rules.
-- Phase 2 onward: Demon Slayer, One Piece, Naruto, Jujutsu Kaisen, Bleach, One Punch Man, Attack on Titan and Dragon Ball presets have dedicated clips. Verify each move in 3D and 2D and retain multiplayer checks.
+### Signature dances and FPS weapons
+- Diversify existing FPS blaster models without changing their server rules.
+- The cast (`packages/shared/src/people/looks/`) is original: no emblems and no likeness of characters from other works. The saved ids (`character-anime-*`, `character-aot-*`, `character-hero-*`) are older than these people and never change, so an id says nothing about the person.
+- Verify each dance in 3D and 2D and retain multiplayer checks.
 
 
 ### Retro Nebula UI restyle

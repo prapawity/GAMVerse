@@ -34,10 +34,12 @@ export function drawMap2dAvatar(ctx: CanvasRenderingContext2D, p: Map2dProjectio
   const activity = personActivity({
     moving: visual.motion === "walking", seated: visual.motion === "seated", working: resting === "computer", lying: visual.motion === "lying",
     dancing: visual.danceElapsedS !== undefined, handRaised: player.handRaised, stride: visual.stridePhaseRad / FULL_CIRCLE_RAD,
+    talking: player.talking, gesture: player.gesture, thing: player.thing,
   });
   const timeS = visual.danceElapsedS ?? (nowMs === undefined ? 0 : nowMs / MS_PER_S);
-  if (nowMs !== undefined && visual.motion !== "walking") markMoving();
-  drawPerson(ctx, player.characterId ?? player.username, personMoment(activity, timeS, nowMs === undefined ? 0 : shiftOf(player.username)),
+  const moment = personMoment(activity, timeS, nowMs === undefined ? 0 : shiftOf(player.username));
+  if ((nowMs !== undefined && visual.motion !== "walking") || (player.gesture && moment.upper)) markMoving();
+  drawPerson(ctx, player.characterId ?? player.username, moment,
     { rotationRad: player.rotation, x: screen.x, y: screen.y, pxPerM: p.pxPerM, shadow: visual.motion !== "seated" && visual.motion !== "lying" });
 }
 /** 0..1 from a name, so that people do not breathe in step. */

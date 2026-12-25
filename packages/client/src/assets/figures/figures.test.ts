@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { ART_VOXELS_PER_M, assembled, characterLook, KENNEY_CHARACTER_IDS, PERSON_JOINTS, personParts, personShows, placePerson, poseClip, type PersonActivity } from "@gammyverse/shared";
+import { ART_VOXELS_PER_M, assembled, characterLook, HAND_THINGS, KENNEY_CHARACTER_IDS, PALM, PERSON_JOINTS, PERSON_SKELETON, personParts, personShows, placePerson, poseClip, type PersonActivity } from "@gammyverse/shared";
 import { fitCharacterModel } from "../../world/characterModelFit";
 import { heroFor } from "../heroAvatars";
 import { sculptedGrid } from "../boxModels/boxModels";
@@ -81,6 +81,38 @@ test("the hand carries what is held through every pose", () => {
     scene.updateMatrixWorld(true);
     const fore = scene.getObjectByName("foreR")!.getWorldPosition(new THREE.Vector3());
     assert.ok(held.getWorldPosition(place).distanceTo(fore) < 0.25, `${JSON.stringify(activity)}: ${place.distanceTo(fore).toFixed(2)} m from the elbow`);
+  }
+});
+
+test("the thing somebody carries hangs in the hand, changes with the wish and goes away again", () => {
+  const { scene } = buildPresetCharacter(PLAIN), animator = new PersonAnimator(scene), hand = scene.getObjectByName("held")!, inHand = () => hand.children.filter((child) => child.name === "held-thing") as THREE.Mesh[];
+  assert.equal(inHand().length, 0);
+  for (const { id } of HAND_THINGS) {
+    animator.update({ motion: "stand", thing: id }, 0.05);
+    assert.equal(inHand().length, 1, id);
+    scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(inHand()[0]!, true), size = box.getSize(new THREE.Vector3());
+    assert.ok(Math.max(size.x, size.y, size.z) < 1.6 && box.min.y > -0.05, `${id} is ${size.y.toFixed(2)} m high and begins at ${box.min.y.toFixed(2)} m`);
+  }
+  const { geometry } = inHand()[0]!, other = buildPresetCharacter(PLAIN).scene;
+  new PersonAnimator(other).update({ motion: "sit", thing: HAND_THINGS.at(-1)!.id }, 0.05);
+  assert.equal((other.getObjectByName("held")!.children[0] as THREE.Mesh).geometry, geometry, "people share the shapes");
+  settle(animator, { motion: "stand", thing: "watering-can" });
+  const dry = inHand()[0]!.geometry;
+  animator.update({ motion: "stand", thing: "watering-can", gesture: { id: "water-plants", elapsedS: 1.2 } }, 0.05);
+  assert.notEqual(inHand()[0]!.geometry, dry, "water flows");
+  animator.update({ motion: "stand" }, 0.05);
+  assert.equal(inHand().length, 0);
+});
+
+test("the thing never leaves the hand while one pose flows into the next", () => {
+  const { scene } = buildPresetCharacter(PLAIN), animator = new PersonAnimator(scene), hand = scene.getObjectByName("held")!, fore = scene.getObjectByName("foreR")!;
+  const palm = new THREE.Vector3(...PALM).sub(new THREE.Vector3(...PERSON_SKELETON.foreR.at)).divideScalar(ART_VOXELS_PER_M);
+  settle(animator, { motion: "stand", thing: "coffee" });
+  for (let t = 0; t < 0.3; t += 0.02) {
+    animator.update({ motion: "stand", thing: "coffee", gesture: { id: "drink", elapsedS: 1.4 + t } }, 0.02);
+    scene.updateMatrixWorld(true);
+    assert.ok(hand.getWorldPosition(new THREE.Vector3()).distanceTo(fore.localToWorld(palm.clone())) < 1e-6, `after ${t.toFixed(2)} s`);
   }
 });
 

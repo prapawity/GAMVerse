@@ -1,14 +1,13 @@
 import * as THREE from "three";
+import { CAST } from "@gammyverse/shared";
 import { loadGltfAsset } from "./loaders";
 import { prepareStaticAvatarRig } from "./staticAvatarRig";
 import { buildInTurn } from "./figures/buildInTurn";
 import { buildPresetCharacter } from "./figures/presetCharacter";
-import { VOXEL_PET_URL_PREFIX } from "./voxelAvatars";
-import { heroFor } from "./heroAvatars";
 
 export type LoadedCharacterAsset = { scene: THREE.Group; animations: THREE.AnimationClip[] };
 
-// Preset characters are GAMVerse's own figures (figures/), pets its own voxel models (voxelAvatars.ts).
+// Preset characters are GAMVerse's own figures (figures/); uploaded ones are files.
 const NAMES = ["Ava", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hana", "Ivo", "Jun", "Kai", "Lena", "Milo", "Nia", "Omar", "Pia",
   "Quin", "Rae", "Sol", "Tess", "Uma", "Vic", "Wren", "Xia", "Yuri", "Zoe"] as const;
 const THEMED_LABELS: Record<string, string> = {
@@ -18,20 +17,12 @@ const THEMED_LABELS: Record<string, string> = {
 const titleCase = (text: string) => text.replaceAll("-", " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
 export function characterLabel(id: string, index = 0): string {
-  const hero = heroFor(id);
-  if (hero) return hero.label;
+  const member = CAST[id];
+  if (member) return member.name;
   if (THEMED_LABELS[id]) return THEMED_LABELS[id]!;
   const pm = /^character-pm-(.+)$/.exec(id);
   if (pm) return titleCase(pm[1]!);
   return NAMES[index % NAMES.length] ?? titleCase(id.replace(/^character-/, ""));
-}
-
-export function petLabel(id: string): string {
-  return titleCase(id.replace(/^(animal-|quaternius-monster-|gobkit-pet-(?:animal006-|animalb-|animal-|dino-|bird-|farm-)?)/, ""));
-}
-
-export function petModelUrl(id: string) {
-  return `${VOXEL_PET_URL_PREFIX}${id}`;
 }
 
 const cache = new Map<string, Promise<LoadedCharacterAsset>>();

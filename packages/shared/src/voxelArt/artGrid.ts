@@ -14,6 +14,8 @@ export type ArtEffect = (typeof ART_EFFECT)[keyof typeof ART_EFFECT];
 
 const SOLID = 1 << 24;
 const EFFECT_SHIFT = 25;
+/** Set on the cubes of a part that keeps a line of its own around it in a sprite: what somebody holds in front of their clothes. */
+export const LINED = 1 << 28;
 
 /** A colour, null to cut a hole, or a function of the cube's place. The function's null leaves that cube as it is. */
 export type ArtPaint = Rgb | null | ((x: number, y: number, z: number, u: number, v: number, w: number) => Rgb | null);
@@ -98,11 +100,10 @@ export class ArtGrid {
 
   /** Puts another model into this one, its corner at (x, y, z). Its empty cubes leave this model as it is. */
   add(part: ArtGrid, x: number, y: number, z: number): this {
-    for (let j = 0; j < part.ny; j += 1) for (let k = 0; k < part.nz; k += 1) for (let i = 0; i < part.nx; i += 1) {
-      const cell = part.cells[(j * part.nz + k) * part.nx + i]!;
-      if (!cell) continue;
-      const xi = x + i, yi = y + j, zi = z + k;
-      if (xi >= 0 && yi >= 0 && zi >= 0 && xi < this.nx && yi < this.ny && zi < this.nz) this.cells[(yi * this.nz + zi) * this.nx + xi] = cell;
+    const from = Math.max(0, -x), to = Math.min(part.nx, this.nx - x);
+    for (let j = Math.max(0, -y); j < part.ny && y + j < this.ny; j += 1) for (let k = Math.max(0, -z); k < part.nz && z + k < this.nz; k += 1) {
+      const source = (j * part.nz + k) * part.nx, target = ((y + j) * this.nz + z + k) * this.nx + x;
+      for (let i = from; i < to; i += 1) { const cell = part.cells[source + i]!; if (cell) this.cells[target + i] = cell; }
     }
     return this;
   }

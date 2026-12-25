@@ -97,7 +97,8 @@ import { OfficeContextOverlay } from "./workspace/OfficeContextOverlay";
 import { applyConversationMediaIntent, ConversationAdmissionIntent } from "./media/conversationMediaIntent";
 import type { LocalAudioTrack, LocalVideoTrack, Room as LiveKitRoomInstance } from "livekit-client";
 import { CharacterPreview3D } from "../world/CharacterPreview3D";
-import { characterLabel, petLabel as voxelPetLabel, petModelUrl } from "../assets/characterAssets";
+import { characterLabel } from "../assets/characterAssets";
+import { petLabel } from "../assets/petNames";
 import { heroFor } from "../assets/heroAvatars";
 import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
 import { CHARACTER_SAVE_TIMEOUT_MS, characterSaveError } from "./characterSaveError";
@@ -241,7 +242,6 @@ function characterDetails(characterId: CharacterSelectionId, models: PersonalAva
   return { label: characterLabel(characterId, Math.max(0, index)), source: hero ? `Signature move · ${hero.move} (dance to use it)` : "GAMVerse voxel character", preview: boxModelThumbnailUrl(characterId) };
 }
 
-const petLabel = (id: KenneyPetId) => voxelPetLabel(id);
 function TouchMoveButton({
   label,
   code,
@@ -3105,7 +3105,7 @@ export function OfficeApp() {
           <section className="companion-section" aria-label="Choose a companion pet">
             <div className="personal-models-heading"><div><span className="eyebrow">COMPANION</span><p className="personal-model-help">Choose a pet to follow you around the office.</p></div><button type="button" className="companion-none" aria-pressed={!activePetId} onClick={() => { localPetIdRef.current = ""; setActivePetId(""); window.localStorage.removeItem(`gammyverse.pet.${authUser.username}`); roomRef.current?.send("pet", ""); }}>None</button></div>
             {activePetId && <section className="character-preview-card companion-preview-card" aria-label={`3D preview of ${petLabel(activePetId)}`}>
-              <CharacterPreview3D characterId={activePetId} modelUrl={petModelUrl(activePetId)} endpoint={endpoint} label={petLabel(activePetId)} fallbackImage={boxModelThumbnailUrl(activePetId) ?? ""} />
+              <CharacterPreview3D characterId={activePetId} pet endpoint={endpoint} label={petLabel(activePetId)} fallbackImage={boxModelThumbnailUrl(activePetId) ?? ""} />
               <div className="character-preview-copy"><span className="eyebrow">PET PREVIEW</span><strong>{petLabel(activePetId)}</strong><span>Drag the model to rotate it</span></div>
             </section>}
             <div className="companion-picker" role="group" aria-label="Available pets">{KENNEY_PET_IDS.map((petId) => <button type="button" key={petId} className={`companion-card${activePetId === petId ? " selected" : ""}`} aria-pressed={activePetId === petId} title={petLabel(petId)} onClick={() => { localPetIdRef.current = petId; setActivePetId(petId); window.localStorage.setItem(`gammyverse.pet.${authUser.username}`, petId); roomRef.current?.send("pet", petId); }}><img className="companion-thumbnail-static" src={boxModelThumbnailUrl(petId) ?? ""} alt="" loading="lazy" /><span>{petLabel(petId)}</span></button>)}</div>

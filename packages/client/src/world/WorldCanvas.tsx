@@ -29,8 +29,8 @@ import { updateFootstepSound, updateVehicleEngineSound } from "../audio/movement
 import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { loadCharacterAsset, petModelUrl, type LoadedCharacterAsset } from "../assets/characterAssets";
-import { loadGltfAsset, loadRoomPropAsset } from "../assets/loaders";
+import { loadCharacterAsset, type LoadedCharacterAsset } from "../assets/characterAssets";
+import { loadRoomPropAsset } from "../assets/loaders";
 import { roomPropAssetPaths } from "../assets/roomPropPaths";
 import { VEHICLE_MODEL_LENGTH_M } from "@gammyverse/shared";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
@@ -38,7 +38,7 @@ import { createOfficePropGeometry } from "./officePropGeometry";
 import { createMapPropHitTarget } from "./mapPropHitTargets";
 import { cacheLocalMatrix, cacheStaticModelLocalMatrices } from "./staticModelTransforms";
 import { abbreviateRoomName } from "./roomLabel";
-import { createPetModelInstance, disposePetAsset, type PetModelInstance } from "./petModelInstance";
+import { Pets3d } from "./pets/pets3d";
 import { shouldShowNameTag } from "./nameTagVisibility";
 import { createTeamZoneLabels } from "./teamZoneLabels";
 import { makeSign } from "./signTexture";
@@ -47,7 +47,6 @@ import { applyAvatarDance, restoreAvatarDance } from "./avatarDanceVisual";
 import { updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
 import { advanceStride, personActivity } from "./people/personActivity";
 import { advanceDeferredAvatarPosition, createAvatarModelVisual, jumpHasExpired, shouldCreateAvatarRoot, shouldLoadAvatarModel, type AvatarAnimationState } from "./avatarModelVisual";
-import { petFollowTarget, updatePetFollowPosition } from "./petFollowPosition";
 import { advanceWorldAnimationPhase, updateWorldAnimationMixer, worldFramePolicy } from "./worldFramePolicy";
 import { createWorldDestinationBeacon } from "./destinationBeacon";
 import { createProximityDomeSet } from "./proximityDome";
@@ -2105,42 +2104,12 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const avatarColorsBySessionId = new Map<string, number>();
     let avatarLoadFailureLogged = false;
     const characterModels = new Map<CharacterModelId, Promise<LoadedCharacterAsset>>();
-    const petModels = new Map<string, Promise<GLTF>>();
     const vehicleModels = new Map<string, Promise<GLTF>>();
-    const petGroups = new Map<string, THREE.Group>();
-    const petIds = new Map<string, string>();
-    const petMixers = new Map<string, PetModelInstance>();
-    const petPositions = new Map<string, THREE.Vector3>();
-    const petMotionPhases = new Map<string, number>();
-    const removePet = (id: string) => {
-      petGroups.get(id)?.removeFromParent();
-      petMixers.get(id)?.dispose();
-      petGroups.delete(id); petMixers.delete(id); petPositions.delete(id);
-      petMotionPhases.delete(id); petIds.delete(id);
-    };
-    const removePendingPetVisual = (id: string, root: THREE.Group) => {
-      if (petGroups.get(id) !== root) return;
-      root.removeFromParent();
-      petGroups.delete(id);
-      petPositions.delete(id);
-      petMotionPhases.delete(id);
-    };
+    const pets = new Pets3d(scene);
     const vehicleGroups = new Map<string, THREE.Group>();
     const vehicleIds = new Map<string, string>();
     const vehiclePositions = new Map<string, THREE.Vector3>();
     const parkedVehicleGroups = new Map<string, THREE.Group>();
-    const loadKenneyModel = (cache: Map<string, Promise<GLTF>>, id: string, path: string) => {
-      let model = cache.get(id);
-      if (!model) {
-        model = loadGltfAsset(path);
-        cache.set(id, model);
-        void model.catch(() => {
-          if (cache.get(id) === model) cache.delete(id);
-        });
-      }
-      return model;
-    };
-    const getPetModel = (petId: string) => loadKenneyModel(petModels, petId, petModelUrl(petId));
     // Every transporter draws its own box model (assets/boxModels/transporterBoxModels.ts).
     const getVehicleModel = (vehicleId: string) => {
       const boxModel = boxModelFor(vehicleId);
@@ -3230,7 +3199,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (framePolicy.update3dAnimation && animation) restoreAvatarDance(animation, dancing);
         if (framePolicy.update3dAnimation && animation?.person) {
           if (moving) animation.phase = advanceStride(animation.phase, Math.hypot(renderX - current.x, renderZ - current.z) * avatarPoseBlend(delta, id === localId), delta);
-          animation.person.update(personActivity({ moving, sprinting, seated: Boolean(sittingProp), working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, stride: animation.phase }), delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
+          animation.person.update(personActivity({ moving, sprinting, seated: Boolean(sittingProp), working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, talking: Boolean(speakingBubble?.visible), stride: animation.phase }), delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
         }
         if (framePolicy.update3dAnimation && animation?.proceduralRig) {
           const idleEnabled = idleAnimationsEnabledRef.current;
@@ -3301,63 +3270,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const avatarModel = animation?.model;
         if (avatarModel) setGhostModelOpacity(avatarModel, ghostSessionIdsRef.current.has(id));
 
-        const petChanged = (petIds.get(id) ?? "") !== petId;
-        const needs3dPet = framePolicy.update3dAssets && Boolean(petId) && !petGroups.has(id);
-        if (petChanged || needs3dPet) {
-          removePet(id);
-          if (petId) {
-            petIds.set(id, petId);
-            if (framePolicy.update3dAssets) {
-              // Keep the randomized side stable and consistent across clients.
-              const petRoot = new THREE.Group();
-              scene.add(petRoot);
-              petGroups.set(id, petRoot);
-              petMotionPhases.set(id, 0);
-              void getPetModel(petId).then(async (gltf) => {
-                const isCurrent = () => !disposed && cameraStateRef.current.mode !== "map2d" && petGroups.get(id) === petRoot;
-                const instance = await createPetModelInstance(gltf, () => loadGltfAsset(petModelUrl(petId)), isCurrent);
-                if (!instance) { removePendingPetVisual(id, petRoot); return; }
-                if (!isCurrent()) { instance.dispose(); removePendingPetVisual(id, petRoot); return; }
-                petRoot.add(instance.model);
-                petMixers.set(id, instance);
-              }).catch((error: unknown) => console.warn(`Could not load pet model ${petId}.`, error));
-            }
-          }
-        }
-        if (showMap2d && petGroups.has(id) && !petMixers.has(id)) {
-          // Cancel an in-flight 3D pet build after switching views. Its stale
-          // completion sees the missing group and disposes any private parse.
-          const pendingPetRoot = petGroups.get(id);
-          if (pendingPetRoot) removePendingPetVisual(id, pendingPetRoot);
-        }
-        const petRoot = petGroups.get(id);
-        if (framePolicy.update3dAnimation && petRoot && petId) {
-          const beside = petFollowTarget({ x: renderX, z: renderZ }, player.rotation, id);
-          const previousPetPosition = petPositions.get(id);
-          const petPosition = previousPetPosition ?? new THREE.Vector3(beside.x, 0, beside.z);
-          updatePetFollowPosition(petPosition, beside, delta, resume3d || !previousPetPosition);
-          petPositions.set(id, petPosition);
-          const petAnimation = petMixers.get(id);
-          // Use the owner's movement state rather than the pet's smoothed
-          // follow delta. The per-frame follow delta can stay below a fixed
-          // threshold, leaving the walk clip unselected while the owner walks.
-          const petWalking = moving && !vehicleId && !sittingProp;
-          const petPhase = advanceWorldAnimationPhase(framePolicy, petMotionPhases.get(id) ?? 0,
-            delta * motionScale, petWalking ? 9 : 1.8);
-          petMotionPhases.set(id, petPhase);
-          // Keep a visible idle breath and walking bounce even on compact rigs
-          // whose authored idle pose has very little body movement.
-          petRoot.position.set(petPosition.x, climbing.follow(`pet:${id}`, groundY(petPosition.x, petPosition.z), delta) + (petWalking ? Math.abs(Math.sin(petPhase)) * 0.04 : Math.sin(petPhase) * 0.022), petPosition.z);
-          petRoot.rotation.y = player.rotation;
-          petRoot.rotation.z = petWalking ? Math.sin(petPhase) * 0.06 : Math.sin(petPhase) * 0.032;
-          const nextPetAction = petWalking ? petAnimation?.walk : idleAnimationsEnabledRef.current ? petAnimation?.idle : undefined;
-          if (petAnimation && nextPetAction !== petAnimation.current) {
-            petAnimation.current?.fadeOut(0.18);
-            nextPetAction?.reset().fadeIn(0.18).play();
-            petAnimation.current = nextPetAction;
-          }
-          if (petAnimation) updateWorldAnimationMixer(framePolicy, petAnimation.mixer, delta * motionScale);
-        }
+        if (framePolicy.update3dAnimation && (petId || pets.has(id))) pets.update(id, petId, { x: renderX, z: renderZ, rotation: player.rotation, resting: Boolean(sittingProp), dancing },
+          { deltaS: delta, heightAt: groundY, motion: !reduceMotion, idle: idleAnimationsEnabledRef.current, atOnce: resume3d });
 
         if (vehicleIds.get(id) !== vehicleId) {
           const previousVehicle = vehicleGroups.get(id);
@@ -3416,13 +3330,11 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           jumpStartedAtRef?.current.delete(id);
         }
       }
-      for (const id of positions.keys()) if (!players.has(id)) { positions.delete(id); climbing.forget(id); climbing.forget(`pet:${id}`); }
+      for (const id of positions.keys()) if (!players.has(id)) { positions.delete(id); climbing.forget(id); }
       if (jumpStartedAtRef) {
         for (const id of jumpStartedAtRef.current.keys()) if (!players.has(id)) jumpStartedAtRef.current.delete(id);
       }
-      for (const id of petGroups.keys()) {
-        if (!players.has(id)) removePet(id);
-      }
+      pets.keepOnly(players);
       for (const [id, vehicleRoot] of vehicleGroups) {
         if (players.has(id)) continue;
         scene.remove(vehicleRoot); vehicleGroups.delete(id); vehiclePositions.delete(id); vehicleIds.delete(id);
@@ -3866,11 +3778,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       for (const model of characterModels.values()) {
         void model.then((gltf) => disposeObjectResources(gltf.scene)).catch(() => undefined);
       }
-      for (const id of petGroups.keys()) removePet(id);
-      for (const model of petModels.values()) {
-        void model.then(disposePetAsset).catch(() => undefined);
-      }
-      petModels.clear();
+      pets.dispose();
       avatarAnimations.clear();
       avatarCharacterIds.clear();
       avatarModelsLoaded.clear();

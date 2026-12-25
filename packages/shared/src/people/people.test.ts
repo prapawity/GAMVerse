@@ -4,11 +4,12 @@ import { KENNEY_CHARACTER_IDS } from "../index.js";
 import { assembled, facingOf, type Facing } from "../figures/figure.js";
 import { combine, moved, movedBack, placementOf, type Vec3 } from "../figures/placement.js";
 import { characterLook } from "./characterLooks.js";
-import { personParts, personShows, personSprite, personSpriteParts, placePerson, type PersonPart } from "./personFigure.js";
+import { personParts, personShows, personSprite, personSpriteParts, placePerson } from "./personFigure.js";
 import { FACE_THINGS, HAIR_STYLES, HATS, TOPS, type PersonLook } from "./personLook.js";
 import { personMoment, pictureOf, poseOf } from "./personMoment.js";
 import { poseClip, POSE_CLIPS } from "./personPoses.js";
 import type { PersonPose } from "./personPose.js";
+import type { HeldPart } from "./things/heldPart.js";
 
 const LOOK: PersonLook = { skin: 0xf3c49c, hair: 0x3b2a4a, hairStyle: "short", top: 0x8d62b8, legs: 0x3c4270, shoes: 0x3a3346 };
 const PARTS = personSpriteParts(LOOK);
@@ -98,10 +99,12 @@ test("angles snap to the four facings", () => {
 });
 
 test("what is held moves with the hand and stays upright", () => {
-  const cup: PersonPart = { joint: "held", grid: trunkCup(), corner: [-1, 0, -1] };
+  const cup: HeldPart = { joint: "held", grid: trunkCup(), corner: [-1, 0, -1] };
   const down = personSprite(PARTS, poseClip("drink")!.sample(0), 0, cup), up = personSprite(PARTS, poseClip("drink")!.sample(0.45), 0, cup);
-  const height = (sprite: typeof down) => { const rows: number[] = []; sprite.pixels.forEach((pixel, i) => { if (isCup(pixel)) rows.push(sprite.footY - Math.floor(i / sprite.width)); }); assert.ok(rows.length > 3, "the cup is seen"); return Math.max(...rows); };
-  assert.ok(height(up) > height(down) + 3, "the cup goes up to the mouth");
+  const middle = (sprite: typeof down, shows: (at: number) => boolean) => { let count = 0, x = 0, y = 0; sprite.pixels.forEach((_, i) => { if (shows(i)) { count += 1; x += (i % sprite.width) - sprite.footX; y += sprite.footY - Math.floor(i / sprite.width); } }); assert.ok(count > 3, "it is seen"); return [x / count, y / count] as const; };
+  const cupIn = (sprite: typeof down) => middle(sprite, (i) => isCup(sprite.pixels[i]!)), open = personSprite(PARTS, { mouth: true }, 0), shut = personSprite(PARTS, {}, 0), mouth = middle(open, (i) => open.pixels[i] !== shut.pixels[i]);
+  const away = ([x, y]: readonly [number, number]) => Math.hypot(x - mouth[0], y - mouth[1]);
+  assert.ok(away(cupIn(down)) > 8 && away(cupIn(up)) < 4, `the cup goes from ${away(cupIn(down)).toFixed(1)} to ${away(cupIn(up)).toFixed(1)} pixels from the mouth`);
 });
 const CUP = 0x00ff00;
 const isCup = (pixel: number) => { const [r, g, b] = channels(pixel); return pixel !== 0 && g > 150 && r < 110 && b < 110; };

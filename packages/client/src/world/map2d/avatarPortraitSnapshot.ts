@@ -1,4 +1,3 @@
-import { heroFor } from "../../assets/heroAvatars";
 import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { loadCharacterAsset, type LoadedCharacterAsset } from "../../assets/characterAssets";
@@ -11,7 +10,7 @@ import { PORTRAIT_POSES_PER_IDLE_SLICE, queuePortraitSnapshot, waitForPortraitSn
 import {
   AVATAR_SPRITE_FRAME_HEIGHT_M, AVATAR_SPRITE_TARGET_HEIGHT_M, AVATAR_SPRITE_CAMERA_TARGET_HEIGHT_M, AVATAR_SPRITE_DIRECTION_COUNT, AVATAR_SPRITE_FULL_CIRCLE_RAD, AVATAR_SPRITE_POSE_COUNT,
   AVATAR_SPRITE_SEATED_POSE_INDEX, AVATAR_SPRITE_LYING_POSE_INDEX, AVATAR_SPRITE_TILE_HEIGHT_PX, AVATAR_SPRITE_TILE_WIDTH_PX,
-  AVATAR_SPRITE_WALK_FRAME_COUNT, AVATAR_SPRITE_ANIMATED_POSE_COUNT, AVATAR_SPRITE_IDLE_FRAME_COUNT, AVATAR_SPRITE_DANCE_FRAME_COUNT, setAvatarSpriteDanceDuration, setAvatarSpriteIdleCycle,
+  AVATAR_SPRITE_WALK_FRAME_COUNT, AVATAR_SPRITE_ANIMATED_POSE_COUNT, AVATAR_SPRITE_IDLE_FRAME_COUNT, setAvatarSpriteIdleCycle,
 } from "./avatarSpriteGeometry";
 
 const CAMERA_NEAR_M = 0.01;
@@ -62,19 +61,11 @@ function spritePose(model: THREE.Object3D, asset: LoadedCharacterAsset, characte
   const procedural = shouldUseProceduralRig(characterId, clips)
     ? createProceduralHumanoidRig(model, characterId.startsWith("custom-")) : null;
   const mixer = new THREE.AnimationMixer(model);
-  const { idle, sit, dance } = clips;
-  const danceDurationS = heroFor(characterId) && dance && dance.duration > 0 ? dance.duration : 0;
+  const { idle, sit } = clips;
   const walk = clips.walk ?? clips.run;
   const idleDurationMs = characterId.startsWith("custom-") && !procedural && idle && idle.duration > 0
     ? idle.duration * 1000 : 0;
   const setPose = (poseIndex: number) => {
-    if (danceDurationS && poseIndex >= AVATAR_SPRITE_POSE_COUNT && dance) {
-      mixer.stopAllAction();
-      const action = mixer.clipAction(dance).reset().play();
-      action.time = dance.duration * (poseIndex - AVATAR_SPRITE_POSE_COUNT) / AVATAR_SPRITE_DANCE_FRAME_COUNT;
-      mixer.update(0);
-      return;
-    }
     const walking = poseIndex > 0 && poseIndex < AVATAR_SPRITE_SEATED_POSE_INDEX;
     const seated = poseIndex === AVATAR_SPRITE_SEATED_POSE_INDEX;
     const phaseRatio = walking ? (poseIndex - 1) / AVATAR_SPRITE_WALK_FRAME_COUNT : 0;
@@ -92,7 +83,7 @@ function spritePose(model: THREE.Object3D, asset: LoadedCharacterAsset, characte
     action.time = clip.duration * (seated ? SEATED_SAMPLE_DURATION_RATIO : walking ? phaseRatio : idlePhaseRatio);
     mixer.update(0);
   };
-  return { setPose, idleDurationMs, danceDurationS };
+  return { setPose, idleDurationMs };
 }
 async function renderSprites(asset: LoadedCharacterAsset, request: Pick<AvatarSnapshotRequest, "characterId" | "active">,
   renderer: THREE.WebGLRenderer): Promise<HTMLCanvasElement | null> {
@@ -109,13 +100,12 @@ async function renderSprites(asset: LoadedCharacterAsset, request: Pick<AvatarSn
     lyingCamera.lookAt(0, 0, 0);
     const restPosition = model.position.clone();
     const restRotation = model.rotation.clone();
-    const { setPose, idleDurationMs, danceDurationS } = spritePose(model, asset, request.characterId);
-    const poseCount = danceDurationS ? AVATAR_SPRITE_POSE_COUNT + AVATAR_SPRITE_DANCE_FRAME_COUNT : idleDurationMs > 0 ? AVATAR_SPRITE_ANIMATED_POSE_COUNT : AVATAR_SPRITE_POSE_COUNT;
+    const { setPose, idleDurationMs } = spritePose(model, asset, request.characterId);
+    const poseCount = idleDurationMs > 0 ? AVATAR_SPRITE_ANIMATED_POSE_COUNT : AVATAR_SPRITE_POSE_COUNT;
     const canvas = document.createElement("canvas");
     canvas.width = AVATAR_SPRITE_TILE_WIDTH_PX * poseCount;
     canvas.height = AVATAR_SPRITE_TILE_HEIGHT_PX * AVATAR_SPRITE_DIRECTION_COUNT;
     if (idleDurationMs > 0) setAvatarSpriteIdleCycle(canvas, idleDurationMs);
-    if (danceDurationS) setAvatarSpriteDanceDuration(canvas, danceDurationS);
     const ctx = canvas.getContext("2d");
     renderer.setClearColor(PORTRAIT_LIGHT_PALETTE.clear, 0);
     for (let direction = 0; direction < AVATAR_SPRITE_DIRECTION_COUNT; direction += 1) {

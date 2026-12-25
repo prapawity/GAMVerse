@@ -1,3 +1,4 @@
+import { ART_VOXELS_PER_M, carriedTopPx, facingOf, isHandThingId } from "@gammyverse/shared";
 import { playerName } from "../../identity/playerName";
 import { NAME_TAG, personBadge, type PersonBadge } from "../people/personTag";
 import { map2dNamePillTopPx, NAME_PILL_HEIGHT_PADDING_PX } from "./avatarPortraitGeometry";
@@ -18,14 +19,17 @@ export type Map2dNameTag = NamePlacement & { badge: PersonBadge | null; local: b
 type People = ReadonlyMap<string, Map2dPlayer>;
 const speaks = (player: Map2dPlayer, speaking: ReadonlySet<string>) => speaking.has(player.username.toLocaleLowerCase());
 
+/** A name stands above what somebody holds up: a sign must be read, and an open umbrella seen. */
+const reachM = ({ thing, rotation }: Map2dPlayer) => Math.max(AVATAR_SCREEN_HEIGHT_M, isHandThingId(thing) ? carriedTopPx(thing, facingOf(rotation)) / ART_VOXELS_PER_M : 0);
+
 /** Chooses which names are shown and where, so that no name covers a person or another name. */
 export function placeMap2dNameTags(ctx: CanvasRenderingContext2D, p: Map2dProjection, players: People, localId: string | null, speaking: ReadonlySet<string>, hidden: ReadonlySet<string>): Map2dNameTag[] {
   const candidates: NameCandidate[] = [], bodies: NameRect[] = [], badges = new Map<string, PersonBadge | null>();
-  const heightPx = AVATAR_SCREEN_HEIGHT_M * p.pxPerM, widthPx = Math.max(MIN_BODY_WIDTH_PX, BODY_WIDTH_M * p.pxPerM);
+  const widthPx = Math.max(MIN_BODY_WIDTH_PX, BODY_WIDTH_M * p.pxPerM);
   ctx.save();
   ctx.font = FONT;
   for (const [sessionId, player] of players) {
-    const { x, y } = worldToScreen(p, player, player.renderElevationM);
+    const { x, y } = worldToScreen(p, player, player.renderElevationM), heightPx = reachM(player) * p.pxPerM;
     bodies.push({ leftPx: x - widthPx / 2 - CLEARANCE_PX, topPx: y - heightPx - CLEARANCE_PX, widthPx: widthPx + CLEARANCE_PX * 2, heightPx: heightPx + BELOW_FEET_PX });
     if (hidden.has(sessionId)) continue;
     const local = sessionId === localId, talks = speaks(player, speaking), badge = personBadge({ status: player.status, speaking: talks, handRaised: player.handRaised });

@@ -42,6 +42,10 @@ function sameSpeaking(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
 function sameDecoration(a: Map2dDecoration, b: Map2dDecoration): boolean {
   return a.sessionId === b.sessionId && a.text === b.text && a.expiresAtMs === b.expiresAtMs;
 }
+/** Moving pictures of people change 12 times a second, however fast the screen is. */
+export const SPRITE_REDRAW_INTERVAL_MS = 1000 / 12;
+export const spriteRedrawDue = (moving: boolean, nowMs: number, lastDrawMs: number): boolean => moving && nowMs - lastDrawMs >= SPRITE_REDRAW_INTERVAL_MS;
+
 export class Map2dFrameChanges {
   private invalidated = true;
   private readonly projection: Map2dProjection = { center: { x: 0, z: 0 }, pxPerM: 0, widthPx: 0, heightPx: 0, dpr: 1 };

@@ -1,4 +1,5 @@
 import { AVATAR_DANCE_DURATION_S } from "../avatarDance";
+import type { PersonActivity } from "@gammyverse/shared";
 import type { AvatarPose } from "./avatarPoseSmoother";
 
 export type Map2dAvatarMotion = "idle" | "walking" | "seated" | "lying";
@@ -21,7 +22,7 @@ export type Map2dPlayer = AvatarPose & {
   vehiclePropZ?: number;
   vehiclePropRotation?: number;
   visual?: Map2dAvatarVisual;
-};
+} & Pick<PersonActivity, "talking" | "gesture" | "thing">;
 export type Map2dRenderedPlayer = Map2dPlayer & { visual: Map2dAvatarVisual };
 export type Map2dAvatarStep = {
   previousX: number; previousZ: number; x: number; z: number;

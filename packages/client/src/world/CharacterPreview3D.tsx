@@ -7,6 +7,7 @@ import { loadGltfAsset } from "../assets/loaders";
 import { hasLargeSkinnedMeshScale } from "./petModelCompatibility";
 import { pickCharacterClips, shouldUseProceduralRig } from "./characterClips";
 import { CHARACTER_MAX_HEIGHT_M, fitCharacterModel } from "./characterModelFit";
+import { greeting } from "./people/personActivity";
 import { createProceduralHumanoidRig, updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
 
 type CharacterPreview3DProps = {
@@ -148,7 +149,7 @@ export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fal
       const delta = Math.min(clock.getDelta(), 0.05);
       mixer?.update(delta);
       // A greeting when the character is chosen, then it stands and breathes.
-      if (person) { shownS += delta; person.update({ motion: "stand", gesture: { id: "wave", elapsedS: shownS } }, delta, !reduceMotion); }
+      if (person) { shownS += delta; person.update(greeting(shownS, reduceMotion), delta, !reduceMotion); }
       if (proceduralRig && !reduceMotion) {
         proceduralPhase += delta * 1.8;
         updateProceduralHumanoidRig(proceduralRig, proceduralPhase, false, false, true);

@@ -57,6 +57,15 @@ export function jumpHasExpired(startedAtMs: number, nowMs: number, durationMs: n
   return nowMs - startedAtMs >= durationMs;
 }
 
+/** Where something carried hangs on a body that has no hand to hold it, in metres. */
+const BESIDE_BODY_M = new THREE.Vector3(0.3, 0.68, -0.08);
+/** Puts what somebody carries into their hand. Until their figure is there, and for figures without a hand, it hangs beside the body. */
+export function giveToHold(avatar: THREE.Object3D, carried: THREE.Object3D): void {
+  const hand = avatar.getObjectByName("held");
+  if (hand) carried.position.setScalar(0); else carried.position.copy(BESIDE_BODY_M);
+  (hand ?? avatar).add(carried);
+}
+
 /** Build a private avatar instance after the 3D view needs it. */
 export function createAvatarModelVisual(asset: LoadedCharacterAsset, characterId: string): {
   model: THREE.Group;

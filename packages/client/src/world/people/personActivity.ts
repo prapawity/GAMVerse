@@ -1,5 +1,8 @@
 import type { PersonActivity } from "@gammyverse/shared";
 
+/** The figure in the profile waves once when it is chosen, unless the reader wants little motion. */
+export const greeting = (shownS: number, reduceMotion: boolean): PersonActivity => ({ motion: "stand", ...(reduceMotion ? {} : { gesture: { id: "wave", elapsedS: shownS } }) });
+
 /** Distance of one full stride (two steps), and the fastest a short pair of legs may move. */
 const STRIDE_M = 1.7, MAX_STRIDES_PER_S = 1.9;
 /** @returns the place in the stride, 0..1, after walking `distanceM`. */

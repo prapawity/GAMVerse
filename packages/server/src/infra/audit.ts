@@ -1,11 +1,12 @@
 import type { PoolClient } from "pg";
 import { database } from "./db.js";
 
-const MAX_AUDIT_EVENTS = 10_000;
+/** By age, not by count: with a count, anybody who writes many rows pushes the important ones out. */
+const AUDIT_RETENTION_MONTHS = 24;
 const MAX_AUDIT_PAGE_SIZE = 200;
 
 export type AuditMetadata = Record<string, string | number | boolean | null>;
-type AuditQueryable = Pick<PoolClient, "query">;
+export type AuditQueryable = Pick<PoolClient, "query">;
 export type MaintainerAuditEvent = {
   id: string;
   actorUsername: string;
@@ -19,7 +20,10 @@ export type MaintainerAuditEvent = {
 const AUDIT_METADATA_ALLOWLIST: Record<string, readonly string[]> = {
   "office_invite.issued": ["role", "inviteType"],
   "office_member.role_changed": ["officeId", "fromRole", "toRole"],
-  "office_member.removed": ["officeId", "previousRole"],
+  "office_member.removed": ["officeId", "previousRole", "revokedShareLinks"],
+  "office_member.joined": ["officeId", "via"],
+  "office.owner_changed": ["fromOwner", "toOwner"],
+  "office.version_restored": ["kind", "version"],
   "account.suspended": [],
   "account.reactivated": [],
   "account.role_changed": ["fromRole", "toRole"],
@@ -61,7 +65,7 @@ export function normalizeMaintainerAuditOptions(options: {
 
 /** Records only caller-constructed, allowlisted metadata. Never pass request bodies or credentials. */
 export async function recordAuditEvent(
-  queryable: PoolClient,
+  queryable: AuditQueryable,
   event: { actorUsername: string; action: string; targetType: string; targetId: string; metadata?: AuditMetadata },
 ) {
   const metadata = allowlistedMetadata(event.action, event.metadata);
@@ -70,14 +74,12 @@ export async function recordAuditEvent(
      VALUES ($1, $2, $3, $4, $5::jsonb)`,
     [event.actorUsername, event.action, event.targetType, event.targetId, JSON.stringify(metadata)],
   );
-  // Keep the operational trail bounded while preserving the newest events.
-  await queryable.query(
-    `DELETE FROM app_maintainer_audit
-     WHERE id NOT IN (
-       SELECT id FROM app_maintainer_audit ORDER BY occurred_at DESC, id DESC LIMIT $1
-     )`,
-    [MAX_AUDIT_EVENTS],
-  );
+}
+
+/** Runs in the hourly clean-up, never while something is being recorded. */
+export async function pruneAuditEvents(queryable: AuditQueryable) {
+  const result = await queryable.query("DELETE FROM app_maintainer_audit WHERE occurred_at < now() - ($1::integer * interval '1 month')", [AUDIT_RETENTION_MONTHS]);
+  return result.rowCount ?? 0;
 }
 
 export async function listMaintainerAuditEvents(options: {

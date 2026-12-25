@@ -6,7 +6,7 @@ import test, { after } from "node:test";
 
 const testDirectory = await mkdtemp(join(process.cwd(), ".test-gammyverse-auth-"));
 process.env.AUTH_USERS_FILE = join(testDirectory, "users.json");
-const { changeAccountPassword, getSession, listAccountsForMaintainer, loginAccount, markUserActive, pruneInactiveAccounts, registerAccount, revokeSession, setAccountSuspended } = await import("./auth/service.js");
+const { changeAccountPassword, getSession, listAccountsForMaintainer, loginAccount, registerAccount, revokeSession, setAccountSuspended } = await import("./auth/service.js");
 const { OfficeRoom } = await import("./offices/OfficeRoom.js");
 const room = new OfficeRoom();
 const allowedTestOrigin = (process.env.CLIENT_ORIGIN ?? "http://localhost:5173").split(",")[0];
@@ -56,10 +56,6 @@ test("registration, password login, and logout use server-owned sessions", async
     await assert.rejects(() => room.onAuth({} as never, {}, authContext()), /Authentication required/);
   }
 
-  await markUserActive(username, Date.now() + 2 * 24 * 60 * 60 * 1000);
-  assert.deepEqual(await pruneInactiveAccounts(), []);
-  assert.deepEqual(await pruneInactiveAccounts(Date.now() + 33 * 24 * 60 * 60 * 1000), [username]);
-  assert.equal(await getSession(registration.sessionToken), null);
 });
 
 test("account suspension is audited and revokes sessions when available, otherwise fails closed", async () => {
@@ -80,8 +76,6 @@ test("account suspension is audited and revokes sessions when available, otherwi
   assert.ok("error" in suspendedLogin);
   if ("error" in suspendedLogin) assert.match(suspendedLogin.error, /suspended/i);
   assert.equal(Boolean((await listAccountsForMaintainer()).find((account) => account.username === target)?.suspendedAt), true);
-  const pruned = await pruneInactiveAccounts(Date.now() + 40 * 24 * 60 * 60 * 1000);
-  assert.equal(pruned.includes(target), false);
 
   const reactivated = await setAccountSuspended("maintainer", target, false);
   assert.equal("error" in reactivated, false);

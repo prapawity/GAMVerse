@@ -290,9 +290,6 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
 }
 const officeActivityWriteAt = new Map<string, number>();
 const activityWriteIntervalMs = 60 * 60 * 1000;
-const inactiveOfficeLimitMs = 30 * 24 * 60 * 60 * 1000;
-
-
 
 export async function createOffice(username: string, nameValue: unknown): Promise<OfficeSummary> {
   if (!database) throw new Error("Office management requires PostgreSQL.");
@@ -325,18 +322,6 @@ export async function markOfficeActive(officeId: string, now = Date.now()) {
   if (now - (officeActivityWriteAt.get(officeId) ?? 0) < activityWriteIntervalMs) return;
   officeActivityWriteAt.set(officeId, now);
   await database.query("UPDATE app_offices SET last_activity_at = $2 WHERE id = $1", [officeId, new Date(now)]);
-}
-
-export async function pruneInactiveOffices(now = Date.now()) {
-  if (!database) return [];
-  const cutoff = new Date(now - inactiveOfficeLimitMs);
-  await database.query("DELETE FROM app_office_invites WHERE expires_at < now() OR accepted_at < now() - interval '30 days' OR revoked_at < now() - interval '30 days'");
-  const deleted = await database.query<{ id: string }>(
-    "DELETE FROM app_offices WHERE archived_at IS NULL AND last_activity_at < $1 RETURNING id",
-    [cutoff],
-  );
-  for (const { id } of deleted.rows) officeActivityWriteAt.delete(id);
-  return deleted.rows.map(({ id }) => id);
 }
 
 export async function listOffices(username: string, isMaintainer = false): Promise<OfficeSummary[]> {

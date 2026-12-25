@@ -1,6 +1,8 @@
 import { normalizeAccountUsername } from "@gammyverse/shared";
 import { database } from "../../infra/db.js";
 import { createWriteRateLimiter } from "../../http/writeRateLimit.js";
+import { clientKey } from "../../http/clientKey.js";
+import { REGISTRATION_CLOSED_LABEL } from "../../http/passwordAuthEndpoints.js";
 import { logServerError } from "../../infra/logger.js";
 import type { HttpRequest, HttpResponse } from "../../http/middleware.js";
 import { issueSession as defaultIssueSession, setInitialAccountPassword } from "../service.js";
@@ -20,7 +22,7 @@ const PENDING_TOKEN_FORMAT = /^[A-Za-z0-9_-]{30,100}$/;
 const REDIRECT_HOME = "/";
 const REDIRECT_SETTINGS_CONNECTED = "/settings?google=connected";
 const REDIRECT_SIGNUP = "/signup/google";
-const redirectError = (code: "google_denied" | "google_failed" | "google_conflict" | "google_rate_limited" | "google_disabled") => `/?error=${code}`;
+const redirectError = (code: "google_denied" | "google_failed" | "google_conflict" | "google_rate_limited" | "google_disabled" | "google_registration_closed") => `/?error=${code}`;
 
 /** The API and the web client can sit on different origins, so every redirect is a fixed path on the first CLIENT_ORIGIN. */
 export function clientUrl(path: string, env: NodeJS.ProcessEnv = process.env): string {
@@ -52,6 +54,8 @@ export type GoogleRouteInternals = {
   issueSession: typeof defaultIssueSession;
   /** The maintainer "googleSignIn" platform flag. Read per request, so a toggle applies immediately. */
   readFlag(): Promise<boolean>;
+  /** The maintainer "registration" platform flag. It decides about new accounts only, not about sign-in. */
+  registrationOpen(): Promise<boolean>;
   readStatus: typeof readGoogleAccountStatus;
   setInitialPassword: typeof setInitialAccountPassword;
 };
@@ -61,24 +65,12 @@ const defaults: GoogleRouteInternals = {
   findUserByIdentity, touchIdentity, emailHeldByIdentity, createPendingSignup, completePendingSignup, linkIdentity, unlinkIdentity,
   issueSession: defaultIssueSession,
   readFlag: async () => (await readPlatformFeatureFlags()).googleSignIn,
+  registrationOpen: async () => (await readPlatformFeatureFlags()).registration,
   readStatus: readGoogleAccountStatus,
   setInitialPassword: setInitialAccountPassword,
 };
 
 const limiter = createWriteRateLimiter(AUTH_RATE_LIMIT, AUTH_RATE_WINDOW_MS);
-
-/**
- * Rate-limit key. The socket address is used unless TRUST_PROXY_HEADERS=1, because X-Forwarded-For is
- * client-controlled when the API is reached directly. Behind Caddy, which rewrites X-Forwarded-For for
- * untrusted clients, set TRUST_PROXY_HEADERS=1 so every user does not share the proxy's address.
- */
-export function clientKey(request: HttpRequest, env: NodeJS.ProcessEnv = process.env) {
-  if (env.TRUST_PROXY_HEADERS === "1") {
-    const forwarded = request.header("x-forwarded-for")?.split(",")[0]?.trim();
-    if (forwarded) return forwarded;
-  }
-  return (request as HttpRequest & { socket?: { remoteAddress?: string } }).socket?.remoteAddress ?? "unknown";
-}
 
 function stateCookieOptions() {
   return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: COOKIE_PATH, maxAge: OAUTH_STATE_TTL_MS };
@@ -95,6 +87,8 @@ export function registerGoogleRoutes(app: App, dependencies: GoogleRouteDependen
   /** Fails closed: a flag read error counts as disabled. */
   const flagOn = async () => { try { return await d.readFlag(); } catch (error) { logServerError("api", "google.flag.read.failed", error, {}); return false; } };
   const enabled = async () => configured() && await flagOn();
+  /** Fails closed as well. */
+  const registrationOpen = async () => { try { return await d.registrationOpen(); } catch (error) { logServerError("api", "registration.flag.read.failed", error, {}); return false; } };
   const limited = (request: HttpRequest, response: GoogleResponse) => {
     const wait = limiter.check(clientKey(request));
     if (wait === 0) return false;
@@ -105,7 +99,7 @@ export function registerGoogleRoutes(app: App, dependencies: GoogleRouteDependen
 
   app.get("/auth/config", async (_request, response) => {
     response.setHeader("Cache-Control", "no-store");
-    response.json({ google: await enabled() });
+    response.json({ google: await enabled(), registration: await registrationOpen() });
   });
 
   const startFlow = (response: GoogleResponse, intent: "login" | "link", username: string | null) => {
@@ -177,6 +171,7 @@ export function registerGoogleRoutes(app: App, dependencies: GoogleRouteDependen
         redirectTo(response, REDIRECT_HOME);
         return;
       }
+      if (!await registrationOpen()) { redirectTo(response, redirectError("google_registration_closed")); return; }
       if (await d.emailHeldByIdentity(profile.email)) { redirectTo(response, redirectError("google_conflict")); return; }
       const token = await d.createPendingSignup(profile);
       // The token travels in the URL fragment so it never reaches server logs or Referer headers.
@@ -190,6 +185,7 @@ export function registerGoogleRoutes(app: App, dependencies: GoogleRouteDependen
   app.post("/auth/google/complete", async (request, response) => {
     if (!await enabled()) { response.sendStatus(404); return; }
     if (limited(request, response)) return;
+    if (!await registrationOpen()) { response.status(423).json({ error: REGISTRATION_CLOSED_LABEL }); return; }
     const token = request.body?.pendingToken;
     const username = normalizeAccountUsername(request.body?.username);
     if (typeof token !== "string" || !PENDING_TOKEN_FORMAT.test(token)) { response.status(400).json({ error: "This sign-up link is invalid or expired. Start again." }); return; }

@@ -27,7 +27,8 @@ const REPLACE_REJECTION_LABEL = "replace";
 const RECONNECT_REJECTED_EVENT_LABEL = "office.client.reconnect.rejected";
 const MEMBERSHIP_SQL_LABEL = "SELECT offices.owner_username";
 const SESSION_SQL_LABEL = "FROM app_sessions";
-const ACTIVE_ACCOUNT_ROW = { username: USERNAME, character_id: DEFAULT_CHARACTER_ID, is_maintainer: false };
+const NEW_SESSION_DATES = { created_at: new Date(), expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) };
+const ACTIVE_ACCOUNT_ROW = { username: USERNAME, character_id: DEFAULT_CHARACTER_ID, is_maintainer: false, ...NEW_SESSION_DATES };
 const MEMBERSHIP_ROW = { owner_username: USERNAME, membership_role: "user" };
 
 interface RoomInternals {

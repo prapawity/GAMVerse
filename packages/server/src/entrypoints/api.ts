@@ -3,6 +3,7 @@ import { officeCreationEndpoint } from "../http/officeCreationEndpoint.js";
 import { registerShareLinkEndpoints } from "../http/shareLinkEndpoints.js";
 import { readDiagnostics } from "../http/diagnosticEndpoints.js";
 import { startDiagnostics } from "../infra/diagnostics.js";
+import { startHousekeeping } from "../infra/housekeeping.js";
 import { registerDeskAssignmentEndpoints } from "../http/deskAssignmentEndpoints.js";
 import { lobbyPageEndpoint } from "../http/lobbyEndpoints.js";
 import { requestRealtimeControl } from "../infra/realtimeControl.js";
@@ -14,7 +15,9 @@ import { accountSuspensionEndpoint } from "./accountSuspensionEndpoint.js";
 import express from "express";
 import { createServer } from "node:http";
 import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, readRoomLayout } from "@gammyverse/shared";
-import { changeAccountPassword, completePasswordReset, createPasswordResetLink, getSession, listAccountsForMaintainer, loginAccount, pruneInactiveAccounts, registerAccount, revokeSession, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
+import { registerPasswordAuthEndpoints } from "../http/passwordAuthEndpoints.js";
+import { SESSION_MAX_MS } from "../auth/sessionLifetime.js";
+import { completePasswordReset, createPasswordResetLink, getSession, listAccountsForMaintainer, revokeSession, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
 import { deleteUserCharacterModel, getCharacterModel, listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { listMaintainerAuditEvents, recordAuditEvent } from "../infra/audit.js";
@@ -27,7 +30,7 @@ import { createWriteRateLimiter } from "../http/writeRateLimit.js";
 import { isGoogleLoginEnabled } from "../auth/google/googleConfig.js";
 import { registerGoogleRoutes } from "../auth/google/googleRoutes.js";
 import { createGoogleMaintainerDependencies, maintainerClearEmail, maintainerUnlinkGoogle } from "../auth/google/googleMaintainer.js";
-import { acceptOfficeInvite, claimOfficeDeskZone, createOffice, createOfficeInvite, deleteOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficeMapInitialized, isOfficePropsInitialized, listInvites, listOffices, OfficeMapVersionConflict, OfficePropsVersionConflict, pruneInactiveOffices, removeOfficeMember, saveOfficeMapLayout, saveOfficeProps, setOfficeMemberRole, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
+import { acceptOfficeInvite, claimOfficeDeskZone, createOffice, createOfficeInvite, deleteOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficeMapInitialized, isOfficePropsInitialized, listInvites, listOffices, OfficeMapVersionConflict, OfficePropsVersionConflict, removeOfficeMember, saveOfficeMapLayout, saveOfficeProps, setOfficeMemberRole, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
 import { errorMessage, jsonBodyParser, originGuard, requestSession, sessionFromCookie, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse, type Next } from "../http/middleware.js";
 
 // Props saves hold a row lock and re-validate every prop, so cap how fast one person can send them.
@@ -102,26 +105,12 @@ function configureApi() {
           response.status(503).json({ error: "Could not load diagnostics." });
         }
       });
-      app.post("/auth/register", async (request: AuthRequest, response: AuthResponse) => {
-        const result = await registerAccount(request.body?.username, request.body?.password);
-        if ("error" in result) response.status(400).json(result);
-        else {
-          setSessionCookie(response, result.sessionToken);
-          response.status(201).json({ user: result.user });
-        }
-      });
+      registerPasswordAuthEndpoints(app, { setSessionCookie });
       app.post("/auth/password/reset", async (request: AuthRequest, response: AuthResponse) => {
         response.setHeader("Referrer-Policy", "no-referrer");
         const result = await completePasswordReset(request.body?.token, request.body?.password);
         if ("error" in result) response.status(400).json(result);
         else response.json({ ok: true });
-      });
-      app.post("/auth/password/change", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        const result = await changeAccountPassword(session.username, request.body?.currentPassword, request.body?.newPassword);
-        if ("error" in result) response.status(400).json(result);
-        else { setSessionCookie(response, result.sessionToken); response.json({ user: result.user }); }
       });
       app.get("/maintainer/users", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
@@ -267,26 +256,13 @@ function configureApi() {
         response.status(result.status).json(result.body);
       });
       registerGoogleRoutes(app, { requestSession, setSessionCookie });
-      app.post("/auth/login", async (request: AuthRequest, response: AuthResponse) => {
-        const result = await loginAccount(request.body?.username, request.body?.password, "user");
-        if ("error" in result) response.status(401).json(result);
-        else {
-          setSessionCookie(response, result.sessionToken);
-          response.json({ user: result.user });
-        }
-      });
-      app.post("/auth/maintainer/login", async (request: AuthRequest, response: AuthResponse) => {
-        const result = await loginAccount(request.body?.username, request.body?.password, "maintainer");
-        if ("error" in result) response.status(401).json(result);
-        else {
-          setSessionCookie(response, result.sessionToken);
-          response.json({ user: result.user });
-        }
-      });
       app.get("/auth/me", async (request: AuthRequest, response: AuthResponse) => {
-        const user = await getSession(sessionFromCookie(request.header("cookie")));
-        if (!user) response.status(401).json({ error: "Session expired. Please sign in again." });
-        else response.json({ user });
+        const token = sessionFromCookie(request.header("cookie"));
+        const user = await getSession(token);
+        if (!user) { response.status(401).json({ error: "Session expired. Please sign in again." }); return; }
+        // Older cookies end 7 days after sign-in even when the session was extended; this gives them the full time.
+        setSessionCookie(response, token!);
+        response.json({ user });
       });
       app.patch("/auth/character", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
@@ -637,15 +613,7 @@ async function startApi() {
   startDiagnostics("api");
   startOfficeActivityCleanup();
   await importLegacyAccountsIfRequested();
-  const deletedOffices = await pruneInactiveOffices();
-  if (deletedOffices.length > 0) console.info("Removed " + deletedOffices.length + " inactive office(s).");
-  const deletedAccounts = await pruneInactiveAccounts();
-  if (deletedAccounts.length > 0) console.info("Removed " + deletedAccounts.length + " inactive account(s).");
-  setInterval(() => {
-    void pruneInactiveOffices().then((removed) => { if (removed.length > 0) console.info("Removed " + removed.length + " inactive office(s)."); }).catch(() => console.error("Inactive office cleanup failed."));
-    void pruneInactiveAccounts().then((removed) => { if (removed.length > 0) console.info("Removed " + removed.length + " inactive account(s)."); }).catch(() => console.error("Inactive account cleanup failed."));
-  }, 60 * 60 * 1000);
-  server.listen(port, "0.0.0.0", () => logServerEvent("api", "service.listening", { port, nodeEnv: process.env.NODE_ENV ?? "development" }));
+  server.listen(port, "0.0.0.0", () => { logServerEvent("api", "service.listening", { port, nodeEnv: process.env.NODE_ENV ?? "development" }); startHousekeeping(); });
 }
 
 async function notifyRealtime(action: string, body: Record<string, unknown>): Promise<void> {
@@ -688,8 +656,9 @@ async function getRealtimeOperationsOverview(): Promise<RealtimeOperationsOvervi
   }
 }
 
+/** The cookie lives as long as a session can; the session row in the database ends earlier when nobody uses it. */
 function cookieOptions() {
-  return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 7 * 24 * 60 * 60 * 1000 };
+  return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_MAX_MS };
 }
 
 function setSessionCookie(response: AuthResponse, token: string) {

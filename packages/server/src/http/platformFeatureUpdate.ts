@@ -1,7 +1,7 @@
 import type { PlatformFeatureFlags } from "../infra/platformFeatures.js";
 
 const FEATURE_KEYS: Record<string, keyof PlatformFeatureFlags> = {
-  "map-editing": "mapEditing", "prop-editing": "propEditing", "google-sign-in": "googleSignIn", "office-creation": "officeCreation",
+  "map-editing": "mapEditing", "prop-editing": "propEditing", "google-sign-in": "googleSignIn", "office-creation": "officeCreation", registration: "registration",
 };
 
 /** Accept only a known feature and a real JSON boolean. */

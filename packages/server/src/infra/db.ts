@@ -73,6 +73,8 @@ export async function initializeDatabase() {
     { version: 39, file: "039_more_anime_presets.sql" },
     { version: 40, file: "040_attack_titan_presets.sql" },
     { version: 41, file: "041_office_creation_flag.sql" },
+    { version: 42, file: "042_office_history_and_undo.sql" },
+    { version: 45, file: "045_registration_flag.sql" },
   ];
   const client = await database.connect();
   try {

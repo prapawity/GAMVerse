@@ -2,19 +2,24 @@ import { roomPropDefinition, teamHouses, WALL_REACH_M, wallPieces, type HouseDes
 import { NAME_TAG } from "../people/personTag";
 import { fitName, type NameRect } from "../people/nameLayout";
 import { ROOM_SIGN } from "../roomSign";
+import { boardPlace, placeBoards, type BoardChoice, type FarSide, type Stretch } from "./map2dBoardPlaces";
 import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
 import { MAP2D_VERTICAL_LIFT_RATIO, onLevelOf, worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { wallFaceM, type Map2dActorPoint } from "./map2dWallDrawing";
 
 // The names in a village. Each house and each shared room has one board that stands on its far wall, so it covers nothing
-// inside, at every zoom. Desks have a small plate, only from nearby, on their front or on the floor behind the chair.
+// inside, at every zoom. A garden or square has its board at its far edge. Desks have a small plate, only from nearby, on their front or on the floor behind the chair.
 
 const FONT_FAMILY = `"IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif`;
-const BOARD = { team: { font: `700 20px ${FONT_FAMILY}`, heightPx: 34 }, room: { font: `600 ${NAME_TAG.fontPx}px ${FONT_FAMILY}`, heightPx: 28 } } as const;
+const BOARD = { team: { font: `700 20px ${FONT_FAMILY}`, heightPx: 34 }, smallTeam: { font: `700 16px ${FONT_FAMILY}`, heightPx: 28 }, room: { font: `600 ${NAME_TAG.fontPx}px ${FONT_FAMILY}`, heightPx: 28 } } as const;
 const PLATE = { font: `600 16px ${FONT_FAMILY}`, heightPx: 22, paddingPx: 6, minWidthPx: 26, maxWidthM: 1.5 } as const;
 const PADDING_PX = 12, FRAME_PX = 2, TEAM_STRIPE_PX = 6;
-/** The board of a team may be this much wider than its house: the ways between the houses are wider than that. */
-const TEAM_OVERHANG_M = 3;
+/** Boards may be wider than their place where they touch no other board. Shared rooms stand wall to wall, so theirs only by this much; a team has its name at any size. */
+const ROOM_OVERHANG_M = 4;
+/** A team name that finds no room beside the others is cut to its house and this much more. */
+const CUT_TEAM_OVERHANG_M = 3;
+/** No board is wider than this unless its house is. */
+const WIDEST_BOARD_PX = 340;
 /** A plate is shown from this zoom on, when about a dozen desks are on the screen. */
 export const DESK_PLATE_MIN_PX_PER_M = 48;
 /** The front of a desk reaches this far up from the floor; the plate hangs in its middle. */
@@ -23,32 +28,50 @@ const DESK_FRONT_M = 0.72;
 const BEHIND_CHAIR_M = 0.42;
 /** The low near wall of a house hides the front of a desk that stands this close to it: then the plate hangs on that wall. */
 const DESK_AT_WALL_M = 1;
+/** Where something hides such a plate it may move this far past the end of its desk. */
+const PLATE_ASIDE_M = 0.2;
 /** People stand on what lies on the floor, as on a rug. */
 const ON_FLOOR_DEPTH = -1.2e9, IN_FRONT_M = 0.002;
 const PERSON_HALF_WIDTH_M = 0.45, FAINT_ALPHA = 0.25;
 
-type Stretch = { from: number; to: number };
-/** A house or room with its far wall. `tall`: where something inside rises above that wall. */
-type Named = { name: string; colour?: string; middle: number; widthM: number; walls: readonly WallPiece[]; tall: readonly Stretch[] };
-/** A desk with both of its places known, and the near wall that hides its front. */
-type NamedDesk = Pick<HouseDesk, "number" | "owner"> & { seat: NonNullable<HouseDesk["seat"]>; desk: NonNullable<HouseDesk["desk"]>; wall?: WallPiece };
+/** A house, room or garden with its far side. */
+type Named = FarSide & { name: string; colour?: string; widthM: number };
+/** A desk with both of its places known, and the near wall that hides its front. `coveredM`: where something in front of that wall hides it. */
+type NamedDesk = Pick<HouseDesk, "number" | "owner"> & { seat: NonNullable<HouseDesk["seat"]>; desk: NonNullable<HouseDesk["desk"]>; wall?: WallPiece; coveredM?: readonly Stretch[] };
 type Names = { places: readonly Named[]; desks: readonly NamedDesk[]; /** Areas that have no other sign. */ zoneIds: ReadonlySet<string> };
-export type VillageSign = NameRect & { text: string; kind: "team" | "room" | "desk"; depth: number; colour?: string; own?: boolean };
+export type VillageSign = NameRect & { text: string; kind: "team" | "room" | "desk"; font: string; depth: number; colour?: string; own?: boolean };
 
 type Area = { x: number; z: number; width: number; depth: number };
 /** A wall belongs to the far side of a place when it is at most this far from its edge, or within the first third of a house with an alcove. */
 const AT_EDGE_M = 0.6, ALCOVE_SHARE = 0.35;
+const TREE_MIN_HEIGHT_M = 1.8;
 
 function named(layout: RoomLayout, pieces: readonly WallPiece[], area: Area, name: string, reachM: number, colour?: string): Named | null {
   const north = area.z - area.depth / 2, west = area.x - area.width / 2, east = area.x + area.width / 2;
   const walls = pieces.filter((piece) => Math.min(east, piece.x + piece.length / 2) - Math.max(west, piece.x - piece.length / 2) > AT_EDGE_M && piece.z >= north - AT_EDGE_M && piece.z <= north + reachM);
-  if (!walls.length || !name.trim()) return null;
+  if (!name.trim()) return null;
+  // A garden has no wall: its board stands on the ground at its far edge.
+  if (!walls.length) walls.push({ id: "edge", wallId: "edge", axis: "horizontal", x: area.x, z: north, length: area.width, thickness: 0, height: 0 } as WallPiece);
   const tall = layout.props.flatMap((prop) => {
     if (prop.x < west || prop.x > east || prop.z < north || prop.z > area.z + area.depth / 2) return [];
-    const wall = walls.find(({ x, length }) => Math.abs(prop.x - x) <= length / 2) ?? walls[0]!, topM = ((prop.elevation ?? 0) + (roomPropDefinition(prop.asset)?.height ?? 0)) * MAP2D_VERTICAL_LIFT_RATIO;
-    return topM - (prop.z - wall.z) > wallFaceM(wall) ? [{ from: prop.x - prop.width / 2, to: prop.x + prop.width / 2 }] : [];
+    const wall = walls.find(({ x, length }) => Math.abs(prop.x - x) <= length / 2) ?? walls[0]!, depthM = Math.abs(Math.sin(prop.rotation)) > 0.7 ? prop.width : prop.depth, heightM = roomPropDefinition(prop.asset)?.height ?? 0, topM = ((prop.elevation ?? 0) + heightM) * MAP2D_VERTICAL_LIFT_RATIO;
+    // Flowers and bushes behind the house may be covered, trees should not.
+    if (prop.z < wall.z && heightM < TREE_MIN_HEIGHT_M) return [];
+    return topM - (prop.z - depthM / 2 - wall.z) > wallFaceM(wall) ? [{ from: prop.x - prop.width / 2, to: prop.x + prop.width / 2 }] : [];
   });
   return { name: name.trim(), middle: area.x, widthM: area.width, walls, tall, ...(colour ? { colour } : {}) };
+}
+
+/** Where things that stand right in front of a near wall hide it, for example the chairs of a terrace. */
+const coveredOnWall = (layout: RoomLayout, wall: WallPiece): Stretch[] => layout.props.flatMap((prop) => {
+  const turned = Math.abs(Math.sin(prop.rotation)) > 0.7, [width, depth] = turned ? [prop.depth, prop.width] : [prop.width, prop.depth], southM = wall.z + wall.thickness / 2, topM = prop.z - depth / 2 - ((prop.elevation ?? 0) + (roomPropDefinition(prop.asset)?.height ?? 0)) * MAP2D_VERTICAL_LIFT_RATIO;
+  const hides = prop.z > southM && Math.abs(prop.x - wall.x) < (wall.length + width) / 2 && topM < southM;
+  return hides ? [{ from: prop.x - width / 2, to: prop.x + width / 2 }] : [];
+});
+/** The place nearest to the middle of the desk, still in front of it, where the plate is not hidden. */
+export function platePlace(desk: Pick<Area, "x" | "width">, covered: readonly Stretch[], widthM: number): number {
+  const most = Math.max(0, (desk.width - widthM) / 2 + PLATE_ASIDE_M), half = widthM / 2, free = (x: number) => covered.every(({ from, to }) => x + half <= from || x - half >= to);
+  return [desk.x, ...covered.flatMap(({ from, to }) => [from - half, to + half])].filter((x) => Math.abs(x - desk.x) <= most && free(x)).sort((a, b) => Math.abs(a - desk.x) - Math.abs(b - desk.x))[0] ?? desk.x;
 }
 
 const namesByLayout = new WeakMap<RoomLayout, Names | null>();
@@ -69,7 +92,7 @@ function namesOf(layout: RoomLayout): Names | null {
   const desks = houses.flatMap((house) => house.desks).flatMap(({ number, owner, seat, desk }): NamedDesk[] => {
     if (!seat || !desk) return [];
     const front = desk.z + desk.depth / 2, wall = near.find((piece) => piece.z >= front && piece.z - front <= DESK_AT_WALL_M && Math.abs(piece.x - desk.x) <= piece.length / 2);
-    return [{ number, owner, seat, desk, ...(wall ? { wall } : {}) }];
+    return [{ number, owner, seat, desk, ...(wall ? { wall, coveredM: coveredOnWall(layout, wall) } : {}) }];
   });
   const names = houses.length ? { places: [...teams.filter((team) => team !== null), ...rooms], desks, zoneIds } : null;
   namesByLayout.set(layout, names);
@@ -77,15 +100,6 @@ function namesOf(layout: RoomLayout): Names | null {
 }
 /** Whether the village signs name this area already, so that it needs no sign of its own. */
 export const namedInVillage = (layout: RoomLayout, zoneId: string): boolean => namesOf(layout)?.zoneIds.has(zoneId) ?? false;
-
-/** The middle of a board on the wall: as near to the middle of the house as an alcove and tall things allow. */
-export function boardPlace({ walls, tall, middle }: Pick<Named, "walls" | "tall" | "middle">, widthM: number): { wall: WallPiece; x: number } {
-  // Pieces of one straight wall count together: a board may hang over a doorway.
-  const rows = [...new Set(walls.map(({ z }) => z))].map((z) => { const row = walls.filter((wall) => wall.z === z); return { wall: row[0]!, from: Math.min(...row.map(({ x, length }) => x - length / 2)), to: Math.max(...row.map(({ x, length }) => x + length / 2)) }; });
-  const free = tall.reduce((rest, thing) => rest.flatMap((part) => (thing.to <= part.from || thing.from >= part.to ? [part] : [{ ...part, to: thing.from }, { ...part, from: thing.to }])), rows);
-  const nearest = (parts: typeof rows) => parts.filter(({ from, to }) => to - from >= widthM).map(({ wall, from, to }) => ({ wall, x: Math.max(from + widthM / 2, Math.min(to - widthM / 2, middle)) })).sort((a, b) => Math.abs(a.x - middle) - Math.abs(b.x - middle))[0];
-  return nearest(free) ?? nearest(rows) ?? { wall: walls.reduce((far, wall) => (wall.z < far.z ? wall : far)), x: middle };
-}
 
 const onScreen = (p: Map2dProjection, { leftPx, topPx, widthPx, heightPx }: NameRect) => leftPx < p.widthPx && leftPx + widthPx > 0 && topPx < p.heightPx && topPx + heightPx > 0;
 
@@ -95,22 +109,27 @@ export function placeVillageSigns(ctx: CanvasRenderingContext2D, p: Map2dProject
   if (!names) return [];
   ctx.save();
   const measure = (text: string) => ctx.measureText(text).width;
-  const boards = names.places.flatMap((place): VillageSign[] => {
-    const kind = place.colour ? "team" : "room", { font, heightPx } = BOARD[kind], extraPx = PADDING_PX * 2 + (place.colour ? TEAM_STRIPE_PX : 0), mostPx = (place.widthM + (place.colour ? TEAM_OVERHANG_M : 0)) * p.pxPerM - extraPx;
+  type Choice = VillageSign & BoardChoice;
+  const choiceOf = (place: Named, size: keyof typeof BOARD, mostM: number, cut: boolean): Choice[] => {
+    const { font, heightPx } = BOARD[size], extraPx = PADDING_PX * 2 + (place.colour ? TEAM_STRIPE_PX : 0), mostPx = mostM * p.pxPerM - extraPx;
     ctx.font = font;
-    const text = place.colour ? fitName(place.name, mostPx, measure) : place.name, wide = measure(text);
-    // Two shared rooms stand wall to wall: a name that is wider than its room waits until one is nearer.
+    const text = cut ? fitName(place.name, mostPx, measure) : place.name, wide = measure(text);
     if (!text || wide > mostPx) return [];
-    const widthPx = Math.round(wide) + extraPx, { wall, x } = boardPlace(place, widthPx / p.pxPerM), foot = worldToScreen(onLevelOf(p, wall, WALL_REACH_M), { x, z: wall.z - wall.thickness / 2 });
-    return [{ text, kind, widthPx, heightPx, leftPx: Math.round(foot.x - widthPx / 2), topPx: Math.round(foot.y - wallFaceM(wall) * p.pxPerM) - heightPx, depth: Number.POSITIVE_INFINITY, ...(place.colour ? { colour: place.colour } : {}) }];
-  });
+    const widthPx = Math.round(wide) + extraPx, { wall, x, least, most } = boardPlace(place, widthPx / p.pxPerM), foot = worldToScreen(onLevelOf(p, wall, WALL_REACH_M), { x, z: wall.z - wall.thickness / 2 }), leftPx = Math.round(foot.x - widthPx / 2);
+    return [{ text, kind: place.colour ? "team" : "room", font, widthPx, heightPx, leftPx, leastPx: leftPx - Math.floor((x - least) * p.pxPerM), mostPx: leftPx + Math.floor((most - x) * p.pxPerM), topPx: Math.round(foot.y - wallFaceM(wall) * p.pxPerM) - heightPx, depth: Number.POSITIVE_INFINITY, ...(place.colour ? { colour: place.colour } : {}) }];
+  };
+  const boards: VillageSign[] = placeBoards(names.places.map((place) => {
+    if (!place.colour) return { needed: false, choices: choiceOf(place, "room", place.widthM + ROOM_OVERHANG_M, false) };
+    const mostM = Math.max(place.widthM, WIDEST_BOARD_PX / p.pxPerM);
+    return { needed: true, choices: [...choiceOf(place, "team", mostM, false), ...choiceOf(place, "smallTeam", mostM, false), ...choiceOf(place, "smallTeam", place.widthM + CUT_TEAM_OVERHANG_M, true)] };
+  }), p.widthPx);
   ctx.font = PLATE.font;
-  const plates = p.pxPerM < DESK_PLATE_MIN_PX_PER_M ? [] : names.desks.map(({ number, owner, seat, desk, wall }): VillageSign => {
+  const plates = p.pxPerM < DESK_PLATE_MIN_PX_PER_M ? [] : names.desks.map(({ number, owner, seat, desk, wall, coveredM = [] }): VillageSign => {
     const text = fitName(owner ?? String(number), PLATE.maxWidthM * p.pxPerM - PLATE.paddingPx * 2, measure), widthPx = Math.max(PLATE.minWidthPx, Math.round(measure(text)) + PLATE.paddingPx * 2), southZ = desk.z + desk.depth / 2;
-    const own = owner !== null && owner.toLocaleLowerCase() === ownUsername?.toLocaleLowerCase(), plate = { text, kind: "desk" as const, widthPx, heightPx: PLATE.heightPx, ...(own ? { own } : {}) };
+    const own = owner !== null && owner.toLocaleLowerCase() === ownUsername?.toLocaleLowerCase(), plate = { text, kind: "desk" as const, font: PLATE.font, widthPx, heightPx: PLATE.heightPx, ...(own ? { own } : {}) };
     const at = (x: number, middlePx: number, depth: number): VillageSign => ({ ...plate, leftPx: Math.round(x - widthPx / 2), topPx: Math.round(middlePx - PLATE.heightPx / 2), depth });
     if (seat.looks === "north") { const floor = worldToScreen(p, { x: seat.x, z: seat.z + BEHIND_CHAIR_M }); return at(floor.x, floor.y + PLATE.heightPx / 2, ON_FLOOR_DEPTH); }
-    if (wall) { const southM = wall.z + wall.thickness / 2, foot = worldToScreen(onLevelOf(p, wall, WALL_REACH_M), { x: desk.x, z: southM }); return at(foot.x, foot.y - (wallFaceM(wall) * p.pxPerM) / 2, southM + IN_FRONT_M); }
+    if (wall) { const southM = wall.z + wall.thickness / 2, foot = worldToScreen(onLevelOf(p, wall, WALL_REACH_M), { x: platePlace(desk, coveredM, widthPx / p.pxPerM), z: southM }); return at(foot.x, foot.y - (wallFaceM(wall) * p.pxPerM) / 2, southM + IN_FRONT_M); }
     const front = worldToScreen(p, { x: desk.x, z: southZ });
     return at(front.x, front.y - (DESK_FRONT_M * MAP2D_VERTICAL_LIFT_RATIO * p.pxPerM) / 2, southZ + IN_FRONT_M);
   });
@@ -125,7 +144,7 @@ const covers = (p: Map2dProjection, sign: VillageSign, people: readonly Map2dAct
 });
 
 export function drawVillageSign(ctx: CanvasRenderingContext2D, p: Map2dProjection, sign: VillageSign, people: readonly Map2dActorPoint[]): void {
-  const { text, kind, leftPx, topPx, widthPx, heightPx, colour, own } = sign, stripe = colour ? TEAM_STRIPE_PX : 0;
+  const { text, kind, font, leftPx, topPx, widthPx, heightPx, colour, own } = sign, stripe = colour ? TEAM_STRIPE_PX : 0;
   ctx.save();
   if (covers(p, sign, people)) ctx.globalAlpha = FAINT_ALPHA;
   ctx.fillStyle = kind === "desk" ? NAME_TAG.frame : ROOM_SIGN.frame;
@@ -133,7 +152,7 @@ export function drawVillageSign(ctx: CanvasRenderingContext2D, p: Map2dProjectio
   ctx.fillStyle = kind === "desk" ? (own ? NAME_TAG.ownPaper : NAME_TAG.paper) : ROOM_SIGN.board;
   ctx.fillRect(leftPx + FRAME_PX, topPx + FRAME_PX, widthPx - FRAME_PX * 2, heightPx - FRAME_PX * 2);
   if (colour) { ctx.fillStyle = colour; ctx.fillRect(leftPx + FRAME_PX, topPx + FRAME_PX, stripe, heightPx - FRAME_PX * 2); }
-  ctx.font = kind === "desk" ? PLATE.font : BOARD[kind].font;
+  ctx.font = font;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = kind === "desk" ? NAME_TAG.ink : ROOM_SIGN.words;

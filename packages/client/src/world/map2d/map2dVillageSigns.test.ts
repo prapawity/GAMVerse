@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { generateVillage, roomPropDefinition, teamHouses, type RoomLayout, type WallPiece } from "@gammyverse/shared";
+import { generateVillage, groundHeight, roomPropDefinition, teamHouses, wallPieces, type RoomLayout } from "@gammyverse/shared";
 import { placeMap2dRoomSigns } from "./map2dRoomLabels";
-import { boardPlace, DESK_PLATE_MIN_PX_PER_M, drawVillageSign, namedInVillage, placeVillageSigns, type VillageSign } from "./map2dVillageSigns";
+import { DESK_PLATE_MIN_PX_PER_M, drawVillageSign, namedInVillage, placeVillageSigns, platePlace, type VillageSign } from "./map2dVillageSigns";
 import type { Map2dProjection } from "./map2dProjection";
+import { propBoxOnScreen } from "./map2dPropEditing";
 
 const TEAMS = ["ฝ่ายบัญชี", "ฝ่ายบุคคล", "ฝ่ายขาย", "ฝ่ายการตลาด", "ฝ่ายไอที", "ฝ่ายจัดซื้อ", "ฝ่ายผลิต", "บริการลูกค้า"];
 const { layout } = generateVillage({ teamCount: 8, peoplePerTeam: 8, teamNames: TEAMS, language: "th" }), houses = teamHouses(layout);
@@ -70,11 +71,57 @@ test("maps from other generators keep the signs they had", () => {
   assert.equal(namedInVillage(plain, layout.zones[0]!.id), false);
 });
 
-test("a board makes way for a tree that rises above the wall, and keeps the middle otherwise", () => {
-  const wall = (x: number, z: number, length: number) => ({ x, z, length }) as WallPiece, straight = [wall(-5, 0, 10), wall(5, 0, 10)];
-  assert.equal(boardPlace({ walls: straight, tall: [], middle: 0 }, 4).x, 0);
-  assert.equal(boardPlace({ walls: straight, tall: [{ from: -1, to: 2 }], middle: 0 }, 4).x, -3);
-  assert.equal(boardPlace({ walls: straight, tall: [{ from: -9, to: 9 }], middle: 0 }, 4).x, 0, "there is no other place");
-  const alcove = boardPlace({ walls: [wall(-4, 0, 12), wall(6, -1.5, 8)], tall: [], middle: 1 }, 4);
-  assert.deepEqual([alcove.x, alcove.wall.z], [0, 0], "it stands on one wall, not across the step beside an alcove");
+const VILLAGES = ([[1, 5], [2, 4], [8, 8], [20, 10]] as const).flatMap(([teamCount, peoplePerTeam]) => [1, 2, 3].map((seed) => generateVillage({ teamCount, peoplePerTeam, seed, teamNames: TEAMS.slice(0, teamCount), language: "th" }).layout));
+
+test("no team name is cut at the smallest zoom, and no two boards touch, in villages of every size", () => {
+  for (const map of VILLAGES) for (const pxPerM of [6, 8]) {
+    const boards = signsAt(pxPerM, map), names = teamHouses(map).map(({ name }) => name);
+    assert.deepEqual(boards.filter(({ kind }) => kind === "team").map(({ text }) => text).sort(), names.sort());
+    boards.forEach((board, i) => boards.slice(i + 1).forEach((other) => assert.ok(!overlap(board, other), `${pxPerM} px/m: ${board.text} on ${other.text}`)));
+  }
+});
+
+test("near enough to see them, a board covers no screen, picture, tree or tall landmark of its house, also where the house has an alcove", () => {
+  let alcoves = 0;
+  for (const map of VILLAGES) {
+    const pxPerM = 32, p = { ...view(pxPerM), widthPx: 30_000, heightPx: 30_000, heightAt: groundHeight(map) }, boards = placeVillageSigns(pen, p, map).filter(({ kind }) => kind === "team"), far = wallPieces(map).filter(({ axis, lowIn2d, post }) => axis === "horizontal" && !lowIn2d && !post);
+    teamHouses(map).forEach(({ name, area, parts }) => {
+      const board = boards.find((sign) => sign.text === name && Math.abs((sign.leftPx + sign.widthPx / 2 - 15_000) / pxPerM - area.x) < area.width / 2)!;
+      for (const prop of map.props.filter(({ asset, x, z }) => parts.some((floor) => Math.abs(x - floor.x) < floor.width / 2 && Math.abs(z - floor.z) < floor.depth / 2) && (roomPropDefinition(asset)!.wallMounted || roomPropDefinition(asset)!.height > 1.8))) {
+        const box = propBoxOnScreen(p, prop), across = Math.min(box.right, board.leftPx + board.widthPx) - Math.max(box.left, board.leftPx), down = Math.min(box.bottom, board.topPx + board.heightPx) - Math.max(box.top, board.topPx);
+        assert.ok(across <= 3 || down < 0.3 * pxPerM, `${name}: ${down} px of ${prop.asset}`);
+      }
+      if (new Set(far.filter(({ x, z }) => Math.abs(x - area.x) < area.width / 2 && Math.abs(z - area.z) < area.depth / 2 + 0.5 && z < area.z).map(({ z }) => z.toFixed(1))).size > 1) alcoves += 1;
+    });
+  }
+  assert.ok(alcoves > 10, `${alcoves} houses with an alcove`);
+});
+
+test("squares and gardens have a board at their far edge, also zoomed out", () => {
+  const boards = signsAt(8), square = layout.zones.find(({ id }) => id === "square-1")!, board = boards.find(({ text }) => text === square.name)!;
+  assert.equal(board.kind, "room");
+  assert.ok(Math.abs((board.topPx + board.heightPx - 2000) / 8 - (square.z - square.depth / 2)) < 0.3, "it stands on the ground, outside of the square");
+  assert.ok(!placeMap2dRoomSigns(pen, view(48), layout).some(({ text }) => text === square.name), "and it has no second one");
+});
+
+test("a team name with no end is cut, and a house at the edge of the screen shows as much of its name as it can", () => {
+  const long = { ...layout, zones: layout.zones.map((zone) => (zone.id === houses[0]!.tableId ? { ...zone, name: "ฝ่าย".repeat(40) } : zone)) };
+  const cut = signsAt(8, long).find(({ text }) => text.endsWith("…"))!;
+  assert.ok(cut.widthPx <= 340);
+  const { x, z } = houses.find(({ name }) => name === "บริการลูกค้า")!.area, narrow = placeVillageSigns(pen, { ...view(8, { x: x + 20, z }), widthPx: 390 }, layout).find(({ text }) => text === "บริการลูกค้า")!;
+  const plain = signsAt(8, layout, undefined, { x: x + 20, z }).find(({ text }) => text === "บริการลูกค้า")!;
+  assert.ok(narrow.leftPx > plain.leftPx - (2000 - 195), `it moves in from ${plain.leftPx - 1805} to ${narrow.leftPx}`);
+});
+
+test("the plate of a desk on the near wall moves out from behind the chairs of the terrace", () => {
+  const desk = { x: 10, width: 2 };
+  assert.equal(platePlace(desk, [], 0.4), 10);
+  assert.equal(platePlace(desk, [{ from: 9.5, to: 10.3 }], 0.4), 10.5);
+  assert.equal(platePlace(desk, [{ from: 9.5, to: 10.3 }, { from: 10.6, to: 12 }], 0.4), 9.3, "not behind the next one");
+  assert.equal(platePlace(desk, [{ from: 8, to: 12 }], 0.4), 10, "it stays with its desk where all of it is hidden");
+  // Desk 7 of the team in the second house was hidden behind a deck chair.
+  const p = { ...view(64, houses[1]!.area), heightAt: groundHeight(layout) }, plates = placeVillageSigns(pen, p, layout).filter(({ kind, depth }) => kind === "desk" && depth > -1e8), chairs = layout.props.filter(({ asset }) => asset.startsWith("gv-deck-chair") || asset.startsWith("gv-bench-park"));
+  const hidden = plates.filter((plate) => chairs.some((chair) => { const box = propBoxOnScreen(p, chair); return chair.z > plate.depth && box.left < plate.leftPx + plate.widthPx - 2 && box.right > plate.leftPx + 2 && box.top < plate.topPx + plate.heightPx && box.bottom > plate.topPx; }));
+  assert.deepEqual(hidden.map(({ text }) => text), []);
+  assert.ok(plates.length > 10 && chairs.length > 3, `${plates.length} plates, ${chairs.length} chairs`);
 });

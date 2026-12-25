@@ -50,7 +50,7 @@ import { cacheLocalMatrix, cacheStaticModelLocalMatrices } from "./staticModelTr
 import { abbreviateRoomName } from "./roomLabel";
 import { Pets3d } from "./pets/pets3d";
 import { shouldShowNameTag } from "./nameTagVisibility";
-import { createTeamZoneLabels, zoneSign } from "./teamZoneLabels";
+import { createTeamZoneLabels, showsZoneOutlines, zoneSign } from "./teamZoneLabels";
 import { makeSign } from "./signTexture";
 import { NameTags3d, type TaggedPerson } from "./people/nameTags3d";
 import { applyAvatarDance, restoreAvatarDance } from "./avatarDanceVisual";
@@ -1602,7 +1602,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           deskClaimButtons.push({ zoneId: zone.id, zoneName: zone.name, zoneWidth: zone.width, zoneDepth: zone.depth, zoneLabel, anchor: zoneLabel.position, button });
         }
       }
-      if (roomLayout.zones.length && (mapEditMode || !teamHouseList.length)) campusMapProps.add(createZoneOutlineBatch(roomLayout.zones, groundUnder).translateX(mapOffset.x).translateZ(mapOffset.z));
+      if (roomLayout.zones.length && showsZoneOutlines(mapEditMode, teamHouseList)) campusMapProps.add(createZoneOutlineBatch(roomLayout.zones, groundUnder).translateX(mapOffset.x).translateZ(mapOffset.z));
       // Walls, door leaves and their frames are one batch of painted boxes, the same pictures as in 2D (surfaces/).
       mapWalls = new MapWalls3d(roomLayout, mapOffset);
       campusMapProps.add(mapWalls.root);

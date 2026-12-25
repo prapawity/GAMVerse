@@ -95,6 +95,7 @@ import { CHARACTER_SAVE_TIMEOUT_MS, characterSaveError } from "./characterSaveEr
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
 import { AuthCard, type AuthSubmission } from "./auth/AuthCard";
 import { ManageOfficeDialog } from "./lobby/ManageOfficeDialog";
+import { SessionEndedPrompt } from "./auth/SessionEndedPrompt";
 import { GoogleSignupPage } from "./auth/GoogleSignupPage";
 import { buildAuthRequest } from "./auth/authRequest";
 import { browserSessionStorage, clearEntryRoute, peekEntryRoute, takeEntryRoute } from "./auth/entryRouteStash";
@@ -2933,6 +2934,7 @@ export function OfficeApp() {
     return <><main className="auth-shell"><form className="auth-card" onSubmit={(event) => void submitPasswordReset(event)}><BrandMark /><span className="eyebrow">ACCOUNT RECOVERY</span><h1>{resetDone ? "Password updated" : "Set a new password"}</h1><p>{resetDone ? "You can now sign in with your new password." : "This one-time reset link expires after 15 minutes."}</p>{!resetDone && <><label>New password<input data-tutorial-target="reset-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} /></label>{resetError && <p className="auth-error" role="alert">{resetError}</p>}<button data-tutorial-target="reset-submit" className="auth-submit" type="submit" disabled={resetBusy}>{resetBusy ? "Please wait…" : "Set password"}</button></>}<a className="auth-switch" href="/">Back to sign in</a></form></main><PageTutorial page="password-reset" />{resetBusy && <FullScreenLoading label="Updating your password…" />}</>;
   }
 
+  const sessionEndedPrompt = authUser && <SessionEndedPrompt endpoint={endpoint} username={authUser.username} onEnded={() => void voiceSessionRef.current?.setMuted(true)} onRestored={() => voiceSessionRef.current?.reconnect()} />;
   if (!authUser) {
     return (
       <>
@@ -3074,6 +3076,7 @@ export function OfficeApp() {
           onChange={(changed) => { setManagingOffice(changed); setOffices((current) => current.map((office) => office.id === changed.id ? changed : office)); }}
           onDeleted={(officeId) => { setOffices((current) => current.filter((office) => office.id !== officeId)); if (localStorage.getItem("gammyverse.activeOfficeId") === officeId) clearSelectedOffice(); setManagingOffice(null); }} />}
       </main>
+      {sessionEndedPrompt}
       <PageTutorial page="lobby" username={authUser.username} />
       {initialLobbyLoading && <FullScreenLoading label="Loading your workspace…" />}
       </>
@@ -3457,6 +3460,7 @@ export function OfficeApp() {
       </WorkspaceDialog>}
       {modifyPropsOpen && officeMapLayout && <ModifyPropsEditor open={modifyPropsOpen} officeName={activeOffice.name} dimension={{ width: mapDimensions.width, depth: mapDimensions.depth, gridSize: 1 }} props={modifyPropsDraft} selectedPropId={selectedModifyPropId} placingAsset={selectedModifyPropAsset} error={modifyPropsError} onDraftChange={setModifyPropsDraft} onRequestPlacement={(asset) => setSelectedModifyPropAsset(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onRotateProp={rotateOfficeProp} onDuplicateProp={duplicateOfficeProp} onRowProp={rowOfficeProp} onPlaceSet={placeOfficeSet} extraSelectedCount={extraSelectedPropIds.length} onRotateSelection={rotateSelection} onDeleteSelection={deleteSelection} onSave={saveModifyProps} onCancel={() => { setModifyPropsOpen(false); setSelectedModifyPropAsset(null); setSelectedModifyPropId(null); setModifyPropsError(null); }} />}
       {modifyPropsBusy && <FullScreenLoading label="Loading office props…" />}
+      {sessionEndedPrompt}
     </main>
   );
 }

@@ -15,6 +15,13 @@ test("office creation switch sends the correct feature name and a boolean", asyn
   ]);
 });
 
+test("a maintainer can turn new accounts off", async () => {
+  const calls: string[] = [];
+  const fetcher = (async (url: string | URL, init?: RequestInit) => { calls.push(`${String(url)} ${String(init?.body)}`); return { ok: true, json: async () => ({ registration: true }) } as Response; }) as typeof fetch;
+  await togglePlatformFeature("", "registration", fetcher);
+  assert.equal(calls[1], '/api/maintainer/features/registration {"enabled":false}');
+});
+
 test("an API missing the feature fails clearly without sending an invalid update", async () => {
   let calls = 0;
   const fetcher = (async () => { calls++; return { ok: true, json: async () => ({ mapEditing: true, propEditing: true }) } as Response; }) as typeof fetch;

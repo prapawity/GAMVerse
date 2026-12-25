@@ -1,6 +1,6 @@
 import { mediaControlError, type MediaControlSource } from "./mediaControlError";
 import type { DisconnectReason, RoomConnectOptions, RoomEvent, LocalParticipant, LocalTrack, LocalTrackPublication, RemoteParticipant, RemoteTrack, RemoteTrackPublication, RoomEventCallbacks, TrackPublishOptions } from "livekit-client";
-import { isVoiceAuthorizationDenied } from "./voiceToken";
+import { isVoiceAuthorizationDenied, isVoiceSignInEnded } from "./voiceToken";
 import { voiceTargetKey, type VoiceTarget } from "./voiceTarget";
 
 export const VOICE_RETRY_BASE_MS = 500;
@@ -376,7 +376,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.invalidate(true, "connection-lost");
     if (isVoiceAuthorizationDenied(error) || this.authorizationDenied?.(error)) {
       this.discardRetainedMedia("connection-lost");
-      this.publish({ error, busy: false }); return;
+      // Nobody can hear this person from here on, so the microphone must not look switched on.
+      this.publish({ error, busy: false, ...(isVoiceSignInEnded(error) ? { muted: true } : {}) }); return;
     }
     if (this.retries >= VOICE_RETRY_MAX_ATTEMPTS) {
       this.discardRetainedMedia("connection-lost");

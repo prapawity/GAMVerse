@@ -15,6 +15,10 @@ export class VoiceTokenError extends Error {
 export function isVoiceAuthorizationDenied(error: Error): boolean {
   return error instanceof VoiceTokenError && isVoiceDeniedStatus(error.status);
 }
+/** The sign-in itself has ended, so no other room will work either. */
+export function isVoiceSignInEnded(error: Error): boolean {
+  return error instanceof VoiceTokenError && error.status === HTTP_UNAUTHORIZED_STATUS;
+}
 
 interface VoiceTokenResponse { url?: string; token?: string; groupId?: string; error?: string }
 

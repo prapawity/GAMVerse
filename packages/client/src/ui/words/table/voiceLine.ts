@@ -9,6 +9,8 @@ export const VOICE_LINE = {
   "voiceLine.tryNow": { th: "ลองตอนนี้", en: "Try now" },
   "voiceLine.micWaiting": { th: "ไมค์ปิดอยู่เพราะเน็ตหลุด จะเปิดให้เองเมื่อทุกคนกลับมาครบ", en: "The connection was lost, so your mic is off. It comes back when everybody is here again" },
   "voiceLine.micOff": { th: "ไมค์ถูกปิดตอนเน็ตหลุด", en: "Your mic was turned off when the connection was lost" },
+  "voiceLine.micAlone": { th: "ไม่มีใครอยู่กับคุณ ไมค์จึงปิดอยู่ จะเปิดให้เองเมื่อคนเดิมกลับมา", en: "Nobody is with you, so your mic is off. It comes back when the same people return" },
+  "voiceLine.keepOff": { th: "ปิดไว้", en: "Keep it off" },
   "voiceLine.turnOn": { th: "เปิดไมค์", en: "Turn mic on" },
   "voiceLine.close": { th: "ปิดข้อความ", en: "Close" },
   "voiceLine.officeLost": { th: "เน็ตหลุด กำลังต่อให้ใหม่", en: "Connection lost. Reconnecting…" },

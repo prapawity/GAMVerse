@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ConversationSnapshot } from "@gammyverse/shared";
-import { PLACE_AGAIN_LIMIT_MS, SAME_PEOPLE_RETURN_MS } from "./conversationReturn";
+import { LEFT_ALONE_RETURN_MS, PLACE_AGAIN_LIMIT_MS, SAME_PEOPLE_RETURN_MS } from "./conversationReturn";
 import { OfficeVoiceIntent, RETURN_CHECK_INTERVAL_MS, type VoiceFacts } from "./officeVoiceIntent";
 import { onlineUsernames } from "./onlineUsernames";
 import type { VoiceTarget } from "./voiceTarget";
@@ -84,4 +84,16 @@ test("a status that switches voice off wins over every return", () => {
 
 test("somebody whose line is lost is not in the office", () => {
   assert.deepEqual([...onlineUsernames([{ username: "ann", presence: "online" }, { username: "bob", presence: "away" }])], ["ann"]);
+});
+
+test("left alone in the open for a moment, the microphone is off and comes back with the people from before, never with a new one", () => {
+  const f = office(); f.says(talk(["me", "ann", "bob"], { lease: "first" })); void f.session.setMuted(false); f.says(alone()); assert.deepEqual([f.mic(), f.shown.at(-1)], [false, "alone"]);
+  f.pass(15_000); f.says(talk(["me", "ann"], { id: "talk-2", lease: "second" })); assert.deepEqual([f.mic(), f.shown.at(-1), f.did.at(-1)], [true, null, "on again"]);
+  const stranger = office(); stranger.says(talk(["me", "ann"])); stranger.says(alone()); stranger.says(talk(["me", "ann", "eve"], { id: "talk-2" })); assert.deepEqual([stranger.mic(), stranger.shown.at(-1)], [false, null]);
+  const late = office(); late.says(talk(["me", "ann"])); late.says(alone()); late.pass(LEFT_ALONE_RETURN_MS + 1_000); assert.equal(late.shown.at(-1), null); late.says(talk(["me", "ann"], { id: "talk-2" })); assert.equal(late.mic(), false);
+});
+test("left alone, the person can keep the microphone off; one that was off stays off without a word; a meeting room is no such case", () => {
+  const f = office(); f.says(talk(["me", "ann"])); f.says(alone()); f.intent.dismiss(); assert.equal(f.shown.at(-1), null); f.says(talk(["me", "ann"], { id: "talk-2" })); assert.equal(f.mic(), false);
+  const off = office(false); off.says(talk(["me", "ann"])); off.says(alone()); off.says(talk(["me", "ann"], { id: "talk-2" })); assert.deepEqual([off.mic(), off.shown], [false, []]);
+  const room = office(); room.says(talk(["me", "ann"], { kind: "meeting" })); void room.session.setMuted(false); room.says(alone()); assert.deepEqual([room.mic(), room.shown], [false, []]);
 });

@@ -1,6 +1,6 @@
 import type { ConversationListeningMode, ConversationSnapshot } from "@gammyverse/shared";
 import { applyConversationMediaIntent, ConversationAdmissionIntent } from "./conversationMediaIntent";
-import { LostConversation } from "./conversationReturn";
+import { LeftAlone, LostConversation, type Interruption } from "./conversationReturn";
 import type { VoiceHold } from "./voiceHold";
 import { browserTimer, type Schedule } from "./voiceRetry";
 import type { VoiceRoomSession } from "./voiceRoomSession";
@@ -12,8 +12,9 @@ export const RETURN_CHECK_INTERVAL_MS = 300;
 /**
  * What happened to a microphone that was on when the office line was lost. waiting: it is off, and comes back when the
  * same people are together again. off: it stays off, because this is another conversation now.
+ * alone: nobody is near any more; it comes back when only people from before are near again.
  */
-export type MicrophoneAfterLoss = "waiting" | "off";
+export type MicrophoneAfterLoss = "waiting" | "off" | "alone";
 
 /** What the office knows at this moment. */
 export interface VoiceFacts {
@@ -38,7 +39,7 @@ type Hold = Pick<VoiceHold, "held" | "end">;
 export class OfficeVoiceIntent {
   private admission = new ConversationAdmissionIntent();
   private last: ConversationSnapshot | null = null;
-  private lost: LostConversation | null = null;
+  private lost: Interruption | null = null;
   private mutedByLoss = false;
   private shown: MicrophoneAfterLoss | null = null;
   private cancelAgain: (() => void) | null = null;
@@ -53,8 +54,8 @@ export class OfficeVoiceIntent {
     this.last = null;
     this.forget();
   }
-  /** The person has read it. */
-  dismiss(): void { if (this.shown === "off") this.say(null); }
+  /** The person has read it, or wants the microphone to stay off. */
+  dismiss(): void { if (this.shown === "off") this.say(null); else if (this.shown === "alone") this.forget(); }
 
   update(): void {
     this.stopLooking();
@@ -65,6 +66,7 @@ export class OfficeVoiceIntent {
     if (!facts.snapshot) { this.withoutPlace(session, facts); return; }
     const { snapshot } = facts;
     const { held } = this.hold;
+    if (!this.lost && !facts.voiceOff && session.microphoneWanted) this.lost = LeftAlone.after(this.last, snapshot, this.nowMs());
     const verdict = this.lost?.judge(snapshot, facts.inOffice(), held, this.nowMs()) ?? null;
     const wantsToTalk = !facts.voiceOff && (snapshot.conversation === null || facts.mode === "join");
     if (verdict === "waiting" && held && wantsToTalk) { this.lookAgain(); return; }
@@ -100,11 +102,12 @@ export class OfficeVoiceIntent {
     if (!this.lost?.microphoneOn || (!this.mutedByLoss && !session.microphoneWanted)) { this.forget(); return; }
     if (session.microphoneWanted) void session.setMuted(true);
     this.mutedByLoss = true;
-    this.say("waiting");
+    this.say(this.lost.alone ? "alone" : "waiting");
     this.lookAgain();
   }
   private endLost(session: VoiceIntentSession): void {
-    const wasOn = this.mutedByLoss || (this.lost?.microphoneOn === true && session.microphoneWanted);
+    // A new group is told about the microphone like every new group; only a loss needs an explanation.
+    const wasOn = this.lost?.alone ? false : this.mutedByLoss || (this.lost?.microphoneOn === true && session.microphoneWanted);
     this.forget();
     session.suppressMedia();
     if (wasOn) this.say("off");

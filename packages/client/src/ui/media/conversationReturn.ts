@@ -1,15 +1,46 @@
-import type { ConversationSnapshot } from "@gammyverse/shared";
+import type { Conversation, ConversationSnapshot } from "@gammyverse/shared";
 
 /** The same people who stand together again within this time go on as they were. */
 export const SAME_PEOPLE_RETURN_MS = 60_000;
 /** Somebody who has just come back into the office is given a place in the conversation within this time. */
 export const PLACE_AGAIN_LIMIT_MS = 3_000;
 
+/** Somebody whose last neighbour in the open has gone keeps the wish to talk for this long. */
+export const LEFT_ALONE_RETURN_MS = 30_000;
+
 /** same: exactly the conversation that was lost. waiting: only people of it are here, the others are still on their way. */
 export type ReturnVerdict = "same" | "waiting" | "different";
 
+/** Something that has interrupted a conversation, and what the server says afterwards. */
+export interface Interruption {
+  readonly microphoneOn: boolean;
+  /** The line stood all the time; the others have gone. */
+  readonly alone: boolean;
+  isOver(nowMs: number): boolean;
+  judge(snapshot: ConversationSnapshot, inOffice: ReadonlySet<string>, held: boolean, nowMs: number): ReturnVerdict;
+}
+
+/** The last neighbour in the open is gone: a page loaded again, a short network problem, a few steps aside. */
+export class LeftAlone implements Interruption {
+  readonly alone = true;
+  readonly microphoneOn = true;
+  private readonly people: ReadonlySet<string>;
+  constructor(conversation: Conversation, private readonly sinceMs: number) { this.people = new Set(conversation.members.map(member => member.username)); }
+  static after(before: ConversationSnapshot | null, now: ConversationSnapshot, nowMs: number): LeftAlone | null {
+    return before?.conversation?.kind === "proximity" && !now.conversation ? new LeftAlone(before.conversation, nowMs) : null;
+  }
+  isOver(nowMs: number): boolean { return nowMs - this.sinceMs > LEFT_ALONE_RETURN_MS; }
+  /** Fewer people than before are fine, one new person is not. */
+  judge({ conversation }: ConversationSnapshot, _inOffice: ReadonlySet<string>, _held: boolean, nowMs: number): ReturnVerdict {
+    if (this.isOver(nowMs)) return "different";
+    if (!conversation) return "waiting";
+    return conversation.kind === "proximity" && conversation.members.every(member => this.people.has(member.username)) ? "same" : "different";
+  }
+}
+
 /** A conversation whose office line was lost. It decides whether what the server says afterwards is still the same one. */
-export class LostConversation {
+export class LostConversation implements Interruption {
+  readonly alone = false;
   private readonly people: ReadonlySet<string>;
   private readonly kind;
   private readonly id;

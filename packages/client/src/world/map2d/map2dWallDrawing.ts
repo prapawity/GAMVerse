@@ -3,6 +3,7 @@ import {
   type DoorLeaf, type RoomLayout, type RoomLayoutWall, type WallFace, type WallPaint, type WallPiece,
 } from "@gammyverse/shared";
 import { MAP2D_VERTICAL_LIFT_RATIO, onLevelOf, worldToScreen, type Map2dProjection } from "./map2dProjection";
+import type { StandingThing } from "./map2dHills";
 import { wallVisualBounds, type WallVisualBounds } from "./map2dWallVisibility";
 
 /** The near wall of a closed room is drawn low, so that one can look into the room from the south. */
@@ -119,6 +120,8 @@ export type Map2dWallDrawItem = {
   /** Where it stands among people and things. A door leaf moves as it opens. */
   depth(doorProgress?: DoorProgress): number;
   visualBounds: WallVisualBounds;
+  /** The ground it stands on, for the hills that hide it. */
+  stands: StandingThing;
   /** Ground of a wall that runs away from us, for the rule about people standing beside deep things. */
   bounds?: Footprint;
   draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, actors?: readonly Map2dActorPoint[], doorProgress?: DoorProgress): void;
@@ -129,7 +132,7 @@ function pieceItem(piece: WallPiece): Map2dWallDrawItem {
   const seeThrough = !horizontal || piece.post || WALL_LOOKS[piece.front.finish].glass;
   return {
     // A wall lies in front of everything north of its near edge.
-    depth: () => near, visualBounds: wallVisualBounds(piece.x, piece.z, width, depth, piece.height),
+    depth: () => near, stands: { x: piece.x, z: piece.z, halfWidthM: width / 2, halfDepthM: depth / 2, levelReachM: WALL_REACH_M }, visualBounds: wallVisualBounds(piece.x, piece.z, width, depth, piece.height),
     ...(horizontal ? {} : { bounds: { left: piece.x - width / 2, right: piece.x + width / 2, far: piece.z - depth / 2, near } }),
     draw(ctx, p, actors = []) {
       const faded = !seeThrough && actors.some((actor) => actor.local && hides(piece, actor));
@@ -142,6 +145,7 @@ function pieceItem(piece: WallPiece): Map2dWallDrawItem {
 function leafItem(leaf: DoorLeaf): Map2dWallDrawItem {
   const progressOf = (doorProgress?: DoorProgress) => doorProgress?.get(leaf.doorId) ?? 0;
   return {
+    stands: { x: leaf.hingeX, z: leaf.hingeZ, halfWidthM: leaf.width, halfDepthM: 0, levelReachM: WALL_REACH_M },
     depth: (doorProgress) => leaf.hingeZ + Math.max(0, doorLeafReach(leaf, progressOf(doorProgress)).dz), visualBounds: wallVisualBounds(leaf.hingeX, leaf.hingeZ, leaf.width * 2, leaf.width * 2, leaf.height),
     draw: (ctx, p, _actors, doorProgress) => drawLeaf(ctx, onLevelOf(p, { x: leaf.hingeX, z: leaf.hingeZ }, WALL_REACH_M), leaf, progressOf(doorProgress)),
   };

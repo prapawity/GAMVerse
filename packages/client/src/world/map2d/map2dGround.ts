@@ -1,7 +1,7 @@
 import { ART_VOXELS_PER_M, GROUND_TILE_M, GROUND_TILE_PX, groundOverviewSize, type GroundPlan } from "@gammyverse/shared";
 import type { GroundPicture, GroundSource } from "../surfaces/groundJobs";
 import { GroundPictures } from "../surfaces/groundPictures";
-import { screenToWorld, worldToScreen, type Map2dProjection } from "./map2dProjection";
+import { screenToWorld, type Map2dProjection } from "./map2dProjection";
 
 /** Sharp pictures are used from this zoom on; below it the small picture of the whole map is sharp enough. */
 const SHARP_FROM_PX_PER_M = 14;
@@ -94,23 +94,6 @@ export class Map2dGround {
     const { west, north } = tileGrid(plan), left = (index: number) => Math.round(p.widthPx / 2 + (index * GROUND_TILE_M - west - p.center.x) * p.pxPerM), top = (index: number) => Math.round(p.heightPx / 2 + (index * GROUND_TILE_M - north - p.center.z) * p.pxPerM);
     const x = left(column), y = top(row);
     ctx.drawImage(tile.canvas, x, y, left(column + 1) - x, top(row + 1) - y);
-  }
-
-  /** Draws a part of the pictures again, over whatever stands behind a hill. Metres as drawn, without heights. */
-  drawPart(ctx: CanvasRenderingContext2D, p: Map2dProjection, area: { left: number; right: number; far: number; near: number }): void {
-    const plan = this.plan;
-    if (!plan || p.pxPerM < SHARP_FROM_PX_PER_M) return;
-    const flat = { ...p, heightAt: undefined }, start = worldToScreen(flat, { x: area.left, z: area.far }), end = worldToScreen(flat, { x: area.right, z: area.near }), { column, row } = tileGrid(plan);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(start.x, start.y, end.x - start.x, end.y - start.y);
-    ctx.clip();
-    ctx.imageSmoothingEnabled = p.pxPerM < ART_VOXELS_PER_M;
-    for (let tz = row(area.far); tz <= row(area.near); tz += 1) for (let tx = column(area.left); tx <= column(area.right); tx += 1) {
-      const tile = this.tiles.get(`${tx}:${tz}`);
-      if (tile) this.blit(ctx, p, plan, tile, tx, tz);
-    }
-    ctx.restore();
   }
 
   dispose(): void { this.pictures.dispose(); this.tiles.clear(); this.ordered.clear(); this.overview = null; this.source = null; this.plan = null; }

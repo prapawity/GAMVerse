@@ -12,8 +12,7 @@ const PLATFORM_DEPTH = -1e9;
 const GROUND_SHADOW_DEPTH = -2e9;
 /** Lamp and window light falls over the shadows. */
 const GROUND_LIGHT_DEPTH = -1.5e9;
-import { hillCovers, type StandingThing } from "./map2dHillCover";
-import type { Map2dGround } from "./map2dGround";
+import { behindHills } from "./map2dHills";
 import { doorRoom, roomOccupied } from "../doorOccupancy";
 import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { drawMap2dProp } from "./map2dPropDrawing";
@@ -53,11 +52,10 @@ export function drawMap2dSceneOverlay(
   nowMs = performance.now(),
   distanceFocus?: { x: number; z: number },
   zoneVisibility: Map2dZoneVisibility = { editing: false, editProps: false },
-  ground?: Pick<Map2dGround, "drawPart">,
 ): boolean {
   const currentPropIds = new Set(props.map(prop => prop.id));
   pruneMap2dPropLod(currentPropIds);
-  const items: DrawItem[] = [];
+  const items: DrawItem[] = [], behind = behindHills(ctx, projection, layout?.floors);
   const actorPoints = actors.map(({ x, z, local }) => ({ x, z, local }));
   const seated = new Map(actors.filter((actor) => actor.seatPropId).map((actor) => [actor.seatPropId!, actor]));
   const localActor = actorPoints.find(actor => actor.local);
@@ -80,11 +78,11 @@ export function drawMap2dSceneOverlay(
     doorProgress.set(door.id, progress.progress);
     doorAnimationActive ||= progress.animating;
   }
-  const deepObstacles: DeepObstacle[] = [], standing: StandingThing[] = [];
+  const deepObstacles: DeepObstacle[] = [];
   for (const wall of layout ? map2dWallDrawItems(layout) : []) {
     if (!wallVisible(wall.visualBounds, projection)) continue;
     if (wall.bounds && wall.bounds.near - wall.bounds.far > DEEP_OBSTACLE_MIN_DEPTH_M) deepObstacles.push(wall.bounds);
-    items.push({ depth: wall.depth(doorProgress), elevation: 0, order: 0, draw: actors => wall.draw(ctx, projection, actors, doorProgress) });
+    items.push({ depth: wall.depth(doorProgress), elevation: 0, order: 0, draw: behind(wall.stands)(actors => wall.draw(ctx, projection, actors, doorProgress)) });
   }
   const hasElevatedProps = props.some(prop => (prop.elevation ?? 0) > 0);
   const supportIndex = hasElevatedProps
@@ -118,7 +116,7 @@ export function drawMap2dSceneOverlay(
     // Rugs and floor tiles lie under everything standing on them, whatever their centre.
     const flat = !isCivicForestThicket(prop) && isFlatGroundProp(definition, prop.elevation);
     const platform = isWalkOnPlatform(definition);
-    const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM;
+    const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM, hidden = behind({ x: prop.x, z: prop.z, halfWidthM, halfDepthM });
     if (!flat && !platform && !prop.elevation && halfDepthM * 2 > DEEP_OBSTACLE_MIN_DEPTH_M)
       deepObstacles.push({ left: prop.x - halfWidthM, right: prop.x + halfWidthM, far: prop.z - halfDepthM, near: prop.z + halfDepthM });
     // Standing props sort by their near (south) edge, as Gather y-sorts by an object's base, so a person
@@ -130,24 +128,20 @@ export function drawMap2dSceneOverlay(
       const anchor = { z: sitter.z - prop.z, y: (sitter.elevation ?? 0) - (prop.elevation ?? 0) };
       const place = worldToScreen(projection, prop, prop.elevation ?? 0);
       items.push({ depth: sitter.z, elevation: (sitter.elevation ?? 0) + 1e-3, order: 3,
-        draw: () => drawSeatFront(ctx, prop.asset, anchor, { rotationRad: prop.rotation, x: place.x, y: place.y, pxPerM: projection.pxPerM }) });
+        draw: hidden(() => drawSeatFront(ctx, prop.asset, anchor, { rotationRad: prop.rotation, x: place.x, y: place.y, pxPerM: projection.pxPerM })) });
     }
-    if (!flat && !platform && !prop.elevation) standing.push({ x: prop.x, z: prop.z, halfWidthM, halfDepthM });
     // Shadows and light pools of standing props lie on the ground layer, under every person (G3).
-    if (!flat && !(prop.elevation ?? 0)) items.push({ depth: GROUND_SHADOW_DEPTH, elevation: 0, order: 0, draw: () => drawMap2dPropGround(ctx, projection, prop) });
-    if (throwsLight(prop)) items.push({ depth: GROUND_LIGHT_DEPTH, elevation: 0, order: 0, draw: () => drawPropLight(ctx, projection, prop) });
+    if (!flat && !(prop.elevation ?? 0)) items.push({ depth: GROUND_SHADOW_DEPTH, elevation: 0, order: 0, draw: hidden(() => drawMap2dPropGround(ctx, projection, prop)) });
+    if (throwsLight(prop)) items.push({ depth: GROUND_LIGHT_DEPTH, elevation: 0, order: 0, draw: hidden(() => drawPropLight(ctx, projection, prop)) });
     items.push({ depth: flat ? Number.NEGATIVE_INFINITY : platform ? PLATFORM_DEPTH : sitter ? sitter.z - 1e-3 : nearEdgeZ, elevation: prop.elevation ?? 0, order: 1,
-      draw: () => drawMap2dProp(ctx, projection, prop) });
+      draw: hidden(() => drawMap2dProp(ctx, projection, prop)) });
   }
   for (const actor of actors) {
     const dx = actor.x - projection.center.x;
     const dz = actor.z - projection.center.z;
     if (dx * dx + dz * dz > MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M * MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M) continue;
-    items.push({ depth: actor.seatPropId ? actor.z : actorSortDepth(actor, deepObstacles), elevation: actor.elevation ?? 0, order: 2, draw: () => actor.draw(ctx, projection) });
-  }
-  if (ground && projection.heightAt && layout?.floors) {
-    const people = actors.map(({ x, z }): StandingThing => ({ x, z, halfWidthM: PERSON_HALF_WIDTH_M, halfDepthM: 0 }));
-    for (const cover of hillCovers(layout.floors, projection.heightAt, [...people, ...standing])) items.push({ depth: cover.depth, elevation: 0, order: 4, draw: () => ground.drawPart(ctx, projection, cover) });
+    items.push({ depth: actor.seatPropId ? actor.z : actorSortDepth(actor, deepObstacles), elevation: actor.elevation ?? 0, order: 2,
+      draw: behind({ x: actor.x, z: actor.z, halfWidthM: PERSON_HALF_WIDTH_M, halfDepthM: 0 })(() => actor.draw(ctx, projection)) });
   }
   items.sort((a, b) => a.depth - b.depth || a.elevation - b.elevation || a.order - b.order);
   for (const item of items) item.draw(actorPoints);

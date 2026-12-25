@@ -22,6 +22,9 @@ export type Map2dProjection = {
 /** How far a metre of height moves up the screen, compared with a metre of ground. The sprites are painted with it. */
 export const MAP2D_VERTICAL_LIFT_RATIO = ART_LIFT;
 
+/** The nearest whole pixel of the screen, which is smaller than a CSS pixel on most screens. */
+export const onScreenPixel = ({ dpr }: Pick<Map2dProjection, "dpr">, valuePx: number): number => Math.round(valuePx * dpr) / dpr;
+
 const CAMPUS_OVERVIEW_MIN_FIT_SCALE = 0.6;
 export function worldToScreen(
   projection: Map2dProjection,

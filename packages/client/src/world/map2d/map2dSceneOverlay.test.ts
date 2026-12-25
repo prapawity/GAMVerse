@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import type { RoomLayout } from "@gammyverse/shared";
+import { groundHeight, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import type { Map2dSceneActor } from "./map2dDynamicLayer";
 import type { Map2dProjection } from "./map2dProjection";
 import { drawMap2dSceneOverlay } from "./map2dSceneOverlay";
@@ -27,4 +27,19 @@ test("somebody who walks through an open side door is in front of the leaf, and 
   for (let nowMs = 100; nowMs < 2000; nowMs += 100) inFront(nowMs);
   assert.equal(inFront(2000), true);
   assert.ok(calls.includes("lineTo"), "the open leaf is still drawn");
+});
+
+test("behind a hill everything is cut off at its edge, and what lies on the hill is not touched", () => {
+  const prop = (id: string, asset: string, z: number): RoomLayoutProp => ({ id, asset, x: 0, z, width: 1, depth: 0.5, rotation: 0, collision: false });
+  const layout: RoomLayout = {
+    version: 1, dimensions: { width: 20, depth: 20 }, ground: { look: "grass" }, floors: [{ id: "hill", x: 0, z: 0, width: 8, depth: 6, look: "grass", rise: 1 }], zones: [], walls: [], doors: [],
+    props: [prop("behind", "vx-tree-round-green", -3.6), prop("rug", "vx-rug-border-navy", -2.4), prop("on", "vx-tree-round-green", 1)],
+  };
+  for (const pxPerM of [8, 48]) {
+    const { ctx, calls } = recorder(), person = (name: string, z: number): Map2dSceneActor => ({ x: 0, z, local: false, draw: () => { calls.push(name); } });
+    drawMap2dSceneOverlay(ctx, { ...view, pxPerM, heightAt: groundHeight(layout) }, layout.props, layout, [person("behind", -3.2), person("on", 0)], 0);
+    const drawn = calls.filter((call) => ["save", "clip", "restore", "drawImage", "behind", "on"].includes(call)).join(" ");
+    // The rug, the shadows of both trees, then what stands there from north to south.
+    assert.equal(drawn, "drawImage save clip drawImage restore drawImage save clip drawImage restore save clip behind restore on drawImage", `at ${pxPerM} px/m`);
+  }
 });

@@ -47,10 +47,21 @@ const TOP_FENCES: readonly (readonly string[])[] = [["gv-fence-rail-straight-hon
 const FOOT_GROUPS: readonly (readonly string[])[] = [["gv-flowers-meadow", "gv-bush-round-green"], ["gv-rocks-big", "gv-rocks-small"], ["gv-flowers-roses-pink", "gv-flowers-roses-pink", "gv-bush-flowers-white"], ["gv-bush-berries-red", "gv-flowers-daisies-yellow"], ["gv-flowers-lavender", "gv-flowers-lavender", "gv-bush-hydrangea-violet"], ["gv-bush-round-spring", "gv-rocks-small"]];
 const TOP_BACK_M = 0.55, FOOT_M = 0.85, FOOT_GAP_M = { least: 3, most: 8 } as const;
 
+const JUMP_M = 0.6;
+const CORNER_GROUPS: readonly (readonly (readonly [asset: string, dx: number, dz: number])[])[] = [
+  [["gv-rocks-big", 0, 0.85], ["gv-bush-round-deep", 1.6, 0.8], ["gv-flowers-daisies-white", -1.4, 0.95]], [["gv-bush-wide-green", 0, 0.8], ["gv-rocks-small", 1.6, 0.85], ["gv-flowers-lavender", -1.5, 0.9]], [["gv-rocks-big", 0, 0.85], ["gv-flowers-meadow", 1.5, 0.95], ["gv-bush-berries-red", -1.6, 0.8]],
+];
 /** A railing on top of the straight parts of every terrace edge, and flowers, bushes and stones in groups along its foot. */
 export function dressLedges(ground: FreeGround, plan: VillagePlan, pick: SeededPick): void {
   let next = pick.number() * TOP_FENCES.length | 0;
   for (const { x, z, width, walled } of plan.ledges) if (walled) { lineUp(ground, TOP_FENCES[next % TOP_FENCES.length]!, 0.02, x - width / 2 + 0.3, x + width / 2 - 0.2, z - TOP_BACK_M); next += 1; }
+  // Where the edge steps aside or a wall ends, a rock and a bush cover the corner.
+  plan.ledges.forEach((ledge, i) => {
+    const next = plan.ledges[i + 1];
+    if (!next || next.rise !== ledge.rise || Math.abs(next.x - next.width / 2 - ledge.x - ledge.width / 2) > 0.1 || (Math.abs(next.z - ledge.z) < JUMP_M && next.walled === ledge.walled)) return;
+    const x = ledge.x + ledge.width / 2, z = Math.max(ledge.z, next.z);
+    CORNER_GROUPS[i % CORNER_GROUPS.length]!.forEach(([asset, dx, dz]) => ground.put(asset, x + dx, z + dz, 0, { hides: 1 }));
+  });
   const edgeAt = (rise: number, x: number) => plan.ledges.find((ledge) => ledge.rise === rise && Math.abs(ledge.x - x) <= ledge.width / 2)?.z;
   for (const rise of new Set(plan.ledges.map((ledge) => ledge.rise))) for (let x = -ground.width / 2 + 1; x < ground.width / 2 - 1; x += pick.between(FOOT_GAP_M.least, FOOT_GAP_M.most)) for (const asset of pick.from(FOOT_GROUPS)) {
     const z = edgeAt(rise, x);

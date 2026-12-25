@@ -9,8 +9,17 @@ const SETBACKS_M = [0, 0.7, 1.4, 2.3] as const, DIFFERENT_M = 0.7;
 /** The main street steps aside by this much where it leaves the square. */
 const SWINGS_M = [-1.4, -0.8, 0.6, 1.2] as const;
 /** A lane bends by at most this much between two houses. In front of a house it lies level, but for the last bit at the corners. */
-const BEND_MOST_M = 1.8, CORNER_M = 0.8, AXIS_LEVEL_M = 3.4;
+const BEND_MOST_M = 2.7, CORNER_M = 0.8, AXIS_LEVEL_M = 3.4;
 const LANE_GREEN_M = 0.3, UNEVEN_M = 0.5;
+/** The outer lanes leave the parallel: toward one end the highest one climbs, and the lowest one goes down, by this much in all. */
+const CLIMB_M = { least: 4, most: 5.5 } as const;
+/** How far a row steps out at a place: nothing on one side of the avenue, more and more on the other. */
+export type Climb = (x: number) => number;
+export const LEVEL: Climb = () => 0;
+export function climbOf({ axisX, west, east, places }: VillageRow, pick: SeededPick): Climb {
+  const side = pick.chance(0.5) ? 1 : -1, first = places.filter((place) => (place.x - axisX) * side > 0).sort((a, b) => (a.x - b.x) * side)[0], from = first?.x ?? axisX, to = side > 0 ? east : west, most = pick.between(CLIMB_M.least, CLIMB_M.most);
+  return (x) => most * Math.max(0, Math.min(1, (x - from) / (to - from || side)));
+}
 /** Half of a gap between two houses, where a lane bends. */
 const HALF_GAP_M = 2.8;
 
@@ -26,7 +35,7 @@ function setbacksFor(places: readonly RowPlace[], pick: SeededPick): number[] {
 function strip(row: VillageRow, level: number, laneZ: readonly number[], axisZ: number, setbacks: readonly number[], half: number): RowStrip {
   const places = row.places.map((place, i): PlacedLot => {
     const z = neat(laneZ[i]!), south = z - half - setbacks[i]! - (isOpen(place) ? 0 : VILLAGE_FRONT_M);
-    return { ...place, laneZ: z, south, north: south - place.depth };
+    return { ...place, laneZ: z, south, north: south - place.depth - (place.bay ?? 0) };
   });
   const levels = places.map((place) => ({ west: westOf(place) + CORNER_M, east: eastOf(place) - CORNER_M, z: place.laneZ }));
   return { ...row, level, places, lane: lineThrough([...levels, { west: row.axisX - AXIS_LEVEL_M, east: row.axisX + AXIS_LEVEL_M, z: neat(axisZ) }]) };
@@ -55,14 +64,14 @@ function bent(row: VillageRow, value: (west: number, east: number) => number, si
   return { laneZ, axisZ };
 }
 /** A row on the hill, north of `before`. Its lane follows the backs of the houses south of it. */
-export function rowNorthOf(before: RowStrip, row: VillageRow, level: number, keep: number, levelFor: number, pick: SeededPick): RowStrip {
-  const { laneZ, axisZ } = bent(row, (west, east) => behindRow(before, west, east) - keep - LANE_GREEN_M - LANE_M / 2 - pick.between(0, UNEVEN_M), -1, levelFor);
+export function rowNorthOf(before: RowStrip, row: VillageRow, level: number, keep: number, levelFor: number, pick: SeededPick, climb = LEVEL): RowStrip {
+  const { laneZ, axisZ } = bent(row, (west, east) => behindRow(before, west, east) - climb((west + east) / 2) - keep - LANE_GREEN_M - LANE_M / 2 - pick.between(0, UNEVEN_M), -1, levelFor);
   return strip(row, level, laneZ, axisZ, setbacksFor(row.places, pick), LANE_M / 2);
 }
 /** A row south of a way. The backs of its houses follow that way, and its own lane follows their fronts. */
-export function rowSouthOf(way: SoftLine, wayM: number, row: VillageRow, level: number, levelFor: number, pick: SeededPick): RowStrip {
+export function rowSouthOf(way: SoftLine, wayM: number, row: VillageRow, level: number, levelFor: number, pick: SeededPick, climb = LEVEL): RowStrip {
   const setbacks = setbacksFor(row.places, pick), depthAt = (x: number) => { const i = row.places.findIndex((place) => westOf(place) <= x && eastOf(place) >= x), place = row.places[i]; return place ? place.depth + setbacks[i]! + (isOpen(place) ? 0 : VILLAGE_FRONT_M) : 0; };
-  const { laneZ, axisZ } = bent(row, (west, east) => lineBetween(way, west - 1, east + 1).south + wayM / 2 + LANE_GREEN_M + VILLAGE_BEHIND_M + depthAt((west + east) / 2) + LANE_M / 2, 1, levelFor);
+  const { laneZ, axisZ } = bent(row, (west, east) => lineBetween(way, west - 1, east + 1).south + wayM / 2 + LANE_GREEN_M + VILLAGE_BEHIND_M + depthAt((west + east) / 2) + climb((west + east) / 2) + LANE_M / 2, 1, levelFor);
   return strip(row, level, laneZ, axisZ, setbacks, LANE_M / 2);
 }
 /** The part of the way in front of a row on which people walk: to the middle of the garden, glade or bench at each end. */

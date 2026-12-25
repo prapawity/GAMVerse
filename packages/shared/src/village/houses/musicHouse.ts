@@ -1,7 +1,7 @@
 import type { HouseDesign } from "../designTypes.js";
 import { aisleScene, people, type AisleScene } from "./aisleScenes.js";
 import { alongGarden, beds, besideWay, drawYard, type YardThings } from "./gardens.js";
-import { cornerThings, eastWall } from "./houseParts.js";
+import { coffeeCounter, cornerThings, eastWall } from "./houseParts.js";
 import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
@@ -69,7 +69,7 @@ export const MUSIC_HOUSE: HouseDesign = {
     teamTable(pen, corner, count, { wood: "honey", chairs: [look ? "gv-chair-visitor-cream" : "gv-chair-visitor-mustard"], carpet: ["plush", carpet], z: 4.8, things: [["gv-sheet-score", 0, 0], ["gv-laptop-open-silver", 1.0, 0.25], ["gv-headphones-stand-coral", -1.0, -0.3], ["gv-drink-coffee-rose", -1.0, 0.3]] });
     eastWall(pen, corner, [["gv-poster-vinyl-coral", 2.9], ["gv-wall-guitar-cherry", 4.6]]);
     if (!deep) return;
-    dress(pen, pen.put("gv-kitchen-counter-wide-white", 4.1, 7.2), ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
+    coffeeCounter(pen, corner, "gv-kitchen-counter-wide-white", 4.1, 7.2, ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
     cornerThings(pen, corner, [["gv-sofa-loveseat-mustard", 0.95, 7.0], ["gv-snake-plant-white", 4.85, 8.4]]);
   },
   front(pen, front) {

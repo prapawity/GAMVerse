@@ -7,8 +7,8 @@ import { EDGE_GREEN_M, FOOT_GREEN_M, GREEN_M, LEVELS_M, WALK_M, type VillageDraf
 import { planMounds, planTerraces } from "./villageLand.js";
 import { between, LANE_M, onGrid, SHARED_HOUSE_DEPTH_M, teamHouseSize, type VillageNeeds } from "./villageMeasures.js";
 import { bridgesOf, planRiver, springOf } from "./villageRiver.js";
-import { growRows, type RowItem } from "./villageRows.js";
-import { behindRow, HILL_EDGE_M, rowNorthOf, rowSouthOf, streetRow } from "./villageStrips.js";
+import { growRows, type RowItem, type VillageRow } from "./villageRows.js";
+import { behindRow, climbOf, HILL_EDGE_M, LEVEL, rowNorthOf, rowSouthOf, streetRow } from "./villageStrips.js";
 import { planWays } from "./villageWays.js";
 export * from "./villageMeasures.js";
 export { LEVELS_M, type VillagePlan } from "./villageFrame.js";
@@ -19,9 +19,11 @@ const ARRIVAL_M = 4.1, SQUARE_MIDDLE_M = 0.2;
 const WOOD_M = { small: 3, big: 7 } as const, HILLTOP_M = 9, FAR_BANK_M = 9.5, GATE_M = 5;
 /** Without houses on the hill the look-out lies this far behind its edge. */
 const LOOKOUT_BACK_M = 3.75;
-/** One garden for this many teams, and one small green with an old tree for so many. */
-const FIRST_SHARED = 2, FIRST_PEOPLE = 100, OPEN_PER_TEAM = 2, GREEN_AFTER = 2, GREENS_FROM_TEAMS = 5, SMALL_COMPANY = 12, BIG_COMPANY = 60;
+/** The first green lies among the first houses; the next ones wait until EARLY_PEOPLE and FIRST_PEOPLE have their desks near the square. One garden for this many teams, and one small green or court between two houses for so many: there the row opens and the wood comes down to the lane. */
+const FIRST_SHARED = 2, FIRST_PEOPLE = 100, OPEN_PER_TEAM = 2, GREEN_AFTER = 2, GREENS_FROM_TEAMS = 5, EARLY_PEOPLE = 40, SMALL_COMPANY = 12, BIG_COMPANY = 60;
 const MIN_SIZE_M = 40, EDGE_SWING_M = [0, 0.5, 1, 1.5] as const, SPRING_LEVEL_M = 4;
+/** In a large village also every third row leaves the parallel. */
+const CLIMB_EVERY = 3;
 /** A river longer than this to one side gets more bridges, at the gaps between the gardens. */
 const SIDE_BRIDGE_M = { from: 42, apart: 42 } as const, BESIDE_BRIDGE_M = 1.6;
 
@@ -47,7 +49,7 @@ function itemsOf({ teamCount, peoplePerTeam, sharedWidths }: VillageNeeds, { tea
   const { width, depth } = teamHouseSize(peoplePerTeam), shared = sharedWidths.map((wide, index): RowItem => ({ kind: "shared", index, width: wide, depth: SHARED_HOUSE_DEPTH_M })), items = shared.slice(0, FIRST_SHARED), open: RowItem[] = [], later = shared.slice(FIRST_SHARED);
   for (let index = 0; index < teamCount; index += 1) {
     items.push({ kind: "team", index, width, depth });
-    if (index % teamsPerGreen === GREEN_AFTER && teamCount >= GREENS_FROM_TEAMS) open.push({ kind: "green", index, ...GREEN_M });
+    if (index % teamsPerGreen === GREEN_AFTER && teamCount >= GREENS_FROM_TEAMS) (index * peoplePerTeam < EARLY_PEOPLE ? items : open).push({ kind: "green", index, ...GREEN_M });
     if (later.length) open.push(later.shift()!);
     if ((index + 1) % teamsPerPark === 0) open.push({ kind: "park", index, width: pick.between(PARK_M.least, PARK_M.most), depth });
     if ((index + 1) * peoplePerTeam >= FIRST_PEOPLE) items.push(...open.splice(0, OPEN_PER_TEAM));
@@ -64,16 +66,19 @@ function frameOf(needs: VillageNeeds, pick: SeededPick): { frame: VillageFrame; 
   const wood = small ? WOOD_M.small : WOOD_M.big, reachWest = Math.min(westEnd, streetGrown.west - (small ? 0 : GATE_M), ...grown.map((row) => row.west)), reachEast = Math.max(...grown.map((row) => row.east), springX + 4);
   const even = (value: number) => Math.max(MIN_SIZE_M, Math.ceil(value / 2) * 2), width = even(reachEast - reachWest + 2 * wood), west = onGrid((reachWest + reachEast - width) / 2), east = west + width;
   const endGardens = rowEndGardens(beside.gardens.length + grown.flatMap((row) => row.places).filter(({ kind }) => kind === "park").length), rows = grown.map((row) => withEnds(row, west, east, endGardens, detail.gladeFromM));
+  let team = 0;
+  for (const place of rows.flatMap((row) => row.places)) if (place.kind === "team") { place.bay = needs.bays?.(team) ?? 0; team += 1; }
 
   const street = streetRow(rows.find(({ row }) => row === 0)!, LEVELS_M.middle, flank + 2, pick), hillRows: VillageFrame["hillRows"] = [], riverRows: VillageFrame["riverRows"] = [];
-  for (const row of rows.filter((item) => item.row < 0).reverse()) hillRows.push(rowNorthOf(hillRows.at(-1) ?? street, row, LEVELS_M.hill, hillRows.length ? 0 : HILL_EDGE_M, detail.levelFor, pick));
+  const upper = rows.filter((item) => item.row < 0).reverse(), lower = rows.filter((item) => item.row > 0), climb = (row: VillageRow, last: VillageRow | undefined) => row === last || row.row % CLIMB_EVERY === 0 ? climbOf(row, pick) : LEVEL;
+  for (const row of upper) hillRows.push(rowNorthOf(hillRows.at(-1) ?? street, row, LEVELS_M.hill, hillRows.length ? 0 : HILL_EDGE_M, detail.levelFor, pick, climb(row, upper.at(-1))));
   const hillEdge = hillEdgeOf(street, hillRows[0], west, east);
   const squareTop = SQUARE_BESIDE_STREET_M, squareBottom = squareTop + SQUARE_DEPTH_M;
   const gardens = beside.gardens.map(({ from, to }) => { const top = lineBetween(street.lane, from, to).south + SQUARE_BESIDE_STREET_M; return between(from, to, top, top + SQUARE_DEPTH_M); });
   const edges: Level[] = [{ west: -flank, east: flank, z: squareBottom + EDGE_GREEN_M }, ...gardens.map(({ x, z, width: wide, depth }) => ({ west: x - wide / 2 + 1, east: x + wide / 2 - 1, z: z + depth / 2 + EDGE_GREEN_M + pick.from(EDGE_SWING_M) })), { west: springX - SPRING_LEVEL_M, east: springX + SPRING_LEVEL_M, z: squareBottom + EDGE_GREEN_M + pick.from(EDGE_SWING_M) }];
   const riverEdge = lineThrough(edges), { walk, ...river } = planRiver(riverEdge, { west, springX, flank }, gardens.flatMap((garden) => besideGarden(garden)), pick);
   let way: SoftLine = walk, wayM = WALK_M;
-  for (const row of rows.filter((item) => item.row > 0)) { const placed = rowSouthOf(way, wayM, row, LEVELS_M.river, detail.levelFor, pick); riverRows.push(placed); way = placed.lane; wayM = LANE_M; }
+  for (const row of lower) { const placed = rowSouthOf(way, wayM, row, LEVELS_M.river, detail.levelFor, pick, climb(row, lower.at(-1))); riverRows.push(placed); way = placed.lane; wayM = LANE_M; }
 
   const lastNorth = hillRows.at(-1) ?? street, hilltop = hillRows.length ? behindRow(lastNorth, lastNorth.axisX - VIEW_M.width / 2, lastNorth.axisX + VIEW_M.width / 2) : lineAt(hillEdge, 0) - LOOKOUT_BACK_M, north = Math.min(...lastNorth.places.map((place) => place.north), hilltop) - (small ? HILLTOP_M - 1 : HILLTOP_M);
   const south = lineBetween(way, west, east).south, southEnd = riverRows.length ? south + LANE_M / 2 : south + FAR_BANK_M, depth = even(southEnd - north + 2 * wood - 6), top = onGrid((north + southEnd - depth) / 2);

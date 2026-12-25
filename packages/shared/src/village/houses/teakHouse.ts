@@ -1,7 +1,7 @@
 import type { HouseDesign } from "../designTypes.js";
 import { aisleScene, people, type AisleScene } from "./aisleScenes.js";
 import { alongGarden, besideWay, drawYard, type YardThings } from "./gardens.js";
-import { cornerThings, eastWall } from "./houseParts.js";
+import { coffeeCounter, cornerThings, eastWall } from "./houseParts.js";
 import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Loose, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
@@ -73,7 +73,7 @@ export const TEAK_HOUSE: HouseDesign = {
     teamTable(pen, corner, count, { wood, chairs: [chair("mustard"), chair("coral"), chair("mustard")], carpet: ["plush", carpet], z: 4.1, things: [["gv-tea-set-teal", 0, 0], ["gv-laptop-open-silver", 1.0, 0.25], ["gv-book-open-coral", -1.0, 0.2], ["gv-orchid-white", -1.05, -0.3]] });
     eastWall(pen, corner, [["gv-tapestry-woven-rose", 2.7], ["gv-mask-lion-mustard", 4.6]]);
     if (!deep) return;
-    dress(pen, pen.put(`gv-kitchen-counter-wide-${look ? "white" : "walnut"}`, 4.1, 6.8), ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
+    coffeeCounter(pen, corner, `gv-kitchen-counter-wide-${look ? "white" : "walnut"}`, 4.1, 6.8, ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
     cornerThings(pen, corner, [["gv-lotus-jar-blue", 4.65, 8.2], ["gv-sofa-wood-coral", 1.3, 6.85], ["gv-lamp-paper-cream", 0.55, 8.3]]);
   },
   front(pen, front) {

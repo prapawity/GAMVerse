@@ -2,12 +2,14 @@ import type { Area } from "./mapPen.js";
 import type { SeededPick } from "./seededPick.js";
 import { lineAt, lineBetween, type SoftLine } from "./softLine.js";
 import { LEVELS_M, STAIRS_M, type VillageDraft, type VillageFrame, type VillageMound } from "./villageFrame.js";
-import { between, onGrid, VILLAGE_FRONT_M, type VillageSteps } from "./villageMeasures.js";
+import { BEYOND_M, between, onGrid, VILLAGE_FRONT_M, type VillageSteps } from "./villageMeasures.js";
 
-/** In the wood an edge swings back to the north by up to this much, and changes after so many metres. */
-const SWING_M = { least: 0.75, most: 4 } as const, SWING_LONG_M = { least: 5, most: 11 } as const, EASE_M = 1.5;
+/** In the wood an edge swings back to the north by up to this much, changes after so many metres, and moves by EASE_M on each metre: from strip to strip it never jumps, or it would look torn. */
+const SWING_M = { least: 0.5, most: 3 } as const, SWING_LONG_M = { least: 8, most: 15 } as const, EASE_M = 0.33;
 /** A piece of the edge gets a dry stone wall when it is long enough, but not all of them. */
 const WALL_FROM_M = 4.5, WALL_SHARE = 0.75, STAIR_KEEP_M = 0.5;
+/** The middle terrace reaches this far under the hill. */
+const UNDER_HILL_M = 1.5;
 /** Mounds in the wood, so that the ground there is not flat either. */
 const MOUND = { rise: 0.5, width: { least: 7, most: 12 }, depth: 0.62, keepM: 2, clearM: 0.8 } as const;
 
@@ -31,7 +33,7 @@ function edgeLine({ line, west, east }: Edge, map: { west: number; east: number 
 export function planTerraces(draft: VillageDraft, frame: VillageFrame): void {
   const { pick, west, east, top, hillEdge, riverEdge, strips, flank, springX, detail: { stripM: step } } = frame;
   const ends = draft.ends.map(({ x }) => x), villageWest = Math.min(...strips.map((row) => row.west), ...ends, -flank) - 3, villageEast = Math.max(...strips.map((row) => row.east), ...ends, springX + 3) + 3;
-  let above: ((x: number) => number) | null = null;
+  let above = false, lowest = top;
   for (const { line, rise } of [{ line: hillEdge, rise: LEVELS_M.hill }, { line: riverEdge, rise: LEVELS_M.middle }]) {
     const stairs = draft.steps.filter((stair) => stair.rise === rise), edge = edgeLine({ line, rise, west: villageWest, east: villageEast }, { west, east }, stairs, pick);
     // Stairs begin and end between two strips.
@@ -39,12 +41,12 @@ export function planTerraces(draft: VillageDraft, frame: VillageFrame): void {
     const pieces: { from: number; to: number; z: number }[] = [];
     cuts.slice(1).forEach((to, i) => { const from = cuts[i]!, z = edge((from + to) / 2), last = pieces.at(-1); if (last?.z === z) last.to = to; else pieces.push({ from, to, z }); });
     // The middle terrace begins under the edge of the hill, so the hill is laid on top of it.
-    draft.terraces.unshift(...pieces.map(({ from, to, z }) => {
-      const north = above ? onGrid(Math.min(above(from + 0.1), above((from + to) / 2), above(to - 0.1)) - 1.5 - (to - from) / 4) : top;
-      return { area: between(from, to, Math.max(top, north), z), rise };
-    }));
+    // Its body is one piece and only the bends of its edge are strips: the fewer pieces, the less work for the server.
+    const body = Math.min(...pieces.map(({ z }) => z)), under = above ? onGrid(lowest - UNDER_HILL_M) : top - BEYOND_M;
+    draft.terraces.unshift({ area: between(west - BEYOND_M, east + BEYOND_M, under, body), rise }, ...pieces.filter(({ z }) => z > body).map(({ from, to, z }) => ({ area: between(from <= west ? west - BEYOND_M : from, to >= east ? east + BEYOND_M : to, body, z), rise })));
+    lowest = body;
     draft.ledges.push(...pieces.map(({ from, to, z }) => ({ x: (from + to) / 2, z, width: to - from, rise, walled: to - from >= WALL_FROM_M && from > villageWest && to < villageEast && pick.chance(WALL_SHARE) })));
-    above = edge;
+    above = true;
   }
 }
 

@@ -1,4 +1,5 @@
 import type { FloorLook } from "../mapPen.js";
+import { EARTH } from "./groundWork.js";
 import { lineAt } from "../softLine.js";
 import type { RiverPlace } from "../villageFrame.js";
 import type { VillagePlan } from "../villagePlan.js";
@@ -12,8 +13,8 @@ const JETTY_M = { width: 4.6, east: 0.35, land: 0.9, water: 1.7 } as const;
 /** The boat lies beside the jetty where the water is wide enough. */
 const BOAT_M = { width: 3, depth: 1.25 } as const, BOAT_PLACES = [[4.5, 1.5], [4.8, 1.3], [-3.7, 1.6], [-4.2, 1.4], [4.6, 1.1], [-4.4, 1.1], [5.4, 1.3], [-5.2, 1.3]] as const;
 const AFLOAT = { over: TAKEN | OPEN, hides: 1 } as const, PLACE_DEPTH_M = 4.4;
-/** Stones in the grass from the stairs to the scenes. */
-const TREAD_M = 2.1, FROM_STAIRS_M = 4.2, TREAD_BACK_M = 1.5;
+/** A narrow trodden path leads from the stairs to the nearest scene on each side: where it begins, how far it stays from the water, and its round pieces. */
+const PATH_M = { width: 1.1, long: 2.6, step: 1.3, from: 2, back: 1.35, before: 1.2 } as const;
 
 type Scene = (ground: FreeGround, plan: VillagePlan, place: RiverPlace) => void;
 /** Sun chairs and a fishing rod on a jetty, a boat beside it. */
@@ -40,7 +41,7 @@ const stones: Scene = ({ map }, plan, { x, z }) => {
 };
 const SCENES: readonly Scene[] = [jetty, willow, stones];
 
-/** Scenes at the water on the north bank, with stones in the grass that lead there from the stairs. */
+/** Scenes at the water on the north bank, and paths that lead there from the stairs. */
 export function drawRiverPlaces(ground: FreeGround, plan: VillagePlan): void {
   const { places } = plan.river, middle = plan.river.bridges[0]!.area.x, order = [...places].sort((a, b) => Math.abs(a.x - middle) - Math.abs(b.x - middle));
   order.forEach((place, i) => {
@@ -48,8 +49,14 @@ export function drawRiverPlaces(ground: FreeGround, plan: VillagePlan): void {
     SCENES[i % SCENES.length]!(ground, plan, place);
     ground.markPropsFrom(from); ground.mark({ x: place.x, z: place.z - PLACE_DEPTH_M / 2 + 0.4, width: place.width, depth: PLACE_DEPTH_M }, TAKEN | SEEN);
   });
-  for (const side of [-1, 1]) {
-    const last = Math.max(0, ...places.filter(({ x }) => (x - middle) * side > 0).map(({ x, width }) => Math.abs(x - middle) - width / 2));
-    for (let at = FROM_STAIRS_M; at < last; at += TREAD_M) { const x = middle + side * at, z = lineAt(plan.river.north, x) - TREAD_BACK_M; if (ground.share({ x, z, width: 2, depth: 0.8 }, TAKEN | WATER) === 0) { ground.map.prop("gv-stepping-stones", x, z); ground.mark({ x, z, width: 2, depth: 1.2 }, OPEN); } }
-  }
+  for (const side of [-1, 1] as const) pathAlong(ground, plan, middle, side);
+}
+/** The path ends in the grass beside its scene. It is left out when it cannot reach it. */
+function pathAlong(ground: FreeGround, { river: { places, north } }: VillagePlan, middle: number, side: -1 | 1): void {
+  const near = places.filter(({ x }) => (x - middle) * side > 0).map(({ x, width }) => Math.abs(x - middle) - width / 2).sort((a, b) => a - b)[0];
+  if (near === undefined) return;
+  const count = Math.floor((near + PATH_M.before - PATH_M.from) / PATH_M.step), pieces = Array.from({ length: count + 1 }, (_, i) => { const x = middle + side * (PATH_M.from + i * PATH_M.step); return { x, z: lineAt(north, x) - PATH_M.back, width: PATH_M.long, depth: PATH_M.width }; });
+  if (pieces.slice(2, -2).some((piece) => ground.share({ ...piece, width: PATH_M.step }, TAKEN | WATER) > 0)) return;
+  pieces.forEach((piece, i) => ground.map.floor(`river-path-${side < 0 ? "w" : "e"}${i + 1}`, piece, EARTH, { shape: "round" }));
+  for (const piece of pieces) ground.mark(piece, OPEN | SEEN);
 }

@@ -8,8 +8,8 @@ export type ShellLook = Omit<RoomLook, "doors" | "walls">;
 
 /**
  * The floor plan of a team house. All of them take 1 to 16 people on the same ground; a very small team gets a simpler house.
- * - row: two rows of desks, the team's corner at one end.
- * - middle: the corner lies in the middle, desks on both sides of it.
+ * - row: two rows of desks, the team's corner at one end. Its north side is a bay that stands out behind the house.
+ * - middle: the corner lies in the middle, desks on both sides of it. It has a bay as well.
  * - step: the corner reaches 2 m farther to the south, beside it lies a deck.
  * - court: two wings around an open court in front of the corner.
  * - islands: desks stand face to face in the middle, people walk around them along the walls.
@@ -28,8 +28,8 @@ export type HouseInfo = { people: number; look: number; style: HouseLook };
  * `index` counts the places of the house from 0, `person` tells whose portrait is drawn here (it starts elsewhere in a second house of the design).
  */
 export type HousePlace = { index: number; person: number; side: "north" | "south"; island: "west" | "east" | null; passage: boolean };
-/** The team's corner, 5.2 m wide, with at least two seats. `deep` corners are 8.8 m deep or more, others 5.7 to 7.1 m. The front door is 2 m wide in the middle of the south side. On the `open` sides people walk through between z = 3.1 and 5.7. A corner with a `deck` has a second door at the south end of its west wall: 1.2 m before the last 2.7 m of that wall stay free. */
-export type HouseCorner = { deep: boolean; open: readonly ("west" | "east")[]; deck: boolean };
+/** The team's corner, 5.2 m wide, with at least two seats. `deep` corners are 8.8 m deep or more, others 5.7 to 7.1 m. The front door is 2 m wide in the middle of the south side. A bay makes it `bay` metres deeper in the north: the landmark stands there, and everything in the south moves down by as much. On the `open` sides people walk through between z = 3.1 + bay and 5.7 + bay. A corner with a `deck` has a second door at the south end of its west wall: 1.2 m before the last 2.7 m of that wall stay free. */
+export type HouseCorner = { deep: boolean; bay: number; open: readonly ("west" | "east")[]; deck: boolean };
 /**
  * Ground inside between the places. aisle: the way between two rows. strip: the way along the wall beside the islands. spare: a place that nobody needs.
  * On the sides of `walls` a wall stands, for shelves and pictures. A way of 1.2 m stays free, and 0.9 m at both ends, where a door may be.

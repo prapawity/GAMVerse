@@ -1,7 +1,7 @@
 import type { HouseDesign } from "../designTypes.js";
 import { aisleScene, people, type AisleScene } from "./aisleScenes.js";
 import { alongGarden, beds, besideWay, drawYard, type YardThings } from "./gardens.js";
-import { cornerThings, eastWall } from "./houseParts.js";
+import { coffeeCounter, cornerThings, eastWall } from "./houseParts.js";
 import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
@@ -68,7 +68,7 @@ export const OBSERVATORY: HouseDesign = {
     teamTable(pen, corner, count, { wood: "white", chairs: ["gv-chair-visitor-mustard"], carpet: ["plush", carpet], round: true, z: 4.2, things: [["gv-sheet-star-chart", 0, 0], ["gv-laptop-open-silver", -1.0, 0.25], ["gv-globe", 1.05, -0.2], ["gv-drink-coffee-navy", -1.0, -0.35]] });
     eastWall(pen, corner, [["gv-poster-planet-navy", 2.8], ["gv-tapestry-moon", 4.6]]);
     if (!deep) return;
-    dress(pen, pen.put("gv-kitchen-counter-wide-navy", 4.1, 6.8), ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
+    coffeeCounter(pen, corner, "gv-kitchen-counter-wide-navy", 4.1, 6.8, ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
     cornerThings(pen, corner, [["gv-wing-chair-mustard", 4.55, 8.1, 3], ["gv-kanban-wheels", 1.1, 7.3], ["gv-snake-plant-white", 0.45, 8.4]]);
   },
   front(pen, front) {

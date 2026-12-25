@@ -40,8 +40,8 @@ export const rowEndGardens = (gardens: number) => ({ left: Math.max(0, Math.min(
 
 /** Houses, gardens between them, and the small open places of the rows. */
 export function placeRows(draft: VillageDraft, strips: readonly RowStrip[]): void {
-  for (const row of strips) for (const { kind, index, x, width, depth, north, laneZ } of row.places) {
-    const lot = { index, row: row.row, level: row.level, laneZ, area: { x, z: north + depth / 2, width, depth } };
+  for (const row of strips) for (const { kind, index, x, width, depth, south, laneZ } of row.places) {
+    const lot = { index, row: row.row, level: row.level, laneZ, area: { x, z: south - depth / 2, width, depth } };
     if (kind === "team" || kind === "shared" || kind === "park") draft.lots.push({ ...lot, kind });
     else if (kind !== "end") draft.clearings.push({ kind, laneZ, area: { x, z: laneZ - LANE_M / 2 - (kind === "green" ? GREEN_M : GLADE_M).depth / 2 - 0.2, width, depth: (kind === "green" ? GREEN_M : GLADE_M).depth } });
   }

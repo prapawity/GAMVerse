@@ -16,7 +16,8 @@ const view: Scene = (pen) => {
   pen.rug(["slabs", "#c9bca6"], x, z, LOOKOUT_M.width, LOOKOUT_M.depth, { shape: "round", rise: top }); pen.rug(["cobbles", "#b56a4a"], x, z - 0.1, LOOKOUT_M.width - 2.4, LOOKOUT_M.depth - 1.6, { shape: "round" });
   pen.rug(["slabs", "#c9bca6"], x, edge, LOOKOUT_M.stair, 1.5, { rise: top, from: LEVELS_M.hill, steps: "north" });
   for (const side of [-1, 1]) { pen.put("gv-fence-rail-straight-honey", x + side * 2.35, edge - 0.62); pen.put("gv-lantern-post", x + side * 1.8, edge + 0.9); pen.put("gv-flowers-roses-red", x + side * 3.4, edge + 0.7); pen.put("gv-bush-flowers-yellow", x + side * 4.4, edge - 0.9); }
-  pen.put("gv-bench-park-honey", x - 1.5, z - 1); pen.put("gv-telescope-navy", x + 1.6, z - 0.7); pen.put("gv-stone-lantern", x - 3.1, z - 0.6); pen.put("gv-planter-square-grass-clay", x + 3.1, z - 0.6);
+  // The small pavilion on the hill is seen from the whole avenue.
+  pen.put("gv-gazebo-coral", x, z - 2.3); pen.put("gv-bench-park-honey", x - 2.1, z + 0.6); pen.put("gv-telescope-navy", x + 1.9, z + 0.7); pen.put("gv-stone-lantern", x - 3.1, z - 0.6); pen.put("gv-planter-square-grass-clay", x + 3.1, z - 0.6);
 };
 /** Logs around a fire at the river. The avenue comes from the north. */
 const fire: Scene = (pen) => {

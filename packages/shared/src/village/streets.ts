@@ -6,7 +6,7 @@ import { dressBacks } from "./outdoors/backs.js";
 import { drawClearings } from "./outdoors/clearings.js";
 import { dressCrossings } from "./outdoors/crossings.js";
 import { FreeGround, OPEN, SEEN, TAKEN, WATER, WAY } from "./outdoors/freeGround.js";
-import { dressDoors, dressFrontYards } from "./outdoors/frontYards.js";
+import { dressDoors, dressFrontYards, plantCorners } from "./outdoors/frontYards.js";
 import { joinGardens } from "./outdoors/gardenWays.js";
 import { dressGates } from "./outdoors/gates.js";
 import { dressLanes } from "./outdoors/laneMarks.js";
@@ -16,6 +16,7 @@ import { plantWood } from "./outdoors/wood.js";
 import type { SeededPick } from "./seededPick.js";
 import { lineAt } from "./softLine.js";
 import { LEFT_FOR_PEOPLE, mostProps, thinDecoration, thinRugs } from "./villageLimits.js";
+import { HOUSE_FLOOR } from "./teamHouses.js";
 import { VILLAGE_FRONT_M, type VillagePlan } from "./villagePlan.js";
 export { drawGround } from "./outdoors/groundWork.js";
 
@@ -38,6 +39,7 @@ export function drawStreets(map: MapPen, plan: VillagePlan, pick: SeededPick, do
   dressRiver(ground, plan, pick);
   if (plan.detail.planted) dressFrontYards(ground, plan, pick);
   dressDoors(ground, doors);
+  if (plan.detail.planted) plantCorners(ground, plan, pick);
   dressBacks(ground, plan, pick);
   dressWaysides(ground, plan, pick, doors);
   dressLanes(ground, plan, pick);
@@ -53,6 +55,8 @@ function groundOf(map: MapPen, plan: VillagePlan, doors: readonly FrontDoor[]): 
   const ground = new FreeGround(map, plan.width, plan.depth), { north, south, spring, bridges } = plan.river, STEP_M = 0.5;
   ground.markPropsFrom(0);
   for (const { area, kind } of plan.lots) { const front = kind === "square" || kind === "garden" ? 0 : VILLAGE_FRONT_M; ground.mark({ ...area, z: area.z + front / 2, width: area.width + WALL_M, depth: area.depth + front + WALL_M }, TAKEN | SEEN); }
+  // Some houses stand out behind their lot.
+  for (const floor of map.floors) if (HOUSE_FLOOR.test(floor.id)) ground.mark({ ...floor, depth: floor.depth + WALL_M }, TAKEN | SEEN);
   for (const { area } of plan.ways) ground.mark(area, WAY | SEEN);
   for (const { x, z } of plan.ends) ground.mark({ x, z, width: 3.4, depth: 3 }, WAY | SEEN);
   for (let x = -plan.width / 2; x < north.at(-1)!.x; x += STEP_M) { const from = lineAt(north, x), to = lineAt(south, x); ground.mark({ x: x + STEP_M / 2, z: (from + to) / 2, width: STEP_M, depth: to - from }, WATER); }

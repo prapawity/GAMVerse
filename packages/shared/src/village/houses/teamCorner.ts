@@ -2,7 +2,7 @@ import type { HouseCorner, HouseInfo } from "../designTypes.js";
 import type { RoomPen } from "../roomPen.js";
 import { lay, tableWithSeats } from "../scenes.js";
 import { tableSeats } from "./aisleScenes.js";
-import { cornerThings, southCorners } from "./houseParts.js";
+import { coffeeCounter, cornerThings, southCorners } from "./houseParts.js";
 import { dress, type Loose } from "./portrait.js";
 
 /** The landmark stands in the north corner on the side of the team, the screen hangs beside it. */
@@ -37,6 +37,6 @@ export function teamCorner(pen: RoomPen, corner: HouseCorner, { people, style }:
   pen.rug(["plush", style.carpet], x, z, CARPET_M.width, CARPET_M.depth);
   lay(pen, tableWithSeats(pen, table, x, z, chairs, tableSeats(people, deep)), work);
   if (!deep) { southCorners(pen, corner, () => { dress(pen, pen.put(counter(false), ...COFFEE_M.small), [coffee]); }); return; }
-  dress(pen, pen.put(counter(true), ...COFFEE_M.deep), treats);
+  coffeeCounter(pen, corner, counter(true), ...COFFEE_M.deep, treats);
   cornerThings(pen, corner, things);
 }

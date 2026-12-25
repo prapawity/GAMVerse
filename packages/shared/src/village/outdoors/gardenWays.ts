@@ -2,13 +2,13 @@ import type { Area, FloorLook, MapPen } from "../mapPen.js";
 import type { RoomLayoutFloor } from "../../roomLayout.js";
 import { lineAt } from "../softLine.js";
 import { gardenGround } from "../villageEdges.js";
-import { between, type VillagePlan } from "../villagePlan.js";
-import { EARTH } from "./groundWork.js";
+import { between, LANE_M, STREET_M, type VillagePlan } from "../villagePlan.js";
+import { EARTH, PAVING } from "./groundWork.js";
 
 /** Looks of the paths inside gardens. */
-const PATHS: ReadonlySet<string> = new Set(["paving", "gravel", "sand", "cobbles", "slabs"]);
+const PATHS: ReadonlySet<string> = new Set(["paving", "gravel", "sand", "cobbles", "slabs", "tiles", "brick"]);
 /** A path that ends this near to the edge of its garden is meant to go on; so far away may the next way lie. */
-const AT_EDGE_M = 0.5, REACH_M = { lane: 7.5, trail: 3.6 } as const, INTO_WAY_M = 0.4, MOST_PATH_M = 4, ENTRANCE_M = 2;
+const AT_EDGE_M = 0.5, REACH_M = { lane: 7.5, trail: 3.6 } as const, INTO_WAY_M = 0.1, MOST_PATH_M = 4, ENTRANCE_M = 2;
 
 type Edges = { west: number; east: number; north: number; south: number };
 const edges = ({ x, z, width, depth }: Area): Edges => ({ west: x - width / 2, east: x + width / 2, north: z - depth / 2, south: z + depth / 2 });
@@ -25,7 +25,7 @@ function trailFrom({ ways, plaza }: VillagePlan, x: number, z: number, side: -1 
   return near.length ? near.reduce((a, b) => (a - b) * side < 0 ? a : b) : null;
 }
 
-/** Leads the paths of every garden on to the next lane or trail. A garden without such a path gets an entrance from its lane. Gives the new pieces of way. */
+/** Leads the paths of every garden on to the next lane or trail. A path never lies on the way itself, where it would look like a missing stone. A garden without such a path gets an entrance from its lane, paved beside the street. Gives the new pieces of way. */
 export function joinGardens(map: MapPen, plan: VillagePlan): Area[] {
   const added: Area[] = [], lay = (area: Area, look: FloorLook) => { map.floor(`garden-way-${added.length + 1}`, area, look); added.push(area); };
   for (const lot of plan.lots) {
@@ -37,14 +37,16 @@ export function joinGardens(map: MapPen, plan: VillagePlan): Area[] {
       const { west, east, north, south } = edges(path);
       for (const side of [-1, 1] as const) {
         const end = side < 0 ? north : south, atEdge = Math.abs(end - (side < 0 ? own.north : own.south)) < AT_EDGE_M, way = atEdge && path.width <= MOST_PATH_M ? laneFrom(plan, path.x, end, side) : null;
+        // A paved court beside the way needs no other entrance.
+        if (atEdge && path.width > MOST_PATH_M) doors += 1;
         if (way !== null) { doors += 1; const to = way + side * INTO_WAY_M; if ((to - end) * side > 0.05) lay(between(west, east, Math.min(end, to), Math.max(end, to)), lookOf(path)); }
         const tip = side < 0 ? west : east, atSide = Math.abs(tip - (side < 0 ? own.west : own.east)) < AT_EDGE_M, trail = atSide && path.depth <= MOST_PATH_M ? trailFrom(plan, tip, path.z, side) : null;
         if (trail !== null) { const to = trail + side * INTO_WAY_M; if ((to - tip) * side > 0.05) lay(between(Math.min(tip, to), Math.max(tip, to), north, south), lookOf(path)); }
       }
     }
     if (doors || lot.kind === "square") continue;
-    const side = lot.kind === "garden" ? -1 : 1, border = side < 0 ? own.north : own.south, inside = border - side * ENTRANCE_M / 2, way = lot.laneZ - side * INTO_WAY_M;
-    lay(between(ground.x - ENTRANCE_M / 2, ground.x + ENTRANCE_M / 2, Math.min(inside, way), Math.max(inside, way)), EARTH);
+    const side = lot.kind === "garden" ? -1 : 1, border = side < 0 ? own.north : own.south, inside = border - side * ENTRANCE_M / 2, way = lot.laneZ - side * ((lot.kind === "garden" ? STREET_M : LANE_M) / 2 - INTO_WAY_M);
+    lay(between(ground.x - ENTRANCE_M / 2, ground.x + ENTRANCE_M / 2, Math.min(inside, way), Math.max(inside, way)), lot.kind === "garden" ? PAVING : EARTH);
   }
   return added;
 }

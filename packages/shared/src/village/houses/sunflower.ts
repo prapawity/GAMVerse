@@ -1,7 +1,7 @@
 import type { HouseDesign } from "../designTypes.js";
 import { aisleScene, people, type AisleScene } from "./aisleScenes.js";
 import { alongGarden, beds, besideWay, drawYard, type YardThings } from "./gardens.js";
-import { cornerThings, eastWall } from "./houseParts.js";
+import { coffeeCounter, cornerThings, eastWall } from "./houseParts.js";
 import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
@@ -71,7 +71,7 @@ export const SUNFLOWER_HOUSE: HouseDesign = {
     teamTable(pen, corner, count, { wood: "walnut", chairs: [chair], carpet: ["plush", carpet], z: 4.0, things: [["gv-sheet-flower-plan", 0, 0], [look ? "gv-vase-tulips-purple" : "gv-vase-sunflowers-teal", -1.1, -0.15], ["gv-laptop-open-silver", 1.0, 0.25], ["gv-drink-coffee-mustard", 0.95, -0.4]] });
     eastWall(pen, corner, [["gv-window-curtained-mustard", 2.9], ["gv-coat-hooks-walnut", 6.6]]);
     if (!deep) return;
-    dress(pen, pen.put("gv-kitchen-counter-wide-white", 4.1, 6.55), ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
+    coffeeCounter(pen, corner, "gv-kitchen-counter-wide-white", 4.1, 6.55, ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
     cornerThings(pen, corner, [["gv-wing-chair-teal", 4.55, 7.85, 3], ["gv-kanban-wheels", 1.1, 6.5], ["gv-printer-small-walnut", 0.65, 8.15]]);
   },
   front(pen, front, { look }) {

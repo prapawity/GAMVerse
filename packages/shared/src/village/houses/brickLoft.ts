@@ -1,7 +1,7 @@
 import type { HouseDesign } from "../designTypes.js";
 import { aisleScene, people, type AisleScene } from "./aisleScenes.js";
 import { alongGarden, beds, besideWay, drawYard, type YardThings } from "./gardens.js";
-import { cornerThings, eastWall } from "./houseParts.js";
+import { coffeeCounter, cornerThings, eastWall } from "./houseParts.js";
 import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
@@ -67,7 +67,7 @@ export const BRICK_LOFT: HouseDesign = {
     teamTable(pen, corner, count, { wood, chairs: [look ? "gv-chair-visitor-mustard" : "gv-chair-visitor-navy"], carpet: ["carpet", carpet], z: 4.1, things: [["gv-sheet-house-plan", 0, 0], ["gv-laptop-open-silver", -1.0, 0.25], ["gv-drink-coffee-mustard", 1.0, -0.35], ["gv-pen-cup-coral", 1.1, 0.3]] });
     eastWall(pen, corner, [["gv-picture-blueprint-white", 2.6], ["gv-wall-bicycle-teal", 4.4]]);
     if (!deep) return;
-    dress(pen, pen.put("gv-kitchen-counter-wide-white", 4.1, 6.7), ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
+    coffeeCounter(pen, corner, "gv-kitchen-counter-wide-white", 4.1, 6.7, ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
     cornerThings(pen, corner, [["gv-copier-teal", 0.98, 7.2], ["gv-rubber-plant-white", 4.65, 8.2], ["gv-umbrella-stand-navy", 0.5, 8.3]]);
   },
   front(pen, front) {

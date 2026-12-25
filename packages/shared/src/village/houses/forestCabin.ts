@@ -1,7 +1,7 @@
 import type { HouseDesign } from "../designTypes.js";
 import { aisleScene, people, type AisleScene } from "./aisleScenes.js";
 import { alongGarden, besideWay, drawYard, type YardThings } from "./gardens.js";
-import { cornerThings, eastWall } from "./houseParts.js";
+import { coffeeCounter, cornerThings, eastWall } from "./houseParts.js";
 import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
@@ -71,7 +71,7 @@ export const FOREST_CABIN: HouseDesign = {
     teamTable(pen, corner, count, { wood, chairs: ["gv-chair-visitor-cream", "gv-chair-visitor-mustard"], carpet: ["plush", carpet], z: 4.4, things: [["gv-sheet-trail-map", 0, 0], ["gv-laptop-open-silver", 1.0, 0.25], ["gv-drink-teapot-coral", -1.0, -0.25], ["gv-drink-mug-coral", -0.95, 0.3]] });
     eastWall(pen, corner, [["gv-tapestry-woven-coral", 2.6], ["gv-clock-cuckoo-honey", 4.4]]);
     if (!deep) return;
-    dress(pen, pen.put(`gv-kitchen-counter-wide-${look ? "white" : "honey"}`, 4.1, 7.0), ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
+    coffeeCounter(pen, corner, `gv-kitchen-counter-wide-${look ? "white" : "honey"}`, 4.1, 7.0, ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
     cornerThings(pen, corner, [["gv-armchair-cream", 4.55, 8.3, 3], ["gv-flip-chart-coral", 0.75, 6.95], [LOGS, 0.7, 8.35]]);
   },
   front(pen, front, { look }) {

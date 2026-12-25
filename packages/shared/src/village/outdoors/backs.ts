@@ -2,7 +2,7 @@ import { MapPen } from "../mapPen.js";
 import type { SeededPick } from "../seededPick.js";
 import { VILLAGE_BEHIND_M, type VillageLot, type VillagePlan } from "../villagePlan.js";
 import { FreeGround, OPEN, TAKEN } from "./freeGround.js";
-import { lineUp } from "./lineUp.js";
+import { lineUp, SHORTEST_LINE_M } from "./lineUp.js";
 
 /** What grows or stands along the back of a house, beside the lane behind it: one kind per house, so that neighbours differ. The trees are slender: a crown over the wall would hide what hangs on it. */
 type Edging = { pieces: readonly string[]; gap: number; trees: readonly string[] };
@@ -21,7 +21,7 @@ const HOUSE_WALL_M = 0.2, CROWN_GAP_M = 0.3, TREES_M = { least: 3, most: 7 } as 
 /** The strip between the back of a house and the lane behind it. The wall hides its southern part, but crowns of trees look over the roof line. */
 function backOf(ground: FreeGround, pick: SeededPick, { area: { x, z, width, depth } }: VillageLot, { pieces, gap, trees }: Edging, planted: boolean): void {
   const wall = z - depth / 2 - HOUSE_WALL_M, west = x - width / 2, east = x + width / 2;
-  if (planted) lineUp(ground, pieces, gap, west + pick.between(0, 0.8), east, wall - VILLAGE_BEHIND_M + 0.75);
+  if (planted) lineUp(ground, pieces, gap, west + pick.between(0, 0.8), east, wall - VILLAGE_BEHIND_M + 0.75, undefined, SHORTEST_LINE_M);
   for (let at = west + pick.between(1, 3); at < east - 0.8; at += pick.between(TREES_M.least, TREES_M.most) * (planted ? 1 : FEWER)) { const tree = pick.from(trees); ground.put(tree, at, wall - MapPen.size(tree).depth / 2 - CROWN_GAP_M, 0, { hides: 0.3, over: TAKEN | OPEN }); }
 }
 export function dressBacks(ground: FreeGround, { lots, detail: { planted } }: VillagePlan, pick: SeededPick): void {

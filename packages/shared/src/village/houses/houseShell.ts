@@ -1,7 +1,7 @@
 import type { ShellLook } from "../designTypes.js";
 import type { Side, WallLook } from "../mapPen.js";
 import type { RoomPen } from "../roomPen.js";
-import { OUTER_WALL_M, type HousePlan, type HouseSideDoor } from "./forms.js";
+import { OUTER_WALL_M, type HousePart, type HousePlan, type HouseSideDoor } from "./forms.js";
 
 /** The middle of an outer wall lies this far outside the room. */
 const HALF_M = OUTER_WALL_M / 2;
@@ -10,24 +10,31 @@ type Edge = { side: Side; /** The line of the wall. */ line: number; from: numbe
 
 /** The outline of a house whose parts stand side by side: each wall once, as long as it is straight. */
 function edgesOf(parts: HousePlan["parts"]): Edge[] {
-  const last = parts.at(-1)!, end = last.x + last.width, edges: Edge[] = [{ side: "north", line: 0, from: 0, to: end }, { side: "west", line: 0, from: 0, to: parts[0]!.depth }, { side: "east", line: end, from: 0, to: last.depth }];
-  parts.forEach((part, i) => {
-    const before = parts[i - 1], after = parts[i + 1];
-    if (before?.depth === part.depth) { edges.at(-1)!.to += part.width; return; }
-    // Where the depth changes, the deeper part has a wall beside the shallower one.
-    if (before) edges.push({ side: before.depth < part.depth ? "west" : "east", line: part.x, from: Math.min(before.depth, part.depth) + HALF_M, to: Math.max(before.depth, part.depth) });
-    // Its south wall ends at the wall of a deeper part beside it.
-    edges.push({ side: "south", line: part.depth, from: part.x + (before && before.depth > part.depth ? HALF_M : 0), to: part.x + part.width - (after && after.depth > part.depth ? HALF_M : 0) });
-  });
+  const first = parts[0]!, last = parts.at(-1)!, end = last.x + last.width, edges: Edge[] = [{ side: "west", line: 0, from: first.north, to: first.depth }, { side: "east", line: end, from: last.north, to: last.depth }];
+  // The south walls, and then the north walls in the same way: `far` is how much farther than the others a part reaches.
+  for (const { side, lineOf, far } of [{ side: "south" as const, lineOf: (part: HousePart) => part.depth, far: (a: number, b: number) => a > b }, { side: "north" as const, lineOf: (part: HousePart) => part.north, far: (a: number, b: number) => a < b }]) {
+    const inward = side === "south" ? HALF_M : -HALF_M;
+    let wall: Edge | undefined;
+    parts.forEach((part, i) => {
+      const before = parts[i - 1], after = parts[i + 1], line = lineOf(part);
+      if (wall && before && lineOf(before) === line) { wall.to += part.width; return; }
+      // Where the outline steps, the part that reaches farther has a wall beside the other one.
+      if (before) { const farther = far(line, lineOf(before)), ends = [(farther ? lineOf(before) : line) + inward, farther ? line : lineOf(before)]; edges.push({ side: farther ? "west" : "east", line: part.x, from: Math.min(...ends), to: Math.max(...ends) }); }
+      // Its own wall ends at the wall of a farther part beside it.
+      wall = { side, line, from: part.x + (before && far(lineOf(before), line) ? HALF_M : 0), to: part.x + part.width };
+      edges.push(wall);
+      if (after && far(lineOf(after), line)) wall.to -= HALF_M;
+    });
+  }
   return edges;
 }
 
 /** Floor, outer walls and doors of a house. Walls are named after their side (`team-1-wall-s`), a second one on a side gets a number. */
 export function drawShell(pen: RoomPen, plan: HousePlan, { floor, wall, outside, height }: ShellLook, sideDoor?: HouseSideDoor): void {
-  const { map, id, mirrored } = pen, { parts, door, terrace } = plan, shallow = Math.min(...parts.map(({ depth }) => depth)), names = new Map<string, number>();
+  const { map, id, mirrored } = pen, { parts, door, terrace } = plan, shallow = Math.min(...parts.map(({ depth }) => depth)), inmost = Math.max(...parts.map(({ north }) => north)), names = new Map<string, number>();
   const named = (name: string) => { const number = (names.get(name) ?? 0) + 1; names.set(name, number); return number > 1 ? `${id}-${name}${number}` : `${id}-${name}`; };
   // One floor under all parts, and one more under each part that reaches farther: no seam lies in the middle of a room.
-  const floors = [{ x: 0, width: pen.width, from: -HALF_M, to: shallow + HALF_M }, ...parts.filter(({ depth }) => depth > shallow).map(({ x, width, depth }) => ({ x, width, from: shallow + HALF_M, to: depth + HALF_M }))];
+  const floors = [{ x: 0, width: pen.width, from: inmost - HALF_M, to: shallow + HALF_M }, ...parts.filter(({ north }) => north < inmost).map(({ x, width, north }) => ({ x, width, from: north - HALF_M, to: inmost - HALF_M })), ...parts.filter(({ depth }) => depth > shallow).map(({ x, width, depth }) => ({ x, width, from: shallow + HALF_M, to: depth + HALF_M }))];
   for (const { x, width, from, to } of floors) map.floor(named("floor"), { x: pen.worldX(x + width / 2), z: pen.worldZ((from + to) / 2), width: width + 2 * HALF_M, depth: to - from }, floor);
   for (const { side, line, from, to } of edgesOf(parts)) {
     const flat = side === "north" || side === "south", off = side === "north" || side === "west" ? -HALF_M : HALF_M, middle = (from + to) / 2, long = to - from + 2 * HALF_M;

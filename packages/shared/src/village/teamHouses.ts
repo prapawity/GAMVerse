@@ -3,7 +3,7 @@ import type { RoomLayout, RoomLayoutProp, RoomLayoutZone } from "../roomLayout.j
 import type { Area } from "./mapPen.js";
 
 /** The generator names the floors of a house after its team; a house with a step has more than one. */
-const HOUSE_FLOOR = /^(team-\d+)-floor\d*$/;
+export const HOUSE_FLOOR = /^(team-\d+)-floor\d*$/;
 /** The middle of a desk lies at most this far in front of the seat, and at most this far beside it. */
 const DESK_AHEAD_M = 1.6, DESK_ASIDE_M = 0.6;
 /** Where somebody looks who sits on a chair with this quarter turn. */

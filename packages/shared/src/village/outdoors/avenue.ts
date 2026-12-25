@@ -28,11 +28,11 @@ const groupsOf = ({ tree, flowers, bench }: Stretch): readonly Group[] => [
   // A short stretch has no room for seats, but it gets light.
   { long: 0.6, every: 9.5, things: [LAMP_THING] },
 ];
-const FROM_ROUND_M = 3.6, SHORTEST_M = 4, STEP_M = 0.25, SIDES = [-1, 1] as const;
+const ROUNDING_M = 0.01, FROM_ROUND_M = 3.6, SHORTEST_M = 4, STEP_M = 0.25, SIDES = [-1, 1] as const;
 
 /** The avenue is the most beautiful way of the village: a planted alley with lamps and seats. Everything stands in pairs, one on each side. */
 export function dressAvenue(ground: FreeGround, plan: VillagePlan): void {
-  const stretches = plan.ways.filter(({ kind, area }) => kind === "avenue" && area.width >= AVENUE_M && area.depth > SHORTEST_M + 2 * FROM_ROUND_M).sort((a, b) => b.area.z - a.area.z);
+  const stretches = plan.ways.filter(({ kind, area }) => kind === "avenue" && area.width > AVENUE_M - ROUNDING_M && area.depth > SHORTEST_M + 2 * FROM_ROUND_M).sort((a, b) => b.area.z - a.area.z);
   stretches.forEach(({ area }, i) => {
     const from = area.z - area.depth / 2 + FROM_ROUND_M, to = area.z + area.depth / 2 - FROM_ROUND_M, turn = (side: number, turned: boolean): Turn => !turned ? 0 : side < 0 ? 1 : 3;
     // Where a path to a side door crosses, the pair moves on.

@@ -98,18 +98,10 @@ export async function createProximityAudioToken(username: string, identity: stri
   return createSpatialMediaToken(username, identity, proximityRoomName(officeId, groupId), SPATIAL_TOKEN_TTL_SECONDS, mode);
 }
 
-export async function revokeProximityParticipants(officeId: string, groupId: string, identities: string[]) {
-  if (identities.length === 0) return;
-  const roomName = proximityRoomName(officeId, groupId);
-  const service = getRoomService();
-  const rooms = await service.listRooms([roomName]);
-  if (rooms.length === 0) return;
-  const participants = await service.listParticipants(roomName);
-  const activeIdentities = new Set(participants.map((participant) => participant.identity));
-  const revokeTokenTs = BigInt(Math.floor(Date.now() / 1000));
-  await Promise.all(identities.filter((identity) => activeIdentities.has(identity)).map((identity) =>
-    service.removeParticipant(roomName, identity, { revokeTokenTs }),
-  ));
+/** Removes the people who left a proximity group. The room lives on for the others, so its tickets are not revoked, and
+ *  an identity that is a member again (a second tab, a quick return) is left alone. */
+export async function removeProximityLeavers(officeId: string, groupId: string, leavers: readonly string[], members: ReadonlySet<string>) {
+  await removeZoneParticipants(proximityRoomName(officeId, groupId), leavers.filter(identity => !members.has(identity)));
 }
 
 export function voiceRoomNameForModeration(officeId: string, kind: "meeting" | "private" | "proximity", id: string) {

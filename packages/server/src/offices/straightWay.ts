@@ -8,7 +8,8 @@ function between(from: number, to: number, middle: number, size: number): [numbe
   if (length === 0) return near <= 0 && far >= 0 ? [0, 1] : [1, 0];
   return length > 0 ? [near / length, far / length] : [far / length, near / length];
 }
-function crosses(from: Position, to: Position, wall: Wall): boolean {
+/** True when the straight way between two places touches this blocker. */
+export function crosses(from: Position, to: Position, wall: Wall): boolean {
   const [west, east] = between(from.x, to.x, wall.x, wall.width), [north, south] = between(from.z, to.z, wall.z, wall.depth);
   return Math.max(west, north, 0) <= Math.min(east, south, 1);
 }

@@ -5,6 +5,7 @@ import {
 } from "@gammyverse/shared";
 import type { RouteSearchSnapshot } from "./routeSearchProtocol.js";
 import { approachInsideRoom } from "./seatRoom.js";
+import { crosses } from "./straightWay.js";
 import { findWalk, openGroundM2, type WalkEnd } from "./walkFinder.js";
 
 /** Where a journey is meant to end. The room decides it; the worker only searches. */
@@ -32,6 +33,10 @@ export const PERSON_SPACING_M = 0.9;
 const TALK_DISTANCE_M = 1.5;
 const TALK_DISTANCE_MIN_M = 1.2;
 const ALREADY_BESIDE_M = 2.5;
+/** Outdoors nobody ends nearer than this to the edge of what a voice reaches. */
+const VOICE_EDGE_M = 1;
+/** The farthest from a person outdoors that a walk to them may end. Search and arrival ask this same limit. */
+export const farthestTalkM = (world: Pick<WorldConfig, "proximityRadius">) => world.proximityRadius - VOICE_EDGE_M;
 const PENALTY_PER_M = 2;
 /** How far a journey may end from a pressed place that is not free. */
 const PLACE_REACH_M = 3;
@@ -70,6 +75,9 @@ function fillZone(grid: WalkGrid, table: Uint8Array, zone: RoomLayoutZone, value
   const last = { column: Math.floor((zone.x + zone.width / 2) / WALK_GRID_STEP_M) - grid.minColumn, row: Math.floor((zone.z + zone.depth / 2) / WALK_GRID_STEP_M) - grid.minRow };
   for (let row = Math.max(0, first.row); row <= Math.min(grid.rows - 1, last.row); row += 1) table.fill(value, row * grid.columns + Math.max(0, first.column), row * grid.columns + Math.min(grid.columns - 1, last.column) + 1);
 }
+
+/** Makes the grid of a new map ahead of the first search on it. */
+export function prepareJourneys(snapshot: RouteSearchSnapshot) { searchMap(snapshot, snapshot.world.playerRadius); }
 
 /** Finds the walk for one journey. `world` carries what belongs to this traveller: size, parked cars and locked rooms. */
 export function searchJourney(snapshot: RouteSearchSnapshot, world: WorldConfig, start: Position, search: JourneySearch): JourneyFound {
@@ -156,7 +164,7 @@ function besideEnds(person: Position, taken: readonly Position[], context: EndSe
   const room = zoneAtWithExitMargin(person, zones);
   const talk = snapshot.world.voiceFullVolumeRadius;
   // Everybody in a room hears each other, so any place in it will do. Outdoors the voice decides how far away one may stand.
-  const reaches = room ? [Math.hypot(room.width, room.depth)] : [talk, snapshot.world.proximityRadius - 1];
+  const reaches = room ? [Math.hypot(room.width, room.depth)] : [talk, farthestTalkM(snapshot.world)];
   const walls = room ? [] : wallsNear(person, reaches.at(-1)!, snapshot.world);
   // Whoever already stands beside the person stays there.
   const apartM = distance(start, person);
@@ -204,17 +212,4 @@ function wallsNear(at: Position, reachM: number, world: WorldConfig): Blocker[] 
   return world.walls.filter(wall => Math.abs(wall.x - at.x) <= wall.width / 2 + reachM && Math.abs(wall.z - at.z) <= wall.depth / 2 + reachM);
 }
 
-/** True when the straight line between two places crosses one of these blockers. */
-function wallBetween(from: Position, to: Position, walls: readonly Blocker[]): boolean {
-  const dx = to.x - from.x, dz = to.z - from.z;
-  return walls.some(wall => {
-    let enter = 0, leave = 1;
-    for (const [start, delta, low, high] of [[from.x, dx, wall.x - wall.width / 2, wall.x + wall.width / 2], [from.z, dz, wall.z - wall.depth / 2, wall.z + wall.depth / 2]] as const) {
-      if (delta === 0) { if (start < low || start > high) return false; continue; }
-      const first = (low - start) / delta, second = (high - start) / delta;
-      enter = Math.max(enter, Math.min(first, second));
-      leave = Math.min(leave, Math.max(first, second));
-    }
-    return enter <= leave;
-  });
-}
+const wallBetween = (from: Position, to: Position, walls: readonly Blocker[]) => walls.some(wall => crosses(from, to, wall));

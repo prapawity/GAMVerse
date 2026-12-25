@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { mock } from "node:test";
 import { ROOM_PROP_CATALOG, roomPropSeatReference, type JourneyStatus, type Position, type RoomLayoutProp, type RoomLayoutZone } from "@gammyverse/shared";
 import { withWalkRoom, type WalkRoomOptions } from "./walkRoomKit.js";
 
@@ -47,6 +47,19 @@ test("Stop ends the walk where the person is, and so does a movement key", async
     assert.ok(Math.abs(kit.player("ann").x - at) < 0.1 && at < 0, `${stop[0]} stops the walk`);
   });
 });
+
+test("whoever loses the connection on the way stands still, and the walk is over", () => withWalkRoom({ layout: office(), people: { ann: { x: -20, z: 0 } } }, async kit => {
+  mock.method(kit.room, "allowReconnection", () => Object.assign(new Promise(() => {}), { reject() {} }));
+  await kit.say("ann", "auto-move", { x: 8, z: 0 });
+  await kit.tick(0.5);
+  kit.room.onDrop(kit.clients.ann as never, 1006);
+  assert.equal(kit.internals.journeys.has("ann"), false, "nothing leads on after the return");
+  const at = { x: kit.player("ann").x, z: kit.player("ann").z };
+  // A change of the map makes a journey search again; a forgotten one would set the person walking.
+  kit.applyLayout(office({ walls: [...ROOM_WALLS, wall("new", "vertical", 0, 0, 20)] as never }));
+  await kit.tick(2);
+  assert.deepEqual({ x: kit.player("ann").x, z: kit.player("ann").z }, at);
+}));
 
 test("Go to walks to a colleague behind corners, stands beside them, faces them and says their name", () => withWalkRoom({ layout: office(), people: { ann: { x: 25, z: 0 }, bob: { x: 16, z: 1 } } }, async kit => {
   await kit.say("ann", "auto-move-to-player", { targetSessionId: "bob" });

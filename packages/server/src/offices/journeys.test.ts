@@ -15,7 +15,7 @@ function office(answer: () => RouteSearchResult | null = () => ({ points: [{ x: 
   const calls = { searches: 0, checks: 0 };
   for (const id of ["ann", "bob", "cid"]) { const player = new PlayerState(); Object.assign(player, { username: id, displayName: id, x: people.size * 2, z: 0, vehicleId: "", sittingPropId: "", presence: "online" }); people.set(id, player); }
   const journeys = new Journeys({
-    nowMs: () => nowMs, player: id => people.get(id), people: () => people.entries(), zones: () => [ROOM], seatPosition: () => undefined, mayEnter: () => true, searchDelayMs: () => 0,
+    nowMs: () => nowMs, player: id => people.get(id), people: () => people.entries(), zones: () => [ROOM], seatPosition: () => undefined, mayEnter: () => true, searchDelayMs: () => 0, farthestTalkM: () => 9,
     search: async () => { calls.searches += 1; return answer(); }, wayIsFree: () => { calls.checks += 1; return true; },
     walk: (id, _player, points) => { walks.set(id, points); return { points, index: 0 }; }, halt: id => { walks.delete(id); },
     leaveVehicle: (_id, player) => { player.vehicleId = ""; return true; }, sit: () => true, freeShutIn: () => false, send: (id, status) => { sent.push([id, status]); }, ...rules,
@@ -90,4 +90,71 @@ test("a person who is held up again and again is told so instead of standing the
   for (let turn = 0; turn < 4; turn += 1) { f.journeys.heldUp("ann"); await settle(); }
   assert.deepEqual([f.statuses("ann").at(-1)!.status, f.statuses("ann").at(-1)!.reason], ["blocked", "in-the-way"]);
   assert.equal(f.calls.searches, 4, "each time another way was looked for");
+});
+
+test("one lost answer after a long walk does not end the journey, with or without a way left", async () => {
+  for (const change of ["the person walks on", "a wall is placed ahead"] as const) {
+    let lost = 0, free = true;
+    const f = office(() => lost-- > 0 ? null : { points: [{ x: 100, z: 0 }], destination: { x: 100, z: 0 } }, { wayIsFree: () => free });
+    f.journeys.start("ann", { kind: "person", sessionId: "bob" });
+    await settle();
+    for (let second = 0; second < 12; second += 1) await f.wait(1_000);
+    lost = 1;
+    if (change === "the person walks on") f.people.get("bob")!.x += 5; else { free = false; f.journeys.mapChanged(); }
+    await f.wait(50);
+    free = true;
+    assert.equal(f.calls.searches, 2, `${change}: another way is looked for`);
+    assert.equal(f.walks.has("ann"), change === "the person walks on", "whoever has a way walks on");
+    for (let turn = 0; turn < 5; turn += 1) await f.wait(100);
+    assert.equal(f.calls.searches, 3, `${change}: and once more after the lost answer`);
+    assert.equal(f.journeys.has("ann"), true, `${change}: ${JSON.stringify(f.statuses("ann").at(-1))}`);
+    assert.ok(f.walks.has("ann"), change);
+  }
+});
+
+test("a renewal that is never answered lets the person walk to the end of their way, and then says so", async () => {
+  let answered = true;
+  const f = office(() => answered ? { points: [{ x: 100, z: 0 }], destination: { x: 100, z: 0 } } : null);
+  f.journeys.start("ann", { kind: "person", sessionId: "bob" });
+  await settle();
+  answered = false;
+  f.people.get("bob")!.x += 50;
+  for (let second = 0; second < 30; second += 1) await f.wait(1_000);
+  assert.ok(f.walks.has("ann"), "still on the way");
+  f.journeys.arrived("ann");
+  for (let second = 0; second < 9; second += 1) await f.wait(1_000);
+  assert.equal(f.journeys.has("ann"), true, "the patience begins where the way ends");
+  for (let second = 0; second < 2; second += 1) await f.wait(1_000);
+  assert.deepEqual([f.statuses("ann").at(-1)!.status, f.statuses("ann").at(-1)!.reason], ["unreachable", "busy"]);
+});
+
+test("a search that hangs is given up after ten seconds, and its late answer moves nobody", async () => {
+  let answer: ((result: RouteSearchResult) => void) | undefined;
+  const f = office(undefined, { search: () => new Promise(resolve => { answer = resolve; }) });
+  f.journeys.start("ann", { kind: "place", at: { x: 5, z: 0 } });
+  for (let second = 0; second < 11; second += 1) await f.wait(1_000);
+  assert.equal(f.statuses("ann").at(-1)?.reason, "busy");
+  answer!({ points: [{ x: 5, z: 0 }], destination: { x: 5, z: 0 } }); await settle();
+  assert.equal(f.walks.has("ann"), false);
+});
+
+test("the found place counts as arrived even far from the person, but not when the person went out of reach meanwhile", async () => {
+  for (const [walksOnM, arrives] of [[0, true], [1.2, false]] as const) {
+    const f = office(() => ({ points: [{ x: 11, z: 0 }], destination: { x: 11, z: 0 } }));
+    f.journeys.start("ann", { kind: "person", sessionId: "bob" }); // 9 m from Bob at x = 2
+    await settle();
+    f.people.get("ann")!.x = 11; f.people.get("bob")!.x -= walksOnM;
+    f.journeys.arrived("ann"); await settle();
+    assert.equal(f.statuses("ann").at(-1)!.status === "arrived", arrives, `${walksOnM} m`);
+    assert.equal(f.calls.searches, arrives ? 1 : 2);
+  }
+});
+
+test("a visitor who gets the place beside a taken one stays within hearing of the person", async () => {
+  const f = office(() => ({ points: [{ x: 11, z: 0 }], destination: { x: 11, z: 0 } })); // 9 m from Bob, the farthest place
+  for (const id of ["ann", "cid"]) f.journeys.start(id, { kind: "person", sessionId: "bob" });
+  await settle();
+  const ends = ["ann", "cid"].map(id => f.walks.get(id)!.at(-1)!);
+  assert.ok(distance(ends[0]!, ends[1]!) >= 0.9);
+  for (const end of ends) assert.ok(distance(end, f.people.get("bob")!) <= 9, `${distance(end, f.people.get("bob")!)} m`);
 });

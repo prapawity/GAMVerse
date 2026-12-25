@@ -1,5 +1,5 @@
 import { mock } from "node:test";
-import { PlayerState, type JourneyStatus, type Position, type RoomLayout, type RoomLayoutZone } from "@gammyverse/shared";
+import { PlayerState, type JourneyStatus, type Position, type RoomLayout, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
 import { OfficeRoom } from "./OfficeRoom.js";
 import { executeRouteSearch } from "./routeSearchExecution.js";
 import type { RouteSearchRequest, RouteSearchResult, RouteSearchSnapshot } from "./routeSearchProtocol.js";
@@ -26,6 +26,7 @@ type Internals = {
   movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
   autoRoutes: Map<string, { points: Position[]; index: number; speedMps?: number }>;
   journeys: { has(sessionId: string): boolean };
+  world: WorldConfig;
   conversationActions: { authorize(sessionId: string, username: string): Promise<boolean> };
 };
 export type WalkRoomOptions = {

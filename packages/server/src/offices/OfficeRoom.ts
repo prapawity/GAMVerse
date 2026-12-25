@@ -1,6 +1,7 @@
 import { sameRoom } from "./seatRoom.js";
 import { walkAlong } from "./routeProgress.js";
 import { Journeys, type JourneyAim, type JourneyOptions } from "./journeys.js";
+import { farthestTalkM } from "./journeySearch.js";
 import { registerJourneyMessages } from "./journeyMessages.js";
 import { journeySpeedMps, routeLengthM } from "./journeySpeed.js";
 import { SeatOffers } from "./seatOffers.js";
@@ -1594,6 +1595,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       seatPosition: seatId => this.seatIndex.has(seatId) ? this.mapLayout.props.find(prop => prop.id === parseRoomPropSeatReference(seatId).propId) : undefined,
       mayEnter: (id, zoneId) => this.canEnterMediaZone(id, zoneId),
       searchDelayMs: id => this.routeWorkLimiter.admit(id) ? 0 : this.routeWorkLimiter.delayMs(id),
+      farthestTalkM: () => farthestTalkM(this.world),
       search: (id, player, journey) => this.submitRouteSearch({ start: { x: player.x, z: player.z }, sessionId: id, world: this.journeyWorld(id, player), priority: "interactive", journey }),
       wayIsFree: (id, player, from, points) => routeIsWalkable(from, points, this.journeyWorld(id, player)),
       walk: (id, player, points) => {

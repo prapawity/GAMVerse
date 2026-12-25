@@ -27,6 +27,8 @@ export type JourneyRoom = {
   mayEnter(sessionId: string, zoneId: string): boolean;
   /** 0 when this person may search now, else how long to wait. */
   searchDelayMs(sessionId: string): number;
+  /** The farthest from a person outdoors that a visitor may stand. */
+  farthestTalkM(): number;
   /** Null when the search was refused or withdrawn. */
   search(sessionId: string, player: PlayerState, search: JourneySearch): Promise<RouteSearchResult | null>;
   /** Checks a way against the office as it is now, with its locked rooms and parked cars. */
@@ -46,11 +48,11 @@ type Journey = {
   aim: JourneyAim;
   options: JourneyOptions;
   startedAtMs: number;
-  /** A search that finds no answer by then is given up. */
+  /** Whoever has no way by then is told so. It counts from when the person last had one. */
   patienceEndsAtMs: number;
   searching: boolean;
   nextSearchAtMs?: number;
-  /** Where the visited person stood when the way was searched. */
+  /** Where the visited person stood when the way was searched last. */
   personAt?: Position;
   route?: WalkedRoute;
   destination?: Position;
@@ -71,8 +73,8 @@ const JOURNEY_MAX_MS = 180_000;
 const MAX_HELD_UP_COUNT = 3;
 /** A visited person who walks this far on is followed with a new way. */
 const PERSON_MOVED_M = 1.5;
-/** The farthest that an arrived visitor may stand from the person outdoors. */
-const BESIDE_PERSON_M = 5.5;
+/** A walk ends so near to its last point. */
+const ARRIVAL_TOLERANCE_M = 0.05;
 const DESTINATION_CHANGED_M = 0.5;
 const WAY_CHECKS_PER_TICK = 6;
 /** Whether the visited person left or the room was locked is looked up this often. */
@@ -156,7 +158,11 @@ export class Journeys {
         journey.checkWay = false;
         if (!this.room.wayIsFree(journey.sessionId, player, player, journey.route.points.slice(journey.route.index))) { this.stand(journey); this.search(journey); continue; }
       }
-      if (journey.searching) continue;
+      if (journey.searching) {
+        // An answer that comes after that is for nobody any more.
+        if (!journey.route && nowMs >= journey.patienceEndsAtMs) this.end(journey, "busy");
+        continue;
+      }
       if (journey.nextSearchAtMs !== undefined ? nowMs >= journey.nextSearchAtMs : this.personWalkedOn(journey)) this.search(journey);
     }
   }
@@ -165,13 +171,12 @@ export class Journeys {
   arrived(sessionId: string) {
     const journey = this.bySession.get(sessionId), player = this.room.player(sessionId);
     if (!journey || !player) return;
-    journey.route = undefined;
+    this.dropRoute(journey);
     // The person walked on meanwhile: the new way is on its way.
     if (journey.searching || journey.nextSearchAtMs !== undefined) return;
     const person = journey.aim.kind === "person" ? this.room.player(journey.aim.sessionId) : undefined;
     if (person) {
-      const room = this.zoneAt(person);
-      if (room?.id !== this.zoneAt(player)?.id || !room && distance(player, person) > BESIDE_PERSON_M) return this.search(journey);
+      if (this.leftBehind(journey, player, person)) return this.search(journey);
       player.rotation = Math.atan2(person.x - player.x, person.z - player.z);
     }
     if (journey.seatId && !this.room.sit(sessionId, player, journey.seatId)) {
@@ -225,6 +230,17 @@ export class Journeys {
     return this.zoneAt(this.room.player(sessionId)!)?.id === zone.id ? null : "locked";
   }
 
+  /**
+   * Whether the visited person went out of reach after the way was searched. The found place itself always counts as
+   * arrived, however far away it had to be in a crowd; otherwise the same search would be made again and again.
+   */
+  private leftBehind({ personAt }: Journey, player: Position, person: Position) {
+    if (!personAt) return true;
+    const room = this.zoneAt(person)?.id;
+    if (room !== this.zoneAt(personAt)?.id) return true;
+    return !room && distance(personAt, person) > ARRIVAL_TOLERANCE_M && distance(player, person) > this.room.farthestTalkM() + ARRIVAL_TOLERANCE_M;
+  }
+
   private personWalkedOn({ aim, personAt }: Journey) {
     const person = aim.kind === "person" ? this.room.player(aim.sessionId) : undefined;
     return Boolean(person && personAt && distance(person, personAt) > PERSON_MOVED_M);
@@ -262,7 +278,7 @@ export class Journeys {
     let points = result.points, destination = result.destination ?? points.at(-1) ?? { x: player.x, z: player.z };
     const taken = this.taken(sessionId);
     if (!result.propId && taken.some(other => distance(other, destination) < PERSON_SPACING_M)) {
-      const free = this.spotBeside(destination, points.at(-2) ?? player, taken, sessionId, player);
+      const free = this.spotBeside(destination, points.at(-2) ?? player, taken, sessionId, player, journey.personAt);
       if (!free) return this.searchLater(journey);
       destination = free; points = [...points.slice(0, -1), free];
     }
@@ -275,7 +291,6 @@ export class Journeys {
   private walk(journey: Journey, player: PlayerState, points: Position[], destination: Position) {
     journey.route = this.room.walk(journey.sessionId, player, points);
     journey.destination = destination;
-    journey.patienceEndsAtMs = this.room.nowMs() + SEARCH_PATIENCE_MS;
     if (!journey.announced) journey.options.onStart?.();
     if (!journey.announced || distance(journey.announced, destination) > DESTINATION_CHANGED_M) {
       journey.announced = destination;
@@ -285,13 +300,14 @@ export class Journeys {
   }
 
   /** Two people who searched at the same time may have found the same spot. The later one takes a free one near it. */
-  private spotBeside(destination: Position, from: Position, taken: readonly Position[], sessionId: string, player: PlayerState): Position | null {
+  private spotBeside(destination: Position, from: Position, taken: readonly Position[], sessionId: string, player: PlayerState, person?: Position): Position | null {
     const room = this.zoneAt(destination)?.id;
+    const nearPerson = (at: Position) => !person || room !== undefined || distance(at, person) <= this.room.farthestTalkM();
     for (let reachM = SPOT_STEP_M; reachM <= SPOT_REACH_M; reachM += SPOT_STEP_M) {
       const spots = Math.ceil(2 * Math.PI * reachM / SPOT_STEP_M);
       for (let spot = 0; spot < spots; spot += 1) {
         const angle = spot / spots * 2 * Math.PI, at = { x: destination.x + Math.cos(angle) * reachM, z: destination.z + Math.sin(angle) * reachM };
-        if (taken.every(other => distance(other, at) >= PERSON_SPACING_M) && this.zoneAt(at)?.id === room && this.room.wayIsFree(sessionId, player, from, [at])) return at;
+        if (taken.every(other => distance(other, at) >= PERSON_SPACING_M) && this.zoneAt(at)?.id === room && nearPerson(at) && this.room.wayIsFree(sessionId, player, from, [at])) return at;
       }
     }
     return null;
@@ -308,12 +324,19 @@ export class Journeys {
 
   private searchLater(journey: Journey) {
     const nowMs = this.room.nowMs();
-    if (nowMs >= journey.patienceEndsAtMs) this.end(journey, "busy");
+    // Whoever has a way walks on along it, however long another search takes.
+    if (!journey.route && nowMs >= journey.patienceEndsAtMs) this.end(journey, "busy");
     else journey.nextSearchAtMs = nowMs + SEARCH_RETRY_MS;
   }
 
-  private stand(journey: Journey) {
+  /** The person has no way any more, so the patience for the next one begins. */
+  private dropRoute(journey: Journey) {
+    if (journey.route) journey.patienceEndsAtMs = this.room.nowMs() + SEARCH_PATIENCE_MS;
     journey.route = undefined;
+  }
+
+  private stand(journey: Journey) {
+    this.dropRoute(journey);
     this.room.halt(journey.sessionId);
   }
 

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { appendChatMessage, chatThreadKey } from "./socialState";
 import { ChatPanelView } from "./ChatPanelView";
-import { chatThreads } from "./chatPresentation";
+import { CHAT_DRAFT_WORDS, ChatOutbox, returnToDraft, refusalText, storedDrafts, withDraft, type UnsentMessage } from "./chatDrafts";
+import { chatThreadLabel, chatThreads } from "./chatPresentation";
 import { useChatThreads } from "./useChatThreads";
 import type { ChatMessage, ChatTransport } from "./chatTypes";
 import { playSocialNotificationSound } from "../../audio/notificationSounds";
@@ -22,7 +23,6 @@ interface ChatPanelProps {
   onNearby(message: ChatMessage): void;
 }
 const CHAT_HISTORY_ERROR_LABEL = "Could not load chat history.";
-const CHAT_SEND_ERROR_LABEL = "Message could not be sent.";
 
 export function ChatPanel({
   room,
@@ -40,13 +40,34 @@ export function ChatPanel({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [dmUsername, setDmUsername] = useState("");
   const [openedThreads, setOpenedThreads] = useState<string[]>([]);
-  const [text, setText] = useState("");
+  const [drafts, setDrafts] = useState(() => storedDrafts(officeId, username).read());
+  const outboxRef = useRef(new ChatOutbox());
+  const text = drafts[thread] ?? "";
+  const setText = (next: string) => {
+    storedDrafts(officeId, username).write(thread, next);
+    setDrafts((current) => withDraft(current, thread, next));
+  };
   const [error, setError] = useState<string | null>(null);
+  /** Why a message is not out. Loading old messages does not take this sentence away. */
+  const [sendProblem, setSendProblem] = useState<string | null>(null);
   const { summaries, unread, noteUnread } = useChatThreads({ endpoint, officeId, username, connection: room, messages, openThread: visible ? thread : null });
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
+  const giveBack = useCallback((message: UnsentMessage) => {
+    draftsRef.current = returnToDraft(draftsRef.current, message);
+    storedDrafts(officeId, username).write(message.thread, draftsRef.current[message.thread] ?? "");
+    setDrafts(draftsRef.current);
+  }, [officeId, username]);
+  useEffect(() => setDrafts(storedDrafts(officeId, username).read()), [officeId, username]);
+  const threadRef = useRef(thread);
+  threadRef.current = thread;
+  const summariesRef = useRef(summaries);
+  summariesRef.current = summaries;
   const officeRef = useRef(officeId);
   officeRef.current = officeId;
   const selectThread = useCallback((nextThread: string) => {
     setThread(nextThread);
+    setSendProblem(null);
     setOpenedThreads((current) => [...new Set([...current, nextThread])]);
   }, []);
   useEffect(() => {
@@ -61,6 +82,7 @@ export function ChatPanel({
     const removeMessage = room.onMessage(
       "chat-message",
       (message: ChatMessage) => {
+        outboxRef.current.arrived(message, username);
         setMessages((current) => appendChatMessage(current, message));
         const key = chatThreadKey(message, username);
         if (message.senderUsername !== username && noteUnread(key)) playSocialNotificationSound("chat");
@@ -69,14 +91,20 @@ export function ChatPanel({
     );
     const removeError = room.onMessage(
       "chat-error",
-      (message: { error?: string }) =>
-        setError(message.error ?? CHAT_SEND_ERROR_LABEL),
+      (answer: unknown) => {
+        const unsent = outboxRef.current.refused(answer);
+        if (unsent) giveBack(unsent);
+        setSendProblem(refusalText(answer, unsent, threadRef.current, unsent ? chatThreadLabel(unsent.thread, summariesRef.current) : ""));
+      },
     );
     return () => {
       removeMessage();
       removeError();
+      const unsent = outboxRef.current.lost();
+      unsent.forEach(giveBack);
+      if (unsent.length) setSendProblem(CHAT_DRAFT_WORDS.lineBroke);
     };
-  }, [room, officeId, username, onNearby, noteUnread]);
+  }, [room, officeId, username, onNearby, noteUnread, giveBack]);
   const threadMessages = messages.filter(
     (message) => chatThreadKey(message, username) === thread,
   );
@@ -124,7 +152,7 @@ export function ChatPanel({
       messages={threadMessages}
       text={text}
       dmUsername={dmUsername}
-      error={error}
+      error={sendProblem ?? error}
       connected={Boolean(room)}
       onText={setText}
       onDmUsername={setDmUsername}
@@ -132,6 +160,8 @@ export function ChatPanel({
       onEarlier={() => void loadHistory(threadMessages[0]?.id)}
       onSend={() => {
         if (!text.trim() || !room) return;
+        outboxRef.current.sent({ thread, text });
+        setSendProblem(null);
         room.send("chat", {
           scope: thread.startsWith("dm:") ? "dm" : thread,
           text,

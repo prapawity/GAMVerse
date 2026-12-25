@@ -1,4 +1,5 @@
 import { sameRoom } from "./seatRoom.js";
+import { Waves } from "./waves.js";
 import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 import { ProximityGroups } from "./proximityGroups.js";
 import { ConnectionGrace } from "./connectionGrace.js";
@@ -194,7 +195,11 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private pendingSitsBySessionId = new Map<string, PendingSit>();
   private autoSitScanAtBySessionId = new Map<string, number>();
   private activeFollowsBySessionId = new Map<string, ActiveFollow>();
-  private lastWaveAtBySessionId = new Map<string, number>();
+  private readonly waves = new Waves({
+    player: (sessionId) => this.state.players.get(sessionId),
+    username: (sessionId) => this.usernamesBySessionId.get(sessionId),
+    send: (sessionId, event, payload) => this.clients.find((entry) => entry.sessionId === sessionId)?.send(event, payload),
+  });
   private lastJumpAtBySessionId = new Map<string, number>();
   private lastPacketAt = new Map<string, number>();
   private activityRefreshAtBySessionId = new Map<string, number>();
@@ -529,24 +534,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
         this.stopFollowing(payload.followerSessionId, "cancelled");
       }
     });
-    this.onMessage("wave", (client: Client, payload: unknown) => {
-      const initiatingPlayer = this.state.players.get(client.sessionId);
-      if (!initiatingPlayer) return;
-      if (typeof payload !== "object" || payload === null || !("targetSessionId" in payload) || typeof payload.targetSessionId !== "string" || payload.targetSessionId === client.sessionId) return;
-      const target = this.state.players.get(payload.targetSessionId);
-      if (!target || target.presence !== "online") return;
-      const now = performance.now();
-      if (now - (this.lastWaveAtBySessionId.get(client.sessionId) ?? 0) < 900) return;
-      this.lastWaveAtBySessionId.set(client.sessionId, now);
-      const sender = this.state.players.get(client.sessionId);
-      const senderClient = this.clients.find((entry) => entry.sessionId === client.sessionId);
-      const targetClient = this.clients.find((entry) => entry.sessionId === payload.targetSessionId);
-      targetClient?.send("wave-notification", {
-        senderSessionId: client.sessionId,
-        senderName: sender?.displayName || this.usernamesBySessionId.get(client.sessionId) || "Someone",
-      });
-      senderClient?.send("wave-status", { status: "sent", targetName: target.displayName });
-    });
+    this.onMessage("wave", (client: Client, payload: unknown) => this.waves.wave(client.sessionId, payload));
     this.onMessage("auto-move-to-player", this.handleAutoMoveToPlayer.bind(this));
     this.onMessage("auto-move-cancel", (client: Client) => {
       const pendingDesk = this.deskTravel?.invalidate(client.sessionId);
@@ -919,7 +907,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.officeMapRequestAt.delete(client.sessionId);
     this.ghostHintAtBySessionId.delete(client.sessionId);
     this.lastBlasterShotAtBySessionId.delete(client.sessionId);
-    this.lastWaveAtBySessionId.delete(client.sessionId);
+    this.waves.forget(client.sessionId);
     this.lastJumpAtBySessionId.delete(client.sessionId);
     if (username) void recordOfficeActivity(this.officeId, username, "office.leave");
     this.clearSessionState(client.sessionId);

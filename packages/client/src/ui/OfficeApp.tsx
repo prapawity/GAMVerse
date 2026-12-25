@@ -21,6 +21,9 @@ import { MaintainerDiagnosticsPage } from "./diagnostics/MaintainerDiagnosticsPa
 import { createOfficeMediaSession } from "./media/officeMediaSession";
 import { voiceParticipantUsername } from "./media/mediaIdentity";
 import { type ChatTransport } from "./social/ChatPanel";
+import { FeatherIcon } from "./FeatherIcon";
+import { useWaves, WaveAlerts } from "./social/WaveAlerts";
+import { WAVE_NOTICE_MS, waveAnswerText } from "./social/waves";
 import { useOfficeSocial } from "./social/useOfficeSocial";
 import { OfficeSocialOverlay } from "./social/OfficeSocialOverlay";
 import { ReactionPicker } from "./social/ReactionPicker";
@@ -197,7 +200,6 @@ const officeActivityLocation = (activity: OfficeActivity) => {
 type PlayerSnapshot = { x: number; z: number; rotation: number; username: string; displayName: string; isMaintainer: boolean; characterId: CharacterSelectionId; petId: KenneyPetId | ""; weaponId: KenneyBlasterId | ""; vehicleId: KenneyVehicleId | ""; vehicleMode: "" | "manual" | "auto"; vehiclePropId: string; vehiclePropX: number; vehiclePropZ: number; vehiclePropRotation: number; sittingPropId: string; dancing: boolean; status: UserStatus; customStatusText: string; customStatusEmoji: string; customStatusExpiresAtMs: number; presence: "online" | "away"; nearby: boolean; hasDetailedPosition: boolean; handRaised: boolean; microphoneEnabled: boolean; cameraEnabled: boolean; screenShareEnabled: boolean };
 
 type FollowAlert = { followerSessionId: string; followerName: string };
-type WaveAlert = { senderSessionId: string; senderName: string };
 type BlasterVector = { x: number; y: number; z: number };
 type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: BlasterVector; end: BlasterVector };
 type AuthUser = { username: string; nickname: string | null; role: "maintainer" | "user"; characterId: CharacterSelectionId | null };
@@ -308,32 +310,6 @@ function TouchMoveButton({
       {children}
     </button>
   );
-}
-
-function FeatherIcon({ name, size = 18 }: { name: "mic" | "micOff" | "video" | "videoOff" | "screen" | "screenOff" | "headphones" | "headphonesOff" | "close" | "maximize" | "exit" | "car" | "lock" | "unlock" | "refresh" | "office" | "chat" | "people" | "clock"; size?: number }) {
-  const shared = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  const drawings = {
-    mic: <><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></>,
-    micOff: <><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9V5a3 3 0 0 0-5.83-1M5 10v2a7 7 0 0 0 11.4 5.45M19 10v2c0 .6-.08 1.17-.22 1.71M12 19v3m-4 0h8M2 2l20 20"/></>,
-    video: <><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></>,
-    videoOff: <><path d="m3 3 18 18M10.6 5H14a2 2 0 0 1 2 2v2l5-3v10l-5-3v2a2 2 0 0 1-.59 1.41M3 7v10a2 2 0 0 0 2 2h9"/></>,
-    screen: <><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4m-3-9 2-2 2 2 3-4"/></>,
-    screenOff: <><path d="m3 3 18 18M10 3h10a2 2 0 0 1 2 2v10M2 8V5a2 2 0 0 1 2-2h1m-1 7v7a2 2 0 0 0 2 2h11M8 21h8m-4-4v4"/></>,
-    headphones: <><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><path d="M5 13h2a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm12 0h2a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Z"/></>,
-    headphonesOff: <><path d="M3 14v-3a9 9 0 0 1 15.4-6.4M21 11v3M5 13h2a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2Zm12 0h2a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-1M2 2l20 20"/></>,
-    close: <><path d="m18 6-12 12M6 6l12 12"/></>,
-    maximize: <><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/></>,
-    exit: <><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></>,
-    car: <><path d="m5 11 1.5-5h11L19 11l2 2v5h-2m-14 0H3v-5l2-2Z"/><path d="M5 11h14M7 18h10"/><circle cx="7" cy="18" r="1.5"/><circle cx="17" cy="18" r="1.5"/></>,
-    lock: <><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></>,
-    unlock: <><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2m-3.5 9v3"/></>,
-    refresh: <><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 17.4 6.4L20 9M4 15l2.6 2.6A7 7 0 0 0 18.4 15"/></>,
-    office: <><path d="M3 21h18M5 21V5l7-3 7 3v16M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4"/></>,
-    chat: <><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></>,
-    people: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></>,
-    clock: <><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></>,
-  };
-  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" {...shared}>{drawings[name]}</svg>;
 }
 
 const endpoint = getRealtimeEndpoint();
@@ -568,7 +544,6 @@ export function OfficeApp() {
   const followingSessionId = following?.sessionId ?? null;
   const [mapPlayerAction, setMapPlayerAction] = useState<{ sessionId: string } | null>(null);
   const [followAlerts, setFollowAlerts] = useState<FollowAlert[]>([]);
-  const [waveAlerts, setWaveAlerts] = useState<WaveAlert[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [settingsReturn, setSettingsReturn] = useState<SettingsReturn | null>(null);
@@ -665,6 +640,9 @@ export function OfficeApp() {
     if (mapPlayerAction && !people.some(([id, player]) => id === mapPlayerAction.sessionId && player.presence === "online")) setMapPlayerAction(null);
   }, [people, mapPlayerAction]);
   const [userStatus, setUserStatus] = useState<UserStatus>("available");
+  const waves = useWaves(activeOffice?.id ?? "", authUser?.username ?? "");
+  const wavesRef = useRef(waves);
+  wavesRef.current = waves;
   const userStatusRef = useRef<UserStatus>("available");
   userStatusRef.current = userStatus;
   const toiletReturnPositionRef = useRef<{ x: number; z: number } | null>(null);
@@ -1504,7 +1482,7 @@ export function OfficeApp() {
     if (returned && !conversationKnown) return;
     if (conversationKnown) voiceHold.end();
     if (statusVoice !== "join") voiceMutedIntentRef.current = true;
-    if (availabilityPolicy(userStatus).suppressInterruptions) { setWaveAlerts([]); setFollowAlerts([]); }
+    if (availabilityPolicy(userStatus).suppressInterruptions) setFollowAlerts([]);
     const admission = conversationAdmissionIntentRef.current.receive(conversation, voiceRealtimeSessionKey);
     applyConversationMediaIntent(voiceSessionRef.current, conversationTarget, listening.effectiveMode, admission, voiceOffByStatus);
     if (returned) voiceSessionRef.current?.recover();
@@ -2290,10 +2268,8 @@ export function OfficeApp() {
           setFollowAlerts((current) => current.filter((alert) => alert.followerSessionId !== payload.followerSessionId));
         });
         room.onMessage("wave-notification", (payload: unknown) => {
-          if (availabilityPolicy(userStatusRef.current).suppressInterruptions) return;
-          if (typeof payload !== "object" || payload === null || !("senderSessionId" in payload) || typeof payload.senderSessionId !== "string" || !("senderName" in payload) || typeof payload.senderName !== "string") return;
-          if (!inboundAudioMutedRef.current) playSocialNotificationSound("wave");
-          setWaveAlerts((current) => [...current.filter((alert) => alert.senderSessionId !== payload.senderSessionId), { senderSessionId: payload.senderSessionId as string, senderName: payload.senderName as string }].slice(-3));
+          const quiet = availabilityPolicy(userStatusRef.current).suppressInterruptions || inboundAudioMutedRef.current;
+          if (wavesRef.current.receive(payload) && !quiet) playSocialNotificationSound("wave");
         });
         room.onMessage("room-presence", (payload: unknown) => {
           if (typeof payload !== "object" || payload === null || !("direction" in payload) || (payload.direction !== "enter" && payload.direction !== "exit") || !("zoneId" in payload) || typeof payload.zoneId !== "string") return;
@@ -2302,11 +2278,11 @@ export function OfficeApp() {
           }
         });
         room.onMessage("wave-status", (payload: unknown) => {
-          if (typeof payload !== "object" || payload === null || !("status" in payload) || payload.status !== "sent") return;
-          const targetName = "targetName" in payload && typeof payload.targetName === "string" ? payload.targetName : "them";
-          setAutoMoveNotice(`Wave sent to ${targetName}`);
+          const text = waveAnswerText(payload);
+          if (!text) return;
+          setAutoMoveNotice(text);
           if (autoMoveNoticeTimerRef.current !== undefined) window.clearTimeout(autoMoveNoticeTimerRef.current);
-          autoMoveNoticeTimerRef.current = window.setTimeout(() => setAutoMoveNotice(null), 1800);
+          autoMoveNoticeTimerRef.current = window.setTimeout(() => setAutoMoveNotice(null), WAVE_NOTICE_MS);
         });
         room.onMessage("meeting-zone", (payload: unknown) => {
           if (typeof payload === "object" && payload !== null && "active" in payload && typeof payload.active === "boolean") {
@@ -2516,7 +2492,6 @@ export function OfficeApp() {
           setPrivateZoneId(null);
           setFollowing(null);
           setFollowAlerts([]);
-          setWaveAlerts([]);
           nearbySessionIdsRef.current.clear();
           setMeetingZoneActive(false);
           peopleSignatureRef.current = "";
@@ -3079,16 +3054,9 @@ export function OfficeApp() {
           <button type="button" className="social-alert-action" onClick={() => roomRef.current?.send("follow-cancel", { followerSessionId: alert.followerSessionId })}>Cancel</button>
         </div>)}
       </div>}
-      {waveAlerts.length > 0 && <div className="social-alert-stack wave-alert-stack" role="region" aria-label="Waves from people">
-        {waveAlerts.map((alert) => <div className="social-alert wave-alert" key={alert.senderSessionId} role="dialog" aria-label={`${alert.senderName} waved to you`}>
-          <span className="social-alert-icon wave-hand" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 12V5a1.7 1.7 0 0 1 3.4 0v5-6a1.7 1.7 0 0 1 3.4 0v6-4a1.7 1.7 0 0 1 3.4 0v7l.8-1.8a1.8 1.8 0 0 1 3.3 1.4l-2.2 5.5A6 6 0 0 1 14 21h-1.5a6 6 0 0 1-4.2-1.7L4 15a1.8 1.8 0 0 1 2.5-2.6L8 14"/></svg></span>
-          <span className="social-alert-copy"><strong>{alert.senderName} waved to you</strong><small>Walk over and say hello.</small></span>
-          <button type="button" className="social-alert-walk" aria-label={`Walk to ${alert.senderName}`} title="Walk to them" onClick={() => { roomRef.current?.send("auto-move-to-player", { targetSessionId: alert.senderSessionId }); setWaveAlerts((current) => current.filter((item) => item.senderSessionId !== alert.senderSessionId)); }}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4v6h6M4 10a8 8 0 1 1 2 8"/><path d="m12 16 4-4-4-4m4 4H9"/></svg>
-          </button>
-          <button type="button" className="social-alert-close" aria-label="Dismiss wave notification" title="Dismiss" onClick={() => setWaveAlerts((current) => current.filter((item) => item.senderSessionId !== alert.senderSessionId))}><FeatherIcon name="close" size={16} /></button>
-        </div>)}
-      </div>}
+      <WaveAlerts waves={waves.waves} busy={!playersRef.current.has(localSessionIdRef.current ?? "") || availabilityPolicy(userStatus).suppressInterruptions}
+        sessionOf={(username) => [...playersRef.current].find(([, player]) => player.username === username && player.presence === "online")?.[0] ?? null}
+        onWalk={(targetSessionId) => roomRef.current?.send("auto-move-to-player", { targetSessionId })} onDismiss={waves.dismiss} />
 
       <div ref={audioOutputRef} className="audio-output" aria-label="Meeting audio" />
       {voiceError && <div className="voice-error" role="alert">{voiceError}<button onClick={() => setVoiceError(null)} aria-label="Dismiss audio error">×</button></div>}

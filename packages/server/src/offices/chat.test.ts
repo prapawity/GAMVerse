@@ -1,7 +1,7 @@
 import { CHAT_MIN_INTERVAL_MS, CHAT_BURST_CAP, CHAT_BURST_WINDOW_MS } from "@gammyverse/shared";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OfficeChat, ChatRateLimiter, resolveChatRecipients } from "./chat.js";
+import { OfficeChat, ChatRateLimiter, refusedChat, resolveChatRecipients } from "./chat.js";
 test("nearby recipients match server group and office reaches all", () => {
   const people = [
     { sessionId: "a", username: "alice", channel: "group1" },
@@ -167,4 +167,13 @@ test("exhausted chat burst stays throttled when a dropped user rejoins with a ne
   now = CHAT_BURST_WINDOW_MS;
   await chat.send(newSessionId, username, payload);
   assert.equal(delivered.at(-1), newSessionId);
+});
+
+test("a refused message goes back to the sender with the reason, so that no words are lost", async () => {
+  const chat = new OfficeChat("o", { role: async (user) => user === "alice" ? "user" : null, persist: async () => ({ id: "1", createdAt: "" }), people: () => [], now: () => 0, deliver: () => undefined });
+  const payload = { scope: "dm", text: "a long letter", targetUsername: "gone" };
+  const refused = async (value: unknown) => refusedChat(value, await chat.send("a", "alice", value).then(() => null, (error: unknown) => error));
+  assert.deepEqual(await refused(payload), { reason: "readerGone", scope: "dm", text: "a long letter", targetUsername: "gone" });
+  assert.deepEqual(await refused({ scope: "office", text: "again" }), { reason: "tooFast", scope: "office", text: "again" });
+  assert.deepEqual(await refused("nonsense"), { reason: "failed" });
 });

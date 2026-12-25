@@ -57,12 +57,13 @@ export class Map2dGround {
       // After an edit the new strips replace those of the old picture.
       this.overview = { canvas: known?.width === width && known.height === height ? known : newCanvas(width, height), plan, pxPerM, ordered: 0, painted: 0 };
     }
-    const overview = this.overview, { canvas, pxPerM } = overview, strip = Math.ceil(STRIP_PIXELS / canvas.width);
+    const overview = this.overview, { canvas, pxPerM, painted: shown } = overview, strip = Math.ceil(STRIP_PIXELS / canvas.width);
     while (overview.ordered < canvas.height && this.pictures.mayOrder) {
       const from = overview.ordered, to = (overview.ordered = Math.min(canvas.height, from + strip));
       this.pictures.order({ kind: "overview", pxPerM, rows: [from, to] }, (picture) => { putPicture(canvas, picture, from); overview.painted += to - from; });
     }
-    return overview.painted < canvas.height;
+    // Strips that come at once, without the painting thread, are not on the screen yet either.
+    return shown < canvas.height;
   }
 
   private drawOverview(ctx: CanvasRenderingContext2D, p: Map2dProjection, plan: GroundPlan): void {

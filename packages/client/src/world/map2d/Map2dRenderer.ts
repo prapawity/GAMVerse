@@ -43,6 +43,8 @@ import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, dr
 import { placementFeedback, type PlacementFeedback } from "../placementFeedback";
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
 import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
+import { artRedrawDue, beginArtFrame, endArtFrame, prepareArt } from "./artSprites";
+import { spritesOfProps } from "./map2dPropDrawing";
 
 const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)", MARQUEE_LINE_WIDTH_PX = 2;
 export interface Map2dListener {
@@ -374,7 +376,7 @@ export class Map2dRenderer {
     // Keep redrawing while floor tiles are still being built, so a still map sharpens within a few frames.
     const tilesPending = this.detailTilesPending;
     this.detailTilesPending = false;
-    if (playersChanged || petsChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending) {
+    if (playersChanged || petsChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending || artRedrawDue(state.nowMs)) {
       this.drawFrame(state);
       if (animatingSprite) this.lastSpriteAnimationDrawMs = state.nowMs;
     }
@@ -389,7 +391,8 @@ export class Map2dRenderer {
     const p = this.projection;
     const ctx = this.canvas.getContext("2d");
     if (!ctx) return;
-    beginMap2dSpriteFrame();
+    beginMap2dSpriteFrame({ x: p.widthPx / 2, y: p.heightPx / 2 });
+    beginArtFrame();
     ctx.setTransform(p.dpr, 0, 0, p.dpr, 0, 0);
     ctx.fillStyle = ctx.createPattern(spaceStarTile(), "repeat") ?? MAP2D_COLORS.outside;
     ctx.fillRect(0, 0, p.widthPx, p.heightPx);
@@ -482,8 +485,17 @@ export class Map2dRenderer {
       });
     }
     const sprites = endMap2dSpriteFrame();
+    endArtFrame();
+    this.prepareProps(state.layout?.props);
     if (sprites.pending) this.detailTilesPending = true;
     this.propsMove = sprites.moving;
+  }
+  private preparedProps: readonly RoomLayoutProp[] | undefined;
+  /** Has the pictures of the whole map painted in the background, once for each version of the map. */
+  private prepareProps(props: readonly RoomLayoutProp[] | undefined): void {
+    if (!props || props === this.preparedProps) return;
+    this.preparedProps = props;
+    prepareArt(spritesOfProps(props, this.projection.center));
   }
   private drawBackground(ctx: CanvasRenderingContext2D, p: Map2dProjection, state: Map2dFrame): void {
     if (this.staticLayout?.ground) {

@@ -32,12 +32,12 @@ function changingRows(floors: readonly FloorPlan[], depthPx: number): number[] {
   return [...rows].filter((y) => y >= 0 && y <= depthPx).sort((a, b) => a - b);
 }
 
-const isRim = (floors: readonly FloorPlan[], floor: FloorPlan, x: number, y: number, inside: number) => floor.edge === "shore" && inside < RIM_PX && !continues(floors, floor, x, y, MIDDLE_PX);
+const isRim = (floor: FloorPlan, x: number, y: number, inside: number) => floor.edge === "shore" && inside < RIM_PX && !continues(floor, x, y, MIDDLE_PX);
 
 /** Wider than a rim and a bulge together. */
 const FAR_INSIDE_PX = RIM_PX + BULGE_PX + 1;
 /** Adds the columns where the height of this floor changes along row `y`. */
-function addChanges(changes: Set<number>, floors: readonly FloorPlan[], floor: FloorPlan, y: number, widthPx: number): void {
+function addChanges(changes: Set<number>, floor: FloorPlan, y: number, widthPx: number): void {
   const left = Math.max(0, floor.left), right = Math.min(widthPx, floor.right);
   if (left >= right) return;
   changes.add(left); changes.add(right);
@@ -45,7 +45,7 @@ function addChanges(changes: Set<number>, floors: readonly FloorPlan[], floor: F
   if (!crooked && !sideways) return;
   let before = Number.NaN;
   for (let x = left; x < right; x += 1) {
-    const inside = depthInside(floor, x, y), here = inside < 0 ? -999 : isRim(floors, floor, x, y, inside) ? 999 : sideways ? riseAt(floor, x, y) : 0;
+    const inside = depthInside(floor, x, y), here = inside < 0 ? -999 : isRim(floor, x, y, inside) ? 999 : sideways ? riseAt(floor, x, y) : 0;
     if (here !== before) changes.add(x);
     before = here;
     // Far inside nothing changes until the same distance from the other side.
@@ -56,7 +56,7 @@ function addChanges(changes: Set<number>, floors: readonly FloorPlan[], floor: F
 /** Heights along row `y`, the same rule as `levelAt`. */
 function runsAt(floors: readonly FloorPlan[], shaping: ReadonlySet<number>, y: number, widthPx: number): Run[] {
   const onRow = floors.flatMap((floor, index) => (y >= floor.top && y < reachesSouth(floor) && shaping.has(index) ? [{ floor, index }] : [])), changes = new Set([0, widthPx]), runs: Run[] = [];
-  for (const { floor } of onRow) addChanges(changes, floors, floor, y, widthPx);
+  for (const { floor } of onRow) addChanges(changes, floor, y, widthPx);
   const places = [...changes].sort((a, b) => a - b);
   for (let i = 0; i < places.length - 1; i += 1) {
     const x = places[i]!, to = places[i + 1]!;
@@ -65,7 +65,7 @@ function runsAt(floors: readonly FloorPlan[], shaping: ReadonlySet<number>, y: n
       const inside = depthInside(floor, x, y);
       if (inside < 0) continue;
       const base = floor.rise === null ? carried : riseAt(floor, x, y);
-      level = base + (isRim(floors, floor, x, y, inside) ? RIM_RELIEF : standRelief(floor));
+      level = base + (isRim(floor, x, y, inside) ? RIM_RELIEF : standRelief(floor));
       owner = index;
       if (liftsOthers(floor)) carried = floor.rise === null ? base + standRelief(floor) : base;
     }

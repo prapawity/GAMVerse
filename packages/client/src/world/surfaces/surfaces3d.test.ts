@@ -107,3 +107,15 @@ test("the ground paints the pictures around the viewer first and drops the farth
   assert.ok((lookup.layerOfTile.image.data as Uint8Array)[(2 + 6) * lookup.columns + 2 + 6]! > 0);
   ground.dispose();
 });
+
+test("the ground is cut into its pieces only when somebody looks at it in 3D", () => {
+  const ground = new MapGround3d(room("horizontal"));
+  assert.equal(ground.root.children.length, 0, "whoever opens the office in 2D does not wait for it");
+  ground.update(20, 20);
+  const pieces = ground.root.children.length, first = (ground.root.children[0] as THREE.Mesh).geometry;
+  assert.ok(pieces > 0 && first.getAttribute("position").count > 0);
+  ground.update(20, 20);
+  assert.equal(ground.root.children.length, pieces);
+  assert.equal((ground.root.children[0] as THREE.Mesh).geometry, first, "and only once");
+  ground.dispose();
+});

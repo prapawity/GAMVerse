@@ -80,7 +80,7 @@ export function drawMap2dSceneOverlay(
   for (const wall of layout ? map2dWallDrawItems(layout) : []) {
     if (!wallVisible(wall.visualBounds, projection)) continue;
     if (wall.bounds && wall.bounds.near - wall.bounds.far > DEEP_OBSTACLE_MIN_DEPTH_M) deepObstacles.push(wall.bounds);
-    items.push({ depth: wall.depth(doorProgress), elevation: 0, order: 0, draw: behind(wall.stands)(actors => wall.draw(ctx, projection, actors, doorProgress)) });
+    items.push({ depth: wall.depth(doorProgress), elevation: 0, order: 0, draw: behind(wall.stands, wall.stands)(actors => wall.draw(ctx, projection, actors, doorProgress)) });
   }
   const hasElevatedProps = props.some(prop => (prop.elevation ?? 0) > 0);
   const supportIndex = hasElevatedProps
@@ -114,7 +114,7 @@ export function drawMap2dSceneOverlay(
     // Rugs and floor tiles lie under everything standing on them, whatever their centre.
     const flat = !isCivicForestThicket(prop) && isFlatGroundProp(definition, prop.elevation);
     const platform = isWalkOnPlatform(definition);
-    const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM, hidden = behind({ x: prop.x, z: prop.z, halfWidthM, halfDepthM });
+    const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM, hidden = behind({ x: prop.x, z: prop.z, halfWidthM, halfDepthM }, prop);
     if (!flat && !platform && !prop.elevation && halfDepthM * 2 > DEEP_OBSTACLE_MIN_DEPTH_M)
       deepObstacles.push({ left: prop.x - halfWidthM, right: prop.x + halfWidthM, far: prop.z - halfDepthM, near: prop.z + halfDepthM });
     // Standing props sort by their near (south) edge, as Gather y-sorts by an object's base, so a person

@@ -9,15 +9,16 @@ export type CameraPoseInput = {
   target: Vector3;
   yaw: number;
   pitch: number;
+  eyeHeightM?: number;
   elevation: number;
   distance: number;
   shoulderOffset: number;
 };
 
 export function computeCameraPose(input: CameraPoseInput): CameraPose {
-  const { mode, target, yaw, pitch, elevation, distance, shoulderOffset } = input;
+  const { mode, target, yaw, pitch, elevation, distance, shoulderOffset, eyeHeightM = FPP_EYE_HEIGHT_M } = input;
   if (mode === "fpp") {
-    const position = target.clone().add(new Vector3(0, FPP_EYE_HEIGHT_M, 0));
+    const position = target.clone().add(new Vector3(0, eyeHeightM, 0));
     const forward = new Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     return { position, lookAt: position.clone().add(forward), fov: FPP_FOV_DEG };
   }

@@ -8,6 +8,8 @@ export type NameTagContext = {
   firstPerson: boolean;
   /** The person stands in a room whose roof is closed from here. */
   covered: boolean;
+  /** A wall stands between the eyes and the person; only looked up in first person. */
+  behindWall?: boolean;
   distanceToCameraM: number;
 };
 
@@ -15,8 +17,8 @@ export type NameTagContext = {
  * Names stay visible in first person so you can tell who you are looking at; only your own tag is hidden there,
  * because your body is not drawn, and far-away tags fade out of the view.
  */
-export function shouldShowNameTag({ isLocal, map2d, firstPerson, covered, distanceToCameraM }: NameTagContext): boolean {
+export function shouldShowNameTag({ isLocal, map2d, firstPerson, covered, behindWall = false, distanceToCameraM }: NameTagContext): boolean {
   if (map2d || covered) return false;
   if (!firstPerson) return true;
-  return !isLocal && distanceToCameraM <= FPP_NAME_TAG_MAX_DISTANCE_M;
+  return !isLocal && !behindWall && distanceToCameraM <= FPP_NAME_TAG_MAX_DISTANCE_M;
 }

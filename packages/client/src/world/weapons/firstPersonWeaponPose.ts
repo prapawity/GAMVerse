@@ -13,7 +13,7 @@ export function firstPersonWeaponPose(kind: WeaponAction, remainingMs: number) {
   return {
     position: { x: melee ? 0.27 - swing * 0.14 : 0.27, y: melee ? -0.39 : -0.25, z: melee ? -0.7 - swing * 0.26 : -0.76 + progress * 0.075 },
     rotation: { x: melee ? -swing * 0.95 : 0, y: melee ? -swing * 0.15 : 0, z: melee ? swing * (kind === "staff" ? 0.55 : -0.45) : 0 },
-    model: { x: 0, y: melee ? 0.16 : 0, z: melee ? -0.04 : 0, pitch: melee ? MELEE_REST_PITCH_RAD : 0, yaw: melee ? 0 : Math.PI },
+    model: { x: 0, y: melee ? 0.16 : 0, z: melee ? -0.04 : 0, pitch: melee ? MELEE_REST_PITCH_RAD : 0, yaw: 0 },
     durationMs,
   };
 }

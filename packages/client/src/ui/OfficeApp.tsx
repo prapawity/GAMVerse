@@ -65,7 +65,7 @@ import { availabilityPolicy, USER_STATUSES, type UserStatus, type CustomStatus }
 import type { PersonActionCallbacks, PersonActionContext } from "./workspace/personActions";
 import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
-import { INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, campusWorldFromConfig, isPositionWalkable, isValidJumpEvent, readRoomLayout, roomLayoutZoneAt, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "@gammyverse/shared";
+import { INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, isValidJumpEvent, newlyBlockedEntrances, readRoomLayout, roomLayoutZoneAt, roomPropPlacementSupport, roomZoneEntranceIssues, spawnProblem, withExplicitGround, ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "@gammyverse/shared";
 import { createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -2329,34 +2329,24 @@ export function OfficeApp() {
 
   const saveMapSpawnPoint = (position: { x: number; z: number }) => {
     if (!activeOffice || !officeMapLayout || mapSpawnSaving) return;
-    if (!isPositionWalkable(position, campusWorldFromConfig({ version: 1, layout: officeMapLayout }))) {
-      setLobbyError("The spawn point must be placed on walkable ground.");
-      return;
-    }
-    setLobbyError(null);
-    setOfficeMapLayout({ ...officeMapLayout, spawnPoint: position });
+    const layout = { ...officeMapLayout, spawnPoint: position }, problem = spawnProblem(layout);
+    setLobbyError(problem);
+    if (problem) return;
+    setOfficeMapLayout(layout);
     setSpawnPlacementMode(false);
   };
 
   const saveMapDraft = async () => {
     if (!activeOffice || !officeMapLayout || mapSaving) return;
-    const changedZoneIds = new Set(officeMapLayout.zones.filter((zone) => {
-      const previous = mapEditBaseline?.zones.find((candidate) => candidate.id === zone.id);
-      const snapshot = (layout: RoomLayout, entry: RoomLayoutZone | undefined) => entry ? JSON.stringify({
-        zone: entry,
-        walls: layout.walls.filter((wall) => wall.id.startsWith(`${entry.id}-`)),
-        doors: layout.doors.filter((door) => door.id.startsWith(`${entry.id}-`)),
-      }) : null;
-      return snapshot(officeMapLayout, zone) !== snapshot(mapEditBaseline ?? officeMapLayout, previous);
-    }).map((zone) => zone.id));
-    if (roomZoneEntranceIssues(officeMapLayout, changedZoneIds).length) {
-      setLobbyError("A room entrance is blocked. Move the zone or its entrance before saving.");
+    if (newlyBlockedEntrances(officeMapLayout, mapEditBaseline).length) {
+      setLobbyError("A room entrance is blocked. Keep walls, water and hills without steps away from its door before saving.");
       return;
     }
+    const arrivalProblem = spawnProblem(officeMapLayout);
+    if (arrivalProblem) { setLobbyError(arrivalProblem); return; }
     if (officeMapLayout.zones.some((zone) => Math.abs(zone.x) + zone.width / 2 > mapDimensions.width / 2 || Math.abs(zone.z) + zone.depth / 2 > mapDimensions.depth / 2) ||
-        officeMapLayout.walls.some((wall) => Math.abs(wall.x) + (wall.axis === "horizontal" ? wall.length : wall.thickness) / 2 > mapDimensions.width / 2 || Math.abs(wall.z) + (wall.axis === "vertical" ? wall.length : wall.thickness) / 2 > mapDimensions.depth / 2) ||
-        (officeMapLayout.spawnPoint && !isPositionWalkable(officeMapLayout.spawnPoint, campusWorldFromConfig({ version: 1, layout: officeMapLayout })))) {
-      setLobbyError("The draft has items outside the map or an invalid spawn point. Fix them before saving.");
+        officeMapLayout.walls.some((wall) => Math.abs(wall.x) + (wall.axis === "horizontal" ? wall.length : wall.thickness) / 2 > mapDimensions.width / 2 || Math.abs(wall.z) + (wall.axis === "vertical" ? wall.length : wall.thickness) / 2 > mapDimensions.depth / 2)) {
+      setLobbyError("The draft has items outside the map. Move them inside before saving.");
       return;
     }
     setMapSaving(true);
@@ -2365,7 +2355,7 @@ export function OfficeApp() {
     try {
       const response = await fetch(`${endpoint}/offices/${activeOffice.id}/map`, {
         method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version: 1, configVersion: mapConfigVersion, layout: officeMapLayout }),
+        body: JSON.stringify({ version: 1, configVersion: mapConfigVersion, layout: withExplicitGround(officeMapLayout) }),
       });
       const result = await response.json() as { config?: unknown; configVersion?: number; error?: string };
       if (response.status === 409 && result.config) {

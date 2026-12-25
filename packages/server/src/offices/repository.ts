@@ -7,7 +7,7 @@ import { recordAuditEvent } from "../infra/audit.js";
 import { randomBytes } from "node:crypto";
 import { MAX_OFFICE_PROPS } from "./limits.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
-import { MAP_LIMITS, campusWorldFromConfig, isPositionWalkable, isValidPropInteraction, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { MAP_LIMITS, isTerrainTooDetailed, isValidPropInteraction, keepStoredGround, newlyBlockedEntrances, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, spawnProblem, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 export type OfficePersistenceDependencies = {
   store: Pool | null;
@@ -411,7 +411,9 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
   if (!Number.isInteger(expectedVersion) || Number(expectedVersion) < 1) throw new Error("Office map version is invalid.");
   const rawLayout = (value as { layout?: unknown }).layout;
   if (typeof rawLayout !== "object" || rawLayout === null) throw new Error("Map layout is invalid.");
-  const raw = rawLayout as Record<string, unknown>;
+  const previousResult = await storage.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
+  const previousLayout = readRoomLayout(previousResult.rows[0]?.config);
+  const raw = keepStoredGround(rawLayout as Record<string, unknown>, previousLayout);
   if (raw.dimensions !== undefined) {
     const dimensions = typeof raw.dimensions === "object" && raw.dimensions !== null ? raw.dimensions as Record<string, unknown> : null;
     if (!dimensions || !Number.isFinite(dimensions.width) || !Number.isFinite(dimensions.depth) || Number(dimensions.width) < 40 || Number(dimensions.depth) < 40 || Number(dimensions.width) > 1000 || Number(dimensions.depth) > 1000) throw new Error("Map dimensions must be between 40 and 1000 m.");
@@ -435,14 +437,12 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
   // Props have their own persistence endpoint/table. Map drafts can carry an
   // old or partial props array, so never validate or persist that client copy
   // as part of a map save.
-  const parsedLayout = readRoomLayout(value);
-  const layout: RoomLayout = { ...parsedLayout, props: [] };
-  const config = { version: 1, layout };
+  const layout: RoomLayout = { ...readRoomLayout({ layout: raw }), props: [] };
   if (layout.zones.length !== (Array.isArray(raw.zones) ? raw.zones.length : 0) ||
       layout.walls.length !== (Array.isArray(raw.walls) ? raw.walls.length : 0) ||
       layout.doors.length !== (Array.isArray(raw.doors) ? raw.doors.length : 0) ||
       (layout.floors?.length ?? 0) !== (Array.isArray(raw.floors) ? raw.floors.length : 0) ||
-      (raw.ground !== undefined && !layout.ground)) {
+      (raw.ground != null && !layout.ground)) {
     throw new Error("Map contains unsupported or malformed items.");
   }
   if (raw.spawnPoint !== undefined && !layout.spawnPoint) throw new Error("Spawn point is invalid.");
@@ -456,20 +456,12 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
   if (layout.floors?.some((floor) => !inside(floor.x, floor.z, floor.width, floor.depth))) throw new Error(`A floor is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.roadways?.some((road) => !inside(road.x, road.z, road.width, road.depth))) throw new Error(`A road is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.doors.some((door) => { const wall = layout.walls.find((entry) => entry.id === door.wallId); return !wall || Math.abs(door.offset) + door.width / 2 > wall.length / 2; })) throw new Error("A doorway must fit entirely within its wall.");
-  const previousResult = await storage.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
-  const previousLayout = readRoomLayout(previousResult.rows[0]?.config);
-  const changedZoneIds = new Set(layout.zones.filter((zone) => {
-    const previousZone = previousLayout.zones.find((entry) => entry.id === zone.id);
-    const zoneSnapshot = (source: typeof layout, selectedZone: typeof zone | undefined) => selectedZone ? {
-      zone: selectedZone,
-      walls: source.walls.filter((wall) => wall.id.startsWith(`${selectedZone.id}-`)),
-      doors: source.doors.filter((door) => door.id.startsWith(`${selectedZone.id}-`)),
-    } : null;
-    return JSON.stringify(zoneSnapshot(layout, zone)) !== JSON.stringify(zoneSnapshot(previousLayout, previousZone));
-  }).map((zone) => zone.id));
-  const blockedEntrance = roomZoneEntranceIssues(layout, changedZoneIds)[0];
-  if (blockedEntrance) throw new Error("This room entrance is blocked. Move the zone away from the map edge or another wall, or choose a different door wall.");
-  if (layout.spawnPoint && !isPositionWalkable(layout.spawnPoint, campusWorldFromConfig(config))) throw new Error("The spawn point must be placed on walkable ground.");
+  // Before anything that works out where people can walk: hostile floors would hold up every office.
+  if (isTerrainTooDetailed(layout)) throw new Error("The ground of this map has too many overlapping floors, hills or ponds. Use fewer or larger ones.");
+  const [blocked] = newlyBlockedEntrances(layout, previousLayout);
+  if (blocked) throw new Error(`This room entrance is blocked: ${layout.zones.find((zone) => zone.id === blocked.zoneId)?.name ?? blocked.zoneId}. Keep walls, water, hills without steps and the map edge away from its door, or choose a different door wall.`);
+  const arrivalProblem = spawnProblem(layout);
+  if (arrivalProblem) throw new Error(arrivalProblem);
   const client = await storage.connect();
   try {
     await client.query("BEGIN");

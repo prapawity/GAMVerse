@@ -25,7 +25,6 @@ import { schema, t } from "@colyseus/schema";
 import { CAMPUS_LAYOUT, campusPropPlacements } from "./campusLayout.js";
 import { readRoomLayout, roomPropCollisionClearanceRadius, roomPropCollisionFootprint } from "./roomLayout.js";
 import { isRoomWallProp } from "./roomWallProps.js";
-import type { RoomLayout } from "./roomLayout.js";
 export { VEHICLE_MODEL_LENGTH_M } from "./vehicleFootprints.js";
 export { TRANSPORTERS, type Transporter } from "./transporters.js";
 
@@ -40,6 +39,8 @@ export { campusRoomStyle, type CampusRoomStyle } from "./campusRoomStyles.js";
 export { generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
 export { createCampusOfficeDraft, type CampusInteriorPreset } from "./campusFurnishing.js";
 export { GROUND_LIMITS, MAP_LIMITS, MAX_OFFICE_PROPS } from "./mapLimits.js";
+export { newlyBlockedEntrances, roomZoneEntranceIssues, spawnProblem } from "./mapAccess.js";
+export { keepStoredGround, withExplicitGround } from "./mapGroundSave.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
 export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutFloor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone, RoomLayoutZoneKind } from "./roomLayout.js";
 
@@ -543,34 +544,6 @@ export function isPositionWalkable(position: Position, world: WorldConfig = WORL
     Math.abs(position.z) <= limitZ &&
     !hasNearbyBlocker(position, world)
   );
-}
-
-/** Checks that generated zone entrances have a walkable approach on the outside of the room. */
-export function roomZoneEntranceIssues(layout: RoomLayout, zoneIds?: ReadonlySet<string>) {
-  const world = campusWorldFromConfig({ version: 1, layout });
-  const issues: Array<{ zoneId: string; doorId: string }> = [];
-  for (const zone of layout.zones) {
-    if (zoneIds && !zoneIds.has(zone.id)) continue;
-    for (const door of layout.doors.filter((entry) => entry.id.startsWith(`${zone.id}-entrance-`))) {
-      const wall = layout.walls.find((entry) => entry.id === door.wallId);
-      if (!wall) { issues.push({ zoneId: zone.id, doorId: door.id }); continue; }
-      const horizontal = wall.axis === "horizontal";
-      const outwardSign = Math.sign(horizontal ? wall.z - zone.z : wall.x - zone.x);
-      if (!outwardSign) { issues.push({ zoneId: zone.id, doorId: door.id }); continue; }
-      const center = horizontal
-        ? { x: wall.x + door.offset, z: wall.z }
-        : { x: wall.x, z: wall.z + door.offset };
-      const lateralRoom = Math.max(0, door.width / 2 - world.playerRadius - 0.03);
-      const lateralOffsets = lateralRoom < 0.08 ? [0] : [0, -Math.min(0.16, lateralRoom), Math.min(0.16, lateralRoom)];
-      const approachDistances = [wall.thickness / 2 + world.playerRadius + 0.12, wall.thickness / 2 + world.playerRadius + 0.85, wall.thickness / 2 + world.playerRadius + 1.6];
-      const accessible = approachDistances.every((distance) => lateralOffsets.every((offset) => isPositionWalkable({
-        x: center.x + (horizontal ? offset : outwardSign * distance),
-        z: center.z + (horizontal ? outwardSign * distance : offset),
-      }, world)));
-      if (!accessible) issues.push({ zoneId: zone.id, doorId: door.id });
-    }
-  }
-  return issues;
 }
 
 export function isInsideMeetingZone(position: Position, wasInside = false, world: WorldConfig = WORLD): boolean {

@@ -39,7 +39,7 @@ export { campusRoomStyle, type CampusRoomStyle } from "./campusRoomStyles.js";
 export { generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
 export { createCampusOfficeDraft, type CampusInteriorPreset } from "./campusFurnishing.js";
 export { GROUND_LIMITS, MAP_LIMITS, MAX_OFFICE_PROPS } from "./mapLimits.js";
-export { newlyBlockedEntrances, roomZoneEntranceIssues, spawnProblem } from "./mapAccess.js";
+export { canWalkAway, newlyBlockedEntrances, roomZoneEntranceIssues, spawnProblem } from "./mapAccess.js";
 export { keepStoredGround, withExplicitGround } from "./mapGroundSave.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
 export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutFloor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone, RoomLayoutZoneKind } from "./roomLayout.js";

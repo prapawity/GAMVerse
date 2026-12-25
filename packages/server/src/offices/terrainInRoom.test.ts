@@ -11,7 +11,7 @@ const HILL: RoomLayoutFloor = { id: "hill", x: 10, z: 0, width: 10, depth: 20, l
 const POND: RoomLayoutFloor = { id: "pond", x: 6.5, z: 0, width: 1, depth: 20, look: "water" };
 
 type Internals = {
-  applyMapConfig(config: unknown, version: number): void; step(dt: number): void; exitVehicle(sessionId: string, player: PlayerState): boolean;
+  onJoin: OfficeRoom["onJoin"]; applyMapConfig(config: unknown, version: number): void; step(dt: number): void; exitVehicle(sessionId: string, player: PlayerState): boolean;
   movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
 };
 /** The real room with one person in it. */
@@ -70,4 +70,20 @@ test("a person at the foot of a new hill steps aside on the low ground", async (
     assert.notEqual(player.x, 4.9, "the edge of the hill stops people here");
     assert.ok(player.x < 5 && Math.hypot(player.x - 4.9, player.z) < 1.5, `${player.x}, ${player.z}`);
   });
+});
+
+test("a person who comes back is not put on the closed hill that stands where they left", async () => {
+  const comeBack = async (part: Partial<RoomLayout>) => {
+    let place = { x: 0, z: 0 };
+    await inRoom(garden(part), 0, (room) => {
+      const client = { sessionId: "bob", raw: () => {}, send: () => {}, leave: () => {} } as unknown as Parameters<OfficeRoom["onJoin"]>[0];
+      room.onJoin(client, { lastPosition: { x: 10, z: 0 } }, { username: "bob", mediaIdentity: "bob", characterId: null, officeRole: "user" });
+      const { x, z } = (room as unknown as OfficeRoom).state.players.get("bob")!;
+      place = { x, z };
+    });
+    return place;
+  };
+  assert.deepEqual(await comeBack({}), { x: 10, z: 0 });
+  const { x, z } = await comeBack({ floors: [{ ...HILL, width: 9, depth: 9 }] });
+  assert.equal(groundHeight(garden({ floors: [{ ...HILL, width: 9, depth: 9 }] }))(x, z), 0, `${x}, ${z}`);
 });

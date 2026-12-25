@@ -8,7 +8,7 @@ import { deskAssignmentFences } from "./deskAssignmentFences.js";
 import { readOfficeMapProjection } from "./officeMapProjection.js";
 import { DESK_ASSIGNMENT_MAP_CHANGED_LABEL, DESK_ASSIGNMENT_MEDIA_UNAVAILABLE_LABEL, DeskAssignmentError } from "./deskAssignments.js";
 import { buildMapPropsPatch, type DeskAssignmentFence } from "@gammyverse/shared";
-import { restrictedZoneWorld, findAccessibleSpawn, isAccessibleSpawn } from "./privateMovement.js";
+import { restrictedZoneWorld, findAccessibleSpawn } from "./privateMovement.js";
 import { classifyMapChange, findNearestWalkable } from "./mapChangeImpact.js";
 import { coalescedByKey } from "./coalescedRefresh.js";
 import { vehicleExitPosition } from "./vehicleExitPosition.js";
@@ -701,10 +701,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       : null;
     // Client storage may suggest a return point, but the room still owns
     // spawn authority and accepts it only if it is walkable, accessible,
-    // inside the map, and clear of other players.
-    const spawn = preferredPosition && isAccessibleSpawn(preferredPosition, occupied, accessWorld)
-      ? preferredPosition
-      : findAccessibleSpawn(occupied, accessWorld);
+    // inside the map, clear of other players and not cut off from the map.
+    const spawn = findAccessibleSpawn(occupied, accessWorld, preferredPosition);
     if(!spawn){this.sessionSecurity.finish(auth.username,client.sessionId);client.leave(OFFICE_ACCESS_REVOKED_CLOSE_CODE,SPAWN_ACCESS_UNAVAILABLE_LABEL);return;}
     const player = new PlayerState();
     player.x = spawn.x;

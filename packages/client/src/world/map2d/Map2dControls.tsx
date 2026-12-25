@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { map2dTravelMessage, type Map2dTravelFeedback } from "./map2dTravelFeedback";
 import { CAMERA_ZOOM_BUTTON_RATIO } from "../camera/constants";
 import { MAP2D_REFERENCE_SCALE_PX_PER_M, MAP2D_MAX_SCALE_PX_PER_M, MAP2D_MIN_SCALE_PX_PER_M } from "./constants";
 import "./Map2dControls.css";
@@ -11,7 +10,6 @@ const RECENTER_LABEL = "Recenter on you";
 const FOLLOW_LABEL = "Follow character";
 const STOP_FOLLOWING_LABEL = "Stop following character";
 const CHARACTER_ACTIONS_LABEL = "Character actions";
-const CANCEL_TRAVEL_LABEL = "Cancel travel";
 
 export interface Map2dControlsProps {
   scalePxPerM: number;
@@ -21,19 +19,13 @@ export interface Map2dControlsProps {
   onFocus: () => void;
   onToggleFollow: () => void;
   tools?: ReactNode;
-  travelFeedback?: Map2dTravelFeedback | null;
-  onCancelTravel?: () => void;
 }
 
-export function Map2dControls({ scalePxPerM, following, disabled = false, onZoom, onFocus, onToggleFollow, tools, travelFeedback, onCancelTravel }: Map2dControlsProps) {
+export function Map2dControls({ scalePxPerM, following, disabled = false, onZoom, onFocus, onToggleFollow, tools }: Map2dControlsProps) {
   const [activeGroup, setActiveGroup] = useState<"character" | "zoom" | null>(null);
   const focusLabel = following ? FOLLOWING_LABEL : RECENTER_LABEL;
   const zoomPercent = Math.round(scalePxPerM / MAP2D_REFERENCE_SCALE_PX_PER_M * ZOOM_PERCENT_PER_RATIO);
   return <aside className="map2d-controls world-control-dock" aria-label="2D map controls">
-    {travelFeedback?.status === "started" && <div className="map2d-travel-feedback">
-      <span role="status" aria-live="polite">{map2dTravelMessage(travelFeedback)}</span>
-      {onCancelTravel && <button type="button" disabled={disabled} onClick={onCancelTravel}>{CANCEL_TRAVEL_LABEL}</button>}
-    </div>}
     <div className="map2d-control-stack">
       <div className={`world-control-group${activeGroup === "character" ? " is-active" : ""}`}>
         {activeGroup === "character" && <div className="world-control-actions map2d-character-actions" id="map2d-character-actions" role="group" aria-label={CHARACTER_ACTIONS_LABEL}>

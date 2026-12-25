@@ -1,4 +1,3 @@
-import type { Map2dTravelFeedback } from "./map2d/map2dTravelFeedback";
 import type { Dispatch, SetStateAction } from "react";
 import { cameraZoomButtonEvent } from "./camera/cameraInput";
 import type { CameraEvent, CameraState } from "./camera/cameraState";
@@ -24,8 +23,6 @@ interface WorldControlsProps {
   dispatchCamera: (event: CameraEvent) => void;
   onReserveMeetingRoom?: () => void;
   tppZoomMaxDistanceM: number;
-  travelFeedback?: Map2dTravelFeedback | null;
-  onCancelTravel?: () => void;
 }
 
 function EditingControls({ canEditMap, onEditMap, onModifyProps, activeFloatingGroup, setActiveFloatingGroup, mapEditorUsername, mapEditLockPending, appPaused }: WorldControlsProps) {
@@ -125,8 +122,6 @@ export function WorldControls(props: WorldControlsProps) {
     onFocus={() => { dispatchCamera({ type: "set-view", view: "2d" }); dispatchCamera({ type: "focus-character" }); }}
     onToggleFollow={() => dispatchCamera(cameraState.following ? { type: "manual-drag" } : { type: "focus-character" })}
     tools={<><MeetingScheduleControl appPaused={appPaused} onReserveMeetingRoom={props.onReserveMeetingRoom} /><EditingControls {...props} /></>}
-    travelFeedback={props.travelFeedback}
-    onCancelTravel={props.onCancelTravel}
   />;
   return (      <div className="world-control-dock" aria-label="Map controls">
         <CharacterControls {...props} />

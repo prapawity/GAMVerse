@@ -1,3 +1,4 @@
+import { nameAt, type NameRect } from "../people/nameLayout";
 import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
 import { LOCATE_PULSE_MS, MAP2D_DRAG_THRESHOLD_PX, MAP2D_PICK_RADIUS_PX } from "./constants";
 import {
@@ -13,7 +14,11 @@ export function pickMap2dPlayer(
   projection: Map2dProjection,
   players: ReadonlyMap<string, PickableMap2dPlayer>,
   point: ScreenPoint,
+  names: readonly (NameRect & { sessionId: string })[] = [],
 ): string | null {
+  // A name lies on top of everything, so it is what was pressed.
+  const named = nameAt(names, point.x, point.y);
+  if (named) return named;
   let nearest: string | null = null;
   const pickRadiusPx = MAP2D_PICK_RADIUS_PX;
   let distancePx = pickRadiusPx;

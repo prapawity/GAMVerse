@@ -6,7 +6,7 @@ import type { AvatarPose } from "./avatarPoseSmoother";
 import type { AvatarPortraits } from "./avatarPortraits";
 import { map2dNamePillTopPx } from "./avatarPortraitGeometry";
 import { drawMap2dAvatar, drawMap2dSpeakingRing, isUploadedCharacter, type RestingPlace } from "./map2dAvatarDrawing";
-import { drawMap2dLooseBadge, drawMap2dNameTags, placeMap2dNameTags } from "./map2dNameTags";
+import { drawMap2dLooseBadge, drawMap2dNameTags, placeMap2dNameTags, type Map2dNameTag } from "./map2dNameTags";
 import { NAME_TAG } from "../people/personTag";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
 import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
@@ -56,6 +56,7 @@ function restingPlace(seat: string | undefined, props: readonly RoomLayoutProp[]
   return isComputerSeat(seat, props) ? "computer" : undefined;
 }
 
+/** Draws everything that moves. Returns where the names are, so that a press on one can find its person. */
 export function drawMap2dDynamic(
   ctx: CanvasRenderingContext2D,
   p: Map2dProjection,
@@ -73,7 +74,7 @@ export function drawMap2dDynamic(
   afterScene?: () => void,
   petSprites?: PetSpriteAtlases,
   idleAnimationsEnabled = false,
-): void {
+): readonly Map2dNameTag[] {
   players = map2dRestingPlayers(players, layoutProps);
   const renderDistanceSquared = MAP2D_ACTOR_RENDER_DISTANCE_M * MAP2D_ACTOR_RENDER_DISTANCE_M;
   players = new Map(Array.from(players).filter(([id, player]) => {
@@ -123,6 +124,7 @@ export function drawMap2dDynamic(
         Math.sin(nowMs / DECORATION_ANIMATION_PERIOD_MS) * DECORATION_RISE_PX,
     );
   }
+  return tags;
 }
 
 export function drawMap2dInteraction(

@@ -1,4 +1,4 @@
-import { availabilityPolicy, isMeetOfferSnapshot, type MeetActionCommand, type MeetOffer, type MeetOfferSnapshot, type UserStatus } from "@gammyverse/shared";
+import { MEET_WORDS, availabilityPolicy, isMeetOfferSnapshot, withName, type MeetActionCommand, type MeetOffer, type MeetOfferSnapshot, type UserStatus } from "@gammyverse/shared";
 
 export const MEET_AVAILABILITY_BLOCKED_LABEL = "Meet invitations are unavailable while you or this person are Busy, In meeting or Away.";
 const EXPIRED_LABEL = "This invitation has expired.";
@@ -37,4 +37,14 @@ export function meetOfferActions(offer: MeetOffer, sessionId: string, status: Us
     return { action: value, label, disabled: disabledReason !== null, disabledReason };
   };
   return offer.from.sessionId === sessionId ? [action("cancel", CANCEL_LABEL, false)] : [action("accept", ACCEPT_LABEL, true), action("decline", DECLINE_LABEL, false)];
+}
+
+/** What a card says to this side of the invitation: the one who comes and the one who waits read different words. */
+export function meetOfferText(offer: MeetOffer, sessionId: string): { heading: string; state: string } {
+  const outgoing = offer.from.sessionId === sessionId, other = outgoing ? offer.to : offer.from;
+  const heading = offer.kind === "meet" ? outgoing ? MEET_WORDS.askedToMeet : MEET_WORDS.asksToMeet : outgoing ? MEET_WORDS.askedToCome : MEET_WORDS.asksToCome;
+  const accepted = offer.kind === "meet" ? MEET_WORDS.acceptedMeet : outgoing ? MEET_WORDS.acceptedComing : MEET_WORDS.acceptedGoing;
+  const state = offer.state === "pending" ? MEET_WORDS.waiting : offer.state === "accepted" ? accepted : MEET_WORDS[offer.state];
+  const name = other.displayName || other.username;
+  return { heading: withName(heading, name), state: withName(state, name) };
 }

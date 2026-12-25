@@ -16,9 +16,8 @@ export function useConversationRequest(room: ConversationTransport | null) {
     clearTimer();
     setState({ owner: room, pending: false, error });
   }, [room, clearTimer]);
-  const send = useCallback((event: string, payload: object): boolean => {
+  const send = useCallback((event: string, payload: object, requestId: string = crypto.randomUUID()): boolean => {
     if (!room) { setState({ owner: room, pending: false, error: RECONNECT_LABEL }); return false; }
-    const requestId = crypto.randomUUID();
     if (!request.current.begin(requestId, Date.now())) return false;
     setState({ owner: room, pending: true, error: null });
     timer.current = setTimeout(() => acknowledge(requestId, REQUEST_TIMEOUT_LABEL), CONVERSATION_REQUEST_TIMEOUT_MS);

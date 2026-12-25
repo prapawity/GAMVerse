@@ -64,3 +64,17 @@ export function layoutNames(candidates: readonly NameCandidate[], viewport: View
   }
   return placed;
 }
+
+/** A name is small, so a press close beside it counts too. */
+const NAME_PRESS_MARGIN_PX = 6;
+/** Whose name was pressed, or null when none was meant. */
+export function nameAt(names: Iterable<NameRect & { sessionId: string }>, xPx: number, yPx: number): string | null {
+  let nearest: string | null = null, distancePx = NAME_PRESS_MARGIN_PX;
+  for (const { sessionId, leftPx, topPx, widthPx, heightPx } of names) {
+    const beside = Math.max(leftPx - xPx, xPx - leftPx - widthPx, topPx - yPx, yPx - topPx - heightPx, 0);
+    if (beside > distancePx) continue;
+    nearest = sessionId;
+    distancePx = beside;
+  }
+  return nearest;
+}

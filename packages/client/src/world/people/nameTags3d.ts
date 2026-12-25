@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from "three";
-import { layoutNames, type NameCandidate } from "./nameLayout";
+import { layoutNames, nameAt, type NameCandidate } from "./nameLayout";
 import { NAME_TAG, personBadge, type PersonBadge } from "./personTag";
 
 /** Names a little outside the picture keep their place, so they do not jump at the edge. */
@@ -53,6 +53,11 @@ export class NameTags3d {
       if (place) this.move(tag, place.leftPx, place.topPx);
       this.show(tag, Boolean(place));
     }
+  }
+
+  /** Whose name is at this place of the picture. Names lie over the scene but let every press through to it. */
+  at(xPx: number, yPx: number): string | null {
+    return nameAt(Array.from(this.tags).filter(([, tag]) => tag.shown).map(([sessionId, { left, top, width, height }]) => ({ sessionId, leftPx: left, topPx: top, widthPx: width, heightPx: height })), xPx, yPx);
   }
 
   hide(): void {

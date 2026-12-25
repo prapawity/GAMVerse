@@ -24,6 +24,8 @@ test("overlapping players pick nearest and distant clicks miss", () => {
     "near",
   );
   assert.equal(pickMap2dPlayer(PROJECTION, players, { x: 0, y: 0 }), null);
+  const names = [{ sessionId: "far", leftPx: 0, topPx: 0, widthPx: 60, heightPx: 28 }];
+  assert.equal(pickMap2dPlayer(PROJECTION, players, { x: 20, y: 10 }, names), "far", "the name opens its person as the figure does");
 });
 test("locate switches to 2D detached and expires a pulse", () => {
   const state = locateMap2d({ x: 3, z: 9 }, "target", 100);

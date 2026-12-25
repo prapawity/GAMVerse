@@ -660,7 +660,7 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
     );
     const invite = inviteResult.rows[0];
     if (!invite || (invite.invited_username && invite.invited_username !== username)) {
-      const officeId = await officeOfMember(client, "join", token, username);
+      const officeId = await officeOfMember(client, { kind: "join", token }, username);
       if (!officeId) throw new DeadLinkError();
       await client.query("COMMIT");
       return officeId;

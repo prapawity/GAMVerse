@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { acceptOfficeEntryLink, acceptPendingOfficeInvite, getInviteRouteToken, getOfficeShareRouteToken } from "./officeEntryLink";
+import { acceptOfficeEntryLink, acceptPendingOfficeInvite, entryLinkOf } from "./officeEntryLink";
 
 const TOKEN = "a".repeat(43);
 test("share links survive route parsing without becoming single-use invitations", () => {
-  assert.equal(getOfficeShareRouteToken(`/share/${TOKEN}`), TOKEN);
-  assert.equal(getInviteRouteToken(`/share/${TOKEN}`), null);
-  assert.equal(getInviteRouteToken(`/join/${TOKEN}`), TOKEN);
-  assert.equal(getOfficeShareRouteToken(`/join/${TOKEN}`), null);
+  assert.deepEqual(entryLinkOf(`/share/${TOKEN}`), { kind: "share", token: TOKEN });
+  assert.deepEqual(entryLinkOf(`/join/${TOKEN}/`), { kind: "join", token: TOKEN });
+  for (const path of ["/", `/share/${TOKEN}a`, "/join/short", `/join/${TOKEN}/x`, `/reset/${TOKEN}`]) assert.equal(entryLinkOf(path), null, path);
 });
 test("reusable and single-use recipients submit to their respective authenticated endpoints", async () => {
   for (const [route, path] of [["share", "/office-invites/share-links/accept"], ["join", "/office-invites/accept"]]) {

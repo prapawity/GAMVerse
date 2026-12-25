@@ -1,5 +1,4 @@
-import { isInvitationView, type InvitationView } from "@gammyverse/shared";
-import type { EntryLink } from "./entryNotice";
+import { isInvitationView, type EntryLink, type InvitationView } from "@gammyverse/shared";
 import { requestJson } from "./plainRequest";
 
 export const INVITATION_WORDS = {

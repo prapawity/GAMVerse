@@ -1,5 +1,7 @@
 export const USERNAME_MIN_CHARACTERS = 3;
 export const USERNAME_MAX_CHARACTERS = 24;
+/** The rule below in words, for the form and for a refusal of the server. */
+export const USERNAME_RULE_TEXT = `${USERNAME_MIN_CHARACTERS} to ${USERNAME_MAX_CHARACTERS} English letters or numbers. Dot, dash and underscore are fine, spaces are not.`;
 export const DISPLAY_NAME_MAX_CHARACTERS = 32;
 export const PASSWORD_MIN_CHARACTERS = 8;
 export const PASSWORD_MAX_CHARACTERS = 128;

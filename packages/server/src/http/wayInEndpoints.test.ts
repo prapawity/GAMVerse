@@ -27,7 +27,7 @@ test("looking at an invitation needs no sign-in and has a limit that a whole off
   const seen: unknown[][] = [];
   const call = server((app) => registerEntryLinkEndpoints(app, { session: async () => null, look: async (...args) => { seen.push(args); return { valid: true, officeName: "Garden House", inviterName: null }; } }));
   assert.deepEqual(await call("POST /office-invites/look", { kind: "share", token: "t" }), { status: 200, body: { valid: true, officeName: "Garden House", inviterName: null } });
-  assert.deepEqual(seen[0], ["share", "t"]);
+  assert.deepEqual(seen[0], [{ kind: "share", token: "t" }]);
   assert.ok(LOOKS_PER_ADDRESS >= 200, "100 people behind one address, some of them twice");
   for (let i = 1; i < LOOKS_PER_ADDRESS; i++) await call("POST /office-invites/look");
   assert.equal((await call("POST /office-invites/look")).status, 429);

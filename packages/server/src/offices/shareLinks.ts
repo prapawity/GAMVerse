@@ -100,7 +100,7 @@ export class OfficeShareLinks {
          FOR UPDATE`, [tokenHash(payload.token), officeId]);
       const link = linkResult.rows[0];
       if (!link) {
-        const known = await officeOfMember(client, "share", payload.token, username);
+        const known = await officeOfMember(client, { kind: "share", token: payload.token }, username);
         if (!known) throw new DeadLinkError();
         return known;
       }

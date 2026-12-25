@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { normalizeAccountUsername } from "@gammyverse/shared";
+import { isLinkToken, normalizeAccountUsername } from "@gammyverse/shared";
 import { recordAuditEvent } from "../infra/audit.js";
 import { database } from "../infra/db.js";
 import { tokenHash } from "../infra/tokenHash.js";
@@ -8,7 +8,6 @@ import { newPasswordHash, validPassword } from "./passwordHash.js";
 
 export const RESET_LINK_LIFETIME_MS = 15 * 60 * 1000;
 export const RESET_LINK_ENDED = "This link has run out. Ask the person who looks after GAMVerse for a new one.";
-const TOKEN_FORMAT = /^[A-Za-z0-9_-]{30,100}$/;
 const OPEN_LINK = "token_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now()";
 
 export async function createPasswordResetLink(actorValue: unknown, usernameValue: unknown) {
@@ -34,7 +33,7 @@ export async function createPasswordResetLink(actorValue: unknown, usernameValue
 
 /** Whose link it is, while it works. The page asks when it opens, so that nobody types a password for a dead link. */
 export async function readPasswordResetLink(tokenValue: unknown): Promise<{ username: string } | null> {
-  if (!database || typeof tokenValue !== "string" || !TOKEN_FORMAT.test(tokenValue)) return null;
+  if (!database || !isLinkToken(tokenValue)) return null;
   const { rows } = await database.query<{ username: string }>(`SELECT username FROM app_password_resets WHERE ${OPEN_LINK}`, [tokenHash(tokenValue)]);
   return rows[0] ? { username: rows[0].username } : null;
 }

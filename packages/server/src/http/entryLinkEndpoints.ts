@@ -27,7 +27,7 @@ export function registerEntryLinkEndpoints(app: App, overrides: Partial<typeof d
     response.setHeader("Cache-Control", "no-store");
     const wait = limiter.check(clientKey(request));
     if (wait > 0) { response.setHeader("Retry-After", String(wait)); response.status(429).json({ error: `Too many tries. ${retryText(wait)}` }); return; }
-    try { response.json(await d.look(request.body?.kind, request.body?.token)); }
+    try { response.json(await d.look(request.body)); }
     catch (error) { logServerError("api", "invitation.look.failed", error); response.status(503).json({ error: NOT_NOW_LABEL }); }
   });
   const accept = (path: string, action: (username: string, body: Record<string, unknown>) => Promise<string>) => app.post(path, async (request, response) => {

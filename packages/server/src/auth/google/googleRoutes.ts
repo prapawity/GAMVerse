@@ -1,4 +1,4 @@
-import { normalizeAccountUsername, normalizeDisplayName } from "@gammyverse/shared";
+import { isLinkToken, normalizeAccountUsername, normalizeDisplayName, USERNAME_RULE_TEXT } from "@gammyverse/shared";
 import { database } from "../../infra/db.js";
 import { createWriteRateLimiter } from "../../http/writeRateLimit.js";
 import { clientKey } from "../../http/clientKey.js";
@@ -18,7 +18,6 @@ import type { PlatformRole } from "../service.js";
 export const AUTH_RATE_LIMIT = 300;
 const AUTH_RATE_WINDOW_MS = 60_000;
 const COOKIE_PATH = "/auth/google";
-const PENDING_TOKEN_FORMAT = /^[A-Za-z0-9_-]{30,100}$/;
 
 // Redirect targets are fixed paths on the configured client origin. Nothing from the request ever becomes a redirect target.
 const REDIRECT_HOME = "/";
@@ -193,10 +192,10 @@ export function registerGoogleRoutes(app: App, dependencies: GoogleRouteDependen
     if (!await registrationOpen()) { response.status(423).json({ error: REGISTRATION_CLOSED_LABEL }); return; }
     const token = request.body?.pendingToken;
     const username = normalizeAccountUsername(request.body?.username);
-    if (typeof token !== "string" || !PENDING_TOKEN_FORMAT.test(token)) { response.status(400).json({ error: "This sign-up link is invalid or expired. Start again." }); return; }
+    if (!isLinkToken(token)) { response.status(400).json({ error: "This sign-up link is invalid or expired. Start again." }); return; }
     const nickname = normalizeDisplayName(request.body?.displayName);
     if (nickname === undefined) { response.status(400).json({ error: "The name others see can have up to 32 characters." }); return; }
-    if (!username) { response.status(400).json({ error: "The sign-in name needs 3 to 24 English letters or numbers, without spaces." }); return; }
+    if (!username) { response.status(400).json({ error: `This sign-in name does not work. ${USERNAME_RULE_TEXT}` }); return; }
     try {
       const result = await d.completePendingSignup(token, username, undefined, nickname);
       if (!result.ok) {

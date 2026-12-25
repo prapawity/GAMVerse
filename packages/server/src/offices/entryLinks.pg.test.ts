@@ -22,16 +22,16 @@ after(async () => { await closeDatabase(); await testDatabase?.remove(); });
 
 test("a visitor learns office and host from a working link, and one short answer from every other link", { skip }, async () => {
   const share = await links.create("manee", office.id), once = await createOfficeInvite("manee", false, office.id, undefined, "user");
-  assert.deepEqual(await readInvitation("share", share.token), { valid: true, officeName: "Garden House", inviterName: null }, "a sign-in name is not given to strangers");
+  assert.deepEqual(await readInvitation({ kind: "share", token: share.token }), { valid: true, officeName: "Garden House", inviterName: null }, "a sign-in name is not given to strangers");
   await updateAccountNickname("manee", "มานี");
-  for (const [kind, token] of [["share", share.token], ["join", once.token]] as const) assert.deepEqual(await readInvitation(kind, token), { valid: true, officeName: "Garden House", inviterName: "มานี" });
+  for (const [kind, token] of [["share", share.token], ["join", once.token]] as const) assert.deepEqual(await readInvitation({ kind, token }), { valid: true, officeName: "Garden House", inviterName: "มานี" });
   const named = await createOfficeInvite("manee", false, office.id, "third", "user");
   await acceptOfficeInvite("guest", once.token);
   await links.revoke("manee", office.id, share.id);
   const ended = await links.create("manee", office.id);
   await database!.query("UPDATE app_office_share_links SET expires_at = now() - interval '1 minute' WHERE id = $1", [ended.id]);
   for (const [kind, token] of [["join", once.token], ["join", named.token], ["share", share.token], ["share", ended.token], ["join", "a".repeat(43)], ["share", "short"], ["share", undefined], ["other", share.token]] as const) {
-    assert.deepEqual(await readInvitation(kind, token), { valid: false }, `${kind} ${token}`);
+    assert.deepEqual(await readInvitation({ kind, token }), { valid: false }, `${kind} ${token}`);
   }
 });
 
@@ -48,6 +48,6 @@ test("a member who opens the old link again gets into the office; everybody else
   await removeOfficeMember("manee", false, office.id, "second");
   await assert.rejects(acceptOfficeInvite("second", once.token), DeadLinkError, "a removed person does not come back with it");
   await deleteOffice("manee", false, office.id);
-  assert.deepEqual(await readInvitation("share", share.token), { valid: false });
+  assert.deepEqual(await readInvitation({ kind: "share", token: share.token }), { valid: false });
   await assert.rejects(links.accept("manee", { token: share.token }), DeadLinkError);
 });

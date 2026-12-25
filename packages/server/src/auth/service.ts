@@ -1,5 +1,5 @@
 import { tokenHash } from "../infra/tokenHash.js";
-import { ENTRY_REFUSAL, normalizeAccountUsername as normalizeUsername, normalizeDisplayName, similarUsernames } from "@gammyverse/shared";
+import { ENTRY_REFUSAL, normalizeAccountUsername as normalizeUsername, normalizeDisplayName, similarUsernames, USERNAME_RULE_TEXT } from "@gammyverse/shared";
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -90,7 +90,7 @@ export async function registerAccount(usernameValue: unknown, passwordValue: unk
   const username = normalizeUsername(usernameValue);
   const nickname = normalizeDisplayName(displayName);
   if (nickname === undefined) return { error: "The name others see can have up to 32 characters." };
-  if (!username) return { error: "The sign-in name needs 3 to 24 English letters or numbers, without spaces." };
+  if (!username) return { error: `This sign-in name does not work. ${USERNAME_RULE_TEXT}` };
   if (!validPassword(passwordValue)) return { error: "The password needs at least 8 characters." };
 
   const { salt, passwordHash } = await newPasswordHash(passwordValue);

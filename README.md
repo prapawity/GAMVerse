@@ -114,7 +114,7 @@ before retrying. LiveKit signaling uses a separate HTTPS endpoint at port 7880.
 
 For a custom local hostname, set `DEV_HOST` in an ignored `.env` file and make that hostname resolve to your machine. The same value is used for the client, realtime endpoint, and LiveKit signaling. `DEV_IP` controls the address LiveKit advertises for local media connections.
 
-The maintainer portal is at `/maintainer`. To grant the first maintainer role to an account that has already registered, replace `your_username` below:
+Maintainers sign in like everybody else and open **Look after the system** in the account menu (`/maintainer`). In **Platform controls** they write whom people ask who forgot their password; GAMVerse sends no mail. To grant the first maintainer role to an account that has already registered, replace `your_username` below:
 
 ```sh
 docker compose exec postgres-dev psql -U gammyverse -d gammyverse -c "UPDATE app_users SET is_maintainer = TRUE WHERE username = 'your_username';"

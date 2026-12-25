@@ -26,6 +26,7 @@ export class VoiceTries {
     this.hasWorked = true;
     this.pathFailures = 0;
   }
+  get joined(): boolean { return this.stage === "joined"; }
   failed(pathTimedOut: boolean): VoiceProblem {
     const { stage } = this;
     this.pathFailures = stage === "path" && pathTimedOut ? this.pathFailures + 1 : 0;

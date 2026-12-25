@@ -29,7 +29,7 @@ export function VoiceNotices({ connecting, reconnecting, problem, microphone, on
 }) {
   const say = useWords();
   const showReconnecting = useLasting(reconnecting, RECONNECTING_NOTICE_DELAY_MS);
-  const showConnecting = useLasting(connecting, CONNECTING_NOTICE_DELAY_MS);
+  const showConnecting = useLasting(connecting || reconnecting, CONNECTING_NOTICE_DELAY_MS);
   const view = voiceNoticeView({ connecting: showConnecting, reconnecting: showReconnecting, problem, microphone });
   const showSoundBlocked = useLasting(soundBlocked, SOUND_BLOCKED_NOTICE_DELAY_MS);
   return <>

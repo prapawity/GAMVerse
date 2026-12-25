@@ -4,7 +4,7 @@ import type { RoomEvent, LocalTrack, LocalTrackPublication, RoomEventCallbacks, 
 import { isVoiceAuthorizationDenied, isVoiceSignInEnded } from "./voiceToken";
 import { keepsAudience, voiceTargetKey, type VoiceTarget } from "./voiceTarget";
 import { VoiceTries } from "./voiceProblem";
-import { browserTimer, leftInTime, VOICE_CONNECT_LIMITS, VOICE_MEDIA_RELEASE_ATTEMPTS, VOICE_REPAIR_SPREAD_MS, voiceRetryDelayMs, voiceTicketLimitMs, type Schedule } from "./voiceRetry";
+import { browserTimer, leftInTime, VOICE_CONNECT_LIMITS, VOICE_FAILURE_REASON_LIMIT_MS, VOICE_MEDIA_RELEASE_ATTEMPTS, VOICE_REPAIR_SPREAD_MS, voiceRetryDelayMs, voiceTicketLimitMs, type Schedule } from "./voiceRetry";
 import { VoiceRoomLine } from "./voiceRoomLine";
 import type { VoiceRoom, VoiceRoomAdapter, VoiceSessionDependencies, VoiceSessionListener, VoiceSessionState } from "./voiceRoomTypes";
 import { DEVICE_STOPPED_LABELS, MUTED_BY_COLLEAGUE_LABELS, type VoiceMediaStopReason } from "./voiceSessionNotices";
@@ -432,7 +432,9 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     bind(events.Disconnected, reason => {
       if (!this.current(generation, room)) return;
       this.log("room disconnected", { reason, retries: this.retries });
-      this.fail(adapter.disconnectError(reason));
+      const fail = () => { if (this.current(generation, room)) this.fail(adapter.disconnectError(reason)); };
+      // While joining, `connect` itself rejects in a moment, and only it says why.
+      if (this.tries.joined) fail(); else this.schedule(fail, VOICE_FAILURE_REASON_LIMIT_MS);
     });
     bind(events.SignalConnected, () => { if (this.current(generation, room)) this.tries.reached("path"); });
     this.line = new VoiceRoomLine(room, events, adapter.path, {

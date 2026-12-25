@@ -32,6 +32,9 @@ export const voiceTicketLimitMs = (tries: number): number => tries % SLOW_LINE_T
 /** The same limits for the voice server: the library alone would wait 15 s for its answer and 15 s for the media path. */
 export const VOICE_CONNECT_LIMITS = { websocketTimeout: 5_000, peerConnectionTimeout: 10_000 };
 
+/** The library first says that the room is gone and then why. A room that is gone without a reason fails after this time. */
+export const VOICE_FAILURE_REASON_LIMIT_MS = 500;
+
 /** A room that has not finished leaving by then no longer holds up the next one. */
 export const VOICE_TEARDOWN_LIMIT_MS = 1_000;
 /** Settles like `leaving`, but at the latest after the limit. */

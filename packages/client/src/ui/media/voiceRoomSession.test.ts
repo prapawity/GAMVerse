@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ConnectionError, DisconnectReason, RoomEvent, type RoomEventCallbacks } from "livekit-client";
 import { VoiceRoomSession, VOICE_MEDIA_HOLD_MS } from "./voiceRoomSession.ts";
-import { VOICE_RETRY_BASE_MS, VOICE_MEDIA_RELEASE_ATTEMPTS, VOICE_REPAIR_SPREAD_MS, VOICE_RETRY_MAX_DELAY_MS, VOICE_TICKET_LIMIT_MS } from "./voiceRetry.ts";
+import { VOICE_FAILURE_REASON_LIMIT_MS, VOICE_RETRY_BASE_MS, VOICE_MEDIA_RELEASE_ATTEMPTS, VOICE_REPAIR_SPREAD_MS, VOICE_RETRY_MAX_DELAY_MS, VOICE_TICKET_LIMIT_MS } from "./voiceRetry.ts";
 import { VOICE_LIBRARY_REJOIN_LIMIT_MS } from "./voiceRoomLine.ts";
 import type { VoiceRoom, VoiceRoomAdapter, VoiceSessionState } from "./voiceRoomTypes.ts";
 import { VoiceTokenError } from "./voiceToken.ts";
@@ -252,9 +252,10 @@ test("the session says why there is no voice: the network blocks it, or the voic
   const session = new VoiceRoomSession({ createRoom: async () => { const room = new FakeRoom(); rooms.push(room); return { ...adapter(room), pathTimedOut: error => error === pathTimedOut }; }, fetchToken: async () => ({ url: "wss://fixture", token: "t" }),
     schedule: callback => { timers.push(callback); return () => { const index = timers.indexOf(callback); if (index >= 0) timers.splice(index, 1); }; } }, { stateChanged: state => states.push(state) });
   session.setTarget(target); await flush(); assert.equal(states.at(-1)?.problem, null);
-  rooms[0]!.emitSignalConnected(); rooms[0]!.connection.reject(pathTimedOut); await flush(); assert.equal(states.at(-1)?.problem, "blocked");
-  timers.shift()!(); await flush(); assert.equal(states.at(-1)?.problem, "blocked", "it stays while the next try runs"); rooms[1]!.connection.reject(new Error("refused")); await flush(); assert.equal(states.at(-1)?.problem, "noAnswer");
-  timers.shift()!(); await flush(); rooms[2]!.ready(); await flush(); assert.deepEqual([states.at(-1)?.connected, states.at(-1)?.problem], [true, null]); await session.dispose();
+  // The library announces the end of the room first and gives the reason afterwards.
+  rooms[0]!.emitSignalConnected(); rooms[0]!.emitDisconnected(DisconnectReason.UNKNOWN_REASON); rooms[0]!.connection.reject(pathTimedOut); await flush(); assert.equal(states.at(-1)?.problem, "blocked");
+  timers.pop()!(); await flush(); assert.equal(states.at(-1)?.problem, "blocked", "it stays while the next try runs"); rooms[1]!.connection.reject(new Error("refused")); await flush(); assert.equal(states.at(-1)?.problem, "noAnswer");
+  timers.pop()!(); await flush(); rooms[2]!.ready(); await flush(); assert.deepEqual([states.at(-1)?.connected, states.at(-1)?.problem], [true, null]); await session.dispose();
 });
 test("mute intent is kept across a switch; controls during join are queued", async () => {
   const f = fixture(); await join(f); await f.session.setMuted(false); f.session.setTarget({ ...target, id: "B" }); await flush(); f.rooms[1]!.ready(); await flush();
@@ -799,4 +800,8 @@ test("a status that switches voice off also ends media waiting for the same peop
   f.session.suppressMedia(); await flush();
   assert.equal(stopped.value, true); assert.deepEqual(reasons, ["left"]); assert.equal(f.timers.length, 0);
   f.session.setTarget(target); await flush(); f.rooms[1]!.ready(); await flush(); assert.deepEqual(f.rooms[1]!.publishedTracks, []);
+});
+test("a room that ends while joining, without any reason, is tried again too", async () => {
+  const f = fixture(); f.session.setTarget(target); await flush(); f.rooms[0]!.emitDisconnected(DisconnectReason.SIGNAL_CLOSE); await flush();
+  const index = f.timers.findIndex(timer => timer.delay === VOICE_FAILURE_REASON_LIMIT_MS && f.states.at(-1)?.problem === null); assert.ok(index >= 0, "the reason of the library is awaited first"); f.timers.splice(index, 1)[0]!.callback(); await flush(); assert.equal(f.states.at(-1)?.reconnecting, true);
 });

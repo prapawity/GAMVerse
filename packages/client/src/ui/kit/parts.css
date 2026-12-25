@@ -148,10 +148,10 @@
 :is(.k-rail-item, .k-bar-btn) > .k-badge { position: absolute; top: .15rem; right: .25rem; }
 
 .k-bar { zoom: var(--fit); display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--s2) / var(--fit)); min-width: 0; padding: var(--s2) var(--s3) var(--s2) var(--s2); background: var(--frame); color: var(--on-frame); }
-.k-bar-btn { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; min-width: 5.375rem; min-height: 4.125rem; padding: .25rem .5rem .1rem; border: var(--edge-w) solid var(--frame-line); border-radius: var(--round); background: var(--frame-2); color: var(--on-frame); font-weight: 600; line-height: 1.35; white-space: nowrap; }
+.k-bar-btn { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; min-width: 5.375rem; min-height: 4.125rem; padding: .25rem .5rem .1rem; border: var(--edge-w-2) solid var(--frame-line); border-radius: var(--round); background: var(--frame-2); color: var(--on-frame); font-weight: 600; line-height: 1.35; white-space: nowrap; }
 .k-bar-btn:hover { background: var(--frame-3); }
 .k-bar-btn.is-live, .k-bar-btn.is-live:hover { border-color: var(--live); background: var(--live); color: var(--live-ink); }
-.k-bar-btn.is-problem { border: var(--edge-w-2) dashed var(--alert); }
+.k-bar-btn.is-problem { border-style: dashed; border-color: var(--alert); }
 .k-bar-btn.is-main { border-color: var(--f-main); background: var(--f-main); color: var(--f-main-ink); font-weight: 700; }
 .k-bar-btn.is-danger { border-color: var(--stop-line); background: var(--stop); color: var(--stop-ink); }
 .k-bar-btn.is-danger:hover { background: var(--stop-2); }
@@ -159,9 +159,10 @@
 .k-bar-picture { position: relative; display: block; }
 .k-mark { position: absolute; top: -.2rem; left: calc(100% + .15rem); color: var(--alert); }
 .k-bar-lines { flex: none; display: grid; gap: .15rem; padding: 0 .5rem; line-height: 1.35; white-space: nowrap; }
-.k-bar-line { display: flex; align-items: center; gap: .5rem; color: var(--on-frame-2); }
-.k-bar-line.is-yes { color: var(--live); font-weight: 600; }
-.k-bar-line.is-problem { color: var(--alert); font-weight: 600; }
+.k-bar-line { display: flex; align-items: center; gap: .5rem; color: var(--on-frame-2); font-weight: 600; }
+.k-bar-line > .k-slot > * { text-align: left; }
+.k-bar-line.is-yes { color: var(--live); }
+.k-bar-line.is-problem { color: var(--alert); }
 
 /* on the map, and the faces of a talk */
 .k-tag { display: inline-flex; align-items: center; gap: .35rem; padding: .1rem .65rem .1rem .45rem; border: var(--edge-w-2) solid var(--tag-line); border-radius: 1.2rem; background: var(--frame); color: var(--on-frame); font: 600 var(--t-text)/1.5 var(--font); white-space: nowrap; }

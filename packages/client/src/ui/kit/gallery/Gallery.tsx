@@ -56,7 +56,7 @@ export function Gallery() {
       <BarButton icon="mic" state={mic} word={barWord(mic, micWords)} words={Object.values(micWords)} why={mic === "blocked" ? say("mic.blockedHelp") : undefined} onPress={() => setMic(NEXT[mic])} />
       <BarButton icon="camera" state={camera} word={barWord(camera, cameraWords)} words={Object.values(cameraWords)} onPress={() => setCamera(NEXT[camera])} />
       <BarButton icon="share" word={say("share.start")} words={[say("share.stop")]} onPress={noop} />
-      <BarLines><BarLine icon="ear" look={mic === "on" ? "yes" : mic === "lost" ? "problem" : "no"} words={mic === "on" ? say("heard.by", { count: 5 }) : say("heard.nobody")} /><BarLine icon="eye" look={camera === "on" ? "yes" : camera === "lost" ? "problem" : "no"} words={camera === "on" ? say("seen.by", { count: 5 }) : say("seen.nobody")} /></BarLines>
+      <BarLines><BarLine icon="ear" look={mic === "on" ? "yes" : mic === "lost" ? "problem" : "no"} words={mic === "on" ? say("heard.by", { count: 5 }) : say("heard.nobody")} all={[say("heard.nobody"), say("heard.by", { count: 100 })]} /><BarLine icon="eye" look={camera === "on" ? "yes" : camera === "lost" ? "problem" : "no"} words={camera === "on" ? say("seen.by", { count: 5 }) : say("seen.nobody")} all={[say("seen.nobody"), say("seen.by", { count: 100 })]} /></BarLines>
       <BarButton icon="hand" word={say("hand.up")} words={[say("hand.down")]} onPress={noop} /><BarButton icon="react" word={say("react")} onPress={noop} /><BarButton icon="leave" kind="danger" word={say("talk.leave")} onPress={noop} /><BarButton icon="walk" kind="main" side word={say("rooms.goThere")} onPress={noop} />
     </Bar>
   </div>;

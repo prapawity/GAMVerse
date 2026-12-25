@@ -51,3 +51,9 @@ test("one picture for one thing", () => {
     seen.set(shape, name);
   }
 });
+
+test("no state of a bar button changes the width of its edge, so its neighbours never move", () => {
+  const states = [...PARTS.matchAll(/^\.k-bar-btn\.is-[^{]*\{([^}]*)\}/gm)].map(([, rules]) => rules);
+  assert.ok(states.length > 3);
+  for (const rules of states) assert.doesNotMatch(rules, /border(?:-width)?:/, rules);
+});

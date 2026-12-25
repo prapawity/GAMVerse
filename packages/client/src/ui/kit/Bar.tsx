@@ -41,7 +41,7 @@ export function BarButton({ icon, word, words, state, kind = "quiet", side, why,
 }
 
 /** One of the two plain sentences beside mic, camera and share: who hears me, who sees me. The words come from the real line. */
-export function BarLine({ icon, words, look }: { icon: "ear" | "eye"; words: string; look: "yes" | "no" | "problem" }) {
-  return <span className={`k-bar-line is-${look}`}><Icon name={icon} off={look !== "yes"} />{words}</span>;
+export function BarLine({ icon, words, all, look }: { icon: "ear" | "eye"; words: string; /** Every sentence that can stand here, with the greatest number, so that the buttons beside it never move. */ all?: readonly string[]; look: "yes" | "no" | "problem" }) {
+  return <span className={`k-bar-line is-${look}`}><Icon name={icon} off={look !== "yes"} /><Slot word={words} words={all} /></span>;
 }
 export const BarLines = ({ children }: { children: ReactNode }) => <div className="k-bar-lines" role="status">{children}</div>;

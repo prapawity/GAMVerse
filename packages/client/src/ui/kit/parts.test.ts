@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 Object.assign(globalThis, { React });
 after(() => { Reflect.deleteProperty(globalThis, "React"); });
 const { personSettings } = await import("../../settings/browserSettings");
-const { BarButton, Button, CameraTile, Choice, PersonRow, Question, StateNote, Switch } = await import("./index");
+const { BarButton, BarLine, Button, CameraTile, Choice, PersonRow, Question, StateNote, Switch } = await import("./index");
 const noop = () => {}, h = React.createElement, html = renderToStaticMarkup;
 personSettings.change({ language: "en" });
 
@@ -62,4 +62,8 @@ test("a person is told by words, not by the colour of a disc", () => {
   assert.match(html(h(PersonRow, { name: "Manee", state: "busy", picture: null, search: "man", onPress: noop })), /<mark>Man<\/mark>ee.*Busy/);
   assert.match(html(h(CameraTile, { name: "Manee", voice: "talking" })), /Manee is talking/);
   assert.doesNotMatch(html(h(CameraTile, { name: "Manee", voice: "talking", lineLost: true })), /is talking|is-live/);
+});
+
+test("the sentence who hears me keeps the room of its longest form", () => {
+  assert.match(html(h(BarLine, { icon: "ear", look: "no", words: "Nobody hears you", all: ["Nobody hears you", "100 people hear you"] })), /<span>Nobody hears you<\/span><span aria-hidden="true">100 people hear you<\/span>/);
 });

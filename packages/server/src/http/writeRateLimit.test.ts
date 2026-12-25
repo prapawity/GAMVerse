@@ -24,5 +24,5 @@ test("a released request makes room for another one", () => {
 });
 
 test("waiting times read as a person would say them", () => {
-  assert.deepEqual([1, 40, 60, 61].map(retryText), ["Try again in 1 second.", "Try again in 40 seconds.", "Try again in 1 minute.", "Try again in 2 minutes."]);
+  assert.deepEqual([1, 40, 60, 61, 90 * 60, 90 * 60 + 1, 24 * 60 * 60].map(retryText), ["Try again in 1 second.", "Try again in 40 seconds.", "Try again in 1 minute.", "Try again in 2 minutes.", "Try again in 90 minutes.", "Try again in 2 hours.", "Try again in 24 hours."]);
 });

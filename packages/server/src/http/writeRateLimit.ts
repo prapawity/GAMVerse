@@ -28,6 +28,7 @@ export function createWriteRateLimiter(limit: number, windowMs: number, now: () 
 
 /** "Try again in 40 seconds." or "Try again in 12 minutes." */
 export function retryText(seconds: number) {
-  const minutes = Math.ceil(seconds / 60);
+  const minutes = Math.ceil(seconds / 60), hours = Math.ceil(minutes / 60);
+  if (minutes > 90) return `Try again in ${hours} hours.`;
   return seconds < 60 ? `Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.` : `Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
 }

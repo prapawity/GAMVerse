@@ -1,0 +1,21 @@
+/* The way back out of the first-person view: always in sight, in words, large enough for every hand. */
+.first-person-leave { position: absolute; z-index: 6; left: 96px; top: 13px; display: inline-flex; min-height: 52px; align-items: center; gap: 10px; padding: 0 16px 0 12px; border: 3px solid #4a2510; border-radius: 10px; background: #fff3d6; color: #23110a; font: 700 18px/1.2 "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }
+.first-person-leave:hover { background: #ffcf4d; }
+.first-person-leave:focus-visible { outline: 4px solid #ffcf4d; outline-offset: 3px; }
+.first-person-leave svg { flex: none; }
+.first-person-leave kbd { padding: 3px 8px; border: 2px solid #4a2510; border-radius: 6px; background: #ffe2a3; font: inherit; font-size: 16px; }
+/* The toy box lies over everything else, also over the voices. */
+section.weapon-inventory.first-person-toys { z-index: 30; border: 3px solid #4a2510; border-radius: 12px; background: #fff3d6; color: #23110a; font-family: "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif; }
+section.first-person-toys.weapon-inventory h2 { margin: 0; font-size: 24px; }
+section.first-person-toys.weapon-inventory header button { width: 48px; height: 48px; border: 3px solid #4a2510; background: #ffe2a3; color: #23110a; font-size: 26px; }
+section.first-person-toys.weapon-inventory .weapon-inventory-card { border: 2px solid #4a2510; background: #ffe2a3; color: #23110a; }
+section.first-person-toys.weapon-inventory .weapon-inventory-card:hover, section.first-person-toys.weapon-inventory .weapon-inventory-card:focus-visible { background: #ffcf4d; }
+section.first-person-toys.weapon-inventory .weapon-inventory-card.is-selected { border: 4px solid #2f7a35; background: #fff; }
+.first-person-toys .weapon-inventory-card img { background: #5a2f12; }
+.first-person-toys .weapon-inventory-card span { font-size: 17px; }
+section.first-person-toys.weapon-inventory .weapon-inventory-card small { color: #1c5a24; font-size: 16px; }
+section.first-person-toys.weapon-inventory > p { color: #23110a; font-size: 17px; }
+.first-person-put-away { width: 100%; min-height: 52px; margin: 0 0 14px; border: 3px solid #4a2510; border-radius: 10px; background: #a8261c; color: #fff; font: 700 18px/1.2 inherit; font-size: 18px; cursor: pointer; }
+.first-person-put-away:hover { background: #8a1c14; }
+.camera-view-control.has-words, .weapon-inventory-control.has-words { display: inline-flex !important; width: auto !important; height: auto; min-height: 48px; align-items: center; gap: 9px; padding: 0 16px 0 12px; white-space: nowrap; font-size: 18px; font-weight: 700; }
+@media (max-width: 720px) { .first-person-leave { left: 72px; top: 66px; width: 168px; font-size: 17px; text-align: left; } .first-person-leave kbd { display: none; } }

@@ -46,6 +46,14 @@ test("unlocked 3D stays camera-relative and FPP retains aim yaw", () => {
 });
 
 
+test("through one's own eyes the side arrows do not walk, A and D step aside", () => {
+  const held = (code: string, extra: Partial<HeldMovementFrame> = {}) => resolveHeldMovement({ ...FRAME, firstPerson: true, keys: new Set([code]), ...extra }).input;
+  assert.deepEqual([held("ArrowLeft").x, held("ArrowLeft").z], [0, 0]);
+  assert.ok(Math.abs(held("KeyD").z + 1) < ROTATION_TOLERANCE_RAD, "one step to the right of a look to the west");
+  assert.ok(Math.abs(held("KeyD", { driving: true }).z) < ROTATION_TOLERANCE_RAD, "a car does not go sideways");
+  assert.notEqual(held("ArrowLeft", { map2d: true }).x, 0, "the 2D map walks with the arrows");
+});
+
 test("driving stays camera-relative while behind-character mode is enabled", () => {
   const driving = resolveHeldMovement({ ...FRAME, driving: true, keys: new Set(["KeyD"]) });
   assert.ok(Math.abs(driving.input.x) < ROTATION_TOLERANCE_RAD);

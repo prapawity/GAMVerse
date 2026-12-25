@@ -1,5 +1,6 @@
 import { screenMovementToWorld, shortestAngleDelta, type MovementInput } from "@gammyverse/shared";
 import { MAP2D_SCREEN_YAW_RAD } from "../map2d/constants";
+import { sideStep } from "../firstPerson/turning";
 import { advanceLockedTurn, lockedMovementInput, recentLockedRotation, type LockedTurnState } from "./lockedMovement";
 
 export type HeldMovementFrame = {
@@ -49,7 +50,9 @@ function lockedIntent(frame: HeldMovementFrame, direction: HeldDirection) {
 }
 
 export function resolveHeldMovement(frame: HeldMovementFrame): { input: MovementInput; lockedTurn: LockedTurnState | null } {
-  const direction = heldDirection(frame.keys);
+  const held = heldDirection(frame.keys);
+  // Through one's own eyes the left and right arrows turn the look (firstPerson/turning.ts); only A and D step aside.
+  const direction = frame.firstPerson && !frame.map2d ? { ...held, right: sideStep(frame.keys, frame.driving) } : held;
   if (!frame.map2d && frame.behindCharacter && !frame.firstPerson && !frame.driving) return lockedIntent(frame, direction);
   const yawRad = frame.map2d ? MAP2D_SCREEN_YAW_RAD : frame.cameraYawRad;
   return {

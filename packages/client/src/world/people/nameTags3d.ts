@@ -24,6 +24,7 @@ export class NameTags3d {
   private readonly tags = new Map<string, Tag>();
   private readonly point = new Vector3();
   private hidden = false;
+  private large = false;
 
   constructor(host: HTMLElement) {
     this.layer.className = "person-tags";
@@ -31,6 +32,14 @@ export class NameTags3d {
     for (const [name, value] of Object.entries({ paper: NAME_TAG.paper, "own-paper": NAME_TAG.ownPaper, ink: NAME_TAG.ink, frame: NAME_TAG.frame, font: `${NAME_TAG.fontPx}px` }))
       this.layer.style.setProperty(`--tag-${name}`, value);
     host.appendChild(this.layer);
+  }
+
+  /** Larger letters while one looks through one's own eyes: people are farther apart there and names have room. */
+  enlarge(large: boolean): void {
+    if (this.large === large) return;
+    this.large = large;
+    this.layer.style.setProperty("--tag-font", `${large ? NAME_TAG.eyeLevelFontPx : NAME_TAG.fontPx}px`);
+    for (const tag of this.tags.values()) tag.width = 0; // measured again
   }
 
   /** `people` gives everybody who is here; null for somebody whose name must not be seen now. */

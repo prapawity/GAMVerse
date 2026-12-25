@@ -1,6 +1,9 @@
 export const TPP_FOV_DEG = 38;
-export const FPP_FOV_DEG = 68;
-export const FPP_EYE_HEIGHT_M = 1.42;
+/** Up and down; on a wide screen this is about 85 degrees from left to right, calm enough for people who get dizzy. */
+export const FPP_FOV_DEG = 60;
+export const FPP_EYE_HEIGHT_M = 1.3;
+/** Hands and walls come this close to the eyes. */
+export const FPP_NEAR_M = 0.08;
 export const LOOK_TARGET_HEIGHT_M = 0.95;
 export const SHOULDER_OFFSET_M = 0.68;
 export const SHOULDER_LOOK_RATIO = 0.55;
@@ -9,7 +12,7 @@ export const SMOOTHING_REFERENCE_FPS = 60;
 export const TPP_ELEVATION_MIN_DEG = 8;
 export const TPP_ELEVATION_MAX_DEG = 68;
 export const FPP_PITCH_LIMIT_DEG = 75;
-export const FPP_INITIAL_PITCH_DEG = 6;
+export const FPP_INITIAL_PITCH_DEG = 0;
 /** Entering an office (and Locate) frames the character from 15 m in 3D, the closest TPP zoom. */
 export const LIVE_OFFICE_FOCUS_DISTANCE_M = 15;
 const TPP_DEFAULT_RISE_M = 1.5;

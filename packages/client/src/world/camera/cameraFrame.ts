@@ -1,7 +1,7 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import type { CameraState } from "./cameraState";
 import { computeCameraPose, type CameraPose } from "./cameraPose";
-import { CAMERA_FAR_DISTANCE_RATIO, CAMERA_FAR_MIN_M, CAMERA_NEAR_CEILING_M, CAMERA_NEAR_DISTANCE_RATIO, CAMERA_NEAR_MAX_M, CAMPUS_FIT_MIN_ASPECT_RATIO, CAMPUS_FIT_PADDING_M, CAMPUS_FIT_TANGENT_RATIO, FPP_FOV_DEG, LOOK_TARGET_HEIGHT_M, SHOULDER_OFFSET_M, TPP_FOV_DEG } from "./constants";
+import { CAMERA_FAR_DISTANCE_RATIO, CAMERA_FAR_MIN_M, CAMERA_NEAR_CEILING_M, CAMERA_NEAR_DISTANCE_RATIO, CAMERA_NEAR_MAX_M, CAMPUS_FIT_MIN_ASPECT_RATIO, CAMPUS_FIT_PADDING_M, CAMPUS_FIT_TANGENT_RATIO, FPP_FOV_DEG, FPP_NEAR_M, LOOK_TARGET_HEIGHT_M, SHOULDER_OFFSET_M, TPP_FOV_DEG } from "./constants";
 
 export function campusOverviewDistance(width: number, depth: number, aspect: number, _yaw: number, elevation: number, fovDegrees: number) {
   const verticalTangent = Math.tan(MathUtils.degToRad(fovDegrees / 2)) * CAMPUS_FIT_TANGENT_RATIO;
@@ -28,6 +28,8 @@ type CameraFrameInput = {
   aspect: number;
   yaw: number;
   pitch: number;
+  /** Height of the eyes over the own figure in first person; a standing person when left out. */
+  eyeHeightM?: number;
   campusFitDistanceM: number;
 };
 /** The camera stands south of its target and looks north, the way the 2D map is drawn. */
@@ -36,7 +38,7 @@ export const NORTHWARD_YAW_RAD = 0;
 export type CameraFrame = { pose: CameraPose; focus: Vector3; mode: CameraState["mode"]; near: number; far: number };
 
 export function computeCameraFrame(input: CameraFrameInput): CameraFrame {
-  const { state, localPosition, panTarget, width, depth, yaw, pitch, campusFitDistanceM } = input;
+  const { state, localPosition, panTarget, width, depth, yaw, pitch, eyeHeightM, campusFitDistanceM } = input;
   const mode = state.mode === "fpp" && !localPosition ? "tpp" : state.mode;
   const characterTarget = localPosition?.clone().add(new Vector3(0, LOOK_TARGET_HEIGHT_M, 0))
     ?? new Vector3(state.campus ? width / 2 : 0, 0, state.campus ? depth / 2 : 0);
@@ -47,12 +49,13 @@ export function computeCameraFrame(input: CameraFrameInput): CameraFrame {
   const distance = state.campus && (mode === "map2d" || state.editing) ? campusFitDistanceM * state.zoomRatio : state.distanceM;
   const pose = computeCameraPose({
     mode, target: mode === "fpp" && localPosition ? localPosition : focus,
-    yaw, pitch, elevation: state.elevationRad, distance,
+    yaw, pitch, eyeHeightM, elevation: state.elevationRad, distance,
     shoulderOffset: state.following && localPosition && !state.editing ? SHOULDER_OFFSET_M : 0,
   });
   return {
     pose, focus, mode,
-    near: Math.min(CAMERA_NEAR_CEILING_M, Math.max(CAMERA_NEAR_MAX_M, distance * CAMERA_NEAR_DISTANCE_RATIO)),
+    // Eyes come close to walls, whatever the distance of the other view was.
+    near: mode === "fpp" ? FPP_NEAR_M : Math.min(CAMERA_NEAR_CEILING_M, Math.max(CAMERA_NEAR_MAX_M, distance * CAMERA_NEAR_DISTANCE_RATIO)),
     far: Math.max(CAMERA_FAR_MIN_M, distance * CAMERA_FAR_DISTANCE_RATIO),
   };
 }

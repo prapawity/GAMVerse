@@ -4,6 +4,7 @@ import { cameraZoomButtonEvent } from "./camera/cameraInput";
 import type { CameraEvent, CameraState } from "./camera/cameraState";
 import { CAMERA_ZOOM_BUTTON_RATIO } from "./camera/constants";
 import { distanceZoomButtons, type DistanceZoomButton } from "./camera/distanceZoom";
+import { VIEW_LABELS } from "./firstPerson/viewLabels";
 import { Map2dControls } from "./map2d/Map2dControls";
 
 interface WorldControlsProps {
@@ -49,11 +50,12 @@ function EditingControls({ canEditMap, onEditMap, onModifyProps, activeFloatingG
 function CameraControls({ activeFloatingGroup, setActiveFloatingGroup, firstPersonView, toggleCameraView, weaponInventoryOpen, onToggleWeaponInventory }: WorldControlsProps) {
   return <div className={`world-control-group${activeFloatingGroup === "view" ? " is-active" : ""}`}>
           {activeFloatingGroup === "view" && <div className="world-control-actions" id="map-view-actions" role="group" aria-label="Camera actions">
-            <button type="button" className="camera-view-control" aria-label={firstPersonView ? "Switch to third-person view" : "Switch to first-person view"} title={firstPersonView ? "Third-person view · V" : "First-person view · V"} onClick={toggleCameraView}>
-              {firstPersonView ? "3P" : "1P"}
+            <button type="button" className="camera-view-control has-words" title={firstPersonView ? VIEW_LABELS.leaveHint : VIEW_LABELS.enterHint} onClick={toggleCameraView}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>{firstPersonView ? VIEW_LABELS.leave : VIEW_LABELS.enter}</span>
             </button>
-            {firstPersonView && <button type="button" className={`weapon-inventory-control${weaponInventoryOpen ? " is-active" : ""}`} aria-label={weaponInventoryOpen ? "Close weapon inventory" : "Open weapon inventory"} title="Weapon inventory · B" onClick={onToggleWeaponInventory}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m4 15 5-5 3 1 3-3 2 2-3 3 1 3-5 5-2-2 2-3-2-2-3 2-2-2Z"/><path d="m14 7 3-3 3 3-3 3M5 19l-2 2"/></svg>
+            {firstPersonView && <button type="button" className={`weapon-inventory-control has-words${weaponInventoryOpen ? " is-active" : ""}`} aria-expanded={weaponInventoryOpen} title={VIEW_LABELS.toysHint} onClick={onToggleWeaponInventory}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m4 15 5-5 3 1 3-3 2 2-3 3 1 3-5 5-2-2 2-3-2-2-3 2-2-2Z"/><path d="m14 7 3-3 3 3-3 3M5 19l-2 2"/></svg><span>{VIEW_LABELS.toys}</span>
             </button>}
           </div>}
           <button type="button" className="world-control-trigger" aria-label="Camera controls" title="Camera controls" aria-expanded={activeFloatingGroup === "view"} aria-controls="map-view-actions" onClick={() => setActiveFloatingGroup((group) => group === "view" ? null : "view")}>

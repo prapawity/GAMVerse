@@ -283,12 +283,12 @@ export class Map2dRenderer {
   };
   /** Moves the zoom to where the art is sharp, around the place that the wheel zoomed at. */
   private restZoom(state: Map2dFrame, shownPxPerM: number): void {
-    const p = this.projection, { pxPerM, settled } = this.zoomRest.show(p, state.nowMs, Boolean(state.reduceMotion));
+    const p = this.projection, { pxPerM, resting } = this.zoomRest.show(p, state.nowMs, Boolean(state.reduceMotion));
     if (pxPerM !== p.pxPerM && this.zoomedAt && !state.following) Object.assign(p.center, centerAfterZoom({ ...p, pxPerM: shownPxPerM }, this.zoomedAt, pxPerM));
     p.pxPerM = pxPerM;
-    if (!settled) return;
+    if (!resting) return;
     this.zoomedAt = null;
-    this.listener.zoom(pxPerM);
+    if (pxPerM !== state.projection.pxPerM) this.listener.zoom(pxPerM);
   }
   private propAt(point: ScreenPoint): string | null {
     return pickMap2dProp(this.state?.layout?.props ?? [], this.projection, point)?.id ?? null;

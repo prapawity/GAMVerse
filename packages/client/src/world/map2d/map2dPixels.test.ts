@@ -40,17 +40,17 @@ test("one step of the wheel or a button reaches the next resting place, a trembl
 
 test("the zoom waits for the hand to rest, then glides once; with reduced motion it steps", () => {
   const rest = new Map2dZoomRest();
-  assert.deepEqual(rest.show({ pxPerM: 96, dpr: 1.25 }, 0, false), { pxPerM: 102.4, settled: true }, "the first picture is sharp at once");
-  assert.deepEqual(rest.show({ pxPerM: 102.4, dpr: 1.25 }, 16, false), { pxPerM: 102.4, settled: false });
-  for (const [nowMs, pxPerM] of [[100, 110], [200, 115], [300, 116], [400, 116]] as const) assert.deepEqual(rest.show({ pxPerM, dpr: 1.25 }, nowMs, false), { pxPerM, settled: false }, "while zooming nothing interferes");
-  let last = 116, settled = 0;
+  assert.deepEqual(rest.show({ pxPerM: 96, dpr: 1.25 }, 0, false), { pxPerM: 102.4, resting: true }, "the first picture is sharp at once");
+  assert.deepEqual(rest.show({ pxPerM: 102.4, dpr: 1.25 }, 16, false), { pxPerM: 102.4, resting: true });
+  for (const [nowMs, pxPerM] of [[100, 110], [200, 115], [300, 116], [400, 116]] as const) assert.deepEqual(rest.show({ pxPerM, dpr: 1.25 }, nowMs, false), { pxPerM, resting: false }, "while zooming nothing interferes");
+  let last = 116;
   for (let nowMs = 490, asked = 116; nowMs < 900; nowMs += 16) {
     const shown = rest.show({ pxPerM: asked, dpr: 1.25 }, nowMs, false);
     assert.ok(shown.pxPerM >= last && shown.pxPerM - last < 4, `${last} to ${shown.pxPerM}`);
     last = shown.pxPerM;
-    if (shown.settled) { settled += 1; asked = shown.pxPerM; }
+    if (shown.resting) asked = shown.pxPerM;
   }
-  assert.deepEqual([last, settled], [128, 1]);
+  assert.equal(last, 128);
   assert.equal(rest.show({ pxPerM: 116, dpr: 1.25 }, 1000, true).pxPerM, 116);
-  assert.deepEqual(rest.show({ pxPerM: 116, dpr: 1.25 }, 1200, true), { pxPerM: 102.4, settled: true });
+  assert.deepEqual(rest.show({ pxPerM: 116, dpr: 1.25 }, 1200, true), { pxPerM: 102.4, resting: true });
 });

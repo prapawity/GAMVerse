@@ -62,5 +62,12 @@ test("after the wheel the zoom comes to rest on sharp pixels around the place th
   assert.equal(view.pxPerM, 64);
   assert.equal(zooms.length, 2, "one from the wheel and one when it rests");
   assert.ok(Math.hypot(under().x - before.x, under().z - before.z) < 1e-6, "the place under the pointer has not moved");
+  for (let i = 0; i < 20; i += 1) canvas.handlers.get("wheel")!({ clientX: pointer.x, clientY: pointer.y, deltaY: -100, ctrlKey: false, preventDefault() {} });
+  assert.equal(view.pxPerM, 160, "as large as it goes, which is sharp as it is");
+  for (let nowMs = 1000; nowMs < 2000; nowMs += 16) show(nowMs);
+  const middle = { ...view.center };
+  view.pxPerM = 120;
+  for (let nowMs = 2000; nowMs < 3000; nowMs += 16) show(nowMs);
+  assert.deepEqual([view.pxPerM, view.center], [96, middle], "the buttons zoom around the middle, wherever the wheel was used before");
   renderer.dispose();
 });

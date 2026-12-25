@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WALK_GRID_STEP_M, campusWorldFromConfig, generateVillage, hasVoiceRoom, isPositionWalkable, makeWalkGrid, walkGridAround, walkGridPosition, zoneAtWithExitMargin, type Position, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
+import { WALK_GRID_STEP_M, campusWorldFromConfig, generateVillage, hasVoiceRoom, isPositionWalkable, makeWalkGrid, roomPropSeatReference, walkGridAround, walkGridPosition, zoneAtWithExitMargin, type Position, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
 import { farthestTalkM, PERSON_SPACING_M, searchJourney, type JourneyFound, type JourneyGoal } from "./journeySearch.js";
 import { restrictedZoneWorld } from "./privateMovement.js";
 import { walkAlong } from "./routeProgress.js";
@@ -112,8 +112,8 @@ test("walks go around the desks of other people, except where a hall has no othe
     walkTo(start, search(start, { kind: "beside", at: person }, { taken: [person] }), `desk ${index}`, at => { if (!own.has(roomAt(at))) metres += distance(at, last); last = at; });
     foreignM += metres; longestM = Math.max(longestM, metres);
   }
-  assert.ok(foreignM / desks.length < 1.5, `${foreignM / desks.length} m through other rooms per walk`);
-  assert.ok(longestM < 10, `${longestM} m through other rooms in one walk`);
+  assert.ok(foreignM / desks.length < 0.4, `${foreignM / desks.length} m through other rooms per walk`);
+  assert.ok(longestM < 4, `${longestM} m through other rooms in one walk`);
 });
 
 test("walking to the own desk ends on the chair, and a pressed table ends beside it", () => {
@@ -130,4 +130,21 @@ test("walking to the own desk ends on the chair, and a pressed table ends beside
     assert.ok(distance(at, table) < 3);
   }
   assert.deepEqual(search(square, { kind: "place", at: { x: 500, z: 0 } }), { points: null, reason: "outside" });
+});
+
+test("four people find a place in the small room at the table of a small team", () => {
+  // Two sit already. The room is as narrow as its chairs, so the others may stand right at its edge or take a free chair.
+  const small = generateVillage({ teamCount: 24, peoplePerTeam: 3, seed: 1 }).layout, smallWorld = campusWorldFromConfig({ version: 1, layout: small });
+  const smallSnapshot: RouteSearchSnapshot = { roomId: "small", revision: 1, world: smallWorld, seatLayout: { props: small.props, zones: small.zones } };
+  const smallGrid = makeWalkGrid(smallWorld), from = walkGridPosition(smallGrid, [...walkGridAround(smallGrid, small.spawnPoint!, 3)].find(point => !smallGrid.blocked[point])!);
+  for (const table of small.zones.filter(zone => /^team-\d+-table$/.test(zone.id))) {
+    const chairs = small.props.filter(prop => prop.asset.includes("chair") && Math.abs(prop.x - table.x) < table.width / 2 && Math.abs(prop.z - table.z) < table.depth / 2);
+    const taken: Position[] = chairs.slice(0, 2).map(({ x, z }) => ({ x, z })), occupiedSeatIds = chairs.slice(0, 2).map(chair => roomPropSeatReference(chair.id, 0));
+    for (const person of ["third", "fourth"]) {
+      const found = searchJourney(smallSnapshot, smallWorld, from, { goal: { kind: "room", zoneId: table.id }, taken, occupiedSeatIds });
+      assert.ok(found.points, `${table.id}: no place for the ${person} person`);
+      if (found.propId) occupiedSeatIds.push(found.propId);
+      taken.push(found.destination);
+    }
+  }
 });

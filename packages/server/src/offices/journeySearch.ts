@@ -44,16 +44,16 @@ const TALK_PENALTY_PER_M = 4;
 const PLACE_REACH_M = 3;
 const PLACE_REACH_MAX_M = 8;
 const ROOM_EDGE_M = 0.35;
-/** In a small desk place whoever comes may stand right at its edge, when there is no better spot. */
+/** In a small room whoever comes may stand right at its edge, when there is no better spot. */
 const TIGHT_ROOM_EDGE_M = 0.05;
-/** A spot that is second best for a talk is chosen only when no better one can be reached. */
-const LESS_GOOD_SPOT_PENALTY_M = 40;
+/** A spot that is second best for a talk is worth a detour of this length, but not a walk through the room of somebody else. */
+const LESS_GOOD_SPOT_PENALTY_M = 10;
 /** A metre through the room of somebody else counts as this many, so walks go around it when they can. */
 const FOREIGN_ROOM_COST = 10;
 /** Less connected ground than this, and somebody is shut in. */
 export const SHUT_IN_BELOW_M2 = 100;
 const BED_PENALTY_M = 20;
-const FLOOR_INSTEAD_OF_SEAT_PENALTY_M = 40;
+const SECOND_CHOICE_PENALTY_M = 40;
 const SEAT_CLEARANCE_M = 0.12;
 
 type End = WalkEnd & { propId?: string };
@@ -132,10 +132,11 @@ function endsOf({ goal, taken, occupiedSeatIds }: JourneySearch, context: EndSea
   if (goal.kind === "beside") return besideEnds(goal.at, taken, context);
   if (goal.kind === "seat") return seatEnds((snapshot.seatLayout?.props ?? []).filter(prop => roomPropSeatReferences(prop).includes(goal.seatId)), goalRoom, new Set(occupiedSeatIds), context).filter(end => end.propId === goal.seatId);
   if (!goalRoom) return [];
-  const floor = roomEnds(goalRoom, taken, context);
-  if (goal.kind === "room") return floor;
   const props = (snapshot.seatLayout?.props ?? []).filter(prop => insideZone(prop, goalRoom, 0));
-  return [...seatEnds(props, goalRoom, new Set(occupiedSeatIds), context), ...floor.map(end => ({ ...end, penaltyM: end.penaltyM + FLOOR_INSTEAD_OF_SEAT_PENALTY_M }))];
+  const floor = roomEnds(goalRoom, taken, context), seats = seatEnds(props, goalRoom, new Set(occupiedSeatIds), context);
+  // The floor of a small room can be full while a chair is free, and the other way round.
+  const [first, second] = goal.kind === "room" ? [floor, seats] : [seats, floor];
+  return [...first, ...second.map(end => ({ ...end, penaltyM: end.penaltyM + SECOND_CHOICE_PENALTY_M }))];
 }
 
 const insideZone = (at: Position, zone: RoomLayoutZone, insetM: number) => Math.abs(at.x - zone.x) <= zone.width / 2 - insetM && Math.abs(at.z - zone.z) <= zone.depth / 2 - insetM;
@@ -190,7 +191,8 @@ function besideEnds(person: Position, taken: readonly Position[], context: EndSe
 
 /** Free floor of a room. A metre nearer to the middle is worth more than the metre walked for it, or everybody would stop in the doorway. */
 function roomEnds(room: RoomLayoutZone, taken: readonly Position[], context: EndSearch): End[] {
-  return freePoints(room, Math.hypot(room.width, room.depth) / 2, taken, context, room).map(at => ({ at, penaltyM: distance(at, room) * PENALTY_PER_M }));
+  return freePoints(room, Math.hypot(room.width, room.depth) / 2, taken, context, room, PERSON_SPACING_M, TIGHT_ROOM_EDGE_M)
+    .map(at => ({ at, penaltyM: distance(at, room) * PENALTY_PER_M + (insideZone(at, room, ROOM_EDGE_M) ? 0 : LESS_GOOD_SPOT_PENALTY_M) }));
 }
 
 /** The places beside each free seat from where somebody sits down on it. */

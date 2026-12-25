@@ -11,6 +11,8 @@ const NARROW_Z_M = 0.55;
 const STRIP_SOUTH_M = 0.55;
 /** Only a wide aisle has space for a group: 1.4 m deep, and a way of 1.2 m beside it. */
 const GROUP_AISLE_M = 2.5;
+/** The group stands this much further from the north row, so that people get past a locked desk place to the next one. */
+const GROUP_SOUTH_M = 0.4;
 
 /** The middle of a house: a long runner leads through it, a picture lies on the floor, and in a wide aisle a few low seats stand together. */
 export type AisleScene = {
@@ -38,7 +40,7 @@ export function aisleScene(pen: RoomPen, { kind, walls }: HouseMiddle, { runner,
     const x = (i + 0.5) * step, field = talks ? ORDER[i % ORDER.length]! : i === fields >> 1 ? "picture" : "runner";
     // Beside islands one way is marked, the one along the north wall; two of them would only make the room restless.
     if (kind === "strip") { if (walls.includes("north")) layRunner(pen, runner, x, pen.depth - STRIP_SOUTH_M); continue; }
-    if (field === "group") scatter(pen, group.map(([asset, dx, z, turn]) => [asset, x + dx, z, turn] as const));
+    if (field === "group") scatter(pen, group.map(([asset, dx, z, turn]) => [asset, x + dx, z + GROUP_SOUTH_M, turn] as const));
     else if (field === "picture") pen.put(picture, x, walls.length ? NARROW_Z_M : PICTURE_Z_M);
     else layRunner(pen, runner, x, walls.length ? NARROW_Z_M : AISLE_Z_M);
   }

@@ -8,7 +8,7 @@ export const SOUND = {
   "sound.gone": { th: "ไมค์ของคุณหยุดทำงาน ตอนนี้ปิดอยู่ ดูสายไมค์ หรือเลือกไมค์อื่น", en: "Your microphone stopped working and is off. Check its cable, or choose another one." },
   "sound.found": { th: "เจอไมค์ใหม่: {name}", en: "New microphone found: {name}" },
   "sound.foundOff": { th: "เจอไมค์: {name} ตอนนี้ไมค์ของคุณปิดอยู่", en: "Microphone found: {name}. Your microphone is off." },
-  "sound.back": { th: "ไมค์ของคุณต่อกลับมาแล้ว คนอื่นได้ยินคุณผ่านไมค์นี้", en: "Your own microphone is connected again. The others hear you through it." },
+  "sound.back": { th: "ไมค์ของคุณต่อกลับมาแล้ว", en: "Your own microphone is connected again." },
   "sound.offInNewGroup": { th: "คุณมาอยู่อีกกลุ่มแล้ว ไมค์ของคุณปิดอยู่", en: "You joined another group. Your microphone is off." },
   "sound.turnOn": { th: "เปิดไมค์", en: "Turn on the microphone" },
   "sound.turnOnWithThis": { th: "เปิดไมค์นี้", en: "Turn on this microphone" },

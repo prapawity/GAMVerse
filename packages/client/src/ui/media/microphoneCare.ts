@@ -165,12 +165,19 @@ export class MicrophoneCare {
     const before = this.devices;
     this.devices = now;
     if (this.state.found && !isPluggedIn(now, this.state.found.id)) this.endOffer();
+    const savedId = this.dependencies.savedMicrophone();
+    if (!this.state.on && before && isPluggedIn(before, savedId) && !isPluggedIn(now, savedId)) await this.openAnyNext();
     const arrived = before ? microphoneArrivals(before, now) : [];
     if (!arrived.length) return;
-    const saved = arrived.find(device => device.deviceId === this.dependencies.savedMicrophone());
+    const saved = arrived.find(device => device.deviceId === savedId);
     // A microphone that is off stays off; it only remembers which device it opens next.
     if (saved && await this.useAgain(saved.deviceId) && !this.state.stopped) return;
     this.offer(saved ?? arrived[0]!);
+  }
+  /** A microphone that is off keeps asking for exactly the device it used last. When that one is gone, the next press takes whatever is there. */
+  private async openAnyNext(): Promise<void> {
+    try { await this.room?.switchActiveDevice("audioinput", DEFAULT_MEDIA_DEVICE_ID, false); }
+    catch (cause) { console.warn("Could not prepare the default microphone.", cause); }
   }
   /** The person chose this device once, so going back to it is what they asked for. */
   private async useAgain(deviceId: string): Promise<boolean> {

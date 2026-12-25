@@ -26,7 +26,7 @@ function computer({ saved = "default", devices = [microphone("default", "g-built
   care.onDeliveryChanged = () => { deliveries++; };
   care.onSaid = saying => { said.push(saying); };
   const stop = care.start();
-  care.roomChanged({ switchActiveDevice: async (_kind, id) => { switched.push(id); source.used = { deviceId: id, groupId: `g-${id}` }; return true; } });
+  care.roomChanged({ switchActiveDevice: async (_kind, id, exact = true) => { switched.push(exact ? id : `any, first ${id}`); source.used = { deviceId: id, groupId: `g-${id}` }; return true; } });
   return {
     care, source, switched, said, stop, deliveries: () => deliveries, timers: () => timers.size,
     on() { care.sessionChanged({ muted: false, connected: true }); care.trackChanged(track); },
@@ -117,6 +117,15 @@ test("the saved headset is used again when it is back; while the microphone is o
   const off = computer({ saved: "headset" }); await flush();
   await off.plug(microphone("default", "g-builtin"), microphone("builtin"), microphone("headset"));
   assert.deepEqual(off.switched, ["headset"]); assert.deepEqual(off.said, []); assert.equal(off.care.facts().on, false);
+});
+
+test("a saved headset that is pulled out while the microphone is off does not stop the next press from using another one", async () => {
+  const all = [microphone("default", "g-builtin"), microphone("builtin"), microphone("headset")], c = computer({ saved: "headset", devices: all }); await flush();
+  c.on(); c.off(); await c.plug(...all.slice(0, 2));
+  assert.deepEqual(c.switched, ["any, first default"]); assert.equal(c.care.facts().on, false);
+  await c.plug(...all); assert.deepEqual(c.switched, ["any, first default", "headset"]);
+  const on = computer({ saved: "headset", devices: all }); await flush(); on.on(); await on.plug(...all.slice(0, 2));
+  assert.deepEqual(on.switched, [], "a microphone that is on is replaced by the voice session");
 });
 
 test("before the person allows the microphone the browser names none, so the first names are no news", async () => {

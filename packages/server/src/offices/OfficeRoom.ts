@@ -48,7 +48,7 @@ import { TeleportLimiter } from "./teleportLimiter.js";
 import { RouteSearchPool } from "./routeSearchPool.js";
 import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
-import { groundHeight, hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, isValidAutoMoveInput, type GroundHeight } from "@gammyverse/shared";
+import { groundHeight, hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, isValidAutoMoveInput, type GroundHeight } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
@@ -208,7 +208,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     send: (sessionId, event, payload) => this.clients.find((entry) => entry.sessionId === sessionId)?.send(event, payload),
   });
   private lastJumpAtBySessionId = new Map<string, number>();
-  private lastPacketAt = new Map<string, number>();
   private activityRefreshAtBySessionId = new Map<string, number>();
   private lastBlasterShotAtBySessionId = new Map<string, number>();
   private usernamesBySessionId = new Map<string, string>();
@@ -544,10 +543,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.onMessage("wave", (client: Client, payload: unknown) => this.waves.wave(client.sessionId, payload));
     this.onMessage("input", (client: Client, payload: unknown) => {
       const now = performance.now();
-      const lastPacket = this.lastPacketAt.get(client.sessionId) ?? 0;
-      if (now - lastPacket < INPUT_MIN_INTERVAL_MS) return;
-      this.lastPacketAt.set(client.sessionId, now);
-
+      // After a held-up line many of these arrive at once, and the last one may be "stop": every one counts.
       if (!isValidMovementInput(payload)) return;
       this.movementInputs.set(client.sessionId, { x: payload.x, z: payload.z, sprint: payload.sprint === true, facingYaw: payload.facingYaw, receivedAt: now });
       if (payload.x !== 0 || payload.z !== 0) {
@@ -753,7 +749,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.movementInputs.delete(client.sessionId);
     this.journeys.forget(client.sessionId);
     this.autoRoutes.delete(client.sessionId);
-    this.lastPacketAt.delete(client.sessionId);
     this.connectionGrace.hold(client.sessionId, () => this.departAfterDrop(client.sessionId));
     const reconnection = this.allowReconnection(client, RECONNECTION_SEAT_TIMEOUT_SECONDS);
     trackReconnectionSeat(reconnection, this.sessionSecurity, username, { roomId: this.roomId, officeId: this.officeId, sessionId: client.sessionId });
@@ -815,7 +810,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.connectionGrace.end(client.sessionId);
     this.movementInputs.set(client.sessionId, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
     this.autoRoutes.delete(client.sessionId);
-    this.lastPacketAt.delete(client.sessionId);
     this.ghostModeBySessionId.delete(client.sessionId);
     this.officeMapRequestAt.delete(client.sessionId);
     this.ghostHintAtBySessionId.delete(client.sessionId);
@@ -848,7 +842,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.playerSpatialInterest.sync(this.clients, this.state.players);
     this.playerSpatialInterest.removeObserver(client);
     this.refreshVehicleCollisionWorlds();
-    this.lastPacketAt.delete(client.sessionId);
     this.activityRefreshAtBySessionId.delete(client.sessionId);
     this.ghostModeBySessionId.delete(client.sessionId);
     this.officeMapRequestAt.delete(client.sessionId);

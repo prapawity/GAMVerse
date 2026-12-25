@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { findAutoRoute } from "./routeNavigation.js";
+import { executeRouteSearch } from "./routeSearchExecution.js";
 import { makeBlockerGrid } from "@gammyverse/shared";
 import { RouteSearchPool } from "./routeSearchPool.js";
 import { routeSearchWorld, type RouteSearchRequest, type RouteSearchSnapshot, type RouteWorkerResponse } from "./routeSearchProtocol.js";
@@ -21,7 +21,8 @@ class FakeWorker extends EventEmitter {
 }
 
 const snapshot: RouteSearchSnapshot = { roomId: "room-a", revision: 1, world: { width: 20, depth: 20, playerRadius: 0.3, movementSpeed: 2, proximityRadius: 5, voiceFullVolumeRadius: 2, meetingZone: { id: "meeting", x: 0, z: 0, radius: 1, exitRadius: 2 }, spawnPoints: [], walls: [], obstacles: [] }, seatLayout: { props: [{ id: "chair", asset: "vx-chair-compact-wood-oak", x: 1, z: 2, width: 1, depth: 1, rotation: 0, collision: false }], zones: [] } };
-function request(id: string, sessionId: string, priority: RouteSearchRequest["priority"] = "interactive", roomId = "room-a"): RouteSearchRequest { return { roomId, sessionId, requestId: id, revision: 1, start: { x: 0, z: 0 }, destination: { x: 3, z: 0 }, priority }; }
+const walkTo = (at: { x: number; z: number }): RouteSearchRequest["journey"] => ({ goal: { kind: "place", at }, taken: [], occupiedSeatIds: [] });
+function request(id: string, sessionId: string, priority: RouteSearchRequest["priority"] = "interactive", roomId = "room-a"): RouteSearchRequest { return { roomId, sessionId, requestId: id, revision: 1, start: { x: 0, z: 0 }, journey: walkTo({ x: 3, z: 0 }), priority }; }
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 const resolvesWithin = async (promise: Promise<unknown>, timeoutMs = 25) => Promise.race([
   promise.then(() => true),
@@ -141,15 +142,15 @@ test("per-request dynamic and access overlays affect route search without copyin
   const staticWorld = { ...snapshot.world, width: 20, depth: 20, playerRadius: 0.3, walls: [], obstacles: [], collisionGrid: staticGrid };
   const staticSnapshot: RouteSearchSnapshot = { roomId: "overlay-test", revision: 7, world: staticWorld };
   const start = { x: -6, z: 0 }, destination = { x: 6, z: 0 };
-  const directRequest = { ...request("direct", "session", "interactive", "overlay-test"), start, destination };
+  const directRequest = { ...request("direct", "session", "interactive", "overlay-test"), start, journey: walkTo(destination) };
   const directWorld = routeSearchWorld(staticSnapshot, directRequest);
-  assert.deepEqual(findAutoRoute(start, destination, directWorld), [destination]);
+  assert.deepEqual(executeRouteSearch(staticSnapshot, directRequest).points, [destination]);
 
   const vehicleBlocker = { x: 0, z: 0, width: 2, depth: 8, vehiclePropId: "parked-car" };
   const dynamicGrid = makeBlockerGrid([vehicleBlocker]);
   const dynamicRequest = { ...directRequest, requestId: "dynamic", dynamicCollisionGrid: dynamicGrid };
   const dynamicWorld = routeSearchWorld(staticSnapshot, dynamicRequest);
-  const detour = findAutoRoute(start, destination, dynamicWorld);
+  const detour = executeRouteSearch(staticSnapshot, dynamicRequest).points;
   assert.ok(detour && detour.some(point => Math.abs(point.z) > 0.5), "dynamic vehicle overlay forces a detour");
   assert.equal(dynamicWorld.collisionGrid, staticGrid, "static grid is shared by identity");
   assert.equal(dynamicWorld.walls, staticWorld.walls);
@@ -159,7 +160,7 @@ test("per-request dynamic and access overlays affect route search without copyin
   const deniedBarrier = { x: 0, z: 0, width: 1, depth: 30 };
   const accessRequest = { ...directRequest, requestId: "access", accessBlockers: [deniedBarrier] };
   const accessWorld = routeSearchWorld(staticSnapshot, accessRequest);
-  assert.equal(findAutoRoute(start, destination, accessWorld), null, "server-derived access overlay blocks crossing");
+  assert.equal(executeRouteSearch(staticSnapshot, accessRequest).points, null, "server-derived access overlay blocks crossing");
   assert.equal(accessWorld.collisionGrid, staticGrid, "access overlay does not copy the cached static grid");
   assert.equal(staticSnapshot.world.accessOverlay, undefined, "per-user access never enters shared snapshot");
 });

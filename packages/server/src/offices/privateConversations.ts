@@ -100,6 +100,8 @@ export class PrivateConversations {
   admissionLeaseId(sessionId: string, zoneId: string) { return this.access.leaseId(sessionId, zoneId, this.nowMs()); }
   mayHear(sessionId: string, zoneId: string) { return !this.assignmentZones.has(zoneId) && this.access.mayHear(sessionId, zoneId, this.nowMs()); }
   audienceSessions(){return new Set([...this.access.audienceSessions(this.nowMs())].filter(id => !this.assignmentZones.has(this.access.zoneForSession(id) ?? "")));}
+  /** The same answer as lockedIds() without a list of every room: movement asks for each person in each tick. */
+  isLocked(zoneId: string) { return this.assignmentZones.has(zoneId) || this.access.isLocked(zoneId); }
   lockedIds() { return new Set([...this.access.lockedIds(), ...this.assignmentZones.keys()]); }
   descriptor(zoneId: string) {
     const key=this.key(zoneId);this.usedEpochs.set(JSON.stringify(key),key);

@@ -22,9 +22,9 @@ export type RouteSearchPoolOptions = {
   workerFactory?: () => WorkerLike;
 };
 
-const DEFAULTS = { workerCount: 2, globalQueueLimit: 128, roomQueueLimit: 32, sessionQueueLimit: 1, workerTimeoutMs: 2_000, snapshotLimit: 64 } as const;
-const HARD_CAPS = { workerCount: 4, globalQueueLimit: 512, roomQueueLimit: 64, sessionQueueLimit: 4, workerTimeoutMs: 30_000, snapshotLimit: 256 } as const;
-const PRIORITY_CYCLE = ["interactive", "interactive", "follow", "interactive", "seat"] as const;
+const DEFAULTS = { workerCount: 2, globalQueueLimit: 512, roomQueueLimit: 256, sessionQueueLimit: 1, workerTimeoutMs: 2_000, snapshotLimit: 64 } as const;
+const HARD_CAPS = { workerCount: 4, globalQueueLimit: 1024, roomQueueLimit: 512, sessionQueueLimit: 4, workerTimeoutMs: 30_000, snapshotLimit: 256 } as const;
+const PRIORITY_CYCLE = ["interactive", "interactive", "follow", "interactive"] as const;
 const workerSnapshotLimit = 8;
 
 /**
@@ -57,7 +57,7 @@ export class RouteSearchPool {
       workerFactory: options.workerFactory,
     };
     for (let index = 0; index < this.options.workerCount; index += 1) this.slots.push({ snapshots: new Set(), generation: 0 });
-    for (const priority of ["interactive", "follow", "seat"] as const) this.queues.set(priority, new Map());
+    for (const priority of ["interactive", "follow"] as const) this.queues.set(priority, new Map());
     for (const slot of this.slots) this.spawn(slot);
   }
 
@@ -90,7 +90,7 @@ export class RouteSearchPool {
     if ((this.sessionOutstanding.get(sessionKey) ?? 0) >= this.options.sessionQueueLimit) return { admission: { status: "busy", requestId: request.requestId, reason: "session-cap" }, result: Promise.resolve(null) };
     let resolve!: (result: RouteSearchResult | null) => void;
     const result = new Promise<RouteSearchResult | null>((done) => { resolve = done; });
-    const job: PendingJob = { jobId: `route-job-${++this.nextJobSequence}`, request: { ...request, start: { ...request.start }, destination: { ...request.destination } }, resolve };
+    const job: PendingJob = { jobId: `route-job-${++this.nextJobSequence}`, request: { ...request, start: { ...request.start } }, resolve };
     const roomQueues = this.queues.get(request.priority)!;
     const queue = roomQueues.get(request.roomId) ?? [];
     queue.push(job); roomQueues.set(request.roomId, queue);

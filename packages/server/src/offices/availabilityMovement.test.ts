@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import { makeBlockerGrid, PlayerState, PRIVATE_ADMISSION_TTL_MS, ROOM_PROP_CATALOG, roomPropSeatAnchors, roomPropSeatReference, roomLayoutZoneAt, type RoomLayout, type RoomLayoutProp, type WorldConfig } from "@gammyverse/shared";
+import { PlayerState, PRIVATE_ADMISSION_TTL_MS, ROOM_PROP_CATALOG, roomPropSeatReference, roomLayoutZoneAt, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { RoomSeatIndex } from "./roomSeatIndex.js";
 import { DeskMessages } from "./deskMessages.js";
 import { OfficeRoom } from "./OfficeRoom.js";
-import { RouteSearchBudget } from "./routeWorkBudget.js";
-import { executeRouteSearch } from "./routeSearchExecution.js";
-import type { RouteSearchRequest, RouteSearchSnapshot } from "./routeSearchProtocol.js";
 import type { PrivateConversations } from "./privateConversations.js";
 import type { SessionSecurity } from "./sessionSecurity.js";
 import { realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
@@ -22,6 +19,7 @@ test("actual room ticks use parsed zones and indexed seats, recheck occupancy an
   mock.method(room, "setMetadata", async () => {});
   mock.method(room, "setFixedTimestep", () => {});
   mock.method(room, "onMessage", () => () => {});
+  mock.method(room, "broadcast", () => {});
   mock.method(console, "info", () => {});
   let nowMs = 10_000;
   mock.method(performance, "now", () => nowMs);
@@ -30,7 +28,6 @@ test("actual room ticks use parsed zones and indexed seats, recheck occupancy an
     const internals = room as unknown as {
       step(dt: number): void; applyMapConfig(config: unknown, version: number): void;
       mapLayout: RoomLayout; mapConfig: unknown; seatIndex: RoomSeatIndex;
-      pendingSitsBySessionId: Map<string, unknown>;
       movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
     };
     const config = { version: 1, layout: { version: 1, dimensions: { width: 50, depth: 50 }, props: [seatProp("vx-chair-compact-wood-oak")], zones: [], walls: [], doors: [] } };
@@ -41,223 +38,31 @@ test("actual room ticks use parsed zones and indexed seats, recheck occupancy an
     // A steady-state tick must not even read the raw map. Boundary parsing is done.
     internals.mapConfig = new Proxy({}, { get() { throw new Error("hot-path map normalization"); } });
     const nearest = mock.method(internals.seatIndex, "nearest");
+    const seatId = roomPropSeatReference("vx-chair-compact-wood-oak", 0);
+    const offers: unknown[] = [];
+    (room.clients as unknown as unknown[]).push({ sessionId: SESSION_ID, send: (event: string, payload: unknown) => { if (event === "seat-offer") offers.push(payload); } });
     internals.step(0.02);
-    assert.equal(internals.pendingSitsBySessionId.has(SESSION_ID), true);
     nowMs += 100;
     internals.step(0.02);
     assert.equal(nearest.mock.callCount(), 1);
-    const other = new PlayerState(); other.presence = "online"; other.x = 20; other.z = 20; other.sittingPropId = roomPropSeatReference("vx-chair-compact-wood-oak", 0);
+    assert.deepEqual(offers, [{ seatId, lie: false }]);
+    const other = new PlayerState(); other.presence = "online"; other.x = 20; other.z = 20; other.sittingPropId = seatId;
     room.state.players.set("second", other);
     nowMs += 3_000;
     internals.step(0.02);
-    assert.equal(player.sittingPropId, "", "pending seat cannot be taken twice");
+    assert.equal(offers.at(-1), null, "a seat that somebody took is not offered any more");
     room.state.players.delete("second");
-    nowMs += 250; internals.step(0.02);
     nowMs += 3_000; internals.step(0.02);
-    assert.equal(player.sittingPropId, roomPropSeatReference("vx-chair-compact-wood-oak", 0));
+    assert.equal(player.sittingPropId, "", "waiting beside a seat never seats anybody");
+    player.sittingPropId = seatId;
     internals.movementInputs.set(SESSION_ID, { x: 1, z: 0, sprint: false, receivedAt: nowMs });
     internals.step(0.02);
     assert.equal(player.sittingPropId, "", "movement stands up from the walkable point");
-    internals.movementInputs.set(SESSION_ID, { x: 0, z: 0, sprint: false, receivedAt: nowMs });
-    nowMs += 250; internals.step(0.02);
-    assert.equal(internals.pendingSitsBySessionId.has(SESSION_ID), true);
+    player.sittingPropId = seatId;
     internals.applyMapConfig({ ...config, layout: { ...config.layout, props: [] } }, 3);
-    assert.equal(internals.pendingSitsBySessionId.size, 0);
+    assert.equal(player.sittingPropId, "", "nobody sits on furniture that is gone");
     assert.equal(internals.seatIndex.nearest(player, 3, new Set()), undefined);
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
-});
-
-test("seat approach uses one bounded worker request and rechecks occupancy before route install", async () => {
-  const room = new OfficeRoom();
-  const roomClass = OfficeRoom as unknown as { routeSearchPool?: unknown }; const previousPool = roomClass.routeSearchPool;
-  const requests: Array<{ priority: string; mode?: string; seatSearch?: { zoneId: string; occupiedSeatIds: string[] } }> = [];
-  let cachedSeatProps: RoomLayoutProp[] = [];
-  let complete!: (value: { points: { x: number; z: number }[] | null; propId?: string; zoneId?: string }) => void;
-  roomClass.routeSearchPool = {
-    setSnapshot: (snapshot: { seatLayout?: { props: RoomLayoutProp[] } }) => { cachedSeatProps = snapshot.seatLayout?.props ?? []; return true; },
-    submit: (request: typeof requests[number]) => {
-      requests.push(request);
-      return { admission: { status: "queued", requestId: `seat-${requests.length}`, jobId: `seat-job-${requests.length}` }, result: new Promise(resolve => { complete = resolve; }) };
-    },
-    removeSnapshot: () => true, cancelRoom: () => {}, cancelSession: () => {}, cancel: () => false, dispose: async () => {},
-  };
-  mock.method(room, "setMetadata", async () => {}); mock.method(room, "setFixedTimestep", () => {});
-  mock.method(room, "onMessage", () => () => {}); mock.method(room, "broadcast", () => {}); mock.method(console, "info", () => {});
-  try {
-    await room.onCreate({ officeId: OFFICE_ID });
-    const zone = { id: "meeting", kind: "meeting" as const, name: "Meeting", x: 0, z: 0, width: 10, depth: 10, color: "#ffffff" };
-    const layout = { version: 1, dimensions: { width: 50, depth: 50 }, props: [seatProp("meeting-chair")], zones: [zone], walls: [], doors: [] };
-    const internals = room as unknown as {
-      applyMapConfig(config: unknown, version: number): void;
-      routeToAvailableSeat(sessionId: string, player: PlayerState, zoneId: string, budget: RouteSearchBudget): boolean;
-      pendingSeatSearchBySessionId: Map<string, unknown>; autoRoutes: Map<string, { sitOnArrivalPropId?: string }>;
-      invalidateRouteIntent(sessionId: string): void;
-    };
-    internals.applyMapConfig({ version: 1, layout }, 2);
-    const player = new PlayerState(); player.presence = "online"; player.x = -3; player.z = 0;
-    room.state.players.set(SESSION_ID, player);
-    assert.equal(internals.routeToAvailableSeat(SESSION_ID, player, zone.id, new RouteSearchBudget()), true);
-    assert.equal(internals.routeToAvailableSeat(SESSION_ID, player, zone.id, new RouteSearchBudget()), true);
-    assert.equal(requests.length, 1, "ticks do not queue duplicate seat searches");
-    assert.equal(requests[0]?.priority, "seat"); assert.equal(requests[0]?.mode, "seat");
-    assert.deepEqual(requests[0]?.seatSearch?.occupiedSeatIds, []);
-    assert.equal(requests[0]?.seatSearch?.zoneId, zone.id);
-    assert.equal(cachedSeatProps[0]?.id, "meeting-chair", "static seat props are cached once with the room snapshot");
-    const occupant = new PlayerState(); occupant.presence = "online"; occupant.sittingPropId = roomPropSeatReference("meeting-chair", 0);
-    room.state.players.set("other-session", occupant);
-    complete({ points: [{ x: 0, z: 2 }], propId: roomPropSeatReference("meeting-chair", 0), zoneId: zone.id });
-    await new Promise<void>(resolve => setImmediate(resolve));
-    assert.equal(internals.pendingSeatSearchBySessionId.has(SESSION_ID), false);
-    assert.equal(internals.autoRoutes.has(SESSION_ID), false, "a seat claimed while searching is not routed to");
-  } finally { room.onDispose(); room.clock.stop(); roomClass.routeSearchPool = previousPool; mock.restoreAll(); }
-});
-
-test("seat approach worker result is discarded after navigation intent changes", async () => {
-  const room = new OfficeRoom(); const roomClass = OfficeRoom as unknown as { routeSearchPool?: unknown }; const previousPool = roomClass.routeSearchPool;
-  let complete!: (value: { points: { x: number; z: number }[] | null; propId?: string; zoneId?: string }) => void;
-  roomClass.routeSearchPool = {
-    setSnapshot: () => true,
-    submit: () => ({ admission: { status: "queued", requestId: "seat-stale", jobId: "seat-stale" }, result: new Promise(resolve => { complete = resolve; }) }),
-    removeSnapshot: () => true, cancelRoom: () => {}, cancelSession: () => {}, cancel: () => false, dispose: async () => {},
-  };
-  mock.method(room, "setMetadata", async () => {}); mock.method(room, "setFixedTimestep", () => {});
-  mock.method(room, "onMessage", () => () => {}); mock.method(room, "broadcast", () => {}); mock.method(console, "info", () => {});
-  try {
-    await room.onCreate({ officeId: OFFICE_ID });
-    const zone = { id: "meeting", kind: "meeting" as const, name: "Meeting", x: 0, z: 0, width: 10, depth: 10, color: "#ffffff" };
-    const layout = { version: 1, dimensions: { width: 50, depth: 50 }, props: [seatProp("meeting-chair")], zones: [zone], walls: [], doors: [] };
-    const internals = room as unknown as {
-      applyMapConfig(config: unknown, version: number): void;
-      routeToAvailableSeat(sessionId: string, player: PlayerState, zoneId: string, budget: RouteSearchBudget): boolean;
-      invalidateRouteIntent(sessionId: string): void; autoRoutes: Map<string, unknown>;
-    };
-    internals.applyMapConfig({ version: 1, layout }, 2);
-    const player = new PlayerState(); player.presence = "online"; player.x = -3; player.z = 0;
-    room.state.players.set(SESSION_ID, player);
-    internals.routeToAvailableSeat(SESSION_ID, player, zone.id, new RouteSearchBudget());
-    internals.invalidateRouteIntent(SESSION_ID);
-    complete({ points: [{ x: 0, z: 2 }], propId: roomPropSeatReference("meeting-chair", 0), zoneId: zone.id });
-    await new Promise<void>(resolve => setImmediate(resolve));
-    assert.equal(internals.autoRoutes.has(SESSION_ID), false, "stale seat result cannot resurrect an old arrival intent");
-  } finally { room.onDispose(); room.clock.stop(); roomClass.routeSearchPool = previousPool; mock.restoreAll(); }
-});
-
-test("actual arrival tick stops after the worker confirms every seat is occupied", async () => {
-  const room = new OfficeRoom(); const roomClass = OfficeRoom as unknown as { routeSearchPool?: unknown }; const previousPool = roomClass.routeSearchPool;
-  let snapshot: RouteSearchSnapshot | undefined; let searches = 0;
-  roomClass.routeSearchPool = {
-    setSnapshot: (value: RouteSearchSnapshot) => { snapshot = value; return true; },
-    submit: (request: RouteSearchRequest) => {
-      searches += 1;
-      const result = executeRouteSearch(snapshot!, request);
-      return { admission: { status: "queued", requestId: request.requestId, jobId: `seat-${searches}` }, result: Promise.resolve(result) };
-    },
-    removeSnapshot: () => true, cancelRoom: () => {}, cancelSession: () => {}, cancel: () => false, dispose: async () => {},
-  };
-  mock.method(room, "setMetadata", async () => {}); mock.method(room, "setFixedTimestep", () => {});
-  mock.method(room, "onMessage", () => () => {}); mock.method(room, "broadcast", () => {}); mock.method(console, "info", () => {});
-  try {
-    await room.onCreate({ officeId: OFFICE_ID });
-    const zone = { id: "meeting", kind: "meeting" as const, name: "Meeting", x: 0, z: 0, width: 10, depth: 10, color: "#ffffff" };
-    const chair = seatProp("occupied-chair");
-    const internals = room as unknown as {
-      applyMapConfig(config: unknown, version: number): void; step(dt: number): void;
-      movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
-      autoRoutes: Map<string, { points: { x: number; z: number }[]; index: number; stalledTicks: number; sitOnArrivalZoneId?: string }>;
-    };
-    internals.applyMapConfig({ version: 1, layout: { version: 1, dimensions: { width: 50, depth: 50 }, props: [chair], zones: [zone], walls: [], doors: [] } }, 2);
-    const player = new PlayerState(); player.presence = "online"; player.x = -3; player.z = 0;
-    room.state.players.set(SESSION_ID, player);
-    const sendEvents: Array<{ event: string; payload: unknown }> = [];
-    const client = { sessionId: SESSION_ID, send: (event: string, payload: unknown) => sendEvents.push({ event, payload }) };
-    (room.clients as unknown as unknown[]).push(client);
-    for (const anchor of roomPropSeatAnchors(chair, SEAT_DEFINITION)) {
-      const occupant = new PlayerState(); occupant.presence = "online"; occupant.sittingPropId = roomPropSeatReference(chair.id, anchor.index);
-      room.state.players.set(`occupant-${anchor.index}`, occupant);
-    }
-    internals.autoRoutes.set(SESSION_ID, { points: [], index: 0, stalledTicks: 0, sitOnArrivalZoneId: zone.id });
-    internals.movementInputs.set(SESSION_ID, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
-    for (let tick = 0; tick < 5; tick += 1) { internals.step(0.02); await new Promise<void>(resolve => setImmediate(resolve)); }
-    assert.equal(searches, 1, "definitive no-seat result ends arrival instead of retrying forever");
-    assert.equal(internals.autoRoutes.has(SESSION_ID), false);
-    assert.equal(sendEvents.some(({ event, payload }) => event === "auto-move-status" && typeof payload === "object" && payload !== null && "status" in payload && payload.status === "arrived"), true);
-  } finally { room.onDispose(); room.clock.stop(); roomClass.routeSearchPool = previousPool; mock.restoreAll(); }
-});
-
-test("actual arrival ticks cap retries when the route-search adapter rejects", async () => {
-  const room = new OfficeRoom(); const roomClass = OfficeRoom as unknown as { routeSearchPool?: unknown }; const previousPool = roomClass.routeSearchPool;
-  let searches = 0;
-  roomClass.routeSearchPool = {
-    setSnapshot: () => true,
-    submit: () => {
-      searches += 1;
-      return { admission: { status: "queued", requestId: `seat-failed-${searches}`, jobId: `seat-failed-${searches}` }, result: Promise.reject(new Error("worker adapter rejected")) };
-    },
-    removeSnapshot: () => true, cancelRoom: () => {}, cancelSession: () => {}, cancel: () => false, dispose: async () => {},
-  };
-  mock.method(room, "setMetadata", async () => {}); mock.method(room, "setFixedTimestep", () => {});
-  mock.method(room, "onMessage", () => () => {}); mock.method(room, "broadcast", () => {}); mock.method(console, "info", () => {});
-  let nowMs = 10_000;
-  mock.method(performance, "now", () => nowMs);
-  try {
-    await room.onCreate({ officeId: OFFICE_ID });
-    const zone = { id: "meeting", kind: "meeting" as const, name: "Meeting", x: 0, z: 0, width: 10, depth: 10, color: "#ffffff" };
-    const internals = room as unknown as {
-      applyMapConfig(config: unknown, version: number): void; step(dt: number): void;
-      movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
-      autoRoutes: Map<string, { points: { x: number; z: number }[]; index: number; stalledTicks: number; sitOnArrivalZoneId?: string }>;
-    };
-    internals.applyMapConfig({ version: 1, layout: { version: 1, dimensions: { width: 50, depth: 50 }, props: [seatProp("retry-chair")], zones: [zone], walls: [], doors: [] } }, 2);
-    const player = new PlayerState(); player.presence = "online"; player.x = -3; player.z = 0;
-    room.state.players.set(SESSION_ID, player);
-    const sendEvents: Array<{ event: string; payload: unknown }> = [];
-    (room.clients as unknown as unknown[]).push({ sessionId: SESSION_ID, send: (event: string, payload: unknown) => sendEvents.push({ event, payload }) });
-    internals.autoRoutes.set(SESSION_ID, { points: [], index: 0, stalledTicks: 0, sitOnArrivalZoneId: zone.id });
-    internals.movementInputs.set(SESSION_ID, { x: 0, z: 0, sprint: false, receivedAt: nowMs });
-    for (let tick = 0; tick < 20; tick += 1) {
-      internals.step(0.02);
-      await new Promise<void>(resolve => setImmediate(resolve));
-      nowMs += 251;
-    }
-    assert.equal(searches, 4, "adapter rejection retries are capped at the configured attempt bound");
-    assert.equal(internals.autoRoutes.has(SESSION_ID), false, "exhausted search clears the retained arrival route");
-    assert.equal(sendEvents.some(({ event, payload }) => event === "auto-move-status" && typeof payload === "object" && payload !== null && "status" in payload && payload.status === "arrived"), true);
-  } finally { room.onDispose(); room.clock.stop(); roomClass.routeSearchPool = previousPool; mock.restoreAll(); }
-});
-
-test("OfficeRoom conversation planners submit public and paired meeting searches to the shared worker pool", async () => {
-  const room = new OfficeRoom(); const roomClass = OfficeRoom as unknown as { routeSearchPool?: unknown }; const previousPool = roomClass.routeSearchPool;
-  let snapshot: RouteSearchSnapshot | undefined; const modes: Array<RouteSearchRequest["mode"]> = [];
-  roomClass.routeSearchPool = {
-    setSnapshot: (value: RouteSearchSnapshot) => { snapshot = value; return true; },
-    submit: (request: RouteSearchRequest) => {
-      modes.push(request.mode);
-      return { admission: { status: "queued", requestId: request.requestId, jobId: request.requestId }, result: Promise.resolve(executeRouteSearch(snapshot!, request)) };
-    },
-    removeSnapshot: () => true, cancelRoom: () => {}, cancelSession: () => {}, cancel: () => false, dispose: async () => {},
-  };
-  mock.method(room, "setMetadata", async () => {}); mock.method(room, "setFixedTimestep", () => {});
-  mock.method(room, "onMessage", () => () => {}); mock.method(room, "broadcast", () => {}); mock.method(console, "info", () => {});
-  try {
-    await room.onCreate({ officeId: OFFICE_ID });
-    const internals = room as unknown as {
-      applyMapConfig(config: unknown, version: number): void;
-      navigationGeometry(): { world: WorldConfig; layout: RoomLayout; lockedZoneIds: ReadonlySet<string>; revision: number };
-      searchPublicConversationRoute(participant: { username: string; sessionId: string; displayName: string; x: number; z: number; status: string; presence: string; vehicleId: string; active: boolean }, target: { x: number; z: number }, geometry: { world: WorldConfig; layout: RoomLayout; lockedZoneIds: ReadonlySet<string>; revision: number }): Promise<unknown>;
-      searchMeetingRoomRoutes(from: { username: string; sessionId: string; displayName: string; x: number; z: number; status: string; presence: string; vehicleId: string; active: boolean }, to: { username: string; sessionId: string; displayName: string; x: number; z: number; status: string; presence: string; vehicleId: string; active: boolean }, geometry: { world: WorldConfig; layout: RoomLayout; lockedZoneIds: ReadonlySet<string>; revision: number }, zone: RoomLayout["zones"][number]): Promise<unknown>;
-    };
-    const zone = { id: "meeting", kind: "meeting" as const, name: "Meeting", x: 0, z: 10, width: 10, depth: 10, color: "#ffffff" };
-    internals.applyMapConfig({ version: 1, layout: { version: 1, dimensions: { width: 40, depth: 40 }, props: [], zones: [zone], walls: [], doors: [] } }, 2);
-    const alice = new PlayerState(); alice.displayName = "Alice"; alice.presence = "online"; alice.status = "available"; alice.x = -6; alice.z = 0;
-    const bob = new PlayerState(); bob.displayName = "Bob"; bob.presence = "online"; bob.status = "available"; bob.x = 6; bob.z = 0;
-    room.state.players.set("alice", alice); room.state.players.set("bob", bob);
-    const from = { username: "alice", sessionId: "alice", displayName: "Alice", x: alice.x, z: alice.z, status: "available", presence: "online", vehicleId: "", active: true };
-    const to = { username: "bob", sessionId: "bob", displayName: "Bob", x: bob.x, z: bob.z, status: "available", presence: "online", vehicleId: "", active: true };
-    const geometry = internals.navigationGeometry();
-    assert.ok(await internals.searchPublicConversationRoute(from, { x: 6, z: 0 }, geometry));
-    assert.ok(await internals.searchMeetingRoomRoutes(from, to, geometry, zone));
-    assert.deepEqual(modes, ["approach", "meet-room"]);
-  } finally { room.onDispose(); room.clock.stop(); roomClass.routeSearchPool = previousPool; mock.restoreAll(); }
 });
 
 test("parsed room zones preserve overlaps, exit hysteresis and locked entry after accepted edits", async () => {
@@ -304,60 +109,6 @@ test("parsed room zones preserve overlaps, exit hysteresis and locked entry afte
 
 type Handler = (client: { sessionId: string; send(event: string, payload: unknown): void }, payload: unknown) => void;
 
-test("Busy, meeting and explicit Away accept movement intent, and auto-move teleports at once", async () => {
-  const room = new OfficeRoom();
-  const handlers = new Map<string, Handler>();
-  mock.method(room, "setMetadata", async () => {});
-  mock.method(room, "setFixedTimestep", () => {});
-  mock.method(room, "onMessage", (event: string, handler: Handler) => { handlers.set(event, handler); return () => {}; });
-  mock.method(room, "broadcast", () => {});
-  mock.method(console, "info", () => {});
-  try {
-    await room.onCreate({ officeId: OFFICE_ID });
-    const internals = room as unknown as { movementInputs: Map<string, { x: number }>; lastPacketAt: Map<string, number>; autoRoutes: Map<string, unknown> };
-    const player = new PlayerState();
-    player.vehicleId = "";
-    room.state.players.set(SESSION_ID, player);
-    const events: unknown[] = [];
-    const client = { sessionId: SESSION_ID, send: (_event: string, payload: unknown) => events.push(payload) };
-    (room.clients as unknown as unknown[]).push(client);
-    for (const [index, status] of ["do-not-disturb", "in-meeting", "away"].entries()) {
-      player.status = status; player.x = 0; player.z = 0;
-      internals.lastPacketAt.clear();
-      handlers.get("input")!({ sessionId: SESSION_ID, send() {} }, MOVE_INTENT);
-      assert.equal(internals.movementInputs.get(SESSION_ID)?.x, MOVE_INTENT.x, status);
-      handlers.get("auto-move")!(client, { x: 2 + index, z: 1 });
-      assert.deepEqual([player.x, player.z], [2 + index, 1], `${status} teleports to the clicked spot`);
-      assert.equal(internals.autoRoutes.has(SESSION_ID), false, "no walking route is created");
-    }
-    assert.equal(events.filter(event => (event as { status?: string }).status === "arrived").length, 3);
-  } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
-});
-
-test("auto-move refuses a locked room without moving the player", async () => {
-  const room = new OfficeRoom();
-  const handlers = new Map<string, Handler>();
-  mock.method(room, "setMetadata", async () => {}); mock.method(room, "setFixedTimestep", () => {});
-  mock.method(room, "onMessage", (event: string, handler: Handler) => { handlers.set(event, handler); return () => {}; });
-  mock.method(room, "broadcast", () => {}); mock.method(console, "info", () => {});
-  try {
-    await room.onCreate({ officeId: OFFICE_ID });
-    const zone = { id: "meeting", kind: "meeting" as const, name: "Meeting", x: 5, z: 0, width: 4, depth: 4, color: "#ffffff" };
-    const internals = room as unknown as { applyMapConfig(config: unknown, version: number): void };
-    internals.applyMapConfig({ version: 1, layout: { version: 1, dimensions: { width: 50, depth: 50 }, props: [], walls: [], doors: [], zones: [zone] } }, 2);
-    const player = new PlayerState(); player.presence = "online"; player.x = 0; player.z = 0;
-    room.state.players.set(SESSION_ID, player);
-    // The room's own access rule decides; here the meeting is locked to this player.
-    mock.method(room as unknown as { canEnterMediaZone(sessionId: string, zoneId: string): boolean }, "canEnterMediaZone", () => false);
-    const events: unknown[] = [];
-    const client = { sessionId: SESSION_ID, send: (_event: string, payload: unknown) => events.push(payload) };
-    (room.clients as unknown as unknown[]).push(client);
-    handlers.get("auto-move")!(client, { x: 5, z: 0 });
-    assert.deepEqual([player.x, player.z], [0, 0]);
-    assert.deepEqual(events, [{ status: "unreachable" }]);
-  } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
-});
-
 test("departed session intent revisions are removed without allowing a reused id to inherit them", async () => {
   const room = new OfficeRoom();
   mock.method(room, "setMetadata", async () => {}); mock.method(room, "setFixedTimestep", () => {});
@@ -365,82 +116,16 @@ test("departed session intent revisions are removed without allowing a reused id
   try {
     await room.onCreate({ officeId: OFFICE_ID });
     const internals = room as unknown as {
-      routeIntentRevisionBySessionId: Map<string, number>; pendingRouteSearchBySessionId: Map<string, number>;
+      routeIntentRevisionBySessionId: Map<string, number>;
       invalidateRouteIntent(sessionId: string): void; clearSessionState(sessionId: string): void;
     };
     internals.invalidateRouteIntent(SESSION_ID);
     const departedRevision = internals.routeIntentRevisionBySessionId.get(SESSION_ID)!;
-    internals.pendingRouteSearchBySessionId.set(SESSION_ID, departedRevision);
     internals.clearSessionState(SESSION_ID);
     assert.equal(internals.routeIntentRevisionBySessionId.has(SESSION_ID), false);
-    assert.equal(internals.pendingRouteSearchBySessionId.has(SESSION_ID), false);
     internals.invalidateRouteIntent(SESSION_ID);
     assert.notEqual(internals.routeIntentRevisionBySessionId.get(SESSION_ID), departedRevision);
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
-});
-
-test("move-to-player commits a worker route only after rechecking the live target", async () => {
-  const room = new OfficeRoom();
-  const handlers = new Map<string, Handler>();
-  const roomClass = OfficeRoom as unknown as { routeSearchPool?: unknown };
-  const previousPool = roomClass.routeSearchPool;
-  roomClass.routeSearchPool = {
-    setSnapshot: () => true,
-    submit: () => ({ admission: { status: "queued", requestId: "move-target", jobId: "move-target" }, result: Promise.resolve({ points: [{ x: 3, z: 0 }] }) }),
-    removeSnapshot: () => true, cancelRoom: () => {}, cancelSession: () => {}, cancel: () => false, dispose: async () => {},
-  };
-  mock.method(room, "setMetadata", async () => {});
-  mock.method(room, "setFixedTimestep", () => {});
-  mock.method(room, "onMessage", (event: string, handler: Handler) => { handlers.set(event, handler); return () => {}; });
-  mock.method(room, "broadcast", () => {});
-  mock.method(console, "info", () => {});
-  try {
-    await room.onCreate({ officeId: OFFICE_ID });
-    const internals = room as unknown as { autoRoutes: Map<string, unknown> };
-    const follower = new PlayerState(); follower.presence = "online"; follower.x = 0; follower.z = 0;
-    const target = new PlayerState(); target.presence = "online"; target.x = 5; target.z = 0;
-    room.state.players.set(SESSION_ID, follower);
-    room.state.players.set("target-session", target);
-    const events: unknown[] = [];
-    const client = { sessionId: SESSION_ID, send: (_event: string, payload: unknown) => events.push(payload) };
-    (room.clients as unknown as unknown[]).push(client);
-    handlers.get("auto-move-to-player")!(client, { targetSessionId: "target-session" });
-    await new Promise<void>(resolve => setImmediate(resolve));
-    assert.equal(internals.autoRoutes.has(SESSION_ID), true);
-    assert.equal(Boolean(follower.vehicleId), true);
-    assert.equal(events.some(event => typeof event === "object" && event !== null && "status" in event && event.status === "started"), true);
-  } finally { room.onDispose(); room.clock.stop(); roomClass.routeSearchPool = previousPool; mock.restoreAll(); }
-});
-
-test("move-to-player discards a result when the target moves or is replaced while pending", async () => {
-  for (const change of ["move", "replace"] as const) {
-    const room = new OfficeRoom();
-    const handlers = new Map<string, Handler>();
-    const roomClass = OfficeRoom as unknown as { routeSearchPool?: unknown };
-    const previousPool = roomClass.routeSearchPool;
-    let complete!: (value: { points: { x: number; z: number }[] }) => void;
-    roomClass.routeSearchPool = {
-      setSnapshot: () => true,
-      submit: () => ({ admission: { status: "queued", requestId: change, jobId: change }, result: new Promise(resolve => { complete = resolve; }) }),
-      removeSnapshot: () => true, cancelRoom: () => {}, cancelSession: () => {}, cancel: () => false, dispose: async () => {},
-    };
-    mock.method(room, "setMetadata", async () => {}); mock.method(room, "setFixedTimestep", () => {});
-    mock.method(room, "onMessage", (event: string, handler: Handler) => { handlers.set(event, handler); return () => {}; });
-    mock.method(room, "broadcast", () => {}); mock.method(console, "info", () => {});
-    try {
-      await room.onCreate({ officeId: OFFICE_ID });
-      const follower = new PlayerState(); follower.presence = "online"; follower.x = 0; follower.z = 0;
-      const target = new PlayerState(); target.presence = "online"; target.x = 5; target.z = 0;
-      room.state.players.set(SESSION_ID, follower); room.state.players.set("target-session", target);
-      const client = { sessionId: SESSION_ID, send() {} }; (room.clients as unknown as unknown[]).push(client);
-      handlers.get("auto-move-to-player")!(client, { targetSessionId: "target-session" });
-      if (change === "move") target.x = 9;
-      else { const replacement = new PlayerState(); replacement.presence = "online"; replacement.x = 5; room.state.players.set("target-session", replacement); }
-      complete({ points: [{ x: 3, z: 0 }] }); await new Promise<void>(resolve => setImmediate(resolve));
-      assert.equal(Boolean(follower.vehicleId), false, `${change} target does not mount a temporary vehicle`);
-      assert.equal((room as unknown as { autoRoutes: Map<string, unknown> }).autoRoutes.has(SESSION_ID), false);
-    } finally { room.onDispose(); room.clock.stop(); roomClass.routeSearchPool = previousPool; mock.restoreAll(); }
-  }
 });
 
 test("initial follow uses a worker route, tick repaths stay unique, and stop fences the pending result", async () => {
@@ -562,8 +247,9 @@ test("stationary realtime ticks expire unused private meeting reservations while
       sessionSecurity: SessionSecurity;
       lockedZoneIds: Set<string>;
       movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
-      autoSitScanAtBySessionId: Map<string, number>;
+      seatOffers: { scan(...args: unknown[]): void };
     };
+    const seatScans = mock.method(internals.seatOffers, "scan");
     const zoneId = "reserved-meeting";
     internals.applyMapConfig({ version: 1, layout: { version: 1, dimensions: { width: 50, depth: 50 }, props: [], walls: [], doors: [], zones: [
       { id: zoneId, kind: "meeting", name: "Reserved", x: 15, z: 15, width: 4, depth: 4, color: "#ffffff" },
@@ -580,11 +266,10 @@ test("stationary realtime ticks expire unused private meeting reservations while
     internals.step(0.02);
     assert.equal(internals.lockedZoneIds.has(zoneId), true);
     assert.equal(internals.privacy.canEnter("outsider", zoneId), false);
-    const nextSeatScanAt = internals.autoSitScanAtBySessionId.get(SESSION_ID);
-    assert.ok(nextSeatScanAt);
+    assert.equal(seatScans.mock.callCount(), 3);
     nowMs += PRIVATE_ADMISSION_TTL_MS;
     internals.step(0.02);
-    assert.equal(internals.autoSitScanAtBySessionId.get(SESSION_ID), nextSeatScanAt);
+    assert.equal(seatScans.mock.callCount(), 3, "nobody is looked at again so soon");
     assert.equal(internals.lockedZoneIds.has(zoneId), false, "reservation expires without player movement");
     assert.equal(internals.privacy.lockedIds().has(zoneId), false);
     assert.equal(internals.privacy.canEnter("outsider", zoneId), true);
@@ -604,14 +289,13 @@ test("idle players skip repeated movement work until their next seat scan, while
     const internals = room as unknown as {
       step(dt: number): void;
       movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number; facingYaw?: number }>;
-      autoSitScanAtBySessionId: Map<string, number>;
     };
     for (const id of ["idle-a", "idle-b"]) {
       const player = new PlayerState(); player.presence = "online";
       room.state.players.set(id, player);
       internals.movementInputs.set(id, { x: 0, z: 0, sprint: false, receivedAt: nowMs });
-      internals.autoSitScanAtBySessionId.set(id, nowMs + 250);
     }
+    internals.step(0.02);
     const before = realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips;
     internals.step(0.02);
     assert.equal(realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips - before, 2);
@@ -620,84 +304,6 @@ test("idle players skip repeated movement work until their next seat scan, while
     internals.step(0.02);
     assert.equal(room.state.players.get("idle-a")!.rotation, 1, "a new facing intent is applied instead of fast-skipped");
     assert.equal(realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips - before, 3);
-  } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
-});
-
-test("teleport clears the seat-scan cooldown so its destination is scanned immediately", async () => {
-  const room = new OfficeRoom();
-  mock.method(room, "setMetadata", async () => {});
-  mock.method(room, "setFixedTimestep", () => {});
-  mock.method(room, "onMessage", () => () => {});
-  mock.method(console, "info", () => {});
-  try {
-    await room.onCreate({ officeId: OFFICE_ID });
-    const internals = room as unknown as {
-      completeAutoMoveTeleport(client: { sessionId: string; send(): void }, player: PlayerState, landing: { x: number; z: number }): void;
-      applyMapConfig(config: unknown, version: number): void;
-      step(deltaSeconds: number): void;
-      autoSitScanAtBySessionId: Map<string, number>;
-      pendingSitsBySessionId: Map<string, unknown>;
-    };
-    internals.applyMapConfig({ version: 1, layout: { version: 1, dimensions: { width: 50, depth: 50 }, props: [seatProp("destination-chair")], zones: [], walls: [], doors: [] } }, 2);
-    const player = new PlayerState(); player.presence = "online"; player.x = 20; player.z = 20;
-    room.state.players.set(SESSION_ID, player);
-    internals.autoSitScanAtBySessionId.set(SESSION_ID, performance.now() + 250);
-    internals.completeAutoMoveTeleport({ sessionId: SESSION_ID, send() {} }, player, { x: 0, z: 1.5 });
-    internals.step(0.02);
-    assert.equal(internals.pendingSitsBySessionId.has(SESSION_ID), true);
-  } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
-});
-
-test("returning to a desk teleports to its center without creating a route", async () => {
-  const room = new OfficeRoom();
-  mock.method(room, "setMetadata", async () => {});
-  mock.method(room, "setFixedTimestep", () => {});
-  mock.method(console, "info", () => {});
-  try {
-    mock.method(room, "onMessage", () => () => {});
-    await room.onCreate({ officeId: OFFICE_ID });
-    const internals = room as unknown as {
-      mapLayout: { zones: Array<{ id: string; kind: "private"; name: string; ownerUsername: string; x: number; z: number; width: number; depth: number; color: string }> };
-      startDeskRoute(sessionId: string, player: PlayerState, zone: unknown): unknown;
-      autoRoutes: Map<string, unknown>;
-      canEnterMediaZone(sessionId: string, zoneId: string): boolean;
-    };
-    mock.method(internals, "canEnterMediaZone", () => false);
-    const player = new PlayerState(); player.username = "alice"; player.x = 0; player.z = 0; player.vehicleId = "";
-    const zone = { id: "desk", kind: "private" as const, name: "Desk", ownerUsername: "alice", x: 0, z: 0, width: 4, depth: 4, color: "#ffffff" };
-    internals.mapLayout.zones = [zone];
-    room.state.players.set(SESSION_ID, player);
-    player.x = -20;
-    assert.equal(internals.startDeskRoute(SESSION_ID, player, zone), "arrived");
-    assert.equal(internals.autoRoutes.has(SESSION_ID), false);
-    assert.equal(player.x, 0); assert.equal(player.z, 0);
-  } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
-});
-
-test("returning to a desk teleports out of a vehicle even when a safe dismount is unavailable", async () => {
-  const room = new OfficeRoom();
-  mock.method(room, "setMetadata", async () => {});
-  mock.method(room, "setFixedTimestep", () => {});
-  mock.method(console, "info", () => {});
-  try {
-    mock.method(room, "onMessage", () => () => {});
-    await room.onCreate({ officeId: OFFICE_ID });
-    const internals = room as unknown as {
-      mapLayout: { zones: Array<{ id: string; kind: "private"; name: string; ownerUsername: string; x: number; z: number; width: number; depth: number; color: string }> };
-      startDeskRoute(sessionId: string, player: PlayerState, zone: unknown): unknown;
-      autoRoutes: Map<string, unknown>;
-      exitVehicle(sessionId: string, player: PlayerState): boolean;
-    };
-    mock.method(internals, "exitVehicle", () => false);
-    const player = new PlayerState();
-    player.username = "alice"; player.x = -20; player.z = 0; player.vehicleId = "auto-car"; player.vehicleMode = "auto";
-    const zone = { id: "desk", kind: "private" as const, name: "Desk", ownerUsername: "alice", x: 0, z: 0, width: 4, depth: 4, color: "#ffffff" };
-    internals.mapLayout.zones = [zone];
-    room.state.players.set(SESSION_ID, player);
-    assert.equal(internals.startDeskRoute(SESSION_ID, player, zone), "arrived");
-    assert.equal(internals.autoRoutes.has(SESSION_ID), false);
-    assert.equal(player.x, 0); assert.equal(player.z, 0);
-    assert.equal(player.vehicleId, "");
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
 });
 
@@ -736,7 +342,7 @@ test("actual movement, cancel and map handlers invalidate a delayed desk lookup"
       let finish!: () => void;
       let starts = 0;
       const zone = { id: "desk", kind: "private" as const, name: "Desk", ownerUsername: "alice", x: 0, z: 0, width: 4, depth: 4, color: "#ffffff" };
-      const messages = new DeskMessages(OFFICE_ID, { username: () => "alice", player: () => player, start: () => { starts += 1; return "started"; } }, {
+      const messages = new DeskMessages(OFFICE_ID, { username: () => "alice", player: () => player, start: () => { starts += 1; return true; } }, {
         destination: () => new Promise(resolve => { finish = () => resolve({ desk: { id: OFFICE_ID, officeId: OFFICE_ID, zoneId: zone.id, ownerUsername: "alice" }, zone }); }),
       });
       const internals = room as unknown as { deskTravel: DeskMessages; applyMapConfig(config: unknown): void };

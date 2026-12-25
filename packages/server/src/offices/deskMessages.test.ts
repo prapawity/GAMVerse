@@ -11,7 +11,7 @@ function fixture() {
   const starts: unknown[] = [];
   const lookups: unknown[] = [];
   const client = { sessionId: "session", send: (_event: string, payload: unknown) => { events.push(payload); } };
-  const state = { username: () => "alice", player: () => player, start: (...args: unknown[]) => { starts.push(args); return "started" as const; } };
+  const state = { username: () => "alice", player: () => player, start: (...args: unknown[]) => { starts.push(args); return true; } };
   const destination = async (...args: unknown[]) => { lookups.push(args); return { desk: { id: DESK_ID, officeId: OFFICE_ID, zoneId: ZONE.id, ownerUsername: "alice" }, zone: ZONE }; };
   return { events, starts, lookups, client, state, destination, leave: () => { player = undefined; } };
 }
@@ -20,13 +20,12 @@ test("desk travel resolves authenticated identity and authoritative geometry", a
   await new DeskMessages(OFFICE_ID, f.state, { destination: f.destination }).command(f.client, { deskId: DESK_ID });
   assert.deepEqual(f.lookups, [["alice", OFFICE_ID, DESK_ID]]);
   assert.equal(f.starts[0] && (f.starts[0] as unknown[])[2], ZONE);
-  assert.deepEqual(f.events, [{ status: "started", destination: { x: 12, z: 14 } }]);
+  assert.deepEqual(f.events, [], "the walk itself tells the person how it goes");
 });
-test("an immediate desk teleport is reported as teleported", async () => {
+test("a desk that is not theirs any more is refused with words", async () => {
   const f = fixture();
-  const state = { ...f.state, start: () => "arrived" as const };
-  await new DeskMessages(OFFICE_ID, state, { destination: f.destination }).command(f.client, { deskId: DESK_ID });
-  assert.deepEqual(f.events, [{ status: "arrived", destination: { x: 12, z: 14 }, teleported: true }]);
+  await new DeskMessages(OFFICE_ID, { ...f.state, start: () => false }, { destination: f.destination }).command(f.client, { deskId: DESK_ID });
+  assert.deepEqual(f.events, [{ status: "unreachable", message: "This desk route is unavailable. Try again." }]);
 });
 test("invalid coordinates and denied ownership never start a route and produce terminal feedback", async () => {
   const f = fixture();

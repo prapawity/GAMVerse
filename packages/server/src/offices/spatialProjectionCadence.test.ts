@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import { CONVERSATION_SNAPSHOT_EVENT, PlayerState, PRIVATE_ADMISSION_TTL_MS, type ConversationSnapshot } from "@gammyverse/shared";
 import { OfficeRoom } from "./OfficeRoom.js";
-import { TELEPORT_BURST } from "./teleportLimiter.js";
 import { PrivateConversations } from "./privateConversations.js";
 import { PrivateMediaEpochs } from "../media/privateMediaEpoch.js";
 import type { SpatialConversations } from "./spatialConversations.js";
@@ -160,23 +159,4 @@ test("retained meeting locks expire and publish room effects on timers with no t
     mock.timers.tick(PRIVATE_ADMISSION_TTL_MS);
     assert.equal(projection.mock.callCount(), 1);
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); mock.timers.reset(); }
-});
-
-test("a flood of teleports from several people costs one projection per tick and few teleports", async () => {
-  const { room, internal } = await fixture();
-  const travel = internal as unknown as { handleAutoMove(client: { sessionId: string; send(event: string, payload: unknown): void }, payload: unknown): void; };
-  try {
-    internal.step(0.05);
-    const memberships = mock.method(internal, "updateMeetingMembership");
-    const proximity = mock.method(internal, "updateProximity");
-    const arrived = new Map([["alice", 0], ["bob", 0]]);
-    for (let index = 0; index < 100; index += 1) for (const sessionId of arrived.keys()) {
-      travel.handleAutoMove({ sessionId, send: (_event, payload) => { if ((payload as { status: string }).status === "arrived") arrived.set(sessionId, arrived.get(sessionId)! + 1); } }, { x: index % 2 ? 5 : -5, z: 5 });
-    }
-    assert.equal(proximity.mock.callCount(), 0, "nothing is worked out while messages arrive");
-    internal.step(0.05);
-    assert.equal(proximity.mock.callCount(), 1);
-    assert.equal(memberships.mock.callCount(), 1);
-    for (const count of arrived.values()) assert.ok(count >= 1 && count <= TELEPORT_BURST + 1, `${count} teleports`);
-  } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
 });

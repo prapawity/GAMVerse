@@ -35,7 +35,7 @@ function request(id: string, geometry = snapshot, start = { x: -40, z: 0 }, dest
   return {
     roomId: geometry.roomId, revision: geometry.revision,
     sessionId: id, requestId: id, priority: "interactive",
-    start, destination,
+    start, journey: { goal: { kind: "place", at: destination }, taken: [], occupiedSeatIds: [] },
   };
 }
 

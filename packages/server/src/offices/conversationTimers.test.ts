@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import { CAMPUS_WORLD, PlayerState, PUBLIC_CONVERSATIONS_EVENT } from "@gammyverse/shared";
+import { PlayerState, PUBLIC_CONVERSATIONS_EVENT } from "@gammyverse/shared";
 import { ConversationActions } from "./conversationActions.js";
 import { SpatialConversations } from "./spatialConversations.js";
 import { SessionSecurity } from "./sessionSecurity.js";
@@ -17,8 +17,7 @@ test("public discovery refreshes independently of ticks and stops on disposal", 
   const events: unknown[] = [];
   const actions = new ConversationActions("office", { onMessage() {} }, {
     players, security, conversations, editingSessionId: () => null,
-    geometry: () => ({ world: CAMPUS_WORLD, revision: 1, lockedZoneIds: new Set(), layout: { version: 1, zones: [], walls: [], doors: [], props: [] } }),
-    commit() {}, send() {}, broadcast(event, payload) { if (event === PUBLIC_CONVERSATIONS_EVENT) events.push(payload); },
+    place: () => ({ zones: [], lockedZoneIds: new Set(), mayEnter: () => true }), walk() {}, canReachRoom: async () => false, lockForMeeting() {}, send() {}, broadcast(event, payload) { if (event === PUBLIC_CONVERSATIONS_EVENT) events.push(payload); },
   });
   try {
     assert.equal(events.length, 0);
@@ -32,7 +31,7 @@ test("public discovery refreshes independently of ticks and stops on disposal", 
 
 test("meet availability enforcement runs on its expiry timer and cancels on disposal", () => {
   mock.timers.enable({ apis: ["setInterval"] });
-  const messages = new MeetMessages("office", "incarnation", { participant: () => undefined, participants: () => [], geometry() { throw new Error("unused"); }, commit() {}, send() {} });
+  const messages = new MeetMessages("office", "incarnation", { participant: () => undefined, participants: () => [], place() { throw new Error("unused"); }, walk() {}, canReachRoom: async () => false, lockForMeeting() {}, send() {} });
   const enforcement = mock.method(messages, "enforceAvailability");
   const dispose = registerMeetMessages({ onMessage() {} }, messages);
   try {

@@ -23,9 +23,13 @@ const PETS = ["gv-cat-sitting-ginger", "gv-cat-sleeping-grey", "gv-cat-stretchin
 const COURT_THINGS = ["gv-bird-bath", "gv-lotus-jar-green", "gv-planter-square-topiary-clay", "gv-stone-lantern", "gv-planter-square-grass-clay"] as const;
 const END_BENCHES = ["gv-bench-park-honey", "gv-bench-park-coral", "gv-bench-park-teal"] as const;
 
-function lamps(ground: FreeGround, { line, width, kind }: VillageLane, everyM: number): void {
+/** A lamp this near to the middle of a shared door would stand in front of the board with the picture of the room. */
+const BOARD_KEEP_M = 2.8, SAME_LANE_M = 2;
+
+function lamps(ground: FreeGround, { line, width, kind }: VillageLane, everyM: number, doors: readonly FrontDoor[]): void {
+  const shared = doors.filter(({ team, x, laneZ }) => !team && Math.abs(laneZ - lineAt(line, x)) < SAME_LANE_M);
   const west = Math.max(line[0]!.x, -ground.width / 2), east = Math.min(line.at(-1)!.x, ground.width / 2), count = Math.max(1, Math.round((east - west) / everyM)), asset = kind === "street" ? "gv-street-lamp-black" : "gv-lantern-post";
-  for (let i = 0; i < count; i += 1) { const at = west + ((i + 0.5) * (east - west)) / count; LAMP_TRIES_M.some((dx) => ground.put(asset, at + dx, lineAt(line, at + dx) + width / 2 + LAMP_OFF_M, 0, LAMP)); }
+  for (let i = 0; i < count; i += 1) { const at = west + ((i + 0.5) * (east - west)) / count; LAMP_TRIES_M.some((dx) => !shared.some(({ x }) => Math.abs(x - at - dx) < BOARD_KEEP_M) && ground.put(asset, at + dx, lineAt(line, at + dx) + width / 2 + LAMP_OFF_M, 0, LAMP)); }
 }
 /** Pots, bird houses and bicycles beside the trail between two houses. */
 function dressGap(ground: FreeGround, pick: SeededPick, west: number, east: number, front: number): void {
@@ -62,7 +66,7 @@ function dressCourts(ground: FreeGround, { courts }: VillagePlan): void {
 /** What stands beside the streets, lanes and trails. */
 export function dressWaysides(ground: FreeGround, plan: VillagePlan, pick: SeededPick, doors: readonly FrontDoor[]): void {
   dressEnds(ground, plan); dressCourts(ground, plan);
-  plan.lanes.forEach((lane) => lamps(ground, lane, plan.detail.lampEveryM));
+  plan.lanes.forEach((lane) => lamps(ground, lane, plan.detail.lampEveryM, doors));
   if (!plan.detail.planted) return;
   dressGaps(ground, pick, plan.lots);
   plan.lanes.forEach((lane) => { if (lane.kind === "walk") dressWalk(ground, pick, lane); });

@@ -3,8 +3,8 @@ import type { RoomPen } from "../roomPen.js";
 import { NOOK } from "../villageMeasures.js";
 import { drawPortrait, scatter, type Loose, type Portrait, type Standing } from "./portrait.js";
 
-/** The middle of a picture lies this far from the north edge of an aisle, where the furniture of the south row does not hide it. */
-const AISLE_Z_M = 0.85;
+/** The middle of a runner lies this far from the north edge of an aisle. A picture is deeper and lies further north, where the shelves of the south row do not hide its lower edge. */
+const AISLE_Z_M = 0.85, PICTURE_Z_M = 0.62;
 /** The same in a small house, where low things stand along the south wall. */
 const NARROW_Z_M = 0.55;
 /** Between the things along a wall and the runner beside them. */
@@ -14,8 +14,8 @@ const GROUP_AISLE_M = 2.5;
 
 /** The middle of a house: a long runner leads through it, a picture lies on the floor, and in a wide aisle a few low seats stand together. */
 export type AisleScene = {
-  /** A runner 3 m long. */
-  runner: string;
+  /** A runner 3 m long, or a band painted on the floor with a quiet line along both edges. */
+  runner: string | { band: string; line: string };
   /** A picture about 2 m wide. */
   picture: string;
   /** Low things for a short talk, at most 2.8 m wide; z from 0.2 to 1.4. */
@@ -24,15 +24,23 @@ export type AisleScene = {
 /** What lies before each pair of desks in a wide aisle, from one end to the other. */
 const ORDER = ["runner", "group", "runner", "picture"] as const;
 
+const BAND_M = { deep: 0.95, line: 0.25, in: 0.125 } as const;
+function layRunner(pen: RoomPen, runner: AisleScene["runner"], x: number, z: number): void {
+  if (typeof runner === "string") { pen.put(runner, x, z); return; }
+  pen.rug(["concrete", runner.band], x, z, NOOK.widthM, BAND_M.deep);
+  for (const side of [-1, 1]) pen.rug(["concrete", runner.line], x, z + side * (BAND_M.deep / 2 - BAND_M.in), NOOK.widthM, BAND_M.line);
+}
+
 export function aisleScene(pen: RoomPen, { kind, walls }: HouseMiddle, { runner, picture, group }: AisleScene): void {
   if (kind === "spare") return;
   const fields = Math.max(1, Math.round(pen.width / NOOK.widthM)), step = pen.width / fields, talks = fields > 2 && pen.depth > GROUP_AISLE_M && !walls.length;
   for (let i = 0; i < fields; i += 1) {
     const x = (i + 0.5) * step, field = talks ? ORDER[i % ORDER.length]! : i === fields >> 1 ? "picture" : "runner";
     // Beside islands one way is marked, the one along the north wall; two of them would only make the room restless.
-    if (kind === "strip") { if (walls.includes("north")) pen.put(runner, x, pen.depth - STRIP_SOUTH_M); continue; }
+    if (kind === "strip") { if (walls.includes("north")) layRunner(pen, runner, x, pen.depth - STRIP_SOUTH_M); continue; }
     if (field === "group") scatter(pen, group.map(([asset, dx, z, turn]) => [asset, x + dx, z, turn] as const));
-    else pen.put(field === "picture" ? picture : runner, x, walls.length ? NARROW_Z_M : AISLE_Z_M);
+    else if (field === "picture") pen.put(picture, x, walls.length ? NARROW_Z_M : PICTURE_Z_M);
+    else layRunner(pen, runner, x, walls.length ? NARROW_Z_M : AISLE_Z_M);
   }
 }
 

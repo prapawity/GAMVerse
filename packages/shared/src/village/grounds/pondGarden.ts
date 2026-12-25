@@ -41,7 +41,7 @@ export const POND_GARDEN: GroundsDesign = {
     if (large) { land.round(["gravel"], width - 2.6, 3.2, 5, 5); pen.put("gv-gazebo-teal", width - 2, 2.4); } else { pen.put("gv-tree-maple-gold", width - 1.6, 2.2); pen.put("gv-bush-hydrangea-violet", width - 3, 1.2); }
     pen.put("gv-tree-round-deep", 1.2, depth - 0.8); pen.put("gv-bush-flowers-pink", 2.6, depth - 0.7);
     pen.put("gv-bush-berries-red", width - 2.6, depth - 0.7); pen.put("gv-bird-bath", width - 1, depth - 1.2);
-    for (const [dx, dz] of [[-0.33, -0.36], [0.33, -0.36], [-0.33, 0.36], [0.33, 0.36]] as const) pen.put("gv-path-light-teal", x + dx * walkW * 1.06, z + dz * walkD * 1.06);
+    for (const [dx, dz] of [[-0.33, -0.36], [0.33, -0.36], [-0.33, 0.36], [0.33, 0.36]] as const) pen.put("gv-path-lantern-teal", x + dx * walkW * 1.06, z + dz * walkD * 1.06);
     land.wild(WILD, Math.round(width * depth / 26));
   },
 };

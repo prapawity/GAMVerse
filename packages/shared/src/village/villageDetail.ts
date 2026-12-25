@@ -31,11 +31,13 @@ const FINE: Detail = { hill: true, stripM: 1.5, bend: { step: 1.6, long: 1.75 },
 const PLAIN: Detail = { ...FINE, stripM: 1.5, bend: { step: 4.2, long: 2.8 }, water: { long: 18, step: 7 }, beaches: 0.2, mossEveryM: 25, moundEveryM: 90, woodPlaceEveryM: 40, teamsPerPark: 10, teamsPerGreen: 12, squareGardens: 6, growth: { desks: 0.5, others: 1.5 } };
 const SPARSE: Detail = { ...PLAIN, hill: false, stripM: 3, bend: null, levelFor: 5, water: { long: 20, step: 8 }, beaches: 0.12, mossEveryM: 24, moundEveryM: 90, woodPlaceEveryM: 90, teamsPerPark: 16, teamsPerGreen: 14, squareGardens: 4, trailEvery: 3, gladeFromM: 60, fineWays: false, grovesApartM: 27, lampEveryM: 26, planted: false, woodLeast: 700, growth: { desks: 0.8, others: 1.5 } };
 /** The same land without the hill, for more rows than the server likes to compare on it. */
-const RIDGE: Detail = { ...PLAIN, hill: false, grovesApartM: 17 };
+const LOW: Detail = { ...PLAIN, hill: false };
+/** Then groves instead of a whole wood. */
+const RIDGE: Detail = { ...LOW, grovesApartM: 17 };
 /** The work of the server grows with the houses as well as with the people, so both decide. */
-const MOST = { fine: { people: 110, teams: 10 }, plain: { people: 240, teams: 20 }, ridge: { people: 379, teams: 45 } } as const;
+const MOST = { fine: { people: 110, teams: 10 }, plain: { people: 195, teams: 17 }, low: { people: 240, teams: 20 }, ridge: { people: 379, teams: 45 } } as const;
 
 export function detailFor(people: number, teams: number): Detail {
   const fits = (most: { people: number; teams: number }) => people <= most.people && teams <= most.teams;
-  return fits(MOST.fine) ? FINE : fits(MOST.plain) ? PLAIN : fits(MOST.ridge) ? RIDGE : SPARSE;
+  return fits(MOST.fine) ? FINE : fits(MOST.plain) ? PLAIN : fits(MOST.low) ? LOW : fits(MOST.ridge) ? RIDGE : SPARSE;
 }

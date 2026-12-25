@@ -28,7 +28,8 @@ type Place = { x: number; z: number; size: number };
 /** One bed with a tree in the whole village: at the first crossing on the way up. */
 function bed(ground: FreeGround, { x, z }: Place, { asset, flowers }: Meeting): void {
   ground.map.floor("bed-1", { x, z, width: BED_M, depth: BED_M * 0.92 }, ["soil"], ROUND);
-  ground.put(asset, x, z - 0.1, 0, FREE);
+  // A tree that would hide somebody at the lane gives way to a well.
+  if (!ground.put(asset, x, z - 0.1, 0, FREE)) ground.put("gv-well", x, z - 0.1, 0, FREE);
   [[-0.75, 0.75], [0.75, 0.75], [-0.95, -0.55], [0.95, -0.55]].forEach(([dx, dz], n) => ground.map.prop(flowers[n % 2]!, x + dx!, z + dz!));
 }
 /** The other crossings are open: people walk straight on over a ring in the colour of this stretch, and meet at a tree or a well in one corner. */

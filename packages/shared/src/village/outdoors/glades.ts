@@ -21,12 +21,12 @@ const woodcutter: Scene = (pen) => {
 };
 const reading: Scene = (pen) => {
   pen.put("gv-tree-round-green", 1.1, 1.5); pen.put("gv-tree-round-deep", 6.5, 1.5); pen.put("gv-street-library-teal", 3.8, 1.4); pen.put("gv-hammock-coral", 5.6, 3.6); pen.put("gv-bench-park-honey", 2, 3.3);
-  pen.put("gv-cat-sleeping-ginger", 3.7, 3.6); pen.put("gv-path-light-coral", 3.8, 5.6); pen.put("gv-bush-hydrangea-blue", 1.3, 5.4); pen.put("gv-flowers-roses-pink", 6, 5.5);
+  pen.put("gv-cat-sleeping-ginger", 3.7, 3.6); pen.put("gv-path-lantern-coral", 3.8, 5.6); pen.put("gv-bush-hydrangea-blue", 1.3, 5.4); pen.put("gv-flowers-roses-pink", 6, 5.5);
 };
 const gnomes: Scene = (pen) => {
   pen.rug(["soil", "#5a7a38"], 3.8, 3.3, 5, 4, { shape: "round" }); pen.put("gv-tree-oak-green", 3.8, 1.5);
   pen.put("gv-garden-gnome-coral", 2.2, 3.2); pen.put("gv-garden-gnome-teal", 5.4, 3.2); pen.put("gv-garden-gnome-mustard", 3.8, 3.6); pen.put("gv-mushrooms-brown", 1.2, 4.6); pen.put("gv-mushrooms-brown", 6.4, 4.6); pen.put("gv-tree-stump", 2.8, 5.2); pen.put("gv-tree-stump", 5, 5.2);
-  pen.put("gv-path-light-coral", 1.2, 2.6); pen.put("gv-path-light-mustard", 6.4, 2.6); pen.put("gv-hedgehog", 3.9, 5.8);
+  pen.put("gv-path-lantern-coral", 1.2, 2.6); pen.put("gv-path-lantern-mustard", 6.4, 2.6); pen.put("gv-hedgehog", 3.9, 5.8);
 };
 const topiary: Scene = (pen) => {
   pen.put("gv-topiary-spiral-green", 1, 1.4); pen.put("gv-topiary-bunny-green", 3, 1.5); pen.put("gv-topiary-cat-deep", 4.7, 1.5); pen.put("gv-topiary-spiral-deep", 6.6, 1.4);

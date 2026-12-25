@@ -124,5 +124,5 @@ function drawTerrace(pen: RoomPen, east: boolean): void {
   const sets = Math.floor((width - inner - used) / TERRACE.setM), step = (width - inner - used) / Math.max(1, sets);
   for (let i = 0; i < sets; i += 1) pen.on(tableWithSeats(pen, CLOTHS[(i + (east ? 1 : 0)) % CLOTHS.length]!, at(used + step * (i + 0.5)), TERRACE.tableZ, ["gv-cafe-chair-cane-coral"], [0, 1, 0, 1]), i % 2 ? "gv-food-cake-slice-strawberry" : "gv-drink-coffee-coral", 0.18, 0.2);
   for (let i = 0; i < sets; i += 1) { const x = at(used + step * (i + 0.5)); pen.put(i % 2 ? "gv-flowers-daisies-yellow" : "gv-flowers-roses-red", x, TERRACE.edgeZ); }
-  pen.put("gv-path-light-coral", at(width - 0.35), TERRACE.edgeZ);
+  pen.put("gv-path-lantern-coral", at(width - 0.35), TERRACE.edgeZ);
 }

@@ -9,30 +9,30 @@ const TREATS = ["gv-food-croissants", "gv-drink-coffee-mustard", "gv-food-cookie
 
 const NORTH: readonly Portrait[] = [
   // Answers the phone first in the morning.
-  { desk: "gv-desk-dressed-4-white", at: 0.95, chair: "gv-chair-task-mustard", wall: [["gv-board-cork-honey", 1.2]], tall: [["gv-filing-cabinet-2-mustard", 2.42, "gv-small-daisies-clay"]] },
+  { desk: "gv-desk-dressed-4-white", at: 0.95, chair: "gv-chair-office-mustard", wall: [["gv-board-cork-honey", 1.2]], tall: [["gv-filing-cabinet-2-mustard", 2.42, "gv-small-daisies-clay"]] },
   // Draws the boxes and the labels.
-  { desk: "gv-desk-artist-birch", at: 2.05, chair: "gv-chair-task-cream", wall: [["gv-picture-fruit-white", 2.05], ["gv-calendar-mustard", 0.6]], tall: [["gv-side-table-honey", 0.6, "gv-vase-sunflowers-cream"]] },
+  { desk: "gv-desk-artist-birch", at: 2.05, chair: "gv-chair-office-cream", wall: [["gv-picture-fruit-white", 2.05], ["gv-calendar-mustard", 0.6]], tall: [["gv-side-table-honey", 0.6, "gv-vase-sunflowers-cream"]] },
   // Plans who drives where.
-  { desk: "gv-desk-dressed-2-white", at: 0.95, chair: "gv-chair-task-cream", wall: [["gv-picture-world-map-honey", 1.3]], near: [["gv-monstera-clay", 2.35, 0.75]] },
+  { desk: "gv-desk-dressed-2-white", at: 0.95, chair: "gv-chair-office-cream", wall: [["gv-picture-world-map-honey", 1.3]], near: [["gv-monstera-clay", 2.35, 0.75]] },
   // Tries new kinds of grain on the window sill.
   { desk: "gv-desk-plants-birch", at: 2.05, chair: "gv-chair-visitor-mustard", wall: [["gv-window-flowers-white", 1.9]], tall: [["gv-shelf-ladder-honey", 0.62]] },
   // Writes the recipe book of the company.
   { desk: "gv-desk-bureau-birch", at: 0.95, chair: "gv-chair-boss-ivory", tall: [["gv-bookshelf-narrow-1-honey", 2.4]] },
   // Checks each invoice twice.
-  { desk: "gv-desk-ledger-white", at: 2.05, chair: "gv-chair-task-mustard", wall: [["gv-clock-round-cream", 2.05]], tall: [["gv-filing-cabinet-4-cream", 0.6]] },
+  { desk: "gv-desk-ledger-white", at: 2.05, chair: "gv-chair-office-mustard", wall: [["gv-clock-round-cream", 2.05]], tall: [["gv-filing-cabinet-4-cream", 0.6]] },
   // Programs the shop on the internet.
-  { desk: "gv-desk-coder-birch", at: 0.95, chair: "gv-chair-task-cream", wall: [["gv-poster-coffee-mustard", 2.4]], near: [["gv-fern-clay", 2.35, 0.8]] },
+  { desk: "gv-desk-coder-birch", at: 0.95, chair: "gv-chair-office-cream", wall: [["gv-poster-coffee-mustard", 2.4]], near: [["gv-fern-clay", 2.35, 0.8]] },
   // Asks customers what they like.
-  { desk: "gv-desk-dressed-3-white", at: 2.05, chair: "gv-chair-task-cream", wall: [["gv-photo-wall-honey", 1.45]], tall: [["gv-pothos-stand-clay", 0.5]] },
+  { desk: "gv-desk-dressed-3-white", at: 2.05, chair: "gv-chair-office-cream", wall: [["gv-photo-wall-honey", 1.45]], tall: [["gv-pothos-stand-clay", 0.5]] },
 ];
 const SOUTH: readonly Portrait[] = [
-  { desk: "gv-desk-dressed-1-white", at: 0.95, chair: "gv-chair-task-mustard", low: [["gv-shelf-binders-low-birch", 0.98, "gv-piggy-bank-mustard", "gv-small-daisies-clay"]], near: [["gv-lamp-floor-mustard", 2.35, 0.5]] },
+  { desk: "gv-desk-dressed-1-white", at: 0.95, chair: "gv-chair-office-mustard", low: [["gv-shelf-binders-low-birch", 0.98, "gv-piggy-bank-mustard", "gv-small-daisies-clay"]], near: [["gv-lamp-floor-mustard", 2.35, 0.5]] },
   { desk: "gv-desk-dressed-4-birch", at: 2.05, chair: "gv-chair-task-hoodie-cream", low: [["gv-planter-long-mixed-honey", 1.98]], near: [["gv-umbrella-stand-mustard", 0.6, 0.6]] },
-  { desk: "gv-desk-ledger-birch", at: 0.95, chair: "gv-chair-task-cream", low: [["gv-archive-boxes-white", 1.0]], near: [["gv-croton-clay", 2.4, 0.75]] },
-  { desk: "gv-desk-dressed-2-white", at: 2.05, chair: "gv-chair-task-cream", low: [["gv-bookshelf-low-birch", 1.95, "gv-lamp-table-ceramic-mustard"]], near: [["gv-dog-sleeping-shiba", 0.64, 0.75]] },
-  { desk: "gv-desk-dressed-3-birch", at: 0.95, chair: "gv-chair-task-mustard", low: [["gv-planter-long-lavender-honey", 1.02]], near: [["gv-monstera-clay", 2.35, 0.75]] },
-  { desk: "gv-desk-artist-white", at: 2.05, chair: "gv-chair-task-cream", low: [["gv-shelf-binders-low-honey", 1.98, "gv-camera-walnut"]], near: [["gv-rubber-plant-clay", 0.6, 0.7]] },
-  { desk: "gv-desk-coder-white", at: 0.95, chair: "gv-chair-task-mustard", low: [["gv-bookshelf-low-honey", 1.0, "gv-book-stack-warm", "gv-radio-mustard"]], near: [["gv-snake-plant-clay", 2.35, 0.6]] },
+  { desk: "gv-desk-ledger-birch", at: 0.95, chair: "gv-chair-office-cream", low: [["gv-archive-boxes-white", 1.0]], near: [["gv-croton-clay", 2.4, 0.75]] },
+  { desk: "gv-desk-dressed-2-white", at: 2.05, chair: "gv-chair-office-cream", low: [["gv-bookshelf-low-birch", 1.95, "gv-lamp-table-ceramic-mustard"]], near: [["gv-dog-sleeping-shiba", 0.64, 0.75]] },
+  { desk: "gv-desk-dressed-3-birch", at: 0.95, chair: "gv-chair-office-mustard", low: [["gv-planter-long-lavender-honey", 1.02]], near: [["gv-monstera-clay", 2.35, 0.75]] },
+  { desk: "gv-desk-artist-white", at: 2.05, chair: "gv-chair-office-cream", low: [["gv-shelf-binders-low-honey", 1.98, "gv-camera-walnut"]], near: [["gv-rubber-plant-clay", 0.6, 0.7]] },
+  { desk: "gv-desk-coder-white", at: 0.95, chair: "gv-chair-office-mustard", low: [["gv-bookshelf-low-honey", 1.0, "gv-book-stack-warm", "gv-radio-mustard"]], near: [["gv-snake-plant-clay", 2.35, 0.6]] },
   { desk: "gv-desk-plants-white", at: 2.05, chair: "gv-chair-visitor-cream", low: [["gv-planter-long-snake-honey", 1.98]], near: [["gv-lamp-floor-cream", 0.6, 0.5]] },
 ];
 
@@ -74,5 +74,5 @@ export const BAKERY_HOUSE: HouseDesign = {
   },
   front: (pen, front) => frontGarden(pen, front, FRONT),
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way, { look }) => gateway(pen, way, { gate: look ? "gv-gate-wheat-green" : "gv-gate-wheat-brick", mat: "gv-doormat-plain-walnut", light: "gv-path-light-mustard" }),
+  entrance: (pen, way, { look }) => gateway(pen, way, { gate: look ? "gv-gate-wheat-green" : "gv-gate-wheat-brick", mat: "gv-doormat-plain-walnut", light: "gv-path-lantern-mustard" }),
 };

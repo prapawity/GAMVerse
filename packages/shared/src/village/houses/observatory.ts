@@ -6,7 +6,7 @@ import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
 
-const SEAT = "gv-chair-task-mustard", TREATS = ["gv-drink-coffee-navy", "gv-small-snake-plant-white", "gv-drink-mug-coral", "gv-notebook-teal"];
+const SEAT = "gv-chair-office-mustard", TREATS = ["gv-drink-coffee-navy", "gv-small-snake-plant-white", "gv-drink-mug-coral", "gv-notebook-teal"];
 
 /** The people who measure the sky: who sits at the north wall. */
 const NORTH: readonly Portrait[] = [

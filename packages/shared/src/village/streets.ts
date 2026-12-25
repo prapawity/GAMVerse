@@ -21,7 +21,7 @@ import { VILLAGE_FRONT_M, type VillagePlan } from "./villagePlan.js";
 export { drawGround } from "./outdoors/groundWork.js";
 
 /** Things keep this far from the edge of a terrace, and from doors in the side walls of houses. */
-const LEDGE_KEEP_M = 1.2, DOOR_KEEP_M = 1.3, WALL_M = 0.4, PATH_M = 2.2, WILD_KEEP_M = 1;
+const LEDGE_KEEP_M = 1.2, DOOR_KEEP_M = 1.3, WALL_M = 0.4, PATH_M = 2.2, BANK_KEEP_M = 2.4, WILD_KEEP_M = 1;
 
 /** Everything along the ways: the avenue, front gardens, lamps and benches, the banks of the river, clearings and the wood around the village. Drawn after the houses, on ground that they left free. */
 export function drawStreets(map: MapPen, plan: VillagePlan, pick: SeededPick, doors: readonly FrontDoor[], language: keyof LocalText): void {
@@ -45,6 +45,8 @@ export function drawStreets(map: MapPen, plan: VillagePlan, pick: SeededPick, do
   dressLanes(ground, plan, pick);
   // Lamps and benches may line the paving of the square, wild plants keep away from it.
   ground.mark({ ...plan.plaza, width: plan.plaza.width + 2 * WILD_KEEP_M }, WAY);
+  // People walk along the river, so no tree or bush of the wood grows on the narrow bank.
+  for (let x = -plan.width / 2 + 0.5; x < plan.river.north.at(-1)!.x; x += 1) ground.mark({ x, z: lineAt(plan.river.north, x) - BANK_KEEP_M / 2, width: 1, depth: BANK_KEEP_M }, WAY);
   thinDecoration(map, mostProps(!plan.detail.planted) - plan.detail.woodLeast);
   plantWood(ground, pick, plan);
   thinRugs(map, MAP_LIMITS.floors - LEFT_FOR_PEOPLE.floors);

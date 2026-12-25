@@ -6,7 +6,7 @@ import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
 
-const SEAT = "gv-chair-task-navy", TREATS = ["gv-drink-coffee-teal", "gv-small-daisies-teal", "gv-drink-mug-mustard", "gv-notebook-coral"];
+const SEAT = "gv-chair-office-navy", TREATS = ["gv-drink-coffee-teal", "gv-small-daisies-teal", "gv-drink-mug-mustard", "gv-notebook-coral"];
 
 /** The office of a flower farm: who sits at the north wall. */
 const NORTH: readonly Portrait[] = [

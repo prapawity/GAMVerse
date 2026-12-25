@@ -18,7 +18,7 @@ export const CAMP_HILL: GroundsDesign = {
     pen.put("gv-campfire", fireX, fireZ);
     pen.put("gv-fallen-log", fireX, fireZ - 1.75); pen.put("gv-tree-stump", fireX - 2, fireZ - 0.1, 1); pen.put("gv-tree-stump", fireX + 2, fireZ, 3); pen.put("gv-fallen-log", fireX + 0.2, fireZ + 1.8, 2);
     pen.put("gv-guitar-acoustic-honey", fireX + 1.7, fireZ - 1.5); pen.put("gv-dog-sleeping-golden", fireX - 1.7, fireZ + 1.5);
-    pen.put("gv-tent-teal", fireX - 2.7, 2); pen.put("gv-tent-mustard", fireX + 0.3, 1.6); pen.put("gv-log-basket-honey", fireX + 2.2, 1.6); pen.put("gv-path-light-coral", fireX - 1.2, 2.6);
+    pen.put("gv-tent-teal", fireX - 2.7, 2); pen.put("gv-tent-mustard", fireX + 0.3, 1.6); pen.put("gv-log-basket-honey", fireX + 2.2, 1.6); pen.put("gv-path-lantern-coral", fireX - 1.2, 2.6);
     // On the hill.
     pen.put("gv-tent-coral", topX + hillW * 0.1, topZ - hillD * 0.02); pen.put("gv-telescope-navy", topX - hillW * 0.16, topZ - hillD * 0.07);
     pen.put("gv-tree-pine-deep", hillX + hillW * 0.38, hillZ + 0.4); pen.put("gv-hammock-coral", hillX + hillW * 0.14, hillZ + hillD * 0.33); pen.put("gv-mushrooms", hillX - hillW * 0.36, hillZ + 0.9);

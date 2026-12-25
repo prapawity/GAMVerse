@@ -40,7 +40,7 @@ test("the same company always gets the same village, and saving keeps every piec
 });
 
 test("the rules notice bad maps", () => {
-  const { layout } = generateVillage({ teamCount: 1, peoplePerTeam: 5 }), chair = layout.props.find((prop) => prop.asset.startsWith("gv-chair-task"))!, desk = layout.props.find((prop) => prop.asset.startsWith("gv-desk"))!;
+  const { layout } = generateVillage({ teamCount: 1, peoplePerTeam: 5 }), chair = layout.props.find((prop) => prop.asset.startsWith("gv-chair-office"))!, desk = layout.props.find((prop) => prop.asset.startsWith("gv-desk"))!;
   const problems = (change: Partial<typeof layout>) => villageProblems({ ...layout, ...change }).join("\n");
   assert.match(problems({ props: [...layout.props, { ...desk, id: "twin", x: desk.x + 0.5 }] }), /overlaps/);
   assert.match(problems({ props: layout.props.filter((prop) => prop !== chair) }), /has 0 seats instead of 1/);

@@ -24,7 +24,7 @@ export const POST: PlaceDesign = {
     inLine(room, 0, w - 2.45, shelves, "north");
     room.hang("gv-picture-world-map-gold", w - 1.3); room.against("north", "gv-parcel-pile", w - 1.3);
     room.rug(["plush", mat], COUNTER.x, COUNTER.z + 1.1, 2.9, 1);
-    room.put(`gv-desk-reception-${wood}`, COUNTER.x, COUNTER.z); room.put(`gv-chair-task-${chair}`, COUNTER.x, 1.65);
+    room.put(`gv-desk-reception-${wood}`, COUNTER.x, COUNTER.z); room.put(`gv-chair-office-${chair}`, COUNTER.x, 1.65);
     sorting(room, style);
     for (const x of [(doorX - 1) / 2, w - (doorX - 1) / 2]) room.rug(["tiles", print], x, MACHINES_Z + 0.05, doorX - 1, 1.9);
     inLine(room, 0, doorX - 1, [`gv-copier-${machine}`, "gv-paper-basket-mustard", `gv-printer-supplies-${wood}`], MACHINES_Z);

@@ -6,7 +6,7 @@ import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
 
-const SEAT = "gv-chair-task-cream", LOGS = "gv-log-basket-walnut", TREATS = ["gv-drink-coffee-coral", "gv-small-fern-clay", "gv-drink-mug-coral", "gv-notebook-mustard"];
+const SEAT = "gv-chair-office-cream", LOGS = "gv-log-basket-walnut", TREATS = ["gv-drink-coffee-coral", "gv-small-fern-clay", "gv-drink-mug-coral", "gv-notebook-mustard"];
 
 /** The people who look after a forest: who sits at the north wall. */
 const NORTH: readonly Portrait[] = [
@@ -56,7 +56,7 @@ const YARD: YardThings = { ground: ["gravel"], west: [["gv-fern-clay", 0.7, 0.7]
 export const FOREST_CABIN: HouseDesign = {
   id: "forest-cabin", name: { en: "Forest cabin", th: "กระท่อมกลางป่า" },
   looks: [
-    { form: "step", colour: "#4c7d45", carpet: "#8f3f2c", shell: { floor: ["carpet", "#3b5c37"], wall: ["wood", "#8a5a34"], outside: ["wood", "#7c5232"] } },
+    { form: "step", colour: "#4c7d45", carpet: "#8f3f2c", shell: { floor: ["carpet", "#31502f"], wall: ["wood", "#8a5a34"], outside: ["wood", "#7c5232"] } },
     { form: "islands", colour: "#b5702c", carpet: "#2f5a4c", shell: { floor: ["carpet", "#7a3d40"], wall: ["wood", "#c07a34"], outside: ["wood", "#a8602a"] } },
   ],
   place: (pen, place, house) => PLACES[house.look]!(pen, place, house),
@@ -76,7 +76,7 @@ export const FOREST_CABIN: HouseDesign = {
   },
   front(pen, front, { look }) {
     const scene = 4.4;
-    alongGarden(pen, front, 0.7, ["gv-bush-round-deep", "gv-fern-clay", "gv-bush-berries-red", "gv-flowers-daisies-white", "gv-rocks-mossy"], { scene, sceneEast: 1.9 });
+    alongGarden(pen, front, 0.7, ["gv-bush-round-deep", "gv-fern-clay", "gv-bush-berries-red", "gv-flowers-daisies-white", "gv-rocks-big"], { scene, sceneEast: 1.9 });
     alongGarden(pen, front, 2.15, ["gv-fence-rail-straight-oak"], { air: 0, scene, sceneEast: 1.9 });
     besideWay(pen, front, [["gv-sculpture-owl-walnut", 1.0, 1.7], ["gv-fallen-log", 3.1, 1.75], ["gv-bush-berries-red", 2.7, 0.65]], [[look ? "gv-tree-maple-orange" : "gv-tree-pine-deep", look ? 1.35 : 1.1, 1.5]]);
   },

@@ -9,31 +9,31 @@ const TREATS = ["gv-drink-can-teal", "gv-drink-coffee-coral", "gv-food-snack-bow
 
 const NORTH: readonly Portrait[] = [
   // Programs; two screens are not enough.
-  { desk: "gv-desk-coder-white", at: 0.95, chair: "gv-chair-task-cream", wall: [["gv-neon-bolt-yellow", 2.4]], tall: [["gv-filing-cabinet-2-teal", 2.42, "gv-robot-toy-coral"]] },
+  { desk: "gv-desk-coder-white", at: 0.95, chair: "gv-chair-office-cream", wall: [["gv-neon-bolt-yellow", 2.4]], tall: [["gv-filing-cabinet-2-teal", 2.42, "gv-robot-toy-coral"]] },
   // Draws the heroes.
-  { desk: "gv-desk-artist-white", at: 2.05, chair: "gv-chair-task-rose", wall: [["gv-picture-retro-sun-white", 0.6], ["gv-picture-mountains-white", 2.05]], near: [["gv-easel-sunset", 0.6, 1.25]] },
+  { desk: "gv-desk-artist-white", at: 2.05, chair: "gv-chair-office-rose", wall: [["gv-picture-retro-sun-white", 0.6], ["gv-picture-mountains-white", 2.05]], near: [["gv-easel-sunset", 0.6, 1.25]] },
   // Writes the music.
   { desk: "gv-desk-dressed-2-birch", at: 0.95, chair: "gv-chair-mesh-coral", wall: [["gv-neon-music-blue", 1.0]], tall: [["gv-speaker-tower-teal", 2.4]] },
   // Plans who does what until Friday.
-  { desk: "gv-desk-dressed-4-white", at: 2.05, chair: "gv-chair-task-mustard", wall: [["gv-board-cork-white", 1.7]], tall: [["gv-snake-plant-white", 0.45]] },
+  { desk: "gv-desk-dressed-4-white", at: 2.05, chair: "gv-chair-office-mustard", wall: [["gv-board-cork-white", 1.7]], tall: [["gv-snake-plant-white", 0.45]] },
   // Tests everything twice.
-  { desk: "gv-desk-dressed-3-birch", at: 0.95, chair: "gv-chair-task-cream", wall: [["gv-clock-digital-mint", 1.0]], tall: [["gv-side-table-white", 2.35, "gv-trophy-gold"]] },
+  { desk: "gv-desk-dressed-3-birch", at: 0.95, chair: "gv-chair-office-cream", wall: [["gv-clock-digital-mint", 1.0]], tall: [["gv-side-table-white", 2.35, "gv-trophy-gold"]] },
   // Draws the levels on real paper first.
   { desk: "gv-desk-drawing-white", at: 2.05, chair: "gv-stool-drafting-coral", wall: [["gv-picture-blueprint-white", 2.05]], tall: [["gv-filing-cabinet-4-cream", 0.6]] },
   // Keeps the servers awake.
-  { desk: "gv-desk-coder-birch", at: 0.95, chair: "gv-chair-task-mustard", wall: [["gv-neon-cloud-blue", 1.0]], tall: [["gv-server-rack-teal", 2.35]] },
+  { desk: "gv-desk-coder-birch", at: 0.95, chair: "gv-chair-office-mustard", wall: [["gv-neon-cloud-blue", 1.0]], tall: [["gv-server-rack-teal", 2.35]] },
   // Answers the players.
-  { desk: "gv-desk-dressed-1-white", at: 2.05, chair: "gv-chair-task-rose", wall: [["gv-photo-wall-white", 1.5]], near: [["gv-monstera-white", 0.68, 0.75]] },
+  { desk: "gv-desk-dressed-1-white", at: 2.05, chair: "gv-chair-office-rose", wall: [["gv-photo-wall-white", 1.5]], near: [["gv-monstera-white", 0.68, 0.75]] },
 ];
 const SOUTH: readonly Portrait[] = [
-  { desk: "gv-desk-dressed-3-white", at: 0.95, chair: "gv-chair-task-mustard", low: [["gv-shelf-binders-low-white", 0.98, "gv-headphones-stand-coral", "gv-trophy-gold"]], near: [["gv-snake-plant-white", 2.4, 0.6]] },
-  { desk: "gv-desk-dressed-4-birch", at: 2.05, chair: "gv-chair-task-rose", low: [["gv-planter-long-mixed-white", 1.98]], near: [["gv-guitar-electric-coral", 0.55, 0.55]] },
-  { desk: "gv-desk-coder-white", at: 0.95, chair: "gv-chair-task-cream", low: [["gv-bookshelf-low-white", 1.02, "gv-robot-toy-teal"]], near: [["gv-lamp-floor-rose", 2.35, 0.5]] },
+  { desk: "gv-desk-dressed-3-white", at: 0.95, chair: "gv-chair-office-mustard", low: [["gv-shelf-binders-low-white", 0.98, "gv-headphones-stand-coral", "gv-trophy-gold"]], near: [["gv-snake-plant-white", 2.4, 0.6]] },
+  { desk: "gv-desk-dressed-4-birch", at: 2.05, chair: "gv-chair-office-rose", low: [["gv-planter-long-mixed-white", 1.98]], near: [["gv-guitar-electric-coral", 0.55, 0.55]] },
+  { desk: "gv-desk-coder-white", at: 0.95, chair: "gv-chair-office-cream", low: [["gv-bookshelf-low-white", 1.02, "gv-robot-toy-teal"]], near: [["gv-lamp-floor-rose", 2.35, 0.5]] },
   { desk: "gv-desk-dressed-1-birch", at: 2.05, chair: "gv-chair-task-hoodie-cream", low: [["gv-archive-boxes-white", 1.95]], near: [["gv-dog-sleeping-shiba", 0.64, 0.75]] },
-  { desk: "gv-desk-artist-birch", at: 0.95, chair: "gv-chair-task-coral", low: [["gv-planter-long-snake-white", 1.02]], near: [["gv-rubber-plant-white", 2.4, 0.7]] },
+  { desk: "gv-desk-artist-birch", at: 0.95, chair: "gv-chair-office-coral", low: [["gv-planter-long-snake-white", 1.02]], near: [["gv-rubber-plant-white", 2.4, 0.7]] },
   { desk: "gv-desk-dressed-2-white", at: 2.05, chair: "gv-chair-mesh-coral", low: [["gv-shelf-binders-low-birch", 1.98, "gv-boombox-mustard"]], near: [["gv-lamp-floor-teal", 0.6, 0.5]] },
-  { desk: "gv-desk-ledger-white", at: 0.95, chair: "gv-chair-task-cream", low: [["gv-bookshelf-low-birch", 1.02, "gv-trophy-gold", "gv-small-cactus-teal"]], near: [["gv-fern-white", 2.35, 0.8]] },
-  { desk: "gv-desk-coder-birch", at: 2.05, chair: "gv-chair-task-mustard", low: [["gv-planter-long-mixed-white", 1.98]], near: [["gv-monstera-white", 0.68, 0.8]] },
+  { desk: "gv-desk-ledger-white", at: 0.95, chair: "gv-chair-office-cream", low: [["gv-bookshelf-low-birch", 1.02, "gv-trophy-gold", "gv-small-cactus-teal"]], near: [["gv-fern-white", 2.35, 0.8]] },
+  { desk: "gv-desk-coder-birch", at: 2.05, chair: "gv-chair-office-mustard", low: [["gv-planter-long-mixed-white", 1.98]], near: [["gv-monstera-white", 0.68, 0.8]] },
 ];
 
 /** In the second look two people keep a game machine beside their desk. */
@@ -79,5 +79,5 @@ export const ARCADE_HOUSE: HouseDesign = {
   },
   front: (pen, front, { look }) => frontGarden(pen, front, look ? FRONT_PLAY : FRONT),
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way, { look }) => gateway(pen, way, { gate: look ? "gv-gate-play-teal" : "gv-gate-play-plum", mat: "gv-doormat-plain-plum", light: "gv-path-light-teal" }),
+  entrance: (pen, way, { look }) => gateway(pen, way, { gate: look ? "gv-gate-play-teal" : "gv-gate-play-plum", mat: "gv-doormat-plain-plum", light: "gv-path-lantern-teal" }),
 };

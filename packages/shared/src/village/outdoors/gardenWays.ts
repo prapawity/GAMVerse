@@ -8,10 +8,15 @@ import { EARTH, PAVING } from "./groundWork.js";
 /** Looks of the paths inside gardens. */
 const PATHS: ReadonlySet<string> = new Set(["paving", "gravel", "sand", "cobbles", "slabs", "tiles", "brick"]);
 /** A path that ends this near to the edge of its garden is meant to go on; so far away may the next way lie. */
-const AT_EDGE_M = 0.5, REACH_M = { lane: 7.5, trail: 3.6 } as const, INTO_WAY_M = 0.1, MOST_PATH_M = 4, ENTRANCE_M = 2;
+const AT_EDGE_M = 0.5, REACH_M = { lane: 7.5, trail: 3.6 } as const, INTO_WAY_M = 0.1, MOST_PATH_M = 4, ENTRANCE_M = 2, ENTRANCE_IN_M = 2.4, DOORSTEP_M = 0.15;
+/** A saved map keeps no floor thinner than 0.25 m. A shorter gap is closed by a piece that begins inside the garden, on the path of the same look. */
+const LEAST_PIECE_M = 0.3;
 
 type Edges = { west: number; east: number; north: number; south: number };
 const edges = ({ x, z, width, depth }: Area): Edges => ({ west: x - width / 2, east: x + width / 2, north: z - depth / 2, south: z + depth / 2 });
+
+/** From the end of a path to a way beyond it, as the lower and the higher coordinate. */
+const stretch = (end: number, to: number, side: -1 | 1): readonly [low: number, high: number] => { const from = side * Math.min(side * end, side * to - LEAST_PIECE_M); return [Math.min(from, to), Math.max(from, to)]; };
 
 /** The nearest lane or street north (-1) or south (1) of a place: the z of its near side. */
 function laneFrom({ lanes, ledges }: VillagePlan, x: number, z: number, side: -1 | 1): number | null {
@@ -37,15 +42,16 @@ export function joinGardens(map: MapPen, plan: VillagePlan): Area[] {
       const { west, east, north, south } = edges(path);
       for (const side of [-1, 1] as const) {
         const end = side < 0 ? north : south, atEdge = Math.abs(end - (side < 0 ? own.north : own.south)) < AT_EDGE_M, way = atEdge && path.width <= MOST_PATH_M ? laneFrom(plan, path.x, end, side) : null;
-        // A paved court beside the way needs no other entrance.
-        if (atEdge && path.width > MOST_PATH_M && laneFrom(plan, path.x, end, side) !== null) doors += 1;
-        if (way !== null) { doors += 1; const to = way + side * INTO_WAY_M; if ((to - end) * side > 0.05) lay(between(west, east, Math.min(end, to), Math.max(end, to)), lookOf(path)); }
+        // A paved court beside the way needs no other entrance, only a doorstep that closes the gap.
+        const step = atEdge && path.width > MOST_PATH_M ? laneFrom(plan, path.x, end, side) : null;
+        if (step !== null) { doors += 1; const to = step + side * DOORSTEP_M; if ((to - end) * side > 0) lay(between(path.x - ENTRANCE_M, path.x + ENTRANCE_M, ...stretch(end, to, side)), lookOf(path)); }
+        if (way !== null) { doors += 1; const to = way + side * INTO_WAY_M; if ((to - end) * side > 0.05) lay(between(west, east, ...stretch(end, to, side)), lookOf(path)); }
         const tip = side < 0 ? west : east, atSide = Math.abs(tip - (side < 0 ? own.west : own.east)) < AT_EDGE_M, trail = atSide && path.depth <= MOST_PATH_M ? trailFrom(plan, tip, path.z, side) : null;
-        if (trail !== null) { const to = trail + side * INTO_WAY_M; if ((to - tip) * side > 0.05) lay(between(Math.min(tip, to), Math.max(tip, to), north, south), lookOf(path)); }
+        if (trail !== null) { const to = trail + side * INTO_WAY_M; if ((to - tip) * side > 0.05) lay(between(...stretch(tip, to, side), north, south), lookOf(path)); }
       }
     }
     if (doors || lot.kind === "square") continue;
-    const side = lot.kind === "garden" ? -1 : 1, border = side < 0 ? own.north : own.south, inside = border - side * ENTRANCE_M / 2, way = lot.laneZ - side * ((lot.kind === "garden" ? STREET_M : LANE_M) / 2 - INTO_WAY_M);
+    const side = lot.kind === "garden" ? -1 : 1, border = side < 0 ? own.north : own.south, inside = border - side * ENTRANCE_IN_M, way = lot.laneZ - side * ((lot.kind === "garden" ? STREET_M : LANE_M) / 2 - INTO_WAY_M);
     // A lane may end before the middle of the garden.
     const lane = plan.lanes.filter(({ line }) => line[0]!.x < own.east && line.at(-1)!.x > own.west && Math.abs(lineAt(line, ground.x) - lot.laneZ) < LANE_M)[0]?.line, x = lane ? Math.max(own.west + ENTRANCE_M, Math.min(own.east - ENTRANCE_M, Math.max(lane[0]!.x + ENTRANCE_M / 2, Math.min(lane.at(-1)!.x - ENTRANCE_M / 2, ground.x)))) : ground.x;
     lay(between(x - ENTRANCE_M / 2, x + ENTRANCE_M / 2, Math.min(inside, way), Math.max(inside, way)), lot.kind === "garden" ? PAVING : EARTH);

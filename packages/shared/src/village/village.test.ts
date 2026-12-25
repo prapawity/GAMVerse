@@ -8,7 +8,11 @@ import { drawHouse, planHouse } from "./houses/drawHouse.js";
 import { housePlan } from "./houses/forms.js";
 import { HOUSE_DESIGNS } from "./houses/index.js";
 import { MapPen } from "./mapPen.js";
+import { PLACE_NEEDS } from "./places/index.js";
+import { landmarkName } from "./roomNames.js";
+import { RoomPen } from "./roomPen.js";
 import { seededPick } from "./seededPick.js";
+import { teamHouses } from "./teamHouses.js";
 import { MAX_TEAM_PEOPLE, planVillage, teamHouseSize, type VillagePlan } from "./villagePlan.js";
 import { villageProblems } from "./villageRules.js";
 
@@ -83,6 +87,36 @@ test("a company with more teams than designs gets no house twice", () => {
   const shell = (team: number) => JSON.stringify([layout.floors!.find(({ id }) => id === `team-${team}-floor`)!.color, layout.walls.find(({ id }) => id === `team-${team}-wall-n`)!.color]);
   for (let team = first; team < again; team += 1) assert.notEqual(shell(team), shell(team + HOUSE_DESIGNS.length), `team ${team} and ${team + HOUSE_DESIGNS.length} have other colours`);
   HOUSE_DESIGNS.forEach((design, i) => { assert.ok(design.looks.length > 1 && design.looks[0]!.form !== design.looks[1]!.form, `${design.id} has a second look with another plan`); assert.notEqual(design.looks[0]!.form, HOUSE_DESIGNS[(i + 1) % HOUSE_DESIGNS.length]!.looks[0]!.form, `${design.id} and its neighbour have different plans`); });
+});
+
+test("a whole house is found again on a saved map, with the name of its team and every desk", () => {
+  const teamNames = Array.from({ length: 12 }, (_, i) => `Team no. ${i + 1}`), { layout } = generateVillage({ teamCount: 12, peoplePerTeam: 9, teamNames }), houses = teamHouses(readRoomLayout(JSON.parse(JSON.stringify({ layout }))));
+  assert.deepEqual(houses.map(({ name }) => name), teamNames);
+  const contains = (area: { x: number; z: number; width: number; depth: number }, zone: typeof area) => Math.abs(zone.x - area.x) + zone.width / 2 <= area.width / 2 + 0.01 && Math.abs(zone.z - area.z) + zone.depth / 2 <= area.depth / 2 + 0.01;
+  for (const house of houses) {
+    assert.deepEqual(house.desks.map(({ zoneId, number }) => `${zoneId} ${number}`), Array.from({ length: 9 }, (_, i) => `${house.id}-office-${i + 1} ${i + 1}`));
+    for (const zone of layout.zones) assert.equal(contains(house.area, zone), zone.id.startsWith(`${house.id}-`), `${zone.id} and ${house.id}`);
+    for (const { seat, desk, zoneId } of house.desks) assert.ok(seat && desk, `${zoneId} has a chair at a desk`);
+  }
+  assert.deepEqual(teamHouses({ zones: layout.zones, props: layout.props }), [], "other maps have no such houses");
+});
+
+test("a room has a number only when there is another one like it, and is called after its landmark", () => {
+  for (const language of ["en", "th"] as const) for (const [teamCount, peoplePerTeam] of [[1, 5], [5, 10], [10, 10], [20, 10]] as const) {
+    const { layout } = generateVillage({ teamCount, peoplePerTeam, language }), names = layout.zones.filter(({ id }) => !id.startsWith("team-")).map(({ name }) => name);
+    assert.equal(new Set(names).size, names.length, "no two rooms share a name");
+    for (const name of names) { const [, plain, number] = /^(.+) (\d+)$/.exec(name) ?? []; if (number) assert.ok(names.includes(`${plain} ${number === "1" ? 2 : 1}`), `${name} is not the only one`); }
+  }
+  for (const { design } of PLACE_NEEDS) {
+    const names = design.looks.map((_, look) => {
+      const map = new MapPen();
+      design.draw(new RoomPen(map, "room", { x: 0, z: 0, width: design.maxWidth, depth: 9 }, seededPick(1)), { doorX: design.maxWidth / 2, look });
+      return landmarkName(design.id, map.props);
+    });
+    if (!["meeting-small", "talk-room", "meeting-large"].includes(design.id)) continue;
+    names.forEach((name, look) => assert.ok(name, `look ${look} of ${design.id} has a landmark with a name`));
+    for (const language of ["en", "th"] as const) assert.equal(new Set(names.map((name) => name![language])).size, names.length, `the looks of ${design.id} have different names`);
+  }
 });
 
 /** Widths of shared buildings, about as many as a company of this size gets. */

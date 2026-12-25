@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createCampusOfficeDraft, generateVillage, newlyBlockedEntrances, roomZoneEntranceIssues, spawnProblem, type RoomLayout, type RoomLayoutFloor } from "./index.js";
+import { campusWorldFromConfig, createCampusOfficeDraft, generateVillage, newlyBlockedEntrances, roomZoneEntranceIssues, ROOM_PROP_CATALOG, spawnProblem, type RoomLayout, type RoomLayoutFloor } from "./index.js";
 
 const floor = (id: string, x: number, z: number, width: number, depth: number, part: Partial<RoomLayoutFloor> = {}): RoomLayoutFloor => ({ id, x, z, width, depth, look: "grass", ...part });
 /** A room of 6 x 6 m with its only door in the south wall. */
@@ -28,6 +28,20 @@ test("a door that was blocked before does not stop another edit, a new room with
   const red = room("red", 2), more = { ...before, zones: [...before.zones, ...red.zones], walls: [...before.walls, ...red.walls], doors: [...before.doors, ...red.doors] };
   assert.deepEqual(newlyBlockedEntrances(more, before), [{ zoneId: "red", doorId: "red-entrance-1" }]);
   assert.deepEqual(roomZoneEntranceIssues(more, new Set(["blue"])).map(({ zoneId }) => zoneId), ["blue"], "one room can be asked for alone");
+});
+
+test("furniture before a door neither hides a pond that comes later nor stops a save by itself", () => {
+  const { asset, width, depth } = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-wardrobe-oak")!;
+  const furnished = map({ props: [{ id: "wardrobe", asset, width, depth, x: 0, z: -5.5, rotation: 0, collision: true }] }), blocked = [{ zoneId: "blue", doorId: "blue-entrance-1" }];
+  assert.deepEqual(roomZoneEntranceIssues(furnished), blocked, "it does stand in the way");
+  assert.deepEqual(newlyBlockedEntrances(map({ floors: [POND] }), furnished), blocked);
+  assert.deepEqual(newlyBlockedEntrances(furnished, map()), []);
+});
+
+test("whoever has worked out the world of a map already hands it over instead of paying for it again", () => {
+  const ponds = map({ floors: [POND, floor("lake", 0, 0, 12, 10, { look: "water" })] }), dry = campusWorldFromConfig({ version: 1, layout: map() });
+  assert.deepEqual([newlyBlockedEntrances(ponds, map()).length, newlyBlockedEntrances(ponds, map(), dry).length], [1, 0]);
+  assert.deepEqual([typeof spawnProblem(ponds), spawnProblem(ponds, dry)], ["string", null]);
 });
 
 test("people arrive on dry ground from which they can walk away", () => {

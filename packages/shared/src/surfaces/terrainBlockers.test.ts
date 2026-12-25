@@ -29,6 +29,9 @@ const HOSTILE: Record<string, RoomLayout> = {
   "very long steps": map(list(2000, (i) => floor(0, -499 + i * 0.49, 1000, 0.5, "slabs", { rise: 2, steps: i % 2 ? "east" : "west" })), 1000),
   "round water under round paving": map(list(300, (i) => (i % 2 ? floor((i * 37) % 180 - 90, (i * 53) % 180 - 90, 5, 8, "paving", { shape: "round" }) : floor(0, 0, 200 - i / 100, 200, "water", { shape: "round" }))), 200),
   "a lake full of stones": map([floor(0, 0, 200, 200, "water"), ...list(1999, (i) => floor((i * 37.3) % 190 - 95, (i * 53.7) % 190 - 95, 2.1, 1.9, "slabs", { shape: "round" }))], 200),
+  // Only the number of blockers stops the first of these, and only the price of a piece the second.
+  "canals under paths": map([...list(150, (i) => floor(-450 + i * 6, 0, 3, 1000, "water")), ...list(150, (i) => floor(0, -450 + i * 6, 1000, 2, "paving"))], 1000),
+  "round lakes hidden under paving": map([...list(12, (i) => floor(-420 + i * 70, 0, 60, 1000, "water", { shape: "round" })), floor(0, 0, 1000, 1000, "paving")], 1000),
 };
 
 test("no map holds up the server: the work on its ground ends at a fixed number of steps, and such a map is refused", () => {

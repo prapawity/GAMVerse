@@ -261,7 +261,7 @@ export class Journeys {
     }
     let points = result.points, destination = result.destination ?? points.at(-1) ?? { x: player.x, z: player.z };
     const taken = this.taken(sessionId);
-    if (!result.propId && taken.some(other => distance(other, destination) < PERSON_SPACING_M - SPOT_STEP_M / 2)) {
+    if (!result.propId && taken.some(other => distance(other, destination) < PERSON_SPACING_M)) {
       const free = this.spotBeside(destination, points.at(-2) ?? player, taken, sessionId, player);
       if (!free) return this.searchLater(journey);
       destination = free; points = [...points.slice(0, -1), free];

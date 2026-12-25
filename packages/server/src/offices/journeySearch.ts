@@ -171,8 +171,9 @@ function besideEnds(person: Position, taken: readonly Position[], context: EndSe
   return [];
 }
 
+/** Free floor of a room. A metre nearer to the middle is worth more than the metre walked for it, or everybody would stop in the doorway. */
 function roomEnds(room: RoomLayoutZone, taken: readonly Position[], context: EndSearch): End[] {
-  return freePoints(room, Math.hypot(room.width, room.depth) / 2, taken, context, room).map(at => ({ at, penaltyM: distance(at, room) * PENALTY_PER_M / 4 }));
+  return freePoints(room, Math.hypot(room.width, room.depth) / 2, taken, context, room).map(at => ({ at, penaltyM: distance(at, room) * PENALTY_PER_M }));
 }
 
 /** The places beside each free seat from where somebody sits down on it. */

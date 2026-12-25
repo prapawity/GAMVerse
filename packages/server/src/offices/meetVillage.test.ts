@@ -15,6 +15,11 @@ function freeIn(zone: RoomLayoutZone): Position {
   for (let x = zone.x - zone.width / 2 + 0.5; x <= zone.x + zone.width / 2 - 0.5; x += 0.25) for (let z = zone.z - zone.depth / 2 + 0.5; z <= zone.z + zone.depth / 2 - 0.5; z += 0.25) if (isPositionWalkable({ x, z }, world)) places.push({ x, z });
   return places.sort((a, b) => distance(a, zone) - distance(b, zone))[0]!;
 }
+/** The middle of each door on the edge of a room. */
+const doorsOf = (room: RoomLayoutZone) => layout.doors.flatMap(door => {
+  const wall = layout.walls.find(item => item.id === door.wallId)!, at = wall.axis === "horizontal" ? { x: wall.x + door.offset, z: wall.z } : { x: wall.x, z: wall.z + door.offset };
+  return Math.abs(at.x - room.x) <= room.width / 2 + 0.3 && Math.abs(at.z - room.z) <= room.depth / 2 + 0.3 ? [at] : [];
+});
 const desks = layout.zones.filter(zone => zone.kind === "private"), meetingRooms = layout.zones.filter(zone => zone.kind === "meeting");
 const deskOf = (name: string) => freeIn(desks.find(zone => zone.ownerUsername === name)!);
 const outdoors: Position = { x: layout.spawnPoint!.x + 4, z: layout.spawnPoint!.z };
@@ -56,6 +61,10 @@ test("ask to come works in every meeting room of the village", () => withWalkRoo
   }
 }));
 
+test("the test knows the doors of the meeting rooms; only the tables in the team houses have none of their own", () => {
+  assert.deepEqual(meetingRooms.filter(room => !doorsOf(room).length).map(room => room.id).filter(id => !/^team-\d+-table$/.test(id)), []);
+});
+
 test("meet brings both into one free meeting room, whichever of the rooms is the free one", () => withWalkRoom({ layout, people }, async kit => {
   // Everybody else sits in all rooms but one, so each room has its turn.
   for (const [index, room] of meetingRooms.entries()) if (index) kit.enter(`guest-${index}`, freeIn(room));
@@ -65,7 +74,9 @@ test("meet brings both into one free meeting room, whichever of the rooms is the
     assert.ok(await ask(kit, "meet"), `${room.id}: ${JSON.stringify(kit.sent("ann", "meet-error").at(-1))}`);
     await accept(kit); await kit.walk("ann"); await kit.walk("bob");
     assert.deepEqual([roomAt(kit.player("ann")), roomAt(kit.player("bob"))], [room.id, room.id], `${room.id}: ${JSON.stringify(kit.sent("bob", "meet-error").at(-1))}`);
-    assert.ok(distance(kit.player("ann"), kit.player("bob")) >= 0.85, `${room.id}: on one spot`);
+    const apartM = distance(kit.player("ann"), kit.player("bob"));
+    assert.ok(apartM >= 0.85, `${room.id}: ${apartM} m apart`);
+    for (const id of ["ann", "bob"]) for (const door of doorsOf(room)) assert.ok(distance(kit.player(id), door) >= 1.5, `${room.id}: ${id} stands in the doorway`);
     assert.ok(kit.internals.lockedZoneIds.has(room.id), "the two have the room to themselves");
   }
 }));

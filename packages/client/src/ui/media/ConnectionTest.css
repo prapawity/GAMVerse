@@ -1,0 +1,12 @@
+.connection-check { display: grid; gap: 12px; margin: 16px 0; padding: 14px; border: 1px solid var(--workspace-edge, #c8cee5); border-radius: 12px; background: var(--workspace-subtle, #f8f8fe); color: var(--workspace-ink, #252742); font-size: 1rem; line-height: 1.5; }
+.connection-check p { margin: 0; font-size: 1rem; color: inherit; }
+.connection-check-result { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; }
+.connection-check-result > :not(.connection-check-sign) { grid-column: 2; }
+.connection-check-sign { grid-row: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-weight: 700; }
+.connection-check-sign.is-good { background: #1d6b3f; }
+.connection-check-sign.is-weak { background: #8a4b00; }
+.connection-check-sign.is-bad { background: #a3202c; }
+.connection-check-result strong { font-size: 1rem; color: inherit; }
+.connection-check-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.connection-check-actions button { min-height: 44px; padding: 8px 16px; font-size: 1rem; }
+.connection-check textarea { width: 100%; min-height: 220px; box-sizing: border-box; font: 0.875rem/1.5 ui-monospace, monospace; }

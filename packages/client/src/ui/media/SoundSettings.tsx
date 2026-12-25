@@ -3,6 +3,8 @@ import { AmbientSoundSetting } from "./AmbientSoundSetting";
 import { DeviceSettingsMicrophoneMeter } from "./DeviceSettingsMicrophoneMeter";
 import { speakerSupport } from "./remoteAudioOutput";
 import { ownText } from "../entry/plainRequest";
+import { ConnectionTest } from "./ConnectionTest";
+import type { CheckPlace } from "./officeConnectionCheck";
 
 type AudioDevices = { inputs: MediaDeviceInfo[]; outputs: MediaDeviceInfo[] };
 
@@ -15,6 +17,8 @@ export function SoundSettings({
   noiseReductionStatus,
   noiseReductionDetails,
   onNoiseReductionChange,
+  checkPlace,
+  inTalk,
 }: {
   inputDeviceId: string;
   outputDeviceId: string;
@@ -24,6 +28,9 @@ export function SoundSettings({
   noiseReductionStatus: "unknown" | "checking" | "enabled" | "fallback" | "disabled";
   noiseReductionDetails: string;
   onNoiseReductionChange: (enabled: boolean) => void;
+  /** null: the person is in no office yet, so there is nothing to test. */
+  checkPlace: CheckPlace | null;
+  inTalk: boolean;
 }) {
   const [devices, setDevices] = useState<AudioDevices>({ inputs: [], outputs: [] });
   const [deviceMessage, setDeviceMessage] = useState("");
@@ -148,6 +155,7 @@ export function SoundSettings({
         : <button type="button" className="lobby-button" disabled={testBusy} onClick={() => void startMicrophoneTest()}>{testBusy ? "Starting test…" : "Test microphone"}</button>}
       {testStream && <DeviceSettingsMicrophoneMeter stream={testStream} />}
     </div>
+    {checkPlace && <ConnectionTest key={checkPlace.officeId} place={checkPlace} inTalk={inTalk} />}
     {deviceMessage && <p className="sound-device-note" role="status">{deviceMessage}</p>}
     {switchError && <p className="sound-device-error" role="alert">{switchError}</p>}
     <AmbientSoundSetting />

@@ -3,6 +3,7 @@
  * Rules: say what will happen, the verb first, in everyday words; one word for one thing; people are data and never stand here.
  */
 import { CHAT } from "./table/chat";
+import { CHECK } from "./table/check";
 import { ENTRY } from "./table/entry";
 import { FRAME } from "./table/frame";
 import { FURNISH } from "./table/furnish";
@@ -15,5 +16,5 @@ import { STATES } from "./table/states";
 import { STEPS } from "./table/steps";
 import { TALK } from "./table/talk";
 
-export const WORD_PARTS = [FRAME, STATES, TALK, PEOPLE, CHAT, ROOMS, SETTINGS, FURNISH, OFFICE, ENTRY, STEPS, SOUND] as const;
-export const WORDS = { ...FRAME, ...STATES, ...TALK, ...PEOPLE, ...CHAT, ...ROOMS, ...SETTINGS, ...FURNISH, ...OFFICE, ...ENTRY, ...STEPS, ...SOUND };
+export const WORD_PARTS = [FRAME, STATES, TALK, PEOPLE, CHAT, ROOMS, SETTINGS, FURNISH, OFFICE, ENTRY, STEPS, SOUND, CHECK] as const;
+export const WORDS = { ...FRAME, ...STATES, ...TALK, ...PEOPLE, ...CHAT, ...ROOMS, ...SETTINGS, ...FURNISH, ...OFFICE, ...ENTRY, ...STEPS, ...SOUND, ...CHECK };

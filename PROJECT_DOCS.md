@@ -120,7 +120,7 @@ Journeys. A press on the ground, Go to, Ask to come, Meet, walking to a seat and
 `server/src/offices/journeys.ts`: it searches a way, walks it to its last point, and ends each one with exactly one answer.
 - **Search:** `journeySearch.ts` turns an aim into many possible end places with a cost for each, and `walkFinder.ts` finds the
   cheapest in one search on `shared/src/walkGrid.ts`, in the route worker. People stop 1.2 to 2.5 m beside a colleague, in the same
-  room, and sit in no seat they did not choose. A seat, bed or chair nearby is only offered (`seatOffers.ts`).
+  room, or in a crowd as far away as a voice reaches (`farthestTalkM`, one limit for the search and for the arrival), and sit in no seat they did not choose. A seat, bed or chair nearby is only offered (`seatOffers.ts`).
 - **Locked rooms** are closed for the search and checked again on the way. Other people's desk rooms and restrooms are open but
   cost ten times as much per metre, so a way crosses them only when there is no other. The search never grants a place in a room:
   voice, video and knocking keep their own checks.
@@ -130,6 +130,8 @@ Journeys. A press on the ground, Go to, Ask to come, Meet, walking to a seat and
   for the language table. `client/src/ui/journeys/journeyLine.ts` decides the one sentence and the one button on the screen.
 - **Ask to come and Meet:** `meetRules.ts` and `meetMessages.ts` check membership and locks when somebody asks and again at
   accepting; the server chooses the place, the page never sends one.
+- **Waiting:** whoever has no way for 10 s is told so; whoever has one walks on along it while another search takes its time.
+  A route worker gets 2 s for a search, but 30 s to start and to get to know a map, and `route.worker.replaced` is logged.
 - **Shut in:** `shutIn.ts` moves people out of a wall, a prop or a pocket under 4 m2 to the nearest free place in the same room and
   tells them. Furniture cannot be saved on top of somebody else: the API asks the realtime process who stands where
   (`POST /internal/offices/people`, internal token, after the role check). If that answer takes longer than 500 ms the save goes on,

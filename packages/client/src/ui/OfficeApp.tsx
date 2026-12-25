@@ -7,6 +7,7 @@ import { setCamera, setScreenShare } from "./media/localMediaControls";
 import { microphoneButton } from "./media/microphoneButton";
 import { openOfficeVoice, tellOfficeAgain, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./media/officeVoice";
 import { VoiceNotices } from "./media/VoiceNotices";
+import { doVoiceNoticeAction } from "./media/voiceNoticeView";
 import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 import { rotatedPropElevation } from "./propRotation";
 import { seatFacingRotation, seatUnreachable, duplicatePosition, PROP_PLACEMENT_ISSUE_LABEL, propPlacementIssue } from "@gammyverse/shared";
@@ -1445,7 +1446,7 @@ export function OfficeApp() {
       void readAccount<AuthUser>(endpoint).then((answer) => { if (!answer.user && answer.paused) setEntryNotice({ kind: "paused" }); }, () => undefined);
       return;
     }
-    voiceOutsideOffice(voiceHold, voiceSessionRef.current, triesAgain(end));
+    voiceOutsideOffice(voiceHold, voiceSessionRef.current, officeVoice.intent, triesAgain(end));
     const problem = rejoin.ended(end, message);
     setConnectionProblem(problem);
     setStatus(triesAgain(end) ? "reconnecting" : "disconnected");
@@ -2802,7 +2803,7 @@ export function OfficeApp() {
         voiceNotice={voiceMediaNotice} onDismissVoiceNotice={() => setVoiceMediaNotice(null)} availabilityError={availability.error}
         >
       <VoiceNotices connecting={voiceLine.busy && !voiceReconnecting && !voiceOffByStatus} reconnecting={voiceReconnecting && !voiceOffByStatus} problem={voiceLine.problem} microphone={officeVoice.microphoneAfterLoss} canTurnOn={!micButton.disabled}
-        onAction={action => { if (action === "tryNow") voiceSessionRef.current?.reconnect(); else if (action === "close") officeVoice.intent.dismiss(); else void voiceSessionRef.current?.setMuted(false); }}
+        onAction={action => doVoiceNoticeAction(action, voiceSessionRef.current, officeVoice.intent)}
         soundBlocked={remoteAudio.blocked} onUnlockSound={() => remoteAudio.output.unlock()} />
       {(meetingZoneId || privateZoneId || selectedDeskZoneId) && <div className="zone-access-control" role="group" aria-label={`${activeDeskZoneLabel ?? mediaZoneName ?? "Desk"} access settings`}>
         <span><strong>{activeDeskZoneLabel ?? mediaZoneName ?? "Zone"}</strong><small>{zoneAccessDetail}</small></span>

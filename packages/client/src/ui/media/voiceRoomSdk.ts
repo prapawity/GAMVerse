@@ -10,12 +10,17 @@ const SIGN_OF_LIFE = new Uint8Array(1);
 /** Each question is sent twice, so that a line which loses every fifth packet still gets an answer. */
 const SECOND_QUESTION_AFTER_MS = 50;
 
-/** Everything the browser counts as received on the connections of this room, whatever it is: sound, reports, answers. */
-export function receivedCount(reports: Iterable<RTCStatsReport>): number {
-  let count = 0;
-  for (const report of reports) report.forEach((entry: { type: string; bytesReceived?: number; packetsReceived?: number; responsesReceived?: number; requestsReceived?: number }) => {
-    if (entry.type === "transport") count += (entry.bytesReceived ?? 0) + (entry.packetsReceived ?? 0);
-    else if (entry.type === "candidate-pair") count += (entry.bytesReceived ?? 0) + (entry.responsesReceived ?? 0) + (entry.requestsReceived ?? 0);
+type Received = Partial<Record<"bytesReceived" | "packetsReceived" | "responsesReceived" | "requestsReceived", number>>;
+/**
+ * Everything the browser counts as received on the connections of this room, whatever it is: sound, reports, answers.
+ * Browsers count in different places. Null when this one counts in none of them.
+ */
+export function receivedCount(reports: Iterable<Pick<RTCStatsReport, "forEach">>): number | null {
+  let count: number | null = null;
+  const add = (...values: (number | undefined)[]) => { for (const value of values) if (value !== undefined) count = (count ?? 0) + value; };
+  for (const report of reports) report.forEach((entry: { type: string } & Received) => {
+    if (entry.type === "transport") add(entry.bytesReceived, entry.packetsReceived);
+    else if (entry.type === "candidate-pair") add(entry.bytesReceived, entry.responsesReceived, entry.requestsReceived);
   });
   return count;
 }

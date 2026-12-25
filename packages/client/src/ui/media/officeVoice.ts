@@ -3,6 +3,7 @@ import type { LocalAudioTrack, LocalTrackPublication, RemoteAudioTrack, Room, Ro
 import { endOfClose, triesAgain } from "../connection/officeRejoin";
 import { voiceParticipantUsername } from "./mediaIdentity";
 import { createOfficeMediaSession } from "./officeMediaSession";
+import type { OfficeVoiceIntent } from "./officeVoiceIntent";
 import type { RemoteAudioOutput } from "./remoteAudioOutput";
 import { remoteSoundSource } from "./remoteAudioVolume";
 import type { VoiceAudience } from "./voiceAudience";
@@ -124,10 +125,14 @@ export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | 
   };
 }
 /** The person is not in the office and a try to return has failed, or none will follow. The session waits for the next entry. */
-export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, session: HeldSession | null, again: boolean): void {
+export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, session: HeldSession | null, intent: Pick<OfficeVoiceIntent, "reset">, again: boolean): void {
   if (again && hold.held) return;
   hold.end();
-  if (!again) session?.suppressMedia();
+  if (!again) {
+    // Opened elsewhere, for one: what the person decides there counts, so no microphone waits here any more.
+    intent.reset();
+    session?.suppressMedia();
+  }
   session?.suspend("realtime");
 }
 /** After a restart the office knows nothing about a conversation that has gone on meanwhile: it is told again who is speaking there. */

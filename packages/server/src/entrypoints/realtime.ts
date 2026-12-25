@@ -111,7 +111,8 @@ const server = defineServer({
 });
 
 realtimeRuntimeMetrics.start();
-startMediaAudienceChecks();
+const stopMediaAudienceChecks = startMediaAudienceChecks();
+server.onBeforeShutdown(stopMediaAudienceChecks);
 process.once("exit", () => realtimeRuntimeMetrics.stop());
 server.listen(port);
 logServerEvent("realtime", "service.listening", { port, nodeEnv: process.env.NODE_ENV ?? "development" });

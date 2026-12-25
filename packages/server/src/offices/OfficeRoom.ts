@@ -1,6 +1,7 @@
 import { walkAlong } from "./routeProgress.js";
 import { Journeys, type JourneyAim, type JourneyOptions } from "./journeys.js";
 import { farthestTalkM } from "./journeySearch.js";
+import { leavingVoice } from "./voiceDeparture.js";
 import { registerJourneyMessages } from "./journeyMessages.js";
 import { journeySpeedMps, routeLengthM } from "./journeySpeed.js";
 import { SeatOffers } from "./seatOffers.js";
@@ -249,7 +250,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
         if (!this.reconcilingPrivateAccess) { this.updateMeetingMembership(); this.updateProximity(); }
       },
       onDeparture: (sessionIds, roomName) => {
-        const identities = [...sessionIds].map(sessionId => this.mediaIdentityBySessionId.get(sessionId)).filter((identity): identity is string => Boolean(identity));
+        const identities = leavingVoice(sessionIds, this.mediaIdentityBySessionId, this.shuttingDown, id => this.sessionSecurity.isRevoked(id));
         if (identities.length) void removeZoneParticipants(roomName, identities).catch(() => console.warn("Could not remove departed zone participants."));
       },
     });
@@ -925,7 +926,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     OfficeRoom.routeSearchPool?.removeSnapshot(this.roomId);
     for (const sessionId of this.routeIntentRevisionBySessionId.keys()) this.invalidateRouteIntent(sessionId);
     this.routeIntentRevisionBySessionId.clear();
-    void this.privacy?.dispose();
+    void this.privacy?.dispose({ keepVoice: this.shuttingDown });
     this.conversationActions?.dispose();
     this.deskTravel?.invalidateAll();
     this.disposeAvailability?.();
@@ -1544,8 +1545,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
     const { moves, leavers } = this.proximityGroups.update(next, performance.now());
     for (const [groupId, sessionIds] of leavers) {
-      const identities = (ids: Iterable<string>) => [...ids].flatMap(id => this.mediaIdentityBySessionId.get(id) ?? []);
-      void removeProximityLeavers(this.officeId, groupId, identities(sessionIds), new Set(identities(this.proximityGroups.members(groupId))))
+      const identities = (ids: Iterable<string>, plannedStop = false) => leavingVoice(ids, this.mediaIdentityBySessionId, plannedStop, id => this.sessionSecurity.isRevoked(id));
+      void removeProximityLeavers(this.officeId, groupId, identities(sessionIds, this.shuttingDown), new Set(identities(this.proximityGroups.members(groupId))))
         .catch(() => console.warn("Could not remove proximity audio participants."));
     }
     for (const { sessionId, previousGroupId, groupId } of moves) {

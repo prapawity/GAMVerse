@@ -321,7 +321,8 @@ export class PrivateConversations {
         this.results.delete(key);
     }
   }
-  async dispose() {
+  /** `keepVoice`: a planned restart leaves the media rooms to the people in them; an empty room closes by itself. */
+  async dispose({ keepVoice = false } = {}) {
     this.disposed=true;
     this.deadlines.clear();
     this.frame = undefined;
@@ -331,7 +332,7 @@ export class PrivateConversations {
     const keys=[...this.usedEpochs.values()];
     this.events.clear();this.watches.clear();
     this.assignmentZones.clear();this.assignmentPreparations.clear();
-    await Promise.allSettled(keys.map(key=>this.epochs.close(key)));
+    if (!keepVoice) await Promise.allSettled(keys.map(key=>this.epochs.close(key)));
   }
 
 }

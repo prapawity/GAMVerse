@@ -47,7 +47,7 @@ const WALLS: WallThings = { pictures: ["gv-picture-moon-white", "gv-window-night
   south: ["gv-bookshelf-low-white", "gv-planter-long-snake-white", "gv-shelf-binders-low-white"], spare: [["gv-table-stand-up-dressed-white", 1.5, 1.1], ["gv-fiddle-leaf-fig-white", 0.6, 2.0]] };
 /** A place to explain something. */
 const GLOBE: AisleScene["group"] = [["gv-pouf-knitted-mustard", -1.05, 0.8], ["gv-table-stand-up-dressed-white", 0, 0.85], ["gv-pouf-knitted-mustard", 1.05, 0.8]];
-const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-stars-navy", picture: "gv-runner-stars-navy", group: GLOBE }, { runner: "gv-runner-stars-petrol", picture: "gv-runner-stars-petrol", group: GLOBE }];
+const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-stars-navy", picture: "gv-floor-sun-navy", group: GLOBE }, { runner: "gv-runner-stars-petrol", picture: "gv-floor-sun-petrol", group: GLOBE }];
 const YARD: YardThings = { ground: ["gravel", "#a3a9c4"], west: [["gv-bush-hydrangea-blue", 0.7, 0.7], ["gv-bench-park-white", 0.5, 2.3, 1]], east: [["gv-bush-hydrangea-blue", 0.7, 0.7], ["gv-planter-square-topiary-navy", 0.65, 2.2]],
   boards: ["deck", "#c9cfe6"], deck: [["gv-telescope-white", 0.8, 1.1], ["gv-deck-chair-navy", 2.1, 1.1], ["gv-deck-chair-navy", 3.3, 1.1]] };
 
@@ -55,8 +55,8 @@ const YARD: YardThings = { ground: ["gravel", "#a3a9c4"], west: [["gv-bush-hydra
 export const OBSERVATORY: HouseDesign = {
   id: "observatory", name: { en: "Observatory", th: "หอดูดาว" },
   looks: [
-    { form: "court", colour: "#3a4fa0", carpet: "#4a5fc0", shell: { floor: ["carpet", "#28356c"], wall: ["dots", "#3a4c9e"], outside: ["siding", "#3d52a0"] } },
-    { form: "row", colour: "#2a7480", carpet: "#2f8a94", shell: { floor: ["carpet", "#1a444e"], wall: ["dots", "#2a7480"], outside: ["siding", "#2f7f8b"] } },
+    { form: "court", colour: "#3a4fa0", carpet: "#4a5fc0", shell: { floor: ["carpet", "#34468c"], wall: ["dots", "#5068c4"], outside: ["siding", "#3d52a0"] } },
+    { form: "row", colour: "#2a7480", carpet: "#2f8a94", shell: { floor: ["carpet", "#245a66"], wall: ["dots", "#35909c"], outside: ["siding", "#2f7f8b"] } },
   ],
   place: (pen, place, house) => PLACES[house.look]!(pen, place, house),
   middle(pen, middle, { look }) { aisleScene(pen, middle, MIDDLES[look]!); alongWalls(pen, middle, WALLS); },

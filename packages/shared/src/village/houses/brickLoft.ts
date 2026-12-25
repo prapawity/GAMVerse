@@ -46,7 +46,7 @@ const WALLS: WallThings = { pictures: ["gv-picture-blueprint-white", "gv-board-c
   south: ["gv-planter-long-snake-walnut", "gv-shelf-binders-low-walnut", "gv-planter-long-mixed-walnut"], spare: [["gv-table-stand-up-dressed-walnut", 1.5, 1.1], ["gv-rubber-plant-white", 0.6, 2.0]] };
 /** Tools on wheels, and a table to look at a plan together. */
 const TALK: AisleScene["group"] = [["gv-rolling-drawers-coral", -1.0, 0.75], ["gv-table-stand-up-dressed-walnut", 0, 0.8], ["gv-rolling-drawers-teal", 1.0, 0.75]];
-const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-lane-gold", picture: "gv-runner-lane-gold", group: TALK }, { runner: "gv-runner-lane-orange", picture: "gv-runner-lane-orange", group: TALK }];
+const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-lane-gold", picture: "gv-floor-gear-gold", group: TALK }, { runner: "gv-runner-lane-orange", picture: "gv-floor-gear-orange", group: TALK }];
 const YARD: YardThings = { ground: ["cobbles", "#8a8f98"], west: [["gv-planter-square-topiary-white", 0.55, 0.6], ["gv-bench-park-walnut", 0.5, 2.0, 1]], east: [["gv-planter-square-topiary-white", 0.55, 0.6], ["gv-bush-round-deep", 0.7, 2.2]],
   deck: [["gv-picnic-table-walnut", 1.4, 1.1], ["gv-planter-long-snake-walnut", 3.8, 0.5]] };
 
@@ -55,7 +55,7 @@ export const BRICK_LOFT: HouseDesign = {
   id: "brick-loft", name: { en: "Brick loft", th: "ลอฟต์อิฐแดง" },
   looks: [
     { form: "islands", colour: "#b0503a", carpet: "#27628c", shell: { floor: ["concrete", "#d3ccc0"], wall: ["brick", "#ad4a38"], outside: ["brick", "#9f4636"] } },
-    { form: "middle", colour: "#3f6b4f", carpet: "#c2592a", shell: { floor: ["concrete", "#3f434f"], wall: ["brick", "#46704f"], outside: ["brick", "#3f6549"] } },
+    { form: "middle", colour: "#3f6b4f", carpet: "#c2592a", shell: { floor: ["concrete", "#505565"], wall: ["brick", "#46704f"], outside: ["brick", "#3f6549"] } },
   ],
   place: (pen, place, house) => PLACES[house.look]!(pen, place, house),
   middle(pen, middle, { look }) { aisleScene(pen, middle, MIDDLES[look]!); alongWalls(pen, middle, WALLS); },

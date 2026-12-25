@@ -48,7 +48,7 @@ const WALLS: WallThings = { pictures: ["gv-picture-leaf-white", "gv-picture-rice
   south: ["gv-planter-long-lavender-walnut", "gv-bookshelf-low-walnut", "gv-planter-long-mixed-walnut"], spare: [["gv-table-stand-up-dressed-walnut", 1.5, 1.1], ["gv-olive-tree-white", 0.7, 2.2]] };
 /** A table for a short talk beside the flowers. */
 const BENCH: AisleScene["group"] = [["gv-planter-long-mixed-walnut", -0.5, 0.75], ["gv-table-stand-up-dressed-walnut", 1.0, 0.85]];
-const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-flowers-gold", picture: "gv-runner-flowers-gold", group: BENCH }, { runner: "gv-runner-flowers-violet", picture: "gv-runner-flowers-violet", group: BENCH }];
+const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-flowers-gold", picture: "gv-floor-sunflower-gold", group: BENCH }, { runner: "gv-runner-flowers-violet", picture: "gv-floor-sunflower-violet", group: BENCH }];
 const YARD: YardThings = { ground: ["soil"], west: [["gv-flowers-lavender", 0.7, 0.55], ["gv-bench-park-white", 0.5, 2.0, 1]], east: [["gv-flowers-lavender", 0.7, 0.55], ["gv-bush-flowers-violet", 0.7, 2.2]],
   deck: [["gv-picnic-table-honey", 1.4, 1.1], ["gv-flowers-sunflowers", 3.8, 0.6]] };
 /** What grows at the wall, and in the row behind the fence. */

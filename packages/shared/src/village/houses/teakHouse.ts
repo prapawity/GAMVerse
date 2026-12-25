@@ -52,7 +52,7 @@ const WALLS: WallThings = { pictures: ["gv-picture-temple-gold", "gv-picture-ric
   south: ["gv-lotus-jar-blue", "gv-planter-long-mixed-honey", "gv-bookshelf-low-honey"], spare: [["gv-table-stand-up-dressed-honey", 1.5, 1.1], ["gv-bamboo-planter-white", 0.75, 2.0]] };
 /** Water with a lotus between two poufs. */
 const LOTUS: AisleScene["group"] = [["gv-pouf-knitted-coral", -1.0, 0.8], ["gv-lotus-jar-blue", 0, 0.8], ["gv-pouf-knitted-coral", 1.0, 0.8]];
-const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-straw-natural", picture: "gv-runner-straw-natural", group: LOTUS }, { runner: "gv-runner-straw-moss", picture: "gv-runner-straw-moss", group: LOTUS }];
+const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-straw-natural", picture: "gv-floor-lotus-red", group: LOTUS }, { runner: "gv-runner-straw-moss", picture: "gv-floor-lotus-green", group: LOTUS }];
 const YARD: YardThings = { ground: ["deck", "#a16136"], west: [["gv-lotus-jar-blue", 0.6, 0.65], ["gv-bench-park-honey", 0.5, 2.1, 1]], east: [["gv-lotus-jar-blue", 0.6, 0.65], ["gv-bush-hibiscus-red", 0.75, 2.2]],
   boards: ["deck", "#a16136"], deck: [["gv-lotus-jar-blue", 0.6, 0.65], ["gv-bench-park-honey", 2.2, 0.55], ["gv-orchid-pink", 3.8, 0.5]] };
 
@@ -60,7 +60,7 @@ const YARD: YardThings = { ground: ["deck", "#a16136"], west: [["gv-lotus-jar-bl
 export const TEAK_HOUSE: HouseDesign = {
   id: "teak", name: { en: "Teak house", th: "เรือนไม้สัก" },
   looks: [
-    { form: "court", colour: "#8a4a2c", carpet: "#2c5a46", shell: { floor: ["planks", "#5a3122"], wall: ["wood", "#a2562f"], outside: ["wood", "#7a4024"] } },
+    { form: "court", colour: "#8a4a2c", carpet: "#2c5a46", shell: { floor: ["planks", "#6b3a27"], wall: ["wood", "#a2562f"], outside: ["wood", "#7a4024"] } },
     { form: "step", colour: "#2f6a63", carpet: "#1f5a55", shell: { floor: ["slabs", "#733726"], wall: ["wood", "#2f7a70"], outside: ["wood", "#2b5f5a"] } },
   ],
   place: (pen, place, house) => PLACES[house.look]!(pen, place, house),

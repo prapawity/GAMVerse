@@ -5,7 +5,7 @@ import { CharacterPicker } from "./characters/CharacterPicker";
 import { WalkToDeskButton } from "./workspace/WalkToDeskButton";
 import { setCamera, setScreenShare } from "./media/localMediaControls";
 import { microphoneButton } from "./media/microphoneButton";
-import { openOfficeVoice, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./media/officeVoice";
+import { openOfficeVoice, tellOfficeAgain, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./media/officeVoice";
 import { VoiceNotices } from "./media/VoiceNotices";
 import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 import { rotatedPropElevation } from "./propRotation";
@@ -2278,6 +2278,7 @@ export function OfficeApp() {
         room.send("request-spatial-state");
 
         voiceSessionRef.current?.resume(null, "realtime");
+        tellOfficeAgain(voiceSessionRef.current, [liveKitRoomRef.current, privateLiveKitRoomRef.current, proximityLiveKitRoomRef.current], reportVoiceActivity);
         const voiceConnection = voiceThroughConnection(voiceHold, voiceAudience, () => voiceSessionRef.current, () => {
           meetingZoneActiveRef.current = false;
           privateZoneIdRef.current = null;

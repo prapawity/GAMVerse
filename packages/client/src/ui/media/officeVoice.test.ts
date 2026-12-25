@@ -3,7 +3,7 @@ import test from "node:test";
 import { DisconnectReason, RoomEvent, type Room } from "livekit-client";
 import { ACCESS_REVOKED_CLOSE_CODE, CONNECTION_GRACE_MS, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
 import { CONSENTED_CLOSE_CODE } from "../connection/officeReconnection";
-import { officeVoiceListener, openOfficeVoice, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./officeVoice";
+import { officeVoiceListener, openOfficeVoice, tellOfficeAgain, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./officeVoice";
 import { VoiceAudience } from "./voiceAudience";
 import { PLANNED_RESTART_HOLD_MS, VoiceHold } from "./voiceHold";
 import type { VoiceTarget } from "./voiceTarget";
@@ -108,4 +108,10 @@ test("a lost office connection keeps voice for the hold; only a longer loss or a
   voiceOutsideOffice(hold, session, true); assert.equal(hold.held, true, "a failed try changes nothing"); assert.deepEqual(calls, []);
   connection.returned(); calls.length = 0; timeUp(); assert.deepEqual(calls, [], "who is back in the office is not sent away when the time is up"); assert.equal(hold.held, false);
   connection.ended(SERVER_RESTART_CLOSE_CODE); voiceOutsideOffice(hold, session, false); assert.equal(hold.held, false); assert.deepEqual(calls, ["suspend realtime", "microphone and camera off", "suspend realtime"]);
+});
+
+test("a restarted office is told about the microphone of a conversation that has gone on, but not while nobody hears it", () => {
+  const told: string[] = []; const report = (room: string) => told.push(room);
+  tellOfficeAgain({ heard: true }, [null, "talk", null], report); assert.deepEqual(told, ["talk"]);
+  tellOfficeAgain({ heard: false }, ["talk"], report); tellOfficeAgain(null, ["talk"], report); tellOfficeAgain({ heard: true }, [null], report); assert.equal(told.length, 1);
 });

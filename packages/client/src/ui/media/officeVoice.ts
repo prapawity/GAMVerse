@@ -125,3 +125,8 @@ export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, sessio
   if (!again) session?.suppressMedia();
   session?.suspend("realtime");
 }
+/** After a restart the office knows nothing about a conversation that has gone on meanwhile: it is told again who is speaking there. */
+export function tellOfficeAgain<R>(session: Pick<VoiceRoomSession, "heard"> | null, rooms: readonly (R | null)[], report: (room: R) => void): void {
+  const room = rooms.find(candidate => candidate !== null);
+  if (session?.heard && room) report(room);
+}

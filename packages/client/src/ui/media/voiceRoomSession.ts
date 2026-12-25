@@ -63,6 +63,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   isProximityTarget(): boolean { return this.target?.kind === "proximity"; }
   /** The person wants to be heard here, whether or not sound gets through at the moment. */
   get microphoneWanted(): boolean { return !this.state.muted; }
+  /** Sound gets through at this moment. */
+  get heard(): boolean { return this.state.connected; }
 
   constructor(private readonly dependencies: VoiceSessionDependencies<R>, private readonly listener: VoiceSessionListener<R>) {
     this.schedule = dependencies.schedule ?? browserTimer;

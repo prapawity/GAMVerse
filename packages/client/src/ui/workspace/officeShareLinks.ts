@@ -41,7 +41,8 @@ export class OfficeShareLinks {
   private state = CLOSED_SNAPSHOT;
   private generation = 0;
   private readonly listeners = new Set<() => void>();
-  constructor(private readonly endpoint: string, private readonly origin: string, private readonly request: OfficeShareRequest = fetch) {}
+  constructor(private readonly endpoint: string, private readonly origin: string, /** Not `fetch` itself: called as this.request(...) the browser refuses it ("Illegal invocation"). */
+    private readonly request: OfficeShareRequest = (url, init) => fetch(url, init)) {}
   get snapshot(): OfficeShareSnapshot { return this.state; }
   readonly read = (): OfficeShareSnapshot => this.state;
   readonly subscribe = (listener: () => void): (() => void) => {

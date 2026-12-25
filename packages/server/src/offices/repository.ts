@@ -658,13 +658,21 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
       lookup,
     );
     const invite = inviteResult.rows[0];
-    if (!invite || (invite.invited_username && invite.invited_username !== username)) throw new Error("Invite is invalid or expired.");
+    if (!invite || (invite.invited_username && invite.invited_username !== username)) {
+      const used = await client.query<{ office_id: string }>("SELECT office_id FROM app_office_invites WHERE token_hash = $1 AND accepted_by_username = $2", [lookup[0], username]);
+      // Whoever came in with this link may open it again; it still lets nobody else in.
+      if (used.rows[0] && await getOfficeRole(username, used.rows[0].office_id, false, client)) { await client.query("COMMIT"); return used.rows[0].office_id; }
+      throw new Error("Invite is invalid or expired.");
+    }
     const officeResult = await client.query<{ owner_username: string; archived_at: Date | null }>(
       "SELECT owner_username, archived_at FROM app_offices WHERE id = $1",
       [invite.office_id],
     );
     const office = officeResult.rows[0];
     if (!office || office.archived_at) throw new Error("Office is not available.");
+    const role = await getOfficeRole(username, invite.office_id, false, client);
+    // A link for one person waits for a new person. People of the office who only try it do not use it up.
+    if (!invite.invited_username && role && !(role === "user" && invite.role === "admin")) { await client.query("COMMIT"); return invite.office_id; }
     if (office.owner_username !== username) {
       const joined = await client.query<{ created: boolean }>(
         `INSERT INTO app_office_memberships(office_id, username, role, added_by)

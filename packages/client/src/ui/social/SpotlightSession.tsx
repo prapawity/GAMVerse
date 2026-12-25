@@ -1,21 +1,22 @@
 import { createOfficeMediaSession } from "../media/officeMediaSession";
 import type { SpotlightRequest } from "@gammyverse/shared";
 import { useEffect, useRef, useState } from "react";
-import type { RemoteAudioTrack, RemoteTrack, Room } from "livekit-client";
+import type { Room } from "livekit-client";
+import { readCameraBackgroundMode } from "../media/cameraBackground";
+import { setCamera, setScreenShare } from "../media/localMediaControls";
 import { createVoiceRoom } from "../media/voiceRoomSdk";
 import { bindRetryTriggers } from "../media/voicePageLifecycle";
-import { VoiceRoomSession } from "../media/voiceRoomSession";
-import { voiceParticipantUsername } from "../media/mediaIdentity";
+import { voiceMediaStoppedLabel, VoiceRoomSession } from "../media/voiceRoomSession";
 import { VoiceTokenError } from "../media/voiceToken";
 import {
   canPublishSpotlight,
   isSpotlightConsentCurrent,
   type SpotlightConsent,
-  mediaTileKey,
   spotlightAudioVolume,
   spotlightSessionKey,
-  shouldRestoreSpotlightCamera,
 } from "./socialState";
+import { NO_SPOTLIGHT_MEDIA, NOTHING_SHARED, sameSpotlightMedia, spotlightMedia, spotlightSharing, spotlightSharingLabel, type SpotlightSharing } from "./spotlightMedia";
+import { SpotlightStage } from "./SpotlightStage";
 
 interface SpotlightProps {
   endpoint: string;
@@ -35,11 +36,7 @@ interface SpotlightProps {
   onCancelRequest(requestId: string): void;
   onLeave(): void;
 }
-interface SpotlightTrack {
-  key: string;
-  track: RemoteTrack;
-  username: string;
-}
+const canShareScreen = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
 const SPOTLIGHT_TOKEN_ERROR_LABEL = "Could not authorize spotlight.";
 export function SpotlightSession({
   endpoint,
@@ -69,31 +66,26 @@ export function SpotlightSession({
     : null;
   const consented = canPublishSpotlight(consentedEpoch, epoch, spotlighted);
   const teardownRef = useRef<Promise<void>>(Promise.resolve());
-  const [camera, setCamera] = useState(false);
-  const cameraIntentRef = useRef(false);
-  cameraIntentRef.current = shouldRestoreSpotlightCamera(
-    consentedEpoch,
-    epoch,
-    spotlighted,
-    camera,
-  );
-  const [tracks, setTracks] = useState<SpotlightTrack[]>([]);
+  const [connected, setConnected] = useState(false);
+  const [sharing, setSharing] = useState<SpotlightSharing>(NOTHING_SHARED);
+  const [media, setMedia] = useState(NO_SPOTLIGHT_MEDIA);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const sessionRef = useRef<VoiceRoomSession<Room> | null>(null);
-  const consentRef = useRef(false);
-  consentRef.current = consented && spotlighted;
   useEffect(() => {
-    if (!spotlighted) {
-      setConsent(null);
-      setCamera(false);
-    }
+    if (!spotlighted) setConsent(null);
   }, [spotlighted]);
   const connectKey = spotlightSessionKey(epoch, usernames, paused);
   useEffect(() => {
-    if (connectKey === null) return;
+    const showMedia = (room: Room | null) => {
+      const next = room ? spotlightMedia(room) : NO_SPOTLIGHT_MEDIA;
+      setMedia(current => sameSpotlightMedia(current, next) ? current : next);
+    };
     const session = createOfficeMediaSession<Room>(
       {
-        initialMuted: true,
+        // Consent is the wish to be heard: the session turns the microphone on once, and says so when that fails.
+        initialMuted: !consented,
+        subscribeToVideo: true,
         previousTeardown: teardownRef.current,
         createRoom: createVoiceRoom,
         fetchToken: async (_target, signal) => {
@@ -102,7 +94,7 @@ export function SpotlightSession({
             credentials: "include",
             signal,
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ officeId, publish: consentRef.current }),
+            body: JSON.stringify({ officeId, publish: consented }),
           });
           if (!response.ok)
             throw new VoiceTokenError(
@@ -115,49 +107,35 @@ export function SpotlightSession({
       {
         stateChanged: (state) => {
           setError(state.error?.message ?? null);
-          if (state.connected && state.muted && consentRef.current)
-            void session.setMuted(false);
+          setConnected(state.connected);
         },
-        roomChanged: (room) => {
-          if (!room) setTracks([]);
-          else if (cameraIntentRef.current)
-            void session.control((activeRoom) =>
-              activeRoom.localParticipant.setCameraEnabled(true),
-            );
-        },
-        trackSubscribed: (room, track, publication, participant) => {
-          const username = voiceParticipantUsername(participant);
-          const key = mediaTileKey(
-            room.name,
-            participant.identity,
-            publication.source,
-          );
-          setTracks((current) => [
-            ...current.filter((item) => item.key !== key),
-            { key, track, username },
-          ]);
-        },
-        trackUnsubscribed: (_room, track) =>
-          setTracks((current) =>
-            current.filter((item) => item.track !== track),
-          ),
+        roomChanged: (room) => { if (!room) { showMedia(null); setSharing(NOTHING_SHARED); } },
+        participantsChanged: showMedia,
+        localTracksChanged: (room) => setSharing(spotlightSharing(room)),
+        mediaStopped: (reason) => setNotice(voiceMediaStoppedLabel(reason)),
+        notice: setNotice,
       },
     );
     sessionRef.current = session;
-    session.setTarget({ kind: "spotlight", id: connectKey, officeId, sessionKey });
+    setNotice(null);
     const releaseRetryTriggers = bindRetryTriggers(session);
     return () => {
       releaseRetryTriggers();
       sessionRef.current = null;
       teardownRef.current = session.dispose();
     };
-  }, [
-    endpoint,
-    officeId,
-    sessionKey,
-    connectKey,
-    consented,
-  ]);
+  }, [endpoint, officeId, sessionKey, consented]);
+  // A new epoch is a new room for the same audience, so the session carries camera and screen over.
+  useEffect(() => {
+    sessionRef.current?.setTarget(connectKey === null ? null : { kind: "spotlight", id: connectKey, officeId, sessionKey });
+  }, [endpoint, officeId, sessionKey, consented, connectKey]);
+  const share = (source: "camera" | "screen_share", action: (room: Room) => Promise<string | null | void>) => {
+    setNotice(null);
+    void sessionRef.current?.control(async room => {
+      const message = await action(room);
+      if (message) setNotice(message);
+    }, source);
+  };
   if (usernames.length === 0 && incomingRequests.length === 0 && outgoingRequests.length === 0 && !commandError) return null;
 
   return (
@@ -175,13 +153,10 @@ export function SpotlightSession({
       )}
       {spotlighted && consented && (
         <div className="spotlight-publisher-controls">
-          <p className="spotlight-sharing-status" role="status">Your microphone is shared with the office.</p>
-          <button type="button" className="spotlight-secondary-action" onClick={() => {
-            const next = !camera;
-            setCamera(next);
-            void sessionRef.current?.control((room) => room.localParticipant.setCameraEnabled(next));
-          }}>{camera ? "Turn camera off" : "Share camera"}</button>
-          <button type="button" className="spotlight-secondary-action" onClick={() => { setConsent(null); setCamera(false); }}>Turn microphone off</button>
+          <p className="spotlight-sharing-status" role="status">{connected ? spotlightSharingLabel(sharing) : "Connecting…"}</p>
+          <button type="button" className="spotlight-secondary-action" disabled={!connected} onClick={() => { setNotice(null); void sessionRef.current?.setMuted(sharing.microphone); }}>{sharing.microphone ? "Turn microphone off" : "Turn microphone on"}</button>
+          <button type="button" className="spotlight-secondary-action" disabled={!connected} onClick={() => share("camera", room => setCamera(room, !sharing.camera, readCameraBackgroundMode()))}>{sharing.camera ? "Turn camera off" : "Share camera"}</button>
+          {canShareScreen && <button type="button" className="spotlight-secondary-action" disabled={!connected} onClick={() => share("screen_share", room => setScreenShare(room, !sharing.screen))}>{sharing.screen ? "Stop sharing screen" : "Share screen"}</button>}
           <button type="button" className="spotlight-stop-action" onClick={onLeave}>Leave spotlight</button>
         </div>
       )}
@@ -197,36 +172,9 @@ export function SpotlightSession({
       </article>)}
       {commandError && <p className="spotlight-error" role="alert">{commandError}</p>}
       {usernames.length > 0 && !spotlighted && <p className="spotlight-listener-note">Spotlight audio is shared with everyone in the office.</p>}
-      {error && <p className="spotlight-error" role="alert">Spotlight connection failed: {error}</p>}
-      {tracks.length > 0 && <div className="spotlight-media-grid" aria-label="Spotlight video">{tracks.map((item) => (
-        <SpotlightMedia
-          key={item.key}
-          item={item}
-          volume={spotlightAudioVolume(doNotDisturb, zoneUsernames.has(item.username))}
-        />
-      ))}</div>}
+      {error && <p className="spotlight-error" role="alert">{error}</p>}
+      {notice && <p className="spotlight-listener-note" role="status">{notice}</p>}
+      <SpotlightStage media={media} volumeFor={username => spotlightAudioVolume(doNotDisturb, zoneUsernames.has(username))} />
     </section>
   );
-}
-function SpotlightMedia({
-  item,
-  volume,
-}: {
-  item: SpotlightTrack;
-  volume: number;
-}) {
-  const elementRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = item.track.attach();
-    elementRef.current?.append(element);
-    return () => {
-      item.track.detach(element);
-      element.remove();
-    };
-  }, [item.track]);
-  useEffect(() => {
-    if (item.track.kind === "audio")
-      (item.track as RemoteAudioTrack).setVolume(volume);
-  }, [item.track, volume]);
-  return <div ref={elementRef} aria-label={item.username} />;
 }

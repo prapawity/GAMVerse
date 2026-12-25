@@ -49,6 +49,7 @@ class FakeRoom implements VoiceRoom {
   emitDisconnected(reason = DisconnectReason.UNKNOWN_REASON) { (this.handlers.get(RoomEvent.Disconnected) as RoomEventCallbacks[RoomEvent.Disconnected])?.(reason); }
   emitLocalTrackUnpublished(publication: any) { (this.handlers.get(RoomEvent.LocalTrackUnpublished) as RoomEventCallbacks[RoomEvent.LocalTrackUnpublished])?.(publication, this.localParticipant); }
   emitLocalTrackPublished(publication: any) { (this.handlers.get(RoomEvent.LocalTrackPublished) as RoomEventCallbacks[RoomEvent.LocalTrackPublished])?.(publication, this.localParticipant); }
+  emitTrackPublished(publication: any) { (this.handlers.get(RoomEvent.TrackPublished) as RoomEventCallbacks[RoomEvent.TrackPublished])?.(publication, {} as never); }
   emitParticipantConnected() { (this.handlers.get(RoomEvent.ParticipantConnected) as RoomEventCallbacks[RoomEvent.ParticipantConnected])?.({} as never); }
   emitTrackMuted(publication: any, participant: any = this.localParticipant) { (this.handlers.get(RoomEvent.TrackMuted) as RoomEventCallbacks[RoomEvent.TrackMuted])?.(publication, participant); }
   emitReconnecting() { (this.handlers.get(RoomEvent.Reconnecting) as RoomEventCallbacks[RoomEvent.Reconnecting])?.(); }
@@ -108,6 +109,33 @@ test("regression: joining a room subscribes to audio published before this clien
   f.rooms[0]!.emitParticipantConnected();
   assert.equal(late.publication.subscribed, 1);
   assert.equal(early.publication.subscribed, 1);
+});
+
+test("a session that shows video subscribes to pictures published before and after it joined; the office view does not", async () => {
+  for (const subscribeToVideo of [true, false]) {
+    const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, subscribeToVideo }, listener));
+    f.session.setTarget({ ...target, kind: "spotlight" }); await flush();
+    const early = remoteAudio(); f.rooms[0]!.remoteParticipants.set("early", { audioTrackPublications: new Map(), videoTrackPublications: early.participant.audioTrackPublications });
+    f.rooms[0]!.ready(); await flush();
+    const late = { ...remoteAudio().publication, kind: "video" }; f.rooms[0]!.emitTrackPublished(late);
+    assert.deepEqual([early.publication.isDesired, late.isDesired], [subscribeToVideo, subscribeToVideo]);
+  }
+});
+test("a spotlight speaker keeps camera and screen when the spotlight moves to a new room", async () => {
+  const f = fixture(); const spotlight: VoiceTarget = { ...target, kind: "spotlight", id: "epoch-1" };
+  f.session.setTarget(spotlight); await flush(); f.rooms[0]!.ready(); await flush();
+  const track = { kind: "video", mediaStreamTrack: { readyState: "live" }, stop() { throw new Error("the screen share was stopped"); } };
+  f.rooms[0]!.localParticipant.videoTrackPublications.set("screen", { track, source: "screen_share", isMuted: false });
+  f.session.setTarget({ ...spotlight, id: "epoch-2" }); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.deepEqual(f.rooms[1]!.publishedTracks, [track]);
+});
+test("a session that starts with the microphone wanted asks for it once and stays connected when that fails", async () => {
+  const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, initialMuted: false }, listener));
+  f.session.setTarget({ ...target, kind: "spotlight" }); await flush();
+  let attempts = 0;
+  f.rooms[0]!.localParticipant.setMicrophoneEnabled = async (enabled: boolean) => { if (enabled) { attempts++; throw new DOMException("no", "NotAllowedError"); } };
+  f.rooms[0]!.ready(); await flush();
+  assert.equal(attempts, 1); assert.equal(f.states.at(-1)?.connected, true); assert.equal(f.states.at(-1)?.muted, true); assert.ok(f.states.at(-1)?.error?.message);
 });
 
 test("proximity group rotation republishes active local media without stopping captured tracks", async () => {

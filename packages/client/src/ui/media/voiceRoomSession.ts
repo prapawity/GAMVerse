@@ -78,6 +78,8 @@ export interface VoiceRoomAdapter<R extends VoiceRoom> {
 }
 export interface VoiceSessionDependencies<R extends VoiceRoom> {
   initialMuted?: boolean;
+  /** Pictures too, not only sound. The office view chooses its pictures itself. */
+  subscribeToVideo?: boolean;
   previousTeardown?: Promise<void>;
   createRoom(): Promise<VoiceRoomAdapter<R>>;
   fetchToken(target: VoiceTarget, signal: AbortSignal): Promise<{ url: string; token: string } | null>;
@@ -89,14 +91,14 @@ type RetainedTrack = { track: LocalTrack; options?: TrackPublishOptions };
 
 /**
  * Whether switching `previous` to `next` keeps the same place for local media.
- * A proximity group is one audience per session; a meeting or private zone is one audience per zone,
+ * A proximity group is one audience per session, and so is the spotlight; a meeting or private zone is one audience per zone,
  * even when a conversation generation or room incarnation churns because someone else left.
  */
 function keepsAudience(previous: VoiceTarget | null, next: VoiceTarget | null): boolean {
   if (!previous || !next) return false;
   if (voiceTargetKey(previous) === voiceTargetKey(next)) return true;
   if (previous.officeId !== next.officeId || previous.sessionKey !== next.sessionKey || previous.kind !== next.kind) return false;
-  return previous.kind === "proximity" || ((previous.kind === "meeting" || previous.kind === "private") && previous.id === next.id);
+  return previous.kind === "proximity" || previous.kind === "spotlight" || ((previous.kind === "meeting" || previous.kind === "private") && previous.id === next.id);
 }
 
 function scheduleRetry(callback: () => void, delayMs: number): () => void {
@@ -335,7 +337,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       this.listener.roomChanged?.(room, target);
       await room.connect(token.url, token.token, { autoSubscribe: false });
       if (!this.current(generation, room)) return;
-      this.subscribeRemoteAudio(room);
+      this.subscribeRemoteTracks(room);
       let mediaError: Error | null = null;
       if (this.retainedTracks.length) await this.restoreRetainedTracks(room, generation);
       else mediaError = await this.resetMedia(room, generation);
@@ -356,9 +358,9 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     }
   }
   /** With `autoSubscribe: false`, tracks published before this client joined raise no TrackPublished, so subscribe to them explicitly. */
-  private subscribeRemoteAudio(room: R): void {
+  private subscribeRemoteTracks(room: R): void {
     for (const participant of room.remoteParticipants?.values() ?? [])
-      for (const publication of participant.audioTrackPublications.values())
+      for (const publication of [...participant.audioTrackPublications.values(), ...(this.dependencies.subscribeToVideo ? participant.videoTrackPublications.values() : [])])
         if (!publication.isDesired) publication.setSubscribed(true);
   }
   private async restoreRetainedTracks(room: R, generation: number): Promise<void> {
@@ -450,7 +452,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     bind(events.Reconnected, () => {
       if (!this.current(generation, room)) return;
       this.publish({ connected: true, busy: false, reconnecting: false });
-      this.subscribeRemoteAudio(room);
+      this.subscribeRemoteTracks(room);
       this.listener.participantsChanged?.(room);
       void this.drainControls();
     });
@@ -493,13 +495,13 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     });
     bind(events.TrackPublished, (publication) => {
       if (!this.current(generation, room)) return;
-      if (publication.kind === "audio") publication.setSubscribed(true);
+      if (publication.kind === "audio" || this.dependencies.subscribeToVideo) publication.setSubscribed(true);
       this.listener.participantsChanged?.(room);
     });
     for (const event of [events.ParticipantConnected, events.ParticipantDisconnected, events.TrackUnpublished]) {
       bind(event, () => {
         if (!this.current(generation, room)) return;
-        this.subscribeRemoteAudio(room);
+        this.subscribeRemoteTracks(room);
         this.listener.participantsChanged?.(room);
       });
     }

@@ -75,22 +75,6 @@ test("DM selection uses account normalization", () => {
   assert.equal(policy.dmThreadForUsername("bad username"), null);
 });
 
-test("camera publishing intent survives an unrelated epoch but stops with spotlight removal", () => {
-  assert.equal(policy.shouldRestoreSpotlightCamera("a", "b", true, true), true);
-  assert.equal(
-    policy.shouldRestoreSpotlightCamera("a", "b", false, true),
-    false,
-  );
-  assert.equal(
-    policy.shouldRestoreSpotlightCamera(null, "b", true, true),
-    false,
-  );
-  assert.equal(
-    policy.shouldRestoreSpotlightCamera("a", "b", true, false),
-    false,
-  );
-});
-
 test("realtime replacement keeps last spotlight snapshot only within the same office", () => {
   const snapshot = { epoch: "epoch", usernames: ["alice"] };
   assert.deepEqual(

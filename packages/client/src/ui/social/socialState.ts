@@ -61,17 +61,6 @@ export function dmThreadForUsername(value: string): string | null {
   return username ? `dm:${username}` : null;
 }
 
-export function shouldRestoreSpotlightCamera(
-  consentedEpoch: string | null,
-  currentEpoch: string,
-  spotlighted: boolean,
-  camera: boolean,
-): boolean {
-  return (
-    camera && canPublishSpotlight(consentedEpoch, currentEpoch, spotlighted)
-  );
-}
-
 export interface SpotlightConsent {
   epoch: string;
   officeId: string;

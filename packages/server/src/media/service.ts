@@ -61,6 +61,8 @@ export function privateVoiceRoomName(officeId: string, zoneId: string) {
   return `office-${officeId}-private-${zoneId}`;
 }
 
+/** What a speaker may share, in a conversation as in the spotlight. */
+const PUBLISH_SOURCES = [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO];
 const MEETING_TOKEN_TTL_SECONDS = 300;
 const SPATIAL_TOKEN_TTL_SECONDS = 60;
 async function createSpatialMediaToken(username: string, identity: string, roomName: string, ttlSeconds: number, mode: ConversationTokenMode) {
@@ -68,7 +70,7 @@ async function createSpatialMediaToken(username: string, identity: string, roomN
   const token = new AccessToken(apiKey, apiSecret, { identity, name: username, ttl: ttlSeconds });
   const publish = mode === "join";
   token.addGrant({ roomJoin: true, room: roomName, canPublish: publish,
-    canPublishSources: publish ? [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE] : [],
+    canPublishSources: publish ? PUBLISH_SOURCES : [],
     canSubscribe: true, canPublishData: false });
   mediaAudience.watch(roomName);
   return { url, roomName, token: await token.toJwt() };
@@ -146,7 +148,7 @@ const TOKEN_TIMESTAMP_DIVISOR_MS = 1000;
 export async function createSpotlightToken(username: string, identity: string, roomName: string, publish: boolean) {
   const { url, apiKey, apiSecret } = liveKitConfig();
   const token = new AccessToken(apiKey, apiSecret, { identity, name: username, ttl: SPOTLIGHT_TOKEN_TTL_SECONDS });
-  token.addGrant({roomJoin:true, room:roomName, canPublish:publish, canPublishSources:publish ? [TrackSource.MICROPHONE,TrackSource.CAMERA] : [], canSubscribe:true, canPublishData:false});
+  token.addGrant({roomJoin:true, room:roomName, canPublish:publish, canPublishSources:publish ? PUBLISH_SOURCES : [], canSubscribe:true, canPublishData:false});
   mediaAudience.watch(roomName);
   return {url,roomName,token:await token.toJwt()};
 }

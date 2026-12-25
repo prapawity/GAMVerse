@@ -85,6 +85,7 @@ export const STEPS = {
   "line.lostShort": { th: "เน็ตหลุด", en: "No connection" },
   "share.blockedHelp": { th: "เบราว์เซอร์นี้ยังไม่ให้แชร์จอ", en: "The browser does not allow sharing" },
   "talk.leaveShort": { th: "ออก", en: "Leave" },
+  "furnish.saveShort": { th: "บันทึก", en: "Save" },
   "talk.leaveNarrow": { th: "ออกจากวง", en: "Leave" },
   "share.stopShort": { th: "หยุดแชร์", en: "Stop" },
   "line.weakShort": { th: "เน็ตของคุณช้า", en: "Weak line" },

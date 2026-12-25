@@ -11,7 +11,7 @@ const KINDS_SHOWN = 4;
 export function FurnishPanel({ furnish }: { furnish: Furnish }) {
   const say = useWords(), wishes = useWishes(), main = useMainPlace(), { phone, tight, low } = useRoom(), [leaving, setLeaving] = useState(false), [first, setFirst] = useState(0);
   const { kinds } = furnish, shown = kinds.slice(first, first + (kinds.length > KINDS_SHOWN ? KINDS_SHOWN - 1 : KINDS_SHOWN)), stop = () => { if (furnish.changed && !leaving) setLeaving(true); else wishes.furnish("stop"); };
-  const save = <Button wide={!low || phone} kind={main === "panel" ? "main" : "quiet"} icon="tick" word={say("furnish.save")} busy={furnish.saving} onPress={() => wishes.furnish("save")} />, inHead = low && !phone;
+  const inHead = low && !phone, save = <Button wide={!low || phone} kind={main === "panel" ? "main" : "quiet"} icon="tick" word={say(inHead ? "furnish.saveShort" : "furnish.save")} busy={furnish.saving} onPress={() => wishes.furnish("save")} />;
   return <Panel width="narrow" staysOpen beside={inHead && !leaving ? save : undefined} title={say("furnish.title")} sub={low || phone ? undefined : furnish.room} onClose={stop} foot={leaving || inHead ? undefined : save}>
     {leaving ? <Question question={say("furnish.leaveQuestion")} text={say("furnish.notSaved")} stay={say("furnish.keepGoing")} go={say("furnish.doNotKeep")} danger onStay={() => setLeaving(false)} onGo={() => wishes.furnish("stop")} /> : <>
       <SearchField label={say("furnish.find")} hint={say(tight ? "furnish.find" : "furnish.findHint")} value={furnish.find} onChange={wishes.findThing} />

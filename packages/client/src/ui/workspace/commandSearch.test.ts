@@ -68,3 +68,8 @@ test("semantic settings dialogs block command search while the palette itself an
   assert.equal(blocksCommandPalette({ ...settings, isCommandPalette: true }), false);
   assert.equal(blocksCommandPalette({ ...settings, role: null, ariaModal: null, nativeOpen: true }), true);
 });
+
+test("shared rooms stand before the many desks in the list of places", () => {
+  const catalog = buildCommandCatalog({ people: [], rooms: [{ id: "desk-1", name: "Office 1", kind: "private" }, { id: "library", name: "Library", kind: "place" }, { id: "desk-2", name: "Office 2", kind: "private" }, { id: "hall", name: "Hall", kind: "meeting" }] });
+  assert.deepEqual(catalog.filter(({ intent }) => intent === "go-to-room").map(({ targetId }) => targetId), ["library", "hall", "desk-1", "desk-2"]);
+});

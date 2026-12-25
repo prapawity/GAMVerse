@@ -15,7 +15,7 @@ import { createSceneRenderer, releaseSceneRenderer } from "./sceneRenderer";
 import { renderQualitySettings, SHADOW_REFRESH_INTERVAL_MS } from "./renderQuality";
 import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
-import { defaultWallFinish, groundHeight, isComputerSeat, isRoomPropBed, snapPropCenterToGrid, zoneAtWithExitMargin } from "@gammyverse/shared";
+import { defaultWallFinish, groundHeight, isComputerSeat, isRoomPropBed, snapPropCenterToGrid, teamHouses, zoneAtWithExitMargin } from "@gammyverse/shared";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
 import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
@@ -50,7 +50,7 @@ import { cacheLocalMatrix, cacheStaticModelLocalMatrices } from "./staticModelTr
 import { abbreviateRoomName } from "./roomLabel";
 import { Pets3d } from "./pets/pets3d";
 import { shouldShowNameTag } from "./nameTagVisibility";
-import { createTeamZoneLabels } from "./teamZoneLabels";
+import { createTeamZoneLabels, zoneSign } from "./teamZoneLabels";
 import { makeSign } from "./signTexture";
 import { NameTags3d, type TaggedPerson } from "./people/nameTags3d";
 import { applyAvatarDance, restoreAvatarDance } from "./avatarDanceVisual";
@@ -1297,8 +1297,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const mapPropSelectionHighlights = new Map<string, THREE.Group>();
     const mapZoneSelectionHighlights = new Map<string, THREE.Group>();
     const campusRoomNameLabels: THREE.Sprite[] = [];
-    const zoneNameLabels = new Map<string, { label: THREE.Sprite; owned: boolean; x: number; z: number }>();
-    const teamZoneLabels = createTeamZoneLabels(roomLayout, mapWorld.width / 2, mapWorld.depth / 2);
+    const zoneNameLabels = new Map<string, { label: THREE.Sprite; silent: boolean; x: number; z: number }>();
+    const teamZoneLabels = createTeamZoneLabels(roomLayout, mapWorld.width / 2, mapWorld.depth / 2, groundUnder), teamHouseList = roomLayout ? teamHouses(roomLayout) : [];
     for (const label of teamZoneLabels) campusMapProps.add(label);
     campusMapProps.name = "Office map props and private zones";
     campusRoot.add(campusMapProps);
@@ -1571,14 +1571,11 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         zoneSelection.add(zoneSelectionFill, zoneSelectionOutline);
         campusMapProps.add(zoneSelection);
         mapZoneSelectionHighlights.set(zone.id, zoneSelection);
-        const zoneLabelText = zone.kind === "private"
-          ? zone.ownerUsername ? `${zone.ownerUsername}'s desk` : "Available desk"
-          : mapGround ? zone.name : abbreviateRoomName(zone.name);
-        const zoneLabel = makeSign(zoneLabelText, ROOM_SIGN_HEIGHT_M, zone.color);
+        const sign = zoneSign(zone, teamHouseList, mapGround ? undefined : abbreviateRoomName), zoneLabel = makeSign(sign.text, sign.heightM, zone.color);
         zoneLabel.position.set(zone.x + mapWorld.width / 2, zoneGroundM + 0.8, zone.z + mapWorld.depth / 2);
         zoneNameLabels.set(zone.id, {
           label: zoneLabel,
-          owned: zone.kind === "private" && Boolean(zone.ownerUsername?.trim()),
+          silent: sign.silent,
           x: zoneLabel.position.x,
           z: zoneLabel.position.z,
         });
@@ -1602,10 +1599,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             buildCallbacksRef.current.onClaimDeskZone?.(zone.id);
           });
           deskClaimLayer.appendChild(button);
-          deskClaimButtons.push({ zoneId: zone.id, zoneName: zoneLabelText, zoneWidth: zone.width, zoneDepth: zone.depth, zoneLabel, anchor: zoneLabel.position, button });
+          deskClaimButtons.push({ zoneId: zone.id, zoneName: zone.name, zoneWidth: zone.width, zoneDepth: zone.depth, zoneLabel, anchor: zoneLabel.position, button });
         }
       }
-      if (roomLayout.zones.length) campusMapProps.add(createZoneOutlineBatch(roomLayout.zones, groundUnder).translateX(mapOffset.x).translateZ(mapOffset.z));
+      if (roomLayout.zones.length && (mapEditMode || !teamHouseList.length)) campusMapProps.add(createZoneOutlineBatch(roomLayout.zones, groundUnder).translateX(mapOffset.x).translateZ(mapOffset.z));
       // Walls, door leaves and their frames are one batch of painted boxes, the same pictures as in 2D (surfaces/).
       mapWalls = new MapWalls3d(roomLayout, mapOffset);
       campusMapProps.add(mapWalls.root);
@@ -3088,7 +3085,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         label.visible = lobbyRoomNamesVisible;
       }
       for (const [zoneId, entry] of zoneNameLabels) {
-        entry.label.visible = lobbyRoomNamesVisible && !entry.owned && isWithinRoomLabelRadius(entry.x, entry.z);
+        entry.label.visible = lobbyRoomNamesVisible && !entry.silent && isWithinRoomLabelRadius(entry.x, entry.z);
       }
       for (const entry of roomPortalMeshes.values()) {
         entry.label.visible = lobbyRoomNamesVisible && isWithinRoomLabelRadius(entry.root.position.x, entry.root.position.z);

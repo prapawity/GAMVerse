@@ -35,9 +35,11 @@ function personCommands(person: CommandCatalogPerson, disabledReason?: string): 
 }
 
 export function buildCommandCatalog({ people, rooms, disabledReason }: CommandCatalog): WorkspaceCommand[] {
+  // Shared rooms first: an office has many desks, and one mostly walks to those by the name of a person.
+  const places = [...rooms].sort((a, b) => Number(a.kind === "private") - Number(b.kind === "private"));
   return [
     ...people.flatMap((person) => personCommands(person, disabledReason)),
-    ...rooms.map((room): WorkspaceCommand => ({
+    ...places.map((room): WorkspaceCommand => ({
       id: `go-to-room:${room.id}`, kind: "room", intent: "go-to-room", targetId: room.id,
       label: `${GO_TO_LABEL} ${room.name}`, detail: room.kind, disabledReason,
     })),

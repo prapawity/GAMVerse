@@ -31,6 +31,7 @@ function office() {
   audience.know({ kind: "meeting", mediaTarget: { id: "room" }, members: [{ sessionId: "me", mediaIdentity: "me-media" }, { sessionId: "anna", mediaIdentity: "anna-media" }] });
   const parts: OfficeVoiceParts = {
     audience, viewer: { roomChanged: note("viewer.room"), participantsChanged: note("viewer.participants"), speakersChanged: note("viewer.speakers") },
+    share: { roomChanged: () => {}, lineChanged: works => { calls.push(`share line ${works}`); }, tracksChanged: () => {} },
     output: { attach: note("sound on"), detach: note("sound off"), detachAll: matches => { calls.push(`all sound off, spotlight ${matches!({ username: "x", kind: "spotlight", source: "microphone" })}`); } },
     showState: note("state"), showRoom: note("room"), showSpeakers: note("speakers"), showOwnTracks: note("own"), reportActivity: note("activity"), prepareMicrophone: note("microphone"), notice: note("notice"),
   };

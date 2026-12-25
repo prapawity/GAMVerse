@@ -7,10 +7,11 @@ import type { RemoteAudioOutput } from "./remoteAudioOutput";
 import { remoteSoundSource } from "./remoteAudioVolume";
 import type { VoiceAudience } from "./voiceAudience";
 import { PLANNED_RESTART_HOLD_MS, type VoiceHold } from "./voiceHold";
+import type { ScreenShare } from "./share/screenShare";
 import { bindPageSuspension, bindRetryTriggers, type PageLike } from "./voicePageLifecycle";
 import type { VoiceRoomSession } from "./voiceRoomSession";
 import type { VoiceSessionDependencies, VoiceSessionListener, VoiceSessionState } from "./voiceRoomTypes";
-import { voiceMediaStoppedLabel } from "./voiceSessionNotices";
+import { cameraStoppedLabel } from "./voiceSessionNotices";
 import type { VoiceTarget } from "./voiceTarget";
 
 const AUDIO_KIND = "audio";
@@ -23,6 +24,8 @@ export interface OfficeVoiceParts {
   audience: Pick<VoiceAudience, "enter" | "refresh">;
   viewer: { roomChanged(room: Room | null): void; participantsChanged(room: Room): void; speakersChanged(room: Room): void };
   output: Pick<RemoteAudioOutput, "attach" | "detach" | "detachAll">;
+  /** My shared screen goes from room to room by its own rules. */
+  share: Pick<ScreenShare, "roomChanged" | "lineChanged" | "tracksChanged">;
   showState(state: VoiceSessionState): void;
   showRoom(room: Room | null, kind: VoiceTarget["kind"] | null): void;
   showSpeakers(room: Room): void;
@@ -34,13 +37,14 @@ export interface OfficeVoiceParts {
 
 /** Hands on what happens in the voice room to every part of the office that depends on it. */
 export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListener<Room> {
-  const { audience, viewer, output } = parts;
+  const { audience, viewer, output, share } = parts;
   let stopReporting = () => {};
   let current: Room | null = null;
   let heard = false;
   return {
     stateChanged: state => {
       parts.showState(state);
+      share.lineChanged(state.connected);
       if (state.connected === heard) return;
       heard = state.connected;
       // The others must not see a microphone as on while its sound does not reach them.
@@ -49,6 +53,7 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
     roomChanged: (room, target) => {
       viewer.roomChanged(room);
       audience.enter(room, target);
+      share.roomChanged(room, target);
       stopReporting();
       stopReporting = () => {};
       output.detachAll(sound => sound.kind !== "spotlight");
@@ -66,6 +71,7 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
     localTracksChanged: (room, publication?: LocalTrackPublication) => {
       parts.showOwnTracks(room);
       audience.refresh();
+      share.tracksChanged(room, publication);
       if (heard) parts.reportActivity(room);
       if (String(publication?.source) === MICROPHONE_SOURCE && publication?.audioTrack) parts.prepareMicrophone(room, publication.audioTrack);
     },
@@ -73,7 +79,7 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
       if (track.kind === AUDIO_KIND) output.attach(track as RemoteAudioTrack, { username: voiceParticipantUsername(participant), kind: target.kind, source: remoteSoundSource(publication.source) });
     },
     trackUnsubscribed: (_room, track) => { if (track.kind === AUDIO_KIND) output.detach(track as RemoteAudioTrack); },
-    mediaStopped: reason => parts.notice(voiceMediaStoppedLabel(reason)),
+    mediaStopped: reason => parts.notice(cameraStoppedLabel(reason)),
     notice: message => parts.notice(message),
   };
 }
@@ -87,7 +93,7 @@ export function openOfficeVoice({ parts, dependencies, askForPlace, currentTarge
   currentTarget(): VoiceTarget | null;
   page?: PageLike;
 }): { session: VoiceRoomSession<Room>; close(): Promise<void> } {
-  const session = createOfficeMediaSession(dependencies, officeVoiceListener(parts));
+  const session = createOfficeMediaSession({ ...dependencies, screenElsewhere: true }, officeVoiceListener(parts));
   const releases = [
     bindRetryTriggers(session, page),
     bindPageSuspension(() => session.suspend("browser"), () => { askForPlace(); session.resume(currentTarget(), "browser"); }, page),

@@ -805,3 +805,23 @@ test("a room that ends while joining, without any reason, is tried again too", a
   const f = fixture(); f.session.setTarget(target); await flush(); f.rooms[0]!.emitDisconnected(DisconnectReason.SIGNAL_CLOSE); await flush();
   const index = f.timers.findIndex(timer => timer.delay === VOICE_FAILURE_REASON_LIMIT_MS && f.states.at(-1)?.problem === null); assert.ok(index >= 0, "the reason of the library is awaited first"); f.timers.splice(index, 1)[0]!.callback(); await flush(); assert.equal(f.states.at(-1)?.reconnecting, true);
 });
+
+test("a shared screen that somebody else owns is never kept, stopped or announced; camera and microphone are", async () => {
+  const reasons: (string | undefined)[] = []; const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, screenElsewhere: true }, { ...listener, mediaStopped: reason => reasons.push(reason) })); await join(f);
+  const stopped: string[] = []; const add = (source: string, kind: "audio" | "video") => { const publication = { source, isMuted: false, track: { kind, mediaStreamTrack: { readyState: "live" }, stop: () => stopped.push(source) } }; f.rooms[0]!.localParticipant[`${kind}TrackPublications`].set(source, publication); f.rooms[0]!.emitLocalTrackPublished(publication); };
+  add("screen_share", "video"); add("screen_share_audio", "audio"); f.rooms[0]!.localParticipant.isScreenShareEnabled = true;
+  f.session.leave(); await flush(); assert.deepEqual([stopped, reasons, f.rooms[0]!.disconnectStopTracks], [[], [], [false]]);
+  f.session.setTarget(target); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.deepEqual(f.rooms[1]!.publishedTracks, [], "it is not published twice");
+});
+test("leaving for good still stops the camera and the microphone when the screen is owned elsewhere", async () => {
+  const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, screenElsewhere: true }, listener)); await join(f); const stopped: string[] = [];
+  for (const [source, kind] of [["camera", "video"], ["microphone", "audio"], ["screen_share", "video"]] as const) f.rooms[0]!.localParticipant[`${kind}TrackPublications`].set(source, { source, isMuted: false, track: { kind, mediaStreamTrack: { readyState: "live" }, stop: () => stopped.push(source) } });
+  f.session.leave(); await flush(); assert.deepEqual(stopped.sort(), ["camera", "microphone"]);
+});
+test("a share that ended with the browser's own Stop is not announced again when the person walks away later", async () => {
+  const reasons: (string | undefined)[] = []; const f = fixture((dependencies, listener) => new VoiceRoomSession(dependencies, { ...listener, mediaStopped: reason => reasons.push(reason) })); await join(f);
+  const publication = { track: liveVideoTrack(() => {}), source: "screen_share", isMuted: false }; f.rooms[0]!.emitLocalTrackPublished(publication);
+  (publication.track.mediaStreamTrack as { readyState: string }).readyState = "ended"; f.rooms[0]!.emitLocalTrackUnpublished(publication); f.session.setTarget({ ...target, id: "B" }); await flush();
+  assert.deepEqual(reasons, []);
+});

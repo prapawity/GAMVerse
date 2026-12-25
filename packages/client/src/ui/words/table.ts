@@ -10,10 +10,11 @@ import { OFFICE } from "./table/office";
 import { PEOPLE } from "./table/people";
 import { ROOMS } from "./table/rooms";
 import { SETTINGS } from "./table/settings";
+import { SHARE_LINE } from "./table/shareLine";
 import { STATES } from "./table/states";
 import { STEPS } from "./table/steps";
 import { TALK } from "./table/talk";
 import { VOICE_LINE } from "./table/voiceLine";
 
-export const WORD_PARTS = [FRAME, STATES, TALK, PEOPLE, CHAT, ROOMS, SETTINGS, FURNISH, OFFICE, ENTRY, STEPS, VOICE_LINE] as const;
-export const WORDS = { ...FRAME, ...STATES, ...TALK, ...PEOPLE, ...CHAT, ...ROOMS, ...SETTINGS, ...FURNISH, ...OFFICE, ...ENTRY, ...STEPS, ...VOICE_LINE };
+export const WORD_PARTS = [FRAME, STATES, TALK, PEOPLE, CHAT, ROOMS, SETTINGS, FURNISH, OFFICE, ENTRY, STEPS, VOICE_LINE, SHARE_LINE] as const;
+export const WORDS = { ...FRAME, ...STATES, ...TALK, ...PEOPLE, ...CHAT, ...ROOMS, ...SETTINGS, ...FURNISH, ...OFFICE, ...ENTRY, ...STEPS, ...VOICE_LINE, ...SHARE_LINE };

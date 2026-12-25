@@ -15,7 +15,7 @@ const VOICE_CAMERA_SOURCE = "camera";
 const VOICE_SCREEN_SHARE_SOURCE = "screen_share";
 const VOICE_SCREEN_SHARE_AUDIO_SOURCE = "screen_share_audio";
 const VOICE_MICROPHONE_SOURCE = "microphone";
-const RETAINABLE_TRACK_SOURCES = [VOICE_CAMERA_SOURCE, VOICE_SCREEN_SHARE_SOURCE, VOICE_SCREEN_SHARE_AUDIO_SOURCE, VOICE_MICROPHONE_SOURCE];
+const SCREEN_SOURCES = [VOICE_SCREEN_SHARE_SOURCE, VOICE_SCREEN_SHARE_AUDIO_SOURCE];
 export const VOICE_AUDIO_CAPTURE_OPTIONS = { autoGainControl: true, echoCancellation: true, noiseSuppression: true, voiceIsolation: true };
 
 type QueuedControl<R> = { generation: number; run: (room: R) => Promise<unknown>; finish: () => void; source?: MediaControlSource };
@@ -29,6 +29,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   private line: VoiceRoomLine | null = null;
   private readonly tries = new VoiceTries();
   private readonly schedule: Schedule;
+  /** What this session keeps on the way to the next room, and stops when it is left for good. */
+  private readonly ownSources: readonly string[];
   private generation = 0;
   private disposed = false;
   private suspended = false;
@@ -66,6 +68,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
 
   constructor(private readonly dependencies: VoiceSessionDependencies<R>, private readonly listener: VoiceSessionListener<R>) {
     this.schedule = dependencies.schedule ?? browserTimer;
+    this.ownSources = [VOICE_CAMERA_SOURCE, VOICE_MICROPHONE_SOURCE, ...(dependencies.screenElsewhere ? [] : SCREEN_SOURCES)];
     this.state.muted = dependencies.initialMuted ?? true;
     this.teardown = dependencies.previousTeardown ?? Promise.resolve();
   }
@@ -218,7 +221,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       this.localVideoActive = this.retainedTracks.some(({ track }) => track.kind === "video");
     } else {
       if (room) {
-        if (this.localVideoActive || room.localParticipant.isCameraEnabled || room.localParticipant.isScreenShareEnabled) {
+        if (this.localVideoActive || this.sendsVideo(room)) {
           this.listener.mediaStopped?.(reason);
           retainedNoticeSent = true;
         }
@@ -235,12 +238,18 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   private retainable(publication: LocalTrackPublication): RetainedTrack | null {
     const { track, options } = publication;
     const source = String(publication.source);
-    if (!track || publication.isMuted || !RETAINABLE_TRACK_SOURCES.includes(source) || (source === VOICE_MICROPHONE_SOURCE && this.state.muted)) return null;
+    if (!track || publication.isMuted || !this.ownSources.includes(source) || (source === VOICE_MICROPHONE_SOURCE && this.state.muted)) return null;
     return { track, source, ...(options ? { options } : {}) };
   }
   private disconnect(room: R): void {
     // Start immediately to cancel pending connect, but join waits for teardown.
-    this.settleTeardown(room.disconnect());
+    if (!this.dependencies.screenElsewhere) { this.settleTeardown(room.disconnect()); return; }
+    for (const publications of [room.localParticipant.audioTrackPublications, room.localParticipant.videoTrackPublications])
+      for (const { source, track } of publications?.values() ?? []) if (this.ownSources.includes(String(source))) track?.stop();
+    this.settleTeardown(room.disconnect(false));
+  }
+  private sendsVideo(room: R): boolean {
+    return Boolean(room.localParticipant.isCameraEnabled || (!this.dependencies.screenElsewhere && room.localParticipant.isScreenShareEnabled));
   }
   private settleTeardown(disconnect: Promise<void>): void {
     const generation = this.generation;
@@ -463,13 +472,15 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       const track = publication.track;
       track?.on?.("ended" as TrackEvent.Ended, () => this.endedTracks.add(track));
       track?.on?.("restarted" as TrackEvent.Restarted, () => this.endedTracks.delete(track));
-      if (String(publication.source) === VOICE_CAMERA_SOURCE || String(publication.source) === VOICE_SCREEN_SHARE_SOURCE) this.localVideoActive = true;
+      if (track?.kind === "video" && this.ownSources.includes(String(publication.source))) this.localVideoActive = true;
       this.listener.localTracksChanged?.(room, publication);
     });
     bind(events.LocalTrackUnpublished, publication => {
       if (!this.current(generation, room)) return;
       const item = this.retainable(publication);
       if (item?.track.mediaStreamTrack.readyState === "live") this.retainedTracks = [...this.retainedTracks.filter(({ track }) => track !== item.track), item];
+      // Ended by the person or by the browser's own button: that is no news when the room is left later.
+      this.localVideoActive = this.sendsVideo(room);
       this.listener.localTracksChanged?.(room);
     });
     bind(events.TrackSubscribed, (track, publication, participant) => {
@@ -571,7 +582,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       await control.run(room);
       if (!this.current(control.generation, room)) return;
       this.publish({ error: null });
-      this.localVideoActive = Boolean(room.localParticipant.isCameraEnabled || room.localParticipant.isScreenShareEnabled);
+      this.localVideoActive = this.sendsVideo(room);
       this.listener.localTracksChanged?.(room);
     } catch (cause) {
       this.log("media control failed", { source: control.source, stale: !this.current(control.generation, room), cause: cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause) });

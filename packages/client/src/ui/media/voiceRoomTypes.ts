@@ -51,6 +51,8 @@ export interface VoiceSessionDependencies<R extends VoiceRoom> {
   initialMuted?: boolean;
   /** Pictures too, not only sound. The office view chooses its pictures itself. */
   subscribeToVideo?: boolean;
+  /** Somebody else owns the shared screen (`share/screenShare.ts`): the session never keeps, stops or announces it. */
+  screenElsewhere?: boolean;
   previousTeardown?: Promise<void>;
   createRoom(): Promise<VoiceRoomAdapter<R>>;
   fetchToken(target: VoiceTarget, signal: AbortSignal): Promise<{ url: string; token: string } | null>;

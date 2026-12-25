@@ -3,10 +3,12 @@ import { useOfficeCreationAvailability } from "./workspace/useOfficeCreationAvai
 import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft";
 import { CharacterPicker } from "./characters/CharacterPicker";
 import { WalkToDeskButton } from "./workspace/WalkToDeskButton";
-import { setCamera, setScreenShare } from "./media/localMediaControls";
+import { setCamera } from "./media/localMediaControls";
 import { microphoneButton } from "./media/microphoneButton";
 import { openOfficeVoice, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./media/officeVoice";
 import { VoiceNotices } from "./media/VoiceNotices";
+import { ShareBar, ShareButton } from "./media/share/ShareBar";
+import { useScreenShare } from "./media/share/useScreenShare";
 import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 import { rotatedPropElevation } from "./propRotation";
 import { seatFacingRotation, seatUnreachable, duplicatePosition, PROP_PLACEMENT_ISSUE_LABEL, propPlacementIssue } from "@gammyverse/shared";
@@ -562,7 +564,6 @@ export function OfficeApp() {
   const [privateVoiceConnected, setPrivateVoiceConnected] = useState(false);
   const remoteMediaViewer = useRemoteMediaViewer();
   const [cameraEnabled, setCameraEnabled] = useState(false);
-  const [screenShareEnabled, setScreenShareEnabled] = useState(false);
   const [localPreviewTiles, setLocalPreviewTiles] = useState<readonly LocalPreviewTile[]>([]);
   const [participantAudioLevels, setParticipantAudioLevels] = useState<Map<string, number>>(readVoiceParticipantAudioLevels);
   const [conversationsOpen, setConversationsOpen] = useState(false);
@@ -694,6 +695,7 @@ export function OfficeApp() {
     conversationTarget, canPublishConversation, publishingDisabledReason, statusVoice } = officeConversations;
   const voiceOffByStatus = statusVoice === "off";
   const voiceAudience = useVoiceAudience(conversation, nearbySessionIdsRef, localSessionIdRef);
+  const myScreen = useScreenShare({ snapshot: conversation, mode: listening.effectiveMode, voiceOff: voiceOffByStatus, me: authUser?.username ?? null }, activeOffice && authUser && status !== "disconnected" ? `${activeOffice.id} ${authUser.username}` : null, voiceAudience, setVoiceMediaNotice);
   voiceTargetRef.current = conversationTarget;
   const social = useOfficeSocial({ officeId: activeOffice?.id ?? null, room: status === "connected" ? roomRef.current as unknown as ChatTransport : null, playersRef, localSessionId: localSessionIdRef.current, layout: officeMapLayout, heldKeys: heldKeysRef.current, paused: mapEditMode || modifyPropsOpen });
   appPausedRef.current = Boolean(social.interaction) || conversationsOpen || deskManagerOpen;
@@ -1118,12 +1120,9 @@ export function OfficeApp() {
   const syncLocalMediaControls = (room: LiveKitRoomInstance) => {
     const publications = [...room.localParticipant.videoTrackPublications.values()].filter((publication) => publication.track && !publication.isMuted);
     setCameraEnabled(publications.some((publication) => String(publication.source ?? publication.track?.source).toLowerCase().includes("camera")));
-    setScreenShareEnabled(publications.some((publication) => String(publication.source ?? publication.track?.source).toLowerCase().includes("screen")));
     const previews = publications.flatMap((publication): LocalPreviewTile[] => {
-      const source = String(publication.source ?? publication.track?.source).toLowerCase();
       const track = publication.track as LocalVideoTrack | undefined;
-      if (!track) return [];
-      return [{ source: source.includes("screen") ? "screen_share" : "camera", track }];
+      return track && String(publication.source) === "camera" ? [{ source: "camera", track }] : [];
     }).filter((tile, index, all) => all.findIndex(other => other.track === tile.track) === index);
     setLocalPreviewTiles(current => current.length === previews.length && current.every((tile, index) => tile.track === previews[index]!.track) ? current : previews);
   };
@@ -1356,17 +1355,16 @@ export function OfficeApp() {
     const notice = await setCamera(room, !cameraEnabled, cameraBackgroundModeRef.current);
     if (notice) setVoiceMediaNotice(notice);
   }, "camera");
-  const toggleScreenShare = () => voiceSessionRef.current?.control(room => setScreenShare(room, !screenShareEnabled), "screen_share");
 
   const voiceParts: OfficeVoiceParts = {
-    audience: voiceAudience, viewer: remoteMediaViewer, output: remoteAudio.output,
+    audience: voiceAudience, viewer: remoteMediaViewer, output: remoteAudio.output, share: myScreen.share,
     showState: (state) => {
       voiceMutedIntentRef.current = state.muted;
       setVoiceConnected(state.connected && state.target?.kind === "meeting");
       setPrivateVoiceConnected(state.connected && state.target?.kind === "private");
       setProximityVoiceConnected(state.connected && state.target?.kind === "proximity");
       setVoiceMuted(state.muted);
-      if (!state.target) { setCameraEnabled(false); setScreenShareEnabled(false); setLocalPreviewTiles([]); }
+      if (!state.target) { setCameraEnabled(false); setLocalPreviewTiles([]); }
       setVoiceError(state.error?.message ?? null);
       setVoiceReconnecting(state.reconnecting);
       setVoiceLine({ busy: state.busy, problem: state.problem });
@@ -2635,7 +2633,7 @@ export function OfficeApp() {
         audioLevels={participantAudioLevels} canMuteAll={voiceRosterPeople.filter(person => !person.local).length > 1 && ["owner", "admin"].includes(activeOffice.role)}
         onSetAudioLevel={setParticipantAudioLevel}
         onModeratePerson={(username, source) => void moderateVoiceMedia(source, username)} onMuteAll={source => void moderateVoiceMedia(source)} />
-      <LocalMediaPreview tiles={localPreviewTiles} />
+      <LocalMediaPreview tiles={myScreen.picture ? [...localPreviewTiles, { source: "screen_share", track: myScreen.picture }] : localPreviewTiles} />
       <OfficeConversationHub model={officeConversations} open={conversationsOpen} connected={status === "connected"}
         userStatus={userStatus} localSessionId={localSessionIdRef.current} onOpen={openConversations} onClose={() => setConversationsOpen(false)}
         onApproach={id => { journeys.ask(null, requestId => publicConversations.approach(id, requestId)); }}
@@ -2802,8 +2800,9 @@ export function OfficeApp() {
         deskAssignmentNotice={deskAssignmentNotice.notice} onDismissDeskAssignmentNotice={deskAssignmentNotice.dismiss}
         voiceNotice={voiceMediaNotice} onDismissVoiceNotice={() => setVoiceMediaNotice(null)} availabilityError={availability.error}
         >
+      <ShareBar view={myScreen.view} canStart={selectedVoiceConnected && canPublishConversation} onAction={myScreen.act} />
       <VoiceNotices connecting={voiceLine.busy && !voiceReconnecting && !voiceOffByStatus} reconnecting={voiceReconnecting && !voiceOffByStatus} problem={voiceLine.problem} microphone={officeVoice.microphoneAfterLoss} canTurnOn={!micButton.disabled}
-        onAction={action => { if (action === "tryNow") voiceSessionRef.current?.reconnect(); else if (action === "close") officeVoice.intent.dismiss(); else void voiceSessionRef.current?.setMuted(false); }}
+        onAction={action => { if (action === "tryNow") voiceSessionRef.current?.reconnect(); else if (action !== "turnOn") officeVoice.intent.dismiss(); else void voiceSessionRef.current?.setMuted(false); }}
         soundBlocked={remoteAudio.blocked} onUnlockSound={() => remoteAudio.output.unlock()} />
       {(meetingZoneId || privateZoneId || selectedDeskZoneId) && <div className="zone-access-control" role="group" aria-label={`${activeDeskZoneLabel ?? mediaZoneName ?? "Desk"} access settings`}>
         <span><strong>{activeDeskZoneLabel ?? mediaZoneName ?? "Zone"}</strong><small>{zoneAccessDetail}</small></span>
@@ -2825,7 +2824,7 @@ export function OfficeApp() {
       <div className="bottom-dock" data-tutorial-target="office-toolbar" aria-label="Office controls">
         <button data-tutorial-target="office-microphone" type="button" className={`dock-button ${micButton.active ? "active" : ""}`} disabled={micButton.disabled} title={micButton.title} aria-label={micButton.label} onClick={() => void toggleMicrophone()}><FeatherIcon name={selectedMicMuted ? "micOff" : "mic"} /></button>
         <button type="button" className={`dock-button ${cameraEnabled ? "active" : ""}`} aria-pressed={cameraEnabled} disabled={!selectedVoiceConnected || (!canPublishConversation && !cameraEnabled)} title={publishingDisabledReason ? publishingDisabledReason : cameraEnabled ? "Turn camera off" : "Turn camera on"} aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"} onClick={() => void toggleCamera()}><FeatherIcon name={cameraEnabled ? "video" : "videoOff"} /></button>
-        <button type="button" className={`dock-button ${screenShareEnabled ? "active" : ""}`} aria-pressed={screenShareEnabled} disabled={!selectedVoiceConnected || (!canPublishConversation && !screenShareEnabled)} title={publishingDisabledReason ? publishingDisabledReason : screenShareEnabled ? "Stop sharing screen" : "Share screen"} aria-label={screenShareEnabled ? "Stop sharing screen" : "Share screen"} onClick={() => void toggleScreenShare()}><FeatherIcon name={screenShareEnabled ? "screen" : "screenOff"} /></button>
+        <ShareButton capturing={myScreen.capturing} canStart={selectedVoiceConnected && canPublishConversation} whyNot={publishingDisabledReason} onAction={myScreen.act} />
         <button type="button" className={`dock-button ${headphonesOff ? "active" : ""}`} aria-pressed={headphonesOff} title={headphonesOff ? "Sound off · click to hear others again" : "Sound on · click to mute others for you"} aria-label={headphonesOff ? "Turn headphones on" : "Turn headphones off"} onClick={toggleHeadphones}><FeatherIcon name={headphonesOff ? "headphonesOff" : "headphones"} /></button>
         <ReactionPicker room={status === "connected" ? roomRef.current as unknown as ChatTransport : null} disabled={status !== "connected"} />
         <HandRaiseButton room={status === "connected" ? roomRef.current as unknown as ChatTransport : null} raised={playersRef.current.get(localSessionIdRef.current ?? "")?.handRaised ?? false} disabled={status !== "connected"} />

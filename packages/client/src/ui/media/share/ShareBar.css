@@ -1,0 +1,5 @@
+.office-context-notice.share-bar { border-width: 2px; font-size: 16px; }
+.office-context-notice.share-bar.is-on { border-color: #1f7a4d; }
+.office-context-notice.share-bar.is-waiting { border-color: #b26a00; }
+.office-context-notice.share-bar button { min-height: 44px; padding: 8px 16px; font-size: 16px; font-weight: 600; }
+.office-context-notice.share-bar .share-bar-stop { border-color: #a32626; background: #a32626; color: #fff; }

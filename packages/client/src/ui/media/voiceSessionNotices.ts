@@ -9,6 +9,14 @@ const VOICE_MEDIA_STOPPED_LABELS: Record<VoiceMediaStopReason, string> = {
 };
 export const VOICE_MEDIA_STOPPED_LABEL = VOICE_MEDIA_STOPPED_LABELS["connection-lost"];
 export function voiceMediaStoppedLabel(reason: VoiceMediaStopReason = "connection-lost"): string { return VOICE_MEDIA_STOPPED_LABELS[reason]; }
+const CAMERA_STOPPED_LABELS: Record<VoiceMediaStopReason, string> = {
+  "target-changed": "Your camera is off because you moved to another place. Turn it on again here if you like.",
+  left: "Your camera is off because you left the conversation.",
+  unavailable: "Your camera is off because there is no voice here.",
+  "connection-lost": "Your camera is off because the connection was lost. Turn it on again when voice is back.",
+};
+/** In a conversation the shared screen speaks for itself (`share/shareView.ts`). */
+export function cameraStoppedLabel(reason: VoiceMediaStopReason = "connection-lost"): string { return CAMERA_STOPPED_LABELS[reason]; }
 export const MUTED_BY_COLLEAGUE_LABELS: Record<MediaControlSource, string> = {
   microphone: "Your microphone was muted by a colleague.",
   camera: "Your camera was turned off by a colleague.",

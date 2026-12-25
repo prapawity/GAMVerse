@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { ConversationKind, ConversationListeningMode, ConversationSnapshot } from "@gammyverse/shared";
+import { SHARE_ALIVE_NOTE_MS, SHARE_PAUSE_LIMIT_MS, SHARE_PUBLISH_RETRY_MS, ScreenShare, type ShareRoom } from "./screenShare";
+import { isCapturing, type ShareView } from "./shareView";
+
+const flush = async () => { for (let turn = 0; turn < 20; turn++) await Promise.resolve(); };
+const talk = (id: string, people: string[], kind: ConversationKind = "proximity") => ({ officeId: "office", roomIncarnationId: "run", revision: 1, conversation: { id, kind, mediaTarget: { id: "place", generation: 0 }, members: ["me", ...people].map(username => ({ id: username, username, displayName: username.toUpperCase(), sessionId: username, characterId: "c", mediaIdentity: username })) } }) as ConversationSnapshot;
+const alone = { officeId: "office", roomIncarnationId: "run", revision: 1, conversation: null } as ConversationSnapshot;
+
+class Media extends EventTarget { readyState = "live"; label = "window:1:0"; getSettings() { return { displaySurface: "window" }; } }
+function screen() {
+  const media = new Media(); let stops = 0;
+  return { media, stops: () => stops, track: { kind: "video", mediaStreamTrack: media, stop() { stops++; media.readyState = "ended"; } } as never };
+}
+function presenter() {
+  let nowMs = 0, refuse = false, listChanges = 0; const timers: { run(): void; atMs: number }[] = [], views: ShareView[] = [], errors: string[] = [], log: string[] = [];
+  const screens: ReturnType<typeof screen>[] = [];
+  const room = (name: string) => {
+    const publications = new Map<string, { track: unknown; isMuted: boolean }>();
+    return { name, publications, localParticipant: { videoTrackPublications: publications, publishTrack: async (track: unknown) => { publications.set("screen", { track, isMuted: false }); }, unpublishTrack: async () => { publications.clear(); log.push(`out of ${name}`); } } };
+  };
+  type Room = ReturnType<typeof room>;
+  let choose = async (): Promise<readonly never[]> => { const next = screen(); screens.push(next); return [next.track]; };
+  const share = new ScreenShare({
+    capture: () => choose(), publish: async (to, track) => { if (refuse) throw new Error("refused"); log.push(`shown in ${(to as unknown as Room).name}`); await to.localParticipant.publishTrack(track); },
+    show: view => views.push(view), audienceChanged: () => { listChanges++; }, failed: error => errors.push(error.message),
+    schedule: (run, delayMs) => { const timer = { run, atMs: nowMs + delayMs }; timers.push(timer); return () => { const at = timers.indexOf(timer); if (at >= 0) timers.splice(at, 1); }; }, nowMs: () => nowMs,
+  });
+  let current: ConversationSnapshot | null = null;
+  const says = (snapshot: ConversationSnapshot | null, more: { mode?: ConversationListeningMode; voiceOff?: boolean } = {}) => { current = snapshot; share.know({ snapshot, mode: more.mode ?? (snapshot?.conversation ? "join" : "off"), voiceOff: more.voiceOff ?? false, me: "me" }); };
+  const enter = async (name: string, conversationId: string) => { const next = room(name); share.roomChanged(next as unknown as ShareRoom, { conversationId }); share.lineChanged(true); await flush(); return next; };
+  const lost = () => { share.lineChanged(false); share.roomChanged(null, null); };
+  const pass = async (ms: number) => { const endMs = nowMs + ms; for (;;) { const next = timers.filter(timer => timer.atMs <= endMs).sort((a, b) => a.atMs - b.atMs)[0]; if (!next) break; nowMs = Math.max(nowMs, next.atMs); timers.splice(timers.indexOf(next), 1); next.run(); await flush(); } nowMs = endMs; };
+  return { share, views, errors, log, screens, says, enter, lost, pass, now: () => current, sleep: (ms: number) => { nowMs += ms; }, refuse: (on: boolean) => { refuse = on; }, listChanges: () => listChanges, chooseWith: (next: typeof choose) => { choose = next; }, live: () => screens.at(-1)!.media.readyState === "live", state: () => share.view.state };
+}
+async function sharing(people = ["ann"], kind: ConversationKind = "proximity") {
+  const f = presenter(); f.says(talk("talk-1", people, kind)); await f.enter("room 1", "talk-1"); await f.share.start(); await flush();
+  assert.equal(f.state(), "on"); return f;
+}
+
+test("the screen goes on by itself for the same people after an outage of 40 s and after a restart with a new conversation", async () => {
+  const f = await sharing(); f.lost(); f.says(null); assert.deepEqual(f.share.view, { state: "paused", why: "line", surface: { kind: "window", name: null } });
+  await f.pass(40_000); assert.equal(f.live(), true);
+  f.says(talk("talk-2", ["ann"])); assert.equal(f.state(), "paused", "the voice room is not there yet"); await f.enter("room 2", "talk-2");
+  assert.equal(f.state(), "on"); assert.deepEqual(f.log, ["shown in room 1", "shown in room 2"]); assert.equal(f.screens.length, 1, "nobody has to choose the window again");
+});
+
+test("being alone for a moment only pauses it", async () => {
+  const f = await sharing(); f.lost(); f.says(alone); assert.deepEqual(f.share.view, { state: "paused", why: "alone", surface: { kind: "window", name: null } });
+  await f.pass(15_000); f.says(talk("talk-2", ["ann"])); await f.enter("room 2", "talk-2"); assert.equal(f.state(), "on");
+});
+
+test("one person who was not there before is enough: nothing is shown until the presenter says so", async () => {
+  for (const kind of ["proximity", "meeting"] as const) {
+    const f = await sharing(); f.lost(); f.says(alone); f.says(talk("talk-2", ["ann", "bob"], kind)); await f.enter("room 2", "talk-2"); await f.pass(5_000);
+    assert.deepEqual([f.state(), (f.share.view as { people?: unknown }).people, f.log], ["asking", [{ username: "bob", name: "BOB" }], ["shown in room 1"]]);
+    f.share.showToAll(); await flush(); assert.deepEqual([f.state(), f.log.at(-1)], ["on", "shown in room 2"]);
+  }
+});
+
+test("the question goes away with the stranger", async () => {
+  const f = await sharing(); f.lost(); f.says(talk("talk-2", ["bob"])); await f.enter("room 2", "talk-2"); assert.equal(f.state(), "asking");
+  f.lost(); f.says(talk("talk-3", ["ann"])); await f.enter("room 3", "talk-3"); assert.deepEqual([f.state(), f.log.at(-1)], ["on", "shown in room 3"]);
+});
+
+test("after 2 minutes a paused screen is let go, whether nobody came or nobody answered, and the person is told", async () => {
+  for (const next of [null, alone, talk("talk-2", ["bob"])]) {
+    const f = await sharing(); f.lost(); f.says(next); await f.pass(SHARE_PAUSE_LIMIT_MS - 1_000); assert.equal(f.live(), true); await f.pass(1_000);
+    assert.deepEqual([f.state(), f.live()], ["ended", false]); f.share.dismiss(); assert.equal(f.state(), "off");
+  }
+});
+
+test("after a sleep of an hour the screen does not go on by itself, after 40 s it does", async () => {
+  const long = await sharing(); await long.pass(SHARE_ALIVE_NOTE_MS * 3); long.sleep(3_600_000); long.lost(); assert.deepEqual([long.state(), long.live()], ["ended", false]);
+  const timer = await sharing(); timer.sleep(3_600_000); await timer.pass(0); assert.equal(timer.state(), "ended", "also when the timer runs before the line is found dead");
+  const short = await sharing(); short.sleep(40_000); short.lost(); short.says(talk("talk-1", ["ann"])); await short.enter("room 2", "talk-1"); assert.equal(short.state(), "on");
+});
+
+test("somebody who walks up in the open does not see the screen, the others go on seeing it", async () => {
+  const f = await sharing(); assert.equal(f.share.maySee("proximity", "bob"), false, "already before the office has said who came");
+  f.says(talk("talk-1", ["ann", "bob"])); assert.deepEqual([f.state(), (f.share.view as { unseenBy?: unknown }).unseenBy], ["on", [{ username: "bob", name: "BOB" }]]);
+  assert.deepEqual([f.share.maySee("proximity", "ann"), f.share.maySee("proximity", "bob"), f.share.maySee("proximity", undefined)], [true, false, false]);
+  const before = f.listChanges(); f.share.showToAll(); assert.equal(f.share.maySee("proximity", "bob"), true); assert.ok(f.listChanges() > before, "the voice server is told");
+  assert.deepEqual(f.log, ["shown in room 1"], "nothing is interrupted");
+});
+
+test("whoever enters a room while the screen is shown there sees it, and counts as somebody who has seen it", async () => {
+  const f = await sharing(["ann"], "meeting"); f.says(talk("talk-1", ["ann", "bob"], "meeting")); assert.deepEqual([(f.share.view as { unseenBy?: unknown[] }).unseenBy, f.share.maySee("meeting", "bob")], [[], true]);
+  f.lost(); f.says(talk("talk-1", ["bob"], "meeting")); await f.enter("room 2", "talk-1"); assert.equal(f.state(), "on");
+});
+
+test("stop works at every moment and lets go of the screen at once", async () => {
+  const on = await sharing(); on.share.stop(); assert.deepEqual([on.state(), on.live(), on.log.at(-1)], ["off", false, "out of room 1"]);
+  const dead = await sharing(); dead.lost(); dead.says(null); dead.share.stop(); assert.deepEqual([dead.state(), dead.live()], ["off", false]);
+  dead.says(talk("talk-2", ["ann"])); await dead.enter("room 2", "talk-2"); assert.equal(dead.log.length, 1, "it does not come back");
+  const asking = await sharing(); asking.lost(); asking.says(talk("talk-2", ["bob"])); asking.share.stop(); assert.equal(asking.live(), false);
+});
+
+test("the browser's own stop and a colleague's stop end it too; nothing is announced later", async () => {
+  const own = await sharing(); own.screens[0]!.media.readyState = "ended"; own.screens[0]!.media.dispatchEvent(new Event("ended")); assert.equal(own.state(), "off"); own.lost(); own.says(alone); assert.equal(own.state(), "off");
+  const f = presenter(); f.says(talk("talk-1", ["ann"])); const room = await f.enter("room", "talk-1"); await f.share.start(); await flush();
+  room.publications.get("screen")!.isMuted = true; f.share.tracksChanged(room as unknown as ShareRoom); assert.deepEqual([f.state(), f.live()], ["off", false]);
+});
+
+test("a status without voice, and only listening from now on, end it", async () => {
+  const busy = await sharing(); busy.says(alone, { voiceOff: true }); assert.equal(busy.live(), false);
+  const listening = await sharing(); listening.says(listening.now(), { mode: "listen" }); assert.equal(listening.live(), false);
+  const elsewhere = await sharing(); elsewhere.lost(); elsewhere.says(talk("talk-2", ["ann"]), { mode: "listen" }); await elsewhere.enter("room 2", "talk-2"); assert.deepEqual([elsewhere.live(), elsewhere.log.length], [true, 1], "in another conversation it waits");
+});
+
+test("while the office line is lost the old conversation goes on in its room, whatever the office says about the next one", async () => {
+  const f = await sharing(); f.says(null); assert.equal(f.state(), "on"); f.says(talk("talk-2", ["bob"])); assert.deepEqual([f.state(), (f.share.view as { unseenBy?: unknown[] }).unseenBy], ["on", []]); assert.equal(f.share.maySee("proximity", "bob"), false);
+});
+
+test("the page never says that somebody sees the screen while the line does not work", async () => { const f = await sharing(); f.share.lineChanged(false); assert.equal(f.state(), "paused"); assert.equal(isCapturing(f.share.view), true); f.share.lineChanged(true); assert.equal(f.state(), "on"); assert.equal(f.log.length, 1); });
+
+test("a voice server that refuses the picture is asked again", async () => {
+  const f = presenter(); f.says(talk("talk-1", ["ann"])); await f.enter("room", "talk-1"); f.refuse(true); await f.share.start(); await flush(); assert.equal(f.state(), "paused"); f.refuse(false); await f.pass(SHARE_PUBLISH_RETRY_MS); assert.equal(f.state(), "on");
+});
+
+test("a window chosen after the person has left is let go, and a choice that was cancelled is explained", async () => {
+  const f = presenter(); f.says(talk("talk-1", ["ann"])); await f.enter("room", "talk-1"); let give!: (tracks: readonly never[]) => void; f.chooseWith(() => new Promise(resolve => { give = resolve; }));
+  const late = screen(), choice = f.share.start(); f.share.stop(); give([late.track]); await choice; assert.deepEqual([late.stops(), f.state()], [1, "off"]);
+  f.chooseWith(async () => { throw new DOMException("", "NotAllowedError"); }); await f.share.start(); assert.match(f.errors[0]!, /cancelled/);
+});
+
+test("alone in a meeting room after an outage nothing is shown to the empty room, and whoever comes is asked about", async () => {
+  const f = await sharing(["ann"], "meeting"); f.lost(); f.says(talk("talk-1", [], "meeting")); await f.enter("room 2", "talk-1"); assert.deepEqual([f.share.view.state, (f.share.view as { why?: string }).why, f.log], ["paused", "alone", ["shown in room 1"]]);
+  f.says(talk("talk-1", ["eve"], "meeting")); await flush(); assert.deepEqual([f.state(), f.log.length], ["asking", 1]);
+});

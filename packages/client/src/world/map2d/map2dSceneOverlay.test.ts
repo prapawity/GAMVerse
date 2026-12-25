@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { groundHeight, PLAYER_RADIUS_M, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { ART_MODELS, groundHeight, PLAYER_RADIUS_M, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import type { Map2dSceneActor } from "./map2dDynamicLayer";
+import { throwsLight } from "./map2dLights";
 import type { Map2dProjection } from "./map2dProjection";
 import { placeMap2dRoomSigns } from "./map2dRoomLabels";
 import { drawMap2dSceneOverlay } from "./map2dSceneOverlay";
@@ -43,6 +44,26 @@ test("behind a hill everything is cut off at its edge, and what lies on the hill
     // The rug, the shadows of both trees, then what stands there from north to south.
     assert.equal(drawn, "drawImage save clip drawImage restore drawImage save clip drawImage restore save clip behind restore on drawImage", `at ${pxPerM} px/m`);
   }
+});
+
+test("behind a hill the wall, the sign on it, the light of a lamp and people are cut off too", () => {
+  const lamp = ART_MODELS[0]!;
+  Object.assign(lamp, { light: { radiusM: 2, colour: 0xffd28a } });
+  const layout: RoomLayout = {
+    version: 1, dimensions: { width: 20, depth: 20 }, ground: { look: "grass" }, floors: [{ id: "hill", x: 0, z: 0, width: 8, depth: 6, look: "grass", rise: 1 }], doors: [],
+    zones: [{ id: "room", name: "Library", kind: "meeting", x: 0, z: -2, width: 4, depth: 3, color: "#ffffff" }], walls: [{ id: "far", axis: "horizontal", x: 0, z: -3.5, length: 4, thickness: 0.2, height: 2.6 }],
+    props: [{ id: "lamp", asset: lamp.asset, x: 0, z: -3.3, width: 1, depth: 0.2, rotation: 0, collision: false }],
+  };
+  const { ctx, calls } = recorder(), projection = { ...view, heightAt: groundHeight(layout) }, signs = placeMap2dRoomSigns({ save() {}, restore() {}, measureText: () => ({ width: 60 }) } as unknown as CanvasRenderingContext2D, projection, layout);
+  drawMap2dSceneOverlay(ctx, projection, layout.props, layout, [{ x: 0, z: -3.1, local: false, draw: () => { calls.push("person"); } }], [], 0, undefined, signs);
+  let depth = 0, clippedAt = 0;
+  const drawn = calls.flatMap((call) => {
+    if (call === "save") depth += 1; else if (call === "clip") clippedAt ||= depth; else if (call === "restore") { if (depth === clippedAt) clippedAt = 0; depth -= 1; }
+    return ["drawImage", "fillText", "person"].includes(call) ? [{ call, cut: clippedAt > 0 }] : [];
+  });
+  assert.ok(throwsLight(layout.props[0]!));
+  assert.deepEqual(drawn.filter(({ call }) => call !== "drawImage"), [{ call: "fillText", cut: true }, { call: "person", cut: true }]);
+  assert.ok(drawn.length >= 6 && drawn.every(({ cut }) => cut), "also the shadow and the light of the lamp, the wall and the lamp");
 });
 
 test("a room sign is in front of the wall and of everything that hangs on it, and people are in front of them all", () => {

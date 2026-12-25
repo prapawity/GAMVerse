@@ -4,19 +4,6 @@ import type { ChatMessage } from "./chatTypes";
 /** Unsent words are kept for this many conversations; the ones not touched for the longest time go first. */
 const MAX_DRAFTS = 50;
 
-export const CHAT_DRAFT_WORDS = {
-  notSent: {
-    tooFast: "Not sent yet: too many messages in a short time. Your message is back in the box. Wait a moment, then send it again.",
-    readerGone: "Not sent: this person is not in the office any more. Your message is back in the box.",
-    failed: "Not sent yet. Your message is back in the box. Try again.",
-  } as Record<string, string>,
-  notSentElsewhere: (reader: string) => `Not sent yet. Your message to ${reader} is back in the box of that conversation.`,
-  tooLong: (letters: number) => `Too long by ${letters.toLocaleString("en")} ${letters === 1 ? "letter" : "letters"}. Send it in two parts.`,
-  lineBroke: "The connection broke while sending. Your message is back in the box. Look above first: it may have arrived.",
-  sendTo: { nearby: "Send to people nearby", office: "Send to the whole office" } as Record<string, string>,
-  sendToPerson: (name: string) => `Send to ${name}`,
-};
-
 export type ChatDrafts = Record<string, string>;
 export type UnsentMessage = { thread: string; text: string };
 type Place = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -55,35 +42,53 @@ export function storedDrafts(officeId: string, username: string, place: Place | 
   };
 }
 
-/** What the person reads when a message did not go out. */
-export function refusalText(answer: unknown, unsent: UnsentMessage | null, openThread: string, readerName: string): string {
-  const reason = typeof answer === "object" && answer !== null && "reason" in answer ? String(answer.reason) : "failed";
-  if (unsent && unsent.thread !== openThread) return CHAT_DRAFT_WORDS.notSentElsewhere(readerName);
-  return CHAT_DRAFT_WORDS.notSent[reason] ?? CHAT_DRAFT_WORDS.notSent.failed!;
-}
+/** Why a message did not go out, as the office says it; "lineBroke" when nobody knows whether it arrived. */
+export type SendProblem = "tooFast" | "readerGone" | "failed" | "lineBroke";
+export type SentMessage = UnsentMessage & { readonly id: string; readonly atMs: number; readonly problem: SendProblem | null };
 
-/** Messages on their way: sent, but not yet seen coming back from the office. */
-export class ChatOutbox {
-  private waiting: UnsentMessage[] = [];
+/** My messages that have not come back from the office: on their way, or refused. A refused one stays in its conversation until it is sent again. */
+export class SentMessages {
+  private list: readonly SentMessage[] = [];
+  private count = 0;
 
-  sent(message: UnsentMessage) { this.waiting.push(message); }
+  get waiting(): readonly SentMessage[] { return this.list; }
 
-  arrived(message: ChatMessage, username: string) {
-    if (message.senderUsername === username) this.take(chatThreadKey(message, username), message.text);
+  sent({ thread, text }: UnsentMessage, atMs: number): void { this.list = [...this.list, { id: `mine-${++this.count}`, thread, text, atMs, problem: null }]; }
+
+  arrived(message: ChatMessage, username: string): void {
+    if (message.senderUsername !== username) return;
+    const found = this.find(chatThreadKey(message, username), message.text);
+    // After a broken line the message can turn out to have arrived.
+    if (found) this.list = this.list.filter((one) => one !== found);
   }
 
   /** What the office refused. An older server does not say which message it was; then it was the first one on its way. */
-  refused(answer: unknown): UnsentMessage | null {
-    const { scope, text, targetUsername } = (typeof answer === "object" && answer !== null ? answer : {}) as Record<string, unknown>;
-    if (typeof text === "string" && typeof scope === "string") return this.take(scope === "dm" ? `dm:${String(targetUsername)}` : scope, text);
-    return this.waiting.shift() ?? null;
+  refused(answer: unknown): SentMessage | null {
+    const { scope, text, targetUsername, reason } = (typeof answer === "object" && answer !== null ? answer : {}) as Record<string, unknown>;
+    const named = typeof text === "string" && typeof scope === "string";
+    const found = named ? this.find(scope === "dm" ? `dm:${String(targetUsername)}` : scope, text) : this.list.find((one) => one.problem === null);
+    if (!found) return null;
+    const refused = { ...found, problem: reason === "tooFast" || reason === "readerGone" ? reason : "failed" } as const;
+    this.list = this.list.map((one) => one === found ? refused : one);
+    return refused;
   }
 
   /** The line is gone: nobody knows whether these arrived. */
-  lost(): UnsentMessage[] { return this.waiting.splice(0); }
+  lost(): readonly SentMessage[] {
+    const lost = this.list.filter((one) => one.problem === null);
+    this.list = this.list.map((one) => one.problem === null ? { ...one, problem: "lineBroke" } : one);
+    return lost;
+  }
 
-  private take(thread: string, text: string): UnsentMessage | null {
-    const at = this.waiting.findIndex((message) => message.thread === thread && message.text.trim() === text.trim());
-    return at < 0 ? null : this.waiting.splice(at, 1)[0]!;
+  /** Takes it out, to send it again or to keep its words elsewhere. */
+  take(id: string): SentMessage | null {
+    const found = this.list.find((one) => one.id === id) ?? null;
+    if (found) this.list = this.list.filter((one) => one !== found);
+    return found;
+  }
+
+  private find(thread: string, text: string): SentMessage | undefined {
+    const same = this.list.filter((one) => one.thread === thread && one.text.trim() === text.trim());
+    return same.find((one) => one.problem === null) ?? same[0];
   }
 }

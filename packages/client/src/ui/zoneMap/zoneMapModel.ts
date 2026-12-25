@@ -1,7 +1,7 @@
 import type { RoomLayout, RoomLayoutZone } from "@gammyverse/shared";
 import { groupTeamZones } from "../../teamZones";
 
-/** Coarse categories drawn on the zone map; colours live in ZoneMapOverlay.css. */
+/** Coarse categories drawn on the zone map; colours live in zoneMapPicture.css. */
 export type ZoneMapCategory = "team" | "meeting" | "townhall" | "restroom" | "common" | "room";
 export type ZoneMapRect = { x: number; z: number; width: number; depth: number };
 export type ZoneMapSeat = ZoneMapRect & { id: string; label: string };
@@ -41,26 +41,6 @@ export function buildZoneMapRegions(zones: readonly RoomLayoutZone[]): ZoneMapRe
     });
   }
 return regions;
-}
-
-function contains(rect: ZoneMapRect, point: { x: number; z: number }): boolean {
-  return Math.abs(point.x - rect.x) <= rect.width / 2 && Math.abs(point.z - rect.z) <= rect.depth / 2;
-}
-
-/** Name of the smallest region (and seat) holding the point, or null outdoors. */
-export function locateInZoneMap(regions: readonly ZoneMapRegion[], point: { x: number; z: number }): { region: ZoneMapRegion; seat: ZoneMapSeat | null } | null {
-  let best: ZoneMapRegion | null = null;
-  for (const region of regions) {
-    if (!contains(region, point)) continue;
-    if (!best || region.width * region.depth < best.width * best.depth) best = region;
-  }
-  if (!best) return null;
-  return { region: best, seat: best.seats.find((seat) => contains(seat, point)) ?? null };
-}
-
-export function zoneMapLocationLabel(found: ReturnType<typeof locateInZoneMap>): string {
-  if (!found) return "Outside";
-  return found.seat ? `${found.region.label} · ${found.seat.label}` : found.region.label;
 }
 
 /** Map extents; the layout's own dimensions win over the campus default. */

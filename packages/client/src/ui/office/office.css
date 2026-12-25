@@ -1,0 +1,4 @@
+/* The frame fills the office; editors, dialogs and touch buttons of the older screens lie above it. */
+.office-experience > .f-frame { position: absolute; inset: 0; }
+/* What stands beside me and may be used: low on the map, above the card of the next step, never in the way of a press. */
+.f-map .world-vehicle-hint { position: absolute; z-index: 4; left: 50%; bottom: 6.5rem; width: max-content; max-width: calc(100% - 2rem); padding: var(--s2) var(--s4); transform: translateX(-50%); pointer-events: none; }

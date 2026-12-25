@@ -1,6 +1,11 @@
-import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
+import { artHead } from "../world/map2d/artSprites";
 
-/** Portrait card for a preset character, drawn from its voxel model; uploaded models have none. */
-export function characterPortraitPreviewUrl(characterId: string): string | null {
-  return characterId.startsWith("custom-") ? null : boxModelThumbnailUrl(characterId);
+const HEAD_PX = 192;
+const heads = new Map<string, string | null>();
+
+/** Head and shoulders of a ready-made figure, painted once from its model; uploaded figures have none. */
+export function characterFaceUrl(characterId: string): string | null {
+  let url = heads.get(characterId);
+  if (url === undefined) heads.set(characterId, url = characterId.startsWith("custom-") ? null : artHead(characterId, HEAD_PX));
+  return url;
 }

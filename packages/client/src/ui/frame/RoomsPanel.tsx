@@ -5,6 +5,7 @@ import { Button, Choice, Icon, ListRow, Pages, Panel, Question, StateIcon, State
 import { clock, dayWords, isSameDay, MINUTE_MS, nextDay, startOfDay } from "./clock";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
 import type { Appointment, BookableRoom, Span } from "./frameState";
+import { MyRoom } from "./SmallPanels";
 import { useSafePress } from "./frameSteps";
 import { chooseStart, DAY_FROM_H, DAY_TO_H, dayEnd, dayStart, keepStart, LENGTHS_MIN, moveStart, nextWorkDay, offersNow, onLine, roomNow, whyNotBook, type Start, type StartAsk } from "./roomTimes";
 
@@ -77,6 +78,7 @@ export function RoomsPanel() {
 
   const why = whyNotBook(room, span);
   const myBookings = (wide = false) => <Button wide={wide} icon="clock" word={say("rooms.mine")} onPress={() => { anew(); setMine(true); }} />;
+  const walkThere = room && !narrow && <Button icon="walk" word={say("rooms.walkThere")} onPress={() => wishes.goToRoom(room.id)} />;
   const foot = done
     ? <><span role="status"><strong className="f-booked"><Icon name="tick" />{say("rooms.booked")}</strong>{done.place} {when.day(done.fromMs)} {when.span(done)}</span>{myBookings()}</>
     : room && <>
@@ -85,10 +87,12 @@ export function RoomsPanel() {
         {span && !why ? `${when.day(dayMs)} ${when.span(span)}` : why && say(why)}
         {start.moved && <span className="f-moved" role="status"><Icon name="warn" />{say(start.moved.why === "taken" ? "rooms.wasTaken" : "rooms.wasPassed", { time: clock(start.moved.fromMs) })}</span>}
       </span>
+      {walkThere}
       <Button kind={main === "panel" ? "main" : "quiet"} icon="tick" word={say("rooms.bookThis")} busy={booking.busy} stopped={why !== null} onPress={book} />
     </>;
 
   return <Panel width="wide" staysOpen title={say("rooms.title")} beside={phone || done ? undefined : myBookings()} onClose={close} foot={foot}>
+    <MyRoom />
     <Choice<string> look={narrow ? "short" : "answers"} name={say("rooms.anotherDay")} value={otherDay ? "other" : today ? "today" : isSameDay(dayMs, workDay) ? "next" : "other"}
       onChoose={(value) => { setOtherDay(value === "other"); seeDay(value === "today" ? nowMs : value === "next" ? workDay : nextDay(workDay)); }}
       answers={[
@@ -123,6 +127,7 @@ export function RoomsPanel() {
           <span className="k-field"><input value={about} placeholder={say("rooms.about.hint")} maxLength={ABOUT_MOST} onChange={(event) => setAbout(event.target.value)} /></span>
         </label>
         {booking.problem && <p className="k-problem" role="alert"><Icon name="warn" />{booking.problem}</p>}
+        {narrow && room && <Button wide icon="walk" word={say("rooms.walkThere")} onPress={() => wishes.goToRoom(room.id)} />}
         {phone && !done && myBookings(true)}
       </Pages>}
   </Panel>;

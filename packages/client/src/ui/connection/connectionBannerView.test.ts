@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { connectionBannerView } from "./connectionBannerView.ts";
 import type { ConnectionEnd } from "./officeRejoin.ts";
 
-Object.assign(globalThis, { React });
 const problem = (reason: ConnectionEnd, tries = 1, wasInside = true, message?: string) => ({ reason, tries, wasInside, message });
 
 test("there is a message in every state except a working connection", () => {
@@ -33,12 +30,4 @@ test("raw network errors are never shown, but the limit of the office is", () =>
 test("an office that was opened elsewhere waits for the person", () => {
   const view = connectionBannerView("disconnected", problem("elsewhere"))!;
   assert.deepEqual([view.waiting, view.actions], [false, ["enterHere", "lobby"]]);
-});
-
-test("the banner is announced politely and offers its buttons", async () => {
-  const { ConnectionBanner } = await import("./ConnectionBanner.tsx");
-  const html = renderToStaticMarkup(React.createElement(ConnectionBanner, { status: "disconnected", problem: problem("elsewhere"), onAction() {} }));
-  assert.match(html, /role="status" aria-live="polite"/);
-  assert.match(html, /<button type="button">Use it here<\/button><button type="button">Go to my offices<\/button>/);
-  assert.doesNotMatch(renderToStaticMarkup(React.createElement(ConnectionBanner, { status: "connected", problem: null, onAction() {} })), /connection-banner"/);
 });

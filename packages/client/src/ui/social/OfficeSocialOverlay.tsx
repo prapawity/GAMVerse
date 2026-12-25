@@ -1,4 +1,4 @@
-import { ChatPanel, type ChatTransport } from "./ChatPanel";
+import type { ChatTransport } from "./chatTypes";
 import { PropInteractionModal } from "./PropInteractionPanel";
 import { SocialControls } from "./SocialControls";
 import type { RemoteAudioOutput } from "../media/remoteAudioOutput";
@@ -12,11 +12,7 @@ interface OfficeSocialOverlayProps {
   officeId: string;
   username: string;
   sessionKey: string | null;
-  chatTarget: string | null;
-  chatTargetRevision?: number;
-  chatContainer: HTMLElement | null;
-  chatVisible: boolean;
-  onUnread(count: number): void;
+  onAir(sound: boolean, picture: boolean): void;
   remoteAudio: RemoteAudioOutput;
   /** The office connection is lost for a moment; the spotlight goes on. */
   voiceHeld: boolean;
@@ -26,18 +22,6 @@ export function OfficeSocialOverlay(props: OfficeSocialOverlayProps) {
   const { social } = props;
   return (
     <>
-      <ChatPanel
-        room={props.room}
-        endpoint={props.endpoint}
-        officeId={props.officeId}
-        username={props.username}
-        target={props.chatTarget}
-        targetRevision={props.chatTargetRevision}
-        container={props.chatContainer}
-        visible={props.chatVisible}
-        onUnread={props.onUnread}
-        onNearby={social.nearbyMessage}
-      />
       <SocialControls
         nearestTitle={social.nearestTitle}
       />
@@ -63,6 +47,7 @@ export function OfficeSocialOverlay(props: OfficeSocialOverlayProps) {
           onAcceptRequest={requestId => props.room?.send("spotlight", { action: "respond", requestId, accept: true })}
           onDeclineRequest={requestId => props.room?.send("spotlight", { action: "respond", requestId, accept: false })}
           onCancelRequest={requestId => props.room?.send("spotlight", { action: "cancel", requestId })}
+          onAir={props.onAir}
           onLeave={() => props.room?.send("spotlight", { action: "stop", targetUsername: props.username })}
         />
       )}

@@ -1,4 +1,4 @@
-import type { VoiceRosterActivity } from "./VoiceParticipantRoster";
+export interface VoiceRosterActivity { microphone: boolean; camera: boolean; screenShare: boolean }
 
 export function readVoiceRosterActivity(participant: { name?: string; identity: string; trackPublications: Map<string, { source: unknown; track?: { source: unknown } | null; isMuted: boolean }> }): VoiceRosterActivity {
   const activity: VoiceRosterActivity = { microphone: false, camera: false, screenShare: false };

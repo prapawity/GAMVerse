@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
-import { mountWeaponAtGrip } from "./weaponGrip";
+import { KENNEY_BLASTER_IDS } from "@gammyverse/shared";
+import { boxModelFor, createBoxModelObject } from "../../assets/boxModels/boxModels";
+import { mountWeaponAtGrip, mountWeaponInHand } from "./weaponGrip";
 import { firstPersonWeaponPose } from "./firstPersonWeaponPose";
 
 test("weapon grips remain on the hand pivot through the whole swing", () => {
@@ -20,5 +22,18 @@ test("weapon grips remain on the hand pivot through the whole swing", () => {
       const handWorld = pivot.localToWorld(new THREE.Vector3());
       assert.ok(gripWorld.distanceTo(handWorld) < 1e-9, `${id} at ${remaining}ms`);
     }
+  }
+});
+
+test("every weapon lies in the hand of a figure at its real size and points forward", () => {
+  for (const id of KENNEY_BLASTER_IDS) {
+    const hand = new THREE.Group(), model = createBoxModelObject(boxModelFor(id)!), boundsOf = (object: THREE.Object3D) => { object.updateMatrixWorld(true); return new THREE.Box3().setFromObject(object); };
+    const size = boundsOf(model).getSize(new THREE.Vector3());
+    mountWeaponInHand(model, id);
+    hand.add(model);
+    const held = boundsOf(hand);
+    assert.ok(held.containsPoint(new THREE.Vector3()), `${id} is beside the hand: ${JSON.stringify(held)}`);
+    assert.ok(held.getSize(new THREE.Vector3()).distanceTo(size) < 1e-6, id);
+    assert.ok(held.max.z > -held.min.z, `${id} points backward`);
   }
 });

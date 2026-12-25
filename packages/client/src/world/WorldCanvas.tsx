@@ -1,7 +1,7 @@
 import { loadCivicForestThicket, isCivicForestThicket } from "./civicForest";
 import { mountedVehicleHoverHeightM } from "./vehicles/aerialHover";
 import { createWeaponAttackTrace, updateWeaponAttackTrace } from "./weapons/weaponAttackTrace";
-import { mountWeaponAtGrip } from "./weapons/weaponGrip";
+import { mountWeaponAtGrip, mountWeaponInHand } from "./weapons/weaponGrip";
 import { firstPersonWeaponPose } from "./weapons/firstPersonWeaponPose";
 import { StaticSceneGroup } from "./staticSceneGroup";
 import { createSceneRenderer, releaseSceneRenderer } from "./sceneRenderer";
@@ -1154,10 +1154,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       let pending = blasterTemplates.get(id);
       if (!pending) {
         pending = loadBoxModelObject(boxModelFor(id)!).then((model) => {
-          // Box models are metres at real size; the viewmodel and held-weapon code expect a Kenney-sized (≈1 unit) blaster.
-          model.scale.setScalar(2.2);
-          const bounds = new THREE.Box3().setFromObject(model);
-          model.position.sub(bounds.getCenter(new THREE.Vector3()));
           model.traverse((child) => { if (child instanceof THREE.Mesh) { child.castShadow = true; child.userData.sharedKenneyAvatarResources = true; } });
           return model;
         });
@@ -3184,8 +3180,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           void loadBlasterTemplate(requestedWeapon).then((template) => {
             if (disposed || heldWeaponBySessionId.get(id) !== grip) return;
             const model = SkeletonUtils.clone(template) as THREE.Group;
-            model.scale.setScalar(0.34);
-            model.rotation.y = Math.PI;
+            mountWeaponInHand(model, requestedWeapon);
             grip.add(model);
           }).catch((error: unknown) => console.warn(`Could not load held Kenney ${requestedWeapon}.`, error));
         }

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ART_VOXELS_PER_M, gridFaces, type FigurePart, type Skeleton, type Vec3 } from "@gammyverse/shared";
 import { artGeometry } from "../voxelArt/artGeometry";
-import { createArtMaterial, type ArtClock } from "../voxelArt/artMaterial";
+import { createArtMaterial } from "../voxelArt/artMaterial";
 import { ArtTexture } from "../voxelArt/artTexture";
 
 // Turns a figure made of cubes (shared figures/figure.ts) into one skinned mesh: every part follows one bone.
@@ -13,10 +13,6 @@ export const HIDDEN_SCALE = 1e-4;
 export const SHOWN_SCALE = 1.012;
 const TEXTURE_PX = 128;
 const METRE = 1 / ART_VOXELS_PER_M;
-
-/** The clock of glowing and blinking parts of every figure. */
-const clock: ArtClock = { value: 0 };
-export function setFigureClock(seconds: number): void { clock.value = seconds; }
 
 export function buildFigureRig<Joint extends string>(skeleton: Skeleton<Joint>, parts: readonly FigurePart<Joint>[], name: string, hiddenJoints: readonly Joint[] = []): THREE.Group {
   const scene = new THREE.Group(), bones = new Map<string, THREE.Bone>(), places = new Map<string, Vec3>();
@@ -34,7 +30,7 @@ export function buildFigureRig<Joint extends string>(skeleton: Skeleton<Joint>, 
   const geometry = mergeGeometries(parts.map((part) => partGeometry(part, texture, order.indexOf(part.only ?? part.joint))));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
-  const mesh = new THREE.SkinnedMesh(geometry, createArtMaterial(texture, clock));
+  const mesh = new THREE.SkinnedMesh(geometry, createArtMaterial(texture));
   mesh.name = name;
   mesh.castShadow = true;
   scene.add(mesh);

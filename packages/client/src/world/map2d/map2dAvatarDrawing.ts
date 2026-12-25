@@ -19,17 +19,20 @@ type DrawablePlayer = Map2dPlayer & { visual?: Map2dAvatarVisual };
 
 export const isUploadedCharacter = (characterId: string | undefined): characterId is string => Boolean(characterId?.startsWith("custom-"));
 
+/** What somebody rests on, when it changes the pose. */
+export type RestingPlace = "bed" | "computer";
+
 /** @param nowMs the clock of idle movement; without it people stand still. */
 export function drawMap2dAvatar(ctx: CanvasRenderingContext2D, p: Map2dProjection, player: DrawablePlayer,
-  portraits?: Pick<AvatarPortraits, "get">, lying = false, nowMs?: number): void {
+  portraits?: Pick<AvatarPortraits, "get">, resting?: RestingPlace, nowMs?: number): void {
   const screen = worldToScreen(p, player, player.renderElevationM);
-  const visual: Map2dAvatarVisual = lying ? { motion: "lying", stridePhaseRad: 0 }
+  const visual: Map2dAvatarVisual = resting === "bed" ? { motion: "lying", stridePhaseRad: 0 }
     : player.visual ?? { motion: player.sittingPropId ? "seated" : "idle", stridePhaseRad: 0 };
   const uploaded = isUploadedCharacter(player.characterId) ? portraits?.get(player.characterId) : undefined;
   if (uploaded) { drawUploadedAvatar(ctx, p, player, visual, uploaded, nowMs); return; }
   // Until the picture of an uploaded model is ready, somebody with a mixed look stands in.
   const activity = personActivity({
-    moving: visual.motion === "walking", seated: visual.motion === "seated", lying: visual.motion === "lying",
+    moving: visual.motion === "walking", seated: visual.motion === "seated", working: resting === "computer", lying: visual.motion === "lying",
     dancing: visual.danceElapsedS !== undefined, handRaised: player.handRaised, stride: visual.stridePhaseRad / FULL_CIRCLE_RAD,
   });
   const timeS = visual.danceElapsedS ?? (nowMs === undefined ? 0 : nowMs / MS_PER_S);

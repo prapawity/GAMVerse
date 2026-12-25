@@ -7,7 +7,7 @@ import { StaticSceneGroup } from "./staticSceneGroup";
 import { renderQualitySettings, SHADOW_REFRESH_INTERVAL_MS } from "./renderQuality";
 import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
-import { defaultWallFinish, groundHeight, isRoomPropBed, snapPropCenterToGrid, zoneAtWithExitMargin } from "@gammyverse/shared";
+import { defaultWallFinish, groundHeight, isComputerSeat, isRoomPropBed, snapPropCenterToGrid, zoneAtWithExitMargin } from "@gammyverse/shared";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
 import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, WEAPON_PRESETS, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
@@ -58,7 +58,8 @@ import { createHullRim } from "./hullRim";
 import { createShipHull } from "./shipHull";
 import { SHIP_PALETTE } from "./shipPalette";
 import { spaceBackgroundTexture } from "./spaceBackdrop";
-import { boxModelFor, createBoxModelObject, setVoxelAnimationTime } from "../assets/boxModels/boxModels";
+import { setArtClock } from "../assets/voxelArt/artMaterial";
+import { boxModelFor, createBoxModelObject } from "../assets/boxModels/boxModels";
 import { createFloorFinishMaterial } from "./floorFinishMaterial";
 import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFit";
 import { cameraReducer, createCameraState, isBehindCharacterLocked, type CameraEvent } from "./camera/cameraState";
@@ -3229,7 +3230,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (framePolicy.update3dAnimation && animation) restoreAvatarDance(animation, dancing);
         if (framePolicy.update3dAnimation && animation?.person) {
           if (moving) animation.phase = advanceStride(animation.phase, Math.hypot(renderX - current.x, renderZ - current.z) * avatarPoseBlend(delta, id === localId), delta);
-          animation.person.update(personActivity({ moving, sprinting, seated: Boolean(sittingProp), lying, dancing, handRaised: player.handRaised, stride: animation.phase }), delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
+          animation.person.update(personActivity({ moving, sprinting, seated: Boolean(sittingProp), working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, stride: animation.phase }), delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
         }
         if (framePolicy.update3dAnimation && animation?.proceduralRig) {
           const idleEnabled = idleAnimationsEnabledRef.current;
@@ -3769,7 +3770,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           renderer.shadowMap.needsUpdate = true;
           lastShadowRefreshAtMs = now;
         }
-        if (!reduceMotion) setVoxelAnimationTime(performance.now() / 1000);
+        if (!reduceMotion) setArtClock(performance.now() / 1000);
         const renderStartedAtMs = performance.now();
         renderer.render(scene, camera);
         clientRuntimeMetrics.recordRender(performance.now() - renderStartedAtMs, renderer.info.render.calls, renderer.info.render.triangles);

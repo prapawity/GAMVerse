@@ -1,11 +1,11 @@
 import type { Map2dPresentation } from "./map2dPresentation";
-import { isRoomPropBed, parseRoomPropSeatReference, nearestInteractiveProp, type RoomLayoutProp } from "@gammyverse/shared";
+import { isComputerSeat, isRoomPropBed, parseRoomPropSeatReference, nearestInteractiveProp, type RoomLayoutProp } from "@gammyverse/shared";
 import { MAP2D_AVATAR_RADIUS_PX, MAP2D_COLORS, MAP2D_FONT_PX, MAP2D_NAME_OFFSET_PX } from "./constants";
 import { worldToScreen, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
 import type { AvatarPose } from "./avatarPoseSmoother";
 import type { AvatarPortraits } from "./avatarPortraits";
 import { map2dNamePillTopPx } from "./avatarPortraitGeometry";
-import { drawMap2dAvatar, drawMap2dSpeakingRing, isUploadedCharacter } from "./map2dAvatarDrawing";
+import { drawMap2dAvatar, drawMap2dSpeakingRing, isUploadedCharacter, type RestingPlace } from "./map2dAvatarDrawing";
 import { drawMap2dLooseBadge, drawMap2dNameTags, placeMap2dNameTags } from "./map2dNameTags";
 import { NAME_TAG } from "../people/personTag";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
@@ -20,7 +20,6 @@ const AVATAR_RING_GAP_PX = 4;
 const DECORATION_GAP_PX = 20;
 const DECORATION_RISE_PX = 12;
 const DECORATION_ANIMATION_PERIOD_MS = 600;
-const VEHICLE_OCCUPANT_SCALE = 0.42;
 const MAP2D_ACTOR_RENDER_DISTANCE_M = 60;
 
 export type Map2dSceneActor = {
@@ -44,19 +43,17 @@ function drawAvatarBody(ctx: CanvasRenderingContext2D, p: Map2dProjection, id: s
     return;
   }
   if (player.vehicleId) {
-    const screen = worldToScreen(p, player, player.renderElevationM);
-    ctx.save();
-    ctx.translate(screen.x, screen.y);
-    ctx.scale(VEHICLE_OCCUPANT_SCALE, VEHICLE_OCCUPANT_SCALE);
-    ctx.translate(-screen.x, -screen.y);
-    drawMap2dAvatar(ctx, p, { ...player, sittingPropId: undefined,
-      visual: { motion: "seated", stridePhaseRad: 0 } }, portraits);
-    ctx.restore();
+    drawMap2dAvatar(ctx, p, { ...player, sittingPropId: undefined, visual: { motion: "seated", stridePhaseRad: 0 } }, portraits);
     return;
   }
-  const restingPropId = player.sittingPropId ? parseRoomPropSeatReference(player.sittingPropId)?.propId : undefined;
-  drawMap2dAvatar(ctx, p, player, portraits,
-    Boolean(restingPropId && layoutProps.some(prop => prop.id === restingPropId && isRoomPropBed(prop.asset))), idleNowMs);
+  drawMap2dAvatar(ctx, p, player, portraits, restingPlace(player.sittingPropId, layoutProps), idleNowMs);
+}
+
+function restingPlace(seat: string | undefined, props: readonly RoomLayoutProp[]): RestingPlace | undefined {
+  if (!seat) return undefined;
+  const { propId } = parseRoomPropSeatReference(seat);
+  if (props.some((prop) => prop.id === propId && isRoomPropBed(prop.asset))) return "bed";
+  return isComputerSeat(seat, props) ? "computer" : undefined;
 }
 
 export function drawMap2dDynamic(

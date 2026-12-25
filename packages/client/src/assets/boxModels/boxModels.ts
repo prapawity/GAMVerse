@@ -68,12 +68,8 @@ export function boxModelGeometry(id: string): THREE.BufferGeometry {
   return geometry;
 }
 
-const artClock = { value: 0 };
-/** Seconds on the clock of glowing, blinking and steaming parts; WorldCanvas advances it (held still for reduced motion). */
-export function setVoxelAnimationTime(seconds: number): void { artClock.value = seconds; }
-
 /** The one material every model shares (never dispose it). */
-export const boxModelMaterial = (): THREE.MeshLambertMaterial => (material ??= createArtMaterial(sharedArtTexture(), artClock));
+export const boxModelMaterial = (): THREE.MeshLambertMaterial => (material ??= createArtMaterial(sharedArtTexture()));
 
 /** One mesh at real size standing on y = 0; geometry and material are shared, so callers must not dispose them. */
 export function createBoxModelObject(id: string): THREE.Group {

@@ -126,6 +126,7 @@ export async function removeZoneParticipants(roomName: string, identities: reado
 /**
  * For people without access. Their old ticket opens the room again, so the pages of the others are told as well: they
  * take these people off the list of who may receive them (`voiceAudience.ts` in the client), and LiveKit enforces that list.
+ * The spotlight keeps no such list: there only the repeated removal helps.
  */
 export async function endVoiceAccess(roomName: string, identities: readonly string[]) {
   const told = getZoneRoomService().sendData(roomName, writeVoiceAccessEnded(identities), DataPacket_Kind.RELIABLE, { topic: VOICE_ACCESS_ENDED_TOPIC });

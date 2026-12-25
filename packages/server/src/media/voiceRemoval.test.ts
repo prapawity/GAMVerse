@@ -90,3 +90,9 @@ test("every message that ends access ends voice too, before the realtime service
   void send("offices/map", { officeId: OFFICE }); void send("members/bookings", { username: "guest" }); assert.equal(begun.length, 4);
   assert.equal(await alsoInVoice(removal, async () => false)("offices/close", { officeId: OFFICE }), false, "the answer is the one of the realtime service");
 });
+
+test("while the database does not answer nobody is taken out, and afterwards only who has no access", async t => {
+  const f = fixture(t), read = f.services.withoutAccess; f.services.withoutAccess = async () => { throw new Error("no database"); };
+  f.removal.begin(OFFICE); await settle(); await f.pass(3_000); assert.deepEqual([f.inside(TALK), f.inside(MEETING), f.log.failed], [["host", "guest"], ["guest"], 1]);
+  f.services.withoutAccess = read; await f.pass(); assert.deepEqual(f.inside(TALK), ["host"]);
+});

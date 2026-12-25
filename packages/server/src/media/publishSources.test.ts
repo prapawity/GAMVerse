@@ -27,3 +27,7 @@ test("stopping somebody's screen share also silences its sound, and nothing else
   assert.equal(await muteVoiceParticipantTracks("room", ["alice"], "screen_share", service), 2);
   assert.deepEqual(muted, ["alice:SCREEN_SHARE", "alice:SCREEN_SHARE_AUDIO"]);
 });
+
+test("nobody in the spotlight may send data messages, which the pages take for the word of the server", async () => {
+  for (const speaks of [true, false]) assert.equal((grant((await createSpotlightToken("alice", "alice-1", "spotlight-room", speaks)).token) as unknown as { canPublishData: boolean }).canPublishData, false);
+});

@@ -82,6 +82,7 @@ test("a removed member is out of the voice rooms at once while the office restar
   assert.equal((await ask("manee", "DELETE", `/offices/${officeId}/members/somchai`)).status, 200);
   await until(() => !inside(talk).includes("somchai") && !inside(meeting).includes("somchai"), "still in the voice room");
   assert.deepEqual([inside(talk), inside(meeting), inside(elsewhere)], [["keeper", "manee", "nok"], ["keeper", "manee"], ["keeper", "manee", "somchai"]]);
+  await until(() => told.length >= 2, "the others were not told");
   assert.deepEqual(told.sort(), [talk, meeting].map(room => [room, people.somchai!.identity]).sort(), "the others stop sending to that person");
   rooms.get(talk)!.add(people.somchai!.identity); await until(() => !inside(talk).includes("somchai"), "the old ticket opens the room again");
 });

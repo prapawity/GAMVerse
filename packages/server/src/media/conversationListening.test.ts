@@ -29,6 +29,7 @@ test("actual LiveKit JWTs grant Listen subscription without publishing for every
       assert.deepEqual(listen.canPublishSources ?? [], []);
       const joined = grant((await factory("join")).token);
       assert.equal(joined.canPublish, true);
+      assert.equal(joined.canPublishData, false, "the pages take a data message for the word of the server");
       assert.deepEqual(joined.canPublishSources, ["microphone", "camera", "screen_share", "screen_share_audio"]);
       assert.equal(joined.room, listen.room);
       assert.equal(grant((await factory()).token).canPublish, true);

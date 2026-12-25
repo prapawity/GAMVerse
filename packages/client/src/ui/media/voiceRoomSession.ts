@@ -66,8 +66,8 @@ export interface VoiceSessionListener<R extends VoiceRoom> {
   trackSubscribed?(room: R, track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant, target: VoiceTarget): void;
   trackUnsubscribed?(room: R, track: RemoteTrack, participant: RemoteParticipant): void;
   mediaStopped?(reason?: VoiceMediaStopReason): void;
-  /** Something the person did not do themselves, in words for the person. */
-  notice?(message: string): void;
+  /** Something the person did not do themselves, in words for the person. `stopped`: this device went away by itself. */
+  notice?(message: string, stopped?: MediaControlSource): void;
 }
 export interface VoiceRoomAdapter<R extends VoiceRoom> {
   room: R;
@@ -567,8 +567,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     if (source === VOICE_MICROPHONE_SOURCE ? this.state.muted : this.runningControl?.source === source) return;
     if (!(source in MUTED_BY_COLLEAGUE_LABELS)) return;
     if (source === VOICE_MICROPHONE_SOURCE) this.publish({ muted: true });
-    const labels = publication.track && this.endedTracks.has(publication.track) ? DEVICE_STOPPED_LABELS : MUTED_BY_COLLEAGUE_LABELS;
-    this.listener.notice?.(labels[source]);
+    const stopped = publication.track && this.endedTracks.has(publication.track) ? source : undefined;
+    this.listener.notice?.((stopped ? DEVICE_STOPPED_LABELS : MUTED_BY_COLLEAGUE_LABELS)[source], stopped);
   }
   control(run: (room: R) => Promise<unknown>, source?: MediaControlSource): Promise<void> {
     if (!this.target || this.suspended || this.disposed) return Promise.resolve();

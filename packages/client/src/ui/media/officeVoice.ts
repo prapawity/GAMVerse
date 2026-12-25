@@ -1,5 +1,6 @@
 import type { LocalAudioTrack, LocalTrackPublication, RemoteAudioTrack, Room, RoomEvent } from "livekit-client";
 import { endOfClose, triesAgain } from "../connection/officeRejoin";
+import type { MicrophoneCare } from "./microphoneCare";
 import { voiceParticipantUsername } from "./mediaIdentity";
 import { createOfficeMediaSession } from "./officeMediaSession";
 import type { RemoteAudioOutput } from "./remoteAudioOutput";
@@ -27,16 +28,23 @@ export interface OfficeVoiceParts {
   reportActivity(room: Room | null): void;
   prepareMicrophone(room: Room, track: LocalAudioTrack): void;
   notice(message: string): void;
+  /** Watches the person's own microphone. */
+  microphone: Pick<MicrophoneCare, "sessionChanged" | "roomChanged" | "trackChanged" | "deviceStopped" | "onDeliveryChanged">;
 }
+
+const ownMicrophone = (room: Room): LocalAudioTrack | null =>
+  [...room.localParticipant.audioTrackPublications.values()].find(({ source }) => String(source) === MICROPHONE_SOURCE)?.audioTrack ?? null;
 
 /** Hands on what happens in the voice room to every part of the office that depends on it. */
 export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListener<Room> {
-  const { audience, viewer, output } = parts;
+  const { audience, viewer, output, microphone } = parts;
   let stopReporting = () => {};
   return {
-    stateChanged: state => parts.showState(state),
+    stateChanged: state => { parts.showState(state); microphone.sessionChanged(state); },
     roomChanged: (room, target) => {
       viewer.roomChanged(room);
+      microphone.roomChanged(room);
+      microphone.onDeliveryChanged = () => parts.reportActivity(room);
       audience.enter(room, target);
       stopReporting();
       stopReporting = () => {};
@@ -53,6 +61,7 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
     speakersChanged: room => { parts.showSpeakers(room); viewer.speakersChanged(room); },
     localTracksChanged: (room, publication?: LocalTrackPublication) => {
       parts.showOwnTracks(room);
+      microphone.trackChanged(ownMicrophone(room));
       audience.refresh();
       parts.reportActivity(room);
       if (String(publication?.source) === MICROPHONE_SOURCE && publication?.audioTrack) parts.prepareMicrophone(room, publication.audioTrack);
@@ -62,7 +71,7 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
     },
     trackUnsubscribed: (_room, track) => { if (track.kind === AUDIO_KIND) output.detach(track as RemoteAudioTrack); },
     mediaStopped: reason => parts.notice(voiceMediaStoppedLabel(reason)),
-    notice: message => parts.notice(message),
+    notice: (message, stopped) => { if (stopped === MICROPHONE_SOURCE) void microphone.deviceStopped(); else parts.notice(message); },
   };
 }
 

@@ -7,6 +7,8 @@ import { setCamera, setScreenShare } from "./media/localMediaControls";
 import { microphoneButton } from "./media/microphoneButton";
 import { openOfficeVoice, voiceThroughConnection, type OfficeVoiceParts } from "./media/officeVoice";
 import { VoiceNotices } from "./media/VoiceNotices";
+import { MicrophoneNotices } from "./media/MicrophoneNotices";
+import { useMicrophoneCare } from "./media/useMicrophoneCare";
 import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 import { rotatedPropElevation } from "./propRotation";
 import { seatFacingRotation, seatUnreachable, duplicatePosition, PROP_PLACEMENT_ISSUE_LABEL, propPlacementIssue } from "@gammyverse/shared";
@@ -171,7 +173,7 @@ import { meetingAudioStatus, meetingAudioStatusLabel } from "./meetings/meetingA
 import "./meetings/MeetingPrejoin.css";
 import { playSocialNotificationSound, unlockSocialNotificationAudio } from "../audio/notificationSounds";
 import { unlockMovementAudio } from "../audio/movementSounds";
-import { setNoiseReduction, type NoiseReductionResult } from "../audio/noiseReduction";
+import { onNoiseFilterLost, setNoiseReduction, type NoiseReductionResult } from "../audio/noiseReduction";
 import { DROP_EVENT_LABEL, LEAVE_EVENT_LABEL, CONSENTED_CLOSE_CODE, installOfficeReconnection } from "./connection/officeReconnection";
 import { endOfClose, endOfFailedJoin, joinInTime, messageOfClose, messageOfFailedJoin, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
 import { useOfficeRejoin } from "./connection/useOfficeRejoin";
@@ -710,6 +712,7 @@ export function OfficeApp() {
   const clearVoiceError = useCallback(() => setVoiceError(null), []);
   useAutoDismiss(voiceMediaNotice, clearVoiceMediaNotice, VOICE_NOTICE_DISMISS_MS);
   useAutoDismiss(voiceError, clearVoiceError, VOICE_NOTICE_DISMISS_MS);
+  const { care: microphoneCare, facts: microphoneFacts } = useMicrophoneCare(setVoiceMediaNotice);
   useAutoDismiss(savedLook, useCallback(() => setSavedLook(null), []), VOICE_NOTICE_DISMISS_MS);
   const closeWorkspacePanel = useCallback(() => setWorkspacePanelOpen(false), []);
   useWorkspacePanelOutsideDismiss(workspacePanelOpen, closeWorkspacePanel);
@@ -1001,6 +1004,8 @@ export function OfficeApp() {
       }
       else setNoiseReductionStatus("disabled");
   };
+
+  useEffect(() => onNoiseFilterLost(reportNoiseReductionResult), []);
 
   const configureNoiseReductionForTrack = async (room: LiveKitRoomInstance, track: LocalAudioTrack) => {
     const requestedEnabled = noiseReductionEnabledRef.current;
@@ -1351,7 +1356,10 @@ export function OfficeApp() {
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, [meetingEntry, meetingTargetZoneId, status, activeOffice?.id, officeMapLayout, journeys.toPlace]);
 
-  const toggleMicrophone = () => voiceSessionRef.current?.setMuted(!selectedMicMuted);
+  const toggleMicrophone = () => {
+    if (!selectedMicMuted) microphoneCare.pressedOff();
+    return voiceSessionRef.current?.setMuted(!selectedMicMuted);
+  };
   const toggleCamera = () => voiceSessionRef.current?.control(async (room) => {
     const notice = await setCamera(room, !cameraEnabled, cameraBackgroundModeRef.current);
     if (notice) setVoiceMediaNotice(notice);
@@ -1385,6 +1393,7 @@ export function OfficeApp() {
     reportActivity: reportVoiceActivity,
     prepareMicrophone: (room, track) => void configureNoiseReductionForTrack(room, track),
     notice: setVoiceMediaNotice,
+    microphone: microphoneCare,
   };
 
   useEffect(() => {
@@ -1414,6 +1423,7 @@ export function OfficeApp() {
     if (availabilityPolicy(userStatus).suppressInterruptions) setFollowAlerts([]);
     const admission = conversationAdmissionIntentRef.current.receive(conversation, voiceRealtimeSessionKey);
     applyConversationMediaIntent(voiceSessionRef.current, conversationTarget, listening.effectiveMode, admission, voiceOffByStatus);
+    microphoneCare.arrived(admission, conversationTarget !== null && listening.effectiveMode === "join" && !voiceOffByStatus);
     if (returned) voiceSessionRef.current?.recover();
   }, [conversationTarget?.officeId, conversationTarget?.sessionKey, conversationTarget?.kind, conversationTarget?.id,
     conversationTarget?.conversationId, conversationTarget?.conversationGeneration, conversationTarget?.roomIncarnationId, conversationTarget?.mode,
@@ -2548,7 +2558,7 @@ export function OfficeApp() {
   const selectedVoiceConnected = meetingZoneActive ? voiceConnected : privateZoneId ? privateVoiceConnected : proximityVoiceConnected;
   const meetingAudioStatusValue = meetingAudioStatus({ connected: voiceConnected, reconnecting: voiceReconnecting, error: Boolean(voiceError) });
   const selectedMicMuted = meetingZoneActive ? voiceMuted : privateZoneId ? privateVoiceMuted : proximityVoiceMuted;
-  const micButton = microphoneButton({ muted: selectedMicMuted, connected: selectedVoiceConnected, reconnecting: voiceReconnecting, canPublish: canPublishConversation, disabledReason: publishingDisabledReason });
+  const micButton = microphoneButton({ muted: selectedMicMuted, connected: selectedVoiceConnected, reconnecting: voiceReconnecting, canPublish: canPublishConversation, disabledReason: publishingDisabledReason, interrupted: microphoneFacts.interrupted });
   const activeDeskZoneId = privateZoneId ?? selectedDeskZoneId;
   const selectedMapZone = selectedMapZoneId ? officeMapLayout?.zones.find((zone) => zone.id === selectedMapZoneId) ?? null : null;
   const entranceWallLength = mapZoneArea ? mapZoneEntranceSide === "north" || mapZoneEntranceSide === "south" ? mapZoneArea.width : mapZoneArea.depth : 0;
@@ -2803,6 +2813,7 @@ export function OfficeApp() {
         deskAssignmentNotice={deskAssignmentNotice.notice} onDismissDeskAssignmentNotice={deskAssignmentNotice.dismiss}
         voiceNotice={voiceMediaNotice} onDismissVoiceNotice={() => setVoiceMediaNotice(null)} availabilityError={availability.error}
         >
+      <MicrophoneNotices care={microphoneCare} actions={{ turnOn: () => void voiceSessionRef.current?.setMuted(false), use: switchMicrophoneDevice, openSettings: () => { setSettingsSection("sound"); setSettingsOpen(true); } }} />
       <VoiceNotices reconnecting={voiceReconnecting && !voiceOffByStatus} onReconnect={() => voiceSessionRef.current?.reconnect()}
         soundBlocked={remoteAudio.blocked} onUnlockSound={() => remoteAudio.output.unlock()} />
       {(meetingZoneId || privateZoneId || selectedDeskZoneId) && <div className="zone-access-control" role="group" aria-label={`${activeDeskZoneLabel ?? mediaZoneName ?? "Desk"} access settings`}>

@@ -1,0 +1,192 @@
+import type { LocalAudioTrack, Room } from "livekit-client";
+import type { MediaDeviceEntry } from "./mediaDevices";
+import { DEFAULT_MEDIA_DEVICE_ID } from "./mediaDevicePreferences";
+import { isPluggedIn, microphoneArrivals } from "./microphoneArrivals";
+import { capturedTrack, type MicrophoneLevel } from "./microphoneLevel";
+import { SilenceWatch } from "./silenceWatch";
+import type { VoiceSessionState } from "./voiceRoomSession";
+
+/** How often a switched-on microphone is looked at. */
+export const MICROPHONE_LOOK_MS = 250;
+/** A new microphone is offered this long. */
+export const FOUND_SHOWN_MS = 30_000;
+
+/** What is true about the person's own microphone now, as plain state for every screen. */
+export interface MicrophoneFacts {
+  /** The person has it on, and voice is connected. */
+  readonly on: boolean;
+  /** The computer has taken it away, for example for a phone call. Nobody hears the person; it comes back by itself. */
+  readonly interrupted: boolean;
+  /** It is on and delivers nothing at all. */
+  readonly silent: boolean;
+  /** It went off by itself: the browser no longer allows it, or the device is gone. */
+  readonly stopped: "blocked" | "gone" | null;
+  /** A microphone that was plugged in and is not used. */
+  readonly found: { readonly id: string; readonly name: string } | null;
+  /** The person had it on, came to another group, and it is off there. */
+  readonly offInNewGroup: boolean;
+}
+export type MicrophoneSaying = "back";
+export const NO_MICROPHONE_FACTS: MicrophoneFacts = { on: false, interrupted: false, silent: false, stopped: null, found: null, offInNewGroup: false };
+
+export interface MicrophoneCareDependencies {
+  listDevices(): Promise<MediaDeviceEntry[]>;
+  onDevicesChanged(listener: () => void): () => void;
+  /** null: this browser does not tell. */
+  permission(): Promise<PermissionState | null>;
+  onPermissionChanged(listener: () => void): () => void;
+  openLevel(track: MediaStreamTrack): MicrophoneLevel | null;
+  savedMicrophone(): string;
+  now(): number;
+  every(run: () => void, ms: number): () => void;
+}
+type CareRoom = Pick<Room, "switchActiveDevice">;
+
+/**
+ * Watches the person's own microphone and says what is wrong with it. It never switches a microphone on:
+ * it only goes back to the saved device while the microphone is on already.
+ */
+export class MicrophoneCare {
+  private state = NO_MICROPHONE_FACTS;
+  private readonly listeners = new Set<() => void>();
+  /** null until the browser has answered once. */
+  private devices: MediaDeviceEntry[] | null = null;
+  private deviceReads = 0;
+  private room: CareRoom | null = null;
+  private track: LocalAudioTrack | null = null;
+  private measured: { source: MediaStreamTrack; level: MicrophoneLevel | null } | null = null;
+  private silence = new SilenceWatch();
+  private stopLooking: (() => void) | null = null;
+  private stopListening: (() => void) | null = null;
+  private stopOffering: (() => void) | null = null;
+  /** The person switched it on and has not switched it off again. */
+  private wanted = false;
+  private muted = true;
+  /** Told when what the others are shown about this microphone is no longer right. */
+  onDeliveryChanged: () => void = () => {};
+  /** Something good that happened by itself. */
+  onSaid: (saying: MicrophoneSaying) => void = () => {};
+
+  constructor(private readonly dependencies: MicrophoneCareDependencies) {}
+
+  readonly facts = (): MicrophoneFacts => this.state;
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  };
+  private publish(update: Partial<MicrophoneFacts>): void {
+    const before = this.state;
+    if ((Object.keys(update) as (keyof MicrophoneFacts)[]).every(key => before[key] === update[key])) return;
+    this.state = { ...before, ...update };
+    this.listeners.forEach(listener => listener());
+    if (before.interrupted !== this.state.interrupted) this.onDeliveryChanged();
+  }
+
+  start(): () => void {
+    const stops = [this.dependencies.onDevicesChanged(() => void this.devicesChanged()), this.dependencies.onPermissionChanged(() => void this.permissionChanged())];
+    this.stopListening = () => stops.forEach(stop => stop());
+    void this.devicesChanged();
+    return () => { this.stopListening?.(); this.stopListening = null; this.endOffer(); this.roomChanged(null); };
+  }
+
+  // What the voice session says.
+  sessionChanged({ muted, connected }: Pick<VoiceSessionState, "muted" | "connected">): void {
+    this.muted = muted;
+    if (!muted) this.wanted = true;
+    this.publish({ on: !muted && connected, ...(muted ? {} : { stopped: null, offInNewGroup: false }) });
+    this.look();
+  }
+  roomChanged(room: CareRoom | null): void {
+    this.room = room;
+    if (!room) this.trackChanged(null);
+  }
+  trackChanged(track: LocalAudioTrack | null): void {
+    this.track = track;
+    this.look();
+  }
+  /** The microphone went off because its track ended. The permission tells whether to look at the browser or at the cable. */
+  async deviceStopped(): Promise<void> {
+    const permission = await this.dependencies.permission();
+    if (this.muted) this.publish({ stopped: permission === null || permission === "granted" ? "gone" : "blocked" });
+  }
+  private async permissionChanged(): Promise<void> {
+    if (this.state.stopped === "blocked" && await this.dependencies.permission() === "granted") this.publish({ stopped: null });
+  }
+  /** Entering a conversation switches the microphone off, so that nobody is heard by people they did not expect. Whoever had it on is told. */
+  arrived(admission: { known: boolean; admitted: boolean; newLease: boolean }, maySpeak: boolean): void {
+    if (!admission.known) return;
+    if (!admission.admitted || !maySpeak) this.publish({ offInNewGroup: false });
+    else if (admission.newLease && this.wanted && this.muted) this.publish({ offInNewGroup: true });
+  }
+
+  // What the person does.
+  pressedOff(): void { this.wanted = false; this.publish({ offInNewGroup: false, stopped: null }); }
+  endOffer = (): void => {
+    this.stopOffering?.();
+    this.stopOffering = null;
+    this.publish({ found: null });
+  };
+
+  private look = (): void => {
+    const source = this.state.on && this.track ? capturedTrack(this.track) : null;
+    if (!source) { this.rest(); return; }
+    this.stopLooking ??= this.dependencies.every(this.look, MICROPHONE_LOOK_MS);
+    if (this.measured?.source !== source) {
+      this.measured?.level?.close();
+      this.measured = { source, level: this.dependencies.openLevel(source) };
+      this.silence = new SilenceWatch();
+    }
+    const interrupted = source.muted, peak = interrupted ? null : this.measured.level?.peak() ?? null;
+    if (interrupted) this.silence.pause();
+    this.publish({ interrupted, silent: peak === null ? !interrupted && this.state.silent : this.silence.feed(peak, this.dependencies.now()) });
+    if (this.state.found && this.uses(source, this.state.found.id)) this.endOffer();
+  };
+  private rest(): void {
+    this.stopLooking?.();
+    this.stopLooking = null;
+    this.measured?.level?.close();
+    this.measured = null;
+    this.publish({ interrupted: false, silent: false });
+  }
+
+  private uses(source: MediaStreamTrack, deviceId: string): boolean {
+    const { deviceId: used, groupId } = source.getSettings();
+    if (used === deviceId) return true;
+    // "default" is a name for one of the others; the group tells which.
+    return used === DEFAULT_MEDIA_DEVICE_ID && Boolean(groupId) && (this.devices?.find(device => device.deviceId === deviceId) as MediaDeviceInfo | undefined)?.groupId === groupId;
+  }
+
+  private async devicesChanged(): Promise<void> {
+    const read = ++this.deviceReads;
+    let now: MediaDeviceEntry[];
+    try { now = await this.dependencies.listDevices(); }
+    catch (cause) { console.warn("Could not list the microphones.", cause); return; }
+    if (read !== this.deviceReads || !this.stopListening) return;
+    const before = this.devices;
+    this.devices = now;
+    if (this.state.found && !isPluggedIn(now, this.state.found.id)) this.endOffer();
+    const arrived = before ? microphoneArrivals(before, now) : [];
+    if (!arrived.length) return;
+    const saved = arrived.find(device => device.deviceId === this.dependencies.savedMicrophone());
+    // A microphone that is off stays off; it only remembers which device it opens next.
+    if (saved && await this.useAgain(saved.deviceId) && !this.state.stopped) return;
+    this.offer(saved ?? arrived[0]!);
+  }
+  /** The person chose this device once, so going back to it is what they asked for. */
+  private async useAgain(deviceId: string): Promise<boolean> {
+    const { room, track } = this;
+    if (!room) return false;
+    if (this.state.on && track && this.uses(capturedTrack(track), deviceId)) return true;
+    try {
+      if (!await room.switchActiveDevice("audioinput", deviceId)) return false;
+      if (this.state.on) this.onSaid("back");
+      return true;
+    } catch (cause) { console.warn("Could not go back to the saved microphone.", cause); return false; }
+  }
+  private offer(device: MediaDeviceEntry): void {
+    if (this.state.on && this.track && this.uses(capturedTrack(this.track), device.deviceId)) return;
+    this.endOffer();
+    this.publish({ found: { id: device.deviceId, name: device.label } });
+    this.stopOffering = this.dependencies.every(this.endOffer, FOUND_SHOWN_MS);
+  }
+}

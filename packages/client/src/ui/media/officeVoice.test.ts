@@ -33,6 +33,7 @@ function office() {
     audience, viewer: { roomChanged: note("viewer.room"), participantsChanged: note("viewer.participants"), speakersChanged: note("viewer.speakers") },
     output: { attach: note("sound on"), detach: note("sound off"), detachAll: matches => { calls.push(`all sound off, spotlight ${matches!({ username: "x", kind: "spotlight", source: "microphone" })}`); } },
     showState: note("state"), showRoom: note("room"), showSpeakers: note("speakers"), showOwnTracks: note("own"), reportActivity: note("activity"), prepareMicrophone: note("microphone"), notice: note("notice"),
+    microphone: { sessionChanged() {}, roomChanged() {}, trackChanged() {}, deviceStopped: async () => { calls.push("microphone stopped"); }, onDeliveryChanged() {} },
   };
   return { calls, parts };
 }
@@ -93,4 +94,10 @@ test("a lost office connection keeps voice for the hold; only a longer loss or a
   connection.returned(); assert.equal(calls.at(-1), "resume null realtime");
   for (const code of [CONSENTED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE]) { calls.length = 0; hold.end(); connection.lost(); connection.ended(code); assert.equal(hold.held, false, "a kick ends the hold at once"); assert.deepEqual(calls, ["dispose"]); }
   calls.length = 0; connection.ended(DROPPED_CLOSE_CODE); assert.deepEqual(calls, ["suspend realtime"]);
+});
+
+test("a microphone that went away by itself is looked into; a camera, or a colleague's mute, is said as it is", () => {
+  const { calls, parts } = office(); const listener = officeVoiceListener(parts);
+  listener.notice!("stopped working", "microphone"); listener.notice!("camera stopped", "camera"); listener.notice!("muted by a colleague");
+  assert.deepEqual(calls, ["microphone stopped", "notice camera stopped", "notice muted by a colleague"]);
 });

@@ -34,7 +34,7 @@ export async function accountSuspensionEndpoint(
           body: {
             ...result,
             activeSessionsDisconnected: false,
-            error: "The account is paused, but it may still be inside an office. Press again in a minute.",
+            error: "The account is paused, but an open office did not answer. This person may still be inside. To be sure, end the pause and pause the account again.",
           },
         };
       }

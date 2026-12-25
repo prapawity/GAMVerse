@@ -42,7 +42,7 @@ export async function accountRoleEndpoint(
         body: {
           ...result,
           activeSessionsDisconnected: false,
-          error: "The new rights are saved, but this person may still be inside an office with the old ones. Press again in a minute.",
+          error: "The new rights are saved, but an open office did not answer. This person keeps the old rights there until they leave it.",
         },
       };
     }

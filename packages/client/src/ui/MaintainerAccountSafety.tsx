@@ -1,31 +1,30 @@
 import { useState, type ReactNode } from "react";
+import { RESET_LINK_MINUTES } from "./entry/newPassword";
+import { plainText } from "./entry/plainRequest";
+import { Question } from "./entry/Question";
+import { CountChip } from "./lobby/LobbyCollectionControls";
+import { accessChanges, ACCOUNT_CHANGES, changeAccount, type AccountChange, type MaintainerAccount } from "./maintainerAccountActions";
+import { maintainerGoogleAvailability } from "./maintainerGoogleActions";
 import { WorkspaceDialog } from "./workspace/WorkspaceDialog";
-import { maintainerGoogleActionPath, maintainerGoogleAvailability, maintainerGoogleConfirmText, type MaintainerGoogleAction } from "./maintainerGoogleActions";
-import { errorFromBody } from "./auth/signInMethodsView";
 import "./MaintainerAccountSafety.css";
 
-export type MaintainerAccount = {
-  username: string;
-  email: string | null;
-  googleLinked?: boolean;
-  googleEmail?: string | null;
-  lastActiveAt: string | null;
-  suspendedAt: string | null;
-  role: "user" | "maintainer";
+export type { MaintainerAccount };
+const WORDS = {
+  failed: "This did not work. Nothing was changed. Try again.",
+  linkTitle: "Link for a new password", linkText: `For somebody who forgot the password. The link works once and for ${RESET_LINK_MINUTES} minutes. A new link ends the one before.`,
+  makeLink: "Make a link for a new password", makingLink: "Making the link…", linkReady: "The link is ready. Send it to this person only.", copyLink: "Copy link", linkCopied: "Link copied. Send it to this person only.", linkNotCopied: "Mark the link and copy it.",
+  rights: "Rights and pause", ownAccount: "You cannot change these for your own account.",
 };
 
-type SuspensionResponse = {
-  suspendedAt?: string | null;
-  user?: { suspendedAt?: string | null };
-  activeSessionsDisconnected?: boolean;
-  error?: string;
-};
-
-type RoleResponse = { role?: "user" | "maintainer"; activeSessionsDisconnected?: boolean; error?: string };
+function formatTimestamp(value: string | null) {
+  if (!value) return "Never";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
+}
 
 type MaintainerAccountSafetyProps = {
   accounts: MaintainerAccount[];
-  total?: number;
+  total?: number | null;
   collectionControls?: ReactNode;
   pagination?: ReactNode;
   loading?: boolean;
@@ -38,150 +37,46 @@ type MaintainerAccountSafetyProps = {
   onGenerateResetLink?: (username: string) => void | Promise<void>;
 };
 
-function formatTimestamp(value: string | null) {
-  if (!value) return "Never";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
-}
-
 export function MaintainerAccountSafety({ accounts, total = accounts.length, collectionControls, pagination, loading = false, loadError = null, onRetry, endpoint, currentUsername, onAccountUpdated, resetUrls = {}, onGenerateResetLink }: MaintainerAccountSafetyProps) {
-  const [pendingUsername, setPendingUsername] = useState<string | null>(null);
-  const [pendingResetUsername, setPendingResetUsername] = useState<string | null>(null);
-  const [statusOverrides, setStatusOverrides] = useState<Record<string, string | null>>({});
-  const [roleOverrides, setRoleOverrides] = useState<Record<string, "user" | "maintainer">>({});
-  const [feedback, setFeedback] = useState<Record<string, { message: string; error: boolean }>>({});
   const [selectedUsername, setSelectedUsername] = useState<string | null>(null);
-  const [googlePending, setGooglePending] = useState<{ username: string; action: MaintainerGoogleAction } | null>(null);
-  const [googleBusy, setGoogleBusy] = useState(false);
-  const runGoogleAction = async (account: MaintainerAccount, action: MaintainerGoogleAction) => {
-    const username = account.username;
-    setGoogleBusy(true);
-    try {
-      const response = await fetch(`${endpoint}${maintainerGoogleActionPath(username, action)}`, { method: "DELETE", credentials: "include" });
-      const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(errorFromBody(body, "Could not complete this action."));
-      setRowFeedback(username, action === "google" ? "Google disconnected." : "Email cleared.", false);
-      setGooglePending(null);
-      onAccountUpdated(action === "google" ? { ...account, googleLinked: false, googleEmail: null } : { ...account, email: null });
-    } catch (cause) { setRowFeedback(username, cause instanceof Error ? cause.message : "Could not complete this action.", true); setGooglePending(null); }
-    finally { setGoogleBusy(false); }
+  const [question, setQuestion] = useState<AccountChange | null>(null);
+  const [busy, setBusy] = useState<"change" | "link" | null>(null);
+  /** The latest state that the server confirmed, until the list was read again. */
+  const [confirmed, setConfirmed] = useState<Record<string, MaintainerAccount>>({});
+  const [feedback, setFeedback] = useState<{ text: string; problem: boolean } | null>(null);
+  const select = (username: string | null) => { setSelectedUsername(username); setQuestion(null); setFeedback(null); };
+  const run = async (kind: "change" | "link", action: () => Promise<{ text: string; problem: boolean }>) => {
+    setBusy(kind); setFeedback(null);
+    try { setFeedback(await action()); } catch (cause) { setFeedback({ text: plainText(cause, WORDS.failed), problem: true }); }
+    finally { setBusy(null); setQuestion(null); }
   };
-
-  const setRowFeedback = (username: string, message: string, error: boolean) => {
-    setFeedback((current) => ({ ...current, [username]: { message, error } }));
-  };
-
-  const generateResetLink = async (username: string) => {
-    if (!onGenerateResetLink) return;
-    setPendingResetUsername(username);
-    setFeedback((current) => ({ ...current, [username]: { message: "", error: false } }));
-    try {
-      await onGenerateResetLink(username);
-    } catch (cause) {
-      setRowFeedback(username, cause instanceof Error ? cause.message : "Could not generate a reset link.", true);
-    } finally {
-      setPendingResetUsername(null);
-    }
-  };
-
-  const copyResetLink = async (username: string, url: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setRowFeedback(username, "Reset link copied.", false);
-    } catch {
-      setRowFeedback(username, "Could not copy the reset link. Copy it from the link field instead.", true);
-    }
-  };
-
-  const updateSuspension = async (account: MaintainerAccount) => {
-    const currentlySuspended = statusOverrides[account.username] ?? account.suspendedAt;
-    const nextSuspended = !currentlySuspended;
-    const action = nextSuspended ? "suspend" : "reactivate";
-    const confirmation = nextSuspended
-      ? `Suspend ${account.username}? They will not be able to sign in or continue using active sessions.`
-      : `Reactivate ${account.username}? They will be able to sign in again.`;
-    if (!window.confirm(confirmation)) return;
-
-    setPendingUsername(account.username);
-    setFeedback((current) => ({ ...current, [account.username]: { message: "", error: false } }));
-    try {
-      const response = await fetch(`${endpoint}/api/maintainer/users/${encodeURIComponent(account.username)}/suspension`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ suspended: nextSuspended }),
-      });
-      const result = await response.json().catch(() => ({})) as SuspensionResponse;
-      const updated: MaintainerAccount = {
-        ...account,
-        suspendedAt: nextSuspended
-          ? result.suspendedAt ?? result.user?.suspendedAt ?? new Date().toISOString()
-          : result.suspendedAt ?? result.user?.suspendedAt ?? null,
-      };
-      if (!response.ok && (result.suspendedAt !== undefined || result.user?.suspendedAt !== undefined)) {
-        setStatusOverrides((current) => ({ ...current, [account.username]: updated.suspendedAt }));
-        onAccountUpdated(updated);
-      }
-      if (!response.ok) throw new Error(result.error ?? `Could not ${action} this account.`);
-      setStatusOverrides((current) => ({ ...current, [account.username]: updated.suspendedAt }));
-      onAccountUpdated(updated);
-      setRowFeedback(account.username, nextSuspended ? "Account suspended." : "Account reactivated.", false);
-    } catch (cause) {
-      setRowFeedback(account.username, cause instanceof Error ? cause.message : `Could not ${action} this account.`, true);
-    } finally {
-      setPendingUsername(null);
-    }
-  };
-
-  const updateRole = async (account: MaintainerAccount) => {
-    const currentRole = roleOverrides[account.username] ?? account.role;
-    const nextRole = currentRole === "maintainer" ? "user" : "maintainer";
-    const action = nextRole === "maintainer" ? "grant maintainer access to" : "remove maintainer access from";
-    if (!window.confirm(`Are you sure you want to ${action} ${account.username}? Their active sessions will be signed out.`)) return;
-
-    setPendingUsername(account.username);
-    setFeedback((current) => ({ ...current, [account.username]: { message: "", error: false } }));
-    try {
-      const response = await fetch(`${endpoint}/api/maintainer/users/${encodeURIComponent(account.username)}/role`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: nextRole }),
-      });
-      const result = await response.json().catch(() => ({})) as RoleResponse;
-      if (result.role === nextRole) {
-        setRoleOverrides((current) => ({ ...current, [account.username]: nextRole }));
-        onAccountUpdated({ ...account, role: nextRole });
-      }
-      if (!response.ok || result.role !== nextRole) throw new Error(result.error ?? "Could not change this account's role.");
-      setRowFeedback(account.username, nextRole === "maintainer" ? "Maintainer access granted. They must sign in again." : "Maintainer access removed. They must sign in again.", false);
-    } catch (cause) {
-      setRowFeedback(account.username, cause instanceof Error ? cause.message : "Could not change this account's role.", true);
-    } finally {
-      setPendingUsername(null);
-    }
-  };
+  const change = (account: MaintainerAccount, wanted: AccountChange) => run("change", async () => {
+    const result = await changeAccount(endpoint, account, wanted);
+    setConfirmed((current) => ({ ...current, [account.username]: result.account }));
+    onAccountUpdated(result.account);
+    return { text: result.text, problem: result.warning };
+  });
+  const makeLink = (username: string) => run("link", async () => { await onGenerateResetLink!(username); return { text: WORDS.linkReady, problem: false }; });
+  const copyLink = (url: string) => { void Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(() => setFeedback({ text: WORDS.linkCopied, problem: false }), () => setFeedback({ text: WORDS.linkNotCopied, problem: true })); };
 
   return <section className="lobby-panel maintainer-account-safety" aria-labelledby="maintainer-account-safety-title">
     <div className="card-heading">
       <div><span className="eyebrow">ACCOUNT ACCESS</span><h2 id="maintainer-account-safety-title">Accounts</h2></div>
-      <span className="count-chip">{total}</span>
+      <CountChip total={total} />
     </div>
-    <p className="empty-people">Grant or remove maintainer access, or suspend an account to block sign-in and revoke active sessions.</p>
+    <p className="empty-people">Open an account to make a link for a new password, to pause it or to change its rights.</p>
     {collectionControls}
     {loading ? <p className="empty-people" role="status">Loading platform accounts…</p> : loadError && accounts.length === 0 ? <div><p className="auth-error" role="alert">{loadError}</p>{onRetry && <button className="lobby-button" type="button" onClick={onRetry}>Retry</button>}</div> : accounts.length === 0 ? <p className="empty-people">No accounts found.</p> : <ul className="manager-member-list maintainer-account-safety-list">
-      {accounts.map((account) => {
-        const suspendedAt = statusOverrides[account.username] ?? account.suspendedAt;
-        const role = roleOverrides[account.username] ?? account.role;
-        const isSelf = account.username === currentUsername;
+      {accounts.map((listed) => {
+        const account = confirmed[listed.username] ?? listed, { suspendedAt, role } = account;
         return <li key={account.username}>
-          <button className="maintainer-account-card" type="button" onClick={() => setSelectedUsername(account.username)} aria-label={`Manage account ${account.username}`}>
+          <button className="maintainer-account-card" type="button" onClick={() => select(account.username)} aria-label={`Manage account ${account.username}`}>
             <span className="maintainer-account-safety-info">
               <strong>{account.username}</strong>
               <small>{account.email || "No email"}</small>
             </span>
             <span className="maintainer-account-card-meta">
-              <span className={`maintainer-account-status${suspendedAt ? " is-suspended" : ""}`}>{suspendedAt ? "Suspended" : "Active"}</span>
+              <span className={`maintainer-account-status${suspendedAt ? " is-suspended" : ""}`}>{suspendedAt ? "Paused" : "Active"}</span>
               <small>{role === "maintainer" ? "Maintainer" : "User"}</small>
             </span>
             <span className="maintainer-account-card-open" aria-hidden="true">›</span>
@@ -190,69 +85,49 @@ export function MaintainerAccountSafety({ accounts, total = accounts.length, col
       })}
     </ul>}
     {pagination}
+    {loadError && accounts.length > 0 && <p className="entry-problem" role="alert">{loadError}</p>}
     {selectedUsername && (() => {
-      const account = accounts.find((item) => item.username === selectedUsername);
-      if (!account) return null;
-      const suspendedAt = statusOverrides[account.username] ?? account.suspendedAt;
-      const role = roleOverrides[account.username] ?? account.role;
-      const isSelf = account.username === currentUsername;
-      const isPending = pendingUsername === account.username;
-      const isResetPending = pendingResetUsername === account.username;
-      const resetUrl = resetUrls[account.username];
-      const rowFeedback = feedback[account.username];
-      return <WorkspaceDialog className="maintainer-account-dialog" labelledBy="maintainer-account-dialog-title" onClose={() => setSelectedUsername(null)}>
+      const listed = accounts.find((item) => item.username === selectedUsername);
+      if (!listed) return null;
+      const account = confirmed[listed.username] ?? listed, { suspendedAt, role } = account;
+      const isSelf = account.username === currentUsername, resetUrl = resetUrls[account.username];
+      const { canDisconnectGoogle, canClearEmail } = maintainerGoogleAvailability(account);
+      const googleChanges: AccountChange[] = [...(canDisconnectGoogle ? ["google" as const] : []), ...(canClearEmail ? ["email" as const] : [])];
+      const askFor = (changes: AccountChange[]) => question && changes.includes(question)
+        ? <Question text={ACCOUNT_CHANGES[question].question(account.username)} action={ACCOUNT_CHANGES[question].action} danger={ACCOUNT_CHANGES[question].danger} busy={busy === "change"} onCancel={() => setQuestion(null)} onConfirm={() => void change(account, question)} />
+        : <div className="maintainer-account-dialog-actions">{changes.map((item) => <button key={item} className="lobby-button quiet" type="button" disabled={busy !== null || isSelf && !googleChanges.includes(item)} onClick={() => { setFeedback(null); setQuestion(item); }}>{ACCOUNT_CHANGES[item].action}</button>)}</div>;
+      return <WorkspaceDialog className="maintainer-account-dialog" labelledBy="maintainer-account-dialog-title" onClose={() => select(null)}>
         <header className="maintainer-account-dialog-header">
           <div><span className="eyebrow">ACCOUNT DETAILS</span><h2 id="maintainer-account-dialog-title">{account.username}</h2></div>
-          <button className="lobby-button" type="button" onClick={() => setSelectedUsername(null)} aria-label="Close account details">×</button>
+          <button className="lobby-button" type="button" onClick={() => select(null)} aria-label="Close account details">×</button>
         </header>
         <div className="maintainer-account-dialog-content">
+          {onGenerateResetLink && <section className="maintainer-account-dialog-section" aria-labelledby="account-recovery-title">
+            <h3 id="account-recovery-title">{WORDS.linkTitle}</h3>
+            <p>{WORDS.linkText}</p>
+            <button className="lobby-button primary" type="button" disabled={busy !== null} onClick={() => void makeLink(account.username)}>{busy === "link" ? WORDS.makingLink : WORDS.makeLink}</button>
+            {resetUrl && <div className="invite-link-box account-reset-link maintainer-account-reset-link"><code>{resetUrl}</code><button className="lobby-button" type="button" onClick={() => copyLink(resetUrl)}>{WORDS.copyLink}</button></div>}
+          </section>}
+          {feedback && <p className={`maintainer-account-feedback${feedback.problem ? " is-error" : ""}`} role={feedback.problem ? "alert" : "status"}>{feedback.text}</p>}
           <section className="maintainer-account-dialog-section" aria-labelledby="account-overview-title">
             <h3 id="account-overview-title">Overview</h3>
             <dl className="maintainer-account-details">
               <div><dt>Email</dt><dd>{account.email || "No email"}</dd></div>
-              {account.googleLinked && <div><dt>Google</dt><dd><span className="maintainer-account-status">Google</span> {account.googleEmail ?? ""}</dd></div>}
-              <div><dt>Platform role</dt><dd>{role === "maintainer" ? "Maintainer" : "User"}</dd></div>
-              <div><dt>Account status</dt><dd><span className={`maintainer-account-status${suspendedAt ? " is-suspended" : ""}`}>{suspendedAt ? "Suspended" : "Active"}</span></dd></div>
+              {account.googleLinked && <div><dt>Google</dt><dd>Connected {account.googleEmail ?? ""}</dd></div>}
+              <div><dt>Rights</dt><dd>{role === "maintainer" ? "Looks after GAMVerse" : "Normal member"}</dd></div>
+              <div><dt>Account</dt><dd><span className={`maintainer-account-status${suspendedAt ? " is-suspended" : ""}`}>{suspendedAt ? `Paused since ${formatTimestamp(suspendedAt)}` : "Active"}</span></dd></div>
               <div><dt>Last active</dt><dd>{formatTimestamp(account.lastActiveAt)}</dd></div>
-              {suspendedAt && <div><dt>Suspended</dt><dd>{formatTimestamp(suspendedAt)}</dd></div>}
             </dl>
           </section>
-          <section className="maintainer-account-dialog-section" aria-labelledby="account-access-title">
-            <h3 id="account-access-title">Access</h3>
-            <p>Manage platform permissions and sign-in access.</p>
-            <div className="maintainer-account-dialog-actions">
-              <button className={`lobby-button${role === "maintainer" ? " danger" : " primary"}`} type="button" disabled={Boolean(pendingUsername) || isSelf} title={isSelf ? "You cannot change your own platform role." : undefined} onClick={() => void updateRole(account)}>
-                {isPending ? "Saving…" : role === "maintainer" ? "Remove maintainer" : "Make maintainer"}
-              </button>
-              <button className={`lobby-button${suspendedAt ? " primary" : " danger"}`} type="button" disabled={Boolean(pendingUsername) || isSelf} title={isSelf ? "You cannot suspend your own maintainer account." : undefined} onClick={() => void updateSuspension(account)}>
-                {isPending ? "Saving…" : suspendedAt ? "Reactivate account" : "Suspend account"}
-              </button>
-            </div>
-            {isSelf && <small className="maintainer-account-note">Your own maintainer access and account cannot be changed here.</small>}
-          </section>
-          {(() => {
-            const { canDisconnectGoogle, canClearEmail } = maintainerGoogleAvailability(account);
-            if (!canDisconnectGoogle && !canClearEmail) return null;
-            const pending = googlePending?.username === account.username ? googlePending : null;
-            return <section className="maintainer-account-dialog-section" aria-labelledby="account-google-title">
-              <h3 id="account-google-title">Google and email</h3>
-              {pending ? <div role="group" aria-label="Confirm action"><p>{maintainerGoogleConfirmText(account.username, pending.action)}</p>
-                <div className="maintainer-account-dialog-actions">
-                  <button className="lobby-button danger" type="button" disabled={googleBusy} onClick={() => void runGoogleAction(account, pending.action)}>{googleBusy ? "Working…" : "Confirm"}</button>
-                  <button className="lobby-button" type="button" disabled={googleBusy} onClick={() => setGooglePending(null)}>Cancel</button></div></div>
-              : <div className="maintainer-account-dialog-actions">
-                {canDisconnectGoogle && <button className="lobby-button danger" type="button" onClick={() => setGooglePending({ username: account.username, action: "google" })}>Disconnect Google</button>}
-                {canClearEmail && <button className="lobby-button" type="button" onClick={() => setGooglePending({ username: account.username, action: "email" })}>Clear email</button>}
-              </div>}
-            </section>;
-          })()}
-          {onGenerateResetLink && <section className="maintainer-account-dialog-section" aria-labelledby="account-recovery-title">
-            <h3 id="account-recovery-title">Password recovery</h3>
-            <p>Generate a one-use password reset link. It expires in 15 minutes; generating another link invalidates it.</p>
-            <button className="lobby-button" type="button" disabled={isResetPending || Boolean(pendingUsername)} onClick={() => void generateResetLink(account.username)}>{isResetPending ? "Generating…" : "Generate reset link"}</button>
-            {resetUrl && <div className="invite-link-box account-reset-link maintainer-account-reset-link"><code>{resetUrl}</code><button className="lobby-button" type="button" onClick={() => void copyResetLink(account.username, resetUrl)}>Copy link</button></div>}
+          {googleChanges.length > 0 && <section className="maintainer-account-dialog-section" aria-labelledby="account-google-title">
+            <h3 id="account-google-title">Google and email</h3>
+            {askFor(googleChanges)}
           </section>}
-          {rowFeedback?.message && <p className={`maintainer-account-feedback${rowFeedback.error ? " is-error" : ""}`} role={rowFeedback.error ? "alert" : "status"} aria-live="polite">{rowFeedback.message}</p>}
+          <section className="maintainer-account-dialog-section" aria-labelledby="account-access-title">
+            <h3 id="account-access-title">{WORDS.rights}</h3>
+            {askFor(accessChanges(account))}
+            {isSelf && <small className="maintainer-account-note">{WORDS.ownAccount}</small>}
+          </section>
         </div>
       </WorkspaceDialog>;
     })()}

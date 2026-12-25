@@ -1,3 +1,5 @@
+import { requestSignal } from "./requestSignal";
+
 /** Longer than any normal answer. A person never waits longer than this without a way out. */
 export const REQUEST_LIMIT_MS = 15_000;
 const LONGEST_ANSWER_CHARACTERS = 300;
@@ -49,13 +51,12 @@ export type PlainRequest = {
 /** One request with a time limit. It fails only with a PlainError, or with the abort of the given signal. */
 export async function requestJson<T>(url: string, options: PlainRequest): Promise<T> {
   const { method = "GET", body, failure, signIn = false, signal, limitMs = REQUEST_LIMIT_MS, fetcher = fetch, offline = browserIsOffline } = options;
-  const limit = AbortSignal.timeout(limitMs);
+  // Outside of the try, so that a fault of our own is never called a silent server.
+  const content = body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const limited = requestSignal(limitMs, signal);
   let response: Response, answer: unknown;
   try {
-    response = await fetcher(url, {
-      method, credentials: "include", cache: "no-store", signal: signal ? AbortSignal.any([signal, limit]) : limit,
-      ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-    });
+    response = await fetcher(url, { method, credentials: "include", cache: "no-store", signal: limited.signal, ...content });
     const text = await response.text();
     answer = readJson(text);
     if (response.ok && answer === undefined && text.trim() !== "") throw new SyntaxError("not JSON");
@@ -63,7 +64,7 @@ export async function requestJson<T>(url: string, options: PlainRequest): Promis
     if (signal?.aborted) throw cause;
     const lost = offline();
     throw new PlainError(lost ? PLAIN_WORDS.offline : PLAIN_WORDS.away, { kind: lost ? "offline" : "away" });
-  }
+  } finally { limited.done(); }
   if (response.ok) return (answer ?? {}) as T;
   const { error, reason, suggestion } = (typeof answer === "object" && answer !== null ? answer : {}) as Record<string, unknown>;
   const said = typeof error === "string" && error !== "" && error.length <= LONGEST_ANSWER_CHARACTERS ? error : undefined;

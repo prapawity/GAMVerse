@@ -1,5 +1,5 @@
 import { enableDevice } from "./deviceFallback";
-import { mediaControlError, type MediaControlSource } from "./mediaControlError";
+import { mediaControlError, voiceConnectionError, type MediaControlSource } from "./mediaControlError";
 import type { DisconnectReason, RoomConnectOptions, RoomEvent, LocalParticipant, LocalTrack, LocalTrackPublication, RemoteParticipant, RemoteTrack, RemoteTrackPublication, RoomEventCallbacks, TrackEvent, TrackPublishOptions } from "livekit-client";
 import { isVoiceAuthorizationDenied, isVoiceSignInEnded } from "./voiceToken";
 import { voiceTargetKey, type VoiceTarget } from "./voiceTarget";
@@ -13,7 +13,6 @@ export const VOICE_MEDIA_RELEASE_ATTEMPTS = 5;
 /** How long captured camera/screen waits for the same audience to return after the target goes null. */
 export const VOICE_MEDIA_HOLD_MS = 30_000;
 const VOICE_RETRY_MULTIPLIER = 2;
-const VOICE_CONNECTION_ERROR_LABEL = "Could not connect to voice.";
 const VOICE_CAMERA_SOURCE = "camera";
 const VOICE_SCREEN_SHARE_SOURCE = "screen_share";
 const VOICE_SCREEN_SHARE_AUDIO_SOURCE = "screen_share_audio";
@@ -303,9 +302,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.teardown = Promise.allSettled([this.teardown, disconnect]).then(results => {
       const failure = results.find(result => result.status === "rejected");
       if (failure?.status !== "rejected" || !this.current(generation, null)) return;
-      const error = failure.reason instanceof Error ? failure.reason : new Error(VOICE_CONNECTION_ERROR_LABEL);
-      if (this.target) console.warn(error);
-      else this.publish({ error, busy: false });
+      if (this.target) console.warn(failure.reason);
+      else this.publish({ error: voiceConnectionError(failure.reason), busy: false });
     });
   }
   private start(): void {
@@ -357,7 +355,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       if (!this.current(generation, room)) return;
       this.pendingRoom = null;
       // Cancelled/CLIENT_INITIATED on the current generation is a real failure.
-      const error = cause instanceof Error ? cause : new Error(VOICE_CONNECTION_ERROR_LABEL);
+      const error = cause instanceof Error ? cause : voiceConnectionError(cause);
       this.log("join failed", { message: error.message, retries: this.retries });
       this.fail(error);
     }
@@ -428,7 +426,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     if (isVoiceAuthorizationDenied(error) || this.authorizationDenied?.(error)) {
       this.discardRetainedMedia("connection-lost");
       // Nobody can hear this person from here on, so the microphone must not look switched on.
-      this.publish({ error, busy: false, reconnecting: false, ...(isVoiceSignInEnded(error) ? { muted: true } : {}) }); return;
+      this.publish({ error: voiceConnectionError(error), busy: false, reconnecting: false, ...(isVoiceSignInEnded(error) ? { muted: true } : {}) }); return;
     }
     if (this.retries >= VOICE_MEDIA_RELEASE_ATTEMPTS) this.discardRetainedMedia("connection-lost");
     this.publish({ error: null, busy: true, reconnecting: true });

@@ -32,14 +32,24 @@ test("401 means the sign-in ended, except where a password was asked for", async
 
 test("a request that hangs ends after its limit, and one that is no longer wanted ends quietly", async () => {
   const hanging = ((_url: string, init: RequestInit) => new Promise((_resolve, reject) => { init.signal!.addEventListener("abort", () => reject(init.signal!.reason)); })) as unknown as typeof fetch;
-  // The limit of the platform does not keep a test process alive.
-  const alive = setInterval(() => {}, 1000);
+  assert.equal((await failureOf(requestJson("/auth/me", { failure: "x", fetcher: hanging, limitMs: 10, offline: () => false }))).message, PLAIN_WORDS.away);
+  const gone = new AbortController(), request = requestJson("/auth/me", { failure: "x", fetcher: hanging, signal: gone.signal });
+  gone.abort();
+  await assert.rejects(request, { name: "AbortError" });
+});
+
+test("a browser without the newer ways to stop a request gets its answer all the same", async () => {
+  const newer = AbortSignal as unknown as Record<string, unknown>, kept = { any: newer.any, timeout: newer.timeout };
+  newer.any = undefined; newer.timeout = undefined;
   try {
-    assert.equal((await failureOf(requestJson("/auth/me", { failure: "x", fetcher: hanging, limitMs: 10, offline: () => false }))).message, PLAIN_WORDS.away);
-    const gone = new AbortController(), request = requestJson("/auth/me", { failure: "x", fetcher: hanging, signal: gone.signal });
-    gone.abort();
-    await assert.rejects(request, { name: "AbortError" });
-  } finally { clearInterval(alive); }
+    const page = new AbortController();
+    assert.deepEqual(await requestJson("/auth/me", { failure: "x", fetcher: answering(Response.json({ user: "mia" })), signal: page.signal }), { user: "mia" });
+  } finally { Object.assign(newer, kept); }
+});
+
+test("a fault in our own code is not called a silent server", async () => {
+  const circle: Record<string, unknown> = {}; circle.self = circle;
+  await assert.rejects(requestJson("/offices", { method: "POST", body: circle, failure: "x", fetcher: answering(Response.json({})) }), (cause) => !(cause instanceof PlainError));
 });
 
 test("texts of the browser and the program never reach a person, our own sentences do", () => {
@@ -52,8 +62,8 @@ test("texts of the browser and the program never reach a person, our own sentenc
   }
 });
 
-/** These read the text to recognise or log an error; they do not show it. */
-const NOT_ON_SCREEN = ["entry/plainRequest.ts", "media/voiceRoomSession.ts", "media/mediaControlError.ts"];
+/** The filter itself, and the voice log. What voice shows is tested in media/mediaControlError.test.ts and media/voiceRoomSession.test.ts. */
+const NOT_ON_SCREEN = ["entry/plainRequest.ts", "media/voiceRoomSession.ts"];
 test("no screen shows the text of an unknown error", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !NOT_ON_SCREEN.includes(file));

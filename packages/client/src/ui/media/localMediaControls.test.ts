@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setCamera, setScreenShare } from "./localMediaControls";
-import { mediaControlError } from "./mediaControlError";
 
 function room(missing: string[] = []) {
   const captures: any[] = []; const stopped: string[] = [];
@@ -45,14 +44,4 @@ test("a shared tab brings its sound along, but never the sound of the office its
   assert.deepEqual(capture.audio, { echoCancellation: false, noiseSuppression: false, autoGainControl: false });
   assert.equal(capture.systemAudio, "exclude"); assert.equal(capture.selfBrowserSurface, "exclude");
   assert.deepEqual(unmuted, ["screen_share_audio"], "the microphone stays as it was");
-});
-
-test("every media failure has a readable message", () => {
-  for (const name of ["OverconstrainedError", "NotFoundError", "NotReadableError", "NotAllowedError", "AbortError"])
-    for (const source of ["microphone", "camera", "screen_share", undefined] as const) {
-      const error = mediaControlError(new DOMException("", name), source);
-      assert.ok(error.message.length > 20, `${name} ${source}: "${error.message}"`);
-    }
-  const own = new Error("Device disconnected");
-  assert.equal(mediaControlError(own, "camera"), own);
 });

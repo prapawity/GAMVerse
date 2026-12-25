@@ -1,4 +1,4 @@
-import { applyMapPropsPatch, type RoomLayout, type ServerMapState } from "@gammyverse/shared";
+import { applyMapPropsPatch, isMapRevision, type RoomLayout, type ServerMapState } from "@gammyverse/shared";
 
 /** Bursts of `office-map` messages inside this window are applied as one scene rebuild. */
 export const OFFICE_MAP_APPLY_WINDOW_MS = 300;
@@ -83,4 +83,9 @@ export function resolvePropsPatch(known: ServerMapState | null, payload: unknown
   if (known?.revision !== undefined && revision <= known.revision) return { kind: "stale" };
   const next = applyMapPropsPatch(known, payload);
   return next ? { kind: "apply", next } : { kind: "resync" };
+}
+
+/** After a reconnect the room says which map it has. True when this client missed a change and has to ask for the map. */
+export function missedMapChange(known: ServerMapState | null, payload: unknown): boolean {
+  return known !== null && isMapRevision(payload) && payload.revision !== known.revision;
 }

@@ -1524,7 +1524,7 @@ export function OfficeApp() {
       } else reportVoiceActivity(null);
     },
     participantsChanged: remoteMediaViewer.participantsChanged,
-    speakersChanged: updateVoiceRoomSpeakers,
+    speakersChanged: room => { updateVoiceRoomSpeakers(room); remoteMediaViewer.speakersChanged(room); },
     localTracksChanged: (room, publication) => {
       syncLocalMediaControls(room);
       reportVoiceActivity(room);

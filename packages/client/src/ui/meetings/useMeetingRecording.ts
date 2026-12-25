@@ -9,7 +9,7 @@ type RecordingState = "idle" | "awaiting-consent" | "consent-progress" | "record
 type ConsentRequest = { requestId: string; zoneId: string; requesterName: string };
 type ServerMessage = { zoneId?: unknown; requestId?: unknown; status?: unknown; requesterSessionId?: unknown; requesterName?: unknown; participantCount?: unknown; acceptedCount?: unknown; declinedBy?: unknown; message?: unknown };
 /** My own request, from asking for consent until the file is saved. */
-type OwnRequest = { requestId: string; room: NonNullable<OfficeRoom>; zoneId: string; stream: MediaStream; capture: LocalCapture | null; ended: boolean };
+type OwnRequest = { requestId: string; room: NonNullable<OfficeRoom>; zoneId: string; stream: MediaStream; capture: LocalCapture | null; ended: boolean; officeName: string };
 const MAX_LOCAL_RECORDING_MB = MAX_LOCAL_RECORDING_BYTES / (1024 * 1024);
 const MAX_LOCAL_RECORDING_DURATION_MINUTES = MAX_LOCAL_RECORDING_DURATION_MS / 60_000;
 const MESSAGE_DURATION_MS = 8_000;
@@ -80,7 +80,7 @@ export function useMeetingRecording({ room, zoneId, active, connected, officeNam
     const { completion } = result;
     if (completion.kind === "failed") setError(`Recording could not be finalized within the ${MAX_LOCAL_RECORDING_MB} MB size limit. No file was downloaded.`);
     if (completion.kind !== "download") return;
-    download(result, officeNameRef.current);
+    download(result, own.officeName);
     setNotice(completion.reason === "duration" ? `Recording reached the ${MAX_LOCAL_RECORDING_DURATION_MINUTES}-minute limit and was downloaded.`
       : completion.reason === "bytes" ? `Recording reached the ${MAX_LOCAL_RECORDING_MB} MB limit and was downloaded.` : "Recording downloaded to this device.");
   }, []);
@@ -126,7 +126,7 @@ export function useMeetingRecording({ room, zoneId, active, connected, officeNam
     if (!current) { stopTracks(stream); return; }
     if (stream && (!stream.getAudioTracks().length || !stream.getVideoTracks().length)) failure = "Choose a screen or browser tab and enable its audio to record the meeting.";
     if (!stream || failure) { stopTracks(stream); setError(failure); return; }
-    const own: OwnRequest = { requestId: crypto.randomUUID(), room, zoneId, stream, capture: null, ended: false };
+    const own: OwnRequest = { requestId: crypto.randomUUID(), room, zoneId, stream, capture: null, ended: false, officeName: officeNameRef.current };
     ownRef.current = own;
     setRequesterName("You");
     setState("awaiting-consent");

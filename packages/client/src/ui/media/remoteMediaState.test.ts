@@ -77,7 +77,7 @@ test("first incoming stream opens whenever no streams are currently selected", (
   assert.equal(selection(viewer)?.track, camera.track);
   participant.videoTrackPublications.clear();
   viewer.refresh(room);
-  assert.deepEqual(viewer.snapshot, { tiles: [], selected: null, minimized: false });
+  assert.deepEqual(viewer.snapshot, { tiles: [], selected: null, minimized: false, grid: [], hiddenCameraCount: 0 });
   const screen = publication("screen_share");
   participant.videoTrackPublications.set(screen.trackSid, screen);
   viewer.refresh(room);
@@ -107,7 +107,7 @@ test("room changes clear video immediately and stale room callbacks cannot resto
   viewer.setRoom(old.room);
   viewer.refresh(old.room);
   viewer.setRoom(null);
-  assert.deepEqual(viewer.snapshot, { tiles: [], selected: null, minimized: false });
+  assert.deepEqual(viewer.snapshot, { tiles: [], selected: null, minimized: false, grid: [], hiddenCameraCount: 0 });
   assert.equal(viewer.refresh(old.room), false);
   viewer.setRoom(next.room);
   viewer.refresh(next.room);
@@ -174,4 +174,34 @@ test("screen camera PiP selects only the screen publisher's subscribed camera", 
   participant.videoTrackPublications.delete(camera.trackSid);
   assert.equal(screenCameraTile(remoteMediaTiles(room), selected), undefined);
   assert.equal(screenCameraTile(tiles, null), undefined);
+});
+
+test("everybody's camera is subscribed and shown side by side; one can be opened alone and closed again", () => {
+  const { room, transport } = fixture(publication("camera"));
+  const cameras = ["bob", "carol"].map(name => {
+    const camera = publication("camera", `${name}-camera`); camera.isDesired = false;
+    transport.remoteParticipants.set(name, { identity: name, name, videoTrackPublications: new Map([[camera.trackSid, camera]]) });
+    return camera;
+  });
+  const viewer = new RemoteMediaViewerState();
+  viewer.setRoom(room); viewer.refresh(room);
+  assert.deepEqual(viewer.snapshot.grid.map(tile => tile.username), ["alice", "bob", "carol"]);
+  assert.deepEqual(cameras.map(camera => camera.isDesired), [true, true]);
+  viewer.open("bob:bob-camera"); viewer.refresh(room);
+  assert.equal(selection(viewer)?.username, "bob"); assert.deepEqual(viewer.snapshot.grid, []);
+  viewer.showAll();
+  assert.equal(viewer.snapshot.grid.length, 3);
+  transport.remoteParticipants.delete("bob"); transport.remoteParticipants.delete("carol"); viewer.refresh(room);
+  assert.deepEqual(viewer.snapshot.grid, [], "a single camera keeps the whole stage");
+});
+
+test("a screen share takes the stage while the visible cameras stay subscribed for the people list", () => {
+  const camera = publication("camera"); const screen = publication("screen_share");
+  const { room, transport } = fixture(camera);
+  const other = publication("camera", "bob-camera"); other.isDesired = false;
+  transport.remoteParticipants.set("bob", { identity: "bob", name: "Bob", videoTrackPublications: new Map([["bob-camera", other], [screen.trackSid, screen]]) });
+  const viewer = new RemoteMediaViewerState();
+  viewer.setRoom(room); viewer.refresh(room);
+  assert.equal(selection(viewer)?.source, "screen_share"); assert.deepEqual(viewer.snapshot.grid, []);
+  assert.deepEqual([camera.isDesired, other.isDesired], [true, true]);
 });

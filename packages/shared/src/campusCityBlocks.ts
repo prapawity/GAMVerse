@@ -1,4 +1,4 @@
-import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
+import { ROOM_PROP_CATALOG, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
 
 const CITY_BUILDING_CLEARANCE_M = 1;
 const CITY_TREE_CLEARANCE_M = 0.3;
@@ -29,7 +29,7 @@ function treeAsset(index: number) {
 /** A deterministic city plaza between each pair of populated team blocks. */
 export function appendCampusCityBlocks(layout: RoomLayout) {
   const add = (id: string, asset: string, x: number, z: number, clearanceM: number) => {
-    const definition = ROOM_PROP_CATALOG.find(item => item.asset === asset);
+    const definition = roomPropDefinition(asset);
     if (!definition || !layout.dimensions) return false;
     const candidate: RoomLayoutProp = { id, asset, x, z, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth };
     if (Math.abs(x) + candidate.width / 2 > layout.dimensions.width / 2 || Math.abs(z) + candidate.depth / 2 > layout.dimensions.depth / 2) return false;

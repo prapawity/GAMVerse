@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { registerDeskEndpoints } from "./deskEndpoints.js";
+import { DESK_CHANGES_PER_PERSON, registerDeskEndpoints } from "./deskEndpoints.js";
 import type { HttpRequest, HttpResponse, requestSession } from "./middleware.js";
 const OFFICE_ID = "00000000-0000-4000-8000-000000000001";
 const DESK_ID = "00000000-0000-4000-8000-000000000002";
@@ -33,4 +33,15 @@ test("claim endpoint rejects missing session and membership denial without notif
   assert.equal(anonymous.output.status, 401); assert.deepEqual(anonymous.changes, []);
   const outsider = fixture(true, true); await outsider.handlers.get(CLAIM_PATH)!(outsider.request, outsider.response);
   assert.equal(outsider.output.status, 403); assert.deepEqual(outsider.notifications, []);
+});
+test("one person cannot save desk changes without end, and reading the desks is not limited", async () => {
+  const f = fixture();
+  for (let index = 0; index < DESK_CHANGES_PER_PERSON; index += 1) await f.handlers.get(CLAIM_PATH)!(f.request, f.response);
+  assert.equal(f.changes.length, DESK_CHANGES_PER_PERSON);
+  await f.handlers.get(CLAIM_PATH.replace("/claim", "/unclaim"))!(f.request, f.response);
+  assert.equal(f.output.status, 429);
+  assert.deepEqual([f.changes.length, f.notifications.length], [DESK_CHANGES_PER_PERSON, DESK_CHANGES_PER_PERSON]);
+  f.output.status = 200;
+  await f.handlers.get("/offices/:officeId/desks")!(f.request, f.response);
+  assert.equal(f.output.status, 200);
 });

@@ -11,9 +11,9 @@ const QUARTER_TURN_RAD = Math.PI / 2;
 const STEP_SEC = 1 / 60;
 const CONVERGENCE_STEPS_COUNT = 300;
 const DISPLACEMENT_M = 5;
-const EXPECTED_EYE_HEIGHT_M = 1.42;
+const EXPECTED_EYE_HEIGHT_M = 1.3;
 const EXPECTED_TPP_FOV_DEG = 38;
-const EXPECTED_FPP_FOV_DEG = 68;
+const EXPECTED_FPP_FOV_DEG = 60;
 const CONTINUOUS: CameraSmoothing = { reduceMotion: false, modeChanged: false, roomChanged: false };
 
 const SHOULDER_OFFSET_M = 0.68;

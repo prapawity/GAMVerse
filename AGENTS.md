@@ -61,6 +61,7 @@ This is the single rulebook for coding agents (Claude, Codex) and contributors. 
 
 - `pnpm build` must pass for any TypeScript change.
 - Behaviour changes need a test that fails when the change is reverted, or a stated browser check.
+- A new or changed screen is designed and checked by `gamverse-ux`; `scripts/ui-review/measureScreen.mjs` measures letters, colour pairs and press targets in the running page.
 - Multiplayer behaviour (movement, facing, presence, voice zones) is verified with two browser sessions on the Compose stack. Say which checks were run and which were not.
 
 ## Agents
@@ -71,6 +72,7 @@ Project agents live in `.claude/agents/` (Claude) and `.codex/agents/` (Codex). 
 | --- | --- | --- |
 | Client UI, world, camera, 2D map, voice sessions | `gamverse-client-dev` (sonnet) | `gamverse-client` |
 | Server, shared rules, media grants, migrations | `gamverse-server-dev` (sonnet) | `gamverse-server` |
+| UX/UI of every screen and tool: design before building, review in the browser, check after | `gamverse-ux` (opus) | `gamverse-ux` |
 | Review | `gamverse-reviewer` (opus) for Codex diffs | `gamverse-reviewer` for plans and Claude diffs |
 | Build/test runs and counts | `gamverse-verifier` (haiku) | — |
 

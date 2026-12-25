@@ -12,7 +12,6 @@ const BADGE_HEIGHT_M = 2.35;
 const BADGE_RENDER_ORDER = 11;
 const BADGE_INK_COLOR = "#fff";
 const BADGE_TEXT_FONT_PX = 52;
-const BADGE_TOILET_FONT_PX = 29;
 const BADGE_COFFEE_FONT_PX = 43;
 
 export function makeUserStatusBadge(status: UserStatus): Sprite {
@@ -28,7 +27,7 @@ export function makeUserStatusBadge(status: UserStatus): Sprite {
   context.lineWidth = BADGE_STROKE_PX;
   context.stroke();
   context.fillStyle = BADGE_INK_COLOR;
-  const fontPx = status === "toilet" ? BADGE_TOILET_FONT_PX : status === "coffee-break" ? BADGE_COFFEE_FONT_PX : BADGE_TEXT_FONT_PX;
+  const fontPx = status === "coffee-break" ? BADGE_COFFEE_FONT_PX : BADGE_TEXT_FONT_PX;
   context.font = `800 ${fontPx}px Arial, sans-serif`;
   context.textAlign = "center";
   context.textBaseline = "middle";

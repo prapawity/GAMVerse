@@ -1,83 +1,57 @@
-import { useId, useRef, useState, type FormEvent } from "react";
-import type { CampusInteriorPreset } from "@gammyverse/shared";
-import { WorkspaceDialog } from "./WorkspaceDialog";
+import { useRef, useState } from "react";
+import { EntryProblem } from "../entry/EntryPage";
+import { Button, Choice, SearchField, TextField } from "../kit";
+import { useWords } from "../words/useWords";
+import { CalmDialog } from "./CalmDialog";
+import { NEW_OFFICE_MAPS, PEOPLE_MAX_COUNT, PEOPLE_MIN_COUNT, peopleCountFits, TEAM_MAX_PEOPLE, teamsNeeded, wholeNumber, type NewOfficeMapKind } from "./newOfficeMap";
 import { MAX_OFFICE_TEAM_COUNT, TEAM_NAME_MAX_CHARACTERS, defaultOfficeTeamName } from "./teamNames";
-import "./CreateOfficeDialog.css";
 
-const OFFICE_NAME_MIN_CHARACTERS = 2;
 const OFFICE_NAME_MAX_CHARACTERS = 64;
-const PEOPLE_MIN_COUNT = 1;
-const PEOPLE_MAX_COUNT = 4_000;
-const TEAMS_MIN_COUNT = 1;
-const TEAMS_MAX_COUNT = MAX_OFFICE_TEAM_COUNT;
-const WHOLE_NUMBER_STEP_COUNT = 1;
-const CREATE_LABEL = "Create office";
-const CLOSE_LABEL = "Close create office";
-const NAME_LABEL = "Office name";
-const PEOPLE_LABEL = "Total people";
-const TEAMS_LABEL = "Teams";
-const TEAM_NAMES_LABEL = "Team names";
-const TEAM_NAMES_HINT = "Search for a team or move through the pages. Names appear on its generated offices.";
-const REQUIRED_TEAM_NAME_LABEL = "Enter a name for every team.";
-const TEAM_NAME_PAGE_SIZE = 8;
-const INTERIORS_LABEL = "New office interiors";
-const FURNISHED_LABEL = "Furnished starter (recommended)";
-const EMPTY_LABEL = "Empty interiors";
-const FURNISHED_HINT = "Add starter desks, seating and shared furniture to this new office.";
-const EMPTY_HINT = "Create the rooms and layout without starter furniture.";
-const DESCRIPTION_LABEL = "Set a name and team size. We’ll generate a campus map to fit.";
-const INVALID_COUNTS_LABEL = "Total people must divide evenly across teams, with 1–16 people per team.";
-const CANCEL_LABEL = "Cancel";
-const SUBMIT_LABEL = "Create office & map";
-const CREATING_LABEL = "Creating…";
+/** So many names stand on the sheet at once; the others are on the next pages. */
+const NAMES_ON_A_PAGE = 6;
+
 export interface CreateOfficeDialogProps {
   name: string; totalPeople: number; teamCount: number; teamNames: string[]; teamNamesValid: boolean; peoplePerTeam: number; inputsValid: boolean;
-  interiors: CampusInteriorPreset; busy: boolean; error: string | null; creationEnabled: boolean | null;
+  mapKind: NewOfficeMapKind; busy: boolean; error: string | null; creationEnabled: boolean | null;
   onNameChange(value: string): void; onTotalPeopleChange(value: number): void; onTeamCountChange(value: number): void; onTeamNameChange(index: number, value: string): void;
-  onInteriorsChange(value: CampusInteriorPreset): void; onSubmit(event: FormEvent<HTMLFormElement>): void; onClose(): void;
+  onMapKindChange(value: NewOfficeMapKind): void; onSubmit(): void; onClose(): void;
 }
+
+/** A new office: its name, how many people, the names of the teams, and the kind of map. */
 export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
-  const id = useId();
-  const nameRef = useRef<HTMLInputElement>(null);
-  const [teamSearch, setTeamSearch] = useState("");
-  const [teamPage, setTeamPage] = useState(0);
-  const namedTeamCount = props.teamNames.slice(0, props.teamCount).filter((name) => name.trim().length > 0).length;
-  const query = teamSearch.trim().toLocaleLowerCase();
-  const visibleTeamIndexes = Array.from({ length: Math.max(0, props.teamCount) }, (_, index) => index)
-    .filter((index) => !query || defaultOfficeTeamName(index).toLocaleLowerCase().includes(query) || props.teamNames[index]?.toLocaleLowerCase().includes(query));
-  const pageCount = Math.max(1, Math.ceil(visibleTeamIndexes.length / TEAM_NAME_PAGE_SIZE));
-  const visiblePage = Math.min(teamPage, pageCount - 1);
-  const pageTeamIndexes = visibleTeamIndexes.slice(visiblePage * TEAM_NAME_PAGE_SIZE, (visiblePage + 1) * TEAM_NAME_PAGE_SIZE);
-  const close = () => { if (!props.busy) props.onClose(); };
-  return <WorkspaceDialog labelledBy={`${id}-title`} onClose={close} initialFocusRef={nameRef} className="office-creation-dialog">
-    <form onSubmit={props.onSubmit} aria-busy={props.busy}>
-      <header><h2 id={`${id}-title`}>{CREATE_LABEL}</h2><button type="button" disabled={props.busy} aria-label={CLOSE_LABEL} onClick={close}>×</button></header>
-      <div className="office-creation-body"><p>{DESCRIPTION_LABEL}</p>
-        <fieldset disabled={props.busy}>
-          <label htmlFor={`${id}-name`}>{NAME_LABEL}</label><input ref={nameRef} id={`${id}-name`} required minLength={OFFICE_NAME_MIN_CHARACTERS} maxLength={OFFICE_NAME_MAX_CHARACTERS} value={props.name} onChange={event => props.onNameChange(event.target.value)} />
-          <div className="office-creation-counts"><label htmlFor={`${id}-people`}>{PEOPLE_LABEL}<input id={`${id}-people`} type="number" min={PEOPLE_MIN_COUNT} max={PEOPLE_MAX_COUNT} step={WHOLE_NUMBER_STEP_COUNT} value={props.totalPeople} onChange={event => props.onTotalPeopleChange(Number(event.target.value))} /></label>
-            <label htmlFor={`${id}-teams`}>{TEAMS_LABEL}<input id={`${id}-teams`} type="number" min={TEAMS_MIN_COUNT} max={TEAMS_MAX_COUNT} step={WHOLE_NUMBER_STEP_COUNT} value={props.teamCount} onChange={event => props.onTeamCountChange(Number(event.target.value))} /></label></div>
-          {props.inputsValid ? <p>{props.peoplePerTeam} people per team · {props.totalPeople} ÷ {props.teamCount}</p> : <p role="alert">{INVALID_COUNTS_LABEL}</p>}
-        </fieldset>
-        <fieldset disabled={props.busy} className="office-creation-team-names"><legend>{TEAM_NAMES_LABEL}</legend><p>{TEAM_NAMES_HINT}</p>
-          <div className="office-creation-team-name-toolbar">
-            <label htmlFor={`${id}-team-search`}>Find a team<input id={`${id}-team-search`} type="search" value={teamSearch} placeholder="Search team name or number" onChange={(event) => { setTeamSearch(event.target.value); setTeamPage(0); }} /></label>
-            <span className="office-creation-team-progress" aria-live="polite"><strong>{namedTeamCount}</strong> / {props.teamCount} named</span>
-          </div>
-          <div className="office-creation-team-progress-track" role="progressbar" aria-label="Teams named" aria-valuemin={0} aria-valuemax={Math.max(1, props.teamCount)} aria-valuenow={namedTeamCount}><span style={{ width: `${props.teamCount ? namedTeamCount / props.teamCount * 100 : 0}%` }} /></div>
-          <div className="office-creation-team-name-fields">{pageTeamIndexes.map((index) => <label key={index} htmlFor={`${id}-team-${index + 1}`}><span>{defaultOfficeTeamName(index)}</span><input id={`${id}-team-${index + 1}`} name={`team-name-${index + 1}`} required maxLength={TEAM_NAME_MAX_CHARACTERS} value={props.teamNames[index] ?? ""} onChange={event => props.onTeamNameChange(index, event.target.value)} /></label>)}</div>
-          {visibleTeamIndexes.length === 0 && <p className="office-creation-team-empty">No teams match “{teamSearch}”.</p>}
-          {visibleTeamIndexes.length > TEAM_NAME_PAGE_SIZE && <nav className="office-creation-team-pages" aria-label="Team name pages"><button type="button" disabled={visiblePage === 0} onClick={() => setTeamPage((page) => Math.max(0, page - 1))}>Previous</button><span>Page {visiblePage + 1} of {pageCount}</span><button type="button" disabled={visiblePage >= pageCount - 1} onClick={() => setTeamPage((page) => Math.min(pageCount - 1, page + 1))}>Next</button></nav>}
-          {!props.teamNamesValid && <p role="alert">{REQUIRED_TEAM_NAME_LABEL}</p>}
-        </fieldset>
-        <fieldset disabled={props.busy} className="office-creation-interiors"><legend>{INTERIORS_LABEL}</legend>
-          <label><input type="radio" name={`${id}-interiors`} value="furnished" checked={props.interiors === "furnished"} onChange={() => props.onInteriorsChange("furnished")} /><span><strong>{FURNISHED_LABEL}</strong><small>{FURNISHED_HINT}</small></span></label>
-          <label><input type="radio" name={`${id}-interiors`} value="empty" checked={props.interiors === "empty"} onChange={() => props.onInteriorsChange("empty")} /><span><strong>{EMPTY_LABEL}</strong><small>{EMPTY_HINT}</small></span></label>
-        </fieldset>
-        {props.creationEnabled !== true && <p role="status">{props.creationEnabled === false ? "Office creation is turned off by a maintainer." : "Office creation availability is being checked or is unavailable."}</p>}
-        {props.error && <p role="alert">{props.error}</p>}
+  const say = useWords(), nameField = useRef<HTMLInputElement>(null), needed = teamsNeeded(props.totalPeople);
+  const whyNot = props.creationEnabled === false ? say("lobby.creationOff") : props.creationEnabled === null ? say("lobby.creationUnknown") : undefined;
+  const shown = (count: number) => Number.isNaN(count) ? "" : String(count);
+  return <CalmDialog title={say("entry.newOffice")} sub={say("create.text")} initialFocusRef={nameField} onClose={() => { if (!props.busy) props.onClose(); }} foot={<>
+    {props.error && <EntryProblem text={props.error} />}
+    <Button wide kind="main" icon="plus" word={say(props.busy ? "create.making" : "create.make")} why={whyNot} busy={props.busy} stopped={!props.inputsValid || !props.teamNamesValid} onPress={props.onSubmit} />
+  </>}>
+    <form className="calm-form" noValidate onSubmit={(event) => { event.preventDefault(); props.onSubmit(); }}>
+      <TextField label={say("create.name")} inputRef={nameField} maxLength={OFFICE_NAME_MAX_CHARACTERS} value={props.name} onChange={props.onNameChange} />
+      <div className="calm-numbers">
+        <TextField label={say("create.people")} inputMode="numeric" value={shown(props.totalPeople)} onChange={(text) => props.onTotalPeopleChange(wholeNumber(text))} />
+        <TextField label={say("create.teams")} inputMode="numeric" value={shown(props.teamCount)} onChange={(text) => props.onTeamCountChange(Math.min(wholeNumber(text), MAX_OFFICE_TEAM_COUNT))} />
       </div>
-      <footer><button type="button" disabled={props.busy} onClick={close}>{CANCEL_LABEL}</button><button className="office-creation-submit" type="submit" disabled={props.busy || props.creationEnabled !== true || !props.inputsValid || !props.teamNamesValid}>{props.busy ? CREATING_LABEL : SUBMIT_LABEL}</button></footer>
+      {props.inputsValid ? <p>{say("create.fits", { teams: props.teamCount, desks: props.peoplePerTeam })}</p> : !peopleCountFits(props.totalPeople) ? <EntryProblem text={say("create.peopleRule", { least: PEOPLE_MIN_COUNT, most: PEOPLE_MAX_COUNT })} />
+        : <><EntryProblem text={say("create.tooFewTeams", { people: props.totalPeople, teams: needed, most: TEAM_MAX_PEOPLE })} /><Button icon="tick" word={say("create.takeTeams", { teams: needed })} onPress={() => props.onTeamCountChange(needed)} /></>}
+      <TeamNames {...props} />
+      <section className="calm-part calm-below"><Choice<NewOfficeMapKind> name={say("create.map")} nameShown value={props.mapKind} onChoose={props.onMapKindChange}
+        answers={(Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]).map((kind) => ({ value: kind, word: say(NEW_OFFICE_MAPS[kind].word), sub: say(NEW_OFFICE_MAPS[kind].help) }))} /></section>
+      <input type="submit" hidden />
     </form>
-  </WorkspaceDialog>;
+  </CalmDialog>;
+}
+
+function TeamNames({ teamNames, teamCount, teamNamesValid, onTeamNameChange }: CreateOfficeDialogProps) {
+  const say = useWords(), [search, setSearch] = useState(""), [page, setPage] = useState(0), wanted = search.trim().toLocaleLowerCase();
+  const found = teamNames.map((name, index) => ({ name, index })).filter(({ name, index }) => !wanted || defaultOfficeTeamName(index).toLocaleLowerCase().includes(wanted) || name.toLocaleLowerCase().includes(wanted));
+  const pages = Math.max(1, Math.ceil(found.length / NAMES_ON_A_PAGE)), shown = Math.min(page, pages - 1);
+  if (teamCount === 0 || teamNames.length === 0) return null;
+  return <section className="calm-part"><h3>{say("create.teamNames")}</h3><p>{say("create.teamNamesHelp")}</p>
+    {teamNames.length > NAMES_ON_A_PAGE && <SearchField label={say("create.findTeam")} value={search} onChange={(text) => { setSearch(text); setPage(0); }} />}
+    <div className="calm-numbers">{found.slice(shown * NAMES_ON_A_PAGE, (shown + 1) * NAMES_ON_A_PAGE).map(({ name, index }) => <TextField key={index} label={defaultOfficeTeamName(index)} maxLength={TEAM_NAME_MAX_CHARACTERS} value={name} onChange={(text) => onTeamNameChange(index, text)} />)}</div>
+    {found.length === 0 && <p role="status">{say("create.noTeam")}</p>}
+    {pages > 1 && <nav className="e-turner"><Button icon="left" word={say("pages.previous")} stopped={shown === 0} onPress={() => setPage(shown - 1)} /><p role="status">{say("pages.page", { page: shown + 1, all: pages })}</p><Button icon="right" word={say("pages.next")} stopped={shown === pages - 1} onPress={() => setPage(shown + 1)} /></nav>}
+    {!teamNamesValid && <EntryProblem text={say("create.namesMissing")} />}
+  </section>;
 }

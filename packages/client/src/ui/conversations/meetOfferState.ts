@@ -1,13 +1,6 @@
 import { availabilityPolicy, isMeetOfferSnapshot, type MeetActionCommand, type MeetOffer, type MeetOfferSnapshot, type UserStatus } from "@gammyverse/shared";
 
-export const MEET_AVAILABILITY_BLOCKED_LABEL = "Meet invitations are unavailable while you or this person are Busy, In meeting or Away.";
-const EXPIRED_LABEL = "This invitation has expired.";
-const TERMINAL_LABEL = "This invitation has already ended.";
-const WAITING_LABEL = "Waiting for confirmation…";
-const ACCEPT_LABEL = "Accept";
-const DECLINE_LABEL = "Decline";
-const CANCEL_LABEL = "Cancel invitation";
-export type MeetOfferAction = { action: MeetActionCommand["action"]; label: string; disabled: boolean; disabledReason: string | null };
+export type MeetOfferAction = { action: MeetActionCommand["action"]; disabled: boolean };
 export class MeetOfferState {
   snapshot: MeetOfferSnapshot | null = null;
   constructor(readonly officeId: string, readonly sessionId: string, readonly roomIncarnationId?: string) {}
@@ -30,11 +23,7 @@ export class MeetOfferState {
 }
 export function meetOfferActions(offer: MeetOffer, sessionId: string, status: UserStatus, nowMs: number, pending: boolean): MeetOfferAction[] {
   if (offer.from.sessionId !== sessionId && offer.to.sessionId !== sessionId) return [];
-  const expired = nowMs >= offer.expiresAtMs;
-  const commonReason = offer.state !== "pending" ? TERMINAL_LABEL : expired ? EXPIRED_LABEL : pending ? WAITING_LABEL : null;
-  const action = (value: MeetActionCommand["action"], label: string, requiresAvailability: boolean): MeetOfferAction => {
-    const disabledReason = commonReason || (requiresAvailability && availabilityPolicy(status).suppressInterruptions ? MEET_AVAILABILITY_BLOCKED_LABEL : null);
-    return { action: value, label, disabled: disabledReason !== null, disabledReason };
-  };
-  return offer.from.sessionId === sessionId ? [action("cancel", CANCEL_LABEL, false)] : [action("accept", ACCEPT_LABEL, true), action("decline", DECLINE_LABEL, false)];
+  const over = offer.state !== "pending" || nowMs >= offer.expiresAtMs || pending;
+  if (offer.from.sessionId === sessionId) return [{ action: "cancel", disabled: over }];
+  return [{ action: "accept", disabled: over || availabilityPolicy(status).suppressInterruptions }, { action: "decline", disabled: over }];
 }

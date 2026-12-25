@@ -42,7 +42,7 @@ export async function accountRoleEndpoint(
         body: {
           ...result,
           activeSessionsDisconnected: false,
-          error: "The requested role is persisted, but active connections could not be closed. Retry after realtime recovers.",
+          error: "The new rights are saved, but an open office did not answer. This person keeps the old rights there until they leave it.",
         },
       };
     }

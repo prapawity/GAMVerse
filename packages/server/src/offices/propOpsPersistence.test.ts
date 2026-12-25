@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool } from "pg";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
-import { applyOfficePropOps } from "./repository.js";
+import { applyOfficePropOps, saveOfficeProps } from "./repository.js";
 
-const floor = ROOM_PROP_CATALOG.find((item) => item.placementClass === "floor" && !item.wallMounted && !item.vehicleId)!;
+const floor = ROOM_PROP_CATALOG.find((item) => item.asset === "office-townhall-stage")!;
 const make = (id: string, x: number, z = 0) => ({ id, asset: floor.asset, x, z, rotation: 0, collision: floor.collision === true, width: floor.width, depth: floor.depth }) as unknown as RoomLayoutProp;
 
 class Seam {
@@ -13,6 +13,7 @@ class Seam {
   async query(sql: string, values: unknown[] = []) {
     this.queries.push(sql.split(/\s+/)[0]!);
     if (sql.startsWith("SELECT config ")) return { rows: [{ config: { version: 1, layout: { dimensions: { width: 100, depth: 100 }, props: [] } } }] };
+    if (sql.startsWith("SELECT username")) return { rows: (values[0] as string[]).map((username) => ({ username, name: `${username[0]!.toUpperCase()}${username.slice(1)}` })) };
     if (sql.startsWith("SELECT props")) return { rows: [{ props: this.props, config_version: this.version }] };
     if (sql.startsWith("UPDATE app_office_props")) { this.props = JSON.parse(String(values[1])); this.version += 1; return { rows: [{ config_version: this.version }] }; }
     return { rows: [] };
@@ -40,6 +41,18 @@ test("a conflicting edit is reported, the rest still saves, and an all-conflict 
   const version = seam.version;
   const none = await applyOfficePropOps("bob", "o", { ops: [{ op: "upsert", prop: make("a", 1), base: make("a", 0) }] }, false, seam.dependencies());
   assert.deepEqual([none.applied, none.configVersion, seam.version], [0, version, version], "no version bump when nothing applied");
+});
+
+test("a conflict names the person who changed that very thing, and nobody when it is not known", async () => {
+  const seam = new Seam([make("a", 0), make("b", 3), make("c", 6)]), save = (who: string, ...ops: unknown[]) => applyOfficePropOps(who, "named", { ops }, false, seam.dependencies());
+  await save("ann", { op: "upsert", prop: make("a", 10), base: make("a", 0) });
+  await save("ben", { op: "remove", id: "b", base: make("b", 3) });
+  seam.props = (seam.props as RoomLayoutProp[]).map((prop) => prop.id === "c" ? make("c", 9) : prop);
+  const late = await save("cat", { op: "upsert", prop: make("a", 1), base: make("a", 0) }, { op: "upsert", prop: make("b", 4), base: make("b", 3) }, { op: "upsert", prop: make("c", 7), base: make("c", 6) });
+  assert.deepEqual(late.conflicts.map((conflict) => [conflict.id, conflict.changedBy]), [["a", "Ann"], ["b", "Ben"], ["c", null]]);
+  await saveOfficeProps("dan", "named", { configVersion: seam.version, props: [make("a", 20)] }, false, { ...seam.dependencies(), role: async () => "owner" } as never);
+  const after = await save("cat", { op: "upsert", prop: make("a", 1), base: make("a", 0) });
+  assert.deepEqual(after.conflicts.map((conflict) => conflict.changedBy), [null], "Dan replaced the whole room, so it is not Ann any more");
 });
 
 test("the merged props still go through the full validation and a bad change saves nothing", async () => {
@@ -107,4 +120,31 @@ test("one invalid request in a batch fails alone and everyone else still saves",
   ]);
   assert.deepEqual(outcomes.map((outcome) => outcome.status), ["fulfilled", "rejected", "fulfilled"]);
   assert.deepEqual(ids(seam).sort(), ["a", "good-1", "good-3"]);
+});
+
+test("nobody can put furniture on a person, in a change and in a full save; the one who furnishes steps aside instead", async () => {
+  const crate = { id: "crate", asset: "vx-crate-big-oak", x: 5, z: 5, rotation: 0 };
+  const saves = {
+    change: (seam: Seam, username: string, dependencies: object) => applyOfficePropOps(username, "o", { ops: [{ op: "upsert", prop: crate }] }, false, { ...seam.dependencies(), ...dependencies } as never),
+    full: (seam: Seam, username: string, dependencies: object) => saveOfficeProps(username, "o", { configVersion: 4, props: [crate] }, false, { ...seam.dependencies(), ...dependencies } as never),
+  };
+  for (const [name, save] of Object.entries(saves)) {
+    const asked: string[] = [], people = async (officeId: string) => { asked.push(officeId); return [{ username: "ada", x: 5.3, z: 5 }]; };
+    const seam = new Seam([]);
+    await assert.rejects(save(seam, "bob", { people }), /Somebody is standing where you put/, name);
+    assert.deepEqual([seam.version, seam.props, asked], [4, [], ["o"]], name);
+    await save(seam, "ada", { people });
+    assert.deepEqual([seam.version, ids(seam)], [5, ["crate"]], name);
+    asked.length = 0;
+    await assert.rejects(save(new Seam([]), "eve", { people, role: async () => null }), /access denied/, name);
+    assert.deepEqual(asked, [], `${name}: a stranger learns nothing about where people stand`);
+  }
+});
+
+test("furniture of several people that is saved together is still checked for each of them", async () => {
+  const seam = new Seam([]), dependencies = { ...seam.dependencies(), people: async () => [{ username: "ada", x: 5.3, z: 5 }] };
+  const put = (username: string, id: string, x: number) => applyOfficePropOps(username, "together", { ops: [{ op: "upsert", prop: { id, asset: "vx-crate-big-oak", x, z: 5, rotation: 0 } }] }, false, dependencies);
+  const results = await Promise.allSettled([put("cy", "far", 20), put("cy", "farther", 25), put("ada", "hers", 5.7), put("bob", "his", 4.7)]);
+  assert.deepEqual(results.map(result => result.status), ["fulfilled", "fulfilled", "fulfilled", "rejected"]);
+  assert.deepEqual(ids(seam).sort(), ["far", "farther", "hers"]);
 });

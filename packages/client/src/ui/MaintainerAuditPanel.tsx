@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useLobbyCollection } from "./lobby/useLobbyCollection";
-import { LobbyCollectionSearch, LobbyCollectionPagination, LobbyCollectionFeedback } from "./lobby/LobbyCollectionControls";
+import { CountChip, LobbyCollectionSearch, LobbyCollectionPagination, LobbyCollectionFeedback } from "./lobby/LobbyCollectionControls";
 
 type MaintainerAuditEvent = {
   id: string;
@@ -15,12 +15,17 @@ type AuditFilters = { action: string; targetId: string };
 
 const actionLabels: Record<string, string> = {
   "password_reset.issued": "Generated a password reset link",
+  "platform.help_contact_changed": "Changed whom people ask for help",
   "office.created": "Created an office",
   "office.deleted": "Deleted an office",
   "office.renamed": "Renamed an office",
   "office_invite.issued": "Created an office invitation",
   "office_member.role_changed": "Changed an office member’s role",
   "office_member.removed": "Removed an office member",
+  "office_member.joined": "Joined an office",
+  "office.owner_changed": "Changed the owner of an office",
+  "office.restored": "Brought a deleted office back",
+  "office.version_restored": "Restored an earlier version of an office",
 };
 
 function readableAction(action: string) {
@@ -46,7 +51,7 @@ export function MaintainerAuditPanel({ endpoint }: { endpoint: string }) {
   };
 
   return <section className="lobby-panel maintainer-audit-panel" aria-labelledby="maintainer-audit-title">
-    <div className="card-heading"><div><span className="eyebrow">PLATFORM ACTIVITY</span><h2 id="maintainer-audit-title">Audit history</h2></div><span className="count-chip">{collection.total}</span></div>
+    <div className="card-heading"><div><span className="eyebrow">PLATFORM ACTIVITY</span><h2 id="maintainer-audit-title">Audit history</h2></div><CountChip total={collection.total} /></div>
     <LobbyCollectionSearch label="audit history" {...collection} />
     <form className="maintainer-audit-filters" onSubmit={applyFilters} role="search" aria-label="Filter audit history">
       <label>Action<input value={actionInput} onChange={(event) => setActionInput(event.target.value)} placeholder="e.g. office.deleted" /></label>

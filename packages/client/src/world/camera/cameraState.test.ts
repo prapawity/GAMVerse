@@ -45,15 +45,16 @@ test("walking preserves FPP, followed map2d, and editing views", () => {
   for (const state of protectedStates) assert.deepEqual(cameraReducer(state, { type: "walk-input" }), state);
 });
 
-test("leaving FPP restores close TPP framing", () => {
-  const fpp = cameraReducer(readyState(), { type: "toggle-fpp" });
-  const distant = cameraReducer(fpp, { type: "distance", distanceM: CUSTOM_DISTANCE_M });
-  const tpp = cameraReducer(distant, { type: "toggle-fpp" });
-  assert.equal(tpp.mode, "tpp");
-  assert.equal(tpp.following, true);
-  assert.equal(tpp.distanceM, LIVE_OFFICE_FOCUS_DISTANCE_M);
-  assert.equal(tpp.zoomRatio, CAMPUS_MIN_ZOOM_RATIO);
-  assert.equal(tpp.elevationRad, DEFAULT_TPP_ELEVATION_RAD);
+test("leaving FPP gives the map back as it was: height, distance and zoom", () => {
+  let map = readyState();
+  for (const event of [{ type: "zoom", ratio: FREE_ZOOM_RATIO }, { type: "distance", distanceM: CUSTOM_DISTANCE_M }, { type: "elevation", radians: CUSTOM_ELEVATION_RAD }] as const) map = cameraReducer(map, event);
+  let state = cameraReducer(map, { type: "toggle-fpp" });
+  // A wheel or a drag meanwhile must not change the map unseen.
+  for (const event of [{ type: "zoom", ratio: CAMPUS_MAX_ZOOM_RATIO }, { type: "distance", distanceM: LIVE_OFFICE_FOCUS_DISTANCE_M }, { type: "elevation", radians: DEFAULT_TPP_ELEVATION_RAD }] as const) assert.equal(cameraReducer(state, event), state, event.type);
+  state = cameraReducer(state, { type: "toggle-fpp" });
+  assert.equal(state.mode, "tpp");
+  assert.equal(state.following, true);
+  assert.deepEqual([state.distanceM, state.zoomRatio, state.elevationRad], [CUSTOM_DISTANCE_M, FREE_ZOOM_RATIO, CUSTOM_ELEVATION_RAD]);
 });
 
 test("zoom keeps followed, detached and first-person cameras in the selected 3D mode", () => {

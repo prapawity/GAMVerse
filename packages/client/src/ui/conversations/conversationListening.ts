@@ -1,4 +1,4 @@
-import { availabilityPolicy, type ConversationListeningMode, type UserStatus } from "@gammyverse/shared";
+import { availabilityPolicy, type ConversationKind, type ConversationListeningMode, type UserStatus } from "@gammyverse/shared";
 
 export const CONVERSATION_OVERRIDE_MAX_COUNT = 64;
 export const AUTO_LISTEN_STORAGE_KEY = "gamverse.auto-listen.v1";
@@ -21,8 +21,11 @@ export class ConversationListeningPreferences {
   }
   private key(officeId: string, conversationId: string): string { return JSON.stringify([officeId, conversationId]); }
 }
-export function effectiveConversationMode(mode: ConversationListeningMode, status: UserStatus): ConversationListeningMode {
-  return availabilityPolicy(status).suppressAutomaticMedia ? "off" : mode;
+/** The more reserved of what the person chose for this conversation and what the status allows. */
+export function effectiveConversationMode(mode: ConversationListeningMode, status: UserStatus, kind: ConversationKind | null): ConversationListeningMode {
+  const { voice } = availabilityPolicy(status, kind);
+  if (mode === "off" || voice === "off") return "off";
+  return mode === "listen" || voice === "listen" ? "listen" : "join";
 }
 export function readAutoListenPreference(value: string | null): boolean {
   return value === "false" ? false : DEFAULT_AUTO_LISTEN;

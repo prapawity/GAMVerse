@@ -1,4 +1,3 @@
-import { buildVoxelPet, VOXEL_PET_URL_PREFIX } from "./voxelAvatars";
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -14,6 +13,8 @@ THREE.Cache.enabled = true;
 const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath("/assets/draco/");
 const gltfLoader = new GLTFLoader();
+// Uploaded characters need the session cookie, and in development the API has another port than the page.
+gltfLoader.setWithCredentials(true);
 gltfLoader.setDRACOLoader(dracoLoader);
 gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 const mtlLoader = new MTLLoader();
@@ -50,7 +51,6 @@ function waitForObjTexture(texture: THREE.Texture): Promise<void> {
 }
 
 export function loadGltfAsset(url: string): Promise<GLTF> {
-  if (url.startsWith(VOXEL_PET_URL_PREFIX)) return Promise.resolve(buildVoxelPet(url.slice(VOXEL_PET_URL_PREFIX.length)) as unknown as GLTF);
   return gltfLoader.loadAsync(encodeURI(url));
 }
 

@@ -1,22 +1,26 @@
 import { tokenHash } from "../infra/tokenHash.js";
-import { normalizeAccountUsername as normalizeUsername } from "@gammyverse/shared";
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { ENTRY_REFUSAL, normalizeAccountUsername as normalizeUsername, normalizeDisplayName, similarUsernames, USERNAME_RULE_TEXT } from "@gammyverse/shared";
+import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { promisify } from "node:util";
 import { database } from "../infra/db.js";
 import { recordAuditEvent } from "../infra/audit.js";
+import { signInsEnded } from "./endedSignIns.js";
 import { DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, type KenneyCharacterId } from "@gammyverse/shared";
 import { isCustomCharacterId, userOwnsCharacterModel } from "./characterModels.js";
+import { extendedSessionEnd, SESSION_IDLE_MS } from "./sessionLifetime.js";
+import { logServerError } from "../infra/logger.js";
+import { ACCOUNT_PAUSED_LABEL } from "./endedSession.js";
+import { hashPassword, newPasswordHash, NOBODY_SALT, passwordMatches, validPassword } from "./passwordHash.js";
 
 export { tokenHash } from "../infra/tokenHash.js";
+export { completePasswordReset, createPasswordResetLink } from "./passwordResets.js";
 
-const scrypt = promisify(scryptCallback);
 const usersFile = process.env.AUTH_USERS_FILE ?? join(process.cwd(), "data", "auth-users.json");
-const sessionTtlMs = 7 * 24 * 60 * 60 * 1000;
-const inactivityLimitMs = 30 * 24 * 60 * 60 * 1000;
 const activityWriteIntervalMs = 24 * 60 * 60 * 1000;
-const sessions = new Map<string, { username: string; role: PlatformRole; expiresAt: number }>();
+/** How many names close to a taken one are looked up at once. */
+const SIMILAR_NAMES_COUNT = 98;
+const sessions = new Map<string, { username: string; role: PlatformRole; createdAt: number; expiresAt: number }>();
 const lastActivityWriteAt = new Map<string, number>();
 export type PlatformRole = "maintainer" | "user";
 type UserRecord = { username: string; salt: string | null; passwordHash: string | null; createdAt: string; lastActiveAt?: string; isMaintainer?: boolean; email?: string | null; characterId?: string | null; nickname?: string | null; suspendedAt?: string | null };
@@ -32,16 +36,6 @@ async function users(): Promise<UserRecord[]> {
       return [];
     });
   return userRecordsPromise;
-}
-
-
-
-function validPassword(value: unknown): value is string {
-  return typeof value === "string" && value.length >= 8 && value.length <= 128;
-}
-
-async function hashPassword(password: string, salt: string): Promise<Buffer> {
-  return await scrypt(password, salt, 64) as Buffer;
 }
 
 async function saveUsers(records: UserRecord[]) {
@@ -68,70 +62,86 @@ function normalizeCharacterId(characterId: string | null | undefined) {
 
 export async function issueSession(username: string, role: PlatformRole, characterId: string | null = DEFAULT_CHARACTER_ID, nickname: string | null = null) {
   const sessionToken = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + sessionTtlMs);
+  const createdAt = Date.now();
+  const expiresAt = new Date(createdAt + SESSION_IDLE_MS);
   if (database) {
     await database.query(
       "INSERT INTO app_sessions(username, token_hash, expires_at) VALUES ($1, $2, $3)",
       [username, tokenHash(sessionToken), expiresAt],
     );
   } else {
-    sessions.set(sessionToken, { username, role, expiresAt: expiresAt.getTime() });
+    sessions.set(sessionToken, { username, role, createdAt, expiresAt: expiresAt.getTime() });
   }
   return { sessionToken, user: { username, nickname, role, characterId: normalizeCharacterId(characterId) } };
 }
 
-export async function registerAccount(usernameValue: unknown, passwordValue: unknown) {
-  const username = normalizeUsername(usernameValue);
-  if (!username) return { error: "Username must be 3–24 characters: letters, numbers, dot, dash or underscore." };
-  if (!validPassword(passwordValue)) return { error: "Password must be between 8 and 128 characters." };
+/** A free name close to the taken one, so that nobody has to guess. */
+async function usernameTaken(username: string) {
+  const close = similarUsernames(username, SIMILAR_NAMES_COUNT);
+  const taken = new Set(database
+    ? (await database.query<{ username: string }>("SELECT username FROM app_users WHERE username = ANY($1)", [close])).rows.map((row) => row.username)
+    : (await users()).map((record) => record.username));
+  const suggestion = close.find((name) => !taken.has(name));
+  return { error: `This sign-in name is not free.${suggestion ? ` Try ${suggestion}.` : " Choose another one."}`, ...(suggestion ? { suggestion } : {}) };
+}
 
-  const salt = randomBytes(16).toString("hex");
-  const passwordHash = (await hashPassword(passwordValue, salt)).toString("hex");
+/** displayName is what other people see, in any language. Without one they see the sign-in name. */
+export async function registerAccount(usernameValue: unknown, passwordValue: unknown, displayName: unknown = null) {
+  const username = normalizeUsername(usernameValue);
+  const nickname = normalizeDisplayName(displayName);
+  if (nickname === undefined) return { error: "The name others see can have up to 32 characters." };
+  if (!username) return { error: `This sign-in name does not work. ${USERNAME_RULE_TEXT}` };
+  if (!validPassword(passwordValue)) return { error: "The password needs at least 8 characters." };
+
+  const { salt, passwordHash } = await newPasswordHash(passwordValue);
   const now = new Date();
   if (database) {
     try {
       await database.query(
-        "INSERT INTO app_users(username, password_salt, password_hash, created_at, last_active_at, character_id) VALUES ($1, $2, $3, $4, $4, NULL)",
-        [username, salt, passwordHash, now],
+        "INSERT INTO app_users(username, nickname, password_salt, password_hash, created_at, last_active_at, character_id) VALUES ($1, $2, $3, $4, $5, $5, NULL)",
+        [username, nickname, salt, passwordHash, now],
       );
     } catch (error) {
-      if ((error as { code?: string }).code === "23505") return { error: "That username is already taken." };
+      if ((error as { code?: string }).code === "23505") return usernameTaken(username);
       throw error;
     }
   } else {
     return enqueueUserWrite(async () => {
       const records = await users();
-      if (records.some((record) => record.username === username)) return { error: "That username is already taken." };
-      records.push({ username, salt, passwordHash, createdAt: now.toISOString(), lastActiveAt: now.toISOString(), characterId: null });
+      if (records.some((record) => record.username === username)) return usernameTaken(username);
+      records.push({ username, nickname, salt, passwordHash, createdAt: now.toISOString(), lastActiveAt: now.toISOString(), characterId: null });
       await saveUsers(records);
       lastActivityWriteAt.set(username, now.getTime());
-      return issueSession(username, "user", null);
+      return issueSession(username, "user", null, nickname);
     });
   }
   lastActivityWriteAt.set(username, now.getTime());
-  return issueSession(username, "user", null);
+  return issueSession(username, "user", null, nickname);
 }
 
-export async function loginAccount(usernameValue: unknown, passwordValue: unknown, portal: "user" | "maintainer" = "user") {
+/**
+ * One door for everybody: "any" lets people in who look after GAMVerse, with their rights. "maintainer" is what tabs
+ * from before this rule still ask for.
+ */
+export async function loginAccount(usernameValue: unknown, passwordValue: unknown, door: "any" | "maintainer" = "any") {
   const username = normalizeUsername(usernameValue);
-  if (!username || !validPassword(passwordValue)) return { error: "Username or password is incorrect." };
+  if (!username || !validPassword(passwordValue)) return { error: "The sign-in name or the password is not right." };
   const record = database
     ? (await database.query<UserRecord>(
       "SELECT username, nickname, password_salt AS salt, password_hash AS \"passwordHash\", created_at AS \"createdAt\", last_active_at AS \"lastActiveAt\", is_maintainer AS \"isMaintainer\", COALESCE('custom-' || custom_character_model_id::text, character_id) AS \"characterId\", suspended_at AS \"suspendedAt\" FROM app_users WHERE username = $1",
       [username],
     )).rows[0]
     : (await users()).find((item) => item.username === username);
-  if (!record) return { error: "Username or password is incorrect." };
-  if (record.suspendedAt) return { error: "This account is suspended. Contact a maintainer." };
   // Google-only accounts have no password and cannot sign in this way.
-  if (!record.salt || !record.passwordHash) return { error: "Username or password is incorrect." };
-  const submitted = await hashPassword(passwordValue, record.salt);
-  const expected = Buffer.from(record.passwordHash, "hex");
-  if (submitted.length !== expected.length || !timingSafeEqual(submitted, expected)) {
-    return { error: "Username or password is incorrect." };
+  if (!record?.salt || !record.passwordHash) {
+    await hashPassword(passwordValue, NOBODY_SALT);
+    return { error: "The sign-in name or the password is not right." };
   }
+  if (!await passwordMatches(passwordValue, record.salt, record.passwordHash)) return { error: "The sign-in name or the password is not right." };
+  // Only the person with the right password learns that the account is paused.
+  if (record.suspendedAt) return { error: ACCOUNT_PAUSED_LABEL, reason: ENTRY_REFUSAL.paused };
   const role: PlatformRole = record.isMaintainer ? "maintainer" : "user";
-  if (role !== portal) return { error: portal === "maintainer" ? "This account is not a maintainer account." : "Use the maintainer sign-in page for this account." };
+  if (door === "maintainer" && role !== "maintainer") return { error: "This account is not a maintainer account." };
   await markUserActive(username);
   return issueSession(username, role, record.characterId === undefined ? DEFAULT_CHARACTER_ID : record.characterId, record.nickname ?? null);
 }
@@ -144,11 +154,8 @@ export async function changeAccountPassword(usernameValue: unknown, currentPassw
     ? (await database.query<UserRecord>("SELECT username, nickname, is_maintainer AS \"isMaintainer\", password_salt AS salt, password_hash AS \"passwordHash\", COALESCE('custom-' || custom_character_model_id::text, character_id) AS \"characterId\" FROM app_users WHERE username = $1", [username])).rows[0]
     : (await users()).find((item) => item.username === username);
   if (!record || !record.salt || !record.passwordHash) return { error: "Current password is incorrect." };
-  const submitted = await hashPassword(currentPassword, record.salt);
-  const expected = Buffer.from(record.passwordHash, "hex");
-  if (submitted.length !== expected.length || !timingSafeEqual(submitted, expected)) return { error: "Current password is incorrect." };
-  const salt = randomBytes(16).toString("hex");
-  const passwordHash = (await hashPassword(newPassword, salt)).toString("hex");
+  if (!await passwordMatches(currentPassword, record.salt, record.passwordHash)) return { error: "Current password is incorrect." };
+  const { salt, passwordHash } = await newPasswordHash(newPassword);
   if (database) {
     const client = await database.connect();
     try {
@@ -169,6 +176,7 @@ export async function changeAccountPassword(usernameValue: unknown, currentPassw
       for (const [token, session] of sessions) if (session.username === username) sessions.delete(token);
     });
   }
+  signInsEnded(username);
   return issueSession(username, database ? (record.isMaintainer ? "maintainer" : "user") : "user", record.characterId === undefined ? DEFAULT_CHARACTER_ID : record.characterId, record.nickname ?? null);
 }
 
@@ -177,8 +185,7 @@ export async function setInitialAccountPassword(usernameValue: unknown, newPassw
   const username = normalizeUsername(usernameValue);
   if (!validPassword(newPassword)) return { error: "New password must be between 8 and 128 characters." };
   if (!username || !pool) return { error: "Could not set a password for this account." };
-  const salt = randomBytes(16).toString("hex");
-  const passwordHash = (await hashPassword(newPassword, salt)).toString("hex");
+  const { salt, passwordHash } = await newPasswordHash(newPassword);
   const client = await pool.connect();
   let record: { isMaintainer: boolean; characterId: string | null; nickname: string | null } | undefined;
   try {
@@ -191,13 +198,14 @@ export async function setInitialAccountPassword(usernameValue: unknown, newPassw
       // Sessions of suspended users are normally rejected earlier; this tells the two refusals apart if one slips through.
       const state = await client.query<{ suspended: boolean }>("SELECT (suspended_at IS NOT NULL) AS suspended FROM app_users WHERE username = $1", [username]);
       await client.query("ROLLBACK");
-      return state.rows[0]?.suspended ? { error: "This account is suspended. Contact a maintainer.", code: "suspended" as const } : { error: "This account already has a password.", code: "has_password" as const };
+      return state.rows[0]?.suspended ? { error: ACCOUNT_PAUSED_LABEL, code: "suspended" as const } : { error: "This account already has a password.", code: "has_password" as const };
     }
     await client.query("UPDATE app_sessions SET revoked_at = now() WHERE username = $1 AND revoked_at IS NULL", [username]);
     await recordAuditEvent(client as never, { actorUsername: username, action: "account.password_set", targetType: "account", targetId: username });
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
+  signInsEnded(username);
   // The password is already committed and old sessions revoked; a failure here must not look like a failed change.
   try { return await issueSession(username, record.isMaintainer ? "maintainer" : "user", record.characterId, record.nickname ?? null); }
   catch { return { reauth: true as const }; }
@@ -264,49 +272,6 @@ export async function setAccountSuspended(actorValue: unknown, usernameValue: un
   finally { client.release(); }
 }
 
-export async function createPasswordResetLink(actorValue: unknown, usernameValue: unknown) {
-  if (!database) return { error: "Password reset links require the PostgreSQL database." };
-  const actor = normalizeUsername(actorValue);
-  const username = normalizeUsername(usernameValue);
-  if (!actor || !username) return { error: "Account not found." };
-  const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-  const client = await database.connect();
-  try {
-    await client.query("BEGIN");
-    const target = await client.query("SELECT 1 FROM app_users WHERE username = $1", [username]);
-    if (!target.rowCount) { await client.query("ROLLBACK"); return { error: "Account not found." }; }
-    await client.query("UPDATE app_password_resets SET revoked_at = now() WHERE username = $1 AND used_at IS NULL AND revoked_at IS NULL", [username]);
-    await client.query("INSERT INTO app_password_resets(username, token_hash, created_by, expires_at) VALUES ($1, $2, $3, $4)", [username, tokenHash(token), actor, expiresAt]);
-    await recordAuditEvent(client, { actorUsername: actor, action: "password_reset.issued", targetType: "account", targetId: username });
-    await client.query("COMMIT");
-    return { token, expiresAt: expiresAt.toISOString() };
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
-}
-
-export async function completePasswordReset(tokenValue: unknown, newPassword: unknown) {
-  if (!database) return { error: "Password reset requires the PostgreSQL database." };
-  if (typeof tokenValue !== "string" || !/^[A-Za-z0-9_-]{30,100}$/.test(tokenValue)) return { error: "This reset link is invalid or expired." };
-  if (!validPassword(newPassword)) return { error: "New password must be between 8 and 128 characters." };
-  const salt = randomBytes(16).toString("hex");
-  const passwordHash = (await hashPassword(newPassword, salt)).toString("hex");
-  const client = await database.connect();
-  try {
-    await client.query("BEGIN");
-    const reset = await client.query<{ username: string }>("SELECT username FROM app_password_resets WHERE token_hash = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now() FOR UPDATE", [tokenHash(tokenValue)]);
-    if (!reset.rows[0]) { await client.query("ROLLBACK"); return { error: "This reset link is invalid or expired." }; }
-    const username = reset.rows[0].username;
-    await client.query("UPDATE app_users SET password_salt = $2, password_hash = $3 WHERE username = $1", [username, salt, passwordHash]);
-    await client.query("UPDATE app_password_resets SET used_at = now() WHERE token_hash = $1", [tokenHash(tokenValue)]);
-    await client.query("UPDATE app_password_resets SET revoked_at = now() WHERE username = $1 AND used_at IS NULL AND revoked_at IS NULL", [username]);
-    await client.query("UPDATE app_sessions SET revoked_at = now() WHERE username = $1 AND revoked_at IS NULL", [username]);
-    await client.query("COMMIT");
-    return { username };
-  } catch (error) { await client.query("ROLLBACK"); throw error; }
-  finally { client.release(); }
-}
-
 export async function markUserActive(usernameValue: unknown, now = Date.now()) {
   if (typeof usernameValue !== "string") return;
   const username = usernameValue;
@@ -326,68 +291,19 @@ export async function markUserActive(usernameValue: unknown, now = Date.now()) {
   });
 }
 
-export async function pruneInactiveAccounts(now = Date.now()) {
-  const cutoff = new Date(now - inactivityLimitMs);
-  if (database) {
-    const client = await database.connect();
-    try {
-      await client.query("BEGIN");
-      const staleOwners = await client.query<{ office_id: string; username: string; next_admin: string | null }>(
-        `SELECT offices.id AS office_id, offices.owner_username AS username,
-          (SELECT memberships.username FROM app_office_memberships memberships
-            JOIN app_users admins ON admins.username = memberships.username
-            WHERE memberships.office_id = offices.id AND memberships.role = 'admin'
-              AND admins.last_active_at >= $1
-            ORDER BY memberships.joined_at ASC, memberships.username ASC LIMIT 1) AS next_admin
-        FROM app_offices offices JOIN app_users users ON users.username = offices.owner_username
-        WHERE users.last_active_at < $1 AND users.suspended_at IS NULL AND offices.archived_at IS NULL
-        ORDER BY offices.id FOR UPDATE OF offices, users`,
-        [cutoff],
-      );
-      for (const office of staleOwners.rows) {
-        const nextOwner = office.next_admin ?? `former:${randomBytes(16).toString("hex")}`;
-        await client.query("UPDATE app_offices SET owner_username = $2 WHERE id = $1", [office.office_id, nextOwner]);
-      }
-      const deleted = await client.query<{ username: string }>(
-        "DELETE FROM app_users WHERE last_active_at < $1 AND suspended_at IS NULL RETURNING username",
-        [cutoff],
-      );
-      await client.query("DELETE FROM app_sessions WHERE expires_at < now() OR revoked_at < now() - interval '30 days'");
-      await client.query("COMMIT");
-      for (const { username } of deleted.rows) lastActivityWriteAt.delete(username);
-      return deleted.rows.map(({ username }) => username);
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
-  }
-  return enqueueUserWrite(async () => {
-    const records = await users();
-    const deleted = records.filter((record) => {
-      const lastActiveAt = Date.parse(record.lastActiveAt ?? record.createdAt);
-      return !record.suspendedAt && (!Number.isFinite(lastActiveAt) || lastActiveAt < cutoff.getTime());
-    });
-    if (deleted.length === 0) return [];
-    const deletedUsernames = new Set(deleted.map((record) => record.username));
-    await saveUsers(records.filter((record) => !deletedUsernames.has(record.username)));
-    for (const username of deletedUsernames) {
-      lastActivityWriteAt.delete(username);
-      for (const [token, session] of sessions) if (session.username === username) sessions.delete(token);
-    }
-    return [...deletedUsernames];
-  });
-}
-
+/** Reads the person behind a session token. Using a session extends it, up to SESSION_MAX_MS. */
 export async function getSession(value: unknown) {
   if (typeof value !== "string") return null;
   if (database) {
-    const result = await database.query<{ username: string; nickname: string | null; is_maintainer: boolean; character_id: string | null }>(
-      "SELECT users.username, users.nickname, users.is_maintainer, COALESCE('custom-' || users.custom_character_model_id::text, users.character_id) AS character_id FROM app_sessions sessions JOIN app_users users USING (username) WHERE sessions.token_hash = $1 AND sessions.revoked_at IS NULL AND sessions.expires_at > now() AND users.suspended_at IS NULL",
+    const result = await database.query<{ username: string; nickname: string | null; is_maintainer: boolean; character_id: string | null; created_at: Date; expires_at: Date }>(
+      "SELECT users.username, users.nickname, users.is_maintainer, sessions.created_at, sessions.expires_at, COALESCE('custom-' || users.custom_character_model_id::text, users.character_id) AS character_id FROM app_sessions sessions JOIN app_users users USING (username) WHERE sessions.token_hash = $1 AND sessions.revoked_at IS NULL AND sessions.expires_at > now() AND users.suspended_at IS NULL",
       [tokenHash(value)],
     );
     const user = result.rows[0];
+    const end = user && extendedSessionEnd(user.created_at.getTime(), user.expires_at.getTime(), Date.now());
+    // A failed extension must not turn a valid request away; the next request tries again.
+    if (end) await database.query("UPDATE app_sessions SET expires_at = $2 WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at < $2", [tokenHash(value), end])
+      .catch((error: unknown) => logServerError("api", "session.extend.failed", error));
     return user ? { username: user.username, nickname: user.nickname, role: user.is_maintainer ? "maintainer" as const : "user" as const, characterId: normalizeCharacterId(user.character_id) } : null;
   }
   const session = sessions.get(value);
@@ -398,20 +314,13 @@ export async function getSession(value: unknown) {
   }
   const record = (await users()).find((item) => item.username === session.username);
   if (!record || record.suspendedAt) return null;
+  session.expiresAt = extendedSessionEnd(session.createdAt, session.expiresAt, Date.now())?.getTime() ?? session.expiresAt;
   return { username: session.username, nickname: record.nickname ?? null, role: session.role, characterId: normalizeCharacterId(record.characterId === undefined ? DEFAULT_CHARACTER_ID : record.characterId) };
-}
-
-function normalizeNickname(value: unknown): string | null | undefined {
-  if (value === null || value === undefined || value === "") return null;
-  if (typeof value !== "string") return undefined;
-  const nickname = value.trim();
-  if (!nickname) return null;
-  return nickname.length <= 32 && !/[\u0000-\u001f\u007f]/.test(nickname) ? nickname : undefined;
 }
 
 export async function updateAccountNickname(usernameValue: unknown, nicknameValue: unknown) {
   const username = normalizeUsername(usernameValue);
-  const nickname = normalizeNickname(nicknameValue);
+  const nickname = normalizeDisplayName(nicknameValue);
   if (!username) return { error: "Account not found." };
   if (nickname === undefined) return { error: "Nickname must be 1–32 characters and cannot contain control characters." };
   if (database) {

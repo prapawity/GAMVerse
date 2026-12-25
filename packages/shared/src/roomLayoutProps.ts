@@ -1,4 +1,5 @@
 import { normalizePropInteraction } from "./propInteraction.js";
+import { propDefinitionsByAsset } from "./propCatalogIndex.js";
 import type { RoomLayoutProp, RoomPropDefinition } from "./roomPropTypes.js";
 
 const PROP_MAX_ELEVATION_M = 15;
@@ -30,11 +31,11 @@ function floorDimension(
 }
 function readProp(
   value: unknown,
-  catalog: readonly RoomPropDefinition[],
+  definitions: ReadonlyMap<string, RoomPropDefinition>,
 ): RoomLayoutProp[] {
   if (typeof value !== "object" || value === null) return [];
   const p = value as Partial<RoomLayoutProp>;
-  const definition = catalog.find((entry) => entry.asset === p.asset);
+  const definition = typeof p.asset === "string" ? definitions.get(p.asset) : undefined;
   if (
     !definition ||
     typeof p.id !== "string" ||
@@ -69,9 +70,9 @@ export function readRoomLayoutProps(
   value: unknown,
   catalog: readonly RoomPropDefinition[],
 ): RoomLayoutProp[] {
-  return Array.isArray(value)
-    ? value.flatMap((prop) => readProp(prop, catalog))
-    : [];
+  if (!Array.isArray(value)) return [];
+  const definitions = propDefinitionsByAsset(catalog);
+  return value.flatMap((prop) => readProp(prop, definitions));
 }
 
 /**

@@ -49,3 +49,52 @@ export function isMeetOfferSnapshot(value: unknown): value is MeetOfferSnapshot 
 export function isMeetOfferError(value: unknown): value is MeetOfferError {
   return record(value) && isValidStatusRequestId(value.requestId) && boundedText(value.error, MAX_ERROR_CHARACTERS);
 }
+export type MeetProblem = "invalid" | "gone" | "not-yours" | "changed" | "being-accepted" | "not-available" | "failed" | "no-membership" | "caller-locked" | "room-locked" | "not-here" | "no-free-room";
+/** What the person who asked hears about the one who comes. */
+export const MEET_NOTICE_EVENT = "meet-notice";
+export const MEET_NOTICE_KINDS = ["coming", "here", "stopped", "no-way", "locked"] as const;
+export type MeetNoticeKind = typeof MEET_NOTICE_KINDS[number];
+export type MeetNotice = { offerId: string; offerKind: MeetOfferKind; kind: MeetNoticeKind; sessionId: string; name: string };
+/** All words about invitations. They move into the table with Thai and English later. */
+export const MEET_WORDS = {
+  askedToMeet: "You asked {name} to meet",
+  asksToMeet: "{name} wants to meet you",
+  askedToCome: "You asked {name} to come",
+  asksToCome: "{name} asks you to come",
+  waiting: "Waiting for an answer",
+  comeIfAccepted: "If you accept, you walk to {name}.",
+  meetIfAccepted: "If you accept, you both walk to a free meeting room.",
+  acceptedMeet: "Accepted. You both walk to a free meeting room.",
+  acceptedComing: "{name} is on the way to you.",
+  acceptedGoing: "You are on the way to {name}.",
+  declined: "Invitation declined",
+  cancelled: "Invitation cancelled",
+  expired: "Nobody answered in time.",
+  unavailable: "This did not work. Please try again.",
+  walkThere: "Walk to {name}",
+  notices: {
+    coming: "{name} is on the way to you.",
+    here: "{name} is here.",
+    stopped: "{name} stopped on the way.",
+    "no-way": "There is no free way for {name} right now. You can walk to {name} yourself.",
+    locked: "{name} cannot come in, because your room is locked.",
+  },
+  problems: {
+    invalid: "This invitation could not be read. Please try again.",
+    gone: "This invitation is no longer open.",
+    "not-yours": "This invitation belongs to somebody else.",
+    changed: "This invitation changed. Please look at it again.",
+    "being-accepted": "This invitation is being accepted already.",
+    "not-available": "One of you is busy or away right now.",
+    failed: "This did not work. Please try again.",
+    "no-membership": "Only members of this office can do this.",
+    "caller-locked": "Your room is locked, so {name} cannot come in. Unlock it, or meet in a free room.",
+    "room-locked": "{name}'s room is locked. You can send a message instead.",
+    "not-here": "You cannot ask somebody to come to this place.",
+    "no-free-room": "There is no free meeting room right now. You can ask {name} to come to you.",
+  },
+} as const satisfies { notices: Record<MeetNoticeKind, string>; problems: Record<MeetProblem, string>; [word: string]: string | Record<string, string> };
+export function isMeetNotice(value: unknown): value is MeetNotice {
+  return record(value) && identifier(value.offerId) && MEET_OFFER_KINDS.some(kind => kind === value.offerKind)
+    && MEET_NOTICE_KINDS.some(kind => kind === value.kind) && identifier(value.sessionId) && boundedText(value.name, MAX_DISPLAY_NAME_CODE_POINTS);
+}

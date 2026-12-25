@@ -1,0 +1,3 @@
+/* On top of every panel and card: without a connection nothing below it works. */
+/* The last known office stays in view, but looks like what it is: old. */
+.office-line-lost .world-canvas canvas, .office-line-lost .world-map2d { filter: grayscale(.85) brightness(.7); }

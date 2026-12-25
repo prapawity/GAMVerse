@@ -1,0 +1,11 @@
+/* With 100 members the parts below must stay within reach. */
+.manager-member-list { max-height: 380px; padding-right: 8px; overflow: auto; }
+.manager-member-list li > div:first-child { flex: 0 0 auto; }
+.deleted-offices li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.deleted-offices li > div { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.deleted-offices li strong { color: var(--color-ink); font-size: 14px; overflow-wrap: anywhere; }
+.deleted-offices li small { color: var(--color-muted); font-size: 14px; }
+.deleted-offices { margin-top: 22px; }
+.deleted-offices h3 { margin: 0 0 6px; color: var(--color-ink); font-size: 14px; }
+.deleted-offices ul { margin: 0; padding: 0; list-style: none; }
+/* A real dialog: the keyboard stays in it and Escape closes it. */

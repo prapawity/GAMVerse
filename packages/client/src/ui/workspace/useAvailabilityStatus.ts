@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Room } from "@colyseus/sdk";
 import { isValidUserStatusCommand, type CustomStatus, type UserStatus, type UserStatusCommand } from "@gammyverse/shared";
@@ -38,7 +39,7 @@ export function useAvailabilityStatus(room: Room | null) {
     });
     const disposeError = room.onMessage("user-status-error", (message: { error?: string; requestId?: string }) => {
       const pending = pendingRef.current;
-      if (pending && matchesAvailabilityResponseRequestId(pending.command, message)) finish(false, message.error || SAVE_FAILED_LABEL);
+      if (pending && matchesAvailabilityResponseRequestId(pending.command, message)) finish(false, message.error ? serverText(message.error) : SAVE_FAILED_LABEL);
     });
     return () => { cancelPending()?.resolve(false); disposeAck(); disposeError(); };
   }, [room, cancelPending, finish]);

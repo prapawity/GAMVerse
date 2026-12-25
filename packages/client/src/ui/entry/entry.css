@@ -1,0 +1,27 @@
+/* The way in: notices, waiting pages and forms. The new design replaces the look; sizes are readable until then. */
+.entry-field { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; }
+.entry-field label { margin: 0; }
+.entry-hint { color: var(--color-muted); font-size: 14px; line-height: 1.4; }
+.entry-hint.is-wrong, .entry-problem { color: var(--color-danger, #a02828); }
+.entry-problem { margin: 12px 0 0; font-size: 15px; font-weight: 600; line-height: 1.45; }
+.entry-note { margin: 14px 0 0; color: var(--color-ink); font-size: 15px; line-height: 1.5; }
+.entry-notice { display: grid; gap: 8px; margin: 0 0 20px; padding: 16px 18px; border: 2px solid var(--color-primary); border-radius: 14px; background: var(--color-surface); color: var(--color-ink); }
+.auth-app-entry .entry-notice { width: min(100%, 390px); }
+.entry-notice:focus { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.entry-notice h2 { margin: 0; font-size: 18px; line-height: 1.35; }
+.entry-notice p { margin: 0; font-size: 16px; line-height: 1.5; }
+.entry-copy { padding: 10px 12px; border-radius: 10px; background: var(--color-surface-soft); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; user-select: all; }
+.entry-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.entry-buttons button, .entry-wait button { min-height: 44px; padding: 8px 18px; border: 1px solid var(--color-primary); border-radius: 10px; background: var(--color-surface); color: var(--color-ink); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
+.entry-buttons button.is-main, .entry-wait button.is-main { background: var(--color-primary); color: var(--color-on-primary, #fff); }
+.entry-buttons button:focus-visible, .entry-wait button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.entry-wait { padding: 24px; cursor: default; text-align: center; }
+.entry-wait .full-screen-loading-label { max-width: 34ch; color: var(--color-ink); font-size: 18px; line-height: 1.45; }
+.entry-wait.is-stopped .full-screen-loading-ring { visibility: hidden; }
+.entry-wait .entry-buttons { justify-content: center; }
+.entry-question { display: grid; gap: 10px; flex: 1 1 100%; padding: 14px 16px; border: 2px solid var(--color-danger, #a02828); border-radius: 12px; background: var(--color-surface); }
+.entry-question p { margin: 0; color: var(--color-ink); font-size: 15px; line-height: 1.5; }
+.entry-buttons button.is-danger { border-color: var(--color-danger, #a02828); background: var(--color-danger, #a02828); color: #fff; }
+.entry-buttons button:disabled { opacity: .6; }
+.maintainer-feature-row { flex-wrap: wrap; }
+.workspace-dialog.profile-edit-dialog { width: min(440px, calc(100vw - 32px)); max-width: none; margin: auto; }

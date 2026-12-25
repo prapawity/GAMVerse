@@ -1,33 +1,17 @@
 import type { Position, RoomLayout, WorldConfig } from "@gammyverse/shared";
+import type { JourneyProblem, JourneySearch } from "./journeySearch.js";
 
 /** All messages crossing the worker boundary are structured-clone safe. */
-export type RouteSearchPriority = "interactive" | "follow" | "seat";
+export type RouteSearchPriority = "interactive" | "follow";
 export type RouteSearchSnapshot = { roomId: string; revision: number; world: WorldConfig; seatLayout?: Pick<RoomLayout, "props" | "zones"> };
-export type RouteSeatSearch = {
-  zoneId: string;
-  occupiedSeatIds: string[];
-  preferredPoint: Position;
-};
-export type RouteMeetCandidate = {
-  firstStart: Position;
-  firstDestination: Position;
-  secondStart: Position;
-  secondDestination: Position;
-};
 export type RouteSearchRequest = {
   roomId: string;
   sessionId: string;
   requestId: string;
   revision: number;
   start: Position;
-  destination: Position;
   priority: RouteSearchPriority;
-  mode?: "route" | "seat" | "approach" | "meet-room";
-  seatSearch?: RouteSeatSearch;
-  /** Ordered, server-derived options for one public conversation approach. */
-  approachDestinations?: Position[];
-  /** Ordered, server-derived paired destinations for a two-person meeting. */
-  meetRoomCandidates?: RouteMeetCandidate[];
+  journey: JourneySearch;
   /** Per-request mover layer; static collision remains in the cached snapshot. */
   dynamicCollisionGrid?: NonNullable<WorldConfig["dynamicCollisionGrid"]>;
   excludedVehiclePropId?: string;
@@ -38,9 +22,9 @@ export type RouteSearchRequest = {
 export type RouteSearchResult = {
   points: Position[] | null;
   propId?: string;
-  zoneId?: string;
   destination?: Position;
-  routes?: Array<{ points: Position[]; destination: Position }>;
+  /** Why no journey was found. */
+  reason?: JourneyProblem;
 };
 
 /** Compose only a shallow route view; cached static arrays/grids are shared unchanged. */

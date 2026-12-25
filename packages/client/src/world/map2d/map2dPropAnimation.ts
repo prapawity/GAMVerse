@@ -1,6 +1,3 @@
-import type { RoomLayout } from "@gammyverse/shared";
-import { boxModelGlows } from "./boxModelSprite";
-
 /** The 2D prop animation clock: a 12-frame loop at 6 frames per second, redrawn only when the tick changes. */
 export const PROP_ANIMATION_FPS = 6;
 export const propAnimationTick = (nowMs: number) => Math.floor(nowMs * PROP_ANIMATION_FPS / 1000);
@@ -16,15 +13,3 @@ export function propAnimationPhase(id: string): number {
 let currentTick = 0;
 export function setMap2dPropAnimationTick(tick: number): void { currentTick = tick; }
 export function map2dPropAnimationTick(): number { return currentTick; }
-
-const animatedLayouts = new WeakMap<RoomLayout, boolean>();
-/** Whether any prop in the layout moves or glows, so idle maps never redraw on the animation clock. */
-export function layoutHasAnimatedProps(layout: RoomLayout | null | undefined): boolean {
-  if (!layout) return false;
-  let animated = animatedLayouts.get(layout);
-  if (animated === undefined) {
-    animated = layout.props.some((prop) => boxModelGlows(prop.asset));
-    animatedLayouts.set(layout, animated);
-  }
-  return animated;
-}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { OFFICE_DESKS_CHANGED_EVENT, type OfficeDesk } from "@gammyverse/shared";
-import { DeskAssignmentNoticeState, observeDeskAssignmentChanges } from "./deskAssignmentNotice";
+import { acceptNotice, DeskAssignmentNoticeState, observeDeskAssignmentChanges } from "./deskAssignmentNotice";
 import type { ConversationTransport } from "../media/conversationState";
 
 const OFFICE_ID = "11111111-1111-4111-8111-111111111111";
@@ -81,4 +81,10 @@ test("targeted assignment events stay truthful when coalesced changes restore th
   state.receiveEvent({ officeId: OFFICE_ID, configVersion: 2 });
   state.observe(OWN_FIRST, 3);
   assert.match(state.notice ?? "", /assignment changed/);
+});
+test("looking at the same desks again changes nothing on the screen", () => {
+  const state = new DeskAssignmentNoticeState(CONTEXT), first = acceptNotice(null, state);
+  state.observe([], 0);
+  assert.equal(acceptNotice(first, state), first);
+  assert.notEqual(acceptNotice(first, new DeskAssignmentNoticeState(CONTEXT)), first);
 });

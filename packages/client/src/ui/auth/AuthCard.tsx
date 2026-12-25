@@ -1,39 +1,45 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { BrandMark } from "../BrandMark";
-import { fetchAuthConfig, type AuthConfig, AUTH_CONFIG_DISABLED } from "./authConfig";
+import { useEffect, useRef, useState } from "react";
+import { USERNAME_MAX_CHARACTERS } from "@gammyverse/shared";
+import { ACCOUNT_WORDS, submissionProblem, type AuthSubmission } from "../entry/account";
+import { EntryCard, EntryProblem } from "../entry/EntryPage";
+import { NameFields } from "../entry/NameFields";
+import { NO_NAMES, withUsername } from "../entry/nameEntry";
+import { PasswordField } from "../entry/PasswordField";
+import { Button, TextField } from "../kit";
+import { useWords } from "../words/useWords";
+import type { AuthMode } from "./authMode";
 import { readGoogleErrorFromSearch } from "./googleAuthErrors";
 import { GoogleSignInButton } from "./GoogleSignInButton";
+import { useAuthConfig } from "./useAuthConfig";
 
-import type { AuthMode } from "./authMode";
-export type { AuthMode };
-export type AuthSubmission = { mode: AuthMode; username: string; password: string };
+export type { AuthMode, AuthSubmission };
 
 type AuthCardProps = {
   endpoint: string;
   mode: AuthMode;
   onModeChange(mode: AuthMode): void;
-  maintainerPortal: boolean;
-  invited: boolean;
+  /** Who invites to which office, when the person came with an invitation. */
+  invitation: string | null;
+  /** Filled in after a new password was set. */
+  username: string;
   busy: boolean;
-  error: string | null;
-  onClearError(): void;
-  /** Resolves true when sign-in succeeded so the card can forget the password. */
-  onSubmit(submission: AuthSubmission): Promise<boolean>;
+  onForgot(username: string): void;
+  /** Resolves to null when the person is in, otherwise to what went wrong. */
+  onSubmit(submission: AuthSubmission): Promise<{ problem: string; suggestion?: string } | null>;
 };
 
-export function AuthCard({ endpoint, mode, onModeChange, maintainerPortal, invited, busy, error, onClearError, onSubmit }: AuthCardProps) {
-  const [username, setUsername] = useState("");
+/** One sign-in for everybody, also for the people who look after GAMVerse. */
+export function AuthCard({ endpoint, mode, onModeChange, invitation, username, busy, onForgot, onSubmit }: AuthCardProps) {
+  const say = useWords();
+  const [names, setNames] = useState(() => withUsername(NO_NAMES, username));
   const [password, setPassword] = useState("");
-  const [passwordVisible, setPasswordVisible] = useState(false);
-  const [config, setConfig] = useState<AuthConfig>(AUTH_CONFIG_DISABLED);
+  const [problem, setProblem] = useState<{ problem: string; suggestion?: string } | null>(null);
   const [googleError, setGoogleError] = useState<string | null>(null);
+  const fields = { displayName: useRef<HTMLInputElement>(null), username: useRef<HTMLInputElement>(null), password: useRef<HTMLInputElement>(null) };
+  const config = useAuthConfig(endpoint);
+  const register = mode === "register" && config.registration;
 
-  useEffect(() => {
-    let active = true;
-    void fetchAuthConfig(endpoint).then((value) => { if (active) setConfig(value); });
-    return () => { active = false; };
-  }, [endpoint]);
-
+  useEffect(() => { if (!config.registration && mode === "register") onModeChange("login"); }, [config.registration, mode, onModeChange]);
   useEffect(() => {
     const { message, cleanedSearch } = readGoogleErrorFromSearch(window.location.search);
     if (message === null) return;
@@ -41,29 +47,30 @@ export function AuthCard({ endpoint, mode, onModeChange, maintainerPortal, invit
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${cleanedSearch}${window.location.hash}`);
   }, []);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = async () => {
+    if (busy) return;
     setGoogleError(null);
-    if (await onSubmit({ mode, username, password })) setPassword("");
+    const submission: AuthSubmission = { mode: register ? "register" : "login", username: names.username, password, displayName: names.displayName };
+    const missing = submissionProblem(submission);
+    if (missing) { setProblem({ problem: missing.text }); fields[missing.field].current?.focus(); return; }
+    setProblem(null);
+    setProblem(await onSubmit(submission));
   };
+  const change = () => { setProblem(null); setGoogleError(null); onModeChange(register ? "login" : "register"); };
 
-  const register = mode === "register" && !maintainerPortal;
-  return (
-    <form className="auth-card" onSubmit={(event) => void submit(event)}>
-      <BrandMark />
-      <span className="eyebrow">{maintainerPortal ? "PLATFORM OPERATIONS" : register ? "JOIN GAMVERSE" : "YOUR WORKSPACE"}</span>
-      <h1>{maintainerPortal ? "Maintainer sign in" : mode === "login" ? "Welcome back" : "Create your account"}</h1>
-      <p>{invited ? "You’ve been invited to an office. Create an account or sign in to join." : maintainerPortal ? "Sign in to manage GAMVerse and its offices." : register ? "Create your account and meet your team in a shared virtual office." : "Sign in to pick up where your team left off."}</p>
-      {googleError && <p className="auth-error auth-google-error" role="alert">{googleError}</p>}
-      {config.google && !maintainerPortal && <><GoogleSignInButton endpoint={endpoint} disabled={busy} /><div className="auth-divider" role="separator"><span>or</span></div></>}
-      <label>Username<input data-tutorial-target="auth-username" autoComplete="username" required minLength={3} maxLength={24} value={username} onChange={(event) => setUsername(event.target.value)} /></label>
-      <label>Password<div className="auth-password-field"><input data-tutorial-target="auth-password" type={passwordVisible ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} /><button className="password-visibility-toggle" type="button" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible((visible) => !visible)}>{passwordVisible ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.7a2 2 0 002.7 2.7M9.9 5.2A10.8 10.8 0 0112 5c5 0 8.8 4.4 10 7-.4.9-1.2 2-2.3 3M6.2 6.3C3.9 7.7 2.5 10 2 12c1.2 0 2-.2 2.9-.5" /></svg>}</button></div></label>
-      {error && <p className="auth-error" role="alert">{error}</p>}
-      <button data-tutorial-target="auth-submit" className="auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : maintainerPortal || mode === "login" ? "Sign in" : "Create account"}</button>
-      {!maintainerPortal && <button className="auth-switch" type="button" onClick={() => { onClearError(); setGoogleError(null); onModeChange(mode === "login" ? "register" : "login"); }}>
-        {mode === "login" ? "New here? Create an account" : "Already have an account? Sign in"}
-      </button>}
-      <a className="auth-switch" href={maintainerPortal ? "/" : "/maintainer"}>{maintainerPortal ? "Regular user sign in" : "Maintainer sign in"}</a>
-    </form>
-  );
+  return <EntryCard title={say(register ? "who.registerTitle" : "who.signInTitle")} onSubmit={() => void submit()}
+    sub={invitation ? <><strong>{invitation}</strong> {say(config.registration ? "who.invited" : "who.invitedOnly")}</> : say(register ? "who.registerText" : "who.signInText")}>
+    {googleError && <EntryProblem text={googleError} />}
+    {register ? <NameFields entry={names} onChange={setNames} displayRef={fields.displayName} usernameRef={fields.username} />
+      : <TextField label={say("who.signInName")} inputRef={fields.username} autoComplete="username" exact maxLength={USERNAME_MAX_CHARACTERS} value={names.username} onChange={(name) => setNames(withUsername(names, name))} />}
+    <PasswordField label={say("who.password")} help={register ? ACCOUNT_WORDS.passwordRule : undefined} autoComplete={register ? "new-password" : "current-password"} inputRef={fields.password} value={password} onChange={setPassword} />
+    {problem && <EntryProblem text={problem.problem} />}
+    {problem?.suggestion && <Button icon="tick" word={say("who.take", { name: problem.suggestion })} onPress={() => { setNames(withUsername(names, problem.suggestion!)); setProblem(null); }} />}
+    <Button wide submit kind="main" busy={busy} word={busy ? say("who.wait") : say(register ? "who.register" : "entry.signIn")} />
+    {config.google && <><div className="e-or" role="separator">{say("who.or")}</div><GoogleSignInButton endpoint={endpoint} disabled={busy} /></>}
+    <div className="e-buttons">
+      {config.registration && <Button wide word={say(register ? "who.haveAccount" : "entry.newHere")} onPress={change} />}
+      {!register && <Button wide word={say("entry.forgot")} onPress={() => onForgot(names.username.trim())} />}
+    </div>
+  </EntryCard>;
 }

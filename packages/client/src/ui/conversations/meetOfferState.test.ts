@@ -32,7 +32,6 @@ test("recipient can accept or decline; sender can only cancel and stale actions 
 test("Busy blocks acceptance visibly while leaving decline and cancel available", () => {
   const incoming = meetOfferActions(OFFER, "recipient", "do-not-disturb", NOW_MS, false);
   assert.equal(incoming.find(action => action.action === "accept")?.disabled, true);
-  assert.ok(incoming.find(action => action.action === "accept")?.disabledReason);
   assert.equal(incoming.find(action => action.action === "decline")?.disabled, false);
   assert.equal(meetOfferActions(OFFER, "sender", "away", NOW_MS, false)[0]?.disabled, false);
   assert.ok(meetOfferActions(OFFER, "recipient", "available", NOW_MS, true).every(action => action.disabled));

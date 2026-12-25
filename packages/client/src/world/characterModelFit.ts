@@ -30,6 +30,8 @@ export function fitCharacterModel(model: THREE.Object3D): void {
   // Skinned bounds need every bone matrix and the attached mesh's bind inverse up to date.
   model.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(model, true);
+  // Our own figures are made in real size: a tall hat must not make the person under it smaller.
+  if (model.userData.trueSize) { model.userData.characterHeightM = bounds.max.y - bounds.min.y; return; }
   const fit = characterModelFitTransform(bounds);
   if (!fit) throw new Error("Character model has no finite, nonzero-height bounds");
   const position = model.position.clone().multiplyScalar(fit.scale).add(new THREE.Vector3(fit.offset.x, fit.offset.y, fit.offset.z));

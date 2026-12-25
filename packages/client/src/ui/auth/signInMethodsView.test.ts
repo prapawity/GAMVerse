@@ -31,7 +31,7 @@ test("disconnect needs a password; Google-only gets hint and set-password form",
 test("password validation", () => {
   assert.ok(validateNewPassword("short", "short"));
   assert.ok(validateNewPassword("x".repeat(129), "x".repeat(129)));
-  assert.match(validateNewPassword("longenough", "different")!, /match/);
+  assert.match(validateNewPassword("longenough", "different")!, /not the same/);
   assert.equal(validateNewPassword("longenough", "longenough"), null);
 });
 
@@ -49,5 +49,5 @@ test("set-password response mapping", () => {
   assert.deepEqual(mapSetPasswordResponse(200, { user: null, reauth: true, message: "Password set. Sign in again." }), { kind: "reauth", message: "Password set. Sign in again." });
   assert.deepEqual(mapSetPasswordResponse(200, { user: null, reauth: true }), { kind: "reauth", message: "Password set. Sign in again." });
   assert.deepEqual(mapSetPasswordResponse(403, { error: "This account is suspended. Contact a maintainer." }), { kind: "error", message: "This account is suspended. Contact a maintainer." });
-  assert.deepEqual(mapSetPasswordResponse(409, null), { kind: "error", message: "Could not set the password." });
+  assert.deepEqual(mapSetPasswordResponse(409, null), { kind: "error", message: "Could not set the password. Try again." });
 });

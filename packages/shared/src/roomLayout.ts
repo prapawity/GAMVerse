@@ -1,28 +1,48 @@
+import { MAP_LIMITS } from "./mapLimits.js";
 import { VOXEL_PROP_CATALOG } from "./voxelProps/index.js";
+import { ART_CATALOG } from "./artLibrary/index.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
 import { isRoomWallFinish, type RoomWallFinish } from "./wallFinish.js";
 import type { RoomLayoutProp, RoomPropDefinition, RoomPropEditorRole } from "./roomPropTypes.js";
 import { formatTemplateRoadways } from "./templateRoadwayFormat.js";
+import { propDefinitionsByAsset } from "./propCatalogIndex.js";
 import { readRoomLayoutProps, ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint } from "./roomLayoutProps.js";
 import { CIVIC_PARK_PROP_CATALOG } from "./campusCivicParkCatalog.js";
 import { CIVIC_ROOM_PROP_CATALOG } from "./campusCivicRoomCatalog.js";
 import { VEHICLE_MODEL_LENGTH_M, VEHICLE_MODEL_WIDTH_M } from "./vehicleFootprints.js";
 import { TRANSPORTERS } from "./transporters.js";
+import type { FloorLookId } from "./surfaces/floorLooks.js";
+import { readFloors, readGround, readWallBack } from "./surfaces/readSurfaces.js";
 /** Office-owned shared props snapshot; configVersion is independent from the admin map version. */
 export type { RoomLayoutProp, RoomPropDefinition, RoomPropEditorRole } from "./roomPropTypes.js";
 export { ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint, snapPropCenterToGrid } from "./roomLayoutProps.js";
 export type OfficePropsSnapshot = { props: RoomLayoutProp[]; configVersion: number };
 
-export type RoomLayoutZone = { id: string; name: string; kind: "private" | "meeting" | "restroom"; ownerUsername?: string; x: number; z: number; width: number; depth: number; color: string };
+/** `private` is a person's desk and `meeting` a room with its own voice room. A `restroom` is where the Toilet status goes, and a
+ * `place` is a name on the map, such as a café: people there hear each other by distance, as everywhere outside of rooms. */
+export const ROOM_LAYOUT_ZONE_KINDS = ["private", "meeting", "restroom", "place"] as const;
+export type RoomLayoutZoneKind = (typeof ROOM_LAYOUT_ZONE_KINDS)[number];
+export type RoomLayoutZone = { id: string; name: string; kind: RoomLayoutZoneKind; ownerUsername?: string; x: number; z: number; width: number; depth: number; color: string };
 
 /** Walls and doorways are drawn in code; there are no model walls or door frames to pick. Kept as empty lists so saved
  * layouts that name an old model still read (the model is dropped and the wall draws in its finish). */
 export const ROOM_WALL_MODEL_ASSETS: readonly string[] = [];
 export const ROOM_DOOR_FRAME_ASSETS: readonly string[] = [];
-export type RoomLayoutWall = { id: string; axis: "horizontal" | "vertical"; x: number; z: number; length: number; thickness: number; height: number; color?: string; finish?: RoomWallFinish; asset?: string };
+export type RoomLayoutWall = { id: string; axis: "horizontal" | "vertical"; x: number; z: number; length: number; thickness: number; height: number; color?: string; finish?: RoomWallFinish;
+  /** Look of the north or west side when it differs from the other side. */
+  back?: { finish: RoomWallFinish; color?: string }; asset?: string };
 export type RoomLayoutDoor = { id: string; wallId: string; offset: number; width: number; kind?: "door" | "opening"; leaves?: 1 | 2; asset?: string };
 export type RoomLayoutRoadway = { id: string; x: number; z: number; width: number; depth: number; kind: "major" | "small" };
-export type RoomLayout = { version: 1; props: RoomLayoutProp[]; zones: RoomLayoutZone[]; walls: RoomLayoutWall[]; doors: RoomLayoutDoor[]; roadways?: RoomLayoutRoadway[]; dimensions?: { width: number; depth: number }; spawnPoint?: { x: number; z: number } };
+/** A piece of floor or ground, drawn over the ones before it. */
+export type RoomLayoutFloor = { id: string; x: number; z: number; width: number; depth: number; look: FloorLookId; color?: string; shape?: "round";
+  /** Height of its surface above the ground in metres. Without it the floor lies on whatever is below it. */
+  rise?: number;
+  /** A flight of steps that climbs toward this side, from `from` (0 when left out) up to `rise`. */
+  steps?: FloorStepsSide; from?: number };
+export type FloorStepsSide = "north" | "south" | "east" | "west";
+/** What lies under all floors. A map that has it is a painted map: its rooms draw no floor of their own. */
+export type RoomLayoutGround = { look: FloorLookId; color?: string };
+export type RoomLayout = { version: 1; ground?: RoomLayoutGround; floors?: RoomLayoutFloor[]; props: RoomLayoutProp[]; zones: RoomLayoutZone[]; walls: RoomLayoutWall[]; doors: RoomLayoutDoor[]; roadways?: RoomLayoutRoadway[]; dimensions?: { width: number; depth: number }; spawnPoint?: { x: number; z: number } };
 
 /** Axis-aligned ground footprint used by movement and collision for a rotated prop. */
 export function roomPropCollisionFootprint(prop: Pick<RoomLayoutProp, "width" | "depth" | "rotation"> & Partial<Pick<RoomLayoutProp, "asset">>) {
@@ -43,7 +63,7 @@ export function roomPropCollisionFootprint(prop: Pick<RoomLayoutProp, "width" | 
 
 /** Chairs and sofas need less clearance than the full avatar radius to avoid oversized no-go zones. */
 export function roomPropCollisionClearanceRadius(prop: Pick<RoomLayoutProp, "asset">, fallback = PLAYER_RADIUS_M) {
-  const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
+  const definition = roomPropDefinition(prop.asset);
   return definition?.interaction === "sit" ? definition.collisionClearanceRadius ?? fallback : fallback;
 }
 
@@ -67,7 +87,8 @@ const ROOM_PROP_CATALOG_BASE: ReadonlyArray<RoomPropDefinition> = [
   ...TRANSPORTERS.map((t): RoomPropDefinition => ({ asset: t.id, label: t.label, height: t.heightM, width: t.widthM + 0.2, depth: VEHICLE_MODEL_LENGTH_M + 0.2, collision: true, group: "Vehicles", vehicleId: t.id })),
 ];
 
-export const isRoomPropBed = (asset: string) => /^vx-(bed|bunk-bed)-/.test(asset);
+/** Things that people lie on. */
+export const isRoomPropBed = (asset: string) => /^(?:vx-(?:bed|bunk-bed)|gv-(?:bed|hammock|sleeping-pod))(?:-|$)/.test(asset);
 function roomPropEditorRole(item: RoomPropDefinition): RoomPropEditorRole {
   if (item.editorRole) return item.editorRole;
   if (item.vehicleId || item.group === "Vehicles") return "map-component";
@@ -76,7 +97,7 @@ function roomPropEditorRole(item: RoomPropDefinition): RoomPropEditorRole {
 }
 
 /** Shared behavioral hints for the prop library. Placement/interaction support can be enabled progressively. */
-export const ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [...ROOM_PROP_CATALOG_BASE, ...VOXEL_PROP_CATALOG].map((item) => {
+export const ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [...ART_CATALOG, ...ROOM_PROP_CATALOG_BASE, ...VOXEL_PROP_CATALOG].map((item) => {
   const sizedItem = item;
   // Every prop declares its placement role (voxelPropTypes.ts); nothing is guessed from names.
   const shelf = sizedItem.placementClass === "shelf";
@@ -115,7 +136,10 @@ export const ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [...ROOM_PRO
   };
 });
 
-export type RoomPropSeatAnchor = { index: number; x: number; z: number; y: number; rotation: number; localX: number; localZ: number };
+/** Beds that are wider than deep have their pillow at the west end. */
+const LONG_BED_TURN_RAD = Math.PI / 2;
+/** `facingRad` is the way the person there looks (0 = south): out of the front of a seat, and along a bed. */
+export type RoomPropSeatAnchor = { index: number; x: number; z: number; y: number; facingRad: number; localX: number; localZ: number };
 
 /**
  * Return stable individual seating positions for a sit-interactable prop.
@@ -123,12 +147,12 @@ export type RoomPropSeatAnchor = { index: number; x: number; z: number; y: numbe
  * three), while normal chairs remain single-seat. Local X is the primary axis;
  * deeper benches rotate the seating row onto local Z.
  */
-export function roomPropSeatAnchors(prop: RoomLayoutProp, definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset), renderedScale = 1): RoomPropSeatAnchor[] {
+export function roomPropSeatAnchors(prop: RoomLayoutProp, definition = roomPropDefinition(prop.asset), renderedScale = 1): RoomPropSeatAnchor[] {
   if (definition?.interaction !== "sit") return [];
   const bed = isRoomPropBed(prop.asset);
   const useX = prop.width >= prop.depth;
   const length = useX ? prop.width : prop.depth;
-  const capacity = bed ? (prop.asset.startsWith("vx-bed-double-") ? 2 : 1) : Math.max(1, Math.min(12, Math.round(length)));
+  const capacity = bed ? (/^(?:vx|gv)-bed-double-/.test(prop.asset) ? 2 : 1) : Math.max(1, Math.min(12, Math.round(length)));
   const spacing = capacity > 1 ? (bed ? prop.width / capacity : length / capacity) : 0;
   const cos = Math.cos(prop.rotation);
   const sin = Math.sin(prop.rotation);
@@ -145,7 +169,8 @@ export function roomPropSeatAnchors(prop: RoomLayoutProp, definition = ROOM_PROP
       // final scale so wide sofas and compact chairs do not leave the avatar
       // floating above (or embedded in) the cushion.
       y: (definition.seatHeight ?? Math.min(0.43, definition.height * 0.43)) * Math.max(0.01, renderedScale),
-      rotation: prop.rotation,
+      // Seats have their front toward -z at rotation 0.
+      facingRad: prop.rotation + (!bed ? Math.PI : useX && capacity === 1 ? LONG_BED_TURN_RAD : 0),
       localX,
       localZ,
     };
@@ -163,15 +188,9 @@ export function parseRoomPropSeatReference(reference: string) {
     : { propId: reference, seatIndex: 0 };
 }
 
-const ROOM_PROP_DEFINITION_BY_ASSET: ReadonlyMap<string, RoomPropDefinition> = (() => {
-  const byAsset = new Map<string, RoomPropDefinition>();
-  // First entry wins, matching the Array.find() lookups this replaces.
-  for (const entry of ROOM_PROP_CATALOG) if (!byAsset.has(entry.asset)) byAsset.set(entry.asset, entry);
-  return byAsset;
-})();
 /** O(1) catalog lookup by asset id. */
 export function roomPropDefinition(asset: string): RoomPropDefinition | undefined {
-  return ROOM_PROP_DEFINITION_BY_ASSET.get(asset);
+  return propDefinitionsByAsset(ROOM_PROP_CATALOG).get(asset);
 }
 
 function canSupportPlacement(surface: RoomPropDefinition | undefined, placementClass: "small" | "shelf") {
@@ -303,7 +322,7 @@ export function readRoomLayout(config: unknown): RoomLayout {
     if (typeof item !== "object" || item === null) return [];
     const z = item as Partial<RoomLayoutZone>;
     if (typeof z.id !== "string" || typeof z.name !== "string" || ![z.x, z.z, z.width, z.depth].every(Number.isFinite)) return [];
-    const kind = z.kind === "meeting" || z.kind === "restroom" ? z.kind : "private";
+    const kind = ROOM_LAYOUT_ZONE_KINDS.find((known) => known === z.kind) ?? "private";
     return [{ id: z.id, name: z.name.slice(0, 32), kind, ...(kind === "private" && typeof z.ownerUsername === "string" && z.ownerUsername.trim() ? { ownerUsername: z.ownerUsername.trim().slice(0, 64) } : {}), x: Number(z.x), z: Number(z.z), width: Number(z.width), depth: Number(z.depth), color: typeof z.color === "string" && /^#[0-9a-f]{6}$/i.test(z.color) ? z.color : kind === "meeting" ? "#8ecae6" : kind === "restroom" ? "#70c1b3" : "#ffb703" }];
   }) : [];
   const walls = Array.isArray(record.walls) ? record.walls.flatMap((item): RoomLayoutWall[] => {
@@ -311,8 +330,8 @@ export function readRoomLayout(config: unknown): RoomLayout {
     const wall = item as Partial<RoomLayoutWall>;
     if (typeof wall.id !== "string" || (wall.axis !== "horizontal" && wall.axis !== "vertical") || ![wall.x, wall.z, wall.length].every(Number.isFinite)) return [];
     const length = Math.min(200, Math.max(1, Number(wall.length)));
-    return [{ id: wall.id, axis: wall.axis, x: Number(wall.x), z: Number(wall.z), length, thickness: Math.min(1, Math.max(0.08, Number.isFinite(wall.thickness) ? Number(wall.thickness) : 0.2)), height: Math.min(6, Math.max(1, Number.isFinite(wall.height) ? Number(wall.height) : 2.4)), ...(typeof wall.color === "string" && /^#[0-9a-f]{6}$/i.test(wall.color) ? { color: wall.color } : {}), ...(isRoomWallFinish(wall.finish) ? { finish: wall.finish } : {}), ...(typeof wall.asset === "string" && ROOM_WALL_MODEL_ASSETS.includes(wall.asset) ? { asset: wall.asset } : {}) }];
-  }).slice(0, 1000) : [];
+    return [{ id: wall.id, axis: wall.axis, x: Number(wall.x), z: Number(wall.z), length, thickness: Math.min(1, Math.max(0.08, Number.isFinite(wall.thickness) ? Number(wall.thickness) : 0.2)), height: Math.min(6, Math.max(1, Number.isFinite(wall.height) ? Number(wall.height) : 2.4)), ...(typeof wall.color === "string" && /^#[0-9a-f]{6}$/i.test(wall.color) ? { color: wall.color } : {}), ...(isRoomWallFinish(wall.finish) ? { finish: wall.finish } : {}), ...readWallBack(wall.back), ...(typeof wall.asset === "string" && ROOM_WALL_MODEL_ASSETS.includes(wall.asset) ? { asset: wall.asset } : {}) }];
+  }).slice(0, MAP_LIMITS.walls) : [];
   const wallIds = new Set(walls.map((wall) => wall.id));
   const doors = Array.isArray(record.doors) ? record.doors.flatMap((item): RoomLayoutDoor[] => {
     if (typeof item !== "object" || item === null) return [];
@@ -331,13 +350,14 @@ export function readRoomLayout(config: unknown): RoomLayout {
       ? 1 as const
       : door.leaves === 2 || generatedZone ? 2 as const : 1 as const;
     return [{ id: generatedZone ? `${generatedZone.id}-entrance-1` : doorId, wallId: doorWallId, offset: Number(door.offset), width: Math.min(4, Math.max(0.6, Number.isFinite(door.width) ? Number(door.width) : 1.2)), kind: generatedZone ? "door" : door.kind === "opening" ? "opening" : "door", leaves, ...(typeof door.asset === "string" && ROOM_DOOR_FRAME_ASSETS.includes(door.asset) ? { asset: door.asset } : {}) }];
-  }).slice(0, 1000) : [];
+  }).slice(0, MAP_LIMITS.doors) : [];
   const roadways = Array.isArray(record.roadways) ? record.roadways.flatMap((item) => {
     if (typeof item !== "object" || item === null) return [];
     const road = item as Record<string, unknown>;
     if (typeof road.id !== "string" || ![road.x, road.z, road.width, road.depth].every(Number.isFinite) || Number(road.width) < 1 || Number(road.depth) < 1) return [];
     return [{ id: road.id, x: Number(road.x), z: Number(road.z), width: Number(road.width), depth: Number(road.depth), kind: road.kind === "small" ? "small" as const : "major" as const }];
-  }).slice(0, 500) : [];
+  }).slice(0, MAP_LIMITS.roadways) : [];
   const formattedRoadways = formatTemplateRoadways(roadways);
-  return { version: 1, props, zones, walls, doors, ...(formattedRoadways.length ? { roadways: formattedRoadways } : {}), ...(dimensions ? { dimensions } : {}), ...(spawnPoint ? { spawnPoint } : {}) };
+  const ground = readGround((raw as { ground?: unknown }).ground), floors = readFloors((raw as { floors?: unknown }).floors);
+  return { version: 1, ...(ground ? { ground } : {}), ...(floors.length ? { floors } : {}), props, zones, walls, doors, ...(formattedRoadways.length ? { roadways: formattedRoadways } : {}), ...(dimensions ? { dimensions } : {}), ...(spawnPoint ? { spawnPoint } : {}) };
 }

@@ -1,144 +1,34 @@
 import { useState } from "react";
-import {
-  canonicalEmbedUrl,
-  isValidPropInteraction,
-  type PropInteraction,
-  type RoomLayoutProp,
-} from "@gammyverse/shared";
+import { canonicalEmbedUrl, isValidPropInteraction, type PropInteraction, type RoomLayoutProp } from "@gammyverse/shared";
+import { Button, Choice, Icon, TextField } from "../kit";
+import { CalmDialog } from "../workspace/CalmDialog";
+import { useWords } from "../words/useWords";
 
-export function PropInteractionEditor({
-  prop,
-  onChange,
-}: {
-  prop: RoomLayoutProp;
-  onChange(interaction: PropInteraction | undefined): void;
-}) {
-  const [error, setError] = useState<string | null>(null);
-  const [interaction, setInteraction] = useState(prop.interaction);
-  const update = (value: PropInteraction) => {
-    setInteraction(value);
-    onChange(value);
-    if (!isValidPropInteraction(value)) {
-      setError("Use a title and a safe HTTPS URL or note.");
-      return;
-    }
-    setError(null);
-  };
-  return (
-    <fieldset className="modify-props-interaction">
-      <legend>Interaction settings</legend>
-      <label className="modify-props-interaction-kind">
-        Type
-      <select
-        aria-label="Interaction kind"
-        value={interaction?.kind ?? ""}
-        onChange={(event) => {
-          if (!event.target.value) {
-            setInteraction(undefined);
-            onChange(undefined);
-          } else
-            update({
-              kind: event.target.value as PropInteraction["kind"],
-              title: "Interaction",
-              ...(event.target.value === "note"
-                ? { text: "" }
-                : { url: "https://example.com/" }),
-            });
-        }}
-      >
-        <option value="">None</option>
-        <option value="link">Link</option>
-        <option value="note">Note</option>
-        <option value="embed">Embed / whiteboard</option>
-      </select>
-      </label>
-      {interaction && (
-        <div className="modify-props-interaction-fields">
-          <label>
-            <span>Title</span>
-            <input
-              value={interaction.title}
-              onChange={(event) =>
-                update({ ...interaction, title: event.target.value })
-              }
-            />
-          </label>
-          {interaction.kind === "note" ? (
-            <label>
-              <span>Note</span>
-              <textarea
-                value={interaction.text ?? ""}
-                onChange={(event) =>
-                  update({ ...interaction, text: event.target.value })
-                }
-              />
-            </label>
-          ) : (
-            <label>
-              <span>HTTPS URL</span>
-              <input
-                value={interaction.url ?? ""}
-                onChange={(event) =>
-                  update({ ...interaction, url: event.target.value })
-                }
-              />
-            </label>
-          )}
-        </div>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </fieldset>
-  );
+const KINDS = ["none", "note", "link", "embed"] as const, NOTE_ROWS = 3;
+
+/** What people find on a thing: a note, a link or a board. Only what is complete goes into the room. */
+export function PropInteractionEditor({ prop, onChange }: { prop: RoomLayoutProp; onChange(interaction: PropInteraction | undefined): void }) {
+  const say = useWords(), [draft, setDraft] = useState(prop.interaction);
+  const write = (next: PropInteraction | undefined) => { setDraft(next); if (!next || isValidPropInteraction(next)) onChange(next); };
+  const choose = (kind: (typeof KINDS)[number]) => write(kind === "none" ? undefined : { kind, title: draft?.title ?? "", ...(kind === "note" ? { text: "" } : { url: draft?.url ?? "" }) });
+  return <div className="editor-note">
+    <Choice nameShown look="short" name={say("note.kind")} value={draft?.kind ?? "none"} answers={KINDS.map((value) => ({ value, word: say(`note.${value}`) }))} onChoose={choose} />
+    {draft && <>
+      <TextField label={say("note.title")} value={draft.title} onChange={(title) => write({ ...draft, title })} />
+      {draft.kind === "note" ? <TextField label={say("note.text")} rows={NOTE_ROWS} value={draft.text ?? ""} onChange={(text) => write({ ...draft, text })} />
+        : <TextField label={say("note.address")} type="url" value={draft.url ?? ""} onChange={(url) => write({ ...draft, url })} />}
+      {!isValidPropInteraction(draft) && <p role="status"><Icon name="info" /> {say("note.incomplete")}</p>}
+    </>}
+  </div>;
 }
 
-export function PropInteractionModal({
-  interaction,
-  onClose,
-}: {
-  interaction: PropInteraction;
-  onClose(): void;
-}) {
-  const canonical =
-    interaction.kind === "embed" && interaction.url
-      ? canonicalEmbedUrl(interaction.url)
-      : null;
-  const hostname = interaction.url ? new URL(interaction.url).hostname : null;
-  return (
-    <div className="gather-modal-backdrop">
-      <section
-        className="gather-interaction"
-        role="dialog"
-        aria-modal="true"
-        aria-label={interaction.title}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-        }}
-      >
-        <h2>{interaction.title}</h2>
-        <button autoFocus type="button" onClick={onClose}>
-          Close
-        </button>
-        {interaction.kind === "note" && (
-          <p style={{ whiteSpace: "pre-wrap" }}>{interaction.text}</p>
-        )}
-        {hostname && (
-          <p>
-            Destination: <strong>{hostname}</strong>
-          </p>
-        )}
-        {canonical && (
-          <iframe
-            title={interaction.title}
-            src={canonical}
-            sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-          />
-        )}
-        {interaction.url && (
-          <a href={interaction.url} target="_blank" rel="noopener noreferrer">
-            Open in new tab ({hostname})
-          </a>
-        )}
-      </section>
-    </div>
-  );
+/** What stands on the thing that somebody pressed on the map. A page of somebody else is shown only when its address is on the list of known ones. */
+export function PropInteractionModal({ interaction, onClose }: { interaction: PropInteraction; onClose(): void }) {
+  const say = useWords(), canonical = interaction.kind === "embed" && interaction.url ? canonicalEmbedUrl(interaction.url) : null, site = interaction.url ? new URL(interaction.url).hostname : null;
+  return <CalmDialog title={interaction.title} width={canonical ? "wide" : "narrow"} onClose={onClose}>
+    {interaction.kind === "note" && <p className="calm-notes">{interaction.text}</p>}
+    {site && <p>{say("note.goesTo", { site })}</p>}
+    {canonical && <iframe title={interaction.title} src={canonical} sandbox="allow-scripts allow-same-origin allow-popups allow-forms" />}
+    {interaction.url && <Button wide kind="main" icon="link" word={say("note.open")} onPress={() => window.open(interaction.url, "_blank", "noopener,noreferrer")} />}
+  </CalmDialog>;
 }

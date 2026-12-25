@@ -1,7 +1,13 @@
+import { sayNow } from "../words/sayNow";
 export const MEETING_NOTES_MAX_CHARS = 12_000;
 export const MEETING_ACTION_ITEM_MAX_COUNT = 40;
 export const MEETING_ACTION_ITEM_MAX_CHARS = 160;
 export const MEETING_ACTION_ITEM_MAX_ASSIGNEE_CHARS = 48;
+
+export const MEETING_TASK_WORDS = {
+  removed: (text: string) => sayNow("book.removed", { text }),
+  get listFull() { return sayNow("book.full", { number: MEETING_ACTION_ITEM_MAX_COUNT }); },
+};
 
 export type MeetingActionItem = { id: string; text: string; done: boolean; assignee?: string; dueAt?: string };
 

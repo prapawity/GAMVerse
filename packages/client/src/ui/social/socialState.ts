@@ -20,12 +20,6 @@ export function appendChatMessage<T extends { id: string }>(
     ? [...messages]
     : [...messages, message];
 }
-export function spotlightAudioVolume(
-  doNotDisturb: boolean,
-  hasZoneAudio: boolean,
-): number {
-  return doNotDisturb || hasZoneAudio ? 0 : 1;
-}
 export function mediaTileKey(
   roomName: string,
   identity: string,
@@ -59,17 +53,6 @@ export function spotlightSessionKey(
 export function dmThreadForUsername(value: string): string | null {
   const username = normalizeAccountUsername(value);
   return username ? `dm:${username}` : null;
-}
-
-export function shouldRestoreSpotlightCamera(
-  consentedEpoch: string | null,
-  currentEpoch: string,
-  spotlighted: boolean,
-  camera: boolean,
-): boolean {
-  return (
-    camera && canPublishSpotlight(consentedEpoch, currentEpoch, spotlighted)
-  );
 }
 
 export interface SpotlightConsent {

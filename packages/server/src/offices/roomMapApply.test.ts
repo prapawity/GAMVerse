@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import { PlayerState, ROOM_PROP_CATALOG, isPositionWalkable } from "@gammyverse/shared";
+import { NO_PLACE_CLOSE_CODE, PlayerState, ROOM_PROP_CATALOG, isPositionWalkable, isRoomWallProp } from "@gammyverse/shared";
 import { OfficeRoom } from "./OfficeRoom.js";
 
 const DECORATION = ROOM_PROP_CATALOG.find(item => item.collision === false && !item.interaction && !item.vehicleId && !item.wallMounted)!;
 const BLOCKER = ROOM_PROP_CATALOG.find(item => item.collision === true && !item.interaction && !item.vehicleId && item.width >= 1.2)!;
+const WALL_PIECE = ROOM_PROP_CATALOG.find(item => isRoomWallProp({ asset: item.asset }))!;
 const prop = (id: string, entry: typeof DECORATION, x: number, z: number) => ({ id, asset: entry.asset, x, z, width: entry.width, depth: entry.depth, rotation: 0, collision: entry.collision === true });
 const config = (props: unknown[]) => ({ version: 1, layout: { version: 1, props, zones: [], walls: [], doors: [], dimensions: { width: 60, depth: 60 } } });
 
 type Internals = {
   mapLayout: unknown; mapConfig: unknown; world: Parameters<typeof isPositionWalkable>[1];
-  navigationGeometryRevision: number; worldVersion: number; autoRoutes: Map<string, { deskZoneId?: string }>;
+  navigationGeometryRevision: number; worldVersion: number;
   applyMapConfig(config: unknown, version: number): void;
 };
 
@@ -25,13 +26,11 @@ function fixture() {
   return { room, internals, events, cleanup() { room.clock.stop(); mock.restoreAll(); } };
 }
 
-test("saving a decoration keeps desk walks and routes alive but still broadcasts the new map", () => {
+test("saving a decoration keeps routes alive but still broadcasts the new map", () => {
   const f = fixture();
   try {
-    f.internals.autoRoutes.set("walker", { deskZoneId: "desk" });
     const revision = f.internals.navigationGeometryRevision;
     f.internals.applyMapConfig(config([prop("sign", DECORATION, 12, 10), prop("sign-2", DECORATION, -5, -5)]), 2);
-    assert.equal(f.internals.autoRoutes.has("walker"), true, "a desk walk survives an unrelated decoration");
     assert.equal(f.internals.navigationGeometryRevision, revision, "route caches are not thrown away");
     assert.equal(f.events.filter(entry => entry.event === "office-map").length, 0, "the whole map is not resent for a props-only save");
     const patches = f.events.filter(entry => entry.event === "props-changed");
@@ -75,13 +74,11 @@ test("saving anything besides props still sends the full map", () => {
   } finally { f.cleanup(); }
 });
 
-test("saving a blocking prop still cancels desk walks and bumps the navigation revision", () => {
+test("saving a blocking prop bumps the navigation revision", () => {
   const f = fixture();
   try {
-    f.internals.autoRoutes.set("walker", { deskZoneId: "desk" });
     const revision = f.internals.navigationGeometryRevision;
     f.internals.applyMapConfig(config([prop("sign", DECORATION, 10, 10), prop("wall", BLOCKER, 20, 20)]), 2);
-    assert.equal(f.internals.autoRoutes.has("walker"), false);
     assert.equal(f.internals.navigationGeometryRevision, revision + 1);
   } finally { f.cleanup(); }
 });
@@ -98,5 +95,55 @@ test("a player under a newly placed blocker steps aside nearby and is not discon
     assert.equal(f.room.state.players.has("walker"), true);
     assert.ok(Math.hypot(player.x, player.z) < 6, `moved only a short way, got (${player.x}, ${player.z})`);
     assert.equal(isPositionWalkable({ x: player.x, z: player.z }, f.internals.world), true);
+  } finally { f.cleanup(); }
+});
+
+test("a person for whom a saved map leaves no place to stand keeps the office and is told why", () => {
+  const f = fixture();
+  try {
+    const left: unknown[] = [];
+    const player = new PlayerState(); player.presence = "online"; player.x = 0; player.z = 0;
+    f.room.state.players.set("walker", player);
+    f.room.clients.push({ sessionId: "walker", send() {}, leave: (...args: unknown[]) => { left.push(args); } } as never);
+    mock.method(f.room as unknown as { movementAccessWorld(id: string, world: object): object }, "movementAccessWorld",
+      (_id: string, world: object) => ({ ...world, accessOverlay: [{ x: 0, z: 0, width: 1_000, depth: 1_000 }] }));
+    f.internals.applyMapConfig(config([prop("sign", DECORATION, 10, 10), prop("wall", BLOCKER, 0, 0)]), 2);
+    assert.deepEqual(left, [[NO_PLACE_CLOSE_CODE, "There is no free place to stand in this office."]]);
+    assert.equal(player.presence, "away");
+  } finally { f.cleanup(); }
+});
+
+test("a furniture save changes where people can walk, although the map configVersion stays the same", () => {
+  // Regression: a props save keeps configVersion, and the collision was rebuilt only for a new configVersion.
+  const f = fixture();
+  try {
+    const walkable = (x: number, z: number) => isPositionWalkable({ x, z }, f.internals.world);
+    const sign = prop("sign", DECORATION, 10, 10);
+    f.internals.applyMapConfig(config([sign, prop("desk", BLOCKER, 20, 20)]), 1);
+    assert.deepEqual([walkable(20, 20), walkable(-20, -20)], [false, true], "new furniture blocks");
+    f.internals.applyMapConfig(config([sign, prop("desk", BLOCKER, -20, -20)]), 1);
+    assert.deepEqual([walkable(20, 20), walkable(-20, -20)], [true, false], "moved furniture blocks only at its new place");
+    f.internals.applyMapConfig(config([sign]), 1);
+    assert.deepEqual([walkable(20, 20), walkable(-20, -20)], [true, true], "removed furniture does not block");
+  } finally { f.cleanup(); }
+});
+
+test("a wall piece blocks and frees the way when it is saved, also one marked as not solid", () => {
+  const f = fixture();
+  try {
+    const wall = { ...prop("wall", WALL_PIECE, 20, 20), collision: false };
+    f.internals.applyMapConfig(config([prop("sign", DECORATION, 10, 10), wall]), 1);
+    assert.equal(isPositionWalkable({ x: 20, z: 20 }, f.internals.world), false);
+    f.internals.applyMapConfig(config([prop("sign", DECORATION, 10, 10)]), 1);
+    assert.equal(isPositionWalkable({ x: 20, z: 20 }, f.internals.world), true);
+  } finally { f.cleanup(); }
+});
+
+test("saving a decoration does not rebuild the collision of the whole map", () => {
+  const f = fixture();
+  try {
+    const before = f.internals.world;
+    f.internals.applyMapConfig(config([prop("sign", DECORATION, 12, 10)]), 1);
+    assert.equal(f.internals.world, before);
   } finally { f.cleanup(); }
 });

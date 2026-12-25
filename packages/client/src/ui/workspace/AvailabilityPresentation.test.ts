@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { USER_STATUS_PRESENTATIONS } from "../../presencePresentation";
+import { personBadge } from "../../world/people/personTag";
 import { customStatusFromFields, customStatusLabel } from "./AvailabilityPresentation";
 
 const NOW_MS = 1_000_000;
@@ -12,4 +14,10 @@ test("custom status preserves emoji and hides expired content at the boundary", 
 test("canonical empty fields have no custom status and zero means no expiry", () => {
   assert.equal(customStatusFromFields({}), null);
   assert.deepEqual(customStatusFromFields({ customStatusEmoji: "☕", customStatusExpiresAtMs: 0 }), { text: "", emoji: "☕", expiresAtMs: null });
+});
+
+test("a short absence says Back soon everywhere and never why", () => {
+  const { label, icon, badgeIcon } = USER_STATUS_PRESENTATIONS.toilet;
+  assert.equal(label, "Back soon");
+  for (const sign of [icon, badgeIcon, personBadge({ status: "toilet" })?.icon]) assert.equal(sign, "↩");
 });

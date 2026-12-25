@@ -1,7 +1,7 @@
 import type { RoomLayoutZone } from "./roomLayout.js";
 
 /** Surface look of a plain geometry wall. Asset-model walls ignore it. */
-export const ROOM_WALL_FINISHES = ["plaster", "wainscot", "brick", "wood", "stone", "tile", "hull", "panel"] as const;
+export const ROOM_WALL_FINISHES = ["plaster", "wainscot", "stripes", "dots", "leaves", "brick", "wood", "stone", "tile", "concrete", "siding", "glass", "hull", "panel"] as const;
 export type RoomWallFinish = (typeof ROOM_WALL_FINISHES)[number];
 
 export const isRoomWallFinish = (value: unknown): value is RoomWallFinish =>

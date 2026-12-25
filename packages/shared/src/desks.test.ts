@@ -6,6 +6,8 @@ const DESK_ID = "00000000-0000-4000-8000-000000000001";
 const OFFICE_ID = "00000000-0000-4000-8000-000000000002";
 test("desk travel accepts only stable desk identity, never client coordinates or identity", () => {
   assert.equal(isValidReturnToDeskIntent({ deskId: DESK_ID }), true);
+  assert.equal(isValidReturnToDeskIntent({ deskId: DESK_ID, requestId: "press-1" }), true);
+  for (const requestId of ["", "x".repeat(65), 7, null]) assert.equal(isValidReturnToDeskIntent({ deskId: DESK_ID, requestId }), false);
   for (const value of [{ deskId: "zone" }, { deskId: DESK_ID, x: 10 }, { deskId: DESK_ID, username: "victim" }, null]) assert.equal(isValidReturnToDeskIntent(value), false);
 });
 test("canonical ownership replaces stale draft owners and clears ownership on missing desks", () => {
@@ -19,4 +21,10 @@ test("desk snapshot rejects invalid identities, versions, duplicate active zones
   assert.equal(isOfficeDeskSnapshot({ configVersion: 1, desks: [desk] }), true);
   assert.equal(isOfficeDeskSnapshot({ configVersion: 0, desks: [desk] }), false);
   assert.equal(isOfficeDeskSnapshot({ configVersion: 1, desks: [desk, { ...desk, id: OFFICE_ID }] }), false);
+});
+
+test("a company of a thousand people can list all its desks", () => {
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const desks = Array.from({ length: 1000 }, (_, i) => ({ id: id(i + 1), officeId: id(0), zoneId: `desk-${i}`, ownerUsername: null }));
+  assert.equal(isOfficeDeskSnapshot({ desks, configVersion: 1 }), true);
 });

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { useWords } from "../words/useWords";
 
 export function NetworkStatusBanner() {
+  const say = useWords();
   const [online, setOnline] = useState(() => navigator.onLine);
 
   useEffect(() => {
@@ -16,7 +18,7 @@ export function NetworkStatusBanner() {
   if (online) return null;
   return (
     <div className="network-status-banner" role="status">
-      <strong>You’re offline.</strong> Reconnect to sign in or join an office.
+      <strong>{say("app.offline")}</strong> {say("app.offlineHelp")}
     </div>
   );
 }

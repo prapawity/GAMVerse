@@ -1,0 +1,35 @@
+/* The tools of the first-person view look like the other tools of the office: a plain light surface, dark words, a thin
+   strong border. Large enough for every hand and every eye. */
+.world-control-trigger.has-words, .first-person-toys button { box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--color-ink, #22163f) 62%, transparent); border-radius: 14px; background: var(--color-surface, #fff); color: var(--color-ink, #22163f); font: 700 18px/1.2 "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }
+.world-control-trigger.has-words { box-shadow: 0 6px 18px rgba(2, 25, 40, .22); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.world-control-trigger.has-words:hover, .first-person-toys button:hover { background: color-mix(in srgb, var(--color-surface, #fff) 90%, var(--color-ink, #22163f)); }
+.first-person-toys button:focus-visible { outline: 4px solid var(--color-focus, #1a73b8); outline-offset: 3px; }
+.world-control-trigger.has-words svg, .first-person-toys svg { flex: none; }
+
+
+.world-control-trigger.has-words { display: inline-flex; width: auto; height: auto; min-height: 50px; align-items: center; gap: 9px; padding: 0 16px 0 12px; white-space: nowrap; }
+.world-control-trigger.has-words.is-active { background: color-mix(in srgb, var(--color-surface, #fff) 84%, var(--color-ink, #22163f)); }
+.world-control-trigger.has-words:disabled { border-color: color-mix(in srgb, var(--color-ink, #22163f) 45%, transparent); color: color-mix(in srgb, var(--color-ink, #22163f) 60%, var(--color-surface, #fff)); cursor: default; }
+
+/* The toy box lies over everything else, also over the voices. */
+section.weapon-inventory.first-person-toys { z-index: 30; width: min(620px, calc(100vw - 24px)); border: 2px solid color-mix(in srgb, var(--color-ink, #22163f) 62%, transparent); border-radius: 18px; background: var(--color-surface, #fff); color: var(--color-ink, #22163f); font-family: "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.first-person-toys header { align-items: center; }
+section.first-person-toys.weapon-inventory h2 { margin: 0; font-size: 24px; }
+section.first-person-toys.weapon-inventory header button, .first-person-put-away { display: inline-flex; width: auto; height: auto; min-height: 50px; align-items: center; justify-content: center; gap: 9px; padding: 0 16px 0 12px; font-size: 18px; }
+.first-person-put-away { width: 100% !important; }
+section.first-person-toys.weapon-inventory > p { margin: 12px 0; color: inherit; font-size: 17px; }
+.first-person-toy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+section.first-person-toys .first-person-toy { display: grid; min-width: 0; gap: 4px; padding: 8px 10px 10px; border-width: 1px; font-size: 17px; text-align: left; }
+.first-person-toy img { display: block; width: 100%; height: auto; aspect-ratio: 240 / 88; border-radius: 8px; background: #dfe8ec; image-rendering: pixelated; }
+section.first-person-toys .first-person-toy.is-selected { outline: 4px solid #1f7a46; outline-offset: -1px; }
+.first-person-toy small { color: #14603a; font-size: 16px; }
+
+
+/* The frame keeps the lowest row of the map for its own tools. */
+.office-experience.is-eye-level .world-control-dock { padding: 5rem var(--s4) 5.5rem; }
+@media (max-width: 720px) {
+  .office-experience.is-eye-level .world-control-dock { padding: var(--s2); }
+  .office-experience.is-eye-level:has(.f-low .f-ask) .world-control-dock { padding-bottom: 9.5rem; }
+  .office-experience.is-eye-level .world-control-dock .world-control-group { flex-direction: column-reverse; align-items: flex-end; }
+  .world-control-trigger.has-words { font-size: 16px; padding: 0 12px 0 10px; }
+}

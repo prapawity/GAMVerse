@@ -1,13 +1,17 @@
+import { isValidStatusRequestId } from "./availability.js";
+import { MAP_LIMITS } from "./mapLimits.js";
 import type { RoomLayout } from "./roomLayout.js";
 import { normalizeAccountUsername } from "./accountUsername.js";
 import { conversationRecord, conversationText } from "./conversationValidation.js";
 
 export type OfficeDesk = { id: string; officeId: string; zoneId: string; ownerUsername: string | null };
 export type OfficeDeskSnapshot = { desks: OfficeDesk[]; configVersion: number };
-export type ReturnToDeskIntent = { deskId: string };
+export type ReturnToDeskIntent = { deskId: string; requestId?: string };
 const DESK_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isValidReturnToDeskIntent(value: unknown): value is ReturnToDeskIntent {
-  return typeof value === "object" && value !== null && "deskId" in value && typeof value.deskId === "string" && DESK_UUID_PATTERN.test(value.deskId) && Object.keys(value).length === 1;
+  if (typeof value !== "object" || value === null || !("deskId" in value) || typeof value.deskId !== "string" || !DESK_UUID_PATTERN.test(value.deskId)) return false;
+  return (!("requestId" in value) || isValidStatusRequestId(value.requestId))
+    && Object.keys(value).every(key => key === "deskId" || key === "requestId");
 }
 export function projectDeskOwners(layout: RoomLayout, desks: readonly OfficeDesk[]): RoomLayout {
   const byZone = new Map(desks.map(desk => [desk.zoneId, desk]));
@@ -20,7 +24,6 @@ export function projectDeskOwners(layout: RoomLayout, desks: readonly OfficeDesk
 
 export type OfficeDeskChangeResult = OfficeDeskSnapshot & { config: unknown };
 const MIN_CONFIG_VERSION_COUNT = 1;
-const MAX_DESKS_COUNT = 250;
 function isOfficeDesk(value: unknown): value is OfficeDesk {
   if (typeof value !== "object" || value === null) return false;
   const desk = value as Partial<OfficeDesk>;
@@ -33,7 +36,7 @@ export function isOfficeDeskSnapshot(value: unknown): value is OfficeDeskSnapsho
   if (typeof value !== "object" || value === null) return false;
   const snapshot = value as Partial<OfficeDeskSnapshot>;
   return Number.isSafeInteger(snapshot.configVersion) && Number(snapshot.configVersion) >= MIN_CONFIG_VERSION_COUNT
-    && Array.isArray(snapshot.desks) && snapshot.desks.length <= MAX_DESKS_COUNT && snapshot.desks.every(isOfficeDesk)
+    && Array.isArray(snapshot.desks) && snapshot.desks.length <= MAP_LIMITS.zones && snapshot.desks.every(isOfficeDesk)
     && new Set(snapshot.desks.map(desk => desk.id)).size === snapshot.desks.length
     && new Set(snapshot.desks.map(desk => desk.zoneId)).size === snapshot.desks.length;
 }

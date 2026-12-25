@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
 import { getRecentServerErrorCount } from "../infra/logger.js";
 import { Spotlight, spotlightDepartureReason } from "./spotlight.js";
 async function activate(spotlight: Spotlight, requester: string, target: string) {
@@ -132,10 +133,10 @@ test("failed removal retries once and counts fixed-labelled error", async () => 
   assert.equal(getRecentServerErrorCount(), errorsBefore + 1);
 });
 
-test("departure reason maps close codes: 4003/4004 are security in both phases", () => {
+test("departure reason maps close codes: lost access, deleted office and a changed sign-in are security in both phases", () => {
   for (const phase of ["drop", "leave"] as const) {
-    assert.equal(spotlightDepartureReason(4003, phase), "security");
-    assert.equal(spotlightDepartureReason(4004, phase), "security");
+    for (const code of [ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE]) assert.equal(spotlightDepartureReason(code, phase), "security");
+    assert.equal(spotlightDepartureReason(4003, phase), phase, "Colyseus sends 4003 for a failed reconnect, which is not a security event");
   }
 });
 test("departure reason keeps phase for consented, abnormal and other codes", () => {
@@ -158,7 +159,7 @@ test("security departure removes a publisher from the set and rotates immediatel
   spotlight.track("bob", "publisher");
   spotlight.track("carol", "listener");
   const before = spotlight.grant("bob", true)!.epoch;
-  await spotlight.depart("bob", spotlightDepartureReason(4003, "drop"));
+  await spotlight.depart("bob", spotlightDepartureReason(ACCESS_REVOKED_CLOSE_CODE, "drop"));
   assert.equal(spotlight.grant("bob", true), null);
   assert.notEqual(spotlight.grant("carol", false)!.epoch, before);
   assert.deepEqual(removed.sort(), ["listener", "publisher"]);

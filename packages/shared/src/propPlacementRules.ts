@@ -1,11 +1,13 @@
-import { roomPropCollisionFootprint, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
+import { overlapsBlocker, type Position } from "./index.js";
+import { PLAYER_RADIUS_M } from "./playerScale.js";
+import { roomPropCollisionClearanceRadius, roomPropCollisionFootprint, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
 import { isRoomWallProp } from "./roomWallProps.js";
 
 // Placement rules for props in the editor (phase 2 of "2D layering and prop placement", PROJECT_DOCS.md). The editor
 // checks a ghost before placing it, and the server checks changed props again on save, so both use this one module.
 
 /** Why a prop cannot go where it is, or null when it can. */
-export type PropPlacementIssue = "overlap" | "door" | "wall" | "outside";
+export type PropPlacementIssue = "overlap" | "door" | "wall" | "outside" | "person";
 
 /** The prop a placement would overlap, when the issue is "overlap" (for a message that names it). */
 export function overlappingProp(prop: RoomLayoutProp, props: readonly RoomLayoutProp[]): RoomLayoutProp | undefined {
@@ -19,6 +21,7 @@ export const PROP_PLACEMENT_ISSUE_LABEL: Record<PropPlacementIssue, string> = {
   door: "Blocks a doorway (keep 1 m clear)",
   wall: "Crosses a wall",
   outside: "Sticks out of its room",
+  person: "Somebody is standing here. Choose another place",
 };
 
 /** Clear zone kept on each side of a door, in metres. */
@@ -50,7 +53,18 @@ function isFloorBlocker(prop: RoomLayoutProp) {
  * Checks one prop against the layout (the prop itself, by id, is ignored). Supported tabletop items and wall-mounted
  * items are always allowed here: their own rules (support surface, wall height) are checked elsewhere.
  */
-type PlacementLayout = Pick<RoomLayout, "props" | "walls" | "doors" | "zones">;
+type PlacementLayout = Pick<RoomLayout, "props" | "walls" | "doors" | "zones"> & {
+  /** Where people stand now. Whoever does not know leaves it out; the server knows. */
+  people?: readonly Position[];
+};
+
+/** True when somebody at this place could not move any more with the thing there: the same rule as for walking. */
+function standsOnPerson(prop: RoomLayoutProp, people: readonly Position[]) {
+  if (!isRoomWallProp(prop) && (!prop.collision || (prop.elevation ?? 0) > 0)) return false;
+  const blocker = { x: prop.x, z: prop.z, ...roomPropCollisionFootprint(prop) };
+  const radiusM = isRoomWallProp(prop) ? PLAYER_RADIUS_M : roomPropCollisionClearanceRadius(prop);
+  return people.some(({ x, z }) => overlapsBlocker(x, z, blocker, radiusM));
+}
 
 /** Rectangles a placement check compares against, built once per layout instead of once per prop. */
 export type PropPlacementIndex = {
@@ -86,12 +100,15 @@ export function createPropPlacementIndex(layout: PlacementLayout): PropPlacement
 }
 
 export function propPlacementIssue(prop: RoomLayoutProp, layout: PlacementLayout, index: PropPlacementIndex = createPropPlacementIndex(layout)): PropPlacementIssue | null {
+  if (layout.people?.length && standsOnPerson(prop, layout.people)) return "person";
   const definition = roomPropDefinition(prop.asset);
   if ((prop.elevation ?? 0) > 0 || definition?.wallMounted || isRoomWallProp(prop)) return null;
   const rect = footprint(prop);
   // Non-blocking props (rugs, privacy dividers) may run up to and under walls; blockers may not cross them.
-  if (prop.collision && index.walls.some((wall) => overlaps(rect, wall))) return "wall";
-  const room = layout.zones.find((zone) => Math.abs(prop.x - zone.x) <= zone.width / 2 && Math.abs(prop.z - zone.z) <= zone.depth / 2);
+  const crossesWall = index.walls.some((wall) => overlaps(rect, wall));
+  if (prop.collision && crossesWall) return "wall";
+  // An area without walls, such as a garden or an open meeting corner, has no inside to stick out of.
+  const room = crossesWall && layout.zones.find((zone) => Math.abs(prop.x - zone.x) <= zone.width / 2 && Math.abs(prop.z - zone.z) <= zone.depth / 2);
   if (room && (rect.left < room.x - room.width / 2 - TOUCH_TOLERANCE_M || rect.right > room.x + room.width / 2 + TOUCH_TOLERANCE_M
     || rect.top < room.z - room.depth / 2 - TOUCH_TOLERANCE_M || rect.bottom > room.z + room.depth / 2 + TOUCH_TOLERANCE_M)) return "outside";
   if (!isFloorBlocker(prop)) return null;

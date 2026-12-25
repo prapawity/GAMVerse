@@ -7,7 +7,7 @@ function conversationSnapshot(): ConversationSnapshot {
   return {officeId: "office", roomIncarnationId: "incarnation", revision: 1, conversation: {id: "conversation", kind: "meeting", mediaTarget: {id: "meeting", generation: 0}, members: [{id: "alice", username: "alice", sessionId: "session", mediaIdentity: "media", displayName: "Alice", characterId: "character-female-a"}]}};
 }
 function snapshot() {
-  return { snapshot: conversationSnapshot(), descriptor: { officeId: "office", roomIncarnationId: "incarnation", zoneId: "meeting", kind: "meeting" as const, generation: 0, epoch: "a".repeat(24), roomName: `zone-${"a".repeat(24)}`, available: true, state: "ready" as const } };
+  return { snapshot: conversationSnapshot(), descriptor: { officeId: "office", roomIncarnationId: "incarnation", zoneId: "meeting", kind: "meeting" as const, generation: 0, epoch: "a".repeat(24), roomName: `office-office-zone-${"a".repeat(24)}`, available: true, state: "ready" as const } };
 }
 test("current membership grants exact target; default lobby, cross-office and stale bindings denied before mint", async () => {
   let minted = 0;
@@ -70,7 +70,7 @@ test("an epoch rotation or canonical admission loss during async mint prevents s
       role:async()=>"user",current:async()=>current,
       mint:async()=>{
         if(change==="admission")current=null;
-        else current={...snapshot(),descriptor:{...snapshot().descriptor,generation:1,epoch:"b".repeat(24),roomName:`zone-${"b".repeat(24)}`}};
+        else current={...snapshot(),descriptor:{...snapshot().descriptor,generation:1,epoch:"b".repeat(24),roomName:`office-office-zone-${"b".repeat(24)}`}};
         return "stale";
       },
     }),ConversationAuthorizationError);

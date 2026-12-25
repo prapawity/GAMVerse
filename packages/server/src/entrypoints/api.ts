@@ -1,21 +1,35 @@
 import { parsePlatformFeatureUpdate } from "../http/platformFeatureUpdate.js";
-import { officeCreationEndpoint } from "../http/officeCreationEndpoint.js";
+import { characterModelDeletionEndpoint, characterModelFileEndpoint } from "../http/characterModelFile.js";
+import { createOfficeCreationLimiter, officeCreationEndpoint } from "../http/officeCreationEndpoint.js";
+import { registerOfficeAdministrationEndpoints } from "../http/officeAdministrationEndpoints.js";
 import { registerShareLinkEndpoints } from "../http/shareLinkEndpoints.js";
 import { readDiagnostics } from "../http/diagnosticEndpoints.js";
 import { startDiagnostics } from "../infra/diagnostics.js";
+import { startHousekeeping } from "../infra/housekeeping.js";
 import { registerDeskAssignmentEndpoints } from "../http/deskAssignmentEndpoints.js";
 import { lobbyPageEndpoint } from "../http/lobbyEndpoints.js";
 import { requestRealtimeControl } from "../infra/realtimeControl.js";
-import { registerDeskEndpoints } from "../http/deskEndpoints.js";
+import { createRealtimeNotifier } from "../infra/realtimeNotice.js";
+import { alsoInVoice } from "../media/voiceRemoval.js";
+import { createVoiceRemoval } from "./voiceRemovals.js";
+import { onSignInsEnded } from "../auth/endedSignIns.js";
+import { createDeskChangeLimiter, deskChangeRefused, registerDeskEndpoints } from "../http/deskEndpoints.js";
+import { registerOfficeMapEndpoint } from "../http/officeMapEndpoint.js";
 import { registerMeetingReservationEndpoints } from "../http/meetingReservationEndpoints.js";
+import { registerChatThreadEndpoints } from "../http/chatThreadEndpoints.js";
 import { chatHistoryEndpoint } from "./chatHistoryEndpoint.js";
 import { accountRoleEndpoint } from "./accountRoleEndpoint.js";
 import { accountSuspensionEndpoint } from "./accountSuspensionEndpoint.js";
 import express from "express";
 import { createServer } from "node:http";
-import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, readRoomLayout } from "@gammyverse/shared";
-import { changeAccountPassword, completePasswordReset, createPasswordResetLink, getSession, listAccountsForMaintainer, loginAccount, pruneInactiveAccounts, registerAccount, revokeSession, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
-import { deleteUserCharacterModel, getCharacterModel, listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
+import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, readRoomLayout, readVoiceServerState, type VoiceServerState } from "@gammyverse/shared";
+import { registerEntryLinkEndpoints } from "../http/entryLinkEndpoints.js";
+import { registerHelpContactEndpoint } from "../http/helpContactEndpoint.js";
+import { registerPasswordAuthEndpoints } from "../http/passwordAuthEndpoints.js";
+import { registerPasswordResetEndpoints } from "../http/passwordResetEndpoints.js";
+import { registerSessionEndpoints, setSessionCookie } from "../http/sessionEndpoints.js";
+import { listAccountsForMaintainer, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
+import { listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { listMaintainerAuditEvents, recordAuditEvent } from "../infra/audit.js";
 import { readPlatformFeatureFlags, setPlatformFeatureFlag } from "../infra/platformFeatures.js";
@@ -23,16 +37,24 @@ import { getRecentServerErrorCount, logServerError, logServerEvent } from "../in
 import { getPlatformOperationsCounts } from "../infra/operations.js";
 import { listOfficeActivity, startOfficeActivityCleanup } from "../offices/activity.js";
 import { MAX_OFFICE_MAP_REQUEST_BYTES, MAX_OFFICE_PROPS_REQUEST_BYTES } from "../offices/limits.js";
+import { countVoiceProblems } from "../infra/voiceProblems.js";
 import { createWriteRateLimiter } from "../http/writeRateLimit.js";
 import { isGoogleLoginEnabled } from "../auth/google/googleConfig.js";
 import { registerGoogleRoutes } from "../auth/google/googleRoutes.js";
 import { createGoogleMaintainerDependencies, maintainerClearEmail, maintainerUnlinkGoogle } from "../auth/google/googleMaintainer.js";
-import { acceptOfficeInvite, claimOfficeDeskZone, createOffice, createOfficeInvite, deleteOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficeMapInitialized, isOfficePropsInitialized, listInvites, listOffices, OfficeMapVersionConflict, OfficePropsVersionConflict, pruneInactiveOffices, removeOfficeMember, saveOfficeMapLayout, saveOfficeProps, setOfficeMemberRole, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
-import { errorMessage, jsonBodyParser, originGuard, requestSession, sessionFromCookie, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse, type Next } from "../http/middleware.js";
+import { claimOfficeDeskZone, createOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficePropsInitialized, listInvites, listOffices, OfficePropsVersionConflict, saveOfficeProps, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
+import { errorMessage, jsonBodyParser, originGuard, requestSession, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse, type Next } from "../http/middleware.js";
 
 // Props saves hold a row lock and re-validate every prop, so cap how fast one person can send them.
 const propWriteLimit = Number(process.env.OFFICE_PROPS_WRITE_LIMIT);
 const propWriteLimiter = createWriteRateLimiter(Number.isFinite(propWriteLimit) && propWriteLimit >= 1 ? Math.floor(propWriteLimit) : 30, 10_000);
+const deskChangeLimiter = createDeskChangeLimiter();
+// Also takes the person out of the voice rooms: a conversation goes on while the realtime service restarts.
+const voiceRemoval = createVoiceRemoval("api");
+const notifyRealtime = alsoInVoice(voiceRemoval, createRealtimeNotifier());
+// The browser that changed the password gets its new sign-in with the answer; the open connections of the old ones close.
+onSignInsEnded(username => { void notifyRealtime("members/recheck", { username }); });
+const officeCreationLimiter = createOfficeCreationLimiter();
 const port = Number(process.env.API_PORT ?? 2568);
 const clientOrigins = new Set((process.env.CLIENT_ORIGIN ?? "http://localhost:5173").split(",").map((origin) => origin.trim()).filter(Boolean));
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("API_PORT must be a valid port.");
@@ -40,7 +62,7 @@ const app: any = express();
 const server = createServer(app);
 configureApi();
 
-const googleMaintainerDependencies = createGoogleMaintainerDependencies((username) => notifyRealtime("members/kick-account", { username }));
+const googleMaintainerDependencies = createGoogleMaintainerDependencies(disconnectAccountNow);
 
 function hasLobbyPagination(request: AuthRequest) {
   return ["search", "page", "pageSize"].some((key) => request.query?.[key] !== undefined);
@@ -102,27 +124,8 @@ function configureApi() {
           response.status(503).json({ error: "Could not load diagnostics." });
         }
       });
-      app.post("/auth/register", async (request: AuthRequest, response: AuthResponse) => {
-        const result = await registerAccount(request.body?.username, request.body?.password);
-        if ("error" in result) response.status(400).json(result);
-        else {
-          setSessionCookie(response, result.sessionToken);
-          response.status(201).json({ user: result.user });
-        }
-      });
-      app.post("/auth/password/reset", async (request: AuthRequest, response: AuthResponse) => {
-        response.setHeader("Referrer-Policy", "no-referrer");
-        const result = await completePasswordReset(request.body?.token, request.body?.password);
-        if ("error" in result) response.status(400).json(result);
-        else response.json({ ok: true });
-      });
-      app.post("/auth/password/change", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        const result = await changeAccountPassword(session.username, request.body?.currentPassword, request.body?.newPassword);
-        if ("error" in result) response.status(400).json(result);
-        else { setSessionCookie(response, result.sessionToken); response.json({ user: result.user }); }
-      });
+      registerPasswordAuthEndpoints(app, { setSessionCookie });
+      registerPasswordResetEndpoints(app);
       app.get("/maintainer/users", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (hasLobbyPagination(request)) {
@@ -139,7 +142,7 @@ function configureApi() {
         const session = await requestSession(request);
         const result = await accountRoleEndpoint(session, request.params.username, request.body?.role, {
           setRole: setAccountPlatformRole,
-          disconnectAccount: (username) => notifyRealtime("members/kick-account", { username }),
+          disconnectAccount: disconnectAccountNow,
         });
         response.setHeader("Cache-Control", "no-store");
         response.status(result.status).json(result.body);
@@ -148,7 +151,7 @@ function configureApi() {
         const session = await requestSession(request);
         const result = await accountSuspensionEndpoint(session, request.params.username, request.body?.suspended, {
           setSuspended: setAccountSuspended,
-          disconnectAccount: (username) => notifyRealtime("members/kick-account", { username }),
+          disconnectAccount: disconnectAccountNow,
         });
         response.setHeader("Cache-Control", "no-store");
         response.status(result.status).json(result.body);
@@ -196,7 +199,7 @@ function configureApi() {
             counts = null;
           }
         }
-        const realtime = await getRealtimeOperationsOverview();
+        const [realtime, voiceProblems] = await Promise.all([getRealtimeOperationsOverview(), countVoiceProblems().catch(() => null)]);
         response.json({
           generatedAt: new Date().toISOString(),
           services: {
@@ -207,6 +210,7 @@ function configureApi() {
               activeRooms: realtime.activeRoomCount,
               activeParticipants: realtime.activeParticipantCount,
             },
+            voice: { status: realtime.voice.answers === null ? null : realtime.voice.answers ? "ready" : "unavailable", silentSinceMs: realtime.voice.silentSinceMs },
           },
           counts: counts ? {
             accounts: counts.accounts,
@@ -215,6 +219,7 @@ function configureApi() {
             activeOffices: counts.activeOffices,
             officeActivity24h: counts.officeActivityLast24Hours,
           } : null,
+          voiceProblems,
           recentErrors: {
             windowMinutes: 15,
             count: getRecentServerErrorCount() + (realtime.recentErrorCount ?? 0),
@@ -242,19 +247,12 @@ function configureApi() {
           const flags = await setPlatformFeatureFlag(key, enabled);
           try { if (database) await recordAuditEvent(database as never, { actorUsername: session.username, action: "platform.feature_changed", targetType: "platform", targetId: String(feature), metadata: { feature: String(feature), enabled } }); }
           catch (error) { logServerError("api", "maintainer.feature.audit.failed", error, { feature }); }
-          try { await notifyRealtime("platform/features", { mapEditing: String(flags.mapEditing), propEditing: String(flags.propEditing) }); }
+          try { await requestRealtimeControl("platform/features", { mapEditing: String(flags.mapEditing), propEditing: String(flags.propEditing) }); }
           catch (error) { logServerError("api", "maintainer.feature.broadcast.failed", error, { feature }); }
           logServerEvent("api", "maintainer.feature.updated", { actor: session.username, feature, enabled });
           response.setHeader("Cache-Control", "no-store");
           response.json({ ...flags, googleConfigured: isGoogleLoginEnabled() });
         } catch { response.status(503).json({ error: "Could not update platform feature." }); }
-      });
-      app.post("/maintainer/users/:username/password-reset", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session || session.role !== "maintainer") { response.status(403).json({ error: "Maintainer access required." }); return; }
-        const result = await createPasswordResetLink(session.username, request.params.username);
-        if ("error" in result) response.status(400).json(result);
-        else { response.setHeader("Cache-Control", "no-store"); response.status(201).json({ resetPath: `/reset/${result.token}`, expiresAt: result.expiresAt }); }
       });
       app.delete("/maintainer/users/:username/google", async (request: AuthRequest, response: AuthResponse) => {
         const result = await maintainerUnlinkGoogle(await requestSession(request), request.params.username, googleMaintainerDependencies);
@@ -267,27 +265,7 @@ function configureApi() {
         response.status(result.status).json(result.body);
       });
       registerGoogleRoutes(app, { requestSession, setSessionCookie });
-      app.post("/auth/login", async (request: AuthRequest, response: AuthResponse) => {
-        const result = await loginAccount(request.body?.username, request.body?.password, "user");
-        if ("error" in result) response.status(401).json(result);
-        else {
-          setSessionCookie(response, result.sessionToken);
-          response.json({ user: result.user });
-        }
-      });
-      app.post("/auth/maintainer/login", async (request: AuthRequest, response: AuthResponse) => {
-        const result = await loginAccount(request.body?.username, request.body?.password, "maintainer");
-        if ("error" in result) response.status(401).json(result);
-        else {
-          setSessionCookie(response, result.sessionToken);
-          response.json({ user: result.user });
-        }
-      });
-      app.get("/auth/me", async (request: AuthRequest, response: AuthResponse) => {
-        const user = await getSession(sessionFromCookie(request.header("cookie")));
-        if (!user) response.status(401).json({ error: "Session expired. Please sign in again." });
-        else response.json({ user });
-      });
+      registerSessionEndpoints(app);
       app.patch("/auth/character", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
@@ -333,33 +311,8 @@ function configureApi() {
           else { response.setHeader("Cache-Control", "no-store"); response.status(201).json(result); }
         } catch (error) { response.status(error instanceof RequestTooLargeError ? 413 : 503).json({ error: errorMessage(error) }); }
       });
-      app.delete("/auth/models/:modelId", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          const result = await deleteUserCharacterModel(session.username, request.params.modelId);
-          if ("error" in result) response.status(404).json(result);
-          else response.sendStatus(204);
-        } catch (error) { response.status(503).json({ error: errorMessage(error) }); }
-      });
-      // Opaque UUID URLs let other clients render a player's avatar; only its owner
-      // can list, upload, delete, or select the model.
-      app.get("/auth/models/:modelId/model", async (request: AuthRequest, response: AuthResponse) => {
-        try {
-          const model = await getCharacterModel(request.params.modelId);
-          if (!model) { response.sendStatus(404); return; }
-          response.setHeader("Content-Type", "model/gltf-binary");
-          response.setHeader("Content-Length", String(model.bytes.length));
-          response.setHeader("Cache-Control", "public, max-age=300");
-          response.setHeader("X-Content-Type-Options", "nosniff");
-          response.send(model.bytes);
-        } catch (error) { response.status(503).json({ error: errorMessage(error) }); }
-      });
-      app.post("/auth/logout", async (request: AuthRequest, response: AuthResponse) => {
-        await revokeSession(sessionFromCookie(request.header("cookie")));
-        response.clearCookie("gv_session", cookieOptions());
-        response.sendStatus(204);
-      });
+      app.delete("/auth/models/:modelId", (request: AuthRequest, response: AuthResponse) => characterModelDeletionEndpoint(request, response));
+      app.get("/auth/models/:modelId/model", (request: AuthRequest, response: AuthResponse) => characterModelFileEndpoint(request, response));
       app.get("/offices", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (hasLobbyPagination(request)) {
@@ -377,21 +330,10 @@ function configureApi() {
         response.status(result.status).json(result.body);
       });
       app.post("/offices", async (request: AuthRequest, response: AuthResponse) => {
-        const result = await officeCreationEndpoint(await requestSession(request), request.body?.name, { readFeatures: readPlatformFeatureFlags, create: createOffice });
+        const result = await officeCreationEndpoint(await requestSession(request), request.body?.name, { readFeatures: readPlatformFeatureFlags, create: createOffice, limiter: officeCreationLimiter });
         response.status(result.status).json(result.body);
       });
-      app.delete("/offices/:officeId", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          await deleteOffice(session.username, session.role === "maintainer", request.params.officeId);
-          await notifyRealtime("offices/close", { officeId: request.params.officeId });
-          response.sendStatus(204);
-        } catch (error) {
-          const message = errorMessage(error);
-          response.status(message === "Office not found." ? 404 : message.startsWith("Only the office owner") ? 403 : 503).json({ error: message });
-        }
-      });
+      registerOfficeAdministrationEndpoints(app, { notify: notifyRealtime });
       app.get("/offices/:officeId", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
@@ -524,11 +466,12 @@ function configureApi() {
         }
       });
       registerDeskAssignmentEndpoints(app);
-      registerDeskEndpoints(app, officeId => notifyRealtime("offices/map", { officeId }));
-      registerMeetingReservationEndpoints(app);
+      registerDeskEndpoints(app, officeId => notifyRealtime("offices/map", { officeId }), { limiter: deskChangeLimiter });
+      registerMeetingReservationEndpoints(app, { notify: notifyRealtime });
       app.post("/offices/:officeId/desk-zones/:zoneId/claim", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
+        if (deskChangeRefused(deskChangeLimiter, session.username, response)) return;
         try {
           const result = await claimOfficeDeskZone(session.username, request.params.officeId, request.params.zoneId);
           const zone = readRoomLayout(result.config).zones.find((entry) => entry.id === request.params.zoneId);
@@ -546,6 +489,7 @@ function configureApi() {
       app.post("/offices/:officeId/desk-zones/:zoneId/unclaim", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
+        if (deskChangeRefused(deskChangeLimiter, session.username, response)) return;
         try {
           const result = await unclaimOfficeDeskZone(session.username, request.params.officeId, request.params.zoneId);
           const zone = readRoomLayout(result.config).zones.find((entry) => entry.id === request.params.zoneId);
@@ -560,30 +504,7 @@ function configureApi() {
           response.status(status).json({ error: message });
         }
       });
-      app.put("/offices/:officeId/map", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          const flags = await readPlatformFeatureFlags();
-          const starterMap = request.body?.configVersion === 1 && !(await isOfficeMapInitialized(request.params.officeId));
-          if (!flags.mapEditing && !starterMap) { response.status(423).json({ error: "Map editing is disabled platform-wide." }); return; }
-        }
-        catch { response.status(503).json({ error: "Could not verify platform feature settings." }); return; }
-        try {
-          const result = await saveOfficeMapLayout(session.username, session.role === "maintainer", request.params.officeId, request.body);
-          await notifyRealtime("offices/map", { officeId: request.params.officeId });
-          response.setHeader("Cache-Control", "no-store");
-          response.json(result);
-        } catch (error) {
-          if (error instanceof OfficeMapVersionConflict) {
-            response.setHeader("Cache-Control", "no-store");
-            response.status(409).json({ error: error.message, ...error.latest });
-            return;
-          }
-          const message = errorMessage(error);
-          response.status(message.startsWith("Only office owners") || message.includes("access denied") ? 403 : message.includes("PostgreSQL") ? 503 : 400).json({ error: message });
-        }
-      });
+      registerOfficeMapEndpoint(app, officeId => notifyRealtime("offices/map", { officeId }));
       app.patch("/offices/:officeId", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
@@ -591,39 +512,10 @@ function configureApi() {
           response.json({ name: await updateOfficeName(session.username, session.role === "maintainer", request.params.officeId, request.body?.name) });
         } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
       });
-      app.post("/offices/:officeId/invites", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          response.status(201).json({ invite: await createOfficeInvite(session.username, session.role === "maintainer", request.params.officeId, request.body?.username, request.body?.role) });
-        } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
-      });
-      app.patch("/offices/:officeId/members/:username", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          await setOfficeMemberRole(session.username, session.role === "maintainer", request.params.officeId, request.params.username, request.body?.role);
-          await notifyRealtime("members/kick", { officeId: request.params.officeId, username: request.params.username });
-          response.sendStatus(204);
-        } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
-      });
-      app.delete("/offices/:officeId/members/:username", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          await removeOfficeMember(session.username, session.role === "maintainer", request.params.officeId, request.params.username);
-          await notifyRealtime("members/kick", { officeId: request.params.officeId, username: request.params.username });
-          await notifyRealtime("offices/map", { officeId: request.params.officeId });
-          response.sendStatus(204);
-        } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
-      });
-      app.post("/office-invites/accept", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try { response.json({ officeId: await acceptOfficeInvite(session.username, request.body?.token ?? request.body?.inviteId) }); }
-        catch (error) { response.status(400).json({ error: errorMessage(error) }); }
-      });
+      registerEntryLinkEndpoints(app);
+      registerHelpContactEndpoint(app);
   registerShareLinkEndpoints(app);
+  registerChatThreadEndpoints(app);
   app.get("/offices/:officeId/chat", chatHistoryEndpoint);
   app.get("/health/live", (_request: AuthRequest, response: AuthResponse) => response.json({ status: "ok", service: "api" }));
   app.get("/health/ready", async (_request: AuthRequest, response: AuthResponse) => {
@@ -637,19 +529,12 @@ async function startApi() {
   startDiagnostics("api");
   startOfficeActivityCleanup();
   await importLegacyAccountsIfRequested();
-  const deletedOffices = await pruneInactiveOffices();
-  if (deletedOffices.length > 0) console.info("Removed " + deletedOffices.length + " inactive office(s).");
-  const deletedAccounts = await pruneInactiveAccounts();
-  if (deletedAccounts.length > 0) console.info("Removed " + deletedAccounts.length + " inactive account(s).");
-  setInterval(() => {
-    void pruneInactiveOffices().then((removed) => { if (removed.length > 0) console.info("Removed " + removed.length + " inactive office(s)."); }).catch(() => console.error("Inactive office cleanup failed."));
-    void pruneInactiveAccounts().then((removed) => { if (removed.length > 0) console.info("Removed " + removed.length + " inactive account(s)."); }).catch(() => console.error("Inactive account cleanup failed."));
-  }, 60 * 60 * 1000);
-  server.listen(port, "0.0.0.0", () => logServerEvent("api", "service.listening", { port, nodeEnv: process.env.NODE_ENV ?? "development" }));
+  server.listen(port, "0.0.0.0", () => { logServerEvent("api", "service.listening", { port, nodeEnv: process.env.NODE_ENV ?? "development" }); startHousekeeping(); });
 }
 
-async function notifyRealtime(action: string, body: Record<string, unknown>): Promise<void> {
-  await requestRealtimeControl(action, body);
+/** Suspending an account and changing its platform role answer honestly when open connections could not be closed. */
+async function disconnectAccountNow(username: string): Promise<void> {
+  await alsoInVoice(voiceRemoval, requestRealtimeControl)("members/kick-account", { username });
 }
 
 type RealtimeOperationsOverview = {
@@ -657,20 +542,22 @@ type RealtimeOperationsOverview = {
   activeRoomCount: number | null;
   activeParticipantCount: number | null;
   recentErrorCount: number | null;
+  voice: VoiceServerState;
 };
+const NO_REALTIME_OVERVIEW: RealtimeOperationsOverview = { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null, voice: { answers: null, silentSinceMs: null } };
 
 async function getRealtimeOperationsOverview(): Promise<RealtimeOperationsOverview> {
   const baseUrl = process.env.REALTIME_INTERNAL_URL;
   const serviceToken = process.env.INTERNAL_SERVICE_TOKEN;
-  if (!baseUrl || !serviceToken) return { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null };
+  if (!baseUrl || !serviceToken) return NO_REALTIME_OVERVIEW;
   try {
     const result = await fetch(baseUrl.replace(/\/$/, "") + "/internal/operations/metrics", {
       headers: { "X-Internal-Service-Token": serviceToken },
       signal: AbortSignal.timeout(2_000),
     });
-    if (!result.ok) return { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null };
+    if (!result.ok) return NO_REALTIME_OVERVIEW;
     const payload: unknown = await result.json();
-    if (typeof payload !== "object" || payload === null) return { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null };
+    if (typeof payload !== "object" || payload === null) return NO_REALTIME_OVERVIEW;
     const metrics = payload as Record<string, unknown>;
     const safeCount = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
     const activeRoomCount = safeCount(metrics.activeRoomCount);
@@ -682,18 +569,11 @@ async function getRealtimeOperationsOverview(): Promise<RealtimeOperationsOvervi
       activeRoomCount: metricsAvailable ? activeRoomCount : null,
       activeParticipantCount: metricsAvailable ? activeParticipantCount : null,
       recentErrorCount: metricsAvailable ? recentErrorCount : null,
+      voice: readVoiceServerState(metrics.voice),
     };
   } catch {
-    return { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null };
+    return NO_REALTIME_OVERVIEW;
   }
-}
-
-function cookieOptions() {
-  return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 7 * 24 * 60 * 60 * 1000 };
-}
-
-function setSessionCookie(response: AuthResponse, token: string) {
-  response.cookie("gv_session", token, cookieOptions());
 }
 
 async function importLegacyAccountsIfRequested() {

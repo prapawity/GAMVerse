@@ -14,7 +14,8 @@ type VehiclePose = { x: number; z: number; rotation: number };
 type VehicleBlocker = Parameters<typeof makeBlockerGrid>[0][number];
 
 /**
- * Caches map collision once per accepted revision and keeps movable/parked
+ * Caches map collision until `mapRevision` changes (the caller raises it for every
+ * change that blocks or frees a way) and keeps movable/parked
  * vehicle collision in a separate spatial grid. Dynamic refreshes inspect only
  * catalogued vehicle props; they never normalize or rebuild the full map.
  */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PoolClient } from "pg";
-import { listMaintainerAuditEvents, normalizeMaintainerAuditOptions, recordAuditEvent } from "./audit.js";
+import { listMaintainerAuditEvents, normalizeMaintainerAuditOptions, pruneAuditEvents, recordAuditEvent } from "./audit.js";
 
 function fakeQueryable(rows: unknown[] = []) {
   const calls: Array<{ sql: string; values?: unknown[] }> = [];
@@ -44,7 +44,7 @@ test("audit listing parameterizes normalized filters and maps timestamps", async
   }]);
 });
 
-test("audit recording persists only action-allowlisted metadata and bounds retention", async () => {
+test("audit recording persists only action-allowlisted metadata and never deletes an older event", async () => {
   const { queryable, calls } = fakeQueryable();
   await recordAuditEvent(queryable, {
     actorUsername: "maintainer",
@@ -57,11 +57,16 @@ test("audit recording persists only action-allowlisted metadata and bounds reten
     },
   });
 
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1, "recording one event must not remove others");
   assert.match(calls[0]?.sql ?? "", /INSERT INTO app_maintainer_audit/);
   assert.deepEqual(calls[0]?.values?.slice(0, 4), ["maintainer", "office_member.role_changed", "account", "alice"]);
   assert.deepEqual(JSON.parse(String(calls[0]?.values?.[4])), { officeId: "office-1", fromRole: "user", toRole: "admin" });
   assert.equal(JSON.stringify(calls).includes("secret"), false);
-  assert.match(calls[1]?.sql ?? "", /ORDER BY occurred_at DESC, id DESC LIMIT \$1/);
-  assert.deepEqual(calls[1]?.values, [10_000]);
+});
+
+test("audit events end by age, after two years, and not by how many there are", async () => {
+  const { queryable, calls } = fakeQueryable();
+  await pruneAuditEvents(queryable);
+  assert.match(calls[0]?.sql ?? "", /WHERE occurred_at < now\(\) - \(\$1::integer \* interval '1 month'\)/);
+  assert.deepEqual(calls[0]?.values, [24]);
 });

@@ -1,7 +1,7 @@
 import { PrivateAccessDeniedError, privateAccessFailure } from "./privateAccessErrors.js";
 import { PrivateDeadlines } from "./privateDeadlines.js";
 import { randomUUID } from "node:crypto";
-import { PRIVATE_ACTION_INTERVAL_MS, PRIVATE_MEDIA_RETRY_INTERVAL_MS, PRIVATE_TERMINAL_KNOCKS_MAX_COUNT, PRIVATE_ZONE_ACCESS_EVENT, PRIVATE_ZONE_RESULT_EVENT, isValidPrivateZoneAccessRequest, isValidPrivateZoneCommand, isValidLegacyZoneLock, type DeskAssignmentFence, type PrivateZoneCommand, type PrivateZoneResult } from "@gammyverse/shared";
+import { hasVoiceRoom, PRIVATE_ACTION_INTERVAL_MS, PRIVATE_MEDIA_RETRY_INTERVAL_MS, PRIVATE_TERMINAL_KNOCKS_MAX_COUNT, PRIVATE_ZONE_ACCESS_EVENT, PRIVATE_ZONE_RESULT_EVENT, isValidPrivateZoneAccessRequest, isValidPrivateZoneCommand, isValidLegacyZoneLock, type DeskAssignmentFence, type PrivateZoneCommand, type PrivateZoneResult } from "@gammyverse/shared";
 import { PrivateMediaEpochs, type ZoneEpochKey, type ZoneMediaDescriptor, type ZoneMediaTransition } from "../media/privateMediaEpoch.js";
 import { logServerError } from "../infra/logger.js";
 import { PrivateZoneAccess, type PrivateAccessFrame } from "./privateZoneAccess.js";
@@ -88,7 +88,7 @@ export class PrivateConversations {
     this.deadlines.clear();
     this.reconcile(frame);
     for (const zone of frame.zones) {
-      if(zone.kind==="restroom"||!this.access.zone(zone.id))continue;
+      if(!hasVoiceRoom(zone)||!this.access.zone(zone.id))continue;
       const previous=this.key(zone.id);
       if(!this.access.updateZone(zone))continue;
       if(previous.kind!==zone.kind&&this.usedEpochs.has(JSON.stringify(previous)))void this.epochs.invalidate(previous).settled;
@@ -100,6 +100,8 @@ export class PrivateConversations {
   admissionLeaseId(sessionId: string, zoneId: string) { return this.access.leaseId(sessionId, zoneId, this.nowMs()); }
   mayHear(sessionId: string, zoneId: string) { return !this.assignmentZones.has(zoneId) && this.access.mayHear(sessionId, zoneId, this.nowMs()); }
   audienceSessions(){return new Set([...this.access.audienceSessions(this.nowMs())].filter(id => !this.assignmentZones.has(this.access.zoneForSession(id) ?? "")));}
+  /** The same answer as lockedIds() without a list of every room: movement asks for each person in each tick. */
+  isLocked(zoneId: string) { return this.assignmentZones.has(zoneId) || this.access.isLocked(zoneId); }
   lockedIds() { return new Set([...this.access.lockedIds(), ...this.assignmentZones.keys()]); }
   descriptor(zoneId: string) {
     const key=this.key(zoneId);this.usedEpochs.set(JSON.stringify(key),key);
@@ -129,7 +131,7 @@ export class PrivateConversations {
   }
   private key(zoneId: string): ZoneEpochKey {
     const zone = this.access.zone(zoneId);
-    if (!zone || zone.kind === "restroom")
+    if (!zone || (zone.kind !== "private" && zone.kind !== "meeting"))
       throw new PrivateAccessDeniedError(ACCESS_DENIED_LABEL);
     return { officeId: this.officeId, roomIncarnationId: this.roomIncarnationId, zoneId, kind: zone.kind };
   }
@@ -319,7 +321,8 @@ export class PrivateConversations {
         this.results.delete(key);
     }
   }
-  async dispose() {
+  /** `keepVoice`: a planned restart leaves the media rooms to the people in them; an empty room closes by itself. */
+  async dispose({ keepVoice = false } = {}) {
     this.disposed=true;
     this.deadlines.clear();
     this.frame = undefined;
@@ -329,7 +332,7 @@ export class PrivateConversations {
     const keys=[...this.usedEpochs.values()];
     this.events.clear();this.watches.clear();
     this.assignmentZones.clear();this.assignmentPreparations.clear();
-    await Promise.allSettled(keys.map(key=>this.epochs.close(key)));
+    if (!keepVoice) await Promise.allSettled(keys.map(key=>this.epochs.close(key)));
   }
 
 }

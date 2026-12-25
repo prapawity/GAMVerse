@@ -1,16 +1,14 @@
+import { sayNow } from "../words/sayNow";
+
 export const GOOGLE_ERROR_PARAM = "error";
 
-const MESSAGES: Record<string, string> = {
-  google_denied: "Google sign-in was cancelled. You can try again or sign in with your username and password.",
-  google_failed: "We could not sign you in with Google. Please try again.",
-  google_conflict: "That Google account or its email is already used by another account. Sign in with your username and password and connect Google from settings, or contact a maintainer.",
-  google_disabled: "Google sign-in is currently turned off. Sign in with your username and password.",
-  google_rate_limited: "Too many sign-in attempts. Please wait a moment and try again.",
-};
+const MESSAGES = {
+  google_denied: "google.denied", google_failed: "google.failed", google_conflict: "google.conflict", google_paused: "google.paused", google_disabled: "google.disabled", google_registration_closed: "google.closed", google_rate_limited: "google.often",
+} as const;
 
-/** Plain-English message for a `?error=` code from the Google callback, or null when the code is not ours. */
+/** What to say for a `?error=` code from the Google callback, or null when the code is not ours. */
 export function googleErrorMessage(code: unknown): string | null {
-  return typeof code === "string" && Object.hasOwn(MESSAGES, code) ? MESSAGES[code]! : null;
+  return typeof code === "string" && Object.hasOwn(MESSAGES, code) ? sayNow(MESSAGES[code as keyof typeof MESSAGES]) : null;
 }
 
 /** Reads the Google error code from a query string and returns the message plus the URL with that parameter removed. */

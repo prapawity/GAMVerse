@@ -1,6 +1,8 @@
 export const INPUT_MIN_INTERVAL_MS = 30;
 export const INPUT_HEARTBEAT_INTERVAL_MS = 50;
 export const RECONNECTION_SEAT_TIMEOUT_SECONDS = 20;
+/** A dropped realtime connection may return within this time without the person leaving voice, on the server and in the browser. */
+export const CONNECTION_GRACE_MS = 8_000;
 
 export interface MovementInput {
   x: number;

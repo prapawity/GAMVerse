@@ -2,11 +2,17 @@ export { AIRFIELD_PAD_RADIUS_M, CIVIC_TRACK_WIDTH_M, campusCivicDesign } from ".
 import { WEAPON_PRESETS } from "./weaponPresets.js";
 export * from "./weaponPresets.js";
 export * from "./officeShareLinks.js";
+export * from "./propContent.js";
+export * from "./officeConnection.js";
+export * from "./travelSpeed.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
-export { isValidAutoMoveInput, isValidTargetPlayerInput } from "./routeInputs.js";
+export * from "./voiceCheck.js";
+export * from "./voiceAccessEnded.js";
+export * from "./journeys.js";
 export * from "./privateConversations.js";
 export * from "./mediaModeration.js";
+export * from "./meetingRecording.js";
 export * from "./meetOffers.js";
 export * from "./conversationListening.js";
 export * from "./conversation.js";
@@ -16,14 +22,18 @@ export * from "./spotlight.js";
 export * from "./propInteraction.js";
 import { zoneAtWithExitMargin } from "./zoneMembership.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
-export { ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
+import { arrivalPlaces } from "./arrivalPlaces.js";
+export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
+export { teamHouses, type HouseDesk, type TeamHouse } from "./village/teamHouses.js";
+export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
+export * from "./walkGrid.js";
 import { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
+import { terrainBlockers } from "./surfaces/terrainBlockers.js";
 import type { MovementInput } from "./inputDelivery.js";
 import { schema, t } from "@colyseus/schema";
 import { CAMPUS_LAYOUT, campusPropPlacements } from "./campusLayout.js";
 import { readRoomLayout, roomPropCollisionClearanceRadius, roomPropCollisionFootprint } from "./roomLayout.js";
 import { isRoomWallProp } from "./roomWallProps.js";
-import type { RoomLayout } from "./roomLayout.js";
 export { VEHICLE_MODEL_LENGTH_M } from "./vehicleFootprints.js";
 export { TRANSPORTERS, type Transporter } from "./transporters.js";
 
@@ -37,11 +47,13 @@ export { defaultWallFinish, isRoomWallFinish, wallFinishFor, ROOM_WALL_FINISHES,
 export { campusRoomStyle, type CampusRoomStyle } from "./campusRoomStyles.js";
 export { generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
 export { createCampusOfficeDraft, type CampusInteriorPreset } from "./campusFurnishing.js";
-export { MAX_OFFICE_PROPS } from "./officePropLimits.js";
+export { GROUND_LIMITS, MAP_LIMITS, MAX_OFFICE_PROPS } from "./mapLimits.js";
+export { canWalkAway, newlyBlockedEntrances, roomZoneEntranceIssues, spawnProblem } from "./mapAccess.js";
+export { keepStoredGround, withExplicitGround } from "./mapGroundSave.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
-export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone } from "./roomLayout.js";
+export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutFloor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone, RoomLayoutZoneKind } from "./roomLayout.js";
 
-export { INPUT_MIN_INTERVAL_MS, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "./inputDelivery.js";
+export { INPUT_MIN_INTERVAL_MS, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, CONNECTION_GRACE_MS, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "./inputDelivery.js";
 export type { MovementInput } from "./inputDelivery.js";
 export { FULL_TURN_RAD, shortestAngleDelta, lerpAngle } from "./angles.js";
 export { resolvePlayerFacing } from "./playerFacing.js";
@@ -310,14 +322,7 @@ export function campusWorldFromConfig(
   const width = layout.dimensions?.width ?? CAMPUS_WORLD.width;
   const depth = layout.dimensions?.depth ?? CAMPUS_WORLD.depth;
   const spawnPoints = layout.spawnPoint
-    ? [
-        layout.spawnPoint,
-        ...Array.from({ length: 21 * 21 }, (_, index) => ({ dx: index % 21 - 10, dz: Math.floor(index / 21) - 10 }))
-          .filter(({ dx, dz }) => dx !== 0 || dz !== 0)
-          .sort((first, second) => Math.hypot(first.dx, first.dz) - Math.hypot(second.dx, second.dz))
-          .map(({ dx, dz }) => ({ x: layout.spawnPoint!.x + dx * 1.1, z: layout.spawnPoint!.z + dz * 1.1 })),
-        ...CAMPUS_WORLD.spawnPoints,
-      ]
+    ? [...arrivalPlaces(layout.spawnPoint), ...CAMPUS_WORLD.spawnPoints]
     : CAMPUS_WORLD.spawnPoints;
   // Wall-like assets stay solid in Ghost mode even when saved with a raised
   // placement height. Elevation must not silently turn structural geometry
@@ -352,7 +357,7 @@ export function campusWorldFromConfig(
   // (0, 0), which can block auto routes and chair approaches even though the
   // old scene objects are not rendered there.
   const obstacles = placedProps;
-  const walls = [...boundaryWalls, ...mapWalls, ...placedWallProps];
+  const walls = [...boundaryWalls, ...mapWalls, ...placedWallProps, ...terrainBlockers(layout)];
   return { ...CAMPUS_WORLD, width, depth, spawnPoints, walls, obstacles, collisionGrid: makeBlockerGrid([...walls, ...obstacles]) };
 }
 
@@ -458,12 +463,14 @@ export interface Position {
   z: number;
 }
 
-interface Blocker {
+export interface Blocker {
   x: number;
   z: number;
   width: number;
   depth: number;
   playerClearanceRadius?: number;
+  /** For water and cliffs: how close a person may come. Wider movers keep the rest of their width as well. */
+  edgeClearanceM?: number;
   vehiclePropId?: string;
 }
 
@@ -520,8 +527,14 @@ function hasNearbyBlocker(position: Position, world: WorldConfig): boolean {
   return world.accessOverlay ? overlapsAnyBlocker(position, world.accessOverlay, world) : false;
 }
 
-function overlapsBlocker(x: number, z: number, wall: Blocker, radius: number): boolean {
-  radius = wall.playerClearanceRadius ?? radius;
+/** How close somebody of this radius may come to a blocker. */
+export function blockerClearanceM(blocker: Pick<Blocker, "edgeClearanceM" | "playerClearanceRadius">, radius: number): number {
+  return blocker.edgeClearanceM !== undefined ? blocker.edgeClearanceM + Math.max(0, radius - PLAYER_RADIUS_M) : blocker.playerClearanceRadius ?? radius;
+}
+
+/** Whether somebody of this radius at x, z touches the blocker. The margin asks for that much more room than is needed. */
+export function overlapsBlocker(x: number, z: number, wall: Blocker, radius: number, marginM = 0): boolean {
+  radius = blockerClearanceM(wall, radius) + marginM;
   const halfWidth = wall.width / 2;
   const halfDepth = wall.depth / 2;
   const closestX = Math.max(wall.x - halfWidth, Math.min(x, wall.x + halfWidth));
@@ -539,34 +552,6 @@ export function isPositionWalkable(position: Position, world: WorldConfig = WORL
     Math.abs(position.z) <= limitZ &&
     !hasNearbyBlocker(position, world)
   );
-}
-
-/** Checks that generated zone entrances have a walkable approach on the outside of the room. */
-export function roomZoneEntranceIssues(layout: RoomLayout, zoneIds?: ReadonlySet<string>) {
-  const world = campusWorldFromConfig({ version: 1, layout });
-  const issues: Array<{ zoneId: string; doorId: string }> = [];
-  for (const zone of layout.zones) {
-    if (zoneIds && !zoneIds.has(zone.id)) continue;
-    for (const door of layout.doors.filter((entry) => entry.id.startsWith(`${zone.id}-entrance-`))) {
-      const wall = layout.walls.find((entry) => entry.id === door.wallId);
-      if (!wall) { issues.push({ zoneId: zone.id, doorId: door.id }); continue; }
-      const horizontal = wall.axis === "horizontal";
-      const outwardSign = Math.sign(horizontal ? wall.z - zone.z : wall.x - zone.x);
-      if (!outwardSign) { issues.push({ zoneId: zone.id, doorId: door.id }); continue; }
-      const center = horizontal
-        ? { x: wall.x + door.offset, z: wall.z }
-        : { x: wall.x, z: wall.z + door.offset };
-      const lateralRoom = Math.max(0, door.width / 2 - world.playerRadius - 0.03);
-      const lateralOffsets = lateralRoom < 0.08 ? [0] : [0, -Math.min(0.16, lateralRoom), Math.min(0.16, lateralRoom)];
-      const approachDistances = [wall.thickness / 2 + world.playerRadius + 0.12, wall.thickness / 2 + world.playerRadius + 0.85, wall.thickness / 2 + world.playerRadius + 1.6];
-      const accessible = approachDistances.every((distance) => lateralOffsets.every((offset) => isPositionWalkable({
-        x: center.x + (horizontal ? offset : outwardSign * distance),
-        z: center.z + (horizontal ? outwardSign * distance : offset),
-      }, world)));
-      if (!accessible) issues.push({ zoneId: zone.id, doorId: door.id });
-    }
-  }
-  return issues;
 }
 
 export function isInsideMeetingZone(position: Position, wasInside = false, world: WorldConfig = WORLD): boolean {
@@ -628,11 +613,14 @@ export function isValidMovementInput(value: unknown): value is MovementInput {
   );
 }
 
-export { normalizeAccountUsername } from "./accountUsername.js";
-export { isCreateMeetingReservation, MEETING_RESERVATION_MAX_AHEAD_MS, MEETING_RESERVATION_MIN_DURATION_MS, MEETING_RESERVATION_MAX_DURATION_MS, MEETING_RESERVATION_MAX_TITLE_CHARS, MEETING_RESERVATION_MAX_ATTENDEES, type CreateMeetingReservation } from "./meetingReservations.js";
+export * from "./accountUsername.js";
+export * from "./entryRefusal.js";
+export * from "./entryLink.js";
+export { BOOKING_NOTICES_EVENT, type BookingNotice, isCreateMeetingReservation, MEETING_RESERVATION_MAX_AHEAD_MS, MEETING_RESERVATION_MIN_DURATION_MS, MEETING_RESERVATION_MAX_DURATION_MS, MEETING_RESERVATION_MAX_TITLE_CHARS, MEETING_RESERVATION_MAX_ATTENDEES, type CreateMeetingReservation } from "./meetingReservations.js";
 export { countMeetingRoomSeats, countMeetingRoomSeatsFromConfig } from "./meetingRoomCapacity.js";
 
 export * from "./desks.js";
+export { DAILY_REVISION_DAYS, DELETED_OFFICE_UNDO_DAYS } from "./officeHistory.js";
 
 
 export * from "./deskAssignmentFences.js";
@@ -643,4 +631,10 @@ export { DOOR_CLEARANCE_M, overlappingProp, duplicatePosition, rowPositions, sea
 export { PROP_SETS, rotatedPropSetItems, type PropSet, type PropSetItem } from "./propSets.js";
 export { refurnishCampusStudios } from "./campusFurnishingPlacement.js";
 export { STUDIO_FLOOR_ACCENTS, STUDIO_SHELF_DECOR, STUDIO_VARIANT_COUNT, studioOrdinals, studioVariant, STUDIO_SHOWCASE_FLOOR_POOL, STUDIO_SHOWCASE_SHELF_POOL, studioShowcase, showcaseOffset } from "./campusStudioVariety.js";
+export * from "./voxelArt/index.js";
+export * from "./figures/index.js";
+export * from "./people/index.js";
+export * from "./pets/index.js";
+export * from "./artLibrary/index.js";
+export * from "./surfaces/index.js";
 export { VOXEL_ANIM, VOXEL_PROPS, VOXEL_PROP_CATALOG, VOXELS_PER_M, VoxelGrid, buildVoxelProp, voxelBoxes, voxelNoise, voxelPropBoxes, voxelPropDef, type VoxelAnim, type VoxelBox, type VoxelPropDef } from "./voxelProps/index.js";

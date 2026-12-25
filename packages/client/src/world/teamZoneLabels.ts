@@ -1,50 +1,59 @@
-import { CanvasTexture, Sprite, SpriteMaterial } from "three";
-import type { RoomLayout } from "@gammyverse/shared";
+import type { Sprite } from "three";
+import { teamHouses, type RoomLayout, type RoomLayoutZone, type TeamHouse } from "@gammyverse/shared";
 import { groupTeamZones } from "../teamZones";
+import { makeSign } from "./signTexture";
+import type { GroundUnder } from "./surfaces/highestGround";
 import { zoneRoofHeightM } from "./zoneVisibility";
 
 const LABEL_HEIGHT_M = 1.8;
 const LABEL_ROOF_CLEARANCE_M = 20;
-const LABEL_TEXTURE_HEIGHT_PX = 112;
-const LABEL_MAX_TEXTURE_WIDTH_PX = 560;
-const LABEL_PADDING_PX = 30;
+/** Houses of a village are low and stand close together. Their board stands on the far wall, so that it is seen over its own house. */
+const HOUSE_LABEL_HEIGHT_M = 2.2, HOUSE_LABEL_GAP_M = 0.1;
+/** A sign in a room, and the number of a desk in a village. */
+const ZONE_SIGN_HEIGHT_M = 0.62, DESK_NUMBER_HEIGHT_M = 0.4;
 
-function makeTeamZoneLabel(text: string): Sprite | null {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  const font = "700 58px Inter, Arial, sans-serif";
-  context.font = font;
-  canvas.width = Math.min(LABEL_MAX_TEXTURE_WIDTH_PX, Math.ceil(context.measureText(text).width) + 2 * LABEL_PADDING_PX);
-  canvas.height = LABEL_TEXTURE_HEIGHT_PX;
-  context.fillStyle = "rgba(126, 67, 22, 0.9)";
-  context.beginPath();
-  context.roundRect(2, 3, canvas.width - 4, canvas.height - 6, 18);
-  context.fill();
-  context.font = font;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.lineJoin = "round";
-  context.lineWidth = 4;
-  context.strokeStyle = "rgba(126, 67, 22, 0.92)";
-  context.fillStyle = "#f8fafc";
-  const textWidth = canvas.width - 2 * LABEL_PADDING_PX;
-  context.strokeText(text, canvas.width / 2, canvas.height / 2, textWidth);
-  context.fillText(text, canvas.width / 2, canvas.height / 2, textWidth);
-
-  const sprite = new Sprite(new SpriteMaterial({ map: new CanvasTexture(canvas), transparent: true, depthWrite: false }));
-  sprite.name = `Team zone: ${text}`;
-  sprite.scale.set(LABEL_HEIGHT_M * canvas.width / canvas.height, LABEL_HEIGHT_M, 1);
-  sprite.visible = false;
-  return sprite;
+export type ZoneSign = { text: string; heightM: number; /** Not shown: somebody's name or a board says it already, or nobody needs it. */ silent: boolean };
+/** The sign in the middle of an area. In a village a free desk has a short number, and the team tables and restrooms have none. */
+export function zoneSign(zone: RoomLayoutZone, houses: readonly TeamHouse[], nameOf: (name: string) => string = (name) => name): ZoneSign {
+  const owner = zone.ownerUsername?.trim();
+  if (zone.kind === "private") {
+    const number = houses.flatMap(({ desks }) => desks).find(({ zoneId }) => zoneId === zone.id)?.number;
+    return { text: owner ? `${zone.ownerUsername}'s desk` : number ? String(number) : "Available desk", heightM: !owner && number ? DESK_NUMBER_HEIGHT_M : ZONE_SIGN_HEIGHT_M, silent: Boolean(owner) };
+  }
+  return { text: nameOf(zone.name), heightM: ZONE_SIGN_HEIGHT_M, silent: houses.length > 0 && (zone.kind === "restroom" || houses.some(({ tableId }) => tableId === zone.id)) };
 }
 
-export function createTeamZoneLabels(layout: RoomLayout | null | undefined, offsetX: number, offsetZ: number): Sprite[] {
+/** From the far edge of a garden, square or shared room to its sign, so that the sign stands inside it. */
+const SIGN_FROM_EDGE_M = 0.6;
+/** Where the sign of an area stands: in its middle. In a village the middle of a square is its fountain, so a shared place has its sign at the far edge, as in 2D. */
+export function zoneSignPlace({ kind, x, z, depth }: Pick<RoomLayoutZone, "kind" | "x" | "z" | "depth">, houses: readonly TeamHouse[]): { x: number; z: number } {
+  return houses.length > 0 && kind === "place" ? { x, z: z - Math.max(0, depth / 2 - SIGN_FROM_EDGE_M) } : { x, z };
+}
+
+/** The lines around areas help while editing. In a village the walls and gardens show the areas already. */
+export const showsZoneOutlines = (editing: boolean, houses: readonly TeamHouse[]): boolean => editing || !houses.length;
+
+/** Where the board of a team house stands: over the middle of its far wall. */
+export function houseLabelPlace({ area }: Pick<TeamHouse, "area">, walls: RoomLayout["walls"], groundM: number): { x: number; y: number; z: number } {
+  const own = walls.filter((wall) => Math.abs(wall.x - area.x) <= area.width / 2 + 0.5 && Math.abs(wall.z - area.z) <= area.depth / 2 + 0.5);
+  return { x: area.x, y: groundM + Math.max(0, ...own.map(({ height }) => height)) + HOUSE_LABEL_GAP_M + HOUSE_LABEL_HEIGHT_M / 2, z: area.z - area.depth / 2 };
+}
+
+export function createTeamZoneLabels(layout: RoomLayout | null | undefined, offsetX: number, offsetZ: number, groundUnder: GroundUnder = () => 0): Sprite[] {
   if (!layout) return [];
+  const houses = teamHouses(layout);
+  if (houses.length) return houses.map((house) => {
+    const label = makeSign(house.name, HOUSE_LABEL_HEIGHT_M, house.colour), { x, y, z } = houseLabelPlace(house, layout.walls, groundUnder(house.area));
+    label.name = `Team house: ${house.name}`;
+    label.visible = false;
+    label.position.set(x + offsetX, y, z + offsetZ);
+    return label;
+  });
   const labels: Sprite[] = [];
   for (const team of groupTeamZones(layout.zones).teams) {
-    const label = makeTeamZoneLabel(team.label);
-    if (!label) continue;
+    const label = makeSign(team.label, LABEL_HEIGHT_M);
+    label.name = `Team zone: ${team.label}`;
+    label.visible = false;
     const roofHeightM = Math.max(...team.members.map(zone => zoneRoofHeightM(zone, layout.walls)));
     label.position.set(team.x + offsetX, roofHeightM + LABEL_ROOF_CLEARANCE_M, team.z + offsetZ);
     labels.push(label);

@@ -1,8 +1,10 @@
+import { ACCESS_REVOKED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
+
 interface AccountAccess {
   username: string;
   role: string;
 }
-interface ReconnectAccessQueries {
+export interface ReconnectAccessQueries {
   account(token: string | undefined): Promise<AccountAccess | null>;
   officeRole(username: string, officeId: string, maintainer: boolean): Promise<string | null>;
 }
@@ -26,16 +28,20 @@ export interface ReconnectAccess {
 export class SessionSecurity {
   private readonly activeByUsername = new Map<string, string>();
   private readonly tokensBySessionId = new Map<string, string>();
+  private readonly tabsBySessionId = new Map<string, string>();
   private readonly revokedSessionIds = new Set<string>();
   private readonly seatsBySessionId = new Map<string, ReconnectionSeat>();
   private closed = false;
 
-  activate(username: string, sessionId: string, sessionToken?: string) {
+  activate(username: string, sessionId: string, sessionToken?: string, tab?: string) {
     this.activeByUsername.set(username, sessionId);
     if (sessionToken) this.tokensBySessionId.set(sessionId, sessionToken);
+    if (tab) this.tabsBySessionId.set(sessionId, tab);
   }
 
+
   activeSession(username: string) { return this.activeByUsername.get(username); }
+  tab(sessionId: string) { return this.tabsBySessionId.get(sessionId); }
   token(sessionId: string) { return this.tokensBySessionId.get(sessionId); }
   isRevoked(sessionId: string) { return this.closed || this.revokedSessionIds.has(sessionId); }
 
@@ -74,6 +80,7 @@ export class SessionSecurity {
   finish(username: string | undefined, sessionId: string) {
     this.cancelSeat(sessionId, SECURITY_REVOKED_REASON_LABEL);
     this.tokensBySessionId.delete(sessionId);
+    this.tabsBySessionId.delete(sessionId);
     this.revokedSessionIds.delete(sessionId);
     if (username && this.activeSession(username) === sessionId) this.activeByUsername.delete(username);
   }
@@ -88,6 +95,12 @@ export class SessionSecurity {
     }
     return true;
   }
+}
+
+/** Why a dropped connection may not come back. Only lost membership is final; the others may join again and are checked then. */
+export function reconnectRefusalCode(access: { accountActive: boolean; officeMember: boolean }, replaced: boolean) {
+  if (replaced) return SESSION_REPLACED_CLOSE_CODE;
+  return access.accountActive && !access.officeMember ? ACCESS_REVOKED_CLOSE_CODE : SIGN_IN_CHANGED_CLOSE_CODE;
 }
 
 /** Query errors deny access; the coordinator retains the error for diagnostics. */

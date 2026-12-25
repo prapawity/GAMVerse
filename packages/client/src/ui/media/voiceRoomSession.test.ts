@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mediaControlError } from "./mediaControlError";
 import { ConnectionError, DisconnectReason, RoomEvent, type RoomEventCallbacks } from "livekit-client";
-import { VoiceRoomSession, VOICE_MEDIA_HOLD_MS, VOICE_RETRY_BASE_MS, VOICE_RETRY_MAX_ATTEMPTS, VOICE_RETRY_MAX_DELAY_MS, type VoiceRoom, type VoiceRoomAdapter, type VoiceSessionState } from "./voiceRoomSession.ts";
+import { VoiceRoomSession, VOICE_MEDIA_HOLD_MS } from "./voiceRoomSession.ts";
+import { VOICE_FAILURE_REASON_LIMIT_MS, VOICE_RETRY_BASE_MS, VOICE_MEDIA_RELEASE_ATTEMPTS, VOICE_REPAIR_SPREAD_MS, VOICE_RETRY_MAX_DELAY_MS, VOICE_TICKET_LIMIT_MS } from "./voiceRetry.ts";
+import { VOICE_LIBRARY_REJOIN_LIMIT_MS } from "./voiceRoomLine.ts";
+import type { VoiceRoom, VoiceRoomAdapter, VoiceSessionState } from "./voiceRoomTypes.ts";
 import { VoiceTokenError } from "./voiceToken.ts";
 import * as officeMedia from "./officeMediaSession.ts";
 import type { VoiceTarget } from "./voiceTarget.ts";
@@ -48,8 +52,12 @@ class FakeRoom implements VoiceRoom {
   disconnectedHandler() { return this.handlers.get(RoomEvent.Disconnected) as RoomEventCallbacks[RoomEvent.Disconnected]; }
   emitDisconnected(reason = DisconnectReason.UNKNOWN_REASON) { (this.handlers.get(RoomEvent.Disconnected) as RoomEventCallbacks[RoomEvent.Disconnected])?.(reason); }
   emitLocalTrackUnpublished(publication: any) { (this.handlers.get(RoomEvent.LocalTrackUnpublished) as RoomEventCallbacks[RoomEvent.LocalTrackUnpublished])?.(publication, this.localParticipant); }
+  emitLocalTrackPublished(publication: any) { (this.handlers.get(RoomEvent.LocalTrackPublished) as RoomEventCallbacks[RoomEvent.LocalTrackPublished])?.(publication, this.localParticipant); }
+  emitTrackPublished(publication: any) { (this.handlers.get(RoomEvent.TrackPublished) as RoomEventCallbacks[RoomEvent.TrackPublished])?.(publication, {} as never); }
   emitParticipantConnected() { (this.handlers.get(RoomEvent.ParticipantConnected) as RoomEventCallbacks[RoomEvent.ParticipantConnected])?.({} as never); }
+  emitTrackMuted(publication: any, participant: any = this.localParticipant) { (this.handlers.get(RoomEvent.TrackMuted) as RoomEventCallbacks[RoomEvent.TrackMuted])?.(publication, participant); }
   emitReconnecting() { (this.handlers.get(RoomEvent.Reconnecting) as RoomEventCallbacks[RoomEvent.Reconnecting])?.(); }
+  emitSignalConnected() { (this.handlers.get(RoomEvent.SignalConnected) as RoomEventCallbacks[RoomEvent.SignalConnected])?.(); }
   connect = async () => this.connection.promise;
   disconnect = async (stopTracks = true) => { this.disconnectCount++; this.disconnectStopTracks.push(stopTracks); this.connection.reject(ConnectionError.cancelled("SDK cancellation")); await this.teardown; };
   ready() { this.connection.resolve(); this.reset.resolve(); }
@@ -70,7 +78,9 @@ function fixture(createSession = (dependencies: ConstructorParameters<typeof Voi
   const states: VoiceSessionState[] = [];
   const tokens: string[] = [];
   const notices: string[] = [];
+  const stoppedDevices: (string | undefined)[] = [];
   const timers: Array<{ callback: () => void; delay: number }> = [];
+  const messages: string[] = [];
   let tokenError: Error | null = null;
   const session = createSession({
     createRoom: async () => { const room = new FakeRoom(); rooms.push(room); return adapter(room); },
@@ -80,8 +90,9 @@ function fixture(createSession = (dependencies: ConstructorParameters<typeof Voi
       const token = `token-${tokens.length}`; tokens.push(token); return { url: "wss://fixture", token };
     },
     schedule: (callback, delay) => { const timer = { callback, delay }; timers.push(timer); return () => { const index = timers.indexOf(timer); if (index >= 0) timers.splice(index, 1); }; },
-  }, { stateChanged: state => states.push(state), mediaStopped: () => notices.push("stopped") });
-  return { session, rooms, states, tokens, timers, notices, setTokenError: (error: Error) => { tokenError = error; } };
+    random: () => 0.5,
+  }, { stateChanged: state => states.push(state), mediaStopped: () => notices.push("stopped"), notice: (message, stopped) => { messages.push(message); stoppedDevices.push(stopped); } });
+  return { session, rooms, states, tokens, timers, notices, messages, stoppedDevices, setTokenError: (error: Error | null) => { tokenError = error; } };
 }
 async function join(f: ReturnType<typeof fixture>) { f.session.setTarget(target); await flush(); f.rooms[0]!.ready(); await flush(); }
 
@@ -104,6 +115,41 @@ test("regression: joining a room subscribes to audio published before this clien
   f.rooms[0]!.emitParticipantConnected();
   assert.equal(late.publication.subscribed, 1);
   assert.equal(early.publication.subscribed, 1);
+});
+
+test("a person who returns to the same place gets voice back although a ticket was refused meanwhile", async () => {
+  const f = fixture(); await join(f); f.session.recover(); await flush(); assert.equal(f.rooms.length, 1, "a working conversation is left alone");
+  f.setTokenError(new VoiceTokenError("denied", HTTP_FORBIDDEN_STATUS)); f.rooms[0]!.emitDisconnected(DisconnectReason.PARTICIPANT_REMOVED); f.timers.shift()!.callback(); await flush();
+  assert.equal(f.timers.length, 0, "a refusal is final for this place"); f.setTokenError(null);
+  f.session.setTarget(target); await flush(); assert.equal(f.rooms.length, 1);
+  f.session.recover(); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.equal(f.states.at(-1)?.connected, true);
+});
+test("a session that shows video subscribes to pictures published before and after it joined; the office view does not", async () => {
+  for (const subscribeToVideo of [true, false]) {
+    const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, subscribeToVideo }, listener));
+    f.session.setTarget({ ...target, kind: "spotlight" }); await flush();
+    const early = remoteAudio(); f.rooms[0]!.remoteParticipants.set("early", { audioTrackPublications: new Map(), videoTrackPublications: early.participant.audioTrackPublications });
+    f.rooms[0]!.ready(); await flush();
+    const late = { ...remoteAudio().publication, kind: "video" }; f.rooms[0]!.emitTrackPublished(late);
+    assert.deepEqual([early.publication.isDesired, late.isDesired], [subscribeToVideo, subscribeToVideo]);
+  }
+});
+test("a spotlight speaker keeps camera and screen when the spotlight moves to a new room", async () => {
+  const f = fixture(); const spotlight: VoiceTarget = { ...target, kind: "spotlight", id: "epoch-1" };
+  f.session.setTarget(spotlight); await flush(); f.rooms[0]!.ready(); await flush();
+  const track = { kind: "video", mediaStreamTrack: { readyState: "live" }, stop() { throw new Error("the screen share was stopped"); } };
+  f.rooms[0]!.localParticipant.videoTrackPublications.set("screen", { track, source: "screen_share", isMuted: false });
+  f.session.setTarget({ ...spotlight, id: "epoch-2" }); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.deepEqual(f.rooms[1]!.publishedTracks, [track]);
+});
+test("a session that starts with the microphone wanted asks for it once and stays connected when that fails", async () => {
+  const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, initialMuted: false }, listener));
+  f.session.setTarget({ ...target, kind: "spotlight" }); await flush();
+  let attempts = 0;
+  f.rooms[0]!.localParticipant.setMicrophoneEnabled = async (enabled: boolean) => { if (enabled) { attempts++; throw new DOMException("no", "NotAllowedError"); } };
+  f.rooms[0]!.ready(); await flush();
+  assert.equal(attempts, 1); assert.equal(f.states.at(-1)?.connected, true); assert.equal(f.states.at(-1)?.muted, true); assert.ok(f.states.at(-1)?.error?.message);
 });
 
 test("proximity group rotation republishes active local media without stopping captured tracks", async () => {
@@ -168,22 +214,50 @@ test("preservation: stale private/proximity token responses are ignored", async 
     session.setTarget({ ...target, kind }); await flush(); session.leave(); pending.resolve(); await flush(); assert.equal(roomCount, 0);
   }
 });
-test("retry cap spans fetch/connect failures and exponential delay is capped; manual reconnect resets", async () => {
+test("exponential delay is capped and retrying goes on; manual reconnect resets", async () => {
   const f = fixture(); f.setTokenError(ConnectionError.timeout("Unavailable")); f.session.setTarget(target); await flush();
-  for (let attempt = 0; attempt < VOICE_RETRY_MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < VOICE_MEDIA_RELEASE_ATTEMPTS; attempt++) {
     const timer = f.timers.shift()!;
     assert.equal(timer.delay, Math.min(VOICE_RETRY_BASE_MS * EXPECTED_RETRY_MULTIPLIER ** attempt, VOICE_RETRY_MAX_DELAY_MS)); timer.callback(); await flush();
   }
-  assert.equal(f.timers.length, 0); assert.equal(f.states.at(-1)?.retryExhausted, true);
-  f.session.reconnect(); await flush(); assert.equal(f.timers.length, 1);
+  assert.equal(f.timers.length, 1); assert.equal(f.timers[0]!.delay, VOICE_RETRY_MAX_DELAY_MS); assert.equal(f.states.at(-1)?.reconnecting, true);
+  f.session.reconnect(); await flush(); assert.equal(f.timers.length, 1); assert.equal(f.timers[0]!.delay, VOICE_RETRY_BASE_MS);
 });
 test("suspend cancels retries; resume requires a freshly resolved target", async () => {
   const f = fixture(); await join(f); f.rooms[0]!.emitDisconnected(); await flush(); f.session.suspend(); await flush(); assert.equal(f.timers.length, 0);
   f.session.setTarget(target); await flush(); assert.equal(f.rooms.length, 1); f.session.resume({ ...target, id: "B" }); await flush(); assert.equal(f.rooms.length, 2);
   f.session.dispose(); f.session.resume(target); await flush(); assert.equal(f.rooms.length, 2);
 });
-test("SDK reconnecting is left alone until disconnected", async () => {
-  const f = fixture(); await join(f); f.rooms[0]!.emitReconnecting(); await flush(); assert.equal(f.timers.length, 0); assert.equal(f.rooms[0]!.disconnectCount, 0);
+test("while the library builds the room new nobody is heard, and after its time is up the session joins by itself", async () => {
+  const f = fixture(); await join(f); f.rooms[0]!.emitReconnecting(); await flush();
+  assert.deepEqual([f.states.at(-1)?.connected, f.states.at(-1)?.reconnecting, f.rooms[0]!.disconnectCount], [false, true, 0]);
+  assert.deepEqual(f.timers.map(timer => timer.delay), [VOICE_LIBRARY_REJOIN_LIMIT_MS]); f.timers.shift()!.callback(); await flush();
+  assert.equal(f.rooms[0]!.disconnectCount, 1); assert.ok(f.timers[0]!.delay <= VOICE_REPAIR_SPREAD_MS, "without the usual wait"); f.timers.shift()!.callback(); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.deepEqual([f.states.at(-1)?.connected, f.states.at(-1)?.problem], [true, null]);
+});
+for (const [name, unpublish] of [["fails", async () => { throw new Error("negotiation timed out"); }], ["never answers", () => new Promise<void>(() => {})]] as const) test(`on a dead line, where taking the microphone out ${name}, the old room is left and the new one joined`, async () => {
+  const f = fixture(); await join(f); f.rooms[0]!.localParticipant.unpublishTrack = unpublish; await f.session.setMuted(false);
+  const track = { kind: "audio", mediaStreamTrack: { readyState: "live" }, stop() { throw new Error("the microphone was stopped"); } };
+  f.rooms[0]!.localParticipant.audioTrackPublications.set("mic", { track, source: "microphone", isMuted: false });
+  f.session.suspend("realtime"); await flush(); f.session.resume(target, "realtime"); await flush();
+  assert.deepEqual(f.rooms[0]!.disconnectStopTracks, [false]); assert.equal(f.rooms.length, 2); f.rooms[1]!.ready(); await flush();
+  assert.deepEqual(f.rooms[1]!.publishedTracks, [track], "the same microphone goes on");
+});
+test("a ticket request that hangs is given up and asked again", async () => {
+  const timers: { callback: () => void; delay: number }[] = []; let asked = 0;
+  const session = new VoiceRoomSession({ createRoom: async () => adapter(new FakeRoom()), random: () => 0.5, fetchToken: (_target, signal) => { asked++; return new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("aborted")))); },
+    schedule: (callback, delay) => { const timer = { callback, delay }; timers.push(timer); return () => { const index = timers.indexOf(timer); if (index >= 0) timers.splice(index, 1); }; } }, { stateChanged() {} });
+  session.setTarget(target); await flush(); assert.equal(timers[0]!.delay, VOICE_TICKET_LIMIT_MS); timers.shift()!.callback(); await flush(); timers.shift()!.callback(); await flush(); assert.equal(asked, 2); await session.dispose();
+});
+test("the session says why there is no voice: the network blocks it, or the voice server does not answer", async () => {
+  const pathTimedOut = ConnectionError.internal("could not establish pc connection"); const states: VoiceSessionState[] = []; const rooms: FakeRoom[] = []; const timers: (() => void)[] = [];
+  const session = new VoiceRoomSession({ createRoom: async () => { const room = new FakeRoom(); rooms.push(room); return { ...adapter(room), pathTimedOut: error => error === pathTimedOut }; }, fetchToken: async () => ({ url: "wss://fixture", token: "t" }),
+    schedule: callback => { timers.push(callback); return () => { const index = timers.indexOf(callback); if (index >= 0) timers.splice(index, 1); }; } }, { stateChanged: state => states.push(state) });
+  session.setTarget(target); await flush(); assert.equal(states.at(-1)?.problem, null);
+  // The library announces the end of the room first and gives the reason afterwards.
+  rooms[0]!.emitSignalConnected(); rooms[0]!.emitDisconnected(DisconnectReason.UNKNOWN_REASON); rooms[0]!.connection.reject(pathTimedOut); await flush(); assert.equal(states.at(-1)?.problem, "blocked");
+  timers.pop()!(); await flush(); assert.equal(states.at(-1)?.problem, "blocked", "it stays while the next try runs"); rooms[1]!.connection.reject(new Error("refused")); await flush(); assert.equal(states.at(-1)?.problem, "noAnswer");
+  timers.pop()!(); await flush(); rooms[2]!.ready(); await flush(); assert.deepEqual([states.at(-1)?.connected, states.at(-1)?.problem], [true, null]); await session.dispose();
 });
 test("mute intent is kept across a switch; controls during join are queued", async () => {
   const f = fixture(); await join(f); await f.session.setMuted(false); f.session.setTarget({ ...target, id: "B" }); await flush(); f.rooms[1]!.ready(); await flush();
@@ -193,12 +267,11 @@ test("mute intent is kept across a switch; controls during join are queued", asy
 test("current SDK cancellation is reported and retried", async () => {
   const f = fixture(); f.session.setTarget(target); await flush(); f.rooms[0]!.connection.reject(ConnectionError.cancelled("Not owned")); await flush();
   assert.equal(f.states.at(-1)?.error, null); assert.equal(f.timers.length, 1);
-  for (let attempt = 0; attempt < VOICE_RETRY_MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < VOICE_MEDIA_RELEASE_ATTEMPTS; attempt++) {
     f.timers.shift()!.callback(); await flush();
     f.rooms.at(-1)!.connection.reject(ConnectionError.cancelled("Not owned")); await flush();
   }
-  const error = f.states.at(-1)?.error; assert.ok(error instanceof ConnectionError);
-  assert.equal(error.reason, ConnectionError.cancelled("fixture").reason); assert.equal(f.states.at(-1)?.retryExhausted, true);
+  assert.equal(f.states.at(-1)?.error, null); assert.equal(f.states.at(-1)?.reconnecting, true); assert.equal(f.timers.length, 1);
 });
 
 test("serial teardown prevents overlapping rooms even across multiple targets", async () => {
@@ -271,6 +344,15 @@ test("401 stops the generation; a new authoritative target gets a fresh attempt"
   const f = fixture(); f.setTokenError(new VoiceTokenError("Expired", HTTP_UNAUTHORIZED_STATUS)); f.session.setTarget(target); await flush(); assert.equal(f.timers.length, 0);
   f.session.setTarget({ ...target, id: "B" }); await flush(); assert.equal(f.states.at(-1)?.target?.id, "B"); assert.equal(f.timers.length, 0);
 });
+test("an ended sign-in shows the microphone as off; a refusal for one room keeps the person's choice", async () => {
+  for (const [status, muted] of [[HTTP_UNAUTHORIZED_STATUS, true], [HTTP_FORBIDDEN_STATUS, false]] as const) {
+    const f = fixture(); await join(f); await f.session.setMuted(false);
+    assert.equal(f.states.at(-1)?.muted, false);
+    f.setTokenError(new VoiceTokenError("Refused", status)); f.session.setTarget({ ...target, id: "B" }); await flush();
+    assert.deepEqual([f.states.at(-1)?.connected, f.states.at(-1)?.muted, f.timers.length], [false, muted, 0]);
+    await f.session.dispose();
+  }
+});
 test("browser and realtime suspensions must both resume before joining", async () => {
   const f = fixture(); await join(f); f.session.suspend("browser"); f.session.suspend("realtime"); f.session.resume(target, "browser"); await flush(); assert.equal(f.rooms.length, 1);
   f.session.resume(target, "realtime"); await flush(); assert.equal(f.rooms.length, 2);
@@ -278,18 +360,18 @@ test("browser and realtime suspensions must both resume before joining", async (
 test("SDK client-initiated disconnect on the current room is reported", async () => {
   const f = fixture(); await join(f); f.rooms[0]!.emitDisconnected(DisconnectReason.CLIENT_INITIATED); await flush();
   assert.equal(f.states.at(-1)?.error, null); assert.equal(f.timers.length, 1);
-  for (let attempt = 0; attempt < VOICE_RETRY_MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < VOICE_MEDIA_RELEASE_ATTEMPTS; attempt++) {
     f.timers.shift()!.callback(); await flush();
     f.rooms.at(-1)!.emitDisconnected(DisconnectReason.CLIENT_INITIATED); await flush();
   }
-  assert.ok(f.states.at(-1)?.error instanceof ConnectionError); assert.equal(f.states.at(-1)?.retryExhausted, true);
+  assert.equal(f.states.at(-1)?.reconnecting, true); assert.equal(f.timers.length, 1);
 });
-test("fetch/connect/disconnect failures share a retry budget within one outage", async () => {
+test("fetch/connect/disconnect failures share one growing delay within one outage", async () => {
   const f = fixture(); await join(f); f.rooms[0]!.emitDisconnected(); await flush();
   f.timers.shift()!.callback(); await flush(); f.rooms[1]!.connection.reject(ConnectionError.timeout("Connect failed")); await flush();
   f.setTokenError(ConnectionError.timeout("Fetch failed"));
-  for (let attempt = 2; attempt <= VOICE_RETRY_MAX_ATTEMPTS; attempt++) { f.timers.shift()!.callback(); await flush(); }
-  assert.equal(f.timers.length, 0); assert.equal(f.states.at(-1)?.retryExhausted, true);
+  for (let attempt = 2; attempt <= VOICE_MEDIA_RELEASE_ATTEMPTS; attempt++) { f.timers.shift()!.callback(); await flush(); }
+  assert.equal(f.timers[0]!.delay, VOICE_RETRY_MAX_DELAY_MS); assert.equal(f.states.at(-1)?.reconnecting, true);
 });
 test("a replacement controller waits for disposal teardown and keeps microphone intent", async () => {
   const f = fixture(); await join(f); await f.session.setMuted(false); const teardown = deferred(); f.rooms[0]!.teardown = teardown.promise;
@@ -417,7 +499,6 @@ test("regression fix1: budget resets after a successful join", async () => {
   f.timers.shift()!.callback(); await flush(); f.rooms[1]!.ready(); await flush();
   f.rooms[1]!.emitDisconnected(); await flush();
   assert.equal(f.timers[0]!.delay, VOICE_RETRY_BASE_MS);
-  assert.equal(f.states.at(-1)?.retryExhausted, false);
 });
 test("regression fix1: transient failures remain busy without publishing alerts", async () => {
   const f = fixture(); await join(f); f.rooms[0]!.emitDisconnected(); await flush();
@@ -433,7 +514,8 @@ test("regression fix1: rejected disconnect settles and permits a later manual jo
   const f = fixture(); await join(f);
   const teardown = deferred(); f.rooms[0]!.teardown = teardown.promise;
   f.session.leave(); teardown.reject(new Error("Disconnect failed")); await flush();
-  assert.equal(f.states.at(-1)?.error?.message, "Disconnect failed");
+  const shown = f.states.at(-1)?.error;
+  assert.deepEqual([shown?.message, (shown?.cause as Error).message], ["Could not connect to voice. Wait a moment, then try again.", "Disconnect failed"]);
   f.session.setTarget(target); await flush();
   assert.equal(f.rooms.length, 2);
   f.rooms[1]!.ready(); await flush();
@@ -545,7 +627,7 @@ test("media control success clears a previous permission failure", async () => {
   const denied = new Error("Permission denied");
   denied.name = "NotAllowedError";
   await f.session.control(async () => { throw denied; });
-  assert.equal(f.states.at(-1)?.error, denied);
+  assert.equal(f.states.at(-1)?.error?.cause, denied);
   await f.session.control(async () => undefined);
   assert.equal(f.states.at(-1)?.error, null);
   await f.session.dispose();
@@ -566,6 +648,205 @@ test("media control permission guidance distinguishes camera from screen recordi
   }
   const otherFailure = new Error("Device disconnected");
   await f.session.control(async () => { throw otherFailure; }, "camera");
-  assert.equal(f.states.at(-1)?.error, otherFailure);
+  assert.match(f.states.at(-1)?.error?.message ?? "", /camera could not be switched/);
+  assert.equal(f.states.at(-1)?.error?.cause, otherFailure);
   await f.session.dispose();
+});
+
+test("voice returns by itself after a long outage, without a click", async () => {
+  const f = fixture(); await join(f); await f.session.setMuted(false);
+  f.setTokenError(ConnectionError.timeout("Unavailable")); f.rooms[0]!.emitDisconnected(); await flush();
+  let waitedMs = 0;
+  while (waitedMs < 90_000) { const timer = f.timers.shift(); assert.ok(timer, `nothing is scheduled after ${waitedMs} ms`); waitedMs += timer.delay; timer.callback(); await flush(); }
+  assert.equal(f.states.at(-1)?.connected, false); assert.equal(f.states.at(-1)?.reconnecting, true);
+  f.setTokenError(null); f.timers.shift()!.callback(); await flush(); f.rooms.at(-1)!.ready(); await flush();
+  assert.equal(f.states.at(-1)?.connected, true); assert.equal(f.states.at(-1)?.reconnecting, false);
+  assert.deepEqual(f.rooms.at(-1)!.microphone, [true], "the microphone is on again, as the person left it");
+});
+
+test("a returning network retries at once instead of waiting for the next attempt", async () => {
+  const f = fixture(); await join(f); f.session.retryNow(); await flush(); assert.equal(f.rooms.length, 1, "a healthy room is left alone");
+  f.rooms[0]!.emitDisconnected(); await flush(); assert.equal(f.timers.length, 1);
+  f.session.retryNow(); await flush();
+  assert.equal(f.timers.length, 0); assert.equal(f.rooms.length, 2);
+});
+
+test("retry delays differ between people, within a known range", async () => {
+  for (const [random, expected] of [[0, 0.7], [1, 1.3]] as const) {
+    const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, random: () => random }, listener));
+    await join(f); f.rooms[0]!.emitDisconnected(); await flush();
+    assert.ok(Math.abs(f.timers[0]!.delay - VOICE_RETRY_BASE_MS * expected) < 0.001);
+  }
+});
+
+test("a microphone that cannot start does not keep the person out of the room", async () => {
+  const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, initialMuted: false }, listener));
+  f.session.setTarget(target); await flush();
+  f.rooms[0]!.localParticipant.setMicrophoneEnabled = async (enabled: boolean) => { if (enabled) throw new DOMException("", "NotAllowedError"); };
+  f.rooms[0]!.ready(); await flush();
+  assert.equal(f.states.at(-1)?.connected, true); assert.equal(f.states.at(-1)?.muted, true);
+  assert.match(f.states.at(-1)?.error?.message ?? "", /Microphone access was denied/);
+  assert.equal(f.timers.length, 0);
+});
+
+test("an unplugged saved microphone falls back to the default one and says so", async () => {
+  const f = fixture(); await join(f); const asked: unknown[] = [];
+  f.rooms[0]!.localParticipant.setMicrophoneEnabled = async (_enabled: boolean, options: any) => {
+    asked.push(options.deviceId); if (!options.deviceId) throw new DOMException("", "OverconstrainedError");
+  };
+  await f.session.setMuted(false);
+  assert.deepEqual(asked, [undefined, { ideal: "default" }]);
+  assert.equal(f.states.at(-1)?.muted, false); assert.equal(f.states.at(-1)?.error, null);
+  assert.deepEqual(f.messages, ["Your saved microphone is not connected. The default microphone is used instead."]);
+});
+
+test("no microphone at all gives a readable message instead of an empty one", async () => {
+  const f = fixture(); await join(f);
+  f.rooms[0]!.localParticipant.setMicrophoneEnabled = async () => { throw new DOMException("", "NotFoundError"); };
+  await f.session.setMuted(false);
+  assert.equal(f.states.at(-1)?.muted, true);
+  assert.match(f.states.at(-1)?.error?.message ?? "", /No microphone was found/);
+});
+
+test("a person muted by a colleague sees the microphone as off and is told why", async () => {
+  const f = fixture(); await join(f); await f.session.setMuted(false);
+  const publication = { source: "microphone", track: undefined, isMuted: true };
+  f.rooms[0]!.emitTrackMuted(publication, { identity: "somebody else" });
+  assert.equal(f.states.at(-1)?.muted, false, "another person's mute changes nothing here");
+  f.rooms[0]!.emitTrackMuted(publication);
+  assert.equal(f.states.at(-1)?.muted, true);
+  assert.deepEqual(f.messages, ["Your microphone was muted by a colleague."]); assert.deepEqual(f.stoppedDevices, [undefined]);
+});
+
+test("muting oneself is not blamed on a colleague, and a lost device is named as such", async () => {
+  const f = fixture(); await join(f); await f.session.setMuted(false);
+  const handlers = new Map<string, () => void>();
+  const track = { on: (event: string, handler: () => void) => handlers.set(event, handler) };
+  const publication = { source: "microphone", track, isMuted: true };
+  const setMicrophone = f.rooms[0]!.localParticipant.setMicrophoneEnabled;
+  f.rooms[0]!.localParticipant.setMicrophoneEnabled = async (enabled: boolean) => { await setMicrophone(enabled); if (!enabled) f.rooms[0]!.emitTrackMuted(publication); };
+  await f.session.setMuted(true);
+  assert.deepEqual(f.messages, []); assert.equal(f.states.at(-1)?.muted, true);
+  await f.session.setMuted(false);
+  f.rooms[0]!.emitLocalTrackPublished(publication); handlers.get("ended")!(); f.rooms[0]!.emitTrackMuted(publication);
+  assert.deepEqual(f.messages, ["Your microphone stopped working. Check the device, then turn it on again."]); assert.deepEqual(f.stoppedDevices, ["microphone"], "so that the page asks the browser why");
+});
+
+/** A room where the microphone is on, with the track LiveKit would have. */
+async function joinWithMicrophone(f: ReturnType<typeof fixture>) {
+  await join(f); await f.session.setMuted(false);
+  const track = { kind: "audio", mediaStreamTrack: { readyState: "live" }, muted: false, async mute() { this.muted = true; }, stop() { this.mediaStreamTrack.readyState = "ended"; } };
+  f.rooms[0]!.localParticipant.audioTrackPublications.set("mic", { track, source: "microphone", isMuted: false });
+  return track;
+}
+/** Does not wait for the answer, because there may be nobody to give one. */
+async function switchOff(f: ReturnType<typeof fixture>) { void f.session.setMuted(true); await flush(); }
+test("an open microphone comes back after an outage, but not when it was switched off meanwhile, however many attempts it takes", async () => {
+  for (const switchedOff of [false, true]) {
+    const f = fixture(); const track = await joinWithMicrophone(f);
+    f.rooms[0]!.emitDisconnected(); await flush();
+    if (switchedOff) { await switchOff(f); assert.equal(f.states.at(-1)?.muted, true, "seen at once"); assert.equal(track.mediaStreamTrack.readyState, "ended", "the device is released"); }
+    f.timers.shift()!.callback(); await flush(); f.rooms[1]!.connection.reject(ConnectionError.timeout("Connect failed")); await flush();
+    f.timers.shift()!.callback(); await flush(); f.rooms[2]!.ready(); await flush();
+    assert.equal(f.states.at(-1)?.connected, true); assert.equal(f.states.at(-1)?.muted, switchedOff);
+    assert.deepEqual(f.rooms.slice(1).flatMap(room => room.publishedTracks), switchedOff ? [] : [track]);
+    assert.ok(f.rooms.slice(1).every(room => !room.microphone.includes(true)));
+  }
+});
+test("switching the microphone off during a long outage holds although captured media was released meanwhile", async () => {
+  const f = fixture(); await joinWithMicrophone(f); f.setTokenError(ConnectionError.timeout("Unavailable")); f.rooms[0]!.emitDisconnected(); await flush();
+  for (let attempt = 0; attempt <= VOICE_MEDIA_RELEASE_ATTEMPTS; attempt++) { f.timers.shift()!.callback(); await flush(); }
+  await switchOff(f); f.timers.shift()!.callback(); await flush();
+  f.setTokenError(null); f.timers.shift()!.callback(); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.equal(f.states.at(-1)?.connected, true); assert.deepEqual(f.rooms[1]!.microphone, [false]);
+});
+test("switching the microphone off also holds while the office connection is gone", async () => {
+  const f = fixture(); const track = await joinWithMicrophone(f);
+  f.session.suspend("realtime"); await flush(); await switchOff(f); f.session.resume(target, "realtime"); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.equal(track.mediaStreamTrack.readyState, "ended"); assert.deepEqual(f.rooms[1]!.publishedTracks, []); assert.equal(f.states.at(-1)?.muted, true);
+});
+test("while LiveKit reconnects the same room the microphone goes off at once, not after the return", async () => {
+  const f = fixture(); const track = await joinWithMicrophone(f); f.rooms[0]!.emitReconnecting();
+  // A full reconnect takes the track out of the room and publishes the same one again.
+  f.rooms[0]!.emitLocalTrackUnpublished({ track, source: "microphone", isMuted: false });
+  await switchOff(f);
+  assert.equal(track.muted, true); assert.equal(track.mediaStreamTrack.readyState, "live", "LiveKit is about to publish it, silent");
+  assert.equal(f.rooms[0]!.microphone.at(-1), false); assert.equal(f.states.at(-1)?.muted, true);
+});
+test("a microphone switched off while it is still being switched on ends up off, in this room and in the next", async () => {
+  for (const lost of [false, true]) {
+    const f = fixture(); await join(f); const permission = deferred(); f.rooms[0]!.reset = permission;
+    const on = f.session.setMuted(false); await flush(); const off = f.session.setMuted(true); await flush();
+    if (lost) { f.rooms[0]!.localParticipant.audioTrackPublications.set("mic", { track: { stop() {}, mediaStreamTrack: { readyState: "live" } }, source: "microphone", isMuted: false }); f.rooms[0]!.emitDisconnected(); }
+    permission.resolve(); await Promise.all([on, off]); await flush();
+    assert.equal(f.rooms[0]!.microphone.at(-1), false); assert.equal(f.states.at(-1)?.muted, true); assert.deepEqual(f.messages, []);
+    if (!lost) continue;
+    f.timers.shift()!.callback(); await flush(); f.rooms[1]!.ready(); await flush();
+    assert.deepEqual(f.rooms[1]!.publishedTracks, []); assert.deepEqual(f.rooms[1]!.microphone, [false]);
+  }
+});
+test("switching the microphone off does not wait for a camera that is still starting", async () => {
+  const f = fixture(); await joinWithMicrophone(f); const camera = deferred(); const starting = f.session.control(() => camera.promise, "camera"); await flush();
+  void f.session.setMuted(true); await flush();
+  assert.equal(f.rooms[0]!.microphone.at(-1), false); assert.equal(f.states.at(-1)?.muted, true);
+  camera.resolve(); await starting; assert.equal(f.states.at(-1)?.muted, true);
+});
+test("a microphone that could not be switched off is shown as still on", async () => {
+  const f = fixture(); await joinWithMicrophone(f); f.rooms[0]!.localParticipant.setMicrophoneEnabled = async () => { throw new Error("Device is busy"); };
+  await switchOff(f);
+  assert.equal(f.states.at(-1)?.muted, false); assert.equal(f.states.at(-1)?.error?.message, "Your microphone could not be switched. Everything else still works. Wait a moment, then try again.");
+});
+test("a status that switches voice off also ends media waiting for the same people to return", async () => {
+  const { f, reasons, stopped } = reasonFixture(); await joinWithScreenShare(f, stopped);
+  f.session.setTarget(null); await flush(); assert.equal(stopped.value, false);
+  f.session.suppressMedia(); await flush();
+  assert.equal(stopped.value, true); assert.deepEqual(reasons, ["left"]); assert.equal(f.timers.length, 0);
+  f.session.setTarget(target); await flush(); f.rooms[1]!.ready(); await flush(); assert.deepEqual(f.rooms[1]!.publishedTracks, []);
+});
+test("a room that ends while joining, without any reason, is tried again too", async () => {
+  const f = fixture(); f.session.setTarget(target); await flush(); f.rooms[0]!.emitDisconnected(DisconnectReason.SIGNAL_CLOSE); await flush();
+  const index = f.timers.findIndex(timer => timer.delay === VOICE_FAILURE_REASON_LIMIT_MS && f.states.at(-1)?.problem === null); assert.ok(index >= 0, "the reason of the library is awaited first"); f.timers.splice(index, 1)[0]!.callback(); await flush(); assert.equal(f.states.at(-1)?.reconnecting, true);
+});
+
+test("a shared screen that somebody else owns is never kept, stopped or announced; camera and microphone are", async () => {
+  const reasons: (string | undefined)[] = []; const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, screenElsewhere: true }, { ...listener, mediaStopped: reason => reasons.push(reason) })); await join(f);
+  const stopped: string[] = []; const add = (source: string, kind: "audio" | "video") => { const publication = { source, isMuted: false, track: { kind, mediaStreamTrack: { readyState: "live" }, stop: () => stopped.push(source) } }; f.rooms[0]!.localParticipant[`${kind}TrackPublications`].set(source, publication); f.rooms[0]!.emitLocalTrackPublished(publication); };
+  add("screen_share", "video"); add("screen_share_audio", "audio"); f.rooms[0]!.localParticipant.isScreenShareEnabled = true;
+  f.session.leave(); await flush(); assert.deepEqual([stopped, reasons, f.rooms[0]!.disconnectStopTracks], [[], [], [false]]);
+  f.session.setTarget(target); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.deepEqual(f.rooms[1]!.publishedTracks, [], "it is not published twice");
+});
+test("leaving for good still stops the camera and the microphone when the screen is owned elsewhere", async () => {
+  const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, screenElsewhere: true }, listener)); await join(f); const stopped: string[] = [];
+  for (const [source, kind] of [["camera", "video"], ["microphone", "audio"], ["screen_share", "video"]] as const) f.rooms[0]!.localParticipant[`${kind}TrackPublications`].set(source, { source, isMuted: false, track: { kind, mediaStreamTrack: { readyState: "live" }, stop: () => stopped.push(source) } });
+  f.session.leave(); await flush(); assert.deepEqual(stopped.sort(), ["camera", "microphone"]);
+});
+test("a share that ended with the browser's own Stop is not announced again when the person walks away later", async () => {
+  const reasons: (string | undefined)[] = []; const f = fixture((dependencies, listener) => new VoiceRoomSession(dependencies, { ...listener, mediaStopped: reason => reasons.push(reason) })); await join(f);
+  const publication = { track: liveVideoTrack(() => {}), source: "screen_share", isMuted: false }; f.rooms[0]!.emitLocalTrackPublished(publication);
+  (publication.track.mediaStreamTrack as { readyState: string }).readyState = "ended"; f.rooms[0]!.emitLocalTrackUnpublished(publication); f.session.setTarget({ ...target, id: "B" }); await flush();
+  assert.deepEqual(reasons, []);
+});
+test("a microphone that disappeared while voice was away does not come back as on: another one is opened, or it is off and that is said", async () => {
+  for (const filtered of [false, true]) for (const another of [true, false]) {
+    const f = fixture(); const track = await joinWithMicrophone(f), device = { readyState: "live" };
+    // The noise filter goes on without its microphone, and sends silence.
+    if (filtered) Object.assign(track, { mediaStream: { getTracks: () => [device] } });
+    f.rooms[0]!.emitDisconnected(); await flush();
+    (filtered ? device : track.mediaStreamTrack).readyState = "ended";
+    f.timers.shift()!.callback(); await flush(); const room = f.rooms[1]!, asked = room.localParticipant.setMicrophoneEnabled;
+    room.localParticipant.setMicrophoneEnabled = async (enabled: boolean) => { await asked(enabled); if (enabled && !another) throw Object.assign(new Error("none"), { name: "NotFoundError" }); };
+    room.ready(); await flush();
+    assert.deepEqual([f.states.at(-1)?.connected, f.states.at(-1)?.muted], [true, !another]); assert.deepEqual(room.publishedTracks, [], "nothing silent is sent");
+    assert.equal(room.microphone.includes(true), true); assert.equal(f.states.at(-1)?.error?.message, another ? undefined : mediaControlError(Object.assign(new Error("none"), { name: "NotFoundError" }), "microphone").message);
+  }
+});
+test("when the office gives the place away, camera and screen stop at once; the microphone is wanted again on return", async () => {
+  const { f, reasons, stopped } = reasonFixture(); await joinWithScreenShare(f, stopped); const mic = { kind: "audio", mediaStreamTrack: { readyState: "live" }, muted: false, async mute() { this.muted = true; }, stop() { this.mediaStreamTrack.readyState = "ended"; } };
+  await f.session.setMuted(false); f.rooms[0]!.localParticipant.audioTrackPublications.set("mic", { track: mic, source: "microphone", isMuted: false });
+  f.session.suspend("realtime"); await flush(); assert.equal(stopped.value, false, "a short loss keeps them");
+  f.session.suspend("realtime", false); await flush();
+  assert.equal(stopped.value, true); assert.equal(mic.mediaStreamTrack.readyState, "ended"); assert.deepEqual(reasons, ["connection-lost"]);
+  f.session.resume(target, "realtime"); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.deepEqual(f.rooms[1]!.publishedTracks, []); assert.equal(f.states.at(-1)?.muted, false); assert.ok(f.rooms[1]!.microphone.includes(true));
 });

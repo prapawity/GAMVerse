@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import type { LoadedCharacterAsset } from "../assets/characterAssets";
+import { isPersonFigure, PersonAnimator } from "../assets/figures/personAnimator";
 import { pickCharacterClips, shouldUseProceduralRig } from "./characterClips";
 import { fitCharacterModel } from "./characterModelFit";
 import { createProceduralHumanoidRig, type ProceduralHumanoidRig } from "./proceduralHumanoidMotion";
@@ -25,6 +26,8 @@ export interface AvatarAnimationState {
   danceElapsedS?: number;
   danceRestore?: { position: THREE.Vector3; rotation: THREE.Quaternion };
   proceduralRig?: ProceduralHumanoidRig;
+  /** Set for our own figures, whose bones follow the shared poses instead of clips. `phase` is their stride. */
+  person?: PersonAnimator;
 }
 
 export function shouldLoadAvatarModel(showMap2d: boolean, loaded: boolean, pending: boolean, failed: boolean): boolean {
@@ -54,6 +57,20 @@ export function jumpHasExpired(startedAtMs: number, nowMs: number, durationMs: n
   return nowMs - startedAtMs >= durationMs;
 }
 
+/** Where something carried hangs on a body that has no hand to hold it, in metres. */
+const BESIDE_BODY_M = new THREE.Vector3(0.3, 0.68, -0.08);
+/** Puts what somebody carries into their hand. Until their figure is there, and for figures without a hand, it hangs beside the body. */
+export function giveToHold(avatar: THREE.Object3D, carried: THREE.Object3D): void {
+  const hand = avatar.getObjectByName("held");
+  if (hand) carried.position.setScalar(0); else carried.position.copy(BESIDE_BODY_M);
+  (hand ?? avatar).add(carried);
+}
+/** Shows the loaded figure of somebody, who may have carried something before it was there. */
+export function showFigure(avatar: THREE.Object3D, figure: THREE.Object3D, carried?: THREE.Object3D): void {
+  avatar.add(figure);
+  if (carried) giveToHold(avatar, carried);
+}
+
 /** Build a private avatar instance after the 3D view needs it. */
 export function createAvatarModelVisual(asset: LoadedCharacterAsset, characterId: string): {
   model: THREE.Group;
@@ -71,6 +88,9 @@ export function createAvatarModelVisual(asset: LoadedCharacterAsset, characterId
       child.userData.sharedKenneyAvatarResources = true;
     });
 
+    if (isPersonFigure(model)) {
+      return { model, animation: { model, proceduralMotion: false, rotationOffset: 0, phase: 0, person: new PersonAnimator(model, asset.animations[0]) } };
+    }
     const clips = pickCharacterClips(asset.animations, characterId.startsWith("custom-"));
     const proceduralRig = shouldUseProceduralRig(characterId, clips)
       ? createProceduralHumanoidRig(model, characterId.startsWith("custom-")) ?? undefined

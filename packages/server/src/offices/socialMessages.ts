@@ -4,7 +4,7 @@ import {
   type PlayerState,
 } from "@gammyverse/shared";
 import type { SpotlightRequest } from "@gammyverse/shared";
-import { OfficeChat, type ChatPerson } from "./chat.js";
+import { OfficeChat, refusedChat, type ChatPerson } from "./chat.js";
 import { persistChatMessage } from "./chatRepository.js";
 import { getOfficeRole } from "./repository.js";
 import { Spotlight } from "./spotlight.js";
@@ -95,8 +95,8 @@ function registerChat(room: SocialRoom, state: SocialState, chat: OfficeChat) {
     if (username)
       void chat
         .send(client.sessionId, username, payload)
-        .catch(() =>
-          client.send("chat-error", { error: CHAT_SEND_FAILED_LABEL }),
+        .catch((error: unknown) =>
+          client.send("chat-error", { error: CHAT_SEND_FAILED_LABEL, ...refusedChat(payload, error) }),
         );
   });
 }
@@ -196,7 +196,7 @@ export function unregisterSocialMessages(room: SocialRoom, officeId: string, rot
 export function socialPeople(
   players: Iterable<[string, PlayerState]>,
   zones: Map<string, { id: string }>,
-  groups: Map<string, string>,
+  groups: { get(sessionId: string): string | undefined },
   admittedZoneSessions?: ReadonlySet<string>,
 ) {
   const people: ChatPerson[] = [];

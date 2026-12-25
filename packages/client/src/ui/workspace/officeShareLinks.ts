@@ -1,3 +1,4 @@
+import { sayNow } from "../words/sayNow";
 import { isOfficeShareAcceptance } from "@gammyverse/shared";
 
 export const SHARE_OFFICE_LABEL = "Share office";
@@ -10,12 +11,6 @@ export type OfficeShareSnapshot = Readonly<{
 export type OfficeShareRequest = (url: string, init: RequestInit) => Promise<Response>;
 type ApiResult = { value: unknown; error: null } | { value: null; error: string };
 const CLOSED_SNAPSHOT: OfficeShareSnapshot = { office: null, links: [], url: null, oneTimeUrl: null, freshId: null, busy: null, error: null, copyMessage: null };
-const LOAD_ERROR_LABEL = "Could not load share links. Please try again.";
-const CREATE_ERROR_LABEL = "Could not create a share link. Please try again.";
-const CREATE_ONE_TIME_ERROR_LABEL = "Could not create a one-time invite. Please try again.";
-const REVOKE_ERROR_LABEL = "Could not revoke the share link. Please try again.";
-const COPY_MANUALLY_LABEL = "Clipboard unavailable. Select the link and copy it manually.";
-const COPIED_LABEL = "Link copied.";
 
 export function canManageOfficeShareLinks(role: string): boolean {
   return role === "owner" || role === "admin" || role === "maintainer";
@@ -41,7 +36,8 @@ export class OfficeShareLinks {
   private state = CLOSED_SNAPSHOT;
   private generation = 0;
   private readonly listeners = new Set<() => void>();
-  constructor(private readonly endpoint: string, private readonly origin: string, private readonly request: OfficeShareRequest = fetch) {}
+  constructor(private readonly endpoint: string, private readonly origin: string, /** Not `fetch` itself: called as this.request(...) the browser refuses it ("Illegal invocation"). */
+    private readonly request: OfficeShareRequest = (url, init) => fetch(url, init)) {}
   get snapshot(): OfficeShareSnapshot { return this.state; }
   readonly read = (): OfficeShareSnapshot => this.state;
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -65,11 +61,11 @@ export class OfficeShareLinks {
     const generation = this.begin("loading");
     const office = this.state.office;
     if (generation === null || !office) return;
-    const result = await requestApi(this.request, this.baseUrl(office), "GET", LOAD_ERROR_LABEL);
+    const result = await requestApi(this.request, this.baseUrl(office), "GET", sayNow("share.notLoaded"));
     if (generation !== this.generation) return;
     const links = record(result.value) ? result.value.links : undefined;
     if (result.error || !Array.isArray(links) || !links.every(isShareLink)) {
-      this.update({ ...this.state, busy: null, error: result.error ?? LOAD_ERROR_LABEL }); return;
+      this.update({ ...this.state, busy: null, error: result.error ?? sayNow("share.notLoaded") }); return;
     }
     const freshActive = this.state.freshId === null || links.some(link => link.id === this.state.freshId);
     this.update({ ...this.state, links, busy: null, url: freshActive ? this.state.url : null, freshId: freshActive ? this.state.freshId : null });
@@ -78,11 +74,11 @@ export class OfficeShareLinks {
     const generation = this.begin("creating");
     const office = this.state.office;
     if (generation === null || !office) return;
-    const result = await requestApi(this.request, this.baseUrl(office), "POST", CREATE_ERROR_LABEL);
+    const result = await requestApi(this.request, this.baseUrl(office), "POST", sayNow("share.notMade"));
     if (generation !== this.generation) return;
     const link = record(result.value) ? result.value.link : undefined;
     if (result.error || !isShareLink(link) || !isOfficeShareAcceptance(link)) {
-      this.update({ ...this.state, busy: null, error: result.error ?? CREATE_ERROR_LABEL }); return;
+      this.update({ ...this.state, busy: null, error: result.error ?? sayNow("share.notMade") }); return;
     }
     const url = new URL(`/share/${link.token}`, this.origin).href;
     const metadata: OfficeShareLink = { id: link.id, createdAt: link.createdAt, expiresAt: link.expiresAt };
@@ -95,14 +91,14 @@ export class OfficeShareLinks {
     const result = await Promise.resolve().then(() => this.request(`${this.endpoint}/offices/${encodeURIComponent(office.id)}/invites`, {
       method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "user" }),
     })).then(async response => {
-      if (!response.ok) return { value: null, error: CREATE_ONE_TIME_ERROR_LABEL };
-      return response.json().then(value => ({ value, error: null }), () => ({ value: null, error: CREATE_ONE_TIME_ERROR_LABEL }));
-    }, () => ({ value: null, error: CREATE_ONE_TIME_ERROR_LABEL }));
+      if (!response.ok) return { value: null, error: sayNow("share.oneNotMade") };
+      return response.json().then(value => ({ value, error: null }), () => ({ value: null, error: sayNow("share.oneNotMade") }));
+    }, () => ({ value: null, error: sayNow("share.oneNotMade") }));
     if (generation !== this.generation) return;
     const invite = record(result.value) && record(result.value.invite) ? result.value.invite : null;
     const token = invite?.token;
     if (result.error || typeof token !== "string" || token.length < 30 || token.length > 100 || !/^[A-Za-z0-9_-]+$/.test(token)) {
-      this.update({ ...this.state, busy: null, error: result.error ?? CREATE_ONE_TIME_ERROR_LABEL }); return;
+      this.update({ ...this.state, busy: null, error: result.error ?? sayNow("share.oneNotMade") }); return;
     }
     this.update({ ...this.state, oneTimeUrl: new URL(`/join/${token}`, this.origin).href, busy: null, error: null, copyMessage: null });
   }
@@ -111,25 +107,25 @@ export class OfficeShareLinks {
     const generation = this.begin("revoking");
     const office = this.state.office;
     if (generation === null || !office) return;
-    const result = await requestApi(this.request, `${this.baseUrl(office)}/${encodeURIComponent(linkId)}`, "DELETE", REVOKE_ERROR_LABEL);
+    const result = await requestApi(this.request, `${this.baseUrl(office)}/${encodeURIComponent(linkId)}`, "DELETE", sayNow("share.notClosed"));
     if (generation !== this.generation) return;
     if (result.error) { this.update({ ...this.state, busy: null, error: result.error }); return; }
     const fresh = this.state.freshId === linkId;
-    this.update({ ...this.state, links: this.state.links.filter(link => link.id !== linkId), busy: null,
+    this.update({ ...this.state, links: this.state.links.filter(link => link.id !== linkId), busy: null, copyMessage: sayNow("share.closed"),
       url: fresh ? null : this.state.url, freshId: fresh ? null : this.state.freshId });
   }
   async copy(write: (url: string) => Promise<void>): Promise<void> {
     const { url } = this.state;
     if (!url) return;
     const generation = this.generation;
-    const copyMessage = await Promise.resolve().then(() => write(url)).then(() => COPIED_LABEL, () => COPY_MANUALLY_LABEL);
+    const copyMessage = await Promise.resolve().then(() => write(url)).then(() => sayNow("share.copied"), () => sayNow("share.copySelf"));
     if (generation === this.generation && url === this.state.url) this.update({ ...this.state, copyMessage });
   }
   async copyOneTime(write: (url: string) => Promise<void>): Promise<void> {
     const { oneTimeUrl } = this.state;
     if (!oneTimeUrl) return;
     const generation = this.generation;
-    const copyMessage = await Promise.resolve().then(() => write(oneTimeUrl)).then(() => COPIED_LABEL, () => COPY_MANUALLY_LABEL);
+    const copyMessage = await Promise.resolve().then(() => write(oneTimeUrl)).then(() => sayNow("share.copied"), () => sayNow("share.copySelf"));
     if (generation === this.generation && oneTimeUrl === this.state.oneTimeUrl) this.update({ ...this.state, copyMessage });
   }
 }

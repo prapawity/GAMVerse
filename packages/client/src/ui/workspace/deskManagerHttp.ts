@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import type { DeskFetch } from "./officeDesks";
 
 const HTTP_FORBIDDEN_STATUS = 403;
@@ -13,7 +14,7 @@ export async function deskManagerPayload(fetcher: DeskFetch, endpoint: string, o
   try { payload = await response.json(); }
   catch (cause) { if (cause instanceof SyntaxError) throw new DeskManagerError(INVALID_RESPONSE_LABEL, "invalid"); throw cause; }
   if (response.ok) return payload;
-  const message = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? payload.error : UNAVAILABLE_LABEL;
+  const message = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? serverText(payload.error) : UNAVAILABLE_LABEL;
   const code = response.status === HTTP_FORBIDDEN_STATUS ? "forbidden" : response.status === HTTP_CONFLICT_STATUS ? "conflict" : "unavailable";
   throw new DeskManagerError(message, code);
 }

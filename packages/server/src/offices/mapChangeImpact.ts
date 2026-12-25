@@ -1,10 +1,5 @@
-import type { Position, RoomLayout, RoomLayoutProp, WorldConfig } from "@gammyverse/shared";
-import { isAccessibleSpawn } from "./privateMovement.js";
+import { isRoomWallProp, terrainBlockers, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { propDefinitionByAsset } from "./roomSeatIndex.js";
-
-const NEAREST_WALKABLE_STEP_M = 0.5;
-const NEAREST_WALKABLE_MAX_RADIUS_M = 12;
-const NEAREST_WALKABLE_ANGLES = 16;
 
 const byId = <T extends { id: string }>(items: T[]) => [...items].sort((first, second) => first.id.localeCompare(second.id));
 
@@ -18,6 +13,15 @@ function structuralSignature(layout: RoomLayout) {
     roadways: byId(layout.roadways ?? []).map(({ id, x, z, width, depth, kind }) => [id, x, z, width, depth, kind]),
     spawnPoint: layout.spawnPoint ?? null,
   });
+}
+
+/** What the ground is made of, as far as it decides where people walk. */
+function terrainSignature(layout: RoomLayout) {
+  return JSON.stringify([Boolean(layout.ground), layout.floors?.map(({ x, z, width, depth, look, shape, rise, steps, from }) => [x, z, width, depth, look, shape, rise, steps, from])]);
+}
+/** Water and hills are worked out only when a floor changed, because this runs beside the movement of every office. */
+function terrainChanged(previous: RoomLayout, next: RoomLayout) {
+  return terrainSignature(previous) !== terrainSignature(next) && JSON.stringify(terrainBlockers(previous)) !== JSON.stringify(terrainBlockers(next));
 }
 
 /**
@@ -44,6 +48,7 @@ function propSignature({ id, asset, x, z, rotation, width, depth, collision, ele
 export function worldGeometrySignature(layout: RoomLayout) {
   return JSON.stringify({
     structure: structuralSignature(layout),
+    terrain: terrainBlockers(layout),
     props: byId(layout.props).map(propSignature),
   });
 }
@@ -60,7 +65,7 @@ export type MapChangeImpact = {
 
 function isNavigationProp(prop: RoomLayoutProp) {
   const definition = propDefinitionByAsset.get(prop.asset);
-  return prop.collision === true || definition?.interaction === "sit" || definition?.vehicleId !== undefined;
+  return prop.collision === true || isRoomWallProp(prop) || definition?.interaction === "sit" || definition?.vehicleId !== undefined;
 }
 
 function isSeatProp(prop: RoomLayoutProp) {
@@ -73,7 +78,7 @@ function isSeatProp(prop: RoomLayoutProp) {
  * cancel everyone's walks.
  */
 export function classifyMapChange(previous: RoomLayout, next: RoomLayout): MapChangeImpact {
-  const structuralChanged = structuralSignature(previous) !== structuralSignature(next);
+  const structuralChanged = structuralSignature(previous) !== structuralSignature(next) || terrainChanged(previous, next);
   const navigationStructureChanged = structuralChanged || navigationSignature(previous) !== navigationSignature(next);
   const before = new Map(previous.props.map((prop) => [prop.id, prop]));
   const after = new Map(next.props.map((prop) => [prop.id, prop]));
@@ -97,20 +102,4 @@ export function classifyMapChange(previous: RoomLayout, next: RoomLayout): MapCh
     seatsChanged,
     changedPropIds,
   };
-}
-
-/**
- * Closest free walkable point around `from`, searched in expanding rings.
- * Used when a new prop lands on a player so they step aside instead of being
- * thrown to a spawn point or disconnected.
- */
-export function findNearestWalkable(from: Position, occupied: readonly Position[], world: WorldConfig): Position | null {
-  for (let radius = NEAREST_WALKABLE_STEP_M; radius <= NEAREST_WALKABLE_MAX_RADIUS_M; radius += NEAREST_WALKABLE_STEP_M) {
-    for (let index = 0; index < NEAREST_WALKABLE_ANGLES; index += 1) {
-      const angle = (index / NEAREST_WALKABLE_ANGLES) * Math.PI * 2;
-      const candidate = { x: from.x + Math.cos(angle) * radius, z: from.z + Math.sin(angle) * radius };
-      if (isAccessibleSpawn(candidate, occupied, world)) return candidate;
-    }
-  }
-  return null;
 }

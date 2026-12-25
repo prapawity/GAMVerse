@@ -1,3 +1,5 @@
+import { serverText } from "../words/serverText";
+import { socialKey } from "./socialKeys";
 import { spotlightAfterRoomChange } from "./socialState";
 import {
   useCallback,
@@ -15,7 +17,7 @@ import {
   type PropInteraction,
 } from "@gammyverse/shared";
 import type { SpotlightRequest } from "@gammyverse/shared";
-import type { ChatMessage, ChatTransport } from "./ChatPanel";
+import type { ChatMessage, ChatTransport } from "./chatTypes";
 import type { Map2dDecoration } from "../../world/map2d/map2dDynamicLayer";
 import { playSocialNotificationSound } from "../../audio/notificationSounds";
 
@@ -37,14 +39,6 @@ interface SocialInputs {
 const SOCIAL_WORLD_SELECTOR = ".world-canvas";
 const SOCIAL_WORLD_FOCUS_SELECTOR = ".world-canvas canvas";
 const SOCIAL_INTERACTION_CHECK_INTERVAL_MS = 200;
-const REACTION_QUICK_KEYS = [
-  "Digit1",
-  "Digit2",
-  "Digit3",
-  "Digit4",
-  "Digit5",
-  "Digit6",
-];
 export function useOfficeSocial({
   officeId,
   room,
@@ -106,7 +100,7 @@ export function useOfficeSocial({
       setSpotlightCommandError(null);
     });
     const removeSpotlightError = room.onMessage("spotlight-error", (payload: unknown) => {
-      const error = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? payload.error : "Spotlight request failed.";
+      const error = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? serverText(payload.error) : "Spotlight request failed.";
       setSpotlightCommandError(error);
     });
     room.send("spotlight-sync", {});
@@ -145,17 +139,16 @@ export function useOfficeSocial({
       if (
         paused ||
         interaction ||
-        event.repeat ||
         !(event.target instanceof HTMLElement) ||
         !event.target.closest(SOCIAL_WORLD_SELECTOR)
       )
         return;
-      const index = REACTION_QUICK_KEYS.indexOf(event.code);
-      if (index >= 0) {
-        room?.send("reaction", { emoji: REACTION_EMOJIS[index] });
+      const key = socialKey(event);
+      if (key && key !== "use") {
+        room?.send("reaction", { emoji: REACTION_EMOJIS[key.reaction] });
         return;
       }
-      if (event.code !== "KeyX" || !layout || !localSessionId) return;
+      if (!key || !layout || !localSessionId) return;
       const player = playersRef.current.get(localSessionId);
       const nearest = player
         ? nearestInteractiveProp(layout.props, player)

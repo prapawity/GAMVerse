@@ -1,15 +1,7 @@
-export function SocialControls({
-  nearestTitle,
-}: {
-  nearestTitle: string | null;
-}) {
-  if (!nearestTitle) return null;
-  return (
-    <div
-      className="gather-social-controls"
-      aria-label="Interaction"
-    >
-      <span role="status">X to open: {nearestTitle}</span>
-    </div>
-  );
+import { useWords } from "../words/useWords";
+
+/** The thing with a note or a link beside me, and the key that opens it. */
+export function SocialControls({ nearestTitle }: { nearestTitle: string | null }) {
+  const say = useWords();
+  return nearestTitle ? <p className="gather-social-controls k-card" role="status">{say("thing.open", { name: nearestTitle })}</p> : null;
 }

@@ -3,7 +3,7 @@ import test from "node:test";
 import { CAMERA } from "@gammyverse/shared";
 import { MathUtils, Vector3 } from "three";
 import { cameraReducer, createCameraState } from "./cameraState";
-import { rotateFirstPersonAim, panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, findClosestScreenTarget, cameraWheelEvent, cameraZoomButtonEvent, panEditorCamera, isConflictingCameraPointerDown, canFinishCameraPointerGesture , zoomAnchorTarget, CAMERA_PINCH_SENSITIVITY_PER_PIXEL } from "./cameraInput";
+import { rotateFirstPersonAim, panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, findClosestScreenTarget, pressedPerson, cameraWheelEvent, cameraZoomButtonEvent, panEditorCamera, isConflictingCameraPointerDown, canFinishCameraPointerGesture , zoomAnchorTarget, CAMERA_PINCH_SENSITIVITY_PER_PIXEL } from "./cameraInput";
 import { CAMPUS_MAX_ZOOM_RATIO, FPP_POINTER_SENSITIVITY_RAD_PER_PIXEL } from "./constants";
 
 const EXPECTED_LIMIT_DEG = 75;
@@ -152,4 +152,12 @@ test("zoomAnchorTarget keeps the cursor point fixed and pinch zoom tracks the fi
   assert.deepEqual(zoomAnchorTarget({ x: 10, z: 10 }, { x: 20, z: 0 }, 0.5), { x: 15, z: 5 });
   assert.deepEqual(zoomAnchorTarget({ x: 3, z: 4 }, { x: 3, z: 4 }, 2), { x: 3, z: 4 });
   assert.equal(CAMERA_PINCH_SENSITIVITY_PER_PIXEL, 0.01);
+});
+
+test("a press on a name opens that person, also when another body is nearer; the own name does not", () => {
+  const bodies = [{ id: "bo", x: 2, y: 2 }];
+  assert.equal(pressedPerson("ada", "me", bodies, 0, 0, 30), "ada");
+  assert.equal(pressedPerson("me", "me", bodies, 0, 0, 30), "bo");
+  assert.equal(pressedPerson(null, "me", bodies, 0, 0, 30), "bo");
+  assert.equal(pressedPerson(null, "me", [], 0, 0, 30), null);
 });

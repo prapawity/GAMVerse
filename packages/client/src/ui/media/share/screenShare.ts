@@ -196,12 +196,13 @@ export class ScreenShare {
     }, SHARE_ALIVE_NOTE_MS);
   }
   private leaveLive(): void {
+    // Also when the room is lost while the picture is still being published.
+    this.dependencies.unpublished?.();
     if (!this.live) return;
     this.live = null;
     this.pausedAtMs = this.aliveAtMs + SHARE_ALIVE_NOTE_MS * 2 < this.nowMs() ? this.aliveAtMs : this.nowMs();
     this.cancelNote?.();
     this.cancelNote = null;
-    this.dependencies.unpublished?.();
   }
   private end(view: ShareView): void {
     const { capture, room } = this;

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LocalTrack, LocalVideoTrack } from "livekit-client";
-import { captureScreen, SCREEN_PUBLISH_OPTIONS } from "../localMediaControls";
+import { captureScreen } from "../localMediaControls";
 import type { VoiceAudience } from "../voiceAudience";
+import { SCREEN_START_OPTIONS, ShareRate } from "./shareRate";
 import { ScreenShare, type ShareFacts } from "./screenShare";
 import { isCapturing, NO_SHARE, type ShareAction, type ShareView } from "./shareView";
 
@@ -11,8 +12,10 @@ export interface MyScreen { readonly share: ScreenShare; readonly view: ShareVie
 export function useScreenShare({ snapshot, mode, voiceOff, me }: ShareFacts, place: string | null, audience: VoiceAudience, failed: (message: string) => void): MyScreen {
   const [shown, setShown] = useState<{ view: ShareView; picture: LocalTrack | null }>({ view: NO_SHARE, picture: null });
   const share = useMemo(() => {
+    const rate = new ShareRate();
     const share: ScreenShare = new ScreenShare({
-      capture: captureScreen, publish: (room, track) => room.localParticipant.publishTrack(track, SCREEN_PUBLISH_OPTIONS),
+      capture: captureScreen, publish: (room, track) => room.localParticipant.publishTrack(track, SCREEN_START_OPTIONS),
+      published: track => rate.published(track), unpublished: () => rate.stop(),
       show: (view, picture) => setShown({ view, picture }), audienceChanged: () => audience.refresh(), failed: error => failed(error.message),
     });
     audience.maySeeScreen = (kind, username) => share.maySee(kind, username);

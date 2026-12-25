@@ -6,8 +6,9 @@ export function voiceServerText(status: string | null | undefined, silentSinceMs
   if (typeof silentSinceMs !== "number") return "Does not answer. Nobody can talk.";
   return `Does not answer since ${new Date(silentSinceMs).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. Nobody can talk.`;
 }
-export function voiceProblemText(counts: VoiceProblemCounts | null | undefined): string {
-  if (!counts) return "Not known";
-  if (!counts.blocked) return counts.people.toLocaleString();
-  return `${counts.people.toLocaleString()} (${counts.blocked.toLocaleString()} blocked by their network)`;
+/** The number of the last 24 hours, and what stands above it. */
+export function voiceProblemText(counts: VoiceProblemCounts | null | undefined): { label: string; value: string } {
+  const label = "Could not connect to voice · 24h";
+  if (!counts) return { label, value: "Not known" };
+  return { label: counts.blocked ? `${label}, ${counts.blocked.toLocaleString()} blocked by their network` : label, value: counts.people.toLocaleString() };
 }

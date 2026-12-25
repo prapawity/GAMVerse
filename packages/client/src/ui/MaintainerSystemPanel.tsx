@@ -109,7 +109,7 @@ export function MaintainerSystemPanel({ endpoint, view = "overview", onOfficeCre
     { key: "realtime", title: "Realtime", status: services?.realtime?.status, rooms: services?.realtime?.activeRooms, participants: services?.realtime?.activeParticipants },
     { key: "voice", title: "Voice server", status: services?.voice?.status },
   ];
-  const voiceProblem = voiceServerText(services?.voice?.status, services?.voice?.silentSinceMs);
+  const failures = voiceProblemText(overview?.voiceProblems), voiceProblem = voiceServerText(services?.voice?.status, services?.voice?.silentSinceMs);
   const countCards = [
     { label: "Accounts", value: counts?.accounts },
     { label: "Paused accounts", value: counts?.suspendedAccounts },
@@ -138,7 +138,7 @@ export function MaintainerSystemPanel({ endpoint, view = "overview", onOfficeCre
         </div>
         <div className="maintainer-system-counts" aria-label="Platform counts">
           {countCards.map((item) => <article className="maintainer-system-count" key={item.label}><span>{item.label}</span><strong>{availableCount(item.value)}</strong></article>)}
-          <article className="maintainer-system-count"><span>Could not connect to voice · 24h</span><strong>{voiceProblemText(overview?.voiceProblems)}</strong></article>
+          <article className="maintainer-system-count"><span>{failures.label}</span><strong>{failures.value}</strong></article>
           <article className="maintainer-system-count"><span>Server errors · {availableCount(overview?.recentErrors?.windowMinutes)} min</span><strong>{overview?.recentErrors?.complete === false ? `Partial · ${availableCount(overview?.recentErrors?.count)}` : availableCount(overview?.recentErrors?.count)}</strong></article>
         </div>
       </>}

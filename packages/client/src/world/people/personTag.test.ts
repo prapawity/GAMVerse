@@ -1,14 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { USER_STATUSES } from "@gammyverse/shared";
+import { contrastRgb, hexRgb, USER_STATUSES } from "@gammyverse/shared";
 import { NAME_TAG, personBadge } from "./personTag";
 
-const channel = (value: number) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-function luminance(colour: string): number {
-  const [r, g, b] = [1, 3, 5].map((at) => channel(Number.parseInt(colour.slice(at, at + 2), 16) / 255));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-const contrast = (a: string, b: string) => { const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y); return (high + 0.05) / (low + 0.05); };
+const contrast = (a: string, b: string) => contrastRgb(hexRgb(a), hexRgb(b));
 
 test("names are large and easy to read for older people", () => {
   assert.ok(NAME_TAG.fontPx >= 16);

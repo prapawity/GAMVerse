@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hexRgb } from "../voxelArt/artColour.js";
+import { contrastRgb, hexRgb } from "../voxelArt/artColour.js";
+import { ArtGrid } from "../voxelArt/artGrid.js";
+import { bakeSprite } from "../voxelArt/spriteBake.js";
 import { readRoomLayout, ROOM_WALL_FINISHES, type RoomLayout } from "../index.js";
 import { FLOOR_LOOKS, type FloorLookId } from "./floorLooks.js";
 import { GROUND_TILE_PX, paintGroundOverview, paintGroundTile } from "./groundPainter.js";
@@ -162,4 +164,10 @@ test("a round pond leaves its corners dry", () => {
   assert.ok(wet(5, 5.1) && wet(9.4, 5.1) && wet(5, 0.8));
   assert.ok(!wet(0.6, 0.6) && !wet(9.4, 9.4));
   assert.deepEqual(floorBlockers([{ id: "lawn", x: 0, z: 0, width: 4, depth: 4, look: "grass" }]), []);
+});
+
+test("the dark outline of people and things stands out from every floor", () => {
+  const TROUSERS = 0x3c4270, { pixels, width, height } = bakeSprite(new ArtGrid(8, 8, 8).box(0, 0, 0, 8, 8, 8, TROUSERS)), row = Math.floor(height / 2) * width;
+  const outline = pixels.subarray(row, row + width).find(Boolean)! & 0xffffff;
+  for (const [id, { colour }] of Object.entries(FLOOR_LOOKS)) assert.ok(contrastRgb(outline, hexRgb(colour)) >= 3, `${id}: ${contrastRgb(outline, hexRgb(colour)).toFixed(2)}`);
 });

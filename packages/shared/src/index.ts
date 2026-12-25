@@ -5,7 +5,7 @@ export * from "./officeShareLinks.js";
 export * from "./officeConnection.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
-export { isValidAutoMoveInput, isValidTargetPlayerInput } from "./routeInputs.js";
+export * from "./journeys.js";
 export * from "./privateConversations.js";
 export * from "./mediaModeration.js";
 export * from "./meetingRecording.js";
@@ -20,6 +20,7 @@ import { zoneAtWithExitMargin } from "./zoneMembership.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
 export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
 export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
+export * from "./walkGrid.js";
 import { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 import { floorBlockers } from "./surfaces/floorBlockers.js";
 import { levelBlockers } from "./surfaces/levelBlockers.js";
@@ -463,7 +464,7 @@ export interface Position {
   z: number;
 }
 
-interface Blocker {
+export interface Blocker {
   x: number;
   z: number;
   width: number;
@@ -525,8 +526,9 @@ function hasNearbyBlocker(position: Position, world: WorldConfig): boolean {
   return world.accessOverlay ? overlapsAnyBlocker(position, world.accessOverlay, world) : false;
 }
 
-function overlapsBlocker(x: number, z: number, wall: Blocker, radius: number): boolean {
-  radius = wall.playerClearanceRadius ?? radius;
+/** Whether somebody of this radius at x, z touches the blocker. The margin asks for that much more room than is needed. */
+export function overlapsBlocker(x: number, z: number, wall: Blocker, radius: number, marginM = 0): boolean {
+  radius = (wall.playerClearanceRadius ?? radius) + marginM;
   const halfWidth = wall.width / 2;
   const halfDepth = wall.depth / 2;
   const closestX = Math.max(wall.x - halfWidth, Math.min(x, wall.x + halfWidth));

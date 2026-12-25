@@ -1,0 +1,47 @@
+import { useId, type ReactNode, type Ref } from "react";
+import { barLook, type BarState } from "./barLook";
+import { Badge } from "./Badge";
+import { Icon } from "./Icon";
+import type { IconName } from "./icons";
+import { Slot } from "./Slot";
+import { useBarFit } from "./useBarFit";
+
+/** The dark frame at the bottom. Mic, camera and share keep their places in it and nothing covers them. */
+export function Bar({ name, children }: { name: string; children: ReactNode }) {
+  return <footer ref={useBarFit()} className="k-bar" role="group" aria-label={name}>{children}</footer>;
+}
+
+interface BarButtonProps {
+  icon: IconName;
+  word: string;
+  /** All words that can stand here, so that the neighbours never move. */
+  words?: readonly string[];
+  /** Only for mic, camera and share. */
+  state?: BarState;
+  /** main: the next step. danger: leave. */
+  kind?: "quiet" | "main" | "danger";
+  /** Picture and word side by side: the one main button at the right end. */
+  side?: boolean;
+  /** What is wrong, for screen readers; the eye reads it in the sentence of the bar. */
+  why?: string;
+  count?: number;
+  countName?: string;
+  buttonRef?: Ref<HTMLButtonElement>;
+  onPress(): void;
+}
+
+export function BarButton({ icon, word, words, state, kind = "quiet", side, why, count, countName, buttonRef, onPress }: BarButtonProps) {
+  const whyId = useId(), looks = state ? barLook(state) : null;
+  return <button ref={buttonRef} type="button" className={`k-bar-btn is-${looks?.look === "quiet" || !looks ? kind : looks.look}${side ? " is-side" : ""}`} data-state={state} aria-describedby={why ? whyId : undefined} onClick={onPress}>
+    <span className="k-bar-picture"><Icon name={icon} size="m" off={looks?.crossed} />{looks?.mark && <span className="k-mark"><Icon name={looks.mark} off={looks.mark === "line"} /></span>}</span>
+    <Slot word={word} words={words} />
+    {why && <span id={whyId} className="k-heard-only">{why}</span>}
+    <Badge count={count ?? 0} name={countName ?? ""} />
+  </button>;
+}
+
+/** One of the two plain sentences beside mic, camera and share: who hears me, who sees me. The words come from the real line. */
+export function BarLine({ icon, words, look }: { icon: "ear" | "eye"; words: string; look: "yes" | "no" | "problem" }) {
+  return <span className={`k-bar-line is-${look}`}><Icon name={icon} off={look !== "yes"} />{words}</span>;
+}
+export const BarLines = ({ children }: { children: ReactNode }) => <div className="k-bar-lines" role="status">{children}</div>;

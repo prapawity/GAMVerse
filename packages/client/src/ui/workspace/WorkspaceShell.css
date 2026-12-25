@@ -231,16 +231,6 @@
 .office-switcher-list button[aria-current] { background: var(--workspace-selected); border-color: var(--workspace-accent); }
 .workspace-dialog:focus-visible,
 .office-main-menu-trigger:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }
-.office-theme-settings h3 { margin: 5px 0 6px; color: var(--workspace-ink); font-size: 18px; }
-.office-theme-choices { display: grid; gap: 8px; margin-top: 14px; }
-.office-theme-choice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 10px 12px; border: 1px solid var(--workspace-edge); border-radius: 10px; background: var(--workspace-surface); color: var(--workspace-ink); text-align: left; cursor: pointer; }
-.office-theme-choice:hover, .office-theme-choice.is-selected { border-color: var(--workspace-accent); background: var(--workspace-selected); }
-.office-theme-swatches { display: flex; flex: 0 0 62px; height: 34px; overflow: hidden; border: 1px solid var(--workspace-edge); border-radius: 8px; }
-.office-theme-swatches i { flex: 1; }
-.office-theme-choice-copy { display: grid; flex: 1; gap: 3px; }
-.office-theme-choice-copy strong { color: var(--workspace-ink); font-size: 12px; }
-.office-theme-choice-copy small { color: var(--workspace-muted); font-size: 10px; }
-.office-theme-selected-mark { color: var(--workspace-accent); font-size: 16px; }
 @media (max-width: 720px) {
   .workspace-dialog.meeting-notes-dialog { padding: 18px; }
   .workspace-dialog.meeting-reservations-dialog { padding: 18px; }

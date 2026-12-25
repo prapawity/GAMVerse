@@ -1,3 +1,5 @@
+import { ScreenSettingsInOldWindow } from "../settings/ScreenSettings";
+
 const PREFERENCES_LABEL = "PREFERENCES";
 const GENERAL_LABEL = "General";
 const GENERAL_INTRO_LABEL = "Adjust client-side preferences.";
@@ -18,6 +20,7 @@ interface OfficeGeneralSettingsProps {
 
 export function OfficeGeneralSettings(props: Readonly<OfficeGeneralSettingsProps>) {
   return <section aria-labelledby="general-settings-title">
+    <ScreenSettingsInOldWindow />
     <span className="eyebrow">{PREFERENCES_LABEL}</span>
     <h3 id="general-settings-title">{GENERAL_LABEL}</h3>
     <p className="settings-intro">{GENERAL_INTRO_LABEL}</p>

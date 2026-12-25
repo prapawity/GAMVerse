@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { BrandMark } from "../BrandMark";
+import { EntrySettings } from "../settings/ScreenSettings";
 import { fetchAuthConfig, type AuthConfig, AUTH_CONFIG_DISABLED } from "./authConfig";
 import { readGoogleErrorFromSearch } from "./googleAuthErrors";
 import { GoogleSignInButton } from "./GoogleSignInButton";
@@ -53,6 +54,7 @@ export function AuthCard({ endpoint, mode, onModeChange, maintainerPortal, invit
   return (
     <form className="auth-card" onSubmit={(event) => void submit(event)}>
       <BrandMark />
+      <EntrySettings />
       <span className="eyebrow">{maintainerPortal ? "PLATFORM OPERATIONS" : register ? "JOIN GAMVERSE" : "YOUR WORKSPACE"}</span>
       <h1>{maintainerPortal ? "Maintainer sign in" : register ? "Create your account" : "Welcome back"}</h1>
       <p>{invited ? config.registration ? "You’ve been invited to an office. Create an account or sign in to join." : "You’ve been invited to an office. Sign in to join. New accounts are turned off at the moment." : maintainerPortal ? "Sign in to manage GAMVerse and its offices." : register ? "Create your account and meet your team in a shared virtual office." : "Sign in to pick up where your team left off."}</p>

@@ -7,7 +7,7 @@ import test from "node:test";
  * changed by many: when a merge drops one of the calls, no other test notices it.
  */
 const ASKED_FOR: Record<string, string[]> = {
-  "../OfficeApp.tsx": ["wayBack(", "noticeAtSignIn(shown, answer.paused)", "noticeAfterLoss(end, problem.wasInside, message)", "cover={initialLobbyLoading && <EntryWait", "cover={entering && <OfficeEntryWait", "<InvitationGate", "onStay=", "savedLookText("],
+  "../OfficeApp.tsx": ["wayBack(", "if (back.notice) setEntryNotice(back.notice);\n    leaveAddress();", "noticeAtSignIn(shown, answer.paused)", "noticeAfterLoss(end, problem.wasInside, message)", "cover={initialLobbyLoading && <EntryWait", "cover={entering && <OfficeEntryWait", "<InvitationGate", "onStay=", "savedLookText("],
   "../PlatformSwitches.tsx": ["pressSwitch(enabled)", "<Question"],
   "./InvitationGate.tsx": ["return <InvitationAnswer"],
   "./PasswordResetPage.tsx": ["if (done) return <PasswordSaved", ": stepToSignIn(endpoint, username)"],

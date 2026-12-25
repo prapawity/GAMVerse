@@ -62,6 +62,8 @@ export class MicrophoneCare {
   /** The person switched it on and has not switched it off again. */
   private wanted = false;
   private muted = true;
+  /** The person has left a conversation, or was let into a new one, and has not arrived anywhere since. */
+  private elsewhere = false;
   /** Told when what the others are shown about this microphone is no longer right. */
   onDeliveryChanged: () => void = () => {};
   /** Something good that happened by itself. */
@@ -115,8 +117,11 @@ export class MicrophoneCare {
   /** Entering a conversation switches the microphone off, so that nobody is heard by people they did not expect. Whoever had it on is told. */
   arrived(admission: { known: boolean; admitted: boolean; newLease: boolean }, maySpeak: boolean): void {
     if (!admission.known) return;
-    if (!admission.admitted || !maySpeak) this.publish({ offInNewGroup: false });
-    else if (admission.newLease && this.wanted && this.muted) this.publish({ offInNewGroup: true });
+    // Only guests of a locked room get a lease. Everybody else comes to the next group by way of having nobody near.
+    if (!admission.admitted || admission.newLease) this.elsewhere = true;
+    if (!admission.admitted || !maySpeak) { this.publish({ offInNewGroup: false }); return; }
+    if (this.elsewhere && this.wanted && this.muted && !this.state.stopped) this.publish({ offInNewGroup: true });
+    this.elsewhere = false;
   }
 
   // What the person does.

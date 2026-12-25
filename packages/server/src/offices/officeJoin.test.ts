@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { after, afterEach, mock } from "node:test";
 import { matchMaker, type AuthContext, type Client, type Room } from "@colyseus/core";
-import { DEFAULT_CHARACTER_ID, OFFICE_JOIN_REFUSAL } from "@gammyverse/shared";
+import { DEFAULT_CHARACTER_ID, OFFICE_JOIN_REFUSAL, SESSION_REPLACED_CLOSE_CODE, type OfficeJoinOptions } from "@gammyverse/shared";
 
 // The real Colyseus matchmaker with the real room. Only the database answers are replaced; no connection is made.
 process.env.PGDATABASE = "office-join-test";
@@ -12,12 +12,14 @@ assert.ok(database);
 const PEOPLE = 60;
 /** Two answers of this length pass the 1.1 s that Colyseus lets others wait for a room. */
 const SLOW_ANSWER_MS = 700;
+const LINE_LOST_CLOSE_CODE = 1006;
+const CONSENTED_CLOSE_CODE = 4000;
 const ORIGIN = (process.env.CLIENT_ORIGIN ?? "http://localhost:5173").split(",")[0]!.trim();
 const officeId = (index: number) => `12345678-1234-1234-1234-${String(index).padStart(12, "0")}`;
 const context = (username: string | null) => ({ headers: new Headers({ origin: ORIGIN, ...(username ? { cookie: `gv_session=${username}` } : {}) }), ip: undefined }) as AuthContext;
 const rooms = new Set<Room>();
-async function join(office: string, username: string | null) {
-  const seat = await matchMaker.controller.invokeMethod("joinOrCreate", "office", { officeId: office }, context(username)) as { roomId: string; sessionId: string };
+async function join(office: string, username: string | null, options: Partial<OfficeJoinOptions> = {}) {
+  const seat = await matchMaker.controller.invokeMethod("joinOrCreate", "office", { officeId: office, ...options }, context(username)) as { roomId: string; sessionId: string };
   rooms.add(matchMaker.getLocalRoomById(seat.roomId));
   return seat;
 }
@@ -42,20 +44,39 @@ async function crowd(office: string) {
   const roomIds = seats.flatMap(seat => seat.status === "fulfilled" ? [seat.value.roomId] : []);
   return { rooms: new Set(roomIds).size, seated: roomIds.length };
 }
+type Internals = {
+  _onJoin(client: Client, context: AuthContext, options: object): Promise<void>;
+  _onLeave(client: Client, code: number): Promise<void>;
+  _reservedSeatTimeouts: Record<string, NodeJS.Timeout>;
+  state: InstanceType<typeof OfficeRoom>["state"];
+};
+const roomOf = (seat: { roomId: string }) => matchMaker.getLocalRoomById(seat.roomId) as unknown as Internals;
 /** Opens the socket of a seat, as the transport does. */
-const openSocket = (seat: { roomId: string; sessionId: string }, username: string) =>
-  (matchMaker.getLocalRoomById(seat.roomId) as unknown as { _onJoin(client: Client, context: AuthContext, options: object): Promise<void> })._onJoin({ sessionId: seat.sessionId, ref: { once() {}, removeListener() {} } } as unknown as Client, context(username), {});
+async function openSocket(seat: { roomId: string; sessionId: string }, username: string) {
+  const closedWith: unknown[][] = [];
+  const client = {
+    sessionId: seat.sessionId, state: 0, readyState: 1, ref: { on() {}, once() {}, removeListener() {}, removeAllListeners() {} },
+    raw() {}, send() {}, enqueueRaw() {}, leave: (...close: unknown[]) => { closedWith.push(close); },
+  } as unknown as Client;
+  await roomOf(seat)._onJoin(client, context(username), {});
+  return { client, closedWith };
+}
 
 officeRoomDefinition.name = "office";
 matchMaker.addRoomType(officeRoomDefinition);
 matchMaker.controller.exposedMethods = OFFICE_JOIN_METHODS;
 await matchMaker.setup();
 await matchMaker.accept();
-afterEach(() => { mock.restoreAll(); member = true; mapAnswerMs = 0; mapFailures = 0; });
+const CAPACITY_BEFORE = process.env.ROOM_MAX_CLIENTS;
+afterEach(async () => {
+  for (const room of rooms) for (const client of [...room.clients]) await (room as unknown as Internals)._onLeave(client, CONSENTED_CLOSE_CODE);
+  mock.restoreAll(); member = true; mapAnswerMs = 0; mapFailures = 0;
+  if (CAPACITY_BEFORE === undefined) delete process.env.ROOM_MAX_CLIENTS; else process.env.ROOM_MAX_CLIENTS = CAPACITY_BEFORE;
+});
 after(async () => {
   await matchMaker.gracefullyShutdown();
   // Unused seats keep a timer of a minute each.
-  for (const room of rooms) for (const timer of Object.values((room as unknown as { _reservedSeatTimeouts: Record<string, NodeJS.Timeout> })._reservedSeatTimeouts)) clearTimeout(timer);
+  for (const room of rooms) for (const timer of Object.values((room as unknown as Internals)._reservedSeatTimeouts)) clearTimeout(timer);
   await database?.end();
 });
 
@@ -103,4 +124,42 @@ test("the socket of a seat in one office cannot name another office", async () =
   const seat = await join(officeId(5), "person");
   const room = matchMaker.getLocalRoomById(seat.roomId) as InstanceType<typeof OfficeRoom>;
   await assert.rejects(room.onAuth({ sessionId: seat.sessionId } as Client, { officeId: officeId(6) }, context("person")), { code: OFFICE_JOIN_REFUSAL.access });
+});
+
+test("a full office refuses the next person, on the request and when an older seat opens its socket", async () => {
+  answers();
+  process.env.ROOM_MAX_CLIENTS = "2";
+  const office = officeId(20);
+  const full = { code: OFFICE_JOIN_REFUSAL.full, message: "This office is full (2 people)." };
+  const ann = await join(office, "ann");
+  await openSocket(ann, "ann");
+  const early = await join(office, "early");
+  const bob = await openSocket(await join(office, "bob"), "bob");
+  await assert.rejects(join(office, "cat"), full);
+  await assert.rejects(openSocket(early, "early"), full);
+  assert.equal(roomOf(ann).state.players.size, 2);
+  assert.equal((await join(office, "ann")).roomId, ann.roomId, "somebody who is inside may open the office again");
+  await roomOf(ann)._onLeave(bob.client, LINE_LOST_CLOSE_CODE);
+  // Colyseus lets this timer run its 20 s even when the seat is given up earlier.
+  roomOf(ann)._reservedSeatTimeouts[bob.client.sessionId]!.unref();
+  assert.equal((await join(office, "cat")).roomId, ann.roomId, "a place held for a lost line is free for others");
+  await openSocket(await join(office, "bob"), "bob");
+  assert.equal(roomOf(ann).state.players.size, 2, "he comes back before somebody took it, and is in the office once");
+});
+
+test("a tab that comes back by itself never takes the office away from a newer tab", async () => {
+  answers();
+  const office = officeId(21);
+  const elsewhere = { code: OFFICE_JOIN_REFUSAL.openElsewhere };
+  const older = { tab: "tab-older", comeback: true } as const;
+  const newer = { tab: "tab-newer" };
+  const waitingSeat = await join(office, "ann", older);
+  const inside = await openSocket(await join(office, "ann", newer), "ann");
+  await assert.rejects(join(office, "ann", older), elsewhere, "on the request");
+  await assert.rejects(openSocket(waitingSeat, "ann"), elsewhere, "and when an older seat opens its socket");
+  assert.deepEqual(inside.closedWith, []);
+  const again = await join(office, "ann", { ...newer, comeback: true });
+  await openSocket(again, "ann");
+  assert.equal(inside.closedWith[0]?.[0], SESSION_REPLACED_CLOSE_CODE, "the same tab comes back and its old line is closed");
+  assert.deepEqual([...roomOf(again).state.players.keys()], [again.sessionId]);
 });

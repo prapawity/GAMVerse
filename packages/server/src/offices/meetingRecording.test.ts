@@ -4,16 +4,16 @@ import { MeetingRecordingConsent } from "./meetingRecording.js";
 
 const ZONE = "meeting-1"; const REQUEST = "request-0000-0000-0001";
 function fixture(names = ["host", "bob", "carol"]) {
-  const sent: { to: string; status: string; message?: string }[] = [];
+  const sent: { to: string; status: string; message?: string }[] = []; const asked: string[] = [];
   const consent = new MeetingRecordingConsent(() => names.map(name => ({ sessionId: name, displayName: name })),
-    (to, event, payload) => { if (event === "meeting-recording-state") sent.push({ to, ...(payload as { status: string; message?: string }) }); });
+    (to, event, payload) => { if (event === "meeting-recording-consent-request") asked.push(to); if (event === "meeting-recording-state") sent.push({ to, ...(payload as { status: string; message?: string }) }); });
   const statuses = (to: string) => sent.filter(item => item.to === to).map(item => item.status);
   const record = () => {
     consent.request("host", ZONE, REQUEST, 0);
     for (const name of names.slice(1)) consent.consent(name, ZONE, REQUEST, true);
     assert.equal(consent.started("host", ZONE, REQUEST), true); sent.length = 0;
   };
-  return { consent, sent, statuses, record };
+  return { consent, sent, asked, statuses, record };
 }
 
 test("a participant who leaves does not end the recording", () => {
@@ -55,7 +55,27 @@ test("a person who leaves without answering no longer blocks the others, but nob
 test("somebody who comes back is told that the room is being recorded, a stranger is not", () => {
   const { consent, sent, record, statuses } = fixture(); record();
   consent.left("bob", ZONE); consent.arrived("bob", ZONE, "bob");
-  consent.report("bob", ZONE); consent.report("dave", ZONE);
-  assert.deepEqual(statuses("bob"), ["recording"]); assert.equal(sent.length, 1);
+  consent.report("bob", ZONE, "asked"); consent.report("dave", ZONE, "asked");
+  assert.deepEqual(statuses("bob"), ["none", "recording"]); assert.deepEqual(statuses("dave"), ["none"]);
+  consent.dispose();
+});
+
+test("the person who records and missed the end during a lost connection learns it on return, so nobody is recorded without consent", () => {
+  const { consent, sent, record, statuses } = fixture(); record();
+  consent.report("host", ZONE, REQUEST);
+  assert.deepEqual(statuses("host"), ["recording"], "a recording that goes on is not called off");
+  consent.arrived("dave", ZONE, "dave"); sent.length = 0;
+  consent.report("host", ZONE, REQUEST);
+  assert.deepEqual(statuses("host"), ["none"]);
+  consent.dispose();
+});
+
+test("a question or an approval that was missed during a lost connection is repeated on return", () => {
+  const { consent, sent, asked, statuses } = fixture(["host", "bob"]);
+  consent.request("host", ZONE, REQUEST, 0); asked.length = 0;
+  consent.report("bob", ZONE, "asked"); assert.deepEqual(asked, ["bob"]);
+  consent.consent("bob", ZONE, REQUEST, true); sent.length = 0; asked.length = 0;
+  consent.report("host", ZONE, REQUEST); assert.deepEqual(statuses("host"), ["approved"]);
+  consent.report("bob", ZONE, "asked"); assert.deepEqual(asked, []);
   consent.dispose();
 });

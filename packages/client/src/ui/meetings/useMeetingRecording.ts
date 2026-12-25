@@ -30,7 +30,8 @@ function download({ blob, mimeType }: LocalCaptureResult, officeName: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
 }
 
-export function useMeetingRecording({ room, zoneId, active, connected, officeName }: { room: OfficeRoom; zoneId: string | null; active: boolean; connected: boolean; officeName: string }) {
+/** `room` stays set through a short loss of the office connection, `online` does not. */
+export function useMeetingRecording({ room, online, zoneId, active, connected, officeName }: { room: OfficeRoom; online: boolean; zoneId: string | null; active: boolean; connected: boolean; officeName: string }) {
   const [state, setState] = useState<RecordingState>("idle");
   const [pendingConsent, setPendingConsent] = useState<ConsentRequest | null>(null);
   const [requesterName, setRequesterName] = useState("");
@@ -38,6 +39,7 @@ export function useMeetingRecording({ room, zoneId, active, connected, officeNam
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const ownRef = useRef<OwnRequest | null>(null);
+  const endedRequestIdRef = useRef<string | null>(null);
   const captureEpochRef = useRef(new RecordingCaptureEpoch());
   const permissionRequestEpochRef = useRef<number | null>(null);
   const recordingScopeRef = useRef({ room, zoneId });
@@ -55,6 +57,7 @@ export function useMeetingRecording({ room, zoneId, active, connected, officeNam
     if (!own) { setState("idle"); return; }
     if (tellServer && !own.ended) send(own, "stop");
     own.ended = true;
+    endedRequestIdRef.current = own.requestId;
     setConsentCounts(null);
     if (own.capture) { setState("finalizing"); own.capture.end(); return; }
     ownRef.current = null;
@@ -69,9 +72,10 @@ export function useMeetingRecording({ room, zoneId, active, connected, officeNam
       setPendingConsent(null); setConsentCounts(null); setRequesterName(""); setError(null); setNotice(null);
       endOwn(true);
     }
-    // A reload or a return in the middle of a recording: ask, so the REC sign is shown again.
-    if (room && zoneId && active) room.send(CONTROL_EVENT, { action: "status", zoneId, requestId: crypto.randomUUID() });
-  }, [active, endOwn, room, zoneId]);
+    if (!online) ownRef.current?.capture?.pause();
+    // A reload, a lost connection or a return in the middle of a recording: ask, because messages may have been missed.
+    if (room && online && zoneId && active) room.send(CONTROL_EVENT, { action: "status", zoneId, requestId: ownRef.current?.requestId ?? crypto.randomUUID() });
+  }, [active, endOwn, online, room, zoneId]);
 
   useEffect(() => () => endOwn(true), [endOwn]);
 
@@ -157,9 +161,14 @@ export function useMeetingRecording({ room, zoneId, active, connected, officeNam
       if (data.zoneId !== zoneId || typeof data.requestId !== "string") return;
       const own = ownRef.current?.requestId === data.requestId ? ownRef.current : null;
       if (data.status === "error") {
+        // A "stop" that arrives after a long loss of connection: the server has ended it already, and so have I.
+        if (!own && data.requestId === endedRequestIdRef.current) return;
         // Also the answer to a second "stop" for a recording that is being saved already.
         if (own && !own.capture) endOwn(false);
         if (!own?.capture) setError(typeof data.message === "string" ? data.message : "Recording request failed.");
+      } else if (data.status === "none") {
+        if (own) { endOwn(false); setError("The recording ended while you were reconnecting."); }
+        else if (!ownRef.current && permissionRequestEpochRef.current === null) { setState("idle"); setRequesterName(""); setPendingConsent(null); }
       } else if (data.status === "awaiting-consent" && own) {
         if (typeof data.participantCount === "number") setConsentCounts({ accepted: 1, total: data.participantCount });
       } else if (data.status === "consent-progress" && own) {
@@ -169,6 +178,7 @@ export function useMeetingRecording({ room, zoneId, active, connected, officeNam
         setPendingConsent(null);
         if (own && !own.capture) startRecorder(own);
       } else if (data.status === "recording") {
+        own?.capture?.resume();
         setPendingConsent(null);
         setRequesterName(typeof data.requesterName === "string" ? data.requesterName : "A participant");
         setState("recording");

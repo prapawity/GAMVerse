@@ -5,7 +5,7 @@ const RECORDING_SLICE_MS = 1_000;
 const RECORDING_FORMATS = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
 
 type Stream = Pick<MediaStream, "getTracks">;
-type Recorder = Pick<MediaRecorder, "state" | "start" | "stop"> & {
+type Recorder = Pick<MediaRecorder, "state" | "start" | "stop" | "pause" | "resume"> & {
   ondataavailable: ((event: BlobEvent) => void) | null; onstop: ((event: Event) => void) | null; onerror: ((event: Event) => void) | null;
 };
 export type LocalCaptureResult = { completion: RecordingCompletion; blob: Blob; mimeType: string };
@@ -43,6 +43,15 @@ export class LocalCapture {
     this.recorder.onerror = () => { this.events.ending(); this.end(); };
     this.recorder.start(RECORDING_SLICE_MS);
     this.cancelLimit = dependencies.schedule(() => this.reachLimit("duration"), MAX_LOCAL_RECORDING_DURATION_MS);
+  }
+
+  /** Nothing is captured while the office cannot say who is in the room: a newcomer may not have agreed. */
+  pause(): void {
+    if (this.recorder.state === "recording") this.recorder.pause();
+  }
+
+  resume(): void {
+    if (this.recorder.state === "paused") this.recorder.resume();
   }
 
   /** The browser still delivers the last slice after this; `finished` follows. */

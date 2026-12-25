@@ -656,7 +656,7 @@ export function OfficeApp() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
-  const meetingRecording = useMeetingRecording({ room: status === "connected" ? roomRef.current : null, zoneId: meetingZoneId, active: meetingZoneActive, connected: voiceConnected, officeName: activeOffice?.name ?? "GAMVerse" });
+  const meetingRecording = useMeetingRecording({ room: status === "connected" || voiceHold.active ? roomRef.current : null, online: status === "connected", zoneId: meetingZoneId, active: meetingZoneActive, connected: voiceConnected, officeName: activeOffice?.name ?? "GAMVerse" });
   const [error, setError] = useState<string | null>(null);
   const [playerCount, setPlayerCount] = useState(0);
   const [people, setPeople] = useState<Array<[string, PlayerSnapshot]>>([]);

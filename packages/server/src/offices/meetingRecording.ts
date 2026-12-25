@@ -87,10 +87,20 @@ export class MeetingRecordingConsent {
     return true;
   }
 
-  /** Tells one person whether the room is being recorded. */
-  report(sessionId: string, zoneId: string) {
-    const request = this.requests.get(zoneId);
-    if (!request?.started || !request.participants.has(sessionId)) return;
+  /**
+   * Tells one person how things stand, for example after a lost connection. Messages may have been missed meanwhile, so
+   * a request the person still believes in is called off, and a question that is still open is asked again.
+   */
+  report(sessionId: string, zoneId: string, askedRequestId: string) {
+    const running = this.requests.get(zoneId);
+    const request = running?.participants.has(sessionId) ? running : undefined;
+    if (request?.requestId !== askedRequestId) this.send(sessionId, "meeting-recording-state", { zoneId, requestId: askedRequestId, status: "none" });
+    if (!request) return;
+    if (!request.started) {
+      if (sessionId === request.requesterSessionId) this.reportConsent(request);
+      else if (!request.accepted.has(sessionId)) this.send(sessionId, "meeting-recording-consent-request", { zoneId, requestId: request.requestId, requesterName: request.requesterName });
+      return;
+    }
     this.send(sessionId, "meeting-recording-state", this.payload(request, { status: "recording", requesterName: request.requesterName, participantCount: request.participants.size }));
   }
 

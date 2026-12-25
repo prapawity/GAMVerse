@@ -1580,7 +1580,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   private handleMeetingRecordingControl(client: Client, payload: unknown) {
     if (!isMeetingRecordingMessage(payload)) return;
-    if (payload.action === "status") { this.meetingRecordingConsent?.report(client.sessionId, payload.zoneId); return; }
+    if (payload.action === "status") { this.meetingRecordingConsent?.report(client.sessionId, payload.zoneId, payload.requestId); return; }
     const zone = this.mediaZoneBySessionId.get(client.sessionId);
     if (!zone || zone.kind !== "meeting" || zone.id !== payload.zoneId || !this.meetingMembersBySessionId.has(client.sessionId)) {
       client.send("meeting-recording-state", { zoneId: payload.zoneId, requestId: payload.requestId, status: "error", message: "Join the meeting room before recording." });

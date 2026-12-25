@@ -4,7 +4,7 @@ import { MAX_LOCAL_RECORDING_BYTES } from "./boundedRecordingBuffer";
 import { LocalCapture, MAX_LOCAL_RECORDING_DURATION_MS, recordingFileName, recordingFormat, type LocalCaptureResult } from "./localCapture";
 
 function fixture() {
-  const recorder: any = { state: "inactive", start() { this.state = "recording"; }, stop() {
+  const recorder: any = { state: "inactive", start() { this.state = "recording"; }, pause() { this.state = "paused"; }, resume() { this.state = "recording"; }, stop() {
     this.state = "inactive"; queueMicrotask(() => { this.ondataavailable({ data: new Blob(["last"]) }); this.onstop(); });
   } };
   const results: LocalCaptureResult[] = []; let endings = 0; let stoppedTracks = 0; let limit: (() => void) | null = null; let limitMs = 0;
@@ -21,6 +21,15 @@ test("ending a recording hands over everything that was captured, including the 
   assert.deepEqual(f.results[0]!.completion, { kind: "download", reason: null });
   assert.equal(await f.results[0]!.blob.text(), "first last");
   assert.equal(f.stoppedTracks(), 1); assert.equal(f.hasLimit(), false);
+});
+
+test("a recording pauses while the office is out of reach, goes on afterwards, and is saved even when it ends paused", async () => {
+  const f = fixture(); f.recorder.ondataavailable({ data: new Blob(["first "]) });
+  f.capture.pause(); f.capture.pause(); assert.equal(f.recorder.state, "paused"); assert.equal(f.results.length, 0);
+  f.capture.resume(); assert.equal(f.recorder.state, "recording");
+  f.capture.pause(); f.capture.end(); await settle();
+  assert.equal(await f.results[0]!.blob.text(), "first last");
+  f.capture.resume(); assert.equal(f.recorder.state, "inactive", "an ended recording does not start again");
 });
 
 test("a browser failure saves what was captured so far", async () => {

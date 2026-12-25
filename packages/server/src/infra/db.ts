@@ -1,4 +1,4 @@
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -16,18 +16,26 @@ if (!Number.isInteger(dbPoolMax) || dbPoolMax < 1 || dbPoolMax > 100) {
   throw new Error("DB_POOL_MAX must be an integer between 1 and 100.");
 }
 
+const CONNECT_LIMIT_MS = 5_000;
+/** A connection can die without a word, for example when the database moves to another machine. Without a limit a query on it never ends. */
+export const QUERY_LIMIT_MS = 5_000;
+
+const connection = {
+  ...(databaseUrl ? { connectionString: databaseUrl } : {}),
+  connectionTimeoutMillis: CONNECT_LIMIT_MS,
+  keepAlive: true,
+  application_name: "gammyverse-office",
+};
 export const database = hasDatabaseConfig
-  ? new Pool({
-      ...(databaseUrl ? { connectionString: databaseUrl } : {}),
-      max: dbPoolMax,
-      connectionTimeoutMillis: 5_000,
-      idleTimeoutMillis: 30_000,
-      keepAlive: true,
-      application_name: "gammyverse-office",
-    })
+  ? new Pool({ ...connection, max: dbPoolMax, idleTimeoutMillis: 30_000, query_timeout: QUERY_LIMIT_MS, statement_timeout: QUERY_LIMIT_MS })
   : null;
 
 database?.on("error", () => console.error("Unexpected idle PostgreSQL client error."));
+// A transaction gives its connection back also after a query without an answer. The next query would wait behind that
+// one, so the connection is closed instead of kept.
+database?.on("release", (_error, client) => {
+  if ((client as unknown as { readyForQuery?: boolean }).readyForQuery === false) void client.end().catch(() => undefined);
+});
 
 export async function initializeDatabase() {
   if (!database) return;
@@ -81,7 +89,9 @@ export async function initializeDatabase() {
     { version: 47, file: "047_help_contact.sql" },
     { version: 48, file: "048_booking_notices.sql" },
   ];
-  const client = await database.connect();
+  // A connection of its own without a time limit: a migration may take long, and two processes wait for each other here.
+  const client = new Client(connection);
+  await client.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(724031105)");
@@ -102,7 +112,7 @@ export async function initializeDatabase() {
     await client.query("ROLLBACK");
     throw error;
   } finally {
-    client.release();
+    await client.end();
   }
 }
 

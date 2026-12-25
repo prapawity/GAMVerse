@@ -35,7 +35,7 @@ export async function maintainerUnlinkGoogle(session: MaintainerSession, usernam
   const username = normalizeAccountUsername(usernameValue);
   if (outcome.status !== 200 || !session || !username || username === session.username) return outcome;
   try { await dependencies.disconnectAccount(username); }
-  catch { return { status: 503, body: { error: "Google was unlinked and sessions were revoked, but active connections could not be closed. Retry after realtime recovers." } }; }
+  catch { return { status: 503, body: { error: "Google is disconnected, but an open office did not answer. This person may still be inside until they leave it." } }; }
   return outcome;
 }
 

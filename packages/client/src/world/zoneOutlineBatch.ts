@@ -1,18 +1,22 @@
 import * as THREE from "three";
+import { sidesOf, type GroundUnder, type MapArea } from "./surfaces/highestGround";
 
-export type ZoneOutline = { x: number; z: number; width: number; depth: number; color: string };
+/** Above the ground, so that the line is not lost in it. */
+const LIFT_M = 0.03;
 
-/** Every zone's floor outline in one vertex-coloured LineSegments (one draw call instead of one per zone). */
-export function createZoneOutlineBatch(outlines: readonly ZoneOutline[], y: number): THREE.LineSegments {
+/** The borders of all rooms in one vertex-coloured LineSegments (one draw call instead of one per zone). Each side lies on the highest ground along it. */
+export function createZoneOutlineBatch(zones: readonly (MapArea & { color: string })[], groundUnder: GroundUnder): THREE.LineSegments {
   const positions: number[] = [];
   const colors: number[] = [];
   const color = new THREE.Color();
-  for (const { x, z, width, depth, color: hex } of outlines) {
+  for (const zone of zones) {
+    const { x, z, width, depth, color: hex } = zone, sides = sidesOf(zone);
     const l = x - width / 2, r = x + width / 2, f = z - depth / 2, n = z + depth / 2;
     const corners = [[l, f], [r, f], [r, n], [l, n]] as const;
     color.set(/^#[0-9a-f]{6}$/i.test(hex) ? hex : "#8ecae6");
     for (let i = 0; i < 4; i += 1) {
       const [ax, az] = corners[i]!, [bx, bz] = corners[(i + 1) % 4]!;
+      const y = LIFT_M + groundUnder(sides[i]!);
       positions.push(ax, y, az, bx, y, bz);
       colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
     }

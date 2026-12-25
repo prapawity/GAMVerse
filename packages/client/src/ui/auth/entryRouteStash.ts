@@ -1,4 +1,4 @@
-import { getInviteRouteToken, getOfficeShareRouteToken } from "../workspace/officeEntryLink";
+import { entryLinkOf } from "../workspace/officeEntryLink";
 
 const STASH_KEY = "gamverse.googleEntryRoute";
 const STASH_TTL_MS = 15 * 60_000;
@@ -7,7 +7,7 @@ type StashStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /** Only invite and office-share routes are ever stashed or restored. */
 export function isEntryRoute(path: unknown): path is string {
-  return typeof path === "string" && (getInviteRouteToken(path) !== null || getOfficeShareRouteToken(path) !== null);
+  return typeof path === "string" && entryLinkOf(path) !== null;
 }
 
 /** Remembers an invite/share route across the full-page trip to Google. */

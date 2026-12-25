@@ -9,7 +9,7 @@ const AUTHENTICATION_REQUIRED_LABEL = "Authentication required.";
 type Handler = (request: HttpRequest, response: HttpResponse) => Promise<void>;
 type ShareApp = { get(path: string, handler: Handler): unknown; post(path: string, handler: Handler): unknown; delete(path: string, handler: Handler): unknown };
 type Dependencies = { store: OfficeShareLinks; session: typeof requestSession };
-type Action = "create" | "list" | "revoke" | "accept";
+type Action = "create" | "list" | "revoke";
 function handler(action: Action, dependencies: Dependencies): Handler {
   return async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
@@ -25,7 +25,6 @@ async function respond(action: Action, store: OfficeShareLinks, username: string
     case "create": response.status(HTTP_CREATED_STATUS).json({ link: await store.create(username, officeId) }); break;
     case "list": response.json({ links: await store.list(username, officeId) }); break;
     case "revoke": await store.revoke(username, officeId, request.params.linkId!); response.sendStatus(HTTP_NO_CONTENT_STATUS); break;
-    case "accept": response.json({ officeId: await store.accept(username, request.body) }); break;
   }
 }
 export function registerShareLinkEndpoints(app: ShareApp, overrides: Partial<Dependencies> = {}) {
@@ -33,5 +32,4 @@ export function registerShareLinkEndpoints(app: ShareApp, overrides: Partial<Dep
   app.post("/offices/:officeId/share-links", handler("create", dependencies));
   app.get("/offices/:officeId/share-links", handler("list", dependencies));
   app.delete("/offices/:officeId/share-links/:linkId", handler("revoke", dependencies));
-  app.post("/office-invites/share-links/accept", handler("accept", dependencies));
 }

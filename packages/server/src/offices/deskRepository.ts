@@ -11,7 +11,13 @@ const DESK_ALREADY_CLAIMED_LABEL = "This desk has already been claimed.";
 const DESK_ALREADY_OWNED_LABEL = "You already own a desk in this office.";
 type Queryable = Pick<PoolClient, "query">;
 type DeskRow = { id: string; office_id: string; zone_id: string; owner_username: string | null };
-type MapRow = { config: unknown; config_version: number };
+type MapVersionRow = { config_version: number; desks_version?: number };
+type MapRow = MapVersionRow & { config: unknown };
+/**
+ * Counts every save of the map and every change of a desk owner, so lists and rooms can tell which of two states is newer.
+ * The version that a map draft is saved against counts only the saves: an owner of a desk is no change of the map.
+ */
+export const desksVersionOf = (row: MapVersionRow | undefined) => (row?.config_version ?? 1) + (row?.desks_version ?? 0);
 export async function assertDeskMembership(client: Queryable, officeId: string, username: string, maintainer = false, requireMapEditor = false) {
   const result = await client.query(
     `SELECT 1 FROM app_offices offices LEFT JOIN app_office_memberships members
@@ -39,7 +45,7 @@ export async function reconcileOfficeDesks(client: Queryable, officeId: string, 
 export async function persistDeskProjection(client: Queryable, officeId: string, config: unknown) {
   const { layout } = await projectOfficeDeskConfig(client, officeId, config);
   const updated = await client.query<MapRow>(`UPDATE app_office_map_layouts SET config = $2::jsonb,
-    config_version = config_version + 1, updated_at = now() WHERE office_id = $1 RETURNING config, config_version`, [officeId, JSON.stringify({ version: 1, layout })]);
+    desks_version = desks_version + 1, updated_at = now() WHERE office_id = $1 RETURNING config, config_version, desks_version`, [officeId, JSON.stringify({ version: 1, layout })]);
   return updated.rows[0]!;
 }
 export class DeskRepository {
@@ -51,10 +57,10 @@ export class DeskRepository {
       await client.query("BEGIN");
       await client.query("SELECT config_version FROM app_office_map_layouts WHERE office_id = $1 FOR SHARE", [officeId]);
       await assertDeskMembership(client, officeId, username, maintainer);
-      const maps = await client.query<MapRow>("SELECT config_version FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
+      const maps = await client.query<MapRow>("SELECT config_version, desks_version FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
       const desks = await readOfficeDesks(client, officeId);
       await client.query("COMMIT");
-      return { desks, configVersion: maps.rows[0]?.config_version ?? 1 };
+      return { desks, configVersion: desksVersionOf(maps.rows[0]) };
     } catch (error) { await client.query("ROLLBACK"); throw error; }
     finally { client.release(); }
   }
@@ -62,7 +68,7 @@ export class DeskRepository {
     const client = await this.storage().connect();
     try {
       await client.query("BEGIN");
-      const maps = await client.query<MapRow>("SELECT config, config_version FROM app_office_map_layouts WHERE office_id = $1 FOR UPDATE", [officeId]);
+      const maps = await client.query<MapRow>("SELECT config, config_version, desks_version FROM app_office_map_layouts WHERE office_id = $1 FOR UPDATE", [officeId]);
       await assertDeskMembership(client, officeId, username);
       if (!maps.rows[0]) throw new Error(DESK_MISSING_LABEL);
       const desks = await readOfficeDesks(client, officeId);
@@ -77,7 +83,7 @@ export class DeskRepository {
       }
       const currentDesks = await readOfficeDesks(client, officeId);
       await client.query("COMMIT");
-      return { config: map.config, configVersion: map.config_version, desks: currentDesks };
+      return { config: map.config, configVersion: desksVersionOf(map), desks: currentDesks };
     } catch (error) { await client.query("ROLLBACK"); throw error; }
     finally { client.release(); }
   }

@@ -40,3 +40,14 @@ test("the middle of a sword strike drives the blade tip forward", async () => {
   const striking = tipAt(175);
   assert.ok(striking.z < resting.z - 0.25, "strike moves toward the crosshair, away from the camera");
 });
+
+test("a blaster points away from the person who holds it", async () => {
+  const THREE = await import("three"), { mountWeaponAtGrip } = await import("./weaponGrip"), { boxModelFor, createBoxModelObject } = await import("../../assets/boxModels/boxModels"), { KENNEY_BLASTER_IDS } = await import("@gammyverse/shared");
+  for (const id of KENNEY_BLASTER_IDS.filter((candidate) => candidate.startsWith("blaster-"))) {
+    const hand = new THREE.Group(), toy = createBoxModelObject(boxModelFor(id)!);
+    hand.add(toy);
+    mountWeaponAtGrip(toy, id);
+    const { min, max } = new THREE.Box3().setFromObject(hand);
+    assert.ok(-min.z > max.z, `${id}: the barrel is the long end in front of the hand, ${min.z} ${max.z}`);
+  }
+});

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { CALM_WALK_SHARE } from "../firstPerson/walkPace";
 import { resolveHeldMovement, type HeldMovementFrame } from "./heldMovement";
 import { CHARACTER_TURN_FIRST_FRAME_S, CHARACTER_TURN_RATE_RAD_PER_S, advanceLockedTurn } from "./lockedMovement";
 
@@ -45,6 +46,29 @@ test("unlocked 3D stays camera-relative and FPP retains aim yaw", () => {
   assert.equal(fpp.lockedTurn, null);
 });
 
+
+test("through one's own eyes the side arrows do not walk, A and D step aside", () => {
+  const held = (code: string, extra: Partial<HeldMovementFrame> = {}) => resolveHeldMovement({ ...FRAME, firstPerson: true, keys: new Set([code]), ...extra }).input;
+  assert.deepEqual([held("ArrowLeft").x, held("ArrowLeft").z], [0, 0]);
+  const aside = held("KeyD");
+  assert.ok(aside.z < 0 && Math.abs(aside.x) < ROTATION_TOLERANCE_RAD, "one step to the right of a look to the west");
+  assert.ok(Math.abs(held("KeyD", { driving: true }).z) < ROTATION_TOLERANCE_RAD, "a car does not go sideways");
+  assert.notEqual(held("ArrowLeft", { map2d: true }).x, 0, "the 2D map walks with the arrows");
+});
+
+test("through one's own eyes one walks calmly, Shift walks as fast as from above and never faster", () => {
+  const strength = (codes: string[], extra: Partial<HeldMovementFrame> = {}) => {
+    let last = resolveHeldMovement({ ...FRAME, firstPerson: true, keys: new Set(codes), ...extra });
+    for (let i = 1; i <= 60; i += 1) last = resolveHeldMovement({ ...FRAME, firstPerson: true, keys: new Set(codes), nowMs: TEST_NOW_MS + i * 16, walk: last.walk, ...extra });
+    return { length: Math.hypot(last.input.x, last.input.z), sprint: last.input.sprint };
+  };
+  assert.ok(Math.abs(strength(["KeyW"]).length - CALM_WALK_SHARE) < 1e-6);
+  assert.ok(Math.abs(strength(["KeyW", "KeyD"]).length - CALM_WALK_SHARE) < 1e-6, "not faster on the slant");
+  assert.deepEqual(strength(["KeyW", "ShiftLeft"]), { length: 1, sprint: false });
+  assert.deepEqual(strength(["KeyW", "ShiftLeft"], { driving: true }), { length: 1, sprint: true }, "a vehicle keeps its speeds");
+  const above = resolveHeldMovement({ ...FRAME, behindCharacter: false, keys: new Set(["KeyW", "ShiftLeft"]) });
+  assert.deepEqual([Math.hypot(above.input.x, above.input.z), above.input.sprint, above.walk], [1, true, null], "from above nothing changes");
+});
 
 test("driving stays camera-relative while behind-character mode is enabled", () => {
   const driving = resolveHeldMovement({ ...FRAME, driving: true, keys: new Set(["KeyD"]) });

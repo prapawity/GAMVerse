@@ -6,11 +6,6 @@ export function defaultOfficeTeamName(index: number): string {
   return `Team ${index + 1}`;
 }
 
-export function createDefaultOfficeTeamNames(count: number): string[] {
-  const safeCount = Math.max(0, Math.min(MAX_OFFICE_TEAM_COUNT, Math.floor(Number.isFinite(count) ? count : 0)));
-  return Array.from({ length: safeCount }, (_, index) => defaultOfficeTeamName(index));
-}
-
 export function resizeOfficeTeamNames(names: readonly string[], count: number): string[] {
   const safeCount = Math.max(0, Math.min(MAX_OFFICE_TEAM_COUNT, Math.floor(Number.isFinite(count) ? count : 0)));
   return Array.from({ length: safeCount }, (_, index) => names[index] ?? defaultOfficeTeamName(index));

@@ -1,4 +1,5 @@
-import { sameRoom } from "./seatRoom.js";
+import { isSeatInReach, sameRoom } from "./seatRoom.js";
+import { Waves } from "./waves.js";
 import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 import { ProximityGroups } from "./proximityGroups.js";
 import { ConnectionGrace } from "./connectionGrace.js";
@@ -10,7 +11,7 @@ import { deskAssignmentFences } from "./deskAssignmentFences.js";
 import { readOfficeMapProjection } from "./officeMapProjection.js";
 import { DESK_ASSIGNMENT_MAP_CHANGED_LABEL, DESK_ASSIGNMENT_MEDIA_UNAVAILABLE_LABEL, DeskAssignmentError } from "./deskAssignments.js";
 import { buildMapPropsPatch, type DeskAssignmentFence } from "@gammyverse/shared";
-import { restrictedZoneWorld, findAccessibleSpawn, isAccessibleSpawn } from "./privateMovement.js";
+import { restrictedZoneWorld, findAccessibleSpawn } from "./privateMovement.js";
 import { classifyMapChange, findNearestWalkable } from "./mapChangeImpact.js";
 import { coalescedByKey } from "./coalescedRefresh.js";
 import { vehicleExitPosition } from "./vehicleExitPosition.js";
@@ -30,7 +31,7 @@ import { trackReconnectionSeat } from "./reconnectionSeat.js";
 import { readReconnectAccess, reconnectRefusalCode, SessionSecurity } from "./sessionSecurity.js";
 import { registerSocialMessages, unregisterSocialMessages, socialPeople } from "./socialMessages.js";
 import { Spotlight, spotlightDepartureReason, type SpotlightDeparture } from "./spotlight.js";
-import { APP_VERSION, MAP_REVISION_EVENT, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, isOfficeId } from "@gammyverse/shared";
+import { APP_VERSION, BOOKING_NOTICES_EVENT, MAP_REVISION_EVENT, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, isOfficeId } from "@gammyverse/shared";
 import { SIGN_IN_ENDED_REASON, mayEditMap, recheckMember } from "./memberAccess.js";
 import { createOfficeAdmission, readJoinAccess, readOfficeCapacity, refuseJoin, requirePlace, type OfficePlaces } from "./officeAdmission.js";
 import { OfficeRoomDirectory } from "./officeRoomDirectory.js";
@@ -43,7 +44,7 @@ import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import { autoMoveTravelMode, findAutoRoute } from "./routeNavigation.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
 import { autoMoveLandingPoint, autoMoveTeleportLanding } from "./autoTeleport.js";
-import { hasVoiceRoom, isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS } from "@gammyverse/shared";
+import { hasVoiceRoom, isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, groundHeight, type GroundHeight } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
@@ -55,6 +56,7 @@ import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { logServerError, logServerEvent } from "../infra/logger.js";
 import { PlayerSpatialInterest } from "./playerSpatialInterest.js";
 import { MeetingRecordingConsent } from "./meetingRecording.js";
+import { namesInside } from "./peopleInside.js";
 
 // At most ceil(1000 / 30) = 34 input messages/s. Allow a three-second
 // buffered movement burst (102) plus 26 control/handshake messages.
@@ -194,7 +196,11 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private pendingSitsBySessionId = new Map<string, PendingSit>();
   private autoSitScanAtBySessionId = new Map<string, number>();
   private activeFollowsBySessionId = new Map<string, ActiveFollow>();
-  private lastWaveAtBySessionId = new Map<string, number>();
+  private readonly waves = new Waves({
+    player: (sessionId) => this.state.players.get(sessionId),
+    username: (sessionId) => this.usernamesBySessionId.get(sessionId),
+    send: (sessionId, event, payload) => this.clients.find((entry) => entry.sessionId === sessionId)?.send(event, payload),
+  });
   private lastJumpAtBySessionId = new Map<string, number>();
   private lastPacketAt = new Map<string, number>();
   private activityRefreshAtBySessionId = new Map<string, number>();
@@ -213,6 +219,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private shuttingDown = false;
   private deskTravel?: DeskMessages;
   private mapConfigVersion = 1;
+  /** Also counts changes of desk owners (deskRepository.ts): it orders the states of the map and guards desk assignments. */
+  private desksVersion = 1;
   private officeRolesBySessionId = new Map<string, string>();
   private mapEditorSessionId: string | null = null;
   private mapEditorUsername: string | null = null;
@@ -246,6 +254,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     if (database) {
       const savedMap = await officeRooms.whileOpening(this.officeId, this, readOfficeMapProjection(database, this.officeId));
       this.mapConfigVersion = savedMap.configVersion;
+      this.desksVersion = savedMap.desksVersion;
       this.mapConfig = savedMap.config;
     }
     this.mapLayout = this.parseMapLayout(this.mapConfig);
@@ -296,7 +305,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       const now = performance.now();
       if (now - (this.officeMapRequestAt.get(client.sessionId) ?? -Infinity) < 1000) return;
       this.officeMapRequestAt.set(client.sessionId, now);
-      client.send("office-map", { config: this.mapConfig, configVersion: this.mapConfigVersion, revision: this.mapRevision });
+      client.send("office-map", this.officeMapMessage());
     });
     this.onMessage("map-edit-lock", async (client: Client, payload: unknown) => {
       if (typeof payload !== "object" || payload === null || !("active" in payload) || typeof payload.active !== "boolean") return;
@@ -526,24 +535,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
         this.stopFollowing(payload.followerSessionId, "cancelled");
       }
     });
-    this.onMessage("wave", (client: Client, payload: unknown) => {
-      const initiatingPlayer = this.state.players.get(client.sessionId);
-      if (!initiatingPlayer) return;
-      if (typeof payload !== "object" || payload === null || !("targetSessionId" in payload) || typeof payload.targetSessionId !== "string" || payload.targetSessionId === client.sessionId) return;
-      const target = this.state.players.get(payload.targetSessionId);
-      if (!target || target.presence !== "online") return;
-      const now = performance.now();
-      if (now - (this.lastWaveAtBySessionId.get(client.sessionId) ?? 0) < 900) return;
-      this.lastWaveAtBySessionId.set(client.sessionId, now);
-      const sender = this.state.players.get(client.sessionId);
-      const senderClient = this.clients.find((entry) => entry.sessionId === client.sessionId);
-      const targetClient = this.clients.find((entry) => entry.sessionId === payload.targetSessionId);
-      targetClient?.send("wave-notification", {
-        senderSessionId: client.sessionId,
-        senderName: sender?.displayName || this.usernamesBySessionId.get(client.sessionId) || "Someone",
-      });
-      senderClient?.send("wave-status", { status: "sent", targetName: target.displayName });
-    });
+    this.onMessage("wave", (client: Client, payload: unknown) => this.waves.wave(client.sessionId, payload));
     this.onMessage("auto-move-to-player", this.handleAutoMoveToPlayer.bind(this));
     this.onMessage("auto-move-cancel", (client: Client) => {
       const pendingDesk = this.deskTravel?.invalidate(client.sessionId);
@@ -602,7 +594,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     // or commits before this read. An older result cannot replace a newer applied version.
     if (database) {
       const latest = await officeRooms.whileOpening(this.officeId, this, readOfficeMapProjection(database, this.officeId));
-      this.applyMapConfig(latest.config, latest.configVersion);
+      this.applyMapConfig(latest.config, latest.configVersion, latest.desksVersion);
     }
     this.setFixedTimestep((context) => this.step(context.dt), REALTIME_TICK_RATE_HZ);
   }
@@ -716,10 +708,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       : null;
     // Client storage may suggest a return point, but the room still owns
     // spawn authority and accepts it only if it is walkable, accessible,
-    // inside the map, and clear of other players.
-    const spawn = preferredPosition && isAccessibleSpawn(preferredPosition, occupied, accessWorld)
-      ? preferredPosition
-      : findAccessibleSpawn(occupied, accessWorld);
+    // inside the map, clear of other players and not cut off from the map.
+    const spawn = findAccessibleSpawn(occupied, accessWorld, preferredPosition);
     if(!spawn){this.sessionSecurity.finish(auth.username,client.sessionId);throw refuseJoin("full",NO_PLACE_LABEL);}
     const player = new PlayerState();
     player.x = spawn.x;
@@ -759,7 +749,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.autoRoutes.delete(client.sessionId);
     this.pendingSitsBySessionId.delete(client.sessionId);
     this.autoSitScanAtBySessionId.delete(client.sessionId);
-    client.send("office-map", { config: this.mapConfig, configVersion: this.mapConfigVersion, revision: this.mapRevision });
+    client.send("office-map", this.officeMapMessage());
     client.send("map-edit-lock", { editorUsername: this.mapEditorUsername });
     client.send("ghost-mode-status", { sessionId: client.sessionId, enabled: false });
     client.send(SERVER_VERSION_EVENT, { version: APP_VERSION });
@@ -916,7 +906,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.officeMapRequestAt.delete(client.sessionId);
     this.ghostHintAtBySessionId.delete(client.sessionId);
     this.lastBlasterShotAtBySessionId.delete(client.sessionId);
-    this.lastWaveAtBySessionId.delete(client.sessionId);
+    this.waves.forget(client.sessionId);
     this.lastJumpAtBySessionId.delete(client.sessionId);
     if (username) void recordOfficeActivity(this.officeId, username, "office.leave");
     this.clearSessionState(client.sessionId);
@@ -1055,8 +1045,12 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   /** Reads sign-in and role of a connected person again, in one office or in all. */
   static async recheckMember(username: string, officeId?: string) {
-    const rooms = officeId ? [...OfficeRoom.roomsByOffice.get(officeId) ?? []] : [...OfficeRoom.roomsByOffice.values()].flatMap(entry => [...entry]);
-    await Promise.all(rooms.map(room => room.recheckPerson(username)));
+    await Promise.all(OfficeRoom.roomsOf(officeId).map(room => room.recheckPerson(username)));
+  }
+  private static roomsOf(officeId?: string) { return officeId ? [...OfficeRoom.roomsByOffice.get(officeId) ?? []] : [...OfficeRoom.roomsByOffice.values()].flatMap(entry => [...entry]); }
+
+  static async tellAboutBookings(username: string, officeId?: string) {
+    for (const room of OfficeRoom.roomsOf(officeId)) for (const client of room.clients) if (room.usernamesBySessionId.get(client.sessionId) === username) client.send(BOOKING_NOTICES_EVENT, {});
   }
 
   static broadcastPlatformFeatures(flags: { mapEditing: boolean; propEditing: boolean }) {
@@ -1076,6 +1070,10 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     return kickedClientCount;
   }
 
+  static peopleInside(officeId: string) {
+    return namesInside([...OfficeRoom.roomsByOffice.get(officeId) ?? []].flatMap(room => [...room.state.players.values()]));
+  }
+
   static closeOffice(officeId: string) {
     const spotlights = new Set<Spotlight>();
     for (const room of OfficeRoom.roomsByOffice.get(officeId) ?? []) {
@@ -1090,12 +1088,12 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   static deskAssignmentAppliedVersion(officeId: string): number | null {
     const rooms = [...(OfficeRoom.roomsByOffice.get(officeId) ?? [])];
-    return rooms.length ? Math.min(...rooms.map(room => room.mapConfigVersion)) : null;
+    return rooms.length ? Math.min(...rooms.map(room => room.desksVersion)) : null;
   }
 
   static async prepareDeskAssignment(fence: DeskAssignmentFence) {
     const rooms = OfficeRoom.roomsByOffice.get(fence.officeId) ?? new Set<OfficeRoom>();
-    if ([...rooms].some(room => room.mapConfigVersion > fence.expectedConfigVersion))
+    if ([...rooms].some(room => room.desksVersion > fence.expectedConfigVersion))
       throw new DeskAssignmentError("conflict", DESK_ASSIGNMENT_MAP_CHANGED_LABEL);
     const operation = deskAssignmentFences.prepare(fence);
     const preparations = [...rooms].map(room => {
@@ -1119,8 +1117,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   /** Saves arrive in bursts; collapse them to one in-flight read plus one trailing read per office. */
   private static readonly refreshOfficeMap = coalescedByKey(async (officeId: string) => {
     const projection = await readOfficeMapProjection(database, officeId);
-    for (const room of OfficeRoom.roomsByOffice.get(officeId) ?? []) room.applyMapConfig(projection.config, projection.configVersion);
-    deskAssignmentFences.applied(officeId, projection.configVersion);
+    for (const room of OfficeRoom.roomsByOffice.get(officeId) ?? []) room.applyMapConfig(projection.config, projection.configVersion, projection.desksVersion);
+    deskAssignmentFences.applied(officeId, projection.desksVersion);
   });
 
   static updateMap(officeId: string) {
@@ -1158,13 +1156,18 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   /** Counts this room's map broadcasts. Clients order props patches by it, because a props-only save leaves the map configVersion unchanged. */
   private mapRevision = 0;
 
-  private applyMapConfig(config: unknown, configVersion = this.mapConfigVersion) {
-    if (configVersion < this.mapConfigVersion) return;
+  private officeMapMessage() {
+    return { config: this.mapConfig, configVersion: this.mapConfigVersion, desksVersion: this.desksVersion, revision: this.mapRevision };
+  }
+
+  private applyMapConfig(config: unknown, configVersion = this.mapConfigVersion, desksVersion = Math.max(configVersion, this.desksVersion)) {
+    if (configVersion < this.mapConfigVersion || desksVersion < this.desksVersion) return;
     const previousConfig = this.mapConfig;
     const nextLayout = this.parseMapLayout(config);
     const impact = classifyMapChange(this.mapLayout, nextLayout);
     const { worldGeometryChanged, navigationChanged, seatsChanged } = impact;
     this.mapConfigVersion = configVersion;
+    this.desksVersion = desksVersion;
     // A moved decoration must not cancel everyone's walks; only changes that can
     // invalidate a route, seat or desk walk do.
     if (navigationChanged) {
@@ -1185,7 +1188,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     }
     this.privacy?.mapChanged(this.privateFrame());
     const assignment = deskAssignmentFences.current(this.officeId);
-    if (assignment && configVersion >= assignment.newConfigVersion) this.privacy?.releaseAssignment(assignment.operationId);
+    if (assignment && desksVersion >= assignment.newConfigVersion) this.privacy?.releaseAssignment(assignment.operationId);
     if (navigationChanged) for (const [sessionId, route] of this.autoRoutes) {
       if (!route.deskZoneId) continue;
       this.autoRoutes.delete(sessionId);
@@ -1210,7 +1213,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     if (detachedVehicles) this.refreshVehicleCollisionWorlds();
     if (worldGeometryChanged) this.worldVersion += 1;
     this.lockedZoneIds = new Set([...this.lockedZoneIds].filter((id) => this.mapLayout.zones.some((zone) => zone.id === id)));
-    let relocatedPlayers = 0;
+    let relocatedPlayers = 0, heightAt: GroundHeight | undefined;
     for (const [sessionId, player] of this.state.players) {
       if (worldGeometryChanged) player.worldVersion = this.worldVersion;
       if (player.sittingPropId && !this.seatIndex.has(player.sittingPropId)) player.sittingPropId = "";
@@ -1218,7 +1221,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
         const others = [...this.state.players.entries()].filter(([otherId]) => otherId !== sessionId).map(([, other]) => ({ x: other.x, z: other.z }));
         const accessWorld = this.movementAccessWorld(sessionId, this.world);
         // Step aside to the nearest free spot before falling back to a spawn point.
-        const spawn = findNearestWalkable({ x: player.x, z: player.z }, others, accessWorld) ?? findAccessibleSpawn(others, accessWorld);
+        const spawn = findNearestWalkable({ x: player.x, z: player.z }, others, accessWorld, heightAt ??= groundHeight(nextLayout)) ?? findAccessibleSpawn(others, accessWorld);
         if(!spawn){player.presence="away";this.closeSession(sessionId,NO_PLACE_CLOSE_CODE,NO_PLACE_LABEL);continue;}
         player.x = spawn.x;
         player.z = spawn.z;
@@ -1237,11 +1240,11 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       realtimeRuntimeMetrics.increment("mapPropsPatches");
       this.broadcast("props-changed", patch);
     } else {
-      this.broadcast("office-map", { config, configVersion: this.mapConfigVersion, revision: this.mapRevision });
+      this.broadcast("office-map", this.officeMapMessage());
     }
     this.updatePrivateMembership();
     this.updateProximity();
-    sendDeskAssignmentNotices(this.clients, this.usernamesBySessionId, affectedOwners, this.officeId, this.mapConfigVersion);
+    sendDeskAssignmentNotices(this.clients, this.usernamesBySessionId, affectedOwners, this.officeId, this.desksVersion);
   }
 
   /** Keep collision footprints aligned with movable vehicle props in the scene. */
@@ -2176,8 +2179,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
           );
           // Measure the 3 m radius from the seat's nearest edge rather than its
           // center, so larger chairs/benches have a useful and consistent range.
-          // Only seats in the player's own room: a bed behind a shared wall is within 3 m but out of reach.
-          const nearbySeat = this.seatIndex.nearest(player, autoSitSeatRadius, occupiedSeatIds, (seat) => sameRoom(player, seat.prop, this.mapLayout.zones));
+          // Only seats in reach: a bed behind a shared wall or a bench on a cliff is within 3 m as well.
+          const nearbySeat = this.seatIndex.nearest(player, autoSitSeatRadius, occupiedSeatIds, (seat) => isSeatInReach(player, seat, this.mapLayout.zones, this.world));
           if (!nearbySeat) {
             this.pendingSitsBySessionId.delete(sessionId);
           } else if (!pendingSit || pendingSit.propId !== nearbySeat.seatId || pendingPositionChanged) {

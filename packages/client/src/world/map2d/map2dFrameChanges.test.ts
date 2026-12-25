@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Map2dFrameChanges } from "./map2dFrameChanges";
+import { Map2dFrameChanges, SPRITE_REDRAW_INTERVAL_MS, spriteRedrawDue } from "./map2dFrameChanges";
 import { Map2dPlayerFrames } from "./map2dPlayerFrames";
 import type { Map2dPlayer } from "./map2dDynamicLayer";
 import { playerName } from "../../identity/playerName";
@@ -88,13 +88,13 @@ test("dirty comparison catches a speaking set mutated in place and skips unchang
   input.speaking.clear();
   assert.equal(changes.update(input, p, 0, 0), true);
 });
-test("decorations animate until expiry then redraw removal once", () => {
+test("words over people are drawn once when they come, once when they go, and stand still between", () => {
   const changes = new Map2dFrameChanges();
   const input = frameInputs();
   const p = projection();
   input.decorations.push({ sessionId: "local", text: "😊", expiresAtMs: 100 });
   assert.equal(changes.update(input, p, 0, 0), true);
-  assert.equal(changes.update(input, p, 0, 0), true);
+  assert.equal(changes.update(input, p, 0, 0), false);
   assert.equal(changes.activeDecorations.length, 1);
   input.nowMs = 100;
   assert.equal(changes.update(input, p, 0, 0), true);
@@ -148,4 +148,9 @@ test("image revisions, config, dimensions, local-player and resume invalidation 
   assert.equal(changes.update(input, p, 1, 1), false);
   changes.invalidate();
   assert.equal(changes.update(input, p, 1, 1), true);
+});
+test("pictures of moving people change twelve times a second, and only while somebody moves", () => {
+  assert.equal(spriteRedrawDue(false, 200, 0), false);
+  assert.equal(spriteRedrawDue(true, SPRITE_REDRAW_INTERVAL_MS - 1, 0), false);
+  assert.equal(spriteRedrawDue(true, SPRITE_REDRAW_INTERVAL_MS, 0), true);
 });

@@ -3,7 +3,8 @@ import test from "node:test";
 import { campusWorldFromConfig, isPositionWalkable, readRoomLayout, type RoomLayout, type RoomLayoutFloor } from "../index.js";
 import { ART_VOXELS_PER_M } from "../voxelArt/artGrid.js";
 import { GROUND_TILE_PX, paintGroundSide, paintGroundTile } from "./groundPainter.js";
-import { groundHeight, planGround } from "./groundPlan.js";
+import { FLOOR_LOOKS, type FloorLookId } from "./floorLooks.js";
+import { BULGE_PX, changesHeight, groundHeight, planGround } from "./groundPlan.js";
 import { groundRelief } from "./groundRelief.js";
 import { levelBlockers, MAX_STEP_M } from "./levelBlockers.js";
 import { MAX_FLOOR_RISE_M } from "./readSurfaces.js";
@@ -38,13 +39,24 @@ test("the ground is as high as the floor on top of it, and steps climb evenly", 
   assert.equal(groundHeight({ ...EVERYTHING, ground: undefined })(-4, 0), 0, "older maps stay flat");
 });
 
+test("exactly the floors that lie higher or lower than the ground are said to change it", () => {
+  for (const look of Object.keys(FLOOR_LOOKS) as FloorLookId[]) {
+    const layout = garden([floor("one", 0, 0, 6, 6, look)]), at = groundHeight(layout);
+    assert.equal(changesHeight(layout.floors![0]!), at(0, 0) !== 0 || at(-2.95, 0) !== 0, look);
+  }
+  assert.ok(changesHeight(floor("raised", 0, 0, 6, 6, "parquet", { rise: 0.5 })));
+});
+
 test("the pieces for 3D cover the map once, at the height one stands on, and every difference has a side", () => {
   const plan = planGround(EVERYTHING), { tops, sides } = groundRelief(plan), at = groundHeight(EVERYTHING), width = plan.widthPx;
   const level = new Int16Array(width * plan.depthPx).fill(-999);
   for (const { left, right, top, bottom, level: height } of tops) for (let y = top; y < bottom; y += 1) for (let x = left; x < right; x += 1) { assert.equal(level[y * width + x], -999, "no two pieces in one place"); level[y * width + x] = height; }
   assert.ok(!level.includes(-999), "no holes");
+  // The front of a hill bulges in the picture; people in front of it still stand on the low ground.
+  const inBulge = (x: number, y: number) => plan.floors.some((hill) => hill.bulges && x >= hill.left && x < hill.right && y >= hill.bottom && y < hill.bottom + BULGE_PX);
   for (let i = 0; i < 20000; i += 1) {
     const x = (i * 7919) % width, y = (i * 104729) % plan.depthPx;
+    if (inBulge(x, y)) continue;
     assert.ok(Math.abs(level[y * width + x]! / ART_VOXELS_PER_M - at((x + 0.5) / ART_VOXELS_PER_M - SIZE_M / 2, (y + 0.5) / ART_VOXELS_PER_M - SIZE_M / 2)) < 1e-6, `${x}, ${y}`);
   }
   // Both ways of measuring the upright ground must agree: side by side pixels, and the sides that are drawn.

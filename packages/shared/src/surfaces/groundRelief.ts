@@ -53,7 +53,7 @@ function addChanges(changes: Set<number>, floors: readonly FloorPlan[], floor: F
   }
 }
 
-/** Heights along row `y`, the same rule as `groundHeight`. */
+/** Heights along row `y`, the same rule as `levelAt`. */
 function runsAt(floors: readonly FloorPlan[], shaping: ReadonlySet<number>, y: number, widthPx: number): Run[] {
   const onRow = floors.flatMap((floor, index) => (y >= floor.top && y < reachesSouth(floor) && shaping.has(index) ? [{ floor, index }] : [])), changes = new Set([0, widthPx]), runs: Run[] = [];
   for (const { floor } of onRow) addChanges(changes, floors, floor, y, widthPx);
@@ -76,7 +76,7 @@ function runsAt(floors: readonly FloorPlan[], shaping: ReadonlySet<number>, y: n
 }
 const sameRuns = (a: readonly Run[], b: readonly Run[]) => a.length === b.length && a.every((run, i) => run.from === b[i]!.from && run.to === b[i]!.to && run.level === b[i]!.level && run.floor === b[i]!.floor);
 
-/** The ground of a map as flat pieces and the upright sides between them, for the 3D view. Heights are those of `groundHeight`. */
+/** The ground of a map as flat pieces and the upright sides between them, for the 3D view. Heights are those of `groundHeight`, and the bulging front of a hill belongs to the hill. */
 export function groundRelief(plan: GroundPlan): GroundRelief {
   const { floors, widthPx, depthPx } = plan, tops: GroundTop[] = [], sides: GroundSideFace[] = [], shaping = shapingFloors(floors);
   if (!shaping.size) return { tops: [{ left: 0, right: widthPx, top: 0, bottom: depthPx, level: 0 }], sides };

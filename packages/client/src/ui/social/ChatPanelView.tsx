@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
-import type { ChatThreadSummary } from "@gammyverse/shared";
+import { CHAT_MAX_TEXT_CHARS, type ChatThreadSummary } from "@gammyverse/shared";
 import type { ChatMessage } from "./chatTypes";
+import { CHAT_DRAFT_WORDS } from "./chatDrafts";
 import { chatThreadLabel, shouldSendChatOnEnter, unreadLabel } from "./chatPresentation";
 import { dmThreadForUsername } from "./socialState";
 
@@ -138,13 +139,13 @@ function ChatMessages(props: ChatViewProps) {
 }
 
 function ChatComposer(props: ChatViewProps & { inputRef: RefObject<HTMLTextAreaElement | null> }) {
-  const canSend = props.connected && props.text.trim().length > 0;
+  const canSend = props.connected && props.text.trim().length > 0 && props.text.length <= CHAT_MAX_TEXT_CHARS, label = chatThreadLabel(props.thread, props.summaries);
   return <form className="chat-composer" onSubmit={(event) => {
     event.preventDefault();
     if (canSend) props.onSend();
   }}>
-    <textarea ref={props.inputRef} aria-label={`Message ${chatThreadLabel(props.thread, props.summaries)}`} rows={CHAT_COMPOSER_ROWS}
-      placeholder={`Message ${chatThreadLabel(props.thread, props.summaries)}…`} value={props.text}
+    <textarea ref={props.inputRef} aria-label={`Message ${label}`} rows={CHAT_COMPOSER_ROWS}
+      placeholder={`Message ${label}…`} value={props.text}
       onChange={(event) => props.onText(event.target.value)}
       onKeyDown={(event) => {
         if (shouldSendChatOnEnter(event.key, event.shiftKey, event.nativeEvent.isComposing, event.keyCode)) {
@@ -152,8 +153,8 @@ function ChatComposer(props: ChatViewProps & { inputRef: RefObject<HTMLTextAreaE
           if (canSend) props.onSend();
         }
       }} />
-    <div className="chat-composer-footer"><small>{CHAT_LABELS.composerHint}</small>
-      <button type="submit" disabled={!canSend}>Send <span aria-hidden="true">↑</span></button>
+    <div className="chat-composer-footer"><small>{props.text.length > CHAT_MAX_TEXT_CHARS ? CHAT_DRAFT_WORDS.tooLong(props.text.length - CHAT_MAX_TEXT_CHARS) : CHAT_LABELS.composerHint}</small>
+      <button type="submit" disabled={!canSend}>{CHAT_DRAFT_WORDS.sendTo[props.thread] ?? CHAT_DRAFT_WORDS.sendToPerson(label)} <span aria-hidden="true">↑</span></button>
     </div>
   </form>;
 }

@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { DisconnectReason, RoomEvent, type Room } from "livekit-client";
+import { ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE } from "@gammyverse/shared";
+import { CONSENTED_CLOSE_CODE } from "../connection/officeReconnection";
+import { officeVoiceListener, openOfficeVoice, voiceThroughConnection, type OfficeVoiceParts } from "./officeVoice";
+import { VoiceAudience } from "./voiceAudience";
+import { VoiceHold } from "./voiceHold";
+import type { VoiceTarget } from "./voiceTarget";
+
+const DROPPED_CLOSE_CODE = 1006;
+const meeting: VoiceTarget = { kind: "meeting", id: "room", officeId: "office", sessionKey: "session" };
+const flush = async () => { for (let turn = 0; turn < 40; turn++) await Promise.resolve(); };
+
+class FakeRoom {
+  state = "connecting"; activeSpeakers = []; remoteParticipants = new Map(); permissions: { allowAll: boolean; people: string[] }[] = [];
+  private readonly handlers = new Map<string, Set<(...args: unknown[]) => void>>();
+  localParticipant = { audioTrackPublications: new Map(), videoTrackPublications: new Map(), trackPublications: new Map(),
+    setMicrophoneEnabled: async () => {}, setCameraEnabled: async () => {}, setScreenShareEnabled: async () => {},
+    setTrackSubscriptionPermissions: (allowAll: boolean, entries: { participantIdentity: string }[]) => { this.permissions.push({ allowAll, people: entries.map(entry => entry.participantIdentity) }); } };
+  on(event: string, handler: (...args: unknown[]) => void) { this.handlers.set(event, (this.handlers.get(event) ?? new Set()).add(handler)); return this; }
+  off(event: string, handler: (...args: unknown[]) => void) { this.handlers.get(event)?.delete(handler); return this; }
+  emit(event: string, ...args: unknown[]) { this.handlers.get(event)?.forEach(handler => handler(...args)); }
+  async connect() { this.state = "connected"; this.emit("connected"); }
+  async disconnect() { this.state = "disconnected"; }
+  as() { return this as unknown as Room; }
+}
+function office() {
+  const calls: string[] = []; const note = (name: string) => (...args: unknown[]) => { calls.push([name, ...args.map(value => value instanceof FakeRoom ? "room" : typeof value === "object" && value ? "…" : String(value))].join(" ")); };
+  const audience = new VoiceAudience(() => new Set(), () => "me");
+  audience.know({ kind: "meeting", mediaTarget: { id: "room" }, members: [{ sessionId: "me", mediaIdentity: "me-media" }, { sessionId: "anna", mediaIdentity: "anna-media" }] });
+  const parts: OfficeVoiceParts = {
+    audience, viewer: { roomChanged: note("viewer.room"), participantsChanged: note("viewer.participants"), speakersChanged: note("viewer.speakers") },
+    output: { attach: note("sound on"), detach: note("sound off"), detachAll: matches => { calls.push(`all sound off, spotlight ${matches!({ username: "x", kind: "spotlight", source: "microphone" })}`); } },
+    showState: note("state"), showRoom: note("room"), showSpeakers: note("speakers"), showOwnTracks: note("own"), reportActivity: note("activity"), prepareMicrophone: note("microphone"), notice: note("notice"),
+  };
+  return { calls, parts };
+}
+
+test("entering a room tells the media server who may listen, as soon as the connection stands", async () => {
+  const { calls, parts } = office(); const room = new FakeRoom(); const listener = officeVoiceListener(parts);
+  listener.roomChanged!(room.as(), meeting);
+  assert.deepEqual(calls, ["viewer.room room", "all sound off, spotlight false", "room room meeting", "activity room"]);
+  await room.connect();
+  assert.deepEqual(room.permissions, [{ allowAll: false, people: ["anna-media"] }]);
+});
+
+test("a camera that is switched on reaches the preview, the office and the listener list; a microphone is prepared too", () => {
+  const { calls, parts } = office(); let refreshed = 0; const listener = officeVoiceListener({ ...parts, audience: { enter() {}, refresh() { refreshed++; } } }); const room = new FakeRoom().as();
+  listener.localTracksChanged!(room, { source: "camera" } as never); assert.equal(refreshed, 1); assert.deepEqual(calls, ["own room", "activity room"]);
+  listener.localTracksChanged!(room, { source: "microphone", audioTrack: {} } as never); assert.equal(refreshed, 2); assert.equal(calls.at(-1), "microphone room …");
+});
+
+test("only sound is played, and a room that was left reports nothing any more", () => {
+  const { calls, parts } = office(); const listener = officeVoiceListener(parts); const room = new FakeRoom(); listener.roomChanged!(room.as(), meeting); calls.length = 0;
+  const participant = { identity: "anna-0123456789abcdef", name: "Anna" } as never;
+  for (const kind of ["video", "audio"]) { listener.trackSubscribed!(room.as(), { kind } as never, { source: "microphone" } as never, participant, meeting); listener.trackUnsubscribed!(room.as(), { kind } as never, participant); }
+  assert.deepEqual(calls, ["sound on … …", "sound off …"]);
+  room.emit(RoomEvent.TrackMuted); assert.equal(calls.at(-1), "activity room");
+  listener.roomChanged!(null, null); assert.equal(calls.at(-1), "activity null"); const said = calls.length;
+  room.emit(RoomEvent.TrackMuted); assert.equal(calls.length, said);
+});
+
+function voice() {
+  const { calls, parts } = office(); const page = { document: Object.assign(new EventTarget(), { visibilityState: "visible" }), window: new EventTarget() };
+  let online = true; let tokens = 0; let asked = 0; const rooms: FakeRoom[] = []; const waiting: (() => void)[] = [];
+  const opened = openOfficeVoice({ parts, page, askForPlace: () => { asked++; }, currentTarget: () => meeting, dependencies: {
+    createRoom: async () => { const room = new FakeRoom(); rooms.push(room); return { room: room.as(), events: RoomEvent, disconnectError: () => new Error("gone"), authorizationDenied: () => false }; },
+    fetchToken: async () => { tokens++; if (!online) throw new Error("offline"); return { url: "wss://voice", token: "ticket" }; },
+    schedule: callback => { waiting.push(callback); return () => { waiting.splice(waiting.indexOf(callback), 1); }; },
+  } });
+  return { ...opened, calls, page, rooms, waiting, tokens: () => tokens, asked: () => asked, network: (up: boolean) => { online = up; } };
+}
+
+test("voice tries again at once when the network returns, and rests while the browser has put the page away", async () => {
+  const f = voice(); f.session.setTarget(meeting); await flush(); assert.equal(f.rooms.length, 1);
+  f.network(false); f.rooms[0]!.emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE); await flush(); assert.equal(f.waiting.length, 1);
+  f.network(true); f.page.window.dispatchEvent(new Event("online")); await flush();
+  assert.equal(f.waiting.length, 0); assert.equal(f.rooms.length, 2); assert.equal(f.tokens(), 2);
+  f.page.window.dispatchEvent(new Event("pagehide")); await flush(); assert.equal(f.rooms[1]!.state, "disconnected");
+  f.page.window.dispatchEvent(new Event("pageshow")); await flush(); assert.equal(f.asked(), 1); assert.equal(f.rooms.length, 3);
+  await f.close(); f.page.window.dispatchEvent(new Event("pageshow")); f.page.window.dispatchEvent(new Event("online")); await flush();
+  assert.equal(f.asked(), 1); assert.equal(f.rooms.length, 3, "a closed session does not come back"); assert.equal(f.rooms[2]!.state, "disconnected");
+});
+
+test("a lost office connection keeps voice for the hold; only a longer loss or a final goodbye ends it", () => {
+  const calls: string[] = []; let timeUp = () => {};
+  const hold = new VoiceHold(() => {}, callback => { timeUp = callback; return () => { timeUp = () => {}; }; });
+  const session = { suspend: (reason?: string) => { calls.push(`suspend ${reason}`); }, resume: (target: unknown, reason?: string) => { calls.push(`resume ${target} ${reason}`); }, dispose: async () => { calls.push("dispose"); } };
+  const connection = voiceThroughConnection(hold, () => session, () => calls.push("leave place"));
+  connection.lost(); assert.equal(hold.held, true); assert.deepEqual(calls, [], "the conversation goes on");
+  timeUp(); assert.deepEqual(calls, ["leave place", "suspend realtime"]);
+  connection.returned(); assert.equal(calls.at(-1), "resume null realtime");
+  for (const code of [CONSENTED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE]) { calls.length = 0; hold.end(); connection.lost(); connection.ended(code); assert.equal(hold.held, false, "a kick ends the hold at once"); assert.deepEqual(calls, ["dispose"]); }
+  calls.length = 0; connection.ended(DROPPED_CLOSE_CODE); assert.deepEqual(calls, ["suspend realtime"]);
+});

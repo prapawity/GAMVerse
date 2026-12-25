@@ -54,9 +54,10 @@ class FakeRoom {
   context = new FakeContext();
   handlers = new Map<string, any>();
   published: FakeMicrophone[] = [];
+  constructor(private readonly microphone: FakeMicrophone) {}
   localParticipant: any = {
     audioTrackPublications: new Map(), videoTrackPublications: new Map(),
-    setMicrophoneEnabled: async () => undefined, setCameraEnabled: async () => undefined, setScreenShareEnabled: async () => undefined,
+    setMicrophoneEnabled: async (enabled: boolean) => { if (enabled) await this.localParticipant.publishTrack(this.microphone); }, setCameraEnabled: async () => undefined, setScreenShareEnabled: async () => undefined,
     unpublishTrack: async () => { this.localParticipant.audioTrackPublications.clear(); },
     publishTrack: async (track: FakeMicrophone) => {
       track.setAudioContext(this.context);
@@ -76,10 +77,10 @@ async function flush() { for (let index = 0; index < 80; index++) await Promise.
 
 test("a microphone that is kept across a room change is still audible through the noise filter", async () => {
   const { filter } = filterFixture();
-  const rooms: FakeRoom[] = [];
+  const rooms: FakeRoom[] = []; const microphone = new FakeMicrophone();
   const session = new VoiceRoomSession<VoiceRoom>({
     createRoom: async () => {
-      const room = new FakeRoom(); rooms.push(room);
+      const room = new FakeRoom(microphone); rooms.push(room);
       return { room: room as never, events: RoomEvent, disconnectError: (reason?: DisconnectReason) => new Error(String(reason)), authorizationDenied: () => false };
     },
     fetchToken: async () => ({ url: "wss://fixture", token: "token" }),
@@ -88,8 +89,7 @@ test("a microphone that is kept across a room change is still audible through th
     localTracksChanged: (_room, publication) => { if (publication) void filter.set(publication.track as LocalAudioTrack, true); },
   });
   session.setTarget(target); await flush();
-  const microphone = new FakeMicrophone();
-  await rooms[0]!.localParticipant.publishTrack(microphone); await flush();
+  await session.setMuted(false); await flush();
   assert.equal(audible(microphone), true, "the filter runs in the first room");
   session.setTarget({ ...target, id: "group-b" }); await flush();
   assert.equal(rooms[0]!.context.state, "closed", "LiveKit closes the context of the room that was left");

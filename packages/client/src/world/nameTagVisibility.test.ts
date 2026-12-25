@@ -26,3 +26,8 @@ test("tags in closed rooms and in the 2D map stay hidden in every view", () => {
     assert.equal(shouldShowNameTag({ ...BASE, firstPerson, map2d: true }), false);
   }
 });
+
+test("in first person a wall hides a name, from above it does not", () => {
+  assert.equal(shouldShowNameTag({ ...BASE, firstPerson: true, behindWall: true }), false);
+  assert.equal(shouldShowNameTag({ ...BASE, behindWall: true }), true);
+});

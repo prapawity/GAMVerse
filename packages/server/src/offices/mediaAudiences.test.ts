@@ -12,7 +12,7 @@ const OFFICE_ID = "00000000-0000-4000-8000-000000000009";
 type Internals = {
   applyMapConfig(config: unknown, version: number): void; updateMeetingMembership(): void; updateProximity(): void;
   sessionSecurity: SessionSecurity; privacy: PrivateConversations; proximityGroups: ProximityGroups; spotlight: Spotlight;
-  mediaIdentityBySessionId: Map<string, string>; usernamesBySessionId: Map<string, string>;
+  mediaZoneBySessionId: Map<string, { id: string }>; mediaIdentityBySessionId: Map<string, string>; usernamesBySessionId: Map<string, string>;
 };
 
 test("each voice room admits exactly the people the ticket rules admit", async () => {
@@ -40,6 +40,11 @@ test("each voice room admits exactly the people the ticket rules admit", async (
     carol.x = 0; carol.z = 0; refresh();
     assert.deepEqual(admitted(meeting), [], "walking out ends the access even though the room itself stays");
     assert.deepEqual(admitted(internal.spotlight.grant("alice", false)!.roomName), ["alice-media", "bob-media", "carol-media"]);
+    internal.privacy.access.lockForMeeting("room", ["alice", "bob"], Date.now());
+    for (const id of ["alice", "carol"]) Object.assign(room.state.players.get(id)!, { x: 15, z: 15 });
+    refresh();
+    assert.equal(internal.mediaZoneBySessionId.get("carol")?.id, "room", "carol stands in the locked room");
+    assert.deepEqual(admitted(internal.privacy.descriptor("room").roomName), ["alice-media"], "but was not let in");
     internal.sessionSecurity.revoke("bob");
     for (const identities of OfficeRoom.mediaAudiences().values()) assert.equal(identities.has("bob-media"), false);
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }

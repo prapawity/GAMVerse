@@ -21,13 +21,16 @@ function paintLayer(paint: WallPaint, columns: number, rows: number, mirrored = 
   return pixels;
 }
 
+/** A box in a batch: its number there, its size in its own space, and the part of it that the camera reads. */
+type Placed = { id: number; box: THREE.Box3; thing: FadingThing };
+
 /** All walls and doors of a map in two draw calls: solid ones, and glass ones that throw no shadow. */
 export class MapWalls3d {
   readonly root = new THREE.Group();
   readonly fading: FadingThing[] = [];
   private readonly layers = new PaintedLayers(WALL_REPEAT_PX, LAYER_HEIGHT_PX, FIRST_LAYERS, true);
   private readonly material = createWallMaterial(this.layers);
-  private readonly leaves = new Map<string, { leaf: DoorLeaf; mesh: THREE.BatchedMesh; id: number }[]>();
+  private readonly leaves = new Map<string, (Placed & { leaf: DoorLeaf; mesh: THREE.BatchedMesh })[]>();
 
   private readonly heightAt: GroundHeight;
 
@@ -45,10 +48,10 @@ export class MapWalls3d {
     if (!count) return null;
     const mesh = new THREE.BatchedMesh(count, count * VERTICES_PER_BOX, count * INDICES_PER_BOX, this.material);
     mesh.castShadow = mesh.receiveShadow = true;
-    for (const piece of pieces) this.place(mesh, wallGeometry(piece, { front: this.faceLayer(piece.front, piece.height), back: this.faceLayer(piece.back, piece.height) }), wallMatrix(piece, this.offset.x, this.offset.z, standingLevel(this.heightAt, piece, WALL_REACH_M)));
+    for (const piece of pieces) this.place(mesh, wallGeometry(piece, { front: this.faceLayer(piece.front, piece.height), back: this.faceLayer(piece.back, piece.height) }), wallMatrix(piece, this.offset.x, this.offset.z));
     for (const leaf of leaves) {
-      const id = this.place(mesh, leafGeometry(leaf, { front: this.doorLayer(leaf, false), back: this.doorLayer(leaf, true) }, DOOR_EDGE[leaf.style]), this.leafPlace(leaf, 0));
-      const entry = { leaf, mesh, id }, known = this.leaves.get(leaf.doorId);
+      const placed = this.place(mesh, leafGeometry(leaf, { front: this.doorLayer(leaf, false), back: this.doorLayer(leaf, true) }, DOOR_EDGE[leaf.style]), this.leafPlace(leaf, 0));
+      const entry = { ...placed, leaf, mesh }, known = this.leaves.get(leaf.doorId);
       if (known) known.push(entry); else this.leaves.set(leaf.doorId, [entry]);
     }
     return mesh;
@@ -58,14 +61,15 @@ export class MapWalls3d {
     return leafMatrix(leaf, progress, this.offset.x, this.offset.z, standingLevel(this.heightAt, { x: leaf.hingeX, z: leaf.hingeZ }, WALL_REACH_M));
   }
 
-  private place(mesh: THREE.BatchedMesh, geometry: THREE.BufferGeometry, matrix: THREE.Matrix4): number {
+  private place(mesh: THREE.BatchedMesh, geometry: THREE.BufferGeometry, matrix: THREE.Matrix4): Placed {
     const id = mesh.addInstance(mesh.addGeometry(geometry)), colour = new THREE.Vector4(1, 1, 1, 1);
     mesh.setMatrixAt(id, matrix);
     mesh.setColorAt(id, colour);
     geometry.computeBoundingBox();
-    this.fading.push({ bounds: geometry.boundingBox!.clone().applyMatrix4(matrix), setOpacity: (opacity) => { colour.w = opacity; mesh.setColorAt(id, colour); } });
+    const box = geometry.boundingBox!, thing = { bounds: box.clone().applyMatrix4(matrix), setOpacity: (opacity: number) => { colour.w = opacity; mesh.setColorAt(id, colour); } };
+    this.fading.push(thing);
     geometry.dispose();
-    return id;
+    return { id, box, thing };
   }
 
   private faceLayer(face: WallFace, heightM: number): number {
@@ -83,7 +87,11 @@ export class MapWalls3d {
 
   /** Turns the leaves of a door: 0 closed, 1 open. */
   openDoor(doorId: string, progress: number): void {
-    for (const { leaf, mesh, id } of this.leaves.get(doorId) ?? []) mesh.setMatrixAt(id, this.leafPlace(leaf, progress));
+    for (const { leaf, mesh, id, box, thing } of this.leaves.get(doorId) ?? []) {
+      const place = this.leafPlace(leaf, progress);
+      mesh.setMatrixAt(id, place);
+      thing.bounds.copy(box).applyMatrix4(place);
+    }
   }
 
   dispose(): void {

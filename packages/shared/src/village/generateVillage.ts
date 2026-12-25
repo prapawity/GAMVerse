@@ -12,14 +12,14 @@ import { RoomPen } from "./roomPen.js";
 import { seededPick, type SeededPick } from "./seededPick.js";
 import { drawBuildings, laneEdge, sharedBuildings } from "./sharedBuildings.js";
 import { drawGround, drawStreets } from "./streets.js";
-import { planVillage, VILLAGE_FRONT_M, type VillageLot } from "./villagePlan.js";
+import { gardenGround } from "./villageEdges.js";
+import { planVillage, type VillageLot } from "./villagePlan.js";
 
 export type { VillageLanguage } from "./roomNames.js";
 export type VillageInputs = { teamCount: number; peoplePerTeam: number; teamNames?: readonly string[]; seed?: number; language?: VillageLanguage };
-export type GeneratedVillage = { layout: RoomLayout; /** Mistakes in the designs; a test keeps this empty. */ issues: readonly string[] };
+export type GeneratedVillage = { layout: RoomLayout; /** Mistakes in the designs; a test keeps this empty. */ issues: readonly string[]; /** Things that a design puts where the server refuses them. */ leftOut: readonly string[] };
 
 const DEFAULT_SEED = 7;
-const PARK_BEHIND_M = 1.6;
 const GARDEN_COLOUR = "#8fbf6a";
 const WORDS = { team: { en: "Team", th: "ทีม" }, desk: { en: "Office", th: "Office" } } as const satisfies Record<string, LocalText>;
 
@@ -38,7 +38,8 @@ export function generateVillage({ teamCount, peoplePerTeam, teamNames = [], seed
   doors.push(...drawBuildings(map, pick, plan.lots, buildings, language));
   drawGrounds(map, pick, plan.lots, language);
   drawStreets(map, plan, pick, doors, language);
-  return { layout: map.layout({ width: plan.width, depth: plan.depth }, GRASS, plan.spawn), issues: map.issues };
+  const layout = map.layout({ width: plan.width, depth: plan.depth }, GRASS, plan.spawn);
+  return { layout, issues: map.issues, leftOut: map.leftOut };
 }
 
 /** The arrival square, and gardens on the free places beside it and between the houses. */
@@ -46,7 +47,7 @@ function drawGrounds(map: MapPen, pick: SeededPick, lots: readonly VillageLot[],
   let next = 0;
   const gardens = lots.flatMap((lot): { design: GroundsDesign; ground: VillageLot["area"] }[] => {
     if (lot.kind === "team" || lot.kind === "shared") return [];
-    const { area } = lot, ground = lot.kind === "park" ? { ...area, z: area.z + (VILLAGE_FRONT_M - PARK_BEHIND_M) / 2, depth: area.depth + VILLAGE_FRONT_M + PARK_BEHIND_M } : area;
+    const ground = gardenGround(lot);
     let design: GroundsDesign | undefined = lot.kind === "square" ? ARRIVAL_SQUARE : undefined;
     for (let i = 0; !design && i < GROUNDS.length; i += 1) { const option = GROUNDS[(next + i) % GROUNDS.length]!; if (option.minWidth <= ground.width && option.minDepth <= ground.depth) { next += i + 1; design = option; } }
     return design ? [{ design, ground }] : [];

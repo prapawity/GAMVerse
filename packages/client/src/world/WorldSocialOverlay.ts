@@ -6,7 +6,7 @@ import {
   type Scene,
   type Camera,
 } from "three";
-import { nearestInteractiveProp, type RoomLayout } from "@gammyverse/shared";
+import { nearestInteractiveProp, type GroundHeight, type RoomLayout } from "@gammyverse/shared";
 import type { Map2dDecoration } from "./map2d/map2dDynamicLayer";
 
 interface OverlayPlayer {
@@ -22,6 +22,7 @@ interface OverlayState {
   layout: RoomLayout | null;
   offsetX: number;
   offsetZ: number;
+  heightAt: GroundHeight;
   visible: boolean;
   nowMs: number;
 }
@@ -90,7 +91,7 @@ export class WorldSocialOverlay {
         texts.join(" "),
         player.x + state.offsetX,
         player.z + state.offsetZ,
-        SOCIAL_LABEL_HEIGHT_M,
+        SOCIAL_LABEL_HEIGHT_M + state.heightAt(player.x + state.offsetX, player.z + state.offsetZ),
         state.camera,
       );
     }
@@ -109,18 +110,15 @@ export class WorldSocialOverlay {
         : null;
     this.highlight.visible = Boolean(nearest);
     if (!nearest) return;
-    this.highlight.position.set(
-      nearest.x + state.offsetX,
-      SOCIAL_HIGHLIGHT_HEIGHT_M,
-      nearest.z + state.offsetZ,
-    );
+    const x = nearest.x + state.offsetX, z = nearest.z + state.offsetZ, groundM = state.heightAt(x, z);
+    this.highlight.position.set(x, groundM + SOCIAL_HIGHLIGHT_HEIGHT_M, z);
     active.add("interaction");
     this.show(
       "interaction",
       `◉ X to open: ${nearest.interaction?.title}`,
-      nearest.x + state.offsetX,
-      nearest.z + state.offsetZ,
-      SOCIAL_PROP_HEIGHT_M,
+      x,
+      z,
+      groundM + SOCIAL_PROP_HEIGHT_M,
       state.camera,
     );
   }

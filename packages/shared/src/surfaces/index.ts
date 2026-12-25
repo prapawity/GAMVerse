@@ -1,9 +1,10 @@
 export { FLOOR_LOOKS, isFloorLook, type FloorLook, type FloorLookId, type GroundPaint } from "./floorLooks.js";
 export { GROUND_TILE_M, GROUND_TILE_PX, groundOverviewSize, paintGroundOverview, paintGroundSide, paintGroundTile, type GroundView } from "./groundPainter.js";
-export { DEFAULT_MAP_SIZE_M, groundHeight, planGround, standingLevel, WALL_REACH_M, type GroundHeight, type GroundPlan } from "./groundPlan.js";
+export { changesHeight, DEFAULT_MAP_SIZE_M, groundHeight, planGround, standingLevel, WALL_REACH_M, type GroundHeight, type GroundPlan } from "./groundPlan.js";
 export { groundRelief, type GroundRelief, type GroundSideFace, type GroundTop } from "./groundRelief.js";
 export { floorBlockers, type FloorBlocker } from "./floorBlockers.js";
 export { levelBlockers, MAX_STEP_M } from "./levelBlockers.js";
+export { isTerrainTooDetailed, terrainBlockers } from "./terrainBlockers.js";
 export { lightPoolOf, type LightPool } from "./lightPool.js";
 export { MAX_FLOOR_RISE_M } from "./readSurfaces.js";
 export { doorPaint, SEE_THROUGH, WALL_LOOKS, WALL_REPEAT_PX, wallColour, withShipWindows, type DoorStyle, type WallLook, type WallPaint } from "./wallLooks.js";

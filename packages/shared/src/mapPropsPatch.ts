@@ -68,7 +68,8 @@ function propId(prop: unknown) {
 }
 
 /** Apply a patch to a config. Returns null when the patch does not fit the config. */
-export type ServerMapState = { config: unknown; configVersion: number; revision?: number };
+/** desksVersion also counts the changes of desk owners, so it tells which of two states with one configVersion is newer. */
+export type ServerMapState = { config: unknown; configVersion: number; desksVersion?: number; revision?: number };
 
 export function applyMapPropsPatch(base: ServerMapState | null, patch: unknown): (ServerMapState & { revision: number }) | null {
   if (!base || !isRecord(base.config) || !isRecord(base.config.layout) || !isRecord(patch)) return null;
@@ -98,7 +99,7 @@ export function applyMapPropsPatch(base: ServerMapState | null, patch: unknown):
     next.push(upserts.has(id) ? upserts.get(id) : prop);
   }
   for (const [id, prop] of upserts) if (!seen.has(id)) next.push(prop);
-  return { config: { ...base.config, layout: { ...base.config.layout, props: next } }, configVersion: configVersion as number, revision: revision as number };
+  return { config: { ...base.config, layout: { ...base.config.layout, props: next } }, configVersion: configVersion as number, ...(base.desksVersion === undefined ? {} : { desksVersion: base.desksVersion }), revision: revision as number };
 }
 
 /** Build the smallest exact patch from `previous` to `next`, or null when a full map must be sent. */

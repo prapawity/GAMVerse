@@ -14,10 +14,13 @@ export type ArtEffect = (typeof ART_EFFECT)[keyof typeof ART_EFFECT];
 
 const SOLID = 1 << 24;
 const EFFECT_SHIFT = 25;
+/** Set on the cubes of a part that keeps a line of its own around it in a sprite: what somebody holds in front of their clothes. */
+export const LINED = 1 << 28;
 
 /** A colour, null to cut a hole, or a function of the cube's place. The function's null leaves that cube as it is. */
 export type ArtPaint = Rgb | null | ((x: number, y: number, z: number, u: number, v: number, w: number) => Rgb | null);
 
+export const artCell = (colour: Rgb, effect: ArtEffect = 0): number => (colour & 0xffffff) | SOLID | (effect << EFFECT_SHIFT);
 export const cellColour = (cell: number): Rgb => cell & 0xffffff;
 export const cellEffect = (cell: number): ArtEffect => ((cell >>> EFFECT_SHIFT) & 7) as ArtEffect;
 
@@ -42,7 +45,7 @@ export class ArtGrid {
   set(x: number, y: number, z: number, colour: Rgb | null, effect: ArtEffect = 0): this {
     const xi = Math.round(x), yi = Math.round(y), zi = Math.round(z);
     if (xi < 0 || yi < 0 || zi < 0 || xi >= this.nx || yi >= this.ny || zi >= this.nz) return this;
-    this.cells[(yi * this.nz + zi) * this.nx + xi] = colour === null ? 0 : (colour & 0xffffff) | SOLID | (effect << EFFECT_SHIFT);
+    this.cells[(yi * this.nz + zi) * this.nx + xi] = colour === null ? 0 : artCell(colour, effect);
     return this;
   }
 
@@ -98,11 +101,10 @@ export class ArtGrid {
 
   /** Puts another model into this one, its corner at (x, y, z). Its empty cubes leave this model as it is. */
   add(part: ArtGrid, x: number, y: number, z: number): this {
-    for (let j = 0; j < part.ny; j += 1) for (let k = 0; k < part.nz; k += 1) for (let i = 0; i < part.nx; i += 1) {
-      const cell = part.cells[(j * part.nz + k) * part.nx + i]!;
-      if (!cell) continue;
-      const xi = x + i, yi = y + j, zi = z + k;
-      if (xi >= 0 && yi >= 0 && zi >= 0 && xi < this.nx && yi < this.ny && zi < this.nz) this.cells[(yi * this.nz + zi) * this.nx + xi] = cell;
+    const from = Math.max(0, -x), to = Math.min(part.nx, this.nx - x);
+    for (let j = Math.max(0, -y); j < part.ny && y + j < this.ny; j += 1) for (let k = Math.max(0, -z); k < part.nz && z + k < this.nz; k += 1) {
+      const source = (j * part.nz + k) * part.nx, target = ((y + j) * this.nz + z + k) * this.nx + x;
+      for (let i = from; i < to; i += 1) { const cell = part.cells[source + i]!; if (cell) this.cells[target + i] = cell; }
     }
     return this;
   }
@@ -112,14 +114,11 @@ export class ArtGrid {
     const q = ((quarters % 4) + 4) % 4;
     if (q === 0) return this;
     const { nx, ny, nz } = this, swap = q % 2 === 1;
-    const out = new ArtGrid(swap ? nz : nx, ny, swap ? nx : nz, this.frontLight);
-    for (let y = 0; y < ny; y += 1) for (let z = 0; z < nz; z += 1) for (let x = 0; x < nx; x += 1) {
-      const cell = this.cells[(y * nz + z) * nx + x]!;
-      if (!cell) continue;
-      const tx = q === 1 ? z : q === 2 ? nx - 1 - x : nz - 1 - z;
-      const tz = q === 1 ? nx - 1 - x : q === 2 ? nz - 1 - z : x;
-      out.cells[(y * out.nz + tz) * out.nx + tx] = cell;
-    }
+    const out = new ArtGrid(swap ? nz : nx, ny, swap ? nx : nz, this.frontLight), from = this.cells, to = out.cells;
+    // How far one step along x and along z goes in the turned grid, and where the first cube of a layer lands.
+    const [alongX, alongZ, first] = q === 1 ? [-nz, 1, (nx - 1) * nz] : q === 2 ? [-1, -nx, nx * nz - 1] : [nz, -1, nz - 1];
+    for (let y = 0, i = 0; y < ny; y += 1) for (let z = 0; z < nz; z += 1)
+      for (let x = 0, at = y * nx * nz + first + z * alongZ; x < nx; x += 1, i += 1, at += alongX) to[at] = from[i]!;
     return out;
   }
 

@@ -39,9 +39,9 @@ export type CameraEvent =
   | { type: "distance"; distanceM: number; maxDistanceM?: number }
   | { type: "elevation"; radians: number };
 
-export function createCameraState(campus: boolean, alignBehind = true): CameraState {
+export function createCameraState(campus: boolean, alignBehind = true, view: CameraState["view"] = "3d"): CameraState {
   return {
-    mode: "tpp", view: "3d", map2dScalePxPerM: MAP2D_DEFAULT_SCALE_PX_PER_M, following: true, followFacing: false, editing: false, campus, arrival: "awaiting-avatar", alignBehind,
+    mode: view === "2d" ? "map2d" : "tpp", view, map2dScalePxPerM: MAP2D_DEFAULT_SCALE_PX_PER_M, following: true, followFacing: false, editing: false, campus, arrival: "awaiting-avatar", alignBehind,
     distanceM: LIVE_OFFICE_FOCUS_DISTANCE_M, zoomRatio: CAMPUS_MAX_ZOOM_RATIO,
     elevationRad: campus ? MathUtils.degToRad(DEFAULT_CAMPUS_ELEVATION_DEG) : DEFAULT_TPP_ELEVATION_RAD,
   };
@@ -65,7 +65,8 @@ function focusCharacter(state: CameraState): CameraState {
 
 function toggleFirstPerson(state: CameraState): CameraState {
   if (state.editing || state.view === "2d") return state;
-  if (state.mode === "fpp") return { ...focusCharacter({ ...state, mode: "tpp" }), followFacing: state.followFacing, elevationRad: DEFAULT_TPP_ELEVATION_RAD };
+  // Height and distance of the map view are kept meanwhile, so one comes back to the picture one left.
+  if (state.mode === "fpp") return resolveMode({ ...state, mode: "tpp" });
   return { ...state, mode: "fpp", following: true, arrival: "ready" };
 }
 
@@ -76,7 +77,11 @@ function setCameraView(state: CameraState, view: CameraState["view"]): CameraSta
   return resolveMode({ ...state, view, mode: "tpp", following: true });
 }
 
+/** What a wheel or a drag changes in the map view must not change unseen while one looks through one's own eyes. */
+const isFraming = ({ type }: CameraEvent) => type === "zoom" || type === "distance" || type === "elevation";
+
 export function cameraReducer(state: CameraState, event: CameraEvent): CameraState {
+  if (state.mode === "fpp" && isFraming(event)) return state;
   switch (event.type) {
     case "room-change": return event.preserveFraming ? state : resolveMode({ ...createCameraState(event.campus, event.alignBehind), view: state.view, map2dScalePxPerM: state.map2dScalePxPerM });
     case "avatar-ready": return { ...(state.editing ? state : focusCharacter(state)), arrival: "ready" };

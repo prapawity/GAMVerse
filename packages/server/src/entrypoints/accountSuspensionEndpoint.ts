@@ -34,7 +34,7 @@ export async function accountSuspensionEndpoint(
           body: {
             ...result,
             activeSessionsDisconnected: false,
-            error: "Account is suspended, but active connections could not be closed. Retry after realtime recovers.",
+            error: "The account is paused, but an open office did not answer. This person may still be inside. To be sure, end the pause and pause the account again.",
           },
         };
       }

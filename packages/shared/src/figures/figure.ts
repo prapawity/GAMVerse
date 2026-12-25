@@ -30,11 +30,16 @@ export function placeJoints<Joint extends string>(skeleton: Skeleton<Joint>, pos
 /** A figure in one grid. (x, y, z) is the point between its feet, on the floor, counted from the grid's corner. */
 export type Assembled = { grid: ArtGrid; x: number; y: number; z: number };
 
-/** Later parts cover earlier ones where they touch. */
-export function assembled<Joint extends string>(parts: readonly FigurePart<Joint>[], places: Record<Joint, Placement>): Assembled {
+/** Pictures show three rows for four cubes of height, and lose the same cube of every four counted from the grid's lower edge. */
+export const ROWS_REPEAT = 4;
+/**
+ * Later parts cover earlier ones where they touch. Pictures ask for a lower edge at a multiple of ROWS_REPEAT: then
+ * something that hangs below the feet does not change which rows of the face are lost.
+ */
+export function assembled<Joint extends string>(parts: readonly FigurePart<Joint>[], places: Record<Joint, Placement>, step = 1): Assembled {
   const placed = parts.map((part) => ({ part, place: places[part.joint], box: reach(part, places[part.joint]) }));
   const from = [0, 1, 2].map((i) => Math.min(...placed.map(({ box }) => box[0][i]!))) as unknown as Vec3, to = [0, 1, 2].map((i) => Math.max(...placed.map(({ box }) => box[1][i]!)));
-  const [x0, y0, z0] = from, grid = new ArtGrid(to[0]! - x0, to[1]! - y0, to[2]! - z0, PERSON_FRONT_LIGHT);
+  const [x0, lowest, z0] = from, y0 = Math.floor(lowest / step) * step, grid = new ArtGrid(to[0]! - x0, to[1]! - y0, to[2]! - z0, PERSON_FRONT_LIGHT);
   for (const { part: { grid: source, corner: [cx, cy, cz] }, place, box: [low, high] } of placed) {
     if (isUnturned(place)) { grid.add(source, Math.round(cx + place[9]) - x0, Math.round(cy + place[10]) - y0, Math.round(cz + place[11]) - z0); continue; }
     // Every cube of the result looks back into the part, so a turned limb has no holes.
@@ -61,14 +66,24 @@ const boxes = new WeakMap<ArtGrid, [Vec3, Vec3]>();
 function paintedBox(grid: ArtGrid): [Vec3, Vec3] {
   const known = boxes.get(grid);
   if (known) return known;
-  let x0 = grid.nx, y0 = grid.ny, z0 = grid.nz, x1 = 0, y1 = 0, z1 = 0, i = 0;
-  for (let y = 0; y < grid.ny; y += 1) for (let z = 0; z < grid.nz; z += 1) for (let x = 0; x < grid.nx; x += 1, i += 1) {
-    if (!grid.cells[i]) continue;
-    x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); z0 = Math.min(z0, z); z1 = Math.max(z1, z + 1);
+  const { nx, ny, nz, cells } = grid;
+  let x0 = nx, y0 = ny, z0 = nz, x1 = 0, y1 = 0, z1 = 0;
+  for (let y = 0, row = 0; y < ny; y += 1) for (let z = 0; z < nz; z += 1, row += nx) {
+    let first = 0, last = nx - 1;
+    while (first < nx && !cells[row + first]) first += 1;
+    if (first === nx) continue;
+    while (!cells[row + last]) last -= 1;
+    x0 = Math.min(x0, first); x1 = Math.max(x1, last + 1); y0 = Math.min(y0, y); y1 = y + 1; z0 = Math.min(z0, z); z1 = Math.max(z1, z + 1);
   }
   const box: [Vec3, Vec3] = x1 ? [[x0, y0, z0], [x1, y1, z1]] : [[0, 0, 0], [1, 1, 1]];
   boxes.set(grid, box);
   return box;
+}
+
+/** The same part without the empty space around its cubes, for figures that are kept in memory. */
+export function trimmed<Part extends FigurePart>(part: Part): Part {
+  const { grid, corner: [x, y, z] } = part, [[x0, y0, z0], [x1, y1, z1]] = paintedBox(grid);
+  return { ...part, grid: new ArtGrid(x1 - x0, y1 - y0, z1 - z0, grid.frontLight).add(grid, -x0, -y0, -z0), corner: [x + x0, y + y0, z + z0] };
 }
 
 /** 0 = toward the viewer (south), 1 = east, 2 = north, 3 = west: quarter turns like a prop's rotation. */

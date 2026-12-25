@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as THREE from "three";
 import { doorLeaves, wallPieces, type RoomLayout } from "@gammyverse/shared";
+import { CameraOcclusion } from "../camera/cameraOcclusion";
 import { doorLeafReach } from "../map2d/map2dWallDrawing";
 import { MapDoors } from "./mapDoors";
 import { MapGround3d } from "./mapGround3d";
@@ -48,6 +49,24 @@ test("all walls and doors are two batches, and each box can fade alone", () => {
   assert.ok(Math.abs(colour.w - 0.15) < 1e-6);
   batches[0]!.getColorAt(1, colour as unknown as THREE.Color);
   assert.equal(colour.w, 1);
+  walls.dispose();
+});
+
+test("an open door leaf stands across the opening, and there it fades before the camera", () => {
+  const layout = room("vertical"), walls = new MapWalls3d(layout, { x: 20, z: 20 }), occlusion = new CameraOcclusion(), leaf = doorLeaves(layout)[0]!;
+  // The solid batch holds the wall pieces and then the leaves; the glass divider has its own.
+  const solid = walls.root.children[0] as THREE.BatchedMesh, id = wallPieces(layout).filter((piece) => piece.post || piece.front.finish !== "glass").length;
+  const place = new THREE.Matrix4(), colour = new THREE.Vector4(), closed = corner(leafMatrix(leaf, 0, 20, 20), leaf.width, 0, 0);
+  occlusion.registerThings(walls.fading);
+  walls.openDoor(leaf.doorId, 1);
+  solid.getMatrixAt(id, place);
+  const hinge = corner(place, 0, 0, 0), handle = corner(place, leaf.width, 0, 0), middle = hinge.lerp(handle, 0.5);
+  assert.ok(handle.distanceTo(corner(leafMatrix(leaf, 1, 20, 20), leaf.width, 0, 0)) < 1e-4, "the leaf has turned");
+  assert.ok(handle.distanceTo(closed) > 1, "and stands somewhere else now");
+  // Somebody stands right behind the open leaf, seen from the south.
+  occlusion.apply({ position: new THREE.Vector3(middle.x, 4, middle.z + 6), lookAt: new THREE.Vector3(middle.x, 1, middle.z - 0.6), fov: 50 }, "tpp", 1, true);
+  solid.getColorAt(id, colour as unknown as THREE.Color);
+  assert.ok(colour.w < 0.5, `the leaf has opacity ${colour.w}`);
   walls.dispose();
 });
 

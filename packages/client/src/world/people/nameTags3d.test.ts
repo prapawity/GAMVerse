@@ -44,6 +44,22 @@ test("people who stand together do not cover each other's names", () => withPage
   assert.equal(Math.max(...tops), 300 - TAG_HEIGHT_PX, "the own name is the nearest to its person");
   assert.ok(signs().find((sign) => sign.children[1].textContent === "You")!.classes.has("is-own"));
 }));
+test("in a crowd everybody without room for a name keeps the badge over the head, and gets the name back later", () => withPage((tags, signs) => {
+  const crowd = (busy: boolean) => Array.from({ length: 12 }, (_, i) => [`p${i}`, person(`Person ${i}`, (i % 4) * 0.2, busy ? { status: "do-not-disturb" } : {})] as const), visible = () => signs().filter((sign) => sign.style.display !== "none");
+  tags.frame(camera(), 800, 600, crowd(true));
+  const nameless = visible().filter((sign) => sign.children[1].hidden);
+  assert.equal(visible().length, 12, "nobody is without a sign");
+  assert.ok(nameless.length > 2 && nameless.length < 12, "some have only a badge");
+  for (const sign of nameless) assert.ok(!sign.children[0].hidden && sign.children[0].textContent === "–" && /, 300px\) translate\(-50%, -100%\)$/.test(String(sign.style.transform)), String(sign.style.transform));
+  const writes = signs().map((sign) => sign.writes);
+  tags.frame(camera(), 800, 600, crowd(true));
+  assert.deepEqual(signs().map((sign) => sign.writes), writes, "a still crowd writes nothing");
+  tags.frame(camera(), 800, 600, crowd(false));
+  assert.equal(visible().length, 12 - nameless.length, "without a badge there is nothing to show");
+  const last = signs().indexOf(nameless[0]);
+  tags.frame(camera(), 800, 600, [crowd(false)[last]!]);
+  assert.deepEqual([shown(signs()), signs()[0].children[1].hidden], [[`Person ${last}`], false]);
+}));
 test("names follow changes, hide on the 2D map and leave with their person", () => withPage((tags, signs, host) => {
   tags.frame(camera(), 800, 600, [["a", person("Ann")], ["b", null]]);
   assert.equal(signs().length, 1, "no sign for somebody who must not be seen");
@@ -64,4 +80,12 @@ test("a still picture writes nothing to the page", () => withPage((tags, signs) 
   const writes = signs().map((sign) => sign.writes);
   still();
   assert.deepEqual(signs().map((sign) => sign.writes), writes);
+}));
+test("names are written larger at eye level", () => withPage((tags, _signs, host) => {
+  const written: string[] = [];
+  host.children[0]!.style.setProperty = (name: string, value: string) => { if (name === "--tag-font") written.push(value); };
+  tags.enlarge(true);
+  tags.enlarge(true);
+  tags.enlarge(false);
+  assert.deepEqual(written, ["20px", "16px"], "and only when the view changes");
 }));

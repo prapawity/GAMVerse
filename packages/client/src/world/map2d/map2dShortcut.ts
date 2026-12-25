@@ -1,3 +1,4 @@
+import { isKeyChord } from "../keyChord";
 import { MAP2D_TOGGLE_KEY_CODE } from "./constants";
 
 const EDITABLE_TAG_NAMES = new Set(["INPUT", "TEXTAREA", "SELECT"]);
@@ -14,11 +15,11 @@ export function isEditableShortcutTarget(target: ShortcutTarget): boolean {
 }
 
 export function shouldToggleMap2d(
-  event: { code: string; repeat: boolean },
+  event: Pick<KeyboardEvent, "code" | "repeat"> & Partial<Pick<KeyboardEvent, "ctrlKey" | "metaKey" | "altKey">>,
   state: Map2dShortcutState,
   target: ShortcutTarget,
 ): boolean {
-  if (event.code !== MAP2D_TOGGLE_KEY_CODE || event.repeat) return false;
+  if (event.code !== MAP2D_TOGGLE_KEY_CODE || event.repeat || isKeyChord(event)) return false;
   if (state.paused || state.buildMode || state.mapEditMode) return false;
   return !isEditableShortcutTarget(target) && !target?.closest?.(SHORTCUT_DIALOG_SELECTOR);
 }

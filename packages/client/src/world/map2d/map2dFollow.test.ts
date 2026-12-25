@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Map2dRenderer, type Map2dFrame } from "./Map2dRenderer";
 import { smoothAvatarPose } from "./avatarPoseSmoother";
+import { groundHeight, type RoomLayout } from "@gammyverse/shared";
+import { MAP2D_VERTICAL_LIFT_RATIO } from "./map2dProjection";
 
 const FRAME_DELTA_S = 1 / 60;
 const POSITION_TOLERANCE_M = 1e-9;
@@ -68,6 +70,24 @@ test("detached pan and Locate center are preserved", () => {
     frame.players = new Map([["local", { x: 0, z: 0, rotation: 0, username: "local", displayName: "Local" }]]);
     renderer.frame(frame);
     assert.ok(Math.abs(clickCenterX() - 8) < POSITION_TOLERANCE_M);
+  });
+});
+test("on a hill the followed person stays in the middle of the view, also while climbing, and the view stays there when following ends", () => {
+  withDocument(({ renderer, frame }) => {
+    const layout: RoomLayout = { version: 1, dimensions: { width: 100, depth: 100 }, ground: { look: "grass" }, floors: [{ id: "hill", x: 0, z: 0, width: 10, depth: 10, look: "grass", rise: 2 }, { id: "steps", x: 0, z: 6, width: 2, depth: 2, look: "slabs", rise: 2, steps: "north" }], props: [], zones: [], walls: [], doors: [] };
+    const heightAt = groundHeight(layout), at = (z: number) => { frame.players = new Map([["local", { x: 0, z, rotation: 0, username: "local", displayName: "Local" }]]); return { ...renderer.frame({ ...frame, layout })! }; };
+    assert.equal(at(8).z, 8, "on flat ground");
+    let last = 8;
+    for (let z = 7.9; z > 0; z -= 0.05) {
+      const middle = at(z).z;
+      assert.ok(middle <= last + 1e-9 && last - middle < 0.4, `it glides at ${z.toFixed(2)}: ${last} to ${middle}`);
+      last = middle;
+    }
+    let rest = { x: 0, z: 0 };
+    for (let i = 0; i < 120; i += 1) rest = at(0);
+    assert.ok(Math.abs(rest.z + heightAt(0, 0) * MAP2D_VERTICAL_LIFT_RATIO) < 1e-6, `${rest.z}`);
+    frame.following = false;
+    for (let i = 0; i < 3; i += 1) { frame.projection.center = rest; assert.deepEqual(at(0), rest, "the caller hands the middle back, and it is not lifted again"); }
   });
 });
 test("map frame dirty detection does not serialize all players", () => {

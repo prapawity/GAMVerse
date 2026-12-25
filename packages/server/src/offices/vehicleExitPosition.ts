@@ -1,5 +1,6 @@
 import { isPositionWalkable, type Position, type WorldConfig } from "@gammyverse/shared";
 import { findAccessibleSpawn } from "./privateMovement.js";
+import { isStraightWayFree } from "./straightWay.js";
 const VEHICLE_EXIT_CLEARANCE_M = 0.12;
 const VEHICLE_EXIT_EXTRA_OFFSETS_M = [0, 0.45, 0.9, 1.35] as const;
 const FOOTPRINT_HALF_DIVISOR = 2;
@@ -10,7 +11,8 @@ export function vehicleExitPosition(position: Position, footprint: {width:number
     const horizontalM = footprint.width / FOOTPRINT_HALF_DIVISOR + clearanceM + extraM;
     const verticalM = footprint.depth / FOOTPRINT_HALF_DIVISOR + clearanceM + extraM;
     const candidates = [{x:position.x+horizontalM,z:position.z},{x:position.x-horizontalM,z:position.z},{x:position.x,z:position.z+verticalM},{x:position.x,z:position.z-verticalM}];
-    const exit = candidates.find(candidate=>isPositionWalkable(candidate,world));
+    // Not through a wall, up a cliff or over water, even where the ground behind it is free.
+    const exit = candidates.find(candidate=>isPositionWalkable(candidate,world) && isStraightWayFree(position,candidate,world));
     if (exit) return exit;
   }
   return findAccessibleSpawn(occupied,world);

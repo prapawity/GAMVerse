@@ -2,17 +2,20 @@ import { changedPropPlacementError } from "./propPlacementCheck.js";
 import { tokenHash } from "../infra/tokenHash.js";
 import { revokeWaysBack } from "./shareLinks.js";
 import { lockOfficeMembers } from "./membershipLock.js";
-import { DeskRepository, projectOfficeDeskConfig, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
+import { DeskRepository, desksVersionOf, projectOfficeDeskConfig, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
 import type { Pool } from "pg";
 import { database } from "../infra/db.js";
 import { recordAuditEvent } from "../infra/audit.js";
 import { randomBytes } from "node:crypto";
 import { MAX_OFFICE_PROPS } from "./limits.js";
 import { keepRevision, LARGE_CHANGE_ITEMS } from "./revisionStore.js";
+import { lastMapEditor } from "./lastMapEditor.js";
 import { countPropsCutOff, DEFAULT_MAP_SIZE, isPropInside, type MapSize } from "./propBoundary.js";
 import { createRemovalGuard, type RemovalGuard } from "./removalGuard.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
-import { MAP_LIMITS, campusWorldFromConfig, isPositionWalkable, isValidPropInteraction, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { propAuthors } from "./propAuthors.js";
+import { DeadLinkError, officeOfMember } from "./entryLinks.js";
+import { MAP_LIMITS, campusWorldFromConfig, isTerrainTooDetailed, isValidPropInteraction, newlyBlockedEntrances, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, spawnProblem, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 export type OfficePersistenceDependencies = {
   store: Pool | null;
@@ -36,7 +39,8 @@ export class OfficePropsVersionConflict extends Error {
 }
 
 export class OfficeMapVersionConflict extends Error {
-  constructor(readonly latest: { config: unknown; configVersion: number }) {
+  /** changedBy is the shown name of the person whose map is there now. */
+  constructor(readonly latest: { config: unknown; configVersion: number; changedBy: string | null }) {
     super("The office map changed since you opened the editor. Reload the map before saving your changes.");
     this.name = "OfficeMapVersionConflict";
   }
@@ -189,6 +193,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     );
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
+    propAuthors.forget(officeId);
     return { props: readRoomLayout({ layout: { props: next.rows[0]!.props } }).props, configVersion: next.rows[0]!.config_version };
   } catch (error) {
     giveBackRemovals();
@@ -198,7 +203,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     client.release();
   }
 }
-export type OfficePropOpsResult = { configVersion: number; applied: number; conflicts: PropOpConflict[] };
+export type OfficePropOpsResult = { configVersion: number; applied: number; conflicts: (PropOpConflict & { changedBy?: string | null })[] };
 
 type PropOpsStorage = NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>;
 type PropOpsChange = { username: string; role: string; ops: PropOp[]; removals: RemovalGuard };
@@ -221,12 +226,13 @@ export async function applyOfficePropOps(username: string, officeId: string, val
   if (!role) throw new Error("Office not found or access denied.");
   if (typeof value !== "object" || value === null) throw new Error("Office props are invalid.");
   const ops = parsePropOps((value as { ops?: unknown }).ops);
-  return new Promise<OfficePropOpsResult>((resolve, reject) => {
+  const result = await new Promise<OfficePropOpsResult>((resolve, reject) => {
     let queue = propOpsQueues.get(officeId);
     if (!queue) { queue = { pending: [], running: false }; propOpsQueues.set(officeId, queue); }
     queue.pending.push({ storage, username, role, ops, removals: dependencies.removals ?? officeRemovals, resolve, reject });
     if (!queue.running) { queue.running = true; void drainPropOps(officeId, queue); }
   });
+  return result.conflicts.length ? { ...result, conflicts: await propAuthors.named(storage, officeId, result.conflicts) } : result;
 }
 
 async function drainPropOps(officeId: string, queue: { pending: PropOpsRequest[]; running: boolean }) {
@@ -298,6 +304,7 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
     );
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
+    changes.forEach((change, index) => propAuthors.note(officeId, change.username, change.ops, results[index]!.conflicts));
     return results.map((result) => ({ ...result, configVersion: next.rows[0]!.config_version }));
   } catch (error) {
     for (const giveBack of giveBackRemovals.reverse()) giveBack();
@@ -390,8 +397,8 @@ export async function getOfficeMapLayout(username: string, officeId: string, isM
   if (!database) throw new Error("Office maps require PostgreSQL.");
   const role = await getOfficeRole(username, officeId, isMaintainer);
   if (!role) throw new Error("Office not found or access denied.");
-  const result = await database.query<{ config: unknown; config_version: number }>(
-    "SELECT config, config_version FROM app_office_map_layouts WHERE office_id = $1",
+  const result = await database.query<{ config: unknown; config_version: number; desks_version: number }>(
+    "SELECT config, config_version, desks_version FROM app_office_map_layouts WHERE office_id = $1",
     [officeId],
   );
   const config = result.rows[0]?.config ?? EMPTY_OFFICE_MAP;
@@ -402,10 +409,12 @@ export async function getOfficeMapLayout(username: string, officeId: string, isM
   return {
     config: await projectOfficeDeskConfig(database, officeId, mergeOfficeProps(config, effectiveProps)),
     configVersion: result.rows[0]?.config_version ?? 1,
+    desksVersion: desksVersionOf(result.rows[0]),
   };
 }
 
-export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, officeId: string, value: unknown, dependencies = officePersistenceDependencies()) {
+/** Saves the map exactly as given: what it leaves out is gone, which is how an older version comes back. `complete` may fill in what the sender does not know. */
+export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, officeId: string, value: unknown, dependencies = officePersistenceDependencies(), complete = (sent: Record<string, unknown>, _stored: RoomLayout) => sent) {
   const storage = dependencies.store;
   if (!storage) throw new Error("Office maps require PostgreSQL.");
   const role = await dependencies.role(actor, officeId, isMaintainer);
@@ -416,7 +425,9 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
   if (!Number.isInteger(expectedVersion) || Number(expectedVersion) < 1) throw new Error("Office map version is invalid.");
   const rawLayout = (value as { layout?: unknown }).layout;
   if (typeof rawLayout !== "object" || rawLayout === null) throw new Error("Map layout is invalid.");
-  const raw = rawLayout as Record<string, unknown>;
+  const previousResult = await storage.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
+  const previousLayout = readRoomLayout(previousResult.rows[0]?.config);
+  const raw = complete(rawLayout as Record<string, unknown>, previousLayout);
   if (raw.dimensions !== undefined) {
     const dimensions = typeof raw.dimensions === "object" && raw.dimensions !== null ? raw.dimensions as Record<string, unknown> : null;
     if (!dimensions || !Number.isFinite(dimensions.width) || !Number.isFinite(dimensions.depth) || Number(dimensions.width) < 40 || Number(dimensions.depth) < 40 || Number(dimensions.width) > 1000 || Number(dimensions.depth) > 1000) throw new Error("Map dimensions must be between 40 and 1000 m.");
@@ -440,14 +451,12 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
   // Props have their own persistence endpoint/table. Map drafts can carry an
   // old or partial props array, so never validate or persist that client copy
   // as part of a map save.
-  const parsedLayout = readRoomLayout(value);
-  const layout: RoomLayout = { ...parsedLayout, props: [] };
-  const config = { version: 1, layout };
+  const layout: RoomLayout = { ...readRoomLayout({ layout: raw }), props: [] };
   if (layout.zones.length !== (Array.isArray(raw.zones) ? raw.zones.length : 0) ||
       layout.walls.length !== (Array.isArray(raw.walls) ? raw.walls.length : 0) ||
       layout.doors.length !== (Array.isArray(raw.doors) ? raw.doors.length : 0) ||
       (layout.floors?.length ?? 0) !== (Array.isArray(raw.floors) ? raw.floors.length : 0) ||
-      (raw.ground !== undefined && !layout.ground)) {
+      (raw.ground != null && !layout.ground)) {
     throw new Error("Map contains unsupported or malformed items.");
   }
   if (raw.spawnPoint !== undefined && !layout.spawnPoint) throw new Error("Spawn point is invalid.");
@@ -457,23 +466,16 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
     Math.abs(x) + width / 2 <= mapWidth / 2 && Math.abs(z) + depth / 2 <= mapDepth / 2;
   if (layout.zones.some((zone) => zone.width < 1 || zone.depth < 1 || !inside(zone.x, zone.z, zone.width, zone.depth))) throw new Error(`A zone is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.walls.some((wall) => !inside(wall.x, wall.z, wall.axis === "horizontal" ? wall.length : wall.thickness, wall.axis === "vertical" ? wall.length : wall.thickness))) throw new Error(`A wall is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
-  if (layout.floors?.some((floor) => !inside(floor.x, floor.z, floor.width, floor.depth))) throw new Error(`A floor is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
+  // Painted ground may hang over the edge, as a river does; what lies beside the map altogether is a mistake.
+  if (layout.floors?.some((floor) => Math.abs(floor.x) - floor.width / 2 >= mapWidth / 2 || Math.abs(floor.z) - floor.depth / 2 >= mapDepth / 2)) throw new Error(`A floor is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.roadways?.some((road) => !inside(road.x, road.z, road.width, road.depth))) throw new Error(`A road is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.doors.some((door) => { const wall = layout.walls.find((entry) => entry.id === door.wallId); return !wall || Math.abs(door.offset) + door.width / 2 > wall.length / 2; })) throw new Error("A doorway must fit entirely within its wall.");
-  const previousResult = await storage.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
-  const previousLayout = readRoomLayout(previousResult.rows[0]?.config);
-  const changedZoneIds = new Set(layout.zones.filter((zone) => {
-    const previousZone = previousLayout.zones.find((entry) => entry.id === zone.id);
-    const zoneSnapshot = (source: typeof layout, selectedZone: typeof zone | undefined) => selectedZone ? {
-      zone: selectedZone,
-      walls: source.walls.filter((wall) => wall.id.startsWith(`${selectedZone.id}-`)),
-      doors: source.doors.filter((door) => door.id.startsWith(`${selectedZone.id}-`)),
-    } : null;
-    return JSON.stringify(zoneSnapshot(layout, zone)) !== JSON.stringify(zoneSnapshot(previousLayout, previousZone));
-  }).map((zone) => zone.id));
-  const blockedEntrance = roomZoneEntranceIssues(layout, changedZoneIds)[0];
-  if (blockedEntrance) throw new Error("This room entrance is blocked. Move the zone away from the map edge or another wall, or choose a different door wall.");
-  if (layout.spawnPoint && !isPositionWalkable(layout.spawnPoint, campusWorldFromConfig(config))) throw new Error("The spawn point must be placed on walkable ground.");
+  // Before anything that works out where people can walk: hostile floors would hold up every office.
+  if (isTerrainTooDetailed(layout)) throw new Error("The ground of this map has too many overlapping floors, hills or ponds. Use fewer or larger ones.");
+  const world = campusWorldFromConfig({ version: 1, layout }), [blocked] = newlyBlockedEntrances(layout, previousLayout, world);
+  if (blocked) throw new Error(`This room entrance is blocked: ${layout.zones.find((zone) => zone.id === blocked.zoneId)?.name ?? blocked.zoneId}. Keep walls, water, hills without steps and the map edge away from its door, or choose a different door wall.`);
+  const arrivalProblem = spawnProblem(layout, world);
+  if (arrivalProblem) throw new Error(arrivalProblem);
   const client = await storage.connect();
   try {
     await client.query("BEGIN");
@@ -496,8 +498,9 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
       const latestConfig = savedProps.rows[0]
         ? mergeOfficeProps(currentRow.config, readRoomLayout({ layout: { props: savedProps.rows[0].props } }).props)
         : currentRow.config;
+      const changedBy = await lastMapEditor(client, officeId);
       await client.query("ROLLBACK");
-      throw new OfficeMapVersionConflict({ config: latestConfig, configVersion: currentRow.config_version });
+      throw new OfficeMapVersionConflict({ config: latestConfig, configVersion: currentRow.config_version, changedBy });
     }
     // Serialize against props saves and use the latest server-owned props when
     // writing the map document. This prevents an older map draft (or one with
@@ -515,15 +518,15 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
     const canonicalLayout = await reconcileOfficeDesks(client, officeId, layout);
     await keepRevision(client, { officeId, kind: "map", replacedBy: actor, always: true });
     const persistedConfig = { version: 1, layout: { ...canonicalLayout, props: latestProps } };
-    const result = await client.query<{ config: unknown; config_version: number }>(
+    const result = await client.query<{ config: unknown; config_version: number; desks_version: number }>(
       `UPDATE app_office_map_layouts
        SET config_version = config_version + 1, config = $2::jsonb, updated_at = now()
-       WHERE office_id = $1 RETURNING config, config_version`,
+       WHERE office_id = $1 RETURNING config, config_version, desks_version`,
       [officeId, JSON.stringify(persistedConfig)],
     );
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
-    return { config: result.rows[0]!.config, configVersion: result.rows[0]!.config_version };
+    return { config: result.rows[0]!.config, configVersion: result.rows[0]!.config_version, desksVersion: desksVersionOf(result.rows[0]) };
   } catch (error) {
     if (!(error instanceof OfficeMapVersionConflict)) await client.query("ROLLBACK");
     throw error;
@@ -638,7 +641,7 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
       ? tokenValue
       : null;
   const token = typeof tokenValue === "string" && !inviteId && tokenValue.length >= 30 && tokenValue.length <= 100 ? tokenValue : null;
-  if (!inviteId && !token) throw new Error("Invite is invalid or expired.");
+  if (!inviteId && !token) throw new DeadLinkError();
   const client = await database.connect();
   try {
     await client.query("BEGIN");
@@ -658,13 +661,21 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
       lookup,
     );
     const invite = inviteResult.rows[0];
-    if (!invite || (invite.invited_username && invite.invited_username !== username)) throw new Error("Invite is invalid or expired.");
+    if (!invite || (invite.invited_username && invite.invited_username !== username)) {
+      const officeId = await officeOfMember(client, { kind: "join", token }, username);
+      if (!officeId) throw new DeadLinkError();
+      await client.query("COMMIT");
+      return officeId;
+    }
     const officeResult = await client.query<{ owner_username: string; archived_at: Date | null }>(
       "SELECT owner_username, archived_at FROM app_offices WHERE id = $1",
       [invite.office_id],
     );
     const office = officeResult.rows[0];
-    if (!office || office.archived_at) throw new Error("Office is not available.");
+    if (!office || office.archived_at) throw new DeadLinkError();
+    const role = await getOfficeRole(username, invite.office_id, false, client);
+    // A link for one person waits for a new person. People of the office who only try it do not use it up.
+    if (!invite.invited_username && role && !(role === "user" && invite.role === "admin")) { await client.query("COMMIT"); return invite.office_id; }
     if (office.owner_username !== username) {
       const joined = await client.query<{ created: boolean }>(
         `INSERT INTO app_office_memberships(office_id, username, role, added_by)

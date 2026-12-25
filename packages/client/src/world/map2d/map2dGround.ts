@@ -1,19 +1,27 @@
-import { ART_VOXELS_PER_M, GROUND_TILE_M, GROUND_TILE_PX, groundOverviewSize, type GroundPlan } from "@gammyverse/shared";
+import { ART_VOXELS_PER_M, GROUND_TILE_M, GROUND_TILE_PX, groundOverviewSize, rgbHex, type GroundPlan } from "@gammyverse/shared";
 import type { GroundPicture, GroundSource } from "../surfaces/groundJobs";
 import { GroundPictures } from "../surfaces/groundPictures";
-import { screenToWorld, worldToScreen, type Map2dProjection } from "./map2dProjection";
+import { onScreenPixel, smoothsArt } from "./map2dPixels";
+import { screenToWorld, type Map2dProjection } from "./map2dProjection";
 
-/** Sharp pictures are used from this zoom on; below it the small picture of the whole map is sharp enough. */
+/** Sharp pictures are used from this zoom on; below it one small picture of the whole map is enough. */
 const SHARP_FROM_PX_PER_M = 14;
-const OVERVIEW_PX_PER_M = 8, LARGE_MAP_OVERVIEW_PX_PER_M = 3, LARGE_MAP_M2 = 9000;
+const MAX_OVERVIEW_PX_PER_M = 8, MAX_OVERVIEW_PIXELS = 1_200_000;
+/** The small picture is painted in strips. One of them takes about as long as one sharp picture. */
+const STRIP_PIXELS = 16_384;
 /** 256 KB each. A large screen shows about 30. */
 const MAX_TILES = 160;
 
 type Tile = { canvas: HTMLCanvasElement; plan: GroundPlan };
+/** How many rows of the small picture are ordered, and how many are painted. */
+type Overview = Tile & { pxPerM: number; ordered: number; painted: number };
 
-export function putPicture(canvas: HTMLCanvasElement, picture: GroundPicture): void {
-  canvas.getContext("2d")?.putImageData(new ImageData(picture, canvas.width, canvas.height), 0, 0);
+/** Puts a picture as wide as the canvas on it, from row `top` on. */
+export function putPicture(canvas: HTMLCanvasElement, picture: GroundPicture, top = 0): void {
+  canvas.getContext("2d")?.putImageData(new ImageData(picture, canvas.width), 0, top);
 }
+/** The small picture is as sharp as its size allows: about 5 MB for a map of 200 × 120 m. */
+export const overviewPxPerM = (widthM: number, depthM: number) => Math.min(MAX_OVERVIEW_PX_PER_M, Math.sqrt(MAX_OVERVIEW_PIXELS / (widthM * depthM)));
 const newCanvas = (width: number, height: number) => { const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height; return canvas; };
 
 const sameGround = (a: GroundSource, b: GroundSource) => a.ground === b.ground && a.floors === b.floors && a.walls === b.walls && a.doors === b.doors && a.dimensions === b.dimensions;
@@ -30,32 +38,40 @@ export class Map2dGround {
   private plan: GroundPlan | null = null;
   private tiles = new Map<string, Tile>();
   private readonly ordered = new Set<string>();
-  private overview: { canvas: HTMLCanvasElement; plan: GroundPlan; painted: boolean } | null = null;
+  private overview: Overview | null = null;
 
   /** Draws the ground. True while some of it still has to be painted: draw again next frame. */
   draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, layout: GroundSource): boolean {
     if (!this.source || !this.plan || !sameGround(this.source, layout)) { this.source = layout; this.plan = this.pictures.show(layout); this.ordered.clear(); }
     this.pictures.startFrame();
-    const plan = this.plan, pendingOverview = this.drawOverview(ctx, p, plan);
-    return (p.pxPerM >= SHARP_FROM_PX_PER_M && this.drawTiles(ctx, p, plan)) || pendingOverview;
+    this.drawOverview(ctx, p, this.plan);
+    const pending = p.pxPerM >= SHARP_FROM_PX_PER_M && this.drawTiles(ctx, p, this.plan);
+    // The sharp squares on the screen come first, because the picture of a large map takes longer than all of them.
+    return pending || this.orderOverview(this.plan);
   }
 
-  private drawOverview(ctx: CanvasRenderingContext2D, p: Map2dProjection, plan: GroundPlan): boolean {
-    const widthM = plan.widthPx / ART_VOXELS_PER_M, depthM = plan.depthPx / ART_VOXELS_PER_M;
+  /** Orders the small picture strip by strip, so that a large map does not hold up the page. True until it is complete. */
+  private orderOverview(plan: GroundPlan): boolean {
     if (this.overview?.plan !== plan) {
-      const pxPerM = widthM * depthM > LARGE_MAP_M2 ? LARGE_MAP_OVERVIEW_PX_PER_M : OVERVIEW_PX_PER_M, size = groundOverviewSize(plan, pxPerM);
-      // After an edit the old picture stays until the new one is ready.
-      const canvas = this.overview && this.overview.canvas.width === size.width && this.overview.canvas.height === size.height ? this.overview.canvas : newCanvas(size.width, size.height);
-      const overview = { canvas, plan, painted: false as boolean };
-      this.overview = overview;
-      this.pictures.order({ kind: "overview", pxPerM }, (picture) => { putPicture(canvas, picture); overview.painted = true; });
+      const pxPerM = overviewPxPerM(plan.widthPx / ART_VOXELS_PER_M, plan.depthPx / ART_VOXELS_PER_M), { width, height } = groundOverviewSize(plan, pxPerM), known = this.overview?.canvas;
+      // After an edit the new strips replace those of the old picture.
+      this.overview = { canvas: known?.width === width && known.height === height ? known : newCanvas(width, height), plan, pxPerM, ordered: 0, painted: 0 };
     }
-    const { canvas, painted } = this.overview!;
-    ctx.fillStyle = `#${plan.ground(0, 0).toString(16).padStart(6, "0")}`;
+    const overview = this.overview, { canvas, pxPerM } = overview, strip = Math.ceil(STRIP_PIXELS / canvas.width);
+    while (overview.ordered < canvas.height && this.pictures.mayOrder) {
+      const from = overview.ordered, to = (overview.ordered = Math.min(canvas.height, from + strip));
+      this.pictures.order({ kind: "overview", pxPerM, rows: [from, to] }, (picture) => { putPicture(canvas, picture, from); overview.painted += to - from; });
+    }
+    return overview.painted < canvas.height;
+  }
+
+  private drawOverview(ctx: CanvasRenderingContext2D, p: Map2dProjection, plan: GroundPlan): void {
+    ctx.fillStyle = rgbHex(plan.ground(0, 0));
     ctx.fillRect(0, 0, p.widthPx, p.heightPx);
+    if (!this.overview) return;
+    const widthM = plan.widthPx / ART_VOXELS_PER_M, depthM = plan.depthPx / ART_VOXELS_PER_M;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(canvas, p.widthPx / 2 - (p.center.x + widthM / 2) * p.pxPerM, p.heightPx / 2 - (p.center.z + depthM / 2) * p.pxPerM, widthM * p.pxPerM, depthM * p.pxPerM);
-    return !painted;
+    ctx.drawImage(this.overview.canvas, p.widthPx / 2 - (p.center.x + widthM / 2) * p.pxPerM, p.heightPx / 2 - (p.center.z + depthM / 2) * p.pxPerM, widthM * p.pxPerM, depthM * p.pxPerM);
   }
 
   private drawTiles(ctx: CanvasRenderingContext2D, p: Map2dProjection, plan: GroundPlan): boolean {
@@ -65,7 +81,7 @@ export class Map2dGround {
     for (let tz = row(start.z); tz <= row(end.z); tz += 1) for (let tx = column(start.x); tx <= column(end.x); tx += 1) wanted.push({ column: tx, row: tz, away: Math.hypot(tx - middle.x, tz - middle.z) });
     wanted.sort((a, b) => a.away - b.away);
     let pending = false;
-    ctx.imageSmoothingEnabled = p.pxPerM < ART_VOXELS_PER_M;
+    ctx.imageSmoothingEnabled = smoothsArt(p);
     for (const place of wanted) {
       const key = `${place.column}:${place.row}`;
       if (this.tiles.get(key)?.plan !== plan) { this.order(key, plan, place.column, place.row); pending ||= this.tiles.get(key)?.plan !== plan; }
@@ -91,26 +107,9 @@ export class Map2dGround {
   }
 
   private blit(ctx: CanvasRenderingContext2D, p: Map2dProjection, plan: GroundPlan, tile: Tile, column: number, row: number): void {
-    const { west, north } = tileGrid(plan), left = (index: number) => Math.round(p.widthPx / 2 + (index * GROUND_TILE_M - west - p.center.x) * p.pxPerM), top = (index: number) => Math.round(p.heightPx / 2 + (index * GROUND_TILE_M - north - p.center.z) * p.pxPerM);
+    const { west, north } = tileGrid(plan), left = (index: number) => onScreenPixel(p, p.widthPx / 2 + (index * GROUND_TILE_M - west - p.center.x) * p.pxPerM), top = (index: number) => onScreenPixel(p, p.heightPx / 2 + (index * GROUND_TILE_M - north - p.center.z) * p.pxPerM);
     const x = left(column), y = top(row);
     ctx.drawImage(tile.canvas, x, y, left(column + 1) - x, top(row + 1) - y);
-  }
-
-  /** Draws a part of the pictures again, over whatever stands behind a hill. Metres as drawn, without heights. */
-  drawPart(ctx: CanvasRenderingContext2D, p: Map2dProjection, area: { left: number; right: number; far: number; near: number }): void {
-    const plan = this.plan;
-    if (!plan || p.pxPerM < SHARP_FROM_PX_PER_M) return;
-    const flat = { ...p, heightAt: undefined }, start = worldToScreen(flat, { x: area.left, z: area.far }), end = worldToScreen(flat, { x: area.right, z: area.near }), { column, row } = tileGrid(plan);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(start.x, start.y, end.x - start.x, end.y - start.y);
-    ctx.clip();
-    ctx.imageSmoothingEnabled = p.pxPerM < ART_VOXELS_PER_M;
-    for (let tz = row(area.far); tz <= row(area.near); tz += 1) for (let tx = column(area.left); tx <= column(area.right); tx += 1) {
-      const tile = this.tiles.get(`${tx}:${tz}`);
-      if (tile) this.blit(ctx, p, plan, tile, tx, tz);
-    }
-    ctx.restore();
   }
 
   dispose(): void { this.pictures.dispose(); this.tiles.clear(); this.ordered.clear(); this.overview = null; this.source = null; this.plan = null; }

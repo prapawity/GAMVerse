@@ -1,6 +1,8 @@
-import { togglePlatformFeature, type PlatformFeatureKey, type PlatformFeatures } from "./workspace/platformFeatureSwitch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./MaintainerSystemPanel.css";
+import { HelpContactForm } from "./HelpContactForm";
+import { PlatformSwitches } from "./PlatformSwitches";
+import { plainText, requestJson } from "./entry/plainRequest";
 
 const REFRESH_INTERVAL_MS = 30_000;
 
@@ -20,13 +22,12 @@ type Overview = {
   } | null;
   recentErrors?: { count?: number | null; windowMinutes?: number | null; complete?: boolean | null } | null;
 };
-type OverviewResponse = Overview & { error?: string };
-type FeatureFlags = PlatformFeatures;
-type FeatureKey = PlatformFeatureKey;
-const GOOGLE_NOT_CONFIGURED_NOTE = "Google keys are not configured on the server (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI).";
+const NOT_LOADED_LABEL = "Could not read how the servers are. Try again.";
+const NOT_KNOWN_LABEL = "This says nothing about the offices: people inside may be working as usual.";
+const OLDER_LABEL = "The numbers below are from before.";
 
 function availableCount(value: number | null | undefined) {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value.toLocaleString() : "Unavailable";
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value.toLocaleString() : "Not known";
 }
 
 function statusTone(status: string | null | undefined) {
@@ -39,7 +40,7 @@ function statusTone(status: string | null | undefined) {
 }
 
 function statusLabel(status: string | null | undefined) {
-  return status?.trim() || "Unavailable";
+  return status?.trim() || "Not known";
 }
 
 function formatTimestamp(value: Date | null) {
@@ -47,12 +48,7 @@ function formatTimestamp(value: Date | null) {
   return value.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-async function fetchOverview(endpoint: string, signal: AbortSignal) {
-  const response = await fetch(`${endpoint}/api/maintainer/overview`, { credentials: "include", signal });
-  const result = await response.json().catch(() => ({})) as OverviewResponse;
-  if (!response.ok) throw new Error(result.error || `Could not load system status (${response.status}).`);
-  return result;
-}
+const fetchOverview = (endpoint: string, signal: AbortSignal) => requestJson<Overview>(`${endpoint}/api/maintainer/overview`, { failure: NOT_LOADED_LABEL, signal });
 
 export function MaintainerSystemPanel({ endpoint, view = "overview", onOfficeCreationChange }: { endpoint: string; view?: "overview" | "platform"; onOfficeCreationChange?: (enabled: boolean) => void }) {
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -60,9 +56,6 @@ export function MaintainerSystemPanel({ endpoint, view = "overview", onOfficeCre
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [features, setFeatures] = useState<FeatureFlags | null>(null);
-  const [featureError, setFeatureError] = useState<string | null>(null);
-  const [savingFeature, setSavingFeature] = useState<string | null>(null);
   const inFlightRef = useRef(false);
   const mountedRef = useRef(false);
 
@@ -80,7 +73,7 @@ export function MaintainerSystemPanel({ endpoint, view = "overview", onOfficeCre
       setLastUpdated(new Date());
     } catch (cause) {
       if (signal?.aborted || !mountedRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not load system status.");
+      setError(plainText(cause, NOT_LOADED_LABEL));
     } finally {
       if (!signal?.aborted && mountedRef.current) {
         setLoading(false);
@@ -113,33 +106,11 @@ export function MaintainerSystemPanel({ endpoint, view = "overview", onOfficeCre
   ];
   const countCards = [
     { label: "Accounts", value: counts?.accounts },
-    { label: "Suspended accounts", value: counts?.suspendedAccounts },
+    { label: "Paused accounts", value: counts?.suspendedAccounts },
     { label: "Offices", value: counts?.offices },
     { label: "Active offices", value: counts?.activeOffices },
     { label: "Office activity · 24h", value: counts?.officeActivity24h },
   ];
-  const refreshFeatures = useCallback(async () => {
-    try {
-      const response = await fetch(`${endpoint}/offices/platform-features`, { credentials: "include", cache: "no-store" });
-      const result = await response.json() as FeatureFlags & { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Could not load feature switches.");
-      setFeatures(result);
-      setFeatureError(null);
-    } catch (cause) { setFeatureError(cause instanceof Error ? cause.message : "Could not load feature switches."); }
-  }, [endpoint]);
-  useEffect(() => { if (view === "platform") void refreshFeatures(); }, [refreshFeatures, view]);
-  const toggleFeature = async (feature: FeatureKey) => {
-    if (!features || savingFeature) return;
-    setSavingFeature(feature);
-    setFeatureError(null);
-    try {
-      const result = await togglePlatformFeature(endpoint, feature);
-      setFeatures(result);
-      if (feature === "officeCreation") onOfficeCreationChange?.(result.officeCreation);
-    } catch (cause) { setFeatureError(cause instanceof Error ? cause.message : "Could not update feature."); }
-    finally { setSavingFeature(null); }
-  };
-
   return <section className="lobby-panel maintainer-system-panel" aria-labelledby="maintainer-system-title">
     {view === "overview" ? <>
       <div className="card-heading">
@@ -149,8 +120,8 @@ export function MaintainerSystemPanel({ endpoint, view = "overview", onOfficeCre
           <button type="button" className="lobby-button quiet" disabled={loading || refreshing} onClick={() => void refresh(undefined, !overview)}>{refreshing ? "Refreshing…" : "Refresh"}</button>
         </div>
       </div>
-      {error && <div className="maintainer-system-error" role="alert"><span>{error}</span><button type="button" className="lobby-button quiet" disabled={refreshing} onClick={() => void refresh(undefined, !overview)}>Retry</button></div>}
-      {loading && !overview ? <p className="empty-people" role="status">Loading system status…</p> : <>
+      {error && <div className="maintainer-system-error" role="alert"><span>{error} {overview ? OLDER_LABEL : NOT_KNOWN_LABEL}</span><button type="button" className="lobby-button quiet" disabled={refreshing} onClick={() => void refresh(undefined, !overview)}>Retry</button></div>}
+      {loading && !overview ? <p className="empty-people" role="status">Loading system status…</p> : overview && <>
         <div className="maintainer-system-services" aria-label="Service health">
           {serviceCards.map((service) => <article className="maintainer-system-card" key={service.key} aria-label={`${service.title} service status`}>
             <span className="eyebrow">{service.title}</span>
@@ -162,14 +133,11 @@ export function MaintainerSystemPanel({ endpoint, view = "overview", onOfficeCre
           {countCards.map((item) => <article className="maintainer-system-count" key={item.label}><span>{item.label}</span><strong>{availableCount(item.value)}</strong></article>)}
           <article className="maintainer-system-count"><span>Server errors · {availableCount(overview?.recentErrors?.windowMinutes)} min</span><strong>{overview?.recentErrors?.complete === false ? `Partial · ${availableCount(overview?.recentErrors?.count)}` : availableCount(overview?.recentErrors?.count)}</strong></article>
         </div>
-        {!overview && !error && <p className="empty-people">System status has not been returned yet.</p>}
       </>}
     </> : <>
-      <div className="card-heading"><div><span className="eyebrow">PLATFORM CONTROLS</span><h2 id="maintainer-system-title">Feature availability</h2><p>Changes take effect across offices as soon as they are saved.</p></div></div>
-      <section className="maintainer-feature-toggles" aria-label="Platform feature switches">
-        {([ ["registration", "New accounts", "Allow people to create an account. Turn this off when everybody has one."], ["officeCreation", "Create office", "Allow users to create new offices."], ["mapEditing", "Edit map", "Allow office admins to change shared map layout."], ["propEditing", "Edit props", "Allow office members with access to place and modify props."], ["googleSignIn", "Sign in with Google", features?.googleConfigured === false ? GOOGLE_NOT_CONFIGURED_NOTE : "Allow signing in and connecting accounts with Google."] ] as const).map(([key, title, description]) => <div className="maintainer-feature-row" key={key}><span><strong>{title}</strong><small>{description}</small></span><button type="button" role="switch" aria-checked={features?.[key] ?? false} aria-label={`${title} ${features?.[key] ? "on" : "off"}`} disabled={!features || Boolean(savingFeature) || (key === "googleSignIn" && features.googleConfigured === false && !features.googleSignIn)} onClick={() => void toggleFeature(key)}>{savingFeature === key ? "Saving…" : features?.[key] ? "On" : "Off"}</button></div>)}
-        {featureError && <p className="maintainer-system-error" role="alert">{featureError}</p>}
-      </section>
+      <div className="card-heading"><div><span className="eyebrow">PLATFORM CONTROLS</span><h2 id="maintainer-system-title">Switches for all offices</h2><p>Every change counts for everybody at once.</p></div></div>
+      <PlatformSwitches endpoint={endpoint} onOfficeCreationChange={onOfficeCreationChange} />
+      <HelpContactForm endpoint={endpoint} />
     </>}
   </section>;
 }

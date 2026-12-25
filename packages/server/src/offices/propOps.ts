@@ -1,4 +1,4 @@
-import type { RoomLayoutProp } from "@gammyverse/shared";
+import { samePropContent, type RoomLayoutProp } from "@gammyverse/shared";
 
 /**
  * Delta saves for office props. A client sends only the props it added, changed
@@ -38,22 +38,6 @@ export function parsePropOps(value: unknown): PropOp[] {
     throw new Error("Office prop change is invalid.");
   });
 }
-
-function stable(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
-  if (isRecord(value)) return `{${Object.keys(value).filter((key) => value[key] !== undefined).sort().map((key) => `${JSON.stringify(key)}:${stable(value[key])}`).join(",")}}`;
-  return JSON.stringify(value);
-}
-
-/** The server owns collision and footprint, so they never decide whether two copies match. */
-function editable(prop: unknown) {
-  if (!isRecord(prop)) return prop;
-  const { collision: _collision, width: _width, depth: _depth, ...rest } = prop;
-  void _collision; void _width; void _depth;
-  return { ...rest, elevation: typeof rest.elevation === "number" && rest.elevation > 0 ? rest.elevation : undefined };
-}
-
-export const samePropContent = (first: unknown, second: unknown) => stable(editable(first)) === stable(editable(second));
 
 export function mergePropOps(current: readonly RoomLayoutProp[], ops: readonly PropOp[]): { next: unknown[]; applied: number; conflicts: PropOpConflict[] } {
   // Map iteration keeps insertion order, so replaced props keep their slot and new ones append.

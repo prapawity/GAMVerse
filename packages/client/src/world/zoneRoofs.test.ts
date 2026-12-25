@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OrthographicCamera } from "three";
-import type { RoomLayoutZone } from "@gammyverse/shared";
+import { OrthographicCamera, type BoxGeometry, type Mesh } from "three";
+import { groundHeight, wallPieces, type RoomLayout, type RoomLayoutZone } from "@gammyverse/shared";
+import { highestGround } from "./surfaces/highestGround";
 import { ZoneRoofs } from "./zoneRoofs";
 class Element {
   style: Record<string, string> = {};
@@ -74,6 +75,25 @@ test("roster layout reads host dimensions once even with several occupied rooms"
     assert.equal(heights, 1);
   } finally {
     roofs.dispose();
+    if (original) Object.defineProperty(globalThis, "document", original); else Reflect.deleteProperty(globalThis, "document");
+  }
+});
+
+test("the roof of a room lies on its walls, on a hill as well as over a stage in the middle", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { createElement: () => new Element() } });
+  const room: RoomLayoutZone = { id: "room", name: "Room", kind: "meeting", x: 3, z: 0, width: 8, depth: 6, color: "#fff" };
+  const wall = (id: string, axis: "horizontal" | "vertical", x: number, z: number, length: number) => ({ id: `room-wall-${id}`, axis, x, z, length, thickness: 0.2, height: 2.4 });
+  const walls = [wall("n", "horizontal", 3, -3, 8), wall("s", "horizontal", 3, 3, 8), wall("w", "vertical", -1, 0, 6), wall("e", "vertical", 7, 0, 6)];
+  try {
+    for (const [wallsEndAtM, floor] of [[3.4, { width: 10, depth: 8, look: "slabs", rise: 1 }], [2.4, { width: 3, depth: 2, look: "parquet", rise: 0.5 }]] as const) {
+      const layout: RoomLayout = { version: 1, dimensions: { width: 40, depth: 40 }, ground: { look: "grass" }, floors: [{ id: "floor", x: 3, z: 0, ...floor }], props: [], zones: [room], walls, doors: [] };
+      assert.ok(wallPieces(layout).every(({ groundM, height }) => groundM + height === wallsEndAtM));
+      const roofs = new ZoneRoofs([room], new Element() as unknown as HTMLElement, { x: 0, z: 0 }, walls, highestGround(layout, groundHeight(layout)));
+      for (const roof of roofs.root.children as Mesh<BoxGeometry>[]) assert.ok(Math.abs(roof.position.y - roof.geometry.parameters.height / 2 - wallsEndAtM) < 1e-9, `${floor.look}: ${roof.position.y}`);
+      roofs.dispose();
+    }
+  } finally {
     if (original) Object.defineProperty(globalThis, "document", original); else Reflect.deleteProperty(globalThis, "document");
   }
 });

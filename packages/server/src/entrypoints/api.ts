@@ -12,6 +12,7 @@ import { requestRealtimeControl } from "../infra/realtimeControl.js";
 import { createRealtimeNotifier } from "../infra/realtimeNotice.js";
 import { onSignInsEnded } from "../auth/endedSignIns.js";
 import { createDeskChangeLimiter, deskChangeRefused, registerDeskEndpoints } from "../http/deskEndpoints.js";
+import { registerOfficeMapEndpoint } from "../http/officeMapEndpoint.js";
 import { registerMeetingReservationEndpoints } from "../http/meetingReservationEndpoints.js";
 import { registerChatThreadEndpoints } from "../http/chatThreadEndpoints.js";
 import { chatHistoryEndpoint } from "./chatHistoryEndpoint.js";
@@ -20,9 +21,12 @@ import { accountSuspensionEndpoint } from "./accountSuspensionEndpoint.js";
 import express from "express";
 import { createServer } from "node:http";
 import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, readRoomLayout } from "@gammyverse/shared";
+import { registerEntryLinkEndpoints } from "../http/entryLinkEndpoints.js";
+import { registerHelpContactEndpoint } from "../http/helpContactEndpoint.js";
 import { registerPasswordAuthEndpoints } from "../http/passwordAuthEndpoints.js";
+import { registerPasswordResetEndpoints } from "../http/passwordResetEndpoints.js";
 import { registerSessionEndpoints, setSessionCookie } from "../http/sessionEndpoints.js";
-import { completePasswordReset, createPasswordResetLink, listAccountsForMaintainer, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
+import { listAccountsForMaintainer, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
 import { listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { listMaintainerAuditEvents, recordAuditEvent } from "../infra/audit.js";
@@ -35,7 +39,7 @@ import { createWriteRateLimiter } from "../http/writeRateLimit.js";
 import { isGoogleLoginEnabled } from "../auth/google/googleConfig.js";
 import { registerGoogleRoutes } from "../auth/google/googleRoutes.js";
 import { createGoogleMaintainerDependencies, maintainerClearEmail, maintainerUnlinkGoogle } from "../auth/google/googleMaintainer.js";
-import { acceptOfficeInvite, claimOfficeDeskZone, createOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficeMapInitialized, isOfficePropsInitialized, listInvites, listOffices, OfficeMapVersionConflict, OfficePropsVersionConflict, saveOfficeMapLayout, saveOfficeProps, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
+import { claimOfficeDeskZone, createOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficePropsInitialized, listInvites, listOffices, OfficePropsVersionConflict, saveOfficeProps, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
 import { errorMessage, jsonBodyParser, originGuard, requestSession, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse, type Next } from "../http/middleware.js";
 
 // Props saves hold a row lock and re-validate every prop, so cap how fast one person can send them.
@@ -116,12 +120,7 @@ function configureApi() {
         }
       });
       registerPasswordAuthEndpoints(app, { setSessionCookie });
-      app.post("/auth/password/reset", async (request: AuthRequest, response: AuthResponse) => {
-        response.setHeader("Referrer-Policy", "no-referrer");
-        const result = await completePasswordReset(request.body?.token, request.body?.password);
-        if ("error" in result) response.status(400).json(result);
-        else response.json({ ok: true });
-      });
+      registerPasswordResetEndpoints(app);
       app.get("/maintainer/users", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (hasLobbyPagination(request)) {
@@ -247,13 +246,6 @@ function configureApi() {
           response.setHeader("Cache-Control", "no-store");
           response.json({ ...flags, googleConfigured: isGoogleLoginEnabled() });
         } catch { response.status(503).json({ error: "Could not update platform feature." }); }
-      });
-      app.post("/maintainer/users/:username/password-reset", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session || session.role !== "maintainer") { response.status(403).json({ error: "Maintainer access required." }); return; }
-        const result = await createPasswordResetLink(session.username, request.params.username);
-        if ("error" in result) response.status(400).json(result);
-        else { response.setHeader("Cache-Control", "no-store"); response.status(201).json({ resetPath: `/reset/${result.token}`, expiresAt: result.expiresAt }); }
       });
       app.delete("/maintainer/users/:username/google", async (request: AuthRequest, response: AuthResponse) => {
         const result = await maintainerUnlinkGoogle(await requestSession(request), request.params.username, googleMaintainerDependencies);
@@ -468,7 +460,7 @@ function configureApi() {
       });
       registerDeskAssignmentEndpoints(app);
       registerDeskEndpoints(app, officeId => notifyRealtime("offices/map", { officeId }), { limiter: deskChangeLimiter });
-      registerMeetingReservationEndpoints(app);
+      registerMeetingReservationEndpoints(app, { notify: notifyRealtime });
       app.post("/offices/:officeId/desk-zones/:zoneId/claim", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
@@ -505,30 +497,7 @@ function configureApi() {
           response.status(status).json({ error: message });
         }
       });
-      app.put("/offices/:officeId/map", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          const flags = await readPlatformFeatureFlags();
-          const starterMap = request.body?.configVersion === 1 && !(await isOfficeMapInitialized(request.params.officeId));
-          if (!flags.mapEditing && !starterMap) { response.status(423).json({ error: "Map editing is disabled platform-wide." }); return; }
-        }
-        catch { response.status(503).json({ error: "Could not verify platform feature settings." }); return; }
-        try {
-          const result = await saveOfficeMapLayout(session.username, session.role === "maintainer", request.params.officeId, request.body);
-          await notifyRealtime("offices/map", { officeId: request.params.officeId });
-          response.setHeader("Cache-Control", "no-store");
-          response.json(result);
-        } catch (error) {
-          if (error instanceof OfficeMapVersionConflict) {
-            response.setHeader("Cache-Control", "no-store");
-            response.status(409).json({ error: error.message, ...error.latest });
-            return;
-          }
-          const message = errorMessage(error);
-          response.status(message.startsWith("Only office owners") || message.includes("access denied") ? 403 : message.includes("PostgreSQL") ? 503 : 400).json({ error: message });
-        }
-      });
+      registerOfficeMapEndpoint(app, officeId => notifyRealtime("offices/map", { officeId }));
       app.patch("/offices/:officeId", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
@@ -536,12 +505,8 @@ function configureApi() {
           response.json({ name: await updateOfficeName(session.username, session.role === "maintainer", request.params.officeId, request.body?.name) });
         } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
       });
-      app.post("/office-invites/accept", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try { response.json({ officeId: await acceptOfficeInvite(session.username, request.body?.token ?? request.body?.inviteId) }); }
-        catch (error) { response.status(400).json({ error: errorMessage(error) }); }
-      });
+      registerEntryLinkEndpoints(app);
+      registerHelpContactEndpoint(app);
   registerShareLinkEndpoints(app);
   registerChatThreadEndpoints(app);
   app.get("/offices/:officeId/chat", chatHistoryEndpoint);

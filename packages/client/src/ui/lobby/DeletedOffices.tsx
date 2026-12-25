@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { officeRequest, type DeletedOffice } from "./officeManagement";
+import { plainText } from "../entry/plainRequest";
 import "./ManageOffice.css";
+
+const NOT_BACK_LABEL = "Could not bring this office back. Try again.";
 
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 
@@ -18,10 +21,10 @@ export function DeletedOffices({ endpoint, revision, onRestored }: { endpoint: s
   const restore = async (office: DeletedOffice) => {
     setBusy(true); setError(null);
     try {
-      await officeRequest(`${endpoint}/offices/${office.id}/restore`, { method: "POST", failure: "Could not bring this office back." });
+      await officeRequest(`${endpoint}/offices/${office.id}/restore`, { method: "POST", failure: NOT_BACK_LABEL });
       setOffices((current) => current.filter(({ id }) => id !== office.id));
       onRestored();
-    } catch (cause) { setError((cause as Error).message); }
+    } catch (cause) { setError(plainText(cause, NOT_BACK_LABEL)); }
     finally { setBusy(false); }
   };
   if (offices.length === 0) return null;

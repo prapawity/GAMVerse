@@ -1,5 +1,4 @@
-import { PROP_PLACEMENT_ISSUE_LABEL, createPropPlacementIndex, propPlacementIssue, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
-import { samePropContent } from "./propOps.js";
+import { PROP_PLACEMENT_ISSUE_LABEL, createPropPlacementIndex, propPlacementIssue, samePropContent, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 type MapGeometry = Pick<RoomLayout, "walls" | "doors" | "zones">;
 

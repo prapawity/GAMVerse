@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SERVER_DIAGNOSTIC_CODES, type DiagnosticItem, type DiagnosticPage } from "@gammyverse/shared";
 import "./MaintainerDiagnosticsPanel.css";
+import { plainText } from "../entry/plainRequest";
 
 const EVENTS_PER_PAGE = 10;
 const PAGES_PER_BATCH = 5;
@@ -39,7 +40,7 @@ export function MaintainerDiagnosticsPanel({ endpoint }: { endpoint: string }) {
       setLoaded(true);
       setBatchPage(lastPage ? Math.max(0, Math.ceil(result.items.length / EVENTS_PER_PAGE) - 1) : 0);
     } catch (cause) {
-      if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load diagnostics.");
+      if (!request.signal.aborted) setError(plainText(cause, "Could not load diagnostics."));
     } finally {
       if (!request.signal.aborted) setLoading(false);
     }

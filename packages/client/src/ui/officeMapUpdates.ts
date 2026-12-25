@@ -1,4 +1,5 @@
-import { applyMapPropsPatch, isMapRevision, projectDeskOwners, readRoomLayout, type OfficeDesk, type RoomLayout, type ServerMapState } from "@gammyverse/shared";
+import { applyMapPropsPatch, isMapRevision, projectDeskOwners, readRoomLayout, type OfficeDesk, type RoomLayout, type RoomLayoutProp, type ServerMapState } from "@gammyverse/shared";
+import { joinMaps, joinProps } from "./editing/mapMerge";
 
 /** Bursts of `office-map` messages inside this window are applied as one scene rebuild. */
 export const OFFICE_MAP_APPLY_WINDOW_MS = 300;
@@ -122,4 +123,15 @@ export function applyDeskOwners(current: RoomLayout | null, desks: readonly Offi
   if (owned.zones.every((zone, index) => zone.ownerUsername === current.zones[index]!.ownerUsername)) return current;
   // Parsed like every server map, so that map message compares equal (sameRoomLayout) when it comes second.
   return readRoomLayout({ layout: owned });
+}
+
+/**
+ * The map on screen after my own save. What colleagues did while my editor was open is there already, because the room is
+ * told before the save is answered; so only my own changes are put on it, where nobody changed the same place later.
+ */
+export const afterMapSave = (shown: RoomLayout | null, base: RoomLayout, saved: RoomLayout): RoomLayout => (shown ? joinMaps(base, saved, shown).layout : saved);
+export function afterFurnitureSave(shown: RoomLayout | null, base: readonly RoomLayoutProp[], saved: readonly RoomLayoutProp[]): RoomLayout | null {
+  if (!shown) return null;
+  const { props } = joinProps(base, saved, shown.props);
+  return props === shown.props ? shown : { ...shown, props };
 }

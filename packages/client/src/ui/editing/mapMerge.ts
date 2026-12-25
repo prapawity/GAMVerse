@@ -1,5 +1,7 @@
 import { roomPropDefinition, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone } from "@gammyverse/shared";
+import { diffProps } from "../../world/props/incrementalProps";
 
+const THING = "thing:";
 /** Two rooms may share an edge; anything more is standing in each other. Metres. */
 const ROOM_TOUCH_TOLERANCE_M = 0.01;
 
@@ -23,7 +25,7 @@ export function mapPieces(layout: RoomLayout): Map<string, Piece> {
   }
   for (const wall of layout.walls) at(roomOf(wall.id) ?? `wall:${wall.id}`, "a wall").walls.push(wall);
   for (const door of layout.doors) at(roomOf(door.id) ?? roomOf(door.wallId) ?? `wall:${door.wallId}`, "a door").doors.push(door);
-  for (const prop of layout.props) at(`thing:${prop.id}`, propName(prop)).props.push(prop);
+  for (const prop of layout.props) at(`${THING}${prop.id}`, propName(prop)).props.push(prop);
   if (layout.floors?.length) at("floors", "the floors").floors = layout.floors;
   if (layout.roadways?.length) at("roads", "the roads").roadways = layout.roadways;
   if (layout.spawnPoint) at("start", "the place where people come in").spawnPoint = layout.spawnPoint;
@@ -72,21 +74,61 @@ function assemble(pieces: Map<string, Piece>, newest: RoomLayout): RoomLayout {
 /**
  * Puts the changes of one person on top of the newest map. `base` is the map that person started from.
  * Where both changed the same thing, or both built on the same ground, the newest stays; `newestKept` names those places.
+ * When the newest map has everything already, it is returned as the same object, so nothing is drawn again.
  */
 export function joinMaps(base: RoomLayout, mine: RoomLayout, newest: RoomLayout): { layout: RoomLayout; newestKept: string[] } {
   const before = mapPieces(base), my = mapPieces(mine), now = mapPieces(newest);
   const joined = new Map(now), newestKept: string[] = [];
+  let added = false;
   const changedByOthers = [...now].filter(([key, piece]) => !same(before.get(key), piece));
   for (const key of new Set([...before.keys(), ...my.keys()])) {
     const wanted = my.get(key), old = before.get(key), current = now.get(key);
     if (same(wanted, old) || same(wanted, current)) continue;
     const touched = !same(current, old) || Boolean(wanted && changedByOthers.some(([other, piece]) => other !== key && overlaps(wanted, piece)));
-    if (touched) newestKept.push((wanted ?? current ?? old)!.name);
-    else if (wanted) joined.set(key, wanted);
-    else joined.delete(key);
+    if (touched) { newestKept.push((wanted ?? current ?? old)!.name); continue; }
+    if (wanted) joined.set(key, wanted); else joined.delete(key);
+    added = true;
   }
-  return { layout: assemble(joined, newest), newestKept };
+  return { layout: added ? assemble(joined, newest) : newest, newestKept };
 }
+
+/** The same for furniture alone. */
+export function joinProps(base: readonly RoomLayoutProp[], mine: readonly RoomLayoutProp[], newest: RoomLayoutProp[]): { props: RoomLayoutProp[]; newestKept: string[] } {
+  const { added, changed, removed } = diffProps(base, mine), before = new Map(base.map((prop) => [prop.id, prop])), joined = new Map(newest.map((prop) => [prop.id, prop]));
+  const newestKept: string[] = [];
+  let taken = false;
+  for (const [id, wanted] of [...[...added, ...changed].map((prop) => [prop.id, prop] as const), ...removed.map((id) => [id, undefined] as const)]) {
+    const current = joined.get(id), old = before.get(id);
+    if (sameContent(wanted, current)) continue;
+    if (!sameContent(current, old)) { newestKept.push(propName((wanted ?? current ?? old)!)); continue; }
+    if (wanted) joined.set(id, wanted); else joined.delete(id);
+    taken = true;
+  }
+  return { props: taken ? [...joined.values()] : newest, newestKept };
+}
+
+/**
+ * A save is answered while the person went on building: what was changed since `sent` is put on top of what the server has
+ * now. A thing where the server kept the change of somebody else stays theirs, otherwise the next save would undo it.
+ */
+export function replayMap(sent: RoomLayout, later: RoomLayout, saved: RoomLayout): RoomLayout {
+  const before = mapPieces(sent), my = mapPieces(later), joined = mapPieces(saved);
+  let changed = false;
+  for (const key of new Set([...before.keys(), ...my.keys()])) {
+    const wanted = my.get(key), old = before.get(key);
+    // The server may write a room a little differently than it was sent, so only furniture can tell of somebody else here.
+    if (same(wanted, old) || key.startsWith(THING) && !same(joined.get(key), old)) continue;
+    if (wanted) joined.set(key, wanted); else joined.delete(key);
+    changed = true;
+  }
+  return changed ? assemble(joined, saved) : saved;
+}
+
+/** True when only furniture differs. Owners of desks do not count. */
+export const sameRooms = (first: RoomLayout, second: RoomLayout) => first === second || changedPieces(first, second).every((change) => change.key.startsWith(THING));
+
+/** True when nothing differs that somebody drew. */
+export const sameMap = (first: RoomLayout, second: RoomLayout) => first === second || changedPieces(first, second).length === 0;
 
 /** What would be lost, in words: "Quiet room, Park bench and 3 more". */
 export const changeNames = (before: RoomLayout, after: RoomLayout) => changedPieces(before, after).map((change) => change.name);

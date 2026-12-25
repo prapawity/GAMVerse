@@ -11,6 +11,15 @@ export const SET_WORDS = {
   reasons: { overlap: "stands in something else", door: "blocks a door", wall: "stands in a wall", outside: "sticks out of the room" },
 } as const;
 
+/** What the furniture editor puts down with the next press. One value, so that nothing of it can be left behind. */
+export type InHand = { asset: RoomLayoutProp["asset"] | null; set: { id: string; quarter: number } | null; hint: string | null };
+export const EMPTY_HAND: InHand = { asset: null, set: null, hint: null };
+export const thingInHand = (asset: RoomLayoutProp["asset"] | null): InHand => (asset ? { ...EMPTY_HAND, asset } : EMPTY_HAND);
+export function readySetInHand(id: string, quarter: number): InHand {
+  const set = PROP_SETS.find((item) => item.id === id);
+  return set ? { asset: set.items[0]?.asset ?? null, set: { id, quarter }, hint: SET_WORDS.hint(set.label) } : EMPTY_HAND;
+}
+
 export type SetPlan = { label: string; props: RoomLayoutProp[]; refused: string | null };
 
 /** The things of a ready-made set around a place on the floor, and why it cannot stand there. A set is placed whole or not at all. */

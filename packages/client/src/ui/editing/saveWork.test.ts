@@ -80,7 +80,39 @@ test("work counts as kept only when the server has all of it", async () => {
   assert.equal(await keepAside(both.office, base, mine), true);
   assert.deepEqual(both.calls.map((call) => [call.path, call.body.layout.props.length]), [["/versions/kept/map", 0], ["/versions/kept/props", 1]]);
   assert.equal(await keepAside(server({ status: 201 }, "offline").office, base, mine), false);
+  const noMap = server("offline", { status: 201 });
+  assert.equal(await keepAside(noMap.office, base, mine), false, "furniture alone is not my map");
+  assert.equal(noMap.calls.length, 1);
   const one = server({ status: 201 });
   assert.equal(await keepAside(one.office, base, map("Mine", [thing("p")])), true);
   assert.equal(one.calls.length, 1);
+});
+
+test("my own save that arrived without an answer is no conflict with myself", async () => {
+  const base = map("Old", [thing("p")]), first = map("Mine", [thing("p", 2)]);
+  const arrived = { status: 409, body: { error: "changed", config: { layout: map("Mine") }, configVersion: 6, changedBy: "Me" } };
+  const again = server(arrived, { body: { configVersion: 3, conflicts: [] } });
+  const outcome = await saveMap(again.office, base, first, 5);
+  assert.ok(outcome.kind === "saved");
+  assert.deepEqual([outcome.version, outcome.layout.zones[0]!.name, again.calls.map((call) => call.path)], [6, "Mine", ["/map", "/props/ops"]]);
+
+  // I went on drawing before the second try, so the map of the server is an earlier one of mine.
+  const later = { ...first, zones: [...first.zones, { ...first.zones[0]!, id: "b", name: "Later", x: 30 }] };
+  const more = server(arrived, { body: { config: { layout: { ...later, props: [] } }, configVersion: 7 } }, { body: { configVersion: 3, conflicts: [] } });
+  const second = await saveMap(more.office, base, later, 5, [first]);
+  assert.ok(second.kind === "saved");
+  assert.deepEqual(more.calls.slice(0, 2).map((call) => call.body.configVersion), [5, 6]);
+  const others = server(arrived);
+  assert.equal((await saveMap(others.office, base, later, 5)).kind, "conflict", "a map that I never sent is somebody else's");
+});
+
+test("furniture that arrived without an answer is mine too, and what somebody else changed stays theirs", async () => {
+  const base = [thing("p"), thing("q")], unanswered = [[thing("p", 1), thing("q", 1), thing("new", 1)]];
+  const { office, calls } = server(
+    { body: { configVersion: 8, conflicts: [{ id: "p", current: thing("p", 1), changedBy: "Me" }, { id: "q", current: thing("q", 7), changedBy: "Ann" }, { id: "new", current: thing("new", 1), changedBy: "Me" }] } },
+    { body: { configVersion: 9, conflicts: [] } });
+  const outcome = await saveFurniture(office, base, [thing("p", 2), thing("q", 2), thing("new", 2)], unanswered);
+  assert.ok("props" in outcome);
+  assert.deepEqual(outcome.props.map((prop) => `${prop.id} ${prop.x}`), ["p 2", "q 7", "new 2"]);
+  assert.deepEqual([outcome.keptFrom, outcome.version, calls[1]!.body.ops.map((op: any) => [op.prop.id, op.base.x])], [["Ann"], 9, [["p", 1], ["new", 1]]]);
 });

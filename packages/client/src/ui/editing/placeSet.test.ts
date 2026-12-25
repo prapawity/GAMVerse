@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PROP_SETS, roomPropDefinition, type RoomLayout } from "@gammyverse/shared";
-import { planSet, SET_WORDS } from "./placeSet.js";
+import { EMPTY_HAND, planSet, readySetInHand, SET_WORDS, thingInHand } from "./placeSet.js";
 
 let count = 0;
 const id = () => `new-${(count += 1)}`;
@@ -24,4 +24,12 @@ test("the place where people come in stays free, and a refusal names what is in 
   const sofa = roomPropDefinition("vx-sofa-two-teal")!;
   const taken = map({ props: [{ id: "old", asset: sofa.asset, x: 15, z: 15, rotation: 0, collision: true, width: sofa.width, depth: sofa.depth }] });
   assert.match(planSet("lounge", 0, { x: 15, z: 15 }, taken, id)!.refused!, /does not fit here: .+ stands in something else/);
+});
+
+test("the hand holds one thing or one set, and nothing of a set is left when it is put away", () => {
+  const set = PROP_SETS[1]!, held = readySetInHand(set.id, 1);
+  assert.deepEqual([held.set, held.hint, held.asset], [{ id: set.id, quarter: 1 }, SET_WORDS.hint(set.label), set.items[0]!.asset]);
+  assert.deepEqual(thingInHand("office-townhall-stage"), { asset: "office-townhall-stage", set: null, hint: null });
+  assert.equal(thingInHand(null), EMPTY_HAND);
+  assert.equal(readySetInHand("no such set", 0), EMPTY_HAND);
 });

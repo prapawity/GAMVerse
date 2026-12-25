@@ -3,8 +3,6 @@ import type { RoomLayout } from "@gammyverse/shared";
 import { WorkspaceDialog } from "../workspace/WorkspaceDialog";
 import { EDITOR_WORDS, listNames } from "./editorWords";
 import type { LeaveGuard } from "./leaveGuard";
-import { changeNames, joinMaps } from "./mapMerge";
-import { takeDeskOwners } from "../officeMapUpdates";
 import type { Editor } from "./useEditor";
 import "./editing.css";
 
@@ -28,7 +26,7 @@ export function LeaveQuestionDialog({ guard }: { guard: LeaveGuard }) {
 }
 
 /** After a reload or a crash: the work of last time, before the editor opens. Esc decides nothing, so the work stays. */
-export function StoredWorkDialog({ when, what, onGoOn, onDrop, onClose }: { when: string; what: string; onGoOn(): void; onDrop(): void; onClose(): void }) {
+function StoredWorkDialog({ when, what, onGoOn, onDrop, onClose }: { when: string; what: string; onGoOn(): void; onDrop(): void; onClose(): void }) {
   const goOn = useRef<HTMLButtonElement>(null);
   return <WorkspaceDialog labelledBy="stored-work-title" onClose={onClose} initialFocusRef={goOn}>
     <section className="manager-dialog editor-question">
@@ -42,42 +40,31 @@ export function StoredWorkDialog({ when, what, onGoOn, onDrop, onClose }: { when
   </WorkspaceDialog>;
 }
 
-export function MapWorkOffer({ editor, onClose }: { editor: Editor<"map">; onClose(): void }) {
+export function StoredWorkOffer<T>({ editor, names, onClose }: { editor: Editor<T>; names(base: T, draft: T): string[]; onClose?(): void }) {
   if (!editor.offer) return null;
-  const { stored, newest, version } = editor.offer;
-  const goOn = () => {
-    // When others changed other places meanwhile, the work continues on the newest map. Otherwise Save asks what to do.
-    const joined = joinMaps(stored.base, stored.draft, newest);
-    if (joined.newestKept.length === 0) editor.restart(newest, joined.layout, version);
-    else editor.restart(takeDeskOwners(stored.base, newest), takeDeskOwners(stored.draft, newest), stored.version);
-  };
-  return <StoredWorkDialog when={stored.at} what={listNames(changeNames(stored.base, stored.draft))} onGoOn={goOn} onDrop={() => editor.restart(newest, newest, version)} onClose={() => { editor.setOffer(null); onClose(); }} />;
+  const { stored } = editor.offer;
+  return <StoredWorkDialog when={stored.at} what={listNames(names(stored.base, stored.draft))} onGoOn={editor.resume} onDrop={editor.dropStored} onClose={() => { editor.decideLater(); onClose?.(); }} />;
 }
 
 /** Two people changed the map. Neither way loses anything: join both, or keep mine beside the newest. */
-export function MapConflictNotice({ editor, busy, onKeepMine }: { editor: Editor<"map">; busy: boolean; onKeepMine(joined: { layout: RoomLayout; newestKept: string[] } | null): void }) {
+export function MapConflictNotice({ editor }: { editor: Editor<RoomLayout> }) {
   if (!editor.conflict) return null;
-  const { newest, person } = editor.conflict;
-  const join = () => {
-    const base = editor.base(), mine = editor.draft();
-    if (base && mine) onKeepMine(joinMaps(base, mine, newest));
-  };
   return <div className="map-edit-conflict editor-message is-problem" role="alert">
-    <span>{EDITOR_WORDS.conflict(person)}{editor.note && ` ${editor.note}`}</span>
-    <button type="button" className="lobby-button primary" disabled={busy} onClick={join}>{EDITOR_WORDS.join}</button>
-    <button type="button" className="lobby-button" disabled={busy} onClick={() => onKeepMine(null)}>{EDITOR_WORDS.keepMine}</button>
+    <span>{EDITOR_WORDS.conflict(editor.conflict.person)}{editor.note && ` ${editor.note}`}</span>
+    <button type="button" className="lobby-button primary" disabled={editor.settling} onClick={() => void editor.settle("join")}>{EDITOR_WORDS.join}</button>
+    <button type="button" className="lobby-button" disabled={editor.settling} onClick={() => void editor.settle("keepMine")}>{EDITOR_WORDS.keepMine}</button>
   </div>;
 }
 
 /** The one place, right beside Save, that says whether the work is saved and what to do when it is not. */
-export function SaveMessage({ editor, extra, hint }: { editor: Pick<Editor<"map">, "problem" | "saving" | "dirty" | "note" | "save">; /** Something that did not work just now. */ extra?: string | null; hint?: string | null }) {
+export function SaveMessage({ editor, extra, hint }: { editor: Pick<Editor<unknown>, "problem" | "saving" | "dirty" | "note" | "save">; /** Something that did not work just now. */ extra?: string | null; hint?: string | null }) {
   const text = editor.problem?.text ?? extra ?? hint ?? editor.note ?? (editor.dirty ? EDITOR_WORDS.notSaved : EDITOR_WORDS.nothingNew);
   return <span className={`editor-message${editor.problem || extra ? " is-problem" : ""}`} role={editor.problem || extra ? "alert" : "status"}>{text}
     {editor.problem && <button type="button" className="lobby-button" disabled={editor.saving} onClick={() => void editor.save(true)}>{EDITOR_WORDS.tryAgain}</button>}
   </span>;
 }
 
-export function UndoButtons({ editor }: { editor: Pick<Editor<"map">, "undo" | "redo" | "canUndo" | "canRedo" | "saving"> }) {
+export function UndoButtons({ editor }: { editor: Pick<Editor<unknown>, "undo" | "redo" | "canUndo" | "canRedo" | "saving"> }) {
   return <><button type="button" className="lobby-button quiet" title="Ctrl or Cmd and Z" disabled={!editor.canUndo || editor.saving} onClick={editor.undo}>{EDITOR_WORDS.undo}</button>
     <button type="button" className="lobby-button quiet" title="Ctrl or Cmd, Shift and Z" disabled={!editor.canRedo || editor.saving} onClick={editor.redo}>{EDITOR_WORDS.redo}</button></>;
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildMapPropsPatch, readRoomLayout, ROOM_PROP_CATALOG, type OfficeDesk, type RoomLayout } from "@gammyverse/shared";
-import { applyDeskOwners, createLeadingTrailingScheduler, missedMapChange, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, takeDeskOwners } from "./officeMapUpdates.js";
+import { afterFurnitureSave, afterMapSave, applyDeskOwners, createLeadingTrailingScheduler, missedMapChange, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, takeDeskOwners } from "./officeMapUpdates.js";
 
 const layout = (x = 0): RoomLayout => ({ version: 1, props: [{ id: "p", asset: "a", x, z: 0, width: 1, depth: 1, rotation: 0, collision: false }] as never, zones: [], walls: [], doors: [] });
 
@@ -117,4 +117,20 @@ test("an unsaved map takes over new desk owners and keeps everything that was dr
   const newest = { ...layout(), zones: [zone("d1", "Old name", "ann"), zone("d2", "Two")] } as unknown as RoomLayout;
   assert.deepEqual(takeDeskOwners(draft, newest).zones.map((item) => [item.name, item.ownerUsername]), [["My new name", "ann"], ["Two", undefined], ["Drawn now", undefined]]);
   assert.equal(takeDeskOwners(newest, newest), newest, "nothing new, no new object");
+});
+
+test("after my save the map on screen has my change and everything that colleagues did meanwhile", () => {
+  const thing = (id: string, x = 0) => ({ id, asset: "office-townhall-stage", x, z: 0, rotation: 0, collision: false, width: 6, depth: 3 });
+  const zone = (id: string, x: number) => ({ id, name: id, kind: "meeting" as const, x, z: 0, width: 6, depth: 6, color: "#8ecae6" });
+  const office = (props: ReturnType<typeof thing>[], zones = [zone("one", 0)]): RoomLayout => ({ version: 1, props, zones, walls: [], doors: [] });
+  const base = office([thing("a"), thing("b")]), places = (layout: RoomLayout | null) => layout?.props.map((prop) => `${prop.id} ${prop.x}`);
+  // The colleague's thing arrives first, then the answer to my save, which was built on the older furniture.
+  const shown = office([thing("a", 7), thing("b"), thing("theirs")]);
+  assert.deepEqual(places(afterFurnitureSave(shown, base.props, [thing("a"), thing("b"), thing("mine")])), ["a 7", "b 0", "theirs 0", "mine 0"]);
+  assert.deepEqual(places(afterFurnitureSave(shown, base.props, [thing("a")])), ["a 7", "theirs 0"], "what I removed is gone");
+  const both = office([thing("a", 7), thing("b", 2), thing("theirs")]);
+  assert.equal(afterFurnitureSave(both, base.props, [thing("a"), thing("b", 2)]), both, "the message of the room came first: nothing to draw again");
+  const joined = afterMapSave(shown, base, office(base.props, [zone("one", 0), zone("mine", 20)]));
+  assert.deepEqual([places(joined), joined.zones.map((item) => item.id)], [["a 7", "b 0", "theirs 0"], ["one", "mine"]]);
+  assert.equal(afterMapSave(joined, base, office(base.props, [zone("one", 0), zone("mine", 20)])), joined);
 });

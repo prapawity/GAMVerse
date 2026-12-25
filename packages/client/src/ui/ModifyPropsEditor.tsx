@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { PROP_SETS } from "@gammyverse/shared";
+import { PROP_SETS, type RoomLayoutProp } from "@gammyverse/shared";
 import { ROOM_PROP_CATALOG } from "@gammyverse/shared";
 import { preloadRoomPropAsset } from "../assets/loaders";
 import { roomPropAssetPaths } from "../assets/roomPropPaths";
@@ -28,8 +28,8 @@ function scheduleCatalogAssetPreload(item: ModifyPropsCatalogItem) {
 export type ModifyPropsEditorProps = {
   officeName?: string;
   dimension: { width: number; depth: number; gridSize?: number };
-  /** The unsaved furniture with undo, redo and saving (editing/useEditor.ts). This panel keeps no copy of its own. */
-  editor: Editor<"props">;
+  /** The unsaved furniture with undo, redo and saving (editing/editorSession.ts). This panel keeps no copy of its own. */
+  editor: Editor<RoomLayoutProp[]>;
   catalog?: readonly ModifyPropsCatalogItem[];
   selectedPropId?: string | null;
   placingAsset?: string | null;

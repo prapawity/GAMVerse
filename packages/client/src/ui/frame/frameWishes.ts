@@ -1,0 +1,59 @@
+import type { ReactNode } from "react";
+import type { PersonState } from "../kit/icons";
+import type { Behind, PanelName, Span } from "./frameState";
+import type { PixelBox } from "./freePart";
+
+/** What the person wants. The frame never does it itself; the state changes when it has really happened. */
+export interface FrameWishes {
+  setMic(on: boolean): void; setCamera(on: boolean): void; setShare(on: boolean): void; hearOthers(on: boolean): void;
+  open(panel: PanelName | null): void; showToday(on: boolean): void; setMyState(state: PersonState): void;
+
+  choose(person: string | null): void; walkTo(person: string): void; write(person: string): void; askToCome(person: string): void; wave(person: string): void;
+  follow(person: string | null): void; askToSpeakToAll(person: string): void; goToDeskOf(person: string): void; setLoudness(person: string, loudness: number): void;
+  goToRoom(room: string): void; goToMyDesk(): void; stopWalking(): void; setChairRide(on: boolean): void;
+
+  raiseHand(up: boolean): void; react(emoji: string): void; leaveTalk(): void;
+  allMicsOff(): void; allCamerasOff(): void; lockRoom(on: boolean): void; record(on: boolean): void; roomNotes(): void; copyRoomLink(): void;
+  showShared(on: boolean): void; nextShared(): void;
+
+  openChat(chat: string | null): void; send(chat: string, text: string): void; sendAgain(message: string): void; attach(chat: string): void; loadEarlier(chat: string): void;
+
+  seeDay(dayMs: number): void; markRoom(room: string | null): void; book(booking: Span & { room: string; about: string; people: number }): void; giveBack(booking: string): void; addToCalendar(booking: string): void;
+
+  setView(view: "2d" | "3d" | "eyes"): void; showWholeMap(on: boolean): void; zoom(step: 1 | -1): void; backToMe(): void;
+  startFurnishing(): void; furnish(act: "undo" | "redo" | "turn" | "oneMore" | "delete" | "save" | "stop"): void; chooseKind(kind: string): void; findThing(words: string): void; placeThing(thing: string): void;
+
+  makeLink(kind: "once" | "many"): void; copyLink(): void; runOffice(tool: OfficeTool): void; lookAfterSystem(): void; leaveOffice(): void; otherOffice(): void;
+  /** While the part "Sound and camera" is open: the trial picture and the level of the mic. */ tryDevices(on: boolean): void;
+  chooseDevice(kind: "camera" | "mic" | "speaker", id: string): void; setBehind(behind: Behind): void; setLessNoise(on: boolean): void; setMessageSound(on: boolean): void; playSound(): void;
+  account(tool: AccountTool): void;
+
+  tryLineAgain(): void; useHere(): void; unlockSound(): void; tryDeviceAgain(device: "mic" | "camera"): void;
+  answerRecording(id: string, yes: boolean): void; answerKnock(id: string, letIn: boolean): void; answerCall(id: string, answer: "go" | "write" | "no"): void; stopCalling(id: string): void;
+  answerSpeaking(id: string, yes: boolean): void; stopSpeakingToAll(): void; stopHearingSpeech(id: string): void; stopFollower(id: string): void;
+  knock(room: string): void; stopKnocking(room: string): void; takeDesk(desk: string): void;
+  /** Read, and gone; what is about me stays in "What I missed". */ putAway(step: string): void;
+  /** The part of the map that nothing covers, in px of the map; my figure and the chosen colleague belong there. */ mapRoom(box: PixelBox): void;
+}
+export type OfficeTool = "members" | "desks" | "map" | "name" | "speakToAll" | "delete";
+export type AccountTool = "name" | "password" | "google" | "install" | "signOut" | "figure" | "notes";
+
+/** A wish as data, so that rules can choose one and tests can compare it: ["walkTo", "manee"]. */
+export type Wish = { [K in keyof FrameWishes]: [name: K, ...values: Parameters<FrameWishes[K]>] }[keyof FrameWishes];
+export function grant(wishes: FrameWishes, [name, ...values]: Wish): void {
+  (wishes[name] as (...values: readonly unknown[]) => void)(...values);
+}
+
+/** The moving pictures. The frame says where they stand, their owner draws them. */
+export interface FrameViews {
+  readonly map: ReactNode;
+  /** The running camera of a colleague, or of me. */
+  camera(person: string): ReactNode;
+  /** The picture that is shared now. */
+  shared(): ReactNode;
+  /** My own shared screen, small. */
+  myScreen(): ReactNode;
+  /** My camera in the settings, with what stands behind me. Only I see it. */
+  trialCamera(): ReactNode;
+  wholeMap(): ReactNode;
+}

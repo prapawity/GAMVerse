@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { heardLine, seenLine } from "./audience";
+import type { FrameState } from "./frameState";
+import { EMPTY_STATE } from "./look/emptyState";
+
+const at = (part: Partial<FrameState>): FrameState => ({ ...EMPTY_STATE, ...part });
+const on = { state: "on" } as const, off = { state: "off" } as const, lost = { state: "lost" } as const, blocked = { state: "blocked" } as const;
+const heard = (part: Partial<FrameState>) => { const { key, look, count } = heardLine(at(part)); return [key, look, count]; };
+const seen = (part: Partial<FrameState>) => { const { key, look, count } = seenLine(at(part)); return [key, look, count]; };
+const five = { hear: 5, see: 5, toAll: false };
+
+test("who hears me: every sentence, by what is really received", () => {
+  assert.deepEqual(heard({ mic: off, audience: five }), ["heard.nobody", "no", 0]);
+  assert.deepEqual(heard({ mic: blocked, audience: five }), ["heard.nobody", "no", 0]);
+  assert.deepEqual(heard({ mic: on, audience: five }), ["heard.by", "yes", 5]);
+  assert.deepEqual(heard({ mic: on, audience: { ...five, hear: 0 } }), ["heard.nobodyNear", "no", 0]);
+  assert.deepEqual(heard({ mic: on, audience: { ...five, hear: null } }), ["heard.connecting", "problem", 0]);
+  assert.deepEqual(heard({ mic: on, audience: { ...five, toAll: true } }), ["heard.everybody", "yes", 0]);
+});
+
+test("who hears me: the lost line goes before everything, then the mic, then the whole office", () => {
+  const line = { state: "lost", tries: 2, nextTryAtMs: null } as const;
+  assert.deepEqual(heard({ line, mic: on, audience: { ...five, toAll: true } }), ["heard.nobody", "problem", 0]);
+  assert.deepEqual(heard({ line, mic: off }), ["heard.nobody", "no", 0]);
+  assert.deepEqual(heard({ line: { state: "elsewhere" }, mic: on, audience: five }), ["heard.nobody", "problem", 0]);
+  assert.deepEqual(heard({ mic: lost, audience: five }), ["heard.nobody", "problem", 0]);
+  assert.deepEqual(heard({ mic: off, audience: { ...five, toAll: true } }), ["heard.nobody", "no", 0], "a mic that is off is heard by nobody, not even by all");
+  assert.deepEqual(heard({ mic: on, audience: { hear: null, see: 0, toAll: true } }), ["heard.everybody", "yes", 0]);
+  assert.deepEqual(heard({ line: { state: "weak" }, mic: on, audience: five }), ["heard.by", "yes", 5]);
+});
+
+test("who sees me: face, screen, both, nobody", () => {
+  assert.deepEqual(seen({ audience: five }), ["seen.nobody", "no", 0]);
+  assert.deepEqual(seen({ camera: on, audience: five }), ["seen.by", "yes", 5]);
+  assert.deepEqual(seen({ share: on, audience: five }), ["seen.screen", "yes", 5]);
+  assert.deepEqual(seen({ camera: on, share: on, audience: five }), ["seen.both", "yes", 5]);
+  assert.deepEqual(seen({ camera: on, share: null, audience: five }), ["seen.by", "yes", 5]);
+  assert.deepEqual(seen({ camera: on, audience: { ...five, see: 0 } }), ["seen.nobody", "no", 0]);
+  assert.deepEqual(seen({ camera: on, audience: { ...five, see: null } }), ["seen.connecting", "problem", 0]);
+});
+
+test("who sees me: a lost line or a lost picture is nobody, and a problem only when something should go out", () => {
+  const line = { state: "lost", tries: 1, nextTryAtMs: null } as const;
+  assert.deepEqual(seen({ line, camera: on, audience: five }), ["seen.nobody", "problem", 0]);
+  assert.deepEqual(seen({ line, share: on, audience: five }), ["seen.nobody", "problem", 0]);
+  assert.deepEqual(seen({ line, audience: five }), ["seen.nobody", "no", 0]);
+  assert.deepEqual(seen({ share: lost, audience: five }), ["seen.nobody", "problem", 0]);
+});

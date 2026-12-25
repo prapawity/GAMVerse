@@ -53,13 +53,30 @@ test("after sleep the answers that wait are heard first; without one the line is
   assert.equal(alive.dead, 1);
 });
 
-test("a hidden tab whose timers run once a minute still finds a dead line, and keeps a good one", context => {
-  const line = harness(context), minute = (answers: boolean) => { line.sleep(60_000 - STEP_MS); line.pass(STEP_MS); if (answers) line.watch.heard(); };
+test("a hidden tab whose timers run once a minute keeps a good line and finds a dead one, without ever getting faster timers", context => {
+  for (const everyMs of [60_000, 2_100]) {
+    const line = harness(context), slowStep = (answers: boolean) => { line.sleep(everyMs - STEP_MS); line.pass(STEP_MS); if (answers) line.watch.heard(); };
+    line.watch.open();
+    for (let count = 0; count < 20; count += 1) slowStep(true);
+    assert.equal(line.dead, 0);
+    let deadAfter = 0;
+    while (line.dead === 0 && deadAfter < 60) { slowStep(false); deadAfter += 1; }
+    // Asked, waited for with a last chance after the limit, dead.
+    assert.ok(deadAfter * everyMs <= Math.max(3 * everyMs, 15_000), `dead after ${deadAfter} steps of ${everyMs} ms`);
+    context.mock.timers.reset();
+  }
+});
+
+test("each question gets its own last chance: a line that answered after one sleep may sleep again", context => {
+  const line = harness(context);
   line.watch.open();
-  for (let count = 0; count < 5; count += 1) minute(true);
-  assert.equal(line.dead, 0);
-  line.pass(LINE_ANSWER_LIMIT_MS + 2_500);
-  assert.equal(line.dead, 1);
+  for (let count = 0; count < 3; count += 1) {
+    line.pass(2_500); // The last question is on its way when the computer goes to sleep.
+    line.sleep(60_000);
+    line.pass(2 * STEP_MS);
+    assert.equal(line.dead, 0, "the answer may still wait to be read");
+    line.watch.heard();
+  }
 });
 
 test("the page asks at once when the network comes back or somebody looks at it", context => {
@@ -75,6 +92,8 @@ test("the page asks at once when the network comes back or somebody looks at it"
   line.pass(LINE_WAKE_ANSWER_LIMIT_MS);
   assert.equal(line.dead, 1, "a change of network is noticed sooner");
   stop();
-  page.dispatchEvent(new Event("online"));
-  assert.equal(line.asked > before + 2, true);
+  line.watch.open();
+  const afterwards = line.asked;
+  for (const target of [page, page.document]) for (const event of ["online", "pageshow", "visibilitychange"]) target.dispatchEvent(new Event(event));
+  assert.equal(line.asked, afterwards, "after leaving nothing on the page asks any more");
 });

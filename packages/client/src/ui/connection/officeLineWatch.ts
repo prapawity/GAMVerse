@@ -9,7 +9,7 @@ export const LINE_TRY_LIMIT_MS = 6_000;
 const LINE_STEP_MS = 500;
 /** The clock stood still for longer than this: the computer slept, or the browser slows down a hidden tab. */
 const LINE_PAUSE_MS = 2_000;
-/** After such a pause, answers that arrived meanwhile are handled first. */
+/** After such a pause, answers that arrived meanwhile are handled first. Once for each question: timers can be slow for hours. */
 const LINE_PAUSE_GRACE_MS = 1_000;
 
 export interface OfficeLine { ask(): void; /** The line does not answer. The usual way back starts. */ dead(): void }
@@ -23,6 +23,8 @@ export class OfficeLineWatch {
   private steppedAtMs = 0;
   private nextAskAtMs = 0;
   private deadAtMs: number | undefined;
+  /** The grace after a pause was given and nothing was heard since. */
+  private lastChance = false;
 
   constructor(private readonly line: OfficeLine, private readonly now: () => number = Date.now) {}
 
@@ -33,6 +35,7 @@ export class OfficeLineWatch {
   heard() {
     if (this.timer === undefined) return;
     this.deadAtMs = undefined;
+    this.lastChance = false;
     if (this.nextAskAtMs === Number.POSITIVE_INFINITY) this.nextAskAtMs = this.now() + LINE_ASK_INTERVAL_MS;
   }
   /** The person looks at the page again, or the network came back. */
@@ -45,6 +48,7 @@ export class OfficeLineWatch {
   private begin(deadAtMs: number | undefined) {
     this.stop();
     this.deadAtMs = deadAtMs;
+    this.lastChance = false;
     this.steppedAtMs = this.now();
     this.stepLater();
   }
@@ -61,12 +65,13 @@ export class OfficeLineWatch {
   private step() {
     const now = this.now(), paused = now - this.steppedAtMs > LINE_PAUSE_MS;
     this.steppedAtMs = now;
-    if (paused) {
-      if (this.deadAtMs !== undefined && this.deadAtMs <= now) this.deadAtMs = now + LINE_PAUSE_GRACE_MS;
+    const over = this.deadAtMs !== undefined && now >= this.deadAtMs;
+    if (paused && !(over && this.lastChance)) {
+      if (over) { this.deadAtMs = now + LINE_PAUSE_GRACE_MS; this.lastChance = true; }
       this.check(LINE_WAKE_ANSWER_LIMIT_MS);
       return;
     }
-    if (this.deadAtMs !== undefined && now >= this.deadAtMs) { this.stop(); this.line.dead(); return; }
+    if (over) { this.stop(); this.line.dead(); return; }
     if (now >= this.nextAskAtMs) this.ask(LINE_ANSWER_LIMIT_MS);
   }
 }

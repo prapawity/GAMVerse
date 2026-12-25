@@ -101,3 +101,27 @@ test("a line that stops answering is closed, and a try that gets no answer is gi
   pass(60_000);
   assert.equal(closedCodes.length, 2, "nothing is watched after leaving");
 });
+
+test("a closed line is not asked and not closed again, and after leaving nothing on the page asks", (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const pass = (ms: number) => { for (let at = 0; at < ms; at += 500) context.mock.timers.tick(500); };
+  const page = Object.assign(new EventTarget(), { document: Object.assign(new EventTarget(), { visibilityState: "visible" }) });
+  const before = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { value: page, configurable: true });
+  try {
+    const { room, asked, closedCodes } = createTransportHarness(), dispose = installOfficeReconnection(room, async () => undefined);
+    room.connection.events.onclose?.({ code: ABNORMAL_CLOSE_CODE });
+    pass(60_000);
+    page.dispatchEvent(new Event("online"));
+    assert.deepEqual([asked.length, closedCodes], [0, [ABNORMAL_CLOSE_CODE]]);
+    room.connection.reconnect({ reconnectionToken: TEST_RECONNECTION_TOKEN });
+    room.connection.events.onmessage?.({} as MessageEvent);
+    page.dispatchEvent(new Event("online"));
+    assert.equal(asked.length, 1, "the new line is asked");
+    dispose();
+    const listeners: string[] = [];
+    for (const target of [page, page.document]) context.mock.method(target, "removeEventListener", (event: string) => { listeners.push(event); });
+    installOfficeReconnection(createTransportHarness().room, async () => undefined)();
+    assert.deepEqual(listeners.sort(), ["online", "pageshow", "visibilitychange"], "leaving takes the listeners off the page");
+  } finally { if (before) Object.defineProperty(globalThis, "window", before); else Reflect.deleteProperty(globalThis, "window"); }
+});

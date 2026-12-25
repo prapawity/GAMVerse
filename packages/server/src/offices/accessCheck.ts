@@ -5,7 +5,7 @@ import { readReconnectAccess, type ReconnectAccessQueries } from "./sessionSecur
 export const RECONNECT_CHECK_LIMIT_MS = 3_000;
 /** And after that not longer than this for their status. The browser gives up a try after 6 s. */
 export const RECONNECT_STATUS_LIMIT_MS = 1_500;
-/** Without an answer of the database a person who comes back keeps the known rights until this long after the last good check. */
+/** Without an answer of the database everybody inside keeps the known rights until this long after the last good check. */
 export const UNCHECKED_RIGHTS_LIMIT_MS = 60_000;
 /** Everybody inside is checked this often, so that the last good check is never long ago. */
 export const ACCESS_CHECK_INTERVAL_MS = 15_000;
@@ -45,7 +45,8 @@ export function withinLimit<Answer>(work: Promise<Answer>, limitMs: number): Pro
 
 /**
  * Remembers when the database last said "yes" to each person inside. While it does not answer, somebody whose line broke
- * comes back with the rights the room knew, for a limited time and never with more. A real "no" always counts at once.
+ * comes back with the rights the room knew, never with more. After the limit the visit ends for everybody not checked,
+ * also for those whose line never broke. A real "no" always counts at once.
  */
 export class AccessCheck {
   private readonly goodAtMs = new Map<string, number>();
@@ -87,7 +88,8 @@ export class AccessCheck {
 
   /** Called by the clock; also by tests. */
   async step(): Promise<void> {
-    for (const sessionId of [...this.unchecked]) if (!this.withinTime(sessionId)) { this.unchecked.delete(sessionId); this.dependencies.end(sessionId); }
+    const unanswered = this.failing ? [...this.goodAtMs.keys()] : [...this.unchecked];
+    for (const sessionId of unanswered) if (!this.withinTime(sessionId)) { this.forget(sessionId); this.dependencies.end(sessionId); }
     const due = this.failing || this.unchecked.size > 0 || this.now() - this.readAtMs >= ACCESS_CHECK_INTERVAL_MS;
     if (this.running || !due) return;
     const people = this.dependencies.people();

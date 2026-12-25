@@ -64,7 +64,7 @@ test("a real no counts at once, whatever the room knew", async context => {
   assert.deepEqual([access.accountActive, access.officeMember, access.unchecked], [false, false, undefined]);
 });
 
-test("an unchecked return ends 60 s after the last good check, and an answer in time makes it a normal one", async context => {
+test("without an answer every visit ends 60 s after the last good check, also with a line that never broke; an answer in time keeps it", async context => {
   const f = fixture(context);
   f.check.good(ANN.sessionId, f.nowMs); f.check.good(BOB.sessionId, f.nowMs);
   f.answer = "error";
@@ -75,9 +75,9 @@ test("an unchecked return ends 60 s after the last good check, and an answer in 
   f.nowMs += ACCESS_CHECK_STEP_MS;
   await f.check.step();
   await f.check.step();
-  assert.deepEqual(f.ended, [ANN.sessionId], "once, and nobody whose line never broke");
+  assert.deepEqual(f.ended, [ANN.sessionId, BOB.sessionId], "each once");
   const g = fixture(context);
-  g.check.good(ANN.sessionId, g.nowMs);
+  g.check.good(ANN.sessionId, g.nowMs); g.check.good(BOB.sessionId, g.nowMs);
   g.answer = "error";
   await g.back();
   g.answer = "yes";

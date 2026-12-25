@@ -1,20 +1,9 @@
 import type { BookingNotice } from "@gammyverse/shared";
 
-export const BOOKING_NOTICE_WORDS = {
-  title: (person: string, title: string) => `${person} gave back your booking: ${title}`,
-  text: (room: string, when: string) => `${room}, ${when}. The room is free for others now.`,
-  bookAgain: "Book a room",
-  close: "Close",
-};
-
 type Request = (url: string, init: RequestInit) => Promise<Response>;
 const browserRequest: Request = (url, init) => fetch(url, init);
 const TEXTS = ["id", "title", "zoneName", "startsAt", "endsAt", "givenBackBy"] as const;
 const isNotice = (value: unknown): value is BookingNotice => typeof value === "object" && value !== null && TEXTS.every((field) => typeof (value as Record<string, unknown>)[field] === "string");
-
-/** "26 Dec 2025, 10:00 – 11:00", in the time of this computer. */
-export const noticeTime = (notice: Pick<BookingNotice, "startsAt" | "endsAt">, language?: string) =>
-  new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).formatRange(new Date(notice.startsAt), new Date(notice.endsAt));
 
 /**
  * Bookings of mine that somebody else gave back. The server keeps each one until I close it, so it also reaches a person

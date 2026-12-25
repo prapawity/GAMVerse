@@ -9,8 +9,11 @@
 export const VIDEO_CODEC = "vp9" as const;
 export const VIDEO_BACKUP_CODEC = "vp8" as const;
 export const SCREEN_VIDEO_CODEC = "vp8" as const;
-/** The small picture of a shared screen, for tiles and weak lines. It must stay cheap, or it takes the line from the full one. */
-export const SCREEN_SIMULCAST_LAYERS = [{ width: 960, height: 540, maxBitrate: 300_000, maxFramerate: 5 }] as const;
+/**
+ * The small picture of a shared screen, for tiles and weak lines. It must stay cheap, or it takes the line from the full one.
+ * The server sends it whenever the picture is shown no larger than this, so it is small: text shown 940 px wide needs the full one.
+ */
+export const SCREEN_SIMULCAST_LAYERS = [{ width: 640, height: 360, maxBitrate: 200_000, maxFramerate: 5 }] as const;
 /** Camera layers below the 720p top layer: width, height, max bitrate (bps), max framerate. */
 export const CAMERA_SIMULCAST_LAYERS = [
   { width: 320, height: 180, maxBitrate: 160_000, maxFramerate: 15 },

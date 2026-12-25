@@ -22,6 +22,6 @@ test("a shared screen goes out in full size, with one cheap small picture beside
   // With VP9 the SDK turns the hint "detail" into "motion", and text arrives in half the size.
   assert.equal(SCREEN_VIDEO_CODEC, "vp8");
   const small = mediaPublishDefaults(FakePreset).screenShareSimulcastLayers as FakePreset[];
-  assert.deepEqual(small.map(({ width, height }) => [width, height]), [[960, 540]]);
-  assert.ok(small[0]!.maxBitrate <= 300_000 && small[0]!.maxFramerate <= 5);
+  assert.deepEqual(small.map(({ width, height }) => [width, height]), [[640, 360]]);
+  assert.ok(small[0]!.maxBitrate <= 200_000 && small[0]!.maxFramerate <= 5);
 });

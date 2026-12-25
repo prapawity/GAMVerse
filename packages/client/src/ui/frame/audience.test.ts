@@ -25,7 +25,7 @@ test("who hears me: the lost line goes before everything, then the mic, then the
   assert.deepEqual(heard({ line, mic: off }), ["heard.nobody", "no", 0]);
   assert.deepEqual(heard({ line: { state: "elsewhere" }, mic: on, audience: five }), ["heard.nobody", "problem", 0]);
   assert.deepEqual(heard({ mic: lost, audience: five }), ["heard.nobody", "problem", 0]);
-  assert.deepEqual(heard({ mic: off, audience: { ...five, toAll: true } }), ["heard.nobody", "no", 0], "a mic that is off is heard by nobody, not even by all");
+  assert.deepEqual(heard({ mic: off, audience: { ...five, toAll: true } }), ["heard.everybody", "yes", 0], "who speaks to all has a mic of its own for it");
   assert.deepEqual(heard({ mic: on, audience: { hear: null, see: 0, toAll: true } }), ["heard.everybody", "yes", 0]);
   assert.deepEqual(heard({ line: { state: "weak" }, mic: on, audience: five }), ["heard.by", "yes", 5]);
 });
@@ -45,5 +45,13 @@ test("who sees me: a lost line or a lost picture is nobody, and a problem only w
   assert.deepEqual(seen({ line, camera: on, audience: five }), ["seen.nobody", "problem", 0]);
   assert.deepEqual(seen({ line, share: on, audience: five }), ["seen.nobody", "problem", 0]);
   assert.deepEqual(seen({ line, audience: five }), ["seen.nobody", "no", 0]);
+  assert.deepEqual(seen({ camera: off, audience: { ...five, allSee: true } }), ["seen.everybody", "yes", 0]);
+  assert.deepEqual(seen({ line, audience: { ...five, allSee: true } }), ["seen.nobody", "no", 0]);
   assert.deepEqual(seen({ share: lost, audience: five }), ["seen.nobody", "problem", 0]);
+});
+
+test("the sound has a line of its own: while it runs, a lost line of the office silences nobody, and that is said", () => {
+  const line = { state: "lost", tries: 1, nextTryAtMs: null, voiceGoesOn: true } as const;
+  assert.deepEqual(heard({ line, mic: on, audience: five }), ["heard.by", "yes", 5]);
+  assert.deepEqual(seen({ line, camera: on, audience: five }), ["seen.by", "yes", 5]);
 });

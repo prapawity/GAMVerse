@@ -34,6 +34,8 @@ interface SpotlightProps {
   onDeclineRequest(requestId: string): void;
   onCancelRequest(requestId: string): void;
   onLeave(): void;
+  /** Whether my own sound and picture really go to the whole office now. */
+  onAir(sound: boolean, picture: boolean): void;
 }
 const canShareScreen = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
 const SPOTLIGHT_TOKEN_ERROR_LABEL = "Could not authorize spotlight.";
@@ -53,6 +55,7 @@ export function SpotlightSession({
   onDeclineRequest,
   onCancelRequest,
   onLeave,
+  onAir,
 }: SpotlightProps) {
   const [consent, setConsent] = useState<SpotlightConsent | null>(null);
   const consentedEpoch = isSpotlightConsentCurrent(
@@ -128,6 +131,9 @@ export function SpotlightSession({
   useEffect(() => {
     sessionRef.current?.setTarget(connectKey === null ? null : { kind: "spotlight", id: connectKey, officeId, sessionKey });
   }, [endpoint, officeId, sessionKey, consented, connectKey]);
+  const live = spotlighted && consented && connected, heard = live && sharing.microphone, seen = live && (sharing.camera || sharing.screen), tellRef = useRef(onAir);
+  tellRef.current = onAir;
+  useEffect(() => { tellRef.current(heard, seen); return () => tellRef.current(false, false); }, [heard, seen]);
   const share = (source: "camera" | "screen_share", action: (room: Room) => Promise<string | null | void>) => {
     setNotice(null);
     void sessionRef.current?.control(async room => {

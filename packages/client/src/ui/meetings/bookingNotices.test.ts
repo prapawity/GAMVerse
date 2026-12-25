@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BookingNotices, noticeTime } from "./bookingNotices.js";
+import { BookingNotices } from "./bookingNotices.js";
 
 const notice = (id: string) => ({ id, title: "Weekly sync", zoneName: "Room 1", startsAt: "2026-01-05T03:00:00.000Z", endsAt: "2026-01-05T04:00:00.000Z", givenBackBy: "Olivia" });
 function office() {
@@ -35,8 +35,4 @@ test("when it is booked again the notice goes, an old answer changes nothing, an
   assert.deepEqual(ids(), ["7"]);
   void notices.load(); await calls[4]!.answer({ notices: [] });
   assert.deepEqual(ids(), []);
-});
-
-test("the time says the day once", () => {
-  assert.equal((noticeTime(notice("7"), "en").match(/2026/g) ?? []).length, 1);
 });

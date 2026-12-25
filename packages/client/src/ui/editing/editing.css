@@ -6,7 +6,6 @@
 .editor-message { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 18px; line-height: 1.35; color: #23110a; }
 .editor-message.is-problem { padding: 8px 12px; border-radius: 10px; background: #fff3d6; border: 2px solid #7a160f; }
 .editor-toast { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 80; max-width: min(640px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 12px; border: 2px solid #4a2510; background: #ffcf4d; color: #23110a; font-size: 18px; }
-.world-control-reason { padding: 8px 12px; border-radius: 10px; border: 2px solid #4a2510; background: #fff3d6; color: #23110a; font-size: 18px; white-space: nowrap; }
 /* Above the header with its voice list, which covered the Save button and every message of the map editor. */
 :root .office-experience .map-edit-controls { z-index: 46; }
 .map-edit-finish-group { flex-wrap: wrap; }

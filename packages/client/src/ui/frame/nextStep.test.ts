@@ -24,6 +24,8 @@ const MATTERS: { [K in Matter["kind"]]: Matter & { kind: K } } = {
   noWay: { kind: "noWay" }, locked: { kind: "locked", room: "one", name: "Room 1" }, calling: { kind: "calling", id: "c", name: "Thana", untilMs: until }, knocking: { kind: "knocking", room: "one", name: "Room 1" },
   walkingTo: { kind: "walkingTo", person: "thana", name: "Thana" }, walking: { kind: "walking", to: "Room 1" }, following: { kind: "following", person: "thana", name: "Thana" }, followed: { kind: "followed", id: "thana", name: "Thana" },
   speech: { kind: "speech", id: "s", name: "Thana" }, deskGiven: { kind: "deskGiven" }, freeDesk: { kind: "freeDesk", desk: "d" }, seatHint: { kind: "seatHint" },
+  trouble: { kind: "trouble", id: "t", text: ["media.failed"] }, news: { kind: "news", id: "n", icon: "tick", text: ["look.saved"] },
+  besideTalk: { kind: "besideTalk", listening: false }, notFree: { kind: "notFree", state: "lunch", hearsNobody: false }, seat: { kind: "seat", state: "free" },
 };
 
 test("every matter has its sentence, its next step and its way out", () => {
@@ -48,6 +50,16 @@ test("every matter has its sentence, its next step and its way out", () => {
   assert.deepEqual(of(MATTERS.deskGiven), ["You have a desk now", "See my desk", ["goToMyDesk"], [["putAway", "deskGiven"]]]);
   assert.deepEqual(of(MATTERS.freeDesk), ["This desk is free", "Make it mine", ["takeDesk", "d"], undefined]);
   assert.deepEqual(of(MATTERS.seatHint), ["Press Shift to roll away on your chair", "Roll by chair", ["setChairRide", true], undefined]);
+});
+
+test("beside a talk, not free, a seat, and what did not work", () => {
+  assert.deepEqual(of(MATTERS.besideTalk), ["You have left the talk", "Back to the talk", ["joinTalk"], undefined]);
+  assert.deepEqual(of({ kind: "besideTalk", listening: true }).slice(0, 3), ["You only listen", "Join in", ["joinTalk"]]);
+  assert.deepEqual(of(MATTERS.notFree).slice(1, 3), ["Free again", ["setMyState", "free"]]);
+  assert.deepEqual(of(MATTERS.seat).slice(2), [["sitDown"], [["putAway", "seat"]]]);
+  assert.deepEqual(of({ kind: "seat", state: "sitting" }).slice(2), [["standUp"], []]);
+  assert.deepEqual(of(MATTERS.trouble).slice(2), [["putAway", "trouble t"], []]);
+  assert.equal(of(MATTERS.news)[2], undefined);
 });
 
 test("each problem of mic and camera names itself and what helps", () => {
@@ -103,7 +115,7 @@ test("the order: every kind stands where ORDER says, whatever order they come in
     furnish: { room: "", kinds: [], kind: "", find: "", things: [], placing: null, picked: null, canUndo: false, canRedo: false, changed: false, saving: false, problem: null }, matters: Object.values(MATTERS).reverse(),
   });
   const kinds = steps(all).map((step) => step.id.split(" ")[0]);
-  assert.deepEqual(kinds, ["soundHeld", "deviceProblem", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer", "noWay", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "hearsNobody", "speech", "deskGiven", "freeDesk", "weak", "seatHint", "furnish", "talk", "appointment", "none"]);
+  assert.deepEqual(kinds, ["soundHeld", "deviceProblem", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer", "noWay", "trouble", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "hearsNobody", "speech", "deskGiven", "news", "besideTalk", "freeDesk", "weak", "seatHint", "furnish", "talk", "appointment", "notFree", "seat", "none"]);
   assert.deepEqual([...ORDER.slice(0, 2), ...kinds], [...ORDER]);
   assert.equal(steps({ ...all, line: { state: "lost", tries: 1, nextTryAtMs: null } })[0].id, "lost");
   assert.equal(steps({ ...all, line: { state: "elsewhere" } })[0].id, "elsewhere");

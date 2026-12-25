@@ -27,8 +27,8 @@ export interface Step {
  */
 export const ORDER = [
   "lost", "elsewhere", "soundHeld", "deviceProblem", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer",
-  "noWay", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "hearsNobody", "speech", "deskGiven", "freeDesk",
-  "weak", "seatHint", "furnish", "talk", "appointment", "none",
+  "noWay", "trouble", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "hearsNobody", "speech", "deskGiven", "news",
+  "besideTalk", "freeDesk", "weak", "seatHint", "furnish", "talk", "appointment", "notFree", "seat", "none",
 ] as const;
 type StepKind = (typeof ORDER)[number];
 
@@ -50,15 +50,15 @@ function ofMatter(matter: Matter): Step {
   switch (matter.kind) {
     case "soundHeld": return step({ kind: matter.kind, icon: "sound", off: true, look: "problem", asks: true, text: ["step.soundHeld"], sub: [["step.soundHeldHelp"]], main: act("sound", ["step.soundOn"], "unlockSound") });
     case "deviceProblem": return step({ kind: matter.kind, of: `${matter.device} ${matter.why}`, icon: matter.device, off: true, look: "problem", asks: true, text: PROBLEMS[matter.device][matter.why], sub: [PROBLEM_HELP[matter.why]], main: act("turn", ["tryAgain"], "tryDeviceAgain", matter.device), others: [act("close", ["notNow"], "putAway", `deviceProblem ${matter.device} ${matter.why}`)] });
-    case "recordAsk": return step({ kind: matter.kind, of: matter.id, icon: "record", asks: true, text: ["step.recordAsk", { name: matter.name }], sub: [["step.recordAskHelp"]], main: act("tick", ["step.agree"], "answerRecording", matter.id, true), others: [act("close", ["step.decline"], "answerRecording", matter.id, false)] });
+    case "recordAsk": return step({ kind: matter.kind, of: matter.id, icon: "record", asks: true, text: ["step.recordAsk", { name: matter.name }], sub: [["step.recordAskHelp"], ["record.what", { name: matter.name }], ["record.limit", { name: matter.name }]], main: act("tick", ["step.agree"], "answerRecording", matter.id, true), others: [act("close", ["step.decline"], "answerRecording", matter.id, false)] });
     case "knock": return step({ kind: matter.kind, of: matter.id, icon: "bell", asks: true, text: ["step.knock", { name: matter.name }], sub: [["step.knockHelp"]], main: act("tick", ["door.letIn"], "answerKnock", matter.id, true), others: [act("close", ["notNow"], "answerKnock", matter.id, false)] });
-    case "call": return step({ kind: matter.kind, of: matter.id, icon: "bell", asks: true, text: ["step.call", { name: matter.name }], sub: [["step.callUntil", { time: clock(matter.untilMs) }]], main: act("walk", ["call.goNow"], "answerCall", matter.id, "go"), others: [act("letter", ["call.answerInWriting"], "answerCall", matter.id, "write"), act("close", ["notNow"], "answerCall", matter.id, "no")] });
+    case "call": return step({ kind: matter.kind, of: matter.id, icon: "bell", asks: true, text: [matter.inRoom ? "meet.wants" : "step.call", { name: matter.name }], sub: [...(matter.inRoom ? [["meet.wantsHelp"] as const] : []), ["step.callUntil", { time: clock(matter.untilMs) }]], main: act("walk", ["call.goNow"], "answerCall", matter.id, "go"), others: [act("letter", ["call.answerInWriting"], "answerCall", matter.id, "write"), act("close", ["notNow"], "answerCall", matter.id, "no")] });
     case "askSpeak": return step({ kind: matter.kind, of: matter.id, icon: "sound", asks: true, text: ["step.askSpeak", { name: matter.name }], sub: [["step.askSpeakHelp"]], main: act("tick", ["step.allow"], "answerSpeaking", matter.id, true), others: [act("close", ["notNow"], "answerSpeaking", matter.id, false)] });
     case "wave": return step({ kind: matter.kind, of: matter.id, icon: "wave", asks: true, text: ["step.wave", { name: matter.name }], sub: [], main: act("wave", ["people.waveBack"], "wave", matter.id), others: [away(`wave ${matter.id}`)] });
     case "noAnswer": return step({ kind: matter.kind, of: matter.person, icon: "clock", asks: true, text: ["step.noAnswer", { name: matter.name }], sub: [["step.noAnswerHelp"]], main: act("letter", ["people.write"], "write", matter.person), others: [away(`noAnswer ${matter.person}`)] });
     case "noWay": return step({ kind: matter.kind, icon: "warn", text: ["step.noWay"], sub: [["step.noWayHelp"]], main: away("noWay") });
     case "locked": return step({ kind: matter.kind, of: matter.room, icon: "lock", text: ["step.locked", { name: matter.name }], sub: [["step.lockedHelp"]], main: act("hand", ["door.knock"], "knock", matter.room) });
-    case "calling": return step({ kind: matter.kind, of: matter.id, icon: "bell", text: ["step.calling", { name: matter.name }], sub: [["step.callUntil", { time: clock(matter.untilMs) }]], main: act("close", ["call.stop"], "stopCalling", matter.id) });
+    case "calling": return step({ kind: matter.kind, of: matter.id, icon: "bell", text: [matter.inRoom ? "meet.asked" : "step.calling", { name: matter.name }], sub: [["step.callUntil", { time: clock(matter.untilMs) }]], main: act("close", ["call.stop"], "stopCalling", matter.id) });
     case "knocking": return step({ kind: matter.kind, of: matter.room, icon: "clock", text: ["step.knocking", { name: matter.name }], sub: [["step.knockingHelp"]], main: act("close", ["step.stopKnocking"], "stopKnocking", matter.room) });
     case "walkingTo": return step({ kind: matter.kind, of: matter.person, icon: "walk", text: ["step.walkingTo", { name: matter.name }], sub: [["step.walkingHelp"]], brief: { text: ["step.walkingTo", { name: matter.name }], sub: [] }, main: act("close", ["walk.stop"], "stopWalking") });
     case "walking": return step({ kind: matter.kind, icon: "walk", text: matter.to ? ["step.walkingPlace", { name: matter.to }] : ["step.walking"], sub: [["step.walkingHelp"]], brief: { text: matter.to ? ["step.walkingPlace", { name: matter.to }] : ["step.walking"], sub: [] }, main: act("close", ["walk.stop"], "stopWalking") });
@@ -67,6 +67,11 @@ function ofMatter(matter: Matter): Step {
     case "speech": return step({ kind: matter.kind, of: matter.id, icon: "sound", look: "live", text: ["step.speech", { name: matter.name }], sub: [], main: act("close", ["step.stopHearing"], "stopHearingSpeech", matter.id) });
     case "deskGiven": return step({ kind: matter.kind, icon: "desk", text: ["step.deskGiven"], sub: [["step.deskGivenHelp"]], main: act("walk", ["me.seeMyDesk"], "goToMyDesk"), others: [away("deskGiven")] });
     case "freeDesk": return step({ kind: matter.kind, of: matter.desk, icon: "desk", text: ["step.freeDesk"], sub: [["step.freeDeskHelp"]], main: act("tick", ["me.makeDeskMine"], "takeDesk", matter.desk) });
+    case "seat": return step({ kind: matter.kind, of: matter.state, icon: "chair", text: [matter.state === "sitting" ? "seat.sitting" : matter.state === "freeBed" ? "seat.freeBed" : "seat.free"], sub: [], main: matter.state === "sitting" ? act("up", ["seat.stand"], "standUp") : act("chair", [matter.state === "freeBed" ? "seat.lie" : "seat.sit"], "sitDown"), others: matter.state === "sitting" ? [] : [act("close", ["notNow"], "putAway", "seat")] });
+    case "besideTalk": return step({ kind: matter.kind, icon: "people", text: [matter.listening ? "talk.onlyListening" : "talk.outside"], sub: matter.listening ? [] : [["talk.outsideHelp"]], main: act("inTalk", [matter.listening ? "talk.join" : "talk.back"], "joinTalk") });
+    case "notFree": return step({ kind: matter.kind, of: matter.state, icon: "person", text: [`person.${matter.state}`], sub: [[matter.hearsNobody ? "me.notFreeHelp" : "me.othersSee"]], main: act("tick", ["me.freeAgain"], "setMyState", "free") });
+    case "trouble": return step({ kind: matter.kind, of: matter.id, icon: "warn", look: "problem", text: matter.text, sub: matter.sub ? [matter.sub] : [], main: matter.act ?? away(`trouble ${matter.id}`), others: matter.act ? [act("close", ["close"], "putAway", `trouble ${matter.id}`)] : [] });
+    case "news": return step({ kind: matter.kind, of: matter.id, icon: matter.icon, text: matter.text, sub: matter.sub ? [matter.sub] : [], brief: { text: matter.text, sub: [] }, main: matter.act });
     case "seatHint": return step({ kind: matter.kind, icon: "chair", text: ["step.seatHint"], sub: [], main: act("chair", ["chair.roll"], "setChairRide", true) });
   }
 }

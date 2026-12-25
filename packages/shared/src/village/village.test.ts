@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { artModelDef } from "../artLibrary/index.js";
+import { campusWorldFromConfig } from "../index.js";
 import { MAP_LIMITS } from "../mapLimits.js";
+import { makeWalkGrid, walkGridAround, walkGridPosition, WALK_GRID_STEP_M } from "../walkGrid.js";
 import { readRoomLayout } from "../roomLayout.js";
 import type { HouseForm } from "./designTypes.js";
 import { generateVillage } from "./generateVillage.js";
@@ -130,6 +132,45 @@ test("everybody who sits at the table of a team hears the meeting", () => {
       assert.ok(tops.length && seats.some((seat) => inside(table, seat)), `${id} has a table with chairs`);
       for (const seat of seats) if (!own.some((zone) => inside(zone, seat))) assert.ok(tops.every((top) => Math.hypot(top.x - seat.x, top.z - seat.z) > FROM_TABLE_M), `${seat.asset} in ${id} belongs to the table, for ${peoplePerTeam} people`);
     }
+  }
+});
+
+test("a locked meeting at the table of a team shuts nobody out from the desks", () => {
+  for (const [teamCount, peoplePerTeam] of [[24, 3], [14, 5], [8, 8], [10, 10], [6, 16]] as const) {
+    const { layout } = generateVillage({ teamCount, peoplePerTeam }), world = campusWorldFromConfig({ version: 1, layout }), grid = makeWalkGrid(world);
+    // Everybody keeps the width of a person away from a locked room.
+    const locked = layout.zones.filter(({ id }) => /^team-\d+-table$/.test(id)), closed = (at: { x: number; z: number }) => locked.some((zone) => Math.abs(at.x - zone.x) < zone.width / 2 + world.playerRadius && Math.abs(at.z - zone.z) < zone.depth / 2 + world.playerRadius);
+    const reached = new Set<number>(), next = [...walkGridAround(grid, layout.spawnPoint!, 1)];
+    while (next.length) {
+      const point = next.pop()!, column = point % grid.columns;
+      if (reached.has(point) || grid.blocked[point] || closed(walkGridPosition(grid, point))) continue;
+      reached.add(point);
+      if (column > 0) next.push(point - 1);
+      if (column < grid.columns - 1) next.push(point + 1);
+      if (point >= grid.columns) next.push(point - grid.columns);
+      if (point + grid.columns < grid.blocked.length) next.push(point + grid.columns);
+    }
+    const places = [...reached].map((point) => walkGridPosition(grid, point));
+    assert.deepEqual(layout.zones.filter((zone) => zone.kind === "private" && !places.some((at) => Math.abs(at.x - zone.x) < zone.width / 2 && Math.abs(at.z - zone.z) < zone.depth / 2)).map(({ id }) => id), [], `${teamCount} x ${peoplePerTeam}`);
+  }
+});
+
+test("a locked desk shuts no colleague out from the next one", () => {
+  for (const [teamCount, peoplePerTeam, seed] of [[8, 8, 3], [10, 10, 3], [12, 12, 2]] as const) {
+    const { layout } = generateVillage({ teamCount, peoplePerTeam, seed }), world = campusWorldFromConfig({ version: 1, layout }), grid = makeWalkGrid(world), shutOut: string[] = [];
+    const within = (at: { x: number; z: number }, zone: { x: number; z: number; width: number; depth: number }, airM: number) => Math.abs(at.x - zone.x) < zone.width / 2 + airM && Math.abs(at.z - zone.z) < zone.depth / 2 + airM;
+    for (const { id, area } of teamHouses(layout)) {
+      const free = [...walkGridAround(grid, area, Math.ceil(Math.max(area.width, area.depth) / 2 / WALK_GRID_STEP_M) + 8)].filter((point) => !grid.blocked[point]);
+      const desks = layout.zones.filter((zone) => zone.kind === "private" && zone.id.startsWith(`${id}-`));
+      const outside = free.filter((point) => !within(walkGridPosition(grid, point), area, 1));
+      for (const locked of desks) {
+        const open = new Set(free.filter((point) => !within(walkGridPosition(grid, point), locked, world.playerRadius))), next = [...outside];
+        while (next.length) { const point = next.pop()!; if (open.delete(point)) next.push(point - 1, point + 1, point - grid.columns, point + grid.columns); }
+        const cutOff = [...open].map((point) => walkGridPosition(grid, point)), reached = free.filter((point) => !open.has(point)).map((point) => walkGridPosition(grid, point)).filter((at) => !within(at, locked, world.playerRadius));
+        for (const desk of desks) if (desk !== locked && cutOff.some((at) => within(at, desk, 0)) && !reached.some((at) => within(at, desk, 0))) shutOut.push(`${desk.id} by ${locked.id}`);
+      }
+    }
+    assert.deepEqual(shutOut, [], `${teamCount} teams of ${peoplePerTeam}, seed ${seed}`);
   }
 });
 

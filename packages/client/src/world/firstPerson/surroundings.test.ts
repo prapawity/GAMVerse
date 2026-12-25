@@ -72,7 +72,7 @@ test("every step has a dark edge in front that is at least three times as dark a
 });
 
 test("grass stands on grass only, away from walls and things, and the same place always has the same tuft", () => {
-  const field = new TuftField(layout), tufts = [[0, 0], [-10, 6], [12, -9]].flatMap(([x, z]) => field.near(x!, z!));
+  const field = new TuftField(layout), tufts = [[-size.width / 3, 0], [size.width / 3, 0], [0, -size.depth / 3], [0, size.depth / 3], [0, 0]].flatMap(([x, z]) => field.near(x!, z!));
   assert.ok(tufts.length > 60, `${tufts.length}`);
   for (const { x, z, y } of tufts) {
     assert.ok(isGrass(layout, x, z) && houseAt(houses, { x, z }) === -1);

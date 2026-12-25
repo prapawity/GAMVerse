@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chatRows, endOf, NEWEST, rowsUpTo, sightAfter, sightDown, sightUp } from "./chatRows";
 import type { ChatMessage, Person } from "./frameState";
-import { findPeople, listWith, peopleOf } from "./peopleList";
+import { knowsMore, tabsOf, findPeople, listWith, peopleOf } from "./peopleList";
 import { LEVEL_BOXES, levelBoxes, levelWord } from "./soundLevel";
 
 const person = (name: string, part: Partial<Person> = {}): Person => ({ id: name, name, picture: null, state: "free", ...part });
@@ -98,4 +98,10 @@ test("the meter of the mic says in a word whether one is heard", () => {
 test("a wish never carries the click of the browser with it", () => {
   const folder = path.dirname(fileURLToPath(import.meta.url));
   for (const file of readdirSync(folder).filter((name) => name.endsWith(".tsx"))) assert.doesNotMatch(readFileSync(path.join(folder, file), "utf8"), /on(Press|Click|Go)=\{wishes\./, file);
+});
+
+test("a list of my team and a search by job are offered only where the office knows them", () => {
+  const plain = [person("a")];
+  assert.deepEqual([tabsOf(plain), knowsMore(plain)], [["here", "all"], false]);
+  assert.deepEqual([tabsOf([person("a", { myTeam: true })]), knowsMore([person("a", { job: "x" })])], [["here", "team", "all"], true]);
 });

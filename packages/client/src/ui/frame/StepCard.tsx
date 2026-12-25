@@ -26,9 +26,10 @@ export function StepCard() {
   const step = useCardStep();
   const main = useMainPlace();
   const line = useFrame((state) => state.line.state);
+  const heard = useFrame((state) => state.line.state === "lost" && state.line.voiceGoesOn === true);
   const others = [...step?.others ?? []].reverse();
   const safely = useSafePress(meaningOf(step, [...others, step?.main].map((act) => act?.wish)));
-  if (line === "lost") return <AskCard alarm icon="line" off title={say("line.lost")} texts={[say("line.lostHelp"), say("line.lostNext")]}><Button kind="main" icon="turn" word={say("tryAgain")} onPress={() => wishes.tryLineAgain()} /></AskCard>;
+  if (line === "lost") return <AskCard alarm icon="line" off title={say("line.lost")} texts={heard ? [say("line.stillHeard")] : [say("line.lostHelp"), say("line.lostNext")]}><Button kind="main" icon="turn" word={say("tryAgain")} onPress={() => wishes.tryLineAgain()} /></AskCard>;
   if (line === "elsewhere") return <AskCard alarm icon="screen" title={say("step.elsewhere")} texts={[say("step.elsewhereHelp")]}><Button kind="main" icon="tick" word={say("step.useHere")} onPress={() => wishes.useHere()} /></AskCard>;
   if (!step) return null;
   const button = (act: Act, kind: "main" | "quiet") => <Button key={act.wish.join(" ")} kind={kind} icon={act.icon} word={speak(say, act.word)} onPress={() => safely(() => grant(wishes, act.wish))} />;

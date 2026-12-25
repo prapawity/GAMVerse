@@ -35,12 +35,12 @@ test("the link lets exactly one new person in, also when two open it at the same
   assert.equal(roles.filter((role) => role === "user").length, 1);
   const [first, second] = roles[0] ? ["newcomer", "late"] : ["late", "newcomer"];
   assert.equal(await acceptOfficeInvite(first!, token), office, "whoever came in with it can open it again");
-  await assert.rejects(acceptOfficeInvite(second!, token), /invalid or expired/);
+  await assert.rejects(acceptOfficeInvite(second!, token), { name: "DeadLinkError" });
 });
 
 test("a removed person cannot come back with the used link", { skip }, async () => {
   const { office, token } = await officeWithLink();
   await acceptOfficeInvite("newcomer", token);
   await database!.query("DELETE FROM app_office_memberships WHERE office_id = $1 AND username = 'newcomer'", [office]);
-  await assert.rejects(acceptOfficeInvite("newcomer", token), /invalid or expired/);
+  await assert.rejects(acceptOfficeInvite("newcomer", token), { name: "DeadLinkError" });
 });

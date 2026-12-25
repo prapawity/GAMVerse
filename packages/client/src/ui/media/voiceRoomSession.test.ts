@@ -760,7 +760,7 @@ test("switching the microphone off does not wait for a camera that is still star
 test("a microphone that could not be switched off is shown as still on", async () => {
   const f = fixture(); await joinWithMicrophone(f); f.rooms[0]!.localParticipant.setMicrophoneEnabled = async () => { throw new Error("Device is busy"); };
   await switchOff(f);
-  assert.equal(f.states.at(-1)?.muted, false); assert.equal(f.states.at(-1)?.error?.message, "Device is busy");
+  assert.equal(f.states.at(-1)?.muted, false); assert.equal(f.states.at(-1)?.error?.message, "Your microphone could not be switched. Everything else still works. Wait a moment, then try again.");
 });
 test("a status that switches voice off also ends media waiting for the same people to return", async () => {
   const { f, reasons, stopped } = reasonFixture(); await joinWithScreenShare(f, stopped);

@@ -88,13 +88,13 @@ test("dirty comparison catches a speaking set mutated in place and skips unchang
   input.speaking.clear();
   assert.equal(changes.update(input, p, 0, 0), true);
 });
-test("decorations animate until expiry then redraw removal once", () => {
+test("words over people are drawn once when they come, once when they go, and stand still between", () => {
   const changes = new Map2dFrameChanges();
   const input = frameInputs();
   const p = projection();
   input.decorations.push({ sessionId: "local", text: "😊", expiresAtMs: 100 });
   assert.equal(changes.update(input, p, 0, 0), true);
-  assert.equal(changes.update(input, p, 0, 0), true);
+  assert.equal(changes.update(input, p, 0, 0), false);
   assert.equal(changes.activeDecorations.length, 1);
   input.nowMs = 100;
   assert.equal(changes.update(input, p, 0, 0), true);

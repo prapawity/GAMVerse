@@ -5,8 +5,8 @@ import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
 import { fitName, layoutNames, type NameCandidate, type NamePlacement, type NameRect } from "../people/nameLayout";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
+import { drawPaper, PAPER_FONT } from "./map2dPaper";
 
-const FONT = `600 ${NAME_TAG.fontPx}px "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif`;
 const HEIGHT_PX = NAME_TAG.fontPx + NAME_PILL_HEIGHT_PADDING_PX;
 const MAX_TEXT_WIDTH_PX = 180;
 /** A square with the badge at the left end of the tag. */
@@ -23,7 +23,7 @@ export function placeMap2dNameTags(ctx: CanvasRenderingContext2D, p: Map2dProjec
   const candidates: NameCandidate[] = [], bodies: NameRect[] = [], badges = new Map<string, PersonBadge | null>();
   const heightPx = AVATAR_SCREEN_HEIGHT_M * p.pxPerM, widthPx = Math.max(MIN_BODY_WIDTH_PX, BODY_WIDTH_M * p.pxPerM);
   ctx.save();
-  ctx.font = FONT;
+  ctx.font = PAPER_FONT;
   for (const [sessionId, player] of players) {
     const { x, y } = worldToScreen(p, player, player.renderElevationM);
     bodies.push({ leftPx: x - widthPx / 2 - CLEARANCE_PX, topPx: y - heightPx - CLEARANCE_PX, widthPx: widthPx + CLEARANCE_PX * 2, heightPx: heightPx + BELOW_FEET_PX });
@@ -45,17 +45,9 @@ export function drawMap2dNameTags(ctx: CanvasRenderingContext2D, tags: readonly 
   ctx.textBaseline = "middle";
   for (const { leftPx, topPx, widthPx, heightPx, text, badge, local } of tags) {
     const left = Math.round(leftPx), top = Math.round(topPx), width = Math.round(widthPx), badgeWidth = badge ? BADGE_PX : 0;
-    ctx.fillStyle = local ? NAME_TAG.ownPaper : NAME_TAG.paper;
-    ctx.beginPath();
-    ctx.roundRect(left, top, width, heightPx, NAME_TAG.radiusPx);
-    ctx.fill();
+    drawPaper(ctx, { leftPx: left, topPx: top, widthPx: width, heightPx }, local ? NAME_TAG.ownPaper : NAME_TAG.paper);
     if (badge) drawBadge(ctx, badge, left + NAME_TAG.frameWidthPx, top + NAME_TAG.frameWidthPx);
-    ctx.strokeStyle = NAME_TAG.frame;
-    ctx.lineWidth = NAME_TAG.frameWidthPx;
-    ctx.beginPath();
-    ctx.roundRect(left, top, width, heightPx, NAME_TAG.radiusPx);
-    ctx.stroke();
-    ctx.font = FONT;
+    ctx.font = PAPER_FONT;
     ctx.fillStyle = NAME_TAG.ink;
     ctx.fillText(text, left + badgeWidth + (width - badgeWidth) / 2, top + heightPx / 2 + 1);
   }

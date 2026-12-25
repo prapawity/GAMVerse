@@ -35,6 +35,7 @@ import type { DomeEntry } from "../proximityGroupShape";
 import { drawMap2dProximityDomes } from "./map2dProximityDome";
 import { drawMap2dSceneOverlay } from "./map2dSceneOverlay";
 import { personOnScreen } from "./map2dVisiblePeople";
+import { MARKER, strokeMarker } from "./map2dMarkers";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
 import { petSpriteAnimationRedrawDue } from "./petSpriteGeometry";
 import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, map2dPropVisualBox, type Map2dPropMove } from "./map2dPropEditing";
@@ -42,8 +43,7 @@ import { placementFeedback, type PlacementFeedback } from "../placementFeedback"
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
 import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
 
-const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)";
-const MARQUEE_STROKE = "#ffffff";
+const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)", MARQUEE_LINE_WIDTH_PX = 2;
 export interface Map2dListener {
   pan(center: Map2dPoint): void;
   zoom(pxPerM: number): void;
@@ -288,13 +288,11 @@ export class Map2dRenderer {
     const marquee = this.pointer?.marquee;
     if (marquee && this.pointer) {
       const box = screenBox(this.pointer.start, marquee);
-      ctx.save();
+      ctx.beginPath();
+      ctx.rect(box.left, box.top, box.right - box.left, box.bottom - box.top);
       ctx.fillStyle = MARQUEE_FILL;
-      ctx.strokeStyle = MARQUEE_STROKE;
-      ctx.lineWidth = 1;
-      ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
-      ctx.strokeRect(box.left + 0.5, box.top + 0.5, box.right - box.left, box.bottom - box.top);
-      ctx.restore();
+      ctx.fill();
+      strokeMarker(ctx, MARKER.frame, MARQUEE_LINE_WIDTH_PX);
     }
     const move = this.pointer?.moveProp;
     if (move?.target && state.layout) {

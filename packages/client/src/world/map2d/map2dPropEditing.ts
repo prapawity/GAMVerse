@@ -1,5 +1,6 @@
 import { roomPropDefinition, type RoomLayoutProp } from "@gammyverse/shared";
 import type { PlacementFeedback } from "../placementFeedback";
+import { MARKER, strokeMarker } from "./map2dMarkers";
 import { MAP2D_VERTICAL_LIFT_RATIO, onLevelOf, worldToScreen, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
 
 // Props editor in the 2D map: a ghost footprint follows the pointer (red when the spot breaks a placement rule,
@@ -9,8 +10,7 @@ const GHOST_STROKE_OK = "#fb8500";
 const GHOST_FILL_BAD = "rgba(230, 57, 70, 0.3)";
 const GHOST_STROKE_BAD = "#e63946";
 const GUIDE_COLOR = "#2ec4ff";
-const SELECTED_STROKE = "#ffffff";
-const SELECTED_LINE_WIDTH_PX = 3;
+const SELECTED_LINE_WIDTH_PX = 3, SELECTED_GAP_PX = 3;
 
 /** Footprint half-extents on the map, with the width/depth swapped for quarter-turn rotations. */
 function halfExtents(prop: Pick<RoomLayoutProp, "width" | "depth" | "rotation">): { x: number; z: number } {
@@ -71,21 +71,23 @@ export function drawMap2dPlacementGhost(ctx: CanvasRenderingContext2D, projectio
   ctx.restore();
 }
 
+/** The part of the screen that a prop's drawing covers, on the ground where the prop stands. */
+export function propBoxOnScreen(projection: Map2dProjection, prop: Parameters<typeof map2dPropVisualBox>[0]): { left: number; top: number; right: number; bottom: number } {
+  const box = map2dPropVisualBox(prop), level = onLevelOf(projection, prop), from = worldToScreen(level, { x: box.minX, z: box.minZ }), to = worldToScreen(level, { x: box.maxX, z: box.maxZ });
+  return { left: from.x, top: from.y, right: to.x, bottom: to.y };
+}
+
 /** Outlines the selected props so a 2D selection is visible. */
 export function drawMap2dSelectedProps(ctx: CanvasRenderingContext2D, projection: Map2dProjection, props: readonly RoomLayoutProp[], selectedIds: readonly string[]): void {
   if (selectedIds.length === 0) return;
   const chosen = new Set(selectedIds);
-  ctx.save();
-  // A plain white frame around the whole drawing, as Gather marks the selected object.
-  ctx.strokeStyle = SELECTED_STROKE;
-  ctx.lineWidth = SELECTED_LINE_WIDTH_PX;
   for (const prop of props) {
     if (!chosen.has(prop.id)) continue;
-    const box = map2dPropVisualBox(prop);
-    const level = onLevelOf(projection, prop), a = worldToScreen(level, { x: box.minX, z: box.minZ }), b = worldToScreen(level, { x: box.maxX, z: box.maxZ });
-    ctx.strokeRect(Math.round(a.x) - 3, Math.round(a.y) - 3, Math.round(b.x - a.x) + 6, Math.round(b.y - a.y) + 6);
+    const { left, top, right, bottom } = propBoxOnScreen(projection, prop);
+    ctx.beginPath();
+    ctx.rect(Math.round(left) - SELECTED_GAP_PX, Math.round(top) - SELECTED_GAP_PX, Math.round(right - left) + SELECTED_GAP_PX * 2, Math.round(bottom - top) + SELECTED_GAP_PX * 2);
+    strokeMarker(ctx, MARKER.frame, SELECTED_LINE_WIDTH_PX);
   }
-  ctx.restore();
 }
 
 /** A drag that moves a placed prop: which prop, and where it was grabbed relative to its centre. */

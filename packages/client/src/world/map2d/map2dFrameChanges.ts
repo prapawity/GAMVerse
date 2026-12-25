@@ -116,7 +116,7 @@ export class Map2dFrameChanges {
     for (const decoration of input) {
       if (decoration.expiresAtMs <= nowMs) continue;
       const previous = this.activeDecorations[count];
-      if (!previous) this.activeDecorations.push({ ...decoration });
+      if (!previous) { this.activeDecorations.push({ ...decoration }); changed = true; }
       else if (!sameDecoration(previous, decoration)) {
         previous.sessionId = decoration.sessionId;
         previous.text = decoration.text;
@@ -127,7 +127,7 @@ export class Map2dFrameChanges {
     }
     changed ||= count !== this.activeDecorations.length;
     this.activeDecorations.length = count;
-    return changed || count > 0;
+    return changed;
   }
   update(input: FrameInputs, projection: Map2dProjection, staticRevision: number, portraitRevision: number): boolean {
     let changed = this.invalidated;

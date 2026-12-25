@@ -1,6 +1,6 @@
 import { outlinedAvatarFrame, outlineSourcePx } from "./avatarOutline";
 import { sampleAvatarDance } from "../avatarDance";
-import { MAP2D_COLORS } from "./constants";
+import { MARKER, strokeMarker } from "./map2dMarkers";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { map2dHeadRadiusPx } from "./avatarPortraitGeometry";
 import type { AvatarPortraits } from "./avatarPortraits";
@@ -74,7 +74,5 @@ export function drawMap2dSpeakingRing(ctx: CanvasRenderingContext2D, p: Map2dPro
   const screen = worldToScreen(p, player, player.renderElevationM), scale = avatarMarkerScale(p.pxPerM);
   ctx.beginPath();
   ctx.arc(screen.x, screen.y, map2dHeadRadiusPx(p.pxPerM) + SPEAKING_RING_GAP_PX * scale, 0, FULL_CIRCLE_RAD);
-  ctx.lineWidth = SPEAKING_RING_WIDTH_PX * scale;
-  ctx.strokeStyle = MAP2D_COLORS.speaking;
-  ctx.stroke();
+  strokeMarker(ctx, MARKER.speaking, SPEAKING_RING_WIDTH_PX * scale);
 }

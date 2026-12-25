@@ -3,7 +3,9 @@ import { useOfficeCreationAvailability } from "./workspace/useOfficeCreationAvai
 import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft";
 import { CharacterPicker } from "./characters/CharacterPicker";
 import { WalkToDeskButton } from "./workspace/WalkToDeskButton";
-import { CAMERA_DEGRADATION_PREFERENCE, SCREEN_DEGRADATION_PREFERENCE } from "./media/mediaPublishDefaults";
+import { setCamera, setScreenShare } from "./media/localMediaControls";
+import { bindPageSuspension, bindRetryTriggers } from "./media/voicePageLifecycle";
+import { VoiceNotices } from "./media/VoiceNotices";
 import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 import { rotatedPropElevation } from "./propRotation";
 import { roomPropCollisionFootprint, overlappingProp, PROP_SETS, rotatedPropSetItems, rowPositions, seatFacingRotation, seatUnreachable, duplicatePosition, PROP_PLACEMENT_ISSUE_LABEL, propPlacementIssue } from "@gammyverse/shared";
@@ -184,10 +186,8 @@ type OfficeMember = { username: string; role: "owner" | "admin" | "user"; joined
 type ProximityAudioTrack = { track: RemoteAudioTrack; username: string };
 
 const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
-const CAMERA_MAX_BITRATE_BPS = 1_500_000;
-const SCREEN_MAX_BITRATE_BPS = 4_000_000;
-const MEDIA_MAX_FRAMERATE_FPS = 30;
-const RECONNECT_VOICE_LABEL = "Reconnect voice";
+/** Voice messages say what happened to the person's own microphone or camera, so they stay longer than other alerts. */
+const VOICE_NOTICE_DISMISS_MS = 8_000;
 
 function usePanelPresence(isOpen: boolean, exitDuration = 260) {
   const [isMounted, setIsMounted] = useState(isOpen);
@@ -317,8 +317,6 @@ function FeatherIcon({ name, size = 18 }: { name: "mic" | "micOff" | "video" | "
 }
 
 const endpoint = getRealtimeEndpoint();
-const CAMERA_CAPTURE_720P30 = { resolution: { width: 1280, height: 720, frameRate: 30 }, frameRate: { ideal: 30, max: 30 } };
-const SCREEN_CAPTURE_1080P30 = { resolution: { width: 1920, height: 1080, frameRate: 30 }, contentHint: "detail" as const };
 const getResetRouteToken = (path: string) => path.match(/^\/reset\/([A-Za-z0-9_-]{30,100})\/?$/)?.[1] ?? null;
 const getOfficeRouteId = (path = window.location.pathname) => path.match(/^\/office\/([0-9a-f-]{36})\/?$/i)?.[1] ?? null;
 
@@ -364,7 +362,7 @@ export function OfficeApp() {
   const conversationAdmissionIntentRef = useRef(new ConversationAdmissionIntent());
   const voiceSessionRef = useRef<VoiceRoomSession<LiveKitRoomInstance> | null>(null);
   const voiceTargetRef = useRef<VoiceTarget | null>(null);
-  const [voiceRetryExhausted, setVoiceRetryExhausted] = useState(false);
+  const [voiceReconnecting, setVoiceReconnecting] = useState(false);
   const [voiceMediaNotice, setVoiceMediaNotice] = useState<string | null>(null);
   const liveKitRoomRef = useRef<LiveKitRoomInstance | null>(null);
   const privateLiveKitRoomRef = useRef<LiveKitRoomInstance | null>(null);
@@ -712,8 +710,8 @@ export function OfficeApp() {
   const [activeLeftTab, setActiveLeftTab] = useState<OfficePanel>("workspace");
   const clearVoiceMediaNotice = useCallback(() => setVoiceMediaNotice(null), []);
   const clearVoiceError = useCallback(() => setVoiceError(null), []);
-  useAutoDismiss(voiceMediaNotice, clearVoiceMediaNotice);
-  useAutoDismiss(voiceError, clearVoiceError);
+  useAutoDismiss(voiceMediaNotice, clearVoiceMediaNotice, VOICE_NOTICE_DISMISS_MS);
+  useAutoDismiss(voiceError, clearVoiceError, VOICE_NOTICE_DISMISS_MS);
   const closeWorkspacePanel = useCallback(() => setWorkspacePanelOpen(false), []);
   useWorkspacePanelOutsideDismiss(workspacePanelOpen, closeWorkspacePanel);
   const closeCharacterPanel = useCallback(() => setCharacterPanelOpen(false), []);
@@ -1480,35 +1478,10 @@ export function OfficeApp() {
 
   const toggleMicrophone = () => voiceSessionRef.current?.setMuted(!selectedMicMuted);
   const toggleCamera = () => voiceSessionRef.current?.control(async (room) => {
-    const enable = !cameraEnabled;
-    await room.localParticipant.setCameraEnabled(enable, CAMERA_CAPTURE_720P30, {
-      videoEncoding: { maxBitrate: CAMERA_MAX_BITRATE_BPS, maxFramerate: MEDIA_MAX_FRAMERATE_FPS },
-      degradationPreference: CAMERA_DEGRADATION_PREFERENCE,
-    });
-    if (enable && cameraBackgroundModeRef.current !== "off") {
-      const { Track } = await import("livekit-client");
-      const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
-      if (track && track.kind === Track.Kind.Video) {
-        try { await applyCameraBackgroundMode(track as LocalVideoTrack, cameraBackgroundModeRef.current); }
-        catch (cause) {
-          setVoiceMediaNotice(cause instanceof Error ? cause.message : "Could not apply the camera background effect.");
-        }
-      }
-    }
+    const notice = await setCamera(room, !cameraEnabled, cameraBackgroundModeRef.current);
+    if (notice) setVoiceMediaNotice(notice);
   }, "camera");
-  const toggleScreenShare = () => voiceSessionRef.current?.control(async (room) => {
-    const sharing = screenShareEnabled;
-    const tracks = sharing
-      ? [...room.localParticipant.videoTrackPublications.values(), ...room.localParticipant.audioTrackPublications.values()]
-        .filter(publication => ["screen_share", "screen_share_audio"].includes(String(publication.source)))
-        .map(publication => publication.track).filter((track): track is NonNullable<typeof track> => Boolean(track))
-      : [];
-    await room.localParticipant.setScreenShareEnabled(!sharing, SCREEN_CAPTURE_1080P30, {
-      screenShareEncoding: { maxBitrate: SCREEN_MAX_BITRATE_BPS, maxFramerate: MEDIA_MAX_FRAMERATE_FPS },
-      degradationPreference: SCREEN_DEGRADATION_PREFERENCE,
-    });
-    tracks.forEach(track => track.stop());
-  }, "screen_share");
+  const toggleScreenShare = () => voiceSessionRef.current?.control(room => setScreenShare(room, !screenShareEnabled), "screen_share");
 
   const voiceListener: VoiceSessionListener<LiveKitRoomInstance> = {
     stateChanged: (state) => {
@@ -1519,7 +1492,7 @@ export function OfficeApp() {
       setVoiceMuted(state.muted); setPrivateVoiceMuted(state.muted); setProximityVoiceMuted(state.muted);
       if (!state.target) { setCameraEnabled(false); setScreenShareEnabled(false); setLocalPreviewTiles([]); }
       setVoiceError(state.error?.message ?? null);
-      setVoiceRetryExhausted(state.retryExhausted);
+      setVoiceReconnecting(state.reconnecting);
     },
     roomChanged: (room, target) => {
       remoteMediaViewer.roomChanged(room);
@@ -1577,6 +1550,7 @@ export function OfficeApp() {
       if (track.kind === VOICE_AUDIO_KIND) track.detach().forEach(element => element.remove());
     },
     mediaStopped: (reason) => setVoiceMediaNotice(voiceMediaStoppedLabel(reason)),
+    notice: setVoiceMediaNotice,
   };
 
   useEffect(() => {
@@ -1587,20 +1561,12 @@ export function OfficeApp() {
       fetchToken: (target, signal) => fetchVoiceToken(endpoint, target, signal),
     }, voiceListener);
     voiceSessionRef.current = session;
-    const suspend = () => session.suspend("browser");
-    const resume = () => {
+    const releasePage = [bindRetryTriggers(session), bindPageSuspension(() => session.suspend("browser"), () => {
       roomRef.current?.send("request-spatial-state");
       session.resume(voiceTargetRef.current, "browser");
-    };
-    document.addEventListener("freeze", suspend);
-    document.addEventListener("resume", resume);
-    window.addEventListener("pagehide", suspend);
-    window.addEventListener("pageshow", resume);
+    })];
     return () => {
-      document.removeEventListener("freeze", suspend);
-      document.removeEventListener("resume", resume);
-      window.removeEventListener("pagehide", suspend);
-      window.removeEventListener("pageshow", resume);
+      releasePage.forEach(release => release());
       voiceTeardownRef.current = session.dispose();
       if (voiceSessionRef.current === session) voiceSessionRef.current = null;
     };
@@ -3231,7 +3197,7 @@ export function OfficeApp() {
       ? "Reconnect to see who's here."
       : "You're the first one here.";
   const selectedVoiceConnected = meetingZoneActive ? voiceConnected : privateZoneId ? privateVoiceConnected : proximityVoiceConnected;
-  const meetingAudioStatusValue = meetingAudioStatus({ connected: voiceConnected, retryExhausted: voiceRetryExhausted, error: Boolean(voiceError) });
+  const meetingAudioStatusValue = meetingAudioStatus({ connected: voiceConnected, reconnecting: voiceReconnecting, error: Boolean(voiceError) });
   const selectedMicMuted = meetingZoneActive ? voiceMuted : privateZoneId ? privateVoiceMuted : proximityVoiceMuted;
   const activeDeskZoneId = privateZoneId ?? selectedDeskZoneId;
   const selectedMapZone = selectedMapZoneId ? officeMapLayout?.zones.find((zone) => zone.id === selectedMapZoneId) ?? null : null;
@@ -3485,6 +3451,7 @@ export function OfficeApp() {
         deskAssignmentNotice={deskAssignmentNotice.notice} onDismissDeskAssignmentNotice={deskAssignmentNotice.dismiss}
         voiceNotice={voiceMediaNotice} onDismissVoiceNotice={() => setVoiceMediaNotice(null)} availabilityError={availability.error}
         >
+      <VoiceNotices reconnecting={voiceReconnecting && !mediaSuppressed} onReconnect={() => voiceSessionRef.current?.reconnect()} />
       {(meetingZoneId || privateZoneId || selectedDeskZoneId) && <div className="zone-access-control" role="group" aria-label={`${activeDeskZoneLabel ?? mediaZoneName ?? "Desk"} access settings`}>
         <span><strong>{activeDeskZoneLabel ?? mediaZoneName ?? "Zone"}</strong><small>{zoneAccessDetail}</small></span>
         {activeDeskZone && !activeDeskZone.ownerUsername && !userOwnsAnotherDesk && <button type="button" disabled={deskClaimBusy} onClick={() => void claimDeskZone(activeDeskZone.id)}>{deskClaimBusy && deskClaimingZoneId === activeDeskZone.id ? "Claiming…" : "Claim desk"}</button>}
@@ -3503,8 +3470,7 @@ export function OfficeApp() {
 
       {userStatus !== "available" && <div className="availability-dim-overlay" onPointerDown={(event) => { if (event.target === event.currentTarget) restoreAvailableRef.current(); }}><section role="dialog" aria-label="Availability paused" className="availability-dim-notice"><span className={`user-status-dot status-${userStatus}`} aria-hidden="true">{userStatusOptions.find((item) => item.value === userStatus)?.icon}</span><span><strong>{userStatusOptions.find((item) => item.value === userStatus)?.label}</strong><small>Your actions are paused while this status is active</small></span><button className="availability-back-button" type="button" disabled={availability.pending} onClick={() => restoreAvailableRef.current()}>Back to Available</button><div className="availability-dim-list"><AvailabilityMenu status={userStatus} excludeAvailable disabled={availability.pending} onStatusChange={(next) => { void selectUserStatus(next); }} /></div></section></div>}
       <div className="bottom-dock" data-tutorial-target="office-toolbar" aria-label="Office controls">
-        {voiceRetryExhausted && !mediaSuppressed ? <button type="button" className="dock-button" aria-label={RECONNECT_VOICE_LABEL} title={RECONNECT_VOICE_LABEL} onClick={() => voiceSessionRef.current?.reconnect()}><span aria-hidden="true">↻</span></button> :
-        <button data-tutorial-target="office-microphone" type="button" className={`dock-button ${selectedVoiceConnected && !selectedMicMuted ? "active" : ""}`} disabled={!selectedVoiceConnected || !canPublishConversation} title={publishingDisabledReason ? publishingDisabledReason : selectedVoiceConnected ? (selectedMicMuted ? "Turn microphone on" : "Turn microphone off") : "Voice connects automatically when you enter a voice zone"} aria-label={selectedMicMuted ? "Turn microphone on" : "Turn microphone off"} onClick={() => void toggleMicrophone()}><FeatherIcon name={selectedMicMuted ? "micOff" : "mic"} /></button>}
+        <button data-tutorial-target="office-microphone" type="button" className={`dock-button ${selectedVoiceConnected && !selectedMicMuted ? "active" : ""}`} disabled={!selectedVoiceConnected || !canPublishConversation} title={publishingDisabledReason ? publishingDisabledReason : selectedVoiceConnected ? (selectedMicMuted ? "Turn microphone on" : "Turn microphone off") : "Voice connects automatically when you enter a voice zone"} aria-label={selectedMicMuted ? "Turn microphone on" : "Turn microphone off"} onClick={() => void toggleMicrophone()}><FeatherIcon name={selectedMicMuted ? "micOff" : "mic"} /></button>
         <button type="button" className={`dock-button ${cameraEnabled ? "active" : ""}`} aria-pressed={cameraEnabled} disabled={!selectedVoiceConnected || !canPublishConversation} title={publishingDisabledReason ? publishingDisabledReason : cameraEnabled ? "Turn camera off" : "Turn camera on"} aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"} onClick={() => void toggleCamera()}><FeatherIcon name={cameraEnabled ? "video" : "videoOff"} /></button>
         <button type="button" className={`dock-button ${screenShareEnabled ? "active" : ""}`} aria-pressed={screenShareEnabled} disabled={!selectedVoiceConnected || !canPublishConversation} title={publishingDisabledReason ? publishingDisabledReason : screenShareEnabled ? "Stop sharing screen" : "Share screen"} aria-label={screenShareEnabled ? "Stop sharing screen" : "Share screen"} onClick={() => void toggleScreenShare()}><FeatherIcon name={screenShareEnabled ? "screen" : "screenOff"} /></button>
         <button type="button" className={`dock-button ${mediaSuppressed ? "active" : ""}`} aria-pressed={mediaSuppressed} title={mediaSuppressed ? "Headphones off · click to set Available" : "Headphones on · click to turn on Do not disturb"} aria-label={mediaSuppressed ? "Turn headphones on" : "Turn headphones off"} onClick={toggleHeadphones}><FeatherIcon name={mediaSuppressed ? "headphonesOff" : "headphones"} /></button>
@@ -3516,7 +3482,7 @@ export function OfficeApp() {
         {meetingEntry && meetingZoneActive && <span className={`meeting-audio-status is-${meetingAudioStatusValue}`} role="status" aria-live="polite" title={meetingAudioStatusLabel(meetingAudioStatusValue)}><i aria-hidden="true" /><span>{meetingAudioStatusLabel(meetingAudioStatusValue)}</span></span>}
         {meetingEntry && meetingZoneActive && meetingZoneId && <MeetingToolsMenu
           worldStatus={status} audioStatus={meetingAudioStatusValue}
-          canReconnect={voiceRetryExhausted && !mediaSuppressed}
+          canReconnect={voiceReconnecting && !mediaSuppressed}
           onReconnect={() => voiceSessionRef.current?.reconnect()}
           onOpenDevices={() => { setSettingsSection("sound"); setSettingsOpen(true); }}
           skipOfficePrejoin={skipOfficePrejoin} onSkipOfficePrejoinChange={updateSkipOfficePrejoin}

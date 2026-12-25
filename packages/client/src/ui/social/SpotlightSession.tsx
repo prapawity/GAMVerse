@@ -3,6 +3,7 @@ import type { SpotlightRequest } from "@gammyverse/shared";
 import { useEffect, useRef, useState } from "react";
 import type { RemoteAudioTrack, RemoteTrack, Room } from "livekit-client";
 import { createVoiceRoom } from "../media/voiceRoomSdk";
+import { bindRetryTriggers } from "../media/voicePageLifecycle";
 import { VoiceRoomSession } from "../media/voiceRoomSession";
 import { voiceParticipantUsername } from "../media/mediaIdentity";
 import { VoiceTokenError } from "../media/voiceToken";
@@ -144,7 +145,9 @@ export function SpotlightSession({
     );
     sessionRef.current = session;
     session.setTarget({ kind: "spotlight", id: connectKey, officeId, sessionKey });
+    const releaseRetryTriggers = bindRetryTriggers(session);
     return () => {
+      releaseRetryTriggers();
       sessionRef.current = null;
       teardownRef.current = session.dispose();
     };

@@ -6,7 +6,7 @@ export const FRAME = {
   "rail.office": { th: "ออฟฟิศ", en: "Office" },
   "rail.people": { th: "ผู้คน", en: "People" },
   "rail.chat": { th: "แชต", en: "Chat" },
-  "rail.rooms": { th: "จองห้อง", en: "Rooms" },
+  "rail.rooms": { th: "ห้อง", en: "Rooms" },
   "rail.menu": { th: "เมนู", en: "Menu" },
   "rail.me": { th: "ฉัน", en: "Me" },
   "bar.name": { th: "ไมค์ กล้อง และการคุย", en: "Mic, camera and talk" },

@@ -6,9 +6,9 @@ import { speak } from "../frame/said";
 import { furnishOf, KINDS, lineIn, nextColour, offeredThings, pictureAsset, setOfThing, thingsOf, type FurnishSource } from "./furnishing";
 import { en } from "./testOffice";
 
-const say: FurnishSource["speak"] = (said) => speak(en, said), things = (kind: string, find = "") => thingsOf({ kind, find, speak: say });
+const say: FurnishSource["speak"] = (said) => speak(en, said), things = (kind: string, find = "") => thingsOf({ kind, find, language: "en", speak: say });
 const editor = { canUndo: true, canRedo: false, dirty: false, saving: false, problem: null, note: null };
-const furnish = (part: Partial<FurnishSource>) => furnishOf({ room: "", kind: "all", find: "", things: [], inHand: EMPTY_HAND, picked: null, editor, refused: null, words: { notSaved: "not saved", nothingNew: "nothing new" }, speak: say, ...part });
+const furnish = (part: Partial<FurnishSource>) => furnishOf({ room: "", language: "en", kind: "all", find: "", things: [], inHand: EMPTY_HAND, picked: null, editor, refused: null, words: { notSaved: "not saved", nothingNew: "nothing new" }, speak: say, ...part });
 
 test("every group of the catalog has its kind, and no kind is empty", () => {
   const groups = KINDS.flatMap(({ groups }): readonly string[] => groups);

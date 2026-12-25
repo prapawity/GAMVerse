@@ -120,6 +120,7 @@ export const NEWS = {
   "record.limit": { th: "นานสุด 60 นาที เก็บไว้ในเครื่องของ {name}", en: "60 minutes at most, kept on the computer of {name}" },
 
   "place.open": { th: "ที่ส่วนกลาง", en: "the shared space" },
+  "place.tableOf": { th: "โต๊ะประชุม {name}", en: "Meeting table, {name}" },
   "place.myDesk": { th: "โต๊ะของฉัน", en: "my desk" },
   "place.deskOf": { th: "โต๊ะของ {name}", en: "the desk of {name}" },
   "place.freeDesk": { th: "โต๊ะว่าง", en: "a free desk" },

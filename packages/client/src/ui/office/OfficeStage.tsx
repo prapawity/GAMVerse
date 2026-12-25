@@ -27,6 +27,8 @@ import { chatsOf } from "./chats";
 import { deviceTrouble } from "./englishNews";
 import { mattersOf, shownMatters } from "./matters";
 import { officeFrameState, whyNoVoice, type OfficeRole, type OfficeSource } from "./officeFrameState";
+import { shownZones } from "../places/shownZones";
+import { walkablePlaces, type WalkablePlace } from "../places/walkablePlaces";
 import { officeFrameWishes, type OfficeActs } from "./officeFrameWishes";
 import { nameOf, stateOf, type Here, type OfficePerson } from "./people";
 import { CameraPicture, MyScreenPicture, PictureShelf, SharedPicture, TrialPicture } from "./pictures";
@@ -87,7 +89,8 @@ export function OfficeStage(props: OfficeStageProps) {
   // Another office begins with nothing open and nothing said.
   const { open, showChat, setWhole, setDone } = ui;
   useEffect(() => () => { open(null); showChat(null); setWhole(false); setDone(null); }, [open, showChat, setWhole, setDone]);
-  const zones = layout?.zones ?? NO_ZONES;
+  const places = useMemo(() => layout ? walkablePlaces(layout) : NO_PLACES, [layout]);
+  const zones = useMemo(() => shownZones(layout?.zones ?? NO_ZONES, places, (name) => say("place.tableOf", { name })), [layout, places, say]);
   const [, lookAgain] = useState(0);
   useEffect(() => { const timer = window.setInterval(() => lookAgain((count) => count + 1), PLACES_EVERY_MS); return () => window.clearInterval(timer); }, []);
 
@@ -97,7 +100,7 @@ export function OfficeStage(props: OfficeStageProps) {
     room: line.room, endpoint, officeId: office.id, username: me, openThread: reading, sound: messageSound && !voice.headphonesOff,
     onNearby: (message: ChatMessage) => social.nearbyMessage(message), onProblem: (problem) => ui.tell(SEND_PROBLEMS[problem], { problem: true }),
   });
-  const bookings = useOfficeBookings({ endpoint, office, username: me, room: line.room, looking: ui.panel === "rooms", tell: ui.tell });
+  const bookings = useOfficeBookings({ endpoint, office, username: me, zones, room: line.room, looking: ui.panel === "rooms", tell: ui.tell });
   const activities = useActivity(endpoint, office.id, ui.panel === "missed");
   const members = useOfficeDirectory(endpoint, office.id, line.status).members;
   const tried = useDevices({ looking: ui.panel === "settings", ...devices, store: ui.store, shelf, tell: ui.tell });
@@ -144,7 +147,7 @@ export function OfficeStage(props: OfficeStageProps) {
   const furnishing = useFurnishing(props.furnishing, myZone ? speakPlace(myZone) : office.name, ui.open);
   const source: OfficeSource = {
     nowMs, office, me: { username: me, name: user.nickname ?? me, characterId: user.characterId, status: myStatus, maintainer: user.role === "maintainer", google: props.google, mayInstall: props.mayInstall },
-    line, here, members: members?.map((member) => member.username) ?? null, zones, seats: props.seats, myZone, zoneOf: (person) => zoneAt([...props.playersRef.current.values()].find((one) => one.username === person.username) ?? person),
+    line, here, members: members?.map((member) => member.username) ?? null, zones, places, seats: props.seats, myZone, zoneOf: (person) => zoneAt([...props.playersRef.current.values()].find((one) => one.username === person.username) ?? person),
     myDeskZone: props.desk.myZoneId, following: props.following?.sessionId ?? null, speaking: { now: social.spotlight.usernames, asked: social.spotlightRequests.outgoing.map((request) => request.targetUsername), air: props.air },
     conversation, mode, talkSinceMs: since.current.atMs, locked: door?.locked ?? null, mayLock: Boolean(door?.capabilities.lock || door?.capabilities.unlock),
     recording: recording.state === "recording" || recording.state === "finalizing" ? { name: recording.isRequester ? user.nickname ?? me : recording.requesterName, mine: recording.isRequester } : null,
@@ -159,7 +162,7 @@ export function OfficeStage(props: OfficeStageProps) {
   useLayoutEffect(() => { ui.store.put(officeFrameState(source, props.furnishing ? { ...ui, panel: "furnish" } : ui, ui.store.get())); });
 
   const wishes = { ...officeFrameWishes({
-    me, here, zones, seat: journeys.seat, meetNotice: meetOffers.notice, callers: Object.fromEntries(meetOffers.offers.map((offer) => [offer.id, offer.from.username])), speaking: social.spotlight.usernames, asked: social.spotlightRequests.outgoing,
+    me, here, zones, places, seat: journeys.seat, meetNotice: meetOffers.notice, callers: Object.fromEntries(meetOffers.offers.map((offer) => [offer.id, offer.from.username])), speaking: social.spotlight.usernames, asked: social.spotlightRequests.outgoing,
     noVoice: whyNoVoice({ others: others || conversation?.kind === "meeting", statusAllows: statusVoice === "join", joined: mode === "join", connected: voice.connected }), onAir: props.air !== null, has3d: props.look.has3d, nextScreen: nextScreen(screens, seenScreen),
   }, ui, {
     ...acts, room: privateAccess, chat, recording: { ask: recording.requestRecording, stop: recording.stopRecording, answer: recording.respondToConsent },
@@ -174,7 +177,7 @@ export function OfficeStage(props: OfficeStageProps) {
   return <OfficeFrame store={ui.store} wishes={wishes} drafts={chat.drafts} editing={props.editing}
     views={{ ...views, ...furnishing.views, map: props.map, speech: props.speech, walkPad: props.walkPad, wholeMap: () => <ZoneMapPicture layout={layout} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} /> }} />;
 }
-const NO_ZONES: readonly RoomLayoutZone[] = [];
+const NO_ZONES: readonly RoomLayoutZone[] = [], NO_PLACES: readonly WalkablePlace[] = [];
 /** Rooms lie inside of larger places; the smaller one says more. */
 function smallestZoneAt(zones: readonly RoomLayoutZone[], { x, z }: { readonly x: number; readonly z: number }): RoomLayoutZone | null {
   let found: RoomLayoutZone | null = null;

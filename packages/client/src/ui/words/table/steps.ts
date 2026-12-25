@@ -114,7 +114,7 @@ export const STEPS = {
 
   "today.title": { th: "วันนี้", en: "Today" },
   "today.none": { th: "วันนี้ไม่มีนัด", en: "No appointments today" },
-  "today.noneHelp": { th: "จองห้องได้ที่ จองห้อง", en: "Book one under Rooms" },
+  "today.noneHelp": { th: "จองได้ที่ปุ่ม ห้อง", en: "Book one under Rooms" },
   "today.newMessages": { th: "ข้อความใหม่", en: "New messages" },
   "today.people": { th: "{count} คน", en: { one: "{count} person", other: "{count} people" } },
 

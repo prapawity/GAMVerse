@@ -11,7 +11,7 @@ function office(part: Partial<OfficeNow> = {}, answers: Readonly<Record<string, 
     get: (_, name) => recorder(path ? `${path}.${String(name)}` : String(name)),
     apply: (_, __, args: unknown[]) => { log.push([path, ...args.map((one) => typeof one === "string" ? one : JSON.stringify(one) ?? "-")].join(" ")); return answers[path] ?? true; },
   });
-  const now: OfficeNow = { me: "me", here: [["s-ann", person("ann")]], zones: [zone("one")], seat: null, meetNotice: null, callers: { c: "ann" }, speaking: [], asked: [], noVoice: null, onAir: false, has3d: true, nextScreen: null, ...part };
+  const now: OfficeNow = { me: "me", here: [["s-ann", person("ann")]], zones: [zone("one")], places: [], seat: null, meetNotice: null, callers: { c: "ann" }, speaking: [], asked: [], noVoice: null, onAir: false, has3d: true, nextScreen: null, ...part };
   return { log, wishes: officeFrameWishes(now, recorder("ui") as never, recorder("") as OfficeActs) };
 }
 
@@ -43,6 +43,12 @@ test("a walk closes the panel only when it began", () => {
   assert.equal(goes.log.at(-1), "ui.open null");
   assert.equal(stays.log.length, 2);
   assert.match(stays.log[1], /way\.roomGone/);
+});
+
+test("a walk to a place goes to the free ground that the list gives, not into the fountain in its middle", () => {
+  const { log, wishes } = office({ zones: [zone("square", { x: 0, z: 0 })], places: [{ id: "square", name: "Square", kind: "shared", at: { x: 0, z: 3 } }] });
+  wishes.goToRoom("square");
+  assert.equal(log[0], 'journeys.toPlace {"x":0,"z":3}');
 });
 
 test("speaking to all: ask, take the question back, stop", () => {

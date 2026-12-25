@@ -4,6 +4,8 @@ import type { Furnish, Thing } from "../frame";
 import type { Said } from "../frame/said";
 import type { InHand } from "../editing/placeSet";
 import type { WordKey } from "../words/words";
+import type { Language } from "../../settings/personSettings";
+import { searchWords, setName, thingName } from "./thingNames";
 
 /** The kinds in the order in which they stand, with the groups of the catalog that belong to each. */
 export const KINDS = [
@@ -27,7 +29,7 @@ const OFFERED = ROOM_PROP_CATALOG.filter((item) => item.editorRole !== "map-comp
 
 type Item = (typeof OFFERED)[number];
 /** One thing in all its colours: "Task chair, teal" and "Task chair, navy" are one line of the list. */
-export interface Family { readonly name: string; readonly items: readonly Item[] }
+export interface Family { readonly items: readonly Item[] }
 const plainName = ({ label }: Item) => label.replace(/, [^,]+$/, "");
 function familiesOf(items: readonly Item[]): readonly Family[] {
   const found = new Map<string, Item[]>();
@@ -36,7 +38,7 @@ function familiesOf(items: readonly Item[]): readonly Family[] {
     const key = plainName(item) === item.label ? item.asset : `${item.asset.replace(/-[^-]+$/, "")} ${plainName(item)} ${item.width} ${item.depth} ${item.group}`;
     found.set(key, [...found.get(key) ?? [], item]);
   }
-  return [...found.values()].map((same) => ({ name: same.length > 1 ? plainName(same[0]) : same[0].label, items: same }));
+  return [...found.values()].map((items) => ({ items }));
 }
 const FAMILIES = familiesOf(OFFERED), FAMILY_OF = new Map(FAMILIES.flatMap((family) => family.items.map((item) => [item.asset as string, family] as const)));
 export const offeredThings = OFFERED;
@@ -47,29 +49,31 @@ export function nextColour(asset: string): Item["asset"] | null {
   return items.length > 1 ? items[(items.findIndex((item) => item.asset === asset) + 1) % items.length].asset : null;
 }
 
-export interface Shelf { readonly kind: string; readonly find: string; speak(said: Said): string }
+export interface Shelf { readonly kind: string; readonly find: string; readonly language: Language; speak(said: Said): string }
 /** What can be chosen: one kind, or everything that has the words that were typed. */
-export function thingsOf({ kind, find, speak }: Shelf): readonly Thing[] {
+export function thingsOf({ kind, find, language, speak }: Shelf): readonly Thing[] {
   const typed = find.trim().toLowerCase(), groups: readonly string[] = KINDS.find((one) => one.id === kind)?.groups ?? [], has = (text: string) => text.toLowerCase().includes(typed);
-  const sets = typed || kind === "sets" ? PROP_SETS.filter((set) => has(set.label)).map((set): Thing => ({ id: `${SET}${set.id}`, name: set.label, size: speak(["editor.setSize", { number: set.items.length }]), picture: null })) : [];
+  const sets = typed || kind === "sets" ? PROP_SETS.filter((set) => has(`${set.label} ${setName(set.label, "th")}`)).map((set): Thing => ({ id: `${SET}${set.id}`, name: setName(set.label, language), size: speak(["editor.setSize", { number: set.items.length }]), picture: null })) : [];
   if (kind === "sets" && !typed) return sets;
   const coloursOf = (asset: string) => { const count = FAMILY_OF.get(asset)?.items.length ?? 1; return count > 1 ? { colours: speak(["furnish.colours", { count }]) } : {}; };
-  const found = typed ? familiesOf(OFFERED.filter((item) => has(`${item.label} ${item.asset}`))) : FAMILIES.filter(({ items }) => groups.length === 0 || groups.includes(items[0].group ?? ""));
-  return [...sets, ...found.map(({ name, items }): Thing => ({ id: items[0].asset, name, size: speak(["editor.thingSize", { width: items[0].width, depth: items[0].depth }]), picture: null, ...coloursOf(items[0].asset) }))];
+  const found = typed ? familiesOf(OFFERED.filter((item) => searchWords(item).includes(typed))) : FAMILIES.filter(({ items }) => groups.length === 0 || groups.includes(items[0].group ?? ""));
+  return [...sets, ...found.map(({ items }): Thing => ({ id: items[0].asset, name: thingName(items[0], language, items.length === 1), size: speak(["editor.thingSize", { width: items[0].width, depth: items[0].depth }]), picture: null, ...coloursOf(items[0].asset) }))];
 }
 
+const nameOfAsset = (asset: string, language: Language): string => { const item = ROOM_PROP_CATALOG.find((one) => one.asset === asset); return item ? thingName(item, language) : asset; };
+
 export interface FurnishSource {
-  readonly room: string; readonly kind: string; readonly find: string; readonly things: readonly Thing[]; readonly inHand: InHand; readonly picked: Pick<RoomLayoutProp, "id" | "asset"> | null;
+  readonly room: string; readonly language: Language; readonly kind: string; readonly find: string; readonly things: readonly Thing[]; readonly inHand: InHand; readonly picked: Pick<RoomLayoutProp, "id" | "asset"> | null;
   readonly editor: { readonly canUndo: boolean; readonly canRedo: boolean; readonly dirty: boolean; readonly saving: boolean; readonly problem: { readonly text: string } | null; readonly note: string | null };
   /** Why the last thing does not stand where it should. */ readonly refused: string | null;
   readonly words: { readonly notSaved: string; readonly nothingNew: string }; speak(said: Said): string;
 }
-export function furnishOf({ room, kind, find, things, inHand, picked, editor, refused, words, speak }: FurnishSource): Furnish {
+export function furnishOf({ room, language, kind, find, things, inHand, picked, editor, refused, words, speak }: FurnishSource): Furnish {
   const hand = inHand.set === null && inHand.asset ? ROOM_PROP_CATALOG.find((item) => item.asset === inHand.asset) ?? null : null;
   return {
     room, kinds: KINDS.map(({ id, word }) => ({ id, name: speak([word]) })), kind, find, things, placing: inHand.set ? `${SET}${inHand.set.id}` : inHand.asset && lineIn(things, inHand.asset), turnsInHand: inHand.set !== null,
-    hand: hand && { name: hand.label, size: speak(["editor.thingSize", { width: hand.width, depth: hand.depth }]), moreColours: nextColour(hand.asset) !== null },
-    picked: picked && { id: picked.id, name: ROOM_PROP_CATALOG.find((item) => item.asset === picked.asset)?.label ?? picked.asset },
+    hand: hand && { name: thingName(hand, language), size: speak(["editor.thingSize", { width: hand.width, depth: hand.depth }]), moreColours: nextColour(hand.asset) !== null },
+    picked: picked && { id: picked.id, name: nameOfAsset(picked.asset, language) },
     canUndo: editor.canUndo && !editor.saving, canRedo: editor.canRedo && !editor.saving, changed: editor.dirty, saving: editor.saving,
     problem: editor.problem?.text ?? refused, note: inHand.hint ?? editor.note ?? (editor.dirty ? words.notSaved : words.nothingNew),
   };

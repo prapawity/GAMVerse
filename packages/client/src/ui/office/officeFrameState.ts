@@ -1,5 +1,6 @@
 import type { ConversationKind, RoomLayoutZone, UserStatus } from "@gammyverse/shared";
 import type { Appointment, Chats, Done, FrameState, Invite, Large, Listed, Matter, MissedEntry, PanelName, Person } from "../frame";
+import type { WalkablePlace } from "../places/walkablePlaces";
 import type { Said } from "../frame/said";
 import type { ConnectionProblem } from "../connection/officeRejoin";
 import type { MapLook } from "../../world/controls/mapControls";
@@ -17,7 +18,7 @@ export interface OfficeSource {
   readonly line: { readonly status: "connecting" | "connected" | "reconnecting" | "disconnected"; readonly problem: ConnectionProblem | null; readonly nextTryAtMs: number | null };
   readonly here: Here;
   readonly members: readonly string[] | null;
-  readonly zones: readonly RoomLayoutZone[]; readonly seats: Readonly<Record<string, number>>;
+  readonly zones: readonly RoomLayoutZone[]; readonly places: readonly WalkablePlace[]; readonly seats: Readonly<Record<string, number>>;
   /** Where I am, by the rule of the office; zoneOf: where somebody stands. */ readonly myZone: RoomLayoutZone | null; zoneOf(person: OfficePerson): RoomLayoutZone | null;
   readonly myDeskZone: string | null; readonly following: string | null; readonly speaking: { readonly now: readonly string[]; readonly asked: readonly string[]; /** What of mine goes to the whole office; null while I do not speak to everybody. */ readonly air: OnAir | null };
   readonly conversation: { readonly kind: ConversationKind; readonly members: NonNullable<TalkSource["conversation"]>["members"] } | null; readonly mode: TalkSource["mode"]; readonly talkSinceMs: number;
@@ -67,7 +68,7 @@ export function officeFrameState(source: OfficeSource, open: OpenNow, before: Fr
     people: lost && here.length === 0 ? { state: "offline" } : { state: "ready", items: people }, chosen: open.chosen,
     booking: { dayMs: source.dayMs, rooms: roomsOf(source.reservations, source.zones, source.seats), mine: bookingsToManage(source.reservations, me.username, nowMs, runs), busy: source.bookingBusy, problem: null, done: source.booked },
     map: { view: source.look.view === "2d" ? "2d" : source.throughEyes ? "eyes" : "3d", whole: open.whole, chairRide: null, behindMe: source.look.view === "2d" || source.throughEyes ? null : source.look.behindMe, has3d: source.look.has3d },
-    furnish: source.furnish, settings: { ...source.settings, level: 0 }, account: { signInName: me.username, google: me.google, mayInstall: me.mayInstall }, invite: source.invite, missed: source.missed,
+    places: source.places, furnish: source.furnish, settings: { ...source.settings, level: 0 }, account: { signInName: me.username, google: me.google, mayInstall: me.mayInstall }, invite: source.invite, missed: source.missed,
     may: { invite: runs, furnish: runs, runOffice: runs, lookAfterSystem: me.maintainer, speakToAll: leads, hostTalk: leads && people.length > 0, record: conversation?.kind === "meeting" },
   }, before);
 }

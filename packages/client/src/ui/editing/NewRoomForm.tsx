@@ -3,6 +3,7 @@ import { ROOM_PROP_CATALOG, ROOM_WALL_FINISHES, ROOM_WALL_MODEL_ASSETS, WALL_LOO
 import { personSettings } from "../../settings/browserSettings";
 import { speak } from "../frame/said";
 import { Button, Choice, Icon, Switch, TextField } from "../kit";
+import { thingName } from "../office/thingNames";
 import { PropThumbnail } from "../PropThumbnail";
 import { useWords } from "../words/useWords";
 import { doorReach, MODEL_WALL, PAINTED_WALL, roomProblems, withDoors } from "./newRoom";
@@ -46,7 +47,7 @@ export function NewRoomForm({ layout, map, plan, onPlan, onBuild, onClose }: New
           <small>{say("room.fromMiddle", { metres: place.toFixed(1) })}</small></label>; })}
         <Choice nameShown look="short" name={say("room.wallKind")} value={"asset" in wall ? "model" : "painted"} answers={[{ value: "painted", word: say("room.painted") }, { value: "model", word: say("room.model") }]} onChoose={(kind) => change({ wall: kind === "model" ? MODEL_WALL : PAINTED_WALL })} />
         {"asset" in wall ? <>
-          <label className="editor-pick"><span>{say("room.wallModel")}</span><select value={wall.asset} onChange={(event) => change({ wall: { asset: event.target.value } })}>{WALL_MODELS.map((item) => <option key={item.asset} value={item.asset}>{item.label}</option>)}</select></label>
+          <label className="editor-pick"><span>{say("room.wallModel")}</span><select value={wall.asset} onChange={(event) => change({ wall: { asset: event.target.value } })}>{WALL_MODELS.map((item) => <option key={item.asset} value={item.asset}>{thingName(item, language)}</option>)}</select></label>
           {model && <div className="editor-wall-picture"><PropThumbnail item={model} preview={model.preview} /></div>}
         </> : <>
           <label className="editor-pick"><span>{say("room.finish")}</span><select value={wall.finish} onChange={(event) => change({ wall: { ...wall, finish: event.target.value as RoomWallFinish } })}>{ROOM_WALL_FINISHES.map((finish) => <option key={finish} value={finish}>{WALL_LOOKS[finish].name[language]}</option>)}</select></label>

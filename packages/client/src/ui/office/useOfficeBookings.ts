@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { BOOKING_NOTICES_EVENT } from "@gammyverse/shared";
+import { BOOKING_NOTICES_EVENT, type RoomLayoutZone } from "@gammyverse/shared";
 import type { Appointment } from "../frame";
 import type { Said } from "../frame/said";
 import { bookAgain, bookRoom, giveBackRoom } from "../meetings/meetingBookings";
 import { BookingNotices } from "../meetings/bookingNotices";
 import { buildMeetingCalendarEvent, meetingCalendarFilename } from "../meetings/meetingCalendarEvent";
 import { createMeetingRoomUrl } from "../meetings/meetingRoute";
+import { withShownName } from "../places/shownZones";
 import type { ChatTransport } from "../social/chatTypes";
 import { appointmentOf, type Reservation, type Reservations } from "./bookings";
 
 /** Bookings of others are asked for again after this time (ms), and whenever the plan of the rooms is opened. */
 const LOAD_AGAIN_MS = 5 * 60_000;
-interface Options { endpoint: string; office: { id: string; name: string }; username: string; /** null while there is no line. */ room: ChatTransport | null; /** The plan of the rooms is open. */ looking: boolean; tell(text: Said, more?: { problem?: boolean; undo?: ["undoGiveBack", string] }): void }
+interface Options { endpoint: string; office: { id: string; name: string }; username: string; /** With the names that people read. */ zones: readonly RoomLayoutZone[]; /** null while there is no line. */ room: ChatTransport | null; /** The plan of the rooms is open. */ looking: boolean; tell(text: Said, more?: { problem?: boolean; undo?: ["undoGiveBack", string] }): void }
 
-export function useOfficeBookings({ endpoint, office, username, room, looking, tell }: Options) {
+export function useOfficeBookings({ endpoint, office, username, zones, room, looking, tell }: Options) {
   const url = `${endpoint}/offices/${office.id}/meeting-reservations`;
-  const [reservations, setReservations] = useState<Reservations>({ state: "loading" }), [busy, setBusy] = useState(false), [done, setDone] = useState<Appointment | null>(null);
+  const [stored, setReservations] = useState<Reservations>({ state: "loading" }), [busy, setBusy] = useState(false), [done, setDone] = useState<Appointment | null>(null);
   const given = useRef(new Map<string, Reservation>()), asked = useRef(0);
+
+  const reservations = useMemo<Reservations>(() => stored.state === "ready" ? { state: "ready", items: stored.items.map((entry) => withShownName(entry, zones)) } : stored, [stored, zones]);
 
   const load = useCallback(async (): Promise<readonly Reservation[] | null> => {
     const question = ++asked.current;
@@ -44,7 +47,7 @@ export function useOfficeBookings({ endpoint, office, username, room, looking, t
     setBusy(false);
     if (problem) { tell(problem.text, { problem: true }); return; }
     const mine = items?.find((entry) => entry.zoneId === booking.room && entry.createdBy === username && Date.parse(entry.startsAt) === booking.fromMs);
-    if (mine) setDone(appointmentOf(mine, username));
+    if (mine) setDone(appointmentOf(withShownName(mine, zones), username));
   };
   const giveBack = async (id: string) => {
     const entry = reservations.state === "ready" ? reservations.items.find((one) => one.id === id) : undefined;

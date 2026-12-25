@@ -2,6 +2,8 @@ import type { Words } from "../words";
 
 /** Furnishing and changing the map: saving, leaving, other people, and why something does not fit. */
 export const EDITING = {
+  "editor.aThing": { th: "ของชิ้นหนึ่ง", en: "an object" },
+  "editor.theRestroom": { th: "ห้องน้ำ", en: "the restroom" },
   "editor.offline": { th: "ยังไม่ได้บันทึก เพราะไม่มีอินเทอร์เน็ต งานของคุณยังอยู่ที่นี่", en: "Not saved yet: the internet is off. Your work is still here." },
   "editor.offlineAgain": { th: "ระบบจะบันทึกให้เองเมื่ออินเทอร์เน็ตกลับมา", en: "It is saved by itself when the internet is back." },
   "editor.noAnswer": { th: "ยังไม่ได้บันทึก เพราะออฟฟิศไม่ตอบ งานของคุณยังอยู่ที่นี่", en: "Not saved yet: the office did not answer. Your work is still here." },

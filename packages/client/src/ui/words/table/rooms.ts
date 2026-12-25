@@ -2,7 +2,20 @@ import type { Words } from "../words";
 
 /** Rooms and bookings. */
 export const ROOMS = {
-  "rooms.title": { th: "จองห้อง", en: "Book a room" },
+  "rooms.title": { th: "ห้องและสถานที่", en: "Rooms and places" },
+  "rooms.book": { th: "จองห้องประชุม", en: "Book a room" },
+  "rooms.bookShort": { th: "จองห้อง", en: "Book" },
+  "places.title": { th: "เดินไปที่ต่าง ๆ", en: "Walk somewhere" },
+  "places.titleShort": { th: "เดินไป", en: "Walk" },
+  "places.search": { th: "พิมพ์ชื่อสถานที่", en: "Name of the place" },
+  "places.none": { th: "ออฟฟิศนี้ยังไม่มีสถานที่ที่มีชื่อ", en: "This office has no places with a name yet" },
+  "places.noneFound": { th: "ไม่เจอที่นี้ ลองพิมพ์แค่บางส่วนของชื่อ", en: "No such place. Try a part of the name" },
+  "places.walk": { th: "เดินไป", en: "Walk" },
+  "places.walkTo": { th: "เดินไป {name}", en: "Walk to {name}" },
+  "places.shared": { th: "ทุกคนใช้ได้", en: "Open to everybody" },
+  "places.meeting": { th: "ห้องประชุม", en: "Meeting room" },
+  "places.team": { th: "บ้านของทีม", en: "House of a team" },
+  "places.restroom": { th: "ห้องน้ำ", en: "Restroom" },
   "rooms.bookThis": { th: "จองห้องนี้", en: "Book this room" },
   "rooms.mine": { th: "ห้องที่ฉันจอง", en: "My bookings" },
   "rooms.today": { th: "วันนี้", en: "Today" },

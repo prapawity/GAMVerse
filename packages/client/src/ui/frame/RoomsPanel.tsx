@@ -5,6 +5,7 @@ import { Button, Choice, Icon, ListRow, Pages, Panel, Question, StateIcon, State
 import { clock, dayWords, isSameDay, MINUTE_MS, nextDay, startOfDay } from "./clock";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
 import type { Appointment, BookableRoom, Span } from "./frameState";
+import { PlacesPanel, RoomsTabs } from "./PlacesPanel";
 import { MyRoom } from "./SmallPanels";
 import { useSafePress } from "./frameSteps";
 import { chooseStart, DAY_FROM_H, DAY_TO_H, dayEnd, dayStart, keepStart, LENGTHS_MIN, moveStart, nextWorkDay, offersNow, onLine, roomNow, whyNotBook, type Start, type StartAsk } from "./roomTimes";
@@ -42,6 +43,7 @@ export function RoomsPanel() {
   const booking = useFrame((state) => state.booking);
   const myName = useFrame((state) => state.me.name);
   const [mine, setMine] = useState(false);
+  const [walking, setWalking] = useState(false);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [length, setLength] = useState<number>(LENGTHS_MIN[1]);
   const [other, setOther] = useState(false);
@@ -74,6 +76,8 @@ export function RoomsPanel() {
   const close = () => { wishes.markRoom(null); wishes.open(null); };
   const book = () => safely(() => { if (span && room) wishes.book({ ...span, room: room.id, about: about.trim() || myName, people: 1 }); });
 
+  const tabs = <RoomsTabs places={walking} onChoose={setWalking} />;
+  if (walking) return <PlacesPanel tabs={tabs} onClose={close} />;
   if (mine) return <MyBookings onBack={() => setMine(false)} onClose={close} />;
 
   const why = whyNotBook(room, span);
@@ -92,6 +96,7 @@ export function RoomsPanel() {
     </>;
 
   return <Panel width="wide" staysOpen title={say("rooms.title")} beside={phone || done ? undefined : myBookings()} onClose={close} foot={foot}>
+    {tabs}
     <MyRoom />
     <Choice<string> look={narrow ? "short" : "answers"} name={say("rooms.anotherDay")} value={otherDay ? "other" : today ? "today" : isSameDay(dayMs, workDay) ? "next" : "other"}
       onChoose={(value) => { setOtherDay(value === "other"); seeDay(value === "today" ? nowMs : value === "next" ? workDay : nextDay(workDay)); }}

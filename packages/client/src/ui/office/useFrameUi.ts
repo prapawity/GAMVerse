@@ -9,7 +9,7 @@ import { todayCard } from "./todayCard";
 const NOT_YET: FrameState = {
   nowMs: Date.now(), office: { name: "", place: "", here: null, all: null }, me: { id: "", name: "", picture: null, state: "free", hasDesk: false, atDesk: false, hearsNobody: false },
   mic: { state: "off" }, camera: { state: "off" }, share: null, audience: { hear: 0, see: 0, toAll: false }, line: { state: "fine" }, talk: null, shared: null, large: null, matters: [], done: null,
-  appointments: { state: "loading" }, todayShown: false, chat: { list: { state: "loading" }, talk: null, unread: 0, mayAttach: false }, open: null, people: { state: "loading" }, chosen: null,
+  appointments: { state: "loading" }, todayShown: false, chat: { list: { state: "loading" }, talk: null, unread: 0, mayAttach: false }, open: null, people: { state: "loading" }, chosen: null, places: [],
   booking: { dayMs: Date.now(), rooms: { state: "loading" }, mine: [], busy: false, problem: null, done: null }, map: { view: "2d", whole: false, chairRide: null, behindMe: null, has3d: true }, furnish: null,
   settings: { cameras: [], mics: [], speakers: [], camera: "", mic: "", speaker: "", behind: "real", lessNoise: false, messageSound: true, trying: false, level: 0 },
   account: { signInName: "", google: false, mayInstall: false }, invite: { link: null, busy: false, problem: null }, missed: { state: "loading" },

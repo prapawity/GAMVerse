@@ -1862,7 +1862,7 @@ export function OfficeApp() {
 
   const changeDeskOwnership = async (zoneId: string, action: "claim" | "unclaim") => {
     const desk = officeDesks.deskForZone(zoneId);
-    if (!desk || deskClaimBusy) { void officeDesks.refresh(); return; }
+    if (!desk || deskClaimBusy) { void officeDesks.retry(); return; }
     const result = await officeDesks[action](desk.id);
     if (!result || result.configVersion < mapServerVersionRef.current) return;
     recordMapServerVersion(result.configVersion);
@@ -2798,7 +2798,7 @@ export function OfficeApp() {
         sessionKey: status === "connected" ? roomRef.current?.sessionId ?? null : null, configVersion: mapServerVersion }}
         room={status === "connected" ? roomRef.current : null}
         officeName={activeOffice.name} onClose={() => setDeskManagerOpen(false)} onChanged={() => void officeDesks.refresh()} />}
-      <OfficeContextOverlay deskError={deskClaimError} desksLoading={officeDesks.loading} onRetryDesks={() => void officeDesks.refresh()}
+      <OfficeContextOverlay deskError={deskClaimError} desksLoading={officeDesks.loading} onRetryDesks={() => void officeDesks.retry()}
         deskAssignmentNotice={deskAssignmentNotice.notice} onDismissDeskAssignmentNotice={deskAssignmentNotice.dismiss}
         voiceNotice={voiceMediaNotice} onDismissVoiceNotice={() => setVoiceMediaNotice(null)} availabilityError={availability.error}
         >

@@ -40,7 +40,7 @@ export function drawMap2dAvatar(ctx: CanvasRenderingContext2D, p: Map2dProjectio
   const timeS = visual.danceElapsedS ?? (nowMs === undefined ? 0 : nowMs / MS_PER_S);
   if (nowMs !== undefined && visual.motion !== "walking") markMoving();
   drawPerson(ctx, isUploadedCharacter(player.characterId) ? UPLOAD_STAND_IN : player.characterId ?? player.username, personMoment(activity, timeS, nowMs === undefined ? 0 : shiftOf(player.username)),
-    { rotationRad: player.rotation, x: screen.x, y: screen.y, pxPerM: p.pxPerM, shadow: visual.motion !== "seated" && visual.motion !== "lying" });
+    { rotationRad: player.rotation, x: screen.x, y: screen.y, pxPerM: p.pxPerM, dpr: p.dpr, shadow: visual.motion !== "seated" && visual.motion !== "lying" });
 }
 /** 0..1 from a name, so that people do not breathe in step. */
 function shiftOf(name: string): number {

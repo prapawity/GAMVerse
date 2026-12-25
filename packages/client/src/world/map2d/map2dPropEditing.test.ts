@@ -8,7 +8,7 @@ import { worldToScreen, type Map2dPoint, type Map2dProjection } from "./map2dPro
 const prop = (id: string, x: number, width: number, depth: number, rotation = 0): RoomLayoutProp =>
   ({ id, asset: "vx-crate-big-oak", x, z: 0, width, depth, rotation, collision: true });
 
-const flat: Map2dProjection = { center: { x: 0, z: 0 }, pxPerM: 50, widthPx: 1000, heightPx: 800, dpr: 1 };
+const flat: Map2dProjection = { center: { x: 0, z: 0 }, pxPerM: 64, widthPx: 1000, heightPx: 800, dpr: 1 };
 const on = (place: Map2dPoint) => worldToScreen(flat, place);
 
 test("a click picks the smallest prop under the pointer, so a lamp on a desk wins over the desk", () => {

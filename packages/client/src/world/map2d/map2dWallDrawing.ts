@@ -4,6 +4,7 @@ import {
 } from "@gammyverse/shared";
 import { MAP2D_VERTICAL_LIFT_RATIO, onLevelOf, worldToScreen, type Map2dProjection } from "./map2dProjection";
 import type { StandingThing } from "./map2dHills";
+import { onScreenPixel, smoothsArt } from "./map2dPixels";
 import { wallVisualBounds, type WallVisualBounds } from "./map2dWallVisibility";
 
 /** The near wall of a closed room is drawn low, so that one can look into the room from the south. */
@@ -44,12 +45,12 @@ export const wallFaceM = (piece: WallPiece) => liftedM(piece.height * (piece.low
 /** Screen rectangle of a ground area. Edges are rounded, not sizes, so neighbouring pieces meet without a gap. */
 function screenRect(p: Map2dProjection, x: number, z: number, width: number, depth: number): Rect {
   const start = worldToScreen(p, { x: x - width / 2, z: z - depth / 2 }), end = worldToScreen(p, { x: x + width / 2, z: z + depth / 2 });
-  return { left: Math.round(start.x), top: Math.round(start.y), right: Math.round(end.x), bottom: Math.round(end.y) };
+  return { left: onScreenPixel(p, start.x), top: onScreenPixel(p, start.y), right: onScreenPixel(p, end.x), bottom: onScreenPixel(p, end.y) };
 }
 
 /** Top edge of a wall: a lit line on its west or far side and a dark one opposite. */
-function drawCap(ctx: CanvasRenderingContext2D, rect: Rect, colour: number, along: WallPiece["axis"], pixel: number): void {
-  const { left, top, right, bottom } = rect, line = Math.max(1, Math.round(pixel));
+function drawCap(ctx: CanvasRenderingContext2D, p: Map2dProjection, { left, top, right, bottom }: Rect, colour: number, along: WallPiece["axis"]): void {
+  const line = Math.max(1, onScreenPixel(p, p.pxPerM / ART_VOXELS_PER_M));
   ctx.fillStyle = rgbHex(colour);
   ctx.fillRect(left, top, right - left, bottom - top);
   const thickness = along === "horizontal" ? bottom - top : right - left;
@@ -63,19 +64,20 @@ function drawCap(ctx: CanvasRenderingContext2D, rect: Rect, colour: number, alon
 function drawPiece(ctx: CanvasRenderingContext2D, p: Map2dProjection, piece: WallPiece): void {
   const horizontal = piece.axis === "horizontal", pixel = p.pxPerM / ART_VOXELS_PER_M;
   const ground = screenRect(p, piece.x, piece.z, horizontal ? piece.length : piece.thickness, horizontal ? piece.thickness : piece.length);
-  const lift = Math.round(wallFaceM(piece) * p.pxPerM), rows = Math.max(1, Math.round(wallFaceM(piece) * ART_VOXELS_PER_M));
+  const lift = onScreenPixel(p, wallFaceM(piece) * p.pxPerM), rows = Math.max(1, Math.round(wallFaceM(piece) * ART_VOXELS_PER_M));
   // The side that looks south: the whole face of a wall across the screen, only the end of one that runs away from us.
   if (piece.post || !horizontal) {
     ctx.fillStyle = rgbHex(toneRgb(piece.cap, piece.post ? 0.9 : 0.8));
     ctx.fillRect(ground.left, ground.bottom - lift, ground.right - ground.left, lift);
   } else {
     const canvas = wallFaceCanvas(piece.front, rows), repeats = Math.ceil((piece.length * ART_VOXELS_PER_M) / WALL_REPEAT_PX), start = worldToScreen(p, { x: piece.x - piece.length / 2, z: piece.z }).x;
+    ctx.imageSmoothingEnabled = smoothsArt(p);
     for (let i = 0; i < repeats; i += 1) {
-      const from = Math.round(start + i * WALL_REPEAT_PX * pixel), to = Math.min(ground.right, Math.round(start + (i + 1) * WALL_REPEAT_PX * pixel));
+      const from = onScreenPixel(p, start + i * WALL_REPEAT_PX * pixel), to = Math.min(ground.right, onScreenPixel(p, start + (i + 1) * WALL_REPEAT_PX * pixel));
       if (to > 0 && from < p.widthPx && to > from) ctx.drawImage(canvas, 0, 0, Math.min(WALL_REPEAT_PX, (to - from) / pixel), rows, from, ground.bottom - lift, to - from, lift);
     }
   }
-  drawCap(ctx, { ...ground, top: ground.top - lift, bottom: ground.bottom - lift }, piece.cap, piece.axis, pixel);
+  drawCap(ctx, p, { ...ground, top: ground.top - lift, bottom: ground.bottom - lift }, piece.cap, piece.axis);
 }
 
 /** Where the free end of a leaf is, relative to its hinge, for a door opened by `progress` (0 closed, 1 open). */
@@ -92,10 +94,11 @@ function drawLeaf(ctx: CanvasRenderingContext2D, p: Map2dProjection, leaf: DoorL
   const edge = leaf.style === "wood" ? 0x8a5528 : 0x3d465c;
   ctx.save();
   ctx.fillStyle = rgbHex(edge);
-  ctx.fillRect(Math.round(end.x - thickness / 2), Math.round(end.y - lift), Math.round(thickness), Math.round(lift));
+  ctx.fillRect(onScreenPixel(p, end.x - thickness / 2), onScreenPixel(p, end.y - lift), onScreenPixel(p, thickness), onScreenPixel(p, lift));
   if (Math.abs(end.x - hinge.x) > 1) {
     ctx.save();
     ctx.transform((end.x - hinge.x) / columns, (end.y - hinge.y) / columns, 0, lift / rows, hinge.x, hinge.y - lift);
+    ctx.imageSmoothingEnabled = smoothsArt(p);
     ctx.drawImage(board, 0, 0);
     ctx.restore();
   }

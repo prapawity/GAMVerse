@@ -1,5 +1,6 @@
 import { ART_VOXELS_PER_M as PX, standingLevel, type GroundHeight, type RoomLayoutFloor } from "@gammyverse/shared";
-import { MAP2D_VERTICAL_LIFT_RATIO, onScreenPixel, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
+import { onScreenPixel } from "./map2dPixels";
+import { MAP2D_VERTICAL_LIFT_RATIO, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
 
 // The ground is painted before everything that stands on it. So that a hill still hides whoever stands behind it, the
 // part of the screen where the hill is seen is cut out while they are drawn. Everything here counts in art pixels.

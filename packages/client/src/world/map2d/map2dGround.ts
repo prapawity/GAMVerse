@@ -1,6 +1,7 @@
 import { ART_VOXELS_PER_M, GROUND_TILE_M, GROUND_TILE_PX, groundOverviewSize, rgbHex, type GroundPlan } from "@gammyverse/shared";
 import type { GroundPicture, GroundSource } from "../surfaces/groundJobs";
 import { GroundPictures } from "../surfaces/groundPictures";
+import { onScreenPixel, smoothsArt } from "./map2dPixels";
 import { screenToWorld, type Map2dProjection } from "./map2dProjection";
 
 /** Sharp pictures are used from this zoom on; below it one small picture of the whole map is enough. */
@@ -71,7 +72,7 @@ export class Map2dGround {
     for (let tz = row(start.z); tz <= row(end.z); tz += 1) for (let tx = column(start.x); tx <= column(end.x); tx += 1) wanted.push({ column: tx, row: tz, away: Math.hypot(tx - middle.x, tz - middle.z) });
     wanted.sort((a, b) => a.away - b.away);
     let pending = false;
-    ctx.imageSmoothingEnabled = p.pxPerM < ART_VOXELS_PER_M;
+    ctx.imageSmoothingEnabled = smoothsArt(p);
     for (const place of wanted) {
       const key = `${place.column}:${place.row}`;
       if (this.tiles.get(key)?.plan !== plan) { this.order(key, plan, place.column, place.row); pending ||= this.tiles.get(key)?.plan !== plan; }
@@ -97,7 +98,7 @@ export class Map2dGround {
   }
 
   private blit(ctx: CanvasRenderingContext2D, p: Map2dProjection, plan: GroundPlan, tile: Tile, column: number, row: number): void {
-    const { west, north } = tileGrid(plan), left = (index: number) => Math.round(p.widthPx / 2 + (index * GROUND_TILE_M - west - p.center.x) * p.pxPerM), top = (index: number) => Math.round(p.heightPx / 2 + (index * GROUND_TILE_M - north - p.center.z) * p.pxPerM);
+    const { west, north } = tileGrid(plan), left = (index: number) => onScreenPixel(p, p.widthPx / 2 + (index * GROUND_TILE_M - west - p.center.x) * p.pxPerM), top = (index: number) => onScreenPixel(p, p.heightPx / 2 + (index * GROUND_TILE_M - north - p.center.z) * p.pxPerM);
     const x = left(column), y = top(row);
     ctx.drawImage(tile.canvas, x, y, left(column + 1) - x, top(row + 1) - y);
   }

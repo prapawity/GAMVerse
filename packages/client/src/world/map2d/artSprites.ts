@@ -1,6 +1,7 @@
 import { ART_EFFECT, ART_VOXELS_PER_M, GROUND_SHADOW, bakeSprite, bakeSpriteInSteps, cellEffect, type ArtGrid, type ArtSprite } from "@gammyverse/shared";
 import { artGridOf, boxModelFor, sculptedGrid } from "../../assets/boxModels/boxModels";
 import { artClockFrame, blinkOn, glowStrength, steamState } from "./artMotion";
+import type { ArtScale } from "./map2dPixels";
 import { blit, inSteps, markMoving, paintCanvas, withinBudget, type Picture } from "./spriteCanvas";
 
 // Draws the models of the 3D world as pixel sprites in the 2D map (shared voxelArt/spriteBake.ts). A sprite is painted
@@ -14,12 +15,11 @@ type SpriteSet = { body: Picture; shadow: Picture | null; glow: Picture | null; 
 
 /** What to draw: the shadow lies on the ground under people, the body stands among them. */
 export type ArtPart = "ground" | "body" | "all";
-export type ArtDrawing = {
+export type ArtDrawing = ArtScale & {
   rotationRad: number;
   /** Ground centre of the model on screen, in CSS pixels, already lifted by its elevation. */
   x: number;
   y: number;
-  pxPerM: number;
   /** Rugs and floor tiles: no outline and no shadow. */
   flat?: boolean;
   part?: ArtPart;
@@ -83,18 +83,19 @@ function shadowPicture(grid: ArtGrid, sprite: ArtSprite): Picture {
 const GLOW_MAX_ALPHA = 0.3, BLINK_OFF_ALPHA = 0.6, STEAM_ALPHA = 0.7;
 
 /** Draws a model. False when it has none, or when its sprite is not painted yet. */
-export function drawArt(ctx: CanvasRenderingContext2D, asset: string, { rotationRad, x, y, pxPerM, flat = false, part = "all", motion }: ArtDrawing): boolean {
+export function drawArt(ctx: CanvasRenderingContext2D, asset: string, place: ArtDrawing): boolean {
+  const { rotationRad, x, y, flat = false, part = "all", motion } = place;
   const set = spriteSet(asset, quarterTurn(rotationRad), flat);
   if (!set) return false;
-  if (part !== "body" && set.shadow) blit(ctx, set.shadow, x, y, pxPerM);
+  if (part !== "body" && set.shadow) blit(ctx, set.shadow, x, y, place);
   if (part === "ground") return true;
-  blit(ctx, set.body, x, y, pxPerM);
+  blit(ctx, set.body, x, y, place);
   if (!motion || !(set.glow || set.blinkOff || set.steam)) return true;
   markMoving();
   const at = artClockFrame(motion.tick, motion.phase), before = ctx.globalAlpha;
-  if (set.glow) { ctx.globalAlpha = before * GLOW_MAX_ALPHA * glowStrength(at); blit(ctx, set.glow, x, y, pxPerM); }
-  if (set.blinkOff && !blinkOn(at)) { ctx.globalAlpha = before * BLINK_OFF_ALPHA; blit(ctx, set.blinkOff, x, y, pxPerM); }
-  if (set.steam) { const steam = steamState(at); ctx.globalAlpha = before * STEAM_ALPHA * steam.alpha; blit(ctx, set.steam, x, y - steam.riseM * pxPerM, pxPerM); }
+  if (set.glow) { ctx.globalAlpha = before * GLOW_MAX_ALPHA * glowStrength(at); blit(ctx, set.glow, x, y, place); }
+  if (set.blinkOff && !blinkOn(at)) { ctx.globalAlpha = before * BLINK_OFF_ALPHA; blit(ctx, set.blinkOff, x, y, place); }
+  if (set.steam) { const steam = steamState(at); ctx.globalAlpha = before * STEAM_ALPHA * steam.alpha; blit(ctx, set.steam, x, y - steam.riseM * place.pxPerM, place); }
   ctx.globalAlpha = before;
   return true;
 }
@@ -112,8 +113,8 @@ export function coversSitter(grid: Pick<ArtGrid, "nz">, seat: { z: number; y: nu
 }
 
 /** Draws the front parts of a seat once more, over the person sitting on it. */
-export function drawSeatFront(ctx: CanvasRenderingContext2D, asset: string, seat: { z: number; y: number }, { rotationRad, x, y, pxPerM }: Pick<ArtDrawing, "rotationRad" | "x" | "y" | "pxPerM">): void {
-  const quarter = quarterTurn(rotationRad), key = `${asset}|${quarter}|${seat.z.toFixed(2)}|${seat.y.toFixed(2)}`;
+export function drawSeatFront(ctx: CanvasRenderingContext2D, asset: string, seat: { z: number; y: number }, place: Omit<ArtDrawing, "flat" | "part" | "motion">): void {
+  const { rotationRad, x, y } = place, quarter = quarterTurn(rotationRad), key = `${asset}|${quarter}|${seat.z.toFixed(2)}|${seat.y.toFixed(2)}`;
   let front = fronts.get(key);
   if (front === undefined) {
     const id = boxModelFor(asset);
@@ -125,7 +126,7 @@ export function drawSeatFront(ctx: CanvasRenderingContext2D, asset: string, seat
     if (front === undefined) return;
     fronts.set(key, front);
   }
-  if (front) blit(ctx, front, x, y, pxPerM);
+  if (front) blit(ctx, front, x, y, place);
 }
 
 /** The model as a picture of `sizePx` square, for catalog cards. Null when it has none. */

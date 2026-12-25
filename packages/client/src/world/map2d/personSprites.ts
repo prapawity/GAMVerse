@@ -1,4 +1,5 @@
 import { facingOf, characterLook, personSprite, personSpriteParts, pictureOf, poseOf, GROUND_SHADOW, type Facing, type PersonMoment, type PersonSpriteParts } from "@gammyverse/shared";
+import type { ArtScale } from "./map2dPixels";
 import { blit, paintCanvas, withinBudget, type Picture } from "./spriteCanvas";
 
 // People on the 2D map, painted from the same figures and poses as in 3D: one small picture per look, facing and moment.
@@ -35,22 +36,21 @@ function pictureFor(characterId: string, facing: Facing, wanted: PersonMoment): 
   return found;
 }
 
-export type PersonDrawing = {
+export type PersonDrawing = ArtScale & {
   rotationRad: number;
   /** The point between the feet on screen, in CSS pixels, already lifted by the elevation. */
   x: number;
   y: number;
-  pxPerM: number;
   /** People on a seat or in a vehicle throw no shadow on the floor. */
   shadow?: boolean;
 };
 
 /** Draws somebody. Until the first picture is painted that is a plain figure, never an empty place. */
-export function drawPerson(ctx: CanvasRenderingContext2D, characterId: string, moment: PersonMoment, { rotationRad, x, y, pxPerM, shadow = true }: PersonDrawing): void {
-  const picture = pictureFor(characterId, facingOf(rotationRad), moment);
-  if (!picture) { drawPlainFigure(ctx, x, y, pxPerM); return; }
-  if (shadow) blit(ctx, picture.shadow, x, y, pxPerM);
-  blit(ctx, picture.body, x, y, pxPerM);
+export function drawPerson(ctx: CanvasRenderingContext2D, characterId: string, moment: PersonMoment, place: PersonDrawing): void {
+  const { rotationRad, x, y, shadow = true } = place, picture = pictureFor(characterId, facingOf(rotationRad), moment);
+  if (!picture) { drawPlainFigure(ctx, x, y, place.pxPerM); return; }
+  if (shadow) blit(ctx, picture.shadow, x, y, place);
+  blit(ctx, picture.body, x, y, place);
 }
 
 const PLAIN_FIGURE = { colour: "#7a4a25", headRadiusM: 0.34, headUpM: 1.05, bodyRadiusM: 0.24, bodyUpM: 0.36 } as const;

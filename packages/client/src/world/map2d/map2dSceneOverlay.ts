@@ -126,7 +126,7 @@ export function drawMap2dSceneOverlay(
       const anchor = { z: sitter.z - prop.z, y: (sitter.elevation ?? 0) - (prop.elevation ?? 0) };
       const place = worldToScreen(projection, prop, prop.elevation ?? 0);
       items.push({ depth: sitter.z, elevation: (sitter.elevation ?? 0) + 1e-3, order: 3,
-        draw: hidden(() => drawSeatFront(ctx, prop.asset, anchor, { rotationRad: prop.rotation, x: place.x, y: place.y, pxPerM: projection.pxPerM })) });
+        draw: hidden(() => drawSeatFront(ctx, prop.asset, anchor, { rotationRad: prop.rotation, x: place.x, y: place.y, pxPerM: projection.pxPerM, dpr: projection.dpr })) });
     }
     // Shadows and light pools of standing props lie on the ground layer, under every person (G3).
     if (!flat && !(prop.elevation ?? 0)) items.push({ depth: GROUND_SHADOW_DEPTH, elevation: 0, order: 0, draw: hidden(() => drawMap2dPropGround(ctx, projection, prop)) });

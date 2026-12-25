@@ -1,4 +1,5 @@
 import { ART_VOXELS_PER_M } from "@gammyverse/shared";
+import { onScreenPixel, smoothsArt, type ArtScale } from "./map2dPixels";
 
 // Small pictures painted from cubes, shared by furniture (artSprites.ts) and people (personSprites.ts).
 
@@ -74,9 +75,8 @@ export function paintCanvas(width: number, height: number, pixelAt: (index: numb
   return canvas;
 }
 
-export function blit(ctx: CanvasRenderingContext2D, image: Picture, x: number, y: number, pxPerM: number): void {
-  const scale = pxPerM / ART_VOXELS_PER_M;
-  // Enlarged art keeps hard pixels; made smaller, it is averaged so that thin lines do not come and go.
-  ctx.imageSmoothingEnabled = scale < 1;
-  ctx.drawImage(image.canvas, Math.round(x - image.originX * scale), Math.round(y - image.originY * scale), Math.round(image.canvas.width * scale), Math.round(image.canvas.height * scale));
+export function blit(ctx: CanvasRenderingContext2D, image: Picture, x: number, y: number, p: ArtScale): void {
+  const scale = p.pxPerM / ART_VOXELS_PER_M;
+  ctx.imageSmoothingEnabled = smoothsArt(p);
+  ctx.drawImage(image.canvas, onScreenPixel(p, x - image.originX * scale), onScreenPixel(p, y - image.originY * scale), onScreenPixel(p, image.canvas.width * scale), onScreenPixel(p, image.canvas.height * scale));
 }

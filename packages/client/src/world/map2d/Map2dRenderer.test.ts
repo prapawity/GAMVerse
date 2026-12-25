@@ -49,3 +49,18 @@ test("with reduced motion people stand still, also while somebody else walks", (
   assert.equal(pictures(true), 1);
   assert.ok(pictures(false) > 1, "otherwise they breathe");
 });
+
+test("after the wheel the zoom comes to rest on sharp pixels around the place that was zoomed at", () => {
+  const zooms: number[] = [], view = { center: { x: 0, z: 0 }, pxPerM: 96, widthPx: 800, heightPx: 600, dpr: 1 }, pointer = { x: 700, y: 100 };
+  // The owner of the zoom and of the middle of the view, as WorldCanvas is.
+  const { renderer, frame, canvas } = open({ projection: view }, { zoom: (pxPerM) => { zooms.push(pxPerM); view.pxPerM = pxPerM; }, pan: (center) => { view.center = center; } });
+  const show = (nowMs: number) => { view.center = renderer.frame({ ...frame, nowMs })!; }, under = () => ({ x: view.center.x + (pointer.x - 400) / view.pxPerM, z: view.center.z + (pointer.y - 300) / view.pxPerM });
+  show(0);
+  const before = under();
+  canvas.handlers.get("wheel")!({ clientX: pointer.x, clientY: pointer.y, deltaY: 100, ctrlKey: false, preventDefault() {} });
+  for (let nowMs = 16; nowMs < 1000; nowMs += 16) show(nowMs);
+  assert.equal(view.pxPerM, 64);
+  assert.equal(zooms.length, 2, "one from the wheel and one when it rests");
+  assert.ok(Math.hypot(under().x - before.x, under().z - before.z) < 1e-6, "the place under the pointer has not moved");
+  renderer.dispose();
+});

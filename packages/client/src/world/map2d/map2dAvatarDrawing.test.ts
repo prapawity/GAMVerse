@@ -97,7 +97,13 @@ test("people keep their size in the world and their feet on their place at every
     assert.ok(drawn.x < feet.x && drawn.x + drawn.w > feet.x, "the person stands over the point");
     const { width, height, data } = drawn.canvas, lastRow = Array.from({ length: height }, (_, row) => data!.slice(row * width * 4, (row + 1) * width * 4).some(Boolean)).lastIndexOf(true);
     assert.ok(Math.abs(drawn.y + (lastRow + 1) * scale - feet.y) <= 5 * scale + 1, "the feet are on the point");
-    assert.deepEqual(body(player({ x: 2, z: 3 }), { pxPerM, dpr: 2 }), drawn);
+    for (const dpr of [1.25, 1.5, 2]) {
+      const fine = body(player({ x: 2, z: 3 }), { pxPerM, dpr });
+      for (const side of ["x", "y", "w", "h"] as const) {
+        assert.ok(Math.abs(fine[side] - drawn[side]) <= 1, `${side} at ${pxPerM} px/m and ratio ${dpr}`);
+        assert.ok(Math.abs(fine[side] * dpr - Math.round(fine[side] * dpr)) < 1e-6, "every edge lies on a pixel of the screen");
+      }
+    }
   }
 });
 
@@ -135,7 +141,7 @@ test("furniture that waits to be painted takes no time from people", () => {
   performance.now = () => (clock += 1000);
   try {
     beginMap2dSpriteFrame();
-    const { ctx } = drawingContext(), place = { rotationRad: 0, x: 0, y: 0, pxPerM: 32 };
+    const { ctx } = drawingContext(), place = { rotationRad: 0, x: 0, y: 0, pxPerM: 32, dpr: 1 };
     assert.equal(drawArt(ctx, "vx-desk-dual-birch", place), true);
     assert.equal(drawArt(ctx, "vx-desk-dual-cherry", place), false, "no time left for things");
     assert.equal(pictures(player({ characterId: "never-seen-either" })).length, 2);

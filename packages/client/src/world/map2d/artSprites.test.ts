@@ -26,7 +26,7 @@ function recorder() {
   const ctx = { globalAlpha: 1, imageSmoothingEnabled: true, drawImage(canvas: FakeCanvas, x: number, y: number, w: number, h: number) { drawn.push({ canvas, x, y, w, h, alpha: this.globalAlpha, smooth: this.imageSmoothingEnabled }); } };
   return { drawn, ctx: ctx as unknown as CanvasRenderingContext2D };
 }
-const place = { rotationRad: 0, x: 100, y: 200, pxPerM: 64 };
+const place = { rotationRad: 0, x: 100, y: 200, pxPerM: 64, dpr: 1 };
 
 test("quarter turns snap a yaw to the nearest of four facings", () => {
   assert.deepEqual([0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.3].map(quarterTurn), [0, 1, 2, 3, 0]);

@@ -23,9 +23,9 @@ import { Map2dGround } from "./map2dGround";
 import { AvatarPortraits } from "./avatarPortraits";
 import { PetSpriteAtlases } from "./petSpriteAtlases";
 import {
+  centerAfterZoom,
   map2dWheelScale,
   screenToGround,
-  screenToWorld,
   worldToScreen,
   type Map2dPoint,
   type Map2dProjection,
@@ -36,6 +36,7 @@ import { drawMap2dProximityDomes } from "./map2dProximityDome";
 import { drawMap2dSceneOverlay } from "./map2dSceneOverlay";
 import { personOnScreen } from "./map2dVisiblePeople";
 import { MARKER, strokeMarker } from "./map2dMarkers";
+import { Map2dZoomRest } from "./map2dZoomRest";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
 import { petSpriteAnimationRedrawDue } from "./petSpriteGeometry";
 import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, pickMap2dProp, propBoxOnScreen, type Map2dPropMove } from "./map2dPropEditing";
@@ -117,6 +118,9 @@ export class Map2dRenderer {
   private staticLayoutSource: RoomLayout | null | undefined;
   private staticVehicleIds = "";
   private staticLayout: RoomLayout | null = null;
+  private readonly zoomRest = new Map2dZoomRest();
+  /** Where the wheel zoomed last, until the zoom has come to rest or the map is dragged. */
+  private zoomedAt: ScreenPoint | null = null;
   private readonly projection: Map2dProjection = { center: { x: 0, z: 0 }, pxPerM: 0, widthPx: 0, heightPx: 0, dpr: 1 };
   private pointer: {
     id: number;
@@ -152,6 +156,7 @@ export class Map2dRenderer {
   private readonly pointerDown = (event: PointerEvent): void => {
     if ((event.button !== 0 && event.button !== 2) || this.pointer || !this.state?.visible) return;
     if (event.button === 2) event.preventDefault();
+    this.zoomedAt = null;
     this.canvas.focus();
     this.canvas.setPointerCapture(event.pointerId);
     const point = this.point(event);
@@ -267,21 +272,24 @@ export class Map2dRenderer {
       this.listener.zoomOverview(event.deltaY);
       return;
     }
-    const point = this.point(event);
-    const before = screenToWorld(this.projection, point);
-    const scale = map2dWheelScale(this.projection.pxPerM, event.deltaY, event.ctrlKey);
+    const point = this.point(event), scale = map2dWheelScale(this.projection.pxPerM, event.deltaY, event.ctrlKey), center = centerAfterZoom(this.projection, point, scale);
+    this.zoomedAt = point;
     this.listener.zoom(scale);
-    const after = screenToWorld({ ...this.projection, pxPerM: scale }, point);
-    const center = {
-      x: this.projection.center.x + before.x - after.x,
-      z: this.projection.center.z + before.z - after.z,
-    };
     this.listener.pan(center);
     // A trackpad sends several wheel events per frame; apply this one now so the
     // next builds on it instead of on the last rendered frame (which dropped steps).
     this.projection.pxPerM = scale;
     this.projection.center = center;
   };
+  /** Moves the zoom to where the art is sharp, around the place that the wheel zoomed at. */
+  private restZoom(state: Map2dFrame, shownPxPerM: number): void {
+    const p = this.projection, { pxPerM, settled } = this.zoomRest.show(p, state.nowMs, Boolean(state.reduceMotion));
+    if (pxPerM !== p.pxPerM && this.zoomedAt && !state.following) Object.assign(p.center, centerAfterZoom({ ...p, pxPerM: shownPxPerM }, this.zoomedAt, pxPerM));
+    p.pxPerM = pxPerM;
+    if (!settled) return;
+    this.zoomedAt = null;
+    this.listener.zoom(pxPerM);
+  }
   private propAt(point: ScreenPoint): string | null {
     return pickMap2dProp(this.state?.layout?.props ?? [], this.projection, point)?.id ?? null;
   }
@@ -354,9 +362,10 @@ export class Map2dRenderer {
     this.previousEditing = Boolean(state.editing);
     if (this.heightSource !== state.layout) { this.heightSource = state.layout; this.projection.heightAt = state.layout ? groundHeight(state.layout) : undefined; }
     const playersChanged = this.playerFrames.update(state.players, state.localId, state.deltaS, !state.reduceMotion, this.projection.heightAt);
-    writeMap2dFollowProjection(this.projection, state.projection, Boolean(state.following),
+    const p = this.projection, shownPxPerM = p.pxPerM;
+    writeMap2dFollowProjection(p, state.projection, Boolean(state.following),
       state.localId ? this.playerFrames.players.get(state.localId) : undefined);
-    const p = this.projection;
+    if (state.view === "2d") this.restZoom(state, shownPxPerM);
     this.resizeCanvas();
     const sceneChanged = this.changes.update(
       state,

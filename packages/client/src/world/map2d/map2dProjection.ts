@@ -22,9 +22,6 @@ export type Map2dProjection = {
 /** How far a metre of height moves up the screen, compared with a metre of ground. The sprites are painted with it. */
 export const MAP2D_VERTICAL_LIFT_RATIO = ART_LIFT;
 
-/** The nearest whole pixel of the screen, which is smaller than a CSS pixel on most screens. */
-export const onScreenPixel = ({ dpr }: Pick<Map2dProjection, "dpr">, valuePx: number): number => Math.round(valuePx * dpr) / dpr;
-
 const CAMPUS_OVERVIEW_MIN_FIT_SCALE = 0.6;
 export function worldToScreen(
   projection: Map2dProjection,
@@ -53,6 +50,12 @@ export function screenToWorld(
       projection.center.z +
       (point.y - projection.heightPx / 2) / projection.pxPerM,
   };
+}
+
+/** The middle of the view after a zoom that leaves `point` of the screen on the same place of the map. */
+export function centerAfterZoom(projection: Map2dProjection, point: ScreenPoint, pxPerM: number): Map2dPoint {
+  const before = screenToWorld(projection, point), after = screenToWorld({ ...projection, pxPerM }, point);
+  return { x: projection.center.x + before.x - after.x, z: projection.center.z + before.z - after.z };
 }
 
 /** The same view for something that stands on one level as a whole, such as a wall: the ground at `place` counts for all of it. */

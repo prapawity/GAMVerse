@@ -6,7 +6,7 @@ import type { HttpRequest, HttpResponse, requestSession } from "./middleware.js"
 import { registerOfficeMapEndpoint } from "./officeMapEndpoint.js";
 
 const OFFICE_ID = "office-1";
-type Options = { username?: string | null; mapEditing?: boolean; initialized?: boolean; save?: () => Promise<{ config: unknown; configVersion: number }> };
+type Options = { username?: string | null; mapEditing?: boolean; initialized?: boolean; save?: () => Promise<{ config: unknown; configVersion: number; desksVersion: number }> };
 
 function endpoint(options: Options = {}) {
   const saved: unknown[][] = [], told: string[] = [];
@@ -14,7 +14,7 @@ function endpoint(options: Options = {}) {
   registerOfficeMapEndpoint({ put: (_path, added) => { handler = added; } }, async (officeId) => { told.push(officeId); }, {
     session: async () => (options.username === null ? null : { username: options.username ?? "alice", role: "user" } as NonNullable<Awaited<ReturnType<typeof requestSession>>>),
     readFeatures: async () => ({ mapEditing: options.mapEditing ?? true }), isInitialized: async () => options.initialized ?? true,
-    save: async (...args) => { saved.push(args); return options.save ? options.save() : { config: {}, configVersion: 3 }; },
+    save: async (...args) => { saved.push(args); return options.save ? options.save() : { config: {}, configVersion: 3, desksVersion: 5 }; },
   });
   const send = async (body: Record<string, unknown> = { configVersion: 2, layout: {}, username: "victim" }) => {
     const answer = { status: 200, body: undefined as unknown, headers: {} as Record<string, string> };
@@ -27,7 +27,7 @@ function endpoint(options: Options = {}) {
 
 test("a map is saved under the name of the session, and the office hears of it", async () => {
   const { send, saved, told } = endpoint();
-  assert.deepEqual((await send()).body, { config: {}, configVersion: 3 });
+  assert.deepEqual((await send()).body, { config: {}, configVersion: 3, desksVersion: 5 });
   assert.deepEqual([saved[0]!.slice(0, 3), told], [["alice", false, OFFICE_ID], [OFFICE_ID]]);
   assert.equal(saved[0]![5], keepStoredGround, "a page from before the painted ground deletes nothing");
 });
@@ -55,6 +55,7 @@ test("a save without a session, without the right to edit or while editing is of
     const { send, told } = endpoint({ save: async () => { throw new Error(message); } });
     assert.deepEqual([(await send()).status, told], [status, []], message);
   }
-  const conflict = await endpoint({ save: async () => { throw new OfficeMapVersionConflict({ config: { version: 1 }, configVersion: 7 }); } }).send();
-  assert.deepEqual([conflict.status, (conflict.body as { configVersion: number }).configVersion], [409, 7]);
+  const conflict = await endpoint({ save: async () => { throw new OfficeMapVersionConflict({ config: { version: 1 }, configVersion: 7, changedBy: "Bob" }); } }).send();
+  const { configVersion, changedBy } = conflict.body as { configVersion: number; changedBy: string };
+  assert.deepEqual([conflict.status, configVersion, changedBy], [409, 7, "Bob"]);
 });

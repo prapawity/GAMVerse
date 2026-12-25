@@ -10,6 +10,7 @@ import { startMediaAudienceChecks } from "./mediaAudienceChecks.js";
 import { spotlightTokenEndpoint } from "./spotlightEndpoint.js";
 import { defineServer, matchMaker } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
+import { isOfficeId } from "@gammyverse/shared";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { getRecentServerErrorCount, logServerError, logServerEvent } from "../infra/logger.js";
 import { hasValidInternalServiceToken } from "../infra/internalServiceAuth.js";
@@ -39,6 +40,12 @@ const server = defineServer({
       if (typeof officeId !== "string") { response.status(400).json({ error: "Office id is required." }); return; }
       logServerEvent("realtime", "office.close.requested", { officeId });
       closeOfficeRooms(officeId); response.sendStatus(204);
+    });
+    app.post("/internal/offices/people", (request: AuthRequest, response: AuthResponse) => {
+      if (!authorizedServiceCall(request)) { response.sendStatus(401); return; }
+      const officeId = request.body?.officeId;
+      if (!isOfficeId(officeId)) { response.status(400).json({ error: "Office id is required." }); return; }
+      response.json({ names: OfficeRoom.peopleInside(officeId) });
     });
     app.post("/internal/members/kick-account", (request: AuthRequest, response: AuthResponse) => {
       if (!authorizedServiceCall(request)) { response.sendStatus(401); return; }
@@ -89,6 +96,7 @@ const server = defineServer({
     });
     // "kick" is the older name. Both read the membership again: a changed role stays connected, a removed person does not.
     app.post(["/internal/members/recheck", "/internal/members/kick"], memberRecheckEndpoint(serviceToken, OfficeRoom.recheckMember));
+    app.post("/internal/members/bookings", memberRecheckEndpoint(serviceToken, OfficeRoom.tellAboutBookings));
       app.post("/media/spotlight-token", spotlightTokenEndpoint);
       app.post("/media/meeting-token", conversationTokenEndpoint("meeting"));
       app.post("/media/private-token", conversationTokenEndpoint("private"));

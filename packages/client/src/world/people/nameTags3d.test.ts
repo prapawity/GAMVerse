@@ -89,3 +89,12 @@ test("a press on a name finds its person, but never a name that is hidden", () =
   tags.hide();
   assert.equal(tags.at(400, 300 - TAG_HEIGHT_PX / 2), null);
 }));
+
+test("names are written larger at eye level", () => withPage((tags, _signs, host) => {
+  const written: string[] = [];
+  host.children[0]!.style.setProperty = (name: string, value: string) => { if (name === "--tag-font") written.push(value); };
+  tags.enlarge(true);
+  tags.enlarge(true);
+  tags.enlarge(false);
+  assert.deepEqual(written, ["20px", "16px"], "and only when the view changes");
+}));

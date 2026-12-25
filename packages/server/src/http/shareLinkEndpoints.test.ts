@@ -15,10 +15,10 @@ test("every share endpoint rejects an unauthenticated request before accessing s
     await handler({} as HttpRequest, response);
     assert.equal(status, HTTP_UNAUTHORIZED_STATUS);
   }
-  const SHARE_ENDPOINTS_COUNT = 4;
+  const SHARE_ENDPOINTS_COUNT = 3;
   assert.equal(handlers.length, SHARE_ENDPOINTS_COUNT);
 });
 test("share acceptance rejects malformed tokens before storage", async () => {
   const store = new OfficeShareLinks(null);
-  await assert.rejects(store.accept("alice", { token: "not-a-token" }), /invalid or expired/);
+  await assert.rejects(store.accept("alice", { token: "not-a-token" }), /no longer works/);
 });

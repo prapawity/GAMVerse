@@ -46,3 +46,11 @@ test("a distant orbit camera keeps the far:near ratio small enough to avoid z-fi
   assert.ok(frame.far / frame.near <= 10_000, `ratio ${frame.far / frame.near}`);
 });
 
+
+test("eyes see things that are close, from the height of the person", () => {
+  const eyes: CameraState = { ...createCameraState(true), mode: "fpp", distanceM: 400 };
+  const frame = (eyeHeightM?: number) => computeCameraFrame({ state: eyes, localPosition: new Vector3(3, 2, 4), panTarget: new Vector3(), width: 200, depth: 250, aspect: 1, yaw: 0, pitch: 0, eyeHeightM, campusFitDistanceM: FIT_DISTANCE_M });
+  assert.ok(frame().near <= 0.1, "whatever the distance of the other view was");
+  assert.ok(Math.abs(frame(1).pose.position.y - 3) < 1e-9);
+  assert.ok(frame().pose.position.y > 3.2);
+});

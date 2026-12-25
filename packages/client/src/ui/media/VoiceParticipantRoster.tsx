@@ -60,6 +60,7 @@ export function VoiceParticipantRoster({
   canViewMedia,
   cameraTiles = [],
   videoOnStage = false,
+  eyeLevel = false,
   onViewMedia,
   onSetAudioLevel,
   onModeratePerson,
@@ -74,15 +75,17 @@ export function VoiceParticipantRoster({
   cameraTiles?: readonly RemoteMediaTile[];
   /** Pictures fill the office view, so the list starts folded and does not cover faces. */
   videoOnStage?: boolean;
+  /** One looks through one's own eyes: the list starts folded until a camera is on, because people stand behind it. */
+  eyeLevel?: boolean;
   onViewMedia: (username: string, source: RemoteMediaSource) => void;
   onSetAudioLevel: (username: string, level: number) => void;
   onModeratePerson: (username: string, source: "microphone" | "camera" | "screen_share") => void;
   onMuteAll: (source: "microphone" | "camera" | "screen_share") => void;
 }) {
   const listId = useId();
-  const [folded, setFolded] = useState<{ stage?: boolean; office?: boolean }>({});
-  const place = videoOnStage ? "stage" : "office";
-  const minimized = folded[place] ?? videoOnStage;
+  const [folded, setFolded] = useState<{ stage?: boolean; office?: boolean; eyes?: boolean }>({});
+  const place = videoOnStage ? "stage" : eyeLevel ? "eyes" : "office";
+  const minimized = folded[place] ?? (videoOnStage || eyeLevel && !cameraTiles.length);
   const [settingsPersonId, setSettingsPersonId] = useState<string | null>(null);
   const [settingsPosition, setSettingsPosition] = useState<{ top: number; left: number } | null>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -127,7 +130,7 @@ export function VoiceParticipantRoster({
       </button>
     </div>
     {minimized && <div className="voice-participant-roster-names" role="list" aria-label="Voice participants" tabIndex={0}>
-      {visiblePeople.map((person) => <span key={person.sessionId} role="listitem">{playerName(person)}</span>)}
+      {visiblePeople.map((person) => <span key={person.sessionId} role="listitem" className={speakingUsernames.has(person.username.toLocaleLowerCase()) ? "is-speaking" : undefined}>{playerName(person)}{speakingUsernames.has(person.username.toLocaleLowerCase()) && <MediaGlyph source="microphone" />}</span>)}
     </div>}
     <div className="voice-participant-list-wrap" id={listId} hidden={minimized}>
     {!minimized && <ul>

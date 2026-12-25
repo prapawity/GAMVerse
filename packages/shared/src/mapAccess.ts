@@ -77,6 +77,6 @@ export function canWalkAway({ x, z }: Position, world: WorldConfig, closed = new
 export function spawnProblem(layout: RoomLayout, world = worldOf(layout)): string | null {
   const { spawnPoint } = layout;
   const arrival = (spawnPoint ? [spawnPoint] : CAMPUS_WORLD.spawnPoints).find((place) => isPositionWalkable(place, world));
-  if (!arrival) return spawnPoint ? "The spawn point must be placed on walkable ground." : "Nobody can stand in the middle of the map, where people arrive. Set a spawn point on walkable ground.";
+  if (!arrival) return spawnPoint ? "The place where people come in is blocked. Choose a free spot for it." : "Nobody can stand in the middle of the map, where people arrive. Set a spawn point on walkable ground.";
   return canWalkAway(arrival, world) ? null : "People cannot walk away from where they arrive. Set the spawn point on open ground, or add steps, a bridge or a door.";
 }

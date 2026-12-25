@@ -9,7 +9,7 @@ function harness(options: { open?: () => Promise<boolean>; session?: { username:
   let time = 0, checks = 0, accounts = 0;
   const guard = createSignInGuard(() => time);
   const handlers = new Map<string, (request: HttpRequest, response: HttpResponse) => Promise<void>>();
-  const answer = async (_username: unknown, password: unknown) => { checks += 1; await new Promise((resolve) => setImmediate(resolve)); return password === RIGHT ? { sessionToken: "token", user: { username: "u" } } : { error: "Username or password is incorrect." }; };
+  const answer = async (_username: unknown, password: unknown) => { checks += 1; await new Promise((resolve) => setImmediate(resolve)); return password === RIGHT ? { sessionToken: "token", user: { username: "u" } } : { error: "The sign-in name or the password is not right." }; };
   registerPasswordAuthEndpoints({ post: (path, handler) => { handlers.set(path, handler); } }, {
     setSessionCookie: () => {}, guard, session: (async () => options.session ?? null) as never,
     login: answer as never, changePassword: answer as never, registrationOpen: options.open ?? (async () => true),

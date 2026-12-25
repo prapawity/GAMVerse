@@ -107,9 +107,9 @@ test("a disabled creation switch shows the server message and does not create a 
 
 test("creation preflight blocks an off switch and fails closed if availability is missing", async () => {
   const off = recorder({ "/offices/platform-features": { status: 200, body: { officeCreation: false } } });
-  assert.match((await checkOfficeCreationAvailability(ENDPOINT, off.fetcher))!, /disabled/);
+  assert.match((await checkOfficeCreationAvailability(ENDPOINT, off.fetcher))!, /turned off/);
   const on = recorder({ "/offices/platform-features": { status: 200, body: { officeCreation: true } } });
   assert.equal(await checkOfficeCreationAvailability(ENDPOINT, on.fetcher), null);
   const missing = recorder({ "/offices/platform-features": { status: 200, body: {} } });
-  assert.match((await checkOfficeCreationAvailability(ENDPOINT, missing.fetcher))!, /verify/);
+  assert.match((await checkOfficeCreationAvailability(ENDPOINT, missing.fetcher))!, /did not answer\. Nothing was created/);
 });

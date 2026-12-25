@@ -2,6 +2,7 @@ import type { LocalParticipant, LocalVideoTrack } from "livekit-client";
 import { applyCameraBackgroundMode, type CameraBackgroundMode } from "./cameraBackground";
 import { enableDevice } from "./deviceFallback";
 import { CAMERA_DEGRADATION_PREFERENCE, SCREEN_DEGRADATION_PREFERENCE } from "./mediaPublishDefaults";
+import { ownText } from "../entry/plainRequest";
 
 const CAMERA_CAPTURE_720P30 = { resolution: { width: 1280, height: 720, frameRate: 30 }, frameRate: { ideal: 30, max: 30 } };
 const SCREEN_CAPTURE_1080P30 = {
@@ -30,7 +31,7 @@ export async function setCamera(room: CameraRoom, enabled: boolean, background: 
   if (background === "off") return notice;
   const track = [...room.localParticipant.videoTrackPublications.values()].find(publication => String(publication.source) === "camera")?.track;
   try { if (track) await applyBackground(track as LocalVideoTrack, background); }
-  catch (cause) { return cause instanceof Error ? cause.message : BACKGROUND_FAILED_LABEL; }
+  catch (cause) { return ownText(cause, BACKGROUND_FAILED_LABEL); }
   return notice;
 }
 

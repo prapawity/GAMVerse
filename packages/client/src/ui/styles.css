@@ -208,6 +208,8 @@ button:focus-visible { outline: 3px solid var(--color-focus, #5b52d6); outline-o
 .person-tags { position: absolute; z-index: 3; inset: 0; overflow: hidden; pointer-events: none; }
 .person-tag { position: absolute; top: 0; left: 0; display: flex; max-width: 260px; overflow: hidden; border: 2px solid var(--tag-frame); border-radius: 6px; background: var(--tag-paper); color: var(--tag-ink); font: 600 var(--tag-font)/1.5 "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif; white-space: nowrap; will-change: transform; }
 .person-tag.is-own { background: var(--tag-own-paper); }
+.person-tag.is-chosen { border-color: #23110a; outline: 4px solid #ffcf4d; box-shadow: 0 0 0 6px #23110a; overflow: visible; }
+.person-tag-line { position: absolute; top: 0; left: 0; width: 3px; margin-left: -1.5px; background: var(--tag-frame); }
 .person-tag-badge { flex: none; display: grid; place-items: center; min-width: 24px; padding: 0 3px; color: #fff; font-size: 13px; font-weight: 700; }
 .person-tag-badge[hidden], .person-tag-name[hidden] { display: none; }
 .person-tag-name { overflow: hidden; padding: 0 9px; text-overflow: ellipsis; }

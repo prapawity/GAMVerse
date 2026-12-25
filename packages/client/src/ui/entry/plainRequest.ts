@@ -1,4 +1,5 @@
 import { serverText } from "../words/serverText";
+import { wordsNow } from "../words/wordsNow";
 import { requestSignal } from "./requestSignal";
 
 /** Longer than any normal answer. A person never waits longer than this without a way out. */
@@ -8,11 +9,7 @@ const HTTP_UNAUTHORIZED = 401;
 /** What a proxy answers for a server that is away. */
 const SERVER_AWAY_STATUS: readonly number[] = [502, 503, 504];
 
-export const PLAIN_WORDS = {
-  offline: "You have no internet connection. Check it, then try again.",
-  away: "GAMVerse is not answering right now. Wait a moment, then try again.",
-  signedOut: "Your sign-in has ended. Sign in again to go on.",
-};
+export const PLAIN_WORDS = wordsNow({ offline: "plain.offline", away: "plain.away", signedOut: "plain.signedOut" });
 
 export type PlainFailure = { kind: "offline" | "away" | "signedOut" | "refused"; status?: number; reason?: string; suggestion?: string; /** Everything the server said, for callers that know more about it. */ answer?: unknown };
 /** A failure whose message is written for people. */

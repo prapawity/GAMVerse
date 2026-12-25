@@ -1,15 +1,12 @@
 import { CreateOfficeButton } from "./workspace/CreateOfficeButton";
 import { useOfficeCreationAvailability } from "./workspace/useOfficeCreationAvailability";
 import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft";
-import { CharacterPicker } from "./characters/CharacterPicker";
 import { FigureDialog, type PersonalAvatarModel } from "./characters/FigureDialog";
 import { setCamera, setScreenShare } from "./media/localMediaControls";
 import { openOfficeVoice, voiceThroughConnection, type OfficeVoiceParts } from "./media/officeVoice";
 import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 import { rotatedPropElevation } from "./propRotation";
 import { seatFacingRotation, seatUnreachable, duplicatePosition, propPlacementIssue } from "@gammyverse/shared";
-import { BrandMark } from "./BrandMark";
-import { BrandWordmark } from "./BrandWordmark";
 import type { LocalPreviewTile } from "./media/localPreviewTile";
 import { useRemoteMediaViewer } from "./media/useRemoteMediaViewer";
 import { playerName } from "../identity/playerName";
@@ -25,6 +22,15 @@ import { deviceTrouble } from "./office/englishNews";
 import { playTrialSound } from "./office/trialSound";
 import type { Said } from "./frame/said";
 import { sayNow } from "./words/sayNow";
+import { serverText } from "./words/serverText";
+import { useWords } from "./words/useWords";
+import { Button } from "./kit";
+import { FirstFigure } from "./characters/FirstFigure";
+import { figureDetails, type FigureId } from "./characters/figureDetails";
+import { SettingsWindow, type SettingsPart } from "./settings/SettingsWindow";
+import type { DeviceCheckProps } from "./settings/DeviceCheck";
+import { AccountDialog } from "./lobby/AccountDialog";
+import { OfficeLobby } from "./lobby/OfficeLobby";
 import { NO_MAP_CONTROLS, type MapControls, type MapLook } from "../world/controls/mapControls";
 import type { FreeBox } from "../world/controls/freeMiddle";
 import { readVoiceRosterActivity } from "./media/voiceRosterActivity";
@@ -32,19 +38,12 @@ import { useOfficeSocial } from "./social/useOfficeSocial";
 import { turnOffOthers, type MediaSource } from "./media/turnOffOthers";
 import { useOnAir } from "./social/useOnAir";
 import { OfficeSocialOverlay, OfficeSpeech } from "./social/OfficeSocialOverlay";
-import { OfficeGeneralSettings } from "./workspace/OfficeGeneralSettings";
-import { OfficeSettingsDialog } from "./workspace/OfficeSettingsDialog";
-import { OfficeThemeSettings } from "./workspace/OfficeThemeSettings";
-import { useWorkspaceTheme } from "./workspace/useWorkspaceTheme";
 import { CalmDialog } from "./workspace/CalmDialog";
 import { ProfileDialog } from "./workspace/ProfileDialog";
-import { useDrawerFocus } from "./workspace/useDrawerFocus";
 import { isWorkspaceInputBlocked } from "./workspace/workspaceInput";
 import { isTyping, zoneMapKeyAction } from "./workspace/zoneMapKeys";
 import { clearLastOfficePositions, readLastOfficePosition, saveLastOfficePosition } from "./lastOfficePosition";
 import { useAutoDismiss } from "./workspace/useAutoDismiss";
-import { useWorkspacePanelOutsideDismiss } from "./workspace/useWorkspacePanelOutsideDismiss";
-import { ACCOUNT_DRAWER_KEEP_OPEN_SELECTOR } from "./workspace/workspacePanelOutsideClick";
 import { useJourneys } from "./journeys/useJourneys";
 import { useAvailabilityStatus } from "./workspace/useAvailabilityStatus";
 import { useOfficeDesks } from "./workspace/useOfficeDesks";
@@ -77,18 +76,16 @@ import { Client, type Room } from "@colyseus/sdk";
 import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, ROOM_PROP_CATALOG, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutProp, spawnProblem, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, missedMapChange, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { createVoiceRoom } from "./media/voiceRoomSdk";
 import { useRemoteAudio } from "./media/useRemoteAudio";
 import { useVoiceAudience } from "./media/useVoiceAudience";
 import { useVoiceHold } from "./media/voiceHold";
 import { distanceToPlayer } from "./media/playerDistance";
-import { CameraSettings } from "./media/CameraSettings";
 import { applyCameraBackgroundMode, readCameraBackgroundMode, saveCameraBackgroundMode, type CameraBackgroundMode } from "./media/cameraBackground";
 import { persistMediaDevicePreferences, readMediaDevicePreferences } from "./media/mediaDevicePreferences";
 import type { VoiceRoomSession } from "./media/voiceRoomSession";
 import { fetchVoiceToken } from "./media/voiceToken";
-import { SoundSettings } from "./media/SoundSettings";
 import { applyAudioInputPreference, readAudioDevicePreferences, saveAudioInputDevice, saveAudioOutputDevice, type AudioDevicePreferences } from "./media/audioDevicePreferences";
 import { readVoiceParticipantAudioLevels, saveVoiceParticipantAudioLevels } from "./media/voiceParticipantPreferences";
 import type { VoiceTarget } from "./media/voiceTarget";
@@ -98,9 +95,6 @@ import { WalkPad } from "./office/WalkPad";
 import { TalksDialog } from "./conversations/TalksDialog";
 import { applyConversationMediaIntent, ConversationAdmissionIntent } from "./media/conversationMediaIntent";
 import type { LocalAudioTrack, LocalVideoTrack, Room as LiveKitRoomInstance } from "livekit-client";
-import { CharacterPreview3D } from "../world/CharacterPreview3D";
-import { characterLabel } from "../assets/characterAssets";
-import { heroFor } from "../assets/heroAvatars";
 import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
 import { AuthCard, type AuthSubmission } from "./auth/AuthCard";
@@ -119,9 +113,11 @@ import type { WalkPace } from "../world/firstPerson/walkPace";
 import { FullScreenLoading } from "./FullScreenLoading";
 import { ACCOUNT_WORDS, readAccount, submitAccount } from "./entry/account";
 import { noticeAtSignIn, rememberSignedIn } from "./entry/signedInBefore";
-import { loadArrival, notInvitedNotice, OFFICES_NOT_LOADED_LABEL, readOfficeList, wayBack } from "./entry/arrival";
+import { loadArrival, notInvitedNotice, readOfficeList, wayBack } from "./entry/arrival";
 import { noticeAfterLoss, noticeForAddress, type EntryNotice } from "./entry/entryNotice";
 import { CoveredPage } from "./entry/CoveredPage";
+import { EntryPage, EntryTop } from "./entry/EntryPage";
+import { WayIn } from "./entry/WayIn";
 import { EntryNoticeBox } from "./entry/EntryNoticeBox";
 import { EntryWait } from "./entry/EntryWait";
 import { ForgotPasswordPage } from "./entry/ForgotPasswordPage";
@@ -130,13 +126,10 @@ import { OfficeEntryWait } from "./entry/OfficeEntryWait";
 import { PasswordDialog } from "./entry/PasswordDialog";
 import { PasswordResetPage } from "./entry/PasswordResetPage";
 import { usePatientLoad } from "./entry/usePatientLoad";
-import { ownText, plainText, requestJson } from "./entry/plainRequest";
-import { InstallAppButton } from "./pwa/InstallAppButton";
+import { plainText, requestJson } from "./entry/plainRequest";
 import { usePwaInstall } from "./pwa/usePwaInstall";
-import { PageTutorial } from "./PageTutorial";
 import { LobbyDirectory } from "./lobby/LobbyDirectory";
 import { MaintainerSystemPanel } from "./MaintainerSystemPanel";
-import { LookAfterLink } from "./LookAfterLink";
 import { MaintainerWorkspaceNav, type MaintainerWorkspaceSection } from "./MaintainerWorkspaceNav";
 import { createMeetingRoomUrl, getMeetingRouteOfficeId, getMeetingRouteZoneId, shouldPreserveMeetingRoute } from "./meetings/meetingRoute";
 import { MeetingNotesDialog } from "./meetings/MeetingNotesDialog";
@@ -145,7 +138,6 @@ import { clearOfficeForReload, officeReloadStorage, rememberOfficeForReload, sho
 import { useMeetingRecording } from "./meetings/useMeetingRecording";
 import type { VoiceCircle } from "./meetings/recordedSound";
 import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, countMeetingRoomSeats } from "@gammyverse/shared";
-import "./meetings/MeetingPrejoin.css";
 import { playSocialNotificationSound, unlockSocialNotificationAudio } from "../audio/notificationSounds";
 import { unlockMovementAudio } from "../audio/movementSounds";
 import { setNoiseReduction, type NoiseReductionResult } from "../audio/noiseReduction";
@@ -157,9 +149,7 @@ import "./connection/connection.css";
 import "./entry/entry.css";
 import { appUpdate } from "./pwa/appUpdate";
 
-type CharacterSelectionId = KenneyCharacterId | `custom-${string}`;
-type SettingsSection = "general" | "sound" | "camera" | "permissions" | "security" | "theme";
-type BrowserPermissionValue = "granted" | "denied" | "prompt" | "unknown";
+type CharacterSelectionId = FigureId;
 type PlayerSnapshot = { x: number; z: number; rotation: number; username: string; displayName: string; isMaintainer: boolean; characterId: CharacterSelectionId; petId: KenneyPetId | ""; weaponId: KenneyBlasterId | ""; vehicleId: KenneyVehicleId | ""; vehicleMode: "" | "manual" | "auto"; vehiclePropId: string; vehiclePropX: number; vehiclePropZ: number; vehiclePropRotation: number; sittingPropId: string; dancing: boolean; status: UserStatus; customStatusText: string; customStatusEmoji: string; customStatusExpiresAtMs: number; presence: "online" | "away"; nearby: boolean; hasDetailedPosition: boolean; handRaised: boolean; microphoneEnabled: boolean; cameraEnabled: boolean; screenShareEnabled: boolean };
 
 type FollowAlert = { followerSessionId: string; followerName: string };
@@ -174,43 +164,13 @@ const FIRST_LOOK: MapLook = { view: "2d", behindMe: true, has3d: true };
 /** Voice messages say what happened to the person's own microphone or camera, so they stay longer than other alerts. */
 const VOICE_NOTICE_DISMISS_MS = 8_000;
 const RESET_LINK_NOT_MADE_LABEL = "Could not make the link. Try again.";
-const CHARACTER_NOT_SAVED_LABEL = "Could not save your character. Try again.";
-const NOISE_REDUCTION_FAILED_LABEL = "The stronger noise filter does not work here. The one of your browser stays on.";
 const NO_PROPS: RoomLayoutProp[] = [];
-
-function usePanelPresence(isOpen: boolean, exitDuration = 260) {
-  const [isMounted, setIsMounted] = useState(isOpen);
-
-  useEffect(() => {
-    if (isOpen) {
-      setIsMounted(true);
-      return;
-    }
-    if (!isMounted) return;
-
-    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : exitDuration;
-    const timeout = window.setTimeout(() => setIsMounted(false), duration);
-    return () => window.clearTimeout(timeout);
-  }, [isOpen, isMounted, exitDuration]);
-
-  return isMounted;
-}
-
-function characterDetails(characterId: CharacterSelectionId, models: PersonalAvatarModel[]) {
-  if (characterId.startsWith("custom-")) {
-    const customModel = models.find((model) => model.id === characterId);
-    return { label: customModel?.label ?? "Uploaded model", source: "Your uploaded model", preview: null };
-  }
-  const index = (KENNEY_CHARACTER_IDS as readonly string[]).indexOf(characterId);
-  const hero = heroFor(characterId);
-  return { label: characterLabel(characterId, Math.max(0, index)), source: hero ? `Signature move · ${hero.move} (dance to use it)` : "GAMVerse voxel character", preview: boxModelThumbnailUrl(characterId) };
-}
 
 const endpoint = getRealtimeEndpoint();
 const getOfficeRouteId = (path = window.location.pathname) => path.match(/^\/office\/([0-9a-f-]{36})\/?$/i)?.[1] ?? null;
 
 export function OfficeApp() {
-  const workspaceTheme = useWorkspaceTheme();
+  const say = useWords();
   const pwaInstall = usePwaInstall();
   // Why the person is not where the address or the click should have led. Read before the address is replaced.
   const [entryNotice, setEntryNotice] = useState<EntryNotice | null>(() => noticeForAddress(window.location.pathname));
@@ -406,7 +366,7 @@ export function OfficeApp() {
   const [participantAudioLevels, setParticipantAudioLevels] = useState<Map<string, number>>(readVoiceParticipantAudioLevels);
   const [conversationsOpen, setConversationsOpen] = useState(false);
   const [resetUrls, setResetUrls] = useState<Record<string, string>>({});
-  const [characterPanelOpen, setCharacterPanelOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false), [guideOpen, setGuideOpen] = useState(false);
   const [characterDialogOpen, setCharacterDialogOpen] = useState(false);
   const [profileDialogOpen, setProfileDialogOpen] = useState(false);
   const [activePetId, setActivePetId] = useState<KenneyPetId | "">("");
@@ -414,12 +374,11 @@ export function OfficeApp() {
   const [characterDialogInitialPetId, setCharacterDialogInitialPetId] = useState<KenneyPetId | "">("");
   const [following, setFollowing] = useState<{ sessionId: string; name: string } | null>(null);
   const [followAlerts, setFollowAlerts] = useState<FollowAlert[]>([]);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
+  const [settingsPart, setSettingsPart] = useState<SettingsPart | null>(null);
   const [settingsReturn, setSettingsReturn] = useState<SettingsReturn | null>(null);
   const [googleHasPassword, setGoogleHasPassword] = useState<boolean | null>(null);
   const handleGoogleStatus = useCallback((status: { hasPassword: boolean } | null) => setGoogleHasPassword(status ? status.hasPassword : null), []);
-  useEffect(() => { if (!settingsOpen) setSettingsReturn(null); }, [settingsOpen]);
+  useEffect(() => { if (!settingsPart) setSettingsReturn(null); }, [settingsPart]);
   useEffect(() => {
     // Back from the Google link flow: open Security settings once, then clean the URL.
     if (!authUser) return;
@@ -428,8 +387,7 @@ export function OfficeApp() {
     window.history.replaceState(window.history.state, "", landed.cleanUrl);
     setRoutePath(window.location.pathname);
     setSettingsReturn(landed);
-    setSettingsSection("security");
-    setSettingsOpen(true);
+    setSettingsPart("account");
   }, [authUser]);
   const [idleAnimationsEnabled, setIdleAnimationsEnabled] = useState(() => {
     try { return window.localStorage.getItem("gammyverse.idleAnimationsEnabled") !== "false"; }
@@ -454,8 +412,7 @@ export function OfficeApp() {
     catch { return true; }
   });
   const noiseReductionEnabledRef = useRef(noiseReductionEnabled);
-  const [noiseReductionStatus, setNoiseReductionStatus] = useState<"unknown" | "checking" | "enabled" | "fallback" | "disabled">("unknown");
-  const [noiseReductionDetails, setNoiseReductionDetails] = useState("");
+  const [noiseReductionStatus, setNoiseReductionStatus] = useState<"unknown" | "checking" | "enabled" | "fallback" | "disabled">("unknown"), noiseFallback = noiseReductionStatus === "fallback";
   const [audioDevicePreferences, setAudioDevicePreferences] = useState<AudioDevicePreferences>(() => readAudioDevicePreferences());
   const audioDevicePreferencesRef = useRef(audioDevicePreferences);
   audioDevicePreferencesRef.current = audioDevicePreferences;
@@ -470,10 +427,6 @@ export function OfficeApp() {
     catch { /* Keep the preference for this session when storage is unavailable. */ }
     void applyNoiseReductionToActiveTracks(enabled);
   };
-  const [browserPermissions, setBrowserPermissions] = useState<{ microphone: BrowserPermissionValue; camera: BrowserPermissionValue }>({ microphone: "unknown", camera: "unknown" });
-  const [permissionBusy, setPermissionBusy] = useState<"microphone" | "camera" | "screen" | null>(null);
-  const [screenPermissionResult, setScreenPermissionResult] = useState<string | null>(null);
-  const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
   const [characterDraft, setCharacterDraft] = useState<CharacterSelectionId | null>(null);
   const [characterBusy, setCharacterBusy] = useState(false);
   const [characterError, setCharacterError] = useState<string | null>(null);
@@ -525,15 +478,11 @@ export function OfficeApp() {
   voiceTargetRef.current = conversationTarget;
   const social = useOfficeSocial({ officeId: activeOffice?.id ?? null, room: status === "connected" ? roomRef.current as unknown as ChatTransport : null, playersRef, localSessionId: localSessionIdRef.current, layout: officeMapLayout, heldKeys: heldKeysRef.current, paused: mapEditMode || modifyPropsOpen });
   appPausedRef.current = Boolean(social.interaction) || conversationsOpen || deskManagerOpen;
-  const characterPanelMounted = usePanelPresence(characterPanelOpen);
   const clearVoiceMediaNotice = useCallback(() => setVoiceMediaNotice(null), []);
   const clearVoiceError = useCallback(() => setVoiceError(null), []);
   // What the loss of the line did is said until the line is back, and then as long as everything else.
   useAutoDismiss(status === "connected" && voiceMediaNotice && !deviceTrouble(voiceMediaNotice) ? voiceMediaNotice : null, clearVoiceMediaNotice, VOICE_NOTICE_DISMISS_MS);
   useAutoDismiss(voiceError && !deviceTrouble(voiceError) ? voiceError : null, clearVoiceError, VOICE_NOTICE_DISMISS_MS);
-  const closeCharacterPanel = useCallback(() => setCharacterPanelOpen(false), []);
-  useWorkspacePanelOutsideDismiss(characterPanelOpen, closeCharacterPanel, ACCOUNT_DRAWER_KEEP_OPEN_SELECTOR);
-  useDrawerFocus(characterPanelOpen, characterPanelMounted, "character-drawer", closeCharacterPanel);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const rejoin = useOfficeRejoin(() => setConnectionAttempt(attempt => attempt + 1));
   const officeOpen = activeOffice !== null;
@@ -576,10 +525,10 @@ export function OfficeApp() {
     void fetch(`${endpoint}/auth/models`, { credentials: "include" })
       .then(async (response) => {
         const result = await response.json() as { models?: PersonalAvatarModel[]; error?: string };
-        if (!response.ok) throw new Error(result.error ?? "Could not load your uploaded characters.");
+        if (!response.ok) throw new Error(result.error ? serverText(result.error) : sayNow("figure.notLoaded"));
         if (active) setPersonalAvatarModels(result.models ?? []);
       })
-      .catch((cause) => { if (active) setPersonalModelsError(plainText(cause, "Could not load your uploaded characters.")); })
+      .catch((cause) => { if (active) setPersonalModelsError(plainText(cause, sayNow("figure.notLoaded"))); })
       .finally(() => { if (active) setPersonalModelsBusy(false); });
     return () => { active = false; };
   }, [authUser?.username]);
@@ -634,13 +583,13 @@ export function OfficeApp() {
     setCharacterBusy(true);
     setCharacterError(null);
     try {
-      const result = await requestJson<{ characterId?: CharacterSelectionId }>(`${endpoint}/auth/character`, { method: "PATCH", body: { characterId }, failure: CHARACTER_NOT_SAVED_LABEL });
-      if (result.characterId !== characterId) throw new Error(CHARACTER_NOT_SAVED_LABEL);
+      const result = await requestJson<{ characterId?: CharacterSelectionId }>(`${endpoint}/auth/character`, { method: "PATCH", body: { characterId }, failure: sayNow("figure.notSaved") });
+      if (result.characterId !== characterId) throw new Error(sayNow("figure.notSaved"));
       setAuthUser((user) => user ? { ...user, characterId: result.characterId! } : user);
       roomRef.current?.send("character", characterId);
       if (characterDialogOpen) closeCharacterDialog(characterId);
     } catch (cause) {
-      setCharacterError(plainText(cause, CHARACTER_NOT_SAVED_LABEL));
+      setCharacterError(plainText(cause, sayNow("figure.notSaved")));
     } finally {
       setCharacterBusy(false);
     }
@@ -655,16 +604,16 @@ export function OfficeApp() {
     if (!file) return;
     setPersonalModelsError(null);
     if (!file.name.toLowerCase().endsWith(".glb")) {
-      setPersonalModelsError("Choose a .glb model file.");
+      setPersonalModelsError(sayNow("figure.notGlb"));
       return;
     }
     if (file.size > CHARACTER_MODEL_MAX_BYTES) {
-      setPersonalModelsError(CHARACTER_MODEL_SIZE_ERROR);
+      setPersonalModelsError(serverText(CHARACTER_MODEL_SIZE_ERROR));
       return;
     }
     const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
     if (header.length !== 4 || header[0] !== 0x67 || header[1] !== 0x6c || header[2] !== 0x54 || header[3] !== 0x46) {
-      setPersonalModelsError("This file is not a valid binary glTF (.glb) model.");
+      setPersonalModelsError(sayNow("figure.badFile"));
       return;
     }
     setAvatarUploadBusy(true);
@@ -676,11 +625,11 @@ export function OfficeApp() {
         body: file,
       });
       const result = await response.json() as { model?: PersonalAvatarModel; error?: string };
-      if (!response.ok || !result.model) throw new Error(result.error ?? "Could not upload this model.");
+      if (!response.ok || !result.model) throw new Error(result.error ? serverText(result.error) : sayNow("figure.notAdded"));
       setPersonalAvatarModels((models) => [...models, result.model!]);
       setCharacterDraft(result.model.id);
     } catch (cause) {
-      setPersonalModelsError(plainText(cause, "Could not upload this model."));
+      setPersonalModelsError(plainText(cause, sayNow("figure.notAdded")));
     } finally {
       setAvatarUploadBusy(false);
     }
@@ -688,7 +637,7 @@ export function OfficeApp() {
 
   const removePersonalAvatar = async (model: PersonalAvatarModel) => {
     if (authUser?.characterId === model.id) {
-      setPersonalModelsError("Choose and save another character before removing this model.");
+      setPersonalModelsError(sayNow("figure.inUse"));
       return;
     }
     setPersonalModelsBusy(true);
@@ -697,62 +646,14 @@ export function OfficeApp() {
       const response = await fetch(`${endpoint}/auth/models/${encodeURIComponent(model.id)}`, { method: "DELETE", credentials: "include" });
       if (!response.ok) {
         const result = await response.json().catch(() => ({})) as { error?: string };
-        throw new Error(result.error ?? "Could not remove this model.");
+        throw new Error(result.error ? serverText(result.error) : sayNow("figure.notRemoved"));
       }
       setPersonalAvatarModels((models) => models.filter((entry) => entry.id !== model.id));
       if (characterDraft === model.id) setCharacterDraft(authUser?.characterId ?? DEFAULT_CHARACTER_ID);
     } catch (cause) {
-      setPersonalModelsError(plainText(cause, "Could not remove this model."));
+      setPersonalModelsError(plainText(cause, sayNow("figure.notRemoved")));
     } finally {
       setPersonalModelsBusy(false);
-    }
-  };
-
-  const refreshBrowserPermissions = async () => {
-    if (!navigator.permissions?.query) return;
-    const names = ["microphone", "camera"] as const;
-    const entries = await Promise.all(names.map(async (name) => {
-      try {
-        const result = await navigator.permissions.query({ name } as PermissionDescriptor);
-        return [name, result.state] as const;
-      } catch {
-        return [name, "unknown"] as const;
-      }
-    }));
-    setBrowserPermissions((current) => ({ ...current, ...Object.fromEntries(entries) as Partial<typeof current> }));
-  };
-
-  const requestBrowserPermission = async (kind: "microphone" | "camera" | "screen") => {
-    setPermissionBusy(kind);
-    setPermissionMessage(null);
-    try {
-      if (kind === "screen") {
-        if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("Screen sharing is not supported by this browser.");
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
-        stream.getTracks().forEach((track) => track.stop());
-        setScreenPermissionResult("Screen sharing is available. The browser will ask each time you start sharing.");
-      } else {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Media access is not supported by this browser.");
-        const stream = await navigator.mediaDevices.getUserMedia(kind === "microphone" ? { audio: true } : { video: true });
-        stream.getTracks().forEach((track) => track.stop());
-        setBrowserPermissions((current) => ({ ...current, [kind]: "granted" }));
-        setPermissionMessage(`${kind === "microphone" ? "Microphone" : "Camera"} access is allowed.`);
-        await refreshBrowserPermissions();
-      }
-    } catch (cause) {
-      const errorName = cause instanceof DOMException ? cause.name : "";
-      if (kind !== "screen" && (errorName === "NotAllowedError" || errorName === "SecurityError")) {
-        setBrowserPermissions((current) => ({ ...current, [kind]: "denied" }));
-        setPermissionMessage("Access is blocked. Allow it in this site’s browser permissions, then try again.");
-      } else if (kind === "screen" && (errorName === "NotAllowedError" || errorName === "AbortError")) {
-        setScreenPermissionResult("Screen sharing was cancelled. You can try again whenever you’re ready.");
-      } else {
-        const message = ownText(cause, "Permission could not be checked.");
-        if (kind === "screen") setScreenPermissionResult(message);
-        else setPermissionMessage(message);
-      }
-    } finally {
-      setPermissionBusy(null);
     }
   };
 
@@ -787,14 +688,13 @@ export function OfficeApp() {
   const reportNoiseReductionResult = (result: NoiseReductionResult) => {
       if (noiseReductionEnabledRef.current) {
         setNoiseReductionStatus(result.supported === false ? "fallback" : result.enabled ? "enabled" : "checking");
-        if (result.supported === false) setNoiseReductionDetails(NOISE_REDUCTION_FAILED_LABEL);
       }
       else setNoiseReductionStatus("disabled");
   };
 
   const configureNoiseReductionForTrack = async (room: LiveKitRoomInstance, track: LocalAudioTrack) => {
     const requestedEnabled = noiseReductionEnabledRef.current;
-    if (requestedEnabled) { setNoiseReductionStatus("checking"); setNoiseReductionDetails(""); }
+    if (requestedEnabled) setNoiseReductionStatus("checking");
     try {
       const result = await setNoiseReduction(track, requestedEnabled);
       if (!isCurrentVoiceRoom(room)) return;
@@ -803,7 +703,6 @@ export function OfficeApp() {
       if (!isCurrentVoiceRoom(room)) return;
       console.warn("Could not apply microphone noise reduction; keeping browser audio processing enabled.", cause);
       setNoiseReductionStatus(noiseReductionEnabledRef.current ? "fallback" : "disabled");
-      setNoiseReductionDetails(NOISE_REDUCTION_FAILED_LABEL);
     }
   };
 
@@ -833,9 +732,8 @@ export function OfficeApp() {
     if (!noiseReductionEnabledRef.current) setNoiseReductionStatus("disabled");
     else if (results.some((result) => result.supported === false)) {
       setNoiseReductionStatus("fallback");
-      setNoiseReductionDetails(NOISE_REDUCTION_FAILED_LABEL);
     }
-    else if (results.some((result) => result.enabled)) { setNoiseReductionStatus("enabled"); setNoiseReductionDetails(""); }
+    else if (results.some((result) => result.enabled)) setNoiseReductionStatus("enabled");
     else setNoiseReductionStatus("checking");
   };
 
@@ -1246,7 +1144,7 @@ export function OfficeApp() {
     else if (!maintainerPortal) localStorage.removeItem("gammyverse.activeOfficeId");
     setOfficeListVerified(true);
     setInitialLobbyLoading(false);
-  }, OFFICES_NOT_LOADED_LABEL);
+  }, say("lobby.notLoaded"));
 
   const issueResetLink = async (username: string) => {
     const { resetPath } = await requestJson<{ resetPath?: string }>(`${endpoint}/api/maintainer/users/${encodeURIComponent(username)}/password-reset`, { method: "POST", failure: RESET_LINK_NOT_MADE_LABEL });
@@ -1254,8 +1152,7 @@ export function OfficeApp() {
     setResetUrls((current) => ({ ...current, [username]: `${window.location.origin}${resetPath}` }));
   };
 
-  const createOfficeAction = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const createOfficeAction = async () => {
     if (!createOfficeInputsValid || !createOfficeTeamNamesValid || lobbyBusy) return;
     setLobbyBusy(true);
     setLobbyError(null);
@@ -1265,7 +1162,7 @@ export function OfficeApp() {
     try {
       generatedLayout = newOfficeMap({ kind: newOfficeMapKind, people: generatorTotalPeople, teamNames: normalizeOfficeTeamNames(generatorTeamNames, generatorTeamCount), seed: Math.floor(Math.random() * 0x1_0000_0000) });
     } catch (cause) {
-      setLobbyError(plainText(cause, "Check the team and people counts."));
+      setLobbyError(plainText(cause, sayNow("create.checkCounts")));
       setLobbyBusy(false);
       return;
     }
@@ -1295,11 +1192,11 @@ export function OfficeApp() {
   const acceptInvite = async (inviteId: string) => {
     setLobbyBusy(true);
     try {
-      const { officeId } = await requestJson<{ officeId?: string }>(`${endpoint}/office-invites/accept`, { method: "POST", body: { inviteId }, failure: "Could not accept this invitation. Try again." });
+      const { officeId } = await requestJson<{ officeId?: string }>(`${endpoint}/office-invites/accept`, { method: "POST", body: { inviteId }, failure: sayNow("lobby.notAccepted") });
       setInvites((current) => current.filter((invite) => invite.id !== inviteId));
       await reloadOffices();
       setLobbyError(null);
-    } catch (cause) { setLobbyError(plainText(cause, "Invite could not be accepted.")); }
+    } catch (cause) { setLobbyError(plainText(cause, sayNow("lobby.notAccepted"))); }
     finally { setLobbyBusy(false); }
   };
 
@@ -2063,165 +1960,77 @@ export function OfficeApp() {
 
   if (resetLinkToken) return <PasswordResetPage endpoint={endpoint} token={resetLinkToken} onStay={() => leaveAddress()} onForgot={() => leaveAddress(FORGOT_ROUTE)}
     onSignIn={(username) => { if (username) rememberSignedIn(false); setSignInName(username); setAuthMode("login"); leaveAddress(); }} />;
-  if (!authReady) return <EntryWait label="Opening your account…" state={accountLoad.state} onTryNow={accountLoad.tryNow} />;
+  if (!authReady) return <EntryWait label={say("who.opening")} state={accountLoad.state} onTryNow={accountLoad.tryNow} />;
 
   const sessionEndedPrompt = authUser && <SessionEndedPrompt endpoint={endpoint} username={authUser.username} onEnded={() => void voiceSessionRef.current?.setMuted(true)} onRestored={() => voiceSessionRef.current?.reconnect()} />;
   if (!authUser) {
     const authCard = (invitation: string | null) => <AuthCard key={signInName} endpoint={endpoint} mode={authMode} onModeChange={setAuthMode} invitation={invitation} username={signInName} busy={authBusy}
       onForgot={(username) => { setSignInName(username); setEntryNotice(null); window.history.pushState(null, "", FORGOT_ROUTE); setRoutePath(FORGOT_ROUTE); }} onSubmit={submitAuth} />;
-    return (
-      <>
-      <main className="auth-shell">
-        <section className="auth-world-panel" aria-label="GAMVerse virtual office">
-          <div className="auth-world-copy"><div className="auth-brand-lockup"><BrandMark /><BrandWordmark /></div><span className="auth-world-kicker">A shared space, wherever you are</span><h2>Your team’s<br />shared space.</h2><p>Meet face to face, focus in quiet zones, and make room for good ideas.</p></div>
-          <div className="auth-world-footer"><span className="auth-world-status" aria-hidden="true" /> Your workspace is waiting</div>
-        </section>
-        <div className="auth-app-entry">
-        {entryNotice && <EntryNoticeBox notice={entryNotice} onClose={() => setEntryNotice(null)} />}
-        {normalizedRoutePath === GOOGLE_SIGNUP_ROUTE
-          ? <GoogleSignupPage endpoint={endpoint} onSignedIn={(user) => { completeSignIn(user as AuthUser); const next = takeEntryRoute(browserSessionStorage()) ?? "/"; window.history.replaceState(window.history.state, "", next); setRoutePath(next); }} />
-          : normalizedRoutePath === FORGOT_ROUTE ? <ForgotPasswordPage endpoint={endpoint} username={signInName} onBack={(username) => { setSignInName(username); leaveAddress(); }} />
-          : entryLink ? <InvitationGate key={routePath} endpoint={endpoint} link={entryLink} onSignIn={() => { setAuthMode("login"); leaveAddress(); }}>{authCard}</InvitationGate>
-          : authCard(null)}
-        <InstallAppButton {...pwaInstall} />
-        </div>
-        <footer className="auth-credit">Made by <strong>PRAPAWITY and Friends</strong></footer>
-      </main>
-      {authBusy && <FullScreenLoading label={authMode === "register" ? "Creating your account…" : "Signing in…"} />}
-      </>
-    );
+    return <EntryPage>
+      {entryNotice && <EntryNoticeBox notice={entryNotice} onClose={() => setEntryNotice(null)} />}
+      {normalizedRoutePath === GOOGLE_SIGNUP_ROUTE
+        ? <GoogleSignupPage endpoint={endpoint} onSignedIn={(user) => { completeSignIn(user as AuthUser); const next = takeEntryRoute(browserSessionStorage()) ?? "/"; window.history.replaceState(window.history.state, "", next); setRoutePath(next); }} />
+        : normalizedRoutePath === FORGOT_ROUTE ? <ForgotPasswordPage endpoint={endpoint} username={signInName} onBack={(username) => { setSignInName(username); leaveAddress(); }} />
+        : entryLink ? <InvitationGate key={routePath} endpoint={endpoint} link={entryLink} onSignIn={() => { setAuthMode("login"); leaveAddress(); }}>{authCard}</InvitationGate>
+        : authCard(null)}
+    </EntryPage>;
   }
 
   // Without a character the office refuses everybody, also the people who look after GAMVerse; their own pages work without one.
-  if (!authUser.characterId && !maintainerPortal) {
-    const onboardingCharacterId = characterDraft ?? DEFAULT_CHARACTER_ID;
-    const onboardingCharacter = characterDetails(onboardingCharacterId, personalAvatarModels);
-    return <><main className="character-onboarding">
-      <section className="character-onboarding-card">
-        <span className="eyebrow">FIRST TIME HERE</span>
-        <h1>Choose your character</h1>
-        <p>Pick how other people will see you in the shared office.</p>
-        <section className="character-preview-card onboarding-character-preview" aria-label="Selected character preview">
-          <CharacterPreview3D characterId={onboardingCharacterId} endpoint={endpoint} label={onboardingCharacter.label} fallbackImage={onboardingCharacter.preview} />
-          <div className="character-preview-copy"><span className="eyebrow">3D PREVIEW</span><strong>{onboardingCharacter.label}</strong><span>{onboardingCharacter.source}</span><small>Choose another character below to preview it</small></div>
-        </section>
-        <div className="tutorial-character-picker" data-tutorial-target="character-picker"><CharacterPicker value={characterDraft} currentCharacterId={null} onChange={setCharacterDraft} /></div>
-        {characterError && <p className="auth-error" role="alert">{characterError}</p>}
-        <button data-tutorial-target="character-continue" className="auth-submit" type="button" disabled={characterBusy || !characterDraft} onClick={() => void saveCharacter()}>{characterBusy ? "Saving…" : "Continue"}</button>
-        <LookAfterLink role={authUser.role} />
-      </section>
-    </main>{characterBusy && <FullScreenLoading label="Saving your character…" />}</>;
-  }
+  if (!authUser.characterId && !maintainerPortal) return <FirstFigure endpoint={endpoint} shown={characterDraft ?? DEFAULT_CHARACTER_ID} chosen={characterDraft} busy={characterBusy} error={characterError} maintainer={authUser.role === "maintainer"} onChoose={setCharacterDraft} onGoOn={() => void saveCharacter()} />;
 
-  const settingsDialog = settingsOpen && <OfficeSettingsDialog onClose={() => setSettingsOpen(false)}>
-        <div className="settings-dialog-body"><nav className="settings-section-nav" aria-label="Settings topics"><button type="button" className={settingsSection === "general" ? "active" : ""} aria-current={settingsSection === "general" ? "page" : undefined} onClick={() => setSettingsSection("general")}>General</button><button type="button" className={settingsSection === "sound" ? "active" : ""} aria-current={settingsSection === "sound" ? "page" : undefined} onClick={() => setSettingsSection("sound")}>Sound</button><button type="button" className={settingsSection === "camera" ? "active" : ""} aria-current={settingsSection === "camera" ? "page" : undefined} onClick={() => setSettingsSection("camera")}>Camera</button><button type="button" className={settingsSection === "permissions" ? "active" : ""} aria-current={settingsSection === "permissions" ? "page" : undefined} onClick={() => setSettingsSection("permissions")}>Permission</button><button type="button" className={settingsSection === "security" ? "active" : ""} aria-current={settingsSection === "security" ? "page" : undefined} onClick={() => setSettingsSection("security")}>Security</button><button type="button" className={settingsSection === "theme" ? "active" : ""} aria-current={settingsSection === "theme" ? "page" : undefined} onClick={() => setSettingsSection("theme")}>Theme</button></nav>
-          <div className="settings-section-content">
-            {settingsSection === "general" && <OfficeGeneralSettings idleAnimationsEnabled={idleAnimationsEnabled} onIdleAnimationsChange={updateIdleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} onPowerSaverChange={updatePowerSaverEnabled} skipOfficePrejoin={skipOfficePrejoin} onSkipOfficePrejoinChange={updateSkipOfficePrejoin} />}
-            {settingsSection === "sound" && <SoundSettings inputDeviceId={audioDevicePreferences.inputDeviceId} outputDeviceId={audioDevicePreferences.outputDeviceId} onInputDeviceChange={switchMicrophoneDevice} onOutputDeviceChange={switchSpeakerDevice} noiseReductionEnabled={noiseReductionEnabled} noiseReductionStatus={noiseReductionStatus} noiseReductionDetails={noiseReductionDetails} onNoiseReductionChange={updateNoiseReductionPreference} />}
-            {settingsSection === "camera" && <CameraSettings deviceId={cameraDeviceId} backgroundMode={cameraBackgroundMode} onDeviceChange={switchCameraDevice} onBackgroundModeChange={changeCameraBackgroundMode} />}
-            {settingsSection === "permissions" && <section aria-labelledby="permissions-title"><span className="eyebrow">DEVICE ACCESS</span><h3 id="permissions-title">Permissions</h3><p className="settings-intro">Allow GAMVerse to use your microphone, camera, or screen when you choose those controls.</p>
-            {(["microphone", "camera"] as const).map((kind) => <div className="permission-row" key={kind}><div><strong>{kind === "microphone" ? "Microphone" : "Camera"}</strong><small className={`permission-state ${browserPermissions[kind]}`}>{browserPermissions[kind] === "unknown" ? "Status unavailable" : browserPermissions[kind]}</small></div><button type="button" className="lobby-button" disabled={permissionBusy !== null} onClick={() => void requestBrowserPermission(kind)}>{permissionBusy === kind ? "Checking…" : browserPermissions[kind] === "denied" ? "Check again" : "Allow access"}</button></div>)}
-            <div className="permission-row"><div><strong>Screen sharing</strong><small>Browser asks each time you share</small></div><button type="button" className="lobby-button" disabled={permissionBusy !== null} onClick={() => void requestBrowserPermission("screen")}>{permissionBusy === "screen" ? "Checking…" : "Check sharing"}</button></div>
-            {permissionMessage && <p className="permission-message" role="status">{permissionMessage}</p>}{screenPermissionResult && <p className="permission-message" role="status">{screenPermissionResult}</p>}
-            {(browserPermissions.microphone === "denied" || browserPermissions.camera === "denied") && <p className="permission-help">If access is blocked, open this site’s permissions from the browser address bar, allow the device, then select Check again.</p>}
-          </section>}
-            {settingsSection === "security" && <section aria-labelledby="security-title"><span className="eyebrow">ACCOUNT SECURITY</span><h3 id="security-title">Security</h3><p className="settings-intro">Update the password you use to sign in to GAMVerse.</p>{googleHasPassword !== false && <button type="button" className="settings-menu-row security-password-action" onClick={() => { setChangePasswordOpen(true); }}><span><strong>Change password</strong><small>Choose a new sign-in password</small></span><span aria-hidden="true">›</span></button>}<SignInMethods endpoint={endpoint} onStatus={handleGoogleStatus} onReauth={() => { setSettingsOpen(false); returnToSignIn({ kind: "otherPassword" }); }} notice={settingsReturn?.notice ?? null} initialError={settingsReturn?.error ?? null} /></section>}
-            {settingsSection === "theme" && <OfficeThemeSettings theme={workspaceTheme.theme} onThemeChange={workspaceTheme.setTheme} />}
-          </div>
-        </div>
-      </OfficeSettingsDialog>;
+  const deviceCheck: DeviceCheckProps = { camera: cameraDeviceId, mic: audioDevicePreferences.inputDeviceId, speaker: audioDevicePreferences.outputDeviceId, background: cameraBackgroundMode, lessNoise: noiseReductionEnabled, noiseFallback,
+    onDevice: (kind, id) => (kind === "mic" ? switchMicrophoneDevice : kind === "camera" ? switchCameraDevice : switchSpeakerDevice)(id), onBackground: changeCameraBackgroundMode, onLessNoise: updateNoiseReductionPreference };
+  const settingsDialog = settingsPart && <SettingsWindow part={settingsPart} onPart={setSettingsPart} onClose={() => setSettingsPart(null)} devices={deviceCheck}
+    idle={{ on: idleAnimationsEnabled, change: updateIdleAnimationsEnabled }} power={{ on: powerSaverEnabled, change: updatePowerSaverEnabled }} skipWayIn={{ on: skipOfficePrejoin, change: updateSkipOfficePrejoin }}
+    account={<>{googleHasPassword !== false && <Button wide="start" icon="lock" word={say("pass.change")} onPress={() => setChangePasswordOpen(true)} />}<SignInMethods endpoint={endpoint} onStatus={handleGoogleStatus} onReauth={() => { setSettingsPart(null); returnToSignIn({ kind: "otherPassword" }); }} notice={settingsReturn?.notice ?? null} initialError={settingsReturn?.error ?? null} /></>} />;
 
   const passwordDialog = changePasswordOpen && <PasswordDialog<AuthUser> endpoint={endpoint} username={authUser.username} onChanged={setAuthUser} onClose={() => setChangePasswordOpen(false)} />;
 
   const manageOfficeDialog = managingOffice && <ManageOfficeDialog key={managingOffice.id} endpoint={endpoint} office={managingOffice} username={authUser.username} onClose={() => setManagingOffice(null)} onInvited={() => void reloadOffices()}
           onChange={(changed) => { setManagingOffice(changed); setOffices((current) => current.map((office) => office.id === changed.id ? changed : office)); setActiveOffice((open) => open?.id === changed.id ? changed : open); }}
-          onDeleted={(officeId, warning) => { setEntryNotice({ kind: "officeDeleted", title: `${managingOffice.name} is deleted.`, more: warning }); setOffices((current) => current.filter((office) => office.id !== officeId)); if (activeOffice?.id === officeId || localStorage.getItem("gammyverse.activeOfficeId") === officeId) clearSelectedOffice(); setManagingOffice(null); }} />;
+          onDeleted={(officeId, warning) => { setEntryNotice({ kind: "officeDeleted", title: say("notice.officeDeleted.named", { name: managingOffice.name }), more: warning }); setOffices((current) => current.filter((office) => office.id !== officeId)); if (activeOffice?.id === officeId || localStorage.getItem("gammyverse.activeOfficeId") === officeId) clearSelectedOffice(); setManagingOffice(null); }} />;
 
   if (diagnosticsPage) return <MaintainerDiagnosticsPage endpoint={endpoint} allowed={authUser.role === "maintainer"} />;
 
   if (!activeOffice) {
-    return (
-      <>
-      <CoveredPage className="lobby-shell" cover={initialLobbyLoading && <EntryWait label="Opening your offices…" state={officesLoad.state} onTryNow={officesLoad.tryNow} />}>
-        <header className="topbar">
-          <div className="topbar-side topbar-side-left" aria-hidden="true" />
-          <div className="topbar-title"><BrandMark /><BrandWordmark /></div>
-          <div className="topbar-side topbar-side-right">
-            <button type="button" className={`right-character-tab${characterPanelOpen ? " selected" : ""}`} aria-label={characterPanelOpen ? "Hide user settings" : "Open user settings"} aria-expanded={characterPanelOpen} aria-controls="character-drawer" title="User settings" onClick={() => { setCharacterPanelOpen((open) => !open); setCharacterError(null); }}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.25" stroke="currentColor" strokeWidth="1.7"/><path d="M5.5 20c.3-3.5 2.8-5.6 6.5-5.6s6.2 2.1 6.5 5.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/></svg>
-            </button>
-          </div>
-        </header>
-        {characterPanelMounted && <aside id="character-drawer" className={`character-drawer sidebar-transition${characterPanelOpen ? " is-open" : ""}`} aria-label="User account" aria-hidden={!characterPanelOpen} inert={!characterPanelOpen}>
-          <header className="character-drawer-header"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>Account & settings</h2></div></header>
-          <section className="character-account" aria-label="Your account"><span className="character-account-avatar">{(authUser?.username ?? "U").slice(0, 1).toUpperCase()}</span><div className="character-account-name"><strong>{playerName({ displayName: authUser.username, isMaintainer: authUser.role === "maintainer" })}</strong><span>{authUser.role}</span></div></section>
-          <div className="user-settings-content"><LookAfterLink role={authUser.role} /><section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setCharacterPanelOpen(false); setProfileDialogOpen(true); }}><span><strong>Profile</strong><small>Edit your display name</small></span><span aria-hidden="true">›</span></button></section>{pwaInstall.canInstall && <section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => void pwaInstall.promptInstall()}><span><strong>Install GAMVerse</strong><small>Add the app to your device</small></span><span aria-hidden="true">↓</span></button></section>}{googleHasPassword !== false && <section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setChangePasswordOpen(true); }}><span><strong>Change password</strong><small>Update your sign-in password</small></span><span aria-hidden="true">›</span></button></section>}<section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setSettingsSection("general"); setPermissionMessage(null); setCharacterPanelOpen(false); setSettingsOpen(true); void refreshBrowserPermissions(); }}><span><strong>Settings</strong><small>General, sound, camera, permissions, theme</small></span><span aria-hidden="true">›</span></button></section></div>
-          <footer className="character-drawer-footer"><button type="button" className="account-action signout" onClick={() => leaveGuard.ask(signOut.request)}>Sign out</button></footer>
-        </aside>}
-        <section className="lobby-content">
-          {entryNotice && <EntryNoticeBox notice={entryNotice} onClose={() => setEntryNotice(null)} />}
-          {pendingOfficeEntry && <section className="meeting-prejoin-card" aria-labelledby="meeting-prejoin-title">
-            <h1 id="meeting-prejoin-title">Join {pendingOfficeEntry.office.name}</h1>
-            <p>Camera and microphone start off.</p>
-            <div className="meeting-prejoin-devices">
-              <h2 className="meeting-prejoin-device-heading">Camera and audio</h2>
-              <div className="meeting-prejoin-device-settings">
-                <div className="meeting-prejoin-preview"><CameraSettings deviceId={cameraDeviceId} backgroundMode={cameraBackgroundMode} onDeviceChange={switchCameraDevice} onBackgroundModeChange={changeCameraBackgroundMode} /></div>
-                <div className="meeting-prejoin-preview"><SoundSettings inputDeviceId={audioDevicePreferences.inputDeviceId} outputDeviceId={audioDevicePreferences.outputDeviceId} onInputDeviceChange={switchMicrophoneDevice} onOutputDeviceChange={switchSpeakerDevice} noiseReductionEnabled={noiseReductionEnabled} noiseReductionStatus={noiseReductionStatus} noiseReductionDetails={noiseReductionDetails} onNoiseReductionChange={updateNoiseReductionPreference} /></div>
-              </div>
-            </div>
-            {lobbyError && <p className="auth-error" role="alert">{lobbyError}</p>}
-            <label className="prejoin-skip-option"><input type="checkbox" checked={skipOfficePrejoin} onChange={event => setSkipOfficePrejoin(event.target.checked)} /><span>Skip next time</span></label>
-            <footer className="meeting-prejoin-actions">
-              <button className="lobby-button" type="button" disabled={lobbyBusy} onClick={cancelPendingOfficeEntry}>Back</button>
-              <button className="lobby-button primary" type="button" disabled={lobbyBusy} onClick={continueIntoPendingOffice}>{lobbyBusy ? "Joining…" : "Join"}</button>
-            </footer>
-          </section>}
-          {meetingLinkOfficeId && !offices.some((office) => office.id === meetingLinkOfficeId) && <LobbyDirectory endpoint={endpoint} username={authUser.username} maintainer={false}
-            officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} inviteToken={inviteLinkToken}
-            resetUrls={resetUrls} onEnter={selectOffice} onManage={setManagingOffice} onOfficesChanged={() => void reloadOffices()}
-            onShareOffice={officeShare.open} onAccept={(inviteId) => void acceptInvite(inviteId)} onResetLink={issueResetLink} />}
-          {!meetingLinkOfficeId && !pendingOfficeEntry && <>
-          {maintainerPage ? <>
-            <MaintainerWorkspaceNav section={maintainerSection} />
-            {maintainerSection === "overview" && <>
-              <MaintainerSystemPanel endpoint={endpoint} view="overview" />
-              <nav className="maintainer-workspace-shortcuts" aria-label="Platform management shortcuts">
-                <a className="maintainer-workspace-shortcut" href="/maintainer/offices"><span><strong>Offices & people</strong><small>Browse offices, manage accounts, and review activity.</small></span><span aria-hidden="true">›</span></a>
-                <a className="maintainer-workspace-shortcut" href="/maintainer/platform"><span><strong>Platform controls</strong><small>Choose which editing tools are available.</small></span><span aria-hidden="true">›</span></a>
-              </nav>
-            </>}
-            {maintainerSection === "platform" && <MaintainerSystemPanel endpoint={endpoint} view="platform" onOfficeCreationChange={officeCreationAvailability.update} />}
-            {maintainerSection === "offices" && <>
-              <div className="maintainer-offices-actions"><p>Browse and manage workspaces, members, and platform activity.</p><CreateOfficeButton enabled={officeCreationAvailability.enabled} busy={lobbyBusy} onClick={() => { setLobbyError(null); setCreateOfficeDialogOpen(true); }} /></div>
-              <LobbyDirectory endpoint={endpoint} username={authUser.username} maintainer={true}
-                officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} inviteToken={inviteLinkToken}
-                resetUrls={resetUrls} onEnter={selectOffice} onManage={setManagingOffice} onOfficesChanged={() => void reloadOffices()}
-                onShareOffice={officeShare.open} onAccept={(inviteId) => void acceptInvite(inviteId)} onResetLink={issueResetLink} />
-            </>}
-          </> : <>
-            <div className="lobby-intro"><span className="eyebrow">YOUR WORKSPACE</span><div className="lobby-intro-heading"><h1>Choose an office</h1><div className="lobby-intro-actions"><InstallAppButton {...pwaInstall} /><CreateOfficeButton enabled={officeCreationAvailability.enabled} busy={lobbyBusy} onClick={() => { setLobbyError(null); setCreateOfficeDialogOpen(true); }} /></div></div><p>Enter an office you belong to, accept an invitation, or start a new office.</p></div>
-            <LobbyDirectory endpoint={endpoint} username={authUser.username} maintainer={false}
+    const notice = entryNotice && <EntryNoticeBox notice={entryNotice} onClose={() => setEntryNotice(null)} />, openCreation = () => { setLobbyError(null); setCreateOfficeDialogOpen(true); };
+    return <>
+      <CoveredPage className="e-page k-area" cover={initialLobbyLoading && <EntryWait label={say("lobby.opening")} state={officesLoad.state} onTryNow={officesLoad.tryNow} />}>
+        <EntryTop>{!pendingOfficeEntry && !maintainerPage && <Button icon="help" word={say("lobby.help")} onPress={() => setGuideOpen(true)} />}<Button icon="person" word={say("lobby.account")} onPress={() => setAccountOpen(true)} /></EntryTop>
+        {pendingOfficeEntry ? <WayIn office={pendingOfficeEntry.office.name} devices={deviceCheck} skip={skipOfficePrejoin} busy={lobbyBusy} error={lobbyError && serverText(lobbyError)} onSkip={setSkipOfficePrejoin} onBack={cancelPendingOfficeEntry} onGo={continueIntoPendingOffice} />
+        : maintainerPage && !meetingLinkOfficeId ? <section className="lobby-content">
+          {notice}
+          <MaintainerWorkspaceNav section={maintainerSection} />
+          {maintainerSection === "overview" && <>
+            <MaintainerSystemPanel endpoint={endpoint} view="overview" />
+            <nav className="maintainer-workspace-shortcuts" aria-label="Platform management shortcuts">
+              <a className="maintainer-workspace-shortcut" href="/maintainer/offices"><span><strong>Offices & people</strong><small>Browse offices, manage accounts, and review activity.</small></span><span aria-hidden="true">›</span></a>
+              <a className="maintainer-workspace-shortcut" href="/maintainer/platform"><span><strong>Platform controls</strong><small>Choose which editing tools are available.</small></span><span aria-hidden="true">›</span></a>
+            </nav>
+          </>}
+          {maintainerSection === "platform" && <MaintainerSystemPanel endpoint={endpoint} view="platform" onOfficeCreationChange={officeCreationAvailability.update} />}
+          {maintainerSection === "offices" && <>
+            <div className="maintainer-offices-actions"><p>Browse and manage workspaces, members, and platform activity.</p><CreateOfficeButton enabled={officeCreationAvailability.enabled} busy={lobbyBusy} onClick={openCreation} /></div>
+            <LobbyDirectory endpoint={endpoint} username={authUser.username} maintainer={true}
               officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} inviteToken={inviteLinkToken}
               resetUrls={resetUrls} onEnter={selectOffice} onManage={setManagingOffice} onOfficesChanged={() => void reloadOffices()}
               onShareOffice={officeShare.open} onAccept={(inviteId) => void acceptInvite(inviteId)} onResetLink={issueResetLink} />
           </>}
-          </>}
           {lobbyError && <p className="auth-error" role="alert">{lobbyError}</p>}
-          {createOfficeDialogOpen && <CreateOfficeDialog creationEnabled={officeCreationAvailability.enabled} name={officeName} totalPeople={generatorTotalPeople} teamCount={generatorTeamCount} teamNames={generatorTeamNames} teamNamesValid={createOfficeTeamNamesValid}
-            peoplePerTeam={createOfficePeoplePerTeam} inputsValid={createOfficeInputsValid} mapKind={newOfficeMapKind} busy={lobbyBusy} error={lobbyError}
-            onNameChange={setOfficeName} onTotalPeopleChange={(people) => { setGeneratorTotalPeople(people); setChosenTeamCount((count) => keptTeamCount(people, count)); }} onTeamCountChange={setChosenTeamCount} onTeamNameChange={(index, value) => setWrittenTeamNames(generatorTeamNames.map((name, nameIndex) => nameIndex === index ? value : name))} onMapKindChange={setNewOfficeMapKind}
-            onSubmit={(event) => void createOfficeAction(event)} onClose={() => setCreateOfficeDialogOpen(false)} />}
         </section>
-        {settingsDialog}{signOut.dialog}{officeShare.dialog}
-        {profileDialog}
-        {passwordDialog}
-        {manageOfficeDialog}
+        : <OfficeLobby endpoint={endpoint} username={authUser.username} officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} error={createOfficeDialogOpen ? null : lobbyError && serverText(lobbyError)} creation={officeCreationAvailability.enabled} guide={guideOpen} onGuideClosed={() => setGuideOpen(false)}
+          onEnter={selectOffice} onManage={setManagingOffice} onShareOffice={officeShare.open} onOfficesChanged={() => void reloadOffices()} onAccept={(inviteId) => void acceptInvite(inviteId)} onCreate={openCreation}>{notice}</OfficeLobby>}
       </CoveredPage>
+      {createOfficeDialogOpen && <CreateOfficeDialog creationEnabled={officeCreationAvailability.enabled} name={officeName} totalPeople={generatorTotalPeople} teamCount={generatorTeamCount} teamNames={generatorTeamNames} teamNamesValid={createOfficeTeamNamesValid}
+        peoplePerTeam={createOfficePeoplePerTeam} inputsValid={createOfficeInputsValid} mapKind={newOfficeMapKind} busy={lobbyBusy} error={lobbyError && serverText(lobbyError)}
+        onNameChange={setOfficeName} onTotalPeopleChange={(people) => { setGeneratorTotalPeople(people); setChosenTeamCount((count) => keptTeamCount(people, count)); }} onTeamCountChange={setChosenTeamCount} onTeamNameChange={(index, value) => setWrittenTeamNames(generatorTeamNames.map((name, nameIndex) => nameIndex === index ? value : name))} onMapKindChange={setNewOfficeMapKind}
+        onSubmit={() => void createOfficeAction()} onClose={() => setCreateOfficeDialogOpen(false)} />}
+      {accountOpen && <AccountDialog name={authUser.nickname || authUser.username} username={authUser.username} maintainer={authUser.role === "maintainer"} install={pwaInstall} password={googleHasPassword !== false} onClose={() => setAccountOpen(false)}
+        onName={() => { setAccountOpen(false); setProfileDialogOpen(true); }} onPassword={() => { setAccountOpen(false); setChangePasswordOpen(true); }} onSettings={() => { setAccountOpen(false); setSettingsPart("screen"); }} onSignOut={() => { setAccountOpen(false); leaveGuard.ask(signOut.request); }} />}
+      {settingsDialog}{signOut.dialog}{officeShare.dialog}{profileDialog}{passwordDialog}{manageOfficeDialog}
       {sessionEndedPrompt}
-      {!initialLobbyLoading && !entryNotice && <PageTutorial page="lobby" username={authUser.username} />}
-      </>
-    );
+    </>;
   }
 
   const selectedVoiceConnected = meetingZoneActive ? voiceConnected : privateZoneId ? privateVoiceConnected : proximityVoiceConnected;
@@ -2230,7 +2039,7 @@ export function OfficeApp() {
   const activeDeskZone = activeDeskZoneId ? officeMapLayout?.zones.find((zone) => zone.id === activeDeskZoneId && zone.kind === "private") ?? null : null;
   const canClaimAnyDesk = status === "connected" && !deskClaimBusy && !officeDesks.ownDesk;
   const previewCharacterId = characterDraft ?? authUser.characterId ?? DEFAULT_CHARACTER_ID;
-  const previewCharacter = characterDetails(previewCharacterId, personalAvatarModels);
+  const previewCharacter = figureDetails(previewCharacterId, personalAvatarModels);
   const setGhostMode = (enabled: boolean) => {
     if (enabled && appPausedRef.current) return;
     roomRef.current?.send("ghost-mode", { enabled });
@@ -2241,7 +2050,6 @@ export function OfficeApp() {
     sendHeldMovementRef.current();
     setConversationsOpen(true);
   };
-  const openSettings = (section: SettingsSection) => { setSettingsSection(section); setPermissionMessage(null); setSettingsOpen(true); void refreshBrowserPermissions(); };
   /** The sentence for something that the browser or the server refused. */
   const orSay = (work: Promise<unknown>, text: Said) => { void work.catch(() => ui.tell(text, { problem: true })); };
   const copyLink = (url: string) => { void navigator.clipboard.writeText(url).then(() => ui.tell(["done.linkCopied"]), () => ui.tell(["media.failed"], { problem: true })); };
@@ -2295,14 +2103,14 @@ export function OfficeApp() {
             saveStatus: (next) => { void availability.save(next); }, rejoin: () => onConnectionAction("tryNow"), leave: leaveOffice, otherOffice: () => leaveGuard.ask(() => clearSelectedOffice()),
             furnish: () => { void enterModifyPropsMode(); }, notes: () => setMeetingNotesOpen(true), lookAfterSystem: () => leaveGuard.ask(() => window.location.assign("/maintainer")),
             run: (tool) => { if (tool === "map") void enterMapEditMode(activeOffice); else if (tool === "desks") setDeskManagerOpen(true); else setManagingOffice(activeOffice); },
-            tool: (tool) => { if (tool === "talks") openConversations(); else if (tool === "links") officeShare.open(activeOffice); else openSettings(tool === "permissions" ? "permissions" : "general"); },
+            tool: (tool) => { if (tool === "talks") openConversations(); else if (tool === "links") officeShare.open(activeOffice); else setSettingsPart(tool === "permissions" ? "permissions" : "screen"); },
             account: (tool) => {
               if (tool === "name") setProfileDialogOpen(true);
               else if (tool === "notes") setMeetingNotesOpen(true);
               else if (tool === "install") void pwaInstall.promptInstall();
               else if (tool === "signOut") leaveGuard.ask(signOut.request);
               else if (tool === "figure") { setCharacterDraft(authUser.characterId ?? DEFAULT_CHARACTER_ID); setCharacterDialogInitialPetId(activePetId); setCharacterDialogOpen(true); }
-              else openSettings("security");
+              else setSettingsPart("account");
             },
           },
         }} />
@@ -2333,7 +2141,7 @@ export function OfficeApp() {
       <StoredWorkOffer editor={mapEditor} names={changeNames} onClose={() => roomRef.current?.send("map-edit-lock", { active: false })} />
       <StoredWorkOffer editor={furnitureEditor} names={furnitureNames} />
       {!mapEditMode && !modifyPropsOpen && (mapEditor.note ?? furnitureEditor.note) && <div className="editor-toast" role="status">{mapEditor.note ?? furnitureEditor.note}</div>}
-      {modifyPropsBusy && <FullScreenLoading label="Loading office props…" />}
+      {modifyPropsBusy && <FullScreenLoading label={say("wait.furniture")} />}
     </CoveredPage>
     {sessionEndedPrompt}
   </>);

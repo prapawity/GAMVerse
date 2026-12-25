@@ -1,18 +1,12 @@
-import { ENTRY_REFUSAL, normalizeAccountUsername, normalizeDisplayName, PASSWORD_MAX_CHARACTERS, PASSWORD_MIN_CHARACTERS, USERNAME_RULE_TEXT } from "@gammyverse/shared";
+import { ENTRY_REFUSAL, normalizeAccountUsername, normalizeDisplayName, PASSWORD_MAX_CHARACTERS, PASSWORD_MIN_CHARACTERS } from "@gammyverse/shared";
 import type { AuthMode } from "../auth/authMode";
+import { wordsNow } from "../words/wordsNow";
 import { PlainError, plainText, requestJson } from "./plainRequest";
 
-export const ACCOUNT_WORDS = {
-  notLoaded: "Could not open your account. Try again.",
-  notSignedIn: "Could not sign you in. Try again.",
-  nameMissing: "Write the name that your colleagues should see.",
-  signInNameMissing: "Write your sign-in name.",
-  signInNameRule: USERNAME_RULE_TEXT,
-  passwordMissing: "Write your password.",
-  passwordShort: `This password is too short. Take at least ${PASSWORD_MIN_CHARACTERS} characters.`,
-  passwordLong: `This password is too long. Take at most ${PASSWORD_MAX_CHARACTERS} characters.`,
-  passwordRule: `At least ${PASSWORD_MIN_CHARACTERS} characters.`,
-};
+export const ACCOUNT_WORDS = wordsNow({
+  notLoaded: "who.notLoaded", notSignedIn: "who.notSignedIn", nameMissing: "who.nameMissing", signInNameMissing: "who.signInNameMissing", signInNameRule: "who.signInNameRule", passwordMissing: "who.passwordMissing",
+  passwordShort: ["who.passwordShort", { least: PASSWORD_MIN_CHARACTERS }], passwordLong: ["who.passwordLong", { most: PASSWORD_MAX_CHARACTERS }], passwordRule: ["who.passwordRule", { least: PASSWORD_MIN_CHARACTERS }],
+});
 type Request = { signal?: AbortSignal; fetcher?: typeof fetch };
 
 /** Only the server's clear "no" (401) means signed out. Every other failure is thrown, so that it is tried again. */

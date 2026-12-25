@@ -1,6 +1,7 @@
+import { sayNow } from "../words/sayNow";
+
 export type SignOutSnapshot = Readonly<{ open: boolean; pending: boolean; error: string | null }>;
 type LogoutRequest = (url: string, init: RequestInit) => Promise<Response>;
-const SIGN_OUT_ERROR_LABEL = "Could not sign out. Please try again.";
 const CLOSED_SNAPSHOT: SignOutSnapshot = { open: false, pending: false, error: null };
 
 /** Confirmation owns submission state; the coordinator clears its session only on success. */
@@ -36,7 +37,7 @@ export class SignOutConfirmation {
       .then(() => logout(`${endpoint}/auth/logout`, { method: "POST", credentials: "include" }))
       .then(response => response.ok, () => false);
     if (generation !== this.generation) return false;
-    this.update(succeeded ? CLOSED_SNAPSHOT : { open: true, pending: false, error: SIGN_OUT_ERROR_LABEL });
+    this.update(succeeded ? CLOSED_SNAPSHOT : { open: true, pending: false, error: sayNow("signOut.failed") });
     return succeeded;
   }
 }

@@ -1,12 +1,12 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { OfficeApp } from "./ui/OfficeApp";
+import "./ui/workspace/WorkspaceShell.css";
 import { appUpdate } from "./ui/pwa/appUpdate";
 import { AppUpdateBanner } from "./ui/pwa/AppUpdateBanner";
 import { NetworkStatusBanner } from "./ui/pwa/NetworkStatusBanner";
 import { startPersonSettings } from "./settings/browserSettings";
 import "./ui/styles.css";
-import "./ui/pwa/install-app.css";
 import "./ui/theme/fonts.css";
 import "./ui/theme/retroNebula.css";
 import "./ui/kit/tokens.css";
@@ -17,6 +17,7 @@ import "./ui/office/office.css";
 import "./ui/editing/editing.css";
 import "./ui/settings/olderScreens.css";
 import "./ui/workspace/calmDialog.css";
+import "./ui/entry/entryPage.css";
 
 startPersonSettings();
 appUpdate.start();

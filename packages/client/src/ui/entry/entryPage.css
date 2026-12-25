@@ -1,0 +1,111 @@
+/* The pages before the office: the dark frame of the app and one light sheet. Everything counts in rem, so it grows with the letters. */
+:root {
+  --e-card-w: 30rem;
+  --e-card-wide-w: 52rem;
+}
+.e-page { display: flex; flex-direction: column; width: 100%; height: 100dvh; overflow: hidden; background: var(--frame); }
+.e-top { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s2) var(--s4); background: var(--frame); color: var(--on-frame); }
+.e-brand { display: inline-flex; align-items: center; gap: var(--s3); }
+.e-top .brand-mark { width: 2.5rem; height: 2.5rem; border-radius: var(--round); }
+.e-top .brand-wordmark { font: 700 var(--t-title)/1.2 var(--font); letter-spacing: 0; }
+.e-top .brand-wordmark-gam, .e-top .brand-wordmark-verse { color: var(--on-frame); }
+.e-tools { position: relative; display: flex; flex-wrap: wrap; gap: var(--s2); }
+/* A press on the frame. */
+.e-top .e-tools > .k-btn, .e-letters > .k-btn { border-color: var(--frame-line); background: var(--frame-2); color: var(--on-frame); }
+.e-top .e-tools > .k-btn:hover, .e-letters > .k-btn:hover { background: var(--frame-3); }
+.e-top .k-btn:focus-visible { outline-color: var(--on-frame); }
+.e-letters-sheet { position: absolute; z-index: 5; top: calc(100% + var(--s2)); right: 0; display: grid; gap: var(--s4); box-sizing: border-box; width: min(26rem, calc(100vw - 2 * var(--s4))); padding: var(--s4); border: var(--edge-w) solid var(--edge); border-radius: var(--round-l); background: var(--panel); color: var(--ink); box-shadow: var(--shade); }
+.e-letters-sheet .k-btn:focus-visible { outline-color: var(--focus); }
+
+.e-middle { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--s4); box-sizing: border-box; min-height: 0; padding: var(--s4); overflow: auto; }
+.e-middle::before, .e-middle::after { flex: 1 0 0; content: ""; } /* in the middle of a large window, from the top of a small one */
+.e-card { flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: min(100%, var(--e-card-w)); border: 0; border-radius: var(--round-l); background: var(--panel); color: var(--ink); }
+.e-card.is-wide { width: min(100%, var(--e-card-wide-w)); }
+.e-card-body { display: grid; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); gap: var(--s4); padding: var(--s5); }
+.e-card h1, .e-list-head h1 { margin: 0; color: var(--ink); font: 700 calc(var(--t-title) * 1.15)/var(--lh-tight) var(--font); letter-spacing: 0; overflow-wrap: anywhere; }
+.e-card p, .e-lobby p { margin: 0; overflow-wrap: anywhere; }
+.e-card-body > h1 + p { margin-top: calc(-1 * var(--s2)); color: var(--ink-2); }
+.e-card-body > h1 + p > strong { display: block; color: var(--ink); font-size: var(--t-name); }
+/* With buttons at the end only what stands above them moves. */
+.e-card:has(> footer) { flex: 0 1 auto; min-height: 16rem; }
+.e-card:has(> footer) > .e-card-body { min-height: 0; overflow: auto; }
+.e-card > footer { flex: none; display: flex; flex-wrap: wrap; gap: var(--s3); padding: var(--s3) var(--s5) var(--s4); border-top: var(--edge-w) solid var(--line); border-radius: 0 0 var(--round-l) var(--round-l); background: var(--panel); }
+.e-card > footer > .k-btn { flex: 1 1 7rem; min-height: 3.375rem; }
+.e-card > footer > .is-main { flex: 2 1 10rem; }
+.e-buttons { display: grid; gap: var(--s2); }
+.e-problem { padding: var(--s2) var(--s3); border-left: .5rem solid var(--alert); border-radius: var(--round-s); background: var(--panel-2); font-weight: 600; }
+.e-or { display: flex; align-items: center; gap: var(--s3); color: var(--ink-2); }
+.e-or::before, .e-or::after { flex: 1; height: 0; border-top: var(--edge-w) solid var(--line); content: ""; }
+.e-google-mark { flex: none; width: var(--icon-s); height: var(--icon-s); }
+.e-copy { padding: var(--s3); border-radius: var(--round); background: var(--panel-2); overflow-wrap: anywhere; user-select: all; }
+.e-link { text-decoration: none; }
+
+/* What somebody must know who did not get where they wanted. */
+.e-notice { box-sizing: border-box; display: grid; flex: none; gap: var(--s2); width: min(100%, var(--e-card-w)); padding: var(--s4); border: var(--edge-w-2) solid var(--edge); border-left: .5rem solid var(--alert); border-radius: var(--round-l); background: var(--panel); color: var(--ink); }
+.e-lobby > .e-notice { width: 100%; }
+.e-notice:focus { outline: none; }
+.e-notice:focus-visible { outline: 4px solid var(--alert); outline-offset: 2px; }
+.e-notice h2 { margin: 0; color: var(--ink); font: 700 var(--t-name)/var(--lh-tight) var(--font); }
+.e-notice p { margin: 0; }
+.e-notice > div { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s1); }
+
+/* Waiting for something that the page cannot do without. */
+.e-wait { position: fixed; z-index: 10000; inset: 0; display: grid; align-content: center; justify-items: center; gap: var(--s4); padding: var(--s5); background: var(--frame); color: var(--on-frame); font: 500 var(--t-name)/var(--lh) var(--font); text-align: center; }
+.e-wait:focus { outline: none; }
+.e-wait .brand-mark { width: 4rem; height: 4rem; border-radius: var(--round-l); }
+.e-wait p { max-width: 28rem; margin: 0; }
+.e-wait .k-loading > i { background: var(--on-frame); }
+.e-wait > .e-wait-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); }
+.e-wait .k-btn.is-main { border-color: var(--f-main); background: var(--f-main); color: var(--f-main-ink); }
+.e-wait .k-btn.is-quiet { border-color: var(--frame-line); background: var(--frame-2); color: var(--on-frame); }
+.e-wait .k-btn:focus-visible { outline-color: var(--on-frame); }
+
+/* The list of offices. */
+.e-lobby { flex: 1; display: grid; grid-auto-rows: max-content; align-content: start; justify-items: stretch; gap: var(--s5); box-sizing: border-box; width: 100%; min-height: 0; padding: var(--s5) max(var(--s4), calc((100% - 58rem) / 2)); overflow: auto; background: var(--panel-2); color: var(--ink); }
+.e-list { display: grid; gap: var(--s3); }
+.e-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+.e-list h2, .e-guide h2 { margin: 0; color: var(--ink); font: 700 var(--t-title)/var(--lh-tight) var(--font); }
+.e-rows { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.e-row, .e-guide { padding: var(--s4); border: var(--edge-w) solid var(--line); border-radius: var(--round-l); background: var(--panel); }
+.e-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); }
+.e-row.is-new { border: var(--edge-w-2) solid var(--main); }
+.e-row > div:first-of-type { flex: 1 1 15rem; display: grid; gap: .1rem; min-width: 0; }
+.e-row strong { font-size: var(--t-name); font-weight: 700; line-height: var(--lh-tight); overflow-wrap: anywhere; }
+.e-row small { color: var(--ink-2); font-size: var(--t-text); }
+.e-row-buttons { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.e-row-buttons > .k-btn { flex: 1 0 auto; }
+.e-guide { display: grid; gap: var(--s3); }
+.e-guide ol { display: grid; gap: var(--s2); margin: 0; padding: 0 0 0 1.6rem; }
+.e-guide > .k-btn { justify-self: start; }
+.e-turner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+
+/* Mic, camera and speaker, tried before anybody hears or sees something. */
+.e-check { display: grid; gap: var(--s4); min-width: 0; }
+/* Side by side where both have room: the page is wide, the settings window and a phone are not. */
+.e-check.is-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.e-check > div, .e-check .f-device { grid-template-columns: minmax(0, 1fr); }
+.e-check .k-field { min-width: 0; }
+.e-check > div { display: grid; align-content: start; gap: var(--s3); min-width: 0; }
+.e-check .k-tile { width: 100%; aspect-ratio: 4 / 3; }
+.e-check .k-tile figcaption > .k-icon { display: none; }
+.e-figure { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); align-items: center; gap: var(--s4); }
+.e-figure > .character-preview-stage { height: 12rem; }
+.e-card .character-picker { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.e-card .character-option { padding: var(--s2); border-color: var(--edge); }
+.e-card .character-option > span, .e-card .character-option > small { font-size: var(--t-text); white-space: normal; }
+.e-card .character-series > h3 { color: var(--ink); font: 700 var(--t-name)/var(--lh-tight) var(--font); letter-spacing: 0; text-transform: none; }
+
+@media (max-width: 600px) {
+  .e-middle { padding: var(--s2); }
+  .e-card-body { padding: var(--s4); }
+  .e-card > footer { padding-inline: var(--s4); }
+  .e-top { padding-inline: var(--s3); }
+  .e-tools { width: 100%; }
+  .e-letters { position: static; }
+  /* Signed in: one line on top. The letters are in the settings too. */
+  .e-top.is-in { flex-wrap: nowrap; }
+  .e-top.is-in .e-tools { flex: 1; justify-content: flex-end; }
+  .e-top.is-in :is(.e-letters, .brand-wordmark) { display: none; }
+  .e-figure { grid-template-columns: minmax(0, 1fr); }
+  .e-row-buttons { width: 100%; }
+}

@@ -1,7 +1,7 @@
+import { sayNow } from "../words/sayNow";
 import { readGoogleErrorFromSearch } from "./googleAuthErrors";
 
 export const SETTINGS_RETURN_PATH = "/settings";
-export const GOOGLE_CONNECTED_NOTICE = "Google account connected";
 
 export type SettingsReturn = { openSettings: boolean; notice: string | null; error: string | null; cleanUrl: string };
 
@@ -12,7 +12,7 @@ export function parseSettingsReturn(pathname: string, search: string): SettingsR
   if (path === SETTINGS_RETURN_PATH) {
     const connected = params.get("google") === "connected";
     const { message } = readGoogleErrorFromSearch(search);
-    return { openSettings: true, notice: connected ? GOOGLE_CONNECTED_NOTICE : null, error: message, cleanUrl: "/" };
+    return { openSettings: true, notice: connected ? sayNow("google.connected") : null, error: message, cleanUrl: "/" };
   }
   const { message, cleanedSearch } = readGoogleErrorFromSearch(search);
   if (message === null) return null;

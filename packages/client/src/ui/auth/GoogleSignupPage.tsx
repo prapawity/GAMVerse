@@ -1,23 +1,26 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { normalizeDisplayName } from "@gammyverse/shared";
-import { BrandMark } from "../BrandMark";
 import { ACCOUNT_WORDS } from "../entry/account";
+import { EntryCard, EntryProblem } from "../entry/EntryPage";
 import { NameFields } from "../entry/NameFields";
 import { NO_NAMES } from "../entry/nameEntry";
+import { Button } from "../kit";
+import { useWords } from "../words/useWords";
 import { completeGoogleSignup } from "./googleSignupRequest";
 import { capturePendingToken } from "./pendingSignupToken";
 
+/** A whole new page, so that nothing of the unfinished account stays. */
+const toSignIn = () => window.location.assign("/");
 type GoogleSignupPageProps = { endpoint: string; onSignedIn(user: unknown): void };
 
 export function GoogleSignupPage({ endpoint, onSignedIn }: GoogleSignupPageProps) {
-  const [token] = useState(() => capturePendingToken(window.location, window.history));
+  const say = useWords(), [token] = useState(() => capturePendingToken(window.location, window.history));
   const [names, setNames] = useState(NO_NAMES);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expired, setExpired] = useState(token === null);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = async () => {
     if (!token || busy) return;
     if (!normalizeDisplayName(names.displayName)) { setError(ACCOUNT_WORDS.nameMissing); return; }
     setBusy(true);
@@ -29,28 +32,10 @@ export function GoogleSignupPage({ endpoint, onSignedIn }: GoogleSignupPageProps
     else setError(result.message);
   };
 
-  return (
-    <>
-        {expired ? (
-          <section className="auth-card">
-            <BrandMark />
-            <span className="eyebrow">GOOGLE SIGN-UP</span>
-            <h1>Sign-up link expired</h1>
-            <p role="alert">This Google sign-up link is invalid or has expired. Go back to sign in and choose Continue with Google to start again.</p>
-            <a className="auth-submit auth-link-button" href="/">Back to sign in</a>
-          </section>
-        ) : (
-          <form className="auth-card" noValidate onSubmit={(event) => void submit(event)}>
-            <BrandMark />
-            <span className="eyebrow">GOOGLE SIGN-UP</span>
-            <h1>Choose your names</h1>
-            <p>Your Google account is confirmed.</p>
-            <NameFields entry={names} onChange={setNames} />
-            {error && <p className="entry-problem" role="alert">{error}</p>}
-            <button className="auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : "Create account"}</button>
-            <a className="auth-switch" href="/">Back to sign in</a>
-          </form>
-        )}
-    </>
-  );
+  if (expired) return <EntryCard title={say("google.expiredTitle")}><p role="alert">{say("google.expired")}</p><Button wide kind="main" word={say("who.toSignIn")} onPress={toSignIn} /></EntryCard>;
+  return <EntryCard title={say("google.namesTitle")} sub={say("google.confirmed")} onSubmit={() => void submit()}>
+    <NameFields entry={names} onChange={setNames} />
+    {error && <EntryProblem text={error} />}
+    <div className="e-buttons"><Button wide submit kind="main" busy={busy} word={say(busy ? "who.wait" : "who.register")} /><Button wide word={say("who.toSignIn")} onPress={toSignIn} /></div>
+  </EntryCard>;
 }

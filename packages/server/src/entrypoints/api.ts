@@ -6,7 +6,9 @@ import { startDiagnostics } from "../infra/diagnostics.js";
 import { registerDeskAssignmentEndpoints } from "../http/deskAssignmentEndpoints.js";
 import { lobbyPageEndpoint } from "../http/lobbyEndpoints.js";
 import { requestRealtimeControl } from "../infra/realtimeControl.js";
-import { registerDeskEndpoints } from "../http/deskEndpoints.js";
+import { createRealtimeNotifier } from "../infra/realtimeNotice.js";
+import { onSignInsEnded } from "../auth/endedSignIns.js";
+import { createDeskChangeLimiter, deskChangeRefused, registerDeskEndpoints } from "../http/deskEndpoints.js";
 import { registerMeetingReservationEndpoints } from "../http/meetingReservationEndpoints.js";
 import { chatHistoryEndpoint } from "./chatHistoryEndpoint.js";
 import { accountRoleEndpoint } from "./accountRoleEndpoint.js";
@@ -33,6 +35,10 @@ import { errorMessage, jsonBodyParser, originGuard, requestSession, sessionFromC
 // Props saves hold a row lock and re-validate every prop, so cap how fast one person can send them.
 const propWriteLimit = Number(process.env.OFFICE_PROPS_WRITE_LIMIT);
 const propWriteLimiter = createWriteRateLimiter(Number.isFinite(propWriteLimit) && propWriteLimit >= 1 ? Math.floor(propWriteLimit) : 30, 10_000);
+const deskChangeLimiter = createDeskChangeLimiter();
+const notifyRealtime = createRealtimeNotifier();
+// The browser that changed the password gets its new sign-in with the answer; the open connections of the old ones close.
+onSignInsEnded(username => { void notifyRealtime("members/recheck", { username }); });
 const port = Number(process.env.API_PORT ?? 2568);
 const clientOrigins = new Set((process.env.CLIENT_ORIGIN ?? "http://localhost:5173").split(",").map((origin) => origin.trim()).filter(Boolean));
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("API_PORT must be a valid port.");
@@ -40,7 +46,7 @@ const app: any = express();
 const server = createServer(app);
 configureApi();
 
-const googleMaintainerDependencies = createGoogleMaintainerDependencies((username) => notifyRealtime("members/kick-account", { username }));
+const googleMaintainerDependencies = createGoogleMaintainerDependencies(disconnectAccountNow);
 
 function hasLobbyPagination(request: AuthRequest) {
   return ["search", "page", "pageSize"].some((key) => request.query?.[key] !== undefined);
@@ -139,7 +145,7 @@ function configureApi() {
         const session = await requestSession(request);
         const result = await accountRoleEndpoint(session, request.params.username, request.body?.role, {
           setRole: setAccountPlatformRole,
-          disconnectAccount: (username) => notifyRealtime("members/kick-account", { username }),
+          disconnectAccount: disconnectAccountNow,
         });
         response.setHeader("Cache-Control", "no-store");
         response.status(result.status).json(result.body);
@@ -148,7 +154,7 @@ function configureApi() {
         const session = await requestSession(request);
         const result = await accountSuspensionEndpoint(session, request.params.username, request.body?.suspended, {
           setSuspended: setAccountSuspended,
-          disconnectAccount: (username) => notifyRealtime("members/kick-account", { username }),
+          disconnectAccount: disconnectAccountNow,
         });
         response.setHeader("Cache-Control", "no-store");
         response.status(result.status).json(result.body);
@@ -242,7 +248,7 @@ function configureApi() {
           const flags = await setPlatformFeatureFlag(key, enabled);
           try { if (database) await recordAuditEvent(database as never, { actorUsername: session.username, action: "platform.feature_changed", targetType: "platform", targetId: String(feature), metadata: { feature: String(feature), enabled } }); }
           catch (error) { logServerError("api", "maintainer.feature.audit.failed", error, { feature }); }
-          try { await notifyRealtime("platform/features", { mapEditing: String(flags.mapEditing), propEditing: String(flags.propEditing) }); }
+          try { await requestRealtimeControl("platform/features", { mapEditing: String(flags.mapEditing), propEditing: String(flags.propEditing) }); }
           catch (error) { logServerError("api", "maintainer.feature.broadcast.failed", error, { feature }); }
           logServerEvent("api", "maintainer.feature.updated", { actor: session.username, feature, enabled });
           response.setHeader("Cache-Control", "no-store");
@@ -524,11 +530,12 @@ function configureApi() {
         }
       });
       registerDeskAssignmentEndpoints(app);
-      registerDeskEndpoints(app, officeId => notifyRealtime("offices/map", { officeId }));
+      registerDeskEndpoints(app, officeId => notifyRealtime("offices/map", { officeId }), { limiter: deskChangeLimiter });
       registerMeetingReservationEndpoints(app);
       app.post("/offices/:officeId/desk-zones/:zoneId/claim", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
+        if (deskChangeRefused(deskChangeLimiter, session.username, response)) return;
         try {
           const result = await claimOfficeDeskZone(session.username, request.params.officeId, request.params.zoneId);
           const zone = readRoomLayout(result.config).zones.find((entry) => entry.id === request.params.zoneId);
@@ -546,6 +553,7 @@ function configureApi() {
       app.post("/offices/:officeId/desk-zones/:zoneId/unclaim", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
+        if (deskChangeRefused(deskChangeLimiter, session.username, response)) return;
         try {
           const result = await unclaimOfficeDeskZone(session.username, request.params.officeId, request.params.zoneId);
           const zone = readRoomLayout(result.config).zones.find((entry) => entry.id === request.params.zoneId);
@@ -603,7 +611,7 @@ function configureApi() {
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
         try {
           await setOfficeMemberRole(session.username, session.role === "maintainer", request.params.officeId, request.params.username, request.body?.role);
-          await notifyRealtime("members/kick", { officeId: request.params.officeId, username: request.params.username });
+          await notifyRealtime("members/recheck", { officeId: request.params.officeId, username: request.params.username });
           response.sendStatus(204);
         } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
       });
@@ -612,7 +620,7 @@ function configureApi() {
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
         try {
           await removeOfficeMember(session.username, session.role === "maintainer", request.params.officeId, request.params.username);
-          await notifyRealtime("members/kick", { officeId: request.params.officeId, username: request.params.username });
+          await notifyRealtime("members/recheck", { officeId: request.params.officeId, username: request.params.username });
           await notifyRealtime("offices/map", { officeId: request.params.officeId });
           response.sendStatus(204);
         } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
@@ -648,8 +656,9 @@ async function startApi() {
   server.listen(port, "0.0.0.0", () => logServerEvent("api", "service.listening", { port, nodeEnv: process.env.NODE_ENV ?? "development" }));
 }
 
-async function notifyRealtime(action: string, body: Record<string, unknown>): Promise<void> {
-  await requestRealtimeControl(action, body);
+/** Suspending an account and changing its platform role answer honestly when open connections could not be closed. */
+async function disconnectAccountNow(username: string): Promise<void> {
+  await requestRealtimeControl("members/kick-account", { username });
 }
 
 type RealtimeOperationsOverview = {

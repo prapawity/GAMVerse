@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { mock, after } from "node:test";
 import type { AuthContext, Client } from "@colyseus/core";
-import { ACCESS_REVOKED_CLOSE_CODE, DEFAULT_CHARACTER_ID, PlayerState, defaultAvailability } from "@gammyverse/shared";
+import { ACCESS_REVOKED_CLOSE_CODE, DEFAULT_CHARACTER_ID, PlayerState, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, defaultAvailability } from "@gammyverse/shared";
 import { getRecentServerErrorCount } from "../infra/logger.js";
 import { Spotlight } from "./spotlight.js";
 
@@ -201,7 +201,7 @@ test("OfficeRoom drop then suspension rejects seat and never restores revoked st
     await f.room.onReconnect(f.client);
     assert.equal(f.player.presence, "away");
     assert.equal(f.seatRejected(), true);
-    assert.deepEqual(f.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
+    assert.deepEqual(f.leaveCodes, [SIGN_IN_CHANGED_CLOSE_CODE]);
     assert.equal(f.rotations(), 1);
     f.room.onLeave(f.client, ACCESS_REVOKED_CLOSE_CODE);
     assert.equal(f.rotations(), 1);
@@ -259,7 +259,7 @@ test("OfficeRoom replacement while membership query waits cannot restore stale s
     assert.equal(f.internals.movementInputs.has(REPLACEMENT_SESSION_ID), true);
     assert.equal(f.seatRejected(), true);
     assert.equal(f.rotations(), rotationsAfterReplacement);
-    assert.deepEqual(f.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
+    assert.deepEqual(f.leaveCodes, [SESSION_REPLACED_CLOSE_CODE]);
   } finally { f.cleanup(); }
 });
 
@@ -290,12 +290,12 @@ test("OfficeRoom rechecks suspension using token retained by real onAuth and onJ
     f.room.onDrop(f.client, TRANSPORT_DROP_CLOSE_CODE);
     await f.room.onReconnect(f.client);
     assert.equal(f.room.state.players.get(SESSION_ID)?.presence, "away");
-    assert.deepEqual(f.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
+    assert.deepEqual(f.leaveCodes, [SIGN_IN_CHANGED_CLOSE_CODE]);
     assert.equal(f.rotations(), 1);
   } finally { f.cleanup(); }
 });
 
-test("OfficeRoom query rejection denies reconnect with security rotation and the access close code", async () => {
+test("OfficeRoom query rejection denies reconnect with security rotation, and the person may join again", async () => {
   const f = fixture();
   try {
     assert.ok(database);
@@ -303,7 +303,7 @@ test("OfficeRoom query rejection denies reconnect with security rotation and the
     f.room.onDrop(f.client, TRANSPORT_DROP_CLOSE_CODE);
     await f.room.onReconnect(f.client);
     assert.equal(f.player.presence, "away");
-    assert.deepEqual(f.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
+    assert.deepEqual(f.leaveCodes, [SIGN_IN_CHANGED_CLOSE_CODE]);
     assert.equal(f.seatRejected(), true);
     assert.equal(f.rotations(), 1);
   } finally { f.cleanup(); }
@@ -388,7 +388,7 @@ test("OfficeRoom disposal preserves shared spotlight until the last room closes"
 });
 
 async function deliberatelyRejectSeat(f: ReturnType<typeof fixture>, action: string) {
-  if (action === KICK_REJECTION_LABEL) { OfficeRoom.kickMember(OFFICE_ID, USERNAME); return; }
+  if (action === KICK_REJECTION_LABEL) { OfficeRoom.kickAccountFromAllOffices(USERNAME); return; }
   if (action === CLOSE_REJECTION_LABEL) { OfficeRoom.closeOffice(OFFICE_ID); return; }
   queryBoundary();
   const replacement = { ...f.client, sessionId: REPLACEMENT_SESSION_ID } as Client;
@@ -502,7 +502,7 @@ test("OfficeRoom rejected plain reconnect promise is never reserved as a cancell
   try {
     const errorsBefore = getRecentServerErrorCount();
     f.room.onDrop(f.client, TRANSPORT_DROP_CLOSE_CODE);
-    assert.doesNotThrow(() => OfficeRoom.kickMember(OFFICE_ID, USERNAME));
+    assert.doesNotThrow(() => OfficeRoom.kickAccountFromAllOffices(USERNAME));
     await Promise.resolve();
     assert.deepEqual(errors, []);
     assert.equal(getRecentServerErrorCount(), errorsBefore);
@@ -552,5 +552,16 @@ test("concurrent authentication replaces the session activated while availabilit
     assert.equal(f.room.state.players.has(first.sessionId), false);
     assert.equal(f.room.state.players.has(second.sessionId), true);
     assert.equal(f.internals.sessionSecurity.activeSession(USERNAME), second.sessionId);
+  } finally { f.cleanup(); }
+});
+
+test("a person removed while the connection was down is told so and does not come back", async () => {
+  const f = fixture();
+  try {
+    queryBoundary(true, Promise.resolve({ rows: [] }));
+    f.room.onDrop(f.client, TRANSPORT_DROP_CLOSE_CODE);
+    await f.room.onReconnect(f.client);
+    assert.deepEqual(f.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
+    assert.equal(f.player.presence, "away");
   } finally { f.cleanup(); }
 });

@@ -1,3 +1,5 @@
+import { ACCESS_REVOKED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
+
 interface AccountAccess {
   username: string;
   role: string;
@@ -93,6 +95,12 @@ export class SessionSecurity {
     }
     return true;
   }
+}
+
+/** Why a dropped connection may not come back. Only lost membership is final; the others may join again and are checked then. */
+export function reconnectRefusalCode(access: { accountActive: boolean; officeMember: boolean }, replaced: boolean) {
+  if (replaced) return SESSION_REPLACED_CLOSE_CODE;
+  return access.accountActive && !access.officeMember ? ACCESS_REVOKED_CLOSE_CODE : SIGN_IN_CHANGED_CLOSE_CODE;
 }
 
 /** Query errors deny access; the coordinator retains the error for diagnostics. */

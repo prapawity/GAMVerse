@@ -25,15 +25,17 @@ import { DeskMessages, registerDeskMessages } from "./deskMessages.js";
 import { AvailabilityMessages, applyPlayerAvailability, registerAvailabilityMessages } from "./availabilityMessages.js";
 import { disposedRoomSpotlightUsernames } from "./spotlightRoomDisposal.js";
 import { trackReconnectionSeat } from "./reconnectionSeat.js";
-import { readReconnectAccess, SessionSecurity } from "./sessionSecurity.js";
+import { readReconnectAccess, reconnectRefusalCode, SessionSecurity } from "./sessionSecurity.js";
 import { registerSocialMessages, unregisterSocialMessages, socialPeople } from "./socialMessages.js";
 import { Spotlight, spotlightDepartureReason, type SpotlightDeparture } from "./spotlight.js";
-import { ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, isOfficeId } from "@gammyverse/shared";
+import { ACCESS_REVOKED_CLOSE_CODE, APP_VERSION, MAP_REVISION_EVENT, OFFICE_DELETED_CLOSE_CODE, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, SESSION_REPLACED_CLOSE_CODE, isOfficeId } from "@gammyverse/shared";
+import { mayEditMap, recheckMember } from "./memberAccess.js";
 import { createOfficeAdmission, readJoinAccess, readOfficeCapacity, refuseJoin, requirePlace, type OfficePlaces } from "./officeAdmission.js";
 import { OfficeRoomDirectory } from "./officeRoomDirectory.js";
 import { defineRoom, Protocol, ProtocolModifier, Room, type AuthContext, type Client, type ISendOptions } from "@colyseus/core";
 import { randomBytes } from "node:crypto";
 import { RouteSearchBudget, RouteWorkLimiter } from "./routeWorkBudget.js";
+import { TeleportLimiter } from "./teleportLimiter.js";
 import { RouteSearchPool } from "./routeSearchPool.js";
 import { autoMoveDriveSpeed } from "./autoMoveTiming.js";
 import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
@@ -187,6 +189,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private seatApproachWorldsBySessionId = new Map<string, SeatApproachWorld>();
   private autoRoutes = new Map<string, AutoRoute>();
   private routeWorkLimiter = new RouteWorkLimiter();
+  private teleportLimiter = new TeleportLimiter();
   private ghostModeBySessionId = new Map<string, boolean>();
   private ghostHintAtBySessionId = new Map<string, number>();
   private pendingSitsBySessionId = new Map<string, PendingSit>();
@@ -286,6 +289,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       this.sendMediaZone(client, client.sessionId);
       client.send("zone-locks", { zoneIds: [...this.lockedZoneIds] });
       client.send("map-edit-lock", { editorUsername: this.mapEditorUsername });
+      // After a short drop: a browser with another revision missed a change and asks for the whole map.
+      client.send(MAP_REVISION_EVENT, { revision: this.mapRevision });
     });
     // A client that missed a props patch (version gap) asks for the full map once.
     this.onMessage("request-office-map", (client: Client) => {
@@ -310,7 +315,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
         return;
       }
       const role = this.officeRolesBySessionId.get(client.sessionId);
-      if (role !== "owner" && role !== "admin" && role !== "maintainer") {
+      if (!mayEditMap(role)) {
         client.send("map-edit-lock-result", { granted: false, error: "Only the office owner, an admin, or a maintainer can edit the map." });
         return;
       }
@@ -493,6 +498,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     });
     this.deskTravel = new DeskMessages(this.officeId, {
       username: sessionId => this.usernamesBySessionId.get(sessionId),
+      admit: sessionId => this.teleportLimiter.admit(sessionId),
       navigationIntent: sessionId => this.navigationIntent(sessionId),
       player: sessionId => this.state.players.get(sessionId),
       start: (sessionId, player, zone) => this.startDeskRoute(sessionId, player, zone),
@@ -649,8 +655,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     // route through the office or let obstacles make the destination fail.
     player.x = zone.x;
     player.z = zone.z;
-    this.updateMeetingMembership();
-    this.updateProximity();
+    this.spatialProjectionDirty = true;
     return "arrived";
   }
 
@@ -757,6 +762,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     client.send("office-map", { config: this.mapConfig, configVersion: this.mapConfigVersion, revision: this.mapRevision });
     client.send("map-edit-lock", { editorUsername: this.mapEditorUsername });
     client.send("ghost-mode-status", { sessionId: client.sessionId, enabled: false });
+    client.send(SERVER_VERSION_EVENT, { version: APP_VERSION });
     void recordOfficeActivity(this.officeId, auth.username, "office.join");
     this.updateMeetingMembership();
     this.updatePrivateMembership();
@@ -818,17 +824,21 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const username = this.usernamesBySessionId.get(client.sessionId);
     const access = await readReconnectAccess(username, this.sessionSecurity.token(client.sessionId), this.officeId, { account: getSession, officeRole: getOfficeRole });
     if (access.error) logServerError("realtime", RECONNECT_ACCESS_FAILED_EVENT_LABEL, access.error, { officeId: this.officeId, sessionId: client.sessionId });
+    const refusalCode = () => {
+      const active = this.sessionSecurity.activeSession(username ?? "");
+      return reconnectRefusalCode(access, active !== undefined && active !== client.sessionId);
+    };
     if (!username || !this.sessionSecurity.canReconnect(username, client.sessionId, {
       ...access,
       playerExists: this.state.players.has(client.sessionId),
     })) {
       this.revokeSpotlightSession(client.sessionId, SECURITY_DEPARTURE_LABEL);
-      client.leave(ACCESS_REVOKED_CLOSE_CODE, OFFICE_ACCESS_REVOKED_REASON);
+      client.leave(refusalCode(), OFFICE_ACCESS_REVOKED_REASON);
       return;
     }
     const profile = await this.availability?.load(username, this.officeRolesBySessionId.get(client.sessionId) === "maintainer");
     if (this.sessionSecurity.isRevoked(client.sessionId) || this.sessionSecurity.activeSession(username) !== client.sessionId) {
-      client.leave(ACCESS_REVOKED_CLOSE_CODE, OFFICE_ACCESS_REVOKED_REASON);
+      client.leave(refusalCode(), OFFICE_ACCESS_REVOKED_REASON);
       return;
     }
     const player = this.state.players.get(client.sessionId);
@@ -910,6 +920,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.seatSearchRetryAtBySessionId.delete(sessionId);
     this.seatSearchRetryCountBySessionId.delete(sessionId);
     this.routeWorkLimiter.forget(sessionId);
+    this.teleportLimiter.forget(sessionId);
     this.conversationActions?.removeSession(sessionId);
     this.privacy?.removeSession(sessionId,false);
     this.deskTravel?.invalidate(sessionId);
@@ -980,21 +991,41 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.broadcast("map-edit-lock", { editorUsername: null });
   }
 
-  private revokeUsername(username: string, reason: string, revokedSpotlights: Set<Spotlight>) {
-    let kickedClientCount = 0;
-    for (const [sessionId, memberUsername] of this.usernamesBySessionId) {
-      if (memberUsername !== username) continue;
-      this.revokeSpotlightSession(sessionId, SECURITY_DEPARTURE_LABEL, revokedSpotlights);
-      this.invalidateRouteIntent(sessionId);
-      const client = this.clients.find((candidate) => candidate.sessionId === sessionId);
-      if (client) { client.leave(ACCESS_REVOKED_CLOSE_CODE, reason); kickedClientCount += 1; }
-    }
-    return kickedClientCount;
+  private sessionsOf(username: string) {
+    return [...this.usernamesBySessionId].filter(([, member]) => member === username).map(([sessionId]) => sessionId);
   }
 
-  static kickMember(officeId: string, username: string) {
-    const revokedSpotlights = new Set<Spotlight>();
-    for (const room of OfficeRoom.roomsByOffice.get(officeId) ?? []) room.revokeUsername(username, OFFICE_ACCESS_REVOKED_REASON, revokedSpotlights);
+  /** Ends a session for good: no seat is held and no media stays open. Returns whether somebody was connected. */
+  private closeSession(sessionId: string, code: number, reason: string, revokedSpotlights?: Set<Spotlight>) {
+    this.revokeSpotlightSession(sessionId, SECURITY_DEPARTURE_LABEL, revokedSpotlights);
+    this.invalidateRouteIntent(sessionId);
+    const client = this.clients.find((candidate) => candidate.sessionId === sessionId);
+    client?.leave(code, reason);
+    return client !== undefined;
+  }
+
+  /** One read at a time for each person, and one more for calls in between, so an older answer never wins. */
+  private readonly recheckPerson = coalescedByKey((username: string) => recheckMember({
+    officeId: this.officeId,
+    sessions: name => this.sessionsOf(name),
+    token: sessionId => this.sessionSecurity.token(sessionId),
+    role: sessionId => this.officeRolesBySessionId.get(sessionId),
+    setRole: (sessionId, role) => this.changeOfficeRole(sessionId, role),
+    close: (sessionId, code, reason) => { this.closeSession(sessionId, code, reason); },
+  }, username, joinQueries));
+
+  private changeOfficeRole(sessionId: string, role: string) {
+    this.officeRolesBySessionId.set(sessionId, role);
+    const player = this.state.players.get(sessionId);
+    if (player) player.isMaintainer = role === "maintainer";
+    if (!mayEditMap(role)) this.releaseMapEditLock(sessionId);
+    this.clients.find(client => client.sessionId === sessionId)?.send(OFFICE_ROLE_EVENT, { role });
+  }
+
+  /** Reads sign-in and role of a connected person again, in one office or in all. */
+  static async recheckMember(username: string, officeId?: string) {
+    const rooms = officeId ? [...OfficeRoom.roomsByOffice.get(officeId) ?? []] : [...OfficeRoom.roomsByOffice.values()].flatMap(entry => [...entry]);
+    await Promise.all(rooms.map(room => room.recheckPerson(username)));
   }
 
   static broadcastPlatformFeatures(flags: { mapEditing: boolean; propEditing: boolean }) {
@@ -1007,7 +1038,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const revokedSpotlights = new Set<Spotlight>();
     let kickedClientCount = 0;
     for (const rooms of OfficeRoom.roomsByOffice.values()) {
-      for (const room of rooms) kickedClientCount += room.revokeUsername(username, ACCOUNT_SUSPENDED_REASON_LABEL, revokedSpotlights);
+      for (const room of rooms) kickedClientCount += room.sessionsOf(username)
+        .filter(sessionId => room.closeSession(sessionId, ACCESS_REVOKED_CLOSE_CODE, ACCOUNT_SUSPENDED_REASON_LABEL, revokedSpotlights)).length;
     }
     return kickedClientCount;
   }
@@ -1690,9 +1722,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.autoSitScanAtBySessionId.delete(client.sessionId);
     this.seatApproachWorldsBySessionId.delete(client.sessionId);
     this.movementInputs.set(client.sessionId, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
-    this.updateMeetingMembership();
-    this.updatePrivateMembership();
-    this.updateProximity();
+    // The next tick works out rooms and groups once for all teleports since the last one.
+    this.spatialProjectionDirty = true;
     client.send("auto-move-status", { status: "arrived", teleported: true });
   }
 
@@ -1703,6 +1734,10 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const player = this.state.players.get(sessionId);
     if (!player || !isValidAutoMoveInput(payload)) {
       client.send("auto-move-status", { status: "unreachable" });
+      return;
+    }
+    if (!this.teleportLimiter.admit(sessionId)) {
+      client.send("auto-move-status", { status: "blocked" });
       return;
     }
     this.navigationIntent(sessionId);
@@ -1971,11 +2006,12 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const previousStartedAtMs = this.previousTickStartedAtMs;
     this.previousTickStartedAtMs = startedAtMs;
     this.steppingMovement = true;
+    const occupied = this.state.players.size > 0;
     try { this.stepWork(deltaSeconds); }
     finally {
       this.steppingMovement = false;
       if (this.vehicleCollisionRefreshPending) this.refreshVehicleCollisionWorlds();
-      realtimeRuntimeMetrics.recordTick(performance.now() - startedAtMs, previousStartedAtMs === undefined ? undefined : startedAtMs - previousStartedAtMs);
+      realtimeRuntimeMetrics.recordTick(performance.now() - startedAtMs, previousStartedAtMs === undefined ? undefined : startedAtMs - previousStartedAtMs, occupied);
     }
   }
 
@@ -2345,10 +2381,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 export const officeRoomDefinition = defineRoom(OfficeRoom).filterBy(["officeId"])
   .on("create", (room: OfficeRoom) => officeRooms.opened(room))
   .on("dispose", (room: OfficeRoom) => officeRooms.closed(room));
-
-export function kickOfficeMember(officeId: string, username: string) {
-  OfficeRoom.kickMember(officeId, username);
-}
 
 export function kickAccountFromOffices(username: string) {
   return OfficeRoom.kickAccountFromAllOffices(username);

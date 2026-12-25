@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { readRoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { alignGeneratedAircraft } from "./alignGeneratedAircraft";
+import { plainText } from "../entry/plainRequest";
 
 /** Apply the old-to-new generated stand change once, using ordinary conflict-checked prop edits. */
 export function useAlignGeneratedAircraft(officeId: string | undefined, canEdit: boolean, endpoint: string, onError: (message: string) => void) {
@@ -36,7 +37,7 @@ export function useAlignGeneratedAircraft(officeId: string | undefined, canEdit:
       if (!controller.signal.aborted) localStorage.setItem(marker, "1");
     })().catch((error: unknown) => {
       if (controller.signal.aborted) return;
-      onErrorRef.current(error instanceof Error ? error.message : "Could not move the aircraft.");
+      onErrorRef.current(plainText(error, "Could not move the aircraft."));
     });
     return () => { controller.abort(); attempted.current.delete(officeId); };
   }, [officeId, canEdit, endpoint]);

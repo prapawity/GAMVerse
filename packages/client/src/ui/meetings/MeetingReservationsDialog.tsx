@@ -4,6 +4,7 @@ import type { RoomLayoutZone } from "@gammyverse/shared";
 import { isMeetingRoomAvailable } from "./meetingRoomAvailability";
 import { buildMeetingCalendarEvent, meetingCalendarFilename } from "./meetingCalendarEvent";
 import { createMeetingRoomUrl } from "./meetingRoute";
+import { plainText } from "../entry/plainRequest";
 
 type Reservation = { id: string; zoneId: string; zoneName: string; title: string; attendeeCount: number; createdBy: string; startsAt: string; endsAt: string };
 
@@ -66,7 +67,7 @@ export function MeetingReservationsDialog({ endpoint, officeId, officeName, user
       const result = await response.json().catch(() => ({})) as { reservations?: Reservation[]; error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not load room reservations.");
       if (active()) { setReservations(result.reservations ?? []); setError(null); }
-    } catch (cause) { if (active()) setError(cause instanceof Error ? cause.message : "Could not load room reservations."); }
+    } catch (cause) { if (active()) setError(plainText(cause, "Could not load room reservations.")); }
     finally { if (active()) setLoading(false); }
   };
   useEffect(() => {
@@ -88,7 +89,7 @@ export function MeetingReservationsDialog({ endpoint, officeId, officeName, user
       if (!response.ok) throw new Error(result.error ?? "Could not reserve this meeting room.");
       setTitle(""); setAttendeeCount(1);
       await loadReservations();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not reserve this meeting room."); }
+    } catch (cause) { setError(plainText(cause, "Could not reserve this meeting room.")); }
     finally { setBusy(false); }
   };
 
@@ -99,7 +100,7 @@ export function MeetingReservationsDialog({ endpoint, officeId, officeName, user
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Could not cancel this reservation.");
       setReservations(current => current.filter(item => item.id !== reservation.id));
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not cancel this reservation."); }
+    } catch (cause) { setError(plainText(cause, "Could not cancel this reservation.")); }
     finally { setBusy(false); }
   };
 

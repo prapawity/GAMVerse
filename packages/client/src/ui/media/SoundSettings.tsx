@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AmbientSoundSetting } from "./AmbientSoundSetting";
 import { DeviceSettingsMicrophoneMeter } from "./DeviceSettingsMicrophoneMeter";
 import { speakerSupport } from "./remoteAudioOutput";
+import { ownText } from "../entry/plainRequest";
 
 type AudioDevices = { inputs: MediaDeviceInfo[]; outputs: MediaDeviceInfo[] };
 
@@ -65,7 +66,7 @@ export function SoundSettings({
     } catch (cause) {
       setSwitchError(cause instanceof Error && cause.name === "NotAllowedError"
         ? "Microphone access was denied. Allow it in browser permissions, then try again."
-        : cause instanceof Error ? cause.message : "Could not start the microphone test.");
+        : ownText(cause, "Could not start the microphone test."));
     } finally {
       if (generation === testGenerationRef.current) setTestBusy(false);
     }
@@ -112,12 +113,12 @@ export function SoundSettings({
   const chooseInput = async (deviceId: string) => {
     setSwitchError("");
     try { await onInputDeviceChange(deviceId); }
-    catch (cause) { setSwitchError(cause instanceof Error ? cause.message : "Could not switch microphone."); }
+    catch (cause) { setSwitchError(ownText(cause, "Could not switch microphone.")); }
   };
   const chooseOutput = async (deviceId: string) => {
     setSwitchError("");
     try { await onOutputDeviceChange(deviceId); }
-    catch (cause) { setSwitchError(cause instanceof Error ? cause.message : "Could not switch speaker."); }
+    catch (cause) { setSwitchError(ownText(cause, "Could not switch speaker.")); }
   };
   const selectAudioOutput = (navigator.mediaDevices as MediaDevices & { selectAudioOutput?: () => Promise<MediaDeviceInfo> } | undefined)?.selectAudioOutput;
 
@@ -137,7 +138,7 @@ export function SoundSettings({
     <div className="sound-device-actions"><button type="button" className="lobby-button" disabled={busy} onClick={() => void refreshDevices(true)}>{busy ? "Loading devices…" : "Allow access & refresh"}</button>
       {selectAudioOutput && speakerSupport() && <button type="button" className="lobby-button" disabled={busy} onClick={async () => {
         try { const device = await selectAudioOutput.call(navigator.mediaDevices); setDevices((current) => ({ ...current, outputs: [...current.outputs.filter((item) => item.deviceId !== device.deviceId), device] })); await chooseOutput(device.deviceId); }
-        catch (cause) { if (!(cause instanceof DOMException && cause.name === "NotAllowedError")) setSwitchError(cause instanceof Error ? cause.message : "Could not choose speaker."); }
+        catch (cause) { if (!(cause instanceof DOMException && cause.name === "NotAllowedError")) setSwitchError(ownText(cause, "Could not choose speaker.")); }
       }}>Choose speaker…</button>}
     </div>
     <div className="sound-device-test">

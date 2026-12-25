@@ -1,4 +1,5 @@
 import { isOfficeDeskChangeResult, isOfficeDeskSnapshot, type OfficeDeskChangeResult, type OfficeDeskSnapshot } from "@gammyverse/shared";
+import { plainText } from "../entry/plainRequest";
 
 export type DeskFetch = (url: string, init: RequestInit) => Promise<Response>;
 export type OfficeDesksContext = { endpoint: string; officeId: string | null; username: string | null; sessionKey: string | null; configVersion: number };
@@ -100,7 +101,7 @@ export class OfficeDesksController {
   }
   private fail(request: RequestContext, error: unknown, latestSequence: number) {
     if (!this.current(request) || request.sequence !== latestSequence || request.sequence < this.acceptedSequence) return;
-    this.publish({ ...this.state, error: error instanceof Error ? error.message : UNAVAILABLE_LABEL });
+    this.publish({ ...this.state, error: plainText(error, UNAVAILABLE_LABEL) });
   }
   private async change(deskId: string, action: "claim" | "unclaim"): Promise<OfficeDeskChangeResult | null> {
     if (this.state.pendingDeskId) return null;

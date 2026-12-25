@@ -124,7 +124,7 @@ test("the last viewer leaves a meeting room: the screen is paused, a stranger is
   const left = async () => { const f = await sharing(["ann"], "meeting"); f.says(talk("talk-1", [], "meeting")); assert.deepEqual([f.state(), (f.share.view as { why?: string }).why], ["paused", "alone"]); await f.pass(25_000); return f; };
   const stranger = await left(); stranger.says(talk("talk-1", ["eve"], "meeting")); assert.deepEqual([stranger.state(), stranger.share.maySee("eve")], ["asking", false]); stranger.share.showToAll(); assert.deepEqual([stranger.state(), stranger.share.maySee("eve")], ["on", true]);
   const same = await left(); same.says(talk("talk-1", ["ann"], "meeting")); assert.deepEqual([same.state(), same.log], ["on", ["shown in room 1"]]);
-  await same.pass(SHARE_PAUSE_LIMIT_MS); assert.equal(same.state(), "on", "the time alone counts no more");
+  await same.pass(SHARE_PAUSE_LIMIT_MS); assert.equal(same.state(), "on"); same.says(talk("talk-1", [], "meeting")); assert.equal(same.state(), "paused", "the time alone of before counts no more");
   const swapped = await sharing(["ann"], "meeting"); swapped.says(talk("talk-1", ["eve"], "meeting")); assert.equal(swapped.state(), "asking", "also when one goes as the other comes");
 });
 

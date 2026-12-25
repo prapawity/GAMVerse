@@ -27,7 +27,8 @@ async function office(...people: string[]) {
     schedule: (run, delayMs) => { const timer = { run, delayMs }; timers.push(timer); return () => { if (timers.includes(timer)) timers.splice(timers.indexOf(timer), 1); }; } });
   const says = (snapshot: ConversationSnapshot) => { audience.know(snapshot.conversation as never); link.share.know({ snapshot, mode: "join", voiceOff: false, me: "me" }); };
   link.enter("office me"); says(talk(...people)); audience.enter(room, PLACE); link.share.roomChanged(room, PLACE); link.share.lineChanged(true); says(talk(...people));
-  const gets = (person: string) => { audience.refresh(); const entry = lists.at(-1)!.find(one => one.participantIdentity === `${person}-media`); return entry ? entry.allowAll || entry.allowedTrackSids!.includes("TR_screen") : false; };
+  /** What the media server was told last. */
+  const gets = (person: string) => { const entry = lists.at(-1)!.find(one => one.participantIdentity === `${person}-media`); return entry ? entry.allowAll || entry.allowedTrackSids!.includes("TR_screen") : false; };
   return { link, says, gets, log, failures, views, timers, room, track, lists: () => lists.length, live: () => media.readyState === "live", refuse: () => { refuse = true; } };
 }
 const sharing = async (...people: string[]) => { const f = await office(...people); f.link.act("again"); await flush(); assert.equal(f.link.share.view.state, "on"); return f; };
@@ -37,8 +38,8 @@ test("the voice server gives the screen to those for whom Share was pressed, and
   const before = f.lists(); f.link.act("show"); assert.equal(f.lists(), before + 1, "it is told at once, without anything else happening"); assert.equal(f.gets("eve"), true);
 });
 
-test("the list is right before the picture goes out", async () => {
-  const f = await office("ann"); f.link.act("again"); f.says(talk("ann", "eve")); await flush();
+test("whoever came while the window was being chosen is off the list before any picture goes out", async () => {
+  const f = await office("ann"); f.link.act("again"); f.says(talk("ann", "eve")); assert.equal(f.gets("eve"), true, "there is no screen yet that could be kept from anybody"); await flush();
   assert.deepEqual([f.link.share.view.state, f.gets("eve"), f.log], ["asking", false, []]);
 });
 

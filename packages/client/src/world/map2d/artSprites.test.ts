@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { ArtGrid, bakeSprite } from "@gammyverse/shared";
+import { ArtGrid, bakeSprite, VoxelGrid } from "@gammyverse/shared";
 import { artGridOf, boxModelFor } from "../../assets/boxModels/boxModels";
 import { coversSitter, drawArt, quarterTurn } from "./artSprites";
 import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
@@ -112,6 +112,33 @@ test("a whole house is painted over several frames, and looks the same as in one
   const { data, width } = drawn[0]!.canvas;
   assert.equal(width, whole.width);
   whole.pixels.forEach((pixel, i) => { if (i % 97 === 0) assert.equal(data![i * 4 + 3], pixel ? 255 : 0); });
+}));
+
+/** Draws a house frame by frame and tells what each frame did: "build" and "turn" are the two long steps. */
+function houseFrames(house: string, isOnScreen: (frame: number) => boolean): string[][] {
+  const { box } = VoxelGrid.prototype, { turned } = ArtGrid.prototype, frames: string[][] = [], { ctx } = recorder();
+  const note = (what: string) => { if (!frames.at(-1)!.includes(what)) frames.at(-1)!.push(what); };
+  VoxelGrid.prototype.box = function (...args) { note("build"); return box.apply(this, args); };
+  ArtGrid.prototype.turned = function (quarters) { note("turn"); return turned.call(this, quarters); };
+  try {
+    for (let done = false; !done && frames.length < 100;) {
+      frames.push([]);
+      beginMap2dSpriteFrame();
+      if (isOnScreen(frames.length)) done = drawArt(ctx, house, { ...place, rotationRad: Math.PI / 2, part: "body" });
+      endMap2dSpriteFrame();
+    }
+  } finally { Object.assign(VoxelGrid.prototype, { box }); Object.assign(ArtGrid.prototype, { turned }); }
+  return frames;
+}
+
+test("no frame both builds a house and turns it", () => withClock(6, () => {
+  const frames = houseFrames("vx-building-shop-brick", () => true);
+  assert.deepEqual(frames.filter((done) => done.length), [["build"], ["turn"]]);
+}));
+
+test("a half painted house that leaves the screen gives its memory back and starts again later", () => withClock(6, () => {
+  const frames = houseFrames("vx-building-shop-stone", (frame) => frame !== 3);
+  assert.deepEqual(frames.slice(0, 4).map((done) => done.includes("build")), [true, false, false, true]);
 }));
 
 test("only a frame that shows moving parts asks for the animation clock", () => {

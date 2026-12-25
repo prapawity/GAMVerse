@@ -41,7 +41,10 @@ function spriteSet(asset: string, quarter: number, flat: boolean): SpriteSet | u
   return made;
 }
 
-/** So many cubes are looked at in one step. Only whole houses have more. */
+/**
+ * So many cubes are looked at in one step. Only whole houses have more, up to 15 million. Building such a
+ * model and turning it are one step each and hold up one frame for up to 40 ms.
+ */
 const STEP_CUBES = 2_000_000;
 
 /** Splits the model into the pictures that are drawn one over the other. */

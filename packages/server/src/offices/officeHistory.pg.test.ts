@@ -43,7 +43,8 @@ test("a member cannot empty the office, neither at once nor in small steps, and 
   const outcomes = await Promise.allSettled(steps.map((step) => remove("member", step)));
   assert.equal(outcomes.filter((outcome) => outcome.status === "fulfilled").length, 2, "two steps of 20 fit into 50, also when all come at the same moment");
   assert.equal((await props(office)).props.length, before.props.length - 40);
-  assert.equal((await remove("other", steps[2]!)).applied, 20, "another member has an own count");
+  const refused = steps[outcomes.findIndex((outcome) => outcome.status === "rejected")]!;
+  assert.equal((await remove("other", refused)).applied, 20, "another member has an own count");
   const now = await props(office);
   assert.equal((await repository.saveOfficeProps("owner", office, { configVersion: now.configVersion, props: [] })).props.length, 0);
 });
@@ -112,12 +113,18 @@ test("many quick saves cannot push the good state of the day out", { skip }, asy
 test("a deleted office disappears for everybody and comes back complete for 30 days", { skip }, async () => {
   const office = await newOffice(), before = await props(office);
   await assert.rejects(deleteOffice("admin", false, office), /Only the office owner/);
+  const { token } = await new OfficeShareLinks(database).create("owner", office), invite = await repository.createOfficeInvite("owner", false, office, "guest", "user");
   await deleteOffice("owner", false, office);
   assert.equal(await repository.getOfficeRole("member", office), null);
   assert.equal(await repository.getOfficeRole("owner", office, true), null);
   await assert.rejects(repository.getOfficeProps("owner", office), /access denied/);
   assert.equal((await repository.listOffices("owner")).some((entry) => entry.id === office), false);
   assert.deepEqual((await listDeletedOffices("member", false)).map((entry) => entry.id), [], "members do not see it");
+  await assert.rejects(new OfficeShareLinks(database).accept("guest", { token }), /invalid or expired/);
+  await assert.rejects(repository.acceptOfficeInvite("guest", invite.token), /not available/);
+  await assert.rejects(repository.claimOfficeDeskZone("member", office, layout.zones.find((zone) => zone.kind === "private")!.id), /access denied|not found/i);
+  await assert.rejects(handOverOffice("owner", false, office, "member"), /Only the office owner or a maintainer/);
+  await assert.rejects(listOfficeRevisions("owner", false, office), /Only the office owner/);
   const [deleted] = await listDeletedOffices("owner", false);
   assert.equal(deleted!.id, office);
   assert.equal(Math.round((Date.parse(deleted!.removedAt) - Date.parse(deleted!.deletedAt)) / 86_400_000), 30);

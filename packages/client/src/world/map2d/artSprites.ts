@@ -148,3 +148,25 @@ export function artThumbnail(asset: string, sizePx: number, fill: number): strin
   ctx.drawImage(canvas, Math.round((sizePx - canvas.width * scale) / 2), Math.round((sizePx - canvas.height * scale) / 2), canvas.width * scale, canvas.height * scale);
   return card.toDataURL();
 }
+
+/** Air around a head, as a share of its width. */
+const HEAD_AIR = 0.12;
+/** Which square of a standing figure shows its head and shoulders: as wide as the figure and its air, from the top. */
+export function headSquare(widthPx: number, heightPx: number): { readonly x: number; readonly y: number; readonly side: number } {
+  const air = Math.ceil(widthPx * HEAD_AIR), side = Math.min(widthPx, heightPx) + 2 * air;
+  return { x: Math.round((widthPx - side) / 2), y: -air, side };
+}
+
+/** Head and shoulders of a figure, for faces beside names. Null when there is no model. */
+export function artHead(asset: string, sizePx: number): string | null {
+  const id = boxModelFor(asset);
+  if (!id || typeof document === "undefined") return null;
+  const grid = sculptedGrid(id), { canvas } = picture(grid, bakeSprite(grid), (pixel) => pixel), { x, y, side } = headSquare(canvas.width, canvas.height);
+  const card = document.createElement("canvas"), scale = Math.max(1, Math.round(sizePx / side));
+  card.width = card.height = side * scale;
+  const ctx = card.getContext("2d");
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(canvas, -x * scale, -y * scale, canvas.width * scale, canvas.height * scale);
+  return card.toDataURL();
+}

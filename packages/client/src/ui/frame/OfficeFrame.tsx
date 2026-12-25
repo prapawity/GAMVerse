@@ -3,7 +3,7 @@ import { useShownSettings } from "../../settings/browserSettings";
 import { useWords } from "../words/useWords";
 import { ChatPanel } from "./ChatPanel";
 import { Faces } from "./Faces";
-import { FrameProvider, RoomProvider, useFrame, useWishes } from "./frameContext";
+import { FrameProvider, RoomProvider, useFrame, useWishes, type Drafts } from "./frameContext";
 import { facesPlace, frameRoom, type FrameRoom } from "./frameRoom";
 import type { PanelName } from "./frameState";
 import { StepsProvider, useCardStep } from "./frameSteps";
@@ -23,16 +23,16 @@ import { HelpPanel, InvitePanel, LeaveQuestion, MePanel, MissedPanel, ReactPanel
 import { DoneLine, StepCard } from "./StepCard";
 import { TodayCard, TodayPanel } from "./TodayPanel";
 
-interface OfficeFrameProps { store: FrameStore; wishes: FrameWishes; views: FrameViews }
+interface OfficeFrameProps { store: FrameStore; wishes: FrameWishes; views: FrameViews; /** Where unsent messages are kept; without it they last as long as the frame. */ drafts?: Drafts; /** Somebody builds with an editor of its own: map and bar stay, the rest makes room. */ editing?: boolean }
 
 /**
  * The frame of the office: rail and bar, the map between them, one panel beside the rail and the faces of a talk at the right.
  * It shows what the store says and asks for what the person wants. The map fills the whole middle and lies below panel and faces, so
  * it never changes its size when something opens; the wish mapRoom says which part of it can be seen.
  */
-export function OfficeFrame({ store, wishes, views }: OfficeFrameProps) {
+export function OfficeFrame({ store, wishes, views, drafts, editing = false }: OfficeFrameProps) {
   const { map, ...others } = views, room = useWindowRoom();
-  return <FrameProvider store={store} wishes={wishes} views={others}><RoomProvider value={room}><StepsProvider store={store} phone={room.phone}><FrameLayout room={room} map={map} /></StepsProvider></RoomProvider></FrameProvider>;
+  return <FrameProvider store={store} wishes={wishes} views={others} drafts={drafts}><RoomProvider value={room}><StepsProvider store={store} phone={room.phone}><FrameLayout room={room} map={map} editing={editing} /></StepsProvider></RoomProvider></FrameProvider>;
 }
 
 function useWindowRoom(): FrameRoom {
@@ -52,7 +52,7 @@ const PANELS: Readonly<Record<Exclude<PanelName, "leave" | "furnish">, () => Rea
 };
 const WIDE_PANELS: ReadonlySet<PanelName> = new Set(["rooms", "settings"]);
 
-function FrameLayout({ room, map }: { room: FrameRoom; map: ReactNode }) {
+function FrameLayout({ room, map, editing }: { room: FrameRoom; map: ReactNode; editing: boolean }) {
   const say = useWords(), { letters } = useShownSettings(), frame = useRef<HTMLDivElement>(null), stage = useRef<HTMLElement>(null);
   const open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), furnish = useFrame((state) => state.furnish);
   const today = useFrame((state) => state.todayShown), whole = useFrame((state) => state.map.whole), document = useFrame((state) => state.shared?.shown ?? false), asks = useCardStep() !== null;
@@ -66,19 +66,19 @@ function FrameLayout({ room, map }: { room: FrameRoom; map: ReactNode }) {
   // Where there is little room a question comes first, and the sentence that something is done follows it; both would cover my figure.
   const showsDone = !(asks && (room.phone || room.low));
   const showsTools = !document && !(room.phone && (panel || (asks && inTalk)));
-  useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${document} ${whole} ${Boolean(furnish?.picked)}`);
+  useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${document} ${whole} ${Boolean(furnish?.picked)} ${editing}`);
   return <div ref={frame} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}`}>
-    {!full && (!room.phone ? <OfficeRail /> : !(room.tight && panel) && <PhoneTop />)}
+    {!full && !editing && (!room.phone ? <OfficeRail /> : !(room.tight && panel) && <PhoneTop />)}
     <main ref={stage} className="f-stage">
-      <div className={`f-map${offline ? " is-offline" : ""}`} inert={document || whole || (room.phone && panel !== null)}>{map}</div>
-      <div className="f-over">
+      <div className={`f-map${offline ? " is-offline" : ""}`} inert={!editing && (document || whole || (room.phone && panel !== null))}>{map}</div>
+      {!editing && <div className="f-over">
         {panel && <div className="f-panel" data-covers-map>{panel}</div>}
         <div className="f-free">
           {whole ? <WholeMap /> : document && !offline ? <SharedStage full={full} onFull={setFull} /> : <>{showsToday && <TodayCard />}{furnish && !room.phone && <FurnishTools furnish={furnish} />}<SharedOnMap /></>}
         </div>
         <div className="f-low">{showsDone && <DoneLine />}{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <>{showsTools && <MapTools />}<StepCard /></>}</div>
         {place !== "none" && <div className="f-faces-place" data-covers-map><Faces place={place} /></div>}
-      </div>
+      </div>}
     </main>
     <div className="f-bar" aria-label={say("bar.name")}><OfficeBar /></div>
   </div>;

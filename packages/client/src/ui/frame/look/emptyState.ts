@@ -9,8 +9,8 @@ export const EMPTY_STATE: FrameState = {
   talk: null, shared: null, matters: [], done: null, appointments: { state: "ready", items: [] }, todayShown: false,
   chat: { list: { state: "ready", items: [] }, talk: null, unread: 0, mayAttach: false }, open: null, people: { state: "ready", items: [] }, chosen: null,
   booking: { dayMs: NINE, rooms: { state: "ready", items: [] }, mine: [], busy: false, problem: null, done: null },
-  map: { view: "2d", whole: false, chairRide: { state: "off" } }, furnish: null,
-  settings: { cameras: [], mics: [], speakers: [], camera: "", mic: "", speaker: "", behind: "real", lessNoise: true, messageSound: true, level: 0 },
+  map: { view: "2d", whole: false, chairRide: { state: "off" }, behindMe: null, has3d: true }, furnish: null,
+  settings: { cameras: [], mics: [], speakers: [], camera: "", mic: "", speaker: "", behind: "real", lessNoise: true, messageSound: true, trying: false, level: 0 },
   account: { signInName: "somsri", google: false, mayInstall: true }, invite: { link: null, busy: false, problem: null }, missed: { state: "ready", items: [] },
-  may: { invite: true, furnish: true, runOffice: true, lookAfterSystem: false, speakToAll: true, hostTalk: false },
+  may: { invite: true, furnish: true, runOffice: true, lookAfterSystem: false, speakToAll: true, hostTalk: false, record: true },
 };

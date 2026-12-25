@@ -27,18 +27,6 @@ section.first-person-toys .first-person-toy.is-selected { outline: 4px solid #1f
 .first-person-toy small { color: #14603a; font-size: 16px; }
 
 /* Folded, the voice panel is one quiet line of names, who speaks first: people and signs stand behind it. */
-.office-experience.is-eye-level .voice-participant-roster.is-minimized { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; max-width: min(560px, calc(100vw - var(--office-rail-width, 74px) - 32px)); padding: 4px 6px 4px 12px; }
-.office-experience.is-eye-level .voice-participant-roster.is-minimized .voice-participant-roster-header { width: auto; flex: none; }
-.office-experience.is-eye-level .voice-participant-roster.is-minimized .voice-participant-roster-heading { display: none; }
-.office-experience.is-eye-level .voice-participant-roster-names { display: flex; flex: 0 1 auto; flex-wrap: nowrap; gap: 14px; width: auto; overflow: hidden; font-size: 16px; -webkit-mask-image: linear-gradient(to left, transparent, #000 18px); mask-image: linear-gradient(to left, transparent, #000 18px); padding-right: 18px; }
-.office-experience.is-eye-level .voice-participant-roster-names > span { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 6px 0; border: 0; line-height: 22px; white-space: nowrap; }
-.office-experience.is-eye-level .voice-participant-roster-names > .is-speaking { order: -1; text-decoration: underline 2px; text-underline-offset: 4px; }
-.office-experience.is-eye-level .voice-participant-roster-names svg { width: 16px; height: 16px; }
-
-@media (min-width: 1240px) {
-  /* Wide screens have room beside the name of the office, so nothing hangs over a door sign. */
-  .office-experience.is-eye-level .voice-participant-roster.is-minimized { top: 12px; right: 88px; left: auto; max-width: calc(50vw - 270px); transform: none; }
-}
 
 @media (max-width: 720px) {
   /* Right above the lower bar and over the voices: the one way back must never be covered. */
@@ -46,8 +34,6 @@ section.first-person-toys .first-person-toy.is-selected { outline: 4px solid #1f
   .first-person-leave kbd { display: none; }
   .office-experience.is-eye-level .touch-controls { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
   .office-experience.is-eye-level .world-control-dock { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
-  .office-experience.is-eye-level .world-control-dock .view-button { display: none; }
   .world-control-trigger.has-words { font-size: 16px; padding: 0 12px 0 10px; }
   /* Two short lines leave the arrows for walking free. */
-  .world-control-dock .view-button { width: 146px; white-space: normal; text-align: left; }
 }

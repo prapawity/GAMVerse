@@ -1,3 +1,4 @@
+import type { Offset } from "../controls/freeMiddle";
 import { spaceStarTile } from "../spaceBackdrop";
 import { propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
 import { map2dPresentationForScale, type Map2dPresentation } from "./map2dPresentation";
@@ -87,6 +88,8 @@ export type Map2dFrame = {
   destination?: Map2dPoint | null;
   proximityDomes?: readonly DomeEntry[];
   following?: boolean;
+  /** Where the followed person stands, from the middle of the map (px): the middle of what no panel covers. */
+  aside?: Offset;
 };
 export class Map2dRenderer {
   readonly staticLayer = new Map2dStaticLayer();
@@ -356,7 +359,7 @@ export class Map2dRenderer {
     const petsChanged = updateMap2dPets(this.pets, this.playerFrames.players, state.deltaS, this.projection.heightAt) && state.presentation !== "simplified";
     const p = this.projection, shownPxPerM = p.pxPerM;
     writeMap2dFollowProjection(p, state.projection, Boolean(state.following),
-      state.localId ? this.playerFrames.players.get(state.localId) : undefined);
+      state.localId ? this.playerFrames.players.get(state.localId) : undefined, state.aside);
     if (state.view === "2d") this.restZoom(state, shownPxPerM);
     this.resizeCanvas();
     const sceneChanged = this.changes.update(

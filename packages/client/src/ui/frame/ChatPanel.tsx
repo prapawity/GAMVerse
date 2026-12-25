@@ -1,5 +1,7 @@
+import { CHAT_MAX_TEXT_CHARS } from "@gammyverse/shared";
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useShownSettings } from "../../settings/browserSettings";
+import { shouldSendChatOnEnter } from "../social/chatPresentation";
 import { useWords } from "../words/useWords";
 import { Button, Face, Icon, ListRow, Pages, Panel, PERSON_STATE_WORDS, StateNote } from "../kit";
 import { Badge } from "../kit/Badge";
@@ -14,20 +16,22 @@ export function ChatPanel() {
 }
 
 const KIND_ICONS = { near: "talking", office: "office" } as const, KIND_WORDS = { near: "chat.nearMe", office: "chat.wholeOffice" } as const, KIND_HELP = { near: "chat.nearHelp", office: "chat.officeHelp" } as const;
-const ChatPicture = ({ chat }: { chat: Pick<ChatEntry, "kind" | "picture" | "state"> }) => chat.kind === "person" ? <Face picture={chat.picture} state={chat.state} /> : <span className="f-round"><Icon name={KIND_ICONS[chat.kind]} /></span>;
+/** The two chats for everybody are called in words, those with a person after the person. */
+export const chatName = (chat: Pick<ChatEntry, "kind" | "name">, say: ReturnType<typeof useWords>): string => chat.kind === "person" ? chat.name : say(KIND_WORDS[chat.kind]);
+export const ChatPicture = ({ chat }: { chat: Pick<ChatEntry, "kind" | "picture" | "state"> }) => chat.kind === "person" ? <Face picture={chat.picture} state={chat.state} /> : <span className="f-round"><Icon name={KIND_ICONS[chat.kind]} /></span>;
 
 function AllChats() {
   const say = useWords(), wishes = useWishes(), list = useFrame((state) => state.chat.list), nowMs = useFrame((state) => state.nowMs), { language } = useShownSettings();
   const when = (atMs: number) => isSameDay(atMs, nowMs) ? clock(atMs) : daysBetween(atMs, nowMs) === 1 ? say("day.yesterday") : dayWords(atMs, language, "short");
   return <Panel title={say("chat.all")} onClose={() => wishes.open(null)} foot={<Button wide icon="add" word={say("chat.writeToSomeone")} onPress={() => wishes.open("people")} />}>
     {list.state !== "ready" ? <StateNote state={list.state} /> : list.items.length === 0 ? <StateNote state="empty" title={say("chat.noList")} text={say("chat.noListHelp")} />
-      : <Pages>{list.items.map((chat) => <ListRow key={chat.id} picture={<ChatPicture chat={chat} />} name={chat.kind === "person" ? chat.name : say(KIND_WORDS[chat.kind])} sub={<span className="f-preview">{chat.last ?? (chat.kind === "person" ? "" : say(KIND_HELP[chat.kind]))}</span>}
+      : <Pages>{list.items.map((chat) => <ListRow key={chat.id} picture={<ChatPicture chat={chat} />} name={chatName(chat, say)} sub={<span className="f-preview">{chat.last ?? (chat.kind === "person" ? "" : say(KIND_HELP[chat.kind]))}</span>}
         after={<span className="f-after">{chat.lastMs !== undefined && <time>{when(chat.lastMs)}</time>}<Badge count={chat.unread} name={say("badge.messages", { count: chat.unread })} /></span>} onPress={() => wishes.openChat(chat.id)} />)}</Pages>}
   </Panel>;
 }
 
 function OneChat({ talk }: { talk: ChatTalk }) {
-  const say = useWords(), wishes = useWishes(), { tight, low } = useRoom(), name = talk.kind === "person" ? talk.name : say(KIND_WORDS[talk.kind]), narrow = tight || low;
+  const say = useWords(), wishes = useWishes(), { tight, low } = useRoom(), name = chatName(talk, say), narrow = tight || low;
   return <Panel title={narrow ? name : say("rail.chat")} before={<Button icon="back" word={say(tight ? "back" : "chat.all")} onPress={() => wishes.openChat(null)} />} foot={<Composer talk={talk} name={name} />} onClose={() => wishes.open(null)}>
     {!narrow && <div className="f-with"><ChatPicture chat={talk} /><span className="f-grow"><strong>{name}</strong><span>{talk.kind !== "person" ? say(KIND_HELP[talk.kind]) : [talk.job, talk.state && say(PERSON_STATE_WORDS[talk.state])].filter(Boolean).join(" · ")}</span></span></div>}
     {talk.messages.state !== "ready" ? <StateNote state={talk.messages.state} onTryAgain={() => wishes.loadEarlier(talk.id)} /> : talk.messages.items.length === 0 ? <StateNote state="empty" title={say("chat.none")} /> : <Messages talk={talk} messages={talk.messages.items} />}
@@ -102,12 +106,13 @@ function File({ file, mine }: { file: ChatFile; mine: boolean }) {
 function Composer({ talk, name }: { talk: ChatTalk; name: string }) {
   const say = useWords(), wishes = useWishes(), drafts = useDrafts(), main = useMainPlace(), [text, setText] = useState(drafts.get(talk.id) ?? ""), mayAttach = useFrame((state) => state.chat.mayAttach), offline = useFrame((state) => state.line.state === "lost"), field = useRef<HTMLTextAreaElement>(null);
   const write = (words: string) => { setText(words); drafts.set(talk.id, words); };
-  const send = () => { if (!text.trim() || offline) { field.current?.focus(); return; } wishes.send(talk.id, text.trim()); write(""); field.current?.focus(); };
+  const over = text.trim().length - CHAT_MAX_TEXT_CHARS;
+  const send = () => { if (!text.trim() || offline || over > 0) { field.current?.focus(); return; } wishes.send(talk.id, text.trim()); write(""); field.current?.focus(); };
   // In Thai the Enter key can also finish a suggestion of the keyboard.
-  const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } };
+  const onKeyDown = (event: KeyboardEvent) => { if (shouldSendChatOnEnter(event.key, event.shiftKey, event.nativeEvent.isComposing, event.keyCode)) { event.preventDefault(); send(); } };
   return <div className="f-write">
     {mayAttach && <Button icon="attach" word={say("chat.attach")} onPress={() => wishes.attach(talk.id)} />}
     <div className="k-field"><textarea ref={field} rows={1} data-first-focus value={text} placeholder={talk.kind === "person" ? say("people.writeTo", { name }) : say("chat.writeHere")} aria-label={say("chat.message")} onChange={(event) => write(event.target.value)} onKeyDown={onKeyDown} /></div>
-    <Button kind={main === "panel" ? "main" : "quiet"} icon="send" word={say("chat.send")} why={offline ? say("line.lostShort") : undefined} onPress={send} />
+    <Button kind={main === "panel" ? "main" : "quiet"} icon="send" word={say("chat.send")} why={offline ? say("line.lostShort") : over > 0 ? say("chat.tooLong", { count: over }) : undefined} onPress={send} />
   </div>;
 }

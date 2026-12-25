@@ -22,6 +22,10 @@ export function tableWithSeats(pen: RoomPen, table: string, x: number, z: number
   return placed;
 }
 
+/** Things on a table, each with its place from the middle. A laptop with turn 0 is used from the south side. */
+export type OnTable = readonly [asset: string, dx: number, dz: number, turn?: Turn];
+export function lay(pen: RoomPen, table: Placed, things: readonly OnTable[]): void { for (const [asset, dx, dz, turn = 0] of things) pen.on(table, asset, dx, dz, turn); }
+
 /** A shelf, cupboard or counter against a wall with things spread evenly along its top. What finds no space there stays away. */
 export function laden(pen: RoomPen, side: Side, base: string, at: number, things: readonly string[], gap = 0): Placed {
   const placed = pen.against(side, base, at, gap), length = MapPen.size(base).width, upright = side === "east" || side === "west";
@@ -59,11 +63,23 @@ export function alongFront(pen: RoomPen, pathX: number, z: number, things: reado
 
 /** Between the inside of a room and the garden in front of it. */
 const OUTER_WALL_M = 0.2, WALL_BED_Z = 0.74, LANE_BED_Z = 1.85;
+/** The mat lies inside the door; the board with the picture stands outside, always on the same side of the way. */
+const MAT_Z = 8.4, SIGN_X = 1.58, SIGN_Z = 0.62;
+/** How far from the middle of the way the board beside the door reaches. */
+export const SIGN_END_M = 2.15;
+export type DoorPicture = "cup" | "book" | "toilet" | "note" | "table" | "letter" | "talk" | "sofa" | "dice" | "stage" | "weights";
+export type DoorColour = "teal" | "coral" | "navy" | "moss" | "plum" | "walnut";
+/** What tells people which room this is before they read its name: a board with one big picture beside the door, and a calm mat in the same colour. A room with two uses shows a `second` picture across the way. */
+export function entrance(pen: RoomPen, doorX: number, picture: DoorPicture, colour: DoorColour, second?: DoorPicture): void {
+  pen.put(`gv-doormat-plain-${colour}`, doorX, MAT_Z);
+  const board = (shown: DoorPicture, side: number) => pen.put(`gv-door-sign-${shown}-${colour}`, doorX + side * SIGN_X, pen.depth + OUTER_WALL_M + SIGN_Z);
+  board(picture, 1); if (second) board(second, -1);
+}
 /** What stands before a door: low things at the wall in the west and in the east, and flowers toward the lane. */
 export type DoorGarden = readonly [west: readonly string[], east: readonly string[], flowers: readonly string[]];
-/** The garden before the door of a room, in the style of the room. */
-export function doorGarden(pen: RoomPen, doorX: number, [west, east, flowers]: DoorGarden): void {
+/** The garden before the door of a room, in the style of the room. The board of `entrance` stands in it; `westEnd` keeps free a place for another one. */
+export function doorGarden(pen: RoomPen, doorX: number, [west, east, flowers]: DoorGarden, westEnd = HALF_WAY_M): void {
   const garden = pen.part("garden", 0, pen.depth + OUTER_WALL_M, pen.width, VILLAGE_FRONT_M);
-  inLine(garden, 0, doorX - HALF_WAY_M, west, WALL_BED_Z); inLine(garden, doorX + HALF_WAY_M, garden.width, east, WALL_BED_Z);
+  inLine(garden, 0, doorX - westEnd, west, WALL_BED_Z); inLine(garden, doorX + SIGN_END_M, garden.width, east, WALL_BED_Z);
   alongFront(garden, doorX, LANE_BED_Z, flowers, 0.1);
 }

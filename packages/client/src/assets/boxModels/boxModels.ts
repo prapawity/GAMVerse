@@ -1,6 +1,5 @@
 import * as THREE from "three";
-import { petBoxes } from "../voxelAvatars";
-import { ART_MODELS, artModelDef, isRoomPropBed, characterLook, standingPerson, KENNEY_BLASTER_IDS, WEAPON_PRESETS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, VOXEL_PROPS, buildVoxelProp, gridFaces, gridFromBoxes, gridFromVoxels, type ArtGrid } from "@gammyverse/shared";
+import { ART_MODELS, artModelDef, isRoomPropBed, characterLook, standingPerson, petLook, standingPet, KENNEY_BLASTER_IDS, WEAPON_PRESETS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, VOXEL_PROPS, buildVoxelProp, gridFaces, gridFromBoxes, gridFromVoxels, type ArtGrid } from "@gammyverse/shared";
 import { artGeometry } from "../voxelArt/artGeometry";
 import { createArtMaterial } from "../voxelArt/artMaterial";
 import { ArtTexture } from "../voxelArt/artTexture";
@@ -27,15 +26,12 @@ for (const [id, boxes] of TRANSPORTER_BOX_MODELS) BOX_MODELS[id] = { assets: [id
 KENNEY_BLASTER_IDS.filter(id => id.startsWith("blaster-")).forEach((id, index) => { BOX_MODELS[id] = { assets: [id], boxes: blasterBoxes(index) }; });
 for (const weapon of WEAPON_PRESETS) BOX_MODELS[weapon.id] = { assets: [weapon.id], boxes: weaponBoxes(weapon.id) };
 
-// Pets as plain boxes, for picker cards (the world draws their rigged version).
-for (const id of KENNEY_PET_IDS) { let boxes: Box[] | undefined; BOX_MODELS[id] = { assets: [id], get boxes() { return (boxes ??= petBoxes(id)); } }; }
-
-/** Ready-made characters, standing, for picker cards (the world draws figures/personRig.ts and map2d/personSprites.ts). */
-const CHARACTERS: ReadonlySet<string> = new Set(KENNEY_CHARACTER_IDS);
+/** Ready-made characters and pets, standing, for picker cards (the world draws figures/ and map2d/personSprites.ts, petSprites.ts). */
+const CHARACTERS: ReadonlySet<string> = new Set(KENNEY_CHARACTER_IDS), PETS: ReadonlySet<string> = new Set(KENNEY_PET_IDS);
 
 const MODEL_OF_ASSET = new Map([
   ...Object.entries(BOX_MODELS).flatMap(([id, model]) => model.assets.map((asset) => [asset, id] as const)),
-  ...[...VOXEL_MODELS.keys(), ...ART_MODELS.map((def) => def.asset), ...CHARACTERS].map((asset) => [asset, asset] as const),
+  ...[...VOXEL_MODELS.keys(), ...ART_MODELS.map((def) => def.asset), ...CHARACTERS, ...PETS].map((asset) => [asset, asset] as const),
 ]);
 const geometries = new Map<string, THREE.BufferGeometry>();
 let material: THREE.MeshLambertMaterial | null = null;
@@ -53,6 +49,7 @@ export function sculptedGrid(id: string): ArtGrid {
   const model = artModelDef(id);
   if (model) return model.build();
   if (CHARACTERS.has(id)) return standingPerson(characterLook(id));
+  if (PETS.has(id)) return standingPet(petLook(id));
   const voxelProp = VOXEL_MODELS.get(id);
   return voxelProp ? gridFromVoxels(buildVoxelProp(voxelProp)) : gridFromBoxes(BOX_MODELS[id]!.boxes);
 }

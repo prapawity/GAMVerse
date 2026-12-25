@@ -12,7 +12,7 @@ import type { Map2dPlayer } from "./map2dAvatarVisual";
 import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
 import { map2dPetActor } from "./map2dPetDrawing";
-import type { PetSpriteAtlases } from "./petSpriteAtlases";
+import type { PetCompanions } from "../pets/petCompanion";
 export type { Map2dPlayer } from "./map2dAvatarVisual";
 export type Map2dDecoration = { sessionId: string; text: string; expiresAtMs: number };
 const FULL_CIRCLE_RAD = Math.PI * 2;
@@ -71,7 +71,7 @@ export function drawMap2dDynamic(
   layoutProps: readonly RoomLayoutProp[] = [],
   drawScene?: (actors: readonly Map2dSceneActor[]) => void,
   afterScene?: () => void,
-  petSprites?: PetSpriteAtlases,
+  pets?: Pick<PetCompanions, "get">,
   idleAnimationsEnabled = false,
 ): void {
   players = map2dRestingPlayers(players, layoutProps);
@@ -84,7 +84,6 @@ export function drawMap2dDynamic(
   }));
   if (presentation !== "simplified") {
     portraits?.setActiveCharacters(Array.from(players.values(), player => player.characterId).filter(isUploadedCharacter));
-    petSprites?.setActivePets(Array.from(players.values(), player => player.petId));
   }
   const actors: Map2dSceneActor[] = Array.from(players, ([id, player]) => ({
     x: player.x,
@@ -95,9 +94,9 @@ export function drawMap2dDynamic(
     draw: (target: CanvasRenderingContext2D, projection: Map2dProjection) =>
       drawAvatarBody(target, projection, id, speaking.has(player.username.toLocaleLowerCase()) ? { ...player, talking: true } : player, localId, portraits, presentation, layoutProps, idleAnimationsEnabled ? nowMs : undefined),
   }));
-  if (presentation !== "simplified") for (const [id, player] of players) {
-    const pet = map2dPetActor(id, player, petSprites, nowMs);
-    if (pet) actors.push(pet);
+  if (presentation !== "simplified") for (const id of players.keys()) {
+    const pet = pets?.get(id);
+    if (pet) actors.push(map2dPetActor(id, pet, idleAnimationsEnabled ? nowMs : undefined));
   }
   if (drawScene) drawScene(actors);
   else for (const actor of actors.sort((a, b) => a.z - b.z)) actor.draw(ctx, p);

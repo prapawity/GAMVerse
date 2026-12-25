@@ -3,15 +3,16 @@ import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { loadCharacterAsset } from "../assets/characterAssets";
 import { isPersonFigure, PersonAnimator } from "../assets/figures/personAnimator";
-import { loadGltfAsset } from "../assets/loaders";
-import { hasLargeSkinnedMeshScale } from "./petModelCompatibility";
+import { PetAnimator } from "../assets/figures/petAnimator";
+import { loadPetModel } from "../assets/figures/petRig";
 import { pickCharacterClips, shouldUseProceduralRig } from "./characterClips";
 import { CHARACTER_MAX_HEIGHT_M, fitCharacterModel } from "./characterModelFit";
 import { createProceduralHumanoidRig, updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
 
 type CharacterPreview3DProps = {
   characterId: string;
-  modelUrl?: string;
+  /** The id names a pet instead of a character. */
+  pet?: boolean;
   endpoint: string;
   label: string;
   fallbackImage?: string | null;
@@ -19,8 +20,12 @@ type CharacterPreview3DProps = {
 
 const PREVIEW_CAMERA_DISTANCE_HEIGHT_RATIO = 2.5;
 const PREVIEW_CAMERA_TARGET_HEIGHT_M = CHARACTER_MAX_HEIGHT_M / 2;
+/** Pets are about half as tall as people; here they fill the same stage. */
+const PET_ZOOM = 1.9;
+/** A chosen pet jumps for joy, then it stands and breathes. */
+const PET_GREETING_S = 2.4;
 
-export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fallbackImage }: CharacterPreview3DProps) {
+export function CharacterPreview3D({ characterId, pet = false, endpoint, label, fallbackImage }: CharacterPreview3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
 
@@ -33,6 +38,7 @@ export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fal
     let model: THREE.Group | null = null;
     let mixer: THREE.AnimationMixer | null = null;
     let person: PersonAnimator | null = null;
+    let animal: PetAnimator | null = null;
     let proceduralRig: ReturnType<typeof createProceduralHumanoidRig> = null;
     let proceduralPhase = 0;
     let shownS = 0;
@@ -112,13 +118,19 @@ export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fal
     renderer.domElement.addEventListener("pointercancel", onPointerUp);
 
     setLoadState("loading");
-    const assetRequest = modelUrl
-      ? loadGltfAsset(modelUrl).then((gltf) => ({ scene: gltf.scene, animations: gltf.animations }))
-      : loadCharacterAsset(characterId, endpoint);
-    void assetRequest.then((asset) => {
+    const showPet = async () => {
+      const template = await loadPetModel(characterId);
       if (disposed) return;
-      const isolatedRig = modelUrl ? hasLargeSkinnedMeshScale(asset.scene) : false;
-      model = (isolatedRig ? asset.scene : SkeletonUtils.clone(asset.scene)) as THREE.Group;
+      model = SkeletonUtils.clone(template) as THREE.Group;
+      model.scale.setScalar(PET_ZOOM);
+      animal = new PetAnimator(model);
+      scene.add(model);
+      setLoadState("ready");
+    };
+    const showCharacter = async () => {
+      const asset = await loadCharacterAsset(characterId, endpoint);
+      if (disposed) return;
+      model = SkeletonUtils.clone(asset.scene) as THREE.Group;
       fitCharacterModel(model);
       if (isPersonFigure(model)) {
         person = new PersonAnimator(model, asset.animations[0]);
@@ -134,12 +146,13 @@ export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fal
       const firstClip = clips.idle ?? clips.walk ?? asset.animations[0];
       // Procedural humanoid models need their rig pose to remain authoritative;
       // a bundled clip can otherwise restore the source T-pose each frame.
-      if (!proceduralRig && !reduceMotion && firstClip && !isolatedRig) {
+      if (!proceduralRig && !reduceMotion && firstClip) {
         mixer = new THREE.AnimationMixer(model);
         mixer.clipAction(firstClip).play();
       }
       setLoadState("ready");
-    }).catch(() => {
+    };
+    (pet ? showPet() : showCharacter()).catch(() => {
       if (!disposed) setLoadState("error");
     });
 
@@ -149,6 +162,7 @@ export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fal
       mixer?.update(delta);
       // A greeting when the character is chosen, then it stands and breathes.
       if (person) { shownS += delta; person.update({ motion: "stand", gesture: { id: "wave", elapsedS: shownS } }, delta, !reduceMotion); }
+      if (animal) { shownS += delta; animal.update({ clip: shownS < PET_GREETING_S ? "happy" : "stand", stride: 0 }, delta, !reduceMotion); }
       if (proceduralRig && !reduceMotion) {
         proceduralPhase += delta * 1.8;
         updateProceduralHumanoidRig(proceduralRig, proceduralPhase, false, false, true);
@@ -178,7 +192,7 @@ export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fal
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [characterId, modelUrl, endpoint]);
+  }, [characterId, pet, endpoint]);
 
   return <div ref={hostRef} className="character-preview-stage" role="img" aria-label={`3D preview of ${label}. Drag to rotate.`}>
     <div className={`character-preview-loading${loadState === "loading" ? " visible" : ""}`} aria-hidden="true"><span /></div>

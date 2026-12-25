@@ -8,7 +8,7 @@ import {
   MAP2D_VIEW_STORAGE_KEY,
 } from "./constants";
 import { Map2dPlayerFrames } from "./map2dPlayerFrames";
-import { Map2dFrameChanges, writeMap2dFollowProjection } from "./map2dFrameChanges";
+import { Map2dFrameChanges, spriteRedrawDue, writeMap2dFollowProjection } from "./map2dFrameChanges";
 import {
   drawMap2dDynamic,
   drawMap2dInteraction,
@@ -21,7 +21,8 @@ import { Map2dStaticLayer } from "./map2dStaticLayer";
 import { Map2dDetailTiles } from "./map2dDetailTiles";
 import { Map2dGround } from "./map2dGround";
 import { AvatarPortraits } from "./avatarPortraits";
-import { PetSpriteAtlases } from "./petSpriteAtlases";
+import { PetCompanions } from "../pets/petCompanion";
+import { updateMap2dPets } from "./map2dPetDrawing";
 import {
   map2dWheelScale,
   screenToGround,
@@ -35,7 +36,6 @@ import type { DomeEntry } from "../proximityGroupShape";
 import { drawMap2dProximityDomes } from "./map2dProximityDome";
 import { drawMap2dSceneOverlay } from "./map2dSceneOverlay";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
-import { petSpriteAnimationRedrawDue } from "./petSpriteGeometry";
 import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, map2dPropVisualBox, type Map2dPropMove } from "./map2dPropEditing";
 import { placementFeedback, type PlacementFeedback } from "../placementFeedback";
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
@@ -105,7 +105,7 @@ export class Map2dRenderer {
   private readonly ground = new Map2dGround();
   private detailTilesPending = false;
   private readonly portraits = new AvatarPortraits();
-  private readonly petSprites = new PetSpriteAtlases();
+  private readonly pets = new PetCompanions();
   private state: Map2dFrame | null = null;
   private readonly playerFrames = new Map2dPlayerFrames();
   private readonly changes = new Map2dFrameChanges();
@@ -354,6 +354,7 @@ export class Map2dRenderer {
     this.previousEditing = Boolean(state.editing);
     if (this.heightSource !== state.layout) { this.heightSource = state.layout; this.projection.heightAt = state.layout ? groundHeight(state.layout) : undefined; }
     const playersChanged = this.playerFrames.update(state.players, state.localId, state.deltaS, !state.reduceMotion, this.projection.heightAt);
+    const petsChanged = updateMap2dPets(this.pets, this.playerFrames.players, state.deltaS, this.projection.heightAt) && state.presentation !== "simplified";
     writeMap2dFollowProjection(this.projection, state.projection, Boolean(state.following),
       state.localId ? this.playerFrames.players.get(state.localId) : undefined);
     const p = this.projection;
@@ -362,24 +363,24 @@ export class Map2dRenderer {
       state,
       p,
       0,
-      this.portraits.revision + this.petSprites.revision,
+      this.portraits.revision,
     );
     let animatingSprite = false;
     for (const player of this.playerFrames.players.values()) {
-      if (player.visual.danceElapsedS !== undefined || (player.petId && player.visual.motion === "walking") ||
+      if (player.visual.danceElapsedS !== undefined ||
           (state.idleAnimationsEnabled && !player.vehicleId && player.visual.motion === "idle" && player.characterId && this.portraits.idleCycleMs(player.characterId))) {
         animatingSprite = true;
         break;
       }
     }
-    const spriteAnimationDue = state.presentation !== "simplified" && petSpriteAnimationRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs);
+    const spriteAnimationDue = state.presentation !== "simplified" && spriteRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs);
     const propTick = state.reduceMotion ? 0 : propAnimationTick(state.nowMs);
     const propAnimationDue = state.presentation !== "simplified" && propTick !== this.lastPropAnimationTick && this.propsMove;
     if (propAnimationDue) { this.lastPropAnimationTick = propTick; setMap2dPropAnimationTick(propTick); }
     // Keep redrawing while floor tiles are still being built, so a still map sharpens within a few frames.
     const tilesPending = this.detailTilesPending;
     this.detailTilesPending = false;
-    if (playersChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending) {
+    if (playersChanged || petsChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending) {
       this.drawFrame(state);
       if (animatingSprite) this.lastSpriteAnimationDrawMs = state.nowMs;
     }
@@ -475,7 +476,7 @@ export class Map2dRenderer {
         if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.localId ? this.playerFrames.players.get(state.localId) : undefined);
         if (state.editProps) this.drawPropEditing(ctx, p, state);
       },
-      this.petSprites,
+      this.pets,
       state.idleAnimationsEnabled,
     );
     if (doorAnimationActive && !this.doorAnimationFrame) {
@@ -510,7 +511,7 @@ export class Map2dRenderer {
     this.detailTiles.dispose();
     this.ground.dispose();
     this.portraits.dispose();
-    this.petSprites.dispose();
+    this.pets.clear();
     this.playerFrames.clear();
     this.lastSpriteAnimationDrawMs = Number.NEGATIVE_INFINITY;
     this.staticLayoutSource = undefined;

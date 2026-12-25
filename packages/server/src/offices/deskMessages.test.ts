@@ -72,3 +72,23 @@ test("a person who asks too often gets an answer but no lookup", async () => {
   assert.deepEqual([f.lookups, f.starts], [[], []]);
   assert.deepEqual(f.events, [{ status: "unreachable", message: "Desk lookup is busy. Try again shortly." }]);
 });
+
+test("every answer carries the number of its press, also when Stop or a new map ends the lookup", async () => {
+  const f = fixture();
+  const messages = new DeskMessages(OFFICE_ID, f.state, { destination: f.destination });
+  const press = { deskId: DESK_ID, requestId: "press-1" };
+  await messages.command(f.client, press);
+  assert.equal((f.starts[0] as unknown[])[3], "press-1");
+  const denied = new DeskMessages(OFFICE_ID, f.state, { destination: async () => { throw new Error("Claim this desk before returning to it."); } });
+  await denied.command(f.client, press);
+  assert.deepEqual(f.events.splice(0), [{ status: "unreachable", message: "Claim this desk before returning to it.", requestId: "press-1" }]);
+  const stopped = messages.command(f.client, press);
+  messages.invalidate(f.client.sessionId, { status: "cancelled" });
+  messages.invalidate(f.client.sessionId, { status: "cancelled" });
+  await stopped;
+  const changed = messages.command(f.client, press);
+  messages.invalidateAll({ status: "cancelled", message: "The office changed." });
+  await changed;
+  assert.deepEqual(f.events, [{ status: "cancelled", requestId: "press-1" }, { status: "cancelled", message: "The office changed.", requestId: "press-1" }]);
+  assert.equal(f.starts.length, 1);
+});

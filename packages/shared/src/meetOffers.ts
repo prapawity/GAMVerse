@@ -57,6 +57,10 @@ export type MeetNoticeKind = typeof MEET_NOTICE_KINDS[number];
 export type MeetNotice = { offerId: string; offerKind: MeetOfferKind; kind: MeetNoticeKind; sessionId: string; name: string };
 /** All words about invitations. They move into the table with Thai and English later. */
 export const MEET_WORDS = {
+  askedToMeet: "You asked {name} to meet",
+  asksToMeet: "{name} wants to meet you",
+  askedToCome: "You asked {name} to come",
+  asksToCome: "{name} asks you to come",
   waiting: "Waiting for an answer",
   acceptedMeet: "Accepted. You both walk to a free meeting room.",
   acceptedComing: "{name} is on the way to you.",

@@ -493,7 +493,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       admit: sessionId => this.teleportLimiter.admit(sessionId),
       navigationIntent: sessionId => this.navigationIntent(sessionId),
       player: sessionId => this.state.players.get(sessionId),
-      start: (sessionId, player, zone) => this.startDeskRoute(sessionId, player, zone),
+      start: (sessionId, player, zone, requestId) => this.startDeskRoute(sessionId, player, zone, requestId),
     });
     registerDeskMessages(this, this.deskTravel);
     registerJourneyMessages(this, {
@@ -600,7 +600,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     return { ...session, officeId: join.officeId, roomKey: "lobby", officeRole: role, mediaIdentity: identity, availability };
   }
 
-  private startDeskRoute(sessionId: string, player: PlayerState, zone: RoomLayoutZone) {
+  private startDeskRoute(sessionId: string, player: PlayerState, zone: RoomLayoutZone, requestId?: string) {
     const current = this.mapLayout.zones.find(entry => entry.id === zone.id && entry.kind === "private");
     // Desk assignment zones are deliberately excluded from private media
     // access, so canEnterMediaZone() returns false for them even for their
@@ -610,7 +610,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     if (!current || current.ownerUsername !== player.username || current.x !== zone.x || current.z !== zone.z
       || locks.has(current.id) && !this.canEnterMediaZone(sessionId, current.id)) return false;
     this.stopFollowing(sessionId);
-    this.journeys.start(sessionId, { kind: "desk", zoneId: current.id });
+    this.journeys.start(sessionId, { kind: "desk", zoneId: current.id }, { requestId });
     return true;
   }
 
@@ -1104,7 +1104,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       this.navigationGeometryRevision += 1;
       this.collisionRevision += 1;
     }
-    const pendingDesks = new Set(navigationChanged ? this.deskTravel?.invalidateAll() : undefined);
+    if (navigationChanged) this.deskTravel?.invalidateAll({ status: "cancelled", message: DESK_MAP_CHANGED_LABEL });
     realtimeRuntimeMetrics.increment("mapApplies");
     const affectedOwners = affectedDeskOwners(this.mapLayout, nextLayout);
     this.mapConfig = config;
@@ -1117,7 +1117,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const assignment = deskAssignmentFences.current(this.officeId);
     if (assignment && configVersion >= assignment.newConfigVersion) this.privacy?.releaseAssignment(assignment.operationId);
     if (navigationChanged) this.endChangedDeskJourneys();
-    for (const sessionId of pendingDesks) this.clients.find(client => client.sessionId === sessionId)?.send("auto-move-status", { status: "cancelled", message: DESK_MAP_CHANGED_LABEL });
     this.refreshVehicleCollisionWorlds();
     let detachedVehicles = false;
     for (const [sessionId, player] of this.state.players) {
@@ -1547,10 +1546,10 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   /** The person stops: with a key, with the Stop button, or by moving on their own. */
   private stopTravel(sessionId: string) {
-    const deskWasPending = this.deskTravel?.invalidate(sessionId);
+    this.deskTravel?.invalidate(sessionId, { status: "cancelled" });
     this.navigationIntent(sessionId);
     this.stopFollowing(sessionId);
-    if (!this.journeys.cancel(sessionId) && deskWasPending) this.clients.find(client => client.sessionId === sessionId)?.send(JOURNEY_STATUS_EVENT, { status: "cancelled" });
+    this.journeys.cancel(sessionId);
   }
 
   /** Office size, parked cars and locked rooms as they count for this person now. A driver takes the car along. */

@@ -1,3 +1,4 @@
+import { isValidStatusRequestId } from "./availability.js";
 import type { Position } from "./index.js";
 
 /** Every step of a journey reaches the person who walks under this name. */
@@ -5,7 +6,6 @@ export const JOURNEY_STATUS_EVENT = "auto-move-status";
 export const SIT_EVENT = "sit";
 export const STAND_EVENT = "stand";
 export const SEAT_OFFER_EVENT = "seat-offer";
-const MAX_REQUEST_ID_CHARS = 64;
 const MAX_TARGET_SESSION_ID_CHARS = 128;
 const MAX_SEAT_ID_CHARS = 200;
 
@@ -36,7 +36,8 @@ export const JOURNEY_WORDS = {
   arrivedAt: "You are with {name}",
   sitting: "You sit down",
   stop: "Stop",
-  sit: "Sit down",
+  sit: "Sit here",
+  close: "Close",
   lie: "Lie down",
   stand: "Stand up",
   noAnswer: "The office did not answer. Please press again.",
@@ -77,7 +78,7 @@ export function journeySentence(status: JourneyStatus): string | null {
 
 const record = (value: unknown): Record<string, unknown> | null => typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const text = (value: unknown, maxChars: number): value is string => typeof value === "string" && value.length > 0 && value.length <= maxChars;
-const requestId = (value: unknown) => value === undefined || text(value, MAX_REQUEST_ID_CHARS);
+const requestId = (value: unknown) => value === undefined || isValidStatusRequestId(value);
 
 /** A pressed place. `randomVehicle` comes from older pages and has no meaning any more. */
 export function isValidAutoMoveInput(value: unknown): value is { x: number; z: number; randomVehicle?: boolean; requestId?: string } {
@@ -104,4 +105,10 @@ export function isJourneyStatus(value: unknown): value is JourneyStatus {
   const destination = status.destination === undefined ? {} : record(status.destination);
   return destination !== null && (status.destination === undefined || Number.isFinite(destination.x) && Number.isFinite(destination.z))
     && ["name", "aim", "reason", "requestId", "message"].every(key => status[key] === undefined || typeof status[key] === "string");
+}
+
+export function isSeatOffer(value: unknown): value is SeatOffer {
+  if (value === null) return true;
+  const offer = record(value);
+  return offer !== null && text(offer.seatId, MAX_SEAT_ID_CHARS) && typeof offer.lie === "boolean";
 }

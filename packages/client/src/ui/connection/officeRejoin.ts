@@ -14,7 +14,7 @@ export const REJOIN_BACKOFF_MULTIPLIER = 1.5;
 /** When the network of a whole office comes back, its people do not press all at once. */
 export const NETWORK_BACK_SPREAD_MS = 1_500;
 /** The server lets a join wait up to 15 s while the office opens; a dead line would otherwise wait for minutes. */
-export const JOIN_TIMEOUT_MS = 40_000;
+export const JOIN_TIMEOUT_MS = 20_000;
 
 /**
  * Why the line to the office ended. "lost" and "full" (no seat, or no free place to stand) try again by themselves, the

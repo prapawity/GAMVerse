@@ -21,11 +21,11 @@ test("without a line nobody knows how many are here, and what was on is lost, no
   assert.deepEqual([now.office.here, now.mic.state, now.audience.hear], [null, "lost", 0]);
 });
 
-test("a mic that the computer has taken away does not look on, and nobody is said to hear me", () => {
-  const now = state({ conversation: meeting, voice: { ...source().voice, mic: true, micTaken: true } });
+test("a mic that delivers nothing does not look on, and nobody is said to hear me", () => {
+  const now = state({ conversation: meeting, voice: { ...source().voice, mic: true, micUnheard: true } });
   assert.equal(now.mic.state, "lost"); assert.equal(heardLine(now).key, "heard.nobody");
   assert.equal(devicePress("mic", now.mic.state).join(" "), "setMic false");
-  assert.equal(state({ voice: { ...source().voice, micTaken: true } }).mic.state, "off");
+  assert.equal(state({ voice: { ...source().voice, micUnheard: true } }).mic.state, "off");
 });
 
 test("a short loss of the office line does not say that nobody hears me while the voice goes on", () => {

@@ -4,7 +4,7 @@ import type { MeetOffer } from "@gammyverse/shared";
 import { NO_MICROPHONE_FACTS, type MicrophoneFacts } from "../media/microphoneCare";
 import { microphoneNotice } from "../media/microphoneNotice";
 import { awayName, journeyMatter, mattersOf, meetMatter, shownMatters, type MattersSource } from "./matters";
-import { ownMicMatter } from "./ownMic";
+import { deliversNothing, ownMicMatter } from "./ownMic";
 import { NOW } from "./testOffice";
 
 const QUIET: MattersSource = {
@@ -89,4 +89,8 @@ test("what is wrong with my own mic is said once, and better than the refusal of
   assert.deepEqual(kinds({ voice: { ...voice, ownMic: of({ found: { id: "usb", name: "" } }), error: "No microphone was found." } }), ["micNews", "deviceProblem"]);
   assert.deepEqual((of({ found: { id: "usb", name: "" } }) as { text: unknown }).text, ["sound.found", { name: "another mic" }]);
   const taken = of({ interrupted: true }); assert.ok(taken && "acts" in taken && taken.acts.length === 1, "a phone shows only what has a button");
+});
+
+test("a mic that was taken away or gives only silence is not heard, a new mic changes nothing about that", () => {
+  assert.deepEqual([{}, { on: true }, { on: true, interrupted: true }, { on: true, silent: true }].map((facts) => deliversNothing({ ...NO_MICROPHONE_FACTS, ...facts })), [false, false, true, true]);
 });

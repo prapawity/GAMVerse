@@ -28,7 +28,7 @@ import { missedOf } from "./activity";
 import { chatsOf } from "./chats";
 import { deviceTrouble } from "./englishNews";
 import { mattersOf, shownMatters } from "./matters";
-import { ownMicMatter } from "./ownMic";
+import { deliversNothing, ownMicMatter } from "./ownMic";
 import { officeFrameState, whyNoVoice, type OfficeRole, type OfficeSource } from "./officeFrameState";
 import { officeFrameWishes, type OfficeActs } from "./officeFrameWishes";
 import { nameOf, stateOf, type Here, type OfficePerson } from "./people";
@@ -151,7 +151,7 @@ export function OfficeStage(props: OfficeStageProps) {
     myDeskZone: props.desk.myZoneId, following: props.following?.sessionId ?? null, speaking: { now: social.spotlight.usernames, asked: social.spotlightRequests.outgoing.map((request) => request.targetUsername), air: props.air },
     conversation, mode, talkSinceMs: since.current.atMs, locked: door?.locked ?? null, mayLock: Boolean(door?.capabilities.lock || door?.capabilities.unlock),
     recording: recording.state === "recording" || recording.state === "finalizing" ? { name: recording.isRequester ? user.nickname ?? me : recording.requesterName, mine: recording.isRequester } : null,
-    voice: { ...voice, micTaken: voice.micFacts.interrupted, present: voice.connected ? viewer.present : null, mayShare: maySharesScreen, trouble: trouble ? { [trouble.device]: trouble.why } : {} }, screens, seenScreen,
+    voice: { ...voice, micUnheard: deliversNothing(voice.micFacts), present: voice.connected ? viewer.present : null, mayShare: maySharesScreen, trouble: trouble ? { [trouble.device]: trouble.why } : {} }, screens, seenScreen,
     reservations: bookings.reservations, bookingBusy: bookings.busy, booked: bookings.done, dayMs, matters, invite: { link: props.invite.link, busy: props.invite.busy, problem: props.invite.failed ? say("media.failed") : null },
     chats: (people) => chatsOf({ ...chat, me, people, openId: reading, online: !lost, newWhenOpened: ui.chat?.unread ?? 0 }),
     missed: activities.state === "ready" ? { state: "ready", items: missedOf(activities.items, props.waves, me, nameOfUser, (username) => pictures.get(username) ?? null, (said) => speak(say, said)) } : activities,

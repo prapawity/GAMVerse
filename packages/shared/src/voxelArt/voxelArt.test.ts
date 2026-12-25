@@ -103,6 +103,15 @@ test("faces cover every open side exactly once and never float in the air", () =
   }
 });
 
+test("a large hollow model costs little more than one look at each cube", () => {
+  const n = 48, house = new ArtGrid(n, n, n).box(0, 0, 0, n, n, n, RED).box(2, 0, 2, n - 4, n - 2, n - 4, null), faces = gridFaces(house);
+  let reads = 0;
+  const counted = new Proxy(house.cells, { get: (cells, key) => { reads += 1; return Reflect.get(cells, key); } });
+  Object.defineProperty(house, "cells", { value: counted });
+  assert.deepEqual(gridFaces(house), faces);
+  assert.ok(reads < n ** 3 * 4, `${(reads / n ** 3).toFixed(1)} looks per cube`);
+});
+
 test("face corners run counter-clockwise seen from outside, so nothing is drawn inside out", () => {
   for (const face of gridFaces(new ArtGrid(3, 4, 5).box(0, 0, 0, 3, 4, 5, RED))) {
     const [a, b, c] = face.corners;

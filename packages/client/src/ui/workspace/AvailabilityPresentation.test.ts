@@ -3,6 +3,9 @@ import test from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AvailabilityChip } from "./AvailabilityChip";
+import { USER_STATUS_PRESENTATIONS } from "../../presencePresentation";
+import { personBadge } from "../../world/people/personTag";
+import { personPresenceLabel } from "./peopleDirectory";
 import { availabilityEffectLabel, customStatusFromFields, customStatusLabel } from "./AvailabilityPresentation";
 
 Object.assign(globalThis, { React });
@@ -25,4 +28,11 @@ test("a status says what it does to voice and offers the way back, without cover
   const chip = renderToStaticMarkup(React.createElement(AvailabilityChip, { status: "in-meeting", conversation: "meeting", disabled: false, onBack() {} }));
   assert.match(chip, /In meeting/); assert.match(chip, /your meeting stays connected/); assert.match(chip, /<button[^>]*>Back to Available/);
   assert.doesNotMatch(chip, /dialog|overlay/);
+});
+
+test("a short absence says Back soon everywhere and never why", () => {
+  const person = { username: "ada", displayName: "Ada", presence: "online", status: "toilet", nearby: true, handRaised: false } as const;
+  const { label, icon, badgeIcon } = USER_STATUS_PRESENTATIONS.toilet;
+  assert.deepEqual([label, personPresenceLabel(person)], ["Back soon", "Back soon"]);
+  for (const sign of [icon, badgeIcon, personBadge({ status: "toilet" })?.icon]) assert.equal(sign, "↩");
 });

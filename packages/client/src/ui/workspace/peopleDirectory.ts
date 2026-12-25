@@ -1,5 +1,6 @@
 import type { UserStatus } from "@gammyverse/shared";
 import type { CustomStatusFields } from "./AvailabilityPresentation";
+import { USER_STATUS_PRESENTATIONS } from "../../presencePresentation";
 
 export type DirectoryPerson = CustomStatusFields & {
   username: string;
@@ -20,7 +21,7 @@ const DIRECTORY_GROUPS: ReadonlyArray<readonly [DirectoryGroupId, string]> = [
 ];
 const PRESENCE_LABELS: Record<DirectoryPerson["status"], string> = {
   available: "In the office", "do-not-disturb": "Do not disturb", "in-meeting": "In meeting",
-  away: "Away", toilet: "Toilet", lunch: "Lunch", "coffee-break": "Coffee break",
+  away: "Away", toilet: USER_STATUS_PRESENTATIONS.toilet.label, lunch: "Lunch", "coffee-break": "Coffee break",
 };
 const OFFLINE_LABEL = "Offline";
 const RECONNECTING_LABEL = "Reconnecting";

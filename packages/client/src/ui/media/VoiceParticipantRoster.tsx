@@ -3,6 +3,7 @@ import type { UserStatus } from "@gammyverse/shared";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { playerName } from "../../identity/playerName";
+import { USER_STATUS_PRESENTATIONS } from "../../presencePresentation";
 
 export type VoiceRosterStatus = UserStatus;
 export type VoiceRosterPerson = {
@@ -25,7 +26,7 @@ const STATUS_LABELS: Record<VoiceRosterStatus, string> = {
   away: "Away",
   "do-not-disturb": "Do not disturb",
   "in-meeting": "In meeting",
-  toilet: "Toilet",
+  toilet: USER_STATUS_PRESENTATIONS.toilet.label,
   lunch: "Lunch",
   "coffee-break": "Coffee break",
 };

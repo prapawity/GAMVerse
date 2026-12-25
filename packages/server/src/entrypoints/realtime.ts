@@ -87,6 +87,7 @@ const server = defineServer({
     });
     // "kick" is the older name. Both read the membership again: a changed role stays connected, a removed person does not.
     app.post(["/internal/members/recheck", "/internal/members/kick"], memberRecheckEndpoint(serviceToken, OfficeRoom.recheckMember));
+    app.post("/internal/members/bookings", memberRecheckEndpoint(serviceToken, OfficeRoom.tellAboutBookings));
       app.post("/media/spotlight-token", spotlightTokenEndpoint);
       app.post("/media/meeting-token", conversationTokenEndpoint("meeting"));
       app.post("/media/private-token", conversationTokenEndpoint("private"));

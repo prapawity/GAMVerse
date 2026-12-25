@@ -6,7 +6,7 @@ import type { HttpRequest, HttpResponse } from "./middleware.js";
 import { registerMeetingReservationEndpoints } from "./meetingReservationEndpoints.js";
 
 type Handler = (request: HttpRequest, response: HttpResponse) => Promise<void>;
-function setup(authenticated: boolean, create: () => Promise<unknown>) {
+function setup(authenticated: boolean, create: () => Promise<unknown>, bookedBy = "alice", told: unknown[] = []) {
   const routes = new Map<string, Handler>();
   const app = {
     get: (path: string, handler: Handler) => routes.set(`GET ${path}`, handler),
@@ -17,10 +17,12 @@ function setup(authenticated: boolean, create: () => Promise<unknown>) {
   const service = {
     listMeetingReservations: async () => ({ reservations: [] }),
     createMeetingReservation: create,
-    cancelMeetingReservation: async () => ({ cancelled: true }),
+    cancelMeetingReservation: async () => ({ cancelled: true, bookedBy }),
     restoreMeetingReservation: create,
+    listBookingNotices: async () => ({ notices: [] }),
+    closeBookingNotice: async () => { throw new Error("Meeting reservation ID is invalid."); },
   };
-  registerMeetingReservationEndpoints(app, { session, service } as Parameters<typeof registerMeetingReservationEndpoints>[1]);
+  registerMeetingReservationEndpoints(app, { session, service, notify: async (action: string, body: unknown) => { told.push([action, body]); } } as Parameters<typeof registerMeetingReservationEndpoints>[1]);
   return routes;
 }
 
@@ -64,7 +66,21 @@ test("over-capacity room reservations return a conflict response", async () => {
 
 test("taking a cancellation back answers with the booking, or with a conflict when somebody else has the room", async () => {
   const path = "POST /offices/:officeId/meeting-reservations/:reservationId/restore";
-  assert.deepEqual(await invoke(setup(true, async () => ({ reservation: { id: "1" } })).get(path)!), { status: 200, body: { reservation: { id: "1" } } });
+  const reservation = { id: "1", createdBy: "alice" };
+  assert.deepEqual(await invoke(setup(true, async () => ({ reservation })).get(path)!), { status: 200, body: { reservation } });
   assert.equal((await invoke(setup(true, async () => { throw new MeetingReservationConflict(); }).get(path)!)).status, 409);
   assert.equal((await invoke(setup(true, async () => { throw new Error("Meeting reservation not found."); }).get(path)!)).status, 404);
+});
+
+test("the page of the person who booked hears it when somebody else gives the room back or books it again", async () => {
+  const cancel = "DELETE /offices/:officeId/meeting-reservations/:reservationId", restore = "POST /offices/:officeId/meeting-reservations/:reservationId/restore";
+  const told: unknown[] = [], again = async () => ({ reservation: { id: "1", createdBy: "bob" } });
+  await invoke(setup(true, again, "alice", told).get(cancel)!);
+  assert.deepEqual(told, [], "alice gave back her own room");
+  await invoke(setup(true, again, "bob", told).get(cancel)!);
+  await invoke(setup(true, again, "bob", told).get(restore)!);
+  assert.deepEqual(told, Array(2).fill(["members/bookings", { officeId: "office", username: "bob" }]));
+  assert.equal((await invoke(setup(false, again).get("GET /offices/:officeId/booking-notices")!)).status, 401);
+  assert.deepEqual((await invoke(setup(true, again).get("GET /offices/:officeId/booking-notices")!)).body, { notices: [] });
+  assert.equal((await invoke(setup(true, again).get("POST /offices/:officeId/booking-notices/:reservationId/close")!)).status, 400);
 });

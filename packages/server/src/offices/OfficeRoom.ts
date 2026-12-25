@@ -31,7 +31,7 @@ import { trackReconnectionSeat } from "./reconnectionSeat.js";
 import { readReconnectAccess, reconnectRefusalCode, SessionSecurity } from "./sessionSecurity.js";
 import { registerSocialMessages, unregisterSocialMessages, socialPeople } from "./socialMessages.js";
 import { Spotlight, spotlightDepartureReason, type SpotlightDeparture } from "./spotlight.js";
-import { APP_VERSION, MAP_REVISION_EVENT, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, isOfficeId } from "@gammyverse/shared";
+import { APP_VERSION, BOOKING_NOTICES_EVENT, MAP_REVISION_EVENT, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, isOfficeId } from "@gammyverse/shared";
 import { SIGN_IN_ENDED_REASON, mayEditMap, recheckMember } from "./memberAccess.js";
 import { createOfficeAdmission, readJoinAccess, readOfficeCapacity, refuseJoin, requirePlace, type OfficePlaces } from "./officeAdmission.js";
 import { OfficeRoomDirectory } from "./officeRoomDirectory.js";
@@ -1046,8 +1046,12 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   /** Reads sign-in and role of a connected person again, in one office or in all. */
   static async recheckMember(username: string, officeId?: string) {
-    const rooms = officeId ? [...OfficeRoom.roomsByOffice.get(officeId) ?? []] : [...OfficeRoom.roomsByOffice.values()].flatMap(entry => [...entry]);
-    await Promise.all(rooms.map(room => room.recheckPerson(username)));
+    await Promise.all(OfficeRoom.roomsOf(officeId).map(room => room.recheckPerson(username)));
+  }
+  private static roomsOf(officeId?: string) { return officeId ? [...OfficeRoom.roomsByOffice.get(officeId) ?? []] : [...OfficeRoom.roomsByOffice.values()].flatMap(entry => [...entry]); }
+
+  static async tellAboutBookings(username: string, officeId?: string) {
+    for (const room of OfficeRoom.roomsOf(officeId)) for (const client of room.clients) if (room.usernamesBySessionId.get(client.sessionId) === username) client.send(BOOKING_NOTICES_EVENT, {});
   }
 
   static broadcastPlatformFeatures(flags: { mapEditing: boolean; propEditing: boolean }) {

@@ -11,6 +11,7 @@ const browserPlace = (): Place | null => { try { return window.localStorage; } c
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 export const WAVE_WORDS = {
+  region: "Waves and news for you",
   waved: (name: string) => `${name} waved to you`,
   when: (at: number, now = Date.now()) => {
     const then = new Date(at);

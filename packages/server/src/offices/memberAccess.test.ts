@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { after, mock } from "node:test";
 import type { Client } from "@colyseus/core";
-import { ACCESS_REVOKED_CLOSE_CODE, DEFAULT_CHARACTER_ID, OFFICE_ROLE_EVENT, PlayerState, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
+import { ACCESS_REVOKED_CLOSE_CODE, BOOKING_NOTICES_EVENT, DEFAULT_CHARACTER_ID, OFFICE_ROLE_EVENT, PlayerState, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
 
 /** Long enough that reading the session does not extend it. */
 const SESSION_LEFT_MS = 30 * 24 * 60 * 60 * 1000;
@@ -93,5 +93,16 @@ test("a database error throws nobody out and is reported to the caller", async (
     f.answers.broken = true;
     await assert.rejects(OfficeRoom.recheckMember("alice", officeId(4)), /database is away/);
     assert.deepEqual(f.left, []);
+  } finally { f.cleanup(); }
+});
+
+test("news about a booking reaches the person it belongs to, and nobody else", async () => {
+  const f = await fixture(5);
+  try {
+    await OfficeRoom.tellAboutBookings("bob", officeId(5));
+    await OfficeRoom.tellAboutBookings("alice", officeId(99));
+    assert.deepEqual(f.sent.filter(entry => entry.event === BOOKING_NOTICES_EVENT), []);
+    await OfficeRoom.tellAboutBookings("alice", officeId(5));
+    assert.equal(f.sent.filter(entry => entry.event === BOOKING_NOTICES_EVENT).length, 1);
   } finally { f.cleanup(); }
 });

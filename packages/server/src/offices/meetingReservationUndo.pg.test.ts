@@ -6,6 +6,7 @@ const skip = SKIP_WITHOUT_DATABASE;
 const testDatabase = skip ? null : await createTestDatabase();
 const { closeDatabase, database, initializeDatabase } = await import("../infra/db.js");
 const { createOffice } = await import("./repository.js");
+const { closeBookingNotice, listBookingNotices } = await import("./bookingNotices.js");
 const { cancelMeetingReservation, listMeetingReservations, restoreMeetingReservation } = await import("./meetingReservations.js");
 after(async () => { await closeDatabase(); await testDatabase?.remove(); });
 let office = "";
@@ -48,4 +49,28 @@ test("nobody loses a room to an undo, and strangers cannot use it", { skip }, as
   await cancelMeetingReservation("ben", false, office, newer);
   await database!.query("UPDATE app_office_meeting_reservations SET cancelled_at = now() - interval '5 minutes' WHERE id = $1", [id]);
   await assert.rejects(restoreMeetingReservation("ann", false, office, id), /too long ago/);
+});
+
+test("the person who booked is told when somebody else gives the room back, until they have closed it", { skip }, async () => {
+  const notices = async (person: string) => (await listBookingNotices(person, office)).notices;
+  const id = await book("ann", "told", 5), own = await book("ann", "own", 5);
+  assert.deepEqual(await cancelMeetingReservation("ann", false, office, own), { cancelled: true, bookedBy: "ann" });
+  assert.deepEqual(await notices("ann"), [], "nobody is told what they did themselves");
+  assert.deepEqual(await cancelMeetingReservation("owner", false, office, id), { cancelled: true, bookedBy: "ann" });
+  assert.deepEqual((await notices("ann")).map((item) => [item.id, item.title, item.zoneName, item.givenBackBy]), [[id, "Weekly sync", "Room", "owner"]]);
+  assert.deepEqual([await notices("ben"), await notices("owner")], [[], []]);
+
+  await restoreMeetingReservation("owner", false, office, id);
+  assert.deepEqual(await notices("ann"), [], "Undo takes the notice back too");
+  await cancelMeetingReservation("owner", false, office, id);
+  await closeBookingNotice("ben", office, id);
+  assert.equal((await notices("ann")).length, 1, "only the person who booked can close it");
+  await closeBookingNotice("ann", office, id);
+  await closeBookingNotice("ann", office, id);
+  assert.deepEqual(await notices("ann"), []);
+
+  const old = await book("ann", "over", -300);
+  await cancelMeetingReservation("owner", false, office, old);
+  assert.deepEqual(await notices("ann"), [], "a meeting of long ago is no news");
+  await assert.rejects(listBookingNotices("stranger", office), /access denied/);
 });

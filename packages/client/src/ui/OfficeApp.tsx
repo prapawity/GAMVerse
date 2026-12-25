@@ -139,6 +139,7 @@ import { MaintainerSystemPanel } from "./MaintainerSystemPanel";
 import { MaintainerWorkspaceNav, type MaintainerWorkspaceSection } from "./MaintainerWorkspaceNav";
 import { createMeetingRoomUrl, getMeetingRouteOfficeId, getMeetingRouteZoneId, shouldPreserveMeetingRoute } from "./meetings/meetingRoute";
 import { MeetingNotesDialog } from "./meetings/MeetingNotesDialog";
+import { BookingNoticeAlerts } from "./meetings/BookingNoticeAlerts";
 import { MeetingReservationsDialog } from "./meetings/MeetingReservationsDialog";
 import { MeetingToolsMenu } from "./meetings/MeetingToolsMenu";
 import { browserPrejoinStorage, readPrejoinSkipPreference, writePrejoinSkipPreference } from "./meetings/prejoinPreference";
@@ -3052,7 +3053,9 @@ export function OfficeApp() {
       </div>}
       <WaveAlerts waves={waves.waves} busy={!playersRef.current.has(localSessionIdRef.current ?? "") || availabilityPolicy(userStatus).suppressInterruptions}
         sessionOf={(username) => [...playersRef.current].find(([, player]) => player.username === username && player.presence === "online")?.[0] ?? null}
-        onWalk={(targetSessionId) => roomRef.current?.send("auto-move-to-player", { targetSessionId })} onDismiss={waves.dismiss} />
+        onWalk={(targetSessionId) => roomRef.current?.send("auto-move-to-player", { targetSessionId })} onDismiss={waves.dismiss}>
+        <BookingNoticeAlerts endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} room={status === "connected" ? roomRef.current : null} onBookAgain={() => setMeetingReservationsOpen(true)} />
+      </WaveAlerts>
 
       <div ref={audioOutputRef} className="audio-output" aria-label="Meeting audio" />
       {voiceError && <div className="voice-error" role="alert">{voiceError}<button onClick={() => setVoiceError(null)} aria-label="Dismiss audio error">×</button></div>}

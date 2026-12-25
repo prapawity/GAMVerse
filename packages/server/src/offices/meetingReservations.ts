@@ -127,15 +127,16 @@ export async function cancelMeetingReservation(username: string, isMaintainer: b
     await client.query("BEGIN");
     const role = await officeRoleWithinTransaction(client, username, officeId, isMaintainer);
     if (!role) throw new Error(OFFICE_ACCESS_LABEL);
-    const result = await client.query(
-      `UPDATE app_office_meeting_reservations SET cancelled_at = now()
+    const result = await client.query<{ created_by: string }>(
+      `UPDATE app_office_meeting_reservations SET cancelled_at = now(), cancelled_by = $3, cancel_seen_at = NULL
       WHERE id = $1 AND office_id = $2 AND cancelled_at IS NULL
-        AND (created_by = $3 OR $4::boolean)`,
+        AND (created_by = $3 OR $4::boolean) RETURNING created_by`,
       [reservationId, officeId, username, ["owner", "admin", "maintainer"].includes(role)],
     );
     if (!result.rowCount) throw new Error("Meeting reservation not found or you cannot cancel it.");
     await client.query("COMMIT");
-    return { cancelled: true };
+    // The person who booked is told (bookingNotices.ts); the caller passes it on to the office.
+    return { cancelled: true, bookedBy: result.rows[0]!.created_by };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -165,7 +166,7 @@ export async function restoreMeetingReservation(username: string, isMaintainer: 
       WHERE office_id = $1 AND zone_id = $2 AND cancelled_at IS NULL AND starts_at < $4 AND ends_at > $3 LIMIT 1`, [officeId, row.zone_id, row.starts_at, row.ends_at],
     );
     if (taken.rowCount) throw new MeetingReservationConflict();
-    await client.query("UPDATE app_office_meeting_reservations SET cancelled_at = NULL WHERE id = $1", [reservationId]);
+    await client.query("UPDATE app_office_meeting_reservations SET cancelled_at = NULL, cancelled_by = NULL, cancel_seen_at = NULL WHERE id = $1", [reservationId]);
     await client.query("COMMIT");
     return { reservation: mapReservation(row) };
   } catch (error) {

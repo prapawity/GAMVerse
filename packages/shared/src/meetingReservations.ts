@@ -12,6 +12,11 @@ export type CreateMeetingReservation = {
   endsAt: string;
 };
 
+/** Sent without content to a person whose booking somebody else gave back or booked again; the page then asks for the notices. */
+export const BOOKING_NOTICES_EVENT = "booking-notices";
+/** Somebody else gave back a room that this person had booked. */
+export type BookingNotice = { id: string; title: string; zoneName: string; startsAt: string; endsAt: string; /** Shown name. */ givenBackBy: string };
+
 const ISO_WITH_TIMEZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export function isCreateMeetingReservation(value: unknown, nowMs = Date.now()): value is CreateMeetingReservation {

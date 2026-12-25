@@ -7,7 +7,7 @@ export const BOOKING_WORDS = {
   givenBack: (title: string, room: string) => `Given back: ${title}, ${room}.`,
   undo: "Undo",
   /** An admin gave back the room of somebody else. */
-  notTold: (name: string) => `${name} booked it and does not know yet.`,
+  told: (name: string) => `${name} had booked it and will be told.`,
   writeTo: (name: string) => `Write to ${name}`,
   notGivenBack: "The room is still booked: the office did not answer. Try again.",
   goneAlready: "This booking is not there any more.",

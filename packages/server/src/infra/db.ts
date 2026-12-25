@@ -78,6 +78,7 @@ export async function initializeDatabase() {
     { version: 44, file: "044_office_chat_reads.sql" },
     { version: 45, file: "045_registration_flag.sql" },
     { version: 46, file: "046_kept_work.sql" },
+    { version: 48, file: "048_booking_notices.sql" },
   ];
   const client = await database.connect();
   try {

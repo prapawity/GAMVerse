@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FeatherIcon } from "../FeatherIcon";
 import { readWave, shownWaves, storedWaves, WAVE_WORDS, withWave, type Wave } from "./waves";
 
@@ -15,10 +15,11 @@ export function useWaves(officeId: string, username: string) {
   };
 }
 
-export function WaveAlerts({ waves, busy, sessionOf, onWalk, onDismiss }: { waves: readonly Wave[]; busy: boolean; /** The person's session while they are in the office; it changes when they come back. */ sessionOf(username: string): string | null; onWalk(sessionId: string): void; onDismiss(username: string): void }) {
+/** `children`: other news for this person, which stand above the waves in the same place. */
+export function WaveAlerts({ children, waves, busy, sessionOf, onWalk, onDismiss }: { children?: ReactNode; waves: readonly Wave[]; busy: boolean; /** The person's session while they are in the office; it changes when they come back. */ sessionOf(username: string): string | null; onWalk(sessionId: string): void; onDismiss(username: string): void }) {
   const { shown, more } = shownWaves(waves, busy);
-  if (!shown.length) return null;
-  return <div className="social-alert-stack wave-alert-stack" role="region" aria-label="Waves from people">
+  return <div className="social-alert-stack wave-alert-stack" role="region" aria-label={WAVE_WORDS.region}>
+    {children}
     {shown.map((wave) => {
       const session = sessionOf(wave.senderUsername);
       return <div className="social-alert wave-alert" key={wave.senderUsername} role="status">

@@ -40,3 +40,9 @@ test("every sentence that the server says to people has Thai", () => {
   }
   assert.deepEqual(missing, []);
 });
+
+test("an office that was only half made says so in Thai, with the reason", () => {
+  assert.equal(th("Office created, but its generated map could not be saved: ลองอีกครั้ง"), "สร้างออฟฟิศแล้ว แต่บันทึกแผนที่ไม่ได้ ลองอีกครั้ง");
+  assert.equal(th("Office created and map saved, but its furniture could not be saved: the server stored 3 of 9 items. Please open Edit map and save the props again."), "สร้างออฟฟิศและแผนที่แล้ว แต่เก็บของในห้องได้ 3 จาก 9 ชิ้น เปิดแต่งห้อง แล้วบันทึกอีกครั้ง");
+  assert.equal(th("GAMVerse did not answer. Nothing was created. Try again."), "GAMVerse ไม่ตอบ ยังไม่ได้สร้างอะไร ลองอีกครั้ง");
+});

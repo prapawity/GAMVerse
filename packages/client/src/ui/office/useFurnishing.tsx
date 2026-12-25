@@ -7,6 +7,7 @@ import type { Editor } from "../editing/useEditor";
 import { PropThumbnail } from "../PropThumbnail";
 import { PropInteractionEditor } from "../social/PropInteractionPanel";
 import { useShownSettings } from "../../settings/browserSettings";
+import { serverText } from "../words/serverText";
 import { useWords } from "../words/useWords";
 import { FIRST_KIND, furnishOf, lineIn, nextColour, pictureAsset, setOfThing, thingsOf } from "./furnishing";
 
@@ -31,7 +32,7 @@ export function useFurnishing(now: FurnishingNow | null, room: string, open: Fra
   }, [holds, take]);
   const picked = now?.editor.value?.find((prop) => prop.id === now.pickedId) ?? null;
   return {
-    state: now && furnishOf({ room, language, kind, find, things, inHand: now.inHand, picked, editor: now.editor, refused: now.refused, words: { notSaved: say("editor.notSaved"), nothingNew: say("editor.nothingNew") }, speak: (said) => speak(say, said) }),
+    state: now && furnishOf({ room, language, kind, find, things, inHand: now.inHand, picked, editor: now.editor, refused: now.refused && serverText(now.refused), words: { notSaved: say("editor.notSaved"), nothingNew: say("editor.nothingNew") }, speak: (said) => speak(say, said) }),
     views: { thing: (id) => <ThingPicture asset={pictureAsset(id)} />, thingNote: (id) => <ThingNote now={now} id={id} /> },
     wishes: now ? {
       open: (panel) => { if (panel === "furnish" || panel === null) return; now.leave(() => open(panel)); }, chooseKind: setKind, findThing: setFind,

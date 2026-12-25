@@ -7,7 +7,7 @@ import { generateCampusMap } from "./campusMapGenerator.js";
 import { CAMPUS_FINISHED_BUILDING_LIMIT } from "./campusFinishedBuildings.js";
 import { campusWorldFromConfig, isPositionWalkable, type WorldConfig } from "./index.js";
 import { readRoomLayout, ROOM_PROP_CATALOG, roomPropCollisionFootprint, roomPropPlacementSupport, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone } from "./roomLayout.js";
-import { MAX_OFFICE_PROPS } from "./officePropLimits.js";
+import { MAX_OFFICE_PROPS } from "./mapLimits.js";
 import { WALL_MOUNTED_ASSETS } from "./campusRoomDecor.js";
 
 const FIXTURES = [

@@ -1,3 +1,4 @@
+import { MAP_LIMITS } from "./mapLimits.js";
 import type { RoomLayout } from "./roomLayout.js";
 import { normalizeAccountUsername } from "./accountUsername.js";
 import { conversationRecord, conversationText } from "./conversationValidation.js";
@@ -20,7 +21,6 @@ export function projectDeskOwners(layout: RoomLayout, desks: readonly OfficeDesk
 
 export type OfficeDeskChangeResult = OfficeDeskSnapshot & { config: unknown };
 const MIN_CONFIG_VERSION_COUNT = 1;
-const MAX_DESKS_COUNT = 250;
 function isOfficeDesk(value: unknown): value is OfficeDesk {
   if (typeof value !== "object" || value === null) return false;
   const desk = value as Partial<OfficeDesk>;
@@ -33,7 +33,7 @@ export function isOfficeDeskSnapshot(value: unknown): value is OfficeDeskSnapsho
   if (typeof value !== "object" || value === null) return false;
   const snapshot = value as Partial<OfficeDeskSnapshot>;
   return Number.isSafeInteger(snapshot.configVersion) && Number(snapshot.configVersion) >= MIN_CONFIG_VERSION_COUNT
-    && Array.isArray(snapshot.desks) && snapshot.desks.length <= MAX_DESKS_COUNT && snapshot.desks.every(isOfficeDesk)
+    && Array.isArray(snapshot.desks) && snapshot.desks.length <= MAP_LIMITS.zones && snapshot.desks.every(isOfficeDesk)
     && new Set(snapshot.desks.map(desk => desk.id)).size === snapshot.desks.length
     && new Set(snapshot.desks.map(desk => desk.zoneId)).size === snapshot.desks.length;
 }

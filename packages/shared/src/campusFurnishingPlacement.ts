@@ -1,7 +1,7 @@
 import { campusStarterPlacements, type StarterPlacement } from "./campusFurnishingTemplates.js";
 import { SHALLOW_TEAM_MEETING_DEPTH_M, TEAM_MEETING_MIN_WIDTH_M, TEAM_MEETING_PROP_BUDGET_COUNT } from "./campusTeamMeetingTemplate.js";
 import { CIVIC_TOWNHALL_PROP_BUDGET_COUNT } from "./campusCivicRoomTemplates.js";
-import { MAX_OFFICE_PROPS } from "./officePropLimits.js";
+import { MAX_OFFICE_PROPS } from "./mapLimits.js";
 import { studioOrdinals } from "./campusStudioVariety.js";
 import { MEETING_SHOWCASE_COUNT, meetingShowcasePlacements } from "./campusMeetingShowcase.js";
 import { outdoorShowcaseProps } from "./campusOutdoorShowcase.js";

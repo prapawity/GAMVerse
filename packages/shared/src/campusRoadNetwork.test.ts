@@ -2,7 +2,7 @@ import { planCompactCampus } from "./campusCompactPlan.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateCampusMap } from "./campusMapGenerator.js";
-import { MAX_OFFICE_PROPS } from "./officePropLimits.js";
+import { MAX_OFFICE_PROPS } from "./mapLimits.js";
 import { readRoomLayout } from "./roomLayout.js";
 import { isRoadNetworkConnected, planRoadConnectors, roadNetworkComponents, roadsConnect, roadsideVergePoints } from "./campusRoadNetwork.js";
 

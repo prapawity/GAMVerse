@@ -5,6 +5,6 @@ export { groundRelief, type GroundRelief, type GroundSideFace, type GroundTop } 
 export { floorBlockers, type FloorBlocker } from "./floorBlockers.js";
 export { levelBlockers, MAX_STEP_M } from "./levelBlockers.js";
 export { lightPoolOf, type LightPool } from "./lightPool.js";
-export { MAX_FLOOR_RISE_M, MAX_MAP_FLOORS } from "./readSurfaces.js";
+export { MAX_FLOOR_RISE_M } from "./readSurfaces.js";
 export { doorPaint, SEE_THROUGH, WALL_LOOKS, WALL_REPEAT_PX, wallColour, withShipWindows, type DoorStyle, type WallLook, type WallPaint } from "./wallLooks.js";
 export { doorLeaves, wallPieces, type DoorLeaf, type WallFace, type WallPiece } from "./wallPieces.js";

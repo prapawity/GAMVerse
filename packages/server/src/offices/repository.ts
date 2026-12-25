@@ -7,7 +7,7 @@ import { recordAuditEvent } from "../infra/audit.js";
 import { randomBytes } from "node:crypto";
 import { MAX_OFFICE_PROPS } from "./limits.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
-import { MAX_MAP_FLOORS, campusWorldFromConfig, isPositionWalkable, isValidPropInteraction, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { MAP_LIMITS, campusWorldFromConfig, isPositionWalkable, isValidPropInteraction, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 export type OfficePersistenceDependencies = {
   store: Pool | null;
@@ -416,20 +416,17 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
     const dimensions = typeof raw.dimensions === "object" && raw.dimensions !== null ? raw.dimensions as Record<string, unknown> : null;
     if (!dimensions || !Number.isFinite(dimensions.width) || !Number.isFinite(dimensions.depth) || Number(dimensions.width) < 40 || Number(dimensions.depth) < 40 || Number(dimensions.width) > 1000 || Number(dimensions.depth) > 1000) throw new Error("Map dimensions must be between 40 and 1000 m.");
   }
-  for (const field of ["props", "zones", "walls", "doors"] as const) {
-    const limit = field === "zones" ? 250 : field === "props" ? MAX_OFFICE_PROPS : 1000;
-    if (raw[field] !== undefined && (!Array.isArray(raw[field]) || raw[field].length > limit)) {
+  for (const field of ["props", "zones", "walls", "doors", "floors", "roadways"] as const) {
+    if (raw[field] !== undefined && (!Array.isArray(raw[field]) || raw[field].length > MAP_LIMITS[field])) {
       throw new Error(`Map ${field} limit exceeded.`);
     }
   }
-  if (raw.roadways !== undefined && (!Array.isArray(raw.roadways) || raw.roadways.length > 500)) throw new Error("Map roadways limit exceeded.");
   const rawRoadways = Array.isArray(raw.roadways) ? raw.roadways : [];
   if (rawRoadways.some((item) => typeof item !== "object" || item === null || typeof (item as Record<string, unknown>).id !== "string"
       || ![(item as Record<string, unknown>).x, (item as Record<string, unknown>).z, (item as Record<string, unknown>).width, (item as Record<string, unknown>).depth].every(Number.isFinite)
       || Number((item as Record<string, unknown>).width) < 1 || Number((item as Record<string, unknown>).depth) < 1)) {
     throw new Error("Map contains unsupported or malformed roadways.");
   }
-  if (raw.floors !== undefined && (!Array.isArray(raw.floors) || raw.floors.length > MAX_MAP_FLOORS)) throw new Error("Map floors limit exceeded.");
   const wallInputs = Array.isArray(raw.walls) ? raw.walls : [];
   if (wallInputs.some((item) => typeof item === "object" && item !== null && "asset" in item && !ROOM_WALL_MODEL_ASSETS.some((asset) => asset === item.asset))) throw new Error("This wall model is not supported.");
   if (wallInputs.some((item) => typeof item === "object" && item !== null && "color" in item && (typeof item.color !== "string" || !/^#[0-9a-f]{6}$/i.test(item.color)))) throw new Error("Wall color must be a hex color.");

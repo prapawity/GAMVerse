@@ -5,7 +5,7 @@ import { TRANSPORTERS } from "./transporters.js";
 import { STUDIO_SIZE_M } from "./campusPrivateRoomTemplate.js";
 import { appendCampusCityBlocks } from "./campusCityBlocks.js";
 import { campusRoomStyle } from "./campusRoomStyles.js";
-import { MAX_OFFICE_PROPS } from "./officePropLimits.js";
+import { MAX_OFFICE_PROPS } from "./mapLimits.js";
 import { placeCampusFinishedBuildings } from "./campusFinishedBuildings.js";
 import { campusRestroomFixtures } from "./campusFurnishingTemplates.js";
 import { RESTROOM_DEPTH_M, RESTROOM_WIDTH_M } from "./campusRestroomFixtures.js";

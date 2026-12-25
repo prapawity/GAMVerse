@@ -40,7 +40,7 @@ export { defaultWallFinish, isRoomWallFinish, wallFinishFor, ROOM_WALL_FINISHES,
 export { campusRoomStyle, type CampusRoomStyle } from "./campusRoomStyles.js";
 export { generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
 export { createCampusOfficeDraft, type CampusInteriorPreset } from "./campusFurnishing.js";
-export { MAX_OFFICE_PROPS } from "./officePropLimits.js";
+export { MAP_LIMITS, MAX_OFFICE_PROPS } from "./mapLimits.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
 export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutFloor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone, RoomLayoutZoneKind } from "./roomLayout.js";
 

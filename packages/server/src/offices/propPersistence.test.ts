@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool } from "pg";
-import { ROOM_PROP_CATALOG, readRoomLayout } from "@gammyverse/shared";
+import { MAP_LIMITS, ROOM_PROP_CATALOG, readRoomLayout } from "@gammyverse/shared";
 import {
   OfficePropsVersionConflict,
   saveOfficeMapLayout,
@@ -212,5 +212,5 @@ test("a map keeps its ground, floors and both sides of its walls, and refuses br
   await assert.rejects(save({ floors: [{ ...floor, look: "lava" }] }), /malformed/);
   await assert.rejects(save({ ground: { look: "lava" } }), /malformed/);
   await assert.rejects(save({ floors: [{ ...floor, x: 1000 }] }), /outside/);
-  await assert.rejects(save({ floors: Array.from({ length: 601 }, (_, i) => ({ ...floor, id: `f${i}` })) }), /floors limit/);
+  await assert.rejects(save({ floors: Array.from({ length: MAP_LIMITS.floors + 1 }, (_, i) => ({ ...floor, id: `f${i}` })) }), /floors limit/);
 });

@@ -1,3 +1,4 @@
+import { MAP_LIMITS } from "./mapLimits.js";
 import { VOXEL_PROP_CATALOG } from "./voxelProps/index.js";
 import { ART_CATALOG } from "./artLibrary/index.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
@@ -330,7 +331,7 @@ export function readRoomLayout(config: unknown): RoomLayout {
     if (typeof wall.id !== "string" || (wall.axis !== "horizontal" && wall.axis !== "vertical") || ![wall.x, wall.z, wall.length].every(Number.isFinite)) return [];
     const length = Math.min(200, Math.max(1, Number(wall.length)));
     return [{ id: wall.id, axis: wall.axis, x: Number(wall.x), z: Number(wall.z), length, thickness: Math.min(1, Math.max(0.08, Number.isFinite(wall.thickness) ? Number(wall.thickness) : 0.2)), height: Math.min(6, Math.max(1, Number.isFinite(wall.height) ? Number(wall.height) : 2.4)), ...(typeof wall.color === "string" && /^#[0-9a-f]{6}$/i.test(wall.color) ? { color: wall.color } : {}), ...(isRoomWallFinish(wall.finish) ? { finish: wall.finish } : {}), ...readWallBack(wall.back), ...(typeof wall.asset === "string" && ROOM_WALL_MODEL_ASSETS.includes(wall.asset) ? { asset: wall.asset } : {}) }];
-  }).slice(0, 1000) : [];
+  }).slice(0, MAP_LIMITS.walls) : [];
   const wallIds = new Set(walls.map((wall) => wall.id));
   const doors = Array.isArray(record.doors) ? record.doors.flatMap((item): RoomLayoutDoor[] => {
     if (typeof item !== "object" || item === null) return [];
@@ -349,13 +350,13 @@ export function readRoomLayout(config: unknown): RoomLayout {
       ? 1 as const
       : door.leaves === 2 || generatedZone ? 2 as const : 1 as const;
     return [{ id: generatedZone ? `${generatedZone.id}-entrance-1` : doorId, wallId: doorWallId, offset: Number(door.offset), width: Math.min(4, Math.max(0.6, Number.isFinite(door.width) ? Number(door.width) : 1.2)), kind: generatedZone ? "door" : door.kind === "opening" ? "opening" : "door", leaves, ...(typeof door.asset === "string" && ROOM_DOOR_FRAME_ASSETS.includes(door.asset) ? { asset: door.asset } : {}) }];
-  }).slice(0, 1000) : [];
+  }).slice(0, MAP_LIMITS.doors) : [];
   const roadways = Array.isArray(record.roadways) ? record.roadways.flatMap((item) => {
     if (typeof item !== "object" || item === null) return [];
     const road = item as Record<string, unknown>;
     if (typeof road.id !== "string" || ![road.x, road.z, road.width, road.depth].every(Number.isFinite) || Number(road.width) < 1 || Number(road.depth) < 1) return [];
     return [{ id: road.id, x: Number(road.x), z: Number(road.z), width: Number(road.width), depth: Number(road.depth), kind: road.kind === "small" ? "small" as const : "major" as const }];
-  }).slice(0, 500) : [];
+  }).slice(0, MAP_LIMITS.roadways) : [];
   const formattedRoadways = formatTemplateRoadways(roadways);
   const ground = readGround((raw as { ground?: unknown }).ground), floors = readFloors((raw as { floors?: unknown }).floors);
   return { version: 1, ...(ground ? { ground } : {}), ...(floors.length ? { floors } : {}), props, zones, walls, doors, ...(formattedRoadways.length ? { roadways: formattedRoadways } : {}), ...(dimensions ? { dimensions } : {}), ...(spawnPoint ? { spawnPoint } : {}) };

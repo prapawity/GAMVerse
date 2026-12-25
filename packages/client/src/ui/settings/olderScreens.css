@@ -25,6 +25,9 @@
 @media (max-width: 960px) { .auth-shell:has(.auth-world-panel) { grid-template-columns: minmax(0, 1fr); } }
 /* The new parts follow the letters by themselves. */
 .k-in-older-screen { display: grid; gap: var(--s4); margin-bottom: var(--s4); zoom: calc(1 / var(--k)); }
+/* In a low window the settings stand in the empty edge of the card, so that "Sign in" is still in sight with large letters. */
+@media (min-width: 900px) and (max-height: 800px) { .k-on-entry { margin-top: -2.5rem; } }
+.k-on-entry > .k-btn > span { white-space: nowrap; }
 
 /* The words beside the sign-in are white, so their ground stays dark by day too: the frame, without the picture of space. */
 .auth-shell:has(.auth-world-panel) { background: var(--frame); }

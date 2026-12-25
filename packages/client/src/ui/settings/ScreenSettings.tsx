@@ -41,7 +41,7 @@ export const ScreenSettingsInOldWindow = () => <div className="k-area k-in-older
  */
 export function EntrySettings() {
   const say = useWords(), { language, light } = useShownSettings(), other: Language = language === "th" ? "en" : "th", [open, setOpen] = useState(false);
-  return <div className="k-area k-in-older-screen"><Button wide icon="settings" opens={open} word={say("entry.lettersAndLanguage")} after={<span lang={other}>· {other === "th" ? "ภาษา" : "Language"}</span>} onPress={() => setOpen(!open)} />{open && <><LetterChoice short /><div className="k-choice-row">
+  return <div className="k-area k-in-older-screen k-on-entry"><Button wide opens={open} word={say("entry.lettersAndLanguage")} after={<span lang={other}>{other === "th" ? "ภาษา" : "Language"}</span>} onPress={() => setOpen(!open)} />{open && <><LetterChoice short /><div className="k-choice-row">
     <Button word={other === "th" ? "ไทย" : "English"} words={["ไทย", "English"]} onPress={() => personSettings.change({ language: other })} />
     <Button icon={light === "day" ? "moon" : "sun"} word={say(light === "day" ? "settings.evening" : "settings.day")} words={[say("settings.evening"), say("settings.day")]} onPress={() => personSettings.change({ light: light === "day" ? "evening" : "day" })} />
   </div></>}</div>;

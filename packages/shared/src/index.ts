@@ -18,6 +18,7 @@ export * from "./spotlight.js";
 export * from "./propInteraction.js";
 import { zoneAtWithExitMargin } from "./zoneMembership.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
+import { arrivalPlaces } from "./arrivalPlaces.js";
 export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
 export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
 export * from "./walkGrid.js";
@@ -316,14 +317,7 @@ export function campusWorldFromConfig(
   const width = layout.dimensions?.width ?? CAMPUS_WORLD.width;
   const depth = layout.dimensions?.depth ?? CAMPUS_WORLD.depth;
   const spawnPoints = layout.spawnPoint
-    ? [
-        layout.spawnPoint,
-        ...Array.from({ length: 21 * 21 }, (_, index) => ({ dx: index % 21 - 10, dz: Math.floor(index / 21) - 10 }))
-          .filter(({ dx, dz }) => dx !== 0 || dz !== 0)
-          .sort((first, second) => Math.hypot(first.dx, first.dz) - Math.hypot(second.dx, second.dz))
-          .map(({ dx, dz }) => ({ x: layout.spawnPoint!.x + dx * 1.1, z: layout.spawnPoint!.z + dz * 1.1 })),
-        ...CAMPUS_WORLD.spawnPoints,
-      ]
+    ? [...arrivalPlaces(layout.spawnPoint), ...CAMPUS_WORLD.spawnPoints]
     : CAMPUS_WORLD.spawnPoints;
   // Wall-like assets stay solid in Ghost mode even when saved with a raised
   // placement height. Elevation must not silently turn structural geometry

@@ -109,3 +109,6 @@
   .e-figure { grid-template-columns: minmax(0, 1fr); }
   .e-row-buttons { width: 100%; }
 }
+
+/* The pages for the whole system keep their older look inside, on the light ground of the lobby. */
+:root .e-page > .lobby-content { flex: 1; box-sizing: border-box; width: 100%; height: auto; min-height: 0; margin: 0; padding: var(--s5) max(var(--s4), calc((100% - 66rem) / 2)) var(--s7, 3rem); overflow: auto; background: var(--panel-2); color: var(--ink); }

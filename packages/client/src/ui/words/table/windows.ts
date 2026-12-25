@@ -152,4 +152,6 @@ export const WINDOWS = {
   "figure.inUse": { th: "เลือกตัวอื่นและบันทึกก่อน จึงลบตัวนี้ได้", en: "Choose and save another figure first, then this one can be deleted." },
   "figure.pet": { th: "สัตว์เลี้ยงที่เดินตาม", en: "A pet that walks with me" },
   "figure.noPet": { th: "ไม่มี", en: "No pet" },
+  "keys.howToWalk": { th: "กดบนพื้นเพื่อเดินไป กด หยุด เพื่อยืนอยู่กับที่ กด Shift ค้างไว้เพื่อไปเร็วขึ้น ลากแผนที่เพื่อเลื่อนดู เมื่อกล้องตามหลังคุณ W และ S คือเดินหน้าและถอยหลัง กด A หรือ D ค้างไว้เพื่อหันทีละ 15 องศา ลากด้วยปุ่มขวาเพื่อหมุนกล้องเอง", en: "Press the ground to walk there, and press Stop to stand still. Hold Shift to go faster. Drag the map to move it. With the camera behind you, W and S walk forward and backward; hold A or D to turn in steps of 15 degrees. Drag with the right button to turn the camera yourself." },
+  "keys.sound": { th: "เสียงของการคุย", en: "The sound of the talk" },
 } as const satisfies Record<string, Words>;

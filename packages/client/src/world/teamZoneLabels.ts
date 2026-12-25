@@ -23,6 +23,13 @@ export function zoneSign(zone: RoomLayoutZone, houses: readonly TeamHouse[], nam
   return { text: nameOf(zone.name), heightM: ZONE_SIGN_HEIGHT_M, silent: houses.length > 0 && (zone.kind === "restroom" || houses.some(({ tableId }) => tableId === zone.id)) };
 }
 
+/** From the far edge of a garden, square or shared room to its sign, so that the sign stands inside it. */
+const SIGN_FROM_EDGE_M = 0.6;
+/** Where the sign of an area stands: in its middle. In a village the middle of a square is its fountain, so a shared place has its sign at the far edge, as in 2D. */
+export function zoneSignPlace({ kind, x, z, depth }: Pick<RoomLayoutZone, "kind" | "x" | "z" | "depth">, houses: readonly TeamHouse[]): { x: number; z: number } {
+  return houses.length > 0 && kind === "place" ? { x, z: z - Math.max(0, depth / 2 - SIGN_FROM_EDGE_M) } : { x, z };
+}
+
 /** The lines around areas help while editing. In a village the walls and gardens show the areas already. */
 export const showsZoneOutlines = (editing: boolean, houses: readonly TeamHouse[]): boolean => editing || !houses.length;
 

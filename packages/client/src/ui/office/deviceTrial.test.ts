@@ -4,9 +4,9 @@ import { DeviceTrial, shownLevel, type TrialListener, type TrialSource } from ".
 import { chosenDevice, deviceLists } from "./devices";
 
 const DEVICES = { camera: "", mic: "", background: "off" } as const;
-function trial(openCamera?: TrialSource["openCamera"]) {
-  const stopped: string[] = [], said: string[] = [], listener: TrialListener = { trying: (on) => said.push(`trying ${on}`), picture: (stream) => said.push(stream ? "picture" : "no picture"), level: () => undefined, failed: (device) => said.push(`failed ${device}`) };
-  const source: TrialSource = { openCamera: openCamera ?? (async () => ({ stream: {} as MediaStream, stop: () => { stopped.push("camera"); } })), openMic: async () => ({ readLevelPercent: () => 0, stop: () => { stopped.push("mic"); } }) };
+function trial(openCamera?: TrialSource["openCamera"], openMic?: TrialSource["openMic"]) {
+  const stopped: string[] = [], said: string[] = [], listener: TrialListener = { trying: (on) => said.push(`trying ${on}`), picture: (stream) => said.push(stream ? "picture" : "no picture"), micOpen: (on) => said.push(`mic ${on}`), level: () => undefined, failed: (device) => said.push(`failed ${device}`) };
+  const source: TrialSource = { openCamera: openCamera ?? (async () => ({ stream: {} as MediaStream, stop: () => { stopped.push("camera"); } })), openMic: openMic ?? (async () => ({ readLevelPercent: () => 0, stop: () => { stopped.push("mic"); } })) };
   return { trial: new DeviceTrial(source, listener), stopped, said };
 }
 
@@ -37,6 +37,19 @@ test("choosing another device starts nothing by itself, and one device that fail
   assert.ok(said.includes("failed camera"));
   assert.deepEqual(stopped, []);
   one.stop();
+});
+
+test("the mic counts as open only while it really is, also when the camera fails", async () => {
+  const { trial: one, said } = trial(async () => { throw new Error("blocked"); });
+  const last = () => said.filter((word) => word.startsWith("mic")).at(-1);
+  await one.start(DEVICES);
+  const during = last();
+  one.stop();
+  assert.deepEqual([during, last()], ["mic true", "mic false"]);
+  const { trial: refused, said: heard } = trial(undefined, async () => { throw new Error("blocked"); });
+  await refused.start(DEVICES);
+  refused.stop();
+  assert.ok(heard.includes("failed mic") && !heard.includes("mic true"));
 });
 
 test("the meter stays between nothing and full", () => assert.deepEqual([shownLevel(0), shownLevel(10_000)], [0, 1]));

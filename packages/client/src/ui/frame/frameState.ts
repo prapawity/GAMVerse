@@ -37,6 +37,7 @@ export interface FrameState {
   /** The colleague the open panel speaks about; the map shows this person and me. */
   readonly chosen: string | null;
   readonly myRoom?: MyRoom | null; readonly booking: Booking;
+  /** Everywhere one can walk to, desks left out. */ readonly places: readonly Place[];
   readonly map: MapView;
   readonly furnish: Furnish | null;
   readonly settings: DeviceSettings;
@@ -49,6 +50,8 @@ export interface FrameState {
 
 export const PANEL_NAMES = ["today", "people", "chat", "rooms", "menu", "me", "talk", "react", "settings", "furnish", "invite", "run", "missed", "help", "leave"] as const;
 export type PanelName = (typeof PANEL_NAMES)[number];
+
+export interface Place { readonly id: string; readonly name: string; readonly kind: "shared" | "meeting" | "team" | "restroom" }
 
 export interface Large { readonly person: string | null }
 

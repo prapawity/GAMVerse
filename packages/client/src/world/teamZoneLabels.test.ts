@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { generateVillage, teamHouses, type RoomLayout } from "@gammyverse/shared";
 import { ROOM_SIGN } from "./roomSign";
-import { createTeamZoneLabels, houseLabelPlace, showsZoneOutlines, zoneSign } from "./teamZoneLabels";
+import { createTeamZoneLabels, houseLabelPlace, showsZoneOutlines, zoneSign, zoneSignPlace } from "./teamZoneLabels";
 
 test("3D team signs share team names, sit over their rooms and have light words on wood", () => {
   const layout = {
@@ -64,4 +64,14 @@ test("in a village free desks show their number, and team tables and restrooms h
 test("the lines around areas are hidden in a village unless one edits the map", () => {
   const houses = teamHouses(generateVillage({ teamCount: 1, peoplePerTeam: 5 }).layout);
   assert.deepEqual([showsZoneOutlines(false, houses), showsZoneOutlines(true, houses), showsZoneOutlines(false, [])], [false, true, true]);
+});
+
+test("the sign of the square stands at its far edge, not in the fountain in its middle", () => {
+  const { layout } = generateVillage({ teamCount: 8, peoplePerTeam: 8 }), houses = teamHouses(layout), square = layout.zones.find(({ id }) => id === "square-1")!;
+  const { x, z } = zoneSignPlace(square, houses);
+  assert.equal(x, square.x);
+  assert.ok(z < square.z - square.depth / 2 + 1 && z > square.z - square.depth / 2, "inside, at the far edge");
+  const meeting = layout.zones.find(({ kind }) => kind === "meeting")!;
+  assert.deepEqual(zoneSignPlace(meeting, houses), { x: meeting.x, z: meeting.z });
+  assert.deepEqual(zoneSignPlace(square, []), { x: square.x, z: square.z }, "maps from other generators keep their signs");
 });

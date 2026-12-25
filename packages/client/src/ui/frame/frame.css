@@ -203,6 +203,13 @@
 .is-tight .f-write > .k-field { order: -1; flex: 1 0 100%; }
 .is-tight .f-write > .k-btn { flex: 1; }
 
+.f-place { display: flex; align-items: center; gap: var(--s3); min-height: var(--target); padding: .35rem .2rem; border-bottom: 1px solid var(--line); }
+.f-place > svg { flex: none; color: var(--ink-2); }
+.f-place > p { flex: 1; min-width: 0; margin: 0; overflow-wrap: break-word; }
+.f-place strong { display: block; font-size: var(--t-name); font-weight: 600; }
+.f-place small { color: var(--ink-2); font-size: var(--t-text); }
+.f-place > .k-btn { flex: none; }
+
 /* booking */
 .f-hours { position: relative; height: 1.7rem; margin: 0 calc(.8rem + 3.5px); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .f-hours > span { position: absolute; transform: translateX(-50%); }
@@ -279,7 +286,7 @@
 .is-low .f-ask { flex-wrap: wrap; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); }
 .is-low .f-ask-picture { width: 2.75rem; height: 2.75rem; }
 
-.f-frame.is-short:not(.is-tight) .f-thing { grid-template-rows: 3rem auto; align-content: center; min-height: 6.2rem; line-height: var(--lh-tight); overflow-wrap: anywhere; }
+.f-frame.is-short:not(.is-tight) .f-thing { grid-template-rows: 3rem auto; align-content: center; min-height: 6.2rem; line-height: var(--lh-tight); }
 .f-frame.is-short:not(.is-tight) .f-thing-picture > :is(img, img.is-box-model) { width: auto; height: 3rem; }
 .f-frame.is-short:not(.is-tight) .f-thing:not(.is-chosen) { padding-inline: .1rem; }
 .k-page-entry > .k-answer { width: 100%; padding-inline: .2rem; }

@@ -6,6 +6,8 @@ import { EMPTY_HAND, readySetInHand, thingInHand, type InHand } from "../editing
 import type { Editor } from "../editing/useEditor";
 import { PropThumbnail } from "../PropThumbnail";
 import { PropInteractionEditor } from "../social/PropInteractionPanel";
+import { useShownSettings } from "../../settings/browserSettings";
+import { serverText } from "../words/serverText";
 import { useWords } from "../words/useWords";
 import { FIRST_KIND, furnishOf, lineIn, nextColour, pictureAsset, setOfThing, thingsOf } from "./furnishing";
 
@@ -18,8 +20,8 @@ export interface FurnishingNow {
 interface Furnishing { readonly state: FrameState["furnish"]; readonly views: Pick<FrameViews, "thing" | "thingNote">; readonly wishes: Partial<FrameWishes> }
 
 export function useFurnishing(now: FurnishingNow | null, room: string, open: FrameWishes["open"]): Furnishing {
-  const say = useWords(), [kind, setKind] = useState<string>(FIRST_KIND), [find, setFind] = useState(""), on = now !== null, holds = now !== null && (now.inHand.asset ?? now.inHand.set) !== null;
-  const things = useMemo(() => on ? thingsOf({ kind, find, speak: (said) => speak(say, said) }) : [], [on, kind, find, say]);
+  const say = useWords(), { language } = useShownSettings(), [kind, setKind] = useState<string>(FIRST_KIND), [find, setFind] = useState(""), on = now !== null, holds = now !== null && (now.inHand.asset ?? now.inHand.set) !== null;
+  const things = useMemo(() => on ? thingsOf({ kind, find, language, speak: (said) => speak(say, said) }) : [], [on, kind, find, language, say]);
   // Esc puts away what is in the hand; only with empty hands it closes the list.
   const take = now?.take;
   useEffect(() => {
@@ -30,7 +32,7 @@ export function useFurnishing(now: FurnishingNow | null, room: string, open: Fra
   }, [holds, take]);
   const picked = now?.editor.value?.find((prop) => prop.id === now.pickedId) ?? null;
   return {
-    state: now && furnishOf({ room, kind, find, things, inHand: now.inHand, picked, editor: now.editor, refused: now.refused, words: { notSaved: say("editor.notSaved"), nothingNew: say("editor.nothingNew") }, speak: (said) => speak(say, said) }),
+    state: now && furnishOf({ room, language, kind, find, things, inHand: now.inHand, picked, editor: now.editor, refused: now.refused && serverText(now.refused), words: { notSaved: say("editor.notSaved"), nothingNew: say("editor.nothingNew") }, speak: (said) => speak(say, said) }),
     views: { thing: (id) => <ThingPicture asset={pictureAsset(id)} />, thingNote: (id) => <ThingNote now={now} id={id} /> },
     wishes: now ? {
       open: (panel) => { if (panel === "furnish" || panel === null) return; now.leave(() => open(panel)); }, chooseKind: setKind, findThing: setFind,

@@ -1,9 +1,11 @@
+import { sayNow } from "../words/sayNow";
+
 // Room names are persisted with the " Office NN" suffix and capped at 32 chars.
 export const TEAM_NAME_MAX_CHARACTERS = 22;
 export const MAX_OFFICE_TEAM_COUNT = 250;
 
 export function defaultOfficeTeamName(index: number): string {
-  return `Team ${index + 1}`;
+  return sayNow("create.team", { number: index + 1 });
 }
 
 export function resizeOfficeTeamNames(names: readonly string[], count: number): string[] {

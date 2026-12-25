@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { Button } from "../kit";
 import { useWords } from "../words/useWords";
 import { sayer, type Say } from "../words/words";
 import type { CheckStep, ConnectionCheckOutcome } from "./connectionCheck";
 import { resultForIt, type ConnectionSentence } from "./connectionSentence";
 import { browserFamily } from "./browserFamily";
 import { CheckRefused, testConnection, type CheckPlace, type CheckRefusal } from "./officeConnectionCheck";
-import "./ConnectionTest.css";
 
 const STEP_WORDS = { office: "check.stepOffice", voice: "check.stepVoice", sound: "check.stepSound", strict: "check.stepStrict" } as const satisfies Record<CheckStep, string>;
 /** Colour is never the only sign. */
@@ -14,8 +14,10 @@ type Shown = { at: "start" | "asking" } | { at: "running"; step: CheckStep } | {
 
 const refusalText = (say: Say, refusal: CheckRefusal): string => refusal.kind === "wait" ? say("check.wait", { seconds: refusal.seconds }) : say(refusal.kind === "notAllowed" ? "check.notAllowed" : "check.failed");
 
+export interface ConnectionTestProps { place: CheckPlace; inTalk: boolean }
+
 /** Finds out before a meeting whether voice will work here, and what to tell the IT department. */
-export function ConnectionTest({ place, inTalk }: { place: CheckPlace; inTalk: boolean }) {
+export function ConnectionTest({ place, inTalk }: ConnectionTestProps) {
   const say = useWords(), [shown, setShown] = useState<Shown>({ at: "start" }), [copied, setCopied] = useState<"yes" | "no" | null>(null), running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
 
@@ -39,7 +41,7 @@ export function ConnectionTest({ place, inTalk }: { place: CheckPlace; inTalk: b
     try { await navigator.clipboard.writeText(forIt); setCopied("yes"); }
     catch { setCopied("no"); }
   };
-  const button = (word: string, press: () => void) => <button type="button" className="lobby-button" onClick={press}>{word}</button>;
+  const button = (word: string, press: () => void) => <Button word={word} onPress={press} />;
 
   return <section className="connection-check" aria-label={say("check.start")}>
     {shown.at === "start" && <p>{say("check.about")}</p>}

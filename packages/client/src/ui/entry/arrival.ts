@@ -1,11 +1,12 @@
 import { ENTRY_REFUSAL } from "@gammyverse/shared";
 import { getMeetingRouteOfficeId } from "../meetings/meetingRoute";
 import { acceptOfficeEntryLink, acceptPendingOfficeInvite } from "../workspace/officeEntryLink";
+import { wordsNow } from "../words/wordsNow";
 import { FORGOT_ROUTE } from "../workspace/defaultAppRoute";
 import { inviteRequestText, type EntryNotice } from "./entryNotice";
 import { PlainError, requestJson } from "./plainRequest";
 
-export const OFFICES_NOT_LOADED_LABEL = "Could not load your offices. Try again.";
+const WORDS = wordsNow({ notLoaded: "lobby.notLoaded" });
 type Listed = { id: string };
 export type OfficeList<Office, Invite> = { offices: Office[]; invites: Invite[] };
 export type Arrival<Office, Invite> = OfficeList<Office, Invite> & {
@@ -28,7 +29,7 @@ export function wayBack(path: string, role: string): { notice: EntryNotice | nul
 }
 
 export async function readOfficeList<Office, Invite>({ endpoint, signal, fetcher }: Pick<Options, "endpoint" | "signal" | "fetcher">): Promise<OfficeList<Office, Invite>> {
-  const { offices, invites } = await requestJson<{ offices?: Office[]; invites?: Invite[] }>(`${endpoint}/offices`, { failure: OFFICES_NOT_LOADED_LABEL, signal, fetcher });
+  const { offices, invites } = await requestJson<{ offices?: Office[]; invites?: Invite[] }>(`${endpoint}/offices`, { failure: WORDS.notLoaded, signal, fetcher });
   return { offices: offices ?? [], invites: invites ?? [] };
 }
 

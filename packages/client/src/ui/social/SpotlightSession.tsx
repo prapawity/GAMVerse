@@ -19,6 +19,7 @@ import { NO_SPOTLIGHT_MEDIA, sameSpotlightMedia, spotlightMedia } from "./spotli
 import { onAirOf, type OnAir } from "./onAir";
 import type { AirLine } from "./useOnAir";
 import { Button, Icon } from "../kit";
+import { serverText } from "../words/serverText";
 import { useWords } from "../words/useWords";
 import { SpotlightStage } from "./SpotlightStage";
 
@@ -112,7 +113,7 @@ export function SpotlightSession({
       },
       {
         stateChanged: (state) => {
-          setError(state.error?.message ?? null);
+          setError(state.error ? serverText(state.error.message) : null);
           setConnected(state.connected);
         },
         roomChanged: (room) => { if (!room) { showMedia(null); setSharing(null); } },

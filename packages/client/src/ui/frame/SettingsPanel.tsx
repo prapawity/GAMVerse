@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { CalmSwitch, LanguageChoice, LetterChoice, LightSetting } from "../settings/ScreenSettings";
 import { useWords } from "../words/useWords";
-import { Button, CameraTile, Choice, Icon, Pages, Panel, PanelPart, Switch, type IconName } from "../kit";
+import { Button, CameraTile, Choice, Pages, Panel, PanelPart, Switch, type IconName } from "../kit";
+import { DeviceSelect, LevelMeter } from "./DeviceParts";
 import { useFrame, useMainPlace, useRoom, useViews, useWishes } from "./frameContext";
-import type { Behind, DeviceChoice } from "./frameState";
+import type { Behind } from "./frameState";
 import type { OtherTool } from "./frameWishes";
-import { LEVEL_BOXES, LEVEL_KEPT_MS, levelBoxes, levelWord } from "./soundLevel";
 
 type Tab = "screen" | "sound" | "account";
 
@@ -38,16 +38,16 @@ function SoundAndCamera() {
   useEffect(() => { const run = end.current; return () => run(false); }, []);
   const trial = <div className="f-trial"><CameraTile name={say("tile.onlyYou")} voice="micOff">{trying && cameras.length > 0 ? views.trialCamera() : undefined}</CameraTile>
     <Button wide icon="camera" off={trying} word={say(trying ? "settings.stopTrying" : "settings.tryDevices")} onPress={() => wishes.tryDevices(!trying)} /></div>;
-  const picker = <Device icon="camera" name={say("settings.camera")} choices={cameras} chosen={camera} onChoose={(id) => wishes.chooseDevice("camera", id)} />;
+  const picker = <DeviceSelect icon="camera" name={say("settings.camera")} choices={cameras} chosen={camera} onChoose={(id) => wishes.chooseDevice("camera", id)} />;
   const behindMe = <Choice<Behind> look="short" nameShown name={say("settings.behindMe")} value={behind} onChoose={wishes.setBehind}
     answers={[{ value: "real", word: say("settings.behindReal") }, { value: "blurred", word: say("settings.behindBlurred") }, { value: "picture", word: say("settings.behindPicture") }]} />;
   return <Pages count="pages">
     {phone ? trial : <div className="f-mirror">{trial}<div>{picker}{behindMe}</div></div>}
     {phone && picker}
     {phone && behindMe}
-    <PanelPart><Device icon="mic" name={say("settings.mic")} choices={mics} chosen={mic} onChoose={(id) => wishes.chooseDevice("mic", id)} />{trying && <Meter />}</PanelPart>
+    <PanelPart><DeviceSelect icon="mic" name={say("settings.mic")} choices={mics} chosen={mic} onChoose={(id) => wishes.chooseDevice("mic", id)} />{trying && <Meter />}</PanelPart>
     <PanelPart><div className="f-line is-low">
-      <Device icon="sound" name={say("settings.speaker")} choices={speakers} chosen={speaker} onChoose={(id) => wishes.chooseDevice("speaker", id)} />
+      <DeviceSelect icon="sound" name={say("settings.speaker")} choices={speakers} chosen={speaker} onChoose={(id) => wishes.chooseDevice("speaker", id)} />
       <Button icon="play" word={say("settings.playSound")} onPress={() => wishes.playSound()} />
     </div></PanelPart>
     <PanelPart>
@@ -65,19 +65,8 @@ function MoreSettings({ icon, word, tool }: { icon: IconName; word: "settings.mo
   return <Button wide="start" icon={icon} word={say(word)} onPress={() => wishes.openTool(tool)} />;
 }
 
-/** The list of the computer itself: it can be read out, searched by typing, and used with one thumb on a phone. */
-function Device({ icon, name, choices, chosen, onChoose }: { icon: IconName; name: string; choices: readonly DeviceChoice[]; chosen: string; onChoose(id: string): void }) {
-  const say = useWords();
-  return <label className="f-device"><span className="k-choice-name">{name}</span><span className="k-field"><Icon name={icon} /><select value={chosen} onChange={(event) => onChoose(event.target.value)}>{choices.length === 0 && <option value="">{say("settings.noDevice")}</option>}{choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}</select><Icon name="down" /></span></label>;
-}
-
 /** The only part that is drawn when the level changes. */
-function Meter() {
-  const say = useWords(), boxes = useFrame((state) => levelBoxes(state.settings.level)), level = useFrame((state) => state.settings.level), loudest = useRef<{ level: number; atMs: number }[]>([]), nowMs = performance.now();
-  loudest.current = [...loudest.current.filter((moment) => nowMs - moment.atMs < LEVEL_KEPT_MS), { level, atMs: nowMs }];
-  const word = levelWord(Math.max(...loudest.current.map((moment) => moment.level)));
-  return <div className="f-meter"><span>{say("settings.saySomething")}</span><span className="f-meter-boxes" role="meter" aria-label={say("settings.mic")} aria-valuemin={0} aria-valuemax={LEVEL_BOXES} aria-valuenow={boxes}>{Array.from({ length: LEVEL_BOXES }, (_, at) => <i key={at} className={at < boxes ? "is-on" : ""} />)}</span><strong>{say(word)}</strong></div>;
-}
+const Meter = () => <LevelMeter level={useFrame((state) => state.settings.level)} />;
 
 function AccountTools() {
   const say = useWords(), wishes = useWishes(), account = useFrame((state) => state.account), tool = (icon: IconName, word: string, name: Parameters<typeof wishes.account>[0]) => <Button wide="start" icon={icon} word={word} onPress={() => wishes.account(name)} />;

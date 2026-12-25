@@ -1,12 +1,14 @@
 import { roomPropDefinition, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone } from "@gammyverse/shared";
+import { thingNameNow } from "../office/thingNames";
+import { sayNow } from "../words/sayNow";
 import { diffProps } from "../../world/props/incrementalProps";
 
 const THING = "thing:";
 /** Two rooms may share an edge; anything more is standing in each other. Metres. */
 const ROOM_TOUCH_TOLERANCE_M = 0.01;
 
-export const propName = (prop: Pick<RoomLayoutProp, "asset">) => roomPropDefinition(prop.asset)?.label ?? "an object";
-export const roomName = (zone: Pick<RoomLayoutZone, "kind" | "name" | "ownerUsername">) => (zone.kind === "private" ? zone.ownerUsername ? `${zone.ownerUsername}'s desk` : "a free desk" : zone.kind === "restroom" ? "the restroom" : zone.name);
+export const propName = (prop: Pick<RoomLayoutProp, "asset">) => { const item = roomPropDefinition(prop.asset); return item ? thingNameNow({ asset: prop.asset, label: item.label }) : sayNow("editor.aThing"); };
+export const roomName = (zone: Pick<RoomLayoutZone, "kind" | "name" | "ownerUsername">) => (zone.kind === "private" ? zone.ownerUsername ? sayNow("place.deskOf", { name: zone.ownerUsername }) : sayNow("place.freeDesk") : zone.kind === "restroom" ? sayNow("editor.theRestroom") : zone.name);
 
 /** Everything that belongs to one room moves together: its area, the walls drawn for it and their doors. Their ids begin with the id of the room. */
 type Piece = { name: string } & Pick<Partial<RoomLayout>, "spawnPoint" | "dimensions" | "ground" | "floors" | "roadways"> & Pick<RoomLayout, "zones" | "walls" | "doors" | "props">;

@@ -1,16 +1,16 @@
 import type { PlaceDesign } from "../designTypes.js";
 import { RoomPen } from "../roomPen.js";
-import { tableWithSeats } from "../scenes.js";
+import { entrance, SIGN_END_M, tableWithSeats } from "../scenes.js";
 
 /** What one café is made of: the fronts of its counters, its big coffee machine, seats, tables and signs. */
 type Style = { counter: string; machine: string; grinder: string; bench: string; sofa: string; rug: string; chair: string; table: string; long: string; longChair: string; stool: string; bar: string; wood: string; sign: string; garland: string };
 const STYLES: readonly Style[] = [
-  { counter: "teal", machine: "coral", grinder: "coral", bench: "teal", sofa: "mustard", rug: "#b8483f", chair: "gv-cafe-chair-ladder-teal", table: "gv-cafe-table-round-honey", long: "honey", longChair: "gv-cafe-chair-bentwood-walnut", stool: "gv-bar-stool-round-coral", bar: "honey", wood: "honey", sign: "orange", garland: "gv-wall-bulbs-warm" },
-  { counter: "coral", machine: "cream", grinder: "cream", bench: "moss", sofa: "coral", rug: "#e3b04f", chair: "gv-cafe-chair-bentwood-honey", table: "gv-cafe-table-cloth-coral", long: "birch", longChair: "gv-cafe-chair-steel-coral", stool: "gv-bar-stool-saddle-honey", bar: "white", wood: "birch", sign: "green", garland: "gv-string-leaves-rose" },
-  { counter: "walnut", machine: "mustard", grinder: "steel", bench: "navy", sofa: "navy", rug: "#c98a2e", chair: "gv-cafe-chair-steel-mustard", table: "gv-cafe-table-stone-white-marble", long: "walnut", longChair: "gv-cafe-chair-ladder-mustard", stool: "gv-bar-stool-diner-mustard", bar: "walnut", wood: "walnut", sign: "yellow", garland: "gv-wall-lanterns-red" },
+  { counter: "teal", machine: "coral", grinder: "coral", bench: "teal", sofa: "mustard", rug: "#b8483f", chair: "gv-cafe-chair-ladder-teal", table: "gv-cafe-table-round-honey", long: "honey", longChair: "gv-cafe-chair-bentwood-walnut", stool: "gv-bar-stool-back-coral", bar: "honey", wood: "honey", sign: "orange", garland: "gv-wall-bulbs-warm" },
+  { counter: "coral", machine: "cream", grinder: "cream", bench: "moss", sofa: "coral", rug: "#e3b04f", chair: "gv-cafe-chair-bentwood-honey", table: "gv-cafe-table-cloth-coral", long: "birch", longChair: "gv-cafe-chair-steel-coral", stool: "gv-bar-stool-back-mustard", bar: "birch", wood: "birch", sign: "green", garland: "gv-string-leaves-rose" },
+  { counter: "walnut", machine: "mustard", grinder: "steel", bench: "navy", sofa: "navy", rug: "#c98a2e", chair: "gv-cafe-chair-steel-mustard", table: "gv-cafe-table-stone-white-marble", long: "walnut", longChair: "gv-cafe-chair-ladder-mustard", stool: "gv-bar-stool-back-mustard", bar: "walnut", wood: "walnut", sign: "yellow", garland: "gv-wall-lanterns-red" },
 ];
 /** Middles of the counter, the seats at the window, and half of the way from the door. */
-const COUNTER_Z = 2.55, STOOL_Z = 7.86, LONG_TABLE_Z = 5.3, HALF_WAY_M = 1.35, KITCHEN_SHARE = 0.58, KITCHEN_MAX_M = 11.2;
+const COUNTER_Z = 2.55, STOOL_Z = 7.95, LONG_TABLE_Z = 5.3, HALF_WAY_M = 1.35, KITCHEN_SHARE = 0.58, KITCHEN_MAX_M = 11.2;
 const BOOTH = { z: 5.2, widthM: 2.8, depthM: 2.02 } as const, TABLE_COLUMN_M = 2.5, TABLE_ROWS_Z = [4.85, 6.95] as const;
 const TREATS = ["gv-drink-coffee-coral", "gv-food-croissants", "gv-drink-iced-latte", "gv-food-cake-slice-strawberry", "gv-drink-coffee-teal", "gv-food-pancakes", "gv-drink-iced-thai-tea", "gv-food-donuts", "gv-drink-coffee-mustard", "gv-food-toast"];
 const LUNCH = ["gv-food-salad", "gv-food-pad-thai", "gv-drink-water-jug", "gv-food-basil-rice", "gv-food-som-tam", "gv-food-fruit-bowl", "gv-food-noodle-soup"];
@@ -35,12 +35,11 @@ export const CAFE: PlaceDesign = {
     tables(room, east, room.width - 3.9, [LONG_TABLE_Z], style);
     windowBar(room, east + 0.9, style);
     room.put("gv-umbrella-stand-teal", east + 0.45, 8.55);
-    room.put("gv-doormat-half-moon-coral", doorX, 8.3);
+    entrance(pen, doorX, "cup", "coral");
     ["gv-poster-coffee-coral", "gv-picture-fruit-honey"].forEach((picture, i) => { room.hang(picture, 4.6 + i * 2.6, "west"); room.hang(picture, 7.2 - i * 2.6, "east"); });
   },
   front(pen, pathX) {
-    const terraces = [pen.part("west", 0, 0, pathX - 1, pen.depth), pen.part("east", pathX + 1, 0, pen.width - pathX - 1, pen.depth)];
-    terraces.forEach((terrace, i) => drawTerrace(terrace, i === 1));
+    drawTerrace(pen.part("west", 0, 0, pathX - 1, pen.depth), false); drawTerrace(pen.part("east", pathX + 1, 0, pen.width - pathX - 1, pen.depth), true);
   },
 };
 
@@ -109,29 +108,21 @@ function longTable(room: RoomPen, x: number, { long, longChair }: Style): void {
   room.pick.shuffled(LUNCH).slice(0, 4).forEach((food, i) => room.on(table, food, (i - 1.5) * 0.75, i % 2 ? 0.18 : -0.12));
 }
 
-/** Stools along the south window, with a view of the street. */
+/** Stools along the south window, with a view of the street. Their backs show above the narrow bar, so one sees where to sit. */
 function windowBar(room: RoomPen, from: number, { bar, stool }: Style): void {
-  const things = ["gv-laptop-open-navy", "gv-small-basil-clay", "gv-drink-iced-latte", "gv-book-stack-warm", "gv-small-happy-cactus-clay", "gv-drink-coffee-mustard"];
-  let i = 0;
-  for (let x = room.width - 0.54; x - 0.5 >= from; x -= 1, i += 1) { room.on(room.against("south", `gv-cafe-counter-short-${bar}`, x), things[i % things.length]!); room.put(stool, x, STOOL_Z); }
+  const things = ["gv-laptop-open-navy", "gv-drink-iced-latte", "gv-small-basil-clay", "gv-drink-coffee-mustard", "gv-book-stack-warm", "gv-food-toast"];
+  for (let x = room.width - 1.05, i = 0; x - 1 >= from; x -= 2) { const top = room.against("south", `gv-window-bar-${bar}`, x); for (const dx of [0.5, -0.5]) { room.on(top, things[i % things.length]!, dx); room.put(stool, x + dx, STOOL_Z); i += 1; } }
 }
 
-/** Boards with tables under parasols; a coffee cart stands on the east side. */
+const TERRACE = { cartM: 2.3, setM: 2.45, tableZ: 0.95, edgeZ: 2.02 } as const, CLOTHS = ["gv-cafe-table-cloth-coral", "gv-cafe-table-stone-white-marble"] as const;
+/** Boards with small tables, flowers toward the lane, and a coffee cart at the east end. Everything is low, so it hides no guest inside. */
 function drawTerrace(pen: RoomPen, east: boolean): void {
-  const { width, depth } = pen, sets = east ? ["cart", "bistro", "parasol"] : ["parasol", "bistro", "parasol"], sizes = { parasol: 3.75, bistro: 2.35, cart: 2.2 } as const;
+  const { width, depth } = pen, inner = east ? SIGN_END_M - 1 : 0.15, at = (fromEnd: number) => east ? width - fromEnd : fromEnd;
   pen.rug(["deck", "#9c6238"], width / 2, depth / 2 - 0.05, width, depth - 0.1);
-  let used = 0.1, i = 0;
-  for (;;) {
-    const kind = sets[i % 3] as keyof typeof sizes, size = sizes[kind], x = used + size / 2;
-    if (used + size > width) break;
-    const at = east ? width - x : x;
-    if (kind === "cart") pen.put("gv-cart-coffee-teal", at, 1.65);
-    else if (kind === "bistro") pen.on(tableWithSeats(pen, "gv-cafe-table-stone-white-marble", at, 1.15, ["gv-cafe-chair-cane-coral"], [0, 1, 0, 1]), "gv-drink-coffee-coral");
-    else { pen.put(`gv-parasol-table-${i ? "teal" : "coral"}`, at, 1.2); pen.put("gv-cafe-chair-cane-coral", at - 1.4, 1.3, 1); pen.put("gv-cafe-chair-cane-coral", at + 1.4, 1.3, 3); }
-    used += size; i += 1;
-  }
-  const rest = width - used, inner = east ? 0 : width;
-  if (rest > 2) pen.put("gv-planter-square-grass-clay", Math.abs(inner - rest + 0.6), 0.9);
-  if (rest > 0.55) pen.put(east && rest > 0.9 ? "gv-cafe-menu-easel-white" : "gv-snake-plant-clay", Math.abs(inner - 0.5), 1.2);
-  for (const at of [0.5, width - 0.5]) pen.put("gv-path-light-coral", at, 2.05);
+  let used = 0.1;
+  if (east && width - inner > TERRACE.cartM + TERRACE.setM) { pen.put("gv-cart-coffee-teal", at(used + 1.05), 1.55); used += TERRACE.cartM; }
+  const sets = Math.floor((width - inner - used) / TERRACE.setM), step = (width - inner - used) / Math.max(1, sets);
+  for (let i = 0; i < sets; i += 1) pen.on(tableWithSeats(pen, CLOTHS[(i + (east ? 1 : 0)) % CLOTHS.length]!, at(used + step * (i + 0.5)), TERRACE.tableZ, ["gv-cafe-chair-cane-coral"], [0, 1, 0, 1]), i % 2 ? "gv-food-cake-slice-strawberry" : "gv-drink-coffee-coral", 0.18, 0.2);
+  for (let i = 0; i < sets; i += 1) { const x = at(used + step * (i + 0.5)); pen.put(i % 2 ? "gv-flowers-daisies-yellow" : "gv-flowers-roses-red", x, TERRACE.edgeZ); }
+  pen.put("gv-path-light-coral", at(width - 0.35), TERRACE.edgeZ);
 }

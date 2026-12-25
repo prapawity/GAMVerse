@@ -1,6 +1,6 @@
 import type { PlaceDesign } from "../designTypes.js";
 import type { RoomPen } from "../roomPen.js";
-import { inLine, laden, tableWithSeats } from "../scenes.js";
+import { entrance, inLine, laden, SIGN_END_M, tableWithSeats } from "../scenes.js";
 
 /** From here on there is room for one more scene on each side of the sofas. */
 const WIDE_M = 9.6, SOFAS_Z = 3.35, SOUTH_CORNERS_Z = 6.95;
@@ -11,11 +11,11 @@ export const LOUNGE: PlaceDesign = {
     { floor: ["planks", "#a86c3e"], wall: ["leaves", "#4c7a52"], outside: ["siding", "#6fae86"] },
     { floor: ["herringbone", "#c08e5c"], wall: ["wainscot", "#dd9c3a"], outside: ["siding", "#e0ad55"] },
   ],
-  draw(pen, { look }) { if (look === 0) fireside(pen); else sunroom(pen); },
+  draw(pen, { look, doorX }) { if (look === 0) fireside(pen); else sunroom(pen); entrance(pen, doorX, "sofa", look === 0 ? "walnut" : "teal"); },
   front(pen, pathX) {
     pen.put("gv-bench-swing-teal", pathX - 2.55, 1.35);
     inLine(pen, 0, pathX - 3.9, ["gv-bush-hydrangea-blue", "gv-bush-flowers-pink", "gv-bush-hydrangea-white"], 1.2);
-    inLine(pen, pathX + 1.2, pen.width, ["gv-topiary-cat-green", "gv-bush-hydrangea-pink", "gv-bush-hydrangea-blue", "gv-bush-flowers-white", "gv-bush-hydrangea-violet"], 1.2);
+    inLine(pen, pathX + SIGN_END_M, pen.width, ["gv-topiary-cat-green", "gv-bush-hydrangea-pink", "gv-bush-hydrangea-blue", "gv-bush-flowers-white", "gv-bush-hydrangea-violet"], 1.2);
     for (const [at, flowers] of [[pathX - 2, "daisies-white"], [pathX + 2.1, "daisies-yellow"], [pathX - 4.6, "daisies-pink"], [pathX + 4.6, "daisies-white"]] as const) if (at > 0.8 && at < pen.width - 0.8) pen.put(`gv-flowers-${flowers}`, at, 2.05);
   },
 };

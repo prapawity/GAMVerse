@@ -1,25 +1,25 @@
 import type { PlaceDesign, ShellLook } from "../designTypes.js";
 import type { RoomPen } from "../roomPen.js";
-import { doorGarden, laden, type DoorGarden } from "../scenes.js";
+import { doorGarden, entrance, laden, type DoorColour, type DoorGarden } from "../scenes.js";
 
 /** The middle of the seats. */
 const TALK_Z = 4.1;
-const MAT_Z = 8.35;
 /** From this width on there is space for one thing more. */
 const WIDE_M = 6.7;
 
-/** The library: an open fire, bookcases, leather seats and a sleeping dog. */
-function fireRoom(pen: RoomPen): void {
+/** The rain room: rain on two windows, a cloud on the floor, and two deep chairs under one lamp. */
+function rainRoom(pen: RoomPen): void {
   const w = pen.width, x = w / 2;
-  pen.rug(["plush", "#9c3b3a"], x, TALK_Z, 4.6, 3.6);
-  pen.against("north", "gv-fireplace-brick", 1.3); pen.against("north", "gv-bookshelf-wide-1-walnut", w - 1.1); pen.hang("gv-lamp-wall-globes-gold", (w + 0.35) / 2);
-  pen.put("gv-rug-sheepskin-cream", 1.4, 1.55); pen.put("gv-dog-sleeping-golden", 1.4, 1.5); pen.against("west", "gv-log-basket-walnut", 1.7);
-  pen.put("gv-sofa-chesterfield-cognac", x - 1.75, TALK_Z + 0.1, 1); for (const z of [-0.6, 0.65]) pen.put("gv-wing-chair-moss", x + 1.75, TALK_Z + z, 3);
-  pen.put("gv-coffee-table-walnut", x, TALK_Z, 1);
-  laden(pen, "west", "gv-sideboard-walnut", 6.9, ["gv-gramophone-coral", "gv-globe"]); pen.put("gv-snake-plant-clay", 0.4, 8.5);
-  pen.on(pen.put("gv-side-table-walnut", w - 0.5, 6), "gv-lamp-table-stained-glass-teal"); pen.put("gv-fiddle-leaf-fig-clay", w - 0.65, 8.3); pen.put("gv-magazine-rack-walnut", w - 0.5, 7.1, 3);
-  pen.put("gv-doormat-half-moon-moss", x, MAT_Z); if (w > WIDE_M) pen.put("gv-rubber-plant-clay", w - 0.5, 1.8);
-  pen.hang("gv-picture-mountains-gold", 4.1, "west"); pen.hang("gv-picture-sea-gold", 4.1, "east");
+  for (const side of [-1, 1]) pen.hang("gv-window-rain-white", x + side * 0.95);
+  pen.against("north", "gv-bookshelf-narrow-1-honey", 0.6); pen.put("gv-umbrella-stand-mustard", w - 0.6, 0.5); pen.put("gv-lamp-floor-mustard", x, 0.75);
+  pen.rug(["plush", "#e0a63c"], x, TALK_Z - 0.4, 4.7, 3.4, { shape: "round" }); pen.put("gv-rug-cloud-cream", x, TALK_Z - 0.4);
+  for (const side of [-1, 1] as const) pen.put("gv-wing-chair-coral", x + side * 1.6, TALK_Z - 0.4, side < 0 ? 1 : 3);
+  const table = pen.put("gv-coffee-table-round-honey", x, TALK_Z - 0.4); pen.on(table, "gv-drink-teapot-coral", -0.1, 0.05);
+  pen.put("gv-footstool-coral", x, TALK_Z + 1.15);
+  laden(pen, "west", "gv-bookshelf-low-honey", 6.6, ["gv-radio-coral", "gv-photo-frame-hills-honey"]); pen.put("gv-fern-white", 0.65, 8.3);
+  pen.put("gv-cat-bed-mustard", w - 0.7, 6.4); pen.put("gv-magazine-rack-honey", w - 0.5, 7.7, 3);
+  if (w > WIDE_M) { pen.put("gv-peace-lily-white", 0.55, 2); pen.put("gv-rubber-plant-white", w - 0.55, 1.9); }
+  pen.hang("gv-picture-balloons-honey", 4.1, "west"); pen.hang("gv-picture-leaf-honey", 4.1, "east");
 }
 
 /** The cat room: a cat tree, a cat in the window and one on the sofa. */
@@ -30,7 +30,7 @@ function catRoom(pen: RoomPen): void {
   pen.rug(["plush", "#c4572f"], x, TALK_Z + 0.1, 2.3, 2.1, { shape: "round" }); pen.put("gv-coffee-table-round-honey", x, TALK_Z + 0.1);
   laden(pen, "west", "gv-bookshelf-low-honey", 5.8, ["gv-photo-frame-cat-walnut", "gv-vase-daisy-jar-coral"]); pen.put("gv-rug-cat-ginger", 1.05, 7.8);
   pen.put("gv-pet-toys", w - 0.6, 5.8); pen.put("gv-cat-stretching-tuxedo", w - 0.9, 6.6); pen.put("gv-pet-bowls-coral", w - 0.8, 7.4); pen.put("gv-cat-bed-coral", w - 0.7, 8.3);
-  pen.put("gv-doormat-paws-teal", x, MAT_Z); if (w > WIDE_M) { pen.put("gv-monstera-teal", w - 0.7, 1.7); pen.put("gv-lamp-floor-mustard", 0.5, 2.6); }
+  if (w > WIDE_M) { pen.put("gv-monstera-teal", w - 0.7, 1.7); pen.put("gv-lamp-floor-mustard", 0.5, 2.6); }
   pen.hang("gv-poster-nap-coral", 3.8, "west"); pen.hang("gv-picture-cat-honey", 5, "east");
 }
 
@@ -55,7 +55,7 @@ function lanternRoom(pen: RoomPen): void {
   pen.put("gv-sofa-wood-mustard", x, 2.4); for (const side of [-1, 1] as const) pen.put("gv-tatami-seat-mustard", x + side * 1.75, TALK_Z + 0.2, side < 0 ? 1 : 3);
   pen.put("gv-floor-cushion-mustard", x, TALK_Z + 1.5);
   pen.put("gv-elephant-toy-blue", 0.95, 6.8); pen.put("gv-calathea-clay", 0.65, 8.3); pen.put("gv-long-drum-coral", w - 0.55, 6.2); pen.put("gv-ranat-walnut", w - 0.5, 7.7, 3);
-  pen.put("gv-doormat-half-moon-mustard", x, MAT_Z); if (w > WIDE_M) { pen.put("gv-lamp-column-walnut", 0.45, 2.2); pen.put("gv-lamp-column-walnut", w - 0.45, 2.2); }
+  if (w > WIDE_M) { pen.put("gv-lamp-column-walnut", 0.45, 2.2); pen.put("gv-lamp-column-walnut", w - 0.45, 2.2); }
   pen.hang("gv-picture-temple-gold", 4.1, "west"); pen.hang("gv-picture-floating-market-gold", 4.1, "east");
 }
 
@@ -67,7 +67,7 @@ function beachRoom(pen: RoomPen): void {
   for (const side of [-0.65, 0.65]) pen.put("gv-deck-chair-coral", x + side, 2.5); for (const side of [-1, 1] as const) pen.put("gv-papasan-chair-teal", x + side * 1.75, TALK_Z + 0.5, side < 0 ? 1 : 3);
   pen.on(pen.put("gv-side-table-basket-honey", x, TALK_Z + 0.4), "gv-drink-coconut");
   pen.put("gv-sand-pagoda", 1.15, 7.6); pen.put("gv-rubber-duck-giant-yellow", w - 0.7, 8.1); pen.put("gv-bottle-crate-teal", w - 0.6, 6.7);
-  pen.put("gv-doormat-half-moon-coral", x, MAT_Z); if (w > WIDE_M) { pen.put("gv-areca-palm-basket", w - 0.9, 1.9); pen.put("gv-message-bottle-sea", 0.95, 2.6); }
+  if (w > WIDE_M) { pen.put("gv-areca-palm-basket", w - 0.9, 1.9); pen.put("gv-message-bottle-sea", 0.95, 2.6); }
   pen.hang("gv-poster-beach-coral", 4, "west"); pen.hang("gv-picture-sea-white", 4, "east");
 }
 
@@ -78,23 +78,24 @@ function clockRoom(pen: RoomPen): void {
   pen.put("gv-rug-patchwork-plum", x, TALK_Z); pen.put("gv-sofa-two-mustard", x, 2.2); pen.on(pen.put("gv-coffee-table-round-walnut", x, TALK_Z + 0.3), "gv-drink-teapot-coral", 0, 0.2);
   pen.put("gv-rocking-chair-walnut", x - 1.75, TALK_Z + 0.1, 1); pen.put("gv-armchair-coral", x + 1.75, TALK_Z + 0.2, 3); pen.put("gv-knitting-basket-teal", x - 1.9, 5.6);
   laden(pen, "west", "gv-sideboard-walnut", 7, ["gv-radio-teal", "gv-music-box-plum"]); pen.put("gv-heater-cream", w - 0.35, 5.8, 3); pen.put("gv-peace-lily-clay", w - 0.6, 7); pen.put("gv-cat-bed-mustard", w - 0.7, 8.3);
-  pen.put("gv-doormat-half-moon-teal", x, MAT_Z); if (w > WIDE_M) { pen.put("gv-lamp-floor-mustard", w - 0.5, 1.9); pen.put("gv-fern-clay", 0.6, 1.9); }
+  if (w > WIDE_M) { pen.put("gv-lamp-floor-mustard", w - 0.5, 1.9); pen.put("gv-fern-clay", 0.6, 1.9); }
   pen.hang("gv-tapestry-quilt-rose", 4, "west"); pen.hang("gv-photo-wall-walnut", 4, "east"); pen.hang("gv-clock-cuckoo-walnut", 6, "west");
 }
 
-type Scene = { look: ShellLook; room(pen: RoomPen): void; garden: DoorGarden };
+type Scene = { look: ShellLook; room(pen: RoomPen): void; door: DoorColour; garden: DoorGarden };
+/** The open fire and the dog belong to the lounge, so that nobody takes one of these rooms for it. */
 const SCENES: readonly Scene[] = [
-  { room: fireRoom, look: { floor: ["herringbone", "#80503a"], wall: ["wainscot", "#2f5e4a"], outside: ["brick"] }, garden: [["gv-bush-round-deep"], ["gv-bush-round-deep"], ["gv-flowers-roses-red"]] },
-  { room: catRoom, look: { floor: ["planks", "#d3a86c"], wall: ["dots", "#dd9a34"], outside: ["siding", "#e0a13a"] }, garden: [["gv-bush-flowers-yellow"], ["gv-cat-sitting-tuxedo"], ["gv-flowers-daisies-yellow"]] },
-  { room: gardenRoom, look: { floor: ["terrazzo", "#d8c7a8"], wall: ["leaves", "#5f9a4e"], outside: ["siding", "#6fa65c"] }, garden: [["gv-lotus-jar-green"], ["gv-bush-hydrangea-white"], ["gv-flowers-meadow"]] },
-  { room: lanternRoom, look: { floor: ["planks", "#94603a"], wall: ["plaster", "#8f2f3c"], outside: ["siding", "#a13f48"] }, garden: [["gv-bush-hibiscus-red"], ["gv-lotus-jar-brown"], ["gv-flowers-marigolds-orange"]] },
-  { room: beachRoom, look: { floor: ["planks", "#c99a62"], wall: ["wood", "#3f8fb8"], outside: ["siding", "#5aa7c9"] }, garden: [["gv-bush-hibiscus-yellow"], ["gv-rocks-small"], ["gv-flowers-daisies-white"]] },
-  { room: clockRoom, look: { floor: ["carpet", "#4f7f7c"], wall: ["stripes", "#6f4c94"], outside: ["siding", "#7f5ca4"] }, garden: [["gv-bush-hydrangea-violet"], ["gv-bird-bath"], ["gv-flowers-lavender"]] },
+  { room: clockRoom, door: "plum", look: { floor: ["carpet", "#3f706d"], wall: ["stripes", "#63418a"], outside: ["siding", "#7f5ca4"] }, garden: [["gv-bush-hydrangea-violet"], ["gv-bird-bath"], ["gv-flowers-lavender"]] },
+  { room: catRoom, door: "teal", look: { floor: ["planks", "#d3a86c"], wall: ["dots", "#d98d24"], outside: ["siding", "#e0a13a"] }, garden: [["gv-bush-flowers-yellow"], ["gv-cat-sitting-tuxedo"], ["gv-flowers-daisies-yellow"]] },
+  { room: gardenRoom, door: "moss", look: { floor: ["terrazzo", "#d8c7a8"], wall: ["leaves", "#4d8a40"], outside: ["siding", "#6fa65c"] }, garden: [["gv-lotus-jar-green"], ["gv-bush-hydrangea-white"], ["gv-flowers-meadow"]] },
+  { room: lanternRoom, door: "coral", look: { floor: ["planks", "#94603a"], wall: ["plaster", "#8f2f3c"], outside: ["siding", "#a13f48"] }, garden: [["gv-bush-hibiscus-red"], ["gv-lotus-jar-brown"], ["gv-flowers-marigolds-orange"]] },
+  { room: beachRoom, door: "navy", look: { floor: ["planks", "#c99a62"], wall: ["wood", "#2f7dab"], outside: ["siding", "#5aa7c9"] }, garden: [["gv-bush-hibiscus-yellow"], ["gv-rocks-small"], ["gv-flowers-daisies-white"]] },
+  { room: rainRoom, door: "navy", look: { floor: ["planks", "#a87443"], wall: ["wainscot", "#2c4f86"], outside: ["siding", "#466aa3"] }, garden: [["gv-bush-hydrangea-blue"], ["gv-frog-prince"], ["gv-flowers-daisies-white"]] },
 ];
 
-/** Soft seats for a private talk. Each room has its own landmark and colours. */
+/** Soft seats for two to four people who want to talk alone. Each room has its own landmark and colours. */
 export const TALK_ROOM: PlaceDesign = {
-  id: "talk-room", name: { en: "Talk room", th: "ห้องคุย" }, kind: "meeting", colour: "#7fc4a9", minWidth: 5.6, maxWidth: 7.5,
+  id: "talk-room", name: { en: "Private talk", th: "ห้องคุยส่วนตัว" }, kind: "meeting", colour: "#7fc4a9", minWidth: 5.6, maxWidth: 7.5,
   looks: SCENES.map(({ look }) => look),
-  draw(pen, { look, doorX }) { const { room, garden } = SCENES[look]!; room(pen); doorGarden(pen, doorX, garden); },
+  draw(pen, { look, doorX }) { const { room, garden, door } = SCENES[look]!; room(pen); entrance(pen, doorX, "talk", door); doorGarden(pen, doorX, garden); },
 };

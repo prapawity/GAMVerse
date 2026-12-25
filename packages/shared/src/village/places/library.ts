@@ -1,6 +1,6 @@
 import type { PlaceDesign } from "../designTypes.js";
 import { RoomPen } from "../roomPen.js";
-import { inLine, laden, tableWithSeats } from "../scenes.js";
+import { entrance, inLine, laden, SIGN_END_M, tableWithSeats } from "../scenes.js";
 
 /** Wood, windows, lamps and chairs of one library, its rugs, and the things on its low shelves. */
 type Style = { wood: string; window: string; seat: string; lamp: string; chair: string; table: string; rug: string; nook: string; west: string; east: string; treasure: string; shelf: readonly string[] };
@@ -16,18 +16,19 @@ export const LIBRARY: PlaceDesign = {
     { floor: ["herringbone", "#96603a"], wall: ["wainscot", "#2f6b58"], outside: ["brick"] },
     { floor: ["planks", "#b98350"], wall: ["dots", "#3f7f9c"], outside: ["siding", "#5b9ab5"] },
   ],
-  draw(pen, { look }) {
+  draw(pen, { look, doorX }) {
     const room = look === 1 ? new RoomPen(pen.map, pen.id, pen.area, pen.pick, !pen.mirrored) : pen, style = STYLES[look]!, w = room.width, c = w / 2, shelf = `gv-bookshelf-low-${style.wood}`;
     shelves(room, style);
     readingTable(room, style, c, w > LONG_TABLE_FROM_M);
     quietDesk(room, style, 0.95); quietDesk(room, style, w - 0.95);
     nook(room, style, "west"); nook(room, style, "east");
     laden(room, "south", shelf, 1.1, style.shelf); laden(room, "south", shelf, w - 1.1, [...style.shelf].reverse());
+    entrance(pen, doorX, "book", look === 0 ? "moss" : "navy");
     room.hang("gv-sign-quiet-teal", 5.4, "west"); room.hang("gv-picture-world-map-gold", 5.6, "east");
   },
   front(pen, pathX) {
     inLine(pen, 0, pathX - 1.05, ["gv-street-library-coral", "gv-bench-park-oak", "gv-bush-round-green"], 1.35);
-    inLine(pen, pathX + 1.2, pen.width, ["gv-bird-house-teal", "gv-hedge-low-straight-white-flowers", "gv-tree-young-green", "gv-hedge-low-end-white-flowers"], 1.35);
+    inLine(pen, pathX + SIGN_END_M, pen.width, ["gv-bird-house-teal", "gv-hedge-low-straight-white-flowers", "gv-tree-young-green", "gv-hedge-low-end-white-flowers"], 1.35);
   },
 };
 

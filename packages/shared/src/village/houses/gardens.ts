@@ -40,9 +40,10 @@ export function frontGarden(pen: RoomPen, front: HouseFront, { ground, landmark,
   }
 }
 
-/** Ground of the garden on both sides of the way to the door, from `z` on. */
+/** Ground of the garden on both sides of the way to the door, from `z` on. It is one piece that runs on under the way: a map may have only so many floors. */
 export function beds(pen: RoomPen, front: HouseFront, look: FloorLook, z: number, depth: number): void {
-  for (const [from, to] of bedsOf(front)) pen.rug(look, (from + to) / 2, z + depth / 2, to - from, depth);
+  const all = bedsOf(front).flat(), from = Math.min(...all), to = Math.max(...all);
+  if (all.length) pen.rug(look, (from + to) / 2, z + depth / 2, to - from, depth);
 }
 /** Single things near the way. Their x counts from the edge of the way outward: to the west for the first list, to the east for the second. What finds no space in the bed stays away. */
 export function besideWay(pen: RoomPen, { west, east }: HouseFront, toWest: readonly Loose[], toEast: readonly Loose[] = []): void {

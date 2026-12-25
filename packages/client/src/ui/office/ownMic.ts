@@ -1,0 +1,18 @@
+import type { Matter } from "../frame";
+import type { Said } from "../frame/said";
+import type { MicrophoneAct, MicrophoneNotice } from "../media/microphoneNotice";
+
+const ICONS = { turnOn: "mic", turnOnWith: "mic", use: "tick", choose: "settings", leaveOff: "close", keepOther: "close" } as const satisfies Record<MicrophoneAct, string>;
+/** These are no trouble; somebody who waits for an answer goes first. */
+const NEWS: ReadonlySet<MicrophoneNotice["text"]> = new Set(["sound.found", "sound.offInNewGroup"]);
+
+/** The notice about my own mic as a matter of the frame. `unnamed`: for a mic whose name the browser does not tell. */
+export function ownMicMatter(notice: MicrophoneNotice | null, unnamed: string): Matter | null {
+  if (!notice) return null;
+  const { text, name, acts } = notice;
+  return {
+    kind: NEWS.has(text) ? "micNews" : "ownMic", id: text,
+    text: (name === undefined ? [text] : [text, { name: name || unnamed }]) as Said,
+    acts: acts.map(({ act, word }) => ({ icon: ICONS[act], word: [word] as unknown as Said, wish: ["helpMic", act] })),
+  };
+}

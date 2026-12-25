@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { contrastRgb, FLOOR_LOOKS, hexRgb, mixRgb } from "@gammyverse/shared";
 import { VOICE_RING } from "../proximityDome";
-import { NAME_TAG } from "../people/personTag";
+import { NAME_TAG, PERSON_TAG } from "../people/personTag";
 import { drawMap2dDestination, drawMap2dDynamic, drawMap2dInteraction } from "./map2dDynamicLayer";
 import { MARKER } from "./map2dMarkers";
 import { drawMap2dSelectedProps } from "./map2dPropEditing";
@@ -44,7 +44,7 @@ test("every ring, frame and cross on the map stands out from every floor", () =>
   for (const [name, draw] of Object.entries(drawings)) {
     const { ctx, strokes } = recorder();
     draw(ctx);
-    const lines = strokes.filter((line) => line.colour !== NAME_TAG.frame);
+    const lines = strokes.filter((line) => line.colour !== NAME_TAG.frame && !(line.colour === PERSON_TAG.own.frame && line.width === NAME_TAG.frameWidthPx));
     assert.equal(lines.length, 2, `${name}: a dark and a light line`);
     assert.ok(lines[0]!.width >= lines[1]!.width + 2, `${name}: the dark one is seen on both sides of the light one`);
     for (const [floor, colour] of FLOORS) assert.ok(lines.some((line) => contrastRgb(hexRgb(line.colour), colour) >= VISIBLE), `${name} on ${floor}`);
@@ -65,8 +65,8 @@ test("what somebody says and what a thing offers stands in large dark letters on
   const { ctx, words, papers } = recorder(), say = (text: string, expiresAtMs = 100) => ({ sessionId: "alice", text, expiresAtMs });
   drawMap2dDynamic(ctx, view, new Map([["alice", alice]]), "alice", new Set(), [say("Coffee"), say("gone", 5), say("at three?")], 10, undefined, "simplified");
   drawMap2dInteraction(ctx, view, [prop], { x: 0, z: 0.6, rotation: 0 } as never);
-  assert.deepEqual(words.map((word) => word.text), ["You", "Coffee at three?", "X to open"], "one note per person");
-  for (const word of words) assert.ok(word.ink === NAME_TAG.ink && word.font.includes(`${NAME_TAG.fontPx}px`), word.text);
+  assert.deepEqual(words.map((word) => word.text), ["✓", "You", "Coffee at three?", "X · Open"], "one note per person");
+  for (const word of words.slice(1)) assert.ok(word.ink === (word.text === "You" ? PERSON_TAG.own.ink : NAME_TAG.ink) && word.font.includes(`${NAME_TAG.fontPx}px`), word.text);
   const [name, note] = papers.slice(-3).map(({ box }) => box) as [number[], number[]];
   assert.ok(note[1]! + note[3]! < name[1]!, "the note is above the name");
   assert.ok(contrastRgb(hexRgb(NAME_TAG.ink), hexRgb(NAME_TAG.paper)) >= 7);

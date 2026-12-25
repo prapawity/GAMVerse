@@ -1,9 +1,8 @@
 import type { LocalText } from "../artLibrary/index.js";
 import type { RoomLayout, RoomLayoutProp, RoomLayoutZone } from "../roomLayout.js";
 import { generateVillage, type VillageLanguage } from "./generateVillage.js";
+import { MAX_TEAM_PEOPLE } from "./villageMeasures.js";
 
-/** The largest team a house is made for; larger ones get a second house. */
-const HOUSE_MAX_PEOPLE = 16;
 const GENERATED_DESK = /^team-(\d+)-office-(\d+)$/, DEFAULT_DESK_NAME = /^(.+) Office \d+$/;
 const DEFAULT_ROOM_NAME = /^(?:Meeting|Town Hall|Cafeteria|Lounge|Restroom)(?: \d+)?$/;
 /** Furniture that people placed themselves; the map generators use other ids. */
@@ -27,7 +26,8 @@ export type MovedOffice = {
   stored: readonly RoomLayoutProp[];
   issues: readonly string[];
 };
-type Team = { name: string; desks: readonly RoomLayoutZone[] };
+/** `table`: the meeting table in the house of this team, when the old map is a village too. */
+type Team = { name: string; desks: readonly RoomLayoutZone[]; table?: RoomLayoutZone };
 
 /** Makes a village for the people of an office that has another map. */
 export function moveOfficeToVillage(old: RoomLayout, { people = 1, bookedRoomIds = new Set(), language = "en", seed }: MoveOptions = {}): MovedOffice {
@@ -37,7 +37,10 @@ export function moveOfficeToVillage(old: RoomLayout, { people = 1, bookedRoomIds
 
   const former = new Map<string, RoomLayoutZone>();
   teams.forEach((team, t) => team.desks.forEach((desk, d) => former.set(`team-${t + 1}-office-${d + 1}`, desk)));
-  const { partners, roomFor } = pairRooms(old.zones.filter((zone) => zone.kind === "meeting"), layout.zones.filter((zone) => zone.kind === "meeting" && !zone.id.startsWith("team-")), bookedRoomIds);
+  // A team's own table goes along with the team; the meeting rooms look for rooms.
+  teams.forEach(({ table }, t) => { if (table) former.set(`team-${t + 1}-table`, table); });
+  const tables = new Set(teams.map(({ table }) => table));
+  const { partners, roomFor } = pairRooms(old.zones.filter((zone) => zone.kind === "meeting" && !tables.has(zone)), layout.zones.filter((zone) => zone.kind === "meeting" && !zone.id.startsWith("team-")), bookedRoomIds);
   for (const [room, before] of partners) former.set(room, before);
   const carried = carryZones(layout.zones, former);
   return {
@@ -60,12 +63,13 @@ function teamsOf(zones: readonly RoomLayoutZone[], language: VillageLanguage): T
   const teams = [...numbered].sort(([a], [b]) => a - b).flatMap(([number, list]) => {
     const desks = list.sort((a, b) => a.number - b.number).map(({ desk }) => desk);
     const name = desks.map((desk) => DEFAULT_DESK_NAME.exec(desk.name)?.[1]).find((found) => found !== undefined);
-    return houses(name ?? `${WORDS.team[language]} ${number}`, desks);
+    const table = zones.find((zone) => zone.kind === "meeting" && zone.id === `team-${number}-table`), [first, ...more] = houses(name ?? `${WORDS.team[language]} ${number}`, desks);
+    return [{ ...first!, ...(table ? { table } : {}) }, ...more];
   });
   return [...teams, ...houses(WORDS.others[language], others.sort((a, b) => a.z - b.z || a.x - b.x))];
 }
 function houses(name: string, desks: readonly RoomLayoutZone[]): Team[] {
-  return Array.from({ length: Math.ceil(desks.length / HOUSE_MAX_PEOPLE) }, (_, i) => ({ name: i ? `${name} ${i + 1}` : name, desks: desks.slice(i * HOUSE_MAX_PEOPLE, (i + 1) * HOUSE_MAX_PEOPLE) }));
+  return Array.from({ length: Math.ceil(desks.length / MAX_TEAM_PEOPLE) }, (_, i) => ({ name: i ? `${name} ${i + 1}` : name, desks: desks.slice(i * MAX_TEAM_PEOPLE, (i + 1) * MAX_TEAM_PEOPLE) }));
 }
 
 const area = (zone: RoomLayoutZone) => zone.width * zone.depth;

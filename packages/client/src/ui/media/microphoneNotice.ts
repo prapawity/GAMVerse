@@ -12,7 +12,7 @@ const KEEP_OFF = { act: "keepOther", word: "sound.leaveOff" } as const;
 /** One sentence at a time, the most important one first. "Turn on" stands there only while that press works. */
 export function microphoneNotice({ interrupted, silent, stopped, found, offInNewGroup, canTurnOn }: MicrophoneFacts): MicrophoneNotice | null {
   const turnOn = canTurnOn ? [TURN_ON] : [];
-  if (interrupted) return { text: "sound.interrupted", acts: [] };
+  if (interrupted) return { text: "sound.interrupted", acts: [LEAVE_OFF] };
   if (stopped === "blocked") return { text: "sound.blocked", acts: [...turnOn, LEAVE_OFF] };
   if (found && stopped) return { text: "sound.foundOff", name: found.name, acts: [canTurnOn ? { act: "turnOnWith", word: "sound.turnOnWithThis" } : { act: "use", word: "sound.useThis" }, KEEP_OFF] };
   if (found) return { text: "sound.found", name: found.name, acts: [{ act: "use", word: "sound.useThis" }, { act: "keepOther", word: "sound.keepOther" }] };

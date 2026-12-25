@@ -1,19 +1,39 @@
-/* The old screens are replaced soon; this only makes the messages of the editors readable where they stand. */
-.editor-question { display: grid; gap: 14px; max-width: 520px; }
-.editor-question p { font-size: 18px; line-height: 1.45; margin: 0; }
-.editor-question-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.editor-question-actions .lobby-button { min-height: 48px; font-size: 18px; }
-.editor-message { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 18px; line-height: 1.35; color: #23110a; }
-.editor-message.is-problem { padding: 8px 12px; border-radius: 10px; background: #fff3d6; border: 2px solid #7a160f; }
-.editor-toast { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 80; max-width: min(640px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 12px; border: 2px solid #4a2510; background: #ffcf4d; color: #23110a; font-size: 18px; }
-.world-control-reason { padding: 8px 12px; border-radius: 10px; border: 2px solid #4a2510; background: #fff3d6; color: #23110a; font-size: 18px; white-space: nowrap; }
-/* Above the header with its voice list, which covered the Save button and every message of the map editor. */
-:root .office-experience .map-edit-controls { z-index: 46; }
-.map-edit-finish-group { flex-wrap: wrap; }
-.map-edit-finish-group .editor-message { max-width: 620px; white-space: normal; }
-/* The bar grows by a line when it has something to say; the panel of the chosen room must not cover its buttons. */
-:root .office-experience .map-edit-mode-bar { z-index: 11; }
-/* What the editor says stands above its buttons, so that a long sentence does not squeeze them. */
-:root .office-experience .modify-props-footer { flex-direction: column; align-items: stretch; gap: 10px; }
-.modify-props-footer > div { display: flex; justify-content: flex-end; }
-.modify-props-footer button { white-space: nowrap; }
+/* The tools for the map and the messages of both editors, in the look of the kit. */
+.editor-message { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-height: var(--target); }
+.editor-conflict { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3); }
+.editor-conflict > p { flex: 1 1 100%; margin: 0; }
+.editor-toast { position: fixed; z-index: 80; top: var(--s5); left: 50%; max-width: min(40rem, calc(100vw - 2rem)); padding: var(--s3) var(--s5); transform: translateX(-50%); border: 1px solid var(--edge); border-radius: var(--round-l); background: var(--panel); color: var(--ink); }
+.editor-map { position: absolute; z-index: 46; inset: var(--s3) var(--s3) auto; display: grid; justify-items: start; gap: var(--s3); pointer-events: none; }
+.editor-map > * { pointer-events: auto; }
+.editor-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); width: 100%; padding: var(--s3); }
+.editor-bar > strong { display: grid; padding: 0 var(--s3) 0 var(--s2); font-weight: 600; }
+.editor-bar small, .editor-side h2 > small { display: block; color: var(--ink-2); font-size: var(--t-text); font-weight: 400; }
+.editor-bar-end { display: flex; flex-wrap: wrap; gap: var(--s2); margin-left: auto; }
+.editor-bar .k-btn[aria-expanded="true"] { border-color: var(--main); box-shadow: inset 0 0 0 1px var(--main); }
+.editor-bar > .editor-message { flex: 1 1 100%; min-height: 1.6rem; }
+.editor-side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(26rem, 100%); max-height: calc(100dvh - 17rem); padding: 0; overflow: hidden; }
+.editor-side > header { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s3) var(--s3) var(--s4); }
+.editor-side h2 { margin: 0; font-size: var(--t-title); font-weight: 600; }
+.editor-side-body { display: grid; align-content: start; gap: var(--s3); padding: 0 var(--s4) var(--s4); overflow: auto; }
+.editor-side p { margin: 0; }
+.editor-side > footer { display: grid; gap: var(--s2); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); }
+.editor-side .k-problem { flex-wrap: wrap; }
+.editor-side .k-problem > span { flex: 1 1 60%; }
+.editor-slide, .editor-pick { display: grid; gap: var(--s1); }
+.editor-slide > input { width: 100%; height: var(--target); margin: 0; accent-color: var(--main); }
+.editor-slide > small { color: var(--ink-2); font-size: var(--t-text); }
+.editor-pick > :is(select, input) { box-sizing: border-box; width: 100%; min-height: var(--target); padding: 0 .8rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--panel); color: var(--ink); font: inherit; }
+.editor-pick > input { padding: .3rem; }
+.editor-wall-picture { display: grid; place-items: center; height: 6rem; }
+.editor-wall-picture > img, .editor-things img { max-width: 100%; max-height: 100%; object-fit: contain; image-rendering: pixelated; }
+.editor-things { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.editor-things > button { display: grid; justify-items: center; gap: var(--s1); padding: var(--s2); border-color: var(--edge); text-align: center; overflow-wrap: anywhere; }
+.editor-things > button > span { display: grid; place-items: center; width: 100%; height: 4.5rem; }
+.editor-things > button.is-chosen { box-shadow: inset 0 0 0 2px var(--main); }
+.editor-things strong { font-weight: 500; }
+.editor-placed { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.editor-placed > li { display: flex; gap: var(--s2); }
+.editor-placed > .is-picked > .k-btn:first-child { border-color: var(--main); }
+@media (max-width: 700px) { .editor-bar-end { margin-left: 0; } .editor-side { max-height: 55dvh; } }
+.editor-note { display: grid; gap: var(--s3); min-width: min(22rem, 70vw); padding: var(--s2); }
+.editor-note p { margin: 0; }

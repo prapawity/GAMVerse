@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RoomLayout } from "@gammyverse/shared";
+import { generateVillage, teamHouses, type RoomLayout } from "@gammyverse/shared";
 import { ROOM_SIGN } from "./roomSign";
-import { createTeamZoneLabels } from "./teamZoneLabels";
+import { createTeamZoneLabels, houseLabelPlace, showsZoneOutlines, zoneSign } from "./teamZoneLabels";
 
 test("3D team signs share team names, sit over their rooms and have light words on wood", () => {
   const layout = {
@@ -36,4 +36,32 @@ test("3D team signs share team names, sit over their rooms and have light words 
   } finally {
     Object.assign(globalThis, { document: previousDocument });
   }
+});
+
+test("the board of a team house stands on its far wall, low enough that it is seen over its own house", () => {
+  const { layout } = generateVillage({ teamCount: 8, peoplePerTeam: 8 }), houses = teamHouses(layout);
+  assert.equal(houses.length, 8);
+  for (const house of houses) {
+    const { x, y, z } = houseLabelPlace(house, layout.walls, 1.5);
+    assert.deepEqual([x, z], [house.area.x, house.area.z - house.area.depth / 2]);
+    assert.ok(y > 1.5 + 2.6 && y < 1.5 + 5, `${house.name}: ${y} m`);
+  }
+});
+
+test("in a village free desks show their number, and team tables and restrooms have no second sign", () => {
+  const { layout } = generateVillage({ teamCount: 2, peoplePerTeam: 4 }), houses = teamHouses(layout), zone = (id: string) => layout.zones.find((one) => one.id === id)!, [first, second] = houses[0]!.desks;
+  assert.deepEqual([zoneSign(zone(first!.zoneId), houses).text, zoneSign(zone(second!.zoneId), houses).text], ["1", "2"]);
+  assert.ok(zoneSign(zone(first!.zoneId), houses).heightM < zoneSign(zone("cafe-1"), houses).heightM);
+  assert.equal(zoneSign({ ...zone(first!.zoneId), ownerUsername: "somchai" }, houses).silent, true);
+  assert.equal(zoneSign(zone(houses[0]!.tableId), houses).silent, true);
+  assert.equal(zoneSign(zone("restroom-1"), houses).silent, true);
+  assert.equal(zoneSign(zone("cafe-1"), houses).silent, false);
+  // Maps from other generators keep the signs they had.
+  assert.deepEqual(zoneSign(zone(first!.zoneId), []), { text: "Available desk", heightM: 0.62, silent: false });
+  assert.equal(zoneSign(zone("restroom-1"), []).silent, false);
+});
+
+test("the lines around areas are hidden in a village unless one edits the map", () => {
+  const houses = teamHouses(generateVillage({ teamCount: 1, peoplePerTeam: 5 }).layout);
+  assert.deepEqual([showsZoneOutlines(false, houses), showsZoneOutlines(true, houses), showsZoneOutlines(false, [])], [false, true, true]);
 });

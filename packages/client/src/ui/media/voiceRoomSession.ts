@@ -190,14 +190,19 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.publish({ target: null });
     return this.teardown;
   }
-  suspend(reason: "browser" | "realtime" = "browser"): void {
+  /** keepMedia false: these people cannot come back to the same place, so camera, screen and microphone stop at once. */
+  suspend(reason: "browser" | "realtime" = "browser", keepMedia = true): void {
     if (this.disposed) return;
     this.suspensionReasons.add(reason);
     this.log("suspend", { reason });
-    if (this.suspended) return;
-    this.suspended = true;
-    // The audience is unchanged until resume proves otherwise, so keep captured tracks on hold.
-    this.invalidate(true, "connection-lost");
+    if (!this.suspended) {
+      this.suspended = true;
+      // The audience is unchanged until resume proves otherwise, so keep captured tracks on hold.
+      this.invalidate(true, "connection-lost");
+    }
+    if (keepMedia) return;
+    this.localVideoActive = false;
+    this.discardRetainedMedia("connection-lost");
   }
   resume(target: VoiceTarget | null, reason: "browser" | "realtime" = "browser"): void {
     if (this.disposed) return;

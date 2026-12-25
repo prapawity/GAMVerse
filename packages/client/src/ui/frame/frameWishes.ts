@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import type { MicrophoneAct } from "../media/microphoneNotice";
 import type { PersonState } from "../kit/icons";
-import type { Behind, PanelName, Span } from "./frameState";
+import type { Behind, Large, PanelName, Span } from "./frameState";
 import type { PixelBox } from "./freePart";
 
 /** What the person wants. The frame never does it itself; the state changes when it has really happened. */
@@ -10,25 +11,28 @@ export interface FrameWishes {
 
   choose(person: string | null): void; walkTo(person: string): void; write(person: string): void; askToCome(person: string): void; wave(person: string): void;
   follow(person: string | null): void; askToSpeakToAll(person: string): void; goToDeskOf(person: string): void; setLoudness(person: string, loudness: number): void;
+  /** The map shows where somebody is, however far away. */ showOnMap(person: string): void; /** Both walk to a free meeting room. */ meetInRoom(person: string): void;
+  sitDown(): void; standUp(): void; giveDeskBack(): void;
   goToRoom(room: string): void; goToMyDesk(): void; stopWalking(): void; setChairRide(on: boolean): void;
 
-  raiseHand(up: boolean): void; react(emoji: string): void; leaveTalk(): void;
-  allMicsOff(): void; allCamerasOff(): void; lockRoom(on: boolean): void; record(on: boolean): void; roomNotes(): void; copyRoomLink(): void;
+  raiseHand(up: boolean): void; react(emoji: string): void; leaveTalk(): void; /** Back into the talk I stand beside. */ joinTalk(): void;
+  allMicsOff(): void; allCamerasOff(): void; /** Of one person in the talk; they can turn it on again. */ turnOff(person: string, what: "microphone" | "camera" | "screen_share"): void; lockRoom(on: boolean): void; record(on: boolean): void; roomNotes(): void; copyRoomLink(): void;
+  /** The faces of the talk in place of the map; null: the map again. */ seeLarge(large: Large | null): void; /** Of everybody in the talk. */ allScreensOff(): void;
   showShared(on: boolean): void; nextShared(): void;
 
   openChat(chat: string | null): void; send(chat: string, text: string): void; sendAgain(message: string): void; attach(chat: string): void; loadEarlier(chat: string): void;
 
-  seeDay(dayMs: number): void; markRoom(room: string | null): void; book(booking: Span & { room: string; about: string; people: number }): void; giveBack(booking: string): void; addToCalendar(booking: string): void;
+  seeDay(dayMs: number): void; markRoom(room: string | null): void; book(booking: Span & { room: string; about: string; people: number }): void; giveBack(booking: string): void; undoGiveBack(booking: string): void; addToCalendar(booking: string): void;
 
-  setView(view: "2d" | "3d" | "eyes"): void; showWholeMap(on: boolean): void; zoom(step: 1 | -1): void; backToMe(): void;
-  startFurnishing(): void; furnish(act: "undo" | "redo" | "turn" | "oneMore" | "delete" | "save" | "stop"): void; chooseKind(kind: string): void; findThing(words: string): void; placeThing(thing: string): void;
+  setView(view: "2d" | "3d" | "eyes"): void; showWholeMap(on: boolean): void; zoom(step: 1 | -1): void; backToMe(): void; turnWithMe(on: boolean): void;
+  startFurnishing(): void; furnish(act: "undo" | "redo" | "turn" | "colour" | "oneMore" | "delete" | "save" | "stop"): void; chooseKind(kind: string): void; findThing(words: string): void; placeThing(thing: string): void;
 
   makeLink(kind: "once" | "many"): void; copyLink(): void; runOffice(tool: OfficeTool): void; lookAfterSystem(): void; leaveOffice(): void; otherOffice(): void;
   /** While the part "Sound and camera" is open: the trial picture and the level of the mic. */ tryDevices(on: boolean): void;
   chooseDevice(kind: "camera" | "mic" | "speaker", id: string): void; setBehind(behind: Behind): void; setLessNoise(on: boolean): void; setMessageSound(on: boolean): void; playSound(): void;
-  account(tool: AccountTool): void;
+  account(tool: AccountTool): void; /** What has its own window and is needed rarely. */ openTool(tool: OtherTool): void;
 
-  tryLineAgain(): void; useHere(): void; unlockSound(): void; tryDeviceAgain(device: "mic" | "camera"): void;
+  tryLineAgain(): void; tryVoiceAgain(): void; /** Somebody finds no way to me, so I go. */ visitInstead(session: string): void; useHere(): void; unlockSound(): void; tryDeviceAgain(device: "mic" | "camera"): void; /** The answer to what is wrong with my mic. */ helpMic(act: MicrophoneAct): void;
   answerRecording(id: string, yes: boolean): void; answerKnock(id: string, letIn: boolean): void; answerCall(id: string, answer: "go" | "write" | "no"): void; stopCalling(id: string): void;
   answerSpeaking(id: string, yes: boolean): void; stopSpeakingToAll(): void; stopHearingSpeech(id: string): void; stopFollower(id: string): void;
   knock(room: string): void; stopKnocking(room: string): void; takeDesk(desk: string): void;
@@ -36,6 +40,7 @@ export interface FrameWishes {
   /** The part of the map that nothing covers, in px of the map; my figure and the chosen colleague belong there. */ mapRoom(box: PixelBox): void;
 }
 export type OfficeTool = "members" | "desks" | "map" | "name" | "speakToAll" | "delete";
+export type OtherTool = "talks" | "links" | "moreSettings" | "permissions" | "connection" | "dance";
 export type AccountTool = "name" | "password" | "google" | "install" | "signOut" | "figure" | "notes";
 
 /** A wish as data, so that rules can choose one and tests can compare it: ["walkTo", "manee"]. */
@@ -47,6 +52,10 @@ export function grant(wishes: FrameWishes, [name, ...values]: Wish): void {
 /** The moving pictures. The frame says where they stand, their owner draws them. */
 export interface FrameViews {
   readonly map: ReactNode;
+  /** Speaking to everybody: who asks and who speaks. It has a running line of its own, so it stays whatever opens. */
+  readonly speech?: ReactNode;
+  /** Arrows for a finger; a phone shows them over the map. */
+  readonly walkPad?: ReactNode;
   /** The running camera of a colleague, or of me. */
   camera(person: string): ReactNode;
   /** The picture that is shared now. */
@@ -56,4 +65,8 @@ export interface FrameViews {
   /** My camera in the settings, with what stands behind me. Only I see it. */
   trialCamera(): ReactNode;
   wholeMap(): ReactNode;
+  /** A thing of the list for furnishing, small. */
+  thing(id: string): ReactNode;
+  /** What stands on a thing in the room: a note, a link. */
+  thingNote(id: string): ReactNode;
 }

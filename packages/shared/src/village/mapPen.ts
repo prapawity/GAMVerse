@@ -3,6 +3,7 @@ import { isRoomPropBed, roomPropCollisionFootprint, roomPropDefinition, type Roo
 import type { FloorLookId } from "../surfaces/floorLooks.js";
 import { ART_VOXELS_PER_M } from "../voxelArt/artGrid.js";
 import type { RoomWallFinish } from "../wallFinish.js";
+import { settleThings } from "./settleThings.js";
 
 export const QUARTER_TURN_RAD = Math.PI / 2;
 /** Quarter turns: 0 faces south (to the viewer), 1 east, 2 north, 3 west. */
@@ -29,6 +30,8 @@ export class MapPen {
   readonly zones: RoomLayoutZone[] = [];
   readonly props: RoomLayoutProp[] = [];
   readonly issues: string[] = [];
+  /** Things the finished map does without, because the server would refuse them. */
+  readonly leftOut: string[] = [];
 
   floor(id: string, area: Area, [look, color]: FloorLook, options: FloorOptions = {}): void {
     this.floors.push({ id, x: cm(area.x), z: cm(area.z), width: cm(area.width), depth: cm(area.depth), look, ...(color ? { color } : {}), ...options });
@@ -58,8 +61,9 @@ export class MapPen {
     return turn % 2 === 1 ? { width: metres(nz), depth: metres(nx) } : { width: metres(nx), depth: metres(nz) };
   }
   layout(dimensions: { width: number; depth: number }, ground: FloorLook, spawnPoint: { x: number; z: number }): RoomLayout {
-    const [look, color] = ground;
-    return { version: 1, dimensions, ground: { look, ...(color ? { color } : {}) }, floors: this.floors, props: this.props, zones: this.zones, walls: this.walls, doors: this.doors, spawnPoint: { x: cm(spawnPoint.x), z: cm(spawnPoint.z) } };
+    const [look, color] = ground, { props, leftOut } = settleThings(this.props, { ...dimensions, walls: this.walls, doors: this.doors, zones: this.zones });
+    this.leftOut.push(...leftOut);
+    return { version: 1, dimensions, ground: { look, ...(color ? { color } : {}) }, floors: this.floors, props, zones: this.zones, walls: this.walls, doors: this.doors, spawnPoint: { x: cm(spawnPoint.x), z: cm(spawnPoint.z) } };
   }
 }
 

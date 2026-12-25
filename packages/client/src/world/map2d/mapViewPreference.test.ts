@@ -34,6 +34,6 @@ test("only the switch itself is remembered, not a view that the map editor, a se
   // The calls live inside a component that cannot run here, so this reads them.
   const source = readFileSync(new URL("../WorldCanvas.tsx", import.meta.url), "utf8");
   const calls = [...source.matchAll(/setMap2dView\(([^;]*)\);/g)].map(([, given]) => given!);
-  assert.deepEqual(calls.filter((given) => !given.endsWith("false)") && !given.endsWith("false")), ['cameraStateRef.current.mode === "map2d" ? "3d" : "2d"']);
-  assert.equal(calls.length, 4);
+  assert.deepEqual(calls.filter((given) => !given.endsWith("false)") && !given.endsWith("false")), ['cameraStateRef.current.mode === "map2d" ? "3d" : "2d"', '"3d"', "view"], "the key and the two choices of the person in the menu");
+  assert.equal(calls.length, 6);
 });

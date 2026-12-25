@@ -1,26 +1,49 @@
 import { ART_VOXELS_PER_M, GROUND_TILE_M, GROUND_TILE_PX, groundOverviewSize, rgbHex, type GroundPlan } from "@gammyverse/shared";
 import type { GroundPicture, GroundSource } from "../surfaces/groundJobs";
 import { GroundPictures } from "../surfaces/groundPictures";
+import { stretchesAcross, SURROUNDINGS_M, withSurroundings } from "./groundBeyond";
 import { onScreenPixel, smoothsArt } from "./map2dPixels";
 import { screenToWorld, type Map2dProjection } from "./map2dProjection";
 
 /** Sharp pictures are used from this zoom on; below it one small picture of the whole map is enough. */
 const SHARP_FROM_PX_PER_M = 14;
-const MAX_OVERVIEW_PX_PER_M = 8, MAX_OVERVIEW_PIXELS = 1_200_000;
-/** The small picture is painted in strips. One of them takes about as long as one sharp picture. */
-const STRIP_PIXELS = 16_384;
+const MAX_OVERVIEW_PX_PER_M = 8, MAX_OVERVIEW_PIXELS = 2_200_000;
+/** The small picture is painted in pieces. One of them takes about as long as one sharp picture. */
+const PIECE_PIXELS = 16_384;
 /** 256 KB each. A large screen shows about 30. */
 const MAX_TILES = 160;
 
 type Tile = { canvas: HTMLCanvasElement; plan: GroundPlan };
-/** How many rows of the small picture are ordered, and how many are painted. */
-type Overview = Tile & { pxPerM: number; ordered: number; painted: number };
+/** A part of the small picture, and the middle of that part on the map. */
+export type OverviewPiece = { rows: readonly [from: number, to: number]; columns: readonly [from: number, to: number]; x: number; z: number; beyond: boolean };
+/** The pieces that are not ordered yet, and how many are not painted yet. */
+type Overview = Tile & { pxPerM: number; pieces: OverviewPiece[]; missing: number };
 
-/** Puts a picture as wide as the canvas on it, from row `top` on. */
-export function putPicture(canvas: HTMLCanvasElement, picture: GroundPicture, top = 0): void {
-  canvas.getContext("2d")?.putImageData(new ImageData(picture, canvas.width), 0, top);
+/** Puts a picture on the canvas. It is as wide as the canvas, or `width`. */
+export function putPicture(canvas: HTMLCanvasElement, picture: GroundPicture, left = 0, top = 0, width = canvas.width): void {
+  canvas.getContext("2d")?.putImageData(new ImageData(picture, width), left, top);
 }
-/** The small picture is as sharp as its size allows: about 5 MB for a map of 200 × 120 m. */
+
+/** Cuts the small picture of a map with its surroundings into pieces that are either on the map or beyond its border. */
+export function overviewPieces(width: number, height: number, pxPerM: number): OverviewPiece[] {
+  const border = Math.floor(SURROUNDINGS_M * pxPerM), cuts = (size: number) => [0, border, size - border, size], across = cuts(width), down = cuts(height), pieces: OverviewPiece[] = [];
+  for (let i = 0; i < 3; i += 1) for (let j = 0; j < 3; j += 1) {
+    const columns = [across[i]!, across[i + 1]!] as const, high = Math.max(1, Math.ceil(PIECE_PIXELS / (columns[1] - columns[0])));
+    for (let from = down[j]!; from < down[j + 1]!; from += high) {
+      const rows = [from, Math.min(down[j + 1]!, from + high)] as const;
+      pieces.push({ rows, columns, x: ((columns[0] + columns[1]) / 2 - width / 2) / pxPerM, z: ((rows[0] + rows[1]) / 2 - height / 2) / pxPerM, beyond: i !== 1 || j !== 1 });
+    }
+  }
+  return pieces;
+}
+/** Takes out the piece to paint next: the map before what is beyond its border, and near the middle of the view first. */
+export function takeNextPiece(pieces: OverviewPiece[], middle: { x: number; z: number }): OverviewPiece | undefined {
+  const away = ({ x, z }: OverviewPiece) => Math.hypot(x - middle.x, z - middle.z);
+  let best = 0;
+  pieces.forEach((piece, i) => { const known = pieces[best]!; if (piece.beyond === known.beyond ? away(piece) < away(known) : known.beyond) best = i; });
+  return pieces.splice(best, 1)[0];
+}
+/** The small picture is as sharp as its size allows: at most 9 MB. */
 export const overviewPxPerM = (widthM: number, depthM: number) => Math.min(MAX_OVERVIEW_PX_PER_M, Math.sqrt(MAX_OVERVIEW_PIXELS / (widthM * depthM)));
 const newCanvas = (width: number, height: number) => { const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height; return canvas; };
 
@@ -42,27 +65,28 @@ export class Map2dGround {
 
   /** Draws the ground. True while some of it still has to be painted: draw again next frame. */
   draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, layout: GroundSource): boolean {
-    if (!this.source || !this.plan || !sameGround(this.source, layout)) { this.source = layout; this.plan = this.pictures.show(layout); this.ordered.clear(); }
+    if (!this.source || !this.plan || !sameGround(this.source, layout)) { this.source = layout; this.plan = this.pictures.show(withSurroundings(layout)); this.ordered.clear(); }
     this.pictures.startFrame();
     this.drawOverview(ctx, p, this.plan);
     const pending = p.pxPerM >= SHARP_FROM_PX_PER_M && this.drawTiles(ctx, p, this.plan);
     // The sharp squares on the screen come first, because the picture of a large map takes longer than all of them.
-    return pending || this.orderOverview(this.plan);
+    return pending || this.orderOverview(this.plan, p.center);
   }
 
-  /** Orders the small picture strip by strip, so that a large map does not hold up the page. True until it is complete. */
-  private orderOverview(plan: GroundPlan): boolean {
+  /** Orders the small picture piece by piece, so that a large map does not hold up the page. True until it is complete. */
+  private orderOverview(plan: GroundPlan, middle: { x: number; z: number }): boolean {
     if (this.overview?.plan !== plan) {
       const pxPerM = overviewPxPerM(plan.widthPx / ART_VOXELS_PER_M, plan.depthPx / ART_VOXELS_PER_M), { width, height } = groundOverviewSize(plan, pxPerM), known = this.overview?.canvas;
-      // After an edit the new strips replace those of the old picture.
-      this.overview = { canvas: known?.width === width && known.height === height ? known : newCanvas(width, height), plan, pxPerM, ordered: 0, painted: 0 };
+      // After an edit the new pieces replace those of the old picture.
+      this.overview = { canvas: known?.width === width && known.height === height ? known : newCanvas(width, height), plan, pxPerM, pieces: overviewPieces(width, height, pxPerM), missing: width * height };
     }
-    const overview = this.overview, { canvas, pxPerM } = overview, strip = Math.ceil(STRIP_PIXELS / canvas.width);
-    while (overview.ordered < canvas.height && this.pictures.mayOrder) {
-      const from = overview.ordered, to = (overview.ordered = Math.min(canvas.height, from + strip));
-      this.pictures.order({ kind: "overview", pxPerM, rows: [from, to] }, (picture) => { putPicture(canvas, picture, from); overview.painted += to - from; });
+    const overview = this.overview, { canvas, pxPerM, pieces, missing } = overview;
+    while (pieces.length && this.pictures.mayOrder) {
+      const { rows, columns } = takeNextPiece(pieces, middle)!, width = columns[1] - columns[0];
+      this.pictures.order({ kind: "overview", pxPerM, rows, columns }, (picture) => { putPicture(canvas, picture, columns[0], rows[0], width); overview.missing -= width * (rows[1] - rows[0]); });
     }
-    return overview.painted < canvas.height;
+    // Pieces that come at once, without the painting thread, are not on the screen yet either.
+    return missing > 0;
   }
 
   private drawOverview(ctx: CanvasRenderingContext2D, p: Map2dProjection, plan: GroundPlan): void {
@@ -71,7 +95,12 @@ export class Map2dGround {
     if (!this.overview) return;
     const widthM = plan.widthPx / ART_VOXELS_PER_M, depthM = plan.depthPx / ART_VOXELS_PER_M;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.overview.canvas, p.widthPx / 2 - (p.center.x + widthM / 2) * p.pxPerM, p.heightPx / 2 - (p.center.z + depthM / 2) * p.pxPerM, widthM * p.pxPerM, depthM * p.pxPerM);
+    const { canvas } = this.overview, left = p.widthPx / 2 - (p.center.x + widthM / 2) * p.pxPerM, top = p.heightPx / 2 - (p.center.z + depthM / 2) * p.pxPerM;
+    for (const column of stretchesAcross(left, widthM, p.pxPerM, p.widthPx)) for (const row of stretchesAcross(top, depthM, p.pxPerM, p.heightPx)) {
+      // Whole pixels of the screen, so that no line shows between two pieces.
+      const x = onScreenPixel(p, column.startPx), y = onScreenPixel(p, row.startPx);
+      ctx.drawImage(canvas, column.from * canvas.width, row.from * canvas.height, (column.to - column.from) * canvas.width, (row.to - row.from) * canvas.height, x, y, onScreenPixel(p, column.endPx) - x, onScreenPixel(p, row.endPx) - y);
+    }
   }
 
   private drawTiles(ctx: CanvasRenderingContext2D, p: Map2dProjection, plan: GroundPlan): boolean {

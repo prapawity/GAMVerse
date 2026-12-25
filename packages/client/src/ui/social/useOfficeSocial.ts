@@ -16,7 +16,7 @@ import {
   type PropInteraction,
 } from "@gammyverse/shared";
 import type { SpotlightRequest } from "@gammyverse/shared";
-import type { ChatMessage, ChatTransport } from "./ChatPanel";
+import type { ChatMessage, ChatTransport } from "./chatTypes";
 import type { Map2dDecoration } from "../../world/map2d/map2dDynamicLayer";
 import { playSocialNotificationSound } from "../../audio/notificationSounds";
 

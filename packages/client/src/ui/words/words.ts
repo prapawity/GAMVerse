@@ -11,6 +11,8 @@ type PlaceIn<S> = S extends `${string}{${infer Place}}${infer Rest}` ? Place | P
 type Places<W extends Words> = PlaceIn<W["th"]> | (W["en"] extends string ? PlaceIn<W["en"]> : W["en"] extends Counted ? PlaceIn<W["en"]["other"]> : never);
 /** What must be given with a key: nothing, or every place of its text. */
 export type PlacesOf<K extends WordKey> = [Places<(typeof WORDS)[K]>] extends [never] ? [] : [places: Readonly<Record<Places<(typeof WORDS)[K]>, string | number>>];
+/** The keys whose text has no places. */
+export type PlainKey = { [K in WordKey]: PlacesOf<K> extends [] ? K : never }[WordKey];
 export type Say = <K extends WordKey>(key: K, ...places: PlacesOf<K>) => string;
 
 const NUMBERS: Readonly<Record<Language, Intl.NumberFormat>> = { th: new Intl.NumberFormat("th-TH-u-nu-latn"), en: new Intl.NumberFormat("en-GB") };

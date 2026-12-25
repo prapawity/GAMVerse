@@ -90,13 +90,13 @@ test("voice tries again at once when the network returns, and rests while the br
 test("a lost office connection keeps voice for the hold; only a longer loss or a final goodbye ends it", () => {
   const calls: string[] = []; let timeUp = () => {};
   const hold = new VoiceHold(() => {}, callback => { timeUp = callback; return () => { timeUp = () => {}; }; });
-  const session = { suspend: (reason?: string) => { calls.push(`suspend ${reason}`); }, resume: (target: unknown, reason?: string) => { calls.push(`resume ${target} ${reason}`); }, dispose: async () => { calls.push("dispose"); } };
+  const session = { suspend: (reason?: string, keepMedia = true) => { calls.push(`suspend ${reason}${keepMedia ? "" : ", camera and screen off"}`); }, resume: (target: unknown, reason?: string) => { calls.push(`resume ${target} ${reason}`); }, dispose: async () => { calls.push("dispose"); } };
   const connection = voiceThroughConnection(hold, () => session, () => calls.push("leave place"));
   connection.lost(); assert.equal(hold.held, true); assert.deepEqual(calls, [], "the conversation goes on");
-  timeUp(); assert.deepEqual(calls, ["leave place", "suspend realtime"]);
+  timeUp(); assert.deepEqual(calls, ["leave place", "suspend realtime, camera and screen off"]);
   connection.returned(); assert.equal(calls.at(-1), "resume null realtime");
   for (const code of [CONSENTED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE]) { calls.length = 0; hold.end(); connection.lost(); connection.ended(code); assert.equal(hold.held, false, "a kick ends the hold at once"); assert.deepEqual(calls, ["dispose"]); }
-  calls.length = 0; connection.ended(DROPPED_CLOSE_CODE); assert.deepEqual(calls, ["suspend realtime"]);
+  calls.length = 0; connection.ended(DROPPED_CLOSE_CODE); assert.deepEqual(calls, ["suspend realtime, camera and screen off"]);
 });
 
 test("a microphone that went away by itself is looked into; a camera, or a colleague's mute, is said as it is", () => {

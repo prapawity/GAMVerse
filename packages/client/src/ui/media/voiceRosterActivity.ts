@@ -1,4 +1,4 @@
-import type { VoiceRosterActivity } from "./VoiceParticipantRoster";
+export interface VoiceRosterActivity { microphone: boolean; camera: boolean; screenShare: boolean }
 
 type SharedTrack = { source: unknown; mediaStream?: { getTracks(): { muted: boolean }[] } };
 type SharedPublication = { source: unknown; track?: SharedTrack | null; isMuted: boolean; isUpstreamPaused?: boolean };

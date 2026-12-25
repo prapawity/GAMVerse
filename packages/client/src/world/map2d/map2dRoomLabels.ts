@@ -1,12 +1,13 @@
 import { roomPropDefinition, WALL_REACH_M, wallPieces, type RoomLayout, type RoomLayoutZone, type WallPiece } from "@gammyverse/shared";
 import { MAP2D_VERTICAL_LIFT_RATIO, onLevelOf, worldToScreen, type Map2dProjection } from "./map2dProjection";
-import { hangsOnFarWall } from "./map2dPropLayering";
+import { wallThings } from "./map2dWallThings";
 import { wallAlpha, wallFaceM, type Map2dActorPoint } from "./map2dWallDrawing";
 import type { StandingThing } from "./map2dHills";
 import { PAPER_FONT } from "./map2dPaper";
 import type { NameRect } from "../people/nameLayout";
 import { abbreviateRoomName } from "../roomLabel";
 import { ROOM_SIGN } from "../roomSign";
+import { namedInVillage } from "./map2dVillageSigns";
 
 const HORIZONTAL_PADDING_PX = 10, SIGN_HEIGHT_PX = 28, FRAME_PX = 2, GAP_PX = 4;
 /** Room signs of older maps appear only from this scale on, so that their overview stays clean. */
@@ -28,7 +29,7 @@ const farSidesByLayout = new WeakMap<RoomLayout, ReadonlyMap<string, FarSide>>()
 function farSidesOf(layout: RoomLayout): ReadonlyMap<string, FarSide> {
   let sides = farSidesByLayout.get(layout);
   if (!sides) {
-    const pieces = wallPieces(layout).filter((piece) => piece.axis === "horizontal" && !piece.post), hung = layout.props.filter((prop) => hangsOnFarWall(prop, roomPropDefinition(prop.asset)));
+    const pieces = wallPieces(layout).filter((piece) => piece.axis === "horizontal" && !piece.post), hung = [...wallThings(layout).values()].filter(({ inSight }) => inSight).map(({ shown }) => shown);
     const along = <T extends { x: number; z: number }>(zone: RoomLayoutZone, things: readonly T[], lengthOf: (thing: T) => number) => things.filter((thing) =>
       Math.abs(thing.z - (zone.z - zone.depth / 2)) <= WALL_AT_EDGE_M && Math.abs(thing.x - zone.x) < (lengthOf(thing) + zone.width) / 2);
     farSidesByLayout.set(layout, (sides = new Map(layout.zones.map((zone) => [zone.id, {
@@ -56,6 +57,7 @@ export function placeMap2dRoomSigns(ctx: CanvasRenderingContext2D, p: Map2dProje
   ctx.save();
   ctx.font = PAPER_FONT;
   const signs = layout.zones.flatMap((zone): Map2dRoomSign[] => {
+    if (namedInVillage(layout, zone.id)) return [];
     // A private desk shows whose it is.
     const text = (zone.kind === "private" && zone.ownerUsername?.trim()) || (layout.ground ? zone.name.trim() : abbreviateRoomName(zone.name));
     const widthPx = Math.round(ctx.measureText(text).width) + HORIZONTAL_PADDING_PX * 2, widthM = widthPx / p.pxPerM;

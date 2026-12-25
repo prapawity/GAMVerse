@@ -106,13 +106,14 @@ export class Journeys {
 
   /** Whether all of these people find a way and each a free spot in this room. Nobody is moved for that. */
   async canReachRoom(sessionIds: readonly string[], zoneId: string): Promise<boolean> {
-    const taken: Position[] = [];
+    const taken: Position[] = [], occupiedSeatIds: string[] = [];
     for (const sessionId of sessionIds) {
       const player = this.room.player(sessionId);
       if (!player) return false;
-      const result = await this.room.search(sessionId, player, { goal: { kind: "room", zoneId }, taken: [...taken], occupiedSeatIds: [] }).catch(() => null);
+      const result = await this.room.search(sessionId, player, { goal: { kind: "room", zoneId }, taken: [...taken], occupiedSeatIds: [...occupiedSeatIds] }).catch(() => null);
       if (!result?.points || !result.destination) return false;
       taken.push(result.destination);
+      if (result.propId) occupiedSeatIds.push(result.propId);
     }
     return true;
   }

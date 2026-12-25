@@ -1,11 +1,11 @@
 import { Children, type ReactElement, type ReactNode } from "react";
 import { useWords } from "../words/useWords";
-import { Button, Choice, Pages, Panel, type IconName } from "../kit";
+import { Button, Choice, Pages, Panel, Switch, type IconName } from "../kit";
 import { useFrame, useRoom, useWishes } from "./frameContext";
 
 /** Every tool that is not needed all the time has its home here. A tool without the right for it is not shown. */
 export function MenuPanel() {
-  const say = useWords(), wishes = useWishes(), { phone, low, tight } = useRoom(), may = useFrame((state) => state.may), view = useFrame((state) => state.map.view);
+  const say = useWords(), wishes = useWishes(), { phone, low, tight } = useRoom(), may = useFrame((state) => state.may), { view, has3d, behindMe } = useFrame((state) => state.map), inTalk = useFrame((state) => state.talk !== null);
   const tool = (icon: IconName, word: string, onPress: () => void) => <Button wide="start" icon={icon} word={word} onPress={onPress} />;
   // Large letters: the group is longer than a page, so its tools turn the page one by one.
   const group = (title: string, part: ReactElement<{ children: ReactNode }>): ReactNode => {
@@ -15,15 +15,18 @@ export function MenuPanel() {
   return <Panel title={say("rail.menu")} onClose={() => wishes.open(null)}><Pages count="pages">
     {group(say("menu.lookAround"), <>
       {tool("map", say("menu.wholeMap"), () => { wishes.open(null); wishes.showWholeMap(true); })}
-      <Choice<"2d" | "3d"> look="short" name={say("menu.lookAround")} value={view === "2d" ? "2d" : "3d"} onChoose={wishes.setView} answers={[{ value: "2d", word: say("menu.fromAbove") }, { value: "3d", word: say("menu.aroundMe") }]} />
-      {view !== "2d" && tool("eye", say(view === "eyes" ? "menu.aroundMe" : "menu.throughMyEyes"), () => wishes.setView(view === "eyes" ? "3d" : "eyes"))}
+      {has3d && <Choice<"2d" | "3d"> look="short" name={say("menu.lookAround")} value={view === "2d" ? "2d" : "3d"} onChoose={wishes.setView} answers={[{ value: "2d", word: say("menu.fromAbove") }, { value: "3d", word: say("menu.aroundMe") }]} />}
+      {has3d && tool("eye", say(view === "eyes" ? "menu.aroundMe" : "menu.throughMyEyes"), () => wishes.setView(view === "eyes" ? "3d" : "eyes"))}
       <div className="f-two"><Button icon="closer" word={say("menu.closer")} onPress={() => wishes.zoom(1)} /><Button icon="further" word={say("menu.further")} onPress={() => wishes.zoom(-1)} /></div>
       {tool("pin", say("menu.backToMe"), wishes.backToMe)}
+      {behindMe !== null && <Switch word={say("menu.behindMe")} on={behindMe} onChange={wishes.turnWithMe} />}
     </>)}
     {group(say("menu.goAndDo"), <>
       {tool("clock", say("menu.today"), () => wishes.open("today"))}
       {tool("bell", say("menu.missed"), () => wishes.open("missed"))}
       {phone && tool("calendar", say("rooms.title"), () => wishes.open("rooms"))}
+      {tool("inTalk", say("menu.talks"), () => wishes.openTool("talks"))}
+      {!inTalk && tool("react", say("react"), () => wishes.open("react"))}
       {may.furnish && tool("furnish", say("furnish.title"), wishes.startFurnishing)}
       {may.invite && tool("add", say("invite.title"), () => wishes.open("invite"))}
       {may.runOffice && tool("office", say("office.run"), () => wishes.open("run"))}

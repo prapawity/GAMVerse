@@ -6,6 +6,10 @@
 .f-frame.is-full .f-stage { grid-column: 1 / 3; }
 .f-map, .f-over { position: absolute; inset: 0; }
 /* The line is lost: the map stands still and says so. */
+/* Names and tools of the map stay below panels and faces; only the toy box, which waits for an answer, lies above. */
+.f-map { z-index: 0; }
+.f-map:has([role="dialog"]) { z-index: 5; }
+.f-over { z-index: 1; }
 .f-map.is-offline { filter: grayscale(.75) brightness(.62); }
 .f-over { display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto; pointer-events: none; }
 .f-over > * { min-width: 0; min-height: 0; }
@@ -93,6 +97,31 @@
 .f-whole-map > header > span { flex: 1; color: var(--on-frame-2); }
 .f-whole-map-room { flex: 1; min-height: 0; display: grid; }
 .f-whole-map-room > * { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+
+/* A press anywhere on a face makes it large. */
+.f-face { position: relative; }
+.f-face.is-small .k-tile-note { display: none; }
+.f-face-press { position: absolute; inset: 0; border: 0; border-radius: var(--round); background: none; cursor: pointer; }
+.f-face-press:focus-visible { outline: 4px solid var(--on-frame); outline-offset: -4px; }
+.f-faces-foot { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); }
+.f-large-room { flex: 1; display: grid; grid-auto-rows: minmax(0, 1fr); gap: var(--s2); min-height: 0; margin: var(--s3); }
+.f-large-room .k-tile > video { object-fit: contain; }
+.f-large .f-face.is-large { height: auto; }
+.f-large > .k-btn { align-self: center; margin-bottom: var(--s3); }
+
+/* Speaking to everybody: at the right edge of the free map, so it lies on no face. */
+.f-speech { grid-area: 1 / 2; z-index: 2; justify-self: end; align-self: start; box-sizing: border-box; max-width: 100%; max-height: 100%; padding: var(--s4); overflow: auto; pointer-events: auto; }
+.f-speech:empty { display: none; }
+.f-speech.is-below-head { margin-top: 4rem; }
+.is-phone .f-speech { grid-area: 2 / 1; width: 100%; padding: var(--s2); }
+/* A question about the mic must show its buttons: it takes the place of the arrows, and the large face is lower meanwhile. */
+.is-phone .f-speech:has(button) { grid-row: 2 / -1; }
+.is-phone:has(.f-speech button) .f-phone-faces > .f-face { height: 5.5rem; min-height: 0; aspect-ratio: auto; }
+.is-phone.has-panel .f-speech { visibility: hidden; }
+
+/* Somebody builds: the editor has the left side and the top, so what waits for an answer stands at the right, above the editor. */
+.is-editing .f-over { z-index: 47; }
+.is-editing .f-low { align-items: flex-end; }
 
 /* cards on the map */
 .f-today { position: absolute; top: var(--s4); left: var(--s4); width: min(25.5rem, 100% - 2 * var(--s4)); padding: var(--s2); }
@@ -207,7 +236,7 @@
 /* settings */
 .f-mirror { display: grid; grid-template-columns: 16.5rem minmax(0, 1fr); gap: var(--s4); }
 .f-mirror > div:last-child { display: grid; align-content: start; gap: var(--s2); }
-.f-trial { display: grid; min-height: 10.5rem; }
+.f-trial { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--s2); min-height: 13rem; }
 .f-trial > .k-tile { width: 100%; height: 100%; }
 .f-trial figcaption > .k-icon { display: none; }
 .f-device { display: grid; gap: var(--s2); min-width: 0; }
@@ -250,8 +279,13 @@
 .is-low .f-ask { flex-wrap: wrap; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); }
 .is-low .f-ask-picture { width: 2.75rem; height: 2.75rem; }
 
-.is-low .f-thing { min-height: 7rem; }
-.is-low .f-thing-picture > img { max-height: 3.5rem; }
+.f-frame.is-short:not(.is-tight) .f-thing { grid-template-rows: 3rem auto; align-content: center; min-height: 6.2rem; line-height: var(--lh-tight); overflow-wrap: anywhere; }
+.f-frame.is-short:not(.is-tight) .f-thing-picture > :is(img, img.is-box-model) { width: auto; height: 3rem; }
+.f-frame.is-short:not(.is-tight) .f-thing:not(.is-chosen) { padding-inline: .1rem; }
+.k-page-entry > .k-answer { width: 100%; padding-inline: .2rem; }
+.f-in-hand { display: grid; padding: 0 .8rem; line-height: var(--lh-tight); }
+.f-in-hand > strong { font-weight: 600; }
+.f-furnish-tools > .f-furnish-problem { flex-basis: 100%; }
 
 /* a phone */
 .f-frame.is-phone { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
@@ -264,9 +298,9 @@
 .is-phone .f-low:empty { display: none; }
 .is-phone .f-panel { grid-area: 1 / 1 / 3 / 2; }
 .f-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: 6px var(--s2); background: var(--frame); }
-.f-top > .k-btn, .f-shared > header > .k-btn, .f-whole-map > header > .k-btn, .f-faces > .k-btn, .f-phone-row > .k-btn { border: var(--edge-w-2) solid var(--frame-line); background: var(--frame-2); color: var(--on-frame); white-space: nowrap; }
+.f-top > .k-btn, .f-shared > header > .k-btn, .f-whole-map > header > .k-btn, .f-faces-foot > .k-btn, .f-large > .k-btn, .f-phone-row > .k-btn { border: var(--edge-w-2) solid var(--frame-line); background: var(--frame-2); color: var(--on-frame); white-space: nowrap; }
 .f-top > .k-btn { padding-inline: .7rem; }
-:is(.f-top, .f-faces, .f-phone-row) > .k-btn:hover, :is(.f-shared, .f-whole-map) > header > .k-btn:hover { background: var(--frame-3); }
+:is(.f-top, .f-faces-foot, .f-phone-row) > .k-btn:hover, :is(.f-shared, .f-whole-map) > header > .k-btn:hover { background: var(--frame-3); }
 :is(.f-shared, .f-whole-map) > header > .k-btn[aria-disabled="true"] { border-style: dashed; color: var(--on-frame-2); }
 .f-where { min-width: 0; color: var(--on-frame); font-weight: 600; line-height: var(--lh-tight); text-align: center; }
 .is-phone .k-bar-btn { flex: 1 1 0; }
@@ -314,3 +348,8 @@
 .is-tight.has-panel .f-tools ~ .k-bar-lines { flex: 0 0 calc(100% - 6rem - 1px); display: grid; align-content: center; width: auto; min-width: 0; }
 .is-tight .k-answer { padding-inline: .2rem; }
 .is-tight .f-emoji { flex-direction: column; gap: .1rem; }
+.f-thing-picture > img.is-box-model { width: auto; height: 6rem; }
+.f-furnish-note { flex: 1 1 100%; }
+.f-furnish-tools > .f-thing-note { flex-basis: 100%; max-width: 26rem; max-height: 60vh; margin-left: auto; overflow: auto; }
+/* Beside the arrows for a finger; the tools of the view itself stand at the right. */
+.is-phone .f-map-tools { align-self: flex-start; }

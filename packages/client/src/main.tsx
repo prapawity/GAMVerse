@@ -11,7 +11,12 @@ import "./ui/theme/fonts.css";
 import "./ui/theme/retroNebula.css";
 import "./ui/kit/tokens.css";
 import "./ui/kit/parts.css";
+// After the parts of which they are made.
+import "./ui/frame/frame.css";
+import "./ui/office/office.css";
+import "./ui/editing/editing.css";
 import "./ui/settings/olderScreens.css";
+import "./ui/workspace/calmDialog.css";
 
 startPersonSettings();
 appUpdate.start();

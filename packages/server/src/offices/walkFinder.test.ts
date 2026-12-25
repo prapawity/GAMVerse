@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WORLD, isPositionWalkable, makeBlockerGrid, makeWalkGrid, type Blocker, type Position, type WorldConfig } from "@gammyverse/shared";
+import { WORLD, isPositionWalkable, makeBlockerGrid, makeWalkGrid, walkGridPosition, type Blocker, type Position, type WorldConfig } from "@gammyverse/shared";
 import { findWalk, openGroundM2 } from "./walkFinder.js";
 import { walkAlong } from "./routeProgress.js";
 
@@ -76,6 +76,19 @@ test("a room that costs more is walked around, but it is crossed when there is n
   }
   costly(-10, 10);
   assert.deepEqual(search(map, start, [end], { costs })!.points.at(-1), end);
+});
+
+test("a way that must cross one room takes no shortcut through the next ones", () => {
+  // Desk places side by side north of z = 0 with an aisle south of them. The way in leads through the first one.
+  const wall: Blocker[] = [{ x: -4, z: 5, width: 0.5, depth: 10 }], map = world(wall), grid = makeWalkGrid(map), costs = new Uint8Array(grid.blocked.length);
+  for (let point = 0; point < costs.length; point += 1) { const at = walkGridPosition(grid, point); if (at.x >= -6 && at.x <= 6 && at.z <= 0) costs[point] = 10; }
+  const start = { x: -7, z: 1 }, end = { x: 7, z: -1 }, found = search(map, start, [end], { costs })!;
+  let throughM = 0;
+  for (let index = 0, from: Position = start; index < found.points.length; from = found.points[index]!, index += 1) {
+    const to = found.points[index]!, metres = Math.hypot(to.x - from.x, to.z - from.z);
+    for (let m = 0; m < metres; m += 0.05) { const at = { x: from.x + (to.x - from.x) * m / metres, z: from.z + (to.z - from.z) * m / metres }; if (Math.abs(at.x) < 6 && at.z < -0.05) throughM += 0.05; }
+  }
+  assert.ok(throughM < 3.5, `${throughM} m through rooms`);
 });
 
 test("walks through crowded rooms never get stuck, also at three times the speed", () => {

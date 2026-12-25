@@ -1,6 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { personSettings } from "../../settings/browserSettings";
-import { sayer } from "../words/words";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { readAudioDevicePreferences } from "./audioDevicePreferences";
 import { openMicrophoneLevel } from "./microphoneLevel";
 import { MicrophoneCare, type MicrophoneCareDependencies, type MicrophoneFacts } from "./microphoneCare";
@@ -29,11 +27,13 @@ const BROWSER: MicrophoneCareDependencies = {
   every: (run, ms) => { const timer = window.setInterval(run, ms); return () => window.clearInterval(timer); },
 };
 
-/** The one watcher of the person's own microphone. `say` shows something good that has just happened. */
-export function useMicrophoneCare(say: (sentence: string) => void): { care: MicrophoneCare; facts: MicrophoneFacts } {
+/** The one watcher of the person's own microphone. `back`: the saved microphone is in use again. */
+export function useMicrophoneCare(back: () => void): { care: MicrophoneCare; facts: MicrophoneFacts } {
   const [care] = useState(() => new MicrophoneCare(BROWSER));
+  const latest = useRef(back);
+  latest.current = back;
   useEffect(() => {
-    care.onSaid = () => say(sayer(personSettings.shown().language)("sound.back"));
+    care.onSaid = () => latest.current();
     return care.start();
   }, [care]);
   return { care, facts: useSyncExternalStore(care.subscribe, care.facts) };

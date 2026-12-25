@@ -46,3 +46,7 @@ export function observeDeskAssignmentChanges(state: DeskAssignmentNoticeState, r
   });
   return () => { active = false; dispose(); };
 }
+
+export interface AcceptedNotice { readonly owner: DeskAssignmentNoticeState; readonly notice: string | null }
+/** The same object while nothing is new, so that looking at the desks again never draws the office again. */
+export const acceptNotice = (now: AcceptedNotice | null, owner: DeskAssignmentNoticeState): AcceptedNotice => now?.owner === owner && now.notice === owner.notice ? now : { owner, notice: owner.notice };

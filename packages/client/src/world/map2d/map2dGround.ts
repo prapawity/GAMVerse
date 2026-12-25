@@ -7,13 +7,18 @@ import { screenToWorld, type Map2dProjection } from "./map2dProjection";
 /** Sharp pictures are used from this zoom on; below it one small picture of the whole map is enough. */
 const SHARP_FROM_PX_PER_M = 14;
 const MAX_OVERVIEW_PX_PER_M = 8, MAX_OVERVIEW_PIXELS = 1_200_000;
+/** The small picture is painted in strips. One of them takes about as long as one sharp picture. */
+const STRIP_PIXELS = 16_384;
 /** 256 KB each. A large screen shows about 30. */
 const MAX_TILES = 160;
 
 type Tile = { canvas: HTMLCanvasElement; plan: GroundPlan };
+/** How many rows of the small picture are ordered, and how many are painted. */
+type Overview = Tile & { pxPerM: number; ordered: number; painted: number };
 
-export function putPicture(canvas: HTMLCanvasElement, picture: GroundPicture): void {
-  canvas.getContext("2d")?.putImageData(new ImageData(picture, canvas.width, canvas.height), 0, 0);
+/** Puts a picture as wide as the canvas on it, from row `top` on. */
+export function putPicture(canvas: HTMLCanvasElement, picture: GroundPicture, top = 0): void {
+  canvas.getContext("2d")?.putImageData(new ImageData(picture, canvas.width), 0, top);
 }
 /** The small picture is as sharp as its size allows: about 5 MB for a map of 200 × 120 m. */
 export const overviewPxPerM = (widthM: number, depthM: number) => Math.min(MAX_OVERVIEW_PX_PER_M, Math.sqrt(MAX_OVERVIEW_PIXELS / (widthM * depthM)));
@@ -33,7 +38,7 @@ export class Map2dGround {
   private plan: GroundPlan | null = null;
   private tiles = new Map<string, Tile>();
   private readonly ordered = new Set<string>();
-  private overview: { canvas: HTMLCanvasElement; plan: GroundPlan; painted: boolean } | null = null;
+  private overview: Overview | null = null;
 
   /** Draws the ground. True while some of it still has to be painted: draw again next frame. */
   draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, layout: GroundSource): boolean {
@@ -42,18 +47,22 @@ export class Map2dGround {
     this.drawOverview(ctx, p, this.plan);
     const pending = p.pxPerM >= SHARP_FROM_PX_PER_M && this.drawTiles(ctx, p, this.plan);
     // The sharp squares on the screen come first, because the picture of a large map takes longer than all of them.
-    if (!pending) this.orderOverview(this.plan);
-    return pending || !this.overview?.painted;
+    return pending || this.orderOverview(this.plan);
   }
 
-  private orderOverview(plan: GroundPlan): void {
-    if (this.overview?.plan === plan) return;
-    const pxPerM = overviewPxPerM(plan.widthPx / ART_VOXELS_PER_M, plan.depthPx / ART_VOXELS_PER_M), size = groundOverviewSize(plan, pxPerM);
-    // After an edit the old picture stays until the new one is ready.
-    const canvas = this.overview?.canvas.width === size.width && this.overview.canvas.height === size.height ? this.overview.canvas : newCanvas(size.width, size.height);
-    const overview = { canvas, plan, painted: false };
-    this.overview = overview;
-    this.pictures.order({ kind: "overview", pxPerM }, (picture) => { putPicture(canvas, picture); overview.painted = true; });
+  /** Orders the small picture strip by strip, so that a large map does not hold up the page. True until it is complete. */
+  private orderOverview(plan: GroundPlan): boolean {
+    if (this.overview?.plan !== plan) {
+      const pxPerM = overviewPxPerM(plan.widthPx / ART_VOXELS_PER_M, plan.depthPx / ART_VOXELS_PER_M), { width, height } = groundOverviewSize(plan, pxPerM), known = this.overview?.canvas;
+      // After an edit the new strips replace those of the old picture.
+      this.overview = { canvas: known?.width === width && known.height === height ? known : newCanvas(width, height), plan, pxPerM, ordered: 0, painted: 0 };
+    }
+    const overview = this.overview, { canvas, pxPerM } = overview, strip = Math.ceil(STRIP_PIXELS / canvas.width);
+    while (overview.ordered < canvas.height && this.pictures.mayOrder) {
+      const from = overview.ordered, to = (overview.ordered = Math.min(canvas.height, from + strip));
+      this.pictures.order({ kind: "overview", pxPerM, rows: [from, to] }, (picture) => { putPicture(canvas, picture, from); overview.painted += to - from; });
+    }
+    return overview.painted < canvas.height;
   }
 
   private drawOverview(ctx: CanvasRenderingContext2D, p: Map2dProjection, plan: GroundPlan): void {

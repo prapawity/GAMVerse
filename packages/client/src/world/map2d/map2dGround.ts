@@ -1,12 +1,13 @@
 import { ART_VOXELS_PER_M, GROUND_TILE_M, GROUND_TILE_PX, groundOverviewSize, rgbHex, type GroundPlan } from "@gammyverse/shared";
 import type { GroundPicture, GroundSource } from "../surfaces/groundJobs";
 import { GroundPictures } from "../surfaces/groundPictures";
+import { stretchesAcross, withSurroundings } from "./groundBeyond";
 import { onScreenPixel, smoothsArt } from "./map2dPixels";
 import { screenToWorld, type Map2dProjection } from "./map2dProjection";
 
 /** Sharp pictures are used from this zoom on; below it one small picture of the whole map is enough. */
 const SHARP_FROM_PX_PER_M = 14;
-const MAX_OVERVIEW_PX_PER_M = 8, MAX_OVERVIEW_PIXELS = 1_200_000;
+const MAX_OVERVIEW_PX_PER_M = 8, MAX_OVERVIEW_PIXELS = 2_200_000;
 /** The small picture is painted in strips. One of them takes about as long as one sharp picture. */
 const STRIP_PIXELS = 16_384;
 /** 256 KB each. A large screen shows about 30. */
@@ -20,7 +21,7 @@ type Overview = Tile & { pxPerM: number; ordered: number; painted: number };
 export function putPicture(canvas: HTMLCanvasElement, picture: GroundPicture, top = 0): void {
   canvas.getContext("2d")?.putImageData(new ImageData(picture, canvas.width), 0, top);
 }
-/** The small picture is as sharp as its size allows: about 5 MB for a map of 200 × 120 m. */
+/** The small picture is as sharp as its size allows: at most 9 MB. */
 export const overviewPxPerM = (widthM: number, depthM: number) => Math.min(MAX_OVERVIEW_PX_PER_M, Math.sqrt(MAX_OVERVIEW_PIXELS / (widthM * depthM)));
 const newCanvas = (width: number, height: number) => { const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height; return canvas; };
 
@@ -42,7 +43,7 @@ export class Map2dGround {
 
   /** Draws the ground. True while some of it still has to be painted: draw again next frame. */
   draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, layout: GroundSource): boolean {
-    if (!this.source || !this.plan || !sameGround(this.source, layout)) { this.source = layout; this.plan = this.pictures.show(layout); this.ordered.clear(); }
+    if (!this.source || !this.plan || !sameGround(this.source, layout)) { this.source = layout; this.plan = this.pictures.show(withSurroundings(layout)); this.ordered.clear(); }
     this.pictures.startFrame();
     this.drawOverview(ctx, p, this.plan);
     const pending = p.pxPerM >= SHARP_FROM_PX_PER_M && this.drawTiles(ctx, p, this.plan);
@@ -72,7 +73,12 @@ export class Map2dGround {
     if (!this.overview) return;
     const widthM = plan.widthPx / ART_VOXELS_PER_M, depthM = plan.depthPx / ART_VOXELS_PER_M;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.overview.canvas, p.widthPx / 2 - (p.center.x + widthM / 2) * p.pxPerM, p.heightPx / 2 - (p.center.z + depthM / 2) * p.pxPerM, widthM * p.pxPerM, depthM * p.pxPerM);
+    const { canvas } = this.overview, left = p.widthPx / 2 - (p.center.x + widthM / 2) * p.pxPerM, top = p.heightPx / 2 - (p.center.z + depthM / 2) * p.pxPerM;
+    for (const column of stretchesAcross(left, widthM, p.pxPerM, p.widthPx)) for (const row of stretchesAcross(top, depthM, p.pxPerM, p.heightPx)) {
+      // Whole pixels of the screen, so that no line shows between two pieces.
+      const x = onScreenPixel(p, column.startPx), y = onScreenPixel(p, row.startPx);
+      ctx.drawImage(canvas, column.from * canvas.width, row.from * canvas.height, (column.to - column.from) * canvas.width, (row.to - row.from) * canvas.height, x, y, onScreenPixel(p, column.endPx) - x, onScreenPixel(p, row.endPx) - y);
+    }
   }
 
   private drawTiles(ctx: CanvasRenderingContext2D, p: Map2dProjection, plan: GroundPlan): boolean {

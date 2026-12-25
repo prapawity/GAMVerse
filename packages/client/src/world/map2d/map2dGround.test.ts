@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { planGround } from "@gammyverse/shared";
 import { paintGroundJob, type GroundJob } from "../surfaces/groundJobs";
+import { SURROUNDINGS_M } from "./groundBeyond";
 import { Map2dGround, overviewPxPerM } from "./map2dGround";
 
 test("the small picture of the ground is sharp enough for the whole map on one screen, and never too large", () => {
   assert.equal(overviewPxPerM(60, 40), 8);
-  assert.ok(overviewPxPerM(200, 120) > 7, "it is enlarged less than twice where the sharp pictures begin");
-  for (const [width, depth] of [[60, 40], [110, 102], [200, 120], [250, 250], [400, 300]] as const) assert.ok(overviewPxPerM(width, depth) ** 2 * width * depth <= 1_200_001, `${width} × ${depth} m`);
+  assert.ok(overviewPxPerM(120 + 2 * SURROUNDINGS_M, 130 + 2 * SURROUNDINGS_M) > 7, "the village is enlarged less than twice where the sharp pictures begin");
+  for (const [width, depth] of [[60, 40], [110, 102], [200, 210], [250, 250], [480, 380]] as const) assert.ok(overviewPxPerM(width, depth) ** 2 * width * depth <= 2_200_001, `${width} × ${depth} m`);
 });
 
 test("the sharp pictures on the screen are painted before the small one of the whole map", () => {
@@ -30,8 +31,8 @@ test("the sharp pictures on the screen are painted before the small one of the w
     assert.ok(small > 2 && kinds.slice(small).every((kind) => kind === "overview"), kinds.join(" "));
     const strips = ordered(8).map((job) => (job.kind === "overview" ? job.rows! : assert.fail("zoomed out the small picture is enough")));
     assert.ok(strips.length > 20 && strips.every(([from], i) => from === (strips[i - 1]?.[1] ?? 0)), "one strip after the other");
-    const size = overviewPxPerM(200, 120);
-    assert.equal(strips.at(-1)![1], Math.round(120 * size), "down to the last row");
+    const depthM = 120 + 2 * SURROUNDINGS_M, size = overviewPxPerM(200 + 2 * SURROUNDINGS_M, depthM);
+    assert.equal(strips.at(-1)![1], Math.round(depthM * size), "down to the last row");
   } finally {
     // The page has one painting thread for good. From here on it is as if it had failed.
     worker.onerror?.();

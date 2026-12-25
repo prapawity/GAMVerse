@@ -20,6 +20,11 @@ export class PropAuthors {
     for (const key of this.people.keys()) { if (this.people.size <= this.limit) break; this.people.delete(key); }
   }
 
+  /** The whole room was replaced at once, so who changed a single thing before is no longer true. */
+  forget(officeId: string) {
+    for (const key of this.people.keys()) if (key.startsWith(`${officeId} `)) this.people.delete(key);
+  }
+
   /** The conflicts with the shown name of whoever changed each thing, or null when it is not known. */
   async named(store: Pick<Pool, "query">, officeId: string, conflicts: readonly PropOpConflict[]): Promise<(PropOpConflict & { changedBy: string | null })[]> {
     const usernames = [...new Set(conflicts.flatMap((conflict) => this.people.get(`${officeId} ${conflict.id}`) ?? []))];
@@ -31,3 +36,6 @@ export class PropAuthors {
     return conflicts.map((conflict) => ({ ...conflict, changedBy: shown.get(this.people.get(`${officeId} ${conflict.id}`) ?? "") ?? null }));
   }
 }
+
+/** One memory for the process that saves. */
+export const propAuthors = new PropAuthors();

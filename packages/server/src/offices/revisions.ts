@@ -5,6 +5,7 @@ import { database } from "../infra/db.js";
 import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { persistDeskProjection } from "./deskRepository.js";
 import { OfficeActionError } from "./officeActionError.js";
+import { propAuthors } from "./propAuthors.js";
 import { getOfficeRole, saveOfficeMapLayout, saveOfficeProps } from "./repository.js";
 import { keepRevision, REVISION_KINDS, type RevisionKind } from "./revisionStore.js";
 
@@ -92,5 +93,6 @@ export async function restoreOfficeRevision(actor: string, isMaintainer: boolean
     else if (!revision.set_aside) await restoreProps(client, actor, officeId, revisionId);
     await recordAuditEvent(client, { actorUsername: actor, action: "office.version_restored", targetType: "office", targetId: officeId, metadata: { kind: revision.kind, version: revision.version } });
   });
+  if (revision.kind === "props") propAuthors.forget(officeId);
   return { kind: revision.kind };
 }

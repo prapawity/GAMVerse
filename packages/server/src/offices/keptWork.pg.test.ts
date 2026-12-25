@@ -48,6 +48,17 @@ test("two people change the map: the second hears who was first, and the unsaved
   assert.equal(before!.setAside, false, "and the map of the first person is kept in turn");
 });
 
+test("nobody is named when the last save is not known, because an empty map is not kept", { skip }, async () => {
+  const office = await newOffice(), { layout: opened, configVersion } = await mapOf(office);
+  await repository.saveOfficeMapLayout("owner", false, office, { configVersion, layout: { ...opened, zones: [], walls: [], doors: [] } });
+  await repository.saveOfficeMapLayout("admin", false, office, { configVersion: configVersion + 1, layout: opened });
+  await assert.rejects(repository.saveOfficeMapLayout("admin", false, office, { configVersion, layout: opened }), (error: unknown) => {
+    assert.ok(error instanceof repository.OfficeMapVersionConflict);
+    assert.equal(error.latest.changedBy, null, "Ann emptied it, but she was not the last");
+    return true;
+  });
+});
+
 test("kept furniture is checked like a save when it comes back", { skip }, async () => {
   const office = await newOffice(), sofa = layout.props.find((prop) => prop.id.startsWith("campus"))!;
   const fewer = layout.props.filter((prop) => /tree/.test(prop.asset)).slice(0, 5);

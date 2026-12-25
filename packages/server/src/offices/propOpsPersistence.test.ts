@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool } from "pg";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
-import { applyOfficePropOps } from "./repository.js";
+import { applyOfficePropOps, saveOfficeProps } from "./repository.js";
 
 const floor = ROOM_PROP_CATALOG.find((item) => item.asset === "office-townhall-stage")!;
 const make = (id: string, x: number, z = 0) => ({ id, asset: floor.asset, x, z, rotation: 0, collision: floor.collision === true, width: floor.width, depth: floor.depth }) as unknown as RoomLayoutProp;
@@ -50,6 +50,9 @@ test("a conflict names the person who changed that very thing, and nobody when i
   seam.props = (seam.props as RoomLayoutProp[]).map((prop) => prop.id === "c" ? make("c", 9) : prop);
   const late = await save("cat", { op: "upsert", prop: make("a", 1), base: make("a", 0) }, { op: "upsert", prop: make("b", 4), base: make("b", 3) }, { op: "upsert", prop: make("c", 7), base: make("c", 6) });
   assert.deepEqual(late.conflicts.map((conflict) => [conflict.id, conflict.changedBy]), [["a", "Ann"], ["b", "Ben"], ["c", null]]);
+  await saveOfficeProps("dan", "named", { configVersion: seam.version, props: [make("a", 20)] }, false, { ...seam.dependencies(), role: async () => "owner" } as never);
+  const after = await save("cat", { op: "upsert", prop: make("a", 1), base: make("a", 0) });
+  assert.deepEqual(after.conflicts.map((conflict) => conflict.changedBy), [null], "Dan replaced the whole room, so it is not Ann any more");
 });
 
 test("the merged props still go through the full validation and a bad change saves nothing", async () => {

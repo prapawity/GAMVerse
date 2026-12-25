@@ -13,7 +13,7 @@ import { lastMapEditor } from "./lastMapEditor.js";
 import { countPropsCutOff, DEFAULT_MAP_SIZE, isPropInside, type MapSize } from "./propBoundary.js";
 import { createRemovalGuard, type RemovalGuard } from "./removalGuard.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
-import { PropAuthors } from "./propAuthors.js";
+import { propAuthors } from "./propAuthors.js";
 import { MAP_LIMITS, campusWorldFromConfig, isPositionWalkable, isValidPropInteraction, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 export type OfficePersistenceDependencies = {
@@ -192,6 +192,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     );
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
+    propAuthors.forget(officeId);
     return { props: readRoomLayout({ layout: { props: next.rows[0]!.props } }).props, configVersion: next.rows[0]!.config_version };
   } catch (error) {
     giveBackRemovals();
@@ -202,8 +203,6 @@ export async function saveOfficeProps(username: string, officeId: string, value:
   }
 }
 export type OfficePropOpsResult = { configVersion: number; applied: number; conflicts: (PropOpConflict & { changedBy?: string | null })[] };
-
-const propAuthors = new PropAuthors();
 
 type PropOpsStorage = NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>;
 type PropOpsChange = { username: string; role: string; ops: PropOp[]; removals: RemovalGuard };

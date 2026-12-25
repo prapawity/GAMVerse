@@ -5,7 +5,10 @@ import type { VoiceTarget } from "./voiceTarget";
 type Listener = { sessionId: string; mediaIdentity: string };
 type SharedTrack = Pick<LocalTrackPublication, "trackSid" | "kind">;
 type AudienceRoom = { state: string; on(event: RoomEvent, listener: () => void): unknown; localParticipant: { trackPublications: ReadonlyMap<string, SharedTrack>; setTrackSubscriptionPermissions(allowAll: boolean, permissions: ParticipantTrackPermission[]): void } };
-type KnownConversation = { kind: ConversationKind; members: readonly Listener[]; mediaTarget: { id: string } };
+type KnownConversation = { id?: string; kind: ConversationKind; members: readonly Listener[]; mediaTarget: { id: string } };
+type Target = Pick<VoiceTarget, "kind" | "id" | "conversationId">;
+/** Everything the list is made of. */
+type Known = { conversation: KnownConversation | null; near: ReadonlySet<string>; me: string | null };
 
 /**
  * Who receives what I share. Nobody outside the conversation gets anything, also not somebody who comes back to the
@@ -23,13 +26,16 @@ export function voiceAudience(kind: ConversationKind, members: readonly Listener
 /** Keeps the list at the media server in step with the conversation. It is sent only when it has changed. */
 export class VoiceAudience {
   private room: AudienceRoom | null = null;
-  private target: Pick<VoiceTarget, "kind" | "id"> | null = null;
+  private target: Target | null = null;
   private conversation: KnownConversation | null = null;
   private sent = "";
+  private kept: (Known & { conversationId: string | undefined }) | null = null;
   constructor(private readonly nearbySessionIds: () => ReadonlySet<string>, private readonly localSessionId: () => string | null) {}
 
   /** The list can only be sent once connected, which is still before the microphone is published. */
-  enter(room: AudienceRoom | null, target: Pick<VoiceTarget, "kind" | "id"> | null): void {
+  enter(room: AudienceRoom | null, target: Target | null): void {
+    // The same room may be joined again on the way, when the line of the voice itself was cut too.
+    if (this.kept && target && target.conversationId !== this.kept.conversationId) this.kept = null;
     this.room = room;
     this.target = target;
     this.sent = "";
@@ -37,6 +43,14 @@ export class VoiceAudience {
     // A full reconnect publishes everything again under new track ids, while nothing can be sent.
     room?.on("reconnected" as RoomEvent, () => { if (this.room === room) { this.sent = ""; this.refresh(); } });
   }
+
+  /**
+   * The office line is lost and the conversation goes on: until the next one begins exactly these people receive what I
+   * share, whatever the office says about new ones meanwhile.
+   */
+  keep(): void { this.kept ??= { conversation: this.conversation, near: new Set(this.nearbySessionIds()), me: this.localSessionId(), conversationId: this.target?.conversationId }; }
+  /** The same conversation goes on with the office line. */
+  release(): void { this.kept = null; this.refresh(); }
 
   /** `null` while the office connection is lost: the last list stays in force. */
   know(conversation: KnownConversation | null): void {
@@ -46,12 +60,14 @@ export class VoiceAudience {
 
   refresh(): void {
     if (this.room?.state !== "connected") return;
-    const { conversation, target } = this;
-    const known = conversation && conversation.kind === target?.kind && conversation.mediaTarget.id === target.id ? conversation : null;
+    const { target } = this;
+    const { conversation, near, me } = this.kept ?? { conversation: this.conversation, near: this.nearbySessionIds(), me: this.localSessionId() };
+    const known = conversation && conversation.kind === target?.kind && conversation.mediaTarget.id === target.id
+      && (target.conversationId === undefined || conversation.id === undefined || target.conversationId === conversation.id) ? conversation : null;
     // On the way to another conversation the old room keeps its list. A room nothing is known about yet starts with nobody.
     if (!known && this.sent) return;
     const { localParticipant } = this.room;
-    const permissions = known ? voiceAudience(known.kind, known.members, this.nearbySessionIds(), this.localSessionId(), localParticipant.trackPublications.values()) : [];
+    const permissions = known ? voiceAudience(known.kind, known.members, near, me, localParticipant.trackPublications.values()) : [];
     const key = JSON.stringify(permissions);
     if (key === this.sent) return;
     this.sent = key;

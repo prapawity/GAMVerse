@@ -4,10 +4,10 @@ import { microphoneButton } from "./microphoneButton";
 
 const voice = { muted: true, connected: true, reconnecting: false, canPublish: true, disabledReason: null };
 
-test("a microphone that is on can be switched off at any time and never looks off", () => {
+test("a microphone that is on can be switched off at any time, and is green only while somebody can hear it", () => {
   for (const change of [{}, { connected: false, reconnecting: true }, { connected: false }, { canPublish: false, disabledReason: "Listening only" }]) {
     const button = microphoneButton({ ...voice, muted: false, ...change });
-    assert.deepEqual([button.disabled, button.active, button.label], [false, true, "Turn microphone off"], JSON.stringify(change));
+    assert.deepEqual([button.disabled, button.active, button.label], [false, !("connected" in change), "Turn microphone off"], JSON.stringify(change));
   }
   assert.match(microphoneButton({ ...voice, muted: false, connected: false, reconnecting: true }).title, /on again as soon as voice is back/);
 });

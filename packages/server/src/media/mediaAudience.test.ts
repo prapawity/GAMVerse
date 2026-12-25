@@ -74,3 +74,8 @@ test("a failed check does not block the next one", async () => {
   fail = false;
   assert.equal(await guard.check(() => new Map()), 0);
 });
+
+test("while the office itself is closing nobody is taken for a stranger", async () => {
+  const removed: string[] = []; const guard = new MediaAudience({ occupancy: async names => new Map(names.map(name => [name, 1])), identities: async () => ["anna"], remove: async (_room, identities) => { removed.push(...identities); }, repeatedReturn() {}, nowMs: () => 0 });
+  guard.watch("group"); assert.equal(await guard.check(() => null), 0); assert.deepEqual(removed, []); assert.equal(await guard.check(() => new Map()), 1);
+});

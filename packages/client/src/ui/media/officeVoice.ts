@@ -1,3 +1,4 @@
+import { NO_PLACE_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
 import type { LocalAudioTrack, LocalTrackPublication, RemoteAudioTrack, Room, RoomEvent } from "livekit-client";
 import { endOfClose, triesAgain } from "../connection/officeRejoin";
 import { voiceParticipantUsername } from "./mediaIdentity";
@@ -5,9 +6,11 @@ import { createOfficeMediaSession } from "./officeMediaSession";
 import type { RemoteAudioOutput } from "./remoteAudioOutput";
 import { remoteSoundSource } from "./remoteAudioVolume";
 import type { VoiceAudience } from "./voiceAudience";
-import type { VoiceHold } from "./voiceHold";
+import { PLANNED_RESTART_HOLD_MS, type VoiceHold } from "./voiceHold";
 import { bindPageSuspension, bindRetryTriggers, type PageLike } from "./voicePageLifecycle";
-import { voiceMediaStoppedLabel, type VoiceRoomSession, type VoiceSessionDependencies, type VoiceSessionListener, type VoiceSessionState } from "./voiceRoomSession";
+import type { VoiceRoomSession } from "./voiceRoomSession";
+import type { VoiceSessionDependencies, VoiceSessionListener, VoiceSessionState } from "./voiceRoomTypes";
+import { voiceMediaStoppedLabel } from "./voiceSessionNotices";
 import type { VoiceTarget } from "./voiceTarget";
 
 const AUDIO_KIND = "audio";
@@ -33,8 +36,16 @@ export interface OfficeVoiceParts {
 export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListener<Room> {
   const { audience, viewer, output } = parts;
   let stopReporting = () => {};
+  let current: Room | null = null;
+  let heard = false;
   return {
-    stateChanged: state => parts.showState(state),
+    stateChanged: state => {
+      parts.showState(state);
+      if (state.connected === heard) return;
+      heard = state.connected;
+      // The others must not see a microphone as on while its sound does not reach them.
+      if (current) parts.reportActivity(heard ? current : null);
+    },
     roomChanged: (room, target) => {
       viewer.roomChanged(room);
       audience.enter(room, target);
@@ -42,19 +53,20 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
       stopReporting = () => {};
       output.detachAll(sound => sound.kind !== "spotlight");
       parts.showRoom(room, target?.kind ?? null);
+      current = room;
       if (room) {
-        const report = () => parts.reportActivity(room);
+        const report = () => { if (heard) parts.reportActivity(room); };
         for (const event of ACTIVITY_EVENTS) room.on(event, report);
         stopReporting = () => { for (const event of ACTIVITY_EVENTS) room.off(event, report); };
       }
-      parts.reportActivity(room);
+      if (!room) parts.reportActivity(null);
     },
     participantsChanged: room => viewer.participantsChanged(room),
     speakersChanged: room => { parts.showSpeakers(room); viewer.speakersChanged(room); },
     localTracksChanged: (room, publication?: LocalTrackPublication) => {
       parts.showOwnTracks(room);
       audience.refresh();
-      parts.reportActivity(room);
+      if (heard) parts.reportActivity(room);
       if (String(publication?.source) === MICROPHONE_SOURCE && publication?.audioTrack) parts.prepareMicrophone(room, publication.audioTrack);
     },
     trackSubscribed: (_room, track, publication, participant, target) => {
@@ -83,16 +95,33 @@ export function openOfficeVoice({ parts, dependencies, askForPlace, currentTarge
   return { session, close: () => { releases.forEach(release => release()); return session.dispose(); } };
 }
 
+type HeldSession = Pick<VoiceRoomSession, "suspend" | "resume" | "suppressMedia">;
+/** After these the office asks the person or the server anew, so nothing goes on meanwhile. */
+const VOICE_ENDS_AT_ONCE: readonly number[] = [SIGN_IN_CHANGED_CLOSE_CODE, NO_PLACE_CLOSE_CODE];
+
 /** What a loss of the office connection means for voice, which has a connection of its own. */
-export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "end">, session: () => Pick<VoiceRoomSession, "suspend" | "resume" | "dispose"> | null, leavePlace: () => void) {
+export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | "end" | "held">, audience: Pick<VoiceAudience, "keep">, session: () => HeldSession | null, leavePlace: () => void) {
+  const letGo = () => { leavePlace(); session()?.suspend("realtime"); };
   return {
     /** The conversation goes on; only a longer loss ends it. */
-    lost(): void { hold.start(() => { leavePlace(); session()?.suspend("realtime"); }); },
-    returned(): void { session()?.resume(null, "realtime"); },
-    ended(closeCode: number): void {
+    lost(): void { audience.keep(); hold.start(letGo); },
+    returned(): void { hold.back(); session()?.resume(null, "realtime"); },
+    /** Returns whether voice goes on although this connection is over. A planned restart gives everybody time to return. */
+    ended(closeCode: number): boolean {
+      if (closeCode === SERVER_RESTART_CLOSE_CODE) { audience.keep(); hold.start(letGo, PLANNED_RESTART_HOLD_MS); }
+      const again = triesAgain(endOfClose(closeCode));
+      if (hold.held && again && !VOICE_ENDS_AT_ONCE.includes(closeCode)) return true;
       hold.end();
-      if (triesAgain(endOfClose(closeCode))) session()?.suspend("realtime");
-      else void session()?.dispose();
+      if (!again) session()?.suppressMedia();
+      session()?.suspend("realtime");
+      return false;
     },
   };
+}
+/** The person is not in the office and a try to return has failed, or none will follow. The session waits for the next entry. */
+export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, session: HeldSession | null, again: boolean): void {
+  if (again && hold.held) return;
+  hold.end();
+  if (!again) session?.suppressMedia();
+  session?.suspend("realtime");
 }

@@ -280,3 +280,7 @@ test("locking, admitting and unlocking keep the media room", async () => {
   assert.equal(f.privacy.descriptor(ZONE_ID).roomName, original);
   assert.equal(f.privacy.descriptor(ZONE_ID).available, true);
 });
+
+test("a planned restart leaves the voice rooms of the zones to the people in them", async () => {
+  for (const keepVoice of [true, false]) { const f = fixture("meeting"); f.privacy.descriptor(ZONE_ID); await f.privacy.dispose({ keepVoice }); assert.equal(f.removed.length, keepVoice ? 0 : 1); }
+});

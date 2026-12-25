@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DisconnectReason, RoomEvent, type LocalAudioTrack, type RoomEventCallbacks } from "livekit-client";
-import { VoiceRoomSession, type VoiceRoom } from "../ui/media/voiceRoomSession";
+import { VoiceRoomSession } from "../ui/media/voiceRoomSession";
+import type { VoiceRoom } from "../ui/media/voiceRoomTypes";
 import type { VoiceTarget } from "../ui/media/voiceTarget";
 import { NoiseFilter, NOISE_FILTER_SAMPLE_RATE_HZ } from "./noiseFilter";
 

@@ -31,8 +31,8 @@ export class MediaAudience {
   /** Called for every ticket. */
   watch(roomName: string): void { this.watchedUntilMs.set(roomName, this.dependencies.nowMs() + EMPTY_ROOM_WATCH_MS); }
 
-  /** Returns how many people were removed. `audiences` is read after the rooms were listed, so nobody who just got access is hit. */
-  async check(audiences: () => MediaAudiences): Promise<number> {
+  /** Returns how many people were removed. `audiences` is read after the rooms were listed, so nobody who just got access is hit. Null: nobody can be judged. */
+  async check(audiences: () => MediaAudiences | null): Promise<number> {
     if (this.running || !this.watchedUntilMs.size) return 0;
     this.running = true;
     try {
@@ -41,6 +41,7 @@ export class MediaAudience {
       for (const [roomName, untilMs] of this.watchedUntilMs) if (untilMs <= this.dependencies.nowMs()) { this.watchedUntilMs.delete(roomName); this.removals.delete(roomName); }
       const present = await Promise.all(occupied.map(async roomName => ({ roomName, identities: await this.dependencies.identities(roomName) })));
       const allowed = audiences();
+      if (!allowed) return 0;
       const strangers = present.map(({ roomName, identities }) => ({ roomName, identities: identities.filter(identity => !allowed.get(roomName)?.has(identity)) }))
         .filter(({ identities }) => identities.length);
       await Promise.all(strangers.map(({ roomName, identities }) => this.dependencies.remove(roomName, identities)));

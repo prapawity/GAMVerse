@@ -15,6 +15,13 @@ test("without unsaved work leaving asks nothing", () => {
   assert.deepEqual([log, guard.read()], [["leave"], null]);
 });
 
+test("the Back button of the browser is stopped only while something would be lost", () => {
+  const { guard, leave } = setup();
+  assert.equal(guard.blocks(), true);
+  guard.ask(leave); guard.doNotKeep();
+  assert.equal(guard.blocks(), false, "the second Back goes through");
+});
+
 test("with unsaved work the question names it and nobody leaves before the answer", () => {
   const { guard, log, leave } = setup();
   guard.ask(leave);

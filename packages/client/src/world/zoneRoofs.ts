@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3, type Camera } from "three";
 import type { RoomLayoutZone, RoomLayoutWall } from "@gammyverse/shared";
-import type { MapArea } from "./surfaces/highestGround";
+import { sidesOf, type GroundUnder } from "./surfaces/highestGround";
 import { zoneRoofColor, zoneRoofHeightM, zoneOccupantRows, type ZoneOccupant } from "./zoneVisibility";
 
 const ZONE_ROOF_THICKNESS_M = 0.16;
@@ -16,11 +16,12 @@ export class ZoneRoofs {
   private readonly projection = new Vector3();
   private readonly entries = new Map<string, { roof: Mesh; frost: Mesh; label: HTMLDivElement; zone: RoomLayoutZone; rowsKey: string }>();
   private readonly frostMaterial = new MeshPhysicalMaterial({ color: FROSTED_GLASS_TINT, transmission: 1, roughness: FROSTED_GLASS_ROUGHNESS, thickness: FROSTED_GLASS_THICKNESS_M, ior: 1.3, metalness: 0 });
-  constructor(zones: readonly RoomLayoutZone[], private readonly host: HTMLElement, offset: { x: number; z: number }, walls: readonly RoomLayoutWall[] = [], groundUnder: (zone: MapArea) => number = () => 0) {
+  constructor(zones: readonly RoomLayoutZone[], private readonly host: HTMLElement, offset: { x: number; z: number }, walls: readonly RoomLayoutWall[] = [], groundUnder: GroundUnder = () => 0) {
     this.root.name = "Covered zone roofs";
     for (const zone of zones) {
       const roof = new Mesh(new BoxGeometry(zone.width, ZONE_ROOF_THICKNESS_M, zone.depth), new MeshStandardMaterial({ color: zoneRoofColor(zone, walls), roughness: 1 }));
-      roof.position.set(zone.x + offset.x, groundUnder(zone) + zoneRoofHeightM(zone, walls) + ZONE_ROOF_THICKNESS_M / 2, zone.z + offset.z);
+      // It lies on the walls, so a stage in the middle of the room does not lift it.
+      roof.position.set(zone.x + offset.x, Math.max(...sidesOf(zone).map(groundUnder)) + zoneRoofHeightM(zone, walls) + ZONE_ROOF_THICKNESS_M / 2, zone.z + offset.z);
       roof.visible = false;
       roof.receiveShadow = true;
       this.root.add(roof);

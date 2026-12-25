@@ -65,6 +65,21 @@ test("a frame around an area lies on the highest ground in it, also when only a 
   assert.equal(highestGround(null, () => 0)({ x: 0, z: 0, width: 4, depth: 4 }), 0);
 });
 
+test("a frame lies above every step of a stairway and beside a pond on the lawn, and flat floors are not asked", () => {
+  const room = { x: 0, z: 0, width: 4, depth: 4 }, crossing = { x: 0, z: 0, width: 10, depth: 0.3 };
+  for (const [area, floor] of [
+    [room, { x: -1, z: 1, width: 9, depth: 3, look: "slabs", rise: 1.5, steps: "west" }], [room, { x: 1, z: 1, width: 3, depth: 9, look: "slabs", rise: 1.5, steps: "south" }],
+    [room, { x: 0, z: 0, width: 3, depth: 3, look: "water" }], [crossing, { x: 0, z: 0, width: 3, depth: 20, look: "asphalt" }],
+  ] as const) {
+    const layout = { ...garden, floors: [{ id: "floor", ...floor }] } as RoomLayout, heightAt = groundHeight(layout);
+    let highest = -Infinity;
+    for (let x = area.x - area.width / 2 + 0.01; x < area.x + area.width / 2; x += 0.03) for (let z = area.z - area.depth / 2 + 0.01; z < area.z + area.depth / 2; z += 0.03) highest = Math.max(highest, heightAt(x, z));
+    assert.equal(highestGround(layout, heightAt)(area), highest, JSON.stringify(floor));
+  }
+  const flat = { ground: garden.ground, floors: [{ id: "floor", x: 0, z: 0, width: 9, depth: 9, look: "parquet" }] } as Pick<RoomLayout, "ground" | "floors">;
+  assert.equal(highestGround(flat, () => assert.fail("asked"))(room), 0);
+});
+
 test("walls stand on the ground they are built on", () => {
   const walls = new MapWalls3d(garden, { x: 20, z: 20 }), pieces = wallPieces(garden), bottoms = walls.fading.map(({ bounds }) => bounds.min.y), high = bottoms.filter((y) => Math.abs(y - 1) < 1e-6).length;
   assert.equal(bottoms.filter((y) => Math.abs(y) < 1e-6).length + high, pieces.length);

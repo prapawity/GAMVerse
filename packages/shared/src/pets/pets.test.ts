@@ -88,10 +88,12 @@ test("steps follow the way walked, everything else the clock", () => {
   for (const clip of PET_CLIP_IDS) assert.equal(new Set(Array.from({ length: 100 }, (_, i) => petFrame(clip, i / 100))).size, PET_CLIPS[clip].frames, clip);
 });
 
-test("a pet is built fast enough to appear without a pause", () => {
-  const look = petLook("animal-lion"), times: number[] = [];
-  // The middle of many tries: a busy computer must not decide this.
-  for (let i = 0; i < 25; i += 1) { const start = performance.now(); buildPet(look, "round"); times.push(performance.now() - start); }
-  const usual = times.sort((a, b) => a - b)[8]!;
-  assert.ok(usual < BUILD_MS, `took ${usual.toFixed(1)} ms`);
+test("every pet is built fast enough to appear without a pause", () => {
+  const TRIES = 9;
+  for (const id of KENNEY_PET_IDS) {
+    // The middle of some tries: a busy computer must not decide this.
+    const times = Array.from({ length: TRIES }, () => { const start = performance.now(); buildPet(petLook(id), "round"); return performance.now() - start; }).sort((a, b) => a - b);
+    const usual = times[Math.floor(TRIES / 2)]!;
+    assert.ok(usual < BUILD_MS, `${id} took ${usual.toFixed(1)} ms`);
+  }
 });

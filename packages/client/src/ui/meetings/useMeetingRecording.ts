@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Room } from "@colyseus/sdk";
 import type { MeetingRecordingMessage, OfficeState } from "@gammyverse/shared";
 import { canStartRecording, MAX_LOCAL_RECORDING_BYTES, RecordingCaptureEpoch } from "./boundedRecordingBuffer";
+import { recordingWords } from "./recordingWords";
+import { RecordedSound, recordedVoices, type VoiceCircle } from "./recordedSound";
+import { shareForRecording, playsOwnTab } from "./sharedSurface";
 import { LocalCapture, MAX_LOCAL_RECORDING_DURATION_MS, recordingFileName, recordingFormat, type LocalCaptureResult } from "./localCapture";
 
 type OfficeRoom = Pick<Room<OfficeState>, "sessionId" | "send" | "onMessage"> | null;
@@ -9,7 +12,7 @@ type RecordingState = "idle" | "awaiting-consent" | "consent-progress" | "record
 type ConsentRequest = { requestId: string; zoneId: string; requesterName: string };
 type ServerMessage = { zoneId?: unknown; requestId?: unknown; status?: unknown; requesterSessionId?: unknown; requesterName?: unknown; participantCount?: unknown; acceptedCount?: unknown; declinedBy?: unknown; message?: unknown };
 /** My own request, from asking for consent until the file is saved. */
-type OwnRequest = { requestId: string; room: NonNullable<OfficeRoom>; zoneId: string; stream: MediaStream; capture: LocalCapture | null; ended: boolean; officeName: string };
+type OwnRequest = { requestId: string; room: NonNullable<OfficeRoom>; zoneId: string; stream: MediaStream; capture: LocalCapture | null; sound: RecordedSound | null; ended: boolean; officeName: string };
 const MAX_LOCAL_RECORDING_MB = MAX_LOCAL_RECORDING_BYTES / (1024 * 1024);
 const MAX_LOCAL_RECORDING_DURATION_MINUTES = MAX_LOCAL_RECORDING_DURATION_MS / 60_000;
 const MESSAGE_DURATION_MS = 8_000;
@@ -31,7 +34,7 @@ function download({ blob, mimeType }: LocalCaptureResult, officeName: string) {
 }
 
 /** `room` stays set through a short loss of the office connection, `online` does not. */
-export function useMeetingRecording({ room, online, zoneId, active, connected, officeName }: { room: OfficeRoom; online: boolean; zoneId: string | null; active: boolean; connected: boolean; officeName: string }) {
+export function useMeetingRecording({ room, online, zoneId, active, connected, officeName, voiceCircle }: { room: OfficeRoom; online: boolean; zoneId: string | null; active: boolean; connected: boolean; officeName: string; /** The voices of this meeting, as they are at the moment of asking. */ voiceCircle(): VoiceCircle }) {
   const [state, setState] = useState<RecordingState>("idle");
   const [pendingConsent, setPendingConsent] = useState<ConsentRequest | null>(null);
   const [requesterName, setRequesterName] = useState("");
@@ -45,6 +48,8 @@ export function useMeetingRecording({ room, online, zoneId, active, connected, o
   const recordingScopeRef = useRef({ room, zoneId });
   const latestRecordingContextRef = useRef({ room, zoneId, active, connected });
   latestRecordingContextRef.current = { room, zoneId, active, connected };
+  const voiceCircleRef = useRef(voiceCircle);
+  voiceCircleRef.current = voiceCircle;
   const officeNameRef = useRef(officeName);
   officeNameRef.current = officeName;
 
@@ -61,6 +66,7 @@ export function useMeetingRecording({ room, online, zoneId, active, connected, o
     setConsentCounts(null);
     if (own.capture) { setState("finalizing"); own.capture.end(); return; }
     ownRef.current = null;
+    own.sound?.close();
     stopTracks(own.stream);
     setState("idle");
   }, []);
@@ -94,9 +100,11 @@ export function useMeetingRecording({ room, online, zoneId, active, connected, o
     const mimeType = window.MediaRecorder ? recordingFormat(type => MediaRecorder.isTypeSupported(type)) : undefined;
     try {
       if (!mimeType) throw new Error("This browser doesn’t support a downloadable meeting recording format.");
-      own.capture = new LocalCapture(own.stream, mimeType, {
+      const withOthers = !playsOwnTab(own.stream);
+      own.sound = new RecordedSound(own.stream, () => recordedVoices(voiceCircleRef.current(), withOthers));
+      own.capture = new LocalCapture(own.sound.stream, mimeType, {
         ending: () => endOwn(true),
-        finished: result => saveCapture(own, result),
+        finished: result => { own.sound?.close(); saveCapture(own, result); },
       });
       send(own, "started");
       setState("recording");
@@ -122,7 +130,7 @@ export function useMeetingRecording({ room, online, zoneId, active, connected, o
     };
     let stream: MediaStream | null = null;
     let failure: string | null = null;
-    try { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); }
+    try { stream = await shareForRecording(); }
     catch (cause) {
       failure = cause instanceof DOMException && cause.name === "NotAllowedError" ? "Screen capture was cancelled." : "Couldn’t capture this screen. Try a browser tab and enable tab audio.";
     }
@@ -131,10 +139,11 @@ export function useMeetingRecording({ room, online, zoneId, active, connected, o
     if (!current) { stopTracks(stream); return; }
     if (stream && (!stream.getAudioTracks().length || !stream.getVideoTracks().length)) failure = "Choose a screen or browser tab and enable its audio to record the meeting.";
     if (!stream || failure) { stopTracks(stream); setError(failure); return; }
-    const own: OwnRequest = { requestId: crypto.randomUUID(), room, zoneId, stream, capture: null, ended: false, officeName: officeNameRef.current };
+    const own: OwnRequest = { requestId: crypto.randomUUID(), room, zoneId, stream, capture: null, sound: null, ended: false, officeName: officeNameRef.current };
     ownRef.current = own;
     setRequesterName("You");
     setState("awaiting-consent");
+    setNotice(recordingWords.mine);
     send(own, "request");
     // The person ended sharing in the browser's own bar.
     stream.getVideoTracks()[0]!.onended = () => { if (ownRef.current === own) endOwn(true); };

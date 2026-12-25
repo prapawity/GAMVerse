@@ -144,6 +144,7 @@ import { MeetingToolsMenu } from "./meetings/MeetingToolsMenu";
 import { browserPrejoinStorage, readPrejoinSkipPreference, writePrejoinSkipPreference } from "./meetings/prejoinPreference";
 import { clearOfficeForReload, officeReloadStorage, rememberOfficeForReload, shouldResumeOfficeAfterReload } from "./connection/officeReloadEntry";
 import { useMeetingRecording } from "./meetings/useMeetingRecording";
+import type { VoiceCircle } from "./meetings/recordedSound";
 import { MeetingRecordingControl, MeetingRecordingOutcome } from "./meetings/MeetingRecordingControl";
 import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_MAX_MIB, CHARACTER_MODEL_SIZE_ERROR, countMeetingRoomSeats } from "@gammyverse/shared";
 import { meetingAudioStatus, meetingAudioStatusLabel } from "./meetings/meetingAudioStatus";
@@ -628,7 +629,7 @@ export function OfficeApp() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
-  const meetingRecording = useMeetingRecording({ room: status === "connected" || voiceHold.active ? roomRef.current : null, online: status === "connected", zoneId: meetingZoneId, active: meetingZoneActive, connected: voiceConnected, officeName: activeOffice?.name ?? "GAMVerse" });
+  const meetingRecording = useMeetingRecording({ room: status === "connected" || voiceHold.active ? roomRef.current : null, online: status === "connected", zoneId: meetingZoneId, active: meetingZoneActive, connected: voiceConnected, officeName: activeOffice?.name ?? "GAMVerse", voiceCircle: () => liveKitRoomRef.current as VoiceCircle });
   const [connectionProblem, setConnectionProblem] = useState<ConnectionProblem | null>(null);
   const [people, setPeople] = useState<Array<[string, PlayerSnapshot]>>([]);
   const voiceRosterActivities = new Map(people.filter(([, player]) => typeof player.username === "string").map(([, player]) => [player.username.toLocaleLowerCase(), {

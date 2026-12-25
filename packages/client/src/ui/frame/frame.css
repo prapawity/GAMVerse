@@ -114,6 +114,9 @@
 .f-speech:empty { display: none; }
 .f-speech.is-below-head { margin-top: 4rem; }
 .is-phone .f-speech { grid-area: 2 / 1; width: 100%; padding: var(--s2); }
+/* A question about the mic must show its buttons: it takes the place of the arrows, and the large face is lower meanwhile. */
+.is-phone .f-speech:has(button) { grid-row: 2 / -1; }
+.is-phone:has(.f-speech button) .f-phone-faces > .f-face { height: 5.5rem; min-height: 0; aspect-ratio: auto; }
 .is-phone.has-panel .f-speech { visibility: hidden; }
 
 /* Somebody builds: the editor has the left side and the top, so what waits for an answer stands at the right, above the editor. */

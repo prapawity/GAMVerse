@@ -172,7 +172,6 @@ export const NEWS = {
   "map.restroom": { th: "ห้องน้ำ", en: "Restroom" },
   "map.you": { th: "คุณอยู่ตรงนี้", en: "You are here" },
   "look.saved": { th: "บันทึกแล้ว เพื่อนร่วมงานเห็นตัวละครใหม่ของคุณ", en: "Saved. Your colleagues see your new look" },
-  "edit.notLoaded": { th: "เปิดของในห้องไม่ได้ ลองอีกครั้ง", en: "The furniture could not be opened. Try again" },
   "edit.busy": { th: "{name} กำลังแก้แผนที่อยู่", en: "{name} is editing the map now" },
   "need3d": { th: "ต้องใช้ภาพ 3 มิติ เครื่องนี้ยังแสดงไม่ได้", en: "This needs 3D, which this computer cannot show now" },
 } as const satisfies Record<string, Words>;

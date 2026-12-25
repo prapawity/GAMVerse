@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { ArtGrid, bakeSprite } from "@gammyverse/shared";
+import { ArtGrid, bakeSprite, VoxelGrid } from "@gammyverse/shared";
 import { artGridOf, boxModelFor } from "../../assets/boxModels/boxModels";
 import { coversSitter, drawArt, quarterTurn } from "./artSprites";
 import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
@@ -26,7 +26,7 @@ function recorder() {
   const ctx = { globalAlpha: 1, imageSmoothingEnabled: true, drawImage(canvas: FakeCanvas, x: number, y: number, w: number, h: number) { drawn.push({ canvas, x, y, w, h, alpha: this.globalAlpha, smooth: this.imageSmoothingEnabled }); } };
   return { drawn, ctx: ctx as unknown as CanvasRenderingContext2D };
 }
-const place = { rotationRad: 0, x: 100, y: 200, pxPerM: 64 };
+const place = { rotationRad: 0, x: 100, y: 200, pxPerM: 64, dpr: 1 };
 
 test("quarter turns snap a yaw to the nearest of four facings", () => {
   assert.deepEqual([0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.3].map(quarterTurn), [0, 1, 2, 3, 0]);
@@ -72,20 +72,74 @@ test("the sprite stands with its ground centre on the given point", () => {
   assert.equal(drawn[0]!.y + sprite.originY + grid.nz / 2, place.y);
 });
 
-test("a frame paints new sprites only while it has time and asks to be drawn again", () => {
-  const { drawn, ctx } = recorder(), original = performance.now;
-  const assets = ["vx-desk-dual-oak", "vx-desk-computer-oak", "vx-sofa-two-teal"];
+/** Runs with a clock that moves on by `stepMs` whenever somebody looks at it. */
+function withClock(stepMs: number, run: (wait: (ms: number) => void) => void): void {
+  const original = performance.now;
   let clock = 0;
-  performance.now = () => (clock += 3);
-  try {
+  performance.now = () => (clock += stepMs);
+  try { run((ms) => { clock += ms; }); } finally { performance.now = original; }
+}
+
+test("a frame paints new sprites only while it has time and asks to be drawn again", () => withClock(3, () => {
+  const { drawn, ctx } = recorder(), assets = ["vx-desk-dual-oak", "vx-desk-computer-oak", "vx-desk-dual-walnut", "vx-desk-computer-walnut"];
+  const drawFrame = () => { drawn.length = 0; beginMap2dSpriteFrame(); for (const asset of assets) drawArt(ctx, asset, { ...place, part: "body" }); return endMap2dSpriteFrame().pending; };
+  assert.equal(drawFrame(), true);
+  assert.equal(drawn.length, 2);
+  assert.equal(drawFrame(), false);
+  assert.equal(drawn.length, assets.length);
+}));
+
+test("only painting uses up the time: after a long wait in the same frame a new sprite is still painted", () => withClock(0, (wait) => {
+  const { drawn, ctx } = recorder();
+  beginMap2dSpriteFrame();
+  wait(1000);
+  assert.equal(drawArt(ctx, "vx-sofa-two-plum", { ...place, part: "body" }), true);
+  assert.equal(drawn.length, 1);
+  assert.equal(endMap2dSpriteFrame().pending, false);
+}));
+
+test("a whole house is painted over several frames, and looks the same as in one go", () => withClock(3, () => {
+  const { drawn, ctx } = recorder(), house = "vx-building-shop-teal", whole = bakeSprite(artGridOf(boxModelFor(house)!));
+  let frames = 0, pending = true;
+  while (pending) {
+    assert.ok((frames += 1) < 100, "it is finished at some point");
     beginMap2dSpriteFrame();
-    for (const asset of assets) drawArt(ctx, asset, { ...place, part: "body" });
-    assert.ok(drawn.length >= 1 && drawn.length < assets.length, `${drawn.length} painted in the first frame`);
-    assert.equal(endMap2dSpriteFrame().pending, true);
-    for (let i = 0; i < assets.length; i += 1) { beginMap2dSpriteFrame(); for (const asset of assets) drawArt(ctx, asset, { ...place, part: "body" }); if (!endMap2dSpriteFrame().pending) return; }
-    assert.fail("the sprites never finished");
-  } finally { performance.now = original; }
-});
+    drawArt(ctx, house, { ...place, part: "body" });
+    pending = endMap2dSpriteFrame().pending;
+    assert.equal(drawn.length, pending ? 0 : 1);
+  }
+  assert.ok(frames >= 4, `${frames} frames`);
+  const { data, width } = drawn[0]!.canvas;
+  assert.equal(width, whole.width);
+  whole.pixels.forEach((pixel, i) => { if (i % 97 === 0) assert.equal(data![i * 4 + 3], pixel ? 255 : 0); });
+}));
+
+/** Draws a house frame by frame and tells what each frame did: "build" and "turn" are the two long steps. */
+function houseFrames(house: string, isOnScreen: (frame: number) => boolean): string[][] {
+  const { box } = VoxelGrid.prototype, { turned } = ArtGrid.prototype, frames: string[][] = [], { ctx } = recorder();
+  const note = (what: string) => { if (!frames.at(-1)!.includes(what)) frames.at(-1)!.push(what); };
+  VoxelGrid.prototype.box = function (...args) { note("build"); return box.apply(this, args); };
+  ArtGrid.prototype.turned = function (quarters) { note("turn"); return turned.call(this, quarters); };
+  try {
+    for (let done = false; !done && frames.length < 100;) {
+      frames.push([]);
+      beginMap2dSpriteFrame();
+      if (isOnScreen(frames.length)) done = drawArt(ctx, house, { ...place, rotationRad: Math.PI / 2, part: "body" });
+      endMap2dSpriteFrame();
+    }
+  } finally { Object.assign(VoxelGrid.prototype, { box }); Object.assign(ArtGrid.prototype, { turned }); }
+  return frames;
+}
+
+test("no frame both builds a house and turns it", () => withClock(6, () => {
+  const frames = houseFrames("vx-building-shop-brick", () => true);
+  assert.deepEqual(frames.filter((done) => done.length), [["build"], ["turn"]]);
+}));
+
+test("a half painted house that leaves the screen gives its memory back and starts again later", () => withClock(6, () => {
+  const frames = houseFrames("vx-building-shop-stone", (frame) => frame !== 3);
+  assert.deepEqual(frames.slice(0, 4).map((done) => done.includes("build")), [true, false, false, true]);
+}));
 
 test("only a frame that shows moving parts asks for the animation clock", () => {
   const { drawn, ctx } = recorder(), motion = { tick: 3, phase: 0 };

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PlayerState, ROOM_PROP_CATALOG, isRoomPropBed, roomPropSeatReference, type RoomLayoutProp, type RoomLayoutZone, type SeatOffer } from "@gammyverse/shared";
+import { PlayerState, ROOM_PROP_CATALOG, WORLD, isRoomPropBed, roomPropSeatReference, type RoomLayoutProp, type RoomLayoutZone, type SeatOffer } from "@gammyverse/shared";
 import { RoomSeatIndex } from "./roomSeatIndex.js";
 import { SeatOffers } from "./seatOffers.js";
 
+const WORLD_OF_NOTHING = { ...WORLD, walls: [], obstacles: [], collisionGrid: undefined };
 const seat = (id: string, x: number, bed = false): RoomLayoutProp => {
   const { asset, width, depth } = ROOM_PROP_CATALOG.find(item => item.interaction === "sit" && isRoomPropBed(item.asset) === bed)!;
   return { id, asset, x, z: 0, width, depth, rotation: 0, collision: true };
@@ -11,7 +12,7 @@ const seat = (id: string, x: number, bed = false): RoomLayoutProp => {
 function office(props: RoomLayoutProp[], zones: RoomLayoutZone[] = []) {
   const people = new Map<string, PlayerState>(), offers: Array<[string, SeatOffer]> = [];
   const enter = (id: string, x: number, z: number, sittingPropId = "") => { const player = new PlayerState(); Object.assign(player, { x, z, sittingPropId, presence: "online" }); people.set(id, player); return player; };
-  const seats = new SeatOffers({ players: () => people.values(), seats: () => new RoomSeatIndex(props), zones: () => zones, send: (id, _event, offer) => { offers.push([id, offer]); } });
+  const seats = new SeatOffers({ players: () => people.values(), seats: () => new RoomSeatIndex(props), zones: () => zones, world: () => WORLD_OF_NOTHING, send: (id, _event, offer) => { offers.push([id, offer]); } });
   return { seats, offers, enter };
 }
 

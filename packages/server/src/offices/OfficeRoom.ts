@@ -46,7 +46,7 @@ import { TeleportLimiter } from "./teleportLimiter.js";
 import { RouteSearchPool } from "./routeSearchPool.js";
 import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
-import { groundHeight, hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS } from "@gammyverse/shared";
+import { groundHeight, hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, isValidAutoMoveInput, type GroundHeight } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
@@ -184,6 +184,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     players: () => this.state.players.values(),
     seats: () => this.seatIndex,
     zones: () => this.mapLayout.zones,
+    world: () => this.world,
     send: (id, event, payload) => this.clients.find(client => client.sessionId === id)?.send(event, payload),
   });
   private readonly shutIn = new ShutIn({
@@ -667,10 +668,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       : null;
     // Client storage may suggest a return point, but the room still owns
     // spawn authority and accepts it only if it is walkable, accessible,
-    // inside the map, and clear of other players.
-    const spawn = preferredPosition && isAccessibleSpawn(preferredPosition, occupied, accessWorld)
-      ? preferredPosition
-      : findAccessibleSpawn(occupied, accessWorld);
+    // inside the map, clear of other players and not cut off from the map.
+    const spawn = findAccessibleSpawn(occupied, accessWorld, preferredPosition);
     if(!spawn){this.sessionSecurity.finish(auth.username,client.sessionId);throw refuseJoin("full",NO_PLACE_LABEL);}
     const player = new PlayerState();
     player.x = spawn.x;
@@ -1150,7 +1149,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     if (detachedVehicles) this.refreshVehicleCollisionWorlds();
     if (worldGeometryChanged) this.worldVersion += 1;
     this.lockedZoneIds = new Set([...this.lockedZoneIds].filter((id) => this.mapLayout.zones.some((zone) => zone.id === id)));
-    let relocatedPlayers = 0;
+    let relocatedPlayers = 0, heightAt: GroundHeight | undefined;
     for (const [sessionId, player] of this.state.players) {
       if (worldGeometryChanged) player.worldVersion = this.worldVersion;
       if (player.sittingPropId && !this.seatIndex.has(player.sittingPropId)) player.sittingPropId = "";

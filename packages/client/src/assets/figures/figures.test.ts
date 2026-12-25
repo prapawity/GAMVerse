@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
-import { ART_VOXELS_PER_M, assembled, characterLook, KENNEY_CHARACTER_IDS, PERSON_JOINTS, personParts, personShows, placePerson, poseClip, type PersonActivity } from "@gammyverse/shared";
+import { ART_VOXELS_PER_M, assembled, characterLook, HAND_THINGS, KENNEY_CHARACTER_IDS, PALM, PERSON_JOINTS, PERSON_SKELETON, personParts, personShows, placePerson, poseClip, type PersonActivity } from "@gammyverse/shared";
+import { giveToHold, showFigure } from "../../world/avatarModelVisual";
 import { fitCharacterModel } from "../../world/characterModelFit";
+import { advanceStride, greeting } from "../../world/people/personActivity";
 import { heroFor } from "../heroAvatars";
 import { sculptedGrid } from "../boxModels/boxModels";
 import { HIDDEN_SCALE } from "./figureRig";
@@ -74,6 +76,45 @@ test("held still, nobody breathes", () => {
   assert.notDeepEqual(state(), before);
 });
 
+test("whoever comes to rest has open eyes, however long they danced or breathed before", () => {
+  const { scene } = buildPresetCharacter(PLAIN), closed = scene.getObjectByName("closed")!;
+  for (let steps = 0; steps < 120; steps += 1) for (const [before, after] of [[{ motion: "stand", dancing: true }, { motion: "stand" }], [{ motion: "stand" }, { motion: "stand" }], [{ motion: "sit" }, { motion: "sit" }]] as PersonActivity[][]) {
+    const animator = new PersonAnimator(scene);
+    for (let i = 0; i < steps; i += 1) animator.update(before!, 0.05);
+    animator.update(after!, 0.05, false);
+    assert.ok(closed.scale.x <= HIDDEN_SCALE * 1.01, `${JSON.stringify(before)} for ${steps} steps`);
+  }
+});
+
+test("with reduced motion the figure in the profile stands still instead of waving", () => {
+  const { scene } = buildPresetCharacter(PLAIN), arm = scene.getObjectByName("armR")!, turned = (reduceMotion: boolean) => {
+    const animator = new PersonAnimator(scene), turns: number[] = [];
+    animator.update({ motion: "stand" }, 0.05, false);
+    const rest = arm.quaternion.clone();
+    for (let t = 0; t < 2; t += 0.05) { animator.update(greeting(t, reduceMotion), 0.05, !reduceMotion); turns.push(arm.quaternion.angleTo(rest)); }
+    return Math.max(...turns);
+  };
+  assert.ok(turned(false) > 1.5, "the arm goes up to wave");
+  assert.ok(turned(true) < 1e-6, "the arm stays down");
+});
+
+test("a weapon that was there before the figure moves into its hand", () => {
+  const avatar = new THREE.Group(), grip = new THREE.Group(), { scene } = buildPresetCharacter(PLAIN), at = new THREE.Vector3();
+  giveToHold(avatar, grip);
+  assert.ok(grip.parent === avatar && grip.position.y > 0.5, "beside the body");
+  showFigure(avatar, scene, grip);
+  settle(new PersonAnimator(scene), { motion: "walk", stride: 0.25 });
+  avatar.updateMatrixWorld(true);
+  assert.ok(grip.getWorldPosition(at).distanceTo(scene.getObjectByName("held")!.getWorldPosition(new THREE.Vector3())) < 1e-6, "in the hand");
+});
+
+test("legs move with the distance walked, but never faster than legs can", () => {
+  const second = Array.from({ length: 60 }), walked = (speedMPerS: number) => second.reduce((sum: number) => sum + advanceStride(0, speedMPerS / 60, 1 / 60), 0);
+  assert.ok(walked(1) > 0.4 && Math.abs(walked(2) - 2 * walked(1)) < 1e-9, "twice the way, twice the steps");
+  assert.ok(Math.abs(walked(50) - walked(80)) < 1e-9 && walked(50) < 2.5, "nobody whirls");
+  assert.ok(advanceStride(0.95, 0.17, 1) < 0.1, "a stride begins again at its end");
+});
+
 test("the hand carries what is held through every pose", () => {
   const { scene } = buildPresetCharacter(PLAIN), animator = new PersonAnimator(scene), held = scene.getObjectByName("held")!, place = new THREE.Vector3();
   for (const activity of [{ motion: "stand" }, { motion: "stand", gesture: { id: "drink", elapsedS: 1.2 } }, { motion: "sit" }] as PersonActivity[]) {
@@ -81,6 +122,38 @@ test("the hand carries what is held through every pose", () => {
     scene.updateMatrixWorld(true);
     const fore = scene.getObjectByName("foreR")!.getWorldPosition(new THREE.Vector3());
     assert.ok(held.getWorldPosition(place).distanceTo(fore) < 0.25, `${JSON.stringify(activity)}: ${place.distanceTo(fore).toFixed(2)} m from the elbow`);
+  }
+});
+
+test("the thing somebody carries hangs in the hand, changes with the wish and goes away again", () => {
+  const { scene } = buildPresetCharacter(PLAIN), animator = new PersonAnimator(scene), hand = scene.getObjectByName("held")!, inHand = () => hand.children.filter((child) => child.name === "held-thing") as THREE.Mesh[];
+  assert.equal(inHand().length, 0);
+  for (const { id } of HAND_THINGS) {
+    animator.update({ motion: "stand", thing: id }, 0.05);
+    assert.equal(inHand().length, 1, id);
+    scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(inHand()[0]!, true), size = box.getSize(new THREE.Vector3());
+    assert.ok(Math.max(size.x, size.y, size.z) < 1.6 && box.min.y > -0.05, `${id} is ${size.y.toFixed(2)} m high and begins at ${box.min.y.toFixed(2)} m`);
+  }
+  const { geometry } = inHand()[0]!, other = buildPresetCharacter(PLAIN).scene;
+  new PersonAnimator(other).update({ motion: "sit", thing: HAND_THINGS.at(-1)!.id }, 0.05);
+  assert.equal((other.getObjectByName("held")!.children[0] as THREE.Mesh).geometry, geometry, "people share the shapes");
+  settle(animator, { motion: "stand", thing: "watering-can" });
+  const dry = inHand()[0]!.geometry;
+  animator.update({ motion: "stand", thing: "watering-can", gesture: { id: "water-plants", elapsedS: 1.2 } }, 0.05);
+  assert.notEqual(inHand()[0]!.geometry, dry, "water flows");
+  animator.update({ motion: "stand" }, 0.05);
+  assert.equal(inHand().length, 0);
+});
+
+test("the thing never leaves the hand while one pose flows into the next", () => {
+  const { scene } = buildPresetCharacter(PLAIN), animator = new PersonAnimator(scene), hand = scene.getObjectByName("held")!, fore = scene.getObjectByName("foreR")!;
+  const palm = new THREE.Vector3(...PALM).sub(new THREE.Vector3(...PERSON_SKELETON.foreR.at)).divideScalar(ART_VOXELS_PER_M);
+  settle(animator, { motion: "stand", thing: "coffee" });
+  for (let t = 0; t < 0.3; t += 0.02) {
+    animator.update({ motion: "stand", thing: "coffee", gesture: { id: "drink", elapsedS: 1.4 + t } }, 0.02);
+    scene.updateMatrixWorld(true);
+    assert.ok(hand.getWorldPosition(new THREE.Vector3()).distanceTo(fore.localToWorld(palm.clone())) < 1e-6, `after ${t.toFixed(2)} s`);
   }
 });
 

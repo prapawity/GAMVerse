@@ -12,6 +12,10 @@ const MAX_SHARP_TILES = 128;
 const SHARP_RADIUS_M = 46;
 /** Pictures of the sides of hills and ponds; the tallest side is 73 px. */
 const SIDE_WIDTH_PX = 256, SIDE_HEIGHT_PX = 96, FIRST_SIDE_LAYERS = 8;
+/** So many sharp pictures at the viewer's feet come before the overview, and all others after it. */
+const SHARP_BEFORE_OVERVIEW = 4;
+/** The overview is painted in strips: where there is no painting thread, a whole one would stop the page for a second. */
+const OVERVIEW_STRIP_ROWS = 16;
 const OVERVIEW_PX_PER_M = 8, LARGE_MAP_OVERVIEW_PX_PER_M = 3, LARGE_MAP_M2 = 9000;
 
 type Tile = { column: number; row: number; layer: number };
@@ -35,6 +39,10 @@ export class MapGround3d {
   /** Which layer holds the sharp picture of a tile, plus one; 0 when there is none. */
   private readonly layerOfTile: THREE.DataTexture;
   private readonly overview: THREE.DataTexture;
+  private readonly overviewPxPerM: number;
+  /** Rows of the overview that are ordered, and those that are painted. */
+  private overviewOrdered = 0;
+  private overviewPainted = 0;
   private readonly tiles = new Map<number, Tile>();
   private readonly freeLayers: number[];
 
@@ -50,9 +58,8 @@ export class MapGround3d {
     this.layerOfTile.internalFormat = "R8UI";
     this.layerOfTile.unpackAlignment = 1;
     this.layerOfTile.needsUpdate = true;
-    const pxPerM = widthM * depthM > LARGE_MAP_M2 ? LARGE_MAP_OVERVIEW_PX_PER_M : OVERVIEW_PX_PER_M;
-    this.overview = overviewTexture(this.plan, pxPerM);
-    this.pictures.order({ kind: "overview", pxPerM }, (picture) => { (this.overview.image.data as Uint8Array).set(picture); this.overview.needsUpdate = true; });
+    this.overviewPxPerM = widthM * depthM > LARGE_MAP_M2 ? LARGE_MAP_OVERVIEW_PX_PER_M : OVERVIEW_PX_PER_M;
+    this.overview = overviewTexture(this.plan, this.overviewPxPerM);
     const relief = groundRelief(this.plan);
     // The world counts metres from the north-west corner of the map.
     this.mesh = new THREE.Mesh(groundTopGeometry(relief, widthPx, depthPx, MARGIN_TILES * GROUND_TILE_PX), this.material(widthPx, depthPx));
@@ -109,22 +116,40 @@ diffuseColor.rgb *= groundColour;`);
     return material;
   }
 
-  /** Orders missing pictures around the viewer, the nearest first. True while some are missing. */
+  /** Orders missing pictures around the place the viewer looks at. True while some are missing. Call it only for frames that are drawn. */
   update(x: number, z: number): boolean {
     this.pictures.startFrame();
-    for (const { column, row } of this.missingNear(x, z)) {
+    for (const tile of this.missingNear(x, z)) {
+      if (this.tiles.size + this.ordered.size >= SHARP_BEFORE_OVERVIEW) this.orderOverview();
       if (!this.pictures.mayOrder) return true;
-      const key = this.key(column, row);
-      this.ordered.add(key);
-      this.pictures.order({ kind: "tile", column, row }, (picture) => {
-        this.ordered.delete(key);
-        const layer = this.freeLayers.pop() ?? this.dropFarthest(x, z);
-        this.sharp.writeLayer(layer, picture);
-        this.tiles.set(key, { column, row, layer });
-        this.setLayer(key, layer + 1);
+      this.orderTile(tile, x, z);
+    }
+    this.orderOverview();
+    return this.ordered.size > 0 || this.overviewPainted < this.overview.image.height;
+  }
+
+  private orderTile({ column, row }: { column: number; row: number }, x: number, z: number): void {
+    const key = this.key(column, row);
+    this.ordered.add(key);
+    this.pictures.order({ kind: "tile", column, row }, (picture) => {
+      this.ordered.delete(key);
+      const layer = this.freeLayers.pop() ?? this.dropFarthest(x, z);
+      this.sharp.writeLayer(layer, picture);
+      this.tiles.set(key, { column, row, layer });
+      this.setLayer(key, layer + 1);
+    });
+  }
+
+  private orderOverview(): void {
+    const { data, width, height } = this.overview.image as { data: Uint8Array; width: number; height: number };
+    while (this.overviewOrdered < height && this.pictures.mayOrder) {
+      const from = this.overviewOrdered, to = this.overviewOrdered = Math.min(height, from + OVERVIEW_STRIP_ROWS);
+      this.pictures.order({ kind: "overview", pxPerM: this.overviewPxPerM, rows: [from, to] }, (picture) => {
+        data.set(picture, from * width * 4);
+        this.overviewPainted = to;
+        if (to === height) this.overview.needsUpdate = true;
       });
     }
-    return this.ordered.size > 0;
   }
 
   private away(tile: { column: number; row: number }, x: number, z: number): number {

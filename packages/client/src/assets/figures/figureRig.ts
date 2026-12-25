@@ -4,6 +4,7 @@ import { ART_VOXELS_PER_M, gridFaces, type FigurePart, type Skeleton, type Vec3 
 import { artGeometry } from "../voxelArt/artGeometry";
 import { createArtMaterial } from "../voxelArt/artMaterial";
 import { ArtTexture } from "../voxelArt/artTexture";
+import { modelShape } from "../voxelArt/modelShape";
 
 // Turns a figure made of cubes (shared figures/figure.ts) into one skinned mesh: every part follows one bone.
 
@@ -42,7 +43,7 @@ export function buildFigureRig<Joint extends string>(skeleton: Skeleton<Joint>, 
 }
 
 function partGeometry({ grid, corner }: FigurePart, texture: ArtTexture, bone: number): THREE.BufferGeometry {
-  const geometry = artGeometry(gridFaces(grid, { underside: true }), texture);
+  const geometry = artGeometry(modelShape(gridFaces(grid, { underside: true })), texture);
   // Faces are measured from the middle of their grid.
   geometry.translate((corner[0] + grid.nx / 2) * METRE, corner[1] * METRE, (corner[2] + grid.nz / 2) * METRE);
   const count = geometry.getAttribute("position").count, index = new Uint8Array(count * 4), weight = new Uint8Array(count * 4);

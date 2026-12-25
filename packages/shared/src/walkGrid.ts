@@ -1,12 +1,17 @@
-import { overlapsBlocker, type Blocker, type Position, type WorldConfig } from "./index.js";
+import { blockerClearanceM, overlapsBlocker, type Blocker, type Position, type WorldConfig } from "./index.js";
 
 /** Side of one square of the grid that ways are searched on. */
 export const WALK_GRID_STEP_M = 0.25;
-/**
- * Extra room that a grid point keeps from every blocker. With it, each straight step between free neighbours is free
- * over its whole length for everybody of 0.2 m radius and more, so no step needs a check of its own.
- */
+/** The least extra room that a grid point keeps from every blocker. */
 export const WALK_GRID_MARGIN_M = 0.04;
+/** More than any error of the arithmetic. */
+const MARGIN_RESERVE_M = 0.002;
+/**
+ * The extra room for a blocker that lets people as near as this. With it, each straight step between free neighbours is
+ * free over its whole length, so no step needs a check of its own. In the middle of a step a corner is half a step from
+ * both ends, so the nearer people may come, as at a shore or a cliff, the more the ends have to keep.
+ */
+export const walkGridMarginM = (clearanceM: number) => Math.max(WALK_GRID_MARGIN_M, Math.hypot(clearanceM, WALK_GRID_STEP_M / 2) - clearanceM + MARGIN_RESERVE_M);
 
 /** Which points of a fine grid somebody can stand on. The points are whole multiples of the step in map coordinates. */
 export type WalkGrid = { columns: number; rows: number; minColumn: number; minRow: number; blocked: Uint8Array };
@@ -38,13 +43,13 @@ export function makeWalkGrid(world: WorldConfig, blockers: Iterable<Blocker> = s
 export function blockWalkGrid(grid: WalkGrid, blockers: Iterable<Blocker>, playerRadiusM: number, excludedVehiclePropId?: string) {
   for (const blocker of blockers) {
     if (excludedVehiclePropId && blocker.vehiclePropId === excludedVehiclePropId) continue;
-    const reachM = (blocker.playerClearanceRadius ?? playerRadiusM) + WALK_GRID_MARGIN_M;
+    const clearanceM = blockerClearanceM(blocker, playerRadiusM), marginM = walkGridMarginM(clearanceM), reachM = clearanceM + marginM;
     const first = { column: Math.ceil((blocker.x - blocker.width / 2 - reachM) / WALK_GRID_STEP_M) - grid.minColumn, row: Math.ceil((blocker.z - blocker.depth / 2 - reachM) / WALK_GRID_STEP_M) - grid.minRow };
     const last = { column: Math.floor((blocker.x + blocker.width / 2 + reachM) / WALK_GRID_STEP_M) - grid.minColumn, row: Math.floor((blocker.z + blocker.depth / 2 + reachM) / WALK_GRID_STEP_M) - grid.minRow };
     for (let row = Math.max(0, first.row); row <= Math.min(grid.rows - 1, last.row); row += 1) {
       for (let column = Math.max(0, first.column); column <= Math.min(grid.columns - 1, last.column); column += 1) {
         const point = row * grid.columns + column;
-        if (!grid.blocked[point] && overlapsBlocker((column + grid.minColumn) * WALK_GRID_STEP_M, (row + grid.minRow) * WALK_GRID_STEP_M, blocker, playerRadiusM, WALK_GRID_MARGIN_M)) grid.blocked[point] = 1;
+        if (!grid.blocked[point] && overlapsBlocker((column + grid.minColumn) * WALK_GRID_STEP_M, (row + grid.minRow) * WALK_GRID_STEP_M, blocker, playerRadiusM, marginM)) grid.blocked[point] = 1;
       }
     }
   }

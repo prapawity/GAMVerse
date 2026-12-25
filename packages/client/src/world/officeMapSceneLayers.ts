@@ -26,11 +26,12 @@ export class OfficeMapSceneLayers {
     this.selections.visible = editing;
   }
 
-  syncVehicleHandles(handles: readonly Object3D[], position: { x: number; z: number }, scale = { x: 1, z: 1 }) {
+  /** `riseM` says how much higher the ground is than at the place where the handles were made. */
+  syncVehicleHandles(handles: readonly Object3D[], position: { x: number; z: number; riseM?: number }, scale = { x: 1, z: 1 }) {
     for (const handle of handles) {
-      if (handle.position.x === position.x && handle.position.z === position.z && handle.scale.x === scale.x && handle.scale.z === scale.z) continue;
-      handle.position.x = position.x;
-      handle.position.z = position.z;
+      const y = (handle.userData.madeAtY ??= handle.position.y) as number + (position.riseM ?? 0);
+      if (handle.position.x === position.x && handle.position.y === y && handle.position.z === position.z && handle.scale.x === scale.x && handle.scale.z === scale.z) continue;
+      handle.position.set(position.x, y, position.z);
       handle.scale.x = scale.x;
       handle.scale.z = scale.z;
       if (handle.parent instanceof StaticSceneGroup) handle.parent.invalidate();

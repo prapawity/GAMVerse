@@ -1,5 +1,5 @@
 import { mixRgb, toneRgb, type Rgb } from "./artColour.js";
-import { ART_EFFECT, cellColour, cellEffect, PERSON_FRONT_LIGHT, type ArtGrid } from "./artGrid.js";
+import { ART_EFFECT, cellColour, cellEffect, LINED, PERSON_FRONT_LIGHT, type ArtGrid } from "./artGrid.js";
 
 /**
  * Draws a model as a pixel sprite for the 2D view: seen from the south and above, one art pixel per cube, with its own
@@ -41,6 +41,8 @@ const EDGE_STEP = 7;
 const HEIGHT_DEPTH = 0.8;
 /** Lines around a model: its own colour, dark, and drawn toward one warm brown, so that everything belongs together. */
 const OUTLINE_TONE = 0.3, OUTLINE_INK: Rgb = 0x3b2014, OUTLINE_INK_SHARE = 0.55;
+/** The line around a part of this colour. */
+const outlineOf = (colour: Rgb): Rgb => mixRgb(toneRgb(colour, OUTLINE_TONE), OUTLINE_INK, OUTLINE_INK_SHARE);
 const EDGE_DARK = 0.62, EDGE_LIGHT = 1.1;
 const OPAQUE = 0xff000000;
 
@@ -51,26 +53,39 @@ export type BakeOptions = {
   only?: (x: number, y: number, z: number) => boolean;
 };
 
-export function bakeSprite(model: ArtGrid, { outline = true, only }: BakeOptions = {}): ArtSprite {
+/** Pixels painted in one step. Nearly every model is done in one; a house takes a dozen. */
+const STEP_PIXELS = 8192;
+
+export const bakeSprite = (model: ArtGrid, options?: BakeOptions): ArtSprite => inOneGo(bakeSpriteInSteps(model, options));
+export function inOneGo<T>(steps: Generator<void, T>): T {
+  for (;;) { const step = steps.next(); if (step.done) return step.value; }
+}
+
+/** The same picture with a pause after every few thousand pixels, for models that take longer than a frame. */
+export function* bakeSpriteInSteps(model: ArtGrid, { outline = true, only }: BakeOptions = {}): Generator<void, ArtSprite> {
   const { nx, ny, nz } = model;
   const originY = Math.ceil(ny * ART_LIFT) + MARGIN;
   const width = nx + MARGIN * 2, height = originY + nz + MARGIN;
   const pixels = new Uint32Array(width * height), effects = new Uint8Array(width * height);
   const dropped = only ? new Uint8Array(width * height).fill(1) : null;
-  const depth = new Float32Array(width * height).fill(-1e9);
-  for (let row = 0; row < height; row += 1) for (let x = 0; x < nx; x += 1) {
-    const hit = castRay(model, x, row - originY + 0.5);
-    if (!hit) continue;
-    const i = row * width + x + MARGIN, cell = model.at(x, hit.y, hit.z), colour = cellColour(cell);
-    depth[i] = hit.z + hit.y * HEIGHT_DEPTH;
-    if (dropped && only!(x, hit.y, hit.z)) dropped[i] = 0;
-    const effect = cellEffect(cell);
-    if (effect === ART_EFFECT.glow || effect === ART_EFFECT.blink) { pixels[i] = (colour | OPAQUE) >>> 0; effects[i] = effect; continue; }
-    pixels[i] = (toneRgb(colour, hit.top ? topLight(model, x, hit.y, hit.z) : frontLight(model, x, hit.y, hit.z)) | OPAQUE) >>> 0;
+  const depth = new Float32Array(width * height).fill(-1e9), lined = new Uint8Array(width * height), rowsPerStep = Math.ceil(STEP_PIXELS / nx);
+  for (let row = 0; row < height; row += 1) {
+    if (row && row % rowsPerStep === 0) yield;
+    for (let x = 0; x < nx; x += 1) {
+      const hit = castRay(model, x, row - originY + 0.5);
+      if (!hit) continue;
+      const i = row * width + x + MARGIN, cell = model.at(x, hit.y, hit.z), colour = cellColour(cell);
+      depth[i] = hit.z + hit.y * HEIGHT_DEPTH;
+      lined[i] = cell & LINED ? 1 : 0;
+      if (dropped && only!(x, hit.y, hit.z)) dropped[i] = 0;
+      const effect = cellEffect(cell);
+      if (effect === ART_EFFECT.glow || effect === ART_EFFECT.blink) { pixels[i] = (colour | OPAQUE) >>> 0; effects[i] = effect; continue; }
+      pixels[i] = (toneRgb(colour, hit.top ? topLight(model, x, hit.y, hit.z) : frontLight(model, x, hit.y, hit.z)) | OPAQUE) >>> 0;
+    }
   }
-  drawLines(pixels, effects, depth, width, height, outline);
+  drawLines(pixels, effects, depth, lined, width, height, outline);
   dropped?.forEach((drop, i) => { if (drop) { pixels[i] = 0; effects[i] = 0; } });
-  return { width, height, originX: MARGIN, originY, pixels, effects, ...groundShadow(model) };
+  return { width, height, originX: MARGIN, originY, pixels, effects, ...(yield* groundShadow(model)) };
 }
 
 /** Follows one screen pixel's line of sight down through the model. `ground` is where it would meet the floor (z). */
@@ -127,8 +142,8 @@ function frontLight(model: ArtGrid, x: number, y: number, z: number): number {
 }
 
 /** Outline around the model, a dark line behind each nearer part and a light one along its top edge. */
-function drawLines(pixels: Uint32Array, effects: Uint8Array, depth: Float32Array, width: number, height: number, outline: boolean): void {
-  const source = pixels.slice();
+function drawLines(pixels: Uint32Array, effects: Uint8Array, depth: Float32Array, lined: Uint8Array, width: number, height: number, outline: boolean): void {
+  const source = pixels.slice(), anyLined = lined.includes(1);
   for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
     const i = y * width + x;
     const left = x > 0 ? i - 1 : -1, right = x < width - 1 ? i + 1 : -1, up = y > 0 ? i - width : -1, down = y < height - 1 ? i + width : -1;
@@ -136,8 +151,12 @@ function drawLines(pixels: Uint32Array, effects: Uint8Array, depth: Float32Array
       if (!outline) continue;
       let darkest = -1, least = Infinity;
       for (const n of [left, right, up, down]) if (n >= 0 && source[n]) { const sum = brightness(source[n]!); if (sum < least) { least = sum; darkest = n; } }
-      if (darkest >= 0) pixels[i] = (mixRgb(toneRgb(source[darkest]! & 0xffffff, OUTLINE_TONE), OUTLINE_INK, OUTLINE_INK_SHARE) | OPAQUE) >>> 0;
+      if (darkest >= 0) pixels[i] = (outlineOf(source[darkest]! & 0xffffff) | OPAQUE) >>> 0;
       continue;
+    }
+    if (anyLined && !lined[i]) {
+      const before = (n: number) => n >= 0 && lined[n] === 1 && depth[n]! > depth[i]!, thing = before(left) ? left : before(right) ? right : before(up) ? up : before(down) ? down : -1;
+      if (thing >= 0) { pixels[i] = (outlineOf(source[thing]! & 0xffffff) | OPAQUE) >>> 0; effects[i] = 0; continue; }
     }
     if (effects[i]) continue;
     if (up >= 0 && source[up] && depth[i]! - depth[up]! > EDGE_STEP) pixels[i] = (toneRgb(source[i]! & 0xffffff, EDGE_LIGHT) | OPAQUE) >>> 0;
@@ -146,16 +165,19 @@ function drawLines(pixels: Uint32Array, effects: Uint8Array, depth: Float32Array
 }
 const brightness = (pixel: number) => ((pixel >> 16) & 255) + ((pixel >> 8) & 255) + (pixel & 255);
 
-function groundShadow(model: ArtGrid): Pick<ArtSprite, "shadow" | "shadowWidth" | "shadowHeight"> {
+function* groundShadow(model: ArtGrid): Generator<void, Pick<ArtSprite, "shadow" | "shadowWidth" | "shadowHeight">> {
   const reach = Math.min(model.ny, GROUND_REACH);
   const shadowWidth = model.nx + Math.ceil(reach * -GROUND_DX) + 1, shadowHeight = model.nz + Math.ceil(reach * -GROUND_DZ) + 1;
-  const shadow = new Uint8Array(shadowWidth * shadowHeight);
-  for (let z = 0; z < shadowHeight; z += 1) for (let x = 0; x < shadowWidth; x += 1) {
-    let lx = x + 0.5, lz = z + 0.5;
-    for (let y = 0; y < reach; y += 1) {
-      const cell = model.at(Math.floor(lx), y, Math.floor(lz));
-      if (cell && cellEffect(cell) !== ART_EFFECT.steam) { shadow[z * shadowWidth + x] = 1; break; }
-      lx += GROUND_DX; lz += GROUND_DZ;
+  const shadow = new Uint8Array(shadowWidth * shadowHeight), rowsPerStep = Math.ceil(STEP_PIXELS / shadowWidth);
+  for (let z = 0; z < shadowHeight; z += 1) {
+    if (z && z % rowsPerStep === 0) yield;
+    for (let x = 0; x < shadowWidth; x += 1) {
+      let lx = x + 0.5, lz = z + 0.5;
+      for (let y = 0; y < reach; y += 1) {
+        const cell = model.at(Math.floor(lx), y, Math.floor(lz));
+        if (cell && cellEffect(cell) !== ART_EFFECT.steam) { shadow[z * shadowWidth + x] = 1; break; }
+        lx += GROUND_DX; lz += GROUND_DZ;
+      }
     }
   }
   return { shadow, shadowWidth, shadowHeight };

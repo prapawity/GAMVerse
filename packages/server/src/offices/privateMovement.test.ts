@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CAMPUS_WORLD, campusWorldFromConfig, isPositionWalkable, makeBlockerGrid, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
+import { CAMPUS_WORLD, campusWorldFromConfig, groundHeight, isPositionWalkable, makeBlockerGrid, type Position, type RoomLayout, type RoomLayoutFloor, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
 import { findAccessibleSpawn, restrictedZoneWorld } from "./privateMovement.js";
 
 const PRIVATE_ZONE: RoomLayoutZone = { id: "private", name: "Private", kind: "private", x: 0, z: 0, width: 4, depth: 4, color: "#ffffff" };
@@ -34,6 +34,40 @@ test("no accessible spawn returns null rather than an unsafe configured spawn", 
   assert.equal(findAccessibleSpawn([], world), null);
 });
 
+
+const park = (floors: RoomLayoutFloor[], more: Partial<RoomLayout> = {}): RoomLayout => ({ version: 1, dimensions: { width: 60, depth: 60 }, ground: { look: "grass" }, props: [], zones: [], walls: [], doors: [], floors, ...more });
+const terrace = (id: string, x: number, z: number, sizeM = 3, rise = 1): RoomLayoutFloor => ({ id, x, z, width: sizeM, depth: sizeM, look: "slabs", rise });
+
+test("nobody arrives on a closed terrace or an island beside the spawn point, however many people are there already", () => {
+  const spawnPoint = { x: 10, z: 10 }, lake: RoomLayoutFloor = { id: "lake", x: 14, z: 10, width: 6, depth: 6, look: "water" };
+  for (const [name, layout, isClosed] of [
+    ["terrace beside the default places", park([terrace("t", -3, 0)]), (x: number, z: number) => Math.abs(x + 3) < 1.5 && Math.abs(z) < 1.5],
+    ["terrace beside the spawn point", park([terrace("t", 12, 10)], { spawnPoint }), (x: number, z: number) => Math.abs(x - 12) < 1.5 && Math.abs(z - 10) < 1.5],
+    ["island beside the spawn point", park([lake, { ...lake, id: "island", width: 3, depth: 3, look: "grass" }], { spawnPoint }), (x: number, z: number) => Math.abs(x - 14) < 1.5 && Math.abs(z - 10) < 1.5],
+  ] as const) {
+    const world = campusWorldFromConfig({ version: 1, layout }), here: Position[] = [];
+    assert.ok(world.spawnPoints.some(({ x, z }) => isClosed(x, z) && isPositionWalkable({ x, z }, world)), `${name}: one could stand there`);
+    for (let i = 0; i < 30; i += 1) here.push(findAccessibleSpawn(here, world)!);
+    assert.deepEqual(here.filter(({ x, z }) => isClosed(x, z)), [], name);
+  }
+});
+
+test("a person comes back to where they were, unless a hill without steps has grown there", () => {
+  const before = campusWorldFromConfig({ version: 1, layout: park([]) }), layout = park([terrace("hill", 12, 12, 6)]), after = campusWorldFromConfig({ version: 1, layout }), place = { x: 12, z: 12 };
+  assert.deepEqual(findAccessibleSpawn([], before, place), place);
+  assert.notDeepEqual(findAccessibleSpawn([place], before, place), place, "somebody else stands there");
+  const { x, z } = findAccessibleSpawn([], after, place)!;
+  assert.equal(groundHeight(layout)(x, z), 0);
+});
+
+test("a map of nothing but closed ground still gives a place, after a bounded search", () => {
+  const terraces = Array.from({ length: 100 }, (_, i) => terrace(`t${i}`, (i % 10) * 10 - 45, Math.floor(i / 10) * 10 - 45, 10, 1 + (i + Math.floor(i / 10)) % 2));
+  const { collisionGrid, ...world } = campusWorldFromConfig({ version: 1, layout: park(terraces, { dimensions: { width: 100, depth: 100 } }) });
+  let looks = 0;
+  const place = findAccessibleSpawn([], { ...world, get collisionGrid() { looks += 1; return collisionGrid; } } as WorldConfig);
+  assert.ok(place && isPositionWalkable(place, { ...world, collisionGrid }));
+  assert.ok(looks < 60_000, `${looks} places looked at`);
+});
 
 test("no denied zones preserve the original world identity and collision grid", () => {
   const cached = campusWorldFromConfig({ version: 1, layout: {

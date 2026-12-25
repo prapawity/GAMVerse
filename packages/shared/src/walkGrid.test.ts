@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WORLD, isPositionWalkable, makeBlockerGrid, type Blocker, type Position, type WorldConfig } from "./index.js";
-import { WALK_GRID_MARGIN_M, WALK_GRID_STEP_M, blockWalkGrid, makeWalkGrid, walkGridLineFree, walkGridPosition } from "./walkGrid.js";
+import { WORLD, blockerClearanceM, isPositionWalkable, makeBlockerGrid, type Blocker, type Position, type WorldConfig } from "./index.js";
+import { WALK_GRID_STEP_M, walkGridMarginM, blockWalkGrid, makeWalkGrid, walkGridLineFree, walkGridPosition } from "./walkGrid.js";
 
 /** A small deterministic source of numbers, so a failure can be repeated. */
 function numbers(seed: number) {
@@ -12,13 +12,13 @@ function numbers(seed: number) {
   };
 }
 
-/** Thin walls, chairs that let people nearer, and boxes, anywhere on a 20 m map. */
+/** Thin walls, chairs that let people nearer, boxes, shores and cliffs, anywhere on a 20 m map. */
 function crowdedWorld(seed: number, playerRadius: number): WorldConfig {
   const next = numbers(seed);
   const blockers: Blocker[] = Array.from({ length: 45 }, (_, index) => ({
     x: next(-9, 9), z: next(-9, 9),
     width: index % 3 === 0 ? 0.1 : next(0.4, 2), depth: index % 3 === 1 ? 0.1 : next(0.4, 2),
-    ...(index % 3 === 2 ? { playerClearanceRadius: 0.2 } : {}),
+    ...(index % 3 === 2 ? { playerClearanceRadius: 0.2 } : index % 6 === 1 ? { edgeClearanceM: 0.12 } : index % 6 === 0 ? { edgeClearanceM: 0.16 } : {}),
   }));
   return { ...WORLD, width: 20, depth: 19, playerRadius, walls: [], obstacles: blockers, collisionGrid: makeBlockerGrid(blockers) };
 }
@@ -38,7 +38,8 @@ test("free grid points are walkable and blocked ones have less than the margin",
       if (!grid.blocked[point]) { free += 1; assert.ok(isPositionWalkable(at, world), JSON.stringify(at)); continue; }
       const nearBlocker = world.obstacles.some(blocker => {
         const dx = Math.max(0, Math.abs(at.x - blocker.x) - blocker.width / 2), dz = Math.max(0, Math.abs(at.z - blocker.z) - blocker.depth / 2);
-        return Math.hypot(dx, dz) < (blocker.playerClearanceRadius ?? radius) + WALK_GRID_MARGIN_M + 1e-9;
+        const clearanceM = blockerClearanceM(blocker, radius);
+        return Math.hypot(dx, dz) < clearanceM + walkGridMarginM(clearanceM) + 1e-9;
       });
       assert.ok(nearBlocker || Math.abs(at.x) > world.width / 2 - radius || Math.abs(at.z) > world.depth / 2 - radius, `blocked for nothing at ${JSON.stringify(at)}`);
     }
@@ -59,6 +60,15 @@ test("every step between free neighbours is free over its whole length", () => {
       if (!grid.blocked[below]) everyStep(from, walkGridPosition(grid, below), at => assert.ok(isPositionWalkable(at, world)));
       if (!grid.blocked[right] && !grid.blocked[below] && !grid.blocked[across]) everyStep(from, walkGridPosition(grid, across), at => assert.ok(isPositionWalkable(at, world)));
     }
+  }
+});
+
+test("a step does not touch the narrow end of a shore or a cliff between its two ends", () => {
+  for (const clearanceM of [0.12, 0.16, 0.2]) for (let gapM = 0.05; gapM < 0.3; gapM += 0.005) {
+    const tip = { x: WALK_GRID_STEP_M / 2, z: 0, width: 0.02, depth: 2, edgeClearanceM: clearanceM };
+    const world = { ...WORLD, width: 20, depth: 20, playerRadius: 0.25, walls: [{ ...tip, z: gapM + tip.depth / 2 }], obstacles: [], collisionGrid: undefined };
+    const from = { x: 0, z: 0 }, to = { x: WALK_GRID_STEP_M, z: 0 };
+    if (walkGridLineFree(makeWalkGrid(world), from, to)) everyStep(from, to, at => assert.ok(isPositionWalkable(at, world), `${clearanceM} m, ${gapM} m`));
   }
 });
 

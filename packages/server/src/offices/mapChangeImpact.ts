@@ -1,4 +1,4 @@
-import { floorBlockers, isRoomWallProp, levelBlockers, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { isRoomWallProp, terrainBlockers, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { propDefinitionByAsset } from "./roomSeatIndex.js";
 
 const byId = <T extends { id: string }>(items: T[]) => [...items].sort((first, second) => first.id.localeCompare(second.id));
@@ -12,8 +12,16 @@ function structuralSignature(layout: RoomLayout) {
     doors: byId(layout.doors).map(({ id, wallId, offset, width, kind, leaves, asset }) => [id, wallId, offset, width, kind ?? null, leaves ?? null, asset ?? null]),
     roadways: byId(layout.roadways ?? []).map(({ id, x, z, width, depth, kind }) => [id, x, z, width, depth, kind]),
     spawnPoint: layout.spawnPoint ?? null,
-    terrain: [...floorBlockers(layout.floors), ...levelBlockers(layout)],
   });
+}
+
+/** What the ground is made of, as far as it decides where people walk. */
+function terrainSignature(layout: RoomLayout) {
+  return JSON.stringify([Boolean(layout.ground), layout.floors?.map(({ x, z, width, depth, look, shape, rise, steps, from }) => [x, z, width, depth, look, shape, rise, steps, from])]);
+}
+/** Water and hills are worked out only when a floor changed, because this runs beside the movement of every office. */
+function terrainChanged(previous: RoomLayout, next: RoomLayout) {
+  return terrainSignature(previous) !== terrainSignature(next) && JSON.stringify(terrainBlockers(previous)) !== JSON.stringify(terrainBlockers(next));
 }
 
 /**
@@ -29,7 +37,6 @@ function navigationSignature(layout: RoomLayout) {
     doors: byId(layout.doors),
     roadways: byId(layout.roadways ?? []),
     spawnPoint: layout.spawnPoint ?? null,
-    terrain: [...floorBlockers(layout.floors), ...levelBlockers(layout)],
   });
 }
 
@@ -41,6 +48,7 @@ function propSignature({ id, asset, x, z, rotation, width, depth, collision, ele
 export function worldGeometrySignature(layout: RoomLayout) {
   return JSON.stringify({
     structure: structuralSignature(layout),
+    terrain: terrainBlockers(layout),
     props: byId(layout.props).map(propSignature),
   });
 }
@@ -70,7 +78,7 @@ function isSeatProp(prop: RoomLayoutProp) {
  * cancel everyone's walks.
  */
 export function classifyMapChange(previous: RoomLayout, next: RoomLayout): MapChangeImpact {
-  const structuralChanged = structuralSignature(previous) !== structuralSignature(next);
+  const structuralChanged = structuralSignature(previous) !== structuralSignature(next) || terrainChanged(previous, next);
   const navigationStructureChanged = structuralChanged || navigationSignature(previous) !== navigationSignature(next);
   const before = new Map(previous.props.map((prop) => [prop.id, prop]));
   const after = new Map(next.props.map((prop) => [prop.id, prop]));

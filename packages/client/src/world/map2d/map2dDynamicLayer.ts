@@ -1,6 +1,9 @@
 import type { Map2dPresentation } from "./map2dPresentation";
 import { isComputerSeat, isRoomPropBed, parseRoomPropSeatReference, nearestInteractiveProp, type RoomLayoutProp } from "@gammyverse/shared";
-import { MAP2D_COLORS, MAP2D_FONT_PX, MAP2D_NAME_OFFSET_PX } from "./constants";
+import { MAP2D_COLORS } from "./constants";
+import { MARKER, strokeMarker } from "./map2dMarkers";
+import { drawMap2dNote } from "./map2dPaper";
+import { propBoxOnScreen } from "./map2dPropEditing";
 import { worldToScreen, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
 import type { AvatarPose } from "./avatarPoseSmoother";
 import type { AvatarPortraits } from "./avatarPortraits";
@@ -8,25 +11,20 @@ import { map2dNamePillTopPx } from "./avatarPortraitGeometry";
 import { drawMap2dAvatar, drawMap2dSpeakingRing, isUploadedCharacter, type RestingPlace } from "./map2dAvatarDrawing";
 import { drawMap2dLooseBadge, drawMap2dNameTags, placeMap2dNameTags, type Map2dNameTag } from "./map2dNameTags";
 import { NAME_TAG } from "../people/personTag";
+import type { NameRect } from "../people/nameLayout";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
 import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
 import { map2dPetActor } from "./map2dPetDrawing";
-import type { PetSpriteAtlases } from "./petSpriteAtlases";
+import type { PetCompanions } from "../pets/petCompanion";
+import { personOnScreen } from "./map2dVisiblePeople";
+import type { Map2dActorPoint } from "./map2dWallDrawing";
 export type { Map2dPlayer } from "./map2dAvatarVisual";
 export type Map2dDecoration = { sessionId: string; text: string; expiresAtMs: number };
 const FULL_CIRCLE_RAD = Math.PI * 2;
-const AVATAR_RING_GAP_PX = 4;
-const DESTINATION_RADIUS_PX = 20;
-const DESTINATION_LINE_PX = 4;
-const DESTINATION_DOT_PX = 5;
-const DESTINATION_EDGE_PX = 2;
-const DESTINATION_COLOR = "#ffffff";
-const DESTINATION_EDGE_COLOR = "#3b2414";
-const DECORATION_GAP_PX = 20;
-const DECORATION_RISE_PX = 12;
-const DECORATION_ANIMATION_PERIOD_MS = 600;
-const MAP2D_ACTOR_RENDER_DISTANCE_M = 60;
+const INTERACTION_RING_GAP_PX = 4, MARKER_WIDTH_PX = 3;
+const DESTINATION_RADIUS_PX = 20, DESTINATION_CROSS_PX = 6;
+const NOTE_GAP_PX = 6;
 
 export type Map2dSceneActor = {
   x: number;
@@ -49,7 +47,7 @@ function drawAvatarBody(ctx: CanvasRenderingContext2D, p: Map2dProjection, id: s
     return;
   }
   if (player.vehicleId) {
-    drawMap2dAvatar(ctx, p, { ...player, sittingPropId: undefined, visual: { motion: "seated", stridePhaseRad: 0 } }, portraits);
+    drawMap2dAvatar(ctx, p, { ...player, sittingPropId: undefined, thing: undefined, visual: { motion: "seated", stridePhaseRad: 0 } }, portraits);
     return;
   }
   drawMap2dAvatar(ctx, p, player, portraits, restingPlace(player.sittingPropId, layoutProps), idleNowMs);
@@ -76,22 +74,17 @@ export function drawMap2dDynamic(
   _movingVehicleProps: readonly RoomLayoutProp[] = [],
   hiddenNameIds: ReadonlySet<string> = new Set(),
   layoutProps: readonly RoomLayoutProp[] = [],
-  drawScene?: (actors: readonly Map2dSceneActor[]) => void,
+  /** Gets the actors to draw, and where everybody is, for doors and rooms. */
+  drawScene?: (actors: readonly Map2dSceneActor[], everybody: readonly Map2dActorPoint[]) => void,
   afterScene?: () => void,
-  petSprites?: PetSpriteAtlases,
+  pets?: Pick<PetCompanions, "get">,
   idleAnimationsEnabled = false,
+  signs: readonly NameRect[] = [],
 ): readonly Map2dNameTag[] {
-  players = map2dRestingPlayers(players, layoutProps);
-  const renderDistanceSquared = MAP2D_ACTOR_RENDER_DISTANCE_M * MAP2D_ACTOR_RENDER_DISTANCE_M;
-  players = new Map(Array.from(players).filter(([id, player]) => {
-    if (id === localId || presentation === "simplified") return true;
-    const dx = player.x - p.center.x;
-    const dz = player.z - p.center.z;
-    return dx * dx + dz * dz <= renderDistanceSquared;
-  }));
+  const everybody = map2dRestingPlayers(players, layoutProps);
+  players = new Map(Array.from(everybody).filter(([id, player]) => id === localId || personOnScreen(p, player)));
   if (presentation !== "simplified") {
     portraits?.setActiveCharacters(Array.from(players.values(), player => player.characterId).filter(isUploadedCharacter));
-    petSprites?.setActivePets(Array.from(players.values(), player => player.petId));
   }
   const actors: Map2dSceneActor[] = Array.from(players, ([id, player]) => ({
     x: player.x,
@@ -100,37 +93,34 @@ export function drawMap2dDynamic(
     local: id === localId,
     seatPropId: player.sittingPropId && !player.vehicleId ? parseRoomPropSeatReference(player.sittingPropId)?.propId : undefined,
     draw: (target: CanvasRenderingContext2D, projection: Map2dProjection) =>
-      drawAvatarBody(target, projection, id, player, localId, portraits, presentation, layoutProps, idleAnimationsEnabled ? nowMs : undefined),
+      drawAvatarBody(target, projection, id, speaking.has(player.username.toLocaleLowerCase()) ? { ...player, talking: true } : player, localId, portraits, presentation, layoutProps, idleAnimationsEnabled ? nowMs : undefined),
   }));
-  if (presentation !== "simplified") for (const [id, player] of players) {
-    const pet = map2dPetActor(id, player, petSprites, nowMs);
-    if (pet) actors.push(pet);
+  if (presentation !== "simplified") for (const id of players.keys()) {
+    const pet = pets?.get(id);
+    if (pet) actors.push(map2dPetActor(id, pet, idleAnimationsEnabled ? nowMs : undefined));
   }
-  if (drawScene) drawScene(actors);
+  if (drawScene) drawScene(actors, Array.from(everybody, ([id, { x, z }]) => ({ x, z, local: id === localId })));
   else for (const actor of actors.sort((a, b) => a.z - b.z)) actor.draw(ctx, p);
   afterScene?.();
-  const tags = placeMap2dNameTags(ctx, p, players, localId, speaking, hiddenNameIds), named = new Set(tags.map((tag) => tag.sessionId));
+  const tags = placeMap2dNameTags(ctx, p, players, localId, speaking, hiddenNameIds, signs), named = new Set(tags.map((tag) => tag.sessionId));
   for (const [id, player] of players) {
     if (!player.vehicleId && speaking.has(player.username.toLocaleLowerCase())) drawMap2dSpeakingRing(ctx, p, player);
     if (!named.has(id)) drawMap2dLooseBadge(ctx, p, player, speaking);
   }
   drawMap2dNameTags(ctx, tags);
-  for (const decoration of decorations) {
-    const player = players.get(decoration.sessionId);
-    if (!player || decoration.expiresAtMs <= nowMs) continue;
-    const screen = worldToScreen(p, player, player.renderElevationM);
-    ctx.fillStyle = MAP2D_COLORS.text;
-    ctx.font = `${MAP2D_FONT_PX}px system-ui`;
-    ctx.textAlign = "center";
-    ctx.fillText(
-      decoration.text,
-      screen.x,
-      map2dNamePillTopPx(screen.y, AVATAR_SCREEN_HEIGHT_M * p.pxPerM, NAME_TAG.fontPx) -
-        DECORATION_GAP_PX -
-        Math.sin(nowMs / DECORATION_ANIMATION_PERIOD_MS) * DECORATION_RISE_PX,
-    );
+  for (const [id, text] of wordsOf(decorations, nowMs)) {
+    const player = players.get(id);
+    if (!player) continue;
+    const { x, y } = worldToScreen(p, player, player.renderElevationM), tag = tags.find((one) => one.sessionId === id);
+    drawMap2dNote(ctx, p, text, x, (tag?.topPx ?? map2dNamePillTopPx(y, AVATAR_SCREEN_HEIGHT_M * p.pxPerM, NAME_TAG.fontPx)) - NOTE_GAP_PX);
   }
   return tags;
+}
+/** Everything that somebody says right now, in one text per person. */
+function wordsOf(decorations: readonly Map2dDecoration[], nowMs: number): ReadonlyMap<string, string> {
+  const words = new Map<string, string>();
+  for (const { sessionId, text, expiresAtMs } of decorations) if (expiresAtMs > nowMs) words.set(sessionId, words.has(sessionId) ? `${words.get(sessionId)} ${text}` : text);
+  return words;
 }
 
 export function drawMap2dInteraction(
@@ -139,43 +129,19 @@ export function drawMap2dInteraction(
   props: readonly RoomLayoutProp[],
   local: AvatarPose | undefined,
 ): void {
-  if (!local) return;
-  const prop = nearestInteractiveProp(props, local);
+  const prop = local && nearestInteractiveProp(props, local);
   if (!prop) return;
-  const screen = worldToScreen(projection, prop);
-  ctx.strokeStyle = MAP2D_COLORS.local;
+  const { x, y } = worldToScreen(projection, prop);
   ctx.beginPath();
-  ctx.arc(
-    screen.x,
-    screen.y,
-    (Math.max(prop.width, prop.depth) * projection.pxPerM) / 2 +
-      AVATAR_RING_GAP_PX,
-    0,
-    FULL_CIRCLE_RAD,
-  );
-  ctx.stroke();
-  ctx.fillStyle = MAP2D_COLORS.text;
-  ctx.fillText("X to open", screen.x, screen.y - MAP2D_NAME_OFFSET_PX);
+  ctx.arc(x, y, (Math.max(prop.width, prop.depth) * projection.pxPerM) / 2 + INTERACTION_RING_GAP_PX, 0, FULL_CIRCLE_RAD);
+  strokeMarker(ctx, MARKER.own, MARKER_WIDTH_PX);
+  drawMap2dNote(ctx, projection, "X to open", x, propBoxOnScreen(projection, prop).top - NOTE_GAP_PX);
 }
 
-/** The mark on the pressed place: light with a dark edge, so that it shows on grass, stone and wood alike. */
-export function drawMap2dDestination(
-  ctx: CanvasRenderingContext2D,
-  projection: Map2dProjection,
-  destination: Map2dPoint,
-): void {
-  const screen = worldToScreen(projection, destination);
-  const ring = (widthPx: number, color: string) => {
-    ctx.strokeStyle = color; ctx.lineWidth = widthPx;
-    ctx.beginPath(); ctx.arc(screen.x, screen.y, DESTINATION_RADIUS_PX, 0, FULL_CIRCLE_RAD); ctx.stroke();
-  };
-  const dot = (radiusPx: number, color: string) => {
-    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(screen.x, screen.y, radiusPx, 0, FULL_CIRCLE_RAD); ctx.fill();
-  };
-  ctx.save();
-  ring(DESTINATION_LINE_PX + 2 * DESTINATION_EDGE_PX, DESTINATION_EDGE_COLOR);
-  dot(DESTINATION_DOT_PX + DESTINATION_EDGE_PX, DESTINATION_EDGE_COLOR);
-  ring(DESTINATION_LINE_PX, DESTINATION_COLOR);
-  dot(DESTINATION_DOT_PX, DESTINATION_COLOR);
-  ctx.restore();
+export function drawMap2dDestination(ctx: CanvasRenderingContext2D, projection: Map2dProjection, destination: Map2dPoint): void {
+  const { x, y } = worldToScreen(projection, destination), arm = DESTINATION_CROSS_PX;
+  ctx.beginPath();
+  ctx.arc(x, y, DESTINATION_RADIUS_PX, 0, FULL_CIRCLE_RAD);
+  for (const side of [-1, 1]) { ctx.moveTo(x - arm, y - arm * side); ctx.lineTo(x + arm, y + arm * side); }
+  strokeMarker(ctx, MARKER.own, MARKER_WIDTH_PX);
 }

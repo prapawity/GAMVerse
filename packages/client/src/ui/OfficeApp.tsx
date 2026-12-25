@@ -4,7 +4,8 @@ import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft"
 import { CharacterPicker } from "./characters/CharacterPicker";
 import { WalkToDeskButton } from "./workspace/WalkToDeskButton";
 import { setCamera, setScreenShare } from "./media/localMediaControls";
-import { bindPageSuspension, bindRetryTriggers } from "./media/voicePageLifecycle";
+import { microphoneButton } from "./media/microphoneButton";
+import { openOfficeVoice, voiceThroughConnection, type OfficeVoiceParts } from "./media/officeVoice";
 import { VoiceNotices } from "./media/VoiceNotices";
 import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 import { rotatedPropElevation } from "./propRotation";
@@ -17,7 +18,6 @@ import { useRemoteMediaViewer } from "./media/useRemoteMediaViewer";
 import { readVoiceRosterActivity } from "./media/voiceRosterActivity";
 import { playerName } from "../identity/playerName";
 import { MaintainerDiagnosticsPage } from "./diagnostics/MaintainerDiagnosticsPage";
-import { createOfficeMediaSession } from "./media/officeMediaSession";
 import { voiceParticipantUsername } from "./media/mediaIdentity";
 import { type ChatTransport } from "./social/ChatPanel";
 import { useOfficeSocial } from "./social/useOfficeSocial";
@@ -68,23 +68,21 @@ import { availabilityPolicy, USER_STATUSES, type UserStatus, type CustomStatus }
 import type { PersonActionCallbacks, PersonActionContext } from "./workspace/personActions";
 import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
-import { MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange } from "@gammyverse/shared";
-import { INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, JOURNEY_STATUS_EVENT, JOURNEY_WORDS, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, campusWorldFromConfig, isPositionWalkable, isValidJumpEvent, readRoomLayout, roomLayoutZoneAt, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "@gammyverse/shared";
+import { MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone, newlyBlockedEntrances, spawnProblem, withExplicitGround, JOURNEY_STATUS_EVENT, JOURNEY_WORDS, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside, campusWorldFromConfig, isPositionWalkable, roomLayoutZoneAt } from "@gammyverse/shared";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, missedMapChange, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { createVoiceRoom } from "./media/voiceRoomSdk";
-import { remoteSoundSource } from "./media/remoteAudioVolume";
 import { useRemoteAudio } from "./media/useRemoteAudio";
-import { useProximityAudience } from "./media/useProximityAudience";
+import { useVoiceAudience } from "./media/useVoiceAudience";
 import { useVoiceHold } from "./media/voiceHold";
 import { distanceToPlayer } from "./media/playerDistance";
 import { AvailabilityChip } from "./workspace/AvailabilityChip";
 import { CameraSettings } from "./media/CameraSettings";
 import { applyCameraBackgroundMode, readCameraBackgroundMode, saveCameraBackgroundMode, type CameraBackgroundMode } from "./media/cameraBackground";
 import { persistMediaDevicePreferences, readMediaDevicePreferences } from "./media/mediaDevicePreferences";
-import { VoiceRoomSession, voiceMediaStoppedLabel, type VoiceSessionListener } from "./media/voiceRoomSession";
+import type { VoiceRoomSession } from "./media/voiceRoomSession";
 import { fetchVoiceToken } from "./media/voiceToken";
 import { type VoiceRosterActivity, type VoiceRosterPerson } from "./media/VoiceParticipantRoster";
 import { SoundSettings } from "./media/SoundSettings";
@@ -97,9 +95,10 @@ import { OfficeConversationHub } from "./conversations/OfficeConversationHub";
 import { privateActionEnabled } from "./conversations/conversationAccessState";
 import { OfficeContextOverlay } from "./workspace/OfficeContextOverlay";
 import { applyConversationMediaIntent, ConversationAdmissionIntent } from "./media/conversationMediaIntent";
-import type { LocalAudioTrack, LocalVideoTrack, RemoteAudioTrack, Room as LiveKitRoomInstance, RoomEvent } from "livekit-client";
+import type { LocalAudioTrack, LocalVideoTrack, Room as LiveKitRoomInstance } from "livekit-client";
 import { CharacterPreview3D } from "../world/CharacterPreview3D";
-import { characterLabel, petLabel as voxelPetLabel, petModelUrl } from "../assets/characterAssets";
+import { characterLabel } from "../assets/characterAssets";
+import { petLabel } from "../assets/petNames";
 import { heroFor } from "../assets/heroAvatars";
 import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
 import { CHARACTER_SAVE_TIMEOUT_MS, characterSaveError } from "./characterSaveError";
@@ -160,8 +159,6 @@ const ROOM_WALL_OPTION_GROUPS = ROOM_WALL_OPTIONS.reduce<Array<{ label: string; 
   return groups;
 }, []);
 
-const VOICE_MICROPHONE_SOURCE = "microphone";
-const VOICE_AUDIO_KIND = "audio";
 
 type CharacterSelectionId = KenneyCharacterId | `custom-${string}`;
 type PersonalAvatarModel = { id: `custom-${string}`; label: string; modelUrl: string };
@@ -245,7 +242,6 @@ function characterDetails(characterId: CharacterSelectionId, models: PersonalAva
   return { label: characterLabel(characterId, Math.max(0, index)), source: hero ? `Signature move · ${hero.move} (dance to use it)` : "GAMVerse voxel character", preview: boxModelThumbnailUrl(characterId) };
 }
 
-const petLabel = (id: KenneyPetId) => voxelPetLabel(id);
 function TouchMoveButton({
   label,
   code,
@@ -382,7 +378,6 @@ export function OfficeApp() {
   const liveKitRoomRef = useRef<LiveKitRoomInstance | null>(null);
   const privateLiveKitRoomRef = useRef<LiveKitRoomInstance | null>(null);
   const proximityLiveKitRoomRef = useRef<LiveKitRoomInstance | null>(null);
-  const voiceActivityRoomCleanupRef = useRef<(() => void) | null>(null);
   const participantAudioLevelsRef = useRef(readVoiceParticipantAudioLevels());
   const speakingUsernamesRef = useRef(new Set<string>());
   const [speakingUsernames, setSpeakingUsernames] = useState<ReadonlySet<string>>(() => new Set());
@@ -688,7 +683,7 @@ export function OfficeApp() {
   const { conversation, listening, publicConversations, meetOffers,
     conversationTarget, canPublishConversation, publishingDisabledReason, statusVoice } = officeConversations;
   const voiceOffByStatus = statusVoice === "off";
-  const proximityAudience = useProximityAudience(conversation, nearbySessionIdsRef, localSessionIdRef);
+  const voiceAudience = useVoiceAudience(conversation, nearbySessionIdsRef, localSessionIdRef);
   const conversationAdmitted = Boolean(conversation?.conversation);
   const conversationKnown = conversation !== null;
   voiceTargetRef.current = conversationTarget;
@@ -1398,8 +1393,9 @@ export function OfficeApp() {
   }, "camera");
   const toggleScreenShare = () => voiceSessionRef.current?.control(room => setScreenShare(room, !screenShareEnabled), "screen_share");
 
-  const voiceListener: VoiceSessionListener<LiveKitRoomInstance> = {
-    stateChanged: (state) => {
+  const voiceParts: OfficeVoiceParts = {
+    audience: voiceAudience, viewer: remoteMediaViewer, output: remoteAudio.output,
+    showState: (state) => {
       voiceMutedIntentRef.current = state.muted;
       setVoiceConnected(state.connected && state.target?.kind === "meeting");
       setPrivateVoiceConnected(state.connected && state.target?.kind === "private");
@@ -1409,61 +1405,38 @@ export function OfficeApp() {
       setVoiceError(state.error?.message ?? null);
       setVoiceReconnecting(state.reconnecting);
     },
-    roomChanged: (room, target) => {
-      remoteMediaViewer.roomChanged(room);
-      proximityAudience.enter(room, target);
-      voiceActivityRoomCleanupRef.current?.();
-      voiceActivityRoomCleanupRef.current = null;
+    showRoom: (room, kind) => {
       speakingByVoiceRoomRef.current.clear();
       speakingUsernamesRef.current.clear();
       speakingRosterUsernamesRef.current = new Set();
       setSpeakingUsernames(new Set());
-      remoteAudio.output.detachAll(sound => sound.kind !== "spotlight");
-      liveKitRoomRef.current = target?.kind === "meeting" ? room : null;
-      privateLiveKitRoomRef.current = target?.kind === "private" ? room : null;
-      proximityLiveKitRoomRef.current = target?.kind === "proximity" ? room : null;
-      if (room) {
-        void applyAudioInputPreference(room, audioDevicePreferencesRef.current).catch((cause) => console.warn("Could not apply the saved microphone.", cause));
-      }
-      if (room) {
-        const refresh = () => reportVoiceActivity(room);
-        const events = ["participantConnected", "participantDisconnected", "trackPublished", "trackUnpublished", "trackMuted", "trackUnmuted", "localTrackPublished", "localTrackUnpublished"] as RoomEvent[];
-        for (const event of events) room.on(event, refresh);
-        voiceActivityRoomCleanupRef.current = () => { for (const event of events) room.off(event, refresh); };
-        refresh();
-      } else reportVoiceActivity(null);
+      liveKitRoomRef.current = kind === "meeting" ? room : null;
+      privateLiveKitRoomRef.current = kind === "private" ? room : null;
+      proximityLiveKitRoomRef.current = kind === "proximity" ? room : null;
+      if (room) void applyAudioInputPreference(room, audioDevicePreferencesRef.current).catch((cause) => console.warn("Could not apply the saved microphone.", cause));
     },
-    participantsChanged: remoteMediaViewer.participantsChanged,
-    speakersChanged: room => { updateVoiceRoomSpeakers(room); remoteMediaViewer.speakersChanged(room); },
-    localTracksChanged: (room, publication) => {
-      syncLocalMediaControls(room);
-      proximityAudience.refresh();
-      reportVoiceActivity(room);
-      if (publication?.source === VOICE_MICROPHONE_SOURCE && publication.audioTrack) void configureNoiseReductionForTrack(room, publication.audioTrack);
-    },
-    trackSubscribed: (_voiceRoom, track, publication, participant, target) => {
-      if (track.kind === VOICE_AUDIO_KIND) remoteAudio.output.attach(track as RemoteAudioTrack, { username: voiceParticipantUsername(participant), kind: target.kind, source: remoteSoundSource(publication.source) });
-    },
-    trackUnsubscribed: (_room, track) => { if (track.kind === VOICE_AUDIO_KIND) remoteAudio.output.detach(track as RemoteAudioTrack); },
-    mediaStopped: (reason) => setVoiceMediaNotice(voiceMediaStoppedLabel(reason)),
+    showSpeakers: updateVoiceRoomSpeakers,
+    showOwnTracks: syncLocalMediaControls,
+    reportActivity: reportVoiceActivity,
+    prepareMicrophone: (room, track) => void configureNoiseReductionForTrack(room, track),
     notice: setVoiceMediaNotice,
   };
 
   useEffect(() => {
     if (!activeOffice || !authUser) return;
-    const session = createOfficeMediaSession({
-      initialMuted: availabilityPolicy(userStatusRef.current).voice !== "join" || voiceMutedIntentRef.current, previousTeardown: voiceTeardownRef.current,
-      createRoom: createVoiceRoom,
-      fetchToken: (target, signal) => fetchVoiceToken(endpoint, target, signal),
-    }, voiceListener);
+    const { session, close } = openOfficeVoice({
+      parts: voiceParts,
+      dependencies: {
+        initialMuted: availabilityPolicy(userStatusRef.current).voice !== "join" || voiceMutedIntentRef.current, previousTeardown: voiceTeardownRef.current,
+        createRoom: createVoiceRoom,
+        fetchToken: (target, signal) => fetchVoiceToken(endpoint, target, signal),
+      },
+      askForPlace: () => roomRef.current?.send("request-spatial-state"),
+      currentTarget: () => voiceTargetRef.current,
+    });
     voiceSessionRef.current = session;
-    const releasePage = [bindRetryTriggers(session), bindPageSuspension(() => session.suspend("browser"), () => {
-      roomRef.current?.send("request-spatial-state");
-      session.resume(voiceTargetRef.current, "browser");
-    })];
     return () => {
-      releasePage.forEach(release => release());
-      voiceTeardownRef.current = session.dispose();
+      voiceTeardownRef.current = close();
       if (voiceSessionRef.current === session) voiceSessionRef.current = null;
     };
   }, [activeOffice?.id, authUser?.username, voiceRealtimeSessionKey]);
@@ -2178,34 +2151,24 @@ export function OfficeApp() {
 
   const saveMapSpawnPoint = (position: { x: number; z: number }) => {
     if (!activeOffice || !officeMapLayout || mapSpawnSaving) return;
-    if (!isPositionWalkable(position, campusWorldFromConfig({ version: 1, layout: officeMapLayout }))) {
-      setLobbyError("The spawn point must be placed on walkable ground.");
-      return;
-    }
-    setLobbyError(null);
-    setOfficeMapLayout({ ...officeMapLayout, spawnPoint: position });
+    const layout = { ...officeMapLayout, spawnPoint: position }, problem = spawnProblem(layout);
+    setLobbyError(problem);
+    if (problem) return;
+    setOfficeMapLayout(layout);
     setSpawnPlacementMode(false);
   };
 
   const saveMapDraft = async () => {
     if (!activeOffice || !officeMapLayout || mapSaving) return;
-    const changedZoneIds = new Set(officeMapLayout.zones.filter((zone) => {
-      const previous = mapEditBaseline?.zones.find((candidate) => candidate.id === zone.id);
-      const snapshot = (layout: RoomLayout, entry: RoomLayoutZone | undefined) => entry ? JSON.stringify({
-        zone: entry,
-        walls: layout.walls.filter((wall) => wall.id.startsWith(`${entry.id}-`)),
-        doors: layout.doors.filter((door) => door.id.startsWith(`${entry.id}-`)),
-      }) : null;
-      return snapshot(officeMapLayout, zone) !== snapshot(mapEditBaseline ?? officeMapLayout, previous);
-    }).map((zone) => zone.id));
-    if (roomZoneEntranceIssues(officeMapLayout, changedZoneIds).length) {
-      setLobbyError("A room entrance is blocked. Move the zone or its entrance before saving.");
+    if (newlyBlockedEntrances(officeMapLayout, mapEditBaseline).length) {
+      setLobbyError("A room entrance is blocked. Keep walls, water and hills without steps away from its door before saving.");
       return;
     }
+    const arrivalProblem = spawnProblem(officeMapLayout);
+    if (arrivalProblem) { setLobbyError(arrivalProblem); return; }
     if (officeMapLayout.zones.some((zone) => Math.abs(zone.x) + zone.width / 2 > mapDimensions.width / 2 || Math.abs(zone.z) + zone.depth / 2 > mapDimensions.depth / 2) ||
-        officeMapLayout.walls.some((wall) => Math.abs(wall.x) + (wall.axis === "horizontal" ? wall.length : wall.thickness) / 2 > mapDimensions.width / 2 || Math.abs(wall.z) + (wall.axis === "vertical" ? wall.length : wall.thickness) / 2 > mapDimensions.depth / 2) ||
-        (officeMapLayout.spawnPoint && !isPositionWalkable(officeMapLayout.spawnPoint, campusWorldFromConfig({ version: 1, layout: officeMapLayout })))) {
-      setLobbyError("The draft has items outside the map or an invalid spawn point. Fix them before saving.");
+        officeMapLayout.walls.some((wall) => Math.abs(wall.x) + (wall.axis === "horizontal" ? wall.length : wall.thickness) / 2 > mapDimensions.width / 2 || Math.abs(wall.z) + (wall.axis === "vertical" ? wall.length : wall.thickness) / 2 > mapDimensions.depth / 2)) {
+      setLobbyError("The draft has items outside the map. Move them inside before saving.");
       return;
     }
     setMapSaving(true);
@@ -2214,7 +2177,7 @@ export function OfficeApp() {
     try {
       const response = await fetch(`${endpoint}/offices/${activeOffice.id}/map`, {
         method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version: 1, configVersion: mapConfigVersion, layout: officeMapLayout }),
+        body: JSON.stringify({ version: 1, configVersion: mapConfigVersion, layout: withExplicitGround(officeMapLayout) }),
       });
       const result = await response.json() as { config?: unknown; configVersion?: number; error?: string };
       if (response.status === 409 && result.config) {
@@ -2636,7 +2599,7 @@ export function OfficeApp() {
         room.onMessage("proximity", (payload: unknown) => {
           if (typeof payload !== "object" || payload === null || !("sessionIds" in payload) || !Array.isArray(payload.sessionIds)) return;
           nearbySessionIdsRef.current = new Set(payload.sessionIds.filter((id): id is string => typeof id === "string"));
-          proximityAudience.refresh();
+          voiceAudience.refresh();
           if (room.state) applyState(room.state);
         });
         room.onMessage("proximity-group", (payload: unknown) => {
@@ -2693,21 +2656,20 @@ export function OfficeApp() {
         if (room.state) applyState(room.state);
         room.send("request-spatial-state");
 
+        const voiceConnection = voiceThroughConnection(voiceHold, () => voiceSessionRef.current, () => {
+          meetingZoneActiveRef.current = false;
+          privateZoneIdRef.current = null;
+          setPrivateZoneId(null);
+          voiceTargetRef.current = null;
+          setMeetingZoneActive(false);
+          proximityGroupIdRef.current = null;
+          setProximityGroupId(null);
+        });
         room.onDrop((code, reason) => {
           console.info(DROP_EVENT_LABEL, { roomId: room.roomId, sessionId: room.sessionId, code, reason });
           if (disposed) return;
           reconnectingRef.current = true;
-          // The conversation goes on over its own connection; only a longer loss ends it.
-          voiceHold.start(() => {
-            meetingZoneActiveRef.current = false;
-            privateZoneIdRef.current = null;
-            setPrivateZoneId(null);
-            voiceTargetRef.current = null;
-            voiceSessionRef.current?.suspend("realtime");
-            setMeetingZoneActive(false);
-            proximityGroupIdRef.current = null;
-            setProximityGroupId(null);
-          });
+          voiceConnection.lost();
           setStatus("reconnecting");
           setConnectionProblem(null);
         });
@@ -2715,7 +2677,7 @@ export function OfficeApp() {
           if (disposed) return;
           reconnectingRef.current = false;
           inputSendGateRef.current = new InputSendGate();
-          voiceSessionRef.current?.resume(null, "realtime");
+          voiceConnection.returned();
           room.send("request-spatial-state");
           appUpdate.check();
           setStatus("connected");
@@ -2724,7 +2686,7 @@ export function OfficeApp() {
           console.info(LEAVE_EVENT_LABEL, { roomId: room.roomId, sessionId: room.sessionId, code, reason });
           if (disposed) return;
           lineEnded = true;
-          voiceHold.end();
+          voiceConnection.ended(code);
           reconnectingRef.current = false;
           meetingZoneActiveRef.current = false;
           privateZoneIdRef.current = null;
@@ -2949,6 +2911,7 @@ export function OfficeApp() {
   const selectedVoiceConnected = meetingZoneActive ? voiceConnected : privateZoneId ? privateVoiceConnected : proximityVoiceConnected;
   const meetingAudioStatusValue = meetingAudioStatus({ connected: voiceConnected, reconnecting: voiceReconnecting, error: Boolean(voiceError) });
   const selectedMicMuted = meetingZoneActive ? voiceMuted : privateZoneId ? privateVoiceMuted : proximityVoiceMuted;
+  const micButton = microphoneButton({ muted: selectedMicMuted, connected: selectedVoiceConnected, reconnecting: voiceReconnecting, canPublish: canPublishConversation, disabledReason: publishingDisabledReason });
   const activeDeskZoneId = privateZoneId ?? selectedDeskZoneId;
   const selectedMapZone = selectedMapZoneId ? officeMapLayout?.zones.find((zone) => zone.id === selectedMapZoneId) ?? null : null;
   const mapDraftDirty = Boolean(mapEditMode && officeMapLayout && mapEditBaseline && JSON.stringify(officeMapLayout) !== JSON.stringify(mapEditBaseline));
@@ -3112,7 +3075,7 @@ export function OfficeApp() {
           <section className="companion-section" aria-label="Choose a companion pet">
             <div className="personal-models-heading"><div><span className="eyebrow">COMPANION</span><p className="personal-model-help">Choose a pet to follow you around the office.</p></div><button type="button" className="companion-none" aria-pressed={!activePetId} onClick={() => { localPetIdRef.current = ""; setActivePetId(""); window.localStorage.removeItem(`gammyverse.pet.${authUser.username}`); roomRef.current?.send("pet", ""); }}>None</button></div>
             {activePetId && <section className="character-preview-card companion-preview-card" aria-label={`3D preview of ${petLabel(activePetId)}`}>
-              <CharacterPreview3D characterId={activePetId} modelUrl={petModelUrl(activePetId)} endpoint={endpoint} label={petLabel(activePetId)} fallbackImage={boxModelThumbnailUrl(activePetId) ?? ""} />
+              <CharacterPreview3D characterId={activePetId} pet endpoint={endpoint} label={petLabel(activePetId)} fallbackImage={boxModelThumbnailUrl(activePetId) ?? ""} />
               <div className="character-preview-copy"><span className="eyebrow">PET PREVIEW</span><strong>{petLabel(activePetId)}</strong><span>Drag the model to rotate it</span></div>
             </section>}
             <div className="companion-picker" role="group" aria-label="Available pets">{KENNEY_PET_IDS.map((petId) => <button type="button" key={petId} className={`companion-card${activePetId === petId ? " selected" : ""}`} aria-pressed={activePetId === petId} title={petLabel(petId)} onClick={() => { localPetIdRef.current = petId; setActivePetId(petId); window.localStorage.setItem(`gammyverse.pet.${authUser.username}`, petId); roomRef.current?.send("pet", petId); }}><img className="companion-thumbnail-static" src={boxModelThumbnailUrl(petId) ?? ""} alt="" loading="lazy" /><span>{petLabel(petId)}</span></button>)}</div>
@@ -3219,7 +3182,7 @@ export function OfficeApp() {
 
       {userStatus !== "available" && <AvailabilityChip status={userStatus} conversation={conversation?.conversation?.kind ?? null} disabled={availability.pending || status !== "connected"} onBack={() => void selectUserStatus("available")} />}
       <div className="bottom-dock" data-tutorial-target="office-toolbar" aria-label="Office controls">
-        <button data-tutorial-target="office-microphone" type="button" className={`dock-button ${selectedVoiceConnected && !selectedMicMuted ? "active" : ""}`} disabled={!selectedVoiceConnected || (!canPublishConversation && selectedMicMuted)} title={publishingDisabledReason ? publishingDisabledReason : selectedVoiceConnected ? (selectedMicMuted ? "Turn microphone on" : "Turn microphone off") : "Voice connects automatically when you enter a voice zone"} aria-label={selectedMicMuted ? "Turn microphone on" : "Turn microphone off"} onClick={() => void toggleMicrophone()}><FeatherIcon name={selectedMicMuted ? "micOff" : "mic"} /></button>
+        <button data-tutorial-target="office-microphone" type="button" className={`dock-button ${micButton.active ? "active" : ""}`} disabled={micButton.disabled} title={micButton.title} aria-label={micButton.label} onClick={() => void toggleMicrophone()}><FeatherIcon name={selectedMicMuted ? "micOff" : "mic"} /></button>
         <button type="button" className={`dock-button ${cameraEnabled ? "active" : ""}`} aria-pressed={cameraEnabled} disabled={!selectedVoiceConnected || (!canPublishConversation && !cameraEnabled)} title={publishingDisabledReason ? publishingDisabledReason : cameraEnabled ? "Turn camera off" : "Turn camera on"} aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"} onClick={() => void toggleCamera()}><FeatherIcon name={cameraEnabled ? "video" : "videoOff"} /></button>
         <button type="button" className={`dock-button ${screenShareEnabled ? "active" : ""}`} aria-pressed={screenShareEnabled} disabled={!selectedVoiceConnected || (!canPublishConversation && !screenShareEnabled)} title={publishingDisabledReason ? publishingDisabledReason : screenShareEnabled ? "Stop sharing screen" : "Share screen"} aria-label={screenShareEnabled ? "Stop sharing screen" : "Share screen"} onClick={() => void toggleScreenShare()}><FeatherIcon name={screenShareEnabled ? "screen" : "screenOff"} /></button>
         <button type="button" className={`dock-button ${headphonesOff ? "active" : ""}`} aria-pressed={headphonesOff} title={headphonesOff ? "Sound off · click to hear others again" : "Sound on · click to mute others for you"} aria-label={headphonesOff ? "Turn headphones on" : "Turn headphones off"} onClick={toggleHeadphones}><FeatherIcon name={headphonesOff ? "headphonesOff" : "headphones"} /></button>

@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { CAMERA_ZOOM_BUTTON_RATIO } from "../camera/constants";
-import { MAP2D_REFERENCE_SCALE_PX_PER_M, MAP2D_MAX_SCALE_PX_PER_M, MAP2D_MIN_SCALE_PX_PER_M } from "./constants";
+import { MAP2D_REFERENCE_SCALE_PX_PER_M } from "./constants";
+import { restingScale } from "./map2dPixels";
+import { clampMap2dScale } from "./map2dProjection";
 import "./Map2dControls.css";
 
 const ZOOM_PERCENT_PER_RATIO = 100;
@@ -15,16 +17,26 @@ export interface Map2dControlsProps {
   scalePxPerM: number;
   following: boolean;
   disabled?: boolean;
-  onZoom: (factor: number) => void;
+  onZoom: (pxPerM: number) => void;
   onFocus: () => void;
   onToggleFollow: () => void;
   tools?: ReactNode;
 }
 
+/** Each click leads straight to a zoom with sharp art. A button that would change nothing is switched off. */
+export function Map2dZoomButtons({ scalePxPerM, disabled = false, onZoom }: Pick<Map2dControlsProps, "scalePxPerM" | "disabled" | "onZoom">) {
+  const dpr = window.devicePixelRatio || 1, after = (factor: number) => clampMap2dScale(restingScale({ pxPerM: scalePxPerM * factor, dpr }, scalePxPerM), dpr);
+  const out = after(1 / CAMERA_ZOOM_BUTTON_RATIO), closer = after(CAMERA_ZOOM_BUTTON_RATIO);
+  return <div className="world-control-actions map2d-zoom-actions" id="map2d-zoom-actions" role="group" aria-label={ZOOM_LABEL}>
+    <button type="button" aria-label="Zoom out" title="Zoom out" disabled={disabled || out >= scalePxPerM} onClick={() => onZoom(out)}>−</button>
+    <output aria-label={ZOOM_LABEL}>{Math.round(scalePxPerM / MAP2D_REFERENCE_SCALE_PX_PER_M * ZOOM_PERCENT_PER_RATIO)}%</output>
+    <button type="button" aria-label="Zoom in" title="Zoom in" disabled={disabled || closer <= scalePxPerM} onClick={() => onZoom(closer)}>+</button>
+  </div>;
+}
+
 export function Map2dControls({ scalePxPerM, following, disabled = false, onZoom, onFocus, onToggleFollow, tools }: Map2dControlsProps) {
   const [activeGroup, setActiveGroup] = useState<"character" | "zoom" | null>(null);
   const focusLabel = following ? FOLLOWING_LABEL : RECENTER_LABEL;
-  const zoomPercent = Math.round(scalePxPerM / MAP2D_REFERENCE_SCALE_PX_PER_M * ZOOM_PERCENT_PER_RATIO);
   return <aside className="map2d-controls world-control-dock" aria-label="2D map controls">
     <div className="map2d-control-stack">
       <div className={`world-control-group${activeGroup === "character" ? " is-active" : ""}`}>
@@ -43,11 +55,7 @@ export function Map2dControls({ scalePxPerM, following, disabled = false, onZoom
       </div>
       {tools}
       <div className={`world-control-group${activeGroup === "zoom" ? " is-active" : ""}`}>
-        {activeGroup === "zoom" && <div className="world-control-actions map2d-zoom-actions" id="map2d-zoom-actions" role="group" aria-label={ZOOM_LABEL}>
-          <button type="button" aria-label="Zoom out" title="Zoom out" disabled={disabled || scalePxPerM <= MAP2D_MIN_SCALE_PX_PER_M} onClick={() => onZoom(1 / CAMERA_ZOOM_BUTTON_RATIO)}>−</button>
-          <output aria-label={ZOOM_LABEL}>{zoomPercent}%</output>
-          <button type="button" aria-label="Zoom in" title="Zoom in" disabled={disabled || scalePxPerM >= MAP2D_MAX_SCALE_PX_PER_M} onClick={() => onZoom(CAMERA_ZOOM_BUTTON_RATIO)}>+</button>
-        </div>}
+        {activeGroup === "zoom" && <Map2dZoomButtons scalePxPerM={scalePxPerM} disabled={disabled} onZoom={onZoom} />}
         <button className="world-control-trigger" type="button" title={ZOOM_LABEL} aria-label={ZOOM_LABEL} aria-expanded={activeGroup === "zoom"} aria-controls="map2d-zoom-actions" onClick={() => setActiveGroup(group => group === "zoom" ? null : "zoom")}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.5 4.5M8 10.8h5.6M10.8 8v5.6"/></svg>
         </button>

@@ -86,3 +86,12 @@ test("raising a piece of ground closes the way across it; a new colour does not"
   assert.equal(classifyMapChange(garden({}), garden({ rise: 1 })).navigationChanged, true);
   assert.equal(classifyMapChange(garden({ rise: 1 }), garden({ rise: 1, color: "#77aa55" })).navigationChanged, false);
 });
+
+test("a moved decoration does not work out water and hills again", () => {
+  let reads = 0;
+  const floors = Array.from({ length: 300 }, (_, i) => new Proxy({ id: `floor-${i}`, x: i % 20, z: i % 15, width: 8, depth: 6, look: i % 7 ? "grass" as const : "water" as const, ...(i % 5 ? {} : { rise: 1 }) }, { get: (floor, key) => { reads += 1; return Reflect.get(floor, key); } }));
+  const garden = (x: number) => layout([prop("lamp", DECORATION, x)], { ground: { look: "grass" }, floors });
+  assert.deepEqual(classifyMapChange(garden(0), garden(3)).changedPropIds, ["lamp"]);
+  const FIELDS = 10, LAYOUTS = 2;
+  assert.ok(reads <= floors.length * FIELDS * LAYOUTS, `${reads} looks at ${floors.length} floors`);
+});

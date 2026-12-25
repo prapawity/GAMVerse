@@ -1,7 +1,8 @@
-import { ART_EFFECT, ART_VOXELS_PER_M, GROUND_SHADOW, bakeSprite, cellEffect, type ArtGrid, type ArtSprite } from "@gammyverse/shared";
+import { ART_EFFECT, ART_VOXELS_PER_M, GROUND_SHADOW, bakeSprite, bakeSpriteInSteps, cellEffect, type ArtGrid, type ArtSprite } from "@gammyverse/shared";
 import { artGridOf, boxModelFor, sculptedGrid } from "../../assets/boxModels/boxModels";
 import { artClockFrame, blinkOn, glowStrength, steamState } from "./artMotion";
-import { blit, markMoving, paintCanvas, withinBudget, type Picture } from "./spriteCanvas";
+import type { ArtScale } from "./map2dPixels";
+import { blit, inSteps, markMoving, paintCanvas, withinBudget, type Picture } from "./spriteCanvas";
 
 // Draws the models of the 3D world as pixel sprites in the 2D map (shared voxelArt/spriteBake.ts). A sprite is painted
 // once per model and facing at 32 pixels per metre and then only enlarged, so every zoom shares one small picture.
@@ -14,12 +15,11 @@ type SpriteSet = { body: Picture; shadow: Picture | null; glow: Picture | null; 
 
 /** What to draw: the shadow lies on the ground under people, the body stands among them. */
 export type ArtPart = "ground" | "body" | "all";
-export type ArtDrawing = {
+export type ArtDrawing = ArtScale & {
   rotationRad: number;
   /** Ground centre of the model on screen, in CSS pixels, already lifted by its elevation. */
   x: number;
   y: number;
-  pxPerM: number;
   /** Rugs and floor tiles: no outline and no shadow. */
   flat?: boolean;
   part?: ArtPart;
@@ -36,17 +36,23 @@ function spriteSet(asset: string, quarter: number, flat: boolean): SpriteSet | u
   if (known) return known;
   const id = boxModelFor(asset);
   if (!id) return undefined;
-  const made = withinBudget(() => paintSet(artGridOf(id).turned(quarter), flat));
+  const made = inSteps(key, () => paintSet(id, quarter, flat));
   if (made) sets.set(key, made);
   return made;
 }
 
+/**
+ * So many cubes are looked at in one step. Only whole houses have more, up to 15 million. Building such a
+ * model and turning it are one step each and hold up one frame for up to 40 ms.
+ */
+const STEP_CUBES = 2_000_000;
+
 /** Splits the model into the pictures that are drawn one over the other. */
-function paintSet(grid: ArtGrid, flat: boolean): SpriteSet {
-  const isSteam = (cell: number) => cellEffect(cell) === ART_EFFECT.steam;
-  const steam = grid.filtered(isSteam);
-  const solid = steam ? grid.filtered((cell) => !isSteam(cell)) ?? grid : grid;
-  const sprite = bakeSprite(solid, { outline: !flat });
+function* paintSet(id: string, quarter: number, flat: boolean): Generator<void, SpriteSet> {
+  const built = artGridOf(id), steams = yield* hasSteam(built);
+  const grid = built.turned(quarter), steam = steams ? grid.filtered(isSteam) : null, solid = steams ? grid.filtered((cell) => !isSteam(cell)) ?? grid : grid;
+  if (grid.cells.length > STEP_CUBES) yield;
+  const sprite = yield* bakeSpriteInSteps(solid, { outline: !flat });
   const only = (effect: number, colour: (pixel: number) => number): Picture | null =>
     sprite.effects.includes(effect) ? picture(solid, sprite, (pixel, i) => (sprite.effects[i] === effect ? colour(pixel) : 0)) : null;
   return {
@@ -56,6 +62,15 @@ function paintSet(grid: ArtGrid, flat: boolean): SpriteSet {
     blinkOff: only(ART_EFFECT.blink, () => 0xff141020),
     steam: steam && picture(steam, bakeSprite(steam, { outline: false }), (pixel) => pixel),
   };
+}
+
+const isSteam = (cell: number) => cellEffect(cell) === ART_EFFECT.steam;
+function* hasSteam({ cells }: ArtGrid): Generator<void, boolean> {
+  for (let i = 0; i < cells.length; i += 1) {
+    if (i % STEP_CUBES === STEP_CUBES - 1) yield;
+    if (isSteam(cells[i]!)) return true;
+  }
+  return false;
 }
 
 function picture(grid: ArtGrid, sprite: ArtSprite, colourOf: (pixel: number, index: number) => number): Picture {
@@ -71,18 +86,19 @@ function shadowPicture(grid: ArtGrid, sprite: ArtSprite): Picture {
 const GLOW_MAX_ALPHA = 0.3, BLINK_OFF_ALPHA = 0.6, STEAM_ALPHA = 0.7;
 
 /** Draws a model. False when it has none, or when its sprite is not painted yet. */
-export function drawArt(ctx: CanvasRenderingContext2D, asset: string, { rotationRad, x, y, pxPerM, flat = false, part = "all", motion }: ArtDrawing): boolean {
+export function drawArt(ctx: CanvasRenderingContext2D, asset: string, place: ArtDrawing): boolean {
+  const { rotationRad, x, y, flat = false, part = "all", motion } = place;
   const set = spriteSet(asset, quarterTurn(rotationRad), flat);
   if (!set) return false;
-  if (part !== "body" && set.shadow) blit(ctx, set.shadow, x, y, pxPerM);
+  if (part !== "body" && set.shadow) blit(ctx, set.shadow, x, y, place);
   if (part === "ground") return true;
-  blit(ctx, set.body, x, y, pxPerM);
+  blit(ctx, set.body, x, y, place);
   if (!motion || !(set.glow || set.blinkOff || set.steam)) return true;
   markMoving();
   const at = artClockFrame(motion.tick, motion.phase), before = ctx.globalAlpha;
-  if (set.glow) { ctx.globalAlpha = before * GLOW_MAX_ALPHA * glowStrength(at); blit(ctx, set.glow, x, y, pxPerM); }
-  if (set.blinkOff && !blinkOn(at)) { ctx.globalAlpha = before * BLINK_OFF_ALPHA; blit(ctx, set.blinkOff, x, y, pxPerM); }
-  if (set.steam) { const steam = steamState(at); ctx.globalAlpha = before * STEAM_ALPHA * steam.alpha; blit(ctx, set.steam, x, y - steam.riseM * pxPerM, pxPerM); }
+  if (set.glow) { ctx.globalAlpha = before * GLOW_MAX_ALPHA * glowStrength(at); blit(ctx, set.glow, x, y, place); }
+  if (set.blinkOff && !blinkOn(at)) { ctx.globalAlpha = before * BLINK_OFF_ALPHA; blit(ctx, set.blinkOff, x, y, place); }
+  if (set.steam) { const steam = steamState(at); ctx.globalAlpha = before * STEAM_ALPHA * steam.alpha; blit(ctx, set.steam, x, y - steam.riseM * place.pxPerM, place); }
   ctx.globalAlpha = before;
   return true;
 }
@@ -100,20 +116,20 @@ export function coversSitter(grid: Pick<ArtGrid, "nz">, seat: { z: number; y: nu
 }
 
 /** Draws the front parts of a seat once more, over the person sitting on it. */
-export function drawSeatFront(ctx: CanvasRenderingContext2D, asset: string, seat: { z: number; y: number }, { rotationRad, x, y, pxPerM }: Pick<ArtDrawing, "rotationRad" | "x" | "y" | "pxPerM">): void {
-  const quarter = quarterTurn(rotationRad), key = `${asset}|${quarter}|${seat.z.toFixed(2)}|${seat.y.toFixed(2)}`;
+export function drawSeatFront(ctx: CanvasRenderingContext2D, asset: string, seat: { z: number; y: number }, place: Omit<ArtDrawing, "flat" | "part" | "motion">): void {
+  const { rotationRad, x, y } = place, quarter = quarterTurn(rotationRad), key = `${asset}|${quarter}|${seat.z.toFixed(2)}|${seat.y.toFixed(2)}`;
   let front = fronts.get(key);
   if (front === undefined) {
     const id = boxModelFor(asset);
     if (!id) return;
-    front = withinBudget(() => {
+    front = withinBudget("things", () => {
       const grid = artGridOf(id).turned(quarter), sprite = bakeSprite(grid, { only: coversSitter(grid, seat) });
       return sprite.pixels.some(Boolean) ? picture(grid, sprite, (pixel) => pixel) : null;
     });
     if (front === undefined) return;
     fronts.set(key, front);
   }
-  if (front) blit(ctx, front, x, y, pxPerM);
+  if (front) blit(ctx, front, x, y, place);
 }
 
 /** The model as a picture of `sizePx` square, for catalog cards. Null when it has none. */

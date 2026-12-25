@@ -346,7 +346,7 @@ function drawInteractionBadge(ctx: CanvasRenderingContext2D, screenX: number, sc
 /** Where a prop's sprite stands on screen: its ground centre, moved up by the height of what it stands on. */
 function propPlace(p: Map2dProjection, prop: Pick<RoomLayoutProp, "x" | "z" | "elevation" | "rotation">) {
   const ground = worldToScreen(p, prop, prop.elevation ?? 0);
-  return { rotationRad: prop.rotation, x: ground.x, y: ground.y, pxPerM: p.pxPerM };
+  return { rotationRad: prop.rotation, x: ground.x, y: ground.y, pxPerM: p.pxPerM, dpr: p.dpr };
 }
 /** Art on a side wall faces sideways; seen from the south it would only be a dark post, so 2D leaves it out. */
 const hangsSideways = (prop: RoomLayoutProp, wallMounted?: boolean) => Boolean(wallMounted && quarterTurn(prop.rotation) % 2 === 1);

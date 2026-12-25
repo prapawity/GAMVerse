@@ -42,6 +42,13 @@ const SOUTH_OF_WALL = band([[0.46, 4], [0.36, 5], [0.24, 6], [0.12, 7]]), EAST_O
 
 const cubes = (metres: number) => Math.round(metres * ART_VOXELS_PER_M);
 
+/** How high a floor lies and how it ends, in cubes: all that decides where one can walk. */
+export type FloorLevels = Pick<FloorPlan, "edge" | "relief" | "rise" | "steps" | "from">;
+export function floorLevels(floor: RoomLayoutFloor): FloorLevels {
+  const { edge, relief } = FLOOR_LOOKS[floor.look], raised = floor.rise !== undefined && edge !== "shore";
+  return { edge: raised ? "plain" : edge, relief: raised ? 0 : relief, rise: floor.rise === undefined ? null : cubes(floor.rise), from: cubes(floor.from ?? 0), ...(floor.steps ? { steps: floor.steps } : {}) };
+}
+
 /** Everything the painter needs, in pixels from the north-west corner. */
 export function planGround(layout: Pick<RoomLayout, "dimensions" | "ground" | "floors" | "walls" | "doors">): GroundPlan {
   const { width, depth } = layout.dimensions ?? DEFAULT_MAP_SIZE_M, px = ART_VOXELS_PER_M;
@@ -49,11 +56,10 @@ export function planGround(layout: Pick<RoomLayout, "dimensions" | "ground" | "f
   // The patterns count from zero up, while the ground goes on to the north and west of the map.
   const painter = (id: FloorLookId, colour: Rgb): GroundPaint => { const paint = FLOOR_LOOKS[id].paint(colour); return (x, y) => paint(x + OUTSIDE_PX, y + OUTSIDE_PX); };
   const floors = (layout.floors ?? []).map((floor: RoomLayoutFloor): FloorPlan => {
-    const look = FLOOR_LOOKS[floor.look], colour = hexRgb(floor.color ?? look.colour), raised = floor.rise !== undefined && look.edge !== "shore";
+    const look = FLOOR_LOOKS[floor.look], colour = hexRgb(floor.color ?? look.colour);
     return {
-      look: floor.look, side: look.side, colour, paint: painter(floor.look, colour), round: floor.shape === "round", bulges: raised && look.side === "turf" && !floor.steps,
-      edge: raised ? "plain" : look.edge, relief: raised ? 0 : look.relief,
-      rise: floor.rise === undefined ? null : cubes(floor.rise), from: cubes(floor.from ?? 0), ...(floor.steps ? { steps: floor.steps } : {}),
+      ...floorLevels(floor), look: floor.look, side: look.side, colour, paint: painter(floor.look, colour), round: floor.shape === "round",
+      bulges: floor.rise !== undefined && look.side === "turf" && !floor.steps,
       left: column(floor.x - floor.width / 2), right: column(floor.x + floor.width / 2), top: row(floor.z - floor.depth / 2), bottom: row(floor.z + floor.depth / 2),
     };
   });
@@ -95,14 +101,17 @@ export const RIM_PX = 5, RIM_RELIEF = 1;
 /** Water farther than this from its shore is the same everywhere. */
 export const MIDDLE_PX = 30;
 
+/** Height of the tread one stands on after this share of the way up a flight of steps, from 0 to 1. */
+export function treadAt({ rise, from }: FloorLevels, climbed: number): number {
+  const climb = (rise ?? 0) - from, count = Math.max(1, Math.round(Math.abs(climb) / STEP_CUBES)), tread = Math.max(1, Math.min(count, Math.floor(climbed * count) + 1));
+  return Math.round(from + (climb * tread) / count);
+}
 /** Height of the floor's own surface at a point inside of it, in cubes; steps climb from tread to tread. */
 export function riseAt(floor: FloorPlan, x: number, y: number): number {
-  const rise = floor.rise ?? 0;
-  if (!floor.steps) return rise;
+  if (!floor.steps) return floor.rise ?? 0;
   const climbed = floor.steps === "north" ? (floor.bottom - 1 - y) / (floor.bottom - floor.top) : floor.steps === "south" ? (y - floor.top) / (floor.bottom - floor.top)
     : floor.steps === "west" ? (floor.right - 1 - x) / (floor.right - floor.left) : (x - floor.left) / (floor.right - floor.left);
-  const count = Math.max(1, Math.round(Math.abs(rise - floor.from) / STEP_CUBES)), tread = Math.max(1, Math.min(count, Math.floor(climbed * count) + 1));
-  return Math.round(floor.from + ((rise - floor.from) * tread) / count);
+  return treadAt(floor, climbed);
 }
 
 /** First row south of the floor. */
@@ -110,7 +119,7 @@ export const reachesSouth = (floor: FloorPlan): number => floor.bottom + (floor.
 
 /** From this relief on a floor carries what lies on it: a rug on a deck lies on its boards, a bridge does not lie on the water. */
 const CARRIES_CUBES = 3;
-export const liftsOthers = (floor: FloorPlan): boolean => floor.rise !== null || floor.relief >= CARRIES_CUBES;
+export const liftsOthers = (floor: FloorLevels): boolean => floor.rise !== null || floor.relief >= CARRIES_CUBES;
 /** Height in cubes that the floors below number `above` give a floor at this place. */
 export function levelBelow(floors: readonly FloorPlan[], above: number, x: number, y: number): number {
   for (let i = above - 1; i >= 0; i -= 1) {
@@ -124,7 +133,9 @@ export function levelBelow(floors: readonly FloorPlan[], above: number, x: numbe
 export const levelOf = (floors: readonly FloorPlan[], i: number, x: number, y: number): number => (floors[i]!.rise === null ? levelBelow(floors, i, x, y) : riseAt(floors[i]!, x, y));
 
 /** Relief that one can stand on. The ragged edge of a path or bed is only painted: a real step along it would draw a hard line beside the grass. */
-export const standRelief = (floor: FloorPlan): number => (floor.edge === "fringe" ? 0 : floor.relief);
+export const standRelief = (floor: Pick<FloorPlan, "edge" | "relief">): number => (floor.edge === "fringe" ? 0 : floor.relief);
+/** Most floors are flat: where there are only such floors, nobody has to ask for the height of the ground. */
+export const changesHeight = (floor: RoomLayoutFloor): boolean => floor.rise !== undefined || standRelief(FLOOR_LOOKS[floor.look]) !== 0;
 
 /** Height in metres of the ground at a place of the map, on which people and things stand. */
 export type GroundHeight = (x: number, z: number) => number;
@@ -148,6 +159,8 @@ export function levelAt(floors: readonly FloorPlan[], px: number, py: number): n
 /** Costs nothing for maps without any height: the same function every time, which always says 0. */
 export function groundHeight(layout: Pick<RoomLayout, "dimensions" | "ground" | "floors">): GroundHeight {
   if (!layout.ground || !layout.floors?.length) return FLAT;
-  const { floors, widthPx, depthPx } = planGround({ ...layout, walls: [], doors: [] });
+  const { floors: painted, widthPx, depthPx } = planGround({ ...layout, walls: [], doors: [] });
+  // The wave along the front of a hill is only painted: whoever walks there is still on the low ground.
+  const floors = painted.map((floor) => ({ ...floor, bulges: false }));
   return (x, z) => levelAt(floors, Math.floor(x * ART_VOXELS_PER_M + widthPx / 2), Math.floor(z * ART_VOXELS_PER_M + depthPx / 2)) / ART_VOXELS_PER_M;
 }

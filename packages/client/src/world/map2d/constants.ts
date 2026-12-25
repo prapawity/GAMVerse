@@ -11,12 +11,10 @@ export const MAP2D_ZOOM_WHEEL_FACTOR_PER_PX = 0.001;
 /** Chrome and Safari report a trackpad pinch as ctrl+wheel with deltaY = -100·ln(scale), so this factor
  * makes the map scale exactly with the fingers. */
 export const MAP2D_PINCH_FACTOR_PER_PX = 0.01;
-export const MAP2D_NAME_OFFSET_PX = 19;
-export const MAP2D_FONT_PX = 11;
 export const MAP2D_SCALE_BUCKETS_PER_UNIT = 4;
 export const MAP2D_BITMAP_MAX_EDGE_PX = 4096;
 export const LOCATE_PULSE_MS = 3000;
-export const MAP2D_VIEW_STORAGE_KEY = "gammyverse.camera.view";
+export const MAP2D_VIEW_STORAGE_KEY = "gammyverse.map.view";
 export const MAP2D_TOGGLE_KEY_CODE = "KeyN";
 export const MAP2D_COLORS = {
   outside: "#070b1a",
@@ -28,7 +26,5 @@ export const MAP2D_COLORS = {
   prop: "#a2b2ad",
   local: "#159bb4",
   avatar: "#51647c",
-  text: "#183b4b",
-  speaking: "#42c87b",
   white: "#ffffff",
 };

@@ -269,10 +269,10 @@ function look(en: string, th: string, colour: string, edge: FloorEdge, place: Fl
 /** Every floor and ground a map can use. The ids are saved in maps: never rename one. */
 export const FLOOR_LOOKS = {
   planks: look("Wooden boards", "พื้นไม้กระดาน", "#c48548", "plain", "indoor", planks),
-  herringbone: look("Herringbone wood", "พื้นไม้ก้างปลา", "#ab6a38", "plain", "indoor", herringbone),
+  herringbone: look("Herringbone wood", "พื้นไม้ก้างปลา", "#ad6b39", "plain", "indoor", herringbone),
   parquet: look("Parquet", "พื้นปาร์เกต์", "#b67a42", "plain", "indoor", parquet),
   carpet: look("Carpet tiles", "พรมแผ่น", "#478a80", "plain", "indoor", carpet),
-  plush: look("Soft carpet", "พรมนุ่ม", "#7c52a8", "bound", "indoor", plush, { side: "cloth" }),
+  plush: look("Soft carpet", "พรมนุ่ม", "#9169bf", "bound", "indoor", plush, { side: "cloth" }),
   checker: look("Café squares", "พื้นตารางคาเฟ่", "#f0d2ae", "plain", "indoor", (c) => squares(c, rgb("#cf7352"), 16)),
   tiles: look("Small tiles", "กระเบื้องเล็ก", "#a9d3cc", "plain", "indoor", (c) => squares(c, tone(c, 0.94), 8)),
   slabs: look("Stone slabs", "แผ่นหิน", "#cbbda6", "plain", "indoor", slabs),
@@ -286,9 +286,9 @@ export const FLOOR_LOOKS = {
   cobbles: look("Cobblestones", "ทางหินกรวดมน", "#978ea3", "fringe", "outdoor", cobbles),
   gravel: look("Gravel", "กรวด", "#b8a58b", "fringe", "outdoor", loose(2, 0.16)),
   sand: look("Sand", "ทราย", "#e2be74", "fringe", "outdoor", loose(1, 0.07), { side: "turf" }),
-  soil: look("Garden soil", "ดินปลูกต้นไม้", "#69402c", "fringe", "outdoor", loose(3, 0.16), { relief: 2, side: "turf" }),
-  deck: look("Garden deck", "ระเบียงไม้", "#a16136", "raised", "outdoor", deckBoards, { side: "boards" }),
-  asphalt: look("Asphalt", "ถนนลาดยาง", "#4d4e64", "plain", "outdoor", asphalt, { relief: -3 }),
+  soil: look("Garden soil", "ดินปลูกต้นไม้", "#a96d49", "fringe", "outdoor", loose(3, 0.16), { relief: 2, side: "turf" }),
+  deck: look("Garden deck", "ระเบียงไม้", "#b06b3b", "raised", "outdoor", deckBoards, { side: "boards" }),
+  asphalt: look("Asphalt", "ถนนลาดยาง", "#777993", "plain", "outdoor", asphalt, { relief: -3 }),
   water: look("Water", "น้ำ", "#3596cb", "shore", "outdoor", water, { calm: CALM_WATER, blocks: true }),
 } as const satisfies Record<string, FloorLook>;
 export type FloorLookId = keyof typeof FLOOR_LOOKS;

@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EMPTY_ROOM_WATCH_MS, MEDIA_AUDIENCE_CHECK_INTERVAL_MS, MediaAudience } from "./mediaAudience.js";
+import { EMPTY_ROOM_WATCH_MS, MEDIA_AUDIENCE_CHECK_INTERVAL_MS, MediaAudience, REPEATED_RETURN_COUNT } from "./mediaAudience.js";
 
 function fixture() {
-  const rooms = new Map<string, Set<string>>(); let nowMs = 0; const asked: string[][] = [];
+  const rooms = new Map<string, Set<string>>(); let nowMs = 0; const asked: string[][] = []; const returns: string[] = [];
   const guard = new MediaAudience({
     occupancy: async names => { asked.push(names); return new Map(names.flatMap(name => rooms.has(name) ? [[name, rooms.get(name)!.size] as const] : [])); },
     identities: async name => [...rooms.get(name) ?? []],
     remove: async (name, identities) => { for (const identity of identities) rooms.get(name)?.delete(identity); },
+    repeatedReturn: (name, identity) => returns.push(`${identity} in ${name}`),
     nowMs: () => nowMs,
   });
-  return { rooms, guard, asked, wait: (ms: number) => { nowMs += ms; } };
+  return { rooms, guard, asked, returns, wait: (ms: number) => { nowMs += ms; } };
 }
 
 test("somebody who comes back with an old ticket is removed at the next check", async () => {
@@ -22,6 +23,19 @@ test("somebody who comes back with an old ticket is removed at the next check", 
   rooms.get("zone-a")!.add("guest");
   assert.equal(await guard.check(locked), 1);
   assert.deepEqual([...rooms.get("zone-a")!], ["host"]);
+});
+
+test("somebody who keeps coming back is removed every time and reported once", async () => {
+  const { rooms, guard, returns, wait } = fixture(); guard.watch("zone-a"); rooms.set("zone-a", new Set(["host"]));
+  const allowed = () => new Map([["zone-a", new Set(["host"])]]);
+  for (let visit = 1; visit <= REPEATED_RETURN_COUNT + 2; visit++) {
+    rooms.get("zone-a")!.add("guest").add(`passer-by-${visit}`);
+    assert.equal(await guard.check(allowed), 2);
+    assert.deepEqual(returns, visit < REPEATED_RETURN_COUNT ? [] : ["guest in zone-a"]);
+  }
+  rooms.delete("zone-a"); wait(EMPTY_ROOM_WATCH_MS); await guard.check(allowed);
+  guard.watch("zone-a"); rooms.set("zone-a", new Set(["guest"])); await guard.check(allowed);
+  assert.equal(returns.length, 1, "a room that was forgotten starts counting again");
 });
 
 test("a retired room stays watched for as long as a renewed ticket could open it, and is then forgotten", async () => {
@@ -54,7 +68,7 @@ test("access is read after the rooms were listed, so a person who was just let i
 
 test("a failed check does not block the next one", async () => {
   let fail = true;
-  const guard = new MediaAudience({ occupancy: async () => { if (fail) throw new Error("down"); return new Map(); }, identities: async () => [], remove: async () => {}, nowMs: () => 0 });
+  const guard = new MediaAudience({ occupancy: async () => { if (fail) throw new Error("down"); return new Map(); }, identities: async () => [], remove: async () => {}, repeatedReturn() {}, nowMs: () => 0 });
   guard.watch("zone-a");
   await assert.rejects(guard.check(() => new Map()));
   fail = false;

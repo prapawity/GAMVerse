@@ -36,13 +36,6 @@ export const AVATAR_SPRITE_POSE_COUNT = AVATAR_SPRITE_WALK_FRAME_COUNT + AVATAR_
 export const AVATAR_SPRITE_SEATED_POSE_INDEX = AVATAR_SPRITE_POSE_COUNT - 2;
 export const AVATAR_SPRITE_LYING_POSE_INDEX = AVATAR_SPRITE_POSE_COUNT - 1;
 export const AVATAR_SPRITE_IDLE_FRAME_COUNT = 4;
-export const AVATAR_SPRITE_DANCE_FRAME_COUNT = 6;
-const danceDurationByAtlas = new WeakMap<HTMLCanvasElement, number>();
-export function setAvatarSpriteDanceDuration(atlas: HTMLCanvasElement, durationS: number): void { danceDurationByAtlas.set(atlas, durationS); }
-export function avatarSpriteDanceDuration(atlas: HTMLCanvasElement): number | undefined { return danceDurationByAtlas.get(atlas); }
-export function avatarSpriteDancePoseIndex(elapsedS: number, durationS: number): number {
-  return AVATAR_SPRITE_POSE_COUNT + Math.floor((elapsedS % durationS) / durationS * AVATAR_SPRITE_DANCE_FRAME_COUNT);
-}
 export const AVATAR_SPRITE_ANIMATED_POSE_COUNT = AVATAR_SPRITE_POSE_COUNT + AVATAR_SPRITE_IDLE_FRAME_COUNT - 1;
 const AVATAR_SPRITE_IDLE_MIN_CYCLE_MS = 400;
 const idleCycleMsByAtlas = new WeakMap<HTMLCanvasElement, number>();

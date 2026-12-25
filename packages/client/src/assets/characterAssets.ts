@@ -1,10 +1,10 @@
 import * as THREE from "three";
+import { CAST } from "@gammyverse/shared";
 import { loadGltfAsset } from "./loaders";
 import { prepareStaticAvatarRig } from "./staticAvatarRig";
 import { buildInTurn } from "./figures/buildInTurn";
 import { buildPresetCharacter } from "./figures/presetCharacter";
 import { VOXEL_PET_URL_PREFIX } from "./voxelAvatars";
-import { heroFor } from "./heroAvatars";
 
 export type LoadedCharacterAsset = { scene: THREE.Group; animations: THREE.AnimationClip[] };
 
@@ -18,8 +18,8 @@ const THEMED_LABELS: Record<string, string> = {
 const titleCase = (text: string) => text.replaceAll("-", " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
 export function characterLabel(id: string, index = 0): string {
-  const hero = heroFor(id);
-  if (hero) return hero.label;
+  const member = CAST[id];
+  if (member) return member.name;
   if (THEMED_LABELS[id]) return THEMED_LABELS[id]!;
   const pm = /^character-pm-(.+)$/.exec(id);
   if (pm) return titleCase(pm[1]!);

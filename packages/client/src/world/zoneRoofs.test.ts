@@ -77,3 +77,12 @@ test("roster layout reads host dimensions once even with several occupied rooms"
     if (original) Object.defineProperty(globalThis, "document", original); else Reflect.deleteProperty(globalThis, "document");
   }
 });
+
+test("the roof of a room on a hill is as much higher as its floor", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { createElement: () => new Element() } });
+  const zone: RoomLayoutZone = { id: "room", name: "Room", kind: "meeting", x: 3, z: 0, width: 4, depth: 4, color: "#fff" };
+  const heights = [0, 1].map((groundM) => { const roofs = new ZoneRoofs([zone], new Element() as unknown as HTMLElement, { x: 0, z: 0 }, [], ({ x }) => (x === 3 ? groundM : 9)), ys = roofs.root.children.map(({ position }) => position.y); roofs.dispose(); return ys; });
+  if (original) Object.defineProperty(globalThis, "document", original); else Reflect.deleteProperty(globalThis, "document");
+  assert.deepEqual(heights[1], heights[0]!.map((y) => y + 1));
+});

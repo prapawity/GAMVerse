@@ -5,7 +5,8 @@ import { groundHeight, groundRelief, planGround, wallPieces, type RoomLayout } f
 import { computeCameraFrame, NORTHWARD_YAW_RAD } from "../camera/cameraFrame";
 import { createCameraState } from "../camera/cameraState";
 import { groundSideGeometry, groundTopGeometry } from "./groundGeometry";
-import { groundUnderRay } from "./groundPicking";
+import { dragStep, groundUnderRay } from "./groundPicking";
+import { highestGround } from "./highestGround";
 import { MapWalls3d } from "./mapWalls3d";
 import { wallGeometry, wallMatrix } from "./wallGeometry";
 
@@ -47,6 +48,21 @@ test("a click finds the ground one sees: the top of a hill, not the meadow behin
   assert.ok(Math.hypot(top.x - 2, top.z - 1) < 0.06, JSON.stringify(top));
   assert.ok(Math.hypot(meadow.x - 2, meadow.z - 7) < 0.06, JSON.stringify(meadow));
   assert.equal(groundUnderRay(eye, new THREE.Vector3(0, 0.1, -1), heightAt), null, "the sky");
+});
+
+test("a thing dragged over a hill stays under the pointer and on the ground", () => {
+  const heightAt = groundHeight(garden), eye = new THREE.Vector3(0, 12, 14), grabbedAtM = 0.45, look = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).sub(eye).normalize();
+  const lawn = groundUnderRay(eye, look(2, grabbedAtM, 7), heightAt, grabbedAtM)!, hill = groundUnderRay(eye, look(2, 1 + grabbedAtM, 0), heightAt, grabbedAtM)!;
+  assert.ok(Math.hypot(lawn.x - 2, lawn.z - 7) < 0.06 && Math.hypot(hill.x - 2, hill.z) < 0.06, JSON.stringify({ lawn, hill }));
+  const up = dragStep({ ...lawn, elevation: 0 }, { ...hill, elevation: 0 }, heightAt), down = dragStep({ ...hill, elevation: 0.75 }, { ...lawn, elevation: 0 }, heightAt);
+  assert.ok(up.y === 1 && Math.abs(up.x - (hill.x - lawn.x)) < 1e-9 && Math.abs(up.z - (hill.z - lawn.z)) < 1e-9, JSON.stringify(up));
+  assert.equal(down.y, -1.75, "down from a table on the hill");
+});
+
+test("a frame around an area lies on the highest ground in it, also when only a corner is on the hill", () => {
+  const under = highestGround(garden, groundHeight(garden));
+  assert.deepEqual([under({ x: 0, z: 0, width: 4, depth: 4 }), under({ x: 7, z: 4.5, width: 5, depth: 4 }), under({ x: -12, z: 0, width: 4, depth: 4 })], [1, 1, 0]);
+  assert.equal(highestGround(null, () => 0)({ x: 0, z: 0, width: 4, depth: 4 }), 0);
 });
 
 test("walls stand on the ground they are built on", () => {

@@ -14,12 +14,13 @@ import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, J
 import type { MutableRefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import { placementFeedback } from "./placementFeedback";
-import { createZoneOutlineBatch, type ZoneOutline } from "./zoneOutlineBatch";
+import { createZoneOutlineBatch } from "./zoneOutlineBatch";
 import { sceneDrawBreakdown } from "./sceneDrawBreakdown";
 import { BoxModelInstances } from "./props/boxModelInstances";
+import { highestGround } from "./surfaces/highestGround";
 import { MapDoors } from "./surfaces/mapDoors";
 import { GroundFollower } from "./groundFollower";
-import { groundUnderRay } from "./surfaces/groundPicking";
+import { dragStep, groundUnderRay } from "./surfaces/groundPicking";
 import { MapGround3d } from "./surfaces/mapGround3d";
 import { MapLights3d } from "./surfaces/mapLights3d";
 import { MapWalls3d } from "./surfaces/mapWalls3d";
@@ -1228,6 +1229,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     // Hills, steps and ponds of a painted map. Coordinates of the scene, whose origin is the north-west corner of the map.
     const layoutHeightAt = groundHeight(roomLayout ?? {}), hasHeights = Boolean(roomLayout?.ground && roomLayout.floors?.length);
     const groundY = (x: number, z: number) => (campusOverviewRef.current ? layoutHeightAt(x - mapWorld.width / 2, z - mapWorld.depth / 2) : 0);
+    const groundUnder = highestGround(roomLayout ?? null, layoutHeightAt);
     const standsAt = (prop: { x: number; z: number; elevation?: number }) => (prop.elevation ?? 0) + layoutHeightAt(prop.x, prop.z);
     const climbing = new GroundFollower();
     const mapRaycaster = new THREE.Raycaster();
@@ -1236,14 +1238,14 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const mapGroundHit = new THREE.Vector3();
     let fireFirstPerson: () => void = () => undefined;
     let lastFirstPersonShotAt = 0;
-  let draggingMapProp: { id: string; pointerId: number; last: { x: number; z: number }; startPointer: { x: number; z: number }; offset: { x: number; z: number }; center: { x: number; z: number }; moved: boolean; elevation: number; pointerPlaneY: number; preview: THREE.Group; hiddenVisuals: Array<{ object: THREE.Object3D; visible: boolean }> } | null = null;
+  let draggingMapProp: { id: string; pointerId: number; last: { x: number; z: number }; startPointer: { x: number; z: number }; offset: { x: number; z: number }; center: { x: number; z: number }; moved: boolean; elevation: number; grabbedAtM: number; preview: THREE.Group; hiddenVisuals: Array<{ object: THREE.Object3D; visible: boolean }> } | null = null;
     let zoneAreaDrag: { pointerId: number; start: { x: number; z: number } } | null = null;
-    const mapPositionFromPointer = (event: { clientX: number; clientY: number }, planeY?: number) => {
+    const mapPositionFromPointer = (event: { clientX: number; clientY: number }, aboveGroundM = 0) => {
       const bounds = renderer.domElement.getBoundingClientRect();
       mapPointerNdc.set((event.clientX - bounds.left) / bounds.width * 2 - 1, -((event.clientY - bounds.top) / bounds.height) * 2 + 1);
       mapRaycaster.setFromCamera(mapPointerNdc, camera);
-      const { origin, direction } = mapRaycaster.ray, onGround = planeY === undefined && hasHeights ? groundUnderRay(origin, direction, groundY) : null;
-      mapPointerPlane.constant = -(planeY ?? 0);
+      const { origin, direction } = mapRaycaster.ray, onGround = hasHeights ? groundUnderRay(origin, direction, groundY, aboveGroundM) : null;
+      mapPointerPlane.constant = -aboveGroundM;
       if (onGround) mapGroundHit.set(onGround.x, 0, onGround.z);
       else if (!mapRaycaster.ray.intersectPlane(mapPointerPlane, mapGroundHit)) return null;
       return { x: THREE.MathUtils.clamp(mapGroundHit.x, 0, mapWorld.width), z: THREE.MathUtils.clamp(mapGroundHit.z, 0, mapWorld.depth) };
@@ -1376,7 +1378,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const roadsideScenery = new RoadsideSceneryVisibility(fullLayoutRef.current?.props ?? []);
     const propModelVisibility = new PropModelVisibility();
     const mapOffset = { x: mapWorld.width / 2, z: mapWorld.depth / 2 };
-    const zoneRoofs = new ZoneRoofs(roomLayout?.zones ?? [], host, mapOffset, roomLayout?.walls ?? []);
+    const zoneRoofs = new ZoneRoofs(roomLayout?.zones ?? [], host, mapOffset, roomLayout?.walls ?? [], groundUnder);
     campusMapProps.add(zoneRoofs.root);
     for (const roof of zoneRoofs.root.children) cameraOcclusion.register(roof);
     const deferredPropModelLoads: Array<{ propId: string; position: THREE.Vector3; started: boolean; start: () => void }> = [];
@@ -1522,7 +1524,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     spawnLabel.position.y = 1.72;
     spawnMarker.add(spawnLabel);
     const spawnPoint = roomLayout?.spawnPoint ?? { x: 0, z: 0 };
-    spawnMarker.position.set(spawnPoint.x + mapWorld.width / 2, 0, spawnPoint.z + mapWorld.depth / 2);
+    spawnMarker.position.set(spawnPoint.x + mapWorld.width / 2, layoutHeightAt(spawnPoint.x, spawnPoint.z), spawnPoint.z + mapWorld.depth / 2);
     mapEditOverlay.add(spawnMarker);
     const campusRoomViews = new Map<string, THREE.Group>();
     for (const room of CAMPUS_LAYOUT.rooms) {
@@ -1616,7 +1618,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     let mapDoors: MapDoors | null = null;
     const mapLights = new MapLights3d(mapOffset, layoutHeightAt);
     campusMapProps.add(mapLights.root);
-    const zoneBorderOutlines: ZoneOutline[] = [];
     const renderedPropScales = new Map<string, number>();
 
     const grid = new THREE.GridHelper(WORLD.width, 24, "#c7d2c9", "#d5ddd3");
@@ -1630,7 +1631,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     scene.add(furniture);
     if (roomLayout) {
       for (const zone of roomLayout.zones) {
-        const civicFloorColor = civicRoomFloorColor(zone);
+        const civicFloorColor = civicRoomFloorColor(zone), zoneGroundM = groundUnder(zone);
         const zoneMesh = new THREE.Mesh(
           new THREE.BoxGeometry(zone.width, 0.018, zone.depth),
           mapGround
@@ -1639,13 +1640,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             ? new THREE.MeshStandardMaterial({ color: zone.color, transparent: true, opacity: ZONE_COLOR_OPACITY, roughness: 1 })
             : createFloorFinishMaterial(zone, civicFloorColor),
         );
-        zoneMesh.position.set(zone.x + mapWorld.width / 2, 0.018, zone.z + mapWorld.depth / 2);
+        zoneMesh.position.set(zone.x + mapWorld.width / 2, zoneGroundM + 0.018, zone.z + mapWorld.depth / 2);
         zoneMesh.receiveShadow = !mapGround;
         zoneMesh.userData.roomZone = zone.id;
         zoneMesh.userData.officeMapZoneId = zone.id;
         campusMapProps.add(zoneMesh);
         const zoneSelection = new THREE.Group();
-        zoneSelection.position.set(zone.x + mapWorld.width / 2, 0, zone.z + mapWorld.depth / 2);
+        zoneSelection.position.set(zone.x + mapWorld.width / 2, zoneGroundM, zone.z + mapWorld.depth / 2);
         zoneSelection.visible = false;
         const zoneSelectionFill = new THREE.Mesh(
           new THREE.BoxGeometry(zone.width, 0.035, zone.depth),
@@ -1662,13 +1663,11 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         zoneSelection.add(zoneSelectionFill, zoneSelectionOutline);
         campusMapProps.add(zoneSelection);
         mapZoneSelectionHighlights.set(zone.id, zoneSelection);
-        // Every zone border joins one line batch (drawn once, below).
-        zoneBorderOutlines.push({ x: zone.x + mapWorld.width / 2, z: zone.z + mapWorld.depth / 2, width: zone.width, depth: zone.depth, color: zone.color });
         const zoneLabelText = zone.kind === "private"
           ? zone.ownerUsername ? `${zone.ownerUsername}'s desk` : "Available desk"
           : mapGround ? zone.name : abbreviateRoomName(zone.name);
         const zoneLabel = makeSign(zoneLabelText, ROOM_SIGN_HEIGHT_M, zone.color);
-        zoneLabel.position.set(zone.x + mapWorld.width / 2, 0.8, zone.z + mapWorld.depth / 2);
+        zoneLabel.position.set(zone.x + mapWorld.width / 2, zoneGroundM + 0.8, zone.z + mapWorld.depth / 2);
         zoneNameLabels.set(zone.id, {
           label: zoneLabel,
           owned: zone.kind === "private" && Boolean(zone.ownerUsername?.trim()),
@@ -1698,7 +1697,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           deskClaimButtons.push({ zoneId: zone.id, zoneName: zoneLabelText, zoneWidth: zone.width, zoneDepth: zone.depth, zoneLabel, anchor: zoneLabel.position, button });
         }
       }
-      if (zoneBorderOutlines.length) campusMapProps.add(createZoneOutlineBatch(zoneBorderOutlines, 0.03));
+      if (roomLayout.zones.length) campusMapProps.add(createZoneOutlineBatch(roomLayout.zones, groundUnder).translateX(mapOffset.x).translateZ(mapOffset.z));
       // Walls, door leaves and their frames are one batch of painted boxes, the same pictures as in 2D (surfaces/).
       mapWalls = new MapWalls3d(roomLayout, mapOffset);
       campusMapProps.add(mapWalls.root);
@@ -2266,7 +2265,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       const y = bounds.top + (1 - anchor.y) * bounds.height / 2;
       return { x: Math.min(Math.max(8, x + 12), window.innerWidth - 174), y: Math.min(Math.max(8, y), window.innerHeight - 142) };
     };
-    const beginMapPropDrag = (id: string, pointerId: number, point: { x: number; z: number }, prop: RoomLayoutProp, pointerPlaneY: number) => {
+    const beginMapPropDrag = (id: string, pointerId: number, point: { x: number; z: number }, prop: RoomLayoutProp, grabbedAtM: number) => {
       const center = { x: prop.x + mapWorld.width / 2, z: prop.z + mapWorld.depth / 2 };
       const preview = new THREE.Group();
       preview.name = `Drag preview ${id}`;
@@ -2302,7 +2301,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         center,
         moved: false,
         elevation: prop.elevation ?? 0,
-        pointerPlaneY,
+        grabbedAtM,
         preview,
         hiddenVisuals,
       };
@@ -2372,7 +2371,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const start = { x: Math.round(point.x), z: Math.round(point.z) };
         zoneAreaDrag = { pointerId: event.pointerId, start };
         zoneDraftPreview.visible = true;
-        zoneDraftPreview.position.set(start.x, 0.045, start.z);
+        zoneDraftPreview.position.set(start.x, groundY(start.x, start.z) + 0.045, start.z);
         zoneDraftPreview.scale.set(0.01, 0.01, 1);
         renderer.domElement.setPointerCapture(event.pointerId);
         renderer.domElement.style.cursor = "crosshair";
@@ -2387,13 +2386,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const clickedPropId = getOfficePropIdAt(event.clientX, event.clientY);
           if (selectedProp && clickedPropId === armedMoveId) {
             const hit = getOfficePropHitAt(armedMoveId, event.clientX, event.clientY);
-            const pointerPlaneY = hit?.y ?? standsAt(selectedProp);
-            const point = mapPositionFromPointer(event, pointerPlaneY);
+            const grabbedAtM = (hit?.y ?? standsAt(selectedProp)) - layoutHeightAt(selectedProp.x, selectedProp.z);
+            const point = mapPositionFromPointer(event, grabbedAtM);
             if (!point) return;
             // Hide the placed model and show a dedicated preview attached to
             // the pointer. This keeps the held prop from appearing frozen at
             // its saved position while it is being moved.
-            beginMapPropDrag(armedMoveId, event.pointerId, point, selectedProp, pointerPlaneY);
+            beginMapPropDrag(armedMoveId, event.pointerId, point, selectedProp, grabbedAtM);
             movePropArmedIdRef.current = null;
             setMovePropArmedId(null);
             renderer.domElement.setPointerCapture(event.pointerId);
@@ -2433,9 +2432,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const selectedProp = fullLayoutRef.current?.props.find((item) => item.id === propId);
           if (selectedProp) {
             const hit = getOfficePropHitAt(propId, event.clientX, event.clientY);
-            const pointerPlaneY = hit?.y ?? standsAt(selectedProp);
-            const dragPoint = mapPositionFromPointer(event, pointerPlaneY);
-            if (dragPoint) beginMapPropDrag(propId, event.pointerId, dragPoint, selectedProp, pointerPlaneY);
+            const grabbedAtM = (hit?.y ?? standsAt(selectedProp)) - layoutHeightAt(selectedProp.x, selectedProp.z);
+            const dragPoint = mapPositionFromPointer(event, grabbedAtM);
+            if (dragPoint) beginMapPropDrag(propId, event.pointerId, dragPoint, selectedProp, grabbedAtM);
           }
           movePropArmedIdRef.current = null;
           setMovePropArmedId(null);
@@ -2530,14 +2529,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const point = zonePositionFromPointer(event);
         if (!point) return;
         const end = { x: Math.round(point.x), z: Math.round(point.z) };
-        const left = Math.min(zoneAreaDrag.start.x, end.x);
-        const top = Math.min(zoneAreaDrag.start.z, end.z);
-        zoneDraftPreview.position.set(left + Math.abs(end.x - zoneAreaDrag.start.x) / 2, 0.045, top + Math.abs(end.z - zoneAreaDrag.start.z) / 2);
-        zoneDraftPreview.scale.set(Math.max(1, Math.abs(end.x - zoneAreaDrag.start.x)), Math.max(1, Math.abs(end.z - zoneAreaDrag.start.z)), 1);
+        const { start } = zoneAreaDrag, width = Math.max(1, Math.abs(end.x - start.x)), depth = Math.max(1, Math.abs(end.z - start.z)), x = (start.x + end.x) / 2, z = (start.z + end.z) / 2;
+        zoneDraftPreview.position.set(x, groundUnder({ x: x - mapOffset.x, z: z - mapOffset.z, width, depth }) + 0.045, z);
+        zoneDraftPreview.scale.set(width, depth, 1);
         return;
       }
       if (draggingMapProp?.pointerId === event.pointerId && buildModeRef.current) {
-        const rawPoint = mapPositionFromPointer(event, draggingMapProp.pointerPlaneY);
+        const rawPoint = mapPositionFromPointer(event, draggingMapProp.grabbedAtM);
         if (!rawPoint) return;
         const prop = fullLayoutRef.current?.props.find((item) => item.id === draggingMapProp!.id);
         const definition = prop && ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
@@ -2545,27 +2543,15 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const point = !prop ? draggingMapProp.center
           : definition?.placementClass === "small" ? unsnapped
           : snapCampusPropPoint(unsnapped, prop.width, prop.depth, prop.rotation, mapWorld);
-        if (prop) {
-          const support = roomPropPlacementSupport(fullLayoutRef.current?.props.filter((item) => item.id !== prop.id) ?? [], prop.asset, point.x - mapWorld.width / 2, point.z - mapWorld.depth / 2, prop.rotation);
-          if (definition?.placementClass === "small" && !definition.allowFloorPlacement && !support) return;
-        }
-        const dx = point.x - draggingMapProp.center.x;
-        const dz = point.z - draggingMapProp.center.z;
+        const support = prop && roomPropPlacementSupport(fullLayoutRef.current?.props.filter((item) => item.id !== prop.id) ?? [], prop.asset, point.x - mapWorld.width / 2, point.z - mapWorld.depth / 2, prop.rotation);
+        if (definition?.placementClass === "small" && !definition.allowFloorPlacement && !support) return;
+        const elevation = prop ? support?.elevation ?? 0 : draggingMapProp.elevation;
+        const step = dragStep({ ...draggingMapProp.center, elevation: draggingMapProp.elevation }, { ...point, elevation }, groundY);
         if (Math.hypot(rawPoint.x - draggingMapProp.startPointer.x, rawPoint.z - draggingMapProp.startPointer.z) > 0.08) draggingMapProp.moved = true;
-        draggingMapProp.preview.position.x += dx;
-        draggingMapProp.preview.position.z += dz;
-        mapSceneLayers.moveProp(campusMapProps, draggingMapProp.id, { x: dx, y: 0, z: dz });
-        const draggedVehicle = parkedVehicleGroups.get(draggingMapProp.id);
-        if (draggedVehicle) {
-          draggedVehicle.position.x = point.x;
-          draggedVehicle.position.z = point.z;
-        }
-        if (prop) {
-          const elevation = roomPropPlacementSupport(fullLayoutRef.current?.props.filter((item) => item.id !== prop.id) ?? [], prop.asset, point.x - mapWorld.width / 2, point.z - mapWorld.depth / 2, prop.rotation)?.elevation ?? 0;
-          const elevationDelta = elevation - draggingMapProp!.elevation;
-          if (elevationDelta) mapSceneLayers.moveProp(campusMapProps, draggingMapProp.id, { x: 0, y: elevationDelta, z: 0 });
-          draggingMapProp!.elevation = elevation;
-        }
+        draggingMapProp.preview.position.add(step);
+        mapSceneLayers.moveProp(campusMapProps, draggingMapProp.id, step);
+        parkedVehicleGroups.get(draggingMapProp.id)?.position.set(point.x, groundY(point.x, point.z), point.z);
+        draggingMapProp.elevation = elevation;
         draggingMapProp.center = point;
         draggingMapProp.last = rawPoint;
         return;
@@ -2964,7 +2950,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         entry.label.visible = campusOverviewRef.current && cameraRoomKeyRef.current === "lobby" && !firstPersonViewRef.current;
         entry.root.position.set(
           portal.x + (campusOverviewRef.current ? mapWorld.width / 2 : 0),
-          0,
+          campusOverviewRef.current ? layoutHeightAt(portal.x, portal.z) : 0,
           portal.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0),
         );
       }
@@ -3029,10 +3015,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (handles?.length && draggingMapProp?.id !== prop.id) {
           const rotation = vehicleState?.vehiclePropRotation ?? prop.rotation;
           const footprint = rotation === prop.rotation ? prop.initialFootprint : roomPropCollisionFootprint({ ...prop, rotation });
-          mapSceneLayers.syncVehicleHandles(handles, {
-            x: (vehicleState?.vehiclePropX ?? prop.x) + mapWorld.width / 2,
-            z: (vehicleState?.vehiclePropZ ?? prop.z) + mapWorld.depth / 2,
-          }, { x: footprint.width / prop.initialFootprint.width, z: footprint.depth / prop.initialFootprint.depth });
+          const x = vehicleState?.vehiclePropX ?? prop.x, z = vehicleState?.vehiclePropZ ?? prop.z;
+          mapSceneLayers.syncVehicleHandles(handles, { x: x + mapOffset.x, z: z + mapOffset.z, riseM: layoutHeightAt(x, z) - layoutHeightAt(prop.x, prop.z) }, { x: footprint.width / prop.initialFootprint.width, z: footprint.depth / prop.initialFootprint.depth });
         }
         let parked = parkedVehicleGroups.get(prop.id);
         if (occupant || (occupiedVehiclePropIds.has(prop.id) && !parkedAt)) {
@@ -3759,7 +3743,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         visible: showMap2d, following: cameraStateRef.current.following, view: cameraStateRef.current.view, layout: fullLayoutRef.current, widthM: mapWorld.width, depthM: mapWorld.depth, configVersion: propsConfigVersion,
         projection: { center: map2dCenterRef.current, pxPerM: cameraStateRef.current.map2dScalePxPerM, widthPx: host.clientWidth, heightPx: host.clientHeight, dpr: window.devicePixelRatio || 1 },
         players: playersRef.current, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelFeedbackRef.current?.destination ?? null, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
-      socialOverlay.frame({ camera, players: playersRef.current, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
+      socialOverlay.frame({ camera, players: playersRef.current, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, heightAt: groundY, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
       if (framePolicy.renderThreeScene) {
         // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their
         // shadows) instead of re-rendering every caster into it every frame.

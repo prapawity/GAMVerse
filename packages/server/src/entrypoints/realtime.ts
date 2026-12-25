@@ -48,12 +48,6 @@ const server = defineServer({
       logServerEvent("realtime", "office.close.requested", { officeId });
       closeOfficeRooms(officeId); response.sendStatus(204);
     });
-    app.post("/internal/offices/people", (request: AuthRequest, response: AuthResponse) => {
-      if (!authorizedServiceCall(request)) { response.sendStatus(401); return; }
-      const officeId = request.body?.officeId;
-      if (!isOfficeId(officeId)) { response.status(400).json({ error: "Office id is required." }); return; }
-      response.json({ names: OfficeRoom.peopleInside(officeId) });
-    });
     app.post("/internal/members/kick-account", (request: AuthRequest, response: AuthResponse) => {
       if (!authorizedServiceCall(request)) { response.sendStatus(401); return; }
       const username = request.body?.username;
@@ -80,7 +74,7 @@ const server = defineServer({
         response.status(503).json({ error: "Could not refresh office map." });
       }
     });
-    app.post("/internal/offices/people", officePeopleEndpoint(serviceToken, officeId => OfficeRoom.standingPeople(officeId)));
+    app.post("/internal/offices/people", officePeopleEndpoint(serviceToken, officeId => ({ names: OfficeRoom.peopleInside(officeId), people: OfficeRoom.standingPeople(officeId) })));
     app.post("/internal/platform/features", (request: AuthRequest, response: AuthResponse) => {
       if (!authorizedServiceCall(request)) { response.sendStatus(401); return; }
       const { mapEditing, propEditing } = request.body ?? {};

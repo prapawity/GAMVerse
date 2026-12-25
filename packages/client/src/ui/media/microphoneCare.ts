@@ -138,6 +138,8 @@ export class MicrophoneCare {
     if (this.elsewhere && this.wanted && this.muted && !this.state.stopped) this.publish({ offInNewGroup: true });
     this.elsewhere = false;
   }
+  /** After a loss the same people are together again: this is no new group, whatever it looked like on the way. */
+  sameAgain(): void { this.elsewhere = false; this.publish({ offInNewGroup: false }); }
 
   // What the person does.
   pressedOff(): void { this.wanted = false; this.publish({ offInNewGroup: false, stopped: null }); }

@@ -57,6 +57,8 @@ test("the running office keeps a line that speaks but answers no ping, and ends 
   const word = getMessageBytes.raw(Protocol.ROOM_DATA, "input", { x: 0, z: 0, sprint: false });
   for (let spokenMs = 0; spokenMs < PINGS_UNANSWERED_MS && !closed; spokenMs += WORD_EVERY_MS) { line.say(word); await sleep(WORD_EVERY_MS); }
   assert.equal(closed, false, "a line that brings something is alive");
+  const inside = await fetch(`${url}/internal/offices/people`, { method: "POST", headers: { "x-internal-service-token": "t".repeat(40), "content-type": "application/json" }, body: JSON.stringify({ officeId: id }) }).then(reply => reply.json()) as { names: string[]; people: { username: string }[] };
+  assert.deepEqual([inside.names.length, inside.people.map(({ username }) => username)], [1, ["manee"]], "one answer serves both who asks for names and who asks where people stand");
 
   await seatOf(cookies[1]!); // Colyseus waits a minute for this person to open their line.
   const ended = once(office, "exit"), signalledAtMs = Date.now();

@@ -17,7 +17,8 @@ export function microphoneActs(care: Pick<MicrophoneCare, "facts" | "pressedOff"
     catch (cause) { console.warn("Could not use the new microphone.", cause); openSettings(); return false; }
     finally { care.endOffer(); }
   };
-  const stayOff = () => { care.pressedOff(); if (care.facts().on) turn(false); };
+  // Also when it does not look on: it may be opening at this moment, and the press on off has to win.
+  const stayOff = () => { care.pressedOff(); turn(false); };
   const acts: Record<MicrophoneAct, () => void> = {
     turnOn: () => void turn(true),
     turnOnWith: () => void useFound().then(used => { if (used) turn(true); }),

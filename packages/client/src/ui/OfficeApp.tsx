@@ -1090,7 +1090,7 @@ export function OfficeApp() {
   }, [userStatus, statusVoice]);
   const officeVoice = useOfficeVoiceIntent(voiceSessionRef, voiceHold, voiceAudience, { snapshot: conversation, target: conversationTarget, mode: listening.effectiveMode,
     sessionKey: voiceRealtimeSessionKey, voiceOff: voiceOffByStatus, me: authUser?.username ?? null, muted: voiceMuted }, () => onlineUsernames(playersRef.current.values()));
-  officeVoice.intent.onArrived = (admission, maySpeak) => microphoneCare.arrived(admission, maySpeak);
+  officeVoice.intent.onArrived = (admission, maySpeak) => microphoneCare.arrived(admission, maySpeak); officeVoice.intent.onSameAgain = () => microphoneCare.sameAgain();
 
   const officeShare = useOfficeShareLinks(endpoint, window.location.origin, authUser?.username ?? null);
   const signOut = useSignOutConfirmation(endpoint, authUser?.username ?? null, () => returnToSignIn());

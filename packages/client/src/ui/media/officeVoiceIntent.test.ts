@@ -63,6 +63,18 @@ test("when the time to talk on is over, the microphone is off and comes back onl
   late.facts.here = ["me", "ann"]; late.says(talk(["me", "ann"], { id: "talk-2", incarnation: "run-2" })); assert.equal(late.mic(), false);
 });
 
+test("leaving it off wins over a microphone that is opening after the person's press", () => {
+  const f = office(); f.says(talk(["me", "ann"])); f.lose(); f.facts.here = ["me"]; f.says(alone("run-2")); f.holdOver(); assert.equal(f.shown.at(-1), "waiting");
+  const asked: boolean[] = []; f.session.setMuted = async muted => { asked.push(muted); }; // Turned on, and the device has not opened yet.
+  void f.session.setMuted(false); f.intent.dismiss(); assert.deepEqual(asked, [false, true]);
+});
+
+test("before the microphone comes back the page is told that these are the same people", () => {
+  const f = office(); f.intent.onSameAgain = () => { f.did.push("same people"); };
+  f.says(talk(["me", "ann"])); f.lose(); f.facts.here = ["me"]; f.says(alone("run-2")); f.holdOver(); f.did.length = 0;
+  f.facts.here = ["me", "ann"]; f.says(talk(["me", "ann"], { id: "talk-2", incarnation: "run-2" })); assert.deepEqual(f.did.slice(-2), ["same people", "on again"]);
+});
+
 test("a microphone that was off stays off, and nothing is said about it", () => {
   const f = office(false); f.says(talk(["me", "ann"])); f.lose(); f.facts.here = ["me"]; f.says(alone("run-2")); f.holdOver(); f.pass(5_000); f.facts.here = ["me", "ann"]; f.says(talk(["me", "ann"], { id: "talk-2", incarnation: "run-2" }));
   assert.equal(f.mic(), false); assert.deepEqual(f.shown, []);

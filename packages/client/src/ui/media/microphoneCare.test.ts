@@ -149,6 +149,11 @@ test("another group while the microphone was on gives exactly one notice, at eve
   c.care.arrived(LEASE, true); assert.equal(c.says(), null, "the person wants it off");
 });
 
+test("the same people after a loss are no new group, also while the microphone is still opening", async () => {
+  const c = computer(); await flush(); c.on(); c.care.arrived(SAME, true); c.off(); c.care.arrived(ALONE, false); c.care.arrived(SAME, true); assert.equal(c.says(), "sound.offInNewGroup");
+  c.care.sameAgain(); assert.equal(c.says(), null); c.care.arrived(SAME, true); assert.equal(c.says(), null);
+});
+
 test("walking on to the next group, without any admission lease, says that the microphone is off", async () => {
   const c = computer(); await flush(); c.on(); c.care.arrived(SAME, true); assert.equal(c.says(), null);
   for (let group = 0; group < 3; group++) {

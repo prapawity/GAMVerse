@@ -18,7 +18,7 @@ test("only the two presses that say so switch the microphone on", async () => {
   assert.deepEqual(await press("use", { found }), ["use usb", "offer ends"]);
   assert.deepEqual(await press("choose"), ["settings"]);
   assert.deepEqual(await press("keepOther", { found }), ["offer ends"]);
-  assert.deepEqual(await press("keepOther", { found, stopped: "gone" }), ["offer ends", "stays off"]);
+  assert.deepEqual(await press("keepOther", { found, stopped: "gone" }), ["offer ends", "stays off", "off"]);
 });
 
 test("a microphone that cannot be used is not switched on; the settings open", async () => {
@@ -26,7 +26,7 @@ test("a microphone that cannot be used is not switched on; the settings open", a
   assert.deepEqual(await press("turnOnWith"), []);
 });
 
-test("leaving it off also switches off a microphone that the computer would give back", async () => {
+test("leaving it off also switches off a microphone that the computer would give back, or that is still opening", async () => {
   assert.deepEqual(await press("leaveOff", { on: true, interrupted: true }), ["stays off", "off"]);
-  assert.deepEqual(await press("leaveOff", { offInNewGroup: true }), ["stays off"]);
+  assert.deepEqual(await press("leaveOff", { offInNewGroup: true }), ["stays off", "off"]);
 });

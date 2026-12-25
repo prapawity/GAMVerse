@@ -46,6 +46,8 @@ export class OfficeVoiceIntent {
   private cancelAgain: (() => void) | null = null;
   /** The person belongs to a conversation or to none, as the office says it now. The same people after a loss are nothing new. */
   onArrived: (admission: ReturnType<ConversationAdmissionIntent["receive"]>, maySpeak: boolean) => void = () => {};
+  /** The people of the lost conversation are together again, and the microphone is coming back. */
+  onSameAgain: () => void = () => {};
 
   constructor(private readonly session: () => VoiceIntentSession | null, private readonly hold: Hold, private readonly audience: { release(): void }, private readonly facts: () => VoiceFacts,
     private readonly show: (state: MicrophoneAfterLoss | null) => void, private readonly schedule: Schedule = browserTimer, private readonly nowMs: () => number = Date.now) {}
@@ -58,7 +60,11 @@ export class OfficeVoiceIntent {
     this.forget();
   }
   /** The person has read it, or wants the microphone to stay off. */
-  dismiss(): void { if (this.shown) this.forget(); }
+  dismiss(): void {
+    if (!this.shown) return;
+    this.forget();
+    void this.session()?.setMuted(true); // It may be opening at this moment.
+  }
 
   update(): void {
     this.stopLooking();
@@ -81,7 +87,7 @@ export class OfficeVoiceIntent {
     this.apply(session, facts, verdict === "same");
     this.movedOn = this.lost !== null && snapshot.conversation !== null;
     if (verdict === "same") {
-      if (restore) session.restoreMicrophone();
+      if (restore) { this.onSameAgain(); session.restoreMicrophone(); }
       this.forget();
     }
     if (held) session.recover();

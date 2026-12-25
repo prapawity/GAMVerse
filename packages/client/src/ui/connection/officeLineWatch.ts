@@ -1,7 +1,5 @@
-/** The page asks the office this often whether it is still there. */
-export const LINE_ASK_INTERVAL_MS = 2_000;
-/** No sign of life for this long after a question: the line is dead. Bad Wi-Fi often pauses for up to 6 s and goes on. */
-export const LINE_ANSWER_LIMIT_MS = 7_500;
+import { LINE_ANSWER_LIMIT_MS, LINE_ASK_INTERVAL_MS } from "@gammyverse/shared";
+
 /** After sleep or a change of network the old line is probably dead, so the first question waits less. */
 export const LINE_WAKE_ANSWER_LIMIT_MS = 4_500;
 /** One try to come back. It is longer than the 3 s the server waits for its database. */

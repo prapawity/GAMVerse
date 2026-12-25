@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { LINE_ANSWER_LIMIT_MS, LINE_WAKE_ANSWER_LIMIT_MS, OfficeLineWatch, askWhenPageWakes } from "./officeLineWatch.ts";
+import { LINE_WAKE_ANSWER_LIMIT_MS, OfficeLineWatch, askWhenPageWakes } from "./officeLineWatch.ts";
 
 const STEP_MS = 500;
 function harness(context: TestContext) {

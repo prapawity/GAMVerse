@@ -103,3 +103,56 @@ test("one query for all every 15 s, every 3 s after a failure, and a single chec
   await f.check.step();
   assert.equal(f.reads, 4, "after a failure it does not wait 15 s");
 });
+
+/** An answer of the database that comes when the test says so. */
+function later<Value>() { let answer!: (value: Value) => void; const reply = new Promise<Value>(resolve => { answer = resolve; }); return { reply, answer }; }
+const settled = () => new Promise<void>(resolve => setImmediate(resolve));
+
+test("the 60 s begin with the question, not with a late answer", async context => {
+  for (const ask of ["all", "back"] as const) {
+    const f = fixture(context), slow = later<Map<string, string>>(), slowRole = later<string>();
+    f.people = [ANN];
+    const check = new AccessCheck({ officeId: () => "office", people: () => f.people, now: () => f.nowMs, readRoles: () => slow.reply, recheck: async () => {}, end: sessionId => { f.ended.push(sessionId); } });
+    const asked = ask === "all" ? check.step() : check.reconnect(ANN.sessionId, ANN.username, ANN.token, { account: async () => ({ username: "ann", role: "user" }), officeRole: () => slowRole.reply } as never);
+    f.nowMs += 2_900;
+    slow.answer(f.roles); slowRole.answer("admin");
+    await asked;
+    f.nowMs += UNCHECKED_RIGHTS_LIMIT_MS - 2_900;
+    const refused = { account: async () => { throw new Error("connection refused"); }, officeRole: async () => null };
+    assert.equal((await check.reconnect(ANN.sessionId, ANN.username, ANN.token, refused as never)).officeMember, false, ask);
+  }
+});
+
+test("somebody who leaves while the question is on its way is not remembered as checked", async context => {
+  for (const ask of ["all", "back"] as const) {
+    const f = fixture(context), slow = later<Map<string, string>>(), slowRole = later<string>();
+    const check = new AccessCheck({ officeId: () => "office", people: () => f.people, now: () => f.nowMs, readRoles: () => slow.reply, recheck: async username => { f.rechecked.push(username); }, end: () => {} });
+    const asked = ask === "all" ? check.step() : check.reconnect(ANN.sessionId, ANN.username, ANN.token, { account: async () => ({ username: "ann", role: "user" }), officeRole: () => slowRole.reply } as never);
+    f.people = [];
+    check.forget(ANN.sessionId); check.forget(BOB.sessionId);
+    slow.answer(new Map([["s-ann", "admin"]])); slowRole.answer("admin");
+    await asked;
+    assert.equal(check.rememberedCount, 0, ask);
+    assert.deepEqual(f.rechecked, [], "nobody is left to ask about");
+  }
+});
+
+test("a no that comes after the 3 s still counts as soon as it arrives, and a late yes is a good check", async context => {
+  for (const [role, rechecked] of [[null, ["ann"]], ["user", ["ann"]], ["admin", []]] as const) {
+    const f = fixture(context), slowRole = later<string | null>();
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    f.check.good(ANN.sessionId, f.nowMs);
+    f.nowMs += 30_000;
+    const back = f.check.reconnect(ANN.sessionId, ANN.username, ANN.token, { account: async () => ({ username: "ann", role: "user" }), officeRole: () => slowRole.reply } as never);
+    context.mock.timers.tick(RECONNECT_CHECK_LIMIT_MS);
+    assert.equal((await back).unchecked, true);
+    assert.deepEqual(f.rechecked, []);
+    slowRole.answer(role);
+    await settled();
+    assert.deepEqual(f.rechecked, rechecked);
+    context.mock.timers.reset();
+    f.nowMs += 45_000;
+    f.answer = "error";
+    assert.equal((await f.back()).officeMember, role === "admin", "75 s after the first check, 45 s after the late answer");
+  }
+});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
-import { LINE_ANSWER_LIMIT_MS, LINE_ASK_INTERVAL_MS, LINE_TRY_LIMIT_MS } from "./officeLineWatch.ts";
+import { ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, LINE_ANSWER_LIMIT_MS, LINE_ASK_INTERVAL_MS } from "@gammyverse/shared";
+import { LINE_TRY_LIMIT_MS } from "./officeLineWatch.ts";
 import { ABNORMAL_CLOSE_CODE, CONSENTED_CLOSE_CODE, LINE_DEAD_CLOSE_CODE, WITH_ERROR_CLOSE_CODE, installOfficeReconnection, reconnectCloseCode, type ReconnectableOfficeRoom } from "./officeReconnection.ts";
 
 // Independent expectations from the supplied SDK Room.ts close-code contract.

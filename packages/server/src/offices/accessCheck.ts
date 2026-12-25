@@ -36,7 +36,7 @@ export interface ReconnectAnswer {
 
 class NoAnswerInTime extends Error { constructor() { super("The database did not answer in time."); } }
 
-/** Fails after `limitMs`. The work itself goes on; its late answer is not used. */
+/** Fails after `limitMs`. The work itself goes on. */
 export function withinLimit<Answer>(work: Promise<Answer>, limitMs: number): Promise<Answer> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new NoAnswerInTime()), limitMs); });
@@ -70,19 +70,23 @@ export class AccessCheck {
     this.goodAtMs.set(sessionId, Math.max(askedAtMs, this.goodAtMs.get(sessionId) ?? askedAtMs));
     this.unchecked.delete(sessionId);
   }
+  /** How many people have a good check on record. */
+  get rememberedCount() { return this.goodAtMs.size; }
   forget(sessionId: string) { this.goodAtMs.delete(sessionId); this.unchecked.delete(sessionId); }
 
   async reconnect(sessionId: string, username: string | undefined, token: string | undefined, queries: ReconnectAccessQueries): Promise<ReconnectAnswer> {
     const askedAtMs = this.now();
-    const access: ReconnectAnswer = await withinLimit(readReconnectAccess(username, token, this.dependencies.officeId(), queries), RECONNECT_CHECK_LIMIT_MS)
-      .catch((error: unknown) => ({ accountActive: false, officeMember: false, error }));
+    const reading: Promise<ReconnectAnswer> = readReconnectAccess(username, token, this.dependencies.officeId(), queries);
+    const access = await withinLimit(reading, RECONNECT_CHECK_LIMIT_MS)
+      .catch((error: unknown): ReconnectAnswer => ({ accountActive: false, officeMember: false, error }));
     if (!access.error) {
-      if (access.officeMember) this.good(sessionId, askedAtMs);
+      if (access.officeMember && this.isInside(sessionId)) this.good(sessionId, askedAtMs);
       return access;
     }
     const known = this.dependencies.people().find(person => person.sessionId === sessionId && person.username === username && person.token === token);
     if (!known?.role || !this.withinTime(sessionId)) return access;
     this.unchecked.add(sessionId);
+    void reading.then(late => this.lateAnswer(late, known, askedAtMs)).catch((error: unknown) => this.logFailure(error));
     return { accountActive: true, officeMember: true, officeRole: known.role, unchecked: true, error: access.error };
   }
 
@@ -100,17 +104,30 @@ export class AccessCheck {
       const roles = await this.dependencies.readRoles(this.dependencies.officeId(), people);
       this.readAtMs = askedAtMs;
       const changed = new Set<string>();
+      const stillInside = new Set(this.dependencies.people().map(person => person.sessionId));
       for (const { sessionId, username, role } of people) {
+        if (!stillInside.has(sessionId)) continue;
         if (roles.get(sessionId) === role) this.good(sessionId, askedAtMs); else changed.add(username);
       }
       // The single check decides about them: it is the one that also tells the person.
       for (const username of changed) await this.dependencies.recheck(username);
       this.failing = false;
     } catch (error) {
-      if (!this.failing) logServerError("realtime", "office.access.check.failed", error, { officeId: this.dependencies.officeId() });
+      if (!this.failing) this.logFailure(error);
       this.failing = true;
     } finally { this.running = false; }
   }
+
+  /** The person is inside again with the known rights when a slow database answers. A "no" or another role counts now. */
+  private async lateAnswer(late: ReconnectAnswer, { sessionId, username, role }: PersonInside, askedAtMs: number) {
+    if (late.error || !this.isInside(sessionId)) return;
+    if (late.officeMember && late.officeRole === role) this.good(sessionId, askedAtMs);
+    else await this.dependencies.recheck(username);
+  }
+
+  /** Somebody can leave while a question is on its way. */
+  private isInside(sessionId: string) { return this.dependencies.people().some(person => person.sessionId === sessionId); }
+  private logFailure(error: unknown) { logServerError("realtime", "office.access.check.failed", error, { officeId: this.dependencies.officeId() }); }
 
   private withinTime(sessionId: string) {
     const goodAtMs = this.goodAtMs.get(sessionId);

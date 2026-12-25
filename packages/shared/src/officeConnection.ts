@@ -92,3 +92,8 @@ const OFFICE_ROLES = ["owner", "admin", "user", "maintainer"] as const;
 export function isOfficeRoleChange(value: unknown): value is { role: (typeof OFFICE_ROLES)[number] } {
   return (OFFICE_ROLES as readonly unknown[]).includes(readRecord(value)?.role);
 }
+
+/** The page asks the office this often whether it is still there. */
+export const LINE_ASK_INTERVAL_MS = 2_000;
+/** No sign of life for this long after a question: the line is dead. Bad Wi-Fi often pauses for up to 6 s and goes on; the room takes everything that was held up meanwhile. */
+export const LINE_ANSWER_LIMIT_MS = 7_500;

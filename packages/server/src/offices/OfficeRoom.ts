@@ -10,6 +10,7 @@ import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtime
 import { ProximityGroups } from "./proximityGroups.js";
 import { arrivingPlayer, type ArrivingPerson } from "./arrivingPlayer.js";
 import { ConnectionGrace } from "./connectionGrace.js";
+import { OFFICE_MAX_MESSAGES_PER_SECOND_COUNT } from "./messageLimit.js";
 import { AccessCheck, RECONNECT_STATUS_LIMIT_MS, withinLimit, type PersonInside } from "./accessCheck.js";
 import { readRolesInside } from "./accessQueries.js";
 import { OfficeMapDelivery } from "./officeMapDelivery.js";
@@ -66,9 +67,6 @@ import { PlayerSpatialInterest } from "./playerSpatialInterest.js";
 import { MeetingRecordingConsent } from "./meetingRecording.js";
 import { namesInside } from "./peopleInside.js";
 
-// At most ceil(1000 / 30) = 34 input messages/s. Allow a three-second
-// buffered movement burst (102) plus 26 control/handshake messages.
-const OFFICE_MAX_MESSAGES_PER_SECOND_COUNT = 128;
 // Large offices can keep the browser busy building the world for longer than Colyseus's 15 s default.
 const SEAT_RESERVATION_TIMEOUT_S = 60;
 const DESK_MAP_CHANGED_LABEL = "The office desk map changed. Choose your desk again.";

@@ -203,7 +203,7 @@ button:focus-visible { outline: 3px solid var(--color-focus, #5b52d6); outline-o
 .world-canvas { position: absolute; inset: 0; }
 .world-webgl-error { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--color-surface-soft); color: var(--color-ink); text-align: center; z-index: 1; }
 .world-webgl-error button { flex: none; border: 1px solid currentColor; border-radius: 6px; padding: 4px 8px; background: transparent; color: inherit; cursor: pointer; }
-.world-idle-paused { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--color-surface) 45%, transparent); backdrop-filter: blur(6px); color: #fff; font: 700 15px/1.4 "DM Sans", sans-serif; text-align: center; pointer-events: none; }
+.world-idle-paused { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 16px; background: rgb(18 22 34 / 64%); backdrop-filter: blur(6px); color: #fff; font: 700 15px/1.4 "DM Sans", sans-serif; text-align: center; pointer-events: none; }
 .world-canvas canvas { display: block; width: 100%; height: 100%; outline: none; cursor: grab; }
 .person-tags { position: absolute; z-index: 3; inset: 0; overflow: hidden; pointer-events: none; }
 .person-tag { position: absolute; top: 0; left: 0; display: flex; max-width: 260px; overflow: hidden; border: 2px solid var(--tag-frame); border-radius: 6px; background: var(--tag-paper); color: var(--tag-ink); font: 600 var(--tag-font)/1.5 "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif; white-space: nowrap; will-change: transform; }

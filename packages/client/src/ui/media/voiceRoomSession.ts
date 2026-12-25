@@ -1,9 +1,10 @@
 import { enableDevice } from "./deviceFallback";
 import { mediaControlError, voiceConnectionError, type MediaControlSource } from "./mediaControlError";
-import type { RoomEvent, LocalTrack, LocalTrackPublication, RoomEventCallbacks, TrackEvent, TrackPublishOptions } from "livekit-client";
+import type { RoomEvent, LocalTrack, LocalTrackPublication, RoomEventCallbacks, TrackEvent } from "livekit-client";
 import { isVoiceAuthorizationDenied, isVoiceSignInEnded } from "./voiceToken";
 import { keepsAudience, voiceTargetKey, type VoiceTarget } from "./voiceTarget";
 import { VoicePathTrust } from "./voicePath";
+import { retainable, VOICE_CAMERA_SOURCE, VOICE_MICROPHONE_SOURCE, VOICE_SCREEN_SHARE_SOURCE, type RetainedTrack } from "./voiceMediaTracks";
 import { VoiceTries } from "./voiceProblem";
 import { browserTimer, leftInTime, VOICE_CONNECT_LIMITS, VOICE_FAILURE_REASON_LIMIT_MS, VOICE_MEDIA_RELEASE_ATTEMPTS, VOICE_REPAIR_SPREAD_MS, voiceRetryDelayMs, voiceTicketLimitMs, type Schedule } from "./voiceRetry";
 import { VoiceRoomLine } from "./voiceRoomLine";
@@ -12,15 +13,9 @@ import { DEVICE_STOPPED_LABELS, MUTED_BY_COLLEAGUE_LABELS, type VoiceMediaStopRe
 
 /** How long captured camera/screen waits for the same audience to return after the target goes null. */
 export const VOICE_MEDIA_HOLD_MS = 30_000;
-const VOICE_CAMERA_SOURCE = "camera";
-const VOICE_SCREEN_SHARE_SOURCE = "screen_share";
-const VOICE_SCREEN_SHARE_AUDIO_SOURCE = "screen_share_audio";
-const VOICE_MICROPHONE_SOURCE = "microphone";
-const RETAINABLE_TRACK_SOURCES = [VOICE_CAMERA_SOURCE, VOICE_SCREEN_SHARE_SOURCE, VOICE_SCREEN_SHARE_AUDIO_SOURCE, VOICE_MICROPHONE_SOURCE];
 export const VOICE_AUDIO_CAPTURE_OPTIONS = { autoGainControl: true, echoCancellation: true, noiseSuppression: true, voiceIsolation: true };
 
 type QueuedControl<R> = { generation: number; run: (room: R) => Promise<unknown>; finish: () => void; source?: MediaControlSource };
-type RetainedTrack = { track: LocalTrack; source: string; options?: TrackPublishOptions };
 
 export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   private target: VoiceTarget | null = null;
@@ -215,7 +210,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       const publications = [...room.localParticipant.audioTrackPublications.values(), ...room.localParticipant.videoTrackPublications.values()];
       const retained = new Map(this.retainedTracks.map(item => [item.track, item]));
       for (const publication of publications) {
-        const item = this.retainable(publication);
+        const item = retainable(publication, this.state.muted);
         if (item) retained.set(item.track, item);
         // Switched off while it was still being published.
         else if (this.state.muted && String(publication.source) === VOICE_MICROPHONE_SOURCE) publication.track?.stop();
@@ -240,13 +235,6 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
         this.stopRetainedTracks();
       }
     }
-  }
-  /** What may be published again in the next room. A microphone that was switched off never is. */
-  private retainable(publication: LocalTrackPublication): RetainedTrack | null {
-    const { track, options } = publication;
-    const source = String(publication.source);
-    if (!track || publication.isMuted || !RETAINABLE_TRACK_SOURCES.includes(source) || (source === VOICE_MICROPHONE_SOURCE && this.state.muted)) return null;
-    return { track, source, ...(options ? { options } : {}) };
   }
   private settleTeardown(disconnect: Promise<void>): void {
     const generation = this.generation;
@@ -474,7 +462,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     });
     bind(events.LocalTrackUnpublished, publication => {
       if (!this.current(generation, room)) return;
-      const item = this.retainable(publication);
+      const item = retainable(publication, this.state.muted);
       if (item?.track.mediaStreamTrack.readyState === "live") this.retainedTracks = [...this.retainedTracks.filter(({ track }) => track !== item.track), item];
       this.listener.localTracksChanged?.(room);
     });

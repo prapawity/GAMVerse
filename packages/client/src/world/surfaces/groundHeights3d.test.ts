@@ -7,6 +7,7 @@ import { createCameraState } from "../camera/cameraState";
 import { groundSideGeometry, groundTopGeometry } from "./groundGeometry";
 import { groundUnderRay } from "./groundPicking";
 import { MapWalls3d } from "./mapWalls3d";
+import { wallGeometry, wallMatrix } from "./wallGeometry";
 
 const garden = {
   version: 1, props: [], zones: [], doors: [], dimensions: { width: 40, depth: 40 }, ground: { look: "grass" },
@@ -53,6 +54,15 @@ test("walls stand on the ground they are built on", () => {
   assert.equal(bottoms.filter((y) => Math.abs(y) < 1e-6).length + high, pieces.length);
   assert.ok(high > 0);
   walls.dispose();
+});
+
+test("a wall that is cut at a hill shows one pattern without a jump", () => {
+  const texels = (axis: "horizontal" | "vertical") => wallPieces({ ...garden, floors: [{ id: "deck", x: 0, z: 0, width: 3, depth: 3, look: "deck" }], walls: [{ id: "fence", axis, x: 0, z: 0, length: 10, thickness: 0.2, height: 1 }], doors: [] }).flatMap((piece) => {
+    const geometry = wallGeometry(piece, { front: 0, back: 0 }), position = geometry.getAttribute("position"), texel = geometry.getAttribute("wallTexel"), place = wallMatrix(piece, 0, 0);
+    // The first four corners are the front, the next four the back.
+    return [0, 1, 4, 5].map((corner) => { const at = new THREE.Vector3().fromBufferAttribute(position, corner).applyMatrix4(place); return { front: corner < 4, along: axis === "horizontal" ? at.x : -at.z, u: texel.getX(corner) }; });
+  });
+  for (const axis of ["horizontal", "vertical"] as const) for (const { front, along, u } of texels(axis)) assert.ok(Math.abs(u - (front ? along + 5 : 5 - along) * 32) < 1e-3, `${axis} ${front} ${along} ${u}`);
 });
 
 test("the camera opens looking north, as the 2D map is drawn", () => {

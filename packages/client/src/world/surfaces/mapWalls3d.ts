@@ -48,7 +48,7 @@ export class MapWalls3d {
     if (!count) return null;
     const mesh = new THREE.BatchedMesh(count, count * VERTICES_PER_BOX, count * INDICES_PER_BOX, this.material);
     mesh.castShadow = mesh.receiveShadow = true;
-    for (const piece of pieces) this.place(mesh, wallGeometry(piece, { front: this.faceLayer(piece.front, piece.height), back: this.faceLayer(piece.back, piece.height) }), wallMatrix(piece, this.offset.x, this.offset.z, standingLevel(this.heightAt, piece, WALL_REACH_M)));
+    for (const piece of pieces) this.place(mesh, wallGeometry(piece, { front: this.faceLayer(piece.front, piece.height), back: this.faceLayer(piece.back, piece.height) }), wallMatrix(piece, this.offset.x, this.offset.z));
     for (const leaf of leaves) {
       const placed = this.place(mesh, leafGeometry(leaf, { front: this.doorLayer(leaf, false), back: this.doorLayer(leaf, true) }, DOOR_EDGE[leaf.style]), this.leafPlace(leaf, 0));
       const entry = { ...placed, leaf, mesh }, known = this.leaves.get(leaf.doorId);

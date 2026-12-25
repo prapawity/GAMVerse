@@ -14,15 +14,8 @@ type Send = (sessionId: string, event: string, payload: unknown) => void;
 const CONSENT_TIMEOUT_MS = 60_000;
 const REQUEST_COOLDOWN_MS = 3_000;
 
-export function isMeetingRecordingMessage(value: unknown): value is { action: "request" | "consent" | "started" | "stop"; zoneId: string; requestId: string; accepted?: boolean } {
-  if (!value || typeof value !== "object") return false;
-  const data = value as Record<string, unknown>;
-  if (typeof data.zoneId !== "string" || data.zoneId.length > 128 || /[\u0000-\u001f\u007f]/.test(data.zoneId)
-    || typeof data.requestId !== "string" || !/^[a-zA-Z0-9-]{16,64}$/.test(data.requestId)) return false;
-  if (!["request", "consent", "started", "stop"].includes(String(data.action))) return false;
-  if (data.action === "consent" && typeof data.accepted !== "boolean") return false;
-  return Object.keys(data).every(key => ["action", "zoneId", "requestId", ...(data.action === "consent" ? ["accepted"] : [])].includes(key));
-}
+const ARRIVAL_LABEL = "Somebody new entered, so the recording ended. Ask everyone again to continue.";
+const ARRIVAL_BEFORE_START_LABEL = "Somebody new entered. Ask everyone again to record.";
 
 /** Ephemeral, all-participant consent gate for local-only meeting captures. */
 export class MeetingRecordingConsent {
@@ -62,19 +55,25 @@ export class MeetingRecordingConsent {
       return true;
     }
     request.accepted.add(sessionId);
-    const remaining = [...request.participants.keys()].filter(id => !request.accepted.has(id));
-    if (remaining.length === 0) {
-      clearTimeout(request.timer);
-      this.broadcast(request, { status: "approved", requesterName: request.requesterName, participantCount: request.participants.size });
-    } else {
-      this.send(request.requesterSessionId, "meeting-recording-state", { zoneId, requestId, status: "consent-progress", acceptedCount: request.accepted.size, participantCount: request.participants.size });
-    }
+    this.reportConsent(request);
     return true;
+  }
+
+  /** Approves once everybody who is still in the room has agreed. */
+  private reportConsent(request: RecordingRequest) {
+    const participants = [...request.participants.keys()];
+    const acceptedCount = participants.filter(id => request.accepted.has(id)).length;
+    if (acceptedCount === participants.length) {
+      clearTimeout(request.timer);
+      this.broadcast(request, { status: "approved", requesterName: request.requesterName, participantCount: participants.length });
+    } else {
+      this.send(request.requesterSessionId, "meeting-recording-state", { zoneId: request.zoneId, requestId: request.requestId, status: "consent-progress", acceptedCount, participantCount: participants.length });
+    }
   }
 
   started(sessionId: string, zoneId: string, requestId: string) {
     const request = this.requests.get(zoneId);
-    if (!request || request.requestId !== requestId || request.requesterSessionId !== sessionId || request.started || request.accepted.size !== request.participants.size) return false;
+    if (!request || request.requestId !== requestId || request.requesterSessionId !== sessionId || request.started || [...request.participants.keys()].some(id => !request.accepted.has(id))) return false;
     request.started = true;
     clearTimeout(request.timer);
     this.broadcast(request, { status: "recording", requesterName: request.requesterName, participantCount: request.participants.size });
@@ -88,15 +87,43 @@ export class MeetingRecordingConsent {
     return true;
   }
 
-  membershipChanged(zoneId: string) {
+  /**
+   * Tells one person how things stand, for example after a lost connection. Messages may have been missed meanwhile, so
+   * a request the person still believes in is called off, and a question that is still open is asked again.
+   */
+  report(sessionId: string, zoneId: string, askedRequestId: string) {
+    const running = this.requests.get(zoneId);
+    const request = running?.participants.has(sessionId) ? running : undefined;
+    if (request?.requestId !== askedRequestId) this.send(sessionId, "meeting-recording-state", { zoneId, requestId: askedRequestId, status: "none" });
+    if (!request) return;
+    if (!request.started) {
+      if (sessionId === request.requesterSessionId) this.reportConsent(request);
+      else if (!request.accepted.has(sessionId)) this.send(sessionId, "meeting-recording-consent-request", { zoneId, requestId: request.requestId, requesterName: request.requesterName });
+      return;
+    }
+    this.send(sessionId, "meeting-recording-state", this.payload(request, { status: "recording", requesterName: request.requesterName, participantCount: request.participants.size }));
+  }
+
+  /** Everybody who stays has agreed already, so only the person who records can end it by leaving. */
+  left(sessionId: string, zoneId: string) {
     const request = this.requests.get(zoneId);
-    if (request) this.finish(zoneId, "cancelled", undefined, "The meeting roster changed. Request consent again to record.");
+    if (!request?.participants.has(sessionId)) return;
+    if (sessionId === request.requesterSessionId) { this.finish(zoneId, request.started ? "stopped" : "cancelled"); return; }
+    const waitedFor = !request.accepted.has(sessionId);
+    request.participants.delete(sessionId);
+    if (!request.started && waitedFor) this.reportConsent(request);
+  }
+
+  /** A new voice needs its own consent. Somebody who agreed before and comes back does not end the recording. */
+  arrived(sessionId: string, zoneId: string, displayName: string) {
+    const request = this.requests.get(zoneId);
+    if (!request) return;
+    if (request.accepted.has(sessionId)) request.participants.set(sessionId, displayName);
+    else this.finish(zoneId, "cancelled", undefined, request.started ? ARRIVAL_LABEL : ARRIVAL_BEFORE_START_LABEL);
   }
 
   disconnect(sessionId: string) {
-    for (const [zoneId, request] of this.requests) {
-      if (request.participants.has(sessionId)) this.finish(zoneId, "cancelled", undefined, "A participant left. Request consent again to record.");
-    }
+    for (const zoneId of [...this.requests.keys()]) this.left(sessionId, zoneId);
     this.lastRequestAt.delete(sessionId);
   }
 
@@ -106,8 +133,12 @@ export class MeetingRecordingConsent {
     this.lastRequestAt.clear();
   }
 
+  private payload(request: RecordingRequest, extra: Record<string, unknown>) {
+    return { zoneId: request.zoneId, requestId: request.requestId, requesterSessionId: request.requesterSessionId, ...extra };
+  }
+
   private broadcast(request: RecordingRequest, extra: Record<string, unknown>) {
-    const payload = { zoneId: request.zoneId, requestId: request.requestId, requesterSessionId: request.requesterSessionId, ...extra };
+    const payload = this.payload(request, extra);
     for (const sessionId of request.participants.keys()) this.send(sessionId, "meeting-recording-state", payload);
   }
 

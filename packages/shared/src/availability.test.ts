@@ -8,11 +8,20 @@ test("legacy status commands remain accepted and explicit Away is distinct", () 
   for (const status of USER_STATUSES) assert.equal(isValidUserStatusCommand({ status }, NOW_MS), true);
   assert.equal(isValidUserStatusCommand({ status: "offline" }, NOW_MS), false);
 });
-test("suppression applies only to Busy, meeting and Away", () => {
-  for (const status of USER_STATUSES) {
-    const suppressed = ["do-not-disturb", "in-meeting", "away"].includes(status);
-    assert.deepEqual(availabilityPolicy(status), { suppressAutomaticMedia: suppressed, suppressInterruptions: suppressed });
-  }
+test("each status has one clear effect on voice and interruptions", () => {
+  const effects = Object.fromEntries(USER_STATUSES.map(status => [status, [availabilityPolicy(status, "meeting").voice, availabilityPolicy(status, "private").voice, availabilityPolicy(status, "proximity").voice, availabilityPolicy(status).suppressInterruptions]]));
+  assert.deepEqual(effects, {
+    available: ["join", "join", "join", false],
+    "do-not-disturb": ["off", "off", "off", true],
+    "in-meeting": ["join", "join", "off", true],
+    away: ["off", "off", "off", true],
+    toilet: ["listen", "listen", "listen", false],
+    lunch: ["listen", "listen", "listen", false],
+    "coffee-break": ["listen", "listen", "listen", false],
+  });
+});
+test("In meeting without a known conversation does not drop a microphone that is on", () => {
+  assert.equal(availabilityPolicy("in-meeting", null).voice, "join");
 });
 test("custom status uses Unicode code point bounds", () => {
   assert.equal(isValidUserStatusCommand({ status: "available", customStatus: { ...STATUS, text: "🎉".repeat(CUSTOM_STATUS_TEXT_MAX_CODE_POINTS), emoji: "🎉".repeat(CUSTOM_STATUS_EMOJI_MAX_CODE_POINTS) } }, NOW_MS), true);

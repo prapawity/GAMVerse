@@ -1,5 +1,7 @@
 import { sameRoom } from "./seatRoom.js";
 import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
+import { ProximityGroups } from "./proximityGroups.js";
+import { ConnectionGrace } from "./connectionGrace.js";
 import { proximityNeighbors } from "./proximityNeighbors.js";
 import { affectedDeskOwners, sendDeskAssignmentNotices } from "./deskAssignmentNotices.js";
 import { RoomSeatIndex, propDefinitionByAsset } from "./roomSeatIndex.js";
@@ -20,7 +22,7 @@ import { ConversationActions } from "./conversationActions.js";
 import { meetRoomRouteCandidates, meetingZoneIsEmpty, meetingZoneIsPublic, publicConversationApproachCandidates, publicNavigationDeniedZones, type MeetGeometry, type MeetRoutePlan, type MeetTravelParticipant } from "./meetRoutePlanner.js";
 import { SpatialConversations, type SpatialConversationMember } from "./spatialConversations.js";
 import { registerConversationMessages } from "./conversationMessages.js";
-import { CONVERSATION_SNAPSHOT_EVENT, type ConversationSnapshot } from "@gammyverse/shared";
+import { CONVERSATION_SNAPSHOT_EVENT, isMeetingRecordingMessage, type ConversationSnapshot } from "@gammyverse/shared";
 import { DeskMessages, registerDeskMessages } from "./deskMessages.js";
 import { AvailabilityMessages, applyPlayerAvailability, registerAvailabilityMessages } from "./availabilityMessages.js";
 import { disposedRoomSpotlightUsernames } from "./spotlightRoomDisposal.js";
@@ -33,7 +35,6 @@ import { SIGN_IN_ENDED_REASON, mayEditMap, recheckMember } from "./memberAccess.
 import { createOfficeAdmission, readJoinAccess, readOfficeCapacity, refuseJoin, requirePlace, type OfficePlaces } from "./officeAdmission.js";
 import { OfficeRoomDirectory } from "./officeRoomDirectory.js";
 import { defineRoom, Protocol, ProtocolModifier, Room, type AuthContext, type Client, type ISendOptions } from "@colyseus/core";
-import { randomBytes } from "node:crypto";
 import { RouteSearchBudget, RouteWorkLimiter } from "./routeWorkBudget.js";
 import { TeleportLimiter } from "./teleportLimiter.js";
 import { RouteSearchPool } from "./routeSearchPool.js";
@@ -42,18 +43,18 @@ import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import { autoMoveTravelMode, findAutoRoute } from "./routeNavigation.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
 import { autoMoveLandingPoint, autoMoveTeleportLanding } from "./autoTeleport.js";
-import { hasVoiceRoom, isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig } from "@gammyverse/shared";
+import { hasVoiceRoom, isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
-import { liveKitIdentity, proximityRoomName, removeZoneParticipants, revokeProximityParticipants } from "../media/service.js";
+import { liveKitIdentity, proximityRoomName, removeProximityLeavers, removeZoneParticipants } from "../media/service.js";
 import { recordOfficeActivity } from "./activity.js";
 import { ghostCollisionWorld, movementBlockedByProps } from "./ghostCollision.js";
 import { database } from "../infra/db.js";
 import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { logServerError, logServerEvent } from "../infra/logger.js";
 import { PlayerSpatialInterest } from "./playerSpatialInterest.js";
-import { isMeetingRecordingMessage, MeetingRecordingConsent } from "./meetingRecording.js";
+import { MeetingRecordingConsent } from "./meetingRecording.js";
 
 // At most ceil(1000 / 30) = 34 input messages/s. Allow a three-second
 // buffered movement burst (102) plus 26 control/handshake messages.
@@ -62,7 +63,6 @@ const OFFICE_MAX_MESSAGES_PER_SECOND_COUNT = 128;
 const SEAT_RESERVATION_TIMEOUT_S = 60;
 const DESK_MAP_CHANGED_LABEL = "The office desk map changed. Choose your desk again.";
 const INITIAL_MESSAGE_COUNT = 0;
-const PROXIMITY_GROUP_ID_BYTES = 12;
 const SPATIAL_PROJECTION_INTERVAL_MS = 100;
 const DISTANT_MARKER_UPDATE_INTERVAL_MS = 1_000;
 const NO_PLACE_LABEL = "There is no free place to stand in this office."; // Shown to the person as it is.
@@ -201,8 +201,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private lastBlasterShotAtBySessionId = new Map<string, number>();
   private usernamesBySessionId = new Map<string, string>();
   private proximityBySessionId = new Map<string, Set<string>>();
-  private proximityGroupBySessionId = new Map<string, string>();
-  private proximityGroupMembersById = new Map<string, Set<string>>();
+  private proximityGroups = new ProximityGroups();
+  private readonly connectionGrace = new ConnectionGrace(CONNECTION_GRACE_MS);
   private meetingMembersBySessionId = new Set<string>();
   private privateZoneIdBySessionId = new Map<string, string>();
   private mediaZoneBySessionId = new Map<string, RoomLayoutZone>();
@@ -270,7 +270,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.spotlight = registerSocialMessages(this, this.officeId, {
       username: id => this.usernamesBySessionId.get(id),
       player: id => this.state.players.get(id),
-      people: () => socialPeople(this.state.players.entries(), this.mediaZoneBySessionId, this.proximityGroupBySessionId, this.privacy?.audienceSessions()),
+      people: () => socialPeople(this.state.players.entries(), this.mediaZoneBySessionId, this.proximityGroups, this.privacy?.audienceSessions()),
       client: id => this.clients.find(client => client.sessionId === id),
     });
     this.availability = new AvailabilityMessages(this.officeId, this, {
@@ -283,7 +283,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.onMessage("request-spatial-state", (client: Client) => {
       client.send("spotlight-state", this.spotlight?.snapshot());
       client.send("proximity", { sessionIds: [...(this.proximityBySessionId.get(client.sessionId) ?? [])] });
-      client.send("proximity-group", { groupId: this.proximityGroupBySessionId.get(client.sessionId) ?? null });
+      client.send("proximity-group", { groupId: this.proximityGroups.get(client.sessionId) ?? null });
       client.send("meeting-zone", { meetingId: this.roomKey, active: this.meetingMembersBySessionId.has(client.sessionId) });
       this.sendMediaZone(client, client.sessionId);
       client.send("zone-locks", { zoneIds: [...this.lockedZoneIds] });
@@ -678,6 +678,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     // Invalidate the reserved token before removing its player. Core owns the
     // seat cleanup; a late resume must not resurrect the replaced session.
     this.revokeSpotlightSession(existingSessionId, "replace");
+    this.connectionGrace.expireNow(existingSessionId);
     this.sessionSecurity.cancelSeat(existingSessionId, REPLACED_SESSION_REASON);
     logServerEvent("realtime", "office.session.replaced", { roomId: this.roomId, officeId: this.officeId, username, replacedSessionId: existingSessionId, replacementSessionId: client.sessionId });
     this.clients.find((existing) => existing.sessionId === existingSessionId)?.leave(SESSION_REPLACED_CLOSE_CODE, REPLACED_SESSION_REASON);
@@ -803,20 +804,29 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const username = this.usernamesBySessionId.get(client.sessionId);
     if (!username || this.sessionSecurity.activeSession(username) !== client.sessionId) return;
     const reason = spotlightDepartureReason(code, "drop");
-    this.revokeSpotlightSession(client.sessionId, reason);
-    if (reason === SECURITY_DEPARTURE_LABEL || !this.sessionSecurity.canReconnect(username, client.sessionId, { accountActive: true, officeMember: true, playerExists: !!player })) return;
-    this.prepareSessionDeparture(client.sessionId, player);
+    if (reason === SECURITY_DEPARTURE_LABEL || !this.sessionSecurity.canReconnect(username, client.sessionId, { accountActive: true, officeMember: true, playerExists: !!player })) {
+      this.revokeSpotlightSession(client.sessionId, reason);
+      return;
+    }
+    // Voice and place are kept for a moment; without input the person stands still meanwhile.
     this.movementInputs.delete(client.sessionId);
     this.autoRoutes.delete(client.sessionId);
     this.pendingSitsBySessionId.delete(client.sessionId);
     if (player?.vehicleMode === "auto") this.exitVehicle(client.sessionId, player);
     this.lastPacketAt.delete(client.sessionId);
-    this.proximityBySessionId.delete(client.sessionId);
+    this.connectionGrace.hold(client.sessionId, () => this.departAfterDrop(client.sessionId));
+    const reconnection = this.allowReconnection(client, RECONNECTION_SEAT_TIMEOUT_SECONDS);
+    trackReconnectionSeat(reconnection, this.sessionSecurity, username, { roomId: this.roomId, officeId: this.officeId, sessionId: client.sessionId });
+  }
+
+  /** The connection did not return in time: the seat stays reserved, but the person is away and out of voice. */
+  private departAfterDrop(sessionId: string) {
+    this.revokeSpotlightSession(sessionId, "drop");
+    this.prepareSessionDeparture(sessionId, this.state.players.get(sessionId));
+    this.proximityBySessionId.delete(sessionId);
     this.updateMeetingMembership();
     this.updatePrivateMembership();
     this.updateProximity();
-    const reconnection = this.allowReconnection(client, RECONNECTION_SEAT_TIMEOUT_SECONDS);
-    trackReconnectionSeat(reconnection, this.sessionSecurity, username, { roomId: this.roomId, officeId: this.officeId, sessionId: client.sessionId });
   }
 
   async onReconnect(client: Client) {
@@ -832,11 +842,13 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       playerExists: this.state.players.has(client.sessionId),
     })) {
       this.revokeSpotlightSession(client.sessionId, SECURITY_DEPARTURE_LABEL);
+      this.connectionGrace.expireNow(client.sessionId);
       client.leave(refusalCode(), OFFICE_ACCESS_REVOKED_REASON);
       return;
     }
     const profile = await this.availability?.load(username, this.officeRolesBySessionId.get(client.sessionId) === "maintainer");
     if (this.sessionSecurity.isRevoked(client.sessionId) || this.sessionSecurity.activeSession(username) !== client.sessionId) {
+      this.connectionGrace.expireNow(client.sessionId);
       client.leave(refusalCode(), OFFICE_ACCESS_REVOKED_REASON);
       return;
     }
@@ -860,6 +872,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       }
       player.presence = "online";
     }
+    this.connectionGrace.end(client.sessionId);
     this.movementInputs.set(client.sessionId, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
     this.autoRoutes.delete(client.sessionId);
     this.pendingSitsBySessionId.delete(client.sessionId);
@@ -870,7 +883,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.ghostHintAtBySessionId.delete(client.sessionId);
     this.lastJumpAtBySessionId.delete(client.sessionId);
     this.broadcastGhostMode(client.sessionId, false);
-    client.send("proximity", { sessionIds: [] });
+    client.send("proximity", { sessionIds: [...(this.proximityBySessionId.get(client.sessionId) ?? [])] });
     this.updateMeetingMembership();
     this.updatePrivateMembership();
     this.updateProximity();
@@ -879,6 +892,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   onLeave(client: Client, code?: number) {
     const username = this.usernamesBySessionId.get(client.sessionId);
+    this.connectionGrace.end(client.sessionId);
     this.meetingRecordingConsent?.disconnect(client.sessionId);
     logServerEvent("realtime", "office.client.left", { roomId: this.roomId, officeId: this.officeId, sessionId: client.sessionId, username, code, clientCount: this.clients.length });
     this.releaseMapEditLock(client.sessionId);
@@ -926,7 +940,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const collections = [
       this.usernamesBySessionId, this.officeRolesBySessionId, this.movementInputs,
       this.ghostModeBySessionId, this.ghostHintAtBySessionId, this.autoRoutes, this.pendingSitsBySessionId, this.autoSitScanAtBySessionId,
-      this.proximityBySessionId, this.proximityGroupBySessionId, this.meetingMembersBySessionId,
+      this.proximityBySessionId, this.proximityGroups, this.meetingMembersBySessionId,
       this.privateZoneIdBySessionId, this.mediaZoneBySessionId, this.mediaIdentityBySessionId,
     ];
     for (const collection of collections) collection.delete(sessionId);
@@ -943,6 +957,22 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     });
   }
 
+  /** Who may be in each voice room at this moment, by the rules that issue its tickets. */
+  static mediaAudiences(): Map<string, Set<string>> {
+    const audiences = new Map<string, Set<string>>();
+    const admit = (roomName: string | undefined, identity: string) => { if (roomName) audiences.set(roomName, (audiences.get(roomName) ?? new Set()).add(identity)); };
+    for (const rooms of OfficeRoom.roomsByOffice.values()) for (const room of rooms) for (const [sessionId, username] of room.usernamesBySessionId) {
+      const identity = room.mediaIdentityBySessionId.get(sessionId);
+      if (!identity || room.sessionSecurity.isRevoked(sessionId) || room.sessionSecurity.activeSession(username) !== sessionId) continue;
+      admit(room.spotlight?.grant(username, false)?.roomName, identity);
+      const zoneId = room.mediaZoneBySessionId.get(sessionId)?.id;
+      const groupId = room.proximityGroups.get(sessionId);
+      if (zoneId) { if (room.privacy?.mayHear(sessionId, zoneId)) admit(room.privacy.descriptor(zoneId).roomName, identity); }
+      else if (groupId) admit(proximityRoomName(room.officeId, groupId), identity);
+    }
+    return audiences;
+  }
+
   static getSpotlight(officeId: string, username: string, identity: string) {
     const rooms = [...(OfficeRoom.roomsByOffice.get(officeId) ?? [])];
     return rooms.find((room) =>
@@ -955,6 +985,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   onDispose() {
     officeRooms.closed(this);
+    this.connectionGrace.clear();
     this.meetingRecordingConsent?.dispose();
     OfficeRoom.routeSearchPool?.removeSnapshot(this.roomId);
     for (const sessionId of this.routeIntentRevisionBySessionId.keys()) this.invalidateRouteIntent(sessionId);
@@ -997,6 +1028,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   /** Ends a session for good: no seat is held and no media stays open. Returns whether somebody was connected. */
   private closeSession(sessionId: string, code: number, reason: string, revokedSpotlights?: Set<Spotlight>) {
     this.revokeSpotlightSession(sessionId, SECURITY_DEPARTURE_LABEL, revokedSpotlights);
+    this.connectionGrace.expireNow(sessionId);
     this.invalidateRouteIntent(sessionId);
     const client = this.clients.find((candidate) => candidate.sessionId === sessionId);
     client?.leave(code, reason);
@@ -1472,7 +1504,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       const zone = this.mediaZoneBySessionId.get(sessionId);
       if(zone && this.privacy && !this.privacy.mayHear(sessionId,zone.id))continue;
       const descriptor=zone?this.privacy?.descriptor(zone.id):undefined;
-      const targetId = zone?.id ?? this.proximityGroupBySessionId.get(sessionId);
+      const targetId = zone?.id ?? this.proximityGroups.get(sessionId);
       if (!targetId || !mediaIdentity) continue;
       members.push({ id: player.username, sessionId, username: player.username, displayName: player.displayName || player.username,
         characterId: player.characterId || DEFAULT_CHARACTER_ID, mediaIdentity, mediaTarget:descriptor?{id:zone!.id,generation:descriptor.generation,available:descriptor.available}:undefined,admissionLeaseId:zone?this.privacy?.admissionLeaseId(sessionId,zone.id):undefined, kind: zone?.kind === "meeting" ? "meeting" : zone ? "private" : "proximity", targetId });
@@ -1525,7 +1557,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     for (const room of OfficeRoom.roomsByOffice.get(officeId) ?? []) {
       for (const [sessionId, memberUsername] of room.usernamesBySessionId) {
         if (memberUsername === username && room.mediaIdentityBySessionId.get(sessionId) === identity) {
-          const groupId = room.proximityGroupBySessionId.get(sessionId);
+          const groupId = room.proximityGroups.get(sessionId);
           if (groupId) return groupId;
         }
       }
@@ -1583,8 +1615,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       else this.privateZoneIdBySessionId.set(sessionId, current.id);
       this.recordMediaZoneActivity(sessionId, current, "enter");
     } else this.mediaZoneBySessionId.delete(sessionId);
-    if (previous?.kind === "meeting") this.meetingRecordingConsent?.membershipChanged(previous.id);
-    if (current?.kind === "meeting") this.meetingRecordingConsent?.membershipChanged(current.id);
+    if (previous?.kind === "meeting") this.meetingRecordingConsent?.left(sessionId, previous.id);
+    if (current?.kind === "meeting") this.meetingRecordingConsent?.arrived(sessionId, current.id, player.displayName);
     const client = this.clients.find((entry) => entry.sessionId === sessionId);
     if (client) this.sendMediaZone(client, sessionId);
     return transitions;
@@ -1592,6 +1624,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   private handleMeetingRecordingControl(client: Client, payload: unknown) {
     if (!isMeetingRecordingMessage(payload)) return;
+    if (payload.action === "status") { this.meetingRecordingConsent?.report(client.sessionId, payload.zoneId, payload.requestId); return; }
     const zone = this.mediaZoneBySessionId.get(client.sessionId);
     if (!zone || zone.kind !== "meeting" || zone.id !== payload.zoneId || !this.meetingMembersBySessionId.has(client.sessionId)) {
       client.send("meeting-recording-state", { zoneId: payload.zoneId, requestId: payload.requestId, status: "error", message: "Join the meeting room before recording." });
@@ -1657,56 +1690,17 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     }
     this.proximityBySessionId = next;
 
-    const nextGroupBySessionId = new Map<string, string>();
-    const nextMembersByGroupId = new Map<string, Set<string>>();
-    const visited = new Set<string>();
-    for (const [sessionId, nearby] of next) {
-      if (visited.has(sessionId) || nearby.size === 0) continue;
-      const component = new Set<string>();
-      const pending = [sessionId];
-      while (pending.length > 0) {
-        const current = pending.pop()!;
-        if (visited.has(current)) continue;
-        visited.add(current);
-        component.add(current);
-        for (const adjacent of next.get(current) ?? []) if (!visited.has(adjacent)) pending.push(adjacent);
-      }
-      if (component.size < 2) continue;
-      // Reuse a room only while its exact membership remains current. A new
-      // incarnation gets a fresh ID, so pending removals and old join tokens
-      // can only affect the retired room even if the same people regroup.
-      const previousGroupId = this.proximityGroupBySessionId.get(sessionId);
-      const previousMembers = previousGroupId && this.proximityGroupMembersById.get(previousGroupId);
-      const groupId = previousGroupId && previousMembers && sameSet(previousMembers, component)
-        ? previousGroupId
-        : randomBytes(PROXIMITY_GROUP_ID_BYTES).toString("hex");
-      nextMembersByGroupId.set(groupId, component);
-      for (const member of component) nextGroupBySessionId.set(member, groupId);
+    const { moves, leavers } = this.proximityGroups.update(next, performance.now());
+    for (const [groupId, sessionIds] of leavers) {
+      const identities = (ids: Iterable<string>) => [...ids].flatMap(id => this.mediaIdentityBySessionId.get(id) ?? []);
+      void removeProximityLeavers(this.officeId, groupId, identities(sessionIds), new Set(identities(this.proximityGroups.members(groupId))))
+        .catch(() => console.warn("Could not remove proximity audio participants."));
     }
-
-    const changedOldGroups = new Set<string>();
-    for (const [sessionId, oldGroupId] of this.proximityGroupBySessionId) {
-      if (nextGroupBySessionId.get(sessionId) !== oldGroupId) changedOldGroups.add(oldGroupId);
-    }
-    for (const oldGroupId of changedOldGroups) {
-      const identities = [...(this.proximityGroupMembersById.get(oldGroupId) ?? [])]
-        .map((sessionId) => this.mediaIdentityBySessionId.get(sessionId))
-        .filter((identity): identity is string => Boolean(identity));
-      void revokeProximityParticipants(this.officeId, oldGroupId, identities).catch(() => console.warn("Could not revoke proximity audio participants."));
-    }
-    const allSessions = new Set([...this.proximityGroupBySessionId.keys(), ...nextGroupBySessionId.keys()]);
-    for (const sessionId of allSessions) {
-      const previousGroupId = this.proximityGroupBySessionId.get(sessionId) ?? null;
-      const groupId = nextGroupBySessionId.get(sessionId) ?? null;
-      if (Boolean(previousGroupId) !== Boolean(groupId)) {
-        const username = this.usernamesBySessionId.get(sessionId);
-        if (username) void recordOfficeActivity(this.officeId, username, groupId ? "bubble.enter" : "bubble.leave");
-      }
-      if (groupId === (this.proximityGroupBySessionId.get(sessionId) ?? null)) continue;
+    for (const { sessionId, previousGroupId, groupId } of moves) {
+      const username = this.usernamesBySessionId.get(sessionId);
+      if (username && Boolean(previousGroupId) !== Boolean(groupId)) void recordOfficeActivity(this.officeId, username, groupId ? "bubble.enter" : "bubble.leave");
       this.clients.find((client) => client.sessionId === sessionId)?.send("proximity-group", { groupId });
     }
-    this.proximityGroupBySessionId = nextGroupBySessionId;
-    this.proximityGroupMembersById = nextMembersByGroupId;
     this.refreshConversations();
     this.playerSpatialInterest.sync(this.clients, this.state.players);
   }

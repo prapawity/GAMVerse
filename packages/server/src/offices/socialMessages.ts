@@ -196,7 +196,7 @@ export function unregisterSocialMessages(room: SocialRoom, officeId: string, rot
 export function socialPeople(
   players: Iterable<[string, PlayerState]>,
   zones: Map<string, { id: string }>,
-  groups: Map<string, string>,
+  groups: { get(sessionId: string): string | undefined },
   admittedZoneSessions?: ReadonlySet<string>,
 ) {
   const people: ChatPerson[] = [];

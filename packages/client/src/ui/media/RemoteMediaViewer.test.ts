@@ -84,3 +84,29 @@ test("multiple screen shares show previous and next controls with a position ind
   assert.match(html, /aria-label="Next screen share"/);
   assert.match(html, /1 \/ 2/);
 });
+
+test("several cameras are shown side by side with their names, and one of them can be opened alone", () => {
+  const bob = { ...camera, key: "bob", identity: "bob", username: "bob", name: "Bob" };
+  const render = (grid: RemoteMediaTile[], hiddenCameraCount = 0) => renderToStaticMarkup(createElement(RemoteMediaViewer, {
+    tiles: [camera, bob], selected: camera, minimized: false, grid, hiddenCameraCount, speakingUsernames: new Set(["bob"]), onToggleSize: NO_ACTION, onSelect: NO_ACTION, onShowAll: NO_ACTION,
+  }));
+  const together = render([camera, bob], 3);
+  assert.equal((together.match(/<video\b/g) ?? []).length, 2);
+  assert.match(together, /2 cameras · 3 not shown/);
+  assert.match(together, /aria-label="Show only Bob"/);
+  assert.equal((together.match(/class="is-speaking"/g) ?? []).length, 1);
+  const alone = render([]);
+  assert.equal((alone.match(/<video\b/g) ?? []).length, 1);
+  assert.match(alone, /aria-label="Show all cameras"/);
+});
+
+test("the people list is folded while pictures fill the stage, and open otherwise", async () => {
+  const { VoiceParticipantRoster } = await import("./VoiceParticipantRoster");
+  const render = (videoOnStage: boolean) => renderToStaticMarkup(createElement(VoiceParticipantRoster, {
+    people: [{ sessionId: "alice", username: "alice", displayName: "Alice", status: "available", presence: "online", local: false, nearby: true }], videoOnStage,
+    speakingUsernames: new Set<string>(), activities: new Map(), audioLevels: new Map<string, number>(), canMuteAll: false, canViewMedia: () => true,
+    onViewMedia: NO_ACTION, onSetAudioLevel: NO_ACTION, onModeratePerson: NO_ACTION, onMuteAll: NO_ACTION,
+  }));
+  assert.match(render(true), /aria-label="Expand Voice People"/);
+  assert.match(render(false), /aria-label="Minimize Voice People"/);
+});

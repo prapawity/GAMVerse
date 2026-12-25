@@ -5,6 +5,7 @@ import { mediaModerationEndpoint } from "./mediaModerationEndpoint.js";
 import { memberRecheckEndpoint } from "./memberRecheckEndpoint.js";
 import { deskAssignmentControl } from "../http/deskAssignmentControl.js";
 import { conversationTokenEndpoint } from "./conversationEndpoint.js";
+import { startMediaAudienceChecks } from "./mediaAudienceChecks.js";
 import { spotlightTokenEndpoint } from "./spotlightEndpoint.js";
 import { defineServer, matchMaker } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
@@ -100,6 +101,7 @@ const server = defineServer({
 });
 
 realtimeRuntimeMetrics.start();
+startMediaAudienceChecks();
 process.once("exit", () => realtimeRuntimeMetrics.stop());
 server.listen(port);
 logServerEvent("realtime", "service.listening", { port, nodeEnv: process.env.NODE_ENV ?? "development" });

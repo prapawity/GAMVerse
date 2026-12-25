@@ -110,9 +110,9 @@ test("Away clears microphone intent even while the conversation admission is unk
   const admission = new ConversationAdmissionIntent();
   let muted = false;
   const session = { suppressMedia() { muted = true; }, setTarget() {} };
-  applyConversationMediaIntent(session, null, "off", admission.receive(null, "session"), availabilityPolicy("away").suppressAutomaticMedia);
+  applyConversationMediaIntent(session, null, "off", admission.receive(null, "session"), availabilityPolicy("away").voice === "off");
   assert.equal(muted, true);
-  applyConversationMediaIntent(session, target, "join", admission.receive(admittedSnapshot(), "session"), availabilityPolicy("available").suppressAutomaticMedia);
+  applyConversationMediaIntent(session, target, "join", admission.receive(admittedSnapshot(), "session"), availabilityPolicy("available").voice === "off");
   assert.equal(muted, true);
 });
 
@@ -150,14 +150,25 @@ test("automatic joining respects explicit Off, disabled preference and suppresse
   const requested = preferences.mode("office", "nearby", true);
   assert.equal(requested, "join");
   for (const status of ["do-not-disturb", "in-meeting", "away"] as const) {
-    const mode = effectiveConversationMode(requested, status);
+    const mode = effectiveConversationMode(requested, status, "proximity");
     assert.equal(mode, "off");
     assert.equal(deriveConversationVoiceTarget(admittedSnapshot(), "session", false, mode), null);
     const calls: unknown[] = [];
     applyConversationMediaIntent({ suppressMedia() { calls.push("suppress"); }, setTarget(value) { calls.push(value); } }, null, mode,
-      { known: true, admitted: true, newLease: false }, availabilityPolicy(status).suppressAutomaticMedia);
+      { known: true, admitted: true, newLease: false }, availabilityPolicy(status, "proximity").voice === "off");
     assert.deepEqual(calls, ["suppress"]);
   }
-  assert.equal(effectiveConversationMode(preferences.mode("office", "nearby", true), "available"), "join");
+  assert.equal(effectiveConversationMode(preferences.mode("office", "nearby", true), "available", "proximity"), "join");
   assert.equal(preferences.mode("office", "conversation", true), "off");
+});
+
+test("a break turns the microphone off, keeps the person listening, and does not turn it on again afterwards", () => {
+  let muted = false; let current: VoiceTarget | null = target;
+  const session = { suppressMedia() { muted = true; current = null; }, setTarget(value: VoiceTarget | null) { current = value; } };
+  const admission = { known: true, admitted: true, newLease: false };
+  for (const status of ["lunch", "available"] as const) {
+    const mode = effectiveConversationMode("join", status, "meeting");
+    applyConversationMediaIntent(session, deriveConversationVoiceTarget(admittedSnapshot(), "session", false, mode), mode, admission, availabilityPolicy(status, "meeting").voice === "off");
+    assert.equal(muted, true); assert.equal((current as VoiceTarget | null)?.mode, status === "lunch" ? "listen" : "join");
+  }
 });

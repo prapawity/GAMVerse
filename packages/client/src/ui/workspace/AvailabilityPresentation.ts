@@ -1,7 +1,13 @@
-import { USER_STATUSES, type CustomStatus } from "@gammyverse/shared";
+import { availabilityPolicy, USER_STATUSES, type ConversationKind, type CustomStatus, type UserStatus } from "@gammyverse/shared";
 import { USER_STATUS_PRESENTATIONS } from "../../presencePresentation";
 
 export const AVAILABILITY_OPTIONS = USER_STATUSES.map(value => ({ value, ...USER_STATUS_PRESENTATIONS[value] }));
+
+/** What the status does right now, in a few words. */
+export function availabilityEffectLabel(status: UserStatus, conversation: ConversationKind | null): string {
+  if (status === "in-meeting") return conversation === "meeting" || conversation === "private" ? "your meeting stays connected" : "people nearby do not hear you";
+  return availabilityPolicy(status, conversation).voice === "off" ? "voice is off" : "your microphone is off, you still hear others";
+}
 
 export type CustomStatusFields = {
   customStatusText?: string;

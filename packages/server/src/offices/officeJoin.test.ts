@@ -4,6 +4,8 @@ import { matchMaker, type AuthContext, type Client, type Room } from "@colyseus/
 import { DEFAULT_CHARACTER_ID, OFFICE_JOIN_REFUSAL, SESSION_REPLACED_CLOSE_CODE, type OfficeJoinOptions } from "@gammyverse/shared";
 
 // The real Colyseus matchmaker with the real room. Only the database answers are replaced; no connection is made.
+/** Long enough that reading the session does not extend it. */
+const SESSION_LEFT_MS = 30 * 24 * 60 * 60 * 1000;
 process.env.PGDATABASE = "office-join-test";
 const { database } = await import("../infra/db.js");
 const { OfficeRoom, officeRoomDefinition } = await import("./OfficeRoom.js");
@@ -36,7 +38,7 @@ let mapReads = 0;
 function answers() {
   mock.method(console, "error", () => {});
   mock.method(database!, "query", async (sql: string, values: unknown[]) => {
-    if (sql.includes("FROM app_sessions")) return { rows: [{ username: `u${String(values[0]).slice(0, 12)}`, nickname: null, is_maintainer: false, character_id: DEFAULT_CHARACTER_ID }] };
+    if (sql.includes("FROM app_sessions")) return { rows: [{ username: `u${String(values[0]).slice(0, 12)}`, nickname: null, is_maintainer: false, character_id: DEFAULT_CHARACTER_ID, created_at: new Date(), expires_at: new Date(Date.now() + SESSION_LEFT_MS) }] };
     if (sql.includes("SELECT offices.owner_username")) return { rows: member ? [{ owner_username: "owner", membership_role: "user" }] : [] };
     if (!sql.includes("office_props")) return { rows: [] };
     mapReads += 1;
@@ -51,7 +53,7 @@ async function crowd(office: string) {
   const roomIds = seats.flatMap(seat => seat.status === "fulfilled" ? [seat.value.roomId] : []);
   return { rooms: new Set(roomIds).size, seated: roomIds.length };
 }
-type Internals = {
+type Internals = { connectionGrace: { expireNow(sessionId: string): void };
   _onJoin(client: Client, context: AuthContext, options: object): Promise<void>;
   _onLeave(client: Client, code: number): Promise<void>;
   resetAutoDisposeTimeout(seconds: number): void;
@@ -176,7 +178,9 @@ test("a full office refuses the next person, on the request and when an older se
   await roomOf(ann)._onLeave(bob.client, LINE_LOST_CLOSE_CODE);
   // Colyseus lets this timer run its 20 s even when the seat is given up earlier.
   roomOf(ann)._reservedSeatTimeouts[bob.client.sessionId]!.unref();
-  assert.equal((await join(office, "cat")).roomId, ann.roomId, "a place held for a lost line is free for others");
+  await assert.rejects(join(office, "cat"), full, "a short loss of the line does not cost the place");
+  roomOf(ann).connectionGrace.expireNow(bob.client.sessionId);
+  assert.equal((await join(office, "cat")).roomId, ann.roomId, "after the hold the place is free for others");
   await openSocket(await join(office, "bob"), "bob");
   assert.equal(roomOf(ann).state.players.size, 2, "he comes back before somebody took it, and is in the office once");
 });

@@ -17,8 +17,9 @@ function overlap(candidate: Candidate, previous: Conversation): number {
   return candidate.members.filter(member => previous.members.some(old => old.id === member.id)).length;
 }
 function assignContinuity(groups: Candidate[], previous: Conversation[]): Map<Candidate, Conversation> {
-  const matches = groups.flatMap(group => previous.filter(old => old.kind === "proximity" && group.kind === "proximity").map(old => ({ group, old, count: overlap(group, old) })))
-    .filter(match => match.count > 0).sort((a, b) => b.count - a.count || a.old.id.localeCompare(b.old.id) || a.group.targetId.localeCompare(b.group.targetId));
+  const matches = groups.flatMap(group => previous.filter(old => old.kind === "proximity" && group.kind === "proximity").map(old => ({ group, old, sameRoom: Number(old.mediaTarget.id === group.targetId), count: overlap(group, old) })))
+    // The part that keeps the media room also keeps the conversation, or its members would reconnect for nothing.
+    .filter(match => match.count > 0).sort((a, b) => b.sameRoom - a.sameRoom || b.count - a.count || a.old.id.localeCompare(b.old.id) || a.group.targetId.localeCompare(b.group.targetId));
   const result = new Map<Candidate, Conversation>();
   const used = new Set<string>();
   for (const match of matches) {

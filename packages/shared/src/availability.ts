@@ -1,3 +1,6 @@
+import type { ConversationKind } from "./conversation.js";
+import type { ConversationListeningMode } from "./conversationListening.js";
+
 /** User intent is separate from transport presence and movement permission. */
 export const USER_STATUSES = ["available", "do-not-disturb", "in-meeting", "away", "toilet", "lunch", "coffee-break"] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
@@ -13,9 +16,15 @@ export function isValidStatusRequestId(value: unknown): value is string {
 }
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
-export function availabilityPolicy(status: string) {
-  const suppressed = status === "do-not-disturb" || status === "in-meeting" || status === "away";
-  return { suppressAutomaticMedia: suppressed, suppressInterruptions: suppressed };
+/**
+ * What a status does to voice. A break only stops what others could overhear, so the person can still listen.
+ * "In meeting" keeps the meeting itself: a meeting or private room stays connected, only passers-by are kept out.
+ */
+export function availabilityPolicy(status: string, conversation: ConversationKind | null = null): { voice: ConversationListeningMode; suppressInterruptions: boolean } {
+  if (status === "do-not-disturb" || status === "away") return { voice: "off", suppressInterruptions: true };
+  if (status === "in-meeting") return { voice: conversation === "proximity" ? "off" : "join", suppressInterruptions: true };
+  const onBreak = status === "toilet" || status === "lunch" || status === "coffee-break";
+  return { voice: onBreak ? "listen" : "join", suppressInterruptions: false };
 }
 function validStatusString(value: unknown, maxCodePoints: number): value is string {
   return typeof value === "string" && [...value].length <= maxCodePoints && !CONTROL_CHARACTERS.test(value);

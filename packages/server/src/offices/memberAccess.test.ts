@@ -3,6 +3,8 @@ import test, { after, mock } from "node:test";
 import type { Client } from "@colyseus/core";
 import { ACCESS_REVOKED_CLOSE_CODE, DEFAULT_CHARACTER_ID, OFFICE_ROLE_EVENT, PlayerState, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
 
+/** Long enough that reading the session does not extend it. */
+const SESSION_LEFT_MS = 30 * 24 * 60 * 60 * 1000;
 process.env.PGDATABASE = "member-access-test";
 const { database } = await import("../infra/db.js");
 const { OfficeRoom } = await import("./OfficeRoom.js");
@@ -18,7 +20,7 @@ async function fixture(index: number) {
   mock.method(console, "error", () => {}); mock.method(console, "info", () => {});
   mock.method(database!, "query", async (sql: string, values: unknown[]) => {
     if (answers.broken) throw new Error("database is away");
-    if (sql.includes("FROM app_sessions")) return { rows: [...answers.tokens].some(token => tokenHash(token) === values[0]) ? [{ username: "alice", nickname: null, is_maintainer: false, character_id: DEFAULT_CHARACTER_ID }] : [] };
+    if (sql.includes("FROM app_sessions")) return { rows: [...answers.tokens].some(token => tokenHash(token) === values[0]) ? [{ username: "alice", nickname: null, is_maintainer: false, character_id: DEFAULT_CHARACTER_ID, created_at: new Date(), expires_at: new Date(Date.now() + SESSION_LEFT_MS) }] : [] };
     if (sql.includes("SELECT offices.owner_username")) return { rows: answers.role ? [{ owner_username: "owner", membership_role: answers.role }] : [] };
     if (sql.includes("app_platform_features") || sql.includes("platform")) return { rows: [] };
     return { rows: [] };

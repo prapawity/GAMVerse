@@ -41,7 +41,7 @@ export class DeskAssignmentService {
     let fence: DeskAssignmentFence | undefined;
     try {
       const changes = await transaction.plan(command);
-      await this.recoverLocked(officeId, transaction.map.config_version);
+      await this.recoverLocked(officeId, transaction.desksVersion);
       fence = { officeId, operationId: command.requestId, expectedConfigVersion: command.expectedConfigVersion,
         newConfigVersion: command.expectedConfigVersion + 1, zoneIds: changes.map(change => change.desk.zoneId),
         deadlineAtMs: this.nowMs() + DESK_ASSIGNMENT_FENCE_REQUEST_TTL_MS };

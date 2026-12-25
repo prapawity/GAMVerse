@@ -213,6 +213,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private shuttingDown = false;
   private deskTravel?: DeskMessages;
   private mapConfigVersion = 1;
+  /** Also counts changes of desk owners (deskRepository.ts): it orders the states of the map and guards desk assignments. */
+  private desksVersion = 1;
   private officeRolesBySessionId = new Map<string, string>();
   private mapEditorSessionId: string | null = null;
   private mapEditorUsername: string | null = null;
@@ -246,6 +248,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     if (database) {
       const savedMap = await officeRooms.whileOpening(this.officeId, this, readOfficeMapProjection(database, this.officeId));
       this.mapConfigVersion = savedMap.configVersion;
+      this.desksVersion = savedMap.desksVersion;
       this.mapConfig = savedMap.config;
     }
     this.mapLayout = this.parseMapLayout(this.mapConfig);
@@ -296,7 +299,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       const now = performance.now();
       if (now - (this.officeMapRequestAt.get(client.sessionId) ?? -Infinity) < 1000) return;
       this.officeMapRequestAt.set(client.sessionId, now);
-      client.send("office-map", { config: this.mapConfig, configVersion: this.mapConfigVersion, revision: this.mapRevision });
+      client.send("office-map", this.officeMapMessage());
     });
     this.onMessage("map-edit-lock", async (client: Client, payload: unknown) => {
       if (typeof payload !== "object" || payload === null || !("active" in payload) || typeof payload.active !== "boolean") return;
@@ -602,7 +605,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     // or commits before this read. An older result cannot replace a newer applied version.
     if (database) {
       const latest = await officeRooms.whileOpening(this.officeId, this, readOfficeMapProjection(database, this.officeId));
-      this.applyMapConfig(latest.config, latest.configVersion);
+      this.applyMapConfig(latest.config, latest.configVersion, latest.desksVersion);
     }
     this.setFixedTimestep((context) => this.step(context.dt), REALTIME_TICK_RATE_HZ);
   }
@@ -759,7 +762,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.autoRoutes.delete(client.sessionId);
     this.pendingSitsBySessionId.delete(client.sessionId);
     this.autoSitScanAtBySessionId.delete(client.sessionId);
-    client.send("office-map", { config: this.mapConfig, configVersion: this.mapConfigVersion, revision: this.mapRevision });
+    client.send("office-map", this.officeMapMessage());
     client.send("map-edit-lock", { editorUsername: this.mapEditorUsername });
     client.send("ghost-mode-status", { sessionId: client.sessionId, enabled: false });
     client.send(SERVER_VERSION_EVENT, { version: APP_VERSION });
@@ -1090,12 +1093,12 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   static deskAssignmentAppliedVersion(officeId: string): number | null {
     const rooms = [...(OfficeRoom.roomsByOffice.get(officeId) ?? [])];
-    return rooms.length ? Math.min(...rooms.map(room => room.mapConfigVersion)) : null;
+    return rooms.length ? Math.min(...rooms.map(room => room.desksVersion)) : null;
   }
 
   static async prepareDeskAssignment(fence: DeskAssignmentFence) {
     const rooms = OfficeRoom.roomsByOffice.get(fence.officeId) ?? new Set<OfficeRoom>();
-    if ([...rooms].some(room => room.mapConfigVersion > fence.expectedConfigVersion))
+    if ([...rooms].some(room => room.desksVersion > fence.expectedConfigVersion))
       throw new DeskAssignmentError("conflict", DESK_ASSIGNMENT_MAP_CHANGED_LABEL);
     const operation = deskAssignmentFences.prepare(fence);
     const preparations = [...rooms].map(room => {
@@ -1119,8 +1122,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   /** Saves arrive in bursts; collapse them to one in-flight read plus one trailing read per office. */
   private static readonly refreshOfficeMap = coalescedByKey(async (officeId: string) => {
     const projection = await readOfficeMapProjection(database, officeId);
-    for (const room of OfficeRoom.roomsByOffice.get(officeId) ?? []) room.applyMapConfig(projection.config, projection.configVersion);
-    deskAssignmentFences.applied(officeId, projection.configVersion);
+    for (const room of OfficeRoom.roomsByOffice.get(officeId) ?? []) room.applyMapConfig(projection.config, projection.configVersion, projection.desksVersion);
+    deskAssignmentFences.applied(officeId, projection.desksVersion);
   });
 
   static updateMap(officeId: string) {
@@ -1158,13 +1161,18 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   /** Counts this room's map broadcasts. Clients order props patches by it, because a props-only save leaves the map configVersion unchanged. */
   private mapRevision = 0;
 
-  private applyMapConfig(config: unknown, configVersion = this.mapConfigVersion) {
-    if (configVersion < this.mapConfigVersion) return;
+  private officeMapMessage() {
+    return { config: this.mapConfig, configVersion: this.mapConfigVersion, desksVersion: this.desksVersion, revision: this.mapRevision };
+  }
+
+  private applyMapConfig(config: unknown, configVersion = this.mapConfigVersion, desksVersion = Math.max(configVersion, this.desksVersion)) {
+    if (configVersion < this.mapConfigVersion || desksVersion < this.desksVersion) return;
     const previousConfig = this.mapConfig;
     const nextLayout = this.parseMapLayout(config);
     const impact = classifyMapChange(this.mapLayout, nextLayout);
     const { worldGeometryChanged, navigationChanged, seatsChanged } = impact;
     this.mapConfigVersion = configVersion;
+    this.desksVersion = desksVersion;
     // A moved decoration must not cancel everyone's walks; only changes that can
     // invalidate a route, seat or desk walk do.
     if (navigationChanged) {
@@ -1185,7 +1193,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     }
     this.privacy?.mapChanged(this.privateFrame());
     const assignment = deskAssignmentFences.current(this.officeId);
-    if (assignment && configVersion >= assignment.newConfigVersion) this.privacy?.releaseAssignment(assignment.operationId);
+    if (assignment && desksVersion >= assignment.newConfigVersion) this.privacy?.releaseAssignment(assignment.operationId);
     if (navigationChanged) for (const [sessionId, route] of this.autoRoutes) {
       if (!route.deskZoneId) continue;
       this.autoRoutes.delete(sessionId);
@@ -1237,11 +1245,11 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       realtimeRuntimeMetrics.increment("mapPropsPatches");
       this.broadcast("props-changed", patch);
     } else {
-      this.broadcast("office-map", { config, configVersion: this.mapConfigVersion, revision: this.mapRevision });
+      this.broadcast("office-map", this.officeMapMessage());
     }
     this.updatePrivateMembership();
     this.updateProximity();
-    sendDeskAssignmentNotices(this.clients, this.usernamesBySessionId, affectedOwners, this.officeId, this.mapConfigVersion);
+    sendDeskAssignmentNotices(this.clients, this.usernamesBySessionId, affectedOwners, this.officeId, this.desksVersion);
   }
 
   /** Keep collision footprints aligned with movable vehicle props in the scene. */

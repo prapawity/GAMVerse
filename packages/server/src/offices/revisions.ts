@@ -5,16 +5,17 @@ import { database } from "../infra/db.js";
 import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { persistDeskProjection } from "./deskRepository.js";
 import { OfficeActionError } from "./officeActionError.js";
-import { getOfficeRole, saveOfficeMapLayout } from "./repository.js";
+import { getOfficeRole, saveOfficeMapLayout, saveOfficeProps } from "./repository.js";
 import { keepRevision, REVISION_KINDS, type RevisionKind } from "./revisionStore.js";
 
-export type OfficeRevision = { id: string; kind: RevisionKind; itemCount: number; replacedBy: string; replacedAt: string };
+/** setAside: not an earlier state of the office but work that somebody could not save (keptWork.ts); replacedBy is that person. */
+export type OfficeRevision = { id: string; kind: RevisionKind; itemCount: number; replacedBy: string; replacedAt: string; setAside: boolean };
 const RESTORE_ROLES = ["owner", "admin", "maintainer"];
 const ACCESS_DENIED = "Only the office owner, admins and maintainers can use older versions.";
 const NOT_FOUND = "This version is no longer available.";
 const EDITING_OFF: Record<RevisionKind, string> = { props: "Prop editing is disabled platform-wide.", map: "Map editing is disabled platform-wide." };
 
-async function requireRestoreRole(actor: string, isMaintainer: boolean, officeId: string) {
+export async function requireRestoreRole(actor: string, isMaintainer: boolean, officeId: string) {
   const role = await getOfficeRole(actor, officeId, isMaintainer);
   if (!role || !RESTORE_ROLES.includes(role)) throw new OfficeActionError(403, ACCESS_DENIED);
 }
@@ -29,10 +30,10 @@ async function requireEditingOn(kind: RevisionKind, readFeatures: typeof readPla
 export async function listOfficeRevisions(actor: string, isMaintainer: boolean, officeId: string, store: Pool | null = database): Promise<OfficeRevision[]> {
   if (!store) throw new Error("Office versions require PostgreSQL.");
   await requireRestoreRole(actor, isMaintainer, officeId);
-  const result = await store.query<{ id: string; kind: RevisionKind; item_count: number; replaced_by: string; replaced_at: Date }>(
+  const result = await store.query<{ id: string; kind: RevisionKind; item_count: number; replaced_by: string; replaced_at: Date; set_aside: boolean }>(
     // Only "ORDER BY id" would sort the text, where 999 comes after 1000.
-    "SELECT id::text, kind, item_count, replaced_by, replaced_at FROM app_office_revisions versions WHERE office_id = $1 ORDER BY versions.id DESC", [officeId]);
-  return result.rows.map((row) => ({ id: row.id, kind: row.kind, itemCount: row.item_count, replacedBy: row.replaced_by, replacedAt: row.replaced_at.toISOString() }));
+    "SELECT id::text, kind, item_count, replaced_by, replaced_at, set_aside FROM app_office_revisions versions WHERE office_id = $1 ORDER BY versions.id DESC", [officeId]);
+  return result.rows.map((row) => ({ id: row.id, kind: row.kind, itemCount: row.item_count, replacedBy: row.replaced_by, replacedAt: row.replaced_at.toISOString(), setAside: row.set_aside }));
 }
 
 /** Puts the furniture back as it was. The state before this step is kept as well, so it can be undone again. */
@@ -72,8 +73,8 @@ export async function restoreOfficeRevision(actor: string, isMaintainer: boolean
   if (!store) throw new Error("Office versions require PostgreSQL.");
   await requireRestoreRole(actor, isMaintainer, officeId);
   if (typeof revisionId !== "string" || !/^\d{1,18}$/.test(revisionId)) throw new OfficeActionError(404, NOT_FOUND);
-  const found = await store.query<{ kind: RevisionKind; version: number; config: unknown }>(
-    "SELECT kind, version, CASE WHEN kind = 'map' THEN content END AS config FROM app_office_revisions WHERE office_id = $1 AND id = $2", [officeId, revisionId]);
+  const found = await store.query<{ kind: RevisionKind; version: number; set_aside: boolean; config: unknown }>(
+    "SELECT kind, version, set_aside, CASE WHEN kind = 'map' OR set_aside THEN content END AS config FROM app_office_revisions WHERE office_id = $1 AND id = $2", [officeId, revisionId]);
   const revision = found.rows[0];
   if (!revision || !REVISION_KINDS.includes(revision.kind)) throw new OfficeActionError(404, NOT_FOUND);
   await requireEditingOn(revision.kind, readFeatures);
@@ -81,10 +82,14 @@ export async function restoreOfficeRevision(actor: string, isMaintainer: boolean
     const current = await store.query<{ config_version: number }>("SELECT config_version FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
     // The normal map save checks it against the furniture of today and keeps the version it replaces.
     await saveOfficeMapLayout(actor, isMaintainer, officeId, { ...revision.config as object, configVersion: current.rows[0]?.config_version ?? 1 }, { store, role: getOfficeRole });
+  } else if (revision.set_aside) {
+    // This furniture was never in the office, so it is checked like every new save.
+    const current = await store.query<{ config_version: number }>("SELECT config_version FROM app_office_props WHERE office_id = $1", [officeId]);
+    await saveOfficeProps(actor, officeId, { props: revision.config, configVersion: current.rows[0]?.config_version ?? 1 }, isMaintainer, { store, role: getOfficeRole });
   }
   await transaction(store, async (client) => {
     if (revision.kind === "map") await returnDesks(client, officeId, revision.config);
-    else await restoreProps(client, actor, officeId, revisionId);
+    else if (!revision.set_aside) await restoreProps(client, actor, officeId, revisionId);
     await recordAuditEvent(client, { actorUsername: actor, action: "office.version_restored", targetType: "office", targetId: officeId, metadata: { kind: revision.kind, version: revision.version } });
   });
   return { kind: revision.kind };

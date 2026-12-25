@@ -9,19 +9,22 @@ class DeskStorage {
   readonly calls: string[] = [];
   member = true;
   owner: string | null = null;
-  version = 1;
+  /** The save of a map; a desk must leave it alone. */
+  readonly mapVersion = 1;
+  desksVersion = 0;
   released = false;
   config: unknown = { version: 1, layout: { zones: [{ id: "desk", kind: "private", name: "Desk", x: 2, z: 3, width: 4, depth: 4, color: "#ffffff" }] } };
   async query(sql: string, values: unknown[] = []) {
     this.calls.push(sql);
     if (sql.includes("SELECT 1 FROM app_offices")) return { rows: this.member ? [{}] : [], rowCount: this.member ? 1 : 0 };
-    if (sql.startsWith("SELECT config")) return { rows: [{ config: this.config, config_version: this.version }] };
+    if (sql.startsWith("SELECT config")) return { rows: [{ config: this.config, config_version: this.mapVersion, desks_version: this.desksVersion }] };
     if (sql.startsWith("SELECT id,")) return { rows: [{ id: DESK_ID, office_id: OFFICE_ID, zone_id: "desk", owner_username: this.owner }] };
     if (sql.startsWith("UPDATE app_office_desks")) this.owner = values[2] as string | null;
     if (sql.startsWith("UPDATE app_office_map_layouts")) {
       this.config = JSON.parse(String(values[1])) as unknown;
-      this.version += 1;
-      return { rows: [{ config: this.config, config_version: this.version }] };
+      assert.doesNotMatch(sql, /[^s]_version = config_version|config_version = /, "a desk owner is no change of the map");
+      this.desksVersion += 1;
+      return { rows: [{ config: this.config, config_version: this.mapVersion, desks_version: this.desksVersion }] };
     }
     return { rows: [] };
   }

@@ -2,13 +2,14 @@ import { changedPropPlacementError } from "./propPlacementCheck.js";
 import { tokenHash } from "../infra/tokenHash.js";
 import { revokeWaysBack } from "./shareLinks.js";
 import { lockOfficeMembers } from "./membershipLock.js";
-import { DeskRepository, projectOfficeDeskConfig, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
+import { DeskRepository, desksVersionOf, projectOfficeDeskConfig, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
 import type { Pool } from "pg";
 import { database } from "../infra/db.js";
 import { recordAuditEvent } from "../infra/audit.js";
 import { randomBytes } from "node:crypto";
 import { MAX_OFFICE_PROPS } from "./limits.js";
 import { keepRevision, LARGE_CHANGE_ITEMS } from "./revisionStore.js";
+import { lastMapEditor } from "./lastMapEditor.js";
 import { countPropsCutOff, DEFAULT_MAP_SIZE, isPropInside, type MapSize } from "./propBoundary.js";
 import { createRemovalGuard, type RemovalGuard } from "./removalGuard.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
@@ -36,7 +37,8 @@ export class OfficePropsVersionConflict extends Error {
 }
 
 export class OfficeMapVersionConflict extends Error {
-  constructor(readonly latest: { config: unknown; configVersion: number }) {
+  /** changedBy is the shown name of the person whose map is there now. */
+  constructor(readonly latest: { config: unknown; configVersion: number; changedBy: string | null }) {
     super("The office map changed since you opened the editor. Reload the map before saving your changes.");
     this.name = "OfficeMapVersionConflict";
   }
@@ -390,8 +392,8 @@ export async function getOfficeMapLayout(username: string, officeId: string, isM
   if (!database) throw new Error("Office maps require PostgreSQL.");
   const role = await getOfficeRole(username, officeId, isMaintainer);
   if (!role) throw new Error("Office not found or access denied.");
-  const result = await database.query<{ config: unknown; config_version: number }>(
-    "SELECT config, config_version FROM app_office_map_layouts WHERE office_id = $1",
+  const result = await database.query<{ config: unknown; config_version: number; desks_version: number }>(
+    "SELECT config, config_version, desks_version FROM app_office_map_layouts WHERE office_id = $1",
     [officeId],
   );
   const config = result.rows[0]?.config ?? EMPTY_OFFICE_MAP;
@@ -402,6 +404,7 @@ export async function getOfficeMapLayout(username: string, officeId: string, isM
   return {
     config: await projectOfficeDeskConfig(database, officeId, mergeOfficeProps(config, effectiveProps)),
     configVersion: result.rows[0]?.config_version ?? 1,
+    desksVersion: desksVersionOf(result.rows[0]),
   };
 }
 
@@ -496,8 +499,9 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
       const latestConfig = savedProps.rows[0]
         ? mergeOfficeProps(currentRow.config, readRoomLayout({ layout: { props: savedProps.rows[0].props } }).props)
         : currentRow.config;
+      const changedBy = await lastMapEditor(client, officeId);
       await client.query("ROLLBACK");
-      throw new OfficeMapVersionConflict({ config: latestConfig, configVersion: currentRow.config_version });
+      throw new OfficeMapVersionConflict({ config: latestConfig, configVersion: currentRow.config_version, changedBy });
     }
     // Serialize against props saves and use the latest server-owned props when
     // writing the map document. This prevents an older map draft (or one with
@@ -515,15 +519,15 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
     const canonicalLayout = await reconcileOfficeDesks(client, officeId, layout);
     await keepRevision(client, { officeId, kind: "map", replacedBy: actor, always: true });
     const persistedConfig = { version: 1, layout: { ...canonicalLayout, props: latestProps } };
-    const result = await client.query<{ config: unknown; config_version: number }>(
+    const result = await client.query<{ config: unknown; config_version: number; desks_version: number }>(
       `UPDATE app_office_map_layouts
        SET config_version = config_version + 1, config = $2::jsonb, updated_at = now()
-       WHERE office_id = $1 RETURNING config, config_version`,
+       WHERE office_id = $1 RETURNING config, config_version, desks_version`,
       [officeId, JSON.stringify(persistedConfig)],
     );
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
-    return { config: result.rows[0]!.config, configVersion: result.rows[0]!.config_version };
+    return { config: result.rows[0]!.config, configVersion: result.rows[0]!.config_version, desksVersion: desksVersionOf(result.rows[0]) };
   } catch (error) {
     if (!(error instanceof OfficeMapVersionConflict)) await client.query("ROLLBACK");
     throw error;

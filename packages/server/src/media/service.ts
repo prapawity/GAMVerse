@@ -1,3 +1,4 @@
+import { logServerError } from "../infra/logger.js";
 import { MediaAudience } from "./mediaAudience.js";
 import { zoneMediaReady, type ZoneMediaDescriptor } from "./zoneMediaDescriptor.js";
 import type { ConversationTokenMode } from "@gammyverse/shared";
@@ -37,6 +38,7 @@ export const mediaAudience = new MediaAudience({
     catch (error) { if (error instanceof ServerError && error.code === "not_found") return []; throw error; }
   },
   remove: removeZoneParticipants,
+  repeatedReturn: (roomName, identity) => logServerError("realtime", "media.stranger.returns", new Error("Somebody keeps coming back to a voice room without permission."), { roomName, identity }),
   nowMs: Date.now,
 });
 

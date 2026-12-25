@@ -54,7 +54,7 @@ test("Go to walks to a colleague behind corners, stands beside them, faces them 
   const last = kit.journey("ann").at(-1)!;
   assert.equal(last.status, "arrived"); assert.equal(last.name, "Bob");
   const ann = kit.player("ann"), apartM = distance(ann, kit.player("bob"));
-  assert.ok(apartM >= 0.85 && apartM <= 2.5, `${apartM} m apart`);
+  assert.ok(apartM >= 1.2 && apartM <= 2, `${apartM} m apart: at talking distance, not face to face`);
   assert.ok(Math.abs(ann.x - ROOM.x) < 4 && Math.abs(ann.z - ROOM.z) < 4, "in the same room, so both hear each other");
   const facing = Math.atan2(16 - ann.x, 1 - ann.z);
   assert.ok(Math.abs(Math.sin((ann.rotation - facing) / 2)) < 0.01, "looks at Bob");

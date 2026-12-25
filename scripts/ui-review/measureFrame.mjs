@@ -66,24 +66,24 @@ function frameProblems() {
   return found;
 }
 
-/** Where the bar and its first buttons stand while people with other names speak. */
-const barWhileTheySpeak = (names) => Promise.all([]).then(async () => {
+/** Where the bar and its buttons stand, and how large they are, while people with other names speak or the next appointment has another title. */
+const barWithNames = (names) => (async () => {
   const places = [];
   for (const name of names) {
-    const { talk } = window.frameStore.get();
-    window.frameStore.change({ talk: { ...talk, people: talk.people.map((person) => person.talking ? { ...person, name } : person) } });
+    const { talk, appointments } = window.frameStore.get();
+    window.frameStore.change(talk ? { talk: { ...talk, people: talk.people.map((person) => person.talking ? { ...person, name } : person) } } : { appointments: { ...appointments, items: appointments.items.map((entry) => ({ ...entry, title: name })) } });
     await new Promise((done) => setTimeout(done, 80));
-    places.push([".k-bar", "[data-state]", ".k-bar-btn.is-danger"].map((part) => { const { left, top } = document.querySelector(part).getBoundingClientRect(); return `${Math.round(left)},${Math.round(top)}`; }).join(" "));
+    places.push([".k-bar", "[data-state]", ".k-bar-btn.is-danger, .k-bar-btn.is-side"].map((part) => { const { left, top, width } = document.querySelector(part)?.getBoundingClientRect() ?? {}; return [left, top, width].map(Math.round).join(); }).join(" "));
   }
   return places;
-});
+})();
 
 const { browser, page, states, look } = await openFrame({ width, height }), found = new Map();
 let screens = 0;
 const note = (problem, where) => found.set(problem, [...found.get(problem) ?? [], where]);
 page.on("pageerror", (error) => note(`page error: ${error.message.slice(0, 200)}`, "?"));
 try {
-  await page.evaluate(`window.measure = () => { ${measure}; return measureScreen(); }; window.frameProblems = ${frameProblems}; window.barWhileTheySpeak = ${barWhileTheySpeak};`);
+  await page.evaluate(`window.measure = () => { ${measure}; return measureScreen(); }; window.frameProblems = ${frameProblems}; window.barWithNames = ${barWithNames};`);
   for (const lang of languages.split(",")) for (const text of texts.split(",").map(Number)) {
     for (const light of lights.split(",")) for (const state of only === "all" ? states : only.split(",")) {
       await look({ state, lang, text, light });
@@ -98,10 +98,10 @@ try {
         if (count < least[1]) note(`only ${count} of ${least[0]} on a page, ${least[1]} are wanted`, where);
       }
     }
-    for (const state of ["talk", "meeting"]) {
+    for (const state of ["talk", "meeting", "desk"]) {
       await look({ state, lang, text });
-      const places = await page.evaluate((names) => window.barWhileTheySpeak(names), SPEAKERS[lang]);
-      if (new Set(places).size > 1) note(`the bar moves with the name of the speaker: ${places.join(" | ")}`, `${state}/${lang}/${text}`);
+      const places = await page.evaluate((names) => window.barWithNames(names), SPEAKERS[lang]);
+      if (new Set(places).size > 1) note(`the bar moves with a name: ${places.join(" | ")}`, `${state}/${lang}/${text}`);
     }
   }
 } finally { await browser.close(); }

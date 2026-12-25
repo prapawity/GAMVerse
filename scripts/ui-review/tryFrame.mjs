@@ -110,12 +110,14 @@ const parts = {
     check("... and one press shows it", (await lines()).join().includes("late 0"), String(await lines()));
   },
   async "booking a room"() {
+    // Somebody else books the time that is written at the bottom of the panel, in the first room.
+    const takeIt = () => change(`(state) => { const time = document.querySelector(".k-panel > footer").innerText.match(/(\\d\\d):(\\d\\d)/), from = state.booking.dayMs + time[1] * ${HOUR_MS} + time[2] * 60000, items = state.booking.rooms.items; return { booking: { ...state.booking, rooms: { state: "ready", items: items.map((room, at) => at === 0 ? { ...room, taken: [...room.taken, { fromMs: from, toMs: from + ${HOUR_MS} }] } : room) } } }; }`);
     await at("book");
     const book = page.locator(".k-panel > footer").getByRole("button", { name: /Book/ }), chosen = await words(".k-panel > footer");
     await change("(state) => ({ nowMs: state.nowMs + 240000 })");
     await wait();
     check("the proposed time stays while minutes pass", await words(".k-panel > footer") === chosen, `${chosen} / ${await words(".k-panel > footer")}`);
-    await change(`(state) => { const time = document.querySelector(".k-panel > footer").innerText.match(/(\\d\\d):(\\d\\d)/), from = state.booking.dayMs + time[1] * ${HOUR_MS} + time[2] * 60000, items = state.booking.rooms.items; return { booking: { ...state.booking, rooms: { state: "ready", items: items.map((room, at) => at === 0 ? { ...room, taken: [...room.taken, { fromMs: from, toMs: from + ${HOUR_MS} }] } : room) } } }; }`);
+    await takeIt();
     await wait(60);
     await book.click();
     check("taken by somebody else: it says so, and a press that was on its way books nothing", await page.locator(".f-moved").count() === 1 && !await asked('"book"'), `${await words(".k-panel > footer")} ${await wishes()}`);
@@ -134,6 +136,14 @@ const parts = {
     await page.locator(".k-question").getByRole("button").last().click();
     await wait(150);
     check("... then gives it back", await asked("giveBack"));
+  },
+  async "a time that I chose myself and that is taken"() {
+    await at("book");
+    await page.locator(".f-line .k-answer, .f-line label", { hasText: "11:30" }).first().click();
+    await change(`(state) => ({ booking: { ...state.booking, rooms: { state: "ready", items: state.booking.rooms.items.map((room, at) => at === 0 ? { ...room, taken: [...room.taken, { fromMs: state.booking.dayMs + 11.5 * ${HOUR_MS}, toMs: state.booking.dayMs + 12.5 * ${HOUR_MS} }] } : room) } } })`);
+    await wait();
+    await page.locator(".k-panel > footer").getByRole("button", { name: /Book/ }).click({ force: true });
+    check("cannot be booked", !await asked('"book"'), String(await wishes()));
   },
   async "furnishing"() {
     await at("furnish");

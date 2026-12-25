@@ -7,6 +7,7 @@ export * from "./diagnostics.js";
 export { isValidAutoMoveInput, isValidTargetPlayerInput } from "./routeInputs.js";
 export * from "./privateConversations.js";
 export * from "./mediaModeration.js";
+export * from "./meetingRecording.js";
 export * from "./meetOffers.js";
 export * from "./conversationListening.js";
 export * from "./conversation.js";

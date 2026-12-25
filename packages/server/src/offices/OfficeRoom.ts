@@ -21,7 +21,7 @@ import { ConversationActions } from "./conversationActions.js";
 import { meetRoomRouteCandidates, meetingZoneIsEmpty, meetingZoneIsPublic, publicConversationApproachCandidates, publicNavigationDeniedZones, type MeetGeometry, type MeetRoutePlan, type MeetTravelParticipant } from "./meetRoutePlanner.js";
 import { SpatialConversations, type SpatialConversationMember } from "./spatialConversations.js";
 import { registerConversationMessages } from "./conversationMessages.js";
-import { CONVERSATION_SNAPSHOT_EVENT, type ConversationSnapshot } from "@gammyverse/shared";
+import { CONVERSATION_SNAPSHOT_EVENT, isMeetingRecordingMessage, type ConversationSnapshot } from "@gammyverse/shared";
 import { DeskMessages, registerDeskMessages } from "./deskMessages.js";
 import { AvailabilityMessages, applyPlayerAvailability, registerAvailabilityMessages } from "./availabilityMessages.js";
 import { disposedRoomSpotlightUsernames } from "./spotlightRoomDisposal.js";
@@ -48,7 +48,7 @@ import { database } from "../infra/db.js";
 import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { logServerError, logServerEvent } from "../infra/logger.js";
 import { PlayerSpatialInterest } from "./playerSpatialInterest.js";
-import { isMeetingRecordingMessage, MeetingRecordingConsent } from "./meetingRecording.js";
+import { MeetingRecordingConsent } from "./meetingRecording.js";
 
 // At most ceil(1000 / 30) = 34 input messages/s. Allow a three-second
 // buffered movement burst (102) plus 26 control/handshake messages.
@@ -1553,8 +1553,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       else this.privateZoneIdBySessionId.set(sessionId, current.id);
       this.recordMediaZoneActivity(sessionId, current, "enter");
     } else this.mediaZoneBySessionId.delete(sessionId);
-    if (previous?.kind === "meeting") this.meetingRecordingConsent?.membershipChanged(previous.id);
-    if (current?.kind === "meeting") this.meetingRecordingConsent?.membershipChanged(current.id);
+    if (previous?.kind === "meeting") this.meetingRecordingConsent?.left(sessionId, previous.id);
+    if (current?.kind === "meeting") this.meetingRecordingConsent?.arrived(sessionId, current.id, player.displayName);
     const client = this.clients.find((entry) => entry.sessionId === sessionId);
     if (client) this.sendMediaZone(client, sessionId);
     return transitions;
@@ -1562,6 +1562,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   private handleMeetingRecordingControl(client: Client, payload: unknown) {
     if (!isMeetingRecordingMessage(payload)) return;
+    if (payload.action === "status") { this.meetingRecordingConsent?.report(client.sessionId, payload.zoneId); return; }
     const zone = this.mediaZoneBySessionId.get(client.sessionId);
     if (!zone || zone.kind !== "meeting" || zone.id !== payload.zoneId || !this.meetingMembersBySessionId.has(client.sessionId)) {
       client.send("meeting-recording-state", { zoneId: payload.zoneId, requestId: payload.requestId, status: "error", message: "Join the meeting room before recording." });

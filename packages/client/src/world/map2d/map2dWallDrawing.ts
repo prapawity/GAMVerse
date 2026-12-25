@@ -2,6 +2,7 @@ import {
   ART_VOXELS_PER_M, doorLeaves, doorPaint, SEE_THROUGH, toneRgb, WALL_LOOKS, WALL_REPEAT_PX, WALL_REACH_M, wallPieces, withShipWindows, rgbHex,
   type DoorLeaf, type RoomLayout, type RoomLayoutWall, type WallFace, type WallPaint, type WallPiece,
 } from "@gammyverse/shared";
+import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
 import { MAP2D_VERTICAL_LIFT_RATIO, onLevelOf, worldToScreen, type Map2dProjection } from "./map2dProjection";
 import type { StandingThing } from "./map2dHills";
 import { onScreenPixel, smoothsArt } from "./map2dPixels";
@@ -13,6 +14,8 @@ const OCCLUDED_ALPHA = 0.25;
 const GLASS_TINT = [214, 240, 255, 34] as const;
 const ACTOR_HALF_WIDTH_M = 0.45;
 const LEAF_THICKNESS_M = 3 / ART_VOXELS_PER_M;
+/** The shoes of a person reach this far below the point on which they stand. */
+const SHOES_M = 0.12;
 
 export type Map2dActorPoint = { x: number; z: number; local?: boolean };
 type Rect = { left: number; top: number; right: number; bottom: number };
@@ -133,16 +136,38 @@ export type Map2dWallDrawItem = {
   draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, actors?: readonly Map2dActorPoint[], doorProgress?: DoorProgress): void;
 };
 
-function pieceItem(piece: WallPiece): Map2dWallDrawItem {
+/** An opening in a wall that runs away from us. The narrow end of the wall south of it would cover the face of everybody who walks through. */
+type SideDoorway = { wallId: string; x: number; from: number; to: number };
+const sideDoorways = (layout: RoomLayout): SideDoorway[] => layout.doors.flatMap((door) => {
+  const wall = map2dWallsById(layout).get(door.wallId), middle = wall && wall.z + door.offset;
+  return middle !== undefined && wall?.axis === "vertical" ? [{ wallId: wall.id, x: wall.x, from: middle - door.width / 2, to: middle + door.width / 2 }] : [];
+});
+const TOUCHES_M = 0.01;
+/** Whether a piece is the post at the near end of the doorway or the wall behind that post. */
+const isNearSideOf = (piece: WallPiece, { wallId, to }: SideDoorway) => piece.wallId === wallId && piece.z - piece.length / 2 <= to + TOUCHES_M && piece.z + piece.length / 2 >= to - TOUCHES_M;
+
+/** Leaves out the part of a drawing where this person is seen. */
+function keepClearOf(ctx: CanvasRenderingContext2D, p: Map2dProjection, person: Map2dActorPoint): void {
+  const { x, y } = worldToScreen(p, person), left = onScreenPixel(p, x - ACTOR_HALF_WIDTH_M * p.pxPerM), right = onScreenPixel(p, x + ACTOR_HALF_WIDTH_M * p.pxPerM);
+  const top = onScreenPixel(p, y - AVATAR_SCREEN_HEIGHT_M * p.pxPerM), bottom = onScreenPixel(p, y + SHOES_M * p.pxPerM);
+  ctx.beginPath();
+  ctx.rect(0, 0, p.widthPx, p.heightPx);
+  ctx.rect(left, top, right - left, bottom - top);
+  ctx.clip("evenodd");
+}
+
+function pieceItem(piece: WallPiece, doorway?: SideDoorway): Map2dWallDrawItem {
   const horizontal = piece.axis === "horizontal", width = horizontal ? piece.length : piece.thickness, depth = horizontal ? piece.thickness : piece.length, near = piece.z + depth / 2;
   const seeThrough = !horizontal || piece.post || WALL_LOOKS[piece.front.finish].glass;
+  const walksThrough = ({ x, z }: Map2dActorPoint) => z >= doorway!.from && z <= doorway!.to && Math.abs(x - doorway!.x) <= piece.thickness / 2 + ACTOR_HALF_WIDTH_M;
   return {
     // A wall lies in front of everything north of its near edge.
     depth: () => near, stands: { x: piece.x, z: piece.z, halfWidthM: width / 2, halfDepthM: depth / 2, levelReachM: WALL_REACH_M }, visualBounds: wallVisualBounds(piece.x, piece.z, width, depth, piece.height),
     ...(horizontal ? {} : { bounds: { left: piece.x - width / 2, right: piece.x + width / 2, far: piece.z - depth / 2, near } }),
     draw(ctx, p, actors = []) {
       ctx.save();
-      if (!seeThrough) ctx.globalAlpha = wallAlpha(piece, actors);
+      if (doorway) for (const actor of actors.filter(walksThrough)) keepClearOf(ctx, p, actor);
+      else if (!seeThrough) ctx.globalAlpha = wallAlpha(piece, actors);
       drawPiece(ctx, onLevelOf(p, piece, WALL_REACH_M), piece);
       ctx.restore();
     },
@@ -161,7 +186,10 @@ const itemsByLayout = new WeakMap<RoomLayout, readonly Map2dWallDrawItem[]>();
 /** Every wall, post and door leaf of the map as one thing to draw. */
 export function map2dWallDrawItems(layout: RoomLayout): readonly Map2dWallDrawItem[] {
   let items = itemsByLayout.get(layout);
-  if (!items) itemsByLayout.set(layout, (items = [...wallPieces(layout).map(pieceItem), ...doorLeaves(layout).map(leafItem)]));
+  if (!items) {
+    const doorways = sideDoorways(layout);
+    itemsByLayout.set(layout, (items = [...wallPieces(layout).map((piece) => pieceItem(piece, doorways.find((doorway) => isNearSideOf(piece, doorway)))), ...doorLeaves(layout).map(leafItem)]));
+  }
   return items;
 }
 

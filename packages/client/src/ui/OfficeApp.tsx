@@ -1402,8 +1402,7 @@ export function OfficeApp() {
     });
     voiceSessionRef.current = session;
     return () => {
-      voiceHold.end();
-      officeVoice.intent.reset();
+      voiceHold.end(); officeVoice.intent.reset();
       voiceTeardownRef.current = close();
       if (voiceSessionRef.current === session) voiceSessionRef.current = null;
     };
@@ -2277,8 +2276,6 @@ export function OfficeApp() {
         if (room.state) applyState(room.state);
         room.send("request-spatial-state");
 
-        voiceSessionRef.current?.resume(null, "realtime");
-        tellOfficeAgain(voiceSessionRef.current, [liveKitRoomRef.current, privateLiveKitRoomRef.current, proximityLiveKitRoomRef.current], reportVoiceActivity);
         const voiceConnection = voiceThroughConnection(voiceHold, voiceAudience, () => voiceSessionRef.current, () => {
           meetingZoneActiveRef.current = false;
           privateZoneIdRef.current = null;
@@ -2288,6 +2285,7 @@ export function OfficeApp() {
           proximityGroupIdRef.current = null;
           setProximityGroupId(null);
         });
+        tellOfficeAgain(voiceSessionRef.current, [liveKitRoomRef.current, privateLiveKitRoomRef.current, proximityLiveKitRoomRef.current], reportVoiceActivity);
         room.onDrop((code, reason) => {
           console.info(DROP_EVENT_LABEL, { roomId: room.roomId, sessionId: room.sessionId, code, reason });
           if (disposed) return;

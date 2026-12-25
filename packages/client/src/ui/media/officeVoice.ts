@@ -99,13 +99,18 @@ type HeldSession = Pick<VoiceRoomSession, "suspend" | "resume" | "suppressMedia"
 /** After these the office asks the person or the server anew, so nothing goes on meanwhile. */
 const VOICE_ENDS_AT_ONCE: readonly number[] = [SIGN_IN_CHANGED_CLOSE_CODE, NO_PLACE_CLOSE_CODE];
 
-/** What a loss of the office connection means for voice, which has a connection of its own. */
+/**
+ * What a loss of the office connection means for voice, which has a connection of its own. Call it once the line stands,
+ * also after a new entry: a period still running from the line before must not send away somebody who is back.
+ */
 export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | "end" | "held">, audience: Pick<VoiceAudience, "keep">, session: () => HeldSession | null, leavePlace: () => void) {
   const letGo = () => { leavePlace(); session()?.suspend("realtime"); };
+  const returned = () => { hold.back(); session()?.resume(null, "realtime"); };
+  returned();
   return {
     /** The conversation goes on; only a longer loss ends it. */
     lost(): void { audience.keep(); hold.start(letGo); },
-    returned(): void { hold.back(); session()?.resume(null, "realtime"); },
+    returned,
     /** Returns whether voice goes on although this connection is over. A planned restart gives everybody time to return. */
     ended(closeCode: number): boolean {
       if (closeCode === SERVER_RESTART_CLOSE_CODE) { audience.keep(); hold.start(letGo, PLANNED_RESTART_HOLD_MS); }

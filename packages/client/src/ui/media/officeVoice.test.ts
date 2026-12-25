@@ -97,6 +97,7 @@ test("a lost office connection keeps voice for the hold; only a longer loss or a
   const hold = new VoiceHold(() => {}, (callback, delayMs) => { timeUp = callback; heldForMs = delayMs; return () => { timeUp = () => {}; }; });
   const session = { suspend: (reason?: string) => { calls.push(`suspend ${reason}`); }, resume: (target: unknown, reason?: string) => { calls.push(`resume ${target} ${reason}`); }, suppressMedia: () => { calls.push("microphone and camera off"); } };
   const connection = voiceThroughConnection(hold, { keep: () => { kept++; } }, () => session, () => calls.push("leave place"));
+  assert.deepEqual(calls.splice(0), ["resume null realtime"], "the line stands");
   connection.lost(); assert.equal(hold.held, true); assert.equal(kept, 1, "the people who hear me stay the same"); assert.deepEqual(calls, [], "the conversation goes on"); assert.equal(connection.ended(DROPPED_CLOSE_CODE), true, "the time runs on while the page returns"); assert.deepEqual(calls, []); assert.equal(heldForMs, CONNECTION_GRACE_MS);
   timeUp(); assert.deepEqual(calls, ["leave place", "suspend realtime"]);
   connection.returned(); assert.equal(calls.at(-1), "resume null realtime");
@@ -114,4 +115,14 @@ test("a restarted office is told about the microphone of a conversation that has
   const told: string[] = []; const report = (room: string) => told.push(room);
   tellOfficeAgain({ heard: true }, [null, "talk", null], report); assert.deepEqual(told, ["talk"]);
   tellOfficeAgain({ heard: false }, ["talk"], report); tellOfficeAgain(null, ["talk"], report); tellOfficeAgain({ heard: true }, [null], report); assert.equal(told.length, 1);
+});
+
+test("who enters a restarted office anew is not sent out of voice when the time of the lost line is up", () => {
+  const calls: string[] = []; let timeUp = () => {};
+  const hold = new VoiceHold(() => {}, callback => { timeUp = callback; return () => { timeUp = () => {}; }; });
+  const session = { suspend: () => { calls.push("suspend"); }, resume: () => { calls.push("resume"); }, suppressMedia: () => { calls.push("off"); } };
+  const enter = () => voiceThroughConnection(hold, { keep: () => {} }, () => session, () => calls.push("leave place"));
+  const before = enter(); before.lost(); assert.equal(before.ended(DROPPED_CLOSE_CODE), true); calls.length = 0;
+  enter(); assert.equal(hold.held, true, "the others may still be on their way");
+  timeUp(); assert.deepEqual(calls, ["resume"]); assert.equal(hold.held, false);
 });

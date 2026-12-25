@@ -94,9 +94,10 @@ import { coveredZones, frostedZones, isCoveredPosition, isInsideZone } from "./z
 import { ZoneRoofs } from "./zoneRoofs";
 import { createShipCivicLots } from "./shipCivicLots";
 import { RoadsideSceneryVisibility } from "./roadsideScenery";
+import { registerJumpKey } from "./jumpKey";
 import { isKeyChord } from "./keyChord";
 import { menuOfSelected, type PropActionMenu } from "./propActionMenu";
-import { editorView } from "./camera/editorView";
+import { useEditorView } from "./camera/useEditorView";
 import { SetPreview, type PreviewSet } from "./setPreview";
 import { diffProps, isIncrementalProp, sceneStructureLayout, sceneStructureSignature } from "./props/incrementalProps";
 import { createInstancedSceneryBatches, isInstancedScenery } from "./instancedScenery";
@@ -933,12 +934,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     setWeaponInventoryOpen(false);
     if (document.pointerLockElement) document.exitPointerLock();
   }, [buildMode, mapEditMode, firstPersonViewRef]);
-  const returnTo2dRef = useRef(false);
-  useEffect(() => {
-    const { view } = cameraStateRef.current, next = editorView(mapEditMode, { view, returnTo2d: returnTo2dRef.current });
-    returnTo2dRef.current = next.returnTo2d;
-    if (next.view !== view) setMap2dView(next.view);
-  }, [mapEditMode]);
+  useEditorView(mapEditMode, cameraStateRef, setMap2dView);
   useEffect(() => { if (buildMode) return; movePropArmedIdRef.current = null; setMovePropArmedId(null); setPropActionMenu(null); }, [buildMode]);
   useEffect(() => {
     if (previousRoomKeyRef.current === cameraRoomKey && previousWorldKeyRef.current === activeRoomKey) return;
@@ -2822,32 +2818,11 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       event.preventDefault();
       toggleCameraViewRef.current();
     };
-    const isSpaceTextEntry = (target: EventTarget | null) => {
-      if (!(target instanceof Element)) return false;
-      const input = target instanceof HTMLInputElement ? target : null;
-      return Boolean(target.closest("textarea, [contenteditable='true']")
-        || (input && ["text", "search", "url", "tel", "email", "password"].includes(input.type)));
-    };
-    const onJumpKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== "Space" || isSpaceTextEntry(event.target)) return;
-      // Reserve Space for jumping. Prevent native button activation and any
-      // lower-level toolbar handlers from turning it into a toggle/action.
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      const target = event.target instanceof Element ? event.target : null;
-      if (event.repeat || appPausedRef.current || buildModeRef.current || mapEditModeRef.current || cameraStateRef.current.mode === "map2d" || target?.closest("[role='dialog']")) return;
-      const localId = localSessionIdRef.current;
-      const player = localId ? playersRef.current.get(localId) : undefined;
-      if (!player || player.vehicleId || player.sittingPropId) return;
-      buildCallbacksRef.current.onJump?.();
-    };
-    const onJumpKeyUp = (event: KeyboardEvent) => {
-      if (event.code !== "Space" || isSpaceTextEntry(event.target)) return;
-      // Some browsers synthesize a button click on Space keyup even after the
-      // keydown handler ran, so cancel that activation at both ends.
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    };
+    const stopJumpKey = registerJumpKey(window, (focused) => {
+      if (appPausedRef.current || buildModeRef.current || mapEditModeRef.current || cameraStateRef.current.mode === "map2d" || focused?.closest("[role='dialog']")) return;
+      const player = playersRef.current.get(localSessionIdRef.current ?? "");
+      if (player && !player.vehicleId && !player.sittingPropId) buildCallbacksRef.current.onJump?.();
+    });
     const onMapEditKeyDown = (event: KeyboardEvent) => {
       if (isKeyChord(event) || !mapEditModeRef.current || !mapEditMovementCodes.has(event.code)) return;
       const target = event.target;
@@ -2873,8 +2848,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     window.addEventListener("blur", stopGhostKey);
     window.addEventListener("keydown", onFirstPersonKeyDown);
     window.addEventListener("keydown", onCameraViewKeyDown);
-    window.addEventListener("keydown", onJumpKeyDown, true);
-    window.addEventListener("keyup", onJumpKeyUp, true);
     window.addEventListener("pointerdown", primeBlasterAudio, { once: true, capture: true });
     window.addEventListener("keydown", primeBlasterAudio, { once: true });
     window.addEventListener("keydown", onMapEditKeyDown);
@@ -3838,8 +3811,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       stopGhostKey();
       window.removeEventListener("keydown", onFirstPersonKeyDown);
       window.removeEventListener("keydown", onCameraViewKeyDown);
-      window.removeEventListener("keydown", onJumpKeyDown, true);
-      window.removeEventListener("keyup", onJumpKeyUp, true);
+      stopJumpKey();
       window.removeEventListener("pointerdown", primeBlasterAudio, true);
       window.removeEventListener("keydown", primeBlasterAudio);
       window.removeEventListener("keydown", onMapEditKeyDown);

@@ -4,7 +4,7 @@ import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { registerHooks } from "node:module";
-import { shareLine, shareSurface, type ShareView } from "./shareView";
+import { shareLine, shareSurface, shareTitle, type ShareView } from "./shareView";
 
 Object.assign(globalThis, { React });
 const cssLoader = registerHooks({ load(url, context, nextLoad) { return url.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : nextLoad(url, context); } });
@@ -37,4 +37,9 @@ test("the button in the row of controls stops the screen at every moment and say
   const button = (capturing: boolean, canStart: boolean, whyNot: string | null = null) => renderToStaticMarkup(createElement(ShareButton, { capturing, canStart, whyNot, onAction() {} }));
   assert.match(button(true, false, "Only listening"), /aria-label="Stop sharing screen"/); assert.doesNotMatch(button(true, false, "Only listening"), /disabled|Only listening/);
   assert.match(button(false, false, "Only listening"), /disabled=""[^>]*title="Only listening"/); assert.doesNotMatch(button(false, true), /disabled/);
+});
+
+test("the title of the tab says it as long as the screen is captured, and does not call a paused screen shared", () => {
+  assert.deepEqual(CAPTURED.map(shareTitle), CAPTURED.map(view => view.state === "on" ? "shareLine.titleOn" : "shareLine.titlePaused"));
+  assert.deepEqual([shareTitle({ state: "off" }), shareTitle({ state: "ended" })], [null, null]);
 });

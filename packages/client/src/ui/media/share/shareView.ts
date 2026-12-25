@@ -46,3 +46,8 @@ export function shareSurface(track: Pick<MediaStreamTrack, "label" | "getSetting
   const label = track.label.trim(), kind = SURFACE_KIND[(track.getSettings() as { displaySurface?: string }).displaySurface ?? ""] ?? "unknown";
   return { kind, name: label && !PROGRAM_NAME.test(label) ? label : null };
 }
+
+/** Stands in front of the title of the browser tab, because the presenter usually looks at another window. */
+export function shareTitle(view: ShareView): "shareLine.titleOn" | "shareLine.titlePaused" | null {
+  return !isCapturing(view) ? null : view.state === "on" ? "shareLine.titleOn" : "shareLine.titlePaused";
+}

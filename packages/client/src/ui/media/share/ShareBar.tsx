@@ -1,6 +1,7 @@
+import { useEffect } from "react";
 import { FeatherIcon } from "../../FeatherIcon";
 import { useWords } from "../../words/useWords";
-import { SHARE_ACTION_WORD, shareLine, type ShareAction, type ShareLine, type ShareView } from "./shareView";
+import { SHARE_ACTION_WORD, shareLine, shareTitle, type ShareAction, type ShareLine, type ShareView } from "./shareView";
 import "./ShareBar.css";
 
 /** So many names stand in the sentence; the others are counted. */
@@ -18,6 +19,13 @@ export function useShareText(): (line: ShareLine) => string {
 /** Stands as long as the screen is captured: what is shared, who sees it, and the button that stops it. */
 export function ShareBar({ view, canStart, onAction }: { view: ShareView; /** There is a conversation in which one may share. */ canStart: boolean; onAction(action: ShareAction): void }) {
   const say = useWords() as (key: string) => string, text = useShareText(), line = shareLine(view, canStart);
+  const word = shareTitle(view), title = word && say(word);
+  useEffect(() => {
+    if (!title) return;
+    const before = document.title;
+    document.title = `${title} · ${before}`;
+    return () => { document.title = before; };
+  }, [title]);
   if (!line) return null;
   return <div className={`office-context-notice share-bar is-${line.look}`} role="status">
     <span>{text(line)}</span>

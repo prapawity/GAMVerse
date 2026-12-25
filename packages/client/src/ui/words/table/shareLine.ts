@@ -9,6 +9,8 @@ export const SHARE_LINE = {
   "shareLine.pausedAlone": { th: "หยุดแชร์จอชั่วคราว ตอนนี้ไม่มีใครอยู่กับคุณ", en: "Your screen is paused. Nobody is with you now" },
   "shareLine.asking": { th: "หยุดแชร์จอชั่วคราว ให้ {names} เห็นด้วยไหม", en: "Your screen is paused. Show it to {names} too?" },
   "shareLine.ended": { th: "เลิกแชร์จอแล้ว เพราะหยุดไปนานเกิน 2 นาที", en: "Your screen is no longer shared. It was paused for over 2 minutes" },
+  "shareLine.titleOn": { th: "กำลังแชร์จอ", en: "Sharing your screen" },
+  "shareLine.titlePaused": { th: "จอหยุดแชร์ชั่วคราว", en: "Screen paused" },
   "shareLine.stop": { th: "หยุดแชร์", en: "Stop sharing" },
   "shareLine.show": { th: "ให้เห็นจอ", en: "Show my screen" },
   "shareLine.again": { th: "แชร์อีกครั้ง", en: "Share again" },

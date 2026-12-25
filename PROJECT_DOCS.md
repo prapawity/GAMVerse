@@ -306,9 +306,10 @@ The poses, gestures and things are ready in `shared/src/people` and both views d
 
 
 ### Older screens in the new frame
-The office itself stands in the dark frame. Lobby, sign-in, way in, profile, password, permissions, page guides and the maintainer pages have its colours
-(`client/src/ui/theme/retroNebula.css` maps the old names to the tokens) but still their old build, English words and smaller letters. Move them to `ui/kit` and `ui/words` one screen
-at a time, then delete `retroNebula.css`, `settings/olderScreens.css` and the rest of `styles.css`.
+The office and the way into it (sign-in, register, password, lobby, create office, profile, settings, way in, waiting and error pages) are built from `ui/kit` and `ui/words`, in Thai and English
+(`ui/entry/EntryPage.tsx`, `ui/lobby/OfficeLobby.tsx`, `ui/settings/SettingsWindow.tsx`; sentences of the server through `ui/words/serverText.ts`). Still in their old build, in English and with small letters: the maintainer
+pages with `LobbyDirectory`. Move them too, then delete `theme/retroNebula.css`, `settings/olderScreens.css`, `lobby/LobbyDirectory.css` and the rules of the old sign-in, lobby, way-in and drawer that are left in `styles.css`.
+Names of the special moves of the figures are English in both languages.
 Fonts: Silkscreen, IBM Plex Sans and GAMVerse Thai Looped (IBM Plex Sans Thai Looped cut to the Thai letters and renamed as its licence asks; all OFL, licences in `client/public/fonts`), declared in `client/src/ui/theme/fonts.css`.
 
 ### Spaceship theme and 2D

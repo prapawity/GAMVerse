@@ -206,7 +206,8 @@ export class ScreenShare {
       console.warn("[share] the screen could not be published", cause);
       this.cancelRetry = this.schedule(() => { this.cancelRetry = null; this.update(); }, SHARE_PUBLISH_RETRY_MS);
     } finally {
-      if (this.publishing === room) this.publishing = null;
+      // A late answer to a share that has ended says nothing about the next one in the same room.
+      if (this.publishing === room && this.capture === capture) this.publishing = null;
     }
     this.update();
   }
@@ -222,7 +223,7 @@ export class ScreenShare {
     try { await this.goesOut(room, capture, sound); } catch (cause) {
       if (this.live?.room !== room || this.capture !== capture) return;
       console.warn("[share] the sound of the screen could not be published", cause);
-      this.cancelSoundRetry = this.schedule(() => { this.cancelSoundRetry = null; void this.publishSound(room, capture, sound); }, SHARE_PUBLISH_RETRY_MS);
+      this.cancelSoundRetry = this.schedule(() => { this.cancelSoundRetry = null; if (this.live?.room === room && this.capture === capture) void this.publishSound(room, capture, sound); }, SHARE_PUBLISH_RETRY_MS);
     }
   }
   /** A sleeping computer notices nothing. When it wakes after a long time, the screen must not go on by itself. */

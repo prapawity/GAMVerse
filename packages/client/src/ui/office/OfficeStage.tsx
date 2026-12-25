@@ -113,7 +113,7 @@ export function OfficeStage(props: OfficeStageProps) {
   const bookings = useOfficeBookings({ endpoint, office, username: me, zones, room: line.room, looking: ui.panel === "rooms", tell: ui.tell });
   const activities = useActivity(endpoint, office.id, ui.panel === "missed");
   const members = useOfficeDirectory(endpoint, office.id, line.status).members;
-  const tried = useDevices({ looking: ui.panel === "settings", ...devices, store: ui.store, shelf, micOn: voice.micFacts.on, micInUse: voice.micInUse });
+  const tried = useDevices({ looking: ui.panel === "settings", ...devices, store: ui.store, shelf, micOn: voice.micFacts.held, micInUse: voice.micInUse });
 
   // Where everybody is: the rule of the office for me, their own place for the others.
   const zoneAt = (person: Pick<OfficePerson, "x" | "z">) => smallestZoneAt(zones, person), mine = props.playersRef.current.get(line.mySession ?? "");

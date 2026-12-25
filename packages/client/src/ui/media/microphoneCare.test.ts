@@ -225,3 +225,9 @@ test("the mic of a talk is told only while it is on: with its track, or without 
   c.source.readyState = "ended"; assert.deepEqual(c.care.inUse(), { track: null });
   c.off(); assert.equal(c.care.inUse(), null);
 });
+
+test("while the voice line is being repaired the mic still belongs to the talk, so a trial opens no second one", async () => {
+  const c = computer(), target = { kind: "meeting", id: "room", officeId: "office", sessionKey: "entry" } as const; await flush(); c.on(); c.care.sessionChanged({ muted: false, connected: false, target }); c.care.trackChanged(null);
+  assert.deepEqual([c.care.facts().on, c.care.facts().held, c.care.inUse()], [false, true, { track: null }]);
+  c.care.sessionChanged({ muted: false, connected: false, target: null }); assert.equal(c.care.inUse(), null, "the talk is over");
+});

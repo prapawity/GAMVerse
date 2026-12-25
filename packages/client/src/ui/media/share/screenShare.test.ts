@@ -219,3 +219,9 @@ test("the room is lost while the picture is on its way: a late answer does not c
   f.lost(); f.says(null); answer(); await flush(); assert.deepEqual([f.state(), f.picture.stops(), f.log], ["paused", 0, ["shown in room 1"]], "the sound does not follow into the lost room");
   f.says(talk("talk-2", ["ann"])); await f.enter("room 2", "talk-2"); assert.deepEqual([f.state(), f.log.at(-1)], ["on", "shown in room 2"]);
 });
+
+test("a late answer to a share that was stopped does not send the next one twice", async () => {
+  const answers: (() => void)[] = []; const f = await withSound(() => new Promise<void>(resolve => { answers.push(resolve); }));
+  f.share.stop(); f.chooseWith(async () => [screen().track]); await f.share.start(); await flush(); assert.equal(answers.length, 2);
+  answers[0]!(); await flush(); f.says(f.now()); await flush(); assert.equal(answers.length, 2); answers[1]!(); await flush(); assert.equal(f.state(), "on");
+});

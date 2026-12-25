@@ -17,6 +17,8 @@ export const NO_SOUND_SOURCE_MS = 2_000;
 export interface MicrophoneFacts {
   /** The person has it on, and voice is connected. */
   readonly on: boolean;
+  /** The person's mic belongs to a talk and is not off, also while the voice line is being repaired: nothing else may open it. */
+  readonly held: boolean;
   /** A press would switch it on now: voice is connected, and the person may speak here. */
   readonly canTurnOn: boolean;
   /** The computer has taken it away, for example for a phone call. Nobody hears the person; it comes back by itself. */
@@ -33,7 +35,7 @@ export interface MicrophoneFacts {
 /** The mic that a talk has open. track null: it changes to another device at this moment. */
 export interface MicrophoneInUse { readonly track: MediaStreamTrack | null }
 export type MicrophoneSaying = "back";
-export const NO_MICROPHONE_FACTS: MicrophoneFacts = { on: false, canTurnOn: false, interrupted: false, silent: false, stopped: null, found: null, offInNewGroup: false };
+export const NO_MICROPHONE_FACTS: MicrophoneFacts = { on: false, held: false, canTurnOn: false, interrupted: false, silent: false, stopped: null, found: null, offInNewGroup: false };
 
 export interface MicrophoneCareDependencies {
   listDevices(): Promise<MediaDeviceEntry[]>;
@@ -84,9 +86,9 @@ export class MicrophoneCare {
   constructor(private readonly dependencies: MicrophoneCareDependencies) {}
 
   readonly facts = (): MicrophoneFacts => this.state;
-  /** null: my mic is off, or I am in no talk. */
+  /** null: my mic is off, or I am in no talk. While the line is being repaired it stays with the talk. */
   readonly inUse = (): MicrophoneInUse | null => {
-    if (!this.state.on) return null;
+    if (!this.state.held) return null;
     const track = this.track && capturedTrack(this.track);
     return { track: track?.readyState === "live" ? track : null };
   };
@@ -110,11 +112,11 @@ export class MicrophoneCare {
   }
 
   // What the voice session says.
-  sessionChanged({ muted, connected }: Pick<VoiceSessionState, "muted" | "connected">): void {
+  sessionChanged({ muted, connected, target = null }: Pick<VoiceSessionState, "muted" | "connected"> & Partial<Pick<VoiceSessionState, "target">>): void {
     this.muted = muted;
     this.connected = connected;
     if (!muted) this.wanted = true;
-    this.publish({ on: !muted && connected, canTurnOn: connected && this.maySpeak, ...(muted ? {} : { stopped: null, offInNewGroup: false }) });
+    this.publish({ on: !muted && connected, held: !muted && (connected || target !== null), canTurnOn: connected && this.maySpeak, ...(muted ? {} : { stopped: null, offInNewGroup: false }) });
     this.look();
   }
   roomChanged(room: CareRoom | null): void {

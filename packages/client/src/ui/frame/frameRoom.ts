@@ -8,6 +8,8 @@ export interface FrameRoom {
   readonly wide: boolean;
   /** Little height: fewer rows, titles without a second line. */
   readonly low: boolean;
+  /** No room for whole cards in a list: tiles are lower, and the button stands in the head. */
+  readonly short: boolean;
   /** A phone with large letters: words before pictures. */
   readonly tight: boolean;
 }
@@ -16,11 +18,11 @@ export interface FrameRoom {
 export const PHONE_MOST_PX = 800;
 /** Larger letters leave no room for whole words on a phone, see tokens.css. */
 export const PHONE_LETTERS_MOST = 125; // per cent
-const WIDE_LEAST_PX = 1300, LOW_BELOW_PX = 640, TIGHT_BELOW_PX = 380; // at normal letters
+const WIDE_LEAST_PX = 1300, LOW_BELOW_PX = 640, SHORT_BELOW_PX = 860, TIGHT_BELOW_PX = 380; // at normal letters
 
 export function frameRoom(widthPx: number, heightPx: number, letters: number): FrameRoom {
   const phone = widthPx <= PHONE_MOST_PX, size = (phone ? Math.min(letters, PHONE_LETTERS_MOST) : letters) / 100;
-  return { phone, wide: !phone && widthPx / size >= WIDE_LEAST_PX, low: heightPx / size < LOW_BELOW_PX, tight: phone && widthPx / size < TIGHT_BELOW_PX };
+  return { phone, wide: !phone && widthPx / size >= WIDE_LEAST_PX, low: heightPx / size < LOW_BELOW_PX, short: heightPx / size < SHORT_BELOW_PX, tight: phone && widthPx / size < TIGHT_BELOW_PX };
 }
 
 /** Whole sentences stand in the bar from these widths on (px at normal letters). A talk needs its tools beside them, and English words are longer. */

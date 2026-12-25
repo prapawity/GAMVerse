@@ -2,7 +2,7 @@ import type { Audience, Device, FrameState, Line, SharedScreen, Talk } from "../
 import type { ConversationKind } from "@gammyverse/shared";
 import { nameOf, type Here } from "./people";
 
-type Member = { readonly username: string; readonly sessionId: string; readonly displayName: string; readonly characterId: string };
+type Member = { readonly username: string; readonly sessionId: string; readonly mediaIdentity: string; readonly displayName: string; readonly characterId: string };
 export interface TalkSource {
   readonly here: Here; readonly me: string;
   readonly conversation: { readonly kind: ConversationKind; readonly members: readonly Member[] } | null;
@@ -12,11 +12,12 @@ export interface TalkSource {
   readonly meeting: { readonly title: string; readonly toMs: number } | null;
   /** A picture or a recording of mine runs, so there is something to see and to stop although nobody else is here. */ readonly busyAlone: boolean;
   readonly locked: boolean | null; readonly recording: Talk["recording"];
+  /** Who is in the voice room with me; null while I am not in it myself, so nobody knows. */ readonly present: ReadonlySet<string> | null;
   loudnessOf(username: string): number; pictureOf(characterId: string): string | null;
 }
 
 /** The talk I take part in. Alone in a room is no talk. A desk room is a talk too: nobody holds a meeting there. */
-export function talkOf({ here, me, conversation, mode, sinceMs, place, meeting, locked, recording, busyAlone, loudnessOf, pictureOf }: TalkSource, before: Talk | null): Talk | null {
+export function talkOf({ here, me, conversation, mode, sinceMs, place, meeting, locked, recording, busyAlone, present, loudnessOf, pictureOf }: TalkSource, before: Talk | null): Talk | null {
   if (!conversation || mode !== "join") return null;
   const others = conversation.members.filter((member) => member.username !== me), inRoom = conversation.kind === "meeting";
   if (others.length === 0 && !busyAlone) return null;
@@ -29,7 +30,7 @@ export function talkOf({ here, me, conversation, mode, sinceMs, place, meeting, 
       return {
         id: member.username, name: person ? nameOf(person) : member.displayName || member.username, picture: pictureOf(person?.characterId ?? member.characterId),
         mic: person?.microphoneEnabled ?? false, camera: person?.cameraEnabled ?? false, handUp: person?.handRaised ?? false, talking: talking.has(member.username) && (person?.microphoneEnabled ?? false),
-        ...(lineLost ? { lineLost } : {}), loudness: loudnessOf(member.username),
+        ...(lineLost ? { lineLost } : present && !present.has(member.mediaIdentity) ? { notListening: true } : {}), loudness: loudnessOf(member.username),
       };
     }),
     myHandUp: here.find(([, person]) => person.username === me)?.[1].handRaised ?? false, locked, recording,
@@ -46,13 +47,16 @@ export function withSpeakers(talk: Talk | null, speaking: ReadonlySet<string>): 
   return people.some((person, at) => person !== talk.people[at]) ? { ...talk, people } : talk;
 }
 
-/** Who gets what I send, by the same rule that the voice server is told (voiceAudience.ts). null: the voice line is not there yet. */
-export function audienceOf({ conversation, me, mode, connected, nearby, toAll }: { conversation: TalkSource["conversation"]; me: string; mode: TalkSource["mode"]; connected: boolean; nearby: ReadonlySet<string>; toAll: boolean }): Audience {
+/**
+ * Who gets what I send: whoever is in the voice room now and may receive it by the rule that the voice server is told (voiceAudience.ts).
+ * Somebody who has left the talk or is busy still stands there, but hears nothing. present null: the voice line is not there yet.
+ */
+export function audienceOf({ conversation, me, mode, present, nearby }: { conversation: TalkSource["conversation"]; me: string; mode: TalkSource["mode"]; present: ReadonlySet<string> | null; nearby: ReadonlySet<string> }): Pick<Audience, "hear" | "see"> {
   const others = mode === "join" && conversation ? conversation.members.filter((member) => member.username !== me) : [];
-  if (others.length === 0) return { hear: 0, see: 0, toAll };
-  if (!connected) return { hear: null, see: null, toAll };
-  const hear = conversation?.kind === "proximity" ? others.filter((member) => nearby.has(member.sessionId)).length : others.length;
-  return { hear, see: others.length, toAll };
+  if (others.length === 0) return { hear: 0, see: 0 };
+  if (!present) return { hear: null, see: null };
+  const there = others.filter((member) => present.has(member.mediaIdentity)), hear = conversation?.kind === "proximity" ? there.filter((member) => nearby.has(member.sessionId)).length : there.length;
+  return { hear, see: there.length };
 }
 
 export type DeviceTrouble = Readonly<Partial<Record<"mic" | "camera", "blocked" | "missing" | "inUse">>>;

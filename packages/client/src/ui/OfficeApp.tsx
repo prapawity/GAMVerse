@@ -29,7 +29,9 @@ import { NO_MAP_CONTROLS, type MapControls, type MapLook } from "../world/contro
 import type { FreeBox } from "../world/controls/freeMiddle";
 import { readVoiceRosterActivity } from "./media/voiceRosterActivity";
 import { useOfficeSocial } from "./social/useOfficeSocial";
-import { OfficeSocialOverlay } from "./social/OfficeSocialOverlay";
+import { turnOffOthers, type MediaSource } from "./media/turnOffOthers";
+import { useOnAir } from "./social/useOnAir";
+import { OfficeSocialOverlay, OfficeSpeech } from "./social/OfficeSocialOverlay";
 import { OfficeGeneralSettings } from "./workspace/OfficeGeneralSettings";
 import { OfficeSettingsDialog } from "./workspace/OfficeSettingsDialog";
 import { OfficeThemeSettings } from "./workspace/OfficeThemeSettings";
@@ -267,7 +269,7 @@ export function OfficeApp() {
   const ui = useFrameUi();
   const wholeMapRef = useRef(false);
   wholeMapRef.current = ui.whole;
-  const [onAir, setOnAir] = useState({ sound: false, picture: false });
+  const onAir = useOnAir();
   const playersRef = useRef<Map<string, PlayerSnapshot>>(new Map());
   const blasterEventsRef = useRef<BlasterShotEvent[]>([]);
   const jumpStartedAtRef = useRef(new Map<string, number>());
@@ -526,7 +528,8 @@ export function OfficeApp() {
   const characterPanelMounted = usePanelPresence(characterPanelOpen);
   const clearVoiceMediaNotice = useCallback(() => setVoiceMediaNotice(null), []);
   const clearVoiceError = useCallback(() => setVoiceError(null), []);
-  useAutoDismiss(voiceMediaNotice && !deviceTrouble(voiceMediaNotice) ? voiceMediaNotice : null, clearVoiceMediaNotice, VOICE_NOTICE_DISMISS_MS);
+  // What the loss of the line did is said until the line is back, and then as long as everything else.
+  useAutoDismiss(status === "connected" && voiceMediaNotice && !deviceTrouble(voiceMediaNotice) ? voiceMediaNotice : null, clearVoiceMediaNotice, VOICE_NOTICE_DISMISS_MS);
   useAutoDismiss(voiceError && !deviceTrouble(voiceError) ? voiceError : null, clearVoiceError, VOICE_NOTICE_DISMISS_MS);
   const closeCharacterPanel = useCallback(() => setCharacterPanelOpen(false), []);
   useWorkspacePanelOutsideDismiss(characterPanelOpen, closeCharacterPanel, ACCOUNT_DRAWER_KEEP_OPEN_SELECTOR);
@@ -929,19 +932,10 @@ export function OfficeApp() {
     remoteAudio.output.refreshVolumes();
   };
 
-  const moderateVoiceMedia = async (source: "microphone" | "camera" | "screen_share", targetUsername?: string) => {
-    const office = activeOffice;
-    if (!office) return;
-    try {
-      const response = await fetch(`${endpoint}/media/moderate`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ officeId: office.id, targetUsername, source, all: !targetUsername }),
-      });
-      if (!response.ok) throw new Error("Not turned off.");
-      ui.tell(targetUsername ? ["media.otherOff", { name: personNameRef.current(targetUsername) }] : [source === "microphone" ? "media.allMicsOff" : "media.allCamerasOff"]);
-    } catch { ui.tell(["media.moderateFailed"], { problem: true }); }
+  const moderateVoiceMedia = async (source: MediaSource, username: string | null) => {
+    if (!activeOffice) return;
+    const { text, problem } = await turnOffOthers(endpoint, activeOffice.id, source, username === null ? null : { username, name: personNameRef.current(username) });
+    ui.tell(text, { problem });
   };
 
   const activateOffice = (office: Office, syncUrl = true) => {
@@ -2271,19 +2265,20 @@ export function OfficeApp() {
           leave: (then) => leaveGuard.ask(() => { furnitureEditor.close(); then?.(); }),
         }}
         map={<WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} controlsRef={mapControlsRef} freeBoxRef={freeBoxRef} onLookChange={setMapLook} onFirstPersonChange={setEyeLevel} selectedPlayerId={people.find(([, person]) => person.username === ui.chosen)?.[0] ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelDestination={journeys.view.destination} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction)} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapTool === "outside"} previewSet={modifyPropsOpen && placingSet ? placingSetPlan : undefined} selectedAsset={mapTool === "outside" ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={framedPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placingSet ? placeOfficeSet(position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) { if (!placingSet) setInHand(EMPTY_HAND); } else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} spawnPlacementMode={mapTool === "entrance"} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapTool === "drawRoom"} onZoneAreaDrawn={(area) => { setNewRoom(planOf(area)); setMapTool(null); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={destination => { if (!appPausedRef.current) journeys.toPlace(destination); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") ui.person(player.username); }} onGhostModeChange={setGhostMode} />}
+        speech={<OfficeSpeech social={social} room={liveRoom as unknown as ChatTransport | null} endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} sessionKey={localSessionIdRef.current} line={onAir.line} remoteAudio={remoteAudio.output} voiceHeld={voiceHold.active} />}
         line={{ status, problem: connectionProblem, nextTryAtMs: rejoin.nextTryAtMs, room: liveRoom as unknown as (ChatTransport & { sessionId: string }) | null, mySession: localSessionIdRef.current }}
         here={people} playersRef={playersRef} mySessionRef={localSessionIdRef} myStatus={userStatus} saveProblem={availability.error !== null} layout={displayedOfficeMapLayout} seats={meetingRoomCapacities}
         voiceZoneId={meetingZoneId ?? privateZoneId} doorZoneId={zonePrivacyTargetId}
         desk={{ myZoneId: officeDesks.ownDesk?.zoneId ?? null, freeZoneId: activeDeskZone && !activeDeskZone.ownerUsername && canClaimAnyDesk ? activeDeskZone.id : null, news: deskAssignmentNotice.notice !== null, problem: deskClaimError !== null }}
-        conversations={officeConversations} journeys={journeys} following={following} followers={followAlerts} waves={waves.waves} social={social} onAir={onAir} recording={meetingRecording} viewer={remoteMediaViewer}
+        conversations={officeConversations} journeys={journeys} following={following} followers={followAlerts} waves={waves.waves} social={social} air={onAir.air} recording={meetingRecording} viewer={remoteMediaViewer}
         voice={{ connected: selectedVoiceConnected, reconnecting: voiceReconnecting, held: voiceHold.active, mic: !selectedMicMuted, camera: cameraEnabled, screen: screenShareEnabled, own: localPreviewTiles, notice: voiceMediaNotice, error: voiceError, headphonesOff, soundBlocked: remoteAudio.blocked, loudnessOf: (username) => participantAudioLevels.get(username.toLocaleLowerCase()) ?? 1 }}
         devices={{ camera: cameraDeviceId, mic: audioDevicePreferences.inputDeviceId, speaker: audioDevicePreferences.outputDeviceId, background: cameraBackgroundMode, lessNoise: noiseReductionEnabled }}
         invite={officeShare} look={mapLook} throughEyes={eyeLevel} walkPad={<WalkPad turns={eyeLevel} heldKeysRef={heldKeysRef} onChange={() => sendHeldMovementRef.current()} off={status !== "connected"} />} google={googleHasPassword === false} mayInstall={pwaInstall.canInstall}
         acts={{
-          send: (event, payload) => roomRef.current?.send(event, payload), journeys, meet: meetOffers, waves, copyRoomLink: (zone) => copyLink(createMeetingRoomUrl(window.location.origin, activeOffice.id, zone)),
+          send: (event, payload) => roomRef.current?.send(event, payload), air: onAir.line.send, journeys, meet: meetOffers, waves, copyRoomLink: (zone) => copyLink(createMeetingRoomUrl(window.location.origin, activeOffice.id, zone)),
           voice: {
             mic: (on) => { void voiceSessionRef.current?.setMuted(!on); }, camera: (on) => { void switchCamera(on); }, share: (on) => { void switchScreenShare(on); }, hearOthers: (on) => { if (on === headphonesOff) toggleHeadphones(); },
-            again: () => voiceSessionRef.current?.reconnect(), unlock: () => remoteAudio.output.unlock(), loudness: setParticipantAudioLevel, turnOff: (what, person) => { void moderateVoiceMedia(what, person ?? undefined); },
+            again: () => voiceSessionRef.current?.reconnect(), unlock: () => remoteAudio.output.unlock(), loudness: setParticipantAudioLevel, turnOff: (what, person) => { void moderateVoiceMedia(what, person); },
             forgetTrouble: () => { setVoiceError(null); setVoiceMediaNotice(null); },
           },
           desks: { goToMine: returnToDesk, take: (zone) => { void claimDeskZone(zone); }, giveBack: () => { if (officeDesks.ownDesk) void unclaimDeskZone(officeDesks.ownDesk.zoneId).then((done) => { if (done) ui.tell(["desk.givenBack"]); }); }, forgetNews: deskAssignmentNotice.dismiss },
@@ -2311,8 +2306,7 @@ export function OfficeApp() {
             },
           },
         }} />
-      <OfficeSocialOverlay social={social} room={liveRoom as unknown as ChatTransport | null} endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} sessionKey={localSessionIdRef.current}
-        onAir={(sound, picture) => setOnAir({ sound, picture })} remoteAudio={remoteAudio.output} voiceHeld={voiceHold.active} />
+      <OfficeSocialOverlay social={social} />
       {conversationsOpen && <TalksDialog model={officeConversations} connected={status === "connected"} onClose={() => setConversationsOpen(false)}
         onApproach={(id) => { journeys.ask(null, (requestId) => publicConversations.approach(id, requestId)); }} />}
       {blasterHitNotice !== null && <div className="blaster-hit-feedback" key={blasterHitNotice} aria-hidden="true" />}

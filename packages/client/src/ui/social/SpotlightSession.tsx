@@ -15,8 +15,10 @@ import {
   type SpotlightConsent,
   spotlightSessionKey,
 } from "./socialState";
-import { NO_SPOTLIGHT_MEDIA, NOTHING_SHARED, sameSpotlightMedia, spotlightMedia, spotlightSharing, spotlightSharingLabel, type SpotlightSharing } from "./spotlightMedia";
-import { Button, Icon, type IconName } from "../kit";
+import { NO_SPOTLIGHT_MEDIA, sameSpotlightMedia, spotlightMedia } from "./spotlightMedia";
+import { onAirOf, type OnAir } from "./onAir";
+import type { AirLine } from "./useOnAir";
+import { Button, Icon } from "../kit";
 import { useWords } from "../words/useWords";
 import { SpotlightStage } from "./SpotlightStage";
 
@@ -36,10 +38,10 @@ interface SpotlightProps {
   onDeclineRequest(requestId: string): void;
   onCancelRequest(requestId: string): void;
   onLeave(): void;
-  /** Whether my own sound and picture really go to the whole office now. */
-  onAir(sound: boolean, picture: boolean): void;
+  /** Tells what of mine really goes out, and takes the presses on mic, camera and share. */
+  line: AirLine;
 }
-const canShareScreen = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
+const NOTHING_YET: OnAir = { mic: false, camera: false, share: false, cameraTrack: null, screenTrack: null };
 const SPOTLIGHT_TOKEN_ERROR_LABEL = "Could not authorize spotlight.";
 export function SpotlightSession({
   endpoint,
@@ -57,7 +59,7 @@ export function SpotlightSession({
   onDeclineRequest,
   onCancelRequest,
   onLeave,
-  onAir,
+  line,
 }: SpotlightProps) {
   const say = useWords();
   const [consent, setConsent] = useState<SpotlightConsent | null>(null);
@@ -71,7 +73,7 @@ export function SpotlightSession({
   const consented = canPublishSpotlight(consentedEpoch, epoch, spotlighted);
   const teardownRef = useRef<Promise<void>>(Promise.resolve());
   const [connected, setConnected] = useState(false);
-  const [sharing, setSharing] = useState<SpotlightSharing>(NOTHING_SHARED);
+  const [sharing, setSharing] = useState<OnAir | null>(null);
   const [media, setMedia] = useState(NO_SPOTLIGHT_MEDIA);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -113,10 +115,10 @@ export function SpotlightSession({
           setError(state.error?.message ?? null);
           setConnected(state.connected);
         },
-        roomChanged: (room) => { if (!room) { showMedia(null); setSharing(NOTHING_SHARED); } },
+        roomChanged: (room) => { if (!room) { showMedia(null); setSharing(null); } },
         // A muted speaker is heard through the conversation again, so mutes count as well.
         participantsChanged: (room) => { showMedia(room); remoteAudio.refreshVolumes(); },
-        localTracksChanged: (room) => setSharing(spotlightSharing(room)),
+        localTracksChanged: (room) => setSharing(onAirOf(room.localParticipant)),
         mediaStopped: (reason) => setNotice(voiceMediaStoppedLabel(reason)),
         notice: setNotice,
       },
@@ -134,19 +136,24 @@ export function SpotlightSession({
   useEffect(() => {
     sessionRef.current?.setTarget(connectKey === null ? null : { kind: "spotlight", id: connectKey, officeId, sessionKey });
   }, [endpoint, officeId, sessionKey, consented, connectKey]);
-  const live = spotlighted && consented && connected, heard = live && sharing.microphone, seen = live && (sharing.camera || sharing.screen), tellRef = useRef(onAir);
-  tellRef.current = onAir;
-  useEffect(() => { tellRef.current(heard, seen); return () => tellRef.current(false, false); }, [heard, seen]);
-  const share = (source: "camera" | "screen_share", action: (room: Room) => Promise<string | null | void>) => {
-    setNotice(null);
-    void sessionRef.current?.control(async room => {
-      const message = await action(room);
-      if (message) setNotice(message);
-    }, source);
-  };
-  if (usernames.length === 0 && incomingRequests.length === 0 && outgoingRequests.length === 0 && !commandError) return null;
+  const speaks = spotlighted && consented && connected;
+  useEffect(() => { line.tell(speaks ? sharing ?? NOTHING_YET : null); }, [line, speaks, sharing]);
+  useEffect(() => () => line.tell(null), [line]);
+  useEffect(() => {
+    if (!speaks) return;
+    const control = (source: "camera" | "screen_share", action: (room: Room) => Promise<string | null | void>) => void sessionRef.current?.control(async (room) => { const message = await action(room); if (message) setNotice(message); }, source);
+    line.bind((source, on) => {
+      setNotice(null);
+      if (source === "mic") void sessionRef.current?.setMuted(!on);
+      else if (source === "camera") control("camera", (room) => setCamera(room, on, readCameraBackgroundMode()));
+      else control("screen_share", (room) => setScreenShare(room, on));
+    });
+    return () => line.bind(null);
+  }, [line, speaks]);
+  const asked = outgoingRequests.filter((request) => request.fromUsername !== request.targetUsername), others = usernames.length > (spotlighted ? 1 : 0);
+  // While only I speak, the bar and the card of the next step say it all: the one mic button, and the one button to stop.
+  if (!others && !(spotlighted && !speaks) && incomingRequests.length === 0 && asked.length === 0 && !commandError && !error && !notice) return null;
 
-  const audible = sharing.microphone, tool = (on: boolean, icon: IconName, words: readonly [off: string, start: string], onPress: () => void) => <Button icon={icon} off={on} word={words[on ? 0 : 1]} words={words} stopped={!connected} onPress={onPress} />;
   return <section className="gather-spotlight" aria-label={say("air.name")}>
     {usernames.length > 0 && <header className="spotlight-header"><Icon name="sound" /><strong>{say("air.live")}<small>{usernames.join(", ")}</small></strong></header>}
     {spotlighted && !consented && <div className="spotlight-invitation">
@@ -154,18 +161,12 @@ export function SpotlightSession({
       <Button wide kind="main" icon="mic" word={say("air.start")} onPress={() => setConsent({ epoch, officeId, sessionKey })} />
       <Button wide kind="danger" icon="leave" word={say("air.stop")} onPress={onLeave} />
     </div>}
-    {spotlighted && consented && <div className="spotlight-publisher-controls">
-      <p role="status">{connected ? spotlightSharingLabel(sharing) : say("air.connecting")}</p>
-      {tool(audible, "mic", [say("air.micOff"), say("air.micOn")], () => { setNotice(null); void sessionRef.current?.setMuted(audible); })}
-      {tool(sharing.camera, "camera", [say("air.camOff"), say("air.camOn")], () => share("camera", (room) => setCamera(room, !sharing.camera, readCameraBackgroundMode())))}
-      {canShareScreen && tool(sharing.screen, "share", [say("air.screenOff"), say("air.screenOn")], () => share("screen_share", (room) => setScreenShare(room, !sharing.screen)))}
-      <Button kind="danger" icon="leave" word={say("air.stop")} onPress={onLeave} />
-    </div>}
+    {spotlighted && consented && !connected && <><p role="status">{say("air.connecting")}</p><Button wide kind="danger" icon="leave" word={say("air.stop")} onPress={onLeave} /></>}
     {incomingRequests.map((request) => <article className="spotlight-request" key={request.id}>
       <strong>{request.fromUsername === request.targetUsername ? say("air.name") : say("air.asked", { name: request.fromUsername })}</strong><p>{say("air.askedHelp")}</p>
       <div className="spotlight-answers"><Button kind="main" icon="tick" word={say("air.accept")} onPress={() => onAcceptRequest(request.id)} /><Button word={say("air.decline")} onPress={() => onDeclineRequest(request.id)} /></div>
     </article>)}
-    {outgoingRequests.filter((request) => request.fromUsername !== request.targetUsername).map((request) => <article className="spotlight-request" key={request.id}><strong>{say("air.sent", { name: request.targetUsername })}</strong><Button icon="close" word={say("air.takeBack")} onPress={() => onCancelRequest(request.id)} /></article>)}
+    {asked.map((request) => <article className="spotlight-request" key={request.id}><strong>{say("air.sent", { name: request.targetUsername })}</strong><Button icon="close" word={say("air.takeBack")} onPress={() => onCancelRequest(request.id)} /></article>)}
     {commandError && <p className="k-problem" role="alert"><Icon name="warn" />{commandError}</p>}
     {usernames.length > 0 && !spotlighted && <p>{say("air.listeners")}</p>}
     {error && <p className="k-problem" role="alert"><Icon name="warn" />{error}</p>}

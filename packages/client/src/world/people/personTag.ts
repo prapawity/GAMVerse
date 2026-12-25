@@ -1,4 +1,5 @@
 import type { UserStatus } from "@gammyverse/shared";
+import { personSettings } from "../../settings/browserSettings";
 
 /** Words over the map, for example a note: dark ink on paper in a wooden frame. The letters of names have the same size. */
 export const NAME_TAG = { paper: "#fff3d6", ownPaper: "#ffcf4d", ink: "#23110a", frame: "#4a2510", fontPx: 16, eyeLevelFontPx: 20, paddingPx: 9, frameWidthPx: 2, radiusPx: 6 } as const;
@@ -9,9 +10,13 @@ export const PERSON_TAG: { readonly others: TagColours; readonly own: TagColours
 };
 
 export type PersonBadge = { icon: string; colour: string };
-/** A colour alone says nothing, so every state has its own sign. Somebody who is simply there needs none. */
-const STATUS_BADGES: Record<UserStatus, PersonBadge | null> = {
-  available: null,
+/** Names on the map grow with the size of the letters that the person has chosen. Asked in every frame, so a new size works at once. */
+export const nameScale = (): number => personSettings.shown().letters / 100;
+
+const FREE: PersonBadge = { icon: "✓", colour: "#1f7a45" };
+/** A colour alone says nothing, so every state has its own sign. */
+const STATUS_BADGES: Record<UserStatus, PersonBadge> = {
+  available: FREE,
   away: { icon: "…", colour: "#66605c" },
   "do-not-disturb": { icon: "–", colour: "#b3261e" },
   "in-meeting": { icon: "▣", colour: "#6a3fb5" },
@@ -26,3 +31,5 @@ export function personBadge({ status, speaking = false, handRaised = false }: { 
   if (handRaised) return HAND;
   return speaking ? SPEAKING : STATUS_BADGES[(status ?? "available") as UserStatus] ?? null;
 }
+/** Where a name finds no room, its sign stands alone; that somebody is simply free is no reason for one. */
+export const standsAlone = (badge: PersonBadge | null): boolean => badge !== null && badge !== FREE;

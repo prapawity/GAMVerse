@@ -23,6 +23,8 @@ export interface FrameState {
   readonly talk: Talk | null;
   /** Somebody's screen, or a document on it. */
   readonly shared: SharedScreen | null;
+  /** The faces of the talk stand in place of the map; person null: everybody. */
+  readonly large: Large | null;
   /** What is going on beside the talk, in any order; nextStep.ts chooses the most important one. */
   readonly matters: readonly Matter[];
   /** Something that has just worked, or that failed without a place of its own. It is said for 8 seconds, then comes the wish putAway("done " + id). */
@@ -48,6 +50,8 @@ export interface FrameState {
 export const PANEL_NAMES = ["today", "people", "chat", "rooms", "menu", "me", "talk", "react", "settings", "furnish", "invite", "run", "missed", "help", "leave"] as const;
 export type PanelName = (typeof PANEL_NAMES)[number];
 
+export interface Large { readonly person: string | null }
+
 /** Contents that come from somewhere: there, or missing for a reason that can be said. */
 export type Listed<T> = { readonly state: "ready"; readonly items: readonly T[] } | { readonly state: Exclude<MissingState, "empty"> };
 
@@ -56,7 +60,7 @@ export interface Office { readonly name: string; readonly place: string; readonl
 export interface Me { readonly id: string; readonly name: string; readonly job?: string; readonly picture: string | null; readonly state: PersonState; readonly hasDesk: boolean; readonly atDesk: boolean; /** I have switched off the sound of all others. */ readonly hearsNobody: boolean; readonly handUp?: boolean }
 export interface Device { readonly state: BarState }
 /** How many people really receive my sound, and my picture or screen. null: not known yet, the sound is still being connected. */
-export interface Audience { readonly hear: number | null; readonly see: number | null; /** My sound really goes to the whole office. That mic is one of its own, so the one in the bar can be off meanwhile. */ readonly toAll: boolean; /** And so does my camera or screen. */ readonly allSee?: boolean }
+export interface Audience { readonly hear: number | null; readonly see: number | null; /** My sound really goes to the whole office. */ readonly toAll: boolean; /** And so does my camera or screen. */ readonly allSee?: boolean; /** I may speak to everybody now, with the mic on or off. */ readonly onAir?: boolean }
 export type Line = { readonly state: "fine" } | { readonly state: "weak" } | { readonly state: "lost"; readonly tries: number; readonly nextTryAtMs: number | null; /** The sound has a line of its own and still runs: the others hear me. */ readonly voiceGoesOn?: boolean } | { readonly state: "elsewhere" };
 
 export interface Talk {
@@ -76,6 +80,8 @@ export interface TalkPerson {
   readonly mic: boolean; readonly camera: boolean; readonly talking: boolean; readonly handUp: boolean;
   /** Their line is gone; the last picture stands still. */
   readonly lineLost?: boolean;
+  /** They still stand here, but have left the talk or are busy: nothing of mine reaches them. */
+  readonly notListening?: boolean;
   /** For my ears only, 0 to 1.5. */
   readonly loudness: number;
 }
@@ -136,13 +142,14 @@ export type ChairRide = { readonly state: "off" | "riding" } | { readonly state:
 export interface Furnish {
   readonly room: string; readonly kinds: readonly { readonly id: string; readonly name: string }[]; readonly kind: string; readonly find: string;
   readonly things: readonly Thing[];
-  /** Chosen on the left: the next press on the floor puts it there. */ readonly placing: string | null;
+  /** Its line in the list is chosen: the next press on the floor puts it there. */ readonly placing: string | null;
   readonly picked: { readonly id?: string; readonly name: string } | null; /** A place on the floor is chosen for a set of things that can still be turned. */ readonly turnsInHand?: boolean;
+  /** The one thing that the next press puts down. */ readonly hand?: { readonly name: string; readonly size: string; readonly moreColours: boolean } | null;
   /** Whether it is saved, and what to do now. */ readonly note?: string;
   readonly canUndo: boolean; readonly canRedo: boolean; readonly changed: boolean; readonly saving: boolean; readonly problem: string | null;
 }
 /** picture: null when the office draws it itself (views.thing). */
-export interface Thing { readonly id: string; readonly name: string; readonly size: string; readonly picture: string | null }
+export interface Thing { readonly id: string; readonly name: string; readonly size: string; readonly picture: string | null; /** "6 colours", when there is more than one. */ readonly colours?: string }
 
 export type Behind = "real" | "blurred" | "picture";
 export interface DeviceSettings {

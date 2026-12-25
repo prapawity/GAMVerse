@@ -73,6 +73,9 @@ export const NEWS = {
   "line.stillHeard": { th: "คนที่คุยอยู่ยังได้ยินคุณ", en: "The people in your talk still hear you" },
   "voice.lost": { th: "เสียงหลุด กำลังต่อให้ใหม่", en: "The sound was lost. Joining again" },
 
+  "line.talkGoesOn": { th: "วงคุยยังต่ออยู่ คุณยังได้ยินทุกคน", en: "Your talk goes on. You still hear the others" },
+  "line.micBack": { th: "ไมค์จะกลับมาเอง", en: "Your mic comes back by itself" },
+  "line.cameraAgain": { th: "กล้องและการแชร์จอหยุดแล้ว ต่อได้แล้วค่อยเปิดอีกครั้ง", en: "Camera and screen have stopped. Turn them on again when you are back" },
   "media.failed": { th: "ทำไม่สำเร็จ ส่วนอื่นยังใช้ได้ รอสักครู่แล้วลองอีกครั้ง", en: "This did not work. Everything else still works. Try again in a moment" },
   "media.voiceFailed": { th: "ต่อเสียงไม่ได้ รอสักครู่แล้วลองอีกครั้ง", en: "The sound could not connect. Wait a moment, then try again" },
   "media.micFailed": { th: "เปิดหรือปิดไมค์ไม่สำเร็จ ลองอีกครั้ง", en: "The mic could not be switched. Try again" },
@@ -90,7 +93,7 @@ export const NEWS = {
   "media.movedOn": { th: "ปิดกล้องและหยุดแชร์จอแล้ว เพราะคุณเข้าวงคุยอื่น", en: "Camera and screen stopped, because you joined another talk" },
   "media.left": { th: "ปิดกล้องและหยุดแชร์จอแล้ว เพราะคุณออกจากวงคุย", en: "Camera and screen stopped, because you left the talk" },
   "media.notHere": { th: "ปิดกล้องและหยุดแชร์จอแล้ว ตรงนี้คุยไม่ได้", en: "Camera and screen stopped. There is no talk here" },
-  "media.lineLost": { th: "ปิดกล้องและหยุดแชร์จอแล้ว เพราะต่อเสียงไม่ได้", en: "Camera and screen stopped, because the sound could not connect" },
+  "media.lineLost": { th: "ปิดกล้องและหยุดแชร์จอแล้ว เพราะเน็ตหลุด", en: "Camera and screen stopped, because the connection was lost" },
   "media.behindFailed": { th: "เปลี่ยนภาพข้างหลังไม่ได้", en: "The picture behind you could not be changed" },
   "media.deviceFailed": { th: "ใช้อุปกรณ์นี้ไม่ได้ กลับไปใช้อันเดิม", en: "This device does not work. The one before is used" },
   "host.micOffOf": { th: "ปิดไมค์ของคนนี้", en: "Turn off this mic" },
@@ -99,6 +102,7 @@ export const NEWS = {
   "media.otherOff": { th: "ปิดของ {name} แล้ว", en: "Turned off for {name}" },
   "media.allMicsOff": { th: "ปิดไมค์ของทุกคนแล้ว", en: "All mics are off" },
   "media.allCamerasOff": { th: "ปิดกล้องของทุกคนแล้ว", en: "All cameras are off" },
+  "media.allScreensOff": { th: "หยุดแชร์จอของทุกคนแล้ว", en: "All shared screens are stopped" },
   "media.moderateFailed": { th: "ปิดของคนอื่นไม่สำเร็จ ลองอีกครั้ง", en: "This could not be turned off. Try again" },
 
   "record.waiting": { th: "รอทุกคนตกลงให้อัด", en: "Waiting until everybody agrees" },

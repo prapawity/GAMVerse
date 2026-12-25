@@ -1,9 +1,10 @@
 import type { PlacesOf, WordKey } from "../words/words";
 import type { FrameState } from "./frameState";
+import type { Said } from "./said";
 
 /** One of the two plain sentences beside mic, camera and share. */
 export interface AudienceLine { readonly key: WordKey; readonly short: WordKey; readonly count: number; readonly look: "yes" | "no" | "problem" }
-type Known = Pick<FrameState, "mic" | "camera" | "share" | "audience" | "line">;
+type Known = Pick<FrameState, "mic" | "camera" | "share" | "audience" | "line" | "talk">;
 
 const line = (key: WordKey, short: WordKey, look: AudienceLine["look"], count = 0): AudienceLine => ({ key, short, count, look });
 const hasLine = ({ line }: Known) => line.state === "fine" || line.state === "weak" || (line.state === "lost" && line.voiceGoesOn === true);
@@ -15,8 +16,19 @@ export function heardLine(state: Known): AudienceLine {
   if (!hasLine(state) || state.mic.state === "lost") return line("heard.nobody", "heard.nobodyShort", on ? "problem" : "no");
   if (!on) return line("heard.nobody", "heard.nobodyShort", "no");
   if (state.audience.hear === null) return line("heard.connecting", "heard.connectingShort", "problem");
+  if (state.audience.hear === 0 && state.talk?.people.some((person) => person.notListening)) return line("heard.nobody", "heard.nobodyShort", "no");
   if (state.audience.hear === 0) return line("heard.nobodyNear", "heard.nobodyNearShort", "no");
   return line("heard.by", "heard.byShort", "yes", state.audience.hear);
+}
+
+/** What is true for me while the line of the office is lost. Only what really comes back is promised. */
+export function lostWords(state: Pick<FrameState, "mic" | "line" | "audience" | "talk" | "matters">): readonly Said[] {
+  const words: Said[] = [], goesOn = state.line.state === "lost" && state.line.voiceGoesOn === true && (state.talk?.people.some((person) => !person.notListening) ?? false);
+  if (!goesOn) words.push(["line.lostHelp"]);
+  else words.push([state.mic.state === "on" && (state.audience.hear ?? 0) > 0 ? "line.stillHeard" : "line.talkGoesOn"]);
+  if (state.mic.state === "lost") words.push(["line.micBack"]);
+  if (state.matters.some((matter) => matter.kind === "trouble" && matter.text[0] === "media.lineLost")) words.push(["line.cameraAgain"]);
+  return words;
 }
 
 /** Who sees me or my screen. A screen says more than a face, so it is named. */

@@ -1,6 +1,6 @@
 import { Vector3, type Camera } from "three";
 import { layoutNames, nameAt, type NameCandidate, type NamePlacement } from "./nameLayout";
-import { NAME_TAG, PERSON_TAG, personBadge, type PersonBadge } from "./personTag";
+import { NAME_TAG, nameScale, PERSON_TAG, personBadge, standsAlone, type PersonBadge } from "./personTag";
 
 /** Names a little outside the picture keep their place, so they do not jump at the edge. */
 const EDGE = 1.05;
@@ -11,7 +11,7 @@ const SNAP_PER_PX = 2;
 export type PlacedTag = NamePlacement & { line?: { xPx: number; fromPx: number; toPx: number } };
 export type NameArrangement = (names: readonly NameCandidate[], view: { widthPx: number; heightPx: number }) => PlacedTag[];
 export type TaggedPerson = { text: string; local: boolean; /** The person whose card is open. */ chosen?: boolean; status?: string; speaking?: boolean; handRaised?: boolean; x: number; y: number; z: number };
-type Tag = { root: HTMLDivElement; badge: HTMLSpanElement; name: HTMLSpanElement; shown: boolean; width: number; height: number; text: string; icon: string; local: boolean; chosen: boolean; transform: string; line: HTMLDivElement | null };
+type Tag = { root: HTMLDivElement; badge: HTMLSpanElement; name: HTMLSpanElement; shown: boolean; width: number; height: number; text: string; icon: string; alone: boolean; local: boolean; chosen: boolean; transform: string; line: HTMLDivElement | null };
 
 /** Where a point of the world is on the screen, or null when it is not in the picture. */
 export function projectTag(point: Vector3, camera: Camera, widthPx: number, heightPx: number): { left: number; top: number } | null {
@@ -30,11 +30,12 @@ export class NameTags3d {
   /** The names in the picture, for presses. */
   private placed: ReadonlyMap<string, NamePlacement> = new Map();
   private large = false;
+  private scale = nameScale();
 
   constructor(host: HTMLElement) {
     this.layer.className = "person-tags";
     this.layer.setAttribute("aria-hidden", "true");
-    for (const [name, value] of Object.entries({ paper: PERSON_TAG.others.paper, ink: PERSON_TAG.others.ink, frame: PERSON_TAG.others.frame, "own-paper": PERSON_TAG.own.paper, "own-ink": PERSON_TAG.own.ink, "own-frame": PERSON_TAG.own.frame, radius: `${PERSON_TAG.radiusPx}px`, font: `${NAME_TAG.fontPx}px` }))
+    for (const [name, value] of Object.entries({ paper: PERSON_TAG.others.paper, ink: PERSON_TAG.others.ink, frame: PERSON_TAG.others.frame, "own-paper": PERSON_TAG.own.paper, "own-ink": PERSON_TAG.own.ink, "own-frame": PERSON_TAG.own.frame, radius: `${PERSON_TAG.radiusPx}px`, font: `${NAME_TAG.fontPx * this.scale}px` }))
       this.layer.style.setProperty(`--tag-${name}`, value);
     host.appendChild(this.layer);
   }
@@ -43,13 +44,17 @@ export class NameTags3d {
   enlarge(large: boolean): void {
     if (this.large === large) return;
     this.large = large;
-    this.layer.style.setProperty("--tag-font", `${large ? NAME_TAG.eyeLevelFontPx : NAME_TAG.fontPx}px`);
+    this.sizeLetters();
+  }
+  private sizeLetters(): void {
+    this.layer.style.setProperty("--tag-font", `${(this.large ? NAME_TAG.eyeLevelFontPx : NAME_TAG.fontPx) * this.scale}px`);
     for (const tag of this.tags.values()) tag.width = 0; // measured again
   }
 
   /** `people` gives everybody who is here; null for somebody whose name must not be seen now. */
-  frame(camera: Camera, widthPx: number, heightPx: number, people: Iterable<readonly [string, TaggedPerson | null]>, arrange: NameArrangement = layoutNames): void {
+  frame(camera: Camera, widthPx: number, heightPx: number, people: Iterable<readonly [string, TaggedPerson | null]>, arrange: NameArrangement = layoutNames, scale: number = nameScale()): void {
     this.hidden = false;
+    if (scale !== this.scale) { this.scale = scale; this.sizeLetters(); }
     const present = new Set<string>(), candidates = new Map<string, NameCandidate>();
     for (const [id, person] of people) {
       present.add(id);
@@ -65,7 +70,7 @@ export class NameTags3d {
       if (!present.has(id)) { tag.root.remove(); tag.line?.remove(); this.tags.delete(id); continue; }
       const place = placed.get(id), person = candidates.get(id);
       // Without room for the name, the badge alone stays over the head.
-      const badgeOnly = !place && Boolean(person && tag.icon);
+      const badgeOnly = !place && Boolean(person && tag.alone);
       if (place) this.move(tag, `translate(${place.leftPx}px, ${place.topPx}px)`);
       else if (badgeOnly) this.move(tag, `translate(${person!.xPx}px, ${person!.topPx + person!.heightPx}px) translate(-50%, -100%)`);
       this.nameless(tag, badgeOnly);
@@ -96,7 +101,7 @@ export class NameTags3d {
     badge.hidden = true;
     root.append(badge, name);
     this.layer.appendChild(root);
-    const tag: Tag = { root, badge, name, shown: true, width: 0, height: 0, text: "", icon: "", local: false, chosen: false, transform: "", line: null };
+    const tag: Tag = { root, badge, name, shown: true, width: 0, height: 0, text: "", icon: "", alone: false, local: false, chosen: false, transform: "", line: null };
     this.tags.set(id, tag);
     return tag;
   }
@@ -111,6 +116,7 @@ export class NameTags3d {
     tag.name.textContent = tag.text = person.text;
     tag.badge.textContent = tag.icon = icon;
     tag.badge.hidden = !badge;
+    tag.alone = standsAlone(badge);
     tag.badge.style.backgroundColor = badge?.colour ?? "";
     tag.root.classList.toggle("is-own", tag.local = person.local);
     tag.width = tag.root.offsetWidth;

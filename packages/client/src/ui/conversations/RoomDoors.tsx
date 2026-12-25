@@ -16,7 +16,7 @@ export function RoomDoors({ access, connected }: RoomDoorsProps) {
     <label className="editor-pick"><span>{say("door.room")}</span><select value={access.zoneId ?? ""} disabled={!connected} onChange={(event) => access.selectZone(event.target.value)}>
       <option value="">{say("door.choose")}</option>{access.zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}</select></label>
     {access.error && <p className="k-problem" role="alert"><Icon name="warn" />{access.error}</p>}
-    {access.zoneId && !snapshot && access.pending && <p role="status">{say("door.loading")}</p>}
+    {access.zoneId && !snapshot && !access.error && <p role="status">{say("door.loading")}</p>}
     {snapshot && <><Lock access={access} connected={connected} /><MyKnock access={access} connected={connected} /><Guests access={access} connected={connected} /></>}
     {access.zoneId && <Button icon="turn" word={say("door.again")} stopped={!connected || access.pending} onPress={access.sync} />}
     <p>{speak(say, DOOR_POLICY)}</p>

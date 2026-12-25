@@ -54,7 +54,7 @@ function ofMatter(matter: Matter): Step {
     case "knock": return step({ kind: matter.kind, of: matter.id, icon: "bell", asks: true, text: ["step.knock", { name: matter.name }], sub: [["step.knockHelp"]], main: act("tick", ["door.letIn"], "answerKnock", matter.id, true), others: [act("close", ["notNow"], "answerKnock", matter.id, false)] });
     case "call": return step({ kind: matter.kind, of: matter.id, icon: "bell", asks: true, text: [matter.inRoom ? "meet.wants" : "step.call", { name: matter.name }], sub: [...(matter.inRoom ? [["meet.wantsHelp"] as const] : []), ["step.callUntil", { time: clock(matter.untilMs) }]], main: act("walk", ["call.goNow"], "answerCall", matter.id, "go"), others: [act("letter", ["call.answerInWriting"], "answerCall", matter.id, "write"), act("close", ["notNow"], "answerCall", matter.id, "no")] });
     case "askSpeak": return step({ kind: matter.kind, of: matter.id, icon: "sound", asks: true, text: ["step.askSpeak", { name: matter.name }], sub: [["step.askSpeakHelp"]], main: act("tick", ["step.allow"], "answerSpeaking", matter.id, true), others: [act("close", ["notNow"], "answerSpeaking", matter.id, false)] });
-    case "wave": return step({ kind: matter.kind, of: matter.id, icon: "wave", asks: true, text: ["step.wave", { name: matter.name }], sub: [], main: act("wave", ["people.waveBack"], "wave", matter.id), others: [away(`wave ${matter.id}`)] });
+    case "wave": return step({ kind: matter.kind, of: matter.id, icon: "wave", asks: true, text: ["step.wave", { name: matter.name }], sub: [], main: act("wave", ["people.waveBack"], "wave", matter.id), others: [act("walk", ["people.walkTo", { name: matter.name }], "walkTo", matter.id), away(`wave ${matter.id}`)] });
     case "noAnswer": return step({ kind: matter.kind, of: matter.person, icon: "clock", asks: true, text: ["step.noAnswer", { name: matter.name }], sub: [["step.noAnswerHelp"]], main: act("letter", ["people.write"], "write", matter.person), others: [away(`noAnswer ${matter.person}`)] });
     case "noWay": return step({ kind: matter.kind, icon: "warn", text: ["step.noWay"], sub: [["step.noWayHelp"]], main: away("noWay") });
     case "locked": return step({ kind: matter.kind, of: matter.room, icon: "lock", text: ["step.locked", { name: matter.name }], sub: [["step.lockedHelp"]], main: act("hand", ["door.knock"], "knock", matter.room) });
@@ -80,7 +80,7 @@ function ofTalk({ talk, shared, nowMs }: FrameState): Step | null {
   if (!talk) return null;
   const speaker = talk.people.find((person) => person.talking), sharing = shared && (shared.by === "me" ? (["shared.mine"] as const) : (["shared.isSharing", { name: shared.name }] as const));
   const text: Said = speaker ? ["talk.isTalking", { name: speaker.name }] : sharing ?? ["step.nobodyTalks"];
-  const about: Said[] = talk.recording ? [["step.beingRecorded"]] : [], people: Said = ["talk.people", { count: talk.people.length + 1 }];
+  const about: Said[] = talk.recording ? [["step.beingRecorded"]] : [], people: Said = ["talk.people", { count: talk.people.filter((person) => !person.notListening).length + 1 }];
   if (talk.kind === "meeting") about.push(...(talk.recording ? [] : [talk.title ?? people]), ...(talk.untilMs ? [["step.until", { time: clock(talk.untilMs) }] as const] : []));
   else about.push(people, ["talk.minutes", { count: Math.max(1, Math.floor((nowMs - talk.sinceMs) / 60_000)) }]);
   return step({ kind: "talk", icon: speaker ? "talking" : talk.recording ? "record" : "people", look: speaker ? "live" : undefined, text, sub: about, brief: { text, sub: [talk.recording ? ["step.beingRecorded"] : talk.untilMs ? ["step.until", { time: clock(talk.untilMs) }] : people] } });
@@ -115,7 +115,8 @@ export function steps(state: FrameState): readonly Step[] {
   }
   if (line.state === "elsewhere") found.push(step({ kind: "elsewhere", icon: "screen", text: ["step.elsewhere"], sub: [] }));
   if (line.state === "weak") found.push(step({ kind: "weak", icon: "line", look: "problem", text: ["line.weak"], sub: [], brief: { text: ["line.weakShort"], sub: [] } }));
-  if (audience.toAll) found.push(step({ kind: "onAir", icon: "sound", look: "live", asks: true, text: ["step.onAir"], sub: [["step.onAirHelp"]], main: act("close", ["step.stopSpeaking"], "stopSpeakingToAll") }));
+  const sends = audience.toAll || audience.allSee === true;
+  if (sends || audience.onAir) found.push(step({ kind: "onAir", icon: "sound", look: sends ? "live" : undefined, asks: true, text: [sends ? "step.onAir" : "step.onAirQuiet"], sub: [[sends ? "step.onAirHelp" : "step.onAirQuietHelp"]], main: act("close", ["step.stopSpeaking"], "stopSpeakingToAll") }));
   // Alone it is no problem, and the next appointment matters more.
   if (state.me.hearsNobody && (state.talk || matters.some((matter) => matter.kind === "speech"))) found.push(step({ kind: "hearsNobody", icon: "sound", off: true, look: "problem", text: ["step.hearsNobody"], sub: [], main: act("sound", ["voice.hearAgain"], "hearOthers", true) }));
   if (furnish) found.push(step({ kind: "furnish", icon: "furnish", text: furnish.placing ? ["step.furnish"] : ["step.furnishChoose"], sub: [["step.furnishHelp"]], brief: { text: furnish.placing ? ["step.furnish"] : ["step.furnishChoose"], sub: [] } }));

@@ -1,10 +1,11 @@
 import type { ConversationKind, RoomLayoutZone, UserStatus } from "@gammyverse/shared";
-import type { Appointment, Chats, Done, FrameState, Invite, Listed, Matter, MissedEntry, PanelName, Person } from "../frame";
+import type { Appointment, Chats, Done, FrameState, Invite, Large, Listed, Matter, MissedEntry, PanelName, Person } from "../frame";
 import type { Said } from "../frame/said";
 import type { ConnectionProblem } from "../connection/officeRejoin";
 import type { MapLook } from "../../world/controls/mapControls";
 import { appointmentsToday, bookingsToManage, meetingNow, roomsOf, type Reservations } from "./bookings";
 import { peopleList, placeName, stateOf, type Here, type OfficePerson } from "./people";
+import { goesOut, type OnAir } from "../social/onAir";
 import { audienceOf, deviceOf, keepFast, lineOf, sharedOf, talkOf, type Screen, type TalkSource } from "./talk";
 
 export type OfficeRole = "owner" | "admin" | "user" | "maintainer";
@@ -18,11 +19,11 @@ export interface OfficeSource {
   readonly members: readonly string[] | null;
   readonly zones: readonly RoomLayoutZone[]; readonly seats: Readonly<Record<string, number>>;
   /** Where I am, by the rule of the office; zoneOf: where somebody stands. */ readonly myZone: RoomLayoutZone | null; zoneOf(person: OfficePerson): RoomLayoutZone | null;
-  readonly myDeskZone: string | null; readonly following: string | null; readonly speaking: { readonly now: readonly string[]; readonly asked: readonly string[]; /** My sound, or my camera or screen, really goes to the whole office. */ readonly me: boolean; readonly picture: boolean };
+  readonly myDeskZone: string | null; readonly following: string | null; readonly speaking: { readonly now: readonly string[]; readonly asked: readonly string[]; /** What of mine goes to the whole office; null while I do not speak to everybody. */ readonly air: OnAir | null };
   readonly conversation: { readonly kind: ConversationKind; readonly members: NonNullable<TalkSource["conversation"]>["members"] } | null; readonly mode: TalkSource["mode"]; readonly talkSinceMs: number;
   readonly locked: boolean | null; readonly mayLock: boolean;
   readonly recording: { readonly name: string; readonly mine: boolean } | null;
-  readonly voice: { readonly connected: boolean; readonly mic: boolean; readonly camera: boolean; readonly screen: boolean; readonly mayShare: boolean; readonly headphonesOff: boolean; /** The line of the office is gone, but the one of the sound still runs. */ readonly held: boolean; /** Why the browser does not give a device, when it is so now. */ readonly trouble: { readonly mic?: string; readonly camera?: string } };
+  readonly voice: { /** Who is in the voice room with me; null while I am not connected. */ readonly present: ReadonlySet<string> | null; readonly mic: boolean; readonly camera: boolean; readonly screen: boolean; readonly mayShare: boolean; readonly headphonesOff: boolean; /** The line of the office is gone, but the one of the sound still runs. */ readonly held: boolean; /** Why the browser does not give a device, when it is so now. */ readonly trouble: { readonly mic?: string; readonly camera?: string } };
   readonly screens: readonly Screen[]; readonly seenScreen: string | null;
   readonly reservations: Reservations; readonly bookingBusy: boolean; readonly booked: Appointment | null; readonly dayMs: number;
   chats(people: readonly Person[]): Chats; readonly matters: readonly Matter[]; readonly missed: Listed<MissedEntry>; readonly invite: Invite;
@@ -31,7 +32,7 @@ export interface OfficeSource {
   loudnessOf(username: string): number; pictureOf(characterId: string): string | null; speak(said: Said): string;
 }
 /** What is open in this window; nobody else sees it. */
-export interface OpenNow { readonly panel: PanelName | null; readonly chosen: string | null; readonly whole: boolean; readonly todayShown: boolean; readonly sharedShown: boolean; readonly done: Done | null }
+export interface OpenNow { readonly panel: PanelName | null; readonly chosen: string | null; readonly whole: boolean; readonly large: Large | null; readonly todayShown: boolean; readonly sharedShown: boolean; readonly done: Done | null }
 
 const RUNS_OFFICE: ReadonlySet<OfficeRole> = new Set(["owner", "admin", "maintainer"]), LEADS_TALKS: ReadonlySet<OfficeRole> = new Set(["owner", "admin"]);
 export const runsOffice = (role: OfficeRole): boolean => RUNS_OFFICE.has(role);
@@ -45,21 +46,23 @@ export function officeFrameState(source: OfficeSource, open: OpenNow, before: Fr
     here, me: me.username, members: source.members, deskOwners, following: source.following, speaking: new Set([...source.speaking.now, ...source.speaking.asked]),
     pictureOf: source.pictureOf, placeOf: (person) => placeOf(source.zoneOf(person)),
   }, nowMs);
+  const { air } = source.speaking, sent = { mic: goesOut(voice.mic, air?.mic), camera: goesOut(voice.camera, air?.camera), share: goesOut(voice.screen, air?.share) };
+  const airAudience = { toAll: air?.mic ?? false, allSee: air !== null && (air.camera || air.share), onAir: air !== null };
   const silent = lost && !voice.held;
   const locked = source.mayLock || source.locked ? source.locked : null;
   const talk = lost && !conversation ? before.talk : talkOf({
     here, me: me.username, conversation, mode, sinceMs: source.talkSinceMs, place: myZone ? placeOf(myZone) : null, meeting: meetingNow(source.reservations, myZone?.id ?? null, nowMs),
-    locked, recording: source.recording, busyAlone: source.recording !== null || voice.camera || voice.screen, loudnessOf: source.loudnessOf, pictureOf: source.pictureOf,
+    locked, recording: source.recording, present: voice.present, busyAlone: source.recording !== null || voice.camera || voice.screen, loudnessOf: source.loudnessOf, pictureOf: source.pictureOf,
   }, before.talk);
   const nearby = new Set(here.filter(([, person]) => person.nearby).map(([session]) => session)), own = here.find(([, person]) => person.username === me.username)?.[1];
   const runs = runsOffice(office.role), leads = LEADS_TALKS.has(office.role), { trouble } = voice;
   return keepFast({
     nowMs, office: { name: office.name, place: placeOf(myZone), here: lost ? null : here.filter(([, person]) => person.presence === "online").length, all: source.members?.length ?? null },
     me: { id: me.username, name: me.name, picture: me.characterId ? source.pictureOf(me.characterId) : null, state: stateOf(me.status), hasDesk: source.myDeskZone !== null, atDesk: source.myDeskZone !== null && myZone?.id === source.myDeskZone, hearsNobody: voice.headphonesOff, handUp: own?.handRaised ?? false },
-    mic: deviceOf(voice.mic, silent, trouble.mic), camera: deviceOf(voice.camera, silent, trouble.camera), share: voice.mayShare ? deviceOf(voice.screen, silent) : null,
-    audience: voice.held && !conversation ? before.audience : silent ? { hear: 0, see: 0, toAll: source.speaking.me, allSee: source.speaking.picture } : { ...audienceOf({ conversation, me: me.username, mode, connected: voice.connected, nearby, toAll: source.speaking.me }), allSee: source.speaking.picture },
-    line: lineOf(source.line.status, source.line.problem, source.line.nextTryAtMs, voice.held), talk, myRoom: myZone && !lost && (locked !== null || myZone.kind === "meeting") ? { name: placeOf(myZone), meeting: myZone.kind === "meeting", locked } : null, shared: sharedOf({ screens: source.screens, selected: source.seenScreen, mine: voice.screen, shown: open.sharedShown }),
-    matters: source.matters, done: open.done, appointments: appointmentsToday(source.reservations, me.username, nowMs), todayShown: open.todayShown, chat: source.chats(people), open: open.panel,
+    mic: deviceOf(sent.mic, silent, trouble.mic), camera: deviceOf(sent.camera, silent, trouble.camera), share: voice.mayShare ? deviceOf(sent.share, silent) : null,
+    audience: voice.held && !conversation ? before.audience : { ...(silent ? { hear: 0, see: 0 } : audienceOf({ conversation, me: me.username, mode, present: voice.present, nearby })), ...airAudience },
+    line: lineOf(source.line.status, source.line.problem, source.line.nextTryAtMs, voice.held), talk, myRoom: myZone && !lost && (locked !== null || myZone.kind === "meeting") ? { name: placeOf(myZone), meeting: myZone.kind === "meeting", locked } : null, shared: sharedOf({ screens: source.screens, selected: source.seenScreen, mine: sent.share, shown: open.sharedShown }),
+    large: largeOf(open.large, talk, me.username), matters: source.matters, done: open.done, appointments: appointmentsToday(source.reservations, me.username, nowMs), todayShown: open.todayShown, chat: source.chats(people), open: open.panel,
     // Whoever has not come yet is no news: until the first picture of the office is there, nobody is known.
     people: lost && here.length === 0 ? { state: "offline" } : { state: "ready", items: people }, chosen: open.chosen,
     booking: { dayMs: source.dayMs, rooms: roomsOf(source.reservations, source.zones, source.seats), mine: bookingsToManage(source.reservations, me.username, nowMs, runs), busy: source.bookingBusy, problem: null, done: source.booked },
@@ -68,6 +71,9 @@ export function officeFrameState(source: OfficeSource, open: OpenNow, before: Fr
     may: { invite: runs, furnish: runs, runOffice: runs, lookAfterSystem: me.maintainer, speakToAll: leads, hostTalk: leads && people.length > 0, record: conversation?.kind === "meeting" },
   }, before);
 }
+/** A large face is there only while its person is in my talk. */
+export const largeOf = (large: Large | null, talk: FrameState["talk"], me: string): Large | null =>
+  talk && (large === null || large.person === null || large.person === me || talk.people.some((person) => person.id === large.person)) ? large : null;
 /** Why mic, camera and screen do nothing now; null when they work. A press then says it, so that no button is dead. */
 export function whyNoVoice({ others, statusAllows, joined, connected }: { others: boolean; statusAllows: boolean; joined: boolean; connected: boolean }): Said | null {
   if (!statusAllows) return ["talk.needsFree"];

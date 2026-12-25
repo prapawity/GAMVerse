@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { grant, type Wish } from "../frame/frameWishes";
 import { officeFrameWishes, type OfficeActs, type OfficeNow } from "./officeFrameWishes";
 import { person, zone } from "./testOffice";
 
@@ -10,7 +11,7 @@ function office(part: Partial<OfficeNow> = {}, answers: Readonly<Record<string, 
     get: (_, name) => recorder(path ? `${path}.${String(name)}` : String(name)),
     apply: (_, __, args: unknown[]) => { log.push([path, ...args.map((one) => typeof one === "string" ? one : JSON.stringify(one) ?? "-")].join(" ")); return answers[path] ?? true; },
   });
-  const now: OfficeNow = { me: "me", here: [["s-ann", person("ann")]], zones: [zone("one")], seat: null, meetNotice: null, callers: { c: "ann" }, speaking: [], asked: [], noVoice: null, has3d: true, nextScreen: null, ...part };
+  const now: OfficeNow = { me: "me", here: [["s-ann", person("ann")]], zones: [zone("one")], seat: null, meetNotice: null, callers: { c: "ann" }, speaking: [], asked: [], noVoice: null, onAir: false, has3d: true, nextScreen: null, ...part };
   return { log, wishes: officeFrameWishes(now, recorder("ui") as never, recorder("") as OfficeActs) };
 }
 
@@ -74,4 +75,24 @@ test("what has an owner is put away there, the rest only in this window", () => 
   const { log, wishes } = office();
   for (const step of ["done 1", "wave ann", "deviceProblem mic blocked", "trouble voice", "deskGiven", "trouble walk", "trouble meet", "trouble booking b1", "seat"]) wishes.putAway(step);
   assert.deepEqual(log, ["ui.setDone null", "waves.dismiss ann", "voice.forgetTrouble", "voice.forgetTrouble", "desks.forgetNews", "journeys.close", "meet.clearNotice", "bookings.closeNews b1", "ui.putAway seat"]);
+});
+
+test("what a button wants is exactly what the office is told", () => {
+  const table: readonly (readonly [Wish, ...string[]])[] = [
+    [["answerKnock", "k", true], 'room.command {"action":"admit","knockId":"k"}'], [["answerKnock", "k", false], 'room.command {"action":"decline","knockId":"k"}'],
+    [["lockRoom", true], 'room.command {"action":"lock"}'], [["lockRoom", false], 'room.command {"action":"unlock"}'], [["knock", "one"], 'room.command {"action":"knock"}'], [["stopKnocking", "one"], 'room.command {"action":"cancel-knock"}'],
+    [["record", true], "recording.ask"], [["record", false], "recording.stop"], [["leaveTalk"], "voice.listen off"], [["joinTalk"], "voice.listen join"],
+    [["stopSpeakingToAll"], 'send spotlight {"action":"stop","targetUsername":"me"}'], [["answerSpeaking", "q", true], 'send spotlight {"action":"respond","requestId":"q","accept":true}'],
+    [["allMicsOff"], "voice.turnOff microphone null"], [["allCamerasOff"], "voice.turnOff camera null"], [["allScreensOff"], "voice.turnOff screen_share null"], [["turnOff", "ann", "camera"], "voice.turnOff camera ann"],
+    [["tryDeviceAgain", "mic"], "voice.forgetTrouble", "voice.mic true"], [["tryDeviceAgain", "camera"], "voice.forgetTrouble", "voice.camera true"],
+    [["raiseHand", true], 'send hand-raise {"raised":true}'], [["stopCalling", "c"], "meet.act c cancel"], [["stopFollower", "s-ann"], 'send follow-cancel {"followerSessionId":"s-ann"}'],
+    [["walkTo", "ann"], "waves.dismiss ann", "journeys.toPerson s-ann", "ui.open null"], [["seeLarge", { person: "ann" }], 'ui.seeLarge {"person":"ann"}'],
+  ];
+  for (const [wish, ...expected] of table) { const { log, wishes } = office(); grant(wishes, wish); assert.deepEqual(log, expected, wish.join(" ")); }
+});
+
+test("while I speak to everybody the one mic button switches that mic, also where nobody is near, and off ends both", () => {
+  const { log, wishes } = office({ onAir: true, noVoice: ["talk.needed"] });
+  wishes.setMic(true); wishes.setMic(false); wishes.setCamera(false); wishes.setShare(false);
+  assert.deepEqual(log, ["air mic true", "air mic false", "voice.mic false", "air camera false", "voice.camera false", "air share false", "voice.share false"]);
 });

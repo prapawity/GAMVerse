@@ -41,6 +41,8 @@ export const STEPS = {
   "step.allow": { th: "ให้พูด", en: "Let them speak" },
   "step.onAir": { th: "คุณกำลังพูดให้ทุกคนฟัง", en: "You speak to everybody" },
   "step.onAirHelp": { th: "ทั้งออฟฟิศได้ยินเมื่อไมค์เปิด", en: "The whole office hears you while the mic is on" },
+  "step.onAirQuiet": { th: "คุณพูดให้ทุกคนฟังได้แล้ว", en: "You can speak to everybody" },
+  "step.onAirQuietHelp": { th: "ตอนนี้ไมค์ปิดอยู่ ยังไม่มีใครได้ยิน", en: "The mic is off, so nobody hears you yet" },
   "step.stopSpeaking": { th: "หยุดพูดให้ทุกคน", en: "Stop speaking to all" },
   "step.speech": { th: "{name} กำลังพูดให้ทุกคนฟัง", en: "{name} speaks to everybody" },
   "step.stopHearing": { th: "ไม่ฟัง", en: "Do not listen" },

@@ -7,7 +7,7 @@ import type { Editor } from "../editing/useEditor";
 import { PropThumbnail } from "../PropThumbnail";
 import { PropInteractionEditor } from "../social/PropInteractionPanel";
 import { useWords } from "../words/useWords";
-import { FIRST_KIND, furnishOf, pictureAsset, setOfThing, thingsOf } from "./furnishing";
+import { FIRST_KIND, furnishOf, lineIn, nextColour, pictureAsset, setOfThing, thingsOf } from "./furnishing";
 
 /** The furniture editor as the office hands it in; null while nobody furnishes. Where things may stand is decided on the map. */
 export interface FurnishingNow {
@@ -34,11 +34,12 @@ export function useFurnishing(now: FurnishingNow | null, room: string, open: Fra
     views: { thing: (id) => <ThingPicture asset={pictureAsset(id)} />, thingNote: (id) => <ThingNote now={now} id={id} /> },
     wishes: now ? {
       open: (panel) => { if (panel === "furnish" || panel === null) return; now.leave(() => open(panel)); }, chooseKind: setKind, findThing: setFind,
-      placeThing: (id) => { const set = setOfThing(id), same = set === null ? now.inHand.set === null && now.inHand.asset === id : now.inHand.set?.id === set; now.pick(null); now.take(same ? EMPTY_HAND : set === null ? thingInHand(id as RoomLayoutProp["asset"]) : readySetInHand(set, now.inHand.set?.quarter ?? 0)); },
+      placeThing: (id) => { const set = setOfThing(id), same = set === null ? now.inHand.set === null && now.inHand.asset !== null && lineIn(things, now.inHand.asset) === id : now.inHand.set?.id === set; now.pick(null); now.take(same ? EMPTY_HAND : set === null ? thingInHand(id as RoomLayoutProp["asset"]) : readySetInHand(set, now.inHand.set?.quarter ?? 0)); },
       furnish: (act) => {
         const { set } = now.inHand;
         if (act === "stop") now.leave();
         else if (act === "save") void now.editor.save(now.editor.problem !== null);
+        else if (act === "colour") { const next = now.inHand.asset && nextColour(now.inHand.asset); if (next) now.take(thingInHand(next)); }
         else if (act === "undo" || act === "redo") now.editor[act]();
         else if (act === "turn" && set) now.take(readySetInHand(set.id, (set.quarter + 1) % 4));
         else if (picked) now[act === "turn" ? "turn" : act === "oneMore" ? "oneMore" : "remove"](picked.id);

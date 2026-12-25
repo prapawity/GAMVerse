@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { lostWords } from "./audience";
+import { keepSame } from "./frameStore";
 import { useWords } from "../words/useWords";
 import { Button, Confirmation, Icon, type IconName } from "../kit";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
 import { useCardStep, useSafePress } from "./frameSteps";
 import { grant } from "./frameWishes";
 import { meaningOf } from "./heldSentence";
-import { speak, speakAll } from "./said";
+import { speak, speakAll, type Said } from "./said";
 import type { Act } from "./nextStep";
 
 interface AskCardProps { icon: IconName; off?: boolean; title: string; /** Each stands on a line of its own. */ texts?: readonly string[]; alarm?: boolean; children: ReactNode }
@@ -26,10 +28,10 @@ export function StepCard() {
   const step = useCardStep();
   const main = useMainPlace();
   const line = useFrame((state) => state.line.state);
-  const heard = useFrame((state) => state.line.state === "lost" && state.line.voiceGoesOn === true);
+  const before = useRef<readonly Said[]>([]), lost = useFrame((state) => (before.current = keepSame(before.current, lostWords(state))));
   const others = [...step?.others ?? []].reverse();
   const safely = useSafePress(meaningOf(step, [...others, step?.main].map((act) => act?.wish)));
-  if (line === "lost") return <AskCard alarm icon="line" off title={say("line.lost")} texts={heard ? [say("line.stillHeard")] : [say("line.lostHelp"), say("line.lostNext")]}><Button kind="main" icon="turn" word={say("tryAgain")} onPress={() => wishes.tryLineAgain()} /></AskCard>;
+  if (line === "lost") return <AskCard alarm icon="line" off title={say("line.lost")} texts={lost.map((text) => speak(say, text))}><Button kind="main" icon="turn" word={say("tryAgain")} onPress={() => wishes.tryLineAgain()} /></AskCard>;
   if (line === "elsewhere") return <AskCard alarm icon="screen" title={say("step.elsewhere")} texts={[say("step.elsewhereHelp")]}><Button kind="main" icon="tick" word={say("step.useHere")} onPress={() => wishes.useHere()} /></AskCard>;
   if (!step) return null;
   const button = (act: Act, kind: "main" | "quiet") => <Button key={act.wish.join(" ")} kind={kind} icon={act.icon} word={speak(say, act.word)} onPress={() => safely(() => grant(wishes, act.wish))} />;

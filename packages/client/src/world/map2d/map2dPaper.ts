@@ -3,7 +3,8 @@ import { fitName, type NameRect } from "../people/nameLayout";
 
 // Names and other words over the map stand on paper in a wooden frame, so that they can be read on every floor.
 
-export const PAPER_FONT = `600 ${NAME_TAG.fontPx}px "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif`;
+export const paperFont = (sizePx: number): string => `600 ${sizePx}px "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif`;
+export const PAPER_FONT = paperFont(NAME_TAG.fontPx);
 const MAX_NOTE_WIDTH_PX = 260, MAX_LINES = 3, LINE_HEIGHT_PX = 22, NOTE_PADDING_PX = 6;
 
 export function drawPaper(ctx: CanvasRenderingContext2D, { leftPx, topPx, widthPx, heightPx }: NameRect, colour: string, frame: string = NAME_TAG.frame, radiusPx: number = NAME_TAG.radiusPx): void {

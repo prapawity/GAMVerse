@@ -179,6 +179,8 @@
 .k-tile-off { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 1.8rem; }
 .k-tile-off > img { width: min(8rem, 60%); border-radius: 50%; }
 .k-tile > figcaption { position: absolute; bottom: 0; left: 0; display: flex; align-items: center; gap: .4rem; max-width: 100%; padding: .15rem .7rem .15rem .5rem; border-radius: 0 var(--round-s) 0 0; background: var(--frame); font-weight: 600; line-height: 1.35; }
+.k-tile > .k-tile-note { position: absolute; top: 0; left: 0; max-width: 100%; margin: 0; padding: .15rem .7rem; border-radius: 0 0 var(--round-s) 0; background: var(--frame); color: var(--on-frame); font-weight: 600; line-height: 1.35; }
+.k-tile.is-apart > .k-tile-off > img { filter: grayscale(1) brightness(.8); }
 .k-tile.is-live { box-shadow: 0 0 0 4px var(--live); }
 .k-tile.is-live > figcaption { background: var(--live); color: var(--live-ink); }
 .k-tile.is-still > :is(video, img, canvas) { filter: grayscale(1) brightness(.62); }

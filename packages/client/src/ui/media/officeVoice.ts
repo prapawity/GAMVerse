@@ -86,12 +86,12 @@ export function openOfficeVoice({ parts, dependencies, askForPlace, currentTarge
 /** What a loss of the office connection means for voice, which has a connection of its own. */
 export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "end">, session: () => Pick<VoiceRoomSession, "suspend" | "resume" | "dispose"> | null, leavePlace: () => void) {
   return {
-    /** The conversation goes on; only a longer loss ends it. */
-    lost(): void { hold.start(() => { leavePlace(); session()?.suspend("realtime"); }); },
+    /** The conversation goes on; only a longer loss ends it. The office gives the place away then, so nothing may go on running for it. */
+    lost(): void { hold.start(() => { leavePlace(); session()?.suspend("realtime", false); }); },
     returned(): void { session()?.resume(null, "realtime"); },
     ended(closeCode: number): void {
       hold.end();
-      if (triesAgain(endOfClose(closeCode))) session()?.suspend("realtime");
+      if (triesAgain(endOfClose(closeCode))) session()?.suspend("realtime", false);
       else void session()?.dispose();
     },
   };

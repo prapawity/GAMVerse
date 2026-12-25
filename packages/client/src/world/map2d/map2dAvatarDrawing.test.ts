@@ -242,7 +242,7 @@ test("everybody on the screen is shown at every zoom, and nobody outside of it i
     const drawing = drawingContext();
     beginMap2dSpriteFrame();
     drawMap2dDynamic(drawing.ctx, { center, pxPerM: 8, widthPx: 1920, heightPx: 1080, dpr: 1 }, people, "own", new Set(), [], 500, undefined, presentation, [], new Set(), [], undefined, undefined, undefined, true);
-    const names = drawing.calls.filter((call) => call.method === "fillText").map((call) => String(call.args[0]));
+    const names = drawing.calls.filter((call) => call.method === "fillText").map((call) => String(call.args[0])).filter((text) => text !== "✓");
     return { names, moving: endMap2dSpriteFrame().moving };
   };
   const far = [at(0, 0), at(62, 0), at(-118, 0), at(0, 67.6), at(-100, -60)];

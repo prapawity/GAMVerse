@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import type { Done, FrameState, PanelName } from "../frame";
+import type { Done, FrameState, Large, PanelName } from "../frame";
 import { FrameStore } from "../frame";
 import type { Said } from "../frame/said";
 import type { Wish } from "../frame/frameWishes";
@@ -8,7 +8,7 @@ import { todayCard } from "./todayCard";
 /** Before the office has said anything: nothing is known, so nothing is claimed. */
 const NOT_YET: FrameState = {
   nowMs: Date.now(), office: { name: "", place: "", here: null, all: null }, me: { id: "", name: "", picture: null, state: "free", hasDesk: false, atDesk: false, hearsNobody: false },
-  mic: { state: "off" }, camera: { state: "off" }, share: null, audience: { hear: 0, see: 0, toAll: false }, line: { state: "fine" }, talk: null, shared: null, matters: [], done: null,
+  mic: { state: "off" }, camera: { state: "off" }, share: null, audience: { hear: 0, see: 0, toAll: false }, line: { state: "fine" }, talk: null, shared: null, large: null, matters: [], done: null,
   appointments: { state: "loading" }, todayShown: false, chat: { list: { state: "loading" }, talk: null, unread: 0, mayAttach: false }, open: null, people: { state: "loading" }, chosen: null,
   booking: { dayMs: Date.now(), rooms: { state: "loading" }, mine: [], busy: false, problem: null, done: null }, map: { view: "2d", whole: false, chairRide: null, behindMe: null, has3d: true }, furnish: null,
   settings: { cameras: [], mics: [], speakers: [], camera: "", mic: "", speaker: "", behind: "real", lessNoise: false, messageSound: true, trying: false, level: 0 },
@@ -20,10 +20,12 @@ const NOT_YET: FrameState = {
 export function useFrameUi() {
   const [store] = useState(() => new FrameStore(NOT_YET));
   const [open, setOpen] = useState<PanelName | null>(null), [chosen, choose] = useState<string | null>(null), [chat, setChat] = useState<{ readonly id: string; readonly unread: number } | null>(null);
-  const [whole, setWhole] = useState(false), [todayShown, setTodayShown] = useState(() => todayCard.isShown(Date.now())), [sharedShown, setSharedShown] = useState(true);
+  const [whole, setWhole] = useState(false), [todayShown, setTodayShown] = useState(() => todayCard.isShown(Date.now())), [sharedShown, showShared] = useState(true), [large, showLarge] = useState<Large | null>(null);
   const [done, setDone] = useState<Done | null>(null), [away, setAway] = useState<ReadonlySet<string>>(new Set()), count = useRef(0);
   const acts = useMemo(() => ({
-    choose, setWhole, setSharedShown, setAway, setDone,
+    choose, setWhole, setAway, setDone,
+    // Faces, the shared screen and the whole map take the same place, so the last one asked for has it.
+    setSharedShown: (on: boolean) => { showShared(on); if (on) showLarge(null); }, seeLarge: (next: Large | null) => { showLarge(next); if (next) setWhole(false); },
     open: (panel: PanelName | null) => { setOpen(panel); if (panel !== "people") choose(null); if (panel !== null) setWhole(false); },
     person: (person: string) => { setWhole(false); setOpen("people"); choose(person); },
     showChat: (id: string | null) => { setChat(id === null ? null : { id, unread: store.get().chat.list.state === "ready" ? (store.get().chat.list as { items: readonly { id: string; unread: number }[] }).items.find((entry) => entry.id === id)?.unread ?? 0 : 0 }); },
@@ -32,6 +34,6 @@ export function useFrameUi() {
     tell: (text: Said, more: { problem?: boolean; undo?: Wish } = {}) => setDone({ id: String(++count.current), text, ...more }),
     putAway: (name: string) => setAway((now) => new Set(now).add(name)),
   }), [store]);
-  return { store, panel: open, chosen, chat, whole, todayShown, sharedShown, done, away, ...acts };
+  return { store, panel: open, chosen, chat, whole, large, todayShown, sharedShown, done, away, ...acts };
 }
 export type FrameUi = ReturnType<typeof useFrameUi>;

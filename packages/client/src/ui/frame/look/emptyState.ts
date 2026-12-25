@@ -6,7 +6,7 @@ export const EMPTY_STATE: FrameState = {
   nowMs: NINE, office: { name: "ออฟฟิศกลาง", place: "ห้องทีมโครงการ", here: 64, all: 100 },
   me: { id: "me", name: "สมศรี ใจดี", job: "เจ้าหน้าที่ธุรการ", picture: null, state: "free", hasDesk: true, atDesk: true, hearsNobody: false },
   mic: { state: "off" }, camera: { state: "off" }, share: { state: "off" }, audience: { hear: 0, see: 0, toAll: false }, line: { state: "fine" },
-  talk: null, shared: null, matters: [], done: null, appointments: { state: "ready", items: [] }, todayShown: false,
+  talk: null, shared: null, large: null, matters: [], done: null, appointments: { state: "ready", items: [] }, todayShown: false,
   chat: { list: { state: "ready", items: [] }, talk: null, unread: 0, mayAttach: false }, open: null, people: { state: "ready", items: [] }, chosen: null,
   booking: { dayMs: NINE, rooms: { state: "ready", items: [] }, mine: [], busy: false, problem: null, done: null },
   map: { view: "2d", whole: false, chairRide: { state: "off" }, behindMe: null, has3d: true }, furnish: null,

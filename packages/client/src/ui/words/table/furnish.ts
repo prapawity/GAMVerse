@@ -6,6 +6,8 @@ export const FURNISH = {
   "furnish.choose": { th: "เลือกของ", en: "Choose" },
   "furnish.find": { th: "หาของ", en: "Find a thing" },
   "furnish.turn": { th: "หมุน", en: "Turn" },
+  "furnish.nextColour": { th: "เปลี่ยนสี", en: "Next colour" },
+  "furnish.colours": { th: "มี {count} สี", en: { one: "{count} colour", other: "{count} colours" } },
   "furnish.oneMore": { th: "อีกชิ้น", en: "One more" },
   "furnish.delete": { th: "ลบออก", en: "Delete" },
   "furnish.deleted": { th: "ลบ {name} แล้ว", en: "{name} is deleted" },

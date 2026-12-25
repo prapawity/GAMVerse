@@ -34,7 +34,7 @@ function useLongWords(): boolean {
 function DeviceButton({ device }: { device: keyof typeof DEVICES }) {
   const say = useWords(), wishes = useWishes(), main = useMainPlace(), long = useLongWords(), state = useFrame((frame) => frame[device]?.state), { icon, why, ...keys } = DEVICES[device];
   if (!state) return null;
-  const words = { off: say(keys.off), on: say(device === "share" && !long ? "share.stopShort" : keys.on), blocked: say(keys.blocked) };
+  const words = { off: say(!long && device === "camera" ? "camera.turnOnShort" : keys.off), on: say(!long && device === "share" ? "share.stopShort" : !long && device === "camera" ? "camera.turnOffShort" : keys.on), blocked: say(keys.blocked) };
   const press = () => grant(wishes, devicePress(device, state));
   return <BarButton icon={icon} state={state} word={barWord(state, words)} plain={device === "share" && state !== "blocked"} words={[words.off, words.on]} why={state === "blocked" ? say(why) : undefined} kind={device === "mic" && main === "mic" ? "main" : "quiet"} onPress={press} />;
 }
@@ -93,7 +93,7 @@ function TalkTools() {
   return <div className="f-tools">
     {!lost && <><BarButton icon="hand" word={say(handUp ? "hand.down" : "hand.up")} words={[say("hand.up"), say("hand.down")]} kind={handUp ? "main" : "quiet"} onPress={() => wishes.raiseHand(!handUp)} />
       <BarButton icon="react" word={say("react.short")} onPress={() => wishes.open(open === "react" ? null : "react")} />
-      <BarButton icon="inTalk" word={say(kind === "meeting" ? "talk.inMeeting" : "talk.inIt")} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
+      <BarButton icon="inTalk" word={say(kind !== "meeting" ? "talk.inIt" : long ? "talk.inMeeting" : "talk.inMeetingShort")} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
     <BarButton icon="leave" word={leave} kind="danger" onPress={() => wishes.leaveTalk()} />
   </div>;
 }

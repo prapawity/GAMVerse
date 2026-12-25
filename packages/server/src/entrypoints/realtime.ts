@@ -5,11 +5,12 @@ import { mediaModerationEndpoint } from "./mediaModerationEndpoint.js";
 import { deskAssignmentControl } from "../http/deskAssignmentControl.js";
 import { conversationTokenEndpoint } from "./conversationEndpoint.js";
 import { spotlightTokenEndpoint } from "./spotlightEndpoint.js";
-import { defineServer } from "@colyseus/core";
+import { defineServer, matchMaker } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { getRecentServerErrorCount, logServerError, logServerEvent } from "../infra/logger.js";
 import { hasValidInternalServiceToken } from "../infra/internalServiceAuth.js";
+import { OFFICE_JOIN_METHODS } from "../offices/officeAdmission.js";
 import { OfficeRoom, closeOfficeRooms, kickAccountFromOffices, kickOfficeMember, officeRoomDefinition } from "../offices/OfficeRoom.js";
 import { jsonBodyParser, originGuard, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse } from "../http/middleware.js";
 
@@ -19,6 +20,7 @@ const serviceToken = process.env.INTERNAL_SERVICE_TOKEN ?? "";
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Realtime PORT must be a valid port.");
 if (process.env.NODE_ENV === "production" && Buffer.byteLength(serviceToken) < 32) throw new Error("INTERNAL_SERVICE_TOKEN must contain at least 32 characters in production.");
 
+matchMaker.controller.exposedMethods = OFFICE_JOIN_METHODS;
 const server = defineServer({
   transport: new WebSocketTransport(),
   rooms: { office: officeRoomDefinition },

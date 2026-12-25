@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import { PlayerState, ROOM_PROP_CATALOG, isPositionWalkable } from "@gammyverse/shared";
+import { PlayerState, ROOM_PROP_CATALOG, isPositionWalkable, isRoomWallProp } from "@gammyverse/shared";
 import { OfficeRoom } from "./OfficeRoom.js";
 
 const DECORATION = ROOM_PROP_CATALOG.find(item => item.collision === false && !item.interaction && !item.vehicleId && !item.wallMounted)!;
 const BLOCKER = ROOM_PROP_CATALOG.find(item => item.collision === true && !item.interaction && !item.vehicleId && item.width >= 1.2)!;
+const WALL_PIECE = ROOM_PROP_CATALOG.find(item => isRoomWallProp({ asset: item.asset }))!;
 const prop = (id: string, entry: typeof DECORATION, x: number, z: number) => ({ id, asset: entry.asset, x, z, width: entry.width, depth: entry.depth, rotation: 0, collision: entry.collision === true });
 const config = (props: unknown[]) => ({ version: 1, layout: { version: 1, props, zones: [], walls: [], doors: [], dimensions: { width: 60, depth: 60 } } });
 
@@ -98,5 +99,40 @@ test("a player under a newly placed blocker steps aside nearby and is not discon
     assert.equal(f.room.state.players.has("walker"), true);
     assert.ok(Math.hypot(player.x, player.z) < 6, `moved only a short way, got (${player.x}, ${player.z})`);
     assert.equal(isPositionWalkable({ x: player.x, z: player.z }, f.internals.world), true);
+  } finally { f.cleanup(); }
+});
+
+test("a furniture save changes where people can walk, although the map configVersion stays the same", () => {
+  // Regression: a props save keeps configVersion, and the collision was rebuilt only for a new configVersion.
+  const f = fixture();
+  try {
+    const walkable = (x: number, z: number) => isPositionWalkable({ x, z }, f.internals.world);
+    const sign = prop("sign", DECORATION, 10, 10);
+    f.internals.applyMapConfig(config([sign, prop("desk", BLOCKER, 20, 20)]), 1);
+    assert.deepEqual([walkable(20, 20), walkable(-20, -20)], [false, true], "new furniture blocks");
+    f.internals.applyMapConfig(config([sign, prop("desk", BLOCKER, -20, -20)]), 1);
+    assert.deepEqual([walkable(20, 20), walkable(-20, -20)], [true, false], "moved furniture blocks only at its new place");
+    f.internals.applyMapConfig(config([sign]), 1);
+    assert.deepEqual([walkable(20, 20), walkable(-20, -20)], [true, true], "removed furniture does not block");
+  } finally { f.cleanup(); }
+});
+
+test("a wall piece blocks and frees the way when it is saved, also one marked as not solid", () => {
+  const f = fixture();
+  try {
+    const wall = { ...prop("wall", WALL_PIECE, 20, 20), collision: false };
+    f.internals.applyMapConfig(config([prop("sign", DECORATION, 10, 10), wall]), 1);
+    assert.equal(isPositionWalkable({ x: 20, z: 20 }, f.internals.world), false);
+    f.internals.applyMapConfig(config([prop("sign", DECORATION, 10, 10)]), 1);
+    assert.equal(isPositionWalkable({ x: 20, z: 20 }, f.internals.world), true);
+  } finally { f.cleanup(); }
+});
+
+test("saving a decoration does not rebuild the collision of the whole map", () => {
+  const f = fixture();
+  try {
+    const before = f.internals.world;
+    f.internals.applyMapConfig(config([prop("sign", DECORATION, 12, 10)]), 1);
+    assert.equal(f.internals.world, before);
   } finally { f.cleanup(); }
 });

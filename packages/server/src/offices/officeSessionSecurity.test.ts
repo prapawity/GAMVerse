@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import test, { mock, after } from "node:test";
 import type { AuthContext, Client } from "@colyseus/core";
-import { DEFAULT_CHARACTER_ID, PlayerState, defaultAvailability } from "@gammyverse/shared";
+import { ACCESS_REVOKED_CLOSE_CODE, DEFAULT_CHARACTER_ID, PlayerState, defaultAvailability } from "@gammyverse/shared";
 import { getRecentServerErrorCount } from "../infra/logger.js";
-import { Spotlight, OFFICE_ACCESS_REVOKED_CLOSE_CODE } from "./spotlight.js";
+import { Spotlight } from "./spotlight.js";
 
 // Load the database boundary in this isolated test process; no connection is made.
 process.env.PGDATABASE = "session-security-test";
 const { database } = await import("../infra/db.js");
 const { OfficeRoom } = await import("./OfficeRoom.js");
 const { listOffices } = await import("./repository.js");
-const OFFICE_ID = "session-security-office";
+const OFFICE_ID = "12345678-1234-1234-1234-123456789abd";
 const VALID_OFFICE_ID = "12345678-1234-1234-1234-123456789abc";
 const PEER_USERNAME = "bob";
 const INVALID_ROOM_MAX_CLIENTS_LABEL = "invalid";
@@ -201,9 +201,9 @@ test("OfficeRoom drop then suspension rejects seat and never restores revoked st
     await f.room.onReconnect(f.client);
     assert.equal(f.player.presence, "away");
     assert.equal(f.seatRejected(), true);
-    assert.deepEqual(f.leaveCodes, [OFFICE_ACCESS_REVOKED_CLOSE_CODE]);
+    assert.deepEqual(f.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
     assert.equal(f.rotations(), 1);
-    f.room.onLeave(f.client, OFFICE_ACCESS_REVOKED_CLOSE_CODE);
+    f.room.onLeave(f.client, ACCESS_REVOKED_CLOSE_CODE);
     assert.equal(f.rotations(), 1);
   } finally { f.cleanup(); }
 });
@@ -259,7 +259,7 @@ test("OfficeRoom replacement while membership query waits cannot restore stale s
     assert.equal(f.internals.movementInputs.has(REPLACEMENT_SESSION_ID), true);
     assert.equal(f.seatRejected(), true);
     assert.equal(f.rotations(), rotationsAfterReplacement);
-    assert.deepEqual(f.leaveCodes, [OFFICE_ACCESS_REVOKED_CLOSE_CODE]);
+    assert.deepEqual(f.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
   } finally { f.cleanup(); }
 });
 
@@ -290,12 +290,12 @@ test("OfficeRoom rechecks suspension using token retained by real onAuth and onJ
     f.room.onDrop(f.client, TRANSPORT_DROP_CLOSE_CODE);
     await f.room.onReconnect(f.client);
     assert.equal(f.room.state.players.get(SESSION_ID)?.presence, "away");
-    assert.deepEqual(f.leaveCodes, [OFFICE_ACCESS_REVOKED_CLOSE_CODE]);
+    assert.deepEqual(f.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
     assert.equal(f.rotations(), 1);
   } finally { f.cleanup(); }
 });
 
-test("OfficeRoom query rejection denies reconnect with security rotation and 4003", async () => {
+test("OfficeRoom query rejection denies reconnect with security rotation and the access close code", async () => {
   const f = fixture();
   try {
     assert.ok(database);
@@ -303,7 +303,7 @@ test("OfficeRoom query rejection denies reconnect with security rotation and 400
     f.room.onDrop(f.client, TRANSPORT_DROP_CLOSE_CODE);
     await f.room.onReconnect(f.client);
     assert.equal(f.player.presence, "away");
-    assert.deepEqual(f.leaveCodes, [OFFICE_ACCESS_REVOKED_CLOSE_CODE]);
+    assert.deepEqual(f.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
     assert.equal(f.seatRejected(), true);
     assert.equal(f.rotations(), 1);
   } finally { f.cleanup(); }
@@ -319,7 +319,7 @@ test("OfficeRoom disposal rejects dropped seats and rotates once before terminal
     assert.equal(f.seatRejected(), true);
     assert.deepEqual(f.spotlight.snapshot().usernames, []);
     assert.equal(f.rotations() - before, 1);
-    f.room.onLeave(f.client, OFFICE_ACCESS_REVOKED_CLOSE_CODE);
+    f.room.onLeave(f.client, ACCESS_REVOKED_CLOSE_CODE);
     f.room.onDispose();
     assert.equal(f.rotations() - before, 1);
   } finally { f.cleanup(); }
@@ -356,12 +356,12 @@ test("OfficeRoom suspension covers connected and dropped rooms sharing one spotl
   try {
     dropped.room.onDrop(dropped.client, TRANSPORT_DROP_CLOSE_CODE);
     assert.equal(OfficeRoom.kickAccountFromAllOffices(USERNAME), 1);
-    assert.deepEqual(connected.leaveCodes, [OFFICE_ACCESS_REVOKED_CLOSE_CODE]);
+    assert.deepEqual(connected.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
     assert.equal(dropped.seatRejected(), true);
     assert.equal(connected.rotations(), 1);
-    connected.room.onDrop(connected.client, OFFICE_ACCESS_REVOKED_CLOSE_CODE);
-    connected.room.onLeave(connected.client, OFFICE_ACCESS_REVOKED_CLOSE_CODE);
-    dropped.room.onLeave(dropped.client, OFFICE_ACCESS_REVOKED_CLOSE_CODE);
+    connected.room.onDrop(connected.client, ACCESS_REVOKED_CLOSE_CODE);
+    connected.room.onLeave(connected.client, ACCESS_REVOKED_CLOSE_CODE);
+    dropped.room.onLeave(dropped.client, ACCESS_REVOKED_CLOSE_CODE);
     assert.equal(connected.rotations(), 1);
   } finally { connected.cleanup(); dropped.cleanup(); }
 });
@@ -437,7 +437,7 @@ test("OfficeRoom disposal removes a dropped presenter absent from live peer room
     assert.equal(first.seatRejected(), true);
     assert.equal(first.rotations() - before, 1);
     assert.deepEqual(first.spotlight.snapshot().usernames, [PEER_USERNAME]);
-    first.room.onLeave(first.client, OFFICE_ACCESS_REVOKED_CLOSE_CODE);
+    first.room.onLeave(first.client, ACCESS_REVOKED_CLOSE_CODE);
     assert.equal(first.rotations() - before, 1);
     assert.deepEqual(first.spotlight.snapshot().usernames, [PEER_USERNAME]);
   } finally { first.cleanup(); second.cleanup(); }
@@ -477,7 +477,7 @@ test("OfficeRoom disposal ignores revoked peer ownership of a dropped presenter"
     assert.equal(first.seatRejected(), true);
     assert.equal(first.rotations() - before, 1);
     assert.deepEqual(first.spotlight.snapshot().usernames, []);
-    first.room.onLeave(first.client, OFFICE_ACCESS_REVOKED_CLOSE_CODE);
+    first.room.onLeave(first.client, ACCESS_REVOKED_CLOSE_CODE);
     assert.equal(first.rotations() - before, 1);
   } finally { first.cleanup(); second.cleanup(); }
 });

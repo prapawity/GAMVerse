@@ -1,4 +1,4 @@
-import { floorBlockers, type Position, type RoomLayout, type RoomLayoutProp, type WorldConfig } from "@gammyverse/shared";
+import { floorBlockers, isRoomWallProp, type Position, type RoomLayout, type RoomLayoutProp, type WorldConfig } from "@gammyverse/shared";
 import { isAccessibleSpawn } from "./privateMovement.js";
 import { propDefinitionByAsset } from "./roomSeatIndex.js";
 
@@ -62,7 +62,7 @@ export type MapChangeImpact = {
 
 function isNavigationProp(prop: RoomLayoutProp) {
   const definition = propDefinitionByAsset.get(prop.asset);
-  return prop.collision === true || definition?.interaction === "sit" || definition?.vehicleId !== undefined;
+  return prop.collision === true || isRoomWallProp(prop) || definition?.interaction === "sit" || definition?.vehicleId !== undefined;
 }
 
 function isSeatProp(prop: RoomLayoutProp) {

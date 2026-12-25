@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import { cameraReducer, createCameraState } from "../camera/cameraState";
 import { openingMapView, rememberMapView } from "./mapViewPreference";
@@ -27,4 +28,12 @@ test("a browser that keeps nothing opens the 2D map", () => {
 test("the camera starts in the opening view and stays there when the own person arrives", () => {
   assert.equal(cameraReducer(createCameraState(true, true, "2d"), { type: "avatar-ready" }).mode, "map2d");
   assert.equal(cameraReducer(createCameraState(true, true, "3d"), { type: "avatar-ready" }).mode, "tpp");
+});
+
+test("only the switch itself is remembered, not a view that the map editor, a search or a fault needs for a while", () => {
+  // The calls live inside a component that cannot run here, so this reads them.
+  const source = readFileSync(new URL("../WorldCanvas.tsx", import.meta.url), "utf8");
+  const calls = [...source.matchAll(/setMap2dView\(([^;]*)\);/g)].map(([, given]) => given!);
+  assert.deepEqual(calls.filter((given) => !given.endsWith("false)") && !given.endsWith("false")), ['cameraStateRef.current.mode === "map2d" ? "3d" : "2d"']);
+  assert.equal(calls.length, 4);
 });

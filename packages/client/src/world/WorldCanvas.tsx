@@ -855,13 +855,14 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   travelFeedbackRef.current = travelFeedback;
   const travelRequestingRef = useRef(travelRequesting);
   travelRequestingRef.current = travelRequesting;
-  const setMap2dView = (view: "2d" | "3d") => {
+  /** `remember` only what the person chose: a view that the office needs for a while must not decide how it opens the next time. */
+  const setMap2dView = (view: "2d" | "3d", remember = true) => {
     if (webglUnavailable && view === "3d") return;
     // Back in 3D one looks the same way as on the map.
     if (view === "2d") cameraYawRef.current = NORTHWARD_YAW_RAD;
     cameraStateRef.current = applyCameraView(cameraStateRef.current, view, {
       exitFirstPerson: () => firstPersonState.setView(false),
-      persistView: rememberMapView,
+      persistView: (next) => { if (remember) rememberMapView(next); },
     });
     cameraBehindCharacterRef.current = isBehindCharacterLocked(cameraStateRef.current);
     setCameraState(cameraStateRef.current);
@@ -935,7 +936,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     cameraYawRef.current = NORTHWARD_YAW_RAD;
     firstPersonStateRef.current.setView(false);
   }, [buildMode, mapEditMode]);
-  useEditorView(mapEditMode, cameraStateRef, setMap2dView);
+  useEditorView(mapEditMode, cameraStateRef, (view) => setMap2dView(view, false));
   useEffect(() => { if (buildMode) return; movePropArmedIdRef.current = null; setMovePropArmedId(null); setPropActionMenu(null); }, [buildMode]);
   useEffect(() => {
     if (previousRoomKeyRef.current === cameraRoomKey && previousWorldKeyRef.current === activeRoomKey) return;
@@ -1012,7 +1013,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const proximityOnlinePoints = new Map<string, PlayerSnapshot>();
     const showMap2dFallback = () => {
       setWebglUnavailable(true);
-      setMap2dView("2d");
+      setMap2dView("2d", false);
       if (map2dViewRef) map2dViewRef.current = true;
       const onVehicleExit = (event: KeyboardEvent) => {
         if (isKeyChord(event) || event.code !== "KeyE" || event.repeat || appPausedRef.current) return;
@@ -3336,7 +3337,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const target = locate.center ?? (locate.sessionId ? playersRef.current.get(locate.sessionId) : undefined);
         if (target) {
           const located = locateMap2d(target, locate.sessionId ?? "", performance.now());
-          setMap2dView("2d");
+          setMap2dView("2d", false);
           dispatchCamera({ type: "manual-drag" }); map2dCenterRef.current = located.center;
           locateDecorationsRef.current = [located.decoration];
         }

@@ -27,6 +27,8 @@ test("without internet the person reads what happened in plain words, and nothin
   assert.deepEqual(await saveFurniture(down.office, [], [thing("p")]), { text: EDITOR_WORDS.noAnswer, retry: true }, "no text of a program reaches the screen");
   const refused = server({ status: 400, body: { error: "A prop is outside the office." } });
   assert.deepEqual(await saveFurniture(refused.office, [], [thing("p")]), { text: "Not saved yet. A prop is outside the office.", retry: false, switchedOff: false });
+  const ended = server({ status: 401, body: { error: "Authentication required." } });
+  assert.deepEqual(await saveFurniture(ended.office, [], [thing("p")]), { text: "Your sign-in has ended. Sign in again to go on.", retry: false });
 });
 
 test("only my changes are sent; a thing that somebody else changed first keeps their place and is named", async () => {

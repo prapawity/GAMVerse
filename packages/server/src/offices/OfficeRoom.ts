@@ -1,4 +1,4 @@
-import { isSeatInReach, sameRoom } from "./seatRoom.js";
+import { isSeatInReach } from "./seatRoom.js";
 import { Waves } from "./waves.js";
 import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 import { ProximityGroups } from "./proximityGroups.js";

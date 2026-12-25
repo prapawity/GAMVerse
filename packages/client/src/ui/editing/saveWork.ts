@@ -1,11 +1,12 @@
 import { readRoomLayout, samePropContent, withExplicitGround, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { diffProps } from "../../world/props/incrementalProps";
+import { PLAIN_WORDS } from "../entry/plainRequest";
 import { EDITOR_WORDS } from "./editorWords";
 import { propName, sameContent, sameRooms } from "./mapMerge";
 
 /** The server takes this many changes in one request (packages/server/src/offices/propOps.ts). */
 const CHANGES_PER_REQUEST = 500;
-const CONFLICT = 409, SWITCHED_OFF = 423, TOO_FAST = 429, SERVER_FAULT = 500;
+const SIGNED_OUT = 401, CONFLICT = 409, SWITCHED_OFF = 423, TOO_FAST = 429, SERVER_FAULT = 500;
 
 export type SaveRequest = (url: string, init: RequestInit) => Promise<Response>;
 /** retry: nothing is wrong with the work itself, so the same save can work a moment later. */
@@ -22,6 +23,7 @@ async function send({ url, request = browserRequest, online = browserOnline }: O
   catch { return { text: online() ? EDITOR_WORDS.noAnswer : `${EDITOR_WORDS.offline} ${EDITOR_WORDS.offlineAgain}`, retry: true }; }
   const answer = await response.json().catch(() => null) as Record<string, unknown> | null;
   if (response.ok && answer || response.status === CONFLICT && answer) return { status: response.status, body: answer };
+  if (response.status === SIGNED_OUT) return { text: PLAIN_WORDS.signedOut, retry: false };
   if (response.status === TOO_FAST) return { text: EDITOR_WORDS.tooFast, retry: true };
   if (typeof answer?.error !== "string" || response.status >= SERVER_FAULT) return { text: EDITOR_WORDS.noAnswer, retry: true };
   return { text: EDITOR_WORDS.refused(answer.error), retry: false, switchedOff: response.status === SWITCHED_OFF };

@@ -80,5 +80,6 @@ test("many saves do not push kept work out, a new piece pushes only the oldest k
   assert.ok(!(await ids()).includes(first.id));
   await assert.rejects(keepUnsavedWork("member", false, office, "map", { layout: map }), /Only the office owner/);
   await assert.rejects(keepUnsavedWork("admin", false, office, "map", { layout: { ...map, zones: [{ id: 5 }] } }), /could not be read/);
+  await assert.rejects(keepUnsavedWork("admin", false, office, "map", { layout: { ...map, ground: { of: "another kind" } } }), /could not be read/, "a map without its ground is half a map");
   await assert.rejects(keepUnsavedWork("admin", false, office, "anything", { layout: map }), /not found/);
 });

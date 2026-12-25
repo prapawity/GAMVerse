@@ -17,5 +17,5 @@ export function mapFault(base: RoomLayout, draft: RoomLayout): string | null {
   // Whatever blocks it: the room itself, a wall, a pond or a hill. What was blocked before stops no save.
   const [blocked] = newlyBlockedEntrances(draft, base);
   if (blocked) return MAP_CHECK_WORDS.entrance(roomName(draft.zones.find((zone) => zone.id === blocked.zoneId)!));
-  return spawnProblem(draft);
+  return spawnProblem({ ...draft, props: [] }); // Furniture is saved by itself and does not count here.
 }

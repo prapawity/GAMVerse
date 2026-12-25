@@ -6,22 +6,28 @@ import { eyeColumns, type HeadPlace } from "./place.js";
 
 const FRAME = rgb("#4a2f5c"), GOLD = rgb("#e8a83a"), SHADE = rgb("#2a2440"), DARK = rgb("#3a3346"), GLASS = rgb("#d8f1ff"), CLOTH = rgb("#8fd0ea"), FRECKLE = rgb("#a0522d");
 
+/** Width of a lens with its frame: the eye, a strip of glass and two edges. */
+const LENS = 6;
+
 export function paintFaceThing(grid: ArtGrid, thing: FaceThing, look: PersonLook, at: HeadPlace): void {
   const { bottom: b, front: f, middle: m, left, right, side } = at, [leftEye, rightEye] = eyeColumns(at), hairy = tone(look.hair, 0.95), shaded = tone(look.hair, 0.8), width = right - left;
-  /** Frames stand one cube before the eyes; a tint lies on the skin behind them. */
-  const lens = (frame: Rgb, w: number, h: number, low: number, dark: boolean, round: boolean) => {
-    const edge = (u: number, v: number, n: number) => u === 0 || u === n - 1 || v === 0 || v === h - 1, cut = (u: number, v: number, n: number) => round && (u === 0 || u === n - 1) && (v === 0 || v === h - 1);
-    if (!side) {
-      for (const x of [leftEye - 1, rightEye + 4 - w]) {
-        if (!dark) grid.box(x + 1, b + low + 1, f, w - 2, h - 2, 1, (px, py, pz) => ((grid.at(px, py, pz) & 0xffffff) === look.skin ? mixRgb(look.skin, GLASS, 0.45) : null));
-        grid.box(x, b + low, f + 1, w, h, 1, (_x, _y, _z, u, v) => (cut(u, v, w) ? null : edge(u, v, w) ? frame : dark ? (v > h - 4 && u < 3 ? tone(SHADE, 1.25) : SHADE) : null));
-      }
-      grid.box(leftEye - 1 + w, b + low + h - 4, f + 1, rightEye - leftEye + 5 - w * 2, 2, 1, frame);
-    }
-    if (at.flat) return;
-    for (const x of [left - 1, right]) {
-      grid.box(x, b + low + h - 4, Math.round(at.centre), 1, 2, f - Math.round(at.centre) + 1, frame);
-      if (side) grid.box(x, b + low, f - 5, 1, h, 5, (_x, _y, _z, _u, v, t) => (cut(t, v, 5) ? null : edge(t, v, 5) ? frame : dark ? SHADE : null));
+  /** Frames stand one cube before the eyes, with a strip of bright glass beside each eye. */
+  const lens = (frame: Rgb, high: number, dark: boolean, round: boolean) => {
+    // Pictures are seen from above, where the frame covers what lies one cube lower.
+    const low = at.flat || side ? 5 : 4, rim = b + low + high - 4, ear = Math.round(at.centre);
+    const glass = (x: number, z: number, w: number, d: number) => { if (!dark) grid.box(x, b + 5, z, w, 8, d, (px, py, pz) => ((grid.at(px, py, pz) & 0xffffff) === look.skin ? mixRgb(look.skin, GLASS, 0.6) : null)); };
+    const pane = (u: number, v: number): Rgb | null => {
+      const end = u === 0 || u === LENS - 1, edge = v === 0 || v === high - 1;
+      return round && end && edge ? null : end || edge ? frame : dark ? (v > high - 4 && u < 3 ? tone(SHADE, 1.25) : SHADE) : null;
+    };
+    if (side) for (const [x, cheek] of [[left - 1, left], [right, right - 1]] as const) {
+      glass(cheek, f - 6, 1, 4);
+      grid.box(x, b + low, f - 7, 1, high, LENS, (_x, _y, _z, _u, v, t) => pane(t, v)).box(x, rim, ear - 2, 1, 1, f - 5 - ear, frame);
+    } else {
+      glass(leftEye - 1, f, 4, 1); glass(rightEye, f, 4, 1);
+      for (const x of [leftEye - 2, rightEye - 1]) grid.box(x, b + low, f + 1, LENS, high, 1, (_x, _y, _z, u, v) => pane(u, v));
+      grid.box(leftEye - 2 + LENS, rim, f + 1, rightEye - leftEye + 1 - LENS, 1, 1, frame);
+      if (!at.flat) for (const x of [left - 1, right]) grid.box(x, rim, ear, 1, 1, f - ear - 1, frame).box(x < m ? left : right - 2, rim, f - 1, 2, 1, 2, frame);
     }
   };
   /** Hair on jaw and lip with the mouth left free; `long` cubes hang below the chin. */
@@ -34,9 +40,9 @@ export function paintFaceThing(grid: ArtGrid, thing: FaceThing, look: PersonLook
     });
   };
   switch (thing) {
-    case "glasses": lens(look.frame ?? FRAME, 6, 10, 4, false, false); break;
-    case "round-glasses": lens(look.frame ?? GOLD, 6, 10, 4, false, true); break;
-    case "shades": lens(look.frame ?? rgb("#1b1730"), 6, 8, 5, true, false); break;
+    case "glasses": lens(look.frame ?? FRAME, 9, false, false); break;
+    case "round-glasses": lens(look.frame ?? GOLD, 9, false, true); break;
+    case "shades": lens(look.frame ?? rgb("#1b1730"), 8, true, false); break;
     case "beard": beard(2); break;
     case "long-beard": beard(8); break;
     case "moustache":

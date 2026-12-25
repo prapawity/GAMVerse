@@ -13,7 +13,7 @@ const SIDE_EYE = 5;
 export function paintSkull(grid: ArtGrid, look: PersonLook, at: HeadPlace): void {
   const { left, right, bottom: b, back, front: f, middle: m, centre, width, depth } = at, inner = tone(look.skin, 0.8), ear = Math.round(centre) - 2;
   for (let v = 0; v < HEAD_HEIGHT; v += 1) {
-    const [domeX, domeZ] = domeAt(at, v + 0.5, HEAD_HEIGHT + 0.6), jaw = Math.max(0, 3 - v) * 0.6, halfW = (width / 2 - jaw) * domeX, halfD = (depth / 2 - jaw) * domeZ;
+    const [domeX, domeZ] = domeAt(at, v + 0.5, HEAD_HEIGHT + 0.6), jaw = Math.max(0, 3 - v) * 0.6, halfW = (width / 2 - jaw) * domeX, halfD = (depth / 2) * domeZ;
     grid.box(left, b + v, back, width, 1, depth, (x, _y, z) => (((x + 0.5 - m) / halfW) ** 4 + ((z + 0.5 - centre) / halfD) ** 4 <= 1.02 ? look.skin : null));
   }
   grid.box(m - 3, b - 1, back + 2, 6, 2, Math.min(6, depth - 4), tone(look.skin, 0.88));
@@ -28,15 +28,16 @@ export function paintFace(grid: ArtGrid, look: PersonLook, at: HeadPlace): void 
     eyeColumns(at).forEach((x, i) => {
       grid.box(x, b + EYE_LOW, f, EYE_WIDTH, EYE_HEIGHT, 1, EYE_COLOUR).box(x, b + 10, f, 2, 2, 1, WHITE).box(x + 1, b + EYE_LOW, f, 2, 3, 1, iris);
       grid.box(x - (i ? 0 : 1), b + 15, f, EYE_WIDTH + 1, 2, 1, brow).box(i ? m + 7 : m - 10, b + 2, f, 3, 3, 1, blush);
+      // On the round head an eye reaches the corner of the face, so that somebody seen from the side still looks ahead.
+      if (!at.flat) grid.box(i ? x + EYE_WIDTH : x - 1, b + EYE_LOW, f, 1, EYE_HEIGHT, 1, EYE_COLOUR);
       if (look.lashes) grid.box(i ? x + EYE_WIDTH : x - 1, b + 11, f, 1, 2, 1, EYE_COLOUR);
     });
     grid.box(m - 2, low + 2, f, 4, 1, 1, mixRgb(look.skin, LIP, 0.75)).box(m - 1, low + 1, f, 2, 1, 1, MOUTH);
   }
   if (at.flat) return;
   for (const x of [left, right - 1]) {
-    // Eyes reach a little around the corner, so that a head seen half from the side still looks at somebody.
     if (at.side) grid.box(x, b + EYE_LOW, f - SIDE_EYE, 1, EYE_HEIGHT, 3, EYE_COLOUR).box(x, b + 10, f - 4, 1, 2, 2, WHITE).box(x, b + EYE_LOW, f - 4, 1, 3, 1, iris).box(x, b + 15, f - 5, 1, 2, 4, brow).box(x, b + 2, f - 7, 1, 3, 3, blush);
-    else grid.box(x, b + EYE_LOW, f - 3, 1, EYE_HEIGHT, 2, EYE_COLOUR).box(x, b + 10, f - 3, 1, 2, 1, WHITE).box(x, b + 2, f - 4, 1, 3, 3, blush);
+    else grid.box(x, b + 2, f - 4, 1, 3, 3, blush);
   }
   if (at.side) grid.box(left, low + 1, f - 2, right - left, 2, 3, (px, py, pz, _u, v, t) => (grid.at(px, py, pz) && v === 1 && t > 0 ? mixRgb(look.skin, LIP, 0.75) : null));
 }
@@ -48,18 +49,13 @@ function shutEyes(look: PersonLook, shape: HeadShape, lash: readonly string[], l
   if (!at.side) eyeColumns(at).forEach((x, i) => {
     grid.box(x - (i ? 0 : 1), b + EYE_LOW, f, EYE_WIDTH + 1, EYE_HEIGHT, 1, look.skin).box(x - 1, b + low, f, wide, lash.length, 1, (_x, _y, _z, u, v) => (line(i ? wide - 1 - u : u, v) ? EYE_COLOUR : null));
   });
-  if (!at.flat) for (const x of [left, right - 1]) {
-    grid.box(x, b + EYE_LOW, f - SIDE_EYE, 1, EYE_HEIGHT, at.side ? 3 : 4, look.skin);
-    grid.box(x, b + low, f - SIDE_EYE - (at.side ? 1 : -2), 1, lash.length, at.side ? wide : 2, (_x, _y, _z, _u, v, t) => (line(t, v) ? EYE_COLOUR : null));
-  }
-  // Somebody who lies on their back shows the narrow face from above.
-  if (at.side) for (const x of [at.middle - 5, at.middle + 1]) grid.box(x, b + low, f, 4, 2, 1, EYE_COLOUR);
+  else for (const x of [left, right - 1]) grid.box(x, b + EYE_LOW, f - SIDE_EYE, 1, EYE_HEIGHT, 3, look.skin).box(x, b + low, f - SIDE_EYE - 1, 1, lash.length, wide, (_x, _y, _z, _u, v, t) => (line(t, v) ? EYE_COLOUR : null));
   return grid;
 }
 /** Closed eyes and an open mouth lie over the face; the figure shows them for moments. */
 export const lidsGrid = (look: PersonLook, shape: HeadShape): ArtGrid => shutEyes(look, shape, ["#...#", ".###."], 7);
-/** Eyes squeezed shut with joy. */
-export const happyGrid = (look: PersonLook, shape: HeadShape): ArtGrid => shutEyes(look, shape, [".###.", "#...#"], 8);
+/** Eyes squeezed shut with joy. On the 2D map three pixels show four cubes of height: seen from the front, the rows 1, 5, 9 and 13 above the chin are lost. */
+export const happyGrid = (look: PersonLook, shape: HeadShape): ArtGrid => shutEyes(look, shape, [".###.", "#...#"], 7);
 export function mouthGrid(shape: HeadShape): ArtGrid | null {
   if (shape.sideEyes) return null;
   const grid = emptyHead(shape), { bottom: b, front: f, middle: m } = headPlace(shape);

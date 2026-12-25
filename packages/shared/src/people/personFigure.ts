@@ -64,7 +64,8 @@ export function standingPerson(look: PersonLook): ArtGrid {
 export type PersonSpriteParts = { front: PersonPart[]; side: PersonPart[] };
 export const personSpriteParts = (look: PersonLook): PersonSpriteParts => ({ front: personParts(look, "front"), side: personParts(look, "side") });
 
+/** Somebody who lies on their back shows the whole face from every side. */
 export function personSprite(parts: PersonSpriteParts, pose: PersonPose, facing: Facing, held?: PersonPart): FigureSprite {
-  const own = (facing % 2 ? parts.side : parts.front).filter((part) => personShows(part, pose));
-  return figureSprite(assembled(held ? [...own, held] : own, placePerson(pose, true)), facing);
+  const places = placePerson(pose, true), own = (facing % 2 && places.body[4] > LYING ? parts.side : parts.front).filter((part) => personShows(part, pose));
+  return figureSprite(assembled(held ? [...own, held] : own, places), facing);
 }

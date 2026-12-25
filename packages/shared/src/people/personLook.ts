@@ -4,11 +4,11 @@ import { CAST_FACES } from "./parts/castFaces.js";
 import { CAST_HAIR } from "./parts/castHair.js";
 import { CAST_HATS } from "./parts/castHats.js";
 
-export const HAIR_STYLES = ["short", "side", "messy", "buzz", "bald", "bob", "long", "pony", "twin", "bun", "buns", "curly", "afro", "braids", "spiky", "mohawk", ...CAST_HAIR] as const;
+export const HAIR_STYLES = ["short", "side", "messy", "buzz", "bald", "bob", "long", "pony", "twin", "bun", "buns", "curly", "afro", "braids", "spiky", "mohawk", "parted", "pixie", "slick", "wreath", "locs", ...CAST_HAIR] as const;
 export type HairStyle = (typeof HAIR_STYLES)[number];
 export const HATS = ["cap", "beanie", "hood", "headset", "wizard", "helmet", "crown", "bow", "flower", "cat-ears", "band", "straw", "beret", "fedora", "hard-hat", "chef", "hijab", "turban", "bandana", "horns", ...CAST_HATS] as const;
 export type Hat = (typeof HATS)[number];
-export const TOPS = ["plain", "hoodie", "stripes", "shirt", "suit", "overalls", "dress", "robe", "armour", "sweater", "vest", "apron", "sport", ...CAST_TOPS] as const;
+export const TOPS = ["plain", "hoodie", "stripes", "shirt", "suit", "overalls", "dress", "robe", "armour", "sweater", "vest", "apron", "sport", "cardigan", "jacket", "tunic", ...CAST_TOPS] as const;
 export type Top = (typeof TOPS)[number];
 export const BOTTOMS = ["trousers", "shorts", "skirt"] as const;
 export type Bottom = (typeof BOTTOMS)[number];
@@ -32,8 +32,8 @@ export type PersonLook = {
 export const faceThings = ({ face }: PersonLook): readonly FaceThing[] => (face === undefined ? [] : typeof face === "string" ? [face] : face);
 
 export const SKIN_TONES: readonly Rgb[] = ["#ffdcc0", "#f7cfa8", "#eeb98c", "#d99b6c", "#b97a4f", "#945c3c", "#6f442f"].map(rgb);
-export const HAIR_TONES: readonly Rgb[] = ["#2a2030", "#3b2a4a", "#4a2f24", "#7a4a2e", "#a8683a", "#d9793b", "#e8b45c", "#f3e0b0", "#c4c1d0", "#f2a3bd", "#6fa8dc", "#7d62b8", "#4f9c8a", "#b8405a"].map(rgb);
-export const CLOTH_TONES: readonly Rgb[] = ["#8d62b8", "#e8735f", "#3fa79a", "#e9b44c", "#ec93a5", "#6fb1ea", "#7f9c4e", "#46569c", "#f6ead2", "#ffb066", "#b7a4e6", "#d9566b", "#5fc08a", "#4b4260"].map(rgb);
-export const LEG_TONES: readonly Rgb[] = ["#3c4270", "#4a4f77", "#5a4a73", "#6d78b8", "#3a3d5c", "#7a5a4a", "#8b8fa8", "#4f6b5a"].map(rgb);
-export const SHOE_TONES: readonly Rgb[] = ["#3a3346", "#f3eee6", "#7a4a34", "#c9566b", "#46569c"].map(rgb);
+export const HAIR_TONES: readonly Rgb[] = ["#241a2a", "#3b2440", "#4a2c20", "#7a3f22", "#a85a2a", "#d9632a", "#e8b040", "#f4e2a8", "#cfc6d8", "#e8608c", "#2f86d0", "#6a45a8", "#2a8c7c", "#b8304c"].map(rgb);
+export const CLOTH_TONES: readonly Rgb[] = ["#7a4fb0", "#d8492f", "#1c8f8a", "#e8a020", "#d84f7c", "#2f86c8", "#6f8f2c", "#33489a", "#f8ecd0", "#ef7a24", "#8c2f6b", "#c02f45", "#2f7a4a", "#4a3a66"].map(rgb);
+export const LEG_TONES: readonly Rgb[] = ["#33447c", "#3b3548", "#5a3a5c", "#3a5a9c", "#2c3a5c", "#6b4a3a", "#8a5a34", "#2f5a4a"].map(rgb);
+export const SHOE_TONES: readonly Rgb[] = ["#33293f", "#fbf4e4", "#6b3a26", "#c92f45", "#2f66b8"].map(rgb);
 export const EYE_COLOUR: Rgb = rgb("#2d2140");

@@ -15,12 +15,16 @@ const PAPER = rgb("#fbf7ee"), DARK = rgb("#3a3346"), GOLD = rgb("#f2c14e");
 
 /** Cloth with a few lighter stitches, two cubes wide. */
 const cloth = (c: Rgb): ArtPaint => (x, y, z) => (((x >> 1) * 7 + (y >> 1) * 13 + (z >> 1) * 5) % 11 === 0 ? tone(c, 1.06) : c);
-const trimOf = (look: PersonLook) => look.trim ?? (look.topStyle === "suit" ? PAPER : tone(look.top, 1.25));
+/** These show what is worn below them, so without a second colour that is white. */
+const OPEN_TOPS: ReadonlySet<string> = new Set(["suit", "cardigan", "jacket", "apron"]);
+const trimOf = (look: PersonLook) => look.trim ?? (OPEN_TOPS.has(look.topStyle ?? "") ? PAPER : tone(look.top, 1.25));
+/** Cloth beside the arm lies in shade, so that arms stand out from the trunk of the same colour. */
+const SIDE_SHADE = 0.8;
 
 /** Trunk with clothes, and what is worn around the neck and on the back. */
 export function trunkGrid(look: PersonLook): ArtGrid {
   const g = new ArtGrid(TRUNK.nx, TRUNK.ny, TRUNK.nz, PERSON_FRONT_LIGHT), { x: cx, z: cz } = TRUNK, style = look.topStyle ?? "plain", top = look.top, trim = trimOf(look), dark = tone(top, 0.84);
-  const front = cz + 3, left = cx - 7, belt = look.bottom === "skirt" || style === "dress" || style === "robe" || OWN_HEM.has(style) ? null : tone(look.legs, 0.9);
+  const front = cz + 3, left = cx - 7, belt = look.bottom === "skirt" || style === "dress" || style === "robe" || style === "tunic" || OWN_HEM.has(style) ? null : tone(look.legs, 0.9);
   const body = (paint: ArtPaint) => g.softBox(left, 8, cz - 4, 14, 14, 8, 2, paint);
   /** Paints only what is already there: buttons, stripes, pockets. */
   const on = (x: number, y: number, z: number, w: number, h: number, d: number, c: Rgb) => g.box(x, y, z, w, h, d, (px, py, pz) => (g.at(px, py, pz) ? c : null));
@@ -45,11 +49,15 @@ export function trunkGrid(look: PersonLook): ArtGrid {
     case "armour": on(left, 13, cz - 4, 14, 1, 8, dark); on(cx - 1, 14, front, 2, 6, 1, tone(top, 1.18)); g.softBox(left - 1, 17, cz - 4, 5, 4, 8, 1, tone(top, 1.12)).softBox(cx + 3, 17, cz - 4, 5, 4, 8, 1, tone(top, 1.12)); on(left, 8, cz - 4, 14, 2, 8, trim); break;
     case "apron": g.box(cx - 5, 5, front + 1, 10, 11, 1, trim).box(cx - 3, 8, front + 1, 6, 3, 1, tone(trim, 0.9)).box(cx - 4, 16, front + 1, 1, 4, 1, trim).box(cx + 3, 16, front + 1, 1, 4, 1, trim); on(left, 10, cz - 4, 14, 1, 8, trim); break;
     case "sport": on(left, 8, cz - 4, 2, 13, 8, trim); on(cx + 5, 8, cz - 4, 2, 13, 8, trim); on(cx - 2, 12, front, 4, 1, 1, trim); on(cx + 1, 13, front, 1, 4, 1, trim); on(cx - 2, 16, front, 3, 1, 1, trim); break;
+    case "cardigan": on(left, 8, cz - 4, 14, 2, 8, dark); on(cx - 2, 8, front, 4, 14, 1, trim); on(cx - 3, 8, front, 1, 13, 1, dark); on(cx + 2, 8, front, 1, 13, 1, dark); for (const y of [11, 15]) on(cx + 2, y, front, 1, 2, 1, GOLD); on(cx - 6, 11, front, 3, 1, 1, dark); on(cx + 4, 11, front, 2, 1, 1, dark); break;
+    case "jacket": on(left, 8, cz - 4, 14, 2, 8, dark); for (let y = 8; y < 21; y += 1) { const open = y < 11 ? 1 : y < 16 ? 2 : 3; on(cx - open, y, front, open * 2, 1, 1, trim); on(cx - open - 1, y, front, 1, 1, 1, dark); on(cx + open, y, front, 1, 1, 1, dark); } g.box(cx - 6, 19, front, 3, 3, 1, tone(top, 1.16)).box(cx + 3, 19, front, 3, 3, 1, tone(top, 1.16)); on(cx - 6, 13, front, 2, 1, 1, dark); on(cx + 4, 13, front, 2, 1, 1, dark); break;
+    case "tunic": for (let y = 5; y < 10; y += 1) g.softBox(left - (y < 7 ? 1 : 0), y, cz - 4, 14 + (y < 7 ? 2 : 0), 1, 8, 2, (x) => (y === 5 || (x + 40) % 5 === 0 ? dark : top)); on(left, 9, cz - 4, 14, 2, 8, trim); on(cx - 1, 9, front, 2, 2, 1, GOLD); for (let y = 16; y < 21; y += 1) on(cx - (y > 18 ? 2 : 1), y, front, y > 18 ? 4 : 2, 1, 1, y % 2 ? trim : dark); break;
     case "plain": on(cx - 3, 20, front - 1, 6, 1, 2, dark); break;
     default: if (isCastTop(style)) paintCastTop(style, g, TRUNK, top, trim);
   }
   if (look.bottom === "skirt") for (let y = 4; y < 10; y += 1) { const out = Math.round((10 - y) * 0.4); g.softBox(left - out, y, cz - 4 - (out >> 1), 14 + out * 2, 1, 8 + (out >> 1) * 2, 2, (x) => ((x + (y >> 3)) % 4 === 0 ? tone(look.legs, 0.86) : look.legs)); }
   else if (belt !== null && style !== "overalls") on(left, 8, cz - 4, 14, 1, 8, belt);
+  for (const x of [left, left + 13]) g.box(x, 8, cz - 4, 1, 14, 8, (px, py, pz) => { const cell = g.at(px, py, pz); return cell ? tone(cell & 0xffffff, SIDE_SHADE) : null; });
   neckThing(g, look);
   backThing(g, look);
   return g;
@@ -69,7 +77,7 @@ function backThing(g: ArtGrid, look: PersonLook): void {
   if (look.back && isCastBack(look.back)) return paintCastBack(look.back, g, TRUNK, look.extra ?? rgb("#e9b44c"), look.hatTrim ?? trimOf(look));
   const { x: cx, z: cz } = TRUNK, back = cz - 4, c = look.extra ?? rgb("#e9b44c"), dark = tone(c, 0.82);
   if (look.back === "backpack") { g.softBox(cx - 6, 8, back - 6, 12, 13, 6, 2, (x, y) => (y === 15 ? dark : (x + y) % 9 === 0 ? tone(c, 1.08) : c)).softBox(cx - 4, 8, back - 8, 8, 6, 3, 1, dark).box(cx - 1, 11, back - 8, 2, 1, 1, GOLD); for (const x of [cx - 6, cx + 4]) g.box(x, 11, cz + 4, 2, 9, 1, dark).box(x, 20, back, 2, 1, 9, dark); }
-  if (look.back === "cape") { for (let y = 2; y < 21; y += 1) { const out = Math.round((21 - y) * 0.16); g.box(cx - 8 - out, y, back - 1 - Math.round((21 - y) * 0.13), 16 + out * 2, 1, 1, (x) => (y < 4 ? dark : (x * 3 + (y >> 3)) % 7 === 0 ? tone(c, 0.9) : c)); } g.box(cx - 8, 19, back - 1, 16, 2, 2, c).box(cx - 4, 19, cz + 4, 8, 1, 1, GOLD); }
+  if (look.back === "cape") { for (let y = 2; y < 21; y += 1) { const out = Math.round((21 - y) * 0.16); g.box(cx - 8 - out, y, back - 2, 16 + out * 2, 1, 2, (x) => (y < 4 ? dark : Math.abs(x - cx + 0.5) % 5 < 1 ? tone(c, 0.86) : c)); } g.box(cx - 8, 19, back - 1, 16, 2, 2, c).box(cx - 4, 19, cz + 4, 8, 1, 1, GOLD); }
   if (look.back === "wings") for (const s of [-1, 1]) for (let i = 0; i < 12; i += 1) g.box(cx + (s < 0 ? -4 - i : 3 + i), 14 - (i >> 2) + (i < 5 ? i : 9 - i), back - 2 - (i >> 2), 1, 8 - (i >> 1) + (i < 5 ? 2 : 0), 2, (_x, _y, _z, _u, v) => (v < 2 ? tone(c, 0.88) : c));
 }
 
@@ -79,7 +87,7 @@ const limb = (side: number, near: number, y: number, z: number, w: number, h: nu
   ({ grid: new ArtGrid(w, h, d, PERSON_FRONT_LIGHT), corner: [side < 0 ? -near - w : near, y, z] });
 
 export function armGrids(look: PersonLook, side: number): { upper: Limb; fore: Limb } {
-  const style = look.topStyle ?? "plain", short = style === "sport" || style === "apron", under = style === "overalls" || style === "vest" ? trimOf(look) : style === "apron" ? look.top : look.top;
+  const style = look.topStyle ?? "plain", short = style === "sport" || style === "apron", under = style === "overalls" || style === "vest" ? trimOf(look) : look.top;
   const sleeve = tone(under, 0.95), dark = tone(under, 0.82), cuff = style === "suit" ? PAPER : style === "robe" || style === "armour" || style === "sport" ? trimOf(look) : dark, wide = style === "robe" ? 1 : 0;
   const upper = limb(side, 7, 13, -2, 3, 9, 4), fore = limb(side, 7 - wide, 9, -2 - wide, 3 + wide * 2, 7, 4 + wide * 2);
   const paint: ArtPaint = (_x, y) => (style === "stripes" ? ((y + 12) % 4 < 2 ? under : trimOf(look)) : sleeve);

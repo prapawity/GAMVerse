@@ -5,7 +5,7 @@ import { paintFaceThing } from "./head/faceThings.js";
 import { paintHair, type HairShape } from "./head/hair.js";
 import { HAIR_SHAPES } from "./head/hairStyles.js";
 import { COVERING_HATS, paintHat } from "./head/hats.js";
-import { emptyHead, headPlace, type HeadShape } from "./head/place.js";
+import { emptyHead, headPlace, keepEyesFree, type HeadShape } from "./head/place.js";
 import { faceThings, type PersonLook } from "./personLook.js";
 
 export { happyGrid, lidsGrid, mouthGrid } from "./head/face.js";
@@ -17,9 +17,11 @@ export function headGrid(look: PersonLook, shape: HeadShape): ArtGrid {
   const grid = emptyHead(shape), at = headPlace(shape), hair = HAIR_SHAPES[look.hairStyle];
   paintSkull(grid, look, at);
   paintFace(grid, look, at);
+  const face = grid.cells.slice();
   if (hair) paintHair(grid, look.hat && COVERING_HATS.has(look.hat) ? pressed(hair) : hair, look.hair, look.ribbon ?? RIBBON, at);
+  keepEyesFree(grid, face, at);
   for (const thing of faceThings(look)) paintFaceThing(grid, thing, look, at);
-  if (look.hat) paintHat(grid, look, look.hat, at);
+  if (look.hat) { const bare = grid.cells.slice(); paintHat(grid, look, look.hat, at); keepEyesFree(grid, bare, at); }
   return grid;
 }
 

@@ -1,5 +1,6 @@
 import type { Rgb } from "../../voxelArt/artColour.js";
 import { ArtGrid, PERSON_FRONT_LIGHT } from "../../voxelArt/artGrid.js";
+import { ART_LIFT } from "../../voxelArt/spriteBake.js";
 
 // A head is painted for its size: the 3D figure has a round one, while the sprites use a shallow one from the front and
 // a narrow one from the side, because a pixel character must show mostly its face (HEADS in personFigure.ts).
@@ -23,6 +24,23 @@ export const headCorner = ({ width, depth }: HeadShape) => ({ x: -(width / 2 + S
 /** First columns of the two eyes, each EYE_WIDTH cubes wide. */
 export const EYE_WIDTH = 3;
 export const eyeColumns = ({ middle }: HeadPlace) => [middle - 7, middle + 4] as const;
+
+/** Pictures are seen from above: what stands one cube before the face hides what lies this much lower. */
+const HIDES_BELOW = 1 / ART_LIFT;
+const EYES_LOW = 4.5, EYES_HIGH = 12.5, SIDE_EYES_DEEP = 6;
+/** Takes away whatever was painted since `before` and would cover the eyes in a picture: long fringes, wide brims. */
+export function keepEyesFree(grid: ArtGrid, before: Uint32Array, at: HeadPlace): void {
+  if (!at.flat && !at.side) return;
+  const { left, right, front, middle, bottom } = at, reach = SPACE_X;
+  const clear = (x: number, z: number, ahead: number) => {
+    const from = Math.ceil(bottom + EYES_LOW + ahead * HIDES_BELOW), to = Math.min(grid.ny, bottom + EYES_HIGH + ahead * HIDES_BELOW);
+    for (let y = from; y < to; y += 1) { const i = (y * grid.nz + z) * grid.nx + x; grid.cells[i] = before[i]!; }
+  };
+  for (let ahead = 1; ahead <= reach; ahead += 1) {
+    if (at.flat) for (let x = middle - 8; x < middle + 8; x += 1) { if (front + ahead < grid.nz) clear(x, front + ahead, ahead); }
+    else for (let z = front - SIDE_EYES_DEEP; z <= front + 1; z += 1) { clear(left - ahead, z, ahead); clear(right - 1 + ahead, z, ahead); }
+  }
+}
 
 /** Heads, hair and hats are widest at this height above the chin and close in a dome above it. */
 export const EQUATOR = 12;

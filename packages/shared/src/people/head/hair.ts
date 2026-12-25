@@ -21,6 +21,8 @@ export type HairShape = {
   swell?: number;
   /** Cubes by which hair leaves (+) or nears (-) the head per 10 cubes of length. */
   hang?: number; waves?: number;
+  /** Height above which the head is bald. */
+  bare?: number;
   more?: (hair: HairTools) => void;
 };
 type Point = readonly [x: number, y: number, z: number];
@@ -71,7 +73,7 @@ function hairline({ fringe, around, aroundLeft = around, notch = 3, swell = 0 }:
 }
 
 export function paintHair(grid: ArtGrid, shape: HairShape, colour: Rgb, tie: Rgb, at: HeadPlace): void {
-  const { crown, puff, whorl: [wx, wz] = [0, -0.35], hang = 0, waves = 0 } = shape, { low, shade, out } = hairline(shape, at), tones = hairTones(colour);
+  const { crown, puff, whorl: [wx, wz] = [0, -0.35], hang = 0, waves = 0, bare = crown } = shape, { low, shade, out } = hairline(shape, at), tones = hairTones(colour);
   const { bottom, middle, centre } = at, halfW = at.width / 2 + puff, halfD = at.depth / 2 + puff, room = 1 + (shape.swell ?? 0) + max(0, hang) + waves;
   const x0 = Math.floor(middle - halfW - room), x1 = middle * 2 - x0, z0 = Math.floor(centre - halfD - room), z1 = at.back * 2 + at.depth - z0, y0 = bottom + Math.floor(min(...low)), y1 = bottom + crown;
   for (let y = max(0, y0); y < y1; y += 1) {
@@ -82,7 +84,7 @@ export function paintHair(grid: ArtGrid, shape: HairShape, colour: Rgb, tie: Rgb
       const ring = max(ax, az), pull = max(0, 1 - ring), px = nx - wx * pull, pz = nz - wz * pull, qx = abs(px), qz = abs(pz);
       const q = qx <= qz ? (pz >= 0 ? px / (qz || 1) : sign(px || 1) * (4 - qx / qz)) : sign(px) * (2 - pz / qx), i = Math.round((q + AROUND) * STEPS);
       // The view comes from above: a fringe more than one cube ahead of the face would hide the eyes.
-      if (h < low[i]! || (z > at.front + 1 && h < FRINGE_CLOSE)) continue;
+      if (h < low[i]! || h > bare || (z > at.front + 1 && h < FRINGE_CLOSE)) continue;
       const reach = 1 + (out[i]! + (h < EQUATOR ? (hang * (EQUATOR - h)) / 10 + waves * Math.sin(h * 0.75 + (i >> 4)) : 0)) / halfW, skull = h < 22 && grid.at(x, y, z) !== 0;
       if (rho > reach ? !skull : h < 0 && rho < CURTAIN) continue;
       const kind = shade[i]!;

@@ -78,7 +78,8 @@ import { useMap2dPresentation } from "./map2d/useMap2dPresentation";
 import type { Map2dTravelFeedback } from "./map2d/map2dTravelFeedback";
 import { WorldSocialOverlay } from "./WorldSocialOverlay";
 import { boxModelThumbnailUrl } from "./map2d/boxModelThumbnail";
-import { Map2dRenderer, persistMap2dPreference } from "./map2d/Map2dRenderer";
+import { Map2dRenderer } from "./map2d/Map2dRenderer";
+import { openingMapView, rememberMapView } from "./map2d/mapViewPreference";
 import { mountMap2dWithoutWebgl } from "./map2d/map2dNoWebgl";
 import { rememberWebglFailure, retryWebglAfterReload, webglFailedInThisTab } from "./webglFailureSession";
 import { smoothAvatarPose, avatarPoseBlend } from "./map2d/avatarPoseSmoother";
@@ -825,7 +826,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   }, [activeFloatingGroup]);
   const previousRoomKeyRef = useRef(cameraRoomKey);
   const previousWorldKeyRef = useRef(activeRoomKey);
-  const cameraStateRef = useRef(createCameraState(activeRoomKey === "lobby"));
+  const cameraStateRef = useRef(createCameraState(activeRoomKey === "lobby", true, openingMapView()));
   const [cameraState, setCameraState] = useState(cameraStateRef.current);
   useEffect(() => { onMapViewChange?.(cameraState.mode === "map2d"); }, [cameraState.mode, onMapViewChange]);
   const mapPresentation = useMap2dPresentation(cameraState.map2dScalePxPerM);
@@ -847,14 +848,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         firstPersonViewRef.current = false;
         if (document.pointerLockElement) document.exitPointerLock();
       },
-      persistView: persistMap2dPreference,
+      persistView: rememberMapView,
     });
     cameraBehindCharacterRef.current = isBehindCharacterLocked(cameraStateRef.current);
     setCameraState(cameraStateRef.current);
   };
   const toggleMap2d = () => setMap2dView(cameraStateRef.current.mode === "map2d" ? "3d" : "2d");
   if (map2dToggleRef) map2dToggleRef.current = toggleMap2d;
-  // Entering an office always starts in 3D; the 2D map is chosen per visit, not restored.
   const dispatchCamera = (event: CameraEvent) => {
     const nextState = cameraReducer(cameraStateRef.current, event);
     if (nextState === cameraStateRef.current) return;
@@ -3355,7 +3355,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       const heldKeys = heldKeysRef?.current;
       const backwardHeld = heldKeys ? isLockedBackwardHeld(heldKeys) : false;
       if (cameraStateRef.current.arrival === "awaiting-avatar" && local && localPlayerState) {
-        if (cameraStateRef.current.alignBehind && !backwardHeld) cameraYawRef.current = mapGround ? NORTHWARD_YAW_RAD : localPlayerState.rotation + Math.PI;
+        if (cameraStateRef.current.alignBehind && !backwardHeld) cameraYawRef.current = mapGround || cameraStateRef.current.mode === "map2d" ? NORTHWARD_YAW_RAD : localPlayerState.rotation + Math.PI;
         dispatchCamera({ type: "avatar-ready" });
         previousCameraPose = null;
       }

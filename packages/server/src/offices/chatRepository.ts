@@ -1,8 +1,4 @@
-import {
-  CHAT_PAGE_SIZE,
-  CHAT_RETENTION_PER_OFFICE,
-  type ChatMessage,
-} from "@gammyverse/shared";
+import { CHAT_PAGE_SIZE, type ChatMessage } from "@gammyverse/shared";
 import type { Pool } from "pg";
 import { database } from "../infra/db.js";
 import { getOfficeRole } from "./repository.js";
@@ -29,55 +25,35 @@ function messageFromRow(row: ChatRow): ChatMessage {
     createdAt: row.created_at.toISOString(),
   };
 }
+/** Nothing is ever deleted here: one busy conversation must not cost others their messages. */
 export async function persistChatMessage(
   message: ChatMessage,
-  pool: Pick<Pool, "connect"> | null = database,
+  store: Pick<Pool, "query"> | null = database,
 ) {
-  if (!pool) throw new Error("Chat requires PostgreSQL.");
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query("SELECT id FROM app_offices WHERE id=$1 FOR UPDATE", [
+  if (!store) throw new Error("Chat requires PostgreSQL.");
+  const result = await store.query<{ id: string; created_at: Date }>(
+    "INSERT INTO app_office_chat_messages(office_id,scope,sender_username,recipient_username,body) VALUES($1,$2,$3,$4,$5) RETURNING id, created_at",
+    [
       message.officeId,
-    ]);
-    const result = await client.query<{
-      id: string;
-      created_at: Date;
-    }>(
-      "INSERT INTO app_office_chat_messages(office_id,scope,sender_username,recipient_username,body) VALUES($1,$2,$3,$4,$5) RETURNING id, created_at",
-      [
-        message.officeId,
-        message.scope,
-        message.senderUsername,
-        message.recipientUsername ?? null,
-        message.text,
-      ],
-    );
-    const count = await client.query<{ count: string }>(
-      "SELECT count(*) AS count FROM app_office_chat_messages WHERE office_id=$1",
-      [message.officeId],
-    );
-    if (Number(count.rows[0]!.count) > CHAT_RETENTION_PER_OFFICE) {
-      await client.query(
-        "DELETE FROM app_office_chat_messages WHERE office_id=$1 AND id <= (SELECT id FROM app_office_chat_messages WHERE office_id=$1 ORDER BY id ASC LIMIT 1 OFFSET $2)",
-        [
-          message.officeId,
-          Number(count.rows[0]!.count) - CHAT_RETENTION_PER_OFFICE - 1,
-        ],
-      );
-    }
-    await client.query("COMMIT");
-    return {
-      id: String(result.rows[0]!.id),
-      createdAt: result.rows[0]!.created_at.toISOString(),
-    };
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+      message.scope,
+      message.senderUsername,
+      message.recipientUsername ?? null,
+      message.text,
+    ],
+  );
+  const row = result.rows[0]!;
+  return { id: String(row.id), createdAt: row.created_at.toISOString() };
 }
+
+/**
+ * One page, newest first. Each part reads along an index and stops after a page, so the length of the history does not
+ * matter. A direct conversation has two directions, and each one has its own place in the index.
+ */
+const OFFICE_PAGE_SQL = `SELECT * FROM app_office_chat_messages WHERE office_id=$1 AND scope='office' AND id<COALESCE($2::bigint,9223372036854775807) ORDER BY id DESC LIMIT $3`;
+const directionSql = (sender: string, recipient: string) =>
+  `(SELECT * FROM app_office_chat_messages WHERE office_id=$1 AND scope='dm' AND sender_username=${sender} AND recipient_username=${recipient} AND id<COALESCE($4::bigint,9223372036854775807) ORDER BY id DESC LIMIT $5)`;
+const DIRECT_PAGE_SQL = `SELECT * FROM (${directionSql("$2", "$3")} UNION ${directionSql("$3", "$2")}) conversation ORDER BY id DESC LIMIT $5`;
+
 export async function chatHistory(
   username: string,
   officeId: string,
@@ -110,10 +86,9 @@ export async function chatHistory(
     ))
   )
     return [];
-  const result = await store.query<ChatRow>(
-    `WITH conversation AS (SELECT * FROM app_office_chat_messages WHERE office_id=$1 AND scope=$2 AND ($2='office' OR (sender_username=$3 AND recipient_username=$4) OR (sender_username=$4 AND recipient_username=$3))) SELECT * FROM conversation WHERE ($5::bigint IS NULL OR (EXISTS(SELECT 1 FROM conversation WHERE id=$5::bigint) AND id<$5::bigint)) ORDER BY id DESC LIMIT $6`,
-    [officeId, scope, username, target ?? null, before ?? null, CHAT_PAGE_SIZE],
-  );
+  const result = conversationScope === "office"
+    ? await store.query<ChatRow>(OFFICE_PAGE_SQL, [officeId, before ?? null, CHAT_PAGE_SIZE])
+    : await store.query<ChatRow>(DIRECT_PAGE_SQL, [officeId, username, target, before ?? null, CHAT_PAGE_SIZE]);
   return result.rows
     .filter((row) =>
       chatRowInConversation(row, username, officeId, conversationScope, target),

@@ -9,15 +9,17 @@ import { recordAuditEvent } from "../infra/audit.js";
 import { signInsEnded } from "./endedSignIns.js";
 import { DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, type KenneyCharacterId } from "@gammyverse/shared";
 import { isCustomCharacterId, userOwnsCharacterModel } from "./characterModels.js";
+import { extendedSessionEnd, SESSION_IDLE_MS } from "./sessionLifetime.js";
+import { logServerError } from "../infra/logger.js";
 
 export { tokenHash } from "../infra/tokenHash.js";
 
 const scrypt = promisify(scryptCallback);
 const usersFile = process.env.AUTH_USERS_FILE ?? join(process.cwd(), "data", "auth-users.json");
-const sessionTtlMs = 7 * 24 * 60 * 60 * 1000;
-const inactivityLimitMs = 30 * 24 * 60 * 60 * 1000;
 const activityWriteIntervalMs = 24 * 60 * 60 * 1000;
-const sessions = new Map<string, { username: string; role: PlatformRole; expiresAt: number }>();
+/** Checked when an account does not exist or has no password, so that the answer takes as long as for a real one. */
+const NOBODY_SALT = "0".repeat(32);
+const sessions = new Map<string, { username: string; role: PlatformRole; createdAt: number; expiresAt: number }>();
 const lastActivityWriteAt = new Map<string, number>();
 export type PlatformRole = "maintainer" | "user";
 type UserRecord = { username: string; salt: string | null; passwordHash: string | null; createdAt: string; lastActiveAt?: string; isMaintainer?: boolean; email?: string | null; characterId?: string | null; nickname?: string | null; suspendedAt?: string | null };
@@ -69,14 +71,15 @@ function normalizeCharacterId(characterId: string | null | undefined) {
 
 export async function issueSession(username: string, role: PlatformRole, characterId: string | null = DEFAULT_CHARACTER_ID, nickname: string | null = null) {
   const sessionToken = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + sessionTtlMs);
+  const createdAt = Date.now();
+  const expiresAt = new Date(createdAt + SESSION_IDLE_MS);
   if (database) {
     await database.query(
       "INSERT INTO app_sessions(username, token_hash, expires_at) VALUES ($1, $2, $3)",
       [username, tokenHash(sessionToken), expiresAt],
     );
   } else {
-    sessions.set(sessionToken, { username, role, expiresAt: expiresAt.getTime() });
+    sessions.set(sessionToken, { username, role, createdAt, expiresAt: expiresAt.getTime() });
   }
   return { sessionToken, user: { username, nickname, role, characterId: normalizeCharacterId(characterId) } };
 }
@@ -122,15 +125,18 @@ export async function loginAccount(usernameValue: unknown, passwordValue: unknow
       [username],
     )).rows[0]
     : (await users()).find((item) => item.username === username);
-  if (!record) return { error: "Username or password is incorrect." };
-  if (record.suspendedAt) return { error: "This account is suspended. Contact a maintainer." };
   // Google-only accounts have no password and cannot sign in this way.
-  if (!record.salt || !record.passwordHash) return { error: "Username or password is incorrect." };
+  if (!record?.salt || !record.passwordHash) {
+    await hashPassword(passwordValue, NOBODY_SALT);
+    return { error: "Username or password is incorrect." };
+  }
   const submitted = await hashPassword(passwordValue, record.salt);
   const expected = Buffer.from(record.passwordHash, "hex");
   if (submitted.length !== expected.length || !timingSafeEqual(submitted, expected)) {
     return { error: "Username or password is incorrect." };
   }
+  // Only the person with the right password learns that the account is suspended.
+  if (record.suspendedAt) return { error: "This account is suspended. Contact a maintainer." };
   const role: PlatformRole = record.isMaintainer ? "maintainer" : "user";
   if (role !== portal) return { error: portal === "maintainer" ? "This account is not a maintainer account." : "Use the maintainer sign-in page for this account." };
   await markUserActive(username);
@@ -330,68 +336,19 @@ export async function markUserActive(usernameValue: unknown, now = Date.now()) {
   });
 }
 
-export async function pruneInactiveAccounts(now = Date.now()) {
-  const cutoff = new Date(now - inactivityLimitMs);
-  if (database) {
-    const client = await database.connect();
-    try {
-      await client.query("BEGIN");
-      const staleOwners = await client.query<{ office_id: string; username: string; next_admin: string | null }>(
-        `SELECT offices.id AS office_id, offices.owner_username AS username,
-          (SELECT memberships.username FROM app_office_memberships memberships
-            JOIN app_users admins ON admins.username = memberships.username
-            WHERE memberships.office_id = offices.id AND memberships.role = 'admin'
-              AND admins.last_active_at >= $1
-            ORDER BY memberships.joined_at ASC, memberships.username ASC LIMIT 1) AS next_admin
-        FROM app_offices offices JOIN app_users users ON users.username = offices.owner_username
-        WHERE users.last_active_at < $1 AND users.suspended_at IS NULL AND offices.archived_at IS NULL
-        ORDER BY offices.id FOR UPDATE OF offices, users`,
-        [cutoff],
-      );
-      for (const office of staleOwners.rows) {
-        const nextOwner = office.next_admin ?? `former:${randomBytes(16).toString("hex")}`;
-        await client.query("UPDATE app_offices SET owner_username = $2 WHERE id = $1", [office.office_id, nextOwner]);
-      }
-      const deleted = await client.query<{ username: string }>(
-        "DELETE FROM app_users WHERE last_active_at < $1 AND suspended_at IS NULL RETURNING username",
-        [cutoff],
-      );
-      await client.query("DELETE FROM app_sessions WHERE expires_at < now() OR revoked_at < now() - interval '30 days'");
-      await client.query("COMMIT");
-      for (const { username } of deleted.rows) lastActivityWriteAt.delete(username);
-      return deleted.rows.map(({ username }) => username);
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
-  }
-  return enqueueUserWrite(async () => {
-    const records = await users();
-    const deleted = records.filter((record) => {
-      const lastActiveAt = Date.parse(record.lastActiveAt ?? record.createdAt);
-      return !record.suspendedAt && (!Number.isFinite(lastActiveAt) || lastActiveAt < cutoff.getTime());
-    });
-    if (deleted.length === 0) return [];
-    const deletedUsernames = new Set(deleted.map((record) => record.username));
-    await saveUsers(records.filter((record) => !deletedUsernames.has(record.username)));
-    for (const username of deletedUsernames) {
-      lastActivityWriteAt.delete(username);
-      for (const [token, session] of sessions) if (session.username === username) sessions.delete(token);
-    }
-    return [...deletedUsernames];
-  });
-}
-
+/** Reads the person behind a session token. Using a session extends it, up to SESSION_MAX_MS. */
 export async function getSession(value: unknown) {
   if (typeof value !== "string") return null;
   if (database) {
-    const result = await database.query<{ username: string; nickname: string | null; is_maintainer: boolean; character_id: string | null }>(
-      "SELECT users.username, users.nickname, users.is_maintainer, COALESCE('custom-' || users.custom_character_model_id::text, users.character_id) AS character_id FROM app_sessions sessions JOIN app_users users USING (username) WHERE sessions.token_hash = $1 AND sessions.revoked_at IS NULL AND sessions.expires_at > now() AND users.suspended_at IS NULL",
+    const result = await database.query<{ username: string; nickname: string | null; is_maintainer: boolean; character_id: string | null; created_at: Date; expires_at: Date }>(
+      "SELECT users.username, users.nickname, users.is_maintainer, sessions.created_at, sessions.expires_at, COALESCE('custom-' || users.custom_character_model_id::text, users.character_id) AS character_id FROM app_sessions sessions JOIN app_users users USING (username) WHERE sessions.token_hash = $1 AND sessions.revoked_at IS NULL AND sessions.expires_at > now() AND users.suspended_at IS NULL",
       [tokenHash(value)],
     );
     const user = result.rows[0];
+    const end = user && extendedSessionEnd(user.created_at.getTime(), user.expires_at.getTime(), Date.now());
+    // A failed extension must not turn a valid request away; the next request tries again.
+    if (end) await database.query("UPDATE app_sessions SET expires_at = $2 WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at < $2", [tokenHash(value), end])
+      .catch((error: unknown) => logServerError("api", "session.extend.failed", error));
     return user ? { username: user.username, nickname: user.nickname, role: user.is_maintainer ? "maintainer" as const : "user" as const, characterId: normalizeCharacterId(user.character_id) } : null;
   }
   const session = sessions.get(value);
@@ -402,6 +359,7 @@ export async function getSession(value: unknown) {
   }
   const record = (await users()).find((item) => item.username === session.username);
   if (!record || record.suspendedAt) return null;
+  session.expiresAt = extendedSessionEnd(session.createdAt, session.expiresAt, Date.now())?.getTime() ?? session.expiresAt;
   return { username: session.username, nickname: record.nickname ?? null, role: session.role, characterId: normalizeCharacterId(record.characterId === undefined ? DEFAULT_CHARACTER_ID : record.characterId) };
 }
 

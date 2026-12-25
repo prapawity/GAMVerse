@@ -8,11 +8,12 @@ test("a stored change is never reported as failed, and the notice arrives when r
   const tries: string[] = [];
   let down = true;
   const notify = createRealtimeNotifier(async action => { tries.push(action); if (down) throw new Error("fetch failed"); }, [5, 5, 5, 5]);
-  await notify("offices/map", { officeId: "a" });
+  assert.equal(await notify("offices/map", { officeId: "a" }), false, "the rooms have not heard it yet");
   assert.deepEqual(tries, ["offices/map"], "the first try is waited for");
   down = false;
   await settle();
   assert.deepEqual(tries, ["offices/map", "offices/map"], "one more try, and none after it arrived");
+  assert.equal(await notify("offices/map", { officeId: "a" }), true);
 });
 
 test("a notice that never arrives stops after the last try", async () => {
@@ -37,10 +38,10 @@ test("a realtime service that hangs does not hold up the save", async context =>
   context.mock.timers.enable({ apis: ["setTimeout"] });
   const notify = createRealtimeNotifier(() => new Promise(() => {}));
   let answered = false;
-  const saving = notify("map-refresh", { officeId: "a" }).then(() => { answered = true; });
+  const saving = notify("map-refresh", { officeId: "a" }).then(heard => { answered = true; return heard; });
   context.mock.timers.tick(FIRST_ANSWER_WAIT_MS - 1);
   await new Promise(setImmediate);
   assert.equal(answered, false, "a room that answers is heard first");
   context.mock.timers.tick(1);
-  await saving;
+  assert.equal(await saving, false);
 });

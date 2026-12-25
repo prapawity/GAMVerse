@@ -1,7 +1,7 @@
-export type PlatformFeatureKey = "mapEditing" | "propEditing" | "googleSignIn" | "officeCreation";
-export type PlatformFeatures = { mapEditing: boolean; propEditing: boolean; officeCreation: boolean; googleSignIn?: boolean; googleConfigured?: boolean };
+export type PlatformFeatureKey = "mapEditing" | "propEditing" | "googleSignIn" | "officeCreation" | "registration";
+export type PlatformFeatures = { mapEditing: boolean; propEditing: boolean; officeCreation: boolean; registration?: boolean; googleSignIn?: boolean; googleConfigured?: boolean };
 
-const FEATURE_PATHS: Record<PlatformFeatureKey, string> = { mapEditing: "map-editing", propEditing: "prop-editing", googleSignIn: "google-sign-in", officeCreation: "office-creation" };
+const FEATURE_PATHS: Record<PlatformFeatureKey, string> = { mapEditing: "map-editing", propEditing: "prop-editing", googleSignIn: "google-sign-in", officeCreation: "office-creation", registration: "registration" };
 
 /** Check that the API supports the switch before sending an update. */
 export async function togglePlatformFeature(endpoint: string, feature: PlatformFeatureKey, fetcher: typeof fetch = fetch): Promise<PlatformFeatures> {

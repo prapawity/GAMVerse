@@ -14,6 +14,8 @@ THREE.Cache.enabled = true;
 const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath("/assets/draco/");
 const gltfLoader = new GLTFLoader();
+// Uploaded characters need the session cookie, and in development the API has another port than the page.
+gltfLoader.setWithCredentials(true);
 gltfLoader.setDRACOLoader(dracoLoader);
 gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 const mtlLoader = new MTLLoader();

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { HttpRequest, HttpResponse } from "../../http/middleware.js";
 import { maintainerClearEmail, maintainerUnlinkGoogle } from "./googleMaintainer.js";
-import { clientKey, registerGoogleRoutes, type GoogleRouteInternals } from "./googleRoutes.js";
+import { clientKey } from "../../http/clientKey.js";
+import { AUTH_RATE_LIMIT, registerGoogleRoutes, type GoogleRouteInternals } from "./googleRoutes.js";
 import { createOAuthState, OAUTH_STATE_COOKIE } from "./oauthState.js";
 import { readStateSecret } from "./googleConfig.js";
 
@@ -18,7 +19,7 @@ type Session = { username: string; role: "maintainer" | "user" } | null;
 type Existing = { username: string; suspended: boolean; isMaintainer: boolean; nickname: string | null; characterId: string | null } | null;
 
 let counter = 0;
-function harness(options: { flagError?: boolean; flag?: boolean; status?: { linked: boolean; email: string | null; hasPassword: boolean } | null; setResult?: unknown; unlink?: unknown; session?: Session; existing?: Existing; identityEmailHeld?: boolean; link?: { ok: boolean; reason?: string }; verify?: () => Promise<typeof profile> } = {}) {
+function harness(options: { registration?: boolean; flagError?: boolean; flag?: boolean; status?: { linked: boolean; email: string | null; hasPassword: boolean } | null; setResult?: unknown; unlink?: unknown; session?: Session; existing?: Existing; identityEmailHeld?: boolean; link?: { ok: boolean; reason?: string }; verify?: () => Promise<typeof profile> } = {}) {
   const handlers = new Map<string, (request: HttpRequest, response: any) => Promise<void> | void>();
   const app = { get: (p: string, h: any) => handlers.set(`GET ${p}`, h), post: (p: string, h: any) => handlers.set(`POST ${p}`, h), delete: (p: string, h: any) => handlers.set(`DELETE ${p}`, h) };
   const issued: unknown[][] = [];
@@ -33,6 +34,7 @@ function harness(options: { flagError?: boolean; flag?: boolean; status?: { link
     linkIdentity: async () => (options.link ?? { ok: true }) as never,
     unlinkIdentity: async () => (options.unlink ?? { ok: true }) as never,
     readFlag: async () => { if (options.flagError) throw new Error("db down"); return options.flag ?? true; },
+    registrationOpen: async () => options.registration ?? true,
     readStatus: async () => (options.status === undefined ? { linked: true, email: "p@example.com", hasPassword: false } : options.status),
     setInitialPassword: (async () => options.setResult ?? { sessionToken: "new-tok", user: { username: "alice" } }) as never,
     issueSession: (async (...args: unknown[]) => { issued.push(args); return { sessionToken: "tok", user: {} }; }) as never,
@@ -138,7 +140,7 @@ test("DELETE /auth/google and complete require valid input; config is reported",
   const h = harness();
   assert.equal((await h.call("DELETE /auth/google")).status, 401);
   assert.equal((await h.call("POST /auth/google/complete", { body: { pendingToken: "short", username: "alice" } })).status, 400);
-  assert.deepEqual((await h.call("GET /auth/config")).json, { google: true });
+  assert.deepEqual((await h.call("GET /auth/config")).json, { google: true, registration: true });
 });
 
 test("rate-limit key ignores X-Forwarded-For unless proxy headers are trusted", () => {
@@ -189,25 +191,25 @@ test("callback: rate limited requests redirect to the client with google_rate_li
   const s = stateFor("login");
   let last: Awaited<ReturnType<typeof h.call>> | undefined;
   // Same socket address for every request: reuse the harness but pin the address.
-  for (let i = 0; i < 25; i += 1) { counter -= 1; last = await h.call("GET /auth/google/callback", { query: { code: "c", state: s.state }, cookie: s.cookie }); }
+  for (let i = 0; i <= AUTH_RATE_LIMIT; i += 1) { counter -= 1; last = await h.call("GET /auth/google/callback", { query: { code: "c", state: s.state }, cookie: s.cookie }); }
   assert.equal(last!.redirects[0], `${CLIENT}/?error=google_rate_limited`);
   assert.deepEqual(last!.cleared, [OAUTH_STATE_COOKIE]);
 });
 
 test("flag off: config false, start/link/complete 404, unlink still works", async () => {
   const h = harness({ flag: false, session: { username: "alice", role: "user" } });
-  assert.deepEqual((await h.call("GET /auth/config")).json, { google: false });
+  assert.deepEqual((await h.call("GET /auth/config")).json, { google: false, registration: true });
   assert.equal((await h.call("GET /auth/google/start", { query: { intent: "login" } })).status, 404);
   assert.equal((await h.call("POST /auth/google/link")).status, 404);
   assert.equal((await h.call("POST /auth/google/complete", { body: { pendingToken: "a".repeat(40), username: "alice" } })).status, 404);
   assert.equal((await h.call("DELETE /auth/google")).status, 200);
   const on = harness({ flag: true });
-  assert.deepEqual((await on.call("GET /auth/config")).json, { google: true });
+  assert.deepEqual((await on.call("GET /auth/config")).json, { google: true, registration: true });
 });
 
 test("flag read failure fails closed", async () => {
   const h = harness({ flagError: true });
-  assert.deepEqual((await h.call("GET /auth/config")).json, { google: false });
+  assert.deepEqual((await h.call("GET /auth/config")).json, { google: false, registration: true });
 });
 
 test("flag off: in-flight callback redirects google_disabled and issues no session", async () => {
@@ -234,6 +236,16 @@ test("password set: auth required, success, already-has-password 409, invalid 40
   assert.equal((await harness({ session, setResult: { error: "New password must be between 8 and 128 characters." } }).call("POST /auth/password/set", { body: { newPassword: "x" } })).status, 400);
 });
 
+test("100 people of one office sign in with Google in the same minute, from one address or one IPv6 network", async () => {
+  const h = harness({ existing: user() });
+  for (const address of [() => "198.51.100.7", (i: number) => `2001:db8:7:7::${i.toString(16)}`]) for (let i = 1; i <= 100; i++) {
+    const { cookie, state } = stateFor("login");
+    const started = await h.call("GET /auth/google/start", { address: address(i), query: { intent: "login" } });
+    const back = await h.call("GET /auth/google/callback", { address: address(i), query: { code: "c", state }, cookie });
+    assert.deepEqual([started.status, back.redirects], [302, [`${CLIENT}/`]], `person ${i}`);
+  }
+});
+
 test("password set: suspended 403, reauth when session issuance fails, 429 when rate limited", async () => {
   const session = { username: "alice", role: "user" as const };
   const suspended = await harness({ session, setResult: { error: "This account is suspended. Contact a maintainer.", code: "suspended" } }).call("POST /auth/password/set", { body: { newPassword: "longenough1" } });
@@ -245,6 +257,16 @@ test("password set: suspended 403, reauth when session issuance fails, 429 when 
   const key = "POST /auth/password/set";
   // Same socket address for every call: the limiter is keyed by client address.
   let last = 0;
-  for (let i = 0; i < 25; i++) last = (await h.callFrom("10.9.9.9", key, { body: { newPassword: "longenough1" } })).status;
+  for (let i = 0; i <= AUTH_RATE_LIMIT; i++) last = (await h.callFrom("10.9.9.9", key, { body: { newPassword: "longenough1" } })).status;
   assert.equal(last, 429);
+});
+
+test("closed registration refuses new Google accounts and still signs known people in", async () => {
+  const body = { pendingToken: "x".repeat(40), username: "newcomer" };
+  const closed = harness({ registration: false });
+  assert.equal((await callback(closed)).redirects[0], `${CLIENT}/?error=google_registration_closed`);
+  const complete = await closed.call("POST /auth/google/complete", { body });
+  assert.deepEqual([complete.status, closed.issued.length], [423, 0]);
+  assert.deepEqual((await closed.call("GET /auth/config")).json, { google: true, registration: false });
+  assert.equal((await callback(harness({ registration: false, existing: user() }))).redirects[0], `${CLIENT}/`);
 });

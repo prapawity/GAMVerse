@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
+import type { ChatThreadSummary } from "@gammyverse/shared";
 import type { ChatMessage } from "./chatTypes";
-import { chatThreadLabel, shouldSendChatOnEnter } from "./chatPresentation";
+import { chatThreadLabel, shouldSendChatOnEnter, unreadLabel } from "./chatPresentation";
 import { dmThreadForUsername } from "./socialState";
 
 const CHAT_SCROLL_BOTTOM_THRESHOLD_PX = 64;
@@ -21,6 +22,7 @@ const CHAT_LABELS = {
 export interface ChatViewProps {
   thread: string;
   threads: string[];
+  summaries: readonly ChatThreadSummary[];
   username: string;
   unread: Record<string, number>;
   messages: ChatMessage[];
@@ -35,13 +37,13 @@ export interface ChatViewProps {
   onSend(): void;
 }
 
-function ThreadButton({ thread, selected, unread, onSelect }: {
-  thread: string; selected: string; unread: number; onSelect(thread: string): void;
+function ThreadButton({ thread, label, selected, unread, onSelect }: {
+  thread: string; label: string; selected: string; unread: number; onSelect(thread: string): void;
 }) {
   return <button type="button" className="chat-thread" aria-pressed={selected === thread}
     onClick={() => onSelect(thread)}>
-    <span>{chatThreadLabel(thread)}</span>
-    {unread > 0 && <span className="chat-unread" aria-label={`${unread} unread messages`}>{unread}</span>}
+    <span>{label}</span>
+    {unread > 0 && <span className="chat-unread" aria-label={`${unreadLabel(unread)} unread messages`}>{unreadLabel(unread)}</span>}
   </button>;
 }
 
@@ -50,7 +52,7 @@ function ChatConversations(props: ChatViewProps & { onDirectThread(thread: strin
   const directThreads = props.threads.filter((thread) => thread.startsWith("dm:"));
   return <>
     <nav className="chat-scopes" aria-label="Chat channels">
-      {CHAT_SCOPE_THREADS.map((thread) => <ThreadButton key={thread} thread={thread}
+      {CHAT_SCOPE_THREADS.map((thread) => <ThreadButton key={thread} thread={thread} label={chatThreadLabel(thread, props.summaries)}
         selected={props.thread} unread={props.unread[thread] ?? 0} onSelect={props.onThread} />)}
     </nav>
     <div className="chat-direct-header">
@@ -76,16 +78,16 @@ function ChatConversations(props: ChatViewProps & { onDirectThread(thread: strin
       </details>
     </div>
     {directThreads.length > 0 && <nav className="chat-direct-threads" aria-label="Direct conversations">
-      {directThreads.map((thread) => <ThreadButton key={thread} thread={thread}
+      {directThreads.map((thread) => <ThreadButton key={thread} thread={thread} label={chatThreadLabel(thread, props.summaries)}
         selected={props.thread} unread={props.unread[thread] ?? 0} onSelect={props.onThread} />)}
     </nav>}
   </>;
 }
 
-function conversationDescription(thread: string) {
+function conversationDescription(thread: string, label: string) {
   if (thread === "nearby") return CHAT_LABELS.nearbyAudience;
   if (thread === "office") return CHAT_LABELS.officeAudience;
-  return `${CHAT_LABELS.directAudience} ${chatThreadLabel(thread)}.`;
+  return `${CHAT_LABELS.directAudience} ${label}.`;
 }
 function emptyDescription(thread: string) {
   if (thread === "nearby") return CHAT_LABELS.nearbyEmpty;
@@ -141,8 +143,8 @@ function ChatComposer(props: ChatViewProps & { inputRef: RefObject<HTMLTextAreaE
     event.preventDefault();
     if (canSend) props.onSend();
   }}>
-    <textarea ref={props.inputRef} aria-label={`Message ${chatThreadLabel(props.thread)}`} rows={CHAT_COMPOSER_ROWS}
-      placeholder={`Message ${chatThreadLabel(props.thread)}…`} value={props.text}
+    <textarea ref={props.inputRef} aria-label={`Message ${chatThreadLabel(props.thread, props.summaries)}`} rows={CHAT_COMPOSER_ROWS}
+      placeholder={`Message ${chatThreadLabel(props.thread, props.summaries)}…`} value={props.text}
       onChange={(event) => props.onText(event.target.value)}
       onKeyDown={(event) => {
         if (shouldSendChatOnEnter(event.key, event.shiftKey, event.nativeEvent.isComposing, event.keyCode)) {
@@ -160,8 +162,8 @@ export function ChatPanelView(props: ChatViewProps) {
   const composerRef = useRef<HTMLTextAreaElement>(null);
   return <section aria-label="Chat" className="gather-chat">
     <ChatConversations {...props} onDirectThread={(thread) => { props.onThread(thread); composerRef.current?.focus(); }} />
-    <div className="chat-audience"><strong>{chatThreadLabel(props.thread)}</strong>
-      <p>{conversationDescription(props.thread)}</p></div>
+    <div className="chat-audience"><strong>{chatThreadLabel(props.thread, props.summaries)}</strong>
+      <p>{conversationDescription(props.thread, chatThreadLabel(props.thread, props.summaries))}</p></div>
     <ChatMessages {...props} />
     {props.error && <p className="chat-feedback" role="alert">{props.error}</p>}
     {!props.connected && <p className="chat-feedback" role="status">{CHAT_LABELS.disconnected}</p>}

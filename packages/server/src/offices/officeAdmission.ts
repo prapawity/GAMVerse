@@ -1,5 +1,6 @@
 import { ServerError, type AuthContext } from "@colyseus/core";
 import { OFFICE_JOIN_REFUSAL, readOfficeJoinOptions, type OfficeJoinOptions } from "@gammyverse/shared";
+import { networkOf } from "../http/clientKey.js";
 import { createWriteRateLimiter } from "../http/writeRateLimit.js";
 import { logServerError } from "../infra/logger.js";
 import type { OfficeRoomDirectory } from "./officeRoomDirectory.js";
@@ -66,7 +67,8 @@ export function readOfficeCapacity(env: NodeJS.ProcessEnv = process.env) {
 
 /** The address our own proxy saw. Without a trusted proxy setting everybody would share one address, so there is none. */
 function proxiedAddress(headers: Headers, env: NodeJS.ProcessEnv) {
-  return env.TRUST_PROXY_HEADERS === "1" ? headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null : null;
+  const address = env.TRUST_PROXY_HEADERS === "1" && headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return address ? networkOf(address) : null;
 }
 
 type AdmissionDependencies = JoinQueries & {

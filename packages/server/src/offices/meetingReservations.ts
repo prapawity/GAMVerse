@@ -78,6 +78,9 @@ export async function createMeetingReservation(username: string, isMaintainer: b
   const client = await database.connect();
   try {
     await client.query("BEGIN");
+    // Map and furniture before the office, in the order in which a save locks them. The other way round both would block each other.
+    await client.query("SELECT 1 FROM app_office_map_layouts WHERE office_id = $1 FOR SHARE", [officeId]);
+    await client.query("SELECT 1 FROM app_office_props WHERE office_id = $1 FOR SHARE", [officeId]);
     const role = await officeRoleWithinTransaction(client, username, officeId, isMaintainer);
     if (!role) throw new Error(OFFICE_ACCESS_LABEL);
     const map = await client.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1 FOR SHARE", [officeId]);

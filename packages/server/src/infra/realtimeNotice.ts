@@ -10,7 +10,8 @@ type Request = (action: string, body: Record<string, unknown>) => Promise<unknow
 
 /**
  * Tells the rooms about a change that is already stored. It never fails: the person who saved must not see an error for
- * a save that worked. A notice that did not arrive is repeated in the background; each failed try is in the log.
+ * a save that worked. The answer says whether the rooms heard it at once; if not, the notice is repeated in the
+ * background, and each failed try is in the log.
  */
 export function createRealtimeNotifier(request: Request = requestRealtimeControl, delaysMs = RETRY_DELAYS_MS) {
   const waiting = new Set<string>();
@@ -32,8 +33,8 @@ export function createRealtimeNotifier(request: Request = requestRealtimeControl
     }
     waiting.delete(key);
   };
-  return async (action: string, body: Record<string, unknown>): Promise<void> => {
-    const firstTry = arrived(action, body).then(done => { if (!done) void repeat(action, body); });
-    await Promise.race([firstTry, new Promise(resolve => setTimeout(resolve, FIRST_ANSWER_WAIT_MS).unref())]);
+  return async (action: string, body: Record<string, unknown>): Promise<boolean> => {
+    const firstTry = arrived(action, body).then(done => { if (!done) void repeat(action, body); return done; });
+    return Promise.race([firstTry, new Promise<boolean>(resolve => setTimeout(() => resolve(false), FIRST_ANSWER_WAIT_MS).unref())]);
   };
 }

@@ -271,6 +271,15 @@ test("401 stops the generation; a new authoritative target gets a fresh attempt"
   const f = fixture(); f.setTokenError(new VoiceTokenError("Expired", HTTP_UNAUTHORIZED_STATUS)); f.session.setTarget(target); await flush(); assert.equal(f.timers.length, 0);
   f.session.setTarget({ ...target, id: "B" }); await flush(); assert.equal(f.states.at(-1)?.target?.id, "B"); assert.equal(f.timers.length, 0);
 });
+test("an ended sign-in shows the microphone as off; a refusal for one room keeps the person's choice", async () => {
+  for (const [status, muted] of [[HTTP_UNAUTHORIZED_STATUS, true], [HTTP_FORBIDDEN_STATUS, false]] as const) {
+    const f = fixture(); await join(f); await f.session.setMuted(false);
+    assert.equal(f.states.at(-1)?.muted, false);
+    f.setTokenError(new VoiceTokenError("Refused", status)); f.session.setTarget({ ...target, id: "B" }); await flush();
+    assert.deepEqual([f.states.at(-1)?.connected, f.states.at(-1)?.muted, f.timers.length], [false, muted, 0]);
+    await f.session.dispose();
+  }
+});
 test("browser and realtime suspensions must both resume before joining", async () => {
   const f = fixture(); await join(f); f.session.suspend("browser"); f.session.suspend("realtime"); f.session.resume(target, "browser"); await flush(); assert.equal(f.rooms.length, 1);
   f.session.resume(target, "realtime"); await flush(); assert.equal(f.rooms.length, 2);

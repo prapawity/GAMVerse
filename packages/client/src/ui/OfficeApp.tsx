@@ -96,6 +96,8 @@ import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
 import { CHARACTER_SAVE_TIMEOUT_MS, characterSaveError } from "./characterSaveError";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
 import { AuthCard, type AuthSubmission } from "./auth/AuthCard";
+import { ManageOfficeDialog } from "./lobby/ManageOfficeDialog";
+import { SessionEndedPrompt } from "./auth/SessionEndedPrompt";
 import { GoogleSignupPage } from "./auth/GoogleSignupPage";
 import { buildAuthRequest } from "./auth/authRequest";
 import { browserSessionStorage, clearEntryRoute, peekEntryRoute, takeEntryRoute } from "./auth/entryRouteStash";
@@ -187,7 +189,6 @@ type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: Bl
 type AuthUser = { username: string; nickname: string | null; role: "maintainer" | "user"; characterId: CharacterSelectionId | null };
 type Office = { id: string; name: string; ownerUsername: string; role: "owner" | "admin" | "user" | "maintainer" };
 type OfficeInvite = { id: string; officeId: string; officeName: string; inviter: string; role: "admin" | "user"; expiresAt: string };
-type OfficeMember = { username: string; role: "owner" | "admin" | "user"; joinedAt: string | null };
 type ProximityAudioTrack = { track: RemoteAudioTrack; username: string };
 
 const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
@@ -528,11 +529,6 @@ export function OfficeApp() {
   const [mapZoneSaving, setMapZoneSaving] = useState(false);
   const [selectedMapZoneId, setSelectedMapZoneId] = useState<string | null>(null);
   const [mapZoneDeleting, setMapZoneDeleting] = useState(false);
-  const [officeDeleteConfirmOpen, setOfficeDeleteConfirmOpen] = useState(false);
-  const [officeDeleteName, setOfficeDeleteName] = useState("");
-  const [officeDeleteError, setOfficeDeleteError] = useState<string | null>(null);
-  const [managedOfficeName, setManagedOfficeName] = useState("");
-  const [officeMembers, setOfficeMembers] = useState<OfficeMember[]>([]);
   const [meetingZoneActive, setMeetingZoneActive] = useState(false);
   const [meetingZoneId, setMeetingZoneId] = useState<string | null>(null);
   const [activeCameraRoomKey, setActiveCameraRoomKey] = useState("lobby");
@@ -649,9 +645,6 @@ export function OfficeApp() {
   const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetDone, setResetDone] = useState(false);
-  const [inviteUsername, setInviteUsername] = useState("");
-  const [inviteRole, setInviteRole] = useState<"admin" | "user">("user");
-  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "register">(() => getInviteRouteToken(window.location.pathname) ? "register" : "login");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
@@ -1794,25 +1787,12 @@ export function OfficeApp() {
     else selectOffice(outcome.office);
   };
 
-  const deleteManagedOffice = async () => {
-    if (!managingOffice || officeDeleteName.trim() !== managingOffice.name) return;
-    setLobbyBusy(true);
-    setOfficeDeleteError(null);
-    try {
-      const response = await fetch(`${endpoint}/offices/${managingOffice.id}`, { method: "DELETE", credentials: "include" });
-      if (!response.ok) {
-        const result = await response.json() as { error?: string };
-        throw new Error(result.error ?? "Could not delete office.");
-      }
-      setOffices((current) => current.filter((office) => office.id !== managingOffice.id));
-      if (localStorage.getItem("gammyverse.activeOfficeId") === managingOffice.id) clearSelectedOffice();
-      setManagingOffice(null);
-      setOfficeDeleteConfirmOpen(false);
-      setOfficeDeleteName("");
-      setLobbyError(null);
-    } catch (cause) {
-      setOfficeDeleteError(cause instanceof Error ? cause.message : "Could not delete office.");
-    } finally { setLobbyBusy(false); }
+  const reloadOffices = async () => {
+    const response = await fetch(`${endpoint}/offices`, { credentials: "include" });
+    if (!response.ok) return;
+    const list = await response.json() as { offices?: Office[]; invites?: OfficeInvite[] };
+    setOffices(list.offices ?? []);
+    setInvites(list.invites ?? []);
   };
 
   const acceptInvite = async (inviteId: string) => {
@@ -1825,32 +1805,9 @@ export function OfficeApp() {
       const result = await response.json() as { error?: string };
       if (!response.ok) throw new Error(result.error ?? "Invite could not be accepted.");
       setInvites((current) => current.filter((invite) => invite.id !== inviteId));
-      const list = await fetch(`${endpoint}/offices`, { credentials: "include" });
-      const next = await list.json() as { offices?: Office[] };
-      const nextOffices = next.offices ?? [];
-      setOffices(nextOffices);
+      await reloadOffices();
       setLobbyError(null);
     } catch (cause) { setLobbyError(cause instanceof Error ? cause.message : "Invite could not be accepted."); }
-    finally { setLobbyBusy(false); }
-  };
-
-  const openOfficeManager = async (office: Office) => {
-    setLobbyBusy(true);
-    setLobbyError(null);
-    setOfficeDeleteConfirmOpen(false);
-    setOfficeDeleteName("");
-    setOfficeDeleteError(null);
-    try {
-      const response = await fetch(`${endpoint}/offices/${office.id}`, { credentials: "include" });
-      const result = await response.json() as { members?: OfficeMember[]; error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Could not load office members.");
-      setOfficeMembers(result.members ?? []);
-      setManagedOfficeName(office.name);
-      setInviteUsername("");
-      setInviteRole("user");
-      setInviteUrl(null);
-      setManagingOffice(office);
-    } catch (cause) { setLobbyError(cause instanceof Error ? cause.message : "Could not load office members."); }
     finally { setLobbyBusy(false); }
   };
 
@@ -2456,73 +2413,6 @@ export function OfficeApp() {
     roomRef.current?.send("return-to-desk", { deskId: officeDesks.ownDesk.id });
   };
 
-  const sendOfficeInvite = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!managingOffice) return;
-    setLobbyBusy(true);
-    setLobbyError(null);
-    try {
-      const response = await fetch(`${endpoint}/offices/${managingOffice.id}/invites`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: inviteUsername.trim() || undefined, role: inviteRole }),
-      });
-      const result = await response.json() as { invite?: { token: string }; error?: string };
-      if (!response.ok || !result.invite) throw new Error(result.error ?? "Could not create invite.");
-      if (!inviteUsername.trim()) setInviteUrl(`${window.location.origin}/join/${result.invite.token}`);
-      else {
-        const response = await fetch(`${endpoint}/offices`, { credentials: "include" });
-        const list = await response.json() as { invites?: OfficeInvite[] };
-        setInvites(list.invites ?? []);
-      }
-      setInviteUsername("");
-    } catch (cause) { setLobbyError(cause instanceof Error ? cause.message : "Could not create invite."); }
-    finally { setLobbyBusy(false); }
-  };
-
-  const saveOfficeName = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!managingOffice) return;
-    setLobbyBusy(true);
-    try {
-      const response = await fetch(`${endpoint}/offices/${managingOffice.id}`, {
-        method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: managedOfficeName }),
-      });
-      const result = await response.json() as { name?: string; error?: string };
-      if (!response.ok || !result.name) throw new Error(result.error ?? "Could not update office.");
-      setManagingOffice({ ...managingOffice, name: result.name });
-      setOffices((current) => current.map((office) => office.id === managingOffice.id ? { ...office, name: result.name! } : office));
-      setLobbyError(null);
-    } catch (cause) { setLobbyError(cause instanceof Error ? cause.message : "Could not update office."); }
-    finally { setLobbyBusy(false); }
-  };
-
-  const changeMemberRole = async (member: OfficeMember, role: "admin" | "user") => {
-    if (!managingOffice) return;
-    setLobbyBusy(true);
-    try {
-      const response = await fetch(`${endpoint}/offices/${managingOffice.id}/members/${encodeURIComponent(member.username)}`, {
-        method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role }),
-      });
-      const result = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(result?.error ?? "Could not update role.");
-      setOfficeMembers((current) => current.map((item) => item.username === member.username ? { ...item, role } : item));
-    } catch (cause) { setLobbyError(cause instanceof Error ? cause.message : "Could not update role."); }
-    finally { setLobbyBusy(false); }
-  };
-
-  const removeMember = async (member: OfficeMember) => {
-    if (!managingOffice) return;
-    setLobbyBusy(true);
-    try {
-      const response = await fetch(`${endpoint}/offices/${managingOffice.id}/members/${encodeURIComponent(member.username)}`, { method: "DELETE", credentials: "include" });
-      const result = await response.json().catch(() => null) as { error?: string } | null;
-      if (!response.ok) throw new Error(result?.error ?? "Could not remove member.");
-      setOfficeMembers((current) => current.filter((item) => item.username !== member.username));
-    } catch (cause) { setLobbyError(cause instanceof Error ? cause.message : "Could not remove member."); }
-    finally { setLobbyBusy(false); }
-  };
-
   useEffect(() => {
     const visit = authReady && connectionUsername && connectionOfficeId ? `${connectionUsername}:${connectionOfficeId}` : null;
     if (rejoin.openFor(visit)) {
@@ -3042,6 +2932,7 @@ export function OfficeApp() {
     return <><main className="auth-shell"><form className="auth-card" onSubmit={(event) => void submitPasswordReset(event)}><BrandMark /><span className="eyebrow">ACCOUNT RECOVERY</span><h1>{resetDone ? "Password updated" : "Set a new password"}</h1><p>{resetDone ? "You can now sign in with your new password." : "This one-time reset link expires after 15 minutes."}</p>{!resetDone && <><label>New password<input data-tutorial-target="reset-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} /></label>{resetError && <p className="auth-error" role="alert">{resetError}</p>}<button data-tutorial-target="reset-submit" className="auth-submit" type="submit" disabled={resetBusy}>{resetBusy ? "Please wait…" : "Set password"}</button></>}<a className="auth-switch" href="/">Back to sign in</a></form></main><PageTutorial page="password-reset" />{resetBusy && <FullScreenLoading label="Updating your password…" />}</>;
   }
 
+  const sessionEndedPrompt = authUser && <SessionEndedPrompt endpoint={endpoint} username={authUser.username} onEnded={() => void voiceSessionRef.current?.setMuted(true)} onRestored={() => voiceSessionRef.current?.reconnect()} />;
   if (!authUser) {
     return (
       <>
@@ -3141,7 +3032,7 @@ export function OfficeApp() {
           </section>}
           {meetingLinkOfficeId && !offices.some((office) => office.id === meetingLinkOfficeId) && <LobbyDirectory endpoint={endpoint} username={authUser.username} maintainer={false}
             officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} inviteToken={inviteLinkToken}
-            resetUrls={resetUrls} onEnter={selectOffice} onManage={(office) => void openOfficeManager(office)}
+            resetUrls={resetUrls} onEnter={selectOffice} onManage={setManagingOffice} onOfficesChanged={() => void reloadOffices()}
             onShareOffice={officeShare.open} onAccept={(inviteId) => void acceptInvite(inviteId)} onResetLink={issueResetLink} />}
           {!meetingLinkOfficeId && !pendingOfficeEntry && <>
           {maintainerPage ? <>
@@ -3158,14 +3049,14 @@ export function OfficeApp() {
               <div className="maintainer-offices-actions"><p>Browse and manage workspaces, members, and platform activity.</p><CreateOfficeButton enabled={officeCreationAvailability.enabled} busy={lobbyBusy} onClick={() => { setLobbyError(null); setCreateOfficeDialogOpen(true); }} /></div>
               <LobbyDirectory endpoint={endpoint} username={authUser.username} maintainer={true}
                 officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} inviteToken={inviteLinkToken}
-                resetUrls={resetUrls} onEnter={selectOffice} onManage={(office) => void openOfficeManager(office)}
+                resetUrls={resetUrls} onEnter={selectOffice} onManage={setManagingOffice} onOfficesChanged={() => void reloadOffices()}
                 onShareOffice={officeShare.open} onAccept={(inviteId) => void acceptInvite(inviteId)} onResetLink={issueResetLink} />
             </>}
           </> : <>
             <div className="lobby-intro"><span className="eyebrow">YOUR WORKSPACE</span><div className="lobby-intro-heading"><h1>Choose an office</h1><div className="lobby-intro-actions"><InstallAppButton {...pwaInstall} /><CreateOfficeButton enabled={officeCreationAvailability.enabled} busy={lobbyBusy} onClick={() => { setLobbyError(null); setCreateOfficeDialogOpen(true); }} /></div></div><p>Enter an office you belong to, accept an invitation, or start a new office.</p></div>
             <LobbyDirectory endpoint={endpoint} username={authUser.username} maintainer={false}
               officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} inviteToken={inviteLinkToken}
-              resetUrls={resetUrls} onEnter={selectOffice} onManage={(office) => void openOfficeManager(office)}
+              resetUrls={resetUrls} onEnter={selectOffice} onManage={setManagingOffice} onOfficesChanged={() => void reloadOffices()}
               onShareOffice={officeShare.open} onAccept={(inviteId) => void acceptInvite(inviteId)} onResetLink={issueResetLink} />
           </>}
           </>}
@@ -3179,44 +3070,11 @@ export function OfficeApp() {
         {settingsDialog}{signOut.dialog}{officeShare.dialog}
         {profileDialog}
         {changePasswordOpen && <div className="manager-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setChangePasswordOpen(false); }}><form className="manager-dialog password-dialog" onSubmit={(event) => void changePassword(event)}><button type="button" className="manager-close" aria-label="Close" onClick={() => setChangePasswordOpen(false)}>×</button><span className="eyebrow">ACCOUNT SECURITY</span><h2>Change password</h2><label>Current password<input type="password" autoComplete="current-password" required minLength={8} maxLength={128} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label><label>New password<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>{accountError && <p className="auth-error" role="alert">{accountError}</p>}<button className="lobby-button primary" disabled={lobbyBusy} type="submit">Update password</button></form></div>}
-        {managingOffice && <div className="manager-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setManagingOffice(null); }}>
-          <section className="manager-dialog" role="dialog" aria-modal="true" aria-labelledby="manager-title">
-            <button className="manager-close" aria-label="Close" onClick={() => setManagingOffice(null)}>×</button>
-            <span className="eyebrow">OFFICE MANAGEMENT · {managingOffice.role.toUpperCase()}</span>
-            <h2 id="manager-title">{managingOffice.name}</h2>
-            <p className="manager-owner">Owner: {managingOffice.ownerUsername} · ownership cannot be transferred</p>
-            {["owner", "maintainer"].includes(managingOffice.role) && <form className="manager-name-form" onSubmit={(event) => void saveOfficeName(event)}><input aria-label="Office name" value={managedOfficeName} onChange={(event) => setManagedOfficeName(event.target.value)} minLength={2} maxLength={64} /><button className="lobby-button" type="submit" disabled={lobbyBusy}>Save name</button></form>}
-            <form className="manager-invite-form" onSubmit={(event) => void sendOfficeInvite(event)}>
-              <label><span className="eyebrow">INVITE BY USERNAME OR CREATE LINK</span><input value={inviteUsername} onChange={(event) => setInviteUsername(event.target.value)} placeholder="Username (leave blank for one-time link)" maxLength={24} /></label>
-              <select aria-label="Invited office role" value={inviteRole} onChange={(event) => setInviteRole(event.target.value as "admin" | "user")} disabled={!(["owner", "maintainer"].includes(managingOffice.role))}>
-                <option value="user">User</option><option value="admin">Admin</option>
-              </select>
-              <button className="lobby-button primary" type="submit" disabled={lobbyBusy}>{inviteUsername.trim() ? "Send invite" : "Create link"}</button>
-            </form>
-            {inviteUrl && <div className="invite-link-box"><code>{inviteUrl}</code><button className="lobby-button" onClick={() => void navigator.clipboard.writeText(inviteUrl)}>Copy link</button><small>One use · expires in 7 days</small></div>}
-            {lobbyError && <p className="auth-error" role="alert">{lobbyError}</p>}
-            <div className="manager-members-heading"><strong>Members</strong><span>{officeMembers.length}</span></div>
-            <ul className="manager-member-list">{officeMembers.map((member) => {
-              const canManageAdmins = ["owner", "maintainer"].includes(managingOffice.role);
-              const canManageUsers = ["owner", "admin", "maintainer"].includes(managingOffice.role);
-              const canEdit = member.role !== "owner" && (member.role === "admin" ? canManageAdmins : canManageUsers);
-              return <li key={member.username}><div><strong>{member.username}</strong><small>{member.role}</small></div>{canEdit && <div className="member-actions">
-                {canManageAdmins && <button className="lobby-button" disabled={lobbyBusy} onClick={() => void changeMemberRole(member, member.role === "admin" ? "user" : "admin")}>{member.role === "admin" ? "Make user" : "Make admin"}</button>}
-                <button className="lobby-button danger" disabled={lobbyBusy} onClick={() => void removeMember(member)}>Remove</button>
-              </div>}</li>;
-            })}</ul>
-            {["owner", "maintainer"].includes(managingOffice.role) && <section className="office-delete-section">
-              <div><strong>Delete office</strong><p>Permanently removes this office, its members, invitations, shared map, zones, and activity.</p></div>
-              {!officeDeleteConfirmOpen ? <button className="lobby-button danger" disabled={lobbyBusy} onClick={() => { setOfficeDeleteName(""); setOfficeDeleteError(null); setOfficeDeleteConfirmOpen(true); }}>Delete office</button> : <div className="office-delete-confirm">
-                <p>This cannot be undone. Type <strong>{managingOffice.name}</strong> to confirm deletion.</p>
-                <input aria-label="Type office name to confirm deletion" value={officeDeleteName} onChange={(event) => setOfficeDeleteName(event.target.value)} autoComplete="off" />
-                {officeDeleteError && <p className="auth-error" role="alert">{officeDeleteError}</p>}
-                <div><button className="lobby-button" disabled={lobbyBusy} onClick={() => setOfficeDeleteConfirmOpen(false)}>Cancel</button><button className="lobby-button danger office-delete-submit" disabled={lobbyBusy || officeDeleteName.trim() !== managingOffice.name} onClick={() => void deleteManagedOffice()}>{lobbyBusy ? "Deleting…" : "Delete permanently"}</button></div>
-              </div>}
-            </section>}
-          </section>
-        </div>}
+        {managingOffice && <ManageOfficeDialog key={managingOffice.id} endpoint={endpoint} office={managingOffice} username={authUser.username} onClose={() => setManagingOffice(null)} onInvited={() => void reloadOffices()}
+          onChange={(changed) => { setManagingOffice(changed); setOffices((current) => current.map((office) => office.id === changed.id ? changed : office)); }}
+          onDeleted={(officeId, warning) => { setLobbyError(warning ?? null); setOffices((current) => current.filter((office) => office.id !== officeId)); if (localStorage.getItem("gammyverse.activeOfficeId") === officeId) clearSelectedOffice(); setManagingOffice(null); }} />}
       </main>
+      {sessionEndedPrompt}
       <PageTutorial page="lobby" username={authUser.username} />
       {initialLobbyLoading && <FullScreenLoading label="Loading your workspace…" />}
       </>
@@ -3588,6 +3446,7 @@ export function OfficeApp() {
       </WorkspaceDialog>}
       {modifyPropsOpen && officeMapLayout && <ModifyPropsEditor open={modifyPropsOpen} officeName={activeOffice.name} dimension={{ width: mapDimensions.width, depth: mapDimensions.depth, gridSize: 1 }} props={modifyPropsDraft} selectedPropId={selectedModifyPropId} placingAsset={selectedModifyPropAsset} error={modifyPropsError} onDraftChange={setModifyPropsDraft} onRequestPlacement={(asset) => setSelectedModifyPropAsset(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onRotateProp={rotateOfficeProp} onDuplicateProp={duplicateOfficeProp} onRowProp={rowOfficeProp} onPlaceSet={placeOfficeSet} extraSelectedCount={extraSelectedPropIds.length} onRotateSelection={rotateSelection} onDeleteSelection={deleteSelection} onSave={saveModifyProps} onCancel={() => { setModifyPropsOpen(false); setSelectedModifyPropAsset(null); setSelectedModifyPropId(null); setModifyPropsError(null); }} />}
       {modifyPropsBusy && <FullScreenLoading label="Loading office props…" />}
+      {sessionEndedPrompt}
     </main>
   );
 }

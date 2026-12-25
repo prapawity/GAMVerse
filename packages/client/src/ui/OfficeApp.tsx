@@ -4,7 +4,8 @@ import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft"
 import { CharacterPicker } from "./characters/CharacterPicker";
 import { WalkToDeskButton } from "./workspace/WalkToDeskButton";
 import { setCamera, setScreenShare } from "./media/localMediaControls";
-import { bindPageSuspension, bindRetryTriggers } from "./media/voicePageLifecycle";
+import { microphoneButton } from "./media/microphoneButton";
+import { openOfficeVoice, voiceThroughConnection, type OfficeVoiceParts } from "./media/officeVoice";
 import { VoiceNotices } from "./media/VoiceNotices";
 import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 import { rotatedPropElevation } from "./propRotation";
@@ -18,7 +19,6 @@ import { readVoiceRosterActivity } from "./media/voiceRosterActivity";
 import { playerName } from "../identity/playerName";
 import { vehicleLabel } from "../assets/vehicleAssets";
 import { MaintainerDiagnosticsPage } from "./diagnostics/MaintainerDiagnosticsPage";
-import { createOfficeMediaSession } from "./media/officeMediaSession";
 import { voiceParticipantUsername } from "./media/mediaIdentity";
 import { type ChatTransport } from "./social/ChatPanel";
 import { useOfficeSocial } from "./social/useOfficeSocial";
@@ -42,6 +42,7 @@ import { useAutoDismiss } from "./workspace/useAutoDismiss";
 import { useWorkspacePanelOutsideDismiss } from "./workspace/useWorkspacePanelOutsideDismiss";
 import { ACCOUNT_DRAWER_KEEP_OPEN_SELECTOR } from "./workspace/workspacePanelOutsideClick";
 import { useTravelFeedback } from "./workspace/useTravelFeedback";
+import { nearestRestroom, restroomReturn } from "./workspace/restroomTrip";
 import { AvailabilityMenu } from "./workspace/AvailabilityMenu";
 import { AVAILABILITY_OPTIONS as userStatusOptions, customStatusLabel } from "./workspace/AvailabilityPresentation";
 import { useAvailabilityStatus } from "./workspace/useAvailabilityStatus";
@@ -74,16 +75,15 @@ import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDO
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { createVoiceRoom } from "./media/voiceRoomSdk";
-import { remoteSoundSource } from "./media/remoteAudioVolume";
 import { useRemoteAudio } from "./media/useRemoteAudio";
-import { useProximityAudience } from "./media/useProximityAudience";
+import { useVoiceAudience } from "./media/useVoiceAudience";
 import { useVoiceHold } from "./media/voiceHold";
 import { distanceToPlayer } from "./media/playerDistance";
 import { AvailabilityChip } from "./workspace/AvailabilityChip";
 import { CameraSettings } from "./media/CameraSettings";
 import { applyCameraBackgroundMode, readCameraBackgroundMode, saveCameraBackgroundMode, type CameraBackgroundMode } from "./media/cameraBackground";
 import { persistMediaDevicePreferences, readMediaDevicePreferences } from "./media/mediaDevicePreferences";
-import { VoiceRoomSession, voiceMediaStoppedLabel, type VoiceSessionListener } from "./media/voiceRoomSession";
+import type { VoiceRoomSession } from "./media/voiceRoomSession";
 import { fetchVoiceToken } from "./media/voiceToken";
 import { type VoiceRosterActivity, type VoiceRosterPerson } from "./media/VoiceParticipantRoster";
 import { SoundSettings } from "./media/SoundSettings";
@@ -96,7 +96,7 @@ import { OfficeConversationHub } from "./conversations/OfficeConversationHub";
 import { privateActionEnabled } from "./conversations/conversationAccessState";
 import { OfficeContextOverlay } from "./workspace/OfficeContextOverlay";
 import { applyConversationMediaIntent, ConversationAdmissionIntent } from "./media/conversationMediaIntent";
-import type { LocalAudioTrack, LocalVideoTrack, RemoteAudioTrack, Room as LiveKitRoomInstance, RoomEvent } from "livekit-client";
+import type { LocalAudioTrack, LocalVideoTrack, Room as LiveKitRoomInstance } from "livekit-client";
 import { CharacterPreview3D } from "../world/CharacterPreview3D";
 import { characterLabel, petLabel as voxelPetLabel, petModelUrl } from "../assets/characterAssets";
 import { heroFor } from "../assets/heroAvatars";
@@ -159,8 +159,6 @@ const ROOM_WALL_OPTION_GROUPS = ROOM_WALL_OPTIONS.reduce<Array<{ label: string; 
   return groups;
 }, []);
 
-const VOICE_MICROPHONE_SOURCE = "microphone";
-const VOICE_AUDIO_KIND = "audio";
 
 type CharacterSelectionId = KenneyCharacterId | `custom-${string}`;
 type PersonalAvatarModel = { id: `custom-${string}`; label: string; modelUrl: string };
@@ -381,7 +379,6 @@ export function OfficeApp() {
   const liveKitRoomRef = useRef<LiveKitRoomInstance | null>(null);
   const privateLiveKitRoomRef = useRef<LiveKitRoomInstance | null>(null);
   const proximityLiveKitRoomRef = useRef<LiveKitRoomInstance | null>(null);
-  const voiceActivityRoomCleanupRef = useRef<(() => void) | null>(null);
   const participantAudioLevelsRef = useRef(readVoiceParticipantAudioLevels());
   const speakingUsernamesRef = useRef(new Set<string>());
   const [speakingUsernames, setSpeakingUsernames] = useState<ReadonlySet<string>>(() => new Set());
@@ -689,7 +686,7 @@ export function OfficeApp() {
   const { conversation, listening, publicConversations, meetOffers,
     conversationTarget, canPublishConversation, publishingDisabledReason, statusVoice } = officeConversations;
   const voiceOffByStatus = statusVoice === "off";
-  const proximityAudience = useProximityAudience(conversation, nearbySessionIdsRef, localSessionIdRef);
+  const voiceAudience = useVoiceAudience(conversation, nearbySessionIdsRef, localSessionIdRef);
   const conversationAdmitted = Boolean(conversation?.conversation);
   const conversationKnown = conversation !== null;
   voiceTargetRef.current = conversationTarget;
@@ -726,30 +723,21 @@ export function OfficeApp() {
     const previousStatus = userStatus;
     if (!await availability.save(nextStatus, customStatus)) return false;
     setUserStatusMenuOpen(false);
+    const localPlayer = playersRef.current.get(localSessionIdRef.current ?? "");
+    const zones = officeMapLayout?.zones ?? [];
+    let destination: { x: number; z: number } | null = null;
     if (nextStatus === "toilet" && previousStatus !== "toilet") {
-      setStatusTravelError(null);
-      const localSessionId = localSessionIdRef.current;
-      const localPlayer = localSessionId ? playersRef.current.get(localSessionId) : undefined;
-      if (localPlayer) toiletReturnPositionRef.current = { x: localPlayer.x, z: localPlayer.z };
-      const restroom = officeMapLayout?.zones
-        .filter((zone) => zone.kind === "restroom")
-        .sort((a, b) => Math.hypot(a.x - (localPlayer?.x ?? 0), a.z - (localPlayer?.z ?? 0)) - Math.hypot(b.x - (localPlayer?.x ?? 0), b.z - (localPlayer?.z ?? 0)))[0];
-      if (restroom) {
-        if (!travel.expectDestination(restroom)) return true;
-        heldKeysRef.current.clear();
-        roomRef.current?.send("auto-move", { x: restroom.x, z: restroom.z, randomVehicle: true });
-      } else {
-        setStatusTravelError("No restroom zone has been added to this office map.");
-      }
+      toiletReturnPositionRef.current = localPlayer ? { x: localPlayer.x, z: localPlayer.z } : null;
+      destination = nearestRestroom(zones, localPlayer);
+      setStatusTravelError(destination ? null : "No restroom zone has been added to this office map.");
     } else if (nextStatus === "available" && previousStatus === "toilet") {
       setStatusTravelError(null);
-      const returnPosition = toiletReturnPositionRef.current;
+      destination = restroomReturn(toiletReturnPositionRef.current, localPlayer, travel.feedback, zones);
       toiletReturnPositionRef.current = null;
-      if (returnPosition) {
-        if (!travel.expectDestination(returnPosition)) return true;
-        heldKeysRef.current.clear();
-        roomRef.current?.send("auto-move", { ...returnPosition, randomVehicle: true });
-      }
+    }
+    if (destination && travel.expectDestination(destination)) {
+      heldKeysRef.current.clear();
+      roomRef.current?.send("auto-move", { x: destination.x, z: destination.z, randomVehicle: true });
     }
     return true;
   };
@@ -1427,8 +1415,9 @@ export function OfficeApp() {
   }, "camera");
   const toggleScreenShare = () => voiceSessionRef.current?.control(room => setScreenShare(room, !screenShareEnabled), "screen_share");
 
-  const voiceListener: VoiceSessionListener<LiveKitRoomInstance> = {
-    stateChanged: (state) => {
+  const voiceParts: OfficeVoiceParts = {
+    audience: voiceAudience, viewer: remoteMediaViewer, output: remoteAudio.output,
+    showState: (state) => {
       voiceMutedIntentRef.current = state.muted;
       setVoiceConnected(state.connected && state.target?.kind === "meeting");
       setPrivateVoiceConnected(state.connected && state.target?.kind === "private");
@@ -1438,61 +1427,38 @@ export function OfficeApp() {
       setVoiceError(state.error?.message ?? null);
       setVoiceReconnecting(state.reconnecting);
     },
-    roomChanged: (room, target) => {
-      remoteMediaViewer.roomChanged(room);
-      proximityAudience.enter(room, target);
-      voiceActivityRoomCleanupRef.current?.();
-      voiceActivityRoomCleanupRef.current = null;
+    showRoom: (room, kind) => {
       speakingByVoiceRoomRef.current.clear();
       speakingUsernamesRef.current.clear();
       speakingRosterUsernamesRef.current = new Set();
       setSpeakingUsernames(new Set());
-      remoteAudio.output.detachAll(sound => sound.kind !== "spotlight");
-      liveKitRoomRef.current = target?.kind === "meeting" ? room : null;
-      privateLiveKitRoomRef.current = target?.kind === "private" ? room : null;
-      proximityLiveKitRoomRef.current = target?.kind === "proximity" ? room : null;
-      if (room) {
-        void applyAudioInputPreference(room, audioDevicePreferencesRef.current).catch((cause) => console.warn("Could not apply the saved microphone.", cause));
-      }
-      if (room) {
-        const refresh = () => reportVoiceActivity(room);
-        const events = ["participantConnected", "participantDisconnected", "trackPublished", "trackUnpublished", "trackMuted", "trackUnmuted", "localTrackPublished", "localTrackUnpublished"] as RoomEvent[];
-        for (const event of events) room.on(event, refresh);
-        voiceActivityRoomCleanupRef.current = () => { for (const event of events) room.off(event, refresh); };
-        refresh();
-      } else reportVoiceActivity(null);
+      liveKitRoomRef.current = kind === "meeting" ? room : null;
+      privateLiveKitRoomRef.current = kind === "private" ? room : null;
+      proximityLiveKitRoomRef.current = kind === "proximity" ? room : null;
+      if (room) void applyAudioInputPreference(room, audioDevicePreferencesRef.current).catch((cause) => console.warn("Could not apply the saved microphone.", cause));
     },
-    participantsChanged: remoteMediaViewer.participantsChanged,
-    speakersChanged: room => { updateVoiceRoomSpeakers(room); remoteMediaViewer.speakersChanged(room); },
-    localTracksChanged: (room, publication) => {
-      syncLocalMediaControls(room);
-      proximityAudience.refresh();
-      reportVoiceActivity(room);
-      if (publication?.source === VOICE_MICROPHONE_SOURCE && publication.audioTrack) void configureNoiseReductionForTrack(room, publication.audioTrack);
-    },
-    trackSubscribed: (_voiceRoom, track, publication, participant, target) => {
-      if (track.kind === VOICE_AUDIO_KIND) remoteAudio.output.attach(track as RemoteAudioTrack, { username: voiceParticipantUsername(participant), kind: target.kind, source: remoteSoundSource(publication.source) });
-    },
-    trackUnsubscribed: (_room, track) => { if (track.kind === VOICE_AUDIO_KIND) remoteAudio.output.detach(track as RemoteAudioTrack); },
-    mediaStopped: (reason) => setVoiceMediaNotice(voiceMediaStoppedLabel(reason)),
+    showSpeakers: updateVoiceRoomSpeakers,
+    showOwnTracks: syncLocalMediaControls,
+    reportActivity: reportVoiceActivity,
+    prepareMicrophone: (room, track) => void configureNoiseReductionForTrack(room, track),
     notice: setVoiceMediaNotice,
   };
 
   useEffect(() => {
     if (!activeOffice || !authUser) return;
-    const session = createOfficeMediaSession({
-      initialMuted: availabilityPolicy(userStatusRef.current).voice !== "join" || voiceMutedIntentRef.current, previousTeardown: voiceTeardownRef.current,
-      createRoom: createVoiceRoom,
-      fetchToken: (target, signal) => fetchVoiceToken(endpoint, target, signal),
-    }, voiceListener);
+    const { session, close } = openOfficeVoice({
+      parts: voiceParts,
+      dependencies: {
+        initialMuted: availabilityPolicy(userStatusRef.current).voice !== "join" || voiceMutedIntentRef.current, previousTeardown: voiceTeardownRef.current,
+        createRoom: createVoiceRoom,
+        fetchToken: (target, signal) => fetchVoiceToken(endpoint, target, signal),
+      },
+      askForPlace: () => roomRef.current?.send("request-spatial-state"),
+      currentTarget: () => voiceTargetRef.current,
+    });
     voiceSessionRef.current = session;
-    const releasePage = [bindRetryTriggers(session), bindPageSuspension(() => session.suspend("browser"), () => {
-      roomRef.current?.send("request-spatial-state");
-      session.resume(voiceTargetRef.current, "browser");
-    })];
     return () => {
-      releasePage.forEach(release => release());
-      voiceTeardownRef.current = session.dispose();
+      voiceTeardownRef.current = close();
       if (voiceSessionRef.current === session) voiceSessionRef.current = null;
     };
   }, [activeOffice?.id, authUser?.username, voiceRealtimeSessionKey]);
@@ -2666,7 +2632,7 @@ export function OfficeApp() {
         room.onMessage("proximity", (payload: unknown) => {
           if (typeof payload !== "object" || payload === null || !("sessionIds" in payload) || !Array.isArray(payload.sessionIds)) return;
           nearbySessionIdsRef.current = new Set(payload.sessionIds.filter((id): id is string => typeof id === "string"));
-          proximityAudience.refresh();
+          voiceAudience.refresh();
           if (room.state) applyState(room.state);
         });
         room.onMessage("proximity-group", (payload: unknown) => {
@@ -2731,21 +2697,20 @@ export function OfficeApp() {
         if (room.state) applyState(room.state);
         room.send("request-spatial-state");
 
+        const voiceConnection = voiceThroughConnection(voiceHold, () => voiceSessionRef.current, () => {
+          meetingZoneActiveRef.current = false;
+          privateZoneIdRef.current = null;
+          setPrivateZoneId(null);
+          voiceTargetRef.current = null;
+          setMeetingZoneActive(false);
+          proximityGroupIdRef.current = null;
+          setProximityGroupId(null);
+        });
         room.onDrop((code, reason) => {
           console.info(DROP_EVENT_LABEL, { roomId: room.roomId, sessionId: room.sessionId, code, reason });
           if (disposed) return;
           reconnectingRef.current = true;
-          // The conversation goes on over its own connection; only a longer loss ends it.
-          voiceHold.start(() => {
-            meetingZoneActiveRef.current = false;
-            privateZoneIdRef.current = null;
-            setPrivateZoneId(null);
-            voiceTargetRef.current = null;
-            voiceSessionRef.current?.suspend("realtime");
-            setMeetingZoneActive(false);
-            proximityGroupIdRef.current = null;
-            setProximityGroupId(null);
-          });
+          voiceConnection.lost();
           setStatus("reconnecting");
           setConnectionProblem(null);
         });
@@ -2753,7 +2718,7 @@ export function OfficeApp() {
           if (disposed) return;
           reconnectingRef.current = false;
           inputSendGateRef.current = new InputSendGate();
-          voiceSessionRef.current?.resume(null, "realtime");
+          voiceConnection.returned();
           room.send("request-spatial-state");
           appUpdate.check();
           setStatus("connected");
@@ -2762,7 +2727,7 @@ export function OfficeApp() {
           console.info(LEAVE_EVENT_LABEL, { roomId: room.roomId, sessionId: room.sessionId, code, reason });
           if (disposed) return;
           lineEnded = true;
-          voiceHold.end();
+          voiceConnection.ended(code);
           reconnectingRef.current = false;
           meetingZoneActiveRef.current = false;
           privateZoneIdRef.current = null;
@@ -2987,6 +2952,7 @@ export function OfficeApp() {
   const selectedVoiceConnected = meetingZoneActive ? voiceConnected : privateZoneId ? privateVoiceConnected : proximityVoiceConnected;
   const meetingAudioStatusValue = meetingAudioStatus({ connected: voiceConnected, reconnecting: voiceReconnecting, error: Boolean(voiceError) });
   const selectedMicMuted = meetingZoneActive ? voiceMuted : privateZoneId ? privateVoiceMuted : proximityVoiceMuted;
+  const micButton = microphoneButton({ muted: selectedMicMuted, connected: selectedVoiceConnected, reconnecting: voiceReconnecting, canPublish: canPublishConversation, disabledReason: publishingDisabledReason });
   const activeDeskZoneId = privateZoneId ?? selectedDeskZoneId;
   const selectedMapZone = selectedMapZoneId ? officeMapLayout?.zones.find((zone) => zone.id === selectedMapZoneId) ?? null : null;
   const mapDraftDirty = Boolean(mapEditMode && officeMapLayout && mapEditBaseline && JSON.stringify(officeMapLayout) !== JSON.stringify(mapEditBaseline));
@@ -3257,7 +3223,7 @@ export function OfficeApp() {
 
       {userStatus !== "available" && <AvailabilityChip status={userStatus} conversation={conversation?.conversation?.kind ?? null} disabled={availability.pending || status !== "connected"} onBack={() => void selectUserStatus("available")} />}
       <div className="bottom-dock" data-tutorial-target="office-toolbar" aria-label="Office controls">
-        <button data-tutorial-target="office-microphone" type="button" className={`dock-button ${selectedVoiceConnected && !selectedMicMuted ? "active" : ""}`} disabled={!selectedVoiceConnected || (!canPublishConversation && selectedMicMuted)} title={publishingDisabledReason ? publishingDisabledReason : selectedVoiceConnected ? (selectedMicMuted ? "Turn microphone on" : "Turn microphone off") : "Voice connects automatically when you enter a voice zone"} aria-label={selectedMicMuted ? "Turn microphone on" : "Turn microphone off"} onClick={() => void toggleMicrophone()}><FeatherIcon name={selectedMicMuted ? "micOff" : "mic"} /></button>
+        <button data-tutorial-target="office-microphone" type="button" className={`dock-button ${micButton.active ? "active" : ""}`} disabled={micButton.disabled} title={micButton.title} aria-label={micButton.label} onClick={() => void toggleMicrophone()}><FeatherIcon name={selectedMicMuted ? "micOff" : "mic"} /></button>
         <button type="button" className={`dock-button ${cameraEnabled ? "active" : ""}`} aria-pressed={cameraEnabled} disabled={!selectedVoiceConnected || (!canPublishConversation && !cameraEnabled)} title={publishingDisabledReason ? publishingDisabledReason : cameraEnabled ? "Turn camera off" : "Turn camera on"} aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"} onClick={() => void toggleCamera()}><FeatherIcon name={cameraEnabled ? "video" : "videoOff"} /></button>
         <button type="button" className={`dock-button ${screenShareEnabled ? "active" : ""}`} aria-pressed={screenShareEnabled} disabled={!selectedVoiceConnected || (!canPublishConversation && !screenShareEnabled)} title={publishingDisabledReason ? publishingDisabledReason : screenShareEnabled ? "Stop sharing screen" : "Share screen"} aria-label={screenShareEnabled ? "Stop sharing screen" : "Share screen"} onClick={() => void toggleScreenShare()}><FeatherIcon name={screenShareEnabled ? "screen" : "screenOff"} /></button>
         <button type="button" className={`dock-button ${headphonesOff ? "active" : ""}`} aria-pressed={headphonesOff} title={headphonesOff ? "Sound off · click to hear others again" : "Sound on · click to mute others for you"} aria-label={headphonesOff ? "Turn headphones on" : "Turn headphones off"} onClick={toggleHeadphones}><FeatherIcon name={headphonesOff ? "headphonesOff" : "headphones"} /></button>

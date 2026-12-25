@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { ConversationKind } from "@gammyverse/shared";
+import { VoiceAudience, voiceAudience } from "./voiceAudience";
+
+const person = (name: string) => ({ sessionId: name, mediaIdentity: `${name}-media` });
+const chain = ["anna", "ben", "cleo"].map(person);
+const voice = { trackSid: "TR_voice", kind: "audio" }; const tabSound = { trackSid: "TR_tab", kind: "audio" }; const camera = { trackSid: "TR_camera", kind: "video" };
+const share = (...tracks: object[]) => tracks as unknown as Parameters<typeof voiceAudience>[4];
+type Room = NonNullable<Parameters<VoiceAudience["enter"]>[0]>;
+type Entry = { participantIdentity: string; allowAll: boolean; allowedTrackSids?: string[] };
+
+function fixture() {
+  const calls: { allowAll: boolean; entries: Entry[] }[] = []; let near = new Set<string>();
+  const audience = new VoiceAudience(() => near, () => "anna");
+  const room = () => {
+    const handlers = new Map<string, () => void>(); const trackPublications = new Map<string, object>([["voice", voice]]);
+    const fake = { state: "connecting", on(event: string, listener: () => void) { handlers.set(event, listener); },
+      localParticipant: { trackPublications, setTrackSubscriptionPermissions: (allowAll: boolean, entries: Entry[]) => { calls.push({ allowAll, entries }); } } };
+    return { fake, trackPublications, room: fake as unknown as Room, say(state: string, event: string) { fake.state = state; handlers.get(event)?.(); } };
+  };
+  return { audience, calls, room, near: (...names: string[]) => { near = new Set(names); audience.refresh(); }, heard: () => calls.at(-1)!.entries.filter(entry => entry.allowAll).map(entry => entry.participantIdentity) };
+}
+const talk = (kind: ConversationKind, id: string, ...names: string[]) => ({ kind, mediaTarget: { id }, members: names.map(person) });
+
+test("in a chain of three the person at the far end sees but does not receive the sound, and a stranger gets nothing", () => {
+  assert.deepEqual(voiceAudience("proximity", chain, new Set(["ben"]), "anna", share(voice, tabSound, camera)), [
+    { participantIdentity: "ben-media", allowAll: true },
+    { participantIdentity: "cleo-media", allowAll: false, allowedTrackSids: ["TR_camera"] },
+  ]);
+  assert.deepEqual(voiceAudience("proximity", chain, new Set(["anna", "cleo"]), "ben", share(voice)).map(entry => entry.allowAll), [true, true]);
+});
+
+for (const kind of ["meeting", "private"] as const) test(`${kind} room: every member receives everything, wherever they sit, and somebody who left or lost access gets nothing`, () => {
+  const f = fixture(); const { room, say } = f.room();
+  f.audience.know(talk(kind, "room", "anna", "ben", "guest")); f.audience.enter(room, { kind, id: "room" });
+  assert.equal(f.calls.length, 0, "nothing can be sent before the connection stands");
+  say("connected", "connected");
+  assert.equal(f.calls[0]!.allowAll, false, "an open room would let in everybody with an old ticket");
+  assert.deepEqual(f.heard(), ["ben-media", "guest-media"]);
+  f.audience.know(talk(kind, "room", "anna", "ben"));
+  assert.deepEqual(f.calls.at(-1), { allowAll: false, entries: [{ participantIdentity: "ben-media", allowAll: true }] });
+});
+
+test("the media server hears about changes only: who is near, who belongs, and what is shared", () => {
+  const f = fixture(); const first = f.room();
+  f.near("ben"); assert.equal(f.calls.length, 0, "no conversation");
+  f.audience.know({ kind: "proximity", mediaTarget: { id: "group" }, members: chain }); f.audience.enter(first.room, { kind: "proximity", id: "group" });
+  first.say("connected", "connected"); f.audience.refresh(); assert.equal(f.calls.length, 1); assert.equal(f.calls[0]!.allowAll, false);
+  f.near("ben", "cleo"); assert.equal(f.calls.length, 2, "cleo came within earshot");
+  f.near("ben"); first.trackPublications.set("camera", camera); f.audience.refresh(); assert.equal(f.calls.length, 4);
+  const second = f.room(); f.audience.enter(second.room, { kind: "proximity", id: "group" }); second.say("connected", "connected"); assert.equal(f.calls.length, 5, "a new room knows nothing yet");
+  first.say("connected", "reconnected"); assert.equal(f.calls.length, 5, "a room that was left has no say any more");
+  f.audience.enter(null, null); f.near(); assert.equal(f.calls.length, 5);
+});
+
+test("after a full reconnect the far person may see the camera again, which now has another track id", () => {
+  const f = fixture(); const { room, say, trackPublications } = f.room(); trackPublications.set("camera", camera);
+  f.audience.know(talk("proximity", "group", "anna", "ben", "cleo")); f.near("ben"); f.audience.enter(room, { kind: "proximity", id: "group" }); say("connected", "connected");
+  say("reconnecting", "reconnecting"); trackPublications.set("camera", { ...camera, trackSid: "TR_camera_again" }); f.audience.refresh();
+  assert.equal(f.calls.length, 1, "nothing can be sent meanwhile");
+  say("connected", "reconnected");
+  assert.deepEqual(f.calls.at(-1)!.entries.find(entry => !entry.allowAll)?.allowedTrackSids, ["TR_camera_again"]);
+});
+
+test("without a list for this room nobody receives anything, and on the way out the last list stays in force", () => {
+  const f = fixture(); const { room, say } = f.room();
+  f.audience.know(talk("meeting", "other", "anna", "stranger")); f.audience.enter(room, { kind: "meeting", id: "room" }); say("connected", "connected");
+  assert.deepEqual(f.calls, [{ allowAll: false, entries: [] }]);
+  f.audience.know(talk("meeting", "room", "anna", "ben")); assert.deepEqual(f.heard(), ["ben-media"]);
+  f.audience.know(null); f.audience.know(talk("proximity", "group", "anna", "stranger"));
+  assert.equal(f.calls.length, 2, "neither a lost office connection nor the next conversation changes this room");
+});

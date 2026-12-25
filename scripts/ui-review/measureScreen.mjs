@@ -1,5 +1,6 @@
 /**
- * Measures the screen that is open now: letters, colour pairs, press targets, covered and cut-off parts, missing names.
+ * Measures the screen that is open now: letters, colour pairs, press targets, covered and cut-off parts, texts that lie on each other,
+ * missing names.
  * It has no dependencies and changes nothing on the page. Use it in any browser that can run a script in the page:
  *   paste this file without the word "export" into the console and call measureScreen(), or let a browser tool do it:
  *   page.evaluate(`(() => { ${source.replaceAll("export ", "")}; return measureScreen(); })()`)
@@ -41,6 +42,12 @@ export function gapBetween(a, b) {
   return Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
 }
 
+/** Whether two lines of text lie on each other. The box of a line is higher than its letters, so a little overlap from above is usual. */
+export function textsOverlap(a, b) {
+  const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left), high = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return wide > 1 && high > 0.4 * Math.min(a.bottom - a.top, b.bottom - b.top);
+}
+
 export function measureScreen(rules = SCREEN_RULES) {
   const shown = (element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const label = (element) => (element.getAttribute("aria-label") || element.innerText || element.value || element.title || element.placeholder || "").trim().replace(/\s+/g, " ").slice(0, 60);
@@ -79,7 +86,7 @@ export function measureScreen(rules = SCREEN_RULES) {
   };
   const box = ({ width, height }) => `${Math.round(width)}x${Math.round(height)}`;
 
-  const smallText = [], paleText = [], cutText = [], unknownBackground = [], sizes = {};
+  const smallText = [], paleText = [], cutText = [], overlappingText = [], unknownBackground = [], sizes = {}, lines = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), seen = new Set();
   while (walker.nextNode()) {
     const element = walker.currentNode.parentElement, words = walker.currentNode.textContent.trim();
@@ -96,8 +103,23 @@ export function measureScreen(rules = SCREEN_RULES) {
       const contrast = contrastRatio(laidOver(colour, behind), behind);
       if (contrast < rules.textContrastMin) paleText.push({ ...entry, contrast: Math.round(contrast * 10) / 10 });
     }
+    const range = document.createRange();
+    range.selectNodeContents(walker.currentNode);
+    for (const whole of range.getClientRects()) {
+      const line = { left: Math.max(whole.left, visible.left), top: Math.max(whole.top, visible.top), right: Math.min(whole.right, visible.right), bottom: Math.min(whole.bottom, visible.bottom) };
+      // Only what one really sees: a text below a panel does not count.
+      const top = document.elementFromPoint((line.left + line.right) / 2, (line.top + line.bottom) / 2);
+      if (line.right - line.left > 2 && line.bottom - line.top > 2 && top && (top === element || top.contains(element) || element.contains(top))) lines.push({ element, line, words: entry.words, at: entry.at });
+    }
     if (element.scrollWidth > element.clientWidth + 1 && /(hidden|clip)/.test(style.overflowX) && element.clientWidth > 0) cutText.push({ ...entry, shownPx: element.clientWidth, neededPx: element.scrollWidth });
   }
+
+  lines.forEach((one, index) => {
+    for (const other of lines.slice(index + 1)) {
+      if (one.element === other.element || !textsOverlap(one.line, other.line)) continue;
+      overlappingText.push({ first: one.words, second: other.words, at: one.at });
+    }
+  });
 
   const controls = [...document.querySelectorAll(CONTROLS)].filter(shown).map((element) => ({ element, visible: visibleBox(element) })).filter(({ visible }) => visible.own.width > 1 && visible.own.height > 1);
   const smallTargets = [], tooClose = [], covered = [], outside = [], noName = [], iconOnly = [], paleControls = [];
@@ -116,7 +138,9 @@ export function measureScreen(rules = SCREEN_RULES) {
     if (blockers.length) covered.push({ ...entry, coveredPoints: `${blockers.length} of 5`, by: place(blockers[0]) });
     const style = getComputedStyle(element), panel = element.parentElement && colourBehind(element.parentElement), fill = colourBehind(element), edge = parseColour(style.borderTopColor);
     if (panel && fill && /^(button|input|select|textarea)$/i.test(element.tagName)) {
-      const best = Math.max(contrastRatio(fill, panel), edge && Number.parseFloat(style.borderTopWidth) >= 1 ? contrastRatio(laidOver(edge, panel), panel) : 1);
+      // A field can carry its edge on the box right around it, with an icon beside the words.
+      const around = /^(input|select|textarea)$/i.test(element.tagName) ? element.parentElement : null, holds = around && around.getBoundingClientRect().height - visible.own.height <= 12 && around.parentElement && colourBehind(around.parentElement), aroundStyle = holds && getComputedStyle(around), aroundEdge = holds && parseColour(aroundStyle.borderTopColor);
+      const best = Math.max(aroundEdge && Number.parseFloat(aroundStyle.borderTopWidth) >= 1 ? contrastRatio(laidOver(aroundEdge, holds), holds) : 1, contrastRatio(fill, panel), edge && Number.parseFloat(style.borderTopWidth) >= 1 ? contrastRatio(laidOver(edge, panel), panel) : 1);
       if (best < rules.controlContrastMin) paleControls.push({ ...entry, contrast: Math.round(best * 10) / 10 });
     }
   }
@@ -129,7 +153,7 @@ export function measureScreen(rules = SCREEN_RULES) {
     }
   });
 
-  const lists = { smallText, paleText, cutText, unknownBackground, smallTargets, tooClose, covered, outside, noName, iconOnly, paleControls };
+  const lists = { smallText, paleText, cutText, overlappingText, unknownBackground, smallTargets, tooClose, covered, outside, noName, iconOnly, paleControls };
   return {
     window: `${innerWidth}x${innerHeight}`, pageScrollsSideways: document.documentElement.scrollWidth > innerWidth + 1,
     texts: Object.values(sizes).reduce((sum, count) => sum + count, 0), controls: pressable.length, controlsScrolledAway: scrolledAway, textSizesPx: sizes,

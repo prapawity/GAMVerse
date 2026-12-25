@@ -5,8 +5,8 @@
 :root {
   --radius-panel: 18px;
   --radius-control: 12px;
-  --font-body: "IBM Plex Sans", "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-pixel: "Silkscreen", "Press Start 2P", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-body: "IBM Plex Sans", "GAMVerse Thai Looped", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-pixel: "Silkscreen", "GAMVerse Thai Looped", "Press Start 2P", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --color-danger: #e5484d;
   --color-chip: color-mix(in srgb, var(--color-primary) 14%, transparent);
   --color-on-danger: #fff;

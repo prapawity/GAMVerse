@@ -1,0 +1,143 @@
+import type { BarState } from "../kit/barLook";
+import type { PersonState } from "../kit/icons";
+import type { MissingState } from "../kit/StateNote";
+import type { Wish } from "./frameWishes";
+import type { Said } from "./said";
+
+/**
+ * Everything the frame of the office shows, as plain data. Whoever feeds it says only what is true now, taken from the real line and the
+ * real tracks, never from a wish. Moving pictures are no data: they come through FrameViews (frameWishes.ts). Times are ms since 1970.
+ */
+export interface FrameState {
+  /** Changes once a minute; while the line is lost once a second. */
+  readonly nowMs: number;
+  readonly office: Office;
+  readonly me: Me;
+  readonly mic: Device;
+  readonly camera: Device;
+  /** null: this browser cannot share a screen, so there is no button. */
+  readonly share: Device | null;
+  readonly audience: Audience;
+  readonly line: Line;
+  /** The talk or meeting I am in. */
+  readonly talk: Talk | null;
+  /** Somebody's screen, or a document on it. */
+  readonly shared: SharedScreen | null;
+  /** What is going on beside the talk, in any order; nextStep.ts chooses the most important one. */
+  readonly matters: readonly Matter[];
+  /** Something that has just worked, or that failed without a place of its own. It is said for 8 seconds, then comes the wish putAway("done " + id). */
+  readonly done: Done | null;
+  readonly appointments: Listed<Appointment>;
+  readonly todayShown: boolean;
+  readonly chat: Chats;
+  readonly open: PanelName | null;
+  readonly people: Listed<Person>;
+  /** The colleague the open panel speaks about; the map shows this person and me. */
+  readonly chosen: string | null;
+  readonly booking: Booking;
+  readonly map: MapView;
+  readonly furnish: Furnish | null;
+  readonly settings: DeviceSettings;
+  readonly account: Account;
+  readonly invite: Invite;
+  readonly missed: Listed<MissedEntry>;
+  /** What this person may do here. A tool without the right has no button. */
+  readonly may: Readonly<Record<"invite" | "furnish" | "runOffice" | "lookAfterSystem" | "speakToAll" | "hostTalk", boolean>>;
+}
+
+export const PANEL_NAMES = ["today", "people", "chat", "rooms", "menu", "me", "talk", "react", "settings", "furnish", "invite", "run", "missed", "help", "leave"] as const;
+export type PanelName = (typeof PANEL_NAMES)[number];
+
+/** Contents that come from somewhere: there, or missing for a reason that can be said. */
+export type Listed<T> = { readonly state: "ready"; readonly items: readonly T[] } | { readonly state: Exclude<MissingState, "empty"> };
+
+/** here: null while nobody knows, because the line is lost. place: where I am now. */
+export interface Office { readonly name: string; readonly place: string; readonly here: number | null; readonly all: number | null }
+export interface Me { readonly id: string; readonly name: string; readonly job?: string; readonly picture: string | null; readonly state: PersonState; readonly hasDesk: boolean; readonly atDesk: boolean; /** I have switched off the sound of all others. */ readonly hearsNobody: boolean }
+export interface Device { readonly state: BarState }
+/** How many people really receive my sound, and my picture or screen. null: not known yet, the sound is still being connected. */
+export interface Audience { readonly hear: number | null; readonly see: number | null; /** I speak to the whole office. */ readonly toAll: boolean }
+export type Line = { readonly state: "fine" } | { readonly state: "weak" } | { readonly state: "lost"; readonly tries: number; readonly nextTryAtMs: number | null } | { readonly state: "elsewhere" };
+
+export interface Talk {
+  readonly kind: "talk" | "meeting";
+  readonly title?: string;
+  readonly sinceMs: number;
+  readonly untilMs?: number;
+  /** Without me. */
+  readonly people: readonly TalkPerson[];
+  readonly myHandUp: boolean;
+  readonly locked: boolean | null;
+  /** Who records the sound. */
+  readonly recording: { readonly name: string; readonly mine: boolean } | null;
+}
+export interface TalkPerson {
+  readonly id: string; readonly name: string; readonly picture: string | null;
+  readonly mic: boolean; readonly camera: boolean; readonly talking: boolean; readonly handUp: boolean;
+  /** Their line is gone; the last picture stands still. */
+  readonly lineLost?: boolean;
+  /** For my ears only, 0 to 1.5. */
+  readonly loudness: number;
+}
+/** shown: the document has the window. false: I look at the map meanwhile. */
+export interface SharedScreen { readonly by: string; readonly name: string; readonly title?: string; readonly shown: boolean; readonly screens: number }
+
+export type Matter =
+  | { readonly kind: "soundHeld" }
+  | { readonly kind: "deviceProblem"; readonly device: "mic" | "camera"; readonly why: "blocked" | "missing" | "inUse" }
+  | { readonly kind: "recordAsk" | "askSpeak" | "wave" | "followed" | "speech"; readonly id: string; readonly name: string }
+  | { readonly kind: "knock"; readonly id: string; readonly name: string }
+  | { readonly kind: "call"; readonly id: string; readonly person: string; readonly name: string; readonly untilMs: number }
+  | { readonly kind: "calling"; readonly id: string; readonly name: string; readonly untilMs: number }
+  | { readonly kind: "noAnswer" | "walkingTo" | "following"; readonly person: string; readonly name: string }
+  | { readonly kind: "knocking" | "locked"; readonly room: string; readonly name: string }
+  | { readonly kind: "walking"; readonly to: string | null }
+  | { readonly kind: "noWay" | "deskGiven" | "seatHint" }
+  | { readonly kind: "freeDesk"; readonly desk: string };
+
+/** For what can be said so: the words "done.…" and "line.back" of the table. undo: only when the server can really take it back. */
+export interface Done { readonly id: string; readonly text: Said; readonly undo?: Wish; readonly problem?: boolean }
+
+export interface Appointment { readonly id: string; readonly room: string; readonly title: string; readonly place: string; readonly fromMs: number; readonly toMs: number; readonly people?: number; readonly mine: boolean }
+
+export interface Chats { readonly list: Listed<ChatEntry>; /** The open conversation; null: the list of all. */ readonly talk: ChatTalk | null; /** How many messages are new in all conversations. */ readonly unread: number; readonly mayAttach: boolean }
+export interface ChatEntry { readonly id: string; readonly kind: "near" | "office" | "person"; readonly name: string; readonly picture: string | null; readonly state?: PersonState; readonly last?: string; readonly lastMs?: number; readonly unread: number }
+export interface ChatTalk { readonly id: string; readonly kind: ChatEntry["kind"]; readonly name: string; readonly job?: string; readonly picture: string | null; readonly state?: PersonState; readonly messages: Listed<ChatMessage>; readonly hasEarlier: boolean }
+export interface ChatMessage {
+  readonly id: string; readonly mine: boolean; readonly name: string; readonly picture: string | null; readonly atMs: number; readonly text: string; readonly isNew?: boolean;
+  /** Only for my own messages. */
+  readonly way?: "sending" | "sent" | "read" | "failed";
+  readonly files?: readonly ChatFile[];
+}
+export interface ChatFile { readonly name: string; readonly about: string; readonly url: string; readonly kind: "file" | "link" }
+
+export interface Person { readonly id: string; readonly name: string; readonly job?: string; readonly team?: string; readonly myTeam?: boolean; readonly picture: string | null; readonly state: PersonState; readonly more?: string; readonly place?: string; /** Talked with often; stands on top. */ readonly often?: boolean; readonly near?: boolean; readonly followed?: boolean; readonly hasDesk?: boolean }
+
+export interface Booking { readonly dayMs: number; readonly rooms: Listed<BookableRoom>; readonly mine: readonly Appointment[]; readonly busy: boolean; readonly problem: string | null; /** What I have just booked. It comes together with the new list of rooms, so that the panel knows that I have taken this time and nobody else. */ readonly done: Appointment | null }
+export interface BookableRoom { readonly id: string; readonly name: string; readonly seats: number; readonly taken: readonly Span[] }
+export interface Span { readonly fromMs: number; readonly toMs: number }
+
+/** eyes: 3D through my own eyes. */
+export interface MapView { readonly view: "2d" | "3d" | "eyes"; readonly whole: boolean; readonly chairRide: ChairRide }
+export type ChairRide = { readonly state: "off" | "riding" } | { readonly state: "unavailable"; readonly why: string };
+
+export interface Furnish {
+  readonly room: string; readonly kinds: readonly { readonly id: string; readonly name: string }[]; readonly kind: string; readonly find: string;
+  readonly things: readonly Thing[];
+  /** Chosen on the left: the next press on the floor puts it there. */ readonly placing: string | null;
+  readonly picked: { readonly name: string } | null;
+  readonly canUndo: boolean; readonly canRedo: boolean; readonly changed: boolean; readonly saving: boolean; readonly problem: string | null;
+}
+export interface Thing { readonly id: string; readonly name: string; readonly size: string; readonly picture: string }
+
+export type Behind = "real" | "blurred" | "picture";
+export interface DeviceSettings {
+  readonly cameras: readonly DeviceChoice[]; readonly mics: readonly DeviceChoice[]; readonly speakers: readonly DeviceChoice[];
+  readonly camera: string; readonly mic: string; readonly speaker: string;
+  readonly behind: Behind; readonly lessNoise: boolean; readonly messageSound: boolean;
+  /** How loud the chosen mic hears me now, 0 to 1. Changes many times a second. */ readonly level: number;
+}
+export interface DeviceChoice { readonly id: string; readonly name: string }
+export interface Account { readonly signInName: string; readonly google: boolean; readonly mayInstall: boolean }
+export interface Invite { readonly link: string | null; readonly busy: boolean; readonly problem: string | null }
+export interface MissedEntry { readonly id: string; readonly atMs: number; readonly text: string; readonly sub?: string; readonly person?: string; readonly picture?: string | null; readonly icon?: "wave" | "bell" | "letter" | "desk" | "people" }

@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { database } from "../infra/db.js";
 import { recordAuditEvent } from "../infra/audit.js";
+import { signInsEnded } from "./endedSignIns.js";
 import { DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, type KenneyCharacterId } from "@gammyverse/shared";
 import { isCustomCharacterId, userOwnsCharacterModel } from "./characterModels.js";
 
@@ -169,6 +170,7 @@ export async function changeAccountPassword(usernameValue: unknown, currentPassw
       for (const [token, session] of sessions) if (session.username === username) sessions.delete(token);
     });
   }
+  signInsEnded(username);
   return issueSession(username, database ? (record.isMaintainer ? "maintainer" : "user") : "user", record.characterId === undefined ? DEFAULT_CHARACTER_ID : record.characterId, record.nickname ?? null);
 }
 
@@ -198,6 +200,7 @@ export async function setInitialAccountPassword(usernameValue: unknown, newPassw
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
+  signInsEnded(username);
   // The password is already committed and old sessions revoked; a failure here must not look like a failed change.
   try { return await issueSession(username, record.isMaintainer ? "maintainer" : "user", record.characterId, record.nickname ?? null); }
   catch { return { reauth: true as const }; }
@@ -302,6 +305,7 @@ export async function completePasswordReset(tokenValue: unknown, newPassword: un
     await client.query("UPDATE app_password_resets SET revoked_at = now() WHERE username = $1 AND used_at IS NULL AND revoked_at IS NULL", [username]);
     await client.query("UPDATE app_sessions SET revoked_at = now() WHERE username = $1 AND revoked_at IS NULL", [username]);
     await client.query("COMMIT");
+    signInsEnded(username);
     return { username };
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }

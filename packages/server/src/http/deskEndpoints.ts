@@ -1,15 +1,30 @@
 import { DeskRepository } from "../offices/deskRepository.js";
 import { errorMessage, requestSession, type HttpRequest, type HttpResponse } from "./middleware.js";
+import { createWriteRateLimiter } from "./writeRateLimit.js";
 
 const HTTP_UNAUTHORIZED_STATUS = 401;
 const HTTP_FORBIDDEN_STATUS = 403;
 const HTTP_SERVICE_UNAVAILABLE_STATUS = 503;
 const HTTP_CONFLICT_STATUS = 409;
 const HTTP_BAD_REQUEST_STATUS = 400;
+const HTTP_TOO_MANY_STATUS = 429;
+/** Every change of a desk owner is saved, and every room of the office reads its whole map again. */
+export const DESK_CHANGES_PER_PERSON = 10;
+const DESK_CHANGE_WINDOW_MS = 10_000;
 const AUTHENTICATION_REQUIRED_LABEL = "Authentication required.";
 type DeskHandler = (request: HttpRequest, response: HttpResponse) => Promise<void>;
 type DeskApp = { get(path: string, handler: DeskHandler): unknown; post(path: string, handler: DeskHandler): unknown };
+export const createDeskChangeLimiter = () => createWriteRateLimiter(DESK_CHANGES_PER_PERSON, DESK_CHANGE_WINDOW_MS);
+/** Answers for the caller and returns true when this person changes desks too quickly. */
+export function deskChangeRefused(limiter: ReturnType<typeof createDeskChangeLimiter>, username: string, response: HttpResponse) {
+  const retryAfter = limiter.check(username);
+  if (retryAfter === 0) return false;
+  response.setHeader("Retry-After", String(retryAfter));
+  response.status(HTTP_TOO_MANY_STATUS).json({ error: "You are changing desks too quickly. Try again in a moment." });
+  return true;
+}
 type DeskEndpointDependencies = {
+  limiter: ReturnType<typeof createDeskChangeLimiter>;
   session: typeof requestSession;
   store: Pick<DeskRepository, "list" | "change">;
   notify(officeId: string): Promise<unknown>;
@@ -23,6 +38,7 @@ function deskHandler(action: "list" | "claim" | "unclaim", dependencies: DeskEnd
   return async (request, response) => {
     const session = await dependencies.session(request);
     if (!session) { response.status(HTTP_UNAUTHORIZED_STATUS).json({ error: AUTHENTICATION_REQUIRED_LABEL }); return; }
+    if (action !== "list" && deskChangeRefused(dependencies.limiter, session.username, response)) return;
     try {
       const officeId = request.params.officeId!;
       const result = action === "list" ? await dependencies.store.list(session.username, officeId, session.role === "maintainer")
@@ -34,7 +50,7 @@ function deskHandler(action: "list" | "claim" | "unclaim", dependencies: DeskEnd
   };
 }
 export function registerDeskEndpoints(app: DeskApp, notify: DeskEndpointDependencies["notify"], overrides: Partial<DeskEndpointDependencies> = {}) {
-  const dependencies = { session: requestSession, store: new DeskRepository(), notify, ...overrides };
+  const dependencies = { session: requestSession, store: new DeskRepository(), limiter: createDeskChangeLimiter(), notify, ...overrides };
   app.get("/offices/:officeId/desks", deskHandler("list", dependencies));
   app.post("/offices/:officeId/desks/:deskId/claim", deskHandler("claim", dependencies));
   app.post("/offices/:officeId/desks/:deskId/unclaim", deskHandler("unclaim", dependencies));

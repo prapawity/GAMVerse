@@ -2,6 +2,7 @@ export { AIRFIELD_PAD_RADIUS_M, CIVIC_TRACK_WIDTH_M, campusCivicDesign } from ".
 import { WEAPON_PRESETS } from "./weaponPresets.js";
 export * from "./weaponPresets.js";
 export * from "./officeShareLinks.js";
+export * from "./officeConnection.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
 export { isValidAutoMoveInput, isValidTargetPlayerInput } from "./routeInputs.js";

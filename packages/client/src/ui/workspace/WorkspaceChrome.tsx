@@ -10,7 +10,8 @@ type WorkspaceChromeProps = {
   officeId: string;
   offices: readonly { id: string; name: string }[];
   username: string;
-  onlineCount: number;
+  /** Null while the line to the office is lost: nobody knows then who is online. */
+  onlineCount: number | null;
   people: readonly CommandCatalogPerson[];
   rooms: readonly CommandCatalogRoom[];
   panel: OfficePanel;

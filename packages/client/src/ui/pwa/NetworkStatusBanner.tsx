@@ -16,7 +16,7 @@ export function NetworkStatusBanner() {
   if (online) return null;
   return (
     <div className="network-status-banner" role="status">
-      <strong>You’re offline.</strong> Reconnect to sign in or join an office.
+      <strong>You’re offline.</strong> GAMVerse continues when your connection is back.
     </div>
   );
 }

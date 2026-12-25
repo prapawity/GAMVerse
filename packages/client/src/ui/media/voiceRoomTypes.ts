@@ -39,6 +39,11 @@ export interface VoiceSessionListener<R extends VoiceRoom> {
   /** Something the person did not do themselves, in words for the person. `stopped`: this device went away by itself. */
   notice?(message: string, stopped?: MediaControlSource): void;
 }
+/** Is told whether sound really gets through in this room. Being connected proves nothing yet. */
+export interface VoiceLineWitness {
+  proven(): void;
+  lost(): void;
+}
 export interface VoiceRoomAdapter<R extends VoiceRoom> {
   room: R;
   events: typeof RoomEvent;
@@ -47,6 +52,7 @@ export interface VoiceRoomAdapter<R extends VoiceRoom> {
   /** The voice server answered, but no way for the sound opened in time. */
   pathTimedOut?(error: Error): boolean;
   path?: VoicePath;
+  witness?: VoiceLineWitness;
 }
 export interface VoiceSessionDependencies<R extends VoiceRoom> {
   initialMuted?: boolean;

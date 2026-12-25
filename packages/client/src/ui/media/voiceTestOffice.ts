@@ -58,10 +58,10 @@ export class TestRoom {
 
 export class Refused extends Error {}
 /** The real voice session in rooms that are not real. */
-export function testVoice(clock: ReturnType<typeof testClock>, path?: VoicePath) {
+export function testVoice(clock: ReturnType<typeof testClock>, path?: VoicePath, watch = (adapter: VoiceRoomAdapter<VoiceRoom>) => adapter) {
   const rooms: TestRoom[] = [], states: VoiceSessionState[] = [], stopped: (string | undefined)[] = []; let refuse = false, shownMs = 0, sinceMs: number | null = null;
   const session = new VoiceRoomSession<VoiceRoom>({
-    createRoom: async () => { const room = new TestRoom(); rooms.push(room); return { room, events: RoomEvent, disconnectError: () => new Error("gone"), authorizationDenied: (error: Error) => error instanceof Refused, ...(path ? { path } : {}) } as unknown as VoiceRoomAdapter<VoiceRoom>; },
+    createRoom: async () => { const room = new TestRoom(); rooms.push(room); return watch({ room, events: RoomEvent, disconnectError: () => new Error("gone"), authorizationDenied: (error: Error) => error instanceof Refused, ...(path ? { path } : {}) } as unknown as VoiceRoomAdapter<VoiceRoom>); },
     fetchToken: async () => { if (refuse) throw new Refused("no"); return { url: "wss://voice", token: "ticket" }; }, schedule: clock.schedule, random: () => 0.5,
   }, {
     stateChanged: state => { states.push(state); if (state.connected) sinceMs ??= clock.nowMs(); else if (sinceMs !== null) { shownMs += clock.nowMs() - sinceMs; sinceMs = null; } },

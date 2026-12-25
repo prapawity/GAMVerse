@@ -6,18 +6,21 @@ import { browserFamily } from "./browserFamily";
 import { refusalOf } from "./officeConnectionCheck";
 import { OUTAGE_GAP_MS, PROBLEM_AFTER_MS, VoiceProblemReporter, watchJoin } from "./voiceProblemReport";
 import type { VoiceRoom, VoiceRoomAdapter } from "./voiceRoomTypes";
+import { testClock, testVoice } from "./voiceTestOffice";
+import { VOICE_SILENT_LIMIT_MS } from "./voiceRoomLine";
 
 const flush = async () => { for (let turn = 0; turn < 10; turn++) await Promise.resolve(); };
 function page() {
   const sent: string[] = []; let nowMs = 0, stored = true;
   const reporter = new VoiceProblemReporter(async (reason, way) => { sent.push(`${reason} ${way}`); return stored; }, () => nowMs);
   /** One attempt to join, as the session makes it. */
-  const join = async (outcome: "works" | "no answer" | "no way" | "walked on" | "refused") => {
+  const join = async (outcome: "works" | "only connects" | "no answer" | "no way" | "walked on" | "refused") => {
     let signal = () => {};
-    const room = { connect: async () => { if (outcome === "no way") signal(); if (outcome !== "works") throw Object.assign(new Error(outcome), { reasonName: outcome === "walked on" ? "Cancelled" : "InternalError", ...(outcome === "refused" ? { status: 403 } : {}) }); },
+    const room = { connect: async () => { if (outcome === "no way") signal(); if (outcome !== "works" && outcome !== "only connects") throw Object.assign(new Error(outcome), { reasonName: outcome === "walked on" ? "Cancelled" : "InternalError", ...(outcome === "refused" ? { status: 403 } : {}) }); },
       on(event: string, listener: () => void) { if (event === RoomEvent.SignalConnected) signal = listener; return this; } };
     const adapter = watchJoin({ room, events: RoomEvent, disconnectError: (reason?: DisconnectReason) => new Error(String(reason)), authorizationDenied: () => false } as unknown as VoiceRoomAdapter<VoiceRoom>, reporter);
     await adapter.room.connect("url", "ticket").catch(cause => assert.equal((cause as Error).message, outcome, "the session sees the same failure"));
+    if (outcome === "works") adapter.witness?.proven();
     await flush();
   };
   return { sent, reporter, join, later: (ms: number) => { nowMs += ms; }, storing: (works: boolean) => { stored = works; } };
@@ -56,4 +59,29 @@ test("two short failures are not one long outage: not with a time without conver
   const left = page(); await left.join("no answer"); left.reporter.noConversation(); left.later(PROBLEM_AFTER_MS); await left.join("no answer"); assert.deepEqual(left.sent, []);
   const asleep = page(); await asleep.join("no answer"); asleep.later(OUTAGE_GAP_MS + 1); await asleep.join("no answer"); assert.deepEqual(asleep.sent, []);
   asleep.later(PROBLEM_AFTER_MS); await asleep.join("no answer"); assert.deepEqual(asleep.sent, ["no-answer null"]);
+});
+
+test("a room that is only connected has not worked: the outage before it goes on", async () => {
+  const p = page(); await p.join("no answer"); p.later(PROBLEM_AFTER_MS / 2); await p.join("only connects"); p.later(PROBLEM_AFTER_MS / 2); await p.join("no answer");
+  assert.deepEqual(p.sent, ["no-answer null"]);
+});
+
+/** The real session, watched as the office watches it; `received` is what arrives from the voice server. */
+function watchedVoice(received: () => number) {
+  const clock = testClock(), counted: string[] = [];
+  const voice = testVoice(clock, { received: async () => received(), ask() {} }, adapter => watchJoin(adapter, { worked: () => counted.push("worked"), failed: reason => counted.push(reason) }));
+  return { ...voice, clock, counted, enter: () => voice.session.setTarget({ kind: "meeting", id: "room", officeId: "office", sessionKey: "entry" }) };
+}
+
+test("voice counts as worked when something arrives, not when the room is connected", async context => {
+  let count = 0, flows = false; const v = watchedVoice(() => flows ? ++count : count); context.mock.method(performance, "now", v.clock.nowMs);
+  v.enter(); await v.clock.pass(VOICE_SILENT_LIMIT_MS / 2); assert.equal(v.state().connected, true); assert.deepEqual(v.counted, []);
+  flows = true; await v.clock.pass(1_000); assert.deepEqual(v.counted, ["worked"]);
+});
+
+test("a connected room in which nothing arrives counts as failed, and one that is left before counts neither way", async context => {
+  const silent = watchedVoice(() => 5); context.mock.method(performance, "now", silent.clock.nowMs);
+  silent.enter(); await silent.clock.pass(VOICE_SILENT_LIMIT_MS + 200); assert.deepEqual(silent.counted, ["no-sound"]);
+  const left = watchedVoice(() => 5); context.mock.method(performance, "now", left.clock.nowMs);
+  left.enter(); await left.clock.pass(VOICE_SILENT_LIMIT_MS / 2); left.session.leave(); await left.clock.pass(10_000); assert.deepEqual(left.counted, []);
 });

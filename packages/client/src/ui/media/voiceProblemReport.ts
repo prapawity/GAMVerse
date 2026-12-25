@@ -34,13 +34,16 @@ export class VoiceProblemReporter {
   }
 }
 
-/** Follows whether joining a voice room works, without changing what the session sees. */
+/**
+ * Follows whether joining a voice room works, without changing what the session sees. It has worked once sound is proven to get through;
+ * somebody who leaves before that counts neither way.
+ */
 export function watchJoin<R extends VoiceRoom>(adapter: VoiceRoomAdapter<R>, reporter: Pick<VoiceProblemReporter, "worked" | "failed">): VoiceRoomAdapter<R> {
   const { room, events } = adapter, connect = room.connect.bind(room);
   let answered = false;
   room.on(events.SignalConnected, () => { answered = true; });
   room.connect = async (...how: Parameters<VoiceRoom["connect"]>) => {
-    try { await connect(...how); reporter.worked(); }
+    try { await connect(...how); }
     catch (cause) {
       // The person walked on, or the ticket was refused: neither says anything about the network.
       const { reasonName, status } = cause as { reasonName?: string; status?: number };
@@ -48,6 +51,7 @@ export function watchJoin<R extends VoiceRoom>(adapter: VoiceRoomAdapter<R>, rep
       throw cause;
     }
   };
+  adapter.witness = { proven: () => reporter.worked(), lost: () => reporter.failed("no-sound") };
   return adapter;
 }
 

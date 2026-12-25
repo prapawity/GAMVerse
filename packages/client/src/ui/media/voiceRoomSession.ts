@@ -445,10 +445,15 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     bind(events.SignalConnected, () => { if (this.current(generation, room)) this.tries.reached("path"); });
     this.line = new VoiceRoomLine(room, events, adapter.path, {
       works: works => { if (this.current(generation, room)) this.lineWorks(room, works); },
-      steady: () => { if (this.current(generation, room)) this.retries = 0; },
+      steady: () => {
+        if (!this.current(generation, room)) return;
+        this.retries = 0;
+        adapter.witness?.proven();
+      },
       lost: () => {
         if (!this.current(generation, room)) return;
         this.log("line lost, joining again");
+        adapter.witness?.lost();
         this.fail(new Error("Nothing arrives from the voice server any more."), this.random() * VOICE_REPAIR_SPREAD_MS);
       },
     }, this.schedule, this.pathTrust, this.retries > 0);

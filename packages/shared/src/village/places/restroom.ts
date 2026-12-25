@@ -10,7 +10,7 @@ const STYLES: readonly Style[] = [
   { wet: "#8490c0", curtain: "mustard", back: "gv-green-wall-screen-walnut", wood: "walnut", mirror: "gv-mirror-bulbs-honey", pot: "mustard", sign: "mustard", mat: "gv-doormat-paws-mustard", towels: "walnut", bench: "walnut" },
 ];
 /** Two cubicles stand in the middle of the room; one walks past them to the basins. */
-const CUBICLES = 2, CUBICLE = { widthM: 2.56, front: 6.05, back: 4.05 } as const, TOWELS_FROM_M = 7.4, WET_M = 2.3;
+const CUBICLES = 2, CUBICLE = { widthM: 2.56, front: 6.05, seat: 5.3, back: 4.05 } as const, TOWELS_FROM_M = 7.4, WET_M = 2.3;
 
 export const RESTROOM: PlaceDesign = {
   id: "restroom", name: { en: "Restroom", th: "ห้องน้ำ" }, kind: "restroom", colour: "#70c1b3", minWidth: 6.5, maxWidth: 8.5,
@@ -51,7 +51,9 @@ function basins(room: RoomPen, { wood, mirror, pot, sign }: Style): void {
 function cubicle(room: RoomPen, { curtain, back }: Style, index: number): void {
   const x = (index + 0.5) * CUBICLE.widthM;
   room.put(back, x, CUBICLE.back);
-  room.put(`gv-divider-curtain-${curtain}`, x, CUBICLE.front);
+  // This curtain hangs, so people can walk through it to the seat; the one on a rail would shut them out. Turned to the north it throws no sunlight as a window does.
+  room.put(`gv-curtain-closed-${curtain}`, x, CUBICLE.front, 2);
+  room.put("gv-pouf-knitted-cream", x, CUBICLE.seat);
   room.put("gv-glass-screen-white", x + CUBICLE.widthM / 2, (CUBICLE.back + CUBICLE.front) / 2, 1);
   room.put(`gv-sign-number-${index + 1}-walnut`, x - 0.15, CUBICLE.front + 0.27);
 }

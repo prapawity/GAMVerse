@@ -40,13 +40,15 @@ export class OfficeVoiceIntent {
   private last: ConversationSnapshot | null = null;
   private lost: LostConversation | null = null;
   private mutedByLoss = false;
+  /** Voice has gone on to the conversation the person is in now, with the microphone off. What is on there belongs to it. */
+  private movedOn = false;
   private shown: MicrophoneAfterLoss | null = null;
   private cancelAgain: (() => void) | null = null;
 
   constructor(private readonly session: () => VoiceIntentSession | null, private readonly hold: Hold, private readonly audience: { release(): void }, private readonly facts: () => VoiceFacts,
     private readonly show: (state: MicrophoneAfterLoss | null) => void, private readonly schedule: Schedule = browserTimer, private readonly nowMs: () => number = Date.now) {}
 
-  /** Another office or another person: nothing of the old one counts. */
+  /** Another office, another person, or an end that a person or the server has decided: nothing of before counts. */
   reset(): void {
     this.stopLooking();
     this.admission = new ConversationAdmissionIntent();
@@ -75,6 +77,7 @@ export class OfficeVoiceIntent {
     else if (verdict === "waiting") this.muteUntilTogether(session);
     const restore = verdict === "same" && this.mutedByLoss && wantsToTalk;
     this.apply(session, facts, verdict === "same");
+    this.movedOn = this.lost !== null && snapshot.conversation !== null;
     if (verdict === "same") {
       if (restore) session.restoreMicrophone();
       this.forget();
@@ -103,15 +106,18 @@ export class OfficeVoiceIntent {
     this.say("waiting");
     this.lookAgain();
   }
+  /** Nothing of the lost conversation may reach another one. A room the person is in since then is left alone. */
   private endLost(session: VoiceIntentSession): void {
     const wasOn = this.mutedByLoss || (this.lost?.microphoneOn === true && session.microphoneWanted);
+    const { movedOn } = this;
     this.forget();
-    session.suppressMedia();
+    if (!movedOn) session.suppressMedia();
     if (wasOn) this.say("off");
   }
   private forget(): void {
     this.lost = null;
     this.mutedByLoss = false;
+    this.movedOn = false;
     this.say(null);
   }
   private say(state: MicrophoneAfterLoss | null): void {

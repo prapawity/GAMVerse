@@ -8,11 +8,5 @@ export const VOICE_LINE = {
   "voiceLine.blocked": { th: "เครือข่ายนี้กันเสียงไว้ ลองใช้เน็ตอื่น เช่น เน็ตมือถือ หรือแจ้งฝ่ายไอที", en: "This network blocks voice. Try another one, such as your phone's, or tell your IT team" },
   "voiceLine.micWaiting": { th: "ไมค์ปิดอยู่เพราะเน็ตหลุด จะเปิดให้เองเมื่อทุกคนกลับมาครบ", en: "The connection was lost, so your mic is off. It comes back when everybody is here again" },
   "voiceLine.micOff": { th: "ไมค์ถูกปิดตอนเน็ตหลุด", en: "Your mic was turned off when the connection was lost" },
-  "voiceLine.turnOn": { th: "เปิดไมค์", en: "Turn mic on" },
-  "voiceLine.close": { th: "ปิดข้อความ", en: "Close" },
-  "voiceLine.officeLost": { th: "เน็ตหลุด กำลังต่อให้ใหม่", en: "Connection lost. Reconnecting…" },
-  "voiceLine.officeLostVoiceOn": { th: "ออฟฟิศหลุด แต่ยังคุยกันต่อได้ กำลังต่อให้ใหม่", en: "The office is reconnecting. You can go on talking" },
-  "voiceLine.officeLostVoiceOff": { th: "เน็ตหลุด ตอนนี้ไม่มีใครได้ยินคุณ กำลังต่อให้ใหม่", en: "Connection lost. Voice is off. Reconnecting…" },
-  "voiceLine.officeStillLost": { th: "ยังต่อไม่ได้ ตอนนี้ไม่มีใครได้ยินคุณ กำลังลองอีก", en: "Still no connection. Voice is off. Trying again…" },
   "voiceLine.leaveOff": { th: "ปิดไว้อย่างเดิม", en: "Leave it off" },
 } as const satisfies Record<string, Words>;

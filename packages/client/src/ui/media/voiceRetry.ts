@@ -1,9 +1,14 @@
+import type { VoiceProblem } from "./voiceProblem";
+
 export type Schedule = (callback: () => void, delayMs: number) => () => void;
 export const browserTimer: Schedule = (callback, delayMs) => { const timer = setTimeout(callback, delayMs); return () => clearTimeout(timer); };
 
 export const VOICE_RETRY_BASE_MS = 500;
 /** Somebody who waits for sound is back soon after the network is. */
 export const VOICE_RETRY_MAX_DELAY_MS = 2_000;
+/** A voice server that has not answered for more than ten seconds is asked less often: every try needs a new ticket of the office server. */
+export const VOICE_RETRY_NO_ANSWER_TRIES = 8;
+export const VOICE_RETRY_NO_ANSWER_DELAY_MS = 3_500;
 /** From this try on, after more than a minute, an outage is a long one and the tries become rare. */
 export const VOICE_RETRY_LONG_OUTAGE_TRIES = 40;
 export const VOICE_RETRY_LONG_OUTAGE_DELAY_MS = 8_000;
@@ -16,9 +21,10 @@ const VOICE_RETRY_MULTIPLIER = 2;
 const VOICE_RETRY_JITTER_RATIO = 0.3;
 
 /** `random` is between 0 and 1. */
-export function voiceRetryDelayMs(tries: number, random: number): number {
+export function voiceRetryDelayMs(tries: number, random: number, problem: VoiceProblem | null = null): number {
   const jitter = 1 + (random * 2 - 1) * VOICE_RETRY_JITTER_RATIO;
-  const longestMs = tries >= VOICE_RETRY_LONG_OUTAGE_TRIES ? VOICE_RETRY_LONG_OUTAGE_DELAY_MS : VOICE_RETRY_MAX_DELAY_MS;
+  const longestMs = tries >= VOICE_RETRY_LONG_OUTAGE_TRIES ? VOICE_RETRY_LONG_OUTAGE_DELAY_MS
+    : problem === "noAnswer" && tries >= VOICE_RETRY_NO_ANSWER_TRIES ? VOICE_RETRY_NO_ANSWER_DELAY_MS : VOICE_RETRY_MAX_DELAY_MS;
   return Math.min(VOICE_RETRY_BASE_MS * VOICE_RETRY_MULTIPLIER ** tries, longestMs) * jitter;
 }
 

@@ -3,6 +3,7 @@ import type { LocalAudioTrack, LocalTrackPublication, RemoteAudioTrack, Room, Ro
 import { endOfClose, triesAgain } from "../connection/officeRejoin";
 import { voiceParticipantUsername } from "./mediaIdentity";
 import { createOfficeMediaSession } from "./officeMediaSession";
+import type { OfficeVoiceIntent } from "./officeVoiceIntent";
 import type { RemoteAudioOutput } from "./remoteAudioOutput";
 import { remoteSoundSource } from "./remoteAudioVolume";
 import type { VoiceAudience } from "./voiceAudience";
@@ -99,14 +100,19 @@ type HeldSession = Pick<VoiceRoomSession, "suspend" | "resume" | "suppressMedia"
 /** After these the office asks the person or the server anew, so nothing goes on meanwhile. */
 const VOICE_ENDS_AT_ONCE: readonly number[] = [SIGN_IN_CHANGED_CLOSE_CODE, NO_PLACE_CLOSE_CODE];
 
-/** What a loss of the office connection means for voice, which has a connection of its own. */
+/**
+ * What a loss of the office connection means for voice, which has a connection of its own. Call it once the line stands,
+ * also after a new entry: a period still running from the line before must not send away somebody who is back.
+ */
 export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | "end" | "held">, audience: Pick<VoiceAudience, "keep">, session: () => HeldSession | null, leavePlace: () => void) {
   // The office gives the place away then, so nothing may go on running for it. The microphone is remembered (officeVoiceIntent.ts).
   const letGo = () => { leavePlace(); session()?.suspend("realtime", false); };
+  const returned = () => { hold.back(); session()?.resume(null, "realtime"); };
+  returned();
   return {
     /** The conversation goes on; only a longer loss ends it. */
     lost(): void { audience.keep(); hold.start(letGo); },
-    returned(): void { hold.back(); session()?.resume(null, "realtime"); },
+    returned,
     /** Returns whether voice goes on although this connection is over. A planned restart gives everybody time to return. */
     ended(closeCode: number): boolean {
       if (closeCode === SERVER_RESTART_CLOSE_CODE) { audience.keep(); hold.start(letGo, PLANNED_RESTART_HOLD_MS); }
@@ -120,9 +126,18 @@ export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | 
   };
 }
 /** The person is not in the office and a try to return has failed, or none will follow. The session waits for the next entry. */
-export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, session: HeldSession | null, again: boolean): void {
+export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, session: HeldSession | null, intent: Pick<OfficeVoiceIntent, "reset">, again: boolean): void {
   if (again && hold.held) return;
   hold.end();
-  if (!again) session?.suppressMedia();
+  if (!again) {
+    // Opened elsewhere, for one: what the person decides there counts, so no microphone waits here any more.
+    intent.reset();
+    session?.suppressMedia();
+  }
   session?.suspend("realtime", false);
+}
+/** After a restart the office knows nothing about a conversation that has gone on meanwhile: it is told again who is speaking there. */
+export function tellOfficeAgain<R>(session: Pick<VoiceRoomSession, "heard"> | null, rooms: readonly (R | null)[], report: (room: R) => void): void {
+  const room = rooms.find(candidate => candidate !== null);
+  if (session?.heard && room) report(room);
 }

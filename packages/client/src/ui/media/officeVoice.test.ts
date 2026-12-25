@@ -3,7 +3,7 @@ import test from "node:test";
 import { DisconnectReason, RoomEvent, type Room } from "livekit-client";
 import { ACCESS_REVOKED_CLOSE_CODE, CONNECTION_GRACE_MS, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
 import { CONSENTED_CLOSE_CODE } from "../connection/officeReconnection";
-import { officeVoiceListener, openOfficeVoice, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./officeVoice";
+import { officeVoiceListener, openOfficeVoice, tellOfficeAgain, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./officeVoice";
 import { VoiceAudience } from "./voiceAudience";
 import { PLANNED_RESTART_HOLD_MS, VoiceHold } from "./voiceHold";
 import type { VoiceTarget } from "./voiceTarget";
@@ -96,7 +96,9 @@ test("a lost office connection keeps voice for the hold; only a longer loss or a
   const calls: string[] = []; let timeUp = () => {}; let heldForMs = 0; let kept = 0;
   const hold = new VoiceHold(() => {}, (callback, delayMs) => { timeUp = callback; heldForMs = delayMs; return () => { timeUp = () => {}; }; });
   const session = { suspend: (reason?: string, keepMedia = true) => { calls.push(`suspend ${reason}${keepMedia ? "" : ", camera and screen off"}`); }, resume: (target: unknown, reason?: string) => { calls.push(`resume ${target} ${reason}`); }, suppressMedia: () => { calls.push("microphone and camera off"); } };
+  const intent = { reset: () => { calls.push("forget what waits"); } };
   const connection = voiceThroughConnection(hold, { keep: () => { kept++; } }, () => session, () => calls.push("leave place"));
+  assert.deepEqual(calls.splice(0), ["resume null realtime"], "the line stands");
   connection.lost(); assert.equal(hold.held, true); assert.equal(kept, 1, "the people who hear me stay the same"); assert.deepEqual(calls, [], "the conversation goes on"); assert.equal(connection.ended(DROPPED_CLOSE_CODE), true, "the time runs on while the page returns"); assert.deepEqual(calls, []); assert.equal(heldForMs, CONNECTION_GRACE_MS);
   timeUp(); assert.deepEqual(calls, ["leave place", "suspend realtime, camera and screen off"]);
   connection.returned(); assert.equal(calls.at(-1), "resume null realtime");
@@ -105,7 +107,23 @@ test("a lost office connection keeps voice for the hold; only a longer loss or a
   calls.length = 0; assert.equal(connection.ended(DROPPED_CLOSE_CODE), false); assert.deepEqual(calls, ["suspend realtime, camera and screen off"]);
   // A planned restart closes the line for good at once, and everybody has time to return.
   calls.length = 0; hold.end(); assert.equal(connection.ended(SERVER_RESTART_CLOSE_CODE), true); assert.equal(heldForMs, PLANNED_RESTART_HOLD_MS); assert.deepEqual(calls, []);
-  voiceOutsideOffice(hold, session, true); assert.equal(hold.held, true, "a failed try changes nothing"); assert.deepEqual(calls, []);
+  voiceOutsideOffice(hold, session, intent, true); assert.equal(hold.held, true, "a failed try changes nothing"); assert.deepEqual(calls, []);
   connection.returned(); calls.length = 0; timeUp(); assert.deepEqual(calls, [], "who is back in the office is not sent away when the time is up"); assert.equal(hold.held, false);
-  connection.ended(SERVER_RESTART_CLOSE_CODE); voiceOutsideOffice(hold, session, false); assert.equal(hold.held, false); assert.deepEqual(calls, ["suspend realtime, camera and screen off", "microphone and camera off", "suspend realtime, camera and screen off"]);
+  connection.ended(SERVER_RESTART_CLOSE_CODE); voiceOutsideOffice(hold, session, intent, false); assert.equal(hold.held, false); assert.deepEqual(calls, ["suspend realtime, camera and screen off", "forget what waits", "microphone and camera off", "suspend realtime, camera and screen off"]);
+});
+
+test("a restarted office is told about the microphone of a conversation that has gone on, but not while nobody hears it", () => {
+  const told: string[] = []; const report = (room: string) => told.push(room);
+  tellOfficeAgain({ heard: true }, [null, "talk", null], report); assert.deepEqual(told, ["talk"]);
+  tellOfficeAgain({ heard: false }, ["talk"], report); tellOfficeAgain(null, ["talk"], report); tellOfficeAgain({ heard: true }, [null], report); assert.equal(told.length, 1);
+});
+
+test("who enters a restarted office anew is not sent out of voice when the time of the lost line is up", () => {
+  const calls: string[] = []; let timeUp = () => {};
+  const hold = new VoiceHold(() => {}, callback => { timeUp = callback; return () => { timeUp = () => {}; }; });
+  const session = { suspend: () => { calls.push("suspend"); }, resume: () => { calls.push("resume"); }, suppressMedia: () => { calls.push("off"); } };
+  const enter = () => voiceThroughConnection(hold, { keep: () => {} }, () => session, () => calls.push("leave place"));
+  const before = enter(); before.lost(); assert.equal(before.ended(DROPPED_CLOSE_CODE), true); calls.length = 0;
+  enter(); assert.equal(hold.held, true, "the others may still be on their way");
+  timeUp(); assert.deepEqual(calls, ["resume"]); assert.equal(hold.held, false);
 });

@@ -55,8 +55,8 @@ function breadOven(brick: Rgb): ArtGrid {
 }
 
 const CHIMNEY = { w: 88, h: 102, d: 36, mantel: 46 } as const;
-/** A fireplace of field stones whose chimney goes through the roof: wood on both sides, a pair of red skis crossed above the mantel. */
-function stoneHearth(ski: Rgb): ArtGrid {
+/** A fireplace of field stones whose chimney goes through the roof: wood on both sides, a shield with a star of snow above the mantel. */
+function stoneHearth(shield: Rgb): ArtGrid {
   const { w, h, d, mantel } = CHIMNEY, grid = new ArtGrid(w, h, d), rock = rgb("#8e94a3"), wall = fieldStones(rock), c = w / 2, front = d - 8;
   grid.box(0, 0, 0, w, 2, d, tone(rock, 0.7)).box(1, 2, 0, w - 2, mantel - 7, front, wall);
   for (let y = 0; y < h - mantel - 5; y += 1) { const half = Math.max(22, 31 - Math.floor(y / 4)); grid.box(c - half, mantel + y, 1, half * 2, 1, front - 8, wall); }
@@ -67,14 +67,15 @@ function stoneHearth(ski: Rgb): ArtGrid {
   grid.box(c - 17, 1, front - 19, 34, 1, 18, SOOT).bar(c - 13, 2, front - 3, c + 12, 3, front - 5, 5, WALNUT.colour); fire(grid, c, 5, front - 8, 30);
   for (const x of [3, w - 20]) { grid.box(x, 2, front - 14, 17, 30, 15, SOOT).box(x, 2, front - 3, 17, 30, 4, null); logs(grid, x, 2, front - 12, 17, 28, 11); }
   grid.box(0, mantel - 6, 0, w, 6, d - 3, wood(tone(WALNUT.colour, 0.92), 9)).box(0, mantel - 6, d - 4, w, 6, 1, (_x, _y, _z, _u, v) => (v === 5 ? tone(WALNUT.colour, 1.25) : tone(WALNUT.colour, 0.86)));
-  // Skis with bent tips; they stand out from the stones in their own colour.
-  const skiZ = front - 7;
-  for (const side of [-1, 1]) grid.bar(c - side * 17, mantel + 6, skiZ, c + side * 13, h - 13, skiZ, 5, ski).bar(c + side * 13, h - 13, skiZ, c + side * 17, h - 10, skiZ + 1, 5, tone(ski, 1.25)).box(c - side * 5 - 3, mantel + 21, skiZ, 6, 5, 4, INK);
+  // A round shield with a star of snow: the sign of the house, to be seen from far.
+  const shieldZ = front - 8, cy = Math.round((mantel + h) / 2) - 1, disc = (r: number) => (u: number, v: number) => Math.hypot((u + 0.5 - r) / r, (v + 0.5 - r * 1.18) / (r * 1.18)) <= 1;
+  for (const [r, z, colour] of [[19, shieldZ, PAPER], [16, shieldZ + 1, shield]] as const) grid.shape(c - r, Math.round(cy - r * 1.18), z, r * 2, Math.round(r * 2.36), 2, disc(r), colour);
+  for (const [dx, dy] of [[1, 0], [0, 1], [0.7, 0.8], [0.7, -0.8]] as const) grid.bar(c - dx * 11, cy - dy * 13, shieldZ + 3, c + dx * 11, cy + dy * 13, shieldZ + 3, 3, PAPER);
   for (const [x, colour] of [[5, PAPER], [11, PAPER]] as const) grid.box(x, mantel, 14, 4, x === 5 ? 11 : 7, 4, colour).box(x + 1, mantel + (x === 5 ? 11 : 7), 15, 2, 3, 2, FLAME, ART_EFFECT.glow);
   return grid.box(w - 15, mantel, 12, 4, 10, 9, NAVY.colour).box(w - 11, mantel, 12, 3, 12, 9, CORAL.colour).box(w - 8, mantel, 12, 5, 9, 9, TEAL.colour);
 }
 
 export const VILLAGE_HEARTH_MODELS: readonly ArtModelDef[] = [
   single({ model: "bread-oven", name: { en: "Bread oven", th: "เตาอบขนมปังก่ออิฐ" }, category: "kitchen", search: ["oven", "bread", "fire", "เตาอบ", "ขนมปัง"], size: [OVEN.w, OVEN.h, OVEN.d], solid: true, light: FIRE_LIGHT, build: () => breadOven(rgb("#b3492f")) }),
-  ...inFinishes([CORAL, NAVY], (finish) => ({ model: "stone-hearth", name: { en: "Stone fireplace with skis", th: "เตาผิงหินกับสกี" }, category: "home", search: ["fireplace", "chimney", "ski", "winter", "เตาผิง", "สกี"], size: [CHIMNEY.w, CHIMNEY.h, CHIMNEY.d], solid: true, light: FIRE_LIGHT, build: () => stoneHearth(finish === CORAL ? rgb("#d23a2c") : finish.colour) })),
+  ...inFinishes([CORAL, NAVY], (finish) => ({ model: "stone-hearth", name: { en: "Stone fireplace with a star of snow", th: "เตาผิงหินลายเกล็ดหิมะ" }, category: "home", search: ["fireplace", "chimney", "snow", "winter", "เตาผิง", "หิมะ"], size: [CHIMNEY.w, CHIMNEY.h, CHIMNEY.d], solid: true, light: FIRE_LIGHT, build: () => stoneHearth(finish === CORAL ? rgb("#d23a2c") : finish.colour) })),
 ];

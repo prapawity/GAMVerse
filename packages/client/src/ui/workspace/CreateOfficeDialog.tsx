@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import type { CampusInteriorPreset } from "@gammyverse/shared";
+import { NEW_OFFICE_MAPS, TEAM_MAX_PEOPLE, type NewOfficeMapKind } from "./newOfficeMap";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import { MAX_OFFICE_TEAM_COUNT, TEAM_NAME_MAX_CHARACTERS, defaultOfficeTeamName } from "./teamNames";
 import "./CreateOfficeDialog.css";
@@ -20,21 +20,17 @@ const TEAM_NAMES_LABEL = "Team names";
 const TEAM_NAMES_HINT = "Search for a team or move through the pages. Names appear on its generated offices.";
 const REQUIRED_TEAM_NAME_LABEL = "Enter a name for every team.";
 const TEAM_NAME_PAGE_SIZE = 8;
-const INTERIORS_LABEL = "New office interiors";
-const FURNISHED_LABEL = "Furnished starter (recommended)";
-const EMPTY_LABEL = "Empty interiors";
-const FURNISHED_HINT = "Add starter desks, seating and shared furniture to this new office.";
-const EMPTY_HINT = "Create the rooms and layout without starter furniture.";
-const DESCRIPTION_LABEL = "Set a name and team size. We’ll generate a campus map to fit.";
-const INVALID_COUNTS_LABEL = "Total people must divide evenly across teams, with 1–16 people per team.";
+const MAP_LABEL = "Map";
+const DESCRIPTION_LABEL = "Set a name and the number of people. We’ll make a map to fit.";
+const INVALID_COUNTS_LABEL = `A team can have up to ${TEAM_MAX_PEOPLE} people. Add more teams, or enter fewer people.`;
 const CANCEL_LABEL = "Cancel";
 const SUBMIT_LABEL = "Create office & map";
 const CREATING_LABEL = "Creating…";
 export interface CreateOfficeDialogProps {
   name: string; totalPeople: number; teamCount: number; teamNames: string[]; teamNamesValid: boolean; peoplePerTeam: number; inputsValid: boolean;
-  interiors: CampusInteriorPreset; busy: boolean; error: string | null; creationEnabled: boolean | null;
+  mapKind: NewOfficeMapKind; busy: boolean; error: string | null; creationEnabled: boolean | null;
   onNameChange(value: string): void; onTotalPeopleChange(value: number): void; onTeamCountChange(value: number): void; onTeamNameChange(index: number, value: string): void;
-  onInteriorsChange(value: CampusInteriorPreset): void; onSubmit(event: FormEvent<HTMLFormElement>): void; onClose(): void;
+  onMapKindChange(value: NewOfficeMapKind): void; onSubmit(event: FormEvent<HTMLFormElement>): void; onClose(): void;
 }
 export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
   const id = useId();
@@ -57,7 +53,7 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
           <label htmlFor={`${id}-name`}>{NAME_LABEL}</label><input ref={nameRef} id={`${id}-name`} required minLength={OFFICE_NAME_MIN_CHARACTERS} maxLength={OFFICE_NAME_MAX_CHARACTERS} value={props.name} onChange={event => props.onNameChange(event.target.value)} />
           <div className="office-creation-counts"><label htmlFor={`${id}-people`}>{PEOPLE_LABEL}<input id={`${id}-people`} type="number" min={PEOPLE_MIN_COUNT} max={PEOPLE_MAX_COUNT} step={WHOLE_NUMBER_STEP_COUNT} value={props.totalPeople} onChange={event => props.onTotalPeopleChange(Number(event.target.value))} /></label>
             <label htmlFor={`${id}-teams`}>{TEAMS_LABEL}<input id={`${id}-teams`} type="number" min={TEAMS_MIN_COUNT} max={TEAMS_MAX_COUNT} step={WHOLE_NUMBER_STEP_COUNT} value={props.teamCount} onChange={event => props.onTeamCountChange(Number(event.target.value))} /></label></div>
-          {props.inputsValid ? <p>{props.peoplePerTeam} people per team · {props.totalPeople} ÷ {props.teamCount}</p> : <p role="alert">{INVALID_COUNTS_LABEL}</p>}
+          {props.inputsValid ? <p>{props.peoplePerTeam} desks in each team</p> : <p role="alert">{INVALID_COUNTS_LABEL}</p>}
         </fieldset>
         <fieldset disabled={props.busy} className="office-creation-team-names"><legend>{TEAM_NAMES_LABEL}</legend><p>{TEAM_NAMES_HINT}</p>
           <div className="office-creation-team-name-toolbar">
@@ -70,9 +66,9 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
           {visibleTeamIndexes.length > TEAM_NAME_PAGE_SIZE && <nav className="office-creation-team-pages" aria-label="Team name pages"><button type="button" disabled={visiblePage === 0} onClick={() => setTeamPage((page) => Math.max(0, page - 1))}>Previous</button><span>Page {visiblePage + 1} of {pageCount}</span><button type="button" disabled={visiblePage >= pageCount - 1} onClick={() => setTeamPage((page) => Math.min(pageCount - 1, page + 1))}>Next</button></nav>}
           {!props.teamNamesValid && <p role="alert">{REQUIRED_TEAM_NAME_LABEL}</p>}
         </fieldset>
-        <fieldset disabled={props.busy} className="office-creation-interiors"><legend>{INTERIORS_LABEL}</legend>
-          <label><input type="radio" name={`${id}-interiors`} value="furnished" checked={props.interiors === "furnished"} onChange={() => props.onInteriorsChange("furnished")} /><span><strong>{FURNISHED_LABEL}</strong><small>{FURNISHED_HINT}</small></span></label>
-          <label><input type="radio" name={`${id}-interiors`} value="empty" checked={props.interiors === "empty"} onChange={() => props.onInteriorsChange("empty")} /><span><strong>{EMPTY_LABEL}</strong><small>{EMPTY_HINT}</small></span></label>
+        <fieldset disabled={props.busy} className="office-creation-interiors"><legend>{MAP_LABEL}</legend>
+          {(Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]).map((kind) => <label key={kind}><input type="radio" name={`${id}-map`} value={kind} checked={props.mapKind === kind} onChange={() => props.onMapKindChange(kind)} />
+            <span><strong>{NEW_OFFICE_MAPS[kind].label}</strong><small>{NEW_OFFICE_MAPS[kind].hint}</small></span></label>)}
         </fieldset>
         {props.creationEnabled !== true && <p role="status">{props.creationEnabled === false ? "Office creation is turned off by a maintainer." : "Office creation availability is being checked or is unavailable."}</p>}
         {props.error && <p role="alert">{props.error}</p>}

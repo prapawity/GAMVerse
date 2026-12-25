@@ -144,8 +144,8 @@ test("the settings do not speak of 'this page' where they mean the way in", asyn
 test("the first figure page says why it cannot go on, until a figure is chosen", async () => {
   const { FirstFigure } = await import("../characters/FirstFigure"), { KENNEY_CHARACTER_IDS } = await import("@gammyverse/shared"), id = KENNEY_CHARACTER_IDS[0]!;
   const page = (chosen: typeof id | null) => draw(React.createElement(FirstFigure, { endpoint: "", shown: id, chosen, busy: false, error: null, maintainer: false, onChoose() {}, onGoOn() {} }));
-  assert.match(page(null), /aria-disabled="true"[^>]*>.*Choose a figure below first/);
-  assert.doesNotMatch(page(id), /Choose a figure below first/);
+  assert.match(page(null), /aria-disabled="true"[^>]*>.*Choose a figure first/);
+  assert.doesNotMatch(page(id), /Choose a figure first/);
 });
 
 test("the switch of the way in stands before the devices, where nobody has to scroll for it", async () => {
@@ -158,4 +158,11 @@ test("the switch of the way in stands before the devices, where nobody has to sc
 
 test("a sign-in that ended by itself does not sound like signing out", () => {
   for (const key of ["plain.signedOut", "notice.signedOut.what", "ended.text"] as const) assert.doesNotMatch(sayer("th")(key), /คุณออกจากระบบแล้ว/, key);
+});
+
+test("a blocked mic and a blocked camera are both told, with the way to allow them and a button to check again", async () => {
+  const { DeviceProblems } = await import("../settings/DeviceProblems"), page = (mic: "blocked" | null, camera: "blocked" | "missing" | null) => draw(React.createElement(DeviceProblems, { faults: { mic, camera }, tries: 1, onAgain() {} }));
+  assert.match(page("blocked", "blocked"), /does not allow the mic.*does not allow the camera.*Press the lock beside the web address.*<button.*Check again/);
+  assert.doesNotMatch(page("blocked", null), /does not allow the camera/);
+  assert.doesNotMatch(page(null, "missing"), /Press the lock/);
 });

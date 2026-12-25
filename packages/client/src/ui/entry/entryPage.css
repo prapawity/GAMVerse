@@ -34,6 +34,7 @@
 .e-card > footer > .is-main { flex: 2 1 10rem; }
 .e-buttons { display: grid; gap: var(--s2); }
 .e-problem { padding: var(--s2) var(--s3); border-left: .5rem solid var(--alert); border-radius: var(--round-s); background: var(--panel-2); font-weight: 600; }
+.e-problems { display: grid; gap: var(--s3); scroll-margin-bottom: var(--s4); }
 .e-or { display: flex; align-items: center; gap: var(--s3); color: var(--ink-2); }
 .e-or::before, .e-or::after { flex: 1; height: 0; border-top: var(--edge-w) solid var(--line); content: ""; }
 .e-google-mark { flex: none; width: var(--icon-s); height: var(--icon-s); }

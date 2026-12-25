@@ -74,7 +74,7 @@ export const LOBBY = {
 
   "figure.first": { th: "เลือกตัวละครของคุณ", en: "Choose your figure" },
   "figure.firstText": { th: "คนอื่นจะเห็นคุณแบบนี้ เปลี่ยนได้ทุกเมื่อ", en: "Others see you like this. You can change it at any time." },
-  "figure.chooseFirst": { th: "เลือกตัวละครด้านล่างก่อน", en: "Choose a figure below first" },
+  "figure.chooseFirst": { th: "เลือกตัวละครก่อน", en: "Choose a figure first" },
   "figure.ownFile": { th: "ตัวละครที่ฉันส่งขึ้นมา", en: "A figure I added" },
   "figure.move": { th: "ท่าเด่น {move} กดเต้นเพื่อใช้", en: "Special move: {move}. Dance to use it" },
   "figure.notGlb": { th: "เลือกไฟล์ .glb", en: "Choose a .glb file." },

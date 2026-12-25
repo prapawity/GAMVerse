@@ -2134,8 +2134,8 @@ export function OfficeApp() {
         room={status === "connected" ? roomRef.current : null}
         officeName={activeOffice.name} onClose={() => setDeskManagerOpen(false)} onChanged={() => void officeDesks.refresh()} />}
       {meetingNotesOpen && <MeetingNotesDialog officeId={activeOffice.id} officeName={activeOffice.name} onClose={() => setMeetingNotesOpen(false)} />}
-      <div ref={audioOutputRef} className="audio-output" aria-label="Meeting audio" />
-      <p className="screen-reader-only">With the camera locked behind your character, W and S walk forward and backward; hold A or D to turn in 15 degree steps. Right-drag to free the camera, and use Focus character to lock it again. Hold Shift while moving to run. Press the ground to walk there, and press Stop to stand still. Drag the map to pan it.</p>
+      <div ref={audioOutputRef} className="audio-output" aria-label={sayNow("keys.sound")} />
+      <p className="screen-reader-only">{sayNow("keys.howToWalk")}</p>
       {featureDisabledDialog && <CalmDialog width="narrow" title={sayNow(featureDisabledDialog === "mapEditing" ? "off.map" : "off.furnish")} onClose={() => setFeatureDisabledDialog(null)}><p>{sayNow("off.why")}</p></CalmDialog>}
       <LeaveQuestionDialog guard={leaveGuard} />
       <StoredWorkOffer editor={mapEditor} names={changeNames} onClose={() => roomRef.current?.send("map-edit-lock", { active: false })} />

@@ -44,16 +44,18 @@ export function OfficeNavigation({ panel, open, unread, onSelect, mainMenu }: Na
 interface HeaderProps {
   officeName: string;
   username: string;
-  onlineCount: number;
+  onlineCount: number | null;
   accountOpen: boolean;
   onAccount(): void;
 }
 
+const onlineText = (count: number | null) => count === null ? "Not connected" : `${count} online`;
+
 export function OfficeHeader(props: HeaderProps) {
   return <header className="office-header">
-    <div className="office-header-context" aria-label={`${props.officeName}, ${props.onlineCount} online`}>
+    <div className="office-header-context" aria-label={`${props.officeName}, ${onlineText(props.onlineCount)}`}>
       <span className="office-header-office-name" title={props.officeName}>{props.officeName}</span>
-      <span className="office-online-status"><i aria-hidden="true" />{props.onlineCount} online</span>
+      <span className={`office-online-status${props.onlineCount === null ? " is-lost" : ""}`}><i aria-hidden="true" />{onlineText(props.onlineCount)}</span>
     </div>
     <div className="office-header-actions">
       <button type="button" className="office-account-button" aria-label="Account and settings" title="Account and settings" aria-expanded={props.accountOpen} aria-controls={props.accountOpen ? "character-drawer" : undefined} onClick={props.onAccount}>{props.username.slice(0, 1).toUpperCase()}</button>

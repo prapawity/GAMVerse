@@ -87,7 +87,7 @@ export class DeskAssignmentTransaction {
 }
 
 async function readAdministrationMembers(client: PoolClient, officeId: string, actor: DeskAssignmentActor) {
-  // Membership precedes office locking, matching role changes; all desk writers lock the map first.
+  // The caller holds the map lock. Desk writers and changes of members (membershipLock.ts) take it first as well.
   const memberships = await client.query<{ username: string; role: string }>(
     "SELECT username, role FROM app_office_memberships WHERE office_id = $1 ORDER BY username FOR SHARE", [officeId]);
   const users = await client.query<UserRow>(`SELECT username, nickname, is_maintainer, suspended_at FROM app_users

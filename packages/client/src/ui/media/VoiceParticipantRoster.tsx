@@ -58,6 +58,7 @@ export function VoiceParticipantRoster({
   canMuteAll,
   canViewMedia,
   cameraTiles = [],
+  videoOnStage = false,
   onViewMedia,
   onSetAudioLevel,
   onModeratePerson,
@@ -70,13 +71,17 @@ export function VoiceParticipantRoster({
   canMuteAll: boolean;
   canViewMedia: (username: string, source: RemoteMediaSource) => boolean;
   cameraTiles?: readonly RemoteMediaTile[];
+  /** Pictures fill the office view, so the list starts folded and does not cover faces. */
+  videoOnStage?: boolean;
   onViewMedia: (username: string, source: RemoteMediaSource) => void;
   onSetAudioLevel: (username: string, level: number) => void;
   onModeratePerson: (username: string, source: "microphone" | "camera" | "screen_share") => void;
   onMuteAll: (source: "microphone" | "camera" | "screen_share") => void;
 }) {
   const listId = useId();
-  const [minimized, setMinimized] = useState(false);
+  const [folded, setFolded] = useState<{ stage?: boolean; office?: boolean }>({});
+  const place = videoOnStage ? "stage" : "office";
+  const minimized = folded[place] ?? videoOnStage;
   const [settingsPersonId, setSettingsPersonId] = useState<string | null>(null);
   const [settingsPosition, setSettingsPosition] = useState<{ top: number; left: number } | null>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -111,7 +116,7 @@ export function VoiceParticipantRoster({
         <button type="button" title="Stop all screen shares in this zone" aria-label="Stop all screen shares in this voice zone" onClick={() => onMuteAll("screen_share")}><MediaGlyph source="screen" /><span>All share</span></button>
       </span>}
       <button type="button" className="voice-participant-roster-toggle" aria-label={toggleLabel} title={toggleLabel} aria-expanded={!minimized} aria-controls={listId} onClick={() => {
-        setMinimized(!minimized);
+        setFolded({ ...folded, [place]: !minimized });
         setSettingsPersonId(null);
         setSettingsPosition(null);
       }}>

@@ -1,5 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
+  ACCESS_REVOKED_CLOSE_CODE,
+  OFFICE_DELETED_CLOSE_CODE,
+  SIGN_IN_CHANGED_CLOSE_CODE,
   isValidSpotlightCommand,
   type SpotlightCommand,
   type SpotlightRequest,
@@ -21,21 +24,12 @@ type Dependencies = {
 };
 export type SpotlightDeparture = "drop" | "leave" | "replace" | "security";
 export type DeparturePhase = "drop" | "leave";
-// Colyseus close codes: CONSENTED is a voluntary leave; the two app codes are
-// sent by OfficeRoom when access is revoked or the office is deleted.
-export const OFFICE_ACCESS_REVOKED_CLOSE_CODE = 4003;
-export const OFFICE_CLOSED_CLOSE_CODE = 4004;
-function isSecurityCloseCode(code: number | undefined) {
-  return (
-    code === OFFICE_ACCESS_REVOKED_CLOSE_CODE ||
-    code === OFFICE_CLOSED_CLOSE_CODE
-  );
-}
+const SECURITY_CLOSE_CODES: readonly (number | undefined)[] = [ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE];
 export function spotlightDepartureReason(
   code: number | undefined,
   phase: DeparturePhase,
 ): "security" | "drop" | "leave" {
-  if (isSecurityCloseCode(code)) return "security";
+  if (SECURITY_CLOSE_CODES.includes(code)) return "security";
   return phase;
 }
 export class Spotlight {

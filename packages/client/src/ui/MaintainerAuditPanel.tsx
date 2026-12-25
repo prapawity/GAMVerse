@@ -21,6 +21,10 @@ const actionLabels: Record<string, string> = {
   "office_invite.issued": "Created an office invitation",
   "office_member.role_changed": "Changed an office member’s role",
   "office_member.removed": "Removed an office member",
+  "office_member.joined": "Joined an office",
+  "office.owner_changed": "Changed the owner of an office",
+  "office.restored": "Brought a deleted office back",
+  "office.version_restored": "Restored an earlier version of an office",
 };
 
 function readableAction(action: string) {

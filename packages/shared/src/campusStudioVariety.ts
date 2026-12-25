@@ -1,4 +1,4 @@
-import { ROOM_PROP_CATALOG, type RoomLayoutZone } from "./roomLayout.js";
+import { ROOM_PROP_CATALOG, roomPropDefinition, type RoomLayoutZone } from "./roomLayout.js";
 import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 
 /**
@@ -72,7 +72,7 @@ const ACCENT_STEP_M = 0.25;
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
 function footprint(asset: string, xM: number, zM: number, rotationRad = 0): Rect | null {
-  const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
+  const definition = roomPropDefinition(asset);
   if (!definition) return null;
   const turned = Math.abs(Math.sin(rotationRad)) > 0.5;
   const halfX = (turned ? definition.depth : definition.width) / 2, halfZ = (turned ? definition.width : definition.depth) / 2;
@@ -85,7 +85,7 @@ const overlaps = (a: Rect, b: Rect) => a.minX < b.maxX + CLEARANCE_M && b.minX <
  * Rugs and wall art do not block it; standing furniture and the chair's approach do. Null when no stretch is free.
  */
 export function studioFloorAccent(placements: readonly StarterPlacement[], zone: Pick<RoomLayoutZone, "width" | "depth">, asset: string, firstSide: -1 | 1 = -1): StarterPlacement | null {
-  const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
+  const definition = roomPropDefinition(asset);
   if (!definition) return null;
   const blockers = placements
     .filter((item) => item.collision !== false && item.elevationM === undefined && !item.supported)
@@ -109,7 +109,7 @@ export function studioFloorAccent(placements: readonly StarterPlacement[], zone:
 
 /** Template pieces stand edge to edge (the desk chair touches its desk), so a swap only refuses a real overlap. */
 const touches = (a: Rect, b: Rect) => a.minX < b.maxX - 1e-6 && b.minX < a.maxX - 1e-6 && a.minZ < b.maxZ - 1e-6 && b.minZ < a.maxZ - 1e-6;
-const classOf = (asset: string) => ROOM_PROP_CATALOG.find((item) => item.asset === asset)?.placementClass;
+const classOf = (asset: string) => roomPropDefinition(asset)?.placementClass;
 
 /**
  * Puts each chosen piece in its template slot. The new piece keeps to the same wall corner (its centre moves so its

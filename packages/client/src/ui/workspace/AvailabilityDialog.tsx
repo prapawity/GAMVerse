@@ -15,7 +15,7 @@ const CANCEL_LABEL = "Cancel";
 const CLEAR_LABEL = "Clear custom status";
 const AVAILABILITY_LABEL = "Availability";
 const INVALID_LABEL = "Check the text, emoji and expiry. Choose a new expiry if the previous status has expired.";
-const POLICY_LABEL = "Busy, In meeting and Away turn off automatic audio/video and suppress interruptions. You can still move. Returning to Available keeps your microphone and camera off until you turn them on.";
+const POLICY_LABEL = "Busy and Away turn voice off and hold back waves and requests. In meeting keeps the meeting you are in and holds back everything else. On a break your microphone and camera are off, but you still hear others. You can always move. Back on Available, your microphone and camera stay off until you turn them on.";
 export type AvailabilityDialogProps = {
   status: UserStatus;
   customStatus: CustomStatus | null;

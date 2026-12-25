@@ -16,3 +16,9 @@ test("fetch failures and non-OK responses disable Google", async () => {
   assert.equal((await fetchAuthConfig("http://x", (async () => new Response("{}", { status: 500 })) as typeof fetch)).google, false);
   assert.equal((await fetchAuthConfig("http://x", (async () => Response.json({ google: true })) as typeof fetch)).google, true);
 });
+
+test("new accounts are hidden only when the server says so", async () => {
+  for (const open of [{ registration: true }, {}, null, { registration: "false" }]) assert.equal(parseAuthConfig(open).registration, true);
+  assert.deepEqual(parseAuthConfig({ google: true, registration: false }), { google: true, registration: false });
+  assert.equal((await fetchAuthConfig("http://x", (async () => { throw new Error("down"); }) as typeof fetch)).registration, true);
+});

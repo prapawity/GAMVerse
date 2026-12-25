@@ -1,4 +1,4 @@
-import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
+import { ROOM_PROP_CATALOG, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
 import { STUDIO_SHOWCASE_FLOOR_POOL, STUDIO_SHOWCASE_SHELF_POOL } from "./campusStudioVariety.js";
 import { MEETING_SHOWCASE_POOL } from "./campusMeetingShowcase.js";
 
@@ -58,7 +58,7 @@ export function outdoorShowcaseProps(layout: RoomLayout, placed: readonly RoomLa
     for (const side of [-1, 1] as const) {
       for (let t = -length / 2 + SPACING_M; t <= length / 2 - SPACING_M && out.length < pool.length; ) {
         const asset = pool[(((start + next) % pool.length) + pool.length) % pool.length]!;
-        const item = ROOM_PROP_CATALOG.find((entry) => entry.asset === asset)!;
+        const item = roomPropDefinition(asset)!;
         // The piece's front (+z in its model) faces the road; a road along x turns it to face ±z.
         const rotation = alongX ? (side > 0 ? Math.PI : 0) : (side > 0 ? -Math.PI / 2 : Math.PI / 2);
         const hx = (alongX ? item.width : item.depth) / 2, hz = (alongX ? item.depth : item.width) / 2;

@@ -10,6 +10,8 @@ const AUTO_MOVE_STATUS_EVENT_LABEL = "auto-move-status";
 type DeskClient = { sessionId: string; send(event: string, payload: unknown): void };
 type DeskRoom = { onMessage(event: string, handler: (client: DeskClient, payload: unknown) => void): unknown };
 export type DeskTravelState = {
+  /** False when the person asks too often. */
+  admit?(sessionId: string): boolean;
   navigationIntent?(sessionId: string): void;
   username(sessionId: string): string | undefined;
   player(sessionId: string): PlayerState | undefined;
@@ -23,6 +25,7 @@ export class DeskMessages {
     const username = this.state.username(client.sessionId);
     const player = this.state.player(client.sessionId);
     if (!username || !player) return;
+    if (this.state.admit?.(client.sessionId) === false) { this.failed(client, DESK_LOOKUP_BUSY_LABEL); return; }
     this.state.navigationIntent?.(client.sessionId);
     if (this.pending.has(client.sessionId)) { this.invalidate(client.sessionId); this.failed(client, DESK_LOOKUP_BUSY_LABEL); return; }
     const request = { valid: true };

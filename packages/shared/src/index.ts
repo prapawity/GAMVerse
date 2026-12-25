@@ -2,11 +2,13 @@ export { AIRFIELD_PAD_RADIUS_M, CIVIC_TRACK_WIDTH_M, campusCivicDesign } from ".
 import { WEAPON_PRESETS } from "./weaponPresets.js";
 export * from "./weaponPresets.js";
 export * from "./officeShareLinks.js";
+export * from "./officeConnection.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
 export { isValidAutoMoveInput, isValidTargetPlayerInput } from "./routeInputs.js";
 export * from "./privateConversations.js";
 export * from "./mediaModeration.js";
+export * from "./meetingRecording.js";
 export * from "./meetOffers.js";
 export * from "./conversationListening.js";
 export * from "./conversation.js";
@@ -44,7 +46,7 @@ export { MAP_LIMITS, MAX_OFFICE_PROPS } from "./mapLimits.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
 export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutFloor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone, RoomLayoutZoneKind } from "./roomLayout.js";
 
-export { INPUT_MIN_INTERVAL_MS, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "./inputDelivery.js";
+export { INPUT_MIN_INTERVAL_MS, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, CONNECTION_GRACE_MS, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "./inputDelivery.js";
 export type { MovementInput } from "./inputDelivery.js";
 export { FULL_TURN_RAD, shortestAngleDelta, lerpAngle } from "./angles.js";
 export { resolvePlayerFacing } from "./playerFacing.js";
@@ -636,6 +638,7 @@ export { isCreateMeetingReservation, MEETING_RESERVATION_MAX_AHEAD_MS, MEETING_R
 export { countMeetingRoomSeats, countMeetingRoomSeatsFromConfig } from "./meetingRoomCapacity.js";
 
 export * from "./desks.js";
+export { DAILY_REVISION_DAYS, DELETED_OFFICE_UNDO_DAYS } from "./officeHistory.js";
 
 
 export * from "./deskAssignmentFences.js";

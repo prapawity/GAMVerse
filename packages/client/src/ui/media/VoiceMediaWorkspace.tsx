@@ -7,9 +7,11 @@ type Props = Omit<ComponentProps<typeof VoiceParticipantRoster>, "canViewMedia" 
 export function VoiceMediaWorkspace({ viewer, ...roster }: Props) {
   return <>
     <VoiceParticipantRoster {...roster}
-      cameraTiles={viewer.tiles}
+      cameraTiles={viewer.tiles} videoOnStage={viewer.selected !== null && !viewer.minimized}
       canViewMedia={(username, source) => viewer.availableTiles.some(tile => tile.username === username.toLocaleLowerCase() && tile.source === source)}
       onViewMedia={(username, source) => { const tile = viewer.availableTiles.find(tile => tile.username === username.toLocaleLowerCase() && tile.source === source); if (tile) viewer.open(tile.key); }} />
-    <RemoteMediaViewer tiles={viewer.tiles} availableTiles={viewer.availableTiles} selected={viewer.selected} minimized={viewer.minimized} onToggleSize={viewer.toggleSize} onSelect={viewer.open} />
+    <RemoteMediaViewer tiles={viewer.tiles} availableTiles={viewer.availableTiles} selected={viewer.selected} minimized={viewer.minimized}
+      grid={viewer.grid} hiddenCameraCount={viewer.hiddenCameraCount} speakingUsernames={roster.speakingUsernames}
+      onToggleSize={viewer.toggleSize} onSelect={viewer.open} onShowAll={viewer.showAll} />
   </>;
 }

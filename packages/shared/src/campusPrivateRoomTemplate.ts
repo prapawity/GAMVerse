@@ -1,5 +1,5 @@
 import { wallItem } from "./campusRoomDecor.js";
-import { ROOM_PROP_CATALOG, type RoomLayoutZone } from "./roomLayout.js";
+import { roomPropDefinition, type RoomLayoutZone } from "./roomLayout.js";
 import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 import { applyTeamTheme } from "./campusTeamThemes.js";
 import { studioFloorAccent, studioShowcase, studioVariant, swapStudioFurniture } from "./campusStudioVariety.js";
@@ -189,7 +189,7 @@ export function campusPrivateRoomPlacements(zone: RoomLayoutZone, ordinal?: numb
     // Variety pieces come after the theme so it cannot restyle them: decor on the bookcase and one wall accent.
     const storage = themed.find((item) => item.key === "storage")!;
     // A theme may swap the bookcase for a chest or crate; decor only goes on a piece with a top to stand on.
-    const top = ROOM_PROP_CATALOG.find((item) => item.asset === storage.asset);
+    const top = roomPropDefinition(storage.asset);
     // A 1 m top holds two pieces side by side; a narrow bookcase holds one, centred.
     if (top?.supportsPlacement && top.width >= 2 * SHELF_DECOR_OFFSET_M * 2)
       themed.push(

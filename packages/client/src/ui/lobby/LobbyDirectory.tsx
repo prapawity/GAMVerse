@@ -3,6 +3,7 @@ import { SHARE_OFFICE_LABEL } from "../workspace/officeShareLinks";
 import { MaintainerAccountSafety, type MaintainerAccount } from "../MaintainerAccountSafety";
 import { MaintainerAuditPanel } from "../MaintainerAuditPanel";
 import { LobbyCollectionFeedback, LobbyCollectionPagination, LobbyCollectionSearch } from "./LobbyCollectionControls";
+import { DeletedOffices } from "./DeletedOffices";
 import { OfficeIdChip } from "./OfficeIdChip";
 import { useLobbyCollection } from "./useLobbyCollection";
 import "./LobbyDirectory.css";
@@ -20,6 +21,7 @@ type Props = {
   resetUrls: Record<string, string>;
   onEnter: (office: Office) => void;
   onManage: (office: Office) => void;
+  onOfficesChanged: () => void;
   onShareOffice: (office: Office) => void;
   onAccept: (inviteId: string) => void;
   onResetLink: (username: string) => void | Promise<void>;
@@ -38,6 +40,7 @@ function OfficesPanel({ props }: { props: Props }) {
       </div>
     </article>)}</div>)}
     <LobbyCollectionPagination label="Offices" {...collection} />
+    <DeletedOffices endpoint={props.endpoint} revision={props.officesRevision} onRestored={() => { collection.retry(); props.onOfficesChanged(); }} />
   </section>;
 }
 

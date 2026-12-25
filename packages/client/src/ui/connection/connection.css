@@ -1,0 +1,12 @@
+/* On top of every panel and card: without a connection nothing below it works. */
+.connection-banner { position: fixed; z-index: 1000; top: 68px; left: 50%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; width: max-content; max-width: calc(100vw - 32px); transform: translateX(-50%); border: 1px solid var(--color-border); border-radius: 20px; padding: 10px 16px; background: var(--color-surface); color: var(--color-ink); box-shadow: var(--glass-shadow); font-size: 13px; }
+.connection-banner.is-stopped { border-color: color-mix(in srgb, var(--color-danger) 55%, var(--color-border)); }
+.connection-banner button { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--color-primary); color: var(--color-on-primary, #fff); font: inherit; font-weight: 650; cursor: pointer; }
+.connection-banner button:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.connection-banner-spinner { flex: 0 0 auto; width: 14px; height: 14px; border: 2px solid var(--color-border); border-top-color: var(--color-primary); border-radius: 50%; animation: connection-spin 1s linear infinite; }
+@keyframes connection-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .connection-banner-spinner { animation: none; } }
+/* The last known office stays in view, but looks like what it is: old. */
+.office-line-lost .world-canvas canvas, .office-line-lost .world-map2d { filter: grayscale(.85) brightness(.7); }
+.office-online-status.is-lost { border-color: var(--color-border) !important; background: transparent !important; color: var(--color-muted) !important; }
+.office-online-status.is-lost i { background: var(--color-danger) !important; box-shadow: none !important; }

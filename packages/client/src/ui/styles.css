@@ -630,8 +630,6 @@ button.voice-participant-media:disabled { opacity: .45; cursor: default; }
 .leave-button { color: var(--color-error-text); }
 .leave-button:hover { background: color-mix(in srgb, var(--color-danger) 16%, transparent); }
 .leave-button svg { color: currentColor; }
-.error-toast { position: absolute; z-index: 3; top: 91px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: min(600px, 90vw); padding: 12px 16px; border-radius: 11px; background: var(--color-surface); color: var(--color-muted); box-shadow: 0 6px 20px rgba(90, 40, 30, .1); font-size: 12px; }
-.error-toast button { border: 0; border-radius: 7px; padding: 7px 10px; background: var(--color-surface-soft); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .zone-placement-hint { position: fixed; z-index: 11; top: 90px; left: 50%; display: flex; align-items: center; gap: 12px; transform: translateX(-50%); padding: 9px 13px; border: 1px solid var(--color-border); border-radius: 10px; background: color-mix(in srgb, var(--color-surface) 97%, transparent); color: var(--color-muted); box-shadow: 0 8px 24px rgba(32,55,42,.16); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .zone-placement-hint button { padding: 5px 8px; border: 0; border-radius: 6px; background: var(--color-surface-soft); color: var(--color-muted); font: inherit; cursor: pointer; }
 .screen-reader-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -715,13 +713,13 @@ button.voice-participant-media:disabled { opacity: .45; cursor: default; }
 }
 
 @media (min-width: 761px) {
-  .app-shell:has(.error-toast) .voice-participant-roster,
+  .app-shell:has(.connection-banner) .voice-participant-roster,
   .app-shell:has(.zone-placement-hint) .voice-participant-roster,
   .app-shell:has(.modify-props-move-toast) .voice-participant-roster { top: 148px; }
 }
 
 @media (max-width: 760px) {
-  .app-shell:has(.error-toast) .voice-participant-roster,
+  .app-shell:has(.connection-banner) .voice-participant-roster,
   .app-shell:has(.zone-placement-hint) .voice-participant-roster,
   .app-shell:has(.modify-props-move-toast) .voice-participant-roster { top: 148px; }
 }
@@ -1178,10 +1176,6 @@ button:focus-visible, .focus-character-control:focus-visible { outline-color: va
 .meeting-prejoin-preview { margin: 22px 0; padding: 18px; border: 1px solid var(--color-border); border-radius: 16px; background: color-mix(in srgb, var(--color-surface-soft) 72%, transparent); }
 .meeting-prejoin-preview section { color: var(--color-ink); }
 .meeting-prejoin-card .lobby-button.primary { min-height: 46px; padding-inline: 24px; }
-.meeting-connection-banner { position: fixed; z-index: 1000; top: 68px; left: 50%; display: flex; align-items: center; justify-content: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); transform: translateX(-50%); border: 1px solid var(--color-border); border-radius: 999px; padding: 10px 16px; background: var(--color-surface); color: var(--color-ink); box-shadow: var(--glass-shadow); font-size: 13px; }
-.meeting-connection-banner button { flex: 0 0 auto; border: 0; border-radius: 999px; padding: 6px 10px; background: var(--color-primary); color: var(--color-on-primary, #fff); font: inherit; font-weight: 650; cursor: pointer; }
-.meeting-connection-banner button:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
-.meeting-connection-banner.is-error, .meeting-connection-banner.is-disconnected { border-color: color-mix(in srgb, var(--color-danger) 55%, var(--color-border)); }
 .meeting-audio-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; max-width: 132px; padding: 0 8px; color: var(--color-muted); font-size: 10px; font-weight: 650; white-space: nowrap; }
 .meeting-audio-status i { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #d59a3b; box-shadow: 0 0 0 3px color-mix(in srgb, #d59a3b 15%, transparent); }
 .meeting-audio-status.is-connected { color: #25855a; }
@@ -1353,24 +1347,13 @@ button:focus-visible, .focus-character-control:focus-visible { outline-color: va
 .user-status-option { display: flex; width: 100%; align-items: center; gap: 10px; padding: 8px 9px; border: 0; border-radius: 9px; background: transparent; color: var(--color-ink); text-align: left; font: inherit; font-size: 12px; cursor: pointer; }
 .user-status-option:hover, .user-status-option.is-selected { background: color-mix(in srgb, var(--color-secondary) 12%, var(--color-surface)); }
 .user-status-option .user-status-dot { width: 22px; height: 22px; border-width: 1px; }
+.availability-chip { position: fixed; z-index: 9; bottom: max(84px, calc(env(safe-area-inset-bottom) + 64px)); left: 50%; display: flex; max-width: calc(100vw - 24px); box-sizing: border-box; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; transform: translateX(-50%); border: 1px solid var(--color-border); border-radius: 999px; background: #fff; box-shadow: 0 8px 24px rgba(16,33,44,.18); color: #22163f; font-size: 12px; }
+.availability-chip .user-status-dot { flex: none; width: 20px; height: 20px; border-width: 1px; font-size: 11px; }
+.availability-chip button { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: #1f7a48; color: #fff; font: 700 12px "DM Sans", sans-serif; cursor: pointer; }
+.availability-chip button:disabled { cursor: wait; opacity: .65; }
 .user-status-check { margin-left: auto; color: var(--color-primary); font-weight: 800; }
-.availability-dim-overlay { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--color-surface) 36%, transparent); }
-/* A light card like every other office popup, whatever the colour scheme of the page behind it. */
-.availability-dim-notice { color-scheme: light; --color-ink: #22163f; --color-muted: #5f5482; --color-surface: #ffffff; display: flex; width: min(300px, 100%); max-height: calc(100dvh - 32px); flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; padding: 14px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: 12px; background: color-mix(in srgb, var(--color-surface) 94%, transparent); box-shadow: 0 10px 32px rgba(0,0,0,.2); color: var(--color-ink); text-align: center; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.availability-dim-notice > .user-status-dot { width: 24px; height: 24px; border-width: 1px; font-size: 11px; }
-.availability-dim-notice > span:nth-of-type(2) { display: grid; gap: 3px; }
-.availability-dim-notice strong { font-size: 12px; }
-.availability-dim-notice small { color: var(--color-muted); font-size: 10px; line-height: 1.3; }
-.availability-dim-notice .availability-back-button { box-sizing: border-box; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: #2f9e62; color: #fff; font: 700 10px "DM Sans", sans-serif; cursor: pointer; }
-.availability-dim-notice .availability-back-button:disabled { cursor: wait; opacity: .65; }
-.availability-dim-list { width: 100%; }
-.availability-dim-list .availability-menu { align-items: stretch; }
-.availability-dim-list .availability-menu-label { color: var(--color-muted); }
-.availability-dim-list .availability-status-options { gap: 1px; }
-.availability-dim-list .availability-menu .availability-status-option { min-height: 31px; padding: 4px 6px; color: var(--color-ink); font-size: 11px; }
-.availability-dim-list .availability-menu .availability-status-option:hover:not(:disabled), .availability-dim-list .availability-menu .availability-status-option.is-selected { background: var(--color-surface-soft, color-mix(in srgb, var(--color-ink) 8%, transparent)); }
-/* The status list sits inside the menu or the paused notice, which already draw the frame: one card, not a card in a card. */
-:root .app-shell :is(.user-status-menu, .availability-dim-list) .availability-menu { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+/* The status list sits inside the menu, which already draws the frame: one card, not a card in a card. */
+:root .app-shell .user-status-menu .availability-menu { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .leave-button { color: #ffcf70; }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

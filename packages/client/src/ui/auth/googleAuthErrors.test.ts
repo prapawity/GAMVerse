@@ -3,7 +3,7 @@ import test from "node:test";
 import { googleErrorMessage, readGoogleErrorFromSearch } from "./googleAuthErrors";
 
 test("every server error code has a message and unknown codes have none", () => {
-  for (const code of ["google_denied", "google_failed", "google_conflict", "google_rate_limited", "google_disabled"]) assert.ok(googleErrorMessage(code));
+  for (const code of ["google_denied", "google_failed", "google_conflict", "google_rate_limited", "google_disabled", "google_registration_closed"]) assert.ok(googleErrorMessage(code));
   assert.equal(googleErrorMessage("toString"), null);
   assert.equal(googleErrorMessage("nope"), null);
   assert.equal(googleErrorMessage(null), null);

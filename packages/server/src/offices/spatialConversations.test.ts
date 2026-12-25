@@ -104,3 +104,17 @@ test("private epoch readiness changes transport without changing identity and le
   assert.equal(rotating.conversation!.mediaTarget.available,false);
   assert.ok(rotating.revision>original.revision);
 });
+
+test("when a group splits evenly, the part that keeps the voice room also keeps the conversation", () => {
+  for (const staying of [["alice", "bob"], ["carol", "dave"]]) {
+    const state = new SpatialConversations("office");
+    const people = ["alice", "bob", "carol", "dave"];
+    state.reconcile(people.map(name => person(name, "room-1", "proximity")));
+    const before = state.snapshot(`${staying[0]}-session`).conversation!;
+    // "room-0" sorts first, so only the media room can decide who keeps the conversation.
+    state.reconcile(people.map(name => person(name, staying.includes(name) ? "room-1" : "room-0", "proximity")));
+    const after = state.snapshot(`${staying[0]}-session`).conversation!;
+    assert.equal(after.id, before.id);
+    assert.equal(after.mediaTarget.generation, before.mediaTarget.generation);
+  }
+});

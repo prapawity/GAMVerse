@@ -1,0 +1,38 @@
+import { useEffect, useState } from "react";
+import { officeRequest, VERSIONS_KEPT_TEXT, versionQuestion, versionTitle, type OfficeVersion, type Stored } from "./officeManagement";
+
+const TIME = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** Earlier furniture and maps of an office, and a button to bring one back. */
+export function OfficeVersions({ endpoint, officeId }: { endpoint: string; officeId: string }) {
+  const [versions, setVersions] = useState<OfficeVersion[] | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    officeRequest<{ versions: OfficeVersion[] }>(`${endpoint}/offices/${officeId}/versions`, { failure: "Could not load the earlier versions." })
+      .then((result) => { if (active) setVersions(result.versions); }, (cause: Error) => { if (active) setMessage({ text: cause.message, error: true }); });
+    return () => { active = false; };
+  }, [endpoint, officeId, revision]);
+  const restore = async (version: OfficeVersion) => {
+    setBusy(true); setMessage(null);
+    try {
+      const { warning } = await officeRequest<Stored>(`${endpoint}/offices/${officeId}/versions/${version.id}/restore`, { method: "POST", failure: "Could not restore this version." });
+      setMessage({ text: `${version.kind === "props" ? "The furniture" : "The map"} of ${TIME.format(new Date(version.replacedAt))} is back.${warning ? ` ${warning}` : ""}`, error: false });
+      setChosen(null); setRevision((value) => value + 1);
+    } catch (cause) { setMessage({ text: (cause as Error).message, error: true }); }
+    finally { setBusy(false); }
+  };
+  return <section className="office-versions" aria-labelledby="office-versions-title">
+    <strong id="office-versions-title">Earlier versions</strong>
+    <p>{VERSIONS_KEPT_TEXT}</p>
+    {message && <p className={message.error ? "auth-error" : "manager-notice"} role={message.error ? "alert" : "status"}>{message.text}</p>}
+    {versions === null ? !message && <p role="status">Loading…</p> : versions.length === 0 ? <p>Nothing has been changed yet.</p> : <ul>{versions.map((version) => <li key={version.id}>
+      <div><strong>{versionTitle(version)}</strong><small>{TIME.format(new Date(version.replacedAt))}, before a change by {version.replacedBy}</small></div>
+      {chosen !== version.id ? <button type="button" className="lobby-button" disabled={busy} onClick={() => { setChosen(version.id); setMessage(null); }}>Restore</button>
+        : <div className="office-version-confirm"><p>{versionQuestion(version)}</p><button type="button" className="lobby-button" disabled={busy} onClick={() => setChosen(null)}>Cancel</button><button type="button" className="lobby-button primary" disabled={busy} onClick={() => void restore(version)}>{busy ? "Restoring…" : "Restore this version"}</button></div>}
+    </li>)}</ul>}
+  </section>;
+}

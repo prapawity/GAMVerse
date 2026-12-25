@@ -67,3 +67,9 @@ test("a stale denied lookup cannot terminate newer navigation feedback", async (
   messages.invalidate(f.client.sessionId); reject(new Error("Desk removed")); await command;
   assert.deepEqual(f.events, []);
 });
+test("a person who asks too often gets an answer but no lookup", async () => {
+  const f = fixture();
+  await new DeskMessages(OFFICE_ID, { ...f.state, admit: () => false }, { destination: f.destination }).command(f.client, { deskId: DESK_ID });
+  assert.deepEqual([f.lookups, f.starts], [[], []]);
+  assert.deepEqual(f.events, [{ status: "unreachable", message: "Desk lookup is busy. Try again shortly." }]);
+});

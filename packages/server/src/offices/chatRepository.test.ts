@@ -27,20 +27,15 @@ test("DM history binds requester target pair and same-conversation cursor inside
     store,
     async () => "user",
   );
-  assert.deepEqual(calls[0]!.values.slice(0, 5), [
+  assert.deepEqual(calls[0]!.values.slice(0, 4), [
     OFFICE_ID,
-    "dm",
     "carol",
     "bob",
     null,
   ]);
-  assert.match(calls[0]!.sql, /office_id=\$1 AND scope=\$2/);
-  assert.match(calls[0]!.sql, /sender_username=\$3 AND recipient_username=\$4/);
-  assert.match(calls[0]!.sql, /sender_username=\$4 AND recipient_username=\$3/);
-  assert.match(
-    calls[0]!.sql,
-    /EXISTS\(SELECT 1 FROM conversation WHERE id=\$5::bigint\)/,
-  );
+  assert.match(calls[0]!.sql, /office_id=\$1 AND scope='dm'/);
+  assert.match(calls[0]!.sql, /sender_username=\$2 AND recipient_username=\$3/);
+  assert.match(calls[0]!.sql, /sender_username=\$3 AND recipient_username=\$2/);
   assert.equal(calls[0]!.sql.includes("carol"), false);
 });
 test("cross-office nonmember and nonmember DM target rejected before history query", async () => {
@@ -127,25 +122,14 @@ test("foreign cursor returns nothing and cross-office rows never enter history",
   );
 });
 
-test("persist prunes the shared office pool atomically and always releases connection", async () => {
+test("storing a message is one insert: it neither counts, locks the office nor deletes others", async () => {
   const calls: { sql: string; values?: unknown[] }[] = [];
-  let released = false;
-  const client = {
+  const store = {
     query: async (sql: string, values?: unknown[]) => {
       calls.push({ sql, values });
-      return {
-        rows: sql.startsWith("INSERT")
-          ? [{ id: "73", created_at: SENT_AT }]
-          : sql.startsWith("SELECT count")
-            ? [{ count: "10001" }]
-            : [],
-      };
+      return { rows: [{ id: "73", created_at: SENT_AT }] };
     },
-    release: () => {
-      released = true;
-    },
-  };
-  const pool = { connect: async () => client } as unknown as Pool;
+  } as unknown as Pool;
   const message = {
     id: "",
     officeId: OFFICE_ID,
@@ -155,54 +139,21 @@ test("persist prunes the shared office pool atomically and always releases conne
     text: "message",
     createdAt: SENT_AT.toISOString(),
   };
-  assert.deepEqual(await persistChatMessage(message, pool), {
+  assert.deepEqual(await persistChatMessage(message, store), {
     id: "73",
     createdAt: SENT_AT.toISOString(),
   });
-  assert.equal(released, true);
-  assert.equal(calls[0]!.sql, "BEGIN");
-  assert.equal(calls.at(-1)!.sql, "COMMIT");
-  const prune = calls.find((call) => call.sql.startsWith("DELETE"))!;
-  assert.deepEqual(prune.values, [OFFICE_ID, 0]);
-  assert.match(prune.sql, /WHERE office_id=\$1/);
-  assert.match(prune.sql, /ORDER BY id ASC LIMIT 1 OFFSET \$2/);
-  assert.equal(prune.sql.includes("scope="), false);
-});
-test("persistence failure rolls back, releases and never reports a message id", async () => {
-  const calls: string[] = [];
-  let released = false;
-  const client = {
-    query: async (sql: string) => {
-      calls.push(sql);
-      if (sql.startsWith("DELETE")) throw new Error("prune unavailable");
-      return {
-        rows: sql.startsWith("SELECT count")
-          ? [{ count: "10001" }]
-          : [{ id: "74", created_at: SENT_AT }],
-      };
-    },
-    release: () => {
-      released = true;
-    },
-  };
-  const pool = { connect: async () => client } as unknown as Pool;
+  assert.equal(calls.length, 1);
+  assert.match(calls[0]!.sql, /^INSERT INTO app_office_chat_messages/);
+  assert.deepEqual(calls[0]!.values, [OFFICE_ID, "dm", "alice", "bob", "message"]);
   await assert.rejects(
-    persistChatMessage(
-      {
-        id: "",
-        officeId: OFFICE_ID,
-        scope: "office",
-        senderUsername: "alice",
-        text: "message",
-        createdAt: SENT_AT.toISOString(),
+    persistChatMessage(message, {
+      query: async () => {
+        throw new Error("storage unavailable");
       },
-      pool,
-    ),
-    /prune unavailable/,
+    } as unknown as Pool),
+    /storage unavailable/,
   );
-  assert.equal(calls.at(-1), "ROLLBACK");
-  assert.equal(calls.includes("COMMIT"), false);
-  assert.equal(released, true);
 });
 test("history binds page-size and descending cursor limits for consecutive pages", async () => {
   const rows = Array.from({ length: 60 }, (_, index) =>
@@ -238,38 +189,8 @@ test("history binds page-size and descending cursor limits for consecutive pages
     async () => "user",
   );
   const query = calls.at(-1)!;
-  assert.equal(query.values[4], "100");
-  assert.equal(query.values[5], 50);
-  assert.match(query.sql, /id<\$5::bigint/);
-  assert.match(query.sql, /ORDER BY id DESC LIMIT \$6/);
-});
-
-test("normal retained office skips deletion scan", async () => {
-  const calls: string[] = [];
-  const client = {
-    query: async (sql: string) => {
-      calls.push(sql);
-      return {
-        rows: sql.startsWith("INSERT")
-          ? [{ id: "7", created_at: SENT_AT }]
-          : [{ count: "2" }],
-      };
-    },
-    release: () => {},
-  };
-  await persistChatMessage(
-    {
-      id: "",
-      officeId: OFFICE_ID,
-      scope: "office",
-      senderUsername: "alice",
-      text: "hi",
-      createdAt: SENT_AT.toISOString(),
-    },
-    { connect: async () => client } as unknown as Pool,
-  );
-  assert.equal(
-    calls.some((sql) => sql.startsWith("DELETE")),
-    false,
-  );
+  assert.equal(query.values[3], "100");
+  assert.equal(query.values[4], 50);
+  assert.match(query.sql, /id<COALESCE\(\$4::bigint/);
+  assert.match(query.sql, /ORDER BY id DESC LIMIT \$5/);
 });

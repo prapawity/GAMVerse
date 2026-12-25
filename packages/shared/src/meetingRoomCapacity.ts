@@ -1,12 +1,12 @@
 import { readRoomLayoutProps } from "./roomLayoutProps.js";
-import { ROOM_PROP_CATALOG, roomPropSeatAnchors, type RoomLayoutProp, type RoomLayoutZone } from "./roomLayout.js";
+import { ROOM_PROP_CATALOG, roomPropDefinition, roomPropSeatAnchors, type RoomLayoutProp, type RoomLayoutZone } from "./roomLayout.js";
 
 /** Counts authored sit-interaction anchors that physically fall within each meeting zone. */
 export function countMeetingRoomSeats(zones: readonly RoomLayoutZone[], props: readonly RoomLayoutProp[]) {
   const seatsByZone = new Map<string, number>();
   for (const zone of zones) if (zone.kind === "meeting") seatsByZone.set(zone.id, 0);
   for (const prop of props) {
-    const definition = ROOM_PROP_CATALOG.find(item => item.asset === prop.asset);
+    const definition = roomPropDefinition(prop.asset);
     if (definition?.interaction !== "sit") continue;
     for (const seat of roomPropSeatAnchors(prop, definition)) {
       const zone = zones.find(candidate => candidate.kind === "meeting"

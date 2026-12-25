@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { appendChatMessage, chatThreadKey } from "./socialState";
 import { ChatPanelView } from "./ChatPanelView";
 import { chatThreads } from "./chatPresentation";
+import { useChatThreads } from "./useChatThreads";
 import type { ChatMessage, ChatTransport } from "./chatTypes";
 import { playSocialNotificationSound } from "../../audio/notificationSounds";
 
@@ -41,11 +42,9 @@ export function ChatPanel({
   const [openedThreads, setOpenedThreads] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [unread, setUnread] = useState<Record<string, number>>({});
+  const { summaries, unread, noteUnread } = useChatThreads({ endpoint, officeId, username, connection: room, messages, openThread: visible ? thread : null });
   const officeRef = useRef(officeId);
   officeRef.current = officeId;
-  const selectionRef = useRef({ thread, visible });
-  selectionRef.current = { thread, visible };
   const selectThread = useCallback((nextThread: string) => {
     setThread(nextThread);
     setOpenedThreads((current) => [...new Set([...current, nextThread])]);
@@ -54,29 +53,17 @@ export function ChatPanel({
     if (target) selectThread(`dm:${target}`);
   }, [target, targetRevision, selectThread]);
   useEffect(() => {
-    if (visible) setUnread((current) => ({ ...current, [thread]: 0 }));
-  }, [visible, thread]);
-  useEffect(() => {
     onUnread(Object.values(unread).reduce((sum, count) => sum + count, 0));
   }, [unread, onUnread]);
   useEffect(() => {
     setMessages([]);
-    setUnread({});
     if (!room) return;
     const removeMessage = room.onMessage(
       "chat-message",
       (message: ChatMessage) => {
         setMessages((current) => appendChatMessage(current, message));
         const key = chatThreadKey(message, username);
-        const selected = selectionRef.current;
-        const unreadMessage = message.senderUsername !== username && (!selected.visible || key !== selected.thread);
-        if (unreadMessage) {
-          playSocialNotificationSound("chat");
-          setUnread((current) => ({
-            ...current,
-            [key]: (current[key] ?? 0) + 1,
-          }));
-        }
+        if (message.senderUsername !== username && noteUnread(key)) playSocialNotificationSound("chat");
         if (message.scope === "nearby") onNearby(message);
       },
     );
@@ -89,7 +76,7 @@ export function ChatPanel({
       removeMessage();
       removeError();
     };
-  }, [room, officeId, username, onNearby]);
+  }, [room, officeId, username, onNearby, noteUnread]);
   const threadMessages = messages.filter(
     (message) => chatThreadKey(message, username) === thread,
   );
@@ -130,7 +117,8 @@ export function ChatPanel({
   return createPortal(
     <ChatPanelView
       thread={thread}
-      threads={chatThreads(messages, username, openedThreads)}
+      threads={chatThreads(messages, username, openedThreads, summaries)}
+      summaries={summaries}
       username={username}
       unread={unread}
       messages={threadMessages}

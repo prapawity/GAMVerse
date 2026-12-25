@@ -25,27 +25,17 @@ export interface ReconnectableOfficeRoom {
 export const WITH_ERROR_CLOSE_CODE = 4002;
 export const ABNORMAL_CLOSE_CODE = 1006;
 export const CONSENTED_CLOSE_CODE = 4000;
-export const REPLACED_CLOSE_CODE = 4001;
-export const REMOVED_CLOSE_CODE = 4004;
 // SDK backoff: 0.5 + 1 + 2 + 6 * 3 = 21.5 s, covering the 20 s seat window.
 export const RECONNECT_MAX_RETRIES_COUNT = 9;
 export const RECONNECT_INITIAL_DELAY_MS = 250;
 export const RECONNECT_MAX_DELAY_MS = 3_000;
 export const RECONNECT_MIN_UPTIME_MS = 0;
-export const FRESH_JOIN_DELAY_MS = 1_000;
-export const FRESH_JOIN_MAX_RETRIES_COUNT = 5;
-export const FRESH_JOIN_MAX_DELAY_MS = 4_000;
-export const RETRY_BACKOFF_MULTIPLIER = 2;
 export const DROP_EVENT_LABEL = "office.connection.dropped";
 export const LEAVE_EVENT_LABEL = "office.connection.left";
 const CLOSE_EVENT_LABEL = "office.connection.closed";
 
 export function reconnectCloseCode(code: number): number {
   return code === WITH_ERROR_CLOSE_CODE ? ABNORMAL_CLOSE_CODE : code;
-}
-
-export function shouldFreshJoin(code: number, wasReconnecting: boolean): boolean {
-  return wasReconnecting && ![CONSENTED_CLOSE_CODE, REPLACED_CLOSE_CODE, REMOVED_CLOSE_CODE].includes(code);
 }
 
 /** Adapt the public transport event seam, before Room destroys itself on 4002. */

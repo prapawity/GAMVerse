@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   chatThreadKey,
   appendChatMessage,
-  spotlightAudioVolume,
   mediaTileKey,
   canPublishSpotlight,
 } from "./socialState";
@@ -38,11 +37,6 @@ test("history/live overlap is deduplicated without losing earlier messages", () 
     { id: "b" },
   ]);
 });
-test("DND silences spotlight and matching zone audio prevents duplicate playback", () => {
-  assert.equal(spotlightAudioVolume(true, false), 0);
-  assert.equal(spotlightAudioVolume(false, true), 0);
-  assert.equal(spotlightAudioVolume(false, false), 1);
-});
 test("tile identity includes the room so a zone teardown cannot remove spotlight", () => {
   assert.notEqual(
     mediaTileKey("zone", "speaker", "camera"),
@@ -73,22 +67,6 @@ test("spotlight session key ignores publisher count but follows epoch and pause"
 test("DM selection uses account normalization", () => {
   assert.equal(policy.dmThreadForUsername("  ALIce  "), "dm:alice");
   assert.equal(policy.dmThreadForUsername("bad username"), null);
-});
-
-test("camera publishing intent survives an unrelated epoch but stops with spotlight removal", () => {
-  assert.equal(policy.shouldRestoreSpotlightCamera("a", "b", true, true), true);
-  assert.equal(
-    policy.shouldRestoreSpotlightCamera("a", "b", false, true),
-    false,
-  );
-  assert.equal(
-    policy.shouldRestoreSpotlightCamera(null, "b", true, true),
-    false,
-  );
-  assert.equal(
-    policy.shouldRestoreSpotlightCamera("a", "b", true, false),
-    false,
-  );
 });
 
 test("realtime replacement keeps last spotlight snapshot only within the same office", () => {

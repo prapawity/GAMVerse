@@ -1,3 +1,4 @@
+import { MediaAudience } from "./mediaAudience.js";
 import { zoneMediaReady, type ZoneMediaDescriptor } from "./zoneMediaDescriptor.js";
 import type { ConversationTokenMode } from "@gammyverse/shared";
 import { createHash } from "node:crypto";
@@ -28,6 +29,17 @@ function getZoneRoomService() {
   return zoneRoomService;
 }
 
+/** Watches every room a ticket was issued for. */
+export const mediaAudience = new MediaAudience({
+  occupancy: async roomNames => new Map((await getZoneRoomService().listRooms(roomNames)).map(room => [room.name, room.numParticipants])),
+  identities: async roomName => {
+    try { return (await getZoneRoomService().listParticipants(roomName)).map(participant => participant.identity); }
+    catch (error) { if (error instanceof ServerError && error.code === "not_found") return []; throw error; }
+  },
+  remove: removeZoneParticipants,
+  nowMs: Date.now,
+});
+
 export function liveKitIdentity(username: string, sessionToken: string) {
   const suffix = createHash("sha256").update(sessionToken).digest("hex").slice(0, 16);
   return `${username}-${suffix}`;
@@ -49,6 +61,8 @@ export function privateVoiceRoomName(officeId: string, zoneId: string) {
   return `office-${officeId}-private-${zoneId}`;
 }
 
+/** What a speaker may share, in a conversation as in the spotlight. */
+const PUBLISH_SOURCES = [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO];
 const MEETING_TOKEN_TTL_SECONDS = 300;
 const SPATIAL_TOKEN_TTL_SECONDS = 60;
 async function createSpatialMediaToken(username: string, identity: string, roomName: string, ttlSeconds: number, mode: ConversationTokenMode) {
@@ -56,8 +70,9 @@ async function createSpatialMediaToken(username: string, identity: string, roomN
   const token = new AccessToken(apiKey, apiSecret, { identity, name: username, ttl: ttlSeconds });
   const publish = mode === "join";
   token.addGrant({ roomJoin: true, room: roomName, canPublish: publish,
-    canPublishSources: publish ? [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE] : [],
+    canPublishSources: publish ? PUBLISH_SOURCES : [],
     canSubscribe: true, canPublishData: false });
+  mediaAudience.watch(roomName);
   return { url, roomName, token: await token.toJwt() };
 }
 const ZONE_MEDIA_NOT_READY_LABEL = "Zone media is not ready.";
@@ -98,18 +113,10 @@ export async function createProximityAudioToken(username: string, identity: stri
   return createSpatialMediaToken(username, identity, proximityRoomName(officeId, groupId), SPATIAL_TOKEN_TTL_SECONDS, mode);
 }
 
-export async function revokeProximityParticipants(officeId: string, groupId: string, identities: string[]) {
-  if (identities.length === 0) return;
-  const roomName = proximityRoomName(officeId, groupId);
-  const service = getRoomService();
-  const rooms = await service.listRooms([roomName]);
-  if (rooms.length === 0) return;
-  const participants = await service.listParticipants(roomName);
-  const activeIdentities = new Set(participants.map((participant) => participant.identity));
-  const revokeTokenTs = BigInt(Math.floor(Date.now() / 1000));
-  await Promise.all(identities.filter((identity) => activeIdentities.has(identity)).map((identity) =>
-    service.removeParticipant(roomName, identity, { revokeTokenTs }),
-  ));
+/** Removes the people who left a proximity group. The room lives on for the others, so its tickets are not revoked, and
+ *  an identity that is a member again (a second tab, a quick return) is left alone. */
+export async function removeProximityLeavers(officeId: string, groupId: string, leavers: readonly string[], members: ReadonlySet<string>) {
+  await removeZoneParticipants(proximityRoomName(officeId, groupId), leavers.filter(identity => !members.has(identity)));
 }
 
 export function voiceRoomNameForModeration(officeId: string, kind: "meeting" | "private" | "proximity", id: string) {
@@ -118,17 +125,17 @@ export function voiceRoomNameForModeration(officeId: string, kind: "meeting" | "
   return proximityRoomName(officeId, id);
 }
 
-export async function muteVoiceParticipantTracks(roomName: string, identities: string[], source: "microphone" | "camera" | "screen_share") {
+const MODERATED_SOURCES = { microphone: [TrackSource.MICROPHONE], camera: [TrackSource.CAMERA], screen_share: [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO] };
+export async function muteVoiceParticipantTracks(roomName: string, identities: string[], source: keyof typeof MODERATED_SOURCES,
+  service: Pick<RoomServiceClient, "listRooms" | "listParticipants" | "mutePublishedTrack"> = getRoomService()) {
   if (identities.length === 0) return 0;
-  const sourceValue = source === "microphone" ? TrackSource.MICROPHONE : source === "camera" ? TrackSource.CAMERA : TrackSource.SCREEN_SHARE;
-  const service = getRoomService();
   const rooms = await service.listRooms([roomName]);
   if (rooms.length === 0) return 0;
   const identitySet = new Set(identities);
   const participants = (await service.listParticipants(roomName)).filter((participant) => identitySet.has(participant.identity));
   let mutedCount = 0;
   for (const participant of participants) {
-    for (const track of participant.tracks.filter((item) => item.source === sourceValue && !item.muted)) {
+    for (const track of participant.tracks.filter((item) => MODERATED_SOURCES[source].includes(item.source) && !item.muted)) {
       await service.mutePublishedTrack(roomName, participant.identity, track.sid, true);
       mutedCount += 1;
     }
@@ -141,7 +148,8 @@ const TOKEN_TIMESTAMP_DIVISOR_MS = 1000;
 export async function createSpotlightToken(username: string, identity: string, roomName: string, publish: boolean) {
   const { url, apiKey, apiSecret } = liveKitConfig();
   const token = new AccessToken(apiKey, apiSecret, { identity, name: username, ttl: SPOTLIGHT_TOKEN_TTL_SECONDS });
-  token.addGrant({roomJoin:true, room:roomName, canPublish:publish, canPublishSources:publish ? [TrackSource.MICROPHONE,TrackSource.CAMERA] : [], canSubscribe:true, canPublishData:false});
+  token.addGrant({roomJoin:true, room:roomName, canPublish:publish, canPublishSources:publish ? PUBLISH_SOURCES : [], canSubscribe:true, canPublishData:false});
+  mediaAudience.watch(roomName);
   return {url,roomName,token:await token.toJwt()};
 }
 export async function revokeSpotlightParticipant(roomName: string, identity: string, service: Pick<RoomServiceClient, "removeParticipant"> = getRoomService()) {

@@ -16,8 +16,6 @@ export async function createVoiceRoom(): Promise<VoiceRoomAdapter<Room>> {
       // Membership rotation disconnects proximity rooms; the session republishes only after a fresh grant.
       stopLocalTrackOnUnpublish: false,
       ...mediaDeviceCaptureDefaults(devices),
-      ...(typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype
-        ? { audioOutput: { deviceId: devices.audiooutput } } : {}),
     }),
     events: RoomEvent,
     disconnectError: reason => reason === DisconnectReason.CLIENT_INITIATED

@@ -6,7 +6,7 @@ import { studioOrdinals } from "./campusStudioVariety.js";
 import { MEETING_SHOWCASE_COUNT, meetingShowcasePlacements } from "./campusMeetingShowcase.js";
 import { outdoorShowcaseProps } from "./campusOutdoorShowcase.js";
 
-import { ROOM_PROP_CATALOG, roomPropPlacementSupport, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone } from "./roomLayout.js";
+import { roomPropDefinition, roomPropPlacementSupport, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone } from "./roomLayout.js";
 
 const MAX_STARTER_ROOM_PROPS_COUNT = 72;
 const DEFAULT_ROTATION_RAD = 0;
@@ -18,7 +18,7 @@ const OUTSIDE_ROOM_LABEL = "A starter furnishing does not fit inside its room.";
 
 function starterProp(zone: RoomLayoutZone, placement: StarterPlacement, placed: readonly RoomLayoutProp[]): RoomLayoutProp {
   const asset = placement.asset;
-  const catalog = ROOM_PROP_CATALOG.find(item => item.asset === asset);
+  const catalog = roomPropDefinition(asset);
   if (!catalog) throw new Error(MISSING_ASSET_LABEL);
   const prop: RoomLayoutProp = {
     id: `${zone.id}-starter-${placement.key}`, asset: catalog.asset,

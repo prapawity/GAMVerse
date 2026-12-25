@@ -47,3 +47,8 @@
   .lobby-intro-heading h1 { flex: 1 0 100%; }
   .lobby-intro-actions { width: 100%; flex-wrap: wrap; }
 }
+
+.app-update-banner { position: fixed; z-index: 999; bottom: max(96px, calc(env(safe-area-inset-bottom) + 84px)); left: 50%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; width: max-content; max-width: calc(100vw - 32px); transform: translateX(-50%); padding: 10px 14px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); color: var(--color-ink); box-shadow: 0 8px 28px rgba(16, 19, 49, .22); font: 500 13px/1.45 "DM Sans", sans-serif; }
+.app-update-banner button { padding: 7px 13px; border: 0; border-radius: 999px; background: var(--color-primary); color: var(--color-on-primary, #fff); font: inherit; font-weight: 650; cursor: pointer; }
+.app-update-banner button.is-quiet { background: transparent; color: var(--color-ink); text-decoration: underline; }
+.app-update-banner button:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }

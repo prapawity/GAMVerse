@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildMapPropsPatch, type RoomLayout } from "@gammyverse/shared";
-import { createLeadingTrailingScheduler, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates.js";
+import { createLeadingTrailingScheduler, missedMapChange, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates.js";
 
 const layout = (x = 0): RoomLayout => ({ version: 1, props: [{ id: "p", asset: "a", x, z: 0, width: 1, depth: 1, rotation: 0, collision: false }] as never, zones: [], walls: [], doors: [] });
 
@@ -75,4 +75,12 @@ test("an old patch is ignored, and a gap or unknown base asks for the full map",
   assert.equal(resolvePropsPatch(null, buildMapPropsPatch(mapOf("a"), mapOf("a", "b"), 1, 2, 7)).kind, "resync");
   assert.equal(resolvePropsPatch({ config: mapOf("a"), configVersion: 7 }, buildMapPropsPatch(mapOf("a"), mapOf("a", "b"), 1, 2, 7)).kind, "resync");
   assert.equal(resolvePropsPatch(base, { nonsense: true }).kind, "resync");
+});
+
+test("a map change that was saved during a network drop is noticed after the reconnect", () => {
+  const known = { config: {}, configVersion: 4, revision: 7 };
+  assert.equal(missedMapChange(known, { revision: 9 }), true);
+  assert.equal(missedMapChange(known, { revision: 7 }), false, "nothing changed, so 100 people do not all load the map");
+  assert.equal(missedMapChange(null, { revision: 9 }), false, "the first map is still on its way");
+  assert.equal(missedMapChange(known, { revision: "9" }), false);
 });

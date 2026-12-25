@@ -24,6 +24,7 @@ function presenter() {
   let choose = async (): Promise<readonly never[]> => { const next = screen(); screens.push(next); return [next.track]; };
   const share = new ScreenShare({
     capture: () => choose(), publish: async (to, track) => { if (refuse) throw new Error("refused"); log.push(`shown in ${(to as unknown as Room).name}`); await to.localParticipant.publishTrack(track); },
+    unpublish: to => (to as unknown as Room).localParticipant.unpublishTrack(),
     show: view => views.push(view), audienceChanged: () => { listChanges++; }, failed: error => errors.push(error.message),
     schedule: (run, delayMs) => { const timer = { run, atMs: nowMs + delayMs }; timers.push(timer); return () => { const at = timers.indexOf(timer); if (at >= 0) timers.splice(at, 1); }; }, nowMs: () => nowMs,
   });

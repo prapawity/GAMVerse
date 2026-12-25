@@ -27,6 +27,8 @@ export interface ShareDependencies {
   /** Lets the person choose a screen. The first track is the picture. */
   capture(): Promise<readonly LocalTrack[]>;
   publish(room: ShareRoom, track: LocalTrack): Promise<unknown>;
+  /** The capture has ended already. */
+  unpublish(room: ShareRoom, track: LocalTrack): Promise<unknown>;
   /** The picture goes out in a room, for the first time or again after a repair. */
   published?(track: LocalTrack): void;
   unpublished?(): void;
@@ -218,7 +220,7 @@ export class ScreenShare {
     // First let go of the screen, then tell the voice server, which may not answer.
     for (const track of capture.tracks) {
       track.stop();
-      void room?.localParticipant.unpublishTrack(track, true).catch(() => {});
+      if (room) void this.dependencies.unpublish(room, track).catch(() => {});
     }
     this.show(view);
   }

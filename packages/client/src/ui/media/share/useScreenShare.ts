@@ -4,6 +4,7 @@ import type { VoiceAudience } from "../voiceAudience";
 import { captureScreen } from "./screenCapture";
 import { screenStartOptions, ShareRate } from "./shareRate";
 import { ScreenShare, type ShareFacts } from "./screenShare";
+import { unpublishScreen } from "./unpublishScreen";
 import { isCapturing, NO_SHARE, type ShareAction, type ShareView } from "./shareView";
 
 export interface MyScreen { readonly share: ScreenShare; readonly view: ShareView; /** The browser takes the picture, whether or not somebody sees it. */ readonly capturing: boolean; /** What the others see, for a small picture of it. */ readonly picture: LocalVideoTrack | null; act(action: ShareAction): void }
@@ -14,7 +15,7 @@ export function useScreenShare({ snapshot, mode, voiceOff, me }: ShareFacts, pla
   const share = useMemo(() => {
     const rate = new ShareRate();
     const share: ScreenShare = new ScreenShare({
-      capture: () => captureScreen(), publish: (room, track) => room.localParticipant.publishTrack(track, screenStartOptions(track)),
+      capture: () => captureScreen(), publish: (room, track) => room.localParticipant.publishTrack(track, screenStartOptions(track)), unpublish: unpublishScreen,
       published: track => rate.published(track), unpublished: () => rate.stop(),
       show: (view, picture) => setShown({ view, picture }), audienceChanged: () => audience.refresh(), failed: error => failed(error.message),
     });

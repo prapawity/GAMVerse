@@ -1,3 +1,4 @@
+import { MediaAudience } from "./mediaAudience.js";
 import { zoneMediaReady, type ZoneMediaDescriptor } from "./zoneMediaDescriptor.js";
 import type { ConversationTokenMode } from "@gammyverse/shared";
 import { createHash } from "node:crypto";
@@ -27,6 +28,17 @@ function getZoneRoomService() {
   zoneRoomService ??= createRoomService(ZONE_MEDIA_REQUEST_TIMEOUT_SECONDS);
   return zoneRoomService;
 }
+
+/** Watches every room a ticket was issued for. */
+export const mediaAudience = new MediaAudience({
+  occupancy: async roomNames => new Map((await getZoneRoomService().listRooms(roomNames)).map(room => [room.name, room.numParticipants])),
+  identities: async roomName => {
+    try { return (await getZoneRoomService().listParticipants(roomName)).map(participant => participant.identity); }
+    catch (error) { if (error instanceof ServerError && error.code === "not_found") return []; throw error; }
+  },
+  remove: removeZoneParticipants,
+  nowMs: Date.now,
+});
 
 export function liveKitIdentity(username: string, sessionToken: string) {
   const suffix = createHash("sha256").update(sessionToken).digest("hex").slice(0, 16);
@@ -58,6 +70,7 @@ async function createSpatialMediaToken(username: string, identity: string, roomN
   token.addGrant({ roomJoin: true, room: roomName, canPublish: publish,
     canPublishSources: publish ? [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE] : [],
     canSubscribe: true, canPublishData: false });
+  mediaAudience.watch(roomName);
   return { url, roomName, token: await token.toJwt() };
 }
 const ZONE_MEDIA_NOT_READY_LABEL = "Zone media is not ready.";
@@ -134,6 +147,7 @@ export async function createSpotlightToken(username: string, identity: string, r
   const { url, apiKey, apiSecret } = liveKitConfig();
   const token = new AccessToken(apiKey, apiSecret, { identity, name: username, ttl: SPOTLIGHT_TOKEN_TTL_SECONDS });
   token.addGrant({roomJoin:true, room:roomName, canPublish:publish, canPublishSources:publish ? [TrackSource.MICROPHONE,TrackSource.CAMERA] : [], canSubscribe:true, canPublishData:false});
+  mediaAudience.watch(roomName);
   return {url,roomName,token:await token.toJwt()};
 }
 export async function revokeSpotlightParticipant(roomName: string, identity: string, service: Pick<RoomServiceClient, "removeParticipant"> = getRoomService()) {

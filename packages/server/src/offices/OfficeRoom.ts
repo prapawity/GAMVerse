@@ -921,6 +921,22 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     });
   }
 
+  /** Who may be in each voice room at this moment, by the rules that issue its tickets. */
+  static mediaAudiences(): Map<string, Set<string>> {
+    const audiences = new Map<string, Set<string>>();
+    const admit = (roomName: string | undefined, identity: string) => { if (roomName) audiences.set(roomName, (audiences.get(roomName) ?? new Set()).add(identity)); };
+    for (const rooms of OfficeRoom.roomsByOffice.values()) for (const room of rooms) for (const [sessionId, username] of room.usernamesBySessionId) {
+      const identity = room.mediaIdentityBySessionId.get(sessionId);
+      if (!identity || room.sessionSecurity.isRevoked(sessionId) || room.sessionSecurity.activeSession(username) !== sessionId) continue;
+      admit(room.spotlight?.grant(username, false)?.roomName, identity);
+      const zoneId = room.mediaZoneBySessionId.get(sessionId)?.id;
+      const groupId = room.proximityGroups.get(sessionId);
+      if (zoneId) { if (room.privacy?.mayHear(sessionId, zoneId)) admit(room.privacy.descriptor(zoneId).roomName, identity); }
+      else if (groupId) admit(proximityRoomName(room.officeId, groupId), identity);
+    }
+    return audiences;
+  }
+
   static getSpotlight(officeId: string, username: string, identity: string) {
     const rooms = [...(OfficeRoom.roomsByOffice.get(officeId) ?? [])];
     return rooms.find((room) =>

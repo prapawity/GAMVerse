@@ -40,19 +40,28 @@ function office() {
 test("entering a room tells the media server who may listen, as soon as the connection stands", async () => {
   const { calls, parts } = office(); const room = new FakeRoom(); const listener = officeVoiceListener(parts);
   listener.roomChanged!(room.as(), meeting);
-  assert.deepEqual(calls, ["viewer.room room", "all sound off, spotlight false", "room room meeting", "activity room"]);
+  assert.deepEqual(calls, ["viewer.room room", "all sound off, spotlight false", "room room meeting"], "nobody hears anything of this room yet");
   await room.connect();
   assert.deepEqual(room.permissions, [{ allowAll: false, people: ["anna-media"] }]);
 });
 
+const works = (connected: boolean) => ({ target: meeting, connected, muted: false, busy: false, reconnecting: !connected, problem: null, error: null });
+test("the office shows a microphone as on only while its sound gets through", () => {
+  const { calls, parts } = office(); const listener = officeVoiceListener(parts); const room = new FakeRoom(); listener.roomChanged!(room.as(), meeting);
+  const told = () => calls.splice(0).filter(call => call.startsWith("activity")); told();
+  listener.stateChanged(works(true)); listener.stateChanged(works(true)); assert.deepEqual(told(), ["activity room"]);
+  listener.stateChanged(works(false)); room.emit(RoomEvent.TrackMuted); assert.deepEqual(told(), ["activity null"]);
+  listener.stateChanged(works(true)); assert.deepEqual(told(), ["activity room"]);
+});
+
 test("a camera that is switched on reaches the preview, the office and the listener list; a microphone is prepared too", () => {
-  const { calls, parts } = office(); let refreshed = 0; const listener = officeVoiceListener({ ...parts, audience: { enter() {}, refresh() { refreshed++; } } }); const room = new FakeRoom().as();
+  const { calls, parts } = office(); let refreshed = 0; const listener = officeVoiceListener({ ...parts, audience: { enter() {}, refresh() { refreshed++; } } }); const room = new FakeRoom().as(); listener.roomChanged!(room, meeting); listener.stateChanged(works(true)); calls.length = 0;
   listener.localTracksChanged!(room, { source: "camera" } as never); assert.equal(refreshed, 1); assert.deepEqual(calls, ["own room", "activity room"]);
   listener.localTracksChanged!(room, { source: "microphone", audioTrack: {} } as never); assert.equal(refreshed, 2); assert.equal(calls.at(-1), "microphone room …");
 });
 
 test("only sound is played, and a room that was left reports nothing any more", () => {
-  const { calls, parts } = office(); const listener = officeVoiceListener(parts); const room = new FakeRoom(); listener.roomChanged!(room.as(), meeting); calls.length = 0;
+  const { calls, parts } = office(); const listener = officeVoiceListener(parts); const room = new FakeRoom(); listener.roomChanged!(room.as(), meeting); listener.stateChanged(works(true)); calls.length = 0;
   const participant = { identity: "anna-0123456789abcdef", name: "Anna" } as never;
   for (const kind of ["video", "audio"]) { listener.trackSubscribed!(room.as(), { kind } as never, { source: "microphone" } as never, participant, meeting); listener.trackUnsubscribed!(room.as(), { kind } as never, participant); }
   assert.deepEqual(calls, ["sound on … …", "sound off …"]);

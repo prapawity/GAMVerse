@@ -1,0 +1,59 @@
+import type { DisconnectReason, LocalParticipant, LocalTrackPublication, RemoteParticipant, RemoteTrack, RemoteTrackPublication, RoomConnectOptions, RoomEvent, RoomEventCallbacks } from "livekit-client";
+import type { VoicePath } from "./voicePath";
+import type { VoiceProblem } from "./voiceProblem";
+import type { Schedule } from "./voiceRetry";
+import type { VoiceMediaStopReason } from "./voiceSessionNotices";
+import type { VoiceTarget } from "./voiceTarget";
+
+/** Small SDK seam: tests replace only the room and token transport. */
+export interface VoiceRoom {
+  connect(url: string, token: string, options?: RoomConnectOptions): Promise<void>;
+  disconnect(stopTracks?: boolean): Promise<void>;
+  localParticipant: Pick<LocalParticipant, "setMicrophoneEnabled" | "setCameraEnabled" | "setScreenShareEnabled"> & Partial<Pick<LocalParticipant, "isCameraEnabled" | "isScreenShareEnabled" | "audioTrackPublications" | "videoTrackPublications" | "publishTrack" | "unpublishTrack">>;
+  remoteParticipants?: ReadonlyMap<string, RemoteParticipant>;
+  on<E extends keyof RoomEventCallbacks>(event: E, listener: RoomEventCallbacks[E]): this;
+  off<E extends keyof RoomEventCallbacks>(event: E, listener: RoomEventCallbacks[E]): this;
+}
+export interface VoiceSessionState {
+  target: VoiceTarget | null;
+  /** Sound gets through: true only while this person can be heard and can hear. */
+  connected: boolean;
+  muted: boolean;
+  busy: boolean;
+  /** Voice was lost and is being retried. */
+  reconnecting: boolean;
+  /** Why the last try did not work, until voice is back. */
+  problem: VoiceProblem | null;
+  error: Error | null;
+}
+export interface VoiceSessionListener<R extends VoiceRoom> {
+  stateChanged(state: VoiceSessionState): void;
+  roomChanged?(room: R | null, target: VoiceTarget | null): void;
+  speakersChanged?(room: R): void;
+  participantsChanged?(room: R): void;
+  localTracksChanged?(room: R, publication?: LocalTrackPublication): void;
+  trackSubscribed?(room: R, track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant, target: VoiceTarget): void;
+  trackUnsubscribed?(room: R, track: RemoteTrack, participant: RemoteParticipant): void;
+  mediaStopped?(reason?: VoiceMediaStopReason): void;
+  /** Something the person did not do themselves, in words for the person. */
+  notice?(message: string): void;
+}
+export interface VoiceRoomAdapter<R extends VoiceRoom> {
+  room: R;
+  events: typeof RoomEvent;
+  disconnectError(reason?: DisconnectReason): Error;
+  authorizationDenied(error: Error): boolean;
+  /** The voice server answered, but no way for the sound opened in time. */
+  pathTimedOut?(error: Error): boolean;
+  path?: VoicePath;
+}
+export interface VoiceSessionDependencies<R extends VoiceRoom> {
+  initialMuted?: boolean;
+  /** Pictures too, not only sound. The office view chooses its pictures itself. */
+  subscribeToVideo?: boolean;
+  previousTeardown?: Promise<void>;
+  createRoom(): Promise<VoiceRoomAdapter<R>>;
+  fetchToken(target: VoiceTarget, signal: AbortSignal): Promise<{ url: string; token: string } | null>;
+  schedule?: Schedule;
+  random?(): number;
+}

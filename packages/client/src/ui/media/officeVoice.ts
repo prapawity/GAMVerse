@@ -7,7 +7,9 @@ import { remoteSoundSource } from "./remoteAudioVolume";
 import type { VoiceAudience } from "./voiceAudience";
 import type { VoiceHold } from "./voiceHold";
 import { bindPageSuspension, bindRetryTriggers, type PageLike } from "./voicePageLifecycle";
-import { voiceMediaStoppedLabel, type VoiceRoomSession, type VoiceSessionDependencies, type VoiceSessionListener, type VoiceSessionState } from "./voiceRoomSession";
+import type { VoiceRoomSession } from "./voiceRoomSession";
+import type { VoiceSessionDependencies, VoiceSessionListener, VoiceSessionState } from "./voiceRoomTypes";
+import { voiceMediaStoppedLabel } from "./voiceSessionNotices";
 import type { VoiceTarget } from "./voiceTarget";
 
 const AUDIO_KIND = "audio";
@@ -33,8 +35,16 @@ export interface OfficeVoiceParts {
 export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListener<Room> {
   const { audience, viewer, output } = parts;
   let stopReporting = () => {};
+  let current: Room | null = null;
+  let heard = false;
   return {
-    stateChanged: state => parts.showState(state),
+    stateChanged: state => {
+      parts.showState(state);
+      if (state.connected === heard) return;
+      heard = state.connected;
+      // The others must not see a microphone as on while its sound does not reach them.
+      if (current) parts.reportActivity(heard ? current : null);
+    },
     roomChanged: (room, target) => {
       viewer.roomChanged(room);
       audience.enter(room, target);
@@ -42,19 +52,20 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
       stopReporting = () => {};
       output.detachAll(sound => sound.kind !== "spotlight");
       parts.showRoom(room, target?.kind ?? null);
+      current = room;
       if (room) {
-        const report = () => parts.reportActivity(room);
+        const report = () => { if (heard) parts.reportActivity(room); };
         for (const event of ACTIVITY_EVENTS) room.on(event, report);
         stopReporting = () => { for (const event of ACTIVITY_EVENTS) room.off(event, report); };
       }
-      parts.reportActivity(room);
+      if (!room) parts.reportActivity(null);
     },
     participantsChanged: room => viewer.participantsChanged(room),
     speakersChanged: room => { parts.showSpeakers(room); viewer.speakersChanged(room); },
     localTracksChanged: (room, publication?: LocalTrackPublication) => {
       parts.showOwnTracks(room);
       audience.refresh();
-      parts.reportActivity(room);
+      if (heard) parts.reportActivity(room);
       if (String(publication?.source) === MICROPHONE_SOURCE && publication?.audioTrack) parts.prepareMicrophone(room, publication.audioTrack);
     },
     trackSubscribed: (_room, track, publication, participant, target) => {

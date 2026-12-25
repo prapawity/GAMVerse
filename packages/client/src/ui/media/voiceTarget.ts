@@ -24,3 +24,15 @@ export function voiceTargetKey(target: VoiceTarget | null): string {
   return JSON.stringify(target && [target.officeId, target.sessionKey, target.kind, target.id,
     target.conversationId, target.conversationGeneration, target.roomIncarnationId, target.mode ?? "join"]);
 }
+
+/**
+ * Whether switching `previous` to `next` keeps the same place for local media.
+ * A proximity group is one audience per session, and so is the spotlight; a meeting or private zone is one audience per zone,
+ * even when a conversation generation or room incarnation churns because someone else left.
+ */
+export function keepsAudience(previous: VoiceTarget | null, next: VoiceTarget | null): boolean {
+  if (!previous || !next) return false;
+  if (voiceTargetKey(previous) === voiceTargetKey(next)) return true;
+  if (previous.officeId !== next.officeId || previous.sessionKey !== next.sessionKey || previous.kind !== next.kind) return false;
+  return previous.kind === "proximity" || previous.kind === "spotlight" || ((previous.kind === "meeting" || previous.kind === "private") && previous.id === next.id);
+}

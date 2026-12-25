@@ -1,9 +1,5 @@
-import {
-  VoiceRoomSession,
-  type VoiceRoom,
-  type VoiceSessionDependencies,
-  type VoiceSessionListener,
-} from "./voiceRoomSession";
+import { VoiceRoomSession } from "./voiceRoomSession";
+import type { VoiceRoom, VoiceSessionDependencies, VoiceSessionListener } from "./voiceRoomTypes";
 
 export function createOfficeMediaSession<R extends VoiceRoom>(
   dependencies: VoiceSessionDependencies<R>,

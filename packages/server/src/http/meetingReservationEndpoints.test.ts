@@ -18,6 +18,7 @@ function setup(authenticated: boolean, create: () => Promise<unknown>) {
     listMeetingReservations: async () => ({ reservations: [] }),
     createMeetingReservation: create,
     cancelMeetingReservation: async () => ({ cancelled: true }),
+    restoreMeetingReservation: create,
   };
   registerMeetingReservationEndpoints(app, { session, service } as Parameters<typeof registerMeetingReservationEndpoints>[1]);
   return routes;
@@ -59,4 +60,11 @@ test("over-capacity room reservations return a conflict response", async () => {
   const result = await invoke(handler);
   assert.equal(result.status, 409);
   assert.deepEqual(result.body, { error: "The requested attendee count exceeds this room's configured seating capacity." });
+});
+
+test("taking a cancellation back answers with the booking, or with a conflict when somebody else has the room", async () => {
+  const path = "POST /offices/:officeId/meeting-reservations/:reservationId/restore";
+  assert.deepEqual(await invoke(setup(true, async () => ({ reservation: { id: "1" } })).get(path)!), { status: 200, body: { reservation: { id: "1" } } });
+  assert.equal((await invoke(setup(true, async () => { throw new MeetingReservationConflict(); }).get(path)!)).status, 409);
+  assert.equal((await invoke(setup(true, async () => { throw new Error("Meeting reservation not found."); }).get(path)!)).status, 404);
 });

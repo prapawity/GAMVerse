@@ -3,6 +3,8 @@ import type { PoolClient } from "pg";
 import { database } from "../infra/db.js";
 import { getOfficeRole } from "./repository.js";
 
+/** A booking that was given back can be taken again this long. The page offers it for 10 seconds; the rest is for a slow line. */
+const RESTORE_WITHIN_S = 60;
 const RESERVATION_CONFLICT_LABEL = "That meeting room is already reserved for this time.";
 const OFFICE_ACCESS_LABEL = "Office not found or access denied.";
 const ROOM_CAPACITY_LABEL = "The requested attendee count exceeds this room's configured seating capacity.";
@@ -22,6 +24,8 @@ export type MeetingReservation = {
   title: string;
   attendeeCount: number;
   createdBy: string;
+  /** The shown name of the person who booked. */
+  createdByName: string;
   startsAt: string;
   endsAt: string;
 };
@@ -34,14 +38,18 @@ type ReservationRow = {
   title: string;
   attendee_count: number;
   created_by: string;
+  created_by_name: string | null;
   starts_at: Date;
   ends_at: Date;
 };
 
+const RESERVATION_COLUMNS = `id, office_id, zone_id, zone_name, title, attendee_count, created_by, starts_at, ends_at,
+  (SELECT COALESCE(NULLIF(btrim(nickname), ''), username) FROM app_users WHERE username = created_by) AS created_by_name`;
+
 function mapReservation(row: ReservationRow): MeetingReservation {
   return {
     id: String(row.id), officeId: row.office_id, zoneId: row.zone_id, zoneName: row.zone_name,
-    title: row.title, attendeeCount: Number(row.attendee_count), createdBy: row.created_by, startsAt: row.starts_at.toISOString(), endsAt: row.ends_at.toISOString(),
+    title: row.title, attendeeCount: Number(row.attendee_count), createdBy: row.created_by, createdByName: row.created_by_name ?? row.created_by, startsAt: row.starts_at.toISOString(), endsAt: row.ends_at.toISOString(),
   };
 }
 
@@ -59,7 +67,7 @@ export async function listMeetingReservations(username: string, officeId: string
   if (!database) throw new Error("Meeting reservations require PostgreSQL.");
   if (!await getOfficeRole(username, officeId, isMaintainer)) throw new Error(OFFICE_ACCESS_LABEL);
   const result = await database.query<ReservationRow>(
-    `SELECT id, office_id, zone_id, zone_name, title, attendee_count, created_by, starts_at, ends_at
+    `SELECT ${RESERVATION_COLUMNS}
     FROM app_office_meeting_reservations
     WHERE office_id = $1 AND cancelled_at IS NULL
       AND ends_at >= now() - interval '4 hours'
@@ -100,7 +108,7 @@ export async function createMeetingReservation(username: string, isMaintainer: b
     const inserted = await client.query<ReservationRow>(
       `INSERT INTO app_office_meeting_reservations(office_id, zone_id, zone_name, title, attendee_count, created_by, starts_at, ends_at)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-      RETURNING id, office_id, zone_id, zone_name, title, attendee_count, created_by, starts_at, ends_at`,
+      RETURNING ${RESERVATION_COLUMNS}`,
       [officeId, zone.id, zone.name, input.title.trim(), attendeeCount, username, startsAt, endsAt],
     );
     await client.query("COMMIT");
@@ -128,6 +136,38 @@ export async function cancelMeetingReservation(username: string, isMaintainer: b
     if (!result.rowCount) throw new Error("Meeting reservation not found or you cannot cancel it.");
     await client.query("COMMIT");
     return { cancelled: true };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
+
+/** Takes back a cancellation of a moment ago, if nobody has booked the room for that time since. */
+export async function restoreMeetingReservation(username: string, isMaintainer: boolean, officeId: string, reservationId: string) {
+  if (!database) throw new Error("Meeting reservations require PostgreSQL.");
+  if (!/^[1-9]\d{0,18}$/.test(reservationId)) throw new Error("Meeting reservation ID is invalid.");
+  const client = await database.connect();
+  try {
+    await client.query("BEGIN");
+    // The lock on the office keeps a new booking out until this is done.
+    const role = await officeRoleWithinTransaction(client, username, officeId, isMaintainer);
+    if (!role) throw new Error(OFFICE_ACCESS_LABEL);
+    const cancelled = await client.query<ReservationRow>(
+      `SELECT ${RESERVATION_COLUMNS} FROM app_office_meeting_reservations
+      WHERE id = $1 AND office_id = $2 AND cancelled_at >= now() - make_interval(secs => $3)
+        AND (created_by = $4 OR $5::boolean) FOR UPDATE`,
+      [reservationId, officeId, RESTORE_WITHIN_S, username, ["owner", "admin", "maintainer"].includes(role)],
+    );
+    const row = cancelled.rows[0];
+    if (!row) throw new Error("Meeting reservation not found or it was given back too long ago.");
+    const taken = await client.query(
+      `SELECT 1 FROM app_office_meeting_reservations
+      WHERE office_id = $1 AND zone_id = $2 AND cancelled_at IS NULL AND starts_at < $4 AND ends_at > $3 LIMIT 1`, [officeId, row.zone_id, row.starts_at, row.ends_at],
+    );
+    if (taken.rowCount) throw new MeetingReservationConflict();
+    await client.query("UPDATE app_office_meeting_reservations SET cancelled_at = NULL WHERE id = $1", [reservationId]);
+    await client.query("COMMIT");
+    return { reservation: mapReservation(row) };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

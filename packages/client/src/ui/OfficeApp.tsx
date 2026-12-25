@@ -2775,10 +2775,11 @@ export function OfficeApp() {
     spotlightUsernames: social.spotlight.usernames, spotlightPendingUsernames: social.spotlightRequests.outgoing.map(request => request.targetUsername), canSpotlight: activeOffice.role === "owner" || activeOffice.role === "admin",
     disabled: status !== "connected", canMeet: true, localStatus: userStatus, meetPending: meetOffers.pending,
   };
+  const writeTo = (username: string) => { setChatTarget(username); setChatTargetRevision(revision => revision + 1); openWorkspacePanel("chat"); };
   const personActionCallbacks: PersonActionCallbacks = {
     onMeet: sessionId => { meetOffers.create("meet", sessionId); },
     onInviteToJoin: sessionId => { meetOffers.create("join-me", sessionId); },
-    onMessage: username => { setChatTarget(username); setChatTargetRevision(revision => revision + 1); openWorkspacePanel("chat"); },
+    onMessage: writeTo,
     onGoTo: sessionId => { if (!travel.expectDestination(null)) return; roomRef.current?.send("auto-move-to-player", { targetSessionId: sessionId }); setWorkspacePanelOpen(false); },
     onLocate: sessionId => { locateRequestRef.current = { sessionId, requestId: performance.now() }; },
     onFollow: sessionId => { travel.reset(); if (followingSessionId === sessionId) roomRef.current?.send("follow-stop"); else roomRef.current?.send("follow-player", { targetSessionId: sessionId }); },
@@ -3034,7 +3035,7 @@ export function OfficeApp() {
       </div>
 
       {meetingNotesOpen && <MeetingNotesDialog officeId={activeOffice.id} officeName={activeOffice.name} onClose={() => setMeetingNotesOpen(false)} />}
-      {meetingReservationsOpen && <MeetingReservationsDialog endpoint={endpoint} officeId={activeOffice.id} officeName={activeOffice.name} username={authUser.username} role={activeOffice.role} zones={officeMapLayout?.zones.filter(zone => zone.kind === "meeting") ?? []} capacities={meetingRoomCapacities} onClose={() => setMeetingReservationsOpen(false)} onGoToRoom={zoneId => {
+      {meetingReservationsOpen && <MeetingReservationsDialog endpoint={endpoint} officeId={activeOffice.id} officeName={activeOffice.name} username={authUser.username} role={activeOffice.role} zones={officeMapLayout?.zones.filter(zone => zone.kind === "meeting") ?? []} capacities={meetingRoomCapacities} onClose={() => setMeetingReservationsOpen(false)} onWriteTo={writeTo} onGoToRoom={zoneId => {
         const zone = officeMapLayout?.zones.find(item => item.id === zoneId && item.kind === "meeting");
         if (!zone || !travel.expectDestination(zone)) return;
         roomRef.current?.send("auto-move", { x: zone.x, z: zone.z, randomVehicle: true });

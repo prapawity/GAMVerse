@@ -6,7 +6,7 @@ import { pressCloses, swallowPress } from "./closingPress";
 import { EscapeStack } from "./escape";
 import { focusAfterClosing, nextInRow, tabStop } from "./focusOrder";
 import { badgeText, foundParts } from "./found";
-import { pageStarts, pageView, type RowBox } from "./paging";
+import { keepEntry, pageStarts, pageView, type RowBox } from "./paging";
 
 const rows = (count: number, heightPx: number, gapPx = 0): RowBox[] => Array.from({ length: count }, (_, i) => ({ top: i * (heightPx + gapPx), bottom: i * (heightPx + gapPx) + heightPx }));
 
@@ -31,6 +31,19 @@ test("after the window has changed the reader still sees the same entry", () => 
   assert.deepEqual(pageView([0, 4, 8], 10, 9), { page: 2, pages: 3, from: 8, to: 10, all: 10 });
   assert.equal(pageView([0, 3, 6, 9], 10, 8).page, 2);
   assert.equal(pageView([0], 3, 8).page, 0);
+});
+
+test("the chosen row comes into view when it is chosen, opens or closes, and lets the reader turn away", () => {
+  const closed = keepEntry(null, { id: "manee", heightPx: 60 });
+  assert.equal(closed?.holds, true);
+  const away = { ...closed!, holds: false };
+  assert.equal(keepEntry(away, { id: "manee", heightPx: 60.4 })?.holds, false, "the reader has turned the page");
+  assert.equal(keepEntry(away, { id: "manee", heightPx: 220 })?.holds, true, "it has opened");
+  assert.equal(keepEntry(away, { id: "kamon", heightPx: 60 })?.holds, true, "somebody else");
+  assert.equal(keepEntry(closed, null), null);
+  // The last row of a page opens, becomes taller and falls onto the next page; that page is shown.
+  const open = rows(10, 60, 4).map((row, at) => at < 3 ? row : { top: row.top + (at > 3 ? 160 : 0), bottom: row.bottom + 160 });
+  assert.deepEqual(pageView(pageStarts(open, 260), 10, 3), { page: 1, pages: 4, from: 3, to: 4, all: 10 });
 });
 
 test("arrow keys walk in a circle past what cannot be used", () => {
@@ -108,6 +121,7 @@ test("what was searched for is marked in the name", () => {
   assert.deepEqual(foundParts("วิชัย ทองดี", "วิ"), [{ text: "วิ", found: true }, { text: "ชัย ทองดี", found: false }]);
   assert.deepEqual(foundParts("Manee Rakrian", " rak "), [{ text: "Manee ", found: false }, { text: "Rak", found: true }, { text: "rian", found: false }]);
   assert.deepEqual(foundParts("Manee", ""), [{ text: "Manee", found: false }]);
+  assert.deepEqual(foundParts("วิชัย ทองดี", "ทองดี วิชัย").map((part) => part.found), [true, false, true], "every word that was typed");
   assert.deepEqual([0, -1, Number.NaN, 3, 99, 140].map(badgeText), [null, null, null, "3", "99", "99+"]);
 });
 

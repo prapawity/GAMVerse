@@ -3,7 +3,7 @@ import { useShownSettings } from "../../settings/browserSettings";
 import { useWords } from "../words/useWords";
 import { Button, Face, Icon, ListRow, Pages, Panel, PERSON_STATE_WORDS, StateNote } from "../kit";
 import { Badge } from "../kit/Badge";
-import { chatRows, pagesFromNewest, type RowSpan } from "./chatRows";
+import { chatRows, endOf, NEWEST, rowsUpTo, sightAfter, sightDown, sightUp, type RowSpan } from "./chatRows";
 import { clock, daysBetween, dayWords, isSameDay } from "./clock";
 import { useDrafts, useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
 import type { ChatEntry, ChatFile, ChatMessage, ChatTalk } from "./frameState";
@@ -34,12 +34,24 @@ function OneChat({ talk }: { talk: ChatTalk }) {
   </Panel>;
 }
 
-/** Whole messages, the newest at the bottom. No scrollbar: "Earlier" and "Newest" turn the page. */
+/** Whole messages, the newest at the bottom. No scrollbar: "Earlier" and "Newest" turn the page, and what one reads stays where it is. */
 function Messages({ talk, messages }: { talk: ChatTalk; messages: readonly ChatMessage[] }) {
-  const say = useWords(), wishes = useWishes(), { language } = useShownSettings(), nowMs = useFrame((state) => state.nowMs), rows = useMemo(() => chatRows(messages), [messages]);
-  const list = useRef<HTMLDivElement>(null), [page, setPage] = useState(0), [pages, setPages] = useState<readonly RowSpan[]>([]), [room, setRoom] = useState("");
+  const say = useWords();
+  const wishes = useWishes();
+  const { language } = useShownSettings();
+  const nowMs = useFrame((state) => state.nowMs);
+  const rows = useMemo(() => chatRows(messages), [messages]);
+  const list = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState("");
+  const [shown, setShown] = useState<RowSpan>({ from: 0, to: rows.length });
+  const [before, setSight] = useState(NEWEST);
+  const sight = sightAfter(before, messages, rows);
+  if (sight !== before) setSight(sight);
+  const to = endOf(sight, rows);
+
   useLayoutEffect(() => {
-    const box = list.current!, watch = new ResizeObserver(() => setRoom(`${box.clientWidth}x${box.clientHeight}`));
+    const box = list.current!;
+    const watch = new ResizeObserver(() => setRoom(`${box.clientWidth}x${box.clientHeight}`));
     watch.observe(box);
     return () => watch.disconnect();
   }, []);
@@ -47,17 +59,27 @@ function Messages({ talk, messages }: { talk: ChatTalk; messages: readonly ChatM
   useLayoutEffect(() => {
     const box = list.current!, all = [...box.children] as HTMLElement[];
     for (const row of all) row.hidden = false;
-    const next = pagesFromNewest(all.map((row) => row.offsetHeight), box.clientHeight, Number.parseFloat(getComputedStyle(box).rowGap) || 0), shown = next[Math.min(page, next.length - 1)];
-    all.forEach((row, at) => { row.hidden = at < shown.from || at >= shown.to; });
+    const next = rowsUpTo(all.map((row) => row.offsetHeight), to, box.clientHeight, Number.parseFloat(getComputedStyle(box).rowGap) || 0);
+    all.forEach((row, at) => { row.hidden = at < next.from || at >= next.to; });
     // A message that is taller than the room is read from its end, like the rest.
     box.scrollTop = box.scrollHeight;
-    setPages((now) => now.length === next.length && now.every((span, at) => span.from === next[at].from && span.to === next[at].to) ? now : next);
-  }, [rows, page, room, language]);
-  const last = pages.length - 1, earlier = () => { if (page < last) setPage(page + 1); else wishes.loadEarlier(talk.id); };
+    setShown((now) => now.from === next.from && now.to === next.to ? now : next);
+  }, [rows, to, room, language]);
+
+  const earlier = () => { if (shown.from === 0) wishes.loadEarlier(talk.id); setSight(sightUp(sight, rows, shown)); };
+  const atNewest = shown.to === rows.length;
   const dayName = (atMs: number) => isSameDay(atMs, nowMs) ? say("rooms.today") : daysBetween(atMs, nowMs) === 1 ? say("day.yesterday") : dayWords(atMs, language);
   return <>
-    {(last > 0 || talk.hasEarlier) && <div className="f-turn"><Button icon="up" word={say("chat.earlier")} stopped={page >= last && !talk.hasEarlier} onPress={earlier} /><Button icon="down" word={say("chat.newest")} stopped={page === 0} onPress={() => setPage(0)} /></div>}
-    <div ref={list} className="f-lines" role="log" aria-label={say("chat.message")}>{rows.map((row) => row.kind === "message" ? <Message key={row.id} message={row.message} /> : row.kind === "file" ? <File key={row.id} file={row.file} mine={row.mine} /> : <p key={row.id} className={`f-day${row.kind === "new" ? " is-new" : ""}`}>{row.kind === "new" ? say("chat.new") : dayName(row.atMs)}</p>)}</div>
+    {(shown.from > 0 || !atNewest || talk.hasEarlier) && <div className="f-turn">
+      <Button icon="up" word={say("chat.earlier")} stopped={shown.from === 0 && !talk.hasEarlier} onPress={earlier} />
+      <Button icon="down" word={say(sight.news ? "chat.newCame" : "chat.newest")} words={[say("chat.newCame"), say("chat.newest")]} stopped={atNewest} onPress={() => setSight(sightDown(sight))} />
+      <span className="k-heard-only" role="status">{sight.news && say("chat.newCame")}</span>
+    </div>}
+    <div ref={list} className="f-lines" role="log" aria-label={say("chat.message")}>
+      {rows.map((row) => row.kind === "message" ? <Message key={row.id} message={row.message} />
+        : row.kind === "file" ? <File key={row.id} file={row.file} mine={row.mine} />
+        : <p key={row.id} className={`f-day${row.kind === "new" ? " is-new" : ""}`}>{row.kind === "new" ? say("chat.new") : dayName(row.atMs)}</p>)}
+    </div>
   </>;
 }
 

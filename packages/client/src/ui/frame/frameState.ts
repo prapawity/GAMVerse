@@ -1,6 +1,8 @@
 import type { BarState } from "../kit/barLook";
 import type { PersonState } from "../kit/icons";
 import type { MissingState } from "../kit/StateNote";
+import type { Wish } from "./frameWishes";
+import type { Said } from "./said";
 
 /**
  * Everything the frame of the office shows, as plain data. Whoever feeds it says only what is true now, taken from the real line and the
@@ -23,6 +25,8 @@ export interface FrameState {
   readonly shared: SharedScreen | null;
   /** What is going on beside the talk, in any order; nextStep.ts chooses the most important one. */
   readonly matters: readonly Matter[];
+  /** Something that has just worked, or that failed without a place of its own. It is said for 8 seconds, then comes the wish putAway("done " + id). */
+  readonly done: Done | null;
   readonly appointments: Listed<Appointment>;
   readonly todayShown: boolean;
   readonly chat: Chats;
@@ -91,6 +95,9 @@ export type Matter =
   | { readonly kind: "noWay" | "deskGiven" | "seatHint" }
   | { readonly kind: "freeDesk"; readonly desk: string };
 
+/** For what can be said so: the words "done.…" and "line.back" of the table. undo: only when the server can really take it back. */
+export interface Done { readonly id: string; readonly text: Said; readonly undo?: Wish; readonly problem?: boolean }
+
 export interface Appointment { readonly id: string; readonly room: string; readonly title: string; readonly place: string; readonly fromMs: number; readonly toMs: number; readonly people?: number; readonly mine: boolean }
 
 export interface Chats { readonly list: Listed<ChatEntry>; /** The open conversation; null: the list of all. */ readonly talk: ChatTalk | null; /** How many messages are new in all conversations. */ readonly unread: number; readonly mayAttach: boolean }
@@ -106,7 +113,7 @@ export interface ChatFile { readonly name: string; readonly about: string; reado
 
 export interface Person { readonly id: string; readonly name: string; readonly job?: string; readonly team?: string; readonly myTeam?: boolean; readonly picture: string | null; readonly state: PersonState; readonly more?: string; readonly place?: string; /** Talked with often; stands on top. */ readonly often?: boolean; readonly near?: boolean; readonly followed?: boolean; readonly hasDesk?: boolean }
 
-export interface Booking { readonly dayMs: number; readonly rooms: Listed<BookableRoom>; readonly mine: readonly Appointment[]; readonly busy: boolean; readonly problem: string | null }
+export interface Booking { readonly dayMs: number; readonly rooms: Listed<BookableRoom>; readonly mine: readonly Appointment[]; readonly busy: boolean; readonly problem: string | null; /** What I have just booked. It comes together with the new list of rooms, so that the panel knows that I have taken this time and nobody else. */ readonly done: Appointment | null }
 export interface BookableRoom { readonly id: string; readonly name: string; readonly seats: number; readonly taken: readonly Span[] }
 export interface Span { readonly fromMs: number; readonly toMs: number }
 

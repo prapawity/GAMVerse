@@ -9,6 +9,7 @@ export { SearchField, TextField } from "./Field";
 export { Icon, StateIcon } from "./Icon";
 export type { IconName, PersonState } from "./icons";
 export { Pages } from "./Pages";
+export type { KeptEntry } from "./paging";
 export { Panel, PanelPart } from "./Panel";
 export { CameraTile, NameTag, type TileVoice } from "./People";
 export { Rail, RailGap, RailItem } from "./Rail";

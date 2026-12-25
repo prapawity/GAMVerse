@@ -4,7 +4,7 @@ import { faceGrid, largeFace, shownFaces } from "./facePlaces";
 import { facesPlace, facesWidth, frameRoom, hasLongWords } from "./frameRoom";
 import { FrameStore, keepSame } from "./frameStore";
 import { FIGURE_ROOM_PX, freePart, sightOf } from "./freePart";
-import { NEW_BUTTON_WAIT_MS, nextShown, SENTENCE_LEAST_MS } from "./heldSentence";
+import { mayPress, meaningOf, NEW_BUTTON_WAIT_MS, nextShown, SENTENCE_LEAST_MS } from "./heldSentence";
 import { EMPTY_STATE } from "./look/emptyState";
 import type { TalkPerson } from "./frameState";
 
@@ -108,6 +108,15 @@ test("a sentence can be read before a less important one comes", () => {
   assert.equal(nextShown(first.shown, low, true, SENTENCE_LEAST_MS).shown.step, low);
   assert.deepEqual(nextShown(first.shown, { ...middle, rank: 5 }, true, 1_000).shown.sinceMs, 0, "the same sentence keeps its time");
   assert.ok(NEW_BUTTON_WAIT_MS < SENTENCE_LEAST_MS);
+});
+
+test("a button that has just changed waits, also when only its action is new", () => {
+  const none = { id: "none" }, before = meaningOf(none, [["goToMyDesk"]]), after = meaningOf(none, [["open", "people"]]);
+  assert.notEqual(before, after, "the sentence is the same, the button is not");
+  assert.notEqual(meaningOf(none, [undefined]), after, "a button that was not there before");
+  assert.equal(mayPress({ meaning: before, sinceMs: 0 }, after, 10_000), false);
+  assert.equal(mayPress({ meaning: after, sinceMs: 1_000 }, after, 1_040), false);
+  assert.equal(mayPress({ meaning: after, sinceMs: 1_000 }, after, 1_000 + NEW_BUTTON_WAIT_MS), true);
 });
 
 const MAP = { left: 0, top: 0, right: 1184, bottom: 620 };

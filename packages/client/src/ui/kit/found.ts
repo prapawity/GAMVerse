@@ -1,12 +1,18 @@
 export interface TextPart { readonly text: string; readonly found: boolean }
 
-/** Cuts a name at the letters that were searched for, so that they can be marked. */
+/** Cuts a name at the words that were searched for, so that they can be marked. */
 export function foundParts(text: string, search: string): TextPart[] {
-  const wanted = search.trim().toLowerCase(), at = wanted ? text.toLowerCase().indexOf(wanted) : -1;
+  const small = text.toLowerCase(), parts: TextPart[] = [];
+  const marked = search.toLowerCase().split(/\s+/).filter(Boolean).map((word) => ({ from: small.indexOf(word), to: small.indexOf(word) + word.length })).filter(({ from }) => from >= 0).sort((a, b) => a.from - b.from);
   // Some letters change their length in lower case; then the place would be wrong.
-  if (at < 0 || text.toLowerCase().length !== text.length) return [{ text, found: false }];
-  const end = at + wanted.length;
-  return [{ text: text.slice(0, at), found: false }, { text: text.slice(at, end), found: true }, { text: text.slice(end), found: false }].filter((part) => part.text);
+  if (marked.length === 0 || small.length !== text.length) return [{ text, found: false }];
+  let at = 0;
+  for (const { from, to } of marked) {
+    if (to <= at) continue;
+    parts.push({ text: text.slice(at, Math.max(at, from)), found: false }, { text: text.slice(Math.max(at, from), to), found: true });
+    at = to;
+  }
+  return [...parts, { text: text.slice(at), found: false }].filter((part) => part.text);
 }
 
 const BADGE_MOST = 99;

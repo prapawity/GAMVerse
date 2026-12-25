@@ -5,7 +5,9 @@
 .k-area, .k-panel, .k-card, .k-note, .k-choice, .k-text-field { color: var(--ink); }
 .k-heard-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 :is(.k-btn, .k-row, .k-switch, .k-bar-btn, .k-rail-item) { margin: 0; cursor: pointer; font-family: var(--font); font-size: var(--t-text); letter-spacing: normal; text-align: inherit; text-transform: none; -webkit-tap-highlight-color: transparent; }
-:is(.k-btn, .k-row, .k-switch, [data-panel-title]):focus-visible { outline: 4px solid var(--focus); outline-offset: 2px; }
+:is(.k-btn, .k-row, .k-switch):focus-visible { outline: 4px solid var(--focus); outline-offset: 2px; }
+/* The title is read, not pressed: a line below it, not a box like a field. */
+[data-panel-title]:focus-visible { outline: none; box-shadow: inset 0 -4px 0 var(--focus); }
 :is(.k-bar-btn, .k-rail-item):focus-visible { outline: 4px solid var(--on-frame); outline-offset: 2px; }
 
 .k-icon { flex: none; display: block; width: var(--icon-s); height: var(--icon-s); }
@@ -13,6 +15,7 @@
 .k-icon.is-l { width: var(--icon-l); height: var(--icon-l); }
 .k-icon.is-state { width: 1.25rem; height: 1.25rem; }
 .k-words, .k-row-text { min-width: 0; }
+.k-btn > .k-words { overflow-wrap: break-word; }
 .k-words > small { display: block; font-size: var(--t-text); font-weight: 500; }
 .k-slot { display: inline-grid; }
 .k-slot > * { grid-area: 1 / 1; text-align: center; }
@@ -78,6 +81,7 @@
 .k-job-state { display: flex; gap: .3rem; white-space: nowrap; }
 .k-job-state > :last-child { flex: none; }
 .k-row.is-chosen, .k-opened-row { border: var(--edge-w-2) solid var(--pick-line); border-radius: var(--round); background: var(--pick); }
+.k-closed-row { display: block; }
 .k-opened-row > .k-row, .k-opened-row > .k-row:hover { min-height: 4rem; border-color: transparent; background: none; }
 :is(.k-row.is-chosen, .k-opened-row) .k-row-sub { color: var(--ink); }
 .k-row-more { display: grid; gap: var(--s2); padding: 0 .8rem .8rem; line-height: var(--lh-tight); }
@@ -108,7 +112,7 @@
 /* whole pages instead of a scrollbar */
 .k-pages { flex: 1; display: flex; flex-direction: column; gap: var(--s2); min-height: 0; }
 /* The padding is room for the ring of the focus. Only an entry that is taller than the whole room scrolls. */
-.k-page { flex: 1; min-height: 0; margin: -6px; padding: 6px; overflow: hidden auto; }
+.k-page { flex: 1; min-height: 0; margin: -6px -6px 0; padding: 6px; overflow: hidden auto; }
 .k-page.is-tiles { display: grid; align-content: start; gap: var(--s2); }
 .k-page.is-rows > .k-page-entry:not([hidden]) + .k-page-entry { padding-top: var(--s2); }
 .k-page.is-rows > .k-page-entry:not([hidden]) + .k-page-entry > .k-panel-part { padding-top: var(--s3); border-top: var(--edge-w) solid var(--line); }

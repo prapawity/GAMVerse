@@ -16,3 +16,9 @@ export function nextShown<T extends Ranked>(shown: Shown<T> | null, wanted: T, s
   const left = shown.sinceMs + SENTENCE_LEAST_MS - nowMs;
   return left > 0 && stillTrue ? { shown, againInMs: left } : { shown: { step: wanted, sinceMs: nowMs }, againInMs: null };
 }
+
+/** What a button means now: the sentence it answers and every wish that stands beside it. The same sentence can get another button. */
+export const meaningOf = (step: { readonly id: string } | null, wishes: readonly (readonly unknown[] | undefined)[]): string => JSON.stringify([step?.id ?? null, ...wishes.map((wish) => wish ?? null)]);
+export interface Meant { readonly meaning: string; readonly sinceMs: number }
+/** A press counts only when the button has meant the same for long enough to be read. */
+export const mayPress = (meant: Meant, meaning: string, nowMs: number): boolean => meant.meaning === meaning && nowMs - meant.sinceMs >= NEW_BUTTON_WAIT_MS;

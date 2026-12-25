@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contrastRatio, gapBetween, laidOver, parseColour } from "./measureScreen.mjs";
+import { contrastRatio, gapBetween, laidOver, parseColour, textsOverlap } from "./measureScreen.mjs";
 
 test("colours are read in every form a browser gives", () => {
   assert.deepEqual(parseColour("rgb(35, 17, 10)"), [35, 17, 10, 1]);
@@ -26,4 +26,11 @@ test("the gap between two targets counts straight and diagonal distance", () => 
   assert.equal(gapBetween(at(0, 0), at(18, 0)), 8);
   assert.equal(gapBetween(at(0, 0), at(5, 5)), 0);
   assert.equal(gapBetween(at(0, 0), at(13, 14)), 5);
+});
+
+test("two texts lie on each other when their letters meet, not when only their lines touch", () => {
+  const line = (left, top, width) => ({ left, top, right: left + width, bottom: top + 24 });
+  assert.equal(textsOverlap(line(270, 0, 49), line(313, 0, 49)), true, "16:00 and 18:00 on a phone");
+  assert.equal(textsOverlap(line(260, 0, 49), line(313, 0, 49)), false);
+  assert.equal(textsOverlap(line(0, 0, 100), line(0, 20, 100)), false, "one line below the other");
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { clock, dayWords, daysBetween, HOUR_MS, minutesUntil, MINUTE_MS, nextDay } from "./clock";
-import { dayEnd, firstStart, goodStarts, isFree, moveStart, onLine, roomNow } from "./roomTimes";
+import { chooseStart, dayEnd, firstStart, goodStarts, isFree, keepStart, moveStart, offersNow, onLine, roomNow, whyNotBook, type StartAsk } from "./roomTimes";
 
 const at = (hour: number, minute = 0, day = 25) => new Date(2026, 11, day, hour, minute).getTime(), DAY = at(0);
 const room = { id: "one", name: "Room 1", seats: 8, taken: [{ fromMs: at(9, 30), toMs: at(10, 30) }, { fromMs: at(13), toMs: at(14, 30) }, { fromMs: at(14, 30), toMs: at(15) }] };
@@ -46,4 +46,42 @@ test("times on the line of the day, and days in words", () => {
   assert.equal(dayWords(DAY, "th", "short"), "ศุกร์ 25");
   assert.equal(daysBetween(at(23), nextDay(DAY)), 1);
   assert.equal(nextDay(DAY), DAY + 24 * 60 * MINUTE_MS);
+});
+
+const ask = (part: Partial<StartAsk> = {}): StartAsk => ({ room, dayMs: DAY, nowMs: at(10, 40), lengthMs: HOUR_MS, mineNow: false, ...part });
+const taken = (hour: number) => ({ ...room, taken: [...room.taken, { fromMs: at(hour), toMs: at(hour + 1) }] });
+
+test("the proposed time stays while the clock goes on, and so do the offered times", () => {
+  const first = keepStart(null, ask());
+  assert.equal(clock(first.fromMs!), "11:00");
+  assert.equal(keepStart(first, ask({ nowMs: at(10, 46) })), first, "typing the subject for six minutes changes nothing");
+  assert.deepEqual(times(offersNow(first, ask({ nowMs: at(10, 46) }))), ["11:00", "11:30"], "only the one that has passed is gone");
+  const late = keepStart(first, ask({ nowMs: at(11, 1) }));
+  assert.deepEqual([late.moved, clock(late.fromMs!)], [{ why: "passed", fromMs: at(11) }, "11:15"]);
+  assert.equal(keepStart(late, ask({ nowMs: at(11, 1) })), late);
+});
+
+test("my own booking does not move the time, somebody else's does and says so", () => {
+  const first = keepStart(null, ask());
+  assert.equal(keepStart(first, ask({ room: taken(11), mineNow: true })), first);
+  const moved = keepStart(first, ask({ room: taken(11) }));
+  assert.deepEqual([moved.moved, clock(moved.fromMs!)], [{ why: "taken", fromMs: at(11) }, "12:00"]);
+  const mine = chooseStart(first, ask(), at(11));
+  assert.equal(keepStart(mine, ask({ room: taken(11) })), mine, "what I chose stays, and cannot be booked");
+  assert.equal(whyNotBook(taken(11), { fromMs: at(11), toMs: at(12) }), "rooms.chooseTime");
+});
+
+test("another day, room or length asks anew, but a chosen time is kept", () => {
+  const first = keepStart(null, ask()), mine = chooseStart(first, ask(), at(12));
+  assert.equal(clock(keepStart(first, ask({ lengthMs: 3 * HOUR_MS })).fromMs!), "15:00");
+  assert.deepEqual([keepStart(mine, ask({ lengthMs: HOUR_MS / 2 })).fromMs, keepStart(mine, ask({ lengthMs: HOUR_MS / 2 })).chosen], [at(12), true]);
+  assert.equal(clock(keepStart(mine, ask({ dayMs: at(0, 0, 28) })).fromMs!), "08:30");
+  const over = keepStart(first, ask({ nowMs: at(19) }));
+  assert.equal(over.fromMs, null);
+  assert.equal(keepStart(over, ask({ nowMs: at(19) })), over);
+});
+
+test("why a room cannot be booked", () => {
+  const span = { fromMs: at(11), toMs: at(12) };
+  assert.deepEqual([whyNotBook(null, span), whyNotBook(room, null), whyNotBook(room, { fromMs: at(13), toMs: at(14) }), whyNotBook(room, span)], ["rooms.chooseRoom", "rooms.over", "rooms.chooseTime", null]);
 });

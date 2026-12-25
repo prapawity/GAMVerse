@@ -1,13 +1,16 @@
 import type { WordKey } from "../words/words";
 import { useWords } from "../words/useWords";
 import { useShownSettings } from "../../settings/browserSettings";
-import { Bar, BarButton, BarLine, BarLines, barWord, Face, Icon, type BarState, type IconName, type PersonState } from "../kit";
+import { Bar, BarButton, BarLine, BarLines, barWord, Face, Icon, type IconName, type PersonState } from "../kit";
 import { HEARD_KEYS, HEARD_SHORT_KEYS, heardLine, SEEN_KEYS, SEEN_SHORT_KEYS, seenLine, type AudienceLine } from "./audience";
 import { hasLongWords } from "./frameRoom";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
 import { useBarStep, useSafePress } from "./frameSteps";
 import { grant } from "./frameWishes";
-import { barAct, speak, speakAll } from "./nextStep";
+import { devicePress } from "./devicePress";
+import { meaningOf } from "./heldSentence";
+import { speak, speakAll } from "./said";
+import { barAct } from "./nextStep";
 import { keepSame } from "./frameStore";
 import { useRef } from "react";
 
@@ -31,13 +34,8 @@ function useLongWords(): boolean {
 function DeviceButton({ device }: { device: keyof typeof DEVICES }) {
   const say = useWords(), wishes = useWishes(), main = useMainPlace(), long = useLongWords(), state = useFrame((frame) => frame[device]?.state), { icon, why, ...keys } = DEVICES[device];
   if (!state) return null;
-  const words = { off: say(keys.off), on: say(device === "share" && !long ? "share.stopShort" : keys.on), blocked: say(keys.blocked) }, goingOut = (now: BarState) => now === "on" || now === "lost";
-  const press = () => {
-    if (device !== "share" && state === "blocked") wishes.tryDeviceAgain(device);
-    else if (device === "mic") wishes.setMic(!goingOut(state));
-    else if (device === "camera") wishes.setCamera(!goingOut(state));
-    else wishes.setShare(!goingOut(state));
-  };
+  const words = { off: say(keys.off), on: say(device === "share" && !long ? "share.stopShort" : keys.on), blocked: say(keys.blocked) };
+  const press = () => grant(wishes, devicePress(device, state));
   return <BarButton icon={icon} state={state} word={barWord(state, words)} plain={device === "share" && state !== "blocked"} words={[words.off, words.on]} why={state === "blocked" ? say(why) : undefined} kind={device === "mic" && main === "mic" ? "main" : "quiet"} onPress={press} />;
 }
 
@@ -72,17 +70,17 @@ export function ChatButton() {
   return <BarButton icon="chat" word={say("rail.chat")} count={unread} countName={say("badge.messages", { count: unread })} onPress={() => wishes.open(open ? null : "chat")} />;
 }
 
-/** One sentence about what happens now, and its next step. */
+/** One sentence about what happens now, and its next step. The sentence gives way, whatever name stands in it: no button of the bar ever moves for it. */
 function Now() {
-  const say = useWords(), step = useBarStep()!, wide = useLongWords(), wishes = useWishes(), main = useMainPlace(), open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), safely = useSafePress(step.id), { letters } = useShownSettings();
-  const act = inTalk ? undefined : barAct(step, open), { text, sub } = (!wide && step.brief) || step;
+  const say = useWords(), step = useBarStep()!, wide = useLongWords(), wishes = useWishes(), main = useMainPlace(), open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), { letters } = useShownSettings();
+  const act = inTalk ? undefined : barAct(step, open), safely = useSafePress(meaningOf(step, [act?.wish])), { text, sub } = (!wide && step.brief) || step;
   // Large letters in a talk: the green tile already says who speaks, so the room belongs to the letters of the buttons. A problem is always said.
   if (inTalk && letters > 100 && step.look !== "problem") return null;
   return <>
     <span className="f-rule" aria-hidden="true" />
-    <div className={`f-now${wide ? "" : " is-narrow"}`} role="status">
+    <div className={`f-now${wide ? "" : " is-narrow"}`} role="status" data-gives-way>
       {(wide || step.look === "problem") && <span className={`f-now-picture is-${step.look ?? "usual"}`}><Icon name={step.icon} off={step.off} size="m" /></span>}
-      <span className="f-now-words"><strong>{speak(say, text)}</strong>{sub.length > 0 && <span>{speakAll(say, sub)}</span>}</span>
+      <span className="f-now-words"><strong className={sub.length > 0 ? "k-cut" : "f-now-alone"}>{speak(say, text)}</strong>{sub.length > 0 && <span className="k-cut">{speakAll(say, sub)}</span>}</span>
     </div>
     {act && <BarButton side icon={act.icon} word={speak(say, act.word)} kind={main === "bar" ? "main" : "quiet"} onPress={() => safely(() => grant(wishes, act.wish))} />}
   </>;
@@ -95,7 +93,7 @@ function TalkTools() {
   return <div className="f-tools">
     {!lost && <><BarButton icon="hand" word={say(handUp ? "hand.down" : "hand.up")} words={[say("hand.up"), say("hand.down")]} kind={handUp ? "main" : "quiet"} onPress={() => wishes.raiseHand(!handUp)} />
       <BarButton icon="react" word={say("react.short")} onPress={() => wishes.open(open === "react" ? null : "react")} />
-      <BarButton icon="inTalk" word={say("talk.inIt")} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
+      <BarButton icon="inTalk" word={say(kind === "meeting" ? "talk.inMeeting" : "talk.inIt")} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
     <BarButton icon="leave" word={leave} kind="danger" onPress={() => wishes.leaveTalk()} />
   </div>;
 }

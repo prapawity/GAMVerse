@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { sayer } from "../words/words";
 import { MINUTE_MS } from "./clock";
+import { devicePress } from "./devicePress";
 import type { FrameState, Matter, Talk } from "./frameState";
 import { EMPTY_STATE, NINE } from "./look/emptyState";
-import { barAct, mainPlace, onCard, ORDER, placeSteps, speak, speakAll, steps } from "./nextStep";
+import { barAct, mainPlace, onCard, ORDER, placeSteps, steps } from "./nextStep";
+import { speak, speakAll } from "./said";
+import { closeFurnishing } from "./stopFurnishing";
 
 const at = (part: Partial<FrameState>): FrameState => ({ ...EMPTY_STATE, ...part }), en = sayer("en");
 const said = (part: Partial<FrameState>) => { const [first] = steps(at(part)); return [speak(en, first.text), speakAll(en, first.sub), first.main ? speak(en, first.main.word) : null]; };
@@ -86,7 +89,7 @@ test("the next appointment: soon, running, later today, already there, none", ()
   const items = (entry: typeof meeting) => ({ appointments: { state: "ready", items: [entry] } as const });
   assert.deepEqual(said(items(meeting)), ["Project meeting in 25 minutes", "09:30 to 10:30 · Room 1", "Go to the room"]);
   assert.equal(said(items({ ...meeting, fromMs: NINE - MINUTE_MS }))[0], "Project meeting has started");
-  assert.deepEqual(said(items({ ...meeting, fromMs: NINE + 61 * MINUTE_MS })), ["Project meeting at 10:06", "Your next appointment · Room 1", null]);
+  assert.deepEqual(said(items({ ...meeting, fromMs: NINE + 61 * MINUTE_MS })), ["Project meeting", "Your next appointment at 10:06 · Room 1", null]);
   assert.equal(said({ ...items(meeting), office: { ...EMPTY_STATE.office, place: "Room 1" } })[2], null);
   assert.deepEqual(said(items({ ...meeting, fromMs: NINE - 9 * MINUTE_MS, toMs: NINE })), ["No more appointments today", "64 people are here", "Find a colleague"]);
   assert.deepEqual(said({ appointments: { state: "loading" }, office: { ...EMPTY_STATE.office, place: "The hall", here: null } }), ["You are at The hall", "", "Find a colleague"]);
@@ -95,11 +98,12 @@ test("the next appointment: soon, running, later today, already there, none", ()
 
 test("the order: every kind stands where ORDER says, whatever order they come in", () => {
   const all = at({
+    me: { ...EMPTY_STATE.me, hearsNobody: true },
     line: { state: "weak" }, audience: { hear: 5, see: 0, toAll: true }, talk: talking, appointments: { state: "ready", items: [meeting] },
     furnish: { room: "", kinds: [], kind: "", find: "", things: [], placing: null, picked: null, canUndo: false, canRedo: false, changed: false, saving: false, problem: null }, matters: Object.values(MATTERS).reverse(),
   });
   const kinds = steps(all).map((step) => step.id.split(" ")[0]);
-  assert.deepEqual(kinds, ["soundHeld", "deviceProblem", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer", "noWay", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "speech", "deskGiven", "freeDesk", "weak", "seatHint", "furnish", "talk", "appointment", "none"]);
+  assert.deepEqual(kinds, ["soundHeld", "deviceProblem", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer", "noWay", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "hearsNobody", "speech", "deskGiven", "freeDesk", "weak", "seatHint", "furnish", "talk", "appointment", "none"]);
   assert.deepEqual([...ORDER.slice(0, 2), ...kinds], [...ORDER]);
   assert.equal(steps({ ...all, line: { state: "lost", tries: 1, nextTryAtMs: null } })[0].id, "lost");
   assert.equal(steps({ ...all, line: { state: "elsewhere" } })[0].id, "elsewhere");
@@ -138,4 +142,34 @@ test("an open panel keeps the way to the appointment back, but never an answer",
   assert.ok(barAct(appointment, "chat"));
   assert.ok(barAct(appointment, null));
   assert.ok(barAct(knock, "people"));
+});
+
+test("while I hear nobody the screen of a talk says so, on the card or in the bar, with one press to hear again", () => {
+  const me = { ...EMPTY_STATE.me, hearsNobody: true };
+  assert.deepEqual(said({ me, talk: talking }), ["You have turned off everybody's sound", "", "Hear everybody again"]);
+  assert.deepEqual(steps(at({ me, talk }))[0].main?.wish, ["hearOthers", true]);
+  for (const phone of [false, true]) {
+    const state = at({ me, talk });
+    assert.equal(placeSteps(steps(state), state, phone).card?.id, "hearsNobody");
+  }
+  for (const matter of [MATTERS.knock, MATTERS.walkingTo, MATTERS.locked]) {
+    const state = at({ me, talk, matters: [matter], line: { state: "weak" } }), places = placeSteps(steps(state), state, false);
+    assert.deepEqual([places.card?.id.split(" ")[0], places.bar.id], [matter.kind, "hearsNobody"], "somebody who knocks is not hidden by it");
+  }
+  assert.equal(steps(at({ me })).some((step) => step.id === "hearsNobody"), false, "alone, the next appointment matters more");
+  assert.equal(steps(at({ me, matters: [MATTERS.speech] }))[0].id, "hearsNobody");
+});
+
+test("a press on mic, camera or share asks for the right thing", () => {
+  assert.deepEqual(devicePress("mic", "blocked"), ["tryDeviceAgain", "mic"]);
+  assert.deepEqual(devicePress("camera", "blocked"), ["tryDeviceAgain", "camera"]);
+  assert.deepEqual(devicePress("share", "blocked"), ["setShare", true]);
+  assert.deepEqual((["off", "on", "lost"] as const).map((state) => devicePress("mic", state)), [["setMic", true], ["setMic", false], ["setMic", false]], "off always works, also without a line");
+  assert.deepEqual(devicePress("camera", "on"), ["setCamera", false]);
+});
+
+test("closing never throws unsaved work away, however often it is pressed", () => {
+  assert.equal(closeFurnishing({ changed: false }, false), "stop");
+  assert.equal(closeFurnishing({ changed: true }, false), "ask");
+  assert.equal(closeFurnishing({ changed: true }, true), "keep", "the second press of an unsteady hand");
 });

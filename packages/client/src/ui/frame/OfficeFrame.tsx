@@ -20,7 +20,7 @@ import { RoomsPanel } from "./RoomsPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { SharedStage } from "./SharedStage";
 import { HelpPanel, InvitePanel, LeaveQuestion, MePanel, MissedPanel, ReactPanel, RunPanel, TalkPanel } from "./SmallPanels";
-import { StepCard } from "./StepCard";
+import { DoneLine, StepCard } from "./StepCard";
 import { TodayCard, TodayPanel } from "./TodayPanel";
 
 interface OfficeFrameProps { store: FrameStore; wishes: FrameWishes; views: FrameViews }
@@ -55,7 +55,7 @@ const WIDE_PANELS: ReadonlySet<PanelName> = new Set(["rooms", "settings"]);
 function FrameLayout({ room, map }: { room: FrameRoom; map: ReactNode }) {
   const say = useWords(), { letters } = useShownSettings(), frame = useRef<HTMLDivElement>(null), stage = useRef<HTMLElement>(null);
   const open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), furnish = useFrame((state) => state.furnish);
-  const today = useFrame((state) => state.todayShown), whole = useFrame((state) => state.map.whole), document = useFrame((state) => state.shared?.shown ?? false), asks = useCardStep() !== null;
+  const today = useFrame((state) => state.todayShown), whole = useFrame((state) => state.map.whole), document = useFrame((state) => state.shared?.shown ?? false), asks = useCardStep() !== null, done = useFrame((state) => state.done !== null);
   const anyPicture = useFrame((state) => state.camera.state === "on" || (state.talk?.people.some((person) => person.camera) ?? false)), [full, setFull] = useFullScreen(frame, document);
   const [choosing, setChoosing] = useState(true), inHand = furnish ? furnish.placing ?? furnish.picked?.name ?? null : null;
   useEffect(() => { setChoosing(inHand === null); }, [inHand]);
@@ -63,17 +63,19 @@ function FrameLayout({ room, map }: { room: FrameRoom; map: ReactNode }) {
   const panel: ReactNode = onMap ? null : furnish ? <FurnishPanel furnish={furnish} /> : open && open !== "leave" && open !== "furnish" ? PANELS[open]() : null, panelWidth = !panel ? null : open && WIDE_PANELS.has(open) ? "wide" : "usual";
   const place = full ? "none" : facesPlace(window.innerWidth, letters, room, { inTalk, anyPicture, document, panel: panelWidth });
   const showsToday = today && !room.phone && !inTalk && !panel && !offline && !whole && open !== "leave" && !(asks && (room.low || !room.wide));
+  // On a small laptop the sentence that something is done takes the place of the chair for a moment, else it would cover my figure.
+  const showsTools = !document && !(room.phone && (panel || (asks && inTalk))) && !(room.low && asks && done);
   useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${document} ${whole} ${Boolean(furnish?.picked)}`);
   return <div ref={frame} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}`}>
     {!full && (!room.phone ? <OfficeRail /> : !(room.tight && panel) && <PhoneTop />)}
     <main ref={stage} className="f-stage">
-      <div className={`f-map${offline ? " is-offline" : ""}`} aria-hidden={document || whole || undefined}>{map}</div>
+      <div className={`f-map${offline ? " is-offline" : ""}`} inert={document || whole || (room.phone && panel !== null)}>{map}</div>
       <div className="f-over">
         {panel && <div className="f-panel" data-covers-map>{panel}</div>}
         <div className="f-free">
           {whole ? <WholeMap /> : document && !offline ? <SharedStage full={full} onFull={setFull} /> : <>{showsToday && <TodayCard />}{furnish && !room.phone && <FurnishTools furnish={furnish} />}<SharedOnMap /></>}
         </div>
-        <div className="f-low">{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <>{!document && !(room.phone && (panel || (asks && inTalk))) && <MapTools />}<StepCard /></>}</div>
+        <div className="f-low"><DoneLine />{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <>{showsTools && <MapTools />}<StepCard /></>}</div>
         {place !== "none" && <div className="f-faces-place" data-covers-map><Faces place={place} /></div>}
       </div>
     </main>

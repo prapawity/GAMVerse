@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WORD_PARTS, WORDS } from "./table";
-import { sayer, wordsIn, type Words } from "./words";
+import { KEPT_WHOLE, plainWords, sayer, wordsIn, type Words } from "./words";
 
 const ENTRIES = Object.entries(WORDS) as [string, Words][];
 const forms = (words: Words): string[] => typeof words.en === "string" ? [words.en] : [words.en.one, words.en.other];
@@ -31,18 +31,28 @@ test("no key stands in two parts of the table", () => {
 
 test("names and numbers go to their places, one and many are told apart", () => {
   const th = sayer("th"), en = sayer("en");
-  assert.equal(th("people.walkTo", { name: "มานี" }), "เดินไปหามานี");
+  assert.equal(th("people.walkTo", { name: "มานี" }), "เดินไปหา มานี");
   assert.equal(en("people.walkTo", { name: "Manee" }), "Walk to Manee");
   assert.equal(en("heard.by", { count: 1 }), "1 person hears you");
   assert.equal(en("heard.by", { count: 5 }), "5 people hear you");
   assert.equal(en("heard.by", { count: 1200 }), "1,200 people hear you");
-  assert.equal(th("heard.by", { count: 1 }), "1 คนได้ยินคุณ");
+  assert.equal(plainWords(th("heard.by", { count: 1 })), "1 คนได้ยินคุณ");
   assert.equal(en("people.walkTo", { name: "{count} $& O'Neil" }), "Walk to {count} $& O'Neil", "a name is never read as a pattern");
   assert.equal(sayer("th"), th);
 });
 
 test("the repeating mark of Thai stays with its word", () => {
   assert.equal(wordsIn("th", { th: "ต่าง ๆ", en: "various" }), "ต่าง\u00a0ๆ");
+});
+
+test("a name never sticks to a Thai word, whatever letters it is written in", () => {
+  for (const [key, words] of ENTRIES) assert.doesNotMatch(words.th, /[\u0e00-\u0e7f]\{\w+\}|\{\w+\}[\u0e00-\u0e7f]/, key);
+});
+
+test("Thai words of two halves stay on one line", () => {
+  assert.equal(wordsIn("th", { th: "อยู่ตอนนี้", en: "Here now" }), "อยู่ตอน\u2060นี้");
+  assert.equal(plainWords(sayer("th")("voice.stopHearing")), "หยุดฟังเสียงทุกคน");
+  for (const word of KEPT_WHOLE) assert.equal(word.split("|").length, 2, word);
 });
 
 test("the words sound like an office, not like a game", () => {

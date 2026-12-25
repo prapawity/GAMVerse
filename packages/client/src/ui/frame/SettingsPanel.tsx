@@ -18,21 +18,39 @@ export function SettingsPanel() {
 }
 
 function SoundAndCamera() {
-  const say = useWords(), wishes = useWishes(), views = useViews(), { phone, low } = useRoom(), devices = useFrame((state) => state.settings.cameras), camera = useFrame((state) => state.settings.camera), mics = useFrame((state) => state.settings.mics), mic = useFrame((state) => state.settings.mic), speakers = useFrame((state) => state.settings.speakers), speaker = useFrame((state) => state.settings.speaker);
-  const behind = useFrame((state) => state.settings.behind), lessNoise = useFrame((state) => state.settings.lessNoise), messageSound = useFrame((state) => state.settings.messageSound), tryDevices = wishes.tryDevices;
+  const say = useWords();
+  const wishes = useWishes();
+  const views = useViews();
+  const { phone } = useRoom();
+  const cameras = useFrame((state) => state.settings.cameras);
+  const camera = useFrame((state) => state.settings.camera);
+  const mics = useFrame((state) => state.settings.mics);
+  const mic = useFrame((state) => state.settings.mic);
+  const speakers = useFrame((state) => state.settings.speakers);
+  const speaker = useFrame((state) => state.settings.speaker);
+  const behind = useFrame((state) => state.settings.behind);
+  const lessNoise = useFrame((state) => state.settings.lessNoise);
+  const messageSound = useFrame((state) => state.settings.messageSound);
   // The trial picture and the meter run only while this part is open.
-  const start = useRef(tryDevices);
+  const start = useRef(wishes.tryDevices);
   useEffect(() => { const run = start.current; run(true); return () => run(false); }, []);
-  const trial = <div className="f-trial"><CameraTile name={say("tile.onlyYou")} voice="micOff">{devices.length > 0 ? views.trialCamera() : undefined}</CameraTile></div>;
-  const picker = <Device icon="camera" name={say("settings.camera")} choices={devices} chosen={camera} onChoose={(id) => wishes.chooseDevice("camera", id)} />;
-  const behindMe = <Choice<Behind> look="short" nameShown name={say("settings.behindMe")} value={behind} onChoose={wishes.setBehind} answers={[{ value: "real", word: say("settings.behindReal") }, { value: "blurred", word: say("settings.behindBlurred") }, { value: "picture", word: say("settings.behindPicture") }]} />;
+  const trial = <div className="f-trial"><CameraTile name={say("tile.onlyYou")} voice="micOff">{cameras.length > 0 ? views.trialCamera() : undefined}</CameraTile></div>;
+  const picker = <Device icon="camera" name={say("settings.camera")} choices={cameras} chosen={camera} onChoose={(id) => wishes.chooseDevice("camera", id)} />;
+  const behindMe = <Choice<Behind> look="short" nameShown name={say("settings.behindMe")} value={behind} onChoose={wishes.setBehind}
+    answers={[{ value: "real", word: say("settings.behindReal") }, { value: "blurred", word: say("settings.behindBlurred") }, { value: "picture", word: say("settings.behindPicture") }]} />;
   return <Pages count="pages">
-    {phone || low ? trial : <div className="f-mirror">{trial}<div>{picker}{behindMe}</div></div>}
-    {(phone || low) && picker}
-    {(phone || low) && behindMe}
+    {phone ? trial : <div className="f-mirror">{trial}<div>{picker}{behindMe}</div></div>}
+    {phone && picker}
+    {phone && behindMe}
     <PanelPart><Device icon="mic" name={say("settings.mic")} choices={mics} chosen={mic} onChoose={(id) => wishes.chooseDevice("mic", id)} /><Meter /></PanelPart>
-    <PanelPart><div className="f-line is-low"><Device icon="sound" name={say("settings.speaker")} choices={speakers} chosen={speaker} onChoose={(id) => wishes.chooseDevice("speaker", id)} /><Button icon="play" word={say("settings.playSound")} onPress={() => wishes.playSound()} /></div></PanelPart>
-    <PanelPart><Switch word={say("settings.lessNoise")} help={say("settings.lessNoiseHelp")} on={lessNoise} onChange={wishes.setLessNoise} /><Switch word={say("settings.messageSound")} on={messageSound} onChange={wishes.setMessageSound} /></PanelPart>
+    <PanelPart><div className="f-line is-low">
+      <Device icon="sound" name={say("settings.speaker")} choices={speakers} chosen={speaker} onChoose={(id) => wishes.chooseDevice("speaker", id)} />
+      <Button icon="play" word={say("settings.playSound")} onPress={() => wishes.playSound()} />
+    </div></PanelPart>
+    <PanelPart>
+      <Switch word={say("settings.lessNoise")} help={say("settings.lessNoiseHelp")} on={lessNoise} onChange={wishes.setLessNoise} />
+      <Switch word={say("settings.messageSound")} on={messageSound} onChange={wishes.setMessageSound} />
+    </PanelPart>
   </Pages>;
 }
 

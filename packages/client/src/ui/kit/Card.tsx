@@ -42,8 +42,8 @@ export function Question({ icon, question, text, stay, go, goIcon, danger, busy,
   </section>;
 }
 
-/** Says that something is done, and takes it back with one press. It goes away by itself. */
-export function Confirmation({ text, onUndo, onDone }: { text: string; onUndo?(): void; onDone(): void }) {
+/** Says that something is done, and takes it back with one press. It goes away by itself. problem: it did not work. */
+export function Confirmation({ text, problem, onUndo, onDone }: { text: string; problem?: boolean; onUndo?(): void; onDone(): void }) {
   const say = useWords(), [held, setHeld] = useState(false), done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
   useEffect(() => {
@@ -52,6 +52,6 @@ export function Confirmation({ text, onUndo, onDone }: { text: string; onUndo?()
     return () => clearTimeout(wait);
   }, [held, text]);
   return <div className="k-card k-confirmation" onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
-    <Icon name="tick" /><span role="status">{text}</span>{onUndo && <Button icon="undo" word={say("undo")} onPress={onUndo} />}
+    <Icon name={problem ? "warn" : "tick"} /><span role="status">{text}</span>{onUndo && <Button icon="undo" word={say("undo")} onPress={onUndo} />}
   </div>;
 }

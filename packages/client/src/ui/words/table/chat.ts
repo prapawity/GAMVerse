@@ -10,12 +10,11 @@ export const CHAT = {
   "chat.none": { th: "ยังไม่มีข้อความ เขียนก่อนได้เลย", en: "No messages yet. Write the first one" },
   "chat.earlier": { th: "เก่ากว่า", en: "Earlier" },
   "chat.newest": { th: "ใหม่สุด", en: "Newest" },
+  "chat.newCame": { th: "มีข้อความใหม่", en: "New message" },
   "chat.new": { th: "ข้อความใหม่", en: "New" },
   "chat.attach": { th: "แนบ", en: "Attach" },
   "chat.send": { th: "ส่ง", en: "Send" },
   "chat.sent": { th: "ส่งแล้ว", en: "Sent" },
   "chat.notSent": { th: "ยังไม่ได้ส่ง", en: "Not sent" },
-  "chat.readBy": { th: "{name}อ่านแล้ว", en: "{name} has read it" },
-  "chat.takeBack": { th: "เอาคืน", en: "Take it back" },
   "chat.open": { th: "เปิดดู", en: "Open" },
 } as const satisfies Record<string, Words>;

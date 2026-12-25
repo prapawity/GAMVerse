@@ -29,7 +29,7 @@ export function Gallery() {
     {door === "people" && <Panel key="people" title={say("rail.people")} onClose={close} foot={picked >= 0 && <Button kind="main" wide icon="walk" word={say("people.walkTo", { name: first })} onPress={noop} />}>
       <SearchField label={say("people.search")} value={search} first onChange={setSearch} />
       <Choice<string> name={say("rail.people")} look="tabs" value={tab} onChoose={setTab} answers={[{ value: "here", word: say("people.hereNow"), sub: "64" }, { value: "team", word: say("people.myTeam"), sub: "18" }, { value: "all", word: say("people.everybody"), sub: "100" }]} />
-      {people.length === 0 ? <StateNote state="empty" title={say("people.noneFound")} /> : <Pages>{people.map(({ id, name, state }) => <PersonRow key={id} name={name} job="นักวิเคราะห์งบประมาณ" picture="/favicon.svg" state={state} search={search} chosen={picked === id} onPress={() => setPicked(picked === id ? -1 : id)}>
+      {people.length === 0 ? <StateNote state="empty" title={say("people.noneFound")} /> : <Pages>{people.map(({ id, name, state }) => <PersonRow key={id} name={name} job="นักวิเคราะห์งบประมาณ" picture="/favicon.svg" state={state} search={search} opens chosen={picked === id} onPress={() => setPicked(picked === id ? -1 : id)}>
         <PersonStateLine state={state} more={say("rooms.today")} /><Button icon="bell" word={say("people.askToCome")} onPress={noop} /><Button icon="letter" word={say("people.write")} onPress={noop} />
       </PersonRow>)}</Pages>}
     </Panel>}

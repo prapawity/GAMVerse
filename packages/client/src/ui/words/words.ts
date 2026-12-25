@@ -15,10 +15,16 @@ export type Say = <K extends WordKey>(key: K, ...places: PlacesOf<K>) => string;
 
 const NUMBERS: Readonly<Record<Language, Intl.NumberFormat>> = { th: new Intl.NumberFormat("th-TH-u-nu-latn"), en: new Intl.NumberFormat("en-GB") };
 const MANY = new Intl.PluralRules("en");
-const NO_BREAK_SPACE = "\u00a0";
+const NO_BREAK_SPACE = "\u00a0", WORD_JOINER = "\u2060";
+/** Browsers break these Thai words in the middle, because each half is a word too. The line shows where. */
+export const KEPT_WHOLE = ["ตอน|นี้", "วัน|นี้", "ห้อง|นี้", "เวลา|นี้", "ที่|นี่", "ทุก|คน", "คน|อื่น", "คน|ใน", "ของ|ฉัน", "ของ|คุณ", "ตัว|ฉัน", "ใหญ่|มาก", "ได้|แล้ว", "ได้|ยิน", "ไม่|ได้", "ไม่|ว่าง", "ไม่|มี", "ไม่|อยู่", "ทั้ง|หมด", "วัน|อื่น", "เวลา|อื่น"] as const;
+const WHOLE = KEPT_WHOLE.map((word) => ({ broken: word.replace("|", ""), whole: word.replace("|", WORD_JOINER) }));
+const keepWhole = (text: string): string => WHOLE.reduce((so, { broken, whole }) => so.replaceAll(broken, whole), text);
+/** The text as it was written, for tests and for a comparison. */
+export const plainWords = (text: string): string => text.replaceAll(WORD_JOINER, "").replaceAll(NO_BREAK_SPACE, " ");
 
 export function wordsIn(language: Language, words: Words, places: Readonly<Record<string, string | number>> = {}): string {
-  const text = language === "th" ? words.th : typeof words.en === "string" ? words.en : MANY.select(Number(places.count)) === "one" ? words.en.one : words.en.other;
+  const text = language === "th" ? keepWhole(words.th) : typeof words.en === "string" ? words.en : MANY.select(Number(places.count)) === "one" ? words.en.one : words.en.other;
   // The repeating mark of Thai must not begin a line.
   return text.replaceAll(" ๆ", `${NO_BREAK_SPACE}ๆ`).replace(/\{(\w+)\}/g, (_, place: string) => {
     const value = places[place];

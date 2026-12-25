@@ -28,3 +28,15 @@ export function pageView(starts: readonly number[], all: number, wantedEntry: nu
   while (page < last && starts[page + 1] <= wantedEntry) page += 1;
   return { page, pages: starts.length, from: starts[page], to: page < last ? starts[page + 1] : all, all };
 }
+
+/** The entry that must stay in view, for example the row that is open. id tells it apart from the others, at is its place in the list. */
+export interface KeptEntry { readonly id: string; readonly at: number }
+/** holds: false after the reader has turned the page away from it. */
+export interface Kept { readonly id: string; readonly heightPx: number; readonly holds: boolean }
+
+/** A newly chosen entry, and one that has just opened or closed, is brought into view again. Null: nothing is chosen. */
+export function keepEntry(before: Kept | null, now: { readonly id: string; readonly heightPx: number } | null): Kept | null {
+  if (!now) return null;
+  const same = before !== null && before.id === now.id && Math.abs(before.heightPx - now.heightPx) <= ROUNDING_PX;
+  return { ...now, holds: same ? before.holds : true };
+}

@@ -2,6 +2,7 @@ import type { Words } from "../words";
 
 /** The way in. */
 export const ENTRY = {
+  "entry.lettersAndLanguage": { th: "ตัวหนังสือและภาษา", en: "Letters and language" },
   "entry.signIn": { th: "เข้าสู่ระบบ", en: "Sign in" },
   "entry.google": { th: "เข้าด้วยบัญชี Google", en: "Use Google" },
   "entry.forgot": { th: "ลืมรหัสผ่าน", en: "Forgot password" },

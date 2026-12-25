@@ -53,3 +53,50 @@ export function nextWorkDay(nowMs: number): number {
   while ([0, 6].includes(new Date(day).getDay())) day = nextDay(day);
   return day;
 }
+
+/** The start that stands in the panel. It stays until it is chosen anew, has passed, or somebody else has taken it. */
+export interface Start {
+  /** The day, room and length it was made for. */ readonly of: string;
+  /** null: nothing can be booked on this day any more. */ readonly fromMs: number | null;
+  /** Chosen by the person, not proposed. */ readonly chosen: boolean;
+  readonly moved: { readonly why: "passed" | "taken"; readonly fromMs: number } | null;
+  /** The times that are offered as buttons. They do not slide along with the clock. */ readonly offers: readonly number[];
+}
+export interface StartAsk {
+  readonly room: BookableRoom | null; readonly dayMs: number; readonly nowMs: number; readonly lengthMs: number;
+  /** My own booking is on its way or has just been made, so its time is taken by me. */ readonly mineNow: boolean;
+}
+const askedFor = ({ room, dayMs, lengthMs }: StartAsk) => `${startOfDay(dayMs)} ${room?.id ?? ""} ${lengthMs}`;
+
+function propose(ask: StartAsk, moved: Start["moved"] = null): Start {
+  const starts = goodStarts(ask.room, ask.dayMs, ask.nowMs, ask.lengthMs);
+  // At first a start with a little time before it; instead of a lost one the very next that is free.
+  return { of: askedFor(ask), fromMs: (moved ? null : starts[1]) ?? starts[0] ?? firstStart(ask.dayMs, ask.nowMs), chosen: false, moved, offers: starts };
+}
+export const chooseStart = (kept: Start, ask: StartAsk, fromMs: number): Start => ({ of: askedFor(ask), fromMs, chosen: true, moved: null, offers: kept.of === askedFor(ask) ? kept.offers : propose(ask).offers });
+/** The offered times that can still be booked, with the one that stands there now. */
+export function offersNow({ offers, fromMs }: Start, { room, dayMs, nowMs, lengthMs }: StartAsk): readonly number[] {
+  const first = firstStart(dayMs, nowMs), open = offers.filter((at) => first !== null && at >= first && (!room || isFree(room, { fromMs: at, toMs: at + lengthMs })));
+  return [...new Set(fromMs === null ? open : [...open, fromMs])].sort((a, b) => a - b);
+}
+
+/** The very same object while nothing has to change, however often the clock goes on. */
+export function keepStart(kept: Start | null, ask: StartAsk): Start {
+  const { room, dayMs, nowMs, lengthMs } = ask;
+  if (kept && ask.mineNow) return kept;
+  if (kept?.of !== askedFor(ask)) return kept?.chosen && kept.fromMs !== null && isSameDay(kept.fromMs, dayMs) ? chooseStart(kept, ask, kept.fromMs) : propose(ask);
+  const first = firstStart(dayMs, nowMs), { fromMs } = kept;
+  if (fromMs === null) return first === null ? kept : propose(ask);
+  if (first === null || fromMs < first) return propose(ask, { why: "passed", fromMs });
+  // What the person has chosen stays where it is; the panel says that it is taken.
+  if (kept.chosen || !room || isFree(room, { fromMs, toMs: fromMs + lengthMs })) return kept;
+  const next = propose(ask, { why: "taken", fromMs });
+  return next.fromMs === fromMs ? kept : next;
+}
+
+/** Why this room cannot be booked now; null when it can. */
+export function whyNotBook(room: BookableRoom | null, span: Span | null): "rooms.chooseRoom" | "rooms.over" | "rooms.chooseTime" | null {
+  if (!room) return "rooms.chooseRoom";
+  if (!span) return "rooms.over";
+  return isFree(room, span) ? null : "rooms.chooseTime";
+}

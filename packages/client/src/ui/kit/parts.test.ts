@@ -67,3 +67,10 @@ test("a person is told by words, not by the colour of a disc", () => {
 test("the sentence who hears me keeps the room of its longest form", () => {
   assert.match(html(h(BarLine, { icon: "ear", look: "no", words: "Nobody hears you", all: ["Nobody hears you", "100 people hear you"] })), /<span>Nobody hears you<\/span><span aria-hidden="true">100 people hear you<\/span>/);
 });
+
+test("a row that opens stands in the same box open and closed, so its button is not thrown away with the focus", () => {
+  const row = (chosen: boolean) => html(h(PersonRow, { name: "Manee", state: "free", picture: null, opens: true, chosen, onPress: noop }, "More"));
+  for (const chosen of [true, false]) assert.match(row(chosen), new RegExp(`^<section class="[^"]+"><button[^>]*aria-expanded="${chosen}"`));
+  assert.match(row(true), /More/);
+  assert.doesNotMatch(row(false), /More/);
+});

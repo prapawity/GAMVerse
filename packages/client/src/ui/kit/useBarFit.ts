@@ -12,12 +12,15 @@ const ROUNDING_SHARE = 0.01;
 
 const lettersNow = (): number => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--k")) || 1;
 
+/** A part that gives way counts with its least width only, so its words never change the size of the buttons. */
+const widthOf = (part: Element): number => part.matches("[data-gives-way]") ? Number.parseFloat(getComputedStyle(part).minWidth) || 0 : part.getBoundingClientRect().width;
+
 function fit(bar: HTMLElement): void {
   bar.style.removeProperty("--fit");
   if (window.innerWidth <= PHONE_WIDTH_PX) return;
   bar.style.flexWrap = "nowrap";
   const { paddingLeft, paddingRight } = getComputedStyle(bar), gaps = GAP_PX * (bar.children.length - 1);
-  const parts = [...bar.children].reduce((sum, part) => sum + part.getBoundingClientRect().width, 0);
+  const parts = [...bar.children].reduce((sum, part) => sum + widthOf(part), 0);
   const needed = Number.parseFloat(paddingLeft) + parts + gaps + Number.parseFloat(paddingRight);
   const share = barFit(bar.clientWidth * (1 - ROUNDING_SHARE), needed, lettersNow(), gaps);
   bar.style.flexWrap = "";

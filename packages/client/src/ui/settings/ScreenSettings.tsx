@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { personSettings, usePersonSettings, useShownSettings } from "../../settings/browserSettings";
 import type { Language, LetterSize, LightChoice } from "../../settings/personSettings";
 import { Button } from "../kit/Button";
@@ -34,11 +35,14 @@ export function CalmSwitch() {
 /** On the older settings window, until the panel "Settings" of the new frame takes over. Colours stand in its part "Theme". */
 export const ScreenSettingsInOldWindow = () => <div className="k-area k-in-older-screen"><LetterChoice /><LanguageChoice /><CalmSwitch /></div>;
 
-/** On top of every step of the way in: what somebody needs before they can read the rest. Each button says what it changes to. */
+/**
+ * On top of every step of the way in: what somebody needs before they can read the rest. One button in both languages, so that name,
+ * password and "Sign in" stay in the window with large letters too. Each button inside says what it changes to.
+ */
 export function EntrySettings() {
-  const say = useWords(), { language, light } = useShownSettings(), other: Language = language === "th" ? "en" : "th";
-  return <div className="k-area k-in-older-screen"><LetterChoice short /><div className="k-choice-row">
+  const say = useWords(), { language, light } = useShownSettings(), other: Language = language === "th" ? "en" : "th", [open, setOpen] = useState(false);
+  return <div className="k-area k-in-older-screen"><Button wide icon="settings" opens={open} word={say("entry.lettersAndLanguage")} after={<span lang={other}>· {other === "th" ? "ภาษา" : "Language"}</span>} onPress={() => setOpen(!open)} />{open && <><LetterChoice short /><div className="k-choice-row">
     <Button word={other === "th" ? "ไทย" : "English"} words={["ไทย", "English"]} onPress={() => personSettings.change({ language: other })} />
     <Button icon={light === "day" ? "moon" : "sun"} word={say(light === "day" ? "settings.evening" : "settings.day")} words={[say("settings.evening"), say("settings.day")]} onPress={() => personSettings.change({ light: light === "day" ? "evening" : "day" })} />
-  </div></div>;
+  </div></>}</div>;
 }

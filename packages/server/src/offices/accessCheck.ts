@@ -3,6 +3,8 @@ import { readReconnectAccess, type ReconnectAccessQueries } from "./sessionSecur
 
 /** A person who comes back does not wait longer than this for the database. */
 export const RECONNECT_CHECK_LIMIT_MS = 3_000;
+/** And after that not longer than this for their status. The browser gives up a try after 6 s. */
+export const RECONNECT_STATUS_LIMIT_MS = 1_500;
 /** Without an answer of the database a person who comes back keeps the known rights until this long after the last good check. */
 export const UNCHECKED_RIGHTS_LIMIT_MS = 60_000;
 /** Everybody inside is checked this often, so that the last good check is never long ago. */

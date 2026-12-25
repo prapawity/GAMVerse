@@ -10,7 +10,7 @@ import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtime
 import { ProximityGroups } from "./proximityGroups.js";
 import { arrivingPlayer, type ArrivingPerson } from "./arrivingPlayer.js";
 import { ConnectionGrace } from "./connectionGrace.js";
-import { AccessCheck, RECONNECT_CHECK_LIMIT_MS, withinLimit, type PersonInside } from "./accessCheck.js";
+import { AccessCheck, RECONNECT_STATUS_LIMIT_MS, withinLimit, type PersonInside } from "./accessCheck.js";
 import { readRolesInside } from "./accessQueries.js";
 import { OfficeMapDelivery } from "./officeMapDelivery.js";
 import { proximityNeighbors } from "./proximityNeighbors.js";
@@ -772,7 +772,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     }
     // While the database does not answer, the status stays as the room knows it.
     const loading = access.unchecked ? undefined : this.availability?.load(username, access.officeRole === "maintainer");
-    const profile = loading && await withinLimit(loading, RECONNECT_CHECK_LIMIT_MS).catch(() => undefined);
+    const profile = loading && await withinLimit(loading, RECONNECT_STATUS_LIMIT_MS).catch(() => undefined);
     if (this.sessionSecurity.isRevoked(client.sessionId) || this.sessionSecurity.activeSession(username) !== client.sessionId) {
       this.connectionGrace.expireNow(client.sessionId);
       client.leave(refusalCode(), OFFICE_ACCESS_REVOKED_REASON);

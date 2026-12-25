@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RoomLayout, RoomLayoutDoor, RoomLayoutZone } from "@gammyverse/shared";
+import type { RoomLayout, RoomLayoutDoor, RoomLayoutProp, RoomLayoutZone } from "@gammyverse/shared";
 import { abbreviateRoomName } from "../roomLabel";
 import type { Map2dSceneActor } from "./map2dDynamicLayer";
 import { placeMap2dNameTags } from "./map2dNameTags";
@@ -48,6 +48,17 @@ test("a sign hangs beside a door, and over it only where there is no other place
   assert.ok(beside!.leftPx >= 800 + 0.6 * 64 - 1 || beside!.leftPx + beside!.widthPx <= 800 - 0.6 * 64 + 1);
   const [over] = signsOf(rooms({ doors: door(7) }));
   assert.ok(Math.abs(over!.leftPx + over!.widthPx / 2 - 800) <= 1);
+});
+
+test("a sign hangs beside a window that reaches as high, over it only where there is no other place, and else in the middle", () => {
+  const window = (elevation: number, width = 1): RoomLayoutProp => ({ id: "window", asset: "vx-neon-sign-star-cyan", x: 0, z: -2.86, width, depth: 0.5, rotation: 0, collision: false, elevation });
+  const middle = (prop: RoomLayoutProp, pxPerM = 64) => { const [sign] = signsOf({ ...rooms(), props: [prop] }, pxPerM); return { ...sign!, xM: (sign!.leftPx + sign!.widthPx / 2 - 800) / pxPerM, halfM: sign!.widthPx / 2 / pxPerM }; };
+  const beside = middle(window(1.4));
+  assert.ok(Math.abs(beside.xM) >= 0.5 + beside.halfM - 0.02 && Math.abs(beside.xM) < 0.5 + beside.halfM + 0.02, `${beside.xM} m`);
+  assert.ok(Math.abs(middle(window(0.6)).xM) < 0.02, "the window ends below the sign");
+  assert.ok(Math.abs(middle(window(0.6), 40).xM) > 0.5, "further away the sign takes up more of the wall");
+  assert.ok(Math.abs(middle(window(1.4, 7)).xM) < 0.02);
+  assert.ok(Math.abs(middle({ ...window(1.4), rotation: Math.PI }).xM) < 0.02, "it hangs on the other side of the wall");
 });
 
 test("without a wall the sign stands on the ground at the far side of the place", () => {

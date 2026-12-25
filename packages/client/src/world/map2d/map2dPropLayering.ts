@@ -1,4 +1,5 @@
-import type { RoomPropDefinition } from "@gammyverse/shared";
+import type { RoomLayoutProp, RoomPropDefinition } from "@gammyverse/shared";
+import { quarterTurn } from "./artSprites";
 
 /** Props at most this tall on the floor (rugs, mats, floor tiles) are ground cover in the 2D map. */
 const FLAT_PROP_MAX_HEIGHT_M = 0.08;
@@ -18,4 +19,9 @@ export function map2dHalfDepthM(prop: { width: number; depth: number; rotation: 
  * ground, under everyone, instead of sorting them by their front edge (which hid whoever was on the stage). */
 export function isWalkOnPlatform(definition: Pick<RoomPropDefinition, "collision" | "height" | "width" | "depth"> | undefined) {
   return Boolean(definition && !definition.collision && definition.height <= 0.7 && definition.height > FLAT_PROP_MAX_HEIGHT_M && Math.max(definition.width, definition.depth) >= 1.5);
+}
+
+/** Windows, pictures and shelves on a wall that looks at the viewer. They belong to the wall, so everybody in front of it is in front of them. */
+export function hangsOnFarWall(prop: Pick<RoomLayoutProp, "rotation">, definition: Pick<RoomPropDefinition, "wallMounted"> | undefined) {
+  return Boolean(definition?.wallMounted && quarterTurn(prop.rotation) === 0);
 }

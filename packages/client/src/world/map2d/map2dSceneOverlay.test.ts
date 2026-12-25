@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { groundHeight, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { groundHeight, PLAYER_RADIUS_M, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import type { Map2dSceneActor } from "./map2dDynamicLayer";
 import type { Map2dProjection } from "./map2dProjection";
+import { placeMap2dRoomSigns } from "./map2dRoomLabels";
 import { drawMap2dSceneOverlay } from "./map2dSceneOverlay";
 
 const realDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -41,6 +42,23 @@ test("behind a hill everything is cut off at its edge, and what lies on the hill
     const drawn = calls.filter((call) => ["save", "clip", "restore", "drawImage", "behind", "on"].includes(call)).join(" ");
     // The rug, the shadows of both trees, then what stands there from north to south.
     assert.equal(drawn, "drawImage save clip drawImage restore drawImage save clip drawImage restore save clip behind restore on drawImage", `at ${pxPerM} px/m`);
+  }
+});
+
+test("a room sign is in front of the wall and of everything that hangs on it, and people are in front of them all", () => {
+  const face = -3 + 0.1, hung = (id: string, offM: number): RoomLayoutProp => ({ id, asset: "vx-neon-sign-star-cyan", x: 0, z: face + offM, width: 3.6, depth: 0.5, rotation: 0, collision: false, elevation: 1.4 });
+  // The village hangs things 4 cm in front of the wall. By hand they also get a little further away.
+  for (const props of [[], [hung("window", 0.04)], [hung("window", 0.04), hung("picture", 0.2)]]) {
+    const layout: RoomLayout = {
+      version: 1, dimensions: { width: 20, depth: 20 }, ground: { look: "grass" }, floors: [], zones: [{ id: "room", name: "Library", kind: "meeting", x: 0, z: 0, width: 4, depth: 6, color: "#ffffff" }], doors: [], props,
+      walls: [{ id: "far", axis: "horizontal", x: 0, z: -3, length: 4, thickness: 0.2, height: 2.6 }],
+    };
+    const { ctx, calls } = recorder(), signs = placeMap2dRoomSigns({ save() {}, restore() {}, measureText: () => ({ width: 60 }) } as unknown as CanvasRenderingContext2D, view, layout);
+    const person: Map2dSceneActor = { x: 0, z: face + PLAYER_RADIUS_M, local: false, draw: () => { calls.push("person"); } };
+    drawMap2dSceneOverlay(ctx, view, props, layout, [person], [person], 0, undefined, signs);
+    const order = calls.filter((call) => ["drawImage", "fillText", "person"].includes(call)), pictures = order.filter((call) => call === "drawImage").length;
+    assert.equal(pictures, 1 + props.length * 2, "the wall, and what hangs on it with its light");
+    assert.deepEqual(order.slice(pictures), ["fillText", "person"]);
   }
 });
 

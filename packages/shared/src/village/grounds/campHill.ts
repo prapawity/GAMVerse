@@ -9,10 +9,10 @@ export const CAMP_HILL: GroundsDesign = {
   id: "camp", name: { en: "Camp site", th: "ลานแคมป์" }, minWidth: 16, minDepth: 9, kind: "place", colour: "#d97b2b",
   draw(pen) {
     const land = new Land(pen), { width, depth } = pen, large = width >= LARGE_FROM_M, x = width / 2, fireX = width * 0.25, fireZ = depth * 0.6, hillW = Math.min(width * 0.48, 12), hillX = width - 0.5 - hillW / 2, hillD = depth * 0.68, hillZ = depth * 0.42, topX = hillX + hillW * 0.08, topZ = hillZ - hillD * 0.12, top = land.most(TOP_M), low = top / 2;
-    land.path(["gravel"], x, 1.9, 0, depth); land.round(["gravel"], (x + fireX) / 2, fireZ, x - fireX + 1, 2.6); pen.rug(["gravel"], fireX / 2, fireZ, fireX, 1.6);
+    const stepsX = hillX - hillW * 0.2, south = hillZ + (hillD / 2) * Math.sqrt(1 - 0.16);
+    land.path(["gravel"], x, 1.9, 0.8, south + 1.8); land.round(["gravel"], (x + fireX) / 2, fireZ, x - fireX + 1, 2.6);
     land.round(["sand", "#cda267"], fireX, fireZ, 7, 5.6);
     land.hill(["grass"], hillX, hillZ, hillW, hillD, low); land.hill(["grass", "#6fb04a"], topX, topZ, hillW * 0.6, hillD * 0.54, top);
-    const stepsX = hillX - hillW * 0.2, south = hillZ + (hillD / 2) * Math.sqrt(1 - 0.16);
     pen.rug(["gravel"], (x + stepsX) / 2 + 0.3, south + 1.1, stepsX - x + 1.8, 1.4); land.stairs("south", stepsX, south + 0.1, 1.8, 1.6, 0, low); land.stairs("south", topX - hillW * 0.13, topZ + hillD * 0.245, 1.5, 1.4, low, top);
     // Around the fire.
     pen.put("gv-campfire", fireX, fireZ);

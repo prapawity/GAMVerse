@@ -21,7 +21,8 @@ export const FLOWER_HILL: GroundsDesign = {
     const across = Math.min(BAND_M.across, (reachX - UNDER_M) / RAINBOW.length), along = Math.min(BAND_M.along, (reachZ - UNDER_M) / RAINBOW.length), innerX = reachX - across * RAINBOW.length, innerZ = reachZ - along * RAINBOW.length;
     // The way to the seat under the bow comes from the lane, or around the west foot from the street.
     if (fromStreet) { land.path(PATH, SIDE_WAY_M / 2, WAY_M - 0.3, 0, lawnZ + WAY_M / 2); pen.rug(PATH, (x + WAY_M / 2 + SIDE_WAY_M / 2) / 2, lawnZ, x + WAY_M / 2 - SIDE_WAY_M / 2, WAY_M); }
-    if (fromStreet || land.wayBeyond("south", x, WAY_M) !== null) land.path(PATH, x, WAY_M, feet - 1, lawnZ);
+    const lane = land.wayBeyond("south", x, WAY_M), end = lane ?? lawnZ;
+    if (fromStreet || lane !== null) pen.rug(PATH, x, (feet - 1 + end) / 2, WAY_M, end - feet + 1);
     land.hill(["grass", "#6fb04a"], x, feet - innerZ * 0.34, innerX * 2, innerZ * 1.32, land.most(0.25)); land.round(["paving"], x, feet - 0.7, Math.min(4.4, innerX * 1.7), 2.6);
     RAINBOW.forEach((colour, i) => bow(pen, `gv-flower-cushion-${colour}`, x, feet, reachX - (i + 0.5) * across, reachZ - (i + 0.5) * along));
     pen.put("gv-bench-swing-cream", x, feet - 1.1);

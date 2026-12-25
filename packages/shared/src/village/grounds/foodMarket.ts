@@ -37,7 +37,9 @@ export const FOOD_MARKET: GroundsDesign = {
       FRUIT[(i + (side > 0 ? 2 : 0)) % FRUIT.length]!.forEach((food, k) => pen.on(top, `gv-food-${food}`, (k - 0.5) * 0.66));
     }
     // At the way in from the lane, and in the corners.
-    pen.put("gv-bunting-poles-mixed", x, depth - 0.4); pen.put("gv-cafe-menu-easel-honey", x - WAY_M / 2 - 0.2, 3.5); land.offer("gv-recycling-station-honey", x + WAY_M / 2 + 0.7, 3.6);
+    // A gate where a lane passes, otherwise a seat with a view over the terrace.
+    if (land.wayBeyond("south", x, WAY_M) !== null) pen.put("gv-bunting-poles-mixed", x, depth - 0.4); else { pen.put("gv-bench-park-honey", x, depth - 1.05); pen.put("gv-hedge-low-straight-white-flowers", x, depth - 0.3); }
+    pen.put("gv-cafe-menu-easel-honey", x - WAY_M / 2 - 0.2, 3.5); land.offer("gv-recycling-station-honey", x + WAY_M / 2 + 0.7, 3.6);
     for (const side of [-1, 1]) { if (rest > PARASOL_TABLE_M.width) pen.put(side < 0 ? "gv-bush-hibiscus-red" : "gv-bush-flowers-yellow", x + side * (x - 1.1), depth - 0.65); pen.put("gv-flowers-marigolds-orange", x + side * (x - (rest > PARASOL_TABLE_M.width ? 2.8 : 1)), depth - 0.5); }
     pen.put("gv-cat-sitting-calico", x - 2.6, 3.7); pen.put("gv-bottle-crate-tomato", x + 2.9, 3.6); pen.put("gv-bottle-crate-teal", x + 3.6, 3.7);
     land.wild(["gv-flowers-marigolds-yellow", "gv-flowers-daisies-white"], 8);

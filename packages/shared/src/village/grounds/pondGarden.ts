@@ -14,7 +14,7 @@ export const POND_GARDEN: GroundsDesign = {
   draw(pen) {
     const land = new Land(pen), { width, depth } = pen, large = width >= LARGE_FROM_M, x = width / 2, z = depth / 2 + 0.2, walkW = width - (large ? 3 : 1.2), walkD = depth - 0.9;
     const bankW = walkW - 2 * WALK_M, bankD = walkD - 2 * WALK_M, waterW = bankW - 2 * BANK_M, waterD = bankD - 2 * BANK_M, west = x - waterW / 2, islandX = x + waterW * 0.2, islandW = Math.min(5.6, waterW * 0.36), islandD = Math.min(3.8, waterD * 0.56), north = z - waterD / 2, south = z + waterD / 2;
-    land.path(["gravel"], x, WAY_M, 0, depth); pen.rug(["gravel"], x, z, width, WAY_M);
+    land.path(["gravel"], x, WAY_M, 0.8, depth - 0.8); pen.rug(["gravel"], x, z, width, WAY_M);
     land.round(["gravel"], x, z, walkW, walkD); land.round(["grass"], x, z, bankW, bankD);
     land.round(["water"], x, z, waterW, waterD); land.round(["water"], x - waterW * 0.26, z + 0.5, waterW * 0.4, waterD - 0.2);
     land.round(["grass"], islandX, z - 0.1, islandW, islandD);

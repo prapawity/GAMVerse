@@ -42,12 +42,12 @@ test("every garden works on every ground it may get, and nothing hides who sits 
 test("in the shade of a parasol there are always two real seats", () => {
   const SEAT_NEAR_M = 2;
   let parasols = 0;
-  for (const design of [ARRIVAL_SQUARE, ...GROUNDS]) {
-    const { props } = gardenAlone(design, 22, 15).layout;
+  for (const design of [ARRIVAL_SQUARE, ...GROUNDS]) for (const width of [17.5, 20, 24]) {
+    const { props } = gardenAlone(design, width, 15).layout;
     assert.deepEqual(named(props, "gv-parasol-table").map(({ asset }) => asset), [], `${design.id}: that model only looks as if it had seats`);
     for (const parasol of named(props, "gv-garden-parasol")) { parasols += 1; assert.ok(props.filter((prop) => artModelDef(prop.asset)?.seat !== undefined && away(prop, parasol) < SEAT_NEAR_M).length >= 2, `${design.id} ${parasol.asset}`); }
   }
-  assert.ok(parasols >= 5);
+  assert.ok(parasols > 10, `${parasols} parasols`);
 });
 
 test("the play corner has a whole court: two hoops that face each other and a basketball", () => {

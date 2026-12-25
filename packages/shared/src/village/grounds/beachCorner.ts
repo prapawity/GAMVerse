@@ -16,7 +16,7 @@ export const BEACH_CORNER: GroundsDesign = {
     land.round(WET, seaX, seaZ + 0.2, seaW + 1.3, seaD + 1.3); land.round(SEA, seaX, seaZ, seaW, seaD);
     // A walk of boards leads from the lane to a jetty over the water.
     const wayX = west - 1.3, jettyM = seaW * 0.42, endX = wayX + WAY_M / 2 + jettyM + 1.3;
-    land.path(BOARDS, wayX, WAY_M, 0, depth); pen.rug(BOARDS, wayX + WAY_M / 2 + jettyM / 2, seaZ, jettyM, 1.5); land.round(BOARDS, endX, seaZ, 3.8, 3.8);
+    land.path(BOARDS, wayX, WAY_M, 0.6, depth - 1); pen.rug(BOARDS, wayX + WAY_M / 2 + jettyM / 2, seaZ, jettyM, 1.5); land.round(BOARDS, endX, seaZ, 3.8, 3.8);
     pen.put("gv-deck-chair-coral", endX - 0.8, seaZ - 0.6); pen.put("gv-deck-chair-teal", endX + 0.8, seaZ - 0.6);
     pen.put("gv-rubber-duck-giant-yellow", seaX + seaW * 0.3, seaZ - seaD * 0.12); pen.put("gv-duck-white", seaX + seaW * 0.18, seaZ + seaD * 0.28, 3); pen.put("gv-duck-yellow", seaX + seaW * 0.25, seaZ + seaD * 0.26, 3);
     pen.put("gv-rocks-big", seaX + seaW * 0.32, shore - seaD * 0.1); pen.put("gv-reeds", seaX + seaW * 0.44, seaZ + seaD * 0.18); pen.put("gv-rocks-small", seaX + seaW * 0.2, shore + 0.1);

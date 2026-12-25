@@ -18,7 +18,7 @@ export const ORCHARD: GroundsDesign = {
     const land = new Land(pen), { width, depth } = pen, x = width / 2;
     [LOW, HIGH].forEach(({ middle, reach, inset }, i) => land.hill([i ? "flowers" : "grass"], x, depth * middle, width - 2 * inset, depth * reach * 2, (i + 1) * TERRACE_M));
     const south = depth * 0.72, laneD = 1.6, half = x - WAY_M / 2 - 0.3, each = Math.floor(half / TREE_STEP_M);
-    land.path(PATH, x, WAY_M, 0, depth); pen.rug(PATH, x, south, width, laneD); land.round(PATH, x, south, 4, 3);
+    land.path(PATH, x, WAY_M, 0.6, south); pen.rug(PATH, x, south, width - 2, laneD); land.round(PATH, x, south, 4, 3);
     // In the southern row every second place is a glade: a blanket lies there in the shade of the trees behind it, all of it on one terrace.
     for (const side of [-1, 1]) for (let i = 0; i < each; i += 1) {
       const kind = side > 0 ? 1 : 0, at = (extra: number) => x + side * (WAY_M / 2 + 1.6 + extra + i * TREE_STEP_M);

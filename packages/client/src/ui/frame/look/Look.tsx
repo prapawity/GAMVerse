@@ -20,7 +20,7 @@ export function Look({ name }: { name: StateName }) {
   const wishes = useMemo(() => pretend(store, setFree, language), [store, language]);
   const views: FrameViews = {
     map: <LiveMap store={store} free={free} />, camera: (person) => <img src={pictureOf(person === "me" ? "camera-0" : `camera-${person.slice(1)}`)} alt="" />,
-    shared: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, myScreen: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, trialCamera: () => <img src={pictureOf("camera-0")} alt="" />, wholeMap: () => <img src={pictureOf("whole-map")} alt="" />,
+    shared: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, myScreen: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, trialCamera: () => <img src={pictureOf("camera-0")} alt="" />, thing: () => null, thingNote: () => null, wholeMap: () => <img src={pictureOf("whole-map")} alt="" />,
   };
   return <OfficeFrame store={store} wishes={wishes} views={views} />;
 }

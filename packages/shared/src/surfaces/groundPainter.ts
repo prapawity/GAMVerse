@@ -26,19 +26,19 @@ const hit = { colour: 0, relief: 0 };
 
 const RIM_STONE: Rgb = 0x9b92a8, FOAM: Rgb = 0xe6f8ff;
 /** Fills `hit` with the floor at this pixel. False where something below shows through its edge. */
-function floorPixel(floors: Floors, floor: FloorPlan, x: number, y: number): boolean {
+function floorPixel(floor: FloorPlan, x: number, y: number): boolean {
   const inside = depthInside(floor, x, y);
   if (inside < 0) return false;
   hit.relief = floor.relief;
   hit.colour = floor.paint(x, y);
   if (floor.edge === "fringe") {
-    if (inside > FRINGE_PX || continues(floors, floor, x, y, FRINGE_PX + 1)) return true;
+    if (inside > FRINGE_PX || continues(floor, x, y, FRINGE_PX + 1)) return true;
     return inside >= noise(x >> 1, y >> 1, 11) * FRINGE_PX;
   }
   if (floor.edge === "bound") { if (inside < 2) hit.colour = tone(hit.colour, inside === 0 ? 0.82 : 0.92); return true; }
   if (floor.edge !== "shore" || inside >= MIDDLE_PX) { if (floor.edge === "shore") hit.colour = tone(hit.colour, 0.88); return true; }
   // Water: a stone rim, a light strip along the shore, then deeper and darker toward the middle.
-  const open = continues(floors, floor, x, y, MIDDLE_PX);
+  const open = continues(floor, x, y, MIDDLE_PX);
   if (inside < RIM_PX && !open) {
     const stone = noise(Math.floor((x + y) / 9), Math.floor((x - y) / 9), 12), joint = (x + y) % 9 === 0 || (x - y + 65536) % 9 === 0;
     hit.relief = RIM_RELIEF;
@@ -91,19 +91,26 @@ export function paintGroundSide(plan: GroundPlan, floorIndex: number, width: num
 /** A piece of ground seen straight from above, in samples that are `step` pixels apart. */
 type Patch = { left: number; top: number; step: number; width: number; height: number; colour: Uint32Array; level: Int16Array; floor: Int16Array };
 
+/** Samples in a row and in a column for which the floors are looked up together. */
+const STRETCH_SAMPLES = 16;
 function samplePatch(plan: GroundPlan, floors: Floors, left: number, top: number, width: number, height: number, step: number): Patch {
   const patch: Patch = { left, top, step, width, height, colour: new Uint32Array(width * height), level: new Int16Array(width * height), floor: new Int16Array(width * height).fill(-1) };
-  const uneven = floors.some(liftsOthers);
-  for (let row = 0, at = 0; row < height; row += 1) {
-    const y = Math.floor(top + row * step), onRow = floors.flatMap((floor, i) => (y >= floor.top && y < reachesSouth(floor) ? [i] : [])).reverse();
-    for (let column = 0; column < width; column += 1, at += 1) {
-      const x = Math.floor(left + column * step);
-      let found = -1;
-      for (const i of onRow) { const floor = floors[i]!; if (x >= floor.left && x < floor.right && floorPixel(floors, floor, x, y)) { found = i; break; } }
-      patch.floor[at] = found;
-      if (found < 0) { patch.colour[at] = plan.ground(x, y); continue; }
-      patch.colour[at] = hit.colour;
-      patch.level[at] = hit.relief + (uneven ? levelOf(floors, found, x, y) : 0);
+  const across = Array.from({ length: Math.ceil(width / STRETCH_SAMPLES) }, (_, i) => { const from = left + i * STRETCH_SAMPLES * step; return floors.flatMap((floor, number) => (floor.left < from + STRETCH_SAMPLES * step && floor.right > from ? [number] : [])); });
+  // A few rows and columns at a time: of the hundreds of floors of a village only some lie there.
+  for (let rows = 0; rows < height; rows += STRETCH_SAMPLES) for (let part = 0; part < across.length; part += 1) {
+    const south = Math.min(height, rows + STRETCH_SAMPLES), from = part * STRETCH_SAMPLES, to = Math.min(width, from + STRETCH_SAMPLES), first = Math.floor(top + rows * step), last = Math.floor(top + (south - 1) * step);
+    const numbers = across[part]!.filter((i) => floors[i]!.top <= last && reachesSouth(floors[i]!) > first), here = numbers.map((i) => floors[i]!), uneven = here.some(liftsOthers);
+    for (let row = rows; row < south; row += 1) {
+      const y = Math.floor(top + row * step);
+      for (let column = from, at = row * width + from; column < to; column += 1, at += 1) {
+        const x = Math.floor(left + column * step);
+        let found = here.length - 1;
+        while (found >= 0 && !floorPixel(here[found]!, x, y)) found -= 1;
+        if (found < 0) { patch.colour[at] = plan.ground(x, y); continue; }
+        patch.floor[at] = numbers[found]!;
+        patch.colour[at] = hit.colour;
+        patch.level[at] = hit.relief + (uneven ? levelOf(here, found, x, y) : 0);
+      }
     }
   }
   return patch;
@@ -186,12 +193,12 @@ export function groundOverviewSize(plan: Pick<GroundPlan, "widthPx" | "depthPx">
   const step = ART_VOXELS_PER_M / pxPerM;
   return { width: Math.max(1, Math.round(plan.widthPx / step)), height: Math.max(1, Math.round(plan.depthPx / step)) };
 }
-/** Rows `from` to `to` of the small picture, so that a large map can be painted over several frames. */
-export function paintGroundOverview(plan: GroundPlan, pxPerM: number, from = 0, to = groundOverviewSize(plan, pxPerM).height, view: GroundView = "above"): { width: number; height: number; pixels: Uint32Array } {
+/** Rows `from` to `to` of the small picture, or only some of its columns there, so that a large map can be painted over several frames. */
+export function paintGroundOverview(plan: GroundPlan, pxPerM: number, from = 0, to = groundOverviewSize(plan, pxPerM).height, view: GroundView = "above", columns?: readonly [from: number, to: number]): { width: number; height: number; pixels: Uint32Array } {
   // Two samples per pixel in each direction, then their average.
-  const step = ART_VOXELS_PER_M / pxPerM / 2, { width } = groundOverviewSize(plan, pxPerM), height = to - from, all = view === "map" ? heightRange(plan.floors) : { low: 0, high: 0 };
-  const north = Math.ceil((-all.low * ART_LIFT) / step), rows = height * 2 + north + Math.ceil((all.high * ART_LIFT) / step) + 1, top = (from * 2 - north) * step;
-  const floors = plan.floors.filter((floor) => touches(floor, 0, top, plan.widthPx, rows * step)), patch = samplePatch(plan, floors, step * 0.4, top + step * 0.4, width * 2, rows, step);
+  const step = ART_VOXELS_PER_M / pxPerM / 2, [west, east] = columns ?? [0, groundOverviewSize(plan, pxPerM).width], width = east - west, height = to - from, all = view === "map" ? heightRange(plan.floors) : { low: 0, high: 0 };
+  const north = Math.ceil((-all.low * ART_LIFT) / step), rows = height * 2 + north + Math.ceil((all.high * ART_LIFT) / step) + 1, top = (from * 2 - north) * step, left = west * 2 * step;
+  const floors = plan.floors.filter((floor) => touches(floor, left, top, width * 2 * step, rows * step)), patch = samplePatch(plan, floors, left + step * 0.4, top + step * 0.4, width * 2, rows, step);
   const fine = lookAtMap(plan, floors, view === "map" ? patch : { ...patch, level: new Int16Array(patch.level.length) }, 0, width * 2, north, height * 2), pixels = new Uint32Array(width * height);
   for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
     let r = 0, g = 0, b = 0;

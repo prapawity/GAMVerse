@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import type { RoomLayout } from "@gammyverse/shared";
 import { plainText } from "../entry/plainRequest";
 
@@ -24,7 +25,7 @@ async function readJson(response: Response) {
 }
 
 function failureText(body: Record<string, unknown>, fallback: string) {
-  return typeof body.error === "string" && body.error.length > 0 ? body.error : fallback;
+  return typeof body.error === "string" && body.error.length > 0 ? serverText(body.error) : fallback;
 }
 
 /** Read the current switch; unknown or unavailable state must not enable creation. */
@@ -65,14 +66,14 @@ export async function createOfficeWithLayout(request: CreateOfficeRequest): Prom
       body: JSON.stringify({ version: 1, configVersion: FIRST_CONFIG_VERSION, layout: request.layout }),
     });
     const mapBody = await readJson(mapResponse);
-    if (!mapResponse.ok || !mapBody.config) return { ok: false, office, error: `${MAP_FAILED}: ${failureText(mapBody, MAP_HINT)}` };
+    if (!mapResponse.ok || !mapBody.config) return { ok: false, office, error: `${MAP_FAILED}: ${failureText(mapBody, serverText(MAP_HINT))}` };
 
     const propsResponse = await call(`${request.endpoint}/offices/${office.id}/props`, {
       method: "PUT", credentials: "include", headers: json,
       body: JSON.stringify({ configVersion: FIRST_CONFIG_VERSION, props: request.layout.props }),
     });
     const propsBody = await readJson(propsResponse);
-    if (!propsResponse.ok) return { ok: false, office, error: `${PROPS_FAILED}: ${failureText(propsBody, PROPS_HINT)}` };
+    if (!propsResponse.ok) return { ok: false, office, error: `${PROPS_FAILED}: ${failureText(propsBody, serverText(PROPS_HINT))}` };
     const savedProps = Array.isArray(propsBody.props) ? propsBody.props.length : 0;
     // A furnished draft that comes back without its furniture is a failure, not
     // a silent empty office.

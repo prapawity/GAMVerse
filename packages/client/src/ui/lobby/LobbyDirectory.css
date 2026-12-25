@@ -21,7 +21,7 @@
 :root .lobby-shell .office-tile { display: flex; flex-direction: column; min-width: 0; padding: 22px; }
 :root .lobby-shell .office-tile h3 { overflow-wrap: anywhere; margin-top: 14px; }
 .office-tile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: auto; }
-.lobby-shell .office-tile-actions > .lobby-button { width: auto; min-width: 0; margin: 0; padding-inline: 11px; font-size: 12px; white-space: nowrap; }
+.lobby-shell .office-tile-actions > .lobby-button { width: auto; min-width: 0; margin: 0; padding-inline: 11px; font-size: 14px; white-space: nowrap; }
 :root .lobby-shell .lobby-button { min-height: 40px; padding: 10px 16px; line-height: 1.35; }
 :root .lobby-shell .lobby-button:not(.primary):not(.danger) { background: var(--color-surface-soft); color: var(--color-ink); border-color: var(--color-border); }
 :root .lobby-shell .lobby-button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-primary) 85%, var(--color-ink)); border-color: var(--color-primary); }
@@ -31,10 +31,9 @@
 :root .lobby-shell .invite-list li { flex-wrap: wrap; }
 :root .lobby-shell .manager-member-list li > div,
 :root .lobby-shell .invite-list li > div { min-width: 0; overflow-wrap: anywhere; }
-:root .lobby-shell .member-actions,
 :root .lobby-shell .maintainer-account-safety-actions { gap: 10px; }
 .lobby-collection-search { display: flex; align-items: end; gap: 12px; margin: 0 0 20px; }
-.lobby-collection-search label { display: grid; min-width: 0; gap: 8px; flex: 1; color: var(--color-muted); font-size: 12px; font-weight: 600; }
+.lobby-collection-search label { display: grid; min-width: 0; gap: 8px; flex: 1; color: var(--color-muted); font-size: 14px; font-weight: 600; }
 :root .lobby-shell .lobby-collection-search input,
 :root .lobby-shell .maintainer-audit-filters input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; padding: 10px 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-soft); color: var(--color-ink); font: inherit; }
 :root .lobby-shell input:focus-visible,
@@ -43,16 +42,16 @@
 :root .lobby-shell .maintainer-audit-filters label { color: var(--color-muted); }
 :root .lobby-shell .maintainer-audit-event strong { color: var(--color-ink); }
 :root .lobby-shell .maintainer-audit-event { overflow-wrap: anywhere; }
-.lobby-collection-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: 12px; }
+.lobby-collection-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: 14px; }
 .lobby-collection-pagination > div { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .lobby-collection-error { display: flex; align-items: center; gap: 12px; }
 .lobby-diagnostics-entry { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); color: var(--color-ink); text-decoration: none; transition: border-color .15s, background .15s; }
 .lobby-diagnostics-entry:hover { border-color: var(--color-primary); background: var(--color-surface-soft); }
 .lobby-diagnostics-entry:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .lobby-diagnostics-icon { display: grid; flex-shrink: 0; place-items: center; width: 42px; height: 42px; border-radius: 11px; background: var(--color-surface-soft); color: var(--color-primary); }
-.lobby-diagnostics-entry strong { display: block; font-size: 13px; font-weight: 750; }
-.lobby-diagnostics-entry small { display: block; margin-top: 5px; color: var(--color-muted); font-size: 11px; line-height: 1.5; }
-.lobby-diagnostics-open { margin-left: auto; color: var(--color-primary); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.lobby-diagnostics-entry strong { display: block; font-size: 14px; font-weight: 750; }
+.lobby-diagnostics-entry small { display: block; margin-top: 5px; color: var(--color-muted); font-size: 14px; line-height: 1.5; }
+.lobby-diagnostics-open { margin-left: auto; color: var(--color-primary); font-size: 14px; font-weight: 700; white-space: nowrap; }
 @media (max-width: 600px) {
   .lobby-diagnostics-entry { flex-wrap: wrap; padding: 16px; }
   .lobby-diagnostics-open { margin-left: 56px; }
@@ -66,7 +65,7 @@
 }
 
 /* Office id chip keeps same-named offices distinguishable and copyable. */
-:root .lobby-shell .office-id-chip { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; width: auto; max-width: 100%; min-height: 28px; margin: 8px 0 14px; padding: 4px 10px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-soft); color: var(--color-muted); font-size: 12px; cursor: pointer; overflow-wrap: anywhere; }
+:root .lobby-shell .office-id-chip { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; width: auto; max-width: 100%; min-height: 28px; margin: 8px 0 14px; padding: 4px 10px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-soft); color: var(--color-muted); font-size: 14px; cursor: pointer; overflow-wrap: anywhere; }
 :root .lobby-shell .office-id-chip:hover { border-color: var(--color-primary); color: var(--color-ink); }
 :root .lobby-shell .office-id-chip .office-id-chip-key { font-weight: 700; letter-spacing: .08em; }
 :root .lobby-shell .office-id-chip code { font-family: "DM Mono", ui-monospace, monospace; overflow-wrap: anywhere; }

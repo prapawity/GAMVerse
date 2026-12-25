@@ -49,7 +49,9 @@ export function textsOverlap(a, b) {
 }
 
 export function measureScreen(rules = SCREEN_RULES) {
-  const shown = (element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  // While a window asks something, nothing behind it can be used, and a covered page (inert) cannot either.
+  const window = [...document.querySelectorAll("dialog:modal")].at(-1);
+  const shown = (element) => element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && (!window || window.contains(element)) && !element.closest("[inert]");
   const label = (element) => (element.getAttribute("aria-label") || element.innerText || element.value || element.title || element.placeholder || "").trim().replace(/\s+/g, " ").slice(0, 60);
   const place = (element) => {
     const name = `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ""}${[...element.classList].slice(0, 2).map((c) => `.${c}`).join("")}`;

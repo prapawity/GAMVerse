@@ -6,7 +6,7 @@ import type { FrameRoom } from "./frameRoom";
 import type { MainPlace } from "./nextStep";
 
 interface Parts { readonly store: FrameStore; readonly wishes: FrameWishes; readonly views: Omit<FrameViews, "map"> }
-interface Frame extends Parts { /** What was typed and not sent, by conversation; it outlives the panel. */ readonly drafts: Map<string, string> }
+interface Frame extends Parts { /** What was typed and not sent, by conversation; it outlives the panel. */ readonly drafts: Drafts }
 const FrameContext = createContext<Frame | null>(null), RoomContext = createContext<FrameRoom | null>(null), MainContext = createContext<MainPlace>("none");
 
 function given<T>(value: T | null): T {
@@ -23,9 +23,12 @@ function useSteady<T extends object>(newest: T): T {
   }), []);
 }
 
-export function FrameProvider({ store, wishes, views, children }: Parts & { children: ReactNode }) {
+/** Keeps what was typed; the office gives one that also survives a reload. */
+export interface Drafts { get(chat: string): string | undefined; set(chat: string, text: string): unknown }
+
+export function FrameProvider({ store, wishes, views, drafts: kept, children }: Parts & { drafts?: Drafts; children: ReactNode }) {
   const steadyWishes = useSteady(wishes), steadyViews = useSteady(views);
-  const [drafts] = useState(() => new Map<string, string>());
+  const [own] = useState(() => new Map<string, string>()), drafts = kept ?? own;
   const frame = useMemo(() => ({ drafts, store, wishes: steadyWishes, views: steadyViews }), [drafts, store, steadyWishes, steadyViews]);
   return <FrameContext value={frame}>{children}</FrameContext>;
 }
@@ -33,7 +36,7 @@ export const RoomProvider = RoomContext.Provider, MainProvider = MainContext.Pro
 
 export const useWishes = (): FrameWishes => given(useContext(FrameContext)).wishes;
 export const useViews = (): Omit<FrameViews, "map"> => given(useContext(FrameContext)).views;
-export const useDrafts = (): Map<string, string> => given(useContext(FrameContext)).drafts;
+export const useDrafts = (): Drafts => given(useContext(FrameContext)).drafts;
 /** How much room the window has for the chosen letters. */
 export const useRoom = (): FrameRoom => given(useContext(RoomContext));
 /** Where the one main button of the screen stands now. */

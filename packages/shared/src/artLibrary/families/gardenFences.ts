@@ -370,6 +370,17 @@ function wisteria(grid: ArtGrid, x: number, y: number, z: number, long: number):
 
 // ---------- signs and post
 
+/**
+ * One picture for each arrow: a leaf, a flower, a heart. The same signpost stands in many places, so it cannot name one of them,
+ * and lines that look like words but cannot be read send people looking for glasses.
+ */
+const SIGN_PICTURES = [
+  ["...##", ".####", "#####", "####.", "#.#.."],
+  [".#.#.", "#####", ".#.#.", "#####", ".#.#."],
+  [".#.#.", "#####", "#####", ".###.", "..#.."],
+] as const;
+const SIGN_PICTURE_CUBES = 5;
+
 /** Signpost with three arrows, a hanging lamp and grass at its foot. */
 function signpost(): ArtGrid {
   const post = new ArtGrid(50, 62, 14),
@@ -381,14 +392,16 @@ function signpost(): ArtGrid {
   const boards: readonly [y: number, way: 1 | -1, colour: Rgb, length: number][] = [
     [46, 1, TEAL.colour, 36], [35, -1, CORAL.colour, 34], [24, 1, MUSTARD.colour, 30],
   ];
-  for (const [y, way, colour, length] of boards) {
+  for (const [at, [y, way, colour, length]] of boards.entries()) {
     const left = way > 0 ? x - 7 : x + 12 - length;
+    // On the half that reaches out, clear of the nails and of the tip.
+    const picture = SIGN_PICTURES[at]!, pictureFrom = way > 0 ? length - 14 : 9;
     for (let u = 0; u < length; u += 1) {
       // The last cubes narrow to an arrow head.
       const fromTip = way > 0 ? length - 1 - u : u,
         cut = Math.max(0, 4 - fromTip);
       post.box(left + u, y + cut, 9, 1, 9 - cut * 2, 3, (_x, py, z) =>
-        z === 11 && u > 5 && u < length - 6 && (py === y + 5 || (py === y + 3 && u % 9 < 6)) && u % 7 > 0
+        z === 11 && picture[y + 1 + SIGN_PICTURE_CUBES - py]?.[u - pictureFrom] === "#"
           ? PAPER
           : py === y + 8 - cut
             ? tone(colour, 1.15)

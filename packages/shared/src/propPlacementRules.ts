@@ -105,8 +105,10 @@ export function propPlacementIssue(prop: RoomLayoutProp, layout: PlacementLayout
   if ((prop.elevation ?? 0) > 0 || definition?.wallMounted || isRoomWallProp(prop)) return null;
   const rect = footprint(prop);
   // Non-blocking props (rugs, privacy dividers) may run up to and under walls; blockers may not cross them.
-  if (prop.collision && index.walls.some((wall) => overlaps(rect, wall))) return "wall";
-  const room = layout.zones.find((zone) => Math.abs(prop.x - zone.x) <= zone.width / 2 && Math.abs(prop.z - zone.z) <= zone.depth / 2);
+  const crossesWall = index.walls.some((wall) => overlaps(rect, wall));
+  if (prop.collision && crossesWall) return "wall";
+  // An area without walls, such as a garden or an open meeting corner, has no inside to stick out of.
+  const room = crossesWall && layout.zones.find((zone) => Math.abs(prop.x - zone.x) <= zone.width / 2 && Math.abs(prop.z - zone.z) <= zone.depth / 2);
   if (room && (rect.left < room.x - room.width / 2 - TOUCH_TOLERANCE_M || rect.right > room.x + room.width / 2 + TOUCH_TOLERANCE_M
     || rect.top < room.z - room.depth / 2 - TOUCH_TOLERANCE_M || rect.bottom > room.z + room.depth / 2 + TOUCH_TOLERANCE_M)) return "outside";
   if (!isFloorBlocker(prop)) return null;

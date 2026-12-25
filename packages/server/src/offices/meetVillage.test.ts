@@ -22,7 +22,8 @@ const doorsOf = (room: RoomLayoutZone) => layout.doors.flatMap(door => {
 });
 const desks = layout.zones.filter(zone => zone.kind === "private"), meetingRooms = layout.zones.filter(zone => zone.kind === "meeting");
 const deskOf = (name: string) => freeIn(desks.find(zone => zone.ownerUsername === name)!);
-const outdoors: Position = { x: layout.spawnPoint!.x + 4, z: layout.spawnPoint!.z };
+/** Free ground on the square, where also the called person finds room on the left. */
+const outdoors: Position = [0, 1, 2, 3, 4, 5, 6].map(south => ({ x: layout.spawnPoint!.x + 4, z: layout.spawnPoint!.z - south })).find(at => isPositionWalkable(at, world) && isPositionWalkable({ x: at.x - 8, z: at.z }, world))!;
 const place = (kit: WalkRoom, id: string, at: Position) => { Object.assign(kit.player(id), { x: at.x, z: at.z }); };
 
 let request = 0;
@@ -109,7 +110,7 @@ test("only members move: nobody walks when the membership of one of them ended",
   assert.match(JSON.stringify(kit.sent("bob", "meet-error").at(-1)), /Only members of this office/);
 }));
 
-test("whoever is called can stop on the way, and the caller hears it", () => withWalkRoom({ layout, people: { ...people, bob: freeIn(meetingRooms[20]!) } }, async kit => {
+test("whoever is called can stop on the way, and the caller hears it", () => withWalkRoom({ layout, people: { ...people, bob: freeIn(meetingRooms.at(-1)!) } }, async kit => {
   await ask(kit, "join-me"); await accept(kit); await kit.tick(0.5);
   await kit.say("bob", "auto-move-cancel");
   const at = { x: kit.player("bob").x, z: kit.player("bob").z };

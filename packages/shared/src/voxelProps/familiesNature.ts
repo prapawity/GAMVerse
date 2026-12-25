@@ -81,7 +81,7 @@ const street = variants("street", "Street item", "Outdoor",
       if (shape.id === "hydrant") g.cylinder(4, 0, 4, 3, 11, "#d94f4f").cylinder(4, 11, 4, 2, 3, "#a83838").box(0, 6, 3, 8, 8, 5, "#a83838");
       if (shape.id === "bike-rack") for (let x = 1; x < 24; x += 6) g.box(x, 0, 2, x + 1, 12, 4, p.main).box(x, 11, 2, x + 4, 12, 4, p.main).box(x + 3, 0, 2, x + 4, 12, 4, p.main);
       if (shape.id === "mailbox") g.box(3, 0, 3, 5, 12, 5, p.dark).box(0, 12, 0, 8, 20, 8, "#3f74c9").box(2, 16, 8, 6, 17, 8, DARK).set(7, 18, 2, "#d94f4f");
-      if (shape.id === "sign") g.box(7, 0, 1, 9, 40, 3, p.dark).box(0, 30, 1, 16, 38, 2, "#2f8a4a").box(2, 33, 2, 14, 34, 2, "#ffffff").box(0, 22, 1, 12, 28, 2, "#3f74c9").box(2, 24, 2, 10, 25, 2, "#ffffff");
+      if (shape.id === "sign") g.box(7, 0, 1, 9, 40, 3, p.dark).box(0, 30, 1, 16, 38, 2, "#2f8a4a").box(0, 22, 1, 12, 28, 2, "#3f74c9");
       if (shape.id === "vending") { g.box(0, 0, 0, 16, 30, 12, p.main).box(1, 8, 12, 11, 28, 12, "#cfeaf5", A.glow); for (let y = 10; y < 27; y += 4) for (let x = 2; x < 10; x += 2) g.box(x, y, 11, x + 1, y + 2, 12, pick(["#d94f4f", "#3f74c9", "#f2c14e", "#4aa36c"], x, y, 0)); g.box(12, 18, 12, 15, 24, 12, DARK).box(12, 20, 12, 15, 21, 12, "#4aa36c", A.blink).box(1, 2, 12, 11, 6, 12, DARK); }
     } };
   });

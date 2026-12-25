@@ -29,6 +29,8 @@ export type FloorPlan = {
   /** Height of its surface in cubes; null when it lies on whatever is below it. */
   rise: number | null;
   steps?: FloorStepsSide; from: number;
+  /** Other pieces of the same floor that touch this one or nearly do: only they can go on where it ends. */
+  mates: readonly FloorPlan[];
 };
 /** A strip beside a wall: `alpha` by distance from the wall. */
 export type ContactShadow = { left: number; top: number; right: number; bottom: number; from: "north" | "south" | "west" | "east"; alpha: readonly number[]; slant: boolean };
@@ -55,14 +57,14 @@ export function planGround(layout: Pick<RoomLayout, "dimensions" | "ground" | "f
   const column = (x: number) => Math.round((x + width / 2) * px), row = (z: number) => Math.round((z + depth / 2) * px);
   // The patterns count from zero up, while the ground goes on to the north and west of the map.
   const painter = (id: FloorLookId, colour: Rgb): GroundPaint => { const paint = FLOOR_LOOKS[id].paint(colour); return (x, y) => paint(x + OUTSIDE_PX, y + OUTSIDE_PX); };
-  const floors = (layout.floors ?? []).map((floor: RoomLayoutFloor): FloorPlan => {
+  const floors = withMates((layout.floors ?? []).map((floor: RoomLayoutFloor): FloorPlan => {
     const look = FLOOR_LOOKS[floor.look], colour = hexRgb(floor.color ?? look.colour);
     return {
       ...floorLevels(floor), look: floor.look, side: look.side, colour, paint: painter(floor.look, colour), round: floor.shape === "round",
       bulges: floor.rise !== undefined && look.side === "turf" && !floor.steps,
-      left: column(floor.x - floor.width / 2), right: column(floor.x + floor.width / 2), top: row(floor.z - floor.depth / 2), bottom: row(floor.z + floor.depth / 2),
+      left: column(floor.x - floor.width / 2), right: column(floor.x + floor.width / 2), top: row(floor.z - floor.depth / 2), bottom: row(floor.z + floor.depth / 2), mates: [],
     };
-  });
+  }));
   const shadows = layout.walls.flatMap((wall) => roomWallSolidSegments(wall, layout.doors).flatMap((segment): ContactShadow[] => {
     const reach = (alpha: readonly number[]) => (wall.height >= TALL_WALL_M ? alpha : alpha.filter((_, i) => i % 2 === 0));
     const south = reach(SOUTH_OF_WALL), east = reach(EAST_OF_WALL), lit = reach(LIT_SIDE), half = wall.thickness / 2;
@@ -87,19 +89,27 @@ export function depthInside(floor: FloorPlan, x: number, y: number): number {
   return Math.floor((1 - Math.sqrt(nx * nx + ny * ny)) * Math.min(rx, ry));
 }
 
+/** Water farther than this from its shore is the same everywhere. No question about a neighbour reaches farther. */
+export const MIDDLE_PX = 30;
+/** Finds the mates of every floor once, because every pixel of an edge asks for them. */
+function withMates(floors: readonly FloorPlan[]): FloorPlan[] {
+  const copies = floors.map((floor) => ({ ...floor }));
+  for (const floor of copies) floor.mates = copies.filter((other) => other !== floor && other.look === floor.look && other.rise === floor.rise
+    && other.left <= floor.right + MIDDLE_PX && other.right >= floor.left - MIDDLE_PX && other.top <= reachesSouth(floor) + MIDDLE_PX && reachesSouth(other) >= floor.top - MIDDLE_PX);
+  return copies;
+}
+
 /** True where another piece of the same floor goes on, so that joined paths and ponds show no edge between them. */
-export function continues(floors: readonly FloorPlan[], floor: FloorPlan, x: number, y: number, reach: number): boolean {
-  const same = (other: FloorPlan) => other !== floor && other.look === floor.look && other.rise === floor.rise;
-  if (floor.round) return floors.some((other) => same(other) && depthInside(other, x, y) >= reach);
+export function continues(floor: FloorPlan, x: number, y: number, reach: number): boolean {
+  if (!floor.mates.length) return false;
+  if (floor.round) return floor.mates.some((other) => depthInside(other, x, y) >= reach);
   const edges = [x - floor.left, floor.right - 1 - x, y - floor.top, floor.bottom - 1 - y], nearest = edges.indexOf(Math.min(...edges));
   const outX = x + (nearest === 0 ? -reach : nearest === 1 ? reach : 0), outY = y + (nearest === 2 ? -reach : nearest === 3 ? reach : 0);
-  return floors.some((other) => same(other) && depthInside(other, outX, outY) >= 0);
+  return floor.mates.some((other) => depthInside(other, outX, outY) >= 0);
 }
 
 /** Water has a stone rim this wide that lies a little above the grass. */
 export const RIM_PX = 5, RIM_RELIEF = 1;
-/** Water farther than this from its shore is the same everywhere. */
-export const MIDDLE_PX = 30;
 
 /** Height of the tread one stands on after this share of the way up a flight of steps, from 0 to 1. */
 export function treadAt({ rise, from }: FloorLevels, climbed: number): number {
@@ -151,16 +161,29 @@ export function levelAt(floors: readonly FloorPlan[], px: number, py: number): n
   for (let i = floors.length - 1; i >= 0; i -= 1) {
     const floor = floors[i]!, inside = depthInside(floor, px, py);
     if (inside < 0) continue;
-    const rim = floor.edge === "shore" && inside < RIM_PX && !continues(floors, floor, px, py, MIDDLE_PX);
+    const rim = floor.edge === "shore" && inside < RIM_PX && !continues(floor, px, py, MIDDLE_PX);
     return levelOf(floors, i, px, py) + (rim ? RIM_RELIEF : standRelief(floor));
   }
   return 0;
+}
+/** The map is looked up in squares of this size: a village has hundreds of floors, but only a few of them in one place. */
+const PLACE_PX = 128;
+/** The floors that may lie at a pixel, lowest first. A square is looked at when somebody first asks for it, so a huge map costs no more than the part in use. */
+function floorsByPlace(floors: readonly FloorPlan[]): (px: number, py: number) => readonly FloorPlan[] {
+  const places = new Map<number, readonly FloorPlan[]>(), side = (px: number) => Math.floor(px / PLACE_PX);
+  return (px, py) => {
+    const tx = side(px), ty = side(py), key = ty * 65536 + tx, known = places.get(key);
+    if (known) return known;
+    const left = tx * PLACE_PX, top = ty * PLACE_PX, there = floors.filter((floor) => floor.left < left + PLACE_PX && floor.right > left && floor.top < top + PLACE_PX && reachesSouth(floor) > top);
+    places.set(key, there);
+    return there;
+  };
 }
 /** Costs nothing for maps without any height: the same function every time, which always says 0. */
 export function groundHeight(layout: Pick<RoomLayout, "dimensions" | "ground" | "floors">): GroundHeight {
   if (!layout.ground || !layout.floors?.length) return FLAT;
   const { floors: painted, widthPx, depthPx } = planGround({ ...layout, walls: [], doors: [] });
   // The wave along the front of a hill is only painted: whoever walks there is still on the low ground.
-  const floors = painted.map((floor) => ({ ...floor, bulges: false }));
-  return (x, z) => levelAt(floors, Math.floor(x * ART_VOXELS_PER_M + widthPx / 2), Math.floor(z * ART_VOXELS_PER_M + depthPx / 2)) / ART_VOXELS_PER_M;
+  const floorsAt = floorsByPlace(withMates(painted.map((floor) => ({ ...floor, bulges: false }))));
+  return (x, z) => { const px = Math.floor(x * ART_VOXELS_PER_M + widthPx / 2), py = Math.floor(z * ART_VOXELS_PER_M + depthPx / 2); return levelAt(floorsAt(px, py), px, py) / ART_VOXELS_PER_M; };
 }

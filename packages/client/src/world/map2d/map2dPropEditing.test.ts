@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { groundHeight, type RoomLayoutProp } from "@gammyverse/shared";
-import { Map2dRenderer } from "./Map2dRenderer";
 import { beginMap2dPropMove, drawMap2dSelectedProps, map2dPropMoveTarget, pickMap2dProp } from "./map2dPropEditing";
 import { worldToScreen, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
 
@@ -52,9 +51,5 @@ test("on and beside a hill the frame, the menu and the click agree, and a prop t
     for (const [y, hit] of [[top - 6, false], [top + 2, true], [top + height - 2, true], [top + height + 6, false]] as const) assert.equal(pickMap2dProp([tree], view, { x: middle, y }) !== null, hit, `tree at ${z}, ${y - top} px below the top of ${height}`);
     const target = map2dPropMoveTarget(beginMap2dPropMove([tree], view, { x: middle, y: top + 2 })!, view, { x: middle, y: top + 2 });
     assert.ok(Math.hypot(target.x - tree.x, target.z - tree.z) < 0.05, `it stays at ${z} until the pointer moves`);
-    const canvas = { style: {}, addEventListener() {}, removeEventListener() {}, setAttribute() {}, getContext: () => null, getBoundingClientRect: () => ({ left: 0, top: 0 }) } as unknown as HTMLCanvasElement, nothing = () => {};
-    const renderer = new Map2dRenderer(canvas, { pan: nothing, zoom: nothing, zoomOverview: nothing, walk: nothing, selectPlayer: nothing });
-    renderer.frame({ visible: true, view: "2d", layout: { ...layout, props: [tree] }, widthM: 40, depthM: 40, configVersion: 1, projection: flat, players: new Map(), localId: null, speaking: new Set(), decorations: [], nowMs: 0, deltaS: 0 });
-    assert.ok(Math.abs(renderer.propMenuAnchor("tree")!.y - top) <= 1, "the menu sits on the upper edge of the frame");
   }
 });

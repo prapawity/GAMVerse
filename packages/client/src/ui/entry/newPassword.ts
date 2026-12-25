@@ -1,15 +1,10 @@
 import { PASSWORD_MAX_CHARACTERS, PASSWORD_MIN_CHARACTERS } from "@gammyverse/shared";
+import { sayNow } from "../words/sayNow";
+import { wordsNow } from "../words/wordsNow";
 import { ACCOUNT_WORDS, readAccount } from "./account";
 import { plainText, requestJson } from "./plainRequest";
 
-export const PASSWORD_WORDS = {
-  notSaved: "Could not save the new password. Try again.",
-  notChecked: "Could not check this link. Try again.",
-  notSignedOut: "Could not sign the other person out. Try again.",
-  current: "Current password", next: "New password",
-  before: "Your other devices and browsers will have to sign in again.",
-  changed: "Your new password is saved. Your other devices and browsers have to sign in again.",
-};
+export const PASSWORD_WORDS = wordsNow({ notSaved: "pass.notSaved", notChecked: "pass.notChecked", notSignedOut: "pass.notSignedOut" });
 /** How long a link for a new password works. The server decides; this is only for the text. */
 export const RESET_LINK_MINUTES = 15;
 type Request = { signal?: AbortSignal; fetcher?: typeof fetch };
@@ -46,5 +41,5 @@ export async function signOtherPersonOut(endpoint: string, request: Request = {}
 }
 
 /** Ready to send to the person who looks after GAMVerse. */
-export const forgottenPasswordText = (username: string) => `I forgot my password for GAMVerse. ${username.trim() ? `My sign-in name is ${username.trim()}. ` : ""}Please make me a link for a new password.`;
-export const whoCanHelp = (contact: string | null) => contact ? `Ask ${contact}.` : "Ask the person who looks after GAMVerse in your team, or the colleague who invited you.";
+export const forgottenPasswordText = (username: string) => username.trim() ? sayNow("pass.requestNamed", { name: username.trim() }) : sayNow("pass.request");
+export const whoCanHelp = (contact: string | null) => contact ? sayNow("pass.ask", { contact }) : sayNow("pass.askSomebody");

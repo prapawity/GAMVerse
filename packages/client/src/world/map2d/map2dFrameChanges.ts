@@ -3,6 +3,7 @@ import type { Map2dDecoration } from "./map2dDynamicLayer";
 import { MAP2D_VERTICAL_LIFT_RATIO, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
 
 import type { Map2dPresentation } from "./map2dPresentation";
+import type { Offset } from "../controls/freeMiddle";
 import type { DomeEntry } from "../proximityGroupShape";
 
 type FrameInputs = {
@@ -20,13 +21,16 @@ type FrameInputs = {
   nowMs: number;
   proximityDomes?: readonly DomeEntry[];
 };
-/** While following, the middle of the view is where the own person is drawn: on a hill that is further up the screen. */
+/**
+ * While following, the middle of the view is where the own person is drawn: on a hill that is further up the screen. `aside` (px) moves
+ * the person from there into the middle of what a panel leaves free.
+ */
 export function writeMap2dFollowProjection(output: Map2dProjection, input: Map2dProjection,
-  following: boolean, local: (Map2dPoint & { renderElevationM?: number }) | undefined): void {
+  following: boolean, local: (Map2dPoint & { renderElevationM?: number }) | undefined, aside?: Offset): void {
   const followed = following ? local : undefined, center = followed ?? input.center;
   const liftedM = followed ? (output.heightAt?.(followed.x, followed.z) ?? 0) + (followed.renderElevationM ?? 0) : 0;
-  output.center.x = center.x;
-  output.center.z = center.z - liftedM * MAP2D_VERTICAL_LIFT_RATIO;
+  output.center.x = center.x - (followed && aside ? aside.x / input.pxPerM : 0);
+  output.center.z = center.z - liftedM * MAP2D_VERTICAL_LIFT_RATIO - (followed && aside ? aside.y / input.pxPerM : 0);
   output.pxPerM = input.pxPerM;
   output.widthPx = input.widthPx;
   output.heightPx = input.heightPx;

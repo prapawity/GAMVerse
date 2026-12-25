@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { personSettings, usePersonSettings, useShownSettings } from "../../settings/browserSettings";
 import type { Language, LetterSize, LightChoice } from "../../settings/personSettings";
 import { Button } from "../kit/Button";
@@ -14,10 +14,9 @@ export function LetterChoice({ short = false }: { short?: boolean }) {
 }
 
 /** Each language stands here in its own words, so everybody finds it. */
-export function LanguageChoice({ help = true }: { help?: boolean }) {
+export function LanguageChoice() {
   const say = useWords(), { language } = useShownSettings();
-  return <div className="k-choice"><Choice<Language> name={say("settings.language")} nameShown value={language} onChoose={(chosen) => personSettings.change({ language: chosen })} answers={[{ value: "th", word: "ไทย" }, { value: "en", word: "English" }]} />
-    {help && <span>{say("settings.languageSoon")}</span>}</div>;
+  return <Choice<Language> name={say("settings.language")} nameShown value={language} onChoose={(chosen) => personSettings.change({ language: chosen })} answers={[{ value: "th", word: "ไทย" }, { value: "en", word: "English" }]} />;
 }
 
 export function LightChoiceRow({ light, onChoose }: { light: LightChoice; onChoose(light: LightChoice): void }) {
@@ -32,17 +31,19 @@ export function CalmSwitch() {
   return <Switch word={say("settings.calm")} help={say("settings.calmHelp")} on={calm} onChange={(on) => personSettings.change({ calm: on })} />;
 }
 
-/** On the older settings window, until the panel "Settings" of the new frame takes over. Colours stand in its part "Theme". */
-export const ScreenSettingsInOldWindow = () => <div className="k-area k-in-older-screen"><LetterChoice /><LanguageChoice /><CalmSwitch /></div>;
-
 /**
- * On top of every step of the way in: what somebody needs before they can read the rest. One button in both languages, so that name,
- * password and "Sign in" stay in the window with large letters too. Each button inside says what it changes to.
+ * On top of every page of the way in: what somebody needs before they can read the rest. Its button says both languages, so that
+ * nobody has to know the one in which the page came up.
  */
 export function EntrySettings() {
-  const say = useWords(), { language, light } = useShownSettings(), other: Language = language === "th" ? "en" : "th", [open, setOpen] = useState(false);
-  return <div className="k-area k-in-older-screen k-on-entry"><Button wide opens={open} word={say("entry.lettersAndLanguage")} after={<span lang={other}>{other === "th" ? "ภาษา" : "Language"}</span>} onPress={() => setOpen(!open)} />{open && <><LetterChoice short /><div className="k-choice-row">
-    <Button word={other === "th" ? "ไทย" : "English"} words={["ไทย", "English"]} onPress={() => personSettings.change({ language: other })} />
-    <Button icon={light === "day" ? "moon" : "sun"} word={say(light === "day" ? "settings.evening" : "settings.day")} words={[say("settings.evening"), say("settings.day")]} onPress={() => personSettings.change({ light: light === "day" ? "evening" : "day" })} />
-  </div></>}</div>;
+  const say = useWords(), { language } = useShownSettings(), other: Language = language === "th" ? "en" : "th", [open, setOpen] = useState(false), place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const leave = (event: Event) => { if (event instanceof KeyboardEvent ? event.key === "Escape" : event.target instanceof Node && !place.current?.contains(event.target)) setOpen(false); };
+    document.addEventListener("pointerdown", leave);
+    document.addEventListener("keydown", leave);
+    return () => { document.removeEventListener("pointerdown", leave); document.removeEventListener("keydown", leave); };
+  }, [open]);
+  return <div ref={place} className="e-letters"><Button icon="settings" opens={open} word={say("entry.lettersAndLanguage")} after={<span lang={other}>{other === "th" ? "ภาษา" : "Language"}</span>} onPress={() => setOpen(!open)} />
+    {open && <div className="e-letters-sheet"><LetterChoice short /><LanguageChoice /><LightSetting /></div>}</div>;
 }

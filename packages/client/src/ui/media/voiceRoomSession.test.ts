@@ -805,3 +805,13 @@ test("a room that ends while joining, without any reason, is tried again too", a
   const f = fixture(); f.session.setTarget(target); await flush(); f.rooms[0]!.emitDisconnected(DisconnectReason.SIGNAL_CLOSE); await flush();
   const index = f.timers.findIndex(timer => timer.delay === VOICE_FAILURE_REASON_LIMIT_MS && f.states.at(-1)?.problem === null); assert.ok(index >= 0, "the reason of the library is awaited first"); f.timers.splice(index, 1)[0]!.callback(); await flush(); assert.equal(f.states.at(-1)?.reconnecting, true);
 });
+
+test("when the office gives the place away, camera and screen stop at once; the microphone is wanted again on return", async () => {
+  const { f, reasons, stopped } = reasonFixture(); await joinWithScreenShare(f, stopped); const mic = { kind: "audio", mediaStreamTrack: { readyState: "live" }, muted: false, async mute() { this.muted = true; }, stop() { this.mediaStreamTrack.readyState = "ended"; } };
+  await f.session.setMuted(false); f.rooms[0]!.localParticipant.audioTrackPublications.set("mic", { track: mic, source: "microphone", isMuted: false });
+  f.session.suspend("realtime"); await flush(); assert.equal(stopped.value, false, "a short loss keeps them");
+  f.session.suspend("realtime", false); await flush();
+  assert.equal(stopped.value, true); assert.equal(mic.mediaStreamTrack.readyState, "ended"); assert.deepEqual(reasons, ["connection-lost"]);
+  f.session.resume(target, "realtime"); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.deepEqual(f.rooms[1]!.publishedTracks, []); assert.equal(f.states.at(-1)?.muted, false); assert.ok(f.rooms[1]!.microphone.includes(true));
+});

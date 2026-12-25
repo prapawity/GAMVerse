@@ -105,7 +105,8 @@ const VOICE_ENDS_AT_ONCE: readonly number[] = [SIGN_IN_CHANGED_CLOSE_CODE, NO_PL
  * also after a new entry: a period still running from the line before must not send away somebody who is back.
  */
 export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | "end" | "held">, audience: Pick<VoiceAudience, "keep">, session: () => HeldSession | null, leavePlace: () => void) {
-  const letGo = () => { leavePlace(); session()?.suspend("realtime"); };
+  // The office gives the place away then, so nothing may go on running for it. The microphone is remembered (officeVoiceIntent.ts).
+  const letGo = () => { leavePlace(); session()?.suspend("realtime", false); };
   const returned = () => { hold.back(); session()?.resume(null, "realtime"); };
   returned();
   return {
@@ -119,7 +120,7 @@ export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | 
       if (hold.held && again && !VOICE_ENDS_AT_ONCE.includes(closeCode)) return true;
       hold.end();
       if (!again) session()?.suppressMedia();
-      session()?.suspend("realtime");
+      session()?.suspend("realtime", false);
       return false;
     },
   };
@@ -133,7 +134,7 @@ export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, sessio
     intent.reset();
     session?.suppressMedia();
   }
-  session?.suspend("realtime");
+  session?.suspend("realtime", false);
 }
 /** After a restart the office knows nothing about a conversation that has gone on meanwhile: it is told again who is speaking there. */
 export function tellOfficeAgain<R>(session: Pick<VoiceRoomSession, "heard"> | null, rooms: readonly (R | null)[], report: (room: R) => void): void {

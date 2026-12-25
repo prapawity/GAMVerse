@@ -5,12 +5,24 @@ export interface FaceGrid { readonly columns: number; readonly places: number }
 
 const GAP_PX = 8, MORE_BUTTON_REM = 3.4, SMALLEST_FACE_REM = { slim: 6.8, wide: 7.6 }, ONE_COLUMN_MOST = 3;
 
-/** people: with me. A row of the button "2 more" is kept free when not everybody fits. */
-export function faceGrid(heightPx: number, remPx: number, look: "slim" | "wide", people: number): FaceGrid {
+/** people: with me. The row of the buttons is kept free when foot says so, or when not everybody fits ("2 more"). */
+export function faceGrid(heightPx: number, remPx: number, look: "slim" | "wide", people: number, foot = false): FaceGrid {
   const columns = look === "slim" || people <= ONE_COLUMN_MOST ? 1 : 2, smallest = SMALLEST_FACE_REM[look] * remPx;
   const rows = (room: number) => Math.max(1, Math.floor((room + GAP_PX) / (smallest + GAP_PX)));
-  const all = rows(heightPx) * columns;
-  return { columns, places: people <= all ? people : Math.max(1, rows(heightPx - MORE_BUTTON_REM * remPx - GAP_PX) * columns) };
+  const besideFoot = heightPx - MORE_BUTTON_REM * remPx - GAP_PX, all = rows(foot ? besideFoot : heightPx) * columns;
+  return { columns, places: people <= all ? people : Math.max(1, rows(besideFoot) * columns) };
+}
+
+/** A camera sends 16 by 9; below this width (px) a large face is no longer large. */
+const PICTURE_SHAPE = 16 / 9, LARGE_FACE_LEAST_PX = 220;
+/** The faces in place of the map: as many columns as make the pictures largest. */
+export function largeGrid(widthPx: number, heightPx: number, people: number): FaceGrid {
+  const faceWidth = (columns: number) => Math.min((widthPx + GAP_PX) / columns - GAP_PX, ((heightPx + GAP_PX) / Math.ceil(people / columns) - GAP_PX) * PICTURE_SHAPE);
+  let columns = 1;
+  for (let more = 2; more <= people; more++) if (faceWidth(more) > faceWidth(columns)) columns = more;
+  if (faceWidth(columns) >= LARGE_FACE_LEAST_PX) return { columns, places: people };
+  const most = Math.max(1, Math.floor((widthPx + GAP_PX) / (LARGE_FACE_LEAST_PX + GAP_PX))), rows = Math.max(1, Math.floor((heightPx + GAP_PX) / (LARGE_FACE_LEAST_PX / PICTURE_SHAPE + GAP_PX)));
+  return { columns: Math.min(most, people), places: Math.min(people, most * rows) };
 }
 
 /** The one large face of a phone: who speaks now, else who spoke last. */

@@ -8,6 +8,7 @@ import {
 } from "three";
 import { nearestInteractiveProp, type GroundHeight, type RoomLayout } from "@gammyverse/shared";
 import type { Map2dDecoration } from "./map2d/map2dDynamicLayer";
+import { worldLabels } from "./worldLabels";
 
 interface OverlayPlayer {
   x: number;
@@ -115,7 +116,7 @@ export class WorldSocialOverlay {
     active.add("interaction");
     this.show(
       "interaction",
-      `◉ X to open: ${nearest.interaction?.title}`,
+      `X · ${worldLabels().open}: ${nearest.interaction?.title}`,
       x,
       z,
       groundM + SOCIAL_PROP_HEIGHT_M,

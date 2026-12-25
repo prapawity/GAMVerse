@@ -19,6 +19,8 @@ interface CameraTileProps {
   voice: TileVoice;
   /** The line is gone: the last picture turns grey and says so. */
   lineLost?: boolean;
+  /** They stand here but have left the talk: nothing reaches them. */
+  notListening?: boolean;
   /** A small tile: while somebody speaks, the green ground and the icon say it and the name stands alone. */
   brief?: boolean;
   /** The face that stands here while the camera is off. */
@@ -28,10 +30,11 @@ interface CameraTileProps {
 }
 
 /** One person of a talk. The name stands on its own ground, so it is readable on every picture. */
-export function CameraTile({ name, voice, lineLost = false, brief = false, face = null, children }: CameraTileProps) {
+export function CameraTile({ name, voice, lineLost = false, notListening = false, brief = false, face = null, children }: CameraTileProps) {
   const say = useWords(), { icon, off, word } = VOICES[voice], talking = voice === "talking" && !lineLost;
-  return <figure className={`k-tile${talking ? " is-live" : ""}${lineLost ? " is-still" : ""}`}>
+  return <figure className={`k-tile${talking ? " is-live" : ""}${lineLost ? " is-still" : notListening ? " is-apart" : ""}`}>
     {children ?? <span className="k-tile-off">{face ? <img src={face} alt="" draggable={false} /> : <Icon name="person" size="l" />}</span>}
-    <figcaption>{lineLost ? <Icon name="line" off /> : <Icon name={icon} off={off} />}<span className="k-cut">{talking && !brief ? say("talk.isTalking", { name }) : name}</span><span className="k-heard-only">{say(lineLost ? "tile.lineLost" : word)}</span></figcaption>
+    {notListening && !lineLost && <p className="k-tile-note">{say("tile.notListening")}</p>}
+    <figcaption>{lineLost ? <Icon name="line" off /> : notListening ? <Icon name="ear" off /> : <Icon name={icon} off={off} />}<span className="k-cut">{talking && !brief ? say("talk.isTalking", { name }) : name}</span><span className="k-heard-only">{say(lineLost ? "tile.lineLost" : notListening ? "tile.notListening" : word)}</span></figcaption>
   </figure>;
 }

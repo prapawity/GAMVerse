@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { useShownSettings } from "../../settings/browserSettings";
 import { useWords } from "../words/useWords";
-import { Button, Face, ListRow, Panel, Pages, StateNote } from "../kit";
+import { Button, ListRow, Panel, Pages, StateNote } from "../kit";
 import { Badge } from "../kit/Badge";
+import { ChatPicture, chatName } from "./ChatPanel";
 import { clock, dayWords } from "./clock";
 import { useFrame, useRoom, useWishes } from "./frameContext";
 import type { FrameState } from "./frameState";
@@ -20,8 +21,8 @@ function useAppointments(): readonly ReactNode[] {
 
 const newChats = (state: FrameState) => state.chat.list;
 function useNews(): readonly ReactNode[] {
-  const wishes = useWishes(), list = useFrame(newChats), read = (chat: string) => () => { wishes.openChat(chat); wishes.open("chat"); };
-  return list.state !== "ready" ? [] : list.items.filter((chat) => chat.unread > 0).map((chat) => <ListRow key={chat.id} picture={<Face picture={chat.picture} />} name={chat.name} sub={<span className="f-preview">{chat.last}</span>} after={chat.lastMs !== undefined && <time className="f-when">{clock(chat.lastMs)}</time>} onPress={read(chat.id)} />);
+  const say = useWords(), wishes = useWishes(), list = useFrame(newChats), read = (chat: string) => () => { wishes.openChat(chat); wishes.open("chat"); };
+  return list.state !== "ready" ? [] : list.items.filter((chat) => chat.unread > 0).map((chat) => <ListRow key={chat.id} picture={<ChatPicture chat={chat} />} name={chatName(chat, say)} sub={<span className="f-preview">{chat.last}</span>} after={chat.lastMs !== undefined && <time className="f-when">{clock(chat.lastMs)}</time>} onPress={read(chat.id)} />);
 }
 
 const ROWS = { wide: [3, 3], usual: [1, 3], low: [1, 2] } as const;

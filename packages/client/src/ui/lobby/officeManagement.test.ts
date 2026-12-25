@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DAILY_REVISION_DAYS, DELETED_OFFICE_UNDO_DAYS } from "@gammyverse/shared";
-import { confirmsName, DELETE_OFFICE_TEXT, insideText, memberActions, officeRequest, removalNotice, VERSIONS_KEPT_TEXT, versionOrigin, versionQuestion, versionTitle, type ManagedMember } from "./officeManagement";
+import { confirmsName, deleteOfficeText, insideText, memberActions, officeRequest, removalNotice, versionsKeptText, versionOrigin, versionQuestion, versionTitle, type ManagedMember } from "./officeManagement";
 
 const member = (role: ManagedMember["role"]): ManagedMember => ({ username: "bob", role, joinedAt: null });
 
@@ -17,24 +17,24 @@ test("only the owner and maintainers can hand an office over; admins remove memb
 
 test("removing somebody says that open links have to be sent again", () => {
   assert.equal(removalNotice("bob", 0), "bob was removed.");
-  assert.equal(removalNotice("bob", 1), "bob was removed. One open link or invitation to this office no longer works, so that bob cannot come back with it. Send a new one to people who have not joined yet.");
+  assert.equal(removalNotice("bob", 1), "bob was removed. 1 open link or invitation to this office no longer works, so that bob cannot come back with it. Send a new one to people who have not joined yet.");
   assert.equal(removalNotice("bob", 3), "bob was removed. 3 open links and invitations to this office no longer work, so that bob cannot come back with one. Send new ones to people who have not joined yet.");
 });
 
 test("people are told the periods the server uses", () => {
-  assert.match(DELETE_OFFICE_TEXT, new RegExp(`bring it back with everything in it for ${DELETED_OFFICE_UNDO_DAYS} days;`));
-  assert.match(VERSIONS_KEPT_TEXT, new RegExp(`the last ${DAILY_REVISION_DAYS} days\\.$`));
+  assert.match(deleteOfficeText(), new RegExp(`bring it back with everything in it for ${DELETED_OFFICE_UNDO_DAYS} days;`));
+  assert.match(versionsKeptText(), new RegExp(`the last ${DAILY_REVISION_DAYS} days\\.$`));
 });
 
 test("a version says what it holds", () => {
   const version = { id: "1", kind: "props", itemCount: 2588, replacedBy: "bob", replacedAt: "" } as const;
   assert.equal(versionTitle(version), "Furniture, 2,588 items");
   assert.equal(versionTitle({ ...version, kind: "map", itemCount: 1 }), "Map, 1 room");
-  assert.match(versionQuestion(version), /^Put the furniture back/);
+  assert.match(versionQuestion(version), /^Put it back/);
   assert.equal(versionOrigin(version, "Dec 25"), "Dec 25, before a change by bob");
   const kept = { ...version, kind: "map", setAside: true } as const;
   assert.equal(versionOrigin(kept, "Dec 25"), "Kept by bob, Dec 25. Not used yet.");
-  assert.match(versionQuestion(kept), /^Use this map/, "it was never there, so nothing is put back");
+  assert.match(versionQuestion(kept), /^Use this version/, "it was never there, so nothing is put back");
 });
 
 test("requests send JSON, accept an empty answer and show the server's reason", async () => {

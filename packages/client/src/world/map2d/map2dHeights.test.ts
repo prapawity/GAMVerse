@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { groundHeight, type RoomLayoutFloor } from "@gammyverse/shared";
-import { hiddenAreas, type StandingThing } from "./map2dHills";
+import { behindHills, hiddenAreas, type StandingThing } from "./map2dHills";
 import { Map2dPlayerFrames } from "./map2dPlayerFrames";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
 import { onLevelOf, screenToGround, worldToScreen, type Map2dProjection } from "./map2dProjection";
@@ -74,4 +74,14 @@ test("people glide up a step instead of jumping, and then need no more drawing",
   for (let i = 0; i < 60; i += 1) update(4);
   assert.equal(frames.players.get("a")!.renderElevationM, undefined);
   assert.equal(update(4), false, "a person at rest causes no new picture");
+});
+
+test("what a hill hides of a thing that stays in its place is worked out once, and of a person in every frame", () => {
+  let asked = 0;
+  const floors = [HILL], p = { ...view, heightAt: (x: number, z: number) => { asked += 1; return heightAt(x, z); } }, ctx = new Proxy({} as CanvasRenderingContext2D, { get: () => () => undefined, set: () => true });
+  const tree = {}, place = { x: 0, z: -3.2, halfWidthM: 0.5, halfDepthM: 0 }, questions = (fixed?: object) => { const before = asked; behindHills(ctx, p, floors)(place, fixed)(() => {})(); return asked - before; };
+  questions();
+  assert.ok(questions(tree) > 0);
+  assert.equal(questions(tree), 0);
+  assert.ok(questions() > 0);
 });

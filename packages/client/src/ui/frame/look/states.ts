@@ -23,7 +23,7 @@ function base(language: Language): FrameState {
       entry("p1", 1, 9, 1, tell("แก้ตัวเลขงบประมาณแล้วครับ", "The budget is corrected now")), entry("p2", 2, 8, 40, tell("ใบเสนอราคามาครบแล้วค่ะ", "All the offers have arrived")), entry("p8", 8, 8, 15, tell("หยุดปีใหม่ 31 ธ.ค. ถึง 3 ม.ค.", "Closed 31 Dec to 3 Jan")),
       { id: "near", kind: "near", name: "", picture: null, unread: 0 }, { id: "office", kind: "office", name: "", picture: null, unread: 0, last: tell("มานี: กาแฟมาแล้วค่ะ", "Manee: the coffee is here"), lastMs: at(8, 5) }, { ...entry("p3", 3, 17, 20, tell("พรุ่งนี้ผมปิดระบบหนึ่งชั่วโมง", "I stop the system for an hour tomorrow"), 0), lastMs: at(17, 20) - 24 * 60 * MINUTE_MS },
     ] } },
-    settings: { cameras: [{ id: "a", name: tell("กล้องของเครื่องนี้", "Built-in camera") }], mics: [{ id: "a", name: tell("ชุดหูฟัง USB", "USB headset") }, { id: "b", name: tell("ไมค์ของเครื่องนี้", "Built-in mic") }], speakers: [{ id: "a", name: tell("ชุดหูฟัง USB", "USB headset") }], camera: "a", mic: "a", speaker: "a", behind: "blurred", lessNoise: true, messageSound: false, level: .65 },
+    settings: { cameras: [{ id: "a", name: tell("กล้องของเครื่องนี้", "Built-in camera") }], mics: [{ id: "a", name: tell("ชุดหูฟัง USB", "USB headset") }, { id: "b", name: tell("ไมค์ของเครื่องนี้", "Built-in mic") }], speakers: [{ id: "a", name: tell("ชุดหูฟัง USB", "USB headset") }], camera: "a", mic: "a", speaker: "a", behind: "blurred", lessNoise: true, messageSound: false, trying: true, level: .65 },
     account: { signInName: "somsri", google: false, mayInstall: true }, may: { ...EMPTY_STATE.may, hostTalk: true, lookAfterSystem: true },
   };
 }

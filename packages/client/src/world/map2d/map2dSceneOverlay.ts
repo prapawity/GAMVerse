@@ -4,7 +4,7 @@ import { boxModelFor } from "../../assets/boxModels/boxModels";
 import { drawSeatFront } from "./artSprites";
 import { drawMap2dPropGround } from "./map2dPropDrawing";
 import { drawPropLight, throwsLight } from "./map2dLights";
-import { hangsOnFarWall, isFlatGroundProp, isWalkOnPlatform, map2dHalfDepthM } from "./map2dPropLayering";
+import { isFlatGroundProp, isWalkOnPlatform, map2dHalfDepthM } from "./map2dPropLayering";
 import { actorSortDepth, DEEP_OBSTACLE_MIN_DEPTH_M, type DeepObstacle } from "./map2dActorDepth";
 /** Walk-on platforms draw after rugs (negative infinity) and before everything standing. */
 const PLATFORM_DEPTH = -1e9;
@@ -24,6 +24,8 @@ import type { Map2dSceneActor } from "./map2dDynamicLayer";
 import { coveredZones, frostedZones, isInsideZone, MAP2D_ZONE_ROOFS_ENABLED } from "../zoneVisibility";
 import { drawMap2dFrostedZones, map2dFrostRect } from "./map2dFrostedZones";
 import { drawMap2dRoomSign, type Map2dRoomSign } from "./map2dRoomLabels";
+import { wallThings } from "./map2dWallThings";
+import { drawVillageSign, type VillageSign } from "./map2dVillageSigns";
 
 /** Extra room (metres) around the screen before a prop counts as off screen; covers tall sprites rising above their footprint. */
 const MAP2D_OFFSCREEN_MARGIN_M = 6;
@@ -38,6 +40,8 @@ function cachedSupportIndex(props: readonly RoomLayoutProp[]): ReturnType<typeof
 }
 
 const PERSON_HALF_WIDTH_M = 0.4;
+/** While decorating, things on the near and side walls are seen through the wall, so that one can take hold of them. */
+const THROUGH_WALL_ALPHA = 0.5;
 
 type DrawItem = { depth: number; elevation: number; order: number; draw(actors: readonly Map2dActorPoint[]): void };
 type Map2dZoneVisibility = { editing: boolean; editProps: boolean; currentPrivateZoneId?: string | null; lockedZoneIds?: readonly string[] };
@@ -53,6 +57,7 @@ export function drawMap2dSceneOverlay(
   nowMs: number,
   zoneVisibility: Map2dZoneVisibility = { editing: false, editProps: false },
   signs: readonly Map2dRoomSign[] = [],
+  villageSigns: readonly VillageSign[] = [],
 ): boolean {
   const currentPropIds = new Set(props.map(prop => prop.id));
   pruneMap2dPropLod(currentPropIds);
@@ -80,12 +85,13 @@ export function drawMap2dSceneOverlay(
   for (const wall of layout ? map2dWallDrawItems(layout) : []) {
     if (!wallVisible(wall.visualBounds, projection)) continue;
     if (wall.bounds && wall.bounds.near - wall.bounds.far > DEEP_OBSTACLE_MIN_DEPTH_M) deepObstacles.push(wall.bounds);
-    items.push({ depth: wall.depth(doorProgress), elevation: 0, order: 0, draw: behind(wall.stands)(actors => wall.draw(ctx, projection, actors, doorProgress)) });
+    items.push({ depth: wall.depth(doorProgress), elevation: 0, order: 0, draw: behind(wall.stands, wall.stands)(actors => wall.draw(ctx, projection, actors, doorProgress)) });
   }
   const hasElevatedProps = props.some(prop => (prop.elevation ?? 0) > 0);
   const supportIndex = hasElevatedProps
     ? cachedSupportIndex(layout?.props ?? props)
     : null;
+  const hung = layout ? wallThings(layout) : undefined;
   for (const prop of props) {
     if (covered.some(zone => isInsideZone(prop, zone))) continue;
     // The 2D map draws every prop on screen, however far from the player (no render distance); only
@@ -114,7 +120,7 @@ export function drawMap2dSceneOverlay(
     // Rugs and floor tiles lie under everything standing on them, whatever their centre.
     const flat = !isCivicForestThicket(prop) && isFlatGroundProp(definition, prop.elevation);
     const platform = isWalkOnPlatform(definition);
-    const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM, hidden = behind({ x: prop.x, z: prop.z, halfWidthM, halfDepthM });
+    const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM, hidden = behind({ x: prop.x, z: prop.z, halfWidthM, halfDepthM }, prop);
     if (!flat && !platform && !prop.elevation && halfDepthM * 2 > DEEP_OBSTACLE_MIN_DEPTH_M)
       deepObstacles.push({ left: prop.x - halfWidthM, right: prop.x + halfWidthM, far: prop.z - halfDepthM, near: prop.z + halfDepthM });
     // Standing props sort by their near (south) edge, as Gather y-sorts by an object's base, so a person
@@ -131,14 +137,21 @@ export function drawMap2dSceneOverlay(
     // Shadows and light pools of standing props lie on the ground layer, under every person (G3).
     if (!flat && !(prop.elevation ?? 0)) items.push({ depth: GROUND_SHADOW_DEPTH, elevation: 0, order: 0, draw: hidden(() => drawMap2dPropGround(ctx, projection, prop)) });
     if (throwsLight(prop)) items.push({ depth: GROUND_LIGHT_DEPTH, elevation: 0, order: 0, draw: hidden(() => drawPropLight(ctx, projection, prop)) });
-    items.push({ depth: flat ? Number.NEGATIVE_INFINITY : hangsOnFarWall(prop, definition) ? prop.z : platform ? PLATFORM_DEPTH : sitter ? sitter.z - 1e-3 : nearEdgeZ, elevation: prop.elevation ?? 0, order: 1,
-      draw: hidden(() => drawMap2dProp(ctx, projection, prop)) });
+    const onWall = hung?.get(prop.id);
+    if (onWall && !onWall.inSight && !zoneVisibility.editProps) continue;
+    items.push({ depth: flat ? Number.NEGATIVE_INFINITY : onWall?.inSight ? prop.z : platform ? PLATFORM_DEPTH : sitter ? sitter.z - 1e-3 : nearEdgeZ, elevation: prop.elevation ?? 0, order: 1,
+      draw: hidden(() => {
+        if (onWall && !onWall.inSight) { ctx.save(); ctx.globalAlpha = THROUGH_WALL_ALPHA; }
+        drawMap2dProp(ctx, projection, onWall?.shown ?? prop);
+        if (onWall && !onWall.inSight) ctx.restore();
+      }) });
   }
   for (const actor of actors) {
     items.push({ depth: actor.seatPropId ? actor.z : actorSortDepth(actor, deepObstacles), elevation: actor.elevation ?? 0, order: 2,
       draw: behind({ x: actor.x, z: actor.z, halfWidthM: PERSON_HALF_WIDTH_M, halfDepthM: 0 })(() => actor.draw(ctx, projection)) });
   }
   for (const sign of signs) items.push({ depth: sign.depth, elevation: 0, order: 4, draw: behind(sign.stands)((people) => drawMap2dRoomSign(ctx, sign, people)) });
+  for (const sign of villageSigns) items.push({ depth: sign.depth, elevation: 0, order: 4, draw: (people) => drawVillageSign(ctx, projection, sign, people) });
   items.sort((a, b) => a.depth - b.depth || a.elevation - b.elevation || a.order - b.order);
   for (const item of items) item.draw(everybody);
   const frosted = frostedZones(zones, localActor, zoneVisibility.lockedZoneIds ?? [], zoneVisibility.editing);

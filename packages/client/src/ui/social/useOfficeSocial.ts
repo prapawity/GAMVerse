@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { socialKey } from "./socialKeys";
 import { spotlightAfterRoomChange } from "./socialState";
 import {
@@ -16,7 +17,7 @@ import {
   type PropInteraction,
 } from "@gammyverse/shared";
 import type { SpotlightRequest } from "@gammyverse/shared";
-import type { ChatMessage, ChatTransport } from "./ChatPanel";
+import type { ChatMessage, ChatTransport } from "./chatTypes";
 import type { Map2dDecoration } from "../../world/map2d/map2dDynamicLayer";
 import { playSocialNotificationSound } from "../../audio/notificationSounds";
 
@@ -99,7 +100,7 @@ export function useOfficeSocial({
       setSpotlightCommandError(null);
     });
     const removeSpotlightError = room.onMessage("spotlight-error", (payload: unknown) => {
-      const error = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? payload.error : "Spotlight request failed.";
+      const error = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? serverText(payload.error) : "Spotlight request failed.";
       setSpotlightCommandError(error);
     });
     room.send("spotlight-sync", {});

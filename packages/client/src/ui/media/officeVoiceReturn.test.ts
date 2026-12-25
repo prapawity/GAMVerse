@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CONNECTION_GRACE_MS, SERVER_RESTART_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE } from "@gammyverse/shared";
 import { PLACE_AGAIN_LIMIT_MS, SAME_PEOPLE_RETURN_MS } from "./conversationReturn";
-import { doVoiceNoticeAction } from "./voiceNoticeView";
 import { testOffice } from "./voiceTestOffice";
 
 const DROPPED_CLOSE_CODE = 1006;
@@ -25,11 +24,13 @@ for (const [name, wait] of [["never comes back", async (f: Awaited<ReturnType<ty
     assert.deepEqual([f.microphoneOn(), f.shownWord()], [false, "off"]);
   });
 
-test("a camera from before the loss never reaches another conversation", async () => {
-  const f = testOffice(); await f.talk(); await f.session.control(room => room.localParticipant.setCameraEnabled(true), "camera"); const [camera] = f.room().published.slice(-1);
-  f.dropLine(); await f.pass(CONNECTION_GRACE_MS + 1_000); f.sameLineAgain(); assert.equal(camera!.mediaStreamTrack.readyState, "live", "it waits for the same people");
-  f.says(["ann", "stranger"], again); await f.pass(1_000);
-  assert.deepEqual([f.room().published, camera!.mediaStreamTrack.readyState, f.shownWord()], [[], "ended", "off"]);
+test("a camera from before the loss never reaches another conversation, neither after a short loss nor after a long one", async () => {
+  for (const [lostForMs, kept] of [[2_000, "live"], [CONNECTION_GRACE_MS + 1_000, "ended"]] as const) {
+    const f = testOffice(); await f.talk(); await f.session.control(room => room.localParticipant.setCameraEnabled(true), "camera"); const [camera] = f.room().published.slice(-1);
+    f.dropLine(); await f.pass(lostForMs); assert.equal(camera!.mediaStreamTrack.readyState, kept, "it goes on only as long as the hold");
+    f.sameLineAgain(); f.says(["ann", "stranger"], again); await f.pass(1_000);
+    assert.deepEqual([f.room().published, camera!.mediaStreamTrack.readyState, f.shownWord()], [[], "ended", "off"]);
+  }
 });
 
 test("the same people together again: the microphone is really sent again, in a room that is joined already and in one that is not", async () => {
@@ -67,6 +68,6 @@ test("opened in another tab, the page forgets the microphone that was waiting: i
 });
 
 test("leave it off: the microphone no longer waits for the others", async () => {
-  const f = await backAfterLoss(["ann", "ben"]); const room = f.room(); doVoiceNoticeAction("leaveOff", f.session, f.intent); assert.equal(f.shownWord(), null); assert.equal(room.left, false);
+  const f = await backAfterLoss(["ann", "ben"]); const room = f.room(); f.intent.dismiss(); assert.equal(f.shownWord(), null); assert.equal(room.left, false);
   f.facts.here = ["ann", "ben", "cleo"]; f.says(["ann", "ben", "cleo"], again); await f.pass(1_000); assert.deepEqual([f.microphoneOn(), f.state().muted, f.shownWord()], [false, true, null]);
 });

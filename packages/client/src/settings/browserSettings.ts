@@ -24,7 +24,7 @@ export function browserPlace(storage: () => Pick<Storage, "getItem" | "setItem">
 }
 
 export const personSettings = new PersonSettingsStore(browserPlace(() => localStorage, () => ({
-  languages: typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language],
+  languages: typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language].filter(Boolean),
   dark: media(DARK)?.matches ?? false,
   lessMotion: media(LESS_MOTION)?.matches ?? false,
 })));

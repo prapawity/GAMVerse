@@ -9,6 +9,7 @@ type RemoteMediaChoice = RemoteMediaSelection & { publication: RemoteTrackPublic
 export type RemoteMediaSnapshot = { tiles: readonly RemoteMediaTile[]; selected: RemoteMediaSelection | null; minimized: boolean;
   /** The cameras shown side by side, or none while one picture has the stage. */
   grid: readonly RemoteMediaSelection[]; hiddenCameraCount: number };
+const NOBODY: ReadonlySet<string> = new Set();
 const EMPTY_SNAPSHOT: RemoteMediaSnapshot = { tiles: [], selected: null, minimized: false, grid: [], hiddenCameraCount: 0 };
 
 function remoteMediaChoices(room: Room): RemoteMediaChoice[] {
@@ -37,13 +38,18 @@ function subscribedTiles(choices: readonly RemoteMediaChoice[]): RemoteMediaTile
 export class RemoteMediaViewerState {
   snapshot: RemoteMediaSnapshot = EMPTY_SNAPSHOT;
   availableTiles: readonly RemoteMediaSelection[] = [];
+  /** Who is in the voice room with me now and so really receives what I send, by media identity. */
+  present: ReadonlySet<string> = NOBODY;
   private room: Room | null = null;
   private visibleCameras: string[] = [];
   /** The camera the person chose to see alone. */
   private openedCamera: string | null = null;
+  /** The person whose camera is looked at large, beside whatever else is shown. */
+  private pinned: string | null = null;
 
   setRoom(room: Room | null): void {
     this.room = room;
+    this.present = NOBODY;
     this.availableTiles = [];
     this.visibleCameras = [];
     this.openedCamera = null;
@@ -51,6 +57,8 @@ export class RemoteMediaViewerState {
   }
   refresh(room: Room): boolean {
     if (room !== this.room) return false;
+    const present = [...room.remoteParticipants.values()].map(participant => participant.identity);
+    if (present.length !== this.present.size || present.some(identity => !this.present.has(identity))) this.present = new Set(present);
     const choices = remoteMediaChoices(room);
     this.availableTiles = choices.map(({ publication: _publication, lastSpokeAtMs: _spoke, ...tile }) => tile);
     const previous = this.snapshot.selected;
@@ -67,6 +75,12 @@ export class RemoteMediaViewerState {
     this.openedCamera = selected.source === "camera" ? key : null;
     if (this.room) this.show(remoteMediaChoices(this.room), selected, this.snapshot.minimized);
   }
+  /** This camera keeps its place although others speak. It does not take the place of a shared screen. False: nothing is new. */
+  pin(username: string | null): boolean {
+    if (this.pinned === username) return false;
+    this.pinned = username;
+    return this.room !== null && this.refresh(this.room);
+  }
   /** Back from one opened camera to all of them. */
   showAll(): void {
     this.openedCamera = null;
@@ -80,7 +94,7 @@ export class RemoteMediaViewerState {
   private show(choices: readonly RemoteMediaChoice[], selected: RemoteMediaSelection | null, minimized: boolean): void {
     const cameras = choices.filter(tile => tile.source === "camera");
     if (!cameras.some(tile => tile.key === this.openedCamera)) this.openedCamera = null;
-    this.visibleCameras = chooseVisibleCameras(cameras, this.visibleCameras, selected?.source === "camera" ? selected.key : null);
+    this.visibleCameras = chooseVisibleCameras(cameras, this.visibleCameras, cameras.find(tile => tile.username === this.pinned)?.key ?? (selected?.source === "camera" ? selected.key : null));
     this.syncSubscriptions(choices, selected);
     const showGrid = selected?.source === "camera" && !this.openedCamera && this.visibleCameras.length > 1;
     this.snapshot = { tiles: subscribedTiles(choices), selected, minimized,

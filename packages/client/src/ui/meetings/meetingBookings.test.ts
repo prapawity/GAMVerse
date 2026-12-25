@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bookAgain, BOOKING_WORDS, giveBackRoom } from "./meetingBookings.js";
+import { bookAgain, bookRoom, giveBackRoom } from "./meetingBookings.js";
 
 const answers = (status: number | "offline") => {
   const calls: string[] = [];
@@ -15,10 +15,17 @@ test("giving a room back and Undo use the same booking", async () => {
 });
 
 test("every problem says what is true now, and only a lost answer may be tried again", async () => {
-  assert.deepEqual(await giveBackRoom("/b", answers("offline").request), { text: BOOKING_WORDS.notGivenBack, retry: true });
-  assert.deepEqual(await giveBackRoom("/b", answers(404).request), { text: BOOKING_WORDS.goneAlready, retry: false });
-  assert.deepEqual(await bookAgain("/b", answers("offline").request), { text: BOOKING_WORDS.notUndone, retry: true });
-  assert.deepEqual(await bookAgain("/b", answers(500).request), { text: BOOKING_WORDS.notUndone, retry: true });
-  assert.deepEqual(await bookAgain("/b", answers(409).request), { text: BOOKING_WORDS.taken, retry: false });
-  assert.deepEqual(await bookAgain("/b", answers(404).request), { text: BOOKING_WORDS.tooLate, retry: false });
+  assert.deepEqual(await giveBackRoom("/b", answers("offline").request), { text: ["booking.notGivenBack"], retry: true });
+  assert.deepEqual(await giveBackRoom("/b", answers(404).request), { text: ["booking.goneAlready"], retry: false });
+  assert.deepEqual(await bookAgain("/b", answers("offline").request), { text: ["booking.notUndone"], retry: true });
+  assert.deepEqual(await bookAgain("/b", answers(500).request), { text: ["booking.notUndone"], retry: true });
+  assert.deepEqual(await bookAgain("/b", answers(409).request), { text: ["booking.takenMeanwhile"], retry: false });
+  assert.deepEqual(await bookAgain("/b", answers(404).request), { text: ["booking.tooLate"], retry: false });
+});
+
+test("a booking that somebody else was faster with names that, and nothing of the server is read out", async () => {
+  const booking = { zoneId: "one", title: "Plan", attendeeCount: 1, startsAt: "a", endsAt: "b" };
+  assert.equal(await bookRoom("/b", booking, answers(201).request), null);
+  assert.deepEqual(await bookRoom("/b", booking, answers(409).request), { text: ["booking.takenMeanwhile"], retry: false });
+  assert.deepEqual(await bookRoom("/b", booking, answers("offline").request), { text: ["booking.notBooked"], retry: true });
 });

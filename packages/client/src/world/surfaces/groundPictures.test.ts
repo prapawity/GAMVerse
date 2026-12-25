@@ -48,6 +48,23 @@ test("after quick changes only pictures of the last map are painted, and none fo
   pictures.dispose();
 });
 
+test("a picture of the old map that is already on its way does not arrive", () => {
+  const worker = FakeWorker.current, { onmessage } = worker, onTheWay: { data: GroundDelivery }[] = [], pictures = new GroundPictures("above"), arrived: string[] = [];
+  worker.onmessage = (event) => onTheWay.push(event);
+  pictures.show(map(40));
+  pictures.order(tile(0), () => arrived.push("old"));
+  worker.paintAll();
+  worker.onmessage = onmessage;
+  pictures.show(map(40));
+  pictures.order(tile(0), () => arrived.push("new"));
+  assert.equal(onTheWay.length, 1);
+  onTheWay.forEach(onmessage);
+  assert.deepEqual(arrived, []);
+  worker.paintAll();
+  assert.deepEqual(arrived, ["new"]);
+  pictures.dispose();
+});
+
 test("in 3D the ground at one's feet comes first, then the whole map in strips, and nothing before a frame is drawn", () => {
   const worker = FakeWorker.current, layout = map(80), viewer = { x: 60, z: 20 };
   worker.orders = [];

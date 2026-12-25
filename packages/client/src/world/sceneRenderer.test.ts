@@ -28,11 +28,12 @@ function recordingRenderer(calls: string[] = []) {
   return { filled, draw, renderer };
 }
 
-test("a second scene knows the models of the first one, also when its first frame brings a new model", () => {
+test("a second scene knows the models of the first one, also those that the first one never drew", () => {
   const first = recordingRenderer(), second = recordingRenderer();
   createSceneRenderer(QUALITY, () => first.renderer);
   for (const id of ["vx-building-tower-stone", "vx-building-office-stone"]) boxModelGeometry(id);
   first.draw(pictures());
+  boxModelGeometry("vx-bed-single-teal");
   createSceneRenderer(QUALITY, () => second.renderer);
   boxModelGeometry("vx-sofa-two-teal");
   second.draw(pictures());

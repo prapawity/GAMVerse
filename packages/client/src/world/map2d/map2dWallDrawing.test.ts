@@ -1,20 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { doorLeaves, type RoomLayout } from "@gammyverse/shared";
+import { ART_VOXELS_PER_M, doorLeaves, groundHeight, WALL_REPEAT_PX, type RoomLayout } from "@gammyverse/shared";
 import { doorLeafReach, map2dWallDrawItems } from "./map2dWallDrawing";
 import { MAP2D_VERTICAL_LIFT_RATIO, type Map2dProjection } from "./map2dProjection";
 
-type Fill = { left: number; right: number; top: number; bottom: number; alpha: number };
+/** `pictureFrom` is the column of the picture at the left edge. */
+type Fill = { left: number; right: number; top: number; bottom: number; alpha: number; pictureFrom?: number };
 
 /** Records what is painted on the screen. Pictures count as filled rectangles. */
 function recorder() {
   const fills: Fill[] = [];
-  const add = (left: number, top: number, width: number, height: number) => { fills.push({ left, right: left + width, top, bottom: top + height, alpha: ctx.globalAlpha }); };
+  const add = (left: number, top: number, width: number, height: number, pictureFrom?: number) => { fills.push({ left, right: left + width, top, bottom: top + height, alpha: ctx.globalAlpha, ...(pictureFrom === undefined ? {} : { pictureFrom }) }); };
   const saved: number[] = [];
   const ctx = {
     globalAlpha: 1, fillStyle: "", strokeStyle: "", lineWidth: 1, imageSmoothingEnabled: false,
     save() { saved.push(ctx.globalAlpha); }, restore() { ctx.globalAlpha = saved.pop() ?? 1; },
-    fillRect: add, drawImage(_image: unknown, ...at: number[]) { if (at.length === 8) add(at[4]!, at[5]!, at[6]!, at[7]!); },
+    fillRect: add, drawImage(_image: unknown, ...at: number[]) { if (at.length === 8) add(at[4]!, at[5]!, at[6]!, at[7]!, at[0]); },
     transform() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
   };
   return { ctx: ctx as unknown as CanvasRenderingContext2D, fills };
@@ -48,6 +49,19 @@ test("the face of a wall stands on its near edge and is as tall as the sprites b
   const ground = CENTRE_PX + 0.1 * pxPerM, face = fills[0]!;
   assert.equal(face.bottom, ground);
   assert.equal(face.bottom - face.top, HEIGHT_M * MAP2D_VERTICAL_LIFT_RATIO * pxPerM);
+}));
+
+test("a fence over a deck stands on the ground everywhere and shows one pattern without a jump", () => withCanvases(() => {
+  const layout: RoomLayout = { ...layoutWith("horizontal"), dimensions: { width: 40, depth: 40 }, ground: { look: "grass" }, floors: [{ id: "deck", x: 0, z: 0, width: 3, depth: 3, look: "deck" }] };
+  const { ctx, fills } = recorder(), pxPerM = ART_VOXELS_PER_M, middlePx = 200, heightAt = groundHeight(layout), p = { ...projection(pxPerM), widthPx: middlePx * 2, heightPx: middlePx * 2, heightAt };
+  for (const item of map2dWallDrawItems(layout)) item.draw(ctx, p);
+  const pictures = fills.filter(({ pictureFrom }) => pictureFrom !== undefined).sort((a, b) => a.left - b.left), wallLeft = middlePx - 5 * pxPerM;
+  assert.deepEqual([pictures[0]!.left, pictures.at(-1)!.right], [wallLeft, middlePx + 5 * pxPerM]);
+  for (const { left, right, bottom, pictureFrom } of pictures) {
+    assert.equal(pictureFrom, (left - wallLeft) % WALL_REPEAT_PX);
+    assert.equal(bottom, Math.round(middlePx + 0.1 * pxPerM - heightAt(((left + right) / 2 - middlePx) / pxPerM, 0) * MAP2D_VERTICAL_LIFT_RATIO * pxPerM));
+  }
+  assert.equal(new Set(pictures.map(({ bottom }) => bottom)).size, 2, "higher on the deck");
 }));
 
 test("a wall in front of the own character turns see-through, one behind it does not", () => withCanvases(() => {

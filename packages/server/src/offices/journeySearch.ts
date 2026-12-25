@@ -38,10 +38,16 @@ const VOICE_EDGE_M = 1;
 /** The farthest from a person outdoors that a walk to them may end. Search and arrival ask this same limit. */
 export const farthestTalkM = (world: Pick<WorldConfig, "proximityRadius">) => world.proximityRadius - VOICE_EDGE_M;
 const PENALTY_PER_M = 2;
+/** A visitor rather walks around the table than talk across it. */
+const TALK_PENALTY_PER_M = 4;
 /** How far a journey may end from a pressed place that is not free. */
 const PLACE_REACH_M = 3;
 const PLACE_REACH_MAX_M = 8;
 const ROOM_EDGE_M = 0.35;
+/** In a small desk place whoever comes may stand right at its edge, when there is no better spot. */
+const TIGHT_ROOM_EDGE_M = 0.05;
+/** A spot that is second best for a talk is chosen only when no better one can be reached. */
+const LESS_GOOD_SPOT_PENALTY_M = 40;
 /** A metre through the room of somebody else counts as this many, so walks go around it when they can. */
 const FOREIGN_ROOM_COST = 10;
 /** Less connected ground than this, and somebody is shut in. */
@@ -169,12 +175,15 @@ function besideEnds(person: Position, taken: readonly Position[], context: EndSe
   // Whoever already stands beside the person stays there.
   const apartM = distance(start, person);
   if (apartM >= PERSON_SPACING_M && apartM <= ALREADY_BESIDE_M && zoneAtWithExitMargin(start, zones)?.id === room?.id && !wallBetween(person, start, walls)) return [{ at: start, penaltyM: 0 }];
+  const talkEnds = (reachM: number, edgeM: number): End[] => freePoints(person, reachM, taken, context, room, PERSON_SPACING_M, edgeM).filter(point => !wallBetween(person, point, walls)).map(point => {
+    const apart = distance(point, person), edge = room && !insideZone(point, room, ROOM_EDGE_M);
+    return { at: point, penaltyM: Math.abs(apart - TALK_DISTANCE_M) * TALK_PENALTY_PER_M + (apart < TALK_DISTANCE_MIN_M ? LESS_GOOD_SPOT_PENALTY_M : 0) + (edge ? 2 * LESS_GOOD_SPOT_PENALTY_M : 0) };
+  });
+  // All spots compete: the best one may lie behind furniture where nobody can walk.
+  if (room) return talkEnds(reaches[0]!, TIGHT_ROOM_EDGE_M);
   for (const reachM of reaches) {
-    const points = freePoints(person, reachM, taken, context, room).filter(point => !wallBetween(person, point, walls));
-    for (const nearestM of [TALK_DISTANCE_MIN_M, PERSON_SPACING_M]) {
-      const ends = points.filter(point => distance(point, person) >= nearestM).map(point => ({ at: point, penaltyM: Math.abs(distance(point, person) - TALK_DISTANCE_M) * PENALTY_PER_M }));
-      if (ends.length) return ends;
-    }
+    const ends = talkEnds(reachM, ROOM_EDGE_M);
+    if (ends.length) return ends;
   }
   return [];
 }

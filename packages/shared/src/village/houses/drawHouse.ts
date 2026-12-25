@@ -5,10 +5,9 @@ import { RoomPen } from "../roomPen.js";
 import type { SeededPick } from "../seededPick.js";
 import { between, type VillageLot, type VillageWay } from "../villageMeasures.js";
 import { housePlan, OUTER_WALL_M, WAY_HALF_M, type HousePlan, type HouseSideDoor, type Rect } from "./forms.js";
+import { tableRoom } from "./tableRoom.js";
 import { drawShell, FRONT_DOOR_M } from "./houseShell.js";
 
-/** People who come in walk through this part of the corner; the rest is the room for meetings around the team's table. */
-const DOOR_WAY_M = { deep: 2, small: 1.1 } as const;
 /** A second house of a design starts with another portrait. */
 const NEXT_PERSON = 2;
 /** A side door is made when a way passes at most this far from it. The path reaches a little into the way. */
@@ -45,9 +44,9 @@ export function drawHouse(map: MapPen, pick: SeededPick, { id, name, deskWord, l
     pen.zone(`${id}-office-${index + 1}`, `${name} ${deskWord} ${index + 1}`, "private", colour);
     design.place(pen, { ...place, index, person: index + round * NEXT_PERSON }, house);
   });
-  const corner = part("corner", plan.corner), depth = corner.depth - DOOR_WAY_M[plan.corner.deep ? "deep" : "small"];
-  corner.zone(`${id}-table`, name, "meeting", colour, { x: corner.width / 2, z: depth / 2, width: corner.width, depth });
+  const corner = part("corner", plan.corner), before = map.props.length;
   design.corner(corner, plan.corner, house);
+  map.zone(`${id}-table`, name, "meeting", tableRoom(corner.area, map.props.slice(before)), colour);
   // The way to the door runs through the court, when there is one.
   const from = plan.door.z + OUTER_WALL_M, to = laneEdge - room.worldZ(0), mouth = plan.yard?.kind === "court" ? plan.front.z : from;
   if (plan.yard) design.yard(part("yard", plan.yard), plan.yard, house);

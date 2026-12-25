@@ -3,7 +3,7 @@ import { plainText } from "./entry/plainRequest";
 import { EntryWaitLine } from "./entry/EntryWaitLine";
 import { Question } from "./entry/Question";
 import { usePatientLoad } from "./entry/usePatientLoad";
-import { asksBefore, FEATURE_SWITCHES, readPlatformFeatures, setPlatformFeature, SWITCH_WORDS as WORDS, switchedText, switchState, type PlatformFeatureKey, type PlatformFeatures } from "./workspace/platformFeatureSwitch";
+import { FEATURE_SWITCHES, pressSwitch, readPlatformFeatures, setPlatformFeature, SWITCH_WORDS as WORDS, switchedText, switchState, type PlatformFeatureKey, type PlatformFeatures } from "./workspace/platformFeatureSwitch";
 
 /** Switches for all offices. Switching off asks first and says what it does to people; every change can be taken back. */
 export function PlatformSwitches({ endpoint, onOfficeCreationChange }: { endpoint: string; onOfficeCreationChange?: (enabled: boolean) => void }) {
@@ -29,7 +29,7 @@ export function PlatformSwitches({ endpoint, onOfficeCreationChange }: { endpoin
       const { title, effect } = FEATURE_SWITCHES[key], enabled = features[key] === true;
       const unavailable = typeof features[key] !== "boolean" || key === "googleSignIn" && features.googleConfigured === false && !enabled;
       return <div className="maintainer-feature-row" key={key}><span><strong>{title}</strong><small>{switchState(features, key)}</small></span>
-        {asked !== key && <button type="button" role="switch" aria-checked={enabled} aria-label={title} disabled={unavailable || saving !== null} onClick={() => { setProblem(null); if (asksBefore(!enabled)) setAsked(key); else void change(key, !enabled); }}>{saving === key ? WORDS.saving : enabled ? "Switch off" : "Switch on"}</button>}
+        {asked !== key && <button type="button" role="switch" aria-checked={enabled} aria-label={title} disabled={unavailable || saving !== null} onClick={() => { setProblem(null); const next = pressSwitch(enabled); if (next.step === "ask") setAsked(key); else void change(key, next.enabled); }}>{saving === key ? WORDS.saving : enabled ? "Switch off" : "Switch on"}</button>}
         {asked === key && <Question text={effect} action={`Switch off for everybody`} danger busy={saving === key} cancel={WORDS.cancel} onCancel={() => setAsked(null)} onConfirm={() => void change(key, false)} />}
       </div>;
     })}

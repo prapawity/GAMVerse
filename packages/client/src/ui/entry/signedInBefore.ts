@@ -10,6 +10,10 @@ const quietly = <T>(work: () => T, otherwise: T): T => { try { return work(); } 
 export const rememberSignedIn = (signedIn: boolean, store: () => Store = () => window.localStorage) =>
   quietly(() => { if (signedIn) store().setItem(SIGNED_IN_KEY, "1"); else store().removeItem(SIGNED_IN_KEY); }, undefined);
 
+/** The notice above the sign-in form. A pause is the reason for everything else, so it replaces what stood there. */
+export const noticeAtSignIn = (shown: EntryNotice | null, paused: boolean, store?: () => Store): EntryNotice | null =>
+  paused ? { kind: "paused" } : shown ?? noticeWithoutAccount(false, store);
+
 /** Why the sign-in form is there instead of the office. Null for somebody who is new here or signed out by hand. */
 export function noticeWithoutAccount(paused: boolean, store: () => Store = () => window.localStorage): EntryNotice | null {
   if (paused) return { kind: "paused" };

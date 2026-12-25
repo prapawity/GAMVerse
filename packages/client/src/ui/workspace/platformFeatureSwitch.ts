@@ -25,8 +25,8 @@ export const readPlatformFeatures = (endpoint: string, request: Request = {}) =>
 export const setPlatformFeature = (endpoint: string, feature: PlatformFeatureKey, enabled: boolean, request: Request = {}) =>
   requestJson<PlatformFeatures>(`${endpoint}/api/maintainer/features/${FEATURE_PATHS[feature]}`, { method: "PATCH", body: { enabled }, failure: SWITCH_WORDS.notSaved, ...request });
 
-/** Switching off takes something away from everybody, so it asks. Switching on does not. */
-export const asksBefore = (enabled: boolean) => !enabled;
+/** What a press on the switch does. Switching off takes something away from everybody, so it asks. Switching on does not. */
+export const pressSwitch = (isOn: boolean): { step: "ask" } | { step: "set"; enabled: true } => isOn ? { step: "ask" } : { step: "set", enabled: true };
 export function switchState(features: PlatformFeatures, key: PlatformFeatureKey): string {
   if (key === "googleSignIn" && features.googleConfigured === false && !features.googleSignIn) return GOOGLE_NOT_READY_TEXT;
   return features[key] ? FEATURE_SWITCHES[key].on : FEATURE_SWITCHES[key].off;

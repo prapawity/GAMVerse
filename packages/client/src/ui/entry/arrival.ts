@@ -1,6 +1,7 @@
 import { ENTRY_REFUSAL } from "@gammyverse/shared";
 import { getMeetingRouteOfficeId } from "../meetings/meetingRoute";
 import { acceptOfficeEntryLink, acceptPendingOfficeInvite } from "../workspace/officeEntryLink";
+import { FORGOT_ROUTE } from "../workspace/defaultAppRoute";
 import { inviteRequestText, type EntryNotice } from "./entryNotice";
 import { PlainError, requestJson } from "./plainRequest";
 
@@ -19,6 +20,12 @@ type Options = { endpoint: string; path: string; origin: string; username: strin
 
 export const officeIdOfAddress = (path: string) => path.match(/^\/office\/([0-9a-f-]{36})\/?$/i)?.[1]?.toLowerCase() ?? getMeetingRouteOfficeId(path);
 export const isMaintainerAddress = (path: string) => path === "/maintainer" || path.startsWith("/maintainer/");
+
+/** Pages that a signed-in person has no use for. They lead to the start page, and the person stays signed in. */
+export function wayBack(path: string, role: string): { notice: EntryNotice | null } | null {
+  if (isMaintainerAddress(path) && role !== "maintainer") return { notice: { kind: "maintainersOnly" } };
+  return path === FORGOT_ROUTE ? { notice: null } : null;
+}
 
 export async function readOfficeList<Office, Invite>({ endpoint, signal, fetcher }: Pick<Options, "endpoint" | "signal" | "fetcher">): Promise<OfficeList<Office, Invite>> {
   const { offices, invites } = await requestJson<{ offices?: Office[]; invites?: Invite[] }>(`${endpoint}/offices`, { failure: OFFICES_NOT_LOADED_LABEL, signal, fetcher });

@@ -52,3 +52,15 @@ test("it keeps trying, and a page that was left stays quiet", async (t) => {
   await p.pass(60_000);
   assert.equal(p.tries(), 6);
 });
+
+test("a fault of the page itself is reported and leaves a button, not a page that waits for ever", async (t) => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const fault = new TypeError("offices is undefined"), reported: unknown[] = [];
+  let broken = true;
+  const load = new PatientLoad<string>({ failure: "Could not load.", random: () => 0, load: async () => "mia", onDone: () => { if (broken) throw fault; }, reportFault: (cause) => reported.push(cause) });
+  t.after(() => { load.stop(); mock.timers.reset(); });
+  load.start(); await settle();
+  assert.deepEqual([load.read(), reported], [{ phase: "trouble", text: "Could not load.", trying: false }, [fault]]);
+  broken = false; load.tryNow(); await settle();
+  assert.deepEqual(load.read(), { phase: "done" });
+});

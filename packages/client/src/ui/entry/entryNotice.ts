@@ -1,4 +1,4 @@
-import { getInviteRouteToken, getOfficeShareRouteToken } from "../workspace/officeEntryLink";
+import { triesAgain, type ConnectionEnd } from "../connection/officeRejoin";
 import { isKnownAppRoute } from "../workspace/defaultAppRoute";
 
 /** Everything that a person who did not get where they wanted should know. One sentence what happened, one what to do. */
@@ -34,14 +34,13 @@ export function noticeForAddress(path: string): EntryNotice | null {
   return { kind: "unknownAddress" };
 }
 
-/** After losing the office for good. A refused first entry has a reason of its own from the server. */
-export function goneNotice(end: "access" | "deleted", wasInside: boolean, message?: string): EntryNotice {
+/**
+ * What the start page says after the line to the office ended for good. Null when the person stays at the office, which
+ * says it itself. A refused first entry has a reason of its own from the server.
+ */
+export function noticeAfterLoss(end: ConnectionEnd, wasInside: boolean, message?: string): EntryNotice | null {
+  if (triesAgain(end) || end === "elsewhere" || end === "left") return null;
+  if (end === "signIn") return { kind: "signedOut" };
   if (end === "deleted") return { kind: "deleted" };
   return { kind: "removed", ...(!wasInside && message ? { title: message } : {}) };
-}
-
-export type EntryLink = { kind: "join" | "share"; token: string };
-export function entryLinkOf(path: string): EntryLink | null {
-  const join = getInviteRouteToken(path), share = getOfficeShareRouteToken(path);
-  return share ? { kind: "share", token: share } : join ? { kind: "join", token: join } : null;
 }

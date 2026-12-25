@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { noticeWithoutAccount, rememberSignedIn } from "./signedInBefore";
+import { noticeAtSignIn, noticeWithoutAccount, rememberSignedIn } from "./signedInBefore";
 
 test("a reload after the sign-in ended elsewhere says so; somebody new or signed out by hand reads nothing", () => {
   const kept = new Map<string, string>();
@@ -17,4 +17,12 @@ test("a browser without a store still opens", () => {
   const broken = () => { throw new Error("SecurityError"); };
   rememberSignedIn(true, broken);
   assert.equal(noticeWithoutAccount(false, broken), null);
+});
+
+test("a pause is told instead of everything else, other reasons keep what was there first", () => {
+  const store = () => ({ getItem: () => "1", setItem() {}, removeItem() {} });
+  assert.deepEqual(noticeAtSignIn({ kind: "unknownAddress" }, true, store), { kind: "paused" });
+  assert.deepEqual(noticeAtSignIn(null, true, store), { kind: "paused" });
+  assert.deepEqual(noticeAtSignIn({ kind: "unknownAddress" }, false, store), { kind: "unknownAddress" });
+  assert.deepEqual(noticeAtSignIn(null, false, store), { kind: "signedOut" });
 });

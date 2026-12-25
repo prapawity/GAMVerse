@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { asksBefore, FEATURE_SWITCHES, GOOGLE_NOT_READY_TEXT, setPlatformFeature, switchState, type PlatformFeatureKey, type PlatformFeatures } from "./platformFeatureSwitch";
+import { FEATURE_SWITCHES, GOOGLE_NOT_READY_TEXT, pressSwitch, setPlatformFeature, switchState, type PlatformFeatureKey, type PlatformFeatures } from "./platformFeatureSwitch";
 
 const FEATURES: PlatformFeatures = { mapEditing: true, propEditing: true, officeCreation: false, registration: true, googleSignIn: false, googleConfigured: false };
 const recorder = (answer: () => Response) => {
@@ -20,7 +20,7 @@ test("a switch that did not work says that nothing changed", async () => {
 });
 
 test("switching off asks with the effect on people, switching on does not, and the state is said in words", () => {
-  assert.deepEqual([asksBefore(false), asksBefore(true)], [true, false]);
+  assert.deepEqual([pressSwitch(true), pressSwitch(false)], [{ step: "ask" }, { step: "set", enabled: true }]);
   for (const key of Object.keys(FEATURE_SWITCHES) as PlatformFeatureKey[]) {
     const { on, off, effect } = FEATURE_SWITCHES[key];
     assert.match(on, /^On\. /); assert.match(off, /^Off\. /);

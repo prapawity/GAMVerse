@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { dialogEvents } from "./dialogEvents";
 import { focusReturn } from "./drawerFocus";
 import "./WorkspaceShell.css";
 
@@ -23,9 +24,7 @@ export function WorkspaceDialog({ labelledBy, onClose, children, className = "",
       giveFocusBack();
     };
   }, [initialFocusRef]);
-  return <dialog ref={ref} className={`workspace-dialog ${className}`} aria-labelledby={labelledBy} aria-modal="true"
-    onCancel={(event) => { event.preventDefault(); event.stopPropagation(); onClose(); }}
-    onKeyDown={(event) => event.stopPropagation()} onKeyUp={(event) => event.stopPropagation()}>
+  return <dialog ref={ref} className={`workspace-dialog ${className}`} aria-labelledby={labelledBy} aria-modal="true" {...dialogEvents(onClose)}>
     {children}
   </dialog>;
 }

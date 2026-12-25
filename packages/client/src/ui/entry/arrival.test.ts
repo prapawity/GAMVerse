@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadArrival } from "./arrival";
-import { entryLinkOf, noticeForAddress } from "./entryNotice";
+import { loadArrival, wayBack } from "./arrival";
+import { entryLinkOf } from "../workspace/officeEntryLink";
+import { noticeForAddress } from "./entryNotice";
 import { PLAIN_WORDS } from "./plainRequest";
 
 const TOKEN = "a".repeat(43), HOME = "11111111-1111-4111-8111-111111111111", OTHER = "22222222-2222-4222-8222-222222222222";
@@ -54,4 +55,11 @@ test("an address that leads nowhere says what is wrong with it", () => {
   }
   for (const path of ["/", "/forgot", "/maintainer", `/office/${HOME}`, `/join/${TOKEN}`, `/share/${TOKEN}`]) assert.equal(noticeForAddress(path), null, path);
   assert.deepEqual([entryLinkOf(`/join/${TOKEN}`), entryLinkOf(`/share/${TOKEN}`), entryLinkOf("/")], [{ kind: "join", token: TOKEN }, { kind: "share", token: TOKEN }, null]);
+});
+
+test("somebody who may not look after GAMVerse stays signed in and reads why the page did not open", () => {
+  for (const path of ["/maintainer", "/maintainer/platform"]) assert.deepEqual(wayBack(path, "user"), { notice: { kind: "maintainersOnly" } }, path);
+  assert.equal(wayBack("/maintainer", "maintainer"), null);
+  for (const role of ["user", "maintainer"]) assert.deepEqual(wayBack("/forgot", role), { notice: null });
+  assert.equal(wayBack("/", "user"), null);
 });

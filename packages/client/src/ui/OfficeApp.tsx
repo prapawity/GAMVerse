@@ -50,10 +50,11 @@ import { useAvailabilityStatus } from "./workspace/useAvailabilityStatus";
 import { useOfficeDesks } from "./workspace/useOfficeDesks";
 import { SHARE_OFFICE_LABEL } from "./workspace/officeShareLinks";
 import { useOfficeShareLinks } from "./workspace/useOfficeShareLinks";
-import { getInviteRouteToken } from "./workspace/officeEntryLink";
+import { entryLinkOf } from "./workspace/officeEntryLink";
+import { savedLookText } from "./workspace/savedLook";
 import { SignInMethods } from "./auth/SignInMethods";
 import { parseSettingsReturn, type SettingsReturn } from "./auth/settingsReturn";
-import { FORGOT_ROUTE, isKnownAppRoute } from "./workspace/defaultAppRoute";
+import { FORGOT_ROUTE, isKnownAppRoute, resetTokenOf } from "./workspace/defaultAppRoute";
 import { useSignOutConfirmation } from "./workspace/useSignOutConfirmation";
 import { CreateOfficeDialog } from "./workspace/CreateOfficeDialog";
 import { areOfficeTeamNamesValid, normalizeOfficeTeamNames, resizeOfficeTeamNames } from "./workspace/teamNames";
@@ -120,9 +121,10 @@ import { recentLockedRotation, type LockedTurnState } from "../world/camera/lock
 import { resolveHeldMovement } from "../world/camera/heldMovement";
 import { FullScreenLoading } from "./FullScreenLoading";
 import { ACCOUNT_WORDS, readAccount, submitAccount } from "./entry/account";
-import { noticeWithoutAccount, rememberSignedIn } from "./entry/signedInBefore";
-import { loadArrival, notInvitedNotice, OFFICES_NOT_LOADED_LABEL, readOfficeList } from "./entry/arrival";
-import { entryLinkOf, goneNotice, noticeForAddress, type EntryNotice } from "./entry/entryNotice";
+import { noticeAtSignIn, rememberSignedIn } from "./entry/signedInBefore";
+import { loadArrival, notInvitedNotice, OFFICES_NOT_LOADED_LABEL, readOfficeList, wayBack } from "./entry/arrival";
+import { noticeAfterLoss, noticeForAddress, type EntryNotice } from "./entry/entryNotice";
+import { CoveredPage } from "./entry/CoveredPage";
 import { EntryNoticeBox } from "./entry/EntryNoticeBox";
 import { EntryWait } from "./entry/EntryWait";
 import { ForgotPasswordPage } from "./entry/ForgotPasswordPage";
@@ -348,7 +350,6 @@ function FeatherIcon({ name, size = 18 }: { name: "mic" | "micOff" | "video" | "
 }
 
 const endpoint = getRealtimeEndpoint();
-const getResetRouteToken = (path: string) => path.match(/^\/reset\/([A-Za-z0-9_-]{30,100})\/?$/)?.[1] ?? null;
 const getOfficeRouteId = (path = window.location.pathname) => path.match(/^\/office\/([0-9a-f-]{36})\/?$/i)?.[1] ?? null;
 
 export function OfficeApp() {
@@ -383,8 +384,8 @@ export function OfficeApp() {
     : normalizedRoutePath === "/maintainer/platform" ? "platform"
       : diagnosticsPage ? "diagnostics" : "overview";
   const maintainerPage = maintainerPortal && !diagnosticsPage;
-  const inviteLinkToken = getInviteRouteToken(routePath);
-  const resetLinkToken = getResetRouteToken(routePath);
+  const entryLink = entryLinkOf(routePath), inviteLinkToken = entryLink?.kind === "join" ? entryLink.token : null;
+  const resetLinkToken = resetTokenOf(routePath);
   const meetingLinkOfficeId = getMeetingRouteOfficeId(routePath);
   const client = useMemo(() => new Client(endpoint), []);
   const roomRef = useRef<Room<OfficeStateType> | null>(null);
@@ -584,6 +585,7 @@ export function OfficeApp() {
   const localPetIdRef = useRef<KenneyPetId | "">("");
   const [characterDialogInitialPetId, setCharacterDialogInitialPetId] = useState<KenneyPetId | "">("");
   const [autoMoveNotice, setAutoMoveNotice] = useState<string | null>(null);
+  const [savedLook, setSavedLook] = useState<string | null>(null);
   const [following, setFollowing] = useState<{ sessionId: string; name: string } | null>(null);
   const followingSessionId = following?.sessionId ?? null;
   const [mapPlayerAction, setMapPlayerAction] = useState<{ sessionId: string } | null>(null);
@@ -660,7 +662,7 @@ export function OfficeApp() {
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   /** Carried from one entry page to the next, so that nobody types it twice. */
   const [signInName, setSignInName] = useState("");
-  const [authMode, setAuthMode] = useState<"login" | "register">(() => getInviteRouteToken(window.location.pathname) ? "register" : "login");
+  const [authMode, setAuthMode] = useState<"login" | "register">(() => entryLinkOf(window.location.pathname)?.kind === "join" ? "register" : "login");
   const [authBusy, setAuthBusy] = useState(false);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const meetingRecording = useMeetingRecording({ room: status === "connected" || voiceHold.active ? roomRef.current : null, online: status === "connected", zoneId: meetingZoneId, active: meetingZoneActive, connected: voiceConnected, officeName: activeOffice?.name ?? "GAMVerse" });
@@ -721,6 +723,7 @@ export function OfficeApp() {
   const clearVoiceError = useCallback(() => setVoiceError(null), []);
   useAutoDismiss(voiceMediaNotice, clearVoiceMediaNotice, VOICE_NOTICE_DISMISS_MS);
   useAutoDismiss(voiceError, clearVoiceError, VOICE_NOTICE_DISMISS_MS);
+  useAutoDismiss(savedLook, useCallback(() => setSavedLook(null), []), VOICE_NOTICE_DISMISS_MS);
   const closeWorkspacePanel = useCallback(() => setWorkspacePanelOpen(false), []);
   useWorkspacePanelOutsideDismiss(workspacePanelOpen, closeWorkspacePanel);
   const closeCharacterPanel = useCallback(() => setCharacterPanelOpen(false), []);
@@ -837,22 +840,24 @@ export function OfficeApp() {
 
   const accountLoad = usePatientLoad(authReady || resetLinkToken ? null : "account", (signal) => readAccount<AuthUser>(endpoint, { signal }), (answer) => {
     if (answer.user) { rememberSignedIn(true); setInitialLobbyLoading(true); setAuthUser(answer.user); }
-    else setEntryNotice((shown) => shown ?? noticeWithoutAccount(answer.paused));
+    else setEntryNotice((shown) => noticeAtSignIn(shown, answer.paused));
     setAuthReady(true);
   }, ACCOUNT_WORDS.notLoaded);
 
   /** Replaces the address without a trace in the history, because it led nowhere. */
   const leaveAddress = (path = "/") => { window.history.replaceState(null, "", path); setRoutePath(path); };
   useEffect(() => {
-    if (!authUser || !(normalizedRoutePath === FORGOT_ROUTE || maintainerPortal && authUser.role !== "maintainer")) return;
-    if (maintainerPortal) setEntryNotice({ kind: "maintainersOnly" });
+    const back = authUser && wayBack(normalizedRoutePath, authUser.role);
+    if (!back) return;
+    if (back.notice) setEntryNotice(back.notice);
     leaveAddress();
-  }, [authUser?.role, maintainerPortal, normalizedRoutePath]);
+  }, [authUser?.role, normalizedRoutePath]);
 
   const completeSignIn = (user: AuthUser) => {
     positionStorageEpochRef.current += 1;
     clearLastOfficePositions();
     rememberSignedIn(true);
+    setEntryNotice(null);
     setInitialLobbyLoading(true);
     setAuthUser(user);
   };
@@ -862,11 +867,15 @@ export function OfficeApp() {
     const outcome = await submitAccount<AuthUser>(endpoint, submission);
     setAuthBusy(false);
     if ("problem" in outcome) return outcome;
-    setEntryNotice(null);
     completeSignIn(outcome.user);
     return null;
   };
 
+  /** Says what was saved, if anything: the companion counts from the press on it. */
+  const closeCharacterDialog = (character = authUser?.characterId ?? null) => {
+    setCharacterDialogOpen(false);
+    setSavedLook(savedLookText({ character: authUser?.characterId ?? null, companion: characterDialogInitialPetId }, { character, companion: localPetIdRef.current }));
+  };
   const saveCharacter = async () => {
     const characterId = characterDraft;
     if (!authUser || !characterId) return;
@@ -877,7 +886,7 @@ export function OfficeApp() {
       if (result.characterId !== characterId) throw new Error(CHARACTER_NOT_SAVED_LABEL);
       setAuthUser((user) => user ? { ...user, characterId: result.characterId! } : user);
       roomRef.current?.send("character", characterId);
-      setCharacterDialogOpen(false);
+      if (characterDialogOpen) closeCharacterDialog(characterId);
     } catch (cause) {
       setCharacterError(plainText(cause, CHARACTER_NOT_SAVED_LABEL));
     } finally {
@@ -1194,6 +1203,7 @@ export function OfficeApp() {
 
   const activateOffice = (office: Office, syncUrl = true) => {
     setPendingOfficeEntry(null);
+    setEntryNotice(null);
     if (authUser) rememberOfficeForReload(officeReloadStorage(), authUser.username, office.id);
     exitMapEditMode();
     localStorage.setItem("gammyverse.activeOfficeId", office.id);
@@ -1506,10 +1516,11 @@ export function OfficeApp() {
     const problem = rejoin.ended(end, message);
     setConnectionProblem(problem);
     setStatus(triesAgain(end) ? "reconnecting" : "disconnected");
-    if (end !== "access" && end !== "deleted") return;
+    const lost = noticeAfterLoss(end, problem.wasInside, message);
+    if (!lost) return;
     setOffices(list => list.filter(office => office.id !== activeOffice?.id));
     clearSelectedOffice();
-    setEntryNotice(goneNotice(end, problem.wasInside, message));
+    setEntryNotice(lost);
   };
   const onConnectionAction = (action: ConnectionAction) => {
     if (action === "lobby") { clearSelectedOffice(); return; }
@@ -2700,12 +2711,12 @@ export function OfficeApp() {
     [modifyPropsOpen, officeMapLayout, modifyPropsDraft],
   );
 
-  if (resetLinkToken) return <PasswordResetPage endpoint={endpoint} token={resetLinkToken} onSignIn={(username) => { setSignInName(username); setAuthMode("login"); leaveAddress(); }} onForgot={() => leaveAddress(FORGOT_ROUTE)} />;
+  if (resetLinkToken) return <PasswordResetPage endpoint={endpoint} token={resetLinkToken} onStay={() => leaveAddress()} onForgot={() => leaveAddress(FORGOT_ROUTE)}
+    onSignIn={(username) => { if (username) rememberSignedIn(false); setSignInName(username); setAuthMode("login"); leaveAddress(); }} />;
   if (!authReady) return <EntryWait label="Opening your account…" state={accountLoad.state} onTryNow={accountLoad.tryNow} />;
 
   const sessionEndedPrompt = authUser && <SessionEndedPrompt endpoint={endpoint} username={authUser.username} onEnded={() => void voiceSessionRef.current?.setMuted(true)} onRestored={() => voiceSessionRef.current?.reconnect()} />;
   if (!authUser) {
-    const entryLink = entryLinkOf(routePath);
     const authCard = (invitation: string | null) => <AuthCard key={signInName} endpoint={endpoint} mode={authMode} onModeChange={setAuthMode} invitation={invitation} username={signInName} busy={authBusy}
       onForgot={(username) => { setSignInName(username); setEntryNotice(null); window.history.pushState(null, "", FORGOT_ROUTE); setRoutePath(FORGOT_ROUTE); }} onSubmit={submitAuth} />;
     return (
@@ -2777,7 +2788,7 @@ export function OfficeApp() {
   if (!activeOffice) {
     return (
       <>
-      <main className="lobby-shell">
+      <CoveredPage className="lobby-shell" cover={initialLobbyLoading && <EntryWait label="Opening your offices…" state={officesLoad.state} onTryNow={officesLoad.tryNow} />}>
         <header className="topbar">
           <div className="topbar-side topbar-side-left" aria-hidden="true" />
           <div className="topbar-title"><BrandMark /><BrandWordmark /></div>
@@ -2854,10 +2865,9 @@ export function OfficeApp() {
         {managingOffice && <ManageOfficeDialog key={managingOffice.id} endpoint={endpoint} office={managingOffice} username={authUser.username} onClose={() => setManagingOffice(null)} onInvited={() => void reloadOffices()}
           onChange={(changed) => { setManagingOffice(changed); setOffices((current) => current.map((office) => office.id === changed.id ? changed : office)); }}
           onDeleted={(officeId, warning) => { setEntryNotice({ kind: "officeDeleted", title: `${managingOffice.name} is deleted.`, more: warning }); setOffices((current) => current.filter((office) => office.id !== officeId)); if (localStorage.getItem("gammyverse.activeOfficeId") === officeId) clearSelectedOffice(); setManagingOffice(null); }} />}
-      </main>
+      </CoveredPage>
       {sessionEndedPrompt}
       {!initialLobbyLoading && !entryNotice && <PageTutorial page="lobby" username={authUser.username} />}
-      {initialLobbyLoading && <EntryWait label="Opening your offices…" state={officesLoad.state} onTryNow={officesLoad.tryNow} />}
       </>
     );
   }
@@ -2945,7 +2955,8 @@ export function OfficeApp() {
   const selectedMapPerson = people.find(([sessionId]) => sessionId === mapPlayerAction?.sessionId);
   const entering = enteredOfficeId !== activeOffice.id;
   return (<>
-    <main inert={entering} className={`app-shell office-experience${status === "connected" || status === "connecting" ? "" : " office-line-lost"}${characterPanelOpen ? " character-panel-open" : ""}`}>
+    <CoveredPage cover={entering && <OfficeEntryWait key={activeOffice.id} name={activeOffice.name} status={status} problem={connectionProblem} onAction={onConnectionAction} />}
+      className={`app-shell office-experience${status === "connected" || status === "connecting" ? "" : " office-line-lost"}${characterPanelOpen ? " character-panel-open" : ""}`}>
       {!entering && <PageTutorial page={meetingEntry ? "meeting" : "office"} username={authUser.username} />}
       <ConnectionBanner status={status} problem={connectionProblem} onAction={onConnectionAction} />
       {profileDialog}
@@ -3016,8 +3027,8 @@ export function OfficeApp() {
         <footer className="character-drawer-footer"><button type="button" className="right-drawer-map-mode" aria-label={map2dViewActive ? "Switch to 3D view" : "Switch to 2D view"} onClick={() => map2dToggleRef.current()}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13m6-10v13"/></svg><span>{map2dViewActive ? "Switch to 3D" : "Switch to 2D"}</span></button><button type="button" className="account-action signout" onClick={signOut.request}>Sign out</button></footer>
       </aside>}
 
-      {characterDialogOpen && createPortal(<WorkspaceDialog className="profile-dialog character-select-dialog" labelledBy="character-select-title" onClose={() => setCharacterDialogOpen(false)}>
-        <header className="profile-dialog-header"><div><span className="eyebrow">APPEARANCE</span><h2 id="character-select-title">Choose your character</h2></div><button type="button" className="icon-button" aria-label="Close character selection" onClick={() => setCharacterDialogOpen(false)}><FeatherIcon name="close" size={17} /></button></header>
+      {characterDialogOpen && createPortal(<WorkspaceDialog className="profile-dialog character-select-dialog" labelledBy="character-select-title" onClose={() => closeCharacterDialog()}>
+        <header className="profile-dialog-header"><div><span className="eyebrow">APPEARANCE</span><h2 id="character-select-title">Choose your character</h2></div><button type="button" className="icon-button" aria-label="Close character selection" onClick={() => closeCharacterDialog()}><FeatherIcon name="close" size={17} /></button></header>
         <div className="profile-dialog-content">
           <section className="character-preview-card" aria-label="Selected character preview">
             <CharacterPreview3D characterId={previewCharacterId} endpoint={endpoint} label={previewCharacter.label} fallbackImage={previewCharacter.preview} />
@@ -3040,7 +3051,7 @@ export function OfficeApp() {
             <div className="companion-picker" role="group" aria-label="Available pets">{KENNEY_PET_IDS.map((petId) => <button type="button" key={petId} className={`companion-card${activePetId === petId ? " selected" : ""}`} aria-pressed={activePetId === petId} title={petLabel(petId)} onClick={() => { localPetIdRef.current = petId; setActivePetId(petId); window.localStorage.setItem(`gammyverse.pet.${authUser.username}`, petId); roomRef.current?.send("pet", petId); }}><img className="companion-thumbnail-static" src={boxModelThumbnailUrl(petId) ?? ""} alt="" loading="lazy" /><span>{petLabel(petId)}</span></button>)}</div>
           </section>
         </div>
-        <footer className="profile-dialog-footer">{characterError && <p className="auth-error" role="alert">{characterError}</p>}<button type="button" className="auth-submit" aria-busy={characterBusy} disabled={characterBusy || !characterDraft || (characterDraft === authUser.characterId && activePetId === characterDialogInitialPetId)} onClick={() => { if (characterDraft === authUser.characterId) setCharacterDialogOpen(false); else void saveCharacter(); }}>{characterBusy ? "Saving…" : "Save character"}</button></footer>
+        <footer className="profile-dialog-footer">{characterError && <p className="auth-error" role="alert">{characterError}</p>}<button type="button" className="auth-submit" aria-busy={characterBusy} disabled={characterBusy || !characterDraft || (characterDraft === authUser.characterId && activePetId === characterDialogInitialPetId)} onClick={() => { if (characterDraft === authUser.characterId) closeCharacterDialog(); else void saveCharacter(); }}>{characterBusy ? "Saving…" : "Save character"}</button></footer>
       </WorkspaceDialog>, document.body)}
 
       {settingsDialog}{signOut.dialog}{officeShare.dialog}
@@ -3193,9 +3204,7 @@ export function OfficeApp() {
 
       {statusTravelError && <div className="auto-move-toast" role="status">{statusTravelError}</div>}
 
-
-
-      {(travel.requestNotice || autoMoveNotice) && <div className="auto-move-toast" role="status">{travel.requestNotice ?? autoMoveNotice}</div>}
+      {(travel.requestNotice || autoMoveNotice || savedLook) && <div className="auto-move-toast" role="status">{travel.requestNotice ?? autoMoveNotice ?? savedLook}</div>}
 
       {(following || followAlerts.length > 0) && <div className="social-alert-stack follow-alert-stack" role="region" aria-label="Follow activity">
         {following && <FollowingStatus targetName={following.name} onStop={() => roomRef.current?.send("follow-stop")} />}
@@ -3229,8 +3238,7 @@ export function OfficeApp() {
       </WorkspaceDialog>}
       {modifyPropsOpen && officeMapLayout && <ModifyPropsEditor open={modifyPropsOpen} officeName={activeOffice.name} dimension={{ width: mapDimensions.width, depth: mapDimensions.depth, gridSize: 1 }} props={modifyPropsDraft} selectedPropId={selectedModifyPropId} placingAsset={selectedModifyPropAsset} error={modifyPropsError} onDraftChange={setModifyPropsDraft} onRequestPlacement={(asset) => setSelectedModifyPropAsset(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onRotateProp={rotateOfficeProp} onDuplicateProp={duplicateOfficeProp} onRowProp={rowOfficeProp} onPlaceSet={placeOfficeSet} extraSelectedCount={extraSelectedPropIds.length} onRotateSelection={rotateSelection} onDeleteSelection={deleteSelection} onSave={saveModifyProps} onCancel={() => { setModifyPropsOpen(false); setSelectedModifyPropAsset(null); setSelectedModifyPropId(null); setModifyPropsError(null); }} />}
       {modifyPropsBusy && <FullScreenLoading label="Loading office props…" />}
-    </main>
-    {entering && <OfficeEntryWait key={activeOffice.id} name={activeOffice.name} status={status} problem={connectionProblem} onAction={onConnectionAction} />}
+    </CoveredPage>
     {sessionEndedPrompt}
   </>);
 }

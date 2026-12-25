@@ -19,7 +19,10 @@ type Options<T> = {
   failure: string;
   limitMs?: number;
   random?: () => number;
+  reportFault?: (cause: unknown) => void;
 };
+
+const raise = (cause: unknown) => { void Promise.reject(cause); };
 
 /** Loads what a page cannot do without. It has a time limit, says when it is slow, and does not give up. */
 export class PatientLoad<T> {
@@ -57,20 +60,29 @@ export class PatientLoad<T> {
     if (this.state.phase === "trouble") this.show({ ...this.state, trying: true });
     else this.slowTimer = setTimeout(() => { if (this.state.phase === "loading") this.show({ phase: "loading", slow: true }); }, SLOW_AFTER_MS);
     const limit = setTimeout(() => controller.abort(new DOMException("too slow", "TimeoutError")), this.options.limitMs ?? REQUEST_LIMIT_MS);
-    try {
-      const value = await untilAborted(this.options.load(controller.signal), controller.signal);
-      if (this.controller !== controller) return;
-      this.stop();
-      this.show({ phase: "done" });
-      this.options.onDone(value);
-    } catch (cause) {
-      if (this.controller !== controller) return;
-      this.stop();
-      this.show({ phase: "trouble", text: plainText(cause, this.options.failure), trying: false });
-      const wait = RETRY_AFTER_MS[Math.min(this.failures, RETRY_AFTER_MS.length - 1)]!;
-      this.failures += 1;
-      this.retryTimer = setTimeout(this.tryNow, wait * (1 + RETRY_SPREAD_SHARE * (this.options.random ?? Math.random)()));
+    let value: T;
+    try { value = await untilAborted(this.options.load(controller.signal), controller.signal); }
+    catch (cause) {
+      if (this.controller === controller) this.failed(plainText(cause, this.options.failure));
+      return;
     } finally { clearTimeout(limit); }
+    if (this.controller !== controller) return;
+    this.stop();
+    this.show({ phase: "done" });
+    try { this.options.onDone(value); }
+    catch (cause) {
+      // A fault of the page itself. The person gets the button, the console and the diagnostics get the fault.
+      this.failed(this.options.failure);
+      (this.options.reportFault ?? raise)(cause);
+    }
+  }
+
+  private failed(text: string) {
+    this.stop();
+    this.show({ phase: "trouble", text, trying: false });
+    const wait = RETRY_AFTER_MS[Math.min(this.failures, RETRY_AFTER_MS.length - 1)]!;
+    this.failures += 1;
+    this.retryTimer = setTimeout(this.tryNow, wait * (1 + RETRY_SPREAD_SHARE * (this.options.random ?? Math.random)()));
   }
 
   private show(state: PatientState) {

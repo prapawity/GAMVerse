@@ -1,4 +1,4 @@
-import { ENTRY_REFUSAL, normalizeAccountUsername, normalizeDisplayName, PASSWORD_MIN_CHARACTERS } from "@gammyverse/shared";
+import { ENTRY_REFUSAL, normalizeAccountUsername, normalizeDisplayName, PASSWORD_MAX_CHARACTERS, PASSWORD_MIN_CHARACTERS, USERNAME_RULE_TEXT } from "@gammyverse/shared";
 import type { AuthMode } from "../auth/authMode";
 import { PlainError, plainText, requestJson } from "./plainRequest";
 
@@ -7,10 +7,11 @@ export const ACCOUNT_WORDS = {
   notSignedIn: "Could not sign you in. Try again.",
   nameMissing: "Write the name that your colleagues should see.",
   signInNameMissing: "Write your sign-in name.",
-  signInNameRule: "3 to 24 English letters or numbers, without spaces.",
+  signInNameRule: USERNAME_RULE_TEXT,
   passwordMissing: "Write your password.",
-  passwordShort: `This password is too short. Take at least ${PASSWORD_MIN_CHARACTERS} letters or numbers.`,
-  passwordRule: `At least ${PASSWORD_MIN_CHARACTERS} letters or numbers.`,
+  passwordShort: `This password is too short. Take at least ${PASSWORD_MIN_CHARACTERS} characters.`,
+  passwordLong: `This password is too long. Take at most ${PASSWORD_MAX_CHARACTERS} characters.`,
+  passwordRule: `At least ${PASSWORD_MIN_CHARACTERS} characters.`,
 };
 type Request = { signal?: AbortSignal; fetcher?: typeof fetch };
 

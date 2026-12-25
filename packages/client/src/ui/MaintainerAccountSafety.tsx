@@ -41,8 +41,6 @@ export function MaintainerAccountSafety({ accounts, total = accounts.length, col
   const [selectedUsername, setSelectedUsername] = useState<string | null>(null);
   const [question, setQuestion] = useState<AccountChange | null>(null);
   const [busy, setBusy] = useState<"change" | "link" | null>(null);
-  /** The latest state that the server confirmed, until the list was read again. */
-  const [confirmed, setConfirmed] = useState<Record<string, MaintainerAccount>>({});
   const [feedback, setFeedback] = useState<{ text: string; problem: boolean } | null>(null);
   const select = (username: string | null) => { setSelectedUsername(username); setQuestion(null); setFeedback(null); };
   const run = async (kind: "change" | "link", action: () => Promise<{ text: string; problem: boolean }>) => {
@@ -52,7 +50,6 @@ export function MaintainerAccountSafety({ accounts, total = accounts.length, col
   };
   const change = (account: MaintainerAccount, wanted: AccountChange) => run("change", async () => {
     const result = await changeAccount(endpoint, account, wanted);
-    setConfirmed((current) => ({ ...current, [account.username]: result.account }));
     onAccountUpdated(result.account);
     return { text: result.text, problem: result.warning };
   });
@@ -67,8 +64,8 @@ export function MaintainerAccountSafety({ accounts, total = accounts.length, col
     <p className="empty-people">Open an account to make a link for a new password, to pause it or to change its rights.</p>
     {collectionControls}
     {loading ? <p className="empty-people" role="status">Loading platform accounts…</p> : loadError && accounts.length === 0 ? <div><p className="auth-error" role="alert">{loadError}</p>{onRetry && <button className="lobby-button" type="button" onClick={onRetry}>Retry</button>}</div> : accounts.length === 0 ? <p className="empty-people">No accounts found.</p> : <ul className="manager-member-list maintainer-account-safety-list">
-      {accounts.map((listed) => {
-        const account = confirmed[listed.username] ?? listed, { suspendedAt, role } = account;
+      {accounts.map((account) => {
+        const { suspendedAt, role } = account;
         return <li key={account.username}>
           <button className="maintainer-account-card" type="button" onClick={() => select(account.username)} aria-label={`Manage account ${account.username}`}>
             <span className="maintainer-account-safety-info">
@@ -87,9 +84,9 @@ export function MaintainerAccountSafety({ accounts, total = accounts.length, col
     {pagination}
     {loadError && accounts.length > 0 && <p className="entry-problem" role="alert">{loadError}</p>}
     {selectedUsername && (() => {
-      const listed = accounts.find((item) => item.username === selectedUsername);
-      if (!listed) return null;
-      const account = confirmed[listed.username] ?? listed, { suspendedAt, role } = account;
+      const account = accounts.find((item) => item.username === selectedUsername);
+      if (!account) return null;
+      const { suspendedAt, role } = account;
       const isSelf = account.username === currentUsername, resetUrl = resetUrls[account.username];
       const { canDisconnectGoogle, canClearEmail } = maintainerGoogleAvailability(account);
       const googleChanges: AccountChange[] = [...(canDisconnectGoogle ? ["google" as const] : []), ...(canClearEmail ? ["email" as const] : [])];

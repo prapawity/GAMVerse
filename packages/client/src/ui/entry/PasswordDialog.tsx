@@ -1,10 +1,11 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { WorkspaceDialog } from "../workspace/WorkspaceDialog";
 import { ACCOUNT_WORDS } from "./account";
+import { PasswordChanged } from "./PasswordChanged";
 import { changePassword, PASSWORD_WORDS, passwordProblem } from "./newPassword";
 import { PasswordField } from "./PasswordField";
 
-const WORDS = { title: "Change password", save: "Save the new password", saving: "Saving…", close: "Close", done: "Done" };
+const WORDS = { title: "Change password", save: "Save the new password", saving: "Saving…", close: "Close" };
 
 /** What is typed lives only as long as the dialog, so nobody finds it later on a shared computer. */
 export function PasswordDialog<User>({ endpoint, username, onChanged, onClose }: { endpoint: string; username: string; onChanged(user: User): void; onClose(): void }) {
@@ -26,7 +27,7 @@ export function PasswordDialog<User>({ endpoint, username, onChanged, onClose }:
   return <WorkspaceDialog labelledBy={id} onClose={onClose} initialFocusRef={currentRef} className="password-settings-dialog">
     <form className="manager-dialog password-dialog" noValidate onSubmit={(event) => void submit(event)}>
       <button type="button" className="manager-close" aria-label={WORDS.close} onClick={onClose}>×</button><h2 id={id}>{WORDS.title}</h2>
-      {done ? <><p className="entry-note" role="status">{PASSWORD_WORDS.changed}</p><button type="button" className="lobby-button primary" autoFocus onClick={onClose}>{WORDS.done}</button></> : <>
+      {done ? <PasswordChanged onClose={onClose} /> : <>
         <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
         <PasswordField label={PASSWORD_WORDS.current} autoComplete="current-password" inputRef={currentRef} value={current} onChange={setCurrent} />
         <PasswordField label={PASSWORD_WORDS.next} hint={ACCOUNT_WORDS.passwordRule} autoComplete="new-password" inputRef={nextRef} value={next} onChange={setNext} />

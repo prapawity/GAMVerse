@@ -38,7 +38,8 @@ const wallFaceCanvas = (face: WallFace, height: number) => paintedFace(`${face.f
 });
 
 const liftedM = (heightM: number) => heightM * MAP2D_VERTICAL_LIFT_RATIO;
-const drawnHeightM = (piece: WallPiece) => piece.height * (piece.lowIn2d ? LOW_WALL_RATIO : 1);
+/** How far the south side of a wall reaches up the map. */
+export const wallFaceM = (piece: WallPiece) => liftedM(piece.height * (piece.lowIn2d ? LOW_WALL_RATIO : 1));
 
 /** Screen rectangle of a ground area. Edges are rounded, not sizes, so neighbouring pieces meet without a gap. */
 function screenRect(p: Map2dProjection, x: number, z: number, width: number, depth: number): Rect {
@@ -62,7 +63,7 @@ function drawCap(ctx: CanvasRenderingContext2D, rect: Rect, colour: number, alon
 function drawPiece(ctx: CanvasRenderingContext2D, p: Map2dProjection, piece: WallPiece): void {
   const horizontal = piece.axis === "horizontal", pixel = p.pxPerM / ART_VOXELS_PER_M;
   const ground = screenRect(p, piece.x, piece.z, horizontal ? piece.length : piece.thickness, horizontal ? piece.thickness : piece.length);
-  const lift = Math.round(liftedM(drawnHeightM(piece)) * p.pxPerM), rows = Math.max(1, Math.round(liftedM(drawnHeightM(piece)) * ART_VOXELS_PER_M));
+  const lift = Math.round(wallFaceM(piece) * p.pxPerM), rows = Math.max(1, Math.round(wallFaceM(piece) * ART_VOXELS_PER_M));
   // The side that looks south: the whole face of a wall across the screen, only the end of one that runs away from us.
   if (piece.post || !horizontal) {
     ctx.fillStyle = rgbHex(toneRgb(piece.cap, piece.post ? 0.9 : 0.8));
@@ -111,8 +112,10 @@ function drawLeaf(ctx: CanvasRenderingContext2D, p: Map2dProjection, leaf: DoorL
 function hides(piece: WallPiece, actor: Map2dActorPoint): boolean {
   if (piece.axis === "vertical") return false;
   const near = piece.z + piece.thickness / 2;
-  return Math.abs(actor.x - piece.x) <= piece.length / 2 + ACTOR_HALF_WIDTH_M && actor.z <= near && actor.z >= near - liftedM(drawnHeightM(piece)) - piece.thickness;
+  return Math.abs(actor.x - piece.x) <= piece.length / 2 + ACTOR_HALF_WIDTH_M && actor.z <= near && actor.z >= near - wallFaceM(piece) - piece.thickness;
 }
+/** A wall, and what hangs on it, is drawn faintly while it hides the own person. */
+export const wallAlpha = (piece: WallPiece, actors: readonly Map2dActorPoint[]) => (actors.some((actor) => actor.local && hides(piece, actor)) ? OCCLUDED_ALPHA : 1);
 
 type Footprint = { left: number; right: number; far: number; near: number };
 type DoorProgress = ReadonlyMap<string, number>;
@@ -135,10 +138,10 @@ function pieceItem(piece: WallPiece): Map2dWallDrawItem {
     depth: () => near, stands: { x: piece.x, z: piece.z, halfWidthM: width / 2, halfDepthM: depth / 2, levelReachM: WALL_REACH_M }, visualBounds: wallVisualBounds(piece.x, piece.z, width, depth, piece.height),
     ...(horizontal ? {} : { bounds: { left: piece.x - width / 2, right: piece.x + width / 2, far: piece.z - depth / 2, near } }),
     draw(ctx, p, actors = []) {
-      const faded = !seeThrough && actors.some((actor) => actor.local && hides(piece, actor));
-      if (faded) { ctx.save(); ctx.globalAlpha = OCCLUDED_ALPHA; }
+      ctx.save();
+      if (!seeThrough) ctx.globalAlpha = wallAlpha(piece, actors);
       drawPiece(ctx, onLevelOf(p, piece, WALL_REACH_M), piece);
-      if (faded) ctx.restore();
+      ctx.restore();
     },
   };
 }

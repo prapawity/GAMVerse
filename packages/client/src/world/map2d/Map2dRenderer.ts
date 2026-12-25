@@ -1,7 +1,7 @@
 import { spaceStarTile } from "../spaceBackdrop";
 import { propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
 import { map2dPresentationForScale, type Map2dPresentation } from "./map2dPresentation";
-import { drawMap2dRoomLabels } from "./map2dRoomLabels";
+import { placeMap2dRoomSigns } from "./map2dRoomLabels";
 import { groundHeight, ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import {
   MAP2D_COLORS,
@@ -443,6 +443,7 @@ export class Map2dRenderer {
     this.drawBackground(ctx, p, state);
     if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes);
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
+    const signs = placeMap2dRoomSigns(ctx, p, state.layout);
     let doorAnimationActive = false;
     drawMap2dDynamic(
       ctx,
@@ -462,13 +463,14 @@ export class Map2dRenderer {
           editProps: Boolean(state.editProps),
           currentPrivateZoneId: state.currentPrivateZoneId,
           lockedZoneIds: state.lockedZoneIds,
-        }); },
+        }, signs); },
       () => {
         if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.localId ? this.playerFrames.players.get(state.localId) : undefined);
         if (state.editProps) this.drawPropEditing(ctx, p, state);
       },
       this.petSprites,
       state.idleAnimationsEnabled,
+      signs,
     );
     if (doorAnimationActive && !this.doorAnimationFrame) {
       this.doorAnimationFrame = requestAnimationFrame(() => {
@@ -477,7 +479,6 @@ export class Map2dRenderer {
         if (latestState?.visible) this.drawFrame({ ...latestState, nowMs: performance.now(), deltaS: 0 });
       });
     }
-    drawMap2dRoomLabels(ctx, p, state.layout?.zones ?? [], Boolean(state.layout?.ground));
     const sprites = endMap2dSpriteFrame();
     if (sprites.pending) this.detailTilesPending = true;
     this.propsMove = sprites.moving;

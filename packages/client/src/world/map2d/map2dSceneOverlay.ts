@@ -22,7 +22,8 @@ import { pruneMap2dPropLod } from "./map2dPropLod";
 import { map2dDoorProgress, pruneMap2dDoorAnimations } from "./map2dDoorAnimation";
 import type { Map2dSceneActor } from "./map2dDynamicLayer";
 import { coveredZones, frostedZones, isInsideZone, MAP2D_ZONE_ROOFS_ENABLED } from "../zoneVisibility";
-import { drawMap2dFrostedZones } from "./map2dFrostedZones";
+import { drawMap2dFrostedZones, map2dFrostRect } from "./map2dFrostedZones";
+import { drawMap2dRoomSign, type Map2dRoomSign } from "./map2dRoomLabels";
 
 /** Extra room (metres) around the screen before a prop counts as off screen; covers tall sprites rising above their footprint. */
 const MAP2D_OFFSCREEN_MARGIN_M = 6;
@@ -51,6 +52,7 @@ export function drawMap2dSceneOverlay(
   everybody: readonly Map2dActorPoint[],
   nowMs: number,
   zoneVisibility: Map2dZoneVisibility = { editing: false, editProps: false },
+  signs: readonly Map2dRoomSign[] = [],
 ): boolean {
   const currentPropIds = new Set(props.map(prop => prop.id));
   pruneMap2dPropLod(currentPropIds);
@@ -136,8 +138,13 @@ export function drawMap2dSceneOverlay(
     items.push({ depth: actor.seatPropId ? actor.z : actorSortDepth(actor, deepObstacles), elevation: actor.elevation ?? 0, order: 2,
       draw: behind({ x: actor.x, z: actor.z, halfWidthM: PERSON_HALF_WIDTH_M, halfDepthM: 0 })(() => actor.draw(ctx, projection)) });
   }
+  for (const sign of signs) items.push({ depth: sign.depth, elevation: 0, order: 4, draw: behind(sign.stands)((people) => drawMap2dRoomSign(ctx, sign, people)) });
   items.sort((a, b) => a.depth - b.depth || a.elevation - b.elevation || a.order - b.order);
   for (const item of items) item.draw(everybody);
-  drawMap2dFrostedZones(ctx, projection, frostedZones(zones, localActor, zoneVisibility.lockedZoneIds ?? [], zoneVisibility.editing));
+  const frosted = frostedZones(zones, localActor, zoneVisibility.lockedZoneIds ?? [], zoneVisibility.editing);
+  drawMap2dFrostedZones(ctx, projection, frosted);
+  // One can read the name of a locked room through its frosted glass.
+  const frost = frosted.flatMap((zone) => map2dFrostRect(projection, zone) ?? []);
+  for (const sign of signs) if (frost.some(({ x, y, width, height }) => sign.leftPx < x + width && sign.leftPx + sign.widthPx > x && sign.topPx < y + height && sign.topPx + sign.heightPx > y)) drawMap2dRoomSign(ctx, sign, everybody);
   return doorAnimationActive;
 }

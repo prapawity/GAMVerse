@@ -11,6 +11,7 @@ import { map2dNamePillTopPx } from "./avatarPortraitGeometry";
 import { drawMap2dAvatar, drawMap2dSpeakingRing, isUploadedCharacter, type RestingPlace } from "./map2dAvatarDrawing";
 import { drawMap2dLooseBadge, drawMap2dNameTags, placeMap2dNameTags } from "./map2dNameTags";
 import { NAME_TAG } from "../people/personTag";
+import type { NameRect } from "../people/nameLayout";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
 import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
@@ -77,6 +78,7 @@ export function drawMap2dDynamic(
   afterScene?: () => void,
   petSprites?: PetSpriteAtlases,
   idleAnimationsEnabled = false,
+  signs: readonly NameRect[] = [],
 ): void {
   const everybody = map2dRestingPlayers(players, layoutProps);
   players = new Map(Array.from(everybody).filter(([id, player]) => id === localId || personOnScreen(p, player)));
@@ -100,7 +102,7 @@ export function drawMap2dDynamic(
   if (drawScene) drawScene(actors, Array.from(everybody, ([id, { x, z }]) => ({ x, z, local: id === localId })));
   else for (const actor of actors.sort((a, b) => a.z - b.z)) actor.draw(ctx, p);
   afterScene?.();
-  const tags = placeMap2dNameTags(ctx, p, players, localId, speaking, hiddenNameIds), named = new Set(tags.map((tag) => tag.sessionId));
+  const tags = placeMap2dNameTags(ctx, p, players, localId, speaking, hiddenNameIds, signs), named = new Set(tags.map((tag) => tag.sessionId));
   for (const [id, player] of players) {
     if (!player.vehicleId && speaking.has(player.username.toLocaleLowerCase())) drawMap2dSpeakingRing(ctx, p, player);
     if (!named.has(id)) drawMap2dLooseBadge(ctx, p, player, speaking);

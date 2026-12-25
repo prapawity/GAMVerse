@@ -18,9 +18,9 @@ export type Map2dNameTag = NamePlacement & { badge: PersonBadge | null; local: b
 type People = ReadonlyMap<string, Map2dPlayer>;
 const speaks = (player: Map2dPlayer, speaking: ReadonlySet<string>) => speaking.has(player.username.toLocaleLowerCase());
 
-/** Chooses which names are shown and where, so that no name covers a person or another name. */
-export function placeMap2dNameTags(ctx: CanvasRenderingContext2D, p: Map2dProjection, players: People, localId: string | null, speaking: ReadonlySet<string>, hidden: ReadonlySet<string>): Map2dNameTag[] {
-  const candidates: NameCandidate[] = [], bodies: NameRect[] = [], badges = new Map<string, PersonBadge | null>();
+/** Chooses which names are shown and where, so that no name covers a person, another name or something in `taken`. */
+export function placeMap2dNameTags(ctx: CanvasRenderingContext2D, p: Map2dProjection, players: People, localId: string | null, speaking: ReadonlySet<string>, hidden: ReadonlySet<string>, taken: readonly NameRect[] = []): Map2dNameTag[] {
+  const candidates: NameCandidate[] = [], bodies: NameRect[] = [...taken], badges = new Map<string, PersonBadge | null>();
   const heightPx = AVATAR_SCREEN_HEIGHT_M * p.pxPerM, widthPx = Math.max(MIN_BODY_WIDTH_PX, BODY_WIDTH_M * p.pxPerM);
   ctx.save();
   ctx.font = PAPER_FONT;

@@ -1,6 +1,6 @@
 import { ART_VOXELS_PER_M } from "../voxelArt/artGrid.js";
 import type { RoomLayout, RoomLayoutWall } from "../roomLayout.js";
-import { groundHeight, WALL_REACH_M } from "./groundPlan.js";
+import { changesHeight, groundHeight, WALL_REACH_M } from "./groundPlan.js";
 
 /** Part of a wall that stands on one level, in metres from the middle of the wall. */
 export type WallRun = { start: number; end: number; groundM: number };
@@ -41,7 +41,7 @@ function withoutLooseEnds(runs: WallRun[]): WallRun[] {
 export function wallRuns(layout: RoomLayout, wall: RoomLayoutWall): (start: number, end: number) => WallRun[] {
   const flat = wall.axis === "horizontal", halfX = (flat ? wall.length / 2 : 0) + NEAR_FLOOR_M, halfZ = (flat ? 0 : wall.length / 2) + NEAR_FLOOR_M;
   const floors = layout.ground ? (layout.floors ?? []).filter((floor) => Math.abs(floor.x - wall.x) <= floor.width / 2 + halfX && Math.abs(floor.z - wall.z) <= floor.depth / 2 + halfZ) : [];
-  if (!floors.length) return (start, end) => [{ start, end, groundM: 0 }];
+  if (!floors.some(changesHeight)) return (start, end) => [{ start, end, groundM: 0 }];
   const heightAt = groundHeight({ ...layout, floors }), sides = [-WALL_REACH_M, 0, WALL_REACH_M];
   const groundAt = (offset: number) => Math.max(...sides.map((side) => (flat ? heightAt(wall.x + offset, wall.z + side) : heightAt(wall.x + side, wall.z + offset))));
   return (start, end) => withoutLooseEnds(runsOnGround(groundAt, start, end));

@@ -124,7 +124,9 @@ export function levelBelow(floors: readonly FloorPlan[], above: number, x: numbe
 export const levelOf = (floors: readonly FloorPlan[], i: number, x: number, y: number): number => (floors[i]!.rise === null ? levelBelow(floors, i, x, y) : riseAt(floors[i]!, x, y));
 
 /** Relief that one can stand on. The ragged edge of a path or bed is only painted: a real step along it would draw a hard line beside the grass. */
-export const standRelief = (floor: FloorPlan): number => (floor.edge === "fringe" ? 0 : floor.relief);
+export const standRelief = (floor: Pick<FloorPlan, "edge" | "relief">): number => (floor.edge === "fringe" ? 0 : floor.relief);
+/** Most floors are flat: where there are only such floors, nobody has to ask for the height of the ground. */
+export const changesHeight = (floor: RoomLayoutFloor): boolean => floor.rise !== undefined || standRelief(FLOOR_LOOKS[floor.look]) !== 0;
 
 /** Height in metres of the ground at a place of the map, on which people and things stand. */
 export type GroundHeight = (x: number, z: number) => number;

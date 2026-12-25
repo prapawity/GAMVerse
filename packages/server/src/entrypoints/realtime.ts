@@ -3,6 +3,7 @@ import { startDiagnostics } from "../infra/diagnostics.js";
 import { realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 import { mediaModerationEndpoint } from "./mediaModerationEndpoint.js";
 import { memberRecheckEndpoint } from "./memberRecheckEndpoint.js";
+import { officePeopleEndpoint } from "./officePeopleEndpoint.js";
 import { deskAssignmentControl } from "../http/deskAssignmentControl.js";
 import { conversationTokenEndpoint } from "./conversationEndpoint.js";
 import { startMediaAudienceChecks } from "./mediaAudienceChecks.js";
@@ -72,6 +73,7 @@ const server = defineServer({
         response.status(503).json({ error: "Could not refresh office map." });
       }
     });
+    app.post("/internal/offices/people", officePeopleEndpoint(serviceToken, officeId => OfficeRoom.standingPeople(officeId)));
     app.post("/internal/platform/features", (request: AuthRequest, response: AuthResponse) => {
       if (!authorizedServiceCall(request)) { response.sendStatus(401); return; }
       const { mapEditing, propEditing } = request.body ?? {};

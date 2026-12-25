@@ -50,7 +50,7 @@ test("people arrive on dry ground from which they can walk away", () => {
   assert.equal(arrive({ spawnPoint }), null);
   assert.match(arrive({ floors: [floor("pond", 0, 0, 12, 10, { look: "water", shape: "round" })] })!, /Set a spawn point/);
   assert.equal(arrive({ floors: [floor("pond", 0, 0, 12, 10, { look: "water", shape: "round" })], spawnPoint }), null);
-  assert.match(arrive({ floors: [floor("pond", 10, 10, 4, 4, { look: "water" })], spawnPoint })!, /walkable ground/);
+  assert.match(arrive({ floors: [floor("pond", 10, 10, 4, 4, { look: "water" })], spawnPoint })!, /where people come in is blocked/);
   const closedHill = floor("hill", 10, 10, 6, 6, { rise: 2 });
   assert.match(arrive({ floors: [closedHill], spawnPoint })!, /cannot walk away/);
   assert.equal(arrive({ floors: [closedHill, floor("steps", 10, 15, 2, 4, { look: "slabs", rise: 2, steps: "north" })], spawnPoint }), null);

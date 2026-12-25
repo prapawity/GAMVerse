@@ -24,3 +24,10 @@ test("a generated office's first save (thousands of new props) is checked quickl
   changedPropPlacementError([], next as never, { walls: walls as never, doors: doors as never, zones: [] });
   assert.ok(performance.now() - started < BUDGET_MS, `took ${Math.round(performance.now() - started)} ms`);
 });
+
+test("a save that puts something on a person is refused by the name of the thing; what stood there before is not checked", () => {
+  const people = [{ x: 0.5, z: 0 }];
+  assert.match(changedPropPlacementError([crate("a", 3)], [crate("a", 0)], geometry, people) ?? "", /^Somebody is standing where you put ".+"\. Wait a moment, or choose another place\.$/);
+  assert.equal(changedPropPlacementError([crate("a", 0)], [crate("a", 0), crate("b", 3)], geometry, people), null);
+  assert.equal(changedPropPlacementError([], [crate("a", 0)], geometry), null);
+});

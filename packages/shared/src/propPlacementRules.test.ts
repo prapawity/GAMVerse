@@ -74,3 +74,14 @@ test("people lie with their head on the pillow", () => {
   assert.equal(bed("gv-bed-single-teal", 1.5, 2.5), 0, "head to the north");
   assert.equal(bed("gv-bed-bunk-teal", 2.9, 1.4), Math.PI / 2, "head to the west, where the pillow of a long bed is");
 });
+
+test("nothing that blocks may be put on a person, and it is decided as for walking", async () => {
+  const { campusWorldFromConfig, isPositionWalkable } = await import("./index.ts");
+  const on = (prop: RoomLayoutProp, x: number, z: number) => propPlacementIssue(prop, { ...layout([]), people: [{ x, z }] });
+  assert.equal(on(crate("b", 0, 0), 0.5, 0), "person");
+  assert.equal(on(crate("b", 0, 0), 1.5, 0), null);
+  assert.equal(on(rug("r", 0, 0), 0, 0), null, "people stand on rugs");
+  assert.equal(on({ ...crate("lamp", 0, 0), elevation: 1 }, 0, 0), null, "a thing on a table is not in the way");
+  const world = campusWorldFromConfig({ version: 1, layout: { version: 1, dimensions: { width: 40, depth: 40 }, props: [crate("b", 0, 0)], zones: [], walls: [], doors: [] } });
+  for (let x = -1.5; x <= 1.5; x += 0.1) for (let z = -1.5; z <= 1.5; z += 0.1) assert.equal(on(crate("b", 0, 0), x, z) === "person", !isPositionWalkable({ x, z }, world), `${x}, ${z}`);
+});

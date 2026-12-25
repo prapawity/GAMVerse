@@ -27,9 +27,9 @@ export function usePublicConversations(room: ConversationTransport | null, offic
     return () => { active = false; disposeSnapshot(); disposeTravel(); };
   }, [room, owner, request.acknowledge]);
   const conversations = accepted?.owner === owner ? accepted.snapshot.conversations : [];
-  const approach = (conversationId: string) => {
+  const approach = (conversationId: string, requestId: string) => {
     if (!conversations.some(conversation => conversation.id === conversationId)) return false;
-    return request.send(APPROACH_CONVERSATION_EVENT, { conversationId });
+    return request.send(APPROACH_CONVERSATION_EVENT, { conversationId }, requestId);
   };
   return { conversations, pending: request.pending, error: request.error, approach };
 }

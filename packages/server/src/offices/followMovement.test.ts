@@ -23,7 +23,7 @@ test("follow reports the target while routing and matches their sprint and drivi
     step(deltaSeconds: number): void;
     world: { movementSpeed: number };
     movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
-    autoRoutes: Map<string, { points: Position[]; index: number; stalledTicks: number; driveSpeedMps?: number }>;
+    autoRoutes: Map<string, { points: Position[]; index: number; stalledTicks: number; speedMps?: number }>;
   };
   internals.applyMapConfig({ version: 1, layout: { version: 1, dimensions: { width: 50, depth: 50 }, props: [], zones: [], walls: [], doors: [] } }, 2);
   t.mock.method(internals, "routeSessionIsActive", () => true);
@@ -64,9 +64,11 @@ test("follow reports the target while routing and matches their sprint and drivi
   assertStepSpeed(baseSpeed * 3);
   target.vehicleId = "test-vehicle";
   assertStepSpeed(baseSpeed * 10);
-  internals.autoRoutes.set("target", { points: [{ x: 20, z: 0 }], index: 0, stalledTicks: 0, driveSpeedMps: 24 });
+  internals.autoRoutes.set("target", { points: [{ x: 20, z: 0 }], index: 0, stalledTicks: 0, speedMps: 24 });
   assertStepSpeed(24);
   target.vehicleId = "";
+  assertStepSpeed(24);
+  internals.autoRoutes.delete("target");
   internals.movementInputs.delete("target");
   assertStepSpeed(baseSpeed * 1.5);
   internals.stopFollowing("follower");

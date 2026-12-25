@@ -28,7 +28,7 @@ export type PersonActionCallbacks = {
 };
 
 const ACTION_LABELS: Record<PersonActionId, string> = {
-  message: "Message", goTo: "Go to", locate: "Locate", follow: "Follow", wave: "Wave", spotlight: "Spotlight", meet: "Meet", inviteToJoin: "Invite to join me",
+  message: "Message", goTo: "Go to", locate: "Locate", follow: "Follow", wave: "Wave", spotlight: "Spotlight", meet: "Meet", inviteToJoin: "Ask to come",
 };
 const STOP_FOLLOWING_LABEL = "Stop following";
 const STOP_SPOTLIGHT_LABEL = "Stop spotlight";

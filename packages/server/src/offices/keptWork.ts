@@ -18,7 +18,7 @@ function readWork(kind: RevisionKind, value: unknown): { content: unknown; itemC
   const list = (field: string) => (Array.isArray(raw[field]) ? raw[field] as unknown[] : []);
   if (list("props").length > MAX_OFFICE_PROPS || COUNTED_LISTS.some((field) => list(field).length > MAP_LIMITS[field])) throw new OfficeActionError(400, UNREADABLE);
   const layout = readRoomLayout({ layout: raw });
-  const complete = kind === "props" ? layout.props.length === list("props").length : COUNTED_LISTS.every((field) => (layout[field]?.length ?? 0) === list(field).length);
+  const complete = kind === "props" ? layout.props.length === list("props").length : COUNTED_LISTS.every((field) => (layout[field]?.length ?? 0) === list(field).length) && (raw.ground == null || Boolean(layout.ground));
   if (!complete) throw new OfficeActionError(400, UNREADABLE);
   if (kind === "props") return { content: layout.props, itemCount: layout.props.length };
   const { props: _furniture, ...map } = layout;

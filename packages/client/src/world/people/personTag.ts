@@ -10,7 +10,7 @@ const STATUS_BADGES: Record<UserStatus, PersonBadge | null> = {
   away: { icon: "…", colour: "#66605c" },
   "do-not-disturb": { icon: "–", colour: "#b3261e" },
   "in-meeting": { icon: "▣", colour: "#6a3fb5" },
-  toilet: { icon: "WC", colour: "#0f6f8a" },
+  toilet: { icon: "↩", colour: "#0f6f8a" },
   lunch: { icon: "♨", colour: "#a85a00" },
   "coffee-break": { icon: "☕", colour: "#7a4a25" },
 };

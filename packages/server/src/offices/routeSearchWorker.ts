@@ -1,5 +1,6 @@
 import { parentPort } from "node:worker_threads";
 import { executeRouteSearch } from "./routeSearchExecution.js";
+import { prepareJourneys } from "./journeySearch.js";
 import { type RouteSearchSnapshot, type RouteWorkerMessage, type RouteWorkerResponse } from "./routeSearchProtocol.js";
 
 if (!parentPort) throw new Error("Route search worker requires a parent port.");
@@ -11,6 +12,8 @@ parentPort.on("message", (message: RouteWorkerMessage) => {
     snapshots.delete(message.snapshot.roomId);
     snapshots.set(message.snapshot.roomId, message.snapshot);
     while (snapshots.size > MAX_CACHED_SNAPSHOTS) snapshots.delete(snapshots.keys().next().value!);
+    // The search on a broken map answers with the error itself.
+    try { prepareJourneys(message.snapshot); } catch { /* see above */ }
     parentPort?.postMessage({ type: "snapshot-ready", roomId: message.snapshot.roomId, revision: message.snapshot.revision } satisfies RouteWorkerResponse);
     return;
   }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fitName, layoutNames, type NameCandidate } from "./nameLayout";
+import { fitName, layoutNames, type NameCandidate, nameAt } from "./nameLayout";
 
 const viewport = { widthPx: 800, heightPx: 600 };
 function candidate(sessionId: string, xPx = 400): NameCandidate {
@@ -33,4 +33,14 @@ test("names cannot cover avatar obstacles and very long Unicode names use an ell
   assert.ok(text.endsWith("…"));
   assert.ok(measure(text) <= 80);
   assert.equal(fitName("Alice", 80, measure), "Alice");
+});
+
+test("a press on a name, or close beside it, finds the person; two neighbours are not mixed up", () => {
+  const names = [{ sessionId: "ada", leftPx: 100, topPx: 50, widthPx: 80, heightPx: 28 }, { sessionId: "bo", leftPx: 184, topPx: 50, widthPx: 60, heightPx: 28 }];
+  assert.equal(nameAt(names, 140, 60), "ada");
+  assert.equal(nameAt(names, 97, 81), "ada");
+  assert.equal(nameAt(names, 181, 60), "ada");
+  assert.equal(nameAt(names, 183, 60), "bo");
+  assert.equal(nameAt(names, 140, 90), null);
+  assert.equal(nameAt([], 140, 60), null);
 });

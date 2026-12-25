@@ -6,7 +6,7 @@ export * from "./propContent.js";
 export * from "./officeConnection.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
-export { isValidAutoMoveInput, isValidTargetPlayerInput } from "./routeInputs.js";
+export * from "./journeys.js";
 export * from "./privateConversations.js";
 export * from "./mediaModeration.js";
 export * from "./meetingRecording.js";
@@ -19,8 +19,10 @@ export * from "./spotlight.js";
 export * from "./propInteraction.js";
 import { zoneAtWithExitMargin } from "./zoneMembership.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
+import { arrivalPlaces } from "./arrivalPlaces.js";
 export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
 export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
+export * from "./walkGrid.js";
 import { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 import { terrainBlockers } from "./surfaces/terrainBlockers.js";
 import type { MovementInput } from "./inputDelivery.js";
@@ -316,14 +318,7 @@ export function campusWorldFromConfig(
   const width = layout.dimensions?.width ?? CAMPUS_WORLD.width;
   const depth = layout.dimensions?.depth ?? CAMPUS_WORLD.depth;
   const spawnPoints = layout.spawnPoint
-    ? [
-        layout.spawnPoint,
-        ...Array.from({ length: 21 * 21 }, (_, index) => ({ dx: index % 21 - 10, dz: Math.floor(index / 21) - 10 }))
-          .filter(({ dx, dz }) => dx !== 0 || dz !== 0)
-          .sort((first, second) => Math.hypot(first.dx, first.dz) - Math.hypot(second.dx, second.dz))
-          .map(({ dx, dz }) => ({ x: layout.spawnPoint!.x + dx * 1.1, z: layout.spawnPoint!.z + dz * 1.1 })),
-        ...CAMPUS_WORLD.spawnPoints,
-      ]
+    ? [...arrivalPlaces(layout.spawnPoint), ...CAMPUS_WORLD.spawnPoints]
     : CAMPUS_WORLD.spawnPoints;
   // Wall-like assets stay solid in Ghost mode even when saved with a raised
   // placement height. Elevation must not silently turn structural geometry
@@ -464,7 +459,7 @@ export interface Position {
   z: number;
 }
 
-interface Blocker {
+export interface Blocker {
   x: number;
   z: number;
   width: number;
@@ -528,8 +523,14 @@ function hasNearbyBlocker(position: Position, world: WorldConfig): boolean {
   return world.accessOverlay ? overlapsAnyBlocker(position, world.accessOverlay, world) : false;
 }
 
-function overlapsBlocker(x: number, z: number, wall: Blocker, radius: number): boolean {
-  radius = wall.edgeClearanceM !== undefined ? wall.edgeClearanceM + Math.max(0, radius - PLAYER_RADIUS_M) : wall.playerClearanceRadius ?? radius;
+/** How close somebody of this radius may come to a blocker. */
+export function blockerClearanceM(blocker: Pick<Blocker, "edgeClearanceM" | "playerClearanceRadius">, radius: number): number {
+  return blocker.edgeClearanceM !== undefined ? blocker.edgeClearanceM + Math.max(0, radius - PLAYER_RADIUS_M) : blocker.playerClearanceRadius ?? radius;
+}
+
+/** Whether somebody of this radius at x, z touches the blocker. The margin asks for that much more room than is needed. */
+export function overlapsBlocker(x: number, z: number, wall: Blocker, radius: number, marginM = 0): boolean {
+  radius = blockerClearanceM(wall, radius) + marginM;
   const halfWidth = wall.width / 2;
   const halfDepth = wall.depth / 2;
   const closestX = Math.max(wall.x - halfWidth, Math.min(x, wall.x + halfWidth));

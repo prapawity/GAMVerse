@@ -4,7 +4,7 @@ interface AccountAccess {
   username: string;
   role: string;
 }
-interface ReconnectAccessQueries {
+export interface ReconnectAccessQueries {
   account(token: string | undefined): Promise<AccountAccess | null>;
   officeRole(username: string, officeId: string, maintainer: boolean): Promise<string | null>;
 }

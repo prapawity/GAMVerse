@@ -1,7 +1,7 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { findAutoRoute } from "./routeNavigation.js";
+import { executeRouteSearch } from "./routeSearchExecution.js";
 import { makeBlockerGrid } from "@gammyverse/shared";
 import { RouteSearchPool } from "./routeSearchPool.js";
 import { routeSearchWorld, type RouteSearchRequest, type RouteSearchSnapshot, type RouteWorkerResponse } from "./routeSearchProtocol.js";
@@ -17,11 +17,13 @@ class FakeWorker extends EventEmitter {
     assert.ok(id, "expected a dispatched request");
     this.emit("message", { type: "result", requestId: id, result: { points: [{ x: 1, z: 2 }] } } satisfies RouteWorkerResponse);
   }
+  ready() { for (const { type, snapshot } of this.messages) if (type === "snapshot") this.emit("message", { type: "snapshot-ready", roomId: snapshot.roomId, revision: snapshot.revision } satisfies RouteWorkerResponse); }
   fail() { this.emit("error", new Error("worker crashed")); }
 }
 
 const snapshot: RouteSearchSnapshot = { roomId: "room-a", revision: 1, world: { width: 20, depth: 20, playerRadius: 0.3, movementSpeed: 2, proximityRadius: 5, voiceFullVolumeRadius: 2, meetingZone: { id: "meeting", x: 0, z: 0, radius: 1, exitRadius: 2 }, spawnPoints: [], walls: [], obstacles: [] }, seatLayout: { props: [{ id: "chair", asset: "vx-chair-compact-wood-oak", x: 1, z: 2, width: 1, depth: 1, rotation: 0, collision: false }], zones: [] } };
-function request(id: string, sessionId: string, priority: RouteSearchRequest["priority"] = "interactive", roomId = "room-a"): RouteSearchRequest { return { roomId, sessionId, requestId: id, revision: 1, start: { x: 0, z: 0 }, destination: { x: 3, z: 0 }, priority }; }
+const walkTo = (at: { x: number; z: number }): RouteSearchRequest["journey"] => ({ goal: { kind: "place", at }, taken: [], occupiedSeatIds: [] });
+function request(id: string, sessionId: string, priority: RouteSearchRequest["priority"] = "interactive", roomId = "room-a"): RouteSearchRequest { return { roomId, sessionId, requestId: id, revision: 1, start: { x: 0, z: 0 }, journey: walkTo({ x: 3, z: 0 }), priority }; }
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 const resolvesWithin = async (promise: Promise<unknown>, timeoutMs = 25) => Promise.race([
   promise.then(() => true),
@@ -90,10 +92,36 @@ test("worker timeout resolves active work and replaces the unresponsive worker",
   const workers: FakeWorker[] = [];
   const pool = new RouteSearchPool({ workerCount: 1, workerTimeoutMs: 50, workerFactory: () => { const worker = new FakeWorker(); workers.push(worker); return worker; } });
   pool.setSnapshot(snapshot);
+  const log = mock.method(console, "info", () => {});
   const submitted = pool.submit(request("timeout", "s"));
+  workers[0]!.ready();
+  assert.equal(await resolvesWithin(submitted.result, 1_000), true, "a worker that knows the map has the limit of a search");
   assert.equal(await submitted.result, null);
   await flush();
+  const logged = log.mock.calls.map(call => JSON.parse(String(call.arguments[0])));
+  log.mock.restore();
+  assert.deepEqual(logged.map(({ event, reason, starting }) => ({ event, reason, starting })), [{ event: "route.worker.replaced", reason: "timeout", starting: false }]);
   assert.equal(workers.length, 2); assert.equal(workers[0]!.terminated, true);
+  await pool.dispose();
+});
+
+test("a worker that starts slowly is waited for instead of being replaced by another one that starts as slowly", async () => {
+  const workers: FakeWorker[] = [];
+  const pool = new RouteSearchPool({ workerCount: 1, workerTimeoutMs: 50, workerStartTimeoutMs: 400, workerFactory: () => { const worker = new FakeWorker(); workers.push(worker); return worker; } });
+  pool.setSnapshot(snapshot);
+  const cold = pool.submit(request("cold", "s"));
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(workers.length, 1, "three times the limit of a search");
+  workers[0]!.ready(); workers[0]!.respond();
+  assert.ok(await cold.result);
+  // From now on it knows the map, so a search has its usual limit again; and so has a worker that never starts.
+  const stuck = pool.submit(request("stuck", "s"));
+  assert.equal(await resolvesWithin(stuck.result, 200), true);
+  assert.equal(workers.length, 2);
+  const never = pool.submit(request("never", "s"));
+  assert.equal(await resolvesWithin(never.result, 250), false);
+  assert.equal(await resolvesWithin(never.result, 400), true);
+  assert.equal(workers.length, 3);
   await pool.dispose();
 });
 
@@ -141,15 +169,15 @@ test("per-request dynamic and access overlays affect route search without copyin
   const staticWorld = { ...snapshot.world, width: 20, depth: 20, playerRadius: 0.3, walls: [], obstacles: [], collisionGrid: staticGrid };
   const staticSnapshot: RouteSearchSnapshot = { roomId: "overlay-test", revision: 7, world: staticWorld };
   const start = { x: -6, z: 0 }, destination = { x: 6, z: 0 };
-  const directRequest = { ...request("direct", "session", "interactive", "overlay-test"), start, destination };
+  const directRequest = { ...request("direct", "session", "interactive", "overlay-test"), start, journey: walkTo(destination) };
   const directWorld = routeSearchWorld(staticSnapshot, directRequest);
-  assert.deepEqual(findAutoRoute(start, destination, directWorld), [destination]);
+  assert.deepEqual(executeRouteSearch(staticSnapshot, directRequest).points, [destination]);
 
   const vehicleBlocker = { x: 0, z: 0, width: 2, depth: 8, vehiclePropId: "parked-car" };
   const dynamicGrid = makeBlockerGrid([vehicleBlocker]);
   const dynamicRequest = { ...directRequest, requestId: "dynamic", dynamicCollisionGrid: dynamicGrid };
   const dynamicWorld = routeSearchWorld(staticSnapshot, dynamicRequest);
-  const detour = findAutoRoute(start, destination, dynamicWorld);
+  const detour = executeRouteSearch(staticSnapshot, dynamicRequest).points;
   assert.ok(detour && detour.some(point => Math.abs(point.z) > 0.5), "dynamic vehicle overlay forces a detour");
   assert.equal(dynamicWorld.collisionGrid, staticGrid, "static grid is shared by identity");
   assert.equal(dynamicWorld.walls, staticWorld.walls);
@@ -159,7 +187,7 @@ test("per-request dynamic and access overlays affect route search without copyin
   const deniedBarrier = { x: 0, z: 0, width: 1, depth: 30 };
   const accessRequest = { ...directRequest, requestId: "access", accessBlockers: [deniedBarrier] };
   const accessWorld = routeSearchWorld(staticSnapshot, accessRequest);
-  assert.equal(findAutoRoute(start, destination, accessWorld), null, "server-derived access overlay blocks crossing");
+  assert.equal(executeRouteSearch(staticSnapshot, accessRequest).points, null, "server-derived access overlay blocks crossing");
   assert.equal(accessWorld.collisionGrid, staticGrid, "access overlay does not copy the cached static grid");
   assert.equal(staticSnapshot.world.accessOverlay, undefined, "per-user access never enters shared snapshot");
 });

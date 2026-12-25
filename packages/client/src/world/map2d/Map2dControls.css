@@ -11,9 +11,6 @@
 .map2d-controls .world-control-actions button:disabled { opacity: .42; cursor: default; }
 .map2d-zoom-actions { display: flex; align-items: center; gap: 4px; }
 .map2d-zoom-actions output { min-width: 42px; color: #d8e6ff; font-size: 10px; font-variant-numeric: tabular-nums; text-align: center; }
-.map2d-travel-feedback { display: flex; align-items: center; gap: 8px; max-width: min(260px, calc(100vw - 96px)); padding: 7px 9px; border: 1px solid #4a5470; border-radius: 9px; background: rgba(27,31,44,.92); color: #d8e6ff; box-shadow: 0 5px 16px rgba(7,11,26,.4); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font-size: 11px; pointer-events: auto; }
-.map2d-travel-feedback span { overflow-wrap: anywhere; }
-.map2d-travel-feedback button { flex-shrink: 0; min-height: 30px; padding: 0 8px; border: 1px solid #4a5470; border-radius: 7px; background: #343b52; color: inherit; cursor: pointer; }
 @media (max-width: 720px) {
   .map2d-control-stack svg { width: 19px; height: 19px; }
 }

@@ -74,7 +74,7 @@ import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFi
 import { cameraReducer, createCameraState, isBehindCharacterLocked, type CameraEvent } from "./camera/cameraState";
 import { isLockedBackwardHeld } from "./camera/lockedMovement";
 import { computeCameraFrame, applyCameraProjection, campusOverviewDistance, NORTHWARD_YAW_RAD } from "./camera/cameraFrame";
-import { panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, findClosestScreenTarget, cameraWheelEvent, zoomAnchorTarget, wheelGesture, TRACKPAD_ROTATE_RAD_PER_PX, panEditorCamera, hasCameraMovement, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./camera/cameraInput";
+import { panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, pressedPerson, cameraWheelEvent, zoomAnchorTarget, wheelGesture, TRACKPAD_ROTATE_RAD_PER_PX, panEditorCamera, hasCameraMovement, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./camera/cameraInput";
 import { CameraOcclusion } from "./camera/cameraOcclusion";
 import { smoothCameraPose, type CameraPose } from "./camera/cameraPose";
 import { CAMERA_MOVEMENT_KEY_CODES, CAMERA_FAR_MIN_M, CAMERA_NEAR_MAX_M, CAMERA_PAN_DRAG_SENSITIVITY, CAMPUS_3D_DISTANCE_LIMIT_RATIO, CAMPUS_BOUNDARY_WALL_HEIGHT_M, FOLLOW_FACING_RESPONSE_PER_SECOND, FPP_POINTER_SENSITIVITY_RAD_PER_PIXEL, LOOK_TARGET_HEIGHT_M, TPP_FOV_DEG } from "./camera/constants";
@@ -82,7 +82,6 @@ import { CAMERA_MOVEMENT_KEY_CODES, CAMERA_FAR_MIN_M, CAMERA_NEAR_MAX_M, CAMERA_
 import { WorldControls } from "./WorldControls";
 import { makeUserStatusBadge } from "./playerStatusBadge";
 import { useMap2dPresentation } from "./map2d/useMap2dPresentation";
-import type { Map2dTravelFeedback } from "./map2d/map2dTravelFeedback";
 import { WorldSocialOverlay } from "./WorldSocialOverlay";
 import { Map2dRenderer } from "./map2d/Map2dRenderer";
 import { openingMapView, rememberMapView } from "./map2d/mapViewPreference";
@@ -147,9 +146,8 @@ interface Props {
   map2dToggleRef?: MutableRefObject<() => void>;
   locateRequestRef?: MutableRefObject<Map2dLocateRequest | null>;
   propsConfigVersion?: number;
-  travelFeedback?: Map2dTravelFeedback | null;
-  travelRequesting?: boolean;
-  onCancelTravel?: () => void;
+  /** Where the own walk leads, for the mark on the ground. */
+  travelDestination?: { x: number; z: number } | null;
   roomPortals?: RoomPortalVisual[];
   roomLayout: RoomLayout | null;
   currentPrivateZoneId?: string | null;
@@ -186,7 +184,7 @@ interface Props {
   onClaimDeskZone?: (zoneId: string) => void;
   canClaimDesk?: boolean;
   deskClaimingZoneId?: string | null;
-  onAutoMove?: (destination: { x: number; z: number }, randomVehicle: boolean) => void;
+  onAutoMove?: (destination: { x: number; z: number }) => void;
   onSelectPlayer?: (sessionId: string, screenX: number, screenY: number) => void;
   onGhostModeChange?: (enabled: boolean) => void;
   onBlasterShot?: (shot: { start: BlasterVector; end: BlasterVector; targetSessionId?: string }) => void;
@@ -771,7 +769,7 @@ function map2dActionMenuPosition(client: { x: number; y: number }) {
   return { x: Math.min(Math.max(8, client.x + 12), window.innerWidth - 174), y: Math.min(Math.max(8, client.y + 12), window.innerHeight - 142) };
 }
 
-export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelFeedback = null, travelRequesting = false, onCancelTravel, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorName = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange, onFirstPersonChange, selectedPlayerId = null }: Props) {
+export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelDestination = null, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorName = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange, onFirstPersonChange, selectedPlayerId = null }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const currentPrivateZoneIdRef = useRef(currentPrivateZoneId);
   currentPrivateZoneIdRef.current = currentPrivateZoneId;
@@ -851,17 +849,16 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   const map2dCenterRef = useRef({ x: 0, z: 0 });
   const locateDecorationsRef = useRef<Map2dDecoration[]>([]);
   const lastLocateRequestRef = useRef(0);
-  const travelFeedbackRef = useRef(travelFeedback);
-  travelFeedbackRef.current = travelFeedback;
-  const travelRequestingRef = useRef(travelRequesting);
-  travelRequestingRef.current = travelRequesting;
-  const setMap2dView = (view: "2d" | "3d") => {
+  const travelDestinationRef = useRef(travelDestination);
+  travelDestinationRef.current = travelDestination;
+  /** `remember` only what the person chose: a view that the office needs for a while must not decide how it opens the next time. */
+  const setMap2dView = (view: "2d" | "3d", remember = true) => {
     if (webglUnavailable && view === "3d") return;
     // Back in 3D one looks the same way as on the map.
     if (view === "2d") cameraYawRef.current = NORTHWARD_YAW_RAD;
     cameraStateRef.current = applyCameraView(cameraStateRef.current, view, {
       exitFirstPerson: () => firstPersonState.setView(false),
-      persistView: rememberMapView,
+      persistView: (next) => { if (remember) rememberMapView(next); },
     });
     cameraBehindCharacterRef.current = isBehindCharacterLocked(cameraStateRef.current);
     setCameraState(cameraStateRef.current);
@@ -935,7 +932,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     cameraYawRef.current = NORTHWARD_YAW_RAD;
     firstPersonStateRef.current.setView(false);
   }, [buildMode, mapEditMode]);
-  useEditorView(mapEditMode, cameraStateRef, setMap2dView);
+  useEditorView(mapEditMode, cameraStateRef, (view) => setMap2dView(view, false));
   useEffect(() => { if (buildMode) return; movePropArmedIdRef.current = null; setMovePropArmedId(null); setPropActionMenu(null); }, [buildMode]);
   useEffect(() => {
     if (previousRoomKeyRef.current === cameraRoomKey && previousWorldKeyRef.current === activeRoomKey) return;
@@ -959,7 +956,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       zoom: (pxPerM: number) => dispatchCamera({ type: "map2d-scale", pxPerM }),
       zoomOverview: (deltaYPx: number) => dispatchCamera(cameraWheelEvent(cameraStateRef.current, deltaYPx, tppMaxDistanceMRef.current)),
       walk: (destination: { x: number; z: number }) => {
-        if (!buildModeRef.current && !mapEditModeRef.current) buildCallbacksRef.current.onAutoMove?.(destination, false);
+        if (!buildModeRef.current && !mapEditModeRef.current) buildCallbacksRef.current.onAutoMove?.(destination);
       },
       selectPlayer: (id: string, x: number, y: number) => buildCallbacksRef.current.onSelectPlayer?.(id, x, y),
       // 2D props editor (map2dPropEditing.ts): place the armed catalog prop, or select the prop under the pointer.
@@ -1012,7 +1009,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const proximityOnlinePoints = new Map<string, PlayerSnapshot>();
     const showMap2dFallback = () => {
       setWebglUnavailable(true);
-      setMap2dView("2d");
+      setMap2dView("2d", false);
       if (map2dViewRef) map2dViewRef.current = true;
       const onVehicleExit = (event: KeyboardEvent) => {
         if (isKeyChord(event) || event.code !== "KeyE" || event.repeat || appPausedRef.current) return;
@@ -1062,7 +1059,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         players: playersRef.current, localId: localSessionIdRef.current,
         speaking: speakingUsernamesRef?.current ?? new Set<string>(),
         decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs, deltaS, reduceMotion: reducedMotionPreference.matches,
-        destination: travelFeedbackRef.current?.destination ?? null,
+        destination: travelDestinationRef.current,
         proximityDomes,
         following: cameraStateRef.current.following,
         };
@@ -2464,6 +2461,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const canvasBounds = renderer.domElement.getBoundingClientRect();
         const localId = localSessionIdRef.current;
         const isMap2d = cameraStateRef.current.mode === "map2d";
+        const named = isMap2d ? null : nameTags.at(event.clientX - canvasBounds.left, event.clientY - canvasBounds.top);
         const candidates: Array<{ id: string; x: number; y: number }> = [];
         for (const [id, player] of playersRef.current) {
           if (id === localId) continue;
@@ -2477,7 +2475,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const screenY = canvasBounds.top + (-projected.y * 0.5 + 0.5) * canvasBounds.height;
           candidates.push({ id, x: screenX, y: screenY });
         }
-        selectedPlayerId = findClosestScreenTarget(candidates, event.clientX, event.clientY, isMap2d ? 19 : 30);
+        selectedPlayerId = pressedPerson(named, localId, candidates, event.clientX, event.clientY, isMap2d ? 19 : 30);
       } else if (isClickGesture && event.button === 0 && firstPersonViewRef.current) {
         const bounds = renderer.domElement.getBoundingClientRect();
         selectedPlayerId = firstPerson.personAt(((event.clientX - bounds.left) / bounds.width) * 2 - 1, 1 - ((event.clientY - bounds.top) / bounds.height) * 2, avatars, localSessionIdRef.current, performance.now());
@@ -2506,8 +2504,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (point && point.x >= 0 && point.x <= mapWorld.width && point.z >= 0 && point.z <= mapWorld.depth) {
           // Campus rendering uses map-space [0..width/depth] coordinates while
           // Colyseus player coordinates are centered around the origin.
-          destinationBeacon.setTarget({ x: point.x, z: point.z }, groundY(point.x, point.z));
-          buildCallbacksRef.current.onAutoMove?.({ x: point.x - mapWorld.width / 2, z: point.z - mapWorld.depth / 2 }, true);
+          buildCallbacksRef.current.onAutoMove?.({ x: point.x - mapWorld.width / 2, z: point.z - mapWorld.depth / 2 });
         }
       } else if (mapAction !== "select-player") {
         renderer.domElement.style.cursor = "default";
@@ -3336,16 +3333,19 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const target = locate.center ?? (locate.sessionId ? playersRef.current.get(locate.sessionId) : undefined);
         if (target) {
           const located = locateMap2d(target, locate.sessionId ?? "", performance.now());
-          setMap2dView("2d");
+          setMap2dView("2d", false);
           dispatchCamera({ type: "manual-drag" }); map2dCenterRef.current = located.center;
           locateDecorationsRef.current = [located.decoration];
         }
         lastLocateRequestRef.current = locate.requestId;
       }
       camera.updateMatrixWorld(true);
-      const travelActive = travelRequestingRef.current || travelFeedbackRef.current?.status === "started";
-      if (!travelActive) destinationBeacon.clearTarget();
-      destinationBeacon.render(camera, framePolicy.update3dPresentation && travelActive);
+      const goal = travelDestinationRef.current;
+      if (goal) {
+        const x = goal.x + mapWorld.width / 2, z = goal.z + mapWorld.depth / 2;
+        destinationBeacon.setTarget({ x, z }, groundY(x, z));
+      } else destinationBeacon.clearTarget();
+      destinationBeacon.render(camera, framePolicy.update3dPresentation && goal !== null);
       if (showMap2d) nameTags.hide();
       else {
         const localId = localSessionIdRef.current, speaking = speakingUsernamesRef?.current;
@@ -3371,7 +3371,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         selectedPropIds: [selectedMapItemIdRef.current, ...(selectedMapItemIdsRef.current ?? [])].filter((id): id is string => Boolean(id)),
         visible: showMap2d, following: cameraStateRef.current.following, view: cameraStateRef.current.view, layout: fullLayoutRef.current, widthM: mapWorld.width, depthM: mapWorld.depth, configVersion: propsConfigVersion,
         projection: { center: map2dCenterRef.current, pxPerM: cameraStateRef.current.map2dScalePxPerM, widthPx: host.clientWidth, heightPx: host.clientHeight, dpr: window.devicePixelRatio || 1 },
-        players: playersRef.current, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelFeedbackRef.current?.destination ?? null, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
+        players: playersRef.current, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelDestinationRef.current, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
       socialOverlay.frame({ camera, players: playersRef.current, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, heightAt: groundY, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
       if (framePolicy.renderThreeScene) {
         // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their
@@ -3530,7 +3530,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         {isDriving ? "Exit vehicle" : "Drive vehicle"}
       </div>}
       {campusOverview && !mapEditMode && !buildMode && <WorldControls
-        travelFeedback={travelFeedback} onCancelTravel={onCancelTravel}
         cameraState={cameraState} campusOverview={campusOverview} ownEyes={firstPersonState} appPaused={appPaused}
         activeFloatingGroup={activeFloatingGroup} setActiveFloatingGroup={setActiveFloatingGroup}
         canEditMap={canEditMap && !webglUnavailable} mapEditorName={mapEditorName} mapEditLockPending={mapEditLockPending}

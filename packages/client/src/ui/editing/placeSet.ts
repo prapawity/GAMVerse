@@ -8,7 +8,7 @@ export const SET_WORDS = {
   hint: (set: string) => `Press the floor where "${set}" should stand. Esc puts it away.`,
   entrance: "People come in here. Keep this place free.",
   noRoom: (set: string, thing: string, reason: string) => `"${set}" does not fit here: ${thing} ${reason}. Choose a more open spot.`,
-  reasons: { overlap: "stands in something else", door: "blocks a door", wall: "stands in a wall", outside: "sticks out of the room" },
+  reasons: { overlap: "stands in something else", door: "blocks a door", wall: "stands in a wall", outside: "sticks out of the room", person: "stands where somebody is" },
 } as const;
 
 /** What the furniture editor puts down with the next press. One value, so that nothing of it can be left behind. */

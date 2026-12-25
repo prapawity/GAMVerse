@@ -61,6 +61,7 @@ export class PrivateZoneAccess {
     for (const knock of this.knocks.values()) if (knock.state === "pending") next = Math.min(next, knock.expiresAtMs);
     return Number.isFinite(next) ? next : null;
   }
+  isLocked(zoneId: string) { return this.zones.get(zoneId)?.locked === true; }
   lockedIds() { return new Set([...this.zones].filter(([, zone]) => zone.locked).map(([id]) => id)); }
   lockForMeeting(zoneId: string, sessionIds: readonly string[], nowMs: number) {
     const zone = this.requireZone(zoneId);

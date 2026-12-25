@@ -98,6 +98,7 @@ export class Map2dRenderer {
   private readonly pets = new PetCompanions();
   private state: Map2dFrame | null = null;
   private readonly playerFrames = new Map2dPlayerFrames();
+  private names: ReturnType<typeof drawMap2dDynamic> = [];
   private readonly changes = new Map2dFrameChanges();
   private previousEditing = false;
   private doorAnimationFrame = 0;
@@ -232,6 +233,7 @@ export class Map2dRenderer {
       this.projection,
       renderedPlayers,
       point,
+      this.names,
     );
     if (playerId) {
       this.listener.selectPlayer(playerId, event.clientX, event.clientY);
@@ -445,7 +447,7 @@ export class Map2dRenderer {
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
     const signs = placeMap2dRoomSigns(ctx, p, state.layout);
     let doorAnimationActive = false;
-    drawMap2dDynamic(
+    this.names = drawMap2dDynamic(
       ctx,
       p,
       this.playerFrames.players,

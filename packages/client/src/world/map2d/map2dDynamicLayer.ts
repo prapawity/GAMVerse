@@ -9,7 +9,7 @@ import type { AvatarPose } from "./avatarPoseSmoother";
 import type { AvatarPortraits } from "./avatarPortraits";
 import { map2dNamePillTopPx } from "./avatarPortraitGeometry";
 import { drawMap2dAvatar, drawMap2dSpeakingRing, isUploadedCharacter, type RestingPlace } from "./map2dAvatarDrawing";
-import { drawMap2dLooseBadge, drawMap2dNameTags, placeMap2dNameTags } from "./map2dNameTags";
+import { drawMap2dLooseBadge, drawMap2dNameTags, placeMap2dNameTags, type Map2dNameTag } from "./map2dNameTags";
 import { NAME_TAG } from "../people/personTag";
 import type { NameRect } from "../people/nameLayout";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
@@ -23,7 +23,7 @@ export type { Map2dPlayer } from "./map2dAvatarVisual";
 export type Map2dDecoration = { sessionId: string; text: string; expiresAtMs: number };
 const FULL_CIRCLE_RAD = Math.PI * 2;
 const INTERACTION_RING_GAP_PX = 4, MARKER_WIDTH_PX = 3;
-const DESTINATION_RADIUS_PX = 10, DESTINATION_CROSS_PX = 4;
+const DESTINATION_RADIUS_PX = 20, DESTINATION_CROSS_PX = 6;
 const NOTE_GAP_PX = 6;
 
 export type Map2dSceneActor = {
@@ -60,6 +60,7 @@ function restingPlace(seat: string | undefined, props: readonly RoomLayoutProp[]
   return isComputerSeat(seat, props) ? "computer" : undefined;
 }
 
+/** Draws everything that moves. Returns where the names are, so that a press on one can find its person. */
 export function drawMap2dDynamic(
   ctx: CanvasRenderingContext2D,
   p: Map2dProjection,
@@ -79,7 +80,7 @@ export function drawMap2dDynamic(
   pets?: Pick<PetCompanions, "get">,
   idleAnimationsEnabled = false,
   signs: readonly NameRect[] = [],
-): void {
+): readonly Map2dNameTag[] {
   const everybody = map2dRestingPlayers(players, layoutProps);
   players = new Map(Array.from(everybody).filter(([id, player]) => id === localId || personOnScreen(p, player)));
   if (presentation !== "simplified") {
@@ -113,6 +114,7 @@ export function drawMap2dDynamic(
     const { x, y } = worldToScreen(p, player, player.renderElevationM), tag = tags.find((one) => one.sessionId === id);
     drawMap2dNote(ctx, p, text, x, (tag?.topPx ?? map2dNamePillTopPx(y, AVATAR_SCREEN_HEIGHT_M * p.pxPerM, NAME_TAG.fontPx)) - NOTE_GAP_PX);
   }
+  return tags;
 }
 /** Everything that somebody says right now, in one text per person. */
 function wordsOf(decorations: readonly Map2dDecoration[], nowMs: number): ReadonlyMap<string, string> {

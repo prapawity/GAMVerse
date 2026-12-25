@@ -11,7 +11,7 @@ const config = (props: unknown[]) => ({ version: 1, layout: { version: 1, props,
 
 type Internals = {
   mapLayout: unknown; mapConfig: unknown; world: Parameters<typeof isPositionWalkable>[1];
-  navigationGeometryRevision: number; worldVersion: number; autoRoutes: Map<string, { deskZoneId?: string }>;
+  navigationGeometryRevision: number; worldVersion: number;
   applyMapConfig(config: unknown, version: number): void;
 };
 
@@ -26,13 +26,11 @@ function fixture() {
   return { room, internals, events, cleanup() { room.clock.stop(); mock.restoreAll(); } };
 }
 
-test("saving a decoration keeps desk walks and routes alive but still broadcasts the new map", () => {
+test("saving a decoration keeps routes alive but still broadcasts the new map", () => {
   const f = fixture();
   try {
-    f.internals.autoRoutes.set("walker", { deskZoneId: "desk" });
     const revision = f.internals.navigationGeometryRevision;
     f.internals.applyMapConfig(config([prop("sign", DECORATION, 12, 10), prop("sign-2", DECORATION, -5, -5)]), 2);
-    assert.equal(f.internals.autoRoutes.has("walker"), true, "a desk walk survives an unrelated decoration");
     assert.equal(f.internals.navigationGeometryRevision, revision, "route caches are not thrown away");
     assert.equal(f.events.filter(entry => entry.event === "office-map").length, 0, "the whole map is not resent for a props-only save");
     const patches = f.events.filter(entry => entry.event === "props-changed");
@@ -76,13 +74,11 @@ test("saving anything besides props still sends the full map", () => {
   } finally { f.cleanup(); }
 });
 
-test("saving a blocking prop still cancels desk walks and bumps the navigation revision", () => {
+test("saving a blocking prop bumps the navigation revision", () => {
   const f = fixture();
   try {
-    f.internals.autoRoutes.set("walker", { deskZoneId: "desk" });
     const revision = f.internals.navigationGeometryRevision;
     f.internals.applyMapConfig(config([prop("sign", DECORATION, 10, 10), prop("wall", BLOCKER, 20, 20)]), 2);
-    assert.equal(f.internals.autoRoutes.has("walker"), false);
     assert.equal(f.internals.navigationGeometryRevision, revision + 1);
   } finally { f.cleanup(); }
 });

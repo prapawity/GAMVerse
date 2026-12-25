@@ -54,6 +54,11 @@ export function classifyCampusMapPointerAction(button: number, movementPx: numbe
   return playerSessionId ? "select-player" : "automove";
 }
 
+/** Who was pressed: a name lies on top of everything, so it comes before the nearest body. The own name is no target. */
+export function pressedPerson(named: string | null, localId: string | null | undefined, bodies: readonly { id: string; x: number; y: number }[], x: number, y: number, reachPx: number): string | null {
+  return named && named !== localId ? named : findClosestScreenTarget(bodies, x, y, reachPx);
+}
+
 export function findClosestScreenTarget<T extends { id: string; x: number; y: number }>(targets: readonly T[], x: number, y: number, maxDistancePx: number): string | null {
   let closestId: string | null = null;
   let closestDistance = maxDistancePx;

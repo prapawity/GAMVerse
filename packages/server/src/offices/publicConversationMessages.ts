@@ -1,17 +1,15 @@
-import { APPROACH_CONVERSATION_EVENT, APPROACH_CONVERSATION_RESULT_EVENT, CONVERSATION_ACTION_MIN_INTERVAL_MS, PUBLIC_CONVERSATIONS_EVENT, PUBLIC_CONVERSATIONS_REQUEST_EVENT, isApproachConversationIntent, isConversationSnapshotRequest, type ApproachConversationIntent, type PublicConversationSummary } from "@gammyverse/shared";
-import { planPublicConversationApproachRoute, type MeetGeometry, type MeetRoutePlan, type MeetTravelParticipant, type MeetWalkingRoute } from "./meetRoutePlanner.js";
-import type { Position } from "@gammyverse/shared";
+import { JOURNEY_STATUS_EVENT, APPROACH_CONVERSATION_EVENT, APPROACH_CONVERSATION_RESULT_EVENT, CONVERSATION_ACTION_MIN_INTERVAL_MS, PUBLIC_CONVERSATIONS_EVENT, PUBLIC_CONVERSATIONS_REQUEST_EVENT, isApproachConversationIntent, isConversationSnapshotRequest, type ApproachConversationIntent, type PublicConversationSummary } from "@gammyverse/shared";
+import type { JourneyAim, JourneyOptions } from "./journeys.js";
+import type { MeetParticipant } from "./meetRules.js";
 import type { PublicConversations } from "./publicConversations.js";
 type Client = {sessionId: string; send(event: string, payload: unknown): void};
 type Room = {onMessage(event: string, handler: (client: Client, payload: unknown) => void): unknown};
 export type PublicConversationState = {
-  participant(sessionId: string): MeetTravelParticipant | undefined;
+  participant(sessionId: string): MeetParticipant | undefined;
   authorize(sessionId: string, username: string): Promise<boolean>;
   conversation(id: string): {summary: PublicConversationSummary; meetingZoneId?: string} | undefined;
-  geometry(): MeetGeometry;
-  commit(plan: MeetRoutePlan): void;
+  walk(sessionId: string, aim: JourneyAim, options: JourneyOptions): void;
   navigationIntent(sessionId: string): void;
-  searchApproach?(participant: MeetTravelParticipant, target: Position, geometry: MeetGeometry, targetMeetingZoneId?: string): Promise<MeetWalkingRoute | null>;
 };
 const APPROACH_UNAVAILABLE_LABEL = "This conversation is no longer available to approach.";
 const APPROACH_BUSY_LABEL = "Wait a moment before approaching another conversation.";
@@ -46,36 +44,22 @@ export class PublicConversationMessages {
     } catch {if (pending.valid) this.failed(client,payload.requestId,APPROACH_FAILED_LABEL);}
     finally {if (this.pending.get(client.sessionId) === pending) this.pending.delete(client.sessionId);}
   }
-  private async executeApproach(client: Client, payload: ApproachConversationIntent, participant: MeetTravelParticipant, pending: {valid: boolean}) {
+  private async executeApproach(client: Client, payload: ApproachConversationIntent, participant: MeetParticipant, pending: {valid: boolean}) {
       const authorized = await this.state.authorize(client.sessionId,participant.username);
       const current = this.state.participant(client.sessionId);
       if (!pending.valid) return;
-      if (!authorized || !current?.active || current.username !== participant.username || current.presence !== "online" || current.vehicleId) {this.failed(client,payload.requestId,APPROACH_UNAVAILABLE_LABEL);return;}
+      if (!authorized || !current?.active || current.username !== participant.username || current.presence !== "online") {this.failed(client,payload.requestId,APPROACH_UNAVAILABLE_LABEL);return;}
       const conversation = this.state.conversation(payload.conversationId);
       if (!conversation) {this.failed(client,payload.requestId,APPROACH_UNAVAILABLE_LABEL);return;}
-      const geometry = this.state.geometry();
-      const geometryRevision = geometry.revision;
-      const route = this.state.searchApproach
-        ? await this.state.searchApproach(current, conversation.summary.location, geometry, conversation.meetingZoneId)
-        : planPublicConversationApproachRoute(current,conversation.summary.location,geometry,conversation.meetingZoneId);
-      if (!pending.valid) return;
-      if (!route) {this.failed(client,payload.requestId,APPROACH_FAILED_LABEL);return;}
-      const stillAuthorized = await this.state.authorize(client.sessionId, participant.username);
-      const latest = this.state.participant(client.sessionId);
-      const latestConversation = this.state.conversation(payload.conversationId);
-      const latestGeometry = this.state.geometry();
-      if (!pending.valid) return;
-      if (!stillAuthorized || !latest?.active || latest.username !== participant.username || latest.presence !== "online" || latest.vehicleId || !latestConversation
-          || latestGeometry.revision !== geometryRevision
-          || latestConversation.summary.location.x !== conversation.summary.location.x
-          || latestConversation.summary.location.z !== conversation.summary.location.z
-          || Math.hypot(latest.x - current.x, latest.z - current.z) > 0.75) {
-        this.failed(client,payload.requestId,APPROACH_UNAVAILABLE_LABEL);return;
-      }
-      this.state.commit({routes:[route],geometryRevision});
-      client.send(APPROACH_CONVERSATION_RESULT_EVENT,{requestId:payload.requestId,status:route.points.length ? "started" : "arrived"});
+      let started = false;
+      this.state.walk(client.sessionId, conversation.meetingZoneId ? { kind: "room", zoneId: conversation.meetingZoneId } : { kind: "place", at: conversation.summary.location }, {
+        requestId: payload.requestId,
+        onStart: () => { started = true; this.result(client, payload.requestId, "started"); },
+        onEnd: outcome => { if (!started && outcome !== "arrived") this.result(client, payload.requestId, "unreachable", APPROACH_FAILED_LABEL); },
+      });
   }
-  private failed(client: Client, requestId: string, message: string) {client.send("auto-move-status",{status:"unreachable",requestId,message});client.send(APPROACH_CONVERSATION_RESULT_EVENT,{requestId,status:"unreachable",message});}
+  private result(client: Client, requestId: string, status: "started" | "unreachable", message?: string) {client.send(APPROACH_CONVERSATION_RESULT_EVENT,{requestId,status,...(message ? {message} : {})});}
+  private failed(client: Client, requestId: string, message: string) {client.send(JOURNEY_STATUS_EVENT,{status:"unreachable",requestId,message});this.result(client,requestId,"unreachable",message);}
 }
 export function registerPublicConversationMessages(room: Room, messages: PublicConversationMessages) {
   room.onMessage(PUBLIC_CONVERSATIONS_REQUEST_EVENT,(client,payload) => messages.sync(client,payload));

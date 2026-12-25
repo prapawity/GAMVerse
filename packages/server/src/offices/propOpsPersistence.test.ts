@@ -121,3 +121,30 @@ test("one invalid request in a batch fails alone and everyone else still saves",
   assert.deepEqual(outcomes.map((outcome) => outcome.status), ["fulfilled", "rejected", "fulfilled"]);
   assert.deepEqual(ids(seam).sort(), ["a", "good-1", "good-3"]);
 });
+
+test("nobody can put furniture on a person, in a change and in a full save; the one who furnishes steps aside instead", async () => {
+  const crate = { id: "crate", asset: "vx-crate-big-oak", x: 5, z: 5, rotation: 0 };
+  const saves = {
+    change: (seam: Seam, username: string, dependencies: object) => applyOfficePropOps(username, "o", { ops: [{ op: "upsert", prop: crate }] }, false, { ...seam.dependencies(), ...dependencies } as never),
+    full: (seam: Seam, username: string, dependencies: object) => saveOfficeProps(username, "o", { configVersion: 4, props: [crate] }, false, { ...seam.dependencies(), ...dependencies } as never),
+  };
+  for (const [name, save] of Object.entries(saves)) {
+    const asked: string[] = [], people = async (officeId: string) => { asked.push(officeId); return [{ username: "ada", x: 5.3, z: 5 }]; };
+    const seam = new Seam([]);
+    await assert.rejects(save(seam, "bob", { people }), /Somebody is standing where you put/, name);
+    assert.deepEqual([seam.version, seam.props, asked], [4, [], ["o"]], name);
+    await save(seam, "ada", { people });
+    assert.deepEqual([seam.version, ids(seam)], [5, ["crate"]], name);
+    asked.length = 0;
+    await assert.rejects(save(new Seam([]), "eve", { people, role: async () => null }), /access denied/, name);
+    assert.deepEqual(asked, [], `${name}: a stranger learns nothing about where people stand`);
+  }
+});
+
+test("furniture of several people that is saved together is still checked for each of them", async () => {
+  const seam = new Seam([]), dependencies = { ...seam.dependencies(), people: async () => [{ username: "ada", x: 5.3, z: 5 }] };
+  const put = (username: string, id: string, x: number) => applyOfficePropOps(username, "together", { ops: [{ op: "upsert", prop: { id, asset: "vx-crate-big-oak", x, z: 5, rotation: 0 } }] }, false, dependencies);
+  const results = await Promise.allSettled([put("cy", "far", 20), put("cy", "farther", 25), put("ada", "hers", 5.7), put("bob", "his", 4.7)]);
+  assert.deepEqual(results.map(result => result.status), ["fulfilled", "fulfilled", "fulfilled", "rejected"]);
+  assert.deepEqual(ids(seam).sort(), ["far", "farther", "hers"]);
+});

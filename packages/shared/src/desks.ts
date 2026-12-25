@@ -1,3 +1,4 @@
+import { isValidStatusRequestId } from "./availability.js";
 import { MAP_LIMITS } from "./mapLimits.js";
 import type { RoomLayout } from "./roomLayout.js";
 import { normalizeAccountUsername } from "./accountUsername.js";
@@ -5,10 +6,12 @@ import { conversationRecord, conversationText } from "./conversationValidation.j
 
 export type OfficeDesk = { id: string; officeId: string; zoneId: string; ownerUsername: string | null };
 export type OfficeDeskSnapshot = { desks: OfficeDesk[]; configVersion: number };
-export type ReturnToDeskIntent = { deskId: string };
+export type ReturnToDeskIntent = { deskId: string; requestId?: string };
 const DESK_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isValidReturnToDeskIntent(value: unknown): value is ReturnToDeskIntent {
-  return typeof value === "object" && value !== null && "deskId" in value && typeof value.deskId === "string" && DESK_UUID_PATTERN.test(value.deskId) && Object.keys(value).length === 1;
+  if (typeof value !== "object" || value === null || !("deskId" in value) || typeof value.deskId !== "string" || !DESK_UUID_PATTERN.test(value.deskId)) return false;
+  return (!("requestId" in value) || isValidStatusRequestId(value.requestId))
+    && Object.keys(value).every(key => key === "deskId" || key === "requestId");
 }
 export function projectDeskOwners(layout: RoomLayout, desks: readonly OfficeDesk[]): RoomLayout {
   const byZone = new Map(desks.map(desk => [desk.zoneId, desk]));

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
-import { classifyMapChange, findNearestWalkable, worldGeometrySignature } from "./mapChangeImpact.js";
+import { classifyMapChange, worldGeometrySignature } from "./mapChangeImpact.js";
 import { coalescedByKey } from "./coalescedRefresh.js";
 
 const definition = (predicate: (item: (typeof ROOM_PROP_CATALOG)[number]) => boolean) => ROOM_PROP_CATALOG.find(predicate)!;
@@ -10,7 +10,6 @@ const BLOCKER = definition(item => item.collision === true && !item.interaction 
 const SEAT = definition(item => item.interaction === "sit");
 const prop = (id: string, entry: { asset: string; width: number; depth: number; collision?: boolean }, x = 0, z = 0): RoomLayoutProp =>
   ({ id, asset: entry.asset, x, z, width: entry.width, depth: entry.depth, rotation: 0, collision: entry.collision === true });
-const FLAT = () => 0;
 const layout = (props: RoomLayoutProp[], extra: Partial<RoomLayout> = {}): RoomLayout => ({ version: 1, props, zones: [], walls: [], doors: [], ...extra });
 
 test("moving or adding a non-colliding decoration changes the world but not navigation or seats", () => {
@@ -51,16 +50,6 @@ test("an identical layout is a no-op and agrees with the geometry signature", ()
   const changed = layout([prop("a", DECORATION, 1, 0), prop("b", BLOCKER, 2, 2)]);
   assert.notEqual(worldGeometrySignature(same), worldGeometrySignature(changed));
   assert.equal(classifyMapChange(same, changed).worldGeometryChanged, true);
-});
-
-test("nearest walkable point stays close, avoids occupied spots and gives up when boxed in", () => {
-  const open = { width: 40, depth: 40, playerRadius: 0.4, proximityRadius: 4, spawnPoints: [{ x: -15, z: -15 }], walls: [], obstacles: [] } as never;
-  const found = findNearestWalkable({ x: 0, z: 0 }, [], open, FLAT);
-  assert.ok(found && Math.hypot(found.x, found.z) <= 1, "first free ring is used");
-  const crowded = findNearestWalkable({ x: 0, z: 0 }, [found!], open, FLAT);
-  assert.ok(crowded && Math.hypot(crowded.x - found!.x, crowded.z - found!.z) >= 0.9);
-  const sealed = { ...(open as object), obstacles: [{ x: 0, z: 0, width: 80, depth: 80 }] } as never;
-  assert.equal(findNearestWalkable({ x: 0, z: 0 }, [], sealed, FLAT), null);
 });
 
 test("coalesced refresh: one run in flight, one trailing run for a burst, later callers see later data", async () => {
@@ -105,11 +94,4 @@ test("a moved decoration does not work out water and hills again", () => {
   assert.deepEqual(classifyMapChange(garden(0), garden(3)).changedPropIds, ["lamp"]);
   const FIELDS = 10, LAYOUTS = 2;
   assert.ok(reads <= floors.length * FIELDS * LAYOUTS, `${reads} looks at ${floors.length} floors`);
-});
-
-test("steps aside to the nearest free place, but not up a cliff", () => {
-  const open = { width: 40, depth: 40, playerRadius: 0.25, proximityRadius: 4, spawnPoints: [], walls: [{ x: 5, z: 0, width: 0.1, depth: 40, edgeClearanceM: 0.16 }], obstacles: [] } as never;
-  const from = { x: 4.9, z: 0 };
-  assert.ok(findNearestWalkable(from, [], open, FLAT)!.x > 5, "the first free place lies behind the edge");
-  assert.ok(findNearestWalkable(from, [], open, (x) => (x >= 5 ? 2 : 0))!.x < 5);
 });

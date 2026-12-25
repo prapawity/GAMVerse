@@ -81,6 +81,15 @@ test("a still picture writes nothing to the page", () => withPage((tags, signs) 
   still();
   assert.deepEqual(signs().map((sign) => sign.writes), writes);
 }));
+
+test("a press on a name finds its person, but never a name that is hidden", () => withPage((tags) => {
+  tags.frame(camera(), 800, 600, [["a", person("Ann")], ["b", person("Ben", 40)]]);
+  assert.equal(tags.at(400, 300 - TAG_HEIGHT_PX / 2), "a");
+  assert.equal(tags.at(400, 300 + TAG_HEIGHT_PX), null);
+  tags.hide();
+  assert.equal(tags.at(400, 300 - TAG_HEIGHT_PX / 2), null);
+}));
+
 test("names are written larger at eye level", () => withPage((tags, _signs, host) => {
   const written: string[] = [];
   host.children[0]!.style.setProperty = (name: string, value: string) => { if (name === "--tag-font") written.push(value); };

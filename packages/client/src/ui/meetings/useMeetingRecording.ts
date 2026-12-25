@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { LocalCapture, recordingFileName, type LocalCaptureResult } from "./localCapture";
+import { recordingFileName, type LocalCaptureResult } from "./localCapture";
 import { RecordedSound, recordedVoices, type VoiceCircle } from "./recordedSound";
+import { captureWithVoices } from "./recordingWithVoices";
 import { shareForRecording, playsOwnTab } from "./sharedSurface";
 import { MeetingRecordingSession, type RecordingContext, type RecordingEnvironment } from "./meetingRecordingSession";
 
@@ -23,9 +24,8 @@ const browserRecording = (voices: () => VoiceCircle): RecordingEnvironment => ({
   chooseScreen: () => shareForRecording(),
   isTypeSupported: type => MediaRecorder.isTypeSupported(type),
   capture: (stream, mimeType, events) => {
-    const withOthers = !playsOwnTab(stream), sound = new RecordedSound(stream, () => recordedVoices(voices(), withOthers));
-    try { return new LocalCapture(sound.stream, mimeType, { ...events, finished: result => { sound.close(); events.finished(result); } }); }
-    catch (cause) { sound.close(); throw cause; }
+    const withOthers = !playsOwnTab(stream);
+    return captureWithVoices(new RecordedSound(stream, () => recordedVoices(voices(), withOthers)), mimeType, events);
   },
   save: download,
 });

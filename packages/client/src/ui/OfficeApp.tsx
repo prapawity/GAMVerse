@@ -17,7 +17,6 @@ import { LocalMediaPreview, type LocalPreviewTile } from "./media/LocalMediaPrev
 import { useRemoteMediaViewer } from "./media/useRemoteMediaViewer";
 import { readVoiceRosterActivity } from "./media/voiceRosterActivity";
 import { playerName } from "../identity/playerName";
-import { vehicleLabel } from "../assets/vehicleAssets";
 import { MaintainerDiagnosticsPage } from "./diagnostics/MaintainerDiagnosticsPage";
 import { voiceParticipantUsername } from "./media/mediaIdentity";
 import { type ChatTransport } from "./social/ChatPanel";
@@ -47,8 +46,9 @@ import { useWorkspacePanelFocus } from "./workspace/useWorkspacePanelFocus";
 import { useAutoDismiss } from "./workspace/useAutoDismiss";
 import { useWorkspacePanelOutsideDismiss } from "./workspace/useWorkspacePanelOutsideDismiss";
 import { ACCOUNT_DRAWER_KEEP_OPEN_SELECTOR } from "./workspace/workspacePanelOutsideClick";
-import { useTravelFeedback } from "./workspace/useTravelFeedback";
-import { nearestRestroom, restroomReturn } from "./workspace/restroomTrip";
+import { useJourneys } from "./journeys/useJourneys";
+import { CONFIRMATION_MS } from "./journeys/journeyTracker";
+import { JourneyBar } from "./journeys/JourneyBar";
 import { AvailabilityMenu } from "./workspace/AvailabilityMenu";
 import { AVAILABILITY_OPTIONS as userStatusOptions, customStatusLabel } from "./workspace/AvailabilityPresentation";
 import { useAvailabilityStatus } from "./workspace/useAvailabilityStatus";
@@ -81,7 +81,7 @@ import { availabilityPolicy, USER_STATUSES, type UserStatus, type CustomStatus }
 import type { PersonActionCallbacks, PersonActionContext } from "./workspace/personActions";
 import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
-import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, campusWorldFromConfig, isPositionWalkable, isValidJumpEvent, readRoomLayout, roomLayoutZoneAt, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone, newlyBlockedEntrances, spawnProblem, withExplicitGround } from "@gammyverse/shared";
+import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutProp, spawnProblem, JOURNEY_STATUS_EVENT, JOURNEY_WORDS, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside, campusWorldFromConfig, isPositionWalkable, roomLayoutZoneAt } from "@gammyverse/shared";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, missedMapChange, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -422,7 +422,7 @@ export function OfficeApp() {
   const map2dViewRef = useRef(false);
   const map2dToggleRef = useRef<() => void>(() => {});
   const [map2dViewActive, setMap2dViewActive] = useState(false);
-  const travel = useTravelFeedback();
+  const journeys = useJourneys({ room: () => roomRef.current, letGoOfKeys: stopHeldMovement });
   const locateRequestRef = useRef<Map2dLocateRequest | null>(null);
   const peopleSignatureRef = useRef("");
   const nearbySessionIdsRef = useRef(new Set<string>());
@@ -668,7 +668,6 @@ export function OfficeApp() {
   wavesRef.current = waves;
   const userStatusRef = useRef<UserStatus>("available");
   userStatusRef.current = userStatus;
-  const toiletReturnPositionRef = useRef<{ x: number; z: number } | null>(null);
   const availability = useAvailabilityStatus(status === "connected" ? roomRef.current : null);
   const officeDesks = useOfficeDesks({ endpoint, officeId: activeOffice?.id ?? null, username: authUser?.username ?? null, sessionKey: status === "connected" ? roomRef.current?.sessionId ?? null : null, configVersion: mapServerVersion });
   const deskAssignmentNotice = useDeskAssignmentNotice({ room: status === "connected" ? roomRef.current : null,
@@ -680,8 +679,7 @@ export function OfficeApp() {
   const deskClaimError = officeDesks.error;
   const refreshDesksRef = useRef(officeDesks.refresh);
   refreshDesksRef.current = officeDesks.refresh;
-  useEffect(() => { if (status !== "connected") travel.reset(); }, [status, travel.reset]);
-  const [statusTravelError, setStatusTravelError] = useState<string | null>(null);
+  useEffect(() => { if (status !== "connected") journeys.reset(); }, [status, journeys.reset]);
   const accessZones = useMemo(() => conversationAccessZones(officeMapLayout), [officeMapLayout]);
   const meetingRoomCapacities = useMemo(() => officeMapLayout
     ? countMeetingRoomSeats(officeMapLayout.zones.filter(zone => zone.kind === "meeting"), officeMapLayout.props)
@@ -731,25 +729,8 @@ export function OfficeApp() {
   useEffect(() => appUpdate.setInOffice(officeOpen), [officeOpen]);
 
   const selectUserStatus = async (nextStatus: UserStatus, customStatus?: CustomStatus | null) => {
-    const previousStatus = userStatus;
     if (!await availability.save(nextStatus, customStatus)) return false;
     setUserStatusMenuOpen(false);
-    const localPlayer = playersRef.current.get(localSessionIdRef.current ?? "");
-    const zones = officeMapLayout?.zones ?? [];
-    let destination: { x: number; z: number } | null = null;
-    if (nextStatus === "toilet" && previousStatus !== "toilet") {
-      toiletReturnPositionRef.current = localPlayer ? { x: localPlayer.x, z: localPlayer.z } : null;
-      destination = nearestRestroom(zones, localPlayer);
-      setStatusTravelError(destination ? null : "No restroom zone has been added to this office map.");
-    } else if (nextStatus === "available" && previousStatus === "toilet") {
-      setStatusTravelError(null);
-      destination = restroomReturn(toiletReturnPositionRef.current, localPlayer, travel.feedback, zones);
-      toiletReturnPositionRef.current = null;
-    }
-    if (destination && travel.expectDestination(destination)) {
-      heldKeysRef.current.clear();
-      roomRef.current?.send("auto-move", { x: destination.x, z: destination.z, randomVehicle: true });
-    }
     return true;
   };
   /** Silences other people and alert sounds. The status, the microphone and the conversation stay as they are. */
@@ -1197,7 +1178,7 @@ export function OfficeApp() {
       setMeetingTargetZoneId(null);
     }
     setRoutePath(window.location.pathname);
-    travel.reset();
+    journeys.reset();
     setActiveOffice((current) => current?.id === office.id ? current : office);
   };
 
@@ -1359,10 +1340,8 @@ export function OfficeApp() {
       if (autoMoveNoticeTimerRef.current !== undefined) window.clearTimeout(autoMoveNoticeTimerRef.current);
       autoMoveNoticeTimerRef.current = window.setTimeout(() => setAutoMoveNotice(null), 3200);
     } else {
-      // A previous travel may still be settling after the office connection is ready.
-      // Keep the one-time target pending until the tracker accepts a new destination.
-      if (!travel.expectDestination(zone)) return;
-      roomRef.current?.send("auto-move", { x: zone.x, z: zone.z, randomVehicle: true });
+      // Keep the one-time target until the office is there to take it.
+      if (!journeys.toPlace(zone)) return;
       setWorkspacePanelOpen(false);
     }
 
@@ -1370,7 +1349,7 @@ export function OfficeApp() {
     const url = new URL(window.location.href);
     url.searchParams.delete("room");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }, [meetingEntry, meetingTargetZoneId, status, activeOffice?.id, officeMapLayout, travel]);
+  }, [meetingEntry, meetingTargetZoneId, status, activeOffice?.id, officeMapLayout, journeys.toPlace]);
 
   const toggleMicrophone = () => voiceSessionRef.current?.setMuted(!selectedMicMuted);
   const toggleCamera = () => voiceSessionRef.current?.control(async (room) => {
@@ -1640,7 +1619,8 @@ export function OfficeApp() {
   };
   const placementRefused = (prop: RoomLayoutProp, draft: readonly RoomLayoutProp[]) => {
     if (!officeMapLayout) return false;
-    const issue = propPlacementIssue(prop, { props: [...draft], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
+    const people = [...playersRef.current].filter(([id, person]) => id !== localSessionIdRef.current && person.presence === "online" && person.hasDetailedPosition && !person.sittingPropId && !person.vehicleId).map(([, person]) => person);
+    const issue = propPlacementIssue(prop, { props: [...draft], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones, people });
     queueMicrotask(() => setModifyPropsError(issue ? `Can't place here: ${PROP_PLACEMENT_ISSUE_LABEL[issue]}.` : null));
     return Boolean(issue);
   };
@@ -1896,9 +1876,8 @@ export function OfficeApp() {
   const claimDeskZone = (zoneId: string) => changeDeskOwnership(zoneId, "claim");
   const unclaimDeskZone = (zoneId: string) => changeDeskOwnership(zoneId, "unclaim");
   const returnToDesk = () => {
-    if (!officeDesks.ownDesk || status !== "connected" || appPausedRef.current || !travel.expectDestination(null)) return;
-    stopHeldMovement();
-    roomRef.current?.send("return-to-desk", { deskId: officeDesks.ownDesk.id });
+    if (!officeDesks.ownDesk || status !== "connected" || appPausedRef.current) return;
+    journeys.toDesk(officeDesks.ownDesk.id);
   };
 
   useEffect(() => {
@@ -2287,21 +2266,13 @@ export function OfficeApp() {
           if (autoMoveNoticeTimerRef.current !== undefined) window.clearTimeout(autoMoveNoticeTimerRef.current);
           autoMoveNoticeTimerRef.current = window.setTimeout(() => setAutoMoveNotice(null), 1800);
         });
-        room.onMessage("auto-move-status", (payload: unknown) => {
-          travel.receiveStatus(payload);
-          if (typeof payload !== "object" || payload === null || !("status" in payload) || typeof payload.status !== "string") return;
-          if (userStatusRef.current === "toilet" && (payload.status === "unreachable" || payload.status === "blocked")) setStatusTravelError("Could not reach the restroom. Check that its entrance is open and the route is walkable.");
-          if (payload.status === "cancelled") { setAutoMoveNotice(null); return; }
-          if (payload.status === "arrived" && connectionUsername) {
-            window.localStorage.removeItem(`gammyverse.vehicle.${connectionUsername}`);
-          }
-          let message = payload.status === "started" ? "Moving automatically" : payload.status === "arrived" ? ("teleported" in payload && payload.teleported === true ? "Teleported" : "Arrived") : "Can't reach that spot";
-          if (payload.status === "started" && "randomVehicle" in payload && payload.randomVehicle === true && "vehicleId" in payload && typeof payload.vehicleId === "string" && KENNEY_VEHICLE_IDS.includes(payload.vehicleId as KenneyVehicleId)) {
-            message = `Driving ${vehicleLabel(payload.vehicleId as KenneyVehicleId)}`;
-          }
-          setAutoMoveNotice(message);
-          if (autoMoveNoticeTimerRef.current !== undefined) window.clearTimeout(autoMoveNoticeTimerRef.current);
-          autoMoveNoticeTimerRef.current = window.setTimeout(() => setAutoMoveNotice(null), payload.status === "started" ? 2600 : 1800);
+        room.onMessage(JOURNEY_STATUS_EVENT, journeys.receive);
+        room.onMessage(SEAT_OFFER_EVENT, journeys.receiveSeat);
+        room.onMessage(MOVED_ASIDE_EVENT, (payload: unknown) => {
+          if (!isMovedAside(payload)) return;
+          setAutoMoveNotice(JOURNEY_WORDS.movedAside[payload.why]);
+          window.clearTimeout(autoMoveNoticeTimerRef.current);
+          autoMoveNoticeTimerRef.current = window.setTimeout(() => setAutoMoveNotice(null), CONFIRMATION_MS);
         });
         room.onMessage("vehicle-exited", () => {
           if (connectionUsername) window.localStorage.removeItem(`gammyverse.vehicle.${connectionUsername}`);
@@ -2638,9 +2609,9 @@ export function OfficeApp() {
     onMeet: sessionId => { meetOffers.create("meet", sessionId); },
     onInviteToJoin: sessionId => { meetOffers.create("join-me", sessionId); },
     onMessage: writeTo,
-    onGoTo: sessionId => { if (!travel.expectDestination(null)) return; roomRef.current?.send("auto-move-to-player", { targetSessionId: sessionId }); setWorkspacePanelOpen(false); },
+    onGoTo: sessionId => { if (journeys.toPerson(sessionId)) setWorkspacePanelOpen(false); },
     onLocate: sessionId => { locateRequestRef.current = { sessionId, requestId: performance.now() }; },
-    onFollow: sessionId => { travel.reset(); if (followingSessionId === sessionId) roomRef.current?.send("follow-stop"); else roomRef.current?.send("follow-player", { targetSessionId: sessionId }); },
+    onFollow: sessionId => { journeys.reset(); if (followingSessionId === sessionId) roomRef.current?.send("follow-stop"); else roomRef.current?.send("follow-player", { targetSessionId: sessionId }); },
     onWave: sessionId => roomRef.current?.send("wave", { targetSessionId: sessionId }),
     onSpotlight: username => {
       const pending = social.spotlightRequests.outgoing.find(request => request.targetUsername === username);
@@ -2657,7 +2628,7 @@ export function OfficeApp() {
       {!entering && <PageTutorial page={meetingEntry ? "meeting" : "office"} username={authUser.username} />}
       <ConnectionBanner status={status} problem={connectionProblem} onAction={onConnectionAction} />
       {profileDialog}
-      <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} onFirstPersonChange={setEyeLevel} selectedPlayerId={mapPlayerAction?.sessionId ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelFeedback={travel.feedback} travelRequesting={travel.requesting} onCancelTravel={() => roomRef.current?.send("auto-move-cancel", {})} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} previewSet={modifyPropsOpen && placingSet ? placingSetPlan : undefined} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={framedPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placingSet ? placeOfficeSet(position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) { if (!placingSet) setInHand(EMPTY_HAND); } else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorName={mapEditorUsername && personNameRef.current(mapEditorUsername)} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={(destination, randomVehicle) => { if (appPausedRef.current) return; if (!travel.expectDestination(destination)) return; stopHeldMovement(); roomRef.current?.send("auto-move", { ...destination, randomVehicle }); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
+      <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} onFirstPersonChange={setEyeLevel} selectedPlayerId={mapPlayerAction?.sessionId ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelDestination={journeys.view.destination} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} previewSet={modifyPropsOpen && placingSet ? placingSetPlan : undefined} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={framedPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placingSet ? placeOfficeSet(position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) { if (!placingSet) setInHand(EMPTY_HAND); } else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorName={mapEditorUsername && personNameRef.current(mapEditorUsername)} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={destination => { if (!appPausedRef.current) journeys.toPlace(destination); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
       <OfficeSocialOverlay social={social} room={status === "connected" ? roomRef.current as unknown as ChatTransport : null} endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} sessionKey={localSessionIdRef.current} chatTarget={chatTarget} chatTargetRevision={chatTargetRevision} chatContainer={chatContainer} chatVisible={activeLeftTab === "chat" && workspacePanelOpen} onUnread={setChatUnread} remoteAudio={remoteAudio.output} voiceHeld={voiceHold.active} />
       {zoneMapOpen && <ZoneMapOverlay layout={displayedOfficeMapLayout} playersRef={playersRef} localSessionIdRef={localSessionIdRef} onClose={() => setZoneMapOpen(false)} />}
       <Minimap layout={displayedOfficeMapLayout} configVersion={mapPropsConfigVersion} playersRef={playersRef} localSessionIdRef={localSessionIdRef} cameraYawRef={cameraYawRef} northUpRef={map2dViewRef} hidden={mapEditMode || modifyPropsOpen} />
@@ -2668,8 +2639,8 @@ export function OfficeApp() {
       <LocalMediaPreview tiles={localPreviewTiles} />
       <OfficeConversationHub model={officeConversations} open={conversationsOpen} connected={status === "connected"}
         userStatus={userStatus} localSessionId={localSessionIdRef.current} onOpen={openConversations} onClose={() => setConversationsOpen(false)}
-        onApproach={id => { if (!travel.expectDestination(null)) return; if (!publicConversations.approach(id)) travel.reset(); }}
-        onOfferAction={(id, action) => { if (meetOffers.act(id, action) && action === "accept") travel.reset(); }} />
+        onApproach={id => { journeys.ask(null, requestId => publicConversations.approach(id, requestId)); }}
+        onOfferAction={(id, action) => { if (meetOffers.act(id, action) && action === "accept") journeys.reset(); }} />
       {selectedMapPerson && <MapPersonDialog {...personActionContext} {...personActionCallbacks} entry={selectedMapPerson} onClose={() => setMapPlayerAction(null)} />}
       {blasterHitNotice !== null && <div className="blaster-hit-feedback" key={blasterHitNotice} aria-hidden="true" />}
       <WorkspaceChrome key={activeOffice.id} officeId={activeOffice.id} offices={offices}
@@ -2680,7 +2651,7 @@ export function OfficeApp() {
         onOpenPanel={openWorkspacePanel} onAccount={() => { setCharacterPanelOpen((open) => !open); setWorkspacePanelOpen(false); setCharacterError(null); }}
         onSwitchOffice={(id) => { const office = offices.find((item) => item.id === id); if (office) leaveGuard.ask(() => selectOffice(office)); }}
         onLocate={personActionCallbacks.onLocate} onGoTo={personActionCallbacks.onGoTo}
-        onGoToRoom={(zoneId) => { const zone = officeMapLayout?.zones.find((item) => item.id === zoneId); if (zone) { if (!travel.expectDestination(zone)) return; roomRef.current?.send("auto-move", { x: zone.x, z: zone.z, randomVehicle: true }); setWorkspacePanelOpen(false); } }} />
+        onGoToRoom={(zoneId) => { const zone = officeMapLayout?.zones.find((item) => item.id === zoneId); if (zone && journeys.toPlace(zone)) setWorkspacePanelOpen(false); }} />
       {workspacePanelMounted && <aside id="office-sidebar" onKeyDown={onWorkspacePanelKeyDown} className={`office-sidebar sidebar-transition${workspacePanelOpen ? " is-open" : ""}`} aria-labelledby="office-panel-title" aria-hidden={!workspacePanelOpen} inert={!workspacePanelOpen}>
         <OfficePanelHeader panel={activeLeftTab} />
         <div className="office-chat-slot" ref={setChatContainer} />
@@ -2788,7 +2759,7 @@ export function OfficeApp() {
           <label>Type<select value={mapZoneKind} onChange={(event) => setMapZoneKind(event.target.value as RoomLayoutZoneKind)}><option value="meeting">Meeting zone</option><option value="private">Desk zone</option><option value="restroom">Restroom</option><option value="place">Named place</option></select></label>
           {mapZoneKind === "private" && <p className="map-zone-help">This desk starts available. Its name becomes the owner’s desk when claimed.</p>}
           {mapZoneKind === "meeting" && <p className="map-zone-help">Anyone can enter. Audio and video are scoped to people inside the zone.</p>}
-          {mapZoneKind === "restroom" && <p className="map-zone-help">A restroom is a map destination for the Toilet status. It does not create a voice room.</p>}
+          {mapZoneKind === "restroom" && <p className="map-zone-help">A restroom does not create a voice room.</p>}
           {mapZoneKind === "place" && <p className="map-zone-help">A named place shows its name on the map. People there hear each other by distance, as they do outside of rooms.</p>}
           <label className="map-zone-enclosure-option"><input type="checkbox" checked={mapZoneEnclosureEnabled} onChange={(event) => setMapZoneEnclosureEnabled(event.target.checked)} /> Create enclosing walls and an entrance</label>
           {mapZoneEnclosureEnabled ? <>
@@ -2897,14 +2868,18 @@ export function OfficeApp() {
       {meetingNotesOpen && <MeetingNotesDialog officeId={activeOffice.id} officeName={activeOffice.name} onClose={() => setMeetingNotesOpen(false)} />}
       {meetingReservationsOpen && <MeetingReservationsDialog endpoint={endpoint} officeId={activeOffice.id} officeName={activeOffice.name} username={authUser.username} role={activeOffice.role} zones={officeMapLayout?.zones.filter(zone => zone.kind === "meeting") ?? []} capacities={meetingRoomCapacities} onClose={() => setMeetingReservationsOpen(false)} onWriteTo={writeTo} onGoToRoom={zoneId => {
         const zone = officeMapLayout?.zones.find(item => item.id === zoneId && item.kind === "meeting");
-        if (!zone || !travel.expectDestination(zone)) return;
-        roomRef.current?.send("auto-move", { x: zone.x, z: zone.z, randomVehicle: true });
-        setWorkspacePanelOpen(false);
+        if (zone && journeys.toPlace(zone)) setWorkspacePanelOpen(false);
       }} />}
 
-      {statusTravelError && <div className="auto-move-toast" role="status">{statusTravelError}</div>}
-
-      {(travel.requestNotice || autoMoveNotice || savedLook) && <div className="auto-move-toast" role="status">{travel.requestNotice ?? autoMoveNotice ?? savedLook}</div>}
+      <JourneyBar journey={journeys.view} meet={meetOffers.notice} notice={autoMoveNotice ?? savedLook} seat={journeys.seat} disabled={status !== "connected"}
+        seated={people.some(([id, person]) => id === localSessionIdRef.current && person.sittingPropId !== "")}
+        onAct={act => {
+          if (act === "stop") journeys.stop();
+          else if (act === "stand") journeys.stand();
+          else if (act === "sit" && journeys.seat) journeys.sit(journeys.seat.seatId);
+          else if (act === "visit" && meetOffers.notice) { journeys.toPerson(meetOffers.notice.sessionId); meetOffers.clearNotice(); }
+        }}
+        onClose={what => { if (what === "meet") meetOffers.clearNotice(); else journeys.close(); }} />
 
       {(following || followAlerts.length > 0) && <div className="social-alert-stack follow-alert-stack" role="region" aria-label="Follow activity">
         {following && <FollowingStatus targetName={following.name} onStop={() => roomRef.current?.send("follow-stop")} />}
@@ -2916,13 +2891,13 @@ export function OfficeApp() {
       </div>}
       <WaveAlerts waves={waves.waves} busy={!playersRef.current.has(localSessionIdRef.current ?? "") || availabilityPolicy(userStatus).suppressInterruptions}
         sessionOf={(username) => [...playersRef.current].find(([, player]) => player.username === username && player.presence === "online")?.[0] ?? null}
-        onWalk={(targetSessionId) => roomRef.current?.send("auto-move-to-player", { targetSessionId })} onDismiss={waves.dismiss}>
+        onWalk={journeys.toPerson} onDismiss={waves.dismiss}>
         <BookingNoticeAlerts endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} room={status === "connected" ? roomRef.current : null} onBookAgain={() => setMeetingReservationsOpen(true)} />
       </WaveAlerts>
 
       <div ref={audioOutputRef} className="audio-output" aria-label="Meeting audio" />
       {voiceError && <div className="voice-error" role="alert">{voiceError}<button onClick={() => setVoiceError(null)} aria-label="Dismiss audio error">×</button></div>}
-      <p className="screen-reader-only">With the camera locked behind your character, W and S walk forward and backward; hold A or D to turn in 15 degree steps. Right-drag to free the camera, and use Focus character to lock it again. Hold Shift while moving to run. Click the ground to travel automatically by a randomly selected vehicle. Drag the map to pan it.</p>
+      <p className="screen-reader-only">With the camera locked behind your character, W and S walk forward and backward; hold A or D to turn in 15 degree steps. Right-drag to free the camera, and use Focus character to lock it again. Hold Shift while moving to run. Press the ground to walk there, and press Stop to stand still. Drag the map to pan it.</p>
       {featureDisabledDialog && <WorkspaceDialog labelledBy="platform-feature-disabled-title" onClose={() => setFeatureDisabledDialog(null)} className="platform-feature-disabled-dialog">
         <section className="manager-dialog" aria-labelledby="platform-feature-disabled-title">
           <span className="eyebrow">PLATFORM CONTROL</span>

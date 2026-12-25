@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from "three";
-import { layoutNames, type NameCandidate, type NamePlacement } from "./nameLayout";
+import { layoutNames, nameAt, type NameCandidate, type NamePlacement } from "./nameLayout";
 import { NAME_TAG, personBadge, type PersonBadge } from "./personTag";
 
 /** Names a little outside the picture keep their place, so they do not jump at the edge. */
@@ -27,6 +27,8 @@ export class NameTags3d {
   private readonly tags = new Map<string, Tag>();
   private readonly point = new Vector3();
   private hidden = false;
+  /** The names in the picture, for presses. */
+  private placed: ReadonlyMap<string, NamePlacement> = new Map();
   private large = false;
 
   constructor(host: HTMLElement) {
@@ -58,7 +60,7 @@ export class NameTags3d {
       candidates.set(id, { sessionId: id, text: person.text, xPx: place.left, topPx: place.top - tag.height, widthPx: tag.width, heightPx: tag.height,
         local: person.local, speaking: Boolean(person.speaking), handRaised: Boolean(person.handRaised) });
     }
-    const placed = new Map(arrange([...candidates.values()], { widthPx, heightPx }).map((place) => [place.sessionId, place]));
+    const placed = this.placed = new Map(arrange([...candidates.values()], { widthPx, heightPx }).map((place) => [place.sessionId, place]));
     for (const [id, tag] of this.tags) {
       if (!present.has(id)) { tag.root.remove(); tag.line?.remove(); this.tags.delete(id); continue; }
       const place = placed.get(id), person = candidates.get(id);
@@ -72,9 +74,15 @@ export class NameTags3d {
     }
   }
 
+  /** Whose name is at this place of the picture. Names lie over the scene but let every press through to it. */
+  at(xPx: number, yPx: number): string | null {
+    return nameAt(this.placed.values(), xPx, yPx);
+  }
+
   hide(): void {
     if (this.hidden) return;
     for (const tag of this.tags.values()) { this.show(tag, false); this.drawLine(tag); }
+    this.placed = new Map();
     this.hidden = true;
   }
 

@@ -1,10 +1,9 @@
 import type { HouseDesign } from "../designTypes.js";
-import { lay, tableWithSeats } from "../scenes.js";
-import { aisleScene, people, tableSeats, type AisleScene } from "./aisleScenes.js";
+import { aisleScene, people, type AisleScene } from "./aisleScenes.js";
 import { drawYard, frontGarden, gateway, type FrontGarden, type YardThings } from "./gardens.js";
-import { cornerThings, southCorners } from "./houseParts.js";
 import { alongWalls, type WallThings } from "./middles.js";
-import { dress, type Portrait } from "./portrait.js";
+import type { Loose, Portrait } from "./portrait.js";
+import { teamCorner } from "./teamCorner.js";
 
 const TREATS = ["gv-drink-coffee-navy", "gv-drink-mug-cream", "gv-drink-coffee-to-go-coral", "gv-food-sandwich"];
 
@@ -52,6 +51,8 @@ const FRONT: FrontGarden = {
 const WALLS: WallThings = { pictures: ["gv-picture-whale-white", "gv-window-round-white", "gv-board-cork-white"], north: ["gv-shelf-binders-low-white", "gv-aquarium-large-white", "gv-bookshelf-low-white"],
   south: ["gv-planter-long-mixed-white", "gv-bookshelf-low-white", "gv-planter-long-snake-white"], spare: [["gv-armchair-coral", 0.9, 1.5, 1], ["gv-coffee-table-trunk-red", 2.2, 1.5]] };
 const MIDDLE: AisleScene = { runner: "gv-runner-boardwalk", picture: "gv-floor-compass-blue", group: [["gv-pouf-knitted-coral", -1.28, 0.75], ["gv-coffee-table-trunk-red", 0, 0.75], ["gv-pouf-knitted-mustard", 1.28, 0.75]] };
+/** What the team works on, on its table. */
+const WORK: readonly Loose[] = [["gv-sheet-sea-chart", 0, 0.05], ["gv-globe", -1.12, -0.25], ["gv-laptop-open-navy", 1.1, 0.2], ["gv-drink-coffee-navy", 1.1, -0.4]];
 const YARD: YardThings = { ground: ["sand", "#dfc07c"], west: [["gv-rocks-small", 0.7, 0.8], ["gv-reeds", 0.75, 2.3]], east: [["gv-deck-chair-coral", 0.75, 0.9, 3], ["gv-bush-hydrangea-blue", 0.7, 2.3]],
   deck: [["gv-deck-chair-coral", 0.8, 1.1], ["gv-side-table-honey", 1.75, 1.0], ["gv-deck-chair-mustard", 2.7, 1.1], ["gv-areca-palm-white", 4.1, 0.95]] };
 
@@ -59,20 +60,17 @@ const YARD: YardThings = { ground: ["sand", "#dfc07c"], west: [["gv-rocks-small"
 export const HARBOUR_HOUSE: HouseDesign = {
   id: "harbour", name: { en: "Harbour house", th: "บ้านท่าเรือ" },
   looks: [
-    { form: "step", colour: "#2f6da8", carpet: "#c04a38", shell: { floor: ["planks", "#1f4f73"], wall: ["wainscot", "#3a7fb8"], outside: ["siding", "#e9eef0"] } },
-    { form: "middle", colour: "#cf5f47", carpet: "#2f6d92", shell: { floor: ["planks", "#1d5358"], wall: ["wainscot", "#cc5a43"], outside: ["siding", "#d96f55"] } },
+    { form: "step", colour: "#2f6da8", carpet: "#9c3527", shell: { floor: ["planks", "#1f4f73"], wall: ["wainscot", "#3a7fb8"], outside: ["siding", "#e9eef0"] } },
+    { form: "middle", colour: "#cf5f47", carpet: "#245a7c", shell: { floor: ["planks", "#1d5358"], wall: ["wainscot", "#cc5a43"], outside: ["siding", "#d96f55"] } },
   ],
   place: people(NORTH, SOUTH, TREATS),
   middle(pen, middle) { aisleScene(pen, middle, MIDDLE); alongWalls(pen, middle, WALLS); },
-  corner(pen, corner, { people: count, look, style: { carpet } }) {
-    const { deep } = corner, x = pen.width / 2, z = deep ? 3.75 : 3.3;
-    if (look) { pen.put("gv-lighthouse-red", 0.95, 0.85); pen.against("north", "gv-aquarium-large-white", 3.6); pen.hang("gv-board-cork-white", 3.6); }
-    else { pen.against("north", "gv-sailing-boat-blue", 1.45, 0.1); pen.hang("gv-wall-tv-chart", 3.98); pen.against("north", "gv-bookshelf-low-white", 3.98); }
-    pen.rug(["plush", carpet], x, z, 4.4, 3.3);
-    lay(pen, tableWithSeats(pen, "gv-table-meeting-6-white", x, z, ["gv-chair-visitor-cream", "gv-chair-visitor-mustard"], tableSeats(count, deep)), [["gv-sheet-sea-chart", 0, 0.05], ["gv-globe", -1.05, -0.3], ["gv-laptop-open-silver", 1, 0.2], ["gv-drink-coffee-navy", 0.95, -0.4]]);
-    if (!deep) { southCorners(pen, corner, () => { dress(pen, pen.put("gv-kitchen-counter-white", 4.65, 5.28), ["gv-coffee-machine-coral"]); }); return; }
-    dress(pen, pen.put("gv-kitchen-counter-wide-white", 4.1, 6.5), ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
-    cornerThings(pen, corner, [["gv-armchair-coral", 4.55, 7.9, 3], ["gv-coat-rack-white", 0.9, 6.5], ["gv-snake-plant-white", 0.45, 7.7]]);
+  corner(pen, corner, house) {
+    teamCorner(pen, corner, house, {
+      landmark: () => { if (house.look) pen.put("gv-lighthouse-red", 1.2, 0.8); else pen.against("north", "gv-sailing-boat-blue", 1.45, 0.1); },
+      shelf: "gv-bookshelf-low-white", kitchen: "white", coffee: "gv-coffee-machine-coral", table: "gv-table-meeting-6-white", chairs: ["gv-chair-visitor-cream", "gv-chair-visitor-mustard"],
+      work: WORK, things: [["gv-armchair-coral", 4.55, 7.9, 3], ["gv-coat-rack-white", 0.9, 6.5], ["gv-snake-plant-white", 0.45, 7.7]],
+    });
   },
   front: (pen, front) => frontGarden(pen, front, FRONT),
   yard: (pen, yard) => drawYard(pen, yard, YARD),

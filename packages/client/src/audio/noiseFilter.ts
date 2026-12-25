@@ -1,7 +1,13 @@
 import type { AudioProcessorOptions, LocalAudioTrack, Track, TrackProcessor } from "livekit-client";
+import { AudioClock } from "./audioClock";
 
 /** RNNoise only works on 48 kHz frames. */
 export const NOISE_FILTER_SAMPLE_RATE_HZ = 48_000;
+/** A new graph that is slow as well means that this computer cannot keep up. Then the microphone goes on without the filter. */
+export const MAX_REBUILDS_IN_A_ROW = 3;
+/** After this time at full speed an earlier slow graph no longer counts. */
+export const REBUILDS_FORGOTTEN_MS = 60_000;
+const TOO_SLOW_LABEL = "This computer cannot run the noise filter at full speed.";
 const BROWSER_FILTER_LABEL = "Browser noise suppression remains active.";
 
 export type NoiseReductionResult = {
@@ -13,6 +19,8 @@ export type NoiseFilterNode = AudioNode & { destroy(): void };
 export interface NoiseFilterDependencies {
   createContext(sampleRateHz: number): AudioContext;
   createFilter(context: AudioContext): Promise<NoiseFilterNode>;
+  /** The filter was taken out of a running microphone, because it cut holes into the voice. */
+  gaveUp?(result: NoiseReductionResult): void;
 }
 
 /**
@@ -29,8 +37,11 @@ class NoiseFilterProcessor implements TrackProcessor<Track.Kind.Audio, AudioProc
 
   constructor(private readonly acquireContext: () => AudioContext, private readonly createFilter: NoiseFilterDependencies["createFilter"]) {}
 
-  /** False once the graph was torn down or its context was closed; such a processor only sends silence. */
-  usable(): boolean {
+  /** False once the graph was torn down, its context was closed (it then sends only silence) or its context is worn out (it then cuts holes). */
+  usable(worn: WeakSet<AudioContext>): boolean {
+    return this.live() && !worn.has(this.context!);
+  }
+  live(): boolean {
     return this.context !== undefined && this.context.state !== "closed" && this.processedTrack?.readyState === "live";
   }
 
@@ -71,7 +82,12 @@ class NoiseFilterProcessor implements TrackProcessor<Track.Kind.Audio, AudioProc
 /** Applies the local noise filter to microphone tracks and keeps it alive while tracks move between voice rooms. */
 export class NoiseFilter {
   private context: AudioContext | null = null;
-  private readonly processors = new WeakMap<LocalAudioTrack, NoiseFilterProcessor>();
+  private clock = new AudioClock();
+  /** Contexts that deliver only a part of the sound. Suspending and resuming does not repair them, only a new one does. */
+  private readonly worn = new WeakSet<AudioContext>();
+  private rebuilds = 0;
+  private rebuiltAtMs = 0;
+  private readonly processors = new Map<LocalAudioTrack, NoiseFilterProcessor>();
   private readonly desiredState = new WeakMap<LocalAudioTrack, boolean>();
   private readonly trackQueues = new WeakMap<LocalAudioTrack, Promise<NoiseReductionResult>>();
 
@@ -85,6 +101,44 @@ export class NoiseFilter {
     return next;
   }
 
+  /** Called about once a second. Builds a graph anew that has become slow, for example after the browser froze the page. */
+  async check(nowMs: number): Promise<void> {
+    this.dropEnded();
+    if (!this.context || !this.processors.size || this.context.state !== "running") { this.clock.forget(); return; }
+    this.clock.read(this.context.currentTime, nowMs);
+    if (!this.clock.slow) {
+      if (nowMs - this.rebuiltAtMs >= REBUILDS_FORGOTTEN_MS) this.rebuilds = 0;
+      return;
+    }
+    if (this.rebuilds >= MAX_REBUILDS_IN_A_ROW) { await this.giveUp(); return; }
+    this.rebuilds++;
+    this.rebuiltAtMs = nowMs;
+    await this.renew();
+  }
+
+  /** Every running microphone gets a new graph on a new context. */
+  async renew(): Promise<void> {
+    const { context } = this;
+    if (!context) return;
+    this.dropEnded();
+    this.worn.add(context);
+    this.context = null;
+    this.clock = new AudioClock();
+    await Promise.all([...this.processors.keys()].filter(track => this.desiredState.get(track)).map(track => this.set(track, true)));
+    if (context.state !== "closed") await context.close().catch(() => undefined);
+  }
+
+  private async giveUp(): Promise<void> {
+    this.clock.forget();
+    this.rebuilds = 0;
+    await Promise.all([...this.processors.keys()].map(track => this.set(track, false)));
+    this.dependencies.gaveUp?.({ supported: false, enabled: false, reason: `${TOO_SLOW_LABEL} ${BROWSER_FILTER_LABEL}` });
+  }
+
+  private dropEnded(): void {
+    for (const [track, processor] of this.processors) if (!processor.live()) this.processors.delete(track);
+  }
+
   private async apply(track: LocalAudioTrack): Promise<NoiseReductionResult> {
     const existing = this.processors.get(track);
     if (!this.desiredState.get(track)) {
@@ -94,7 +148,7 @@ export class NoiseFilter {
       }
       return { supported: existing ? true : null, enabled: false };
     }
-    if (existing?.usable()) return { supported: true, enabled: true };
+    if (existing?.usable(this.worn)) return { supported: true, enabled: true };
     this.processors.delete(track);
 
     const processor = new NoiseFilterProcessor(() => this.acquireContext(), this.dependencies.createFilter);

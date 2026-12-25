@@ -3,15 +3,17 @@ import test from "node:test";
 import { DisconnectReason, RoomEvent, type LocalAudioTrack, type RoomEventCallbacks } from "livekit-client";
 import { VoiceRoomSession, type VoiceRoom } from "../ui/media/voiceRoomSession";
 import type { VoiceTarget } from "../ui/media/voiceTarget";
-import { NoiseFilter, NOISE_FILTER_SAMPLE_RATE_HZ } from "./noiseFilter";
+import { MAX_REBUILDS_IN_A_ROW, NoiseFilter, NOISE_FILTER_SAMPLE_RATE_HZ, type NoiseReductionResult } from "./noiseFilter";
 
 class FakeContext {
   state = "running";
   resumed = 0;
+  currentTime = 0;
   private listeners: Array<() => void> = [];
   constructor(readonly sampleRate = NOISE_FILTER_SAMPLE_RATE_HZ) {}
   addEventListener(_event: string, listener: () => void) { this.listeners.push(listener); }
   async resume() { this.resumed++; this.change("running"); }
+  async close() { this.change("closed"); }
   change(state: string) { this.state = state; this.listeners.forEach(listener => listener()); }
   createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
   createMediaStreamDestination() {
@@ -41,12 +43,13 @@ const audible = (microphone: FakeMicrophone) => microphone.mediaStreamTrack.read
 (globalThis as { MediaStream?: unknown }).MediaStream ??= class { constructor(readonly tracks: unknown[]) {} };
 
 function filterFixture(sampleRate = NOISE_FILTER_SAMPLE_RATE_HZ) {
-  const contexts: FakeContext[] = [];
+  const contexts: FakeContext[] = [], lost: NoiseReductionResult[] = [];
   const filter = new NoiseFilter({
     createContext: () => { const context = new FakeContext(sampleRate); contexts.push(context); return context as unknown as AudioContext; },
     createFilter: async () => ({ connect() {}, disconnect() {}, destroy() {} }) as never,
+    gaveUp: result => lost.push(result),
   });
-  return { filter, contexts };
+  return { filter, contexts, lost };
 }
 const asTrack = (microphone: FakeMicrophone) => microphone as unknown as LocalAudioTrack;
 
@@ -131,4 +134,61 @@ test("switching the filter off stops the processor, and an unusable sample rate 
   const result = await other.filter.set(asTrack(new FakeMicrophone()), true);
   assert.equal(result.supported, false);
   assert.match(result.reason ?? "", /48 kHz.*Browser noise suppression remains active/);
+});
+
+/** Real time and the audio clock go on together, the audio clock at `speed`. */
+async function run(filter: NoiseFilter, contexts: FakeContext[], seconds: number, speed: number, fromMs: number): Promise<number> {
+  for (let second = 1; second <= seconds; second++) {
+    contexts.at(-1)!.currentTime += speed;
+    await filter.check(fromMs + second * 1_000);
+  }
+  return fromMs + seconds * 1_000;
+}
+
+test("a filter whose clock runs at half speed is built again on a new context, a healthy one is left alone", async () => {
+  const { filter, contexts } = filterFixture();
+  const microphone = new FakeMicrophone();
+  await filter.set(asTrack(microphone), true);
+  const first = microphone.processor;
+  const now = await run(filter, contexts, 20, 0.99, 0);
+  assert.equal(microphone.processor, first, "full speed changes nothing");
+  await run(filter, contexts, 2, 0.5, now);
+  assert.notEqual(microphone.processor, first, "the slow graph is replaced");
+  assert.equal(contexts.length, 2);
+  assert.equal(contexts[0]!.state, "closed", "the slow context is not kept");
+  assert.equal(audible(microphone), true);
+});
+
+test("one slow second and a context that stands still are no reason to build the filter again", async () => {
+  const { filter, contexts } = filterFixture();
+  const microphone = new FakeMicrophone();
+  await filter.set(asTrack(microphone), true);
+  let now = await run(filter, contexts, 3, 1, 0);
+  now = await run(filter, contexts, 1, 0.5, now);
+  now = await run(filter, contexts, 3, 1, now);
+  contexts[0]!.state = "suspended";
+  await run(filter, contexts, 5, 0, now);
+  assert.equal(contexts.length, 1);
+});
+
+test("after a freeze every running microphone gets a new graph at once, one that was switched off gets none", async () => {
+  const { filter, contexts } = filterFixture();
+  const running = new FakeMicrophone(), off = new FakeMicrophone();
+  await filter.set(asTrack(running), true); await filter.set(asTrack(off), true); await filter.set(asTrack(off), false);
+  const old = running.processor;
+  await filter.renew();
+  assert.notEqual(running.processor, old);
+  assert.equal(running.mediaStreamTrack.context, contexts[1]);
+  assert.equal(off.processor, undefined);
+});
+
+test("a computer that is always too slow keeps its microphone without the filter, and that is said", async () => {
+  const { filter, contexts, lost } = filterFixture();
+  const microphone = new FakeMicrophone();
+  await filter.set(asTrack(microphone), true);
+  await run(filter, contexts, 30, 0.5, 0);
+  assert.equal(contexts.length, 1 + MAX_REBUILDS_IN_A_ROW);
+  assert.equal(microphone.processor, undefined);
+  assert.equal(lost.length, 1);
+  assert.equal(lost[0]!.supported, false);
 });

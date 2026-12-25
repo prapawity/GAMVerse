@@ -62,6 +62,7 @@ test("failed revocation leaves the active link visible and successful retry clea
   assert.match(shares.snapshot.error!, /revoke/i);
   fail = false;
   await shares.revoke(LINK.id);
+  assert.match(shares.snapshot.copyMessage!, /^Link closed\. New people can no longer use it/);
   assert.deepEqual(shares.snapshot.links, []);
   assert.equal(shares.snapshot.url, null);
 });

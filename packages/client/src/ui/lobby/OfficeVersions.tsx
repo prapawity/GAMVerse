@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { officeRequest, VERSIONS_KEPT_TEXT, versionQuestion, versionTitle, type OfficeVersion, type Stored } from "./officeManagement";
+import { plainText } from "../entry/plainRequest";
 
+const NOT_LOADED_LABEL = "Could not load the earlier versions. Try again.";
+const NOT_RESTORED_LABEL = "Could not bring this version back. Try again.";
 const TIME = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** Earlier furniture and maps of an office, and a button to bring one back. */
@@ -12,17 +15,17 @@ export function OfficeVersions({ endpoint, officeId }: { endpoint: string; offic
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
-    officeRequest<{ versions: OfficeVersion[] }>(`${endpoint}/offices/${officeId}/versions`, { failure: "Could not load the earlier versions." })
-      .then((result) => { if (active) setVersions(result.versions); }, (cause: Error) => { if (active) setMessage({ text: cause.message, error: true }); });
+    officeRequest<{ versions: OfficeVersion[] }>(`${endpoint}/offices/${officeId}/versions`, { failure: NOT_LOADED_LABEL })
+      .then((result) => { if (active) setVersions(result.versions); }, (cause: unknown) => { if (active) setMessage({ text: plainText(cause, NOT_LOADED_LABEL), error: true }); });
     return () => { active = false; };
   }, [endpoint, officeId, revision]);
   const restore = async (version: OfficeVersion) => {
     setBusy(true); setMessage(null);
     try {
-      const { warning } = await officeRequest<Stored>(`${endpoint}/offices/${officeId}/versions/${version.id}/restore`, { method: "POST", failure: "Could not restore this version." });
+      const { warning } = await officeRequest<Stored>(`${endpoint}/offices/${officeId}/versions/${version.id}/restore`, { method: "POST", failure: NOT_RESTORED_LABEL });
       setMessage({ text: `${version.kind === "props" ? "The furniture" : "The map"} of ${TIME.format(new Date(version.replacedAt))} is back.${warning ? ` ${warning}` : ""}`, error: false });
       setChosen(null); setRevision((value) => value + 1);
-    } catch (cause) { setMessage({ text: (cause as Error).message, error: true }); }
+    } catch (cause) { setMessage({ text: plainText(cause, NOT_RESTORED_LABEL), error: true }); }
     finally { setBusy(false); }
   };
   return <section className="office-versions" aria-labelledby="office-versions-title">

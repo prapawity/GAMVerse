@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DAILY_REVISION_DAYS, DELETED_OFFICE_UNDO_DAYS } from "@gammyverse/shared";
-import { DELETE_OFFICE_TEXT, memberActions, officeRequest, removalNotice, VERSIONS_KEPT_TEXT, versionQuestion, versionTitle, type ManagedMember } from "./officeManagement";
+import { confirmsName, DELETE_OFFICE_TEXT, insideText, memberActions, officeRequest, removalNotice, VERSIONS_KEPT_TEXT, versionQuestion, versionTitle, type ManagedMember } from "./officeManagement";
 
 const member = (role: ManagedMember["role"]): ManagedMember => ({ username: "bob", role, joinedAt: null });
 
@@ -40,5 +40,19 @@ test("requests send JSON, accept an empty answer and show the server's reason", 
   await officeRequest("/x", { method: "POST", body: { username: "bob" }, failure: "No.", fetcher: fetcher(Response.json({})) });
   assert.deepEqual([calls[0]!.body, calls[1]!.body, calls[1]!.credentials], [undefined, '{"username":"bob"}', "include"]);
   await assert.rejects(officeRequest("/x", { failure: "No.", fetcher: fetcher(Response.json({ error: "Only the owner can do this." }, { status: 403 })) }), /Only the owner can do this/);
-  await assert.rejects(officeRequest("/x", { failure: "No.", fetcher: fetcher(new Response("<html>", { status: 502 })) }), /^Error: No\.$/);
+  await assert.rejects(officeRequest("/x", { failure: "No.", fetcher: fetcher(new Response("<html>", { status: 500 })) }), { message: "No." });
+});
+
+test("the question before deleting names who is inside, and an unknown answer is not nobody", () => {
+  assert.equal(insideText([]), "Nobody is inside right now.");
+  assert.equal(insideText(["มานี"]), "มานี is inside now and has to leave.");
+  assert.equal(insideText(["A", "B"]), "A and B are inside now and have to leave.");
+  assert.equal(insideText(["A", "B", "C", "D", "E", "F"]), "A, B, C, D, E and F are inside now and have to leave.");
+  assert.equal(insideText(["A", "B", "C", "D", "E", "F", "G"]), "A, B, C, D, E and 2 others are inside now and have to leave.");
+  assert.match(insideText(null), /not known who is inside/);
+});
+
+test("the typed name counts with other capitals and spaces, but not another name", () => {
+  for (const typed of ["Garden House", " garden  house ", "GARDEN HOUSE"]) assert.equal(confirmsName(typed, "Garden House"), true, typed);
+  for (const typed of ["", "Garden", "Garden Houses"]) assert.equal(confirmsName(typed, "Garden House"), false, typed);
 });

@@ -3,6 +3,9 @@ import { requestRealtimeControl } from "./realtimeControl.js";
 /** Five more tries within 30 s: longer than a restart of the realtime service. */
 const RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000, 6_000, 8_000, 12_000];
 
+/** A realtime service that hangs may hold up a save for this long, not for the whole request timeout. */
+export const FIRST_ANSWER_WAIT_MS = 1_000;
+
 type Request = (action: string, body: Record<string, unknown>) => Promise<unknown>;
 
 /**
@@ -30,6 +33,7 @@ export function createRealtimeNotifier(request: Request = requestRealtimeControl
     waiting.delete(key);
   };
   return async (action: string, body: Record<string, unknown>): Promise<void> => {
-    if (!await arrived(action, body)) void repeat(action, body);
+    const firstTry = arrived(action, body).then(done => { if (!done) void repeat(action, body); });
+    await Promise.race([firstTry, new Promise(resolve => setTimeout(resolve, FIRST_ANSWER_WAIT_MS).unref())]);
   };
 }

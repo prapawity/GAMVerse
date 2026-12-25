@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRealtimeNotifier } from "./realtimeNotice.js";
+import { FIRST_ANSWER_WAIT_MS, createRealtimeNotifier } from "./realtimeNotice.js";
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 60));
 
@@ -31,4 +31,16 @@ test("many saves during one outage share the repeated notice, other offices keep
   down = false;
   await settle();
   assert.deepEqual(later.sort(), ["a", "b"]);
+});
+
+test("a realtime service that hangs does not hold up the save", async context => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const notify = createRealtimeNotifier(() => new Promise(() => {}));
+  let answered = false;
+  const saving = notify("map-refresh", { officeId: "a" }).then(() => { answered = true; });
+  context.mock.timers.tick(FIRST_ANSWER_WAIT_MS - 1);
+  await new Promise(setImmediate);
+  assert.equal(answered, false, "a room that answers is heard first");
+  context.mock.timers.tick(1);
+  await saving;
 });

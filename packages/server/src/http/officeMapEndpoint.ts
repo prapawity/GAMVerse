@@ -1,3 +1,4 @@
+import { keepStoredGround } from "@gammyverse/shared";
 import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { isOfficeMapInitialized, OfficeMapVersionConflict, saveOfficeMapLayout } from "../offices/repository.js";
 import { errorMessage, requestSession, type HttpRequest, type HttpResponse } from "./middleware.js";
@@ -10,7 +11,7 @@ type Dependencies = {
   session: typeof requestSession;
   readFeatures: () => Promise<{ mapEditing: boolean }>;
   isInitialized: typeof isOfficeMapInitialized;
-  save: (username: string, isMaintainer: boolean, officeId: string, value: unknown) => Promise<{ config: unknown; configVersion: number }>;
+  save: typeof saveOfficeMapLayout;
   notify: (officeId: string) => Promise<unknown>;
 };
 type MapApp = { put(path: string, handler: (request: HttpRequest, response: HttpResponse) => Promise<void>): unknown };
@@ -29,7 +30,8 @@ export function registerOfficeMapEndpoint(app: MapApp, notify: Dependencies["not
       if (!flags.mapEditing && !starterMap) { response.status(423).json({ error: "Map editing is disabled platform-wide." }); return; }
     } catch { response.status(503).json({ error: "Could not verify platform feature settings." }); return; }
     try {
-      const result = await save(session.username, session.role === "maintainer", officeId, request.body);
+      // The page may be from before the painted ground, so what it leaves out stays as stored.
+      const result = await save(session.username, session.role === "maintainer", officeId, request.body, undefined, keepStoredGround);
       await tellOffice(officeId);
       response.setHeader("Cache-Control", "no-store");
       response.json(result);

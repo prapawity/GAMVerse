@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { keepStoredGround } from "@gammyverse/shared";
 import { OfficeMapVersionConflict } from "../offices/repository.js";
 import type { HttpRequest, HttpResponse, requestSession } from "./middleware.js";
 import { registerOfficeMapEndpoint } from "./officeMapEndpoint.js";
@@ -28,6 +29,7 @@ test("a map is saved under the name of the session, and the office hears of it",
   const { send, saved, told } = endpoint();
   assert.deepEqual((await send()).body, { config: {}, configVersion: 3 });
   assert.deepEqual([saved[0]!.slice(0, 3), told], [["alice", false, OFFICE_ID], [OFFICE_ID]]);
+  assert.equal(saved[0]![5], keepStoredGround, "a page from before the painted ground deletes nothing");
 });
 
 test("nobody saves maps in quick succession, and other people are not held up by it", async () => {

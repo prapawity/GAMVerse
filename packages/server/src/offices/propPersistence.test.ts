@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool } from "pg";
-import { MAP_LIMITS, ROOM_PROP_CATALOG, readRoomLayout, withExplicitGround, type RoomLayout } from "@gammyverse/shared";
+import { keepStoredGround, MAP_LIMITS, ROOM_PROP_CATALOG, readRoomLayout, withExplicitGround, type RoomLayout } from "@gammyverse/shared";
 import {
   OfficePropsVersionConflict,
   saveOfficeMapLayout,
@@ -219,8 +219,8 @@ test("a map keeps its ground, floors and both sides of its walls, and refuses br
 function mapEditor(stored: Partial<RoomLayout> = {}) {
   const seam = new PersistenceSeam(), empty = { version: 1 as const, dimensions: { width: 60, depth: 60 }, props: [], zones: [], walls: [], doors: [] };
   seam.map = { version: 1, layout: { ...empty, ...stored } };
-  const save = async (layout: Record<string, unknown>) => {
-    await saveOfficeMapLayout(USERNAME, false, OFFICE_ID, { configVersion: INITIAL_VERSION, layout: { ...empty, ...layout } }, { ...seam.dependencies(), role: async () => "admin" });
+  const save = async (layout: Record<string, unknown>, complete?: typeof keepStoredGround) => {
+    await saveOfficeMapLayout(USERNAME, false, OFFICE_ID, { configVersion: INITIAL_VERSION, layout: { ...empty, ...layout } }, { ...seam.dependencies(), role: async () => "admin" }, complete);
     return readRoomLayout(seam.map);
   };
   return { seam, save };
@@ -245,16 +245,28 @@ test("a map whose floors would hold up the server is refused before anything is 
 test("a page from before the painted ground does not delete it, a page that says so does", async () => {
   const { save } = mapEditor({ ground: GROUND, floors: [HILL], ...ROOM, zones: [], doors: [] });
   const [wall] = ROOM.walls, { finish: _finish, back: _back, ...plainWall } = wall!;
-  const kept = await save({ walls: [plainWall], spawnPoint: { x: 10, z: 10 } });
+  const kept = await save({ walls: [plainWall], spawnPoint: { x: 10, z: 10 } }, keepStoredGround);
   assert.deepEqual([kept.ground, kept.floors, kept.walls, kept.spawnPoint], [GROUND, [HILL], [wall], { x: 10, z: 10 }]);
-  const removed = await save(withExplicitGround({ ...kept, ground: undefined, floors: undefined }));
+  const removed = await save(withExplicitGround({ ...kept, ground: undefined, floors: undefined }), keepStoredGround);
   assert.deepEqual([removed.ground, removed.floors], [undefined, undefined]);
+});
+
+test("a version from before the first pond, or from before the painted ground, comes back exactly as it was", async () => {
+  const pond = { id: "pond", x: 15, z: 10, width: 8, depth: 6, look: "water" as const }, [wall] = ROOM.walls, { finish: _finish, back: _back, ...plainWall } = wall!;
+  const { zones, doors } = ROOM, now = { ground: GROUND, floors: [pond], zones, doors, walls: [wall!] };
+  // Stored maps do not name an empty ground or empty floors.
+  for (const older of [{ ground: GROUND, zones, doors, walls: [wall!] }, { zones, doors, walls: [plainWall] }]) {
+    const { ground, floors, walls } = await mapEditor(now).save(older);
+    assert.deepEqual({ ground, floors, walls }, { ground: "ground" in older ? GROUND : undefined, floors: undefined, walls: older.walls });
+  }
 });
 
 test("a pond or a hill before the only door is refused; a door that was blocked before stops no other edit", async () => {
   const { save } = mapEditor({ ground: GROUND, ...ROOM }), pond = { id: "pond", x: 0, z: -5, width: 8, depth: 3, look: "water" };
   await assert.rejects(save({ ground: GROUND, ...ROOM, floors: [pond] }), /entrance is blocked: Blue room/);
   await assert.rejects(save({ ground: GROUND, ...ROOM, floors: [HILL] }), /entrance is blocked: Blue room/);
+  const { asset, width, depth } = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-wardrobe-oak")!, wardrobe = { id: "wardrobe", asset, width, depth, x: 0, z: -5.5, rotation: 0, collision: true };
+  await assert.rejects(mapEditor({ ground: GROUND, ...ROOM, props: [wardrobe] }).save({ ground: GROUND, ...ROOM, floors: [pond] }), /entrance is blocked: Blue room/, "also where furniture stands near the door");
   const old = mapEditor({ ground: GROUND, ...ROOM, floors: [pond as never] });
   assert.equal((await old.save({ ground: GROUND, ...ROOM, floors: [pond], zones: [{ ...ROOM.zones[0], name: "Green room" }] })).zones[0]!.name, "Green room");
 });

@@ -17,6 +17,14 @@ test("a save from an older page keeps the ground, the floors and the finishes it
   assert.equal(readRoomLayout({ layout: keepStoredGround({ ...OLD_PAGE, walls: [{ ...WALL, finish: "panel" }] }, STORED) }).walls[0]!.finish, "panel", "what it does say counts");
 });
 
+test("a named place does not become a free desk because an older page takes it for one", () => {
+  const zone = (id: string, kind: "private" | "meeting" | "place") => ({ id, name: id, kind, x: 0, z: 0, width: 4, depth: 4, color: "#8ecae6" });
+  const { ground: _ground, floors: _floors, ...bare } = STORED, zones = [zone("cafe", "place"), zone("desk", "private"), zone("stage", "place")], sent = { ...OLD_PAGE, zones: [zone("cafe", "private"), zone("desk", "private"), zone("stage", "meeting"), zone("new", "private")] };
+  const kinds = (raw: Record<string, unknown>, stored: RoomLayout) => readRoomLayout({ layout: keepStoredGround(raw, stored) }).zones.map(({ kind }) => kind);
+  for (const stored of [{ ...STORED, zones }, { ...bare, zones }]) assert.deepEqual(kinds(sent, stored), ["place", "private", "meeting", "private"], "with and without a painted ground");
+  assert.deepEqual(kinds({ ...sent, ground: null, floors: [] }, { ...STORED, zones }), ["private", "private", "meeting", "private"], "a page of today means it");
+});
+
 test("a page that names its ground decides everything itself, also that nothing is left", () => {
   const { ground: _ground, floors: _floors, ...bare } = STORED, removed = keepStoredGround(withExplicitGround({ ...bare, walls: [WALL] }), STORED);
   assert.deepEqual(readRoomLayout({ layout: removed }), { ...bare, walls: [WALL] });

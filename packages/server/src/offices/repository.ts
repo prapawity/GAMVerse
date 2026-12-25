@@ -7,7 +7,7 @@ import { recordAuditEvent } from "../infra/audit.js";
 import { randomBytes } from "node:crypto";
 import { MAX_OFFICE_PROPS } from "./limits.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
-import { MAP_LIMITS, isTerrainTooDetailed, isValidPropInteraction, keepStoredGround, newlyBlockedEntrances, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, spawnProblem, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { MAP_LIMITS, campusWorldFromConfig, isTerrainTooDetailed, isValidPropInteraction, newlyBlockedEntrances, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, spawnProblem, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 export type OfficePersistenceDependencies = {
   store: Pool | null;
@@ -400,7 +400,8 @@ export async function getOfficeMapLayout(username: string, officeId: string, isM
   };
 }
 
-export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, officeId: string, value: unknown, dependencies = officePersistenceDependencies()) {
+/** Saves the map exactly as given: what it leaves out is gone, which is how an older version comes back. `complete` may fill in what the sender does not know. */
+export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, officeId: string, value: unknown, dependencies = officePersistenceDependencies(), complete = (sent: Record<string, unknown>, _stored: RoomLayout) => sent) {
   const storage = dependencies.store;
   if (!storage) throw new Error("Office maps require PostgreSQL.");
   const role = await dependencies.role(actor, officeId, isMaintainer);
@@ -413,7 +414,7 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
   if (typeof rawLayout !== "object" || rawLayout === null) throw new Error("Map layout is invalid.");
   const previousResult = await storage.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
   const previousLayout = readRoomLayout(previousResult.rows[0]?.config);
-  const raw = keepStoredGround(rawLayout as Record<string, unknown>, previousLayout);
+  const raw = complete(rawLayout as Record<string, unknown>, previousLayout);
   if (raw.dimensions !== undefined) {
     const dimensions = typeof raw.dimensions === "object" && raw.dimensions !== null ? raw.dimensions as Record<string, unknown> : null;
     if (!dimensions || !Number.isFinite(dimensions.width) || !Number.isFinite(dimensions.depth) || Number(dimensions.width) < 40 || Number(dimensions.depth) < 40 || Number(dimensions.width) > 1000 || Number(dimensions.depth) > 1000) throw new Error("Map dimensions must be between 40 and 1000 m.");
@@ -458,9 +459,9 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
   if (layout.doors.some((door) => { const wall = layout.walls.find((entry) => entry.id === door.wallId); return !wall || Math.abs(door.offset) + door.width / 2 > wall.length / 2; })) throw new Error("A doorway must fit entirely within its wall.");
   // Before anything that works out where people can walk: hostile floors would hold up every office.
   if (isTerrainTooDetailed(layout)) throw new Error("The ground of this map has too many overlapping floors, hills or ponds. Use fewer or larger ones.");
-  const [blocked] = newlyBlockedEntrances(layout, previousLayout);
+  const world = campusWorldFromConfig({ version: 1, layout }), [blocked] = newlyBlockedEntrances(layout, previousLayout, world);
   if (blocked) throw new Error(`This room entrance is blocked: ${layout.zones.find((zone) => zone.id === blocked.zoneId)?.name ?? blocked.zoneId}. Keep walls, water, hills without steps and the map edge away from its door, or choose a different door wall.`);
-  const arrivalProblem = spawnProblem(layout);
+  const arrivalProblem = spawnProblem(layout, world);
   if (arrivalProblem) throw new Error(arrivalProblem);
   const client = await storage.connect();
   try {

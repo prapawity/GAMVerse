@@ -54,11 +54,11 @@ const fishingRod = (): ThingModel => {
 };
 
 export const TOOL_THINGS = [
-  thing("umbrella", "Umbrella", "ร่ม", "tools", "hand", closedUmbrella),
+  thing("umbrella", "Umbrella", "ร่ม", "tools", "stick", closedUmbrella),
   thing("umbrella-open", "Open umbrella", "กางร่ม", "tools", "above", openUmbrella),
   thing("watering-can", "Watering can", "บัวรดน้ำ", "tools", "hang", () => wateringCan(false), { use: "water-plants", shows: "side", inUse: () => wateringCan(true) }),
   thing("broom", "Broom", "ไม้กวาด", "tools", "shoulder", broom, { use: "sweep" }),
   thing("hammer", "Hammer", "ค้อน", "tools", "shoulder", hammer),
-  thing("torch", "Torch", "คบไฟ", "tools", "above", torch),
+  thing("torch", "Torch", "คบไฟ", "tools", "above", torch, { shows: "front-aside" }),
   thing("fishing-rod", "Fishing rod", "เบ็ดตกปลา", "tools", "shoulder", fishingRod),
 ] as const;

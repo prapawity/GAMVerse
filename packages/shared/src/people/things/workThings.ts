@@ -9,13 +9,13 @@ const laptop = (): ThingModel => {
   g.roundTop(0, 0, 0, 16, 1, 7, 1, C.steel).box(2, 1, 1, 12, 1, 4, (x, _y, z) => ((x + z) % 2 ? C.slate : C.ink));
   g.softBox(0, 1, 6, 16, 11, 2, 1, C.steel).box(1, 2, 6, 14, 9, 1, SCREEN, ART_EFFECT.glow);
   picture(g, 5, 9, 7, [".rr.rr", "rrrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."].map((row) => row.slice(0, 7)), { r: C.orange });
-  return { grid: g, grip: [13, 0.5, 1] };
+  return { grid: g, grip: [13, 2, 1] };
 };
 const tablet = (): ThingModel => {
   const g = block(14, 2, 9);
   g.roundTop(0, 0, 0, 14, 2, 9, 1, C.ink).box(1, 1, 1, 12, 1, 7, SCREEN, ART_EFFECT.glow);
   for (const [x, z, colour] of [[2, 2, C.orange], [6, 2, C.leaf], [10, 2, C.rose], [2, 5, C.violet], [6, 5, C.gold], [10, 5, C.blue]] as const) g.box(x, 1, z, 2, 1, 2, colour, ART_EFFECT.glow);
-  return { grid: g, grip: [12, 0.5, 1] };
+  return { grid: g, grip: [12, 0, 2.5] };
 };
 /** Lies along the forearm with its screen up; at the ear the pose turns it. */
 const phone = (): ThingModel => {
@@ -28,7 +28,7 @@ const book = (): ThingModel => {
   const g = block(17, 11, 6);
   for (let x = 0; x < 17; x += 1) { const back = Math.round((8 - Math.abs(x - 8)) * 0.35), z = 1 + back; g.box(x, 0, z + 1, 1, 11, 1, x === 8 ? C.moss : C.leaf); if (x > 0 && x < 16) g.box(x, 1, z - 1, 1, 9, 2, x === 8 ? tone(C.cream, 0.8) : C.cream); }
   for (const x of [2, 11]) g.box(x, 6, 2, 4, 2, 4, (px, y, z) => (g.at(px, y, z) && !g.at(px, y, z + 1) ? C.gold : null));
-  return { grid: g, grip: [13.5, 2, 1] };
+  return { grid: g, grip: [13.5, 3.5, 1] };
 };
 const notebook = (): ThingModel => {
   const g = block(15, 10, 9);

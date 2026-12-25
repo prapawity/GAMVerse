@@ -2,7 +2,7 @@ import { GROUND_SHADOW, type FigureSprite } from "@gammyverse/shared";
 import { blit, paintCanvas, withinBudget, type Picture } from "./spriteCanvas";
 
 type FigurePicture = { body: Picture; shadow: Picture };
-export type FigureDrawing = { /** The point between the feet on screen, in CSS pixels. */ x: number; y: number; pxPerM: number };
+export type FigureDrawing = { /** The point between the feet on screen, in CSS pixels. */ x: number; y: number; pxPerM: number; /** false: on a seat or in a vehicle nobody throws a shadow on the floor. */ shadow?: boolean };
 
 const SHADOW_PIXEL = ((Math.round(GROUND_SHADOW.alpha * 255) << 24) | GROUND_SHADOW.colour) >>> 0;
 const painted = (sprite: FigureSprite): FigurePicture => ({
@@ -21,10 +21,10 @@ export class FigurePictures {
    * Draws the picture `group|moment`, painting it first when it is new and this frame still has time.
    * @returns false when there is nothing to show yet; the frame then asks to be drawn again
    */
-  draw(ctx: CanvasRenderingContext2D, group: string, moment: string, paint: () => FigureSprite, { x, y, pxPerM }: FigureDrawing): boolean {
+  draw(ctx: CanvasRenderingContext2D, group: string, moment: string, paint: () => FigureSprite, { x, y, pxPerM, shadow = true }: FigureDrawing): boolean {
     const picture = this.find(group, `${group}|${moment}`, paint);
     if (!picture) return false;
-    blit(ctx, picture.shadow, x, y, pxPerM);
+    if (shadow) blit(ctx, picture.shadow, x, y, pxPerM);
     blit(ctx, picture.body, x, y, pxPerM);
     return true;
   }

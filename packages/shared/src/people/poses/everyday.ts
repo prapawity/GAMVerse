@@ -1,7 +1,7 @@
 import type { Vec3 } from "../../figures/placement.js";
 import { armTo, armsTo } from "../armReach.js";
 import type { PersonPose } from "../personPose.js";
-import { abs, clip, cos, FULL, max, PI, sin } from "./clip.js";
+import { abs, clip, cos, FULL, max, PI, reached, sin } from "./clip.js";
 
 /** Thighs ahead, shins down. The trunk sinks so that the legs lie on the seat. */
 export const SEAT_DROP = -6;
@@ -31,7 +31,7 @@ export const EVERYDAY = [
   clip("idle", 3.2, 4, (at) => { const b = breath(at); return { body: { shift: [0, b * -0.6, 0] }, armL: { turn: [0, 0, -0.05 - b * 0.05] }, armR: { turn: [0, 0, 0.05 + b * 0.05] }, eyes: blink(at) }; }, { beats: BLINKS }),
   clip("walk", 0.8, 8, (at) => stride(at, 0.62, 1, 0.04)),
   clip("run", 0.52, 8, (at) => stride(at, 0.95, 2, 0.16)),
-  clip("sit", 4, 4, (at) => ({ ...seated, body: seatedBody(breath(at) * -0.6), ...armsTo([5.5, 12, 7.5]), eyes: blink(at) }), { beats: BLINKS }),
-  clip("type", 1.2, 4, (at) => { const tap = (p: number) => max(0, sin(at * FULL + p)) * 1.6; return { ...seated, body: seatedBody(0, [0.06, 0, 0]), ...armTo("L", [4.5, 13 + tap(0), 9.5]), ...armTo("R", [4.5, 13 + tap(PI), 9.5]) }; }),
+  clip("sit", 4, 4, (at) => ({ ...seated, body: seatedBody(breath(at) * -0.6), ...armsTo([7, 10.5, 6], [1, -0.4, -0.3]), side: reached("R", [7, 13, 7], [9.5, 14, 1]), eyes: blink(at) }), { beats: BLINKS }),
+  clip("type", 1.2, 4, (at) => { const tap = (p: number) => max(0, sin(at * FULL + p)) * 3; return { ...seated, body: seatedBody(0, [0.06, 0, 0]), ...armTo("L", [4.5, 14 + tap(0), 10]), ...armTo("R", [4.5, 14 + tap(PI), 10]), side: { ...reached("R", [7, 16 + tap(PI), 13], [9.5, 14, 3]), ...reached("L", [6, 12 + tap(0), 15], [8, 12, 6]) }, head: { turn: [0.14, 0, 0] } }; }),
   clip("sleep", 4, 2, (at) => ({ body: { shift: [0, LYING_ON + (1 - cos(at * FULL)) * 0.3, LYING_MIDDLE], turn: [-PI / 2, 0, 0] }, armL: { turn: [0, 0, -0.1] }, armR: { turn: [0, 0, 0.1] }, eyes: "closed" })),
 ] as const;

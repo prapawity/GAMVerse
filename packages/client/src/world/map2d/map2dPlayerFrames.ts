@@ -3,10 +3,12 @@ import { GroundFollower } from "../groundFollower";
 import { smoothAvatarPose, isPoseSettled } from "./avatarPoseSmoother";
 import { advanceMap2dAvatarVisual, createMap2dAvatarVisual, type Map2dPlayer, type Map2dRenderedPlayer } from "./map2dAvatarVisual";
 
+/** The same gesture begun again starts over: then less of it has passed than before. */
+const sameGesture = (current: Map2dPlayer["gesture"], target: Map2dPlayer["gesture"]) => current?.id === target?.id && (target?.elapsedS ?? 0) >= (current?.elapsedS ?? 0);
 function sameMetadata(current: Map2dPlayer, target: Map2dPlayer): boolean {
   return current.displayName === target.displayName && current.username === target.username && current.isMaintainer === target.isMaintainer &&
     current.status === target.status && current.handRaised === target.handRaised && current.talking === target.talking && current.thing === target.thing &&
-    current.gesture?.id === target.gesture?.id && current.characterId === target.characterId && current.petId === target.petId && current.sittingPropId === target.sittingPropId &&
+    sameGesture(current.gesture, target.gesture) && current.characterId === target.characterId && current.petId === target.petId && current.sittingPropId === target.sittingPropId &&
     current.vehicleId === target.vehicleId && current.vehiclePropId === target.vehiclePropId && current.vehiclePropX === target.vehiclePropX &&
     current.vehiclePropZ === target.vehiclePropZ && current.vehiclePropRotation === target.vehiclePropRotation;
 }

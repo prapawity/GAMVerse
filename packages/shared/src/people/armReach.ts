@@ -3,8 +3,8 @@ import { JOINTS } from "./personBody.js";
 import type { Hand, PersonPose } from "./personPose.js";
 
 const SHOULDER: Vec3 = JOINTS.shoulder, UPPER = JOINTS.shoulder[1] - JOINTS.elbow[1], FORE = JOINTS.elbow[1] - JOINTS.palm[1];
-/** Hands that hang down. */
-export const PALM_REST: Vec3 = JOINTS.palm;
+/** Arms that hang down. */
+export const PALM_REST: Vec3 = JOINTS.palm, ELBOW_REST: Vec3 = JOINTS.elbow;
 /** Elbows go down, a little out and back. */
 const ELBOW_DOWN: Vec3 = [0.5, -1, -0.35];
 const NEARLY_STRAIGHT = 0.999, SMALL = 1e-4;
@@ -16,12 +16,15 @@ const unit = (v: Vec3): Vec3 => { const n = Math.hypot(...v) || 1; return [v[0] 
 /** The turn that brings a hanging limb into a direction. */
 const turnTo = ([x, y, z]: Vec3): Vec3 => [Math.atan2(-z, -y), 0, Math.asin(Math.max(-1, Math.min(1, x)))];
 
-/** Turns the upper arm into one direction and the forearm into another, and moves the shoulder. Numbers for the right side. */
-function bentArm(hand: Hand, upper: Vec3, fore: Vec3, shift: Vec3): PersonPose {
+/**
+ * Turns the upper arm into one direction and the forearm into another, and moves the shoulder. `longer` moves the forearm
+ * on along itself. Numbers for the right side.
+ */
+function bentArm(hand: Hand, upper: Vec3, fore: Vec3, shift: Vec3, longer = 0): PersonPose {
   const turn = turnTo(upper), a = Math.cos(turn[0]), b = Math.sin(turn[0]), e = Math.cos(turn[2]), f = Math.sin(turn[2]), side = hand === "R" ? 1 : -1;
   // The forearm hangs on the upper arm, so its direction is seen from there.
-  const bent = turnTo([e * fore[0] + a * f * fore[1] + f * b * fore[2], -f * fore[0] + a * e * fore[1] + e * b * fore[2], -b * fore[1] + a * fore[2]]);
-  return { [`arm${hand}`]: { turn: [turn[0], 0, turn[2] * side], shift: [shift[0] * side, shift[1], shift[2]] }, [`fore${hand}`]: { turn: [bent[0], 0, bent[2] * side] } };
+  const seen: Vec3 = [e * fore[0] + a * f * fore[1] + f * b * fore[2], -f * fore[0] + a * e * fore[1] + e * b * fore[2], -b * fore[1] + a * fore[2]], bent = turnTo(seen);
+  return { [`arm${hand}`]: { turn: [turn[0], 0, turn[2] * side], shift: [shift[0] * side, shift[1], shift[2]] }, [`fore${hand}`]: { turn: [bent[0], 0, bent[2] * side], ...(longer && { shift: [seen[0] * longer * side, seen[1] * longer, seen[2] * longer] }) } };
 }
 
 /**
@@ -38,6 +41,11 @@ export function armTo(hand: Hand, palm: Vec3, elbow: Vec3 = ELBOW_DOWN): PersonP
 export function handTo(hand: Hand, palm: Vec3, forearm: Vec3): PersonPose {
   const fore = unit(forearm), way = plus(plus(palm, fore, -FORE), SHOULDER, -1), upper = unit(way);
   return bentArm(hand, upper, fore, plus(way, upper, -UPPER));
+}
+/** The same through a given elbow, however far that is: for pictures, which stretch the sleeves (personPicture.ts). */
+export function longArm(hand: Hand, palm: Vec3, elbow: Vec3): PersonPose {
+  const upper = plus(elbow, SHOULDER, -1), fore = plus(palm, elbow, -1);
+  return bentArm(hand, unit(upper), unit(fore), times(unit(upper), Math.hypot(...upper) - UPPER), Math.hypot(...fore) - FORE);
 }
 /** Both palms at the same place of their side. */
 export const armsTo = (palm: Vec3, elbow?: Vec3): PersonPose => ({ ...armTo("L", palm, elbow), ...armTo("R", palm, elbow) });

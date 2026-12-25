@@ -20,7 +20,7 @@ const fullPlate = (): ThingModel => {
   g.ball(8.5, 3, 4.5, 5.6, 4.6, 3.4, (x, y, z) => (y < 2 ? null : greens[(x * 5 + y * 3 + z * 7) % 4]!));
   for (const [x, y, z] of [[5, 4, 6], [10, 5, 5], [8, 6, 3]] as const) g.box(x, y, z, 2, 2, 2, C.red);
   for (const [x, y, z] of [[7, 4, 7], [12, 3, 6], [4, 3, 6]] as const) g.box(x, y, z, 2, 1, 1, C.orange);
-  return { grid: g.box(14, 2, 2, 2, 2, 4, C.moss), grip: [13.5, 1, 1.5] };
+  return { grid: g.box(14, 2, 2, 2, 2, 4, C.moss), grip: [13.5, 0, 2.5] };
 };
 const noodleBowl = (): ThingModel => {
   const g = block(17, 12, 11);

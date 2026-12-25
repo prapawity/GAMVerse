@@ -46,5 +46,10 @@ test("a thing in the hand and the course of a gesture reach the picture", () => 
   assert.equal(update(), true);
   player.gesture = { id: "drink", elapsedS: 0.4 };
   assert.equal(update(), false, "its course asks for 12 pictures a second (markMoving), not for every frame");
+  player.gesture = { id: "drink", elapsedS: 0 };
+  assert.equal(update(), true, "the same gesture begun again starts over at once");
+  assert.equal(update(), false);
+  player.gesture = { id: "drink", elapsedS: 0.4 };
+  update();
   assert.deepEqual({ thing: frames.players.get("alice")?.thing, gesture: frames.players.get("alice")?.gesture }, { thing: "coffee", gesture: { id: "drink", elapsedS: 0.4 } });
 });

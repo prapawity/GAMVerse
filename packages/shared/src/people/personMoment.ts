@@ -1,6 +1,6 @@
 import { gestureOf } from "./gestures.js";
 import { HOLDS, type Carrying } from "./personHolds.js";
-import { mirroredPose, type Hand, type PersonPose } from "./personPose.js";
+import { mirroredPose, takeLimbs, type Hand, type PersonPose } from "./personPose.js";
 import { poseClip, type PoseClip } from "./personPoses.js";
 import { handThing, type HandThing, type HandThingId } from "./things/index.js";
 
@@ -54,19 +54,19 @@ function gestureWith({ clip, at }: Playing, carried: HandThing | undefined): Pic
 }
 
 const WHOLE_BODY = ["body", "head", "legL", "legR", "shinL", "shinR"] as const, HEAD = ["head"] as const;
+const armsOf = (hands: readonly Hand[]) => hands.flatMap((hand) => [`arm${hand}`, `fore${hand}`] as const);
 export function poseOf({ clip, at, upper, thing }: PersonMoment): PersonPose {
   const pose: PersonPose = { ...clip.sample(at) }, over = upper && (upper.mirrored ? mirroredPose(upper.clip.sample(upper.at)) : upper.clip.sample(upper.at));
   if (thing) {
-    const doing: Carrying = clip.id === "walk" || clip.id === "run" ? "walk" : clip.id === "sit" || clip.id === "type" ? "sit" : "stand";
-    Object.assign(pose, HOLDS[handThing(thing)!.hold].arms(doing, doing === "walk" ? Math.sin(at * Math.PI * 2) : 0));
+    const doing: Carrying = clip.id === "walk" || clip.id === "run" ? "walk" : clip.id === "sit" || clip.id === "type" ? "sit" : "stand", { arms, hands } = HOLDS[handThing(thing)!.hold];
+    takeLimbs(pose, arms(doing, doing === "walk" ? Math.sin(at * Math.PI * 2) : 0), [...armsOf(hands), "held"]);
   }
-  if (!over) return pose;
-  for (const joint of clip.id === "idle" ? WHOLE_BODY : HEAD) if (over[joint]) pose[joint] = over[joint];
-  for (const hand of upper!.arms) { pose[`arm${hand}`] = over[`arm${hand}`]; pose[`fore${hand}`] = over[`fore${hand}`]; }
-  if (over.held && upper!.arms.includes("R") && !upper!.mirrored) pose.held = over.held;
-  pose.eyes = over.eyes ?? pose.eyes;
-  pose.mouth = over.mouth; pose.finger = over.finger; pose.inUse = over.inUse && thing !== undefined && handThing(thing)!.use === upper!.clip.id; pose.farHand = over.farHand && !upper!.mirrored;
-  return pose;
+  if (!over || !upper) return pose;
+  takeLimbs(pose, over, (clip.id === "idle" ? WHOLE_BODY : HEAD).filter((joint) => over[joint]));
+  takeLimbs(pose, over, armsOf(upper.arms));
+  if (upper.arms.includes("R") && !upper.mirrored) takeLimbs(pose, over, ["held"]);
+  const shape = (hand: Hand) => (upper.arms.includes(hand) ? over.shapes?.[hand] : undefined);
+  return { ...pose, eyes: over.eyes ?? pose.eyes, mouth: over.mouth, pressed: over.pressed && upper.arms.length > 1, shapes: { L: shape("L"), R: shape("R") }, inUse: over.inUse && thing !== undefined && handThing(thing)!.use === upper.clip.id };
 }
 
 /** The same moment at the nearest of the few pictures that a clip has on the 2D map, and a name for that picture. */

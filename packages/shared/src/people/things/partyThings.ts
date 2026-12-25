@@ -30,7 +30,7 @@ const camera = (flash: boolean): ThingModel => {
   const g = block(19, 20, 8);
   g.softBox(3, 1, 0, 13, 8, 4, 1, (_x, y) => (y > 6 ? C.steel : C.ink)).box(7, 9, 1, 5, 2, 3, C.steel).box(4, 9, 1, 2, 1, 2, C.red).shape(5, 1, 4, 8, 8, 2, (u, v) => Math.hypot(u - 3.5, v - 3.5) <= 3.8, C.slate).shape(6, 2, 6, 6, 6, 1, (u, v) => Math.hypot(u - 2.5, v - 2.5) <= 2.8, (x, y) => (x < 9 && y > 4 ? 0xbdf0ff : C.blue));
   if (flash) g.shape(3, 8, 4, 13, 11, 1, (u, v) => { const x = Math.abs(u - 6), y = Math.abs(v - 4); return x + y < 3 || (x === 0 && y < 7) || (y === 0 && x < 7); }, 0xfff6b0, ART_EFFECT.glow);
-  return { grid: g, grip: [14.5, 3, 1] };
+  return { grid: g, grip: [14.5, 5, 1] };
 };
 const wand = (): ThingModel => {
   const g = block(11, 21, 4);
@@ -68,7 +68,7 @@ const popper = (fired: boolean): ThingModel => {
 const heartRows = ["..rrr.....rrr..", ".rrrrr...rrrrr.", "rrwwrrr.rrrrrrd", "rwwrrrrrrrrrrrd", "rwrrrrrrrrrrrrd", "rrrrrrrrrrrrrrd", ".rrrrrrrrrrrrd.", "..rrrrrrrrrrd..", "...rrrrrrrrd...", "....rrrrrrd....", ".....rrrrd.....", "......rrd......", ".......d......."] as const;
 const heart = (): ThingModel => {
   const g = block(15, 13, 5);
-  return { grid: picture(picture(g, 0, 12, 1, heartRows, { r: C.rose, w: C.rose, d: C.wine }, 3), 0, 12, 4, heartRows.map((row, v) => (v === 0 || v > 10 ? row.replace(/./g, ".") : `.${row.slice(1, -1)}.`)), { r: 0xe8344f, w: 0xffc2cb, d: 0xc3243f }), grip: [12.5, 4, 1] };
+  return { grid: picture(picture(g, 0, 12, 1, heartRows, { r: C.rose, w: C.rose, d: C.wine }, 3), 0, 12, 4, heartRows.map((row, v) => (v === 0 || v > 10 ? row.replace(/./g, ".") : `.${row.slice(1, -1)}.`)), { r: 0xe8344f, w: 0xffc2cb, d: 0xc3243f }), grip: [12.5, 6, 1] };
 };
 const balloon = (): ThingModel => {
   const g = block(18, 42, 16);

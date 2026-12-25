@@ -38,13 +38,15 @@ test("only ids from the list are accepted", () => {
 });
 
 test("no thing hides eyes or mouth, however it is carried, from the front and from both sides", () => {
+  const wrong: string[] = [];
   for (const way of WAYS) for (const facing of [0, 1, 3] as const) for (const [what, [one, other]] of [["eyes", EYES], ["mouth", MOUTH]] as const) {
     const free = faceSeen(poseOf(pictureOf(personMoment(way, 0)).moment), facing, undefined, one, other);
     for (const { id } of HAND_THINGS) {
       const seen = faceSeen(posed(id, way), facing, heldPart(id), one, other);
-      assert.ok(seen >= free, `${id}, ${way.motion}, facing ${facing}: ${seen} of ${free} pixels of the ${what} are left`);
+      if (seen < free) wrong.push(`${id}, ${way.motion}, facing ${facing}: ${seen} of ${free} pixels of the ${what} are left`);
     }
   }
+  assert.deepEqual(wrong, []);
 });
 
 test("every thing can be seen in the hand and stays above the floor", () => {
@@ -68,7 +70,7 @@ test("how a thing is held changes the arms while people stand, walk and sit", ()
     const thing = HAND_THINGS.find((one) => one.hold === hold)!.id;
     for (const way of WAYS) assert.notEqual(arms(thing, way), arms(undefined, way), `${hold}, ${way.motion}`);
   }
-  for (const way of WAYS) assert.equal(new Set(["coffee", "briefcase", "box", "broom", "umbrella-open", "guitar"].map((id) => arms(id as HandThingId, way))).size, Object.keys(HOLDS).length, `every hold is another pose, ${way.motion}`);
+  for (const way of WAYS) assert.equal(new Set(["coffee", "umbrella", "briefcase", "box", "broom", "umbrella-open", "guitar"].map((id) => arms(id as HandThingId, way))).size, Object.keys(HOLDS).length, `every hold is another pose, ${way.motion}`);
 });
 
 test("each thing is another picture with another name", () => {
@@ -81,6 +83,6 @@ test("writing is never mirrored and always turned to the viewer", () => {
   for (const { id } of HAND_THINGS.filter((one) => "written" in one && one.written)) for (const facing of [0, 1, 2, 3] as const) {
     const shape = (grid: HeldPart["grid"]) => { const front: number[] = []; for (let y = 0; y < grid.ny; y += 1) for (let x = 0; x < grid.nx; x += 1) { let z = grid.nz - 1; while (z > 0 && !grid.at(x, y, z)) z -= 1; front.push(grid.at(x, y, z) & 0xffffff); } return front; };
     // The camera sees the figure turned by its facing, so the thing turned the same way must be the original.
-    assert.deepEqual(shape(heldInView(heldPart(id), facing).grid.turned(facing)), shape(heldPart(id).grid), `${id}, facing ${facing}`);
+    assert.deepEqual(shape(heldInView(heldPart(id), facing).part.grid.turned(facing)), shape((heldPart(id)[facing % 2 ? "side" : "front"] ?? heldPart(id)).grid), `${id}, facing ${facing}`);
   }
 });

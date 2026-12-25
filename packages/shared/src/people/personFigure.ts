@@ -1,4 +1,4 @@
-import type { ArtGrid } from "../voxelArt/index.js";
+import { ArtGrid, cellColour, PERSON_FRONT_LIGHT } from "../voxelArt/artGrid.js";
 import type { FigurePart, Skeleton } from "../figures/figure.js";
 import { assembled, figureSprite, placeJoints, ROWS_REPEAT, trimmed, type Facing, type FigureSprite } from "../figures/figure.js";
 import { combine, moved, movedTo, placementOf, STILL, turnOnly, type JointPose, type Placement, type Vec3 } from "../figures/placement.js";
@@ -8,13 +8,15 @@ import { laterPart } from "./laterPart.js";
 import { bodyParts, JOINTS } from "./personBody.js";
 import { happyGrid, headCorner, headGrid, lidsGrid, mouthGrid, type HeadShape } from "./personHead.js";
 import type { PersonLook } from "./personLook.js";
-import { mirroredPose, type PersonJoint, type PersonPose } from "./personPose.js";
-import { fingerParts } from "./poses/finger.js";
-import { frownGrid, sadGrid, wideGrid } from "./poses/feelingFaces.js";
-import { heldInView, swapsHands, tippedInView, type HeldPart } from "./things/heldPart.js";
+import { movedOnRows, onFixedRows, poseInPicture, drawnArm } from "./personPicture.js";
+import { mirroredPose, type Hand, type PersonPose } from "./personPose.js";
+import { handParts, pressedHands } from "./poses/hands.js";
+import { handsInPicture } from "./poses/pictureHands.js";
+import { frownGrid, sadGrid, sideMouth, upGrid, wideGrid, yawnGrid } from "./poses/feelingFaces.js";
+import { heldInView, tippedInView, type HeldPart } from "./things/heldPart.js";
 
 /** Parts that show only in some poses. */
-export const PERSON_EXTRAS = ["closed", "happy", "sad", "wide", "frown", "mouth", "fingerL", "fingerR"] as const;
+export const PERSON_EXTRAS = ["closed", "happy", "sad", "wide", "up", "frown", "mouth", "yawn", "fingerL", "fingerR", "palmL", "palmR", "thumbL", "thumbR", "pressed"] as const;
 export type PersonExtra = (typeof PERSON_EXTRAS)[number];
 export type PersonPart = FigurePart<PersonBone | "held"> & { only?: PersonExtra };
 
@@ -34,37 +36,35 @@ export const PERSON_SKELETON: Skeleton<PersonBone> = {
 /** Where a hand holds a thing. A thing's own point (0, 0, 0) goes there. */
 export const PALM: Vec3 = JOINTS.palm;
 
-/** What lies over the usual face in some poses. The corners of the mouth are not seen from the side. */
+/** What lies over the usual face in some poses. Seen from the side nobody pulls down the corners of the mouth. */
 const FACES: readonly (readonly [PersonExtra, (look: PersonLook, shape: HeadShape) => ArtGrid])[] = [
-  ["closed", lidsGrid], ["happy", happyGrid], ["sad", sadGrid], ["wide", wideGrid], ["mouth", (_look, shape) => mouthGrid(shape)!], ["frown", frownGrid],
+  ["closed", lidsGrid], ["happy", happyGrid], ["sad", sadGrid], ["wide", wideGrid], ["up", upGrid],
+  ["mouth", (_look, shape) => mouthGrid(shape) ?? sideMouth(shape)], ["yawn", (_look, shape) => yawnGrid(shape)], ["frown", frownGrid],
 ];
 
 export function personParts(look: PersonLook, view: HeadView): PersonPart[] {
   const shape = HEADS[view], at = headCorner(shape), corner: Vec3 = [at.x, at.y + JOINTS.neck[1], at.z + shape.forward];
   const parts: PersonPart[] = bodyParts(look, shape.sideEyes);
   parts.push({ joint: "head", grid: headGrid(look, shape), corner });
-  for (const [only, build] of FACES) if (!shape.sideEyes || (only !== "frown" && only !== "mouth")) parts.push(laterPart({ joint: "head", only, corner }, () => build(look, shape)));
-  parts.push(...fingerParts(look));
+  for (const [only, build] of FACES) if (only !== "frown" || !shape.sideEyes) parts.push(laterPart({ joint: "head", only, corner }, () => build(look, shape)));
+  if (view === "round") parts.push(...handParts(look), pressedHands(look));
   return parts;
 }
 
-export const showsExtra = (extra: PersonExtra, pose: PersonPose): boolean =>
-  extra === "mouth" ? pose.mouth === true : extra === "frown" ? pose.eyes === "sad" && !pose.mouth : extra === "fingerL" ? pose.finger === "L" : extra === "fingerR" ? pose.finger === "R" : pose.eyes === extra;
+export function showsExtra(extra: PersonExtra, pose: PersonPose): boolean {
+  if (extra === "mouth") return pose.mouth === true;
+  if (extra === "yawn" || extra === "frown") return pose.mouth === extra;
+  if (extra === "pressed") return pose.pressed === true;
+  return pose.eyes === extra || pose.shapes?.[extra.at(-1) as Hand] === extra.slice(0, -1);
+}
 export const personShows = (part: PersonPart, pose: PersonPose) => !part.only || showsExtra(part.only, pose);
 
-/**
- * Joints of a person, and the thing in the hand. `flat` is for sprites: a turned head would smear the few pixels of a face.
- * `farSide` is the side away from the viewer in a picture from the side, -1 or 1. The head is narrower there, so hands
- * beside it come closer, and one held up behind it is moved until it shows above.
- */
+/** Joints of a person, and the thing in the hand. `flat` is for the picture of one side: a turned head would smear the few pixels of a face. */
 export function placePerson(pose: PersonPose, flat = false, facing: Facing = 0): Record<PersonBone | "held", Placement> {
-  const farSide = facing === 1 ? 1 : facing === 3 ? -1 : 0;
   const places = placeJoints(PERSON_SKELETON, (joint) => (isCloth(joint) ? clothPose(joint, pose) : pose[joint]));
-  if (flat && places.body[4] > LYING) places.head = steppedHead(places.body, pose.head, facing);
-  if (farSide && places.body[4] > LYING) sideStance(places, pose, farSide);
-  if (farSide) for (const [side, hand] of [[-1, "L"], [1, "R"]] as const) {
-    const high = moved(places[`fore${hand}`], side < 0 ? mirrored(PALM) : PALM)[1];
-    if (high > BESIDE_HEAD) for (const joint of [`arm${hand}`, `fore${hand}`] as const) places[joint] = combine([1, 0, 0, 0, 1, 0, 0, 0, 1, -side * NARROWER, side === farSide && high > HELD_UP ? ABOVE_HEAD : 0, 0], places[joint]);
+  if (flat && places.body[4] > LYING) {
+    places.head = steppedHead(places.body, pose.head, facing);
+    if (facing % 2) sideStance(places, pose, facing === 1 ? 1 : -1);
   }
   const turned = placementOf({ turn: pose.held ?? [0, 0, 0] }, [0, 0, 0]), palm = pose.hand === "L" ? moved(places.foreL, mirrored(PALM)) : moved(places.foreR, PALM);
   // A sprite has too few pixels to show a thing that leans with every step: it stays upright and moves by whole cubes.
@@ -72,15 +72,14 @@ export function placePerson(pose: PersonPose, flat = false, facing: Facing = 0):
 }
 /** Below this upright share of the trunk the person lies down, and the head turns with the trunk. */
 const LYING = 0.6;
-/** A palm this high lies beside the head, which is so many cubes narrower on each side than from the front. */
-const BESIDE_HEAD = 21, HELD_UP = 26, ABOVE_HEAD = 9, NARROWER = (HEADS.front.width - HEADS.side.width) / 2;
 const NOD_DOWN = 4, NOD_AHEAD = 6, TILT_ASIDE = 8;
 /** Heads lean ahead of the neck. Seen from behind that would lift them in the picture, and people would grow when they turn. */
 const LEAN_FROM_BEHIND = 2;
 /** A nod becomes one step down and ahead, a tilt one step to the side. */
 function steppedHead(trunk: Placement, head: JointPose | undefined, facing: Facing): Placement {
   const neck = JOINTS.neck, [x = 0, , z = 0] = head?.turn ?? [], [dx, dy, dz] = head?.shift ?? [0, 0, 0], [nx, ny, nz] = moved(trunk, neck);
-  return movedTo(STILL, [Math.round(nx - neck[0] + dx - z * TILT_ASIDE), Math.round(ny - neck[1] + dy - Math.abs(x) * NOD_DOWN), Math.round(nz - neck[2] + dz + x * NOD_AHEAD - (facing === 2 ? LEAN_FROM_BEHIND : 0))]);
+  // Seen from the side, a step to the side would only look like one up or down.
+  return movedTo(STILL, onFixedRows([nx - neck[0] + (facing % 2 ? 0 : dx - z * TILT_ASIDE), ny - neck[1] + dy - Math.abs(x) * NOD_DOWN, nz - neck[2] + dz + x * NOD_AHEAD - (facing === 2 ? LEAN_FROM_BEHIND : 0)], facing));
 }
 
 /** Somebody standing still, as one model: for picker cards. */
@@ -97,9 +96,18 @@ export function personSpriteParts(look: PersonLook): PersonSpriteParts {
   return { get front() { return (front ??= kept("front")); }, get side() { return (side ??= kept("side")); } };
 }
 
-/** Somebody who lies on their back shows the whole face from every side. Seen from the east the right hand would be behind the body, so there the figure does everything with the left one. */
+/**
+ * Somebody who lies on their back shows the whole face from every side. What the right hand does must be seen, so in a
+ * picture from the east, where that hand is behind the body, the figure does everything with the left one.
+ */
 export function personSprite(parts: PersonSpriteParts, pose: PersonPose, facing: Facing, held?: HeldPart): FigureSprite {
-  const tipped = held ? { ...pose, held: tippedInView(held, facing, pose.held) } : pose, seen = swapsHands(facing, held?.farHand || pose.farHand) ? mirroredPose(tipped) : tipped;
-  const places = placePerson(seen, true, facing), own: PersonPart[] = (facing % 2 && places.body[4] > LYING ? parts.side : parts.front).filter((part) => personShows(part, seen));
-  return figureSprite(assembled(held ? [...own, heldInView(held, facing)] : own, places, ROWS_REPEAT), facing);
+  const own = poseInPicture(pose, facing), tipped = held ? { ...own, held: tippedInView(held, facing, own.held) } : own, seen = facing === 1 ? mirroredPose(tipped) : tipped, places = placePerson(seen, true, facing);
+  const person = facing % 2 && places.body[4] > LYING ? parts.side : parts.front, skin = cellColour(person.find(({ joint }) => joint === "foreR")!.grid.at(1, 1, 1));
+  const shown: FigurePart[] = person.filter((part) => personShows(part, seen)).map((part) => drawnArm(part, seen)), hands = handsInPicture(seen, places, skin, facing);
+  if (held) {
+    const { part, fingers } = heldInView(held, facing);
+    if (!seen.held?.some(Boolean)) places.held = movedOnRows(places.held, facing, part.corner[1]);
+    shown.push(part, ...fingers.map(({ corner, size: [w, h, d] }) => ({ joint: "held", grid: new ArtGrid(w, h, d, PERSON_FRONT_LIGHT).box(0, 0, 0, w, h, d, skin), corner })));
+  }
+  return figureSprite(assembled([...shown, ...hands.parts], { ...places, ...hands.at }, ROWS_REPEAT), facing);
 }

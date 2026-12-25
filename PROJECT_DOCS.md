@@ -228,6 +228,12 @@ then things to click, then the ground. Nothing is told by colour alone.
 7. Measured speed: 100 people moving, tick time, traffic for each person, time to the first picture; before and after for each change.
 8. Split of the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`), then the Rust realtime server behind the same tests.
 
+### Gestures and things in the hand reach the game
+The poses, gestures and things are ready in `shared/src/people` and both views draw them, but nothing sends them yet. One step, one PR:
+1. Room (`offices/personSignals.ts`, called by `OfficeRoom`): messages "gesture" and "thing", checked with `isGestureId` and `isHandThingId`, limited in rate; state fields for the thing, the gesture and the time it began. Test: unknown ids are refused and change nothing.
+2. A menu built from `GESTURES` and `HAND_THINGS` in their groups, with `thingSprite` on the buttons and names in Thai and English.
+3. `WorldCanvas` hands both fields to the 2D map (`Map2dPlayer.thing`, `.gesture`) and to `PersonAnimator` (`personActivity`); the seconds count from the start time, so that the same gesture can begin again.
+
 ### Character and world improvements
 - Walk to desk is in the bottom dock; the character picker groups GAMVerse's own cast by its eight guilds of ten. Aircraft rise visually when occupied and pets have additional species features.
 - Each member of the cast has a named dance of their own. The names are new; let the movements follow them (a fillet, a waltz, a snow-plough arc), one guild at a time.

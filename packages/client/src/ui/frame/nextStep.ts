@@ -76,7 +76,7 @@ function ofTalk({ talk, shared, nowMs }: FrameState): Step | null {
   const speaker = talk.people.find((person) => person.talking), sharing = shared && (shared.by === "me" ? (["shared.mine"] as const) : (["shared.isSharing", { name: shared.name }] as const));
   const text: Said = speaker ? ["talk.isTalking", { name: speaker.name }] : sharing ?? ["step.nobodyTalks"];
   const about: Said[] = talk.recording ? [["step.beingRecorded"]] : [], people: Said = ["talk.people", { count: talk.people.length + 1 }];
-  if (talk.kind === "meeting") about.push(talk.title ?? people, ...(talk.untilMs ? [["step.until", { time: clock(talk.untilMs) }] as const] : []));
+  if (talk.kind === "meeting") about.push(...(talk.recording ? [] : [talk.title ?? people]), ...(talk.untilMs ? [["step.until", { time: clock(talk.untilMs) }] as const] : []));
   else about.push(people, ["talk.minutes", { count: Math.max(1, Math.floor((nowMs - talk.sinceMs) / 60_000)) }]);
   return step({ kind: "talk", icon: speaker ? "talking" : talk.recording ? "record" : "people", look: speaker ? "live" : undefined, text, sub: about, brief: { text, sub: [talk.recording ? ["step.beingRecorded"] : talk.untilMs ? ["step.until", { time: clock(talk.untilMs) }] : people] } });
 }
@@ -96,7 +96,7 @@ function ofAppointment({ appointments, nowMs, office }: FrameState): Step | null
 function ofNothing({ office, me, appointments }: FrameState): Step {
   const free = appointments.state === "ready";
   return step({
-    kind: "none", icon: free ? "calendar" : "pin", text: free ? ["step.noAppointments"] : ["step.atPlace", { name: office.place }], sub: office.here === null ? [] : [["step.hereNow", { count: office.here }]],
+    kind: "none", icon: free ? "calendar" : "pin", text: free ? ["step.noAppointments"] : ["step.atPlace", { name: office.place }], sub: office.here === null ? [] : [["step.hereNow", { count: office.here }]], brief: free ? { text: ["step.noAppointments"], sub: [] } : undefined,
     main: me.hasDesk && !me.atDesk ? act("walk", ["me.goToMyDesk"], "goToMyDesk") : act("people", ["step.findPeople"], "open", "people"),
   });
 }
@@ -113,7 +113,7 @@ export function steps(state: FrameState): readonly Step[] {
   if (audience.toAll) found.push(step({ kind: "onAir", icon: "sound", look: "live", asks: true, text: ["step.onAir"], sub: [["step.onAirHelp"]], main: act("close", ["step.stopSpeaking"], "stopSpeakingToAll") }));
   // Alone it is no problem, and the next appointment matters more.
   if (state.me.hearsNobody && (state.talk || matters.some((matter) => matter.kind === "speech"))) found.push(step({ kind: "hearsNobody", icon: "sound", off: true, look: "problem", text: ["step.hearsNobody"], sub: [], main: act("sound", ["voice.hearAgain"], "hearOthers", true) }));
-  if (furnish) found.push(step({ kind: "furnish", icon: "furnish", text: furnish.placing ? ["step.furnish"] : ["step.furnishChoose"], sub: [["step.furnishHelp"]] }));
+  if (furnish) found.push(step({ kind: "furnish", icon: "furnish", text: furnish.placing ? ["step.furnish"] : ["step.furnishChoose"], sub: [["step.furnishHelp"]], brief: { text: furnish.placing ? ["step.furnish"] : ["step.furnishChoose"], sub: [] } }));
   for (const more of [ofTalk(state), ofAppointment(state), ofNothing(state)]) if (more) found.push(more);
   return found.sort((a, b) => a.rank - b.rank);
 }

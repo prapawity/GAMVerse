@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useWords } from "../words/useWords";
-import { Button, Choice, Icon, Pages, Panel, PersonRow, PersonStateLine, SearchField, StateNote } from "../kit";
+import { Button, Choice, Icon, Pages, Panel, PersonRow, SearchField, StateNote } from "../kit";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
 import type { Person } from "./frameState";
 import { findPeople, listWith, peopleOf, type PeopleTab } from "./peopleList";
@@ -22,6 +22,7 @@ export function PeoplePanel() {
   const people = useFrame((state) => state.people);
   const chosen = useFrame((state) => state.chosen);
   const office = useFrame((state) => state.office);
+  const saysDone = useFrame((state) => state.done !== null);
   const [typed, setTyped] = useState("");
   const [tab, setTab] = useState<PeopleTab>("here");
   const search = useDeferredValue(typed);
@@ -52,10 +53,11 @@ export function PeoplePanel() {
   const flat = low && !phone;
   const searchField = <SearchField first label={say(tight || low ? "people.searchShort" : "people.search")} value={typed} onChange={(value) => { setTyped(value); wishes.choose(null); }} />;
 
-  return <Panel title={say("rail.people")} staysOpen={Boolean(person)} beside={flat ? searchField : undefined} foot={person && !flat && <GoTo person={person} />} onClose={close}>
+  // On a phone the opened person needs the room of the tabs, and what has just been done the room of the next step.
+  return <Panel title={say("rail.people")} staysOpen={Boolean(person)} beside={flat ? searchField : undefined} foot={person && !flat && !(phone && saysDone) && <GoTo person={person} />} onClose={close}>
     {!flat && searchField}
     {people.state !== "ready" ? <StateNote state={people.state} /> : <>
-      {!typed.trim()
+      {phone && person ? null : !typed.trim()
         ? <Choice<PeopleTab> look="tabs" name={say("rail.people")} value={tab} onChoose={seeTab} answers={TABS.map((kind) => ({ value: kind, word: tabWord(kind) }))} />
         : list.length > 0 && !low && <h3 className="f-heading" role="status">{say("people.found", { count: list.length, all: office.all ?? all.length })}</h3>}
       {list.length === 0
@@ -96,8 +98,8 @@ function OpenPerson({ person, withStep }: { person: Person; withStep: boolean })
     <Button icon="back" word={say("people.lessTools")} onPress={() => setMore(false)} />
   </div>;
   return <>
-    {!low && <div className="f-about">
-      <PersonStateLine state={person.state} more={person.more} />
+    {!low && (person.more || person.place) && <div className="f-about">
+      {person.more && <span className="k-state-line"><Icon name="clock" />{person.more}</span>}
       {person.place && <span className="k-state-line"><Icon name="pin" />{person.place}</span>}
     </div>}
     {busy && <p className="f-text">{say("people.closed")}</p>}

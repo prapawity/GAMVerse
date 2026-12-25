@@ -107,24 +107,22 @@ export function RoomsPanel() {
         <div className="f-hours" aria-hidden="true">{HOURS.map((hour, at) => (!narrow || FEW_HOURS.has(hour)) && <span key={hour} style={{ left: share(at / (HOURS.length - 1)) }}>{String(hour).padStart(2, "0")}:00</span>)}</div>
         {rooms.map((one) => <RoomLine key={one.id} room={one} dayMs={dayMs} nowMs={nowMs} mine={one === room ? span : null} onPress={() => chooseRoom(one)} />)}
         <div className="f-key" aria-hidden="true"><span><i />{say("rooms.free")}</span><span className="is-taken"><i />{say("rooms.taken")}</span><span className="is-mine"><i />{say("rooms.yourTime")}</span></div>
-        <div className="f-form">
-          <div className="f-line"><span>{say("rooms.start")}</span>
-            {other && span ? <div className="f-stepper">
-              <Button icon="left" word={say(narrow ? "rooms.earlierShort" : "rooms.earlier")} onPress={() => startAt(moveStart(span.fromMs, -1, dayMs, nowMs, lengthMs))} />
-              <strong role="status">{clock(span.fromMs)}</strong>
-              <Button icon="right" word={say(narrow ? "rooms.laterShort" : "rooms.later")} onPress={() => startAt(moveStart(span.fromMs, 1, dayMs, nowMs, lengthMs))} />
-            </div> : <Choice<number> look={narrow ? "short" : "answers"} name={say("rooms.start")} value={span?.fromMs ?? 0} onChoose={(value) => { if (value === 0) setOther(true); else startAt(value); }}
-              answers={[...offersNow(start, ask).slice(0, STARTS_SHOWN).map((at) => ({ value: at, word: clock(at) })), { value: 0, word: say("rooms.otherTime") }]} />}
-          </div>
-          <div className="f-line"><span>{say("rooms.length")}</span>
-            <Choice<number> look={narrow ? "short" : "answers"} name={say("rooms.length")} value={length} onChoose={chooseLength}
-              answers={LENGTHS_MIN.map((minutes) => ({ value: minutes, word: minutes < 60 ? say("rooms.minutes", { count: minutes }) : say("rooms.hours", { count: minutes / 60 }) }))} />
-          </div>
-          <label className="f-line"><span>{say("rooms.about")}</span>
-            <span className="k-field"><input value={about} placeholder={say("rooms.about.hint")} maxLength={ABOUT_MOST} onChange={(event) => setAbout(event.target.value)} /></span>
-          </label>
-          {booking.problem && <p className="k-problem" role="alert"><Icon name="warn" />{booking.problem}</p>}
+        <div className="f-line"><span>{say("rooms.start")}</span>
+          {other && span ? <div className="f-stepper">
+            <Button icon="left" word={say(narrow ? "rooms.earlierShort" : "rooms.earlier")} onPress={() => startAt(moveStart(span.fromMs, -1, dayMs, nowMs, lengthMs))} />
+            <strong role="status">{clock(span.fromMs)}</strong>
+            <Button icon="right" word={say(narrow ? "rooms.laterShort" : "rooms.later")} onPress={() => startAt(moveStart(span.fromMs, 1, dayMs, nowMs, lengthMs))} />
+          </div> : <Choice<number> look={narrow ? "short" : "answers"} name={say("rooms.start")} value={span?.fromMs ?? 0} onChoose={(value) => { if (value === 0) setOther(true); else startAt(value); }}
+            answers={[...offersNow(start, ask).slice(0, STARTS_SHOWN).map((at) => ({ value: at, word: clock(at) })), { value: 0, word: say("rooms.otherTime") }]} />}
         </div>
+        <div className="f-line"><span>{say("rooms.length")}</span>
+          <Choice<number> look={narrow ? "short" : "answers"} name={say("rooms.length")} value={length} onChoose={chooseLength}
+            answers={LENGTHS_MIN.map((minutes) => ({ value: minutes, word: minutes < 60 ? say("rooms.minutes", { count: minutes }) : say("rooms.hours", { count: minutes / 60 }) }))} />
+        </div>
+        <label className="f-line"><span>{say("rooms.about")}</span>
+          <span className="k-field"><input value={about} placeholder={say("rooms.about.hint")} maxLength={ABOUT_MOST} onChange={(event) => setAbout(event.target.value)} /></span>
+        </label>
+        {booking.problem && <p className="k-problem" role="alert"><Icon name="warn" />{booking.problem}</p>}
         {phone && !done && myBookings(true)}
       </Pages>}
   </Panel>;

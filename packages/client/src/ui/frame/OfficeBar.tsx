@@ -77,7 +77,7 @@ function Now() {
   // Large letters in a talk: the green tile already says who speaks, so the room belongs to the letters of the buttons. A problem is always said.
   if (inTalk && letters > 100 && step.look !== "problem") return null;
   return <>
-    <span className="f-rule" aria-hidden="true" />
+    {wide && <span className="f-rule" aria-hidden="true" />}
     <div className={`f-now${wide ? "" : " is-narrow"}`} role="status" data-gives-way>
       {(wide || step.look === "problem") && <span className={`f-now-picture is-${step.look ?? "usual"}`}><Icon name={step.icon} off={step.off} size="m" /></span>}
       <span className="f-now-words"><strong className={sub.length > 0 ? "k-cut" : "f-now-alone"}>{speak(say, text)}</strong>{sub.length > 0 && <span className="k-cut">{speakAll(say, sub)}</span>}</span>

@@ -55,6 +55,7 @@ export function FurnishLow({ furnish, onChooseMore }: { furnish: Furnish; onChoo
   const say = useWords();
   const wishes = useWishes();
   const main = useMainPlace();
+  const { tight } = useRoom();
   const card = useRef<HTMLElement>(null);
   const { question, close } = useStop(furnish);
   useOpened(card, close);
@@ -68,7 +69,7 @@ export function FurnishLow({ furnish, onChooseMore }: { furnish: Furnish; onChoo
       </div>
       <div>
         <Button icon="furnish" word={say("furnish.choose")} onPress={onChooseMore} />
-        <Button kind={main === "panel" ? "main" : "quiet"} icon="tick" word={say("furnish.save")} busy={furnish.saving} onPress={() => wishes.furnish("save")} />
+        <Button kind={main === "panel" ? "main" : "quiet"} icon="tick" word={say(tight ? "furnish.saveShort" : "furnish.save")} busy={furnish.saving} onPress={() => wishes.furnish("save")} />
       </div>
     </>}
   </section>;

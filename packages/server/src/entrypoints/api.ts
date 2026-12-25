@@ -9,6 +9,7 @@ import { lobbyPageEndpoint } from "../http/lobbyEndpoints.js";
 import { requestRealtimeControl } from "../infra/realtimeControl.js";
 import { registerDeskEndpoints } from "../http/deskEndpoints.js";
 import { registerMeetingReservationEndpoints } from "../http/meetingReservationEndpoints.js";
+import { registerChatThreadEndpoints } from "../http/chatThreadEndpoints.js";
 import { chatHistoryEndpoint } from "./chatHistoryEndpoint.js";
 import { accountRoleEndpoint } from "./accountRoleEndpoint.js";
 import { accountSuspensionEndpoint } from "./accountSuspensionEndpoint.js";
@@ -600,6 +601,7 @@ function configureApi() {
         catch (error) { response.status(400).json({ error: errorMessage(error) }); }
       });
   registerShareLinkEndpoints(app);
+  registerChatThreadEndpoints(app);
   app.get("/offices/:officeId/chat", chatHistoryEndpoint);
   app.get("/health/live", (_request: AuthRequest, response: AuthResponse) => response.json({ status: "ok", service: "api" }));
   app.get("/health/ready", async (_request: AuthRequest, response: AuthResponse) => {

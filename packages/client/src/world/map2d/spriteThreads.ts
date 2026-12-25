@@ -37,8 +37,9 @@ export class SpriteThreads {
       const order = this.orders.next(turn > 0);
       if (order) this.send(thread, order);
     }
-    clearTimeout(this.rest);
-    if (this.threads.every(({ orders }) => !orders.length)) this.rest = setTimeout(() => this.stop(), REST_MS);
+    // The map asks for work after every frame, also when there is none: that does not start the rest anew.
+    if (this.threads.some(({ orders }) => orders.length)) { clearTimeout(this.rest); this.rest = undefined; }
+    else this.rest ??= setTimeout(() => this.stop(), REST_MS);
   }
 
   private send(thread: Thread, order: SpriteOrder): void { thread.orders.push(order); thread.worker.postMessage(order); }
@@ -62,6 +63,7 @@ export class SpriteThreads {
 
   private stop(): void {
     clearTimeout(this.rest);
+    this.rest = undefined;
     for (const { worker } of this.threads) worker.terminate();
     this.threads = [];
   }

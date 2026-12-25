@@ -193,12 +193,12 @@ export function groundOverviewSize(plan: Pick<GroundPlan, "widthPx" | "depthPx">
   const step = ART_VOXELS_PER_M / pxPerM;
   return { width: Math.max(1, Math.round(plan.widthPx / step)), height: Math.max(1, Math.round(plan.depthPx / step)) };
 }
-/** Rows `from` to `to` of the small picture, so that a large map can be painted over several frames. */
-export function paintGroundOverview(plan: GroundPlan, pxPerM: number, from = 0, to = groundOverviewSize(plan, pxPerM).height, view: GroundView = "above"): { width: number; height: number; pixels: Uint32Array } {
+/** Rows `from` to `to` of the small picture, or only some of its columns there, so that a large map can be painted over several frames. */
+export function paintGroundOverview(plan: GroundPlan, pxPerM: number, from = 0, to = groundOverviewSize(plan, pxPerM).height, view: GroundView = "above", columns?: readonly [from: number, to: number]): { width: number; height: number; pixels: Uint32Array } {
   // Two samples per pixel in each direction, then their average.
-  const step = ART_VOXELS_PER_M / pxPerM / 2, { width } = groundOverviewSize(plan, pxPerM), height = to - from, all = view === "map" ? heightRange(plan.floors) : { low: 0, high: 0 };
-  const north = Math.ceil((-all.low * ART_LIFT) / step), rows = height * 2 + north + Math.ceil((all.high * ART_LIFT) / step) + 1, top = (from * 2 - north) * step;
-  const floors = plan.floors.filter((floor) => touches(floor, 0, top, plan.widthPx, rows * step)), patch = samplePatch(plan, floors, step * 0.4, top + step * 0.4, width * 2, rows, step);
+  const step = ART_VOXELS_PER_M / pxPerM / 2, [west, east] = columns ?? [0, groundOverviewSize(plan, pxPerM).width], width = east - west, height = to - from, all = view === "map" ? heightRange(plan.floors) : { low: 0, high: 0 };
+  const north = Math.ceil((-all.low * ART_LIFT) / step), rows = height * 2 + north + Math.ceil((all.high * ART_LIFT) / step) + 1, top = (from * 2 - north) * step, left = west * 2 * step;
+  const floors = plan.floors.filter((floor) => touches(floor, left, top, width * 2 * step, rows * step)), patch = samplePatch(plan, floors, left + step * 0.4, top + step * 0.4, width * 2, rows, step);
   const fine = lookAtMap(plan, floors, view === "map" ? patch : { ...patch, level: new Int16Array(patch.level.length) }, 0, width * 2, north, height * 2), pixels = new Uint32Array(width * height);
   for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
     let r = 0, g = 0, b = 0;

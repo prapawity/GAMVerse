@@ -3,7 +3,7 @@ import { inRows } from "../floorRows.js";
 import type { SeededPick } from "../seededPick.js";
 import type { FreeGround } from "./freeGround.js";
 
-const MOSS: FloorLook = ["soil", "#4d7a34"];
+export const MOSS: FloorLook = ["soil", "#4d7a34"];
 /** Moss lies in soft patches where the wood is thick. A patch is wider than deep, stays this far away from everything that is used, and leaves the edge of the map alone: the wood does not end there, only the map. */
 const PATCH_M = { least: 5, most: 17, flat: 0.62, keep: 1.2, border: 0.6 } as const;
 

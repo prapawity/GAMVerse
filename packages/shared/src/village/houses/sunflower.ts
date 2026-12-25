@@ -36,7 +36,7 @@ const SOUTH: readonly Portrait[] = [
   { desk: "gv-desk-coder-walnut", at: 2.05, chair: SEAT, low: [["gv-bookshelf-low-walnut", 1.98, "gv-book-stack-warm", "gv-photo-frame-hills-walnut"]], near: [["gv-monstera-teal", 0.65, 0.75]] },
   { desk: "gv-desk-bureau-walnut", at: 0.95, chair: SEAT, onDesk: [["gv-laptop-open-mustard", 0, 0.15]], low: [["gv-planter-long-lavender-walnut", 1.02]], near: [["gv-parrot-blue", 2.35, 1.1]] },
   { desk: "gv-desk-dressed-2-walnut", at: 2.05, chair: SEAT, low: [["gv-shelf-binders-low-walnut", 1.98, "gv-radio-teal"]], near: [["gv-rubber-plant-teal", 0.6, 0.7]] },
-  { desk: "gv-desk-ledger-walnut", at: 0.95, chair: SEAT, low: [["gv-bookshelf-low-walnut", 1.02, "gv-small-daisies-teal", "gv-trophy-gold"]], near: [["gv-lamp-tripod-mustard", 2.4, 0.6]] },
+  { desk: "gv-desk-ledger-walnut", at: 0.95, chair: SEAT, low: [["gv-bookshelf-low-walnut", 1.02, "gv-small-tulips-teal", "gv-trophy-gold"]], near: [["gv-lamp-tripod-mustard", 2.4, 0.6]] },
   { desk: "gv-desk-artist-walnut", at: 2.05, chair: SEAT, low: [["gv-planter-long-mixed-walnut", 1.98]], near: [["gv-easel-flowers", 0.63, 0.75]] },
 ];
 

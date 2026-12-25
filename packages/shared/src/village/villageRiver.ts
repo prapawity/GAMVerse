@@ -31,10 +31,12 @@ function placesAt(west: number, east: number, flank: number): number[] {
   return places;
 }
 
+/** The water lies in long straight pieces, so where the edge of the terrace steps to the south the river does so earlier: by this share of a piece. */
+const PIECE_REACH = 0.3;
 /** The river bends between the terrace and the walk. It begins at the spring and leaves the map in the west. */
-export function planRiver(edge: SoftLine, { west, springX, flank }: Pick<VillageFrame, "west" | "springX" | "flank">, sideWays: readonly number[], pick: SeededPick): VillageFrame["river"] & { walk: SoftLine } {
+export function planRiver(edge: SoftLine, { west, springX, flank }: Pick<VillageFrame, "west" | "springX" | "flank">, sideWays: readonly number[], pick: SeededPick, pieceM: number): VillageFrame["river"] & { walk: SoftLine } {
   const long = pick.between(SWING_LONG_M.least, SWING_LONG_M.most), start = pick.number() * FULL_TURN, widthStart = pick.number() * FULL_TURN, xs = placesAt(west, springX, flank), east = springX + OUTSIDE_M;
-  const north: SoftLine = samples(west - OUTSIDE_M, east, SHORE_STEP_M).map((x) => ({ x, z: lineAt(edge, x) + BANK_M + (1 + Math.sin((x / long) * FULL_TURN + start)) * (SWING_M / 2) + HEAD_M * hill(x, 0, HEAD_LONG_M) + SIDE_HEAD_M * Math.max(0, ...sideWays.map((at) => hill(x, at, SIDE_HEAD_LONG_M))) + xs.reduce((sum, at) => sum + KNEE_M * hill(x, at, KNEE_LONG_M), 0) }));
+  const north: SoftLine = samples(west - OUTSIDE_M, east, SHORE_STEP_M).map((x) => ({ x, z: lineBetween(edge, x - pieceM * PIECE_REACH, x + pieceM * PIECE_REACH).south + BANK_M + (1 + Math.sin((x / long) * FULL_TURN + start)) * (SWING_M / 2) + HEAD_M * hill(x, 0, HEAD_LONG_M) + SIDE_HEAD_M * Math.max(0, ...sideWays.map((at) => hill(x, at, SIDE_HEAD_LONG_M))) + xs.reduce((sum, at) => sum + KNEE_M * hill(x, at, KNEE_LONG_M), 0) }));
   const half = (WATER_M.most - WATER_M.least) / 2, south: SoftLine = north.map(({ x, z }) => ({ x, z: z + Math.sqrt(Math.max(0, Math.min(1, (east - x) / ROUND_END_M))) * (WATER_M.least + half * (1 + Math.sin((x / WATER_LONG_M) * FULL_TURN + widthStart)) + (xs[0] === undefined ? 0 : POND_M * hill(x, xs[0], KNEE_LONG_M))) }));
   const walk: SoftLine = samples(west, Math.max(east, -west), WALK_STEP_M).map((x) => ({ x, z: lineBetween(south, x - WALK_STEP_M, x + WALK_STEP_M).south + SHORE_GREEN_M + WALK_M / 2 }));
   const places: RiverPlace[] = xs.map((x) => ({ x, z: lineAt(north, x), width: PLACE_M }));

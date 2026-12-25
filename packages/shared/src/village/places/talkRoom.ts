@@ -66,7 +66,7 @@ function beachRoom(pen: RoomPen): void {
   pen.hang("gv-surfboard-stripes-coral", w - 0.45); pen.hang("gv-surfboard-flowers-navy", w - 1.3);
   for (const side of [-0.65, 0.65]) pen.put("gv-deck-chair-coral", x + side, 2.5); for (const side of [-1, 1] as const) pen.put("gv-papasan-chair-teal", x + side * 1.75, TALK_Z + 0.5, side < 0 ? 1 : 3);
   pen.on(pen.put("gv-side-table-basket-honey", x, TALK_Z + 0.4), "gv-drink-coconut");
-  pen.put("gv-sand-pagoda", 1.15, 7.6); pen.put("gv-rubber-duck-giant-yellow", w - 0.7, 8.1); pen.put("gv-bottle-crate-teal", w - 0.6, 6.7);
+  pen.put("gv-sand-pagoda", 1.1, 7.15); pen.put("gv-rubber-duck-giant-yellow", w - 0.7, 8.1); pen.put("gv-bottle-crate-teal", w - 0.6, 6.7);
   if (w > WIDE_M) { pen.put("gv-areca-palm-basket", w - 0.9, 1.9); pen.put("gv-message-bottle-sea", 0.95, 2.6); }
   pen.hang("gv-poster-beach-coral", 4, "west"); pen.hang("gv-picture-sea-white", 4, "east");
 }

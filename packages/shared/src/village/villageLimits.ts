@@ -8,15 +8,15 @@ export const LEFT_FOR_PEOPLE = { props: 600, propsOfBigCompany: 100, floors: 20 
 export const mostProps = (bigCompany: boolean) => MAP_LIMITS.props - (bigCompany ? LEFT_FOR_PEOPLE.propsOfBigCompany : LEFT_FOR_PEOPLE.props);
 
 /** What makes a room what it is: seats, desks, everything that things stand on, and what divides it. */
-const KEPT_CATEGORIES: ReadonlySet<string> = new Set(["desks", "seating", "dividers"]), LAPTOP = "laptop";
-/** Large things are the landmarks of rooms, so they go last. */
-const LARGE_M2 = 0.8, WORTH = { large: 0.75, standing: 0.4, wall: 0.4, small: 0 } as const, GOLDEN = 0.618034;
+const KEPT_CATEGORIES: ReadonlySet<string> = new Set(["desks", "seating", "dividers"]), LAPTOP = "laptop", COFFEE = "coffee-machine";
+/** The largest things are the landmarks of rooms and houses; none of them goes while anything else is left. The coffee machine, the screen and wide pictures stay, too: people look for them. */
+const LANDMARK_M2 = 2.6, WIDE_PICTURE_M = 2.2, LARGE_M2 = 0.8, WORTH = { landmark: 2, large: 0.75, standing: 0.4, wall: 0.4, small: 0 } as const, GOLDEN = 0.618034;
 
 /** null for what always stays; else the higher, the later it goes. `n` counts objects of the same sort, so that they thin out evenly over the map. */
 function worthOf(prop: RoomLayoutProp, count: Record<keyof typeof WORTH, number>): number | null {
   const def = artModelDef(prop.asset), entry = roomPropDefinition(prop.asset);
-  if (!def || !entry || entry.interaction === "sit" || KEPT_CATEGORIES.has(def.category) || entry.placementClass === "surface" || def.model.startsWith(LAPTOP)) return null;
-  const sort = prop.elevation ? (def.wall === undefined ? "small" : "wall") : !entry.collision ? "small" : entry.width * entry.depth >= LARGE_M2 ? "large" : "standing";
+  if (!def || !entry || entry.interaction === "sit" || KEPT_CATEGORIES.has(def.category) || entry.placementClass === "surface" || def.model.startsWith(LAPTOP) || def.model.startsWith(COFFEE) || (def.wall !== undefined && entry.width >= WIDE_PICTURE_M)) return null;
+  const sort = prop.elevation ? (def.wall === undefined ? "small" : "wall") : !entry.collision ? "small" : entry.width * entry.depth >= LANDMARK_M2 ? "landmark" : entry.width * entry.depth >= LARGE_M2 ? "large" : "standing";
   count[sort] += 1;
   return WORTH[sort] + ((count[sort] * GOLDEN) % 1);
 }
@@ -26,7 +26,7 @@ const standsOn = (thing: RoomLayoutProp, base: RoomLayoutProp) => Boolean(thing.
 export function thinDecoration(map: MapPen, most: number): void {
   const tooMany = map.props.length - most;
   if (tooMany <= 0) return;
-  const count = { large: 0, standing: 0, wall: 0, small: 0 }, rated = map.props.flatMap((prop) => { const worth = worthOf(prop, count); return worth === null ? [] : [{ prop, worth }]; }).sort((a, b) => a.worth - b.worth);
+  const count = { landmark: 0, large: 0, standing: 0, wall: 0, small: 0 }, rated = map.props.flatMap((prop) => { const worth = worthOf(prop, count); return worth === null ? [] : [{ prop, worth }]; }).sort((a, b) => a.worth - b.worth);
   const gone = new Set(rated.slice(0, tooMany).map(({ prop }) => prop)), bases = [...gone].filter((prop) => !prop.elevation);
   const left = map.props.filter((prop) => !gone.has(prop) && !(prop.elevation && artModelDef(prop.asset)?.wall === undefined && bases.some((base) => standsOn(prop, base))));
   // Objects are numbered in order, also those that come later.

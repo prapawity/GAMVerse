@@ -39,11 +39,11 @@ function fireside(room: RoomPen): void {
 
   room.rug(["plush", "#3f7566"], 1.65, SOUTH_CORNERS_Z, 3, 2.3, { shape: "round" });
   tableWithSeats(room, "gv-chess-table-walnut", 1.65, SOUTH_CORNERS_Z, ["gv-armchair-round-mustard"], [0, 1, 0, 1]);
-  laden(room, "south", "gv-bookshelf-low-walnut", 1.1, ["gv-globe", "gv-small-fern-white"]);
+  laden(room, "south", "gv-bookshelf-low-walnut", 1.1, ["gv-globe", "gv-small-tulips-white"]);
   room.rug(["plush", "#c98a2e"], w - 1.35, SOUTH_CORNERS_Z, 2.5, 2.3, { shape: "round" });
   room.put("gv-sofa-loveseat-moss", w - 0.6, SOUTH_CORNERS_Z, 3);
   room.on(room.put("gv-side-table-stump-oak", w - 1.75, SOUTH_CORNERS_Z + 0.2), "gv-drink-teapot-teal");
-  laden(room, "south", "gv-bookshelf-low-walnut", w - 1.1, ["gv-small-pilea-mustard", "gv-radio-coral"]);
+  laden(room, "south", "gv-bookshelf-low-walnut", w - 1.1, ["gv-small-snake-plant-mustard", "gv-radio-coral"]);
   if (w > WIDE_M) {
     room.rug(["plush", "#3d5a80"], 1.35, 3.1, 2.4, 2.8, { shape: "round" });
     room.put("gv-rocking-chair-walnut", 0.85, 3.2, 1); room.put("gv-knitting-basket-rose", 1.85, 3.95); room.on(room.put("gv-side-table-basket-honey", 0.65, 2.1), "gv-tea-set-teal");

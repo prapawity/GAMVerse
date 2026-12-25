@@ -27,7 +27,7 @@ const NORTH: readonly Portrait[] = [
 ];
 const SOUTH: readonly Portrait[] = [
   { desk: "gv-desk-dressed-2-birch", at: 0.95, chair: "gv-chair-task-mustard", low: [["gv-bookshelf-low-birch", 1.02, "gv-globe", "gv-book-stack-mixed"]], near: [["gv-lamp-floor-mustard", 2.35, 0.5]] },
-  { desk: "gv-desk-writing-birch", at: 2.05, chair: "gv-chair-task-cream", low: [["gv-bookshelf-low-honey", 1.95, "gv-lamp-table-stained-glass-teal", "gv-book-stack-cool"]], near: [["gv-peace-lily-clay", 0.6, 0.65]] },
+  { desk: "gv-desk-writing-birch", at: 2.05, chair: "gv-chair-task-cream", low: [["gv-bookshelf-low-honey", 1.95, "gv-lamp-table-ceramic-teal", "gv-book-stack-cool"]], near: [["gv-peace-lily-clay", 0.6, 0.65]] },
   { desk: "gv-desk-dressed-3-birch", at: 0.95, chair: "gv-chair-task-coral", low: [["gv-planter-long-snake-honey", 1.02]], near: [["gv-dog-sleeping-brown", 2.36, 0.75]] },
   { desk: "gv-desk-coder-birch", at: 2.05, chair: "gv-chair-task-hoodie-cream", low: [["gv-bookshelf-low-birch", 1.95, "gv-book-stack-warm", "gv-hourglass-mustard"]], near: [["gv-snake-plant-clay", 0.6, 0.6]] },
   { desk: "gv-desk-dressed-4-birch", at: 0.95, chair: "gv-chair-mesh-teal", low: [["gv-shelf-binders-low-birch", 0.98, "gv-book-stack-cool"]], near: [["gv-lamp-floor-cream", 2.35, 0.5]] },
@@ -43,7 +43,7 @@ const FRONT: FrontGarden = {
   beside: [["gv-bush-round-deep", 0.75, 0.75], ["gv-flowers-marigolds-yellow", 0.88, 1.85]],
   scenes: [
     [["gv-bench-park-walnut", 1.35, 0.75], ["gv-flowers-roses-red", 1.35, 1.85]],
-    [["gv-bush-round-deep", 0.8, 0.8], ["gv-mushrooms", 2.05, 0.9], ["gv-flowers-daisies-yellow", 1.35, 1.9]],
+    [["gv-bush-round-deep", 0.8, 0.8], ["gv-mushrooms-brown", 2.05, 0.9], ["gv-flowers-daisies-yellow", 1.35, 1.9]],
     [["gv-hedge-low-straight-deep", 1.35, 0.5], ["gv-flowers-roses-yellow", 1.35, 1.8]],
     [["gv-bush-hydrangea-violet", 0.8, 0.8], ["gv-flowers-marigolds-yellow", 1.5, 1.85]],
   ],
@@ -70,7 +70,7 @@ export const BOOK_TOWER_HOUSE: HouseDesign = {
       landmark: () => { pen.against("north", house.look ? "gv-giant-globe" : "gv-book-tower-red", 1.35); },
       shelf: "gv-shelf-binders-low-birch", kitchen: "honey", coffee: "gv-coffee-machine-cream", table: "gv-table-meeting-6-birch", chairs: ["gv-chair-visitor-mustard", "gv-chair-visitor-cream"],
       // Somebody always reads in the armchair.
-      work: WORK, things: [["gv-armchair-mustard", 4.55, 7.9, 3], ["gv-kanban-wheels", 1.15, 6.6], ["gv-bookshelf-low-birch", 1.1, 7.95]],
+      work: WORK, things: [["gv-armchair-mustard", 4.55, 7.9, 3], ["gv-kanban-wheels", 1.15, 6.6], ["gv-magazine-rack-birch", 0.8, 7.95]],
     });
   },
   front: (pen, front) => frontGarden(pen, front, FRONT),

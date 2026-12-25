@@ -21,7 +21,7 @@ export type VillageLot = { kind: "team" | "shared" | "square" | "garden" | "park
 export type VillageWay = { kind: "street" | "avenue" | "lane" | "trail"; area: Area };
 /** A round place where ways cross. */
 export type VillageCrossing = { x: number; z: number; size: number; main: boolean };
-export type VillageSteps = { area: Area; from: number; rise: number };
+export type VillageSteps = { area: Area; from: number; rise: number; /** Where the higher ground lies; most stairs climb to the north. */ up?: "south" };
 /** The front of higher ground. `walled` parts have a dry stone wall, the others show bare earth. */
 export type VillageLedge = { x: number; z: number; width: number; rise: number; walled: boolean };
 export type VillageBridge = { area: Area; wide: boolean };

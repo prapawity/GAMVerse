@@ -29,7 +29,7 @@ export const CAMP_HILL: GroundsDesign = {
     // The wood in the west, and a trail of stones to the lane.
     if (depth > 11) pen.put("gv-tree-pine-green", 1.2, depth * 0.44); pen.put("gv-tree-pine-deep", 1.4, depth - 0.7); pen.put("gv-squirrel", 2.7, depth - 0.8); pen.put("gv-bush-berries-red", 4.2, depth - 0.7);
     for (let z = fireZ + 3.6; z < depth - 0.6; z += STONE_STEP_M) pen.put("gv-stepping-stones", fireX + 1.2, z, 1);
-    if (large) { pen.put("gv-rocks-mossy", 1.4, 1.2); land.offer("gv-camping-set-moss", x - 2.9, 2.2); pen.put("gv-bicycle-teal", x - 2.2, depth - 2.2); }
-    land.wild(["gv-flowers-meadow", "gv-tall-grass-green", "gv-flowers-daisies-white", "gv-rocks-small"], Math.round(width * depth / 26));
+    if (large) { pen.put("gv-rocks-big", 1.4, 1.2); land.offer("gv-camping-set-moss", x - 2.9, 2.2); pen.put("gv-bicycle-teal", x - 2.2, depth - 2.2); }
+    land.wild(["gv-flowers-meadow", "gv-flowers-lavender", "gv-flowers-daisies-white", "gv-rocks-small"], Math.round(width * depth / 26));
   },
 };

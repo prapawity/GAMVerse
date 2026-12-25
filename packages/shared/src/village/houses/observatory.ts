@@ -29,7 +29,7 @@ const NORTH: readonly Portrait[] = [
 ];
 /** Who sits at the south wall and looks at us. */
 const SOUTH: readonly Portrait[] = [
-  { desk: "gv-desk-dressed-4-white", at: 0.95, chair: SEAT, low: [["gv-bookshelf-low-white", 1.05, "gv-globe", "gv-lamp-table-moon-oak"]], near: [["gv-monstera-white", 2.35, 0.75]] },
+  { desk: "gv-desk-dressed-4-white", at: 0.95, chair: SEAT, low: [["gv-bookshelf-low-white", 1.05, "gv-globe", "gv-lamp-table-ceramic-cream"]], near: [["gv-monstera-white", 2.35, 0.75]] },
   { desk: "gv-desk-dressed-2-white", at: 2.05, chair: SEAT, low: [["gv-shelf-binders-low-white", 1.98]], near: [["gv-lamp-floor-coral", 0.6, 0.55]] },
   // The cat of the house sleeps by day.
   { desk: "gv-desk-ledger-white", at: 0.95, chair: SEAT, low: [["gv-planter-long-snake-white", 1.03]], near: [["gv-cat-sitting-siamese", 2.35, 1.1]] },
@@ -63,9 +63,9 @@ export const OBSERVATORY: HouseDesign = {
   corner(pen, corner, { people: count, look, style: { carpet } }) {
     const { deep } = corner;
     // The landmark: a telescope as high as the wall, or the sun with its planets.
-    if (look && deep) pen.put("gv-orrery-petrol", 1.45, 1.15); else pen.put(look ? "gv-telescope-big-navy" : "gv-telescope-big-white", 1.45, 0.95);
+    if (look && deep) pen.put("gv-orrery-petrol", 1.45, 1.15); else pen.put(look ? "gv-telescope-big-navy" : "gv-telescope-big-white", 1.45, deep ? 0.95 : 0.88);
     pen.hang("gv-wall-tv-chart", 3.98); dress(pen, pen.against("north", "gv-shelf-binders-low-white", 3.98), deep ? ["gv-globe"] : COFFEE);
-    teamTable(pen, corner, count, { wood: "white", chairs: ["gv-chair-visitor-mustard"], carpet: ["plush", carpet], round: true, z: 4.2, things: [["gv-sheet-star-chart", 0, 0], ["gv-laptop-open-silver", -1.0, 0.25], ["gv-globe", 1.05, -0.2], ["gv-drink-coffee-navy", -1.0, -0.35]] });
+    teamTable(pen, corner, count, { wood: "white", chairs: ["gv-chair-visitor-mustard"], carpet: ["plush", carpet], round: true, z: 4.5, things: [["gv-sheet-star-chart", 0, 0], ["gv-laptop-open-silver", -1.0, 0.25], ["gv-globe", 1.05, -0.2], ["gv-drink-coffee-navy", -1.0, -0.35]] });
     eastWall(pen, corner, [["gv-poster-planet-navy", 2.8], ["gv-tapestry-moon", 4.6]]);
     if (!deep) return;
     coffeeCounter(pen, corner, "gv-kitchen-counter-wide-navy", 4.1, 6.8, ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);

@@ -9,7 +9,7 @@ const TREATS = ["gv-drink-coffee-teal", "gv-drink-mug-cream", "gv-small-happy-ca
 
 const NORTH: readonly Portrait[] = [
   // Plans the gardens of other people.
-  { desk: "gv-desk-drawing-white", at: 0.95, chair: "gv-stool-drafting-mustard", wall: [["gv-hanging-ivy-coral", 2.35]], tall: [["gv-filing-cabinet-2-cream", 2.4, "gv-bonsai-teal"]] },
+  { desk: "gv-desk-drawing-white", at: 0.95, chair: "gv-stool-drafting-mustard", wall: [["gv-hanging-ivy-coral", 2.35]], tall: [["gv-filing-cabinet-2-cream", 2.4, "gv-small-lavender-teal"]] },
   // The botanist writes down what grew.
   { desk: "gv-desk-dressed-3-white", at: 1.95, chair: "gv-chair-task-cream", wall: [["gv-picture-leaf-white", 0.5]], tall: [["gv-pothos-stand-clay", 0.48]] },
   // Paints what is in flower.
@@ -26,12 +26,12 @@ const NORTH: readonly Portrait[] = [
 ];
 const SOUTH: readonly Portrait[] = [
   { desk: "gv-desk-dressed-1-white", at: 0.95, chair: "gv-chair-task-mustard", low: [["gv-planter-long-lavender-white", 1.02]], near: [["gv-money-tree-clay", 2.35, 0.75]] },
-  { desk: "gv-desk-plants-white", at: 2.05, chair: "gv-chair-task-rose", low: [["gv-bookshelf-low-white", 1.98, "gv-terrarium-brass", "gv-orchid-pink"]], near: [["gv-peace-lily-clay", 0.6, 0.65]] },
+  { desk: "gv-desk-plants-white", at: 2.05, chair: "gv-chair-task-rose", low: [["gv-bookshelf-low-white", 1.98, "gv-small-lavender-teal", "gv-orchid-pink"]], near: [["gv-peace-lily-clay", 0.6, 0.65]] },
   { desk: "gv-desk-dressed-2-white", at: 0.95, chair: "gv-chair-task-cream", low: [["gv-shelf-binders-low-white", 1.0, "gv-small-tulips-clay"]], near: [["gv-lamp-floor-cream", 2.35, 0.5]] },
   { desk: "gv-desk-artist-white", at: 2.05, chair: "gv-chair-task-rose", low: [["gv-planter-long-mixed-white", 1.98]], near: [["gv-dog-sleeping-golden", 0.64, 0.75]] },
   { desk: "gv-desk-dressed-3-white", at: 0.95, chair: "gv-chair-visitor-mustard", low: [["gv-archive-boxes-white", 1.0]], near: [["gv-fern-clay", 2.35, 0.8]] },
   { desk: "gv-desk-ledger-white", at: 2.05, chair: "gv-chair-task-cream", low: [["gv-planter-long-snake-white", 1.98]], near: [["gv-croton-clay", 0.62, 0.7]] },
-  { desk: "gv-desk-coder-white", at: 0.95, chair: "gv-chair-task-mustard", low: [["gv-bookshelf-low-white", 1.02, "gv-plant-cuttings-honey"]], near: [["gv-snake-plant-clay", 2.4, 0.6]] },
+  { desk: "gv-desk-coder-white", at: 0.95, chair: "gv-chair-task-mustard", low: [["gv-bookshelf-low-white", 1.02, "gv-small-tulips-teal", "gv-small-snake-plant-clay"]], near: [["gv-snake-plant-clay", 2.4, 0.6]] },
   { desk: "gv-desk-dressed-4-white", at: 2.05, chair: "gv-chair-task-rose", low: [["gv-planter-long-lavender-white", 1.98]], near: [["gv-lamp-floor-moss", 0.6, 0.5]] },
 ];
 

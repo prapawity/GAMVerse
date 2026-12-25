@@ -37,6 +37,6 @@ export function drawGround(map: MapPen, plan: VillagePlan, pick: SeededPick): vo
   for (const { x, z, size } of plan.crossings) floor({ x, z, width: size, depth: size * 0.92 }, PAVING, ROUND);
   const { spring } = plan.river, middle = LEVELS_M.middle;
   floor(spring.pool, WATER, { ...ROUND, rise: middle }); floor(spring.channel, WATER, { rise: middle }); floor(spring.fall, WATER, { rise: middle, steps: "north" });
-  plan.steps.forEach(({ area, rise, from }) => floor(area, STONE, { rise, ...(from ? { from } : {}), steps: "north" }));
+  plan.steps.forEach(({ area, rise, from, up }) => floor(area, STONE, { rise, ...(from ? { from } : {}), steps: up ?? "north" }));
   plan.river.bridges.forEach(({ area }) => floor(area, BOARDS));
 }

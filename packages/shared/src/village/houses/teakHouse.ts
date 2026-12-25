@@ -35,7 +35,7 @@ const SOUTH: readonly Portrait[] = [
   { desk: "gv-desk-dressed-3-honey", at: 2.05, chair: chair("rose"), low: [["gv-planter-long-snake-honey", 1.98]], near: [["gv-lamp-paper-cream", 0.6, 0.55]] },
   // Plays the ranat after work.
   { desk: "gv-desk-ledger-honey", at: 0.95, chair: chair("coral"), low: [["gv-ranat-coral", 1.05]], near: [["gv-bamboo-planter-white", 2.3, 0.6]] },
-  { desk: "gv-desk-dressed-4-honey", at: 2.05, chair: chair("mustard"), low: [["gv-shelf-binders-low-honey", 1.98, "gv-elephant-toy-blue"]], near: [["gv-lotus-jar-blue", 0.6, 0.7]] },
+  { desk: "gv-desk-dressed-4-honey", at: 2.05, chair: chair("mustard"), low: [["gv-shelf-binders-low-honey", 1.98, "gv-trophy-gold", "gv-orchid-pink"]], near: [["gv-lotus-jar-blue", 0.6, 0.7]] },
   { desk: "gv-desk-dressed-2-honey", at: 0.95, chair: chair("teal"), low: [["gv-chest-of-drawers-honey", 0.95, "gv-tea-set-teal"]], near: [["gv-monstera-white", 2.3, 0.75]] },
   { desk: "gv-desk-plants-honey", at: 2.05, chair: chair("coral"), low: [["gv-planter-long-mixed-honey", 1.98]], near: [["gv-cat-sitting-siamese", 0.65, 1.1]] },
   { desk: "gv-desk-bureau-honey", at: 0.95, chair: chair("mustard"), onDesk: [["gv-laptop-open-silver", 0, 0.15]], low: [["gv-shelf-binders-low-honey", 1.0]], near: [["gv-bonsai-teal", 2.4, 0.5]] },
@@ -43,7 +43,7 @@ const SOUTH: readonly Portrait[] = [
 ];
 
 /** The second house: every second person sits at a low desk, on a cushion with a back to lean on. */
-const TERRACOTTA: Swaps = { honey: "birch", gold: "white" }, LOW_DESK = "gv-coffee-table-plain-birch";
+const TERRACOTTA: Swaps = { honey: "birch", gold: "gold" }, LOW_DESK = "gv-coffee-table-plain-birch";
 const LOW_WORK: readonly (readonly Loose[])[] = [[["gv-monitor-wide", 0, -0.15], ["gv-orchid-pink", -0.52, -0.1]], [["gv-laptop-open-teal", 0, 0.05], ["gv-lucky-bamboo-teal", -0.5, 0]], [["gv-laptop-open-rose", 0, 0.05], ["gv-pen-cup-teal", 0.5, -0.1]]];
 const onTheFloor = (row: readonly Portrait[], first: number): Portrait[] => inColours(row, TERRACOTTA).map((portrait, i) => (i % 2 !== first || portrait.aside ? portrait : { ...portrait, desk: LOW_DESK, chair: portrait.chair.replace("chair-rattan", "seat-khwan"), onDesk: LOW_WORK[i % LOW_WORK.length]! }));
 const PLACES = [people(NORTH, SOUTH, TREATS), people(onTheFloor(NORTH, 0), onTheFloor(SOUTH, 1), TREATS)] as const;

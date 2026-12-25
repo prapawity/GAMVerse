@@ -47,7 +47,7 @@ function stairs(edge: SoftLine, x: number, width: number, rise: number, from: nu
 
 /** The main street from edge to edge, the avenue through the middle of everything, a lane in front of every row and trails between the houses. */
 export function planWays(draft: VillageDraft, frame: VillageFrame, sideWays: readonly number[]): void {
-  const { street, hillRows, riverRows, hillEdge, riverEdge, hilltop, walk, west, east, squareBottom, river, detail: { bend, trailEvery } } = frame, trailsOf = (row: RowStrip) => gapsOf(row).filter((_, i) => i % trailEvery === 0);
+  const { street, hillRows, riverRows, hillEdge, riverEdge, hilltop, walk, west, east, squareBottom, river, detail: { hill, bend, trailEvery } } = frame, uphill = (x: number, width: number): VillageSteps => hill ? stairs(hillEdge, x, width, LEVELS_M.hill, LEVELS_M.middle) : { ...stairs(hillEdge, x, width, LEVELS_M.middle, LEVELS_M.river), up: "south" }, trailsOf = (row: RowStrip) => gapsOf(row).filter((_, i) => i % trailEvery === 0);
   const upright = (kind: VillageWay["kind"], x: number, north: number, south: number, width: number) => { if (south > north) draft.ways.push({ kind, area: between(x - width / 2, x + width / 2, north, south) }); };
   const lane = (kind: VillageLane["kind"], line: SoftLine, width: number, row: number) => { draft.lanes.push({ kind, line, width, row }); draft.ways.push(...piecesAlong(line, width, kind === "street" ? "street" : "lane", bend)); };
   const round = (x: number, z: number, size: number, main = false) => draft.crossings.push({ x, z, size, main });
@@ -55,7 +55,7 @@ export function planWays(draft: VillageDraft, frame: VillageFrame, sideWays: rea
   round(0, 0, ROUND_M.main, true);
 
   // Up the hill.
-  draft.steps.push(stairs(hillEdge, 0, AXIS_STAIR_M, LEVELS_M.hill, LEVELS_M.middle));
+  draft.steps.push(uphill(0, AXIS_STAIR_M));
   let axisX = 0, from = 0;
   // The avenue crosses the lane at one round place, or it follows the lane from one half to the other.
   const cross = (x: number, z: number) => { if (Math.abs(x - axisX) < STEP_ASIDE_M) round((axisX + x) / 2, z, ROUND_M.avenue); else { round(axisX, z, ROUND_M.avenue); draft.ways.push({ kind: "avenue", area: between(Math.min(axisX, x), Math.max(axisX, x) + AVENUE_M / 2, z - LANE_M / 2, z + LANE_M / 2) }); } };
@@ -63,7 +63,7 @@ export function planWays(draft: VillageDraft, frame: VillageFrame, sideWays: rea
   upright("avenue", axisX, hilltop - 1, from, AVENUE_M);
   const above = hillRows[0];
   const intoGap = (row: RowStrip, x: number) => { const north = Math.max(...row.places.filter((place) => Math.abs(place.x - x) < place.width / 2 + GAP_REACH_M).map((place) => (place.north + place.south) / 2)) - COURT_M; upright("trail", x, north, lineAt(row.lane, x), TRAIL_M); draft.courts.push({ x, z: north }); };
-  for (const x of trailsOf(street)) if (!above || x <= above.west || x >= above.east) intoGap(street, x); else { draft.steps.push(stairs(hillEdge, x, TRAIL_STAIR_M, LEVELS_M.hill, LEVELS_M.middle)); upright("trail", x, lineAt(above.lane, x), lineAt(street.lane, x) - 1, TRAIL_M); }
+  for (const x of trailsOf(street)) if (!above || x <= above.west || x >= above.east) intoGap(street, x); else { draft.steps.push(uphill(x, TRAIL_STAIR_M)); upright("trail", x, lineAt(above.lane, x), lineAt(street.lane, x) - 1, TRAIL_M); }
   hillRows.forEach((row, i) => { const next = hillRows[i + 1]; for (const x of trailsOf(row)) if (next && x > next.west - 1 && x < next.east + 1) upright("trail", x, lineAt(next.lane, x), lineAt(row.lane, x), TRAIL_M); else intoGap(row, x); });
 
   // Down from the square: stair, bridge and avenue in one line with the fountain.

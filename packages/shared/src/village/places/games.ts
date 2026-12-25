@@ -26,7 +26,7 @@ function arcade(pen: RoomPen, doorX: number): void {
   pen.put("gv-rug-star-mustard", doorX, 6.4);
   if (w > WIDE_M) {
     onCarpet(pen, "gv-ping-pong-teal", "#2f5f9c", (4.35 + w - 3.35) / 2, TABLE_Z, 3.5);
-    pen.put("gv-chess-table-walnut", 4.75, SOUTH_Z + 0.4); pen.put("gv-pouf-knitted-coral", 4.75, SOUTH_Z - 0.75);
+    pen.put("gv-chess-table-walnut", 4.75, SOUTH_Z - 0.15); pen.put("gv-pouf-knitted-coral", 4.75, SOUTH_Z - 1.3);
     pen.put("gv-racing-seat-coral", (doorX + 1 + w - 3.45) / 2, SOUTH_Z + 0.2);
   }
   pen.hang("gv-dartboard-black", 4.3, "west"); pen.hang("gv-basket-hoop-coral", 7.4, "west"); pen.hang("gv-neon-go-green", 3.6, "east"); pen.hang("gv-skate-deck-cat-coral", 5.4, "east"); pen.hang("gv-skate-deck-wave-teal", 7.6, "east");
@@ -40,7 +40,7 @@ function club(pen: RoomPen, doorX: number): void {
   for (const [x, z, felt] of [[2, TABLE_Z, "green"], [w - 2, SOUTH_Z, "red"]] as const) { pen.rug(["plush", "#b5832f"], x, z, 3.5, 3.1, { shape: "round" }); tableWithSeats(pen, `gv-card-table-${felt}`, x, z, ["gv-cafe-chair-ladder-coral", "gv-cafe-chair-ladder-mustard"], [1, 1, 1, 1]); }
   pen.rug(["plush", "#7d2f38"], w - 1.75, 4.05, 3.3, 2.7); pen.put("gv-game-tv-walnut", w - 1.75, 3.15);
   for (const [dx, colour] of [[-0.75, "teal"], [0.65, "mustard"]] as const) pen.put(`gv-beanbag-${colour}`, w - 1.75 + dx, 4.85, 2);
-  tableWithSeats(pen, "gv-chess-table-walnut", 1.75, SOUTH_Z + 0.05, ["gv-armchair-round-moss"], [0, 1, 0, 1]);
+  tableWithSeats(pen, "gv-chess-table-walnut", 1.75, SOUTH_Z - 0.1, ["gv-armchair-round-moss"], [0, 1, 0, 1]);
   if (w > WIDE_M) onCarpet(pen, "gv-air-hockey-coral", "#2f4f7c", w / 2, TABLE_Z, 3.7);
   pen.put("gv-rug-star-coral", doorX, 6.5);
   pen.hang("gv-dartboard-coral", 6.6, "west"); pen.hang("gv-pennant-team-coral", 4.3, "west"); pen.hang("gv-wall-shelf-trophies-walnut", 5, "east");

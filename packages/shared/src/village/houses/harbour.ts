@@ -15,9 +15,9 @@ const NORTH: readonly Portrait[] = [
   // Knows every fish by its name.
   { desk: "gv-desk-dressed-1-white", at: 0.95, chair: "gv-chair-task-mustard", wall: [["gv-picture-whale-white", 0.95]], tall: [["gv-side-table-white", 2.35, "gv-fish-bowl-goldfish"]] },
   // Builds ships, first on paper and then in bottles.
-  { desk: "gv-desk-drawing-white", at: 2.05, chair: "gv-stool-drafting-coral", wall: [["gv-picture-blueprint-white", 2.05]], tall: [["gv-filing-cabinet-2-coral", 0.6, "gv-ship-in-bottle-navy"]] },
+  { desk: "gv-desk-drawing-white", at: 2.05, chair: "gv-stool-drafting-coral", wall: [["gv-picture-blueprint-white", 2.05]], tall: [["gv-filing-cabinet-2-coral", 0.6, "gv-globe"]] },
   // Went to sea for thirty years and writes the book about it.
-  { desk: "gv-desk-bureau-birch", at: 0.95, chair: "gv-chair-boss-ivory", wall: [["gv-picture-sea-white", 2.2]], tall: [["gv-side-table-birch", 2.35, "gv-ship-in-bottle-coral"]] },
+  { desk: "gv-desk-bureau-birch", at: 0.95, chair: "gv-chair-boss-ivory", wall: [["gv-picture-sea-white", 2.2]], tall: [["gv-side-table-birch", 2.35, "gv-lamp-table-ceramic-navy"]] },
   // Measures wind and waves.
   { desk: "gv-desk-coder-white", at: 2.05, chair: "gv-chair-mesh-coral", wall: [["gv-window-round-white", 0.75]], near: [["gv-telescope-white", 0.6, 1.3]] },
   // Photographs what comes into the harbour.

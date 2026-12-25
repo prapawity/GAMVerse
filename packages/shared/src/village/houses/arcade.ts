@@ -32,7 +32,7 @@ const SOUTH: readonly Portrait[] = [
   { desk: "gv-desk-dressed-1-birch", at: 2.05, chair: "gv-chair-task-hoodie-cream", low: [["gv-archive-boxes-white", 1.95]], near: [["gv-dog-sleeping-shiba", 0.64, 0.75]] },
   { desk: "gv-desk-artist-birch", at: 0.95, chair: "gv-chair-task-coral", low: [["gv-planter-long-snake-white", 1.02]], near: [["gv-rubber-plant-white", 2.4, 0.7]] },
   { desk: "gv-desk-dressed-2-white", at: 2.05, chair: "gv-chair-mesh-coral", low: [["gv-shelf-binders-low-birch", 1.98, "gv-boombox-mustard"]], near: [["gv-lamp-floor-teal", 0.6, 0.5]] },
-  { desk: "gv-desk-ledger-white", at: 0.95, chair: "gv-chair-task-cream", low: [["gv-bookshelf-low-birch", 1.02, "gv-block-tower"]], near: [["gv-fern-white", 2.35, 0.8]] },
+  { desk: "gv-desk-ledger-white", at: 0.95, chair: "gv-chair-task-cream", low: [["gv-bookshelf-low-birch", 1.02, "gv-trophy-gold", "gv-small-cactus-teal"]], near: [["gv-fern-white", 2.35, 0.8]] },
   { desk: "gv-desk-coder-birch", at: 2.05, chair: "gv-chair-task-mustard", low: [["gv-planter-long-mixed-white", 1.98]], near: [["gv-monstera-white", 0.68, 0.8]] },
 ];
 

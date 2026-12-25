@@ -13,7 +13,7 @@ const NORTH: readonly Portrait[] = [
   // Plans the concerts.
   { desk: "gv-desk-dressed-2-honey", at: 0.95, chair: SEAT, wall: [["gv-board-cork-honey", 1.0]], tall: [["gv-bookshelf-narrow-1-honey", 2.4]] },
   // Plays the guitar.
-  { desk: "gv-desk-dressed-1-honey", at: 2.05, chair: SEAT, wall: [["gv-poster-vinyl-teal", 2.05], ["gv-wall-guitar-honey", 0.65]], tall: [["gv-side-table-honey", 0.65, "gv-speaker-pair-black"]] },
+  { desk: "gv-desk-dressed-1-honey", at: 2.05, chair: SEAT, wall: [["gv-poster-vinyl-teal", 2.05], ["gv-wall-guitar-honey", 0.65]], tall: [["gv-side-table-honey", 0.65, "gv-gramophone-teal"]] },
   // Collects records.
   { desk: "gv-desk-dressed-3-honey", aside: true, chair: SEAT, wall: [["gv-photo-wall-honey", 1.6]], tall: [["gv-record-cabinet-honey", 1.95]] },
   // Writes the contracts.
@@ -36,11 +36,11 @@ const SOUTH: readonly Portrait[] = [
   { desk: "gv-desk-dressed-2-honey", at: 2.05, chair: SEAT, low: [["gv-record-crate-honey", 1.35], ["gv-record-crate-honey", 2.3]], near: [["gv-guitar-amp-black", 0.6, 0.75]] },
   { desk: "gv-desk-ledger-honey", at: 0.95, chair: SEAT, low: [["gv-planter-long-snake-honey", 1.03]], near: [["gv-cat-sitting-tuxedo", 2.35, 1.1]] },
   { desk: "gv-desk-dressed-3-honey", at: 2.05, chair: SEAT, low: [["gv-shelf-binders-low-honey", 1.98, "gv-camera-teal"]], near: [["gv-rubber-plant-white", 0.6, 0.65]] },
-  { desk: "gv-desk-bureau-honey", at: 0.95, chair: SEAT, onDesk: [["gv-laptop-open-silver", 0, 0.15]], low: [["gv-chest-of-drawers-honey", 0.95, "gv-speaker-pair-black"]], near: [["gv-lamp-tripod-cream", 2.4, 0.6]] },
+  { desk: "gv-desk-bureau-honey", at: 0.95, chair: SEAT, onDesk: [["gv-laptop-open-silver", 0, 0.15]], low: [["gv-chest-of-drawers-honey", 0.95, "gv-gramophone-coral"]], near: [["gv-lamp-tripod-cream", 2.4, 0.6]] },
   { desk: "gv-desk-artist-honey", at: 2.05, chair: SEAT, low: [["gv-bookshelf-low-honey", 1.98, "gv-book-stack-warm", "gv-trophy-gold"]], near: [["gv-guitar-electric-teal", 0.6, 0.5]] },
 ];
 /** The second house is the one of the band. */
-const BAND: Swaps = { rose: "cream", mustard: "coral", teal: "navy" };
+const BAND: Swaps = { rose: "cream", mustard: "coral", teal: "navy", "gv-gramophone-teal": "gv-gramophone-plum" };
 const PLACES = [people(NORTH, SOUTH, TREATS), people(inColours(NORTH, BAND), inColours(SOUTH, BAND), TREATS)] as const;
 
 const WALLS: WallThings = { pictures: ["gv-poster-vinyl-teal", "gv-acoustic-hexagons-mustard"], north: ["gv-shelf-binders-low-honey", "gv-planter-long-mixed-honey", "gv-bookshelf-low-honey"],

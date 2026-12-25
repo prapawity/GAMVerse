@@ -51,7 +51,7 @@ function potting(land: Land, west: number, south: number): void {
   const free = glass - (large ? 5.2 : 1.7);
   pen.put("gv-potting-table", west + 1.3, 1.1); if (free - west > 5) pen.put("gv-plant-shelf-honey", west + 3.7, 1.2);
   land.offer("gv-rain-barrel", free - 0.55, 1.3); land.offer("gv-soil-sacks", west + 0.9, 2.4); land.offer("gv-cat-sleeping-ginger", west + 2.4, 2.5);
-  if (south > 4) pen.put("gv-harvest-crates", width - 1.4, 3.4);
+  if (south > 4) land.offer("gv-harvest-crates", width - 1.4, 3.4);
   land.offer("gv-wheelbarrow-coral", width - 3.5, 3.5);
   if (large && south > 4.4) { const x = width - 7.2, table = pen.put("gv-picnic-table-honey", x, south - 0.9); ["salad", "bread-basket", "fruit-bowl"].forEach((food, i) => pen.on(table, `gv-food-${food}`, (i - 1) * 0.7)); pen.put("gv-picnic-bench-honey", x, south - 1.72); pen.put("gv-picnic-bench-honey", x, south - 0.08, 2); }
 }
@@ -61,8 +61,8 @@ function hens(land: Land, west: number, north: number): void {
   pen.rug(["sand", "#d8ac62"], x + wide / 2, north + deep / 2, wide - 0.2, deep - 0.2); land.fence("rail", x, north, columns, rows, 0, "honey");
   pen.put("gv-hen-house-red", x + wide - 1.62, north + 1.15); pen.put("gv-hen-chicks", x + 1.3, north + 0.9); land.offer("gv-pet-bowls-coral", x + wide - 3.2, north + 1.5);
   if (rows > 1) { land.offer("gv-hen-chicks", x + wide - 1.6, north + 2.9, 3); land.offer("gv-duck-white", x + 2.4, north + 2.5, 1); land.offer("gv-pumpkin-patch", x + wide - 3.7, north + 3.4); }
-  if (x - west > STALL_M) { const fruit = x - west > FRUIT_M, stall = fruit ? x - 1.6 : (west + x) / 2; pen.put("gv-cart-fruit-mint", stall, north + 1.5); pen.put("gv-harvest-crates", stall, north + 2.9); land.offer("gv-beehive", stall - 0.4, depth - 1.6); land.offer("gv-flowers-sunflowers", stall, depth - 0.5); }
-  if (x - west > FRUIT_M) { pen.put("gv-tree-fruit-red", west + 1, north + 2.3); pen.put("gv-picking-ladder", west + 2.4, north + 2.7); land.offer("gv-tree-fruit-orange", west + 0.8, depth - 0.7); land.offer("gv-harvest-crates", west + 2.6, depth - 0.8); }
+  if (x - west > STALL_M) { const fruit = x - west > FRUIT_M, stall = fruit ? x - 1.6 : (west + x) / 2; pen.put("gv-cart-fruit-mint", stall, north + 1.5); land.offer("gv-harvest-crates", stall, north + 2.9); land.offer("gv-beehive", stall - 0.4, depth - 1.6); land.offer("gv-flowers-sunflowers", stall, depth - 0.5); }
+  if (x - west > FRUIT_M) { pen.put("gv-tree-fruit-red", west + 1, north + 2.3); land.offer("gv-picking-ladder", west + 2.4, north + 2.7); land.offer("gv-tree-fruit-orange", west + 0.8, depth - 0.7); land.offer("gv-harvest-crates", west + 2.6, depth - 0.8); }
   if (x - west <= STALL_M) land.offer("gv-garden-gnome-coral", (west + x) / 2, north + deep + 0.5);
   if (depth - north - deep > 1) for (let at = x + 0.9; at < width - 0.8; at += 1.75) land.offer(Math.round(at) % 2 ? "gv-bush-berries-red" : "gv-bush-berries-blue", at, depth - 0.65);
 }

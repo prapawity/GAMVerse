@@ -11,9 +11,9 @@ export type VillageRow = { row: number; axisX: number; west: number; east: numbe
 
 /** Room for the avenue with its trees, lamps and flowers between the two halves of a row. */
 export const AXIS_GAP_M = 10;
-const GAP_M = { least: 3.2, most: 5 } as const, AXIS_WANDER_M = 1;
+const GAP_M = { least: 3.2, most: 4.7 } as const, AXIS_WANDER_M = 1;
 /** Where the avenue crosses the first lane on the hill, and then every third lane, it steps aside by this much, now to one side and now to the other: nobody looks along a ruler. */
-const AXIS_STEP_M = { least: 4, most: 4.75 } as const, STEP_EVERY = 3;
+const AXIS_STEP_M = { least: 4, most: 4.4 } as const, STEP_EVERY = 3;
 /** The walk from the arrival point to a desk, measured on real paths: so far for the row itself, and so much for each metre along it. Beyond the river people have to go round more corners than on the hill. */
 const WALK_M = { street: { start: 6, along: 1, nextRow: 0 }, north: { start: 28, along: 0.85, nextRow: 21 }, south: { start: 26, along: 1.2, nextRow: 29 } } as const;
 const ROW_DEPTH_M = 19;

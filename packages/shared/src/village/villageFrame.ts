@@ -7,6 +7,8 @@ import type { RowPlace, VillageRow } from "./villageRows.js";
 
 /** Heights in metres: the river plain, the main street with the square, and the hill in the north. The hill leaves half a metre for mounds and stages below the greatest height of a map. */
 export const LEVELS_M = { river: 0, middle: 0.75, hill: 1.5 } as const;
+/** The height of the rows in the north. */
+export const northLevel = ({ hill }: Detail): number => hill ? LEVELS_M.hill : LEVELS_M.river;
 /** Stairs between two of these heights. */
 export const STAIRS_M = 1.5;
 /** A path on foot beside the river, and the stair, bridge and garland on the middle axis of the village. */

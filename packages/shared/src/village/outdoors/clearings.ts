@@ -2,7 +2,7 @@ import type { LocalText } from "../../artLibrary/index.js";
 import type { Area } from "../mapPen.js";
 import { RoomPen } from "../roomPen.js";
 import type { SeededPick } from "../seededPick.js";
-import { LEVELS_M } from "../villageFrame.js";
+import { northLevel } from "../villageFrame.js";
 import { onGrid, type VillagePlan } from "../villagePlan.js";
 import { FreeGround, SEEN, TAKEN } from "./freeGround.js";
 import { GLADES, SCENE_M, type Scene } from "./glades.js";
@@ -10,11 +10,11 @@ import { GREENS } from "./greens.js";
 
 const LOOKOUT_M = { width: 8, depth: 4.5, stair: 2.5, rise: 0.5 } as const;
 /** The look-out at the top of the avenue, 10 m wide and 6.5 m deep: from a low platform people look down the avenue over the village. */
-const view: Scene = (pen) => {
+const view = (level: number): Scene => (pen) => {
   // The steps lie on the grid on which heights are checked.
-  const x = pen.width / 2 + onGrid(pen.worldX(pen.width / 2)) - pen.worldX(pen.width / 2), z = onGrid(pen.worldZ(2.75)) - pen.worldZ(0), top = LEVELS_M.hill + LOOKOUT_M.rise, edge = z + LOOKOUT_M.depth / 2;
+  const x = pen.width / 2 + onGrid(pen.worldX(pen.width / 2)) - pen.worldX(pen.width / 2), z = onGrid(pen.worldZ(2.75)) - pen.worldZ(0), top = level + LOOKOUT_M.rise, edge = z + LOOKOUT_M.depth / 2;
   pen.rug(["slabs", "#c9bca6"], x, z, LOOKOUT_M.width, LOOKOUT_M.depth, { shape: "round", rise: top }); pen.rug(["cobbles", "#b56a4a"], x, z - 0.1, LOOKOUT_M.width - 2.4, LOOKOUT_M.depth - 1.6, { shape: "round" });
-  pen.rug(["slabs", "#c9bca6"], x, edge, LOOKOUT_M.stair, 1.5, { rise: top, from: LEVELS_M.hill, steps: "north" });
+  pen.rug(["slabs", "#c9bca6"], x, edge, LOOKOUT_M.stair, 1.5, { rise: top, ...(level ? { from: level } : {}), steps: "north" });
   for (const side of [-1, 1]) { pen.put("gv-fence-rail-straight-honey", x + side * 2.35, edge - 0.62); pen.put("gv-lantern-post", x + side * 1.8, edge + 0.9); pen.put("gv-flowers-roses-red", x + side * 3.4, edge + 0.7); pen.put("gv-bush-flowers-yellow", x + side * 4.4, edge - 0.9); }
   // The small pavilion on the hill is seen from the whole avenue.
   pen.put("gv-gazebo-coral", x, z - 2.3); pen.put("gv-bench-park-honey", x - 2.1, z + 0.6); pen.put("gv-telescope-navy", x + 1.9, z + 0.7); pen.put("gv-stone-lantern", x - 3.1, z - 0.6); pen.put("gv-planter-square-grass-clay", x + 3.1, z - 0.6);
@@ -28,7 +28,7 @@ const fire: Scene = (pen) => {
 };
 
 /** Places with a name of their own on the map. */
-const NAMES = { view: { name: { en: "Viewpoint", th: "จุดชมวิว" }, colour: "#6d9c5a", scene: view }, fire: { name: { en: "Campfire", th: "ลานกองไฟ" }, colour: "#d97b2b", scene: fire } } as const satisfies Record<string, { name: LocalText; colour: string; scene: Scene }>;
+const NAMES = { view: { name: { en: "Viewpoint", th: "จุดชมวิว" }, colour: "#6d9c5a" }, fire: { name: { en: "Campfire", th: "ลานกองไฟ" }, colour: "#d97b2b" } } as const satisfies Record<string, { name: LocalText; colour: string }>;
 
 /** Fills the free ground beside the village and between its houses with small scenes; no two are alike until all have been used. */
 export function drawClearings(ground: FreeGround, plan: VillagePlan, pick: SeededPick, language: keyof LocalText): void {
@@ -43,6 +43,6 @@ export function drawClearings(ground: FreeGround, plan: VillagePlan, pick: Seede
     const id = `clearing-${i + 1}`;
     if (kind === "green") { draw(greens[greenNumber % greens.length]!, id, area); greenNumber += 1; }
     else if (kind === "glade") { draw(glades[gladeNumber % glades.length]!, id, { x: area.x, z: area.z, ...SCENE_M }); gladeNumber += 1; }
-    else { const { scene, name, colour } = NAMES[kind]; draw(scene, id, area); map.zone(kind, name[language], "place", { ...area, width: area.width - 2 }, colour); }
+    else { const { name, colour } = NAMES[kind]; draw(kind === "view" ? view(northLevel(plan.detail)) : fire, id, area); map.zone(kind, name[language], "place", { ...area, width: area.width - 2 }, colour); }
   });
 }

@@ -38,7 +38,7 @@ export function joinGardens(map: MapPen, plan: VillagePlan): Area[] {
       for (const side of [-1, 1] as const) {
         const end = side < 0 ? north : south, atEdge = Math.abs(end - (side < 0 ? own.north : own.south)) < AT_EDGE_M, way = atEdge && path.width <= MOST_PATH_M ? laneFrom(plan, path.x, end, side) : null;
         // A paved court beside the way needs no other entrance.
-        if (atEdge && path.width > MOST_PATH_M) doors += 1;
+        if (atEdge && path.width > MOST_PATH_M && laneFrom(plan, path.x, end, side) !== null) doors += 1;
         if (way !== null) { doors += 1; const to = way + side * INTO_WAY_M; if ((to - end) * side > 0.05) lay(between(west, east, Math.min(end, to), Math.max(end, to)), lookOf(path)); }
         const tip = side < 0 ? west : east, atSide = Math.abs(tip - (side < 0 ? own.west : own.east)) < AT_EDGE_M, trail = atSide && path.depth <= MOST_PATH_M ? trailFrom(plan, tip, path.z, side) : null;
         if (trail !== null) { const to = trail + side * INTO_WAY_M; if ((to - tip) * side > 0.05) lay(between(Math.min(tip, to), Math.max(tip, to), north, south), lookOf(path)); }
@@ -46,7 +46,9 @@ export function joinGardens(map: MapPen, plan: VillagePlan): Area[] {
     }
     if (doors || lot.kind === "square") continue;
     const side = lot.kind === "garden" ? -1 : 1, border = side < 0 ? own.north : own.south, inside = border - side * ENTRANCE_M / 2, way = lot.laneZ - side * ((lot.kind === "garden" ? STREET_M : LANE_M) / 2 - INTO_WAY_M);
-    lay(between(ground.x - ENTRANCE_M / 2, ground.x + ENTRANCE_M / 2, Math.min(inside, way), Math.max(inside, way)), lot.kind === "garden" ? PAVING : EARTH);
+    // A lane may end before the middle of the garden.
+    const lane = plan.lanes.filter(({ line }) => line[0]!.x < own.east && line.at(-1)!.x > own.west && Math.abs(lineAt(line, ground.x) - lot.laneZ) < LANE_M)[0]?.line, x = lane ? Math.max(own.west + ENTRANCE_M, Math.min(own.east - ENTRANCE_M, Math.max(lane[0]!.x + ENTRANCE_M / 2, Math.min(lane.at(-1)!.x - ENTRANCE_M / 2, ground.x)))) : ground.x;
+    lay(between(x - ENTRANCE_M / 2, x + ENTRANCE_M / 2, Math.min(inside, way), Math.max(inside, way)), lot.kind === "garden" ? PAVING : EARTH);
   }
   return added;
 }

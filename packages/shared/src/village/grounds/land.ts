@@ -82,8 +82,6 @@ export class Land {
     const px = this.pen.worldX(x), pz = this.pen.worldZ(z);
     return this.pen.map.props.slice(this.firstProp).every((prop) => { const size = MapPen.size(prop.asset, Math.round(prop.rotation / (Math.PI / 2)) as Turn); return Math.abs(prop.x - px) >= halfX + size.width / 2 || Math.abs(prop.z - pz) >= halfZ + size.depth / 2; });
   }
-  /** A round bed of soil full of flowers. */
-  bed(flowers: readonly string[], x: number, z: number, width: number, depth: number): void { this.round(["soil"], x, z, width, depth); this.plants(flowers, x, z, width, depth); }
 }
 
 /** Evenly spaced points on an ellipse, the first one in the east, then on through the south. `share` is the part of the ellipse to use, from `start`. */

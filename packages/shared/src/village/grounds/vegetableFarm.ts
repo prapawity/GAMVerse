@@ -9,8 +9,8 @@ const LARGE_FROM_M = 25;
 /** Free width that the fruit stall beside the yard needs. */
 const STALL_M = 2.9, YARD_LIFE_M = 5.4;
 /** What grows on the field from north to south: the tall plants stand behind. Metres are the width of a plant and the depth of its row. */
-const NORTH_ROWS = [{ plant: "gv-flowers-sunflowers", step: 1.6, depth: 0.8 }, { plant: "gv-tall-grass-gold", step: 1.75, depth: 1.15 }, { plant: "gv-seedling-tray", step: 1.35, depth: 0.95 }, { plant: "gv-flowers-marigolds-yellow", step: 1.7, depth: 0.9 }] as const;
-const SOUTH_ROWS = [{ plant: "gv-vegetable-bed-honey", step: 2.5, depth: 1.45 }, { plant: "gv-pumpkin-patch", step: 1.9, depth: 1.3 }, { plant: "gv-seedling-tray", step: 1.35, depth: 0.85 }, { plant: "gv-flowers-marigolds-orange", step: 1.75, depth: 0.8 }] as const;
+const NORTH_ROWS = [{ plant: "gv-flowers-sunflowers", step: 1.6, depth: 0.8 }, { plant: "gv-tall-grass-gold", step: 1.75, depth: 1.15 }, { plant: "gv-seedling-tray", step: 1.35, depth: 0.95 }, { plant: "gv-flowers-marigolds-yellow", step: 1.7, depth: 1 }, { plant: "gv-bush-berries-red", step: 1.95, depth: 1.1 }] as const;
+const SOUTH_ROWS = [{ plant: "gv-vegetable-bed-honey", step: 2.5, depth: 1.45 }, { plant: "gv-pumpkin-patch", step: 1.9, depth: 1.3 }, { plant: "gv-seedling-tray", step: 1.35, depth: 0.85 }, { plant: "gv-flowers-marigolds-orange", step: 1.75, depth: 0.85 }, { plant: "gv-flowers-lavender", step: 1.75, depth: 0.8 }] as const;
 
 /** A field with a scarecrow, a greenhouse, a yard with hens and a stall that sells it all. */
 export const VEGETABLE_FARM: GroundsDesign = {
@@ -35,7 +35,7 @@ export const VEGETABLE_FARM: GroundsDesign = {
     pen.put("gv-dog-house-coral", yardX + yardW - 1.4, yardZ + 1.2); pen.put("gv-hen-chicks", yardX + 1.3, yardZ + 0.9); pen.put("gv-duck-white", yardX + 2.6, yardZ + 0.75, 1); pen.put("gv-pet-bowls-coral", yardX + 3, yardZ + 1.7); if (large) pen.put("gv-hen-chicks", yardX + 4, yardZ + 0.9, 3);
     const stallX = (east + yardX) / 2 - 0.1; if (yardX - east > STALL_M) { pen.put("gv-cart-fruit-mint", stallX, depth - 2.2); pen.put("gv-pumpkin-patch", stallX - 0.2, depth - 0.8); } else land.offer("gv-garden-gnome-coral", stallX - 0.2, depth - 1.6);
     if (yardX - east > YARD_LIFE_M) { pen.put("gv-hen-chicks", stallX - 1.9, depth - 3.6); pen.put("gv-log-basket-honey", stallX + 1.9, depth - 2.4); }
-    if (depth - yardZ > 5) { pen.put("gv-bush-berries-red", width - 1.4, depth - 0.8); pen.put("gv-bush-berries-blue", width - 3.4, depth - 0.8); pen.put("gv-bird-bath", width - 5.2, depth - 1); }
+    if (depth - yardZ > 5) { pen.put("gv-bush-berries-red", width - 1.4, depth - 0.8); pen.put("gv-bush-berries-blue", width - 3.4, depth - 0.8); pen.put("gv-bird-bath", width - 5.2, depth - 1); if (yardX - east <= STALL_M) land.offer("gv-cart-fruit-mint", width - 1.6, depth - 2.2); }
     pen.put("gv-cat-sitting-ginger", x + 1.5, z + 1.3);
     land.wild(["gv-flowers-daisies-white", "gv-flowers-meadow", "gv-tall-grass-green"], Math.round(width * depth / 26));
   },

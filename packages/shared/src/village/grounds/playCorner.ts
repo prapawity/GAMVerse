@@ -34,7 +34,10 @@ export const PLAY_CORNER: GroundsDesign = {
     pen.put("gv-sandbox-teal", width - 1.4, golfZ + 0.4); if (depth > 11) pen.put("gv-block-tower-giant", width - 2.2, golfZ - 1.6);
     pen.put("gv-bunting-poles-mixed", wayX, depth - 0.4);
     if (eastW > 11) { pen.put("gv-award-podium-navy", width - 4.6, golfZ + 0.3); pen.put("gv-chess-table-honey", width - 5.6, golfZ - 1.5); pen.put("gv-plastic-stool-sky", width - 6.6, golfZ - 1.5, 1); pen.put("gv-plastic-stool-tomato", width - 4.6, golfZ - 1.5, 3); }
-    land.offer("gv-bush-round-spring", east + 5.4, golfZ + 0.9);
+    // What small ground can do without.
+    land.offer("gv-bush-round-spring", east + 5.4, golfZ + 0.9); land.offer("gv-kite-chula-coral", east + 7, golfZ - 0.9); land.offer("gv-scooter-coral", east + 7, golfZ + 1.4);
+    if (depth > 12) land.offer("gv-bench-park-honey", tableX, middle - 1.05, 2);
+    land.offer("gv-tree-round-spring", east + 6.4, 1.8); land.offer("gv-darts-stand-honey", east + 6.3, 3.9); land.offer("gv-vending-drinks-teal", wayX - WAY_M / 2 - 0.8, 1.3); land.offer("gv-bike-rack", wayX - WAY_M / 2 - 1, depth - 2.1);
     land.wild(["gv-flowers-daisies-white", "gv-flowers-tulips-mixed", "gv-flowers-daisies-yellow"], Math.round(width * depth / 40));
   },
 };

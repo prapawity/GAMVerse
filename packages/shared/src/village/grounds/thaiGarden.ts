@@ -31,6 +31,6 @@ export const THAI_GARDEN: GroundsDesign = {
     pen.put("gv-floor-cushion-mustard", musicX - 0.8, musicZ + 0.7, 2); pen.put("gv-floor-cushion-rose", musicX + 0.7, musicZ + 0.7, 2);
     pen.put("gv-tree-frangipani-pink", 1.4, depth - 2.5);
     for (const z of [depth * 0.27, depth * 0.72]) { land.offer("gv-lotus-jar-blue", wayX - 1.7, z); pen.put("gv-path-light-mustard", wayX + 1.4, z); }
-    land.wild(["gv-flowers-marigolds-orange", "gv-flowers-daisies-white", "gv-flowers-marigolds-yellow"], Math.round(width * depth / 30));
+    land.wild(["gv-flowers-marigolds-orange", "gv-flowers-daisies-white", "gv-flowers-marigolds-yellow"], Math.round(width * depth / 18));
   },
 };

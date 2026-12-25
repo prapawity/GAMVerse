@@ -31,8 +31,10 @@ export type PlaceDesign = {
   id: string; name: LocalText;
   /** `meeting` has its own voice room and needs seats; `place` is only a name on the map. */
   kind: Exclude<RoomLayoutZoneKind, "private">;
-  look: ShellLook; colour: string; minWidth: number; maxWidth: number;
-  draw(pen: RoomPen, doorX: number): void;
+  /** Several looks, so that two rooms of a kind differ: the first room gets the first look, the next one the second, and so on. */
+  looks: readonly ShellLook[]; colour: string; minWidth: number; maxWidth: number;
+  /** `look` is the index of the look this room has. */
+  draw(pen: RoomPen, room: { doorX: number; look: number }): void;
   front?(pen: RoomPen, pathX: number): void;
 };
 

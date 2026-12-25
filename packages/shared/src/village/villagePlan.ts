@@ -35,15 +35,13 @@ export function teamHouseSize(people: number): { width: number; depth: number; n
 export const TEAM_CORNER_WIDTH_M = CORNER_WIDTH_M, TEAM_AISLE_M = AISLE_M;
 export const VILLAGE_FRONT_M = FRONT_GARDEN_M, VILLAGE_BEHIND_M = BEHIND_WALLS_M;
 
-/** House front that the shared rooms of a company need, in metres: large companies share them better. */
-export const commonsFrontM = (people: number) => 12 + 0.95 * Math.min(people, 100) + 0.6 * Math.max(0, people - 100);
 
 type Strip = { kind: "row" | "commons" | "square" | "ledge"; depth: number };
 
-/** Places the houses, shared rooms, paths and terraces of a village. Every length is in metres, the middle of the map is 0, 0. */
-export function planVillage(teamCount: number, peoplePerTeam: number): VillagePlan {
+/** Places the houses, shared rooms (which need `sharedFrontM` of house front), paths and terraces of a village. Every length is in metres, the middle of the map is 0, 0. */
+export function planVillage(teamCount: number, peoplePerTeam: number, sharedFrontM: number): VillagePlan {
   const house = teamHouseSize(peoplePerTeam), pair = house.width < NARROW_HOUSE_M, perBlock = pair ? 2 : 1;
-  const block = perBlock * house.width + (perBlock - 1) * PAIR_GAP_M, blocks = Math.ceil(teamCount / perBlock), shared = Math.max(1, Math.round(commonsFrontM(teamCount * peoplePerTeam) / block));
+  const block = perBlock * house.width + (perBlock - 1) * PAIR_GAP_M, blocks = Math.ceil(teamCount / perBlock), shared = Math.max(1, Math.ceil(sharedFrontM / block));
   const between = AVENUE_M + 2 * AVENUE_GREEN_M, rowDepth = BEHIND_WALLS_M + house.depth + FRONT_GARDEN_M + LANE_M, commonsDepth = BEHIND_WALLS_M + COMMONS_HOUSE_DEPTH_M + FRONT_GARDEN_M + LANE_M;
   const layoutFor = (columns: number) => {
     let commons = 1, rows = 0;

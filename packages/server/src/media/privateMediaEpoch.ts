@@ -1,7 +1,7 @@
 import { PRIVATE_MEDIA_RETRY_INTERVAL_MS } from "@gammyverse/shared";
 import { randomBytes } from "node:crypto";
 import { deleteSpatialMediaRoom } from "./service.js";
-import { zoneEpochKey, type ZoneEpochKey, type ZoneMediaDescriptor } from "./zoneMediaDescriptor.js";
+import { zoneEpochKey, zoneRoomName, type ZoneEpochKey, type ZoneMediaDescriptor } from "./zoneMediaDescriptor.js";
 export type { ZoneEpochKey, ZoneMediaDescriptor } from "./zoneMediaDescriptor.js";
 export { zoneMediaReady } from "./zoneMediaDescriptor.js";
 const EPOCH_RANDOM_BYTES_COUNT = 12;
@@ -36,7 +36,7 @@ export class PrivateMediaEpochs {
   }
   private descriptor(key: ZoneEpochKey, generation: number, state: ZoneMediaDescriptor["state"]): ZoneMediaDescriptor {
     const epoch = this.dependencies.epoch();
-    return Object.freeze({ ...key, generation, epoch, roomName: `zone-${epoch}`, available: state === "ready", state });
+    return Object.freeze({ ...key, generation, epoch, roomName: zoneRoomName(key.officeId, epoch), available: state === "ready", state });
   }
   private entry(key: ZoneEpochKey): EpochEntry {
     const id = zoneEpochKey(key);

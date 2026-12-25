@@ -1,4 +1,4 @@
-import type { ConversationKind } from "@gammyverse/shared";
+import { readVoiceAccessEnded, VOICE_ACCESS_ENDED_TOPIC, type ConversationKind } from "@gammyverse/shared";
 import type { LocalTrackPublication, ParticipantTrackPermission, RoomEvent } from "livekit-client";
 import type { VoiceTarget } from "./voiceTarget";
 
@@ -8,7 +8,7 @@ type SharedTrack = Pick<LocalTrackPublication, "trackSid" | "kind"> & Partial<Pi
 type ScreenRule = (username: string | undefined) => boolean;
 const everybody: ScreenRule = () => true;
 const isScreen = (track: SharedTrack): boolean => String(track.source).startsWith("screen_share");
-type AudienceRoom = { state: string; on(event: RoomEvent, listener: () => void): unknown; localParticipant: { trackPublications: ReadonlyMap<string, SharedTrack>; setTrackSubscriptionPermissions(allowAll: boolean, permissions: ParticipantTrackPermission[]): void } };
+type AudienceRoom = { state: string; on(event: RoomEvent, listener: (payload?: Uint8Array, sender?: unknown, kind?: unknown, topic?: string) => void): unknown; localParticipant: { trackPublications: ReadonlyMap<string, SharedTrack>; setTrackSubscriptionPermissions(allowAll: boolean, permissions: ParticipantTrackPermission[]): void } };
 type KnownConversation = { id?: string; kind: ConversationKind; members: readonly Listener[]; mediaTarget: { id: string } };
 type Target = Pick<VoiceTarget, "kind" | "id" | "conversationId">;
 /** Everything the list is made of. */
@@ -38,6 +38,8 @@ export class VoiceAudience {
   private sent = "";
   maySeeScreen: ScreenRule = everybody;
   private kept: (Known & { conversationId: string | undefined }) | null = null;
+  /** Media identities the server has named as people without access since the office last said who belongs there. */
+  private readonly removed = new Set<string>();
   constructor(private readonly nearbySessionIds: () => ReadonlySet<string>, private readonly localSessionId: () => string | null) {}
 
   /** The list can only be sent once connected, which is still before the microphone is published. */
@@ -48,21 +50,29 @@ export class VoiceAudience {
     this.target = target;
     this.sent = "";
     room?.on("connected" as RoomEvent, () => this.refresh());
+    room?.on("dataReceived" as RoomEvent, (payload, sender, _kind, topic) => { if (payload && !sender && topic === VOICE_ACCESS_ENDED_TOPIC) this.accessEnded(readVoiceAccessEnded(payload) ?? []); });
     // A full reconnect publishes everything again under new track ids, while nothing can be sent.
     room?.on("reconnected" as RoomEvent, () => { if (this.room === room) { this.sent = ""; this.refresh(); } });
   }
 
+  /** Without the office line nobody else says this, and the old ticket opens the room again. */
+  private accessEnded(identities: readonly string[]): void {
+    for (const identity of identities) this.removed.add(identity);
+    if (this.kept) this.refresh();
+  }
+
   /**
    * The office line is lost and the conversation goes on: until the next one begins exactly these people receive what I
-   * share, whatever the office says about new ones meanwhile.
+   * share, whatever the office says about new ones meanwhile. Only whose access has ended is no longer among them.
    */
-  keep(): void { this.kept ??= { conversation: this.conversation, near: new Set(this.nearbySessionIds()), me: this.localSessionId(), conversationId: this.target?.conversationId }; }
+  keep(): void { this.kept ??= { conversation: this.conversation, near: new Set(this.nearbySessionIds()), me: this.localSessionId(), conversationId: this.target?.conversationId }; if (this.removed.size) this.refresh(); }
   /** The same conversation goes on with the office line. */
   release(): void { this.kept = null; this.refresh(); }
 
   /** `null` while the office connection is lost: the last list stays in force. */
   know(conversation: KnownConversation | null): void {
     if (conversation) this.conversation = conversation;
+    if (conversation && !this.kept) this.removed.clear();
     this.refresh();
   }
 
@@ -75,7 +85,8 @@ export class VoiceAudience {
     // On the way to another conversation the old room keeps its list. A room nothing is known about yet starts with nobody.
     if (!known && this.sent) return;
     const { localParticipant } = this.room;
-    const permissions = known ? voiceAudience(known.kind, known.members, near, me, localParticipant.trackPublications.values(), this.maySeeScreen) : [];
+    const members = known && this.kept ? known.members.filter(member => !this.removed.has(member.mediaIdentity)) : known?.members ?? [];
+    const permissions = known ? voiceAudience(known.kind, members, near, me, localParticipant.trackPublications.values(), this.maySeeScreen) : [];
     const key = JSON.stringify(permissions);
     if (key === this.sent) return;
     this.sent = key;

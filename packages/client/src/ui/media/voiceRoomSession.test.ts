@@ -111,6 +111,14 @@ test("regression: joining a room subscribes to audio published before this clien
   assert.equal(early.publication.subscribed, 1);
 });
 
+test("a person who returns to the same place gets voice back although a ticket was refused meanwhile", async () => {
+  const f = fixture(); await join(f); f.session.recover(); await flush(); assert.equal(f.rooms.length, 1, "a working conversation is left alone");
+  f.setTokenError(new VoiceTokenError("denied", HTTP_FORBIDDEN_STATUS)); f.rooms[0]!.emitDisconnected(DisconnectReason.PARTICIPANT_REMOVED); f.timers.shift()!.callback(); await flush();
+  assert.equal(f.timers.length, 0, "a refusal is final for this place"); f.setTokenError(null);
+  f.session.setTarget(target); await flush(); assert.equal(f.rooms.length, 1);
+  f.session.recover(); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.equal(f.states.at(-1)?.connected, true);
+});
 test("a session that shows video subscribes to pictures published before and after it joined; the office view does not", async () => {
   for (const subscribeToVideo of [true, false]) {
     const f = fixture((dependencies, listener) => new VoiceRoomSession({ ...dependencies, subscribeToVideo }, listener));

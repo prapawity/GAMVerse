@@ -18,6 +18,8 @@ interface OfficeSocialOverlayProps {
   chatVisible: boolean;
   onUnread(count: number): void;
   remoteAudio: RemoteAudioOutput;
+  /** The office connection is lost for a moment; the spotlight goes on. */
+  voiceHeld: boolean;
 }
 
 export function OfficeSocialOverlay(props: OfficeSocialOverlayProps) {
@@ -57,7 +59,7 @@ export function OfficeSocialOverlay(props: OfficeSocialOverlayProps) {
           commandError={social.spotlightCommandError}
           spotlighted={social.spotlight.usernames.includes(props.username)}
           remoteAudio={props.remoteAudio}
-          paused={!props.room}
+          paused={!props.room && !props.voiceHeld}
           onAcceptRequest={requestId => props.room?.send("spotlight", { action: "respond", requestId, accept: true })}
           onDeclineRequest={requestId => props.room?.send("spotlight", { action: "respond", requestId, accept: false })}
           onCancelRequest={requestId => props.room?.send("spotlight", { action: "cancel", requestId })}

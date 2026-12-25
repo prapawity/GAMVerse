@@ -43,7 +43,7 @@ export { MAX_OFFICE_PROPS } from "./officePropLimits.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
 export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone } from "./roomLayout.js";
 
-export { INPUT_MIN_INTERVAL_MS, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "./inputDelivery.js";
+export { INPUT_MIN_INTERVAL_MS, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, CONNECTION_GRACE_MS, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "./inputDelivery.js";
 export type { MovementInput } from "./inputDelivery.js";
 export { FULL_TURN_RAD, shortestAngleDelta, lerpAngle } from "./angles.js";
 export { resolvePlayerFacing } from "./playerFacing.js";

@@ -226,6 +226,11 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.revalidate(this.target);
   }
 
+  /** The person belongs here again after being away: a ticket refused meanwhile must not end voice for good. */
+  recover(): void {
+    if (!this.state.connected && !this.state.busy) this.reconnect();
+  }
+
   /** The network is back or the tab is looked at again: do not wait for the next scheduled attempt. */
   retryNow(): void {
     if (!this.cancelRetry || this.disposed || this.suspended) return;

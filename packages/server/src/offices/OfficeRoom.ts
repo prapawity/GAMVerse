@@ -1,6 +1,7 @@
 import { sameRoom } from "./seatRoom.js";
 import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 import { ProximityGroups } from "./proximityGroups.js";
+import { ConnectionGrace } from "./connectionGrace.js";
 import { proximityNeighbors } from "./proximityNeighbors.js";
 import { affectedDeskOwners, sendDeskAssignmentNotices } from "./deskAssignmentNotices.js";
 import { RoomSeatIndex, propDefinitionByAsset } from "./roomSeatIndex.js";
@@ -37,7 +38,7 @@ import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import { autoMoveTravelMode, findAutoRoute } from "./routeNavigation.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
 import { autoMoveLandingPoint, autoMoveTeleportLanding } from "./autoTeleport.js";
-import { isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig } from "@gammyverse/shared";
+import { isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, CONNECTION_GRACE_MS, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
@@ -182,6 +183,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private usernamesBySessionId = new Map<string, string>();
   private proximityBySessionId = new Map<string, Set<string>>();
   private proximityGroups = new ProximityGroups();
+  private readonly connectionGrace = new ConnectionGrace(CONNECTION_GRACE_MS);
   private meetingMembersBySessionId = new Set<string>();
   private privateZoneIdBySessionId = new Map<string, string>();
   private mediaZoneBySessionId = new Map<string, RoomLayoutZone>();
@@ -662,6 +664,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     // Invalidate the reserved token before removing its player. Core owns the
     // seat cleanup; a late resume must not resurrect the replaced session.
     this.revokeSpotlightSession(existingSessionId, "replace");
+    this.connectionGrace.expireNow(existingSessionId);
     this.sessionSecurity.cancelSeat(existingSessionId, REPLACED_SESSION_REASON);
     logServerEvent("realtime", "office.session.replaced", { roomId: this.roomId, officeId: this.officeId, username, replacedSessionId: existingSessionId, replacementSessionId: client.sessionId });
     this.clients.find((existing) => existing.sessionId === existingSessionId)?.leave(REPLACED_SESSION_CLOSE_CODE, REPLACED_SESSION_REASON);
@@ -786,20 +789,29 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const username = this.usernamesBySessionId.get(client.sessionId);
     if (!username || this.sessionSecurity.activeSession(username) !== client.sessionId) return;
     const reason = spotlightDepartureReason(code, "drop");
-    this.revokeSpotlightSession(client.sessionId, reason);
-    if (reason === SECURITY_DEPARTURE_LABEL || !this.sessionSecurity.canReconnect(username, client.sessionId, { accountActive: true, officeMember: true, playerExists: !!player })) return;
-    this.prepareSessionDeparture(client.sessionId, player);
+    if (reason === SECURITY_DEPARTURE_LABEL || !this.sessionSecurity.canReconnect(username, client.sessionId, { accountActive: true, officeMember: true, playerExists: !!player })) {
+      this.revokeSpotlightSession(client.sessionId, reason);
+      return;
+    }
+    // Voice and place are kept for a moment; without input the person stands still meanwhile.
     this.movementInputs.delete(client.sessionId);
     this.autoRoutes.delete(client.sessionId);
     this.pendingSitsBySessionId.delete(client.sessionId);
     if (player?.vehicleMode === "auto") this.exitVehicle(client.sessionId, player);
     this.lastPacketAt.delete(client.sessionId);
-    this.proximityBySessionId.delete(client.sessionId);
+    this.connectionGrace.hold(client.sessionId, () => this.departAfterDrop(client.sessionId));
+    const reconnection = this.allowReconnection(client, RECONNECTION_SEAT_TIMEOUT_SECONDS);
+    trackReconnectionSeat(reconnection, this.sessionSecurity, username, { roomId: this.roomId, officeId: this.officeId, sessionId: client.sessionId });
+  }
+
+  /** The connection did not return in time: the seat stays reserved, but the person is away and out of voice. */
+  private departAfterDrop(sessionId: string) {
+    this.revokeSpotlightSession(sessionId, "drop");
+    this.prepareSessionDeparture(sessionId, this.state.players.get(sessionId));
+    this.proximityBySessionId.delete(sessionId);
     this.updateMeetingMembership();
     this.updatePrivateMembership();
     this.updateProximity();
-    const reconnection = this.allowReconnection(client, RECONNECTION_SEAT_TIMEOUT_SECONDS);
-    trackReconnectionSeat(reconnection, this.sessionSecurity, username, { roomId: this.roomId, officeId: this.officeId, sessionId: client.sessionId });
   }
 
   async onReconnect(client: Client) {
@@ -811,11 +823,13 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       playerExists: this.state.players.has(client.sessionId),
     })) {
       this.revokeSpotlightSession(client.sessionId, SECURITY_DEPARTURE_LABEL);
+      this.connectionGrace.expireNow(client.sessionId);
       client.leave(OFFICE_ACCESS_REVOKED_CLOSE_CODE, OFFICE_ACCESS_REVOKED_REASON);
       return;
     }
     const profile = await this.availability?.load(username, this.officeRolesBySessionId.get(client.sessionId) === "maintainer");
     if (this.sessionSecurity.isRevoked(client.sessionId) || this.sessionSecurity.activeSession(username) !== client.sessionId) {
+      this.connectionGrace.expireNow(client.sessionId);
       client.leave(OFFICE_ACCESS_REVOKED_CLOSE_CODE, OFFICE_ACCESS_REVOKED_REASON);
       return;
     }
@@ -831,7 +845,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
             .map(([, other]) => ({ x: other.x, z: other.z })),
           this.movementAccessWorld(client.sessionId,this.world),
         );
-        if(!spawn){client.leave(OFFICE_ACCESS_REVOKED_CLOSE_CODE,SPAWN_ACCESS_UNAVAILABLE_LABEL);return;}
+        if(!spawn){this.connectionGrace.expireNow(client.sessionId);client.leave(OFFICE_ACCESS_REVOKED_CLOSE_CODE,SPAWN_ACCESS_UNAVAILABLE_LABEL);return;}
         player.x = spawn.x;
         player.z = spawn.z;
         player.rotation = 0;
@@ -839,6 +853,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       }
       player.presence = "online";
     }
+    this.connectionGrace.end(client.sessionId);
     this.movementInputs.set(client.sessionId, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
     this.autoRoutes.delete(client.sessionId);
     this.pendingSitsBySessionId.delete(client.sessionId);
@@ -849,7 +864,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.ghostHintAtBySessionId.delete(client.sessionId);
     this.lastJumpAtBySessionId.delete(client.sessionId);
     this.broadcastGhostMode(client.sessionId, false);
-    client.send("proximity", { sessionIds: [] });
+    client.send("proximity", { sessionIds: [...(this.proximityBySessionId.get(client.sessionId) ?? [])] });
     this.updateMeetingMembership();
     this.updatePrivateMembership();
     this.updateProximity();
@@ -858,6 +873,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   onLeave(client: Client, code?: number) {
     const username = this.usernamesBySessionId.get(client.sessionId);
+    this.connectionGrace.end(client.sessionId);
     this.meetingRecordingConsent?.disconnect(client.sessionId);
     logServerEvent("realtime", "office.client.left", { roomId: this.roomId, officeId: this.officeId, sessionId: client.sessionId, username, code, clientCount: this.clients.length });
     this.releaseMapEditLock(client.sessionId);
@@ -948,6 +964,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   }
 
   onDispose() {
+    this.connectionGrace.clear();
     this.meetingRecordingConsent?.dispose();
     OfficeRoom.routeSearchPool?.removeSnapshot(this.roomId);
     for (const sessionId of this.routeIntentRevisionBySessionId.keys()) this.invalidateRouteIntent(sessionId);
@@ -988,6 +1005,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     for (const [sessionId, memberUsername] of this.usernamesBySessionId) {
       if (memberUsername !== username) continue;
       this.revokeSpotlightSession(sessionId, SECURITY_DEPARTURE_LABEL, revokedSpotlights);
+      this.connectionGrace.expireNow(sessionId);
       this.invalidateRouteIntent(sessionId);
       const client = this.clients.find((candidate) => candidate.sessionId === sessionId);
       if (client) { client.leave(OFFICE_ACCESS_REVOKED_CLOSE_CODE, reason); kickedClientCount += 1; }

@@ -1,6 +1,6 @@
 import type { Map2dPresentation } from "./map2dPresentation";
 import { isComputerSeat, isRoomPropBed, parseRoomPropSeatReference, nearestInteractiveProp, type RoomLayoutProp } from "@gammyverse/shared";
-import { MAP2D_AVATAR_RADIUS_PX, MAP2D_COLORS, MAP2D_FONT_PX, MAP2D_NAME_OFFSET_PX } from "./constants";
+import { MAP2D_COLORS, MAP2D_FONT_PX, MAP2D_NAME_OFFSET_PX } from "./constants";
 import { worldToScreen, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
 import type { AvatarPose } from "./avatarPoseSmoother";
 import type { AvatarPortraits } from "./avatarPortraits";
@@ -17,6 +17,12 @@ export type { Map2dPlayer } from "./map2dAvatarVisual";
 export type Map2dDecoration = { sessionId: string; text: string; expiresAtMs: number };
 const FULL_CIRCLE_RAD = Math.PI * 2;
 const AVATAR_RING_GAP_PX = 4;
+const DESTINATION_RADIUS_PX = 20;
+const DESTINATION_LINE_PX = 4;
+const DESTINATION_DOT_PX = 5;
+const DESTINATION_EDGE_PX = 2;
+const DESTINATION_COLOR = "#ffffff";
+const DESTINATION_EDGE_COLOR = "#3b2414";
 const DECORATION_GAP_PX = 20;
 const DECORATION_RISE_PX = 12;
 const DECORATION_ANIMATION_PERIOD_MS = 600;
@@ -152,16 +158,24 @@ export function drawMap2dInteraction(
   ctx.fillText("X to open", screen.x, screen.y - MAP2D_NAME_OFFSET_PX);
 }
 
+/** The mark on the pressed place: light with a dark edge, so that it shows on grass, stone and wood alike. */
 export function drawMap2dDestination(
   ctx: CanvasRenderingContext2D,
   projection: Map2dProjection,
   destination: Map2dPoint,
 ): void {
   const screen = worldToScreen(projection, destination);
-  ctx.strokeStyle = MAP2D_COLORS.local;
-  ctx.beginPath();
-  ctx.arc(screen.x, screen.y, MAP2D_AVATAR_RADIUS_PX, 0, FULL_CIRCLE_RAD);
-  ctx.stroke();
-  ctx.fillStyle = MAP2D_COLORS.local;
-  ctx.fillText("×", screen.x, screen.y);
+  const ring = (widthPx: number, color: string) => {
+    ctx.strokeStyle = color; ctx.lineWidth = widthPx;
+    ctx.beginPath(); ctx.arc(screen.x, screen.y, DESTINATION_RADIUS_PX, 0, FULL_CIRCLE_RAD); ctx.stroke();
+  };
+  const dot = (radiusPx: number, color: string) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(screen.x, screen.y, radiusPx, 0, FULL_CIRCLE_RAD); ctx.fill();
+  };
+  ctx.save();
+  ring(DESTINATION_LINE_PX + 2 * DESTINATION_EDGE_PX, DESTINATION_EDGE_COLOR);
+  dot(DESTINATION_DOT_PX + DESTINATION_EDGE_PX, DESTINATION_EDGE_COLOR);
+  ring(DESTINATION_LINE_PX, DESTINATION_COLOR);
+  dot(DESTINATION_DOT_PX, DESTINATION_COLOR);
+  ctx.restore();
 }

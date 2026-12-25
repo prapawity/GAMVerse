@@ -41,7 +41,7 @@ import { MARKER, strokeMarker } from "./map2dMarkers";
 import { Map2dZoomRest } from "./map2dZoomRest";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
 import type { PreviewSet } from "../setPreview";
-import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, drawMap2dSetGhost, map2dPropMoveTarget, pickMap2dProp, propBoxOnScreen, type Map2dPropMove } from "./map2dPropEditing";
+import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, drawMap2dSetGhost, map2dPropMoveTarget, pickMap2dProp, type Map2dPropMove } from "./map2dPropEditing";
 import { placementFeedback, type PlacementFeedback } from "../placementFeedback";
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
 import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
@@ -328,13 +328,6 @@ export class Map2dRenderer {
     const key = `${asset}|${hover.x.toFixed(2)}|${hover.z.toFixed(2)}|${props.length}`;
     if (this.ghostFeedback?.key !== key || this.ghostFeedback.layout !== layout) this.ghostFeedback = { key, layout, feedback: placementFeedback(asset, hover.x, hover.z, layout) };
     drawMap2dPlacementGhost(ctx, p, asset, hover, this.ghostFeedback.feedback);
-  }
-  /** Props editor: where the selected prop's action menu sits (top-centre of its drawing, in client pixels). */
-  propMenuAnchor(propId: string): { x: number; y: number } | null {
-    const prop = this.state?.visible ? this.state.layout?.props.find((item) => item.id === propId) : undefined;
-    if (!prop) return null;
-    const { left, right, top } = propBoxOnScreen(this.projection, prop), rect = this.canvas.getBoundingClientRect();
-    return { x: rect.left + (left + right) / 2, y: rect.top + top };
   }
   private resizeCanvas(): void {
     const p = this.projection;

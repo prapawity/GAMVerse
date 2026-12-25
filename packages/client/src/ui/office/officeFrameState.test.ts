@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { EMPTY_STATE } from "../frame/look/emptyState";
-import { officeFrameState, runsOffice, whyNoVoice, type OfficeSource } from "./officeFrameState";
+import type { OnAir } from "../social/onAir";
+import { largeOf, officeFrameState, runsOffice, whyNoVoice, type OfficeSource } from "./officeFrameState";
 import { member, OPEN, person, source, zone } from "./testOffice";
 
 const state = (part: Partial<OfficeSource> = {}, before = EMPTY_STATE) => officeFrameState(source(part), OPEN, before);
@@ -24,7 +25,32 @@ test("a short loss of the office line does not say that nobody hears me while th
   assert.deepEqual([now.mic.state, now.audience.hear, now.talk?.people.length], ["on", 1, 1]);
 });
 
-test("my camera to the whole office is said, also outside a talk", () => assert.deepEqual([state({ speaking: { now: [], asked: [], me: false, picture: true } }).audience.allSee, state().audience.allSee], [true, false]));
+const AIR: OnAir = { mic: false, camera: false, share: false, cameraTrack: null, screenTrack: null }, voice = source().voice;
+test("mic, camera and share each show what goes out, to my talk or to everybody", () => {
+  const seen = (now: ReturnType<typeof state>) => [now.mic.state, now.camera.state, now.share?.state], onAir = (part: Partial<OnAir>) => state({ speaking: { now: ["me"], asked: [], air: { ...AIR, ...part } } });
+  assert.deepEqual(seen(state({ voice: { ...voice, mic: true } })), ["on", "off", "off"]);
+  assert.deepEqual(seen(state({ voice: { ...voice, camera: true } })), ["off", "on", "off"]);
+  assert.deepEqual(seen(state({ voice: { ...voice, screen: true } })), ["off", "off", "on"]);
+  assert.deepEqual(seen(onAir({ mic: true })), ["on", "off", "off"]);
+  assert.deepEqual(seen(onAir({ camera: true })), ["off", "on", "off"]);
+  assert.deepEqual(seen(onAir({ share: true })), ["off", "off", "on"]);
+});
+
+test("what everybody in the office gets of me is said, also outside a talk", () => {
+  const audience = (air: OnAir | null) => { const { toAll, allSee, onAir } = state({ speaking: { now: [], asked: [], air } }).audience; return [toAll, allSee, onAir]; };
+  assert.deepEqual([audience(null), audience(AIR), audience({ ...AIR, mic: true }), audience({ ...AIR, camera: true }), audience({ ...AIR, share: true })], [[false, false, false], [false, false, true], [true, false, true], [false, true, true], [false, true, true]]);
+});
+
+test("that I hear nobody, that I am recorded, and where one may record", () => {
+  assert.deepEqual([state({ voice: { ...voice, headphonesOff: true } }).me.hearsNobody, state().me.hearsNobody], [true, false]);
+  assert.deepEqual(state({ conversation: meeting, recording: { name: "Ann", mine: false } }).talk?.recording, { name: "Ann", mine: false });
+  assert.deepEqual([state({ conversation: meeting }).may.record, state({ conversation: { ...meeting, kind: "proximity" } }).may.record, state().may.record], [true, false, false]);
+});
+
+test("a large face goes when its person leaves the talk; everybody stays as long as there is a talk", () => {
+  const { talk } = state({ conversation: meeting });
+  assert.deepEqual([largeOf({ person: "ann" }, talk, "me"), largeOf({ person: "me" }, talk, "me"), largeOf({ person: "bob" }, talk, "me"), largeOf({ person: null }, talk, "me"), largeOf({ person: null }, null, "me")], [{ person: "ann" }, { person: "me" }, null, { person: null }, null]);
+});
 
 test("alone in a room its tools stay in reach, but it is no talk", () => {
   const alone = { conversation: { ...meeting, members: [member("me")] }, myZone: zone("one", { name: "Room 1" }), mayLock: true, locked: false };

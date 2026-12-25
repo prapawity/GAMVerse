@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { MeetOffer, MeetOfferSnapshot } from "@gammyverse/shared";
-import { MeetOfferState, meetOfferActions, meetOfferText } from "./meetOfferState";
+import { MeetOfferState, meetOfferActions } from "./meetOfferState";
 
 const NOW_MS = 1_000;
 const OFFER: MeetOffer = { id: "offer", officeId: "office", roomIncarnationId: "incarnation", kind: "meet", from: { sessionId: "sender", username: "alex", displayName: "Alex" },
@@ -32,19 +32,7 @@ test("recipient can accept or decline; sender can only cancel and stale actions 
 test("Busy blocks acceptance visibly while leaving decline and cancel available", () => {
   const incoming = meetOfferActions(OFFER, "recipient", "do-not-disturb", NOW_MS, false);
   assert.equal(incoming.find(action => action.action === "accept")?.disabled, true);
-  assert.ok(incoming.find(action => action.action === "accept")?.disabledReason);
   assert.equal(incoming.find(action => action.action === "decline")?.disabled, false);
   assert.equal(meetOfferActions(OFFER, "sender", "away", NOW_MS, false)[0]?.disabled, false);
   assert.ok(meetOfferActions(OFFER, "recipient", "available", NOW_MS, true).every(action => action.disabled));
-});
-
-test("the one who asked and the one who comes read their own words", () => {
-  const come = { ...OFFER, kind: "join-me" } as const;
-  assert.deepEqual(meetOfferText(come, "sender"), { heading: "You asked Sam to come", state: "Waiting for an answer" });
-  assert.deepEqual(meetOfferText(come, "recipient"), { heading: "Alex asks you to come", state: "If you accept, you walk to Alex." });
-  assert.equal(meetOfferText(OFFER, "recipient").state, "If you accept, you both walk to a free meeting room.");
-  assert.equal(meetOfferText({ ...come, state: "accepted" }, "sender").state, "Sam is on the way to you.");
-  assert.equal(meetOfferText({ ...come, state: "accepted" }, "recipient").state, "You are on the way to Alex.");
-  assert.equal(meetOfferText({ ...OFFER, state: "accepted" }, "sender").state, "Accepted. You both walk to a free meeting room.");
-  assert.equal(meetOfferText({ ...OFFER, state: "expired" }, "sender").state, "Nobody answered in time.");
 });

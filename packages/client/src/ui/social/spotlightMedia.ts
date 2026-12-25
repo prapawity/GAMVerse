@@ -7,9 +7,7 @@ type SpotlightTrack<T extends RemoteTrack> = { key: string; username: string; tr
 export type SpotlightPicture = SpotlightTrack<RemoteVideoTrack> & { source: "camera" | "screen_share" };
 export type SpotlightSound = SpotlightTrack<RemoteAudioTrack> & { source: RemoteSound["source"] };
 export type SpotlightMedia = { sounds: SpotlightSound[]; pictures: SpotlightPicture[] };
-export type SpotlightSharing = { microphone: boolean; camera: boolean; screen: boolean };
 export const NO_SPOTLIGHT_MEDIA: SpotlightMedia = { sounds: [], pictures: [] };
-export const NOTHING_SHARED: SpotlightSharing = { microphone: false, camera: false, screen: false };
 
 /** What the audience hears and sees: slides first, then faces. A camera that is off shows nothing instead of its last picture. */
 export function spotlightMedia(room: Pick<Room, "name" | "remoteParticipants">): SpotlightMedia {
@@ -31,16 +29,4 @@ const sameTracks = (a: readonly SpotlightTrack<RemoteTrack>[], b: readonly Spotl
 /** A hundred listeners come and go; only a changed picture or sound is worth drawing again. */
 export function sameSpotlightMedia(a: SpotlightMedia, b: SpotlightMedia): boolean {
   return sameTracks(a.sounds, b.sounds) && sameTracks(a.pictures, b.pictures);
-}
-
-/** What is really shared, not what was asked for. */
-export function spotlightSharing({ localParticipant }: { localParticipant: Pick<Room["localParticipant"], "isMicrophoneEnabled" | "isCameraEnabled" | "isScreenShareEnabled"> }): SpotlightSharing {
-  return { microphone: localParticipant.isMicrophoneEnabled, camera: localParticipant.isCameraEnabled, screen: localParticipant.isScreenShareEnabled };
-}
-
-export function spotlightSharingLabel({ microphone, camera, screen }: SpotlightSharing): string {
-  const shared = [microphone && "microphone", camera && "camera", screen && "screen"].filter(Boolean);
-  if (!shared.length) return "Nothing of yours is shared right now.";
-  const list = shared.length > 1 ? `${shared.slice(0, -1).join(", ")} and ${shared.at(-1)}` : shared[0];
-  return `Your ${list} ${shared.length > 1 ? "are" : "is"} shared with the office.`;
 }

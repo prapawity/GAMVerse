@@ -1,0 +1,42 @@
+/* The windows over the office, in the look of the panels. Letters grow by rem here, so the enlargement of the older windows is off. */
+:root .workspace-dialog.calm-dialog { box-sizing: border-box; zoom: 1; width: min(36rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); padding: 0; overflow: hidden; border: 1px solid var(--edge); border-radius: var(--round-l); background: var(--panel); color: var(--ink); font: 400 var(--t-text)/var(--lh) var(--font); box-shadow: var(--shade); }
+:root .workspace-dialog.calm-dialog.is-narrow { width: min(32rem, calc(100vw - 2rem)); }
+:root .workspace-dialog.calm-dialog.is-wide { width: min(60rem, calc(100vw - 2rem)); }
+.calm-dialog[open] { display: flex; flex-direction: column; }
+.calm-dialog > header > .k-btn { flex: none; }
+.calm-dialog > header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--s4) var(--s3) var(--s5); }
+:root .calm-dialog h2 { margin: 0; color: var(--ink); font: 600 var(--t-title)/var(--lh-tight) var(--font); overflow-wrap: anywhere; }
+.calm-dialog h2 > small { display: block; margin-top: var(--s1); color: var(--ink-2); font-size: var(--t-text); font-weight: 400; }
+.calm-dialog h3 { margin: 0; font: 600 var(--t-text)/var(--lh-tight) var(--font); }
+.calm-dialog p { margin: 0; overflow-wrap: anywhere; }
+.calm-dialog-body { display: grid; align-content: start; gap: var(--s3); min-height: 0; padding: var(--s1) var(--s5) var(--s5); overflow: auto; }
+.calm-dialog > footer { display: grid; gap: var(--s3); padding: var(--s3) var(--s5) var(--s4); border-top: 1px solid var(--line); }
+.calm-dialog iframe { width: 100%; height: 60vh; border: 0; }
+.calm-part { display: grid; gap: var(--s2); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.calm-part.is-first { padding-top: 0; border-top: 0; }
+.calm-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.calm-line > :first-child { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.calm-line small { display: block; color: var(--ink-2); font-size: var(--t-text); }
+.calm-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.calm-list > li:not(.calm-line) { display: grid; gap: var(--s2); }
+.calm-list > li { padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.calm-list > li:first-child { border-top: 0; }
+.calm-address { box-sizing: border-box; width: 100%; min-height: var(--target); padding: 0 .8rem; border: 1px solid var(--edge); border-radius: var(--round); background: var(--panel-2); color: var(--ink); font: inherit; }
+.calm-done > :first-child { color: var(--ink-2); text-decoration: line-through; }
+.calm-notes { white-space: pre-wrap; }
+.calm-ask { padding: var(--s3); border-radius: var(--round); background: var(--panel-2); display: grid; gap: var(--s2); }
+@media (max-width: 600px) { .calm-dialog > header, .calm-dialog-body, .calm-dialog > footer { padding-inline: var(--s4); } }
+.calm-line.is-low { align-items: flex-end; }
+.calm-list.is-long { max-height: 24rem; padding-right: var(--s2); overflow: auto; } /* with 100 members the parts below stay within reach */
+.figure-shown { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); padding: var(--s3); border-radius: var(--round); background: var(--panel-2); }
+.figure-shown > .character-preview-stage { flex: 0 0 14rem; height: 11rem; }
+.figure-shown > p { display: grid; flex: 1 1 12rem; }
+.figure-shown strong { font-size: var(--t-name); font-weight: 600; }
+.figure-shown small { color: var(--ink-2); font-size: var(--t-text); }
+.figure-pets { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--s2); }
+.figure-pets > .k-row { display: grid; justify-items: center; align-content: center; gap: var(--s1); padding: var(--s2); border-color: var(--edge); text-align: center; }
+.figure-pets > .is-chosen { box-shadow: inset 0 0 0 2px var(--main); }
+.figure-pets img { width: 100%; height: 4.5rem; object-fit: contain; image-rendering: pixelated; }
+.calm-dialog .character-picker { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.calm-dialog .character-option { padding: var(--s2); border-color: var(--edge); }
+.calm-dialog .character-option > span, .calm-dialog .character-option > small { font-size: var(--t-text); white-space: normal; }

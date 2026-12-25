@@ -13,6 +13,10 @@ const emptyState = (): OfficeDesksState => ({ desks: [], configVersion: INITIAL_
 type ActiveOfficeDesksContext = OfficeDesksContext & { officeId: string; username: string; sessionKey: string };
 type RequestContext = { epoch: number; sequence: number; context: ActiveOfficeDesksContext };
 
+const NO_DESKS: OfficeDesksState["desks"] = [];
+/** Desks of an older map are not shown. The empty list is always the same one: whoever watches the list must not see a change with every draw. */
+export const desksForMap = (state: OfficeDesksState, mapVersion: number): OfficeDesksState => state.configVersion < mapVersion ? { ...state, desks: NO_DESKS } : state;
+
 export class OfficeDesksController {
   private context: OfficeDesksContext | null = null;
   private epoch = 0;

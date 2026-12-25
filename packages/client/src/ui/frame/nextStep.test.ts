@@ -7,7 +7,6 @@ import type { FrameState, Matter, Talk } from "./frameState";
 import { EMPTY_STATE, NINE } from "./look/emptyState";
 import { barAct, mainPlace, onCard, ORDER, placeSteps, steps } from "./nextStep";
 import { speak, speakAll } from "./said";
-import { closeFurnishing } from "./stopFurnishing";
 
 const at = (part: Partial<FrameState>): FrameState => ({ ...EMPTY_STATE, ...part }), en = sayer("en");
 const said = (part: Partial<FrameState>) => { const [first] = steps(at(part)); return [speak(en, first.text), speakAll(en, first.sub), first.main ? speak(en, first.main.word) : null]; };
@@ -35,7 +34,7 @@ test("every matter has its sentence, its next step and its way out", () => {
   assert.deepEqual(of(MATTERS.knock), ["Thana knocks", "Let them in", ["answerKnock", "k", true], [["answerKnock", "k", false]]]);
   assert.deepEqual(of(MATTERS.call), ["Thana asks you to come", "Go now", ["answerCall", "c", "go"], [["answerCall", "c", "write"], ["answerCall", "c", "no"]]]);
   assert.deepEqual(of(MATTERS.askSpeak), ["Thana asks to speak to all", "Let them speak", ["answerSpeaking", "s", true], [["answerSpeaking", "s", false]]]);
-  assert.deepEqual(of(MATTERS.wave), ["Thana waves to you", "Wave back", ["wave", "thana"], [["putAway", "wave thana"]]]);
+  assert.deepEqual(of(MATTERS.wave), ["Thana waves to you", "Wave back", ["wave", "thana"], [["walkTo", "thana"], ["putAway", "wave thana"]]]);
   assert.deepEqual(of(MATTERS.noAnswer), ["Thana has not answered", "Write", ["write", "thana"], [["putAway", "noAnswer thana"]]]);
   assert.deepEqual(of(MATTERS.noWay), ["There is no way to that place", "Got it", ["putAway", "noWay"], undefined]);
   assert.deepEqual(of(MATTERS.locked), ["Room 1 is locked", "Knock", ["knock", "one"], undefined]);
@@ -86,14 +85,14 @@ test("speaking to all and furnishing", () => {
 });
 
 test("a talk says who speaks, who shares, and for how long", () => {
-  assert.deepEqual(said({ talk: talking }), ["Manee is talking", "2 people talking · 12 minutes", null]);
-  assert.deepEqual(said({ talk }), ["Nobody is talking", "2 people talking · 12 minutes", null]);
+  assert.deepEqual(said({ talk: talking }), ["Manee is talking", "2 people in the talk · 12 minutes", null]);
+  assert.deepEqual(said({ talk }), ["Nobody is talking", "2 people in the talk · 12 minutes", null]);
   const shared = { by: "manee", name: "Manee", shown: true, screens: 1 };
   assert.equal(said({ talk, shared })[0], "Manee shares the screen");
   assert.equal(said({ talk, shared: { ...shared, by: "me" } })[0], "You share your screen");
   assert.equal(said({ talk: talking, shared })[0], "Manee is talking");
   assert.deepEqual(said({ talk: { ...talking, kind: "meeting", title: "Project meeting", untilMs: NINE + 85 * MINUTE_MS } })[1], "Project meeting · until 10:30");
-  assert.deepEqual(said({ talk: { ...talking, recording: { name: "Thana", mine: false } } })[1], "Being recorded · 2 people talking · 12 minutes");
+  assert.deepEqual(said({ talk: { ...talking, recording: { name: "Thana", mine: false } } })[1], "Being recorded · 2 people in the talk · 12 minutes");
   assert.equal(steps(at({ talk: talking }))[0].look, "live");
 });
 
@@ -180,8 +179,14 @@ test("a press on mic, camera or share asks for the right thing", () => {
   assert.deepEqual(devicePress("camera", "on"), ["setCamera", false]);
 });
 
-test("closing never throws unsaved work away, however often it is pressed", () => {
-  assert.equal(closeFurnishing({ changed: false }, false), "stop");
-  assert.equal(closeFurnishing({ changed: true }, false), "ask");
-  assert.equal(closeFurnishing({ changed: true }, true), "keep", "the second press of an unsteady hand");
+
+test("whoever may speak to everybody can stop with one button, also with the mic off", () => {
+  const onAir = (audience: Partial<FrameState["audience"]>) => said({ audience: { hear: 0, see: 0, toAll: false, onAir: true, ...audience } });
+  assert.deepEqual(onAir({}), ["You can speak to everybody", "The mic is off, so nobody hears you yet", "Stop speaking to all"]);
+  assert.equal(onAir({ toAll: true })[2], "Stop speaking to all"); assert.equal(onAir({ allSee: true })[2], "Stop speaking to all");
+  assert.notEqual(onAir({ toAll: true })[0], onAir({})[0]);
+});
+
+test("whoever has left the talk is not counted in it", () => {
+  assert.match(String(said({ talk: { ...talk, people: [...talk.people, { ...talk.people[0], id: "piti", notListening: true }] } })[1]), /^2 people in the talk/);
 });

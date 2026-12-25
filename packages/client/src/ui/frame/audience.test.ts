@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { heardLine, seenLine } from "./audience";
+import { heardLine, lostWords, seenLine } from "./audience";
 import type { FrameState } from "./frameState";
 import { EMPTY_STATE } from "./look/emptyState";
 
@@ -54,4 +54,22 @@ test("the sound has a line of its own: while it runs, a lost line of the office 
   const line = { state: "lost", tries: 1, nextTryAtMs: null, voiceGoesOn: true } as const;
   assert.deepEqual(heard({ line, mic: on, audience: five }), ["heard.by", "yes", 5]);
   assert.deepEqual(seen({ line, camera: on, audience: five }), ["seen.by", "yes", 5]);
+});
+
+const talker = (notListening?: true) => ({ id: "manee", name: "Manee", picture: null, mic: true, camera: false, talking: false, handUp: false, loudness: 1, ...(notListening ? { notListening } : {}) });
+const talkWith = (notListening?: true): FrameState["talk"] => ({ kind: "talk", sinceMs: 0, myHandUp: false, locked: null, recording: null, people: [talker(notListening)] });
+test("somebody stands beside me but has left the talk: nobody hears me, not \"nobody is near\"", () => {
+  assert.deepEqual(heard({ mic: on, audience: { ...five, hear: 0 }, talk: talkWith(true) }), ["heard.nobody", "no", 0]);
+  assert.deepEqual(heard({ mic: on, audience: { ...five, hear: 0 }, talk: talkWith() }), ["heard.nobodyNear", "no", 0]);
+});
+
+test("while the line is lost only what is true is said, and only what comes back is promised", () => {
+  const line = { state: "lost", tries: 1, nextTryAtMs: null } as const, held = { ...line, voiceGoesOn: true }, words = (part: Partial<FrameState>) => lostWords(at({ line, ...part })).map(([key]) => key);
+  assert.deepEqual(words({ mic: on, line: held, audience: five, talk: talkWith() }), ["line.stillHeard"]);
+  assert.deepEqual(words({ mic: off, line: held, audience: five, talk: talkWith() }), ["line.talkGoesOn"], "with the mic off nobody hears me");
+  assert.deepEqual(words({ mic: on, line: held, audience: { ...five, hear: 0 } }), ["line.lostHelp"], "alone there is nobody who hears");
+  assert.deepEqual(words({ mic: on, line: held, audience: { ...five, hear: 0 }, talk: talkWith(true) }), ["line.lostHelp"]);
+  assert.deepEqual(words({ mic: lost }), ["line.lostHelp", "line.micBack"]);
+  assert.deepEqual(words({ mic: off }), ["line.lostHelp"], "a mic that was off does not come back");
+  assert.deepEqual(words({ mic: lost, matters: [{ kind: "trouble", id: "voice", text: ["media.lineLost"] }] }), ["line.lostHelp", "line.micBack", "line.cameraAgain"]);
 });

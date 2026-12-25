@@ -59,3 +59,19 @@ test("what was put away stays away while it is true, and is said again when it h
   assert.equal(now.away, away);
   assert.equal(shownMatters([], away).away.size, 0);
 });
+
+test("each thing that happens has its card", () => {
+  const { voice, recording } = QUIET, first = (part: Partial<MattersSource>) => mattersOf({ ...QUIET, ...part })[0], mine = { from: offer({}).to, to: offer({}).from };
+  assert.deepEqual(first({ soundHeld: true }), { kind: "soundHeld" });
+  assert.deepEqual(first({ voice: { ...voice, lost: true } }), { kind: "news", id: "voiceLost", icon: "line", text: ["voice.lost"], act: { icon: "turn", word: ["tryAgain"], wish: ["tryVoiceAgain"] } });
+  assert.deepEqual(first({ voice: { ...voice, error: "Microphone access was denied." } }), { kind: "deviceProblem", device: "mic", why: "blocked" });
+  assert.deepEqual(first({ voice: { ...voice, notice: "Your microphone was muted by a colleague." } }), { kind: "trouble", id: "voice", text: ["media.micByOther"] });
+  assert.deepEqual(first({ saveProblem: true }), { kind: "trouble", id: "state", text: ["done.notKept"] });
+  assert.deepEqual(first({ room: { snapshot: null, name: "", error: "no" } }), { kind: "trouble", id: "room", text: ["media.failed"] });
+  assert.deepEqual(first({ offers: [offer({ ...mine, state: "declined" })] }), { kind: "trouble", id: "offer o", text: ["meet.declined", { name: "Ann" }], act: { icon: "letter", word: ["people.write"], wish: ["write", "ann"] } });
+  assert.deepEqual(first({ followers: [{ followerSessionId: "s-ann", followerName: "Ann" }] }), { kind: "followed", id: "s-ann", name: "Ann" });
+  assert.deepEqual(first({ following: { person: "ann", name: "Ann" } }), { kind: "following", person: "ann", name: "Ann" });
+  assert.deepEqual(first({ recording: { ...recording, error: "Screen capture was cancelled." } }), { kind: "trouble", id: "record", text: ["record.failed"] });
+  const wait = first({ recording: { ...recording, state: "awaiting-consent", isRequester: true } });
+  assert.deepEqual("act" in wait && wait.act?.wish, ["record", false], "the one button takes my question back");
+});

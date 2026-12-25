@@ -1,8 +1,9 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState, type ReactElement } from "react";
 import { useWords } from "../words/useWords";
 import { Button, Choice, Icon, Pages, Panel, PersonRow, SearchField, StateNote } from "../kit";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
 import type { Person } from "./frameState";
+import { toolPages, type Tool } from "./toolPages";
 import { knowsMore, findPeople, listWith, peopleOf, tabsOf, type PeopleTab } from "./peopleList";
 
 /** Steps of "Louder" and "Quieter", and the loudest; 1 is as it comes. */
@@ -79,30 +80,36 @@ function GoTo({ person }: { person: Person }) {
     : <Button wide kind={kind} icon="walk" word={say("people.walkTo", { name: person.name })} onPress={() => wishes.walkTo(person.id)} />;
 }
 
+/** Cells of tools that fit under a chosen person without a cut one. */
+const TOOL_CELLS = { low: 4, short: 6, usual: 10 } as const;
+
 function OpenPerson({ person, withStep }: { person: Person; withStep: boolean }) {
   const say = useWords();
   const wishes = useWishes();
-  const { low } = useRoom();
-  const [more, setMore] = useState(false);
+  const { low, short } = useRoom();
+  const [page, setPage] = useState<number | null>(null);
   const mayAsk = useFrame((state) => state.may.speakToAll);
-  const leads = useFrame((state) => state.may.hostTalk);
   const partner = useFrame((state) => state.talk?.people.find((one) => one.id === person.id));
   const shares = useFrame((state) => state.shared?.by === person.id);
-  const loudness = partner?.loudness;
   const here = person.state !== "off";
   const busy = person.state === "busy" || person.state === "meeting";
-  if (more) return <div className="f-two">
-    {here && <Button icon="walk" word={say(person.followed ? "people.stopFollowing" : "people.followShort")} onPress={() => wishes.follow(person.followed ? null : person.id)} />}
-    {person.hasDesk && <Button icon="desk" word={say("people.goToDesk")} onPress={() => wishes.goToDeskOf(person.id)} />}
-    {loudness !== undefined && <Loudness id={person.id} name={person.name} loudness={loudness} />}
-    {here && <Button icon="pin" word={say("people.showOnMap")} onPress={() => wishes.showOnMap(person.id)} />}
-    {here && !busy && <Button icon="calendar" word={say("meet.ask")} onPress={() => wishes.meetInRoom(person.id)} />}
-    {here && mayAsk && <Button icon="sound" word={say(person.speaksToAll ? "speak.stop" : "people.askToSpeakToAll")} onPress={() => wishes.askToSpeakToAll(person.id)} />}
-    {leads && partner?.mic && <Button icon="mic" off word={say("host.micOffOf")} onPress={() => wishes.turnOff(person.id, "microphone")} />}
-    {leads && partner?.camera && <Button icon="camera" off word={say("host.cameraOffOf")} onPress={() => wishes.turnOff(person.id, "camera")} />}
-    {leads && shares && <Button icon="share" off word={say("host.shareOffOf")} onPress={() => wishes.turnOff(person.id, "screen_share")} />}
-    <Button icon="back" word={say("people.lessTools")} onPress={() => setMore(false)} />
-  </div>;
+  if (page !== null) {
+    const one = (when: unknown, tool: ReactElement): Tool<ReactElement>[] => when ? [{ cells: 1, tool }] : [], loud = partner && <Loudness key="loud" id={person.id} name={person.name} loudness={partner.loudness} />;
+    // Everybody in a talk may turn off what comes from one colleague, as the server allows: a mic left open disturbs all, and they can turn it on again.
+    const pages = toolPages([
+      ...(loud ? [{ cells: 2 as const, tool: loud }] : []),
+      ...one(partner?.camera, <Button key="large" icon="closer" word={say("faces.large")} onPress={() => { wishes.seeLarge({ person: person.id }); wishes.open(null); }} />),
+      ...one(partner?.mic, <Button key="mic" icon="mic" off word={say("host.micOffOf")} onPress={() => wishes.turnOff(person.id, "microphone")} />),
+      ...one(partner?.camera, <Button key="camera" icon="camera" off word={say("host.cameraOffOf")} onPress={() => wishes.turnOff(person.id, "camera")} />),
+      ...one(partner && shares, <Button key="share" icon="share" off word={say("host.shareOffOf")} onPress={() => wishes.turnOff(person.id, "screen_share")} />),
+      ...one(here, <Button key="follow" icon="walk" word={say(person.followed ? "people.stopFollowing" : "people.followShort")} onPress={() => wishes.follow(person.followed ? null : person.id)} />),
+      ...one(person.hasDesk, <Button key="desk" icon="desk" word={say("people.goToDesk")} onPress={() => wishes.goToDeskOf(person.id)} />),
+      ...one(here, <Button key="map" icon="pin" word={say("people.showOnMap")} onPress={() => wishes.showOnMap(person.id)} />),
+      ...one(here && !busy, <Button key="meet" icon="calendar" word={say("meet.ask")} onPress={() => wishes.meetInRoom(person.id)} />),
+      ...one(here && mayAsk, <Button key="speak" icon="sound" word={say(person.speaksToAll ? "speak.stop" : "people.askToSpeakToAll")} onPress={() => wishes.askToSpeakToAll(person.id)} />),
+    ], low ? TOOL_CELLS.low : short ? TOOL_CELLS.short : TOOL_CELLS.usual), at = Math.min(page, pages.length - 1), last = at === pages.length - 1;
+    return <div className="f-two">{pages[at]}<Button icon={last ? "back" : "dots"} word={say(last ? "people.lessTools" : "more")} onPress={() => setPage(last ? null : at + 1)} /></div>;
+  }
   return <>
     {!low && (person.more || person.place) && <div className="f-about">
       {person.more && <span className="k-state-line"><Icon name="clock" />{person.more}</span>}
@@ -114,7 +121,7 @@ function OpenPerson({ person, withStep }: { person: Person; withStep: boolean })
       {here && !busy && <Button icon="bell" word={say("people.askToCome")} onPress={() => wishes.askToCome(person.id)} />}
       {here && <Button icon="letter" word={say("people.write")} onPress={() => wishes.write(person.id)} />}
       {here && !busy && <Button icon="wave" word={say("people.wave")} onPress={() => wishes.wave(person.id)} />}
-      {(here || person.hasDesk) && <Button icon="dots" word={say("more")} onPress={() => setMore(true)} />}
+      {(here || person.hasDesk) && <Button icon="dots" word={say("more")} onPress={() => setPage(0)} />}
     </div>
   </>;
 }

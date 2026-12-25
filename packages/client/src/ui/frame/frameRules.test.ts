@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { faceGrid, largeFace, shownFaces } from "./facePlaces";
+import { faceGrid, largeFace, largeGrid, shownFaces } from "./facePlaces";
 import { facesPlace, facesWidth, frameRoom, hasLongWords } from "./frameRoom";
 import { FrameStore, keepSame } from "./frameStore";
 import { FIGURE_ROOM_PX, freePart, sightOf } from "./freePart";
@@ -37,10 +37,10 @@ test("a changing sound level or one speaking person leaves all other parts alone
 });
 
 test("the room of a window counts in letters", () => {
-  assert.deepEqual(frameRoom(1440, 900, 100), { phone: false, wide: true, low: false, tight: false });
-  assert.deepEqual(frameRoom(1440, 900, 150), { phone: false, wide: false, low: true, tight: false });
-  assert.deepEqual(frameRoom(1280, 720, 100), { phone: false, wide: false, low: false, tight: false });
-  assert.deepEqual(frameRoom(390, 844, 100), { phone: true, wide: false, low: false, tight: false });
+  assert.deepEqual(frameRoom(1440, 900, 100), { phone: false, wide: true, low: false, short: false, tight: false });
+  assert.deepEqual(frameRoom(1440, 900, 150), { phone: false, wide: false, low: true, short: true, tight: false });
+  assert.deepEqual(frameRoom(1280, 720, 100), { phone: false, wide: false, low: false, short: true, tight: false });
+  assert.deepEqual(frameRoom(390, 844, 100), { phone: true, wide: false, low: false, short: true, tight: false });
   assert.deepEqual(frameRoom(390, 844, 150), frameRoom(390, 844, 125), "a phone never goes beyond 125 %");
   assert.equal(frameRoom(390, 844, 125).tight, true);
 });
@@ -145,4 +145,16 @@ test("the colleague I have chosen and I are both seen, on a small laptop too", (
   assert.equal(far.at.x, me.x);
   const circle = [{ x: 18, z: 4 }, { x: 23, z: 7 }], round = sightOf(free, me, circle, sizes);
   assert.deepEqual([round.all, round.at.x], [true, 20.5], "a whole talk is shown too");
+});
+
+test("the buttons below the faces keep their row also when everybody fits", () => {
+  assert.ok(faceGrid(800, 16, "slim", 6, true).places <= faceGrid(800, 16, "slim", 6).places);
+  assert.equal(faceGrid(480, 16, "slim", 4).places, 4);
+  assert.equal(faceGrid(480, 16, "slim", 4, true).places, 3);
+});
+
+test("faces in place of the map are as large as the room allows, and never too small to see", () => {
+  assert.deepEqual([largeGrid(1200, 700, 1), largeGrid(1200, 700, 2), largeGrid(1200, 700, 4), largeGrid(1200, 700, 9)], [{ columns: 1, places: 1 }, { columns: 1, places: 2 }, { columns: 2, places: 4 }, { columns: 3, places: 9 }]);
+  const crowd = largeGrid(1200, 700, 60); assert.ok(crowd.places < 60 && crowd.places >= 20);
+  assert.equal(largeGrid(350, 600, 4).columns, 1);
 });

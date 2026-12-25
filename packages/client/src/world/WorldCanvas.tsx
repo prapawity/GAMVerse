@@ -81,7 +81,8 @@ import { CAMERA_MOVEMENT_KEY_CODES, CAMERA_FAR_MIN_M, CAMERA_NEAR_MAX_M, CAMERA_
 import { EyeLevelTools } from "./firstPerson/ViewControls";
 import { FreeMiddle, type FreeBox } from "./controls/freeMiddle";
 import { zoomEvent, type MapControls, type MapLook } from "./controls/mapControls";
-import { useWorldLabels } from "./worldLabels";
+import { ThingTools } from "./ThingTools";
+import { useWorldLabels, worldLabels } from "./worldLabels";
 import { makeUserStatusBadge } from "./playerStatusBadge";
 import { useMap2dPresentation } from "./map2d/useMap2dPresentation";
 import { WorldSocialOverlay } from "./WorldSocialOverlay";
@@ -763,11 +764,6 @@ function snapCampusPropPointInZone(
   return x === null || z === null ? null : { x, z };
 }
 
-/** Where the placed-prop action menu opens in the 2D map: beside the pointer, kept on screen. */
-function map2dActionMenuPosition(client: { x: number; y: number }) {
-  return { x: Math.min(Math.max(8, client.x + 12), window.innerWidth - 174), y: Math.min(Math.max(8, client.y + 12), window.innerHeight - 142) };
-}
-
 export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, locateRequestRef, travelDestination = null, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, onFirstPersonChange, selectedPlayerId = null, controlsRef, freeBoxRef, onLookChange }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const currentPrivateZoneIdRef = useRef(currentPrivateZoneId);
@@ -982,8 +978,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           return;
         }
         buildCallbacksRef.current.onSelectMapItem?.(picked, { additive });
-        // The same Rotate/Delete menu as in 3D, next to the pointer.
-        setPropActionMenu(picked && !additive ? { id: picked, ...map2dActionMenuPosition(client) } : null);
       },
       editSelectBox: (propIds: readonly string[]) => {
         if (!buildModeRef.current || mapEditModeRef.current) return;
@@ -1005,7 +999,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const selected = selectedMapItemIdRef.current === propId || selectedMapItemIdsRef.current.includes(propId);
         if (!selected) buildCallbacksRef.current.onSelectMapItem?.(propId);
         buildCallbacksRef.current.onMoveProp?.(propId, { x, z, elevation });
-        setPropActionMenu({ id: propId, ...map2dActionMenuPosition(client) });
       },
     };
     const dimensions = roomLayout?.dimensions ?? CAMPUS_LAYOUT.floors[0]!;
@@ -1127,7 +1120,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const deskClaimLayer = document.createElement("div");
     deskClaimLayer.className = "desk-map-claim-layer";
     deskClaimLayer.setAttribute("role", "group");
-    deskClaimLayer.setAttribute("aria-label", "Available desks");
+    deskClaimLayer.setAttribute("aria-label", worldLabels().freeDesks);
     host.appendChild(deskClaimLayer);
     const deskClaimButtons: Array<{ zoneId: string; zoneName: string; zoneWidth: number; zoneDepth: number; zoneLabel: THREE.Sprite; anchor: THREE.Vector3; button: HTMLButtonElement }> = [];
     let hoveredClaimZoneId: string | null = null;
@@ -1436,7 +1429,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     spawnHead.position.y = 1.08;
     spawnHead.castShadow = true;
     spawnMarker.add(spawnHead);
-    const spawnLabel = makeSign("SPAWN", ROOM_SIGN_HEIGHT_M);
+    const spawnLabel = makeSign(worldLabels().arrival, ROOM_SIGN_HEIGHT_M);
     spawnLabel.position.y = 1.72;
     spawnMarker.add(spawnLabel);
     const spawnPoint = roomLayout?.spawnPoint ?? { x: 0, z: 0 };
@@ -1597,9 +1590,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const button = document.createElement("button");
           button.type = "button";
           button.className = "desk-map-claim-chip";
-          button.textContent = "Claim";
-          button.setAttribute("aria-label", `Claim ${zone.name}`);
-          button.title = `Claim ${zone.name}`;
+          button.setAttribute("aria-label", `${worldLabels().takeDesk}: ${zone.name}`);
           button.addEventListener("pointerdown", (event) => event.stopPropagation());
           button.addEventListener("click", (event) => {
             event.stopPropagation();
@@ -3186,20 +3177,16 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           // The 2D map anchors the menu above the prop's sprite; 3D projects the prop's top.
           const rect = (cameraStateRef.current.mode === "map2d" ? map2dCanvas : renderer.domElement).getBoundingClientRect();
           let anchorClient: { x: number; y: number } | null = null;
-          if (cameraStateRef.current.mode === "map2d") anchorClient = map2dRenderer.propMenuAnchor(actionMenu.id);
-          else {
-            const propObject = Array.from(mapSceneLayers.propRoots(campusMapProps)).find((child) => child.userData.officeMapPropId === actionMenu.id);
-            const prop = fullLayoutRef.current?.props.find((item) => item.id === actionMenu.id);
-            const definition = prop && ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
-            if (propObject && prop) {
-              const anchor = propObject.getWorldPosition(new THREE.Vector3());
-              anchor.y += (definition?.height ?? 0.5) + 0.18;
-              anchor.project(camera);
-              const inView = anchor.z >= -1 && anchor.z <= 1 && Math.abs(anchor.x) <= 1.15 && Math.abs(anchor.y) <= 1.15;
-              if (inView) anchorClient = { x: rect.left + (anchor.x + 1) * rect.width / 2, y: rect.top + (1 - anchor.y) * rect.height / 2 };
-            }
+          const propObject = Array.from(mapSceneLayers.propRoots(campusMapProps)).find((child) => child.userData.officeMapPropId === actionMenu.id);
+          const prop = fullLayoutRef.current?.props.find((item) => item.id === actionMenu.id);
+          const definition = prop && ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
+          if (propObject && prop) {
+            const anchor = propObject.getWorldPosition(new THREE.Vector3());
+            anchor.y += (definition?.height ?? 0.5) + 0.18;
+            anchor.project(camera);
+            const inView = anchor.z >= -1 && anchor.z <= 1 && Math.abs(anchor.x) <= 1.15 && Math.abs(anchor.y) <= 1.15;
+            if (inView) anchorClient = { x: rect.left + (anchor.x + 1) * rect.width / 2, y: rect.top + (1 - anchor.y) * rect.height / 2 };
           }
-          actionMenuElement.classList.toggle("is-compact", cameraStateRef.current.mode === "map2d");
           if (!anchorClient) {
             actionMenuElement.style.visibility = "hidden";
           } else {
@@ -3222,11 +3209,12 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       if (deskClaimButtons.length) {
         const rect = renderer.domElement.getBoundingClientRect();
         const cameraRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+        const words = worldLabels();
         for (const entry of deskClaimButtons) {
           const claiming = deskClaimingZoneIdRef.current === entry.zoneId;
           entry.button.disabled = !canClaimDeskRef.current || Boolean(deskClaimingZoneIdRef.current);
-          entry.button.textContent = claiming ? "Claiming…" : "Claim";
-          entry.button.title = canClaimDeskRef.current ? `Claim ${entry.zoneName}` : "You can claim one desk per office";
+          entry.button.textContent = claiming ? words.taking : words.takeDesk;
+          entry.button.title = canClaimDeskRef.current ? entry.zoneName : words.oneDesk;
           const center = entry.anchor.clone().project(camera);
           const rightEdge = entry.anchor.clone().addScaledVector(cameraRight, entry.zoneLabel.scale.x * 0.5).project(camera);
           const isHovered = hoveredClaimZoneId === entry.zoneId;
@@ -3362,7 +3350,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const bodyHeightM = avatarAnimations.get(id)?.model.userData.characterHeightM as number | undefined;
           const heightM = player.vehicleId ? VEHICLE_NAME_TAG_HEIGHT_M
             : bodyHeightM === undefined ? CHARACTER_NAME_TAG_HEIGHT_M : bodyHeightM + CHARACTER_NAME_TAG_CLEARANCE_M;
-          return { text: playerName(player, id === localId), local: id === localId, chosen: ownView.bigNames && id === selectedPlayerIdRef.current, status: player.status, handRaised: player.handRaised,
+          return { text: playerName(player, id === localId ? worldLabels().you : null), local: id === localId, chosen: ownView.bigNames && id === selectedPlayerIdRef.current, status: player.status, handRaised: player.handRaised,
             speaking: speaking?.has(player.username.trim().toLocaleLowerCase()), x: anchor.x, y: anchor.y + firstPerson.nameHeight(id, anchor, heightM, Boolean(player.sittingPropId)), z: anchor.z };
         };
         nameTags.frame(camera, host.clientWidth, host.clientHeight, Array.from(playersRef.current, ([id, player]) => [id, tagged(id, player)] as const), ownView.bigNames ? firstPerson.arrangeNames : undefined);
@@ -3523,17 +3511,16 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         </div>}
         {renderIdlePaused && <div role="status" className="world-idle-paused">{labels.resting}</div>}
       </div>
-      {buildMode && movePropArmedId && <div className="modify-props-move-toast" role="status">Click and drag the selected prop. Right-drag rotates the camera in 3D.</div>}
-      {buildMode && propActionMenu && <div ref={propActionMenuElementRef} className="prop-action-menu" style={{ left: propActionMenu.x, top: propActionMenu.y }} role="toolbar" aria-label="Actions for selected prop" onPointerDown={(event) => event.stopPropagation()}>
-        {cameraState.mode !== "map2d" && <button type="button" title="Click, then left-drag on the map to move this prop" aria-label="Move prop" onClick={() => { onSelectMapItem?.(propActionMenu.id); onPlacementComplete?.(); movePropArmedIdRef.current = propActionMenu.id; setMovePropArmedId(propActionMenu.id); setPropActionMenu(null); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7M5 5v14" /></svg><span>Move</span></button>}
-        <button type="button" title="Rotate prop 90 degrees" aria-label="Rotate prop 90 degrees" onClick={() => { onSelectMapItem?.(propActionMenu.id); onRotateProp?.(propActionMenu.id); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" /><path d="M21 3v5h-5" /></svg><span>Rotate</span></button>
-        <button type="button" className="is-danger" title="Delete prop" aria-label="Delete prop" onClick={() => { onDeleteProp?.(propActionMenu.id); onSelectMapItem?.(null); setPropActionMenu(null); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" /></svg><span>Delete</span></button>
-      </div>}
+      {buildMode && movePropArmedId && <div className="modify-props-move-toast k-card" role="status">{labels.drag}</div>}
+      {buildMode && propActionMenu && cameraState.mode !== "map2d" && <ThingTools at={propActionMenu} menuRef={propActionMenuElementRef}
+        onMove={() => { onSelectMapItem?.(propActionMenu.id); onPlacementComplete?.(); movePropArmedIdRef.current = propActionMenu.id; setMovePropArmedId(propActionMenu.id); setPropActionMenu(null); }}
+        onTurn={() => { onSelectMapItem?.(propActionMenu.id); onRotateProp?.(propActionMenu.id); }}
+        onDelete={() => { onDeleteProp?.(propActionMenu.id); onSelectMapItem?.(null); setPropActionMenu(null); }} />}
       {(nearbyVehicle || isDriving) && <div role="status" aria-live="polite" className="world-vehicle-hint k-card">
         {isDriving ? labels.getOut : labels.drive}<kbd>E</kbd>
       </div>}
       {campusOverview && !mapEditMode && !buildMode && firstPersonState.view && <div className="world-control-dock"><EyeLevelTools state={firstPersonState} /></div>}
-      {campusOverview && !buildMode && <FirstPersonOverlay state={firstPersonState} onLeave={toggleCameraView} />}
+      {campusOverview && !buildMode && <FirstPersonOverlay state={firstPersonState} />}
     </>
   );
 }

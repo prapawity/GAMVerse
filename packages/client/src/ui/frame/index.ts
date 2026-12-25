@@ -1,5 +1,4 @@
 /** The frame of the office. Whoever connects it gives a FrameStore, the wishes and the views; see it in every state: frame.html. */
-import "./frame.css";
 export { OfficeFrame } from "./OfficeFrame";
 export { FrameStore } from "./frameStore";
 export type * from "./frameState";

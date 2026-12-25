@@ -16,12 +16,12 @@ import type { useMeetingRecording } from "../meetings/useMeetingRecording";
 import type { ChatMessage, ChatTransport } from "../social/chatTypes";
 import type { useOfficeSocial } from "../social/useOfficeSocial";
 import { useOfficeChat } from "../social/useOfficeChat";
+import type { OnAir } from "../social/onAir";
 import type { useWaves } from "../social/useWaves";
 import type { SendProblem } from "../social/chatDrafts";
 import { useOfficeDirectory } from "../workspace/useOfficeDirectory";
 import { useWords } from "../words/useWords";
 import { ZoneMapPicture } from "../zoneMap/ZoneMapPicture";
-import "./office.css";
 import { missedOf } from "./activity";
 import { chatsOf } from "./chats";
 import { deviceTrouble } from "./englishNews";
@@ -35,6 +35,7 @@ import { storedMessageSound } from "./messageSound";
 import { useActivity } from "./useActivity";
 import { useDevices } from "./useDevices";
 import type { FrameUi } from "./useFrameUi";
+import { useFurnishing, type FurnishingNow } from "./useFurnishing";
 import { useNow } from "./useNow";
 import { useOfficeBookings } from "./useOfficeBookings";
 
@@ -48,8 +49,9 @@ export interface OfficeStageProps {
   readonly endpoint: string;
   readonly office: { readonly id: string; readonly name: string; readonly role: OfficeRole };
   readonly user: { readonly username: string; readonly nickname: string | null; readonly role: string; readonly characterId: string | null };
-  /** The map itself. */ readonly map: ReactNode;
-  /** Somebody builds: the map and the editor have the window, and only the bar stays. */ readonly editing: boolean;
+  /** The map itself. */ readonly map: ReactNode; /** Speaking to everybody: what is asked, and who speaks. */ readonly speech: ReactNode; readonly walkPad: ReactNode;
+  /** The map is changed with an editor of its own: only the bar stays. */ readonly editing: boolean;
+  readonly furnishing: FurnishingNow | null;
   readonly line: { readonly status: ConnectionStatus; readonly problem: ConnectionProblem | null; readonly nextTryAtMs: number | null; /** null while it is lost. */ readonly room: Room | null; readonly mySession: string | null };
   readonly here: Here;
   /** Where everybody is at this moment. */ readonly playersRef: RefObject<ReadonlyMap<string, OfficePerson>>; readonly mySessionRef: RefObject<string | null>;
@@ -59,7 +61,7 @@ export interface OfficeStageProps {
   readonly desk: { readonly myZoneId: string | null; readonly freeZoneId: string | null; readonly news: boolean; readonly problem: boolean };
   readonly conversations: OfficeConversationsModel; readonly journeys: ReturnType<typeof useJourneys>;
   readonly following: { readonly sessionId: string; readonly name: string } | null; readonly followers: readonly { readonly followerSessionId: string; readonly followerName: string }[];
-  readonly waves: ReturnType<typeof useWaves>["waves"]; readonly social: ReturnType<typeof useOfficeSocial>; readonly onAir: { readonly sound: boolean; readonly picture: boolean };
+  readonly waves: ReturnType<typeof useWaves>["waves"]; readonly social: ReturnType<typeof useOfficeSocial>; readonly air: OnAir | null;
   readonly recording: ReturnType<typeof useMeetingRecording>; readonly viewer: ReturnType<typeof useRemoteMediaViewer>;
   readonly voice: { readonly connected: boolean; readonly reconnecting: boolean; readonly held: boolean; readonly mic: boolean; readonly camera: boolean; readonly screen: boolean; readonly own: readonly LocalPreviewTile[]; readonly notice: string | null; readonly error: string | null; readonly headphonesOff: boolean; readonly soundBlocked: boolean; loudnessOf(username: string): number };
   readonly devices: { readonly camera: string; readonly mic: string; readonly speaker: string; readonly background: CameraBackgroundMode; readonly lessNoise: boolean };
@@ -90,7 +92,7 @@ export function OfficeStage(props: OfficeStageProps) {
   useEffect(() => { const timer = window.setInterval(() => lookAgain((count) => count + 1), PLACES_EVERY_MS); return () => window.clearInterval(timer); }, []);
 
   const [messageSound, setMessageSound] = useState(() => storedMessageSound.isOn());
-  const reading = ui.panel === "chat" && !props.editing ? ui.chat?.id ?? null : null;
+  const reading = ui.panel === "chat" ? ui.chat?.id ?? null : null;
   const chat = useOfficeChat({
     room: line.room, endpoint, officeId: office.id, username: me, openThread: reading, sound: messageSound && !voice.headphonesOff,
     onNearby: (message: ChatMessage) => social.nearbyMessage(message), onProblem: (problem) => ui.tell(SEND_PROBLEMS[problem], { problem: true }),
@@ -114,12 +116,14 @@ export function OfficeStage(props: OfficeStageProps) {
   const screens = viewer.availableTiles.filter((tile) => tile.source === "screen_share").map((tile): Screen => ({ key: tile.key, username: here.find(([, person]) => person.username.toLocaleLowerCase() === tile.username)?.[1].username ?? tile.username, name: nameOfUser(tile.name) }));
   const seenScreen = viewer.selected?.source === "screen_share" ? viewer.selected.key : null;
   useLayoutEffect(() => {
-    const own = (source: LocalPreviewTile["source"]) => voice.own.find((tile) => tile.source === source)?.track ?? null, camera = own("camera");
+    const own = (source: LocalPreviewTile["source"]) => voice.own.find((tile) => tile.source === source)?.track ?? null, camera = own("camera") ?? props.air?.cameraTrack ?? null;
     const cameras = Object.fromEntries(viewer.tiles.filter((tile) => tile.source === "camera").map((tile) => [tile.username, tile.track]));
-    shelf.put({ cameras: camera ? { ...cameras, [me.toLocaleLowerCase()]: camera } : cameras, shared: viewer.tiles.find((tile) => tile.key === seenScreen)?.track ?? null, myScreen: own("screen_share") });
-  }, [shelf, viewer.tiles, seenScreen, voice.own, me]);
+    shelf.put({ cameras: camera ? { ...cameras, [me.toLocaleLowerCase()]: camera } : cameras, shared: viewer.tiles.find((tile) => tile.key === seenScreen)?.track ?? null, myScreen: own("screen_share") ?? props.air?.screenTrack ?? null });
+  }, [shelf, viewer.tiles, seenScreen, voice.own, props.air, me]);
+  const { large } = ui;
+  useEffect(() => { viewer.pin(large?.person?.toLocaleLowerCase() ?? null); });
   // A new screen is shown at once, also when I looked at the map during the last one.
-  const newest = screens[0]?.key ?? (voice.screen ? "mine" : null), { setSharedShown } = ui;
+  const newest = screens[0]?.key ?? (voice.screen || props.air?.share ? "mine" : null), { setSharedShown } = ui;
   useEffect(() => { setSharedShown(newest !== null && newest !== "mine"); }, [newest, setSharedShown]);
 
   const door = privateAccess.snapshot?.zoneId === props.doorZoneId ? privateAccess.snapshot : null, lastVoice = voice.error ?? voice.notice, trouble = lastVoice ? deviceTrouble(lastVoice) : null;
@@ -137,37 +141,38 @@ export function OfficeStage(props: OfficeStageProps) {
   useEffect(() => { setAway(away); }, [away, setAway]);
   function speakPlace(zone: RoomLayoutZone | undefined): string { return zone ? zone.kind === "private" && zone.ownerUsername ? say("place.deskOf", { name: nameOfUser(zone.ownerUsername) }) : zone.name : ""; }
 
+  const furnishing = useFurnishing(props.furnishing, myZone ? speakPlace(myZone) : office.name, ui.open);
   const source: OfficeSource = {
     nowMs, office, me: { username: me, name: user.nickname ?? me, characterId: user.characterId, status: myStatus, maintainer: user.role === "maintainer", google: props.google, mayInstall: props.mayInstall },
     line, here, members: members?.map((member) => member.username) ?? null, zones, seats: props.seats, myZone, zoneOf: (person) => zoneAt([...props.playersRef.current.values()].find((one) => one.username === person.username) ?? person),
-    myDeskZone: props.desk.myZoneId, following: props.following?.sessionId ?? null, speaking: { now: social.spotlight.usernames, asked: social.spotlightRequests.outgoing.map((request) => request.targetUsername), me: props.onAir.sound, picture: props.onAir.picture },
+    myDeskZone: props.desk.myZoneId, following: props.following?.sessionId ?? null, speaking: { now: social.spotlight.usernames, asked: social.spotlightRequests.outgoing.map((request) => request.targetUsername), air: props.air },
     conversation, mode, talkSinceMs: since.current.atMs, locked: door?.locked ?? null, mayLock: Boolean(door?.capabilities.lock || door?.capabilities.unlock),
     recording: recording.state === "recording" || recording.state === "finalizing" ? { name: recording.isRequester ? user.nickname ?? me : recording.requesterName, mine: recording.isRequester } : null,
-    voice: { ...voice, mayShare: maySharesScreen, trouble: trouble ? { [trouble.device]: trouble.why } : {} }, screens, seenScreen,
+    voice: { ...voice, present: voice.connected ? viewer.present : null, mayShare: maySharesScreen, trouble: trouble ? { [trouble.device]: trouble.why } : {} }, screens, seenScreen,
     reservations: bookings.reservations, bookingBusy: bookings.busy, booked: bookings.done, dayMs, matters, invite: { link: props.invite.link, busy: props.invite.busy, problem: props.invite.failed ? say("media.failed") : null },
     chats: (people) => chatsOf({ ...chat, me, people, openId: reading, online: !lost, newWhenOpened: ui.chat?.unread ?? 0 }),
     missed: activities.state === "ready" ? { state: "ready", items: missedOf(activities.items, props.waves, me, nameOfUser, (username) => pictures.get(username) ?? null, (said) => speak(say, said)) } : activities,
     settings: { cameras: tried.cameras, mics: tried.mics, speakers: tried.speakers, camera: tried.camera, mic: tried.mic, speaker: tried.speaker, behind: BEHIND[devices.background], lessNoise: devices.lessNoise, messageSound, trying: tried.trying },
-    look: props.look, throughEyes: props.throughEyes, loudnessOf: voice.loudnessOf, pictureOf: characterFaceUrl, speak: (said) => speak(say, said),
+    furnish: furnishing.state, look: props.look, throughEyes: props.throughEyes, loudnessOf: voice.loudnessOf, pictureOf: characterFaceUrl, speak: (said) => speak(say, said),
   };
   // The whole description each time; the store tells only those parts that really say something new.
-  useLayoutEffect(() => { ui.store.put(officeFrameState(source, ui, ui.store.get())); });
+  useLayoutEffect(() => { ui.store.put(officeFrameState(source, props.furnishing ? { ...ui, panel: "furnish" } : ui, ui.store.get())); });
 
-  const wishes = officeFrameWishes({
+  const wishes = { ...officeFrameWishes({
     me, here, zones, seat: journeys.seat, meetNotice: meetOffers.notice, callers: Object.fromEntries(meetOffers.offers.map((offer) => [offer.id, offer.from.username])), speaking: social.spotlight.usernames, asked: social.spotlightRequests.outgoing,
-    noVoice: whyNoVoice({ others: others || conversation?.kind === "meeting", statusAllows: statusVoice === "join", joined: mode === "join", connected: voice.connected }), has3d: props.look.has3d, nextScreen: nextScreen(screens, seenScreen),
+    noVoice: whyNoVoice({ others: others || conversation?.kind === "meeting", statusAllows: statusVoice === "join", joined: mode === "join", connected: voice.connected }), onAir: props.air !== null, has3d: props.look.has3d, nextScreen: nextScreen(screens, seenScreen),
   }, ui, {
     ...acts, room: privateAccess, chat, recording: { ask: recording.requestRecording, stop: recording.stopRecording, answer: recording.respondToConsent },
     voice: { ...acts.voice, listen: listening.setMode, seeScreen: viewer.open },
     bookings: { seeDay: (next) => { setDay(next); void bookings.load(); }, book: (booking) => void bookings.book(booking), giveBack: (id) => void bookings.giveBack(id), undoGiveBack: (id) => void bookings.undoGiveBack(id), addToCalendar: bookings.addToCalendar, closeNews: (id) => void bookings.closeNews(id) },
     devices: { ...acts.devices, try: tried.tryDevices, messageSound: (on) => { storedMessageSound.set(on); setMessageSound(on); if (!on) ui.tell(["sound.off"]); } },
     app: { ...acts.app, copyRoomLink: () => { if (myZone) acts.copyRoomLink(myZone.id); } },
-  });
+  }), ...furnishing.wishes };
   const views = useMemo(() => ({
     camera: (person: string) => <CameraPicture shelf={shelf} person={person.toLocaleLowerCase()} mirrored={person === me} />, shared: () => <SharedPicture shelf={shelf} />, myScreen: () => <MyScreenPicture shelf={shelf} />, trialCamera: () => <TrialPicture shelf={shelf} />,
   }), [shelf, me]);
   return <OfficeFrame store={ui.store} wishes={wishes} drafts={chat.drafts} editing={props.editing}
-    views={{ ...views, map: props.map, wholeMap: () => <ZoneMapPicture layout={layout} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} /> }} />;
+    views={{ ...views, ...furnishing.views, map: props.map, speech: props.speech, walkPad: props.walkPad, wholeMap: () => <ZoneMapPicture layout={layout} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} /> }} />;
 }
 const NO_ZONES: readonly RoomLayoutZone[] = [];
 /** Rooms lie inside of larger places; the smaller one says more. */

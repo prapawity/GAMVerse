@@ -4,21 +4,23 @@ import type { MapControls } from "../../world/controls/mapControls";
 import type { PrivateZoneAction } from "../conversations/conversationAccessState";
 import type { CameraBackgroundMode } from "../media/cameraBackground";
 import type { Said } from "../frame/said";
+import { switchDevice, type AirSource, type AirSwitch } from "../social/onAir";
 import { chatIdOf } from "./chats";
 import { nameOf, sessionOf, statusOf, type Here } from "./people";
 import type { FrameUi } from "./useFrameUi";
 
-type Open = Pick<FrameUi, "open" | "choose" | "person" | "showChat" | "showToday" | "setWhole" | "setSharedShown" | "setDone" | "tell" | "putAway">;
+type Open = Pick<FrameUi, "open" | "choose" | "person" | "showChat" | "showToday" | "setWhole" | "setSharedShown" | "seeLarge" | "setDone" | "tell" | "putAway">;
 /** What the office knows when a wish comes. */
 export interface OfficeNow {
   readonly me: string; readonly here: Here; readonly zones: readonly RoomLayoutZone[]; readonly seat: SeatOffer;
   readonly meetNotice: Pick<MeetNotice, "sessionId"> | null; readonly callers: Readonly<Record<string, string>>;
   readonly speaking: readonly string[]; readonly asked: readonly SpotlightRequest[];
-  /** Why mic, camera and screen do nothing now. */ readonly noVoice: Said | null; readonly has3d: boolean; readonly nextScreen: string | null;
+  /** Why mic, camera and screen do nothing now. */ readonly noVoice: Said | null; /** I speak to everybody. */ readonly onAir: boolean; readonly has3d: boolean; readonly nextScreen: string | null;
 }
 /** What the office can do. Every one of these goes to the server, to a running track or to a window; none changes the picture by itself. */
 export interface OfficeActs {
   send(event: string, payload: unknown): void;
+  /** Mic, camera and share of the line to everybody. */ air: AirSwitch;
   readonly journeys: { toPerson(session: string): boolean; toPlace(place: { x: number; z: number }): boolean; sit(seat: string): boolean; stand(): void; stop(): void; close(): void; reset(): void };
   readonly meet: { create(kind: MeetOfferKind, session: string): boolean; act(offer: string, action: "accept" | "decline" | "cancel"): boolean; clearNotice(): void };
   readonly voice: { mic(on: boolean): void; camera(on: boolean): void; share(on: boolean): void; hearOthers(on: boolean): void; listen(mode: "off" | "join"): void; again(): void; unlock(): void; loudness(person: string, level: number): void; turnOff(what: "microphone" | "camera" | "screen_share", person: string | null): void; seeScreen(key: string): void; forgetTrouble(): void };
@@ -44,7 +46,7 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
   const walk = (began: boolean) => { if (began) ui.open(null); };
   const toZone = (zone: RoomLayoutZone | undefined) => { if (zone) walk(acts.journeys.toPlace(zone)); else ui.tell(["way.roomGone"], { problem: true }); };
   /** Off always works; on only where somebody can receive it. */
-  const device = (on: boolean, act: (on: boolean) => void) => { if (on && now.noVoice) ui.tell(now.noVoice, { problem: true }); else act(on); };
+  const device = (source: AirSource, on: boolean) => { if (on && now.noVoice && !now.onAir) ui.tell(now.noVoice, { problem: true }); else switchDevice(source, on, now.onAir ? acts.air : null, acts.voice[source]); };
   const write = (person: string) => { ui.open("chat"); ui.showChat(chatIdOf(person)); };
   const command = (action: PrivateZoneAction) => { if (!acts.room.command(action)) ui.tell(["media.failed"], { problem: true }); };
   const speaking = (username: string) => {
@@ -55,10 +57,10 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
     if (username !== now.me) ui.tell([on ? "speak.stopped" : "speak.asked", { name: nameOfUser(username) }]);
   };
   return {
-    setMic: (on) => device(on, acts.voice.mic), setCamera: (on) => device(on, acts.voice.camera), setShare: (on) => device(on, acts.voice.share), hearOthers: acts.voice.hearOthers,
+    setMic: (on) => device("mic", on), setCamera: (on) => device("camera", on), setShare: (on) => device("share", on), hearOthers: acts.voice.hearOthers,
     open: ui.open, showToday: ui.showToday, setMyState: (state) => acts.app.saveStatus(statusOf(state)),
 
-    choose: ui.choose, walkTo: (person) => withPerson(person, (session) => walk(acts.journeys.toPerson(session))), write,
+    choose: ui.choose, walkTo: (person) => withPerson(person, (session) => { acts.waves.dismiss(person); walk(acts.journeys.toPerson(session)); }), write,
     askToCome: (person) => withPerson(person, (session) => { acts.meet.create("join-me", session); }), meetInRoom: (person) => withPerson(person, (session) => { acts.meet.create("meet", session); }),
     wave: (person) => withPerson(person, (session) => { acts.send("wave", { targetSessionId: session }); acts.waves.dismiss(person); }),
     follow: (person) => { if (person === null) { acts.journeys.reset(); acts.send("follow-stop", undefined); } else withPerson(person, (session) => { acts.journeys.reset(); acts.send("follow-player", { targetSessionId: session }); }); },
@@ -67,9 +69,9 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
     goToRoom: (room) => toZone(now.zones.find((zone) => zone.id === room)), goToMyDesk: () => { acts.desks.goToMine(); ui.open(null); }, stopWalking: acts.journeys.stop, setChairRide: nothing,
 
     raiseHand: (raised) => acts.send("hand-raise", { raised }), react: (emoji) => acts.send("reaction", { emoji }), leaveTalk: () => acts.voice.listen("off"), joinTalk: () => acts.voice.listen("join"),
-    allMicsOff: () => acts.voice.turnOff("microphone", null), allCamerasOff: () => acts.voice.turnOff("camera", null), turnOff: (person, what) => acts.voice.turnOff(what, person),
+    allMicsOff: () => acts.voice.turnOff("microphone", null), allCamerasOff: () => acts.voice.turnOff("camera", null), allScreensOff: () => acts.voice.turnOff("screen_share", null), turnOff: (person, what) => acts.voice.turnOff(what, person),
     lockRoom: (on) => command({ action: on ? "lock" : "unlock" }), record: (on) => { if (on) acts.recording.ask(); else acts.recording.stop(); }, roomNotes: acts.app.notes, copyRoomLink: acts.app.copyRoomLink,
-    showShared: ui.setSharedShown, nextShared: () => { if (now.nextScreen) acts.voice.seeScreen(now.nextScreen); },
+    seeLarge: ui.seeLarge, showShared: ui.setSharedShown, nextShared: () => { if (now.nextScreen) acts.voice.seeScreen(now.nextScreen); },
 
     openChat: ui.showChat, send: acts.chat.send, sendAgain: acts.chat.sendAgain, attach: nothing, loadEarlier: acts.chat.loadEarlier,
     seeDay: acts.bookings.seeDay, markRoom: nothing, book: acts.bookings.book, giveBack: acts.bookings.giveBack, undoGiveBack: acts.bookings.undoGiveBack, addToCalendar: acts.bookings.addToCalendar,
@@ -83,7 +85,7 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
 
     tryLineAgain: acts.app.rejoin, useHere: acts.app.rejoin, tryVoiceAgain: acts.voice.again, unlockSound: acts.voice.unlock,
     visitInstead: (session) => { acts.meet.clearNotice(); walk(acts.journeys.toPerson(session)); },
-    tryDeviceAgain: (which) => { acts.voice.forgetTrouble(); device(true, which === "mic" ? acts.voice.mic : acts.voice.camera); },
+    tryDeviceAgain: (which) => { acts.voice.forgetTrouble(); device(which, true); },
     answerRecording: (_, yes) => acts.recording.answer(yes), answerKnock: (id, letIn) => command({ action: letIn ? "admit" : "decline", knockId: id }),
     answerCall: (id, answer) => {
       if (!acts.meet.act(id, answer === "go" ? "accept" : "decline")) return;

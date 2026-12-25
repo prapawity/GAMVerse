@@ -1,0 +1,16 @@
+import { useId, type ReactNode } from "react";
+import { Button } from "../kit";
+import { useWords } from "../words/useWords";
+import { WorkspaceDialog } from "./WorkspaceDialog";
+
+interface CalmDialogProps { title: string; sub?: string; width?: "narrow" | "usual" | "wide"; /** The buttons below; they stay in sight. */ foot?: ReactNode; children: ReactNode; onClose(): void }
+
+/** A window over the office in the look of the panels: its name and "Close" on top, everything else below. */
+export function CalmDialog({ title, sub, width = "usual", foot, children, onClose }: CalmDialogProps) {
+  const say = useWords(), id = useId();
+  return <WorkspaceDialog labelledBy={id} className={`calm-dialog is-${width}`} onClose={onClose}>
+    <header><h2 id={id}>{title}{sub && <small>{sub}</small>}</h2><Button icon="close" word={say("close")} onPress={onClose} /></header>
+    <div className="calm-dialog-body">{children}</div>
+    {foot && <footer>{foot}</footer>}
+  </WorkspaceDialog>;
+}

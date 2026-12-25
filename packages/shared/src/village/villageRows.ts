@@ -1,29 +1,31 @@
 import type { SeededPick } from "./seededPick.js";
+import type { Detail } from "./villageDetail.js";
+import { onGrid } from "./villageMeasures.js";
 
-/** A building or garden that needs a place in one of the rows of the village. */
-export type RowItem = { kind: "team" | "shared" | "park"; index: number; width: number; depth: number };
-/** Row 0 stands on the north side of the main street; rows with negative numbers lie north of it, positive ones south of the square. `x` is the middle, 0 is the avenue. */
+/** What stands in a row: houses, gardens and small greens between them, and at its ends a garden, a glade in the wood or a small round place with a bench. */
+export type RowItem = { kind: "team" | "shared" | "park" | "green" | "glade" | "end"; index: number; width: number; depth: number };
+/** Row 0 stands on the north side of the main street; rows with negative numbers lie north of it, positive ones south of the river. `x` is the middle, 0 is the avenue. */
 export type RowPlace = RowItem & { row: number; x: number };
 export type VillageRow = { row: number; axisX: number; west: number; east: number; places: RowPlace[] };
 
-/** Room for the avenue between the two halves of a row. */
-export const AXIS_GAP_M = 6.5;
+/** Room for the avenue with its trees, lamps and flowers between the two halves of a row. */
+export const AXIS_GAP_M = 10;
 const GAP_M = { least: 3.2, most: 5.6 } as const, AXIS_WANDER_M = 1.2;
-/** Walk from the arrival square to the doors of a row, straight north or south. */
-const WALK_M = { street: 5, firstNorth: 22, firstSouth: 41, nextRow: 18.5 } as const;
-/** Between a diamond (1), which has the shortest walks, and a circle (2), which has the shortest wood around it. */
-const ROUNDNESS = 1.2;
-/** Share of the metres by which a place makes the village wider or deeper: a compact village needs less wood around it. */
-const GROWTH_COST = 0.4, ROW_DEPTH_M = 18.5;
-/** Shared rooms line the main street before they go elsewhere. */
-const STREET_BONUS = 0.55;
+/** The walk from the arrival point to a desk, measured on real paths: so far for the row itself, and so much for each metre along it. Beyond the river people have to go round more corners than on the hill. */
+const WALK_M = { street: { start: 6, along: 1, nextRow: 0 }, north: { start: 28, along: 0.85, nextRow: 21 }, south: { start: 15, along: 1.2, nextRow: 29 } } as const;
+const ROW_DEPTH_M = 19;
+/** The most needed shared rooms line the main street before they go elsewhere; more of them would only make the street long. */
+const STREET_BONUS = 0.55, STREET_BUILDINGS = 2;
 
-const walkTo = (row: number) => row === 0 ? WALK_M.street : row < 0 ? WALK_M.firstNorth + (-row - 1) * WALK_M.nextRow : WALK_M.firstSouth + (row - 1) * WALK_M.nextRow;
+const walkTo = (row: number, along: number) => { const way = row === 0 ? WALK_M.street : row < 0 ? WALK_M.north : WALK_M.south; return way.start + Math.max(0, Math.abs(row) - 1) * way.nextRow + along * way.along; };
+/** Open ground belongs between houses: it never starts a row, and the main street has its gardens on the other side. */
+const mayStand = (item: RowItem, row: number, used: VillageRow | undefined) => item.kind === "park" ? Boolean(used?.places.length) : item.kind !== "green" || (row !== 0 && Boolean(used?.places.length) && !used!.places.some(({ kind }) => kind === "green"));
 
-/** Villages grow from their middle: every building takes the free place from which people walk least. */
-export function growRows(items: readonly RowItem[], pick: SeededPick): VillageRow[] {
+/** Villages grow from their middle: every building takes the free place from which people walk least. They walk along lanes, so its way is the one north or south plus the one along its row. */
+export function growRows(items: readonly RowItem[], pick: SeededPick, growth: Detail["growth"]): VillageRow[] {
   const rows = new Map<number, VillageRow>();
-  const open = (row: number): VillageRow => { const axisX = row ? pick.between(-AXIS_WANDER_M, AXIS_WANDER_M) : 0, made = { row, axisX, west: axisX - AXIS_GAP_M / 2, east: axisX + AXIS_GAP_M / 2, places: [] }; rows.set(row, made); return made; };
+  // The first row beyond the river keeps to the axis of the square, so that fountain, bridge and avenue lie in one line.
+  const open = (row: number): VillageRow => { const axisX = row === 0 || row === 1 ? 0 : onGrid(pick.between(-AXIS_WANDER_M, AXIS_WANDER_M)), made = { row, axisX, west: axisX - AXIS_GAP_M / 2, east: axisX + AXIS_GAP_M / 2, places: [] }; rows.set(row, made); return made; };
   open(0);
   for (const item of items) {
     const north = Math.min(...rows.keys()) - 1, south = Math.max(...rows.keys()) + 1;
@@ -31,13 +33,13 @@ export function growRows(items: readonly RowItem[], pick: SeededPick): VillageRo
     let best = { cost: Infinity, row: 0, side: 1 };
     for (let row = north; row <= south; row += 1) for (const side of [-1, 1] as const) {
       const used = rows.get(row);
-      // A garden belongs between houses: it never opens a row of its own.
-      if (item.kind === "park" && !used?.places.length) continue;
-      const from = used ? (side < 0 ? -used.west : used.east) : AXIS_GAP_M / 2, across = from + item.width / 2, along = walkTo(row);
+      if (!mayStand(item, row, used)) continue;
+      const from = used ? (side < 0 ? -used.west : used.east) : AXIS_GAP_M / 2, walk = walkTo(row, from + (from > AXIS_GAP_M ? GAP_M.least : 0) + item.width);
       const grows = Math.max(0, from + item.width - widest[side]) + (used?.places.length ? 0 : ROW_DEPTH_M);
-      const cost = ((across ** ROUNDNESS + along ** ROUNDNESS) ** (1 / ROUNDNESS) + grows * GROWTH_COST) * (row === 0 && item.kind === "shared" ? STREET_BONUS : 1);
+      const cost = (walk + grows * growth[item.kind === "team" ? "desks" : "others"]) * (row === 0 && item.kind === "shared" && item.index < STREET_BUILDINGS ? STREET_BONUS : 1);
       if (cost < best.cost - 0.01) best = { cost, row, side };
     }
+    if (best.cost === Infinity) continue;
     const row = rows.get(best.row) ?? open(best.row), first = !row.places.some((place) => (place.x - row.axisX) * best.side > 0), gap = first ? 0 : pick.between(GAP_M.least, GAP_M.most);
     const edge = (best.side < 0 ? row.west : row.east) + best.side * gap;
     row.places.push({ ...item, row: best.row, x: edge + (best.side * item.width) / 2 });

@@ -13,7 +13,7 @@ export type MaintainerAccount = {
 export type AccountChange = "pause" | "resume" | "maintainer" | "user" | "google" | "email";
 type Stored = { suspendedAt?: string | null; user?: { suspendedAt?: string | null }; role?: "user" | "maintainer" };
 
-const FAILED_LABEL = "This did not work. Nothing was changed. Try again.";
+const FAILED_LABEL = "This did not work. Try again.";
 /** Every change of an account asks in the same way: it names the person and says what they will notice. */
 export const ACCOUNT_CHANGES: Record<AccountChange, { action: string; danger: boolean; question(username: string): string; done(username: string): string }> = {
   pause: { action: "Pause account", danger: true, question: (name) => `Pause the account of ${name}? ${name} leaves every office at once and cannot sign in until you end the pause.`, done: (name) => `The account of ${name} is paused.` },

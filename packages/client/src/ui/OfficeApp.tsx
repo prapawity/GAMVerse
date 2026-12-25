@@ -120,6 +120,7 @@ import { recentLockedRotation, type LockedTurnState } from "../world/camera/lock
 import { resolveHeldMovement } from "../world/camera/heldMovement";
 import { FullScreenLoading } from "./FullScreenLoading";
 import { ACCOUNT_WORDS, readAccount, submitAccount } from "./entry/account";
+import { noticeWithoutAccount, rememberSignedIn } from "./entry/signedInBefore";
 import { loadArrival, notInvitedNotice, OFFICES_NOT_LOADED_LABEL, readOfficeList } from "./entry/arrival";
 import { entryLinkOf, goneNotice, noticeForAddress, type EntryNotice } from "./entry/entryNotice";
 import { EntryNoticeBox } from "./entry/EntryNoticeBox";
@@ -835,8 +836,8 @@ export function OfficeApp() {
   }, [authUser?.username]);
 
   const accountLoad = usePatientLoad(authReady || resetLinkToken ? null : "account", (signal) => readAccount<AuthUser>(endpoint, { signal }), (answer) => {
-    if (answer.user) { setInitialLobbyLoading(true); setAuthUser(answer.user); }
-    else if (answer.paused) setEntryNotice({ kind: "paused" });
+    if (answer.user) { rememberSignedIn(true); setInitialLobbyLoading(true); setAuthUser(answer.user); }
+    else setEntryNotice((shown) => shown ?? noticeWithoutAccount(answer.paused));
     setAuthReady(true);
   }, ACCOUNT_WORDS.notLoaded);
 
@@ -851,6 +852,7 @@ export function OfficeApp() {
   const completeSignIn = (user: AuthUser) => {
     positionStorageEpochRef.current += 1;
     clearLastOfficePositions();
+    rememberSignedIn(true);
     setInitialLobbyLoading(true);
     setAuthUser(user);
   };
@@ -1484,6 +1486,7 @@ export function OfficeApp() {
     setOffices([]);
     setInvites([]);
     setOfficeListVerified(false);
+    if (!reason) rememberSignedIn(false);
     setEntryNotice(reason);
     setStatus("disconnected");
     setConnectionProblem(null);

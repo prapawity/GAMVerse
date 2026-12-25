@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { focusReturn } from "./drawerFocus";
 import "./WorkspaceShell.css";
 
 interface WorkspaceDialogProps {
@@ -14,12 +15,12 @@ export function WorkspaceDialog({ labelledBy, onClose, children, className = "",
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    const trigger = document.activeElement;
+    const giveFocusBack = focusReturn(document.activeElement instanceof HTMLElement ? document.activeElement : null, document);
     dialog.showModal();
     initialFocusRef?.current?.focus();
     return () => {
       dialog.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+      giveFocusBack();
     };
   }, [initialFocusRef]);
   return <dialog ref={ref} className={`workspace-dialog ${className}`} aria-labelledby={labelledBy} aria-modal="true"

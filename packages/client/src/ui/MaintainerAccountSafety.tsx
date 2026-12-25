@@ -10,7 +10,7 @@ import "./MaintainerAccountSafety.css";
 
 export type { MaintainerAccount };
 const WORDS = {
-  failed: "This did not work. Nothing was changed. Try again.",
+  failed: "This did not work. Try again.",
   linkTitle: "Link for a new password", linkText: `For somebody who forgot the password. The link works once and for ${RESET_LINK_MINUTES} minutes. A new link ends the one before.`,
   makeLink: "Make a link for a new password", makingLink: "Making the link…", linkReady: "The link is ready. Send it to this person only.", copyLink: "Copy link", linkCopied: "Link copied. Send it to this person only.", linkNotCopied: "Mark the link and copy it.",
   rights: "Rights and pause", ownAccount: "You cannot change these for your own account.",

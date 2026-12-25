@@ -8,6 +8,7 @@ export * from "./travelSpeed.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
 export * from "./voiceCheck.js";
+export * from "./voiceAccessEnded.js";
 export * from "./journeys.js";
 export * from "./privateConversations.js";
 export * from "./mediaModeration.js";

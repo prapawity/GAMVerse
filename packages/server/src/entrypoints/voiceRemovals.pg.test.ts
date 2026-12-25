@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test, { after, before, beforeEach } from "node:test";
+import { readVoiceAccessEnded, VOICE_ACCESS_ENDED_TOPIC } from "@gammyverse/shared";
 import { createTestDatabase, SKIP_WITHOUT_DATABASE } from "../infra/testDatabase.js";
 
 // The real processes with a stand-in for LiveKit. The realtime service is away, as in a restart, except in the last test.
@@ -20,13 +21,15 @@ const NAMES = ["manee", "somchai", "nok", "keeper"], GROUP = "a".repeat(24), sle
 const rooms = new Map<string, Set<string>>();
 /** A room of an office in another database that shares the LiveKit. */
 const FOREIGN = proximityRoomName("abcdef00-0000-4000-8000-000000000001", GROUP);
+const told: string[][] = [];
 let hanging = false;
 const liveKit = createServer(async (request, response) => {
   const chunks: Buffer[] = [];
   try { for await (const chunk of request) chunks.push(chunk as Buffer); } catch { return; }
   if (hanging || !chunks.length) return;
-  const { room, identity } = JSON.parse(Buffer.concat(chunks).toString()) as { room: string; identity: string }, method = request.url!.split("/").at(-1);
+  const { room, identity, topic, data } = JSON.parse(Buffer.concat(chunks).toString()) as Record<"room" | "identity" | "topic" | "data", string>, method = request.url!.split("/").at(-1);
   if (method === "RemoveParticipant") rooms.get(room)?.delete(identity);
+  if (method === "SendData" && topic === VOICE_ACCESS_ENDED_TOPIC) told.push([room, ...readVoiceAccessEnded(Buffer.from(data, "base64")) ?? []]);
   const answer = method === "ListRooms" ? { rooms: [...rooms.keys()].map(name => ({ name })) } : method === "ListParticipants" ? { participants: [...rooms.get(room) ?? []].map(name => ({ identity: name })) } : {};
   response.setHeader("Content-Type", "application/json"); response.end(JSON.stringify(answer));
 });
@@ -64,7 +67,7 @@ beforeEach(async () => {
   if (skip) return;
   // A new API each time: the one before still looks after its last removal.
   stopAll(); api = await start("api", voice);
-  hanging = false;
+  hanging = false; told.length = 0;
   await database!.query("UPDATE app_users SET suspended_at = NULL, (password_salt, password_hash) = (SELECT password_salt, password_hash FROM app_users WHERE username = 'nok')");
   for (const name of NAMES) await signIn(name);
   for (const office of [officeId, otherOfficeId]) await database!.query("INSERT INTO app_office_memberships(office_id, username, role) VALUES ($1, 'somchai', 'user') ON CONFLICT DO NOTHING", [office]);
@@ -79,6 +82,7 @@ test("a removed member is out of the voice rooms at once while the office restar
   assert.equal((await ask("manee", "DELETE", `/offices/${officeId}/members/somchai`)).status, 200);
   await until(() => !inside(talk).includes("somchai") && !inside(meeting).includes("somchai"), "still in the voice room");
   assert.deepEqual([inside(talk), inside(meeting), inside(elsewhere)], [["keeper", "manee", "nok"], ["keeper", "manee"], ["keeper", "manee", "somchai"]]);
+  assert.deepEqual(told.sort(), [talk, meeting].map(room => [room, people.somchai!.identity]).sort(), "the others stop sending to that person");
   rooms.get(talk)!.add(people.somchai!.identity); await until(() => !inside(talk).includes("somchai"), "the old ticket opens the room again");
 });
 

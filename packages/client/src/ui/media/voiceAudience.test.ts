@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ConversationKind } from "@gammyverse/shared";
-import { DisconnectReason } from "livekit-client";
+import { VOICE_ACCESS_ENDED_TOPIC, writeVoiceAccessEnded, type ConversationKind } from "@gammyverse/shared";
 import { VoiceAudience, voiceAudience } from "./voiceAudience";
 
 const person = (name: string) => ({ sessionId: name, mediaIdentity: `${name}-media` });
@@ -18,7 +17,7 @@ function fixture() {
     const handlers = new Map<string, (...args: unknown[]) => void>(); const trackPublications = new Map<string, object>([["voice", voice]]);
     const fake = { state: "connecting", on(event: string, listener: (...args: unknown[]) => void) { handlers.set(event, listener); },
       localParticipant: { trackPublications, setTrackSubscriptionPermissions: (allowAll: boolean, entries: Entry[]) => { calls.push({ allowAll, entries }); } } };
-    return { fake, trackPublications, room: fake as unknown as Room, say(state: string, event: string) { fake.state = state; handlers.get(event)?.(); }, gone(name: string, reason: DisconnectReason) { handlers.get("participantDisconnected")?.({ identity: `${name}-media` }, reason); } };
+    return { fake, trackPublications, room: fake as unknown as Room, say(state: string, event: string) { fake.state = state; handlers.get(event)?.(); }, told(name: string, { sender, topic = VOICE_ACCESS_ENDED_TOPIC }: { sender?: object; topic?: string } = {}) { handlers.get("dataReceived")?.(writeVoiceAccessEnded([`${name}-media`]), sender, 0, topic); } };
   };
   return { audience, calls, room, near: (...names: string[]) => { near = new Set(names); audience.refresh(); }, heard: () => calls.at(-1)!.entries.filter(entry => entry.allowAll).map(entry => entry.participantIdentity) };
 }
@@ -109,15 +108,15 @@ test("a newcomer is kept from the screen in the very message that lets them into
   f.audience.maySeeScreen = () => true; f.audience.refresh(); assert.deepEqual(f.heard(), ["ben-media"]);
 });
 
-test("while the office restarts, somebody the server takes out receives nothing any more, also with the old ticket; who only lost the line does", () => {
-  const f = fixture(); const { room, say, gone } = f.room(); const target = { kind: "meeting" as const, id: "room", conversationId: "talk-1" }, known = { ...talk("meeting", "room", "anna", "ben", "cleo", "dan"), id: "talk-1" };
+test("while the office restarts, somebody whose access has ended receives nothing any more, also with the old ticket", () => {
+  const f = fixture(); const { room, say, told } = f.room(); const target = { kind: "meeting" as const, id: "room", conversationId: "talk-1" }, known = { ...talk("meeting", "room", "anna", "ben", "cleo", "dan"), id: "talk-1" };
   f.audience.know(known); f.audience.enter(room, target); say("connected", "connected");
-  gone("dan", DisconnectReason.PARTICIPANT_REMOVED); assert.equal(f.calls.length, 1, "as long as the office line stands, the office says who belongs there");
-  f.audience.keep(); assert.deepEqual(f.heard(), ["ben-media", "cleo-media"], "the removal can arrive just before the loss of the line");
-  gone("cleo", DisconnectReason.CLIENT_INITIATED); assert.deepEqual(f.heard(), ["ben-media", "cleo-media"]);
-  gone("ben", DisconnectReason.PARTICIPANT_REMOVED); assert.deepEqual(f.heard(), ["cleo-media"]);
+  told("dan"); assert.equal(f.calls.length, 1, "as long as the office line stands, the office says who belongs there");
+  f.audience.keep(); assert.deepEqual(f.heard(), ["ben-media", "cleo-media"], "the word can come just before the loss of the line");
+  told("cleo", { sender: { identity: "ben-media" } }); told("cleo", { topic: "chat" }); assert.deepEqual(f.heard(), ["ben-media", "cleo-media"], "only the server says this");
+  told("ben"); assert.deepEqual(f.heard(), ["cleo-media"]);
   f.audience.know(known); f.audience.enter(null, null); const again = f.room(); f.audience.enter(again.room, target); again.say("connected", "connected");
   assert.deepEqual(f.heard(), ["cleo-media"], "nor after the own voice line was cut on the way");
   f.audience.release(); f.audience.know(known); assert.deepEqual(f.heard(), ["ben-media", "cleo-media", "dan-media"], "the office decides again");
-  f.audience.keep(); assert.deepEqual(f.heard(), ["ben-media", "cleo-media", "dan-media"], "a removal from before that word is over");
+  f.audience.keep(); assert.deepEqual(f.heard(), ["ben-media", "cleo-media", "dan-media"], "a word from before that is over");
 });

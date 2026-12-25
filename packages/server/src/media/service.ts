@@ -2,9 +2,9 @@ import { logServerError } from "../infra/logger.js";
 import { tokenHash } from "../infra/tokenHash.js";
 import { MediaAudience } from "./mediaAudience.js";
 import { zoneMediaReady, type ZoneMediaDescriptor } from "./zoneMediaDescriptor.js";
-import type { ConnectionCheckTickets, ConversationTokenMode } from "@gammyverse/shared";
+import { VOICE_ACCESS_ENDED_TOPIC, writeVoiceAccessEnded, type ConnectionCheckTickets, type ConversationTokenMode } from "@gammyverse/shared";
 import { randomBytes } from "node:crypto";
-import { AccessToken, RoomConfiguration, RoomServiceClient, TrackSource, ServerError } from "livekit-server-sdk";
+import { AccessToken, RoomConfiguration, RoomServiceClient, DataPacket_Kind, TrackSource, ServerError } from "livekit-server-sdk";
 
 function liveKitConfig() {
   const url = process.env.LIVEKIT_URL;
@@ -121,6 +121,15 @@ export async function removeZoneParticipants(roomName: string, identities: reado
   await Promise.all(identities.map(identity => service.removeParticipant(roomName, identity).catch(error => {
     if (!(error instanceof ServerError) || error.code !== "not_found") throw error;
   })));
+}
+
+/**
+ * For people without access. Their old ticket opens the room again, so the pages of the others are told as well: they
+ * take these people off the list of who may receive them (`voiceAudience.ts` in the client), and LiveKit enforces that list.
+ */
+export async function endVoiceAccess(roomName: string, identities: readonly string[]) {
+  const told = getZoneRoomService().sendData(roomName, writeVoiceAccessEnded(identities), DataPacket_Kind.RELIABLE, { topic: VOICE_ACCESS_ENDED_TOPIC });
+  for (const result of await Promise.allSettled([removeZoneParticipants(roomName, identities), told])) if (result.status === "rejected") throw result.reason;
 }
 
 export async function revokePrivateVoiceParticipant(officeId: string, zoneId: string, identity: string) {

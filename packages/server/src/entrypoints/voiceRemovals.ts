@@ -1,5 +1,5 @@
 import { logServerError, logServerEvent } from "../infra/logger.js";
-import { voicePeople, voiceRoomNames, liveKitConfigured, readLiveKitIdentity, removeZoneParticipants } from "../media/service.js";
+import { endVoiceAccess, voicePeople, voiceRoomNames, liveKitConfigured, readLiveKitIdentity } from "../media/service.js";
 import { VoiceRemoval, type VoicePresence } from "../media/voiceRemoval.js";
 import { readSignInsWithAccess } from "../offices/accessQueries.js";
 
@@ -18,7 +18,7 @@ export function createVoiceRemoval(service: "api" | "realtime"): Pick<VoiceRemov
   }
   return new VoiceRemoval({
     rooms: voiceRoomNames, identities: voicePeople, withoutAccess: voiceWithoutAccess,
-    remove: removeZoneParticipants,
+    remove: endVoiceAccess,
     removed: removedCount => logServerEvent(service, "voice.access.ended", { removedCount }),
     failed: error => logServerError(service, "voice.removal.failed", error),
   });

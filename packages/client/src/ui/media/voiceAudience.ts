@@ -1,16 +1,14 @@
-import type { ConversationKind } from "@gammyverse/shared";
-import type { DisconnectReason, LocalTrackPublication, ParticipantTrackPermission, RoomEvent } from "livekit-client";
+import { readVoiceAccessEnded, VOICE_ACCESS_ENDED_TOPIC, type ConversationKind } from "@gammyverse/shared";
+import type { LocalTrackPublication, ParticipantTrackPermission, RoomEvent } from "livekit-client";
 import type { VoiceTarget } from "./voiceTarget";
 
 type Listener = { sessionId: string; mediaIdentity: string; username?: string };
 type SharedTrack = Pick<LocalTrackPublication, "trackSid" | "kind"> & Partial<Pick<LocalTrackPublication, "source">>;
 /** Whether somebody may see my shared screen. */
 type ScreenRule = (username: string | undefined) => boolean;
-/** `DisconnectReason.PARTICIPANT_REMOVED`; the SDK itself is loaded only when somebody talks. */
-const PARTICIPANT_REMOVED: DisconnectReason = 4;
 const everybody: ScreenRule = () => true;
 const isScreen = (track: SharedTrack): boolean => String(track.source).startsWith("screen_share");
-type AudienceRoom = { state: string; on(event: RoomEvent, listener: (participant?: { identity: string }, reason?: DisconnectReason) => void): unknown; localParticipant: { trackPublications: ReadonlyMap<string, SharedTrack>; setTrackSubscriptionPermissions(allowAll: boolean, permissions: ParticipantTrackPermission[]): void } };
+type AudienceRoom = { state: string; on(event: RoomEvent, listener: (payload?: Uint8Array, sender?: unknown, kind?: unknown, topic?: string) => void): unknown; localParticipant: { trackPublications: ReadonlyMap<string, SharedTrack>; setTrackSubscriptionPermissions(allowAll: boolean, permissions: ParticipantTrackPermission[]): void } };
 type KnownConversation = { id?: string; kind: ConversationKind; members: readonly Listener[]; mediaTarget: { id: string } };
 type Target = Pick<VoiceTarget, "kind" | "id" | "conversationId">;
 /** Everything the list is made of. */
@@ -40,7 +38,7 @@ export class VoiceAudience {
   private sent = "";
   maySeeScreen: ScreenRule = everybody;
   private kept: (Known & { conversationId: string | undefined }) | null = null;
-  /** Media identities the server has taken out of a room since the office last said who belongs there. */
+  /** Media identities the server has named as people without access since the office last said who belongs there. */
   private readonly removed = new Set<string>();
   constructor(private readonly nearbySessionIds: () => ReadonlySet<string>, private readonly localSessionId: () => string | null) {}
 
@@ -52,20 +50,20 @@ export class VoiceAudience {
     this.target = target;
     this.sent = "";
     room?.on("connected" as RoomEvent, () => this.refresh());
-    room?.on("participantDisconnected" as RoomEvent, (participant, reason) => { if (participant && reason === PARTICIPANT_REMOVED) this.takenOut(participant.identity); });
+    room?.on("dataReceived" as RoomEvent, (payload, sender, _kind, topic) => { if (payload && !sender && topic === VOICE_ACCESS_ENDED_TOPIC) this.accessEnded(readVoiceAccessEnded(payload) ?? []); });
     // A full reconnect publishes everything again under new track ids, while nothing can be sent.
     room?.on("reconnected" as RoomEvent, () => { if (this.room === room) { this.sent = ""; this.refresh(); } });
   }
 
-  /** Without the office line nobody else says that this person has lost access, and the old ticket opens the room again. */
-  private takenOut(identity: string): void {
-    this.removed.add(identity);
+  /** Without the office line nobody else says this, and the old ticket opens the room again. */
+  private accessEnded(identities: readonly string[]): void {
+    for (const identity of identities) this.removed.add(identity);
     if (this.kept) this.refresh();
   }
 
   /**
    * The office line is lost and the conversation goes on: until the next one begins exactly these people receive what I
-   * share, whatever the office says about new ones meanwhile. Only who is taken out of the voice room by the server is no longer among them.
+   * share, whatever the office says about new ones meanwhile. Only whose access has ended is no longer among them.
    */
   keep(): void { this.kept ??= { conversation: this.conversation, near: new Set(this.nearbySessionIds()), me: this.localSessionId(), conversationId: this.target?.conversationId }; if (this.removed.size) this.refresh(); }
   /** The same conversation goes on with the office line. */

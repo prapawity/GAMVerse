@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { appendChatMessage, chatThreadKey } from "./socialState";
 import { ChatPanelView } from "./ChatPanelView";
-import { CHAT_DRAFT_WORDS, ChatOutbox, returnToDraft, refusalText, storedDrafts, withDraft, type UnsentMessage } from "./chatDrafts";
+import { ChatOutbox, returnToDraft, refusalText, storedDrafts, takeFromDraft, withDraft, type UnsentMessage } from "./chatDrafts";
+import { useWords } from "../words/useWords";
 import { chatThreadLabel, chatThreads } from "./chatPresentation";
 import { useChatThreads } from "./useChatThreads";
 import type { ChatMessage, ChatTransport } from "./chatTypes";
@@ -53,11 +54,14 @@ export function ChatPanel({
   const { summaries, unread, noteUnread } = useChatThreads({ endpoint, officeId, username, connection: room, messages, openThread: visible ? thread : null });
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
-  const giveBack = useCallback((message: UnsentMessage) => {
-    draftsRef.current = returnToDraft(draftsRef.current, message);
+  const say = useWords(), sayRef = useRef(say);
+  sayRef.current = say;
+  const changeDraft = useCallback((message: UnsentMessage, change: typeof returnToDraft) => {
+    draftsRef.current = change(draftsRef.current, message);
     storedDrafts(officeId, username).write(message.thread, draftsRef.current[message.thread] ?? "");
     setDrafts(draftsRef.current);
   }, [officeId, username]);
+  const giveBack = useCallback((message: UnsentMessage) => changeDraft(message, returnToDraft), [changeDraft]);
   useEffect(() => setDrafts(storedDrafts(officeId, username).read()), [officeId, username]);
   const threadRef = useRef(thread);
   threadRef.current = thread;
@@ -82,7 +86,8 @@ export function ChatPanel({
     const removeMessage = room.onMessage(
       "chat-message",
       (message: ChatMessage) => {
-        outboxRef.current.arrived(message, username);
+        const givenBack = outboxRef.current.arrived(message, username);
+        if (givenBack) { changeDraft(givenBack, takeFromDraft); setSendProblem(null); }
         setMessages((current) => appendChatMessage(current, message));
         const key = chatThreadKey(message, username);
         if (message.senderUsername !== username && noteUnread(key)) playSocialNotificationSound("chat");
@@ -102,9 +107,9 @@ export function ChatPanel({
       removeError();
       const unsent = outboxRef.current.lost();
       unsent.forEach(giveBack);
-      if (unsent.length) setSendProblem(CHAT_DRAFT_WORDS.lineBroke);
+      if (unsent.length) setSendProblem(sayRef.current("chat.noAnswer"));
     };
-  }, [room, officeId, username, onNearby, noteUnread, giveBack]);
+  }, [room, officeId, username, onNearby, noteUnread, giveBack, changeDraft]);
   const threadMessages = messages.filter(
     (message) => chatThreadKey(message, username) === thread,
   );
@@ -160,7 +165,7 @@ export function ChatPanel({
       onEarlier={() => void loadHistory(threadMessages[0]?.id)}
       onSend={() => {
         if (!text.trim() || !room) return;
-        outboxRef.current.sent({ thread, text });
+        outboxRef.current.sent({ thread, text }, (message) => { giveBack(message); setSendProblem(sayRef.current("chat.noAnswer")); });
         setSendProblem(null);
         room.send("chat", {
           scope: thread.startsWith("dm:") ? "dm" : thread,

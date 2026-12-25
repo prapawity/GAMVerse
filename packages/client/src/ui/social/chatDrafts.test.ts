@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CHAT_DRAFT_WORDS, ChatOutbox, refusalText, returnToDraft, storedDrafts, withDraft, type ChatDrafts } from "./chatDrafts.js";
+import { CHAT_ANSWER_LIMIT_MS, CHAT_DRAFT_WORDS, ChatOutbox, refusalText, returnToDraft, storedDrafts, takeFromDraft, withDraft, type ChatDrafts } from "./chatDrafts.js";
 import type { ChatMessage } from "./chatTypes.js";
 
 function place() {
@@ -42,9 +42,11 @@ test("a full or broken store never breaks the chat", () => {
   assert.deepEqual([Object.keys(many).length, many["dm:p9"], many["dm:p59"]], [50, undefined, "x"]);
 });
 
+const never = (): void => assert.fail("the office answered");
+
 test("a refused message goes back to its own conversation, before what was typed since", () => {
   const outbox = new ChatOutbox();
-  outbox.sent({ thread: "office", text: "first" }); outbox.sent({ thread: "dm:ann", text: "second " });
+  outbox.sent({ thread: "office", text: "first" }, never); outbox.sent({ thread: "dm:ann", text: "second " }, never);
   const refused = outbox.refused({ error: "no", scope: "dm", targetUsername: "ann", text: "second " });
   assert.deepEqual(refused, { thread: "dm:ann", text: "second " });
   assert.deepEqual(returnToDraft({ "dm:ann": "typed since" }, refused!), { "dm:ann": "second \ntyped since" });
@@ -62,9 +64,31 @@ test("the reason of a refusal is said, and where the message went when another c
 
 test("only messages that never came back are given back when the line breaks", () => {
   const outbox = new ChatOutbox();
-  outbox.sent({ thread: "dm:ann", text: "  arrived " }); outbox.sent({ thread: "dm:ann", text: "lost" });
+  outbox.sent({ thread: "dm:ann", text: "  arrived " }, never); outbox.sent({ thread: "dm:ann", text: "lost" }, never);
   outbox.arrived(mine("arrived"), "me");
   outbox.arrived(mine("lost", { senderUsername: "ann", recipientUsername: "me" }), "me");
   assert.deepEqual(outbox.lost(), [{ thread: "dm:ann", text: "lost" }]);
   assert.deepEqual(outbox.lost(), []);
+});
+
+test("a message without any answer comes back after 8 s, and leaves the box again when it arrives late", (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const outbox = new ChatOutbox(), back: string[] = [];
+  const keep = ({ text }: { text: string }) => { back.push(text); };
+  const message = { thread: "dm:ann", text: "hello" };
+  outbox.sent(message, keep);
+  context.mock.timers.tick(CHAT_ANSWER_LIMIT_MS - 1);
+  assert.deepEqual(back, []);
+  context.mock.timers.tick(1);
+  assert.deepEqual(back, ["hello"]);
+  assert.deepEqual(outbox.lost(), [], "it is not given back twice");
+  outbox.sent(message, keep);
+  context.mock.timers.tick(CHAT_ANSWER_LIMIT_MS);
+  assert.deepEqual(outbox.arrived(mine("hello"), "me"), message);
+  assert.deepEqual(takeFromDraft({ "dm:ann": "hello" }, message), {});
+  assert.deepEqual(takeFromDraft({ "dm:ann": "hello\nand more" }, message), { "dm:ann": "and more" });
+  assert.deepEqual(takeFromDraft({ "dm:ann": "hello you" }, message), { "dm:ann": "hello you" }, "changed words stay");
+  outbox.sent({ thread: "dm:ann", text: "quick" }, never);
+  assert.equal(outbox.arrived(mine("quick"), "me"), null);
+  context.mock.timers.tick(CHAT_ANSWER_LIMIT_MS);
 });

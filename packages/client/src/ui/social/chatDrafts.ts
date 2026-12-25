@@ -3,6 +3,8 @@ import type { ChatMessage } from "./chatTypes";
 
 /** Unsent words are kept for this many conversations; the ones not touched for the longest time go first. */
 const MAX_DRAFTS = 50;
+/** The office answers a message at once. After this long without an answer the words come back into the box. */
+export const CHAT_ANSWER_LIMIT_MS = 8_000;
 
 export const CHAT_DRAFT_WORDS = {
   notSent: {
@@ -12,7 +14,6 @@ export const CHAT_DRAFT_WORDS = {
   } as Record<string, string>,
   notSentElsewhere: (reader: string) => `Not sent yet. Your message to ${reader} is back in the box of that conversation.`,
   tooLong: (letters: number) => `Too long by ${letters.toLocaleString("en")} ${letters === 1 ? "letter" : "letters"}. Send it in two parts.`,
-  lineBroke: "The connection broke while sending. Your message is back in the box. Look above first: it may have arrived.",
   sendTo: { nearby: "Send to people nearby", office: "Send to the whole office" } as Record<string, string>,
   sendToPerson: (name: string) => `Send to ${name}`,
 };
@@ -55,6 +56,13 @@ export function storedDrafts(officeId: string, username: string, place: Place | 
   };
 }
 
+/** A message arrived after its words were given back: they leave the box again, unless the person changed them. */
+export function takeFromDraft(drafts: ChatDrafts, { thread, text }: UnsentMessage): ChatDrafts {
+  const typed = drafts[thread];
+  if (typed === text) return withDraft(drafts, thread, "");
+  return typed?.startsWith(`${text}\n`) ? withDraft(drafts, thread, typed.slice(text.length + 1)) : drafts;
+}
+
 /** What the person reads when a message did not go out. */
 export function refusalText(answer: unknown, unsent: UnsentMessage | null, openThread: string, readerName: string): string {
   const reason = typeof answer === "object" && answer !== null && "reason" in answer ? String(answer.reason) : "failed";
@@ -65,25 +73,52 @@ export function refusalText(answer: unknown, unsent: UnsentMessage | null, openT
 /** Messages on their way: sent, but not yet seen coming back from the office. */
 export class ChatOutbox {
   private waiting: UnsentMessage[] = [];
+  /** Given back without an answer. One of these may still arrive. */
+  private givenBack: UnsentMessage[] = [];
+  private readonly limits = new Map<UnsentMessage, ReturnType<typeof setTimeout>>();
 
-  sent(message: UnsentMessage) { this.waiting.push(message); }
+  /** `unanswered` is called once when the office says nothing about this message in time. */
+  sent(message: UnsentMessage, unanswered: (message: UnsentMessage) => void) {
+    this.waiting.push(message);
+    this.limits.set(message, setTimeout(() => {
+      this.waiting.splice(this.waiting.indexOf(message), 1);
+      this.limits.delete(message);
+      this.givenBack = [...this.givenBack, message].slice(-MAX_DRAFTS);
+      unanswered(message);
+    }, CHAT_ANSWER_LIMIT_MS));
+  }
 
-  arrived(message: ChatMessage, username: string) {
-    if (message.senderUsername === username) this.take(chatThreadKey(message, username), message.text);
+  /** Returns the message when its words were given back before. */
+  arrived(message: ChatMessage, username: string): UnsentMessage | null {
+    if (message.senderUsername !== username) return null;
+    const thread = chatThreadKey(message, username);
+    return this.take(thread, message.text) ? null : takeSame(this.givenBack, thread, message.text);
   }
 
   /** What the office refused. An older server does not say which message it was; then it was the first one on its way. */
   refused(answer: unknown): UnsentMessage | null {
     const { scope, text, targetUsername } = (typeof answer === "object" && answer !== null ? answer : {}) as Record<string, unknown>;
     if (typeof text === "string" && typeof scope === "string") return this.take(scope === "dm" ? `dm:${String(targetUsername)}` : scope, text);
-    return this.waiting.shift() ?? null;
+    return this.settle(this.waiting.shift() ?? null);
   }
 
   /** The line is gone: nobody knows whether these arrived. */
-  lost(): UnsentMessage[] { return this.waiting.splice(0); }
+  lost(): UnsentMessage[] {
+    this.givenBack = [];
+    return this.waiting.splice(0).map((message) => this.settle(message)!);
+  }
 
   private take(thread: string, text: string): UnsentMessage | null {
-    const at = this.waiting.findIndex((message) => message.thread === thread && message.text.trim() === text.trim());
-    return at < 0 ? null : this.waiting.splice(at, 1)[0]!;
+    return this.settle(takeSame(this.waiting, thread, text));
   }
+
+  private settle(message: UnsentMessage | null) {
+    if (message) { clearTimeout(this.limits.get(message)); this.limits.delete(message); }
+    return message;
+  }
+}
+
+function takeSame(messages: UnsentMessage[], thread: string, text: string): UnsentMessage | null {
+  const at = messages.findIndex((message) => message.thread === thread && message.text.trim() === text.trim());
+  return at < 0 ? null : messages.splice(at, 1)[0]!;
 }

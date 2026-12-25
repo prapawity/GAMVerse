@@ -74,6 +74,7 @@ import { createPortal } from "react-dom";
 import { createVoiceRoom } from "./media/voiceRoomSdk";
 import { remoteSoundSource } from "./media/remoteAudioVolume";
 import { useRemoteAudio } from "./media/useRemoteAudio";
+import { useProximityAudience } from "./media/useProximityAudience";
 import { useVoiceHold } from "./media/voiceHold";
 import { distanceToPlayer } from "./media/playerDistance";
 import { AvailabilityChip } from "./workspace/AvailabilityChip";
@@ -695,6 +696,7 @@ export function OfficeApp() {
   const { conversation, listening, publicConversations, meetOffers,
     conversationTarget, canPublishConversation, publishingDisabledReason, statusVoice } = officeConversations;
   const voiceOffByStatus = statusVoice === "off";
+  const proximityAudience = useProximityAudience(conversation, nearbySessionIdsRef, localSessionIdRef);
   const conversationAdmitted = Boolean(conversation?.conversation);
   const conversationKnown = conversation !== null;
   voiceTargetRef.current = conversationTarget;
@@ -1442,6 +1444,7 @@ export function OfficeApp() {
     },
     roomChanged: (room, target) => {
       remoteMediaViewer.roomChanged(room);
+      proximityAudience.enter(room, target);
       voiceActivityRoomCleanupRef.current?.();
       voiceActivityRoomCleanupRef.current = null;
       speakingByVoiceRoomRef.current.clear();
@@ -1467,6 +1470,7 @@ export function OfficeApp() {
     speakersChanged: room => { updateVoiceRoomSpeakers(room); remoteMediaViewer.speakersChanged(room); },
     localTracksChanged: (room, publication) => {
       syncLocalMediaControls(room);
+      proximityAudience.refresh();
       reportVoiceActivity(room);
       if (publication?.source === VOICE_MICROPHONE_SOURCE && publication.audioTrack) void configureNoiseReductionForTrack(room, publication.audioTrack);
     },
@@ -2730,6 +2734,7 @@ export function OfficeApp() {
         room.onMessage("proximity", (payload: unknown) => {
           if (typeof payload !== "object" || payload === null || !("sessionIds" in payload) || !Array.isArray(payload.sessionIds)) return;
           nearbySessionIdsRef.current = new Set(payload.sessionIds.filter((id): id is string => typeof id === "string"));
+          proximityAudience.refresh();
           if (room.state) applyState(room.state);
         });
         room.onMessage("proximity-group", (payload: unknown) => {

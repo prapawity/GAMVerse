@@ -143,7 +143,7 @@ export function headSquare(widthPx: number, heightPx: number): { readonly x: num
 export function artHead(asset: string, sizePx: number): string | null {
   const id = boxModelFor(asset);
   if (!id || typeof document === "undefined") return null;
-  const grid = sculptedGrid(id), { canvas } = picture(grid, bakeSprite(grid), (pixel) => pixel), { x, y, side } = headSquare(canvas.width, canvas.height);
+  const grid = sculptedGrid(id), { canvas } = pictureOnCanvas(spritePicture(grid, bakeSprite(grid))), { x, y, side } = headSquare(canvas.width, canvas.height);
   const card = document.createElement("canvas"), scale = Math.max(1, Math.round(sizePx / side));
   card.width = card.height = side * scale;
   const ctx = card.getContext("2d");

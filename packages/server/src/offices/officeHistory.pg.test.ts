@@ -8,14 +8,16 @@ const testDatabase = skip ? null : await createTestDatabase();
 const { closeDatabase, database, initializeDatabase } = await import("../infra/db.js");
 const repository = await import("./repository.js");
 const { listOfficeRevisions, restoreOfficeRevision } = await import("./revisions.js");
-const { REVISIONS_KEPT } = await import("./revisionStore.js");
+const { DAILY_REVISION_DAYS } = await import("@gammyverse/shared");
+const { keepRevision, HOURLY_REVISION_DAYS, REVISIONS_KEPT } = await import("./revisionStore.js");
 const { deleteOffice, listDeletedOffices, restoreDeletedOffice } = await import("./deletedOffices.js");
 const { handOverOffice } = await import("./ownership.js");
 const { OfficeShareLinks } = await import("./shareLinks.js");
+const { createMeetingReservation } = await import("./meetingReservations.js");
 after(async () => { await closeDatabase(); await testDatabase?.remove(); });
 
 const layout = createCampusOfficeDraft({ totalPeople: 20, peoplePerTeam: 5, teamCount: 4, seed: 7 }, "furnished").layout;
-const people = ["owner", "admin", "member", "other", "guest"];
+const people = ["owner", "admin", "member", "other", "guest", "newcomer"];
 async function newOffice() {
   const office = (await repository.createOffice("owner", "History")).id;
   await database!.query("INSERT INTO app_office_memberships(office_id, username, role) VALUES ($1, 'admin', 'admin'), ($1, 'member', 'user'), ($1, 'other', 'user')", [office]);
@@ -70,6 +72,70 @@ test("the owner brings the furniture back as it was; a member cannot, and the wr
   assert.equal((await listOfficeRevisions("owner", false, office))[0]!.itemCount, before.props.length, "a large change is kept, also right after another one");
 });
 
+test("what a restore replaces is kept, so the wrong version can be left again", { skip }, async () => {
+  const office = await newOffice(), full = await props(office);
+  await repository.applyOfficePropOps("owner", office, { ops: full.props.filter((prop) => /tree/.test(prop.asset)).slice(0, 12).map((prop) => ({ op: "remove", id: prop.id })) });
+  const thinned = await props(office);
+  assert.equal(thinned.props.length, full.props.length - 12);
+  await restoreOfficeRevision("owner", false, office, (await listOfficeRevisions("owner", false, office))[0]!.id);
+  assert.deepEqual((await props(office)).props, full.props);
+  const [replaced] = await listOfficeRevisions("owner", false, office);
+  assert.equal(replaced!.itemCount, thinned.props.length, "the furniture the restore replaced is the newest version");
+  await restoreOfficeRevision("admin", false, office, replaced!.id);
+  assert.deepEqual((await props(office)).props, thinned.props);
+});
+
+test("after 20 busy days the owner still sees and restores the oldest version, and furniture does not hide the map", { skip }, async () => {
+  const office = await newOffice(), before = await props(office);
+  await database!.query("DELETE FROM app_office_revisions WHERE office_id = $1", [office]);
+  const insert = (kind: string, content: string, count: number, from: string) => database!.query(
+    `INSERT INTO app_office_revisions(office_id, kind, version, content, item_count, replaced_by, replaced_at) SELECT $1, $2, 1, ${content}, $3, 'past', ${from}`, [office, kind, count]);
+  await insert("map", "(SELECT config #- '{layout,props}' FROM app_office_map_layouts WHERE office_id = $1)", 7, "now() - interval '21 days'");
+  await insert("props", "(SELECT props FROM app_office_props WHERE office_id = $1)", before.props.length, "now() - interval '20 days'");
+  // One kept state every 5 minutes from 9 to 17, as the server makes them while people edit.
+  await insert("props", "'[]'", 1, "moment FROM generate_series(now() - interval '19 days', now() - interval '6 minutes', interval '5 minutes') moment WHERE extract(hour FROM moment) BETWEEN 9 AND 16 ORDER BY moment");
+  await repository.saveOfficeProps("admin", office, { configVersion: before.configVersion, props: [] });
+  const kept = Number((await database!.query<{ count: string }>("SELECT count(*) FROM app_office_revisions WHERE office_id = $1", [office])).rows[0]!.count);
+  const listed = await listOfficeRevisions("owner", false, office);
+  assert.ok(kept > REVISIONS_KEPT + 15 && kept <= 1 + REVISIONS_KEPT + HOURLY_REVISION_DAYS * 24 + 1 + DAILY_REVISION_DAYS + 1, `${kept} versions are kept`);
+  assert.equal(listed.length, kept, "everything that is kept can be reached");
+  assert.deepEqual(listed.map((version) => version.replacedAt), listed.map((version) => version.replacedAt).sort().reverse(), "newest first");
+  assert.equal(listed.at(-1)!.kind, "map");
+  const oldest = listed.filter((version) => version.kind === "props").at(-1)!;
+  assert.equal(Math.round((Date.now() - Date.parse(oldest.replacedAt)) / 86_400_000), 20);
+  await restoreOfficeRevision("owner", false, office, oldest.id);
+  assert.deepEqual((await props(office)).props, before.props);
+  assert.deepEqual(await restoreOfficeRevision("owner", false, office, listed.at(-1)!.id), { kind: "map" });
+});
+
+test("while a maintainer has editing turned off, no version can be brought back, and the other kind still can", { skip }, async () => {
+  const office = await newOffice(), before = await props(office), saved = await map(office);
+  await repository.saveOfficeProps("admin", office, { configVersion: before.configVersion, props: before.props.slice(0, 1) });
+  await repository.saveOfficeMapLayout("admin", false, office, { configVersion: saved.configVersion, layout: { ...layout, zones: [], walls: [], doors: [] } });
+  const versions = await listOfficeRevisions("admin", false, office);
+  const newest = (kind: string) => versions.find((version) => version.kind === kind)!.id;
+  const state = async () => [(await props(office)).configVersion, (await map(office)).configVersion];
+  const set = (key: string, enabled: boolean) => database!.query("UPDATE app_platform_feature_flags SET enabled = $2 WHERE feature_key = $1", [key, enabled]);
+  const refused = (status: number, message: RegExp) => (error: Error & { status?: number }) => error.status === status && message.test(error.message);
+  const unchanged = await state();
+  try {
+    await set("prop_editing", false); await set("map_editing", false);
+    await assert.rejects(restoreOfficeRevision("admin", false, office, newest("props")), refused(423, /Prop editing is disabled/));
+    await assert.rejects(restoreOfficeRevision("owner", false, office, newest("map")), refused(423, /Map editing is disabled/));
+    await assert.rejects(restoreOfficeRevision("boss", true, office, newest("map")), refused(423, /Map editing is disabled/), "as for every other save, the switch holds for maintainers too");
+    const unreadable = async () => { throw new Error("offline"); };
+    await assert.rejects(restoreOfficeRevision("owner", false, office, newest("props"), database, unreadable), refused(503, /Could not verify/));
+    await assert.rejects(restoreOfficeRevision("member", false, office, newest("props")), refused(403, /Only the office owner/), "a member learns nothing about the switch");
+    assert.deepEqual(await state(), unchanged);
+    await set("map_editing", true);
+    await restoreOfficeRevision("admin", false, office, newest("map"));
+    await assert.rejects(restoreOfficeRevision("admin", false, office, newest("props")), refused(423, /Prop editing/));
+    await set("prop_editing", true); await set("map_editing", false);
+    await restoreOfficeRevision("admin", false, office, newest("props"));
+    assert.equal((await props(office)).props.length, before.props.length);
+  } finally { await set("prop_editing", true); await set("map_editing", true); }
+});
+
 test("the map comes back with its rooms and with the people at their desks", { skip }, async () => {
   const office = await newOffice(), saved = await map(office);
   const zones = layout.zones.filter((zone) => zone.kind === "private");
@@ -96,7 +162,6 @@ test("many quick saves cannot push the good state of the day out", { skip }, asy
   await database!.query("DELETE FROM app_office_revisions WHERE office_id = $1", [office]);
   const old = (days: number, count: number) => database!.query("INSERT INTO app_office_revisions(office_id, kind, version, content, item_count, replaced_by, replaced_at) VALUES ($1, 'props', 1, '[]', $3, 'old', date_trunc('day', now()) - $2 * interval '1 day' + interval '9 hours')", [office, days, count]);
   await old(40, 40); await old(20, 20); await old(20, 21); await old(3, 3);
-  const { keepRevision } = await import("./revisionStore.js");
   const client = await database!.connect();
   try {
     for (let i = 0; i < REVISIONS_KEPT + 30; i++) await keepRevision(client, { officeId: office, kind: "props", replacedBy: `save ${i}`, always: true });
@@ -138,7 +203,7 @@ test("a deleted office disappears for everybody and comes back complete for 30 d
   assert.deepEqual([(await audit("office.deleted", office)).length, (await audit("office.restored", office)).length], [2, 1]);
 });
 
-test("after a removal the old share link works for nobody, and a new one is recorded", { skip }, async () => {
+test("after a removal no old link works for anybody, and a new one is recorded", { skip }, async () => {
   const office = await newOffice(), links = new OfficeShareLinks(database);
   const { token } = await links.create("owner", office);
   await links.accept("guest", { token });
@@ -149,18 +214,71 @@ test("after a removal the old share link works for nobody, and a new one is reco
   await repository.removeOfficeMember("guest", false, office, "guest");
   await links.accept("guest", { token });
   const own = await repository.createOfficeInvite("admin", false, office, undefined, "user");
-  await repository.createOfficeInvite("owner", false, office, undefined, "user");
-  assert.deepEqual(await repository.removeOfficeMember("owner", false, office, "guest"), { revokedShareLinks: 1 });
+  // Made by the owner for somebody else, but a link works for whoever holds it.
+  const oneTime = [await repository.createOfficeInvite("owner", false, office, undefined, "admin"), await repository.createOfficeInvite("owner", false, office, undefined, "user")];
+  const forOther = await repository.createOfficeInvite("owner", false, office, "newcomer", "user");
+  assert.deepEqual(await repository.removeOfficeMember("owner", false, office, "guest"), { revokedLinks: 4 }, "one share link and three one-time links");
   await assert.rejects(links.accept("guest", { token }), /invalid or expired/);
   await database!.query("INSERT INTO app_users(username, password_salt, password_hash) VALUES ('guest-new', 'x', 'x')");
   await assert.rejects(links.accept("guest-new", { token }), /invalid or expired/, "a new account does not help");
-  assert.equal(await repository.getOfficeRole("guest", office), null);
-  assert.deepEqual((await audit("office_member.removed", "guest")).at(-1)!.metadata, { officeId: office, previousRole: "user", revokedShareLinks: 1 });
-  await repository.removeOfficeMember("owner", false, office, "admin");
-  await assert.rejects(repository.acceptOfficeInvite("admin", own.token), /invalid or expired/, "a link the removed admin kept back");
+  for (const invite of [own, ...oneTime]) for (const person of ["guest", "guest-new"]) await assert.rejects(repository.acceptOfficeInvite(person, invite.token), /invalid or expired/, `${person} with an unused one-time link`);
+  assert.deepEqual([await repository.getOfficeRole("guest", office), await repository.getOfficeRole("guest-new", office)], [null, null]);
+  assert.equal(await repository.acceptOfficeInvite("newcomer", forOther.token), office, "an invitation addressed to somebody else works on");
+  assert.deepEqual((await audit("office_member.removed", "guest")).at(-1)!.metadata, { officeId: office, previousRole: "user", revokedLinks: 4 });
+  const named = await repository.createOfficeInvite("admin", false, office, "guest-new", "user");
+  assert.deepEqual(await repository.removeOfficeMember("owner", false, office, "admin"), { revokedLinks: 1 });
+  await assert.rejects(repository.acceptOfficeInvite("guest-new", named.token), /invalid or expired/, "an account the removed admin invited");
   const personal = await repository.createOfficeInvite("owner", false, office, "guest", "user");
   assert.equal(await repository.acceptOfficeInvite("guest", personal.token), office, "a personal invitation lets the person back in");
   assert.deepEqual((await audit("office_member.joined", "guest")).at(-1)!.metadata, { officeId: office, via: "invite" });
+});
+
+/** Starts the actions one after the other while a map save holds its locks, then lets that save finish. Returns how each one ended. */
+async function duringMapSave(office: string, ...actions: (() => Promise<unknown>)[]) {
+  const save = await database!.connect(), outcomes: Promise<string>[] = [];
+  const waiting = async () => Number((await database!.query<{ count: string }>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")).rows[0]!.count);
+  try {
+    await save.query("BEGIN");
+    await save.query("SELECT 1 FROM app_office_map_layouts WHERE office_id = $1 FOR UPDATE", [office]);
+    for (const action of actions) {
+      outcomes.push(action().then(() => "done", (error: Error) => error.message));
+      for (let i = 0; i < 100 && await waiting() < outcomes.length; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    await save.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [office]);
+    await save.query("UPDATE app_office_invites SET role = role WHERE office_id = $1", [office]);
+    await save.query("COMMIT");
+    return await Promise.all(outcomes);
+  } catch (error) { await save.query("ROLLBACK"); throw error; }
+  finally { save.release(); }
+}
+
+test("joining, inviting, new roles, removing, handing over and reserving a room wait for a running save instead of blocking it for good", { skip }, async () => {
+  const office = await newOffice(), room = layout.zones.find((zone) => zone.kind === "meeting")!;
+  const open = await repository.createOfficeInvite("owner", false, office, undefined, "user");
+  await repository.createOfficeInvite("owner", false, office, "guest", "user");
+  const startsAt = Date.now() + 3_600_000;
+  const actions: [string, () => Promise<unknown>][] = [
+    ["reserve", () => createMeetingReservation("member", false, office, { zoneId: room.id, title: "Stand-up", startsAt: new Date(startsAt).toISOString(), endsAt: new Date(startsAt + 1_800_000).toISOString() })],
+    ["accept", () => repository.acceptOfficeInvite("newcomer", open.token)],
+    ["invite again", () => repository.createOfficeInvite("owner", false, office, "guest", "user")],
+    ["change a role", () => repository.setOfficeMemberRole("owner", false, office, "other", "admin")],
+    ["remove", () => repository.removeOfficeMember("owner", false, office, "other")],
+    ["hand over", () => handOverOffice("owner", false, office, "member")],
+  ];
+  for (const [name, action] of actions) assert.deepEqual(await duringMapSave(office, action), ["done"], name);
+});
+
+test("the later of two changes at the same moment sees the earlier one", { skip }, async () => {
+  const office = await newOffice();
+  // Asked for while "member" was still an ordinary member.
+  assert.deepEqual(await duringMapSave(office, () => handOverOffice("owner", false, office, "member"), () => repository.removeOfficeMember("owner", false, office, "member")),
+    ["done", "The office owner cannot be removed."]);
+  assert.equal(await repository.getOfficeRole("member", office), "owner");
+  assert.equal((await audit("office_member.removed", "member")).some((row) => row.metadata.officeId === office), false);
+  assert.deepEqual(await duringMapSave(office, () => repository.removeOfficeMember("member", false, office, "admin"), () => repository.createOfficeInvite("admin", false, office, undefined, "user")),
+    ["done", "You cannot invite members to this office."], "a removed admin leaves no new link behind");
+  assert.deepEqual(await duringMapSave(office, () => repository.setOfficeMemberRole("member", false, office, "owner", "user"), () => repository.setOfficeMemberRole("owner", false, office, "other", "admin")),
+    ["done", "You cannot manage office roles."], "rights that were just taken away do not work any more");
 });
 
 test("only the owner or a maintainer hands an office over, only to a member, and nothing else can change the owner", { skip }, async () => {

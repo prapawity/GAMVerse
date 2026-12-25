@@ -1,7 +1,12 @@
+import { DAILY_REVISION_DAYS, DELETED_OFFICE_UNDO_DAYS } from "@gammyverse/shared";
+
 export type ManagedOffice = { id: string; name: string; ownerUsername: string; role: "owner" | "admin" | "user" | "maintainer" };
 export type ManagedMember = { username: string; role: "owner" | "admin" | "user"; joinedAt: string | null };
 export type OfficeVersion = { id: string; kind: "props" | "map"; itemCount: number; replacedBy: string; replacedAt: string };
 export type DeletedOffice = { id: string; name: string; ownerUsername: string; deletedAt: string; removedAt: string };
+
+/** A change that is stored, but that the open office did not hear about. */
+export type Stored = { warning?: string };
 
 /** One request to the office API. Failures carry the server's text, or the given one when there is none. */
 export async function officeRequest<T>(url: string, options: { method?: string; body?: unknown; failure: string; fetcher?: typeof fetch }): Promise<T> {
@@ -19,10 +24,15 @@ export function memberActions(role: ManagedOffice["role"], member: ManagedMember
   return { handOver: leads && member.role !== "owner", changeRole: leads && member.role !== "owner", remove: member.role !== "owner" && (leads || role === "admin" && member.role === "user") };
 }
 
-export function removalNotice(username: string, revokedShareLinks: number): string {
-  if (revokedShareLinks === 0) return `${username} was removed.`;
-  return `${username} was removed. ${revokedShareLinks === 1 ? "The share link of this office no longer works" : "The share links of this office no longer work"}, so that they cannot come back with it. Share the office again to get a new link.`;
+/** revokedLinks: share links, one-time links and invitations of other people that ended together with the membership. */
+export function removalNotice(username: string, revokedLinks: number): string {
+  if (revokedLinks === 0) return `${username} was removed.`;
+  const ended = revokedLinks === 1 ? `One open link or invitation to this office no longer works, so that ${username} cannot come back with it. Send a new one` : `${revokedLinks} open links and invitations to this office no longer work, so that ${username} cannot come back with one. Send new ones`;
+  return `${username} was removed. ${ended} to people who have not joined yet.`;
 }
+
+export const VERSIONS_KEPT_TEXT = `The office as it was before a change: the latest changes, and one version for each day of the last ${DAILY_REVISION_DAYS} days.`;
+export const DELETE_OFFICE_TEXT = `Closes this office for everybody. You can bring it back with everything in it for ${DELETED_OFFICE_UNDO_DAYS} days; after that it is removed for good.`;
 
 const count = (value: number, one: string, many: string) => `${value.toLocaleString("en")} ${value === 1 ? one : many}`;
 export function versionTitle(version: OfficeVersion): string {

@@ -1,7 +1,7 @@
 import type { Pool } from "pg";
+import { DELETED_OFFICE_UNDO_DAYS } from "@gammyverse/shared";
 import { recordAuditEvent } from "../infra/audit.js";
 import { database } from "../infra/db.js";
-import { DELETED_OFFICE_UNDO_DAYS } from "../infra/housekeeping.js";
 import { OfficeActionError } from "./officeActionError.js";
 
 export type DeletedOffice = { id: string; name: string; ownerUsername: string; deletedAt: string; removedAt: string };

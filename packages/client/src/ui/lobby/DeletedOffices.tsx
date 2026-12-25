@@ -4,7 +4,7 @@ import "./ManageOffice.css";
 
 const DAY = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 
-/** Offices deleted in the last 30 days. Shows nothing when there are none. */
+/** Deleted offices that can still be brought back. Shows nothing when there are none. */
 export function DeletedOffices({ endpoint, revision, onRestored }: { endpoint: string; revision: unknown; onRestored(): void }) {
   const [offices, setOffices] = useState<DeletedOffice[]>([]);
   const [busy, setBusy] = useState(false);

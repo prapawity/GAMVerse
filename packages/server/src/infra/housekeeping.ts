@@ -4,9 +4,7 @@ import { logServerError, logServerEvent } from "./logger.js";
 import { pruneAuditEvents } from "./audit.js";
 
 export const HOUSEKEEPING_INTERVAL_MS = 60 * 60 * 1000;
-const FIRST_RUN_DELAY_MS = 60 * 1000;
-/** A deleted office can be brought back for this long (offices/deletedOffices.ts). */
-export const DELETED_OFFICE_UNDO_DAYS = 30;
+export const FIRST_RUN_DELAY_MS = 60 * 1000;
 
 type Store = Pick<Pool, "query">;
 type Job = { name: string; run(store: Store): Promise<number> };
@@ -36,7 +34,8 @@ export async function runHousekeeping(store: Store | null = database, jobs: read
 }
 
 /** Call this after the server listens, so that clean-up can never keep the site from starting. */
-export function startHousekeeping() {
-  setTimeout(() => void runHousekeeping(), FIRST_RUN_DELAY_MS).unref();
-  setInterval(() => void runHousekeeping(), HOUSEKEEPING_INTERVAL_MS).unref();
+export function startHousekeeping(run: () => Promise<void> = runHousekeeping) {
+  setTimeout(() => void run(), FIRST_RUN_DELAY_MS).unref();
+  setInterval(() => void run(), HOUSEKEEPING_INTERVAL_MS).unref();
+  logServerEvent("api", "housekeeping.scheduled", { firstRunInMs: FIRST_RUN_DELAY_MS, intervalMs: HOUSEKEEPING_INTERVAL_MS });
 }

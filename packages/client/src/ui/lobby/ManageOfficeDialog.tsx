@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { memberActions, officeRequest, removalNotice, type ManagedMember, type ManagedOffice } from "./officeManagement";
+import { DELETE_OFFICE_TEXT, memberActions, officeRequest, removalNotice, type ManagedMember, type ManagedOffice, type Stored } from "./officeManagement";
 import { OfficeVersions } from "./OfficeVersions";
 import "./ManageOffice.css";
 
@@ -10,7 +10,8 @@ interface ManageOfficeDialogProps {
   onClose(): void;
   /** Name, owner or the person's own role changed. */
   onChange(office: ManagedOffice): void;
-  onDeleted(officeId: string): void;
+  /** The warning says that the office is deleted but people inside did not hear about it. */
+  onDeleted(officeId: string, warning?: string): void;
   onInvited(): void;
 }
 
@@ -43,6 +44,8 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
     try { await action(); } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   };
+  /** What happened, and that the open office did not hear about it, if so. */
+  const tell = (text: string | null, { warning }: Stored) => setNotice([text, warning].filter(Boolean).join(" ") || null);
   const submit = (action: () => Promise<void>) => (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); void run(action); };
   const rename = async () => {
     const result = await officeRequest<{ name: string }>(base, { method: "PATCH", body: { name }, failure: "Could not update office." });
@@ -56,23 +59,24 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
     setInvitee("");
   };
   const changeRole = async (member: ManagedMember, role: "admin" | "user") => {
-    await officeRequest(memberUrl(member), { method: "PATCH", body: { role }, failure: "Could not update role." });
+    const result = await officeRequest<Stored>(memberUrl(member), { method: "PATCH", body: { role }, failure: "Could not update role." });
     setMembers((current) => current.map((item) => item.username === member.username ? { ...item, role } : item));
+    tell(null, result);
   };
   const remove = async (member: ManagedMember) => {
-    const result = await officeRequest<{ revokedShareLinks?: number }>(memberUrl(member), { method: "DELETE", failure: "Could not remove member." });
+    const result = await officeRequest<Stored & { revokedLinks: number }>(memberUrl(member), { method: "DELETE", failure: "Could not remove member." });
     setMembers((current) => current.filter((item) => item.username !== member.username));
-    setNotice(removalNotice(member.username, result.revokedShareLinks ?? 0));
+    tell(removalNotice(member.username, result.revokedLinks), result);
   };
   const handOver = async (member: ManagedMember) => {
-    await officeRequest(`${base}/owner`, { method: "POST", body: { username: member.username }, failure: "Could not change the owner." });
+    const result = await officeRequest<Stored>(`${base}/owner`, { method: "POST", body: { username: member.username }, failure: "Could not change the owner." });
     setNewOwner(null);
-    setNotice(`${member.username} owns this office now.`);
+    tell(`${member.username} owns this office now.`, result);
     onChange({ ...office, ownerUsername: member.username, role: office.role === "maintainer" ? "maintainer" : "admin" });
   };
   const deleteOffice = async () => {
-    await officeRequest(base, { method: "DELETE", failure: "Could not delete office." });
-    onDeleted(office.id);
+    const { warning } = await officeRequest<Stored>(base, { method: "DELETE", failure: "Could not delete office." });
+    onDeleted(office.id, warning);
   };
 
   return <div className="manager-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -110,7 +114,7 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
         <div><button className="lobby-button" onClick={() => setVersionsOpen(true)}>Show earlier versions</button></div>
       </section>}
       {leads && <section className="office-delete-section">
-        <div><strong>Delete office</strong><p>Closes this office for everybody. You can bring it back with everything in it for 30 days; after that it is removed for good.</p></div>
+        <div><strong>Delete office</strong><p>{DELETE_OFFICE_TEXT}</p></div>
         {!deleteOpen ? <button className="lobby-button danger" disabled={busy} onClick={() => { setDeleteName(""); setDeleteOpen(true); }}>Delete office</button> : <div className="office-delete-confirm">
           <p>Everybody inside has to leave. Type <strong>{office.name}</strong> to confirm.</p>
           <input aria-label="Type office name to confirm deletion" value={deleteName} onChange={(event) => setDeleteName(event.target.value)} autoComplete="off" />

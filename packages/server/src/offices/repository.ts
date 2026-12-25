@@ -1,6 +1,7 @@
 import { changedPropPlacementError } from "./propPlacementCheck.js";
 import { tokenHash } from "../infra/tokenHash.js";
 import { revokeWaysBack } from "./shareLinks.js";
+import { lockOfficeMembers } from "./membershipLock.js";
 import { DeskRepository, projectOfficeDeskConfig, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
 import type { Pool } from "pg";
 import { database } from "../infra/db.js";
@@ -365,9 +366,10 @@ export async function listOffices(username: string, isMaintainer = false): Promi
   }));
 }
 
-export async function getOfficeRole(username: string, officeId: string, isMaintainer = false): Promise<OfficeRole | null> {
-  if (!database) return null;
-  const result = await database.query<{
+/** Pass the client of a running transaction to read the role under its locks. */
+export async function getOfficeRole(username: string, officeId: string, isMaintainer = false, store: Pick<Pool, "query"> | null = database): Promise<OfficeRole | null> {
+  if (!store) return null;
+  const result = await store.query<{
     owner_username: string; membership_role: "admin" | "user" | null;
   }>(
     `SELECT offices.owner_username, memberships.role AS membership_role
@@ -597,19 +599,19 @@ export async function createOfficeInvite(
   if (invitedUsernameValue !== undefined && (!invitedUsername || !/^[a-z0-9_.-]{3,24}$/.test(invitedUsername))) {
     throw new Error("Enter a valid account username, or leave it blank to create a one-time invite link.");
   }
-  const actorRole = await getOfficeRole(actor, officeId, isMaintainer);
-  if (!actorRole || !["owner", "admin", "maintainer"].includes(actorRole)) throw new Error("You cannot invite members to this office.");
-  if (role === "admin" && !["owner", "maintainer"].includes(actorRole)) throw new Error("Only the owner or maintainer can invite an admin.");
-  if (invitedUsername) {
-    const user = await database.query("SELECT 1 FROM app_users WHERE username = $1", [invitedUsername]);
-    if (user.rowCount === 0) throw new Error("No account uses that username yet.");
-    if (await getOfficeRole(invitedUsername, officeId)) throw new Error("That account is already an office member.");
-  }
   const token = randomBytes(32).toString("base64url");
   const client = await database.connect();
   try {
     await client.query("BEGIN");
+    // Under the locks: an admin who is being removed must not leave a new link behind.
+    await lockOfficeMembers(client, officeId);
+    const actorRole = await getOfficeRole(actor, officeId, isMaintainer, client);
+    if (!actorRole || !["owner", "admin", "maintainer"].includes(actorRole)) throw new Error("You cannot invite members to this office.");
+    if (role === "admin" && !["owner", "maintainer"].includes(actorRole)) throw new Error("Only the owner or maintainer can invite an admin.");
     if (invitedUsername) {
+      const user = await client.query("SELECT 1 FROM app_users WHERE username = $1", [invitedUsername]);
+      if (user.rowCount === 0) throw new Error("No account uses that username yet.");
+      if (await getOfficeRole(invitedUsername, officeId, false, client)) throw new Error("That account is already an office member.");
       await client.query(
         "UPDATE app_office_invites SET revoked_at = now() WHERE office_id = $1 AND invited_username = $2 AND accepted_at IS NULL AND revoked_at IS NULL",
         [officeId, invitedUsername],
@@ -643,6 +645,11 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
   const client = await database.connect();
   try {
     await client.query("BEGIN");
+    // Which office, before the invitation itself is locked: a removal locks the office first and then ends its invitations.
+    const lookup = [token ? tokenHash(token) : null, inviteId, username];
+    const target = await client.query<{ office_id: string }>(
+      "SELECT office_id FROM app_office_invites WHERE ($1::text IS NOT NULL AND token_hash = $1) OR ($2::bigint IS NOT NULL AND id = $2 AND invited_username = $3)", lookup);
+    if (target.rows[0]) await lockOfficeMembers(client, target.rows[0].office_id);
     const inviteResult = await client.query<{
       id: string; office_id: string; invited_username: string | null; role: "admin" | "user";
     }>(
@@ -651,12 +658,12 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
         AND (invited_username IS NULL OR invited_username = $3)
         AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()
       FOR UPDATE`,
-      [token ? tokenHash(token) : null, inviteId, username],
+      lookup,
     );
     const invite = inviteResult.rows[0];
     if (!invite || (invite.invited_username && invite.invited_username !== username)) throw new Error("Invite is invalid or expired.");
     const officeResult = await client.query<{ owner_username: string; archived_at: Date | null }>(
-      "SELECT owner_username, archived_at FROM app_offices WHERE id = $1 FOR UPDATE",
+      "SELECT owner_username, archived_at FROM app_offices WHERE id = $1",
       [invite.office_id],
     );
     const office = officeResult.rows[0];
@@ -687,17 +694,18 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
 export async function setOfficeMemberRole(actor: string, isMaintainer: boolean, officeId: string, target: string, nextRole: unknown) {
   if (!database) throw new Error("Office management requires PostgreSQL.");
   if (nextRole !== "admin" && nextRole !== "user") throw new Error("Role must be admin or user.");
-  const actorRole = await getOfficeRole(actor, officeId, isMaintainer);
-  if (!actorRole) throw new Error("Office not found or access denied.");
-  if (actorRole === "user") throw new Error("You cannot manage office roles.");
-  const current = await getOfficeRole(target, officeId);
-  if (!current || current === "owner") throw new Error("The office owner cannot be changed as a member.");
-  if (nextRole === "admin" && !["owner", "maintainer"].includes(actorRole)) throw new Error("Only the owner or maintainer can appoint an admin.");
-  if (current === "admin" && !["owner", "maintainer"].includes(actorRole)) throw new Error("Only the owner or maintainer can change an admin.");
-  if (current === nextRole) return;
   const client = await database.connect();
   try {
     await client.query("BEGIN");
+    await lockOfficeMembers(client, officeId);
+    const actorRole = await getOfficeRole(actor, officeId, isMaintainer, client);
+    if (!actorRole) throw new Error("Office not found or access denied.");
+    if (actorRole === "user") throw new Error("You cannot manage office roles.");
+    const current = await getOfficeRole(target, officeId, false, client);
+    if (!current || current === "owner") throw new Error("The office owner cannot be changed as a member.");
+    if (nextRole === "admin" && !["owner", "maintainer"].includes(actorRole)) throw new Error("Only the owner or maintainer can appoint an admin.");
+    if (current === "admin" && !["owner", "maintainer"].includes(actorRole)) throw new Error("Only the owner or maintainer can change an admin.");
+    if (current === nextRole) { await client.query("COMMIT"); return; }
     await client.query("UPDATE app_office_memberships SET role = $3 WHERE office_id = $1 AND username = $2", [officeId, target, nextRole]);
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await recordAuditEvent(client, {
@@ -711,32 +719,30 @@ export async function setOfficeMemberRole(actor: string, isMaintainer: boolean, 
 
 export async function removeOfficeMember(actor: string, isMaintainer: boolean, officeId: string, target: string) {
   if (!database) throw new Error("Office management requires PostgreSQL.");
-  const actorRole = await getOfficeRole(actor, officeId, isMaintainer);
-  if (!actorRole) throw new Error("Office not found or access denied.");
-  if (actorRole === "user" && actor !== target) throw new Error("You can only leave the office yourself.");
-  const targetRole = await getOfficeRole(target, officeId);
-  if (!targetRole || targetRole === "owner") throw new Error("The office owner cannot be removed.");
-  if (targetRole === "admin" && !["owner", "maintainer"].includes(actorRole)) throw new Error("Only the owner or maintainer can remove an admin.");
   const client = await database.connect();
   try {
     await client.query("BEGIN");
-    const map = await client.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1 FOR UPDATE", [officeId]);
-    await assertDeskMembership(client, officeId, actor, isMaintainer);
+    // Under the locks: somebody who is made the owner at the same moment must not be removed.
+    await lockOfficeMembers(client, officeId);
+    const actorRole = await getOfficeRole(actor, officeId, isMaintainer, client);
+    if (!actorRole) throw new Error("Office not found or access denied.");
+    if (actorRole === "user" && actor !== target) throw new Error("You can only leave the office yourself.");
+    const targetRole = await getOfficeRole(target, officeId, false, client);
+    if (!targetRole || targetRole === "owner") throw new Error("The office owner cannot be removed.");
+    if (targetRole === "admin" && !["owner", "maintainer"].includes(actorRole)) throw new Error("Only the owner or maintainer can remove an admin.");
     await client.query("DELETE FROM app_office_memberships WHERE office_id = $1 AND username = $2", [officeId, target]);
     await client.query("UPDATE app_office_desks SET owner_username = NULL, updated_at = now() WHERE office_id = $1 AND owner_username = $2 AND retired_at IS NULL", [officeId, target]);
-    if (map.rows[0]) {
-      await persistDeskProjection(client, officeId, map.rows[0].config);
-
-    }
+    const map = await client.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
+    if (map.rows[0]) await persistDeskProjection(client, officeId, map.rows[0].config);
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     // Somebody who leaves alone keeps the links of the others working; somebody who was removed must not return with one.
-    const revokedShareLinks = actor === target ? 0 : await revokeWaysBack(client, officeId, target);
+    const revokedLinks = actor === target ? 0 : await revokeWaysBack(client, officeId, target);
     await recordAuditEvent(client, {
       actorUsername: actor, action: "office_member.removed", targetType: "account", targetId: target,
-      metadata: { officeId, previousRole: targetRole, revokedShareLinks },
+      metadata: { officeId, previousRole: targetRole, revokedLinks },
     });
     await client.query("COMMIT");
-    return { revokedShareLinks };
+    return { revokedLinks };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

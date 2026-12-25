@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { normalizeAccountUsername } from "@gammyverse/shared";
 import { recordAuditEvent } from "../infra/audit.js";
 import { database } from "../infra/db.js";
+import { lockOfficeMembers } from "./membershipLock.js";
 import { OfficeActionError } from "./officeActionError.js";
 
 const ACCESS_DENIED = "Only the office owner or a maintainer can hand over this office.";
@@ -14,7 +15,8 @@ export async function handOverOffice(actor: string, isMaintainer: boolean, offic
   const client = await store.connect();
   try {
     await client.query("BEGIN");
-    const office = (await client.query<{ owner_username: string }>("SELECT owner_username FROM app_offices WHERE id = $1 AND archived_at IS NULL FOR UPDATE", [officeId])).rows[0];
+    await lockOfficeMembers(client, officeId);
+    const office = (await client.query<{ owner_username: string }>("SELECT owner_username FROM app_offices WHERE id = $1 AND archived_at IS NULL", [officeId])).rows[0];
     if (!office || !isMaintainer && office.owner_username !== actor) throw new OfficeActionError(403, ACCESS_DENIED);
     if (office.owner_username === target) throw new OfficeActionError(409, "This person owns the office already.");
     const member = (await client.query<{ suspended: boolean }>(

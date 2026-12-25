@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { officeRequest, versionQuestion, versionTitle, type OfficeVersion } from "./officeManagement";
+import { officeRequest, VERSIONS_KEPT_TEXT, versionQuestion, versionTitle, type OfficeVersion, type Stored } from "./officeManagement";
 
 const TIME = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -19,15 +19,15 @@ export function OfficeVersions({ endpoint, officeId }: { endpoint: string; offic
   const restore = async (version: OfficeVersion) => {
     setBusy(true); setMessage(null);
     try {
-      await officeRequest(`${endpoint}/offices/${officeId}/versions/${version.id}/restore`, { method: "POST", failure: "Could not restore this version." });
-      setMessage({ text: `${version.kind === "props" ? "The furniture" : "The map"} of ${TIME.format(new Date(version.replacedAt))} is back.`, error: false });
+      const { warning } = await officeRequest<Stored>(`${endpoint}/offices/${officeId}/versions/${version.id}/restore`, { method: "POST", failure: "Could not restore this version." });
+      setMessage({ text: `${version.kind === "props" ? "The furniture" : "The map"} of ${TIME.format(new Date(version.replacedAt))} is back.${warning ? ` ${warning}` : ""}`, error: false });
       setChosen(null); setRevision((value) => value + 1);
     } catch (cause) { setMessage({ text: (cause as Error).message, error: true }); }
     finally { setBusy(false); }
   };
   return <section className="office-versions" aria-labelledby="office-versions-title">
     <strong id="office-versions-title">Earlier versions</strong>
-    <p>The office as it was before each larger change of the last 30 days.</p>
+    <p>{VERSIONS_KEPT_TEXT}</p>
     {message && <p className={message.error ? "auth-error" : "manager-notice"} role={message.error ? "alert" : "status"}>{message.text}</p>}
     {versions === null ? !message && <p role="status">Loading…</p> : versions.length === 0 ? <p>Nothing has been changed yet.</p> : <ul>{versions.map((version) => <li key={version.id}>
       <div><strong>{versionTitle(version)}</strong><small>{TIME.format(new Date(version.replacedAt))}, before a change by {version.replacedBy}</small></div>

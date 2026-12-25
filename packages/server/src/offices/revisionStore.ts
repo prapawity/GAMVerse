@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { DAILY_REVISION_DAYS } from "@gammyverse/shared";
 
 export const REVISION_KINDS = ["props", "map"] as const;
 export type RevisionKind = typeof REVISION_KINDS[number];
@@ -6,10 +7,9 @@ export type RevisionKind = typeof REVISION_KINDS[number];
 export const REVISION_INTERVAL_MINUTES = 5;
 /** A save that adds, changes or removes this many items is a large change. */
 export const LARGE_CHANGE_ITEMS = 10;
-/** Kept: the newest ones, the first of every hour for two days and the first of every day for a month. The last two make sure that many quick saves cannot push the good state out. */
+/** Kept: the newest ones, the first of every hour for two days and the first of every day for DAILY_REVISION_DAYS. The last two make sure that many quick saves cannot push the good state out. */
 export const REVISIONS_KEPT = 50;
 export const HOURLY_REVISION_DAYS = 2;
-export const DAILY_REVISION_DAYS = 30;
 
 /** Copies are made inside PostgreSQL: a full office is about half a megabyte. */
 const COPY: Record<RevisionKind, string> = {

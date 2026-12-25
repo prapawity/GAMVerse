@@ -634,6 +634,7 @@ export { isCreateMeetingReservation, MEETING_RESERVATION_MAX_AHEAD_MS, MEETING_R
 export { countMeetingRoomSeats, countMeetingRoomSeatsFromConfig } from "./meetingRoomCapacity.js";
 
 export * from "./desks.js";
+export { DAILY_REVISION_DAYS, DELETED_OFFICE_UNDO_DAYS } from "./officeHistory.js";
 
 
 export * from "./deskAssignmentFences.js";

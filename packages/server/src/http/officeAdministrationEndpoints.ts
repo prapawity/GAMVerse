@@ -12,8 +12,9 @@ export const INVITES_PER_PERSON = 150;
 export const INVITE_WINDOW_MS = 60 * 60 * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PATH = "/offices/:officeId";
+const NOT_HEARD_WARNING = "Saved, but the open office did not hear about it. People who are inside stay there and see the change after they enter again.";
 type Session = { username: string; role: string };
-type Answer = { status?: number; body?: unknown };
+type Answer = { status?: number; body: unknown };
 type Handler = (request: HttpRequest, response: HttpResponse) => Promise<void>;
 type App = Record<"get" | "post" | "patch" | "delete", (path: string, handler: Handler) => void>;
 const actions = { createOfficeInvite, setOfficeMemberRole, removeOfficeMember, deleteOffice, listDeletedOffices, restoreDeletedOffice, handOverOffice, listOfficeRevisions, restoreOfficeRevision };
@@ -29,7 +30,7 @@ export function registerOfficeAdministrationEndpoints(app: App, options: Pick<De
     if (request.params.officeId !== undefined && !UUID.test(request.params.officeId)) { response.status(404).json({ error: "Office not found." }); return; }
     try {
       const { status = 200, body } = await action(session, request, response);
-      if (body === undefined) response.sendStatus(204); else response.status(status).json(body);
+      response.status(status).json(body);
     } catch (error) {
       // Database errors carry a code and say nothing useful to a person.
       const known = error instanceof Error && !("code" in error);
@@ -38,10 +39,14 @@ export function registerOfficeAdministrationEndpoints(app: App, options: Pick<De
     }
   });
   const maintainer = (session: Session) => session.role === "maintainer";
-  /** The change is stored at this point. If the realtime service does not answer, say exactly that. */
-  const notify = async (action: string, body: Record<string, unknown>) => {
-    try { await d.notify(action, body); }
-    catch { throw new OfficeActionError(503, "Saved, but the open office did not hear about it. People see it after they enter again."); }
+  /**
+   * The change is stored at this point, so the answer is a success in any case; an error would make people try again.
+   * Tells the open office everything, also when one part fails, and returns a warning when it did not hear all of it.
+   */
+  const tellOffice = async (...messages: [action: string, body: Record<string, unknown>][]): Promise<{ warning?: string }> => {
+    let heard = true;
+    for (const [action, body] of messages) await d.notify(action, body).catch(() => { heard = false; });
+    return heard ? {} : { warning: NOT_HEARD_WARNING };
   };
 
   route("post", `${PATH}/invites`, async (session, request) => {
@@ -52,29 +57,24 @@ export function registerOfficeAdministrationEndpoints(app: App, options: Pick<De
   route("patch", `${PATH}/members/:username`, async (session, request) => {
     const { officeId, username } = request.params;
     await d.actions.setOfficeMemberRole(session.username, maintainer(session), officeId!, username!, request.body?.role);
-    await notify("members/kick", { officeId, username });
-    return {};
+    return { body: await tellOffice(["members/kick", { officeId, username }]) };
   });
   route("delete", `${PATH}/members/:username`, async (session, request) => {
     const { officeId, username } = request.params;
-    const { revokedShareLinks } = await d.actions.removeOfficeMember(session.username, maintainer(session), officeId!, username!);
-    await notify("members/kick", { officeId, username });
-    await notify("offices/map", { officeId });
-    return { body: { revokedShareLinks } };
+    const { revokedLinks } = await d.actions.removeOfficeMember(session.username, maintainer(session), officeId!, username!);
+    return { body: { revokedLinks, ...await tellOffice(["members/kick", { officeId, username }], ["offices/map", { officeId }]) } };
   });
   route("post", `${PATH}/owner`, async (session, request) => {
     const { officeId } = request.params;
     const { formerOwner, owner } = await d.actions.handOverOffice(session.username, maintainer(session), officeId!, request.body?.username);
-    // Both work with other rights now; they enter again with the new ones, as after a role change.
-    for (const username of [owner, formerOwner]) await notify("members/kick", { officeId, username });
     logServerEvent("api", "office.owner.changed", { officeId, actor: session.username });
-    return { body: { ownerUsername: owner } };
+    // Both work with other rights now; they enter again with the new ones, as after a role change.
+    return { body: { ownerUsername: owner, ...await tellOffice(["members/kick", { officeId, username: owner }], ["members/kick", { officeId, username: formerOwner }]) } };
   });
   route("delete", PATH, async (session, request) => {
     const { officeId } = request.params;
     await d.actions.deleteOffice(session.username, maintainer(session), officeId!);
-    await notify("offices/close", { officeId });
-    return {};
+    return { body: await tellOffice(["offices/close", { officeId }]) };
   });
   route("get", "/offices/deleted", async (session) => ({ body: { offices: await d.actions.listDeletedOffices(session.username, maintainer(session)) } }));
   route("post", `${PATH}/restore`, async (session, request) => ({ body: { name: await d.actions.restoreDeletedOffice(session.username, maintainer(session), request.params.officeId!) } }));
@@ -82,7 +82,6 @@ export function registerOfficeAdministrationEndpoints(app: App, options: Pick<De
   route("post", `${PATH}/versions/:versionId/restore`, async (session, request) => {
     const { officeId, versionId } = request.params;
     const result = await d.actions.restoreOfficeRevision(session.username, maintainer(session), officeId!, versionId);
-    await notify("offices/map", { officeId });
-    return { body: result };
+    return { body: { ...result, ...await tellOffice(["offices/map", { officeId }]) } };
   });
 }

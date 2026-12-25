@@ -20,7 +20,7 @@ export type MaintainerAuditEvent = {
 const AUDIT_METADATA_ALLOWLIST: Record<string, readonly string[]> = {
   "office_invite.issued": ["role", "inviteType"],
   "office_member.role_changed": ["officeId", "fromRole", "toRole"],
-  "office_member.removed": ["officeId", "previousRole", "revokedShareLinks"],
+  "office_member.removed": ["officeId", "previousRole", "revokedLinks"],
   "office_member.joined": ["officeId", "via"],
   "office.owner_changed": ["fromOwner", "toOwner"],
   "office.version_restored": ["kind", "version"],

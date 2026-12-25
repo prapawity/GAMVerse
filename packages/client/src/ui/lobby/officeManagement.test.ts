@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { memberActions, officeRequest, removalNotice, versionQuestion, versionTitle, type ManagedMember } from "./officeManagement";
+import { DAILY_REVISION_DAYS, DELETED_OFFICE_UNDO_DAYS } from "@gammyverse/shared";
+import { DELETE_OFFICE_TEXT, memberActions, officeRequest, removalNotice, VERSIONS_KEPT_TEXT, versionQuestion, versionTitle, type ManagedMember } from "./officeManagement";
 
 const member = (role: ManagedMember["role"]): ManagedMember => ({ username: "bob", role, joinedAt: null });
 
@@ -14,10 +15,15 @@ test("only the owner and maintainers can hand an office over; admins remove memb
   assert.deepEqual(memberActions("user", member("user")), { handOver: false, changeRole: false, remove: false });
 });
 
-test("removing somebody says that the share link has to be made again", () => {
+test("removing somebody says that open links have to be sent again", () => {
   assert.equal(removalNotice("bob", 0), "bob was removed.");
-  assert.match(removalNotice("bob", 1), /share link of this office no longer works.*get a new link/);
-  assert.match(removalNotice("bob", 2), /share links of this office no longer work,/);
+  assert.equal(removalNotice("bob", 1), "bob was removed. One open link or invitation to this office no longer works, so that bob cannot come back with it. Send a new one to people who have not joined yet.");
+  assert.equal(removalNotice("bob", 3), "bob was removed. 3 open links and invitations to this office no longer work, so that bob cannot come back with one. Send new ones to people who have not joined yet.");
+});
+
+test("people are told the periods the server uses", () => {
+  assert.match(DELETE_OFFICE_TEXT, new RegExp(`bring it back with everything in it for ${DELETED_OFFICE_UNDO_DAYS} days;`));
+  assert.match(VERSIONS_KEPT_TEXT, new RegExp(`the last ${DAILY_REVISION_DAYS} days\\.$`));
 });
 
 test("a version says what it holds", () => {

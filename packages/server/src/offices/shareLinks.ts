@@ -13,16 +13,18 @@ type LinkRow = { id: string; created_at: Date; expires_at: Date };
 const summary = (row: LinkRow) => ({ id: row.id, createdAt: row.created_at.toISOString(), expiresAt: row.expires_at.toISOString() });
 
 /**
- * Ends everything a removed person could come back with, in the transaction that removes them: all share links of the
- * office (a block for the person would not help, because a new account is made in seconds), invitations addressed to
- * them, and invitations they made. Returns how many share links stopped working, so that the office can be told.
+ * Ends everything a removed person could come back with, in the transaction that removes them: all share links and unused
+ * one-time links of the office, whoever made them (a block for the person would not help, because a new account is made
+ * in seconds), invitations addressed to them, and invitations they made. Returns how many links and invitations of
+ * other people stopped working, so that the office can send new ones.
  */
 export async function revokeWaysBack(client: Pick<PoolClient, "query">, officeId: string, username: string) {
-  await client.query(
+  const invites = await client.query<{ invited_username: string | null }>(
     `UPDATE app_office_invites SET revoked_at = now()
-     WHERE office_id = $1 AND (invited_username = $2 OR created_by = $2) AND accepted_at IS NULL AND revoked_at IS NULL`, [officeId, username]);
+     WHERE office_id = $1 AND (invited_username IS NULL OR invited_username = $2 OR created_by = $2)
+       AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING invited_username`, [officeId, username]);
   const links = await client.query("UPDATE app_office_share_links SET revoked_at = now() WHERE office_id = $1 AND revoked_at IS NULL AND expires_at > now()", [officeId]);
-  return links.rowCount ?? 0;
+  return (links.rowCount ?? 0) + invites.rows.filter((invite) => invite.invited_username !== username).length;
 }
 
 export class OfficeShareLinks {

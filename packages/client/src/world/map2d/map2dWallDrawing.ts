@@ -114,20 +114,23 @@ function hides(piece: WallPiece, actor: Map2dActorPoint): boolean {
 }
 
 type Footprint = { left: number; right: number; far: number; near: number };
+type DoorProgress = ReadonlyMap<string, number>;
 export type Map2dWallDrawItem = {
-  depth: number; visualBounds: WallVisualBounds;
+  /** Where it stands among people and things. A door leaf moves as it opens. */
+  depth(doorProgress?: DoorProgress): number;
+  visualBounds: WallVisualBounds;
   /** Ground of a wall that runs away from us, for the rule about people standing beside deep things. */
   bounds?: Footprint;
-  draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, actors?: readonly Map2dActorPoint[], doorProgress?: ReadonlyMap<string, number>): void;
+  draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, actors?: readonly Map2dActorPoint[], doorProgress?: DoorProgress): void;
 };
 
 function pieceItem(piece: WallPiece): Map2dWallDrawItem {
-  const horizontal = piece.axis === "horizontal", width = horizontal ? piece.length : piece.thickness, depth = horizontal ? piece.thickness : piece.length;
+  const horizontal = piece.axis === "horizontal", width = horizontal ? piece.length : piece.thickness, depth = horizontal ? piece.thickness : piece.length, near = piece.z + depth / 2;
   const seeThrough = !horizontal || piece.post || WALL_LOOKS[piece.front.finish].glass;
   return {
     // A wall lies in front of everything north of its near edge.
-    depth: piece.z + depth / 2, visualBounds: wallVisualBounds(piece.x, piece.z, width, depth, piece.height),
-    ...(horizontal ? {} : { bounds: { left: piece.x - width / 2, right: piece.x + width / 2, far: piece.z - depth / 2, near: piece.z + depth / 2 } }),
+    depth: () => near, visualBounds: wallVisualBounds(piece.x, piece.z, width, depth, piece.height),
+    ...(horizontal ? {} : { bounds: { left: piece.x - width / 2, right: piece.x + width / 2, far: piece.z - depth / 2, near } }),
     draw(ctx, p, actors = []) {
       const faded = !seeThrough && actors.some((actor) => actor.local && hides(piece, actor));
       if (faded) { ctx.save(); ctx.globalAlpha = OCCLUDED_ALPHA; }
@@ -137,18 +140,18 @@ function pieceItem(piece: WallPiece): Map2dWallDrawItem {
   };
 }
 function leafItem(leaf: DoorLeaf): Map2dWallDrawItem {
-  const depth = leaf.hingeZ + (leaf.axis === "horizontal" ? 0 : Math.max(0, leaf.direction * leaf.width));
+  const progressOf = (doorProgress?: DoorProgress) => doorProgress?.get(leaf.doorId) ?? 0;
   return {
-    depth, visualBounds: wallVisualBounds(leaf.hingeX, leaf.hingeZ, leaf.width * 2, leaf.width * 2, leaf.height),
-    draw: (ctx, p, _actors, doorProgress) => drawLeaf(ctx, onLevelOf(p, { x: leaf.hingeX, z: leaf.hingeZ }, WALL_REACH_M), leaf, doorProgress?.get(leaf.doorId) ?? 0),
+    depth: (doorProgress) => leaf.hingeZ + Math.max(0, doorLeafReach(leaf, progressOf(doorProgress)).dz), visualBounds: wallVisualBounds(leaf.hingeX, leaf.hingeZ, leaf.width * 2, leaf.width * 2, leaf.height),
+    draw: (ctx, p, _actors, doorProgress) => drawLeaf(ctx, onLevelOf(p, { x: leaf.hingeX, z: leaf.hingeZ }, WALL_REACH_M), leaf, progressOf(doorProgress)),
   };
 }
 
 const itemsByLayout = new WeakMap<RoomLayout, readonly Map2dWallDrawItem[]>();
-/** Every wall, post and door leaf of the map as one thing to draw, from far to near. */
+/** Every wall, post and door leaf of the map as one thing to draw. */
 export function map2dWallDrawItems(layout: RoomLayout): readonly Map2dWallDrawItem[] {
   let items = itemsByLayout.get(layout);
-  if (!items) itemsByLayout.set(layout, (items = [...wallPieces(layout).map(pieceItem), ...doorLeaves(layout).map(leafItem)].sort((a, b) => a.depth - b.depth)));
+  if (!items) itemsByLayout.set(layout, (items = [...wallPieces(layout).map(pieceItem), ...doorLeaves(layout).map(leafItem)]));
   return items;
 }
 

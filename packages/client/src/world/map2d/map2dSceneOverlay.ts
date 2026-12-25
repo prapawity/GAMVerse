@@ -84,7 +84,7 @@ export function drawMap2dSceneOverlay(
   for (const wall of layout ? map2dWallDrawItems(layout) : []) {
     if (!wallVisible(wall.visualBounds, projection)) continue;
     if (wall.bounds && wall.bounds.near - wall.bounds.far > DEEP_OBSTACLE_MIN_DEPTH_M) deepObstacles.push(wall.bounds);
-    items.push({ depth: wall.depth, elevation: 0, order: 0, draw: actors => wall.draw(ctx, projection, actors, doorProgress) });
+    items.push({ depth: wall.depth(doorProgress), elevation: 0, order: 0, draw: actors => wall.draw(ctx, projection, actors, doorProgress) });
   }
   const hasElevatedProps = props.some(prop => (prop.elevation ?? 0) > 0);
   const supportIndex = hasElevatedProps

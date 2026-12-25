@@ -56,14 +56,14 @@ test("a wall in front of the own character turns see-through, one behind it does
   assert.deepEqual([...alphas(1)], [1]);
 }));
 
-test("things are ordered from far to near, and an open leaf reaches into its room", () => {
+test("an open leaf reaches into its room, and a side door that stands open lies at its hinge", () => {
   const layout: RoomLayout = {
     version: 1, props: [], zones: [{ id: "room", name: "Room", kind: "meeting", x: 0, z: -3, width: 8, depth: 6, color: "#ffffff" } as RoomLayout["zones"][number]],
     walls: [{ id: "room-wall-s", axis: "horizontal", x: 0, z: 0, length: 8, thickness: 0.2, height: 2.6 }], doors: [{ id: "room-entrance-s", wallId: "room-wall-s", offset: 0, width: 1.2 }],
   };
-  const depths = map2dWallDrawItems(layout).map((item) => item.depth);
-  assert.deepEqual(depths, [...depths].sort((a, b) => a - b));
   const [leaf] = doorLeaves(layout), closed = doorLeafReach(leaf!, 0), open = doorLeafReach(leaf!, 1);
   assert.ok(Math.abs(closed.dz) < 1e-9 && closed.dx > 0.9, "closed it lies in the wall");
   assert.ok(open.dz < -0.9, "open it points north, into the room");
+  const side = layoutWith("vertical", [{ id: "side", wallId: "wall", offset: 0, width: 1.2 }]), leafDepth = (progress: number) => map2dWallDrawItems(side).at(-1)!.depth(new Map([["side", progress]]));
+  assert.ok(leafDepth(0) > 0.45 && leafDepth(1) < -0.4 && leafDepth(0.5) < leafDepth(0) && leafDepth(0.5) > leafDepth(1), "it moves from the far end of the doorway to the hinge");
 });

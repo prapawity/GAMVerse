@@ -7,6 +7,7 @@ import { PAPER_FONT } from "./map2dPaper";
 import type { NameRect } from "../people/nameLayout";
 import { abbreviateRoomName } from "../roomLabel";
 import { ROOM_SIGN } from "../roomSign";
+import { namedInVillage } from "./map2dVillageSigns";
 
 const HORIZONTAL_PADDING_PX = 10, SIGN_HEIGHT_PX = 28, FRAME_PX = 2, GAP_PX = 4;
 /** Room signs of older maps appear only from this scale on, so that their overview stays clean. */
@@ -56,6 +57,7 @@ export function placeMap2dRoomSigns(ctx: CanvasRenderingContext2D, p: Map2dProje
   ctx.save();
   ctx.font = PAPER_FONT;
   const signs = layout.zones.flatMap((zone): Map2dRoomSign[] => {
+    if (namedInVillage(layout, zone.id)) return [];
     // A private desk shows whose it is.
     const text = (zone.kind === "private" && zone.ownerUsername?.trim()) || (layout.ground ? zone.name.trim() : abbreviateRoomName(zone.name));
     const widthPx = Math.round(ctx.measureText(text).width) + HORIZONTAL_PADDING_PX * 2, widthM = widthPx / p.pxPerM;

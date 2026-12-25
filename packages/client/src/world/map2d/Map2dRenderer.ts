@@ -2,6 +2,7 @@ import { spaceStarTile } from "../spaceBackdrop";
 import { propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
 import { map2dPresentationForScale, type Map2dPresentation } from "./map2dPresentation";
 import { placeMap2dRoomSigns } from "./map2dRoomLabels";
+import { placeVillageSigns } from "./map2dVillageSigns";
 import { groundHeight, ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import {
   MAP2D_COLORS,
@@ -448,7 +449,8 @@ export class Map2dRenderer {
     this.drawBackground(ctx, p, state);
     if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes);
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
-    const signs = placeMap2dRoomSigns(ctx, p, state.layout);
+    const signs = placeMap2dRoomSigns(ctx, p, state.layout), ownUsername = state.localId ? this.playerFrames.players.get(state.localId)?.username : undefined;
+    const villageSigns = state.layout ? placeVillageSigns(ctx, p, state.layout, ownUsername) : [];
     let doorAnimationActive = false;
     this.names = drawMap2dDynamic(
       ctx,
@@ -468,14 +470,14 @@ export class Map2dRenderer {
           editProps: Boolean(state.editProps),
           currentPrivateZoneId: state.currentPrivateZoneId,
           lockedZoneIds: state.lockedZoneIds,
-        }, signs); },
+        }, signs, villageSigns); },
       () => {
         if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.localId ? this.playerFrames.players.get(state.localId) : undefined);
         if (state.editProps) this.drawPropEditing(ctx, p, state);
       },
       this.pets,
       state.idleAnimationsEnabled,
-      signs,
+      [...signs, ...villageSigns.filter(({ kind }) => kind !== "desk")],
     );
     if (doorAnimationActive && !this.doorAnimationFrame) {
       this.doorAnimationFrame = requestAnimationFrame(() => {

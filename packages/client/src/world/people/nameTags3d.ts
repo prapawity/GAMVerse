@@ -1,6 +1,6 @@
 import { Vector3, type Camera } from "three";
 import { layoutNames, nameAt, type NameCandidate, type NamePlacement } from "./nameLayout";
-import { NAME_TAG, personBadge, type PersonBadge } from "./personTag";
+import { NAME_TAG, PERSON_TAG, personBadge, type PersonBadge } from "./personTag";
 
 /** Names a little outside the picture keep their place, so they do not jump at the edge. */
 const EDGE = 1.05;
@@ -34,7 +34,7 @@ export class NameTags3d {
   constructor(host: HTMLElement) {
     this.layer.className = "person-tags";
     this.layer.setAttribute("aria-hidden", "true");
-    for (const [name, value] of Object.entries({ paper: NAME_TAG.paper, "own-paper": NAME_TAG.ownPaper, ink: NAME_TAG.ink, frame: NAME_TAG.frame, font: `${NAME_TAG.fontPx}px` }))
+    for (const [name, value] of Object.entries({ paper: PERSON_TAG.others.paper, ink: PERSON_TAG.others.ink, frame: PERSON_TAG.others.frame, "own-paper": PERSON_TAG.own.paper, "own-ink": PERSON_TAG.own.ink, "own-frame": PERSON_TAG.own.frame, radius: `${PERSON_TAG.radiusPx}px`, font: `${NAME_TAG.fontPx}px` }))
       this.layer.style.setProperty(`--tag-${name}`, value);
     host.appendChild(this.layer);
   }

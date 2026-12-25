@@ -31,8 +31,8 @@ interface OfficeFrameProps { store: FrameStore; wishes: FrameWishes; views: Fram
  * it never changes its size when something opens; the wish mapRoom says which part of it can be seen.
  */
 export function OfficeFrame({ store, wishes, views, drafts, editing = false }: OfficeFrameProps) {
-  const { map, ...others } = views, room = useWindowRoom();
-  return <FrameProvider store={store} wishes={wishes} views={others} drafts={drafts}><RoomProvider value={room}><StepsProvider store={store} phone={room.phone}><FrameLayout room={room} map={map} editing={editing} /></StepsProvider></RoomProvider></FrameProvider>;
+  const { map, walkPad, ...others } = views, room = useWindowRoom();
+  return <FrameProvider store={store} wishes={wishes} views={others} drafts={drafts}><RoomProvider value={room}><StepsProvider store={store} phone={room.phone}><FrameLayout room={room} map={map} walkPad={walkPad} editing={editing} /></StepsProvider></RoomProvider></FrameProvider>;
 }
 
 function useWindowRoom(): FrameRoom {
@@ -52,7 +52,7 @@ const PANELS: Readonly<Record<Exclude<PanelName, "leave" | "furnish">, () => Rea
 };
 const WIDE_PANELS: ReadonlySet<PanelName> = new Set(["rooms", "settings"]);
 
-function FrameLayout({ room, map, editing }: { room: FrameRoom; map: ReactNode; editing: boolean }) {
+function FrameLayout({ room, map, walkPad, editing }: { room: FrameRoom; map: ReactNode; walkPad: ReactNode; editing: boolean }) {
   const say = useWords(), { letters } = useShownSettings(), frame = useRef<HTMLDivElement>(null), stage = useRef<HTMLElement>(null);
   const open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), furnish = useFrame((state) => state.furnish);
   const today = useFrame((state) => state.todayShown), whole = useFrame((state) => state.map.whole), document = useFrame((state) => state.shared?.shown ?? false), asks = useCardStep() !== null;
@@ -66,17 +66,19 @@ function FrameLayout({ room, map, editing }: { room: FrameRoom; map: ReactNode; 
   // Where there is little room a question comes first, and the sentence that something is done follows it; both would cover my figure.
   const showsDone = !(asks && (room.phone || room.low));
   const showsTools = !document && !(room.phone && (panel || (asks && inTalk)));
+  const pad = room.phone && !panel && !document && !whole && open !== "leave" && !offline ? walkPad : null;
   useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${document} ${whole} ${Boolean(furnish?.picked)} ${editing}`);
   return <div ref={frame} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}`}>
     {!full && !editing && (!room.phone ? <OfficeRail /> : !(room.tight && panel) && <PhoneTop />)}
     <main ref={stage} className="f-stage">
       <div className={`f-map${offline ? " is-offline" : ""}`} inert={!editing && (document || whole || (room.phone && panel !== null))}>{map}</div>
+      {editing && pad && <div className="f-over"><div className="f-low">{pad}</div></div>}
       {!editing && <div className="f-over">
         {panel && <div className="f-panel" data-covers-map>{panel}</div>}
         <div className="f-free">
           {whole ? <WholeMap /> : document && !offline ? <SharedStage full={full} onFull={setFull} /> : <>{showsToday && <TodayCard />}{furnish && !room.phone && <FurnishTools furnish={furnish} />}<SharedOnMap /></>}
         </div>
-        <div className="f-low">{showsDone && <DoneLine />}{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <>{showsTools && <MapTools />}<StepCard /></>}</div>
+        <div className="f-low">{showsDone && <DoneLine />}{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <>{showsTools && <MapTools />}{pad}<StepCard /></>}</div>
         {place !== "none" && <div className="f-faces-place" data-covers-map><Faces place={place} /></div>}
       </div>}
     </main>

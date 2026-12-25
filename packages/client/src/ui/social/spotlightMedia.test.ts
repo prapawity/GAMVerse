@@ -24,6 +24,6 @@ test("a listener who comes or goes changes nothing, a speaker's new picture does
 
 test("the speaker reads what is really shared", () => {
   assert.equal(spotlightSharingLabel({ microphone: false, camera: false, screen: false }), "Nothing of yours is shared right now.");
-  assert.equal(spotlightSharingLabel({ microphone: true, camera: false, screen: false }), "Your microphone is shared with the office.");
-  assert.equal(spotlightSharingLabel({ microphone: true, camera: true, screen: true }), "Your microphone, camera and screen are shared with the office.");
+  assert.equal(spotlightSharingLabel({ microphone: true, camera: false, screen: false }), "The office gets your voice.");
+  assert.equal(spotlightSharingLabel({ microphone: true, camera: true, screen: true }), "The office gets your voice, picture and screen.");
 });

@@ -1,7 +1,12 @@
 import type { UserStatus } from "@gammyverse/shared";
 
-/** The sign with somebody's name, the same in the 2D and the 3D view: dark ink on paper in a wooden frame. */
+/** Words over the map, for example a note: dark ink on paper in a wooden frame. The letters of names have the same size. */
 export const NAME_TAG = { paper: "#fff3d6", ownPaper: "#ffcf4d", ink: "#23110a", frame: "#4a2510", fontPx: 16, eyeLevelFontPx: 20, paddingPx: 9, frameWidthPx: 2, radiusPx: 6 } as const;
+export type TagColours = { readonly paper: string; readonly ink: string; readonly frame: string };
+/** Names have the colours of the dark frame around the map, the same in 2D and 3D. My own is turned round, so that I find myself at once. */
+export const PERSON_TAG: { readonly others: TagColours; readonly own: TagColours; readonly radiusPx: number } = {
+  others: { paper: "#0f1b33", ink: "#ffffff", frame: "#ffffff" }, own: { paper: "#ffffff", ink: "#0f1b33", frame: "#0f1b33" }, radiusPx: 13,
+};
 
 export type PersonBadge = { icon: string; colour: string };
 /** A colour alone says nothing, so every state has its own sign. Somebody who is simply there needs none. */

@@ -7,7 +7,6 @@ import type { FrameState, Matter, Talk } from "./frameState";
 import { EMPTY_STATE, NINE } from "./look/emptyState";
 import { barAct, mainPlace, onCard, ORDER, placeSteps, steps } from "./nextStep";
 import { speak, speakAll } from "./said";
-import { closeFurnishing } from "./stopFurnishing";
 
 const at = (part: Partial<FrameState>): FrameState => ({ ...EMPTY_STATE, ...part }), en = sayer("en");
 const said = (part: Partial<FrameState>) => { const [first] = steps(at(part)); return [speak(en, first.text), speakAll(en, first.sub), first.main ? speak(en, first.main.word) : null]; };
@@ -180,8 +179,3 @@ test("a press on mic, camera or share asks for the right thing", () => {
   assert.deepEqual(devicePress("camera", "on"), ["setCamera", false]);
 });
 
-test("closing never throws unsaved work away, however often it is pressed", () => {
-  assert.equal(closeFurnishing({ changed: false }, false), "stop");
-  assert.equal(closeFurnishing({ changed: true }, false), "ask");
-  assert.equal(closeFurnishing({ changed: true }, true), "keep", "the second press of an unsteady hand");
-});

@@ -27,7 +27,7 @@ export interface OfficeSource {
   readonly reservations: Reservations; readonly bookingBusy: boolean; readonly booked: Appointment | null; readonly dayMs: number;
   chats(people: readonly Person[]): Chats; readonly matters: readonly Matter[]; readonly missed: Listed<MissedEntry>; readonly invite: Invite;
   readonly settings: Omit<FrameState["settings"], "level">;
-  readonly look: MapLook; readonly throughEyes: boolean;
+  readonly furnish: FrameState["furnish"]; readonly look: MapLook; readonly throughEyes: boolean;
   loudnessOf(username: string): number; pictureOf(characterId: string): string | null; speak(said: Said): string;
 }
 /** What is open in this window; nobody else sees it. */
@@ -64,7 +64,7 @@ export function officeFrameState(source: OfficeSource, open: OpenNow, before: Fr
     people: lost && here.length === 0 ? { state: "offline" } : { state: "ready", items: people }, chosen: open.chosen,
     booking: { dayMs: source.dayMs, rooms: roomsOf(source.reservations, source.zones, source.seats), mine: bookingsToManage(source.reservations, me.username, nowMs, runs), busy: source.bookingBusy, problem: null, done: source.booked },
     map: { view: source.look.view === "2d" ? "2d" : source.throughEyes ? "eyes" : "3d", whole: open.whole, chairRide: null, behindMe: source.look.view === "2d" || source.throughEyes ? null : source.look.behindMe, has3d: source.look.has3d },
-    furnish: null, settings: { ...source.settings, level: 0 }, account: { signInName: me.username, google: me.google, mayInstall: me.mayInstall }, invite: source.invite, missed: source.missed,
+    furnish: source.furnish, settings: { ...source.settings, level: 0 }, account: { signInName: me.username, google: me.google, mayInstall: me.mayInstall }, invite: source.invite, missed: source.missed,
     may: { invite: runs, furnish: runs, runOffice: runs, lookAfterSystem: me.maintainer, speakToAll: leads, hostTalk: leads && people.length > 0, record: conversation?.kind === "meeting" },
   }, before);
 }

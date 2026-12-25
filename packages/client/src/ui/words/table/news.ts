@@ -2,7 +2,6 @@ import type { Words } from "../words";
 
 /** What the office tells while one works in it: walks, calls, doors, mic and camera, and what did not go out. */
 export const NEWS = {
-  "way.searching": { th: "กำลังหาทาง", en: "Looking for the way" },
   "way.there": { th: "ถึงแล้ว", en: "You are there" },
   "way.withPerson": { th: "อยู่กับ {name} แล้ว", en: "You are with {name}" },
   "way.sitting": { th: "นั่งแล้ว", en: "You sit down" },
@@ -142,7 +141,6 @@ export const NEWS = {
   "speak.stopped": { th: "{name} หยุดพูดให้ทุกคนแล้ว", en: "{name} no longer speaks to everybody" },
   "speak.stop": { th: "หยุดพูดให้ทุกคน", en: "Stop speaking to all" },
   "people.showOnMap": { th: "ดูบนแผนที่", en: "Show on the map" },
-  "people.lost": { th: "เน็ตหลุด กำลังกลับเข้ามา", en: "The line is lost, coming back" },
   "menu.talks": { th: "วงคุยและประตู", en: "Talks and doors" },
   "menu.behindMe": { th: "ให้ภาพหันตามฉัน", en: "Turn the view with me" },
   "invite.links": { th: "ลิงก์ที่ใช้อยู่", en: "Links in use" },

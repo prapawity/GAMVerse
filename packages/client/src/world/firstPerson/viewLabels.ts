@@ -3,8 +3,6 @@ import { useShownSettings } from "../../settings/browserSettings";
 /** All words of the first-person view in one place. */
 export const VIEW_LABELS = {
   th: {
-    leave: "กลับไปดูแผนที่",
-    leaveHint: "กลับไปดูแผนที่ · V หรือ Esc",
     zoom: "ดูใกล้หรือไกล",
     nearer: "ใกล้เข้า",
     farther: "ไกลออก",
@@ -17,8 +15,6 @@ export const VIEW_LABELS = {
     toysNote: "กดเพื่อเล่น เห็นเฉพาะคนที่อยู่ใกล้คุณ",
   },
   en: {
-    leave: "Back to the map view",
-    leaveHint: "Back to the map view · V or Esc",
     zoom: "How near the picture is",
     nearer: "Nearer",
     farther: "Farther",

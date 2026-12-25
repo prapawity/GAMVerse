@@ -50,6 +50,8 @@ export function grant(wishes: FrameWishes, [name, ...values]: Wish): void {
 /** The moving pictures. The frame says where they stand, their owner draws them. */
 export interface FrameViews {
   readonly map: ReactNode;
+  /** Arrows for a finger; a phone shows them over the map. */
+  readonly walkPad?: ReactNode;
   /** The running camera of a colleague, or of me. */
   camera(person: string): ReactNode;
   /** The picture that is shared now. */
@@ -59,4 +61,8 @@ export interface FrameViews {
   /** My camera in the settings, with what stands behind me. Only I see it. */
   trialCamera(): ReactNode;
   wholeMap(): ReactNode;
+  /** A thing of the list for furnishing, small. */
+  thing(id: string): ReactNode;
+  /** What stands on a thing in the room: a note, a link. */
+  thingNote(id: string): ReactNode;
 }

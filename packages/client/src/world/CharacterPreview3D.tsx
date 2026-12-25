@@ -9,6 +9,7 @@ import { pickCharacterClips, shouldUseProceduralRig } from "./characterClips";
 import { CHARACTER_MAX_HEIGHT_M, fitCharacterModel } from "./characterModelFit";
 import { greeting } from "./people/personActivity";
 import { createProceduralHumanoidRig, updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
+import { useWorldLabels } from "./worldLabels";
 
 type CharacterPreview3DProps = {
   characterId: string;
@@ -195,10 +196,11 @@ export function CharacterPreview3D({ characterId, pet = false, endpoint, label, 
     };
   }, [characterId, pet, endpoint]);
 
-  return <div ref={hostRef} className="character-preview-stage" role="img" aria-label={`3D preview of ${label}. Drag to rotate.`}>
+  const labels = useWorldLabels();
+  return <div ref={hostRef} className="character-preview-stage" role="img" aria-label={`${label}. ${labels.dragToTurn}`}>
     <div className={`character-preview-loading${loadState === "loading" ? " visible" : ""}`} aria-hidden="true"><span /></div>
     {loadState === "error" && fallbackImage && <img className="character-preview-fallback" src={fallbackImage} alt="" />}
     {loadState === "error" && !fallbackImage && <span className="character-preview-error">3D preview unavailable</span>}
-    <span className="character-preview-hint" aria-hidden="true">Drag to rotate</span>
+    <span className="character-preview-hint" aria-hidden="true">{labels.dragToTurn}</span>
   </div>;
 }

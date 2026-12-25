@@ -9,7 +9,7 @@ export function MapTools() {
   if (!chair && view === "2d") return null;
   const riding = chair?.state === "riding";
   return <div className="f-map-tools" role="group" aria-label={say("map.tools")} data-covers-map={phone && !tight ? undefined : true}>
-    {view !== "2d" && <Button icon="map" word={say("menu.fromAbove")} onPress={() => wishes.setView("2d")} />}
+    {view !== "2d" && <Button icon="map" word={say("menu.fromAbove")} after={view === "eyes" && !phone ? <kbd>Esc</kbd> : undefined} onPress={() => wishes.setView("2d")} />}
     {chair && <Button icon={riding ? "walk" : "chair"} word={say(riding ? "chair.walk" : "chair.roll")} words={[say("chair.walk"), say("chair.roll")]} why={chair.state === "unavailable" ? chair.why : undefined} after={phone ? undefined : <kbd>Shift</kbd>} onPress={() => wishes.setChairRide(!riding)} />}
   </div>;
 }

@@ -184,7 +184,6 @@ export const STEPS = {
   "furnish.nothingHelp": { th: "ลองคำที่สั้นกว่า หรือดูทุกหมวด", en: "Try a shorter word, or see all kinds" },
   "furnish.findHint": { th: "หาของ เช่น โคมไฟ", en: "Find a thing, a lamp" },
   "furnish.kinds": { th: "หมวด", en: "Kinds" },
-  "furnish.leaveQuestion": { th: "เลิกแต่งห้องโดยไม่บันทึกไหม", en: "Stop without saving?" },
 
   "invite.help": { th: "ส่งลิงก์ให้เขา เปิดแล้วเข้ามาได้เลย", en: "Send them the link. It opens the office" },
   "invite.who": { th: "ลิงก์นี้ใช้ได้กี่คน", en: "Who may use the link" },

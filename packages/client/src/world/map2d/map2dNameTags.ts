@@ -1,12 +1,13 @@
 import { ART_VOXELS_PER_M, carriedTopPx, facingOf, isHandThingId } from "@gammyverse/shared";
 import { playerName } from "../../identity/playerName";
-import { NAME_TAG, personBadge, type PersonBadge } from "../people/personTag";
+import { NAME_TAG, PERSON_TAG, personBadge, type PersonBadge } from "../people/personTag";
 import { map2dNamePillTopPx, NAME_PILL_HEIGHT_PADDING_PX } from "./avatarPortraitGeometry";
 import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
 import { fitName, layoutNames, type NameCandidate, type NamePlacement, type NameRect } from "../people/nameLayout";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { drawPaper, PAPER_FONT } from "./map2dPaper";
+import { worldLabels } from "../worldLabels";
 
 const HEIGHT_PX = NAME_TAG.fontPx + NAME_PILL_HEIGHT_PADDING_PX;
 const MAX_TEXT_WIDTH_PX = 180;
@@ -34,7 +35,7 @@ export function placeMap2dNameTags(ctx: CanvasRenderingContext2D, p: Map2dProjec
     if (hidden.has(sessionId)) continue;
     const local = sessionId === localId, talks = speaks(player, speaking), badge = personBadge({ status: player.status, speaking: talks, handRaised: player.handRaised });
     const room = Math.max(0, Math.min(MAX_TEXT_WIDTH_PX, p.widthPx - NAME_TAG.paddingPx * 2 - (badge ? BADGE_PX : 0)));
-    const text = fitName(playerName(player, local), room, (name) => ctx.measureText(name).width);
+    const text = fitName(playerName(player, local ? worldLabels().you : null), room, (name) => ctx.measureText(name).width);
     badges.set(sessionId, badge);
     candidates.push({ sessionId, text, xPx: x, topPx: map2dNamePillTopPx(y, heightPx, NAME_TAG.fontPx) - CLEARANCE_PX, heightPx: HEIGHT_PX,
       widthPx: ctx.measureText(text).width + NAME_TAG.paddingPx * 2 + (badge ? BADGE_PX : 0), local, speaking: talks, handRaised: Boolean(player.handRaised) });
@@ -48,11 +49,11 @@ export function drawMap2dNameTags(ctx: CanvasRenderingContext2D, tags: readonly 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const { leftPx, topPx, widthPx, heightPx, text, badge, local } of tags) {
-    const left = Math.round(leftPx), top = Math.round(topPx), width = Math.round(widthPx), badgeWidth = badge ? BADGE_PX : 0;
-    drawPaper(ctx, { leftPx: left, topPx: top, widthPx: width, heightPx }, local ? NAME_TAG.ownPaper : NAME_TAG.paper);
+    const left = Math.round(leftPx), top = Math.round(topPx), width = Math.round(widthPx), badgeWidth = badge ? BADGE_PX : 0, look = local ? PERSON_TAG.own : PERSON_TAG.others;
+    drawPaper(ctx, { leftPx: left, topPx: top, widthPx: width, heightPx }, look.paper, look.frame, PERSON_TAG.radiusPx);
     if (badge) drawBadge(ctx, badge, left + NAME_TAG.frameWidthPx, top + NAME_TAG.frameWidthPx);
     ctx.font = PAPER_FONT;
-    ctx.fillStyle = NAME_TAG.ink;
+    ctx.fillStyle = look.ink;
     ctx.fillText(text, left + badgeWidth + (width - badgeWidth) / 2, top + heightPx / 2 + 1);
   }
   ctx.restore();
@@ -61,7 +62,7 @@ export function drawMap2dNameTags(ctx: CanvasRenderingContext2D, tags: readonly 
 function drawBadge(ctx: CanvasRenderingContext2D, { icon, colour }: PersonBadge, left: number, top: number): void {
   ctx.fillStyle = colour;
   ctx.beginPath();
-  ctx.roundRect(left, top, BADGE_PX, BADGE_PX, NAME_TAG.radiusPx - NAME_TAG.frameWidthPx);
+  ctx.roundRect(left, top, BADGE_PX, BADGE_PX, PERSON_TAG.radiusPx - NAME_TAG.frameWidthPx);
   ctx.fill();
   ctx.font = BADGE_FONT;
   ctx.fillStyle = "#ffffff";

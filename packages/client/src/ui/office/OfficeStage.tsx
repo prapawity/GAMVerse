@@ -21,7 +21,6 @@ import type { SendProblem } from "../social/chatDrafts";
 import { useOfficeDirectory } from "../workspace/useOfficeDirectory";
 import { useWords } from "../words/useWords";
 import { ZoneMapPicture } from "../zoneMap/ZoneMapPicture";
-import "./office.css";
 import { missedOf } from "./activity";
 import { chatsOf } from "./chats";
 import { deviceTrouble } from "./englishNews";
@@ -35,6 +34,7 @@ import { storedMessageSound } from "./messageSound";
 import { useActivity } from "./useActivity";
 import { useDevices } from "./useDevices";
 import type { FrameUi } from "./useFrameUi";
+import { useFurnishing, type FurnishingNow } from "./useFurnishing";
 import { useNow } from "./useNow";
 import { useOfficeBookings } from "./useOfficeBookings";
 
@@ -48,8 +48,9 @@ export interface OfficeStageProps {
   readonly endpoint: string;
   readonly office: { readonly id: string; readonly name: string; readonly role: OfficeRole };
   readonly user: { readonly username: string; readonly nickname: string | null; readonly role: string; readonly characterId: string | null };
-  /** The map itself. */ readonly map: ReactNode;
-  /** Somebody builds: the map and the editor have the window, and only the bar stays. */ readonly editing: boolean;
+  /** The map itself. */ readonly map: ReactNode; readonly walkPad: ReactNode;
+  /** The map is changed with an editor of its own: only the bar stays. */ readonly editing: boolean;
+  readonly furnishing: FurnishingNow | null;
   readonly line: { readonly status: ConnectionStatus; readonly problem: ConnectionProblem | null; readonly nextTryAtMs: number | null; /** null while it is lost. */ readonly room: Room | null; readonly mySession: string | null };
   readonly here: Here;
   /** Where everybody is at this moment. */ readonly playersRef: RefObject<ReadonlyMap<string, OfficePerson>>; readonly mySessionRef: RefObject<string | null>;
@@ -137,6 +138,7 @@ export function OfficeStage(props: OfficeStageProps) {
   useEffect(() => { setAway(away); }, [away, setAway]);
   function speakPlace(zone: RoomLayoutZone | undefined): string { return zone ? zone.kind === "private" && zone.ownerUsername ? say("place.deskOf", { name: nameOfUser(zone.ownerUsername) }) : zone.name : ""; }
 
+  const furnishing = useFurnishing(props.furnishing, myZone ? speakPlace(myZone) : office.name, ui.open);
   const source: OfficeSource = {
     nowMs, office, me: { username: me, name: user.nickname ?? me, characterId: user.characterId, status: myStatus, maintainer: user.role === "maintainer", google: props.google, mayInstall: props.mayInstall },
     line, here, members: members?.map((member) => member.username) ?? null, zones, seats: props.seats, myZone, zoneOf: (person) => zoneAt([...props.playersRef.current.values()].find((one) => one.username === person.username) ?? person),
@@ -148,12 +150,12 @@ export function OfficeStage(props: OfficeStageProps) {
     chats: (people) => chatsOf({ ...chat, me, people, openId: reading, online: !lost, newWhenOpened: ui.chat?.unread ?? 0 }),
     missed: activities.state === "ready" ? { state: "ready", items: missedOf(activities.items, props.waves, me, nameOfUser, (username) => pictures.get(username) ?? null, (said) => speak(say, said)) } : activities,
     settings: { cameras: tried.cameras, mics: tried.mics, speakers: tried.speakers, camera: tried.camera, mic: tried.mic, speaker: tried.speaker, behind: BEHIND[devices.background], lessNoise: devices.lessNoise, messageSound, trying: tried.trying },
-    look: props.look, throughEyes: props.throughEyes, loudnessOf: voice.loudnessOf, pictureOf: characterFaceUrl, speak: (said) => speak(say, said),
+    furnish: furnishing.state, look: props.look, throughEyes: props.throughEyes, loudnessOf: voice.loudnessOf, pictureOf: characterFaceUrl, speak: (said) => speak(say, said),
   };
   // The whole description each time; the store tells only those parts that really say something new.
-  useLayoutEffect(() => { ui.store.put(officeFrameState(source, ui, ui.store.get())); });
+  useLayoutEffect(() => { ui.store.put(officeFrameState(source, props.furnishing ? { ...ui, panel: "furnish" } : ui, ui.store.get())); });
 
-  const wishes = officeFrameWishes({
+  const wishes = { ...officeFrameWishes({
     me, here, zones, seat: journeys.seat, meetNotice: meetOffers.notice, callers: Object.fromEntries(meetOffers.offers.map((offer) => [offer.id, offer.from.username])), speaking: social.spotlight.usernames, asked: social.spotlightRequests.outgoing,
     noVoice: whyNoVoice({ others: others || conversation?.kind === "meeting", statusAllows: statusVoice === "join", joined: mode === "join", connected: voice.connected }), has3d: props.look.has3d, nextScreen: nextScreen(screens, seenScreen),
   }, ui, {
@@ -162,12 +164,12 @@ export function OfficeStage(props: OfficeStageProps) {
     bookings: { seeDay: (next) => { setDay(next); void bookings.load(); }, book: (booking) => void bookings.book(booking), giveBack: (id) => void bookings.giveBack(id), undoGiveBack: (id) => void bookings.undoGiveBack(id), addToCalendar: bookings.addToCalendar, closeNews: (id) => void bookings.closeNews(id) },
     devices: { ...acts.devices, try: tried.tryDevices, messageSound: (on) => { storedMessageSound.set(on); setMessageSound(on); if (!on) ui.tell(["sound.off"]); } },
     app: { ...acts.app, copyRoomLink: () => { if (myZone) acts.copyRoomLink(myZone.id); } },
-  });
+  }), ...furnishing.wishes };
   const views = useMemo(() => ({
     camera: (person: string) => <CameraPicture shelf={shelf} person={person.toLocaleLowerCase()} mirrored={person === me} />, shared: () => <SharedPicture shelf={shelf} />, myScreen: () => <MyScreenPicture shelf={shelf} />, trialCamera: () => <TrialPicture shelf={shelf} />,
   }), [shelf, me]);
   return <OfficeFrame store={ui.store} wishes={wishes} drafts={chat.drafts} editing={props.editing}
-    views={{ ...views, map: props.map, wholeMap: () => <ZoneMapPicture layout={layout} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} /> }} />;
+    views={{ ...views, ...furnishing.views, map: props.map, walkPad: props.walkPad, wholeMap: () => <ZoneMapPicture layout={layout} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} /> }} />;
 }
 const NO_ZONES: readonly RoomLayoutZone[] = [];
 /** Rooms lie inside of larger places; the smaller one says more. */

@@ -1,13 +1,11 @@
 /* The tools of the first-person view look like the other tools of the office: a plain light surface, dark words, a thin
    strong border. Large enough for every hand and every eye. */
-.first-person-leave, .world-control-trigger.has-words, .first-person-toys button { box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--color-ink, #22163f) 62%, transparent); border-radius: 14px; background: var(--color-surface, #fff); color: var(--color-ink, #22163f); font: 700 18px/1.2 "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }
-.first-person-leave, .world-control-trigger.has-words { box-shadow: 0 6px 18px rgba(2, 25, 40, .22); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.first-person-leave:hover, .world-control-trigger.has-words:hover, .first-person-toys button:hover { background: color-mix(in srgb, var(--color-surface, #fff) 90%, var(--color-ink, #22163f)); }
-.first-person-leave:focus-visible, .first-person-toys button:focus-visible { outline: 4px solid var(--color-focus, #1a73b8); outline-offset: 3px; }
-.first-person-leave svg, .world-control-trigger.has-words svg, .first-person-toys svg { flex: none; }
+.world-control-trigger.has-words, .first-person-toys button { box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--color-ink, #22163f) 62%, transparent); border-radius: 14px; background: var(--color-surface, #fff); color: var(--color-ink, #22163f); font: 700 18px/1.2 "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }
+.world-control-trigger.has-words { box-shadow: 0 6px 18px rgba(2, 25, 40, .22); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.world-control-trigger.has-words:hover, .first-person-toys button:hover { background: color-mix(in srgb, var(--color-surface, #fff) 90%, var(--color-ink, #22163f)); }
+.first-person-toys button:focus-visible { outline: 4px solid var(--color-focus, #1a73b8); outline-offset: 3px; }
+.world-control-trigger.has-words svg, .first-person-toys svg { flex: none; }
 
-.first-person-leave { position: absolute; z-index: 6; left: 96px; top: 13px; display: inline-flex; min-height: 52px; align-items: center; gap: 10px; padding: 0 16px 0 12px; }
-.first-person-leave kbd { padding: 3px 8px; border: 1px solid currentColor; border-radius: 6px; background: transparent; font: inherit; font-size: 16px; }
 
 .world-control-trigger.has-words { display: inline-flex; width: auto; height: auto; min-height: 50px; align-items: center; gap: 9px; padding: 0 16px 0 12px; white-space: nowrap; }
 .world-control-trigger.has-words.is-active { background: color-mix(in srgb, var(--color-surface, #fff) 84%, var(--color-ink, #22163f)); }
@@ -26,14 +24,12 @@ section.first-person-toys .first-person-toy { display: grid; min-width: 0; gap: 
 section.first-person-toys .first-person-toy.is-selected { outline: 4px solid #1f7a46; outline-offset: -1px; }
 .first-person-toy small { color: #14603a; font-size: 16px; }
 
-/* Folded, the voice panel is one quiet line of names, who speaks first: people and signs stand behind it. */
 
+/* The frame keeps the lowest row of the map for its own tools. */
+.office-experience.is-eye-level .world-control-dock { padding: 5rem var(--s4) 5.5rem; }
 @media (max-width: 720px) {
-  /* Right above the lower bar and over the voices: the one way back must never be covered. */
-  .first-person-leave { z-index: 21; top: auto; right: 8px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); left: 92px; justify-content: center; }
-  .first-person-leave kbd { display: none; }
-  .office-experience.is-eye-level .touch-controls { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
-  .office-experience.is-eye-level .world-control-dock { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+  .office-experience.is-eye-level .world-control-dock { padding: var(--s2); }
+  .office-experience.is-eye-level:has(.f-low .f-ask) .world-control-dock { padding-bottom: 9.5rem; }
+  .office-experience.is-eye-level .world-control-dock .world-control-group { flex-direction: column-reverse; align-items: flex-end; }
   .world-control-trigger.has-words { font-size: 16px; padding: 0 12px 0 10px; }
-  /* Two short lines leave the arrows for walking free. */
 }

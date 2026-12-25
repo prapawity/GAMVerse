@@ -17,5 +17,5 @@ export const source = (part: Partial<OfficeSource> = {}): OfficeSource => ({
   speaking: { now: [], asked: [], me: false, picture: false }, conversation: null, mode: "join", talkSinceMs: NOW, locked: null, mayLock: false, recording: null,
   voice: { connected: true, mic: false, camera: false, screen: false, mayShare: true, headphonesOff: false, held: false, trouble: {} }, screens: [], seenScreen: null,
   reservations: { state: "ready", items: [] }, bookingBusy: false, booked: null, dayMs: NOW, chats: () => EMPTY_STATE.chat, matters: [], missed: { state: "loading" }, invite: { link: null, busy: false, problem: null }, settings: EMPTY_STATE.settings,
-  look: { view: "2d", behindMe: true, has3d: true }, throughEyes: false, loudnessOf: () => 1, pictureOf: (id) => `picture ${id}`, speak: (said) => speak(en, said), ...part,
+  furnish: null, look: { view: "2d", behindMe: true, has3d: true }, throughEyes: false, loudnessOf: () => 1, pictureOf: (id) => `picture ${id}`, speak: (said) => speak(en, said), ...part,
 });

@@ -137,10 +137,12 @@ export interface Furnish {
   readonly room: string; readonly kinds: readonly { readonly id: string; readonly name: string }[]; readonly kind: string; readonly find: string;
   readonly things: readonly Thing[];
   /** Chosen on the left: the next press on the floor puts it there. */ readonly placing: string | null;
-  readonly picked: { readonly name: string } | null;
+  readonly picked: { readonly id?: string; readonly name: string } | null; /** A place on the floor is chosen for a set of things that can still be turned. */ readonly turnsInHand?: boolean;
+  /** Whether it is saved, and what to do now. */ readonly note?: string;
   readonly canUndo: boolean; readonly canRedo: boolean; readonly changed: boolean; readonly saving: boolean; readonly problem: string | null;
 }
-export interface Thing { readonly id: string; readonly name: string; readonly size: string; readonly picture: string }
+/** picture: null when the office draws it itself (views.thing). */
+export interface Thing { readonly id: string; readonly name: string; readonly size: string; readonly picture: string | null }
 
 export type Behind = "real" | "blurred" | "picture";
 export interface DeviceSettings {

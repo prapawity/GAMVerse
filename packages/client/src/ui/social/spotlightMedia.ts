@@ -1,3 +1,4 @@
+import { sayNow } from "../words/sayNow";
 import type { RemoteAudioTrack, RemoteTrack, RemoteVideoTrack, Room } from "livekit-client";
 import { voiceParticipantUsername } from "../media/mediaIdentity";
 import { remoteSoundSource, type RemoteSound } from "../media/remoteAudioVolume";
@@ -39,8 +40,7 @@ export function spotlightSharing({ localParticipant }: { localParticipant: Pick<
 }
 
 export function spotlightSharingLabel({ microphone, camera, screen }: SpotlightSharing): string {
-  const shared = [microphone && "microphone", camera && "camera", screen && "screen"].filter(Boolean);
-  if (!shared.length) return "Nothing of yours is shared right now.";
-  const list = shared.length > 1 ? `${shared.slice(0, -1).join(", ")} and ${shared.at(-1)}` : shared[0];
-  return `Your ${list} ${shared.length > 1 ? "are" : "is"} shared with the office.`;
+  const shared = [microphone && sayNow("air.mic"), camera && sayNow("air.camera"), screen && sayNow("air.screen")].filter((thing) => thing !== false);
+  if (!shared.length) return sayNow("air.nothing");
+  return sayNow("air.goesOut", { things: shared.length > 1 ? sayNow("editor.and", { first: shared.slice(0, -1).join(", "), last: shared.at(-1)! }) : shared[0]! });
 }

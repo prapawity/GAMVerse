@@ -6,12 +6,12 @@ import { fitName, type NameRect } from "../people/nameLayout";
 export const PAPER_FONT = `600 ${NAME_TAG.fontPx}px "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif`;
 const MAX_NOTE_WIDTH_PX = 260, MAX_LINES = 3, LINE_HEIGHT_PX = 22, NOTE_PADDING_PX = 6;
 
-export function drawPaper(ctx: CanvasRenderingContext2D, { leftPx, topPx, widthPx, heightPx }: NameRect, colour: string): void {
+export function drawPaper(ctx: CanvasRenderingContext2D, { leftPx, topPx, widthPx, heightPx }: NameRect, colour: string, frame: string = NAME_TAG.frame, radiusPx: number = NAME_TAG.radiusPx): void {
   ctx.beginPath();
-  ctx.roundRect(leftPx, topPx, widthPx, heightPx, NAME_TAG.radiusPx);
+  ctx.roundRect(leftPx, topPx, widthPx, heightPx, radiusPx);
   ctx.fillStyle = colour;
   ctx.fill();
-  ctx.strokeStyle = NAME_TAG.frame;
+  ctx.strokeStyle = frame;
   ctx.lineWidth = NAME_TAG.frameWidthPx;
   ctx.stroke();
 }

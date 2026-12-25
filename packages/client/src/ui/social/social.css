@@ -1,73 +1,32 @@
-.chat-empty { text-align: center; margin: auto 0; padding: 24px 8px; color: var(--chat-muted); font-size: 12px; }
+.chat-empty { text-align: center; margin: auto 0; padding: 24px 8px; color: var(--chat-muted); font-size: 14px; }
 .chat-empty > span { display: block; font-size: 32px; margin-bottom: 8px; color: var(--workspace-muted); }
 .chat-empty strong { display: block; color: var(--chat-ink); font-weight: 500; }
 .chat-empty p { margin: 6px 0 0; }
 .chat-message { max-width: 94%; align-self: flex-start; }
 .chat-message p { margin: 0; padding: 9px 12px; background: var(--workspace-subtle); border-radius: 2px 12px 12px;
-  white-space: pre-wrap; font-size: 12px; line-height: 1.6; }
-.gather-social-controls {
-  position: fixed;
-  left: 50%;
-  bottom: 84px;
-  transform: translateX(-50%);
-  z-index: 12;
-  background: var(--workspace-surface);
-  color: var(--workspace-ink);
-  border-radius: 8px;
-  padding: 6px;
-  display: flex;
-  gap: 4px;
-}
-.gather-spotlight {
-  position: fixed;
-  top: 84px;
-  right: max(16px, env(safe-area-inset-right, 0px));
-  z-index: 15;
-  display: grid;
-  gap: 10px;
-  width: min(340px, calc(100vw - 32px));
-  max-height: calc(100dvh - 104px);
-  padding: 14px;
-  overflow: auto;
-  border: 1px solid var(--workspace-edge);
-  border-radius: 16px;
-  background: var(--workspace-surface);
-  box-shadow: 0 14px 38px rgba(2,48,71,.18), inset 0 1px 0 rgba(255,255,255,.9);
-  color: var(--workspace-ink);
-  font: 500 11px/1.45 "DM Sans", sans-serif;
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
-}
-.spotlight-header { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
-.spotlight-header > div { display: grid; gap: 3px; min-width: 0; }
-.spotlight-header strong { color: var(--workspace-ink); font: 750 13px "Manrope", sans-serif; }
-.spotlight-header small { overflow-wrap: anywhere; color: var(--workspace-muted); font-size: 10px; }
-.spotlight-live-indicator { width: 9px; height: 9px; flex: 0 0 9px; margin-top: 4px; border-radius: 50%; background: #22a06b; box-shadow: 0 0 0 4px rgba(34,160,107,.12); }
-.spotlight-invitation p,.spotlight-listener-note,.spotlight-sharing-status { margin: 0; color: var(--workspace-muted); font-size: 10px; line-height: 1.5; }
-.spotlight-invitation,.spotlight-publisher-controls { display: grid; gap: 8px; }
-.spotlight-request { display: grid; gap: 8px; padding: 11px; border: 1px solid var(--workspace-edge); border-radius: 11px; background: var(--workspace-subtle); }
-.spotlight-request > strong { font-size: 11px; }
-.spotlight-request > div { display: flex; gap: 8px; }
-.spotlight-primary-action,.spotlight-secondary-action,.spotlight-stop-action { min-height: 36px; padding: 0 11px; border: 1px solid var(--workspace-edge); border-radius: 9px; background: var(--workspace-subtle); color: var(--workspace-ink); font: 700 10px "DM Sans", sans-serif; cursor: pointer; }
-.spotlight-primary-action { border-color: var(--workspace-action); background: var(--workspace-action); color: var(--workspace-on-action); }
-.spotlight-primary-action:hover { opacity: .9; }
-.spotlight-secondary-action:hover,.spotlight-stop-action:hover { border-color: var(--workspace-accent); background: var(--workspace-hover); }
-.spotlight-stop-action { color: var(--workspace-danger); }
-.spotlight-error { margin: 0; color: var(--workspace-danger); font-size: 10px; }
-.gather-spotlight button:focus-visible, .gather-interaction button:focus-visible, .gather-interaction a:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
-.gather-interaction a, .gather-interaction a:visited { color: var(--workspace-accent); }
+  white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
+.gather-social-controls { position: fixed; z-index: 12; bottom: 6.5rem; left: 50%; margin: 0; padding: var(--s2) var(--s4); transform: translateX(-50%); pointer-events: none; }
+/* Speaking to everybody: what is asked and what goes out. It stands over the map and never over the bar with mic, camera and leaving. */
+.gather-spotlight { position: fixed; z-index: 15; top: var(--s4); right: var(--s4); display: grid; gap: var(--s3); box-sizing: border-box; width: min(24rem, calc(100vw - 2rem)); max-height: calc(100dvh - 8rem); padding: var(--s4); overflow: auto; border: 1px solid var(--edge); border-radius: var(--round-l); background: var(--panel); color: var(--ink); box-shadow: var(--shade); }
+.gather-spotlight p { margin: 0; overflow-wrap: anywhere; }
+.spotlight-header { display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; }
+.spotlight-header > strong { font-weight: 600; }
+.spotlight-header small { display: block; font-size: var(--t-text); font-weight: 400; overflow-wrap: anywhere; }
+.spotlight-invitation, .spotlight-publisher-controls, .spotlight-request { display: grid; gap: var(--s2); }
+.spotlight-request { padding: var(--s3); border-radius: var(--round); background: var(--panel-2); }
+.spotlight-answers { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .spotlight-media-grid { display: grid; gap: 8px; }
 /* Slides are large, but the menu on the left and the dock below stay in reach. */
 .gather-spotlight:has(.spotlight-media-grid.is-large) { width: min(960px, calc(100vw - 116px)); max-height: calc(100dvh - 176px); }
 .spotlight-media-grid figure { display: grid; gap: 4px; min-width: 0; margin: 0; }
-.spotlight-media-grid figcaption { color: var(--workspace-muted); font-size: 11px; }
-.spotlight-media-grid video { display: block; width: 100%; max-height: 220px; border-radius: 10px; background: var(--color-surface); object-fit: cover; }
+.spotlight-media-grid figcaption { color: var(--ink-2); font-size: var(--t-text); }
+.spotlight-media-grid video { display: block; width: 100%; max-height: 220px; border-radius: 10px; background: var(--frame); object-fit: cover; }
 .spotlight-media-grid .is-screen video { object-fit: contain; }
 /* Slides on the left in full, cameras in a narrow column beside them, the button in the corner of the panel. */
 .spotlight-media-grid.is-large { grid-template-columns: minmax(0, 1fr); align-items: start; }
 .spotlight-media-grid.is-large:has(figure:not(.is-screen)) { grid-template-columns: minmax(0, 1fr) 150px; }
 .spotlight-media-grid.is-large .is-screen { grid-column: 1; grid-row: 1 / span 12; }
-.spotlight-media-grid.is-large > .spotlight-secondary-action { position: absolute; top: 12px; right: 14px; }
+.spotlight-media-grid.is-large > .k-btn { position: absolute; top: 12px; right: 14px; }
 .spotlight-media-grid.is-large .is-screen video { max-height: max(180px, calc(100dvh - 292px)); }
 .spotlight-media-grid div:fullscreen video { width: 100%; height: 100%; max-height: none; object-fit: contain; }
 @media (max-width: 600px) {
@@ -75,26 +34,4 @@
   .gather-spotlight:has(.spotlight-media-grid.is-large) { width: calc(100vw - 20px); }
   .spotlight-media-grid.is-large, .spotlight-media-grid.is-large:has(figure:not(.is-screen)) { grid-template-columns: minmax(0, 1fr); }
   .spotlight-media-grid.is-large .is-screen { grid-row: auto; }
-}
-.gather-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: color-mix(in srgb, var(--color-surface) 53%, transparent);
-  display: grid;
-  place-items: center;
-  z-index: 100;
-}
-.gather-interaction {
-  background: var(--workspace-surface);
-  color: var(--workspace-ink);
-  border-radius: 12px;
-  padding: 24px;
-  width: min(90vw, 960px);
-  max-height: 90vh;
-  overflow: auto;
-}
-.gather-interaction iframe {
-  border: 0;
-  width: 100%;
-  height: 60vh;
 }

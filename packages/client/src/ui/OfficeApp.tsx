@@ -36,6 +36,7 @@ import { useWorkspaceTheme } from "./workspace/useWorkspaceTheme";
 import { WorkspaceDialog } from "./workspace/WorkspaceDialog";
 import { MapPersonDialog } from "./workspace/MapPersonDialog";
 import { isWorkspaceInputBlocked } from "./workspace/workspaceInput";
+import { isTyping, zoneMapKeyAction } from "./workspace/zoneMapKeys";
 import { clearLastOfficePositions, readLastOfficePosition, saveLastOfficePosition } from "./lastOfficePosition";
 import { useWorkspacePanelFocus } from "./workspace/useWorkspacePanelFocus";
 import { useAutoDismiss } from "./workspace/useAutoDismiss";
@@ -117,6 +118,8 @@ import { WorldCanvas } from "../world/WorldCanvas";
 import { clientRuntimeMetrics } from "../world/clientRuntimeMetrics";
 import { recentLockedRotation, type LockedTurnState } from "../world/camera/lockedMovement";
 import { resolveHeldMovement } from "../world/camera/heldMovement";
+import { useCloseOnEscape } from "../world/closeOnEscape";
+import type { WalkPace } from "../world/firstPerson/walkPace";
 import { FullScreenLoading } from "./FullScreenLoading";
 import { InstallAppButton } from "./pwa/InstallAppButton";
 import { usePwaInstall } from "./pwa/usePwaInstall";
@@ -257,6 +260,8 @@ function TouchMoveButton({
   disabled?: boolean;
   children: string;
 }) {
+  // The view can change under a held finger; the key of the other view must not stay pressed.
+  useEffect(() => () => { heldKeysRef.current.delete(code); }, [code, heldKeysRef]);
   const hold = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (disabled) return;
     event.preventDefault();
@@ -401,10 +406,14 @@ export function OfficeApp() {
   const cameraYawRef = useRef(DEFAULT_CAMERA_YAW);
   const cameraBehindCharacterRef = useRef(true);
   const lockedMovementRef = useRef<LockedTurnState | null>(null);
+  const walkPaceRef = useRef<WalkPace | null>(null);
+  /** Forgets held keys and every soft stop: from here on nothing of the old walk is sent any more. */
+  const stopHeldMovement = () => { heldKeysRef.current.clear(); lockedMovementRef.current = null; walkPaceRef.current = null; };
   // The heading the player is steering toward. The locked camera follows it directly instead of waiting for the server to echo the rotation.
   const headingIntentRef = useRef<number | null>(null);
   const sendHeldMovementRef = useRef<() => void>(() => {});
   const firstPersonViewRef = useRef(false);
+  const [eyeLevel, setEyeLevel] = useState(false);
   const map2dViewRef = useRef(false);
   const map2dToggleRef = useRef<() => void>(() => {});
   const [map2dViewActive, setMap2dViewActive] = useState(false);
@@ -444,7 +453,7 @@ export function OfficeApp() {
   const setWorkspaceInputBlocked = useCallback((blocked: boolean) => {
     workspaceInputBlockedRef.current = blocked;
     setWorkspaceOverlayOpen(blocked);
-    if (blocked) { heldKeysRef.current.clear(); lockedMovementRef.current = null; sendHeldMovementRef.current(); }
+    if (blocked) { stopHeldMovement(); sendHeldMovementRef.current(); }
   }, []);
   const [blasterHitNotice, setBlasterHitNotice] = useState<number | null>(null);
   const blasterHitSequenceRef = useRef(0);
@@ -708,7 +717,9 @@ export function OfficeApp() {
   useWorkspacePanelOutsideDismiss(workspacePanelOpen, closeWorkspacePanel);
   const closeCharacterPanel = useCallback(() => setCharacterPanelOpen(false), []);
   useWorkspacePanelOutsideDismiss(characterPanelOpen, closeCharacterPanel, ACCOUNT_DRAWER_KEEP_OPEN_SELECTOR);
-  useWorkspacePanelOutsideDismiss(userStatusMenuOpen, useCallback(() => setUserStatusMenuOpen(false), []), ".user-status-dock-control");
+  const closeUserStatusMenu = useCallback(() => setUserStatusMenuOpen(false), []);
+  useWorkspacePanelOutsideDismiss(userStatusMenuOpen, closeUserStatusMenu, ".user-status-dock-control");
+  useCloseOnEscape(userStatusMenuOpen, closeUserStatusMenu);
   const onWorkspacePanelKeyDown = useWorkspacePanelFocus({ open: workspacePanelOpen, panel: activeLeftTab, close: () => setWorkspacePanelOpen(false) });
   const [officeActivities, setOfficeActivities] = useState<OfficeActivity[]>([]);
   const [activityBusy, setActivityBusy] = useState(false);
@@ -2261,8 +2272,7 @@ export function OfficeApp() {
   const unclaimDeskZone = (zoneId: string) => changeDeskOwnership(zoneId, "unclaim");
   const returnToDesk = () => {
     if (!officeDesks.ownDesk || status !== "connected" || appPausedRef.current || !travel.expectDestination(null)) return;
-    heldKeysRef.current.clear();
-    lockedMovementRef.current = null;
+    stopHeldMovement();
     roomRef.current?.send("return-to-desk", { deskId: officeDesks.ownDesk.id });
   };
 
@@ -2281,16 +2291,17 @@ export function OfficeApp() {
     const sendHeldMovement = () => {
       const room = roomRef.current;
       if (!room) return;
-      if (workspaceInputBlockedRef.current || isWorkspaceInputBlocked(null) || appPausedRef.current || mapEditModeRef.current || modifyPropsOpenRef.current) { lockedMovementRef.current = null; sendMovementInput({ x: 0, z: 0, sprint: false }); return; }
+      if (workspaceInputBlockedRef.current || isWorkspaceInputBlocked(null) || appPausedRef.current || mapEditModeRef.current || modifyPropsOpenRef.current) { lockedMovementRef.current = walkPaceRef.current = null; sendMovementInput({ x: 0, z: 0, sprint: false }); return; }
       const localSessionId = localSessionIdRef.current;
       const localPlayer = localSessionId ? playersRef.current.get(localSessionId) : undefined;
       const movement = resolveHeldMovement({
         keys: heldKeysRef.current, map2d: map2dViewRef.current, firstPerson: firstPersonViewRef.current,
         behindCharacter: cameraBehindCharacterRef.current, cameraYawRad: cameraYawRef.current,
         playerRotationRad: localPlayer?.rotation, driving: Boolean(localPlayer?.vehicleId),
-        nowMs: performance.now(), lockedTurn: lockedMovementRef.current,
+        nowMs: performance.now(), lockedTurn: lockedMovementRef.current, walk: walkPaceRef.current,
       });
       lockedMovementRef.current = movement.lockedTurn;
+      walkPaceRef.current = movement.walk;
       headingIntentRef.current = recentLockedRotation(movement.lockedTurn, performance.now());
       sendMovementInput(movement.input);
     };
@@ -2302,13 +2313,10 @@ export function OfficeApp() {
     window.addEventListener("pagehide", persistCurrentOfficePosition);
     sendHeldMovementRef.current = sendHeldMovement;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isWorkspaceInputBlocked(event.target)) { heldKeysRef.current.clear(); lockedMovementRef.current = null; sendHeldMovement(); return; }
-      if (event.code === "Escape" && zoneMapOpenRef.current) { setZoneMapOpen(false); return; }
-      if (event.code === "KeyM" && !event.repeat && !appPausedRef.current && !mapEditModeRef.current && !modifyPropsOpenRef.current) {
-        event.preventDefault();
-        setZoneMapOpen((open) => !open);
-        return;
-      }
+      const blocked = isWorkspaceInputBlocked(event.target);
+      const zoneMap = zoneMapKeyAction({ code: event.code, repeat: event.repeat, typing: isTyping(event.target) }, { open: zoneMapOpenRef.current, blocked, unavailable: appPausedRef.current || mapEditModeRef.current || modifyPropsOpenRef.current });
+      if (zoneMap) { event.preventDefault(); setZoneMapOpen(zoneMap === "open"); return; }
+      if (blocked) { stopHeldMovement(); sendHeldMovement(); return; }
       if (event.code === "KeyZ" && !event.repeat && !appPausedRef.current && !mapEditModeRef.current && !modifyPropsOpenRef.current) {
         event.preventDefault();
         roomRef.current?.send("dance", { toggle: true });
@@ -2328,7 +2336,7 @@ export function OfficeApp() {
       if (!heldKeysRef.current.delete(event.code)) return;
       sendHeldMovement();
     };
-    const onBlur = () => { heldKeysRef.current.clear(); lockedMovementRef.current = null; sendHeldMovement(); };
+    const onBlur = () => { stopHeldMovement(); sendHeldMovement(); };
     // Capture movement keys before buttons or other UI elements can consume
     // them, so WASD continues to drive while the world or HUD has focus.
     window.addEventListener("keydown", onKeyDown, true);
@@ -2987,8 +2995,7 @@ export function OfficeApp() {
   };
 
   const openConversations = () => {
-    heldKeysRef.current.clear();
-    lockedMovementRef.current = null;
+    stopHeldMovement();
     sendHeldMovementRef.current();
     setMapPlayerAction(null);
     setConversationsOpen(true);
@@ -3016,15 +3023,15 @@ export function OfficeApp() {
   };
   const selectedMapPerson = people.find(([sessionId]) => sessionId === mapPlayerAction?.sessionId);
   return (
-    <main className={`app-shell office-experience${status === "connected" || status === "connecting" ? "" : " office-line-lost"}${characterPanelOpen ? " character-panel-open" : ""}`}>
+    <main className={`app-shell office-experience${status === "connected" || status === "connecting" ? "" : " office-line-lost"}${characterPanelOpen ? " character-panel-open" : ""}${eyeLevel ? " is-eye-level" : ""}`}>
       <PageTutorial page={meetingEntry ? "meeting" : "office"} username={authUser.username} />
       <ConnectionBanner status={status} problem={connectionProblem} onAction={onConnectionAction} />
       {profileDialog}
-      <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelFeedback={travel.feedback} travelRequesting={travel.requesting} onCancelTravel={() => roomRef.current?.send("auto-move-cancel", {})} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={selectedModifyPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) setSelectedModifyPropAsset(null); else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorUsername={mapEditorUsername} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={(destination, randomVehicle) => { if (appPausedRef.current) return; if (!travel.expectDestination(destination)) return; heldKeysRef.current.clear(); lockedMovementRef.current = null; roomRef.current?.send("auto-move", { ...destination, randomVehicle }); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
+      <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} onFirstPersonChange={setEyeLevel} selectedPlayerId={mapPlayerAction?.sessionId ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelFeedback={travel.feedback} travelRequesting={travel.requesting} onCancelTravel={() => roomRef.current?.send("auto-move-cancel", {})} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={selectedModifyPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) setSelectedModifyPropAsset(null); else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorUsername={mapEditorUsername} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={(destination, randomVehicle) => { if (appPausedRef.current) return; if (!travel.expectDestination(destination)) return; stopHeldMovement(); roomRef.current?.send("auto-move", { ...destination, randomVehicle }); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
       <OfficeSocialOverlay social={social} room={status === "connected" ? roomRef.current as unknown as ChatTransport : null} endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} sessionKey={localSessionIdRef.current} chatTarget={chatTarget} chatTargetRevision={chatTargetRevision} chatContainer={chatContainer} chatVisible={activeLeftTab === "chat" && workspacePanelOpen} onUnread={setChatUnread} remoteAudio={remoteAudio.output} voiceHeld={voiceHold.active} />
       {zoneMapOpen && <ZoneMapOverlay layout={displayedOfficeMapLayout} playersRef={playersRef} localSessionIdRef={localSessionIdRef} onClose={() => setZoneMapOpen(false)} />}
       <Minimap layout={displayedOfficeMapLayout} configVersion={mapPropsConfigVersion} playersRef={playersRef} localSessionIdRef={localSessionIdRef} cameraYawRef={cameraYawRef} northUpRef={map2dViewRef} hidden={mapEditMode || modifyPropsOpen} />
-      <VoiceMediaWorkspace viewer={remoteMediaViewer} people={voiceRosterPeople} speakingUsernames={speakingUsernames} activities={voiceRosterActivities}
+      <VoiceMediaWorkspace eyeLevel={eyeLevel} viewer={remoteMediaViewer} people={voiceRosterPeople} speakingUsernames={speakingUsernames} activities={voiceRosterActivities}
         audioLevels={participantAudioLevels} canMuteAll={voiceRosterPeople.filter(person => !person.local).length > 1 && ["owner", "admin"].includes(activeOffice.role)}
         onSetAudioLevel={setParticipantAudioLevel}
         onModeratePerson={(username, source) => void moderateVoiceMedia(source, username)} onMuteAll={source => void moderateVoiceMedia(source)} />
@@ -3179,9 +3186,9 @@ export function OfficeApp() {
 
       <section className="touch-controls" aria-label="Touch movement controls">
         <TouchMoveButton label="Move forward" code="KeyW" heldKeysRef={heldKeysRef} onInputChange={() => sendHeldMovementRef.current()} disabled={status !== "connected"}>↑</TouchMoveButton>
-        <TouchMoveButton label="Left / turn left" code="KeyA" heldKeysRef={heldKeysRef} onInputChange={() => sendHeldMovementRef.current()} disabled={status !== "connected"}>←</TouchMoveButton>
+        <TouchMoveButton label={eyeLevel ? "Turn left" : "Left / turn left"} code={eyeLevel ? "ArrowLeft" : "KeyA"} heldKeysRef={heldKeysRef} onInputChange={() => sendHeldMovementRef.current()} disabled={status !== "connected"}>←</TouchMoveButton>
         <TouchMoveButton label="Move backward" code="KeyS" heldKeysRef={heldKeysRef} onInputChange={() => sendHeldMovementRef.current()} disabled={status !== "connected"}>↓</TouchMoveButton>
-        <TouchMoveButton label="Right / turn right" code="KeyD" heldKeysRef={heldKeysRef} onInputChange={() => sendHeldMovementRef.current()} disabled={status !== "connected"}>→</TouchMoveButton>
+        <TouchMoveButton label={eyeLevel ? "Turn right" : "Right / turn right"} code={eyeLevel ? "ArrowRight" : "KeyD"} heldKeysRef={heldKeysRef} onInputChange={() => sendHeldMovementRef.current()} disabled={status !== "connected"}>→</TouchMoveButton>
       </section>
 
       {deskManagerOpen && <DeskManagerDialog context={{ endpoint, officeId: activeOffice.id, username: authUser.username,

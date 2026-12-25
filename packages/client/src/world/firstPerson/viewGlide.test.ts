@@ -16,7 +16,7 @@ test("the view glides from above to the eyes and is then exactly there", () => {
   assert.ok(heights[0]! > 7.9 && Math.max(...heights.map((y, i) => (i ? heights[i - 1]! - y : 0))) < 0.6, "no jump on the way");
   const last = glide.apply(EYES, 0.05);
   assert.equal(last, EYES);
-  assert.equal(glide.active, false);
+  assert.equal(glide.done, null);
 });
 
 test("the glide follows eyes that walk on, and widens the view on the way", () => {

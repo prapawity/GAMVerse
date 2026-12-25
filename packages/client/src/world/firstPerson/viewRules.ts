@@ -2,21 +2,44 @@ import type { Stance } from "./eyes";
 
 // What is shown when, and which key does what.
 
-export type FirstPersonScene = { firstPerson: boolean; editing: boolean; map2d: boolean; gliding: boolean; atEyes: boolean; stance: Stance; toy: boolean };
-export type FirstPersonShows = { backdrop: boolean; roofs: boolean; ownBody: boolean; hands: boolean; toy: boolean; bigNames: boolean };
+export type FirstPersonScene = {
+  firstPerson: boolean; editing: boolean; map2d: boolean;
+  /** How much of the glide between the views is done; null when there is none. */
+  glide: number | null;
+  /** The camera is in the own head or right beside it. */
+  inHead: boolean; stance: Stance; toy: boolean;
+  /** Far away land is in the picture of the map view, because its camera is low. */
+  horizon: boolean;
+};
+export type FirstPersonShows = {
+  backdrop: boolean; /** 0 leaves the houses open, 1 closes them. */ roofs: number; ownBody: boolean; hands: boolean; toy: boolean; bigNames: boolean;
+  /** Names behind walls are left out. */ wallsHideNames: boolean;
+};
+/** Roofs close in the last part of the way to the eyes and open in the first part of the way back. */
+const ROOFS_SHARE = 0.3;
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
-export function firstPersonShows({ firstPerson, editing, map2d, gliding, atEyes, stance, toy }: FirstPersonScene): FirstPersonShows {
-  const inView = firstPerson && !editing && !map2d, there = inView && atEyes, handsFree = stance === "standing" || stance === "sitting";
+export function firstPersonShows({ firstPerson, editing, map2d, glide, inHead, stance, toy, horizon }: FirstPersonScene): FirstPersonShows {
+  const outside = !map2d && !editing, inView = firstPerson && outside, gliding = glide !== null, there = inView && !gliding, handsFree = stance === "standing" || stance === "sitting";
+  const roofs = inView ? (gliding ? clamp01((glide - (1 - ROOFS_SHARE)) / ROOFS_SHARE) : 1) : outside && gliding ? clamp01(1 - glide / ROOFS_SHARE) : 0;
   return {
-    // Sky and hills come first and go last, so the edge of the world is never empty during the glide.
-    backdrop: (inView || gliding) && !map2d && !editing,
-    // From above one looks into open houses; the roof closes once the eyes are below it.
-    roofs: there,
-    ownBody: !there,
-    hands: there && !gliding && handsFree,
-    toy: there && !gliding && handsFree && toy,
-    bigNames: inView,
+    // Sky and hills are one world with the map view: they are there whenever one could see them.
+    backdrop: outside && (inView || gliding || horizon), roofs,
+    // On the way in and on the way out the camera goes through the own head.
+    ownBody: !((inView || (outside && gliding)) && inHead) && !there,
+    hands: there && handsFree, toy: there && handsFree && toy, bigNames: inView, wallsHideNames: inView,
   };
+}
+
+/** The upper edge of the picture of the map view looks this far down at most when far land is still in it. */
+const HORIZON_MARGIN_RAD = -0.21;
+export const seesHorizon = (lookDownRad: number, fovDeg: number): boolean => (fovDeg * Math.PI) / 360 - lookDownRad > HORIZON_MARGIN_RAD;
+
+const HANDS_UP_LIMIT_RAD = (20 * Math.PI) / 180, HANDS_DOWN_LIMIT_RAD = (-35 * Math.PI) / 180, HANDS_TABLE_LIMIT_RAD = (45 * Math.PI) / 180;
+/** Resting hands belong to the body and the table, not to the picture: they are gone when one looks up, down or away from the table. */
+export function handsInSight({ pitchRad, fromTableRad, gesturing }: { pitchRad: number; /** How far one looks away from the table; null while standing. */ fromTableRad: number | null; gesturing: boolean }): boolean {
+  if (gesturing) return true;
+  return pitchRad <= HANDS_UP_LIMIT_RAD && pitchRad >= HANDS_DOWN_LIMIT_RAD && (fromTableRad === null || Math.abs(fromTableRad) <= HANDS_TABLE_LIMIT_RAD);
 }
 
 export type ViewKey = { code: string; key: string; repeat: boolean; typing: boolean; dialogOpen: boolean; handled: boolean };
@@ -36,8 +59,3 @@ export function viewKeyAction(pressed: ViewKey, state: ViewKeyState): ViewKeyAct
 
 /** The left button turns the view while the hands are empty; with a toy it aims and plays, as before. */
 export const leftButtonDoes = (toy: boolean): "turn" | "play" => (toy ? "play" : "turn");
-
-/** The upper part of the picture belongs to the panels of voices and the small map. */
-const FREE_BELOW_TOP = 0.32, UNDER_CHIN_M = 0.38;
-/** Height of a name over the feet: over the head, or under the chin of somebody so near that the head reaches the panels. `headTop` runs from -1 (lower edge) to 1. */
-export const nameHeightM = (overHeadM: number, headTop: number): number => ((1 - headTop) / 2 < FREE_BELOW_TOP ? UNDER_CHIN_M : overHeadM);

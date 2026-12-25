@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { characterLook } from "@gammyverse/shared";
 import * as THREE from "three";
-import { sleeveRows, viewArm } from "./armShape";
+import { brightness, nailColour, sleeveRows, viewArm, VIEW_PALM } from "./armShape";
 import { fitHands, handPair, type HandPlace, type HandsActivity } from "./handPose";
 import { FirstPersonHands } from "./hands";
 
@@ -69,10 +69,42 @@ test("the arms wear the clothes and the skin of the person", () => {
   for (let i = 0; i < 24; i += 1) {
     const look = characterLook(`somebody-${i}`), short = look.topStyle === "overalls" || look.topStyle === "vest" ? null : look.topStyle, rows = sleeveRows(look);
     assert.ok(rows.length >= 10, `${short}`);
-    const cells = new Set([...viewArm(look, 1).cells].filter(Boolean).map((cell) => cell & 0xffffff));
+    const cells = new Set(viewArm(look, 1).flatMap(({ grid }) => [...grid.cells]).filter(Boolean).map((cell) => cell & 0xffffff));
     assert.ok(cells.has(look.skin), "skin");
     assert.ok(rows.every((row) => cells.has(row)), "sleeve");
   }
+});
+
+test("a hand is a hand: four fingers of their own, a thumb towards the middle and lighter nails", () => {
+  for (const id of ["somebody-1", "somebody-2", "somebody-3"]) {
+    const look = characterLook(id), parts = viewArm(look, 1), named = (name: string) => parts.filter((part) => part.name === name), other = viewArm(look, -1);
+    assert.equal(named("finger").length >= 4, true, `${named("finger").length}`);
+    assert.equal(new Set(named("finger").map((part) => part.hinge[0])).size >= 4, true, "side by side");
+    const side = (all: typeof parts) => Math.sign(all.find((part) => part.name === "thumb")!.hinge[0] - VIEW_PALM[0]);
+    assert.equal(side(parts), -side(other), "left and right hand mirror each other");
+    const nail = nailColour(look.skin), lighter = brightness(nail) / brightness(look.skin);
+    assert.ok(nail !== look.skin && lighter > 1 && lighter < 1.25, `${lighter}`);
+  }
+});
+
+test("the hands sink out of the picture where no hands would be, and come up again", () => {
+  const hands = new FirstPersonHands(), show = (sunk: boolean) => { hands.frame({ activity: STAND, seconds: 0, deltaS: 10, aspect: ASPECT, still: false, visible: true, sunk, rightHand: true }); return new THREE.Box3().setFromObject(hands.root).max.y; };
+  hands.wear(characterLook("a"));
+  const up = show(false), away = show(true);
+  assert.ok(away < up - 0.1, `${up} ${away}`);
+  assert.ok(Math.abs(show(false) - up) < 1e-6);
+  hands.dispose();
+});
+
+test("new clothes throw the old arms and their picture away", () => {
+  const hands = new FirstPersonHands(), gone: string[] = [], two = [characterLook("a"), characterLook("b")] as const;
+  hands.wear(two[0]);
+  hands.root.traverse((part) => { if (part instanceof THREE.Mesh) { part.geometry.addEventListener("dispose", () => gone.push("shape")); (part.material as THREE.Material).addEventListener("dispose", () => gone.push("material")); } });
+  hands.wear(two[0]);
+  assert.equal(gone.length, 0, "the same clothes stay");
+  hands.wear(two[1]);
+  assert.deepEqual([gone.filter((thing) => thing === "shape").length, gone.includes("material")], [2, true]);
+  hands.dispose();
 });
 
 test("a thing in the hand hangs at the palm and is handed back unharmed", () => {

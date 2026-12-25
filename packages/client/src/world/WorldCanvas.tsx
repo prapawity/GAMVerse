@@ -3,9 +3,11 @@ import { mountedVehicleHoverHeightM } from "./vehicles/aerialHover";
 import { BlasterModels } from "./weapons/blasterModels";
 import { BlasterSound } from "./weapons/blasterSound";
 import { createSplat, ShotEffects } from "./weapons/shotEffects";
+import { useCloseOnEscape } from "./closeOnEscape";
 import { DRAG_TURN_RAD_PER_PX } from "./firstPerson/comfort";
 import { FirstPersonOverlay } from "./firstPerson/FirstPersonOverlay";
 import { FirstPersonView } from "./firstPerson/firstPersonView";
+import { throughOwnEyes } from "./firstPerson/turning";
 import { listenForViewKeys, useFirstPerson } from "./firstPerson/useFirstPerson";
 import { leftButtonDoes } from "./firstPerson/viewRules";
 import { StaticSceneGroup } from "./staticSceneGroup";
@@ -16,7 +18,7 @@ import { defaultWallFinish, groundHeight, isComputerSeat, isRoomPropBed, snapPro
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
 import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { placementFeedback } from "./placementFeedback";
 import { createZoneOutlineBatch, type ZoneOutline } from "./zoneOutlineBatch";
 import { sceneDrawBreakdown } from "./sceneDrawBreakdown";
@@ -111,6 +113,7 @@ type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: Bl
 
 const ROOM_LABEL_RADIUS_BLOCKS = 50;
 const MAP_GESTURE_THRESHOLD_PX = 10;
+const NO_DOMES: DomeEntry[] = [];
 const ROAD_SURFACE_COLOR = SHIP_PALETTE.corridor;
 const ROAD_JOIN_OVERLAP_M = 0.08;
 const CHARACTER_NAME_TAG_HEIGHT_M = 1.85;
@@ -190,6 +193,9 @@ interface Props {
   onReserveMeetingRoom?: () => void;
   onModifyProps?: () => void;
   onMapViewChange?: (isMap2d: boolean) => void;
+  onFirstPersonChange?: (on: boolean) => void;
+  /** Whose card is open; at eye level their name gets a frame. */
+  selectedPlayerId?: string | null;
 }
 
 const ghostMaterialOverrides = new WeakMap<THREE.Mesh, { original: THREE.Material | THREE.Material[]; faded: THREE.Material[] }>();
@@ -756,7 +762,7 @@ function map2dActionMenuPosition(client: { x: number; y: number }) {
   return { x: Math.min(Math.max(8, client.x + 12), window.innerWidth - 174), y: Math.min(Math.max(8, client.y + 12), window.innerHeight - 142) };
 }
 
-export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelFeedback = null, travelRequesting = false, onCancelTravel, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorUsername = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange }: Props) {
+export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelFeedback = null, travelRequesting = false, onCancelTravel, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorUsername = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange, onFirstPersonChange, selectedPlayerId = null }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const currentPrivateZoneIdRef = useRef(currentPrivateZoneId);
   currentPrivateZoneIdRef.current = currentPrivateZoneId;
@@ -805,10 +811,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
   const webglCreationFailedRef = useRef(webglFailedInThisTab());
   const idleAnimationsEnabledRef = useRef(idleAnimationsEnabled);
   idleAnimationsEnabledRef.current = idleAnimationsEnabled;
-  const [activeFloatingGroup, setActiveFloatingGroup] = useState<"character" | "edit" | "view" | "zoom" | null>(null);
+  const [activeFloatingGroup, setActiveFloatingGroup] = useState<"character" | "edit" | "zoom" | null>(null);
   const [tppMaxDistanceM, setTppMaxDistanceM] = useState<number>(CAMERA.maxZoom);
   const tppMaxDistanceMRef = useRef<number>(CAMERA.maxZoom);
-  const firstPersonState = useFirstPerson(firstPersonViewRef, (toy) => buildCallbacksRef.current.onWeaponEquip?.(toy));
+  const firstPersonState = useFirstPerson(firstPersonViewRef, (toy) => buildCallbacksRef.current.onWeaponEquip?.(toy), onFirstPersonChange);
   const firstPersonStateRef = useRef(firstPersonState);
   firstPersonStateRef.current = firstPersonState;
   useEffect(() => {
@@ -821,6 +827,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     document.addEventListener("pointerdown", closeOnOutsidePointerDown, true);
     return () => document.removeEventListener("pointerdown", closeOnOutsidePointerDown, true);
   }, [activeFloatingGroup]);
+  useCloseOnEscape(activeFloatingGroup !== null, useCallback(() => setActiveFloatingGroup(null), []));
+  const selectedPlayerIdRef = useRef(selectedPlayerId);
+  selectedPlayerIdRef.current = selectedPlayerId;
+  const mapYawRef = useRef<number | null>(null);
   const previousRoomKeyRef = useRef(cameraRoomKey);
   const previousWorldKeyRef = useRef(activeRoomKey);
   const cameraStateRef = useRef(createCameraState(activeRoomKey === "lobby"));
@@ -860,7 +870,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     if (cameraStateRef.current.view === "2d") return;
     dispatchCamera({ type: "toggle-fpp" });
     setActiveFloatingGroup(null);
-    firstPersonState.setView(cameraStateRef.current.mode === "fpp");
+    const entering = cameraStateRef.current.mode === "fpp", turned = throughOwnEyes(entering, cameraYawRef.current, mapYawRef.current);
+    cameraYawRef.current = turned.yawRad;
+    mapYawRef.current = turned.keptRad;
+    firstPersonState.setView(entering);
   };
   const toggleCameraViewRef = useRef(toggleCameraView);
   toggleCameraViewRef.current = toggleCameraView;
@@ -1084,6 +1097,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const nameTags = new NameTags3d(host);
     host.appendChild(renderer.domElement);
+    // A swipe belongs to the map; without this the browser takes it for scrolling after a few pixels.
+    renderer.domElement.style.touchAction = "none";
     const map2dCanvas = document.createElement("canvas");
     map2dCanvas.setAttribute("aria-hidden", "true");
     Object.assign(map2dCanvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "auto", display: "none" });
@@ -2114,7 +2129,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       if (event.button === 0 && campusOverviewRef.current && firstPersonViewRef.current && !mapEditModeRef.current && !buildModeRef.current) {
         event.preventDefault();
         if (firstPersonStateRef.current.toyBoxOpenRef.current) return;
-        if (leftButtonDoes(Boolean(firstPersonStateRef.current.toyRef.current)) === "turn") {
+        if (leftButtonDoes(firstPersonStateRef.current.ownToy.current !== "") === "turn") {
           cameraDrag = { pointerId: event.pointerId, button: 0, mode: "rotate", x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false, cancelled: false };
           renderer.domElement.setPointerCapture(event.pointerId);
           return;
@@ -2761,7 +2776,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         smoothProximityDomes(proximityTopology.update(null, proximityOnlinePoints, mapWorld.proximityRadius, false), performance.now());
       }
       if (framePolicy.update3dPresentation) {
-        proximityDomes.update(sharedDomes, campusOverviewRef.current ? { x: mapWorld.width / 2, z: mapWorld.depth / 2 } : { x: 0, z: 0 });
+        // At eye level the rings on the ground are dashes that lead nowhere; the names and the voice panel say who hears whom.
+        proximityDomes.update(firstPersonViewRef.current ? NO_DOMES : sharedDomes, campusOverviewRef.current ? { x: mapWorld.width / 2, z: mapWorld.depth / 2 } : { x: 0, z: 0 });
       }
       mapDoors?.update(players.values(), now, delta, (doorId, progress) => mapWalls?.openDoor(doorId, progress));
       if (localPlayer) mapGround?.update(localPlayer.x + mapOffset.x, localPlayer.z + mapOffset.z);
@@ -3249,7 +3265,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         // Follow the steered heading when there is one: the server's rotation arrives a round trip later and in 50 ms steps.
         cameraYawRef.current = lerpAngle(cameraYawRef.current, (headingIntentRef?.current ?? localPlayerState.rotation) + Math.PI, blend);
       }
-      const eyeHeightM = firstPerson.beforeCamera({ active: cameraStateRef.current.mode === "fpp", body: local?.position, keys: heldKeys, vehicle: localId ? vehicleGroups.get(localId) : undefined, deltaS: delta });
+      const eyeHeightM = firstPerson.beforeCamera({ active: cameraStateRef.current.mode === "fpp", body: local?.position, keys: heldKeys, vehicle: localId ? vehicleGroups.get(localId) : undefined, deltaS: delta, zoom: firstPersonStateRef.current.zoomRef.current });
       const frame = computeCameraFrame({
         state: cameraStateRef.current, localPosition: local?.position, panTarget: cameraPanTarget,
         width: activeFloor.width, depth: activeFloor.depth, aspect: camera.aspect,
@@ -3268,7 +3284,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       camera.position.copy(visiblePose.position);
       camera.lookAt(visiblePose.lookAt);
       camera.updateMatrixWorld(true);
-      const ownView = firstPerson.frame({ eye: frame.mode === "fpp" ? frame.pose.position : null, editing, body: local, ownId: localId, people: avatars.values(), signs: map2dDecorationsRef?.current ?? [], toyId: firstPersonStateRef.current.toyRef.current, nowMs: now, deltaS: delta, aspect: camera.aspect });
+      const ownView = firstPerson.frame({ editing, body: local, ownId: localId, people: avatars, signs: map2dDecorationsRef?.current ?? [], toyId: firstPersonStateRef.current.ownToy.current, nowMs: now, deltaS: delta, aspect: camera.aspect, props: distanceCulledPropVisuals });
+      firstPersonStateRef.current.ownToy.seenAs(localId);
       nameTags.enlarge(ownView.bigNames);
       // One looks into the rooms of a painted map from above, as in 2D.
       const roofZones = mapGround ? [] : coveredZones(roomLayout?.zones ?? [], localPlayerState, editing);
@@ -3459,10 +3476,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const bodyHeightM = avatarAnimations.get(id)?.model.userData.characterHeightM as number | undefined;
           const heightM = player.vehicleId ? VEHICLE_NAME_TAG_HEIGHT_M
             : bodyHeightM === undefined ? CHARACTER_NAME_TAG_HEIGHT_M : bodyHeightM + CHARACTER_NAME_TAG_CLEARANCE_M;
-          return { text: playerName(player, id === localId), local: id === localId, status: player.status, handRaised: player.handRaised,
-            speaking: speaking?.has(player.username.trim().toLocaleLowerCase()), x: anchor.x, y: anchor.y + firstPerson.nameHeight(anchor, heightM), z: anchor.z };
+          return { text: playerName(player, id === localId), local: id === localId, chosen: ownView.bigNames && id === selectedPlayerIdRef.current, status: player.status, handRaised: player.handRaised,
+            speaking: speaking?.has(player.username.trim().toLocaleLowerCase()), x: anchor.x, y: anchor.y + firstPerson.nameHeight(id, anchor, heightM, Boolean(player.sittingPropId)), z: anchor.z };
         };
-        nameTags.frame(camera, host.clientWidth, host.clientHeight, Array.from(playersRef.current, ([id, player]) => [id, tagged(id, player)] as const));
+        nameTags.frame(camera, host.clientWidth, host.clientHeight, Array.from(playersRef.current, ([id, player]) => [id, tagged(id, player)] as const), ownView.bigNames ? firstPerson.arrangeNames : undefined);
       }
       map2dCenterRef.current = map2dRenderer.frame({ presentation: mapPresentationRef.current, editing, reduceMotion, idleAnimationsEnabled: idleAnimationsEnabledRef.current,
         editProps: buildModeRef.current && !mapEditModeRef.current,
@@ -3635,11 +3652,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       </div>}
       {campusOverview && !mapEditMode && !buildMode && <WorldControls
         travelFeedback={travelFeedback} onCancelTravel={onCancelTravel}
-        cameraState={cameraState} campusOverview={campusOverview} firstPersonView={firstPersonState.view} appPaused={appPaused}
+        cameraState={cameraState} campusOverview={campusOverview} ownEyes={firstPersonState} appPaused={appPaused}
         activeFloatingGroup={activeFloatingGroup} setActiveFloatingGroup={setActiveFloatingGroup}
         canEditMap={canEditMap && !webglUnavailable} mapEditorUsername={mapEditorUsername} mapEditLockPending={mapEditLockPending}
-        onEditMap={webglUnavailable ? undefined : onEditMap} onModifyProps={webglUnavailable ? undefined : onModifyProps} weaponInventoryOpen={firstPersonState.toyBoxOpen}
-        onToggleWeaponInventory={() => firstPersonState.setToyBox(!firstPersonState.toyBoxOpen)}
+        onEditMap={webglUnavailable ? undefined : onEditMap} onModifyProps={webglUnavailable ? undefined : onModifyProps}
         toggleCameraView={toggleCameraView} dispatchCamera={dispatchCamera}
         onReserveMeetingRoom={onReserveMeetingRoom}
         tppZoomMaxDistanceM={tppZoomMaxDistanceM}

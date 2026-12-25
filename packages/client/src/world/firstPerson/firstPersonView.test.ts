@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { KENNEY_BLASTER_IDS, weaponAction } from "@gammyverse/shared";
+import { KENNEY_BLASTER_IDS, weaponAction, type RoomLayout } from "@gammyverse/shared";
 import * as THREE from "three";
 import { computeCameraFrame } from "../camera/cameraFrame";
 import type { CameraPose } from "../camera/cameraPose";
@@ -15,28 +15,28 @@ const FRAME_S = 1 / 60, TOY = KENNEY_BLASTER_IDS[0];
 const ME: OwnPerson = { activity: { motion: "stand" }, seatId: "", characterId: "character-a" };
 const FPP = { ...createCameraState(true), mode: "fpp" as const };
 
-function office({ reduceMotion = false } = {}) {
+function office({ reduceMotion = false, layout = null as RoomLayout | null } = {}) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1.6, 0.1, 500), yaw = { current: 0 }, body = new THREE.Group(), other = new THREE.Group(), people = new Map<string, THREE.Object3D>([["me", body], ["other", other]]);
   other.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.5, 0.4).translate(0, 0.75, 0), new THREE.MeshBasicMaterial()));
   body.position.set(10, 0, 10);
   other.position.set(10, 0, 4);
   scene.add(camera, body, other);
-  const view = new FirstPersonView({ scene, camera, layout: null, mapOffset: { x: 0, z: 0 }, size: { width: 20, depth: 20 }, painted: false, lights: null, reduceMotion, yaw, models: new BlasterModels() });
+  const view = new FirstPersonView({ scene, camera, layout, mapOffset: { x: 0, z: 0 }, size: { width: 20, depth: 20 }, painted: false, lights: null, reduceMotion, yaw, models: new BlasterModels() });
   let nowMs = 1000;
   /** One frame of the world, in the order of the canvas. */
-  const frame = ({ on = true, keys = new Set<string>(), vehicle, toy = "" as const, own = ME, editing = false, signs = [] }: { on?: boolean; keys?: Set<string>; vehicle?: THREE.Object3D; toy?: typeof TOY | ""; own?: OwnPerson; editing?: boolean; signs?: FloatingSign[] } = {}) => {
+  const frame = ({ on = true, keys = new Set<string>(), vehicle, toy = "" as const, own = ME, editing = false, signs = [], zoom = 0 }: { zoom?: number; on?: boolean; keys?: Set<string>; vehicle?: THREE.Object3D; toy?: typeof TOY | ""; own?: OwnPerson; editing?: boolean; signs?: FloatingSign[] } = {}) => {
     nowMs += FRAME_S * 1000;
     body.visible = !vehicle;
     other.visible = true;
     view.follow(own);
-    const state = on ? FPP : createCameraState(true), eyeHeightM = view.beforeCamera({ active: on, body: body.position, keys, vehicle, deltaS: FRAME_S });
+    const state = on ? FPP : createCameraState(true), eyeHeightM = view.beforeCamera({ active: on, body: body.position, keys, vehicle, deltaS: FRAME_S, zoom });
     const target = computeCameraFrame({ state, localPosition: body.position, panTarget: new THREE.Vector3(), width: 20, depth: 20, aspect: 1.6, yaw: yaw.current, pitch: view.pitch, eyeHeightM, campusFitDistanceM: 40 });
     const shown: CameraPose = view.throughGlide(target.pose, target.mode, FRAME_S, reduceMotion);
     camera.position.copy(shown.position);
     camera.lookAt(shown.lookAt);
     camera.updateMatrixWorld(true);
     scene.updateMatrixWorld(true);
-    return { shows: view.frame({ eye: on ? target.pose.position : null, editing, body, ownId: "me", people: people.values(), signs, toyId: toy, nowMs, deltaS: FRAME_S, aspect: 1.6 }), shown, target };
+    return { shows: view.frame({ editing, body, ownId: "me", people, signs, toyId: toy, nowMs, deltaS: FRAME_S, aspect: 1.6 }), shown, target };
   };
   const frames = (seconds: number, options: Parameters<typeof frame>[0] = {}) => { let last = frame(options); for (let i = 1; i < seconds / FRAME_S; i += 1) last = frame(options); return last; };
   return { view, camera, yaw, body, other, people, scene, frame, frames, now: () => nowMs };
@@ -157,13 +157,14 @@ test("a wave to others is seen on the own hand, somebody else's is not", () => {
   assert.ok(Math.abs(highest() - rest) < 0.02, "and it rests again");
 });
 
-test("names of people near leave the upper edge", () => {
-  const { view, frames } = office();
+test("the name of somebody near is under the chin, of somebody farther away over the head", () => {
+  const { view, frames } = office(), screen = { widthPx: 1440, heightPx: 900 }, tag = { sessionId: "other", text: "Somchai", xPx: 720, widthPx: 120, heightPx: 34, speaking: false, handRaised: false, distance: 0, topPx: 0 };
   frames(1);
-  assert.equal(view.nameHeight({ x: 10, y: 0, z: 2 }, 1.7), 1.7);
-  assert.ok(view.nameHeight({ x: 10, y: 0, z: 8.9 }, 1.7) < 1);
-  frames(1, { on: false });
-  assert.equal(view.nameHeight({ x: 10, y: 0, z: 8.9 }, 1.7), 1.7);
+  const place = (z: number, seated = false) => { view.nameHeight("other", { x: 10, y: 0, z }, 1.7, seated); return view.arrangeNames([{ ...tag, topPx: 300 } as never], screen)[0]!; };
+  assert.equal(place(3).topPx, 300, "over the head");
+  assert.ok(place(8.7).topPx > 450, `${place(8.7).topPx}: the head fills the upper half`);
+  assert.ok(place(7.4, true).topPx > 450, "across a table the face stays free");
+  assert.deepEqual(view.arrangeNames([tag as never], screen), [], "somebody who is gone has no name");
 });
 
 test("effects of toys fade and leave nothing behind", () => {
@@ -177,4 +178,55 @@ test("effects of toys fade and leave nothing behind", () => {
   effects.update(800);
   assert.equal(scene.children.length, 0);
   assert.equal(thrown.length, 3);
+});
+
+test("leaving never shows the own face from inside: the body comes back once the camera is out of it", () => {
+  const { body, frame, frames } = office();
+  frames(1);
+  const first = frame({ on: false });
+  assert.equal(first.shows.ownBody, false);
+  assert.equal(body.visible, false);
+  const end = frames(VIEW_GLIDE_S + 0.1, { on: false });
+  assert.equal(end.shows.ownBody, true);
+  assert.equal(body.visible, true);
+});
+
+const NORTH_WALL = { version: 1, props: [], zones: [], doors: [], walls: [{ id: "north", axis: "horizontal", x: 10, z: 9.55, length: 12, thickness: 0.2, height: 2.6 }] } as unknown as RoomLayout;
+test("right in front of a wall the eyes step back and look down a little, and a toy still aims from the own head", () => {
+  const { view, frames, scene, people, now } = office({ layout: NORTH_WALL }), way = (pose: CameraPose) => pose.lookAt.clone().sub(pose.position).normalize(), { shown } = frames(2, { toy: TOY });
+  assert.ok(shown.position.z > 10.4, `${shown.position.z}: back from the wall`);
+  assert.ok(way(shown).y < -0.15, "the floor is in the picture");
+  const free = office(), open = free.frames(2, { toy: TOY }).shown;
+  assert.ok(Math.abs(open.position.z - 10) < 0.01, "without a wall the eyes are in the head");
+  const shot = view.play(now(), scene, people, "me")!, usual = free.view.play(free.now(), free.scene, free.people, "me")!;
+  assert.ok(Math.abs(shot.start.z - usual.start.z) < 0.15, `${shot.start.z} ${usual.start.z}: the server counts from where one stands`);
+});
+
+test("at a desk one leans back and sees the own keyboard", () => {
+  const { frames } = office(), desk: OwnPerson = { ...ME, activity: { motion: "sit", working: true }, seatId: "desk", seatFacingRad: Math.PI }, { shown } = frames(2, { own: desk }), way = shown.lookAt.clone().sub(shown.position).normalize();
+  assert.ok(Math.asin(way.y) < (-18 * Math.PI) / 180 && Math.asin(way.y) > (-25 * Math.PI) / 180);
+  assert.ok(Math.abs(shown.position.z - 10.3) < 0.02, `${shown.position.z}`);
+});
+
+test("the picture comes nearer, the hands keep their size, and leaving brings the normal look back", () => {
+  const { view, camera, frames } = office(), handsHigh = () => new THREE.Box3().setFromObject(view.hands.root).getSize(new THREE.Vector3()).y / Math.tan((camera.fov * Math.PI) / 360);
+  frames(1);
+  const normal = camera.fov, size = handsHigh();
+  frames(1.5, { zoom: 2 });
+  assert.ok(camera.fov < normal * 0.7);
+  assert.ok(Math.abs(handsHigh() / size - 1) < 0.05, `${handsHigh()} ${size}`);
+  frames(1, { on: false });
+  assert.ok(Math.abs(frames(1).shown.fov - normal) < 0.01);
+});
+
+test("somebody the office walks sees where they go; own steps to the side do not turn", () => {
+  const { yaw, body, frame, frames } = office(), walk = (seconds: number, keys = new Set<string>()) => { for (let i = 0; i < seconds / FRAME_S; i += 1) { body.position.x += 6 * FRAME_S; frame({ keys }); } };
+  frames(1);
+  walk(1, new Set(["KeyD"]));
+  assert.equal(yaw.current, 0);
+  frames(1);
+  let before = yaw.current, fastest = 0;
+  for (let i = 0; i < 3 / FRAME_S; i += 1) { body.position.x += 6 * FRAME_S; frame(); fastest = Math.max(fastest, Math.abs(yaw.current - before) / FRAME_S); before = yaw.current; }
+  assert.ok(Math.abs(-Math.sin(yaw.current) - 1) < 0.02, `${yaw.current}: east`);
+  assert.ok(fastest <= 1.31, `${fastest} rad/s`);
 });

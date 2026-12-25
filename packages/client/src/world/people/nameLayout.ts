@@ -33,7 +33,7 @@ function compareCandidates(a: NameCandidate, b: NameCandidate): number {
   if (a.sessionId < b.sessionId) return -1;
   return a.sessionId === b.sessionId ? 0 : 1;
 }
-function overlaps(a: NameRect, b: NameRect, gapPx = NAME_COLLISION_GAP_PX): boolean {
+export function nameRectsOverlap(a: NameRect, b: NameRect, gapPx = NAME_COLLISION_GAP_PX): boolean {
   return a.leftPx < b.leftPx + b.widthPx + gapPx &&
     a.leftPx + a.widthPx + gapPx > b.leftPx &&
     a.topPx < b.topPx + b.heightPx + gapPx &&
@@ -57,7 +57,7 @@ export function layoutNames(candidates: readonly NameCandidate[], viewport: View
   for (const candidate of [...candidates].sort(compareCandidates)) {
     for (let lift = 0; lift <= MAX_LIFTS; lift += 1) {
       const label = placeCandidate({ ...candidate, topPx: candidate.topPx - lift * (candidate.heightPx + NAME_COLLISION_GAP_PX) }, viewport);
-      if (!label || obstacles.some(obstacle => overlaps(label, obstacle, 0)) || placed.some(other => overlaps(label, other))) continue;
+      if (!label || obstacles.some(obstacle => nameRectsOverlap(label, obstacle, 0)) || placed.some(other => nameRectsOverlap(label, other))) continue;
       placed.push(label);
       break;
     }

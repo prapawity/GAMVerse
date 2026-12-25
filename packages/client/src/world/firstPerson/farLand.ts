@@ -90,9 +90,11 @@ export function paintHills(land: FarLand, { width, height } = picturePx(FAR_RING
 export function paintMountains(land: FarLand, { width, height } = picturePx(FAR_RINGS.mountains)): Picture {
   const canvas = new Canvas(width, height);
   for (const [shift, level, body, lit] of [[2, 0.6, land.middle, land.light], [5, 0.38, land.dark, land.middle]] as const) {
-    const topAt = (x: number) => height * (level + ridge(x, width, [[5, 0.15, shift], [11, 0.08, shift * 1.7], [23, 0.04, shift * 3], [47, 0.015, shift]]));
+    // The line of the ridge is asked for at every dot, so it is worked out once per column.
+    const tops = Float32Array.from({ length: width }, (_, x) => height * (level + ridge(x, width, [[5, 0.15, shift], [11, 0.08, shift * 1.7], [23, 0.04, shift * 3], [47, 0.015, shift]])));
+    const topAt = (x: number) => tops[((Math.round(x) % width) + width) % width]!;
     for (let x = 0; x < width; x += 1) {
-      const top = Math.round(topAt(x));
+      const top = Math.round(tops[x]!);
       for (let up = 0; up < top; up += 1) {
         // The edge between light and shade runs down the slope to the east, as a ridge does.
         const down = top - up, at = x - down * 0.7 + (artNoise(x >> 1, up >> 2, 3) - 0.5) * 5, sunny = topAt(at + 4) > topAt(at - 4);

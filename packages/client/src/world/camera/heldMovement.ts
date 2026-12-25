@@ -1,6 +1,7 @@
 import { screenMovementToWorld, shortestAngleDelta, type MovementInput } from "@gammyverse/shared";
 import { MAP2D_SCREEN_YAW_RAD } from "../map2d/constants";
 import { sideStep } from "../firstPerson/turning";
+import { stepWalk, type WalkPace } from "../firstPerson/walkPace";
 import { advanceLockedTurn, lockedMovementInput, recentLockedRotation, type LockedTurnState } from "./lockedMovement";
 
 export type HeldMovementFrame = {
@@ -13,7 +14,10 @@ export type HeldMovementFrame = {
   driving: boolean;
   nowMs: number;
   lockedTurn: LockedTurnState | null;
+  /** The walk so far through one's own eyes, which starts and stops softly. */
+  walk?: WalkPace | null;
 };
+export type HeldMovement = { input: MovementInput; lockedTurn: LockedTurnState | null; walk: WalkPace | null };
 type HeldDirection = { right: -1 | 0 | 1; forward: number; sprint: boolean };
 
 function axis(negative: boolean, positive: boolean): -1 | 0 | 1 {
@@ -49,14 +53,16 @@ function lockedIntent(frame: HeldMovementFrame, direction: HeldDirection) {
   return { input, lockedTurn };
 }
 
-export function resolveHeldMovement(frame: HeldMovementFrame): { input: MovementInput; lockedTurn: LockedTurnState | null } {
-  const held = heldDirection(frame.keys);
+export function resolveHeldMovement(frame: HeldMovementFrame): HeldMovement {
+  const held = heldDirection(frame.keys), ownEyes = frame.firstPerson && !frame.map2d;
   // Through one's own eyes the left and right arrows turn the look (firstPerson/turning.ts); only A and D step aside.
-  const direction = frame.firstPerson && !frame.map2d ? { ...held, right: sideStep(frame.keys, frame.driving) } : held;
-  if (!frame.map2d && frame.behindCharacter && !frame.firstPerson && !frame.driving) return lockedIntent(frame, direction);
-  const yawRad = frame.map2d ? MAP2D_SCREEN_YAW_RAD : frame.cameraYawRad;
+  const direction = ownEyes ? { ...held, right: sideStep(frame.keys, frame.driving) } : held;
+  if (!frame.map2d && frame.behindCharacter && !frame.firstPerson && !frame.driving) return { ...lockedIntent(frame, direction), walk: null };
+  const yawRad = frame.map2d ? MAP2D_SCREEN_YAW_RAD : frame.cameraYawRad, onFoot = ownEyes && !frame.driving;
+  const walk = onFoot ? stepWalk(frame.walk ?? null, direction, direction.sprint, frame.nowMs) : null, way = onFoot ? walk ?? { right: 0, forward: 0 } : direction;
   return {
-    input: { ...screenMovementToWorld({ x: direction.right, z: direction.forward }, yawRad), sprint: direction.sprint, facingYaw: frame.firstPerson ? frame.cameraYawRad + Math.PI : undefined },
-    lockedTurn: null,
+    // On foot at eye level Shift gives the full walking speed, not twice of it.
+    input: { ...screenMovementToWorld({ x: way.right, z: way.forward }, yawRad), sprint: direction.sprint && !onFoot, facingYaw: frame.firstPerson ? frame.cameraYawRad + Math.PI : undefined },
+    lockedTurn: null, walk,
   };
 }

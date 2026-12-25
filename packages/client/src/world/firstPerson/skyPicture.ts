@@ -30,7 +30,7 @@ export function paintSky({ sky }: Pick<MoodColours, "sky">): Picture {
 export const CLOUD_SHEET = { columns: 2, rows: 4, widthPx: 112, heightPx: 44 } as const;
 type Puff = { x: number; y: number; r: number };
 
-/** Heaps of round heads over a flat bottom, light from the upper left, blue in the shade. */
+/** Heaps of round heads over a softly waved bottom, light from the upper left, blue in the shade. */
 export function paintCloudSheet({ cloud }: Pick<MoodColours, "cloud">): Picture {
   const { columns, rows, widthPx, heightPx } = CLOUD_SHEET, width = columns * widthPx, height = rows * heightPx, data = new Uint8Array(width * height * 4);
   for (let shape = 0; shape < columns * rows; shape += 1) {
@@ -44,19 +44,22 @@ export function paintCloudSheet({ cloud }: Pick<MoodColours, "cloud">): Picture 
         puffs.push({ x: widthPx / 2 + along * (wide - r) + (artNoise(i, row, shape, 9) - 0.5) * 7 + (chance(9) - 0.5) * 10 * row, y: row * high * 0.27 + r * 0.45, r });
       }
     }
+    // Low round bellies of different depth, so that no cloud is cut off by a ruler.
+    const bellies = 3 + Math.floor(chance(12) * 2), wave = Array.from({ length: widthPx }, (_, px) => { const along = (px - widthPx / 2) / reach; return along * along * high * 0.34 + Math.abs(Math.sin((px / widthPx) * Math.PI * bellies + chance(13) * 3)) * high * 0.13; });
     for (const { x, y, r } of puffs) for (let py = Math.max(0, Math.floor(y - r)); py <= y + r && py < heightPx - 3; py += 1) for (let px = Math.max(1, Math.floor(x - r)); px <= x + r && px < widthPx - 1; px += 1) {
       const dx = (px + 0.5 - x) / r, dy = (py + 0.5 - y) / r;
-      if (dx * dx + dy * dy > 1) continue;
+      const overBottom = py - wave[px]!;
+      if (dx * dx + dy * dy > 1 || overBottom < 0) continue;
       const light = dy * 0.9 - dx * 0.45 + (artNoise(px >> 1, py >> 1, shape) - 0.5) * 0.16;
-      dot(data, (bottom - py) * width + left + px, py < 3 ? cloud.shade : light > 0.28 ? cloud.light : light > -0.42 ? cloud.middle : cloud.shade);
+      dot(data, (bottom - py) * width + left + px, overBottom < 3 ? cloud.shade : light > 0.28 ? cloud.light : light > -0.42 ? cloud.middle : cloud.shade);
     }
   }
   return { width, height, data };
 }
 
 export type CloudPlace = { shape: number; turnRad: number; elevationRad: number; widthRad: number };
-/** Small flat clouds low over the hills, large heaps higher up. */
-const CLOUD_BELTS = [{ count: 13, elevationDeg: 13, spreadDeg: 2.5, widthDeg: 13, shapes: [4, 8] }, { count: 7, elevationDeg: 24, spreadDeg: 4, widthDeg: 27, shapes: [0, 5] }, { count: 5, elevationDeg: 42, spreadDeg: 7, widthDeg: 36, shapes: [0, 4] }] as const;
+/** Small flat clouds and large heaps low over the hills, where one looks; only a few small ones higher up, where a large one would hang over the head. */
+const CLOUD_BELTS = [{ count: 11, elevationDeg: 12, spreadDeg: 2.5, widthDeg: 13, shapes: [4, 8] }, { count: 7, elevationDeg: 19, spreadDeg: 3, widthDeg: 28, shapes: [0, 5] }, { count: 5, elevationDeg: 33, spreadDeg: 5, widthDeg: 17, shapes: [3, 8] }] as const;
 const RAD = Math.PI / 180;
 export function cloudPlaces(): CloudPlace[] {
   return CLOUD_BELTS.flatMap(({ count, elevationDeg, spreadDeg, widthDeg, shapes: [from, to] }, belt) => Array.from({ length: count }, (_, i): CloudPlace => {

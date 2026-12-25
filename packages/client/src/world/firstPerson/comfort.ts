@@ -34,9 +34,12 @@ export function easeEyeLevel(levelM: number | null, targetM: number, deltaS: num
   return levelM + (targetM - levelM) * easeShare(deltaS, EYE_LEVEL_EASE_S);
 }
 
-/** One step of the turn towards the table. `done` once there. */
-export function easeTurnTo(yawRad: number, targetRad: number, deltaS: number, reduceMotion = false): { yawRad: number; done: boolean } {
+/** The view never turns faster than this by itself. */
+export const OWN_TURN_RAD_PER_S = 1.9;
+/** One step of a turn that the view makes by itself: towards the table, or into the way of a walk. `done` once there. */
+export function easeTurnTo(yawRad: number, targetRad: number, deltaS: number, reduceMotion = false, fastestRadPerS = OWN_TURN_RAD_PER_S): { yawRad: number; done: boolean } {
   const left = shortestAngleDelta(yawRad, targetRad);
   if (reduceMotion || Math.abs(left) < SEAT_TURN_DONE_RAD) return { yawRad: yawRad + left, done: true };
-  return { yawRad: yawRad + left * easeShare(deltaS, SEAT_TURN_EASE_S), done: false };
+  const most = fastestRadPerS * Math.max(0, deltaS), step = left * easeShare(deltaS, SEAT_TURN_EASE_S);
+  return { yawRad: yawRad + Math.min(most, Math.max(-most, step)), done: false };
 }

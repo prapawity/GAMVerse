@@ -66,6 +66,11 @@ export function findHouses(layout: RoomLayout): House[] {
   return open.map(({ room, rooms }) => ({ x: (room.left + room.right) / 2, z: (room.top + room.bottom) / 2, width: room.right - room.left, depth: room.bottom - room.top, baseY: room.baseY, topY: room.topY, rooms, shared: room.shared }));
 }
 
+/** The number of the house that somebody is in, -1 outdoors. */
+export function houseAt(houses: readonly House[], { x, z }: { x: number; z: number }): number {
+  return houses.findIndex((house) => Math.abs(x - house.x) <= house.width / 2 && Math.abs(z - house.z) <= house.depth / 2);
+}
+
 /** The name people know a place by: the team whose desks are there, or else the largest named room. */
 export function placeName(layout: Pick<RoomLayout, "zones">, x: number, z: number, house: Rect): string {
   for (const team of groupTeamZones(layout.zones).teams) if (team.x > house.left && team.x < house.right && team.z > house.top && team.z < house.bottom) return team.label;

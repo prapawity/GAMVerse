@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DRAG_TURN_RAD_PER_PX, easeEyeLevel, easeKeyTurn, easeTurnTo, KEY_TURN_RAD_PER_S, VIEW_GLIDE_S } from "./comfort";
+import { DRAG_TURN_RAD_PER_PX, easeEyeLevel, easeKeyTurn, easeTurnTo, KEY_TURN_RAD_PER_S, OWN_TURN_RAD_PER_S, VIEW_GLIDE_S } from "./comfort";
 import { FPP_FOV_DEG } from "../camera/constants";
-import { sideStep, turnDirection } from "./turning";
+import { sideStep, throughOwnEyes, turnDirection } from "./turning";
 
 const FRAME_S = 1 / 60, keys = (...codes: string[]) => new Set(codes);
 const over = (seconds: number, step: () => void) => { for (let i = 0; i < Math.round(seconds / FRAME_S); i += 1) step(); };
@@ -38,10 +38,23 @@ test("stairs lift the eyes softly, a new place is there at once", () => {
 test("the look turns to the table the short way round", () => {
   let yaw = 3, done = false, steps = 0;
   while (!done && steps < 600) { ({ yawRad: yaw, done } = easeTurnTo(yaw, -3, FRAME_S)); steps += 1; }
-  assert.ok(done && steps > 10 && steps < 90, `${steps} frames`);
+  assert.ok(done && steps > 10 && steps < 120, `${steps} frames`);
   assert.ok(yaw > 3, "over the back, not all the way round");
   assert.ok(Math.abs(Math.cos(yaw) - Math.cos(-3)) < 1e-6);
   assert.deepEqual(easeTurnTo(0, 1, FRAME_S, true), { yawRad: 1, done: true });
+});
+
+test("the look never turns fast by itself, however far the table is behind", () => {
+  let yaw = 0;
+  for (let i = 0; i < 600; i += 1) { const next = easeTurnTo(yaw, Math.PI * 0.95, FRAME_S).yawRad; assert.ok(Math.abs(next - yaw) <= OWN_TURN_RAD_PER_S * FRAME_S + 1e-9 || Math.abs(next - Math.PI * 0.95) < 1e-6); yaw = next; }
+  assert.ok(OWN_TURN_RAD_PER_S < 2, "half a turn takes more than a second and a half");
+});
+
+test("the map looks as one left it: its direction is kept on the way in and given back", () => {
+  const inside = throughOwnEyes(true, 0.4, null);
+  assert.deepEqual(inside, { yawRad: 0.4, keptRad: 0.4 });
+  assert.deepEqual(throughOwnEyes(false, 2.9, inside.keptRad), { yawRad: 0.4, keptRad: null });
+  assert.deepEqual(throughOwnEyes(false, 2.9, null), { yawRad: 2.9, keptRad: null });
 });
 
 test("arrows turn, A and D step aside, and in a vehicle both steer", () => {

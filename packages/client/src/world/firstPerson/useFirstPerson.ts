@@ -1,23 +1,25 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
-import type { KenneyBlasterId } from "@gammyverse/shared";
+import { nextLookZoom } from "./lookZoom";
+import { OwnToy, type Toy } from "./ownToy";
 import { viewKeyAction, type ViewKeyState } from "./viewRules";
 
 const DIALOGS = 'dialog[open], [role="dialog"]:not(.weapon-inventory), [aria-modal="true"]', TYPING = 'input, textarea, select, [contenteditable="true"], [contenteditable=""]';
-type Toy = KenneyBlasterId | "";
 
 /**
- * Whether one looks through one's own eyes, which toy is in the hand and whether the toy box is open. The hand is empty
- * at first and again after leaving. `viewRef` is shared with the office, which sends the walking keys.
+ * Whether one looks through one's own eyes, how near the picture is, which toy is in the hand and whether the toy box
+ * is open. `viewRef` is shared with the office, which sends the walking keys; `onView` tells it when the view changes.
  */
-export function useFirstPerson(viewRef: MutableRefObject<boolean>, onToy: (toy: Toy) => void) {
-  const [view, showView] = useState(false), [toy, showToy] = useState<Toy>(""), [toyBoxOpen, showToyBox] = useState(false);
-  const toyRef = useRef<Toy>(""), toyBoxOpenRef = useRef(false), tellRef = useRef(onToy);
+export function useFirstPerson(viewRef: MutableRefObject<boolean>, onToy: (toy: Toy) => void, onView?: (on: boolean) => void) {
+  const [view, showView] = useState(false), [toy, showToy] = useState<Toy>(""), [toyBoxOpen, showToyBox] = useState(false), [zoom, showZoom] = useState(0);
+  const toyBoxOpenRef = useRef(false), zoomRef = useRef(0), tellRef = useRef(onToy), [ownToy] = useState(() => new OwnToy((next) => { showToy(next); tellRef.current(next); }));
   tellRef.current = onToy;
   viewRef.current = view;
   useEffect(() => () => { viewRef.current = false; }, [viewRef]);
+  useEffect(() => { onView?.(view); }, [view, onView]);
   const setToyBox = (open: boolean) => { toyBoxOpenRef.current = open; showToyBox(open); if (open) freeMouse(); };
+  const setZoom = (step: number) => { zoomRef.current = step; showZoom(step); };
   const takeToy = (next: Toy) => {
-    if (toyRef.current !== next) { toyRef.current = next; showToy(next); tellRef.current(next); }
+    ownToy.take(next);
     if (!next) freeMouse();
     setToyBox(false);
   };
@@ -26,9 +28,12 @@ export function useFirstPerson(viewRef: MutableRefObject<boolean>, onToy: (toy: 
     if (on && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
     viewRef.current = on;
     showView(on);
-    takeToy("");
+    setZoom(0);
+    ownToy.putAway();
+    freeMouse();
+    setToyBox(false);
   };
-  return { view, toy, toyRef, toyBoxOpen, toyBoxOpenRef, setView, setToyBox, takeToy };
+  return { view, toy, ownToy, toyBoxOpen, toyBoxOpenRef, zoom, zoomRef, setView, setToyBox, takeToy, zoomBy: (direction: -1 | 1) => setZoom(nextLookZoom(zoomRef.current, direction)) };
 }
 export type FirstPersonState = ReturnType<typeof useFirstPerson>;
 

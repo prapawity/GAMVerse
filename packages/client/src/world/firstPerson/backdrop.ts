@@ -21,6 +21,7 @@ export class Backdrop {
   private readonly clouds: THREE.Mesh;
   private readonly painted: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; paint: (mood: SkyMood) => Picture; sky: boolean }[] = [];
   private mood: SkyMood | null = null;
+  private missing = 0;
 
   constructor(mapWidthM: number, mapDepthM: number) {
     this.root.name = "Sky and far land";
@@ -38,8 +39,15 @@ export class Backdrop {
     }
   }
 
+  /** Paints one picture that is missing for this mood. True while there are more. */
+  prepare(mood: SkyMood): boolean {
+    if (this.mood !== mood) { this.mood = mood; this.missing = this.painted.length; }
+    if (this.missing > 0) this.paint(this.painted[(this.missing -= 1)]!, mood);
+    return this.missing > 0;
+  }
+
   frame({ camera, mood, seconds, still }: { camera: THREE.Vector3; mood: SkyMood; seconds: number; still: boolean }): void {
-    if (this.mood !== mood) this.paint(mood);
+    while ((this.mood !== mood || this.missing > 0) && this.prepare(mood));
     this.sky.position.copy(camera);
     this.clouds.rotation.y = still ? 0 : seconds * CLOUD_TURN_RAD_PER_S;
   }
@@ -49,9 +57,11 @@ export class Backdrop {
     this.root.removeFromParent();
   }
 
-  private paint(mood: SkyMood): void {
-    this.mood = mood;
-    for (const { mesh, paint, sky } of this.painted) { mesh.material.map?.dispose(); mesh.material.map = pictureTexture(paint(mood), { smoothFar: !sky, repeat: false }); mesh.material.needsUpdate = true; }
+  private paint({ mesh, paint, sky }: Backdrop["painted"][number], mood: SkyMood): void {
+    const first = !mesh.material.map;
+    mesh.material.map?.dispose();
+    mesh.material.map = pictureTexture(paint(mood), { smoothFar: !sky, repeat: false });
+    if (first) mesh.material.needsUpdate = true;
   }
 
   private layer(name: string, geometry: THREE.BufferGeometry, paint: (mood: SkyMood) => Picture, sky: boolean, side: THREE.Side = THREE.DoubleSide): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {

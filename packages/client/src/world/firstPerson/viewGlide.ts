@@ -11,7 +11,8 @@ export class ViewGlide {
   private elapsedS = 0;
   private readonly look = new Vector3();
 
-  get active(): boolean { return this.from !== null; }
+  /** How much of the way is done, from 0 to 1; null when nothing glides. */
+  get done(): number | null { return this.from && Math.min(1, this.elapsedS / VIEW_GLIDE_S); }
 
   start(from: CameraPose): void {
     this.from = { position: from.position.clone(), lookAt: from.lookAt.clone(), fov: from.fov };

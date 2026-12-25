@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { artNoise, hexRgb, toneRgb, type Rgb, type RoomLayout } from "@gammyverse/shared";
+import { artNoise, hexRgb, toneRgb, type Rgb } from "@gammyverse/shared";
 import { ROOM_SIGN } from "../roomSign";
-import { findHouses, houseDoors, type HouseDoor } from "./houses";
+import type { House, HouseDoor } from "./houses";
 import { pictureTexture } from "./pictureTexture";
 import { ceilingFaces, lintelFaces, roofFaces, SIGN, signFace, type Face } from "./roofShapes";
 import { MOODS, type SkyMood } from "./skyMood";
@@ -54,16 +54,22 @@ function mergedFaces(groups: readonly Tinted[]): THREE.BufferGeometry {
   return geometry;
 }
 
+/** A name sign over a door, with its width in metres. */
+export type DoorSign = { door: HouseDoor; widthM: number };
+/** Of things one can see through the roofs come first, so that water and glass lie right before them. */
+const DRAWN_BEFORE_GLASS = -1;
+
 /** Roofs, ceilings, door beams and name signs of all houses: four meshes for the whole map, only seen through one's own eyes. */
 export class HouseRoofs {
   readonly root = new THREE.Group();
   private readonly own: { dispose(): void }[] = [];
+  readonly signs: DoorSign[] = [];
+  private readonly faded: THREE.Material[] = [];
   private readonly ceiling = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-  constructor(layout: RoomLayout, offset: { x: number; z: number }) {
+  constructor(houses: readonly House[], doors: readonly HouseDoor[], offset: { x: number; z: number }) {
     this.root.name = "Roofs";
     this.root.position.set(offset.x, 0, offset.z);
-    const houses = findHouses(layout), doors = houseDoors(layout, houses);
     if (!houses.length) return;
     const tiles = pictureTexture(paintTiles()), boards = pictureTexture(paintBoards());
     const roofs = houses.map((house) => ({ ...roofFaces(house), colour: house.shared ? SHARED_ROOF : TEAM_ROOF })), ceilings = houses.map(ceilingFaces);
@@ -77,8 +83,17 @@ export class HouseRoofs {
     this.addSigns(doors);
   }
 
-  /** In the evening the lamps colour the ceilings warm. */
-  setMood(mood: SkyMood): void { this.ceiling.color.set(mood === "evening" ? 0xe0b488 : 0xffffff); }
+  /** In the evening the lamps colour the ceilings warm: the boards are painted for the day, so this is the way from one to the other. */
+  setMood(mood: SkyMood): void {
+    const day = new THREE.Color(MOODS.day.ceiling.board), now = new THREE.Color(MOODS[mood].ceiling.board);
+    this.ceiling.color.setRGB(now.r / day.r, now.g / day.g, now.b / day.b);
+  }
+
+  /** 0 leaves the houses open, 1 closes them. */
+  show(share: number): void {
+    this.root.visible = share > 0;
+    for (const material of this.faded) material.opacity = share;
+  }
 
   dispose(): void { for (const thing of this.own) thing.dispose(); this.root.removeFromParent(); }
 
@@ -87,6 +102,10 @@ export class HouseRoofs {
     mesh.name = `Roofs: ${name}`;
     // Rooms stay as light as they are from above, so roofs throw no shadow.
     mesh.raycast = () => {};
+    // Always "transparent", also when closed: changing that would build new shaders in the middle of the way in.
+    material.transparent = true;
+    mesh.renderOrder = DRAWN_BEFORE_GLASS;
+    this.faded.push(material);
     this.root.add(mesh);
     this.own.push(geometry, material);
   }
@@ -94,7 +113,7 @@ export class HouseRoofs {
   private addSigns(doors: readonly HouseDoor[]): void {
     const named = doors.filter((door) => door.label), names = [...new Set(named.map((door) => door.label))].slice(0, SIGN_PX.columns * SIGN_PX.rows);
     if (!names.length) return;
-    const { canvas, widthOf } = signSheet(names), rows = Math.ceil(names.length / SIGN_PX.columns), faces = named.flatMap((door) => { const place = names.indexOf(door.label); return place < 0 ? [] : [{ place, face: signFace(door, (widthOf[place]! / SIGN_PX.height) * SIGN.heightM) }]; });
+    const { canvas, widthOf } = signSheet(names), rows = Math.ceil(names.length / SIGN_PX.columns), faces = named.flatMap((door) => { const place = names.indexOf(door.label), widthM = ((widthOf[place] ?? 0) / SIGN_PX.height) * SIGN.heightM; if (place < 0) return []; this.signs.push({ door, widthM }); return [{ place, face: signFace(door, widthM) }]; });
     const geometry = mergedFaces([{ faces: faces.map(({ face }) => face), colour: 0xffffff }]), uv = geometry.getAttribute("uv") as THREE.BufferAttribute;
     faces.forEach(({ place }, n) => {
       const left = (place % SIGN_PX.columns) / SIGN_PX.columns, right = left + widthOf[place]! / SIGN_PX.width / SIGN_PX.columns, top = 1 - Math.floor(place / SIGN_PX.columns) / rows, bottom = top - 1 / rows;

@@ -456,7 +456,7 @@
   .desk-manager-dialog, .availability-dialog, .meeting-prejoin-card, .meet-offer-card, .knock-status-card,
   .person-detail-panel, .meeting-tools-panel, .command-palette, .map-building-picker,
   .office-main-menu, .user-status-menu, .availability-menu, .meeting-tools-menu, .reaction-picker-popover,
-  .modify-props-editor, .map-edit-controls, .map-edit-mode-bar),
+  .modify-props-editor, .map-edit-controls, .map-edit-mode-bar, .first-person-leave, .first-person-toys),
 :root .office-experience:is(.modify-props-editor, .office-rail, .office-sidebar, .character-drawer, .bottom-dock, .camera-view-control, .edit-map-control,
   .modify-props-control, .world-control-trigger) ,
 :root:has(.app-shell.office-experience) :is(.profile-dialog, .manager-dialog, .workspace-dialog, .settings-dialog, .profile-edit-dialog,

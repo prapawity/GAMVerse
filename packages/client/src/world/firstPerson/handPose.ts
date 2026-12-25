@@ -9,7 +9,7 @@ export type HandPair = { left: HandPlace; right: HandPlace };
 export type HandsActivity = Pick<PersonActivity, "motion" | "stride" | "working" | "handRaised" | "dancing"> & { gesture?: { id: string; elapsedS: number }; holding?: boolean };
 
 /** Hands at rest look out of the lower edge, wide apart, so that they never cover what one looks at. */
-const REST: HandPlace = { x: 0.36, y: -0.4, z: -0.72, lift: 113, turn: 14, tilt: 0 };
+const REST: HandPlace = { x: 0.53, y: -0.6, z: -1.04, lift: 112, turn: 16, tilt: 0 };
 const WIDE_ENOUGH = 1.5, BREATH_M = 0.003, BREATHS_PER_S = 0.22, STEP_UP_M = 0.008, STEP_FORWARD_M = 0.026, TAPS_PER_S = 2.6, TAP_M = 0.014;
 const wave = (t: number) => Math.sin(t * Math.PI * 2);
 /** 0 at both ends, 1 in the middle, with a rest in the middle. */

@@ -1,11 +1,9 @@
 import * as THREE from "three";
 import { weaponAction, type KenneyBlasterId, type PersonLook } from "@gammyverse/shared";
-import { createArtMaterial } from "../../assets/voxelArt/artMaterial";
-import { ArtTexture } from "../../assets/voxelArt/artTexture";
 import type { BlasterModels } from "../weapons/blasterModels";
 import { firstPersonWeaponPose } from "../weapons/firstPersonWeaponPose";
 import { mountWeaponAtGrip } from "../weapons/weaponGrip";
-import { armGeometry, HANDS_SCALE } from "./hands";
+import { ArmArt, HANDS_SCALE } from "./hands";
 
 const FLASH_MS = 65, MIN_SHOT_PAUSE_MS = 240, AIM_NEAR_M = 0.05, RANGE_MARGIN_M = 0.05, BODY_HALF_DEPTH_M = 0.45;
 /** Where a shot leaves the toy, seen from the eyes. */
@@ -21,10 +19,8 @@ export class ToyInHand {
   private readonly grip = new THREE.Group();
   private readonly model = new THREE.Group();
   private readonly flash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.2), new THREE.MeshBasicMaterial({ color: 0xffb703 }));
-  private readonly texture = new ArtTexture(64, 1);
-  private readonly material = createArtMaterial(this.texture);
   private readonly aim = new THREE.Raycaster();
-  private arm: THREE.Mesh | null = null;
+  private art: ArmArt | null = null;
   private look: PersonLook | null = null;
   private id: KenneyBlasterId | "" = "";
   private recoilUntilMs = 0;
@@ -44,13 +40,12 @@ export class ToyInHand {
   wear(look: PersonLook): void {
     if (this.look === look) return;
     this.look = look;
-    this.arm?.geometry.dispose();
-    this.arm?.removeFromParent();
-    this.arm = new THREE.Mesh(armGeometry(look, 1, this.texture), this.material);
-    this.arm.frustumCulled = false;
+    this.art?.dispose();
+    this.art = new ArmArt();
+    const arm = this.art.arm(look, 1);
     // The arm comes up from below the right edge to the grip.
-    this.arm.quaternion.setFromEuler(new THREE.Euler(128 * RAD, 24 * RAD, 0, "YXZ")).multiply(new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.PI));
-    this.grip.add(this.arm);
+    arm.quaternion.setFromEuler(new THREE.Euler(128 * RAD, 24 * RAD, 0, "YXZ")).multiply(new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.PI));
+    this.grip.add(arm);
   }
 
   take(id: KenneyBlasterId | ""): void {
@@ -99,11 +94,9 @@ export class ToyInHand {
 
   dispose(): void {
     this.take("");
-    this.arm?.geometry.dispose();
+    this.art?.dispose();
     this.flash.geometry.dispose();
     this.flash.material.dispose();
-    this.material.dispose();
-    this.texture.texture.dispose();
     this.root.removeFromParent();
   }
 }

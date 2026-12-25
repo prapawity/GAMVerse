@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ART_VOXELS_PER_M, gridFaces, type PersonLook } from "@gammyverse/shared";
 import { artGeometry } from "../../assets/voxelArt/artGeometry";
 import { createArtMaterial } from "../../assets/voxelArt/artMaterial";
@@ -9,11 +10,31 @@ import { fitHands, handPair, mixHands, type HandPair, type HandPlace, type Hands
 /** The hands are drawn small and near, which looks the same and keeps them out of walls and tables. */
 export const HANDS_SCALE = 0.4;
 /** Time in which the hands take up a new pose. */
-const TAKE_UP_S = 0.09;
-const TEXTURE_PX = 64, METRE = 1 / ART_VOXELS_PER_M;
+const TAKE_UP_S = 0.12;
+const TEXTURE_PX = 128, METRE = 1 / ART_VOXELS_PER_M;
 const RAD = Math.PI / 180;
 /** Where the hands wait below the picture until the glide is over. */
-const BELOW_M = 0.22;
+const BELOW_M = 0.42;
+
+/** Arms in one set of clothes with their picture. New clothes get a new one, so that pictures of old ones do not pile up. */
+export class ArmArt {
+  private readonly texture = new ArtTexture(TEXTURE_PX, 1);
+  private readonly material = createArtMaterial(this.texture);
+  private readonly meshes: THREE.Mesh[] = [];
+
+  arm(look: PersonLook, side: -1 | 1): THREE.Mesh {
+    const mesh = new THREE.Mesh(armGeometry(look, side, this.texture), this.material);
+    mesh.frustumCulled = false;
+    this.meshes.push(mesh);
+    return mesh;
+  }
+
+  dispose(): void {
+    for (const mesh of this.meshes) { mesh.geometry.dispose(); mesh.removeFromParent(); }
+    this.material.dispose();
+    this.texture.texture.dispose();
+  }
+}
 
 /** The own two arms in front of the eyes, made of the same cubes as the figure, and what the right hand holds. */
 export class FirstPersonHands {
@@ -22,8 +43,7 @@ export class FirstPersonHands {
   private readonly right = new THREE.Group();
   /** The palm of the right hand, always upright: x to the right, y up, the front of a thing (+z) away from the eyes. */
   private readonly palm = new THREE.Group();
-  private readonly texture = new ArtTexture(TEXTURE_PX, 1);
-  private readonly material = createArtMaterial(this.texture);
+  private art: ArmArt | null = null;
   private look: PersonLook | null = null;
   private held: THREE.Object3D | null = null;
   private shown: HandPair | null = null;
@@ -41,13 +61,11 @@ export class FirstPersonHands {
   wear(look: PersonLook): void {
     if (this.look === look) return;
     this.look = look;
-    for (const [group, side] of [[this.left, -1], [this.right, 1]] as const) {
-      for (const child of [...group.children]) { (child as THREE.Mesh).geometry.dispose(); child.removeFromParent(); }
-      const mesh = new THREE.Mesh(armGeometry(look, side, this.texture), this.material);
-      mesh.frustumCulled = false;
-      group.add(mesh);
-    }
+    this.takeOff();
+    this.art = new ArmArt();
+    for (const [group, side] of [[this.left, -1], [this.right, 1]] as const) group.add(this.art.arm(look, side));
   }
+  private takeOff(): void { this.art?.dispose(); this.art = null; for (const group of [this.left, this.right]) group.clear(); }
 
   /**
    * The one place for whatever the hand holds. The origin of `thing` is the palm, its size is in metres, as for the
@@ -61,11 +79,11 @@ export class FirstPersonHands {
   }
   get holding(): boolean { return this.held !== null; }
 
-  /** `rightHand` false while something else moves the right arm, like a toy. */
-  frame({ activity, seconds, deltaS, aspect, still, visible, rightHand }: { activity: HandsActivity; seconds: number; deltaS: number; aspect: number; still: boolean; visible: boolean; rightHand: boolean }): void {
+  /** `rightHand` false while something else moves the right arm, like a toy. `sunk` while one looks where no hands would be. */
+  frame({ activity, seconds, deltaS, aspect, still, visible, sunk = false, rightHand }: { activity: HandsActivity; seconds: number; deltaS: number; aspect: number; still: boolean; visible: boolean; sunk?: boolean; rightHand: boolean }): void {
     this.root.visible = visible;
     if (!visible) { this.shown = null; return; }
-    const wanted = fitHands(handPair({ ...activity, holding: this.holding }, seconds, still), aspect);
+    const place = fitHands(handPair({ ...activity, holding: this.holding }, seconds, still), aspect), wanted = sunk ? lowered(place) : place;
     // They come up from below instead of popping into the picture.
     this.shown = still ? wanted : mixHands(this.shown ?? lowered(wanted), wanted, 1 - Math.exp(-Math.max(0, deltaS) / TAKE_UP_S));
     this.put(this.left, this.shown.left);
@@ -77,9 +95,7 @@ export class FirstPersonHands {
 
   dispose(): void {
     this.hold(null);
-    for (const group of [this.left, this.right]) for (const child of group.children) (child as THREE.Mesh).geometry.dispose();
-    this.material.dispose();
-    this.texture.texture.dispose();
+    this.takeOff();
     this.root.removeFromParent();
   }
 
@@ -93,8 +109,14 @@ const lowered = (pair: HandPair): HandPair => ({ left: { ...pair.left, y: pair.l
 
 /** The whole arm with its palm at the origin; the thumb points to the middle of the picture. */
 export function armGeometry(look: PersonLook, side: -1 | 1, texture: ArtTexture): THREE.BufferGeometry {
-  const grid = viewArm(look, side), [x, y, z] = VIEW_PALM;
-  const geometry = artGeometry(gridFaces(grid, { underside: true }), texture).translate(-x * METRE, -y * METRE, -z * METRE);
+  const [px, py, pz] = VIEW_PALM, place = new THREE.Matrix4(), turn = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, "ZXY"), at = new THREE.Vector3(), size = new THREE.Vector3();
+  const pieces = viewArm(look, side).map(({ grid, size: [w, h, d], hinge: [x, y, z], turn: [bend, aside] }) => {
+    // The grid's upper middle goes to its hinge; a part hangs from there. Grids are already in the middle of x and z.
+    const piece = artGeometry(gridFaces(grid, { underside: true }), texture).translate(0, -grid.ny * METRE, 0);
+    return piece.applyMatrix4(place.compose(at.set(x - px, y - py, z - pz).multiplyScalar(METRE), turn.setFromEuler(euler.set(bend * RAD, 0, aside * RAD)), size.set(w / grid.nx, h / grid.ny, d / grid.nz)));
+  });
+  const geometry = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
   geometry.computeBoundingSphere();
   return geometry;
 }

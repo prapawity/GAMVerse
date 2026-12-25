@@ -22,8 +22,12 @@ export function eyeHeightM(stance: Stance, vehicleHeightM = 0): number {
   return stance === "lying" ? LYING_M : stance === "sitting" ? SITTING_M : FPP_EYE_HEIGHT_M;
 }
 
+/** At a table one leans back a little, so that the keyboard and the own hands are in the picture. */
+const SITTING_BACK_M = 0.3;
+export const stepBackM = (stance: Stance): number => (stance === "sitting" ? SITTING_BACK_M : 0);
+
 type Place = { x: number; y: number; z: number };
 /** Somebody stands so near that one would look at the world from inside their head. */
 export const insideSomebody = (eye: Place, feet: Place): boolean => Math.hypot(eye.x - feet.x, eye.z - feet.z) < INSIDE_SOMEBODY_M && Math.abs(eye.y - feet.y) < 3;
-/** During the glide the own body is drawn until the camera reaches it. */
-export const atOwnEyes = (camera: Place, eye: Place): boolean => Math.hypot(camera.x - eye.x, camera.y - eye.y, camera.z - eye.z) < OUT_OF_BODY_M;
+/** During the glide the own body is drawn until the camera reaches it, and again once the camera has left it. `beyondM` counts for eyes that had stepped back from a wall. */
+export const inOwnHead = (camera: Place, eye: Place, beyondM = 0): boolean => Math.hypot(camera.x - eye.x, camera.y - eye.y, camera.z - eye.z) < OUT_OF_BODY_M + beyondM;

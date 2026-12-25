@@ -2,14 +2,14 @@ import { wallPieces, type RoomLayout } from "@gammyverse/shared";
 
 // Names of people behind a wall only confuse at eye level, where every name of the map lies on one line.
 
-type Wall = { left: number; right: number; top: number; bottom: number };
+export type SightWall = { left: number; right: number; top: number; bottom: number };
 type Point = { x: number; z: number };
 /** Over a wall lower than this one sees people. */
 const LOOK_OVER_M = 1.3;
 const REFRESH_MS = 180;
 
 /** Walls as rectangles in map coordinates; doorways are open. */
-export function sightWalls(layout: RoomLayout): Wall[] {
+export function sightWalls(layout: RoomLayout): SightWall[] {
   return wallPieces(layout).filter((piece) => !piece.post && piece.height > LOOK_OVER_M).map((piece) => {
     const halfX = (piece.axis === "horizontal" ? piece.length : piece.thickness) / 2, halfZ = (piece.axis === "horizontal" ? piece.thickness : piece.length) / 2;
     return { left: piece.x - halfX, right: piece.x + halfX, top: piece.z - halfZ, bottom: piece.z + halfZ };
@@ -17,7 +17,7 @@ export function sightWalls(layout: RoomLayout): Wall[] {
 }
 
 /** Whether the straight way from `a` to `b` goes through a wall. */
-export function crossesWall(a: Point, b: Point, walls: readonly Wall[]): boolean {
+export function crossesWall(a: Point, b: Point, walls: readonly SightWall[]): boolean {
   const dx = b.x - a.x, dz = b.z - a.z;
   return walls.some((wall) => {
     let from = 0, to = 1;
@@ -33,7 +33,7 @@ export function crossesWall(a: Point, b: Point, walls: readonly Wall[]): boolean
 
 /** Remembers for a moment who is behind a wall: people walk slowly, frames come fast. */
 export class SightLines {
-  private readonly walls: Wall[];
+  private readonly walls: SightWall[];
   private readonly known = new Map<string, { hidden: boolean; untilMs: number }>();
   constructor(layout: RoomLayout) { this.walls = sightWalls(layout); }
 
@@ -45,5 +45,4 @@ export class SightLines {
     this.known.set(id, { hidden, untilMs: nowMs + REFRESH_MS + (this.known.size % 8) * 10 });
     return hidden;
   }
-  forget(): void { this.known.clear(); }
 }

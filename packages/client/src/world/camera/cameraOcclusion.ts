@@ -8,7 +8,7 @@ const OPACITY_SNAP_TOLERANCE_RATIO = 0.001;
 const SIGHTLINE_PADDING_M = 0.2;
 const FULL_OPACITY_RATIO = 1;
 
-/** Part of a batch that can fade by itself: its box in the world and how to change its opacity. */
+/** Part of a batch that can fade by itself: its box in the world, which its owner keeps up to date, and how to change its opacity. */
 export type FadingThing = { bounds: Box3; setOpacity(opacityRatio: number): void };
 
 type MaterialBinding = { original: Material; faded: Material };
@@ -99,7 +99,8 @@ class FadingOccluder {
 /** Fades registered walls/doors/props without moving the camera or changing its lens. */
 export class CameraOcclusion {
   private readonly occluders: FadingOccluder[] = [];
-  private things: { thing: FadingThing; bounds: Box3; opacityRatio: number }[] = [];
+  private things: { thing: FadingThing; opacityRatio: number }[] = [];
+  private readonly padded = new Box3();
   private readonly ray = new Ray();
   private readonly hitPoint = new Vector3();
   private readonly direction = new Vector3();
@@ -108,9 +109,9 @@ export class CameraOcclusion {
     this.occluders.push(new FadingOccluder(root));
   }
 
-  /** Fades parts of a batch. Their boxes stay where they are. */
+  /** Fades parts of a batch. */
   registerThings(things: readonly FadingThing[]): void {
-    for (const thing of things) this.things.push({ thing, bounds: thing.bounds.clone().expandByScalar(SIGHTLINE_PADDING_M), opacityRatio: FULL_OPACITY_RATIO });
+    for (const thing of things) this.things.push({ thing, opacityRatio: FULL_OPACITY_RATIO });
   }
 
   /** Restore the root's own materials and stop fading it, for objects removed from the scene. */
@@ -131,7 +132,8 @@ export class CameraOcclusion {
       occluder.update(active && occluder.intersects(this.ray, distanceM), blend);
     }
     for (const entry of this.things) {
-      const next = fadeStep(entry.opacityRatio, active && hitWithin(this.ray, entry.bounds, distanceM, this.hitPoint), blend);
+      const blocked = active && hitWithin(this.ray, this.padded.copy(entry.thing.bounds).expandByScalar(SIGHTLINE_PADDING_M), distanceM, this.hitPoint);
+      const next = fadeStep(entry.opacityRatio, blocked, blend);
       if (next === entry.opacityRatio) continue;
       entry.opacityRatio = next;
       entry.thing.setOpacity(next);

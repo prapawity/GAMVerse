@@ -11,7 +11,7 @@ export const EMPTY_STATE: FrameState = {
   places: [],
   booking: { dayMs: NINE, rooms: { state: "ready", items: [] }, mine: [], busy: false, problem: null, done: null },
   map: { view: "2d", whole: false, chairRide: { state: "off" }, behindMe: null, has3d: true }, furnish: null,
-  settings: { cameras: [], mics: [], speakers: [], camera: "", mic: "", speaker: "", behind: "real", lessNoise: true, messageSound: true, trying: false, level: 0 },
+  settings: { cameras: [], mics: [], speakers: [], camera: "", mic: "", speaker: "", behind: "real", lessNoise: true, messageSound: true, trying: false, trial: { micOpen: false, faults: { mic: null, camera: null }, tries: 0 }, noCamera: "settings.noDevice", noMic: "settings.noDevice", level: 0 },
   account: { signInName: "somsri", google: false, mayInstall: true }, invite: { link: null, busy: false, problem: null }, missed: { state: "ready", items: [] },
   may: { invite: true, furnish: true, runOffice: true, lookAfterSystem: false, speakToAll: true, hostTalk: false, record: true },
 };

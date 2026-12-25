@@ -4,18 +4,23 @@ import { DeviceSelect, LevelMeter } from "../frame/DeviceParts";
 import { Button, CameraTile, Choice, Switch } from "../kit";
 import type { CameraBackgroundMode } from "../media/cameraBackground";
 import { ConnectionTest, type ConnectionTestProps } from "../media/ConnectionTest";
+import type { MicrophoneInUse } from "../media/microphoneCare";
 import { chosenDevice, deviceLists } from "../office/devices";
 import { browserTrial, DeviceTrial } from "../office/deviceTrial";
+import { besideTalk } from "../office/talkMicTrial";
 import { playTrialSound } from "../office/trialSound";
 import { speak, type Said } from "../frame/said";
 import { useWords } from "../words/useWords";
 import { DeviceProblems } from "./DeviceProblems";
-import { deviceFault, deviceNews, emptyListWord, NO_FAULTS, soundWord, type DeviceFaults } from "./deviceState";
+import { deviceNews, emptyListWord, soundWord } from "./deviceState";
+import { NOT_TRIED, trialListener, trialRuns } from "./trialState";
 
 export interface DeviceCheckProps {
   camera: string; mic: string; speaker: string; background: CameraBackgroundMode; lessNoise: boolean;
   /** Our own filter does not run on this computer. */
   noiseFallback: boolean;
+  /** My mic is on in a talk; this window also opens inside the office. */
+  micOn: boolean; micInUse(): MicrophoneInUse | null;
   /** The office whose line can be tried; without one there is no test. */
   line?: ConnectionTestProps;
   onDevice(kind: "mic" | "camera" | "speaker", id: string): Promise<void>; onBackground(mode: CameraBackgroundMode): Promise<void>; onLessNoise(on: boolean): void;
@@ -23,25 +28,19 @@ export interface DeviceCheckProps {
 const maySpeaker = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
 
 /** Mic, camera and speaker of this computer. The trial starts with a press, so that no camera light surprises anybody, and nothing is sent. */
-export function DeviceCheck({ camera, mic, speaker, background, lessNoise, noiseFallback, line, onDevice, onBackground, onLessNoise }: DeviceCheckProps) {
-  const say = useWords(), [found, setFound] = useState<readonly MediaDeviceInfo[]>([]), [trying, setTrying] = useState(false), [picture, setPicture] = useState<MediaStream | null>(null), [level, setLevel] = useState(0), [micOpen, setMicOpen] = useState(false), [faults, setFaults] = useState<DeviceFaults>(NO_FAULTS), [tries, setTries] = useState(0), [note, setNote] = useState<{ said: Said; problem: boolean } | null>(null), video = useRef<HTMLVideoElement>(null);
+export function DeviceCheck({ camera, mic, speaker, background, lessNoise, noiseFallback, micOn, micInUse, line, onDevice, onBackground, onLessNoise }: DeviceCheckProps) {
+  const say = useWords(), [found, setFound] = useState<readonly MediaDeviceInfo[]>([]), [picture, setPicture] = useState<MediaStream | null>(null), [level, setLevel] = useState(0), [shown, setShown] = useState(NOT_TRIED), { micOpen, faults, tries } = shown, [note, setNote] = useState<{ said: Said; problem: boolean } | null>(null), video = useRef<HTMLVideoElement>(null);
   const look = useMemo(() => () => { void navigator.mediaDevices?.enumerateDevices().then(setFound, () => undefined); }, []);
-  const [trial] = useState(() => new DeviceTrial(browserTrial, {
-    // A fault stays until its own device works or the trial ends, so nothing jumps while somebody checks again.
-    trying: (on) => { setTrying(on); if (on) setTries((count) => count + 1); else setFaults(NO_FAULTS); }, level: setLevel,
-    picture: (stream) => { setPicture(stream); if (stream) { setFaults((now) => ({ ...now, camera: null })); look(); } },
-    micOpen: (on) => { setMicOpen(on); if (on) { setFaults((now) => ({ ...now, mic: null })); look(); } },
-    failed: (device, cause) => setFaults((now) => ({ ...now, [device]: deviceFault(device, cause) })),
-  }));
+  const [trial] = useState(() => new DeviceTrial(besideTalk(browserTrial, micInUse), trialListener({ change: setShown, picture: setPicture, level: setLevel, opened: look })));
   const chosen = { camera, mic, background };
   useEffect(() => {
     look();
     navigator.mediaDevices?.addEventListener("devicechange", look);
     return () => { navigator.mediaDevices?.removeEventListener("devicechange", look); trial.stop(); };
   }, [look, trial]);
-  useEffect(() => { void trial.again(chosen); }, [trial, camera, mic, background]);
+  useEffect(() => { void trial.again(chosen); }, [trial, camera, mic, background, micOn]);
   useEffect(() => { if (video.current) video.current.srcObject = picture; }, [picture]);
-  const lists = deviceLists(found, { camera: say("settings.camera"), mic: say("settings.mic"), speaker: say("settings.speaker") }, maySpeaker()), running = trying && !(faults.mic && faults.camera);
+  const lists = deviceLists(found, { camera: say("settings.camera"), mic: say("settings.mic"), speaker: say("settings.speaker") }, maySpeaker()), running = trialRuns(shown);
   const start = () => { setNote(null); void trial.start(chosen); };
   const tried = (work: Promise<void>, said: Said) => { setNote(null); void work.catch(() => setNote({ said, problem: true })); };
   const play = () => { setNote({ said: [soundWord(true, lists.speakers.length)], problem: false }); void playTrialSound(speaker).catch(() => setNote({ said: [soundWord(false, lists.speakers.length)], problem: true })); };

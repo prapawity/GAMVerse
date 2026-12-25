@@ -296,6 +296,8 @@
 .f-furnish-tools > .f-furnish-problem { flex-basis: 100%; }
 
 /* a phone */
+/* Two refused devices, the way out and its button stand on one page. */
+.is-phone .k-page .e-problems { gap: var(--s2); line-height: var(--lh-tight); }
 .f-frame.is-phone { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 .is-phone > .f-stage, .f-frame.is-phone.is-full > .f-stage { grid-area: 2 / 1; }
 .is-phone > .f-bar { grid-area: 3 / 1; }

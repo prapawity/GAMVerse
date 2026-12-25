@@ -4,6 +4,8 @@ import { useWords } from "../words/useWords";
 import { Button, CameraTile, Choice, Pages, Panel, PanelPart, Switch, type IconName } from "../kit";
 import { DeviceSelect, LevelMeter } from "./DeviceParts";
 import { useFrame, useMainPlace, useRoom, useViews, useWishes } from "./frameContext";
+import { DeviceProblems } from "../settings/DeviceProblems";
+import { deviceNews } from "../settings/deviceState";
 import type { Behind } from "./frameState";
 import type { OtherTool } from "./frameWishes";
 
@@ -33,19 +35,25 @@ function SoundAndCamera() {
   const lessNoise = useFrame((state) => state.settings.lessNoise);
   const messageSound = useFrame((state) => state.settings.messageSound);
   const trying = useFrame((state) => state.settings.trying);
+  const { micOpen, faults, tries } = useFrame((state) => state.settings.trial);
+  const noCamera = useFrame((state) => state.settings.noCamera);
+  const noMic = useFrame((state) => state.settings.noMic);
+  const problems = deviceNews(faults).problems;
   // The trial starts with a press, so that no camera light surprises anybody, and ends with this part.
   const end = useRef(wishes.tryDevices);
   useEffect(() => { const run = end.current; return () => run(false); }, []);
   const trial = <div className="f-trial"><CameraTile name={say("tile.onlyYou")} voice="micOff">{trying && cameras.length > 0 ? views.trialCamera() : undefined}</CameraTile>
     <Button wide icon="camera" off={trying} word={say(trying ? "settings.stopTrying" : "settings.tryDevices")} onPress={() => wishes.tryDevices(!trying)} /></div>;
-  const picker = <DeviceSelect icon="camera" name={say("settings.camera")} choices={cameras} chosen={camera} onChoose={(id) => wishes.chooseDevice("camera", id)} />;
+  const picker = <DeviceSelect icon="camera" name={say("settings.camera")} none={say(noCamera)} choices={cameras} chosen={camera} onChoose={(id) => wishes.chooseDevice("camera", id)} />;
   const behindMe = <Choice<Behind> look="short" nameShown name={say("settings.behindMe")} value={behind} onChoose={wishes.setBehind}
     answers={[{ value: "real", word: say("settings.behindReal") }, { value: "blurred", word: say("settings.behindBlurred") }, { value: "picture", word: say("settings.behindPicture") }]} />;
-  return <Pages count="pages">
+  // The answer of a check is brought into sight, also when somebody has turned the page to choose a mic.
+  return <Pages count="pages" keep={problems.length > 0 ? { id: `${problems.join()} ${tries}`, at: 0 } : null}>
+    {problems.length > 0 && <DeviceProblems faults={faults} tries={tries} onAgain={() => wishes.tryDevices(true)} />}
     {phone ? trial : <div className="f-mirror">{trial}<div>{picker}{behindMe}</div></div>}
     {phone && picker}
     {phone && behindMe}
-    <PanelPart><DeviceSelect icon="mic" name={say("settings.mic")} choices={mics} chosen={mic} onChoose={(id) => wishes.chooseDevice("mic", id)} />{trying && <Meter />}</PanelPart>
+    <PanelPart><DeviceSelect icon="mic" name={say("settings.mic")} none={say(noMic)} choices={mics} chosen={mic} onChoose={(id) => wishes.chooseDevice("mic", id)} />{micOpen && <Meter />}</PanelPart>
     <PanelPart><div className="f-line is-low">
       <DeviceSelect icon="sound" name={say("settings.speaker")} choices={speakers} chosen={speaker} onChoose={(id) => wishes.chooseDevice("speaker", id)} />
       <Button icon="play" word={say("settings.playSound")} onPress={() => wishes.playSound()} />

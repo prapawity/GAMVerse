@@ -30,6 +30,8 @@ export interface MicrophoneFacts {
   /** The person had it on, came to another group, and it is off there. */
   readonly offInNewGroup: boolean;
 }
+/** The mic that a talk has open. track null: it changes to another device at this moment. */
+export interface MicrophoneInUse { readonly track: MediaStreamTrack | null }
 export type MicrophoneSaying = "back";
 export const NO_MICROPHONE_FACTS: MicrophoneFacts = { on: false, canTurnOn: false, interrupted: false, silent: false, stopped: null, found: null, offInNewGroup: false };
 
@@ -82,6 +84,12 @@ export class MicrophoneCare {
   constructor(private readonly dependencies: MicrophoneCareDependencies) {}
 
   readonly facts = (): MicrophoneFacts => this.state;
+  /** null: my mic is off, or I am in no talk. */
+  readonly inUse = (): MicrophoneInUse | null => {
+    if (!this.state.on) return null;
+    const track = this.track && capturedTrack(this.track);
+    return { track: track?.readyState === "live" ? track : null };
+  };
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };

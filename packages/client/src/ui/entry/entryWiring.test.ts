@@ -9,7 +9,8 @@ import test from "node:test";
 const ASKED_FOR: Record<string, string[]> = {
   "../OfficeApp.tsx": ["wayBack(", "if (back.notice) setEntryNotice(back.notice);\n    leaveAddress();", "noticeAtSignIn(shown, answer.paused)", "noticeAfterLoss(end, problem.wasInside, message)", "cover={initialLobbyLoading && <EntryWait", "cover={entering && <OfficeEntryWait", "<InvitationGate", "onStay=", "<WayIn ", "savedLookText(", "language: personSettings.shown().language });"],
   "../office/OfficeStage.tsx": ["withCampusNames(layout, say)", "walkablePlaces(named)", "layout={named}"],
-  "../settings/DeviceCheck.tsx": ["<DeviceProblems faults={faults}", "{micOpen && <LevelMeter", "soundWord(true, lists.speakers.length)"],
+  "../settings/DeviceCheck.tsx": ["besideTalk(browserTrial, micInUse)", "background, micOn]", "<DeviceProblems faults={faults}", "{micOpen && <LevelMeter", "soundWord(true, lists.speakers.length)"],
+  "../office/useDevices.ts": ["besideTalk(browserTrial", "trialListener({", "trialRuns(tried)", "background, micOn]"],
   "../PlatformSwitches.tsx": ["pressSwitch(enabled)", "<Question"],
   "./InvitationGate.tsx": ["return <InvitationAnswer"],
   "./PasswordResetPage.tsx": ["if (done) return <PasswordSaved", ": stepToSignIn(endpoint, username)"],

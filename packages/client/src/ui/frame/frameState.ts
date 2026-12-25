@@ -2,6 +2,8 @@ import type { BarState } from "../kit/barLook";
 import type { IconName, PersonState } from "../kit/icons";
 import type { MissingState } from "../kit/StateNote";
 import type { Wish } from "./frameWishes";
+import type { TrialState } from "../settings/trialState";
+import type { PlainKey } from "../words/words";
 import type { Said } from "./said";
 
 /**
@@ -162,6 +164,8 @@ export interface DeviceSettings {
   readonly camera: string; readonly mic: string; readonly speaker: string;
   readonly behind: Behind; readonly lessNoise: boolean; readonly messageSound: boolean;
   /** Camera and mic run for me alone. They start with a press, never by themselves. */ readonly trying: boolean;
+  /** What the trial has shown: whether the mic hears something, and what is wrong with each device. */ readonly trial: Pick<TrialState, "micOpen" | "faults" | "tries">;
+  /** Why the list of cameras or of mics is empty. */ readonly noCamera: PlainKey; readonly noMic: PlainKey;
   /** How loud the chosen mic hears me now, 0 to 1. Changes many times a second. */ readonly level: number;
 }
 export interface DeviceChoice { readonly id: string; readonly name: string }

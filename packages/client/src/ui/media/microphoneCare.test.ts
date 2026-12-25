@@ -218,3 +218,10 @@ test("the notice of a new conversation waits until its button works", async () =
   const c = computer(); await flush(); c.on(); c.care.sessionChanged({ muted: true, connected: false }); c.care.arrived(ALONE, false); c.care.arrived(SAME, true);
   assert.equal(c.says(), null); c.off(); assert.equal(c.says(), "sound.offInNewGroup");
 });
+
+test("the mic of a talk is told only while it is on: with its track, or without one while the device changes", async () => {
+  const c = computer(); await flush(); assert.equal(c.care.inUse(), null);
+  c.on(); assert.equal(c.care.inUse()?.track, c.source);
+  c.source.readyState = "ended"; assert.deepEqual(c.care.inUse(), { track: null });
+  c.off(); assert.equal(c.care.inUse(), null);
+});

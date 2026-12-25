@@ -12,7 +12,7 @@ import { speak, type Said } from "../frame/said";
 import type { useJourneys } from "../journeys/useJourneys";
 import type { CameraBackgroundMode } from "../media/cameraBackground";
 import type { LocalPreviewTile } from "../media/localPreviewTile";
-import type { MicrophoneFacts } from "../media/microphoneCare";
+import type { MicrophoneFacts, MicrophoneInUse } from "../media/microphoneCare";
 import type { MicrophoneAfterLoss } from "../media/officeVoiceIntent";
 import { isCapturing } from "../media/share/shareView";
 import type { MyScreen } from "../media/share/useScreenShare";
@@ -75,7 +75,7 @@ export interface OfficeStageProps {
   readonly following: { readonly sessionId: string; readonly name: string } | null; readonly followers: readonly { readonly followerSessionId: string; readonly followerName: string }[];
   readonly waves: ReturnType<typeof useWaves>["waves"]; readonly social: ReturnType<typeof useOfficeSocial>; readonly air: OnAir | null;
   readonly recording: ReturnType<typeof useMeetingRecording>; readonly viewer: ReturnType<typeof useRemoteMediaViewer>;
-  readonly voice: { readonly connected: boolean; readonly busy: boolean; readonly reconnecting: boolean; readonly problem: VoiceProblem | null; readonly micAfterLoss: MicrophoneAfterLoss | null; /** The office line is lost, and the sound still gets through. */ readonly held: boolean; readonly mic: boolean; readonly micFacts: MicrophoneFacts; readonly camera: boolean; readonly screen: Pick<MyScreen, "view" | "picture">; readonly own: readonly LocalPreviewTile[]; readonly notice: string | null; readonly error: string | null; readonly headphonesOff: boolean; readonly soundBlocked: boolean; loudnessOf(username: string): number };
+  readonly voice: { readonly connected: boolean; readonly busy: boolean; readonly reconnecting: boolean; readonly problem: VoiceProblem | null; readonly micAfterLoss: MicrophoneAfterLoss | null; /** The office line is lost, and the sound still gets through. */ readonly held: boolean; readonly mic: boolean; readonly micFacts: MicrophoneFacts; micInUse(): MicrophoneInUse | null; readonly camera: boolean; readonly screen: Pick<MyScreen, "view" | "picture">; readonly own: readonly LocalPreviewTile[]; readonly notice: string | null; readonly error: string | null; readonly headphonesOff: boolean; readonly soundBlocked: boolean; loudnessOf(username: string): number };
   readonly devices: { readonly camera: string; readonly mic: string; readonly speaker: string; readonly background: CameraBackgroundMode; readonly lessNoise: boolean };
   readonly invite: { readonly link: string | null; readonly busy: boolean; readonly failed: boolean };
   readonly look: MapLook; readonly throughEyes: boolean; readonly google: boolean; readonly mayInstall: boolean;
@@ -113,7 +113,7 @@ export function OfficeStage(props: OfficeStageProps) {
   const bookings = useOfficeBookings({ endpoint, office, username: me, zones, room: line.room, looking: ui.panel === "rooms", tell: ui.tell });
   const activities = useActivity(endpoint, office.id, ui.panel === "missed");
   const members = useOfficeDirectory(endpoint, office.id, line.status).members;
-  const tried = useDevices({ looking: ui.panel === "settings", ...devices, store: ui.store, shelf, tell: ui.tell });
+  const tried = useDevices({ looking: ui.panel === "settings", ...devices, store: ui.store, shelf, micOn: voice.micFacts.on, micInUse: voice.micInUse });
 
   // Where everybody is: the rule of the office for me, their own place for the others.
   const zoneAt = (person: Pick<OfficePerson, "x" | "z">) => smallestZoneAt(zones, person), mine = props.playersRef.current.get(line.mySession ?? "");
@@ -168,7 +168,7 @@ export function OfficeStage(props: OfficeStageProps) {
     reservations: bookings.reservations, bookingBusy: bookings.busy, booked: bookings.done, dayMs, matters, invite: { link: props.invite.link, busy: props.invite.busy, problem: props.invite.failed ? say("media.failed") : null },
     chats: (people) => chatsOf({ ...chat, me, people, openId: reading, online: !lost, newWhenOpened: ui.chat?.unread ?? 0 }),
     missed: activities.state === "ready" ? { state: "ready", items: missedOf(activities.items, props.waves, me, nameOfUser, (username) => pictures.get(username) ?? null, (said) => speak(say, said)) } : activities,
-    settings: { cameras: tried.cameras, mics: tried.mics, speakers: tried.speakers, camera: tried.camera, mic: tried.mic, speaker: tried.speaker, behind: BEHIND[devices.background], lessNoise: devices.lessNoise, messageSound, trying: tried.trying },
+    settings: { ...tried.shown, behind: BEHIND[devices.background], lessNoise: devices.lessNoise, messageSound },
     furnish: furnishing.state, look: props.look, throughEyes: props.throughEyes, loudnessOf: voice.loudnessOf, pictureOf: characterFaceUrl, speak: (said) => speak(say, said),
   };
   // The whole description each time; the store tells only those parts that really say something new.

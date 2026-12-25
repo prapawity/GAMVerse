@@ -43,7 +43,7 @@ test("the pages after the sign-in speak Thai too", async () => {
   const { WayIn } = await import("./WayIn"), { LobbyGuide } = await import("../lobby/LobbyGuide"), { AccountDialog } = await import("../lobby/AccountDialog"), { SettingsWindow } = await import("../settings/SettingsWindow");
   const { ProfileDialog } = await import("../workspace/ProfileDialog"), { SignOutDialog } = await import("../workspace/SignOutDialog"), { CreateOfficeDialog } = await import("../workspace/CreateOfficeDialog"), { PasswordDialog } = await import("./PasswordDialog");
   const { defaultOfficeTeamName } = await import("../workspace/teamNames");
-  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: true, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const, onOff = { on: true, change: nothing };
+  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: true, micOn: false, micInUse: () => null, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const, onOff = { on: true, change: nothing };
   inThai("way in", React.createElement(WayIn, { office: "บ้านสวน", devices, skip: false, busy: false, error: null, onSkip: nothing, onBack: nothing, onGo: nothing }));
   inThai("guide", React.createElement(LobbyGuide, { onClose: nothing }));
   inThai("account", React.createElement(AccountDialog, { name: "สมศรี", username: "somsri", maintainer: true, install: { canInstall: true, installed: false, promptInstall: async () => {} }, password: true, onName: nothing, onPassword: nothing, onSettings: nothing, onSignOut: nothing, onClose: nothing }));

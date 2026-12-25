@@ -135,7 +135,7 @@ test("after a question the keyboard goes on at the button that asked, or at the 
 
 test("the settings do not speak of 'this page' where they mean the way in", async () => {
   const { SettingsWindow } = await import("../settings/SettingsWindow"), nothing = () => {}, onOff = { on: false, change: nothing };
-  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const;
+  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, micOn: false, micInUse: () => null, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const;
   const html = draw(React.createElement(SettingsWindow, { part: "screen", onPart: nothing, idle: onOff, power: onOff, skipWayIn: onOff, devices, account: null, onClose: nothing }));
   assert.match(html, /Go straight into the office, without the page that tries mic and camera/);
   assert.doesNotMatch(html, /Without this page/);
@@ -150,7 +150,7 @@ test("the first figure page says why it cannot go on, until a figure is chosen",
 
 test("the switch of the way in stands before the devices, where nobody has to scroll for it", async () => {
   const { WayIn } = await import("./WayIn"), nothing = () => {};
-  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const;
+  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, micOn: false, micInUse: () => null, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const;
   const html = draw(React.createElement(WayIn, { office: "Garden House", devices, skip: false, busy: false, error: null, onSkip: nothing, onBack: nothing, onGo: nothing }));
   assert.ok(html.indexOf("Go in at once next time") < html.indexOf("e-check"));
   assert.doesNotMatch(html, /f-meter/, "no meter before the mic is open");
@@ -158,7 +158,7 @@ test("the switch of the way in stands before the devices, where nobody has to sc
 
 test("the line to an office can be tried on the way in and in the settings, and only when there is an office", async () => {
   const { WayIn } = await import("./WayIn"), { SettingsWindow } = await import("../settings/SettingsWindow"), nothing = () => {}, off = { on: false, change: nothing };
-  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const, line = { place: { endpoint: "", officeId: "o" }, inTalk: false };
+  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, micOn: false, micInUse: () => null, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const, line = { place: { endpoint: "", officeId: "o" }, inTalk: false };
   const wayIn = (given: object) => draw(React.createElement(WayIn, { office: "Garden House", devices: { ...devices, ...given }, skip: false, busy: false, error: null, onSkip: nothing, onBack: nothing, onGo: nothing }));
   const settings = draw(React.createElement(SettingsWindow, { part: "sound", onPart: nothing, idle: off, power: off, skipWayIn: off, devices: { ...devices, line }, account: null, onClose: nothing }));
   assert.match(wayIn({ line }), /<button.*Test my connection/);

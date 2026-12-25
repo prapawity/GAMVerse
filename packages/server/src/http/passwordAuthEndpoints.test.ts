@@ -7,10 +7,11 @@ import { registerPasswordAuthEndpoints } from "./passwordAuthEndpoints.js";
 const RIGHT = "correct-horse-1";
 function harness(options: { open?: () => Promise<boolean>; session?: { username: string } | null } = {}) {
   let time = 0, checks = 0, accounts = 0;
+  const guard = createSignInGuard(() => time);
   const handlers = new Map<string, (request: HttpRequest, response: HttpResponse) => Promise<void>>();
   const answer = async (_username: unknown, password: unknown) => { checks += 1; await new Promise((resolve) => setImmediate(resolve)); return password === RIGHT ? { sessionToken: "token", user: { username: "u" } } : { error: "Username or password is incorrect." }; };
   registerPasswordAuthEndpoints({ post: (path, handler) => { handlers.set(path, handler); } }, {
-    setSessionCookie: () => {}, guard: createSignInGuard(() => time), session: (async () => options.session ?? null) as never,
+    setSessionCookie: () => {}, guard, session: (async () => options.session ?? null) as never,
     login: answer as never, changePassword: answer as never, registrationOpen: options.open ?? (async () => true),
     register: (async () => { accounts += 1; return { sessionToken: "token", user: { username: "u" } }; }) as never,
   });
@@ -20,7 +21,7 @@ function harness(options: { open?: () => Promise<boolean>; session?: { username:
     await handlers.get(path)!({ body, header: () => undefined, socket: { remoteAddress: address } } as unknown as HttpRequest, response);
     return out;
   };
-  return { post, wait: (ms: number) => { time += ms; }, checks: () => checks, accounts: () => accounts };
+  return { post, guard, wait: (ms: number) => { time += ms; }, checks: () => checks, accounts: () => accounts };
 }
 
 test("the 11th wrong password for an account is not checked any more, also when all come at once", async () => {
@@ -55,6 +56,23 @@ test("one address cannot try one password on every account", async () => {
   const h = harness();
   for (let i = 0; i < WRONG_PASSWORDS_PER_ADDRESS; i++) assert.equal((await h.post("/auth/login", { username: `person-${i}`, password: "Summer2026" })).status, 401);
   assert.equal((await h.post("/auth/login", { username: "person-next", password: "Summer2026" })).status, 429);
+});
+
+test("a blocked address cannot fill the memory with names, nor use up the tries of an account", async () => {
+  const h = harness();
+  for (let i = 0; i < 20_000; i++) await h.post("/auth/login", { username: `name-${i}`, password: "wrong-guess" }, "203.0.113.9");
+  assert.deepEqual([h.checks(), h.guard.rememberedAccounts()], [WRONG_PASSWORDS_PER_ADDRESS, WRONG_PASSWORDS_PER_ADDRESS]);
+  // One account without tries left does not use up those of the address: colleagues there still sign in.
+  for (let i = 0; i < 1_000; i++) await h.post("/auth/login", { username: "alice", password: "wrong-guess" });
+  assert.equal((await h.post("/auth/login", { username: "bob", password: RIGHT })).status, 200);
+});
+
+test("a home with an IPv6 network gets no more tries than one address, and its neighbours keep theirs", async () => {
+  const h = harness();
+  const guess = (address: string) => h.post("/auth/login", { username: "alice", password: "wrong-guess" }, address);
+  for (let i = 0; i < 100; i++) await guess(`2001:db8:1:2::${i.toString(16)}`);
+  assert.equal(h.checks(), 10);
+  assert.equal((await guess("2001:db8:1:3::1")).status, 401);
 });
 
 test("the current password cannot be guessed with a stolen session, and none is accepted without a session", async () => {

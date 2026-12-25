@@ -18,11 +18,12 @@ export function createSignInGuard(now?: () => number) {
   return {
     /** Runs the check only when there are tries left. Each try counts from its start, so many at once do not slip through. */
     async password<T extends object>(address: string, username: unknown, check: () => Promise<T>): Promise<T | { retryAfter: number }> {
+      // The address first: one that has no tries left must not make this remember every name it sends.
+      const addressWait = perAddress.check(address);
+      if (addressWait > 0) return { retryAfter: addressWait };
       const account = `${address} ${typeof username === "string" ? username.trim().toLowerCase().slice(0, 64) : ""}`;
       const accountWait = perAccount.check(account);
-      if (accountWait > 0) return { retryAfter: accountWait };
-      const addressWait = perAddress.check(address);
-      if (addressWait > 0) { perAccount.release(account); return { retryAfter: addressWait }; }
+      if (accountWait > 0) { perAddress.release(address); return { retryAfter: accountWait }; }
       let wrong = false;
       try {
         const result = await check();
@@ -32,6 +33,8 @@ export function createSignInGuard(now?: () => number) {
     },
     /** 0 when one more account may be registered from this address, otherwise the seconds to wait. */
     registration: (address: string) => registrations.check(address),
+    /** How many pairs of account and address are remembered. */
+    rememberedAccounts: perAccount.size,
   };
 }
 export type SignInGuard = ReturnType<typeof createSignInGuard>;

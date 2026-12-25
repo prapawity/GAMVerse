@@ -3,7 +3,7 @@ import test from "node:test";
 import type { HttpRequest, HttpResponse } from "../../http/middleware.js";
 import { maintainerClearEmail, maintainerUnlinkGoogle } from "./googleMaintainer.js";
 import { clientKey } from "../../http/clientKey.js";
-import { registerGoogleRoutes, type GoogleRouteInternals } from "./googleRoutes.js";
+import { AUTH_RATE_LIMIT, registerGoogleRoutes, type GoogleRouteInternals } from "./googleRoutes.js";
 import { createOAuthState, OAUTH_STATE_COOKIE } from "./oauthState.js";
 import { readStateSecret } from "./googleConfig.js";
 
@@ -191,7 +191,7 @@ test("callback: rate limited requests redirect to the client with google_rate_li
   const s = stateFor("login");
   let last: Awaited<ReturnType<typeof h.call>> | undefined;
   // Same socket address for every request: reuse the harness but pin the address.
-  for (let i = 0; i < 25; i += 1) { counter -= 1; last = await h.call("GET /auth/google/callback", { query: { code: "c", state: s.state }, cookie: s.cookie }); }
+  for (let i = 0; i <= AUTH_RATE_LIMIT; i += 1) { counter -= 1; last = await h.call("GET /auth/google/callback", { query: { code: "c", state: s.state }, cookie: s.cookie }); }
   assert.equal(last!.redirects[0], `${CLIENT}/?error=google_rate_limited`);
   assert.deepEqual(last!.cleared, [OAUTH_STATE_COOKIE]);
 });
@@ -236,6 +236,16 @@ test("password set: auth required, success, already-has-password 409, invalid 40
   assert.equal((await harness({ session, setResult: { error: "New password must be between 8 and 128 characters." } }).call("POST /auth/password/set", { body: { newPassword: "x" } })).status, 400);
 });
 
+test("100 people of one office sign in with Google in the same minute, from one address or one IPv6 network", async () => {
+  const h = harness({ existing: user() });
+  for (const address of [() => "198.51.100.7", (i: number) => `2001:db8:7:7::${i.toString(16)}`]) for (let i = 1; i <= 100; i++) {
+    const { cookie, state } = stateFor("login");
+    const started = await h.call("GET /auth/google/start", { address: address(i), query: { intent: "login" } });
+    const back = await h.call("GET /auth/google/callback", { address: address(i), query: { code: "c", state }, cookie });
+    assert.deepEqual([started.status, back.redirects], [302, [`${CLIENT}/`]], `person ${i}`);
+  }
+});
+
 test("password set: suspended 403, reauth when session issuance fails, 429 when rate limited", async () => {
   const session = { username: "alice", role: "user" as const };
   const suspended = await harness({ session, setResult: { error: "This account is suspended. Contact a maintainer.", code: "suspended" } }).call("POST /auth/password/set", { body: { newPassword: "longenough1" } });
@@ -247,7 +257,7 @@ test("password set: suspended 403, reauth when session issuance fails, 429 when 
   const key = "POST /auth/password/set";
   // Same socket address for every call: the limiter is keyed by client address.
   let last = 0;
-  for (let i = 0; i < 25; i++) last = (await h.callFrom("10.9.9.9", key, { body: { newPassword: "longenough1" } })).status;
+  for (let i = 0; i <= AUTH_RATE_LIMIT; i++) last = (await h.callFrom("10.9.9.9", key, { body: { newPassword: "longenough1" } })).status;
   assert.equal(last, 429);
 });
 

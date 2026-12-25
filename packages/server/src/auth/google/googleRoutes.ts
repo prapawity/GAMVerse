@@ -13,7 +13,8 @@ import { createOAuthState, OAUTH_STATE_COOKIE, OAUTH_STATE_TTL_MS, readOAuthStat
 import { buildGoogleAuthUrl, exchangeGoogleCode, verifyGoogleIdToken } from "./googleTokens.js";
 import type { PlatformRole } from "../service.js";
 
-const AUTH_RATE_LIMIT = 20;
+/** Room for 100 people of one office, who share one address, in the same minute. Signing in takes two requests, a new account three. */
+export const AUTH_RATE_LIMIT = 300;
 const AUTH_RATE_WINDOW_MS = 60_000;
 const COOKIE_PATH = "/auth/google";
 const PENDING_TOKEN_FORMAT = /^[A-Za-z0-9_-]{30,100}$/;

@@ -13,6 +13,7 @@ import { lastMapEditor } from "./lastMapEditor.js";
 import { countPropsCutOff, DEFAULT_MAP_SIZE, isPropInside, type MapSize } from "./propBoundary.js";
 import { createRemovalGuard, type RemovalGuard } from "./removalGuard.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
+import { PropAuthors } from "./propAuthors.js";
 import { MAP_LIMITS, campusWorldFromConfig, isPositionWalkable, isValidPropInteraction, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 export type OfficePersistenceDependencies = {
@@ -200,7 +201,9 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     client.release();
   }
 }
-export type OfficePropOpsResult = { configVersion: number; applied: number; conflicts: PropOpConflict[] };
+export type OfficePropOpsResult = { configVersion: number; applied: number; conflicts: (PropOpConflict & { changedBy?: string | null })[] };
+
+const propAuthors = new PropAuthors();
 
 type PropOpsStorage = NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>;
 type PropOpsChange = { username: string; role: string; ops: PropOp[]; removals: RemovalGuard };
@@ -223,12 +226,13 @@ export async function applyOfficePropOps(username: string, officeId: string, val
   if (!role) throw new Error("Office not found or access denied.");
   if (typeof value !== "object" || value === null) throw new Error("Office props are invalid.");
   const ops = parsePropOps((value as { ops?: unknown }).ops);
-  return new Promise<OfficePropOpsResult>((resolve, reject) => {
+  const result = await new Promise<OfficePropOpsResult>((resolve, reject) => {
     let queue = propOpsQueues.get(officeId);
     if (!queue) { queue = { pending: [], running: false }; propOpsQueues.set(officeId, queue); }
     queue.pending.push({ storage, username, role, ops, removals: dependencies.removals ?? officeRemovals, resolve, reject });
     if (!queue.running) { queue.running = true; void drainPropOps(officeId, queue); }
   });
+  return result.conflicts.length ? { ...result, conflicts: await propAuthors.named(storage, officeId, result.conflicts) } : result;
 }
 
 async function drainPropOps(officeId: string, queue: { pending: PropOpsRequest[]; running: boolean }) {
@@ -300,6 +304,7 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
     );
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
+    changes.forEach((change, index) => propAuthors.note(officeId, change.username, change.ops, results[index]!.conflicts));
     return results.map((result) => ({ ...result, configVersion: next.rows[0]!.config_version }));
   } catch (error) {
     for (const giveBack of giveBackRemovals.reverse()) giveBack();

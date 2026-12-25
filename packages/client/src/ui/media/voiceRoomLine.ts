@@ -34,7 +34,7 @@ export class VoiceRoomLine {
       (room as EventRoom).on(event, handler);
       this.removers.push(() => { (room as EventRoom).off(event, handler); });
     };
-    this.watch = path ? new VoicePathWatch(path, silentMs => this.silentFor(silentMs), undefined) : null;
+    this.watch = path ? new VoicePathWatch(path, (silentMs, proven) => this.silentFor(silentMs, proven)) : null;
     bind(events.SignalReconnecting, () => { this.signalLost = true; this.watch?.hurry(); });
     bind(events.Reconnecting, () => this.libraryRebuilds());
     bind(events.Reconnected, () => this.libraryIsBack());
@@ -56,8 +56,10 @@ export class VoiceRoomLine {
   private libraryIsBack(): void {
     this.endRebuild();
     this.signalLost = false;
-    this.works = true;
     this.watch?.start();
+    // The library is content before the sound gets through again. Without a watch its word must do.
+    if (this.watch && !this.works) return;
+    this.works = true;
     this.listener.works(true);
   }
   private endRebuild(): void {
@@ -65,8 +67,8 @@ export class VoiceRoomLine {
     this.cancelRebuildLimit?.();
     this.cancelRebuildLimit = null;
   }
-  private silentFor(silentMs: number): void {
-    this.show(silentMs < (this.signalLost ? VOICE_SILENT_WITHOUT_SIGNAL_LIMIT_MS : VOICE_SILENT_LIMIT_MS));
+  private silentFor(silentMs: number, proven: boolean): void {
+    if (proven || this.works) this.show(silentMs < (this.signalLost ? VOICE_SILENT_WITHOUT_SIGNAL_LIMIT_MS : VOICE_SILENT_LIMIT_MS));
     if (silentMs >= (this.signalLost ? VOICE_LIBRARY_RESUME_LIMIT_MS : VOICE_SILENT_LIMIT_MS)) this.listener.lost();
   }
   private show(works: boolean): void {

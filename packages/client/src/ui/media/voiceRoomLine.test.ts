@@ -40,3 +40,8 @@ test("when the library builds the room new it is silent at once, and we join our
   f.say(RoomEvent.Reconnected); await f.pass(5_000); assert.deepEqual(f.said.map(([, what]) => what), ["silent", "works"]);
   f.flow(true); f.say(RoomEvent.Reconnecting); await f.pass(5_000); assert.deepEqual(f.said.slice(2), [[0, "silent"], [VOICE_LIBRARY_REJOIN_LIMIT_MS, "lost"]]);
 });
+
+test("when the library is content but nothing arrives yet, the page still says that nobody hears", async context => {
+  const f = fixture(context); f.line.joined(); await f.pass(1_000); f.flow(false); f.say(RoomEvent.Reconnecting); await f.pass(1_000); f.say(RoomEvent.Reconnected); await f.pass(700);
+  assert.deepEqual(f.said.map(([, what]) => what), ["silent"]); f.flow(true); await f.pass(300); assert.deepEqual(f.said.map(([, what]) => what), ["silent", "works"]);
+});

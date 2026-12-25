@@ -38,12 +38,16 @@ export class VoicePathWatch {
   private silence = new VoicePathSilence();
   private cancel: (() => void) | null = null;
   private round = 0;
-  constructor(private readonly path: VoicePath, private readonly silentFor: (silentMs: number) => void,
+  private before: number | null = null;
+  private proven = false;
+  constructor(private readonly path: VoicePath, /** `proven`: something has arrived since the start. */ private readonly silentFor: (silentMs: number, proven: boolean) => void,
     private readonly schedule: Schedule = browserTimer, private readonly nowMs: () => number = () => performance.now()) {}
 
   start(): void {
     this.stop();
     this.silence = new VoicePathSilence();
+    this.before = null;
+    this.proven = false;
     void this.check(this.round);
   }
   /** Something is wrong with the line: look now. */
@@ -62,8 +66,11 @@ export class VoicePathWatch {
     const received = await this.path.received().catch(() => null);
     if (round !== this.round) return;
     const silentMs = this.silence.note(received, this.nowMs());
-    if (silentMs > 0) this.path.ask();
-    this.cancel = this.schedule(() => { this.cancel = null; void this.check(round); }, silentMs > 0 ? PATH_DOUBT_CHECK_INTERVAL_MS : PATH_CHECK_INTERVAL_MS);
-    this.silentFor(silentMs);
+    this.proven ||= received !== null && this.before !== null && received !== this.before;
+    this.before = received ?? this.before;
+    const doubt = silentMs > 0 || !this.proven;
+    if (doubt) this.path.ask();
+    this.cancel = this.schedule(() => { this.cancel = null; void this.check(round); }, doubt ? PATH_DOUBT_CHECK_INTERVAL_MS : PATH_CHECK_INTERVAL_MS);
+    this.silentFor(silentMs, this.proven);
   }
 }

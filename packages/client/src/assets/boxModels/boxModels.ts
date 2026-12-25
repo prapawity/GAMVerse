@@ -60,6 +60,8 @@ const facesAway = (id: string) => !isRoomPropBed(id) && (artModelDef(id)?.seat ?
 
 let artTexture: ArtTexture | undefined;
 const sharedArtTexture = () => (artTexture ??= new ArtTexture());
+/** Call it once for every new renderer, before it draws models. */
+export const uploadModelPictures = (renderer: Pick<THREE.WebGLRenderer, "initTexture">): void => sharedArtTexture().uploadAllTo(renderer);
 
 /** Shared geometry of a model (cached; never dispose it). */
 export function boxModelGeometry(id: string): THREE.BufferGeometry {

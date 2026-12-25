@@ -4,6 +4,7 @@ import { createWeaponAttackTrace, updateWeaponAttackTrace } from "./weapons/weap
 import { mountWeaponAtGrip } from "./weapons/weaponGrip";
 import { firstPersonWeaponPose } from "./weapons/firstPersonWeaponPose";
 import { StaticSceneGroup } from "./staticSceneGroup";
+import { createSceneRenderer, releaseSceneRenderer } from "./sceneRenderer";
 import { renderQualitySettings, SHADOW_REFRESH_INTERVAL_MS } from "./renderQuality";
 import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
@@ -1076,7 +1077,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     scene.add(camera);
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer = createSceneRenderer(renderQualitySettings(window.devicePixelRatio, powerSaverRef.current));
     } catch (error) {
       console.error("Could not start the 3D office renderer.", error);
       webglCreationFailedRef.current = true;
@@ -1085,10 +1086,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     }
     setWebglUnavailable(false);
     rendererRef.current = renderer;
-    const quality = renderQualitySettings(window.devicePixelRatio, powerSaverRef.current);
-    renderer.setPixelRatio(quality.pixelRatio);
-    renderer.shadowMap.enabled = quality.shadows;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
     const onWebglContextLost = (event: Event) => {
       event.preventDefault();
       webglCreationFailedRef.current = true;
@@ -1096,8 +1093,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       setWebglUnavailable(true);
     };
     renderer.domElement.addEventListener("webglcontextlost", onWebglContextLost);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const nameTags = new NameTags3d(host);
     host.appendChild(renderer.domElement);
     const map2dCanvas = document.createElement("canvas");
@@ -3896,7 +3891,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       proximityDomes.dispose();
       proximityTopology.clear();
       smoothProximityDomes.clear();
-      renderer.dispose();
+      releaseSceneRenderer(renderer);
       destinationBeacon.dispose();
       socialOverlay.dispose();
       map2dRenderer.dispose(); removeMap2dShortcut();

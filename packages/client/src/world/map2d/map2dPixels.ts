@@ -22,15 +22,22 @@ export function smoothsArt(scale: ArtScale): boolean {
   return size < HARD_FROM && (size < 1 - WHOLE_TOLERANCE || Math.abs(size - Math.round(size)) > WHOLE_TOLERANCE);
 }
 
-/** From this share of the way on a zoom goes to the next resting place, otherwise back to the last one. */
-const GO_ON_FROM = 0.15;
+/** The most screen pixels per art pixel that fit below the largest zoom. */
+const largestSize = (dpr: number) => Math.floor((MAP2D_MAX_SCALE_PX_PER_M * dpr) / ART_VOXELS_PER_M);
+const scaleOfSize = (size: number, dpr: number) => (size * ART_VOXELS_PER_M) / dpr;
+/** The largest zoom at which art pixels are even. Nothing zooms in further, or it would have to glide back. */
+export const largestScale = (dpr: number): number => scaleOfSize(largestSize(dpr), dpr);
+
+/** A smaller change of the zoom is a trembling finger, not a step. */
+const STEP_FROM = 0.025;
 /**
- * The zoom at which every art pixel is the same whole number of screen pixels, near `pxPerM` and in the direction in
- * which it moved from `cameFrom`. Zoomed out so far that art is made smaller, every zoom is as good as the next.
+ * The nearest zoom at which every art pixel is the same whole number of screen pixels, and at least one step on from
+ * `cameFrom`, so that no turn of the wheel is lost. Zoomed out so far that art is made smaller, every zoom is as good as the next.
  */
 export function restingScale({ pxPerM, dpr }: ArtScale, cameFrom = pxPerM): number {
-  const size = screenPixels({ pxPerM, dpr }), low = Math.floor(size + WHOLE_TOLERANCE), high = Math.ceil(size - WHOLE_TOLERANCE);
+  const size = screenPixels({ pxPerM, dpr }), from = screenPixels({ pxPerM: cameFrom, dpr }), nearest = Math.round(size);
   if (size < 1 - WHOLE_TOLERANCE) return pxPerM;
-  const wanted = pxPerM > cameFrom ? (size - low >= GO_ON_FROM ? high : low) : pxPerM < cameFrom ? (high - size >= GO_ON_FROM ? low : high) : Math.round(size);
-  return (Math.max(1, Math.min(wanted, Math.floor((MAP2D_MAX_SCALE_PX_PER_M * dpr) / ART_VOXELS_PER_M))) * ART_VOXELS_PER_M) / dpr;
+  const wanted = size > from * (1 + STEP_FROM) ? Math.max(nearest, Math.floor(from + WHOLE_TOLERANCE) + 1)
+    : size < from * (1 - STEP_FROM) ? Math.min(nearest, Math.ceil(from - WHOLE_TOLERANCE) - 1) : Math.round(from);
+  return scaleOfSize(Math.max(1, Math.min(wanted, largestSize(dpr))), dpr);
 }

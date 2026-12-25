@@ -272,7 +272,7 @@ export class Map2dRenderer {
       this.listener.zoomOverview(event.deltaY);
       return;
     }
-    const point = this.point(event), scale = map2dWheelScale(this.projection.pxPerM, event.deltaY, event.ctrlKey), center = centerAfterZoom(this.projection, point, scale);
+    const point = this.point(event), scale = map2dWheelScale(this.projection, event.deltaY, event.ctrlKey), center = centerAfterZoom(this.projection, point, scale);
     this.zoomedAt = point;
     this.listener.zoom(scale);
     this.listener.pan(center);
@@ -286,8 +286,7 @@ export class Map2dRenderer {
     const p = this.projection, { pxPerM, resting } = this.zoomRest.show(p, state.nowMs, Boolean(state.reduceMotion));
     if (pxPerM !== p.pxPerM && this.zoomedAt && !state.following) Object.assign(p.center, centerAfterZoom({ ...p, pxPerM: shownPxPerM }, this.zoomedAt, pxPerM));
     p.pxPerM = pxPerM;
-    if (!resting) return;
-    this.zoomedAt = null;
+    if (resting) this.zoomedAt = null;
     if (pxPerM !== state.projection.pxPerM) this.listener.zoom(pxPerM);
   }
   private propAt(point: ScreenPoint): string | null {

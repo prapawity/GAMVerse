@@ -5,6 +5,7 @@ import { voiceParticipantUsername } from "./mediaIdentity";
 import { createOfficeMediaSession } from "./officeMediaSession";
 import type { RemoteAudioOutput } from "./remoteAudioOutput";
 import { remoteSoundSource } from "./remoteAudioVolume";
+import type { VoiceProblemReporter } from "./voiceProblemReport";
 import type { VoiceAudience } from "./voiceAudience";
 import type { VoiceHold } from "./voiceHold";
 import { bindPageSuspension, bindRetryTriggers, type PageLike } from "./voicePageLifecycle";
@@ -29,7 +30,9 @@ export interface OfficeVoiceParts {
   prepareMicrophone(room: Room, track: LocalAudioTrack): void;
   notice(message: string): void;
   /** Watches the person's own microphone. */
-  microphone: Pick<MicrophoneCare, "sessionChanged" | "roomChanged" | "trackChanged" | "deviceStopped" | "onDeliveryChanged">;
+  microphone: Pick<MicrophoneCare, "sessionChanged" | "roomChanged" | "trackChanged" | "deviceStopped" | "onDeliveryChanged" | "onNothingSent">;
+  /** Counts who has no voice for long. */
+  problems: Pick<VoiceProblemReporter, "noConversation">;
 }
 
 const ownMicrophone = (room: Room): LocalAudioTrack | null =>
@@ -40,7 +43,7 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
   const { audience, viewer, output, microphone } = parts;
   let stopReporting = () => {};
   return {
-    stateChanged: state => { parts.showState(state); microphone.sessionChanged(state); },
+    stateChanged: state => { parts.showState(state); microphone.sessionChanged(state); if (!state.target) parts.problems.noConversation(); },
     roomChanged: (room, target) => {
       viewer.roomChanged(room);
       microphone.roomChanged(room);
@@ -85,6 +88,7 @@ export function openOfficeVoice({ parts, dependencies, askForPlace, currentTarge
   page?: PageLike;
 }): { session: VoiceRoomSession<Room>; close(): Promise<void> } {
   const session = createOfficeMediaSession(dependencies, officeVoiceListener(parts));
+  parts.microphone.onNothingSent = () => void session.setMuted(true);
   const releases = [
     bindRetryTriggers(session, page),
     bindPageSuspension(() => session.suspend("browser"), () => { askForPlace(); session.resume(currentTarget(), "browser"); }, page),

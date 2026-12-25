@@ -1,7 +1,7 @@
 import type { LocalAudioTrack, Room } from "livekit-client";
 import type { MediaDeviceEntry } from "./mediaDevices";
 import { DEFAULT_MEDIA_DEVICE_ID } from "./mediaDevicePreferences";
-import { isPluggedIn, microphoneArrivals } from "./microphoneArrivals";
+import { isPluggedIn, microphoneArrivals, namesHidden } from "./microphoneArrivals";
 import { capturedTrack, type MicrophoneLevel } from "./microphoneLevel";
 import { SilenceWatch } from "./silenceWatch";
 import type { VoiceSessionState } from "./voiceRoomSession";
@@ -10,11 +10,15 @@ import type { VoiceSessionState } from "./voiceRoomSession";
 export const MICROPHONE_LOOK_MS = 250;
 /** A new microphone is offered this long. */
 export const FOUND_SHOWN_MS = 30_000;
+/** A microphone that is on may be without a device this long, for example while the voice line changes to another one. */
+export const NO_SOUND_SOURCE_MS = 2_000;
 
 /** What is true about the person's own microphone now, as plain state for every screen. */
 export interface MicrophoneFacts {
   /** The person has it on, and voice is connected. */
   readonly on: boolean;
+  /** A press would switch it on now: voice is connected, and the person may speak here. */
+  readonly canTurnOn: boolean;
   /** The computer has taken it away, for example for a phone call. Nobody hears the person; it comes back by itself. */
   readonly interrupted: boolean;
   /** It is on and delivers nothing at all. */
@@ -27,7 +31,7 @@ export interface MicrophoneFacts {
   readonly offInNewGroup: boolean;
 }
 export type MicrophoneSaying = "back";
-export const NO_MICROPHONE_FACTS: MicrophoneFacts = { on: false, interrupted: false, silent: false, stopped: null, found: null, offInNewGroup: false };
+export const NO_MICROPHONE_FACTS: MicrophoneFacts = { on: false, canTurnOn: false, interrupted: false, silent: false, stopped: null, found: null, offInNewGroup: false };
 
 export interface MicrophoneCareDependencies {
   listDevices(): Promise<MediaDeviceEntry[]>;
@@ -62,10 +66,16 @@ export class MicrophoneCare {
   /** The person switched it on and has not switched it off again. */
   private wanted = false;
   private muted = true;
+  private connected = false;
+  private maySpeak = false;
+  /** Since when it is on without any device behind it. */
+  private emptySinceMs: number | null = null;
   /** The person has left a conversation, or was let into a new one, and has not arrived anywhere since. */
   private elsewhere = false;
   /** Told when what the others are shown about this microphone is no longer right. */
   onDeliveryChanged: () => void = () => {};
+  /** It is shown as on, but no device is behind it. The voice session has to switch it off. */
+  onNothingSent: () => void = () => {};
   /** Something good that happened by itself. */
   onSaid: (saying: MicrophoneSaying) => void = () => {};
 
@@ -94,8 +104,9 @@ export class MicrophoneCare {
   // What the voice session says.
   sessionChanged({ muted, connected }: Pick<VoiceSessionState, "muted" | "connected">): void {
     this.muted = muted;
+    this.connected = connected;
     if (!muted) this.wanted = true;
-    this.publish({ on: !muted && connected, ...(muted ? {} : { stopped: null, offInNewGroup: false }) });
+    this.publish({ on: !muted && connected, canTurnOn: connected && this.maySpeak, ...(muted ? {} : { stopped: null, offInNewGroup: false }) });
     this.look();
   }
   roomChanged(room: CareRoom | null): void {
@@ -112,11 +123,15 @@ export class MicrophoneCare {
     if (this.muted) this.publish({ stopped: permission === null || permission === "granted" ? "gone" : "blocked" });
   }
   private async permissionChanged(): Promise<void> {
+    // Together with the permission the browser tells the names of the microphones.
+    void this.devicesChanged();
     if (this.state.stopped === "blocked" && await this.dependencies.permission() === "granted") this.publish({ stopped: null });
   }
   /** Entering a conversation switches the microphone off, so that nobody is heard by people they did not expect. Whoever had it on is told. */
   arrived(admission: { known: boolean; admitted: boolean; newLease: boolean }, maySpeak: boolean): void {
     if (!admission.known) return;
+    this.maySpeak = admission.admitted && maySpeak;
+    this.publish({ canTurnOn: this.connected && this.maySpeak });
     // Only guests of a locked room get a lease. Everybody else comes to the next group by way of having nobody near.
     if (!admission.admitted || admission.newLease) this.elsewhere = true;
     if (!admission.admitted || !maySpeak) { this.publish({ offInNewGroup: false }); return; }
@@ -133,10 +148,14 @@ export class MicrophoneCare {
   };
 
   private look = (): void => {
-    const source = this.state.on && this.track ? capturedTrack(this.track) : null;
-    if (!source) { this.rest(); return; }
+    if (!this.state.on) { this.rest(); return; }
     this.stopLooking ??= this.dependencies.every(this.look, MICROPHONE_LOOK_MS);
+    const source = this.track ? capturedTrack(this.track) : null;
+    if (!source || source.readyState === "ended") { this.lookForSource(); return; }
+    this.emptySinceMs = null;
     if (this.measured?.source !== source) {
+      // The browser tells the names of the microphones only once one of them is open.
+      void this.devicesChanged();
       this.measured?.level?.close();
       this.measured = { source, level: this.dependencies.openLevel(source) };
       this.silence = new SilenceWatch();
@@ -146,9 +165,23 @@ export class MicrophoneCare {
     this.publish({ interrupted, silent: peak === null ? !interrupted && this.state.silent : this.silence.feed(peak, this.dependencies.now()) });
     if (this.state.found && this.uses(source, this.state.found.id)) this.endOffer();
   };
+  /** On, connected and without a device: whatever the reason, it must not stay green. */
+  private lookForSource(): void {
+    this.forgetLevel();
+    const nowMs = this.dependencies.now();
+    this.emptySinceMs ??= nowMs;
+    if (nowMs - this.emptySinceMs < NO_SOUND_SOURCE_MS) return;
+    this.emptySinceMs = null;
+    this.onNothingSent();
+    void this.deviceStopped();
+  }
   private rest(): void {
     this.stopLooking?.();
     this.stopLooking = null;
+    this.emptySinceMs = null;
+    this.forgetLevel();
+  }
+  private forgetLevel(): void {
     this.measured?.level?.close();
     this.measured = null;
     this.publish({ interrupted: false, silent: false });
@@ -168,6 +201,8 @@ export class MicrophoneCare {
     catch (cause) { console.warn("Could not list the microphones.", cause); return; }
     if (read !== this.deviceReads || !this.stopListening) return;
     const before = this.devices;
+    // Some browsers hide the names again when no microphone is open. That is no news about the microphones.
+    if (before && namesHidden(now) && !namesHidden(before)) return;
     this.devices = now;
     if (this.state.found && !isPluggedIn(now, this.state.found.id)) this.endOffer();
     const savedId = this.dependencies.savedMicrophone();

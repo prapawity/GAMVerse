@@ -192,3 +192,13 @@ test("a computer that is always too slow keeps its microphone without the filter
   assert.equal(lost.length, 1);
   assert.equal(lost[0]!.supported, false);
 });
+
+test("a filter that cannot be built again after a freeze is said, and the microphone goes on without it", async () => {
+  const lost: NoiseReductionResult[] = []; let built = 0;
+  const filter = new NoiseFilter({
+    createContext: () => new FakeContext() as unknown as AudioContext, gaveUp: result => lost.push(result),
+    createFilter: async () => { if (++built > 1) throw new Error("No worklet."); return { connect() {}, disconnect() {}, destroy() {} } as never; },
+  });
+  await filter.set(asTrack(new FakeMicrophone()), true); await filter.renew();
+  assert.equal(lost.length, 1); assert.equal(lost[0]!.supported, false); assert.match(lost[0]!.reason ?? "", /No worklet/);
+});

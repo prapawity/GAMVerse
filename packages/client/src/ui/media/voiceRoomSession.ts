@@ -1,8 +1,9 @@
 import { enableDevice } from "./deviceFallback";
 import { mediaControlError, voiceConnectionError, type MediaControlSource } from "./mediaControlError";
-import type { DisconnectReason, RoomConnectOptions, RoomEvent, LocalParticipant, LocalTrack, LocalTrackPublication, RemoteParticipant, RemoteTrack, RemoteTrackPublication, RoomEventCallbacks, TrackEvent, TrackPublishOptions } from "livekit-client";
+import type { DisconnectReason, RoomConnectOptions, RoomEvent, LocalParticipant, LocalTrack, LocalTrackPublication, RemoteParticipant, RemoteTrack, RemoteTrackPublication, RoomEventCallbacks, TrackEvent } from "livekit-client";
 import { isVoiceAuthorizationDenied, isVoiceSignInEnded } from "./voiceToken";
-import { voiceTargetKey, type VoiceTarget } from "./voiceTarget";
+import { isStillCaptured, type RetainedTrack } from "./retainedTrack";
+import { keepsAudience, voiceTargetKey, type VoiceTarget } from "./voiceTarget";
 
 export const VOICE_RETRY_BASE_MS = 500;
 export const VOICE_RETRY_MAX_DELAY_MS = 8_000;
@@ -86,19 +87,6 @@ export interface VoiceSessionDependencies<R extends VoiceRoom> {
   random?(): number;
 }
 type QueuedControl<R> = { generation: number; run: (room: R) => Promise<unknown>; finish: () => void; source?: MediaControlSource };
-type RetainedTrack = { track: LocalTrack; source: string; options?: TrackPublishOptions };
-
-/**
- * Whether switching `previous` to `next` keeps the same place for local media.
- * A proximity group is one audience per session, and so is the spotlight; a meeting or private zone is one audience per zone,
- * even when a conversation generation or room incarnation churns because someone else left.
- */
-function keepsAudience(previous: VoiceTarget | null, next: VoiceTarget | null): boolean {
-  if (!previous || !next) return false;
-  if (voiceTargetKey(previous) === voiceTargetKey(next)) return true;
-  if (previous.officeId !== next.officeId || previous.sessionKey !== next.sessionKey || previous.kind !== next.kind) return false;
-  return previous.kind === "proximity" || previous.kind === "spotlight" || ((previous.kind === "meeting" || previous.kind === "private") && previous.id === next.id);
-}
 
 function scheduleRetry(callback: () => void, delayMs: number): () => void {
   const timer = setTimeout(callback, delayMs);
@@ -274,7 +262,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.publish({ connected: false, busy: false });
     if (room && preserveMedia && room.localParticipant.audioTrackPublications && room.localParticipant.videoTrackPublications
       && room.localParticipant.publishTrack && room.localParticipant.unpublishTrack) {
-      this.retainedTracks = this.retainedTracks.filter(({ track }) => track.mediaStreamTrack.readyState === "live");
+      this.retainedTracks = this.retainedTracks.filter(isStillCaptured);
       const publications = [...room.localParticipant.audioTrackPublications.values(), ...room.localParticipant.videoTrackPublications.values()];
       const retained = new Map(this.retainedTracks.map(item => [item.track, item]));
       for (const publication of publications) {
@@ -359,7 +347,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       if (!this.current(generation, room)) return;
       this.subscribeRemoteTracks(room);
       let mediaError: Error | null = null;
-      if (this.retainedTracks.length) await this.restoreRetainedTracks(room, generation);
+      if (this.retainedTracks.length) mediaError = await this.restoreRetainedTracks(room, generation);
       else mediaError = await this.resetMedia(room, generation);
       if (!this.current(generation, room)) return;
       this.listener.localTracksChanged?.(room);
@@ -383,8 +371,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       for (const publication of [...participant.audioTrackPublications.values(), ...(this.dependencies.subscribeToVideo ? participant.videoTrackPublications.values() : [])])
         if (!publication.isDesired) publication.setSubscribed(true);
   }
-  private async restoreRetainedTracks(room: R, generation: number): Promise<void> {
-    const tracks = this.retainedTracks.filter(({ track }) => track.mediaStreamTrack.readyState === "live");
+  private async restoreRetainedTracks(room: R, generation: number): Promise<Error | null> {
+    const tracks = this.retainedTracks.filter(isStillCaptured);
     this.retainedTracks = [];
     try {
       for (const { track, source, options } of tracks) {
@@ -400,6 +388,10 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       this.listener.mediaStopped?.("connection-lost");
       throw cause;
     }
+    // Only the camera could be kept, or the microphone died on the way: it must not look on while nothing is sent.
+    if (this.state.muted || tracks.some(({ source }) => source === VOICE_MICROPHONE_SOURCE)) return null;
+    if (await this.resetMicrophone(room, generation)) this.listener.notice?.(DEVICE_STOPPED_LABELS.microphone, VOICE_MICROPHONE_SOURCE);
+    return null;
   }
   // A track the user switched off is already ended, so it must not be announced as "stopped".
   private hasLiveRetainedVideo(): boolean {
@@ -415,6 +407,14 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.retainedTracks = [];
   }
   private async resetMedia(room: R, generation: number): Promise<Error | null> {
+    const error = await this.resetMicrophone(room, generation);
+    if (!this.current(generation, room)) return null;
+    await room.localParticipant.setCameraEnabled(false);
+    if (!this.current(generation, room)) return null;
+    await room.localParticipant.setScreenShareEnabled(false);
+    return error;
+  }
+  private async resetMicrophone(room: R, generation: number): Promise<Error | null> {
     // Joining voice is receive-only by default. A missing or denied microphone
     // permission must not prevent the participant from hearing the room.
     const muted = this.state.muted;
@@ -429,10 +429,6 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       error = mediaControlError(cause, "microphone");
       this.publish({ muted: true });
     }
-    if (!this.current(generation, room)) return null;
-    await room.localParticipant.setCameraEnabled(false);
-    if (!this.current(generation, room)) return null;
-    await room.localParticipant.setScreenShareEnabled(false);
     return error;
   }
   private async enableMicrophone(room: R, generation: number): Promise<void> {
@@ -522,7 +518,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     bind(events.LocalTrackUnpublished, publication => {
       if (!this.current(generation, room)) return;
       const item = this.retainable(publication);
-      if (item?.track.mediaStreamTrack.readyState === "live") this.retainedTracks = [...this.retainedTracks.filter(({ track }) => track !== item.track), item];
+      if (item && isStillCaptured(item)) this.retainedTracks = [...this.retainedTracks.filter(({ track }) => track !== item.track), item];
       this.listener.localTracksChanged?.(room);
     });
     bind(events.TrackSubscribed, (track, publication, participant) => {

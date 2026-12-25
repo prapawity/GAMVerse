@@ -1395,6 +1395,7 @@ export function OfficeApp() {
     prepareMicrophone: (room, track) => void configureNoiseReductionForTrack(room, track),
     notice: setVoiceMediaNotice,
     microphone: microphoneCare,
+    problems: voiceProblems(endpoint),
   };
 
   useEffect(() => {

@@ -73,6 +73,7 @@ function fixture(createSession = (dependencies: ConstructorParameters<typeof Voi
   const states: VoiceSessionState[] = [];
   const tokens: string[] = [];
   const notices: string[] = [];
+  const stoppedDevices: (string | undefined)[] = [];
   const timers: Array<{ callback: () => void; delay: number }> = [];
   const messages: string[] = [];
   let tokenError: Error | null = null;
@@ -85,8 +86,8 @@ function fixture(createSession = (dependencies: ConstructorParameters<typeof Voi
     },
     schedule: (callback, delay) => { const timer = { callback, delay }; timers.push(timer); return () => { const index = timers.indexOf(timer); if (index >= 0) timers.splice(index, 1); }; },
     random: () => 0.5,
-  }, { stateChanged: state => states.push(state), mediaStopped: () => notices.push("stopped"), notice: message => messages.push(message) });
-  return { session, rooms, states, tokens, timers, notices, messages, setTokenError: (error: Error | null) => { tokenError = error; } };
+  }, { stateChanged: state => states.push(state), mediaStopped: () => notices.push("stopped"), notice: (message, stopped) => { messages.push(message); stoppedDevices.push(stopped); } });
+  return { session, rooms, states, tokens, timers, notices, messages, stoppedDevices, setTokenError: (error: Error | null) => { tokenError = error; } };
 }
 async function join(f: ReturnType<typeof fixture>) { f.session.setTarget(target); await flush(); f.rooms[0]!.ready(); await flush(); }
 
@@ -681,7 +682,7 @@ test("a person muted by a colleague sees the microphone as off and is told why",
   assert.equal(f.states.at(-1)?.muted, false, "another person's mute changes nothing here");
   f.rooms[0]!.emitTrackMuted(publication);
   assert.equal(f.states.at(-1)?.muted, true);
-  assert.deepEqual(f.messages, ["Your microphone was muted by a colleague."]);
+  assert.deepEqual(f.messages, ["Your microphone was muted by a colleague."]); assert.deepEqual(f.stoppedDevices, [undefined]);
 });
 
 test("muting oneself is not blamed on a colleague, and a lost device is named as such", async () => {
@@ -695,7 +696,7 @@ test("muting oneself is not blamed on a colleague, and a lost device is named as
   assert.deepEqual(f.messages, []); assert.equal(f.states.at(-1)?.muted, true);
   await f.session.setMuted(false);
   f.rooms[0]!.emitLocalTrackPublished(publication); handlers.get("ended")!(); f.rooms[0]!.emitTrackMuted(publication);
-  assert.deepEqual(f.messages, ["Your microphone stopped working. Check the device, then turn it on again."]);
+  assert.deepEqual(f.messages, ["Your microphone stopped working. Check the device, then turn it on again."]); assert.deepEqual(f.stoppedDevices, ["microphone"], "so that the page asks the browser why");
 });
 
 /** A room where the microphone is on, with the track LiveKit would have. */
@@ -768,4 +769,19 @@ test("a status that switches voice off also ends media waiting for the same peop
   f.session.suppressMedia(); await flush();
   assert.equal(stopped.value, true); assert.deepEqual(reasons, ["left"]); assert.equal(f.timers.length, 0);
   f.session.setTarget(target); await flush(); f.rooms[1]!.ready(); await flush(); assert.deepEqual(f.rooms[1]!.publishedTracks, []);
+});
+
+test("a microphone that disappeared while voice was away does not come back as on: another one is opened, or it is off and that is said", async () => {
+  for (const filtered of [false, true]) for (const another of [true, false]) {
+    const f = fixture(); const track = await joinWithMicrophone(f), device = { readyState: "live" };
+    // The noise filter goes on without its microphone, and sends silence.
+    if (filtered) Object.assign(track, { mediaStream: { getTracks: () => [device] } });
+    f.rooms[0]!.emitDisconnected(); await flush();
+    (filtered ? device : track.mediaStreamTrack).readyState = "ended";
+    f.timers.shift()!.callback(); await flush(); const room = f.rooms[1]!, asked = room.localParticipant.setMicrophoneEnabled;
+    room.localParticipant.setMicrophoneEnabled = async (enabled: boolean) => { await asked(enabled); if (enabled && !another) throw Object.assign(new Error("none"), { name: "NotFoundError" }); };
+    room.ready(); await flush();
+    assert.deepEqual([f.states.at(-1)?.connected, f.states.at(-1)?.muted], [true, !another]); assert.deepEqual(room.publishedTracks, [], "nothing silent is sent");
+    assert.equal(room.microphone.includes(true), true); assert.deepEqual(f.stoppedDevices, another ? [] : ["microphone"]);
+  }
 });

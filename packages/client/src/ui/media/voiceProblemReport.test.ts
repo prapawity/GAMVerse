@@ -4,7 +4,7 @@ import { DisconnectReason, RoomEvent } from "livekit-client";
 import { PlainError } from "../entry/plainRequest";
 import { browserFamily } from "./browserFamily";
 import { refusalOf } from "./officeConnectionCheck";
-import { PROBLEM_AFTER_MS, VoiceProblemReporter, watchJoin } from "./voiceProblemReport";
+import { OUTAGE_GAP_MS, PROBLEM_AFTER_MS, VoiceProblemReporter, watchJoin } from "./voiceProblemReport";
 import type { VoiceRoom, VoiceRoomAdapter } from "./voiceRoomSession";
 
 const flush = async () => { for (let turn = 0; turn < 10; turn++) await Promise.resolve(); };
@@ -50,4 +50,10 @@ test("only the family of the browser is told", () => {
 test("a refused test says how long to wait, or that one must belong to the office", () => {
   const refused = (status: number, answer?: unknown) => refusalOf(new PlainError("", { kind: "refused", status, answer }));
   assert.deepEqual(refused(429, { retryAfterSeconds: 17 }), { kind: "wait", seconds: 17 }); assert.deepEqual(refused(403), { kind: "notAllowed" }); assert.deepEqual(refused(500), { kind: "failed" }); assert.deepEqual(refusalOf(new Error("x")), { kind: "failed" });
+});
+
+test("two short failures are not one long outage: not with a time without conversation between them, and not an hour apart", async () => {
+  const left = page(); await left.join("no answer"); left.reporter.noConversation(); left.later(PROBLEM_AFTER_MS); await left.join("no answer"); assert.deepEqual(left.sent, []);
+  const asleep = page(); await asleep.join("no answer"); asleep.later(OUTAGE_GAP_MS + 1); await asleep.join("no answer"); assert.deepEqual(asleep.sent, []);
+  asleep.later(PROBLEM_AFTER_MS); await asleep.join("no answer"); assert.deepEqual(asleep.sent, ["no-answer null"]);
 });

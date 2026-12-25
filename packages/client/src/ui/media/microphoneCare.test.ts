@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { LocalAudioTrack } from "livekit-client";
 import type { MediaDeviceEntry } from "./mediaDevices";
-import { FOUND_SHOWN_MS, MICROPHONE_LOOK_MS, MicrophoneCare } from "./microphoneCare";
+import { FOUND_SHOWN_MS, MICROPHONE_LOOK_MS, MicrophoneCare, NO_SOUND_SOURCE_MS } from "./microphoneCare";
 import { microphoneNotice } from "./microphoneNotice";
 import { readVoiceRosterActivity } from "./voiceRosterActivity";
 
@@ -15,7 +15,7 @@ function computer({ saved = "default", devices = [microphone("default", "g-built
   let nowMs = 0, permission: PermissionState | null = "granted", peak: number | null = 0.1, changed = () => {}, permitted = () => {};
   const timers = new Set<{ run: () => void; ms: number; dueMs: number }>(), switched: string[] = [], said: string[] = [];
   let deliveries = 0;
-  const source = { muted: false, used: { deviceId: "default", groupId: "g-builtin" }, getSettings() { return this.used; } };
+  const source = { muted: false, readyState: "live", used: { deviceId: "default", groupId: "g-builtin" }, getSettings() { return this.used; } };
   const track = { mediaStream: { getAudioTracks: () => [source] }, mediaStreamTrack: {} } as unknown as LocalAudioTrack;
   const care = new MicrophoneCare({
     listDevices: async () => devices, onDevicesChanged: listener => { changed = listener; return () => { changed = () => {}; }; },
@@ -24,17 +24,21 @@ function computer({ saved = "default", devices = [microphone("default", "g-built
     every: (run, ms) => { const timer = { run, ms, dueMs: nowMs + ms }; timers.add(timer); return () => { timers.delete(timer); }; },
   });
   care.onDeliveryChanged = () => { deliveries++; };
+  let emptied = 0; care.onNothingSent = () => { emptied++; care.sessionChanged({ muted: true, connected: true }); };
   care.onSaid = saying => { said.push(saying); };
   const stop = care.start();
   care.roomChanged({ switchActiveDevice: async (_kind, id, exact = true) => { switched.push(exact ? id : `any, first ${id}`); source.used = { deviceId: id, groupId: `g-${id}` }; return true; } });
   return {
-    care, source, switched, said, stop, deliveries: () => deliveries, timers: () => timers.size,
+    care, source, track, emptied: () => emptied, switched, said, stop, deliveries: () => deliveries, timers: () => timers.size,
     on() { care.sessionChanged({ muted: false, connected: true }); care.trackChanged(track); },
     off() { care.sessionChanged({ muted: true, connected: true }); },
     sound(level: number | null) { peak = level; },
+    /** The browser knows these from now on, without any event. */
+    name(...now: MediaDeviceEntry[]) { devices = now; },
     async plug(...now: MediaDeviceEntry[]) { devices = now; changed(); await flush(); },
     async allow(state: PermissionState | null) { permission = state; permitted(); await flush(); },
     pass(ms: number) { for (const endMs = nowMs + ms; nowMs < endMs;) { nowMs += MICROPHONE_LOOK_MS; for (const timer of [...timers]) if (timer.dueMs <= nowMs) { timer.dueMs = nowMs + timer.ms; timer.run(); } } },
+    acts: () => microphoneNotice(care.facts())?.acts.map(({ act }) => act) ?? [],
     says: () => microphoneNotice(care.facts())?.text ?? null,
   };
 }
@@ -103,7 +107,7 @@ test("no offer for a microphone the browser uses already, and none any more when
 });
 
 test("the only microphone comes back: it stays off, and the button that turns it on says so", async () => {
-  const c = computer(); await flush(); c.on(); c.off(); await c.care.deviceStopped(); await c.plug();
+  const c = computer(); await flush(); c.care.arrived(SAME, true); c.on(); c.off(); await c.care.deviceStopped(); await c.plug();
   assert.equal(c.says(), "sound.gone");
   await c.plug(microphone("default", "g-usb"), microphone("usb"));
   assert.equal(c.says(), "sound.foundOff"); assert.equal(c.care.facts().on, false);
@@ -158,4 +162,54 @@ test("no notice for somebody who never talked, who only listens, or whose microp
   const c = computer(); await flush(); c.care.arrived(LEASE, true); assert.equal(c.says(), null);
   c.on(); c.care.arrived(LEASE, true); assert.equal(c.says(), null);
   c.off(); c.care.arrived(LEASE, false); assert.equal(c.says(), null);
+});
+
+test("a microphone that is shown as on without a device behind it is switched off within seconds, and that is said", async () => {
+  for (const [gone, text] of [["no track", "sound.gone"], ["ended", "sound.gone"], ["forbidden", "sound.blocked"]] as const) {
+    const c = computer(); await flush(); c.on(); c.pass(60_000); assert.equal(c.emptied(), 0);
+    if (gone === "forbidden") await c.allow("denied");
+    if (gone === "ended") c.source.readyState = "ended"; else c.care.trackChanged(null);
+    c.pass(NO_SOUND_SOURCE_MS - MICROPHONE_LOOK_MS); assert.equal(c.care.facts().on, true, "LiveKit may still find another device");
+    c.pass(MICROPHONE_LOOK_MS * 2); await flush();
+    assert.deepEqual([c.emptied(), c.care.facts().on, c.says(), c.timers()], [1, false, text, 0], gone);
+  }
+});
+
+test("a device that is there again in time is no reason to switch the microphone off", async () => {
+  const c = computer(); await flush(); c.on();
+  for (let time = 0; time < 5; time++) { c.care.trackChanged(null); c.pass(NO_SOUND_SOURCE_MS / 2); c.care.trackChanged(c.track); c.pass(1_000); }
+  assert.equal(c.emptied(), 0); assert.equal(c.care.facts().on, true);
+});
+
+test("the first headset is offered although the browser gave no names before the microphone was on", async () => {
+  const c = computer({ devices: [microphone("", "")] }); await flush();
+  const builtin = [microphone("default", "g-builtin"), microphone("builtin")];
+  c.name(...builtin); c.on(); await flush(); assert.equal(c.says(), null, "the first names are no news");
+  await c.plug(...builtin, microphone("headset")); assert.equal(c.says(), "sound.found");
+  const allowed = computer({ devices: [microphone("", "")] }); await flush(); allowed.name(...builtin); await allowed.allow("granted");
+  await allowed.plug(...builtin, microphone("headset")); assert.equal(allowed.says(), "sound.found", "also when only the permission was given");
+});
+
+test("names that the browser hides again are no unplugged microphones", async () => {
+  const all = [microphone("default", "g-builtin"), microphone("builtin"), microphone("headset")], c = computer({ saved: "headset", devices: all }); await flush();
+  c.on(); c.off(); await c.plug(microphone("", "")); await c.plug(...all);
+  assert.deepEqual(c.switched, []); assert.equal(c.says(), null);
+});
+
+test("every notice about a microphone that is off can be put away, and turning it on is offered only where that works", async () => {
+  for (const [permission, text] of [["denied", "sound.blocked"], ["granted", "sound.gone"]] as const) {
+    const c = computer(); await flush(); c.care.arrived(SAME, true); c.on(); await c.allow(permission); c.off(); await c.care.deviceStopped();
+    assert.equal(c.says(), text); assert.ok(c.acts().includes("turnOn"));
+    c.care.arrived(ALONE, false); c.care.sessionChanged({ muted: true, connected: false });
+    assert.equal(c.says(), text); assert.equal(c.acts().includes("turnOn"), false, "alone the press would do nothing"); assert.ok(c.acts().includes("leaveOff"));
+    c.care.pressedOff(); assert.equal(c.says(), null);
+    c.care.sessionChanged({ muted: true, connected: true }); c.care.arrived(SAME, true); assert.equal(c.says(), null, "the person wants it off");
+  }
+  const c = computer(); await flush(); c.on(); c.off(); await c.care.deviceStopped(); await c.plug(); await c.plug(microphone("usb"));
+  assert.deepEqual([c.says(), c.acts()], ["sound.foundOff", ["use", "keepOther"]]);
+});
+
+test("the notice of a new conversation waits until its button works", async () => {
+  const c = computer(); await flush(); c.on(); c.care.sessionChanged({ muted: true, connected: false }); c.care.arrived(ALONE, false); c.care.arrived(SAME, true);
+  assert.equal(c.says(), null); c.off(); assert.equal(c.says(), "sound.offInNewGroup");
 });

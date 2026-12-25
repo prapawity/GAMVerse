@@ -19,3 +19,8 @@ test("a microphone can be switched on only while voice works, and the button say
   assert.equal(microphoneButton({ ...voice, canPublish: false, disabledReason: "Listening only" }).title, "Listening only");
   for (const change of [{ connected: false }, { canPublish: false }]) assert.equal(microphoneButton({ ...voice, ...change }).disabled, true);
 });
+
+test("a microphone the computer has taken away does not look on, and can still be switched off", () => {
+  const button = microphoneButton({ ...voice, muted: false, interrupted: true });
+  assert.deepEqual([button.active, button.disabled, button.label], [false, false, "Turn microphone off"]); assert.match(button.title, /taken the microphone away/);
+});

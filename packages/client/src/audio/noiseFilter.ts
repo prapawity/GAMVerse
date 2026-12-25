@@ -124,7 +124,9 @@ export class NoiseFilter {
     this.worn.add(context);
     this.context = null;
     this.clock = new AudioClock();
-    await Promise.all([...this.processors.keys()].filter(track => this.desiredState.get(track)).map(track => this.set(track, true)));
+    const renewed = await Promise.all([...this.processors.keys()].filter(track => this.desiredState.get(track)).map(track => this.set(track, true)));
+    const failed = renewed.find(({ supported }) => supported === false);
+    if (failed) this.dependencies.gaveUp?.(failed);
     if (context.state !== "closed") await context.close().catch(() => undefined);
   }
 

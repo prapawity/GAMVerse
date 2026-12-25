@@ -5,6 +5,8 @@ import type { VoiceRoom, VoiceRoomAdapter } from "./voiceRoomSession";
 
 /** A short outage repairs itself and is no news. Only somebody who has had no voice this long is counted. */
 export const PROBLEM_AFTER_MS = 20_000;
+/** Attempts of one outage never lie further apart: the longest pause and the longest wait for an answer. Later ones are another outage. */
+export const OUTAGE_GAP_MS = 60_000;
 const REPORT_LIMIT_MS = 8_000;
 const CANCELLED = "Cancelled";
 
@@ -12,6 +14,7 @@ const CANCELLED = "Cancelled";
 export class VoiceProblemReporter {
   private readonly reported = new Set<VoiceProblemReason>();
   private failingSinceMs: number | null = null;
+  private lastFailureMs = 0;
   constructor(private readonly send: (reason: VoiceProblemReason, way: VoiceWay | null) => Promise<boolean>, private readonly now: () => number = () => performance.now()) {}
 
   async report(reason: VoiceProblemReason, way: VoiceWay | null = null): Promise<void> {
@@ -20,9 +23,14 @@ export class VoiceProblemReporter {
     if (!await this.send(reason, way).catch(() => false)) this.reported.delete(reason);
   }
   worked(): void { this.failingSinceMs = null; }
+  /** The person talks to nobody now, so nobody misses the voice. */
+  noConversation(): void { this.failingSinceMs = null; }
   failed(reason: VoiceProblemReason): void {
-    this.failingSinceMs ??= this.now();
-    if (this.now() - this.failingSinceMs >= PROBLEM_AFTER_MS) void this.report(reason);
+    const nowMs = this.now();
+    if (nowMs - this.lastFailureMs > OUTAGE_GAP_MS) this.failingSinceMs = null;
+    this.lastFailureMs = nowMs;
+    this.failingSinceMs ??= nowMs;
+    if (nowMs - this.failingSinceMs >= PROBLEM_AFTER_MS) void this.report(reason);
   }
 }
 

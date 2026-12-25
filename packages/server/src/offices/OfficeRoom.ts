@@ -1,4 +1,5 @@
 import { sameRoom } from "./seatRoom.js";
+import { nextCorner } from "./routeProgress.js";
 import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 import { ProximityGroups } from "./proximityGroups.js";
 import { ConnectionGrace } from "./connectionGrace.js";
@@ -2067,7 +2068,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       if (route) movementWorld = this.movementAccessWorld(sessionId, movementWorld);
       let movementSeconds = deltaSeconds;
       if (route && intent.x === 0 && intent.z === 0) {
-        const target = route.points[route.index];
+        const target = nextCorner(route, player);
         if (!target) {
           if (!route.followTargetSessionId) {
             if (player.vehicleMode === "auto") this.exitVehicle(sessionId, player);
@@ -2083,24 +2084,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
           const dx = target.x - player.x;
           const dz = target.z - player.z;
           const distance = Math.hypot(dx, dz);
-          if (distance < 0.035) {
-            route.index += 1;
-            if (route.index >= route.points.length) {
-              if (!route.followTargetSessionId) {
-                if (player.vehicleMode === "auto") this.exitVehicle(sessionId, player);
-                if (route.sitOnArrivalPropId) {
-                  if (this.seatPlayerOnProp(player, route.sitOnArrivalPropId)) this.seatApproachWorldsBySessionId.delete(sessionId);
-                  else if (route.sitOnArrivalZoneId && this.routeToAvailableSeat(sessionId, player, route.sitOnArrivalZoneId, budget)) continue;
-                  else this.seatApproachWorldsBySessionId.delete(sessionId);
-                } else if (route.sitOnArrivalZoneId && this.routeToAvailableSeat(sessionId, player, route.sitOnArrivalZoneId, budget)) continue;
-                this.clients.find((client) => client.sessionId === sessionId)?.send("auto-move-status", { status: "arrived" });
-              }
-            }
-            if (!route.followTargetSessionId || route.index >= route.points.length) this.autoRoutes.delete(sessionId);
-          } else {
-            intent = { x: dx / distance, z: dz / distance, sprint: input.sprint, receivedAt: input.receivedAt };
-            movementSeconds = Math.min(deltaSeconds, distance / movementWorld.movementSpeed);
-          }
+          intent = { x: dx / distance, z: dz / distance, sprint: input.sprint, receivedAt: input.receivedAt };
+          movementSeconds = Math.min(deltaSeconds, distance / movementWorld.movementSpeed);
         }
       }
       if (intent.x !== 0 || intent.z !== 0) {

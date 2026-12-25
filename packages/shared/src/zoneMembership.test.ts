@@ -1,3 +1,4 @@
+import { readRoomLayout } from "./roomLayout.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { roomLayoutZoneAt } from "./index.ts";
@@ -36,6 +37,12 @@ test("adjacent equal-sized zones retain the previous until beyond its margin", (
 test("removed and restroom zones cannot be retained", () => {
   assert.equal(at(0, 0, zone.id, []), null);
   assert.equal(at(0, 0, zone.id, [{ ...zone, kind: "restroom" }]), null);
+});
+test("a named place never takes people out of the talk by distance, and a room inside it still does", () => {
+  const place = { ...zone, kind: "place" as const }, room = { ...zone, id: "room", width: EDGE_M, depth: EDGE_M };
+  assert.equal(at(0, 0, undefined, [place]), null);
+  assert.equal(at(0, 0, undefined, [place, room])?.id, room.id);
+  assert.deepEqual(readRoomLayout({ layout: { version: 1, zones: [place, { ...zone, id: "odd", kind: "castle" }] } }).zones.map((item) => item.kind), ["place", "private"]);
 });
 test("a locked destination is never granted by the margin; raw movement lookup still detects entry", () => {
   const locked = { ...zone, id: "locked", x: ZONE_WIDTH_M };

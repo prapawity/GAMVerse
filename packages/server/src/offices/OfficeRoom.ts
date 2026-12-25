@@ -37,7 +37,7 @@ import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import { autoMoveTravelMode, findAutoRoute } from "./routeNavigation.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
 import { autoMoveLandingPoint, autoMoveTeleportLanding } from "./autoTeleport.js";
-import { isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig } from "@gammyverse/shared";
+import { hasVoiceRoom, isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
@@ -1377,7 +1377,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private routeAccessSignature(sessionId: string) {
     const locks = this.privacy?.lockedIds() ?? this.lockedZoneIds;
     return this.mapLayout.zones
-      .filter(zone => zone.kind !== "restroom" && locks.has(zone.id) && !this.canEnterMediaZone(sessionId, zone.id))
+      .filter(zone => hasVoiceRoom(zone) && locks.has(zone.id) && !this.canEnterMediaZone(sessionId, zone.id))
       .map(zone => zone.id)
       .sort()
       .join("|");
@@ -1398,7 +1398,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   private movementAccessWorld(sessionId:string,world:WorldConfig) {
     const locks=this.privacy?.lockedIds()??this.lockedZoneIds;
-    return restrictedZoneWorld(world,this.mapLayout.zones.filter(zone=>zone.kind!=="restroom"&&locks.has(zone.id)&&!this.canEnterMediaZone(sessionId,zone.id)));
+    return restrictedZoneWorld(world,this.mapLayout.zones.filter(zone=>hasVoiceRoom(zone)&&locks.has(zone.id)&&!this.canEnterMediaZone(sessionId,zone.id)));
   }
 
   private canEnterMediaZone(sessionId:string,zoneId:string) {

@@ -1,5 +1,5 @@
 import { PrivateAccessDeniedError } from "./privateAccessErrors.js";
-import { PRIVATE_ADMISSION_TTL_MS, PRIVATE_KNOCK_TTL_MS, PRIVATE_PENDING_KNOCKS_MAX_COUNT, PRIVATE_TERMINAL_KNOCKS_MAX_COUNT, type PrivateKnock, type PrivateZoneCommand, type PrivateZoneAccessSnapshot, type PrivateTransportState, type RoomLayoutZone } from "@gammyverse/shared";
+import { hasVoiceRoom, PRIVATE_ADMISSION_TTL_MS, PRIVATE_KNOCK_TTL_MS, PRIVATE_PENDING_KNOCKS_MAX_COUNT, PRIVATE_TERMINAL_KNOCKS_MAX_COUNT, type PrivateKnock, type PrivateZoneCommand, type PrivateZoneAccessSnapshot, type PrivateTransportState, type RoomLayoutZone } from "@gammyverse/shared";
 export type PrivatePerson = {
   sessionId: string;
   username: string;
@@ -87,7 +87,7 @@ export class PrivateZoneAccess {
   reconcile(frame: PrivateAccessFrame, nowMs: number): Set<string> {
     this.frame = frame;
     const changed = new Set<string>();
-    const present = new Set(frame.zones.filter(zone => zone.kind !== "restroom").map(zone => zone.id));
+    const present = new Set(frame.zones.filter(hasVoiceRoom).map(zone => zone.id));
     for (const [id, zone] of this.zones) {
       if (!present.has(id)) {
         this.invalidateKnocks(id);
@@ -98,7 +98,7 @@ export class PrivateZoneAccess {
         changed.add(id);
     }
     for (const incoming of frame.zones)
-      if (incoming.kind !== "restroom" && this.reconcileZone(incoming, nowMs))
+      if (hasVoiceRoom(incoming) && this.reconcileZone(incoming, nowMs))
         changed.add(incoming.id);
     for (const request of this.knocks.values()) {
       if (request.state === "pending" && request.expiresAtMs <= nowMs) {

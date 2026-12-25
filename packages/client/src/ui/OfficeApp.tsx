@@ -56,7 +56,7 @@ import { areOfficeTeamNamesValid, createDefaultOfficeTeamNames, normalizeOfficeT
 import { DeskManagerDialog } from "./workspace/DeskManagerDialog";
 import { useDeskAssignmentNotice } from "./workspace/useDeskAssignmentNotice";
 import { diffProps } from "../world/props/incrementalProps";
-import { createCampusOfficeDraft, type CampusInteriorPreset } from "@gammyverse/shared";
+import { createCampusOfficeDraft, type CampusInteriorPreset, type RoomLayoutZoneKind } from "@gammyverse/shared";
 import { ROOM_WALL_FINISHES, snapPropCenterToGrid, type RoomWallFinish } from "@gammyverse/shared";
 import { WALL_FINISH_LABELS } from "./wallFinishLabels";
 import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./workspace/officeCreation";
@@ -510,7 +510,7 @@ export function OfficeApp() {
   const createOfficeTeamNamesValid = areOfficeTeamNamesValid(generatorTeamNames, generatorTeamCount);
   const [mapZoneArea, setMapZoneArea] = useState<{ x: number; z: number; width: number; depth: number } | null>(null);
   const [mapZoneName, setMapZoneName] = useState("");
-  const [mapZoneKind, setMapZoneKind] = useState<"meeting" | "private" | "restroom">("meeting");
+  const [mapZoneKind, setMapZoneKind] = useState<RoomLayoutZoneKind>("meeting");
   const [mapZoneEnclosureEnabled, setMapZoneEnclosureEnabled] = useState(true);
   const [mapZoneEntranceSide, setMapZoneEntranceSide] = useState<"north" | "east" | "south" | "west">("south");
   const [mapZoneEntranceKind, setMapZoneEntranceKind] = useState<"door" | "opening">("door");
@@ -2217,11 +2217,11 @@ export function OfficeApp() {
 
   const buildMapZoneDraft = (id: string) => {
     if (!officeMapLayout || !mapZoneArea) return null;
-    const name = mapZoneKind === "private" ? "Available desk" : mapZoneKind === "restroom" ? "Restroom" : mapZoneName.trim() || "Meeting zone";
+    const name = mapZoneKind === "private" ? "Available desk" : mapZoneKind === "restroom" ? "Restroom" : mapZoneName.trim() || (mapZoneKind === "place" ? "Place" : "Meeting zone");
     const { x, z, width, depth } = mapZoneArea;
     const zone: RoomLayoutZone = {
       id, name: name.slice(0, 32), kind: mapZoneKind,
-      x, z, width, depth, color: mapZoneKind === "meeting" ? "#8ecae6" : mapZoneKind === "restroom" ? "#70c1b3" : "#ffb703",
+      x, z, width, depth, color: mapZoneKind === "meeting" ? "#8ecae6" : mapZoneKind === "restroom" ? "#70c1b3" : mapZoneKind === "place" ? "#8fbf6a" : "#ffb703",
     };
     if (!mapZoneEnclosureEnabled) {
       const layout: RoomLayout = { ...officeMapLayout, zones: [...officeMapLayout.zones, zone] };
@@ -3440,11 +3440,12 @@ export function OfficeApp() {
         </section>}
         {mapZoneArea && <section className="map-zone-wizard" aria-label="Create zone">
           <header><div><span className="eyebrow">NEW ZONE · {mapZoneArea.width} × {mapZoneArea.depth} m</span><strong>Configure the zone</strong></div><button type="button" className="icon-button" aria-label="Cancel zone creation" onClick={() => { setMapZoneArea(null); setLobbyError(null); }}>×</button></header>
-          {mapZoneKind === "meeting" && <label>Zone name<input maxLength={32} value={mapZoneName} onChange={(event) => setMapZoneName(event.target.value)} placeholder="Meeting zone" /></label>}
-          <label>Type<select value={mapZoneKind} onChange={(event) => setMapZoneKind(event.target.value as "meeting" | "private" | "restroom")}><option value="meeting">Meeting zone</option><option value="private">Desk zone</option><option value="restroom">Restroom</option></select></label>
+          {(mapZoneKind === "meeting" || mapZoneKind === "place") && <label>Zone name<input maxLength={32} value={mapZoneName} onChange={(event) => setMapZoneName(event.target.value)} placeholder="Meeting zone" /></label>}
+          <label>Type<select value={mapZoneKind} onChange={(event) => setMapZoneKind(event.target.value as RoomLayoutZoneKind)}><option value="meeting">Meeting zone</option><option value="private">Desk zone</option><option value="restroom">Restroom</option><option value="place">Named place</option></select></label>
           {mapZoneKind === "private" && <p className="map-zone-help">This desk starts available. Its name becomes the owner’s desk when claimed.</p>}
           {mapZoneKind === "meeting" && <p className="map-zone-help">Anyone can enter. Audio and video are scoped to people inside the zone.</p>}
           {mapZoneKind === "restroom" && <p className="map-zone-help">A restroom is a map destination for the Toilet status. It does not create a voice room.</p>}
+          {mapZoneKind === "place" && <p className="map-zone-help">A named place shows its name on the map. People there hear each other by distance, as they do outside of rooms.</p>}
           <label className="map-zone-enclosure-option"><input type="checkbox" checked={mapZoneEnclosureEnabled} onChange={(event) => setMapZoneEnclosureEnabled(event.target.checked)} /> Create enclosing walls and an entrance</label>
           {mapZoneEnclosureEnabled ? <>
             <label>Wall style<select value={mapZoneWallStyle} onChange={(event) => setMapZoneWallStyle(event.target.value as "geometry" | "asset")}><option value="geometry">Geometry wall</option><option value="asset">Asset model</option></select></label>

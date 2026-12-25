@@ -19,6 +19,7 @@ const MEETING_NAME = /meeting/i;
 function zoneCategory(zone: RoomLayoutZone): ZoneMapCategory {
   if (zone.kind === "restroom") return "restroom";
   if (zone.kind === "private") return "room";
+  if (zone.kind === "place") return "common";
   if (zone.id.includes("townhall") || TOWN_HALL_NAME.test(zone.name)) return "townhall";
   return MEETING_NAME.test(zone.name) || zone.id.startsWith("meeting-") ? "meeting" : "common";
 }

@@ -1,5 +1,7 @@
 import type { RoomLayoutZone } from "./roomLayout.js";
 
+/** Rooms and desks have a voice room of their own; restrooms and named places do not. */
+export const hasVoiceRoom = (zone: Pick<RoomLayoutZone, "kind">): boolean => zone.kind === "private" || zone.kind === "meeting";
 export const ZONE_EXIT_MARGIN_M = 0.5;
 const RECTANGLE_HALF_DIVISOR = 2;
 
@@ -11,7 +13,7 @@ function distanceToZoneM(position: { x: number; z: number }, zone: RoomLayoutZon
 
 /** Only retains existing membership. New entries always require actual containment. */
 export function zoneAtWithExitMargin(position: { x: number; z: number }, zones: RoomLayoutZone[], previousZoneId?: string | null): RoomLayoutZone | null {
-  const mediaZones = zones.filter(zone => zone.kind !== "restroom");
+  const mediaZones = zones.filter(hasVoiceRoom);
   const containing = mediaZones.filter(zone => distanceToZoneM(position, zone) === 0)
     .sort((a, b) => a.width * a.depth - b.width * b.depth)[0] ?? null;
   const previous = mediaZones.find(zone => zone.id === previousZoneId);

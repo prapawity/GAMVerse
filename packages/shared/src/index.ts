@@ -16,7 +16,8 @@ export * from "./spotlight.js";
 export * from "./propInteraction.js";
 import { zoneAtWithExitMargin } from "./zoneMembership.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
-export { ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
+export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
+export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
 import { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 import { floorBlockers } from "./surfaces/floorBlockers.js";
 import { levelBlockers } from "./surfaces/levelBlockers.js";
@@ -41,7 +42,7 @@ export { generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusM
 export { createCampusOfficeDraft, type CampusInteriorPreset } from "./campusFurnishing.js";
 export { MAX_OFFICE_PROPS } from "./officePropLimits.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
-export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutFloor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone } from "./roomLayout.js";
+export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutFloor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone, RoomLayoutZoneKind } from "./roomLayout.js";
 
 export { INPUT_MIN_INTERVAL_MS, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "./inputDelivery.js";
 export type { MovementInput } from "./inputDelivery.js";

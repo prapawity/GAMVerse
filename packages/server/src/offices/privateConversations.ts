@@ -1,7 +1,7 @@
 import { PrivateAccessDeniedError, privateAccessFailure } from "./privateAccessErrors.js";
 import { PrivateDeadlines } from "./privateDeadlines.js";
 import { randomUUID } from "node:crypto";
-import { PRIVATE_ACTION_INTERVAL_MS, PRIVATE_MEDIA_RETRY_INTERVAL_MS, PRIVATE_TERMINAL_KNOCKS_MAX_COUNT, PRIVATE_ZONE_ACCESS_EVENT, PRIVATE_ZONE_RESULT_EVENT, isValidPrivateZoneAccessRequest, isValidPrivateZoneCommand, isValidLegacyZoneLock, type DeskAssignmentFence, type PrivateZoneCommand, type PrivateZoneResult } from "@gammyverse/shared";
+import { hasVoiceRoom, PRIVATE_ACTION_INTERVAL_MS, PRIVATE_MEDIA_RETRY_INTERVAL_MS, PRIVATE_TERMINAL_KNOCKS_MAX_COUNT, PRIVATE_ZONE_ACCESS_EVENT, PRIVATE_ZONE_RESULT_EVENT, isValidPrivateZoneAccessRequest, isValidPrivateZoneCommand, isValidLegacyZoneLock, type DeskAssignmentFence, type PrivateZoneCommand, type PrivateZoneResult } from "@gammyverse/shared";
 import { PrivateMediaEpochs, type ZoneEpochKey, type ZoneMediaDescriptor, type ZoneMediaTransition } from "../media/privateMediaEpoch.js";
 import { logServerError } from "../infra/logger.js";
 import { PrivateZoneAccess, type PrivateAccessFrame } from "./privateZoneAccess.js";
@@ -88,7 +88,7 @@ export class PrivateConversations {
     this.deadlines.clear();
     this.reconcile(frame);
     for (const zone of frame.zones) {
-      if(zone.kind==="restroom"||!this.access.zone(zone.id))continue;
+      if(!hasVoiceRoom(zone)||!this.access.zone(zone.id))continue;
       const previous=this.key(zone.id);
       if(!this.access.updateZone(zone))continue;
       if(previous.kind!==zone.kind&&this.usedEpochs.has(JSON.stringify(previous)))void this.epochs.invalidate(previous).settled;
@@ -129,7 +129,7 @@ export class PrivateConversations {
   }
   private key(zoneId: string): ZoneEpochKey {
     const zone = this.access.zone(zoneId);
-    if (!zone || zone.kind === "restroom")
+    if (!zone || (zone.kind !== "private" && zone.kind !== "meeting"))
       throw new PrivateAccessDeniedError(ACCESS_DENIED_LABEL);
     return { officeId: this.officeId, roomIncarnationId: this.roomIncarnationId, zoneId, kind: zone.kind };
   }

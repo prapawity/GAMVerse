@@ -16,7 +16,11 @@ export type { RoomLayoutProp, RoomPropDefinition, RoomPropEditorRole } from "./r
 export { ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint, snapPropCenterToGrid } from "./roomLayoutProps.js";
 export type OfficePropsSnapshot = { props: RoomLayoutProp[]; configVersion: number };
 
-export type RoomLayoutZone = { id: string; name: string; kind: "private" | "meeting" | "restroom"; ownerUsername?: string; x: number; z: number; width: number; depth: number; color: string };
+/** `private` is a person's desk and `meeting` a room with its own voice room. A `restroom` is where the Toilet status goes, and a
+ * `place` is a name on the map, such as a café: people there hear each other by distance, as everywhere outside of rooms. */
+export const ROOM_LAYOUT_ZONE_KINDS = ["private", "meeting", "restroom", "place"] as const;
+export type RoomLayoutZoneKind = (typeof ROOM_LAYOUT_ZONE_KINDS)[number];
+export type RoomLayoutZone = { id: string; name: string; kind: RoomLayoutZoneKind; ownerUsername?: string; x: number; z: number; width: number; depth: number; color: string };
 
 /** Walls and doorways are drawn in code; there are no model walls or door frames to pick. Kept as empty lists so saved
  * layouts that name an old model still read (the model is dropped and the wall draws in its finish). */
@@ -317,7 +321,7 @@ export function readRoomLayout(config: unknown): RoomLayout {
     if (typeof item !== "object" || item === null) return [];
     const z = item as Partial<RoomLayoutZone>;
     if (typeof z.id !== "string" || typeof z.name !== "string" || ![z.x, z.z, z.width, z.depth].every(Number.isFinite)) return [];
-    const kind = z.kind === "meeting" || z.kind === "restroom" ? z.kind : "private";
+    const kind = ROOM_LAYOUT_ZONE_KINDS.find((known) => known === z.kind) ?? "private";
     return [{ id: z.id, name: z.name.slice(0, 32), kind, ...(kind === "private" && typeof z.ownerUsername === "string" && z.ownerUsername.trim() ? { ownerUsername: z.ownerUsername.trim().slice(0, 64) } : {}), x: Number(z.x), z: Number(z.z), width: Number(z.width), depth: Number(z.depth), color: typeof z.color === "string" && /^#[0-9a-f]{6}$/i.test(z.color) ? z.color : kind === "meeting" ? "#8ecae6" : kind === "restroom" ? "#70c1b3" : "#ffb703" }];
   }) : [];
   const walls = Array.isArray(record.walls) ? record.walls.flatMap((item): RoomLayoutWall[] => {

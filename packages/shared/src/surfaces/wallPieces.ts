@@ -4,6 +4,7 @@ import { roomWallSolidSegments } from "../roomWallSegments.js";
 import type { RoomLayout, RoomLayoutDoor, RoomLayoutWall } from "../roomLayout.js";
 import { wallFinishFor, type RoomWallFinish } from "../wallFinish.js";
 import { roomWallHasWindow } from "./shipWindows.js";
+import { FLOOR_LOOKS } from "./floorLooks.js";
 import { DOOR_FRAMES, WALL_LOOKS, wallColour, WINDOW_UNIT_PX, type DoorStyle } from "./wallLooks.js";
 
 export type WallFace = { finish: RoomWallFinish; colour: Rgb; windows?: boolean };
@@ -26,13 +27,28 @@ const DOOR_CLEARANCE_M = 0.02;
 const OPEN_TURN_RAD = (88 * Math.PI) / 180;
 
 const doorStyle = (finish: RoomWallFinish): DoorStyle => (finish === "hull" || finish === "panel" ? "ship" : "wood");
+/** How far beside the middle of a wall the floor of its two sides is looked up. */
+const BESIDE_WALL_M = 0.35;
+type InsideOf = (wall: RoomLayoutWall) => -1 | 0 | 1;
+
+/** Which side of a wall is indoors, by the floors of a painted map: 1 south or east, -1 north or west, 0 when both sides are alike. */
+function insideByFloors(layout: Pick<RoomLayout, "floors">): InsideOf {
+  const floors = [...(layout.floors ?? [])].reverse(), indoors = (x: number, z: number) => {
+    const floor = floors.find((item) => { const dx = Math.abs(x - item.x) / (item.width / 2), dz = Math.abs(z - item.z) / (item.depth / 2); return item.shape === "round" ? Math.hypot(dx, dz) <= 1 : dx <= 1 && dz <= 1; });
+    return floor !== undefined && FLOOR_LOOKS[floor.look].place === "indoor";
+  };
+  return (wall) => {
+    const flat = wall.axis === "horizontal", after = indoors(wall.x + (flat ? 0 : BESIDE_WALL_M), wall.z + (flat ? BESIDE_WALL_M : 0)), before = indoors(wall.x - (flat ? 0 : BESIDE_WALL_M), wall.z - (flat ? BESIDE_WALL_M : 0));
+    return after === before ? 0 : after ? 1 : -1;
+  };
+}
 const ownerOf = (layout: Pick<RoomLayout, "zones">, wall: RoomLayoutWall) => layout.zones.find((zone) => wall.id.startsWith(`${zone.id}-wall-`));
 
-function piecesOfWall(layout: RoomLayout, wall: RoomLayoutWall, doors: readonly RoomLayoutDoor[]): WallPiece[] {
+function piecesOfWall(layout: RoomLayout, wall: RoomLayoutWall, doors: readonly RoomLayoutDoor[], insideOf: InsideOf | null): WallPiece[] {
   const finish = wallFinishFor(wall, layout.zones), owner = ownerOf(layout, wall), horizontal = wall.axis === "horizontal";
   const front: WallFace = { finish, colour: wallColour(finish, wall.color) };
   const back: WallFace = wall.back ? { finish: wall.back.finish, colour: wallColour(wall.back.finish, wall.back.color) } : front;
-  const lowIn2d = Boolean(owner) && horizontal && wall.z > owner!.z;
+  const lowIn2d = horizontal && (insideOf ? insideOf(wall) === -1 : owner !== undefined && wall.z > owner.z);
   const at = (offset: number) => ({ x: wall.x + (horizontal ? offset : 0), z: wall.z + (horizontal ? 0 : offset) });
   const piece = (id: string, start: number, end: number, windows: boolean): WallPiece => ({
     id, wallId: wall.id, axis: wall.axis, ...at((start + end) / 2), length: end - start, thickness: wall.thickness, height: wall.height,
@@ -62,18 +78,18 @@ const doorsOf = (layout: Pick<RoomLayout, "doors">) => {
 
 /** Every wall of the map as boxes with painted faces, the same for both views. */
 export function wallPieces(layout: RoomLayout): WallPiece[] {
-  const doors = doorsOf(layout);
-  return layout.walls.flatMap((wall) => piecesOfWall(layout, wall, doors.get(wall.id) ?? []));
+  const doors = doorsOf(layout), insideOf = layout.ground ? insideByFloors(layout) : null;
+  return layout.walls.flatMap((wall) => piecesOfWall(layout, wall, doors.get(wall.id) ?? [], insideOf));
 }
 
 /** Every door leaf of the map. Openings have none. Leaves open into the room that the door belongs to. */
 export function doorLeaves(layout: RoomLayout): DoorLeaf[] {
-  const walls = new Map(layout.walls.map((wall) => [wall.id, wall]));
+  const walls = new Map(layout.walls.map((wall) => [wall.id, wall])), insideOf = layout.ground ? insideByFloors(layout) : null;
   return layout.doors.flatMap((door): DoorLeaf[] => {
     const wall = walls.get(door.wallId);
     if (!wall || door.kind === "opening") return [];
     const horizontal = wall.axis === "horizontal", zone = layout.zones.find((candidate) => door.id.startsWith(`${candidate.id}-entrance-`)) ?? ownerOf(layout, wall);
-    const inward = Math.sign(horizontal ? (zone?.z ?? wall.z + 1) - wall.z : (zone?.x ?? wall.x + 1) - wall.x) || 1;
+    const inward = insideOf?.(wall) || Math.sign(horizontal ? (zone?.z ?? wall.z + 1) - wall.z : (zone?.x ?? wall.x + 1) - wall.x) || 1;
     const sides = door.leaves === 2 ? ([-1, 1] as const) : ([-1] as const), opening = door.width - POST_M * 2, style = doorStyle(wallFinishFor(wall, layout.zones));
     return sides.map((side) => {
       const direction = side < 0 ? 1 : -1, hinge = door.offset + side * (opening / 2);

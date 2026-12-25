@@ -54,7 +54,7 @@ test("people walk in through the front door of every house, wherever it stands a
 });
 
 test("a village has one shrine in the wood, and a path of a garden ends at the edge of the street", () => {
-  for (const [teams, people] of [[10, 10], [20, 10]] as const) {
+  for (const [teams, people] of [[10, 10], [20, 10], [37, 10]] as const) {
     const { layout } = villageOf(teams, people), { plan } = planCompany({ teamCount: teams, peoplePerTeam: people, seed: 7 }), street = plan.lanes.find(({ kind }) => kind === "street")!;
     assert.ok(layout.props.filter(({ asset }) => asset === "gv-spirit-house-white").length <= 1, "shrines");
     for (const { id, x, z, depth } of layout.floors!.filter(({ id }) => id.startsWith("garden-way-"))) {
@@ -65,10 +65,11 @@ test("a village has one shrine in the wood, and a path of a garden ends at the e
 });
 
 test("a large company keeps landmarks and coffee machines, and its trees stand in groves", () => {
-  const { layout: { props } } = villageOf(100, 10), GROVE_M = 4.5, of = (start: string) => props.filter(({ asset }) => asset.startsWith(start));
+  const { layout: { props } } = villageOf(100, 10), GROVE_M = 4.5, MOST_TREES = 2000, of = (start: string) => props.filter(({ asset }) => asset.startsWith(start));
   assert.ok(of("gv-coffee-machine").length >= 100, `${of("gv-coffee-machine").length} coffee machines`);
   for (const landmark of ["gv-sunflower-bay", "gv-piano-grand", "gv-model-bench", "gv-indoor-oak"]) assert.ok(of(landmark).length >= 4, landmark);
   const trees = of("gv-tree-"), alone = trees.filter((tree) => !trees.some((other) => other !== tree && Math.hypot(other.x - tree.x, other.z - tree.z) < GROVE_M));
+  assert.ok(trees.length < MOST_TREES, `${trees.length} trees: a whole wood is too much for one map`);
   assert.ok(alone.length < trees.length * 0.3, `${alone.length} of ${trees.length} trees stand alone`);
 });
 
@@ -76,7 +77,7 @@ test("a jetty begins on land, also where the long pieces of a wide river reach o
   for (const [teams, people] of [[20, 10], [62, 16]] as const) { const { layout } = villageOf(teams, people); for (const { id, x, z, width, depth } of layout.floors!.filter(({ id }) => id.startsWith("jetty-"))) assert.ok(shoreAt({ floors: layout.floors! }, z, x - width / 2, x + width / 2) > z - depth / 2, id); }
 });
 
-const LEAST_CONTRAST = 3, SEEN_SHARE = 0.15;
+const LEAST_CONTRAST = 3, SEEN_SHARE = 0.4;
 const luminance = (colour: Rgb) => [16, 8, 0].reduce((sum, shift, i) => { const part = ((colour >> shift) & 255) / 255; return sum + [0.2126, 0.7152, 0.0722][i]! * (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4); }, 0);
 /** The cubes that one sees from behind, as brightness from dark to light. */
 function fromBehind(asset: string): number[] {

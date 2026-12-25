@@ -35,6 +35,7 @@ function harness(options: { registration?: boolean; flagError?: boolean; flag?: 
     unlinkIdentity: async () => (options.unlink ?? { ok: true }) as never,
     readFlag: async () => { if (options.flagError) throw new Error("db down"); return options.flag ?? true; },
     registrationOpen: async () => options.registration ?? true,
+    readHelpContact: async () => "มานี 081 234 5678",
     readStatus: async () => (options.status === undefined ? { linked: true, email: "p@example.com", hasPassword: false } : options.status),
     setInitialPassword: (async () => options.setResult ?? { sessionToken: "new-tok", user: { username: "alice" } }) as never,
     issueSession: (async (...args: unknown[]) => { issued.push(args); return { sessionToken: "tok", user: {} }; }) as never,
@@ -91,7 +92,7 @@ test("callback: token verification failure is google_failed", async () => {
   assert.equal((await callback(h)).redirects[0], `${CLIENT}/?error=google_failed`);
 });
 
-test("login: known user gets a session, maintainer keeps the maintainer role, suspended is refused", async () => {
+test("login: known user gets a session, maintainer keeps the maintainer role, a paused person reads why", async () => {
   const regular = harness({ existing: user() });
   assert.equal((await callback(regular)).redirects[0], `${CLIENT}/`);
   assert.equal(regular.issued[0]![1], "user");
@@ -99,7 +100,7 @@ test("login: known user gets a session, maintainer keeps the maintainer role, su
   assert.equal((await callback(maintainer)).redirects[0], `${CLIENT}/`);
   assert.equal(maintainer.issued[0]![1], "maintainer");
   const suspended = harness({ existing: user({ suspended: true, isMaintainer: true }) });
-  assert.equal((await callback(suspended)).redirects[0], `${CLIENT}/?error=google_failed`);
+  assert.equal((await callback(suspended)).redirects[0], `${CLIENT}/?error=google_paused`);
   assert.equal(suspended.issued.length, 0);
 });
 
@@ -140,7 +141,7 @@ test("DELETE /auth/google and complete require valid input; config is reported",
   const h = harness();
   assert.equal((await h.call("DELETE /auth/google")).status, 401);
   assert.equal((await h.call("POST /auth/google/complete", { body: { pendingToken: "short", username: "alice" } })).status, 400);
-  assert.deepEqual((await h.call("GET /auth/config")).json, { google: true, registration: true });
+  assert.deepEqual((await h.call("GET /auth/config")).json, { google: true, registration: true, helpContact: "มานี 081 234 5678" });
 });
 
 test("rate-limit key ignores X-Forwarded-For unless proxy headers are trusted", () => {
@@ -198,18 +199,18 @@ test("callback: rate limited requests redirect to the client with google_rate_li
 
 test("flag off: config false, start/link/complete 404, unlink still works", async () => {
   const h = harness({ flag: false, session: { username: "alice", role: "user" } });
-  assert.deepEqual((await h.call("GET /auth/config")).json, { google: false, registration: true });
+  assert.deepEqual((await h.call("GET /auth/config")).json, { google: false, registration: true, helpContact: "มานี 081 234 5678" });
   assert.equal((await h.call("GET /auth/google/start", { query: { intent: "login" } })).status, 404);
   assert.equal((await h.call("POST /auth/google/link")).status, 404);
   assert.equal((await h.call("POST /auth/google/complete", { body: { pendingToken: "a".repeat(40), username: "alice" } })).status, 404);
   assert.equal((await h.call("DELETE /auth/google")).status, 200);
   const on = harness({ flag: true });
-  assert.deepEqual((await on.call("GET /auth/config")).json, { google: true, registration: true });
+  assert.deepEqual((await on.call("GET /auth/config")).json, { google: true, registration: true, helpContact: "มานี 081 234 5678" });
 });
 
 test("flag read failure fails closed", async () => {
   const h = harness({ flagError: true });
-  assert.deepEqual((await h.call("GET /auth/config")).json, { google: false, registration: true });
+  assert.deepEqual((await h.call("GET /auth/config")).json, { google: false, registration: true, helpContact: "มานี 081 234 5678" });
 });
 
 test("flag off: in-flight callback redirects google_disabled and issues no session", async () => {
@@ -248,7 +249,7 @@ test("100 people of one office sign in with Google in the same minute, from one 
 
 test("password set: suspended 403, reauth when session issuance fails, 429 when rate limited", async () => {
   const session = { username: "alice", role: "user" as const };
-  const suspended = await harness({ session, setResult: { error: "This account is suspended. Contact a maintainer.", code: "suspended" } }).call("POST /auth/password/set", { body: { newPassword: "longenough1" } });
+  const suspended = await harness({ session, setResult: { error: "This account is paused. Ask the person who looks after GAMVerse.", code: "suspended" } }).call("POST /auth/password/set", { body: { newPassword: "longenough1" } });
   assert.equal(suspended.status, 403);
   const reauth = await harness({ session, setResult: { reauth: true } }).call("POST /auth/password/set", { body: { newPassword: "longenough1" } });
   assert.equal(reauth.status, 200);
@@ -267,6 +268,6 @@ test("closed registration refuses new Google accounts and still signs known peop
   assert.equal((await callback(closed)).redirects[0], `${CLIENT}/?error=google_registration_closed`);
   const complete = await closed.call("POST /auth/google/complete", { body });
   assert.deepEqual([complete.status, closed.issued.length], [423, 0]);
-  assert.deepEqual((await closed.call("GET /auth/config")).json, { google: true, registration: false });
+  assert.deepEqual((await closed.call("GET /auth/config")).json, { google: true, registration: false, helpContact: "มานี 081 234 5678" });
   assert.equal((await callback(harness({ registration: false, existing: user() }))).redirects[0], `${CLIENT}/`);
 });

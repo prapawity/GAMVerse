@@ -34,6 +34,8 @@ import { OfficeSettingsDialog } from "./workspace/OfficeSettingsDialog";
 import { OfficeThemeSettings } from "./workspace/OfficeThemeSettings";
 import { useWorkspaceTheme } from "./workspace/useWorkspaceTheme";
 import { WorkspaceDialog } from "./workspace/WorkspaceDialog";
+import { ProfileDialog } from "./workspace/ProfileDialog";
+import { useDrawerFocus } from "./workspace/useDrawerFocus";
 import { MapPersonDialog } from "./workspace/MapPersonDialog";
 import { isWorkspaceInputBlocked } from "./workspace/workspaceInput";
 import { isTyping, zoneMapKeyAction } from "./workspace/zoneMapKeys";
@@ -50,18 +52,19 @@ import { useAvailabilityStatus } from "./workspace/useAvailabilityStatus";
 import { useOfficeDesks } from "./workspace/useOfficeDesks";
 import { SHARE_OFFICE_LABEL } from "./workspace/officeShareLinks";
 import { useOfficeShareLinks } from "./workspace/useOfficeShareLinks";
-import { acceptOfficeEntryLink, acceptPendingOfficeInvite, getInviteRouteToken, getOfficeShareRouteToken } from "./workspace/officeEntryLink";
+import { entryLinkOf } from "./workspace/officeEntryLink";
+import { savedLookText } from "./workspace/savedLook";
 import { SignInMethods } from "./auth/SignInMethods";
 import { parseSettingsReturn, type SettingsReturn } from "./auth/settingsReturn";
-import { isKnownAppRoute } from "./workspace/defaultAppRoute";
+import { FORGOT_ROUTE, isKnownAppRoute, resetTokenOf } from "./workspace/defaultAppRoute";
 import { useSignOutConfirmation } from "./workspace/useSignOutConfirmation";
 import { CreateOfficeDialog } from "./workspace/CreateOfficeDialog";
-import { areOfficeTeamNamesValid, createDefaultOfficeTeamNames, normalizeOfficeTeamNames, resizeOfficeTeamNames } from "./workspace/teamNames";
+import { areOfficeTeamNamesValid, normalizeOfficeTeamNames, resizeOfficeTeamNames } from "./workspace/teamNames";
 import { DeskManagerDialog } from "./workspace/DeskManagerDialog";
 import { useDeskAssignmentNotice } from "./workspace/useDeskAssignmentNotice";
 import { diffProps } from "../world/props/incrementalProps";
 import type { RoomLayoutZoneKind } from "@gammyverse/shared";
-import { desksPerTeam, newOfficeMap, NEW_OFFICE_PEOPLE_COUNT, NEW_OFFICE_TEAMS_COUNT, type NewOfficeMapKind } from "./workspace/newOfficeMap";
+import { desksPerTeam, newOfficeMap, keptTeamCount, NEW_OFFICE_PEOPLE_COUNT, teamsNeeded, type NewOfficeMapKind } from "./workspace/newOfficeMap";
 import { ROOM_WALL_FINISHES, snapPropCenterToGrid, type RoomWallFinish } from "@gammyverse/shared";
 import { WALL_FINISH_LABELS } from "./wallFinishLabels";
 import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./workspace/officeCreation";
@@ -102,13 +105,11 @@ import { characterLabel } from "../assets/characterAssets";
 import { petLabel } from "../assets/petNames";
 import { heroFor } from "../assets/heroAvatars";
 import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
-import { CHARACTER_SAVE_TIMEOUT_MS, characterSaveError } from "./characterSaveError";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
 import { AuthCard, type AuthSubmission } from "./auth/AuthCard";
 import { ManageOfficeDialog } from "./lobby/ManageOfficeDialog";
 import { SessionEndedPrompt } from "./auth/SessionEndedPrompt";
 import { GoogleSignupPage } from "./auth/GoogleSignupPage";
-import { buildAuthRequest } from "./auth/authRequest";
 import { browserSessionStorage, clearEntryRoute, peekEntryRoute, takeEntryRoute } from "./auth/entryRouteStash";
 import { capturePendingToken } from "./auth/pendingSignupToken";
 import { GOOGLE_SIGNUP_ROUTE } from "./auth/googleSignupRoute";
@@ -122,6 +123,20 @@ import { resolveHeldMovement } from "../world/camera/heldMovement";
 import { useCloseOnEscape } from "../world/closeOnEscape";
 import type { WalkPace } from "../world/firstPerson/walkPace";
 import { FullScreenLoading } from "./FullScreenLoading";
+import { ACCOUNT_WORDS, readAccount, submitAccount } from "./entry/account";
+import { noticeAtSignIn, rememberSignedIn } from "./entry/signedInBefore";
+import { loadArrival, notInvitedNotice, OFFICES_NOT_LOADED_LABEL, readOfficeList, wayBack } from "./entry/arrival";
+import { noticeAfterLoss, noticeForAddress, type EntryNotice } from "./entry/entryNotice";
+import { CoveredPage } from "./entry/CoveredPage";
+import { EntryNoticeBox } from "./entry/EntryNoticeBox";
+import { EntryWait } from "./entry/EntryWait";
+import { ForgotPasswordPage } from "./entry/ForgotPasswordPage";
+import { InvitationGate } from "./entry/InvitationGate";
+import { OfficeEntryWait } from "./entry/OfficeEntryWait";
+import { PasswordDialog } from "./entry/PasswordDialog";
+import { PasswordResetPage } from "./entry/PasswordResetPage";
+import { usePatientLoad } from "./entry/usePatientLoad";
+import { ownText, plainText, requestJson } from "./entry/plainRequest";
 import { InstallAppButton } from "./pwa/InstallAppButton";
 import { usePwaInstall } from "./pwa/usePwaInstall";
 import { ModifyPropsEditor } from "./ModifyPropsEditor";
@@ -130,6 +145,7 @@ import { PropModelPreview } from "./PropModelPreview";
 import { PageTutorial } from "./PageTutorial";
 import { LobbyDirectory } from "./lobby/LobbyDirectory";
 import { MaintainerSystemPanel } from "./MaintainerSystemPanel";
+import { LookAfterLink } from "./LookAfterLink";
 import { MaintainerWorkspaceNav, type MaintainerWorkspaceSection } from "./MaintainerWorkspaceNav";
 import { createMeetingRoomUrl, getMeetingRouteOfficeId, getMeetingRouteZoneId, shouldPreserveMeetingRoute } from "./meetings/meetingRoute";
 import { MeetingNotesDialog } from "./meetings/MeetingNotesDialog";
@@ -146,11 +162,12 @@ import { playSocialNotificationSound, unlockSocialNotificationAudio } from "../a
 import { unlockMovementAudio } from "../audio/movementSounds";
 import { setNoiseReduction, type NoiseReductionResult } from "../audio/noiseReduction";
 import { DROP_EVENT_LABEL, LEAVE_EVENT_LABEL, CONSENTED_CLOSE_CODE, installOfficeReconnection } from "./connection/officeReconnection";
-import { endOfClose, endOfFailedJoin, joinInTime, messageOfClose, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
+import { endOfClose, endOfFailedJoin, joinInTime, messageOfClose, messageOfFailedJoin, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
 import { useOfficeRejoin } from "./connection/useOfficeRejoin";
 import { ConnectionBanner } from "./connection/ConnectionBanner";
-import { OFFICE_GONE_TEXT, type ConnectionAction, type ConnectionStatus } from "./connection/connectionBannerView";
+import { type ConnectionAction, type ConnectionStatus } from "./connection/connectionBannerView";
 import "./connection/connection.css";
+import "./entry/entry.css";
 import { appUpdate } from "./pwa/appUpdate";
 
 const ROOM_WALL_OPTIONS = ROOM_WALL_MODEL_ASSETS.map((asset) => ROOM_PROP_CATALOG.find((item) => item.asset === asset)).filter((item): item is (typeof ROOM_PROP_CATALOG)[number] => item !== undefined);
@@ -202,6 +219,9 @@ type OfficeInvite = { id: string; officeId: string; officeName: string; inviter:
 const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
 /** Voice messages say what happened to the person's own microphone or camera, so they stay longer than other alerts. */
 const VOICE_NOTICE_DISMISS_MS = 8_000;
+const RESET_LINK_NOT_MADE_LABEL = "Could not make the link. Try again.";
+const CHARACTER_NOT_SAVED_LABEL = "Could not save your character. Try again.";
+const NOISE_REDUCTION_FAILED_LABEL = "The stronger noise filter does not work here. The one of your browser stays on.";
 
 function usePanelPresence(isOpen: boolean, exitDuration = 260) {
   const [isMounted, setIsMounted] = useState(isOpen);
@@ -332,12 +352,13 @@ function FeatherIcon({ name, size = 18 }: { name: "mic" | "micOff" | "video" | "
 }
 
 const endpoint = getRealtimeEndpoint();
-const getResetRouteToken = (path: string) => path.match(/^\/reset\/([A-Za-z0-9_-]{30,100})\/?$/)?.[1] ?? null;
 const getOfficeRouteId = (path = window.location.pathname) => path.match(/^\/office\/([0-9a-f-]{36})\/?$/i)?.[1] ?? null;
 
 export function OfficeApp() {
   const workspaceTheme = useWorkspaceTheme();
   const pwaInstall = usePwaInstall();
+  // Why the person is not where the address or the click should have led. Read before the address is replaced.
+  const [entryNotice, setEntryNotice] = useState<EntryNotice | null>(() => noticeForAddress(window.location.pathname));
   const [routePath, setRoutePath] = useState(() => {
     const path = window.location.pathname;
     // Strip the Google sign-up token from the address bar before anything else can read or log it.
@@ -348,9 +369,8 @@ export function OfficeApp() {
       if (resumed) { window.history.replaceState(window.history.state, "", `${resumed}${window.location.search}`); return resumed; }
     }
     if (isKnownAppRoute(path)) return path;
-    const fallbackPath = path.startsWith("/maintainer") ? "/maintainer" : "/";
-    window.history.replaceState(window.history.state, "", fallbackPath);
-    return fallbackPath;
+    window.history.replaceState(window.history.state, "", "/");
+    return "/";
   });
   const [meetingEntry, setMeetingEntry] = useState(() => Boolean(getMeetingRouteOfficeId(window.location.pathname)));
   const [meetingTargetZoneId, setMeetingTargetZoneId] = useState(() => getMeetingRouteZoneId(window.location.search));
@@ -366,8 +386,8 @@ export function OfficeApp() {
     : normalizedRoutePath === "/maintainer/platform" ? "platform"
       : diagnosticsPage ? "diagnostics" : "overview";
   const maintainerPage = maintainerPortal && !diagnosticsPage;
-  const inviteLinkToken = getInviteRouteToken(routePath);
-  const resetLinkToken = getResetRouteToken(routePath);
+  const entryLink = entryLinkOf(routePath), inviteLinkToken = entryLink?.kind === "join" ? entryLink.token : null;
+  const resetLinkToken = resetTokenOf(routePath);
   const meetingLinkOfficeId = getMeetingRouteOfficeId(routePath);
   const client = useMemo(() => new Client(endpoint), []);
   const roomRef = useRef<Room<OfficeStateType> | null>(null);
@@ -443,6 +463,9 @@ export function OfficeApp() {
   }, [authUser?.username]);
   const connectionUsername = authUser?.username;
   const connectionOfficeId = activeOffice?.id;
+  const hasCharacter = Boolean(authUser?.characterId);
+  /** The office this person has really been in since it was opened. Until then nothing in it works. */
+  const [enteredOfficeId, setEnteredOfficeId] = useState<string | null>(null);
   const inputSendGateRef = useRef(new InputSendGate());
   const sendMovementInput = (input: MovementInput) => {
     const room = roomRef.current;
@@ -512,8 +535,10 @@ export function OfficeApp() {
   const [selectedModifyPropAsset, setSelectedModifyPropAsset] = useState<RoomLayoutProp["asset"] | null>(null);
   const [mapZoneDrawing, setMapZoneDrawing] = useState(false);
   const [generatorTotalPeople, setGeneratorTotalPeople] = useState(NEW_OFFICE_PEOPLE_COUNT);
-  const [generatorTeamCount, setGeneratorTeamCount] = useState(NEW_OFFICE_TEAMS_COUNT);
-  const [generatorTeamNames, setGeneratorTeamNames] = useState(() => createDefaultOfficeTeamNames(NEW_OFFICE_TEAMS_COUNT));
+  /** Null: as many teams as the people need. */
+  const [chosenTeamCount, setChosenTeamCount] = useState<number | null>(null);
+  const [writtenTeamNames, setWrittenTeamNames] = useState<string[]>([]);
+  const generatorTeamCount = chosenTeamCount ?? teamsNeeded(generatorTotalPeople), generatorTeamNames = resizeOfficeTeamNames(writtenTeamNames, generatorTeamCount);
   const createOfficePeoplePerTeam = desksPerTeam(generatorTotalPeople, generatorTeamCount), createOfficeInputsValid = !Number.isNaN(createOfficePeoplePerTeam);
   const createOfficeTeamNamesValid = areOfficeTeamNamesValid(generatorTeamNames, generatorTeamCount);
   const [mapZoneArea, setMapZoneArea] = useState<{ x: number; z: number; width: number; depth: number } | null>(null);
@@ -558,7 +583,6 @@ export function OfficeApp() {
   const [participantAudioLevels, setParticipantAudioLevels] = useState<Map<string, number>>(readVoiceParticipantAudioLevels);
   const [conversationsOpen, setConversationsOpen] = useState(false);
   const [resetUrls, setResetUrls] = useState<Record<string, string>>({});
-  const [accountError, setAccountError] = useState<string | null>(null);
   const [characterPanelOpen, setCharacterPanelOpen] = useState(false);
   const [characterDialogOpen, setCharacterDialogOpen] = useState(false);
   const [profileDialogOpen, setProfileDialogOpen] = useState(false);
@@ -566,6 +590,7 @@ export function OfficeApp() {
   const localPetIdRef = useRef<KenneyPetId | "">("");
   const [characterDialogInitialPetId, setCharacterDialogInitialPetId] = useState<KenneyPetId | "">("");
   const [autoMoveNotice, setAutoMoveNotice] = useState<string | null>(null);
+  const [savedLook, setSavedLook] = useState<string | null>(null);
   const [following, setFollowing] = useState<{ sessionId: string; name: string } | null>(null);
   const followingSessionId = following?.sessionId ?? null;
   const [mapPlayerAction, setMapPlayerAction] = useState<{ sessionId: string } | null>(null);
@@ -588,11 +613,6 @@ export function OfficeApp() {
     setSettingsSection("security");
     setSettingsOpen(true);
   }, [authUser]);
-  const [nicknameDraft, setNicknameDraft] = useState("");
-  const [nicknameSaving, setNicknameSaving] = useState(false);
-  const [nicknameError, setNicknameError] = useState<string | null>(null);
-  const [nicknameSaved, setNicknameSaved] = useState(false);
-  useEffect(() => { setNicknameDraft(authUser?.nickname ?? ""); }, [authUser?.username, authUser?.nickname]);
   const [idleAnimationsEnabled, setIdleAnimationsEnabled] = useState(() => {
     try { return window.localStorage.getItem("gammyverse.idleAnimationsEnabled") !== "false"; }
     catch { return true; }
@@ -645,14 +665,9 @@ export function OfficeApp() {
   const [avatarUploadBusy, setAvatarUploadBusy] = useState(false);
   const avatarUploadInputRef = useRef<HTMLInputElement>(null);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [resetPassword, setResetPassword] = useState("");
-  const [resetBusy, setResetBusy] = useState(false);
-  const [resetError, setResetError] = useState<string | null>(null);
-  const [resetDone, setResetDone] = useState(false);
-  const [authMode, setAuthMode] = useState<"login" | "register">(() => getInviteRouteToken(window.location.pathname) ? "register" : "login");
-  const [authError, setAuthError] = useState<string | null>(null);
+  /** Carried from one entry page to the next, so that nobody types it twice. */
+  const [signInName, setSignInName] = useState("");
+  const [authMode, setAuthMode] = useState<"login" | "register">(() => entryLinkOf(window.location.pathname)?.kind === "join" ? "register" : "login");
   const [authBusy, setAuthBusy] = useState(false);
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const meetingRecording = useMeetingRecording({ room: status === "connected" || voiceHold.active ? roomRef.current : null, online: status === "connected", zoneId: meetingZoneId, active: meetingZoneActive, connected: voiceConnected, officeName: activeOffice?.name ?? "GAMVerse" });
@@ -713,6 +728,7 @@ export function OfficeApp() {
   const clearVoiceError = useCallback(() => setVoiceError(null), []);
   useAutoDismiss(voiceMediaNotice, clearVoiceMediaNotice, VOICE_NOTICE_DISMISS_MS);
   useAutoDismiss(voiceError, clearVoiceError, VOICE_NOTICE_DISMISS_MS);
+  useAutoDismiss(savedLook, useCallback(() => setSavedLook(null), []), VOICE_NOTICE_DISMISS_MS);
   const closeWorkspacePanel = useCallback(() => setWorkspacePanelOpen(false), []);
   useWorkspacePanelOutsideDismiss(workspacePanelOpen, closeWorkspacePanel);
   const closeCharacterPanel = useCallback(() => setCharacterPanelOpen(false), []);
@@ -720,6 +736,7 @@ export function OfficeApp() {
   const closeUserStatusMenu = useCallback(() => setUserStatusMenuOpen(false), []);
   useWorkspacePanelOutsideDismiss(userStatusMenuOpen, closeUserStatusMenu, ".user-status-dock-control");
   useCloseOnEscape(userStatusMenuOpen, closeUserStatusMenu);
+  useDrawerFocus(characterPanelOpen, characterPanelMounted, "character-drawer", closeCharacterPanel);
   const onWorkspacePanelKeyDown = useWorkspacePanelFocus({ open: workspacePanelOpen, panel: activeLeftTab, close: () => setWorkspacePanelOpen(false) });
   const [officeActivities, setOfficeActivities] = useState<OfficeActivity[]>([]);
   const [activityBusy, setActivityBusy] = useState(false);
@@ -794,7 +811,7 @@ export function OfficeApp() {
         if (!response.ok) throw new Error(result.error ?? "Could not load office activity.");
         if (!cancelled) { setOfficeActivities(result.activities ?? []); setActivityError(null); }
       } catch (error) {
-        if (!cancelled) setActivityError(error instanceof Error ? error.message : "Could not load office activity.");
+        if (!cancelled) setActivityError(plainText(error, "Could not load office activity."));
       } finally {
         if (!cancelled) setActivityBusy(false);
       }
@@ -814,113 +831,69 @@ export function OfficeApp() {
         if (!response.ok) throw new Error(result.error ?? "Could not load your uploaded characters.");
         if (active) setPersonalAvatarModels(result.models ?? []);
       })
-      .catch((cause) => { if (active) setPersonalModelsError(cause instanceof Error ? cause.message : "Could not load your uploaded characters."); })
+      .catch((cause) => { if (active) setPersonalModelsError(plainText(cause, "Could not load your uploaded characters.")); })
       .finally(() => { if (active) setPersonalModelsBusy(false); });
     return () => { active = false; };
   }, [authUser?.username]);
 
+  const accountLoad = usePatientLoad(authReady || resetLinkToken ? null : "account", (signal) => readAccount<AuthUser>(endpoint, { signal }), (answer) => {
+    if (answer.user) { rememberSignedIn(true); setInitialLobbyLoading(true); setAuthUser(answer.user); }
+    else setEntryNotice((shown) => noticeAtSignIn(shown, answer.paused));
+    setAuthReady(true);
+  }, ACCOUNT_WORDS.notLoaded);
+
+  /** Replaces the address without a trace in the history, because it led nowhere. */
+  const leaveAddress = (path = "/") => { window.history.replaceState(null, "", path); setRoutePath(path); };
   useEffect(() => {
-    if (resetLinkToken) { setAuthReady(true); return; }
-    void fetch(`${endpoint}/auth/me`, { credentials: "include" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Session expired. Please sign in again.");
-        const result = await response.json() as { user: AuthUser };
-        // Maintainers may also open office URLs. Only reject regular accounts
-        // on the dedicated maintainer sign-in route; refreshing an office URL
-        // must not revoke a valid maintainer session.
-        if (maintainerPortal && !diagnosticsPage && result.user.role !== "maintainer") {
-          await fetch(`${endpoint}/auth/logout`, { method: "POST", credentials: "include" });
-          setAuthError("This account is not a maintainer account.");
-          return;
-        }
-        setAuthUser(result.user);
-      })
-      .catch(() => undefined)
-      .finally(() => setAuthReady(true));
-  }, []);
+    const back = authUser && wayBack(normalizedRoutePath, authUser.role);
+    if (!back) return;
+    if (back.notice) setEntryNotice(back.notice);
+    leaveAddress();
+  }, [authUser?.role, normalizedRoutePath]);
 
   const completeSignIn = (user: AuthUser) => {
     positionStorageEpochRef.current += 1;
     clearLastOfficePositions();
+    rememberSignedIn(true);
+    setEntryNotice(null);
     setInitialLobbyLoading(true);
     setAuthUser(user);
   };
 
-  const submitAuth = async ({ mode, username, password }: AuthSubmission): Promise<boolean> => {
+  const submitAuth = async (submission: AuthSubmission) => {
     setAuthBusy(true);
-    setAuthError(null);
-    try {
-      const request = buildAuthRequest({ mode, maintainerPortal, username, password });
-      const response = await fetch(`${endpoint}/auth/${request.path}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request.body),
-      });
-      const result = await response.json() as { user?: AuthUser; error?: string };
-      if (!response.ok || !result.user) throw new Error(result.error ?? "Could not sign in.");
-      completeSignIn(result.user);
-      return true;
-    } catch (cause) {
-      setAuthError(cause instanceof Error ? cause.message : "Could not connect to the sign-in service.");
-      return false;
-    } finally {
-      setAuthBusy(false);
-    }
+    const outcome = await submitAccount<AuthUser>(endpoint, submission);
+    setAuthBusy(false);
+    if ("problem" in outcome) return outcome;
+    completeSignIn(outcome.user);
+    return null;
   };
 
+  /** Says what was saved, if anything: the companion counts from the press on it. */
+  const closeCharacterDialog = (character = authUser?.characterId ?? null) => {
+    setCharacterDialogOpen(false);
+    setSavedLook(savedLookText({ character: authUser?.characterId ?? null, companion: characterDialogInitialPetId }, { character, companion: localPetIdRef.current }));
+  };
   const saveCharacter = async () => {
     const characterId = characterDraft;
     if (!authUser || !characterId) return;
     setCharacterBusy(true);
     setCharacterError(null);
     try {
-      const response = await fetch(`${endpoint}/auth/character`, {
-        method: "PATCH",
-        signal: AbortSignal.timeout(CHARACTER_SAVE_TIMEOUT_MS),
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ characterId }),
-      });
-      const responseText = await response.text();
-      let result: { characterId?: CharacterSelectionId; error?: string };
-      try {
-        result = JSON.parse(responseText) as { characterId?: CharacterSelectionId; error?: string };
-      } catch {
-        throw new Error(`The character service returned an unreadable response (HTTP ${response.status}). Please retry; if this continues, check the app server.`);
-      }
-      if (response.status === 401) throw new Error("Your sign-in expired before the character could be saved. Reload and sign in again.");
-      if (response.status >= 500) throw new Error(`The character service had a server error (HTTP ${response.status}). Please try again shortly.`);
-      if (!response.ok || result.characterId !== characterId) throw new Error(result.error ?? "Could not save your character.");
+      const result = await requestJson<{ characterId?: CharacterSelectionId }>(`${endpoint}/auth/character`, { method: "PATCH", body: { characterId }, failure: CHARACTER_NOT_SAVED_LABEL });
+      if (result.characterId !== characterId) throw new Error(CHARACTER_NOT_SAVED_LABEL);
       setAuthUser((user) => user ? { ...user, characterId: result.characterId! } : user);
       roomRef.current?.send("character", characterId);
-      setCharacterDialogOpen(false);
+      if (characterDialogOpen) closeCharacterDialog(characterId);
     } catch (cause) {
-      setCharacterError(characterSaveError(cause));
+      setCharacterError(plainText(cause, CHARACTER_NOT_SAVED_LABEL));
     } finally {
       setCharacterBusy(false);
     }
   };
 
-  const saveNickname = async () => {
-    if (!authUser) return;
-    setNicknameSaving(true);
-    setNicknameError(null);
-    setNicknameSaved(false);
-    try {
-      const response = await fetch(`${endpoint}/auth/nickname`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nickname: nicknameDraft }) });
-      const result = await response.json() as { nickname?: string | null; error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Could not save your nickname.");
-      const nickname = result.nickname ?? null;
-      setAuthUser((user) => user ? { ...user, nickname } : user);
-      roomRef.current?.send("nickname");
-      setNicknameSaved(true);
-    } catch (cause) {
-      setNicknameError(cause instanceof Error ? cause.message : "Could not save your nickname.");
-    } finally { setNicknameSaving(false); }
-  };
-  const nicknameEditor = <form className="nickname-settings" onSubmit={(event) => { event.preventDefault(); void saveNickname(); }}><label htmlFor="nickname-setting">Nickname <span>(optional)</span></label><div><input id="nickname-setting" type="text" maxLength={32} autoComplete="nickname" value={nicknameDraft} onChange={(event) => { setNicknameDraft(event.target.value); setNicknameSaved(false); setNicknameError(null); }} placeholder={authUser?.username ?? "Choose a nickname"} /><button type="submit" className="lobby-button" disabled={nicknameSaving || nicknameDraft === (authUser?.nickname ?? "")}>{nicknameSaving ? "Saving…" : "Save"}</button></div><small>Others will see this name. Leave it blank to show your username.</small>{nicknameError && <small className="auth-error" role="alert">{nicknameError}</small>}{nicknameSaved && <small className="nickname-saved" role="status">Nickname updated.</small>}</form>;
-  const profileDialog = profileDialogOpen && createPortal(<div className="profile-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProfileDialogOpen(false); }}><section className="profile-dialog profile-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title"><header className="profile-dialog-header"><div><span className="eyebrow">YOUR ACCOUNT</span><h2 id="profile-dialog-title">Profile</h2></div><button type="button" className="icon-button" aria-label="Close profile" onClick={() => setProfileDialogOpen(false)}><FeatherIcon name="close" size={17} /></button></header><div className="profile-dialog-content"><div className="profile-edit-identity"><span className="character-account-avatar">{(authUser?.username ?? "U").slice(0, 1).toUpperCase()}</span><div><strong>{authUser?.username}</strong><small>{authUser?.role}</small></div></div>{nicknameEditor}</div></section></div>, document.body);
+  const profileDialog = profileDialogOpen && authUser && <ProfileDialog endpoint={endpoint} username={authUser.username} nickname={authUser.nickname ?? null} onClose={() => setProfileDialogOpen(false)}
+    onSaved={(nickname) => { setAuthUser((user) => user ? { ...user, nickname } : user); roomRef.current?.send("nickname"); }} />;
 
   const uploadPersonalAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
@@ -953,7 +926,7 @@ export function OfficeApp() {
       setPersonalAvatarModels((models) => [...models, result.model!]);
       setCharacterDraft(result.model.id);
     } catch (cause) {
-      setPersonalModelsError(cause instanceof Error ? cause.message : "Could not upload this model.");
+      setPersonalModelsError(plainText(cause, "Could not upload this model."));
     } finally {
       setAvatarUploadBusy(false);
     }
@@ -975,7 +948,7 @@ export function OfficeApp() {
       setPersonalAvatarModels((models) => models.filter((entry) => entry.id !== model.id));
       if (characterDraft === model.id) setCharacterDraft(authUser?.characterId ?? DEFAULT_CHARACTER_ID);
     } catch (cause) {
-      setPersonalModelsError(cause instanceof Error ? cause.message : "Could not remove this model.");
+      setPersonalModelsError(plainText(cause, "Could not remove this model."));
     } finally {
       setPersonalModelsBusy(false);
     }
@@ -1020,7 +993,7 @@ export function OfficeApp() {
       } else if (kind === "screen" && (errorName === "NotAllowedError" || errorName === "AbortError")) {
         setScreenPermissionResult("Screen sharing was cancelled. You can try again whenever you’re ready.");
       } else {
-        const message = cause instanceof Error ? cause.message : "Permission could not be checked.";
+        const message = ownText(cause, "Permission could not be checked.");
         if (kind === "screen") setScreenPermissionResult(message);
         else setPermissionMessage(message);
       }
@@ -1059,7 +1032,7 @@ export function OfficeApp() {
   const reportNoiseReductionResult = (result: NoiseReductionResult) => {
       if (noiseReductionEnabledRef.current) {
         setNoiseReductionStatus(result.supported === false ? "fallback" : result.enabled ? "enabled" : "checking");
-        if (result.supported === false) setNoiseReductionDetails(result.reason ?? "RNNoise is unavailable. Built-in browser noise reduction remains active.");
+        if (result.supported === false) setNoiseReductionDetails(NOISE_REDUCTION_FAILED_LABEL);
       }
       else setNoiseReductionStatus("disabled");
   };
@@ -1075,7 +1048,7 @@ export function OfficeApp() {
       if (!isCurrentVoiceRoom(room)) return;
       console.warn("Could not apply microphone noise reduction; keeping browser audio processing enabled.", cause);
       setNoiseReductionStatus(noiseReductionEnabledRef.current ? "fallback" : "disabled");
-      setNoiseReductionDetails(cause instanceof Error ? cause.message : String(cause));
+      setNoiseReductionDetails(NOISE_REDUCTION_FAILED_LABEL);
     }
   };
 
@@ -1095,17 +1068,17 @@ export function OfficeApp() {
       return;
     }
     if (enabled) setNoiseReductionStatus("checking");
-    const results = await Promise.all([...tracks].map(async (track): Promise<NoiseReductionResult & { error?: string }> => {
+    const results = await Promise.all([...tracks].map(async (track): Promise<NoiseReductionResult> => {
       try { return await setNoiseReduction(track, enabled); }
       catch (cause) {
         console.warn("Could not update microphone noise reduction.", cause);
-        return { supported: false, enabled: false, error: cause instanceof Error ? cause.message : String(cause) };
+        return { supported: false, enabled: false };
       }
     }));
     if (!noiseReductionEnabledRef.current) setNoiseReductionStatus("disabled");
     else if (results.some((result) => result.supported === false)) {
       setNoiseReductionStatus("fallback");
-      setNoiseReductionDetails(results.find((result) => "reason" in result)?.reason ?? results.find((result) => "error" in result)?.error ?? "RNNoise is unavailable. Built-in browser noise reduction remains active.");
+      setNoiseReductionDetails(NOISE_REDUCTION_FAILED_LABEL);
     }
     else if (results.some((result) => result.enabled)) { setNoiseReductionStatus("enabled"); setNoiseReductionDetails(""); }
     else setNoiseReductionStatus("checking");
@@ -1222,12 +1195,13 @@ export function OfficeApp() {
       if (!response.ok) throw new Error(result.error ?? "Could not mute media.");
       setVoiceMediaNotice(`Muted ${sourceLabel} for ${targetLabel}.`);
     } catch (cause) {
-      setVoiceMediaNotice(cause instanceof Error ? cause.message : "Could not mute media.");
+      setVoiceMediaNotice(plainText(cause, "Could not mute media."));
     }
   };
 
   const activateOffice = (office: Office, syncUrl = true) => {
     setPendingOfficeEntry(null);
+    setEntryNotice(null);
     if (authUser) rememberOfficeForReload(officeReloadStorage(), authUser.username, office.id);
     exitMapEditMode();
     localStorage.setItem("gammyverse.activeOfficeId", office.id);
@@ -1324,9 +1298,8 @@ export function OfficeApp() {
 
   useEffect(() => {
     const onPopState = () => {
-      if (!isKnownAppRoute(window.location.pathname)) {
-        window.history.replaceState(window.history.state, "", "/");
-      }
+      const wrongAddress = noticeForAddress(window.location.pathname);
+      if (wrongAddress) { window.history.replaceState(window.history.state, "", "/"); setEntryNotice(wrongAddress); }
       const path = window.location.pathname;
       setRoutePath(path);
       setMeetingEntry(Boolean(getMeetingRouteOfficeId(path)));
@@ -1350,9 +1323,8 @@ export function OfficeApp() {
         localStorage.removeItem("gammyverse.activeOfficeId");
         exitMapEditMode();
         setActiveOffice(null);
-        setLobbyError("You do not have access to that office.");
-        window.history.replaceState(null, "", "/");
-        setRoutePath("/");
+        setEntryNotice(notInvitedNotice(authUser.username, `${window.location.origin}${path}`));
+        leaveAddress();
       }
     };
     window.addEventListener("popstate", onPopState);
@@ -1371,9 +1343,8 @@ export function OfficeApp() {
     localStorage.removeItem("gammyverse.activeOfficeId");
     exitMapEditMode();
     setActiveOffice(null);
-    setLobbyError("You do not have access to that office.");
-    window.history.replaceState(null, "", "/");
-    setRoutePath("/");
+    setEntryNotice(notInvitedNotice(authUser.username, `${window.location.origin}${routePath}`));
+    leaveAddress();
   }, [authReady, authUser, officeListVerified, initialLobbyLoading, offices, routePath, activeOffice?.id]);
 
   useAlignGeneratedAircraft(activeOffice?.id, Boolean(authUser && activeOffice &&
@@ -1487,9 +1458,9 @@ export function OfficeApp() {
     userStatus, statusVoice, listening.effectiveMode, conversationAdmitted, conversationKnown, conversation?.admissionLeaseId, voiceRealtimeSessionKey, voiceHold.active]);
 
   const officeShare = useOfficeShareLinks(endpoint, window.location.origin, authUser?.username ?? null);
-  const signOut = useSignOutConfirmation(endpoint, authUser?.username ?? null, () => returnToSignIn(null));
+  const signOut = useSignOutConfirmation(endpoint, authUser?.username ?? null, () => returnToSignIn());
 
-  const returnToSignIn = (reason: string | null = "Your sign-in session expired. Please sign in again.") => {
+  const returnToSignIn = (reason: EntryNotice | null = null) => {
     positionStorageEpochRef.current += 1;
     clearLastOfficePositions();
     voiceSessionRef.current?.dispose();
@@ -1501,7 +1472,8 @@ export function OfficeApp() {
     setOffices([]);
     setInvites([]);
     setOfficeListVerified(false);
-    setAuthError(reason);
+    if (!reason) rememberSignedIn(false);
+    setEntryNotice(reason);
     setStatus("disconnected");
     setConnectionProblem(null);
     setPeople([]);
@@ -1509,15 +1481,22 @@ export function OfficeApp() {
 
   /** Every way to lose the office ends here: a closed line or a join that did not work. */
   const officeLost = (end: ConnectionEnd, message?: string) => {
-    if (end === "signIn") { returnToSignIn(); return; }
+    if (end === "signIn") {
+      returnToSignIn({ kind: "signedOut" });
+      // The line only says that the sign-in is over. The account itself says whether it was paused.
+      void readAccount<AuthUser>(endpoint).then((answer) => { if (!answer.user && answer.paused) setEntryNotice({ kind: "paused" }); }, () => undefined);
+      return;
+    }
     if (triesAgain(end)) voiceSessionRef.current?.suspend("realtime");
     else voiceSessionRef.current?.dispose();
-    setConnectionProblem(rejoin.ended(end, message));
+    const problem = rejoin.ended(end, message);
+    setConnectionProblem(problem);
     setStatus(triesAgain(end) ? "reconnecting" : "disconnected");
-    if (end !== "access" && end !== "deleted") return;
+    const lost = noticeAfterLoss(end, problem.wasInside, message);
+    if (!lost) return;
     setOffices(list => list.filter(office => office.id !== activeOffice?.id));
     clearSelectedOffice();
-    setLobbyError(message ?? OFFICE_GONE_TEXT[end]);
+    setEntryNotice(lost);
   };
   const onConnectionAction = (action: ConnectionAction) => {
     if (action === "lobby") { clearSelectedOffice(); return; }
@@ -1527,104 +1506,22 @@ export function OfficeApp() {
     setConnectionAttempt(attempt => attempt + 1);
   };
 
-  useEffect(() => {
-    if (!authReady || !connectionUsername) return;
-    let disposed = false;
-    const load = async () => {
-      setLobbyBusy(true);
-      setInitialLobbyLoading(true);
-      try {
-        const currentPath = routePathRef.current;
-        const invitedOfficeId = await acceptOfficeEntryLink(endpoint, currentPath);
-        if (disposed) return;
-        if (invitedOfficeId) {
-          window.history.replaceState(null, "", "/");
-          setRoutePath("/");
-        }
-        let response = await fetch(`${endpoint}/offices`, { credentials: "include" });
-        let result = await response.json() as { offices?: Office[]; invites?: OfficeInvite[]; error?: string };
-        if (!response.ok) throw new Error(result.error ?? "Could not load offices.");
-        const directOfficeId = getOfficeRouteId(currentPath) ?? getMeetingRouteOfficeId(currentPath);
-        if (!invitedOfficeId && directOfficeId && !(result.offices ?? []).some((office) => office.id === directOfficeId)) {
-          const acceptedPendingInvite = await acceptPendingOfficeInvite(endpoint, directOfficeId, result.invites ?? []);
-          if (acceptedPendingInvite) {
-            response = await fetch(`${endpoint}/offices`, { credentials: "include" });
-            result = await response.json() as { offices?: Office[]; invites?: OfficeInvite[]; error?: string };
-            if (!response.ok) throw new Error(result.error ?? "Could not load offices.");
-          }
-        }
-        if (!disposed) {
-          setOfficeListVerified(true);
-          setOffices(result.offices ?? []); setInvites(result.invites ?? []); setLobbyError(null);
-          if (invitedOfficeId) {
-            const destination = (result.offices ?? []).find((office) => office.id === invitedOfficeId);
-            if (destination) selectOffice(destination);
-            else setLobbyError("Invite accepted, but the office is not available.");
-          } else if (getOfficeRouteId(currentPath) || getMeetingRouteOfficeId(currentPath)) {
-            const officeId = getOfficeRouteId(currentPath) ?? getMeetingRouteOfficeId(currentPath)!;
-            const destination = (result.offices ?? []).find((office) => office.id === officeId);
-            if (destination) selectOffice(destination, false);
-            else {
-              setLobbyError("You need an invitation for this account before opening the office. Ask an office admin to invite your username or send you a one-time invite link.");
-              localStorage.removeItem("gammyverse.activeOfficeId");
-              window.history.replaceState(null, "", "/");
-              setRoutePath("/");
-              setMeetingEntry(false);
-            }
-          } else if (currentPath.startsWith("/office/") || currentPath.startsWith("/meeting/")) {
-            setLobbyError("That office link is invalid.");
-            localStorage.removeItem("gammyverse.activeOfficeId");
-            window.history.replaceState(null, "", "/");
-            setRoutePath("/");
-            setMeetingEntry(false);
-          } else if (!currentPath.replace(/\/+$/, "").startsWith("/maintainer")) {
-            const savedOfficeId = localStorage.getItem("gammyverse.activeOfficeId");
-            const destination = (result.offices ?? []).find((office) => office.id === savedOfficeId);
-            if (destination) selectOffice(destination);
-            else localStorage.removeItem("gammyverse.activeOfficeId");
-          }
-        }
-      } catch (cause) {
-        if (!disposed) setLobbyError(cause instanceof Error ? cause.message : "Could not load offices.");
-      } finally {
-        if (!disposed) { setLobbyBusy(false); setInitialLobbyLoading(false); }
-      }
-    };
-    void load();
-    return () => { disposed = true; };
-  }, [authReady, connectionUsername]);
-
-
-  const changePassword = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); setLobbyBusy(true); setAccountError(null);
-    try {
-      const response = await fetch(`${endpoint}/auth/password/change`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ currentPassword, newPassword }) });
-      const result = await response.json() as { user?: AuthUser; error?: string };
-      if (!response.ok || !result.user) throw new Error(result.error ?? "Could not change password.");
-      setAuthUser(result.user); setCurrentPassword(""); setNewPassword(""); setChangePasswordOpen(false);
-    } catch (cause) { setAccountError(cause instanceof Error ? cause.message : "Could not change password."); }
-    finally { setLobbyBusy(false); }
-  };
+  const officesLoad = usePatientLoad(authReady && connectionUsername ? connectionUsername : null, (signal) => loadArrival<Office, OfficeInvite>({
+    endpoint, path: routePathRef.current, origin: window.location.origin, username: connectionUsername!, savedOfficeId: localStorage.getItem("gammyverse.activeOfficeId"), signal,
+  }), (arrival) => {
+    setOffices(arrival.offices); setInvites(arrival.invites); setLobbyError(null);
+    if (arrival.notice) setEntryNotice(arrival.notice);
+    if (arrival.leaveAddress) { leaveAddress(); setMeetingEntry(false); }
+    if (arrival.destination) selectOffice(arrival.destination, !arrival.addressed);
+    else if (!maintainerPortal) localStorage.removeItem("gammyverse.activeOfficeId");
+    setOfficeListVerified(true);
+    setInitialLobbyLoading(false);
+  }, OFFICES_NOT_LOADED_LABEL);
 
   const issueResetLink = async (username: string) => {
-    setAccountError(null);
-    try {
-      const response = await fetch(`${endpoint}/api/maintainer/users/${encodeURIComponent(username)}/password-reset`, { method: "POST", credentials: "include" });
-      const result = await response.json() as { resetPath?: string; expiresAt?: string; error?: string };
-      if (!response.ok || !result.resetPath) throw new Error(result.error ?? "Could not create reset link.");
-      setResetUrls((current) => ({ ...current, [username]: `${window.location.origin}${result.resetPath}` }));
-    } catch (cause) { setAccountError(cause instanceof Error ? cause.message : "Could not create reset link."); }
-  };
-
-  const submitPasswordReset = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); if (!resetLinkToken) return; setResetBusy(true); setResetError(null);
-    try {
-      const response = await fetch(`${endpoint}/auth/password/reset`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: resetLinkToken, password: resetPassword }) });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Could not reset password.");
-      setResetDone(true); setResetPassword(""); window.history.replaceState(null, "", "/"); setRoutePath("/");
-    } catch (cause) { setResetError(cause instanceof Error ? cause.message : "Could not reset password."); }
-    finally { setResetBusy(false); }
+    const { resetPath } = await requestJson<{ resetPath?: string }>(`${endpoint}/api/maintainer/users/${encodeURIComponent(username)}/password-reset`, { method: "POST", failure: RESET_LINK_NOT_MADE_LABEL });
+    if (!resetPath) throw new Error(RESET_LINK_NOT_MADE_LABEL);
+    setResetUrls((current) => ({ ...current, [username]: `${window.location.origin}${resetPath}` }));
   };
 
   const createOfficeAction = async (event: FormEvent<HTMLFormElement>) => {
@@ -1638,7 +1535,7 @@ export function OfficeApp() {
     try {
       generatedLayout = newOfficeMap({ kind: newOfficeMapKind, people: generatorTotalPeople, teamNames: normalizeOfficeTeamNames(generatorTeamNames, generatorTeamCount), seed: Math.floor(Math.random() * 0x1_0000_0000) });
     } catch (cause) {
-      setLobbyError(cause instanceof Error ? cause.message : "Check the team and people counts.");
+      setLobbyError(plainText(cause, "Check the team and people counts."));
       setLobbyBusy(false);
       return;
     }
@@ -1660,26 +1557,19 @@ export function OfficeApp() {
   };
 
   const reloadOffices = async () => {
-    const response = await fetch(`${endpoint}/offices`, { credentials: "include" });
-    if (!response.ok) return;
-    const list = await response.json() as { offices?: Office[]; invites?: OfficeInvite[] };
-    setOffices(list.offices ?? []);
-    setInvites(list.invites ?? []);
+    // The last known offices stay when the server does not answer.
+    const list = await readOfficeList<Office, OfficeInvite>({ endpoint }).catch(() => null);
+    if (list) { setOffices(list.offices); setInvites(list.invites); }
   };
 
   const acceptInvite = async (inviteId: string) => {
     setLobbyBusy(true);
     try {
-      const response = await fetch(`${endpoint}/office-invites/accept`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inviteId }),
-      });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Invite could not be accepted.");
+      const { officeId } = await requestJson<{ officeId?: string }>(`${endpoint}/office-invites/accept`, { method: "POST", body: { inviteId }, failure: "Could not accept this invitation. Try again." });
       setInvites((current) => current.filter((invite) => invite.id !== inviteId));
       await reloadOffices();
       setLobbyError(null);
-    } catch (cause) { setLobbyError(cause instanceof Error ? cause.message : "Invite could not be accepted."); }
+    } catch (cause) { setLobbyError(plainText(cause, "Invite could not be accepted.")); }
     finally { setLobbyBusy(false); }
   };
 
@@ -1714,7 +1604,7 @@ export function OfficeApp() {
       setCharacterPanelOpen(false);
     } catch (cause) {
       roomRef.current?.send("map-edit-lock", { active: false });
-      setLobbyError(cause instanceof Error ? cause.message : "Could not load the office map.");
+      setLobbyError(plainText(cause, "Could not load the office map."));
     }
     finally { setLobbyBusy(false); }
   };
@@ -1727,7 +1617,7 @@ export function OfficeApp() {
       if (!flags[feature]) { setFeatureDisabledDialog(feature); return false; }
       return true;
     } catch (cause) {
-      setLobbyError(cause instanceof Error ? cause.message : "Could not verify feature availability. Try again.");
+      setLobbyError(plainText(cause, "Could not verify feature availability. Try again."));
       return false;
     }
   };
@@ -1749,9 +1639,8 @@ export function OfficeApp() {
     setModifyPropsBusy(true);
     setModifyPropsError(null);
     try {
-      const response = await fetch(`${endpoint}/offices/${activeOffice.id}/props`, { credentials: "include" });
-      const result = await response.json() as { props?: RoomLayoutProp[]; configVersion?: number; error?: string };
-      if (!response.ok || !Array.isArray(result.props)) throw new Error(result.error ?? "Could not load office props.");
+      const result = await requestJson<{ props?: RoomLayoutProp[]; configVersion?: number }>(`${endpoint}/offices/${activeOffice.id}/props`, { failure: "Could not load office props." });
+      if (!Array.isArray(result.props)) throw new Error("Could not load office props.");
       modifyPropsBaseRef.current = result.props;
       setModifyPropsDraft(result.props);
       setModifyPropsVersion(result.configVersion ?? 1);
@@ -1761,7 +1650,7 @@ export function OfficeApp() {
       setWorkspacePanelOpen(false);
       setCharacterPanelOpen(false);
     } catch (cause) {
-      setLobbyError(cause instanceof Error ? cause.message : "Could not load office props.");
+      setLobbyError(plainText(cause, "Could not load office props."));
     } finally { setModifyPropsBusy(false); }
   };
 
@@ -2240,7 +2129,7 @@ export function OfficeApp() {
       setMapConfigVersion(nextMapConfigVersion);
       setMapConflictLatest(null);
       closeMapEditMode();
-    } catch (cause) { setLobbyError(cause instanceof Error ? cause.message : "Could not save the office map."); }
+    } catch (cause) { setLobbyError(plainText(cause, "Could not save the office map.")); }
     finally { mapCommitInFlightRef.current = false; setMapSaving(false); }
   };
 
@@ -2277,9 +2166,9 @@ export function OfficeApp() {
   };
 
   useEffect(() => {
-    const visit = authReady && connectionUsername && connectionOfficeId ? `${connectionUsername}:${connectionOfficeId}` : null;
+    const visit = authReady && connectionUsername && connectionOfficeId && hasCharacter ? `${connectionUsername}:${connectionOfficeId}` : null;
     if (rejoin.openFor(visit)) {
-      setStatus("connecting"); setConnectionProblem(null); setPeople([]); playersRef.current.clear();
+      setStatus("connecting"); setEnteredOfficeId(null); setConnectionProblem(null); setPeople([]); playersRef.current.clear();
     }
     if (!visit || !connectionUsername || !connectionOfficeId) return;
     setFollowing(null);
@@ -2370,7 +2259,7 @@ export function OfficeApp() {
         window.localStorage.removeItem(`gammyverse.vehicle.${connectionUsername}`);
         rejoin.joined();
         appUpdate.check();
-        setStatus("connected");
+        setStatus("connected"); setEnteredOfficeId(connectionOfficeId);
         setConnectionProblem(null);
 
         const applyState = (state: OfficeState) => {
@@ -2718,7 +2607,7 @@ export function OfficeApp() {
           voiceConnection.returned();
           room.send("request-spatial-state");
           appUpdate.check();
-          setStatus("connected");
+          setStatus("connected"); setEnteredOfficeId(connectionOfficeId);
         });
         room.onLeave((code, reason) => {
           console.info(LEAVE_EVENT_LABEL, { roomId: room.roomId, sessionId: room.sessionId, code, reason });
@@ -2752,7 +2641,7 @@ export function OfficeApp() {
       } catch (cause) {
         if (disposed) return;
         const end = endOfFailedJoin(cause);
-        officeLost(end, (end === "full" || end === "access") && cause instanceof Error ? cause.message : undefined);
+        officeLost(end, messageOfFailedJoin(end, cause));
       }
     };
 
@@ -2777,23 +2666,21 @@ export function OfficeApp() {
       else room?.onLeave.invoke(CONSENTED_CLOSE_CODE);
       reconnectingRef.current = false;
     };
-  }, [client, connectionAttempt, authReady, connectionUsername, connectionOfficeId]);
+  }, [client, connectionAttempt, authReady, connectionUsername, connectionOfficeId, hasCharacter]);
 
   const displayedOfficeMapLayout = useMemo(
     () => modifyPropsOpen && officeMapLayout ? { ...officeMapLayout, props: modifyPropsDraft } : officeMapLayout,
     [modifyPropsOpen, officeMapLayout, modifyPropsDraft],
   );
 
-  if (!authReady) {
-    return <FullScreenLoading label="Loading your account…" />;
-  }
-
-  if (resetLinkToken) {
-    return <><main className="auth-shell"><form className="auth-card" onSubmit={(event) => void submitPasswordReset(event)}><BrandMark /><span className="eyebrow">ACCOUNT RECOVERY</span><h1>{resetDone ? "Password updated" : "Set a new password"}</h1><p>{resetDone ? "You can now sign in with your new password." : "This one-time reset link expires after 15 minutes."}</p>{!resetDone && <><label>New password<input data-tutorial-target="reset-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} /></label>{resetError && <p className="auth-error" role="alert">{resetError}</p>}<button data-tutorial-target="reset-submit" className="auth-submit" type="submit" disabled={resetBusy}>{resetBusy ? "Please wait…" : "Set password"}</button></>}<a className="auth-switch" href="/">Back to sign in</a></form></main><PageTutorial page="password-reset" />{resetBusy && <FullScreenLoading label="Updating your password…" />}</>;
-  }
+  if (resetLinkToken) return <PasswordResetPage endpoint={endpoint} token={resetLinkToken} onStay={() => leaveAddress()} onForgot={() => leaveAddress(FORGOT_ROUTE)}
+    onSignIn={(username) => { if (username) rememberSignedIn(false); setSignInName(username); setAuthMode("login"); leaveAddress(); }} />;
+  if (!authReady) return <EntryWait label="Opening your account…" state={accountLoad.state} onTryNow={accountLoad.tryNow} />;
 
   const sessionEndedPrompt = authUser && <SessionEndedPrompt endpoint={endpoint} username={authUser.username} onEnded={() => void voiceSessionRef.current?.setMuted(true)} onRestored={() => voiceSessionRef.current?.reconnect()} />;
   if (!authUser) {
+    const authCard = (invitation: string | null) => <AuthCard key={signInName} endpoint={endpoint} mode={authMode} onModeChange={setAuthMode} invitation={invitation} username={signInName} busy={authBusy}
+      onForgot={(username) => { setSignInName(username); setEntryNotice(null); window.history.pushState(null, "", FORGOT_ROUTE); setRoutePath(FORGOT_ROUTE); }} onSubmit={submitAuth} />;
     return (
       <>
       <main className="auth-shell">
@@ -2802,9 +2689,12 @@ export function OfficeApp() {
           <div className="auth-world-footer"><span className="auth-world-status" aria-hidden="true" /> Your workspace is waiting</div>
         </section>
         <div className="auth-app-entry">
+        {entryNotice && <EntryNoticeBox notice={entryNotice} onClose={() => setEntryNotice(null)} />}
         {normalizedRoutePath === GOOGLE_SIGNUP_ROUTE
           ? <GoogleSignupPage endpoint={endpoint} onSignedIn={(user) => { completeSignIn(user as AuthUser); const next = takeEntryRoute(browserSessionStorage()) ?? "/"; window.history.replaceState(window.history.state, "", next); setRoutePath(next); }} />
-          : <AuthCard endpoint={endpoint} mode={authMode} onModeChange={setAuthMode} maintainerPortal={maintainerPortal} invited={Boolean(inviteLinkToken || getOfficeShareRouteToken(routePath))} busy={authBusy} error={authError} onClearError={() => setAuthError(null)} onSubmit={submitAuth} />}
+          : normalizedRoutePath === FORGOT_ROUTE ? <ForgotPasswordPage endpoint={endpoint} username={signInName} onBack={(username) => { setSignInName(username); leaveAddress(); }} />
+          : entryLink ? <InvitationGate key={routePath} endpoint={endpoint} link={entryLink} onSignIn={() => { setAuthMode("login"); leaveAddress(); }}>{authCard}</InvitationGate>
+          : authCard(null)}
         <InstallAppButton {...pwaInstall} />
         </div>
         <footer className="auth-credit">Made by <strong>PRAPAWITY and Friends</strong></footer>
@@ -2814,7 +2704,8 @@ export function OfficeApp() {
     );
   }
 
-  if (authUser.role === "user" && !authUser.characterId) {
+  // Without a character the office refuses everybody, also the people who look after GAMVerse; their own pages work without one.
+  if (!authUser.characterId && !maintainerPortal) {
     const onboardingCharacterId = characterDraft ?? DEFAULT_CHARACTER_ID;
     const onboardingCharacter = characterDetails(onboardingCharacterId, personalAvatarModels);
     return <><main className="character-onboarding">
@@ -2829,6 +2720,7 @@ export function OfficeApp() {
         <div className="tutorial-character-picker" data-tutorial-target="character-picker"><CharacterPicker value={characterDraft} currentCharacterId={null} onChange={setCharacterDraft} /></div>
         {characterError && <p className="auth-error" role="alert">{characterError}</p>}
         <button data-tutorial-target="character-continue" className="auth-submit" type="button" disabled={characterBusy || !characterDraft} onClick={() => void saveCharacter()}>{characterBusy ? "Saving…" : "Continue"}</button>
+        <LookAfterLink role={authUser.role} />
       </section>
     </main>{characterBusy && <FullScreenLoading label="Saving your character…" />}</>;
   }
@@ -2845,18 +2737,20 @@ export function OfficeApp() {
             {permissionMessage && <p className="permission-message" role="status">{permissionMessage}</p>}{screenPermissionResult && <p className="permission-message" role="status">{screenPermissionResult}</p>}
             {(browserPermissions.microphone === "denied" || browserPermissions.camera === "denied") && <p className="permission-help">If access is blocked, open this site’s permissions from the browser address bar, allow the device, then select Check again.</p>}
           </section>}
-            {settingsSection === "security" && <section aria-labelledby="security-title"><span className="eyebrow">ACCOUNT SECURITY</span><h3 id="security-title">Security</h3><p className="settings-intro">Update the password you use to sign in to GAMVerse.</p>{googleHasPassword !== false && <button type="button" className="settings-menu-row security-password-action" onClick={() => { setAccountError(null); setChangePasswordOpen(true); }}><span><strong>Change password</strong><small>Choose a new sign-in password</small></span><span aria-hidden="true">›</span></button>}<SignInMethods endpoint={endpoint} onStatus={handleGoogleStatus} onReauth={(message) => { setSettingsOpen(false); returnToSignIn(message); }} notice={settingsReturn?.notice ?? null} initialError={settingsReturn?.error ?? null} /></section>}
+            {settingsSection === "security" && <section aria-labelledby="security-title"><span className="eyebrow">ACCOUNT SECURITY</span><h3 id="security-title">Security</h3><p className="settings-intro">Update the password you use to sign in to GAMVerse.</p>{googleHasPassword !== false && <button type="button" className="settings-menu-row security-password-action" onClick={() => { setChangePasswordOpen(true); }}><span><strong>Change password</strong><small>Choose a new sign-in password</small></span><span aria-hidden="true">›</span></button>}<SignInMethods endpoint={endpoint} onStatus={handleGoogleStatus} onReauth={() => { setSettingsOpen(false); returnToSignIn({ kind: "otherPassword" }); }} notice={settingsReturn?.notice ?? null} initialError={settingsReturn?.error ?? null} /></section>}
             {settingsSection === "theme" && <OfficeThemeSettings theme={workspaceTheme.theme} onThemeChange={workspaceTheme.setTheme} />}
           </div>
         </div>
       </OfficeSettingsDialog>;
+
+  const passwordDialog = changePasswordOpen && <PasswordDialog<AuthUser> endpoint={endpoint} username={authUser.username} onChanged={setAuthUser} onClose={() => setChangePasswordOpen(false)} />;
 
   if (diagnosticsPage) return <MaintainerDiagnosticsPage endpoint={endpoint} allowed={authUser.role === "maintainer"} />;
 
   if (!activeOffice) {
     return (
       <>
-      <main className="lobby-shell">
+      <CoveredPage className="lobby-shell" cover={initialLobbyLoading && <EntryWait label="Opening your offices…" state={officesLoad.state} onTryNow={officesLoad.tryNow} />}>
         <header className="topbar">
           <div className="topbar-side topbar-side-left" aria-hidden="true" />
           <div className="topbar-title"><BrandMark /><BrandWordmark /></div>
@@ -2869,10 +2763,11 @@ export function OfficeApp() {
         {characterPanelMounted && <aside id="character-drawer" className={`character-drawer sidebar-transition${characterPanelOpen ? " is-open" : ""}`} aria-label="User account" aria-hidden={!characterPanelOpen} inert={!characterPanelOpen}>
           <header className="character-drawer-header"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>Account & settings</h2></div></header>
           <section className="character-account" aria-label="Your account"><span className="character-account-avatar">{(authUser?.username ?? "U").slice(0, 1).toUpperCase()}</span><div className="character-account-name"><strong>{playerName({ displayName: authUser.username, isMaintainer: authUser.role === "maintainer" })}</strong><span>{authUser.role}</span></div></section>
-          <div className="user-settings-content"><section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setCharacterPanelOpen(false); setProfileDialogOpen(true); }}><span><strong>Profile</strong><small>Edit your display name</small></span><span aria-hidden="true">›</span></button></section>{pwaInstall.canInstall && <section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => void pwaInstall.promptInstall()}><span><strong>Install GAMVerse</strong><small>Add the app to your device</small></span><span aria-hidden="true">↓</span></button></section>}{googleHasPassword !== false && <section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setAccountError(null); setChangePasswordOpen(true); }}><span><strong>Change password</strong><small>Update your sign-in password</small></span><span aria-hidden="true">›</span></button></section>}<section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setSettingsSection("general"); setPermissionMessage(null); setCharacterPanelOpen(false); setSettingsOpen(true); void refreshBrowserPermissions(); }}><span><strong>Settings</strong><small>General, sound, camera, permissions, theme</small></span><span aria-hidden="true">›</span></button></section></div>
+          <div className="user-settings-content"><LookAfterLink role={authUser.role} /><section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setCharacterPanelOpen(false); setProfileDialogOpen(true); }}><span><strong>Profile</strong><small>Edit your display name</small></span><span aria-hidden="true">›</span></button></section>{pwaInstall.canInstall && <section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => void pwaInstall.promptInstall()}><span><strong>Install GAMVerse</strong><small>Add the app to your device</small></span><span aria-hidden="true">↓</span></button></section>}{googleHasPassword !== false && <section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setChangePasswordOpen(true); }}><span><strong>Change password</strong><small>Update your sign-in password</small></span><span aria-hidden="true">›</span></button></section>}<section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setSettingsSection("general"); setPermissionMessage(null); setCharacterPanelOpen(false); setSettingsOpen(true); void refreshBrowserPermissions(); }}><span><strong>Settings</strong><small>General, sound, camera, permissions, theme</small></span><span aria-hidden="true">›</span></button></section></div>
           <footer className="character-drawer-footer"><button type="button" className="right-drawer-map-mode" aria-label={map2dViewActive ? "Switch to 3D view" : "Switch to 2D view"} onClick={() => map2dToggleRef.current()}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13m6-10v13"/></svg><span>{map2dViewActive ? "Switch to 3D" : "Switch to 2D"}</span></button><button type="button" className="account-action signout" onClick={signOut.request}>Sign out</button></footer>
         </aside>}
         <section className="lobby-content">
+          {entryNotice && <EntryNoticeBox notice={entryNotice} onClose={() => setEntryNotice(null)} />}
           {pendingOfficeEntry && <section className="meeting-prejoin-card" aria-labelledby="meeting-prejoin-title">
             <h1 id="meeting-prejoin-title">Join {pendingOfficeEntry.office.name}</h1>
             <p>Camera and microphone start off.</p>
@@ -2921,22 +2816,20 @@ export function OfficeApp() {
           </>}
           </>}
           {lobbyError && <p className="auth-error" role="alert">{lobbyError}</p>}
-          {accountError && <p className="auth-error" role="alert">{accountError}</p>}
           {createOfficeDialogOpen && <CreateOfficeDialog creationEnabled={officeCreationAvailability.enabled} name={officeName} totalPeople={generatorTotalPeople} teamCount={generatorTeamCount} teamNames={generatorTeamNames} teamNamesValid={createOfficeTeamNamesValid}
             peoplePerTeam={createOfficePeoplePerTeam} inputsValid={createOfficeInputsValid} mapKind={newOfficeMapKind} busy={lobbyBusy} error={lobbyError}
-            onNameChange={setOfficeName} onTotalPeopleChange={setGeneratorTotalPeople} onTeamCountChange={(count) => { setGeneratorTeamCount(count); setGeneratorTeamNames((names) => resizeOfficeTeamNames(names, count)); }} onTeamNameChange={(index, value) => setGeneratorTeamNames((names) => names.map((name, nameIndex) => nameIndex === index ? value : name))} onMapKindChange={setNewOfficeMapKind}
+            onNameChange={setOfficeName} onTotalPeopleChange={(people) => { setGeneratorTotalPeople(people); setChosenTeamCount((count) => keptTeamCount(people, count)); }} onTeamCountChange={setChosenTeamCount} onTeamNameChange={(index, value) => setWrittenTeamNames(generatorTeamNames.map((name, nameIndex) => nameIndex === index ? value : name))} onMapKindChange={setNewOfficeMapKind}
             onSubmit={(event) => void createOfficeAction(event)} onClose={() => setCreateOfficeDialogOpen(false)} />}
         </section>
         {settingsDialog}{signOut.dialog}{officeShare.dialog}
         {profileDialog}
-        {changePasswordOpen && <div className="manager-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setChangePasswordOpen(false); }}><form className="manager-dialog password-dialog" onSubmit={(event) => void changePassword(event)}><button type="button" className="manager-close" aria-label="Close" onClick={() => setChangePasswordOpen(false)}>×</button><span className="eyebrow">ACCOUNT SECURITY</span><h2>Change password</h2><label>Current password<input type="password" autoComplete="current-password" required minLength={8} maxLength={128} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label><label>New password<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>{accountError && <p className="auth-error" role="alert">{accountError}</p>}<button className="lobby-button primary" disabled={lobbyBusy} type="submit">Update password</button></form></div>}
+        {passwordDialog}
         {managingOffice && <ManageOfficeDialog key={managingOffice.id} endpoint={endpoint} office={managingOffice} username={authUser.username} onClose={() => setManagingOffice(null)} onInvited={() => void reloadOffices()}
           onChange={(changed) => { setManagingOffice(changed); setOffices((current) => current.map((office) => office.id === changed.id ? changed : office)); }}
-          onDeleted={(officeId, warning) => { setLobbyError(warning ?? null); setOffices((current) => current.filter((office) => office.id !== officeId)); if (localStorage.getItem("gammyverse.activeOfficeId") === officeId) clearSelectedOffice(); setManagingOffice(null); }} />}
-      </main>
+          onDeleted={(officeId, warning) => { setEntryNotice({ kind: "officeDeleted", title: `${managingOffice.name} is deleted.`, more: warning }); setOffices((current) => current.filter((office) => office.id !== officeId)); if (localStorage.getItem("gammyverse.activeOfficeId") === officeId) clearSelectedOffice(); setManagingOffice(null); }} />}
+      </CoveredPage>
       {sessionEndedPrompt}
-      <PageTutorial page="lobby" username={authUser.username} />
-      {initialLobbyLoading && <FullScreenLoading label="Loading your workspace…" />}
+      {!initialLobbyLoading && !entryNotice && <PageTutorial page="lobby" username={authUser.username} />}
       </>
     );
   }
@@ -3022,9 +2915,11 @@ export function OfficeApp() {
     },
   };
   const selectedMapPerson = people.find(([sessionId]) => sessionId === mapPlayerAction?.sessionId);
-  return (
-    <main className={`app-shell office-experience${status === "connected" || status === "connecting" ? "" : " office-line-lost"}${characterPanelOpen ? " character-panel-open" : ""}${eyeLevel ? " is-eye-level" : ""}`}>
-      <PageTutorial page={meetingEntry ? "meeting" : "office"} username={authUser.username} />
+  const entering = enteredOfficeId !== activeOffice.id;
+  return (<>
+    <CoveredPage cover={entering && <OfficeEntryWait key={activeOffice.id} name={activeOffice.name} status={status} problem={connectionProblem} onAction={onConnectionAction} />}
+      className={`app-shell office-experience${status === "connected" || status === "connecting" ? "" : " office-line-lost"}${characterPanelOpen ? " character-panel-open" : ""}${eyeLevel ? " is-eye-level" : ""}`}>
+      {!entering && <PageTutorial page={meetingEntry ? "meeting" : "office"} username={authUser.username} />}
       <ConnectionBanner status={status} problem={connectionProblem} onAction={onConnectionAction} />
       {profileDialog}
       <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} onFirstPersonChange={setEyeLevel} selectedPlayerId={mapPlayerAction?.sessionId ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelFeedback={travel.feedback} travelRequesting={travel.requesting} onCancelTravel={() => roomRef.current?.send("auto-move-cancel", {})} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={selectedModifyPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) setSelectedModifyPropAsset(null); else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorUsername={mapEditorUsername} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={(destination, randomVehicle) => { if (appPausedRef.current) return; if (!travel.expectDestination(destination)) return; stopHeldMovement(); roomRef.current?.send("auto-move", { ...destination, randomVehicle }); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
@@ -3081,7 +2976,7 @@ export function OfficeApp() {
       {characterPanelMounted && <aside id="character-drawer" className={`character-drawer sidebar-transition${characterPanelOpen ? " is-open" : ""}`} aria-label="User settings menu" aria-hidden={!characterPanelOpen} inert={!characterPanelOpen}>
         <header className="character-drawer-header"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>Account & settings</h2></div></header>
         <section className="character-account" aria-label="Your account"><span className="character-account-avatar">{(authUser?.username ?? "U").slice(0, 1).toUpperCase()}</span><div className="character-account-name"><strong>{playerName({ displayName: authUser.username, isMaintainer: authUser.role === "maintainer" })}</strong><span>{authUser.role}</span></div></section>
-        <div className="user-settings-content">
+        <div className="user-settings-content"><LookAfterLink role={authUser.role} />
           <section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setCharacterPanelOpen(false); setProfileDialogOpen(true); }}><span><strong>Profile</strong><small>Edit your display name</small></span><span aria-hidden="true">›</span></button></section>
           {pwaInstall.canInstall && <section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => void pwaInstall.promptInstall()}><span><strong>Install GAMVerse</strong><small>Add the app to your device</small></span><span aria-hidden="true">↓</span></button></section>}
           <section className="user-settings-section" aria-labelledby="character-settings-title">
@@ -3094,8 +2989,8 @@ export function OfficeApp() {
         <footer className="character-drawer-footer"><button type="button" className="right-drawer-map-mode" aria-label={map2dViewActive ? "Switch to 3D view" : "Switch to 2D view"} onClick={() => map2dToggleRef.current()}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13m6-10v13"/></svg><span>{map2dViewActive ? "Switch to 3D" : "Switch to 2D"}</span></button><button type="button" className="account-action signout" onClick={signOut.request}>Sign out</button></footer>
       </aside>}
 
-      {characterDialogOpen && createPortal(<div className="profile-dialog-backdrop character-select-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCharacterDialogOpen(false); }}><section className="profile-dialog character-select-dialog" role="dialog" aria-modal="true" aria-labelledby="character-select-title">
-        <header className="profile-dialog-header"><div><span className="eyebrow">APPEARANCE</span><h2 id="character-select-title">Choose your character</h2></div><button type="button" className="icon-button" aria-label="Close character selection" onClick={() => setCharacterDialogOpen(false)}><FeatherIcon name="close" size={17} /></button></header>
+      {characterDialogOpen && createPortal(<WorkspaceDialog className="profile-dialog character-select-dialog" labelledBy="character-select-title" onClose={() => closeCharacterDialog()}>
+        <header className="profile-dialog-header"><div><span className="eyebrow">APPEARANCE</span><h2 id="character-select-title">Choose your character</h2></div><button type="button" className="icon-button" aria-label="Close character selection" onClick={() => closeCharacterDialog()}><FeatherIcon name="close" size={17} /></button></header>
         <div className="profile-dialog-content">
           <section className="character-preview-card" aria-label="Selected character preview">
             <CharacterPreview3D characterId={previewCharacterId} endpoint={endpoint} label={previewCharacter.label} fallbackImage={previewCharacter.preview} />
@@ -3118,12 +3013,12 @@ export function OfficeApp() {
             <div className="companion-picker" role="group" aria-label="Available pets">{KENNEY_PET_IDS.map((petId) => <button type="button" key={petId} className={`companion-card${activePetId === petId ? " selected" : ""}`} aria-pressed={activePetId === petId} title={petLabel(petId)} onClick={() => { localPetIdRef.current = petId; setActivePetId(petId); window.localStorage.setItem(`gammyverse.pet.${authUser.username}`, petId); roomRef.current?.send("pet", petId); }}><img className="companion-thumbnail-static" src={boxModelThumbnailUrl(petId) ?? ""} alt="" loading="lazy" /><span>{petLabel(petId)}</span></button>)}</div>
           </section>
         </div>
-        <footer className="profile-dialog-footer">{characterError && <p className="auth-error" role="alert">{characterError}</p>}<button type="button" className="auth-submit" aria-busy={characterBusy} disabled={characterBusy || !characterDraft || (characterDraft === authUser.characterId && activePetId === characterDialogInitialPetId)} onClick={() => { if (characterDraft === authUser.characterId) setCharacterDialogOpen(false); else void saveCharacter(); }}>{characterBusy ? "Saving…" : "Save character"}</button></footer>
-      </section></div>, document.body)}
+        <footer className="profile-dialog-footer">{characterError && <p className="auth-error" role="alert">{characterError}</p>}<button type="button" className="auth-submit" aria-busy={characterBusy} disabled={characterBusy || !characterDraft || (characterDraft === authUser.characterId && activePetId === characterDialogInitialPetId)} onClick={() => { if (characterDraft === authUser.characterId) closeCharacterDialog(); else void saveCharacter(); }}>{characterBusy ? "Saving…" : "Save character"}</button></footer>
+      </WorkspaceDialog>, document.body)}
 
       {settingsDialog}{signOut.dialog}{officeShare.dialog}
 
-      {changePasswordOpen && <WorkspaceDialog labelledBy="change-password-title" onClose={() => setChangePasswordOpen(false)} className="password-settings-dialog"><form className="manager-dialog password-dialog" onSubmit={(event) => void changePassword(event)}><button type="button" className="manager-close" aria-label="Close" onClick={() => setChangePasswordOpen(false)}>×</button><span className="eyebrow">ACCOUNT SECURITY</span><h2 id="change-password-title">Change password</h2><label>Current password<input type="password" autoComplete="current-password" required minLength={8} maxLength={128} value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label><label>New password<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>{accountError && <p className="auth-error" role="alert">{accountError}</p>}<button className="lobby-button primary" disabled={lobbyBusy} type="submit">Update password</button></form></WorkspaceDialog>}
+      {passwordDialog}
 
       {mapEditMode && <div className="map-edit-controls">
         <div className="map-edit-mode-bar">
@@ -3271,9 +3166,7 @@ export function OfficeApp() {
 
       {statusTravelError && <div className="auto-move-toast" role="status">{statusTravelError}</div>}
 
-
-
-      {(travel.requestNotice || autoMoveNotice) && <div className="auto-move-toast" role="status">{travel.requestNotice ?? autoMoveNotice}</div>}
+      {(travel.requestNotice || autoMoveNotice || savedLook) && <div className="auto-move-toast" role="status">{travel.requestNotice ?? autoMoveNotice ?? savedLook}</div>}
 
       {(following || followAlerts.length > 0) && <div className="social-alert-stack follow-alert-stack" role="region" aria-label="Follow activity">
         {following && <FollowingStatus targetName={following.name} onStop={() => roomRef.current?.send("follow-stop")} />}
@@ -3307,7 +3200,7 @@ export function OfficeApp() {
       </WorkspaceDialog>}
       {modifyPropsOpen && officeMapLayout && <ModifyPropsEditor open={modifyPropsOpen} officeName={activeOffice.name} dimension={{ width: mapDimensions.width, depth: mapDimensions.depth, gridSize: 1 }} props={modifyPropsDraft} selectedPropId={selectedModifyPropId} placingAsset={selectedModifyPropAsset} error={modifyPropsError} onDraftChange={setModifyPropsDraft} onRequestPlacement={(asset) => setSelectedModifyPropAsset(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onRotateProp={rotateOfficeProp} onDuplicateProp={duplicateOfficeProp} onRowProp={rowOfficeProp} onPlaceSet={placeOfficeSet} extraSelectedCount={extraSelectedPropIds.length} onRotateSelection={rotateSelection} onDeleteSelection={deleteSelection} onSave={saveModifyProps} onCancel={() => { setModifyPropsOpen(false); setSelectedModifyPropAsset(null); setSelectedModifyPropId(null); setModifyPropsError(null); }} />}
       {modifyPropsBusy && <FullScreenLoading label="Loading office props…" />}
-      {sessionEndedPrompt}
-    </main>
-  );
+    </CoveredPage>
+    {sessionEndedPrompt}
+  </>);
 }

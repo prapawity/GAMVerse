@@ -3,6 +3,7 @@ import type { LocalVideoTrack } from "livekit-client";
 import { applyCameraBackgroundMode, type CameraBackgroundMode } from "./cameraBackground";
 import { DeviceSettingsPreview } from "./DeviceSettingsPreview";
 import "./DeviceSettings.css";
+import { ownText } from "../entry/plainRequest";
 
 type CameraDevice = Pick<MediaDeviceInfo, "deviceId" | "label">;
 
@@ -39,7 +40,7 @@ export function CameraSettings({ deviceId, backgroundMode, onDeviceChange, onBac
       setDevices(available.filter((device) => device.kind === "videoinput" && device.deviceId));
       setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not list cameras.");
+      setError(ownText(cause, "Could not list cameras."));
     }
   };
 
@@ -76,7 +77,7 @@ export function CameraSettings({ deviceId, backgroundMode, onDeviceChange, onBac
       if (generation === previewGenerationRef.current) {
         setError(cause instanceof Error && cause.name === "NotAllowedError"
           ? "Camera access was denied. Allow it in browser permissions, then try again."
-          : cause instanceof Error ? cause.message : "Could not start camera preview.");
+          : ownText(cause, "Could not start camera preview."));
       }
     } finally {
       if (generation === previewGenerationRef.current) setBusy(false);
@@ -87,7 +88,7 @@ export function CameraSettings({ deviceId, backgroundMode, onDeviceChange, onBac
     stopPreview();
     setError("");
     try { await onDeviceChange(nextDeviceId); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not switch camera."); }
+    catch (cause) { setError(ownText(cause, "Could not switch camera.")); }
   };
 
   const changeBackground = async (mode: CameraBackgroundMode) => {
@@ -97,7 +98,7 @@ export function CameraSettings({ deviceId, backgroundMode, onDeviceChange, onBac
       await onBackgroundModeChange(mode);
     } catch (cause) {
       if (previewTrackRef.current) await applyCameraBackgroundMode(previewTrackRef.current, backgroundMode).catch(() => undefined);
-      setError(cause instanceof Error ? cause.message : "Could not apply the camera background effect.");
+      setError(ownText(cause, "Could not apply the camera background effect."));
     }
   };
 

@@ -1,4 +1,5 @@
 import { DAILY_REVISION_DAYS, DELETED_OFFICE_UNDO_DAYS } from "@gammyverse/shared";
+import { requestJson } from "../entry/plainRequest";
 
 export type ManagedOffice = { id: string; name: string; ownerUsername: string; role: "owner" | "admin" | "user" | "maintainer" };
 export type ManagedMember = { username: string; role: "owner" | "admin" | "user"; joinedAt: string | null };
@@ -8,16 +9,8 @@ export type DeletedOffice = { id: string; name: string; ownerUsername: string; d
 /** A change that is stored, but that the open office did not hear about. */
 export type Stored = { warning?: string };
 
-/** One request to the office API. Failures carry the server's text, or the given one when there is none. */
-export async function officeRequest<T>(url: string, options: { method?: string; body?: unknown; failure: string; fetcher?: typeof fetch }): Promise<T> {
-  const response = await (options.fetcher ?? fetch)(url, {
-    method: options.method ?? "GET", credentials: "include",
-    ...(options.body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(options.body) }),
-  });
-  const result = response.status === 204 ? {} : await response.json().catch(() => ({})) as { error?: string };
-  if (!response.ok) throw new Error((result as { error?: string }).error ?? options.failure);
-  return result as T;
-}
+/** One request to the office API. Failures carry a sentence for people. */
+export const officeRequest = requestJson;
 
 export function memberActions(role: ManagedOffice["role"], member: ManagedMember) {
   const leads = role === "owner" || role === "maintainer";
@@ -33,6 +26,28 @@ export function removalNotice(username: string, revokedLinks: number): string {
 
 export const VERSIONS_KEPT_TEXT = `The office as it was before a change: the latest changes, and one version for each day of the last ${DAILY_REVISION_DAYS} days.`;
 export const DELETE_OFFICE_TEXT = `Closes this office for everybody. You can bring it back with everything in it for ${DELETED_OFFICE_UNDO_DAYS} days; after that it is removed for good.`;
+
+/** People are named as others see them. Above this number the rest is only counted. */
+const NAMED_PEOPLE_COUNT = 5;
+/** Who has to leave when the office is deleted. Null when nobody could say it. */
+export function insideText(names: readonly string[] | null): string {
+  if (names === null) return "It is not known who is inside right now. Everybody inside has to leave.";
+  if (names.length === 0) return "Nobody is inside right now.";
+  if (names.length === 1) return `${names[0]} is inside now and has to leave.`;
+  const more = names.length - NAMED_PEOPLE_COUNT;
+  const listed = more > 1 ? [...names.slice(0, NAMED_PEOPLE_COUNT), `${more} others`] : names;
+  return `${listed.slice(0, -1).join(", ")} and ${listed.at(-1)} are inside now and have to leave.`;
+}
+/** The question is there to stop a mistake, not to test capital letters. */
+export const confirmsName = (typed: string, name: string) => { const plain = (text: string) => text.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase(); return plain(typed) === plain(name); };
+
+export const MANAGE_WORDS = {
+  close: "Close", nameSaved: "Name saved.", linkCopied: "Link copied.", linkNotCopied: "Mark the link and copy it.",
+  roleSaved: (username: string, role: "admin" | "user") => role === "admin" ? `${username} is an admin now.` : `${username} is a normal member now.`,
+  removeQuestion: (username: string, office: string) => `Take ${username} out of ${office}? This happens at once, also when ${username} is inside. You can invite ${username} again.`,
+  lookingInside: "Looking who is inside…",
+  typeName: (name: string) => `Type ${name} to confirm.`,
+};
 
 const count = (value: number, one: string, many: string) => `${value.toLocaleString("en")} ${value === 1 ? one : many}`;
 export function versionTitle(version: OfficeVersion): string {

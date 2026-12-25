@@ -1,4 +1,5 @@
 import type { RoomLayout } from "@gammyverse/shared";
+import { plainText } from "../entry/plainRequest";
 
 const CREATE_FAILED = "Could not create office.";
 const MAP_FAILED = "Office created, but its generated map could not be saved";
@@ -37,8 +38,8 @@ export async function readOfficeCreationAvailability(endpoint: string, fetcher: 
 /** Check before generating a potentially large map; the server checks again on POST. */
 export async function checkOfficeCreationAvailability(endpoint: string, fetcher: typeof fetch = fetch): Promise<string | null> {
   try {
-    return await readOfficeCreationAvailability(endpoint, fetcher) ? null : "Office creation is temporarily disabled by a maintainer.";
-  } catch { return "Could not verify office creation availability."; }
+    return await readOfficeCreationAvailability(endpoint, fetcher) ? null : "New offices are turned off at the moment. Ask the person who looks after GAMVerse.";
+  } catch { return "GAMVerse did not answer. Nothing was created. Try again."; }
 }
 
 /**
@@ -80,6 +81,6 @@ export async function createOfficeWithLayout(request: CreateOfficeRequest): Prom
     }
     return { ok: true, office };
   } catch (cause) {
-    return { ok: false, office, error: cause instanceof Error ? cause.message : CREATE_FAILED };
+    return { ok: false, office, error: plainText(cause, CREATE_FAILED) };
   }
 }

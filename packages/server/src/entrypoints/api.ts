@@ -21,9 +21,12 @@ import { accountSuspensionEndpoint } from "./accountSuspensionEndpoint.js";
 import express from "express";
 import { createServer } from "node:http";
 import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, readRoomLayout } from "@gammyverse/shared";
+import { registerEntryLinkEndpoints } from "../http/entryLinkEndpoints.js";
+import { registerHelpContactEndpoint } from "../http/helpContactEndpoint.js";
 import { registerPasswordAuthEndpoints } from "../http/passwordAuthEndpoints.js";
+import { registerPasswordResetEndpoints } from "../http/passwordResetEndpoints.js";
 import { registerSessionEndpoints, setSessionCookie } from "../http/sessionEndpoints.js";
-import { completePasswordReset, createPasswordResetLink, listAccountsForMaintainer, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
+import { listAccountsForMaintainer, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
 import { listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { listMaintainerAuditEvents, recordAuditEvent } from "../infra/audit.js";
@@ -36,7 +39,7 @@ import { createWriteRateLimiter } from "../http/writeRateLimit.js";
 import { isGoogleLoginEnabled } from "../auth/google/googleConfig.js";
 import { registerGoogleRoutes } from "../auth/google/googleRoutes.js";
 import { createGoogleMaintainerDependencies, maintainerClearEmail, maintainerUnlinkGoogle } from "../auth/google/googleMaintainer.js";
-import { acceptOfficeInvite, claimOfficeDeskZone, createOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficePropsInitialized, listInvites, listOffices, OfficePropsVersionConflict, saveOfficeProps, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
+import { claimOfficeDeskZone, createOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficePropsInitialized, listInvites, listOffices, OfficePropsVersionConflict, saveOfficeProps, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
 import { errorMessage, jsonBodyParser, originGuard, requestSession, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse, type Next } from "../http/middleware.js";
 
 // Props saves hold a row lock and re-validate every prop, so cap how fast one person can send them.
@@ -117,12 +120,7 @@ function configureApi() {
         }
       });
       registerPasswordAuthEndpoints(app, { setSessionCookie });
-      app.post("/auth/password/reset", async (request: AuthRequest, response: AuthResponse) => {
-        response.setHeader("Referrer-Policy", "no-referrer");
-        const result = await completePasswordReset(request.body?.token, request.body?.password);
-        if ("error" in result) response.status(400).json(result);
-        else response.json({ ok: true });
-      });
+      registerPasswordResetEndpoints(app);
       app.get("/maintainer/users", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (hasLobbyPagination(request)) {
@@ -248,13 +246,6 @@ function configureApi() {
           response.setHeader("Cache-Control", "no-store");
           response.json({ ...flags, googleConfigured: isGoogleLoginEnabled() });
         } catch { response.status(503).json({ error: "Could not update platform feature." }); }
-      });
-      app.post("/maintainer/users/:username/password-reset", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session || session.role !== "maintainer") { response.status(403).json({ error: "Maintainer access required." }); return; }
-        const result = await createPasswordResetLink(session.username, request.params.username);
-        if ("error" in result) response.status(400).json(result);
-        else { response.setHeader("Cache-Control", "no-store"); response.status(201).json({ resetPath: `/reset/${result.token}`, expiresAt: result.expiresAt }); }
       });
       app.delete("/maintainer/users/:username/google", async (request: AuthRequest, response: AuthResponse) => {
         const result = await maintainerUnlinkGoogle(await requestSession(request), request.params.username, googleMaintainerDependencies);
@@ -514,12 +505,8 @@ function configureApi() {
           response.json({ name: await updateOfficeName(session.username, session.role === "maintainer", request.params.officeId, request.body?.name) });
         } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
       });
-      app.post("/office-invites/accept", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try { response.json({ officeId: await acceptOfficeInvite(session.username, request.body?.token ?? request.body?.inviteId) }); }
-        catch (error) { response.status(400).json({ error: errorMessage(error) }); }
-      });
+      registerEntryLinkEndpoints(app);
+      registerHelpContactEndpoint(app);
   registerShareLinkEndpoints(app);
   registerChatThreadEndpoints(app);
   app.get("/offices/:officeId/chat", chatHistoryEndpoint);

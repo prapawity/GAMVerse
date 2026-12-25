@@ -15,6 +15,7 @@ const CREATE_ERROR_LABEL = "Could not create a share link. Please try again.";
 const CREATE_ONE_TIME_ERROR_LABEL = "Could not create a one-time invite. Please try again.";
 const REVOKE_ERROR_LABEL = "Could not revoke the share link. Please try again.";
 const COPY_MANUALLY_LABEL = "Clipboard unavailable. Select the link and copy it manually.";
+const REVOKED_LABEL = "Link closed. New people can no longer use it. Members stay.";
 const COPIED_LABEL = "Link copied.";
 
 export function canManageOfficeShareLinks(role: string): boolean {
@@ -115,7 +116,7 @@ export class OfficeShareLinks {
     if (generation !== this.generation) return;
     if (result.error) { this.update({ ...this.state, busy: null, error: result.error }); return; }
     const fresh = this.state.freshId === linkId;
-    this.update({ ...this.state, links: this.state.links.filter(link => link.id !== linkId), busy: null,
+    this.update({ ...this.state, links: this.state.links.filter(link => link.id !== linkId), busy: null, copyMessage: REVOKED_LABEL,
       url: fresh ? null : this.state.url, freshId: fresh ? null : this.state.freshId });
   }
   async copy(write: (url: string) => Promise<void>): Promise<void> {

@@ -117,7 +117,7 @@ export async function createPendingSignup(profile: IdentityProfile, pool: Pool |
 }
 
 /** Consumes the pending token and creates a passwordless account with its identity in one transaction. */
-export async function completePendingSignup(token: string, username: string, pool: Pool | null | undefined = database): Promise<({ ok: true; subject: string } | Exclude<RepositoryResult, { ok: true }>) & { usernameTaken?: boolean }> {
+export async function completePendingSignup(token: string, username: string, pool: Pool | null | undefined = database, nickname: string | null = null): Promise<({ ok: true; subject: string } | Exclude<RepositoryResult, { ok: true }>) & { usernameTaken?: boolean }> {
   if (!pool) return { ok: false, reason: "not_found" };
   const client = await pool.connect();
   try {
@@ -130,7 +130,7 @@ export async function completePendingSignup(token: string, username: string, poo
     if (!row) { await client.query("ROLLBACK"); return { ok: false, reason: "expired" }; }
     await clearUnverifiedEmailHolders(client, row.email, username);
     try {
-      await client.query("INSERT INTO app_users(username, created_at, last_active_at, email, character_id) VALUES ($1, now(), now(), $2, NULL)", [username, row.email]);
+      await client.query("INSERT INTO app_users(username, nickname, created_at, last_active_at, email, character_id) VALUES ($1, $3, now(), now(), $2, NULL)", [username, row.email, nickname]);
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       // Roll back so the pending token survives and the person can pick another username.

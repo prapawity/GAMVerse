@@ -480,7 +480,8 @@ test("regression fix1: rejected disconnect settles and permits a later manual jo
   const f = fixture(); await join(f);
   const teardown = deferred(); f.rooms[0]!.teardown = teardown.promise;
   f.session.leave(); teardown.reject(new Error("Disconnect failed")); await flush();
-  assert.equal(f.states.at(-1)?.error?.message, "Disconnect failed");
+  const shown = f.states.at(-1)?.error;
+  assert.deepEqual([shown?.message, (shown?.cause as Error).message], ["Could not connect to voice. Wait a moment, then try again.", "Disconnect failed"]);
   f.session.setTarget(target); await flush();
   assert.equal(f.rooms.length, 2);
   f.rooms[1]!.ready(); await flush();
@@ -592,7 +593,7 @@ test("media control success clears a previous permission failure", async () => {
   const denied = new Error("Permission denied");
   denied.name = "NotAllowedError";
   await f.session.control(async () => { throw denied; });
-  assert.equal(f.states.at(-1)?.error, denied);
+  assert.equal(f.states.at(-1)?.error?.cause, denied);
   await f.session.control(async () => undefined);
   assert.equal(f.states.at(-1)?.error, null);
   await f.session.dispose();
@@ -613,7 +614,8 @@ test("media control permission guidance distinguishes camera from screen recordi
   }
   const otherFailure = new Error("Device disconnected");
   await f.session.control(async () => { throw otherFailure; }, "camera");
-  assert.equal(f.states.at(-1)?.error, otherFailure);
+  assert.match(f.states.at(-1)?.error?.message ?? "", /camera could not be switched/);
+  assert.equal(f.states.at(-1)?.error?.cause, otherFailure);
   await f.session.dispose();
 });
 

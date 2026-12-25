@@ -12,6 +12,7 @@ import { keepRevision, LARGE_CHANGE_ITEMS } from "./revisionStore.js";
 import { countPropsCutOff, DEFAULT_MAP_SIZE, isPropInside, type MapSize } from "./propBoundary.js";
 import { createRemovalGuard, type RemovalGuard } from "./removalGuard.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
+import { DeadLinkError, officeOfMember } from "./entryLinks.js";
 import { MAP_LIMITS, campusWorldFromConfig, isTerrainTooDetailed, isValidPropInteraction, newlyBlockedEntrances, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, spawnProblem, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 export type OfficePersistenceDependencies = {
@@ -631,7 +632,7 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
       ? tokenValue
       : null;
   const token = typeof tokenValue === "string" && !inviteId && tokenValue.length >= 30 && tokenValue.length <= 100 ? tokenValue : null;
-  if (!inviteId && !token) throw new Error("Invite is invalid or expired.");
+  if (!inviteId && !token) throw new DeadLinkError();
   const client = await database.connect();
   try {
     await client.query("BEGIN");
@@ -651,13 +652,18 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
       lookup,
     );
     const invite = inviteResult.rows[0];
-    if (!invite || (invite.invited_username && invite.invited_username !== username)) throw new Error("Invite is invalid or expired.");
+    if (!invite || (invite.invited_username && invite.invited_username !== username)) {
+      const officeId = await officeOfMember(client, { kind: "join", token }, username);
+      if (!officeId) throw new DeadLinkError();
+      await client.query("COMMIT");
+      return officeId;
+    }
     const officeResult = await client.query<{ owner_username: string; archived_at: Date | null }>(
       "SELECT owner_username, archived_at FROM app_offices WHERE id = $1",
       [invite.office_id],
     );
     const office = officeResult.rows[0];
-    if (!office || office.archived_at) throw new Error("Office is not available.");
+    if (!office || office.archived_at) throw new DeadLinkError();
     if (office.owner_username !== username) {
       const joined = await client.query<{ created: boolean }>(
         `INSERT INTO app_office_memberships(office_id, username, role, added_by)

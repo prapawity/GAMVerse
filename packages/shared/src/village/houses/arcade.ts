@@ -50,7 +50,7 @@ export const ARCADE_HOUSE: HouseDesign = {
   place: places(NORTH, SOUTH, TREATS),
   middle: (pen, middle) => alongWalls(pen, middle, WALLS),
   corner(pen, corner, { people, style: { carpet } }) {
-    const { deep } = corner, x = pen.width / 2, z = deep ? 4.7 : 3.45;
+    const { deep } = corner, x = pen.width / 2, z = deep ? 4.7 : 3.4;
     pen.against("north", deep ? "gv-dance-machine-plum" : "gv-arcade-duel-mustard", 1.2);
     pen.against("north", "gv-claw-machine-rose", 2.95);
     pen.hang("gv-neon-coffee-yellow", 4.4); dress(pen, pen.against("north", "gv-cafe-counter-short-navy", 4.4), ["gv-coffee-machine-coral"]);

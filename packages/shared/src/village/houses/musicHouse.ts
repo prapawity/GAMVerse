@@ -26,7 +26,7 @@ const PEOPLE: readonly Portrait[] = [
 const WALLS: WallThings = { pictures: ["gv-poster-vinyl-coral", "gv-neon-music-pink"], north: ["gv-record-cabinet-honey", "gv-planter-long-mixed-honey", "gv-bookshelf-low-honey"],
   south: ["gv-record-crate-honey", "gv-planter-long-lavender-honey", "gv-bookshelf-low-honey"], spare: [["gv-beanbag-mustard", 0.9, 1.5], ["gv-record-crate-honey", 2.2, 1.4]] };
 const YARD: YardThings = { ground: ["deck", "#c98b48"], west: [["gv-bush-flowers-pink", 0.7, 0.62], ["gv-bench-park-honey", 0.5, 2.2, 1]], east: [["gv-bush-flowers-pink", 0.7, 0.62], ["gv-flowers-roses-pink", 0.75, 2.2]],
-  boards: ["deck", "#c98b48"], deck: [["gv-microphone-stand", 0.7, 1.1], ["gv-drum-kit-mustard", 2.2, 1.0]] };
+  boards: ["deck", "#c98b48"], deck: [["gv-picnic-table-honey", 1.4, 1.0], ["gv-planter-long-lavender-honey", 3.9, 0.5]] };
 
 /** Berry red, a grand piano and records. */
 export const MUSIC_HOUSE: HouseDesign = {

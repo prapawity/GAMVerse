@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { artModelDef } from "../artLibrary/index.js";
 import { MAP_LIMITS } from "../mapLimits.js";
 import { readRoomLayout } from "../roomLayout.js";
 import type { HouseForm } from "./designTypes.js";
@@ -116,6 +117,19 @@ test("a room has a number only when there is another one like it, and is called 
     if (!["meeting-small", "talk-room", "meeting-large"].includes(design.id)) continue;
     names.forEach((name, look) => assert.ok(name, `look ${look} of ${design.id} has a landmark with a name`));
     for (const language of ["en", "th"] as const) assert.equal(new Set(names.map((name) => name![language])).size, names.length, `the looks of ${design.id} have different names`);
+  }
+});
+
+test("everybody who sits at the table of a team hears the meeting", () => {
+  const FROM_TABLE_M = 2.2, inside = (area: { x: number; z: number; width: number; depth: number }, { x, z }: { x: number; z: number }) => Math.abs(x - area.x) <= area.width / 2 && Math.abs(z - area.z) <= area.depth / 2;
+  for (const peoplePerTeam of [1, 3, 4, 9, 16]) {
+    const { zones, props, floors } = generateVillage({ teamCount: 24, peoplePerTeam }).layout;
+    for (const { id, area, tableId } of teamHouses({ zones, props, floors })) {
+      const own = zones.filter((zone) => zone.id.startsWith(`${id}-`)), table = own.find((zone) => zone.id === tableId)!, seats = props.filter((prop) => artModelDef(prop.asset)?.seat !== undefined && inside(area, prop));
+      const tops = props.filter((prop) => /^gv-([a-z]+-)?(table|desk)-/.test(prop.asset) && inside(table, prop));
+      assert.ok(tops.length && seats.some((seat) => inside(table, seat)), `${id} has a table with chairs`);
+      for (const seat of seats) if (!own.some((zone) => inside(zone, seat))) assert.ok(tops.every((top) => Math.hypot(top.x - seat.x, top.z - seat.z) > FROM_TABLE_M), `${seat.asset} in ${id} belongs to the table, for ${peoplePerTeam} people`);
+    }
   }
 });
 

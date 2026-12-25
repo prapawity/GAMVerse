@@ -16,7 +16,7 @@ function partsOf(petId: string): PetSpriteParts {
 /** @param timeS the clock of idle movement @param shift differs per pet, so that they do not breathe in step */
 export function drawPet(ctx: CanvasRenderingContext2D, petId: string, activity: PetActivity, timeS: number, shift: number, rotationRad: number, drawing: FigureDrawing): boolean {
   const { clip } = activity, frame = petFrame(clip, petClipAt(activity, timeS, shift)), facing = facingOf(rotationRad);
-  return pictures.draw(ctx, `${petId}|${facing}`, `${clip}${frame}`, () => {
+  return pictures.draw(ctx, petId, facing, `${clip}${frame}`, () => {
     const own = partsOf(petId);
     return petSprite(own, petPoseOf(petSeen(own, facing), clip, frame / PET_CLIPS[clip].frames), facing);
   }, drawing);

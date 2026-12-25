@@ -144,7 +144,7 @@ diffuseColor.rgb *= groundColour;`);
     const { data, width, height } = this.overview.image as { data: Uint8Array; width: number; height: number };
     while (this.overviewOrdered < height && this.pictures.mayOrder) {
       const from = this.overviewOrdered, to = this.overviewOrdered = Math.min(height, from + OVERVIEW_STRIP_ROWS);
-      this.pictures.order({ kind: "overview", pxPerM: this.overviewPxPerM, rows: { from, to } }, (picture) => {
+      this.pictures.order({ kind: "overview", pxPerM: this.overviewPxPerM, rows: [from, to] }, (picture) => {
         data.set(picture, from * width * 4);
         this.overviewPainted = to;
         if (to === height) this.overview.needsUpdate = true;

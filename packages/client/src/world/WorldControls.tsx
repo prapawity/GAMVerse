@@ -121,7 +121,7 @@ export function WorldControls(props: WorldControlsProps) {
     scalePxPerM={cameraState.map2dScalePxPerM}
     following={cameraState.following}
     disabled={appPaused}
-    onZoom={(factor) => { dispatchCamera({ type: "set-view", view: "2d" }); if (!cameraState.following) dispatchCamera({ type: "manual-drag" }); dispatchCamera({ type: "map2d-scale", pxPerM: cameraState.map2dScalePxPerM * factor }); }}
+    onZoom={(pxPerM) => { dispatchCamera({ type: "set-view", view: "2d" }); if (!cameraState.following) dispatchCamera({ type: "manual-drag" }); dispatchCamera({ type: "map2d-scale", pxPerM }); }}
     onFocus={() => { dispatchCamera({ type: "set-view", view: "2d" }); dispatchCamera({ type: "focus-character" }); }}
     onToggleFollow={() => dispatchCamera(cameraState.following ? { type: "manual-drag" } : { type: "focus-character" })}
     tools={<><MeetingScheduleControl appPaused={appPaused} onReserveMeetingRoom={props.onReserveMeetingRoom} /><EditingControls {...props} /></>}

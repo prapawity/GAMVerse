@@ -4,6 +4,7 @@ import { ART_VOXELS_PER_M, KENNEY_CHARACTER_IDS } from "@gammyverse/shared";
 import { AVATAR_SCREEN_HEIGHT_M, avatarMarkerScale } from "./avatarSpriteGeometry";
 import { map2dHeadRadiusPx } from "./avatarPortraitGeometry";
 import { MAP2D_MAX_SCALE_PX_PER_M, MAP2D_MIN_SCALE_PX_PER_M } from "./constants";
+import { drawArt } from "./artSprites";
 import { drawMap2dAvatar, type RestingPlace } from "./map2dAvatarDrawing";
 import type { Map2dRenderedPlayer } from "./map2dAvatarVisual";
 import { drawMap2dDynamic } from "./map2dDynamicLayer";
@@ -112,20 +113,55 @@ test("people keep their size in the world and their feet on their place at every
     assert.ok(drawn.x < feet.x && drawn.x + drawn.w > feet.x, "the person stands over the point");
     const { width, height, data } = drawn.canvas, lastRow = Array.from({ length: height }, (_, row) => data!.slice(row * width * 4, (row + 1) * width * 4).some(Boolean)).lastIndexOf(true);
     assert.ok(Math.abs(drawn.y + (lastRow + 1) * scale - feet.y) <= 5 * scale + 1, "the feet are on the point");
-    assert.deepEqual(body(player({ x: 2, z: 3 }), { pxPerM, dpr: 2 }), drawn);
+    for (const dpr of [1.25, 1.5, 2]) {
+      const fine = body(player({ x: 2, z: 3 }), { pxPerM, dpr });
+      for (const side of ["x", "y", "w", "h"] as const) {
+        assert.ok(Math.abs(fine[side] - drawn[side]) <= 1, `${side} at ${pxPerM} px/m and ratio ${dpr}`);
+        assert.ok(Math.abs(fine[side] * dpr - Math.round(fine[side] * dpr)) < 1e-6, "every edge lies on a pixel of the screen");
+      }
+    }
   }
 });
 
-test("while a new picture waits for its turn the last one stands in", () => {
-  const characterId = "character-female-c", standing = body(player({ characterId })).canvas, realNow = performance.now;
+/** A frame that has no time left to paint people. */
+function inBusyFrame(run: () => void): void {
+  const realNow = performance.now;
+  let clock = 0;
+  performance.now = () => (clock += 1000);
+  try { beginMap2dSpriteFrame(); pictures(player({ characterId: `busy-${Math.random()}` })); run(); } finally { performance.now = realNow; endMap2dSpriteFrame(); }
+}
+
+test("while a new picture waits for its turn the last one stands in, if need be one that looks the other way", () => {
+  const characterId = "character-female-c", standing = body(player({ characterId })).canvas, sitting = player({ characterId, visual: { motion: "seated", stridePhaseRad: 0 } });
+  inBusyFrame(() => {
+    assert.equal(body(sitting).canvas, standing);
+    assert.equal(body(player({ characterId, rotation: Math.PI })).canvas, standing);
+    assert.equal(endMap2dSpriteFrame().pending, true, "the map is drawn again until everybody is painted");
+  });
+  assert.notEqual(body(sitting).canvas, standing);
+});
+
+test("somebody without any picture yet is a plain figure, never an empty place", () => {
+  const stranger = player({ characterId: "never-seen" });
+  inBusyFrame(() => {
+    const { ctx, calls } = drawingContext();
+    drawMap2dAvatar(ctx, projection, stranger);
+    assert.deepEqual(calls.map((call) => call.method), ["beginPath", "ellipse", "arc", "fill"]);
+  });
+  assert.equal(pictures(stranger).length, 2);
+});
+
+test("furniture that waits to be painted takes no time from people", () => {
+  const realNow = performance.now;
+  let clock = 0;
+  performance.now = () => (clock += 1000);
   try {
     beginMap2dSpriteFrame();
-    performance.now = () => realNow.call(performance) + 1000; // the time for this frame is used up
-    const waiting = body(player({ characterId, visual: { motion: "seated", stridePhaseRad: 0 } })).canvas;
-    assert.equal(waiting, standing);
-    assert.equal(endMap2dSpriteFrame().pending, true, "the map is drawn again until everybody is painted");
+    const { ctx } = drawingContext(), place = { rotationRad: 0, x: 0, y: 0, pxPerM: 32, dpr: 1 };
+    assert.equal(drawArt(ctx, "vx-desk-dual-birch", place), true);
+    assert.equal(drawArt(ctx, "vx-desk-dual-cherry", place), false, "no time left for things");
+    assert.equal(pictures(player({ characterId: "never-seen-either" })).length, 2);
   } finally { performance.now = realNow; }
-  assert.notEqual(body(player({ characterId, visual: { motion: "seated", stridePhaseRad: 0 } })).canvas, standing);
 });
 
 test("an uploaded model shows its own atlas, and a ready-made person until that is loaded", () => {
@@ -138,6 +174,7 @@ test("an uploaded model shows its own atlas, and a ready-made person until that 
   assert.equal(draw(null), 2, "stand-in with a shadow");
   assert.equal(draw(atlas), 1);
   assert.deepEqual(asked, ["custom-7", "custom-7"]);
+  assert.equal(body(player({ characterId: "custom-8" })).canvas, body(who).canvas, "all models that are still loading share one stand-in");
   let others = 0;
   drawMap2dAvatar(drawingContext().ctx, projection, player(), { get: () => { others += 1; return null; } });
   assert.equal(others, 0, "ready-made characters never use the few atlases");
@@ -197,4 +234,20 @@ test("only somebody who talks has a ring", () => {
   const rings = (speaking: ReadonlySet<string>) => { const { ctx, calls } = drawingContext(); drawMap2dDynamic(ctx, projection, new Map([["alice", player()]]), "alice", speaking, [], 0); return calls.filter((call) => call.method === "arc" && Number(call.args[2]) > map2dHeadRadiusPx(projection.pxPerM)).length; };
   assert.equal(rings(new Set()), 0);
   assert.equal(rings(new Set(["alice"])), 1);
+});
+
+test("everybody on the screen is shown at every zoom, and nobody outside of it is painted or keeps the map drawing", () => {
+  const at = (x: number, z: number) => [`${x},${z}`, player({ x, z, username: `${x},${z}`, displayName: `At ${x},${z}` })] as const;
+  const shown = (presentation: "simplified" | "immersive", center: { x: number; z: number }, people: Map<string, Map2dRenderedPlayer>) => {
+    const drawing = drawingContext();
+    beginMap2dSpriteFrame();
+    drawMap2dDynamic(drawing.ctx, { center, pxPerM: 8, widthPx: 1920, heightPx: 1080, dpr: 1 }, people, "own", new Set(), [], 500, undefined, presentation, [], new Set(), [], undefined, undefined, undefined, true);
+    const names = drawing.calls.filter((call) => call.method === "fillText").map((call) => String(call.args[0]));
+    return { names, moving: endMap2dSpriteFrame().moving };
+  };
+  const far = [at(0, 0), at(62, 0), at(-118, 0), at(0, 67.6), at(-100, -60)];
+  for (const presentation of ["simplified", "immersive"] as const)
+    assert.deepEqual(shown(presentation, { x: 0, z: 0 }, new Map(far)).names.sort(), far.map(([id]) => `At ${id}`).sort(), presentation);
+  assert.deepEqual(shown("immersive", { x: 500, z: 0 }, new Map(far)), { names: [], moving: false });
+  assert.deepEqual(shown("immersive", { x: 500, z: 0 }, new Map([...far, ["own", player()]])).names, [], "a name outside of the screen has no place");
 });

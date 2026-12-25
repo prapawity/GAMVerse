@@ -1,7 +1,7 @@
 import { ART_LIFT, MAX_FLOOR_RISE_M, standingLevel, type GroundHeight } from "@gammyverse/shared";
+import { largestScale, type ArtScale } from "./map2dPixels";
 import {
   MAP2D_MIN_SCALE_PX_PER_M,
-  MAP2D_MAX_SCALE_PX_PER_M,
   MAP2D_ZOOM_WHEEL_FACTOR_PER_PX,
   MAP2D_PINCH_FACTOR_PER_PX,
 } from "./constants";
@@ -50,6 +50,12 @@ export function screenToWorld(
       projection.center.z +
       (point.y - projection.heightPx / 2) / projection.pxPerM,
   };
+}
+
+/** The middle of the view after a zoom that leaves `point` of the screen on the same place of the map. */
+export function centerAfterZoom(projection: Map2dProjection, point: ScreenPoint, pxPerM: number): Map2dPoint {
+  const before = screenToWorld(projection, point), after = screenToWorld({ ...projection, pxPerM }, point);
+  return { x: projection.center.x + before.x - after.x, z: projection.center.z + before.z - after.z };
 }
 
 /** The same view for something that stands on one level as a whole, such as a wall: the ground at `place` counts for all of it. */
@@ -105,15 +111,13 @@ export function campusOverviewMapScalePxPerM(
   return fitPxPerM * Math.max(CAMPUS_OVERVIEW_MIN_FIT_SCALE, zoomOutScale);
 }
 
-export function clampMap2dScale(pxPerM: number): number {
-  return Math.min(
-    MAP2D_MAX_SCALE_PX_PER_M,
-    Math.max(MAP2D_MIN_SCALE_PX_PER_M, pxPerM),
-  );
+/** Keeps a zoom between the smallest one and the largest one of this screen, or of any screen. */
+export function clampMap2dScale(pxPerM: number, dpr = 1): number {
+  return Math.max(MAP2D_MIN_SCALE_PX_PER_M, Math.min(largestScale(dpr), pxPerM));
 }
 
 /** Wheel zoom: scrolling up (negative deltaY) zooms in. A pinch (ctrl+wheel) follows the fingers. Result is clamped. */
-export function map2dWheelScale(pxPerM: number, deltaYPx: number, pinch = false): number {
+export function map2dWheelScale({ pxPerM, dpr }: ArtScale, deltaYPx: number, pinch = false): number {
   const factor = pinch ? MAP2D_PINCH_FACTOR_PER_PX : MAP2D_ZOOM_WHEEL_FACTOR_PER_PX;
-  return clampMap2dScale(pxPerM * Math.exp(-deltaYPx * factor));
+  return clampMap2dScale(pxPerM * Math.exp(-deltaYPx * factor), dpr);
 }

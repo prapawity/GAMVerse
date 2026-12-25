@@ -53,27 +53,39 @@ export type BakeOptions = {
   only?: (x: number, y: number, z: number) => boolean;
 };
 
-export function bakeSprite(model: ArtGrid, { outline = true, only }: BakeOptions = {}): ArtSprite {
+/** Pixels painted in one step. Nearly every model is done in one; a house takes a dozen. */
+const STEP_PIXELS = 8192;
+
+export const bakeSprite = (model: ArtGrid, options?: BakeOptions): ArtSprite => inOneGo(bakeSpriteInSteps(model, options));
+export function inOneGo<T>(steps: Generator<void, T>): T {
+  for (;;) { const step = steps.next(); if (step.done) return step.value; }
+}
+
+/** The same picture with a pause after every few thousand pixels, for models that take longer than a frame. */
+export function* bakeSpriteInSteps(model: ArtGrid, { outline = true, only }: BakeOptions = {}): Generator<void, ArtSprite> {
   const { nx, ny, nz } = model;
   const originY = Math.ceil(ny * ART_LIFT) + MARGIN;
   const width = nx + MARGIN * 2, height = originY + nz + MARGIN;
   const pixels = new Uint32Array(width * height), effects = new Uint8Array(width * height);
   const dropped = only ? new Uint8Array(width * height).fill(1) : null;
-  const depth = new Float32Array(width * height).fill(-1e9), lined = new Uint8Array(width * height);
-  for (let row = 0; row < height; row += 1) for (let x = 0; x < nx; x += 1) {
-    const hit = castRay(model, x, row - originY + 0.5);
-    if (!hit) continue;
-    const i = row * width + x + MARGIN, cell = model.at(x, hit.y, hit.z), colour = cellColour(cell);
-    depth[i] = hit.z + hit.y * HEIGHT_DEPTH;
-    lined[i] = cell & LINED ? 1 : 0;
-    if (dropped && only!(x, hit.y, hit.z)) dropped[i] = 0;
-    const effect = cellEffect(cell);
-    if (effect === ART_EFFECT.glow || effect === ART_EFFECT.blink) { pixels[i] = (colour | OPAQUE) >>> 0; effects[i] = effect; continue; }
-    pixels[i] = (toneRgb(colour, hit.top ? topLight(model, x, hit.y, hit.z) : frontLight(model, x, hit.y, hit.z)) | OPAQUE) >>> 0;
+  const depth = new Float32Array(width * height).fill(-1e9), lined = new Uint8Array(width * height), rowsPerStep = Math.ceil(STEP_PIXELS / nx);
+  for (let row = 0; row < height; row += 1) {
+    if (row && row % rowsPerStep === 0) yield;
+    for (let x = 0; x < nx; x += 1) {
+      const hit = castRay(model, x, row - originY + 0.5);
+      if (!hit) continue;
+      const i = row * width + x + MARGIN, cell = model.at(x, hit.y, hit.z), colour = cellColour(cell);
+      depth[i] = hit.z + hit.y * HEIGHT_DEPTH;
+      lined[i] = cell & LINED ? 1 : 0;
+      if (dropped && only!(x, hit.y, hit.z)) dropped[i] = 0;
+      const effect = cellEffect(cell);
+      if (effect === ART_EFFECT.glow || effect === ART_EFFECT.blink) { pixels[i] = (colour | OPAQUE) >>> 0; effects[i] = effect; continue; }
+      pixels[i] = (toneRgb(colour, hit.top ? topLight(model, x, hit.y, hit.z) : frontLight(model, x, hit.y, hit.z)) | OPAQUE) >>> 0;
+    }
   }
   drawLines(pixels, effects, depth, lined, width, height, outline);
   dropped?.forEach((drop, i) => { if (drop) { pixels[i] = 0; effects[i] = 0; } });
-  return { width, height, originX: MARGIN, originY, pixels, effects, ...groundShadow(model) };
+  return { width, height, originX: MARGIN, originY, pixels, effects, ...(yield* groundShadow(model)) };
 }
 
 /** Follows one screen pixel's line of sight down through the model. `ground` is where it would meet the floor (z). */
@@ -153,16 +165,19 @@ function drawLines(pixels: Uint32Array, effects: Uint8Array, depth: Float32Array
 }
 const brightness = (pixel: number) => ((pixel >> 16) & 255) + ((pixel >> 8) & 255) + (pixel & 255);
 
-function groundShadow(model: ArtGrid): Pick<ArtSprite, "shadow" | "shadowWidth" | "shadowHeight"> {
+function* groundShadow(model: ArtGrid): Generator<void, Pick<ArtSprite, "shadow" | "shadowWidth" | "shadowHeight">> {
   const reach = Math.min(model.ny, GROUND_REACH);
   const shadowWidth = model.nx + Math.ceil(reach * -GROUND_DX) + 1, shadowHeight = model.nz + Math.ceil(reach * -GROUND_DZ) + 1;
-  const shadow = new Uint8Array(shadowWidth * shadowHeight);
-  for (let z = 0; z < shadowHeight; z += 1) for (let x = 0; x < shadowWidth; x += 1) {
-    let lx = x + 0.5, lz = z + 0.5;
-    for (let y = 0; y < reach; y += 1) {
-      const cell = model.at(Math.floor(lx), y, Math.floor(lz));
-      if (cell && cellEffect(cell) !== ART_EFFECT.steam) { shadow[z * shadowWidth + x] = 1; break; }
-      lx += GROUND_DX; lz += GROUND_DZ;
+  const shadow = new Uint8Array(shadowWidth * shadowHeight), rowsPerStep = Math.ceil(STEP_PIXELS / shadowWidth);
+  for (let z = 0; z < shadowHeight; z += 1) {
+    if (z && z % rowsPerStep === 0) yield;
+    for (let x = 0; x < shadowWidth; x += 1) {
+      let lx = x + 0.5, lz = z + 0.5;
+      for (let y = 0; y < reach; y += 1) {
+        const cell = model.at(Math.floor(lx), y, Math.floor(lz));
+        if (cell && cellEffect(cell) !== ART_EFFECT.steam) { shadow[z * shadowWidth + x] = 1; break; }
+        lx += GROUND_DX; lz += GROUND_DZ;
+      }
     }
   }
   return { shadow, shadowWidth, shadowHeight };

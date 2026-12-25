@@ -48,3 +48,13 @@ test("the catalog holds about 1,000 voxel props; every one draws boxes inside it
     for (const [x, y, z, w, h, d] of boxes) assert.ok(Math.abs(x) + w / 2 <= nx / 2 + 1e-9 && y + h <= ny + 1e-9 && Math.abs(z) + d / 2 <= nz / 2 + 1e-9, `${def.asset} stays in its footprint`);
   }
 });
+
+test("a box of one colour is the same box as voxel by voxel, also across the edges, between voxels and as a hole", () => {
+  for (const [from, to] of [[1, 5], [-3, 4], [2, 20], [0.5, 3.25], [5, 2], [9, 12], [3, 3]] as const) for (const paint of ["#AB1234", null]) {
+    const filled = () => new VoxelGrid(6, 6, 6).box(0, 0, 0, 6, 6, 6, "#00ff00", VOXEL_ANIM.glow), byVoxel = filled();
+    // A paint function cannot make holes, so the expected ones are made with set.
+    byVoxel.box(from, from, from, to, to, to, (x, y, z) => { byVoxel.set(x, y, z, paint, VOXEL_ANIM.sway); return null; });
+    const { cells, anims, palette } = filled().box(from, from, from, to, to, to, paint, VOXEL_ANIM.sway);
+    assert.deepEqual({ cells, anims, palette }, { cells: byVoxel.cells, anims: byVoxel.anims, palette: byVoxel.palette }, `${from} to ${to} in ${paint}`);
+  }
+});

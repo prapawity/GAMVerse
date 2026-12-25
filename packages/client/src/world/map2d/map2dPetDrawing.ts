@@ -30,7 +30,7 @@ export function map2dPetActor(ownerId: string, pet: PetCompanion, nowMs?: number
       // The map adds the height of the ground; while the pet climbs a step it lacks a part of it.
       const lackingM = projection.heightAt ? pet.groundM - projection.heightAt(pet.x, pet.z) : 0, { x, y } = worldToScreen(projection, pet, lackingM);
       if (nowMs !== undefined && pet.clip !== "walk" && pet.clip !== "run") markMoving();
-      drawPet(ctx, pet.petId, pet, (nowMs ?? 0) / MS_PER_S, nowMs === undefined ? 0 : propAnimationPhase(ownerId), pet.rotation, { x, y, pxPerM: projection.pxPerM });
+      drawPet(ctx, pet.petId, pet, (nowMs ?? 0) / MS_PER_S, nowMs === undefined ? 0 : propAnimationPhase(ownerId), pet.rotation, { x, y, pxPerM: projection.pxPerM, dpr: projection.dpr });
     },
   };
 }

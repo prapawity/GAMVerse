@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { groundHeight, type RoomLayoutFloor } from "@gammyverse/shared";
-import { hillCovers } from "./map2dHillCover";
+import { hiddenAreas, type StandingThing } from "./map2dHills";
 import { Map2dPlayerFrames } from "./map2dPlayerFrames";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
 import { onLevelOf, screenToGround, worldToScreen, type Map2dProjection } from "./map2dProjection";
@@ -27,12 +27,38 @@ test("a wall on the edge of a hill stands on the hill as a whole", () => {
   assert.equal(onLevelOf(flat, wall, 0.15), flat);
 });
 
-test("a hill covers the feet of whoever stands close behind it, and nobody else", () => {
-  const person = (x: number, z: number) => ({ x, z, halfWidthM: 0.4, halfDepthM: 0 });
-  const [cover, ...more] = hillCovers([HILL], heightAt, [person(0, -3.2)]);
-  assert.equal(more.length, 0);
-  assert.ok(cover && cover.depth > -3.2 && cover.near === -3 && cover.left < 0 && cover.right > 0);
-  for (const [x, z] of [[0, 0], [0, 4], [0, -6], [9, -3.2]] as const) assert.deepEqual(hillCovers([HILL], heightAt, [person(x, z)]), [], `${x}, ${z}`);
+/** The highest place, in metres as drawn, from which a hill hides somebody at (x, z), at `aside` metres from their middle; null when nothing is hidden there. */
+function hiddenFrom(floors: readonly RoomLayoutFloor[], x: number, z: number, aside = 0): number | null {
+  const height = groundHeight({ dimensions: { width: 40, depth: 40 }, ground: { look: "grass" }, floors: [...floors] }), person: StandingThing = { x, z, halfWidthM: 0.4, halfDepthM: 0 };
+  const rows = hiddenAreas(floors, height, person).map(({ left, tops }) => tops[Math.floor((x + aside) * 32) - left] ?? Infinity);
+  const top = Math.min(...rows);
+  return Number.isFinite(top) ? top / 32 : null;
+}
+
+test("a hill hides the feet of whoever stands close behind it, and nobody else", () => {
+  assert.equal(hiddenFrom([HILL], 0, -3.2), -3 - 0.75, "from the upper edge of the hill as it is drawn");
+  assert.equal(hiddenFrom([HILL], 5.2, -3.2, -0.3), -3.75, "also the shoulder of somebody at its corner");
+  for (const [x, z] of [[0, 0], [0, 4], [0, -9], [9, -3.2], [5.2, 0]] as const) assert.equal(hiddenFrom([HILL], x, z, x > 5 ? -0.3 : 0), null, `${x}, ${z}`);
+});
+
+test("steps hide only what their height at that place hides, whichever way they climb", () => {
+  const steps = (side: NonNullable<RoomLayoutFloor["steps"]>): RoomLayoutFloor[] => [{ id: "steps", x: 0, z: 0, width: 2, depth: 2, look: "slabs", rise: 1, steps: side }];
+  assert.equal(hiddenFrom(steps("south"), 0, -1.1), null, "the first tread is only 16 cm high");
+  assert.ok(hiddenFrom(steps("north"), 0, -1.1)! < -1.7, "from behind they are as high as a hill");
+  for (const [side, low, high] of [["east", -0.9, 0.9], ["west", 0.9, -0.9]] as const) {
+    assert.equal(hiddenFrom(steps(side), 0, -1.1, low), null);
+    assert.ok(hiddenFrom(steps(side), 0, -1.1, high)! < -1.7);
+    assert.ok(hiddenFrom(steps(side), 0, -1.1, 0)! > hiddenFrom(steps(side), 0, -1.1, high)! + 0.2, "in the middle half as much");
+  }
+  const carved = [HILL, { id: "steps", x: 0, z: -2.25, width: 2, depth: 1.5, look: "slabs", rise: 1, steps: "south" } as RoomLayoutFloor];
+  assert.equal(hiddenFrom(carved, 0, -3.1), null, "steps cut into a hill");
+  assert.equal(hiddenFrom(carved, 0, -3.1, 1.1), -3.75, "beside them the hill goes on");
+});
+
+test("a round hill hides less where its edge turns away", () => {
+  const round: RoomLayoutFloor[] = [{ id: "round", x: 0, z: 0, width: 8, depth: 8, look: "grass", shape: "round", rise: 1 }], edge = (x: number) => -Math.sqrt(16 - x * x), z = edge(3) - 0.1;
+  for (const aside of [0, 0.2, 0.4]) assert.ok(Math.abs(hiddenFrom(round, 3, z, aside)! - (edge(3 + aside) - 0.75)) < 0.12, `${aside} m to the outer side`);
+  assert.ok(Math.abs(hiddenFrom(round, 3, z, -0.4)! - (z - 0.75)) < 0.05, "on the inner side the hill is beside the person, so it hides from the ground they stand on");
 });
 
 test("people glide up a step instead of jumping, and then need no more drawing", () => {

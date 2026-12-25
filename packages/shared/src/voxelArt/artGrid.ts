@@ -20,6 +20,7 @@ export const LINED = 1 << 28;
 /** A colour, null to cut a hole, or a function of the cube's place. The function's null leaves that cube as it is. */
 export type ArtPaint = Rgb | null | ((x: number, y: number, z: number, u: number, v: number, w: number) => Rgb | null);
 
+export const artCell = (colour: Rgb, effect: ArtEffect = 0): number => (colour & 0xffffff) | SOLID | (effect << EFFECT_SHIFT);
 export const cellColour = (cell: number): Rgb => cell & 0xffffff;
 export const cellEffect = (cell: number): ArtEffect => ((cell >>> EFFECT_SHIFT) & 7) as ArtEffect;
 
@@ -44,7 +45,7 @@ export class ArtGrid {
   set(x: number, y: number, z: number, colour: Rgb | null, effect: ArtEffect = 0): this {
     const xi = Math.round(x), yi = Math.round(y), zi = Math.round(z);
     if (xi < 0 || yi < 0 || zi < 0 || xi >= this.nx || yi >= this.ny || zi >= this.nz) return this;
-    this.cells[(yi * this.nz + zi) * this.nx + xi] = colour === null ? 0 : (colour & 0xffffff) | SOLID | (effect << EFFECT_SHIFT);
+    this.cells[(yi * this.nz + zi) * this.nx + xi] = colour === null ? 0 : artCell(colour, effect);
     return this;
   }
 
@@ -113,14 +114,11 @@ export class ArtGrid {
     const q = ((quarters % 4) + 4) % 4;
     if (q === 0) return this;
     const { nx, ny, nz } = this, swap = q % 2 === 1;
-    const out = new ArtGrid(swap ? nz : nx, ny, swap ? nx : nz, this.frontLight);
-    for (let y = 0; y < ny; y += 1) for (let z = 0; z < nz; z += 1) for (let x = 0; x < nx; x += 1) {
-      const cell = this.cells[(y * nz + z) * nx + x]!;
-      if (!cell) continue;
-      const tx = q === 1 ? z : q === 2 ? nx - 1 - x : nz - 1 - z;
-      const tz = q === 1 ? nx - 1 - x : q === 2 ? nz - 1 - z : x;
-      out.cells[(y * out.nz + tz) * out.nx + tx] = cell;
-    }
+    const out = new ArtGrid(swap ? nz : nx, ny, swap ? nx : nz, this.frontLight), from = this.cells, to = out.cells;
+    // How far one step along x and along z goes in the turned grid, and where the first cube of a layer lands.
+    const [alongX, alongZ, first] = q === 1 ? [-nz, 1, (nx - 1) * nz] : q === 2 ? [-1, -nx, nx * nz - 1] : [nz, -1, nz - 1];
+    for (let y = 0, i = 0; y < ny; y += 1) for (let z = 0; z < nz; z += 1)
+      for (let x = 0, at = y * nx * nz + first + z * alongZ; x < nx; x += 1, i += 1, at += alongX) to[at] = from[i]!;
     return out;
   }
 

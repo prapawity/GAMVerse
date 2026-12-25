@@ -1,6 +1,6 @@
 import type { RoomLayout } from "@gammyverse/shared";
 import type { Map2dDecoration } from "./map2dDynamicLayer";
-import type { Map2dPoint, Map2dProjection } from "./map2dProjection";
+import { MAP2D_VERTICAL_LIFT_RATIO, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
 
 import type { Map2dPresentation } from "./map2dPresentation";
 import type { DomeEntry } from "../proximityGroupShape";
@@ -20,11 +20,13 @@ type FrameInputs = {
   nowMs: number;
   proximityDomes?: readonly DomeEntry[];
 };
+/** While following, the middle of the view is where the own person is drawn: on a hill that is further up the screen. */
 export function writeMap2dFollowProjection(output: Map2dProjection, input: Map2dProjection,
-  following: boolean, local: Map2dPoint | undefined): void {
-  const center = following && local ? local : input.center;
+  following: boolean, local: (Map2dPoint & { renderElevationM?: number }) | undefined): void {
+  const followed = following ? local : undefined, center = followed ?? input.center;
+  const liftedM = followed ? (output.heightAt?.(followed.x, followed.z) ?? 0) + (followed.renderElevationM ?? 0) : 0;
   output.center.x = center.x;
-  output.center.z = center.z;
+  output.center.z = center.z - liftedM * MAP2D_VERTICAL_LIFT_RATIO;
   output.pxPerM = input.pxPerM;
   output.widthPx = input.widthPx;
   output.heightPx = input.heightPx;
@@ -120,7 +122,7 @@ export class Map2dFrameChanges {
     for (const decoration of input) {
       if (decoration.expiresAtMs <= nowMs) continue;
       const previous = this.activeDecorations[count];
-      if (!previous) this.activeDecorations.push({ ...decoration });
+      if (!previous) { this.activeDecorations.push({ ...decoration }); changed = true; }
       else if (!sameDecoration(previous, decoration)) {
         previous.sessionId = decoration.sessionId;
         previous.text = decoration.text;
@@ -131,7 +133,7 @@ export class Map2dFrameChanges {
     }
     changed ||= count !== this.activeDecorations.length;
     this.activeDecorations.length = count;
-    return changed || count > 0;
+    return changed;
   }
   update(input: FrameInputs, projection: Map2dProjection, staticRevision: number, portraitRevision: number): boolean {
     let changed = this.invalidated;

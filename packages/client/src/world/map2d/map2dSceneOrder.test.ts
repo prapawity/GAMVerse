@@ -14,7 +14,7 @@ const prop = (id: string, asset: string, x: number, rotation = 0): RoomLayoutPro
 /** What is drawn, in this order: pictures by their size, people by name. */
 function drawn(props: readonly RoomLayoutProp[], people: { name: string; x: number; z: number; elevation?: number; seatPropId?: string }[]): string[] {
   const order: string[] = [], ctx = new Proxy({} as CanvasRenderingContext2D, { get: (_target, method) => (canvas: Canvas) => { if (method === "drawImage") order.push(`${canvas.width}x${canvas.height}`); }, set: () => true });
-  drawMap2dSceneOverlay(ctx, view, props, null, people.map(({ name, ...person }): Map2dSceneActor => ({ ...person, local: false, draw: () => { order.push(name); } })));
+  drawMap2dSceneOverlay(ctx, view, props, null, people.map(({ name, ...person }): Map2dSceneActor => ({ ...person, local: false, draw: () => { order.push(name); } })), [], 0);
   return order;
 }
 

@@ -38,14 +38,14 @@ test("minimap fits the entire world and inverse click mapping keeps its centre",
 
 test("wheel scroll up zooms in, scroll down zooms out, and result is clamped", () => {
   const WHEEL_PX = 100;
-  const START_PX_PER_M = 10;
-  assert.ok(map2dWheelScale(START_PX_PER_M, -WHEEL_PX) > START_PX_PER_M);
-  assert.ok(map2dWheelScale(START_PX_PER_M, WHEEL_PX) < START_PX_PER_M);
-  assert.equal(map2dWheelScale(MAP2D_MAX_SCALE_PX_PER_M, -WHEEL_PX), MAP2D_MAX_SCALE_PX_PER_M);
+  const START = { pxPerM: 10, dpr: 1 };
+  assert.ok(map2dWheelScale(START, -WHEEL_PX) > START.pxPerM);
+  assert.ok(map2dWheelScale(START, WHEEL_PX) < START.pxPerM);
+  assert.equal(map2dWheelScale({ pxPerM: MAP2D_MAX_SCALE_PX_PER_M, dpr: 1 }, -WHEEL_PX), MAP2D_MAX_SCALE_PX_PER_M);
 });
 test("a pinch follows the fingers: ctrl+wheel deltaY of -100·ln(2) doubles the scale", () => {
-  const START = 20;
+  const START = { pxPerM: 20, dpr: 1 };
   const doubled = map2dWheelScale(START, -100 * Math.log(2), true);
-  assert.ok(Math.abs(doubled - START * 2) < 1e-9);
+  assert.ok(Math.abs(doubled - START.pxPerM * 2) < 1e-9);
   assert.ok(map2dWheelScale(START, -100 * Math.log(2)) < doubled);
 });

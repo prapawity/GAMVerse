@@ -75,7 +75,7 @@ test("in 3D the ground at one's feet comes first, then the whole map in strips, 
   const first = worker.orders.slice(0, 4), strips = worker.orders.flatMap((job) => (job.kind === "overview" ? [job.rows!] : []));
   for (const job of first) assert.ok(job.kind === "tile" && Math.hypot((job.column + 0.5) * GROUND_TILE_M - viewer.x, (job.row + 0.5) * GROUND_TILE_M - viewer.z) < GROUND_TILE_M * 1.5, JSON.stringify(job));
   assert.deepEqual(worker.orders.slice(4, 4 + strips.length).map(({ kind }) => kind), strips.map(() => "overview"));
-  assert.ok(strips.length > 10 && strips.every(({ from, to }) => to - from <= 16));
+  assert.ok(strips.length > 10 && strips.every(([from, to]) => to - from <= 16));
   const { pixels } = paintGroundOverview(planGround(layout), overview.width / 80), at = (overview.height >> 1) * overview.width + (overview.width >> 1);
   for (const i of [0, at, pixels.length - 1]) assert.deepEqual([...overview.data.subarray(i * 4, i * 4 + 3)], [pixels[i]! >> 16, (pixels[i]! >> 8) & 255, pixels[i]! & 255]);
   ground.dispose();

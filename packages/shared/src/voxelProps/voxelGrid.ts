@@ -25,6 +25,9 @@ function sheet(a: number, b: number, size: number): [number, number] {
 /** Returned by blob/cylinder paint wrappers to clear a voxel inside the shape. */
 const CLEAR = "\u0000clear";
 
+/** Owner decision (2026-12-07): trees and plants stand still. Sway is dropped, so leaves also merge into fewer, bigger boxes. */
+const shownAnim = (anim: VoxelAnim): VoxelAnim => (anim === VOXEL_ANIM.sway ? VOXEL_ANIM.none : anim);
+
 type Paint = string | null | ((x: number, y: number, z: number) => string | null);
 
 export class VoxelGrid {
@@ -54,37 +57,42 @@ export class VoxelGrid {
     if (!this.inside(x, y, z)) return this;
     const i = this.index(x, y, z);
     if (colour === null) { this.cells[i] = 0; this.anims[i] = 0; return this; }
+    this.cells[i] = this.cellOf(colour);
+    this.anims[i] = shownAnim(anim);
+    return this;
+  }
+
+  private cellOf(colour: string): number {
     const key = colour.toLowerCase();
     let p = this.paletteIndex.get(key);
     if (p === undefined) { p = this.palette.length; this.palette.push(key); this.paletteIndex.set(key, p); }
-    this.cells[i] = p + 1;
-    // Owner decision (2026-12-07): trees and plants stand still. Sway is dropped here, so leaves also merge into
-    // fewer, bigger boxes.
-    this.anims[i] = anim === VOXEL_ANIM.sway ? VOXEL_ANIM.none : anim;
-    return this;
+    return p + 1;
   }
 
   /** Fills [x0, x1) × [y0, y1) × [z0, z1). A paint function may return null to leave a voxel as it is. */
   box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, paint: Paint, anim: VoxelAnim = 0): this {
     [x0, x1] = sheet(x0, x1, this.nx); [y0, y1] = sheet(y0, y1, this.ny); [z0, z1] = sheet(z0, z1, this.nz);
+    const left = Math.max(0, x0), right = Math.min(this.nx, x1);
     for (let z = Math.max(0, z0); z < Math.min(this.nz, z1); z += 1)
-      for (let y = Math.max(0, y0); y < Math.min(this.ny, y1); y += 1)
-        for (let x = Math.max(0, x0); x < Math.min(this.nx, x1); x += 1) {
-          if (paint === null) { this.set(x, y, z, null); continue; }
-          const colour = typeof paint === "string" ? paint : paint(x, y, z);
+      for (let y = Math.max(0, y0); y < Math.min(this.ny, y1); y += 1) {
+        if (typeof paint !== "function") { if (right > left) this.fillRow(left, right, y, z, paint, anim); continue; }
+        for (let x = left; x < right; x += 1) {
+          const colour = paint(x, y, z);
           if (colour === CLEAR) this.set(x, y, z, null);
           else if (colour !== null) this.set(x, y, z, colour, anim);
         }
+      }
     return this;
   }
 
-  clear(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): this {
-    [x0, x1] = sheet(x0, x1, this.nx); [y0, y1] = sheet(y0, y1, this.ny); [z0, z1] = sheet(z0, z1, this.nz);
-    for (let z = Math.max(0, z0); z < Math.min(this.nz, z1); z += 1)
-      for (let y = Math.max(0, y0); y < Math.min(this.ny, y1); y += 1)
-        for (let x = Math.max(0, x0); x < Math.min(this.nx, x1); x += 1) this.set(x, y, z, null);
-    return this;
+  /** One colour along x, or null to clear. A house has millions of voxels, so its rows are filled as a whole. */
+  private fillRow(x0: number, x1: number, y: number, z: number, colour: string | null, anim: VoxelAnim): void {
+    const from = this.index(Math.floor(x0), Math.floor(y), Math.floor(z)), to = from + Math.ceil(x1 - x0);
+    this.cells.fill(colour === null ? 0 : this.cellOf(colour), from, to);
+    this.anims.fill(colour === null ? 0 : shownAnim(anim), from, to);
   }
+
+  clear(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): this { return this.box(x0, y0, z0, x1, y1, z1, null); }
 
   /** Ellipsoid centred at (cx, cy, cz) with radii (rx, ry, rz), in voxels. */
   blob(cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, paint: Paint, anim: VoxelAnim = 0): this {

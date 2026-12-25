@@ -15,8 +15,19 @@ function partsOf(characterId: string): PersonSpriteParts {
 
 export type PersonDrawing = FigureDrawing & { rotationRad: number };
 
-/** Draws somebody. False when nothing is painted yet; the frame then asks to be drawn again. */
-export function drawPerson(ctx: CanvasRenderingContext2D, characterId: string, wanted: PersonMoment, { rotationRad, ...drawing }: PersonDrawing): boolean {
+/** Draws somebody. Until the first picture is painted that is a plain figure, never an empty place. */
+export function drawPerson(ctx: CanvasRenderingContext2D, characterId: string, wanted: PersonMoment, { rotationRad, ...drawing }: PersonDrawing): void {
   const facing = facingOf(rotationRad), { id, moment } = pictureOf(wanted);
-  return pictures.draw(ctx, `${characterId}|${facing}`, id, () => { const pose = poseOf(moment); return personSprite(partsOf(characterId), pose, facing, moment.thing && heldPart(moment.thing, pose.inUse)); }, drawing);
+  const shown = pictures.draw(ctx, characterId, facing, id, () => { const pose = poseOf(moment); return personSprite(partsOf(characterId), pose, facing, moment.thing && heldPart(moment.thing, pose.inUse)); }, drawing);
+  if (!shown) drawPlainFigure(ctx, drawing.x, drawing.y, drawing.pxPerM);
+}
+
+const PLAIN_FIGURE = { colour: "#7a4a25", headRadiusM: 0.34, headUpM: 1.05, bodyRadiusM: 0.24, bodyUpM: 0.36 } as const;
+function drawPlainFigure(ctx: CanvasRenderingContext2D, x: number, y: number, pxPerM: number): void {
+  const { colour, headRadiusM, headUpM, bodyRadiusM, bodyUpM } = PLAIN_FIGURE;
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.ellipse(x, y - bodyUpM * pxPerM, bodyRadiusM * pxPerM, bodyUpM * pxPerM, 0, 0, Math.PI * 2);
+  ctx.arc(x, y - headUpM * pxPerM, headRadiusM * pxPerM, 0, Math.PI * 2);
+  ctx.fill();
 }

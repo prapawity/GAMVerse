@@ -25,6 +25,14 @@ export function toneRgb(colour: Rgb, k: number): Rgb {
   return k < 1 ? mixRgb(colour, SHADE_HUE, Math.min(1, (1 - k) * SHADE_STRENGTH)) : mixRgb(colour, LIGHT_HUE, Math.min(1, (k - 1) * LIGHT_STRENGTH));
 }
 
+const linear = (value: number) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+const luminance = (colour: Rgb) => 0.2126 * linear(((colour >> 16) & 255) / 255) + 0.7152 * linear(((colour >> 8) & 255) / 255) + 0.0722 * linear((colour & 255) / 255);
+/** How well one colour is seen on the other (WCAG): 1 is not at all, shapes need 3 and text needs 4.5. */
+export function contrastRgb(a: Rgb, b: Rgb): number {
+  const one = luminance(a), other = luminance(b);
+  return (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
+}
+
 /** Repeatable 0..1 noise from whole numbers: the same on every machine, so every browser draws the same wood grain. */
 export function artNoise(x: number, y = 0, z = 0, seed = 0): number {
   let hash = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 2147483647) + Math.imul(seed | 0, 1274126177)) | 0;

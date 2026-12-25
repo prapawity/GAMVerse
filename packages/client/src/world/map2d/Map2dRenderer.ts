@@ -1,7 +1,7 @@
 import { spaceStarTile } from "../spaceBackdrop";
 import { propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
 import { map2dPresentationForScale, type Map2dPresentation } from "./map2dPresentation";
-import { drawMap2dRoomLabels } from "./map2dRoomLabels";
+import { placeMap2dRoomSigns } from "./map2dRoomLabels";
 import { groundHeight, ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import {
   MAP2D_COLORS,
@@ -24,9 +24,9 @@ import { AvatarPortraits } from "./avatarPortraits";
 import { PetCompanions } from "../pets/petCompanion";
 import { updateMap2dPets } from "./map2dPetDrawing";
 import {
+  centerAfterZoom,
   map2dWheelScale,
   screenToGround,
-  screenToWorld,
   worldToScreen,
   type Map2dPoint,
   type Map2dProjection,
@@ -35,22 +35,24 @@ import {
 import type { DomeEntry } from "../proximityGroupShape";
 import { drawMap2dProximityDomes } from "./map2dProximityDome";
 import { drawMap2dSceneOverlay } from "./map2dSceneOverlay";
+import { personOnScreen } from "./map2dVisiblePeople";
+import { MARKER, strokeMarker } from "./map2dMarkers";
+import { Map2dZoomRest } from "./map2dZoomRest";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
-import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, map2dPropVisualBox, type Map2dPropMove } from "./map2dPropEditing";
+import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, pickMap2dProp, propBoxOnScreen, type Map2dPropMove } from "./map2dPropEditing";
 import { placementFeedback, type PlacementFeedback } from "../placementFeedback";
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
 import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
 
-const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)";
-const MARQUEE_STROKE = "#ffffff";
+const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)", MARQUEE_LINE_WIDTH_PX = 2;
 export interface Map2dListener {
   pan(center: Map2dPoint): void;
   zoom(pxPerM: number): void;
   zoomOverview(deltaYPx: number): void;
   walk(destination: Map2dPoint): void;
   selectPlayer(sessionId: string, screenX: number, screenY: number): void;
-  /** Props editor: a click places the armed prop or selects the prop under the pointer. */
-  editClick?(point: Map2dPoint, additive: boolean, client: { x: number; y: number }): void;
+  /** Props editor: a click places the armed prop or selects the prop under the pointer, `picked`. */
+  editClick?(point: Map2dPoint, picked: string | null, additive: boolean, client: { x: number; y: number }): void;
   /** Props editor: a placed prop was dragged to a new centre. */
   editMove?(propId: string, point: Map2dPoint, client: { x: number; y: number }): void;
   /** Props editor: Shift-drag on empty map boxed these props (added to the selection). */
@@ -116,6 +118,9 @@ export class Map2dRenderer {
   private staticLayoutSource: RoomLayout | null | undefined;
   private staticVehicleIds = "";
   private staticLayout: RoomLayout | null = null;
+  private readonly zoomRest = new Map2dZoomRest();
+  /** Where the wheel zoomed last, until the zoom has come to rest or the map is dragged. */
+  private zoomedAt: ScreenPoint | null = null;
   private readonly projection: Map2dProjection = { center: { x: 0, z: 0 }, pxPerM: 0, widthPx: 0, heightPx: 0, dpr: 1 };
   private pointer: {
     id: number;
@@ -151,6 +156,7 @@ export class Map2dRenderer {
   private readonly pointerDown = (event: PointerEvent): void => {
     if ((event.button !== 0 && event.button !== 2) || this.pointer || !this.state?.visible) return;
     if (event.button === 2) event.preventDefault();
+    this.zoomedAt = null;
     this.canvas.focus();
     this.canvas.setPointerCapture(event.pointerId);
     const point = this.point(event);
@@ -164,7 +170,7 @@ export class Map2dRenderer {
       marquee: null,
     };
     if (event.button === 0 && this.state.editProps && !this.state.placingAsset) {
-      const move = beginMap2dPropMove(this.state.layout?.props ?? [], screenToGround(this.projection, point));
+      const move = beginMap2dPropMove(this.state.layout?.props ?? [], this.projection, point);
       // Shift-click on a prop adds it to the selection; Shift-drag on empty map boxes props, as in 3D.
       if (!event.shiftKey) this.pointer.moveProp = move;
       else if (!move) this.pointer.marquee = point;
@@ -189,7 +195,7 @@ export class Map2dRenderer {
       return;
     }
     if (pointer.moveProp) {
-      if (pointer.dragged) pointer.moveProp.target = map2dPropMoveTarget(pointer.moveProp, screenToGround(this.projection, point));
+      if (pointer.dragged) pointer.moveProp.target = map2dPropMoveTarget(pointer.moveProp, this.projection, point);
       pointer.previous = point;
       return;
     }
@@ -221,7 +227,7 @@ export class Map2dRenderer {
     if (pointer.marquee && state?.visible) {
       const box = screenBox(pointer.start, point);
       if (isMarqueeDrag(box)) this.listener.editSelectBox?.(propsInScreenBox(state.layout?.props ?? [], box, (prop) => worldToScreen(this.projection, prop)));
-      else this.listener.editClick?.(screenToGround(this.projection, point), true, { x: event.clientX, y: event.clientY });
+      else this.listener.editClick?.(screenToGround(this.projection, point), this.propAt(point), true, { x: event.clientX, y: event.clientY });
       return;
     }
     if (pointer.moveProp?.target && state?.visible) {
@@ -230,7 +236,7 @@ export class Map2dRenderer {
     }
     if (pointer.dragged || isMap2dDrag(pointer.start, point) || !state?.visible) return;
     if (state.editProps) {
-      this.listener.editClick?.(screenToGround(this.projection, point), event.shiftKey, { x: event.clientX, y: event.clientY });
+      this.listener.editClick?.(screenToGround(this.projection, point), this.propAt(point), event.shiftKey, { x: event.clientX, y: event.clientY });
       return;
     }
     const renderedPlayers = map2dRestingPlayers(this.playerFrames.players, state.layout?.props ?? []);
@@ -266,34 +272,37 @@ export class Map2dRenderer {
       this.listener.zoomOverview(event.deltaY);
       return;
     }
-    const point = this.point(event);
-    const before = screenToWorld(this.projection, point);
-    const scale = map2dWheelScale(this.projection.pxPerM, event.deltaY, event.ctrlKey);
+    const point = this.point(event), scale = map2dWheelScale(this.projection, event.deltaY, event.ctrlKey), center = centerAfterZoom(this.projection, point, scale);
+    this.zoomedAt = point;
     this.listener.zoom(scale);
-    const after = screenToWorld({ ...this.projection, pxPerM: scale }, point);
-    const center = {
-      x: this.projection.center.x + before.x - after.x,
-      z: this.projection.center.z + before.z - after.z,
-    };
     this.listener.pan(center);
     // A trackpad sends several wheel events per frame; apply this one now so the
     // next builds on it instead of on the last rendered frame (which dropped steps).
     this.projection.pxPerM = scale;
     this.projection.center = center;
   };
+  /** Moves the zoom to where the art is sharp, around the place that the wheel zoomed at. */
+  private restZoom(state: Map2dFrame, shownPxPerM: number): void {
+    const p = this.projection, { pxPerM, resting } = this.zoomRest.show(p, state.nowMs, Boolean(state.reduceMotion));
+    if (pxPerM !== p.pxPerM && this.zoomedAt && !state.following) Object.assign(p.center, centerAfterZoom({ ...p, pxPerM: shownPxPerM }, this.zoomedAt, pxPerM));
+    p.pxPerM = pxPerM;
+    if (resting) this.zoomedAt = null;
+    if (pxPerM !== state.projection.pxPerM) this.listener.zoom(pxPerM);
+  }
+  private propAt(point: ScreenPoint): string | null {
+    return pickMap2dProp(this.state?.layout?.props ?? [], this.projection, point)?.id ?? null;
+  }
   private drawPropEditing(ctx: CanvasRenderingContext2D, p: Map2dProjection, state: Map2dFrame): void {
     const props = state.layout?.props ?? [];
     drawMap2dSelectedProps(ctx, p, props, state.selectedPropIds ?? []);
     const marquee = this.pointer?.marquee;
     if (marquee && this.pointer) {
       const box = screenBox(this.pointer.start, marquee);
-      ctx.save();
+      ctx.beginPath();
+      ctx.rect(box.left, box.top, box.right - box.left, box.bottom - box.top);
       ctx.fillStyle = MARQUEE_FILL;
-      ctx.strokeStyle = MARQUEE_STROKE;
-      ctx.lineWidth = 1;
-      ctx.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
-      ctx.strokeRect(box.left + 0.5, box.top + 0.5, box.right - box.left, box.bottom - box.top);
-      ctx.restore();
+      ctx.fill();
+      strokeMarker(ctx, MARKER.frame, MARQUEE_LINE_WIDTH_PX);
     }
     const move = this.pointer?.moveProp;
     if (move?.target && state.layout) {
@@ -323,10 +332,8 @@ export class Map2dRenderer {
   propMenuAnchor(propId: string): { x: number; y: number } | null {
     const prop = this.state?.visible ? this.state.layout?.props.find((item) => item.id === propId) : undefined;
     if (!prop) return null;
-    const box = map2dPropVisualBox(prop);
-    const top = worldToScreen(this.projection, { x: prop.x, z: box.minZ });
-    const rect = this.canvas.getBoundingClientRect();
-    return { x: rect.left + top.x, y: rect.top + top.y };
+    const { left, right, top } = propBoxOnScreen(this.projection, prop), rect = this.canvas.getBoundingClientRect();
+    return { x: rect.left + (left + right) / 2, y: rect.top + top };
   }
   private resizeCanvas(): void {
     const p = this.projection;
@@ -339,7 +346,7 @@ export class Map2dRenderer {
   }
   frame(state: Map2dFrame): Map2dPoint | undefined {
     // A painted map looks good at every zoom; older maps switch to coloured areas when they get small.
-    state = { ...state, presentation: state.layout?.ground ? "immersive" : map2dPresentationForScale(state.projection.pxPerM, Boolean(state.editing || state.editProps)) };
+    state = { ...state, idleAnimationsEnabled: Boolean(state.idleAnimationsEnabled && !state.reduceMotion), presentation: state.layout?.ground ? "immersive" : map2dPresentationForScale(state.projection.pxPerM, Boolean(state.editing || state.editProps)) };
     const idleAnimationsChanged = state.idleAnimationsEnabled !== this.state?.idleAnimationsEnabled;
     this.state = state;
     this.canvas.style.display = state.visible ? "block" : "none";
@@ -355,9 +362,10 @@ export class Map2dRenderer {
     if (this.heightSource !== state.layout) { this.heightSource = state.layout; this.projection.heightAt = state.layout ? groundHeight(state.layout) : undefined; }
     const playersChanged = this.playerFrames.update(state.players, state.localId, state.deltaS, !state.reduceMotion, this.projection.heightAt);
     const petsChanged = updateMap2dPets(this.pets, this.playerFrames.players, state.deltaS, this.projection.heightAt) && state.presentation !== "simplified";
-    writeMap2dFollowProjection(this.projection, state.projection, Boolean(state.following),
+    const p = this.projection, shownPxPerM = p.pxPerM;
+    writeMap2dFollowProjection(p, state.projection, Boolean(state.following),
       state.localId ? this.playerFrames.players.get(state.localId) : undefined);
-    const p = this.projection;
+    if (state.view === "2d") this.restZoom(state, shownPxPerM);
     this.resizeCanvas();
     const sceneChanged = this.changes.update(
       state,
@@ -365,14 +373,8 @@ export class Map2dRenderer {
       0,
       this.portraits.revision,
     );
-    let animatingSprite = false;
-    for (const player of this.playerFrames.players.values()) {
-      if (player.visual.danceElapsedS !== undefined ||
-          (state.idleAnimationsEnabled && !player.vehicleId && player.visual.motion === "idle" && player.characterId && this.portraits.idleCycleMs(player.characterId))) {
-        animatingSprite = true;
-        break;
-      }
-    }
+    const animatingSprite = [...this.playerFrames.players.values()].some((player) => personOnScreen(p, player) && (player.visual.danceElapsedS !== undefined ||
+      (state.idleAnimationsEnabled && !player.vehicleId && player.visual.motion === "idle" && player.characterId && this.portraits.idleCycleMs(player.characterId))));
     const spriteAnimationDue = state.presentation !== "simplified" && spriteRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs);
     const propTick = state.reduceMotion ? 0 : propAnimationTick(state.nowMs);
     const propAnimationDue = state.presentation !== "simplified" && propTick !== this.lastPropAnimationTick && this.propsMove;
@@ -451,6 +453,7 @@ export class Map2dRenderer {
     this.drawBackground(ctx, p, state);
     if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes);
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
+    const signs = placeMap2dRoomSigns(ctx, p, state.layout);
     let doorAnimationActive = false;
     drawMap2dDynamic(
       ctx,
@@ -465,19 +468,19 @@ export class Map2dRenderer {
       movingVehicleProps,
       undefined,
       state.layout?.props,
-      state.presentation === "simplified" ? undefined : actors => { doorAnimationActive = drawMap2dSceneOverlay(ctx, p, visibleProps, this.staticLayout, actors,
-        state.nowMs, state.editing ? p.center : undefined, {
+      state.presentation === "simplified" ? undefined : (actors, everybody) => { doorAnimationActive = drawMap2dSceneOverlay(ctx, p, visibleProps, this.staticLayout, actors, everybody, state.nowMs, {
           editing: Boolean(state.editing),
           editProps: Boolean(state.editProps),
           currentPrivateZoneId: state.currentPrivateZoneId,
           lockedZoneIds: state.lockedZoneIds,
-        }, this.ground); },
+        }, signs); },
       () => {
         if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.localId ? this.playerFrames.players.get(state.localId) : undefined);
         if (state.editProps) this.drawPropEditing(ctx, p, state);
       },
       this.pets,
       state.idleAnimationsEnabled,
+      signs,
     );
     if (doorAnimationActive && !this.doorAnimationFrame) {
       this.doorAnimationFrame = requestAnimationFrame(() => {
@@ -486,7 +489,6 @@ export class Map2dRenderer {
         if (latestState?.visible) this.drawFrame({ ...latestState, nowMs: performance.now(), deltaS: 0 });
       });
     }
-    drawMap2dRoomLabels(ctx, p, state.layout?.zones ?? [], Boolean(state.layout?.ground));
     const sprites = endMap2dSpriteFrame();
     if (sprites.pending) this.detailTilesPending = true;
     this.propsMove = sprites.moving;

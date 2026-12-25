@@ -1,7 +1,9 @@
 import type { HouseDesign } from "../designTypes.js";
 import { tableWithSeats } from "../scenes.js";
-import { acrossTheAisle, frontGarden, isDeep, places, teamSeats, type FrontGarden } from "./houseParts.js";
-import { dress, scatter, type Portrait } from "./portrait.js";
+import { drawYard, frontGarden, gateway, type FrontGarden, type YardThings } from "./gardens.js";
+import { cornerThings, places, southCorners, teamSeats } from "./houseParts.js";
+import { alongWalls, type WallThings } from "./middles.js";
+import { dress, type Portrait } from "./portrait.js";
 
 const TREATS = ["gv-drink-coffee-cream", "gv-book-open-teal", "gv-drink-mug-mustard", "gv-food-cookies", "gv-book-open-plum", "gv-drink-teapot-teal"];
 
@@ -23,7 +25,7 @@ const SOUTH: readonly Portrait[] = [
 const FRONT: FrontGarden = {
   ground: ["cobbles", "#8b8a70"],
   // The little library for the whole village, watched by two stone cats.
-  landmark: { width: 2.9, draw(pen, x) { pen.put("gv-street-library-teal", x + 1, 1.2); pen.put("gv-statue-cat-stone", x + 2.3, 1.3); } },
+  landmark: { width: 2.9, draw(pen, x) { pen.put("gv-street-library-teal", x + 1, 1.2); pen.put("gv-statue-cat-stone", x + 2.42, 1.3); } },
   beside: [["gv-statue-cat-stone", 0.6, 1.3]],
   scenes: [
     [["gv-bench-park-walnut", 1.3, 0.8], ["gv-flowers-roses-red", 1.3, 1.85]],
@@ -34,21 +36,32 @@ const FRONT: FrontGarden = {
   ],
 };
 
+const WALLS: WallThings = { north: ["gv-bookshelf-wide-1-walnut", "gv-bookshelf-wide-2-walnut", "gv-planter-long-snake-walnut"],
+  south: ["gv-bookshelf-low-walnut", "gv-planter-long-mixed-walnut", "gv-bookshelf-low-walnut"], spare: [["gv-side-table-stump-oak", 0.8, 1.5], ["gv-rubber-plant-clay", 2.1, 1.4]] };
+const YARD: YardThings = { ground: ["cobbles", "#8b8a70"], west: [["gv-bush-round-deep", 0.7, 0.62], ["gv-bench-park-walnut", 0.5, 2.22, 1]], east: [["gv-bush-round-deep", 0.7, 0.62], ["gv-topiary-cat-deep", 0.7, 2.2]],
+  deck: [["gv-bench-park-walnut", 1.2, 0.5], ["gv-street-library-teal", 3.2, 0.9]] };
+
 /** Moss-green leaves, dark wood and books up to the ceiling. */
 export const BOOK_TOWER_HOUSE: HouseDesign = {
-  id: "book-tower", name: { en: "Book tower house", th: "บ้านหอหนังสือ" }, colour: "#5f7f3f",
-  look: { floor: ["carpet", "#456f5c"], wall: ["leaves", "#86a052"], outside: ["siding", "#7a9450"] },
-  nook: places(NORTH, SOUTH, TREATS),
-  corner(pen, people) {
-    const deep = isDeep(pen), x = pen.width / 2, z = deep ? 3.9 : 3;
-    pen.against("north", "gv-shelf-library-walnut", 1.67); pen.against("north", "gv-bookshelf-narrow-1-walnut", 3.86); pen.against("north", "gv-lamp-column-walnut", 4.75);
-    pen.rug(["plush", "#8c3f33"], x, z, 4.6, 3.2);
-    const table = tableWithSeats(pen, "gv-table-meeting-6-walnut", x, z, ["gv-chair-visitor-mustard", "gv-chair-visitor-moss"], teamSeats(people));
+  id: "book-tower", name: { en: "Book tower house", th: "บ้านหอหนังสือ" },
+  looks: [
+    { form: "islands", colour: "#5f7f3f", carpet: "#8c3f33", shell: { floor: ["carpet", "#456f5c"], wall: ["leaves", "#86a052"], outside: ["siding", "#7a9450"] } },
+    { form: "row", colour: "#8f3f3a", carpet: "#2f5a4c", shell: { floor: ["carpet", "#7a4a44"], wall: ["leaves", "#b06a52"], outside: ["siding", "#8f3f3a"] } },
+  ],
+  place: places(NORTH, SOUTH, TREATS),
+  middle: (pen, middle) => alongWalls(pen, middle, WALLS),
+  corner(pen, corner, { people, style: { carpet } }) {
+    const { deep } = corner, x = pen.width / 2, z = deep ? 3.9 : 3;
+    pen.against("north", "gv-shelf-library-walnut", 1.67); pen.against("north", "gv-bookshelf-narrow-1-walnut", 3.86); pen.against("north", "gv-lamp-floor-mustard", 4.8);
+    pen.rug(["plush", carpet], x, z, 4.6, 3.2);
+    const table = tableWithSeats(pen, "gv-table-meeting-6-walnut", x, z, ["gv-chair-visitor-mustard", "gv-chair-visitor-moss"], teamSeats(people, corner));
     dress(pen, table, ["gv-book-open-plum", "gv-lamp-table-stained-glass-teal", "gv-book-stack-warm"]);
     dress(pen, pen.put("gv-cafe-counter-short-walnut", 4.62, deep ? 6.6 : 5.25), ["gv-coffee-machine-cream"]);
-    if (!deep) { pen.put("gv-lamp-floor-moss", 0.5, 5.3); acrossTheAisle(pen, people, ["gv-planter-long-mixed-walnut", "gv-side-table-stump-oak", "gv-planter-long-snake-walnut"]); return; }
+    if (!deep) { southCorners(pen, corner, () => { cornerThings(pen, corner, [["gv-lamp-floor-moss", 0.5, 5.3]]); }); return; }
     // Somebody always reads here.
-    scatter(pen, [["gv-whiteboard-easel-walnut", 0.75, 6.6], ["gv-lamp-floor-mustard", 4.78, 7.35], ["gv-wing-chair-mustard", 4.35, 8.15], ["gv-bookshelf-narrow-1-walnut", 0.6, 8.3]]);
+    cornerThings(pen, corner, [["gv-whiteboard-easel-walnut", 0.75, 6.6], ["gv-lamp-floor-mustard", 4.78, 7.35], ["gv-wing-chair-mustard", 4.35, 8.15], ["gv-bookshelf-narrow-1-walnut", 0.6, 8.3]]);
   },
-  front(pen, pathX) { frontGarden(pen, pathX, FRONT); },
+  front: (pen, front) => frontGarden(pen, front, FRONT),
+  yard: (pen, yard) => drawYard(pen, yard, YARD),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-hedge-arch-violet", mat: "gv-door-step-walnut", light: "gv-path-light-mustard" }),
 };

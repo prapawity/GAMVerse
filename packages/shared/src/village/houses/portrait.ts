@@ -1,6 +1,9 @@
-import { MapPen, type FloorLook, type Placed, type Turn } from "../mapPen.js";
+import { artModelDef } from "../../artLibrary/index.js";
+import { ART_VOXELS_PER_M } from "../../voxelArt/artGrid.js";
+import type { HousePlace } from "../designTypes.js";
+import { MapPen, type Placed, type Turn } from "../mapPen.js";
 import { RoomPen } from "../roomPen.js";
-import { NOOK, TEAM_AISLE_M, teamHouseSize } from "../villagePlan.js";
+import { NOOK } from "../villageMeasures.js";
 
 /** From the wall to the desk, and from the desk to the chair. */
 const DESK_GAP_M = 0.12, CHAIR_GAP_M = 0.08;
@@ -10,16 +13,10 @@ const SIDE_DESK_X_M = 0.55, SIDE_DESK_NORTH_M = 1.95, SIDE_DESK_SOUTH_M = 1.45;
 const TREAT_X_M = 0.55, TREAT_Z_M = 0.22, TREAT_SHARE = 0.5;
 /** Between the aisle and the low furniture behind somebody of the south row. */
 const LOW_GAP_M = 0.06;
-/** Where the aisle looks free on the map, because the furniture south of it hides a part; the distance and the width of the lines beside it. */
-const AISLE_MIDDLE_M = 4, AISLE_LINES_M = 1.6, LINE_M = 0.25;
-/** The carpet in the aisle, its border, and how far it stays away from the door and the corner. */
-const CARPET_M = 0.95, CARPET_BORDER_M = 0.1, CARPET_END_M = 0.7;
-/** Ends of a garden strip that stay free, and the way to the door with some air beside it. */
-const STRIP_END_M = 0.1, WAY_HALF_M = 1.12, STRIP_AIR_M = 0.15;
-/** Every second thing in a garden stands this much farther from the wall, so that they do not look like soldiers. */
-const STAGGER_M = 0.3;
-/** Houses deeper than this have two rows of desks, and a corner with room for more than the table. */
-const TWO_ROWS_M = 2 * NOOK.depthM + TEAM_AISLE_M / 2;
+/** In an island: between two desks, between a desk and the one behind it, and the highest thing beside them. */
+const ISLAND_SIDE_M = 0.02, ISLAND_BACK_M = 0.02, ISLAND_HIGHEST_M = 1.1;
+/** People step over things that are not higher. */
+const FLAT_M = 0.1;
 
 /** An object, its middle along the wall, and the small things on top of it from west to east. */
 export type Standing = readonly [asset: string, x: number, ...tops: string[]];
@@ -44,18 +41,26 @@ export type Portrait = {
   beside?: readonly Loose[];
 };
 
-export const hasTwoRows = (corner: RoomPen): boolean => corner.depth > TWO_ROWS_M;
-
 /** Puts small things on an object, spread evenly from west to east. */
 export function dress(pen: RoomPen, base: Placed, tops: readonly string[]): Placed {
   tops.forEach((asset, i) => pen.on(base, asset, ((i + 0.5) / tops.length - 0.5) * base.width));
   return base;
 }
 export const scatter = (pen: RoomPen, things: readonly Loose[]): Placed[] => things.map(([asset, x, z, turn]) => pen.put(asset, x, z, turn));
+/** Height of a model in metres. */
+export const heightOf = (asset: string): number => (artModelDef(asset)?.size[1] ?? 0) / ART_VOXELS_PER_M;
 
-/** Draws the portrait for this index. When all have had their turn, they come again the other way round. One of the `treats` lies on the desk, so that two houses of a design differ. */
-export function drawPortrait(room: RoomPen, { index, south }: { index: number; south: boolean }, portraits: readonly Portrait[], treats: readonly string[] = []): void {
-  const { desk, at = NOOK.widthM / 2, aside, chair, onDesk = [], wall = [], tall = [], low = [], near = [], beside = [] } = portraits[index % portraits.length]!, again = Math.floor(index / portraits.length) % 2 === 1;
+/** The same person in an island of desks. No wall is there, so pictures and high things stay away; the desk moves to the next one, and what is in its way goes. */
+function inIsland({ at = NOOK.widthM / 2, tall = [], near = [], beside = [], ...portrait }: Portrait, passage: boolean): Portrait & { at: number } {
+  const half = MapPen.size(portrait.desk).width / 2 + ISLAND_SIDE_M, desk = at > NOOK.widthM / 2 ? NOOK.widthM - half : half;
+  const free = (asset: string, x: number, turn: Turn = 0) => heightOf(asset) <= (passage ? FLAT_M : ISLAND_HIGHEST_M) && Math.abs(x - desk) >= half + MapPen.size(asset, turn).width / 2;
+  return { ...portrait, aside: false, at: desk, wall: [], low: [], tall: tall.filter(([asset, x]) => free(asset, x)).map(([asset, x]) => [asset, x]), near: near.filter(([asset, x, , turn]) => free(asset, x, turn)), beside: beside.filter(([asset, x, , turn]) => free(asset, x, turn)) };
+}
+
+/** Draws the portrait of this person. When all have had their turn, they come again the other way round. One of the `treats` lies on the desk, so that two houses of a design differ. */
+export function drawPortrait(room: RoomPen, { person, side, island, passage }: HousePlace, portraits: readonly Portrait[], treats: readonly string[] = []): void {
+  const own = portraits[person % portraits.length]!, { desk, at = NOOK.widthM / 2, aside, chair, onDesk = [], wall = [], tall = [], low = [], near = [], beside = [] } = island ? inIsland(own, passage) : own, south = side === "south";
+  const again = island ? (at > NOOK.widthM / 2) !== (island === "east") : Math.floor(person / portraits.length) % 2 === 1, behind = island ? ISLAND_BACK_M : DESK_GAP_M;
   const pen = again ? new RoomPen(room.map, `${room.id}-again`, room.area, room.pick, !room.mirrored) : room, away = (d: number) => (south ? pen.depth - d : d), seat = MapPen.size(chair);
   let table: Placed;
   if (aside) {
@@ -63,51 +68,12 @@ export function drawPortrait(room: RoomPen, { index, south }: { index: number; s
     table = pen.put(desk, SIDE_DESK_X_M, z, 1);
     pen.put(chair, SIDE_DESK_X_M + (table.width + seat.depth) / 2 + CHAIR_GAP_M, z, 3);
   } else {
-    table = pen.against(south ? "south" : "north", desk, at, DESK_GAP_M);
-    pen.put(chair, at, away(2 * DESK_GAP_M + table.depth + seat.depth / 2), south ? 0 : 2);
+    table = pen.against(south ? "south" : "north", desk, at, behind);
+    pen.put(chair, at, away(behind + DESK_GAP_M + table.depth + seat.depth / 2), south ? 0 : 2);
   }
   for (const [asset, dx, dz, turn] of onDesk) pen.on(table, asset, dx, south ? -dz : dz, turn);
   if (treats.length && pen.pick.chance(TREAT_SHARE)) pen.on(table, pen.pick.from(treats), TREAT_X_M * (aside ? 0 : 1), south ? -TREAT_Z_M : TREAT_Z_M);
   if (!south) for (const [asset, x] of wall) pen.hang(asset, x);
   for (const [asset, x, ...tops] of south ? low : tall) dress(pen, pen.against("north", asset, x, south ? LOW_GAP_M : 0), tops);
   for (const [asset, x, d, turn] of south ? [...near, ...beside] : near) pen.put(asset, x, away(d), turn);
-}
-
-/** The length of the aisle, from the side door to the team's corner whose pen this is. */
-const aisleLength = (people: number): number => teamHouseSize(people).nookColumns * NOOK.widthM;
-/** Long rugs along the aisle that lead from the side door to the table. */
-export function aisleRunner(corner: RoomPen, people: number, rug: string): void {
-  const length = aisleLength(people), { width } = MapPen.size(rug), count = Math.max(1, Math.floor(length / width));
-  for (let i = 0; i < count; i += 1) corner.put(rug, -length / 2 + (i - (count - 1) / 2) * width, AISLE_MIDDLE_M);
-}
-/** A carpet with a border along the aisle. */
-export function aisleCarpet(corner: RoomPen, people: number, colour: string, border: string): void {
-  const length = aisleLength(people) - 2 * CARPET_END_M;
-  for (const [tone, edge] of [[border, CARPET_BORDER_M], [colour, 0]] as const) corner.rug(["plush", tone], -length / 2 - CARPET_END_M, AISLE_MIDDLE_M, length + 2 * edge, CARPET_M + 2 * edge);
-}
-/** Pictures on the east wall of a corner, from north to south. One sees them in 3D only. */
-export const eastWall = (corner: RoomPen, things: readonly (readonly [asset: string, z: number])[]): void => { for (const [asset, z] of things) corner.hang(asset, z, "east"); };
-/** Lines painted on both sides of the aisle, as in a workshop. */
-export function aisleLines(corner: RoomPen, people: number, look: FloorLook): void {
-  const length = aisleLength(people);
-  for (const side of [-1, 1]) corner.rug(look, -length / 2, AISLE_MIDDLE_M + (side * AISLE_LINES_M) / 2, length, LINE_M);
-}
-
-/** Ground of the garden on both sides of the way to the door, from `z` on. */
-export function beds(pen: RoomPen, pathX: number, look: FloorLook, z: number, depth: number): void {
-  for (const [from, to] of [[0, pathX - 1], [pathX + 1, pen.width]] as const) pen.rug(look, (from + to) / 2, z + depth / 2, to - from, depth);
-}
-
-/** Things side by side along the garden, taken in turn; `z` is their middle. The way to the door stays free, and so do `scene` metres west of it and, unless `east`, everything east of it. */
-export function alongGarden(pen: RoomPen, pathX: number, z: number, assets: readonly string[], { air = STRIP_AIR_M, scene = 0, east = true }: { air?: number; scene?: number; east?: boolean } = {}): void {
-  let next = air ? Math.floor(pen.pick.number() * assets.length) : 0;
-  for (const [from, to] of [[STRIP_END_M, pathX - WAY_HALF_M - scene], ...(east ? [[pathX + WAY_HALF_M, pen.width - STRIP_END_M] as const] : [])] as const) {
-    const fitting: { asset: string; width: number }[] = [];
-    let free = to - from;
-    for (;;) { const asset = assets[next % assets.length]!, { width } = MapPen.size(asset); if (width > free) break; fitting.push({ asset, width }); free -= width + air; next += 1; }
-    // What is left over goes between the things, so that the row reaches from end to end. A fence has no gaps and starts at the way.
-    const more = air && fitting.length > 1 ? (free + air) / (fitting.length - 1) : 0;
-    let x = from + (air ? (fitting.length === 1 ? (free + air) / 2 : 0) : to < pathX ? free : 0);
-    fitting.forEach(({ asset, width }, i) => { pen.put(asset, x + width / 2, z + (air && i % 2 ? STAGGER_M : 0)); x += width + air + more; });
-  }
 }

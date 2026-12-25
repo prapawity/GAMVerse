@@ -1,7 +1,9 @@
 import type { HouseDesign } from "../designTypes.js";
 import { tableWithSeats } from "../scenes.js";
-import { acrossTheAisle, frontGarden, isDeep, places, teamSeats, type FrontGarden } from "./houseParts.js";
-import { dress, scatter, type Portrait } from "./portrait.js";
+import { drawYard, frontGarden, gateway, type FrontGarden, type YardThings } from "./gardens.js";
+import { cornerThings, places, southCorners, teamSeats } from "./houseParts.js";
+import { alongWalls, type WallThings } from "./middles.js";
+import { dress, type Portrait } from "./portrait.js";
 
 const TREATS = ["gv-food-croissants", "gv-food-donuts", "gv-drink-coffee-mustard", "gv-food-cake-slice-strawberry", "gv-food-cookies", "gv-food-macarons"];
 
@@ -41,26 +43,34 @@ const FRONT: FrontGarden = {
   ],
 };
 
+const WALLS: WallThings = { pictures: ["gv-kitchen-mug-shelf-honey", "gv-picture-fruit-honey"], north: ["gv-kitchen-counter-wide-cream", "gv-planter-long-mixed-honey", "gv-bottle-crate-mustard"],
+  south: ["gv-planter-long-mixed-honey", "gv-bottle-crate-mustard", "gv-planter-long-lavender-honey"], spare: [["gv-tray-trolley-cream", 0.9, 1.6], ["gv-croton-clay", 2.2, 1.5]] };
+const YARD: YardThings = { ground: ["cobbles", "#c79a6c"], west: [["gv-cafe-table-cloth-coral", 0.7, 2.0], ["gv-bush-round-spring", 0.7, 0.75]], east: [["gv-cafe-table-cloth-mustard", 0.7, 2.0], ["gv-bush-round-spring", 0.7, 0.75]],
+  deck: [["gv-cafe-table-cloth-coral", 0.9, 1.1], ["gv-cafe-table-cloth-mustard", 2.6, 1.1]] };
+
 /** Orange stripes, a family kitchen along the wall and one long table for everybody. */
 export const BAKERY_HOUSE: HouseDesign = {
-  id: "bakery", name: { en: "Bakery house", th: "บ้านเบเกอรี่" }, colour: "#d9772b",
-  look: { floor: ["checker", "#ecc99a"], wall: ["stripes", "#e08a34"], outside: ["siding", "#df8238"] },
-  nook: places(NORTH, SOUTH, TREATS),
-  corner(pen, people) {
-    const deep = isDeep(pen), x = pen.width / 2, z = deep ? 3.8 : 3;
+  id: "bakery", name: { en: "Bakery house", th: "บ้านเบเกอรี่" },
+  looks: [
+    { form: "court", colour: "#d9772b", carpet: "#c4552f", shell: { floor: ["checker", "#ecc99a"], wall: ["stripes", "#e08a34"], outside: ["siding", "#df8238"] } },
+    { form: "row", colour: "#3f8c78", carpet: "#2f6d62", shell: { floor: ["checker", "#dccfa0"], wall: ["stripes", "#4f9d86"], outside: ["siding", "#47937c"] } },
+  ],
+  place: places(NORTH, SOUTH, TREATS),
+  middle: (pen, middle) => alongWalls(pen, middle, WALLS),
+  corner(pen, corner, { people, style: { carpet } }) {
+    const { deep } = corner, x = pen.width / 2, z = deep ? 3.8 : 3;
     // The shop front with the cakes of the day, and the family's cooker beside it.
     pen.hang("gv-window-shop-coral", 1.7); pen.against("north", "gv-cafe-pastry-case-honey", 1.7);
     pen.against("north", "gv-water-cooler-coral", 0.36); pen.against("north", "gv-pedal-bin-mustard", 3.06);
     pen.against("north", "gv-kitchen-range-cream", 4.24); pen.hang("gv-kitchen-hood-cream", 4.24);
-    pen.rug(["plush", "#c4552f"], x, z, 4.6, 3.1);
-    const table = tableWithSeats(pen, "gv-cafe-table-long-honey", x, z, ["gv-cafe-chair-ladder-coral", "gv-cafe-chair-ladder-mustard", "gv-cafe-chair-ladder-teal"], teamSeats(people));
+    pen.rug(["plush", carpet], x, z, 4.6, 3.1);
+    const table = tableWithSeats(pen, "gv-cafe-table-long-honey", x, z, ["gv-cafe-chair-ladder-coral", "gv-cafe-chair-ladder-mustard", "gv-cafe-chair-ladder-teal"], teamSeats(people, corner));
     dress(pen, table, ["gv-food-bread-basket", "gv-food-fruit-bowl", "gv-tea-set-coral"]);
-    if (!deep) {
-      dress(pen, pen.put("gv-cafe-counter-short-honey", 4.65, 5.25), ["gv-coffee-machine-coral"]); pen.put("gv-cafe-menu-easel-honey", 0.5, 5.2);
-      acrossTheAisle(pen, people, ["gv-planter-long-mixed-honey", "gv-bottle-crate-mustard", "gv-planter-long-lavender-honey"]); return;
-    }
+    if (!deep) { southCorners(pen, corner, () => { dress(pen, pen.put("gv-cafe-counter-short-honey", 4.65, 5.25), ["gv-coffee-machine-coral"]); cornerThings(pen, corner, [["gv-cafe-menu-easel-honey", 0.5, 5.2]]); }); return; }
     dress(pen, pen.put("gv-kitchen-counter-wide-cream", 4.12, 6.7), ["gv-coffee-machine-coral", "gv-food-birthday-cake-strawberry"]);
-    scatter(pen, [["gv-whiteboard-easel-honey", 0.7, 6.8], ["gv-coat-rack-honey", 0.8, 8.25], ["gv-armchair-mustard", 4.45, 8.1]]);
+    cornerThings(pen, corner, [["gv-whiteboard-easel-honey", 0.7, 6.8], ["gv-coat-rack-honey", 0.8, 8.25], ["gv-armchair-mustard", 4.45, 8.1]]);
   },
-  front(pen, pathX) { frontGarden(pen, pathX, FRONT); },
+  front: (pen, front) => frontGarden(pen, front, FRONT),
+  yard: (pen, yard) => drawYard(pen, yard, YARD),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-roses-mustard", mat: "gv-door-step-honey", light: "gv-path-light-coral" }),
 };

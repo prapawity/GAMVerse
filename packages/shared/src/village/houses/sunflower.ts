@@ -1,6 +1,9 @@
 import type { HouseDesign } from "../designTypes.js";
 import { tableWithSeats } from "../scenes.js";
-import { aisleCarpet, alongGarden, beds, drawPortrait, dress, eastWall, hasTwoRows, scatter, type Portrait } from "./portrait.js";
+import { alongGarden, beds, besideWay, drawYard, gateway, type YardThings } from "./gardens.js";
+import { cornerThings, eastWall } from "./houseParts.js";
+import { aisleCarpet, alongWalls, type WallThings } from "./middles.js";
+import { drawPortrait, dress, type Portrait } from "./portrait.js";
 
 const SEAT = "gv-chair-task-teal", TREATS = ["gv-drink-coffee-teal", "gv-food-cookies", "gv-drink-juice-orange", "gv-small-daisies-teal", "gv-food-croissants"];
 
@@ -19,34 +22,44 @@ const PEOPLE: readonly Portrait[] = [
   // Walks the dog before work.
   { desk: "gv-desk-bureau-honey", at: 0.9, chair: SEAT, onDesk: [["gv-laptop-open-mustard", 0, 0.15]], wall: [["gv-clock-sunburst-gold", 0.9]], tall: [["gv-bookshelf-narrow-1-honey", 2.4]], low: [["gv-bookshelf-low-honey", 1.1, "gv-book-stack-warm", "gv-photo-frame-hills-honey"]], near: [["gv-dog-sleeping-golden", 2.36, 1.1]], beside: [["gv-pet-bowls-coral", 2.35, 0.35]] },
   // Comes by bicycle.
-  { desk: "gv-desk-dressed-2-honey", at: 1.7, chair: SEAT, wall: [["gv-wall-bicycle-coral", 1.6]], low: [["gv-shelf-binders-low-honey", 2.0, "gv-trophy-gold", "gv-small-pilea-teal"]], near: [["gv-exercise-ball-teal", 0.46, 0.7], ["gv-rug-flower-mustard", 1.7, 2.0]] },
+  { desk: "gv-desk-dressed-2-honey", at: 1.7, chair: SEAT, wall: [["gv-wall-bicycle-coral", 1.6]], low: [["gv-shelf-binders-low-honey", 2.0, "gv-trophy-gold", "gv-small-pilea-teal"]], near: [["gv-rug-flower-mustard", 1.7, 2.0]] },
 ];
+
+const WALLS: WallThings = { pictures: ["gv-picture-fruit-honey", "gv-picture-leaf-honey"], north: ["gv-planter-long-mixed-honey", "gv-bookshelf-low-honey", "gv-side-table-honey"],
+  south: ["gv-planter-long-lavender-honey", "gv-chest-of-drawers-honey", "gv-planter-long-mixed-honey"], spare: [["gv-flower-cart-mustard", 1.5, 1.6]] };
+const YARD: YardThings = { ground: ["soil"], west: [["gv-flowers-sunflowers", 0.7, 0.6], ["gv-bench-park-teal", 0.5, 2.0, 1]], east: [["gv-flowers-sunflowers", 0.7, 0.6], ["gv-bush-flowers-yellow", 0.75, 2.1]],
+  deck: [["gv-picnic-table-honey", 1.4, 1.1], ["gv-flowers-sunflowers", 3.6, 0.6]] };
 
 /** Yellow stripes, honey wood and sunflowers: the kitchen of a flower farm. */
 export const SUNFLOWER_HOUSE: HouseDesign = {
-  id: "sunflower", name: { en: "Sunflower house", th: "บ้านทานตะวัน" }, colour: "#e0912a",
-  look: { floor: ["planks", "#deb273"], wall: ["stripes", "#f0b93c"], outside: ["siding", "#e8b04a"] },
-  nook: (pen, place) => drawPortrait(pen, place, PEOPLE, TREATS),
-  corner(pen, people) {
-    const deep = hasTwoRows(pen), x = 2.7, z = deep ? 4 : 2.95;
-    pen.rug(["plush", "#2c7a74"], x, z, 4.2, 2.8);
-    aisleCarpet(pen, people, "#c9762f", "#f3d48a");
+  id: "sunflower", name: { en: "Sunflower house", th: "บ้านทานตะวัน" },
+  looks: [
+    { form: "row", colour: "#e0912a", carpet: "#2c7a74", shell: { floor: ["planks", "#deb273"], wall: ["stripes", "#f0b93c"], outside: ["siding", "#e8b04a"] } },
+    { form: "court", colour: "#7a5cb8", carpet: "#5b4a94", shell: { floor: ["planks", "#cfa06a"], wall: ["stripes", "#8a6cc4"], outside: ["siding", "#8468bd"] } },
+  ],
+  place: (pen, place) => drawPortrait(pen, place, PEOPLE, TREATS),
+  middle(pen, middle) { aisleCarpet(pen, middle, "#c9762f", "#f3d48a"); alongWalls(pen, middle, WALLS); },
+  corner(pen, corner, { style: { carpet } }) {
+    const { deep } = corner, x = 2.7, z = deep ? 4 : 2.95;
+    pen.rug(["plush", carpet], x, z, 4.2, 2.8);
     pen.against("north", "gv-flower-cart-mustard", 3.95);
     pen.hang("gv-board-menu-walnut", 2.0); pen.hang("gv-wreath-sun", 0.7);
     dress(pen, pen.against("north", "gv-cafe-counter-honey", 1.1), ["gv-coffee-machine-coral", "gv-drink-teapot-teal", "gv-drink-mug-mustard"]);
     dress(pen, tableWithSeats(pen, "gv-cafe-table-long-honey", x, z, ["gv-cafe-chair-ladder-teal"], [3, 0, 3, 0]), ["gv-food-croissants", "gv-vase-sunflowers-teal", "gv-tea-set-teal"]);
-    eastWall(pen, [["gv-window-curtained-mustard", 2.9]]);
+    eastWall(pen, corner, [["gv-window-curtained-mustard", 2.9]]);
     if (!deep) return;
-    eastWall(pen, [["gv-picture-fruit-white", 5.4], ["gv-coat-hooks-honey", 7.4]]);
+    eastWall(pen, corner, [["gv-picture-fruit-white", 5.4], ["gv-coat-hooks-honey", 7.4]]);
     // A chair to read in, and a board for the plans of the day.
-    scatter(pen, [["gv-lamp-tripod-mustard", 4.75, 5.9], ["gv-wing-chair-teal", 4.55, 6.8, 3], ["gv-side-table-honey", 4.7, 7.75]]);
-    scatter(pen, [["gv-whiteboard-easel-honey", 0.65, 7.0], ["gv-umbrella-stand-teal", 0.5, 8.3]]);
+    cornerThings(pen, corner, [["gv-lamp-tripod-mustard", 4.75, 5.9], ["gv-wing-chair-teal", 4.55, 6.8, 3], ["gv-side-table-honey", 4.7, 7.75]]);
+    cornerThings(pen, corner, [["gv-whiteboard-easel-honey", 0.65, 7.0], ["gv-umbrella-stand-teal", 0.5, 8.3]]);
   },
-  front(pen, pathX) {
+  front(pen, front) {
     const scene = 4.4;
-    beds(pen, pathX, ["soil"], 0.1, 1.5);
-    alongGarden(pen, pathX, 0.8, ["gv-flowers-sunflowers", "gv-flowers-sunflowers", "gv-flowers-marigolds-orange", "gv-flowers-sunflowers", "gv-pumpkin-patch"], { scene, east: false });
-    scatter(pen, [["gv-scarecrow-coral", pathX - 2.4, 1.1], ["gv-beehive", pathX - 4.5, 0.9], ["gv-tree-golden-shower", pathX + 2, 1.5]]);
-    alongGarden(pen, pathX, 2.2, ["gv-fence-picket-straight-white"], { air: 0, east: false });
+    beds(pen, front, ["soil"], 0.1, 1.5);
+    alongGarden(pen, front, 0.8, ["gv-flowers-sunflowers", "gv-flowers-sunflowers", "gv-flowers-marigolds-orange", "gv-flowers-sunflowers", "gv-pumpkin-patch"], { scene, sceneEast: 1.8 });
+    besideWay(pen, front, [["gv-scarecrow-coral", 1.25, 1.1], ["gv-beehive", 3.35, 0.9]], [["gv-tree-golden-shower", 0.85, 1.5]]);
+    alongGarden(pen, front, 2.2, ["gv-fence-picket-straight-white"], { air: 0 });
   },
+  yard: (pen, yard) => drawYard(pen, yard, YARD),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-rose-arch-yellow", mat: "gv-door-step-honey", light: "gv-path-light-mustard" }),
 };

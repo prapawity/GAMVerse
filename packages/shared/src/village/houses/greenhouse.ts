@@ -1,7 +1,9 @@
 import type { HouseDesign } from "../designTypes.js";
 import { tableWithSeats } from "../scenes.js";
-import { acrossTheAisle, frontGarden, isDeep, places, teamSeats, type FrontGarden } from "./houseParts.js";
-import { dress, scatter, type Portrait } from "./portrait.js";
+import { drawYard, frontGarden, gateway, type FrontGarden, type YardThings } from "./gardens.js";
+import { cornerThings, places, southCorners, teamSeats } from "./houseParts.js";
+import { alongWalls, type WallThings } from "./middles.js";
+import { dress, type Portrait } from "./portrait.js";
 
 const TREATS = ["gv-small-happy-cactus-clay", "gv-drink-coffee-teal", "gv-drink-iced-matcha", "gv-food-macarons", "gv-food-sandwich", "gv-drink-water-bottle"];
 
@@ -36,20 +38,31 @@ const FRONT: FrontGarden = {
   ],
 };
 
+const WALLS: WallThings = { pictures: ["gv-hanging-ivy-mustard", "gv-hanging-pearls-coral"], north: ["gv-planter-long-mixed-white", "gv-bookshelf-low-white", "gv-planter-long-lavender-white", "gv-plant-shelf-white"],
+  south: ["gv-planter-long-lavender-white", "gv-planter-long-mixed-white", "gv-planter-long-snake-white"], spare: [["gv-monstera-clay", 0.9, 1.4], ["gv-fern-clay", 2.2, 1.5]] };
+const YARD: YardThings = { ground: ["gravel", "#cdbf9f"], west: [["gv-bush-hydrangea-pink", 0.7, 0.75], ["gv-bird-bath", 0.7, 2.2]], east: [["gv-bush-hydrangea-pink", 0.7, 0.75], ["gv-lotus-jar-green", 0.7, 2.2]],
+  deck: [["gv-vegetable-bed-white", 1.2, 0.7], ["gv-bench-park-white", 3.6, 0.5]] };
+
 /** Glass walls, white wood and a flowering tree in the middle of the team. */
 export const GREENHOUSE_HOUSE: HouseDesign = {
-  id: "greenhouse", name: { en: "Greenhouse studio", th: "สตูดิโอเรือนกระจก" }, colour: "#4c9a63",
-  look: { floor: ["slabs", "#d5ccb2"], wall: ["glass", "#e4ece0"], outside: ["glass", "#e4ece0"] },
-  nook: places(NORTH, SOUTH, TREATS),
-  corner(pen, people) {
-    const deep = isDeep(pen), x = pen.width / 2, z = deep ? 4.25 : 3.3;
+  id: "greenhouse", name: { en: "Greenhouse studio", th: "สตูดิโอเรือนกระจก" },
+  looks: [
+    { form: "middle", colour: "#4c9a63", carpet: "#4f8a55", shell: { floor: ["slabs", "#d5ccb2"], wall: ["glass", "#e4ece0"], outside: ["glass", "#e4ece0"] } },
+    { form: "islands", colour: "#b0653a", carpet: "#a8552f", shell: { floor: ["slabs", "#dcb893"], wall: ["glass", "#f0d9b8"], outside: ["glass", "#f0d9b8"] } },
+  ],
+  place: places(NORTH, SOUTH, TREATS),
+  middle: (pen, middle) => alongWalls(pen, middle, WALLS),
+  corner(pen, corner, { people, style: { carpet } }) {
+    const { deep } = corner, x = pen.width / 2, z = deep ? 4.25 : 3.3;
     pen.rug(["soil"], 1.3, 1.25, 2.4, 2.1, { shape: "round" });
     pen.put("gv-tree-cherry-pink", 1.3, 1.1);
     pen.hang("gv-board-white-silver", 3.9); dress(pen, pen.against("north", "gv-kitchen-counter-wide-white", 4.1), ["gv-coffee-machine-teal", "gv-small-tulips-clay"]);
-    pen.rug(["plush", "#4f8a55"], x, z, 4.6, 3.1);
-    tableWithSeats(pen, "gv-table-meeting-6-dressed-white", x, z, ["gv-chair-visitor-moss", "gv-chair-visitor-cream"], teamSeats(people));
-    if (!deep) { scatter(pen, [["gv-monstera-clay", 0.6, 5.1], ["gv-fern-clay", 4.6, 5.1]]); acrossTheAisle(pen, people, ["gv-planter-long-lavender-white", "gv-planter-long-mixed-white", "gv-planter-long-snake-white"]); return; }
-    scatter(pen, [["gv-green-wall-screen-white", 4.08, 6.9], ["gv-cocoon-chair-cream", 4.45, 8.25], ["gv-planter-long-lavender-white", 1.05, 6.9], ["gv-croton-clay", 0.6, 8.2]]);
+    pen.rug(["plush", carpet], x, z, 4.6, 3.1);
+    tableWithSeats(pen, "gv-table-meeting-6-dressed-white", x, z, ["gv-chair-visitor-moss", "gv-chair-visitor-cream"], teamSeats(people, corner));
+    if (!deep) { southCorners(pen, corner, () => { cornerThings(pen, corner, [["gv-monstera-clay", 0.6, 5.1], ["gv-fern-clay", 4.6, 5.1]]); }); return; }
+    cornerThings(pen, corner, [["gv-green-wall-screen-white", 4.08, 6.9], ["gv-cocoon-chair-cream", 4.45, 8.25], ["gv-planter-long-lavender-white", 1.05, 6.9], ["gv-croton-clay", 0.6, 8.2]]);
   },
-  front(pen, pathX) { frontGarden(pen, pathX, FRONT); pen.put("gv-rose-arch-white", pathX, 1.5); },
+  front(pen, front) { frontGarden(pen, front, FRONT); },
+  yard: (pen, yard) => drawYard(pen, yard, YARD),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-rose-arch-white", mat: "gv-door-step-white", light: "gv-path-light-teal" }),
 };

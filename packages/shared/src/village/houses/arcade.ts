@@ -1,7 +1,9 @@
 import type { HouseDesign } from "../designTypes.js";
 import { tableWithSeats } from "../scenes.js";
-import { acrossTheAisle, frontGarden, isDeep, places, teamSeats, type FrontGarden } from "./houseParts.js";
-import { dress, scatter, type Portrait } from "./portrait.js";
+import { drawYard, frontGarden, gateway, type FrontGarden, type YardThings } from "./gardens.js";
+import { cornerThings, places, southCorners, teamSeats } from "./houseParts.js";
+import { alongWalls, type WallThings } from "./middles.js";
+import { dress, type Portrait } from "./portrait.js";
 
 const TREATS = ["gv-drink-can-tomato", "gv-food-snack-bowl", "gv-food-fries", "gv-drink-can-teal", "gv-drink-coffee-to-go-coral", "gv-food-donuts"];
 
@@ -33,23 +35,31 @@ const FRONT: FrontGarden = {
   ],
 };
 
+const WALLS: WallThings = { pictures: ["gv-neon-star-yellow", "gv-neon-heart-pink", "gv-neon-planet-blue"], north: ["gv-bookshelf-low-dark", "gv-arcade-space-teal", "gv-planter-long-snake-dark", "gv-arcade-cat-rose"],
+  south: ["gv-planter-long-snake-dark", "gv-record-crate-walnut", "gv-shelf-binders-low-dark", "gv-planter-long-mixed-dark"], spare: [["gv-beanbag-coral", 0.9, 1.5], ["gv-beanbag-teal", 2.2, 1.5]] };
+const YARD: YardThings = { ground: ["asphalt", "#4a4568"], west: [["gv-planter-square-topiary-navy", 0.6, 0.6], ["gv-capsule-machine-rose", 0.5, 2.2]], east: [["gv-planter-square-topiary-navy", 0.6, 0.6], ["gv-capsule-machine-mustard", 0.5, 2.2]],
+  deck: [["gv-ping-pong-navy", 1.6, 1.1]] };
+
 /** Dark walls full of neon, and more game machines than anybody needs. */
 export const ARCADE_HOUSE: HouseDesign = {
-  id: "arcade", name: { en: "Arcade house", th: "บ้านเกมเซ็นเตอร์" }, colour: "#7a4fc0",
-  look: { floor: ["carpet", "#4b4a7c"], wall: ["plaster", "#4b3a80"], outside: ["siding", "#6a4fae"] },
-  nook: places(NORTH, SOUTH, TREATS),
-  corner(pen, people) {
-    const deep = isDeep(pen), x = pen.width / 2, z = deep ? 4.7 : 3.3;
+  id: "arcade", name: { en: "Arcade house", th: "บ้านเกมเซ็นเตอร์" },
+  looks: [
+    { form: "islands", colour: "#7a4fc0", carpet: "#7b3fae", shell: { floor: ["carpet", "#4b4a7c"], wall: ["plaster", "#4b3a80"], outside: ["siding", "#6a4fae"] } },
+    { form: "court", colour: "#1f7f86", carpet: "#b03a7c", shell: { floor: ["carpet", "#2b5a66"], wall: ["plaster", "#1f6a72"], outside: ["siding", "#2a7f86"] } },
+  ],
+  place: places(NORTH, SOUTH, TREATS),
+  middle: (pen, middle) => alongWalls(pen, middle, WALLS),
+  corner(pen, corner, { people, style: { carpet } }) {
+    const { deep } = corner, x = pen.width / 2, z = deep ? 4.7 : 3.45;
     pen.against("north", deep ? "gv-dance-machine-plum" : "gv-arcade-duel-mustard", 1.2);
     pen.against("north", "gv-claw-machine-rose", 2.95);
     pen.hang("gv-neon-coffee-yellow", 4.4); dress(pen, pen.against("north", "gv-cafe-counter-short-navy", 4.4), ["gv-coffee-machine-coral"]);
-    pen.rug(["plush", "#7b3fae"], x, z, 4.6, 3.1);
-    tableWithSeats(pen, "gv-table-meeting-6-dressed-dark", x, z, ["gv-chair-gaming-teal", "gv-chair-gaming-rose", "gv-chair-gaming-mustard"], teamSeats(people));
-    if (!deep) {
-      pen.put("gv-capsule-machine-rose", 4.8, 5.25); pen.put("gv-flip-chart-coral", 0.6, 5.2);
-      acrossTheAisle(pen, people, ["gv-planter-long-snake-dark", "gv-record-crate-walnut", "gv-planter-long-mixed-dark"]); return;
-    }
-    scatter(pen, [["gv-racing-seat-coral", 4.45, 7.5], ["gv-tv-wheels-chart", 1.08, 7.1]]);
+    pen.rug(["plush", carpet], x, z, 4.6, 3.1);
+    tableWithSeats(pen, "gv-table-meeting-6-dressed-dark", x, z, ["gv-chair-gaming-teal", "gv-chair-gaming-rose", "gv-chair-gaming-mustard"], people > 4 ? [3, 0, 3, 0] : teamSeats(people, corner));
+    if (!deep) { southCorners(pen, corner, () => { pen.put("gv-capsule-machine-rose", 4.8, 5.25); cornerThings(pen, corner, [["gv-flip-chart-coral", 0.6, 5.2]]); }); return; }
+    cornerThings(pen, corner, [["gv-racing-seat-coral", 4.45, 7.5], ["gv-tv-wheels-chart", 1.08, 7.1]]);
   },
-  front(pen, pathX) { frontGarden(pen, pathX, FRONT); },
+  front: (pen, front) => frontGarden(pen, front, FRONT),
+  yard: (pen, yard) => drawYard(pen, yard, YARD),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-string-lights-party", mat: "gv-door-step-dark", light: "gv-path-light-teal" }),
 };

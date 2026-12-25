@@ -2,8 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { MAP_LIMITS } from "../mapLimits.js";
 import { readRoomLayout } from "../roomLayout.js";
+import type { HouseForm } from "./designTypes.js";
 import { generateVillage } from "./generateVillage.js";
-import { planVillage, type VillagePlan } from "./villagePlan.js";
+import { drawHouse, planHouse } from "./houses/drawHouse.js";
+import { housePlan } from "./houses/forms.js";
+import { HOUSE_DESIGNS } from "./houses/index.js";
+import { MapPen } from "./mapPen.js";
+import { seededPick } from "./seededPick.js";
+import { MAX_TEAM_PEOPLE, planVillage, teamHouseSize, type VillagePlan } from "./villagePlan.js";
 import { villageProblems } from "./villageRules.js";
 
 /** Teams and people per team, from one person to a company of two hundred. */
@@ -36,6 +42,47 @@ test("the rules notice bad maps", () => {
   assert.match(problems({ doors: [] }), /nobody can get into team-1-office-1/);
   const door = layout.doors.find((item) => item.id.startsWith("team-1"))!, wall = layout.walls.find((item) => item.id === door.wallId)!;
   assert.match(problems({ props: [...layout.props, { ...desk, id: "plug", x: wall.x + door.offset, z: wall.z + 0.6 }] }), /blocks the doorway/);
+});
+
+const FORMS: readonly HouseForm[] = ["row", "middle", "step", "court", "islands"], TEAM_SIZES = Array.from({ length: MAX_TEAM_PEOPLE }, (_, i) => i + 1);
+/** One house alone on grass, with a trail on both sides of it. */
+function houseAlone(design: (typeof HOUSE_DESIGNS)[number], people: number, round: number, mirrored: boolean) {
+  const LANE_M = 4, AROUND_M = 16, map = new MapPen(), { width, depth } = teamHouseSize(people), laneZ = depth / 2 + LANE_M, trail = (side: number) => ({ kind: "trail" as const, area: { x: side * (width / 2 + 2), z: 0, width: 1.7, depth: 30 } });
+  const house = planHouse({ id: "team-1", name: "Sales", deskWord: "Office", lot: { kind: "team", index: 0, row: 0, level: 0, laneZ, area: { x: 0, z: 0, width, depth } }, people, design, round, mirrored }, [trail(-1), trail(1)]);
+  drawHouse(map, seededPick(people), house, laneZ - 1);
+  return { layout: map.layout({ width: Math.ceil(width) + AROUND_M, depth: Math.ceil(depth) + AROUND_M }, ["grass"], { x: 0, z: laneZ + 1 }), issues: map.issues };
+}
+
+test("every house design works in every floor plan, for one person and for sixteen", () => {
+  const wrong: string[] = [];
+  HOUSE_DESIGNS.forEach((design, d) => FORMS.forEach((form, f) => TEAM_SIZES.forEach((people) => {
+    // Each design is tried with a quarter of the sizes in each plan; the first and the last design with all.
+    if ((people + d + f) % 4 && people !== 1 && people !== MAX_TEAM_PEOPLE && d > 0) return;
+    const round = (people + f) % design.looks.length, { layout, issues } = houseAlone({ ...design, looks: design.looks.map((look) => ({ ...look, form })) }, people, round, (people + d) % 2 === 1);
+    for (const problem of [...issues, ...villageProblems(layout)]) wrong.push(`${design.id}, ${form}, ${people} people: ${problem}`);
+  })));
+  assert.deepEqual(wrong, []);
+});
+
+test("the floor plans differ, and each stays on the ground of its lot", () => {
+  const REACH_M = 1.4, WAY_M = 1.2;
+  for (const form of FORMS) for (const people of TEAM_SIZES) {
+    const plan = housePlan(form, people), { width, depth } = teamHouseSize(people), name = `${form} for ${people}`, right = (rect: { x: number; width: number }) => rect.x + rect.width;
+    assert.equal(plan.places.length, people, name);
+    assert.ok(Math.abs(plan.parts.reduce((sum, part) => sum + part.width, 0) - width) < 0.01 && plan.parts.every((part) => part.depth <= depth + REACH_M + 0.01), `${name} keeps to its lot`);
+    const inside = [...plan.places, plan.corner, ...plan.middles];
+    inside.forEach((a, i) => { for (const b of inside.slice(i + 1)) assert.ok(right(a) <= b.x + 0.01 || right(b) <= a.x + 0.01 || a.z + a.depth <= b.z + 0.01 || b.z + b.depth <= a.z + 0.01, `${name}: two parts share ground`); });
+    for (const { depth: way } of plan.middles) assert.ok(way >= WAY_M, `${name} has wide ways`);
+  }
+  const outline = (form: HouseForm) => JSON.stringify([housePlan(form, 10).parts, housePlan(form, 10).places]);
+  assert.equal(new Set(FORMS.map(outline)).size, FORMS.length);
+});
+
+test("a company with more teams than designs gets no house twice", () => {
+  const { layout } = generateVillage({ teamCount: 2 * HOUSE_DESIGNS.length, peoplePerTeam: 10 }), first = 1, again = first + HOUSE_DESIGNS.length;
+  const shell = (team: number) => JSON.stringify([layout.floors!.find(({ id }) => id === `team-${team}-floor`)!.color, layout.walls.find(({ id }) => id === `team-${team}-wall-n`)!.color]);
+  for (let team = first; team < again; team += 1) assert.notEqual(shell(team), shell(team + HOUSE_DESIGNS.length), `team ${team} and ${team + HOUSE_DESIGNS.length} have other colours`);
+  HOUSE_DESIGNS.forEach((design, i) => { assert.ok(design.looks.length > 1 && design.looks[0]!.form !== design.looks[1]!.form, `${design.id} has a second look with another plan`); assert.notEqual(design.looks[0]!.form, HOUSE_DESIGNS[(i + 1) % HOUSE_DESIGNS.length]!.looks[0]!.form, `${design.id} and its neighbour have different plans`); });
 });
 
 /** Widths of shared buildings, about as many as a company of this size gets. */

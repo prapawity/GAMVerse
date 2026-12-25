@@ -338,7 +338,7 @@ export class Map2dRenderer {
   }
   frame(state: Map2dFrame): Map2dPoint | undefined {
     // A painted map looks good at every zoom; older maps switch to coloured areas when they get small.
-    state = { ...state, presentation: state.layout?.ground ? "immersive" : map2dPresentationForScale(state.projection.pxPerM, Boolean(state.editing || state.editProps)) };
+    state = { ...state, idleAnimationsEnabled: Boolean(state.idleAnimationsEnabled && !state.reduceMotion), presentation: state.layout?.ground ? "immersive" : map2dPresentationForScale(state.projection.pxPerM, Boolean(state.editing || state.editProps)) };
     const idleAnimationsChanged = state.idleAnimationsEnabled !== this.state?.idleAnimationsEnabled;
     this.state = state;
     this.canvas.style.display = state.visible ? "block" : "none";

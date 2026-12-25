@@ -62,6 +62,8 @@ export const MEET_WORDS = {
   askedToCome: "You asked {name} to come",
   asksToCome: "{name} asks you to come",
   waiting: "Waiting for an answer",
+  comeIfAccepted: "If you accept, you walk to {name}.",
+  meetIfAccepted: "If you accept, you both walk to a free meeting room.",
   acceptedMeet: "Accepted. You both walk to a free meeting room.",
   acceptedComing: "{name} is on the way to you.",
   acceptedGoing: "You are on the way to {name}.",

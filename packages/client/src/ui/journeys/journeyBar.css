@@ -1,4 +1,4 @@
-.journey-bar { position: fixed; z-index: 13; top: 84px; left: 50%; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 16px; border: 2px solid #4a2510; border-radius: 8px; background: #fff3d6; color: #23110a; font: 600 18px/1.35 "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif; transform: translateX(-50%); }
+.journey-bar { position: fixed; z-index: 13; bottom: calc(140px + env(safe-area-inset-bottom, 0px)); left: 50%; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 16px; border: 2px solid #4a2510; border-radius: 8px; background: #fff3d6; color: #23110a; font: 600 18px/1.35 "IBM Plex Sans Thai Looped", "IBM Plex Sans", system-ui, sans-serif; transform: translateX(-50%); }
 .journey-bar.is-empty { padding: 0; border: 0; }
 .journey-bar span { padding: 8px 0; overflow-wrap: anywhere; }
 .journey-bar span:empty { display: block; padding: 0; margin-right: -12px; }

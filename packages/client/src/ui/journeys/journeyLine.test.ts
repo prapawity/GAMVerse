@@ -33,7 +33,9 @@ test("somebody who cannot come is said by name, with the offer to walk there ins
   assert.deepEqual(journeyLine({ ...QUIET, meet: meet("coming") }), { sentence: "Bo is on the way to you.", button: null, close: null });
 });
 
-test("other short messages come last", () => {
+test("news about somebody comes first, then short messages of the office, then what one knows already", () => {
+  const there = { active: false, sentence: "You are there", problem: false };
   assert.equal(journeyLine({ ...QUIET, notice: "Wave sent to Bo" })?.sentence, "Wave sent to Bo");
   assert.equal(journeyLine({ ...QUIET, notice: "Wave sent to Bo", meet: meet("here") })?.sentence, "Bo is here.");
+  assert.equal(journeyLine({ ...QUIET, journey: there, notice: "Something was placed here. We moved you beside it." })?.sentence, "Something was placed here. We moved you beside it.");
 });

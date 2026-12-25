@@ -44,7 +44,8 @@ export function meetOfferText(offer: MeetOffer, sessionId: string): { heading: s
   const outgoing = offer.from.sessionId === sessionId, other = outgoing ? offer.to : offer.from;
   const heading = offer.kind === "meet" ? outgoing ? MEET_WORDS.askedToMeet : MEET_WORDS.asksToMeet : outgoing ? MEET_WORDS.askedToCome : MEET_WORDS.asksToCome;
   const accepted = offer.kind === "meet" ? MEET_WORDS.acceptedMeet : outgoing ? MEET_WORDS.acceptedComing : MEET_WORDS.acceptedGoing;
-  const state = offer.state === "pending" ? MEET_WORDS.waiting : offer.state === "accepted" ? accepted : MEET_WORDS[offer.state];
+  const open = outgoing ? MEET_WORDS.waiting : offer.kind === "meet" ? MEET_WORDS.meetIfAccepted : MEET_WORDS.comeIfAccepted;
+  const state = offer.state === "pending" ? open : offer.state === "accepted" ? accepted : MEET_WORDS[offer.state];
   const name = other.displayName || other.username;
   return { heading: withName(heading, name), state: withName(state, name) };
 }

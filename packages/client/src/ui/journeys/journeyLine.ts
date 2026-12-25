@@ -30,7 +30,7 @@ export function journeyLine({ journey, meet, notice, seat, seated }: JourneyLine
     button: meet.kind === "no-way" ? { act: "visit", label: withName(MEET_WORDS.walkThere, meet.name) } : null,
     close: "meet",
   };
-  const sentence = (meet && withName(MEET_WORDS.notices[meet.kind], meet.name)) ?? journey.sentence ?? notice;
+  const sentence = (meet && withName(MEET_WORDS.notices[meet.kind], meet.name)) ?? notice ?? journey.sentence;
   const button = seated ? { act: "stand", label: JOURNEY_WORDS.stand } as const
     : seat ? { act: "sit", label: seat.lie ? JOURNEY_WORDS.lie : JOURNEY_WORDS.sit } as const : null;
   return sentence || button ? { sentence, button, close: null } : null;

@@ -41,7 +41,8 @@ test("Busy blocks acceptance visibly while leaving decline and cancel available"
 test("the one who asked and the one who comes read their own words", () => {
   const come = { ...OFFER, kind: "join-me" } as const;
   assert.deepEqual(meetOfferText(come, "sender"), { heading: "You asked Sam to come", state: "Waiting for an answer" });
-  assert.deepEqual(meetOfferText(come, "recipient"), { heading: "Alex asks you to come", state: "Waiting for an answer" });
+  assert.deepEqual(meetOfferText(come, "recipient"), { heading: "Alex asks you to come", state: "If you accept, you walk to Alex." });
+  assert.equal(meetOfferText(OFFER, "recipient").state, "If you accept, you both walk to a free meeting room.");
   assert.equal(meetOfferText({ ...come, state: "accepted" }, "sender").state, "Sam is on the way to you.");
   assert.equal(meetOfferText({ ...come, state: "accepted" }, "recipient").state, "You are on the way to Alex.");
   assert.equal(meetOfferText({ ...OFFER, state: "accepted" }, "sender").state, "Accepted. You both walk to a free meeting room.");

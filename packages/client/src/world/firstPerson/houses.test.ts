@@ -1,18 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateVillage, groundHeight, type RoomLayout } from "@gammyverse/shared";
-import { findHouses, houseDoors } from "./houses";
+import { buildingAt, findHouses, houseDoors } from "./houses";
 import { ceilingFaces, ROOF, roofFaces, SIGN, signFace, type Face, type Vec } from "./roofShapes";
 import { crossesWall, SightLines, sightWalls } from "./sightLines";
 
 const { layout } = generateVillage({ teamCount: 5, peoplePerTeam: 8, teamNames: ["Design", "Sales", "Finance", "Support", "Research"], seed: 11 }), houses = findHouses(layout), doors = houseDoors(layout, houses);
 const cross = (a: Vec, b: Vec, c: Vec): Vec => { const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; return [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; };
 
-test("every house of the village gets one roof: teams each their own, meeting rooms side by side share one", () => {
-  assert.equal(houses.filter((house) => !house.shared).length, 5);
-  const shared = houses.filter((house) => house.shared), rooms = layout.zones.filter((zone) => zone.id.startsWith("meeting-small")).length;
-  assert.equal(shared.reduce((sum, house) => sum + house.rooms, 0), rooms);
-  assert.ok(shared.length < rooms);
+const buildingsOf = (list: typeof houses) => new Set(list.map((house) => house.building)).size;
+
+test("every house of the village is roofed, with its wings and its bay as one building", () => {
+  const teamFloors = layout.floors!.filter((floor) => /^team-\d+-floor\d*$/.test(floor.id)), team = (id: string) => id.match(/^team-\d+/)![0], found = new Map<string, Set<number>>();
+  for (const floor of teamFloors) found.set(team(floor.id), (found.get(team(floor.id)) ?? new Set()).add(buildingAt(houses, floor)));
+  assert.equal(found.size, 5);
+  assert.ok(teamFloors.length > 5, "some houses have wings or a bay");
+  for (const [id, numbers] of found) assert.ok(numbers.size === 1 && !numbers.has(-1), `${id}: ${[...numbers]}`);
+  assert.equal(new Set([...found.values()].map((numbers) => [...numbers][0])).size, 5, "teams have a building each");
+  const shared = houses.filter((house) => house.shared);
+  assert.ok(shared.length > 0 && shared.some((house) => house.rooms > 1), "meeting rooms side by side share a roof");
 });
 
 test("roofs stand on the walls, also on the hill", () => {
@@ -25,13 +31,13 @@ test("ponds, lawns, rugs and open places get no roof", () => {
   const indoor = houses.reduce((sum, house) => sum + house.width * house.depth, 0);
   assert.ok(indoor < 0.4 * layout.dimensions!.width * layout.dimensions!.depth);
   const open: RoomLayout = { ...layout, walls: layout.walls.filter((wall) => !/^team-1-wall-(n|e)/.test(wall.id)) };
-  assert.equal(findHouses(open).length, houses.length - 1, "a floor with two walls is a terrace");
+  assert.equal(buildingsOf(findHouses(open)), buildingsOf(houses) - 1, "a floor with two walls is a terrace");
   assert.deepEqual(findHouses({ ...layout, walls: [] }), []);
 });
 
 test("each door leads out and names the place behind it", () => {
   assert.equal(doors.length, layout.doors.length);
-  for (const name of ["Design", "Research", "Meeting room 1", "Meeting room 6"]) assert.ok(doors.some((door) => door.label === name), name);
+  for (const name of ["Design", "Research", "Whale room", "Library"]) assert.ok(doors.some((door) => door.label === name), name);
   for (const door of doors) {
     const [x, z] = [door.x + door.out[0], door.z + door.out[1]];
     assert.ok(!houses.some((house) => Math.abs(x - house.x) < house.width / 2 && Math.abs(z - house.z) < house.depth / 2), `${door.label} opens to the outside`);
@@ -51,7 +57,7 @@ test("a roof covers the walls with eaves, rises to a ridge and stays cheap; the 
   houses.forEach((house, i) => {
     const { tiles, all, boards } = facesOf(i), xs = tiles.flatMap((face) => face.corners.map((corner) => corner[0])), ys = tiles.flatMap((face) => face.corners.map((corner) => corner[1]));
     assert.ok(Math.abs(Math.max(...xs) - (house.x + house.width / 2 + ROOF.overhangM)) < 1e-6);
-    assert.ok(Math.min(...ys) >= house.topY && Math.max(...ys) > house.topY + 1.5 && Math.max(...ys) < house.topY + 4.5);
+    assert.ok(Math.min(...ys) >= house.topY && Math.max(...ys) > house.topY + (Math.min(house.width, house.depth) > 5 ? 1.5 : 0.5) && Math.max(...ys) < house.topY + 4.5);
     assert.ok(all.length < 260, `${all.length} faces`);
     assert.ok(boards[0]!.normal[1] === -1 && boards[0]!.corners[0][1] <= house.topY && boards[0]!.corners[0][1] > house.topY - 0.1);
   });

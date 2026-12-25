@@ -42,6 +42,7 @@ import { useAutoDismiss } from "./workspace/useAutoDismiss";
 import { useWorkspacePanelOutsideDismiss } from "./workspace/useWorkspacePanelOutsideDismiss";
 import { ACCOUNT_DRAWER_KEEP_OPEN_SELECTOR } from "./workspace/workspacePanelOutsideClick";
 import { useTravelFeedback } from "./workspace/useTravelFeedback";
+import { nearestRestroom, restroomReturn } from "./workspace/restroomTrip";
 import { AvailabilityMenu } from "./workspace/AvailabilityMenu";
 import { AVAILABILITY_OPTIONS as userStatusOptions, customStatusLabel } from "./workspace/AvailabilityPresentation";
 import { useAvailabilityStatus } from "./workspace/useAvailabilityStatus";
@@ -726,30 +727,21 @@ export function OfficeApp() {
     const previousStatus = userStatus;
     if (!await availability.save(nextStatus, customStatus)) return false;
     setUserStatusMenuOpen(false);
+    const localPlayer = playersRef.current.get(localSessionIdRef.current ?? "");
+    const zones = officeMapLayout?.zones ?? [];
+    let destination: { x: number; z: number } | null = null;
     if (nextStatus === "toilet" && previousStatus !== "toilet") {
-      setStatusTravelError(null);
-      const localSessionId = localSessionIdRef.current;
-      const localPlayer = localSessionId ? playersRef.current.get(localSessionId) : undefined;
-      if (localPlayer) toiletReturnPositionRef.current = { x: localPlayer.x, z: localPlayer.z };
-      const restroom = officeMapLayout?.zones
-        .filter((zone) => zone.kind === "restroom")
-        .sort((a, b) => Math.hypot(a.x - (localPlayer?.x ?? 0), a.z - (localPlayer?.z ?? 0)) - Math.hypot(b.x - (localPlayer?.x ?? 0), b.z - (localPlayer?.z ?? 0)))[0];
-      if (restroom) {
-        if (!travel.expectDestination(restroom)) return true;
-        heldKeysRef.current.clear();
-        roomRef.current?.send("auto-move", { x: restroom.x, z: restroom.z, randomVehicle: true });
-      } else {
-        setStatusTravelError("No restroom zone has been added to this office map.");
-      }
+      toiletReturnPositionRef.current = localPlayer ? { x: localPlayer.x, z: localPlayer.z } : null;
+      destination = nearestRestroom(zones, localPlayer);
+      setStatusTravelError(destination ? null : "No restroom zone has been added to this office map.");
     } else if (nextStatus === "available" && previousStatus === "toilet") {
       setStatusTravelError(null);
-      const returnPosition = toiletReturnPositionRef.current;
+      destination = restroomReturn(toiletReturnPositionRef.current, localPlayer, travel.feedback, zones);
       toiletReturnPositionRef.current = null;
-      if (returnPosition) {
-        if (!travel.expectDestination(returnPosition)) return true;
-        heldKeysRef.current.clear();
-        roomRef.current?.send("auto-move", { ...returnPosition, randomVehicle: true });
-      }
+    }
+    if (destination && travel.expectDestination(destination)) {
+      heldKeysRef.current.clear();
+      roomRef.current?.send("auto-move", { x: destination.x, z: destination.z, randomVehicle: true });
     }
     return true;
   };

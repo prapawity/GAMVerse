@@ -63,13 +63,13 @@ type Internals = { connectionGrace: { expireNow(sessionId: string): void };
 };
 const roomOf = (seat: { roomId: string }) => matchMaker.getLocalRoomById(seat.roomId) as unknown as Internals;
 /** Opens the socket of a seat, as the transport does. */
-async function openSocket(seat: { roomId: string; sessionId: string }, username: string) {
+async function openSocket(seat: { roomId: string; sessionId: string }, username: string, options: object = {}) {
   const closedWith: unknown[][] = [];
   const client = {
     sessionId: seat.sessionId, state: 0, readyState: 1, ref: { on() {}, once() {}, removeListener() {}, removeAllListeners() {} },
     raw() {}, send() {}, enqueueRaw() {}, leave: (...close: unknown[]) => { closedWith.push(close); },
   } as unknown as Client;
-  await roomOf(seat)._onJoin(client, context(username), {});
+  await roomOf(seat)._onJoin(client, context(username), options);
   return { client, closedWith };
 }
 
@@ -217,4 +217,39 @@ test("a person for whom the furniture leaves no free place is told so and may tr
   const again = await join(office, "ann", { tab: "tab-again", comeback: true });
   await openSocket(again, "ann");
   assert.deepEqual([...room.state.players.keys()], [bob.sessionId, again.sessionId]);
+});
+
+test("whoever goes on in a new window stays where they stood, whatever that window remembers", async () => {
+  answers();
+  const office = officeId(23), first = await join(office, "ann");
+  await openSocket(first, "ann");
+  const room = roomOf(first), before = room.state.players.get(first.sessionId)!;
+  before.x = 7; before.z = -4;
+  const second = await join(office, "ann");
+  await openSocket(second, "ann", { officeId: office, lastPosition: { x: -12, z: 9 } });
+  const { x, z, microphoneEnabled } = room.state.players.get(second.sessionId)!;
+  assert.deepEqual([x, z, microphoneEnabled], [7, -4, false]);
+});
+
+test("a join that ends after the stop signal is refused, so nobody stays alone in the old office", async () => {
+  answers();
+  const office = officeId(24), ann = await join(office, "ann"), late = await join(office, "late");
+  await openSocket(ann, "ann");
+  const room = roomOf(ann) as unknown as InstanceType<typeof OfficeRoom>;
+  const joining = openSocket(late, "late");
+  room.onBeforeShutdown();
+  await assert.rejects(joining, { code: OFFICE_JOIN_REFUSAL.starting });
+  assert.deepEqual([...room.state.players.keys()].includes(late.sessionId), false);
+});
+
+test("the map file is for the sign-in that is inside this office now", async () => {
+  answers();
+  const office = officeId(25), other = officeId(26), seat = await join(office, "ann");
+  assert.equal(OfficeRoom.mapForPersonInside(office, "ann"), null, "a seat is not inside");
+  await openSocket(seat, "ann");
+  assert.ok((await OfficeRoom.mapForPersonInside(office, "ann"))?.plain.length);
+  assert.equal(OfficeRoom.mapForPersonInside(office, "bob"), null);
+  assert.equal(OfficeRoom.mapForPersonInside(other, "ann"), null);
+  OfficeRoom.kickAccountFromAllOffices((roomOf(seat).state.players.get(seat.sessionId) as { username: string }).username);
+  assert.equal(OfficeRoom.mapForPersonInside(office, "ann"), null, "the end of the sign-in ends it at once");
 });

@@ -36,6 +36,8 @@ export type OfficeJoinOptions = {
   tab?: string;
   /** The app comes back by itself after a lost connection. It must not throw out a newer session of the same person. */
   comeback?: true;
+  /** This browser loads the map over HTTP; over the office line it only needs the number of the newest one. */
+  mapByHttp?: true;
 };
 
 // Lower case only: the office id is also the room's filter, and another spelling would open a second room.
@@ -54,7 +56,7 @@ export function isOfficeId(value: unknown): value is string {
 export function readOfficeJoinOptions(value: unknown): OfficeJoinOptions | null {
   const options = readRecord(value);
   if (!options || !isOfficeId(options.officeId)) return null;
-  const { tab, comeback } = options;
+  const { tab, comeback, mapByHttp } = options;
   if (tab !== undefined && (typeof tab !== "string" || !TAB_PATTERN.test(tab))) return null;
   if (comeback !== undefined && (typeof comeback !== "boolean" || comeback && tab === undefined)) return null;
   const position = readRecord(options.lastPosition);
@@ -64,10 +66,13 @@ export function readOfficeJoinOptions(value: unknown): OfficeJoinOptions | null 
     ...(typeof x === "number" && typeof z === "number" && Number.isFinite(x) && Number.isFinite(z) ? { lastPosition: { x, z } } : {}),
     ...(typeof tab === "string" ? { tab } : {}),
     ...(comeback === true ? { comeback } : {}),
+    ...(mapByHttp === true ? { mapByHttp } : {}),
   };
 }
 
-/** Room to browser: the number of the newest map the room has. A browser with another number asks for the map. */
+/** GET <path>/<office id>: the map of the open office for the people inside. The realtime process answers, as for everything below /media. */
+export const OFFICE_MAP_PATH = "/media/office-map";
+/** Room to browser: the number of the newest map the room has. A browser with another number loads the map. */
 export const MAP_REVISION_EVENT = "map-revision";
 export function isMapRevision(value: unknown): value is { revision: number } {
   const revision = readRecord(value)?.revision;

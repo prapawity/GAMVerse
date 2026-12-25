@@ -26,6 +26,11 @@ test("join options: only a canonical office id is accepted, a second spelling wo
   for (const value of [null, undefined, "x", [], 3]) assert.equal(readOfficeJoinOptions(value), null);
 });
 
+test("join options: only a clear yes means that the browser loads the map by HTTP", () => {
+  assert.deepEqual(readOfficeJoinOptions({ officeId: OFFICE_ID, mapByHttp: true }), { officeId: OFFICE_ID, mapByHttp: true });
+  for (const mapByHttp of [false, 1, "true", null]) assert.deepEqual(readOfficeJoinOptions({ officeId: OFFICE_ID, mapByHttp }), { officeId: OFFICE_ID }, String(mapByHttp));
+});
+
 test("join options: a bad position is dropped, a bad tab or comeback refuses the join, extra fields never pass", () => {
   assert.deepEqual(readOfficeJoinOptions({ officeId: OFFICE_ID, lastPosition: { x: 1.5, z: -2 }, tab: "aB3_-xyz", comeback: true }),
     { officeId: OFFICE_ID, lastPosition: { x: 1.5, z: -2 }, tab: "aB3_-xyz", comeback: true });

@@ -1,4 +1,4 @@
-import { applyMapPropsPatch, isMapRevision, projectDeskOwners, readRoomLayout, type OfficeDesk, type RoomLayout, type RoomLayoutProp, type ServerMapState } from "@gammyverse/shared";
+import { applyMapPropsPatch, projectDeskOwners, readRoomLayout, type OfficeDesk, type RoomLayout, type RoomLayoutProp, type ServerMapState } from "@gammyverse/shared";
 import { joinMaps, joinProps } from "./editing/mapMerge";
 
 /** Bursts of `office-map` messages inside this window are applied as one scene rebuild. */
@@ -84,11 +84,6 @@ export function resolvePropsPatch(known: ServerMapState | null, payload: unknown
   if (known?.revision !== undefined && revision <= known.revision) return { kind: "stale" };
   const next = applyMapPropsPatch(known, payload);
   return next ? { kind: "apply", next } : { kind: "resync" };
-}
-
-/** After a reconnect the room says which map it has. True when this client missed a change and has to ask for the map. */
-export function missedMapChange(known: ServerMapState | null, payload: unknown): boolean {
-  return known !== null && isMapRevision(payload) && payload.revision !== known.revision;
 }
 
 /** The room's whole map, or null when the message is not one. A server of before the desks had a version of their own counts both in configVersion. */

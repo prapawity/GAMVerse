@@ -82,7 +82,8 @@ import type { PersonActionCallbacks, PersonActionContext } from "./workspace/per
 import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
 import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutProp, spawnProblem, JOURNEY_STATUS_EVENT, JOURNEY_WORDS, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside, campusWorldFromConfig, isPositionWalkable, roomLayoutZoneAt } from "@gammyverse/shared";
-import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, missedMapChange, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
+import { OfficeMapLoader, loadOfficeMap } from "./officeMapLoader";
+import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
@@ -1886,7 +1887,7 @@ export function OfficeApp() {
     let disposed = false;
     let lineEnded = false;
     let inputTimer: number | undefined;
-    let disposeReconnection: (() => void) | undefined;
+    let disposeReconnection: (() => void) | undefined, stopMapLoader: (() => void) | undefined;
     const positionStorageEpoch = positionStorageEpochRef.current;
     const sendHeldMovement = () => {
       const room = roomRef.current;
@@ -1950,7 +1951,7 @@ export function OfficeApp() {
       try {
         const lastPosition = readLastOfficePosition(connectionUsername, connectionOfficeId);
         const room = await joinInTime(client.joinOrCreate<OfficeStateType>("office", {
-          officeId: connectionOfficeId, ...rejoin.options, ...(lastPosition ? { lastPosition } : {}),
+          officeId: connectionOfficeId, mapByHttp: true, ...rejoin.options, ...(lastPosition ? { lastPosition } : {}),
         }, OfficeState));
         if (disposed) {
           await room.leave();
@@ -2133,7 +2134,7 @@ export function OfficeApp() {
           void refreshDesksRef.current();
         }, OFFICE_MAP_APPLY_WINDOW_MS);
         officeMapSchedulerRef.current = officeMapScheduler;
-        room.onMessage("office-map", (payload: unknown) => {
+        const receiveMap = (payload: unknown) => {
           const state = readOfficeMapMessage(payload);
           if (!state || state.desksVersion < mapServerVersionRef.current) return;
           lastServerMapRef.current = state;
@@ -2141,10 +2142,11 @@ export function OfficeApp() {
           // Every layout change rebuilds the 3D scene, so a burst of saves is applied
           // once per window and an update that changes nothing keeps the old layout.
           officeMapScheduler.push({ state, desksVersion: state.desksVersion });
-        });
-        room.onMessage(MAP_REVISION_EVENT, (payload: unknown) => {
-          if (missedMapChange(lastServerMapRef.current, payload)) room.send("request-office-map", {});
-        });
+        };
+        const mapLoader = new OfficeMapLoader({ load: loadOfficeMap(endpoint, connectionOfficeId), known: () => lastServerMapRef.current?.revision, apply: receiveMap, askOverLine: () => room.send("request-office-map", {}) });
+        stopMapLoader = () => mapLoader.stop();
+        room.onMessage("office-map", receiveMap);
+        room.onMessage(MAP_REVISION_EVENT, (payload: unknown) => mapLoader.announced(payload));
         room.onMessage(SERVER_VERSION_EVENT, (payload: unknown) => { void appUpdate.serverVersion(payload); });
         /** The right to edit ended while somebody was building. The work stays in this browser and is offered next time. */
         const stopEditing = (editor: { opened(): boolean; isDirty(): boolean; close(keep: boolean): void; setNote(note: string): void }) => {
@@ -2173,7 +2175,7 @@ export function OfficeApp() {
         room.onMessage("props-changed", (payload: unknown) => {
           const outcome = resolvePropsPatch(lastServerMapRef.current, payload);
           if (outcome.kind === "stale") return;
-          if (outcome.kind === "resync") { room.send("request-office-map", {}); return; }
+          if (outcome.kind === "resync") { mapLoader.announced(payload); return; }
           lastServerMapRef.current = outcome.next;
           officeMapScheduler.push({ state: outcome.next, desksVersion: outcome.next.desksVersion ?? mapServerVersionRef.current });
         });
@@ -2308,6 +2310,7 @@ export function OfficeApp() {
           console.info(LEAVE_EVENT_LABEL, { roomId: room.roomId, sessionId: room.sessionId, code, reason });
           if (disposed) return;
           lineEnded = true;
+          stopMapLoader?.();
           const voiceGoesOn = voiceConnection.ended(code);
           reconnectingRef.current = false;
           if (!voiceGoesOn) {
@@ -2344,6 +2347,7 @@ export function OfficeApp() {
     return () => {
       disposed = true;
       disposeReconnection?.();
+      stopMapLoader?.();
       if (inputTimer !== undefined) window.clearInterval(inputTimer);
       sendHeldMovementRef.current = () => {};
       lockedMovementRef.current = null;

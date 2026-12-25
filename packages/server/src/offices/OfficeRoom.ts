@@ -8,7 +8,11 @@ import { SeatOffers } from "./seatOffers.js";
 import { Waves } from "./waves.js";
 import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 import { ProximityGroups } from "./proximityGroups.js";
+import { arrivingPlayer, type ArrivingPerson } from "./arrivingPlayer.js";
 import { ConnectionGrace } from "./connectionGrace.js";
+import { AccessCheck, RECONNECT_CHECK_LIMIT_MS, withinLimit, type PersonInside } from "./accessCheck.js";
+import { readRolesInside } from "./accessQueries.js";
+import { OfficeMapDelivery } from "./officeMapDelivery.js";
 import { proximityNeighbors } from "./proximityNeighbors.js";
 import { affectedDeskOwners, sendDeskAssignmentNotices } from "./deskAssignmentNotices.js";
 import { RoomSeatIndex, propDefinitionByAsset } from "./roomSeatIndex.js";
@@ -35,10 +39,10 @@ import { DeskMessages, registerDeskMessages } from "./deskMessages.js";
 import { AvailabilityMessages, applyPlayerAvailability, registerAvailabilityMessages } from "./availabilityMessages.js";
 import { disposedRoomSpotlightUsernames } from "./spotlightRoomDisposal.js";
 import { trackReconnectionSeat } from "./reconnectionSeat.js";
-import { readReconnectAccess, reconnectRefusalCode, SessionSecurity } from "./sessionSecurity.js";
+import { reconnectRefusalCode, SessionSecurity } from "./sessionSecurity.js";
 import { registerSocialMessages, unregisterSocialMessages, socialPeople } from "./socialMessages.js";
 import { Spotlight, spotlightDepartureReason, type SpotlightDeparture } from "./spotlight.js";
-import { APP_VERSION, BOOKING_NOTICES_EVENT, MAP_REVISION_EVENT, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, isOfficeId, JOURNEY_STATUS_EVENT } from "@gammyverse/shared";
+import { APP_VERSION, BOOKING_NOTICES_EVENT, MAP_REVISION_EVENT, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, isOfficeId, readOfficeJoinOptions, JOURNEY_STATUS_EVENT } from "@gammyverse/shared";
 import { SIGN_IN_ENDED_REASON, mayEditMap, recheckMember } from "./memberAccess.js";
 import { createOfficeAdmission, readJoinAccess, readOfficeCapacity, refuseJoin, requirePlace, type OfficePlaces } from "./officeAdmission.js";
 import { OfficeRoomDirectory } from "./officeRoomDirectory.js";
@@ -73,6 +77,8 @@ const SPATIAL_PROJECTION_INTERVAL_MS = 100;
 const DISTANT_MARKER_UPDATE_INTERVAL_MS = 1_000;
 const NO_PLACE_LABEL = "There is no free place to stand in this office."; // Shown to the person as it is.
 const OFFICE_ACCESS_REVOKED_REASON = "Office access changed. Reopen the office.";
+const UNCHECKED_TOO_LONG_REASON = "Your access could not be checked. Please try again.";
+const OFFICE_RESTARTING_LABEL = "The office is starting again. Please try again.";
 const REPLACED_SESSION_REASON = "This account connected from another session.";
 const OFFICE_DELETED_REASON_LABEL = "This office was deleted.";
 const SECURITY_DEPARTURE_LABEL = "security";
@@ -222,6 +228,14 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private meetingRecordingConsent?: MeetingRecordingConsent;
   private sessionSecurity = new SessionSecurity();
   private shuttingDown = false;
+  private readonly placeToTakeOver = new Map<string, Position & { sessionId: string }>();
+  private readonly accessCheck = new AccessCheck({
+    officeId: () => this.officeId,
+    people: () => this.peopleWithAccess(),
+    readRoles: readRolesInside,
+    recheck: username => this.recheckPerson(username),
+    end: sessionId => { this.closeSession(sessionId, SIGN_IN_CHANGED_CLOSE_CODE, UNCHECKED_TOO_LONG_REASON); },
+  });
   private deskTravel?: DeskMessages;
   private mapConfigVersion = 1;
   /** Also counts changes of desk owners (deskRepository.ts): it orders the states of the map and guards desk assignments. */
@@ -573,6 +587,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       this.applyMapConfig(latest.config, latest.configVersion, latest.desksVersion);
     }
     this.setFixedTimestep((context) => this.step(context.dt), REALTIME_TICK_RATE_HZ);
+    if (database) this.accessCheck.start();
   }
 
   /** Runs on the plain HTTP request, before a seat is given. */
@@ -580,6 +595,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   /** Runs when the socket opens. A seat can be a minute old by then, so access is read again. */
   async onAuth(client: Client, options: unknown, context: AuthContext) {
+    const askedAtMs = performance.now();
     const { session, token, join, role } = await readJoinAccess(options, context.headers, joinQueries);
     if (join.officeId !== this.officeId) throw refuseJoin("access", "This seat belongs to another office.");
     const identity = liveKitIdentity(session.username, token);
@@ -588,6 +604,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     // One avatar per username in an office room. A fresh connection replaces a
     // stale tab/session; reconnects keep the same Colyseus session id.
     const availability = await this.availability?.load(session.username, session.role === "maintainer") ?? defaultAvailability();
+    if (this.shuttingDown) throw refuseJoin("starting", OFFICE_RESTARTING_LABEL);
     requirePlace(this.places, session.username, join);
     const activeSessionId = this.sessionSecurity.activeSession(session.username);
     const existingSessionIds = new Set([
@@ -595,6 +612,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       ...[...this.state.players.entries()].filter(([sessionId, player]) => sessionId !== client.sessionId && player.username === session.username).map(([sessionId]) => sessionId),
     ]);
     this.sessionSecurity.activate(session.username, client.sessionId, token, join.tab);
+    this.accessCheck.good(client.sessionId, askedAtMs);
     for (const existingSessionId of existingSessionIds) {
       if (existingSessionId !== client.sessionId) this.replaceSession(existingSessionId, client, session.username);
     }
@@ -624,6 +642,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     logServerEvent("realtime", "office.session.replaced", { roomId: this.roomId, officeId: this.officeId, username, replacedSessionId: existingSessionId, replacementSessionId: client.sessionId });
     this.clients.find((existing) => existing.sessionId === existingSessionId)?.leave(SESSION_REPLACED_CLOSE_CODE, REPLACED_SESSION_REASON);
     this.broadcastGhostMode(existingSessionId, false);
+    const replaced = this.state.players.get(existingSessionId);
+    if (replaced) this.placeToTakeOver.set(username, { sessionId: client.sessionId, x: replaced.x, z: replaced.z });
     this.state.players.delete(existingSessionId);
     this.refreshVehicleCollisionWorlds();
     this.clearSessionState(existingSessionId);
@@ -635,7 +655,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     for (const client of this.clients) client.send("ghost-mode-status", payload);
   }
 
-  onJoin(client: Client, options: unknown, auth: { username: string; nickname?: string | null; mediaIdentity: string; characterId: string | null; officeRole: string; availability?: AvailabilityProfile }) {
+  onJoin(client: Client, options: unknown, auth: ArrivingPerson & { mediaIdentity: string }) {
     const rawSend = client.raw.bind(client);
     client.raw = (data: Uint8Array | Buffer, options?: ISendOptions, callback?: (error?: Error) => void) => {
       const protocol = (data[0] ?? 0) & ~(ProtocolModifier.TIMED | ProtocolModifier.UNRELIABLE);
@@ -647,47 +667,16 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       .filter(([sessionId]) => sessionId !== client.sessionId)
       .map(([, player]) => ({ x: player.x, z: player.z }));
     const accessWorld = this.movementAccessWorld(client.sessionId, this.world);
-    const requestedPosition = typeof options === "object" && options !== null && "lastPosition" in options
-      ? (options as { lastPosition?: unknown }).lastPosition
-      : null;
-    const preferredPosition = typeof requestedPosition === "object" && requestedPosition !== null &&
-      "x" in requestedPosition && "z" in requestedPosition &&
-      typeof requestedPosition.x === "number" && typeof requestedPosition.z === "number"
-      ? { x: requestedPosition.x, z: requestedPosition.z }
-      : null;
+    // Somebody who goes on at another device or in another window stays where they stood.
+    const takenOver = this.placeToTakeOver.get(auth.username);
+    this.placeToTakeOver.delete(auth.username);
+    const preferredPosition = takenOver?.sessionId === client.sessionId ? takenOver : readOfficeJoinOptions(options)?.lastPosition ?? null;
     // Client storage may suggest a return point, but the room still owns
     // spawn authority and accepts it only if it is walkable, accessible,
     // inside the map, clear of other players and not cut off from the map.
     const spawn = findAccessibleSpawn(occupied, accessWorld, preferredPosition);
     if(!spawn){this.sessionSecurity.finish(auth.username,client.sessionId);throw refuseJoin("full",NO_PLACE_LABEL);}
-    const player = new PlayerState();
-    player.x = spawn.x;
-    player.z = spawn.z;
-    player.rotation = 0;
-    player.hasDetailedPosition = true;
-    player.markerX = spawn.x;
-    player.markerZ = spawn.z;
-    player.markerRotation = 0;
-    player.worldVersion = this.worldVersion;
-    player.username = auth.username;
-    player.displayName = auth.nickname?.trim() || auth.username;
-    player.isMaintainer = auth.officeRole === "maintainer";
-    player.characterId = auth.characterId ?? DEFAULT_CHARACTER_ID;
-    player.petId = "";
-    player.vehicleId = "";
-    player.vehicleMode = "";
-    player.vehiclePropId = "";
-    player.vehiclePropX = spawn.x;
-    player.vehiclePropZ = spawn.z;
-    player.vehiclePropRotation = 0;
-    player.sittingPropId = "";
-    player.dancing = false;
-    player.weaponId = "";
-    applyPlayerAvailability(player, auth.availability ?? defaultAvailability());
-    player.presence = "online";
-    player.microphoneEnabled = false;
-    player.cameraEnabled = false;
-    player.screenShareEnabled = false;
+    const player = arrivingPlayer(auth, spawn, this.worldVersion);
     this.state.players.set(client.sessionId, player);
     this.usernamesBySessionId.set(client.sessionId, auth.username);
     this.officeRolesBySessionId.set(client.sessionId, auth.officeRole);
@@ -696,7 +685,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.movementInputs.set(client.sessionId, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
     this.ghostModeBySessionId.set(client.sessionId, false);
     this.autoRoutes.delete(client.sessionId);
-    client.send("office-map", this.officeMapMessage());
+    this.mapDelivery.joined(client, options);
     client.send("map-edit-lock", { editorUsername: this.mapEditorUsername });
     client.send("ghost-mode-status", { sessionId: client.sessionId, enabled: false });
     client.send(SERVER_VERSION_EVENT, { version: APP_VERSION });
@@ -766,7 +755,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   async onReconnect(client: Client) {
     const username = this.usernamesBySessionId.get(client.sessionId);
-    const access = await readReconnectAccess(username, this.sessionSecurity.token(client.sessionId), this.officeId, { account: getSession, officeRole: getOfficeRole });
+    const access = await this.accessCheck.reconnect(client.sessionId, username, this.sessionSecurity.token(client.sessionId), joinQueries);
     if (access.error) logServerError("realtime", RECONNECT_ACCESS_FAILED_EVENT_LABEL, access.error, { officeId: this.officeId, sessionId: client.sessionId });
     const refusalCode = () => {
       const active = this.sessionSecurity.activeSession(username ?? "");
@@ -781,7 +770,9 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       client.leave(refusalCode(), OFFICE_ACCESS_REVOKED_REASON);
       return;
     }
-    const profile = await this.availability?.load(username, this.officeRolesBySessionId.get(client.sessionId) === "maintainer");
+    // While the database does not answer, the status stays as the room knows it.
+    const loading = access.unchecked ? undefined : this.availability?.load(username, access.officeRole === "maintainer");
+    const profile = loading && await withinLimit(loading, RECONNECT_CHECK_LIMIT_MS).catch(() => undefined);
     if (this.sessionSecurity.isRevoked(client.sessionId) || this.sessionSecurity.activeSession(username) !== client.sessionId) {
       this.connectionGrace.expireNow(client.sessionId);
       client.leave(refusalCode(), OFFICE_ACCESS_REVOKED_REASON);
@@ -857,6 +848,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   private clearSessionState(sessionId: string) {
     this.invalidateRouteIntent(sessionId);
+    this.accessCheck.forget(sessionId);
+    this.mapDelivery.left(sessionId);
     this.routeIntentRevisionBySessionId.delete(sessionId);
     this.lastRouteAccessSignatureBySessionId.delete(sessionId);
     this.journeys.forget(sessionId);
@@ -915,6 +908,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   onDispose() {
     officeRooms.closed(this);
     this.connectionGrace.clear();
+    this.accessCheck.stop();
     this.meetingRecordingConsent?.dispose();
     OfficeRoom.routeSearchPool?.removeSnapshot(this.roomId);
     for (const sessionId of this.routeIntentRevisionBySessionId.keys()) this.invalidateRouteIntent(sessionId);
@@ -951,6 +945,14 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   private sessionsOf(username: string) {
     return [...this.usernamesBySessionId].filter(([, member]) => member === username).map(([sessionId]) => sessionId);
+  }
+
+  /** The current session of everybody inside, with the sign-in that opened it. */
+  private peopleWithAccess(): PersonInside[] {
+    return [...this.usernamesBySessionId].flatMap(([sessionId, username]) => {
+      const token = this.sessionSecurity.token(sessionId), role = this.officeRolesBySessionId.get(sessionId);
+      return token && role && this.sessionSecurity.activeSession(username) === sessionId ? [{ sessionId, username, token, role }] : [];
+    });
   }
 
   /** Ends a session for good: no seat is held and no media stays open. Returns whether somebody was connected. */
@@ -1007,6 +1009,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     }
     return kickedClientCount;
   }
+
+  static connectedPeople() { return OfficeRoom.roomsOf().reduce((sum, room) => sum + room.clients.length, 0); }
 
   static peopleInside(officeId: string) {
     return namesInside([...OfficeRoom.roomsByOffice.get(officeId) ?? []].flatMap(room => [...room.state.players.values()]));
@@ -1101,6 +1105,13 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private officeMapMessage() {
     return { config: this.mapConfig, configVersion: this.mapConfigVersion, desksVersion: this.desksVersion, revision: this.mapRevision };
   }
+  private readonly mapDelivery = new OfficeMapDelivery(() => this.officeMapMessage());
+
+  /** The map for the person whose sign-in is inside this office now, or null. */
+  static mapForPersonInside(officeId: string, token: string) {
+    const inside = (room: OfficeRoom) => room.peopleWithAccess().some(person => person.token === token && !room.sessionSecurity.isRevoked(person.sessionId));
+    return [...OfficeRoom.roomsByOffice.get(officeId) ?? []].find(inside)?.mapDelivery.read() ?? null;
+  }
 
   private applyMapConfig(config: unknown, configVersion = this.mapConfigVersion, desksVersion = Math.max(configVersion, this.desksVersion)) {
     if (configVersion < this.mapConfigVersion || desksVersion < this.desksVersion) return;
@@ -1173,12 +1184,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const baseRevision = this.mapRevision;
     this.mapRevision += 1;
     try { patch = buildMapPropsPatch(previousConfig, config, baseRevision, this.mapRevision, this.mapConfigVersion); } catch { patch = null; }
-    if (patch) {
-      realtimeRuntimeMetrics.increment("mapPropsPatches");
-      this.broadcast("props-changed", patch);
-    } else {
-      this.broadcast("office-map", this.officeMapMessage());
-    }
+    if (patch) realtimeRuntimeMetrics.increment("mapPropsPatches");
+    this.mapDelivery.changed(this.clients, (event, payload, options) => this.broadcast(event, payload, options as never), patch);
     this.updatePrivateMembership();
     this.updateProximity();
     sendDeskAssignmentNotices(this.clients, this.usernamesBySessionId, affectedOwners, this.officeId, this.desksVersion);

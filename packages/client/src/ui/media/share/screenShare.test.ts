@@ -79,16 +79,62 @@ test("after a sleep of an hour the screen does not go on by itself, after 40 s i
 });
 
 test("somebody who walks up in the open does not see the screen, the others go on seeing it", async () => {
-  const f = await sharing(); assert.equal(f.share.maySee("proximity", "bob"), false, "already before the office has said who came");
+  const f = await sharing(); assert.equal(f.share.maySee("bob"), false, "already before the office has said who came");
   f.says(talk("talk-1", ["ann", "bob"])); assert.deepEqual([f.state(), (f.share.view as { unseenBy?: unknown }).unseenBy], ["on", [{ username: "bob", name: "BOB" }]]);
-  assert.deepEqual([f.share.maySee("proximity", "ann"), f.share.maySee("proximity", "bob"), f.share.maySee("proximity", undefined)], [true, false, false]);
-  const before = f.listChanges(); f.share.showToAll(); assert.equal(f.share.maySee("proximity", "bob"), true); assert.ok(f.listChanges() > before, "the voice server is told");
+  assert.deepEqual([f.share.maySee("ann"), f.share.maySee("bob"), f.share.maySee(undefined)], [true, false, false]);
+  const before = f.listChanges(); f.share.showToAll(); assert.equal(f.share.maySee("bob"), true); assert.ok(f.listChanges() > before, "the voice server is told");
   assert.deepEqual(f.log, ["shown in room 1"], "nothing is interrupted");
 });
 
-test("whoever enters a room while the screen is shown there sees it, and counts as somebody who has seen it", async () => {
-  const f = await sharing(["ann"], "meeting"); f.says(talk("talk-1", ["ann", "bob"], "meeting")); assert.deepEqual([(f.share.view as { unseenBy?: unknown[] }).unseenBy, f.share.maySee("meeting", "bob")], [[], true]);
-  f.lost(); f.says(talk("talk-1", ["bob"], "meeting")); await f.enter("room 2", "talk-1"); assert.equal(f.state(), "on");
+test("whoever enters a room while the screen is shown there does not see it either, until the presenter says so", async () => {
+  const f = await sharing(["ann"], "meeting"); f.says(talk("talk-1", ["ann", "bob"], "meeting")); assert.deepEqual([f.state(), (f.share.view as { unseenBy?: unknown }).unseenBy, f.share.maySee("ann"), f.share.maySee("bob")], ["on", [{ username: "bob", name: "BOB" }], true, false]);
+  f.share.showToAll(); assert.deepEqual([(f.share.view as { unseenBy?: unknown[] }).unseenBy, f.share.maySee("bob")], [[], true]);
+  f.lost(); f.says(talk("talk-1", ["bob"], "meeting")); await f.enter("room 2", "talk-1"); assert.equal(f.state(), "on", "bob was let in before");
+});
+
+test("the viewers leave while the window is being chosen: whoever comes next is asked about, and sees nothing before", async () => {
+  const f = presenter(); f.says(talk("talk-1", ["ann"])); await f.enter("room 1", "talk-1"); let give!: (tracks: readonly never[]) => void; f.chooseWith(() => new Promise(resolve => { give = resolve; }));
+  const chosen = f.share.start(); f.lost(); f.says(alone); await f.pass(25_000); give([screen().track]); await chosen; assert.deepEqual([f.state(), (f.share.view as { why?: string }).why], ["paused", "alone"]);
+  await f.pass(20_000); f.says(talk("talk-2", ["eve"])); await f.enter("room 2", "talk-2"); await f.pass(5_000);
+  assert.deepEqual([f.state(), (f.share.view as { people?: unknown }).people, f.log, f.share.maySee("eve")], ["asking", [{ username: "eve", name: "EVE" }], [], false]);
+  f.share.showToAll(); await flush(); assert.deepEqual([f.state(), f.log, f.share.maySee("eve")], ["on", ["shown in room 2"], true]);
+});
+
+test("somebody comes while the window is being chosen: the same question, also when the first viewer is still there", async () => {
+  for (const people of [["ann", "eve"], ["eve"]]) {
+    const f = presenter(); f.says(talk("talk-1", ["ann"], "meeting")); await f.enter("room 1", "talk-1"); let give!: (tracks: readonly never[]) => void; f.chooseWith(() => new Promise(resolve => { give = resolve; }));
+    const chosen = f.share.start(); f.says(talk("talk-1", people, "meeting")); give([screen().track]); await chosen; await flush();
+    assert.deepEqual([f.state(), (f.share.view as { people?: { username: string }[] }).people?.map(person => person.username), f.log], ["asking", ["eve"], []]);
+  }
+});
+
+test("the line goes before the screen was ever shown: only the people of that moment get it without a question", async () => {
+  for (const [who, state, log] of [["ann", "on", ["shown in room 2"]], ["bob", "asking", []]] as const) {
+    const f = presenter(); f.says(talk("talk-1", ["ann"])); await f.enter("room 1", "talk-1"); f.share.lineChanged(false); await f.share.start(); f.lost(); f.says(null);
+    await f.pass(40_000); f.says(talk("talk-2", [who])); await f.enter("room 2", "talk-2"); assert.deepEqual([f.state(), f.log], [state, log]);
+  }
+});
+
+test("Share pressed while nobody is there: nobody has been chosen, so the first one is asked about", async () => {
+  const f = presenter(); f.says(talk("talk-1", [], "meeting")); await f.enter("room", "talk-1"); await f.share.start(); await flush(); assert.deepEqual([f.state(), f.log], ["paused", []]);
+  f.says(talk("talk-1", ["eve"], "meeting")); await flush(); assert.deepEqual([f.state(), f.log], ["asking", []]);
+});
+
+test("the last viewer leaves a meeting room: the screen is paused, a stranger is asked about, the same viewer sees it again at once", async () => {
+  const left = async () => { const f = await sharing(["ann"], "meeting"); f.says(talk("talk-1", [], "meeting")); assert.deepEqual([f.state(), (f.share.view as { why?: string }).why], ["paused", "alone"]); await f.pass(25_000); return f; };
+  const stranger = await left(); stranger.says(talk("talk-1", ["eve"], "meeting")); assert.deepEqual([stranger.state(), stranger.share.maySee("eve")], ["asking", false]); stranger.share.showToAll(); assert.deepEqual([stranger.state(), stranger.share.maySee("eve")], ["on", true]);
+  const same = await left(); same.says(talk("talk-1", ["ann"], "meeting")); assert.deepEqual([same.state(), same.log], ["on", ["shown in room 1"]]);
+  await same.pass(SHARE_PAUSE_LIMIT_MS); assert.equal(same.state(), "on", "the time alone counts no more");
+  const swapped = await sharing(["ann"], "meeting"); swapped.says(talk("talk-1", ["eve"], "meeting")); assert.equal(swapped.state(), "asking", "also when one goes as the other comes");
+});
+
+test("alone in a meeting room the screen ends after 2 minutes, and a short loss of the line in between does not begin the time again", async () => {
+  const f = await sharing(["ann"], "meeting"); f.says(talk("talk-1", [], "meeting")); await f.pass(60_000); f.says(null); assert.equal(f.state(), "paused"); await f.pass(30_000); f.lost(); f.says(talk("talk-1", [], "meeting")); await f.enter("room 2", "talk-1");
+  await f.pass(29_000); assert.equal(f.live(), true); await f.pass(1_000); assert.deepEqual([f.state(), f.live()], ["ended", false]);
+});
+
+test("people are there, but the presenter does not take part: the reason is not that nobody is there", async () => {
+  for (const mode of ["listen", "off"] as const) { const f = await sharing(); f.lost(); f.says(talk("talk-2", ["ann", "bob"]), { mode }); assert.deepEqual([f.state(), (f.share.view as { why?: string }).why], ["paused", "outside"]); }
 });
 
 test("stop works at every moment and lets go of the screen at once", async () => {
@@ -111,13 +157,13 @@ test("a status without voice, and only listening from now on, end it", async () 
 });
 
 test("while the office line is lost the old conversation goes on in its room, whatever the office says about the next one", async () => {
-  const f = await sharing(); f.says(null); assert.equal(f.state(), "on"); f.says(talk("talk-2", ["bob"])); assert.deepEqual([f.state(), (f.share.view as { unseenBy?: unknown[] }).unseenBy], ["on", []]); assert.equal(f.share.maySee("proximity", "bob"), false);
+  const f = await sharing(); f.says(null); assert.equal(f.state(), "on"); f.says(talk("talk-2", ["bob"])); assert.deepEqual([f.state(), (f.share.view as { unseenBy?: unknown[] }).unseenBy], ["on", []]); assert.equal(f.share.maySee("bob"), false);
 });
 
 test("the page never says that somebody sees the screen while the line does not work", async () => { const f = await sharing(); f.share.lineChanged(false); assert.equal(f.state(), "paused"); assert.equal(isCapturing(f.share.view), true); f.share.lineChanged(true); assert.equal(f.state(), "on"); assert.equal(f.log.length, 1); });
 
 test("a voice server that refuses the picture is asked again", async () => {
-  const f = presenter(); f.says(talk("talk-1", ["ann"])); await f.enter("room", "talk-1"); f.refuse(true); await f.share.start(); await flush(); assert.equal(f.state(), "paused"); f.refuse(false); await f.pass(SHARE_PUBLISH_RETRY_MS); assert.equal(f.state(), "on");
+  const f = presenter(); f.says(talk("talk-1", ["ann"])); await f.enter("room", "talk-1"); f.refuse(true); await f.share.start(); await flush(); assert.equal(f.state(), "starting"); f.refuse(false); await f.pass(SHARE_PUBLISH_RETRY_MS); assert.equal(f.state(), "on");
 });
 
 test("a window chosen after the person has left is let go, and a choice that was cancelled is explained", async () => {

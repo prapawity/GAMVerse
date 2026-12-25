@@ -1,8 +1,10 @@
+import { serverText } from "../words/serverText";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Room } from "@colyseus/sdk";
 import { PRIVATE_ZONE_ACCESS_REQUEST_EVENT, PRIVATE_ZONE_COMMAND_EVENT, type PrivateZoneAccessSnapshot } from "@gammyverse/shared";
 import type { ConversationTransport } from "../media/conversationState";
 import { ConversationAccessState, observeConversationAccess, privateActionEnabled, type ConversationAccessZone, type PrivateZoneAction } from "./conversationAccessState";
+import { DoorQuestion } from "./doorQuestion";
 import { useConversationRequest } from "./useConversationRequest";
 
 const ACCESS_CLOCK_INTERVAL_MS = 1_000;
@@ -27,16 +29,18 @@ export function useConversationAccess(props: ConversationAccessProps) {
   const request = useConversationRequest(scopeRoom);
   const [accepted, setAccepted] = useState<{ owner: ConversationAccessState; snapshot: PrivateZoneAccessSnapshot } | null>(null);
   const [nowMs, setNowMs] = useState(Date.now);
+  /** Pressed by somebody, so its error is shown. */
   const sync = useCallback(() => owner ? request.send(PRIVATE_ZONE_ACCESS_REQUEST_EVENT, { zoneId: owner.zoneId }) : false, [owner, request.send]);
   useEffect(() => {
     if (!owner || !scopeRoom) return;
+    const question = new DoorQuestion(requestId => scopeRoom.send(PRIVATE_ZONE_ACCESS_REQUEST_EVENT, { zoneId: owner.zoneId, requestId }));
     const dispose = observeConversationAccess(owner, scopeRoom, {
       snapshotChanged: snapshot => setAccepted({ owner, snapshot }),
-      resultReceived: result => request.acknowledge(result.requestId, result.ok ? null : result.error || REQUEST_FAILED_LABEL),
+      resultReceived: result => { if (!question.answered(result.requestId, result.ok)) request.acknowledge(result.requestId, result.ok ? null : (result.error ? serverText(result.error) : REQUEST_FAILED_LABEL)); },
     });
-    sync();
-    return dispose;
-  }, [owner, scopeRoom, sync, request.acknowledge]);
+    question.ask();
+    return () => { question.stop(); dispose(); };
+  }, [owner, scopeRoom, request.acknowledge]);
   const snapshot = accepted?.owner === owner ? accepted.snapshot : null;
   const hasDeadline = Boolean((snapshot?.ownKnock?.state === "pending" && snapshot.ownKnock.expiresAtMs > nowMs)
     || (snapshot?.leaseExpiresAtMs && snapshot.leaseExpiresAtMs > nowMs)

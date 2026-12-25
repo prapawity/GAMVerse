@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { isOfficeDeskChangeResult, isOfficeDeskSnapshot, type OfficeDeskChangeResult, type OfficeDeskSnapshot } from "@gammyverse/shared";
 import { plainText } from "../entry/plainRequest";
 
@@ -5,13 +6,19 @@ export type DeskFetch = (url: string, init: RequestInit) => Promise<Response>;
 export type OfficeDesksContext = { endpoint: string; officeId: string | null; username: string | null; sessionKey: string | null; configVersion: number };
 export type OfficeDesksState = OfficeDeskSnapshot & { pendingDeskId: string | null; loading: boolean; error: string | null };
 const INITIAL_CONFIG_VERSION = 0;
+export const QUIET_RETRY_FIRST_MS = 2_000;
+export const QUIET_RETRY_LONGEST_MS = 30_000;
 const INVALID_RESPONSE_LABEL = "The desk service returned an invalid response.";
 const UNAVAILABLE_LABEL = "Desk management is temporarily unavailable. Please try again.";
 const STALE_DESKS_LABEL = "Desk information is updating. Refresh and try again.";
 const MISSING_DESK_LABEL = "This desk no longer exists. Refresh the office and try again.";
 const emptyState = (): OfficeDesksState => ({ desks: [], configVersion: INITIAL_CONFIG_VERSION, pendingDeskId: null, loading: false, error: null });
 type ActiveOfficeDesksContext = OfficeDesksContext & { officeId: string; username: string; sessionKey: string };
-type RequestContext = { epoch: number; sequence: number; context: ActiveOfficeDesksContext };
+type RequestContext = { epoch: number; sequence: number; quiet?: boolean; context: ActiveOfficeDesksContext };
+
+const NO_DESKS: OfficeDesksState["desks"] = [];
+/** Desks of an older map are not shown. The empty list is always the same one: whoever watches the list must not see a change with every draw. */
+export const desksForMap = (state: OfficeDesksState, mapVersion: number): OfficeDesksState => state.configVersion < mapVersion ? { ...state, desks: NO_DESKS } : state;
 
 export class OfficeDesksController {
   private context: OfficeDesksContext | null = null;
@@ -21,6 +28,8 @@ export class OfficeDesksController {
   private refreshSequence = 0;
   private mutationSequence = 0;
   private state = emptyState();
+  private quietTimer: ReturnType<typeof setTimeout> | undefined;
+  private quietFailures = 0;
   private readonly listeners = new Set<() => void>();
   constructor(private readonly fetcher: DeskFetch = (url, init) => fetch(url, init)) {}
   get snapshot() { return this.state; }
@@ -38,27 +47,41 @@ export class OfficeDesksController {
     if (!previous || previous.endpoint !== context.endpoint || previous.officeId !== context.officeId || previous.username !== context.username || previous.sessionKey !== context.sessionKey) {
       this.epoch += 1;
       this.acceptedSequence = 0;
+      this.quietFailures = 0;
+      clearTimeout(this.quietTimer);
       this.publish(emptyState());
     } else if (context.configVersion > this.state.configVersion) {
       this.publish({ ...this.state, desks: [] });
     }
   }
-  readonly refresh = async (): Promise<void> => {
+  /** The person asked for it: they read why it did not work. */
+  readonly refresh = () => this.read(false);
+  /** The app reads by itself. A failure is nothing the person did or can repair, so it is only tried again. */
+  readonly refreshQuietly = () => this.read(true);
+  private async read(quiet: boolean): Promise<void> {
     const request = this.requestContext();
     if (!request) return;
+    clearTimeout(this.quietTimer);
+    request.quiet = quiet;
     this.refreshSequence = request.sequence;
-    this.publish({ ...this.state, loading: true, error: null });
+    this.publish({ ...this.state, loading: true, ...(quiet ? {} : { error: null }) });
     try {
       const payload = await this.fetchPayload(request, "", "GET");
       if (!this.current(request)) return;
       if (!isOfficeDeskSnapshot(payload) || !this.belongsToOffice(payload, request)) throw new Error(INVALID_RESPONSE_LABEL);
-      this.accept(payload, request);
+      if (this.accept(payload, request)) this.quietFailures = 0; else this.readAgainLater(request);
     } catch (error) {
       this.fail(request, error, this.refreshSequence);
     } finally {
       if (this.current(request) && request.sequence === this.refreshSequence) this.publish({ ...this.state, loading: false });
     }
-  };
+  }
+  private readAgainLater(request: RequestContext) {
+    if (!request.quiet || !this.current(request) || request.sequence !== this.refreshSequence) return;
+    clearTimeout(this.quietTimer);
+    this.quietTimer = setTimeout(() => void this.refreshQuietly(), Math.min(QUIET_RETRY_LONGEST_MS, QUIET_RETRY_FIRST_MS * 2 ** this.quietFailures));
+    this.quietFailures += 1;
+  }
   readonly claim = (deskId: string) => this.change(deskId, "claim");
   readonly unclaim = (deskId: string) => this.change(deskId, "unclaim");
   private publish(state: OfficeDesksState) {
@@ -78,7 +101,7 @@ export class OfficeDesksController {
   private accept(payload: OfficeDeskSnapshot, request: RequestContext) {
     const minimumVersion = Math.max(this.context?.configVersion ?? INITIAL_CONFIG_VERSION, this.state.configVersion);
     if (payload.configVersion < minimumVersion) {
-      if (this.state.configVersion < minimumVersion) this.publish({ ...this.state, error: STALE_DESKS_LABEL });
+      if (this.state.configVersion < minimumVersion && !request.quiet) this.publish({ ...this.state, error: STALE_DESKS_LABEL });
       return false;
     }
     if (payload.configVersion === this.state.configVersion && request.sequence < this.acceptedSequence) return false;
@@ -94,13 +117,14 @@ export class OfficeDesksController {
       throw error;
     });
     if (!response.ok) {
-      const message = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? payload.error : UNAVAILABLE_LABEL;
+      const message = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? serverText(payload.error) : UNAVAILABLE_LABEL;
       throw new Error(message);
     }
     return payload;
   }
   private fail(request: RequestContext, error: unknown, latestSequence: number) {
     if (!this.current(request) || request.sequence !== latestSequence || request.sequence < this.acceptedSequence) return;
+    if (request.quiet) { this.readAgainLater(request); return; }
     this.publish({ ...this.state, error: plainText(error, UNAVAILABLE_LABEL) });
   }
   private async change(deskId: string, action: "claim" | "unclaim"): Promise<OfficeDeskChangeResult | null> {

@@ -12,7 +12,6 @@ export const SETTINGS = {
   "settings.letters125": { th: "ใหญ่", en: "Large" },
   "settings.letters150": { th: "ใหญ่มาก", en: "Largest" },
   "settings.language": { th: "ภาษา", en: "Language" },
-  "settings.languageSoon": { th: "หน้าที่ยังไม่ได้แปล จะเป็นภาษาอังกฤษไปก่อน", en: "Screens that are not translated yet stay in English for now" },
   "settings.light": { th: "สีของหน้าจอ", en: "Colours" },
   "settings.day": { th: "สว่าง", en: "Light" },
   "settings.evening": { th: "มืด", en: "Dark" },

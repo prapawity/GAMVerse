@@ -1,7 +1,0 @@
-/* The list of voices in the middle (z-index 20, up to 384px wide) must never cover the buttons of the shared screen. */
-.office-experience .office-context-overlay:has(.share-bar) { z-index: 21; }
-.office-context-notice.share-bar { box-sizing: border-box; max-width: max(240px, calc(50vw - 192px - 108px)); border-width: 2px; font-size: 16px; }
-.office-context-notice.share-bar.is-on { border-color: #1f7a4d; }
-.office-context-notice.share-bar.is-waiting { border-color: #b26a00; }
-.office-context-notice.share-bar button { min-height: 44px; padding: 8px 16px; font-size: 16px; font-weight: 600; }
-.office-context-notice.share-bar .share-bar-stop { border-color: #a32626; background: #a32626; color: #fff; }

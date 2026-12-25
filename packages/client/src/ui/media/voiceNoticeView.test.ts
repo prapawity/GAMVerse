@@ -11,8 +11,8 @@ test("nothing is said while voice works, and one sentence with its button while 
   assert.equal(voiceNoticeView({ ...fine, reconnecting: true, problem: "noAnswer" })!.text, "voiceLine.noAnswer");
 });
 test("a microphone that a loss has switched off is named, with the button that turns it on", () => {
-  assert.deepEqual(voiceNoticeView({ ...fine, microphone: "waiting" }), { text: "voiceLine.micWaiting", actions: ["turnOn"] });
+  assert.deepEqual(voiceNoticeView({ ...fine, microphone: "waiting" }), { text: "voiceLine.micWaiting", actions: ["turnOn", "leaveOff"] });
   assert.deepEqual(voiceNoticeView({ ...fine, microphone: "off" }), { text: "voiceLine.micOff", actions: ["turnOn", "close"] });
-  assert.deepEqual([voiceNoticeView({ ...fine, microphone: "waiting", canTurnOn: false })!.actions, voiceNoticeView({ ...fine, microphone: "off", canTurnOn: false })!.actions], [[], ["close"]], "alone there is nobody to speak to");
+  assert.deepEqual([voiceNoticeView({ ...fine, microphone: "waiting", canTurnOn: false })!.actions, voiceNoticeView({ ...fine, microphone: "off", canTurnOn: false })!.actions], [["leaveOff"], ["close"]], "alone there is nobody to speak to");
   assert.equal(voiceNoticeView({ ...fine, reconnecting: true, microphone: "waiting" })!.text, "voiceLine.reconnecting", "without voice the button could do nothing");
 });

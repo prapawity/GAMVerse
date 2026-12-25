@@ -99,6 +99,20 @@ test("the returning network and a person who looks at the tab start the waiting 
   assert.equal(joins.length, 1, "it never takes the office away from another tab");
 });
 
+test("the page can say when it tries again, and says nothing while nothing is planned", context => {
+  context.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000 });
+  const rejoin = new OfficeRejoin(() => undefined, () => 1);
+  rejoin.openFor(OFFICE);
+  assert.equal(rejoin.nextTryAtMs, null);
+  rejoin.ended("lost");
+  assert.equal(rejoin.nextTryAtMs, 1_000 + REJOIN_FIRST_SPREAD_MS);
+  context.mock.timers.tick(REJOIN_FIRST_SPREAD_MS);
+  assert.equal(rejoin.nextTryAtMs, null, "the try runs now");
+  rejoin.ended("lost");
+  rejoin.ended("access");
+  assert.equal(rejoin.nextTryAtMs, null, "a decision about the person is not tried again");
+});
+
 test("only a return by itself is marked as one, and the server accepts what is sent", context => {
   const { rejoin } = harness(context);
   assert.deepEqual(rejoin.options, { tab: rejoin.tab });

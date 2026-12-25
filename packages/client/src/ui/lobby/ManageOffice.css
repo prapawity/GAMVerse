@@ -1,24 +1,11 @@
-.manager-notice { margin: 0 0 12px; color: var(--color-ink); font-size: 12px; line-height: 1.5; }
 /* With 100 members the parts below must stay within reach. */
 .manager-member-list { max-height: 380px; padding-right: 8px; overflow: auto; }
 .manager-member-list li > div:first-child { flex: 0 0 auto; }
-.member-actions { flex-wrap: wrap; justify-content: flex-end; }
-.manager-member-confirm { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
-.manager-member-confirm p { flex: 1 1 100%; margin: 0; color: var(--color-muted); font-size: 12px; line-height: 1.5; text-align: right; }
-.office-versions { display: grid; gap: 6px; margin-top: 20px; padding-top: 17px; border-top: 1px solid var(--color-border); }
-.office-versions > strong { color: var(--color-ink); font-size: 12px; }
-.office-versions > p { margin: 0; color: var(--color-muted); font-size: 12px; line-height: 1.5; }
-.office-versions ul { max-height: 260px; margin: 4px 0 0; padding: 0; overflow: auto; list-style: none; }
-.office-versions li, .deleted-offices li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--color-border); }
-.office-versions li > div:first-child, .deleted-offices li > div { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
-.office-versions li strong, .deleted-offices li strong { color: var(--color-ink); font-size: 12px; overflow-wrap: anywhere; }
-.office-versions li small, .deleted-offices li small { color: var(--color-muted); font-size: 12px; }
-.office-version-confirm { display: flex; flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.office-version-confirm p { flex: 1 1 100%; margin: 0; color: var(--color-muted); font-size: 12px; line-height: 1.5; }
+.deleted-offices li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.deleted-offices li > div { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.deleted-offices li strong { color: var(--color-ink); font-size: 14px; overflow-wrap: anywhere; }
+.deleted-offices li small { color: var(--color-muted); font-size: 14px; }
 .deleted-offices { margin-top: 22px; }
 .deleted-offices h3 { margin: 0 0 6px; color: var(--color-ink); font-size: 14px; }
 .deleted-offices ul { margin: 0; padding: 0; list-style: none; }
 /* A real dialog: the keyboard stays in it and Escape closes it. */
-.workspace-dialog.office-management-dialog { width: min(620px, calc(100vw - 32px)); max-width: none; margin: auto; overflow: auto; }
-.workspace-dialog.office-management-dialog > .manager-dialog { width: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; }
-.office-management-dialog h2:focus { outline: none; }

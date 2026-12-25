@@ -29,3 +29,10 @@ test("names stay close to people who hold nothing, or something small", () => {
   for (const facing of [0, 1, 2, 3] as const) assert.equal(nameAboveFeet("coffee", facing), nameAboveFeet(undefined, facing), "a name does not jump when somebody with a cup turns around");
   assert.ok(nameAboveFeet("umbrella-open", 0) > nameAboveFeet(undefined, 0));
 });
+
+test("names on the map have the sign of a free person and are drawn half as large again at 150 %", () => {
+  const players = new Map([["alice", { x: 0, z: 0, rotation: 0, displayName: "Alice", username: "alice", status: "available" } as Map2dPlayer]]), at = (scale: number) => placeMap2dNameTags(canvas, projection, players, null, NOBODY, NOBODY, [], scale)[0];
+  assert.equal(at(1).badge?.icon, "✓");
+  assert.equal(at(1.5).heightPx - at(1).heightPx, 8);
+  assert.equal(at(1).widthPx, 5 * LETTER_PX + 18 + 22); assert.equal(at(1.5).widthPx, 5 * LETTER_PX + 18 + 30, "the sign grows with them");
+});

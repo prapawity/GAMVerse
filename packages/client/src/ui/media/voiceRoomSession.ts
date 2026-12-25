@@ -1,8 +1,11 @@
 import { enableDevice } from "./deviceFallback";
 import { mediaControlError, voiceConnectionError, type MediaControlSource } from "./mediaControlError";
-import type { RoomEvent, LocalTrack, LocalTrackPublication, RoomEventCallbacks, TrackEvent, TrackPublishOptions } from "livekit-client";
+import type { RoomEvent, LocalTrack, LocalTrackPublication, RoomEventCallbacks, TrackEvent } from "livekit-client";
 import { isVoiceAuthorizationDenied, isVoiceSignInEnded } from "./voiceToken";
+import { isStillCaptured, type RetainedTrack } from "./retainedTrack";
 import { keepsAudience, voiceTargetKey, type VoiceTarget } from "./voiceTarget";
+import { VoicePathTrust } from "./voicePath";
+import { retainable, RETAINABLE_TRACK_SOURCES, SOURCES_WITHOUT_SCREEN, VOICE_MICROPHONE_SOURCE } from "./voiceMediaTracks";
 import { VoiceTries } from "./voiceProblem";
 import { browserTimer, leftInTime, VOICE_CONNECT_LIMITS, VOICE_FAILURE_REASON_LIMIT_MS, VOICE_MEDIA_RELEASE_ATTEMPTS, VOICE_REPAIR_SPREAD_MS, voiceRetryDelayMs, voiceTicketLimitMs, type Schedule } from "./voiceRetry";
 import { VoiceRoomLine } from "./voiceRoomLine";
@@ -11,15 +14,9 @@ import { DEVICE_STOPPED_LABELS, MUTED_BY_COLLEAGUE_LABELS, type VoiceMediaStopRe
 
 /** How long captured camera/screen waits for the same audience to return after the target goes null. */
 export const VOICE_MEDIA_HOLD_MS = 30_000;
-const VOICE_CAMERA_SOURCE = "camera";
-const VOICE_SCREEN_SHARE_SOURCE = "screen_share";
-const VOICE_SCREEN_SHARE_AUDIO_SOURCE = "screen_share_audio";
-const VOICE_MICROPHONE_SOURCE = "microphone";
-const SCREEN_SOURCES = [VOICE_SCREEN_SHARE_SOURCE, VOICE_SCREEN_SHARE_AUDIO_SOURCE];
 export const VOICE_AUDIO_CAPTURE_OPTIONS = { autoGainControl: true, echoCancellation: true, noiseSuppression: true, voiceIsolation: true };
 
 type QueuedControl<R> = { generation: number; run: (room: R) => Promise<unknown>; finish: () => void; source?: MediaControlSource };
-type RetainedTrack = { track: LocalTrack; source: string; options?: TrackPublishOptions };
 
 export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   private target: VoiceTarget | null = null;
@@ -28,6 +25,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   private adapter: VoiceRoomAdapter<R> | null = null;
   private line: VoiceRoomLine | null = null;
   private readonly tries = new VoiceTries();
+  private readonly pathTrust = new VoicePathTrust();
   private readonly schedule: Schedule;
   /** What this session keeps on the way to the next room, and stops when it is left for good. */
   private readonly ownSources: readonly string[];
@@ -65,10 +63,12 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   isProximityTarget(): boolean { return this.target?.kind === "proximity"; }
   /** The person wants to be heard here, whether or not sound gets through at the moment. */
   get microphoneWanted(): boolean { return !this.state.muted; }
+  /** Sound gets through at this moment. */
+  get heard(): boolean { return this.state.connected; }
 
   constructor(private readonly dependencies: VoiceSessionDependencies<R>, private readonly listener: VoiceSessionListener<R>) {
     this.schedule = dependencies.schedule ?? browserTimer;
-    this.ownSources = [VOICE_CAMERA_SOURCE, VOICE_MICROPHONE_SOURCE, ...(dependencies.screenElsewhere ? [] : SCREEN_SOURCES)];
+    this.ownSources = dependencies.screenElsewhere ? SOURCES_WITHOUT_SCREEN : RETAINABLE_TRACK_SOURCES;
     this.state.muted = dependencies.initialMuted ?? true;
     this.teardown = dependencies.previousTeardown ?? Promise.resolve();
   }
@@ -130,14 +130,19 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.publish({ target: null });
     return this.teardown;
   }
-  suspend(reason: "browser" | "realtime" = "browser"): void {
+  /** keepMedia false: these people cannot come back to the same place, so camera, screen and microphone stop at once. */
+  suspend(reason: "browser" | "realtime" = "browser", keepMedia = true): void {
     if (this.disposed) return;
     this.suspensionReasons.add(reason);
     this.log("suspend", { reason });
-    if (this.suspended) return;
-    this.suspended = true;
-    // The audience is unchanged until resume proves otherwise, so keep captured tracks on hold.
-    this.invalidate(true, "connection-lost");
+    if (!this.suspended) {
+      this.suspended = true;
+      // The audience is unchanged until resume proves otherwise, so keep captured tracks on hold.
+      this.invalidate(true, "connection-lost");
+    }
+    if (keepMedia) return;
+    this.localVideoActive = false;
+    this.discardRetainedMedia("connection-lost");
   }
   resume(target: VoiceTarget | null, reason: "browser" | "realtime" = "browser"): void {
     if (this.disposed) return;
@@ -205,11 +210,11 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.publish({ connected: false, busy: false });
     if (room && preserveMedia && room.localParticipant.audioTrackPublications && room.localParticipant.videoTrackPublications
       && room.localParticipant.publishTrack && room.localParticipant.unpublishTrack) {
-      this.retainedTracks = this.retainedTracks.filter(({ track }) => track.mediaStreamTrack.readyState === "live");
+      this.retainedTracks = this.retainedTracks.filter(isStillCaptured);
       const publications = [...room.localParticipant.audioTrackPublications.values(), ...room.localParticipant.videoTrackPublications.values()];
       const retained = new Map(this.retainedTracks.map(item => [item.track, item]));
       for (const publication of publications) {
-        const item = this.retainable(publication);
+        const item = retainable(publication, this.state.muted, this.ownSources);
         if (item) retained.set(item.track, item);
         // Switched off while it was still being published.
         else if (this.state.muted && String(publication.source) === VOICE_MICROPHONE_SOURCE) publication.track?.stop();
@@ -233,13 +238,6 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
         this.stopRetainedTracks();
       }
     }
-  }
-  /** What may be published again in the next room. A microphone that was switched off never is. */
-  private retainable(publication: LocalTrackPublication): RetainedTrack | null {
-    const { track, options } = publication;
-    const source = String(publication.source);
-    if (!track || publication.isMuted || !this.ownSources.includes(source) || (source === VOICE_MICROPHONE_SOURCE && this.state.muted)) return null;
-    return { track, source, ...(options ? { options } : {}) };
   }
   private disconnect(room: R): void {
     // Start immediately to cancel pending connect, but join waits for teardown.
@@ -301,13 +299,11 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       const mediaError = this.retainedTracks.length ? await this.restoreRetainedTracks(room, generation) : await this.resetMedia(room, generation);
       if (!this.current(generation, room)) return;
       this.listener.localTracksChanged?.(room);
-      this.retries = 0;
       this.listener.speakersChanged?.(room);
       this.listener.participantsChanged?.(room);
       this.tries.reached("joined");
-      this.publish({ connected: true, busy: false, reconnecting: false, problem: null, error: mediaError });
+      this.publish({ error: mediaError });
       this.line?.joined();
-      void this.drainControls();
     } catch (cause) {
       if (!this.current(generation, room)) return;
       this.pendingRoom = null;
@@ -324,7 +320,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
         if (!publication.isDesired) publication.setSubscribed(true);
   }
   private async restoreRetainedTracks(room: R, generation: number): Promise<Error | null> {
-    const tracks = this.retainedTracks.filter(({ track }) => track.mediaStreamTrack.readyState === "live");
+    const tracks = this.retainedTracks.filter(isStillCaptured);
     this.retainedTracks = [];
     try {
       for (const { track, source, options } of tracks) {
@@ -412,7 +408,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.retainedTracks = this.retainedTracks.filter(({ source }) => source !== VOICE_MICROPHONE_SOURCE);
     this.publish({ muted: true });
   }
-  private fail(error: Error, delayMs?: number): void {
+  private fail(error: Error, firstDelayMs?: number): void {
     // The target is unchanged, so the audience is too: hold captured media for the recovery join.
     this.invalidate(true, "connection-lost");
     if (isVoiceAuthorizationDenied(error) || this.adapter?.authorizationDenied(error)) {
@@ -421,8 +417,9 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       this.publish({ error: voiceConnectionError(error), busy: false, reconnecting: false, problem: null, ...(isVoiceSignInEnded(error) ? { muted: true } : {}) }); return;
     }
     if (this.retries >= VOICE_MEDIA_RELEASE_ATTEMPTS) this.discardRetainedMedia("connection-lost");
-    this.publish({ error: null, busy: true, reconnecting: true, problem: this.tries.failed(this.adapter?.pathTimedOut?.(error) ?? false) });
-    const waitMs = delayMs ?? voiceRetryDelayMs(this.retries, this.random());
+    const problem = this.tries.failed(this.adapter?.pathTimedOut?.(error) ?? false);
+    this.publish({ error: null, busy: true, reconnecting: true, problem });
+    const waitMs = this.retries === 0 && firstDelayMs !== undefined ? firstDelayMs : voiceRetryDelayMs(this.retries, this.random(), problem);
     this.retries++;
     const generation = this.generation;
     this.cancelRetry = this.schedule(() => {
@@ -448,17 +445,18 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     bind(events.SignalConnected, () => { if (this.current(generation, room)) this.tries.reached("path"); });
     this.line = new VoiceRoomLine(room, events, adapter.path, {
       works: works => { if (this.current(generation, room)) this.lineWorks(room, works); },
+      steady: () => { if (this.current(generation, room)) this.retries = 0; },
       lost: () => {
         if (!this.current(generation, room)) return;
         this.log("line lost, joining again");
         this.fail(new Error("Nothing arrives from the voice server any more."), this.random() * VOICE_REPAIR_SPREAD_MS);
       },
-    }, this.schedule);
+    }, this.schedule, this.pathTrust, this.retries > 0);
     this.bindMediaEvents(bind, room, events, generation, target);
     this.detachListeners = () => removers.forEach(remove => remove());
   }
   private lineWorks(room: R, works: boolean): void {
-    this.log(works ? "line works again" : "line does not work");
+    this.log(works ? "line works" : "line does not work");
     this.publish({ connected: works, busy: !works, reconnecting: !works, ...(works ? { problem: null } : {}) });
     if (!works) return;
     this.subscribeRemoteTracks(room);
@@ -477,8 +475,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     });
     bind(events.LocalTrackUnpublished, publication => {
       if (!this.current(generation, room)) return;
-      const item = this.retainable(publication);
-      if (item?.track.mediaStreamTrack.readyState === "live") this.retainedTracks = [...this.retainedTracks.filter(({ track }) => track !== item.track), item];
+      const item = retainable(publication, this.state.muted, this.ownSources);
+      if (item && isStillCaptured(item)) this.retainedTracks = [...this.retainedTracks.filter(({ track }) => track !== item.track), item];
       // Ended by the person or by the browser's own button: that is no news when the room is left later.
       this.localVideoActive = this.sendsVideo(room);
       this.listener.localTracksChanged?.(room);
@@ -525,8 +523,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     if (source === VOICE_MICROPHONE_SOURCE ? this.state.muted : this.runningControl?.source === source) return;
     if (!(source in MUTED_BY_COLLEAGUE_LABELS)) return;
     if (source === VOICE_MICROPHONE_SOURCE) this.publish({ muted: true });
-    const labels = publication.track && this.endedTracks.has(publication.track) ? DEVICE_STOPPED_LABELS : MUTED_BY_COLLEAGUE_LABELS;
-    this.listener.notice?.(labels[source]);
+    const stopped = publication.track && this.endedTracks.has(publication.track) ? source : undefined;
+    this.listener.notice?.((stopped ? DEVICE_STOPPED_LABELS : MUTED_BY_COLLEAGUE_LABELS)[source], stopped);
   }
   control(run: (room: R) => Promise<unknown>, source?: MediaControlSource): Promise<void> {
     if (!this.target || this.suspended || this.disposed) return Promise.resolve();

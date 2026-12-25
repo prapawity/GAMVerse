@@ -1,4 +1,5 @@
 import type { DisconnectReason, LocalParticipant, LocalTrackPublication, RemoteParticipant, RemoteTrack, RemoteTrackPublication, RoomConnectOptions, RoomEvent, RoomEventCallbacks } from "livekit-client";
+import type { MediaControlSource } from "./mediaControlError";
 import type { VoicePath } from "./voicePath";
 import type { VoiceProblem } from "./voiceProblem";
 import type { Schedule } from "./voiceRetry";
@@ -35,8 +36,8 @@ export interface VoiceSessionListener<R extends VoiceRoom> {
   trackSubscribed?(room: R, track: RemoteTrack, publication: RemoteTrackPublication, participant: RemoteParticipant, target: VoiceTarget): void;
   trackUnsubscribed?(room: R, track: RemoteTrack, participant: RemoteParticipant): void;
   mediaStopped?(reason?: VoiceMediaStopReason): void;
-  /** Something the person did not do themselves, in words for the person. */
-  notice?(message: string): void;
+  /** Something the person did not do themselves, in words for the person. `stopped`: this device went away by itself. */
+  notice?(message: string, stopped?: MediaControlSource): void;
 }
 export interface VoiceRoomAdapter<R extends VoiceRoom> {
   room: R;

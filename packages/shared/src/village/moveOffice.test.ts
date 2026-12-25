@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createCampusOfficeDraft, readRoomLayout, type RoomLayout, type RoomLayoutZone } from "../index.js";
 import { moveOfficeToVillage } from "./moveOffice.js";
+import { teamHouses } from "./teamHouses.js";
 import { villageProblems } from "./villageRules.js";
 
 const campus = (teamCount: number, peoplePerTeam: number, teamNames?: string[]): RoomLayout =>
@@ -51,7 +52,17 @@ test("only what people placed themselves is stored, and an empty office becomes 
   assert.deepEqual(villageProblems(layout), []);
 });
 
-test("moving a second time changes nothing about the desks", () => {
-  const once = moveOfficeToVillage(campus(2, 6)).layout, twice = moveOfficeToVillage(once).layout;
-  assert.deepEqual(desks(twice).map((desk) => desk.id).sort(), desks(once).map((desk) => desk.id).sort());
+test("moving a second time changes nothing about the desks, tables and rooms", () => {
+  const once = moveOfficeToVillage(campus(2, 6, ["Sales", "บัญชี"])).layout, twice = moveOfficeToVillage(once), named = (layout: RoomLayout) => layout.zones.filter(({ kind }) => kind !== "place").map(({ id, name }) => `${id} ${name}`).sort();
+  assert.deepEqual(named(twice.layout), named(once));
+  assert.equal(twice.roomFor.size, 0, "every meeting finds its own room again");
+});
+
+test("the houses of a moved office know their team, their ground and their desks", () => {
+  // Seed by seed other designs, and with them other floor plans, get a turn.
+  for (const seed of [1, 2, 3]) {
+    const { layout } = moveOfficeToVillage(campus(5, 9, ["Sales", "บัญชี", "Design", "People", "Legal"]), { seed }), houses = teamHouses(layout);
+    assert.deepEqual(houses.map(({ name }) => name), ["Sales", "บัญชี", "Design", "People", "Legal"]);
+    houses.forEach(({ desks: own }, team) => assert.deepEqual(own.map(({ zoneId }) => zoneId), Array.from({ length: 9 }, (_, i) => `team-${team + 1}-office-0${i + 1}`)));
+  }
 });

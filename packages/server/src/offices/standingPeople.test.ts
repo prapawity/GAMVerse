@@ -11,13 +11,13 @@ const ADA = { username: "ada", x: 1, z: 2 };
 function call(body: unknown, token = TOKEN) {
   let status = 200, answer: unknown, asked = 0;
   const response = { sendStatus: (code: number) => { status = code; }, status: (code: number) => { status = code; return response; }, json: (value: unknown) => { answer = value; } } as unknown as HttpResponse;
-  officePeopleEndpoint(TOKEN, () => { asked += 1; return [ADA]; })({ header: () => token, body } as unknown as HttpRequest, response);
+  officePeopleEndpoint(TOKEN, () => { asked += 1; return { names: ["Ada"], people: [ADA] }; })({ header: () => token, body } as unknown as HttpRequest, response);
   return { status, answer, asked };
 }
 
 test("only the API may ask where people stand", () => {
   assert.deepEqual(call({ officeId: OFFICE_ID }, "wrong"), { status: 401, answer: undefined, asked: 0 });
-  assert.deepEqual(call({ officeId: OFFICE_ID }), { status: 200, answer: { people: [ADA] }, asked: 1 });
+  assert.deepEqual(call({ officeId: OFFICE_ID }), { status: 200, answer: { names: ["Ada"], people: [ADA] }, asked: 1 });
   for (const body of [undefined, {}, { officeId: "x" }, { officeId: 4 }]) assert.equal(call(body).asked, 0);
 });
 

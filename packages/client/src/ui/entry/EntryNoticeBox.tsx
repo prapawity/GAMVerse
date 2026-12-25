@@ -1,21 +1,22 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { ENTRY_NOTICE_WORDS, NOTICE_BUTTONS, type EntryNotice } from "./entryNotice";
+import { useEffect, useId, useRef } from "react";
+import { Button } from "../kit";
+import { useWords } from "../words/useWords";
+import { noticeWords, type EntryNotice } from "./entryNotice";
+import { useCopied } from "./useCopied";
 
-/** Stands at the top of the page, has the keyboard focus, and stays until the person presses OK. */
+/** Stands at the top of the page, has the keyboard focus, and stays until the person closes it. */
 export function EntryNoticeBox({ notice, onClose }: { notice: EntryNotice; onClose(): void }) {
-  const ref = useRef<HTMLElement>(null), id = useId();
-  const [copied, setCopied] = useState<boolean | null>(null);
-  const [what, next] = ENTRY_NOTICE_WORDS[notice.kind];
-  useEffect(() => { setCopied(null); ref.current?.focus(); ref.current?.scrollIntoView({ block: "nearest" }); }, [notice]);
-  const copy = (text: string) => { void Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => setCopied(true), () => setCopied(false)); };
-  return <section ref={ref} className="entry-notice" role="alert" tabIndex={-1} aria-labelledby={id}>
+  const say = useWords(), ref = useRef<HTMLElement>(null), id = useId(), { copied, copy } = useCopied(notice);
+  const [what, next] = noticeWords(say, notice.kind);
+  useEffect(() => { ref.current?.focus(); ref.current?.scrollIntoView({ block: "nearest" }); }, [notice]);
+  return <section ref={ref} className="e-notice" role="alert" tabIndex={-1} aria-labelledby={id}>
     <h2 id={id}>{notice.title ?? what}</h2>
     <p>{[next, notice.more].filter(Boolean).join(" ")}</p>
-    {notice.copy && <p className="entry-copy">{notice.copy}</p>}
-    {copied !== null && <p role="status">{copied ? NOTICE_BUTTONS.copied : NOTICE_BUTTONS.notCopied}</p>}
-    <div className="entry-buttons">
-      {notice.copy && <button type="button" className="is-main" onClick={() => copy(notice.copy!)}>{NOTICE_BUTTONS.copy}</button>}
-      <button type="button" className={notice.copy ? undefined : "is-main"} onClick={onClose}>{NOTICE_BUTTONS.close}</button>
+    {notice.copy && <p className="e-copy">{notice.copy}</p>}
+    {copied !== null && <p role="status">{say(copied ? "notice.copied" : "notice.notCopied")}</p>}
+    <div>
+      {notice.copy && <Button kind="main" icon="copy" word={say("notice.copy")} onPress={() => copy(notice.copy!)} />}
+      <Button kind={notice.copy ? "quiet" : "main"} word={say("notice.close")} onPress={onClose} />
     </div>
   </section>;
 }

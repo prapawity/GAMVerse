@@ -72,6 +72,20 @@ test("without a list for this room nobody receives anything, and on the way out 
   assert.equal(f.calls.length, 2, "neither a lost office connection nor the next conversation changes this room");
 });
 
+test("who is near is remembered as it was at the loss, although the office empties its own list then", () => {
+  const near = new Set(["ben"]), calls: Entry[][] = []; const audience = new VoiceAudience(() => near, () => "anna"); const f = fixture().room(); const target = { kind: "proximity" as const, id: "group", conversationId: "talk-1" };
+  f.fake.localParticipant.setTrackSubscriptionPermissions = (_all, entries) => { calls.push(entries); };
+  audience.know({ ...talk("proximity", "group", "anna", "ben"), id: "talk-1" }); audience.enter(fixture().room().room, target); audience.keep(); near.clear();
+  audience.enter(f.room, target); f.say("connected", "connected"); assert.deepEqual(calls, [[{ participantIdentity: "ben-media", allowAll: true }]]);
+});
+
+test("the list kept for the loss ends with the conversation: the next one has its own people", () => {
+  const f = fixture(); const first = f.room(), next = f.room(); const target = { kind: "proximity" as const, id: "group", conversationId: "talk-1" };
+  f.audience.know({ ...talk("proximity", "group", "anna", "ben"), id: "talk-1" }); f.near("ben"); f.audience.enter(first.room, target); first.say("connected", "connected"); f.audience.keep();
+  f.audience.know({ ...talk("proximity", "group", "anna", "cleo"), id: "talk-2" }); f.near("cleo"); f.audience.enter(next.room, { ...target, conversationId: "talk-2" }); next.say("connected", "connected");
+  assert.deepEqual(f.heard(), ["cleo-media"]);
+});
+
 test("while the office line is lost exactly the same people receive me, also after the voice line was cut on the way", () => {
   const f = fixture(); const first = f.room(); const known = { ...talk("proximity", "group", "anna", "ben"), id: "talk-1" }; const target = { kind: "proximity" as const, id: "group", conversationId: "talk-1" };
   f.audience.know(known); f.near("ben"); f.audience.enter(first.room, target); first.say("connected", "connected"); assert.deepEqual(f.heard(), ["ben-media"]);
@@ -83,13 +97,13 @@ test("while the office line is lost exactly the same people receive me, also aft
 
 test("somebody who may not see the shared screen gets the voice and the camera, but neither the picture nor the sound of the screen", () => {
   const screen = { trackSid: "TR_screen", kind: "video", source: "screen_share" }, screenSound = { trackSid: "TR_sound", kind: "audio", source: "screen_share_audio" };
-  const people = ["ben", "cleo"].map(name => ({ ...person(name), username: name })); const rule = (_kind: string, username?: string) => username !== "cleo";
+  const people = ["ben", "cleo"].map(name => ({ ...person(name), username: name })); const rule = (username?: string) => username !== "cleo";
   assert.deepEqual(voiceAudience("proximity", people, new Set(["ben", "cleo"]), "anna", share(voice, camera, screen, screenSound), rule), [
     { participantIdentity: "ben-media", allowAll: true }, { participantIdentity: "cleo-media", allowAll: false, allowedTrackSids: ["TR_camera", "TR_voice"] }]);
   assert.deepEqual(voiceAudience("proximity", people, new Set(), "anna", share(voice, camera, screen), rule)[1], { participantIdentity: "cleo-media", allowAll: false, allowedTrackSids: ["TR_camera"] }, "far away as well");
 });
 test("a newcomer is kept from the screen in the very message that lets them into the conversation", () => {
-  const f = fixture(); f.audience.maySeeScreen = (_kind, username) => username !== "ben"; const { room, say } = f.room(); const known = talk("proximity", "group", "anna", "ben"); known.members.forEach(member => Object.assign(member, { username: member.sessionId }));
+  const f = fixture(); f.audience.maySeeScreen = username => username !== "ben"; const { room, say } = f.room(); const known = talk("proximity", "group", "anna", "ben"); known.members.forEach(member => Object.assign(member, { username: member.sessionId }));
   f.audience.know(known); f.near("ben"); f.audience.enter(room, { kind: "proximity", id: "group" }); say("connected", "connected"); assert.deepEqual([f.calls.length, f.heard()], [1, []]);
   f.audience.maySeeScreen = () => true; f.audience.refresh(); assert.deepEqual(f.heard(), ["ben-media"]);
 });

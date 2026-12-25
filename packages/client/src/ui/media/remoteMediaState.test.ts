@@ -214,3 +214,21 @@ test("a shared screen that was watched large is large again after an interruptio
   viewer.toggleSize(); viewer.setRoom(null); viewer.setRoom(second.room); viewer.refresh(second.room); assert.equal(viewer.snapshot.minimized, true, "small stays small");
   viewer.toggleSize(); viewer.setRoom(null); nowMs += SCREEN_SIZE_KEPT_MS + 1; viewer.setRoom(second.room); viewer.refresh(second.room); assert.equal(viewer.snapshot.minimized, true, "much later it is a new share");
 });
+
+test("who is in the voice room is known, told only when it changes, and forgotten with the room", () => {
+  const { room, transport, participant } = fixture(), viewer = new RemoteMediaViewerState();
+  viewer.setRoom(room); viewer.refresh(room);
+  const before = viewer.present; assert.deepEqual([...before], [participant.identity]);
+  viewer.refresh(room); assert.equal(viewer.present, before);
+  transport.remoteParticipants.delete(participant.identity); viewer.refresh(room); assert.equal(viewer.present.size, 0, "who has left the talk hears nothing");
+  viewer.setRoom(null); assert.equal(viewer.present.size, 0);
+});
+
+test("the camera that is looked at large keeps its place among many and takes no shared screen away", () => {
+  const people = Array.from({ length: 20 }, (_, at) => ({ identity: `p${at}-0123456789abcdef`, name: `P${at}`, lastSpokeAt: new Date(1000 - at), videoTrackPublications: new Map([["c", publication("camera", `c${at}`)]]) }));
+  people[0].videoTrackPublications.set("s", publication("screen_share", "s"));
+  const room = { state: "connected", remoteParticipants: new Map(people.map((one) => [one.identity, one])) } as unknown as Room, viewer = new RemoteMediaViewerState(), wanted = () => people[19].videoTrackPublications.get("c")!.isDesired;
+  viewer.setRoom(room); viewer.refresh(room); assert.equal(wanted(), false);
+  assert.equal(viewer.pin("p19"), true); assert.equal(viewer.pin("p19"), false, "the same face again must not draw the office again"); assert.equal(wanted(), true); assert.equal(selection(viewer)?.source, "screen_share");
+  viewer.pin(null); assert.equal(viewer.snapshot.selected?.source, "screen_share");
+});

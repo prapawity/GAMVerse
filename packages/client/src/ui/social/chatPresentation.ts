@@ -25,6 +25,9 @@ export function chatThreads(
   return ["nearby", "office", ...[...newest].sort((a, b) => later(a[1], b[1])).map(([thread]) => thread)];
 }
 
+/** A message as the office takes it. */
+export const chatPayload = (thread: string, text: string) => thread.startsWith(DM_THREAD_PREFIX) ? { scope: "dm", text, targetUsername: thread.slice(DM_THREAD_PREFIX.length) } : { scope: thread, text };
+
 export function chatThreadLabel(thread: string, summaries: readonly ChatThreadSummary[] = []): string {
   if (thread === "nearby") return "Nearby";
   if (thread === "office") return "Office";

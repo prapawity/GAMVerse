@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { WorkspaceDialog } from "../workspace/WorkspaceDialog";
+import { Button } from "../kit";
+import { useWords } from "../words/useWords";
+import { CalmDialog } from "../workspace/CalmDialog";
 import { createSessionWatch } from "./sessionWatch";
 
 interface SessionEndedPromptProps {
@@ -10,15 +12,10 @@ interface SessionEndedPromptProps {
   /** The person signed in again in another tab. */
   onRestored(): void;
 }
-const ignoreClose = () => {};
-const WORDS = {
-  endedTitle: "Please sign in again", ended: "Your sign-in has ended. Your microphone is off, and changes you make to the office are not saved until you sign in.", signIn: "Sign in",
-  pausedTitle: "This account is paused", paused: "Your microphone is off, and you are no longer in the office. Ask the person who looks after GAMVerse.", toStart: "Go to the start page",
-};
 
 /** Watches every API request while somebody is signed in, and asks them to sign in again when the session has ended. */
 export function SessionEndedPrompt({ endpoint, username, onEnded, onRestored }: SessionEndedPromptProps) {
-  const [ended, setEnded] = useState(false), [paused, setPaused] = useState(false);
+  const say = useWords(), [ended, setEnded] = useState(false), [paused, setPaused] = useState(false);
   const callbacks = useRef({ onEnded, onRestored });
   callbacks.current = { onEnded, onRestored };
   useEffect(() => {
@@ -38,11 +35,8 @@ export function SessionEndedPrompt({ endpoint, username, onEnded, onRestored }: 
     };
   }, [endpoint, username]);
   if (!ended) return null;
-  return <WorkspaceDialog labelledBy="session-ended-title" onClose={ignoreClose} className="platform-feature-disabled-dialog">
-    <section className="manager-dialog">
-      <h2 id="session-ended-title">{paused ? WORDS.pausedTitle : WORDS.endedTitle}</h2>
-      <p role="alert">{paused ? WORDS.paused : WORDS.ended}</p>
-      <button type="button" className="lobby-button primary" onClick={() => window.location.reload()}>{paused ? WORDS.toStart : WORDS.signIn}</button>
-    </section>
-  </WorkspaceDialog>;
+  return <CalmDialog width="narrow" title={say(paused ? "notice.paused.what" : "ended.title")}>
+    <p role="alert">{say(paused ? "ended.pausedText" : "ended.text")}</p>
+    <Button wide kind="main" word={say(paused ? "ended.toStart" : "entry.signIn")} onPress={() => window.location.reload()} />
+  </CalmDialog>;
 }

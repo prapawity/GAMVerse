@@ -7,6 +7,7 @@ export const SHARE_LINE = {
   "shareLine.newcomers": { th: "{names} เพิ่งมา ยังไม่เห็นจอของคุณ", en: "{names} just came and cannot see your screen yet" },
   "shareLine.pausedLine": { th: "หยุดแชร์จอชั่วคราว จะแชร์ต่อเมื่อเน็ตกลับมา", en: "Your screen is paused. It goes on when the connection is back" },
   "shareLine.pausedAlone": { th: "หยุดแชร์จอชั่วคราว ตอนนี้ไม่มีใครอยู่กับคุณ", en: "Your screen is paused. Nobody is with you now" },
+  "shareLine.pausedOutside": { th: "หยุดแชร์จอชั่วคราว เพราะคุณยังไม่ได้ร่วมคุยที่นี่", en: "Your screen is paused, because you do not take part in the talk here" },
   "shareLine.asking": { th: "หยุดแชร์จอชั่วคราว ให้ {names} เห็นด้วยไหม", en: "Your screen is paused. Show it to {names} too?" },
   "shareLine.ended": { th: "เลิกแชร์จอแล้ว เพราะหยุดไปนานเกิน 2 นาที", en: "Your screen is no longer shared. It was paused for over 2 minutes" },
   "shareLine.titleOn": { th: "กำลังแชร์จอ", en: "Sharing your screen" },

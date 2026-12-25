@@ -5,7 +5,7 @@ import type { VoiceTarget } from "./voiceTarget";
 type Listener = { sessionId: string; mediaIdentity: string; username?: string };
 type SharedTrack = Pick<LocalTrackPublication, "trackSid" | "kind"> & Partial<Pick<LocalTrackPublication, "source">>;
 /** Whether somebody may see my shared screen. */
-type ScreenRule = (kind: ConversationKind, username: string | undefined) => boolean;
+type ScreenRule = (username: string | undefined) => boolean;
 const everybody: ScreenRule = () => true;
 const isScreen = (track: SharedTrack): boolean => String(track.source).startsWith("screen_share");
 type AudienceRoom = { state: string; on(event: RoomEvent, listener: () => void): unknown; localParticipant: { trackPublications: ReadonlyMap<string, SharedTrack>; setTrackSubscriptionPermissions(allowAll: boolean, permissions: ParticipantTrackPermission[]): void } };
@@ -16,14 +16,14 @@ type Known = { conversation: KnownConversation | null; near: ReadonlySet<string>
 
 /**
  * Who receives what I share. Nobody outside the conversation gets anything, also not somebody who comes back to the
- * media room with an old ticket: the media server enforces this list. In a room every member gets everything. In the
+ * media room with an old ticket: the media server enforces this list. In a room every member hears everything. In the
  * open a group is a chain, so a member can be far away: that person may see my camera or screen, but gets no sound.
- * Somebody who has just walked up gets no screen and no sound of it until the presenter agrees (`share/screenShare.ts`).
+ * Somebody who comes while a screen is shared gets neither it nor its sound until the presenter agrees (`share/screenShare.ts`).
  */
 export function voiceAudience(kind: ConversationKind, members: readonly Listener[], nearbySessionIds: ReadonlySet<string>, localSessionId: string | null, shared: Iterable<SharedTrack>, maySeeScreen: ScreenRule = everybody): ParticipantTrackPermission[] {
   const tracks = [...shared].filter(track => track.trackSid);
   return members.filter(member => member.sessionId !== localSessionId).map(member => {
-    const hears = kind !== "proximity" || nearbySessionIds.has(member.sessionId), seesScreen = maySeeScreen(kind, member.username);
+    const hears = kind !== "proximity" || nearbySessionIds.has(member.sessionId), seesScreen = maySeeScreen(member.username);
     if (hears && seesScreen) return { participantIdentity: member.mediaIdentity, allowAll: true };
     const allowed = tracks.filter(track => (hears || String(track.kind) === "video") && (seesScreen || !isScreen(track)));
     return { participantIdentity: member.mediaIdentity, allowAll: false, allowedTrackSids: allowed.map(track => track.trackSid).sort() };

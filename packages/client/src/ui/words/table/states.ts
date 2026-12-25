@@ -13,7 +13,6 @@ export const STATES = {
   "state.noRightHelp": { th: "ขอสิทธิ์ได้จากผู้ดูแลออฟฟิศ", en: "Ask the people who run the office" },
   "line.lost": { th: "เน็ตหลุด กำลังต่อให้ใหม่", en: "Connection lost. Joining again" },
   "line.lostHelp": { th: "ตอนนี้ไม่มีใครได้ยินหรือเห็นคุณ", en: "Nobody hears or sees you now" },
-  "line.lostNext": { th: "ไมค์และกล้องจะกลับมาเอง", en: "Mic and camera come back by themselves" },
   "line.try": { th: "ลองครั้งที่ {number}", en: "Try number {number}" },
   "line.nextTry": { th: "ลองใหม่เองในอีก {seconds} วินาที", en: "Tries again in {seconds} seconds" },
   "line.back": { th: "ต่อได้แล้ว", en: "You are connected again" },

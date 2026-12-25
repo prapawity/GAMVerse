@@ -3,25 +3,13 @@
 /* The size of the letters. The older styles count in px, so the whole surface is enlarged; what they measure at the window (vw, vh, the
    place beside rail and header) is enlarged too and has to be divided again. */
 :root { --window-w: calc(100vw / var(--k)); --window-h: calc(100dvh / var(--k)); }
-:is(.auth-card, .workspace-dialog, .office-experience > .office-sidebar, .office-experience > .character-drawer, .lobby-content) { zoom: var(--k); font-size: 16px; } /* 16 px: what the letters of the page would hand down is enlarged already */
+:is(.auth-card, .workspace-dialog, .lobby-content) { zoom: var(--k); font-size: 16px; } /* 16 px: what the letters of the page would hand down is enlarged already */
 .nickname-settings > label { font-size: .9em; }
 .nickname-settings > label > span, .nickname-settings > small { font-size: .78em; }
 :root .workspace-dialog { max-width: calc(var(--window-w) - 32px); max-height: calc(var(--window-h) - 32px); }
 .auth-shell:has(.auth-world-panel) .auth-app-entry { width: min(100%, calc(390px * var(--k))); }
 .auth-shell:has(.auth-world-panel) { grid-template-columns: minmax(0, 1fr) minmax(calc(360px * var(--k)), calc(440px * var(--k))); }
-@media (min-width: 761px) {
-  :root .office-experience > .office-sidebar { top: calc(var(--office-header-height) / var(--k)); left: calc(var(--office-rail-width) / var(--k)); }
-  :root .office-experience > .character-drawer { top: calc(var(--office-header-height) / var(--k)); }
-}
-/* A wide drawer ends above the bar, so mic, camera and leaving stay free. */
-@media (min-width: 761px) { :root:is([data-text="125"], [data-text="150"]) .office-experience > .character-drawer { bottom: calc(84px / var(--k)); } }
 :root:is([data-text="125"], [data-text="150"]) .lobby-content { height: calc(100% - 72px / var(--k)); margin-top: calc(72px / var(--k)); }
-/* A phone: right of the rail and above the bar, as OfficeMobile.css places the drawer. */
-@media (max-width: 480px) {
-  :root:is([data-text="125"], [data-text="150"]) .app-shell.office-experience > :is(.office-sidebar.office-sidebar, .character-drawer.character-drawer) {
-    top: calc(var(--office-header-height) / var(--k)); right: calc(8px / var(--k)); bottom: calc(76px / var(--k)); left: calc(var(--office-mobile-left) / var(--k)); width: auto;
-  }
-}
 @media (max-width: 960px) { .auth-shell:has(.auth-world-panel) { grid-template-columns: minmax(0, 1fr); } }
 /* The new parts follow the letters by themselves. */
 .k-in-older-screen { display: grid; gap: var(--s4); margin-bottom: var(--s4); zoom: calc(1 / var(--k)); }

@@ -1,10 +1,13 @@
 import { NO_PLACE_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
 import type { LocalAudioTrack, LocalTrackPublication, RemoteAudioTrack, Room, RoomEvent } from "livekit-client";
 import { endOfClose, triesAgain } from "../connection/officeRejoin";
+import type { MicrophoneCare } from "./microphoneCare";
 import { voiceParticipantUsername } from "./mediaIdentity";
 import { createOfficeMediaSession } from "./officeMediaSession";
+import type { OfficeVoiceIntent } from "./officeVoiceIntent";
 import type { RemoteAudioOutput } from "./remoteAudioOutput";
 import { remoteSoundSource } from "./remoteAudioVolume";
+import type { VoiceProblemReporter } from "./voiceProblemReport";
 import type { VoiceAudience } from "./voiceAudience";
 import { PLANNED_RESTART_HOLD_MS, type VoiceHold } from "./voiceHold";
 import type { ScreenShare } from "./share/screenShare";
@@ -33,17 +36,26 @@ export interface OfficeVoiceParts {
   reportActivity(room: Room | null): void;
   prepareMicrophone(room: Room, track: LocalAudioTrack): void;
   notice(message: string): void;
+  /** Watches the person's own microphone. */
+  microphone: Pick<MicrophoneCare, "sessionChanged" | "roomChanged" | "trackChanged" | "deviceStopped" | "onDeliveryChanged" | "onNothingSent">;
+  /** Counts who has no voice for long. */
+  problems: Pick<VoiceProblemReporter, "noConversation">;
 }
+
+const ownMicrophone = (room: Room): LocalAudioTrack | null =>
+  [...room.localParticipant.audioTrackPublications.values()].find(({ source }) => String(source) === MICROPHONE_SOURCE)?.audioTrack ?? null;
 
 /** Hands on what happens in the voice room to every part of the office that depends on it. */
 export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListener<Room> {
-  const { audience, viewer, output, share } = parts;
+  const { audience, viewer, output, share, microphone } = parts;
   let stopReporting = () => {};
   let current: Room | null = null;
   let heard = false;
   return {
     stateChanged: state => {
       parts.showState(state);
+      microphone.sessionChanged(state);
+      if (!state.target) parts.problems.noConversation();
       share.lineChanged(state.connected);
       if (state.connected === heard) return;
       heard = state.connected;
@@ -52,6 +64,8 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
     },
     roomChanged: (room, target) => {
       viewer.roomChanged(room);
+      microphone.roomChanged(room);
+      microphone.onDeliveryChanged = () => { if (heard) parts.reportActivity(room); };
       audience.enter(room, target);
       share.roomChanged(room, target);
       stopReporting();
@@ -70,6 +84,7 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
     speakersChanged: room => { parts.showSpeakers(room); viewer.speakersChanged(room); },
     localTracksChanged: (room, publication?: LocalTrackPublication) => {
       parts.showOwnTracks(room);
+      microphone.trackChanged(ownMicrophone(room));
       audience.refresh();
       share.tracksChanged(room, publication);
       if (heard) parts.reportActivity(room);
@@ -80,7 +95,7 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
     },
     trackUnsubscribed: (_room, track) => { if (track.kind === AUDIO_KIND) output.detach(track as RemoteAudioTrack); },
     mediaStopped: reason => parts.notice(cameraStoppedLabel(reason)),
-    notice: message => parts.notice(message),
+    notice: (message, stopped) => { if (stopped === MICROPHONE_SOURCE) void microphone.deviceStopped(); else parts.notice(message); },
   };
 }
 
@@ -94,6 +109,7 @@ export function openOfficeVoice({ parts, dependencies, askForPlace, currentTarge
   page?: PageLike;
 }): { session: VoiceRoomSession<Room>; close(): Promise<void> } {
   const session = createOfficeMediaSession({ ...dependencies, screenElsewhere: true }, officeVoiceListener(parts));
+  parts.microphone.onNothingSent = () => void session.setMuted(true);
   const releases = [
     bindRetryTriggers(session, page),
     bindPageSuspension(() => session.suspend("browser"), () => { askForPlace(); session.resume(currentTarget(), "browser"); }, page),
@@ -105,13 +121,19 @@ type HeldSession = Pick<VoiceRoomSession, "suspend" | "resume" | "suppressMedia"
 /** After these the office asks the person or the server anew, so nothing goes on meanwhile. */
 const VOICE_ENDS_AT_ONCE: readonly number[] = [SIGN_IN_CHANGED_CLOSE_CODE, NO_PLACE_CLOSE_CODE];
 
-/** What a loss of the office connection means for voice, which has a connection of its own. */
+/**
+ * What a loss of the office connection means for voice, which has a connection of its own. Call it once the line stands,
+ * also after a new entry: a period still running from the line before must not send away somebody who is back.
+ */
 export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | "end" | "held">, audience: Pick<VoiceAudience, "keep">, session: () => HeldSession | null, leavePlace: () => void) {
-  const letGo = () => { leavePlace(); session()?.suspend("realtime"); };
+  // The office gives the place away then, so nothing may go on running for it. The microphone is remembered (officeVoiceIntent.ts).
+  const letGo = () => { leavePlace(); session()?.suspend("realtime", false); };
+  const returned = () => { hold.back(); session()?.resume(null, "realtime"); };
+  returned();
   return {
     /** The conversation goes on; only a longer loss ends it. */
     lost(): void { audience.keep(); hold.start(letGo); },
-    returned(): void { hold.back(); session()?.resume(null, "realtime"); },
+    returned,
     /** Returns whether voice goes on although this connection is over. A planned restart gives everybody time to return. */
     ended(closeCode: number): boolean {
       if (closeCode === SERVER_RESTART_CLOSE_CODE) { audience.keep(); hold.start(letGo, PLANNED_RESTART_HOLD_MS); }
@@ -119,15 +141,24 @@ export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | 
       if (hold.held && again && !VOICE_ENDS_AT_ONCE.includes(closeCode)) return true;
       hold.end();
       if (!again) session()?.suppressMedia();
-      session()?.suspend("realtime");
+      session()?.suspend("realtime", false);
       return false;
     },
   };
 }
 /** The person is not in the office and a try to return has failed, or none will follow. The session waits for the next entry. */
-export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, session: HeldSession | null, again: boolean): void {
+export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, session: HeldSession | null, intent: Pick<OfficeVoiceIntent, "reset">, again: boolean): void {
   if (again && hold.held) return;
   hold.end();
-  if (!again) session?.suppressMedia();
-  session?.suspend("realtime");
+  if (!again) {
+    // Opened elsewhere, for one: what the person decides there counts, so no microphone waits here any more.
+    intent.reset();
+    session?.suppressMedia();
+  }
+  session?.suspend("realtime", false);
+}
+/** After a restart the office knows nothing about a conversation that has gone on meanwhile: it is told again who is speaking there. */
+export function tellOfficeAgain<R>(session: Pick<VoiceRoomSession, "heard"> | null, rooms: readonly (R | null)[], report: (room: R) => void): void {
+  const room = rooms.find(candidate => candidate !== null);
+  if (session?.heard && room) report(room);
 }

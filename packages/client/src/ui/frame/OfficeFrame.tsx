@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useShownSettings } from "../../settings/browserSettings";
 import { useWords } from "../words/useWords";
 import { ChatPanel } from "./ChatPanel";
-import { Faces } from "./Faces";
-import { FrameProvider, RoomProvider, useFrame, useWishes } from "./frameContext";
+import { anyPicture as hasPicture, Faces } from "./Faces";
+import { FrameProvider, RoomProvider, useFrame, useWishes, type Drafts } from "./frameContext";
 import { facesPlace, frameRoom, type FrameRoom } from "./frameRoom";
 import type { PanelName } from "./frameState";
 import { StepsProvider, useCardStep } from "./frameSteps";
@@ -11,10 +11,12 @@ import type { FrameStore } from "./frameStore";
 import type { FrameViews, FrameWishes } from "./frameWishes";
 import { freePart, type PixelBox } from "./freePart";
 import { FurnishLow, FurnishPanel, FurnishTools } from "./FurnishPanel";
+import { LargeFaces } from "./LargeFaces";
 import { MapTools, SharedOnMap, WholeMap } from "./MapParts";
 import { MenuPanel } from "./MenuPanel";
 import { OfficeBar } from "./OfficeBar";
 import { OfficeRail, PhoneTop } from "./OfficeRail";
+import { PanelGuard } from "./PanelGuard";
 import { PeoplePanel } from "./PeoplePanel";
 import { RoomsPanel } from "./RoomsPanel";
 import { SettingsPanel } from "./SettingsPanel";
@@ -23,16 +25,16 @@ import { HelpPanel, InvitePanel, LeaveQuestion, MePanel, MissedPanel, ReactPanel
 import { DoneLine, StepCard } from "./StepCard";
 import { TodayCard, TodayPanel } from "./TodayPanel";
 
-interface OfficeFrameProps { store: FrameStore; wishes: FrameWishes; views: FrameViews }
+interface OfficeFrameProps { store: FrameStore; wishes: FrameWishes; views: FrameViews; /** Where unsent messages are kept; without it they last as long as the frame. */ drafts?: Drafts; /** Somebody builds with an editor of its own: map, bar, what waits for an answer and the panels of the bar stay, the rest makes room. */ editing?: boolean }
 
 /**
  * The frame of the office: rail and bar, the map between them, one panel beside the rail and the faces of a talk at the right.
  * It shows what the store says and asks for what the person wants. The map fills the whole middle and lies below panel and faces, so
  * it never changes its size when something opens; the wish mapRoom says which part of it can be seen.
  */
-export function OfficeFrame({ store, wishes, views }: OfficeFrameProps) {
-  const { map, ...others } = views, room = useWindowRoom();
-  return <FrameProvider store={store} wishes={wishes} views={others}><RoomProvider value={room}><StepsProvider store={store} phone={room.phone}><FrameLayout room={room} map={map} /></StepsProvider></RoomProvider></FrameProvider>;
+export function OfficeFrame({ store, wishes, views, drafts, editing = false }: OfficeFrameProps) {
+  const { map, walkPad, speech, ...others } = views, room = useWindowRoom();
+  return <FrameProvider store={store} wishes={wishes} views={others} drafts={drafts}><RoomProvider value={room}><StepsProvider store={store} phone={room.phone}><FrameLayout room={room} map={map} walkPad={walkPad} speech={speech} editing={editing} /></StepsProvider></RoomProvider></FrameProvider>;
 }
 
 function useWindowRoom(): FrameRoom {
@@ -52,32 +54,35 @@ const PANELS: Readonly<Record<Exclude<PanelName, "leave" | "furnish">, () => Rea
 };
 const WIDE_PANELS: ReadonlySet<PanelName> = new Set(["rooms", "settings"]);
 
-function FrameLayout({ room, map }: { room: FrameRoom; map: ReactNode }) {
+function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom; map: ReactNode; walkPad: ReactNode; speech: ReactNode; editing: boolean }) {
   const say = useWords(), { letters } = useShownSettings(), frame = useRef<HTMLDivElement>(null), stage = useRef<HTMLElement>(null);
   const open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), furnish = useFrame((state) => state.furnish);
-  const today = useFrame((state) => state.todayShown), whole = useFrame((state) => state.map.whole), document = useFrame((state) => state.shared?.shown ?? false), asks = useCardStep() !== null;
-  const anyPicture = useFrame((state) => state.camera.state === "on" || (state.talk?.people.some((person) => person.camera) ?? false)), [full, setFull] = useFullScreen(frame, document);
+  const today = useFrame((state) => state.todayShown), whole = useFrame((state) => state.map.whole), large = useFrame((state) => state.large) !== null && !editing && !furnish, everybody = useFrame((state) => state.large?.person === null), document = useFrame((state) => state.shared?.shown ?? false) && !large && !editing, asks = useCardStep() !== null;
+  const anyPicture = useFrame(hasPicture), filled = document || large, [full, setFull] = useFullScreen(frame, filled);
   const [choosing, setChoosing] = useState(true), inHand = furnish ? furnish.placing ?? furnish.picked?.name ?? null : null;
   useEffect(() => { setChoosing(inHand === null); }, [inHand]);
   const onMap = room.phone && furnish !== null && !choosing;
   const panel: ReactNode = onMap ? null : furnish ? <FurnishPanel furnish={furnish} /> : open && open !== "leave" && open !== "furnish" ? PANELS[open]() : null, panelWidth = !panel ? null : open && WIDE_PANELS.has(open) ? "wide" : "usual";
-  const place = full ? "none" : facesPlace(window.innerWidth, letters, room, { inTalk, anyPicture, document, panel: panelWidth });
-  const showsToday = today && !room.phone && !inTalk && !panel && !offline && !whole && open !== "leave" && !(asks && (room.low || !room.wide));
+  const wishes = useWishes(), closePanel = () => { if (furnish) wishes.furnish("stop"); else wishes.open(null); };
+  const place = full || editing || (large && everybody) ? "none" : facesPlace(window.innerWidth, letters, room, { inTalk, anyPicture, document: filled, panel: panelWidth });
+  const showsToday = !editing && !filled && today && !room.phone && !inTalk && !panel && !offline && !whole && open !== "leave" && !(asks && (room.low || !room.wide));
   // Where there is little room a question comes first, and the sentence that something is done follows it; both would cover my figure.
   const showsDone = !(asks && (room.phone || room.low));
-  const showsTools = !document && !(room.phone && (panel || (asks && inTalk)));
-  useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${document} ${whole} ${Boolean(furnish?.picked)}`);
-  return <div ref={frame} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}`}>
-    {!full && (!room.phone ? <OfficeRail /> : !(room.tight && panel) && <PhoneTop />)}
+  const showsTools = !editing && !filled && !(room.phone && (panel || (asks && inTalk)));
+  const pad = room.phone && !panel && !filled && !whole && open !== "leave" && !offline ? walkPad : null;
+  useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${filled} ${whole} ${Boolean(furnish?.picked)} ${editing}`);
+  return <div ref={frame} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.short ? " is-short" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}${editing ? " is-editing" : ""}`}>
+    {!full && !editing && (!room.phone ? <OfficeRail /> : !(room.tight && panel) && <PhoneTop />)}
     <main ref={stage} className="f-stage">
-      <div className={`f-map${offline ? " is-offline" : ""}`} inert={document || whole || (room.phone && panel !== null)}>{map}</div>
+      <div className={`f-map${offline ? " is-offline" : ""}`} inert={!editing && (filled || whole || (room.phone && panel !== null))}>{map}</div>
       <div className="f-over">
-        {panel && <div className="f-panel" data-covers-map>{panel}</div>}
+        {panel && <div className="f-panel" data-covers-map><PanelGuard key={furnish ? "furnish" : open} onClose={closePanel}>{panel}</PanelGuard></div>}
         <div className="f-free">
-          {whole ? <WholeMap /> : document && !offline ? <SharedStage full={full} onFull={setFull} /> : <>{showsToday && <TodayCard />}{furnish && !room.phone && <FurnishTools furnish={furnish} />}<SharedOnMap /></>}
+          {editing ? null : whole ? <WholeMap /> : large ? <LargeFaces full={full} onFull={setFull} /> : document && !offline ? <SharedStage full={full} onFull={setFull} /> : <>{showsToday && <TodayCard />}{furnish && !room.phone && <FurnishTools furnish={furnish} />}<SharedOnMap /></>}
         </div>
-        <div className="f-low">{showsDone && <DoneLine />}{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <>{showsTools && <MapTools />}<StepCard /></>}</div>
+        <div className="f-low">{showsDone && <DoneLine />}{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <>{showsTools && <MapTools />}{pad}<StepCard /></>}</div>
         {place !== "none" && <div className="f-faces-place" data-covers-map><Faces place={place} /></div>}
+        <div key="speech" className={`f-speech${filled ? " is-below-head" : ""}`} data-covers-map>{speech}</div>
       </div>
     </main>
     <div className="f-bar" aria-label={say("bar.name")}><OfficeBar /></div>
@@ -85,7 +90,7 @@ function FrameLayout({ room, map }: { room: FrameRoom; map: ReactNode }) {
 }
 
 /** Full screen of the whole frame, so that mic, camera and share stay. Where a phone does not allow it, the document at least fills the window. */
-function useFullScreen(frame: React.RefObject<HTMLDivElement | null>, document: boolean): readonly [boolean, (on: boolean) => void] {
+function useFullScreen(frame: React.RefObject<HTMLDivElement | null>, filled: boolean): readonly [boolean, (on: boolean) => void] {
   const [full, setFull] = useState(false);
   const leave = () => { if (window.document.fullscreenElement) void window.document.exitFullscreen().catch(() => undefined); };
   useEffect(() => {
@@ -93,8 +98,8 @@ function useFullScreen(frame: React.RefObject<HTMLDivElement | null>, document: 
     window.document.addEventListener("fullscreenchange", look);
     return () => window.document.removeEventListener("fullscreenchange", look);
   }, []);
-  useEffect(() => { if (!document) { setFull(false); leave(); } }, [document]);
-  return [full && document, (on) => { setFull(on); if (on) void frame.current?.requestFullscreen?.().catch(() => undefined); else leave(); }];
+  useEffect(() => { if (!filled) { setFull(false); leave(); } }, [filled]);
+  return [full && filled, (on) => { setFull(on); if (on) void frame.current?.requestFullscreen?.().catch(() => undefined); else leave(); }];
 }
 
 /** Tells the owner of the map which part of it is free, whenever something opens, closes or changes its size. */

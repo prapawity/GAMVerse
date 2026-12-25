@@ -20,7 +20,7 @@ import { accountRoleEndpoint } from "./accountRoleEndpoint.js";
 import { accountSuspensionEndpoint } from "./accountSuspensionEndpoint.js";
 import express from "express";
 import { createServer } from "node:http";
-import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, readRoomLayout } from "@gammyverse/shared";
+import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, readRoomLayout, readVoiceServerState, type VoiceServerState } from "@gammyverse/shared";
 import { registerEntryLinkEndpoints } from "../http/entryLinkEndpoints.js";
 import { registerHelpContactEndpoint } from "../http/helpContactEndpoint.js";
 import { registerPasswordAuthEndpoints } from "../http/passwordAuthEndpoints.js";
@@ -35,6 +35,7 @@ import { getRecentServerErrorCount, logServerError, logServerEvent } from "../in
 import { getPlatformOperationsCounts } from "../infra/operations.js";
 import { listOfficeActivity, startOfficeActivityCleanup } from "../offices/activity.js";
 import { MAX_OFFICE_MAP_REQUEST_BYTES, MAX_OFFICE_PROPS_REQUEST_BYTES } from "../offices/limits.js";
+import { countVoiceProblems } from "../infra/voiceProblems.js";
 import { createWriteRateLimiter } from "../http/writeRateLimit.js";
 import { isGoogleLoginEnabled } from "../auth/google/googleConfig.js";
 import { registerGoogleRoutes } from "../auth/google/googleRoutes.js";
@@ -194,7 +195,7 @@ function configureApi() {
             counts = null;
           }
         }
-        const realtime = await getRealtimeOperationsOverview();
+        const [realtime, voiceProblems] = await Promise.all([getRealtimeOperationsOverview(), countVoiceProblems().catch(() => null)]);
         response.json({
           generatedAt: new Date().toISOString(),
           services: {
@@ -205,6 +206,7 @@ function configureApi() {
               activeRooms: realtime.activeRoomCount,
               activeParticipants: realtime.activeParticipantCount,
             },
+            voice: { status: realtime.voice.answers === null ? null : realtime.voice.answers ? "ready" : "unavailable", silentSinceMs: realtime.voice.silentSinceMs },
           },
           counts: counts ? {
             accounts: counts.accounts,
@@ -213,6 +215,7 @@ function configureApi() {
             activeOffices: counts.activeOffices,
             officeActivity24h: counts.officeActivityLast24Hours,
           } : null,
+          voiceProblems,
           recentErrors: {
             windowMinutes: 15,
             count: getRecentServerErrorCount() + (realtime.recentErrorCount ?? 0),
@@ -535,20 +538,22 @@ type RealtimeOperationsOverview = {
   activeRoomCount: number | null;
   activeParticipantCount: number | null;
   recentErrorCount: number | null;
+  voice: VoiceServerState;
 };
+const NO_REALTIME_OVERVIEW: RealtimeOperationsOverview = { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null, voice: { answers: null, silentSinceMs: null } };
 
 async function getRealtimeOperationsOverview(): Promise<RealtimeOperationsOverview> {
   const baseUrl = process.env.REALTIME_INTERNAL_URL;
   const serviceToken = process.env.INTERNAL_SERVICE_TOKEN;
-  if (!baseUrl || !serviceToken) return { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null };
+  if (!baseUrl || !serviceToken) return NO_REALTIME_OVERVIEW;
   try {
     const result = await fetch(baseUrl.replace(/\/$/, "") + "/internal/operations/metrics", {
       headers: { "X-Internal-Service-Token": serviceToken },
       signal: AbortSignal.timeout(2_000),
     });
-    if (!result.ok) return { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null };
+    if (!result.ok) return NO_REALTIME_OVERVIEW;
     const payload: unknown = await result.json();
-    if (typeof payload !== "object" || payload === null) return { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null };
+    if (typeof payload !== "object" || payload === null) return NO_REALTIME_OVERVIEW;
     const metrics = payload as Record<string, unknown>;
     const safeCount = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
     const activeRoomCount = safeCount(metrics.activeRoomCount);
@@ -560,9 +565,10 @@ async function getRealtimeOperationsOverview(): Promise<RealtimeOperationsOvervi
       activeRoomCount: metricsAvailable ? activeRoomCount : null,
       activeParticipantCount: metricsAvailable ? activeParticipantCount : null,
       recentErrorCount: metricsAvailable ? recentErrorCount : null,
+      voice: readVoiceServerState(metrics.voice),
     };
   } catch {
-    return { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null };
+    return NO_REALTIME_OVERVIEW;
   }
 }
 

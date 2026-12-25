@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { OfficeDesksController, type DeskFetch } from "./officeDesks";
+import { desksForMap, OfficeDesksController, QUIET_RETRY_FIRST_MS, type DeskFetch } from "./officeDesks";
 
 const OFFICE_ID = "11111111-1111-1111-1111-111111111111";
 const DESK_ID = "22222222-2222-2222-2222-222222222222";
 const context = { endpoint: "https://api.example", officeId: OFFICE_ID, username: "alice", sessionKey: "session-a", configVersion: 1 };
+const OFFICE_CONTEXT = context;
 const desk = { id: DESK_ID, officeId: OFFICE_ID, zoneId: "desk-a", ownerUsername: null as string | null };
 const snapshot = (configVersion: number, ownerUsername: string | null = null) => ({ desks: [{ ...desk, ownerUsername }], configVersion });
 function deferredFetch() {
@@ -158,4 +159,30 @@ test("default browser fetch retains its global receiver contract", async () => {
     assert.equal(store.snapshot.error, null);
     assert.equal(store.snapshot.desks[0]?.ownerUsername, "alice");
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test("a reading nobody asked for fails without a sentence and is tried again; a reading by hand says why", async (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const fake = deferredFetch(), store = new OfficeDesksController(fake.fetcher);
+  store.configure(OFFICE_CONTEXT);
+  const first = store.refreshQuietly();
+  fake.respond(0, "<html>bad gateway</html>", 502);
+  await first;
+  assert.equal(store.snapshot.error, null);
+  context.mock.timers.tick(QUIET_RETRY_FIRST_MS);
+  assert.equal(fake.requests.length, 2);
+  fake.respond(1, snapshot(1, "alice"));
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.equal(store.snapshot.desks[0]?.ownerUsername, "alice");
+  const byHand = store.refresh();
+  fake.respond(2, {}, 503);
+  await byHand;
+  assert.match(store.snapshot.error ?? "", /unavailable/);
+});
+
+test("while the desks are older than the map the empty list is one and the same: a new one with every draw never came to rest and ended in a white page", () => {
+  const old = { desks: snapshot(1, "alice").desks, configVersion: 1, pendingDeskId: null, loading: false, error: null };
+  assert.deepEqual(desksForMap(old, 2).desks, []);
+  assert.equal(desksForMap(old, 2).desks, desksForMap(old, 2).desks);
+  assert.equal(desksForMap(old, 1), old);
 });

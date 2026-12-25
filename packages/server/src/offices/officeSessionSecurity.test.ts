@@ -296,6 +296,26 @@ test("OfficeRoom rechecks suspension using token retained by real onAuth and onJ
   } finally { f.cleanup(); }
 });
 
+test("while the database does not answer, somebody who was inside comes back with the role the room knew, and a real no still ends it", async () => {
+  const f = fixture();
+  try {
+    queryBoundary();
+    f.room.onJoin(f.client, {}, await f.room.onAuth(f.client, { officeId: OFFICE_ID }, authContext()));
+    assert.ok(database);
+    mock.method(database, "query", async () => { throw new Error("connection refused"); });
+    f.room.onDrop(f.client, TRANSPORT_DROP_CLOSE_CODE);
+    await f.room.onReconnect(f.client);
+    assert.equal(f.room.state.players.get(SESSION_ID)?.presence, "online");
+    assert.equal(f.internals.officeRolesBySessionId.get(SESSION_ID), "owner");
+    assert.deepEqual(f.leaveCodes, []);
+    await assert.rejects(f.room.onAuth({ ...f.client, sessionId: REPLACEMENT_SESSION_ID } as Client, { officeId: OFFICE_ID }, authContext()), "nobody new comes in");
+    queryBoundary(false);
+    f.room.onDrop(f.client, TRANSPORT_DROP_CLOSE_CODE);
+    await f.room.onReconnect(f.client);
+    assert.deepEqual(f.leaveCodes, [SIGN_IN_CHANGED_CLOSE_CODE]);
+  } finally { f.cleanup(); }
+});
+
 test("OfficeRoom query rejection denies reconnect with security rotation, and the person may join again", async () => {
   const f = fixture();
   try {

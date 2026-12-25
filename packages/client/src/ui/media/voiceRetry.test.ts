@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { leftInTime, VOICE_RETRY_BASE_MS, VOICE_RETRY_LONG_OUTAGE_DELAY_MS, VOICE_RETRY_LONG_OUTAGE_TRIES, VOICE_RETRY_MAX_DELAY_MS, VOICE_TEARDOWN_LIMIT_MS, VOICE_TICKET_LIMIT_MS, voiceRetryDelayMs, voiceTicketLimitMs } from "./voiceRetry";
+import { leftInTime, VOICE_RETRY_NO_ANSWER_DELAY_MS, VOICE_RETRY_NO_ANSWER_TRIES, VOICE_RETRY_BASE_MS, VOICE_RETRY_LONG_OUTAGE_DELAY_MS, VOICE_RETRY_LONG_OUTAGE_TRIES, VOICE_RETRY_MAX_DELAY_MS, VOICE_TEARDOWN_LIMIT_MS, VOICE_TICKET_LIMIT_MS, voiceRetryDelayMs, voiceTicketLimitMs } from "./voiceRetry";
 
 test("the wait between two tries stays short for more than a minute, so that sound is back soon after the network is", () => {
   assert.equal(voiceRetryDelayMs(0, 0.5), VOICE_RETRY_BASE_MS);
@@ -9,6 +9,12 @@ test("the wait between two tries stays short for more than a minute, so that sou
   assert.ok(waitedMs > 60_000);
   assert.equal(voiceRetryDelayMs(VOICE_RETRY_LONG_OUTAGE_TRIES, 0.5), VOICE_RETRY_LONG_OUTAGE_DELAY_MS, "a long outage is asked about rarely");
   assert.ok(voiceRetryDelayMs(3, 0) < voiceRetryDelayMs(3, 1), "100 browsers do not come together");
+});
+
+test("a voice server that stays away is asked less often than a line that may be back any moment, and still within 5 s", () => {
+  assert.equal(voiceRetryDelayMs(VOICE_RETRY_NO_ANSWER_TRIES - 1, 0.5, "noAnswer"), VOICE_RETRY_MAX_DELAY_MS, "a short restart is over soon");
+  assert.equal(voiceRetryDelayMs(VOICE_RETRY_NO_ANSWER_TRIES, 0.5, "noAnswer"), VOICE_RETRY_NO_ANSWER_DELAY_MS); assert.ok(voiceRetryDelayMs(VOICE_RETRY_NO_ANSWER_TRIES, 1, "noAnswer") < 5_000);
+  assert.equal(voiceRetryDelayMs(VOICE_RETRY_NO_ANSWER_TRIES, 0.5, "line"), VOICE_RETRY_MAX_DELAY_MS);
 });
 
 test("a ticket request on a dead line is given up soon, and every third try has time for a slow line", () => {

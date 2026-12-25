@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { useEffect, useMemo, useState } from "react";
 import { APPROACH_CONVERSATION_EVENT, APPROACH_CONVERSATION_RESULT_EVENT, PUBLIC_CONVERSATIONS_EVENT, PUBLIC_CONVERSATIONS_REQUEST_EVENT, type PublicConversationsSnapshot } from "@gammyverse/shared";
 import type { ConversationTransport } from "../media/conversationState";
@@ -20,7 +21,7 @@ export function usePublicConversations(room: ConversationTransport | null, offic
       if (!active) return;
       if (typeof payload !== "object" || payload === null || !("requestId" in payload) || typeof payload.requestId !== "string") return;
       if (!("status" in payload) || !["started", "arrived", "unreachable"].includes(String(payload.status))) return;
-      const error = payload.status === "unreachable" ? ("message" in payload && typeof payload.message === "string" ? payload.message : APPROACH_UNAVAILABLE_LABEL) : null;
+      const error = payload.status === "unreachable" ? ("message" in payload && typeof payload.message === "string" ? serverText(payload.message) : APPROACH_UNAVAILABLE_LABEL) : null;
       request.acknowledge(payload.requestId, error);
     });
     room.send(PUBLIC_CONVERSATIONS_REQUEST_EVENT, {});

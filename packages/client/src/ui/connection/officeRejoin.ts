@@ -14,7 +14,7 @@ export const REJOIN_BACKOFF_MULTIPLIER = 1.5;
 /** When the network of a whole office comes back, its people do not press all at once. */
 export const NETWORK_BACK_SPREAD_MS = 1_500;
 /** The server lets a join wait up to 15 s while the office opens; a dead line would otherwise wait for minutes. */
-export const JOIN_TIMEOUT_MS = 40_000;
+export const JOIN_TIMEOUT_MS = 20_000;
 
 /**
  * Why the line to the office ended. "lost" and "full" (no seat, or no free place to stand) try again by themselves, the
@@ -67,6 +67,8 @@ export class OfficeRejoin {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private beenInside = false;
   private failedTries = 0;
+  /** When it tries again by itself (ms since 1970); null while nothing is planned. */
+  nextTryAtMs: number | null = null;
 
   constructor(private readonly join: () => void, private readonly random: () => number = Math.random) {}
 
@@ -108,6 +110,7 @@ export class OfficeRejoin {
   cancel() {
     clearTimeout(this.timer);
     this.timer = undefined;
+    this.nextTryAtMs = null;
   }
 
   private tryLater() {
@@ -117,7 +120,8 @@ export class OfficeRejoin {
 
   private wait(delayMs: number) {
     this.cancel();
-    this.timer = setTimeout(() => { this.timer = undefined; this.join(); }, delayMs);
+    this.nextTryAtMs = Date.now() + delayMs;
+    this.timer = setTimeout(() => { this.timer = undefined; this.nextTryAtMs = null; this.join(); }, delayMs);
   }
 }
 

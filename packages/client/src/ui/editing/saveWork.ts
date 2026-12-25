@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { readRoomLayout, samePropContent, withExplicitGround, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { diffProps } from "../../world/props/incrementalProps";
 import { PLAIN_WORDS } from "../entry/plainRequest";
@@ -26,7 +27,7 @@ async function send({ url, request = browserRequest, online = browserOnline }: O
   if (response.status === SIGNED_OUT) return { text: PLAIN_WORDS.signedOut, retry: false };
   if (response.status === TOO_FAST) return { text: EDITOR_WORDS.tooFast, retry: true };
   if (typeof answer?.error !== "string" || response.status >= SERVER_FAULT) return { text: EDITOR_WORDS.noAnswer, retry: true };
-  return { text: EDITOR_WORDS.refused(answer.error), retry: false, switchedOff: response.status === SWITCHED_OFF };
+  return { text: EDITOR_WORDS.refused(serverText(answer.error)), retry: false, switchedOff: response.status === SWITCHED_OFF };
 }
 const failed = (answer: Answer | SaveProblem): answer is SaveProblem => "retry" in answer;
 

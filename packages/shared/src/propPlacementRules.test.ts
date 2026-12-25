@@ -5,10 +5,11 @@ import { roomPropSeatAnchors, type RoomLayoutProp, type RoomLayoutZone } from ".
 
 const room: RoomLayoutZone = { id: "r", name: "R", kind: "meeting", x: 0, z: 0, width: 10, depth: 10, color: "#fff" };
 const wall = { id: "r-wall-s", axis: "horizontal" as const, x: 0, z: 4.91, length: 10, thickness: 0.18, height: 2.5 };
+const eastWall = { id: "r-wall-e", axis: "vertical" as const, x: 4.91, z: 0, length: 10, thickness: 0.18, height: 2.5 };
 const door = { id: "d", wallId: "r-wall-s", offset: 0, width: 1.6 };
 const crate = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "vx-crate-big-oak", x, z, width: 1, depth: 1, rotation: 0, collision: true });
 const rug = (id: string, x: number, z: number): RoomLayoutProp => ({ id, asset: "vx-rug-round-plum", x, z, width: 2, depth: 2, rotation: 0, collision: false });
-const layout = (props: RoomLayoutProp[]) => ({ props, walls: [wall], doors: [door], zones: [room] });
+const layout = (props: RoomLayoutProp[]) => ({ props, walls: [wall, eastWall], doors: [door], zones: [room] });
 
 test("P1: blockers may not overlap; rugs may", () => {
   assert.equal(propPlacementIssue(crate("b", 0.5, 0), layout([crate("a", 0, 0)])), "overlap");
@@ -24,7 +25,9 @@ test("P2: a doorway keeps 1 m clear on each side", () => {
 
 test("P3: no prop across a wall or out of its room", () => {
   assert.equal(propPlacementIssue(crate("b", 3, 4.8), layout([])), "wall");
-  assert.equal(propPlacementIssue(crate("b", 4.8, 0), layout([])), "outside");
+  assert.equal(propPlacementIssue(crate("b", 4.8, 0), layout([])), "wall");
+  assert.equal(propPlacementIssue(rug("b", 4.8, 0), layout([])), "outside", "a rug may not come out on the other side of a wall");
+  assert.equal(propPlacementIssue(crate("b", -4.8, 0), layout([])), null, "an open side is no wall: flowers may grow over the edge of a garden");
 });
 
 test("every room the furnished templates lay out passes the placement rules, so its props stay editable", async () => {

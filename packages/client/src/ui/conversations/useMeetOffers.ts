@@ -3,7 +3,6 @@ import { MEET_NOTICE_EVENT, isMeetNotice, isMeetOfferError, type MeetNotice, typ
 import type { ConversationTransport } from "../media/conversationState";
 import { MeetOfferState, meetOfferActions } from "./meetOfferState";
 import { useConversationRequest } from "./useConversationRequest";
-import { NEWS_MS, isMeetProblem } from "../journeys/journeyLine";
 import { playSocialNotificationSound } from "../../audio/notificationSounds";
 
 const MEET_OFFERS_EVENT = "meet-offers";
@@ -11,6 +10,9 @@ const MEET_ERROR_EVENT = "meet-error";
 const MEET_SYNC_EVENT = "meet-sync";
 const MEET_CREATE_EVENT = "meet-create";
 const MEET_ACTION_EVENT = "meet-action";
+/** Good news about somebody who comes goes by itself; a problem stays until it is closed. */
+const NEWS_MS = 8_000;
+const isMeetProblem = (notice: MeetNotice) => notice.kind === "no-way" || notice.kind === "locked";
 const OFFER_CLOCK_INTERVAL_MS = 1_000;
 export interface MeetTransport extends ConversationTransport { sessionId: string }
 export function useMeetOffers(room: MeetTransport | null, officeId: string | null, transportKey: string | null, status: UserStatus, roomIncarnationId?: string) {

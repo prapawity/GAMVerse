@@ -5,9 +5,9 @@ const NOT_STARTED: PatientState = { phase: "loading", slow: false };
 
 /** Loads again for every new key; null loads nothing. The network coming back is worth a try at once. */
 export function usePatientLoad<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>, onDone: (value: T) => void, failure: string): { state: PatientState; tryNow(): void } {
-  const latest = useRef({ load, onDone });
-  latest.current = { load, onDone };
-  const [patient] = useState(() => new PatientLoad<T>({ failure, load: (signal) => latest.current.load(signal), onDone: (value) => latest.current.onDone(value) }));
+  const latest = useRef({ load, onDone, failure });
+  latest.current = { load, onDone, failure };
+  const [patient] = useState(() => new PatientLoad<T>({ get failure() { return latest.current.failure; }, load: (signal) => latest.current.load(signal), onDone: (value) => latest.current.onDone(value) }));
   const started = useRef<string | null>(null);
   useEffect(() => {
     started.current = key;

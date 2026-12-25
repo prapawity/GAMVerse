@@ -19,7 +19,7 @@ export function freePart(map: PixelBox, covers: readonly PixelBox[]): PixelBox {
 export interface MapSight { /** The place of the map that stands in the middle of the free part. */ readonly at: MapPoint; /** px of the screen per metre */ readonly pxPerM: number }
 
 /** A figure and its name need this much room around the feet (px). */
-export const FIGURE_ROOM_PX = { side: 72, above: 150, below: 40 };
+export const FIGURE_ROOM_PX = { side: 44, above: 122, below: 24 };
 
 /**
  * Shows me and the others that matter now, the chosen colleague or my talk, inside the free part. The map keeps its size as long as all

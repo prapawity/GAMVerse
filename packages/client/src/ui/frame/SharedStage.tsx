@@ -14,7 +14,7 @@ export function SharedStage({ full, onFull }: { full: boolean; onFull(on: boolea
   return <section className="f-shared k-area" aria-label={shared.title ?? sharing}>
     <header>
       <span className="f-shared-what"><Icon name="sheet" size="m" /><span><strong className="k-cut">{shared.title ?? sharing}</strong>{shared.title && <span className="k-cut">{sharing}</span>}</span></span>
-      {shared.screens > 1 && <Button icon="right" word={say("shared.next")} onPress={wishes.nextShared} />}
+      {shared.screens > 1 && <Button icon="right" word={say("shared.next")} onPress={() => wishes.nextShared()} />}
       {(size > 0 || wide) && <Button icon="further" word={say("shared.smaller")} stopped={size === 0} onPress={() => setSize(size - 1)} />}
       <Button icon="closer" word={say("shared.larger")} stopped={size === SIZES.length - 1} onPress={() => setSize(size + 1)} />
       <Button icon="fullScreen" word={say(full ? "shared.leaveFullScreen" : "shared.fullScreen")} onPress={() => onFull(!full)} />

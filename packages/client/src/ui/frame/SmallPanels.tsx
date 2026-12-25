@@ -19,7 +19,7 @@ export function MePanel() {
     <h3 className="f-heading">{say("me.freeOrBusy")}</h3>
     {MY_STATES.map((state) => <ListRow key={state} picture={<StateIcon state={state} />} name={say(PERSON_STATE_WORDS[state])} chosen={state === me.state} after={state === me.state && <Icon name="tick" />} onPress={() => wishes.setMyState(state)} />)}
     <div className="f-two">
-      {me.hasDesk && !me.atDesk && <Button icon="desk" word={say("me.goToMyDesk")} onPress={wishes.goToMyDesk} />}
+      {me.hasDesk && !me.atDesk && <Button icon="desk" word={say("me.goToMyDesk")} onPress={() => wishes.goToMyDesk()} />}
       <Button icon="person" word={say("me.changeFigure")} onPress={() => wishes.account("figure")} />
       <Button icon="notes" word={say("me.notes")} onPress={() => wishes.account("notes")} />
       <Button icon="sound" off={!me.hearsNobody} word={say(me.hearsNobody ? "voice.hearAgain" : "voice.stopHearing")} onPress={() => wishes.hearOthers(me.hearsNobody)} />
@@ -42,8 +42,8 @@ export function TalkPanel() {
   const say = useWords(), wishes = useWishes(), ids = useFrame((state) => state.talk?.people.map((person) => person.id).join("\n") ?? ""), host = useFrame((state) => state.may.hostTalk), locked = useFrame((state) => state.talk?.locked ?? null), recording = useFrame((state) => state.talk?.recording ?? null), meeting = useFrame((state) => state.talk?.kind === "meeting");
   return <Panel title={say("talk.inIt")} sub={say("voice.onlyMe")} onClose={() => wishes.open(null)}><Pages count="pages">
     {ids.split("\n").filter(Boolean).map((id) => <InTalk key={id} id={id} />)}
-    {meeting && <div className="f-two"><Button icon="notes" word={say("rooms.notes")} onPress={wishes.roomNotes} /><Button icon="link" word={say("copyLink")} onPress={wishes.copyRoomLink} /></div>}
-    {host && <PanelPart title={say("host.tools")}><div className="f-two"><Button icon="mic" off word={say("host.allMicsOff")} onPress={wishes.allMicsOff} /><Button icon="camera" off word={say("host.allCamerasOff")} onPress={wishes.allCamerasOff} /></div>
+    {meeting && <div className="f-two"><Button icon="notes" word={say("rooms.notes")} onPress={() => wishes.roomNotes()} /><Button icon="link" word={say("copyLink")} onPress={() => wishes.copyRoomLink()} /></div>}
+    {host && <PanelPart title={say("host.tools")}><div className="f-two"><Button icon="mic" off word={say("host.allMicsOff")} onPress={() => wishes.allMicsOff()} /><Button icon="camera" off word={say("host.allCamerasOff")} onPress={() => wishes.allCamerasOff()} /></div>
       {locked !== null && <Switch word={say("host.lock")} help={say("host.lockHelp")} on={locked} onChange={wishes.lockRoom} />}
       <Button wide icon="record" word={say(recording ? "host.stopRecording" : "host.record")} onPress={() => wishes.record(!recording)} /></PanelPart>}
   </Pages></Panel>;
@@ -57,7 +57,7 @@ export function ReactPanel() {
 
 export function InvitePanel() {
   const say = useWords(), wishes = useWishes(), invite = useFrame((state) => state.invite), main = useMainPlace(), [kind, setKind] = useState<"once" | "many">("once"), look = main === "panel" ? "main" : "quiet";
-  return <Panel title={say("invite.title")} onClose={() => wishes.open(null)} foot={invite.link ? <Button wide kind={look} icon="copy" word={say("copyLink")} onPress={wishes.copyLink} /> : <Button wide kind={look} icon="link" word={say("invite.make")} busy={invite.busy} onPress={() => wishes.makeLink(kind)} />}>
+  return <Panel title={say("invite.title")} onClose={() => wishes.open(null)} foot={invite.link ? <Button wide kind={look} icon="copy" word={say("copyLink")} onPress={() => wishes.copyLink()} /> : <Button wide kind={look} icon="link" word={say("invite.make")} busy={invite.busy} onPress={() => wishes.makeLink(kind)} />}>
     <p className="f-text">{say("invite.help")}</p>
     {invite.link ? <PanelPart title={say("invite.ready")}><p className="f-link">{invite.link}</p></PanelPart> : <Choice<"once" | "many"> nameShown name={say("invite.who")} value={kind} onChoose={setKind} answers={[{ value: "once", word: say("invite.once") }, { value: "many", word: say("invite.many") }]} />}
     {invite.problem && <p className="k-problem" role="alert"><Icon name="warn" />{invite.problem}</p>}
@@ -85,6 +85,6 @@ export function HelpPanel() {
 /** Stands on the map, so mic and camera can still be pressed while it waits. */
 export function LeaveQuestion() {
   const say = useWords(), wishes = useWishes();
-  return <div className="f-leave" data-covers-map><Question icon="leave" question={say("leave.question")} text={say("leave.help")} stay={say("leave.stay")} go={say("leave.go")} danger onStay={() => wishes.open(null)} onGo={wishes.leaveOffice} />
-    <div className="k-card"><Button wide icon="office" word={say("leave.other")} onPress={wishes.otherOffice} /></div></div>;
+  return <div className="f-leave" data-covers-map><Question icon="leave" question={say("leave.question")} text={say("leave.help")} stay={say("leave.stay")} go={say("leave.go")} danger onStay={() => wishes.open(null)} onGo={() => wishes.leaveOffice()} />
+    <div className="k-card"><Button wide icon="office" word={say("leave.other")} onPress={() => wishes.otherOffice()} /></div></div>;
 }

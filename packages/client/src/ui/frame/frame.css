@@ -280,7 +280,7 @@
 .f-furnish-low { display: grid; gap: var(--s2); width: 100%; padding: var(--s2); }
 .f-furnish-low > div { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .f-furnish-low .k-btn { flex: 1 1 auto; padding-inline: .4rem; }
-.is-phone.has-panel .f-free { visibility: hidden; }
+.is-phone.has-panel .f-panel ~ .f-free { visibility: hidden; }
 .is-tight .f-ask-picture, .is-tight .f-top .k-icon { display: none; }
 .is-tight .f-face.is-large { height: 112px; }
 .is-tight .k-mark { left: calc(100% - .4rem); }

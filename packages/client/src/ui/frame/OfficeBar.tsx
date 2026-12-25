@@ -74,8 +74,10 @@ export function ChatButton() {
 
 /** One sentence about what happens now, and its next step. */
 function Now() {
-  const say = useWords(), step = useBarStep()!, wide = useLongWords(), wishes = useWishes(), main = useMainPlace(), open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), safely = useSafePress(step.id);
+  const say = useWords(), step = useBarStep()!, wide = useLongWords(), wishes = useWishes(), main = useMainPlace(), open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), safely = useSafePress(step.id), { letters } = useShownSettings();
   const act = inTalk ? undefined : barAct(step, open), { text, sub } = (!wide && step.brief) || step;
+  // Large letters in a talk: the green tile already says who speaks, so the room belongs to the letters of the buttons. A problem is always said.
+  if (inTalk && letters > 100 && step.look !== "problem") return null;
   return <>
     <span className="f-rule" aria-hidden="true" />
     <div className={`f-now${wide ? "" : " is-narrow"}`} role="status">
@@ -94,7 +96,7 @@ function TalkTools() {
     {!lost && <><BarButton icon="hand" word={say(handUp ? "hand.down" : "hand.up")} words={[say("hand.up"), say("hand.down")]} kind={handUp ? "main" : "quiet"} onPress={() => wishes.raiseHand(!handUp)} />
       <BarButton icon="react" word={say("react.short")} onPress={() => wishes.open(open === "react" ? null : "react")} />
       <BarButton icon="inTalk" word={say("talk.inIt")} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
-    <BarButton icon="leave" word={leave} kind="danger" onPress={wishes.leaveTalk} />
+    <BarButton icon="leave" word={leave} kind="danger" onPress={() => wishes.leaveTalk()} />
   </div>;
 }
 

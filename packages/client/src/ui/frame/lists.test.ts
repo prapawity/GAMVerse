@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chatRows, pagesFromNewest } from "./chatRows";
@@ -41,4 +44,9 @@ test("pages of a chat are counted from the newest, whole messages only", () => {
 test("the meter of the mic says in a word whether one is heard", () => {
   assert.deepEqual([levelBoxes(0), levelBoxes(.5), levelBoxes(2)], [0, LEVEL_BOXES / 2, LEVEL_BOXES]);
   assert.deepEqual([0, .2, .6, 1].map(levelWord), ["settings.noSound", "settings.heardWeak", "settings.heardWell", "settings.heardLoud"]);
+});
+
+test("a wish never carries the click of the browser with it", () => {
+  const folder = path.dirname(fileURLToPath(import.meta.url));
+  for (const file of readdirSync(folder).filter((name) => name.endsWith(".tsx"))) assert.doesNotMatch(readFileSync(path.join(folder, file), "utf8"), /on(Press|Click|Go)=\{wishes\./, file);
 });

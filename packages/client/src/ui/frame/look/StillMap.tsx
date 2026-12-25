@@ -23,6 +23,7 @@ export function StillMap({ free, figures, chosen, inTalk, evening }: { free: Pix
   const left = (free.left + free.right) / 2 - (sight.at.x - FROM.x) * sight.pxPerM, top = (free.top + free.bottom) / 2 - (sight.at.z - FROM.z) * sight.pxPerM;
   return <div className={`l-map${evening ? " is-evening" : ""}`}><div style={{ transform: `translate(${Math.round(left)}px, ${Math.round(top)}px)` }}>
     <img src={pictureOf("map")} alt="" draggable={false} style={{ width: 1024 * scale, height: 704 * scale }} />
+    {inTalk && <b style={{ left: (18 - FROM.x) * sight.pxPerM, top: (-14 - FROM.z) * sight.pxPerM, width: 5.6 * sight.pxPerM, height: 3.9 * sight.pxPerM }} />}
     {[...figures].sort((a, b) => a.at.z - b.at.z).map((figure) => <i key={figure.id} style={{ left: (figure.at.x - FROM.x) * sight.pxPerM - CELL.footX * scale, top: (figure.at.z - FROM.z) * sight.pxPerM - CELL.footY * scale, width: CELL.w * scale, height: CELL.h * scale, backgroundImage: `url(${pictureOf("people")})`, backgroundSize: `${CELL.w * FIGURES * scale}px ${CELL.h * scale}px`, backgroundPosition: `${-figure.picture * CELL.w * scale}px 0` }} />)}
     {figures.map((figure) => <span key={figure.id} data-figure={figure.id} style={{ left: (figure.at.x - FROM.x) * sight.pxPerM, top: (figure.at.z - FROM.z) * sight.pxPerM - 46 * scale }}><NameTag name={figure.name} look={figure.look} state={figure.free ? "free" : undefined} icon={figure.icon} off={figure.off} /></span>)}
   </div></div>;

@@ -64,7 +64,7 @@ function FrameLayout({ room, map }: { room: FrameRoom; map: ReactNode }) {
   const place = full ? "none" : facesPlace(window.innerWidth, letters, room, { inTalk, anyPicture, document, panel: panelWidth });
   const showsToday = today && !room.phone && !inTalk && !panel && !offline && !whole && open !== "leave" && !(asks && (room.low || !room.wide));
   useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${document} ${whole} ${Boolean(furnish?.picked)}`);
-  return <div ref={frame} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.tight ? " is-tight" : ""}${panel ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}`}>
+  return <div ref={frame} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}`}>
     {!full && (!room.phone ? <OfficeRail /> : !(room.tight && panel) && <PhoneTop />)}
     <main ref={stage} className="f-stage">
       <div className={`f-map${offline ? " is-offline" : ""}`} aria-hidden={document || whole || undefined}>{map}</div>

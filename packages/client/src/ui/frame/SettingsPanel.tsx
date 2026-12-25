@@ -31,7 +31,7 @@ function SoundAndCamera() {
     {(phone || low) && picker}
     {(phone || low) && behindMe}
     <PanelPart><Device icon="mic" name={say("settings.mic")} choices={mics} chosen={mic} onChoose={(id) => wishes.chooseDevice("mic", id)} /><Meter /></PanelPart>
-    <PanelPart><div className="f-line is-low"><Device icon="sound" name={say("settings.speaker")} choices={speakers} chosen={speaker} onChoose={(id) => wishes.chooseDevice("speaker", id)} /><Button icon="play" word={say("settings.playSound")} onPress={wishes.playSound} /></div></PanelPart>
+    <PanelPart><div className="f-line is-low"><Device icon="sound" name={say("settings.speaker")} choices={speakers} chosen={speaker} onChoose={(id) => wishes.chooseDevice("speaker", id)} /><Button icon="play" word={say("settings.playSound")} onPress={() => wishes.playSound()} /></div></PanelPart>
     <PanelPart><Switch word={say("settings.lessNoise")} help={say("settings.lessNoiseHelp")} on={lessNoise} onChange={wishes.setLessNoise} /><Switch word={say("settings.messageSound")} on={messageSound} onChange={wishes.setMessageSound} /></PanelPart>
   </Pages>;
 }

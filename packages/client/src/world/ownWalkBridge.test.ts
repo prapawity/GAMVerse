@@ -6,13 +6,14 @@ import { BRIDGE_LIMIT_MS, OwnWalkBridge } from "./ownWalkBridge.ts";
 const FRAME_MS = 16, SPEED_MPS = 6;
 const map = (part: Partial<RoomLayout> = {}) => readRoomLayout({ version: 1, layout: { version: 1, props: [], zones: [], walls: [], doors: [], dimensions: { width: 60, depth: 60 }, ...part } });
 /** Walks to the right with news every 48 ms until `heldUpAtMs`, then no news at all. Returns the shown place after `untilMs`. */
-function walk({ heldUpAtMs = 480, untilMs = 800, keysAt = (_ms: number): string[] => ["KeyD"], layout = map(), person = {} as object } = {}) {
+function walk({ othersMove = false, heldUpAtMs = 480, untilMs = 800, keysAt = (_ms: number): string[] => ["KeyD"], layout = map(), person = {} as object } = {}) {
   const bridge = new OwnWalkBridge(), shown: number[] = [];
-  let known = 0;
+  let known = 0, people = new Map<string, { x: number; z: number }>();
   for (let ms = 0; ms <= untilMs; ms += FRAME_MS) {
-    if (ms <= heldUpAtMs && ms % (3 * FRAME_MS) === 0) known = ms * SPEED_MPS / 1000;
+    if (ms <= heldUpAtMs && ms % (3 * FRAME_MS) === 0) { known = ms * SPEED_MPS / 1000; people = new Map([["me", { x: known, z: 0, ...person }], ["you", { x: 9, z: 9 }]]); }
+    else if (othersMove && ms % (3 * FRAME_MS) === 0) people = new Map(people);
     const keys = new Set(keysAt(ms));
-    shown.push(bridge.frame(new Map([["me", { x: known, z: 0, ...person }], ["you", { x: 9, z: 9 }]]), "me", keys, keys.size > 0, layout, ms).get("me")!.x);
+    shown.push(bridge.frame(people, "me", keys, keys.size > 0, layout, ms).get("me")!.x);
   }
   return { shown, end: shown.at(-1)!, known };
 }
@@ -22,6 +23,12 @@ test("the own figure walks on at its pace while the news is held up, and never g
   assert.ok(Math.abs(end - 0.8 * SPEED_MPS) < 0.2, `${end}`);
   assert.ok(end > known + 1);
   assert.ok(shown.every((x, index) => index === 0 || x >= shown[index - 1]!));
+});
+
+test("when the office tells about others and not about oneself, one stands", () => {
+  const { shown, end, known } = walk({ othersMove: true });
+  assert.equal(end, known);
+  assert.ok(Math.max(...shown) <= known + SPEED_MPS * 0.1);
 });
 
 test("not longer than half a second: then the word of the office counts", () => {

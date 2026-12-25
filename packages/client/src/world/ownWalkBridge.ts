@@ -23,15 +23,22 @@ export class OwnWalkBridge {
   private keysAtNews = "";
   private shown: Position | null = null;
   private stepAtMs = 0;
+  private people: unknown;
+  /** The office told about others but not about this person: they stand, for example because their keys are held up. */
+  private stands = false;
   private world: { of: RoomLayout; config: WorldConfig } | undefined;
 
-  /** The people to draw: the same map, or a copy with the own figure further on. */
+  /** The people to draw. `people` is a new map after every word of the office. Returns the same map, or a copy with the own figure further on. */
   frame<Person extends Walker>(people: ReadonlyMap<string, Person>, ownId: string | null, keys: ReadonlySet<string>, walking: boolean, layout: RoomLayout | null, nowMs: number): ReadonlyMap<string, Person> {
     const own = ownId ? people.get(ownId) : undefined;
     if (!ownId || !own) { this.seen = []; this.shown = null; return people; }
     this.keys = walking ? [...keys].sort().join() : "";
     const last = this.seen.at(-1);
+    const told = people !== this.people;
+    this.people = people;
     if (!last || last.x !== own.x || last.z !== own.z) { this.news(own, nowMs); return people; }
+    this.stands ||= told && nowMs - last.atMs >= BRIDGE_AFTER_MS;
+    if (this.stands) return people;
     const place = own.vehicleId || own.sittingPropId || !layout ? null : this.goOn(last, layout, nowMs);
     return place ? new Map(people).set(ownId, { ...own, x: place.x, z: place.z }) : people;
   }
@@ -43,6 +50,7 @@ export class OwnWalkBridge {
     if (spanMs >= PACE_MIN_SPAN_MS) this.pace = { x: (x - first.x) / spanMs * 1000, z: (z - first.z) / spanMs * 1000 };
     this.keysAtNews = this.keys;
     this.shown = null;
+    this.stands = false;
   }
 
   private goOn(last: Seen, layout: RoomLayout, nowMs: number): Position | null {

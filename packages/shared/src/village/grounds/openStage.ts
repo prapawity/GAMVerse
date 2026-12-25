@@ -15,7 +15,7 @@ const BENCH_COLOURS = ["coral", "teal", "navy"] as const, CUSHIONS = ["coral", "
 export const OPEN_STAGE: GroundsDesign = {
   id: "stage", name: { en: "Open-air stage", th: "เวทีกลางแจ้ง" }, minWidth: 16, minDepth: 12, kind: "place", colour: "#8a3f8f",
   draw(pen) {
-    const land = new Land(pen), { width, depth } = pen, x = width / 2, bowlW = Math.min(width - 0.6, depth * BOWL_SHARE), bowlD = depth - 1.4, z = depth / 2 + 0.1, stageW = Math.min(9.4, width * 0.46), cutZ = STAGE_M.back + STAGE_M.deep, front = cutZ + STAGE_M.apron / 2, street = land.wayBeyond("north", x) ?? 0;
+    const land = new Land(pen), { width, depth } = pen, x = width / 2, bowlW = Math.min(width - 0.6, depth * BOWL_SHARE), bowlD = depth - 1.4, z = depth / 2 + 0.1, stageW = Math.min(9.4, width * 0.46), cutZ = STAGE_M.back + STAGE_M.deep, front = cutZ + STAGE_M.apron / 2, street = land.wayBeyond("north", x, stageW + 5) ?? 0;
     land.hill(RIM, x, z, bowlW, bowlD, 2 * ROW_RISE_M); land.hill(TIER, x, z - 0.3, bowlW - 3.8, bowlD - 3, ROW_RISE_M); land.hill(FLOOR, x, z - 0.6, bowlW - 7.4, bowlD - 6, 0);
     // The ground around the stage, with a way that comes in on both sides of it.
     land.hill(["grass"], x, cutZ / 2, width, cutZ, 0, "square"); pen.rug(FLOOR, x, (street + cutZ + 0.4) / 2, stageW + 5, cutZ + 0.4 - street);

@@ -4,10 +4,11 @@ import { Land } from "./land.js";
 
 const PATH: FloorLook = ["gravel", "#c9a878"], PATIO: FloorLook = ["slabs", "#c3b08c"], WAY_M = 1.8;
 /** Beds are long or short; paths of this width run between them. */
-const BED = { long: 3, short: 2.25, deep: 1.5, soil: 0.19 } as const, BED_PATH_M = 1.05, FIELD_WEST_M = 0.6, FIELD_NORTH_M = 0.9;
+const BED = { long: 3, short: 2.25, deep: 1.5 } as const, BED_PATH_M = 1.05, FIELD_WEST_M = 0.6, FIELD_NORTH_M = 0.9;
 const FIELD_M = BED.long + BED_PATH_M + BED.short;
 /** What grows in each row of beds from north to south: the tall plants stand behind. Long and short beds take turns, and no two beds are alike. */
 const ROWS = [["long-corn", "tomatoes"], ["dug", "long-cabbages"], ["long-sprouts", "pumpkins"], ["strawberries", "long-carrots"], ["long-lettuces", "aubergines"]] as const;
+const SPROUTS_ROW = 2;
 /** With this much width there is a second greenhouse, a table to eat the harvest at and a larger yard. */
 const LARGE_FROM_M = 21, STALL_M = 2.6, FRUIT_M = 5.2;
 
@@ -17,7 +18,7 @@ export const VEGETABLE_FARM: GroundsDesign = {
   draw(pen) {
     const land = new Land(pen), { width, depth } = pen, way = FIELD_WEST_M + FIELD_M + 0.45 + WAY_M / 2, middle = depth * 0.49, east = way + WAY_M / 2;
     beds(land);
-    land.path(PATH, way, WAY_M, 0.6, depth); land.round(PATH, way + 0.3, middle, 4, 3.4); pen.rug(PATH, (way + width - 2) / 2, middle, width - 2 - way, WAY_M - 0.2);
+    land.path(PATH, way, WAY_M, 0.6, depth - 0.4); land.round(PATH, way + 0.3, middle, 4, 3.4); pen.rug(PATH, (way + width - 2) / 2, middle, width - 2 - way, WAY_M - 0.2);
     pen.put("gv-well", way + 0.4, middle - 0.3);
     potting(land, east + 0.4, middle - WAY_M / 2 - 0.1);
     hens(land, east + 0.4, middle + WAY_M / 2 + 0.4);
@@ -33,11 +34,12 @@ function beds(land: Land): void {
     const z = from + BED.deep / 2 + row * pitch;
     let west = FIELD_WEST_M;
     for (const crop of crops) {
-      const wide = crop.startsWith("long") ? BED.long : BED.short, bed = pen.put(`gv-crop-bed-${crop}`, west + wide / 2, z);
-      // He stands in the bed with the youngest plants.
-      if (crop === "long-sprouts") pen.on({ ...bed, top: BED.soil }, "gv-scarecrow-coral");
+      const wide = crop.startsWith("long") ? BED.long : BED.short;
+      pen.put(`gv-crop-bed-${crop}`, west + wide / 2, z);
       west += wide + BED_PATH_M;
     }
+    // He watches over the youngest plants, in front of the bed that is still being dug.
+    if (row === SPROUTS_ROW) pen.put("gv-scarecrow-coral", FIELD_WEST_M + BED.short / 2, z - BED.deep / 2 - BED_PATH_M / 2);
     if (row > 0) pen.put(["gv-rabbit-brown", "gv-watering-can-coral", "gv-hen-chicks", "gv-watering-can-teal"][row - 1]!, FIELD_WEST_M + 1.1 + ((row * 1.9) % 4.4), z - BED.deep / 2 - BED_PATH_M / 2 + 0.05);
   });
 }

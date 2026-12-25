@@ -14,11 +14,12 @@ export const PLAY_CORNER: GroundsDesign = {
   id: "play", name: { en: "Play corner", th: "ลานเล่นกีฬา" }, minWidth: 17.5, minDepth: 9, kind: "place", colour: "#c9653f",
   draw(pen) {
     const land = new Land(pen), { width, depth } = pen, courtEast = 0.2 + COURT_M, wayX = Math.max(width / 2, courtEast + 2.1), east = wayX + WAY_M / 2 + 0.3, middle = depth / 2;
-    land.path(["gravel"], wayX, WAY_M, 0, depth); pen.rug(["gravel"], (wayX + width - 1.6) / 2, middle + 0.4, width - 1.6 - wayX, 1.7); land.round(["gravel"], width - 1.8, middle + 0.4, 3.2, 2.4);
+    land.path(["gravel"], wayX, WAY_M, 0.8, depth - 2.2); pen.rug(["gravel"], (wayX + width - 1.6) / 2, middle + 0.4, width - 1.6 - wayX, 1.7); land.round(["gravel"], width - 1.8, middle + 0.4, 3.2, 2.4);
     court(land, 0.2 + COURT_M / 2, 0.5, depth - 0.4);
     beside(land, courtEast, wayX - WAY_M / 2);
     north(land, east, middle); south(land, east, middle + 1.4);
-    pen.put("gv-bunting-poles-mixed", wayX, depth - 0.4);
+    // A gate where a lane passes; without one the way ends at a round place.
+    if (land.wayBeyond("south", wayX, WAY_M) === null) land.round(["gravel"], wayX, depth - 2.4, 3.2, 2.8); else pen.put("gv-bunting-poles-mixed", wayX, depth - 0.4);
     land.wild(["gv-flowers-daisies-white", "gv-flowers-tulips-mixed", "gv-flowers-daisies-yellow"], Math.round((width * depth) / 36));
   },
 };
@@ -28,7 +29,7 @@ function beside(land: Land, west: number, east: number): void {
   const { pen } = land, middle = pen.depth / 2, benchX = west + 0.65;
   if (east - west > BOARD_FROM_M) pen.put("gv-score-board", west + 1.4, 1.5);
   for (const dz of [-1.7, 1.3]) pen.put("gv-bench-park-teal", benchX, middle + dz, 3);
-  pen.put("gv-sport-bag", benchX, middle - 0.2, 3); pen.put("gv-ball-rack", west + 0.6, pen.depth - 2.2, 3); land.offer("gv-vending-drinks-teal", west + 0.65, middle + 3.95);
+  pen.put("gv-sport-bag", benchX, middle - 0.2, 3); land.offer("gv-ball-rack", west + 0.6, pen.depth - 2.2, 3); land.offer("gv-vending-drinks-teal", west + 0.65, middle + 3.95);
   if (east - west < CHALK_FROM_M) return;
   if (east - west < LAWN_FROM_M) {
     const x = east - CHALK_M.width / 2 - 0.25;

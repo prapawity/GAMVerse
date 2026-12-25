@@ -54,6 +54,13 @@ function courtEnd(): ArtGrid {
   });
 }
 
+const MIDDLE = { width: 200, circle: 38, line: 4 } as const;
+/** The line across the middle of the court, with the circle where the game begins. */
+function courtMiddle(): ArtGrid {
+  const { width: w, circle, line } = MIDDLE, d = circle * 2, grid = new ArtGrid(w, 1, d), at = (n: number, size: number) => Math.floor(n / 2) * 2 + 1 - size / 2;
+  return grid.box(0, 0, 0, w, 1, d, (x, _y, z) => { const away = Math.hypot(at(x, w), at(z, d)); return Math.abs(at(z, d)) < line / 2 || (away < circle && away > circle - line) ? CHALK : null; });
+}
+
 const DIGITS: readonly (readonly string[])[] = [[".#.", "##.", ".#.", ".#.", "###"], ["###", "..#", "###", "#..", "###"], ["###", "..#", ".##", "..#", "###"], ["#.#", "#.#", "###", "..#", "..#"], ["###", "#..", "###", "..#", "###"], ["###", "#..", "###", "#.#", "###"], ["###", "..#", "..#", "..#", "..#"], ["###", "#.#", "###", "#.#", "###"]];
 const CHALKS = [PAPER, rgb("#ffd84a"), rgb("#ff8fae"), rgb("#7fd0ff")] as const;
 /** Squares to hop through, drawn with chalk in four colours. */
@@ -112,6 +119,7 @@ export const VILLAGE_COURT_MODELS: readonly ArtModelDef[] = [
   ...inFinishes(BALLS, (look) => ({ model: "sport-ball", name: { en: "Ball", th: "ลูกบอล" }, category: "fun", search: [...SPORT_WORDS, "ball"], size: [14, 10, 12], small: true, build: () => oneBall(look) })),
   ...inFinishes([NAVY, CORAL, TEAL], ({ colour }) => ({ model: "hoop-stand", name: { en: "Basketball hoop on a post", th: "แป้นบาสเกตบอลตั้งพื้น" }, category: "fun", search: SPORT_WORDS, size: [52, 81, 54], solid: true, blocks: [22, 22], build: () => hoopStand(colour) })),
   single({ model: "court-end", name: { en: "Painted end of a basketball court", th: "เส้นสนามบาสเกตบอล" }, category: "outdoor", search: SPORT_WORDS, size: [KEY.width, 1, KEY.depth], flat: true, build: courtEnd }),
+  single({ model: "court-middle", name: { en: "Middle circle of a basketball court", th: "วงกลมกลางสนามบาสเกตบอล" }, category: "outdoor", search: SPORT_WORDS, size: [MIDDLE.width, 1, MIDDLE.circle * 2], flat: true, build: courtMiddle }),
   single({ model: "hopscotch", name: { en: "Hopscotch in chalk", th: "ตั้งเตวาดด้วยชอล์ก" }, category: "outdoor", search: ["chalk", "game", "ตั้งเต"], size: [51, 1, 147], flat: true, build: hopscotch }),
   single({ model: "chalk-sun", name: { en: "Sun in chalk", th: "พระอาทิตย์วาดด้วยชอล์ก" }, category: "outdoor", search: ["chalk", "drawing", "ชอล์ก"], size: [58, 1, 58], flat: true, build: chalkSun }),
   single({ model: "ball-rack", name: { en: "Rack of balls", th: "ชั้นวางลูกบอล" }, category: "fun", search: SPORT_WORDS, size: [58, 30, 20], solid: true, build: ballRack }),

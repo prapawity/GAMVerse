@@ -22,7 +22,7 @@ export const BEACH_CORNER: GroundsDesign = {
     pen.put("gv-rocks-big", seaX + seaW * 0.32, shore - seaD * 0.1); pen.put("gv-reeds", seaX + seaW * 0.44, seaZ + seaD * 0.18); pen.put("gv-rocks-small", seaX + seaW * 0.2, shore + 0.1);
     // Chairs in the sun along the south.
     const sunZ = (shore + depth) / 2 + 0.3, from = wayX + 1.9, chairs = Math.floor((width - 1.6 - from) / 1.7);
-    for (let i = 0; i < chairs; i += 1) if (i % 3 === 2) { pen.put("gv-side-table-basket-honey", from + i * 1.7 - 0.1, sunZ + 0.1); pen.put(`gv-garden-parasol-${SHADE[Math.floor(i / 3) % 2]!}`, from + i * 1.7 - 0.1, sunZ - 0.75); } else pen.put(`gv-deck-chair-${TOWELS[i % 5]!}`, from + i * 1.7, sunZ);
+    for (let i = 0; i < chairs; i += 1) if (i % 3 === 2 && i < chairs - 1) { pen.put("gv-side-table-basket-honey", from + i * 1.7 - 0.1, sunZ + 0.1); pen.put(`gv-garden-parasol-${SHADE[Math.floor(i / 3) % 2]!}`, from + i * 1.7 - 0.1, sunZ - 0.75); } else pen.put(`gv-deck-chair-${TOWELS[i % 5]!}`, from + i * 1.7, sunZ);
     // The beach bar and the places to play in the west.
     const bar = wayX - WAY_M / 2, middle = bar / 2;
     pen.put("gv-juice-stand-coral", bar - 1.4, 2.4); pen.put("gv-surfboard-stripes-mustard", bar - 2.8, 1.8); pen.put("gv-surfboard-flowers-teal", bar - 3.5, 1.7);

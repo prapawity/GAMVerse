@@ -21,14 +21,14 @@ export const FLOWER_HILL: GroundsDesign = {
     const across = Math.min(BAND_M.across, (reachX - UNDER_M) / RAINBOW.length), along = Math.min(BAND_M.along, (reachZ - UNDER_M) / RAINBOW.length), innerX = reachX - across * RAINBOW.length, innerZ = reachZ - along * RAINBOW.length;
     // The way to the seat under the bow comes from the lane, or around the west foot from the street.
     if (fromStreet) { land.path(PATH, SIDE_WAY_M / 2, WAY_M - 0.3, 0, lawnZ + WAY_M / 2); pen.rug(PATH, (x + WAY_M / 2 + SIDE_WAY_M / 2) / 2, lawnZ, x + WAY_M / 2 - SIDE_WAY_M / 2, WAY_M); }
-    land.path(PATH, x, WAY_M, feet - 1, fromStreet ? lawnZ : depth);
+    if (fromStreet || land.wayBeyond("south", x, WAY_M) !== null) land.path(PATH, x, WAY_M, feet - 1, lawnZ);
     land.hill(["grass", "#6fb04a"], x, feet - innerZ * 0.34, innerX * 2, innerZ * 1.32, land.most(0.25)); land.round(["paving"], x, feet - 0.7, Math.min(4.4, innerX * 1.7), 2.6);
     RAINBOW.forEach((colour, i) => bow(pen, `gv-flower-cushion-${colour}`, x, feet, reachX - (i + 0.5) * across, reachZ - (i + 0.5) * along));
     pen.put("gv-bench-swing-cream", x, feet - 1.1);
     for (const side of [-1, 1]) cloud(pen, x + side * (innerX + reachX) / 2, feet + 0.5, reachX - innerX);
-    // The gold lies at the east foot. The balloon waits on the lawn in the west, where it does not stand before the flowers.
+    // The gold lies at the east foot. The balloon waits in the corner behind the bow, where it hides no flowers.
     pen.put("gv-pot-of-gold", x + (innerX + reachX) / 2, feet + 1.9); pen.put("gv-picnic-blanket-coral", x + WAY_M / 2 + 1.6, depth - 1.1); pen.put("gv-bench-park-white", x - WAY_M / 2 - 1.4, feet + 1.7, 2);
-    land.offer("gv-dog-standing-golden", x + WAY_M / 2 + 0.9, feet + 0.9, 3); land.offer("gv-air-balloon-coral", west + 1.4, depth - 0.9); land.offer("gv-bench-park-white", width - 1.8, depth - 0.7); land.offer("gv-street-lamp-white", x + WAY_M / 2 + 0.3, depth - 0.5); land.offer("gv-rabbit-white", x - WAY_M / 2 - 1.2, depth - 0.8);
+    land.offer("gv-dog-standing-golden", x + WAY_M / 2 + 0.9, feet + 0.9, 3); land.offer("gv-air-balloon-coral", west + 1.3, 3); land.offer("gv-bench-park-white", width - 1.8, depth - 0.7); land.offer("gv-street-lamp-white", x + WAY_M / 2 + 0.3, depth - 0.5); land.offer("gv-rabbit-white", x - WAY_M / 2 - 1.2, depth - 0.8);
     land.wild(["gv-flowers-daisies-white", "gv-flowers-meadow", "gv-flowers-daisies-yellow"], Math.round((width * depth) / 40));
   },
 };

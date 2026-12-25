@@ -35,16 +35,16 @@ export class Land {
   /** Maps end at a greatest height, so a hill on the highest terrace is lower: the height that is left of the wanted one. */
   most(height: number): number { return Math.min(height, MAX_FLOOR_RISE_M - this.level); }
 
-  /** Where the next way of the village begins beyond the north or south edge, as a z of this garden; null where there is none. */
-  wayBeyond(side: "north" | "south", x: number): number | null {
+  /** Where the next way of the village begins beyond the north or south edge, as a z of this garden; null where there is none. A street has pieces with uneven edges: over the given width the farthest edge counts. */
+  wayBeyond(side: "north" | "south", x: number, width = 0): number | null {
     const { pen } = this, px = pen.worldX(x), edge = pen.worldZ(side === "north" ? 0 : pen.depth), sign = side === "north" ? 1 : -1;
-    const ends = pen.map.floors.filter((floor) => floor.id.startsWith(VILLAGE_GROUND) && floor.rise === undefined && floor.shape !== "round" && !GREEN.has(floor.look) && floor.look !== "water" && Math.abs(floor.x - px) <= floor.width / 2).map((floor) => floor.z + (sign * floor.depth) / 2);
-    const near = ends.filter((end) => Math.abs(end - edge) <= WAY_NEAR_M).sort((a, b) => sign * (b - a))[0];
+    const ends = pen.map.floors.filter((floor) => floor.id.startsWith(VILLAGE_GROUND) && floor.rise === undefined && floor.shape !== "round" && !GREEN.has(floor.look) && floor.look !== "water" && Math.abs(floor.x - px) <= (floor.width + width) / 2).map((floor) => floor.z + (sign * floor.depth) / 2);
+    const near = ends.filter((end) => Math.abs(end - edge) <= WAY_NEAR_M).sort((a, b) => sign * (a - b))[0];
     return near === undefined ? null : near - pen.worldZ(0);
   }
   /** A path from the way in the north to the way in the south. Where no way lies it ends at `from` or `to`, where the garden has a place to arrive. */
   path(look: FloorLook, x: number, width: number, from: number, to: number): void {
-    const north = this.wayBeyond("north", x), south = this.wayBeyond("south", x), start = north === null ? from : north - WAY_OVERLAP_M, end = south === null ? to : south + WAY_OVERLAP_M;
+    const north = this.wayBeyond("north", x, width), south = this.wayBeyond("south", x, width), start = north === null ? from : north - WAY_OVERLAP_M, end = south === null ? to : south + WAY_OVERLAP_M;
     this.pen.rug(look, x, (start + end) / 2, width, end - start);
   }
   /** Middles of the stairs that lead down along the south edge, as x of this garden; those a little beside it count too. */

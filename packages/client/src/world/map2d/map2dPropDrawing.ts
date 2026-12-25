@@ -4,8 +4,9 @@ import { boxModelFor } from "../../assets/boxModels/boxModels";
 import { drawArt, spriteOrder } from "./artSprites";
 import { spriteKey, type SpriteOrder } from "./spritePixels";
 import { map2dPropAnimationTick, propAnimationPhase } from "./map2dPropAnimation";
-import { hangsOutOfSight, isFlatGroundProp } from "./map2dPropLayering";
-import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
+import { isFlatGroundProp } from "./map2dPropLayering";
+import { wallThings } from "./map2dWallThings";
+import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { MAP2D_DETAIL_PALETTE, map2dPropStyle } from "./map2dStaticDetail";
 import { map2dPropDetailVisible, map2dPropKind, type Map2dPropKind } from "./map2dPropVisual";
@@ -349,11 +350,11 @@ function propPlace(p: Map2dProjection, prop: Pick<RoomLayoutProp, "x" | "z" | "e
   const ground = worldToScreen(p, prop, prop.elevation ?? 0);
   return { rotationRad: prop.rotation, x: ground.x, y: ground.y, pxPerM: p.pxPerM, dpr: p.dpr };
 }
-/** Every picture that these things need, once, those nearest to `from` first. */
-export function spritesOfProps(props: readonly RoomLayoutProp[], from: { x: number; z: number }): SpriteOrder[] {
-  const nearest = new Map<string, { order: SpriteOrder; away: number }>();
-  for (const prop of props) {
-    const definition = PROP_DEFINITIONS.get(prop.asset), order = hangsOutOfSight(prop, definition) ? undefined : spriteOrder(prop.asset, prop.rotation, isFlatGroundProp(definition, prop.elevation));
+/** Every picture that the things of this map need, once, those nearest to `from` first. */
+export function spritesOfMap(layout: Pick<RoomLayout, "props" | "walls">, from: { x: number; z: number }): SpriteOrder[] {
+  const nearest = new Map<string, { order: SpriteOrder; away: number }>(), hung = wallThings(layout);
+  for (const prop of layout.props) {
+    const onWall = hung.get(prop.id), { asset, rotation } = onWall?.shown ?? prop, order = onWall && !onWall.inSight ? undefined : spriteOrder(asset, rotation, isFlatGroundProp(PROP_DEFINITIONS.get(asset), prop.elevation));
     if (!order) continue;
     const key = spriteKey(order), away = Math.hypot(prop.x - from.x, prop.z - from.z), known = nearest.get(key);
     if (!known || known.away > away) nearest.set(key, { order, away });
@@ -384,7 +385,6 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   const widthPx = prop.width * p.pxPerM;
   const depthPx = prop.depth * p.pxPerM;
   const definition = PROP_DEFINITIONS.get(prop.asset);
-  if (hangsOutOfSight(prop, definition)) return;
   // Props with a sculpted model draw that same model, so 2D matches 3D and turns with the prop.
   if (boxModelFor(prop.asset)) {
     const place = propPlace(p, prop), flat = isFlatGroundProp(definition, prop.elevation);

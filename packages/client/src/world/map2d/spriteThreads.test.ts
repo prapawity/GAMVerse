@@ -73,3 +73,18 @@ test("threads that have nothing to do end, and start again for the next order", 
     assert.ok(done.has(spriteKey(orderOf(IDS[4]!))));
   } finally { mock.timers.reset(); }
 });
+
+test("threads end although the map goes on drawing frames that need no picture", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const { orders, threads } = open(IDS.slice(0, 1));
+    for (const worker of FakeWorker.all) worker.answer();
+    for (let ms = 0; ms < 60_000; ms += 100) { orders.startFrame(); orders.endFrame(); threads.work(); mock.timers.tick(100); }
+    assert.equal(FakeWorker.all.length, 3, "and none is started for nothing");
+    assert.ok(FakeWorker.all.every(({ ended }) => ended));
+    // The rest is counted anew after each piece of work.
+    orders.startFrame(); orders.miss(orderOf(IDS[4]!), 0); orders.endFrame(); threads.work();
+    mock.timers.tick(60_000);
+    assert.ok(FakeWorker.all.slice(3).every(({ ended }) => !ended), "a thread that still paints is not ended");
+  } finally { mock.timers.reset(); }
+});

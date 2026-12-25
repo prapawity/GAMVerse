@@ -46,7 +46,8 @@ import { placementFeedback, type PlacementFeedback } from "../placementFeedback"
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
 import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
 import { artRedrawDue, beginArtFrame, endArtFrame, prepareArt } from "./artSprites";
-import { spritesOfProps } from "./map2dPropDrawing";
+import { spritesOfMap } from "./map2dPropDrawing";
+import { treesBeyond } from "./treesBeyond";
 
 const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)", MARQUEE_LINE_WIDTH_PX = 2;
 export interface Map2dListener {
@@ -113,6 +114,8 @@ export class Map2dRenderer {
   private staticLayoutSource: RoomLayout | null | undefined;
   private staticVehicleIds = "";
   private staticLayout: RoomLayout | null = null;
+  /** Everything that stands still, also beyond the border of the map. */
+  private scenery: readonly RoomLayoutProp[] = [];
   private readonly zoomRest = new Map2dZoomRest();
   /** Where the wheel zoomed last, until the zoom has come to rest or the map is dragged. */
   private zoomedAt: ScreenPoint | null = null;
@@ -439,9 +442,9 @@ export class Map2dRenderer {
       this.staticLayout = state.layout && movingVehicleIds.size
         ? { ...state.layout, props: state.layout.props.filter(prop => !movingVehicleIds.has(prop.id)) }
         : state.layout;
+      this.scenery = state.layout && this.staticLayout ? [...this.staticLayout.props, ...treesBeyond(state.layout)] : [];
     }
-    const staticProps = this.staticLayout?.props ?? [];
-    const visibleProps = movingVehicleProps.length ? [...staticProps, ...movingVehicleProps] : staticProps;
+    const visibleProps = movingVehicleProps.length ? [...this.scenery, ...movingVehicleProps] : this.scenery;
     this.drawBackground(ctx, p, state);
     if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes);
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
@@ -484,16 +487,16 @@ export class Map2dRenderer {
     }
     const sprites = endMap2dSpriteFrame();
     endArtFrame();
-    this.prepareProps(state.layout?.props);
+    this.prepareMap(state.layout);
     if (sprites.pending) this.detailTilesPending = true;
     this.propsMove = sprites.moving;
   }
   private preparedProps: readonly RoomLayoutProp[] | undefined;
   /** Has the pictures of the whole map painted in the background, once for each version of the map. */
-  private prepareProps(props: readonly RoomLayoutProp[] | undefined): void {
-    if (!props || props === this.preparedProps) return;
-    this.preparedProps = props;
-    prepareArt(spritesOfProps(props, this.projection.center));
+  private prepareMap(layout: RoomLayout | null): void {
+    if (!layout || layout.props === this.preparedProps) return;
+    this.preparedProps = layout.props;
+    prepareArt(spritesOfMap(layout, this.projection.center));
   }
   private drawBackground(ctx: CanvasRenderingContext2D, p: Map2dProjection, state: Map2dFrame): void {
     if (this.staticLayout?.ground) {

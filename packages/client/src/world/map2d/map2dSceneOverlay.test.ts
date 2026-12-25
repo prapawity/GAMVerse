@@ -93,3 +93,16 @@ test("a door stays open for somebody outside of the screen who is not drawn", ()
   assert.equal(moving, false, "the door stands still, wide open");
   assert.equal(drawMap2dSceneOverlay(ctx, elsewhere, [], layout, [], [], 3100), true, "and closes once the person has left");
 });
+
+test("what a hill hides of a thing is worked out once, not in every frame", () => {
+  const layout: RoomLayout = {
+    version: 1, dimensions: { width: 20, depth: 20 }, ground: { look: "grass" }, floors: [{ id: "hill", x: 0, z: 0, width: 8, depth: 6, look: "grass", rise: 1 }], zones: [], doors: [],
+    walls: [{ id: "far", axis: "horizontal", x: 0, z: -4, length: 8, thickness: 0.2, height: 2.6 }], props: Array.from({ length: 20 }, (_, i) => ({ id: `tree-${i}`, asset: "vx-tree-round-green", x: i / 3 - 3, z: -3.6, width: 1, depth: 0.5, rotation: 0, collision: false })),
+  };
+  const heightAt = groundHeight(layout), { ctx } = recorder();
+  let looks = 0;
+  const frame = (props = layout.props) => { looks = 0; drawMap2dSceneOverlay(ctx, { ...view, heightAt: (x, z) => { looks += 1; return heightAt(x, z); } }, props, layout, [], [], 0); return looks; };
+  frame();
+  const known = frame(), unknown = frame(layout.props.map((prop) => ({ ...prop })));
+  assert.ok(unknown - known >= layout.props.length, `${known} looks at the ground for things that it knows, ${unknown} for new ones`);
+});

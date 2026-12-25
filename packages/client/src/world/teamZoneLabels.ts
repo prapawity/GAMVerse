@@ -23,6 +23,9 @@ export function zoneSign(zone: RoomLayoutZone, houses: readonly TeamHouse[], nam
   return { text: nameOf(zone.name), heightM: ZONE_SIGN_HEIGHT_M, silent: houses.length > 0 && (zone.kind === "restroom" || houses.some(({ tableId }) => tableId === zone.id)) };
 }
 
+/** The lines around areas help while editing. In a village the walls and gardens show the areas already. */
+export const showsZoneOutlines = (editing: boolean, houses: readonly TeamHouse[]): boolean => editing || !houses.length;
+
 /** Where the board of a team house stands: over the middle of its far wall. */
 export function houseLabelPlace({ area }: Pick<TeamHouse, "area">, walls: RoomLayout["walls"], groundM: number): { x: number; y: number; z: number } {
   const own = walls.filter((wall) => Math.abs(wall.x - area.x) <= area.width / 2 + 0.5 && Math.abs(wall.z - area.z) <= area.depth / 2 + 0.5);

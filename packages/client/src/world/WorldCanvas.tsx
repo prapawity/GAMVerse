@@ -88,6 +88,7 @@ import { openingMapView, rememberMapView } from "./map2d/mapViewPreference";
 import { mountMap2dWithoutWebgl } from "./map2d/map2dNoWebgl";
 import { rememberWebglFailure, retryWebglAfterReload, webglFailedInThisTab } from "./webglFailureSession";
 import { smoothAvatarPose, avatarPoseBlend } from "./map2d/avatarPoseSmoother";
+import { OwnWalkBridge } from "./ownWalkBridge";
 import { registerMap2dShortcut } from "./map2d/map2dShortcut";
 import { applyCameraView } from "./camera/cameraView";
 import { locateMap2d, type Map2dLocateRequest } from "./map2d/map2dInput";
@@ -769,6 +770,8 @@ function map2dActionMenuPosition(client: { x: number; y: number }) {
   return { x: Math.min(Math.max(8, client.x + 12), window.innerWidth - 174), y: Math.min(Math.max(8, client.y + 12), window.innerHeight - 142) };
 }
 
+const NO_KEYS: ReadonlySet<string> = new Set();
+
 export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, map2dToggleRef, locateRequestRef, travelDestination = null, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, canEditMap = false, mapEditorName = null, mapEditLockPending = false, onEditMap, onReserveMeetingRoom, onModifyProps, onMapViewChange, onFirstPersonChange, selectedPlayerId = null }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const currentPrivateZoneIdRef = useRef(currentPrivateZoneId);
@@ -1107,7 +1110,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     map2dCanvasRef.current = map2dCanvas;
     const destinationBeacon = createWorldDestinationBeacon(host, scene);
     const socialOverlay = new WorldSocialOverlay(host, scene);
-    const map2dRenderer = new Map2dRenderer(map2dCanvas, map2dListener);
+    const map2dRenderer = new Map2dRenderer(map2dCanvas, map2dListener), walkBridge = new OwnWalkBridge();
     const removeMap2dShortcut = registerMap2dShortcut(window, {
       state: () => ({ paused: appPausedRef.current, buildMode: buildModeRef.current, mapEditMode: mapEditModeRef.current }),
       toggle: toggleMap2d,
@@ -2699,8 +2702,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         });
         roomPortalMeshes.delete(roomKey);
       }
-      const players = playersRef.current;
-      const localId = localSessionIdRef.current;
+      const localId = localSessionIdRef.current, heldNow = heldKeysRef?.current ?? NO_KEYS;
+      const players = walkBridge.frame(playersRef.current, localId, heldNow, hasCameraMovement(heldNow), fullLayoutRef.current, performance.now());
 
       const localPlayer = localId ? players.get(localId) : undefined;
       let sharedDomes: DomeEntry[] = [];
@@ -3371,7 +3374,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         selectedPropIds: [selectedMapItemIdRef.current, ...(selectedMapItemIdsRef.current ?? [])].filter((id): id is string => Boolean(id)),
         visible: showMap2d, following: cameraStateRef.current.following, view: cameraStateRef.current.view, layout: fullLayoutRef.current, widthM: mapWorld.width, depthM: mapWorld.depth, configVersion: propsConfigVersion,
         projection: { center: map2dCenterRef.current, pxPerM: cameraStateRef.current.map2dScalePxPerM, widthPx: host.clientWidth, heightPx: host.clientHeight, dpr: window.devicePixelRatio || 1 },
-        players: playersRef.current, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelDestinationRef.current, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
+        players, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelDestinationRef.current, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
       socialOverlay.frame({ camera, players: playersRef.current, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, heightAt: groundY, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
       if (framePolicy.renderThreeScene) {
         // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their

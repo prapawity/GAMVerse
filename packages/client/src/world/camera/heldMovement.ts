@@ -1,7 +1,7 @@
-import { screenMovementToWorld, shortestAngleDelta, type MovementInput } from "@gammyverse/shared";
+import { CAMPUS_WORLD, screenMovementToWorld, shortestAngleDelta, travelSpeedMps, type MovementInput } from "@gammyverse/shared";
 import { MAP2D_SCREEN_YAW_RAD } from "../map2d/constants";
 import { sideStep } from "../firstPerson/turning";
-import { stepWalk, type WalkPace } from "../firstPerson/walkPace";
+import { CALM_WALK_SHARE, stepWalk, type WalkPace } from "../firstPerson/walkPace";
 import { advanceLockedTurn, lockedMovementInput, recentLockedRotation, type LockedTurnState } from "./lockedMovement";
 
 export type HeldMovementFrame = {
@@ -65,4 +65,10 @@ export function resolveHeldMovement(frame: HeldMovementFrame): HeldMovement {
     input: { ...screenMovementToWorld({ x: way.right, z: way.forward }, yawRad), sprint: direction.sprint && !onFoot, facingYaw: frame.firstPerson ? frame.cameraYawRad + Math.PI : undefined },
     lockedTurn: null, walk,
   };
+}
+
+/** The fastest that somebody on foot gets with these keys. At eye level Shift gives the full walking speed, see above. */
+export function heldWalkSpeedMps(keys: ReadonlySet<string>, eyeLevel: boolean): number {
+  const { sprint } = heldDirection(keys);
+  return travelSpeedMps(CAMPUS_WORLD.movementSpeed, false, sprint && !eyeLevel) * (eyeLevel && !sprint ? CALM_WALK_SHARE : 1);
 }

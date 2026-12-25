@@ -21,6 +21,7 @@ import { SOUND } from "./table/sound";
 import { STATES } from "./table/states";
 import { STEPS } from "./table/steps";
 import { TALK } from "./table/talk";
+import { VOICE_LINE } from "./table/voiceLine";
 
-export const WORD_PARTS = [FRAME, STATES, TALK, PEOPLE, CHAT, ROOMS, SETTINGS, FURNISH, OFFICE, ENTRY, STEPS, NEWS, EDITING, WINDOWS, DOORS, ACCOUNT, LOBBY, SOUND, CHECK] as const;
-export const WORDS = { ...FRAME, ...STATES, ...TALK, ...PEOPLE, ...CHAT, ...ROOMS, ...SETTINGS, ...FURNISH, ...OFFICE, ...ENTRY, ...STEPS, ...NEWS, ...EDITING, ...WINDOWS, ...DOORS, ...ACCOUNT, ...LOBBY, ...SOUND, ...CHECK };
+export const WORD_PARTS = [FRAME, STATES, TALK, PEOPLE, CHAT, ROOMS, SETTINGS, FURNISH, OFFICE, ENTRY, STEPS, NEWS, EDITING, WINDOWS, DOORS, ACCOUNT, LOBBY, VOICE_LINE, SOUND, CHECK] as const;
+export const WORDS = { ...FRAME, ...STATES, ...TALK, ...PEOPLE, ...CHAT, ...ROOMS, ...SETTINGS, ...FURNISH, ...OFFICE, ...ENTRY, ...STEPS, ...NEWS, ...EDITING, ...WINDOWS, ...DOORS, ...ACCOUNT, ...LOBBY, ...VOICE_LINE, ...SOUND, ...CHECK };

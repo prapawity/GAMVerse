@@ -7,7 +7,7 @@ export interface AudienceLine { readonly key: WordKey; readonly short: WordKey; 
 type Known = Pick<FrameState, "mic" | "camera" | "share" | "audience" | "line" | "talk">;
 
 const line = (key: WordKey, short: WordKey, look: AudienceLine["look"], count = 0): AudienceLine => ({ key, short, count, look });
-const hasLine = ({ line }: Known) => line.state === "fine" || line.state === "weak" || (line.state === "lost" && line.voiceGoesOn === true);
+const hasLine = ({ line }: Known) => line.state === "fine" || line.state === "weak" || (line.state === "lost" && Boolean(line.voiceGoesOn));
 
 /** Who hears me, by what is really sent and received. The first line that is true wins. */
 export function heardLine(state: Known): AudienceLine {
@@ -23,9 +23,10 @@ export function heardLine(state: Known): AudienceLine {
 
 /** What is true for me while the line of the office is lost. Only what really comes back is promised. */
 export function lostWords(state: Pick<FrameState, "mic" | "line" | "audience" | "talk" | "matters">): readonly Said[] {
-  const words: Said[] = [], goesOn = state.line.state === "lost" && state.line.voiceGoesOn === true && (state.talk?.people.some((person) => !person.notListening) ?? false);
+  const words: Said[] = [], goesOn = state.line.state === "lost" && Boolean(state.line.voiceGoesOn) && (state.talk?.people.some((person) => !person.notListening) ?? false);
   if (!goesOn) words.push(["line.lostHelp"]);
-  else words.push([state.mic.state === "on" && (state.audience.hear ?? 0) > 0 ? "line.stillHeard" : "line.talkGoesOn"]);
+  // A dead network ends the sound a moment later, so for this moment nothing is said about it.
+  else if (state.line.state === "lost" && state.line.voiceGoesOn !== "unsure") words.push([state.mic.state === "on" && (state.audience.hear ?? 0) > 0 ? "line.stillHeard" : "line.talkGoesOn"]);
   if (state.mic.state === "lost") words.push(["line.micBack"]);
   if (state.matters.some((matter) => matter.kind === "trouble" && matter.text[0] === "media.lineLost")) words.push(["line.cameraAgain"]);
   return words;

@@ -5,6 +5,7 @@ import { characterFaceUrl } from "../../assets/characterPortraitPaths";
 import type { OfficeConversationsModel } from "../conversations/useOfficeConversations";
 import type { ConnectionStatus } from "../connection/connectionBannerView";
 import type { ConnectionProblem } from "../connection/officeRejoin";
+import { useVoiceWhileLost } from "../connection/voiceWhileLost";
 import { OfficeFrame, type Behind } from "../frame";
 import { startOfDay } from "../frame/clock";
 import { speak, type Said } from "../frame/said";
@@ -12,8 +13,10 @@ import type { useJourneys } from "../journeys/useJourneys";
 import type { CameraBackgroundMode } from "../media/cameraBackground";
 import type { LocalPreviewTile } from "../media/localPreviewTile";
 import type { MicrophoneFacts } from "../media/microphoneCare";
-import { microphoneNotice } from "../media/microphoneNotice";
+import type { MicrophoneAfterLoss } from "../media/officeVoiceIntent";
 import type { useRemoteMediaViewer } from "../media/useRemoteMediaViewer";
+import { useVoiceNotice } from "../media/useVoiceNotice";
+import type { VoiceProblem } from "../media/voiceProblem";
 import type { useMeetingRecording } from "../meetings/useMeetingRecording";
 import type { ChatMessage, ChatTransport } from "../social/chatTypes";
 import type { useOfficeSocial } from "../social/useOfficeSocial";
@@ -28,7 +31,7 @@ import { missedOf } from "./activity";
 import { chatsOf } from "./chats";
 import { deviceTrouble } from "./englishNews";
 import { mattersOf, shownMatters } from "./matters";
-import { deliversNothing, ownMicMatter } from "./ownMic";
+import { deliversNothing, ownMicMatter, ownMicNotice } from "./ownMic";
 import { officeFrameState, whyNoVoice, type OfficeRole, type OfficeSource } from "./officeFrameState";
 import { withCampusNames } from "../places/campusNames";
 import { shownZones } from "../places/shownZones";
@@ -69,7 +72,7 @@ export interface OfficeStageProps {
   readonly following: { readonly sessionId: string; readonly name: string } | null; readonly followers: readonly { readonly followerSessionId: string; readonly followerName: string }[];
   readonly waves: ReturnType<typeof useWaves>["waves"]; readonly social: ReturnType<typeof useOfficeSocial>; readonly air: OnAir | null;
   readonly recording: ReturnType<typeof useMeetingRecording>; readonly viewer: ReturnType<typeof useRemoteMediaViewer>;
-  readonly voice: { readonly connected: boolean; readonly reconnecting: boolean; readonly held: boolean; readonly mic: boolean; readonly micFacts: MicrophoneFacts; readonly camera: boolean; readonly screen: boolean; readonly own: readonly LocalPreviewTile[]; readonly notice: string | null; readonly error: string | null; readonly headphonesOff: boolean; readonly soundBlocked: boolean; loudnessOf(username: string): number };
+  readonly voice: { readonly connected: boolean; readonly busy: boolean; readonly reconnecting: boolean; readonly problem: VoiceProblem | null; readonly micAfterLoss: MicrophoneAfterLoss | null; /** The office line is lost, and the sound still gets through. */ readonly held: boolean; readonly mic: boolean; readonly micFacts: MicrophoneFacts; readonly camera: boolean; readonly screen: boolean; readonly own: readonly LocalPreviewTile[]; readonly notice: string | null; readonly error: string | null; readonly headphonesOff: boolean; readonly soundBlocked: boolean; loudnessOf(username: string): number };
   readonly devices: { readonly camera: string; readonly mic: string; readonly speaker: string; readonly background: CameraBackgroundMode; readonly lessNoise: boolean };
   readonly invite: { readonly link: string | null; readonly busy: boolean; readonly failed: boolean };
   readonly look: MapLook; readonly throughEyes: boolean; readonly google: boolean; readonly mayInstall: boolean;
@@ -83,7 +86,7 @@ export type StageActs = Omit<OfficeActs, "chat" | "bookings" | "devices" | "room
   copyRoomLink(zone: string): void;
 };
 const maySharesScreen = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
-const SEND_PROBLEMS = { tooFast: ["chat.tooFast"], readerGone: ["chat.readerGone"], failed: ["media.failed"], lineBroke: ["chat.lineBroke"] } as const satisfies Record<SendProblem, Said>;
+const SEND_PROBLEMS = { tooFast: ["chat.tooFast"], readerGone: ["chat.readerGone"], failed: ["media.failed"], lineBroke: ["chat.lineBroke"], noAnswer: ["chat.noAnswer"] } as const satisfies Record<SendProblem, Said>;
 
 /** One office in its frame: brings together what line, tracks and server say, and hands on what the person wants. The rules are in the pure modules beside it. */
 export function OfficeStage(props: OfficeStageProps) {
@@ -135,12 +138,15 @@ export function OfficeStage(props: OfficeStageProps) {
 
   const door = privateAccess.snapshot?.zoneId === props.doorZoneId ? privateAccess.snapshot : null, lastVoice = voice.error ?? voice.notice, trouble = lastVoice ? deviceTrouble(lastVoice) : null;
   const beside = others && mode !== "join" && statusVoice === "join" ? mode === "listen" ? "listening" : "outside" : null;
+  const noVoice = whyNoVoice({ others: others || conversation?.kind === "meeting", statusAllows: statusVoice === "join", joined: mode === "join", connected: voice.connected });
+  const voiceWhileLost = useVoiceWhileLost(lost, voice.held);
+  const voiceLine = useVoiceNotice({ busy: voice.busy, reconnecting: voice.reconnecting, problem: voice.problem, microphone: voice.micAfterLoss, canTurnOn: noVoice === null, voiceOff: statusVoice === "off" });
   const all = mattersOf({
     mySession: line.mySession ?? "", myState: stateOf(myStatus), soundHeld: voice.soundBlocked, journey: journeys.view,
     following: props.following && { person: here.find(([session]) => session === props.following!.sessionId)?.[1].username ?? props.following.sessionId, name: props.following.name }, followers: quiet ? [] : props.followers,
     waves: quiet ? [] : props.waves, offers: meetOffers.offers, offersNowMs: meetOffers.nowMs, meetNotice: meetOffers.notice, meetError: meetOffers.error,
     room: { snapshot: door, name: door ? speakPlace(zones.find((zone) => zone.id === door.zoneId)) : "", error: privateAccess.error }, recording,
-    voice: { lost: voice.reconnecting && statusVoice !== "off" && !lost, notice: voice.notice, error: voice.error, hearsNothing: voice.headphonesOff || statusVoice === "off", ownMic: ownMicMatter(microphoneNotice(voice.micFacts), say("sound.unnamed")) },
+    voice: { line: lost ? null : voiceLine, notice: voice.notice, error: voice.error, hearsNothing: voice.headphonesOff || statusVoice === "off", ownMic: ownMicMatter(ownMicNotice(voice.micFacts, voice.micAfterLoss !== null), say("sound.unnamed")) },
     deskNews: { changed: props.desk.news ? props.desk.myZoneId ? "given" : "gone" : null, freeDesk: props.desk.freeZoneId, problem: props.desk.problem },
     seat: journeys.seat, seated: Boolean(here.find(([session]) => session === line.mySession)?.[1].sittingPropId), beside, bookings: bookings.news, saveProblem: props.saveProblem,
   });
@@ -155,7 +161,7 @@ export function OfficeStage(props: OfficeStageProps) {
     myDeskZone: props.desk.myZoneId, following: props.following?.sessionId ?? null, speaking: { now: social.spotlight.usernames, asked: social.spotlightRequests.outgoing.map((request) => request.targetUsername), air: props.air },
     conversation, mode, talkSinceMs: since.current.atMs, locked: door?.locked ?? null, mayLock: Boolean(door?.capabilities.lock || door?.capabilities.unlock),
     recording: recording.state === "recording" || recording.state === "finalizing" ? { name: recording.isRequester ? user.nickname ?? me : recording.requesterName, mine: recording.isRequester } : null,
-    voice: { ...voice, micUnheard: deliversNothing(voice.micFacts), present: voice.connected ? viewer.present : null, mayShare: maySharesScreen, trouble: trouble ? { [trouble.device]: trouble.why } : {} }, screens, seenScreen,
+    voice: { ...voice, micUnheard: deliversNothing(voice.micFacts), unsure: voiceWhileLost === "unsure", present: voice.connected ? viewer.present : null, mayShare: maySharesScreen, trouble: trouble ? { [trouble.device]: trouble.why } : {} }, screens, seenScreen,
     reservations: bookings.reservations, bookingBusy: bookings.busy, booked: bookings.done, dayMs, matters, invite: { link: props.invite.link, busy: props.invite.busy, problem: props.invite.failed ? say("media.failed") : null },
     chats: (people) => chatsOf({ ...chat, me, people, openId: reading, online: !lost, newWhenOpened: ui.chat?.unread ?? 0 }),
     missed: activities.state === "ready" ? { state: "ready", items: missedOf(activities.items, props.waves, me, nameOfUser, (username) => pictures.get(username) ?? null, (said) => speak(say, said)) } : activities,
@@ -167,7 +173,7 @@ export function OfficeStage(props: OfficeStageProps) {
 
   const wishes = { ...officeFrameWishes({
     me, here, zones, places, seat: journeys.seat, meetNotice: meetOffers.notice, callers: Object.fromEntries(meetOffers.offers.map((offer) => [offer.id, offer.from.username])), speaking: social.spotlight.usernames, asked: social.spotlightRequests.outgoing,
-    noVoice: whyNoVoice({ others: others || conversation?.kind === "meeting", statusAllows: statusVoice === "join", joined: mode === "join", connected: voice.connected }), onAir: props.air !== null, has3d: props.look.has3d, nextScreen: nextScreen(screens, seenScreen),
+    noVoice, onAir: props.air !== null, has3d: props.look.has3d, nextScreen: nextScreen(screens, seenScreen),
   }, ui, {
     ...acts, room: privateAccess, chat, recording: { ask: recording.requestRecording, stop: recording.stopRecording, answer: recording.respondToConsent },
     voice: { ...acts.voice, listen: listening.setMode, seeScreen: viewer.open },

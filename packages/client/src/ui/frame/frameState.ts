@@ -64,7 +64,7 @@ export interface Me { readonly id: string; readonly name: string; readonly job?:
 export interface Device { readonly state: BarState }
 /** How many people really receive my sound, and my picture or screen. null: not known yet, the sound is still being connected. */
 export interface Audience { readonly hear: number | null; readonly see: number | null; /** My sound really goes to the whole office. */ readonly toAll: boolean; /** And so does my camera or screen. */ readonly allSee?: boolean; /** I may speak to everybody now, with the mic on or off. */ readonly onAir?: boolean }
-export type Line = { readonly state: "fine" } | { readonly state: "weak" } | { readonly state: "lost"; readonly tries: number; readonly nextTryAtMs: number | null; /** The sound has a line of its own and still runs: the others hear me. */ readonly voiceGoesOn?: boolean } | { readonly state: "elsewhere" };
+export type Line = { readonly state: "fine" } | { readonly state: "weak" } | { readonly state: "lost"; readonly tries: number; readonly nextTryAtMs: number | null; /** The sound has a line of its own and still runs: the others hear me. "unsure": it is too early to promise that. */ readonly voiceGoesOn?: boolean | "unsure" } | { readonly state: "elsewhere" };
 
 export interface Talk {
   readonly kind: "talk" | "meeting";
@@ -112,7 +112,7 @@ export type Matter =
   | { readonly kind: "besideTalk"; readonly listening: boolean }
   | { readonly kind: "notFree"; readonly state: PersonState; /** My state also closes my ears. */ readonly hearsNobody: boolean }
   /** Something went wrong and stays until it is read. */
-  | { readonly kind: "trouble"; readonly id: string; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish } }
+  | { readonly kind: "trouble"; readonly id: string; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish }; /** What the button that puts it away says, when that is an answer. */ readonly leave?: Said }
   /** Good to know for a moment, then it goes by itself. */
   | { readonly kind: "news"; readonly id: string; readonly icon: IconName; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish } };
 

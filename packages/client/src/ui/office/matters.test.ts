@@ -4,12 +4,12 @@ import type { MeetOffer } from "@gammyverse/shared";
 import { NO_MICROPHONE_FACTS, type MicrophoneFacts } from "../media/microphoneCare";
 import { microphoneNotice } from "../media/microphoneNotice";
 import { awayName, journeyMatter, mattersOf, meetMatter, shownMatters, type MattersSource } from "./matters";
-import { deliversNothing, ownMicMatter } from "./ownMic";
+import { deliversNothing, ownMicMatter, ownMicNotice } from "./ownMic";
 import { NOW } from "./testOffice";
 
 const QUIET: MattersSource = {
   mySession: "s-me", myState: "free", soundHeld: false, journey: { active: false, news: null, problem: false }, following: null, followers: [], waves: [], offers: [], offersNowMs: NOW, meetNotice: null, meetError: null, room: { snapshot: null, name: "", error: null },
-  recording: { state: "idle", isRequester: false, pendingConsent: null, consentCounts: null, error: null, notice: null }, voice: { lost: false, notice: null, error: null, hearsNothing: false, ownMic: null }, deskNews: { changed: null, freeDesk: null, problem: false }, seat: null, seated: false, beside: null, bookings: [], saveProblem: false,
+  recording: { state: "idle", isRequester: false, pendingConsent: null, consentCounts: null, error: null, notice: null }, voice: { line: null, notice: null, error: null, hearsNothing: false, ownMic: null }, deskNews: { changed: null, freeDesk: null, problem: false }, seat: null, seated: false, beside: null, bookings: [], saveProblem: false,
 };
 const kinds = (part: Partial<MattersSource>) => mattersOf({ ...QUIET, ...part }).map((matter) => matter.kind);
 const offer = (part: Partial<MeetOffer>): MeetOffer => ({ id: "o", kind: "join-me", state: "pending", expiresAtMs: NOW + 1, from: { sessionId: "s-ann", username: "ann", displayName: "Ann" }, to: { sessionId: "s-me", username: "me", displayName: "Me" }, ...part }) as MeetOffer;
@@ -66,7 +66,7 @@ test("what was put away stays away while it is true, and is said again when it h
 test("each thing that happens has its card", () => {
   const { voice, recording } = QUIET, first = (part: Partial<MattersSource>) => mattersOf({ ...QUIET, ...part })[0], mine = { from: offer({}).to, to: offer({}).from };
   assert.deepEqual(first({ soundHeld: true }), { kind: "soundHeld" });
-  assert.deepEqual(first({ voice: { ...voice, lost: true } }), { kind: "news", id: "voiceLost", icon: "line", text: ["voice.lost"], act: { icon: "turn", word: ["tryAgain"], wish: ["tryVoiceAgain"] } });
+  assert.deepEqual(first({ voice: { ...voice, line: { text: "voiceLine.reconnecting", actions: ["tryNow"] } } }), { kind: "news", id: "voiceLost", icon: "line", text: ["voiceLine.reconnecting"], act: { icon: "turn", word: ["tryAgain"], wish: ["tryVoiceAgain"] } });
   assert.deepEqual(first({ voice: { ...voice, error: "Microphone access was denied." } }), { kind: "deviceProblem", device: "mic", why: "blocked" });
   assert.deepEqual(first({ voice: { ...voice, notice: "Your microphone was muted by a colleague." } }), { kind: "trouble", id: "voice", text: ["media.micByOther"] });
   assert.deepEqual(first({ saveProblem: true }), { kind: "trouble", id: "state", text: ["done.notKept"] });
@@ -93,4 +93,10 @@ test("what is wrong with my own mic is said once, and better than the refusal of
 
 test("a mic that was taken away or gives only silence is not heard, a new mic changes nothing about that", () => {
   assert.deepEqual([{}, { on: true }, { on: true, interrupted: true }, { on: true, silent: true }].map((facts) => deliversNothing({ ...NO_MICROPHONE_FACTS, ...facts })), [false, false, true, true]);
+});
+
+test("a mic that a loss has switched off is explained once: by the loss, not by a new conversation", () => {
+  const facts = { ...NO_MICROPHONE_FACTS, canTurnOn: true, offInNewGroup: true };
+  assert.deepEqual([ownMicNotice(facts, false)?.text, ownMicNotice(facts, true)?.text], ["sound.offInNewGroup", undefined]);
+  assert.equal(ownMicNotice({ ...facts, stopped: "gone" }, true)?.text, "sound.gone", "a broken one is still told");
 });

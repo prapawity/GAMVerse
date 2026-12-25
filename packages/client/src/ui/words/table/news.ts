@@ -71,10 +71,9 @@ export const NEWS = {
   "me.notFreeHelp": { th: "เสียงของคนอื่นปิดอยู่", en: "You do not hear the others" },
   "me.freeAgain": { th: "กลับมาว่าง", en: "Free again" },
   "line.stillHeard": { th: "คนที่คุยอยู่ยังได้ยินคุณ", en: "The people in your talk still hear you" },
-  "voice.lost": { th: "เสียงหลุด กำลังต่อให้ใหม่", en: "The sound was lost. Joining again" },
 
   "line.talkGoesOn": { th: "วงคุยยังต่ออยู่ คุณยังได้ยินทุกคน", en: "Your talk goes on. You still hear the others" },
-  "line.micBack": { th: "ไมค์จะกลับมาเอง", en: "Your mic comes back by itself" },
+  "line.micBack": { th: "ไมค์จะกลับมาเองเมื่อคนเดิมอยู่กันครบ", en: "Your mic comes back when the same people are here again" },
   "line.cameraAgain": { th: "กล้องและการแชร์จอหยุดแล้ว ต่อได้แล้วค่อยเปิดอีกครั้ง", en: "Camera and screen have stopped. Turn them on again when you are back" },
   "media.failed": { th: "ทำไม่สำเร็จ ส่วนอื่นยังใช้ได้ รอสักครู่แล้วลองอีกครั้ง", en: "This did not work. Everything else still works. Try again in a moment" },
   "media.voiceFailed": { th: "ต่อเสียงไม่ได้ รอสักครู่แล้วลองอีกครั้ง", en: "The sound could not connect. Wait a moment, then try again" },

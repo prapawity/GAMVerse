@@ -79,7 +79,7 @@ test("a person who comes back is not put on the closed hill that stands where th
     let place = { x: 0, z: 0 };
     await inRoom(garden(part), 0, (room) => {
       const client = { sessionId: "bob", enqueueRaw: () => {}, raw: () => {}, send: () => {}, leave: () => {} } as unknown as Parameters<OfficeRoom["onJoin"]>[0];
-      room.onJoin(client, { lastPosition: { x: 10, z: 0 } }, { username: "bob", mediaIdentity: "bob", characterId: null, officeRole: "user" });
+      room.onJoin(client, { officeId: "12345678-1234-1234-1234-000000000401", lastPosition: { x: 10, z: 0 } }, { username: "bob", mediaIdentity: "bob", characterId: null, officeRole: "user" });
       const { x, z } = (room as unknown as OfficeRoom).state.players.get("bob")!;
       place = { x, z };
     });

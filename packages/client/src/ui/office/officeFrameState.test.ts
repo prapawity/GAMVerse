@@ -34,6 +34,14 @@ test("a short loss of the office line does not say that nobody hears me while th
   assert.deepEqual([now.mic.state, now.audience.hear, now.talk?.people.length], ["on", 1, 1]);
 });
 
+test("a mic is never green while its sound reaches nobody: the voice line is away, or not there yet", () => {
+  const voice = { ...source().voice, mic: true, present: null }, now = state({ conversation: meeting, voice });
+  assert.deepEqual([now.mic.state, heardLine(now).look, heardLine(now).key], ["lost", "problem", "heard.nobody"]);
+  assert.equal(state({ conversation: meeting, voice: { ...voice, present: new Set(["i-ann"]) } }).mic.state, "on");
+  assert.equal(state({ conversation: meeting, voice, speaking: { now: ["me"], asked: [], air: { mic: true, camera: false, share: false, cameraTrack: null, screenTrack: null } } }).mic.state, "on", "speaking to everybody has a line of its own");
+  assert.equal(state({ line: lost, voice: { ...voice, held: true, unsure: true, present: new Set() } }).line.state === "lost" && (state({ line: lost, voice: { ...voice, held: true, unsure: true } }).line as { voiceGoesOn?: unknown }).voiceGoesOn, "unsure");
+});
+
 const AIR: OnAir = { mic: false, camera: false, share: false, cameraTrack: null, screenTrack: null }, voice = source().voice;
 test("mic, camera and share each show what goes out, to my talk or to everybody", () => {
   const seen = (now: ReturnType<typeof state>) => [now.mic.state, now.camera.state, now.share?.state], onAir = (part: Partial<OnAir>) => state({ speaking: { now: ["me"], asked: [], air: { ...AIR, ...part } } });

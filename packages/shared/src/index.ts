@@ -4,6 +4,7 @@ export * from "./weaponPresets.js";
 export * from "./officeShareLinks.js";
 export * from "./propContent.js";
 export * from "./officeConnection.js";
+export * from "./travelSpeed.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
 export * from "./voiceCheck.js";

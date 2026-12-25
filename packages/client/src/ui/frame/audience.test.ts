@@ -67,6 +67,7 @@ test("while the line is lost only what is true is said, and only what comes back
   const line = { state: "lost", tries: 1, nextTryAtMs: null } as const, held = { ...line, voiceGoesOn: true }, words = (part: Partial<FrameState>) => lostWords(at({ line, ...part })).map(([key]) => key);
   assert.deepEqual(words({ mic: on, line: held, audience: five, talk: talkWith() }), ["line.stillHeard"]);
   assert.deepEqual(words({ mic: off, line: held, audience: five, talk: talkWith() }), ["line.talkGoesOn"], "with the mic off nobody hears me");
+  assert.deepEqual(words({ mic: on, line: { ...line, voiceGoesOn: "unsure" }, audience: five, talk: talkWith() }), [], "too early to promise anything");
   assert.deepEqual(words({ mic: on, line: held, audience: { ...five, hear: 0 } }), ["line.lostHelp"], "alone there is nobody who hears");
   assert.deepEqual(words({ mic: on, line: held, audience: { ...five, hear: 0 }, talk: talkWith(true) }), ["line.lostHelp"]);
   assert.deepEqual(words({ mic: lost }), ["line.lostHelp", "line.micBack"]);

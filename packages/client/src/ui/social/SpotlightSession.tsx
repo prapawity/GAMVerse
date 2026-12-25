@@ -7,7 +7,8 @@ import { setCamera, setScreenShare } from "../media/localMediaControls";
 import type { RemoteAudioOutput } from "../media/remoteAudioOutput";
 import { createVoiceRoom } from "../media/voiceRoomSdk";
 import { bindRetryTriggers } from "../media/voicePageLifecycle";
-import { voiceMediaStoppedLabel, VoiceRoomSession } from "../media/voiceRoomSession";
+import type { VoiceRoomSession } from "../media/voiceRoomSession";
+import { voiceMediaStoppedLabel } from "../media/voiceSessionNotices";
 import { VoiceTokenError } from "../media/voiceToken";
 import {
   canPublishSpotlight,

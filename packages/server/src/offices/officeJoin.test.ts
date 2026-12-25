@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { after, afterEach, mock } from "node:test";
-import { matchMaker, type AuthContext, type Client, type Room } from "@colyseus/core";
-import { DEFAULT_CHARACTER_ID, OFFICE_JOIN_REFUSAL, SESSION_REPLACED_CLOSE_CODE, type OfficeJoinOptions } from "@gammyverse/shared";
+import { getMessageBytes, matchMaker, Protocol, type AuthContext, type Client, type Room } from "@colyseus/core";
+import { DEFAULT_CHARACTER_ID, INPUT_HEARTBEAT_INTERVAL_MS, LINE_ANSWER_LIMIT_MS, LINE_ASK_INTERVAL_MS, OFFICE_JOIN_REFUSAL, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, type OfficeJoinOptions } from "@gammyverse/shared";
 
 // The real Colyseus matchmaker with the real room. Only the database answers are replaced; no connection is made.
 /** Long enough that reading the session does not extend it. */
@@ -9,6 +9,7 @@ const SESSION_LEFT_MS = 30 * 24 * 60 * 60 * 1000;
 process.env.PGDATABASE = "office-join-test";
 const { database } = await import("../infra/db.js");
 const { OfficeRoom, officeRoomDefinition } = await import("./OfficeRoom.js");
+const { ACCESS_CHECK_STEP_MS, UNCHECKED_RIGHTS_LIMIT_MS } = await import("./accessCheck.js");
 const { OFFICE_JOIN_METHODS } = await import("./officeAdmission.js");
 assert.ok(database);
 const PEOPLE = 60;
@@ -56,6 +57,7 @@ async function crowd(office: string) {
 type Internals = { connectionGrace: { expireNow(sessionId: string): void };
   _onJoin(client: Client, context: AuthContext, options: object): Promise<void>;
   _onLeave(client: Client, code: number): Promise<void>;
+  _onMessage(client: Client, message: Uint8Array): void;
   resetAutoDisposeTimeout(seconds: number): void;
   _reservedSeatTimeouts: Record<string, NodeJS.Timeout>;
   state: InstanceType<typeof OfficeRoom>["state"];
@@ -63,13 +65,13 @@ type Internals = { connectionGrace: { expireNow(sessionId: string): void };
 };
 const roomOf = (seat: { roomId: string }) => matchMaker.getLocalRoomById(seat.roomId) as unknown as Internals;
 /** Opens the socket of a seat, as the transport does. */
-async function openSocket(seat: { roomId: string; sessionId: string }, username: string) {
+async function openSocket(seat: { roomId: string; sessionId: string }, username: string, options: object = {}) {
   const closedWith: unknown[][] = [];
   const client = {
     sessionId: seat.sessionId, state: 0, readyState: 1, ref: { on() {}, once() {}, removeListener() {}, removeAllListeners() {} },
     raw() {}, send() {}, enqueueRaw() {}, leave: (...close: unknown[]) => { closedWith.push(close); },
   } as unknown as Client;
-  await roomOf(seat)._onJoin(client, context(username), {});
+  await roomOf(seat)._onJoin(client, context(username), options);
   return { client, closedWith };
 }
 
@@ -217,4 +219,68 @@ test("a person for whom the furniture leaves no free place is told so and may tr
   const again = await join(office, "ann", { tab: "tab-again", comeback: true });
   await openSocket(again, "ann");
   assert.deepEqual([...room.state.players.keys()], [bob.sessionId, again.sessionId]);
+});
+
+test("whoever goes on in a new window stays where they stood, whatever that window remembers", async () => {
+  answers();
+  const office = officeId(23), first = await join(office, "ann");
+  await openSocket(first, "ann");
+  const room = roomOf(first), before = room.state.players.get(first.sessionId)!;
+  before.x = 7; before.z = -4;
+  const second = await join(office, "ann");
+  await openSocket(second, "ann", { officeId: office, lastPosition: { x: -12, z: 9 } });
+  const { x, z, microphoneEnabled } = room.state.players.get(second.sessionId)!;
+  assert.deepEqual([x, z, microphoneEnabled], [7, -4, false]);
+});
+
+test("a join that ends after the stop signal is refused, so nobody stays alone in the old office", async () => {
+  answers();
+  const office = officeId(24), ann = await join(office, "ann"), late = await join(office, "late");
+  await openSocket(ann, "ann");
+  const room = roomOf(ann) as unknown as InstanceType<typeof OfficeRoom>;
+  const joining = openSocket(late, "late");
+  room.onBeforeShutdown();
+  await assert.rejects(joining, { code: OFFICE_JOIN_REFUSAL.starting });
+  assert.deepEqual([...room.state.players.keys()].includes(late.sessionId), false);
+});
+
+test("the map file is for the sign-in that is inside this office now", async () => {
+  answers();
+  const office = officeId(25), other = officeId(26), seat = await join(office, "ann");
+  assert.equal(OfficeRoom.mapForPersonInside(office, "ann"), null, "a seat is not inside");
+  await openSocket(seat, "ann");
+  assert.ok((await OfficeRoom.mapForPersonInside(office, "ann"))?.plain.length);
+  assert.equal(OfficeRoom.mapForPersonInside(office, "bob"), null);
+  assert.equal(OfficeRoom.mapForPersonInside(other, "ann"), null);
+  OfficeRoom.kickAccountFromAllOffices((roomOf(seat).state.players.get(seat.sessionId) as { username: string }).username);
+  assert.equal(OfficeRoom.mapForPersonInside(office, "ann"), null, "the end of the sign-in ends it at once");
+});
+
+test("nobody stays inside longer than 60 s after the last good access check, also on a line that never broke", async context => {
+  answers();
+  let passedMs = 0;
+  const now = performance.now.bind(performance);
+  mock.method(performance, "now", () => now() + passedMs);
+  context.mock.timers.enable({ apis: ["setInterval"] });
+  const seat = await join(officeId(27), "ann"), ann = await openSocket(seat, "ann");
+  // From now on the database answers nothing. Nobody asks for anything: only the clock of the room runs.
+  mock.method(database!, "query", async () => { throw new Error("connection refused"); });
+  const pass = async (ms: number) => { for (let atMs = 0; atMs < ms; atMs += ACCESS_CHECK_STEP_MS) { passedMs += ACCESS_CHECK_STEP_MS; context.mock.timers.tick(ACCESS_CHECK_STEP_MS); await new Promise(resolve => setImmediate(resolve)); } };
+  await pass(UNCHECKED_RIGHTS_LIMIT_MS - 2 * ACCESS_CHECK_STEP_MS);
+  assert.deepEqual(ann.closedWith, [], "a short outage disturbs nobody");
+  await pass(3 * ACCESS_CHECK_STEP_MS);
+  assert.deepEqual(ann.closedWith.map(close => close[0]), [SIGN_IN_CHANGED_CLOSE_CODE]);
+  context.mock.timers.reset();
+});
+
+test("the words of a line that was held up until just before it counts as dead come all at once and do not end it; a flood does", async () => {
+  answers();
+  const seat = await join(officeId(28), "ann"), ann = await openSocket(seat, "ann"), room = roomOf(seat);
+  const word = getMessageBytes.raw(Protocol.ROOM_DATA, "input", { x: 1, z: 0, sprint: false }), dropped = mock.method(room as unknown as { onDrop(client: Client, code: number): void }, "onDrop", () => {});
+  const closed = () => ann.closedWith.length + dropped.mock.callCount();
+  const heldWords = (LINE_ASK_INTERVAL_MS + LINE_ANSWER_LIMIT_MS) / INPUT_HEARTBEAT_INTERVAL_MS, otherWords = 20;
+  for (let count = 0; count < heldWords + otherWords; count += 1) room._onMessage(ann.client, word);
+  assert.equal(closed(), 0);
+  for (let count = 0; count < 200; count += 1) room._onMessage(ann.client, word);
+  assert.ok(closed() > 0, "a browser that floods the office is still closed");
 });

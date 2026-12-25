@@ -73,7 +73,7 @@ export function sharedOf({ screens, selected, mine, shown }: { screens: readonly
 /** The screen after the one that is seen, round and round. */
 export const nextScreen = (screens: readonly Screen[], selected: string | null): string | null => screens.length < 2 ? null : screens[(screens.findIndex((one) => one.key === selected) + 1) % screens.length].key;
 
-export function lineOf(status: "connecting" | "connected" | "reconnecting" | "disconnected", problem: { readonly reason: string; readonly tries: number } | null, nextTryAtMs: number | null, voiceGoesOn = false): Line {
+export function lineOf(status: "connecting" | "connected" | "reconnecting" | "disconnected", problem: { readonly reason: string; readonly tries: number } | null, nextTryAtMs: number | null, voiceGoesOn: boolean | "unsure" = false): Line {
   if (status === "connected") return { state: "fine" };
   if (problem && status === "disconnected") return { state: "elsewhere" };
   return { state: "lost", tries: Math.max(1, problem?.tries ?? 1), nextTryAtMs, ...(voiceGoesOn ? { voiceGoesOn } : {}) };

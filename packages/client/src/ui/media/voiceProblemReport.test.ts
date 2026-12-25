@@ -5,7 +5,7 @@ import { PlainError } from "../entry/plainRequest";
 import { browserFamily } from "./browserFamily";
 import { refusalOf } from "./officeConnectionCheck";
 import { OUTAGE_GAP_MS, PROBLEM_AFTER_MS, VoiceProblemReporter, watchJoin } from "./voiceProblemReport";
-import type { VoiceRoom, VoiceRoomAdapter } from "./voiceRoomSession";
+import type { VoiceRoom, VoiceRoomAdapter } from "./voiceRoomTypes";
 
 const flush = async () => { for (let turn = 0; turn < 10; turn++) await Promise.resolve(); };
 function page() {

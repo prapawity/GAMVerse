@@ -79,8 +79,8 @@ test("3D on a computer that cannot show it says why", () => {
 
 test("what has an owner is put away there, the rest only in this window", () => {
   const { log, wishes } = office();
-  for (const step of ["done 1", "wave ann", "deviceProblem mic blocked", "trouble voice", "deskGiven", "trouble walk", "trouble meet", "trouble booking b1", "seat"]) wishes.putAway(step);
-  assert.deepEqual(log, ["ui.setDone null", "waves.dismiss ann", "voice.forgetTrouble", "voice.forgetTrouble", "desks.forgetNews", "journeys.close", "meet.clearNotice", "bookings.closeNews b1", "ui.putAway seat"]);
+  for (const step of ["done 1", "wave ann", "deviceProblem mic blocked", "trouble voice", "trouble micAfterLoss", "deskGiven", "trouble walk", "trouble meet", "trouble booking b1", "seat"]) wishes.putAway(step);
+  assert.deepEqual(log, ["ui.setDone null", "waves.dismiss ann", "voice.forgetTrouble", "voice.forgetTrouble", "voice.leaveMicOff", "desks.forgetNews", "journeys.close", "meet.clearNotice", "bookings.closeNews b1", "ui.putAway seat"]);
 });
 
 test("what a button wants is exactly what the office is told", () => {

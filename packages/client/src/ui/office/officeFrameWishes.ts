@@ -1,3 +1,4 @@
+import { MIC_AFTER_LOSS_ID } from "./voiceMatter";
 import type { MeetNotice, MeetOfferKind, RoomLayoutZone, SeatOffer, SpotlightRequest, UserStatus } from "@gammyverse/shared";
 import type { AccountTool, FrameWishes, OfficeTool, OtherTool, PixelBox } from "../frame";
 import type { MapControls } from "../../world/controls/mapControls";
@@ -24,7 +25,7 @@ export interface OfficeActs {
   /** Mic, camera and share of the line to everybody. */ air: AirSwitch;
   readonly journeys: { toPerson(session: string): boolean; toPlace(place: { x: number; z: number }): boolean; sit(seat: string): boolean; stand(): void; stop(): void; close(): void; reset(): void };
   readonly meet: { create(kind: MeetOfferKind, session: string): boolean; act(offer: string, action: "accept" | "decline" | "cancel"): boolean; clearNotice(): void };
-  readonly voice: { mic(on: boolean): void; camera(on: boolean): void; share(on: boolean): void; hearOthers(on: boolean): void; listen(mode: "off" | "join"): void; again(): void; unlock(): void; loudness(person: string, level: number): void; turnOff(what: "microphone" | "camera" | "screen_share", person: string | null): void; seeScreen(key: string): void; forgetTrouble(): void; helpMic: FrameWishes["helpMic"] };
+  readonly voice: { mic(on: boolean): void; camera(on: boolean): void; share(on: boolean): void; hearOthers(on: boolean): void; listen(mode: "off" | "join"): void; again(): void; unlock(): void; loudness(person: string, level: number): void; turnOff(what: "microphone" | "camera" | "screen_share", person: string | null): void; seeScreen(key: string): void; forgetTrouble(): void; /** The mic that a loss has switched off stays off. */ leaveMicOff(): void; helpMic: FrameWishes["helpMic"] };
   readonly room: { command(action: PrivateZoneAction): boolean };
   readonly recording: { ask(): void; stop(): void; answer(yes: boolean): void };
   readonly desks: { goToMine(): void; take(zone: string): void; giveBack(): void; forgetNews(): void };
@@ -105,6 +106,7 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
     if (kind === "done") ui.setDone(null);
     else if (kind === "wave") acts.waves.dismiss(about);
     else if (kind === "deviceProblem" || step === "trouble voice") acts.voice.forgetTrouble();
+    else if (step === `trouble ${MIC_AFTER_LOSS_ID}`) acts.voice.leaveMicOff();
     else if (kind === "deskGiven" || step === "trouble deskGone") acts.desks.forgetNews();
     else if (step === "trouble walk") acts.journeys.close();
     else if (step === "trouble meet") acts.meet.clearNotice();

@@ -1,7 +1,7 @@
 import type { Matter } from "../frame";
 import type { Said } from "../frame/said";
 import type { MicrophoneFacts } from "../media/microphoneCare";
-import type { MicrophoneAct, MicrophoneNotice } from "../media/microphoneNotice";
+import { microphoneNotice, type MicrophoneAct, type MicrophoneNotice } from "../media/microphoneNotice";
 
 const ICONS = { turnOn: "mic", turnOnWith: "mic", use: "tick", choose: "settings", leaveOff: "close", keepOther: "close" } as const satisfies Record<MicrophoneAct, string>;
 /** These are no trouble; somebody who waits for an answer goes first. */
@@ -20,3 +20,6 @@ export function ownMicMatter(notice: MicrophoneNotice | null, unnamed: string): 
 
 /** On, and yet nobody hears me: then neither the button nor the line "who hears me" may say otherwise. */
 export const deliversNothing = ({ interrupted, silent }: Pick<MicrophoneFacts, "interrupted" | "silent">): boolean => interrupted || silent;
+
+/** The notice about a mic that a loss has switched off knows why, so "a new conversation" is not said beside it. */
+export const ownMicNotice = (facts: MicrophoneFacts, saidAfterLoss: boolean): MicrophoneNotice | null => microphoneNotice(saidAfterLoss ? { ...facts, offInNewGroup: false } : facts);

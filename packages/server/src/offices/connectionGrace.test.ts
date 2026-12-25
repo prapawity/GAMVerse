@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import { CONNECTION_GRACE_MS, PlayerState, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "@gammyverse/shared";
-import type { Client } from "@colyseus/core";
+import { CONNECTION_GRACE_MS, PlayerState, RECONNECTION_SEAT_TIMEOUT_SECONDS, SERVER_RESTART_CLOSE_CODE } from "@gammyverse/shared";
+import { Room, type Client } from "@colyseus/core";
+import { RoomServiceClient } from "livekit-server-sdk";
 import { proximityRoomName } from "../media/service.js";
 import { ConnectionGrace } from "./connectionGrace.js";
 import { OfficeRoom } from "./OfficeRoom.js";
 import type { ProximityGroups } from "./proximityGroups.js";
 import type { SessionSecurity } from "./sessionSecurity.js";
 import type { Spotlight } from "./spotlight.js";
+import { leavingVoice } from "./voiceDeparture.js";
 
 const OFFICE_ID = "00000000-0000-4000-8000-000000000012";
 const DROP_CODE = 1006;
@@ -79,4 +81,24 @@ test("a hold ends exactly once, and is shorter than the reserved seat", () => {
     hold(); mock.timers.tick(60); hold(); mock.timers.tick(60); assert.equal(expired, 1, "a second drop starts a new period"); mock.timers.tick(60); assert.equal(expired, 2);
     hold(); grace.clear(); mock.timers.tick(200); assert.equal(expired, 2);
   } finally { mock.timers.reset(); }
+});
+
+for (const planned of [true, false]) test(`${planned ? "a planned restart leaves the voice rooms to the people in them" : "without a restart whoever leaves is taken out of voice"}`, async () => {
+  const environment = { LIVEKIT_URL: process.env.LIVEKIT_URL, LIVEKIT_API_KEY: process.env.LIVEKIT_API_KEY, LIVEKIT_API_SECRET: process.env.LIVEKIT_API_SECRET };
+  Object.assign(process.env, { LIVEKIT_URL: "ws://unused.invalid", LIVEKIT_API_KEY: "test-key", LIVEKIT_API_SECRET: "test-secret" });
+  const f = await office(); const removed: string[] = []; mock.method(RoomServiceClient.prototype, "removeParticipant", async (_room: string, identity: string) => { removed.push(identity); return {} as never; });
+  try {
+    mock.method(Room.prototype, "onBeforeShutdown", () => {}); // The framework would close the lines here.
+    if (planned) f.room.onBeforeShutdown();
+    for (const id of ["alice", "bob"]) f.room.onLeave({ sessionId: id, send() {}, leave() {} } as unknown as Client, SERVER_RESTART_CLOSE_CODE);
+    await Promise.resolve(); assert.deepEqual([...new Set(removed)].sort(), planned ? [] : ["alice-media", "bob-media", "carol-media"]);
+  } finally {
+    f.cleanup(); for (const [name, value] of Object.entries(environment)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
+  }
+});
+
+test("only in a planned restart does somebody stay in voice, and never with a revoked sign-in", () => {
+  const identities = new Map([["a", "a-media"], ["b", "b-media"]]); const revoked = (id: string) => id === "b";
+  assert.deepEqual(leavingVoice(["a", "b", "unknown"], identities, false, revoked), ["a-media", "b-media"]);
+  assert.deepEqual(leavingVoice(["a", "b"], identities, true, revoked), ["b-media"]);
 });

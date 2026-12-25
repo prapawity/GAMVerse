@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { returnToDraft, SentMessages, storedDrafts, withDraft, type ChatDrafts } from "./chatDrafts.js";
+import { CHAT_ANSWER_LIMIT_MS, returnToDraft, SentMessages, storedDrafts, withDraft, type ChatDrafts } from "./chatDrafts.js";
 import type { ChatMessage } from "./chatTypes.js";
 
 function place() {
@@ -70,4 +70,19 @@ test("when the line breaks only messages that never came back are in doubt, and 
   assert.deepEqual(box.lost(), []);
   box.arrived(mine("lost"), "me");
   assert.deepEqual(waiting(box), []);
+});
+
+test("a message without any answer is in doubt after 8 s, can be sent again, and is gone when it arrives late", () => {
+  const box = new SentMessages();
+  assert.equal(box.overdueInMs(0), null);
+  box.sent({ thread: "dm:ann", text: "hello" }, 1_000); box.sent({ thread: "office", text: "later" }, 5_000);
+  assert.equal(box.overdueInMs(1_500), CHAT_ANSWER_LIMIT_MS - 500);
+  assert.deepEqual(box.overdue(1_000 + CHAT_ANSWER_LIMIT_MS - 1), []);
+  assert.deepEqual(box.overdue(1_000 + CHAT_ANSWER_LIMIT_MS).map(({ text }) => text), ["hello"]);
+  assert.deepEqual(waiting(box), [["dm:ann", "hello", "noAnswer"], ["office", "later", null]]);
+  assert.deepEqual(box.overdue(1_000 + CHAT_ANSWER_LIMIT_MS), [], "it is said once");
+  assert.equal(box.overdueInMs(9_000), 4_000, "then the next one");
+  assert.deepEqual(box.lost().map(({ text }) => text), ["later"]);
+  box.arrived(mine("hello"), "me");
+  assert.deepEqual(waiting(box), [["office", "later", "lineBroke"]]);
 });

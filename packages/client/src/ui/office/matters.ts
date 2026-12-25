@@ -3,6 +3,8 @@ import type { Matter } from "../frame";
 import type { Said } from "../frame/said";
 import type { JourneyNews, JourneyView } from "../journeys/journeyTracker";
 import type { PersonState } from "../kit/icons";
+import type { VoiceNoticeView } from "../media/voiceNoticeView";
+import { voiceMatter } from "./voiceMatter";
 import { deviceTrouble, meetNews, recordingNews, voiceNews } from "./englishNews";
 
 export type RecordingNow = { readonly state: "idle" | "awaiting-consent" | "consent-progress" | "recording" | "finalizing"; readonly isRequester: boolean; readonly pendingConsent: { readonly requestId: string; readonly requesterName: string } | null; readonly consentCounts: { readonly accepted: number; readonly total: number } | null; readonly error: string | null; readonly notice: string | null };
@@ -15,7 +17,7 @@ export interface MattersSource {
   readonly offers: readonly MeetOffer[]; readonly offersNowMs: number; readonly meetNotice: MeetNotice | null; readonly meetError: string | null;
   readonly room: { readonly snapshot: Pick<PrivateZoneAccessSnapshot, "zoneId" | "access" | "pendingKnocks" | "ownKnock"> | null; readonly name: string; readonly error: string | null };
   readonly recording: RecordingNow;
-  readonly voice: { readonly lost: boolean; readonly notice: string | null; readonly error: string | null; readonly hearsNothing: boolean; /** What is wrong with my own mic, or new about it. */ readonly ownMic: Matter | null };
+  readonly voice: { /** What is wrong with the voice line now, or with the mic after a loss. */ readonly line: VoiceNoticeView | null; readonly notice: string | null; readonly error: string | null; readonly hearsNothing: boolean; /** What is wrong with my own mic, or new about it. */ readonly ownMic: Matter | null };
   readonly deskNews: { readonly changed: "given" | "gone" | null; readonly freeDesk: string | null; readonly problem: boolean };
   readonly seat: SeatOffer; readonly seated: boolean;
   /** Others are here to talk with, and I take no part. */ readonly beside: "listening" | "outside" | null;
@@ -54,7 +56,7 @@ export function mattersOf(source: MattersSource): readonly Matter[] {
   if (device?.device === "mic" && voice.ownMic?.kind === "ownMic") { /* said above */ }
   else if (device) add({ kind: "deviceProblem", ...device });
   else if (lastVoice) trouble("voice", voiceNews(lastVoice));
-  add(voice.lost && { kind: "news", id: "voiceLost", icon: "line", text: ["voice.lost"], act: { icon: "turn", word: ["tryAgain"], wish: ["tryVoiceAgain"] } });
+  add(voice.line && voiceMatter(voice.line));
 
   if (recording.pendingConsent) add({ kind: "recordAsk", id: recording.pendingConsent.requestId, name: recording.pendingConsent.requesterName });
   else if (recording.isRequester && (recording.state === "awaiting-consent" || recording.state === "consent-progress")) add({

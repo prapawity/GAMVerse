@@ -1,7 +1,7 @@
 import type { VoiceProblemReason, VoiceProblemReport, VoiceWay } from "@gammyverse/shared";
 import { requestSignal } from "../entry/requestSignal";
 import { browserFamily } from "./browserFamily";
-import type { VoiceRoom, VoiceRoomAdapter } from "./voiceRoomSession";
+import type { VoiceRoom, VoiceRoomAdapter } from "./voiceRoomTypes";
 
 /** A short outage repairs itself and is no news. Only somebody who has had no voice this long is counted. */
 export const PROBLEM_AFTER_MS = 20_000;

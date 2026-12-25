@@ -4,7 +4,7 @@ import { DEFAULT_MEDIA_DEVICE_ID } from "./mediaDevicePreferences";
 import { isPluggedIn, microphoneArrivals, namesHidden } from "./microphoneArrivals";
 import { capturedTrack, type MicrophoneLevel } from "./microphoneLevel";
 import { SilenceWatch } from "./silenceWatch";
-import type { VoiceSessionState } from "./voiceRoomSession";
+import type { VoiceSessionState } from "./voiceRoomTypes";
 
 /** How often a switched-on microphone is looked at. */
 export const MICROPHONE_LOOK_MS = 250;

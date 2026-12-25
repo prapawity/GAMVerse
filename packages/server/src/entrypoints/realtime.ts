@@ -12,8 +12,10 @@ import { voiceProblemEndpoint } from "./voiceProblemEndpoint.js";
 import { startVoiceServerWatch } from "../media/voiceServerWatch.js";
 import { spotlightTokenEndpoint } from "./spotlightEndpoint.js";
 import { defineServer, matchMaker } from "@colyseus/core";
-import { WebSocketTransport } from "@colyseus/ws-transport";
-import { isOfficeId } from "@gammyverse/shared";
+import { OFFICE_MAP_PATH, isOfficeId } from "@gammyverse/shared";
+import { OfficeTransport } from "../infra/officeTransport.js";
+import { officeMapFileEndpoint } from "./officeMapFileEndpoint.js";
+import { RealtimeStop } from "./realtimeStop.js";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { getRecentServerErrorCount, logServerError, logServerEvent } from "../infra/logger.js";
 import { hasValidInternalServiceToken } from "../infra/internalServiceAuth.js";
@@ -28,9 +30,10 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Realti
 if (process.env.NODE_ENV === "production" && Buffer.byteLength(serviceToken) < 32) throw new Error("INTERNAL_SERVICE_TOKEN must contain at least 32 characters in production.");
 
 const voiceServer = startVoiceServerWatch();
+const stop = new RealtimeStop(() => OfficeRoom.connectedPeople());
 matchMaker.controller.exposedMethods = OFFICE_JOIN_METHODS;
 const server = defineServer({
-  transport: new WebSocketTransport(),
+  transport: new OfficeTransport(),
   rooms: { office: officeRoomDefinition },
   devMode: process.env.NODE_ENV !== "production",
   beforeListen: async () => { await initializeDatabase(); await databaseIsReady(); startDiagnostics("realtime"); },
@@ -101,6 +104,7 @@ const server = defineServer({
     // "kick" is the older name. Both read the membership again: a changed role stays connected, a removed person does not.
     app.post(["/internal/members/recheck", "/internal/members/kick"], memberRecheckEndpoint(serviceToken, OfficeRoom.recheckMember));
     app.post("/internal/members/bookings", memberRecheckEndpoint(serviceToken, OfficeRoom.tellAboutBookings));
+      app.get(`${OFFICE_MAP_PATH}/:officeId`, officeMapFileEndpoint((officeId, token) => OfficeRoom.mapForPersonInside(officeId, token)));
       app.post("/media/spotlight-token", spotlightTokenEndpoint);
       app.post("/media/meeting-token", conversationTokenEndpoint("meeting"));
       app.post("/media/private-token", conversationTokenEndpoint("private"));
@@ -110,6 +114,7 @@ const server = defineServer({
       app.post("/media/problem", voiceProblemEndpoint());
     app.get("/health/live", (_request: AuthRequest, response: AuthResponse) => response.json({ status: "ok", service: "realtime" }));
     app.get("/health/ready", async (_request: AuthRequest, response: AuthResponse) => {
+      if (stop.stopping) { response.status(503).json({ status: "stopping", service: "realtime" }); return; }
       try { await databaseIsReady(); response.json({ status: "ready", service: "realtime", voice: voiceServer.word() }); }
       catch { response.status(503).json({ status: "unavailable", service: "realtime" }); }
     });
@@ -117,7 +122,8 @@ const server = defineServer({
 });
 
 realtimeRuntimeMetrics.start();
-startMediaAudienceChecks();
+const stopMediaAudienceChecks = startMediaAudienceChecks();
+server.onBeforeShutdown(() => { stop.begin(); stopMediaAudienceChecks(); });
 process.once("exit", () => realtimeRuntimeMetrics.stop());
 server.listen(port);
 logServerEvent("realtime", "service.listening", { port, nodeEnv: process.env.NODE_ENV ?? "development" });

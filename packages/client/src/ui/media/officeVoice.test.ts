@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DisconnectReason, RoomEvent, type Room } from "livekit-client";
-import { ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE } from "@gammyverse/shared";
+import { ACCESS_REVOKED_CLOSE_CODE, CONNECTION_GRACE_MS, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
 import { CONSENTED_CLOSE_CODE } from "../connection/officeReconnection";
-import { officeVoiceListener, openOfficeVoice, voiceThroughConnection, type OfficeVoiceParts } from "./officeVoice";
+import { officeVoiceListener, openOfficeVoice, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./officeVoice";
 import { VoiceAudience } from "./voiceAudience";
-import { VoiceHold } from "./voiceHold";
+import { PLANNED_RESTART_HOLD_MS, VoiceHold } from "./voiceHold";
 import type { VoiceTarget } from "./voiceTarget";
 
 const DROPPED_CLOSE_CODE = 1006;
@@ -44,19 +44,28 @@ function office() {
 test("entering a room tells the media server who may listen, as soon as the connection stands", async () => {
   const { calls, parts } = office(); const room = new FakeRoom(); const listener = officeVoiceListener(parts);
   listener.roomChanged!(room.as(), meeting);
-  assert.deepEqual(calls, ["viewer.room room", "all sound off, spotlight false", "room room meeting", "activity room"]);
+  assert.deepEqual(calls, ["viewer.room room", "all sound off, spotlight false", "room room meeting"], "nobody hears anything of this room yet");
   await room.connect();
   assert.deepEqual(room.permissions, [{ allowAll: false, people: ["anna-media"] }]);
 });
 
+const works = (connected: boolean) => ({ target: meeting, connected, muted: false, busy: false, reconnecting: !connected, problem: null, error: null });
+test("the office shows a microphone as on only while its sound gets through", () => {
+  const { calls, parts } = office(); const listener = officeVoiceListener(parts); const room = new FakeRoom(); listener.roomChanged!(room.as(), meeting);
+  const told = () => calls.splice(0).filter(call => call.startsWith("activity")); told();
+  listener.stateChanged(works(true)); listener.stateChanged(works(true)); assert.deepEqual(told(), ["activity room"]);
+  listener.stateChanged(works(false)); room.emit(RoomEvent.TrackMuted); assert.deepEqual(told(), ["activity null"]);
+  listener.stateChanged(works(true)); assert.deepEqual(told(), ["activity room"]);
+});
+
 test("a camera that is switched on reaches the preview, the office and the listener list; a microphone is prepared too", () => {
-  const { calls, parts } = office(); let refreshed = 0; const listener = officeVoiceListener({ ...parts, audience: { enter() {}, refresh() { refreshed++; } } }); const room = new FakeRoom().as();
+  const { calls, parts } = office(); let refreshed = 0; const listener = officeVoiceListener({ ...parts, audience: { enter() {}, refresh() { refreshed++; } } }); const room = new FakeRoom().as(); listener.roomChanged!(room, meeting); listener.stateChanged(works(true)); calls.length = 0;
   listener.localTracksChanged!(room, { source: "camera" } as never); assert.equal(refreshed, 1); assert.deepEqual(calls, ["own room", "activity room"]);
   listener.localTracksChanged!(room, { source: "microphone", audioTrack: {} } as never); assert.equal(refreshed, 2); assert.equal(calls.at(-1), "microphone room …");
 });
 
 test("only sound is played, and a room that was left reports nothing any more", () => {
-  const { calls, parts } = office(); const listener = officeVoiceListener(parts); const room = new FakeRoom(); listener.roomChanged!(room.as(), meeting); calls.length = 0;
+  const { calls, parts } = office(); const listener = officeVoiceListener(parts); const room = new FakeRoom(); listener.roomChanged!(room.as(), meeting); listener.stateChanged(works(true)); calls.length = 0;
   const participant = { identity: "anna-0123456789abcdef", name: "Anna" } as never;
   for (const kind of ["video", "audio"]) { listener.trackSubscribed!(room.as(), { kind } as never, { source: "microphone" } as never, participant, meeting); listener.trackUnsubscribed!(room.as(), { kind } as never, participant); }
   assert.deepEqual(calls, ["sound on … …", "sound off …"]);
@@ -88,15 +97,21 @@ test("voice tries again at once when the network returns, and rests while the br
 });
 
 test("a lost office connection keeps voice for the hold; only a longer loss or a final goodbye ends it", () => {
-  const calls: string[] = []; let timeUp = () => {};
-  const hold = new VoiceHold(() => {}, callback => { timeUp = callback; return () => { timeUp = () => {}; }; });
-  const session = { suspend: (reason?: string, keepMedia = true) => { calls.push(`suspend ${reason}${keepMedia ? "" : ", camera and screen off"}`); }, resume: (target: unknown, reason?: string) => { calls.push(`resume ${target} ${reason}`); }, dispose: async () => { calls.push("dispose"); } };
-  const connection = voiceThroughConnection(hold, () => session, () => calls.push("leave place"));
-  connection.lost(); assert.equal(hold.held, true); assert.deepEqual(calls, [], "the conversation goes on");
+  const calls: string[] = []; let timeUp = () => {}; let heldForMs = 0; let kept = 0;
+  const hold = new VoiceHold(() => {}, (callback, delayMs) => { timeUp = callback; heldForMs = delayMs; return () => { timeUp = () => {}; }; });
+  const session = { suspend: (reason?: string, keepMedia = true) => { calls.push(`suspend ${reason}${keepMedia ? "" : ", camera and screen off"}`); }, resume: (target: unknown, reason?: string) => { calls.push(`resume ${target} ${reason}`); }, suppressMedia: () => { calls.push("microphone and camera off"); } };
+  const connection = voiceThroughConnection(hold, { keep: () => { kept++; } }, () => session, () => calls.push("leave place"));
+  connection.lost(); assert.equal(hold.held, true); assert.equal(kept, 1, "the people who hear me stay the same"); assert.deepEqual(calls, [], "the conversation goes on"); assert.equal(connection.ended(DROPPED_CLOSE_CODE), true, "the time runs on while the page returns"); assert.deepEqual(calls, []); assert.equal(heldForMs, CONNECTION_GRACE_MS);
   timeUp(); assert.deepEqual(calls, ["leave place", "suspend realtime, camera and screen off"]);
   connection.returned(); assert.equal(calls.at(-1), "resume null realtime");
-  for (const code of [CONSENTED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE]) { calls.length = 0; hold.end(); connection.lost(); connection.ended(code); assert.equal(hold.held, false, "a kick ends the hold at once"); assert.deepEqual(calls, ["dispose"]); }
-  calls.length = 0; connection.ended(DROPPED_CLOSE_CODE); assert.deepEqual(calls, ["suspend realtime, camera and screen off"]);
+  for (const code of [CONSENTED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE]) { calls.length = 0; hold.end(); connection.lost(); assert.equal(connection.ended(code), false); assert.equal(hold.held, false, "a kick ends the hold at once"); assert.deepEqual(calls, ["microphone and camera off", "suspend realtime, camera and screen off"]); }
+  for (const code of [SIGN_IN_CHANGED_CLOSE_CODE, NO_PLACE_CLOSE_CODE]) { calls.length = 0; connection.lost(); assert.equal(connection.ended(code), false); assert.deepEqual([hold.held, ...calls], [false, "suspend realtime, camera and screen off"]); }
+  calls.length = 0; assert.equal(connection.ended(DROPPED_CLOSE_CODE), false); assert.deepEqual(calls, ["suspend realtime, camera and screen off"]);
+  // A planned restart closes the line for good at once, and everybody has time to return.
+  calls.length = 0; hold.end(); assert.equal(connection.ended(SERVER_RESTART_CLOSE_CODE), true); assert.equal(heldForMs, PLANNED_RESTART_HOLD_MS); assert.deepEqual(calls, []);
+  voiceOutsideOffice(hold, session, true); assert.equal(hold.held, true, "a failed try changes nothing"); assert.deepEqual(calls, []);
+  connection.returned(); calls.length = 0; timeUp(); assert.deepEqual(calls, [], "who is back in the office is not sent away when the time is up"); assert.equal(hold.held, false);
+  connection.ended(SERVER_RESTART_CLOSE_CODE); voiceOutsideOffice(hold, session, false); assert.equal(hold.held, false); assert.deepEqual(calls, ["suspend realtime, camera and screen off", "microphone and camera off", "suspend realtime, camera and screen off"]);
 });
 
 test("a microphone that went away by itself is looked into; a camera, or a colleague's mute, is said as it is", () => {
@@ -106,11 +121,13 @@ test("a microphone that went away by itself is looked into; a camera, or a colle
 });
 
 test("the watcher of the own microphone is told about the session, the room and the track, and what it finds reaches the others", () => {
-  const { calls, care, parts } = office(); const listener = officeVoiceListener(parts), room = new FakeRoom(), state = { target: meeting, connected: true, muted: false, busy: false, reconnecting: false, error: null };
+  const { calls, care, parts } = office(); const listener = officeVoiceListener(parts), room = new FakeRoom(), state = { target: meeting, connected: true, muted: false, busy: false, reconnecting: false, problem: null, error: null };
   listener.stateChanged(state); listener.roomChanged!(room.as(), meeting); listener.localTracksChanged!(room.as());
   room.localParticipant.audioTrackPublications.set("m", { source: "microphone", audioTrack: {} }); listener.localTracksChanged!(room.as());
   assert.deepEqual(care, ["session on", "room true", "track false", "track true"]);
   calls.length = 0; parts.microphone.onDeliveryChanged(); assert.deepEqual(calls, ["activity room"], "a microphone taken away by the computer is told to the others");
+  listener.stateChanged({ ...state, connected: false }); calls.length = 0; parts.microphone.onDeliveryChanged(); assert.deepEqual(calls, [], "nothing is shown as on while the line is dead");
+  listener.stateChanged(state);
   care.length = 0; listener.stateChanged({ ...state, target: null, connected: false, muted: true }); listener.roomChanged!(null, null);
   assert.deepEqual(care, ["session off, away", "no conversation", "room false"]);
 });

@@ -58,6 +58,18 @@ export function useOfficeChat({ room, endpoint, officeId, username, openThread, 
     };
   }, [room, username, noteUnread, box]);
 
+  // On a dead line nothing comes back and nothing says so: after a while the person is told.
+  useEffect(() => {
+    const waitMs = box.overdueInMs(Date.now());
+    if (waitMs === null) return;
+    const timer = window.setTimeout(() => {
+      const [first] = box.overdue(Date.now());
+      setWaiting(box.waiting);
+      if (first) latest.current.onProblem("noAnswer", first.thread);
+    }, waitMs);
+    return () => window.clearTimeout(timer);
+  }, [waiting, box]);
+
   // Refused words are not lost with the page: they come back into the field of their conversation.
   useEffect(() => {
     const keep = () => {

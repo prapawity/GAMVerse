@@ -3,6 +3,8 @@ import type { ChatMessage } from "./chatTypes";
 
 /** Unsent words are kept for this many conversations; the ones not touched for the longest time go first. */
 const MAX_DRAFTS = 50;
+/** The office answers a message at once. After this long without an answer the person is told, and may send it again. */
+export const CHAT_ANSWER_LIMIT_MS = 8_000;
 
 export type ChatDrafts = Record<string, string>;
 export type UnsentMessage = { thread: string; text: string };
@@ -42,8 +44,8 @@ export function storedDrafts(officeId: string, username: string, place: Place | 
   };
 }
 
-/** Why a message did not go out, as the office says it; "lineBroke" when nobody knows whether it arrived. */
-export type SendProblem = "tooFast" | "readerGone" | "failed" | "lineBroke";
+/** Why a message did not go out, as the office says it; "lineBroke" and "noAnswer" when nobody knows whether it arrived. */
+export type SendProblem = "tooFast" | "readerGone" | "failed" | "lineBroke" | "noAnswer";
 export type SentMessage = UnsentMessage & { readonly id: string; readonly atMs: number; readonly problem: SendProblem | null };
 
 /** My messages that have not come back from the office: on their way, or refused. A refused one stays in its conversation until it is sent again. */
@@ -74,10 +76,20 @@ export class SentMessages {
   }
 
   /** The line is gone: nobody knows whether these arrived. */
-  lost(): readonly SentMessage[] {
-    const lost = this.list.filter((one) => one.problem === null);
-    this.list = this.list.map((one) => one.problem === null ? { ...one, problem: "lineBroke" } : one);
-    return lost;
+  lost(): readonly SentMessage[] { return this.inDoubt("lineBroke", () => true); }
+
+  /** How long until the next message on its way has waited too long for an answer. Null when none is on its way. */
+  overdueInMs(nowMs: number): number | null {
+    const sentAtMs = this.list.filter((one) => one.problem === null).map((one) => one.atMs);
+    return sentAtMs.length ? Math.max(0, Math.min(...sentAtMs) + CHAT_ANSWER_LIMIT_MS - nowMs) : null;
+  }
+  /** The office says nothing about these, although the line seems to stand. */
+  overdue(nowMs: number): readonly SentMessage[] { return this.inDoubt("noAnswer", (one) => nowMs - one.atMs >= CHAT_ANSWER_LIMIT_MS); }
+
+  private inDoubt(problem: SendProblem, which: (message: SentMessage) => boolean): readonly SentMessage[] {
+    const found = this.list.filter((one) => one.problem === null && which(one));
+    if (found.length) this.list = this.list.map((one) => found.includes(one) ? { ...one, problem } : one);
+    return found;
   }
 
   /** Takes it out, to send it again or to keep its words elsewhere. */

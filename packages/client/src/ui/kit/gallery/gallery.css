@@ -1,0 +1,8 @@
+.k-gallery { display: grid; grid-template: minmax(0, 1fr) auto / auto auto minmax(0, 1fr) auto; height: 100vh; background: var(--frame); }
+.k-gallery > .k-bar { grid-area: 2 / 1 / 3 / 5; }
+.k-gallery > .k-panel { grid-area: 1 / 2; }
+.k-gallery-map { position: relative; grid-area: 1 / 3; display: grid; align-content: start; gap: var(--s4); min-width: 0; padding: var(--s4); overflow: auto; background: #5fa648; }
+.k-gallery-map > .k-area { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s4); border-radius: var(--round-l); background: var(--panel); }
+.k-gallery-map > .k-gallery-tags { background: none; }
+.k-gallery-faces { grid-area: 1 / 4; display: grid; grid-auto-rows: minmax(0, 1fr); gap: var(--s2); width: 14rem; padding: var(--s3); background: var(--frame); }
+@media (max-width: 800px) { .k-gallery { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); } .k-gallery > .k-rail { display: none; } .k-gallery > .k-panel, .k-gallery-map { grid-area: 2 / 1; } .k-gallery > .k-panel { z-index: 1; } .k-gallery-faces { display: none; } .k-gallery > .k-bar { grid-area: 3 / 1; } }

@@ -1,0 +1,39 @@
+import type { PlacesOf, WordKey } from "../words/words";
+import type { FrameState } from "./frameState";
+
+/** One of the two plain sentences beside mic, camera and share. */
+export interface AudienceLine { readonly key: WordKey; readonly short: WordKey; readonly count: number; readonly look: "yes" | "no" | "problem" }
+type Known = Pick<FrameState, "mic" | "camera" | "share" | "audience" | "line">;
+
+const line = (key: WordKey, short: WordKey, look: AudienceLine["look"], count = 0): AudienceLine => ({ key, short, count, look });
+const hasLine = ({ line: { state } }: Known) => state === "fine" || state === "weak";
+
+/** Who hears me, by what is really sent and received. The first line that is true wins. */
+export function heardLine(state: Known): AudienceLine {
+  const on = state.mic.state === "on" || state.mic.state === "lost";
+  if (!hasLine(state) || state.mic.state === "lost") return line("heard.nobody", "heard.nobodyShort", on ? "problem" : "no");
+  if (!on) return line("heard.nobody", "heard.nobodyShort", "no");
+  if (state.audience.toAll) return line("heard.everybody", "heard.everybodyShort", "yes");
+  if (state.audience.hear === null) return line("heard.connecting", "heard.connectingShort", "problem");
+  if (state.audience.hear === 0) return line("heard.nobodyNear", "heard.nobodyNearShort", "no");
+  return line("heard.by", "heard.byShort", "yes", state.audience.hear);
+}
+
+/** Who sees me or my screen. A screen says more than a face, so it is named. */
+export function seenLine(state: Known): AudienceLine {
+  const going = (device: Known["share"]) => device?.state === "on" || device?.state === "lost", camera = going(state.camera), screen = going(state.share);
+  if (!hasLine(state) || state.camera.state === "lost" || state.share?.state === "lost") return line("seen.nobody", "seen.nobodyShort", camera || screen ? "problem" : "no");
+  if (!camera && !screen) return line("seen.nobody", "seen.nobodyShort", "no");
+  if (state.audience.see === null) return line("seen.connecting", "seen.connectingShort", "problem");
+  if (state.audience.see === 0) return line("seen.nobody", "seen.nobodyShort", "no");
+  const count = state.audience.see;
+  if (screen) return camera ? line("seen.both", "seen.bothShort", "yes", count) : line("seen.screen", "seen.screenShort", "yes", count);
+  return line("seen.by", "seen.byShort", "yes", count);
+}
+
+/** Every sentence that can stand there, so that the place is always as wide as the widest. */
+export const HEARD_KEYS = ["heard.nobody", "heard.nobodyNear", "heard.by", "heard.everybody", "heard.connecting"] as const;
+export const HEARD_SHORT_KEYS = ["heard.nobodyShort", "heard.nobodyNearShort", "heard.byShort", "heard.everybodyShort", "heard.connectingShort"] as const;
+export const SEEN_KEYS = ["seen.nobody", "seen.by", "seen.screen", "seen.both", "seen.connecting"] as const;
+export const SEEN_SHORT_KEYS = ["seen.nobodyShort", "seen.byShort", "seen.screenShort", "seen.bothShort", "seen.connectingShort"] as const;
+export type CountedPlaces = PlacesOf<"heard.by">;

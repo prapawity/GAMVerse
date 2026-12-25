@@ -6,6 +6,7 @@ import { NameFields } from "../entry/NameFields";
 import { NO_NAMES, withUsername } from "../entry/nameEntry";
 import { PasswordField } from "../entry/PasswordField";
 import type { AuthMode } from "./authMode";
+import { EntrySettings } from "../settings/ScreenSettings";
 import { readGoogleErrorFromSearch } from "./googleAuthErrors";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import { useAuthConfig } from "./useAuthConfig";
@@ -65,6 +66,7 @@ export function AuthCard({ endpoint, mode, onModeChange, invitation, username, b
   return (
     <form className="auth-card" noValidate onSubmit={(event) => void submit(event)}>
       <BrandMark />
+      <EntrySettings />
       <h1>{register ? WORDS.registerTitle : WORDS.signInTitle}</h1>
       <p>{invitation ? <><strong>{invitation}</strong> {config.registration ? WORDS.invited : WORDS.invitedOnly}</> : register ? WORDS.registerText : WORDS.signInText}</p>
       {googleError && <p className="entry-problem auth-google-error" role="alert">{googleError}</p>}

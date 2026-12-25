@@ -45,7 +45,7 @@ import { makeSign } from "./signTexture";
 import { NameTags3d, type TaggedPerson } from "./people/nameTags3d";
 import { applyAvatarDance, restoreAvatarDance } from "./avatarDanceVisual";
 import { updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
-import { advanceStride, personActivity, restingYaw } from "./people/personActivity";
+import { advanceStride, personActivity } from "./people/personActivity";
 import { advanceDeferredAvatarPosition, createAvatarModelVisual, jumpHasExpired, shouldCreateAvatarRoot, shouldLoadAvatarModel, type AvatarAnimationState } from "./avatarModelVisual";
 import { petFollowTarget, updatePetFollowPosition } from "./petFollowPosition";
 import { advanceWorldAnimationPhase, updateWorldAnimationMixer, worldFramePolicy } from "./worldFramePolicy";
@@ -3279,7 +3279,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (framePolicy.update3dAnimation && animation && dancing && !reduceMotion && !animation.danceAction && !animation.person) applyAvatarDance(animation, delta);
         const blend = avatarPoseBlend(delta, id === localId);
         const rotationOffset = animation?.rotationOffset ?? Math.PI;
-        const targetRotation = sittingProp ? restingYaw(sittingAnchor?.rotation ?? sittingProp.rotation, lying, animation) : player.rotation + rotationOffset;
+        const targetRotation = sittingProp ? (sittingAnchor?.facingRad ?? sittingProp.rotation) + (lying ? 0 : rotationOffset) : player.rotation + rotationOffset;
         const pose = smoothAvatarPose({ x: current.x, z: current.z, rotation: avatar.rotation.y }, { x: renderX, z: renderZ, rotation: targetRotation }, delta, id === localId);
         current.x = pose.x;
         current.z = pose.z;

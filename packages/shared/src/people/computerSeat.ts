@@ -24,7 +24,7 @@ function facesScreen(seatReference: string, props: readonly RoomLayoutProp[], sc
   const { propId, seatIndex } = parseRoomPropSeatReference(seatReference), chair = props.find((prop) => prop.id === propId);
   const seat = chair && roomPropSeatAnchors(chair).find((anchor) => anchor.index === seatIndex);
   if (!seat) return false;
-  const sin = Math.sin(seat.rotation), cos = Math.cos(seat.rotation);
+  const sin = Math.sin(seat.facingRad), cos = Math.cos(seat.facingRad);
   return screens.some((screen) => {
     const dx = screen.x - seat.x, dz = screen.z - seat.z, ahead = dx * sin + dz * cos, aside = Math.abs(dx * cos - dz * sin);
     return ahead > 0 && ahead <= REACH_M && aside <= ASIDE_M;

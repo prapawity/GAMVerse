@@ -86,7 +86,8 @@ const ROOM_PROP_CATALOG_BASE: ReadonlyArray<RoomPropDefinition> = [
   ...TRANSPORTERS.map((t): RoomPropDefinition => ({ asset: t.id, label: t.label, height: t.heightM, width: t.widthM + 0.2, depth: VEHICLE_MODEL_LENGTH_M + 0.2, collision: true, group: "Vehicles", vehicleId: t.id })),
 ];
 
-export const isRoomPropBed = (asset: string) => /^vx-(bed|bunk-bed)-/.test(asset);
+/** Things that people lie on. */
+export const isRoomPropBed = (asset: string) => /^(?:vx-(?:bed|bunk-bed)|gv-(?:bed|hammock|sleeping-pod))(?:-|$)/.test(asset);
 function roomPropEditorRole(item: RoomPropDefinition): RoomPropEditorRole {
   if (item.editorRole) return item.editorRole;
   if (item.vehicleId || item.group === "Vehicles") return "map-component";
@@ -134,7 +135,10 @@ export const ROOM_PROP_CATALOG: ReadonlyArray<RoomPropDefinition> = [...ART_CATA
   };
 });
 
-export type RoomPropSeatAnchor = { index: number; x: number; z: number; y: number; rotation: number; localX: number; localZ: number };
+/** Beds that are wider than deep have their pillow at the west end. */
+const LONG_BED_TURN_RAD = Math.PI / 2;
+/** `facingRad` is the way the person there looks (0 = south): out of the front of a seat, and along a bed. */
+export type RoomPropSeatAnchor = { index: number; x: number; z: number; y: number; facingRad: number; localX: number; localZ: number };
 
 /**
  * Return stable individual seating positions for a sit-interactable prop.
@@ -147,7 +151,7 @@ export function roomPropSeatAnchors(prop: RoomLayoutProp, definition = ROOM_PROP
   const bed = isRoomPropBed(prop.asset);
   const useX = prop.width >= prop.depth;
   const length = useX ? prop.width : prop.depth;
-  const capacity = bed ? (prop.asset.startsWith("vx-bed-double-") ? 2 : 1) : Math.max(1, Math.min(12, Math.round(length)));
+  const capacity = bed ? (/^(?:vx|gv)-bed-double-/.test(prop.asset) ? 2 : 1) : Math.max(1, Math.min(12, Math.round(length)));
   const spacing = capacity > 1 ? (bed ? prop.width / capacity : length / capacity) : 0;
   const cos = Math.cos(prop.rotation);
   const sin = Math.sin(prop.rotation);
@@ -164,7 +168,8 @@ export function roomPropSeatAnchors(prop: RoomLayoutProp, definition = ROOM_PROP
       // final scale so wide sofas and compact chairs do not leave the avatar
       // floating above (or embedded in) the cushion.
       y: (definition.seatHeight ?? Math.min(0.43, definition.height * 0.43)) * Math.max(0.01, renderedScale),
-      rotation: prop.rotation,
+      // Seats have their front toward -z at rotation 0.
+      facingRad: prop.rotation + (!bed ? Math.PI : useX && capacity === 1 ? LONG_BED_TURN_RAD : 0),
       localX,
       localZ,
     };

@@ -9,17 +9,17 @@ const place = (id: string, item: typeof CHAIR, x: number, z: number, quarters: n
 test("only somebody who looks at a screen works at the computer", () => {
   for (let quarters = 0; quarters < 4; quarters += 1) {
     const turn = quarters * Math.PI / 2, desk = place("desk", DESK, Math.sin(turn), Math.cos(turn), quarters + 2);
-    const at = (facing: number) => isComputerSeat("chair::seat:0", [place("chair", CHAIR, 0, 0, facing), desk]);
+    const at = (facing: number) => isComputerSeat("chair::seat:0", [place("chair", CHAIR, 0, 0, facing + 2), desk]);
     assert.equal(at(quarters), true, `facing the desk, turned ${quarters}`);
     for (const other of [1, 2, 3]) assert.equal(at(quarters + other), false, `turned away by ${other}`);
   }
-  assert.equal(isComputerSeat("chair::seat:0", [place("chair", CHAIR, 0, 0, 0), place("desk", DESK, 0, 2.2, 2)]), false, "too far away");
-  assert.equal(isComputerSeat("chair::seat:0", [place("chair", CHAIR, 0, 0, 0)]), false, "no desk");
+  assert.equal(isComputerSeat("chair::seat:0", [place("chair", CHAIR, 0, 0, 2), place("desk", DESK, 0, 2.2, 2)]), false, "too far away");
+  assert.equal(isComputerSeat("chair::seat:0", [place("chair", CHAIR, 0, 0, 2)]), false, "no desk");
   assert.equal(isComputerSeat("gone::seat:0", [place("desk", DESK, 0, 1, 2)]), false, "no chair");
 });
 
 test("moving the desk away ends the work", () => {
-  const chair = place("chair", CHAIR, 0, 0, 0);
+  const chair = place("chair", CHAIR, 0, 0, 2);
   assert.equal(isComputerSeat("chair", [chair, place("desk", DESK, 0, 1, 2)]), true);
   assert.equal(isComputerSeat("chair", [chair, place("desk", DESK, 3, 1, 2)]), false);
 });

@@ -4,7 +4,6 @@ import * as THREE from "three";
 import { groundHeight, groundRelief, planGround, wallPieces, type RoomLayout } from "@gammyverse/shared";
 import { computeCameraFrame, NORTHWARD_YAW_RAD } from "../camera/cameraFrame";
 import { createCameraState } from "../camera/cameraState";
-import { restingYaw } from "../people/personActivity";
 import { groundSideGeometry, groundTopGeometry } from "./groundGeometry";
 import { groundUnderRay } from "./groundPicking";
 import { MapWalls3d } from "./mapWalls3d";
@@ -59,10 +58,4 @@ test("walls stand on the ground they are built on", () => {
 test("the camera opens looking north, as the 2D map is drawn", () => {
   const person = new THREE.Vector3(20, 0, 20), frame = computeCameraFrame({ state: createCameraState(true), localPosition: person, panTarget: person, width: 40, depth: 40, aspect: 1.6, yaw: NORTHWARD_YAW_RAD, pitch: 0, campusFitDistanceM: 60 });
   assert.ok(frame.pose.position.z > person.z + 2, "it stands south of the person");
-});
-
-test("people sit the way the seat looks", () => {
-  assert.equal(restingYaw(0.5, false, { person: {}, rotationOffset: 0 }), 0.5);
-  assert.ok(Math.abs(Math.cos(restingYaw(0.5, false, { rotationOffset: 0 }) - 0.5) + 1) < 1e-9, "older models are made the other way round");
-  assert.equal(restingYaw(0.5, true, undefined), 0.5);
 });

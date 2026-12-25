@@ -1,4 +1,4 @@
-import { ROOM_PROP_CATALOG, type RoomLayoutZone } from "./roomLayout.js";
+import { ROOM_PROP_CATALOG, roomPropDefinition, type RoomLayoutZone } from "./roomLayout.js";
 import type { StarterPlacement } from "./campusFurnishingTemplates.js";
 
 /**
@@ -21,7 +21,7 @@ export const MEETING_SHOWCASE_POOL: readonly string[] = shipItems
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
 function rectOf(asset: string, xM: number, zM: number, rotationRad = 0, pad = 0): Rect | null {
-  const item = ROOM_PROP_CATALOG.find((entry) => entry.asset === asset);
+  const item = roomPropDefinition(asset);
   if (!item) return null;
   const turned = Math.abs(Math.sin(rotationRad)) > 0.5;
   const hx = (turned ? item.depth : item.width) / 2 + pad, hz = (turned ? item.width : item.depth) / 2 + pad;
@@ -40,7 +40,7 @@ export function meetingShowcasePlacements(zone: Pick<RoomLayoutZone, "width" | "
   const out: StarterPlacement[] = [];
   for (let k = 0; k < MEETING_SHOWCASE_COUNT; k++) {
     const asset = MEETING_SHOWCASE_POOL[(((start + k) % MEETING_SHOWCASE_POOL.length) + MEETING_SHOWCASE_POOL.length) % MEETING_SHOWCASE_POOL.length]!;
-    const item = ROOM_PROP_CATALOG.find((entry) => entry.asset === asset)!;
+    const item = roomPropDefinition(asset)!;
     const spots: { xM: number; zM: number; rotationRad: number }[] = [];
     // Far wall: front (+z in the model) faces the door side.
     const farZ = -doorSide * (halfD - WALL_INSET_M - item.depth / 2);

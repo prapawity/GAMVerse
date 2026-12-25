@@ -1,4 +1,4 @@
-import { ROOM_PROP_CATALOG, roomPropCollisionClearanceRadius, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, type Position, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type RoomPropDefinition, type RoomPropSeatAnchor, type WorldConfig } from "@gammyverse/shared";
+import { roomPropDefinition, roomPropCollisionClearanceRadius, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, type Position, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type RoomPropDefinition, type RoomPropSeatAnchor, type WorldConfig } from "@gammyverse/shared";
 import { approachInsideRoom } from "./seatRoom.js";
 import { findAutoRoute } from "./autoRoute.js";
 
@@ -41,7 +41,7 @@ function findPropApproachRoute(start: Position, seat: SeatCandidate, world: Worl
 
 export function findSeatApproachRoute(start: Position, zone: RoomLayoutZone, props: RoomLayout["props"], world: WorldConfig, occupiedSeatIds: Set<string>, preferredPoint: Position = start) {
   const seats = props
-    .map((prop) => ({ prop, definition: ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset) }))
+    .map((prop) => ({ prop, definition: roomPropDefinition(prop.asset) }))
     .filter((entry) => entry.definition?.interaction === "sit"
       && Math.abs(entry.prop.x - zone.x) <= zone.width / 2
       && Math.abs(entry.prop.z - zone.z) <= zone.depth / 2)

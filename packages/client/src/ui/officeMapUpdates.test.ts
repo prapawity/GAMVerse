@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildMapPropsPatch, type RoomLayout } from "@gammyverse/shared";
-import { createLeadingTrailingScheduler, missedMapChange, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates.js";
+import { buildMapPropsPatch, readRoomLayout, ROOM_PROP_CATALOG, type OfficeDesk, type RoomLayout } from "@gammyverse/shared";
+import { applyDeskOwners, createLeadingTrailingScheduler, missedMapChange, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates.js";
 
 const layout = (x = 0): RoomLayout => ({ version: 1, props: [{ id: "p", asset: "a", x, z: 0, width: 1, depth: 1, rotation: 0, collision: false }] as never, zones: [], walls: [], doors: [] });
 
@@ -83,4 +83,24 @@ test("a map change that was saved during a network drop is noticed after the rec
   assert.equal(missedMapChange(known, { revision: 7 }), false, "nothing changed, so 100 people do not all load the map");
   assert.equal(missedMapChange(null, { revision: 9 }), false, "the first map is still on its way");
   assert.equal(missedMapChange(known, { revision: "9" }), false);
+});
+
+const deskOffice = (owner?: string) => readRoomLayout({ layout: {
+  props: [{ id: "chair", asset: ROOM_PROP_CATALOG[0]!.asset, x: 1, z: 1 }],
+  zones: [["d1", owner], ["d2", "bob"]].map(([id, ownerUsername]) => ({ id, name: "Desk", kind: "private", x: 0, z: 0, width: 4, depth: 4, color: "#ffb703", ownerUsername })),
+} });
+const desksOwnedBy = (owner: string | null): OfficeDesk[] => [["d1", owner], ["d2", "bob"]].map(([zoneId, ownerUsername]) => ({ id: `desk-${zoneId}`, officeId: "office", zoneId: zoneId!, ownerUsername: ownerUsername ?? null }));
+
+test("claiming and releasing a desk changes its owner and keeps the furniture", () => {
+  const claimed = applyDeskOwners(deskOffice(), desksOwnedBy("ann"));
+  assert.deepEqual(claimed, deskOffice("ann"));
+  assert.equal(claimed!.props.length, 1);
+  assert.deepEqual(applyDeskOwners(claimed, desksOwnedBy(null)), deskOffice());
+  assert.equal(applyDeskOwners(null, desksOwnedBy("ann")), null, "without a map there is nothing to change");
+});
+
+test("a claim answer and the map message about it rebuild the scene once, in either order", () => {
+  const messageFirst = deskOffice("ann");
+  assert.equal(applyDeskOwners(messageFirst, desksOwnedBy("ann")), messageFirst);
+  assert.equal(sameRoomLayout(applyDeskOwners(deskOffice(), desksOwnedBy("ann")), deskOffice("ann")), true);
 });

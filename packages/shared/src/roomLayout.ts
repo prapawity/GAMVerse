@@ -5,6 +5,7 @@ import { PLAYER_RADIUS_M } from "./playerScale.js";
 import { isRoomWallFinish, type RoomWallFinish } from "./wallFinish.js";
 import type { RoomLayoutProp, RoomPropDefinition, RoomPropEditorRole } from "./roomPropTypes.js";
 import { formatTemplateRoadways } from "./templateRoadwayFormat.js";
+import { propDefinitionsByAsset } from "./propCatalogIndex.js";
 import { readRoomLayoutProps, ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint } from "./roomLayoutProps.js";
 import { CIVIC_PARK_PROP_CATALOG } from "./campusCivicParkCatalog.js";
 import { CIVIC_ROOM_PROP_CATALOG } from "./campusCivicRoomCatalog.js";
@@ -62,7 +63,7 @@ export function roomPropCollisionFootprint(prop: Pick<RoomLayoutProp, "width" | 
 
 /** Chairs and sofas need less clearance than the full avatar radius to avoid oversized no-go zones. */
 export function roomPropCollisionClearanceRadius(prop: Pick<RoomLayoutProp, "asset">, fallback = PLAYER_RADIUS_M) {
-  const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
+  const definition = roomPropDefinition(prop.asset);
   return definition?.interaction === "sit" ? definition.collisionClearanceRadius ?? fallback : fallback;
 }
 
@@ -146,7 +147,7 @@ export type RoomPropSeatAnchor = { index: number; x: number; z: number; y: numbe
  * three), while normal chairs remain single-seat. Local X is the primary axis;
  * deeper benches rotate the seating row onto local Z.
  */
-export function roomPropSeatAnchors(prop: RoomLayoutProp, definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset), renderedScale = 1): RoomPropSeatAnchor[] {
+export function roomPropSeatAnchors(prop: RoomLayoutProp, definition = roomPropDefinition(prop.asset), renderedScale = 1): RoomPropSeatAnchor[] {
   if (definition?.interaction !== "sit") return [];
   const bed = isRoomPropBed(prop.asset);
   const useX = prop.width >= prop.depth;
@@ -187,15 +188,9 @@ export function parseRoomPropSeatReference(reference: string) {
     : { propId: reference, seatIndex: 0 };
 }
 
-const ROOM_PROP_DEFINITION_BY_ASSET: ReadonlyMap<string, RoomPropDefinition> = (() => {
-  const byAsset = new Map<string, RoomPropDefinition>();
-  // First entry wins, matching the Array.find() lookups this replaces.
-  for (const entry of ROOM_PROP_CATALOG) if (!byAsset.has(entry.asset)) byAsset.set(entry.asset, entry);
-  return byAsset;
-})();
 /** O(1) catalog lookup by asset id. */
 export function roomPropDefinition(asset: string): RoomPropDefinition | undefined {
-  return ROOM_PROP_DEFINITION_BY_ASSET.get(asset);
+  return propDefinitionsByAsset(ROOM_PROP_CATALOG).get(asset);
 }
 
 function canSupportPlacement(surface: RoomPropDefinition | undefined, placementClass: "small" | "shelf") {

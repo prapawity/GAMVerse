@@ -1,4 +1,4 @@
-import { floorBlockers, isRoomWallProp, levelBlockers, type Position, type RoomLayout, type RoomLayoutProp, type WorldConfig } from "@gammyverse/shared";
+import { isRoomWallProp, type Position, type RoomLayout, type RoomLayoutProp, type WorldConfig, MAX_STEP_M, terrainBlockers, type GroundHeight } from "@gammyverse/shared";
 import { isAccessibleSpawn } from "./privateMovement.js";
 import { propDefinitionByAsset } from "./roomSeatIndex.js";
 
@@ -17,8 +17,16 @@ function structuralSignature(layout: RoomLayout) {
     doors: byId(layout.doors).map(({ id, wallId, offset, width, kind, leaves, asset }) => [id, wallId, offset, width, kind ?? null, leaves ?? null, asset ?? null]),
     roadways: byId(layout.roadways ?? []).map(({ id, x, z, width, depth, kind }) => [id, x, z, width, depth, kind]),
     spawnPoint: layout.spawnPoint ?? null,
-    terrain: [...floorBlockers(layout.floors), ...levelBlockers(layout)],
   });
+}
+
+/** What the ground is made of, as far as it decides where people walk. */
+function terrainSignature(layout: RoomLayout) {
+  return JSON.stringify([Boolean(layout.ground), layout.floors?.map(({ x, z, width, depth, look, shape, rise, steps, from }) => [x, z, width, depth, look, shape, rise, steps, from])]);
+}
+/** Water and hills are worked out only when a floor changed, because this runs beside the movement of every office. */
+function terrainChanged(previous: RoomLayout, next: RoomLayout) {
+  return terrainSignature(previous) !== terrainSignature(next) && JSON.stringify(terrainBlockers(previous)) !== JSON.stringify(terrainBlockers(next));
 }
 
 /**
@@ -34,7 +42,6 @@ function navigationSignature(layout: RoomLayout) {
     doors: byId(layout.doors),
     roadways: byId(layout.roadways ?? []),
     spawnPoint: layout.spawnPoint ?? null,
-    terrain: [...floorBlockers(layout.floors), ...levelBlockers(layout)],
   });
 }
 
@@ -46,6 +53,7 @@ function propSignature({ id, asset, x, z, rotation, width, depth, collision, ele
 export function worldGeometrySignature(layout: RoomLayout) {
   return JSON.stringify({
     structure: structuralSignature(layout),
+    terrain: terrainBlockers(layout),
     props: byId(layout.props).map(propSignature),
   });
 }
@@ -75,7 +83,7 @@ function isSeatProp(prop: RoomLayoutProp) {
  * cancel everyone's walks.
  */
 export function classifyMapChange(previous: RoomLayout, next: RoomLayout): MapChangeImpact {
-  const structuralChanged = structuralSignature(previous) !== structuralSignature(next);
+  const structuralChanged = structuralSignature(previous) !== structuralSignature(next) || terrainChanged(previous, next);
   const navigationStructureChanged = structuralChanged || navigationSignature(previous) !== navigationSignature(next);
   const before = new Map(previous.props.map((prop) => [prop.id, prop]));
   const after = new Map(next.props.map((prop) => [prop.id, prop]));
@@ -102,16 +110,17 @@ export function classifyMapChange(previous: RoomLayout, next: RoomLayout): MapCh
 }
 
 /**
- * Closest free walkable point around `from`, searched in expanding rings.
+ * Closest free walkable point around `from`, searched in expanding rings and no more than a step higher or lower.
  * Used when a new prop lands on a player so they step aside instead of being
  * thrown to a spawn point or disconnected.
  */
-export function findNearestWalkable(from: Position, occupied: readonly Position[], world: WorldConfig): Position | null {
+export function findNearestWalkable(from: Position, occupied: readonly Position[], world: WorldConfig, heightAt: GroundHeight): Position | null {
+  const height = heightAt(from.x, from.z);
   for (let radius = NEAREST_WALKABLE_STEP_M; radius <= NEAREST_WALKABLE_MAX_RADIUS_M; radius += NEAREST_WALKABLE_STEP_M) {
     for (let index = 0; index < NEAREST_WALKABLE_ANGLES; index += 1) {
       const angle = (index / NEAREST_WALKABLE_ANGLES) * Math.PI * 2;
       const candidate = { x: from.x + Math.cos(angle) * radius, z: from.z + Math.sin(angle) * radius };
-      if (isAccessibleSpawn(candidate, occupied, world)) return candidate;
+      if (isAccessibleSpawn(candidate, occupied, world) && Math.abs(heightAt(candidate.x, candidate.z) - height) <= MAX_STEP_M) return candidate;
     }
   }
   return null;

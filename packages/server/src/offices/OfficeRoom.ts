@@ -1,4 +1,4 @@
-import { sameRoom } from "./seatRoom.js";
+import { isSeatInReach } from "./seatRoom.js";
 import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 import { ProximityGroups } from "./proximityGroups.js";
 import { ConnectionGrace } from "./connectionGrace.js";
@@ -10,7 +10,7 @@ import { deskAssignmentFences } from "./deskAssignmentFences.js";
 import { readOfficeMapProjection } from "./officeMapProjection.js";
 import { DESK_ASSIGNMENT_MAP_CHANGED_LABEL, DESK_ASSIGNMENT_MEDIA_UNAVAILABLE_LABEL, DeskAssignmentError } from "./deskAssignments.js";
 import { buildMapPropsPatch, type DeskAssignmentFence } from "@gammyverse/shared";
-import { restrictedZoneWorld, findAccessibleSpawn, isAccessibleSpawn } from "./privateMovement.js";
+import { restrictedZoneWorld, findAccessibleSpawn } from "./privateMovement.js";
 import { classifyMapChange, findNearestWalkable } from "./mapChangeImpact.js";
 import { coalescedByKey } from "./coalescedRefresh.js";
 import { vehicleExitPosition } from "./vehicleExitPosition.js";
@@ -43,7 +43,7 @@ import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import { autoMoveTravelMode, findAutoRoute } from "./routeNavigation.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
 import { autoMoveLandingPoint, autoMoveTeleportLanding } from "./autoTeleport.js";
-import { hasVoiceRoom, isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS } from "@gammyverse/shared";
+import { hasVoiceRoom, isValidAutoMoveInput, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, groundHeight, type GroundHeight } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
@@ -716,10 +716,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       : null;
     // Client storage may suggest a return point, but the room still owns
     // spawn authority and accepts it only if it is walkable, accessible,
-    // inside the map, and clear of other players.
-    const spawn = preferredPosition && isAccessibleSpawn(preferredPosition, occupied, accessWorld)
-      ? preferredPosition
-      : findAccessibleSpawn(occupied, accessWorld);
+    // inside the map, clear of other players and not cut off from the map.
+    const spawn = findAccessibleSpawn(occupied, accessWorld, preferredPosition);
     if(!spawn){this.sessionSecurity.finish(auth.username,client.sessionId);throw refuseJoin("full",NO_PLACE_LABEL);}
     const player = new PlayerState();
     player.x = spawn.x;
@@ -1210,7 +1208,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     if (detachedVehicles) this.refreshVehicleCollisionWorlds();
     if (worldGeometryChanged) this.worldVersion += 1;
     this.lockedZoneIds = new Set([...this.lockedZoneIds].filter((id) => this.mapLayout.zones.some((zone) => zone.id === id)));
-    let relocatedPlayers = 0;
+    let relocatedPlayers = 0, heightAt: GroundHeight | undefined;
     for (const [sessionId, player] of this.state.players) {
       if (worldGeometryChanged) player.worldVersion = this.worldVersion;
       if (player.sittingPropId && !this.seatIndex.has(player.sittingPropId)) player.sittingPropId = "";
@@ -1218,7 +1216,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
         const others = [...this.state.players.entries()].filter(([otherId]) => otherId !== sessionId).map(([, other]) => ({ x: other.x, z: other.z }));
         const accessWorld = this.movementAccessWorld(sessionId, this.world);
         // Step aside to the nearest free spot before falling back to a spawn point.
-        const spawn = findNearestWalkable({ x: player.x, z: player.z }, others, accessWorld) ?? findAccessibleSpawn(others, accessWorld);
+        const spawn = findNearestWalkable({ x: player.x, z: player.z }, others, accessWorld, heightAt ??= groundHeight(nextLayout)) ?? findAccessibleSpawn(others, accessWorld);
         if(!spawn){player.presence="away";this.closeSession(sessionId,NO_PLACE_CLOSE_CODE,NO_PLACE_LABEL);continue;}
         player.x = spawn.x;
         player.z = spawn.z;
@@ -2176,8 +2174,8 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
           );
           // Measure the 3 m radius from the seat's nearest edge rather than its
           // center, so larger chairs/benches have a useful and consistent range.
-          // Only seats in the player's own room: a bed behind a shared wall is within 3 m but out of reach.
-          const nearbySeat = this.seatIndex.nearest(player, autoSitSeatRadius, occupiedSeatIds, (seat) => sameRoom(player, seat.prop, this.mapLayout.zones));
+          // Only seats in reach: a bed behind a shared wall or a bench on a cliff is within 3 m as well.
+          const nearbySeat = this.seatIndex.nearest(player, autoSitSeatRadius, occupiedSeatIds, (seat) => isSeatInReach(player, seat, this.mapLayout.zones, this.world));
           if (!nearbySeat) {
             this.pendingSitsBySessionId.delete(sessionId);
           } else if (!pendingSit || pendingSit.propId !== nearbySeat.seatId || pendingPositionChanged) {

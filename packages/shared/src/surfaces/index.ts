@@ -4,6 +4,7 @@ export { DEFAULT_MAP_SIZE_M, groundHeight, planGround, standingLevel, WALL_REACH
 export { groundRelief, type GroundRelief, type GroundSideFace, type GroundTop } from "./groundRelief.js";
 export { floorBlockers, type FloorBlocker } from "./floorBlockers.js";
 export { levelBlockers, MAX_STEP_M } from "./levelBlockers.js";
+export { isTerrainTooDetailed, terrainBlockers } from "./terrainBlockers.js";
 export { lightPoolOf, type LightPool } from "./lightPool.js";
 export { MAX_FLOOR_RISE_M } from "./readSurfaces.js";
 export { doorPaint, SEE_THROUGH, WALL_LOOKS, WALL_REPEAT_PX, wallColour, withShipWindows, type DoorStyle, type WallLook, type WallPaint } from "./wallLooks.js";

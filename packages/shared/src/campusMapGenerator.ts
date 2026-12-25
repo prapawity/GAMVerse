@@ -14,7 +14,7 @@ import { appendCampusCivicParkProps } from "./campusCivicPark.js";
 import { CIVIC_LOT_DEPTH_M, COMPACT_AVENUE_WIDTH_M, COMPACT_SIDE_VERGE_M, COMPACT_HULL_VERGE_M, LOBBY_D_M, LOBBY_W_M, TOWNHALL_D_M, TOWNHALL_W_M, COMPACT_ROOM_DEPTH_M, COMPACT_ROOM_WIDTH_M, COMPACT_TEAM_GAP_M, COMPACT_TEAM_ROAD_Z_M, compactBandWidth, compactCivicRow, planCompactCampus } from "./campusCompactPlan.js";
 import { campusLoopRoads } from "./campusLoopRoads.js";
 import { formatTemplateRoadways } from "./templateRoadwayFormat.js";
-import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "./roomLayout.js";
+import { ROOM_PROP_CATALOG, roomPropDefinition, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "./roomLayout.js";
 
 export interface CampusMapGeneratorInputs {
   totalPeople: number;
@@ -167,7 +167,7 @@ export function teamRowOffsetM(row: number, roomDepthM: number, alleyM: number) 
 
 function addProp(layout: RoomLayout, id: string, templateAsset: string, x: number, z: number, rotation = 0, collisionOverride?: boolean, elevation?: number) {
   const asset = templateAsset;
-  const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
+  const definition = roomPropDefinition(asset);
   if (!definition) return;
   layout.props.push({
     id, asset, x, z, rotation,
@@ -310,7 +310,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
         }, edge === "north" ? "south" : "north");
       }
     }
-    const meetingGapDecor = ROOM_PROP_CATALOG.find((item) => item.asset === TEAM_MEETING_GAP_DECOR_ASSET);
+    const meetingGapDecor = roomPropDefinition(TEAM_MEETING_GAP_DECOR_ASSET);
     if (meetingGapDecor) {
       for (const edge of ["north", "south"] as const) {
         const edgeXs = meetingXsByEdge[edge];
@@ -438,7 +438,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     if (parkedVehicles.some((other) => Math.hypot(other.x - spot.x, other.z - spot.z) < VEHICLE_MIN_GAP_M)) continue;
     parkedVehicles.push(spot);
     const asset = vehicleAssets[(parkedVehicles.length - 1) % vehicleAssets.length]!;
-    const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
+    const definition = roomPropDefinition(asset);
     if (!definition) continue;
     layout.props.push({ id: `campus-vehicle-${index + 1}`, asset, ...spot, collision: definition.collision, width: definition.width, depth: definition.depth });
   }
@@ -447,7 +447,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   const civic = campusCivicDesign(layout);
   if (civic) for (const [index, pad] of civic.pads.entries()) {
     const asset = ["transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airplane"][index]!;
-    const definition = ROOM_PROP_CATALOG.find(item => item.asset === asset);
+    const definition = roomPropDefinition(asset);
     if (!definition) continue;
     if (layout.props.some(prop => Math.abs(prop.x - pad.x) < (prop.width + definition.width) / 2 + 1 && Math.abs(prop.z - pad.z) < (prop.depth + definition.depth) / 2 + 1)) continue;
     layout.props.push({ id: `campus-airfield-aircraft-${index + 1}`, asset, ...pad, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth });
@@ -455,7 +455,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
 
   if (civic) for (const [index, spot] of civic.parkingSpots.entries()) {
     const asset = ["car-sedan", "car-taxi", "vehicle-suv", "vehicle-speedster", "transport-scooter", "transport-mini-bus"][index]!;
-    const definition = ROOM_PROP_CATALOG.find(item => item.asset === asset);
+    const definition = roomPropDefinition(asset);
     if (!definition) continue;
     if (layout.props.some(prop => Math.abs(prop.x - spot.x) < (prop.width + definition.width) / 2 + 0.5 && Math.abs(prop.z - spot.z) < (prop.depth + definition.depth) / 2 + 0.5)) continue;
     layout.props.push({ id: `campus-car-park-${index + 1}`, asset, ...spot, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth });
@@ -464,9 +464,9 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   // Street furniture stays beside the road surface, outside room footprints,
   // and clear of parked cars. Keeping these as ordinary catalog props means
   // their assets remain editable while road slabs/markings stay lightweight.
-  const streetLight = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-street-light-curved-steel");
-  const streetBin = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-flower-bed-mixed-green")
-    ?? ROOM_PROP_CATALOG.find((item) => item.asset === "vx-street-bin-graphite");
+  const streetLight = roomPropDefinition("vx-street-light-curved-steel");
+  const streetBin = roomPropDefinition("vx-flower-bed-mixed-green")
+    ?? roomPropDefinition("vx-street-bin-graphite");
   const inFootprint = (x: number, z: number, centerX: number, centerZ: number, footprintWidth: number, footprintDepth: number) => Math.abs(x - centerX) < footprintWidth / 2 && Math.abs(z - centerZ) < footprintDepth / 2;
   const canPlaceStreetProp = (x: number, z: number, definition: NonNullable<typeof streetLight>) => {
     const halfW = definition.width / 2 + 0.7;
@@ -495,7 +495,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     }
   }
   // Utility poles: tall park lamp posts stand in for electric poles along the main streets, on the verge opposite the street lights' rhythm.
-  const utilityPole = ROOM_PROP_CATALOG.find((item) => item.asset === UTILITY_POLE_ASSET);
+  const utilityPole = roomPropDefinition(UTILITY_POLE_ASSET);
   if (utilityPole) {
     let placedPoles = 0;
     for (const road of roads.filter((item) => item.kind === "major")) {
@@ -508,8 +508,8 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     }
   }
   // Street trees alternate broadleaf / conifer along each kerb, with a flower bed or bench every few trees.
-  const roadsideTrees = ROADSIDE_TREE_ASSETS.map((asset) => ROOM_PROP_CATALOG.find((item) => item.asset === asset)).filter((item): item is NonNullable<typeof streetLight> => Boolean(item));
-  const roadsideAccents = ROADSIDE_ACCENT_ASSETS.map((asset) => ROOM_PROP_CATALOG.find((item) => item.asset === asset)).filter((item): item is NonNullable<typeof streetLight> => Boolean(item));
+  const roadsideTrees = ROADSIDE_TREE_ASSETS.map((asset) => roomPropDefinition(asset)).filter((item): item is NonNullable<typeof streetLight> => Boolean(item));
+  const roadsideAccents = ROADSIDE_ACCENT_ASSETS.map((asset) => roomPropDefinition(asset)).filter((item): item is NonNullable<typeof streetLight> => Boolean(item));
   if (roadsideTrees.length) {
     let placedTrees = 0;
     let treeCount = 0;
@@ -546,7 +546,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
 
   // Put traffic signals beside the main avenue intersections, beyond both road
   // edges. They are actual props, while the road surfaces remain lightweight.
-  const trafficLight = ROOM_PROP_CATALOG.find((item) => item.asset === "vx-street-light-traffic-graphite");
+  const trafficLight = roomPropDefinition("vx-street-light-traffic-graphite");
   if (trafficLight) {
     let signalIndex = 0;
     const avenues = compactPlan ? [-(width / 2 - 8), width / 2 - 8] : [0];
@@ -592,7 +592,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     "vx-flower-bed-mixed-autumn",
     "vx-tree-bush-green",
     "vx-tree-bush-autumn",
-  ].map((asset) => ROOM_PROP_CATALOG.find((item) => item.asset === asset)).filter((item): item is (typeof ROOM_PROP_CATALOG)[number] => Boolean(item));
+  ].map((asset) => roomPropDefinition(asset)).filter((item): item is (typeof ROOM_PROP_CATALOG)[number] => Boolean(item));
   const flowerBedAsset = "vx-flower-bed-mixed-green";
   const landscapeFamilies = [
     landscapingAssets.filter((item) => /tree|conifer/i.test(item.asset)),

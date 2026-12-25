@@ -12,7 +12,7 @@ const STYLES: readonly Style[] = [
 /** Middles of the counter, the seats at the window, and half of the way from the door. */
 const COUNTER_Z = 2.55, STOOL_Z = 7.95, LONG_TABLE_Z = 5.3, HALF_WAY_M = 1.35, KITCHEN_SHARE = 0.58, KITCHEN_MAX_M = 11.2;
 const BOOTH = { z: 5.2, widthM: 2.8, depthM: 2.02 } as const, TABLE_COLUMN_M = 2.5, TABLE_ROWS_Z = [4.85, 6.95] as const;
-const TREATS = ["gv-drink-coffee-coral", "gv-food-croissants", "gv-drink-iced-latte", "gv-food-cake-slice-strawberry", "gv-drink-coffee-teal", "gv-food-pancakes", "gv-drink-iced-thai-tea", "gv-food-donuts", "gv-drink-coffee-mustard", "gv-food-toast"];
+const TREATS = ["gv-drink-coffee-coral", "gv-food-croissants", "gv-drink-iced-latte", "gv-food-cake-slice-strawberry", "gv-drink-coffee-teal", "gv-food-pancakes", "gv-drink-iced-thai-tea", "gv-food-donuts", "gv-drink-coffee-mustard", "gv-drink-coffee-coral"];
 const LUNCH = ["gv-food-salad", "gv-food-pad-thai", "gv-drink-water-jug", "gv-food-basil-rice", "gv-food-som-tam", "gv-food-fruit-bowl", "gv-food-noodle-soup"];
 
 export const CAFE: PlaceDesign = {
@@ -110,7 +110,7 @@ function longTable(room: RoomPen, x: number, { long, longChair }: Style): void {
 
 /** Stools along the south window, with a view of the street. Their backs show above the narrow bar, so one sees where to sit. */
 function windowBar(room: RoomPen, from: number, { bar, stool }: Style): void {
-  const things = ["gv-laptop-open-navy", "gv-drink-iced-latte", "gv-small-basil-clay", "gv-drink-coffee-mustard", "gv-book-stack-warm", "gv-food-toast"];
+  const things = ["gv-laptop-open-navy", "gv-drink-iced-latte", "gv-food-cake-slice-pandan", "gv-drink-coffee-mustard", "gv-book-stack-warm", "gv-drink-coffee-coral"];
   for (let x = room.width - 1.05, i = 0; x - 1 >= from; x -= 2) { const top = room.against("south", `gv-window-bar-${bar}`, x); for (const dx of [0.5, -0.5]) { room.on(top, things[i % things.length]!, dx); room.put(stool, x + dx, STOOL_Z); i += 1; } }
 }
 
@@ -124,5 +124,5 @@ function drawTerrace(pen: RoomPen, east: boolean): void {
   const sets = Math.floor((width - inner - used) / TERRACE.setM), step = (width - inner - used) / Math.max(1, sets);
   for (let i = 0; i < sets; i += 1) pen.on(tableWithSeats(pen, CLOTHS[(i + (east ? 1 : 0)) % CLOTHS.length]!, at(used + step * (i + 0.5)), TERRACE.tableZ, ["gv-cafe-chair-cane-coral"], [0, 1, 0, 1]), i % 2 ? "gv-food-cake-slice-strawberry" : "gv-drink-coffee-coral", 0.18, 0.2);
   for (let i = 0; i < sets; i += 1) { const x = at(used + step * (i + 0.5)); pen.put(i % 2 ? "gv-flowers-daisies-yellow" : "gv-flowers-roses-red", x, TERRACE.edgeZ); }
-  pen.put("gv-path-light-coral", at(width - 0.35), TERRACE.edgeZ);
+  pen.put("gv-path-lantern-coral", at(width - 0.35), TERRACE.edgeZ);
 }

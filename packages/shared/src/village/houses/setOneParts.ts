@@ -8,7 +8,7 @@ import type { Portrait } from "./portrait.js";
 /** From the wall to the mat, and to the gate: at the lane it hides neither the door nor the people behind the wall. The gate keeps this much away from the end of the way. */
 const MAT_Z_M = 0.5, GATE_Z_M = 2.05, GATE_END_M = 0.45;
 /** The middle of the team's table, and of the carpet under it. */
-const TABLE_X_M = 2.6, SMALL_CORNER_Z_M = 3.35, CARPET_M = { width: 4.3, depth: 3.2 } as const;
+const TABLE_X_M = 2.6, SMALL_CORNER_Z_M = 3.22, CARPET_M = { width: 4.3, depth: 3.2 } as const;
 /** A team of up to three has a round table beside the landmark, because people walk through south of it. */
 const SMALL_TEAM = 3, SMALL_TABLE = { x: 3.3, z: 2.85, carpet: 2.6, side: 0.38 } as const;
 

@@ -2,12 +2,13 @@ import { artModelDef } from "../artLibrary/index.js";
 import { campusWorldFromConfig, isPositionWalkable } from "../index.js";
 import { roomPropSeatAnchors, type RoomLayout, type RoomLayoutProp } from "../roomLayout.js";
 import { ART_VOXELS_PER_M } from "../voxelArt/artGrid.js";
+import { DOOR_CLEARANCE_M } from "../propPlacementRules.js";
 import { roomWallSolidSegments } from "../roomWallSegments.js";
 import { blockedArea, type Area } from "./mapPen.js";
 
 /** Things may touch, and may overlap by this much where models are narrower than their box. */
 const TOUCH_M = 0.03;
-const CELL_M = 0.25, SEAT_REACH_M = 1, DOOR_CLEAR_M = 0.7, GRID_M = 4;
+const CELL_M = 0.25, SEAT_REACH_M = 1, GRID_M = 4;
 
 type Rect = { id: string; name: string; left: number; right: number; top: number; bottom: number };
 const rect = (id: string, name: string, { x, z, width, depth }: Area): Rect => ({ id, name, left: x - width / 2, right: x + width / 2, top: z - depth / 2, bottom: z + depth / 2 });
@@ -76,7 +77,7 @@ export function villageProblems(layout: RoomLayout): string[] {
       for (const other of near(piece)) if (overlap(piece, other)) problems.push(`${other.name} stands in ${wall.id}`);
     }
     for (const door of doors) {
-      const way = rect(door.id, door.id, { x: wall.x + (flat ? door.offset : 0), z: wall.z + (flat ? 0 : door.offset), width: flat ? door.width : 2 * DOOR_CLEAR_M, depth: flat ? 2 * DOOR_CLEAR_M : door.width });
+      const way = rect(door.id, door.id, { x: wall.x + (flat ? door.offset : 0), z: wall.z + (flat ? 0 : door.offset), width: flat ? door.width : 2 * DOOR_CLEARANCE_M, depth: flat ? 2 * DOOR_CLEARANCE_M : door.width });
       for (const other of near(way)) if (overlap(way, other)) problems.push(`${other.name} blocks the doorway ${door.id}`);
     }
   }

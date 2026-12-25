@@ -1,12 +1,12 @@
 import type { HouseDesign } from "../designTypes.js";
 import { aisleScene, people, type AisleScene } from "./aisleScenes.js";
 import { alongGarden, beds, besideWay, drawYard, type YardThings } from "./gardens.js";
-import { cornerThings, eastWall } from "./houseParts.js";
+import { coffeeCounter, cornerThings, eastWall } from "./houseParts.js";
 import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
 
-const SEAT = "gv-chair-task-mustard", TREATS = ["gv-drink-coffee-navy", "gv-small-snake-plant-white", "gv-drink-mug-coral", "gv-notebook-teal"];
+const SEAT = "gv-chair-office-mustard", TREATS = ["gv-drink-coffee-navy", "gv-small-snake-plant-white", "gv-drink-mug-coral", "gv-notebook-teal"];
 
 /** The people who measure the sky: who sits at the north wall. */
 const NORTH: readonly Portrait[] = [
@@ -29,7 +29,7 @@ const NORTH: readonly Portrait[] = [
 ];
 /** Who sits at the south wall and looks at us. */
 const SOUTH: readonly Portrait[] = [
-  { desk: "gv-desk-dressed-4-white", at: 0.95, chair: SEAT, low: [["gv-bookshelf-low-white", 1.05, "gv-globe", "gv-lamp-table-moon-oak"]], near: [["gv-monstera-white", 2.35, 0.75]] },
+  { desk: "gv-desk-dressed-4-white", at: 0.95, chair: SEAT, low: [["gv-bookshelf-low-white", 1.05, "gv-globe", "gv-lamp-table-ceramic-cream"]], near: [["gv-monstera-white", 2.35, 0.75]] },
   { desk: "gv-desk-dressed-2-white", at: 2.05, chair: SEAT, low: [["gv-shelf-binders-low-white", 1.98]], near: [["gv-lamp-floor-coral", 0.6, 0.55]] },
   // The cat of the house sleeps by day.
   { desk: "gv-desk-ledger-white", at: 0.95, chair: SEAT, low: [["gv-planter-long-snake-white", 1.03]], near: [["gv-cat-sitting-siamese", 2.35, 1.1]] },
@@ -47,7 +47,7 @@ const WALLS: WallThings = { pictures: ["gv-picture-moon-white", "gv-window-night
   south: ["gv-bookshelf-low-white", "gv-planter-long-snake-white", "gv-shelf-binders-low-white"], spare: [["gv-table-stand-up-dressed-white", 1.5, 1.1], ["gv-fiddle-leaf-fig-white", 0.6, 2.0]] };
 /** A place to explain something. */
 const GLOBE: AisleScene["group"] = [["gv-pouf-knitted-mustard", -1.05, 0.8], ["gv-table-stand-up-dressed-white", 0, 0.85], ["gv-pouf-knitted-mustard", 1.05, 0.8]];
-const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-stars-navy", picture: "gv-runner-stars-navy", group: GLOBE }, { runner: "gv-runner-stars-petrol", picture: "gv-runner-stars-petrol", group: GLOBE }];
+const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-stars-navy", picture: "gv-floor-sun-navy", group: GLOBE }, { runner: "gv-runner-stars-petrol", picture: "gv-floor-sun-petrol", group: GLOBE }];
 const YARD: YardThings = { ground: ["gravel", "#a3a9c4"], west: [["gv-bush-hydrangea-blue", 0.7, 0.7], ["gv-bench-park-white", 0.5, 2.3, 1]], east: [["gv-bush-hydrangea-blue", 0.7, 0.7], ["gv-planter-square-topiary-navy", 0.65, 2.2]],
   boards: ["deck", "#c9cfe6"], deck: [["gv-telescope-white", 0.8, 1.1], ["gv-deck-chair-navy", 2.1, 1.1], ["gv-deck-chair-navy", 3.3, 1.1]] };
 
@@ -55,20 +55,20 @@ const YARD: YardThings = { ground: ["gravel", "#a3a9c4"], west: [["gv-bush-hydra
 export const OBSERVATORY: HouseDesign = {
   id: "observatory", name: { en: "Observatory", th: "หอดูดาว" },
   looks: [
-    { form: "court", colour: "#3a4fa0", carpet: "#4a5fc0", shell: { floor: ["carpet", "#28356c"], wall: ["dots", "#3a4c9e"], outside: ["siding", "#3d52a0"] } },
-    { form: "row", colour: "#2a7480", carpet: "#2f8a94", shell: { floor: ["carpet", "#1a444e"], wall: ["dots", "#2a7480"], outside: ["siding", "#2f7f8b"] } },
+    { form: "court", colour: "#3a4fa0", carpet: "#4a5fc0", shell: { floor: ["carpet", "#34468c"], wall: ["dots", "#5068c4"], outside: ["siding", "#3d52a0"] } },
+    { form: "row", colour: "#2a7480", carpet: "#2f8a94", shell: { floor: ["carpet", "#245a66"], wall: ["dots", "#35909c"], outside: ["siding", "#2f7f8b"] } },
   ],
   place: (pen, place, house) => PLACES[house.look]!(pen, place, house),
   middle(pen, middle, { look }) { aisleScene(pen, middle, MIDDLES[look]!); alongWalls(pen, middle, WALLS); },
   corner(pen, corner, { people: count, look, style: { carpet } }) {
     const { deep } = corner;
     // The landmark: a telescope as high as the wall, or the sun with its planets.
-    if (look && deep) pen.put("gv-orrery-petrol", 1.45, 1.15); else pen.put(look ? "gv-telescope-big-navy" : "gv-telescope-big-white", 1.45, 0.95);
+    if (look && deep) pen.put("gv-orrery-petrol", 1.45, 1.15); else pen.put(look ? "gv-telescope-big-navy" : "gv-telescope-big-white", 1.45, deep ? 0.95 : 0.88);
     pen.hang("gv-wall-tv-chart", 3.98); dress(pen, pen.against("north", "gv-shelf-binders-low-white", 3.98), deep ? ["gv-globe"] : COFFEE);
-    teamTable(pen, corner, count, { wood: "white", chairs: ["gv-chair-visitor-mustard"], carpet: ["plush", carpet], round: true, z: 4.2, things: [["gv-sheet-star-chart", 0, 0], ["gv-laptop-open-silver", -1.0, 0.25], ["gv-globe", 1.05, -0.2], ["gv-drink-coffee-navy", -1.0, -0.35]] });
+    teamTable(pen, corner, count, { wood: "white", chairs: ["gv-chair-visitor-mustard"], carpet: ["plush", carpet], round: true, z: 4.5, things: [["gv-sheet-star-chart", 0, 0], ["gv-laptop-open-silver", -1.0, 0.25], ["gv-globe", 1.05, -0.2], ["gv-drink-coffee-navy", -1.0, -0.35]] });
     eastWall(pen, corner, [["gv-poster-planet-navy", 2.8], ["gv-tapestry-moon", 4.6]]);
     if (!deep) return;
-    dress(pen, pen.put("gv-kitchen-counter-wide-navy", 4.1, 6.8), ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
+    coffeeCounter(pen, corner, "gv-kitchen-counter-wide-navy", 4.1, 6.8, ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
     cornerThings(pen, corner, [["gv-wing-chair-mustard", 4.55, 8.1, 3], ["gv-kanban-wheels", 1.1, 7.3], ["gv-snake-plant-white", 0.45, 8.4]]);
   },
   front(pen, front) {

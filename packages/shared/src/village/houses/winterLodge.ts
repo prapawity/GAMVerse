@@ -9,15 +9,15 @@ const TREATS = ["gv-drink-coffee-coral", "gv-drink-mug-cream", "gv-food-cookies"
 
 const NORTH: readonly Portrait[] = [
   // Reads the weather in the snow outside.
-  { desk: "gv-desk-dressed-1-walnut", at: 0.95, chair: "gv-chair-task-navy", wall: [["gv-window-snow-white", 0.95]], tall: [["gv-filing-cabinet-2-navy", 2.42, "gv-snow-globe-coral"]] },
+  { desk: "gv-desk-dressed-1-walnut", at: 0.95, chair: "gv-chair-office-navy", wall: [["gv-window-snow-white", 0.95]], tall: [["gv-filing-cabinet-2-navy", 2.42, "gv-snow-globe-coral"]] },
   // Plans tours in the mountains.
   { desk: "gv-desk-dressed-3-walnut", at: 2.05, chair: "gv-chair-boss-wine", wall: [["gv-picture-mountains-gold", 1.9]], tall: [["gv-bookshelf-narrow-1-walnut", 0.62]] },
   // Leads the team, with a dog that knows everybody.
   { desk: "gv-desk-bureau-walnut", at: 0.95, chair: "gv-chair-boss-wine", wall: [["gv-lamp-wall-lantern-gold", 2.35]], near: [["gv-dog-sleeping-brown", 2.32, 1.5]] },
   // Draws houses for cold places.
-  { desk: "gv-desk-dressed-2-walnut", at: 2.05, chair: "gv-chair-task-navy", wall: [["gv-picture-blueprint-walnut", 1.95]], tall: [["gv-side-table-walnut", 0.6, "gv-lamp-table-ceramic-coral"]] },
+  { desk: "gv-desk-dressed-2-walnut", at: 2.05, chair: "gv-chair-office-navy", wall: [["gv-picture-blueprint-walnut", 1.95]], tall: [["gv-side-table-walnut", 0.6, "gv-lamp-table-ceramic-coral"]] },
   // Talks to customers all day.
-  { desk: "gv-desk-dressed-4-walnut", at: 0.95, chair: "gv-chair-task-navy", wall: [["gv-photo-wall-walnut", 1.45]], near: [["gv-rubber-plant-clay", 2.4, 0.7]] },
+  { desk: "gv-desk-dressed-4-walnut", at: 0.95, chair: "gv-chair-office-navy", wall: [["gv-photo-wall-walnut", 1.45]], near: [["gv-rubber-plant-clay", 2.4, 0.7]] },
   // Counts and is never wrong.
   { desk: "gv-desk-ledger-walnut", at: 2.05, chair: "gv-chair-boss-night", wall: [["gv-clock-round-navy", 2.05]], tall: [["gv-filing-cabinet-4-navy", 0.6]] },
   // Programs in a warm hood.
@@ -26,14 +26,14 @@ const NORTH: readonly Portrait[] = [
   { desk: "gv-desk-writing-walnut", at: 2.05, chair: "gv-chair-boss-wine", wall: [["gv-board-cork-walnut", 1.6]], tall: [["gv-side-table-walnut", 0.6, "gv-gramophone-coral"]] },
 ];
 const SOUTH: readonly Portrait[] = [
-  { desk: "gv-desk-dressed-4-walnut", at: 0.95, chair: "gv-chair-task-navy", low: [["gv-shelf-binders-low-walnut", 0.98, "gv-snow-globe-honey", "gv-lamp-table-ceramic-coral"]], near: [["gv-lamp-floor-coral", 2.35, 0.5]] },
+  { desk: "gv-desk-dressed-4-walnut", at: 0.95, chair: "gv-chair-office-navy", low: [["gv-shelf-binders-low-walnut", 0.98, "gv-snow-globe-honey", "gv-lamp-table-ceramic-coral"]], near: [["gv-lamp-floor-coral", 2.35, 0.5]] },
   { desk: "gv-desk-dressed-1-walnut", at: 2.05, chair: "gv-chair-boss-wine", low: [["gv-planter-long-mixed-walnut", 1.98]], near: [["gv-dog-sleeping-golden", 0.64, 0.75]] },
-  { desk: "gv-desk-artist-walnut", at: 0.95, chair: "gv-chair-boss-ocean", low: [["gv-bookshelf-low-walnut", 1.02, "gv-candle-set-coral", "gv-book-stack-warm"]], near: [["gv-dried-pampas-natural", 2.35, 0.5]] },
+  { desk: "gv-desk-artist-walnut", at: 0.95, chair: "gv-chair-boss-ocean", low: [["gv-bookshelf-low-walnut", 1.02, "gv-lamp-table-ceramic-coral", "gv-book-stack-warm"]], near: [["gv-dried-pampas-natural", 2.35, 0.5]] },
   { desk: "gv-desk-dressed-3-walnut", at: 2.05, chair: "gv-chair-boss-wine", low: [["gv-archive-boxes-kraft", 1.95]], near: [["gv-guitar-acoustic-walnut", 0.55, 0.55]] },
-  { desk: "gv-desk-ledger-walnut", at: 0.95, chair: "gv-chair-task-navy", low: [["gv-planter-long-snake-walnut", 1.02]], near: [["gv-knitting-basket-coral", 2.4, 0.7]] },
+  { desk: "gv-desk-ledger-walnut", at: 0.95, chair: "gv-chair-office-navy", low: [["gv-planter-long-snake-walnut", 1.02]], near: [["gv-knitting-basket-coral", 2.4, 0.7]] },
   { desk: "gv-desk-coder-walnut", at: 2.05, chair: "gv-chair-task-hoodie-navy", low: [["gv-shelf-binders-low-walnut", 1.98, "gv-radio-coral"]], near: [["gv-rubber-plant-clay", 0.6, 0.7]] },
   { desk: "gv-desk-dressed-2-walnut", at: 0.95, chair: "gv-chair-boss-wine", low: [["gv-bookshelf-low-walnut", 1.02, "gv-photo-frame-hills-oak", "gv-snow-globe-teal"]], near: [["gv-lamp-floor-navy", 2.35, 0.5]] },
-  { desk: "gv-desk-plants-walnut", at: 2.05, chair: "gv-chair-task-navy", low: [["gv-planter-long-mixed-walnut", 1.98]], near: [["gv-fern-clay", 0.65, 0.8]] },
+  { desk: "gv-desk-plants-walnut", at: 2.05, chair: "gv-chair-office-navy", low: [["gv-planter-long-mixed-walnut", 1.98]], near: [["gv-fern-clay", 0.65, 0.8]] },
 ];
 /** In the second look everything that was dark is light. */
 const LIGHT = { walnut: "birch", navy: "cream", wine: "ivory", ocean: "ivory", night: "ivory" };
@@ -74,10 +74,10 @@ export const WINTER_LODGE_HOUSE: HouseDesign = {
     teamCorner(pen, corner, house, {
       landmark: () => { if (house.look) pen.put("gv-christmas-tree-red", 0.98, 0.95); else pen.against("north", "gv-stone-hearth-coral", 1.45); },
       shelf: `gv-shelf-binders-low-${wood}`, kitchen: "walnut", coffee: "gv-coffee-machine-coral", table: "gv-table-meeting-6-birch", chairs: ["gv-chair-visitor-cream", "gv-chair-visitor-mustard"],
-      work: WORK, things: [["gv-armchair-coral", 4.55, 7.9, 3], ["gv-coat-rack-walnut", 0.9, 6.5], ["gv-planter-long-mixed-walnut", 1.1, 7.9]],
+      work: WORK, things: [["gv-armchair-coral", 4.55, 7.9, 3], ["gv-coat-rack-walnut", 0.9, 6.5], ["gv-monstera-clay", 0.75, 8]],
     });
   },
   front: (pen, front, { look }) => frontGarden(pen, front, look ? FRONT_FEAST : FRONT),
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way, { look }) => gateway(pen, way, { gate: look ? "gv-gate-snow-blue" : "gv-gate-snow-red", mat: "gv-doormat-plain-coral", light: "gv-path-light-coral" }),
+  entrance: (pen, way, { look }) => gateway(pen, way, { gate: look ? "gv-gate-snow-blue" : "gv-gate-snow-red", mat: "gv-doormat-plain-coral", light: "gv-path-lantern-coral" }),
 };

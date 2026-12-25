@@ -34,14 +34,14 @@ export const POND_GARDEN: GroundsDesign = {
     const duckX = x - waterW * 0.04, duckZ = z + waterD * 0.3;
     pen.put("gv-duck-mallard", duckX, duckZ, 1); DUCKLINGS.forEach(([colour, back, off]) => pen.put(`gv-duck-${colour}`, duckX - back, duckZ + off, 1));
     for (const [dx, dz] of [[-0.44, -0.3], [-0.38, -0.4], [0.3, -0.42], [0.38, -0.36], [0.47, 0.2]] as const) pen.put("gv-reeds", x + dx * waterW, z + dz * waterD);
-    pen.put("gv-rocks-mossy", x + waterW * 0.42, z + waterD * 0.36); pen.put("gv-rocks-mossy", x - waterW * 0.1, south + 0.05); pen.put("gv-reeds", x - waterW * 0.1 - 1.2, south + 0.35); pen.put("gv-turtle", x + waterW * 0.05, south + 0.35, 3); pen.put("gv-frog-prince", x - waterW * 0.46, z + 1.1);
+    pen.put("gv-rocks-big", x + waterW * 0.42, z + waterD * 0.36); pen.put("gv-rocks-big", x - waterW * 0.1, south + 0.05); pen.put("gv-reeds", x - waterW * 0.1 - 1.2, south + 0.35); pen.put("gv-turtle", x + waterW * 0.05, south + 0.35, 3); pen.put("gv-frog-prince", x - waterW * 0.46, z + 1.1);
     pen.put("gv-bench-park-honey", x + waterW * 0.24, north - 0.6);
     // Trees in the corners, the pavilion where there is room for it.
     pen.put("gv-tree-birch-spring", 1.4, 2.1); pen.put("gv-tree-birch-green", 2.9, 1.5); pen.put("gv-bush-hydrangea-blue", 1, 3.2);
     if (large) { land.round(["gravel"], width - 2.6, 3.2, 5, 5); pen.put("gv-gazebo-teal", width - 2, 2.4); } else { pen.put("gv-tree-maple-gold", width - 1.6, 2.2); pen.put("gv-bush-hydrangea-violet", width - 3, 1.2); }
     pen.put("gv-tree-round-deep", 1.2, depth - 0.8); pen.put("gv-bush-flowers-pink", 2.6, depth - 0.7);
     pen.put("gv-bush-berries-red", width - 2.6, depth - 0.7); pen.put("gv-bird-bath", width - 1, depth - 1.2);
-    for (const [dx, dz] of [[-0.33, -0.36], [0.33, -0.36], [-0.33, 0.36], [0.33, 0.36]] as const) pen.put("gv-path-light-teal", x + dx * walkW * 1.06, z + dz * walkD * 1.06);
+    for (const [dx, dz] of [[-0.33, -0.36], [0.33, -0.36], [-0.33, 0.36], [0.33, 0.36]] as const) pen.put("gv-path-lantern-teal", x + dx * walkW * 1.06, z + dz * walkD * 1.06);
     land.wild(WILD, Math.round(width * depth / 26));
   },
 };

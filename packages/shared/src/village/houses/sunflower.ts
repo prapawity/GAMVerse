@@ -1,12 +1,12 @@
 import type { HouseDesign } from "../designTypes.js";
 import { aisleScene, people, type AisleScene } from "./aisleScenes.js";
 import { alongGarden, beds, besideWay, drawYard, type YardThings } from "./gardens.js";
-import { cornerThings, eastWall } from "./houseParts.js";
+import { coffeeCounter, cornerThings, eastWall } from "./houseParts.js";
 import { alongWalls, type WallThings } from "./middles.js";
 import { dress, type Portrait } from "./portrait.js";
 import { COFFEE, inColours, laneGate, teamTable, type Swaps } from "./setOneParts.js";
 
-const SEAT = "gv-chair-task-navy", TREATS = ["gv-drink-coffee-teal", "gv-small-daisies-teal", "gv-drink-mug-mustard", "gv-notebook-coral"];
+const SEAT = "gv-chair-office-navy", TREATS = ["gv-drink-coffee-teal", "gv-small-daisies-teal", "gv-drink-mug-mustard", "gv-notebook-coral"];
 
 /** The office of a flower farm: who sits at the north wall. */
 const NORTH: readonly Portrait[] = [
@@ -36,7 +36,7 @@ const SOUTH: readonly Portrait[] = [
   { desk: "gv-desk-coder-walnut", at: 2.05, chair: SEAT, low: [["gv-bookshelf-low-walnut", 1.98, "gv-book-stack-warm", "gv-photo-frame-hills-walnut"]], near: [["gv-monstera-teal", 0.65, 0.75]] },
   { desk: "gv-desk-bureau-walnut", at: 0.95, chair: SEAT, onDesk: [["gv-laptop-open-mustard", 0, 0.15]], low: [["gv-planter-long-lavender-walnut", 1.02]], near: [["gv-parrot-blue", 2.35, 1.1]] },
   { desk: "gv-desk-dressed-2-walnut", at: 2.05, chair: SEAT, low: [["gv-shelf-binders-low-walnut", 1.98, "gv-radio-teal"]], near: [["gv-rubber-plant-teal", 0.6, 0.7]] },
-  { desk: "gv-desk-ledger-walnut", at: 0.95, chair: SEAT, low: [["gv-bookshelf-low-walnut", 1.02, "gv-small-daisies-teal", "gv-trophy-gold"]], near: [["gv-lamp-tripod-mustard", 2.4, 0.6]] },
+  { desk: "gv-desk-ledger-walnut", at: 0.95, chair: SEAT, low: [["gv-bookshelf-low-walnut", 1.02, "gv-small-tulips-teal", "gv-trophy-gold"]], near: [["gv-lamp-tripod-mustard", 2.4, 0.6]] },
   { desk: "gv-desk-artist-walnut", at: 2.05, chair: SEAT, low: [["gv-planter-long-mixed-walnut", 1.98]], near: [["gv-easel-flowers", 0.63, 0.75]] },
 ];
 
@@ -48,7 +48,7 @@ const WALLS: WallThings = { pictures: ["gv-picture-leaf-white", "gv-picture-rice
   south: ["gv-planter-long-lavender-walnut", "gv-bookshelf-low-walnut", "gv-planter-long-mixed-walnut"], spare: [["gv-table-stand-up-dressed-walnut", 1.5, 1.1], ["gv-olive-tree-white", 0.7, 2.2]] };
 /** A table for a short talk beside the flowers. */
 const BENCH: AisleScene["group"] = [["gv-planter-long-mixed-walnut", -0.5, 0.75], ["gv-table-stand-up-dressed-walnut", 1.0, 0.85]];
-const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-flowers-gold", picture: "gv-runner-flowers-gold", group: BENCH }, { runner: "gv-runner-flowers-violet", picture: "gv-runner-flowers-violet", group: BENCH }];
+const MIDDLES: readonly AisleScene[] = [{ runner: "gv-runner-flowers-gold", picture: "gv-floor-sunflower-gold", group: BENCH }, { runner: "gv-runner-flowers-violet", picture: "gv-floor-sunflower-violet", group: BENCH }];
 const YARD: YardThings = { ground: ["soil"], west: [["gv-flowers-lavender", 0.7, 0.55], ["gv-bench-park-white", 0.5, 2.0, 1]], east: [["gv-flowers-lavender", 0.7, 0.55], ["gv-bush-flowers-violet", 0.7, 2.2]],
   deck: [["gv-picnic-table-honey", 1.4, 1.1], ["gv-flowers-sunflowers", 3.8, 0.6]] };
 /** What grows at the wall, and in the row behind the fence. */
@@ -71,7 +71,7 @@ export const SUNFLOWER_HOUSE: HouseDesign = {
     teamTable(pen, corner, count, { wood: "walnut", chairs: [chair], carpet: ["plush", carpet], z: 4.0, things: [["gv-sheet-flower-plan", 0, 0], [look ? "gv-vase-tulips-purple" : "gv-vase-sunflowers-teal", -1.1, -0.15], ["gv-laptop-open-silver", 1.0, 0.25], ["gv-drink-coffee-mustard", 0.95, -0.4]] });
     eastWall(pen, corner, [["gv-window-curtained-mustard", 2.9], ["gv-coat-hooks-walnut", 6.6]]);
     if (!deep) return;
-    dress(pen, pen.put("gv-kitchen-counter-wide-white", 4.1, 6.55), ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
+    coffeeCounter(pen, corner, "gv-kitchen-counter-wide-white", 4.1, 6.55, ["gv-coffee-machine-coral", "gv-food-fruit-bowl"]);
     cornerThings(pen, corner, [["gv-wing-chair-teal", 4.55, 7.85, 3], ["gv-kanban-wheels", 1.1, 6.5], ["gv-printer-small-walnut", 0.65, 8.15]]);
   },
   front(pen, front, { look }) {

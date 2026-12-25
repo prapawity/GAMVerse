@@ -2,13 +2,13 @@ import type { HouseCorner, HouseInfo } from "../designTypes.js";
 import type { RoomPen } from "../roomPen.js";
 import { lay, tableWithSeats } from "../scenes.js";
 import { tableSeats } from "./aisleScenes.js";
-import { cornerThings, southCorners } from "./houseParts.js";
+import { coffeeCounter, cornerThings, southCorners } from "./houseParts.js";
 import { dress, type Loose } from "./portrait.js";
 
 /** The landmark stands in the north corner on the side of the team, the screen hangs beside it. */
 const SCREEN_X_M = 3.98;
 /** The middle of the table, from the north wall. In a small house the chairs come close to the door. */
-const TABLE_Z_M = { small: 3.4, deep: 3.9 } as const;
+const TABLE_Z_M = { small: 3.25, deep: 3.9 } as const;
 const CARPET_M = { width: 4.4, depth: 3.2 } as const;
 const COFFEE_M = { small: [4.65, 5.28], deep: [4.1, 6.55] } as const;
 /** On a counter under the screen, the machine stands at the end, so that the screen stays visible. */
@@ -37,6 +37,6 @@ export function teamCorner(pen: RoomPen, corner: HouseCorner, { people, style }:
   pen.rug(["plush", style.carpet], x, z, CARPET_M.width, CARPET_M.depth);
   lay(pen, tableWithSeats(pen, table, x, z, chairs, tableSeats(people, deep)), work);
   if (!deep) { southCorners(pen, corner, () => { dress(pen, pen.put(counter(false), ...COFFEE_M.small), [coffee]); }); return; }
-  dress(pen, pen.put(counter(true), ...COFFEE_M.deep), treats);
+  coffeeCounter(pen, corner, counter(true), ...COFFEE_M.deep, treats);
   cornerThings(pen, corner, things);
 }

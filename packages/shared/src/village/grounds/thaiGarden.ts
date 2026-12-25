@@ -30,7 +30,7 @@ export const THAI_GARDEN: GroundsDesign = {
     pen.put("gv-mat-thai-reed-plum", musicX, musicZ + 0.4); pen.put("gv-ranat-walnut", musicX - 0.5, musicZ - 0.8); pen.put("gv-long-drum-coral", musicX + 1.2, musicZ - 0.7);
     pen.put("gv-floor-cushion-mustard", musicX - 0.8, musicZ + 0.7, 2); pen.put("gv-floor-cushion-rose", musicX + 0.7, musicZ + 0.7, 2);
     pen.put("gv-tree-frangipani-pink", 1.4, depth - 2.5);
-    for (const z of [depth * 0.31, depth * 0.72]) { land.offer("gv-lotus-jar-blue", wayX - 1.7, z); pen.put("gv-path-light-mustard", wayX + 1.4, z); }
+    for (const z of [depth * 0.31, depth * 0.72]) { land.offer("gv-lotus-jar-blue", wayX - 1.7, z); pen.put("gv-path-lantern-mustard", wayX + 1.4, z); }
     // A seat with a view of the pavilion, marigolds behind it.
     pen.put("gv-bench-park-honey", wayX + 1.75, depth * 0.5, 3); const bedX = (wayX + 2.6 + width) / 2;
     land.round(["soil"], bedX, depth * 0.46, width - wayX - 3.2, 2.2); for (const dx of [-0.85, 0.85]) land.offer("gv-flowers-marigolds-yellow", bedX + dx, depth * 0.46 - 0.45); land.offer("gv-flowers-marigolds-orange", bedX, depth * 0.46 + 0.5);

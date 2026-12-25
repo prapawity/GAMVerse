@@ -10,6 +10,7 @@ import { seededPick } from "../seededPick.js";
 import { teamHouseSize } from "../villageMeasures.js";
 import { hiddenSeats, villageProblems } from "../villageRules.js";
 import { drawHouse, planHouse } from "./drawHouse.js";
+import { BAY_M } from "./forms.js";
 import { HOUSES_ONE } from "./setOne.js";
 import { repaint } from "./setOneParts.js";
 
@@ -31,7 +32,7 @@ function drawAlone(design: HouseDesign, round: number, { people = 16, form }: { 
   drawHouse(map, seededPick(people * 7 + round), planHouse({ id: "team-1", name: "Team", deskWord: "Office", lot: { kind: "team", index: 0, row: 0, level: 0, laneZ, area }, people, design: { ...design, looks }, round, mirrored: false }, []), laneZ - 0.9);
   assert.deepEqual(map.issues, [], `${design.id}, look ${round + 1}, ${form ?? "own form"}, ${people} people`);
   const layout = map.layout({ width: 60, depth: 40 }, ["grass"], { x: 0, z: laneZ });
-  return { layout, indoors: layout.props.filter(({ x, z }) => Math.abs(x) <= width / 2 && Math.abs(z) <= depth / 2) };
+  return { layout, indoors: layout.props.filter(({ x, z }) => Math.abs(x) <= width / 2 && z >= -depth / 2 - BAY_M && z <= depth / 2) };
 }
 const luminance = (colour: Rgb) => [16, 8, 0].reduce((sum, shift, i) => { const part = ((colour >> shift) & 255) / 255; return sum + [0.2126, 0.7152, 0.0722][i]! * (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4); }, 0);
 /** How bright a model looks from above: the middle value of its uppermost cubes. */

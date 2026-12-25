@@ -71,8 +71,9 @@ export function drawPortrait(room: RoomPen, { person, side, island, passage }: H
     table = pen.against(south ? "south" : "north", desk, at, behind);
     pen.put(chair, at, away(behind + DESK_GAP_M + table.depth + seat.depth / 2), south ? 0 : 2);
   }
-  for (const [asset, dx, dz, turn] of onDesk) pen.on(table, asset, dx, south ? -dz : dz, turn);
-  if (treats.length && pen.pick.chance(TREAT_SHARE)) pen.on(table, pen.pick.from(treats), TREAT_X_M * (aside ? 0 : 1), south ? -TREAT_Z_M : TREAT_Z_M);
+  // Nothing stays on the sloping top of a drawing desk.
+  if (artModelDef(desk)?.top !== undefined) for (const [asset, dx, dz, turn] of onDesk) pen.on(table, asset, dx, south ? -dz : dz, turn);
+  if (treats.length && artModelDef(desk)?.top !== undefined && pen.pick.chance(TREAT_SHARE)) pen.on(table, pen.pick.from(treats), TREAT_X_M * (aside ? 0 : 1), south ? -TREAT_Z_M : TREAT_Z_M);
   if (!south) for (const [asset, x] of wall) pen.hang(asset, x);
   for (const [asset, x, ...tops] of south ? low : tall) dress(pen, pen.against("north", asset, x, south ? LOW_GAP_M : 0), tops);
   for (const [asset, x, d, turn] of south ? [...near, ...beside] : near) pen.put(asset, x, away(d), turn);

@@ -4,8 +4,8 @@ import type { Pool } from "pg";
 import { generateVillage } from "@gammyverse/shared";
 import { saveOfficeMapLayout, saveOfficeProps } from "./repository.js";
 
-/** Share of a village that its designs may put where nothing can stand. */
-const MAX_LEFT_OUT = 0.01;
+/** Every design finds a place for everything it draws. */
+const MAX_LEFT_OUT = 0;
 
 /** Keeps what is saved, as the two tables would. */
 function officeStore() {
@@ -25,7 +25,7 @@ function officeStore() {
 }
 
 test("the server accepts the generated village of every company size as it is", async () => {
-  for (const [teamCount, peoplePerTeam, seed] of [[1, 4, 1], [4, 8, 7], [8, 8, 7], [10, 10, 3]] as const) {
+  for (const [teamCount, peoplePerTeam, seed] of [[1, 4, 1], [4, 8, 7], [8, 8, 7], [10, 10, 3], [20, 10, 7], [20, 50, 7]] as const) {
     const { layout, leftOut } = generateVillage({ teamCount, peoplePerTeam, seed }), dependencies = officeStore(), size = `${teamCount} × ${peoplePerTeam}`;
     await assert.doesNotReject(saveOfficeMapLayout("mali", false, "office", { configVersion: 1, layout }, dependencies), size);
     const saved = await saveOfficeProps("mali", "office", { configVersion: 1, props: layout.props }, false, dependencies);

@@ -12,7 +12,7 @@ const DOOR_WAY_M = { deep: 2, small: 1.1 } as const;
 /** A second house of a design starts with another portrait. */
 const NEXT_PERSON = 2;
 /** A side door is made when a way passes at most this far from it. The path reaches a little into the way. */
-const WAY_NEAR_M = 4, PATH_INTO_WAY_M = 0.4, PATH_M = 1.7;
+const WAY_NEAR_M = 4, PATH_INTO_WAY_M = 0.4, PATH_M = 1.7, MAT_M = { off: 0.75, width: 0.8, depth: 1.4 } as const;
 
 /** One house of a village: which design, on which lot, and how it differs from other houses of this design. */
 export type TeamHouseOrder = { id: string; name: string; deskWord: string; lot: VillageLot; people: number; design: HouseDesign; /** How many houses of this design stand in the village before it. */ round: number; mirrored: boolean };
@@ -37,6 +37,8 @@ export function planHouse(order: TeamHouseOrder, ways: readonly VillageWay[]): P
 export function drawHouse(map: MapPen, pick: SeededPick, { id, name, deskWord, lot, people, design, round, mirrored, house, plan, sideDoor }: PlannedHouse, laneEdge: number): number {
   const room = new RoomPen(map, id, lot.area, pick, mirrored), { colour, shell } = house.style, part = (key: string, { x, z, width, depth }: Rect) => room.part(key, x, z, width, depth);
   drawShell(room, plan, shell, sideDoor);
+  // A mat on both sides shows from above where the side door is.
+  if (sideDoor) for (const out of [-1, 1]) room.rug(["plush", house.style.carpet], (sideDoor.side === "west" ? 0 : room.width) + (sideDoor.side === "west" ? -1 : 1) * out * MAT_M.off, sideDoor.at, MAT_M.width, MAT_M.depth);
   plan.middles.forEach((middle, i) => design.middle(part(`middle-${i + 1}`, middle), middle, house));
   plan.places.forEach((place, index) => {
     const pen = part(`office-${index + 1}`, place);

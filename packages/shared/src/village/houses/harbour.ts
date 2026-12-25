@@ -9,31 +9,31 @@ const TREATS = ["gv-drink-coffee-navy", "gv-drink-mug-cream", "gv-drink-coffee-t
 
 const NORTH: readonly Portrait[] = [
   // Plans the routes; the next one is already on the globe.
-  { desk: "gv-desk-dressed-2-white", at: 1, chair: "gv-chair-task-coral", wall: [["gv-picture-world-map-white", 1.25]], tall: [["gv-filing-cabinet-2-cream", 2.45, "gv-globe"]] },
+  { desk: "gv-desk-dressed-2-white", at: 1, chair: "gv-chair-office-coral", wall: [["gv-picture-world-map-white", 1.25]], tall: [["gv-filing-cabinet-2-cream", 2.45, "gv-globe"]] },
   // Talks to ports on three continents.
-  { desk: "gv-desk-dressed-4-birch", at: 2.05, chair: "gv-chair-task-cream", wall: [["gv-clock-world-white", 1.7]], tall: [["gv-snake-plant-white", 0.45]], near: [["gv-rubber-plant-white", 0.6, 1.3]] },
+  { desk: "gv-desk-dressed-4-birch", at: 2.05, chair: "gv-chair-office-cream", wall: [["gv-clock-world-white", 1.7]], tall: [["gv-snake-plant-white", 0.45]], near: [["gv-rubber-plant-white", 0.6, 1.3]] },
   // Knows every fish by its name.
-  { desk: "gv-desk-dressed-1-white", at: 0.95, chair: "gv-chair-task-mustard", wall: [["gv-picture-whale-white", 0.95]], tall: [["gv-side-table-white", 2.35, "gv-fish-bowl-goldfish"]] },
+  { desk: "gv-desk-dressed-1-white", at: 0.95, chair: "gv-chair-office-mustard", wall: [["gv-picture-whale-white", 0.95]], tall: [["gv-side-table-white", 2.35, "gv-fish-bowl-goldfish"]] },
   // Builds ships, first on paper and then in bottles.
-  { desk: "gv-desk-drawing-white", at: 2.05, chair: "gv-stool-drafting-coral", wall: [["gv-picture-blueprint-white", 2.05]], tall: [["gv-filing-cabinet-2-coral", 0.6, "gv-ship-in-bottle-navy"]] },
+  { desk: "gv-desk-drawing-white", at: 2.05, chair: "gv-stool-drafting-coral", wall: [["gv-picture-blueprint-white", 2.05]], tall: [["gv-filing-cabinet-2-coral", 0.6, "gv-globe"]] },
   // Went to sea for thirty years and writes the book about it.
-  { desk: "gv-desk-bureau-birch", at: 0.95, chair: "gv-chair-boss-ivory", wall: [["gv-picture-sea-white", 2.2]], tall: [["gv-side-table-birch", 2.35, "gv-ship-in-bottle-coral"]] },
+  { desk: "gv-desk-bureau-birch", at: 0.95, chair: "gv-chair-boss-ivory", wall: [["gv-picture-sea-white", 2.2]], tall: [["gv-side-table-birch", 2.35, "gv-lamp-table-ceramic-navy"]] },
   // Measures wind and waves.
   { desk: "gv-desk-coder-white", at: 2.05, chair: "gv-chair-mesh-coral", wall: [["gv-window-round-white", 0.75]], near: [["gv-telescope-white", 0.6, 1.3]] },
   // Photographs what comes into the harbour.
-  { desk: "gv-desk-artist-birch", at: 0.95, chair: "gv-chair-task-cream", wall: [["gv-travel-photos-cream", 1.5]], tall: [["gv-side-table-birch", 2.4, "gv-camera-coral"]] },
+  { desk: "gv-desk-artist-birch", at: 0.95, chair: "gv-chair-office-cream", wall: [["gv-travel-photos-cream", 1.5]], tall: [["gv-side-table-birch", 2.4, "gv-camera-coral"]] },
   // Counts the freight.
-  { desk: "gv-desk-ledger-white", at: 2.05, chair: "gv-chair-task-mustard", wall: [["gv-calendar-coral", 2.05]], tall: [["gv-filing-cabinet-4-cream", 0.6]] },
+  { desk: "gv-desk-ledger-white", at: 2.05, chair: "gv-chair-office-mustard", wall: [["gv-calendar-coral", 2.05]], tall: [["gv-filing-cabinet-4-cream", 0.6]] },
 ];
 const SOUTH: readonly Portrait[] = [
-  { desk: "gv-desk-dressed-1-birch", at: 0.95, chair: "gv-chair-task-cream", low: [["gv-suitcases-coral", 1.05]], near: [["gv-lamp-floor-cream", 2.35, 0.5]] },
+  { desk: "gv-desk-dressed-1-birch", at: 0.95, chair: "gv-chair-office-cream", low: [["gv-suitcases-coral", 1.05]], near: [["gv-lamp-floor-cream", 2.35, 0.5]] },
   { desk: "gv-desk-dressed-3-white", at: 2.05, chair: "gv-chair-mesh-coral", low: [["gv-shelf-binders-low-white", 1.98, "gv-ship-in-bottle-mustard"]], near: [["gv-dog-sleeping-golden", 0.64, 0.75]] },
-  { desk: "gv-desk-artist-white", at: 0.95, chair: "gv-chair-task-mustard", low: [["gv-planter-long-snake-white", 1.02]], near: [["gv-easel-sunset", 2.35, 0.8]] },
-  { desk: "gv-desk-dressed-2-birch", at: 2.05, chair: "gv-chair-task-coral", low: [["gv-bookshelf-low-birch", 1.95, "gv-globe", "gv-book-stack-cool"]], near: [["gv-monstera-white", 0.65, 0.8]] },
+  { desk: "gv-desk-artist-white", at: 0.95, chair: "gv-chair-office-mustard", low: [["gv-planter-long-snake-white", 1.02]], near: [["gv-easel-sunset", 2.35, 0.8]] },
+  { desk: "gv-desk-dressed-2-birch", at: 2.05, chair: "gv-chair-office-coral", low: [["gv-bookshelf-low-birch", 1.95, "gv-globe", "gv-book-stack-cool"]], near: [["gv-monstera-white", 0.65, 0.8]] },
   { desk: "gv-desk-dressed-4-white", at: 0.95, chair: "gv-chair-task-hoodie-cream", low: [["gv-archive-boxes-white", 1.0]], near: [["gv-rubber-plant-white", 2.4, 0.7]] },
-  { desk: "gv-desk-coder-birch", at: 2.05, chair: "gv-chair-task-mustard", low: [["gv-planter-long-mixed-white", 1.98]], near: [["gv-lamp-floor-coral", 0.6, 0.5]] },
-  { desk: "gv-desk-plants-white", at: 0.95, chair: "gv-chair-task-coral", low: [["gv-bookshelf-low-white", 1.02, "gv-camera-coral"]], near: [["gv-snake-plant-white", 2.4, 0.6]] },
-  { desk: "gv-desk-ledger-birch", at: 2.05, chair: "gv-chair-task-cream", low: [["gv-shelf-binders-low-birch", 1.98]], near: [["gv-guitar-acoustic-honey", 0.5, 0.6]] },
+  { desk: "gv-desk-coder-birch", at: 2.05, chair: "gv-chair-office-mustard", low: [["gv-planter-long-mixed-white", 1.98]], near: [["gv-lamp-floor-coral", 0.6, 0.5]] },
+  { desk: "gv-desk-plants-white", at: 0.95, chair: "gv-chair-office-coral", low: [["gv-bookshelf-low-white", 1.02, "gv-camera-coral"]], near: [["gv-snake-plant-white", 2.4, 0.6]] },
+  { desk: "gv-desk-ledger-birch", at: 2.05, chair: "gv-chair-office-cream", low: [["gv-shelf-binders-low-birch", 1.98]], near: [["gv-guitar-acoustic-honey", 0.5, 0.6]] },
 ];
 
 /** A basin with a boat that belongs to the team, and a jetty to it. */
@@ -74,5 +74,5 @@ export const HARBOUR_HOUSE: HouseDesign = {
   },
   front: (pen, front) => frontGarden(pen, front, FRONT),
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-gate-harbour-blue", mat: "gv-doormat-plain-navy", light: "gv-path-light-coral" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-gate-harbour-blue", mat: "gv-doormat-plain-navy", light: "gv-path-lantern-coral" }),
 };

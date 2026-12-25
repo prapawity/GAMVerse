@@ -5,8 +5,8 @@ import { entrance, inLine, laden, SIGN_END_M, tableWithSeats } from "../scenes.j
 /** Wood, windows, lamps and chairs of one library, its rugs, and the things on its low shelves. */
 type Style = { wood: string; window: string; seat: string; lamp: string; chair: string; table: string; rug: string; nook: string; west: string; east: string; treasure: string; shelf: readonly string[] };
 const STYLES: readonly Style[] = [
-  { wood: "walnut", window: "gv-window-stained-dark", seat: "coral", lamp: "gv-lamp-table-stained-glass-teal", chair: "gv-chair-cantilever-bottle", table: "walnut", rug: "#8c3a35", nook: "#2f6b72", west: "gv-wing-chair-coral", east: "gv-armchair-coral", treasure: "gv-floor-clock-walnut", shelf: ["gv-globe", "gv-small-fern-clay", "gv-book-stack-warm"] },
-  { wood: "birch", window: "gv-window-arched-white", seat: "coral", lamp: "gv-lamp-table-mushroom-coral", chair: "gv-chair-visitor-coral", table: "honey", rug: "#34608a", nook: "#d79a35", west: "gv-egg-chair-teal", east: "gv-beanbag-coral", treasure: "gv-telescope-coral", shelf: ["gv-ship-in-bottle-coral", "gv-small-pilea-white", "gv-snow-globe-teal"] },
+  { wood: "walnut", window: "gv-window-stained-dark", seat: "coral", lamp: "gv-lamp-table-stained-glass-teal", chair: "gv-chair-cantilever-bottle", table: "walnut", rug: "#8c3a35", nook: "#2f6b72", west: "gv-wing-chair-coral", east: "gv-armchair-coral", treasure: "gv-floor-clock-walnut", shelf: ["gv-globe", "gv-small-snake-plant-clay", "gv-book-stack-warm"] },
+  { wood: "birch", window: "gv-window-arched-white", seat: "coral", lamp: "gv-lamp-table-mushroom-coral", chair: "gv-chair-visitor-coral", table: "honey", rug: "#34608a", nook: "#d79a35", west: "gv-egg-chair-teal", east: "gv-beanbag-coral", treasure: "gv-telescope-coral", shelf: ["gv-ship-in-bottle-coral", "gv-small-tulips-white", "gv-snow-globe-teal"] },
 ];
 const TABLE_Z = 5.15, WINDOW_M = 1.3, NOOK_Z = 7.2, DESK_Z = 3.35, LONG_TABLE_FROM_M = 10.6;
 

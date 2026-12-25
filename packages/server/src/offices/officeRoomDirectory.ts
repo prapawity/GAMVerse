@@ -1,3 +1,5 @@
+import { refuseJoin } from "./officeAdmission.js";
+
 /** How long a join waits for the office room that somebody else is opening. Far above the slowest creation seen. */
 const ROOM_OPENING_WAIT_MS = 15_000;
 /** The person who may open the room has to begin within this time, or the next one may. */
@@ -36,6 +38,16 @@ export class OfficeRoomDirectory<Room extends object> {
     clearTimeout(entry.claimTimer);
     entry.room = room;
     return true;
+  }
+
+  /**
+   * For everything a room waits for while it opens. Colyseus closes a room that needs more than 15 s, and the next
+   * person opens another one. A late answer must not bring the closed room back beside it.
+   */
+  async whileOpening<Answer>(officeId: string, room: Room, waiting: Promise<Answer>): Promise<Answer> {
+    const answer = await waiting;
+    if (this.entries.get(officeId)?.room !== room) throw refuseJoin("starting", "The office took too long to open. Please try again.");
+    return answer;
   }
 
   /** The room can be found by the next join. */

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { OFFICE_JOIN_REFUSAL } from "@gammyverse/shared";
 import { OfficeRoomDirectory } from "./officeRoomDirectory.js";
 
 const OFFICE = "office-a";
@@ -71,4 +72,17 @@ test("a room that never finishes opening gives a refusal instead of an endless w
   await directory.admit(OFFICE);
   directory.begin(OFFICE, {});
   assert.equal(await directory.admit(OFFICE), false);
+});
+
+test("an answer that arrives after the room was closed does not open it any more", async () => {
+  const directory = new OfficeRoomDirectory<object>();
+  const late = {};
+  directory.begin(OFFICE, late);
+  assert.equal(await directory.whileOpening(OFFICE, late, Promise.resolve("map")), "map");
+  directory.closed(late);
+  await assert.rejects(directory.whileOpening(OFFICE, late, Promise.resolve("map")), { code: OFFICE_JOIN_REFUSAL.starting }, "nobody else came");
+  const next = {};
+  directory.begin(OFFICE, next);
+  await assert.rejects(directory.whileOpening(OFFICE, late, Promise.resolve("map")), { code: OFFICE_JOIN_REFUSAL.starting }, "somebody opened another room");
+  assert.equal(await directory.whileOpening(OFFICE, next, Promise.resolve("map")), "map");
 });

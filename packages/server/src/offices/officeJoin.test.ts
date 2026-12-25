@@ -12,6 +12,8 @@ assert.ok(database);
 const PEOPLE = 60;
 /** Two answers of this length pass the 1.1 s that Colyseus lets others wait for a room. */
 const SLOW_ANSWER_MS = 700;
+/** Colyseus closes a room that is still opening after 15 s. The tests shorten that wait. */
+const SHORT_OPENING_LIMIT_S = 0.05;
 const LINE_LOST_CLOSE_CODE = 1006;
 const CONSENTED_CLOSE_CODE = 4000;
 const ORIGIN = (process.env.CLIENT_ORIGIN ?? "http://localhost:5173").split(",")[0]!.trim();
@@ -27,6 +29,9 @@ async function join(office: string, username: string | null, options: Partial<Of
 let member = true;
 let mapAnswerMs = 0;
 let mapFailures = 0;
+/** Stands for the wait on one map answer; null when it comes at once. */
+let mapWait: ((read: number) => Promise<void>) | null = null;
+let mapReads = 0;
 /** Every cookie is a person of its own. */
 function answers() {
   mock.method(console, "error", () => {});
@@ -34,6 +39,8 @@ function answers() {
     if (sql.includes("FROM app_sessions")) return { rows: [{ username: `u${String(values[0]).slice(0, 12)}`, nickname: null, is_maintainer: false, character_id: DEFAULT_CHARACTER_ID }] };
     if (sql.includes("SELECT offices.owner_username")) return { rows: member ? [{ owner_username: "owner", membership_role: "user" }] : [] };
     if (!sql.includes("office_props")) return { rows: [] };
+    mapReads += 1;
+    await mapWait?.(mapReads);
     if (mapAnswerMs) await new Promise(resolve => setTimeout(resolve, mapAnswerMs));
     if (mapFailures > 0) { mapFailures -= 1; throw new Error("database is starting"); }
     return { rows: [] };
@@ -47,6 +54,7 @@ async function crowd(office: string) {
 type Internals = {
   _onJoin(client: Client, context: AuthContext, options: object): Promise<void>;
   _onLeave(client: Client, code: number): Promise<void>;
+  resetAutoDisposeTimeout(seconds: number): void;
   _reservedSeatTimeouts: Record<string, NodeJS.Timeout>;
   state: InstanceType<typeof OfficeRoom>["state"];
 };
@@ -70,7 +78,7 @@ await matchMaker.accept();
 const CAPACITY_BEFORE = process.env.ROOM_MAX_CLIENTS;
 afterEach(async () => {
   for (const room of rooms) for (const client of [...room.clients]) await (room as unknown as Internals)._onLeave(client, CONSENTED_CLOSE_CODE);
-  mock.restoreAll(); member = true; mapAnswerMs = 0; mapFailures = 0;
+  mock.restoreAll(); member = true; mapAnswerMs = 0; mapFailures = 0; mapWait = null; mapReads = 0;
   if (CAPACITY_BEFORE === undefined) delete process.env.ROOM_MAX_CLIENTS; else process.env.ROOM_MAX_CLIENTS = CAPACITY_BEFORE;
 });
 after(async () => {
@@ -125,6 +133,31 @@ test("the socket of a seat in one office cannot name another office", async () =
   const room = matchMaker.getLocalRoomById(seat.roomId) as InstanceType<typeof OfficeRoom>;
   await assert.rejects(room.onAuth({ sessionId: seat.sessionId } as Client, { officeId: officeId(6) }, context("person")), { code: OFFICE_JOIN_REFUSAL.access });
 });
+
+for (const lateRead of [1, 2]) {
+  test(`a room whose map answer ${lateRead} comes after Colyseus closed it does not open beside the room that replaced it`, async () => {
+    answers();
+    const office = officeId(10 + lateRead);
+    let answer = () => {};
+    const late = new Promise<void>(resolve => { answer = resolve; });
+    mapWait = read => read === lateRead ? late : Promise.resolve();
+    const open = OfficeRoom.prototype.onCreate;
+    let shortened = false;
+    mock.method(OfficeRoom.prototype, "onCreate", function (this: InstanceType<typeof OfficeRoom>, options: { officeId: string }) {
+      if (!shortened) { shortened = true; (this as unknown as Internals).resetAutoDisposeTimeout(SHORT_OPENING_LIMIT_S); }
+      return open.call(this, options);
+    });
+    const first = assert.rejects(join(office, "first"), { code: OFFICE_JOIN_REFUSAL.starting }, "the browser of the first person tries again");
+    const waiting = await join(office, "waiting");
+    answer();
+    await first;
+    const later = await join(office, "first");
+    assert.equal(later.roomId, waiting.roomId);
+    const listed = (await matchMaker.query({ name: "office" })).filter(room => (room.metadata as { officeId?: string }).officeId === office);
+    assert.deepEqual(listed.map(room => room.roomId), [waiting.roomId]);
+    assert.equal((OfficeRoom as unknown as { roomsByOffice: Map<string, Set<unknown>> }).roomsByOffice.get(office)?.size, 1);
+  });
+}
 
 test("a full office refuses the next person, on the request and when an older seat opens its socket", async () => {
   answers();

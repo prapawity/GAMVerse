@@ -245,7 +245,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.initializeConversationActions();
     this.roomKey = "lobby";
     if (database) {
-      const savedMap = await readOfficeMapProjection(database, this.officeId);
+      const savedMap = await officeRooms.whileOpening(this.officeId, this, readOfficeMapProjection(database, this.officeId));
       this.mapConfigVersion = savedMap.configVersion;
       this.mapConfig = savedMap.config;
     }
@@ -602,7 +602,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     // Registration precedes this final read: a concurrent assignment either refreshes this room,
     // or commits before this read. An older result cannot replace a newer applied version.
     if (database) {
-      const latest = await readOfficeMapProjection(database, this.officeId);
+      const latest = await officeRooms.whileOpening(this.officeId, this, readOfficeMapProjection(database, this.officeId));
       this.applyMapConfig(latest.config, latest.configVersion);
     }
     this.setFixedTimestep((context) => this.step(context.dt), REALTIME_TICK_RATE_HZ);

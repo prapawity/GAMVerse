@@ -3,13 +3,12 @@ import { EntryProblem } from "../entry/EntryPage";
 import { DeviceSelect, LevelMeter } from "../frame/DeviceParts";
 import { Button, CameraTile, Choice, Switch } from "../kit";
 import type { CameraBackgroundMode } from "../media/cameraBackground";
-import { mediaControlError } from "../media/mediaControlError";
 import { chosenDevice, deviceLists } from "../office/devices";
 import { browserTrial, DeviceTrial } from "../office/deviceTrial";
-import { deviceTrouble, voiceNews } from "../office/englishNews";
 import { playTrialSound } from "../office/trialSound";
 import { speak, type Said } from "../frame/said";
 import { useWords } from "../words/useWords";
+import { deviceFault, deviceNews, emptyListWord, NO_FAULTS, soundWord, type DeviceFaults } from "./deviceState";
 
 export interface DeviceCheckProps {
   camera: string; mic: string; speaker: string; background: CameraBackgroundMode; lessNoise: boolean;
@@ -21,11 +20,14 @@ const maySpeaker = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" 
 
 /** Mic, camera and speaker of this computer. The trial starts with a press, so that no camera light surprises anybody, and nothing is sent. */
 export function DeviceCheck({ camera, mic, speaker, background, lessNoise, noiseFallback, onDevice, onBackground, onLessNoise }: DeviceCheckProps) {
-  const say = useWords(), [found, setFound] = useState<readonly MediaDeviceInfo[]>([]), [trying, setTrying] = useState(false), [picture, setPicture] = useState<MediaStream | null>(null), [level, setLevel] = useState(0), [note, setNote] = useState<{ said: Said; problem: boolean } | null>(null), video = useRef<HTMLVideoElement>(null);
+  const say = useWords(), [found, setFound] = useState<readonly MediaDeviceInfo[]>([]), [trying, setTrying] = useState(false), [picture, setPicture] = useState<MediaStream | null>(null), [level, setLevel] = useState(0), [micOpen, setMicOpen] = useState(false), [faults, setFaults] = useState<DeviceFaults>(NO_FAULTS), [tries, setTries] = useState(0), [note, setNote] = useState<{ said: Said; problem: boolean } | null>(null), video = useRef<HTMLVideoElement>(null);
   const look = useMemo(() => () => { void navigator.mediaDevices?.enumerateDevices().then(setFound, () => undefined); }, []);
   const [trial] = useState(() => new DeviceTrial(browserTrial, {
-    trying: setTrying, picture: (stream) => { setPicture(stream); if (stream) look(); }, level: setLevel,
-    failed: (device, cause) => { const { message } = mediaControlError(cause, device === "mic" ? "microphone" : "camera"); setNote({ said: deviceTrouble(message) ? voiceNews(message) : [device === "mic" ? "media.micFailed" : "media.cameraFailed"], problem: true }); },
+    // A fault stays until its own device works or the trial ends, so nothing jumps while somebody checks again.
+    trying: (on) => { setTrying(on); if (on) setTries((count) => count + 1); else setFaults(NO_FAULTS); }, level: setLevel,
+    picture: (stream) => { setPicture(stream); if (stream) { setFaults((now) => ({ ...now, camera: null })); look(); } },
+    micOpen: (on) => { setMicOpen(on); if (on) { setFaults((now) => ({ ...now, mic: null })); look(); } },
+    failed: (device, cause) => setFaults((now) => ({ ...now, [device]: deviceFault(device, cause) })),
   }));
   const chosen = { camera, mic, background };
   useEffect(() => {
@@ -35,16 +37,20 @@ export function DeviceCheck({ camera, mic, speaker, background, lessNoise, noise
   }, [look, trial]);
   useEffect(() => { void trial.again(chosen); }, [trial, camera, mic, background]);
   useEffect(() => { if (video.current) video.current.srcObject = picture; }, [picture]);
-  const lists = deviceLists(found, { camera: say("settings.camera"), mic: say("settings.mic"), speaker: say("settings.speaker") }, maySpeaker());
+  const lists = deviceLists(found, { camera: say("settings.camera"), mic: say("settings.mic"), speaker: say("settings.speaker") }, maySpeaker()), news = deviceNews(faults), running = trying && !(faults.mic && faults.camera);
+  const start = () => { setNote(null); void trial.start(chosen); };
   const tried = (work: Promise<void>, said: Said) => { setNote(null); void work.catch(() => setNote({ said, problem: true })); };
-  const play = () => { setNote({ said: ["wayIn.soundPlayed"], problem: false }); void playTrialSound(speaker).catch(() => setNote({ said: ["wayIn.soundFailed"], problem: true })); };
+  const play = () => { setNote({ said: [soundWord(true, lists.speakers.length)], problem: false }); void playTrialSound(speaker).catch(() => setNote({ said: [soundWord(false, lists.speakers.length)], problem: true })); };
   return <><div className="e-check is-pair">
     <div><CameraTile name={say("tile.onlyYou")} voice="micOff">{picture ? <video ref={video} className="is-mirrored" autoPlay muted playsInline /> : undefined}</CameraTile>
-      <Button wide icon="camera" off={trying} word={say(trying ? "settings.stopTrying" : "settings.tryDevices")} onPress={() => { setNote(null); if (trying) trial.stop(); else void trial.start(chosen); }} />
-      {trying && <LevelMeter level={level} />}</div>
+      <Button wide icon="camera" off={running} word={say(running ? "settings.stopTrying" : "settings.tryDevices")} onPress={() => { if (running) { setNote(null); trial.stop(); } else start(); }} />
+      {micOpen && <LevelMeter level={level} />}
+      {news.problems.map((problem) => <EntryProblem key={`${problem} ${tries}`} text={say(problem)} />)}
+      {news.help && <p>{say(news.help)}</p>}
+      {news.problems.length > 0 && <Button wide icon="turn" word={say("set.checkAgain")} onPress={start} />}</div>
     <div>
-      <DeviceSelect icon="mic" name={say("settings.mic")} choices={lists.mics} chosen={chosenDevice(lists.mics, mic)} onChoose={(id) => tried(onDevice("mic", id), ["media.deviceFailed"])} />
-      <DeviceSelect icon="camera" name={say("settings.camera")} choices={lists.cameras} chosen={chosenDevice(lists.cameras, camera)} onChoose={(id) => tried(onDevice("camera", id), ["media.deviceFailed"])} />
+      <DeviceSelect icon="mic" name={say("settings.mic")} none={say(emptyListWord("audioinput", faults.mic, found))} choices={lists.mics} chosen={chosenDevice(lists.mics, mic)} onChoose={(id) => tried(onDevice("mic", id), ["media.deviceFailed"])} />
+      <DeviceSelect icon="camera" name={say("settings.camera")} none={say(emptyListWord("videoinput", faults.camera, found))} choices={lists.cameras} chosen={chosenDevice(lists.cameras, camera)} onChoose={(id) => tried(onDevice("camera", id), ["media.deviceFailed"])} />
       {lists.speakers.length > 0 && <DeviceSelect icon="sound" name={say("settings.speaker")} choices={lists.speakers} chosen={chosenDevice(lists.speakers, speaker)} onChoose={(id) => tried(onDevice("speaker", id), ["media.deviceFailed"])} />}
       <Button wide icon="play" word={say("settings.playSound")} onPress={play} />
     </div></div>

@@ -24,7 +24,7 @@ export function SettingsWindow({ part, onPart, idle, power, skipWayIn, devices, 
     {part === "screen" && <><LetterChoice /><LanguageChoice /><LightSetting /><CalmSwitch />
       <Switch word={say("set.idle")} help={say("set.idleHelp")} on={idle.on} onChange={idle.change} />
       <Switch word={say("set.power")} help={say("set.powerHelp")} on={power.on} onChange={power.change} />
-      <Switch word={say("wayIn.skip")} help={say("wayIn.skipHelp")} on={skipWayIn.on} onChange={skipWayIn.change} /></>}
+      <Switch word={say("wayIn.skip")} help={say("set.skipHelp")} on={skipWayIn.on} onChange={skipWayIn.change} /></>}
     {part === "sound" && <DeviceCheck {...devices} />}
     {part === "permissions" && <PermissionSettings />}
     {part === "account" && account}

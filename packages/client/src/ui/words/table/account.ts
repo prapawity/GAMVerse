@@ -34,7 +34,7 @@ export const ACCOUNT = {
 
   "plain.offline": { th: "ไม่มีอินเทอร์เน็ต ดูสายหรือ Wi-Fi แล้วลองอีกครั้ง", en: "You have no internet connection. Check it, then try again." },
   "plain.away": { th: "ตอนนี้ GAMVerse ไม่ตอบ รอสักครู่แล้วลองอีกครั้ง", en: "GAMVerse is not answering right now. Wait a moment, then try again." },
-  "plain.signedOut": { th: "คุณออกจากระบบแล้ว เข้าสู่ระบบอีกครั้งเพื่อทำต่อ", en: "Your sign-in has ended. Sign in again to go on." },
+  "plain.signedOut": { th: "การเข้าสู่ระบบของคุณสิ้นสุดแล้ว เข้าสู่ระบบอีกครั้งเพื่อทำต่อ", en: "Your sign-in has ended. Sign in again to go on." },
   "wait.slow": { th: "ใช้เวลานานกว่าปกติ", en: "This takes longer than usual." },
   "wait.again": { th: "กำลังลองใหม่ให้เอง", en: "Trying again by itself." },
   "wait.trying": { th: "กำลังลอง…", en: "Trying…" },
@@ -104,7 +104,7 @@ export const ACCOUNT = {
   "notice.maintainersOnly.next": { th: "คุณยังอยู่ในระบบ ออฟฟิศของคุณอยู่ด้านล่าง", en: "You are still signed in. Your offices are below." },
   "notice.paused.what": { th: "บัญชีนี้ถูกพักไว้", en: "This account is paused." },
   "notice.paused.next": { th: "ถามผู้ดูแล GAMVerse", en: "Ask the person who looks after GAMVerse." },
-  "notice.signedOut.what": { th: "คุณออกจากระบบแล้ว", en: "Your sign-in has ended." },
+  "notice.signedOut.what": { th: "การเข้าสู่ระบบของคุณสิ้นสุดแล้ว", en: "Your sign-in has ended." },
   "notice.signedOut.next": { th: "เข้าสู่ระบบอีกครั้งเพื่อทำต่อ", en: "Sign in again to go on." },
   "notice.otherPassword.what": { th: "รหัสผ่านของคุณเปลี่ยนแล้ว", en: "Your sign-in has changed." },
   "notice.otherPassword.next": { th: "เข้าสู่ระบบด้วยรหัสผ่านใหม่", en: "Sign in with your new password." },
@@ -144,7 +144,7 @@ export const ACCOUNT = {
   "google.passwordNotSet": { th: "ตั้งรหัสผ่านไม่ได้ ลองอีกครั้ง", en: "Could not set the password. Try again." },
 
   "ended.title": { th: "เข้าสู่ระบบอีกครั้ง", en: "Please sign in again" },
-  "ended.text": { th: "คุณออกจากระบบแล้ว ไมค์ปิดอยู่ และสิ่งที่แก้ในออฟฟิศจะยังไม่บันทึกจนกว่าจะเข้าสู่ระบบ", en: "Your sign-in has ended. Your mic is off, and changes you make to the office are not saved until you sign in." },
+  "ended.text": { th: "การเข้าสู่ระบบของคุณสิ้นสุดแล้ว ไมค์ปิดอยู่ และสิ่งที่แก้ในออฟฟิศจะยังไม่บันทึกจนกว่าจะเข้าสู่ระบบ", en: "Your sign-in has ended. Your mic is off, and changes you make to the office are not saved until you sign in." },
   "ended.pausedText": { th: "ไมค์ปิดอยู่ และคุณไม่ได้อยู่ในออฟฟิศแล้ว ถามผู้ดูแล GAMVerse", en: "Your mic is off, and you are no longer in the office. Ask the person who looks after GAMVerse." },
   "ended.toStart": { th: "ไปหน้าแรก", en: "Go to the start page" },
 } as const satisfies Record<string, Words>;

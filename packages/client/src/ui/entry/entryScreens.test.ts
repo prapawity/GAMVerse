@@ -132,3 +132,30 @@ test("after a question the keyboard goes on at the button that asked, or at the 
   assert.equal(buttonAfterQuestion([{ ...pause, disabled: true }, resume], "Pause account"), resume);
   assert.equal(buttonAfterQuestion([], "Pause account"), undefined);
 });
+
+test("the settings do not speak of 'this page' where they mean the way in", async () => {
+  const { SettingsWindow } = await import("../settings/SettingsWindow"), nothing = () => {}, onOff = { on: false, change: nothing };
+  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const;
+  const html = draw(React.createElement(SettingsWindow, { part: "screen", onPart: nothing, idle: onOff, power: onOff, skipWayIn: onOff, devices, account: null, onClose: nothing }));
+  assert.match(html, /Go straight into the office, without the page that tries mic and camera/);
+  assert.doesNotMatch(html, /Without this page/);
+});
+
+test("the first figure page says why it cannot go on, until a figure is chosen", async () => {
+  const { FirstFigure } = await import("../characters/FirstFigure"), { KENNEY_CHARACTER_IDS } = await import("@gammyverse/shared"), id = KENNEY_CHARACTER_IDS[0]!;
+  const page = (chosen: typeof id | null) => draw(React.createElement(FirstFigure, { endpoint: "", shown: id, chosen, busy: false, error: null, maintainer: false, onChoose() {}, onGoOn() {} }));
+  assert.match(page(null), /aria-disabled="true"[^>]*>.*Choose a figure below first/);
+  assert.doesNotMatch(page(id), /Choose a figure below first/);
+});
+
+test("the switch of the way in stands before the devices, where nobody has to scroll for it", async () => {
+  const { WayIn } = await import("./WayIn"), nothing = () => {};
+  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const;
+  const html = draw(React.createElement(WayIn, { office: "Garden House", devices, skip: false, busy: false, error: null, onSkip: nothing, onBack: nothing, onGo: nothing }));
+  assert.ok(html.indexOf("Go in at once next time") < html.indexOf("e-check"));
+  assert.doesNotMatch(html, /f-meter/, "no meter before the mic is open");
+});
+
+test("a sign-in that ended by itself does not sound like signing out", () => {
+  for (const key of ["plain.signedOut", "notice.signedOut.what", "ended.text"] as const) assert.doesNotMatch(sayer("th")(key), /คุณออกจากระบบแล้ว/, key);
+});

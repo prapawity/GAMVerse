@@ -13,7 +13,7 @@ export function FirstFigure({ endpoint, shown, chosen, busy, error, maintainer, 
   const say = useWords(), { label, source, preview } = figureDetails(shown, []);
   return <EntryPage><EntryCard wide title={say("figure.first")} sub={say("figure.firstText")} foot={<>
     {maintainer && <Button icon="help" word={say("mine.system")} onPress={() => window.location.assign("/maintainer")} />}
-    <Button kind="main" icon="right" word={say("entry.goOn")} busy={busy} stopped={!chosen} onPress={onGoOn} />
+    <Button kind="main" icon="right" word={say("entry.goOn")} busy={busy} why={chosen ? undefined : say("figure.chooseFirst")} onPress={onGoOn} />
   </>}>
     {error && <EntryProblem text={error} />}
     <div className="e-figure"><CharacterPreview3D characterId={shown} endpoint={endpoint} label={label} fallbackImage={preview} /><p><strong>{label}</strong><br />{source}</p></div>

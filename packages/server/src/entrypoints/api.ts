@@ -7,6 +7,7 @@ import { registerDeskAssignmentEndpoints } from "../http/deskAssignmentEndpoints
 import { lobbyPageEndpoint } from "../http/lobbyEndpoints.js";
 import { requestRealtimeControl } from "../infra/realtimeControl.js";
 import { registerDeskEndpoints } from "../http/deskEndpoints.js";
+import { registerOfficeMapEndpoint } from "../http/officeMapEndpoint.js";
 import { registerMeetingReservationEndpoints } from "../http/meetingReservationEndpoints.js";
 import { chatHistoryEndpoint } from "./chatHistoryEndpoint.js";
 import { accountRoleEndpoint } from "./accountRoleEndpoint.js";
@@ -27,7 +28,7 @@ import { createWriteRateLimiter } from "../http/writeRateLimit.js";
 import { isGoogleLoginEnabled } from "../auth/google/googleConfig.js";
 import { registerGoogleRoutes } from "../auth/google/googleRoutes.js";
 import { createGoogleMaintainerDependencies, maintainerClearEmail, maintainerUnlinkGoogle } from "../auth/google/googleMaintainer.js";
-import { acceptOfficeInvite, claimOfficeDeskZone, createOffice, createOfficeInvite, deleteOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficeMapInitialized, isOfficePropsInitialized, listInvites, listOffices, OfficeMapVersionConflict, OfficePropsVersionConflict, pruneInactiveOffices, removeOfficeMember, saveOfficeMapLayout, saveOfficeProps, setOfficeMemberRole, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
+import { acceptOfficeInvite, claimOfficeDeskZone, createOffice, createOfficeInvite, deleteOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficePropsInitialized, listInvites, listOffices, OfficePropsVersionConflict, pruneInactiveOffices, removeOfficeMember, saveOfficeProps, setOfficeMemberRole, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
 import { errorMessage, jsonBodyParser, originGuard, requestSession, sessionFromCookie, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse, type Next } from "../http/middleware.js";
 
 // Props saves hold a row lock and re-validate every prop, so cap how fast one person can send them.
@@ -560,30 +561,7 @@ function configureApi() {
           response.status(status).json({ error: message });
         }
       });
-      app.put("/offices/:officeId/map", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          const flags = await readPlatformFeatureFlags();
-          const starterMap = request.body?.configVersion === 1 && !(await isOfficeMapInitialized(request.params.officeId));
-          if (!flags.mapEditing && !starterMap) { response.status(423).json({ error: "Map editing is disabled platform-wide." }); return; }
-        }
-        catch { response.status(503).json({ error: "Could not verify platform feature settings." }); return; }
-        try {
-          const result = await saveOfficeMapLayout(session.username, session.role === "maintainer", request.params.officeId, request.body);
-          await notifyRealtime("offices/map", { officeId: request.params.officeId });
-          response.setHeader("Cache-Control", "no-store");
-          response.json(result);
-        } catch (error) {
-          if (error instanceof OfficeMapVersionConflict) {
-            response.setHeader("Cache-Control", "no-store");
-            response.status(409).json({ error: error.message, ...error.latest });
-            return;
-          }
-          const message = errorMessage(error);
-          response.status(message.startsWith("Only office owners") || message.includes("access denied") ? 403 : message.includes("PostgreSQL") ? 503 : 400).json({ error: message });
-        }
-      });
+      registerOfficeMapEndpoint(app, officeId => notifyRealtime("offices/map", { officeId }));
       app.patch("/offices/:officeId", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }

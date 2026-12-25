@@ -67,7 +67,7 @@ import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFi
 import { cameraReducer, createCameraState, isBehindCharacterLocked, type CameraEvent } from "./camera/cameraState";
 import { isLockedBackwardHeld } from "./camera/lockedMovement";
 import { computeCameraFrame, applyCameraProjection, campusOverviewDistance, NORTHWARD_YAW_RAD } from "./camera/cameraFrame";
-import { rotateFirstPersonAim, panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, findClosestScreenTarget, cameraWheelEvent, zoomAnchorTarget, wheelGesture, TRACKPAD_ROTATE_RAD_PER_PX, panEditorCamera, hasCameraMovement, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./camera/cameraInput";
+import { rotateFirstPersonAim, panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, pressedPerson, cameraWheelEvent, zoomAnchorTarget, wheelGesture, TRACKPAD_ROTATE_RAD_PER_PX, panEditorCamera, hasCameraMovement, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./camera/cameraInput";
 import { CameraOcclusion } from "./camera/cameraOcclusion";
 import { smoothCameraPose, type CameraPose } from "./camera/cameraPose";
 import { CAMERA_MOVEMENT_KEY_CODES, CAMERA_FAR_MIN_M, CAMERA_NEAR_MAX_M, CAMERA_PAN_DRAG_SENSITIVITY, CAMPUS_3D_DISTANCE_LIMIT_RATIO, CAMPUS_BOUNDARY_WALL_HEIGHT_M, FOLLOW_FACING_RESPONSE_PER_SECOND, FPP_INITIAL_PITCH_DEG, FPP_POINTER_SENSITIVITY_RAD_PER_PIXEL, LOOK_TARGET_HEIGHT_M, TPP_FOV_DEG } from "./camera/constants";
@@ -2667,7 +2667,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const screenY = canvasBounds.top + (-projected.y * 0.5 + 0.5) * canvasBounds.height;
           candidates.push({ id, x: screenX, y: screenY });
         }
-        selectedPlayerId = named && named !== localId ? named : findClosestScreenTarget(candidates, event.clientX, event.clientY, isMap2d ? 19 : 30);
+        selectedPlayerId = pressedPerson(named, localId, candidates, event.clientX, event.clientY, isMap2d ? 19 : 30);
       }
       const mapAction = classifyCampusMapPointerAction(cameraDrag.button, movementPx, MAP_GESTURE_THRESHOLD_PX, selectedPlayerId);
       if (mapAction === "select-player" && selectedPlayerId) {

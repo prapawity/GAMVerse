@@ -104,6 +104,20 @@ test("the name of a room hangs behind the people in front of it, and their names
   assert.ok(Math.abs(tag.y - sign.y) >= 20, `the name at ${tag.y}, the sign at ${sign.y}`);
 });
 
+test("a press on a name on the map opens the person and does not walk there", () => {
+  const opened: string[] = [], walked: object[] = [];
+  const map = open({ players: new Map([["ann", { ...person(0, 0), displayName: "Ann with a rather long name" }]]) }, { selectPlayer: (id) => { opened.push(id); }, walk: (at) => { walked.push(at); } });
+  paintAll(map);
+  const { args: [, x, y] } = calls.find(({ method, args }) => method === "fillText" && String(args[0]).startsWith("Ann"))!;
+  // Far beside the body, but still on the name.
+  const press = (clientX: number, clientY: number) => { for (const type of ["pointerdown", "pointerup"]) map.canvas.handlers.get(type)!({ button: 0, pointerId: 1, clientX, clientY, shiftKey: false }); };
+  press(Number(x) + 60, Number(y));
+  assert.deepEqual([opened, walked.length], [["ann"], 0]);
+  press(Number(x) + 250, Number(y));
+  assert.deepEqual([opened.length, walked.length], [1, 1]);
+  map.renderer.dispose();
+});
+
 test("a click in the props editor picks the thing under the pointer", () => {
   const picked: (string | null)[] = [], map = open({ layout: room("Library"), editProps: true }, { editClick: (_point, prop) => { picked.push(prop); } });
   map.renderer.frame(map.frame);

@@ -208,7 +208,7 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 
 ### Follow-up after multiplayer check
 - Check 2D zoom performance in a browser on a populated office; the off-screen wall culling has only been measured using a mock canvas.
-- Browser-check the new Dragon Ball moves and the 2D placement ghost and marquee; remaining layering cases are listed below.
+- Browser-check the signature dances of the cast and the 2D placement ghost and marquee; remaining layering cases are listed below.
 - Independently review and split the accumulated changes into focused changesets before merging.
 
 Plans for multi-phase work are kept here, one short subsection each, and removed once done.
@@ -229,13 +229,14 @@ then things to click, then the ground. Nothing is told by colour alone.
 8. Split of the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`), then the Rust realtime server behind the same tests.
 
 ### Character and world improvements
-- Walk to desk is in the bottom dock; the character picker groups eight series, including ten Attack on Titan chibi presets. Aircraft rise visually when occupied and pets have additional species features.
-- Improve the fidelity of existing moves against references; Dragon Ball presets now have individual clips.
+- Walk to desk is in the bottom dock; the character picker groups GAMVerse's own cast by its eight guilds of ten. Aircraft rise visually when occupied and pets have additional species features.
+- Each member of the cast has a named dance of their own. The names are new; let the movements follow them (a fillet, a waltz, a snow-plough arc), one guild at a time.
 - Verify representative 2D/3D visuals and multiplayer behaviour; preserve current maps and account selections.
 
-### Anime moves and FPS weapons
-- Phase 1: Give Zoro three swords and a dedicated move; diversify existing FPS blaster models without changing their server rules.
-- Phase 2 onward: Demon Slayer, One Piece, Naruto, Jujutsu Kaisen, Bleach, One Punch Man, Attack on Titan and Dragon Ball presets have dedicated clips. Verify each move in 3D and 2D and retain multiplayer checks.
+### Signature dances and FPS weapons
+- Diversify existing FPS blaster models without changing their server rules.
+- The cast (`packages/shared/src/people/looks/`) is original: no emblems and no likeness of characters from other works. The saved ids (`character-anime-*`, `character-aot-*`, `character-hero-*`) are older than these people and never change, so an id says nothing about the person.
+- Verify each dance in 3D and 2D and retain multiplayer checks.
 
 
 ### Retro Nebula UI restyle

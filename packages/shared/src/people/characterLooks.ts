@@ -1,6 +1,7 @@
 import { CAST } from "./looks/cast.js";
 import { OFFICE_PEOPLE } from "./looks/officePeople.js";
 import type { Rgb } from "../voxelArt/artColour.js";
+import { colourDistance } from "./colours.js";
 import type { PersonLook } from "./personLook.js";
 import { CLOTH_TONES, HAIR_TONES, LEG_TONES, SHOE_TONES, SKIN_TONES, type HairStyle, type Top } from "./personLook.js";
 
@@ -21,7 +22,6 @@ export function characterLook(id: string): PersonLook {
 const NATURAL_HAIR = 9;
 /** Two colours this far apart are told from each other at the size of a person on the map. */
 const CLEARLY_APART = 95;
-export const colourDistance = (a: Rgb, b: Rgb) => Math.hypot((a >> 16) - (b >> 16), ((a >> 8) & 255) - ((b >> 8) & 255), (a & 255) - (b & 255));
 
 function mixedLook(id: string): PersonLook {
   let seed = 2166136261;

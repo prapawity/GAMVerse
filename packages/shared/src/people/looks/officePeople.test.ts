@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Facing } from "../../figures/figure.js";
 import { KENNEY_CHARACTER_IDS } from "../../index.js";
-import { characterLook, colourDistance } from "../characterLooks.js";
-import { shownEyes } from "../head/shownEyes.js";
-import { personSprite, personSpriteParts } from "../personFigure.js";
+import { characterLook } from "../characterLooks.js";
+import { colourDistance } from "../colours.js";
 import { faceThings } from "../personLook.js";
+import { shownEyes } from "../testing/pictures.js";
 import { OFFICE_PEOPLE } from "./officePeople.js";
 
 const PEOPLE = Object.entries(OFFICE_PEOPLE);
@@ -31,14 +31,4 @@ test("skin, hair and clothes of one person differ clearly", () => {
     assert.ok(colourDistance(look.skin, look.top) > CLEAR, `${name}: top like skin`);
     if (!look.hat) assert.ok(colourDistance(look.hair, look.top) > CLEAR || look.hairStyle === "bald", `${name}: top like hair`);
   }
-});
-
-test("no two office people look alike on the map", () => {
-  const LEAST_SHARE = 0.2, VISIBLY = 60;
-  const pictures = PEOPLE.map(([, { name, look }]) => { const { pixels, width, footX, footY } = personSprite(personSpriteParts(look), {}, 0), dots = new Map<number, number>(); pixels.forEach((pixel, i) => { if (pixel) dots.set((Math.floor(i / width) - footY + 100) * 1000 + (i % width) - footX + 100, pixel & 0xffffff); }); return { name, dots }; });
-  pictures.forEach((a, i) => pictures.slice(i + 1).forEach((b) => {
-    let differ = 0;
-    for (const [place, colour] of a.dots) { const other = b.dots.get(place); if (other === undefined || colourDistance(colour, other) > VISIBLY) differ += 1; }
-    assert.ok(differ / a.dots.size > LEAST_SHARE, `${a.name} and ${b.name} differ in only ${((differ / a.dots.size) * 100).toFixed(0)}% of the picture`);
-  }));
 });

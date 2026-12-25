@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { animeAvatars } from "./animeAvatars";
+import { SIGNATURE_MOVE_NAMES } from "./signatureMoveNames";
 import { titanAvatars } from "./titanAvatars";
 
 // Signature moves. They play as a character's Dance clip, with glowing effect boxes on "fx" bones that stay shrunk to
-// nothing outside the move. Names and looks of the people are in shared (people/looks).
+// nothing outside the move. Their names are in signatureMoveNames.ts, names and looks of the people in shared (people/looks).
 
 export type AvatarBone = "body" | "legL" | "legR" | "armL" | "armR" | "legFL" | "legFR" | "legBL" | "legBR" | "tail" | "fx1" | "fx2" | "fx3";
 export type AvatarBox = readonly [x: number, y: number, z: number, w: number, h: number, d: number, color: string, bone: AvatarBone];
@@ -46,9 +47,8 @@ const orb = (cx: number, cy: number, cz: number, size: number, outer: string, in
   [cx, cy - 0.01, cz, size * 1.7, 0.02, 0.04, outer, bone], [cx, cy - 0.01, cz, 0.04, 0.02, size * 1.7, outer, bone],
 ];
 
-export const HEROES: Record<string, Hero> = {
+const FIRST_MOVES: Record<string, HeroMove> = {
   "character-hero-kaze": {
-    move: "Rasengan",
     fx: { fx1: { pivot: [0.29, 1.0, 0.62], boxes: orb(0.29, 1.0, 0.62, 0.24, "#8fe9ff", "#ffffff", "fx1") } },
     dance: () => [
       turn("armR", [[0, 0], [0.5, -1.2], [0.9, -1.57], [2.2, -1.57], [2.5, -1.75], [3, 0]]),
@@ -61,7 +61,6 @@ export const HEROES: Record<string, Hero> = {
     ],
   },
   "character-hero-ren": {
-    move: "Getsuga Tensho",
     fx: { fx1: { pivot: [0, 0.95, 0.85], boxes: Array.from({ length: 9 }, (_, i): AvatarBox => {
       const a = (i - 4) * 0.32;
       return [Math.sin(a) * 0.6, 0.95 + Math.cos(a) * 0.45 - 0.45 + (i - 4) * 0.05, 0.85, 0.16, 0.1, 0.05, i % 2 ? "#bfe6ff" : "#ffffff", "fx1"];
@@ -75,7 +74,6 @@ export const HEROES: Record<string, Hero> = {
     ],
   },
   "character-hero-sora": {
-    move: "Hollow Purple",
     fx: {
       fx1: { pivot: [-0.5, 1.1, 0.45], boxes: orb(-0.5, 1.1, 0.45, 0.2, "#ff5a6e", "#ffd1d8", "fx1") },
       fx2: { pivot: [0.5, 1.1, 0.45], boxes: orb(0.5, 1.1, 0.45, 0.2, "#5aa8ff", "#d6ecff", "fx2") },
@@ -94,7 +92,6 @@ export const HEROES: Record<string, Hero> = {
     ],
   },
   "character-hero-rocco": {
-    move: "Gum-Gum Gatling",
     fx: { fx1: { pivot: [0, 1.0, 0.7], boxes: [[-0.28, 0.82], [-0.1, 1.08], [0.08, 0.9], [0.26, 1.12], [-0.2, 1.2], [0.18, 0.78]].flatMap(([x, y], i): AvatarBox[] => [
       [x!, y!, 0.68 + (i % 2) * 0.08, 0.13, 0.13, 0.13, "#f1c9a5", "fx1"], [x!, y! + 0.03, 0.56 + (i % 2) * 0.08, 0.08, 0.07, 0.14, "#ffb347", "fx1"]]) } },
     dance: () => {
@@ -109,7 +106,6 @@ export const HEROES: Record<string, Hero> = {
     },
   },
   "character-hero-yami": {
-    move: "Shadow Step",
     fx: { fx1: { pivot: [0, 0.05, 0], boxes: [...ring(0, 0.02, 0, 0.45, 0.12, "#8a5cd6", "fx1"), ...ring(0, 0.1, 0, 0.3, 0.16, "#3d2a63", "fx1"),
       [0.32, 0.02, 0.32, 0.14, 0.2, 0.14, "#b48cff", "fx1"], [-0.32, 0.02, -0.32, 0.14, 0.2, 0.14, "#b48cff", "fx1"]] } },
     dance: () => [
@@ -121,7 +117,6 @@ export const HEROES: Record<string, Hero> = {
     ],
   },
   "character-hero-gou": {
-    move: "Ground Breaker",
     fx: { fx1: { pivot: [0, 0.03, 0.2], boxes: [...ring(0, 0.0, 0.2, 0.55, 0.08, "#ffb347", "fx1"), ...ring(0, 0.0, 0.2, 0.35, 0.12, "#ffe08a", "fx1"),
       [0.5, 0.0, 0.7, 0.14, 0.14, 0.12, "#8a6a4a", "fx1"], [-0.55, 0.0, -0.2, 0.12, 0.18, 0.12, "#8a6a4a", "fx1"], [0.1, 0.0, -0.4, 0.1, 0.12, 0.1, "#8a6a4a", "fx1"]] } },
     dance: () => [
@@ -135,6 +130,6 @@ export const HEROES: Record<string, Hero> = {
   },
 };
 
-Object.assign(HEROES, animeAvatars(), titanAvatars());
+export const HEROES: Readonly<Record<string, Hero>> = Object.fromEntries(Object.entries({ ...FIRST_MOVES, ...animeAvatars(), ...titanAvatars() }).map(([id, own]) => [id, { move: SIGNATURE_MOVE_NAMES[id]!, ...own }]));
 
 export const heroFor = (id: string): Hero | undefined => HEROES[id];

@@ -8,7 +8,8 @@ import { COVERING_HATS, paintHat } from "./head/hats.js";
 import { emptyHead, headPlace, keepEyesFree, type HeadShape } from "./head/place.js";
 import { faceThings, type PersonLook } from "./personLook.js";
 
-export { happyGrid, lidsGrid, mouthGrid } from "./head/face.js";
+export { happyGrid, lidsGrid } from "./head/eyes.js";
+export { mouthGrid } from "./head/face.js";
 export { HEAD_HEIGHT, headCorner, type HeadShape } from "./head/place.js";
 
 const RIBBON = rgb("#e8604f");
@@ -29,5 +30,11 @@ export function headGrid(look: PersonLook, shape: HeadShape): ArtGrid {
 const HAT_LINE = 15;
 const pressed = (hair: HairShape): HairShape => ({
   ...hair, crown: Math.min(hair.crown, 23.5), puff: Math.min(hair.puff, 1.5), swell: 0,
-  ...(hair.more && { more: ({ ball, strand, tie }) => hair.more!({ ball: (at, r, h) => { if (at[1] < HAT_LINE) ball(at, r, h); }, tie: (at, r) => { if (at[1] < HAT_LINE) tie(at, r); }, strand: (points, from, to) => { const hanging = points.filter(([, y]) => y < HAT_LINE); if (hanging.length > 1) strand(hanging, from, to); } }) }),
+  ...(hair.more && {
+    more: ({ ball, strand, tie }) => hair.more!({
+      ball: (at, r, h) => { if (at[1] < HAT_LINE) ball(at, r, h); },
+      tie: (at, r) => { if (at[1] < HAT_LINE) tie(at, r); },
+      strand: (points, from, to) => { const hanging = points.filter(([, y]) => y < HAT_LINE); if (hanging.length > 1) strand(hanging, from, to); },
+    }),
+  }),
 });

@@ -1,6 +1,6 @@
 import { mixRgb, toneRgb as tone, hexRgb as rgb, type Rgb } from "../../voxelArt/artColour.js";
 import type { ArtGrid, ArtPaint } from "../../voxelArt/artGrid.js";
-import { domeAt, EQUATOR, type HeadPlace } from "./place.js";
+import { domeAt, EQUATOR, insideDome, type HeadPlace } from "./place.js";
 
 // Hair is a rounded cap over the skull that ends in locks. Its places are counted around the head, so that one design fits
 // the shallow, the narrow and the round head: 0 above the nose, ±1 the corners of the face, ±3 the corners of the back,
@@ -44,12 +44,19 @@ const CHEEK = 7;
 /** Below this height hair stays close to the forehead. */
 const FRINGE_CLOSE = 18;
 const LINE_PX = 1, CROWN_FROM = 16, GLOW_AT = 0.12, GLOW_HALF = 0.13, GLOW_STEP = 0.14, GLOW_REACH = 0.66, DARK_HAIR = 0x130;
+/** From behind and from the side a light band lies around the head at this height. */
+const BAND_AT = 15.5, BAND_HALF = 1.1, BAND_STEP = 1.6, BAND_FROM = 0.55;
+/** Waving hair swings to both sides on its way down: cubes of height per swing, and steps to the side. */
+const SWING = 0.52, SWAY_STEPS = 8, SWELL = 0.35;
 const COOL_SHINE = rgb("#8d7bd6"), WARM_SHINE = rgb("#ffeebc");
 const BASE = 0, LINE = 1, LIT = 2;
 
-export function hairTones(hair: Rgb) {
+function hairTones(hair: Rgb) {
   const dark = (hair >> 16) + ((hair >> 8) & 255) + (hair & 255) < DARK_HAIR, shine = dark ? COOL_SHINE : WARM_SHINE;
-  return { base: hair, line: tone(hair, dark ? 0.6 : 0.74), lit: mixRgb(hair, shine, dark ? 0.12 : 0.2), glow: mixRgb(hair, shine, dark ? 0.32 : 0.42), low: tone(hair, 0.91), part: tone(hair, dark ? 0.76 : 0.88), deep: tone(hair, 0.7) };
+  return {
+    base: hair, line: tone(hair, dark ? 0.6 : 0.74), lit: mixRgb(hair, shine, dark ? 0.12 : 0.2), glow: mixRgb(hair, shine, dark ? 0.32 : 0.42), low: tone(hair, 0.91),
+    part: tone(hair, dark ? 0.76 : 0.88), deep: tone(hair, 0.7),
+  };
 }
 
 /** For every step around the head: how low the hair reaches, how the lock is shaded there, and how far it swells. */
@@ -74,21 +81,30 @@ function hairline({ fringe, around, aroundLeft = around, notch = 3, swell = 0 }:
 
 export function paintHair(grid: ArtGrid, shape: HairShape, colour: Rgb, tie: Rgb, at: HeadPlace): void {
   const { crown, puff, whorl: [wx, wz] = [0, -0.35], hang = 0, waves = 0, bare = crown } = shape, { low, shade, out } = hairline(shape, at), tones = hairTones(colour);
-  const { bottom, middle, centre } = at, halfW = at.width / 2 + puff, halfD = at.depth / 2 + puff, room = 1 + (shape.swell ?? 0) + max(0, hang) + waves;
-  const x0 = Math.floor(middle - halfW - room), x1 = middle * 2 - x0, z0 = Math.floor(centre - halfD - room), z1 = at.back * 2 + at.depth - z0, y0 = bottom + Math.floor(min(...low)), y1 = bottom + crown;
+  const { bottom, middle, centre } = at, halfW = at.width / 2 + puff, halfD = at.depth / 2 + puff, room = 1 + (shape.swell ?? 0) + max(0, hang) + waves,
+    most = 1 + (room + max(0, hang)) / halfW;
+  const x0 = Math.floor(middle - halfW - room), x1 = middle * 2 - x0, z0 = Math.floor(centre - halfD - room), z1 = at.back * 2 + at.depth - z0,
+    y0 = bottom + Math.floor(min(...low)), y1 = bottom + crown;
   for (let y = max(0, y0); y < y1; y += 1) {
-    const h = y - bottom + 0.5, [domeX, domeZ] = domeAt(at, h, crown);
+    const h = y - bottom + 0.5, [domeX, domeZ] = domeAt(at, h, crown), hidden = insideDome(at, h, crown), swing = Math.sin(h * SWING) * waves,
+      sway = h < CROWN_FROM ? Math.round(swing * SWAY_STEPS) : 0;
     for (let z = z0; z < z1; z += 1) for (let x = x0; x < x1; x += 1) {
-      const nx = (x + 0.5 - middle) / halfW, nz = (z + 0.5 - centre) / halfD, ax = abs(nx), az = abs(nz), bx = ax / domeX, bz = az / domeZ, rho = Math.cbrt(bx * bx * bx + bz * bz * bz);
+      const nx = (x + 0.5 - middle) / halfW, nz = (z + 0.5 - centre) / halfD, ax = abs(nx), az = abs(nz);
+      if (h > 0 && hidden(ax, az, z)) continue;
+      const bx = ax / domeX, bz = az / domeZ, rho = Math.cbrt(bx * bx * bx + bz * bz * bz);
+      if (rho > most) continue;
       // Near the crown the locks turn toward the point from which they grow.
       const ring = max(ax, az), pull = max(0, 1 - ring), px = nx - wx * pull, pz = nz - wz * pull, qx = abs(px), qz = abs(pz);
       const q = qx <= qz ? (pz >= 0 ? px / (qz || 1) : sign(px || 1) * (4 - qx / qz)) : sign(px) * (2 - pz / qx), i = Math.round((q + AROUND) * STEPS);
       // The view comes from above: a fringe more than one cube ahead of the face would hide the eyes.
       if (h < low[i]! || h > bare || (z > at.front + 1 && h < FRINGE_CLOSE)) continue;
-      const reach = 1 + (out[i]! + (h < EQUATOR ? (hang * (EQUATOR - h)) / 10 + waves * Math.sin(h * 0.75 + (i >> 4)) : 0)) / halfW, skull = h < 22 && grid.at(x, y, z) !== 0;
+      const reach = 1 + (out[i]! + (h < EQUATOR ? (hang * (EQUATOR - h)) / 10 + swing * SWELL : 0)) / halfW, skull = h < 22 && grid.at(x, y, z) !== 0;
       if (rho > reach ? !skull : h < 0 && rho < CURTAIN) continue;
-      const kind = shade[i]!;
-      grid.set(x, y, z, h < 1 && rho < reach - 0.2 ? tones.deep : h > CROWN_FROM && kind !== LINE && abs((at.side ? nx : nz) - GLOW_AT - ((i >> 3) & 1) * GLOW_STEP) < GLOW_HALF && (at.side ? az : ax) < GLOW_REACH ? tones.glow : kind === LINE && ring > 0.3 ? (h > CROWN_FROM && ring < 0.8 ? tones.part : tones.line) : h < NECK_SHADE ? tones.low : kind === LIT ? tones.lit : tones.base);
+      const kind = shade[min(shade.length - 1, max(0, i + sway))]!, step = (i >> 3) & 1;
+      const band = kind !== LINE && abs(h - BAND_AT - step * BAND_STEP) < BAND_HALF && (at.side ? ax > BAND_FROM && abs(pz) < GLOW_REACH : pz < -BAND_FROM && ax < GLOW_REACH);
+      const onTop = h > CROWN_FROM, sheen = onTop && kind !== LINE && abs((at.side ? nx : nz) - GLOW_AT - step * GLOW_STEP) < GLOW_HALF && (at.side ? az : ax) < GLOW_REACH;
+      grid.set(x, y, z, h < 1 && rho < reach - 0.2 ? tones.deep : band || sheen ? tones.glow
+        : kind === LINE && ring > 0.3 ? (onTop && ring < 0.8 ? tones.part : tones.line) : h < NECK_SHADE ? tones.low : kind === LIT ? tones.lit : tones.base);
     }
   }
   shape.more?.(hairTools(grid, tones, tie, at));
@@ -110,7 +126,13 @@ function hairTools(grid: ArtGrid, tones: ReturnType<typeof hairTones>, ribbon: R
       let gone = 0;
       long.forEach((part, i) => {
         const [ax, ay, az] = spots[i]!, [bx, by, bz] = spots[i + 1]!, n = Math.ceil(part);
-        for (let k = 0; k <= n; k += 1) { const t = k / n, r = from + (to - from) * ((gone + part * t) / whole), x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t; grid.ball(x, y, z, r, r, r, (px, py, pz) => (pz >= at.front - 1 && py < at.bottom + 16 && px > at.left && px < at.right - 1 ? null : px + 0.5 - x > r * 0.45 ? tones.line : px + 0.5 - x < r * -0.1 ? tones.lit : tones.base)); }
+        for (let k = 0; k <= n; k += 1) {
+          const t = k / n, r = from + (to - from) * ((gone + part * t) / whole), x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t;
+          grid.ball(x, y, z, r, r, r, (px, py, pz) => {
+            const overFace = pz >= at.front - 1 && py < at.bottom + 16 && px > at.left && px < at.right - 1, off = px + 0.5 - x;
+            return overFace ? null : off > r * 0.45 ? tones.line : off < r * -0.1 ? tones.lit : tones.base;
+          });
+        }
         gone += part;
       });
     },

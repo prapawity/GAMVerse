@@ -5,7 +5,7 @@ import type { PersonLook } from "../personLook.js";
 export type CastMember = { name: string; look: PersonLook };
 export type CastGroup = Readonly<Record<string, CastMember>>;
 
-type Colours = "skin" | "eyes" | "hair" | "top" | "trim" | "legs" | "shoes" | "hatColour" | "hatTrim" | "extra" | "ribbon" | "frame";
+type Colours = "skin" | "eyes" | "hair" | "top" | "trim" | "legs" | "shoes" | "hatColour" | "hatTrim" | "extra" | "neckColour" | "ribbon" | "frame";
 /** A look written with colours as "#rrggbb". */
 type Written = { [Key in keyof PersonLook]: Key extends Colours ? string : PersonLook[Key] };
 export const member = (name: string, written: Written): CastMember =>

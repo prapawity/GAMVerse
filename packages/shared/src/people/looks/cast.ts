@@ -9,8 +9,13 @@ import { TOWN } from "./town.js";
 import { WINTER } from "./winter.js";
 
 const LONERS: CastGroup = {
-  "character-hero-yami": member("Yami · Shade Reaper", { skin: SKIN.peach, hair: "#2a2036", hairStyle: "spiky", hat: "hood", hatColour: "#5a3aa8", top: "#33264a", topStyle: "robe", trim: "#f4eef8", legs: "#33264a", shoes: "#2a2036", back: "cape", extra: "#7a46cf" }),
-  "character-hero-gou": member("Gou · Iron Fist", { skin: SKIN.brown, hair: "#ec7424", hairStyle: "spiky", top: "#c7392f", topStyle: "sport", trim: "#f2c14e", legs: "#33344f", shoes: "#fbf7ee" }),
+  "character-hero-yami": member("Yami · Shade Reaper", {
+    skin: SKIN.peach, hair: "#2a2036", hairStyle: "spiky", hat: "hood", hatColour: "#8c2440", hatTrim: "#f2c14e", top: "#33264a", topStyle: "robe", trim: "#f2c14e",
+    legs: "#33264a", shoes: "#2a2036", back: "cape", extra: "#a82f4c",
+  }),
+  "character-hero-gou": member("Gou · Iron Fist", {
+    skin: SKIN.brown, hair: "#ec7424", hairStyle: "spiky", top: "#c7392f", topStyle: "sport", trim: "#f2c14e", legs: "#33344f", shoes: "#fbf7ee",
+  }),
 };
 
 /**

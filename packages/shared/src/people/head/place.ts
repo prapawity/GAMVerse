@@ -15,7 +15,10 @@ const FLAT_DEPTH = 14;
 /** Where things are on a head of this shape. `front` is the layer of the face, `right` the first column beside the head. */
 export function headPlace({ width, depth, sideEyes }: HeadShape) {
   const left = SPACE_X, bottom = SPACE_BELOW, back = SPACE_Z;
-  return { left, right: left + width, bottom, back, front: back + depth - 1, middle: left + width / 2, centre: back + depth / 2, top: bottom + HEAD_HEIGHT, width, depth, side: sideEyes, flat: !sideEyes && depth < FLAT_DEPTH };
+  return {
+    left, right: left + width, bottom, back, front: back + depth - 1, middle: left + width / 2, centre: back + depth / 2, top: bottom + HEAD_HEIGHT, width, depth,
+    side: sideEyes, flat: !sideEyes && depth < FLAT_DEPTH,
+  };
 }
 export type HeadPlace = ReturnType<typeof headPlace>;
 export const emptyHead = ({ width, depth }: HeadShape) => new ArtGrid(width + SPACE_X * 2, SPACE_BELOW + HEAD_HEIGHT + SPACE_ABOVE, depth + SPACE_Z * 2, PERSON_FRONT_LIGHT);
@@ -58,13 +61,30 @@ export function domeAt(at: HeadPlace, h: number, high: number, low = EQUATOR): r
   return at.flat ? [reach(ROUND_ACROSS), reach(ROUND_ALONG)] : at.side ? [reach(ROUND_ALONG), reach(ROUND_ACROSS)] : [reach(ROUND_SOLID), reach(ROUND_SOLID)];
 }
 
+/** Hair and hats are painted as a shell: what lies deeper than this share (a sum of cubes, as the domes are) below this layer and the one SHELL_UP above is never seen. */
+const SHELL = 0.5, SHELL_UP = 2;
+/** Near the face, where hoods and fringes are open, all of it counts. */
+const FACE_DEEP = 3, CHEEK_DEEP = 8;
+/** For one layer of a dome: whether a place at these shares of the full width and depth, in layer z, lies inside, where nobody sees it. */
+export function insideDome(at: HeadPlace, h: number, high: number, low = EQUATOR): (nx: number, nz: number, z: number) => boolean {
+  if (h + SHELL_UP >= high) return () => false;
+  const [domeX, domeZ] = domeAt(at, h + SHELL_UP, high, low), face = at.front - (at.side ? CHEEK_DEEP : FACE_DEEP);
+  return (nx, nz, z) => { const x = nx / domeX, deep = nz / domeZ; return z < face && x * x * x + deep * deep * deep < SHELL; };
+}
+
+/** A cap that covers the whole head closes toward the neck over its last cubes, down to this share less of its width. */
+const TUCK_FROM = 4, TUCKED = 0.24;
+const tuckedAt = (h: number, low: number) => (h < TUCK_FROM ? 1 - ((TUCK_FROM - h) / (TUCK_FROM - low)) ** 2 * TUCKED : 1);
+export type CapPaint = (h: number, x: number, z: number) => Rgb | null;
 /** A rounded cap over the skull between two heights above the chin: the crown of a hat. `puff` is its thickness beside the skull. */
-export function paintCap(grid: ArtGrid, at: HeadPlace, low: number, high: number, puff: number, paint: (h: number, x: number, z: number) => Rgb | null): void {
+export function paintCap(grid: ArtGrid, at: HeadPlace, low: number, high: number, puff: number, paint: CapPaint, tucked = false): void {
   const halfW = at.width / 2 + puff, halfD = at.depth / 2 + puff, x0 = Math.floor(at.middle - halfW), z0 = Math.floor(at.centre - halfD);
   for (let v = low; v < high; v += 1) {
-    const [domeX, domeZ] = domeAt(at, v + 0.5, high, Math.max(low, EQUATOR));
+    const round = Math.max(low, EQUATOR), [domeX, domeZ] = domeAt(at, v + 0.5, high, round), hidden = insideDome(at, v + 0.5, high, round), share = tucked ? tuckedAt(v + 0.5, low) : 1;
     for (let z = z0; z < z0 + halfD * 2 + 1; z += 1) for (let x = x0; x < x0 + halfW * 2 + 1; x += 1) {
-      const nx = Math.abs(x + 0.5 - at.middle) / halfW / domeX, nz = Math.abs(z + 0.5 - at.centre) / halfD / domeZ;
+      const ax = Math.abs(x + 0.5 - at.middle) / halfW, az = Math.abs(z + 0.5 - at.centre) / halfD;
+      if (hidden(ax / share, az / share, z)) continue;
+      const nx = ax / domeX / share, nz = az / domeZ / share;
       if (nx * nx * nx + nz * nz * nz > 1) continue;
       const colour = paint(v, x - at.middle + 0.5, z - at.centre + 0.5);
       if (colour !== null) grid.set(x, at.bottom + v, z, colour);

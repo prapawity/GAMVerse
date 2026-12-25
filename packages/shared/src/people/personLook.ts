@@ -1,8 +1,9 @@
 import { hexRgb as rgb, type Rgb } from "../voxelArt/artColour.js";
-import { CAST_BACKS, CAST_TOPS } from "./parts/castClothes.js";
+import { CAST_BACKS } from "./parts/castBacks.js";
 import { CAST_FACES } from "./parts/castFaces.js";
 import { CAST_HAIR } from "./parts/castHair.js";
 import { CAST_HATS } from "./parts/castHats.js";
+import { CAST_TOPS } from "./parts/castTops.js";
 
 export const HAIR_STYLES = ["short", "side", "messy", "buzz", "bald", "bob", "long", "pony", "twin", "bun", "buns", "curly", "afro", "braids", "spiky", "mohawk", "parted", "pixie", "slick", "wreath", "locs", ...CAST_HAIR] as const;
 export type HairStyle = (typeof HAIR_STYLES)[number];
@@ -14,7 +15,7 @@ export const BOTTOMS = ["trousers", "shorts", "skirt"] as const;
 export type Bottom = (typeof BOTTOMS)[number];
 export const FACE_THINGS = ["glasses", "round-glasses", "shades", "beard", "long-beard", "moustache", "stubble", "freckles", "mask", "eyepatch", ...CAST_FACES] as const;
 export type FaceThing = (typeof FACE_THINGS)[number];
-export const NECK_THINGS = ["scarf", "tie", "lanyard", "necklace"] as const;
+export const NECK_THINGS = ["scarf", "tie", "lanyard", "necklace", "tassel"] as const;
 export type NeckThing = (typeof NECK_THINGS)[number];
 export const BACK_THINGS = ["backpack", "cape", "wings", ...CAST_BACKS] as const;
 export type BackThing = (typeof BACK_THINGS)[number];
@@ -27,7 +28,7 @@ export type PersonLook = {
   legs: Rgb; bottom?: Bottom; shoes: Rgb;
   hat?: Hat; hatColour?: Rgb; /** Second colour of the hat. */ hatTrim?: Rgb;
   face?: FaceThing | readonly FaceThing[]; /** Colour of the glasses. */ frame?: Rgb;
-  neck?: NeckThing; back?: BackThing; /** Colour of what is worn on neck and back. */ extra?: Rgb;
+  neck?: NeckThing; back?: BackThing; /** Colour of what is worn on neck and back. */ extra?: Rgb; /** Colour at the neck where it differs from the back. */ neckColour?: Rgb;
 };
 export const faceThings = ({ face }: PersonLook): readonly FaceThing[] => (face === undefined ? [] : typeof face === "string" ? [face] : face);
 

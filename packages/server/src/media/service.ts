@@ -1,8 +1,9 @@
 import { logServerError } from "../infra/logger.js";
+import { tokenHash } from "../infra/tokenHash.js";
 import { MediaAudience } from "./mediaAudience.js";
 import { zoneMediaReady, type ZoneMediaDescriptor } from "./zoneMediaDescriptor.js";
 import type { ConnectionCheckTickets, ConversationTokenMode } from "@gammyverse/shared";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { AccessToken, RoomConfiguration, RoomServiceClient, TrackSource, ServerError } from "livekit-server-sdk";
 
 function liveKitConfig() {
@@ -11,6 +12,10 @@ function liveKitConfig() {
   const apiSecret = process.env.LIVEKIT_API_SECRET;
   if (!url || !apiKey || !apiSecret) throw new Error("LiveKit is not configured.");
   return { url, apiKey, apiSecret };
+}
+
+export function liveKitConfigured(): boolean {
+  try { liveKitConfig(); return true; } catch { return false; }
 }
 
 export const ZONE_MEDIA_REQUEST_TIMEOUT_SECONDS = 2;
@@ -30,21 +35,32 @@ function getZoneRoomService() {
   return zoneRoomService;
 }
 
+export async function voiceRoomNames(): Promise<string[]> { return (await getZoneRoomService().listRooms()).map(room => room.name); }
+/** Who is in a voice room now; nobody when it does not exist. */
+export async function voicePeople(roomName: string): Promise<string[]> {
+  try { return (await getZoneRoomService().listParticipants(roomName)).map(participant => participant.identity); }
+  catch (error) { if (error instanceof ServerError && error.code === "not_found") return []; throw error; }
+}
+
 /** Watches every room a ticket was issued for. */
 export const mediaAudience = new MediaAudience({
   occupancy: async roomNames => new Map((await getZoneRoomService().listRooms(roomNames)).map(room => [room.name, room.numParticipants])),
-  identities: async roomName => {
-    try { return (await getZoneRoomService().listParticipants(roomName)).map(participant => participant.identity); }
-    catch (error) { if (error instanceof ServerError && error.code === "not_found") return []; throw error; }
-  },
+  identities: voicePeople,
   remove: removeZoneParticipants,
   repeatedReturn: (roomName, identity) => logServerError("realtime", "media.stranger.returns", new Error("Somebody keeps coming back to a voice room without permission."), { roomName, identity }),
   nowMs: Date.now,
 });
 
+const SIGN_IN_MARK_LENGTH = 16;
+const IDENTITY = /^(.+)-([0-9a-f]{16})$/;
 export function liveKitIdentity(username: string, sessionToken: string) {
-  const suffix = createHash("sha256").update(sessionToken).digest("hex").slice(0, 16);
-  return `${username}-${suffix}`;
+  return `${username}-${tokenHash(sessionToken).slice(0, SIGN_IN_MARK_LENGTH)}`;
+}
+
+/** The person and the start of the stored hash of the sign-in (`app_sessions.token_hash`) behind a name in a voice room. */
+export function readLiveKitIdentity(identity: string): { username: string; signInMark: string } | null {
+  const parts = IDENTITY.exec(identity);
+  return parts && { username: parts[1]!, signInMark: parts[2]! };
 }
 
 export function meetingRoomName(officeId: string, meetingId: string) {

@@ -5,7 +5,7 @@ import { createMediaModerationEndpoint } from "./mediaModerationEndpoint.js";
 import type { HttpRequest, HttpResponse } from "../http/middleware.js";
 
 const OFFICE_ID = "00000000-0000-4000-8000-000000000099";
-const EPOCH_ROOM_NAME = "zone-000000000000000000000001";
+const EPOCH_ROOM_NAME = "office-office-zone-000000000000000000000001";
 const USERNAME = "alice";
 const TARGET = "bob";
 function fixture(all = false) {

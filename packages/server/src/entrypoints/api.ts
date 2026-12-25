@@ -10,6 +10,8 @@ import { registerDeskAssignmentEndpoints } from "../http/deskAssignmentEndpoints
 import { lobbyPageEndpoint } from "../http/lobbyEndpoints.js";
 import { requestRealtimeControl } from "../infra/realtimeControl.js";
 import { createRealtimeNotifier } from "../infra/realtimeNotice.js";
+import { alsoInVoice } from "../media/voiceRemoval.js";
+import { createVoiceRemoval } from "./voiceRemovals.js";
 import { onSignInsEnded } from "../auth/endedSignIns.js";
 import { createDeskChangeLimiter, deskChangeRefused, registerDeskEndpoints } from "../http/deskEndpoints.js";
 import { registerOfficeMapEndpoint } from "../http/officeMapEndpoint.js";
@@ -47,7 +49,9 @@ import { errorMessage, jsonBodyParser, originGuard, requestSession, type HttpReq
 const propWriteLimit = Number(process.env.OFFICE_PROPS_WRITE_LIMIT);
 const propWriteLimiter = createWriteRateLimiter(Number.isFinite(propWriteLimit) && propWriteLimit >= 1 ? Math.floor(propWriteLimit) : 30, 10_000);
 const deskChangeLimiter = createDeskChangeLimiter();
-const notifyRealtime = createRealtimeNotifier();
+// Also takes the person out of the voice rooms: a conversation goes on while the realtime service restarts.
+const voiceRemoval = createVoiceRemoval("api");
+const notifyRealtime = alsoInVoice(voiceRemoval, createRealtimeNotifier());
 // The browser that changed the password gets its new sign-in with the answer; the open connections of the old ones close.
 onSignInsEnded(username => { void notifyRealtime("members/recheck", { username }); });
 const officeCreationLimiter = createOfficeCreationLimiter();
@@ -530,7 +534,7 @@ async function startApi() {
 
 /** Suspending an account and changing its platform role answer honestly when open connections could not be closed. */
 async function disconnectAccountNow(username: string): Promise<void> {
-  await requestRealtimeControl("members/kick-account", { username });
+  await alsoInVoice(voiceRemoval, requestRealtimeControl)("members/kick-account", { username });
 }
 
 type RealtimeOperationsOverview = {

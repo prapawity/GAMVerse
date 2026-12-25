@@ -8,6 +8,7 @@ import { deskAssignmentControl } from "../http/deskAssignmentControl.js";
 import { conversationTokenEndpoint } from "./conversationEndpoint.js";
 import { startMediaAudienceChecks } from "./mediaAudienceChecks.js";
 import { connectionCheckEndpoint } from "./connectionCheckEndpoint.js";
+import { createVoiceRemoval } from "./voiceRemovals.js";
 import { voiceProblemEndpoint } from "./voiceProblemEndpoint.js";
 import { startVoiceServerWatch } from "../media/voiceServerWatch.js";
 import { spotlightTokenEndpoint } from "./spotlightEndpoint.js";
@@ -29,6 +30,8 @@ const serviceToken = process.env.INTERNAL_SERVICE_TOKEN ?? "";
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Realtime PORT must be a valid port.");
 if (process.env.NODE_ENV === "production" && Buffer.byteLength(serviceToken) < 32) throw new Error("INTERNAL_SERVICE_TOKEN must contain at least 32 characters in production.");
 
+// Conversations of the process before this one go on for a while; whoever lost access meanwhile is taken out of them.
+const voiceRemoval = createVoiceRemoval("realtime");
 const voiceServer = startVoiceServerWatch();
 const stop = new RealtimeStop(() => OfficeRoom.connectedPeople());
 matchMaker.controller.exposedMethods = OFFICE_JOIN_METHODS;
@@ -36,7 +39,7 @@ const server = defineServer({
   transport: new OfficeTransport(),
   rooms: { office: officeRoomDefinition },
   devMode: process.env.NODE_ENV !== "production",
-  beforeListen: async () => { await initializeDatabase(); await databaseIsReady(); startDiagnostics("realtime"); },
+  beforeListen: async () => { await initializeDatabase(); await databaseIsReady(); startDiagnostics("realtime"); voiceRemoval.begin(); },
   express: (app: any) => {
     app.use(originGuard(clientOrigins, ["/auth", "/offices", "/office-invites", "/maintainer", "/media"], ["GET", "POST", "OPTIONS"]));
     app.use(["/media", "/internal"], jsonBodyParser({ methods: ["POST"], maxBytes: 8_192 }));

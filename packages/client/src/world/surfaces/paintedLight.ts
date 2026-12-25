@@ -34,19 +34,23 @@ export class PaintedLight {
     this.root.name = "Light of a painted map";
     this.root.add(fill);
     this.root.add(new THREE.HemisphereLight(SKY_COLOUR, BOUNCE_COLOUR, SKY_INTENSITY), this.sun, this.sun.target);
-    this.follow(new THREE.Vector3(), new THREE.Vector3(0, 10, 0));
+    this.followShadows(new THREE.Vector3(), new THREE.Vector3(0, 10, 0));
   }
 
-  /** Centres the shadows on the viewer. Call it right before the shadow map is drawn again. */
-  follow(focus: THREE.Vector3, camera: THREE.Vector3): void {
+  /** The haze begins farther away the higher the camera is, so that a whole map stays clear from above. */
+  followHaze(camera: THREE.Vector3): void {
+    this.fog.near = FOG_NEAR_M + Math.max(0, camera.y) * FOG_PER_CAMERA_HEIGHT;
+    this.fog.far = this.fog.near * 2;
+  }
+
+  /** Centres the shadows on the place the viewer looks at. Call it right before the shadow map is drawn again. */
+  followShadows(focus: THREE.Vector3, camera: THREE.Vector3): void {
     const half = camera.distanceTo(focus) > FAR_CAMERA_M ? FAR_SHADOW_HALF_M : NEAR_SHADOW_HALF_M, box = this.sun.shadow.camera;
     if (box.right !== half) { box.left = box.bottom = -half; box.right = box.top = half; box.updateProjectionMatrix(); }
     // Whole steps keep the edges of shadows from crawling while the viewer walks.
     const step = ((half * 2) / SHADOW_MAP_PX) * 32, x = Math.round(focus.x / step) * step, z = Math.round(focus.z / step) * step;
     this.sun.target.position.set(x, 0, z);
     this.sun.position.copy(SUN_DIRECTION).multiplyScalar(SUN_DISTANCE_M).add(this.sun.target.position);
-    this.fog.near = FOG_NEAR_M + Math.max(0, camera.y) * FOG_PER_CAMERA_HEIGHT;
-    this.fog.far = this.fog.near * 2;
   }
 
   dispose(): void { this.sun.shadow.dispose(); }

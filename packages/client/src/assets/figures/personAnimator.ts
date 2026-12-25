@@ -35,7 +35,8 @@ export class PersonAnimator {
     // Stopping puts every bone back to where it was, effects hidden.
     if (this.move?.isRunning()) this.move.stop();
     if (lively) this.seconds += deltaS;
-    const moment = personMoment(activity, this.seconds, lively ? this.shift : 0), blend = this.joints.flow(`${moment.clip.id}+${moment.upper?.clip.id ?? ""}`, deltaS);
+    // Every pose starts at rest with open eyes; a clock that stops anywhere could stop in the middle of a blink.
+    const moment = personMoment(activity, lively ? this.seconds : 0, lively ? this.shift : 0), blend = this.joints.flow(`${moment.clip.id}+${moment.upper?.clip.id ?? ""}`, deltaS);
     const pose = poseOf(moment);
     this.carry(moment.thing, pose.inUse === true);
     this.write(pose, blend);

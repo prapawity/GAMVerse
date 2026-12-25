@@ -3,6 +3,7 @@ import { ART_VOXELS_PER_M, gridFaces, heldPart, type HandThingId } from "@gammyv
 import { artGeometry } from "../voxelArt/artGeometry";
 import { createArtMaterial } from "../voxelArt/artMaterial";
 import { ArtTexture } from "../voxelArt/artTexture";
+import { modelShape } from "../voxelArt/modelShape";
 
 const TEXTURE_PX = 512, METRE = 1 / ART_VOXELS_PER_M;
 let paint: { texture: ArtTexture; material: THREE.Material } | undefined;
@@ -15,7 +16,7 @@ export function heldThingMesh(id: HandThingId, inUse: boolean): THREE.Mesh {
   let shape = shapes.get(key);
   if (!shape) {
     const { grid, corner: [x, y, z] } = heldPart(id, inUse);
-    shapes.set(key, shape = artGeometry(gridFaces(grid, { underside: true }), paint.texture).translate((x + grid.nx / 2) * METRE, y * METRE, (z + grid.nz / 2) * METRE));
+    shapes.set(key, shape = artGeometry(modelShape(gridFaces(grid, { underside: true })), paint.texture).translate((x + grid.nx / 2) * METRE, y * METRE, (z + grid.nz / 2) * METRE));
   }
   const mesh = new THREE.Mesh(shape, paint.material);
   mesh.name = "held-thing";

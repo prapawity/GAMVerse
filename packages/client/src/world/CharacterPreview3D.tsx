@@ -7,6 +7,7 @@ import { PetAnimator } from "../assets/figures/petAnimator";
 import { loadPetModel } from "../assets/figures/petRig";
 import { pickCharacterClips, shouldUseProceduralRig } from "./characterClips";
 import { CHARACTER_MAX_HEIGHT_M, fitCharacterModel } from "./characterModelFit";
+import { greeting } from "./people/personActivity";
 import { createProceduralHumanoidRig, updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
 
 type CharacterPreview3DProps = {
@@ -161,7 +162,7 @@ export function CharacterPreview3D({ characterId, pet = false, endpoint, label, 
       const delta = Math.min(clock.getDelta(), 0.05);
       mixer?.update(delta);
       // A greeting when the character is chosen, then it stands and breathes.
-      if (person) { shownS += delta; person.update({ motion: "stand", gesture: { id: "wave", elapsedS: shownS } }, delta, !reduceMotion); }
+      if (person) { shownS += delta; person.update(greeting(shownS, reduceMotion), delta, !reduceMotion); }
       if (animal) { shownS += delta; animal.update({ clip: shownS < PET_GREETING_S ? "happy" : "stand", stride: 0 }, delta, !reduceMotion); }
       if (proceduralRig && !reduceMotion) {
         proceduralPhase += delta * 1.8;

@@ -1,3 +1,4 @@
+import type { WebGLRenderer } from "three";
 import { ART_LAYER_PX, FacePacker, type PackedPlace } from "./facePacker";
 import { LayeredPixels } from "./layeredPixels";
 
@@ -13,6 +14,15 @@ export class ArtTexture {
     this.packer = new FacePacker(sidePx);
   }
   get texture() { return this.pictures.texture; }
+
+  /**
+   * Gives a new renderer all pictures. Three uploads only the layers written since the last upload to any renderer, so
+   * without this a second scene draws the models it shares with the first one in black.
+   */
+  uploadAllTo(renderer: Pick<WebGLRenderer, "initTexture">): void {
+    this.texture.clearLayerUpdates();
+    renderer.initTexture(this.texture);
+  }
 
   /** Stores one picture (0xRRGGBB per pixel, row 0 first) and returns where it lies. */
   add(width: number, height: number, pixels: Uint32Array): PackedPlace {

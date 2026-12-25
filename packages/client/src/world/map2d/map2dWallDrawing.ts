@@ -67,10 +67,11 @@ function drawPiece(ctx: CanvasRenderingContext2D, p: Map2dProjection, piece: Wal
     ctx.fillStyle = rgbHex(toneRgb(piece.cap, piece.post ? 0.9 : 0.8));
     ctx.fillRect(ground.left, ground.bottom - lift, ground.right - ground.left, lift);
   } else {
-    const canvas = wallFaceCanvas(piece.front, rows), repeats = Math.ceil((piece.length * ART_VOXELS_PER_M) / WALL_REPEAT_PX), start = worldToScreen(p, { x: piece.x - piece.length / 2, z: piece.z }).x;
+    const canvas = wallFaceCanvas(piece.front, rows), skipped = ((piece.patternFrom?.front ?? 0) * ART_VOXELS_PER_M) % WALL_REPEAT_PX, repeats = Math.ceil((skipped + piece.length * ART_VOXELS_PER_M) / WALL_REPEAT_PX);
+    const start = worldToScreen(p, { x: piece.x - piece.length / 2 - skipped / ART_VOXELS_PER_M, z: piece.z }).x;
     for (let i = 0; i < repeats; i += 1) {
-      const from = Math.round(start + i * WALL_REPEAT_PX * pixel), to = Math.min(ground.right, Math.round(start + (i + 1) * WALL_REPEAT_PX * pixel));
-      if (to > 0 && from < p.widthPx && to > from) ctx.drawImage(canvas, 0, 0, Math.min(WALL_REPEAT_PX, (to - from) / pixel), rows, from, ground.bottom - lift, to - from, lift);
+      const from = Math.max(ground.left, Math.round(start + i * WALL_REPEAT_PX * pixel)), to = Math.min(ground.right, Math.round(start + (i + 1) * WALL_REPEAT_PX * pixel)), u = i ? 0 : skipped;
+      if (to > 0 && from < p.widthPx && to > from) ctx.drawImage(canvas, u, 0, Math.min(WALL_REPEAT_PX - u, (to - from) / pixel), rows, from, ground.bottom - lift, to - from, lift);
     }
   }
   drawCap(ctx, { ...ground, top: ground.top - lift, bottom: ground.bottom - lift }, piece.cap, piece.axis, pixel);
@@ -131,7 +132,7 @@ function pieceItem(piece: WallPiece): Map2dWallDrawItem {
     draw(ctx, p, actors = []) {
       const faded = !seeThrough && actors.some((actor) => actor.local && hides(piece, actor));
       if (faded) { ctx.save(); ctx.globalAlpha = OCCLUDED_ALPHA; }
-      drawPiece(ctx, onLevelOf(p, piece, WALL_REACH_M), piece);
+      drawPiece(ctx, { ...p, heightAt: () => piece.groundM }, piece);
       if (faded) ctx.restore();
     },
   };

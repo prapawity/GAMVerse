@@ -68,3 +68,12 @@ test("vehicle handle synchronization invalidates cached editor layer world matri
     assert.equal(new Vector3().setFromMatrixPosition(root.children[0].matrixWorld).z, 8);
   }
 });
+
+test("the handles of a vehicle follow it up a hill and down again, each at its own height", () => {
+  const layers = new OfficeMapSceneLayers(new Group()), handles = [makeProp("vehicle"), makeProp("vehicle")];
+  handles[1]!.position.y = 0.6;
+  const heights = (riseM?: number) => { layers.syncVehicleHandles(handles, { x: 5, z: 8, riseM }); return handles.map(({ position }) => position.y); };
+  assert.deepEqual(heights(), [0, 0.6]);
+  assert.deepEqual(heights(1), [1, 1.6]);
+  assert.deepEqual(heights(0), [0, 0.6]);
+});

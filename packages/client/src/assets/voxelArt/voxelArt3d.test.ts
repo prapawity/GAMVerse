@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { ArtGrid, gridFaces } from "@gammyverse/shared";
 import { artGeometry } from "./artGeometry";
 import { ArtTexture } from "./artTexture";
+import { modelShape } from "./modelShape";
 import { ART_LAYER_PX, FacePacker, type PackedPlace } from "./facePacker";
 
 test("the packer never lets two pictures overlap, on one layer or across layers", () => {
@@ -35,7 +36,7 @@ test("pictures keep their colours when the texture grows", () => {
 test("every corner of a model points at its own picture and carries its effect and mean colour", () => {
   const texture = new ArtTexture();
   const faces = gridFaces(new ArtGrid(4, 4, 4).box(0, 0, 0, 4, 4, 4, 0x204060, 2));
-  const geometry = artGeometry(faces, texture);
+  const geometry = artGeometry(modelShape(faces), texture);
   const texel = geometry.getAttribute("artTexel"), mean = geometry.getAttribute("artMean");
   assert.equal(texel.count, faces.length * 4);
   assert.equal(geometry.index!.count, faces.length * 6);

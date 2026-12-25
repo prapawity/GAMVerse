@@ -40,6 +40,15 @@ test("covered room props neither load nor render, entry renders immediately and 
   assert.equal(indoors.started, true);
   assert.equal(visual.visible, true);
 });
+test("a round of slow models ends early, so that the frame goes on", () => {
+  const controller = new PropModelVisibility(), roadside = new RoadsideSceneryVisibility([]), offset = { x: 0, z: 0 };
+  const slow = Array.from({ length: 4 }, (_, i) => ({ propId: `slow-${i}`, position: { x: i, z: 0 }, started: false, start() { this.started = true; for (const until = performance.now() + 5; performance.now() < until;); } }));
+  const started = () => slow.filter((model) => model.started).length;
+  controller.update(0, false, undefined, offset, roadside, slow, [], [], offset);
+  assert.equal(started(), 1);
+  controller.update(PROP_RENDER_CULL_INTERVAL_MS, false, undefined, offset, roadside, slow, [], [], offset);
+  assert.deepEqual(slow.map((model) => model.started), [true, true, false, false], "the nearest first, one per round");
+});
 test("editing loads and renders every prop wherever the camera faces", () => {
   const controller = new PropModelVisibility();
   const far = pending("far", 100);

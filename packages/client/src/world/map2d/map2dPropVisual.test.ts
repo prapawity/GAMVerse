@@ -43,11 +43,11 @@ test("park water, paths and bridges use their own ground colors instead of green
 });
 
 test("generated park ponds use the actual tree models while user water stays water", async () => {
-  const { isCivicForestThicket, createCivicForestThicket, FOREST_TREES } = await import("../civicForest");
+  const { isCivicForestThicket, loadCivicForestThicket, FOREST_TREES } = await import("../civicForest");
   const generated = { id: "campus-civic-park-pond-3-1", asset: "civic-park-water", width: 6, depth: 8 };
   assert.ok(isCivicForestThicket(generated));
   assert.equal(isCivicForestThicket({ ...generated, id: "my-water" }), false);
-  const model = createCivicForestThicket(generated.width, generated.depth);
+  const model = await loadCivicForestThicket(generated.width, generated.depth);
   assert.equal(model.children.length, FOREST_TREES.length);
   assert.equal(model.userData.realScale, true);
   for (const [index, child] of model.children.entries()) {

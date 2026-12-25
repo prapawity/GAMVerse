@@ -30,40 +30,55 @@ const CORNER_SHADE = 0.09, FLOOR_SHADE = 0.08, EDGE_LIGHT = 1.1;
 
 /** `underside`: also the faces that look down, for limbs that lift off the floor. */
 export function gridFaces(model: ArtGrid, { underside = false } = {}): ArtFace[] {
-  const faces: ArtFace[] = [], filled = filledBox(model);
-  if (!filled) return faces;
+  const faces: ArtFace[] = [], found = survey(model);
+  if (!found) return faces;
   for (const axis of [0, 1, 2] as const) for (const facing of [-1, 1] as const) {
     // Nothing ever shows the underside of a model that stands on the floor.
     if (axis === 1 && facing === -1 && !underside) continue;
-    collectFaces(model, filled, axis, facing, faces);
+    collectFaces(model, found, axis, facing, faces);
   }
   return faces;
 }
 
-/** First and last filled cube along x, y and z. Many grids are mostly air, such as closed eyelids in the space of a head. */
-type FilledBox = { from: Vec3; to: Vec3 };
-function filledBox({ nx, ny, nz, cells }: ArtGrid): FilledBox | null {
+/** One mark per layer, for the side that looks down the axis and the one that looks up it. */
+type Sides = readonly [down: Uint8Array, up: Uint8Array];
+/** The first and last filled cube along x, y and z, and the layers with a cube that has nothing in front of it. */
+type Survey = { from: Vec3; to: Vec3; open: readonly [Sides, Sides, Sides] };
+
+/**
+ * One pass in the order of the memory. Large models have millions of cubes and only a few dozen layers with something
+ * to see, and many small grids are mostly air, such as closed eyelids in the space of a head.
+ */
+function survey({ nx, ny, nz, cells }: ArtGrid): Survey | null {
+  const sides = (layers: number): Sides => [new Uint8Array(layers), new Uint8Array(layers)], open = [sides(nx), sides(ny), sides(nz)] as const;
+  const [[west, east], [below, above], [north, south]] = open, storey = nx * nz;
   let x0 = nx, y0 = ny, z0 = nz, x1 = -1, y1 = -1, z1 = -1;
   for (let y = 0, i = 0; y < ny; y += 1) for (let z = 0; z < nz; z += 1) for (let x = 0; x < nx; x += 1, i += 1) {
     if (cells[i] === 0) continue;
     if (x < x0) x0 = x; if (x > x1) x1 = x;
     if (z < z0) z0 = z; if (z > z1) z1 = z;
     if (y < y0) y0 = y; y1 = y;
+    if (x === 0 || cells[i - 1] === 0) west[x] = 1;
+    if (x === nx - 1 || cells[i + 1] === 0) east[x] = 1;
+    if (y === 0 || cells[i - storey] === 0) below[y] = 1;
+    if (y === ny - 1 || cells[i + storey] === 0) above[y] = 1;
+    if (z === 0 || cells[i - nx] === 0) north[z] = 1;
+    if (z === nz - 1 || cells[i + nx] === 0) south[z] = 1;
   }
-  return x1 < 0 ? null : { from: [x0, y0, z0], to: [x1, y1, z1] };
+  return x1 < 0 ? null : { from: [x0, y0, z0], to: [x1, y1, z1], open };
 }
 
-function collectFaces(model: ArtGrid, { from, to }: FilledBox, axis: 0 | 1 | 2, facing: -1 | 1, faces: ArtFace[]): void {
+function collectFaces(model: ArtGrid, { from, to, open }: Survey, axis: 0 | 1 | 2, facing: -1 | 1, faces: ArtFace[]): void {
   const { nx, ny, nz, cells } = model;
   // In the plane of the face: (u, v) is (z, y) for sides, (x, z) for tops and (x, y) for fronts.
   const alongU = axis === 0 ? 2 : 0, alongV = axis === 1 ? 2 : 1, layers = [nx, ny, nz][axis]!, width = to[alongU] + 1, height = to[alongV] + 1;
   const at = (layer: number, u: number, v: number) => axis === 0 ? model.at(layer, v, u) : axis === 1 ? model.at(u, layer, v) : model.at(u, v, layer);
   // Every cube is looked at once per side, so the loops step through the cells directly instead of asking `at`.
   const steps = [1, nx * nz, nx], stepLayer = steps[axis]!, stepU = steps[alongU]!, stepV = steps[alongV]!, ahead = facing * stepLayer;
-  const done = new Uint8Array(width * height);
+  const done = new Uint8Array(width * height), hasFaces = open[axis][facing < 0 ? 0 : 1];
   for (let layer = from[axis]; layer <= to[axis]; layer += 1) {
+    if (!hasFaces[layer]) continue;
     const outermost = facing > 0 ? layer === layers - 1 : layer === 0;
-    let used = false;
     for (let v = from[alongV]; v < height; v += 1) for (let u = from[alongU], start = layer * stepLayer + v * stepV + u * stepU; u < width; u += 1, start += stepU) {
       if (cells[start] === 0 || (!outermost && cells[start + ahead] !== 0) || done[v * width + u]) continue;
       const effect = cellEffect(cells[start]!), corner = start, column = u;
@@ -80,10 +95,9 @@ function collectFaces(model: ArtGrid, { from, to }: FilledBox, axis: 0 | 1 | 2, 
         if (any) h = j + 1;
       }
       for (let j = 0; j < h; j += 1) done.fill(1, (v + j) * width + u, (v + j) * width + u + w);
-      used = true;
       faces.push(makeFace(model, at, axis, facing, layer, u, v, w, h, effect));
     }
-    if (used) done.fill(0);
+    done.fill(0);
   }
 }
 

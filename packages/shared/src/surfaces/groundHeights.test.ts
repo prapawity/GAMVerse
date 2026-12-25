@@ -3,7 +3,8 @@ import test from "node:test";
 import { campusWorldFromConfig, isPositionWalkable, readRoomLayout, type RoomLayout, type RoomLayoutFloor } from "../index.js";
 import { ART_VOXELS_PER_M } from "../voxelArt/artGrid.js";
 import { GROUND_TILE_PX, paintGroundSide, paintGroundTile } from "./groundPainter.js";
-import { BULGE_PX, groundHeight, planGround } from "./groundPlan.js";
+import { FLOOR_LOOKS, type FloorLookId } from "./floorLooks.js";
+import { BULGE_PX, changesHeight, groundHeight, planGround } from "./groundPlan.js";
 import { groundRelief } from "./groundRelief.js";
 import { levelBlockers, MAX_STEP_M } from "./levelBlockers.js";
 import { MAX_FLOOR_RISE_M } from "./readSurfaces.js";
@@ -36,6 +37,14 @@ test("the ground is as high as the floor on top of it, and steps climb evenly", 
   assert.equal(at(0, -12), 0, "a path has a painted edge, not a real one");
   assert.equal(groundHeight(garden([]))(3, 3), 0);
   assert.equal(groundHeight({ ...EVERYTHING, ground: undefined })(-4, 0), 0, "older maps stay flat");
+});
+
+test("exactly the floors that lie higher or lower than the ground are said to change it", () => {
+  for (const look of Object.keys(FLOOR_LOOKS) as FloorLookId[]) {
+    const layout = garden([floor("one", 0, 0, 6, 6, look)]), at = groundHeight(layout);
+    assert.equal(changesHeight(layout.floors![0]!), at(0, 0) !== 0 || at(-2.95, 0) !== 0, look);
+  }
+  assert.ok(changesHeight(floor("raised", 0, 0, 6, 6, "parquet", { rise: 0.5 })));
 });
 
 test("the pieces for 3D cover the map once, at the height one stands on, and every difference has a side", () => {

@@ -66,6 +66,16 @@ test("walking, turning, sitting and a raised hand each change the picture", () =
   assert.equal(body(walk(1)).canvas, drawn[1], "a picture is painted once and used again");
 });
 
+test("the thing in the hand is part of the picture, and each has a picture of its own", () => {
+  const empty = body(player()).canvas, coffee = body(player({ thing: "coffee" })).canvas;
+  assert.notEqual(coffee, empty);
+  assert.notDeepEqual(coffee.data, empty.data);
+  assert.equal(body(player({ thing: "coffee" })).canvas, coffee, "it is painted once");
+  assert.notDeepEqual(body(player({ thing: "umbrella-open" })).canvas.data, coffee.data);
+  assert.notDeepEqual(body(player({ thing: "coffee", gesture: { id: "drink", elapsedS: 1.4 } })).canvas.data, coffee.data);
+  assert.equal(body(player({ thing: "no-such-thing" })).canvas, empty);
+});
+
 test("dancing and breathing follow the clock, and stand still without one", () => {
   const dancing = (danceElapsedS: number) => body(player({ visual: { motion: "idle", stridePhaseRad: 0, danceElapsedS } })).canvas;
   assert.notEqual(dancing(0), dancing(0.4));
@@ -76,6 +86,12 @@ test("dancing and breathing follow the clock, and stand still without one", () =
   beginMap2dSpriteFrame();
   body(player());
   assert.equal(endMap2dSpriteFrame().moving, false);
+  beginMap2dSpriteFrame();
+  body(player({ gesture: { id: "wave", elapsedS: 0.5 } }));
+  assert.equal(endMap2dSpriteFrame().moving, true, "a gesture moves even where idle movement is off");
+  beginMap2dSpriteFrame();
+  body(player({ gesture: { id: "wave", elapsedS: 9 } }));
+  assert.equal(endMap2dSpriteFrame().moving, false, "it is over");
 });
 
 test("people on a seat or in bed throw no shadow on the floor", () => {

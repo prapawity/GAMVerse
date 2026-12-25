@@ -1,7 +1,8 @@
-import { facingOf, characterLook, personSprite, personSpriteParts, pictureOf, poseOf, GROUND_SHADOW, type Facing, type PersonMoment, type PersonSpriteParts } from "@gammyverse/shared";
+import { facingOf, characterLook, heldPart, personSprite, personSpriteParts, pictureOf, poseOf, GROUND_SHADOW, type Facing, type PersonMoment, type PersonSpriteParts } from "@gammyverse/shared";
 import { blit, paintCanvas, withinBudget, type Picture } from "./spriteCanvas";
 
 // People on the 2D map, painted from the same figures and poses as in 3D: one small picture per look, facing and moment.
+// The name of a moment (pictureOf) also names the thing in the hand.
 
 type PersonPicture = { body: Picture; shadow: Picture };
 /** About 8 KB each; the least recently shown ones go first. */
@@ -14,7 +15,7 @@ const lastShown = new Map<string, PersonPicture>();
 function paint(characterId: string, facing: Facing, moment: PersonMoment): PersonPicture {
   let own = parts.get(characterId);
   if (!own) parts.set(characterId, own = personSpriteParts(characterLook(characterId)));
-  const sprite = personSprite(own, poseOf(moment), facing), dark = ((Math.round(GROUND_SHADOW.alpha * 255) << 24) | GROUND_SHADOW.colour) >>> 0;
+  const pose = poseOf(moment), sprite = personSprite(own, pose, facing, moment.thing && heldPart(moment.thing, pose.inUse)), dark = ((Math.round(GROUND_SHADOW.alpha * 255) << 24) | GROUND_SHADOW.colour) >>> 0;
   return {
     body: { canvas: paintCanvas(sprite.width, sprite.height, (i) => sprite.pixels[i]!), originX: sprite.footX, originY: sprite.footY },
     shadow: { canvas: paintCanvas(sprite.shadowWidth, sprite.shadowHeight, (i) => (sprite.shadow[i] ? dark : 0)), originX: sprite.shadowX, originY: sprite.shadowZ },

@@ -3230,7 +3230,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (framePolicy.update3dAnimation && animation) restoreAvatarDance(animation, dancing);
         if (framePolicy.update3dAnimation && animation?.person) {
           if (moving) animation.phase = advanceStride(animation.phase, Math.hypot(renderX - current.x, renderZ - current.z) * avatarPoseBlend(delta, id === localId), delta);
-          animation.person.update(personActivity({ moving, sprinting, seated: Boolean(sittingProp), working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, stride: animation.phase }), delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
+          animation.person.update(personActivity({ moving, sprinting, seated: Boolean(sittingProp), working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, talking: Boolean(speakingBubble?.visible), stride: animation.phase }), delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
         }
         if (framePolicy.update3dAnimation && animation?.proceduralRig) {
           const idleEnabled = idleAnimationsEnabledRef.current;

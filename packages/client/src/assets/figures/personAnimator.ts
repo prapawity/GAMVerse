@@ -1,11 +1,13 @@
 import * as THREE from "three";
-import { ART_VOXELS_PER_M, movedBack, PERSON_JOINTS, PERSON_SKELETON, personMoment, placePerson, poseOf, type JointPose, type PersonActivity, type PersonPose } from "@gammyverse/shared";
+import { ART_VOXELS_PER_M, handThing, PALM, PERSON_EXTRAS, PERSON_JOINTS, PERSON_SKELETON, personMoment, poseOf, showsExtra, type HandThingId, type JointPose, type PersonActivity, type PersonExtra, type PersonPose } from "@gammyverse/shared";
 import { HIDDEN_SCALE, SHOWN_SCALE } from "./figureRig";
+import { heldThingMesh } from "./heldThing";
 
 const METRE = 1 / ART_VOXELS_PER_M;
 /** Time in which one pose flows into the next. */
 const FADE_S = 0.18;
-const FACES = ["closed", "happy", "mouth"] as const;
+/** From the right elbow, where the forearm's bone lies, to the palm. */
+const TO_PALM = new THREE.Vector3(...PALM).sub(new THREE.Vector3(...PERSON_SKELETON.foreR.at)).multiplyScalar(METRE);
 
 type MovingBone = { bone: THREE.Bone; rest: THREE.Vector3; fromTurn: THREE.Quaternion; fromPlace: THREE.Vector3 };
 const euler = new THREE.Euler(), turn = new THREE.Quaternion(), place = new THREE.Vector3();
@@ -13,9 +15,10 @@ const euler = new THREE.Euler(), turn = new THREE.Quaternion(), place = new THRE
 /** Moves one copy of a person's figure by the shared poses. Allocates only the small pose object per frame. */
 export class PersonAnimator {
   private readonly joints: ReadonlyMap<string, MovingBone>;
-  private readonly faces: ReadonlyMap<string, THREE.Object3D>;
+  private readonly extras: ReadonlyMap<PersonExtra, THREE.Object3D>;
   private readonly mixer: THREE.AnimationMixer | null;
   private readonly move: THREE.AnimationAction | null;
+  private thing: { key: string; mesh: THREE.Mesh } | null = null;
   private shown = "";
   private faded = 1;
   /** Different per person, so that a crowd does not breathe in step. */
@@ -28,7 +31,7 @@ export class PersonAnimator {
       const bone = find(name);
       return bone ? [[name, { bone, rest: bone.position.clone(), fromTurn: bone.quaternion.clone(), fromPlace: bone.position.clone() }] as const] : [];
     }));
-    this.faces = new Map(FACES.flatMap((name) => { const bone = find(name); return bone ? [[name, bone] as const] : []; }));
+    this.extras = new Map(PERSON_EXTRAS.flatMap((name) => { const bone = find(name); return bone ? [[name, bone] as const] : []; }));
     this.mixer = signature ? new THREE.AnimationMixer(model) : null;
     this.move = signature && this.mixer ? this.mixer.clipAction(signature) : null;
   }
@@ -40,6 +43,7 @@ export class PersonAnimator {
       if (!this.move!.isRunning()) this.move!.reset().play();
       this.mixer!.update(lively ? deltaS : 0);
       this.shown = "signature";
+      this.carry(undefined, false);
       return;
     }
     // Stopping puts every bone back to where it was, effects hidden.
@@ -52,14 +56,26 @@ export class PersonAnimator {
       this.shown = name;
     }
     this.faded = Math.min(1, this.faded + deltaS / FADE_S);
-    this.write(poseOf(moment), this.faded * this.faded * (3 - 2 * this.faded));
+    const pose = poseOf(moment);
+    this.carry(moment.thing, pose.inUse === true);
+    this.write(pose, this.faded * this.faded * (3 - 2 * this.faded));
   }
 
   private write(pose: PersonPose, blend: number): void {
     for (const name of PERSON_JOINTS) this.turnBone(name, pose[name], blend);
-    const { body, held } = placePerson(pose), palm = movedBack(body, [held[9], held[10], held[11]]);
-    this.turnBone("held", { turn: pose.held, shift: palm }, 1);
-    for (const [name, bone] of this.faces) bone.scale.setScalar((name === "mouth" ? pose.mouth : pose.eyes === name) ? SHOWN_SCALE : HIDDEN_SCALE);
+    this.turnBone("held", { turn: pose.held }, blend);
+    const arm = this.joints.get("armR"), fore = this.joints.get("foreR"), held = this.joints.get("held");
+    // The palm follows from the bones as they are now, so the thing stays in the hand while one pose flows into the next.
+    if (arm && fore && held) held.bone.position.copy(TO_PALM).applyQuaternion(fore.bone.quaternion).add(fore.bone.position).applyQuaternion(arm.bone.quaternion).add(arm.bone.position);
+    for (const [extra, bone] of this.extras) bone.scale.setScalar(showsExtra(extra, pose) ? SHOWN_SCALE : HIDDEN_SCALE);
+  }
+
+  private carry(id: HandThingId | undefined, inUse: boolean): void {
+    const key = id ? `${id}${inUse && handThing(id)?.inUse ? "!" : ""}` : "", hand = this.joints.get("held")?.bone;
+    if (key === (this.thing?.key ?? "") || !hand) return;
+    this.thing?.mesh.removeFromParent();
+    this.thing = id ? { key, mesh: heldThingMesh(id, key.endsWith("!")) } : null;
+    if (this.thing) hand.add(this.thing.mesh);
   }
 
   private turnBone(name: string, pose: JointPose | undefined, blend: number): void {

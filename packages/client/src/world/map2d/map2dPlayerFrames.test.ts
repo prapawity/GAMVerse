@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Map2dPlayer } from "./map2dAvatarVisual";
 import { Map2dPlayerFrames } from "./map2dPlayerFrames";
 
 const DELTA_S = 1 / 60;
@@ -33,4 +34,17 @@ test("walking cues follow smoothed poses without mutating authority, then settle
   for (let index = 0; index < 120; index += 1) frames.update(targets, "alice", DELTA_S);
   assert.equal(rendered?.visual.motion, "idle");
   assert.equal(frames.update(targets, "alice", DELTA_S), false);
+});
+
+test("a thing in the hand and the course of a gesture reach the picture", () => {
+  const frames = new Map2dPlayerFrames(), player: Map2dPlayer = { x: 0, z: 0, rotation: 0, displayName: "Alice", username: "alice" }, targets = new Map([["alice", player]]), update = () => frames.update(targets, "alice", DELTA_S);
+  update();
+  assert.equal(update(), false);
+  player.thing = "coffee";
+  assert.equal(update(), true);
+  player.gesture = { id: "drink", elapsedS: 0.2 };
+  assert.equal(update(), true);
+  player.gesture = { id: "drink", elapsedS: 0.4 };
+  assert.equal(update(), false, "its course asks for 12 pictures a second (markMoving), not for every frame");
+  assert.deepEqual({ thing: frames.players.get("alice")?.thing, gesture: frames.players.get("alice")?.gesture }, { thing: "coffee", gesture: { id: "drink", elapsedS: 0.4 } });
 });

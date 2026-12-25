@@ -14,6 +14,8 @@ export type ArtEffect = (typeof ART_EFFECT)[keyof typeof ART_EFFECT];
 
 const SOLID = 1 << 24;
 const EFFECT_SHIFT = 25;
+/** Set on the cubes of a part that keeps a line of its own around it in a sprite: what somebody holds in front of their clothes. */
+export const LINED = 1 << 28;
 
 /** A colour, null to cut a hole, or a function of the cube's place. The function's null leaves that cube as it is. */
 export type ArtPaint = Rgb | null | ((x: number, y: number, z: number, u: number, v: number, w: number) => Rgb | null);

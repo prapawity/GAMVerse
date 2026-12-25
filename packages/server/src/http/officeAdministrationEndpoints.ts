@@ -1,5 +1,6 @@
 import { logServerError, logServerEvent } from "../infra/logger.js";
 import { deleteOffice, listDeletedOffices, restoreDeletedOffice } from "../offices/deletedOffices.js";
+import { keepUnsavedWork } from "../offices/keptWork.js";
 import { OfficeActionError } from "../offices/officeActionError.js";
 import { handOverOffice } from "../offices/ownership.js";
 import { readPeopleInside } from "../offices/peopleInside.js";
@@ -18,7 +19,7 @@ type Session = { username: string; role: string };
 type Answer = { status?: number; body: unknown };
 type Handler = (request: HttpRequest, response: HttpResponse) => Promise<void>;
 type App = Record<"get" | "post" | "patch" | "delete", (path: string, handler: Handler) => void>;
-const actions = { createOfficeInvite, setOfficeMemberRole, removeOfficeMember, deleteOffice, listDeletedOffices, restoreDeletedOffice, handOverOffice, listOfficeRevisions, restoreOfficeRevision, readPeopleInside };
+const actions = { createOfficeInvite, setOfficeMemberRole, removeOfficeMember, deleteOffice, listDeletedOffices, restoreDeletedOffice, handOverOffice, listOfficeRevisions, restoreOfficeRevision, readPeopleInside, keepUnsavedWork };
 type Dependencies = { session(request: HttpRequest): Promise<Session | null>; /** False when the open office did not answer at once. */ notify(action: string, body: Record<string, unknown>): Promise<boolean>; actions: typeof actions; inviteLimiter: ReturnType<typeof createWriteRateLimiter> };
 
 /** Members, invitations, handing over, deleting, and bringing back. The repository functions check office and role. */
@@ -81,6 +82,11 @@ export function registerOfficeAdministrationEndpoints(app: App, options: Pick<De
   route("get", "/offices/deleted", async (session) => ({ body: { offices: await d.actions.listDeletedOffices(session.username, maintainer(session)) } }));
   route("post", `${PATH}/restore`, async (session, request) => ({ body: { name: await d.actions.restoreDeletedOffice(session.username, maintainer(session), request.params.officeId!) } }));
   route("get", `${PATH}/versions`, async (session, request) => ({ body: { versions: await d.actions.listOfficeRevisions(session.username, maintainer(session), request.params.officeId!) } }));
+  // The kind stands last in the path, so the size limits of the map and of the furniture hold here as well.
+  route("post", `${PATH}/versions/kept/:kind`, async (session, request) => {
+    const { officeId, kind } = request.params;
+    return { status: 201, body: { kept: await d.actions.keepUnsavedWork(session.username, maintainer(session), officeId!, kind, request.body) } };
+  });
   route("post", `${PATH}/versions/:versionId/restore`, async (session, request) => {
     const { officeId, versionId } = request.params;
     const result = await d.actions.restoreOfficeRevision(session.username, maintainer(session), officeId!, versionId);

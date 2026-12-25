@@ -3,6 +3,12 @@ export const MEETING_ACTION_ITEM_MAX_COUNT = 40;
 export const MEETING_ACTION_ITEM_MAX_CHARS = 160;
 export const MEETING_ACTION_ITEM_MAX_ASSIGNEE_CHARS = 48;
 
+export const MEETING_TASK_WORDS = {
+  removed: (text: string) => `Removed: ${text}.`,
+  undo: "Undo",
+  listFull: `The list holds ${MEETING_ACTION_ITEM_MAX_COUNT} tasks. Remove another one first, then this one can come back.`,
+};
+
 export type MeetingActionItem = { id: string; text: string; done: boolean; assignee?: string; dueAt?: string };
 
 function isDateOnly(value: string) {

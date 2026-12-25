@@ -12,7 +12,7 @@ function keyboard(open: { dialog?: boolean } = {}) {
   Object.assign(globalThis, { document: { querySelector: () => (open.dialog ? {} : null) } });
   const target = { addEventListener: (_: string, on: (event: KeyboardEvent) => void) => listeners.add(on), removeEventListener: (_: string, on: (event: KeyboardEvent) => void) => listeners.delete(on) } as unknown as Window;
   const stop = listenForViewKeys(target, () => state, { toggleView: () => did.push("view"), setToyBox: (box) => did.push(box ? "open" : "close") });
-  const press = (code: string, inField = false) => { const event = { code, key: code.replace("Key", "").toLowerCase(), repeat: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, target: { closest: () => (inField ? {} : null) } }; for (const on of listeners) on(event as unknown as KeyboardEvent); };
+  const press = (code: string, inField = false, ctrlKey = false) => { const event = { code, ctrlKey, key: code.replace("Key", "").toLowerCase(), repeat: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, target: { closest: () => (inField ? {} : null) } }; for (const on of listeners) on(event as unknown as KeyboardEvent); };
   return { press, did, state, target, stop: () => { stop(); Object.assign(globalThis, { document: before }); }, listeners };
 }
 
@@ -20,6 +20,7 @@ test("V and B answer at once, but not in a text field", () => {
   const keys = keyboard();
   keys.press("KeyV", true);
   keys.press("KeyB", true);
+  keys.press("KeyV", false, true); // Ctrl and V belong to the browser
   assert.deepEqual(keys.did, []);
   keys.press("KeyB");
   keys.press("KeyV");

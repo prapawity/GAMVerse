@@ -16,7 +16,8 @@ interface WorldControlsProps {
   activeFloatingGroup: "character" | "edit" | "zoom" | null;
   setActiveFloatingGroup: Dispatch<SetStateAction<"character" | "edit" | "zoom" | null>>;
   canEditMap: boolean;
-  mapEditorUsername: string | null;
+  /** The shown name of whoever edits the map now. */
+  mapEditorName: string | null;
   mapEditLockPending: boolean;
   onEditMap?: () => void;
   onModifyProps?: () => void;
@@ -28,17 +29,21 @@ interface WorldControlsProps {
   onCancelTravel?: () => void;
 }
 
-function EditingControls({ canEditMap, onEditMap, onModifyProps, activeFloatingGroup, setActiveFloatingGroup, mapEditorUsername, mapEditLockPending, appPaused }: WorldControlsProps) {
+/** Stands beside the grey button, because nobody finds a reason that only hovering shows. */
+export const editorBusyText = (name: string) => `${name} is editing the map now.`;
+
+function EditingControls({ canEditMap, onEditMap, onModifyProps, activeFloatingGroup, setActiveFloatingGroup, mapEditorName, mapEditLockPending, appPaused }: WorldControlsProps) {
   if (!(canEditMap && onEditMap || onModifyProps)) return null;
-  const editMapLabel = mapEditorUsername ? `Map is being edited by ${mapEditorUsername}` : "Edit map";
+  const editMapLabel = "Edit map";
   return <div className={`world-control-group${activeFloatingGroup === "edit" ? " is-active" : ""}`}>
           {activeFloatingGroup === "edit" && <div className="world-control-actions" id="map-edit-actions" role="group" aria-label="Editing actions">
             {onModifyProps && <button type="button" className="modify-props-control" aria-label="Modify props" title="Modify props" disabled={appPaused} onClick={() => { setActiveFloatingGroup(null); onModifyProps(); }}>
               <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/><path d="M13 7 17 11"/></svg>
             </button>}
-            {canEditMap && onEditMap && <button type="button" className="edit-map-control" aria-label={editMapLabel} title={editMapLabel} disabled={appPaused || mapEditLockPending || Boolean(mapEditorUsername)} onClick={() => { setActiveFloatingGroup(null); onEditMap(); }}>
+            {canEditMap && onEditMap && <button type="button" className="edit-map-control" aria-label={editMapLabel} title={editMapLabel} aria-describedby={mapEditorName ? "map-edit-reason" : undefined} disabled={appPaused || mapEditLockPending || Boolean(mapEditorName)} onClick={() => { setActiveFloatingGroup(null); onEditMap(); }}>
               <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6.5 8 4l8 2.5L21 4v13.5L16 20l-8-2.5L3 20V6.5Z"/><path d="M8 4v13.5M16 6.5V20M12.4 13.6l5.9-5.9 2 2-5.9 5.9-2.6.6.6-2.6Z"/></svg>
             </button>}
+            {canEditMap && mapEditorName && <span id="map-edit-reason" role="status" className="world-control-reason">{editorBusyText(mapEditorName)}</span>}
           </div>}
           <button type="button" className="world-control-trigger" aria-label="Editing tools" title="Editing tools" disabled={appPaused} aria-expanded={activeFloatingGroup === "edit"} aria-controls="map-edit-actions" onClick={() => setActiveFloatingGroup((group) => group === "edit" ? null : "edit")}>
             <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/><path d="M13 7 17 11"/></svg>

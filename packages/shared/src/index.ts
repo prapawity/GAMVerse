@@ -2,6 +2,7 @@ export { AIRFIELD_PAD_RADIUS_M, CIVIC_TRACK_WIDTH_M, campusCivicDesign } from ".
 import { WEAPON_PRESETS } from "./weaponPresets.js";
 export * from "./weaponPresets.js";
 export * from "./officeShareLinks.js";
+export * from "./propContent.js";
 export * from "./officeConnection.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
@@ -610,7 +611,7 @@ export function isValidMovementInput(value: unknown): value is MovementInput {
 export * from "./accountUsername.js";
 export * from "./entryRefusal.js";
 export * from "./entryLink.js";
-export { isCreateMeetingReservation, MEETING_RESERVATION_MAX_AHEAD_MS, MEETING_RESERVATION_MIN_DURATION_MS, MEETING_RESERVATION_MAX_DURATION_MS, MEETING_RESERVATION_MAX_TITLE_CHARS, MEETING_RESERVATION_MAX_ATTENDEES, type CreateMeetingReservation } from "./meetingReservations.js";
+export { BOOKING_NOTICES_EVENT, type BookingNotice, isCreateMeetingReservation, MEETING_RESERVATION_MAX_AHEAD_MS, MEETING_RESERVATION_MIN_DURATION_MS, MEETING_RESERVATION_MAX_DURATION_MS, MEETING_RESERVATION_MAX_TITLE_CHARS, MEETING_RESERVATION_MAX_ATTENDEES, type CreateMeetingReservation } from "./meetingReservations.js";
 export { countMeetingRoomSeats, countMeetingRoomSeatsFromConfig } from "./meetingRoomCapacity.js";
 
 export * from "./desks.js";

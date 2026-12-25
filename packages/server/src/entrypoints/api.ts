@@ -460,7 +460,7 @@ function configureApi() {
       });
       registerDeskAssignmentEndpoints(app);
       registerDeskEndpoints(app, officeId => notifyRealtime("offices/map", { officeId }), { limiter: deskChangeLimiter });
-      registerMeetingReservationEndpoints(app);
+      registerMeetingReservationEndpoints(app, { notify: notifyRealtime });
       app.post("/offices/:officeId/desk-zones/:zoneId/claim", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }

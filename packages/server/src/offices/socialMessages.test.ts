@@ -76,7 +76,7 @@ test("social failures expose fixed labels and never raw exception text", async (
   room.handlers.get("spotlight")!(client, { invalid: true });
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(sent, [
-    { error: "Chat could not be sent." },
+    { error: "Chat could not be sent.", reason: "failed" },
     { error: "Spotlight command failed." },
   ]);
   unregisterSocialMessages(room, "error-fixture");

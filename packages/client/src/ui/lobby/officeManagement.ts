@@ -3,7 +3,7 @@ import { requestJson } from "../entry/plainRequest";
 
 export type ManagedOffice = { id: string; name: string; ownerUsername: string; role: "owner" | "admin" | "user" | "maintainer" };
 export type ManagedMember = { username: string; role: "owner" | "admin" | "user"; joinedAt: string | null };
-export type OfficeVersion = { id: string; kind: "props" | "map"; itemCount: number; replacedBy: string; replacedAt: string };
+export type OfficeVersion = { id: string; kind: "props" | "map"; itemCount: number; replacedBy: string; replacedAt: string; /** Work that replacedBy could not save because somebody else was faster. It was never what the office showed. */ setAside?: boolean };
 export type DeletedOffice = { id: string; name: string; ownerUsername: string; deletedAt: string; removedAt: string };
 
 /** A change that is stored, but that the open office did not hear about. */
@@ -53,6 +53,11 @@ const count = (value: number, one: string, many: string) => `${value.toLocaleStr
 export function versionTitle(version: OfficeVersion): string {
   return version.kind === "props" ? `Furniture, ${count(version.itemCount, "item", "items")}` : `Map, ${count(version.itemCount, "room", "rooms")}`;
 }
+/** Whose version this is and when it was put away. */
+export function versionOrigin(version: OfficeVersion, when: string): string {
+  return version.setAside ? `Kept by ${version.replacedBy}, ${when}. Not used yet.` : `${when}, before a change by ${version.replacedBy}`;
+}
 export function versionQuestion(version: OfficeVersion): string {
+  if (version.setAside) return `Use this ${version.kind === "props" ? "furniture" : "map"}? Everybody in the office sees it at once. What is there now is kept in this list.`;
   return `Put the ${version.kind === "props" ? "furniture" : "map"} back as it was then? Everybody in the office sees it at once. What is there now is kept in this list.`;
 }

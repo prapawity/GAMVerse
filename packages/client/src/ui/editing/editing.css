@@ -1,0 +1,19 @@
+/* The old screens are replaced soon; this only makes the messages of the editors readable where they stand. */
+.editor-question { display: grid; gap: 14px; max-width: 520px; }
+.editor-question p { font-size: 18px; line-height: 1.45; margin: 0; }
+.editor-question-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.editor-question-actions .lobby-button { min-height: 48px; font-size: 18px; }
+.editor-message { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 18px; line-height: 1.35; color: #23110a; }
+.editor-message.is-problem { padding: 8px 12px; border-radius: 10px; background: #fff3d6; border: 2px solid #7a160f; }
+.editor-toast { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 80; max-width: min(640px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 12px; border: 2px solid #4a2510; background: #ffcf4d; color: #23110a; font-size: 18px; }
+.world-control-reason { padding: 8px 12px; border-radius: 10px; border: 2px solid #4a2510; background: #fff3d6; color: #23110a; font-size: 18px; white-space: nowrap; }
+/* Above the header with its voice list, which covered the Save button and every message of the map editor. */
+:root .office-experience .map-edit-controls { z-index: 46; }
+.map-edit-finish-group { flex-wrap: wrap; }
+.map-edit-finish-group .editor-message { max-width: 620px; white-space: normal; }
+/* The bar grows by a line when it has something to say; the panel of the chosen room must not cover its buttons. */
+:root .office-experience .map-edit-mode-bar { z-index: 11; }
+/* What the editor says stands above its buttons, so that a long sentence does not squeeze them. */
+:root .office-experience .modify-props-footer { flex-direction: column; align-items: stretch; gap: 10px; }
+.modify-props-footer > div { display: flex; justify-content: flex-end; }
+.modify-props-footer button { white-space: nowrap; }

@@ -38,7 +38,8 @@ import { personOnScreen } from "./map2dVisiblePeople";
 import { MARKER, strokeMarker } from "./map2dMarkers";
 import { Map2dZoomRest } from "./map2dZoomRest";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
-import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, pickMap2dProp, propBoxOnScreen, type Map2dPropMove } from "./map2dPropEditing";
+import type { PreviewSet } from "../setPreview";
+import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, drawMap2dSetGhost, map2dPropMoveTarget, pickMap2dProp, propBoxOnScreen, type Map2dPropMove } from "./map2dPropEditing";
 import { placementFeedback, type PlacementFeedback } from "../placementFeedback";
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
 import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
@@ -65,6 +66,8 @@ export type Map2dFrame = {
   lockedZoneIds?: readonly string[];
   /** Props editor: the catalog prop armed for placement, and the current selection. */
   placingAsset?: string | null;
+  /** A ready-made set in hand; it takes the place of the single prop under the pointer. */
+  previewSet?: PreviewSet;
   selectedPropIds?: readonly string[];
   visible: boolean;
   view: "2d" | "3d";
@@ -309,6 +312,8 @@ export class Map2dRenderer {
     }
     const asset = state.placingAsset, hover = this.hoverWorld, layout = state.layout;
     if (!asset || !hover || !layout) return;
+    const set = state.previewSet?.(hover);
+    if (set) { drawMap2dSetGhost(ctx, p, set); return; }
     const key = `${asset}|${hover.x.toFixed(2)}|${hover.z.toFixed(2)}|${props.length}`;
     if (this.ghostFeedback?.key !== key || this.ghostFeedback.layout !== layout) this.ghostFeedback = { key, layout, feedback: placementFeedback(asset, hover.x, hover.z, layout) };
     drawMap2dPlacementGhost(ctx, p, asset, hover, this.ghostFeedback.feedback);

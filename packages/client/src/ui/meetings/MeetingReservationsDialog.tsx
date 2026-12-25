@@ -1,12 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { WorkspaceDialog } from "../workspace/WorkspaceDialog";
 import type { RoomLayoutZone } from "@gammyverse/shared";
+import { bookAgain, BOOKING_UNDO_MS, BOOKING_WORDS, giveBackRoom } from "./meetingBookings";
+import { putBack, takeOut, useRemovals, type Removed } from "./undoRemoval";
 import { isMeetingRoomAvailable } from "./meetingRoomAvailability";
 import { buildMeetingCalendarEvent, meetingCalendarFilename } from "./meetingCalendarEvent";
 import { createMeetingRoomUrl } from "./meetingRoute";
 import { plainText } from "../entry/plainRequest";
 
-type Reservation = { id: string; zoneId: string; zoneName: string; title: string; attendeeCount: number; createdBy: string; startsAt: string; endsAt: string };
+type Reservation = { id: string; zoneId: string; zoneName: string; title: string; attendeeCount: number; createdBy: string; createdByName?: string; startsAt: string; endsAt: string };
 
 function toLocalDateTime(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -35,7 +37,7 @@ function downloadCalendarEvent(reservation: Reservation, officeId: string, offic
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export function MeetingReservationsDialog({ endpoint, officeId, officeName, username, role, zones, capacities, onClose, onGoToRoom }: {
+export function MeetingReservationsDialog({ endpoint, officeId, officeName, username, role, zones, capacities, onClose, onGoToRoom, onWriteTo }: {
   endpoint: string;
   officeId: string;
   officeName: string;
@@ -45,9 +47,13 @@ export function MeetingReservationsDialog({ endpoint, officeId, officeName, user
   capacities: Readonly<Record<string, number>>;
   onClose(): void;
   onGoToRoom(zoneId: string): void;
+  onWriteTo(username: string): void;
 }) {
   const slot = initialSlot();
   const [reservations, setReservations] = useState<Reservation[]>([]);
+  const latestRef = useRef(reservations);
+  latestRef.current = reservations;
+  const removals = useRemovals<Reservation>(BOOKING_UNDO_MS);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,20 +99,32 @@ export function MeetingReservationsDialog({ endpoint, officeId, officeName, user
     finally { setBusy(false); }
   };
 
-  const cancelReservation = async (reservation: Reservation) => {
+  const bookingUrl = (id: string) => `${endpoint}/offices/${officeId}/meeting-reservations/${id}`;
+  const giveBack = async (reservation: Reservation) => {
     setBusy(true); setError(null);
-    try {
-      const response = await fetch(`${endpoint}/offices/${officeId}/meeting-reservations/${reservation.id}`, { method: "DELETE", credentials: "include" });
-      const result = await response.json().catch(() => ({})) as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Could not cancel this reservation.");
-      setReservations(current => current.filter(item => item.id !== reservation.id));
-    } catch (cause) { setError(plainText(cause, "Could not cancel this reservation.")); }
-    finally { setBusy(false); }
+    const problem = await giveBackRoom(bookingUrl(reservation.id));
+    setBusy(false);
+    if (problem) setError(problem.text);
+    if (problem?.retry) return;
+    const { items, removed } = takeOut(latestRef.current, reservation.id);
+    setReservations(items);
+    if (removed && !problem) removals.offer(removed);
   };
+  const undo = async (removed: Removed<Reservation>) => {
+    setBusy(true); setError(null);
+    const problem = await bookAgain(bookingUrl(removed.item.id));
+    setBusy(false);
+    if (problem) setError(problem.text);
+    else setReservations(current => putBack(current, removed));
+    if (!problem?.retry) removals.settle();
+  };
+  const givenBack = removals.latest;
 
   return <WorkspaceDialog labelledBy="meeting-reservations-title" onClose={onClose} className="meeting-reservations-dialog">
     <header className="meeting-reservations-header"><div><span className="eyebrow">ROOM SCHEDULE · {officeName}</span><h2 id="meeting-reservations-title">Reserve a meeting room</h2><p>Times are shown in your local timezone. Reservations are visible to office members.</p></div><button type="button" aria-label="Close room reservations" onClick={onClose}>×</button></header>
     {error && <p className="meeting-reservations-error" role="alert">{error}</p>}
+    {givenBack && <p className="meeting-reservations-undo" role="status">{BOOKING_WORDS.givenBack(givenBack.item.title, givenBack.item.zoneName)} <button type="button" disabled={busy} onClick={() => void undo(givenBack)}>{BOOKING_WORDS.undo}</button>
+      {givenBack.item.createdBy !== username && <> {BOOKING_WORDS.told(givenBack.item.createdByName ?? givenBack.item.createdBy)} <button type="button" onClick={() => { onClose(); onWriteTo(givenBack.item.createdBy); }}>{BOOKING_WORDS.writeTo(givenBack.item.createdByName ?? givenBack.item.createdBy)}</button></>}</p>}
     <form className="meeting-reservations-form" onSubmit={event => void createReservation(event)}>
       <label>Meeting title<input value={title} onChange={event => setTitle(event.target.value)} minLength={2} maxLength={96} required placeholder="Weekly sync" /></label>
       <label>Room<select value={zoneId} onChange={event => setZoneId(event.target.value)} disabled={!zones.length}><option value="">Choose a room</option>{zones.map(zone => <option key={zone.id} value={zone.id} disabled={loading || !isRoomAvailable(zone.id)}>{zone.name} · {capacities[zone.id] ? `${capacities[zone.id]} seats` : "No seats configured"} · {loading ? "Checking…" : isRoomAvailable(zone.id) ? "Available" : "Already booked"}</option>)}</select></label>
@@ -119,7 +137,7 @@ export function MeetingReservationsDialog({ endpoint, officeId, officeName, user
     </form>
     <section className="meeting-reservations-list" aria-labelledby="meeting-upcoming-title"><div className="meeting-reservations-list-heading"><h3 id="meeting-upcoming-title">Upcoming</h3><button type="button" onClick={() => void loadReservations()} disabled={loading || busy}>{loading ? "Loading…" : "Refresh"}</button></div>
       {loading && <p>Loading reservations…</p>}{!loading && reservations.length === 0 && <p>No upcoming reservations.</p>}
-      <ul>{reservations.map(reservation => <li key={reservation.id}><div className="meeting-reservation-copy"><strong>{reservation.title}</strong><span>{reservation.zoneName} · {formatSlot(reservation.startsAt)}–{formatSlot(reservation.endsAt)}</span><small>{reservation.attendeeCount} expected · Booked by {reservation.createdBy}</small></div><div className="meeting-reservation-actions"><button type="button" onClick={() => downloadCalendarEvent(reservation, officeId, officeName)}>Add to calendar</button><button type="button" onClick={() => { onClose(); onGoToRoom(reservation.zoneId); }}>Go to room</button>{(reservation.createdBy === username || canCancelAny) && <button type="button" disabled={busy} onClick={() => void cancelReservation(reservation)}>Cancel</button>}</div></li>)}</ul>
+      <ul>{reservations.map(reservation => <li key={reservation.id}><div className="meeting-reservation-copy"><strong>{reservation.title}</strong><span>{reservation.zoneName} · {formatSlot(reservation.startsAt)}–{formatSlot(reservation.endsAt)}</span><small>{reservation.attendeeCount} expected · Booked by {reservation.createdByName ?? reservation.createdBy}</small></div><div className="meeting-reservation-actions"><button type="button" onClick={() => downloadCalendarEvent(reservation, officeId, officeName)}>Add to calendar</button><button type="button" onClick={() => { onClose(); onGoToRoom(reservation.zoneId); }}>Go to room</button>{(reservation.createdBy === username || canCancelAny) && <button type="button" disabled={busy} onClick={() => void giveBack(reservation)}>{BOOKING_WORDS.giveBack}</button>}</div></li>)}</ul>
     </section>
   </WorkspaceDialog>;
 }

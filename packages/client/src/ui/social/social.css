@@ -164,3 +164,5 @@
   width: 100%;
   height: 60vh;
 }
+.booking-alert .social-alert-copy strong { white-space: normal; overflow-wrap: anywhere; }
+.booking-alert .social-alert-copy small { font-size: 11px; }

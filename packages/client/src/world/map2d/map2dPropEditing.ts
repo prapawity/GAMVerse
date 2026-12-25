@@ -68,6 +68,20 @@ export function drawMap2dPlacementGhost(ctx: CanvasRenderingContext2D, projectio
   ctx.restore();
 }
 
+/** A whole ready-made set under the pointer (setPreview.ts), one rectangle for each thing. */
+export function drawMap2dSetGhost(ctx: CanvasRenderingContext2D, projection: Map2dProjection, plan: { props: readonly RoomLayoutProp[]; refused: string | null }): void {
+  ctx.save();
+  ctx.fillStyle = plan.refused ? GHOST_FILL_BAD : GHOST_FILL_OK;
+  ctx.strokeStyle = plan.refused ? GHOST_STROKE_BAD : GHOST_STROKE_OK;
+  ctx.lineWidth = 2;
+  for (const prop of plan.props) {
+    const rect = screenRect(projection, prop, halfExtents(prop));
+    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+  }
+  ctx.restore();
+}
+
 /** Outlines the selected props so a 2D selection is visible. */
 export function drawMap2dSelectedProps(ctx: CanvasRenderingContext2D, projection: Map2dProjection, props: readonly RoomLayoutProp[], selectedIds: readonly string[]): void {
   if (selectedIds.length === 0) return;

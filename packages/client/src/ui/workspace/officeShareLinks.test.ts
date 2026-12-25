@@ -48,6 +48,21 @@ test("the dialog can create a public multi-person link and a separate one-person
   await shares.copyOneTime(async url => { assert.equal(url, shares.snapshot.oneTimeUrl); });
   assert.equal(shares.snapshot.copyMessage, "Link copied.");
 });
+test("without a request of its own the dialog uses the browser's fetch, which refuses to be called as a method", async context => {
+  const urls: string[] = [];
+  const browserFetch = function (this: unknown, url: string) {
+    if (this !== undefined && this !== globalThis) throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+    urls.push(url);
+    return url.endsWith("/invites") ? response({ invite: { token: TOKEN, role: "user" } }, 201) : response({ links: [] });
+  };
+  context.mock.method(globalThis, "fetch", browserFetch as never);
+  const shares = new OfficeShareLinks("https://api.example", "https://office.example");
+  await shares.open(OFFICE);
+  await shares.createOneTime();
+  assert.equal(shares.snapshot.error, null);
+  assert.equal(shares.snapshot.oneTimeUrl, `https://office.example/join/${TOKEN}`);
+  assert.deepEqual(urls, ["https://api.example/offices/office-a/share-links", "https://api.example/offices/office-a/invites"]);
+});
 test("failed revocation leaves the active link visible and successful retry clears its raw URL", async () => {
   let fail = true;
   const shares = new OfficeShareLinks("https://api.example", "https://office.example", async (_url, init) => {

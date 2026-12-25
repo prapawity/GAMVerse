@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { generateVillage, roomPropDefinition, teamHouses, type RoomLayout } from "@gammyverse/shared";
+import { generateVillage, roomPropDefinition, teamHouses, type RoomLayout, type WallPiece } from "@gammyverse/shared";
 import { placeMap2dRoomSigns } from "./map2dRoomLabels";
-import { DESK_PLATE_MIN_PX_PER_M, drawVillageSign, namedInVillage, placeVillageSigns, type VillageSign } from "./map2dVillageSigns";
+import { boardPlace, DESK_PLATE_MIN_PX_PER_M, drawVillageSign, namedInVillage, placeVillageSigns, type VillageSign } from "./map2dVillageSigns";
 import type { Map2dProjection } from "./map2dProjection";
 
 const TEAMS = ["ฝ่ายบัญชี", "ฝ่ายบุคคล", "ฝ่ายขาย", "ฝ่ายการตลาด", "ฝ่ายไอที", "ฝ่ายจัดซื้อ", "ฝ่ายผลิต", "บริการลูกค้า"];
@@ -68,4 +68,13 @@ test("maps from other generators keep the signs they had", () => {
   const plain = { ...layout, floors: [] };
   assert.deepEqual(signsAt(32, plain), []);
   assert.equal(namedInVillage(plain, layout.zones[0]!.id), false);
+});
+
+test("a board makes way for a tree that rises above the wall, and keeps the middle otherwise", () => {
+  const wall = (x: number, z: number, length: number) => ({ x, z, length }) as WallPiece, straight = [wall(-5, 0, 10), wall(5, 0, 10)];
+  assert.equal(boardPlace({ walls: straight, tall: [], middle: 0 }, 4).x, 0);
+  assert.equal(boardPlace({ walls: straight, tall: [{ from: -1, to: 2 }], middle: 0 }, 4).x, -3);
+  assert.equal(boardPlace({ walls: straight, tall: [{ from: -9, to: 9 }], middle: 0 }, 4).x, 0, "there is no other place");
+  const alcove = boardPlace({ walls: [wall(-4, 0, 12), wall(6, -1.5, 8)], tall: [], middle: 1 }, 4);
+  assert.deepEqual([alcove.x, alcove.wall.z], [0, 0], "it stands on one wall, not across the step beside an alcove");
 });

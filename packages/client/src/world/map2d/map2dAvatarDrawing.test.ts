@@ -4,7 +4,7 @@ import { ART_VOXELS_PER_M, KENNEY_CHARACTER_IDS } from "@gammyverse/shared";
 import { AVATAR_SCREEN_HEIGHT_M, avatarMarkerScale } from "./avatarSpriteGeometry";
 import { map2dHeadRadiusPx } from "./avatarPortraitGeometry";
 import { MAP2D_MAX_SCALE_PX_PER_M, MAP2D_MIN_SCALE_PX_PER_M } from "./constants";
-import { drawMap2dAvatar } from "./map2dAvatarDrawing";
+import { drawMap2dAvatar, type RestingPlace } from "./map2dAvatarDrawing";
 import type { Map2dRenderedPlayer } from "./map2dAvatarVisual";
 import { drawMap2dDynamic } from "./map2dDynamicLayer";
 import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
@@ -42,9 +42,9 @@ function player(changes: Partial<Map2dRenderedPlayer> = {}): Map2dRenderedPlayer
 }
 type Painted = { canvas: FakeCanvas; x: number; y: number; w: number; h: number };
 /** The pictures drawn for somebody, shadow first. */
-function pictures(who: Map2dRenderedPlayer, { pxPerM = 12, dpr = 1, lying = false, nowMs }: { pxPerM?: number; dpr?: number; lying?: boolean; nowMs?: number } = {}): Painted[] {
+function pictures(who: Map2dRenderedPlayer, { pxPerM = 12, dpr = 1, resting, nowMs }: { pxPerM?: number; dpr?: number; resting?: RestingPlace; nowMs?: number } = {}): Painted[] {
   const { ctx, calls } = drawingContext();
-  drawMap2dAvatar(ctx, { ...projection, pxPerM, dpr }, who, undefined, lying, nowMs);
+  drawMap2dAvatar(ctx, { ...projection, pxPerM, dpr }, who, undefined, resting, nowMs);
   return calls.filter((call) => call.method === "drawImage").map(({ args }) => ({ canvas: args[0] as FakeCanvas, x: Number(args[1]), y: Number(args[2]), w: Number(args[3]), h: Number(args[4]) }));
 }
 const body = (who: Map2dRenderedPlayer, options?: Parameters<typeof pictures>[1]) => pictures(who, options).at(-1)!;
@@ -80,7 +80,12 @@ test("dancing and breathing follow the clock, and stand still without one", () =
 
 test("people on a seat or in bed throw no shadow on the floor", () => {
   assert.equal(pictures(player({ visual: { motion: "seated", stridePhaseRad: 0 } })).length, 1);
-  assert.equal(pictures(player(), { lying: true }).length, 1);
+  assert.equal(pictures(player(), { resting: "bed" }).length, 1);
+});
+
+test("somebody at a computer types, somebody on another chair only sits", () => {
+  const seated = player({ visual: { motion: "seated", stridePhaseRad: 0 } });
+  assert.notEqual(body(seated, { resting: "computer" }).canvas, body(seated).canvas);
 });
 
 test("people keep their size in the world and their feet on their place at every zoom and pixel ratio", () => {

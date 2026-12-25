@@ -13,7 +13,7 @@ export function map2dRestingPlayers(players: ReadonlyMap<string, Map2dPlayer>, p
     const anchor = roomPropSeatAnchors(prop, definition).find(anchor => anchor.index === reference.seatIndex);
     if (!anchor) continue;
     rendered ??= new Map(players);
-    rendered.set(id, { ...player, x: anchor.x, z: anchor.z, rotation: anchor.rotation,
+    rendered.set(id, { ...player, x: anchor.x, z: anchor.z, rotation: anchor.facingRad,
       renderElevationM: (prop.elevation ?? 0) + anchor.y });
   }
   return rendered ?? players;

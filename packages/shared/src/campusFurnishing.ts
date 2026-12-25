@@ -1,6 +1,6 @@
 import { generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
 import { appendCampusStarterProps } from "./campusFurnishingPlacement.js";
-import { MAX_OFFICE_PROPS } from "./officePropLimits.js";
+import { MAX_OFFICE_PROPS } from "./mapLimits.js";
 import { showcaseOffset } from "./campusStudioVariety.js";
 
 export type CampusInteriorPreset = "furnished" | "empty";

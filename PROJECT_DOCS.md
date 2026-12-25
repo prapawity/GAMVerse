@@ -213,6 +213,21 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 
 Plans for multi-phase work are kept here, one short subsection each, and removed once done.
 
+### New world, new screens, ready for 100 people
+Goal: an online office that is better than Gather in each area, shown by measurements or tests, clear for older people.
+Look: warm, deep colours, pixel models of 1/32 m, one set of models for the 2D map and the 3D view; people stand out most,
+then things to click, then the ground. Nothing is told by colour alone.
+1. Done: one voxel-art pipeline (`shared/src/voxelArt`), painted floors, walls and light (`shared/src/surfaces`), own people
+   (`shared/src/people`), ground with real heights, a library frame (`shared/src/artLibrary`).
+2. Object library: about 890 models in 18 shelves with colour choices; each must be recognised by people who do not know its name.
+3. Village map (`shared/src/village`): a house for each team, shared rooms, a square, gardens; the space campus stays as a choice.
+   Existing offices can move to it: desks keep their owners, and the old map can be brought back.
+4. Fixes of the readiness review: server and reconnecting, data safety, voice and video.
+5. Screens: wooden frames, cream panels, 18 px text with two larger sizes, buttons with words, Thai and English.
+6. Library screen: shelves, search in both languages, colour swatches, floors, walls and heights, undo and redo.
+7. Measured speed: 100 people moving, tick time, traffic for each person, time to the first picture; before and after for each change.
+8. Split of the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`), then the Rust realtime server behind the same tests.
+
 ### Character and world improvements
 - Walk to desk is in the bottom dock; the character picker groups eight series, including ten Attack on Titan chibi presets. Aircraft rise visually when occupied and pets have additional species features.
 - Improve the fidelity of existing moves against references; Dragon Ball presets now have individual clips.

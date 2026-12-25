@@ -56,7 +56,8 @@ import { areOfficeTeamNamesValid, createDefaultOfficeTeamNames, normalizeOfficeT
 import { DeskManagerDialog } from "./workspace/DeskManagerDialog";
 import { useDeskAssignmentNotice } from "./workspace/useDeskAssignmentNotice";
 import { diffProps } from "../world/props/incrementalProps";
-import { createCampusOfficeDraft, type CampusInteriorPreset, type RoomLayoutZoneKind } from "@gammyverse/shared";
+import type { RoomLayoutZoneKind } from "@gammyverse/shared";
+import { desksPerTeam, newOfficeMap, NEW_OFFICE_PEOPLE_COUNT, NEW_OFFICE_TEAMS_COUNT, type NewOfficeMapKind } from "./workspace/newOfficeMap";
 import { ROOM_WALL_FINISHES, snapPropCenterToGrid, type RoomWallFinish } from "@gammyverse/shared";
 import { WALL_FINISH_LABELS } from "./wallFinishLabels";
 import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./workspace/officeCreation";
@@ -449,8 +450,7 @@ export function OfficeApp() {
   const [officeName, setOfficeName] = useState("");
   const [createOfficeDialogOpen, setCreateOfficeDialogOpen] = useState(false);
   const officeCreationAvailability = useOfficeCreationAvailability(endpoint, authUser?.username ?? null, !activeOffice);
-  // Empty rooms until the ship props are redesigned (PROJECT_DOCS.md, Open work).
-  const [createOfficeInteriors, setCreateOfficeInteriors] = useState<CampusInteriorPreset>("furnished");
+  const [newOfficeMapKind, setNewOfficeMapKind] = useState<NewOfficeMapKind>("village");
   const [deskManagerOpen, setDeskManagerOpen] = useState(false);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   const [lobbyBusy, setLobbyBusy] = useState(false);
@@ -501,12 +501,10 @@ export function OfficeApp() {
   const [selectedModifyPropId, setSelectedModifyPropId] = useState<string | null>(null);
   const [selectedModifyPropAsset, setSelectedModifyPropAsset] = useState<RoomLayoutProp["asset"] | null>(null);
   const [mapZoneDrawing, setMapZoneDrawing] = useState(false);
-  const [generatorTotalPeople, setGeneratorTotalPeople] = useState(150);
-  const [generatorPeoplePerTeam, setGeneratorPeoplePerTeam] = useState(15);
-  const [generatorTeamCount, setGeneratorTeamCount] = useState(10);
-  const [generatorTeamNames, setGeneratorTeamNames] = useState(() => createDefaultOfficeTeamNames(10));
-  const createOfficePeoplePerTeam = generatorTeamCount > 0 ? generatorTotalPeople / generatorTeamCount : Number.NaN;
-  const createOfficeInputsValid = Number.isInteger(createOfficePeoplePerTeam) && createOfficePeoplePerTeam > 0 && createOfficePeoplePerTeam <= 16;
+  const [generatorTotalPeople, setGeneratorTotalPeople] = useState(NEW_OFFICE_PEOPLE_COUNT);
+  const [generatorTeamCount, setGeneratorTeamCount] = useState(NEW_OFFICE_TEAMS_COUNT);
+  const [generatorTeamNames, setGeneratorTeamNames] = useState(() => createDefaultOfficeTeamNames(NEW_OFFICE_TEAMS_COUNT));
+  const createOfficePeoplePerTeam = desksPerTeam(generatorTotalPeople, generatorTeamCount), createOfficeInputsValid = !Number.isNaN(createOfficePeoplePerTeam);
   const createOfficeTeamNamesValid = areOfficeTeamNamesValid(generatorTeamNames, generatorTeamCount);
   const [mapZoneArea, setMapZoneArea] = useState<{ x: number; z: number; width: number; depth: number } | null>(null);
   const [mapZoneName, setMapZoneName] = useState("");
@@ -1749,7 +1747,7 @@ export function OfficeApp() {
     if (unavailable) { setLobbyError(unavailable); setLobbyBusy(false); return; }
     let generatedLayout: RoomLayout;
     try {
-      generatedLayout = createCampusOfficeDraft({ totalPeople: generatorTotalPeople, peoplePerTeam: createOfficePeoplePerTeam, teamCount: generatorTeamCount, teamNames: normalizeOfficeTeamNames(generatorTeamNames, generatorTeamCount), seed: Math.floor(Math.random() * 0x1_0000_0000) }, createOfficeInteriors).layout;
+      generatedLayout = newOfficeMap({ kind: newOfficeMapKind, people: generatorTotalPeople, teamNames: normalizeOfficeTeamNames(generatorTeamNames, generatorTeamCount), seed: Math.floor(Math.random() * 0x1_0000_0000) });
     } catch (cause) {
       setLobbyError(cause instanceof Error ? cause.message : "Check the team and people counts.");
       setLobbyBusy(false);
@@ -3174,8 +3172,8 @@ export function OfficeApp() {
           {lobbyError && <p className="auth-error" role="alert">{lobbyError}</p>}
           {accountError && <p className="auth-error" role="alert">{accountError}</p>}
           {createOfficeDialogOpen && <CreateOfficeDialog creationEnabled={officeCreationAvailability.enabled} name={officeName} totalPeople={generatorTotalPeople} teamCount={generatorTeamCount} teamNames={generatorTeamNames} teamNamesValid={createOfficeTeamNamesValid}
-            peoplePerTeam={createOfficePeoplePerTeam} inputsValid={createOfficeInputsValid} interiors={createOfficeInteriors} busy={lobbyBusy} error={lobbyError}
-            onNameChange={setOfficeName} onTotalPeopleChange={setGeneratorTotalPeople} onTeamCountChange={(count) => { setGeneratorTeamCount(count); setGeneratorTeamNames((names) => resizeOfficeTeamNames(names, count)); }} onTeamNameChange={(index, value) => setGeneratorTeamNames((names) => names.map((name, nameIndex) => nameIndex === index ? value : name))} onInteriorsChange={setCreateOfficeInteriors}
+            peoplePerTeam={createOfficePeoplePerTeam} inputsValid={createOfficeInputsValid} mapKind={newOfficeMapKind} busy={lobbyBusy} error={lobbyError}
+            onNameChange={setOfficeName} onTotalPeopleChange={setGeneratorTotalPeople} onTeamCountChange={(count) => { setGeneratorTeamCount(count); setGeneratorTeamNames((names) => resizeOfficeTeamNames(names, count)); }} onTeamNameChange={(index, value) => setGeneratorTeamNames((names) => names.map((name, nameIndex) => nameIndex === index ? value : name))} onMapKindChange={setNewOfficeMapKind}
             onSubmit={(event) => void createOfficeAction(event)} onClose={() => setCreateOfficeDialogOpen(false)} />}
         </section>
         {settingsDialog}{signOut.dialog}{officeShare.dialog}

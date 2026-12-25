@@ -1,8 +1,8 @@
+import { MAP_LIMITS } from "../mapLimits.js";
 import type { FloorStepsSide, RoomLayoutFloor, RoomLayoutGround, RoomLayoutWall } from "../roomLayout.js";
 import { isRoomWallFinish } from "../wallFinish.js";
 import { isFloorLook } from "./floorLooks.js";
 
-export const MAX_MAP_FLOORS = 600;
 const MIN_FLOOR_M = 0.25;
 /** Higher than this a ground would hide people behind it. */
 export const MAX_FLOOR_RISE_M = 2;
@@ -32,7 +32,7 @@ export function readFloors(value: unknown): RoomLayoutFloor[] {
     const width = Number(floor.width), depth = Number(floor.depth);
     if (width < MIN_FLOOR_M || depth < MIN_FLOOR_M) return [];
     return [{ id: floor.id, x: Number(floor.x), z: Number(floor.z), width, depth, look: floor.look, ...colourOf(floor.color), ...(floor.shape === "round" ? { shape: "round" as const } : {}), ...readRise(floor) }];
-  }).slice(0, MAX_MAP_FLOORS);
+  }).slice(0, MAP_LIMITS.floors);
 }
 
 export function readWallBack(value: unknown): Pick<RoomLayoutWall, "back"> {

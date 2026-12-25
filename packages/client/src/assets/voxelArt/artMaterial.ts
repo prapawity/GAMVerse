@@ -2,8 +2,9 @@ import * as THREE from "three";
 import { ART_EFFECT } from "@gammyverse/shared";
 import type { ArtTexture } from "./artTexture";
 
-/** Seconds on the clock of glowing, blinking, steaming and spinning parts. Held still for reduced motion. */
-export type ArtClock = { value: number };
+const clock = { value: 0 };
+/** Seconds on the clock of all glowing, blinking, steaming and spinning parts, of furniture and people. Hold it still for reduced motion. */
+export function setArtClock(seconds: number): void { clock.value = seconds; }
 
 const is = (effect: number) => `abs(vArtEffect - ${effect.toFixed(1)}) < 0.5`;
 
@@ -57,7 +58,7 @@ if (${is(ART_EFFECT.blink)}) totalEmissiveRadiance += diffuseColor.rgb * step(0.
 if (${is(ART_EFFECT.steam)}) { if (vArtSteam > 0.8) discard; totalEmissiveRadiance += vec3(0.35); }`;
 
 /** The one material of every model on the map. Works for single, instanced and batched meshes. */
-export function createArtMaterial(texture: ArtTexture, clock: ArtClock): THREE.MeshLambertMaterial {
+export function createArtMaterial(texture: ArtTexture): THREE.MeshLambertMaterial {
   // Models have no underside, so the sides that face the light must cast the shadow; back faces would leave holes in it.
   const material = new THREE.MeshLambertMaterial({ shadowSide: THREE.FrontSide });
   material.onBeforeCompile = (shader) => {
@@ -73,6 +74,6 @@ export function createArtMaterial(texture: ArtTexture, clock: ArtClock): THREE.M
   };
   material.customProgramCacheKey = () => "voxel-art";
   // Three does not copy the hooks above, and a faded copy of a person must keep its pictures.
-  material.clone = () => createArtMaterial(texture, clock) as ReturnType<typeof material.clone>;
+  material.clone = () => createArtMaterial(texture) as ReturnType<typeof material.clone>;
   return material;
 }

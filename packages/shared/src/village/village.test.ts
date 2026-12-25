@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_OFFICE_PROPS } from "../officePropLimits.js";
+import { MAP_LIMITS } from "../mapLimits.js";
 import { readRoomLayout } from "../roomLayout.js";
-import { MAX_MAP_FLOORS } from "../surfaces/readSurfaces.js";
 import { generateVillage } from "./generateVillage.js";
 import { villageProblems } from "./villageRules.js";
 
@@ -15,7 +14,7 @@ for (const [teamCount, peoplePerTeam] of SIZES) {
     assert.deepEqual([...issues, ...villageProblems(layout)], []);
     assert.equal(layout.zones.filter((zone) => zone.kind === "private").length, teamCount * peoplePerTeam);
     assert.ok(layout.zones.some((zone) => zone.kind === "meeting" && !zone.id.startsWith("team-")), "a meeting room for all");
-    assert.ok(layout.props.length <= MAX_OFFICE_PROPS && layout.floors!.length <= MAX_MAP_FLOORS);
+    for (const kind of ["props", "zones", "walls", "doors", "floors"] as const) assert.ok(layout[kind]!.length <= MAP_LIMITS[kind], `${layout[kind]!.length} ${kind}`);
   });
 }
 

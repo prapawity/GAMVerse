@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { duplicatePosition, propPlacementIssue, rowPositions, seatFacingRotation, seatUnreachable } from "./propPlacementRules.ts";
-import type { RoomLayoutProp, RoomLayoutZone } from "./roomLayout.ts";
+import { roomPropSeatAnchors, type RoomLayoutProp, type RoomLayoutZone } from "./roomLayout.ts";
 
 const room: RoomLayoutZone = { id: "r", name: "R", kind: "meeting", x: 0, z: 0, width: 10, depth: 10, color: "#fff" };
 const wall = { id: "r-wall-s", axis: "horizontal" as const, x: 0, z: 4.91, length: 10, thickness: 0.18, height: 2.5 };
@@ -57,4 +57,17 @@ test("a seat boxed in on every side is flagged unreachable", () => {
   const box = [crate("n", 0, -1), crate("s2", 0, 1), crate("w", -1, 0), crate("e", 1, 0)];
   assert.equal(seatUnreachable(seat, layout([seat, ...box])), true);
   assert.equal(seatUnreachable(seat, layout([seat, ...box.slice(1)])), false);
+});
+
+test("whoever sits down beside a table looks at the table", () => {
+  for (const [dx, dz] of [[0, 1.2], [0, -1.2], [1.2, 0], [-1.2, 0]] as const) {
+    const seat = chair("c", dx, dz), placed = { ...seat, rotation: seatFacingRotation(seat, [table])! }, { facingRad } = roomPropSeatAnchors(placed)[0]!;
+    assert.ok(Math.sin(facingRad) * -dx + Math.cos(facingRad) * -dz > 1.1, `from ${dx}, ${dz}`);
+  }
+});
+
+test("people lie with their head on the pillow", () => {
+  const bed = (asset: string, width: number, depth: number) => roomPropSeatAnchors({ ...chair("bed", 0, 0), asset, width, depth })[0]!.facingRad;
+  assert.equal(bed("gv-bed-single-teal", 1.5, 2.5), 0, "head to the north");
+  assert.equal(bed("gv-bed-bunk-teal", 2.9, 1.4), Math.PI / 2, "head to the west, where the pillow of a long bed is");
 });

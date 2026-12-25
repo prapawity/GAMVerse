@@ -1,5 +1,5 @@
 import { artModelDef } from "../artLibrary/index.js";
-import { roomPropCollisionFootprint, roomPropDefinition, type RoomLayout, type RoomLayoutDoor, type RoomLayoutFloor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "../roomLayout.js";
+import { isRoomPropBed, roomPropCollisionFootprint, roomPropDefinition, type RoomLayout, type RoomLayoutDoor, type RoomLayoutFloor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "../roomLayout.js";
 import type { FloorLookId } from "../surfaces/floorLooks.js";
 import { ART_VOXELS_PER_M } from "../voxelArt/artGrid.js";
 import type { RoomWallFinish } from "../wallFinish.js";
@@ -43,12 +43,12 @@ export class MapPen {
   door(id: string, wallId: string, offset: number, width: number, kind: "door" | "opening" = "opening"): void {
     this.doors.push({ id, wallId, offset: cm(offset), width, ...(kind === "opening" ? { kind } : { leaves: width > 1.3 ? 2 as const : 1 as const }) });
   }
-  /** Puts an object with its centre at x, z. `up` lifts it, for example onto a table. */
+  /** Puts an object with its centre at x, z, its front (and whoever sits on it) looking toward `turn`. `up` lifts it, for example onto a table. */
   prop(asset: string, x: number, z: number, turn: Turn = 0, up = 0): Placed {
     const def = artModelDef(asset), entry = roomPropDefinition(asset);
     if (!def || !entry) { this.issues.push(`unknown object ${asset}`); return { prop: { id: "", asset, x, z, rotation: 0, collision: false, width: 0, depth: 0 }, x, z, width: 0.5, depth: 0.5, top: 0.5 }; }
     const elevation = up || (def.wall !== undefined ? metres(def.wall) : 0), [nx, ny, nz] = def.size, side = turn % 2 === 1;
-    const prop: RoomLayoutProp = { id: `v${this.props.length + 1}`, asset, x: cm(x), z: cm(z), rotation: turn * QUARTER_TURN_RAD, collision: entry.collision && !elevation, width: entry.width, depth: entry.depth, ...(elevation ? { elevation: cm(elevation) } : {}) };
+    const prop: RoomLayoutProp = { id: `v${this.props.length + 1}`, asset, x: cm(x), z: cm(z), rotation: (entry.interaction === "sit" && !isRoomPropBed(asset) ? (turn + 2) % 4 : turn) * QUARTER_TURN_RAD, collision: entry.collision && !elevation, width: entry.width, depth: entry.depth, ...(elevation ? { elevation: cm(elevation) } : {}) };
     this.props.push(prop);
     return { prop, x, z, width: metres(side ? nz : nx), depth: metres(side ? nx : nz), top: up + metres(def.top ?? ny) };
   }

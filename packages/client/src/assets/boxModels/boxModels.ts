@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { petBoxes } from "../voxelAvatars";
-import { ART_MODELS, artModelDef, characterLook, standingPerson, KENNEY_BLASTER_IDS, WEAPON_PRESETS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, VOXEL_PROPS, buildVoxelProp, gridFaces, gridFromBoxes, gridFromVoxels, type ArtGrid } from "@gammyverse/shared";
+import { ART_MODELS, artModelDef, isRoomPropBed, characterLook, standingPerson, KENNEY_BLASTER_IDS, WEAPON_PRESETS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, VOXEL_PROPS, buildVoxelProp, gridFaces, gridFromBoxes, gridFromVoxels, type ArtGrid } from "@gammyverse/shared";
 import { artGeometry } from "../voxelArt/artGeometry";
 import { createArtMaterial } from "../voxelArt/artMaterial";
 import { ArtTexture } from "../voxelArt/artTexture";
@@ -56,7 +56,7 @@ export function sculptedGrid(id: string): ArtGrid {
   const voxelProp = VOXEL_MODELS.get(id);
   return voxelProp ? gridFromVoxels(buildVoxelProp(voxelProp)) : gridFromBoxes(BOX_MODELS[id]!.boxes);
 }
-const facesAway = (id: string) => (artModelDef(id)?.seat ?? VOXEL_MODELS.get(id)?.seat) !== undefined;
+const facesAway = (id: string) => !isRoomPropBed(id) && (artModelDef(id)?.seat ?? VOXEL_MODELS.get(id)?.seat) !== undefined;
 
 let artTexture: ArtTexture | undefined;
 const sharedArtTexture = () => (artTexture ??= new ArtTexture());
@@ -68,12 +68,8 @@ export function boxModelGeometry(id: string): THREE.BufferGeometry {
   return geometry;
 }
 
-const artClock = { value: 0 };
-/** Seconds on the clock of glowing, blinking and steaming parts; WorldCanvas advances it (held still for reduced motion). */
-export function setVoxelAnimationTime(seconds: number): void { artClock.value = seconds; }
-
 /** The one material every model shares (never dispose it). */
-export const boxModelMaterial = (): THREE.MeshLambertMaterial => (material ??= createArtMaterial(sharedArtTexture(), artClock));
+export const boxModelMaterial = (): THREE.MeshLambertMaterial => (material ??= createArtMaterial(sharedArtTexture()));
 
 /** One mesh at real size standing on y = 0; geometry and material are shared, so callers must not dispose them. */
 export function createBoxModelObject(id: string): THREE.Group {

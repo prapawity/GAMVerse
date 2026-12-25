@@ -1,0 +1,45 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useShownSettings } from "../../../settings/browserSettings";
+import { useWords } from "../../words/useWords";
+import type { FrameState } from "../frameState";
+import { FrameStore } from "../frameStore";
+import type { FrameViews, FrameWishes } from "../frameWishes";
+import type { PixelBox } from "../freePart";
+import { OfficeFrame } from "../OfficeFrame";
+import { pictureOf } from "./people";
+import { figuresOf, StillMap } from "./StillMap";
+import { stateOf, talkOf, type StateName } from "./states";
+
+declare global { interface Window { frameStore?: FrameStore; frameWishes?: string[] } }
+const MAP_START: PixelBox = { left: 0, top: 0, right: 1000, bottom: 700 };
+
+/** The frame in one state with invented people. Buttons work as far as the state can change without a server. */
+export function Look({ name }: { name: StateName }) {
+  const { language } = useShownSettings(), store = useMemo(() => new FrameStore(stateOf(name, language, window.innerWidth <= 800)), [name, language]), [free, setFree] = useState(MAP_START);
+  useEffect(() => { window.frameStore = store; window.frameWishes = []; }, [store]);
+  const wishes = useMemo(() => pretend(store, setFree, language), [store, language]);
+  const views: FrameViews = {
+    map: <LiveMap store={store} free={free} />, camera: (person) => <img src={pictureOf(person === "me" ? "camera-0" : `camera-${person.slice(1)}`)} alt="" />,
+    shared: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, myScreen: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, trialCamera: () => <img src={pictureOf("camera-0")} alt="" />, wholeMap: () => <img src={pictureOf("whole-map")} alt="" />,
+  };
+  return <OfficeFrame store={store} wishes={wishes} views={views} />;
+}
+
+function LiveMap({ store, free }: { store: FrameStore; free: PixelBox }) {
+  const say = useWords(), { light } = useShownSettings(), state = useSyncExternalStore(store.subscribe, store.get), figures = figuresOf(state, say("tile.me"));
+  return <StillMap free={free} figures={figures} chosen={state.chosen} inTalk={state.talk !== null} evening={light === "evening"} />;
+}
+
+function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: "th" | "en"): FrameWishes {
+  const set = (change: (state: FrameState) => Partial<FrameState>) => store.change(change(store.get())), leaveTalk = () => set(() => ({ talk: null, shared: null, mic: { state: "off" }, camera: { state: "off" }, open: null }));
+  const does: Partial<FrameWishes> = {
+    mapRoom: setFree, open: (open) => set((state) => ({ open, furnish: open === "furnish" ? state.furnish : null, chat: open === "chat" ? state.chat : { ...state.chat, talk: null } })), choose: (chosen) => set(() => ({ chosen })), showToday: (todayShown) => set(() => ({ todayShown })),
+    setMic: (on) => set(() => ({ mic: { state: on ? "on" : "off" } })), setCamera: (on) => set(() => ({ camera: { state: on ? "on" : "off" } })), setMyState: (state) => set(({ me }) => ({ me: { ...me, state } })), leaveTalk, leaveOffice: leaveTalk,
+    walkTo: () => set(() => ({ talk: talkOf(language), open: null, chosen: null, audience: { hear: 5, see: 5, toAll: false } })), raiseHand: (myHandUp) => set(({ talk }) => ({ talk: talk && { ...talk, myHandUp } })), showShared: (shown) => set(({ shared }) => ({ shared: shared && { ...shared, shown } })),
+    showWholeMap: (whole) => set(({ map }) => ({ map: { ...map, whole } })), setView: (view) => set(({ map }) => ({ map: { ...map, view } })), setChairRide: (on) => set(({ map }) => ({ map: { ...map, chairRide: { state: on ? "riding" : "off" } } })), tryLineAgain: () => set(() => ({ line: { state: "fine" }, mic: { state: "on" }, camera: { state: "on" } })),
+    openChat: (id) => set((state) => ({ chat: { ...state.chat, talk: id === null ? null : stateOf("chat", language, false).chat.talk } })), write: () => set(() => ({ ...stateOf("chat", language, false), talk: store.get().talk })), startFurnishing: () => set(() => ({ open: "furnish", furnish: stateOf("furnish", language, false).furnish })), furnish: (act) => { if (act === "stop" || act === "save") set(() => ({ open: null, furnish: null })); },
+    placeThing: (placing) => set(({ furnish }) => ({ furnish: furnish && { ...furnish, placing } })), seeDay: (dayMs) => set(({ booking }) => ({ booking: { ...booking, dayMs } })), book: () => set(() => ({ open: null })), setLoudness: (id, loudness) => set(({ talk }) => ({ talk: talk && { ...talk, people: talk.people.map((person) => person.id === id ? { ...person, loudness } : person) } })),
+    setBehind: (behind) => set(({ settings }) => ({ settings: { ...settings, behind } })), setLessNoise: (lessNoise) => set(({ settings }) => ({ settings: { ...settings, lessNoise } })), setMessageSound: (messageSound) => set(({ settings }) => ({ settings: { ...settings, messageSound } })), lockRoom: (locked) => set(({ talk }) => ({ talk: talk && { ...talk, locked } })),
+  };
+  return new Proxy({} as FrameWishes, { get: (_, wish: string) => (...values: unknown[]) => { if (wish !== "mapRoom") window.frameWishes?.push(JSON.stringify([wish, ...values])); (does[wish as keyof FrameWishes] as ((...values: unknown[]) => void) | undefined)?.(...values); } });
+}

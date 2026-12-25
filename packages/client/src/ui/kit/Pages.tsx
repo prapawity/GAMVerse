@@ -27,7 +27,7 @@ export function Pages({ children, look = "rows", count = "rows", columns = 2 }: 
     if (!box || !bar) return;
     const rows = [...box.children] as HTMLElement[];
     for (const row of rows) row.hidden = false;
-    const measure = () => { const top = box.getBoundingClientRect().top; return pageStarts(rows.map((row) => { const place = row.getBoundingClientRect(); return { top: place.top - top, bottom: place.bottom - top }; }), box.clientHeight); };
+    const measure = () => { const top = box.getBoundingClientRect().top; return pageStarts(rows.map((row) => { const place = row.getBoundingClientRect(); return { top: place.top - top, bottom: place.bottom - top }; }), box.clientHeight - 2 * (Number.parseFloat(getComputedStyle(box).paddingTop) || 0) - 1); };
     bar.hidden = true;
     let starts = measure();
     // The buttons need room themselves.

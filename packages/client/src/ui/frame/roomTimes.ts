@@ -1,4 +1,4 @@
-import { HOUR_MS, isSameDay, MINUTE_MS, startOfDay } from "./clock";
+import { HOUR_MS, isSameDay, MINUTE_MS, nextDay, startOfDay } from "./clock";
 import type { BookableRoom, Span } from "./frameState";
 
 /** Hours of the day that a line of the plan shows. */
@@ -45,4 +45,11 @@ export function goodStarts(room: BookableRoom | null, dayMs: number, nowMs: numb
 export function moveStart(startMs: number, by: 1 | -1, dayMs: number, nowMs: number, lengthMs: number): number {
   const first = firstStart(dayMs, nowMs) ?? dayStart(dayMs);
   return Math.min(Math.max(startMs + by * STEP_MS, first), Math.max(first, dayEnd(dayMs) - lengthMs));
+}
+
+/** The next day on which people work here. */
+export function nextWorkDay(nowMs: number): number {
+  let day = nextDay(nowMs);
+  while ([0, 6].includes(new Date(day).getDay())) day = nextDay(day);
+  return day;
 }

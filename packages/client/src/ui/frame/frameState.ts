@@ -7,7 +7,7 @@ import type { MissingState } from "../kit/StateNote";
  * real tracks, never from a wish. Moving pictures are no data: they come through FrameViews (frameWishes.ts). Times are ms since 1970.
  */
 export interface FrameState {
-  /** Changes once a minute. */
+  /** Changes once a minute; while the line is lost once a second. */
   readonly nowMs: number;
   readonly office: Office;
   readonly me: Me;
@@ -100,8 +100,9 @@ export interface ChatMessage {
   readonly id: string; readonly mine: boolean; readonly name: string; readonly picture: string | null; readonly atMs: number; readonly text: string; readonly isNew?: boolean;
   /** Only for my own messages. */
   readonly way?: "sending" | "sent" | "read" | "failed";
-  readonly files?: readonly { readonly name: string; readonly about: string; readonly url: string; readonly kind: "file" | "link" }[];
+  readonly files?: readonly ChatFile[];
 }
+export interface ChatFile { readonly name: string; readonly about: string; readonly url: string; readonly kind: "file" | "link" }
 
 export interface Person { readonly id: string; readonly name: string; readonly job?: string; readonly team?: string; readonly myTeam?: boolean; readonly picture: string | null; readonly state: PersonState; readonly more?: string; readonly place?: string; /** Talked with often; stands on top. */ readonly often?: boolean; readonly near?: boolean; readonly followed?: boolean; readonly hasDesk?: boolean }
 

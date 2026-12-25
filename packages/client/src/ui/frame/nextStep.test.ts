@@ -120,12 +120,16 @@ test("there is one main button: on the card, in the panel, in the bar, or the mi
   assert.equal(main({ line: { state: "elsewhere" }, open: "chat" }), "card");
 });
 
-test("a question of a talk stands on the map, and the bar still says who speaks", () => {
+test("a question stands on the map, in a talk and without one, and the bar still says the rest", () => {
   const state = at({ talk: talking, matters: [MATTERS.knock] }), places = placeSteps(steps(state), state, false);
   assert.equal(places.card?.id, "knock k");
   assert.equal(places.bar.id, "talk");
   const alone = at({ matters: [MATTERS.knock] });
-  assert.equal(onCard(steps(alone)[0], alone, false), false, "without a talk the bar has room for the buttons");
+  assert.equal(onCard(steps(alone)[0], alone, false), true);
+  assert.equal(placeSteps(steps(alone), alone, false).bar.id, "none");
+  const walking = at({ matters: [MATTERS.walking] });
+  assert.equal(placeSteps(steps(walking), walking, false).card, null, "what I do myself needs one button only, and the bar has it");
+  assert.equal(placeSteps(steps({ ...walking, talk }), { ...walking, talk }, false).card?.id, "walking");
 });
 
 test("an open panel keeps the way to the appointment back, but never an answer", () => {

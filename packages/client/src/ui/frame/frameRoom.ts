@@ -1,3 +1,5 @@
+import type { Language } from "../../settings/personSettings";
+
 /** How the frame stands in a window. Room is counted in letters: large letters in a large window are like a small window. Pure numbers. */
 export interface FrameRoom {
   /** One column: panels cover the map, faces stand above it. */
@@ -21,6 +23,10 @@ export function frameRoom(widthPx: number, heightPx: number, letters: number): F
   return { phone, wide: !phone && widthPx / size >= WIDE_LEAST_PX, low: heightPx / size < LOW_BELOW_PX, tight: phone && widthPx / size < TIGHT_BELOW_PX };
 }
 
+/** Whole sentences stand in the bar from these widths on (px at normal letters). A talk needs its tools beside them, and English words are longer. */
+const LONG_WORDS_FROM_PX: Readonly<Record<Language, { readonly alone: number; readonly talk: number }>> = { th: { alone: WIDE_LEAST_PX, talk: 1430 }, en: { alone: WIDE_LEAST_PX, talk: 1570 } };
+export const hasLongWords = (widthPx: number, letters: number, language: Language, inTalk: boolean): boolean => widthPx > PHONE_MOST_PX && widthPx * 100 / letters >= LONG_WORDS_FROM_PX[language][inTalk ? "talk" : "alone"];
+
 /** Widths in px at normal letters, as tokens.css and parts.css give them in rem. */
 const RAIL_PX = 96, PANEL_PX = { usual: 440, wide: 624 }, MAP_LEAST_PX = 288;
 /** Faces: two rows side by side, or one slim row. Pictures do not grow with the letters. */
@@ -34,7 +40,7 @@ export interface FacesNeed { readonly inTalk: boolean; readonly anyPicture: bool
 /** Where the faces of a talk stand. Beside a panel only when I still see myself on the map between them. */
 export function facesPlace(widthPx: number, letters: number, room: FrameRoom, need: FacesNeed): FacesPlace {
   if (!need.inTalk) return "none";
-  if (room.phone) return "top";
+  if (room.phone) return need.panel ? "none" : "top";
   if (need.panel) return widthPx - (RAIL_PX + PANEL_PX[need.panel] + MAP_LEAST_PX) * letters / 100 >= FACES_SLIM_PX ? "slim" : "none";
   return need.document || !need.anyPicture ? "slim" : "wide";
 }

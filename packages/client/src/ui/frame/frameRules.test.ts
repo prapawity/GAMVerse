@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { faceGrid, shownFaces } from "./facePlaces";
-import { facesPlace, facesWidth, frameRoom } from "./frameRoom";
+import { faceGrid, largeFace, shownFaces } from "./facePlaces";
+import { facesPlace, facesWidth, frameRoom, hasLongWords } from "./frameRoom";
 import { FrameStore, keepSame } from "./frameStore";
 import { FIGURE_ROOM_PX, freePart, sightOf } from "./freePart";
 import { NEW_BUTTON_WAIT_MS, nextShown, SENTENCE_LEAST_MS } from "./heldSentence";
@@ -45,6 +45,11 @@ test("the room of a window counts in letters", () => {
   assert.equal(frameRoom(390, 844, 125).tight, true);
 });
 
+test("the bar says less when the letters, a talk or English need the room", () => {
+  assert.deepEqual([hasLongWords(1440, 100, "th", true), hasLongWords(1440, 100, "en", true), hasLongWords(1440, 100, "en", false)], [true, false, true]);
+  assert.deepEqual([hasLongWords(1440, 125, "th", false), hasLongWords(1280, 100, "th", false), hasLongWords(390, 100, "th", false)], [false, false, false]);
+});
+
 test("faces give way to a panel, never to my own figure", () => {
   const need = { inTalk: true, anyPicture: true, document: false, panel: null }, large = frameRoom(1440, 900, 100);
   assert.equal(facesPlace(1440, 100, large, { ...need, inTalk: false }), "none");
@@ -53,7 +58,8 @@ test("faces give way to a panel, never to my own figure", () => {
   assert.equal(facesPlace(1440, 100, large, { ...need, anyPicture: false }), "slim", "nobody has a camera on");
   assert.equal(facesPlace(1440, 100, large, { ...need, panel: "usual" }), "slim");
   assert.equal(facesPlace(1280, 150, frameRoom(1280, 720, 150), { ...need, panel: "usual" }), "none");
-  assert.equal(facesPlace(390, 100, frameRoom(390, 844, 100), { ...need, panel: "usual" }), "top");
+  assert.equal(facesPlace(390, 100, frameRoom(390, 844, 100), need), "top");
+  assert.equal(facesPlace(390, 100, frameRoom(390, 844, 100), { ...need, panel: "usual" }), "none", "a panel of a phone covers them");
   assert.deepEqual([facesWidth("wide", 1440), facesWidth("wide", 1280), facesWidth("slim", 1440), facesWidth("none", 1440)], [560, 512, 252, 0]);
 });
 
@@ -79,6 +85,17 @@ test("a hidden speaker takes the place of the last one who is quiet, then a rais
   assert.deepEqual(shownFaces(people({ a: { talking: true }, b: { handUp: true }, c: { handUp: true } }), 2, ["a", "b"]), ["a", "b"], "nobody is pushed out by an equal");
   assert.deepEqual(shownFaces(people({ c: { talking: true } }), 3, ["b"]), ["b", "c", "a"]);
   assert.deepEqual(shownFaces([person("a")], 2, ["gone", "a"]), ["a"]);
+  assert.deepEqual(shownFaces(people({}), 4, ["d"]), ["a", "b", "c", "d"], "when all fit, all stand in their usual order");
+});
+
+test("the large face of a phone is the speaker and stays when nobody speaks", () => {
+  const [a, b] = [person("a"), person("b")], speaks = (one: TalkPerson) => ({ ...one, talking: true });
+  assert.equal(largeFace([a, b], null), "a");
+  assert.equal(largeFace([a, speaks(b)], "a"), "b");
+  assert.equal(largeFace([a, b], "b"), "b");
+  assert.equal(largeFace([speaks(a), speaks(b)], "b"), "b", "two speak: nothing jumps");
+  assert.equal(largeFace([a], "b"), "a");
+  assert.equal(largeFace([], null), null);
 });
 
 test("a sentence can be read before a less important one comes", () => {
@@ -105,16 +122,18 @@ test("the free part of the map is the largest box that nothing covers", () => {
 test("the colleague I have chosen and I are both seen, on a small laptop too", () => {
   const sizes = [64, 48, 32, 24], free = freePart(MAP, [{ left: 0, top: 0, right: 440, bottom: 620 }]), me = { x: 20, z: 5 };
   for (const chosen of [{ x: 8, z: 14 }, { x: 28, z: 1 }, { x: 20, z: 15 }]) {
-    const sight = sightOf(free, me, chosen, sizes);
-    assert.equal(sight.both, true);
+    const sight = sightOf(free, me, [chosen], sizes);
+    assert.equal(sight.all, true);
     for (const { x, z } of [me, chosen]) {
       const left = (free.left + free.right) / 2 + (x - sight.at.x) * sight.pxPerM, feet = (free.top + free.bottom) / 2 + (z - sight.at.z) * sight.pxPerM;
       assert.ok(left - FIGURE_ROOM_PX.side >= free.left - 1 && left + FIGURE_ROOM_PX.side <= free.right + 1, `${x} ${left}`);
       assert.ok(feet - FIGURE_ROOM_PX.above >= free.top - 1 && feet + FIGURE_ROOM_PX.below <= free.bottom + 1, `${z} ${feet}`);
     }
   }
-  assert.equal(sightOf(free, me, { x: 21, z: 5 }, sizes).pxPerM, 64, "the map keeps its size while both fit");
-  const far = sightOf(free, me, { x: 60, z: 40 }, sizes);
-  assert.equal(far.both, false);
+  assert.equal(sightOf(free, me, [{ x: 21, z: 5 }], sizes).pxPerM, 64, "the map keeps its size while both fit");
+  const far = sightOf(free, me, [{ x: 60, z: 40 }], sizes);
+  assert.equal(far.all, false);
   assert.equal(far.at.x, me.x);
+  const circle = [{ x: 18, z: 4 }, { x: 23, z: 7 }], round = sightOf(free, me, circle, sizes);
+  assert.deepEqual([round.all, round.at.x], [true, 20.5], "a whole talk is shown too");
 });

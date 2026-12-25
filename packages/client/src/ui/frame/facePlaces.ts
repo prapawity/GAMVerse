@@ -13,6 +13,12 @@ export function faceGrid(heightPx: number, remPx: number, look: "slim" | "wide",
   return { columns, places: people <= all ? people : Math.max(1, rows(heightPx - MORE_BUTTON_REM * remPx - GAP_PX) * columns) };
 }
 
+/** The one large face of a phone: who speaks now, else who spoke last. */
+export function largeFace(people: readonly TalkPerson[], before: string | null): string | null {
+  const now = people.find((person) => person.id === before);
+  return (now?.talking ? now : people.find((person) => person.talking) ?? now ?? people[0])?.id ?? null;
+}
+
 const rank = (person: TalkPerson) => person.talking ? 2 : person.handUp ? 1 : 0;
 
 /**
@@ -20,6 +26,7 @@ const rank = (person: TalkPerson) => person.talking ? 2 : person.handUp ? 1 : 0;
  * people than places does a hidden speaker, or a raised hand, take the place of the last one who does neither.
  */
 export function shownFaces(people: readonly TalkPerson[], places: number, before: readonly string[]): readonly string[] {
+  if (people.length <= places) return before.length === people.length && people.every((person, at) => person.id === before[at]) ? before : people.map((person) => person.id);
   const byId = new Map(people.map((person) => [person.id, person])), most = Math.max(0, places);
   const shown = before.filter((id) => byId.has(id)).slice(0, most);
   const waiting = people.filter((person) => !shown.includes(person.id));

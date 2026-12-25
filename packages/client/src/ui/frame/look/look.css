@@ -1,0 +1,10 @@
+/* Only for frame.html. */
+html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+.l-map { position: absolute; inset: 0; overflow: hidden; background: #5fa648; }
+.l-map > div { position: absolute; top: 0; left: 0; }
+.l-map img { display: block; image-rendering: pixelated; }
+.l-map i { position: absolute; image-rendering: pixelated; background-repeat: no-repeat; }
+.l-map span[data-figure] { position: absolute; transform: translate(-50%, -100%); }
+.l-map.is-evening img, .l-map.is-evening i { filter: brightness(.72) saturate(.85) hue-rotate(-6deg); }
+.l-map.is-evening { background: #44724a; }
+.f-map .l-map { pointer-events: auto; }

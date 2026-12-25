@@ -17,10 +17,12 @@ export interface Step {
   readonly rank: number;
   readonly icon: IconName; readonly off?: boolean; readonly look?: "live" | "problem";
   readonly text: Line; readonly sub: readonly Line[];
+  /** The same for a narrow bar. */
+  readonly brief?: { readonly text: Line; readonly sub: readonly Line[] };
   /** The one next step. */
   readonly main?: Act;
   readonly others?: readonly Act[];
-  /** Somebody waits for an answer, or something does not work: it stands on the map when the bar has no room for buttons. */
+  /** Somebody waits for an answer, or something does not work: it stands on the map, always at the same place. */
   readonly asks?: boolean;
 }
 
@@ -75,10 +77,10 @@ function ofTalk({ talk, shared, nowMs }: FrameState): Step | null {
   if (!talk) return null;
   const speaker = talk.people.find((person) => person.talking), sharing = shared && (shared.by === "me" ? (["shared.mine"] as const) : (["shared.isSharing", { name: shared.name }] as const));
   const text: Line = speaker ? ["talk.isTalking", { name: speaker.name }] : sharing ?? ["step.nobodyTalks"];
-  const about: Line[] = talk.recording ? [["step.beingRecorded"]] : [];
-  if (talk.kind === "meeting") about.push(talk.title ?? ["talk.people", { count: talk.people.length + 1 }], ...(talk.untilMs ? [["step.until", { time: clock(talk.untilMs) }] as const] : []));
-  else about.push(["talk.people", { count: talk.people.length + 1 }], ["talk.minutes", { count: Math.max(1, Math.floor((nowMs - talk.sinceMs) / 60_000)) }]);
-  return step({ kind: "talk", icon: speaker ? "talking" : talk.recording ? "record" : "people", look: speaker ? "live" : undefined, text, sub: about });
+  const about: Line[] = talk.recording ? [["step.beingRecorded"]] : [], people: Line = ["talk.people", { count: talk.people.length + 1 }];
+  if (talk.kind === "meeting") about.push(talk.title ?? people, ...(talk.untilMs ? [["step.until", { time: clock(talk.untilMs) }] as const] : []));
+  else about.push(people, ["talk.minutes", { count: Math.max(1, Math.floor((nowMs - talk.sinceMs) / 60_000)) }]);
+  return step({ kind: "talk", icon: speaker ? "talking" : talk.recording ? "record" : "people", look: speaker ? "live" : undefined, text, sub: about, brief: { text, sub: [talk.recording ? ["step.beingRecorded"] : talk.untilMs ? ["step.until", { time: clock(talk.untilMs) }] : people] } });
 }
 
 /** The appointment that comes next, or that runs now. */
@@ -90,7 +92,7 @@ function ofAppointment({ appointments, nowMs, office }: FrameState): Step | null
   if (!next) return null;
   const minutes = minutesUntil(next.fromMs, nowMs), soon = minutes <= GO_BEFORE_MIN;
   const text: Line = minutes <= 0 ? ["step.appointmentNow", { name: next.title }] : soon ? ["rooms.inMinutes", { name: next.title, count: minutes }] : ["step.appointmentAt", { name: next.title, time: clock(next.fromMs) }];
-  return step({ kind: "appointment", of: next.id, icon: "calendar", text, sub: soon ? [["rooms.fromTo", { from: clock(next.fromMs), to: clock(next.toMs) }], next.place] : [["step.yourNext"], next.place], main: soon && next.room && office.place !== next.place ? act("walk", ["rooms.goThere"], "goToRoom", next.room) : undefined });
+  return step({ kind: "appointment", of: next.id, icon: "calendar", text, brief: soon && minutes > 0 ? { text: next.title, sub: [["step.inMinutes", { count: minutes }]] } : undefined, sub: soon ? [["rooms.fromTo", { from: clock(next.fromMs), to: clock(next.toMs) }], next.place] : [["step.yourNext"], next.place], main: soon && next.room && office.place !== next.place ? act("walk", ["rooms.goThere"], "goToRoom", next.room) : undefined });
 }
 
 function ofNothing({ office, me, appointments }: FrameState): Step {
@@ -109,7 +111,7 @@ export function steps(state: FrameState): readonly Step[] {
     found.push(step({ kind: "lost", icon: "clock", text: ["line.try", { number: line.tries }], sub: seconds > 0 ? [["line.nextTry", { seconds }]] : [] }));
   }
   if (line.state === "elsewhere") found.push(step({ kind: "elsewhere", icon: "screen", text: ["step.elsewhere"], sub: [] }));
-  if (line.state === "weak") found.push(step({ kind: "weak", icon: "line", look: "problem", text: ["line.weak"], sub: [] }));
+  if (line.state === "weak") found.push(step({ kind: "weak", icon: "line", look: "problem", text: ["line.weak"], sub: [], brief: { text: ["line.weakShort"], sub: [] } }));
   if (audience.toAll) found.push(step({ kind: "onAir", icon: "sound", look: "live", asks: true, text: ["step.onAir"], sub: [["step.onAirHelp"]], main: act("close", ["step.stopSpeaking"], "stopSpeakingToAll") }));
   if (furnish) found.push(step({ kind: "furnish", icon: "furnish", text: furnish.placing ? ["step.furnish"] : ["step.furnishChoose"], sub: [["step.furnishHelp"]] }));
   for (const more of [ofTalk(state), ofAppointment(state), ofNothing(state)]) if (more) found.push(more);
@@ -124,15 +126,15 @@ const WITH_MAIN: ReadonlySet<PanelName> = new Set(["people", "rooms", "furnish",
 export function onCard(shown: Step, state: Pick<FrameState, "line" | "talk" | "open">, phone: boolean): boolean {
   if (state.line.state === "lost" || state.line.state === "elsewhere") return true;
   if (!shown.main) return false;
+  if (shown.asks) return true;
   // The bar of a talk is full of its tools, and the bar of a phone has no sentence at all.
-  if (shown.asks) return phone || state.talk !== null;
   return phone ? state.open === null : state.talk !== null;
 }
 
 /** What the two places show: the card one thing that needs buttons, the bar the most important of the rest. */
 export function placeSteps(all: readonly Step[], state: Pick<FrameState, "line" | "talk" | "open">, phone: boolean): { readonly card: Step | null; readonly bar: Step } {
   const card = onCard(all[0], state, phone) ? all[0] : null;
-  return { card, bar: (card && state.talk && state.line.state !== "lost" ? all.find((entry) => !onCard(entry, state, phone)) : null) ?? all[0] };
+  return { card, bar: (card && state.line.state !== "lost" ? all.find((entry) => !onCard(entry, state, phone)) : null) ?? all[0] };
 }
 /** While a panel is open the way to an appointment waits; everything that answers somebody or stops something stays. */
 export const barAct = (shown: Step, open: PanelName | null): Act | undefined => open && WITH_MAIN.has(open) && open !== "chat" && shown.rank >= ORDER.indexOf("appointment") ? undefined : shown.main;

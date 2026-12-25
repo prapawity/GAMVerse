@@ -116,7 +116,9 @@ export function measureScreen(rules = SCREEN_RULES) {
     if (blockers.length) covered.push({ ...entry, coveredPoints: `${blockers.length} of 5`, by: place(blockers[0]) });
     const style = getComputedStyle(element), panel = element.parentElement && colourBehind(element.parentElement), fill = colourBehind(element), edge = parseColour(style.borderTopColor);
     if (panel && fill && /^(button|input|select|textarea)$/i.test(element.tagName)) {
-      const best = Math.max(contrastRatio(fill, panel), edge && Number.parseFloat(style.borderTopWidth) >= 1 ? contrastRatio(laidOver(edge, panel), panel) : 1);
+      // A field can carry its edge on the box right around it, with an icon beside the words.
+      const around = /^(input|select|textarea)$/i.test(element.tagName) ? element.parentElement : null, holds = around && around.getBoundingClientRect().height - visible.own.height <= 12 && around.parentElement && colourBehind(around.parentElement), aroundStyle = holds && getComputedStyle(around), aroundEdge = holds && parseColour(aroundStyle.borderTopColor);
+      const best = Math.max(aroundEdge && Number.parseFloat(aroundStyle.borderTopWidth) >= 1 ? contrastRatio(laidOver(aroundEdge, holds), holds) : 1, contrastRatio(fill, panel), edge && Number.parseFloat(style.borderTopWidth) >= 1 ? contrastRatio(laidOver(edge, panel), panel) : 1);
       if (best < rules.controlContrastMin) paleControls.push({ ...entry, contrast: Math.round(best * 10) / 10 });
     }
   }

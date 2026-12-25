@@ -27,6 +27,23 @@ function sunflowerBay(): ArtGrid {
   return grid;
 }
 
+/** A shelf like the comb of bees: jars of honey, books and plants in cells with six sides. */
+function honeycombShelf(): ArtGrid {
+  // The comb is drawn as one sees it on the map, so that its cells look regular: three of four rows of cubes show.
+  const w = 91, h = 70, d = 11, BACK = 6, grid = new ArtGrid(w, h, d, FRONT_LIGHT), CELL = 18, ROW = 15.6, SEEN = 0.75, wax = rgb("#f2b01e");
+  const cells = [0, 1, 2].flatMap((row) => Array.from({ length: row % 2 ? 4 : 5 }, (_, i) => ({ x: 9.5 + i * CELL + (row % 2 ? CELL / 2 : 0), y: 10.6 + row * ROW })));
+  const nearest = (u: number, v: number) => Math.min(...cells.map((cell) => { const x = Math.abs(u + 0.5 - cell.x), y = Math.abs((v + 0.5) * SEEN - cell.y); return Math.max(x, x / 2 + y * 0.866); }));
+  const comb = Array.from({ length: w * h }, (_, i) => nearest(i % w, Math.floor(i / w)));
+  grid.shape(0, 0, 0, w, h, d, (u, v, t) => comb[v * w + u]! <= 9.4 && (comb[v * w + u]! > 7.2 || t < BACK), (_x, _y, _z, u, v) => (comb[v * w + u]! <= 7.2 ? rgb("#6b3a10") : wax));
+  cells.forEach(({ x, y }, i) => {
+    const foot = Math.round(y / SEEN) - 7, left = Math.round(x) - 5;
+    if (i % 3 === 0) grid.box(left, foot, BACK, 10, 10, 3, rgb("#ff9a1f")).box(left, foot + 10, BACK, 10, 3, 3, PAPER).box(left + 2, foot + 3, BACK + 3, 6, 4, 1, PAPER);
+    else if (i % 3 === 1) [CORAL.colour, PAPER, TEAL.colour].forEach((colour, n) => grid.box(left + n * 3, foot, BACK, 3, 12 - (n % 2) * 3, 3, colour));
+    else grid.box(left + 1, foot, BACK, 8, 5, 3, PAPER).box(left, foot + 5, BACK, 10, 6, 3, (px, py) => ((px + py) % 5 < 2 ? GREEN[3] : GREEN[2]));
+  });
+  return grid;
+}
+
 /** The desk of an architect: a blueprint as big as a wall, and the house on it as a model. */
 function modelBench(): ArtGrid {
   const w = 92, d = 34, top = 24, grid = new ArtGrid(w, 78, d, FRONT_LIGHT), oak = OAK.colour, line = rgb("#eaf4ff"), blue = rgb("#1d4a9c"), plan = new Painting(84, 36);
@@ -68,13 +85,13 @@ function indoorOak(): ArtGrid {
 }
 
 /** A telescope for the whole team: a tube with rings of brass on a round pier. */
-function bigTelescope(colour: Rgb): ArtGrid {
+function bigTelescope(tube: Rgb, base: Rgb): ArtGrid {
   const w = 84, d = 56, c = 40, cz = 28, grid = new ArtGrid(w, 96, d, FRONT_LIGHT), white = rgb("#efece6");
-  grid.cylinder(c, 0, cz, 27, 3, (x, y, z) => (y === 2 && Math.hypot(x - c, z - cz) > 23 ? BRASS_LIGHT : y < 2 ? tone(white, 0.7) : tone(colour, 0.8))).cylinder(c, 3, cz, 13, 19, (x, y) => (y > 18 || y < 6 ? BRASS_DARK : (x - 1) % 7 === 0 ? tone(white, 0.84) : white), 0, 10);
+  grid.cylinder(c, 0, cz, 27, 3, (x, y, z) => (y === 2 && Math.hypot(x - c, z - cz) > 23 ? BRASS_LIGHT : y < 2 ? tone(white, 0.7) : base)).cylinder(c, 3, cz, 13, 19, (x, y) => (y > 18 || y < 6 ? BRASS_DARK : (x - 1) % 7 === 0 ? tone(white, 0.84) : white), 0, 10);
   grid.box(c - 11, 20, cz - 5, 5, 28, 10, tone(IRON, 1.2)).box(c + 6, 20, cz - 5, 5, 28, 10, tone(IRON, 1.2)).box(c - 11, 20, cz - 5, 22, 4, 10, tone(IRON, 1.2));
   // The tube points up to the right; at its lower end one looks into it. It is cut in blocks of two cubes, which keeps a slanted tube cheap.
   const from = { x: 9, y: 25 }, long = 74, slope = { x: 0.76, y: 0.65 }, CELL = 2, middle = cz + 4;
-  const parts: readonly (readonly [until: number, radius: number, colour: Rgb])[] = [[4, 3.6, INK], [12, 5.6, BRASS_LIGHT], [25, 7.2, tone(colour, 1.2)], [30, 9.6, BRASS_LIGHT], [48, 9.6, tone(colour, 1.1)], [51, 10.8, BRASS_LIGHT], [64, 9.6, tone(colour, 1.1)], [long, 12, BRASS_LIGHT]];
+  const parts: readonly (readonly [until: number, radius: number, colour: Rgb])[] = [[4, 3.6, INK], [12, 5.6, BRASS_LIGHT], [25, 7.2, tone(tube, 0.86)], [30, 9.6, BRASS_LIGHT], [48, 9.6, tube], [51, 10.8, BRASS_LIGHT], [64, 9.6, tube], [long, 12, BRASS_LIGHT]];
   grid.shape(0, 14, 0, w, 82, d, (u, v, t) => tubePart(u, v, t) !== null, (_x, _y, _z, u, v, t) => tubePart(u, v, t));
   function tubePart(u: number, v: number, t: number): Rgb | null {
     const at = (n: number) => Math.floor(n / CELL) * CELL + CELL / 2, x = at(u) - from.x, y = at(v) + 14 - from.y, along = x * slope.x + y * slope.y, across = Math.hypot(x * slope.y - y * slope.x, at(t) - middle);
@@ -140,9 +157,10 @@ function cropped(grid: ArtGrid): ArtGrid { let high = grid.ny; const layer = gri
 const WARM = rgb("#ffd98a"), TALK = ["corner", "talk", "ที่นั่ง", "มุมคุย"] as const;
 export const HOUSES_ONE_LANDMARKS: readonly ArtModelDef[] = [
   single({ model: "sunflower-bay", name: { en: "Bay window with sunflowers", th: "หน้าต่างมุมทานตะวัน" }, category: "plants", search: ["sunflower", "window", "ทานตะวัน", "หน้าต่าง"], size: [88, 80, 30], solid: true, build: sunflowerBay }),
+  single({ model: "honeycomb-shelf", name: { en: "Honeycomb shelf", th: "ชั้นวางรังผึ้ง" }, category: "storage", search: ["bee", "honey", "น้ำผึ้ง", "ผึ้ง"], size: [91, 70, 11], solid: true, build: honeycombShelf }),
   single({ model: "model-bench", name: { en: "Model of a house and its plan", th: "โต๊ะโมเดลบ้านและแบบแปลน" }, category: "office", search: ["architect", "blueprint", "design", "สถาปนิก", "แบบแปลน"], size: [92, 78, 34], solid: true, build: modelBench }),
   single({ model: "indoor-oak", name: { en: "Oak with a round seat", th: "ต้นโอ๊กกลางบ้านพร้อมที่นั่ง" }, category: "seating", search: ["tree", "bench", "ต้นไม้", ...TALK], size: [78, 102, 58], solid: true, seat: 14, light: { radiusM: 1.8, colour: WARM }, build: indoorOak }),
-  ...inFinishes([DEEP.navy, DEEP.petrol], ({ colour }) => ({ model: "telescope-big", name: { en: "Telescope of an observatory", th: "กล้องดูดาวขนาดใหญ่" }, category: "office", search: ["star", "astronomy", "ดูดาว"], size: [84, 82, 56], solid: true, build: () => bigTelescope(colour) })),
+  ...inFinishes([WHITEWOOD, DEEP.navy], ({ colour }) => ({ model: "telescope-big", name: { en: "Telescope of an observatory", th: "กล้องดูดาวขนาดใหญ่" }, category: "office", search: ["star", "astronomy", "ดูดาว"], size: [84, 82, 56], solid: true, build: () => bigTelescope(colour, DEEP.navy.colour) })),
   ...inFinishes([DEEP.navy, DEEP.petrol], ({ colour }) => ({ model: "orrery", name: { en: "Model of the planets", th: "แบบจำลองระบบสุริยะ" }, category: "office", search: ["planet", "sun", "solar system", "ดาวเคราะห์"], size: [84, 53, 68], solid: true, light: { radiusM: 2.6, colour: WARM }, build: () => orrery(colour) })),
   ...inFinishes([DEEP.red, DEEP.green], ({ id, colour }) => ({ model: "sala-seat", name: { en: "Thai pavilion seat", th: "ที่นั่งศาลาไทย" }, category: "seating", search: ["thai", "sofa", "ศาลา", ...TALK], size: [92, 92, 42], solid: true, seat: 14, light: { radiusM: 2, colour: WARM }, build: () => salaSeat(colour, id === "red" ? rgb("#2f7a66") : rgb("#c2452f")) })),
   single({ model: "wall-kite", name: { en: "Star kite for the wall", th: "ว่าวจุฬาติดผนัง" }, category: "walls", search: ["kite", "thai", "ว่าว"], size: [92, 62, 4], wall: 16, build: wallKite }),

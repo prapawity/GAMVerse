@@ -23,7 +23,7 @@ const flowers = (ground: Rgb, leaf: Rgb, look: SunflowerLook): Draw => (sheet) =
 };
 /** Stars joined to figures, and three planets. No light edge: it would look like water. */
 const starMap = (ground: Rgb): Draw => (sheet) => {
-  const joint = tone(ground, 1.9), figures = [[[8, 8], [18, 20], [29, 14], [38, 25]], [[60, 9], [70, 9], [76, 19], [66, 24], [60, 9]]] as const;
+  const joint = tone(ground, 1.45), figures = [[[8, 8], [18, 20], [29, 14], [38, 25]], [[60, 9], [70, 9], [76, 19], [66, 24], [60, 9]]] as const;
   sheet.fill(ground); for (const y of [0, D - 2]) sheet.rect(0, y, W, 2, tone(ground, 0.7)); for (const y of [2, D - 3]) sheet.rect(0, y, W, 1, BRASS_DARK);
   for (const points of figures) sheet.path(points, joint, 1);
   for (const [x, y] of figures.flat()) sheet.polygon(star(x + 0.5, y + 0.5, 4, 1.8), BRASS_LIGHT);
@@ -47,7 +47,7 @@ type Kind = { id: string; name: LocalText; search: readonly string[]; looks: rea
 const straws = [colourFinish("natural", "natural", "สีธรรมชาติ", "#d9b978"), colourFinish("moss", "moss", "เขียวมอส", "#a9b56a")] as const;
 const KINDS: readonly Kind[] = [
   { id: "flowers", name: { en: "Long carpet with big flowers", th: "พรมทางเดินลายดอกไม้ใหญ่" }, search: ["sunflower", "ทานตะวัน"], looks: [[DEEP.gold, flowers(rgb("#2f6b46"), rgb("#6cb84a"), SUNFLOWER)], [DEEP.violet, flowers(rgb("#4a2f86"), rgb("#6fae7a"), ASTER)]] },
-  { id: "stars", name: { en: "Long carpet with a map of stars", th: "พรมทางเดินแผนที่ดาว" }, search: ["planet", "ดาว"], looks: [[DEEP.navy, starMap(rgb("#1c2458"))], [DEEP.petrol, starMap(rgb("#123f48"))]] },
+  { id: "stars", name: { en: "Long carpet with a map of stars", th: "พรมทางเดินแผนที่ดาว" }, search: ["planet", "ดาว"], looks: [[DEEP.navy, starMap(rgb("#3a4bab"))], [DEEP.petrol, starMap(rgb("#2a7480"))]] },
   { id: "keys", name: { en: "Long carpet with piano keys", th: "พรมทางเดินคีย์เปียโน" }, search: ["piano", "music", "เปียโน"], looks: [[DEEP.berry, keys(DEEP.berry.colour)], [DEEP.green, keys(DEEP.green.colour)]] },
   { id: "straw", name: { en: "Long plain straw mat", th: "เสื่อทางเดินเรียบ" }, search: ["mat", "bamboo", "เสื่อ"], looks: [[straws[0], straw(straws[0].colour, DEEP.red.colour)], [straws[1], straw(straws[1].colour, rgb("#2b5f5a"))]] },
   { id: "lane", name: { en: "Way painted on the floor", th: "ทางเดินทาสีบนพื้น" }, search: ["workshop", "arrow", "ลูกศร"], looks: [[DEEP.gold, lane(rgb("#5b606d"), rgb("#ffc93c"))], [DEEP.orange, lane(rgb("#8d857b"), CREAM.colour)]] },

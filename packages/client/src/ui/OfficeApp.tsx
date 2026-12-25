@@ -2802,7 +2802,7 @@ export function OfficeApp() {
         deskAssignmentNotice={deskAssignmentNotice.notice} onDismissDeskAssignmentNotice={deskAssignmentNotice.dismiss}
         voiceNotice={voiceMediaNotice} onDismissVoiceNotice={() => setVoiceMediaNotice(null)} availabilityError={availability.error}
         >
-      <VoiceNotices connecting={voiceLine.busy && !voiceReconnecting && !voiceOffByStatus} reconnecting={voiceReconnecting && !voiceOffByStatus} problem={voiceLine.problem} microphone={officeVoice.microphoneAfterLoss}
+      <VoiceNotices connecting={voiceLine.busy && !voiceReconnecting && !voiceOffByStatus} reconnecting={voiceReconnecting && !voiceOffByStatus} problem={voiceLine.problem} microphone={officeVoice.microphoneAfterLoss} canTurnOn={!micButton.disabled}
         onAction={action => { if (action === "tryNow") voiceSessionRef.current?.reconnect(); else if (action === "close") officeVoice.intent.dismiss(); else void voiceSessionRef.current?.setMuted(false); }}
         soundBlocked={remoteAudio.blocked} onUnlockSound={() => remoteAudio.output.unlock()} />
       {(meetingZoneId || privateZoneId || selectedDeskZoneId) && <div className="zone-access-control" role="group" aria-label={`${activeDeskZoneLabel ?? mediaZoneName ?? "Desk"} access settings`}>

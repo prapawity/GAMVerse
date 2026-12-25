@@ -8,12 +8,12 @@ export type VoiceNoticeView = { text: VoiceLineWord; actions: readonly VoiceNoti
 export const VOICE_NOTICE_ACTION_WORD: Record<VoiceNoticeAction, VoiceLineWord> = { tryNow: "voiceLine.tryNow", turnOn: "voiceLine.turnOn", close: "voiceLine.close" };
 
 /** The one sentence about voice. `connecting`: not connected yet; `reconnecting`: it does not work, or a try has failed. */
-export function voiceNoticeView({ connecting, reconnecting, problem, microphone }: { connecting: boolean; reconnecting: boolean; problem: VoiceProblem | null; microphone: MicrophoneAfterLoss | null }): VoiceNoticeView | null {
+export function voiceNoticeView({ connecting, reconnecting, problem, microphone, canTurnOn }: { connecting: boolean; reconnecting: boolean; problem: VoiceProblem | null; microphone: MicrophoneAfterLoss | null; /** There is a conversation to speak in. */ canTurnOn: boolean }): VoiceNoticeView | null {
   if (connecting || reconnecting) {
     if (problem === "blocked") return { text: "voiceLine.blocked", actions: ["tryNow"] };
     if (problem === "noAnswer") return { text: "voiceLine.noAnswer", actions: ["tryNow"] };
     return reconnecting ? { text: "voiceLine.reconnecting", actions: ["tryNow"] } : { text: "voiceLine.connecting", actions: [] };
   }
-  if (microphone === "waiting") return { text: "voiceLine.micWaiting", actions: ["turnOn"] };
-  return microphone === "off" ? { text: "voiceLine.micOff", actions: ["turnOn", "close"] } : null;
+  if (microphone === "waiting") return { text: "voiceLine.micWaiting", actions: canTurnOn ? ["turnOn"] : [] };
+  return microphone === "off" ? { text: "voiceLine.micOff", actions: canTurnOn ? ["turnOn", "close"] : ["close"] } : null;
 }

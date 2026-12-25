@@ -23,7 +23,7 @@ function office(microphone = true) {
   const intent = new OfficeVoiceIntent(() => session, { get held() { return held; }, end: () => { held = false; } }, { release: () => { released++; } }, () => facts, state => shown.push(state),
     callback => { timers.push(callback); return () => { const index = timers.indexOf(callback); if (index >= 0) timers.splice(index, 1); }; }, () => nowMs);
   const says = (snapshot: ConversationSnapshot | null) => {
-    facts.snapshot = snapshot; const conversation = snapshot?.conversation;
+    facts.snapshot = snapshot; const conversation = snapshot?.conversation; facts.mode = conversation ? "join" : "off"; // As useConversationListening says it.
     facts.target = conversation ? { kind: conversation.kind, id: conversation.mediaTarget.id, officeId: "office", sessionKey: facts.sessionKey!, conversationId: conversation.id } as VoiceTarget : null;
     intent.update();
   };

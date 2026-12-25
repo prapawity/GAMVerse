@@ -23,14 +23,14 @@ function useLasting(active: boolean, delayMs: number): boolean {
 }
 
 /** What is wrong with voice right now. These stay until the problem is gone. */
-export function VoiceNotices({ connecting, reconnecting, problem, microphone, onAction, soundBlocked, onUnlockSound }: {
-  connecting: boolean; reconnecting: boolean; problem: VoiceProblem | null; microphone: MicrophoneAfterLoss | null;
+export function VoiceNotices({ connecting, reconnecting, problem, microphone, canTurnOn, onAction, soundBlocked, onUnlockSound }: {
+  connecting: boolean; reconnecting: boolean; problem: VoiceProblem | null; microphone: MicrophoneAfterLoss | null; canTurnOn: boolean;
   onAction(action: VoiceNoticeAction): void; soundBlocked: boolean; onUnlockSound(): void;
 }) {
   const say = useWords();
   const showReconnecting = useLasting(reconnecting, RECONNECTING_NOTICE_DELAY_MS);
   const showConnecting = useLasting(connecting || reconnecting, CONNECTING_NOTICE_DELAY_MS);
-  const view = voiceNoticeView({ connecting: showConnecting, reconnecting: showReconnecting, problem, microphone });
+  const view = voiceNoticeView({ connecting: showConnecting, reconnecting: showReconnecting, problem, microphone, canTurnOn });
   const showSoundBlocked = useLasting(soundBlocked, SOUND_BLOCKED_NOTICE_DELAY_MS);
   return <>
     {showSoundBlocked && <div className="office-context-notice" role="status">

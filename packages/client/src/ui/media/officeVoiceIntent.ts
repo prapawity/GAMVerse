@@ -20,6 +20,7 @@ export interface VoiceFacts {
   /** Null while the office line is lost and until the server has said where the person belongs. */
   snapshot: ConversationSnapshot | null;
   target: VoiceTarget | null;
+  /** What the person wants in this conversation; "off" while there is none. */
   mode: ConversationListeningMode;
   sessionKey: string | null;
   /** The person's status switches voice off. */
@@ -65,13 +66,14 @@ export class OfficeVoiceIntent {
     const { snapshot } = facts;
     const { held } = this.hold;
     const verdict = this.lost?.judge(snapshot, facts.inOffice(), held, this.nowMs()) ?? null;
-    if (verdict === "waiting" && held && facts.mode === "join" && !facts.voiceOff) { this.lookAgain(); return; }
+    const wantsToTalk = !facts.voiceOff && (snapshot.conversation === null || facts.mode === "join");
+    if (verdict === "waiting" && held && wantsToTalk) { this.lookAgain(); return; }
     this.last = snapshot;
     this.hold.end();
     this.audience.release();
-    if (verdict === "different" || (verdict && facts.mode !== "join")) this.endLost(session);
+    if (verdict === "different" || (verdict && !wantsToTalk)) this.endLost(session);
     else if (verdict === "waiting") this.muteUntilTogether(session);
-    const restore = verdict === "same" && this.mutedByLoss && facts.mode === "join" && !facts.voiceOff;
+    const restore = verdict === "same" && this.mutedByLoss && wantsToTalk;
     this.apply(session, facts, verdict === "same");
     if (verdict === "same") {
       if (restore) session.restoreMicrophone();

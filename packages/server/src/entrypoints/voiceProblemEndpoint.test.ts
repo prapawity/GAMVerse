@@ -6,13 +6,13 @@ import { voiceProblemEndpoint } from "./voiceProblemEndpoint.js";
 
 const report = { reason: "blocked", way: null, browser: "chrome" };
 function office() {
-  const stored: unknown[] = [], logged: unknown[] = []; let nowMs = 0;
+  const stored: unknown[] = [], logged: unknown[] = []; let nowMs = 0, works = true;
   const handler = voiceProblemEndpoint({
     session: async request => request.header("cookie") ? { username: request.header("cookie") } as never : null,
-    store: async (value, first) => { stored.push({ ...value, first }); }, log: fields => { logged.push(fields); }, now: () => nowMs,
+    store: async (value, first) => { if (!works) throw new Error("no database"); stored.push({ ...value, first }); }, log: fields => { logged.push(fields); }, now: () => nowMs,
   });
   return {
-    stored, logged, later: (ms: number) => { nowMs += ms; },
+    stored, logged, storing: (now: boolean) => { works = now; }, later: (ms: number) => { nowMs += ms; },
     async send(username: string | null, body: unknown = report) {
       let status = 200; const response = { status(code: number) { status = code; return response; }, json() {}, sendStatus(code: number) { status = code; } };
       await handler({ body, header: () => username ?? undefined } as unknown as HttpRequest, response as unknown as HttpResponse);
@@ -41,4 +41,10 @@ test("strangers, wrong contents and floods are refused", async () => {
   assert.equal(await o.send(null), 401); assert.equal(await o.send("anna", { ...report, address: "10.0.0.1" }), 400);
   const answers = []; for (let time = 0; time < 8; time++) answers.push(await o.send("anna"));
   assert.equal(answers.at(-1), 429); assert.equal(o.stored.length, 1);
+});
+
+test("a report that could not be stored counts when it comes again, and the person still counts once", async () => {
+  const o = office(); o.storing(false); assert.equal(await o.send("anna"), 503); assert.deepEqual(o.stored, []);
+  o.storing(true); assert.equal(await o.send("anna"), 204); await o.send("anna"); await o.send("anna", { ...report, reason: "no-sound" });
+  assert.deepEqual(o.stored.map(value => (value as { first: boolean }).first), [true, false]);
 });

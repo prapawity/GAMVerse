@@ -27,6 +27,6 @@ export function voiceProblemEndpoint({ session: readSession, store, log, now } =
     if (!count) { response.sendStatus(204); return; }
     log({ reason: report.reason, way: report.way, browser: report.browser });
     try { await store(report, count.first); response.sendStatus(204); }
-    catch { response.status(503).json({ error: "The voice report was not stored." }); }
+    catch { counted.takeBack(session.username, report.reason, count); response.status(503).json({ error: "The voice report was not stored." }); }
   };
 }

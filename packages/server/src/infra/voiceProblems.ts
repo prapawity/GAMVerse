@@ -9,15 +9,22 @@ type Queryable = Pick<NonNullable<typeof database>, "query">;
  * After a restart somebody can be counted twice.
  */
 export class CountedPeople {
-  private readonly people = new Map<string, { firstMs: number; reasons: Set<string> }>();
+  private readonly people = new Map<string, { firstMs: number; reasons: Set<string>; counted: boolean }>();
   /** null: this person has reported the same reason already. */
   add(person: string, reason: string, nowMs: number): { first: boolean } | null {
     for (const [name, { firstMs }] of this.people) { if (nowMs - firstMs < VOICE_PROBLEM_WINDOW_MS) break; this.people.delete(name); }
     const known = this.people.get(person);
     if (known?.reasons.has(reason)) return null;
-    if (known) known.reasons.add(reason);
-    else this.people.set(person, { firstMs: nowMs, reasons: new Set([reason]) });
-    return { first: !known };
+    const first = !known?.counted;
+    if (known) { known.reasons.add(reason); known.counted = true; }
+    else this.people.set(person, { firstMs: nowMs, reasons: new Set([reason]), counted: true });
+    return { first };
+  }
+  /** The report was not stored, so the next one counts in its place. */
+  takeBack(person: string, reason: string, { first }: { first: boolean }): void {
+    const known = this.people.get(person);
+    known?.reasons.delete(reason);
+    if (known && first) known.counted = false;
   }
 }
 

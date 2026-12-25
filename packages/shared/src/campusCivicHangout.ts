@@ -1,6 +1,6 @@
 import { compactCivicLots } from "./campusCompactPlan.js";
 import { propPlacementIssue } from "./propPlacementRules.js";
-import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
+import { roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
 
 /** Furnish the open civic gaps without obstructing buildings, paths or other props. */
 export function appendCampusCivicHangouts(layout: RoomLayout): void {
@@ -12,7 +12,7 @@ export function appendCampusCivicHangouts(layout: RoomLayout): void {
   const centers = [(west.x + west.width / 2 + hall.x - hall.width / 2) / 2, (hall.x + hall.width / 2 + east.x - east.width / 2) / 2];
   const choices = ["vx-food-cart-market-red", "vx-picnic-table-classic-oak", "vx-food-cart-market-teal", "vx-bench-slat-oak"];
   for (const [index, asset] of choices.entries()) {
-    const definition = ROOM_PROP_CATALOG.find(item => item.asset === asset);
+    const definition = roomPropDefinition(asset);
     if (!definition) continue;
     const spot = { x: centers[Math.floor(index / 2)]!, z: index % 2 ? 4 : -4 };
     const prop: RoomLayoutProp = { id: `campus-civic-hangout-${index + 1}`, asset, ...spot, rotation: 0, width: definition.width, depth: definition.depth, collision: definition.collision };

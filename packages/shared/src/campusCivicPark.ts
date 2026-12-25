@@ -2,7 +2,7 @@ import { compactCivicLots } from "./campusCompactPlan.js";
 import { campusCivicDesign } from "./campusCivicDesign.js";
 import { CIVIC_PARK_ASSETS } from "./campusCivicParkCatalog.js";
 import { groveCandidates, type GroveBand } from "./campusParkGrove.js";
-import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
+import { ROOM_PROP_CATALOG, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "./roomLayout.js";
 export { CIVIC_PARK_ASSETS } from "./campusCivicParkCatalog.js";
 
 const PATH_TILE_STEP_M = 2;
@@ -81,7 +81,7 @@ export function appendCampusCivicParkProps(layout: RoomLayout, compact: boolean,
     Math.abs(first.x - second.x) < (first.width + second.width) / 2 + clearanceM - GEOMETRY_TOLERANCE_M
       && Math.abs(first.z - second.z) < (first.depth + second.depth) / 2 + clearanceM - GEOMETRY_TOLERANCE_M;
   const add = (key: string, asset: string, x: number, z: number, rotation = 0, clearanceM = 0): boolean => {
-    const definition = ROOM_PROP_CATALOG.find(item => item.asset === asset);
+    const definition = roomPropDefinition(asset);
     if (!definition) throw new Error(`Missing civic park asset ${asset}.`);
     const prop: RoomLayoutProp = { id: `campus-civic-park-${key}`, asset, x, z, rotation, width: definition.width, depth: definition.depth, collision: definition.collision };
     const area = footprint(prop);

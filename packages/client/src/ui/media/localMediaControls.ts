@@ -1,7 +1,7 @@
 import type { LocalParticipant, LocalVideoTrack } from "livekit-client";
 import { applyCameraBackgroundMode, type CameraBackgroundMode } from "./cameraBackground";
 import { enableDevice } from "./deviceFallback";
-import { CAMERA_DEGRADATION_PREFERENCE, SCREEN_DEGRADATION_PREFERENCE } from "./mediaPublishDefaults";
+import { CAMERA_DEGRADATION_PREFERENCE, SCREEN_DEGRADATION_PREFERENCE, SCREEN_VIDEO_CODEC } from "./mediaPublishDefaults";
 import { ownText } from "../entry/plainRequest";
 
 const CAMERA_CAPTURE_720P30 = { resolution: { width: 1280, height: 720, frameRate: 30 }, frameRate: { ideal: 30, max: 30 } };
@@ -41,6 +41,7 @@ export async function setScreenShare(room: ScreenRoom, enabled: boolean): Promis
   const tracks = enabled ? [] : [...localParticipant.videoTrackPublications.values(), ...localParticipant.audioTrackPublications.values()]
     .filter(publication => SCREEN_SOURCES.includes(String(publication.source))).flatMap(publication => publication.track ?? []);
   await localParticipant.setScreenShareEnabled(enabled, SCREEN_CAPTURE_1080P30, {
+    videoCodec: SCREEN_VIDEO_CODEC,
     screenShareEncoding: { maxBitrate: SCREEN_MAX_BITRATE_BPS, maxFramerate: MEDIA_MAX_FRAMERATE_FPS },
     degradationPreference: SCREEN_DEGRADATION_PREFERENCE,
   });

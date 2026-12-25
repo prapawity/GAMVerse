@@ -45,3 +45,12 @@ test("a shared tab brings its sound along, but never the sound of the office its
   assert.equal(capture.systemAudio, "exclude"); assert.equal(capture.selfBrowserSurface, "exclude");
   assert.deepEqual(unmuted, ["screen_share_audio"], "the microphone stays as it was");
 });
+
+test("a shared screen is sent as sharp text", async () => {
+  const { room: fake } = room(); let capture: any, publish: any;
+  fake.localParticipant.setScreenShareEnabled = async (_enabled: boolean, options: any, more: any) => { capture = options; publish = more; };
+  await setScreenShare(fake, true);
+  assert.equal(capture.contentHint, "detail");
+  assert.equal(publish.videoCodec, "vp8");
+  assert.equal(publish.degradationPreference, "maintain-resolution");
+});

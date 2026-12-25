@@ -29,7 +29,8 @@ export class MapGround3d {
   readonly root = new THREE.Group();
   private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   private readonly sides: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
-  private readonly slopes: THREE.Mesh | null = null;
+  private slopes: THREE.Mesh | null = null;
+  private shaped = false;
   private readonly sidePictures = new PaintedLayers(SIDE_WIDTH_PX, SIDE_HEIGHT_PX, FIRST_SIDE_LAYERS, true);
   private readonly pictures = new GroundPictures("above");
   private readonly ordered = new Set<number>();
@@ -62,14 +63,20 @@ export class MapGround3d {
     this.layerOfTile.needsUpdate = true;
     this.overviewPxPerM = widthM * depthM > LARGE_MAP_M2 ? LARGE_MAP_OVERVIEW_PX_PER_M : OVERVIEW_PX_PER_M;
     this.overview = overviewTexture(this.plan, this.overviewPxPerM);
-    const relief = groundRelief(this.plan);
-    // The world counts metres from the north-west corner of the map.
-    this.mesh = new THREE.Mesh(groundTopGeometry(relief, widthPx, depthPx, MARGIN_TILES * GROUND_TILE_PX), this.material(widthPx, depthPx));
-    this.sides = new THREE.Mesh(groundSideGeometry(relief.sides, (side) => this.sideLayer(side)), createWallMaterial(this.sidePictures));
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.material(widthPx, depthPx));
+    this.sides = new THREE.Mesh(new THREE.BufferGeometry(), createWallMaterial(this.sidePictures));
     this.root.name = "Painted ground";
     for (const part of [this.mesh, this.sides]) { part.receiveShadow = true; part.userData.blasterSurface = "floor"; }
+  }
+
+  /** Cuts the ground into its pieces. Whoever stays in the 2D view never waits for it. */
+  private shape(): void {
+    this.shaped = true;
+    const relief = groundRelief(this.plan), { widthPx, depthPx } = this.plan;
+    // The world counts metres from the north-west corner of the map.
+    this.mesh.geometry = groundTopGeometry(relief, widthPx, depthPx, MARGIN_TILES * GROUND_TILE_PX);
     this.root.add(this.mesh);
-    if (relief.sides.length) this.root.add(this.sides);
+    if (relief.sides.length) { this.sides.geometry = groundSideGeometry(relief.sides, (side) => this.sideLayer(side)); this.root.add(this.sides); }
     const slopes = meadowSlopeGeometry(relief, widthPx, depthPx);
     if (slopes) { this.slopes = new THREE.Mesh(slopes, this.mesh.material); this.slopes.receiveShadow = true; this.slopes.userData.blasterSurface = "floor"; this.root.add(this.slopes); }
   }
@@ -128,6 +135,7 @@ diffuseColor.rgb *= groundColour;`);
 
   /** Orders missing pictures around the place the viewer looks at. True while some are missing. Call it only for frames that are drawn. */
   update(x: number, z: number): boolean {
+    if (!this.shaped) this.shape();
     this.pictures.startFrame();
     for (const tile of this.missingNear(x, z)) {
       if (this.tiles.size + this.ordered.size >= SHARP_BEFORE_OVERVIEW) this.orderOverview();

@@ -3,6 +3,7 @@ import { spaceStarTile } from "../spaceBackdrop";
 import { propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
 import { map2dPresentationForScale, type Map2dPresentation } from "./map2dPresentation";
 import { placeMap2dRoomSigns } from "./map2dRoomLabels";
+import { placeVillageSigns } from "./map2dVillageSigns";
 import { groundHeight, ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import {
   MAP2D_COLORS,
@@ -44,6 +45,8 @@ import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, dr
 import { placementFeedback, type PlacementFeedback } from "../placementFeedback";
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
 import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
+import { artRedrawDue, beginArtFrame, endArtFrame, prepareArt } from "./artSprites";
+import { spritesOfProps } from "./map2dPropDrawing";
 
 const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)", MARQUEE_LINE_WIDTH_PX = 2;
 export interface Map2dListener {
@@ -370,7 +373,7 @@ export class Map2dRenderer {
     // Keep redrawing while floor tiles are still being built, so a still map sharpens within a few frames.
     const tilesPending = this.detailTilesPending;
     this.detailTilesPending = false;
-    if (playersChanged || petsChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending) {
+    if (playersChanged || petsChanged || sceneChanged || spriteAnimationDue || idleAnimationsChanged || propAnimationDue || tilesPending || artRedrawDue(state.nowMs)) {
       this.drawFrame(state);
       if (animatingSprite) this.lastSpriteAnimationDrawMs = state.nowMs;
     }
@@ -385,7 +388,8 @@ export class Map2dRenderer {
     const p = this.projection;
     const ctx = this.canvas.getContext("2d");
     if (!ctx) return;
-    beginMap2dSpriteFrame();
+    beginMap2dSpriteFrame({ x: p.widthPx / 2, y: p.heightPx / 2 });
+    beginArtFrame();
     ctx.setTransform(p.dpr, 0, 0, p.dpr, 0, 0);
     ctx.fillStyle = ctx.createPattern(spaceStarTile(), "repeat") ?? MAP2D_COLORS.outside;
     ctx.fillRect(0, 0, p.widthPx, p.heightPx);
@@ -441,7 +445,8 @@ export class Map2dRenderer {
     this.drawBackground(ctx, p, state);
     if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes);
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
-    const signs = placeMap2dRoomSigns(ctx, p, state.layout);
+    const signs = placeMap2dRoomSigns(ctx, p, state.layout), ownUsername = state.localId ? this.playerFrames.players.get(state.localId)?.username : undefined;
+    const villageSigns = state.layout ? placeVillageSigns(ctx, p, state.layout, ownUsername) : [];
     let doorAnimationActive = false;
     this.names = drawMap2dDynamic(
       ctx,
@@ -461,14 +466,14 @@ export class Map2dRenderer {
           editProps: Boolean(state.editProps),
           currentPrivateZoneId: state.currentPrivateZoneId,
           lockedZoneIds: state.lockedZoneIds,
-        }, signs); },
+        }, signs, villageSigns); },
       () => {
         if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.localId ? this.playerFrames.players.get(state.localId) : undefined);
         if (state.editProps) this.drawPropEditing(ctx, p, state);
       },
       this.pets,
       state.idleAnimationsEnabled,
-      signs,
+      [...signs, ...villageSigns.filter(({ kind }) => kind !== "desk")],
     );
     if (doorAnimationActive && !this.doorAnimationFrame) {
       this.doorAnimationFrame = requestAnimationFrame(() => {
@@ -478,8 +483,17 @@ export class Map2dRenderer {
       });
     }
     const sprites = endMap2dSpriteFrame();
+    endArtFrame();
+    this.prepareProps(state.layout?.props);
     if (sprites.pending) this.detailTilesPending = true;
     this.propsMove = sprites.moving;
+  }
+  private preparedProps: readonly RoomLayoutProp[] | undefined;
+  /** Has the pictures of the whole map painted in the background, once for each version of the map. */
+  private prepareProps(props: readonly RoomLayoutProp[] | undefined): void {
+    if (!props || props === this.preparedProps) return;
+    this.preparedProps = props;
+    prepareArt(spritesOfProps(props, this.projection.center));
   }
   private drawBackground(ctx: CanvasRenderingContext2D, p: Map2dProjection, state: Map2dFrame): void {
     if (this.staticLayout?.ground) {

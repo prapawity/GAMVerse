@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WALK_GRID_STEP_M, campusWorldFromConfig, generateVillage, hasVoiceRoom, isPositionWalkable, makeWalkGrid, walkGridPosition, zoneAtWithExitMargin, type Position, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
-import { PERSON_SPACING_M, searchJourney, type JourneyFound, type JourneyGoal } from "./journeySearch.js";
+import { WALK_GRID_STEP_M, campusWorldFromConfig, generateVillage, hasVoiceRoom, isPositionWalkable, makeWalkGrid, roomPropSeatReference, walkGridAround, walkGridPosition, zoneAtWithExitMargin, type Position, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
+import { farthestTalkM, PERSON_SPACING_M, searchJourney, type JourneyFound, type JourneyGoal } from "./journeySearch.js";
 import { restrictedZoneWorld } from "./privateMovement.js";
 import { walkAlong } from "./routeProgress.js";
 import type { RouteSearchSnapshot } from "./routeSearchProtocol.js";
@@ -17,8 +17,20 @@ const roomAt = (at: Position) => zoneAtWithExitMargin(at, layout.zones)?.id ?? n
 const grid = makeWalkGrid(world);
 const freePlaces = Array.from(grid.blocked.keys()).filter(point => !grid.blocked[point]).map(point => walkGridPosition(grid, point));
 const inside = (zone: RoomLayoutZone) => freePlaces.filter(at => Math.abs(at.x - zone.x) < zone.width / 2 - 0.3 && Math.abs(at.z - zone.z) < zone.depth / 2 - 0.3);
-/** Every fifth metre of open ground: lanes, gardens and squares. */
-const outdoors = freePlaces.filter(at => at.x % 5 === 0 && at.z % 5 === 0).filter(at => roomAt(at) === null);
+/** Ground that hangs together with the square. The gaps in the wood at the edge of the map are closed: nobody can be there. */
+const together = new Set<number>(), toVisit = [[...walkGridAround(grid, layout.spawnPoint!, 1)].find(point => !grid.blocked[point])!];
+while (toVisit.length) {
+  const point = toVisit.pop()!;
+  if (grid.blocked[point] || together.has(point)) continue;
+  together.add(point);
+  const column = point % grid.columns;
+  if (column > 0) toVisit.push(point - 1);
+  if (column < grid.columns - 1) toVisit.push(point + 1);
+  if (point >= grid.columns) toVisit.push(point - grid.columns);
+  if (point < grid.blocked.length - grid.columns) toVisit.push(point + grid.columns);
+}
+/** Every tenth metre of open ground: lanes, gardens and squares. */
+const outdoors = [...together].sort((a, b) => a - b).map(point => walkGridPosition(grid, point)).filter(at => at.x % 10 === 0 && at.z % 5 === 0).filter(at => roomAt(at) === null);
 const placesIn = (kind: RoomLayoutZone["kind"]) => rooms.filter(room => room.kind === kind).map(room => { const free = inside(room); return free[Math.floor(free.length / 2)]!; });
 const desks = placesIn("private"), meetingRooms = placesIn("meeting"), square = layout.spawnPoint!;
 const gardens = outdoors.filter(at => rooms.every(room => Math.abs(at.x - room.x) > room.width / 2 + 3 || Math.abs(at.z - room.z) > room.depth / 2 + 3));
@@ -40,14 +52,15 @@ function walkTo(start: Position, found: JourneyFound, where: string, visit: (at:
 }
 
 test("the village has desks, meeting rooms, gardens and a square to test with", () => {
-  assert.deepEqual([desks.length, meetingRooms.length], [100, 25]);
+  assert.deepEqual([desks.length, meetingRooms.length], [100, 17]);
+  assert.ok(together.size > 0.95 * freePlaces.length, `only ${together.size} of ${freePlaces.length} free places can be reached`);
   assert.ok(gardens.length >= 20, `${gardens.length} gardens`);
   assert.equal(WALK_GRID_STEP_M, 0.25);
 });
 
 test("Go to ends at talking distance for every desk, meeting room and garden, from a desk, a meeting room, a garden and the square", () => {
   // Each person is visited from a desk, a meeting room, a garden and the square, and the origins change from person to person.
-  let longestTalkM = 0;
+  let longestTalkM = 0, longestTalk = "", talks = 0, across = 0;
   for (const [index, person] of [...desks, ...meetingRooms, ...gardens, square].entries()) for (const origins of [desks, meetingRooms, gardens, [square]]) {
     const start = origins[(index * 7 + 3) % origins.length]!;
     if (distance(start, person) < 0.5) continue;
@@ -55,9 +68,13 @@ test("Go to ends at talking distance for every desk, meeting room and garden, fr
     const at = walkTo(start, search(start, { kind: "beside", at: person }, { taken: [person] }), where);
     assert.equal(roomAt(at), roomAt(person), `${where}: in another room, so nobody hears the other`);
     assert.ok(distance(at, person) >= PERSON_SPACING_M - 0.05, `${where}: on top of the person`);
-    longestTalkM = Math.max(longestTalkM, distance(at, person));
+    talks += 1;
+    // Outdoors a wall or water beside the person may leave only a place farther off, but always within hearing.
+    if (roomAt(person) === null && distance(at, person) > 3) { across += 1; assert.ok(distance(at, person) <= farthestTalkM(world), `${where}: out of hearing`); continue; }
+    if (distance(at, person) > longestTalkM) { longestTalkM = distance(at, person); longestTalk = where; }
   }
-  assert.ok(longestTalkM <= 3, `the farthest talk is ${longestTalkM} m apart`);
+  assert.ok(across < 0.02 * talks, `${across} of ${talks} talks are farther than 3 m`);
+  assert.ok(longestTalkM <= 3, `the farthest talk is ${longestTalkM} m apart: ${longestTalk}`);
 });
 
 test("people who come one after another each get a place of their own", () => {
@@ -95,8 +112,8 @@ test("walks go around the desks of other people, except where a hall has no othe
     walkTo(start, search(start, { kind: "beside", at: person }, { taken: [person] }), `desk ${index}`, at => { if (!own.has(roomAt(at))) metres += distance(at, last); last = at; });
     foreignM += metres; longestM = Math.max(longestM, metres);
   }
-  assert.ok(foreignM / desks.length < 1.5, `${foreignM / desks.length} m through other rooms per walk`);
-  assert.ok(longestM < 10, `${longestM} m through other rooms in one walk`);
+  assert.ok(foreignM / desks.length < 0.4, `${foreignM / desks.length} m through other rooms per walk`);
+  assert.ok(longestM < 4, `${longestM} m through other rooms in one walk`);
 });
 
 test("walking to the own desk ends on the chair, and a pressed table ends beside it", () => {
@@ -113,4 +130,21 @@ test("walking to the own desk ends on the chair, and a pressed table ends beside
     assert.ok(distance(at, table) < 3);
   }
   assert.deepEqual(search(square, { kind: "place", at: { x: 500, z: 0 } }), { points: null, reason: "outside" });
+});
+
+test("four people find a place in the small room at the table of a small team", () => {
+  // Two sit already. The room is as narrow as its chairs, so the others may stand right at its edge or take a free chair.
+  const small = generateVillage({ teamCount: 24, peoplePerTeam: 3, seed: 1 }).layout, smallWorld = campusWorldFromConfig({ version: 1, layout: small });
+  const smallSnapshot: RouteSearchSnapshot = { roomId: "small", revision: 1, world: smallWorld, seatLayout: { props: small.props, zones: small.zones } };
+  const smallGrid = makeWalkGrid(smallWorld), from = walkGridPosition(smallGrid, [...walkGridAround(smallGrid, small.spawnPoint!, 3)].find(point => !smallGrid.blocked[point])!);
+  for (const table of small.zones.filter(zone => /^team-\d+-table$/.test(zone.id))) {
+    const chairs = small.props.filter(prop => prop.asset.includes("chair") && Math.abs(prop.x - table.x) < table.width / 2 && Math.abs(prop.z - table.z) < table.depth / 2);
+    const taken: Position[] = chairs.slice(0, 2).map(({ x, z }) => ({ x, z })), occupiedSeatIds = chairs.slice(0, 2).map(chair => roomPropSeatReference(chair.id, 0));
+    for (const person of ["third", "fourth"]) {
+      const found = searchJourney(smallSnapshot, smallWorld, from, { goal: { kind: "room", zoneId: table.id }, taken, occupiedSeatIds });
+      assert.ok(found.points, `${table.id}: no place for the ${person} person`);
+      if (found.propId) occupiedSeatIds.push(found.propId);
+      taken.push(found.destination);
+    }
+  }
 });

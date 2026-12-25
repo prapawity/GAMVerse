@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generateVillage } from "@gammyverse/shared";
+import { generateVillage, groundHeight } from "@gammyverse/shared";
 import * as THREE from "three";
 import { EyeLevelWorld } from "./eyeLevelWorld";
 import { findHouses, houseDoors } from "./houses";
@@ -112,12 +112,12 @@ test("a wall hides a name, an open door does not, and people deep in another hou
 
 test("the sign over a door has its place in the picture, from its front only", () => {
   const { frame, stand, world } = village(), door = doors.find((candidate) => candidate.label && candidate.open)!, view = { widthPx: 1440, heightPx: 900 };
-  const front = { x: door.x + door.out[0] * 5, z: door.z + door.out[1] * 5 }, inside = { x: door.x - door.out[0] * 1.5, z: door.z - door.out[1] * 1.5 };
-  stand(front, door);
+  const front = { x: door.x + door.out[0] * 5, z: door.z + door.out[1] * 5 }, inside = { x: door.x - door.out[0] * 1.5, z: door.z - door.out[1] * 1.5 }, eyesY = groundHeight(layout)(front.x, front.z) + 1.3;
+  stand(front, door, eyesY);
   frame(EYES);
   const [sign] = world.signRects(view).filter((rect) => Math.abs(rect.leftPx + rect.widthPx / 2 - 720) < 60);
   assert.ok(sign && sign.topPx > 0 && sign.topPx + sign.heightPx < 450 && sign.widthPx > sign.heightPx, JSON.stringify(sign));
-  stand(inside, { x: door.x, z: door.z });
+  stand(inside, { x: door.x, z: door.z }, eyesY);
   assert.equal(world.signRects(view).filter((rect) => Math.abs(rect.leftPx + rect.widthPx / 2 - 720) < 60).length, 0);
   world.dispose();
 });

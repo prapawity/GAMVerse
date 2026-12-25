@@ -1,9 +1,10 @@
 import { FOREST_TREES, isCivicForestThicket } from "../civicForest";
 import { drawCivicSurface } from "./map2dCivicSurfaces";
 import { boxModelFor } from "../../assets/boxModels/boxModels";
-import { drawArt, quarterTurn } from "./artSprites";
+import { drawArt, spriteOrder } from "./artSprites";
+import { spriteKey, type SpriteOrder } from "./spritePixels";
 import { map2dPropAnimationTick, propAnimationPhase } from "./map2dPropAnimation";
-import { isFlatGroundProp } from "./map2dPropLayering";
+import { hangsOutOfSight, isFlatGroundProp } from "./map2dPropLayering";
 import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { MAP2D_DETAIL_PALETTE, map2dPropStyle } from "./map2dStaticDetail";
@@ -348,8 +349,17 @@ function propPlace(p: Map2dProjection, prop: Pick<RoomLayoutProp, "x" | "z" | "e
   const ground = worldToScreen(p, prop, prop.elevation ?? 0);
   return { rotationRad: prop.rotation, x: ground.x, y: ground.y, pxPerM: p.pxPerM, dpr: p.dpr };
 }
-/** Art on a side wall faces sideways; seen from the south it would only be a dark post, so 2D leaves it out. */
-const hangsSideways = (prop: RoomLayoutProp, wallMounted?: boolean) => Boolean(wallMounted && quarterTurn(prop.rotation) % 2 === 1);
+/** Every picture that these things need, once, those nearest to `from` first. */
+export function spritesOfProps(props: readonly RoomLayoutProp[], from: { x: number; z: number }): SpriteOrder[] {
+  const nearest = new Map<string, { order: SpriteOrder; away: number }>();
+  for (const prop of props) {
+    const definition = PROP_DEFINITIONS.get(prop.asset), order = hangsOutOfSight(prop, definition) ? undefined : spriteOrder(prop.asset, prop.rotation, isFlatGroundProp(definition, prop.elevation));
+    if (!order) continue;
+    const key = spriteKey(order), away = Math.hypot(prop.x - from.x, prop.z - from.z), known = nearest.get(key);
+    if (!known || known.away > away) nearest.set(key, { order, away });
+  }
+  return [...nearest.values()].sort((a, b) => a.away - b.away).map(({ order }) => order);
+}
 
 /** A prop's shadow, drawn on the ground layer under people. */
 export function drawMap2dPropGround(ctx: CanvasRenderingContext2D, p: Map2dProjection, prop: RoomLayoutProp): void {
@@ -371,23 +381,22 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
     }
     return;
   }
-  const ground = worldToScreen(p, prop);
-  const elevationPx = (prop.elevation ?? 0) * p.pxPerM;
-  const screen = { x: ground.x, y: ground.y - elevationPx };
   const widthPx = prop.width * p.pxPerM;
   const depthPx = prop.depth * p.pxPerM;
   const definition = PROP_DEFINITIONS.get(prop.asset);
-  const kind = map2dPropKind(prop.asset, definition?.label);
-  const tallLandmark = isTallLandmark(kind, definition?.height ?? 0, prop.asset, definition?.label);
-  const detailVisible = map2dPropDetailVisible(widthPx, depthPx);
+  if (hangsOutOfSight(prop, definition)) return;
   // Props with a sculpted model draw that same model, so 2D matches 3D and turns with the prop.
   if (boxModelFor(prop.asset)) {
-    if (hangsSideways(prop, definition?.wallMounted)) return;
     const place = propPlace(p, prop), flat = isFlatGroundProp(definition, prop.elevation);
     drawArt(ctx, prop.asset, { ...place, flat, part: "body", motion: { tick: map2dPropAnimationTick(), phase: propAnimationPhase(prop.id) } });
     if (prop.interaction) drawInteractionBadge(ctx, place.x, place.y, widthPx, depthPx);
     return;
   }
+  const ground = worldToScreen(p, prop);
+  const screen = { x: ground.x, y: ground.y - (prop.elevation ?? 0) * p.pxPerM };
+  const kind = map2dPropKind(prop.asset, definition?.label);
+  const tallLandmark = isTallLandmark(kind, definition?.height ?? 0, prop.asset, definition?.label);
+  const detailVisible = map2dPropDetailVisible(widthPx, depthPx);
   ctx.save();
   ctx.translate(screen.x, screen.y);
   // A ground-plane yaw must not tip upright tree and streetlight sprites onto their sides.

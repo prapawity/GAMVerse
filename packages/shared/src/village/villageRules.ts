@@ -1,12 +1,14 @@
 import { artModelDef } from "../artLibrary/index.js";
 import { campusWorldFromConfig, isPositionWalkable } from "../index.js";
 import { roomPropSeatAnchors, type RoomLayout, type RoomLayoutProp } from "../roomLayout.js";
+import { ART_VOXELS_PER_M } from "../voxelArt/artGrid.js";
+import { DOOR_CLEARANCE_M } from "../propPlacementRules.js";
 import { roomWallSolidSegments } from "../roomWallSegments.js";
 import { blockedArea, type Area } from "./mapPen.js";
 
 /** Things may touch, and may overlap by this much where models are narrower than their box. */
 const TOUCH_M = 0.03;
-const CELL_M = 0.25, SEAT_REACH_M = 1, DOOR_CLEAR_M = 0.7, GRID_M = 4;
+const CELL_M = 0.25, SEAT_REACH_M = 1, GRID_M = 4;
 
 type Rect = { id: string; name: string; left: number; right: number; top: number; bottom: number };
 const rect = (id: string, name: string, { x, z, width, depth }: Area): Rect => ({ id, name, left: x - width / 2, right: x + width / 2, top: z - depth / 2, bottom: z + depth / 2 });
@@ -44,6 +46,22 @@ export function reachableFromSpawn(layout: RoomLayout): (x: number, z: number, w
   };
 }
 
+/** On the 2D map one looks from the south: a thing hides this much ground north of its foot for each metre of its height. Things up to this height hide nobody who sits behind them; and a sitter needs this much of the view. */
+const HIDES_M_PER_M = 0.75, LOW_ENOUGH_M = 1.15, SITTER_M = { width: 0.5, height: 1.2 } as const, MAY_HIDE = 0.4;
+/** Seats that disappear behind a tall thing south of them. Desks, tables and other seats do not count: people sit at them. */
+const PEOPLE_SIT_AT = /^gv-desk-/;
+export function hiddenSeats(layout: Pick<RoomLayout, "props">): string[] {
+  const tall = layout.props.flatMap((prop) => { const def = artModelDef(prop.asset); if (!def || prop.elevation || def.wall !== undefined || def.top !== undefined || def.seat !== undefined || PEOPLE_SIT_AT.test(prop.asset) || def.size[1] / ART_VOXELS_PER_M <= LOW_ENOUGH_M) return []; const turned = Math.round(prop.rotation / (Math.PI / 2)) % 2 !== 0; return [{ prop, width: def.size[turned ? 2 : 0] / ART_VOXELS_PER_M, depth: def.size[turned ? 0 : 2] / ART_VOXELS_PER_M, high: def.size[1] / ART_VOXELS_PER_M }]; });
+  return layout.props.filter((prop) => artModelDef(prop.asset)?.seat !== undefined && !prop.elevation).flatMap((seat) => {
+    const top = seat.z - SITTER_M.height * HIDES_M_PER_M, hiding = tall.find(({ prop, width, depth, high }) => {
+      if (prop === seat || prop.z <= seat.z) return false;
+      const across = Math.min(prop.x + width / 2, seat.x + SITTER_M.width / 2) - Math.max(prop.x - width / 2, seat.x - SITTER_M.width / 2), along = seat.z - Math.max(top, prop.z - depth / 2 - high * HIDES_M_PER_M);
+      return across > 0 && along > 0 && (across * along) / (SITTER_M.width * (seat.z - top)) > MAY_HIDE;
+    });
+    return hiding ? [`${hiding.prop.asset} ${at(hiding.prop)} hides the seat ${seat.asset} ${at(seat)}`] : [];
+  });
+}
+
 /** Everything that would annoy people on a generated map, in words. An empty list means the map is good. */
 export function villageProblems(layout: RoomLayout): string[] {
   const problems: string[] = [], { width, depth } = layout.dimensions!;
@@ -59,7 +77,7 @@ export function villageProblems(layout: RoomLayout): string[] {
       for (const other of near(piece)) if (overlap(piece, other)) problems.push(`${other.name} stands in ${wall.id}`);
     }
     for (const door of doors) {
-      const way = rect(door.id, door.id, { x: wall.x + (flat ? door.offset : 0), z: wall.z + (flat ? 0 : door.offset), width: flat ? door.width : 2 * DOOR_CLEAR_M, depth: flat ? 2 * DOOR_CLEAR_M : door.width });
+      const way = rect(door.id, door.id, { x: wall.x + (flat ? door.offset : 0), z: wall.z + (flat ? 0 : door.offset), width: flat ? door.width : 2 * DOOR_CLEARANCE_M, depth: flat ? 2 * DOOR_CLEARANCE_M : door.width });
       for (const other of near(way)) if (overlap(way, other)) problems.push(`${other.name} blocks the doorway ${door.id}`);
     }
   }

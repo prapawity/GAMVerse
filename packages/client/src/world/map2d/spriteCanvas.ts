@@ -1,5 +1,6 @@
 import { ART_VOXELS_PER_M } from "@gammyverse/shared";
 import { onScreenPixel, smoothsArt, type ArtScale } from "./map2dPixels";
+import { pixelBytes, type PixelPicture } from "./spritePixels";
 
 // Small pictures painted from cubes, shared by furniture (artSprites.ts) and people (personSprites.ts).
 
@@ -18,12 +19,13 @@ export type SpriteFrameResult = {
   /** Something on screen glows, blinks or steams: draw again when the animation clock ticks. */
   moving: boolean;
 };
-type Frame = SpriteFrameResult & { spentMs: Record<Painter, number>; asked: Set<string> };
+type Frame = SpriteFrameResult & { spentMs: Record<Painter, number>; asked: Set<string>; middle: { x: number; y: number } };
 let frame: Frame | null = null;
 /** Pictures that take longer than one frame, half painted. */
 const unfinished = new Map<string, Generator<void, unknown>>();
 
-export function beginMap2dSpriteFrame(): void { frame = { pending: false, moving: false, spentMs: { people: 0, things: 0 }, asked: new Set() }; }
+/** @param middle of the screen, in CSS pixels */
+export function beginMap2dSpriteFrame(middle = { x: 0, y: 0 }): void { frame = { middle, pending: false, moving: false, spentMs: { people: 0, things: 0 }, asked: new Set() }; }
 export function endMap2dSpriteFrame(): SpriteFrameResult {
   const result = { pending: frame?.pending ?? false, moving: frame?.moving ?? false };
   // What has left the screen gives its memory back.
@@ -55,22 +57,23 @@ export function inSteps<T>(key: string, start: () => Generator<void, T>): T | un
   }
 }
 
+/** How far a place on the screen is from its middle, where the own person is. */
+export const pixelsFromMiddle = (x: number, y: number): number => (frame ? Math.hypot(x - frame.middle.x, y - frame.middle.y) : 0);
+
 /** Says that something drawn in this frame moves by itself. */
 export function markMoving(): void { if (frame) frame.moving = true; }
 
 /** A canvas from 0xAARRGGBB pixels. */
-export function paintCanvas(width: number, height: number, pixelAt: (index: number) => number): HTMLCanvasElement {
+export const paintCanvas = (width: number, height: number, pixelAt: (index: number) => number): HTMLCanvasElement => canvasOf(width, height, pixelBytes(width * height, pixelAt));
+export const pictureOnCanvas = ({ width, height, originX, originY, bytes }: PixelPicture): Picture => ({ canvas: canvasOf(width, height, bytes), originX, originY });
+
+function canvasOf(width: number, height: number, bytes: Uint8ClampedArray): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
   const image = ctx.createImageData(width, height);
-  for (let i = 0; i < width * height; i += 1) {
-    const pixel = pixelAt(i);
-    if (!pixel) continue;
-    // Image data clamps larger numbers to 255 instead of keeping the low byte, so each channel is cut out first.
-    image.data[i * 4] = (pixel >> 16) & 255; image.data[i * 4 + 1] = (pixel >> 8) & 255; image.data[i * 4 + 2] = pixel & 255; image.data[i * 4 + 3] = pixel >>> 24;
-  }
+  image.data.set(bytes);
   ctx.putImageData(image, 0, 0);
   return canvas;
 }

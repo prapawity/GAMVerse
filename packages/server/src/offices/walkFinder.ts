@@ -134,8 +134,9 @@ function straighten(grid: WalkGrid, start: Position, way: readonly number[], end
   while (from < corners.length - 1) {
     let to = corners.length - 1;
     for (; to > from + 1; to -= 1) {
-      const throughDear = corners[to]!.dearBefore > corners[from]!.dearBefore;
-      if (walkGridLineFree(grid, corners[from]!.at, corners[to]!.at, point => !grid.blocked[point] && (throughDear || cost(point) === 1))) break;
+      // A shortcut may cross no more of other people's rooms than the way that it replaces.
+      const mayCross = corners[to]!.dearBefore - corners[from]!.dearBefore, crossed = new Set<number>();
+      if (walkGridLineFree(grid, corners[from]!.at, corners[to]!.at, point => !grid.blocked[point] && (cost(point) === 1 || crossed.add(point).size <= mayCross))) break;
     }
     const next = corners[to]!.at, last = points.at(-1) ?? start;
     if (Math.hypot(next.x - last.x, next.z - last.z) >= SAME_PLACE_M) points.push(next);

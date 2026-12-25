@@ -24,6 +24,7 @@ import type { Map2dSceneActor } from "./map2dDynamicLayer";
 import { coveredZones, frostedZones, isInsideZone, MAP2D_ZONE_ROOFS_ENABLED } from "../zoneVisibility";
 import { drawMap2dFrostedZones, map2dFrostRect } from "./map2dFrostedZones";
 import { drawMap2dRoomSign, type Map2dRoomSign } from "./map2dRoomLabels";
+import { drawVillageSign, type VillageSign } from "./map2dVillageSigns";
 
 /** Extra room (metres) around the screen before a prop counts as off screen; covers tall sprites rising above their footprint. */
 const MAP2D_OFFSCREEN_MARGIN_M = 6;
@@ -53,6 +54,7 @@ export function drawMap2dSceneOverlay(
   nowMs: number,
   zoneVisibility: Map2dZoneVisibility = { editing: false, editProps: false },
   signs: readonly Map2dRoomSign[] = [],
+  villageSigns: readonly VillageSign[] = [],
 ): boolean {
   const currentPropIds = new Set(props.map(prop => prop.id));
   pruneMap2dPropLod(currentPropIds);
@@ -80,7 +82,7 @@ export function drawMap2dSceneOverlay(
   for (const wall of layout ? map2dWallDrawItems(layout) : []) {
     if (!wallVisible(wall.visualBounds, projection)) continue;
     if (wall.bounds && wall.bounds.near - wall.bounds.far > DEEP_OBSTACLE_MIN_DEPTH_M) deepObstacles.push(wall.bounds);
-    items.push({ depth: wall.depth(doorProgress), elevation: 0, order: 0, draw: behind(wall.stands)(actors => wall.draw(ctx, projection, actors, doorProgress)) });
+    items.push({ depth: wall.depth(doorProgress), elevation: 0, order: 0, draw: behind(wall.stands, wall.stands)(actors => wall.draw(ctx, projection, actors, doorProgress)) });
   }
   const hasElevatedProps = props.some(prop => (prop.elevation ?? 0) > 0);
   const supportIndex = hasElevatedProps
@@ -114,7 +116,7 @@ export function drawMap2dSceneOverlay(
     // Rugs and floor tiles lie under everything standing on them, whatever their centre.
     const flat = !isCivicForestThicket(prop) && isFlatGroundProp(definition, prop.elevation);
     const platform = isWalkOnPlatform(definition);
-    const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM, hidden = behind({ x: prop.x, z: prop.z, halfWidthM, halfDepthM });
+    const halfWidthM = halfWidthPx / projection.pxPerM, halfDepthM = halfDepthPx / projection.pxPerM, hidden = behind({ x: prop.x, z: prop.z, halfWidthM, halfDepthM }, prop);
     if (!flat && !platform && !prop.elevation && halfDepthM * 2 > DEEP_OBSTACLE_MIN_DEPTH_M)
       deepObstacles.push({ left: prop.x - halfWidthM, right: prop.x + halfWidthM, far: prop.z - halfDepthM, near: prop.z + halfDepthM });
     // Standing props sort by their near (south) edge, as Gather y-sorts by an object's base, so a person
@@ -139,6 +141,7 @@ export function drawMap2dSceneOverlay(
       draw: behind({ x: actor.x, z: actor.z, halfWidthM: PERSON_HALF_WIDTH_M, halfDepthM: 0 })(() => actor.draw(ctx, projection)) });
   }
   for (const sign of signs) items.push({ depth: sign.depth, elevation: 0, order: 4, draw: behind(sign.stands)((people) => drawMap2dRoomSign(ctx, sign, people)) });
+  for (const sign of villageSigns) items.push({ depth: sign.depth, elevation: 0, order: 4, draw: (people) => drawVillageSign(ctx, projection, sign, people) });
   items.sort((a, b) => a.depth - b.depth || a.elevation - b.elevation || a.order - b.order);
   for (const item of items) item.draw(everybody);
   const frosted = frostedZones(zones, localActor, zoneVisibility.lockedZoneIds ?? [], zoneVisibility.editing);

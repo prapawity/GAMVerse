@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ART_VOXELS_PER_M, doorLeaves, groundHeight, WALL_REPEAT_PX, type RoomLayout } from "@gammyverse/shared";
-import { doorLeafReach, map2dWallDrawItems, type Map2dActorPoint } from "./map2dWallDrawing";
+import { doorLeafReach, map2dWallDrawItems } from "./map2dWallDrawing";
 import { MAP2D_VERTICAL_LIFT_RATIO, type Map2dProjection } from "./map2dProjection";
 
 type Area = { left: number; right: number; top: number; bottom: number };
@@ -74,22 +74,26 @@ test("a wall in front of the own character turns see-through, one behind it does
   assert.deepEqual([...alphas(1)], [1]);
 }));
 
-test("whoever walks through a side door is seen as a whole, while the wall stays above and below them", () => withCanvases(() => {
-  const layout = layoutWith("vertical", [{ id: "side", wallId: "wall", offset: 0, width: 1.2 }]), pxPerM = 40, open = new Map([["side", 1]]);
-  /** Whether a piece of wall is painted at this place of the wall's middle line, `m` metres down the map. */
-  const wallAt = (m: number, people: Map2dActorPoint[]) => {
-    const { ctx, fills } = recorder(), y = CENTRE_PX + m * pxPerM, holds = (area: Area) => area.left <= CENTRE_PX && area.right >= CENTRE_PX && area.top <= y && area.bottom > y;
-    for (const item of map2dWallDrawItems(layout)) item.draw(ctx, projection(pxPerM), people, open);
-    return fills.some((fill) => holds(fill) && !fill.holes.some(holds));
-  };
-  const face = -0.45, shoes = 0.1;
-  assert.ok(wallAt(face, []) && wallAt(shoes, []), "the wall behind the door reaches over the doorway");
-  for (const people of [[{ x: 0, z: 0 }], [{ x: 0.3, z: 0.1, local: true }], [{ x: 0, z: -0.2 }, { x: 0.1, z: 0.05 }]]) {
-    assert.ok(!wallAt(face, people) && !wallAt(shoes - 0.05, people), JSON.stringify(people));
-    assert.ok(wallAt(0.3, people) && wallAt(2, people), "below them the wall is there");
-    assert.ok(wallAt(-0.9, people), "the wall on the far side of the doorway is behind them anyway");
+test("a side doorway is open exactly where people walk through, and the wall has no other gap", () => withCanvases(() => {
+  for (const kind of ["opening", undefined] as const) for (const pxPerM of [8, 40]) for (const offset of [0, 1.5]) {
+    const layout = layoutWith("vertical", [{ id: "side", wallId: "wall", offset, width: 1.6, ...(kind ? { kind } : {}) }]), { ctx, fills } = recorder(), centre = { ...projection(pxPerM), heightPx: 1000 };
+    for (const item of map2dWallDrawItems(layout)) item.draw(ctx, centre, [], new Map([["side", 1]]));
+    /** Whether something of the wall is painted on its middle line, `m` metres down the map. */
+    const wallAt = (m: number) => fills.some(({ left, right, top, bottom }) => left <= CENTRE_PX && right >= CENTRE_PX && top <= 500 + m * pxPerM && bottom > 500 + m * pxPerM);
+    const posts = 3 / ART_VOXELS_PER_M + 1 / pxPerM, from = offset - 0.8, to = offset + 0.8;
+    for (let m = from + posts; m < to - posts; m += 0.05) assert.ok(!wallAt(m), `${pxPerM} px/m: wall in the doorway at ${m}`);
+    for (let m = -5 - HEIGHT_M * MAP2D_VERTICAL_LIFT_RATIO + 0.2; m < 4.9; m += 0.05) if (m < from - 0.03 || m > to + 0.03) assert.ok(wallAt(m), `${pxPerM} px/m: a gap at ${m}`);
   }
-  assert.ok(wallAt(0.5, [{ x: 0.4, z: 1.2 }]) && wallAt(face, [{ x: 1.2, z: 0 }]), "beside the wall nobody is covered");
+}));
+
+test("a closed leaf fills the side doorway and nothing beside it", () => withCanvases(() => {
+  const layout = layoutWith("vertical", [{ id: "side", wallId: "wall", offset: 0, width: 1.2 }]), leaf = map2dWallDrawItems(layout).at(-1)!, lines: number[] = [], { ctx } = recorder(), pxPerM = 40;
+  Object.assign(ctx, { moveTo: (_x: number, y: number) => { lines.push(y); }, lineTo: (_x: number, y: number) => { lines.push(y); } });
+  leaf.draw(ctx, projection(pxPerM), [], new Map([["side", 0]]));
+  assert.ok(lines.length && lines.every((y) => Math.abs(y - CENTRE_PX) <= 0.6 * pxPerM + 0.01), `${lines}`);
+  lines.length = 0;
+  leaf.draw(ctx, projection(pxPerM), [], new Map([["side", 1]]));
+  assert.ok(Math.min(...lines) < CENTRE_PX - 1.5 * pxPerM, "an open leaf stands upright in the room");
 }));
 
 test("an open leaf reaches into its room, and a side door that stands open lies at its hinge", () => {

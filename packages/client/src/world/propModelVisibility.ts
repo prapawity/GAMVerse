@@ -5,6 +5,8 @@ import type { RoadsideSceneryVisibility } from "./roadsideScenery";
 import { type ZonePosition } from "./zoneVisibility";
 import { coveredZoneIndex } from "./coveredZoneIndex";
 export type DeferredPropModel = { propId: string; position: ZonePosition; started: boolean; start: () => void };
+/** A round of starting models ends early after this long; the rest follows in the next one. */
+const LOAD_ROUND_BUDGET_MS = 4;
 type PropVisibilityFocus = ZonePosition & { rotation?: number };
 /** Camera forward uses the same (sin, cos) convention as player facing. */
 export function propVisibilityFocus(position: ZonePosition, lookAt: ZonePosition): PropVisibilityFocus {
@@ -56,7 +58,11 @@ export class PropModelVisibility {
           if (closest.length > remainingLoads) closest.pop();
         }
       }
-      for (const candidate of closest) candidate.pending.start();
+      const startedAt = performance.now();
+      for (const { pending } of closest) {
+        pending.start();
+        if (performance.now() - startedAt > LOAD_ROUND_BUDGET_MS) break;
+      }
     }
     if (now >= this.nextCullAtMs) {
       this.nextCullAtMs = now + PROP_RENDER_CULL_INTERVAL_MS;

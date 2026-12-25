@@ -1,4 +1,4 @@
-import { createCivicForestThicket, isCivicForestThicket } from "./civicForest";
+import { loadCivicForestThicket, isCivicForestThicket } from "./civicForest";
 import { mountedVehicleHoverHeightM } from "./vehicles/aerialHover";
 import { createWeaponAttackTrace, updateWeaponAttackTrace } from "./weapons/weaponAttackTrace";
 import { mountWeaponAtGrip } from "./weapons/weaponGrip";
@@ -60,7 +60,7 @@ import { createShipHull } from "./shipHull";
 import { SHIP_PALETTE } from "./shipPalette";
 import { spaceBackgroundTexture } from "./spaceBackdrop";
 import { setArtClock } from "../assets/voxelArt/artMaterial";
-import { boxModelFor, createBoxModelObject } from "../assets/boxModels/boxModels";
+import { boxModelFor, createBoxModelObject, loadBoxModelGeometry, loadBoxModelObject } from "../assets/boxModels/boxModels";
 import { createFloorFinishMaterial } from "./floorFinishMaterial";
 import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFit";
 import { cameraReducer, createCameraState, isBehindCharacterLocked, type CameraEvent } from "./camera/cameraState";
@@ -565,7 +565,7 @@ const NO_SCENERY_SPRITE = (_asset: string): { file: string } | undefined => unde
 
 function loadObjModel(name: string, onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) {
   const boxModel = boxModelFor(name);
-  if (boxModel) { onLoad(createBoxModelObject(boxModel)); return; }
+  if (boxModel) { void loadBoxModelObject(boxModel).then(onLoad).catch(onError); return; }
   const catalog = ROOM_PROP_CATALOG.find((item) => item.asset === name);
   if (catalog?.geometry) {
     const model = createOfficePropGeometry(catalog.geometry);
@@ -1151,8 +1151,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const loadBlasterTemplate = (id: KenneyBlasterId) => {
       let pending = blasterTemplates.get(id);
       if (!pending) {
-        pending = Promise.resolve().then(() => {
-          const model = createBoxModelObject(boxModelFor(id)!);
+        pending = loadBoxModelObject(boxModelFor(id)!).then((model) => {
           // Box models are metres at real size; the viewmodel and held-weapon code expect a Kenney-sized (≈1 unit) blaster.
           model.scale.setScalar(2.2);
           const bounds = new THREE.Box3().setFromObject(model);
@@ -1801,20 +1800,24 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             // and no per-prop camera-occlusion fade (walls still fade).
             const boxModelId = boxModelFor(prop.asset);
             if (boxModelId) {
-              const proxy = boxModelInstances.add(boxModelId, position, prop.rotation, prop.id);
-              proxy.visible = !isCoveredPosition(prop, coveredZones(roomLayout.zones, localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined, mapEditModeRef.current || buildModeRef.current)) && (roadsideScenery.visibilityFor(prop.id) ?? true);
-              renderedPropScales.set(prop.id, 1);
-              distanceCulledPropVisuals.push(proxy);
-              handle.onRemove.push(() => {
-                const culled = distanceCulledPropVisuals.indexOf(proxy);
-                if (culled >= 0) distanceCulledPropVisuals.splice(culled, 1);
-                renderedPropScales.delete(prop.id);
-                proxy.release();
-              });
+              const show = () => {
+                if (disposed || handle.removed) return;
+                const proxy = boxModelInstances.add(boxModelId, position, prop.rotation, prop.id);
+                proxy.visible = !isCoveredPosition(prop, coveredZones(roomLayout.zones, localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined, mapEditModeRef.current || buildModeRef.current)) && (roadsideScenery.visibilityFor(prop.id) ?? true);
+                renderedPropScales.set(prop.id, 1);
+                distanceCulledPropVisuals.push(proxy);
+                handle.onRemove.push(() => {
+                  const culled = distanceCulledPropVisuals.indexOf(proxy);
+                  if (culled >= 0) distanceCulledPropVisuals.splice(culled, 1);
+                  renderedPropScales.delete(prop.id);
+                  proxy.release();
+                });
+              };
+              void loadBoxModelGeometry(boxModelId).then(show).catch((error: unknown) => console.warn(`Could not build room prop ${prop.asset}.`, error));
               return;
             }
             const loadProp = isCivicForestThicket(prop)
-              ? (onLoad: (object: THREE.Group) => void, _onError: (error: unknown) => void) => onLoad(createCivicForestThicket(prop.width, prop.depth))
+              ? (onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) => void loadCivicForestThicket(prop.width, prop.depth).then(onLoad).catch(onError)
               : (onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) => loadObjModel(prop.asset, onLoad, onError);
             loadProp((object) => {
               if (disposed || handle.removed) { disposeObjectResources(object); return; }
@@ -2142,7 +2145,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       if (!boxModel) return Promise.reject(new Error(`No model for vehicle ${vehicleId}`));
       let model = vehicleModels.get(vehicleId);
       if (!model) {
-        model = Promise.resolve(createBoxModelObject(boxModel)).then((scene) => ({ scene }) as unknown as GLTF);
+        model = loadBoxModelObject(boxModel).then((scene) => ({ scene }) as unknown as GLTF);
         vehicleModels.set(vehicleId, model);
       }
       return model;

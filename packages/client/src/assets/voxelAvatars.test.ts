@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { KENNEY_PET_IDS } from "@gammyverse/shared";
-import { buildVoxelPet, petBoxes } from "./voxelAvatars";
+import { petBoxes } from "./petSpecs";
+import { buildVoxelPet } from "./voxelAvatars";
 
 test("every pet builds with idle and walk clips", () => {
   for (const id of KENNEY_PET_IDS) {

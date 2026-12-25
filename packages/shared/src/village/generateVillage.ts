@@ -3,48 +3,53 @@ import type { RoomLayout } from "../roomLayout.js";
 import type { GroundsDesign, PlaceDesign } from "./designTypes.js";
 import { ARRIVAL_SQUARE, GROUNDS } from "./grounds/index.js";
 import { HOUSE_DESIGNS } from "./houses/index.js";
-import { MapPen, type FloorLook, type WallLook } from "./mapPen.js";
+import { MapPen, type WallLook } from "./mapPen.js";
+import { GRASS, PAVING } from "./outdoors/groundWork.js";
+import type { FrontDoor } from "./outdoors/wayside.js";
 import { PLACE_NEEDS } from "./places/index.js";
 import { RoomPen } from "./roomPen.js";
 import { seededPick, type SeededPick } from "./seededPick.js";
-import { drawStreets } from "./streets.js";
-import { NOOK, planVillage, TEAM_AISLE_M, TEAM_CORNER_WIDTH_M, teamHouseSize, VILLAGE_FRONT_M, type VillageLot } from "./villagePlan.js";
+import { drawGround, drawStreets } from "./streets.js";
+import { LANE_M, NOOK, planVillage, TEAM_AISLE_M, TEAM_CORNER_WIDTH_M, teamHouseSize, VILLAGE_FRONT_M, type VillageLot } from "./villagePlan.js";
 
 export type VillageLanguage = keyof LocalText;
 export type VillageInputs = { teamCount: number; peoplePerTeam: number; teamNames?: readonly string[]; seed?: number; language?: VillageLanguage };
 export type GeneratedVillage = { layout: RoomLayout; /** Mistakes in the designs; a test keeps this empty. */ issues: readonly string[] };
 
-const PATH: FloorLook = ["paving"], GROUND: FloorLook = ["grass"], DOOR_M = 2, SIDE_DOOR_M = 1.6, DEFAULT_SEED = 7;
+const DOOR_M = 2, SIDE_DOOR_M = 1.6, DEFAULT_SEED = 7;
 /** Walls between two rooms of one building are shared; the inner areas lie this far apart. */
 const SHARED_WALL_M = 0.2;
 /** The front door keeps free of the team's table. */
 const CORNER_DOOR_M = 2;
-const PARK_BEHIND_M = 1.6, SPARE_FRONT_SHARE = 0.3;
+const PARK_BEHIND_M = 1.6, WAY_OVERLAP_M = 0.4;
+/** Buildings with shared rooms hold up to this much. A room that wants more than BIG_ROOM_M starts a building of its own. */
+const BUILDING_MOST_M = 25, BIG_ROOM_M = 9, ROOM_GROWTH = [0.55, 0.35, 0.7, 0.45] as const;
+/** Small companies get smaller rooms, so that their village stays cosy. */
+const SMALL_COMPANY = 12, SMALL_GROWTH = 0.4;
+const GARDEN_COLOUR = "#8fbf6a";
 const WORDS = { team: { en: "Team", th: "ทีม" }, desk: { en: "Office", th: "Office" } } as const satisfies Record<string, LocalText>;
 
-type Village = { map: MapPen; pick: SeededPick; language: VillageLanguage };
+type Village = { map: MapPen; pick: SeededPick; language: VillageLanguage; doors: FrontDoor[] };
 
 /** Makes the map of a company: a house for each team, shared rooms, a square and gardens. The same inputs always give the same map. */
 export function generateVillage({ teamCount, peoplePerTeam, teamNames = [], seed = DEFAULT_SEED, language = "en" }: VillageInputs): GeneratedVillage {
-  const wanted = wantedPlaces(teamCount * peoplePerTeam), plan = planVillage(teamCount, peoplePerTeam, frontNeededM(wanted)), village: Village = { map: new MapPen(), pick: seededPick(seed), language }, { map, pick } = village;
-  plan.terraces.forEach((terrace, i) => map.floor(`terrace-${i + 1}`, terrace.area, GROUND, { rise: terrace.rise }));
-  plan.lanes.forEach((lane, i) => map.floor(`lane-${i + 1}`, lane.area, PATH));
-  plan.avenues.forEach((area, i) => map.floor(`avenue-${i + 1}`, area, PATH));
-  plan.steps.forEach((steps, i) => map.floor(`steps-${i + 1}`, steps.area, ["slabs"], { rise: steps.rise, ...(steps.from ? { from: steps.from } : {}), steps: "north" }));
-
-  const byDistance = (kind: VillageLot["kind"]) => plan.lots.filter((lot) => lot.kind === kind).sort((a, b) => Math.hypot(a.area.x - plan.spawn.x, a.area.z - plan.spawn.z) - Math.hypot(b.area.x - plan.spawn.x, b.area.z - plan.spawn.z));
-  const houses = plan.lots.filter((lot) => lot.kind === "team"), first = pick.number() * HOUSE_DESIGNS.length | 0;
-  houses.forEach((lot, i) => { if (i < teamCount) drawHouse(village, lot, i, peoplePerTeam, teamNames[i]?.trim() || `${WORDS.team[language]} ${i + 1}`, HOUSE_DESIGNS[(first + i) % HOUSE_DESIGNS.length]!); });
-  drawPlaces(village, byDistance("commons"), wanted);
-  drawGrounds(village, byDistance("square"), [...byDistance("park"), ...houses.slice(teamCount)]);
-  drawStreets(map, plan, pick);
-  return { layout: map.layout({ width: plan.width, depth: plan.depth }, GROUND, plan.spawn), issues: map.issues };
+  const buildings = groupRooms(wantedPlaces(teamCount * peoplePerTeam), teamCount * peoplePerTeam <= SMALL_COMPANY ? SMALL_GROWTH : 1), plan = planVillage({ teamCount, peoplePerTeam, sharedWidths: buildings.map(({ width }) => width), seed });
+  const village: Village = { map: new MapPen(), pick: seededPick(seed), language, doors: [] }, { map, pick } = village, first = pick.number() * HOUSE_DESIGNS.length | 0;
+  drawGround(map, plan, pick);
+  const inReadingOrder = plan.lots.filter((lot) => lot.kind === "team").sort((a, b) => a.row - b.row || a.area.x - b.area.x);
+  inReadingOrder.forEach((lot, i) => drawHouse(village, lot, i, peoplePerTeam, teamNames[i]?.trim() || `${WORDS.team[language]} ${i + 1}`, HOUSE_DESIGNS[(first + i) % HOUSE_DESIGNS.length]!));
+  const numbers = new Map<string, number>();
+  for (const lot of plan.lots) if (lot.kind === "shared") drawBuilding(village, lot, buildings[lot.index]!, numbers);
+  drawGrounds(village, plan.lots);
+  drawStreets(map, plan, pick, village.doors, language);
+  return { layout: map.layout({ width: plan.width, depth: plan.depth }, GRASS, plan.spawn), issues: map.issues };
 }
 
-/** The garden strip in front of a building, with the way from the lane to its door. */
-function frontGarden({ map, pick }: Village, id: string, area: VillageLot["area"], doorX: number, mirrored = false): RoomPen {
-  const pen = new RoomPen(map, `${id}-front`, { x: area.x, z: area.z + area.depth / 2 + SHARED_WALL_M + VILLAGE_FRONT_M / 2, width: area.width, depth: VILLAGE_FRONT_M }, pick, mirrored);
-  pen.rug(PATH, doorX, VILLAGE_FRONT_M / 2, DOOR_M, VILLAGE_FRONT_M);
+/** The garden strip in front of a building, with the way from its door to the lane. */
+function frontGarden({ map, pick, doors }: Village, id: string, area: VillageLot["area"], laneZ: number, doorX: number, mirrored = false): RoomPen {
+  const north = area.z + area.depth / 2 + SHARED_WALL_M, pen = new RoomPen(map, `${id}-front`, { x: area.x, z: north + VILLAGE_FRONT_M / 2, width: area.width, depth: VILLAGE_FRONT_M }, pick, mirrored), long = laneZ - LANE_M / 2 + WAY_OVERLAP_M - north;
+  doors.push({ x: pen.worldX(doorX), laneZ, lot: area, team: id.startsWith("team-") });
+  pen.rug(PAVING, doorX, long / 2, DOOR_M, long);
   return pen;
 }
 
@@ -60,57 +65,55 @@ function drawHouse(village: Village, lot: VillageLot, index: number, people: num
   const corner = room.part("corner", nooksWidth, 0, TEAM_CORNER_WIDTH_M, room.depth);
   corner.zone(`${id}-table`, name, "meeting", design.colour, { x: corner.width / 2, z: (corner.depth - CORNER_DOOR_M) / 2, width: corner.width, depth: corner.depth - CORNER_DOOR_M });
   design.corner(corner, people);
-  design.front(frontGarden(village, id, lot.area, doorX, mirrored), doorX);
+  design.front(frontGarden(village, id, lot.area, lot.laneZ, doorX, mirrored), doorX);
 }
 
 /** The shared rooms of a company, the most needed first. */
 const wantedPlaces = (people: number): PlaceDesign[] => PLACE_NEEDS.flatMap(({ design, count }) => Array<PlaceDesign>(count(people)).fill(design));
-/** House front for these rooms: a little more than their smallest width, because they rarely fill a building exactly. */
-const frontNeededM = (rooms: readonly PlaceDesign[]) => rooms.reduce((sum, { minWidth, maxWidth }) => sum + minWidth + (maxWidth - minWidth) * SPARE_FRONT_SHARE + SHARED_WALL_M, 0);
-
-/** Gives every room the nearest building with enough space. Rooms beside each other share a wall and grow until the building is full. */
-function drawPlaces(village: Village, lots: readonly VillageLot[], wanted: readonly PlaceDesign[]): void {
-  const buildings = lots.map((lot) => ({ lot, rooms: [] as PlaceDesign[], free: lot.area.width + SHARED_WALL_M })), numbers = new Map<string, number>();
-  const add = (building: (typeof buildings)[number], design: PlaceDesign) => { building.rooms.push(design); building.free -= design.minWidth + SHARED_WALL_M; };
-  for (const design of wanted) { const building = buildings.find(({ free }) => free >= design.minWidth + SHARED_WALL_M); if (building) add(building, design); else village.map.issues.push(`no space for ${design.id}`); }
-  for (const building of buildings) {
-    // Free width that the rooms cannot fill by growing gets the first design that fits, most often one more room to talk.
-    for (;;) { const spare = building.free - growthM(building.rooms), extra = [...PLACE_NEEDS].sort((a, b) => a.design.minWidth - b.design.minWidth).find(({ design }) => design.kind === "meeting" && design.minWidth + SHARED_WALL_M <= spare); if (!extra) break; add(building, extra.design); }
-    const { lot, rooms, free } = building, growth = growthM(rooms), grow = growth ? Math.min(1, free / growth) : 0, spare = Math.max(0, free - growth);
-    let x = lot.area.x - lot.area.width / 2 + spare / 2;
-    rooms.forEach((design, i) => {
-      const width = design.minWidth + (design.maxWidth - design.minWidth) * grow, number = (numbers.get(design.id) ?? 0) + 1, east = rooms[i + 1];
-      numbers.set(design.id, number);
-      drawPlace(village, design, number, { ...lot.area, x: x + width / 2, width }, i > 0, east?.looks[(numbers.get(east.id) ?? 0) % east.looks.length]!.wall);
-      x += width + SHARED_WALL_M;
-    });
-  }
+type Building = { rooms: { design: PlaceDesign; width: number }[]; width: number };
+/** Puts rooms together into buildings of different sizes. The most needed rooms are in the first buildings, which stand nearest to the square. */
+function groupRooms(wanted: readonly PlaceDesign[], growth: number): Building[] {
+  const buildings: Building[] = [];
+  wanted.forEach((design, i) => {
+    const width = Math.round((design.minWidth + (design.maxWidth - design.minWidth) * growth * ROOM_GROWTH[i % ROOM_GROWTH.length]!) * 4) / 4, big = design.minWidth >= BIG_ROOM_M;
+    const home = buildings.find((building) => building.width + SHARED_WALL_M + width <= BUILDING_MOST_M && !building.rooms.some((room) => room.design === design || (big && room.design.minWidth >= BIG_ROOM_M)));
+    if (home) { home.rooms.push({ design, width }); home.width += SHARED_WALL_M + width; } else buildings.push({ rooms: [{ design, width }], width });
+  });
+  return buildings;
 }
-const growthM = (rooms: readonly PlaceDesign[]) => rooms.reduce((sum, design) => sum + design.maxWidth - design.minWidth, 0);
-function drawPlace(village: Village, design: PlaceDesign, number: number, area: VillageLot["area"], hasWest: boolean, east: WallLook | undefined): void {
+/** Rooms beside each other share a wall. */
+function drawBuilding(village: Village, lot: VillageLot, { rooms, width }: Building, numbers: Map<string, number>): void {
+  let x = lot.area.x - width / 2;
+  rooms.forEach(({ design, width: wide }, i) => {
+    const number = (numbers.get(design.id) ?? 0) + 1, east = rooms[i + 1]?.design;
+    numbers.set(design.id, number);
+    drawPlace(village, design, number, { ...lot, area: { ...lot.area, x: x + wide / 2, width: wide } }, i > 0, east?.looks[(numbers.get(east.id) ?? 0) % east.looks.length]!.wall);
+    x += wide + SHARED_WALL_M;
+  });
+}
+function drawPlace(village: Village, design: PlaceDesign, number: number, { area, laneZ }: VillageLot, hasWest: boolean, east: WallLook | undefined): void {
   const id = `${design.id}-${number}`, room = new RoomPen(village.map, id, area, village.pick), doorX = area.width / 2, look = (number - 1) % design.looks.length;
   room.build({ ...design.looks[look]!, doors: [{ side: "south", at: doorX, width: DOOR_M, kind: "opening" }], walls: hasWest ? { west: null } : {}, ...(east ? { eastOutside: east } : {}) });
   const name = design.name[village.language];
   room.zone(id, number > 1 || design.kind === "meeting" ? `${name} ${number}` : name, design.kind, design.colour);
   design.draw(room, { doorX, look });
-  const garden = frontGarden(village, id, area, doorX);
+  const garden = frontGarden(village, id, area, laneZ, doorX);
   design.front?.(garden, doorX);
 }
 
-function drawGrounds(village: Village, squares: readonly VillageLot[], parks: readonly VillageLot[]): void {
+/** The arrival square, and gardens on the free places beside it and between the houses. */
+function drawGrounds(village: Village, lots: readonly VillageLot[]): void {
   const numbers = new Map<string, number>();
   let next = 0;
-  const draw = (lot: VillageLot, design: GroundsDesign) => {
-    const number = (numbers.get(design.id) ?? 0) + 1, id = `${design.id}-${number}`, pen = new RoomPen(village.map, id, lot.area, village.pick);
+  for (const lot of lots) {
+    if (lot.kind === "team" || lot.kind === "shared") continue;
+    const { area } = lot, ground = lot.kind === "park" ? { ...area, z: area.z + (VILLAGE_FRONT_M - PARK_BEHIND_M) / 2, depth: area.depth + VILLAGE_FRONT_M + PARK_BEHIND_M } : area;
+    let design: GroundsDesign | undefined = lot.kind === "square" ? ARRIVAL_SQUARE : undefined;
+    for (let i = 0; !design && i < GROUNDS.length; i += 1) { const option = GROUNDS[(next + i) % GROUNDS.length]!; if (option.minWidth <= ground.width && option.minDepth <= ground.depth) { next += i + 1; design = option; } }
+    if (!design) continue;
+    const number = (numbers.get(design.id) ?? 0) + 1, id = `${design.id}-${number}`, pen = new RoomPen(village.map, id, ground, village.pick);
     numbers.set(design.id, number);
-    if (design.kind) pen.zone(id, number > 1 ? `${design.name[village.language]} ${number}` : design.name[village.language], design.kind, design.colour ?? "#8fbf6a");
+    if (design.kind) pen.zone(id, number > 1 ? `${design.name[village.language]} ${number}` : design.name[village.language], design.kind, design.colour ?? GARDEN_COLOUR);
     design.draw(pen);
-  };
-  const fitting = (lot: VillageLot) => { for (let i = 0; i < GROUNDS.length; i += 1) { const design = GROUNDS[(next + i) % GROUNDS.length]!; if (design.minWidth <= lot.area.width && design.minDepth <= lot.area.depth) { next += i + 1; return design; } } return undefined; };
-  squares.forEach((lot, i) => { const design = i === 0 ? ARRIVAL_SQUARE : fitting(lot); if (design) draw(lot, design); });
-  for (const lot of parks) {
-    // A garden needs no room for walls: it reaches from behind the houses beside it to the lane.
-    const { area } = lot, garden = { ...lot, area: { ...area, z: area.z + (VILLAGE_FRONT_M - PARK_BEHIND_M) / 2, depth: area.depth + VILLAGE_FRONT_M + PARK_BEHIND_M } }, design = fitting(garden);
-    if (design) draw(garden, design);
   }
 }

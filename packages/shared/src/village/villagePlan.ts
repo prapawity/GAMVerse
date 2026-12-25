@@ -1,107 +1,107 @@
 import type { Area } from "./mapPen.js";
+import { seededPick, type SeededPick } from "./seededPick.js";
+import { planRiver, planTerraces } from "./villageLand.js";
+import { between, LANE_M, LEVELS_M, onGrid, RIVER_STRIP_M, SHARED_HOUSE_DEPTH_M, STREET_M, teamHouseSize, VILLAGE_BEHIND_M, VILLAGE_FRONT_M, type RowStrip, type VillageDraft, type VillageFrame, type VillageNeeds, type VillagePlan } from "./villageMeasures.js";
+import { growRows, type RowItem, type VillageRow } from "./villageRows.js";
+import { planWays } from "./villageWays.js";
+export * from "./villageMeasures.js";
 
-/** Largest team of the office form. */
-export const MAX_TEAM_PEOPLE = 16;
-/** One person's place in a team house. */
-export const NOOK = { widthM: 3, depthM: 3.1 } as const;
-const AISLE_M = 2.6, CORNER_WIDTH_M = 5.2, ONE_ROW_PEOPLE = 3;
-/** Teams this narrow share a block of two houses. */
-const NARROW_HOUSE_M = 14.5, PAIR_GAP_M = 1.6;
-/** A wall on the south side of a place hides this much ground north of it on the 2D map. */
-const BEHIND_WALLS_M = 2.8;
-const FRONT_GARDEN_M = 2.4, LANE_M = 3.2, AVENUE_M = 2.8, AVENUE_GREEN_M = 1;
-const COMMONS_HOUSE_DEPTH_M = 9, SQUARE_DEPTH_M = 15, EDGE_M = 7;
-/** Between two terraces: the height of the edge, and the ground its steps need. */
-const TERRACE_STEP_M = 0.75, TERRACE_GROUND_M = 1.6, TOP_TERRACE_M = 1.5;
-/** Team rows between two commons. */
-const ROWS_PER_COMMONS = 5;
-const MIN_SIZE_M = 40, SIZE_STEP_M = 2, WIDE_PENALTY = 0.35;
+const SETBACKS_M = [0, 0.4, 0.75, 1.1] as const, SETBACK_MOST_M = 1.1;
+const STREET_STRIP_M = 5, LANE_STRIP_M = 3.2;
+const SQUARE = { depthM: 15, smallM: 15.5, middleM: 19, wideM: 22 } as const, SQUARE_WAY_M = 3.4, GARDEN_M = { least: 16, most: 24, gap: 2.5 } as const;
+/** Green along the upper side of an edge; the edge, its stairs and the green below it. */
+const EDGE_GREEN_M = 0.75, LEDGE_M = 2.25;
+const WOOD_M = { small: 5, big: 7 } as const, HILLTOP_M = 6.5, VIEW_M = 5, FAR_BANK_M = 6.5, GLADE_M = { least: 8, most: 12 } as const, ROW_END_M = 2.5;
+/** One garden between the houses for this many teams, and a few at the ends of the rows. More than MOST_GARDENS would look alike. */
+const TEAMS_PER_PARK = 5, MOST_GARDENS = 12, ROW_END_GARDENS = 3, PARK_M = { least: 16, most: 18 } as const, SMALL_COMPANY = 12, BIG_COMPANY = 60;
+const MIN_SIZE_M = 40;
 
-export type VillageLot = { kind: "team" | "commons" | "square" | "park"; row: number; column: number; area: Area; level: number };
-export type VillageLane = { area: Area; level: number };
-export type VillageTerrace = { area: Area; rise: number };
-export type VillageSteps = { area: Area; from: number; rise: number };
-export type VillagePlan = {
-  width: number; depth: number; columns: number;
-  lots: VillageLot[]; lanes: VillageLane[]; avenues: Area[]; terraces: VillageTerrace[]; steps: VillageSteps[];
-  spawn: { x: number; z: number };
-};
-
-/** Inner size of the house of a team. */
-export function teamHouseSize(people: number): { width: number; depth: number; nookColumns: number; nookRows: 1 | 2 } {
-  const nookRows = people <= ONE_ROW_PEOPLE ? 1 : 2, nookColumns = Math.ceil(people / nookRows);
-  return { width: nookColumns * NOOK.widthM + CORNER_WIDTH_M, depth: nookRows * NOOK.depthM + AISLE_M, nookColumns, nookRows };
+/** Places the houses, shared rooms, ways, terraces and the river of a village. Lengths are in metres; the middle of the map is 0, 0. */
+export function planVillage(needs: VillageNeeds): VillagePlan {
+  const { teamCount, peoplePerTeam, seed = 1 } = needs, pick = seededPick(seed * 31 + 5), house = teamHouseSize(peoplePerTeam), people = teamCount * peoplePerTeam;
+  const rows = growRows(itemsOf(needs, pick), pick), { strips, frame } = frameOf(rows, house.depth, people, pick);
+  const draft: VillageDraft = { spawn: { x: 0, z: STREET_M / 4 }, plaza: between(-frame.flank + 0.3, frame.flank - 0.3, frame.squareTop - 1, frame.squareBottom), lots: [], ways: [], crossings: [], terraces: [], ledges: [], steps: [], clearings: [] };
+  placeBuildings(draft, strips, pick);
+  placeGardens(draft, frame, 2 * frame.half);
+  placeEdges(draft, strips, frame);
+  planWays(draft, frame);
+  planTerraces(draft, frame);
+  const river = planRiver(frame);
+  return centred({ ...draft, river }, frame);
 }
-export const TEAM_CORNER_WIDTH_M = CORNER_WIDTH_M, TEAM_AISLE_M = AISLE_M;
-export const VILLAGE_FRONT_M = FRONT_GARDEN_M, VILLAGE_BEHIND_M = BEHIND_WALLS_M;
 
+/** Shared rooms come first, so that they stand nearest to the square; gardens lie between the houses. */
+function itemsOf({ teamCount, peoplePerTeam, sharedWidths }: VillageNeeds, pick: SeededPick): RowItem[] {
+  const { width, depth } = teamHouseSize(peoplePerTeam), items: RowItem[] = sharedWidths.map((shared, index) => ({ kind: "shared", index, width: shared, depth: SHARED_HOUSE_DEPTH_M }));
+  for (let index = 0; index < teamCount; index += 1) {
+    items.push({ kind: "team", index, width, depth });
+    if ((index + 1) % TEAMS_PER_PARK === 0) items.push({ kind: "park", index, width: pick.between(PARK_M.least, PARK_M.most), depth });
+  }
+  return items;
+}
 
-type Strip = { kind: "row" | "commons" | "square" | "ledge"; depth: number };
+/** Where everything lies from north to south, and how large the map has to be. */
+function frameOf(rows: readonly VillageRow[], houseDepth: number, people: number, pick: SeededPick): { strips: RowStrip[]; frame: VillageFrame } {
+  const small = people <= SMALL_COMPANY, strips: RowStrip[] = [], reachOf = (row: VillageRow) => SETBACK_MOST_M + VILLAGE_FRONT_M + Math.max(houseDepth, ...row.places.map((place) => place.depth)) + VILLAGE_BEHIND_M;
+  let z = -STREET_STRIP_M / 2, hillEdge = 0;
+  for (const row of rows.filter((item) => item.row <= 0).reverse()) {
+    if (row.row === 0) { strips.push({ ...row, level: LEVELS_M.middle, front: z, laneZ: 0 }); hillEdge = onGrid(z - reachOf(row) - LEDGE_M); z = hillEdge - EDGE_GREEN_M; continue; }
+    strips.unshift({ ...row, level: LEVELS_M.hill, front: z - LANE_STRIP_M, laneZ: z - LANE_STRIP_M / 2 }); z -= LANE_STRIP_M + reachOf(row);
+  }
+  const hilltop = z, squareTop = STREET_STRIP_M / 2, squareBottom = squareTop + SQUARE.depthM, riverEdge = onGrid(squareBottom + EDGE_GREEN_M), riverZ = riverEdge + LEDGE_M + RIVER_STRIP_M / 2, walkZ = riverZ + RIVER_STRIP_M / 2 + LANE_M / 2;
+  z = walkZ + LANE_M / 2;
+  for (const row of rows.filter((item) => item.row > 0)) { const front = z + reachOf(row); strips.push({ ...row, level: LEVELS_M.river, front, laneZ: front + LANE_STRIP_M / 2 }); z = front + LANE_STRIP_M; }
+  const riverRows = strips.filter((row) => row.row > 0), hillRows = strips.filter((row) => row.row < 0).reverse(), street = strips.find((row) => row.row === 0)!, southEnd = riverRows.length ? z : z + FAR_BANK_M;
+  const half = (small ? SQUARE.smallM : people < BIG_COMPANY ? SQUARE.middleM : SQUARE.wideM) / 2, flank = half + SQUARE_WAY_M, springX = Math.max(street.east - 4, flank + 4.5);
+  // Around everything lies a belt of wood.
+  const wood = small ? WOOD_M.small : WOOD_M.big, reachWest = Math.min(...strips.map((row) => row.west), -flank - 4), reachEast = Math.max(...strips.map((row) => row.east), springX + 4), north = hilltop - (small ? HILLTOP_M - 2 : HILLTOP_M);
+  const even = (value: number) => Math.max(MIN_SIZE_M, Math.ceil(value / 2) * 2), width = even(reachEast - reachWest + 2 * wood), depth = even(southEnd - north + 2 * wood - 3), west = onGrid((reachWest + reachEast - width) / 2), top = onGrid((north + southEnd - depth) / 2);
+  return { strips, frame: { pick, street, hillRows, riverRows, hillEdge, hilltop, squareTop, squareBottom, riverEdge, riverZ, walkZ, southEnd, half, sideWay: half + SQUARE_WAY_M / 2, flank, springX, west, east: west + width, top, bottom: top + depth } };
+}
 
-/** Places the houses, shared rooms (which need `sharedFrontM` of house front), paths and terraces of a village. Every length is in metres, the middle of the map is 0, 0. */
-export function planVillage(teamCount: number, peoplePerTeam: number, sharedFrontM: number): VillagePlan {
-  const house = teamHouseSize(peoplePerTeam), pair = house.width < NARROW_HOUSE_M, perBlock = pair ? 2 : 1;
-  const block = perBlock * house.width + (perBlock - 1) * PAIR_GAP_M, blocks = Math.ceil(teamCount / perBlock), shared = Math.max(1, Math.ceil(sharedFrontM / block));
-  const between = AVENUE_M + 2 * AVENUE_GREEN_M, rowDepth = BEHIND_WALLS_M + house.depth + FRONT_GARDEN_M + LANE_M, commonsDepth = BEHIND_WALLS_M + COMMONS_HOUSE_DEPTH_M + FRONT_GARDEN_M + LANE_M;
-  const layoutFor = (columns: number) => {
-    let commons = 1, rows = 0;
-    for (;;) { rows = Math.ceil((blocks + Math.max(0, shared - commons * columns)) / columns); const needed = Math.max(1, Math.ceil(rows / ROWS_PER_COMMONS)); if (needed <= commons) break; commons = needed; }
-    const width = columns * block + (columns - 1) * between + 2 * EDGE_M, depth = rows * rowDepth + commons * (commonsDepth + SQUARE_DEPTH_M) + 2 * EDGE_M;
-    return { columns, rows, commons, width, depth };
+/** The buildings stand a little forward or back. Gardens need no room for walls and reach from behind the houses beside them to the lane. */
+function placeBuildings(draft: VillageDraft, strips: readonly RowStrip[], pick: SeededPick): void {
+  for (const row of strips) for (const { kind, index, x, width, depth } of row.places) {
+    const setback = kind === "park" ? 0 : pick.from(SETBACKS_M);
+    draft.lots.push({ kind, index, row: row.row, level: row.level, laneZ: row.laneZ, area: { x, z: row.front - setback - VILLAGE_FRONT_M - depth / 2, width, depth } });
+  }
+}
+
+/** The square, and gardens on both sides of it as far as the row of houses across the street reaches. */
+function placeGardens(draft: VillageDraft, { street, flank, springX, squareTop, squareBottom }: VillageFrame, squareWidth: number): void {
+  const lot = (kind: "square" | "garden", area: Area) => draft.lots.push({ kind, index: 0, row: 0, level: LEVELS_M.middle, laneZ: 0, area });
+  lot("square", between(-squareWidth / 2, squareWidth / 2, squareTop, squareBottom));
+  for (const [from, to] of [[street.west - 1, -flank], [flank, springX - 5]] as const) {
+    // Gardens from the square outward; what is left at the end becomes a glade.
+    const free = to - from, count = Math.floor((free + GARDEN_M.gap) / (GARDEN_M.least + GARDEN_M.gap)), wide = Math.min(GARDEN_M.most, (free + GARDEN_M.gap) / count - GARDEN_M.gap), rest = free - count * (wide + GARDEN_M.gap), side = from < 0 ? -1 : 1;
+    const area = (near: number, width: number) => between(side < 0 ? to - near - width : from + near, side < 0 ? to - near : from + near + width, squareTop, squareBottom);
+    for (let i = 0; i < count; i += 1) lot("garden", area(i * (wide + GARDEN_M.gap), wide));
+    if (rest > GLADE_M.least) draft.clearings.push({ kind: "glade", area: area(free - rest + 0.5, rest - 1), laneZ: 0 });
+  }
+}
+
+/** Free ground at the ends of the rows becomes a garden or, when it is small, a glade in the wood. */
+function placeEdges(draft: VillageDraft, strips: readonly RowStrip[], frame: VillageFrame): void {
+  const { west, east, hilltop, walkZ, southEnd, riverRows, hillRows, street } = frame, axisX = (hillRows.at(-1) ?? street).axisX;
+  draft.clearings.push({ kind: "view", area: between(axisX - 5, axisX + 5, hilltop - VIEW_M - 0.5, hilltop - 0.5), laneZ: hilltop });
+  if (!riverRows.length) draft.clearings.push({ kind: "fire", area: between(-5, 5, walkZ + LANE_M / 2 + 0.2, southEnd + 0.5), laneZ: walkZ });
+  let gardens = Math.max(0, draft.lots.filter(({ kind }) => kind === "garden" || kind === "park").length + ROW_END_GARDENS - MOST_GARDENS);
+  for (const row of strips) for (const side of [-1, 1]) {
+    const near = side < 0 ? -row.west + ROW_END_M : row.east + ROW_END_M, free = (side < 0 ? -west : east) - WOOD_M.small - near;
+    if (row.row === 0 || free < GLADE_M.least) continue;
+    const garden = free >= PARK_M.least && gardens < ROW_END_GARDENS, wide = Math.min(free, garden ? GARDEN_M.most : GLADE_M.most), depth = Math.max(...row.places.map((place) => place.depth)), x = side * (near + wide / 2);
+    if (garden) gardens += 1;
+    if (garden) draft.lots.push({ kind: "park", index: 0, row: row.row, level: row.level, laneZ: row.laneZ, area: { x, z: row.front - VILLAGE_FRONT_M - depth / 2, width: wide, depth } });
+    else draft.clearings.push({ kind: "glade", area: { x, z: row.laneZ - LANE_M / 2 - 3.8, width: wide, depth: 7.5 }, laneZ: row.laneZ });
+  }
+}
+
+/** Moves everything so that the middle of the map is 0, 0. */
+function centred(plan: Omit<VillagePlan, "width" | "depth">, { west, east, top, bottom }: VillageFrame): VillagePlan {
+  const dx = (west + east) / 2, dz = (top + bottom) / 2, moved = <T>(value: T): T => {
+    if (Array.isArray(value)) return value.map(moved) as T;
+    if (typeof value !== "object" || value === null) return value;
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "x" ? (item as number) - dx : key === "z" || key === "laneZ" || key === "walkZ" ? (item as number) - dz : moved(item)])) as T;
   };
-  const options = Array.from({ length: Math.min(24, blocks + shared) }, (_, i) => layoutFor(i + 1)), cost = (o: (typeof options)[number]) => Math.hypot(o.width, o.depth) + WIDE_PENALTY * Math.abs(o.width - o.depth * 1.25);
-  const best = options.reduce((a, b) => cost(b) < cost(a) ? b : a), { columns, rows, commons } = best;
-
-  // From north to south: groups of team rows with the shared rooms and their square between them.
-  const strips: Strip[] = [], perGroup = Array.from({ length: commons + 1 }, (_, i) => Math.floor(rows / (commons + 1)) + (i < rows % (commons + 1) ? 1 : 0));
-  perGroup.forEach((count, group) => {
-    for (let i = 0; i < count; i += 1) strips.push({ kind: "row", depth: rowDepth });
-    if (group === commons) return;
-    if (count) strips.push({ kind: "ledge", depth: TERRACE_GROUND_M });
-    strips.push({ kind: "commons", depth: commonsDepth }, { kind: "square", depth: SQUARE_DEPTH_M });
-    if (perGroup[group + 1]) strips.push({ kind: "ledge", depth: TERRACE_GROUND_M });
-  });
-  const drops = strips.filter((strip) => strip.kind === "ledge").length;
-  let level = Math.min(TOP_TERRACE_M, drops * TERRACE_STEP_M);
-
-  const inner = columns * block + (columns - 1) * between, even = (value: number) => Math.max(MIN_SIZE_M, Math.ceil(value / SIZE_STEP_M) * SIZE_STEP_M);
-  const content = strips.reduce((sum, strip) => sum + strip.depth, 0), width = even(inner + 2 * EDGE_M), depth = even(content + 2 * EDGE_M);
-  const plan: VillagePlan = { width, depth, columns, lots: [], lanes: [], avenues: [], terraces: [], steps: [], spawn: { x: 0, z: 0 } };
-  const columnX = (column: number) => -inner / 2 + block / 2 + column * (block + between), avenueX = (gap: number) => -inner / 2 + block + between / 2 + gap * (block + between), gaps = Math.max(1, columns - 1);
-  let z = -content / 2, row = 0;
-  const top = z, places: VillageLot[] = [];
-  let groundFrom = -depth / 2;
-  for (const strip of strips) {
-    if (strip.kind === "ledge") {
-      if (level > 0) {
-        const lower = Math.max(0, level - TERRACE_STEP_M);
-        plan.terraces.push({ area: { x: 0, z: (groundFrom + z) / 2, width, depth: z - groundFrom }, rise: level });
-        for (let gap = 0; gap < gaps; gap += 1) plan.steps.push({ area: { x: columns > 1 ? avenueX(gap) : 0, z: z + 0.6, width: AVENUE_M, depth: 1.2 }, from: lower, rise: level });
-        groundFrom = z; level = lower;
-      }
-      z += strip.depth; continue;
-    }
-    if (strip.kind === "square") {
-      for (let column = 0; column < columns; column += 1) plan.lots.push({ kind: "square", row, column, area: { x: columnX(column), z: z + strip.depth / 2, width: block, depth: strip.depth }, level });
-      if (!plan.spawn.z) plan.spawn = { x: columns % 2 ? columnX((columns - 1) / 2) : avenueX(columns / 2 - 1), z: z + 1.2 };
-      z += strip.depth; row += 1; continue;
-    }
-    const houseDepth = strip.kind === "row" ? house.depth : COMMONS_HOUSE_DEPTH_M, middle = z + BEHIND_WALLS_M + houseDepth / 2;
-    for (let column = 0; column < columns; column += 1) places.push({ kind: strip.kind === "row" ? "park" : "commons", row, column, area: { x: columnX(column), z: middle, width: block, depth: houseDepth }, level });
-    plan.lanes.push({ area: { x: 0, z: z + strip.depth - LANE_M / 2, width: inner + 2 * AVENUE_GREEN_M, depth: LANE_M }, level });
-    z += strip.depth; row += 1;
-  }
-  if (groundFrom > -depth / 2 && level > 0) plan.terraces.push({ area: { x: 0, z: (groundFrom + depth / 2) / 2, width, depth: depth / 2 - groundFrom }, rise: level });
-  for (let gap = 0; gap < gaps; gap += 1) if (columns > 1) plan.avenues.push({ x: avenueX(gap), z: (top + z) / 2, width: AVENUE_M, depth: z - top });
-
-  // The free places of the team rows: the nearest ones to the square hold the shared rooms that found no room beside it, the farthest ones become parks.
-  const free = places.filter((lot) => lot.kind === "park").sort((a, b) => distance(a, plan.spawn) - distance(b, plan.spawn)), extra = Math.max(0, shared - places.filter((lot) => lot.kind === "commons").length);
-  free.slice(0, extra).forEach((lot) => { lot.kind = "commons"; });
-  free.slice(extra, extra + blocks).forEach((lot) => { lot.kind = "team"; });
-  for (const lot of places) {
-    if (lot.kind !== "team" || !pair) { plan.lots.push(lot); continue; }
-    for (const side of [-1, 1]) plan.lots.push({ ...lot, area: { ...lot.area, x: lot.area.x + side * (house.width + PAIR_GAP_M) / 2, width: house.width } });
-  }
-  return plan;
+  return { width: east - west, depth: bottom - top, ...moved(plan) };
 }
-const distance = (lot: VillageLot, to: { x: number; z: number }) => Math.hypot(lot.area.x - to.x, lot.area.z - to.z);

@@ -85,3 +85,20 @@ test("a busy office deletes nobody's messages, and a page of a long history read
     if (scope === "dm") assert.deepEqual([...new Set(page.map((message) => message.senderUsername))].sort(), ["alice", "owner"], "both directions are in the page");
   }
 });
+
+test("messages from before the reading marks existed are not shown as new, later ones are", { skip }, async () => {
+  // The database as it was before migration 044, with the long history of the tests above.
+  await database!.query("DROP TABLE app_office_chat_reads");
+  await database!.query("DELETE FROM app_schema_migrations WHERE version = 44");
+  await database!.query("INSERT INTO app_office_chat_messages(office_id, scope, sender_username, recipient_username, body) VALUES ($1, 'dm', 'alice', 'no-account', 'to somebody without an account')", [office]);
+  await initializeDatabase();
+  for (const person of ["owner", "alice", "bob", "carol", "late"]) {
+    const counts = await unread(person);
+    assert.deepEqual([...new Set(Object.values(counts))], [0], `${person}: ${JSON.stringify(counts)}`);
+  }
+  assert.deepEqual(Object.keys(await unread("owner")), ["office", "dm:alice"]);
+  await say("alice", "new for everybody");
+  await say("alice", "new for the owner", "owner");
+  assert.deepEqual(await unread("owner"), { office: 1, "dm:alice": 1 });
+  assert.deepEqual(await unread("bob"), { office: 1, "dm:alice": 0, "dm:carol": 0 });
+});

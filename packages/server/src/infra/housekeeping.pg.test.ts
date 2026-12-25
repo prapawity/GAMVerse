@@ -13,8 +13,8 @@ const freePort = () => new Promise<number>((resolve) => {
   const probe = createServer().listen(0, "127.0.0.1", () => { const { port } = probe.address() as { port: number }; probe.close(() => resolve(port)); });
 });
 
-/** Starts the real API process against the test database and returns how /health/ready answers. */
-async function startApi() {
+/** Starts the real API process against the test database, returns how /health/ready answers, and runs a check while it is up. */
+async function startApi(whileUp: (url: string, output: () => string) => Promise<void> = async () => {}) {
   const port = await freePort();
   const api = spawn(process.execPath, [...process.execArgv, "src/entrypoints/api.ts"], { env: { ...process.env, API_PORT: String(port), NODE_ENV: "test" }, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
@@ -23,8 +23,10 @@ async function startApi() {
   const started = Date.now();
   try {
     while (Date.now() - started < START_TIMEOUT_MS && api.exitCode === null && !output.includes("startup.failed")) {
-      try { return { status: (await fetch(`http://127.0.0.1:${port}/health/ready`)).status, output }; }
-      catch { await new Promise((resolve) => setTimeout(resolve, 100)); }
+      const url = `http://127.0.0.1:${port}`;
+      const status = await fetch(`${url}/health/ready`).then((answer) => answer.status, () => 0);
+      if (status) { await whileUp(url, () => output); return { status, output }; }
+      await new Promise((resolve) => setTimeout(resolve, 100));
     }
     return { status: 0, output };
   } finally { api.kill(); }
@@ -51,6 +53,21 @@ test("accounts and offices nobody used for 31 or 400 days stay, also when the AP
   // A name in use can never be taken over, together with the direct messages of its first person.
   const { registerAccount } = await import("../auth/service.js");
   assert.deepEqual(await registerAccount("longgone", "correct-horse-1"), { error: "That username is already taken." });
+});
+
+test("the running API schedules the clean-up after it listens, and its cookies last as long as a session can", { skip: SKIP_WITHOUT_DATABASE }, async () => {
+  const cookieDays = (answer: Response) => Number(/Max-Age=(\d+)/.exec(answer.headers.get("set-cookie") ?? "")?.[1]) / 86_400;
+  const api = await startApi(async (url, output) => {
+    for (let i = 0; i < 50 && !output().includes("housekeeping.scheduled"); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.ok(output().indexOf("service.listening") >= 0 && output().indexOf("housekeeping.scheduled") > output().indexOf("service.listening"), output());
+    const post = (path: string) => fetch(url + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "cookie-person", password: "correct-horse-1" }) });
+    const registered = await post("/auth/register"), signedIn = await post("/auth/login");
+    assert.deepEqual([registered.status, signedIn.status], [201, 200]);
+    const me = await fetch(`${url}/auth/me`, { headers: { cookie: signedIn.headers.get("set-cookie")!.split(";")[0]! } });
+    assert.deepEqual([cookieDays(registered), cookieDays(signedIn), cookieDays(me)], [90, 90, 90]);
+    assert.equal((await fetch(`${url}/auth/me`)).status, 401);
+  });
+  assert.equal(api.status, 200, api.output);
 });
 
 test("the clean-up removes ended sessions, two-year-old audit rows and offices deleted 30 days ago, nothing else", { skip: SKIP_WITHOUT_DATABASE }, async () => {

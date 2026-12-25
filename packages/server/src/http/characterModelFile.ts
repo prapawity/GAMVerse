@@ -1,14 +1,27 @@
 import { createModelCache } from "../auth/characterModelCache.js";
-import { getCharacterModel, isCustomCharacterId } from "../auth/characterModels.js";
+import { deleteUserCharacterModel, getCharacterModel, isCustomCharacterId } from "../auth/characterModels.js";
 import { logServerError } from "../infra/logger.js";
 import { requestSession, type HttpRequest, type HttpResponse } from "./middleware.js";
 
 const ONE_YEAR_S = 365 * 24 * 60 * 60;
 const files = createModelCache(async (id) => (await getCharacterModel(id))?.bytes ?? null);
-const defaults = { session: requestSession as (request: HttpRequest) => Promise<{ username: string } | null>, files };
+const defaults = { session: requestSession as (request: HttpRequest) => Promise<{ username: string } | null>, files, remove: deleteUserCharacterModel };
 
-/** Call after a character was deleted. */
-export function forgetCharacterModelFile(id: string) { files.forget(id); }
+/** Deletes a character of the signed-in person. Its file leaves the memory too, otherwise it could still be loaded until the next restart. */
+export async function characterModelDeletionEndpoint(request: HttpRequest, response: HttpResponse, overrides: Partial<typeof defaults> = {}) {
+  const d = { ...defaults, ...overrides }, id = request.params.modelId ?? "";
+  const session = await d.session(request);
+  if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
+  try {
+    const result = await d.remove(session.username, id);
+    if ("error" in result) { response.status(404).json(result); return; }
+    d.files.forget(id);
+    response.sendStatus(204);
+  } catch (error) {
+    logServerError("api", "character.model.delete.failed", error, { modelId: id });
+    response.status(503).json({ error: "Could not delete this character. Try again." });
+  }
+}
 
 /**
  * The file of an uploaded character, for everybody who is signed in: colleagues have to see it. Only its owner can

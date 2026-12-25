@@ -1,5 +1,5 @@
 import { parsePlatformFeatureUpdate } from "../http/platformFeatureUpdate.js";
-import { characterModelFileEndpoint, forgetCharacterModelFile } from "../http/characterModelFile.js";
+import { characterModelDeletionEndpoint, characterModelFileEndpoint } from "../http/characterModelFile.js";
 import { createOfficeCreationLimiter, officeCreationEndpoint } from "../http/officeCreationEndpoint.js";
 import { registerOfficeAdministrationEndpoints } from "../http/officeAdministrationEndpoints.js";
 import { registerShareLinkEndpoints } from "../http/shareLinkEndpoints.js";
@@ -19,9 +19,9 @@ import express from "express";
 import { createServer } from "node:http";
 import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, readRoomLayout } from "@gammyverse/shared";
 import { registerPasswordAuthEndpoints } from "../http/passwordAuthEndpoints.js";
-import { SESSION_MAX_MS } from "../auth/sessionLifetime.js";
-import { completePasswordReset, createPasswordResetLink, getSession, listAccountsForMaintainer, revokeSession, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
-import { deleteUserCharacterModel, listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
+import { registerSessionEndpoints, setSessionCookie } from "../http/sessionEndpoints.js";
+import { completePasswordReset, createPasswordResetLink, listAccountsForMaintainer, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
+import { listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { listMaintainerAuditEvents, recordAuditEvent } from "../infra/audit.js";
 import { readPlatformFeatureFlags, setPlatformFeatureFlag } from "../infra/platformFeatures.js";
@@ -34,7 +34,7 @@ import { isGoogleLoginEnabled } from "../auth/google/googleConfig.js";
 import { registerGoogleRoutes } from "../auth/google/googleRoutes.js";
 import { createGoogleMaintainerDependencies, maintainerClearEmail, maintainerUnlinkGoogle } from "../auth/google/googleMaintainer.js";
 import { acceptOfficeInvite, claimOfficeDeskZone, createOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficeMapInitialized, isOfficePropsInitialized, listInvites, listOffices, OfficeMapVersionConflict, OfficePropsVersionConflict, saveOfficeMapLayout, saveOfficeProps, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
-import { errorMessage, jsonBodyParser, originGuard, requestSession, sessionFromCookie, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse, type Next } from "../http/middleware.js";
+import { errorMessage, jsonBodyParser, originGuard, requestSession, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse, type Next } from "../http/middleware.js";
 
 // Props saves hold a row lock and re-validate every prop, so cap how fast one person can send them.
 const propWriteLimit = Number(process.env.OFFICE_PROPS_WRITE_LIMIT);
@@ -260,14 +260,7 @@ function configureApi() {
         response.status(result.status).json(result.body);
       });
       registerGoogleRoutes(app, { requestSession, setSessionCookie });
-      app.get("/auth/me", async (request: AuthRequest, response: AuthResponse) => {
-        const token = sessionFromCookie(request.header("cookie"));
-        const user = await getSession(token);
-        if (!user) { response.status(401).json({ error: "Session expired. Please sign in again." }); return; }
-        // Older cookies end 7 days after sign-in even when the session was extended; this gives them the full time.
-        setSessionCookie(response, token!);
-        response.json({ user });
-      });
+      registerSessionEndpoints(app);
       app.patch("/auth/character", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
@@ -313,21 +306,8 @@ function configureApi() {
           else { response.setHeader("Cache-Control", "no-store"); response.status(201).json(result); }
         } catch (error) { response.status(error instanceof RequestTooLargeError ? 413 : 503).json({ error: errorMessage(error) }); }
       });
-      app.delete("/auth/models/:modelId", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          const result = await deleteUserCharacterModel(session.username, request.params.modelId);
-          if ("error" in result) response.status(404).json(result);
-          else { forgetCharacterModelFile(request.params.modelId); response.sendStatus(204); }
-        } catch (error) { response.status(503).json({ error: errorMessage(error) }); }
-      });
+      app.delete("/auth/models/:modelId", (request: AuthRequest, response: AuthResponse) => characterModelDeletionEndpoint(request, response));
       app.get("/auth/models/:modelId/model", (request: AuthRequest, response: AuthResponse) => characterModelFileEndpoint(request, response));
-      app.post("/auth/logout", async (request: AuthRequest, response: AuthResponse) => {
-        await revokeSession(sessionFromCookie(request.header("cookie")));
-        response.clearCookie("gv_session", cookieOptions());
-        response.sendStatus(204);
-      });
       app.get("/offices", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (hasLobbyPagination(request)) {
@@ -610,15 +590,6 @@ async function getRealtimeOperationsOverview(): Promise<RealtimeOperationsOvervi
   } catch {
     return { ready: false, activeRoomCount: null, activeParticipantCount: null, recentErrorCount: null };
   }
-}
-
-/** The cookie lives as long as a session can; the session row in the database ends earlier when nobody uses it. */
-function cookieOptions() {
-  return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: SESSION_MAX_MS };
-}
-
-function setSessionCookie(response: AuthResponse, token: string) {
-  response.cookie("gv_session", token, cookieOptions());
 }
 
 async function importLegacyAccountsIfRequested() {

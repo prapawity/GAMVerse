@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createModelCache } from "../auth/characterModelCache.js";
-import { characterModelFileEndpoint } from "./characterModelFile.js";
+import { characterModelDeletionEndpoint, characterModelFileEndpoint } from "./characterModelFile.js";
 import type { HttpRequest, HttpResponse } from "./middleware.js";
 
 const ID = "custom-00000000-0000-4000-8000-000000000001";
@@ -32,4 +32,22 @@ test("wrong ids and database trouble are not remembered by the browser", async (
   assert.deepEqual([missing.status, missing.headers["Cache-Control"]], [404, undefined]);
   const broken = await load({ read: async () => { throw new Error("connection to 10.0.0.1 refused"); } });
   assert.deepEqual([broken.status, broken.headers["Cache-Control"], broken.sent], [503, undefined, { error: "This character is not available right now." }]);
+});
+
+test("a deleted character cannot be loaded from memory any more; other people cannot delete it", async () => {
+  const stored = new Map([[ID, "alice"]]), files = createModelCache(async (id) => (stored.has(id) ? Buffer.from("glTF") : null));
+  const call = async (endpoint: typeof characterModelFileEndpoint, username: string | null) => {
+    let status = 200;
+    const response = { setHeader() {}, status(code: number) { status = code; return this; }, json() {}, send() {}, sendStatus(code: number) { status = code; } } as unknown as HttpResponse;
+    await endpoint({ params: { modelId: ID }, header: () => undefined } as unknown as HttpRequest, response, {
+      session: async () => (username ? { username } : null), files,
+      remove: (async (person: string, id: string) => (stored.get(id) === person && stored.delete(id) ? { ok: true } : { error: "Model not found." })) as never,
+    });
+    return status;
+  };
+  assert.equal(await call(characterModelFileEndpoint, "bob"), 200);
+  assert.deepEqual([await call(characterModelDeletionEndpoint, null), await call(characterModelDeletionEndpoint, "bob")], [401, 404]);
+  assert.equal(await call(characterModelFileEndpoint, "bob"), 200, "still there");
+  assert.equal(await call(characterModelDeletionEndpoint, "alice"), 204);
+  assert.equal(await call(characterModelFileEndpoint, "bob"), 404);
 });

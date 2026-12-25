@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./MaintainerSystemPanel.css";
 import { HelpContactForm } from "./HelpContactForm";
 import { PlatformSwitches } from "./PlatformSwitches";
+import type { VoiceProblemCounts } from "@gammyverse/shared";
+import { voiceProblemText, voiceServerText } from "./voiceHealthText";
 import { plainText, requestJson } from "./entry/plainRequest";
 
 const REFRESH_INTERVAL_MS = 30_000;
@@ -12,6 +14,7 @@ type Overview = {
     api?: ServiceStatus | null;
     database?: ServiceStatus | null;
     realtime?: (ServiceStatus & { activeRooms?: number | null; activeParticipants?: number | null }) | null;
+    voice?: (ServiceStatus & { silentSinceMs?: number | null }) | null;
   } | null;
   counts?: {
     accounts?: number | null;
@@ -20,6 +23,7 @@ type Overview = {
     activeOffices?: number | null;
     officeActivity24h?: number | null;
   } | null;
+  voiceProblems?: VoiceProblemCounts | null;
   recentErrors?: { count?: number | null; windowMinutes?: number | null; complete?: boolean | null } | null;
 };
 const NOT_LOADED_LABEL = "Could not read how the servers are. Try again.";
@@ -103,7 +107,9 @@ export function MaintainerSystemPanel({ endpoint, view = "overview", onOfficeCre
     { key: "api", title: "API", status: services?.api?.status },
     { key: "database", title: "Database", status: services?.database?.status },
     { key: "realtime", title: "Realtime", status: services?.realtime?.status, rooms: services?.realtime?.activeRooms, participants: services?.realtime?.activeParticipants },
+    { key: "voice", title: "Voice server", status: services?.voice?.status },
   ];
+  const voiceProblem = voiceServerText(services?.voice?.status, services?.voice?.silentSinceMs);
   const countCards = [
     { label: "Accounts", value: counts?.accounts },
     { label: "Paused accounts", value: counts?.suspendedAccounts },
@@ -127,10 +133,12 @@ export function MaintainerSystemPanel({ endpoint, view = "overview", onOfficeCre
             <span className="eyebrow">{service.title}</span>
             <span className={`maintainer-system-status is-${statusTone(service.status)}`} role="status"><i aria-hidden="true" />{statusLabel(service.status)}</span>
             {service.key === "realtime" && <div className="maintainer-system-service-details"><span><strong>{availableCount(service.rooms)}</strong> active rooms</span><span><strong>{availableCount(service.participants)}</strong> participants</span></div>}
+            {service.key === "voice" && voiceProblem && <div className="maintainer-system-service-details"><span>{voiceProblem}</span></div>}
           </article>)}
         </div>
         <div className="maintainer-system-counts" aria-label="Platform counts">
           {countCards.map((item) => <article className="maintainer-system-count" key={item.label}><span>{item.label}</span><strong>{availableCount(item.value)}</strong></article>)}
+          <article className="maintainer-system-count"><span>Could not connect to voice · 24h</span><strong>{voiceProblemText(overview?.voiceProblems)}</strong></article>
           <article className="maintainer-system-count"><span>Server errors · {availableCount(overview?.recentErrors?.windowMinutes)} min</span><strong>{overview?.recentErrors?.complete === false ? `Partial · ${availableCount(overview?.recentErrors?.count)}` : availableCount(overview?.recentErrors?.count)}</strong></article>
         </div>
       </>}

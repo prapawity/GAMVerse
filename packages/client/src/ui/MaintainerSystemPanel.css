@@ -1,6 +1,6 @@
 .maintainer-system-panel { display: grid; gap: 14px; margin-top: 20px; }
 .maintainer-system-refresh-meta { display: flex; align-items: center; gap: 9px; color: var(--color-muted, #59617b); font-size: 11px; }
-.maintainer-system-services { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.maintainer-system-services { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 .maintainer-system-card { display: grid; align-content: start; gap: 10px; min-height: 94px; padding: 14px; border: 1px solid var(--color-border, #c8cee5); border-radius: 12px; background: var(--color-surface, #f8f8fe); }
 .maintainer-system-status { display: inline-flex; align-items: center; gap: 7px; color: var(--color-ink, #252742); font-size: 12px; font-weight: 700; text-transform: capitalize; }
 .maintainer-system-status i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-surface-soft); }

@@ -6,6 +6,7 @@ export * from "./propContent.js";
 export * from "./officeConnection.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
+export * from "./voiceCheck.js";
 export * from "./journeys.js";
 export * from "./privateConversations.js";
 export * from "./mediaModeration.js";

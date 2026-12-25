@@ -1,52 +1,66 @@
 import type { FloorLook } from "../mapPen.js";
 import type { GroundsDesign } from "../designTypes.js";
-import type { RoomPen } from "../roomPen.js";
 import { Land } from "./land.js";
 
-const PATH: FloorLook = ["gravel", "#c9a878"], WAY_M = 1.9, FURROW_M = 1.3;
-/** With this much width there is a second greenhouse and a larger yard. */
-const LARGE_FROM_M = 25;
-/** Free width that the fruit stall beside the yard needs. */
-const STALL_M = 2.9, YARD_LIFE_M = 5.4;
-/** What grows on the field from north to south: the tall plants stand behind. Metres are the width of a plant and the depth of its row. */
-const NORTH_ROWS = [{ plant: "gv-flowers-sunflowers", step: 1.6, depth: 0.8 }, { plant: "gv-tall-grass-gold", step: 1.75, depth: 1.15 }, { plant: "gv-seedling-tray", step: 1.35, depth: 0.95 }, { plant: "gv-flowers-marigolds-yellow", step: 1.7, depth: 1 }, { plant: "gv-bush-berries-red", step: 1.95, depth: 1.1 }] as const;
-const SOUTH_ROWS = [{ plant: "gv-vegetable-bed-honey", step: 2.5, depth: 1.45 }, { plant: "gv-pumpkin-patch", step: 1.9, depth: 1.3 }, { plant: "gv-seedling-tray", step: 1.35, depth: 0.85 }, { plant: "gv-flowers-marigolds-orange", step: 1.75, depth: 0.85 }, { plant: "gv-flowers-lavender", step: 1.75, depth: 0.8 }] as const;
+const PATH: FloorLook = ["gravel", "#c9a878"], PATIO: FloorLook = ["slabs", "#c3b08c"], WAY_M = 1.8;
+/** Beds are long or short; paths of this width run between them. */
+const BED = { long: 3, short: 2.25, deep: 1.5, soil: 0.19 } as const, BED_PATH_M = 1.05, FIELD_WEST_M = 0.6, FIELD_NORTH_M = 0.9;
+const FIELD_M = BED.long + BED_PATH_M + BED.short;
+/** What grows in each row of beds from north to south: the tall plants stand behind. Long and short beds take turns, and no two beds are alike. */
+const ROWS = [["long-corn", "tomatoes"], ["dug", "long-cabbages"], ["long-sprouts", "pumpkins"], ["strawberries", "long-carrots"], ["long-lettuces", "aubergines"]] as const;
+/** With this much width there is a second greenhouse, a table to eat the harvest at and a larger yard. */
+const LARGE_FROM_M = 21, STALL_M = 2.6, FRUIT_M = 5.2;
 
-/** A field with a scarecrow, a greenhouse, a yard with hens and a stall that sells it all. */
+/** Beds in rows with a scarecrow, a place to pot plants, a greenhouse, a hen house and a stall. */
 export const VEGETABLE_FARM: GroundsDesign = {
   id: "farm", name: { en: "Vegetable garden", th: "สวนผัก" }, minWidth: 16, minDepth: 9, kind: "place", colour: "#7a9a3a",
   draw(pen) {
-    const land = new Land(pen), { width, depth } = pen, large = width >= LARGE_FROM_M, x = width / 2 + 0.4, z = depth / 2, fieldW = x - WAY_M / 2 - 0.5, fieldX = 0.2 + fieldW / 2;
-    land.round(["soil"], fieldX, z, fieldW, depth - 0.8); pen.rug(["soil"], fieldX, z, fieldW - 1.4, depth * 0.62);
-    pen.rug(PATH, x, z, WAY_M, depth); pen.rug(PATH, fieldX, z, 2 * fieldX, FURROW_M); pen.rug(PATH, (x + width) / 2, z, width - x, WAY_M); land.round(PATH, x, z, 4.2, 3.8);
-    rows(pen, NORTH_ROWS, fieldX, 1.1, z - FURROW_M / 2, fieldW, depth); rows(pen, SOUTH_ROWS, fieldX, z + FURROW_M / 2 + 0.75, depth - 0.4, fieldW, depth);
-    pen.put("gv-scarecrow-coral", fieldX, z - 0.2); pen.put("gv-well", x, z - 0.2); pen.put("gv-watering-can-coral", x - 1.6, z + 0.9); pen.put("gv-beehive", 0.9, 1.2);
-    // The greenhouse with the potting place beside it.
-    const east = x + WAY_M / 2 + 0.4, patioD = z - WAY_M / 2 - 0.4;
-    land.round(["slabs", "#c3b08c"], (east + width) / 2 - 0.1, patioD / 2 + 0.5, width - east, patioD);
-    pen.put("gv-greenhouse-white", width - 2.1, 1.9); if (large) pen.put("gv-greenhouse-teal", width - 5.8, 1.9);
-    pen.put("gv-plant-shelf-honey", east + 1.2, 1.4); pen.put("gv-seedling-tray", width - 2.8, 3.6); pen.put("gv-seedling-tray", width - 1.4, 3.6); pen.put("gv-watering-can-teal", east + 2.8, 2.5);
-    if (patioD > 3.6) pen.put("gv-wheelbarrow-coral", east + 1.4, patioD - 0.6); pen.put("gv-bench-park-honey", width - 2.1, patioD + 0.1);
-    if (large) { land.offer("gv-workbench-honey", east + 3.8, 1.4); if (patioD > 4) { pen.put("gv-picnic-table-honey", width - 6.4, patioD - 0.5); pen.put("gv-picnic-bench-honey", width - 6.4, patioD + 0.4, 2); } }
-    // Hens live in the south-east, and the stall sells what grew here.
-    const columns = large ? 3 : 2, yardW = columns * 2 + 1, yardX = width - 0.5 - yardW, yardZ = z + WAY_M / 2 + 0.4;
-    land.round(["sand", "#d8ac62"], yardX + yardW / 2, yardZ + 1.6, yardW + 0.8, 4.4);
-    land.fence("rail", yardX, yardZ, columns, 1, 0, "honey");
-    pen.put("gv-dog-house-coral", yardX + yardW - 1.4, yardZ + 1.2); pen.put("gv-hen-chicks", yardX + 1.3, yardZ + 0.9); pen.put("gv-duck-white", yardX + 2.6, yardZ + 0.75, 1); pen.put("gv-pet-bowls-coral", yardX + 3, yardZ + 1.7); if (large) pen.put("gv-hen-chicks", yardX + 4, yardZ + 0.9, 3);
-    const stallX = (east + yardX) / 2 - 0.1; if (yardX - east > STALL_M) { pen.put("gv-cart-fruit-mint", stallX, depth - 2.2); pen.put("gv-pumpkin-patch", stallX - 0.2, depth - 0.8); } else land.offer("gv-garden-gnome-coral", stallX - 0.2, depth - 1.6);
-    if (yardX - east > YARD_LIFE_M) { pen.put("gv-hen-chicks", stallX - 1.9, depth - 3.6); pen.put("gv-log-basket-honey", stallX + 1.9, depth - 2.4); }
-    if (depth - yardZ > 5) { pen.put("gv-bush-berries-red", width - 1.4, depth - 0.8); pen.put("gv-bush-berries-blue", width - 3.4, depth - 0.8); pen.put("gv-bird-bath", width - 5.2, depth - 1); if (yardX - east <= STALL_M) land.offer("gv-cart-fruit-mint", width - 1.6, depth - 2.2); }
-    pen.put("gv-cat-sitting-ginger", x + 1.5, z + 1.3);
-    land.wild(["gv-flowers-daisies-white", "gv-flowers-meadow", "gv-tall-grass-green"], Math.round(width * depth / 26));
+    const land = new Land(pen), { width, depth } = pen, way = FIELD_WEST_M + FIELD_M + 0.45 + WAY_M / 2, middle = depth * 0.49, east = way + WAY_M / 2;
+    beds(land);
+    land.path(PATH, way, WAY_M, 0.6, depth); land.round(PATH, way + 0.3, middle, 4, 3.4); pen.rug(PATH, (way + width - 2) / 2, middle, width - 2 - way, WAY_M - 0.2);
+    pen.put("gv-well", way + 0.4, middle - 0.3);
+    potting(land, east + 0.4, middle - WAY_M / 2 - 0.1);
+    hens(land, east + 0.4, middle + WAY_M / 2 + 0.4);
+    pen.put("gv-bench-park-honey", width - 1.2, middle - 0.45, 3);
+    land.wild(["gv-flowers-daisies-white", "gv-flowers-meadow", "gv-tall-grass-green"], Math.round((width * depth) / 30));
   },
 };
-/** Rows of plants from `from` to `to`, as wide as the round field is there. */
-function rows(pen: RoomPen, kinds: readonly { plant: string; step: number; depth: number }[], x: number, from: number, to: number, width: number, depth: number): void {
-  let z = from;
-  for (const { plant, step, depth: rowDepth } of kinds) {
-    if (z + rowDepth * 0.4 > to) return;
-    const away = Math.abs(2 * (z - depth / 2) / (depth - 0.8)), reach = Math.max(width * Math.sqrt(Math.max(0, 1 - away ** 2)), away < 0.62 ? width - 1.4 : 0), count = Math.max(1, Math.floor((reach + 0.2) / step));
-    for (let i = 0; i < count; i += 1) pen.put(plant, x + (i - (count - 1) / 2) * step, z);
-    z += rowDepth;
-  }
+
+function beds(land: Land): void {
+  const { pen } = land, pitch = BED.deep + BED_PATH_M, rows = Math.min(ROWS.length, Math.floor((pen.depth - FIELD_NORTH_M + BED_PATH_M - 0.2) / pitch)), deep = rows * pitch - BED_PATH_M, from = FIELD_NORTH_M + Math.max(0, (pen.depth - 0.4 - FIELD_NORTH_M - deep) / 2);
+  pen.rug(PATH, FIELD_WEST_M + FIELD_M / 2 + 0.2, from + deep / 2, FIELD_M + 1.2, deep + 0.9);
+  ROWS.slice(0, rows).forEach((crops, row) => {
+    const z = from + BED.deep / 2 + row * pitch;
+    let west = FIELD_WEST_M;
+    for (const crop of crops) {
+      const wide = crop.startsWith("long") ? BED.long : BED.short, bed = pen.put(`gv-crop-bed-${crop}`, west + wide / 2, z);
+      // He stands in the bed with the youngest plants.
+      if (crop === "long-sprouts") pen.on({ ...bed, top: BED.soil }, "gv-scarecrow-coral");
+      west += wide + BED_PATH_M;
+    }
+    if (row > 0) pen.put(["gv-rabbit-brown", "gv-watering-can-coral", "gv-hen-chicks", "gv-watering-can-teal"][row - 1]!, FIELD_WEST_M + 1.1 + ((row * 1.9) % 4.4), z - BED.deep / 2 - BED_PATH_M / 2 + 0.05);
+  });
+}
+/** North-east: greenhouse, potting table, sacks, crates and rain water, and somebody who sleeps there. */
+function potting(land: Land, west: number, south: number): void {
+  const { pen } = land, { width } = pen, large = width >= LARGE_FROM_M, glass = width - 1.9;
+  land.round(PATIO, (west + width) / 2 - 0.1, south * 0.52, width - west - 0.2, south + 0.3); pen.rug(PATIO, (west + width) / 2 - 0.1, south * 0.45, width - west - 1.6, south * 0.86);
+  pen.put("gv-greenhouse-white", glass, 1.6); if (large) pen.put("gv-greenhouse-teal", glass - 3.5, 1.6);
+  const free = glass - (large ? 5.2 : 1.7);
+  pen.put("gv-potting-table", west + 1.3, 1.1); if (free - west > 5) pen.put("gv-plant-shelf-honey", west + 3.7, 1.2);
+  land.offer("gv-rain-barrel", free - 0.55, 1.3); land.offer("gv-soil-sacks", west + 0.9, 2.4); land.offer("gv-cat-sleeping-ginger", west + 2.4, 2.5);
+  if (south > 4) pen.put("gv-harvest-crates", width - 1.4, 3.4);
+  land.offer("gv-wheelbarrow-coral", width - 3.5, 3.5);
+  if (large && south > 4.4) { const x = width - 7.2, table = pen.put("gv-picnic-table-honey", x, south - 0.9); ["salad", "bread-basket", "fruit-bowl"].forEach((food, i) => pen.on(table, `gv-food-${food}`, (i - 1) * 0.7)); pen.put("gv-picnic-bench-honey", x, south - 1.72); pen.put("gv-picnic-bench-honey", x, south - 0.08, 2); }
+}
+/** South-east: a yard with a hen house, and the stall that sells what grew here. */
+function hens(land: Land, west: number, north: number): void {
+  const { pen } = land, { width, depth } = pen, columns = width >= LARGE_FROM_M ? 3 : 2, rows = depth - north > 5.8 ? 2 : 1, wide = columns * 2 + 1, x = width - 0.4 - wide, deep = rows * 2 + 1;
+  pen.rug(["sand", "#d8ac62"], x + wide / 2, north + deep / 2, wide - 0.2, deep - 0.2); land.fence("rail", x, north, columns, rows, 0, "honey");
+  pen.put("gv-hen-house-red", x + wide - 1.62, north + 1.15); pen.put("gv-hen-chicks", x + 1.3, north + 0.9); land.offer("gv-pet-bowls-coral", x + wide - 3.2, north + 1.5);
+  if (rows > 1) { land.offer("gv-hen-chicks", x + wide - 1.6, north + 2.9, 3); land.offer("gv-duck-white", x + 2.4, north + 2.5, 1); land.offer("gv-pumpkin-patch", x + wide - 3.7, north + 3.4); }
+  if (x - west > STALL_M) { const fruit = x - west > FRUIT_M, stall = fruit ? x - 1.6 : (west + x) / 2; pen.put("gv-cart-fruit-mint", stall, north + 1.5); pen.put("gv-harvest-crates", stall, north + 2.9); land.offer("gv-beehive", stall - 0.4, depth - 1.6); land.offer("gv-flowers-sunflowers", stall, depth - 0.5); }
+  if (x - west > FRUIT_M) { pen.put("gv-tree-fruit-red", west + 1, north + 2.3); pen.put("gv-picking-ladder", west + 2.4, north + 2.7); land.offer("gv-tree-fruit-orange", west + 0.8, depth - 0.7); land.offer("gv-harvest-crates", west + 2.6, depth - 0.8); }
+  if (x - west <= STALL_M) land.offer("gv-garden-gnome-coral", (west + x) / 2, north + deep + 0.5);
+  if (depth - north - deep > 1) for (let at = x + 0.9; at < width - 0.8; at += 1.75) land.offer(Math.round(at) % 2 ? "gv-bush-berries-red" : "gv-bush-berries-blue", at, depth - 0.65);
 }

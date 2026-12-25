@@ -6,14 +6,20 @@ import type { RoomPen } from "../roomPen.js";
 const BED_ROW_M = 0.62, BED_PLANT_M = 1.5;
 /** Soil that stays free around the flowers of a bed. */
 const BED_RIM_M = 0.35;
-/** How far stairs reach into a hill, and out of a hollow. */
-const STAIR_IN_M = 0.2, STAIR_OUT_M = 0.15;
+/** How far stairs reach into a hill. */
+const STAIR_IN_M = 0.2;
 /** Wild plants keep this far from things and paths, and look this often for a place. */
 const WILD_GAP_M = 0.12, WILD_TRIES = 60;
 /** Length of a piece of fence, and how far an open gate stands inside of the fence line. */
 const FENCE_M = 2, GATE_BACK_M = 0.65;
 const GREEN: ReadonlySet<string> = new Set(["grass", "flowers"]);
 const FULL_TURN = Math.PI * 2;
+/** Floors with these names are the ground of the whole village: terraces, ways, stairs. */
+const VILLAGE_GROUND = "ground-";
+/** A way beyond the edge of a garden belongs to it up to this distance; paths reach a little under it, so that no grass shows between. */
+const WAY_NEAR_M = 1.7, WAY_OVERLAP_M = 0.12;
+/** Stairs beside a garden are looked for this far away. */
+const STAIRS_NEAR_M = 4;
 
 /** Shapes the open ground of one garden: hills, steps, round patches and flower beds. Heights count from the ground the garden lies on. */
 export class Land {
@@ -25,8 +31,27 @@ export class Land {
     const { x, z, width, depth } = pen.area;
     this.level = pen.map.floors.reduce((level, floor) => floor.rise !== undefined && !floor.steps && Math.abs(floor.x - x) <= (floor.width - width) / 2 && Math.abs(floor.z - z) <= (floor.depth - depth) / 2 ? floor.rise : level, 0);
   }
-  /** Maps end at a greatest height, so a hill on the highest terrace is lower. */
   private rise(height: number): number { return Math.min(MAX_FLOOR_RISE_M, this.level + height); }
+  /** Maps end at a greatest height, so a hill on the highest terrace is lower: the height that is left of the wanted one. */
+  most(height: number): number { return Math.min(height, MAX_FLOOR_RISE_M - this.level); }
+
+  /** Where the next way of the village begins beyond the north or south edge, as a z of this garden; null where there is none. */
+  wayBeyond(side: "north" | "south", x: number): number | null {
+    const { pen } = this, px = pen.worldX(x), edge = pen.worldZ(side === "north" ? 0 : pen.depth), sign = side === "north" ? 1 : -1;
+    const ends = pen.map.floors.filter((floor) => floor.id.startsWith(VILLAGE_GROUND) && floor.rise === undefined && floor.shape !== "round" && !GREEN.has(floor.look) && floor.look !== "water" && Math.abs(floor.x - px) <= floor.width / 2).map((floor) => floor.z + (sign * floor.depth) / 2);
+    const near = ends.filter((end) => Math.abs(end - edge) <= WAY_NEAR_M).sort((a, b) => sign * (b - a))[0];
+    return near === undefined ? null : near - pen.worldZ(0);
+  }
+  /** A path from the way in the north to the way in the south. Where no way lies it ends at `from` or `to`, where the garden has a place to arrive. */
+  path(look: FloorLook, x: number, width: number, from: number, to: number): void {
+    const north = this.wayBeyond("north", x), south = this.wayBeyond("south", x), start = north === null ? from : north - WAY_OVERLAP_M, end = south === null ? to : south + WAY_OVERLAP_M;
+    this.pen.rug(look, x, (start + end) / 2, width, end - start);
+  }
+  /** Middles of the stairs that lead down along the south edge, as x of this garden; those a little beside it count too. */
+  stairsBelow(): number[] {
+    const { pen } = this, south = pen.worldZ(pen.depth), half = pen.width / 2;
+    return pen.map.floors.filter((floor) => floor.id.startsWith(VILLAGE_GROUND) && floor.steps && Math.abs(floor.z - floor.depth / 2 - south) < WAY_NEAR_M && Math.abs(floor.x - pen.area.x) < half + STAIRS_NEAR_M).map((floor) => half + (floor.x - pen.area.x) * (pen.mirrored ? -1 : 1));
+  }
 
   /** A round piece of floor on the ground. */
   round(look: FloorLook, x: number, z: number, width: number, depth = width): void { this.pen.rug(look, x, z, width, depth, { shape: "round" }); }
@@ -40,12 +65,9 @@ export class Land {
     const side = !this.pen.mirrored ? toward : toward === "west" ? "east" : toward === "east" ? "west" : toward;
     this.pen.rug(look, x, z, width, depth, { rise: this.rise(height), from: this.rise(from), steps: side });
   }
-  /** 1 where a hill has room below the greatest height; on the highest terrace -1, there the same garden lies in a hollow. */
-  slope(height: number): 1 | -1 { return this.level + height <= MAX_FLOOR_RISE_M ? 1 : -1; }
-  /** Stairs across the north or south edge of a hill or a hollow, `edge` is where that edge lies. */
+  /** Stairs up to a hill across its north or south edge, `edge` is where that edge lies. */
   stairs(side: "north" | "south", x: number, edge: number, width: number, depth: number, outside: number, inside: number): void {
-    const south = side === "south", up = inside > outside, out = south ? 1 : -1;
-    this.steps(up === south ? "north" : "south", x, edge - out * (up ? STAIR_IN_M : depth / 2 - STAIR_OUT_M), width, depth, Math.max(outside, inside), Math.min(outside, inside));
+    this.steps(side === "south" ? "north" : "south", x, edge - (side === "south" ? STAIR_IN_M : -STAIR_IN_M), width, depth, inside, outside);
   }
   /** Rows of flowers that fill an ellipse; the kinds take turns. `free` says where a plant may stand. */
   plants(flowers: readonly string[], x: number, z: number, width: number, depth: number, free: (x: number, z: number) => boolean = () => true): void {

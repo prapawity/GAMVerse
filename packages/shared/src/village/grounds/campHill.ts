@@ -1,15 +1,15 @@
 import type { GroundsDesign } from "../designTypes.js";
 import { Land } from "./land.js";
 
-const LOW_M = 0.5, TOP_M = 1, LARGE_FROM_M = 25, STONE_STEP_M = 1.9;
+const TOP_M = 1, LARGE_FROM_M = 25, STONE_STEP_M = 1.9;
 const SUPPER = ["grilled-pork", "coconut-pancakes", "mango-sticky-rice"] as const;
 
 /** Tents around a fire at the foot of a small hill with a telescope on top. */
 export const CAMP_HILL: GroundsDesign = {
   id: "camp", name: { en: "Camp site", th: "ลานแคมป์" }, minWidth: 16, minDepth: 9, kind: "place", colour: "#d97b2b",
   draw(pen) {
-    const land = new Land(pen), { width, depth } = pen, large = width >= LARGE_FROM_M, x = width / 2, fireX = width * 0.25, fireZ = depth * 0.6, hillW = Math.min(width * 0.48, 12), hillX = width - 0.5 - hillW / 2, hillD = depth * 0.68, hillZ = depth * 0.42, topX = hillX + hillW * 0.08, topZ = hillZ - hillD * 0.12, slope = land.slope(TOP_M), low = slope * LOW_M, top = slope * TOP_M;
-    pen.rug(["gravel"], x, depth / 2, 1.9, depth); land.round(["gravel"], (x + fireX) / 2, fireZ, x - fireX + 1, 2.6); pen.rug(["gravel"], fireX / 2, fireZ, fireX, 1.6);
+    const land = new Land(pen), { width, depth } = pen, large = width >= LARGE_FROM_M, x = width / 2, fireX = width * 0.25, fireZ = depth * 0.6, hillW = Math.min(width * 0.48, 12), hillX = width - 0.5 - hillW / 2, hillD = depth * 0.68, hillZ = depth * 0.42, topX = hillX + hillW * 0.08, topZ = hillZ - hillD * 0.12, top = land.most(TOP_M), low = top / 2;
+    land.path(["gravel"], x, 1.9, 0, depth); land.round(["gravel"], (x + fireX) / 2, fireZ, x - fireX + 1, 2.6); pen.rug(["gravel"], fireX / 2, fireZ, fireX, 1.6);
     land.round(["sand", "#cda267"], fireX, fireZ, 7, 5.6);
     land.hill(["grass"], hillX, hillZ, hillW, hillD, low); land.hill(["grass", "#6fb04a"], topX, topZ, hillW * 0.6, hillD * 0.54, top);
     const stepsX = hillX - hillW * 0.2, south = hillZ + (hillD / 2) * Math.sqrt(1 - 0.16);

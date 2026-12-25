@@ -1,11 +1,14 @@
 import type { GroundsDesign } from "../designTypes.js";
 import { apart, Land, ring } from "./land.js";
+import { parasolTable } from "./seats.js";
 
 const PLAZA_M = 13.2, RING_M = 11, COURT_M = 9.6, BASIN_M = 6, POOL_M = 5.2, ISLET_M = 3;
 /** The way from the lane in the north, where people arrive, and the one across. */
 const WAY_M = 3.6;
 /** With this much ground beside the plaza something stands there, with more of it a whole corner to sit. */
 const SEATS_FROM_M = 4, WING_FROM_M = 5.2, BED_SHARE_M = 1.6, ROOMY_M = 6;
+/** The garland hangs over the stairs down to the river. Without stairs in the middle, benches look at the water there. */
+const GARLAND_M = 0.45, MIDDLE_M = 3, BALCONY = { side: 1.75, benches: 1.15, hedge: 0.35, telescope: 0.85 } as const;
 /** Every corner blooms in its own colour, so that people can say where they meet: pink, yellow, violet or red. */
 const CORNERS = [
   { dx: -1, dz: -1, tree: "gv-tree-cherry-pink", flowers: ["gv-flowers-tulips-pink", "gv-flowers-roses-pink"] },
@@ -27,24 +30,34 @@ export const VILLAGE_SQUARE: GroundsDesign = {
     ring(4, x, z, 2.1, 2.05, (px, pz, i) => pen.put(["gv-lotus-pink", "gv-lily-pads"][i % 2]!, px, pz), 0.125);
     pen.put("gv-duck-white", x - 2.05, z + 0.3, 1); pen.put("gv-duck-yellow", x + 2.05, z + 0.2, 3); pen.put("gv-duck-mallard", x + 0.3, z + 2.1, 1);
     CORNERS.forEach(({ dx, dz, tree, flowers }) => {
-      const treeX = x + dx * Math.min(7.6, x - 1.5), treeZ = dz < 0 ? 2.6 : pen.depth - 1.1;
-      land.plants(flowers, x + dx * 5.2, z + dz * 4.5, 6.4, 5.2, (px, pz) => apart(px, pz, x, z) > PLAZA_M / 2 + 0.4 && Math.abs(px - x) > WAY_M / 2 + 0.6 && apart(px, pz, treeX, treeZ) > 0.8);
+      const treeX = x + dx * Math.min(7.2, x - 1.5), treeZ = dz < 0 ? 2.6 : pen.depth - 1.1;
+      land.plants(flowers, x + dx * 5.2, z + dz * 4.5, 6.4, 5.2, (px, pz) => apart(px, pz, x, z) > PLAZA_M / 2 + 0.4 && Math.abs(px - x) > WAY_M / 2 + (dz > 0 ? 1.6 : 0.6) && apart(px, pz, treeX, treeZ) > 0.8);
       pen.put(tree, treeX, treeZ);
       if (dx < 0 || dz > 0) pen.put("gv-bench-park-coral", x + dx * 2.6, z + dz * 3.9, dz < 0 ? 0 : 2);
       pen.put("gv-planter-square-topiary-navy", x + dx * 4.2, z + dz * 3.9);
       pen.put("gv-street-lamp-black", x + dx * 5.7, z + dz * 2.6);
     });
     // Welcome: the board, a coffee, and signs for everybody who comes along the avenues.
-    pen.put("gv-notice-board-honey", x - 3.3, 1.2); pen.put("gv-bunting-poles-mixed", x, pen.depth - 0.5);
+    pen.put("gv-notice-board-honey", x - 3.3, 1.2);
+    towardRiver(land, x);
     pen.put("gv-cart-coffee-coral", x + 2.7, z - 4.1); pen.put("gv-cafe-menu-easel-walnut", x + 4, z - 4.9);
     if (side >= SEATS_FROM_M && side < WING_FROM_M) {
-      pen.put("gv-parasol-table-coral", 1.4, 3.2); pen.put("gv-flower-cart-rose", pen.width - 1.4, 3.1); pen.put("gv-parasol-table-plum", 1.4, pen.depth - 2.5);
+      parasolTable(pen, 1.45, 4.6, "coral"); pen.put("gv-flower-cart-rose", pen.width - 1.4, 3.1); parasolTable(pen, 1.45, pen.depth - 1.2, "mustard");
       pen.put("gv-street-library-coral", pen.width - 0.9, pen.depth - 2.7); pen.put("gv-bicycle-mustard", pen.width - 1.3, pen.depth - 0.6);
     }
-    for (const dx of [-1, 1]) { pen.put("gv-signpost", x + dx * (x - 1), z - 2.2); if (side < WING_FROM_M) land.offer(dx < 0 ? "gv-bush-hydrangea-blue" : "gv-bush-hibiscus-red", x + dx * (x - 0.8), z + 2.6); else pen.put("gv-planter-long-mixed-white", x + dx * (x - 4.4), z + 1.95); }
+    for (const dx of [-1, 1]) { pen.put("gv-signpost", x + dx * (x - 1), dx < 0 && side >= SEATS_FROM_M && side < WING_FROM_M ? z + 2.4 : z - 2.2); if (side < SEATS_FROM_M) land.offer(dx < 0 ? "gv-bush-hydrangea-blue" : "gv-bush-hibiscus-red", x + dx * (x - 0.8), z + 2.6); else if (side >= WING_FROM_M) pen.put("gv-planter-long-mixed-white", x + dx * (x - 4.4), z + 1.95); }
     if (side >= WING_FROM_M) { terrace(land, side - BED_SHARE_M); lawn(land, side - BED_SHARE_M); market(land, side - BED_SHARE_M); wishes(land, side - BED_SHARE_M); }
   },
 };
+
+/** Garlands over the stairs down to the river, or a balcony with benches where the ground ends. */
+function towardRiver(land: Land, x: number): void {
+  const { pen } = land, stairs = land.stairsBelow(), south = pen.depth;
+  stairs.forEach((at) => pen.put("gv-bunting-poles-mixed", at, south - GARLAND_M));
+  if (stairs.some((at) => Math.abs(at - x) < MIDDLE_M)) return;
+  for (const dx of [-1, 1]) { pen.put("gv-bench-park-honey", x + dx * BALCONY.side, south - BALCONY.benches); pen.put("gv-hedge-low-straight-white-flowers", x + dx * BALCONY.side, south - BALCONY.hedge); }
+  pen.put("gv-telescope-teal", x, south - BALCONY.telescope);
+}
 
 /** North-west: tables on a deck beside the coffee kiosk. */
 function terrace(land: Land, width: number): void {

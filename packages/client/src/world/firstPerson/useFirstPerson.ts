@@ -1,3 +1,4 @@
+import { isKeyChord } from "../keyChord";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { nextLookZoom } from "./lookZoom";
 import { OwnToy, type Toy } from "./ownToy";
@@ -50,6 +51,7 @@ export function listenForViewKeys(target: Pick<Window, "addEventListener" | "rem
     else act.toggleView();
   };
   const onKeyDown = (event: KeyboardEvent) => {
+    if (isKeyChord(event)) return;
     const at = event.target as Partial<Element> | null, typing = Boolean(at?.closest?.(TYPING));
     if (event.code !== "Escape") { answer(event, typing, false); return; }
     // A card or menu that is open closes first, also when it hears the key after this one.

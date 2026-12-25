@@ -1,6 +1,7 @@
 import type { Room } from "@colyseus/sdk";
 import type { MeetingRecordingMessage, OfficeState } from "@gammyverse/shared";
 import { canStartRecording, MAX_LOCAL_RECORDING_BYTES, RecordingCaptureEpoch } from "./boundedRecordingBuffer";
+import { recordingWords } from "./recordingWords";
 import { LocalCapture, MAX_LOCAL_RECORDING_DURATION_MS, recordingFormat, type LocalCaptureEvents, type LocalCaptureResult } from "./localCapture";
 
 export type RecordingRoom = Pick<Room<OfficeState>, "sessionId" | "send" | "onMessage">;
@@ -106,7 +107,7 @@ export class MeetingRecordingSession {
     if (!stream || failure) { stopTracks(stream); this.set({ error: failure }); return; }
     const own: OwnRequest = { requestId: crypto.randomUUID(), room, zoneId, stream, capture: null, ended: false, officeName };
     this.own = own;
-    this.set({ requesterName: "You", state: "awaiting-consent" });
+    this.set({ requesterName: "You", state: "awaiting-consent", notice: recordingWords.mine });
     this.send(own, "request");
     // The person ended sharing in the browser's own bar.
     stream.getVideoTracks()[0]!.onended = () => { if (this.own === own) this.endOwn(true); };

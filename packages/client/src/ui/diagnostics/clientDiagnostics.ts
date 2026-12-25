@@ -1,4 +1,5 @@
 import { DIAGNOSTIC_COOLDOWN_MS, type ClientDiagnostic, type ClientDiagnosticCode, type DiagnosticMetrics } from "@gammyverse/shared";
+import { requestSignal } from "../entry/requestSignal";
 
 export const FRAME_STALL_MS = 250;
 export const SLOW_FRAME_AVERAGE_MS = 50;
@@ -107,11 +108,12 @@ export function installClientDiagnostics(endpoint: string, getOfficeId: () => st
     const pending = buffer.peek(performance.now());
     if (!pending) return;
     inFlight = true;
+    const limited = requestSignal(UPLOAD_TIMEOUT_MS, abort.signal);
     try {
       const response = await fetch(`${endpoint}/auth/diagnostics`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(pending.event),
-        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(UPLOAD_TIMEOUT_MS)]),
+        signal: limited.signal,
       });
       if (response.ok) buffer.finish(true);
       else {
@@ -125,7 +127,7 @@ export function installClientDiagnostics(endpoint: string, getOfficeId: () => st
         buffer.finish(false);
         nextUploadAt = performance.now() + DIAGNOSTIC_COOLDOWN_MS;
       }
-    } finally { inFlight = false; }
+    } finally { limited.done(); inFlight = false; }
   }, FLUSH_INTERVAL_MS);
   return () => {
     stopped = true;

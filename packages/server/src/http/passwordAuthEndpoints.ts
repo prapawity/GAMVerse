@@ -5,7 +5,7 @@ import { clientKey } from "./clientKey.js";
 import { requestSession, type HttpRequest, type HttpResponse } from "./middleware.js";
 import { retryText } from "./writeRateLimit.js";
 
-export const REGISTRATION_CLOSED_LABEL = "New accounts are turned off at the moment. Ask a maintainer to turn them on.";
+export const REGISTRATION_CLOSED_LABEL = "New accounts are turned off at the moment. Ask the person who looks after GAMVerse.";
 type Handler = (request: HttpRequest, response: HttpResponse) => Promise<void>;
 type App = { post(path: string, handler: Handler): void };
 type Dependencies = {
@@ -36,13 +36,13 @@ export function registerPasswordAuthEndpoints(app: App, options: Pick<Dependenci
     if (!open) { response.status(423).json({ error: REGISTRATION_CLOSED_LABEL }); return; }
     const wait = d.guard.registration(clientKey(request));
     if (wait > 0) { tooMany(response, wait, "Too many new accounts from this network."); return; }
-    const result = await d.register(request.body?.username, request.body?.password);
-    if ("error" in result) { response.status(400).json(result); return; }
+    const result = await d.register(request.body?.username, request.body?.password, request.body?.displayName);
+    if ("error" in result) { response.status("suggestion" in result ? 409 : 400).json(result); return; }
     d.setSessionCookie(response, result.sessionToken);
     response.status(201).json({ user: result.user });
   });
-  for (const [path, portal] of [["/auth/login", "user"], ["/auth/maintainer/login", "maintainer"]] as const) app.post(path, async (request, response) => {
-    const result = await d.guard.password(clientKey(request), request.body?.username, () => d.login(request.body?.username, request.body?.password, portal));
+  for (const [path, door] of [["/auth/login", "any"], ["/auth/maintainer/login", "maintainer"]] as const) app.post(path, async (request, response) => {
+    const result = await d.guard.password(clientKey(request), request.body?.username, () => d.login(request.body?.username, request.body?.password, door));
     if ("retryAfter" in result) { tooMany(response, result.retryAfter, "Too many wrong passwords."); return; }
     if ("error" in result) { response.status(401).json(result); return; }
     d.setSessionCookie(response, result.sessionToken);

@@ -1,3 +1,4 @@
+import { endedSessionReason } from "../auth/endedSession.js";
 import { getSession, revokeSession } from "../auth/service.js";
 import { SESSION_MAX_MS } from "../auth/sessionLifetime.js";
 import { sessionFromCookie, type HttpRequest, type HttpResponse } from "./middleware.js";
@@ -13,7 +14,7 @@ export function setSessionCookie(response: HttpResponse, token: string) {
 
 type Handler = (request: HttpRequest, response: HttpResponse) => Promise<void>;
 type App = Record<"get" | "post", (path: string, handler: Handler) => void>;
-const defaults = { read: getSession, revoke: revokeSession };
+const defaults = { read: getSession, revoke: revokeSession, reason: endedSessionReason };
 
 /** Who is signed in, and signing out. */
 export function registerSessionEndpoints(app: App, overrides: Partial<typeof defaults> = {}) {
@@ -21,7 +22,11 @@ export function registerSessionEndpoints(app: App, overrides: Partial<typeof def
   app.get("/auth/me", async (request, response) => {
     const token = sessionFromCookie(request.header("cookie"));
     const user = await d.read(token);
-    if (!user) { response.status(401).json({ error: "Session expired. Please sign in again." }); return; }
+    if (!user) {
+      const reason = await d.reason(token);
+      response.status(401).json({ error: "Session expired. Please sign in again.", ...(reason ? { reason } : {}) });
+      return;
+    }
     // Older cookies end 7 days after sign-in even when the session was extended; this gives them the full time.
     setSessionCookie(response, token!);
     response.json({ user });

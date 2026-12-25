@@ -1,3 +1,4 @@
+import { socialKey } from "./socialKeys";
 import { spotlightAfterRoomChange } from "./socialState";
 import {
   useCallback,
@@ -37,14 +38,6 @@ interface SocialInputs {
 const SOCIAL_WORLD_SELECTOR = ".world-canvas";
 const SOCIAL_WORLD_FOCUS_SELECTOR = ".world-canvas canvas";
 const SOCIAL_INTERACTION_CHECK_INTERVAL_MS = 200;
-const REACTION_QUICK_KEYS = [
-  "Digit1",
-  "Digit2",
-  "Digit3",
-  "Digit4",
-  "Digit5",
-  "Digit6",
-];
 export function useOfficeSocial({
   officeId,
   room,
@@ -145,17 +138,16 @@ export function useOfficeSocial({
       if (
         paused ||
         interaction ||
-        event.repeat ||
         !(event.target instanceof HTMLElement) ||
         !event.target.closest(SOCIAL_WORLD_SELECTOR)
       )
         return;
-      const index = REACTION_QUICK_KEYS.indexOf(event.code);
-      if (index >= 0) {
-        room?.send("reaction", { emoji: REACTION_EMOJIS[index] });
+      const key = socialKey(event);
+      if (key && key !== "use") {
+        room?.send("reaction", { emoji: REACTION_EMOJIS[key.reaction] });
         return;
       }
-      if (event.code !== "KeyX" || !layout || !localSessionId) return;
+      if (!key || !layout || !localSessionId) return;
       const player = playersRef.current.get(localSessionId);
       const nearest = player
         ? nearestInteractiveProp(layout.props, player)

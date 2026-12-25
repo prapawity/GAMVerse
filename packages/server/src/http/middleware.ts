@@ -32,8 +32,17 @@ export async function requestSession(request: HttpRequest) {
   return getSession(sessionFromCookie(request.header("cookie")));
 }
 
+const UNEXPECTED_LABEL = "This did not work. Try again.";
+/** What the PostgreSQL client says without an error code. */
+const DATABASE_CLIENT_TEXT = /^(Connection terminated|timeout exceeded|Query read timeout|Client (has|was))/i;
+
+/**
+ * The text of an error for the person. Our own sentences are plain errors. Database and network errors carry a code and
+ * a bug is a TypeError or the like: their texts help nobody and belong in the log.
+ */
 export function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Request could not be completed.";
+  const own = error instanceof Error && !("code" in error) && !(error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError || error instanceof SyntaxError);
+  return own && !DATABASE_CLIENT_TEXT.test(error.message) ? error.message : UNEXPECTED_LABEL;
 }
 
 export function originGuard(clientOrigins: ReadonlySet<string>, protectedPaths: readonly string[], allowedMethods: readonly string[]) {

@@ -1,11 +1,10 @@
-/** Matches the server's PENDING_TOKEN_FORMAT. */
-const PENDING_TOKEN_FORMAT = /^[A-Za-z0-9_-]{30,100}$/;
+import { isLinkToken } from "@gammyverse/shared";
 
 /** Parses `#token=…` from a location hash. Returns null when absent or malformed. */
 export function parsePendingTokenHash(hash: string): string | null {
   const params = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
   const token = params.get("token");
-  return token !== null && PENDING_TOKEN_FORMAT.test(token) ? token : null;
+  return isLinkToken(token) ? token : null;
 }
 
 let captured: { token: string | null } | null = null;

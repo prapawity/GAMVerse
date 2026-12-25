@@ -23,7 +23,7 @@ export async function handOverOffice(actor: string, isMaintainer: boolean, offic
       `SELECT users.suspended_at IS NOT NULL AS suspended FROM app_office_memberships members JOIN app_users users USING (username)
        WHERE members.office_id = $1 AND members.username = $2 FOR UPDATE OF members`, [officeId, target])).rows[0];
     if (!member) throw new OfficeActionError(400, "Choose a member of this office.");
-    if (member.suspended) throw new OfficeActionError(409, "This account is suspended.");
+    if (member.suspended) throw new OfficeActionError(409, "This account is paused.");
     // The trigger on app_offices (migration 043) refuses every change of the owner without this.
     await client.query("SELECT set_config('gamverse.office_handover', $1, true)", [officeId]);
     await client.query("UPDATE app_offices SET owner_username = $2, last_activity_at = now() WHERE id = $1", [officeId, target]);

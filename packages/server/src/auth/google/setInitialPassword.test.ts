@@ -34,6 +34,6 @@ test("suspended passwordless account gets a distinct refusal", async () => {
   const calls: string[] = [];
   const query = async (sql: string) => { calls.push(sql); return { rows: sql.includes("AS suspended") ? [{ suspended: true }] : [], rowCount: 0 }; };
   const result = await setInitialAccountPassword("alice", "longenough1", { connect: async () => ({ query, release() {} }) } as never);
-  assert.deepEqual(result, { error: "This account is suspended. Contact a maintainer.", code: "suspended" });
+  assert.deepEqual(result, { error: "This account is paused. Ask the person who looks after GAMVerse.", code: "suspended" });
   assert.ok(calls.includes("ROLLBACK"));
 });

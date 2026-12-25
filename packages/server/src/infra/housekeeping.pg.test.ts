@@ -52,7 +52,7 @@ test("accounts and offices nobody used for 31 or 400 days stay, also when the AP
   assert.deepEqual([await rows("app_users"), await rows("app_offices"), await rows("app_office_map_layouts"), await rows("app_office_props")], [4, 1, 1, 1]);
   // A name in use can never be taken over, together with the direct messages of its first person.
   const { registerAccount } = await import("../auth/service.js");
-  assert.deepEqual(await registerAccount("longgone", "correct-horse-1"), { error: "That username is already taken." });
+  assert.deepEqual(await registerAccount("longgone", "correct-horse-1"), { error: "This sign-in name is not free. Try longgone2.", suggestion: "longgone2" });
 });
 
 test("the running API schedules the clean-up after it listens, and its cookies last as long as a session can", { skip: SKIP_WITHOUT_DATABASE }, async () => {

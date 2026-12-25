@@ -274,3 +274,5 @@
 @media (prefers-reduced-motion: reduce) {
   .workspace-dialog, .workspace-dialog *, .office-rail *, .office-header * { scroll-behavior: auto; transition: none; animation: none; }
 }
+.meeting-reservations-undo, .meeting-action-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border: 2px solid #4a2510; border-radius: 10px; background: #fff3d6; color: #23110a; font-size: 18px; }
+.meeting-reservations-undo button, .meeting-action-undo button { min-height: 44px; padding: 0 14px; font-size: 18px; }

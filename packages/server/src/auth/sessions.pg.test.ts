@@ -43,7 +43,7 @@ test("a wrong name and a wrong password take equally long, and a suspension show
     const times: number[] = [];
     for (let i = 0; i < 7; i++) {
       const started = performance.now();
-      assert.deepEqual(await loginAccount(username, "wrong-guess-1"), { error: "Username or password is incorrect." });
+      assert.deepEqual(await loginAccount(username, "wrong-guess-1"), { error: "The sign-in name or the password is not right." });
       times.push(performance.now() - started);
     }
     return times.sort((a, b) => a - b)[3]!;
@@ -53,5 +53,5 @@ test("a wrong name and a wrong password take equally long, and a suspension show
     const other = await time(username);
     assert.ok(other > known / 3, `${username} answered in ${other.toFixed(1)} ms, a known name in ${known.toFixed(1)} ms`);
   }
-  assert.match((await loginAccount("suspended", "correct-horse-1") as { error: string }).error, /suspended/);
+  assert.match((await loginAccount("suspended", "correct-horse-1") as { error: string }).error, /paused/);
 });

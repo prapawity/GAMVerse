@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { RoomLayoutProp } from "@gammyverse/shared";
-import { MAX_PROP_OPS, mergePropOps, parsePropOps, samePropContent } from "./propOps.js";
+import { samePropContent, type RoomLayoutProp } from "@gammyverse/shared";
+import { MAX_PROP_OPS, mergePropOps, parsePropOps } from "./propOps.js";
 
 const prop = (id: string, x = 0, extra: Record<string, unknown> = {}) => ({ id, asset: "vx-chair-compact-wood-oak", x, z: 0, rotation: 0, collision: true, width: 1, depth: 1, ...extra }) as unknown as RoomLayoutProp;
 const ids = (list: unknown[]) => list.map((item) => (item as { id: string }).id);

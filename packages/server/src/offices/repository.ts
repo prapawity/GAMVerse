@@ -2,16 +2,19 @@ import { changedPropPlacementError } from "./propPlacementCheck.js";
 import { tokenHash } from "../infra/tokenHash.js";
 import { revokeWaysBack } from "./shareLinks.js";
 import { lockOfficeMembers } from "./membershipLock.js";
-import { DeskRepository, projectOfficeDeskConfig, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
+import { DeskRepository, desksVersionOf, projectOfficeDeskConfig, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
 import type { Pool } from "pg";
 import { database } from "../infra/db.js";
 import { recordAuditEvent } from "../infra/audit.js";
 import { randomBytes } from "node:crypto";
 import { MAX_OFFICE_PROPS } from "./limits.js";
 import { keepRevision, LARGE_CHANGE_ITEMS } from "./revisionStore.js";
+import { lastMapEditor } from "./lastMapEditor.js";
 import { countPropsCutOff, DEFAULT_MAP_SIZE, isPropInside, type MapSize } from "./propBoundary.js";
 import { createRemovalGuard, type RemovalGuard } from "./removalGuard.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
+import { propAuthors } from "./propAuthors.js";
+import { DeadLinkError, officeOfMember } from "./entryLinks.js";
 import { MAP_LIMITS, campusWorldFromConfig, isTerrainTooDetailed, isValidPropInteraction, newlyBlockedEntrances, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, spawnProblem, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 export type OfficePersistenceDependencies = {
@@ -36,7 +39,8 @@ export class OfficePropsVersionConflict extends Error {
 }
 
 export class OfficeMapVersionConflict extends Error {
-  constructor(readonly latest: { config: unknown; configVersion: number }) {
+  /** changedBy is the shown name of the person whose map is there now. */
+  constructor(readonly latest: { config: unknown; configVersion: number; changedBy: string | null }) {
     super("The office map changed since you opened the editor. Reload the map before saving your changes.");
     this.name = "OfficeMapVersionConflict";
   }
@@ -189,6 +193,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     );
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
+    propAuthors.forget(officeId);
     return { props: readRoomLayout({ layout: { props: next.rows[0]!.props } }).props, configVersion: next.rows[0]!.config_version };
   } catch (error) {
     giveBackRemovals();
@@ -198,7 +203,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     client.release();
   }
 }
-export type OfficePropOpsResult = { configVersion: number; applied: number; conflicts: PropOpConflict[] };
+export type OfficePropOpsResult = { configVersion: number; applied: number; conflicts: (PropOpConflict & { changedBy?: string | null })[] };
 
 type PropOpsStorage = NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>;
 type PropOpsChange = { username: string; role: string; ops: PropOp[]; removals: RemovalGuard };
@@ -221,12 +226,13 @@ export async function applyOfficePropOps(username: string, officeId: string, val
   if (!role) throw new Error("Office not found or access denied.");
   if (typeof value !== "object" || value === null) throw new Error("Office props are invalid.");
   const ops = parsePropOps((value as { ops?: unknown }).ops);
-  return new Promise<OfficePropOpsResult>((resolve, reject) => {
+  const result = await new Promise<OfficePropOpsResult>((resolve, reject) => {
     let queue = propOpsQueues.get(officeId);
     if (!queue) { queue = { pending: [], running: false }; propOpsQueues.set(officeId, queue); }
     queue.pending.push({ storage, username, role, ops, removals: dependencies.removals ?? officeRemovals, resolve, reject });
     if (!queue.running) { queue.running = true; void drainPropOps(officeId, queue); }
   });
+  return result.conflicts.length ? { ...result, conflicts: await propAuthors.named(storage, officeId, result.conflicts) } : result;
 }
 
 async function drainPropOps(officeId: string, queue: { pending: PropOpsRequest[]; running: boolean }) {
@@ -298,6 +304,7 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
     );
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
+    changes.forEach((change, index) => propAuthors.note(officeId, change.username, change.ops, results[index]!.conflicts));
     return results.map((result) => ({ ...result, configVersion: next.rows[0]!.config_version }));
   } catch (error) {
     for (const giveBack of giveBackRemovals.reverse()) giveBack();
@@ -390,8 +397,8 @@ export async function getOfficeMapLayout(username: string, officeId: string, isM
   if (!database) throw new Error("Office maps require PostgreSQL.");
   const role = await getOfficeRole(username, officeId, isMaintainer);
   if (!role) throw new Error("Office not found or access denied.");
-  const result = await database.query<{ config: unknown; config_version: number }>(
-    "SELECT config, config_version FROM app_office_map_layouts WHERE office_id = $1",
+  const result = await database.query<{ config: unknown; config_version: number; desks_version: number }>(
+    "SELECT config, config_version, desks_version FROM app_office_map_layouts WHERE office_id = $1",
     [officeId],
   );
   const config = result.rows[0]?.config ?? EMPTY_OFFICE_MAP;
@@ -402,6 +409,7 @@ export async function getOfficeMapLayout(username: string, officeId: string, isM
   return {
     config: await projectOfficeDeskConfig(database, officeId, mergeOfficeProps(config, effectiveProps)),
     configVersion: result.rows[0]?.config_version ?? 1,
+    desksVersion: desksVersionOf(result.rows[0]),
   };
 }
 
@@ -490,8 +498,9 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
       const latestConfig = savedProps.rows[0]
         ? mergeOfficeProps(currentRow.config, readRoomLayout({ layout: { props: savedProps.rows[0].props } }).props)
         : currentRow.config;
+      const changedBy = await lastMapEditor(client, officeId);
       await client.query("ROLLBACK");
-      throw new OfficeMapVersionConflict({ config: latestConfig, configVersion: currentRow.config_version });
+      throw new OfficeMapVersionConflict({ config: latestConfig, configVersion: currentRow.config_version, changedBy });
     }
     // Serialize against props saves and use the latest server-owned props when
     // writing the map document. This prevents an older map draft (or one with
@@ -509,15 +518,15 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
     const canonicalLayout = await reconcileOfficeDesks(client, officeId, layout);
     await keepRevision(client, { officeId, kind: "map", replacedBy: actor, always: true });
     const persistedConfig = { version: 1, layout: { ...canonicalLayout, props: latestProps } };
-    const result = await client.query<{ config: unknown; config_version: number }>(
+    const result = await client.query<{ config: unknown; config_version: number; desks_version: number }>(
       `UPDATE app_office_map_layouts
        SET config_version = config_version + 1, config = $2::jsonb, updated_at = now()
-       WHERE office_id = $1 RETURNING config, config_version`,
+       WHERE office_id = $1 RETURNING config, config_version, desks_version`,
       [officeId, JSON.stringify(persistedConfig)],
     );
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
-    return { config: result.rows[0]!.config, configVersion: result.rows[0]!.config_version };
+    return { config: result.rows[0]!.config, configVersion: result.rows[0]!.config_version, desksVersion: desksVersionOf(result.rows[0]) };
   } catch (error) {
     if (!(error instanceof OfficeMapVersionConflict)) await client.query("ROLLBACK");
     throw error;
@@ -632,7 +641,7 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
       ? tokenValue
       : null;
   const token = typeof tokenValue === "string" && !inviteId && tokenValue.length >= 30 && tokenValue.length <= 100 ? tokenValue : null;
-  if (!inviteId && !token) throw new Error("Invite is invalid or expired.");
+  if (!inviteId && !token) throw new DeadLinkError();
   const client = await database.connect();
   try {
     await client.query("BEGIN");
@@ -652,13 +661,21 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
       lookup,
     );
     const invite = inviteResult.rows[0];
-    if (!invite || (invite.invited_username && invite.invited_username !== username)) throw new Error("Invite is invalid or expired.");
+    if (!invite || (invite.invited_username && invite.invited_username !== username)) {
+      const officeId = await officeOfMember(client, { kind: "join", token }, username);
+      if (!officeId) throw new DeadLinkError();
+      await client.query("COMMIT");
+      return officeId;
+    }
     const officeResult = await client.query<{ owner_username: string; archived_at: Date | null }>(
       "SELECT owner_username, archived_at FROM app_offices WHERE id = $1",
       [invite.office_id],
     );
     const office = officeResult.rows[0];
-    if (!office || office.archived_at) throw new Error("Office is not available.");
+    if (!office || office.archived_at) throw new DeadLinkError();
+    const role = await getOfficeRole(username, invite.office_id, false, client);
+    // A link for one person waits for a new person. People of the office who only try it do not use it up.
+    if (!invite.invited_username && role && !(role === "user" && invite.role === "admin")) { await client.query("COMMIT"); return invite.office_id; }
     if (office.owner_username !== username) {
       const joined = await client.query<{ created: boolean }>(
         `INSERT INTO app_office_memberships(office_id, username, role, added_by)

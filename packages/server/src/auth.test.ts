@@ -74,7 +74,7 @@ test("account suspension is audited and revokes sessions when available, otherwi
   assert.equal(await getSession(created.sessionToken), null);
   const suspendedLogin = await loginAccount(target, password);
   assert.ok("error" in suspendedLogin);
-  if ("error" in suspendedLogin) assert.match(suspendedLogin.error, /suspended/i);
+  if ("error" in suspendedLogin) assert.match(suspendedLogin.error, /paused/i);
   assert.equal(Boolean((await listAccountsForMaintainer()).find((account) => account.username === target)?.suspendedAt), true);
 
   const reactivated = await setAccountSuspended("maintainer", target, false);

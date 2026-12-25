@@ -4,7 +4,7 @@ export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "di
 export type ConnectionAction = "tryNow" | "enterHere" | "lobby";
 export type ConnectionBannerView = { text: string; waiting: boolean; actions: ConnectionAction[] };
 
-export const CONNECTION_ACTION_LABEL: Record<ConnectionAction, string> = { tryNow: "Try now", enterHere: "Use it here", lobby: "Return to lobby" };
+export const CONNECTION_ACTION_LABEL: Record<ConnectionAction, string> = { tryNow: "Try now", enterHere: "Use it here", lobby: "Go to my offices" };
 /** From this try on the wait is long enough to offer buttons. */
 const LONG_WAIT_TRIES_COUNT = 3;
 
@@ -26,6 +26,3 @@ export function connectionBannerView(status: ConnectionStatus, problem: Connecti
 
 const waiting = (text: string, actions: ConnectionAction[] = []): ConnectionBannerView => ({ text, waiting: true, actions });
 const stopped = (text: string): ConnectionBannerView => ({ text, waiting: false, actions: ["enterHere", "lobby"] });
-
-/** Shown in the lobby, because there is no office to go back to. */
-export const OFFICE_GONE_TEXT = { access: "You no longer have access to this office.", deleted: "This office was deleted." };

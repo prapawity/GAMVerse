@@ -4,17 +4,17 @@ import { createSessionWatch } from "./sessionWatch";
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 function fixture(endpoint = "https://office.test") {
-  const changes: boolean[] = [], asked: string[] = [];
+  const changes: boolean[] = [], paused: boolean[] = [], asked: string[] = [];
   let me: Response | Error = Response.json({ user: { username: "mia" } });
   let status = 200;
-  const watch = createSessionWatch({ endpoint, username: "mia", onChange: (ended) => changes.push(ended), fetcher: (async (input: RequestInfo | URL) => {
+  const watch = createSessionWatch({ endpoint, username: "mia", onChange: (ended, isPaused) => { changes.push(ended); paused.push(isPaused); }, fetcher: (async (input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
     asked.push(url);
     if (!url.endsWith("/auth/me")) return new Response("{}", { status });
     if (me instanceof Error) throw me;
     return me.clone();
   }) as typeof fetch });
-  return { watch, changes, asked, setMe: (value: Response | Error) => { me = value; }, setStatus: (value: number) => { status = value; } };
+  return { watch, changes, paused, asked, setMe: (value: Response | Error) => { me = value; }, setStatus: (value: number) => { status = value; } };
 }
 const refused = () => new Response("{}", { status: 401 });
 
@@ -67,4 +67,13 @@ test("signing in again elsewhere ends the prompt, but not when it is somebody el
   f.watch.stop(); f.setMe(refused());
   await f.watch.check();
   assert.deepEqual(f.changes, [true, false]);
+});
+
+test("a paused account is told apart from a sign-in that simply ended", async () => {
+  for (const [body, paused] of [[{ reason: "paused" }, true], [{}, false], [{ reason: "other" }, false]] as const) {
+    const f = fixture("");
+    f.setMe(Response.json(body, { status: 401 }));
+    await f.watch.check();
+    assert.deepEqual([f.changes, f.paused], [[true], [paused]]);
+  }
 });

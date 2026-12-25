@@ -13,10 +13,12 @@ const defaults = {
   session: (request: HttpRequest): Promise<Session> => getSession(sessionFromCookie(request.header("cookie"))),
   officeRole: getOfficeRole as (username: string, officeId: string, maintainer: boolean) => Promise<unknown>,
   mint: () => createConnectionCheckTickets(),
+  voiceAnswers: async (): Promise<boolean | null> => null,
 };
 
 /** "Test my connection": two short tickets for a private room, for members of the office only. */
-export function connectionCheckEndpoint({ session: readSession, officeRole, mint } = defaults) {
+export function connectionCheckEndpoint(parts: Partial<typeof defaults> = {}) {
+  const { session: readSession, officeRole, mint, voiceAnswers } = { ...defaults, ...parts };
   const limiter = createWriteRateLimiter(CHECKS_PER_WINDOW, CHECK_WINDOW_MS);
   return async (request: HttpRequest, response: HttpResponse) => {
     response.setHeader("Cache-Control", "no-store");
@@ -27,7 +29,7 @@ export function connectionCheckEndpoint({ session: readSession, officeRole, mint
     if (!await officeRole(session.username, payload.officeId, session.role === "maintainer")) { response.status(403).json({ error: "Office access denied." }); return; }
     const waitSeconds = limiter.check(session.username);
     if (waitSeconds) { response.status(429).json({ error: `You have just tested. ${retryText(waitSeconds)}`, retryAfterSeconds: waitSeconds }); return; }
-    try { response.json(await mint()); }
+    try { const [tickets, answers] = await Promise.all([mint(), voiceAnswers()]); response.json({ ...tickets, voiceAnswers: answers }); }
     catch (error) {
       logServerError("realtime", "media.check.failed", error);
       response.status(503).json({ error: "Voice is not available." });

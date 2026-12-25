@@ -13,19 +13,19 @@ const read = (token: string) => JSON.parse(Buffer.from(token.split(".")[1]!, "ba
 function call({ member = true, signedIn = true, mint = createConnectionCheckTickets as () => ReturnType<typeof createConnectionCheckTickets> } = {}) {
   const handler = connectionCheckEndpoint({
     session: async request => signedIn ? { username: request.header("cookie") ?? "anna", role: "user" } as never : null,
-    officeRole: async (_username, officeId) => member && officeId === OFFICE ? "user" : null, mint,
+    officeRole: async (_username, officeId) => member && officeId === OFFICE ? "user" : null, mint, voiceAnswers: async () => true,
   });
   return async (body: unknown = { officeId: OFFICE }, username = "anna") => {
     const answer = { status: 200, body: undefined as unknown };
     const response = { setHeader() {}, status(code: number) { answer.status = code; return response; }, json(value: unknown) { answer.body = value; } };
     await handler({ body, header: () => username } as unknown as HttpRequest, response as unknown as HttpResponse);
-    return answer as { status: number; body: { url: string; speak: string; listen: string; error?: string } };
+    return answer as { status: number; body: { voiceAnswers: boolean | null; url: string; speak: string; listen: string; error?: string } };
   };
 }
 
 test("the listening ticket cannot send, the sending ticket cannot listen, and both are for one room of their own", async () => {
   const { status, body } = await call()();
-  assert.equal(status, 200); assert.equal(body.url, "wss://media.test");
+  assert.equal(status, 200); assert.equal(body.url, "wss://media.test"); assert.equal(body.voiceAnswers, true);
   const speak = read(body.speak), listen = read(body.listen);
   assert.deepEqual([speak.video.canPublish, speak.video.canSubscribe, speak.video.canPublishData], [true, false, false]);
   assert.deepEqual(speak.video.canPublishSources, [TrackSource[TrackSource.MICROPHONE]!.toLowerCase()]);

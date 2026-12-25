@@ -3,14 +3,14 @@ import test from "node:test";
 import { runConnectionCheck, soundBetween, type CheckEnd, type CheckStep, type SoundNumbers } from "./connectionCheck";
 import { readSoundNumbers } from "./connectionCheckRoom";
 
-const GRANT = { url: "wss://voice.example.com", speak: "speak-ticket", listen: "listen-ticket" };
+const GRANT = { url: "wss://voice.example.com", speak: "speak-ticket", listen: "listen-ticket", voiceAnswers: null as boolean | null };
 const RELAY = { urls: ["turns:turn.example.com:443?transport=tcp"], username: "u", credential: "c" };
 type Way = SoundNumbers["way"];
 
-function network({ office = true, answers = "open" as "open" | "shut" | "silent", speaks = "open" as "open" | "shut" | "silent", way = "udp" as Way, silent = false, relays = [RELAY] as RTCIceServer[], relayWorks = true } = {}) {
+function network({ office = true, answers = "open" as "open" | "shut" | "silent", speaks = "open" as "open" | "shut" | "silent", way = "udp" as Way, silent = false, relays = [RELAY] as RTCIceServer[], relayWorks = true, voiceAnswers = null as boolean | null } = {}) {
   const calls: string[] = [], steps: CheckStep[] = [], abort = new AbortController(); let reads = 0, nowMs = 0, made = 0, left = 0;
   const run = () => runConnectionCheck({
-    askOffice: async () => { nowMs += 10; if (!office) throw new TypeError("offline"); }, tickets: async () => { calls.push("tickets"); return GRANT; },
+    askOffice: async () => { nowMs += 10; if (!office) throw new TypeError("offline"); }, tickets: async () => { calls.push("tickets"); return { ...GRANT, voiceAnswers }; },
     makeEnd: async (): Promise<CheckEnd> => { made++; let gone = false; return {
       open: async (url, ticket, { relays: only }) => { calls.push(`${ticket}${only ? " relay" : ""}`); assert.equal(url, GRANT.url); return only ? relayWorks ? "open" : "shut" : ticket === GRANT.listen ? answers : speaks; },
       strictRelays: () => relays, sendTone: async () => { calls.push("tone"); }, hears: async () => !silent,
@@ -31,6 +31,8 @@ test("an open network: the listener joins first, the tone is sent, and the stric
 test("the test ends at the first thing that does not work", async () => {
   const offline = network({ office: false }); assert.equal((await offline.run()).officeMs, null); assert.deepEqual(offline.calls, []);
   const silent = await network({ answers: "silent" }).run(); assert.deepEqual([silent.officeMs, silent.answers, silent.opens], [10, false, false]);
+  const cut = await network({ answers: "silent", voiceAnswers: true }).run(); assert.deepEqual([cut.answers, cut.opens], [true, false], "the network cuts the voice server off, and the page does not blame the server");
+  assert.equal((await network({ answers: "silent", voiceAnswers: false }).run()).answers, false);
   const blocked = network({ answers: "shut" }), result = await blocked.run(); assert.deepEqual([result.answers, result.opens, result.sound], [true, false, null]); assert.deepEqual(blocked.ends(), { made: 1, left: 1 });
   assert.equal((await network({ speaks: "shut" }).run()).opens, false);
   const mute = network({ silent: true }); assert.deepEqual([(await mute.run()).opens, (await mute.run()).sound], [true, null]);

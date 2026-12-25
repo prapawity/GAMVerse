@@ -1,7 +1,7 @@
 import { logServerError } from "../infra/logger.js";
 import { MediaAudience } from "./mediaAudience.js";
 import { zoneMediaReady, type ZoneMediaDescriptor } from "./zoneMediaDescriptor.js";
-import type { ConnectionCheckGrant, ConversationTokenMode } from "@gammyverse/shared";
+import type { ConnectionCheckTickets, ConversationTokenMode } from "@gammyverse/shared";
 import { createHash, randomBytes } from "node:crypto";
 import { AccessToken, RoomConfiguration, RoomServiceClient, TrackSource, ServerError } from "livekit-server-sdk";
 
@@ -166,7 +166,7 @@ const CHECK_TOKEN_TTL_SECONDS = 60;
 const CHECK_ROOM = { maxParticipants: 2, emptyTimeout: 60, departureTimeout: 5 };
 /** Tickets for one check of the connection: a room of its own with a name nobody can guess. The names in the tickets say nothing about the
  *  person. One end may only send a microphone, the other may only listen, so the room is of no use for a conversation. */
-export async function createConnectionCheckTickets(roomName = `check-${randomBytes(16).toString("hex")}`): Promise<ConnectionCheckGrant> {
+export async function createConnectionCheckTickets(roomName = `check-${randomBytes(16).toString("hex")}`): Promise<ConnectionCheckTickets> {
   const { url, apiKey, apiSecret } = liveKitConfig();
   const ticket = (identity: "speak" | "listen") => {
     const token = new AccessToken(apiKey, apiSecret, { identity, ttl: CHECK_TOKEN_TTL_SECONDS }), speaks = identity === "speak";

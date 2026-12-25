@@ -71,7 +71,8 @@ export async function runConnectionCheck({ askOffice, tickets, makeEnd, say, now
     signal.throwIfAborted();
     const relays = listener.strictRelays();
     relayHost = relays[0] ? hostOf(firstUrl(relays[0])) : null;
-    result = { ...result, answers: opened !== "silent" };
+    // The office hears the voice server and this browser does not: then it is the network in between, not the server.
+    result = { ...result, answers: opened !== "silent" || grant.voiceAnswers === true };
     if (opened !== "open") return done();
     const speaker = await makes(), speaks = await speaker.open(grant.url, grant.speak, { limitMs: OPEN_LIMIT_MS });
     signal.throwIfAborted();

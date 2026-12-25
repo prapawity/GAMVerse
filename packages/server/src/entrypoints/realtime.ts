@@ -106,7 +106,7 @@ const server = defineServer({
       app.post("/media/private-token", conversationTokenEndpoint("private"));
       app.post("/media/proximity-token", conversationTokenEndpoint("proximity"));
       app.post("/media/moderate", mediaModerationEndpoint);
-      app.post("/media/check", connectionCheckEndpoint());
+      app.post("/media/check", connectionCheckEndpoint({ voiceAnswers: async () => { await voiceServer.look(); return voiceServer.current().answers; } }));
       app.post("/media/problem", voiceProblemEndpoint());
     app.get("/health/live", (_request: AuthRequest, response: AuthResponse) => response.json({ status: "ok", service: "realtime" }));
     app.get("/health/ready", async (_request: AuthRequest, response: AuthResponse) => {

@@ -14,7 +14,9 @@ export type BrowserFamily = typeof BROWSER_FAMILIES[number];
 export type VoiceProblemReport = { reason: VoiceProblemReason; way: VoiceWay | null; browser: BrowserFamily };
 export type ConnectionCheckRequest = { officeId: string };
 /** Two tickets for a room made for one check: `speak` may only send a microphone, `listen` may only hear. */
-export type ConnectionCheckGrant = { url: string; speak: string; listen: string };
+export type ConnectionCheckTickets = { url: string; speak: string; listen: string };
+/** `voiceAnswers`: whether the office itself reaches the voice server. Then a browser without an answer is held back by its own network. */
+export type ConnectionCheckGrant = ConnectionCheckTickets & { voiceAnswers: boolean | null };
 /** Whether the voice server answers, and since when it does not (ms since 1970). */
 export type VoiceServerState = { answers: boolean | null; silentSinceMs: number | null };
 /** People for whom voice failed in the last 24 hours. */
@@ -31,7 +33,8 @@ export function isConnectionCheckRequest(value: unknown): value is ConnectionChe
   return record(value) && only(value, ["officeId"]) && isOfficeId(value.officeId);
 }
 export function isConnectionCheckGrant(value: unknown): value is ConnectionCheckGrant {
-  return record(value) && [value.url, value.speak, value.listen].every(field => typeof field === "string" && field.length > 0);
+  return record(value) && [value.url, value.speak, value.listen].every(field => typeof field === "string" && field.length > 0)
+    && (value.voiceAnswers === null || typeof value.voiceAnswers === "boolean");
 }
 /** What one of our servers says to the other. Anything unexpected counts as not known. */
 export function readVoiceServerState(value: unknown): VoiceServerState {

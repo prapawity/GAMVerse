@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isConnectionCheckGrant, isConnectionCheckRequest, isVoiceProblemReport } from "./voiceCheck.js";
+import { isConnectionCheckGrant, isConnectionCheckRequest, isVoiceProblemReport, readVoiceServerState } from "./voiceCheck.js";
 
 const report = { reason: "blocked", way: null, browser: "chrome" };
 test("a voice report says only that voice failed and how; anything else in it is refused", () => {
@@ -13,6 +13,12 @@ test("a voice report says only that voice failed and how; anything else in it is
 test("a connection check asks for one office and gets an address with two tickets", () => {
   assert.equal(isConnectionCheckRequest({ officeId: "6ab38a35-5227-4e93-99e1-d23624810a7b" }), true);
   for (const value of [null, {}, { officeId: "office" }, { officeId: "6ab38a35-5227-4e93-99e1-d23624810a7b", room: "office-1-meeting-2" }]) assert.equal(isConnectionCheckRequest(value), false);
-  assert.equal(isConnectionCheckGrant({ url: "wss://voice", speak: "a", listen: "b" }), true);
-  assert.equal(isConnectionCheckGrant({ url: "wss://voice", speak: "a" }), false);
+  const grant = { url: "wss://voice", speak: "a", listen: "b", voiceAnswers: null };
+  assert.equal(isConnectionCheckGrant(grant), true); assert.equal(isConnectionCheckGrant({ ...grant, voiceAnswers: true }), true);
+  for (const value of [null, { ...grant, listen: undefined }, { ...grant, speak: "" }, { ...grant, voiceAnswers: "yes" }]) assert.equal(isConnectionCheckGrant(value), false);
+});
+test("the state of the voice server is not known unless the other server says it clearly", () => {
+  assert.deepEqual(readVoiceServerState({ answers: true, silentSinceMs: 5 }), { answers: true, silentSinceMs: null });
+  assert.deepEqual(readVoiceServerState({ answers: false, silentSinceMs: 5 }), { answers: false, silentSinceMs: 5 });
+  for (const value of [undefined, null, "ready", {}, { answers: "no", silentSinceMs: 5 }]) assert.deepEqual(readVoiceServerState(value), { answers: null, silentSinceMs: null });
 });

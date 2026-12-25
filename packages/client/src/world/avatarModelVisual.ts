@@ -65,6 +65,11 @@ export function giveToHold(avatar: THREE.Object3D, carried: THREE.Object3D): voi
   if (hand) carried.position.setScalar(0); else carried.position.copy(BESIDE_BODY_M);
   (hand ?? avatar).add(carried);
 }
+/** Shows the loaded figure of somebody, who may have carried something before it was there. */
+export function showFigure(avatar: THREE.Object3D, figure: THREE.Object3D, carried?: THREE.Object3D): void {
+  avatar.add(figure);
+  if (carried) giveToHold(avatar, carried);
+}
 
 /** Build a private avatar instance after the 3D view needs it. */
 export function createAvatarModelVisual(asset: LoadedCharacterAsset, characterId: string): {

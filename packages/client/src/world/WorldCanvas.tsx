@@ -49,7 +49,7 @@ import { NameTags3d, type TaggedPerson } from "./people/nameTags3d";
 import { applyAvatarDance, restoreAvatarDance } from "./avatarDanceVisual";
 import { updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
 import { advanceStride, personActivity } from "./people/personActivity";
-import { advanceDeferredAvatarPosition, createAvatarModelVisual, giveToHold, jumpHasExpired, shouldCreateAvatarRoot, shouldLoadAvatarModel, type AvatarAnimationState } from "./avatarModelVisual";
+import { advanceDeferredAvatarPosition, createAvatarModelVisual, giveToHold, jumpHasExpired, shouldCreateAvatarRoot, shouldLoadAvatarModel, showFigure, type AvatarAnimationState } from "./avatarModelVisual";
 import { petFollowTarget, updatePetFollowPosition } from "./petFollowPosition";
 import { advanceWorldAnimationPhase, updateWorldAnimationMixer, worldFramePolicy } from "./worldFramePolicy";
 import { createWorldDestinationBeacon } from "./destinationBeacon";
@@ -3141,12 +3141,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
               return;
             }
             const visual = createAvatarModelVisual(asset, characterId);
-            avatarRoot.add(visual.model);
+            showFigure(avatarRoot, visual.model, heldWeaponBySessionId.get(id));
             const fallback = avatarAnimations.get(id);
             if (fallback?.proceduralMotion && fallback.lyingModel) fallback.lyingModel.visible = false;
             avatarAnimations.set(id, visual.animation);
-            const carried = heldWeaponBySessionId.get(id);
-            if (carried) giveToHold(avatarRoot, carried);
             fallbackParts.delete(id);
             avatarModelsLoaded.add(id);
             avatarModelsPending.delete(id);

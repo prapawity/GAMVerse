@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as THREE from "three";
 import { ART_VOXELS_PER_M, assembled, characterLook, KENNEY_CHARACTER_IDS, PERSON_JOINTS, personParts, personShows, placePerson, poseClip, type PersonActivity } from "@gammyverse/shared";
-import { giveToHold } from "../../world/avatarModelVisual";
+import { giveToHold, showFigure } from "../../world/avatarModelVisual";
 import { fitCharacterModel } from "../../world/characterModelFit";
 import { advanceStride, greeting } from "../../world/people/personActivity";
 import { heroFor } from "../heroAvatars";
@@ -102,8 +102,7 @@ test("a weapon that was there before the figure moves into its hand", () => {
   const avatar = new THREE.Group(), grip = new THREE.Group(), { scene } = buildPresetCharacter(PLAIN), at = new THREE.Vector3();
   giveToHold(avatar, grip);
   assert.ok(grip.parent === avatar && grip.position.y > 0.5, "beside the body");
-  avatar.add(scene);
-  giveToHold(avatar, grip);
+  showFigure(avatar, scene, grip);
   settle(new PersonAnimator(scene), { motion: "walk", stride: 0.25 });
   avatar.updateMatrixWorld(true);
   assert.ok(grip.getWorldPosition(at).distanceTo(scene.getObjectByName("held")!.getWorldPosition(new THREE.Vector3())) < 1e-6, "in the hand");

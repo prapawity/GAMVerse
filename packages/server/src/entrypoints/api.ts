@@ -1,4 +1,5 @@
 import { parsePlatformFeatureUpdate } from "../http/platformFeatureUpdate.js";
+import { characterModelFileEndpoint, forgetCharacterModelFile } from "../http/characterModelFile.js";
 import { officeCreationEndpoint } from "../http/officeCreationEndpoint.js";
 import { registerShareLinkEndpoints } from "../http/shareLinkEndpoints.js";
 import { readDiagnostics } from "../http/diagnosticEndpoints.js";
@@ -19,7 +20,7 @@ import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, readRoomLayout }
 import { registerPasswordAuthEndpoints } from "../http/passwordAuthEndpoints.js";
 import { SESSION_MAX_MS } from "../auth/sessionLifetime.js";
 import { completePasswordReset, createPasswordResetLink, getSession, listAccountsForMaintainer, revokeSession, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
-import { deleteUserCharacterModel, getCharacterModel, listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
+import { deleteUserCharacterModel, listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { listMaintainerAuditEvents, recordAuditEvent } from "../infra/audit.js";
 import { readPlatformFeatureFlags, setPlatformFeatureFlag } from "../infra/platformFeatures.js";
@@ -316,22 +317,10 @@ function configureApi() {
         try {
           const result = await deleteUserCharacterModel(session.username, request.params.modelId);
           if ("error" in result) response.status(404).json(result);
-          else response.sendStatus(204);
+          else { forgetCharacterModelFile(request.params.modelId); response.sendStatus(204); }
         } catch (error) { response.status(503).json({ error: errorMessage(error) }); }
       });
-      // Opaque UUID URLs let other clients render a player's avatar; only its owner
-      // can list, upload, delete, or select the model.
-      app.get("/auth/models/:modelId/model", async (request: AuthRequest, response: AuthResponse) => {
-        try {
-          const model = await getCharacterModel(request.params.modelId);
-          if (!model) { response.sendStatus(404); return; }
-          response.setHeader("Content-Type", "model/gltf-binary");
-          response.setHeader("Content-Length", String(model.bytes.length));
-          response.setHeader("Cache-Control", "public, max-age=300");
-          response.setHeader("X-Content-Type-Options", "nosniff");
-          response.send(model.bytes);
-        } catch (error) { response.status(503).json({ error: errorMessage(error) }); }
-      });
+      app.get("/auth/models/:modelId/model", (request: AuthRequest, response: AuthResponse) => characterModelFileEndpoint(request, response));
       app.post("/auth/logout", async (request: AuthRequest, response: AuthResponse) => {
         await revokeSession(sessionFromCookie(request.header("cookie")));
         response.clearCookie("gv_session", cookieOptions());

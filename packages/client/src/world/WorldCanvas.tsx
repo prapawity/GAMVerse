@@ -24,6 +24,7 @@ import { MapGround3d } from "./surfaces/mapGround3d";
 import { MapLights3d } from "./surfaces/mapLights3d";
 import { MapWalls3d } from "./surfaces/mapWalls3d";
 import { PaintedLight } from "./surfaces/paintedLight";
+import { followView } from "./surfaces/paintedView";
 import { createRenderActivityController } from "./renderActivity/renderActivityController";
 import { shouldSkipFrame } from "./renderActivity/renderActivityPolicy";
 import { updateFootstepSound, updateVehicleEngineSound } from "../audio/movementSounds";
@@ -3003,7 +3004,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         proximityDomes.update(sharedDomes, campusOverviewRef.current ? { x: mapWorld.width / 2, z: mapWorld.depth / 2 } : { x: 0, z: 0 });
       }
       mapDoors?.update(players.values(), now, delta, (doorId, progress) => mapWalls?.openDoor(doorId, progress));
-      if (localPlayer) mapGround?.update(localPlayer.x + mapOffset.x, localPlayer.z + mapOffset.z);
       const nextIsDriving = Boolean(localPlayer?.vehicleId);
       if (drivingRef.current !== nextIsDriving) {
         drivingRef.current = nextIsDriving;
@@ -3763,8 +3763,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       if (framePolicy.renderThreeScene) {
         // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their
         // shadows) instead of re-rendering every caster into it every frame.
-        if (renderer.shadowMap.enabled && now - lastShadowRefreshAtMs >= SHADOW_REFRESH_INTERVAL_MS) {
-          paintedLight?.follow(currentLookTarget, camera.position);
+        const shadowsDue = renderer.shadowMap.enabled && now - lastShadowRefreshAtMs >= SHADOW_REFRESH_INTERVAL_MS;
+        followView({ ground: mapGround, light: paintedLight }, currentLookTarget, camera.position, shadowsDue);
+        if (shadowsDue) {
           renderer.shadowMap.needsUpdate = true;
           lastShadowRefreshAtMs = now;
         }

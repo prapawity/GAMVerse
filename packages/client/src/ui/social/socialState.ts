@@ -20,12 +20,6 @@ export function appendChatMessage<T extends { id: string }>(
     ? [...messages]
     : [...messages, message];
 }
-export function spotlightAudioVolume(
-  doNotDisturb: boolean,
-  hasZoneAudio: boolean,
-): number {
-  return doNotDisturb || hasZoneAudio ? 0 : 1;
-}
 export function mediaTileKey(
   roomName: string,
   identity: string,

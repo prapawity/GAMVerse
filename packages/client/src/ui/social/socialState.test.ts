@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   chatThreadKey,
   appendChatMessage,
-  spotlightAudioVolume,
   mediaTileKey,
   canPublishSpotlight,
 } from "./socialState";
@@ -37,11 +36,6 @@ test("history/live overlap is deduplicated without losing earlier messages", () 
     { id: "a" },
     { id: "b" },
   ]);
-});
-test("DND silences spotlight and matching zone audio prevents duplicate playback", () => {
-  assert.equal(spotlightAudioVolume(true, false), 0);
-  assert.equal(spotlightAudioVolume(false, true), 0);
-  assert.equal(spotlightAudioVolume(false, false), 1);
 });
 test("tile identity includes the room so a zone teardown cannot remove spotlight", () => {
   assert.notEqual(

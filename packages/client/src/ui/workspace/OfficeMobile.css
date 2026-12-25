@@ -21,11 +21,6 @@
   }
 }
 
-/* Any phone, upright or sideways. */
-@media (max-width: 480px), (max-height: 480px) {
-  .office-experience .availability-dim-overlay { padding-left: var(--office-mobile-left); }
-}
-
 /* Sideways phone (short and wide): the drawer keeps its width on the right and scrolls within the short screen. */
 @media (max-height: 480px) and (min-width: 481px) {
   :root .app-shell.office-experience .character-drawer.character-drawer { bottom: 12px; width: min(360px, 50vw); overflow-y: auto; }

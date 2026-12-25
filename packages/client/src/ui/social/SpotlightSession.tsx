@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Room } from "livekit-client";
 import { readCameraBackgroundMode } from "../media/cameraBackground";
 import { setCamera, setScreenShare } from "../media/localMediaControls";
+import type { RemoteAudioOutput } from "../media/remoteAudioOutput";
 import { createVoiceRoom } from "../media/voiceRoomSdk";
 import { bindRetryTriggers } from "../media/voicePageLifecycle";
 import { voiceMediaStoppedLabel, VoiceRoomSession } from "../media/voiceRoomSession";
@@ -12,7 +13,6 @@ import {
   canPublishSpotlight,
   isSpotlightConsentCurrent,
   type SpotlightConsent,
-  spotlightAudioVolume,
   spotlightSessionKey,
 } from "./socialState";
 import { NO_SPOTLIGHT_MEDIA, NOTHING_SHARED, sameSpotlightMedia, spotlightMedia, spotlightSharing, spotlightSharingLabel, type SpotlightSharing } from "./spotlightMedia";
@@ -28,8 +28,7 @@ interface SpotlightProps {
   outgoingRequests: readonly SpotlightRequest[];
   commandError: string | null;
   spotlighted: boolean;
-  doNotDisturb: boolean;
-  zoneUsernames: ReadonlySet<string>;
+  remoteAudio: RemoteAudioOutput;
   paused: boolean;
   onAcceptRequest(requestId: string): void;
   onDeclineRequest(requestId: string): void;
@@ -48,8 +47,7 @@ export function SpotlightSession({
   outgoingRequests,
   commandError,
   spotlighted,
-  doNotDisturb,
-  zoneUsernames,
+  remoteAudio,
   paused,
   onAcceptRequest,
   onDeclineRequest,
@@ -110,7 +108,8 @@ export function SpotlightSession({
           setConnected(state.connected);
         },
         roomChanged: (room) => { if (!room) { showMedia(null); setSharing(NOTHING_SHARED); } },
-        participantsChanged: showMedia,
+        // A muted speaker is heard through the conversation again, so mutes count as well.
+        participantsChanged: (room) => { showMedia(room); remoteAudio.refreshVolumes(); },
         localTracksChanged: (room) => setSharing(spotlightSharing(room)),
         mediaStopped: (reason) => setNotice(voiceMediaStoppedLabel(reason)),
         notice: setNotice,
@@ -124,7 +123,7 @@ export function SpotlightSession({
       sessionRef.current = null;
       teardownRef.current = session.dispose();
     };
-  }, [endpoint, officeId, sessionKey, consented]);
+  }, [endpoint, officeId, sessionKey, consented, remoteAudio]);
   // A new epoch is a new room for the same audience, so the session carries camera and screen over.
   useEffect(() => {
     sessionRef.current?.setTarget(connectKey === null ? null : { kind: "spotlight", id: connectKey, officeId, sessionKey });
@@ -174,7 +173,7 @@ export function SpotlightSession({
       {usernames.length > 0 && !spotlighted && <p className="spotlight-listener-note">Spotlight audio is shared with everyone in the office.</p>}
       {error && <p className="spotlight-error" role="alert">{error}</p>}
       {notice && <p className="spotlight-listener-note" role="status">{notice}</p>}
-      <SpotlightStage media={media} volumeFor={username => spotlightAudioVolume(doNotDisturb, zoneUsernames.has(username))} />
+      <SpotlightStage media={media} output={remoteAudio} />
     </section>
   );
 }

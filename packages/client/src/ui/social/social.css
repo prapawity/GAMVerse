@@ -123,17 +123,19 @@
 .gather-spotlight button:focus-visible, .gather-interaction button:focus-visible, .gather-interaction a:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 2px; }
 .gather-interaction a, .gather-interaction a:visited { color: var(--workspace-accent); }
 .spotlight-media-grid { display: grid; gap: 8px; }
-.gather-spotlight:has(.spotlight-media-grid.is-large) { width: min(960px, calc(100vw - 32px)); }
+/* Slides are large, but the menu on the left and the dock below stay in reach. */
+.gather-spotlight:has(.spotlight-media-grid.is-large) { width: min(960px, calc(100vw - 116px)); max-height: calc(100dvh - 176px); }
 .spotlight-media-grid figure { display: grid; gap: 4px; min-width: 0; margin: 0; }
 .spotlight-media-grid figcaption { color: var(--workspace-muted); font-size: 11px; }
 .spotlight-media-grid video { display: block; width: 100%; max-height: 220px; border-radius: 10px; background: var(--color-surface); object-fit: cover; }
 .spotlight-media-grid .is-screen video { object-fit: contain; }
 .spotlight-media-grid.is-large { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .spotlight-media-grid.is-large > .spotlight-secondary-action, .spotlight-media-grid.is-large .is-screen { grid-column: 1 / -1; }
-.spotlight-media-grid.is-large .is-screen video { max-height: calc(100dvh - 330px); }
+.spotlight-media-grid.is-large .is-screen video { max-height: max(180px, calc(100dvh - 400px)); }
 .spotlight-media-grid div:fullscreen video { width: 100%; height: 100%; max-height: none; object-fit: contain; }
 @media (max-width: 600px) {
   .gather-spotlight { top: 78px; right: 10px; width: min(320px, calc(100vw - 20px)); max-height: calc(100dvh - 92px); }
+  .gather-spotlight:has(.spotlight-media-grid.is-large) { width: calc(100vw - 20px); }
 }
 .gather-modal-backdrop {
   position: fixed;

@@ -22,12 +22,22 @@ test("automatic joining preserves an existing choice when the global preference 
   assert.equal(preferences.mode(null, "conversation", true), "off");
 });
 test("availability suppresses media without changing the requested mode or user availability", () => {
-  for (const status of ["do-not-disturb", "in-meeting", "away"] as const) assert.equal(effectiveConversationMode("join", status), "off");
-  assert.equal(effectiveConversationMode("listen", "available"), "listen");
-  assert.equal(effectiveConversationMode("off", "available"), "off");
+  for (const status of ["do-not-disturb", "away"] as const) assert.equal(effectiveConversationMode("join", status, "meeting"), "off");
+  assert.equal(effectiveConversationMode("listen", "available", "meeting"), "listen");
+  assert.equal(effectiveConversationMode("off", "available", "meeting"), "off");
   assert.equal(readAutoListenPreference(null), true);
   assert.equal(readAutoListenPreference("false"), false);
   assert.equal(readAutoListenPreference("invalid"), true);
+});
+test("a break lets a person listen without being heard, and In meeting keeps the meeting but not passers-by", () => {
+  for (const status of ["lunch", "coffee-break", "toilet"] as const) {
+    assert.equal(effectiveConversationMode("join", status, "proximity"), "listen");
+    assert.equal(effectiveConversationMode("off", status, "proximity"), "off");
+  }
+  assert.equal(effectiveConversationMode("join", "in-meeting", "meeting"), "join");
+  assert.equal(effectiveConversationMode("join", "in-meeting", "private"), "join");
+  assert.equal(effectiveConversationMode("listen", "in-meeting", "meeting"), "listen");
+  assert.equal(effectiveConversationMode("join", "in-meeting", "proximity"), "off");
 });
 test("conversation override cache is bounded and evicts the oldest conversation", () => {
   const preferences = new ConversationListeningPreferences();

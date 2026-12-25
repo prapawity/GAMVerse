@@ -1,10 +1,12 @@
 import type { RemoteAudioTrack, RemoteTrack, RemoteVideoTrack, Room } from "livekit-client";
 import { voiceParticipantUsername } from "../media/mediaIdentity";
+import { remoteSoundSource, type RemoteSound } from "../media/remoteAudioVolume";
 import { mediaTileKey } from "./socialState";
 
 type SpotlightTrack<T extends RemoteTrack> = { key: string; username: string; track: T };
 export type SpotlightPicture = SpotlightTrack<RemoteVideoTrack> & { source: "camera" | "screen_share" };
-export type SpotlightMedia = { sounds: SpotlightTrack<RemoteAudioTrack>[]; pictures: SpotlightPicture[] };
+export type SpotlightSound = SpotlightTrack<RemoteAudioTrack> & { source: RemoteSound["source"] };
+export type SpotlightMedia = { sounds: SpotlightSound[]; pictures: SpotlightPicture[] };
 export type SpotlightSharing = { microphone: boolean; camera: boolean; screen: boolean };
 export const NO_SPOTLIGHT_MEDIA: SpotlightMedia = { sounds: [], pictures: [] };
 export const NOTHING_SHARED: SpotlightSharing = { microphone: false, camera: false, screen: false };
@@ -16,7 +18,7 @@ export function spotlightMedia(room: Pick<Room, "name" | "remoteParticipants">):
     const username = voiceParticipantUsername(participant);
     const key = (source: string) => mediaTileKey(room.name, participant.identity, source);
     for (const { track, source } of participant.audioTrackPublications.values())
-      if (track) sounds.push({ key: key(source), username, track: track as RemoteAudioTrack });
+      if (track) sounds.push({ key: key(source), username, track: track as RemoteAudioTrack, source: remoteSoundSource(source) });
     for (const { track, source, isMuted } of participant.videoTrackPublications.values())
       if (track && !isMuted) pictures.push({ key: key(source), username, track: track as RemoteVideoTrack, source: String(source) === "screen_share" ? "screen_share" : "camera" });
   }

@@ -7,7 +7,6 @@ const AVAILABILITY_LABEL = "Availability";
 export type AvailabilityMenuProps = {
   status: UserStatus;
   disabled?: boolean;
-  excludeAvailable?: boolean;
   onStatusChange(status: UserStatus): void;
 };
 
@@ -24,11 +23,11 @@ function StatusIcon({ status }: { status: UserStatus }) {
   return <svg className={`availability-status-icon status-${status}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[status]}</svg>;
 }
 
-export function AvailabilityMenu({ status, disabled, excludeAvailable = false, onStatusChange }: AvailabilityMenuProps) {
+export function AvailabilityMenu({ status, disabled, onStatusChange }: AvailabilityMenuProps) {
   return <div className="availability-menu">
     <span className="availability-menu-label">{AVAILABILITY_LABEL}</span>
     <div className="availability-status-options" role="group" aria-label={AVAILABILITY_LABEL}>
-      {AVAILABILITY_OPTIONS.filter((option) => !excludeAvailable || option.value !== "available").map((option) => <button key={option.value} type="button" className={`availability-status-option${status === option.value ? " is-selected" : ""}`} disabled={disabled} aria-pressed={status === option.value} onClick={() => onStatusChange(option.value)}>
+      {AVAILABILITY_OPTIONS.map((option) => <button key={option.value} type="button" className={`availability-status-option${status === option.value ? " is-selected" : ""}`} disabled={disabled} aria-pressed={status === option.value} onClick={() => onStatusChange(option.value)}>
         <StatusIcon status={option.value} /><span>{option.label}</span>{status === option.value && <span className="availability-status-check" aria-hidden="true">✓</span>}
       </button>)}
     </div>

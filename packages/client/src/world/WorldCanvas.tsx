@@ -89,7 +89,6 @@ import { clientRuntimeMetrics } from "./clientRuntimeMetrics";
 import { CAMPUS_GRASS_COLOR, CAMPUS_STONE_COLOR, civicRoomFloorColor, ZONE_COLOR_OPACITY } from "./zoneFloorColor";
 import { PropModelVisibility, propVisibilityFocus } from "./propModelVisibility";
 import { PropMarquee, propsInScreenBox } from "./propMarquee";
-import { pickMap2dProp } from "./map2d/map2dPropEditing";
 import { coveredZones, frostedZones, isCoveredPosition, isInsideZone } from "./zoneVisibility";
 import { ZoneRoofs } from "./zoneRoofs";
 import { createShipCivicLots } from "./shipCivicLots";
@@ -956,7 +955,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       },
       selectPlayer: (id: string, x: number, y: number) => buildCallbacksRef.current.onSelectPlayer?.(id, x, y),
       // 2D props editor (map2dPropEditing.ts): place the armed catalog prop, or select the prop under the pointer.
-      editClick: (point: { x: number; z: number }, additive: boolean, client: { x: number; y: number }) => {
+      editClick: (point: { x: number; z: number }, picked: string | null, additive: boolean, client: { x: number; y: number }) => {
         if (!buildModeRef.current || mapEditModeRef.current) return;
         const asset = selectedAssetRef.current;
         const definition = asset ? ROOM_PROP_CATALOG.find((item) => item.asset === asset) : undefined;
@@ -970,7 +969,6 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           if (!repeatPlacement) buildCallbacksRef.current.onPlacementComplete?.();
           return;
         }
-        const picked = pickMap2dProp(fullLayoutRef.current?.props ?? [], point)?.id ?? null;
         buildCallbacksRef.current.onSelectMapItem?.(picked, { additive });
         // The same Rotate/Delete menu as in 3D, next to the pointer.
         setPropActionMenu(picked && !additive ? { id: picked, ...map2dActionMenuPosition(client) } : null);

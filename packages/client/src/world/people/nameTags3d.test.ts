@@ -81,3 +81,11 @@ test("a still picture writes nothing to the page", () => withPage((tags, signs) 
   still();
   assert.deepEqual(signs().map((sign) => sign.writes), writes);
 }));
+test("names are written larger at eye level", () => withPage((tags, _signs, host) => {
+  const written: string[] = [];
+  host.children[0]!.style.setProperty = (name: string, value: string) => { if (name === "--tag-font") written.push(value); };
+  tags.enlarge(true);
+  tags.enlarge(true);
+  tags.enlarge(false);
+  assert.deepEqual(written, ["20px", "16px"], "and only when the view changes");
+}));

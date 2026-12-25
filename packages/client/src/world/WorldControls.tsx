@@ -4,22 +4,22 @@ import { cameraZoomButtonEvent } from "./camera/cameraInput";
 import type { CameraEvent, CameraState } from "./camera/cameraState";
 import { CAMERA_ZOOM_BUTTON_RATIO } from "./camera/constants";
 import { distanceZoomButtons, type DistanceZoomButton } from "./camera/distanceZoom";
+import type { FirstPersonState } from "./firstPerson/useFirstPerson";
+import { EyeLevelTools, ViewButton } from "./firstPerson/ViewControls";
 import { Map2dControls } from "./map2d/Map2dControls";
 
 interface WorldControlsProps {
   cameraState: CameraState;
   campusOverview: boolean;
-  firstPersonView: boolean;
+  ownEyes: FirstPersonState;
   appPaused: boolean;
-  activeFloatingGroup: "character" | "edit" | "view" | "zoom" | null;
-  setActiveFloatingGroup: Dispatch<SetStateAction<"character" | "edit" | "view" | "zoom" | null>>;
+  activeFloatingGroup: "character" | "edit" | "zoom" | null;
+  setActiveFloatingGroup: Dispatch<SetStateAction<"character" | "edit" | "zoom" | null>>;
   canEditMap: boolean;
   mapEditorUsername: string | null;
   mapEditLockPending: boolean;
   onEditMap?: () => void;
   onModifyProps?: () => void;
-  weaponInventoryOpen: boolean;
-  onToggleWeaponInventory: () => void;
   toggleCameraView: () => void;
   dispatchCamera: (event: CameraEvent) => void;
   onReserveMeetingRoom?: () => void;
@@ -42,22 +42,6 @@ function EditingControls({ canEditMap, onEditMap, onModifyProps, activeFloatingG
           </div>}
           <button type="button" className="world-control-trigger" aria-label="Editing tools" title="Editing tools" disabled={appPaused} aria-expanded={activeFloatingGroup === "edit"} aria-controls="map-edit-actions" onClick={() => setActiveFloatingGroup((group) => group === "edit" ? null : "edit")}>
             <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m14 6 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/><path d="M13 7 17 11"/></svg>
-          </button>
-        </div>;
-}
-
-function CameraControls({ activeFloatingGroup, setActiveFloatingGroup, firstPersonView, toggleCameraView, weaponInventoryOpen, onToggleWeaponInventory }: WorldControlsProps) {
-  return <div className={`world-control-group${activeFloatingGroup === "view" ? " is-active" : ""}`}>
-          {activeFloatingGroup === "view" && <div className="world-control-actions" id="map-view-actions" role="group" aria-label="Camera actions">
-            <button type="button" className="camera-view-control" aria-label={firstPersonView ? "Switch to third-person view" : "Switch to first-person view"} title={firstPersonView ? "Third-person view · V" : "First-person view · V"} onClick={toggleCameraView}>
-              {firstPersonView ? "3P" : "1P"}
-            </button>
-            {firstPersonView && <button type="button" className={`weapon-inventory-control${weaponInventoryOpen ? " is-active" : ""}`} aria-label={weaponInventoryOpen ? "Close weapon inventory" : "Open weapon inventory"} title="Weapon inventory · B" onClick={onToggleWeaponInventory}>
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m4 15 5-5 3 1 3-3 2 2-3 3 1 3-5 5-2-2 2-3-2-2-3 2-2-2Z"/><path d="m14 7 3-3 3 3-3 3M5 19l-2 2"/></svg>
-            </button>}
-          </div>}
-          <button type="button" className="world-control-trigger" aria-label="Camera controls" title="Camera controls" aria-expanded={activeFloatingGroup === "view"} aria-controls="map-view-actions" onClick={() => setActiveFloatingGroup((group) => group === "view" ? null : "view")}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7.5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H3z"/><path d="m16 10 5-3v10l-5-3"/><circle cx="8.5" cy="12" r="2.2"/></svg>
           </button>
         </div>;
 }
@@ -128,11 +112,13 @@ export function WorldControls(props: WorldControlsProps) {
     travelFeedback={props.travelFeedback}
     onCancelTravel={props.onCancelTravel}
   />;
+  const firstPerson = props.ownEyes.view;
+  // The way into one's own eyes and back stays at the same place, whatever else the column holds.
   return (      <div className="world-control-dock" aria-label="Map controls">
-        <CharacterControls {...props} />
+        <ViewButton firstPersonView={firstPerson} onToggle={props.toggleCameraView} />
+        {!firstPerson && <CharacterControls {...props} />}
         <MeetingScheduleControl appPaused={appPaused} onReserveMeetingRoom={props.onReserveMeetingRoom} />
         <EditingControls {...props} />
-        <CameraControls {...props} />
-        <ZoomControls {...props} />
+        {firstPerson ? <EyeLevelTools state={props.ownEyes} /> : <ZoomControls {...props} />}
       </div>);
 }

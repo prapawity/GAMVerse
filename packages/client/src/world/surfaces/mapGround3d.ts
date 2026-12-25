@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { ART_VOXELS_PER_M, GROUND_TILE_M, GROUND_TILE_PX, groundOverviewSize, groundRelief, paintGroundSide, type GroundPlan, type GroundSideFace, type RoomLayout } from "@gammyverse/shared";
 import { groundSideGeometry, groundTopGeometry } from "./groundGeometry";
 import { GroundPictures } from "./groundPictures";
+import { meadowSlopeGeometry } from "./meadowSlopes";
 import { PaintedLayers } from "./paintedLayers";
 import { createWallMaterial } from "./wallMaterial";
 
@@ -28,6 +29,7 @@ export class MapGround3d {
   readonly root = new THREE.Group();
   private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   private readonly sides: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+  private readonly slopes: THREE.Mesh | null = null;
   private readonly sidePictures = new PaintedLayers(SIDE_WIDTH_PX, SIDE_HEIGHT_PX, FIRST_SIDE_LAYERS, true);
   private readonly pictures = new GroundPictures("above");
   private readonly ordered = new Set<number>();
@@ -68,6 +70,8 @@ export class MapGround3d {
     for (const part of [this.mesh, this.sides]) { part.receiveShadow = true; part.userData.blasterSurface = "floor"; }
     this.root.add(this.mesh);
     if (relief.sides.length) this.root.add(this.sides);
+    const slopes = meadowSlopeGeometry(relief, widthPx, depthPx);
+    if (slopes) { this.slopes = new THREE.Mesh(slopes, this.mesh.material); this.slopes.receiveShadow = true; this.slopes.userData.blasterSurface = "floor"; this.root.add(this.slopes); }
   }
 
   private sideLayer({ floor: index, low, high }: GroundSideFace): number {
@@ -101,10 +105,16 @@ varying vec2 vGroundPx;`)
         .replace("#include <map_fragment>", `
 vec2 mapShare = vGroundPx / uMapPx;
 bool onMap = all(greaterThanEqual(mapShare, vec2(0.0))) && all(lessThanEqual(mapShare, vec2(1.0)));
-vec3 groundColour = onMap ? texture2D(uOverview, mapShare).rgb : uOutside;
+vec3 mapColour = texture2D(uOverview, clamp(mapShare, 0.0, 1.0)).rgb;
+// Beyond the map the meadow goes on in soft patches of three tones.
+vec2 meadow = vGroundPx * 0.0042;
+float patchTone = sin(meadow.x + 1.7 * sin(meadow.y * 0.63)) + sin(meadow.y * 1.31 + 1.4 * sin(meadow.x * 0.47)) + 0.5 * sin((meadow.x + meadow.y) * 2.9);
+vec3 groundColour = onMap ? mapColour : uOutside * (patchTone > 0.9 ? vec3(1.12, 1.09, 1.0) : patchTone < -0.9 ? vec3(0.86, 0.91, 0.9) : vec3(1.0));
 float groundPxPerScreenPx = max(length(dFdx(vGroundPx)), length(dFdy(vGroundPx)));
 ivec2 groundPx = ivec2(floor(vGroundPx));
-ivec2 groundTile = ivec2(floor(vGroundPx / ${GROUND_TILE_PX}.0));
+// The outermost pixels are painted as the edge of a cliff, but the meadow rises to them.
+if (onMap) groundPx = clamp(groundPx, ivec2(1), ivec2(uMapPx) - 2);
+ivec2 groundTile = ivec2(floor(vec2(groundPx) / ${GROUND_TILE_PX}.0));
 uint groundLayer = texelFetch(uLayerOfTile, groundTile + ${MARGIN_TILES}, 0).r;
 if (groundLayer > 0u) {
   vec3 sharpColour = texelFetch(uSharp, ivec3(groundPx - groundTile * ${GROUND_TILE_PX}, int(groundLayer) - 1), 0).rgb;
@@ -185,6 +195,7 @@ diffuseColor.rgb *= groundColour;`);
   dispose(): void {
     this.pictures.dispose();
     for (const part of [this.mesh, this.sides]) { part.geometry.dispose(); part.material.dispose(); }
+    this.slopes?.geometry.dispose();
     this.sidePictures.dispose();
     this.sharp.dispose();
     this.layerOfTile.dispose();

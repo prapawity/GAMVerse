@@ -41,6 +41,7 @@ import { useAutoDismiss } from "./workspace/useAutoDismiss";
 import { useWorkspacePanelOutsideDismiss } from "./workspace/useWorkspacePanelOutsideDismiss";
 import { ACCOUNT_DRAWER_KEEP_OPEN_SELECTOR } from "./workspace/workspacePanelOutsideClick";
 import { useJourneys } from "./journeys/useJourneys";
+import { CONFIRMATION_MS } from "./journeys/journeyTracker";
 import { JourneyBar } from "./journeys/JourneyBar";
 import { AvailabilityMenu } from "./workspace/AvailabilityMenu";
 import { AVAILABILITY_OPTIONS as userStatusOptions, customStatusLabel } from "./workspace/AvailabilityPresentation";
@@ -68,7 +69,7 @@ import type { PersonActionCallbacks, PersonActionContext } from "./workspace/per
 import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
 import { MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange } from "@gammyverse/shared";
-import { INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, JOURNEY_STATUS_EVENT, SEAT_OFFER_EVENT, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, campusWorldFromConfig, isPositionWalkable, isValidJumpEvent, readRoomLayout, roomLayoutZoneAt, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "@gammyverse/shared";
+import { INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, JOURNEY_STATUS_EVENT, JOURNEY_WORDS, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, campusWorldFromConfig, isPositionWalkable, isValidJumpEvent, readRoomLayout, roomLayoutZoneAt, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "@gammyverse/shared";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, missedMapChange, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -1820,7 +1821,8 @@ export function OfficeApp() {
   };
   const placementRefused = (prop: RoomLayoutProp, draft: readonly RoomLayoutProp[]) => {
     if (!officeMapLayout) return false;
-    const issue = propPlacementIssue(prop, { props: [...draft], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
+    const people = [...playersRef.current].filter(([id, person]) => id !== localSessionIdRef.current && person.presence === "online" && person.hasDetailedPosition && !person.sittingPropId && !person.vehicleId).map(([, person]) => person);
+    const issue = propPlacementIssue(prop, { props: [...draft], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones, people });
     queueMicrotask(() => setModifyPropsError(issue ? `Can't place here: ${PROP_PLACEMENT_ISSUE_LABEL[issue]}.` : null));
     return Boolean(issue);
   };
@@ -2678,6 +2680,12 @@ export function OfficeApp() {
         });
         room.onMessage(JOURNEY_STATUS_EVENT, journeys.receive);
         room.onMessage(SEAT_OFFER_EVENT, journeys.receiveSeat);
+        room.onMessage(MOVED_ASIDE_EVENT, (payload: unknown) => {
+          if (!isMovedAside(payload)) return;
+          setAutoMoveNotice(JOURNEY_WORDS.movedAside[payload.why]);
+          window.clearTimeout(autoMoveNoticeTimerRef.current);
+          autoMoveNoticeTimerRef.current = window.setTimeout(() => setAutoMoveNotice(null), CONFIRMATION_MS);
+        });
         room.onMessage("vehicle-exited", () => {
           if (connectionUsername) window.localStorage.removeItem(`gammyverse.vehicle.${connectionUsername}`);
         });

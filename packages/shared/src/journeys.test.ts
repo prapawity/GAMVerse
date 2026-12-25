@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { JOURNEY_WORDS, isJourneyStatus, isSeatOffer, isValidAutoMoveInput, isValidSitInput, isValidTargetPlayerInput, journeySentence, type JourneyReason } from "./journeys.js";
+import { JOURNEY_WORDS, isJourneyStatus, isMovedAside, isSeatOffer, isValidAutoMoveInput, isValidSitInput, isValidTargetPlayerInput, journeySentence, type JourneyReason } from "./journeys.js";
 
 test("a journey is asked for with finite numbers, short names and nothing else that counts", () => {
   assert.ok(isValidAutoMoveInput({ x: 1, z: -2.5 }));
@@ -34,7 +34,9 @@ test("a page takes only answers that it understands, also from a newer server", 
   for (const bad of [null, {}, { status: "gone" }, { status: "started", destination: null }, { status: "started", destination: { x: "1", z: 2 } }, { status: "arrived", name: 4 }]) assert.equal(isJourneyStatus(bad), false, JSON.stringify(bad));
 });
 
-test("a page takes only seat offers that it understands", () => {
+test("a page takes only seat offers and moves aside that it understands", () => {
+  assert.ok(isMovedAside({ why: "placed" }) && isMovedAside({ why: "shut-in" }));
+  for (const bad of [null, "placed", {}, { why: "toString" }]) assert.equal(isMovedAside(bad), false, JSON.stringify(bad));
   assert.ok(isSeatOffer(null));
   assert.ok(isSeatOffer({ seatId: "chair#0", lie: false }));
   for (const bad of [undefined, "chair", {}, { seatId: "", lie: true }, { seatId: "chair" }]) assert.equal(isSeatOffer(bad), false, JSON.stringify(bad));

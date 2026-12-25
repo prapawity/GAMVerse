@@ -16,7 +16,9 @@ import { readOfficeMapProjection } from "./officeMapProjection.js";
 import { DESK_ASSIGNMENT_MAP_CHANGED_LABEL, DESK_ASSIGNMENT_MEDIA_UNAVAILABLE_LABEL, DeskAssignmentError } from "./deskAssignments.js";
 import { buildMapPropsPatch, type DeskAssignmentFence } from "@gammyverse/shared";
 import { restrictedZoneWorld, findAccessibleSpawn, isAccessibleSpawn } from "./privateMovement.js";
-import { classifyMapChange, findNearestWalkable } from "./mapChangeImpact.js";
+import { classifyMapChange } from "./mapChangeImpact.js";
+import { ShutIn } from "./shutIn.js";
+import { standingPeople } from "./standingPeople.js";
 import { coalescedByKey } from "./coalescedRefresh.js";
 import { vehicleExitPosition } from "./vehicleExitPosition.js";
 import { PrivateConversations } from "./privateConversations.js";
@@ -44,7 +46,7 @@ import { TeleportLimiter } from "./teleportLimiter.js";
 import { RouteSearchPool } from "./routeSearchPool.js";
 import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
-import { hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS } from "@gammyverse/shared";
+import { groundHeight, hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, INPUT_MIN_INTERVAL_MS, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, type AvailabilityProfile, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
@@ -182,6 +184,14 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     players: () => this.state.players.values(),
     seats: () => this.seatIndex,
     zones: () => this.mapLayout.zones,
+    send: (id, event, payload) => this.clients.find(client => client.sessionId === id)?.send(event, payload),
+  });
+  private readonly shutIn = new ShutIn({
+    players: () => this.state.players,
+    world: () => this.world,
+    search: (id, player) => this.freePlaceSearch(id, player),
+    passesThrough: id => this.ghostModeBySessionId.get(id) === true,
+    moved: () => { this.spatialProjectionDirty = true; this.journeys.mapChanged(); },
     send: (id, event, payload) => this.clients.find(client => client.sessionId === id)?.send(event, payload),
   });
   private teleportLimiter = new TeleportLimiter();
@@ -509,6 +519,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       this.ghostModeBySessionId.set(client.sessionId, enabled);
       if (enabled && this.activeFollowsBySessionId.has(client.sessionId)) this.stopFollowing(client.sessionId);
       if (enabled) this.journeys.cancel(client.sessionId);
+      else if (!player.vehicleId && !isPositionWalkable(player, this.world)) this.shutIn.free(client.sessionId, player, null);
       this.broadcastGhostMode(client.sessionId, enabled);
     });
     this.onMessage("follow-player", this.handleFollowPlayer.bind(this));
@@ -1055,6 +1066,10 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     deskAssignmentFences.applied(officeId, projection.configVersion);
   });
 
+  static standingPeople(officeId: string) {
+    return [...OfficeRoom.roomsByOffice.get(officeId) ?? []].flatMap(room => standingPeople(room.state.players, id => room.ghostModeBySessionId.get(id) === true));
+  }
+
   static updateMap(officeId: string) {
     return OfficeRoom.refreshOfficeMap(officeId);
   }
@@ -1139,17 +1154,19 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     for (const [sessionId, player] of this.state.players) {
       if (worldGeometryChanged) player.worldVersion = this.worldVersion;
       if (player.sittingPropId && !this.seatIndex.has(player.sittingPropId)) player.sittingPropId = "";
-      if (worldGeometryChanged && !isPositionWalkable({ x: player.x, z: player.z }, this.world)) {
-        const others = [...this.state.players.entries()].filter(([otherId]) => otherId !== sessionId).map(([, other]) => ({ x: other.x, z: other.z }));
-        const accessWorld = this.movementAccessWorld(sessionId, this.world);
+      const passesThrough = this.ghostModeBySessionId.get(sessionId) === true;
+      if (worldGeometryChanged && !passesThrough && !isPositionWalkable(player, this.worldForVehicle(player))) {
+        relocatedPlayers += 1;
         // Step aside to the nearest free spot before falling back to a spawn point.
-        const spawn = findNearestWalkable({ x: player.x, z: player.z }, others, accessWorld) ?? findAccessibleSpawn(others, accessWorld);
+        if (this.shutIn.free(sessionId, player, "placed")) continue;
+        const { others, world } = this.freePlaceSearch(sessionId, player);
+        const spawn = findAccessibleSpawn(others, world);
         if(!spawn){player.presence="away";this.closeSession(sessionId,NO_PLACE_CLOSE_CODE,NO_PLACE_LABEL);continue;}
         player.x = spawn.x;
         player.z = spawn.z;
-        relocatedPlayers += 1;
       }
     }
+    if (worldGeometryChanged) this.shutIn.mapChanged();
     logServerEvent("realtime", "office.map.applied", { roomId: this.roomId, officeId: this.officeId, worldGeometryChanged, navigationChanged, seatsChanged, changedPropCount: impact.changedPropIds.length, worldVersion: this.worldVersion, playerCount: this.state.players.size, relocatedPlayers });
     // A props-only save reaches every player as a small patch; anything else (or a
     // client that fell behind) gets the full map.
@@ -1552,6 +1569,16 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.journeys.cancel(sessionId);
   }
 
+  /** What decides where this person can be put when the own place is closed. */
+  private freePlaceSearch(sessionId: string, player: PlayerState) {
+    return {
+      world: this.movementAccessWorld(sessionId, this.worldForVehicle(player)),
+      others: [...this.state.players.entries()].filter(([id]) => id !== sessionId).map(([, { x, z }]) => ({ x, z })),
+      zones: this.mapLayout.zones,
+      heightAt: groundHeight(this.mapLayout),
+    };
+  }
+
   /** Office size, parked cars and locked rooms as they count for this person now. A driver takes the car along. */
   private journeyWorld(sessionId: string, player: PlayerState) {
     return this.movementAccessWorld(sessionId, player.vehicleId
@@ -1582,7 +1609,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       halt: id => { if (!this.autoRoutes.get(id)?.followTargetSessionId) this.autoRoutes.delete(id); },
       leaveVehicle: (id, player) => this.exitVehicle(id, player),
       sit: (_id, player, seatId) => this.seatPlayerOnProp(player, seatId),
-      freeShutIn: () => false,
+      freeShutIn: (id, player) => this.shutIn.free(id, player, "shut-in"),
       send: (id, status) => this.clients.find(client => client.sessionId === id)?.send(JOURNEY_STATUS_EVENT, status),
     });
   }
@@ -1778,6 +1805,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       return;
     }
     const now = performance.now();
+    this.shutIn.tick(now);
     this.journeys.tick();
     for (const [followerSessionId, follow] of this.activeFollowsBySessionId) {
       const follower = this.state.players.get(followerSessionId);

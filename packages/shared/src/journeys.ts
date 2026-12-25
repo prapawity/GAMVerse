@@ -9,6 +9,10 @@ export const SEAT_OFFER_EVENT = "seat-offer";
 const MAX_TARGET_SESSION_ID_CHARS = 128;
 const MAX_SEAT_ID_CHARS = 200;
 
+export const MOVED_ASIDE_EVENT = "moved-aside";
+/** The office moved somebody without being asked, and says why. */
+export type MovedAside = { why: "placed" | "shut-in" };
+
 export type JourneyAimKind = "place" | "person" | "room" | "seat" | "desk";
 /** Why a journey ended before it arrived. */
 export type JourneyReason = "outside" | "locked" | "no-space" | "no-way" | "shut-in" | "in-the-way" | "person-left" | "seat-taken" | "busy";
@@ -41,7 +45,10 @@ export const JOURNEY_WORDS = {
   lie: "Lie down",
   stand: "Stand up",
   noAnswer: "The office did not answer. Please press again.",
-  movedAside: "Something was placed here. We moved you beside it.",
+  movedAside: {
+    placed: "Something was placed here. We moved you beside it.",
+    "shut-in": "There was no way out, so we moved you to open ground.",
+  },
   problems: {
     outside: "That place is outside the office.",
     locked: "This room is locked.",
@@ -59,7 +66,7 @@ export const JOURNEY_WORDS = {
     "no-way": "There is no free way to {name}.",
     "person-left": "{name} is not in the office any more.",
   },
-} as const satisfies { problems: Record<JourneyReason, string>; problemsWithPerson: Partial<Record<JourneyReason, string>>; [word: string]: string | Record<string, string> };
+} as const satisfies { problems: Record<JourneyReason, string>; movedAside: Record<MovedAside["why"], string>; problemsWithPerson: Partial<Record<JourneyReason, string>>; [word: string]: string | Record<string, string> };
 
 export const withName = (words: string, name: string) => words.replaceAll("{name}", name);
 
@@ -111,4 +118,9 @@ export function isSeatOffer(value: unknown): value is SeatOffer {
   if (value === null) return true;
   const offer = record(value);
   return offer !== null && text(offer.seatId, MAX_SEAT_ID_CHARS) && typeof offer.lie === "boolean";
+}
+
+export function isMovedAside(value: unknown): value is MovedAside {
+  const why = record(value)?.why;
+  return why === "placed" || why === "shut-in";
 }

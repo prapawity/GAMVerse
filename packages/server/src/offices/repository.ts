@@ -1,4 +1,5 @@
 import { changedPropPlacementError } from "./propPlacementCheck.js";
+import { askForStandingPeople } from "./standingPeople.js";
 import { tokenHash } from "../infra/tokenHash.js";
 import { revokeWaysBack } from "./shareLinks.js";
 import { lockOfficeMembers } from "./membershipLock.js";
@@ -18,9 +19,11 @@ export type OfficePersistenceDependencies = {
   store: Pool | null;
   role: (username: string, officeId: string, isMaintainer: boolean) => Promise<string | null>;
   removals?: RemovalGuard;
+  /** Where people stand in the office now. */
+  people?: typeof askForStandingPeople;
 };
 const officeRemovals = createRemovalGuard();
-const officePersistenceDependencies = (): OfficePersistenceDependencies => ({ store: database, role: getOfficeRole });
+const officePersistenceDependencies = (): OfficePersistenceDependencies => ({ store: database, role: getOfficeRole, people: askForStandingPeople });
 
 export const EMPTY_OFFICE_MAP = { version: 1, layout: { version: 1, props: [], zones: [], walls: [], doors: [] } } as const;
 
@@ -155,6 +158,8 @@ export async function saveOfficeProps(username: string, officeId: string, value:
   validateOfficePropInteractions(body.props);
   const geometry = await officeMapGeometry(storage, officeId);
   const dimensions = geometry.dimensions;
+  // Whoever furnishes may stand there: the office moves them beside the new thing.
+  const standing = (await dependencies.people?.(officeId) ?? []).filter(person => person.username !== username);
 
   let giveBackRemovals = () => {};
   const client = await storage.connect();
@@ -180,7 +185,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     const previousProps = readRoomLayout({ layout: { props: row.props } }).props;
     giveBackRemovals = removals.take(officeId, username, role, previousProps, body.props);
     const props = normalizeOfficeProps(body.props, dimensions, previousProps);
-    const placementError = changedPropPlacementError(previousProps, props, geometry);
+    const placementError = changedPropPlacementError(previousProps, props, geometry, standing);
     if (placementError) throw new Error(placementError);
     await keepRevision(client, { officeId, kind: "props", replacedBy: username, always: true });
     const next = await client.query<{ props: unknown; config_version: number }>(
@@ -201,7 +206,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
 export type OfficePropOpsResult = { configVersion: number; applied: number; conflicts: PropOpConflict[] };
 
 type PropOpsStorage = NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>;
-type PropOpsChange = { username: string; role: string; ops: PropOp[]; removals: RemovalGuard };
+type PropOpsChange = { people: OfficePersistenceDependencies["people"]; username: string; role: string; ops: PropOp[]; removals: RemovalGuard };
 type PropOpsRequest = PropOpsChange & { storage: PropOpsStorage; resolve(result: OfficePropOpsResult): void; reject(error: unknown): void };
 const propOpsQueues = new Map<string, { pending: PropOpsRequest[]; running: boolean }>();
 
@@ -224,7 +229,7 @@ export async function applyOfficePropOps(username: string, officeId: string, val
   return new Promise<OfficePropOpsResult>((resolve, reject) => {
     let queue = propOpsQueues.get(officeId);
     if (!queue) { queue = { pending: [], running: false }; propOpsQueues.set(officeId, queue); }
-    queue.pending.push({ storage, username, role, ops, removals: dependencies.removals ?? officeRemovals, resolve, reject });
+    queue.pending.push({ storage, people: dependencies.people, username, role, ops, removals: dependencies.removals ?? officeRemovals, resolve, reject });
     if (!queue.running) { queue.running = true; void drainPropOps(officeId, queue); }
   });
 }
@@ -257,6 +262,9 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
   // while holding one starves the pool as soon as several saves queue on the row lock.
   const geometry = await officeMapGeometry(storage, officeId);
   const dimensions = geometry.dimensions;
+  // Whoever furnishes may stand there. In a shared save nobody may, because each of them could be in the way of another; then it is tried one by one.
+  const own = changes.length === 1 ? changes[0]!.username : undefined;
+  const standing = (changes.some(change => change.ops.some(op => op.op === "upsert")) && await changes[0]!.people?.(officeId) || []).filter(person => person.username !== own);
   const giveBackRemovals: (() => void)[] = [];
   const client = await storage.connect();
   try {
@@ -288,7 +296,7 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
     if (state.length > MAX_OFFICE_PROPS) throw new Error(`Office props limit exceeded (maximum ${MAX_OFFICE_PROPS.toLocaleString()}).`);
     // The merged result goes through the same validation as a full save.
     const props = normalizeOfficeProps(state, dimensions, previousProps);
-    const placementError = changedPropPlacementError(previousProps, props, geometry);
+    const placementError = changedPropPlacementError(previousProps, props, geometry, standing);
     if (placementError) throw new Error(placementError);
     const people = [...new Set(changes.map((change) => change.username))];
     await keepRevision(client, { officeId, kind: "props", replacedBy: people.length === 1 ? people[0]! : `${people[0]} and ${people.length - 1} more`, always: applied >= LARGE_CHANGE_ITEMS });

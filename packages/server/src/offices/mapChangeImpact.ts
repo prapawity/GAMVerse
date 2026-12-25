@@ -1,10 +1,5 @@
-import { floorBlockers, isRoomWallProp, levelBlockers, type Position, type RoomLayout, type RoomLayoutProp, type WorldConfig } from "@gammyverse/shared";
-import { isAccessibleSpawn } from "./privateMovement.js";
+import { floorBlockers, isRoomWallProp, levelBlockers, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { propDefinitionByAsset } from "./roomSeatIndex.js";
-
-const NEAREST_WALKABLE_STEP_M = 0.5;
-const NEAREST_WALKABLE_MAX_RADIUS_M = 12;
-const NEAREST_WALKABLE_ANGLES = 16;
 
 const byId = <T extends { id: string }>(items: T[]) => [...items].sort((first, second) => first.id.localeCompare(second.id));
 
@@ -99,20 +94,4 @@ export function classifyMapChange(previous: RoomLayout, next: RoomLayout): MapCh
     seatsChanged,
     changedPropIds,
   };
-}
-
-/**
- * Closest free walkable point around `from`, searched in expanding rings.
- * Used when a new prop lands on a player so they step aside instead of being
- * thrown to a spawn point or disconnected.
- */
-export function findNearestWalkable(from: Position, occupied: readonly Position[], world: WorldConfig): Position | null {
-  for (let radius = NEAREST_WALKABLE_STEP_M; radius <= NEAREST_WALKABLE_MAX_RADIUS_M; radius += NEAREST_WALKABLE_STEP_M) {
-    for (let index = 0; index < NEAREST_WALKABLE_ANGLES; index += 1) {
-      const angle = (index / NEAREST_WALKABLE_ANGLES) * Math.PI * 2;
-      const candidate = { x: from.x + Math.cos(angle) * radius, z: from.z + Math.sin(angle) * radius };
-      if (isAccessibleSpawn(candidate, occupied, world)) return candidate;
-    }
-  }
-  return null;
 }

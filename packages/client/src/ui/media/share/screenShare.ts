@@ -71,6 +71,7 @@ export class ScreenShare {
   private cancelLimit: (() => void) | null = null;
   private cancelNote: (() => void) | null = null;
   private cancelRetry: (() => void) | null = null;
+  private cancelSoundRetry: (() => void) | null = null;
 
   constructor(private readonly dependencies: ShareDependencies) {
     this.schedule = dependencies.schedule ?? browserTimer;
@@ -193,12 +194,13 @@ export class ScreenShare {
     const capture = this.capture!;
     this.publishing = room;
     try {
-      await Promise.all(capture.tracks.map(track => this.dependencies.publish(room, track)));
-      if (this.room !== room || this.capture !== capture) return;
+      const [picture, ...sounds] = capture.tracks;
+      if (!await this.goesOut(room, capture, picture!)) return;
       this.live = { room, talkId: talk.id };
       this.shownBefore = true;
       this.pauseOver();
       this.noteAlive();
+      for (const sound of sounds) void this.publishSound(room, capture, sound);
     } catch (cause) {
       if (this.room !== room || this.capture !== capture) return;
       console.warn("[share] the screen could not be published", cause);
@@ -207,6 +209,21 @@ export class ScreenShare {
       if (this.publishing === room) this.publishing = null;
     }
     this.update();
+  }
+  /** False when the screen has ended or has gone to another room meanwhile. */
+  private async goesOut(room: ShareRoom, capture: Capture, track: LocalTrack): Promise<boolean> {
+    await this.dependencies.publish(room, track);
+    // Stop was pressed while the voice server was not answering: it could not take out what was not there yet.
+    if (this.capture !== capture) void this.dependencies.unpublish(room, track).catch(() => {});
+    return this.capture === capture && this.room === room;
+  }
+  /** The sound of the shared tab comes after the picture. Without it the picture is still seen, and the view says so. */
+  private async publishSound(room: ShareRoom, capture: Capture, sound: LocalTrack): Promise<void> {
+    try { await this.goesOut(room, capture, sound); } catch (cause) {
+      if (this.live?.room !== room || this.capture !== capture) return;
+      console.warn("[share] the sound of the screen could not be published", cause);
+      this.cancelSoundRetry = this.schedule(() => { this.cancelSoundRetry = null; void this.publishSound(room, capture, sound); }, SHARE_PUBLISH_RETRY_MS);
+    }
   }
   /** A sleeping computer notices nothing. When it wakes after a long time, the screen must not go on by itself. */
   private noteAlive(): void {
@@ -224,6 +241,8 @@ export class ScreenShare {
     this.pausedAtMs ??= this.aliveAtMs + SHARE_ALIVE_NOTE_MS * 2 < this.nowMs() ? this.aliveAtMs : this.nowMs();
     this.cancelNote?.();
     this.cancelNote = null;
+    this.cancelSoundRetry?.();
+    this.cancelSoundRetry = null;
   }
   private end(view: ShareView): void {
     const { capture, room } = this;

@@ -29,7 +29,7 @@ async function office(...people: string[]) {
   link.enter("office me"); says(talk(...people)); audience.enter(room, PLACE); link.share.roomChanged(room, PLACE); link.share.lineChanged(true); says(talk(...people));
   /** What the media server was told last. */
   const gets = (person: string) => { const entry = lists.at(-1)!.find(one => one.participantIdentity === `${person}-media`); return entry ? entry.allowAll || entry.allowedTrackSids!.includes("TR_screen") : false; };
-  return { link, says, gets, log, failures, views, timers, room, track, lists: () => lists.length, live: () => media.readyState === "live", refuse: () => { refuse = true; } };
+  return { audience, link, says, gets, log, failures, views, timers, room, track, lists: () => lists.length, live: () => media.readyState === "live", refuse: () => { refuse = true; } };
 }
 const sharing = async (...people: string[]) => { const f = await office(...people); f.link.act("again"); await flush(); assert.equal(f.link.share.view.state, "on"); return f; };
 
@@ -53,3 +53,7 @@ test("a screen starts with the modest rate and is looked at again; after the end
 });
 
 test("a choice that was cancelled is explained", async () => { const f = await office("ann"); f.refuse(); f.link.act("again"); await flush(); assert.match(f.failures[0]!, /cancelled/); });
+
+test("a second link that was made but is not in use does not decide who sees the screen", async () => {
+  const f = await sharing("ann"); connectScreenShare({ audience: f.audience, show() {}, failed() {} }); f.says(talk("ann", "eve")); assert.deepEqual([f.gets("ann"), f.gets("eve")], [true, false]);
+});

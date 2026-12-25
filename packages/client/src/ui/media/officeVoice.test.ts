@@ -169,3 +169,9 @@ test("the voice session of the office leaves the shared screen alone when it goe
   for (const source of ["camera", "screen_share"]) f.rooms[0]!.localParticipant.videoTrackPublications.set(source, { source, isMuted: false, track: { kind: "video", mediaStreamTrack: { readyState: "live" }, stop: () => stopped.push(source) } });
   f.session.leave(); await flush(); assert.deepEqual(stopped, ["camera"]);
 });
+
+test("the list of who receives what knows the new room before the shared screen does", () => {
+  const { parts } = office(), order: string[] = [], { audience } = parts, enter = audience.enter.bind(audience);
+  audience.enter = (...args) => { order.push("list"); enter(...args); }; parts.share.roomChanged = () => { order.push("screen"); };
+  officeVoiceListener(parts).roomChanged!(new FakeRoom().as(), meeting); assert.deepEqual(order, ["list", "screen"]);
+});

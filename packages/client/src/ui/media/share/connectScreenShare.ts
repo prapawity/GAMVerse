@@ -29,7 +29,6 @@ export function connectScreenShare({ audience, show, failed, capture = captureSc
     published: track => rate.published(track), unpublished: () => rate.stop(),
     audienceChanged: () => audience.refresh(), failed: error => failed(error.message),
   });
-  audience.maySeeScreen = username => share.maySee(username);
   let here: string | null = null;
   return {
     share,
@@ -38,6 +37,8 @@ export function connectScreenShare({ audience, show, failed, capture = captureSc
       if (place === here) return;
       here = place;
       share.stop();
+      // Only a link in use decides. React makes a second one in development and throws it away; that one never enters.
+      if (place !== null) audience.maySeeScreen = username => share.maySee(username);
     },
   };
 }

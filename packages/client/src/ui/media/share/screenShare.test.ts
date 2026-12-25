@@ -176,3 +176,46 @@ test("alone in a meeting room after an outage nothing is shown to the empty room
   const f = await sharing(["ann"], "meeting"); f.lost(); f.says(talk("talk-1", [], "meeting")); await f.enter("room 2", "talk-1"); assert.deepEqual([f.share.view.state, (f.share.view as { why?: string }).why, f.log], ["paused", "alone", ["shown in room 1"]]);
   f.says(talk("talk-1", ["eve"], "meeting")); await flush(); assert.deepEqual([f.state(), f.log.length], ["asking", 1]);
 });
+
+/** A shared tab with its sound. `publish` of the presenter is replaced, so that each track can be held back or refused. */
+async function withSound(publish: (kind: string) => Promise<void> = async () => {}) {
+  const f = presenter(), sound = { stops: 0, kind: "audio", stop() { this.stops++; } }, picture = screen(), sent: string[] = [];
+  f.says(talk("talk-1", ["ann"])); const room = await f.enter("room 1", "talk-1");
+  room.localParticipant.publishTrack = async track => { const { kind } = track as { kind: string }; await publish(kind); sent.push(kind); };
+  f.chooseWith(async () => [picture.track, sound as never]); await f.share.start(); await flush();
+  return { ...f, sound, picture, sent };
+}
+
+test("a second share is for the people who are there then, not for those of the first one", async () => {
+  const f = await sharing(["ann", "bob"]); f.share.stop(); f.says(talk("talk-1", ["ann"])); await f.share.start(); await flush();
+  assert.deepEqual([f.state(), f.share.maySee("ann"), f.share.maySee("bob")], ["on", true, false]);
+});
+
+test("the sound of a shared tab goes out with the picture, and stop lets go of both", async () => {
+  const f = await withSound(); assert.deepEqual([f.state(), f.sent], ["on", ["video", "audio"]]); f.share.stop(); assert.deepEqual([f.picture.stops(), f.sound.stops], [1, 1]);
+});
+
+test("only the sound is refused: the page says that the picture is seen, and the sound is tried again until the end", async () => {
+  let refused = 0, refuse = true; const f = await withSound(async kind => { if (kind === "audio" && refuse) { refused++; throw new Error("refused"); } });
+  assert.deepEqual([f.state(), f.sent], ["on", ["video"]]); await f.pass(SHARE_PUBLISH_RETRY_MS); assert.equal(refused, 2);
+  refuse = false; await f.pass(SHARE_PUBLISH_RETRY_MS); assert.deepEqual(f.sent, ["video", "audio"]);
+  refuse = true; const ended = await withSound(async kind => { if (kind === "audio") { refused++; throw new Error("refused"); } }), before = refused; ended.share.stop(); await ended.pass(SHARE_PUBLISH_RETRY_MS * 3); assert.equal(refused, before);
+});
+
+test("stop while the voice server does not answer: what goes out later is taken out again", async () => {
+  let answer!: () => void; const f = await withSound(() => new Promise<void>(resolve => { answer = resolve; })); assert.equal(f.state(), "starting");
+  f.share.stop(); await flush(); const before = f.log.filter(line => line === "out of room 1").length; answer(); await flush();
+  assert.deepEqual([f.state(), f.sent, f.log.filter(line => line === "out of room 1").length], ["off", ["video"], before + 1]);
+});
+
+test("while the picture is on its way nothing publishes it a second time, and a second press opens no second window", async () => {
+  let answer!: () => void; const f = await withSound(() => new Promise<void>(resolve => { answer = resolve; })); const { length } = f.log;
+  f.says(f.now()); f.share.lineChanged(false); f.share.lineChanged(true); await flush(); assert.equal(f.log.length, length);
+  let windows = 0; f.chooseWith(async () => { windows++; return []; }); await f.share.start(); assert.equal(windows, 0); answer(); await flush(); assert.equal(f.state(), "on");
+});
+
+test("the room is lost while the picture is on its way: a late answer does not count for the next room", async () => {
+  let answer!: () => void; const f = await withSound(() => new Promise<void>(resolve => { answer = resolve; }));
+  f.lost(); f.says(null); answer(); await flush(); assert.deepEqual([f.state(), f.picture.stops(), f.log], ["paused", 0, ["shown in room 1"]], "the sound does not follow into the lost room");
+  f.says(talk("talk-2", ["ann"])); await f.enter("room 2", "talk-2"); assert.deepEqual([f.state(), f.log.at(-1)], ["on", "shown in room 2"]);
+});

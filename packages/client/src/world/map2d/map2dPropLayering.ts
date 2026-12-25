@@ -25,3 +25,8 @@ export function isWalkOnPlatform(definition: Pick<RoomPropDefinition, "collision
 export function hangsOnFarWall(prop: Pick<RoomLayoutProp, "rotation">, definition: Pick<RoomPropDefinition, "wallMounted"> | undefined) {
   return Boolean(definition?.wallMounted && quarterTurn(prop.rotation) === 0);
 }
+
+/** Things on a side wall or on the near wall. From the south one would see only their edge or their back, right through the wall, so 2D leaves them out. */
+export function hangsOutOfSight(prop: Pick<RoomLayoutProp, "rotation">, definition: Pick<RoomPropDefinition, "wallMounted"> | undefined) {
+  return Boolean(definition?.wallMounted && quarterTurn(prop.rotation) !== 0);
+}

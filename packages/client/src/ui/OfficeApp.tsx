@@ -131,7 +131,7 @@ import { MeetingToolsMenu } from "./meetings/MeetingToolsMenu";
 import { browserPrejoinStorage, readPrejoinSkipPreference, writePrejoinSkipPreference } from "./meetings/prejoinPreference";
 import { clearOfficeForReload, officeReloadStorage, rememberOfficeForReload, shouldResumeOfficeAfterReload } from "./connection/officeReloadEntry";
 import { useMeetingRecording } from "./meetings/useMeetingRecording";
-import { MeetingRecordingControl } from "./meetings/MeetingRecordingControl";
+import { MeetingRecordingControl, MeetingRecordingOutcome } from "./meetings/MeetingRecordingControl";
 import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_MAX_MIB, CHARACTER_MODEL_SIZE_ERROR, countMeetingRoomSeats } from "@gammyverse/shared";
 import { meetingAudioStatus, meetingAudioStatusLabel } from "./meetings/meetingAudioStatus";
 import "./meetings/MeetingPrejoin.css";
@@ -1504,7 +1504,7 @@ export function OfficeApp() {
   useEffect(() => {
     const returned = voiceHold.active;
     if (returned && !conversationKnown) return;
-    voiceHold.end();
+    if (conversationKnown) voiceHold.end();
     if (statusVoice !== "join") voiceMutedIntentRef.current = true;
     if (availabilityPolicy(userStatus).suppressInterruptions) { setWaveAlerts([]); setFollowAlerts([]); }
     const admission = conversationAdmissionIntentRef.current.receive(conversation, voiceRealtimeSessionKey);
@@ -3407,7 +3407,7 @@ export function OfficeApp() {
         <HandRaiseButton room={status === "connected" ? roomRef.current as unknown as ChatTransport : null} raised={playersRef.current.get(localSessionIdRef.current ?? "")?.handRaised ?? false} disabled={status !== "connected"} />
         <WalkToDeskButton hasDesk={Boolean(officeDesks.ownDesk)} atDesk={Boolean(officeDesks.ownDesk && privateZoneId === officeDesks.ownDesk.zoneId)} disabled={status !== "connected" || deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen} onWalkToDesk={returnToDesk} />
         {meetingEntry && <button type="button" className={`dock-button${meetingNotesOpen ? " active" : ""}`} aria-label="Open personal meeting notes" aria-pressed={meetingNotesOpen} title="Personal meeting notes" onClick={() => setMeetingNotesOpen(true)}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8m-8 4h8"/></svg></button>}
-        {meetingZoneActive && <MeetingRecordingControl recording={meetingRecording} />}
+        {meetingZoneActive ? <MeetingRecordingControl recording={meetingRecording} /> : <MeetingRecordingOutcome recording={meetingRecording} />}
         {meetingEntry && meetingZoneActive && <span className={`meeting-audio-status is-${meetingAudioStatusValue}`} role="status" aria-live="polite" title={meetingAudioStatusLabel(meetingAudioStatusValue)}><i aria-hidden="true" /><span>{meetingAudioStatusLabel(meetingAudioStatusValue)}</span></span>}
         {meetingEntry && meetingZoneActive && meetingZoneId && <MeetingToolsMenu
           worldStatus={status} audioStatus={meetingAudioStatusValue}

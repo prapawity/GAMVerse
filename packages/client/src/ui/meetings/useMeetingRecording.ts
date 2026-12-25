@@ -69,7 +69,8 @@ export function useMeetingRecording({ room, online, zoneId, active, connected, o
     const previous = recordingScopeRef.current;
     recordingScopeRef.current = { room, zoneId };
     if (previous.room !== room || previous.zoneId !== zoneId) {
-      setPendingConsent(null); setConsentCounts(null); setRequesterName(""); setError(null); setNotice(null);
+      // Error and notice stay: they say what became of the recording and disappear by themselves.
+      setPendingConsent(null); setConsentCounts(null); setRequesterName("");
       endOwn(true);
     }
     if (!online) ownRef.current?.capture?.pause();

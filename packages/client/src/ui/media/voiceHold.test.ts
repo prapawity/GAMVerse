@@ -21,4 +21,6 @@ test("a return in time lets nothing go, and failed attempts to return do not ext
   assert.equal(f.timers.length, 0); assert.equal(f.released(), 0); assert.deepEqual(f.states, [true, false]);
   f.drop(); const first = f.timers[0]; f.drop(); f.drop();
   assert.deepEqual(f.timers, [first]); first!.callback(); assert.equal(f.released(), 1);
+  f.drop(); assert.equal(f.timers.length, 0, "a period that ran out does not start again while the person is away"); assert.equal(f.hold.held, false);
+  f.hold.end(); f.drop(); assert.equal(f.timers.length, 1, "after a return the next loss is held again");
 });

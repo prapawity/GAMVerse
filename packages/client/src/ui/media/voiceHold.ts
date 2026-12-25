@@ -11,15 +11,22 @@ const browserTimer: Schedule = (callback, delayMs) => { const timer = setTimeout
  */
 export class VoiceHold {
   private cancel: (() => void) | null = null;
+  private lost = false;
   constructor(private readonly changed: (held: boolean) => void = () => {}, private readonly schedule: Schedule = browserTimer) {}
   get held(): boolean { return this.cancel !== null; }
   /** The office connection reports a loss for every failed attempt to return; the time runs from the first one. */
   start(letGo: () => void): void {
-    if (this.cancel) return;
-    this.cancel = this.schedule(() => { this.end(); letGo(); }, CONNECTION_GRACE_MS);
+    if (this.lost) return;
+    this.lost = true;
+    this.cancel = this.schedule(() => { this.settle(); letGo(); }, CONNECTION_GRACE_MS);
     this.changed(true);
   }
+  /** The person is back, or has left for good. Until then a period that ran out does not start again. */
   end(): void {
+    this.lost = false;
+    this.settle();
+  }
+  private settle(): void {
     if (!this.cancel) return;
     this.cancel();
     this.cancel = null;

@@ -21,7 +21,7 @@ export type HouseLook = { form: HouseForm; shell: ShellLook; colour: string; car
 export type HouseInfo = { people: number; look: number; style: HouseLook };
 
 /**
- * One person's place, 3 m wide and 3.1 m deep (2.6 m in an island), with exactly one seat. The desk stands on its `side`:
+ * One person's place, 3 m wide and 3.1 m deep (2.45 m in an island), with exactly one seat. The desk stands on its `side`:
  * north, its sitter turns the back to us; south, we see the face. Behind the desk is a wall, or in an `island` the desk of a colleague;
  * then `island` tells on which side the next desk of the island stands, and nothing may be higher than about 1.1 m.
  * On a `passage` people walk past the free side of the desk to the other half of the house: only flat things lie there.

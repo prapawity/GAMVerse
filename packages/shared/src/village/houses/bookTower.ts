@@ -63,5 +63,5 @@ export const BOOK_TOWER_HOUSE: HouseDesign = {
   },
   front: (pen, front) => frontGarden(pen, front, FRONT),
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-hedge-arch-violet", mat: "gv-door-step-walnut", light: "gv-path-light-mustard" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-stone-sage", mat: "gv-doormat-plain-moss", light: "gv-path-light-mustard" }),
 };

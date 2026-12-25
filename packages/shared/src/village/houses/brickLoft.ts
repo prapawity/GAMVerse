@@ -16,7 +16,7 @@ const PEOPLE: readonly Portrait[] = [
   // Draws houses.
   { desk: "gv-desk-drawing-walnut", at: 0.95, chair: STOOL, wall: [["gv-picture-blueprint-honey", 0.95], ["gv-calendar-coral", 2.4]], low: [["gv-chest-of-drawers-walnut", 1.0, "gv-book-stack-cool", "gv-small-pilea-clay"]], near: [["gv-lamp-tripod-mustard", 2.45, 0.6]] },
   // Works with wood.
-  { desk: "gv-desk-dressed-1-walnut", aside: true, chair: SEAT, wall: [["gv-wall-bulbs-warm", 1.5]], tall: [["gv-workbench-oak", 1.7]], low: [["gv-bookshelf-low-walnut", 1.02, "gv-ship-in-bottle-coral", "gv-block-tower"]], near: [["gv-music-box-teal", 2.45, 1.6]], beside: [["gv-parcel-pile", 2, 0.6]] },
+  { desk: "gv-desk-dressed-1-walnut", aside: true, chair: SEAT, wall: [["gv-wall-bulbs-warm", 1.5]], tall: [["gv-workbench-oak", 1.7]], low: [["gv-bookshelf-low-walnut", 1.02, "gv-ship-in-bottle-coral", "gv-block-tower"]], near: [["gv-music-box-teal", 2.45, 1.6]], beside: [["gv-archive-boxes-kraft", 2.1, 0.5]] },
   // Teaches a robot to walk.
   { desk: "gv-desk-standing-dressed-walnut", at: 0.94, chair: STOOL, wall: [["gv-picture-abstract-honey", 0.95]], low: [["gv-bookshelf-low-walnut", 1.1, "gv-robot-toy-teal", "gv-robot-toy-coral", "gv-trophy-gold"]], near: [["gv-robot-helper-coral", 2.41, 0.6], ["gv-robot-toy-mustard", 2.4, 1.5]] },
   // Skates to the office.
@@ -59,5 +59,5 @@ export const BRICK_LOFT: HouseDesign = {
     besideWay(pen, front, [["gv-tuk-tuk-coral", 1.4, 1.2]], [["gv-mailbox-coral", 0.65, 0.7], ["gv-fire-hydrant-coral", 0.6, 1.75]]);
   },
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-stone-cream", mat: "gv-door-step-walnut", light: "gv-path-light-mustard" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-stone-cream", mat: "gv-doormat-plain-walnut", light: "gv-path-light-mustard" }),
 };

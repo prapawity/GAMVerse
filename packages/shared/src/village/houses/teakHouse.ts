@@ -65,5 +65,5 @@ export const TEAK_HOUSE: HouseDesign = {
     besideWay(pen, front, [["gv-tree-frangipani-white", 1.35, 1.5]], [["gv-spirit-house-gold", 0.7, 1]]);
   },
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-stone-cream", mat: "gv-door-step-walnut", light: "gv-path-light-mustard" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-roses-mustard", mat: "gv-doormat-plain-walnut", light: "gv-path-light-mustard" }),
 };

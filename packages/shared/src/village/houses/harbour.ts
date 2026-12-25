@@ -70,5 +70,5 @@ export const HARBOUR_HOUSE: HouseDesign = {
   },
   front: (pen, front) => frontGarden(pen, front, FRONT),
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-stone-sky", mat: "gv-door-step-white", light: "gv-path-light-coral" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-stone-sky", mat: "gv-doormat-plain-navy", light: "gv-path-light-coral" }),
 };

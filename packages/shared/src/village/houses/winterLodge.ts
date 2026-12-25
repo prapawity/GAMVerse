@@ -62,5 +62,5 @@ export const WINTER_LODGE_HOUSE: HouseDesign = {
   },
   front: (pen, front) => frontGarden(pen, front, FRONT),
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-stone-white", mat: "gv-door-step-walnut", light: "gv-path-light-coral" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-stone-red", mat: "gv-doormat-plain-coral", light: "gv-path-light-coral" }),
 };

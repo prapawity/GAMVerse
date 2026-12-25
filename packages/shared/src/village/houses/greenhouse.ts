@@ -28,7 +28,7 @@ const SOUTH: readonly Portrait[] = [
 const FRONT: FrontGarden = {
   ground: ["gravel", "#cdbf9f"],
   landmark: { width: 2.8, draw(pen, x) { pen.put("gv-flower-cart-teal", x + 1.4, 1.35); } },
-  beside: [["gv-topiary-spiral-green", 0.7, 0.7], ["gv-flowers-lavender", 0.72, 1.8]],
+  beside: [["gv-bush-hydrangea-pink", 0.7, 0.75], ["gv-flowers-lavender", 0.72, 1.8]],
   scenes: [
     [["gv-vegetable-bed-white", 1.35, 0.8], ["gv-flowers-meadow", 1.4, 1.85]],
     [["gv-wheelbarrow-coral", 1.2, 0.9], ["gv-flowers-tulips-mixed", 0.95, 1.95], ["gv-watering-can-coral", 2.1, 1.8]],
@@ -60,9 +60,9 @@ export const GREENHOUSE_HOUSE: HouseDesign = {
     pen.rug(["plush", carpet], x, z, 4.6, 3.1);
     tableWithSeats(pen, "gv-table-meeting-6-dressed-white", x, z, ["gv-chair-visitor-moss", "gv-chair-visitor-cream"], teamSeats(people, corner));
     if (!deep) { southCorners(pen, corner, () => { cornerThings(pen, corner, [["gv-monstera-clay", 0.6, 5.1], ["gv-fern-clay", 4.6, 5.1]]); }); return; }
-    cornerThings(pen, corner, [["gv-green-wall-screen-white", 4.08, 6.9], ["gv-cocoon-chair-cream", 4.45, 8.25], ["gv-planter-long-lavender-white", 1.05, 6.9], ["gv-croton-clay", 0.6, 8.2]]);
+    cornerThings(pen, corner, [["gv-planter-long-mixed-white", 4.05, 6.9], ["gv-cocoon-chair-cream", 4.45, 8.25], ["gv-planter-long-lavender-white", 1.05, 6.9], ["gv-croton-clay", 0.6, 8.2]]);
   },
   front(pen, front) { frontGarden(pen, front, FRONT); },
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-rose-arch-white", mat: "gv-door-step-white", light: "gv-path-light-teal" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-rose-arch-white", mat: "gv-doormat-plain-moss", light: "gv-path-light-teal" }),
 };

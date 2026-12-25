@@ -59,5 +59,5 @@ export const MUSIC_HOUSE: HouseDesign = {
     besideWay(pen, front, [["gv-speaker-tower-plum", 3.65, 0.7], ["gv-microphone-stand", 2.85, 1.4], ["gv-drum-kit-mustard", 1.4, 1.15]], [["gv-tree-cherry-pink", 0.9, 1.7]]);
   },
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-hedge-arch-pink", mat: "gv-door-step-honey", light: "gv-path-light-coral" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-hedge-arch-pink", mat: "gv-doormat-plain-plum", light: "gv-path-light-coral" }),
 };

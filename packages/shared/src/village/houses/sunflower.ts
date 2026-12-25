@@ -61,5 +61,5 @@ export const SUNFLOWER_HOUSE: HouseDesign = {
     alongGarden(pen, front, 2.2, ["gv-fence-picket-straight-white"], { air: 0 });
   },
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-rose-arch-yellow", mat: "gv-door-step-honey", light: "gv-path-light-mustard" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-rose-arch-yellow", mat: "gv-doormat-plain-teal", light: "gv-path-light-mustard" }),
 };

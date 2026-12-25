@@ -60,5 +60,5 @@ export const FOREST_CABIN: HouseDesign = {
     besideWay(pen, front, [["gv-fallen-log", 1.25, 1.4], ["gv-campfire", 3.15, 1.1]], [["gv-tree-pine-deep", 0.85, 1.5]]);
   },
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-hedge-arch-white", mat: "gv-door-step-walnut", light: "gv-path-light-coral" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-hedge-arch-white", mat: "gv-doormat-plain-moss", light: "gv-path-light-coral" }),
 };

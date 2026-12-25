@@ -61,5 +61,5 @@ export const OBSERVATORY: HouseDesign = {
     besideWay(pen, front, [["gv-model-rocket-teal", 1.15, 1.2]], [["gv-air-balloon-navy", 1, 1.75]]);
   },
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-stone-sky", mat: "gv-door-step-white", light: "gv-path-light-teal" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-stone-white", mat: "gv-doormat-plain-navy", light: "gv-path-light-teal" }),
 };

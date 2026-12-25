@@ -27,7 +27,8 @@ export const OUTER_WALL_M = 0.2;
 export const WAY_HALF_M = 1.25;
 const STEP_AISLE_M = 2, STEP_M = 2, DECK_M = { least: 3, most: 6.5, share: 0.45, depth: 2.2 } as const;
 const COURT_CORNER_DEPTH_M = NOOK.depthM + TEAM_AISLE_M, DEEP_CORNER_M = 8;
-const ISLAND_PLACE_DEPTH_M = 2.6;
+/** Places in an island; the way north of them, and the wider one south of them, because the south wall hides what stands close to it. */
+const ISLAND_M = { place: 2.45, north: 1.75 } as const;
 
 /** The floor plan of a house for this many people. */
 export function housePlan(form: HouseForm, people: number): HousePlan {
@@ -62,9 +63,9 @@ function wings(people: number, { west, aisle, corner: cornerDepth }: { west: num
 
 /** Desks in blocks of four, back to back in the middle of the room. The ways run along the walls. */
 function islands(people: number): HousePlan {
-  const plan = wings(people, { west: teamHouseSize(people).nookColumns, aisle: TEAM_AISLE_M }), { nookColumns, depth } = teamHouseSize(people), width = nookColumns * NOOK.widthM, way = depth / 2 - ISLAND_PLACE_DEPTH_M;
-  const at = (i: number) => ({ x: (i % nookColumns) * NOOK.widthM, z: way + (i < nookColumns ? 0 : ISLAND_PLACE_DEPTH_M), width: NOOK.widthM, depth: ISLAND_PLACE_DEPTH_M }), strip = { kind: "strip" as const, x: 0, width, depth: way };
-  const middles: (Rect & HouseMiddle)[] = [{ ...strip, z: 0, walls: ["north"] }, { ...strip, z: depth - way, walls: ["south"] }];
+  const plan = wings(people, { west: teamHouseSize(people).nookColumns, aisle: TEAM_AISLE_M }), { nookColumns, depth } = teamHouseSize(people), width = nookColumns * NOOK.widthM, south = ISLAND_M.north + 2 * ISLAND_M.place;
+  const at = (i: number) => ({ x: (i % nookColumns) * NOOK.widthM, z: ISLAND_M.north + (i < nookColumns ? 0 : ISLAND_M.place), width: NOOK.widthM, depth: ISLAND_M.place }), strip = { kind: "strip" as const, x: 0, width };
+  const middles: (Rect & HouseMiddle)[] = [{ ...strip, z: 0, depth: ISLAND_M.north, walls: ["north"] }, { ...strip, z: south, depth: depth - south, walls: ["south"] }];
   for (let place = people; place < 2 * nookColumns; place += 1) middles.push({ kind: "spare", ...at(place), walls: [] });
-  return { ...plan, middles, places: plan.places.map((_, i) => { const column = i % nookColumns, last = nookColumns - 1; return { ...at(i), side: i < nookColumns ? "south" : "north", island: column % 2 === 0 && column < last ? "east" : "west", passage: column === 0 || column === last }; }), sideDoors: [{ side: "west", at: depth - way / 2 }] };
+  return { ...plan, middles, places: plan.places.map((_, i) => { const column = i % nookColumns, last = nookColumns - 1; return { ...at(i), side: i < nookColumns ? "south" : "north", island: column % 2 === 0 && column < last ? "east" : "west", passage: column === 0 || column === last }; }), sideDoors: [{ side: "west", at: (south + depth) / 2 }] };
 }

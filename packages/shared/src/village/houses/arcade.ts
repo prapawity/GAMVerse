@@ -57,9 +57,9 @@ export const ARCADE_HOUSE: HouseDesign = {
     pen.rug(["plush", carpet], x, z, 4.6, 3.1);
     tableWithSeats(pen, "gv-table-meeting-6-dressed-dark", x, z, ["gv-chair-gaming-teal", "gv-chair-gaming-rose", "gv-chair-gaming-mustard"], people > 4 ? [3, 0, 3, 0] : teamSeats(people, corner));
     if (!deep) { southCorners(pen, corner, () => { pen.put("gv-capsule-machine-rose", 4.8, 5.25); cornerThings(pen, corner, [["gv-flip-chart-coral", 0.6, 5.2]]); }); return; }
-    cornerThings(pen, corner, [["gv-racing-seat-coral", 4.45, 7.5], ["gv-tv-wheels-chart", 1.08, 7.1]]);
+    cornerThings(pen, corner, [["gv-racing-seat-coral", 4.45, 7.5], ["gv-pouf-knitted-mustard", 0.75, 7.2], ["gv-record-crate-walnut", 0.75, 8.2]]);
   },
   front: (pen, front) => frontGarden(pen, front, FRONT),
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-string-lights-party", mat: "gv-door-step-dark", light: "gv-path-light-teal" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-string-lights-party", mat: "gv-doormat-plain-plum", light: "gv-path-light-teal" }),
 };

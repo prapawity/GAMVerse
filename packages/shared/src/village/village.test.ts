@@ -14,7 +14,7 @@ import { RoomPen } from "./roomPen.js";
 import { seededPick } from "./seededPick.js";
 import { teamHouses } from "./teamHouses.js";
 import { MAX_TEAM_PEOPLE, planVillage, teamHouseSize, type VillagePlan } from "./villagePlan.js";
-import { villageProblems } from "./villageRules.js";
+import { hiddenSeats, villageProblems } from "./villageRules.js";
 
 /** Teams and people per team, from one person to a company of two hundred. */
 const SIZES = [[1, 1], [1, 5], [2, 5], [3, 2], [5, 5], [5, 10], [10, 10], [7, 14], [12, 16], [20, 10]] as const;
@@ -116,6 +116,14 @@ test("a room has a number only when there is another one like it, and is called 
     if (!["meeting-small", "talk-room", "meeting-large"].includes(design.id)) continue;
     names.forEach((name, look) => assert.ok(name, `look ${look} of ${design.id} has a landmark with a name`));
     for (const language of ["en", "th"] as const) assert.equal(new Set(names.map((name) => name![language])).size, names.length, `the looks of ${design.id} have different names`);
+  }
+});
+
+test("nobody in a team house disappears behind something tall", () => {
+  for (const peoplePerTeam of [1, 4, 9, 16]) {
+    const { layout } = generateVillage({ teamCount: 24, peoplePerTeam }), areas = teamHouses(layout).map(({ area }) => area);
+    const props = layout.props.filter(({ x, z }) => areas.some((area) => Math.abs(x - area.x) <= area.width / 2 && Math.abs(z - area.z) <= area.depth / 2));
+    assert.deepEqual(hiddenSeats({ props }), [], `${peoplePerTeam} people`);
   }
 });
 

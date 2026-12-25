@@ -72,5 +72,5 @@ export const BAKERY_HOUSE: HouseDesign = {
   },
   front: (pen, front) => frontGarden(pen, front, FRONT),
   yard: (pen, yard) => drawYard(pen, yard, YARD),
-  entrance: (pen, way) => gateway(pen, way, { gate: "gv-arch-roses-mustard", mat: "gv-door-step-honey", light: "gv-path-light-coral" }),
+  entrance: (pen, way) => gateway(pen, way, { gate: "gv-bunting-poles-mixed", mat: "gv-doormat-plain-coral", light: "gv-path-light-coral" }),
 };

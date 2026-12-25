@@ -37,6 +37,16 @@ test("ending a screen share ends its picture and its sound, and leaves microphon
   assert.deepEqual(stopped, ["screen_share", "screen_share_audio"]);
 });
 
+test("a shared tab brings its sound along, but never the sound of the office itself", async () => {
+  const { room: fake } = room(); let capture: any; const unmuted: string[] = [];
+  fake.localParticipant.setScreenShareEnabled = async (_enabled: boolean, options: any) => { capture = options; };
+  fake.localParticipant.audioTrackPublications = new Map(["microphone", "screen_share_audio"].map(source => [source, { source, isMuted: true, unmute: async () => { unmuted.push(source); } }]));
+  await setScreenShare(fake, true);
+  assert.deepEqual(capture.audio, { echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  assert.equal(capture.systemAudio, "exclude"); assert.equal(capture.selfBrowserSurface, "exclude");
+  assert.deepEqual(unmuted, ["screen_share_audio"], "the microphone stays as it was");
+});
+
 test("every media failure has a readable message", () => {
   for (const name of ["OverconstrainedError", "NotFoundError", "NotReadableError", "NotAllowedError", "AbortError"])
     for (const source of ["microphone", "camera", "screen_share", undefined] as const) {

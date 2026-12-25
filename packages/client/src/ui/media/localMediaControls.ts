@@ -4,11 +4,18 @@ import { enableDevice } from "./deviceFallback";
 import { CAMERA_DEGRADATION_PREFERENCE, SCREEN_DEGRADATION_PREFERENCE } from "./mediaPublishDefaults";
 
 const CAMERA_CAPTURE_720P30 = { resolution: { width: 1280, height: 720, frameRate: 30 }, frameRate: { ideal: 30, max: 30 } };
-const SCREEN_CAPTURE_1080P30 = { resolution: { width: 1920, height: 1080, frameRate: 30 }, contentHint: "detail" as const };
+const SCREEN_CAPTURE_1080P30 = {
+  resolution: { width: 1920, height: 1080, frameRate: 30 }, contentHint: "detail" as const,
+  // The sound of a shared tab as it is, not cleaned up like a voice.
+  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+  // The whole computer's sound, or the office's own tab, would play the others' voices back to them.
+  systemAudio: "exclude" as const, selfBrowserSurface: "exclude" as const,
+};
 const CAMERA_MAX_BITRATE_BPS = 1_500_000;
 const SCREEN_MAX_BITRATE_BPS = 4_000_000;
 const MEDIA_MAX_FRAMERATE_FPS = 30;
-const SCREEN_SOURCES = ["screen_share", "screen_share_audio"];
+const SCREEN_AUDIO_SOURCE = "screen_share_audio";
+const SCREEN_SOURCES = ["screen_share", SCREEN_AUDIO_SOURCE];
 const BACKGROUND_FAILED_LABEL = "Could not apply the camera background effect.";
 type CameraRoom = { localParticipant: Pick<LocalParticipant, "setCameraEnabled" | "videoTrackPublications"> };
 type ScreenRoom = { localParticipant: Pick<LocalParticipant, "setScreenShareEnabled" | "videoTrackPublications" | "audioTrackPublications"> };
@@ -37,4 +44,7 @@ export async function setScreenShare(room: ScreenRoom, enabled: boolean): Promis
     degradationPreference: SCREEN_DEGRADATION_PREFERENCE,
   });
   tracks.forEach(track => track.stop());
+  // A colleague's "stop" mutes picture and sound; LiveKit turns only the picture on again.
+  if (enabled) for (const publication of localParticipant.audioTrackPublications.values())
+    if (String(publication.source) === SCREEN_AUDIO_SOURCE && publication.isMuted) await publication.unmute();
 }

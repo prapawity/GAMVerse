@@ -58,7 +58,8 @@ test("a sign hangs beside a window that reaches as high, over it only where ther
   assert.ok(Math.abs(middle(window(0.6)).xM) < 0.02, "the window ends below the sign");
   assert.ok(Math.abs(middle(window(0.6), 40).xM) > 0.5, "further away the sign takes up more of the wall");
   assert.ok(Math.abs(middle(window(1.4, 7)).xM) < 0.02);
-  assert.ok(Math.abs(middle({ ...window(1.4), rotation: Math.PI }).xM) < 0.02, "it hangs on the other side of the wall");
+  assert.ok(Math.abs(middle({ ...window(1.4), z: -3.14 }).xM) < 0.02, "it hangs on the other side of the wall");
+  assert.ok(Math.abs(middle({ ...window(1.4), rotation: Math.PI }).xM) > 0.5, "older maps turn things on this side the other way round");
 });
 
 test("without a wall the sign stands on the ground at the far side of the place", () => {

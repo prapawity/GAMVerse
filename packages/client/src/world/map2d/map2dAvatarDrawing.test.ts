@@ -212,3 +212,19 @@ test("only somebody who talks has a ring", () => {
   assert.equal(rings(new Set()), 0);
   assert.equal(rings(new Set(["alice"])), 1);
 });
+
+test("everybody on the screen is shown at every zoom, and nobody outside of it is painted or keeps the map drawing", () => {
+  const at = (x: number, z: number) => [`${x},${z}`, player({ x, z, username: `${x},${z}`, displayName: `At ${x},${z}` })] as const;
+  const shown = (presentation: "simplified" | "immersive", center: { x: number; z: number }, people: Map<string, Map2dRenderedPlayer>) => {
+    const drawing = drawingContext();
+    beginMap2dSpriteFrame();
+    drawMap2dDynamic(drawing.ctx, { center, pxPerM: 8, widthPx: 1920, heightPx: 1080, dpr: 1 }, people, "own", new Set(), [], 500, undefined, presentation, [], new Set(), [], undefined, undefined, undefined, true);
+    const names = drawing.calls.filter((call) => call.method === "fillText").map((call) => String(call.args[0]));
+    return { names, moving: endMap2dSpriteFrame().moving };
+  };
+  const far = [at(0, 0), at(62, 0), at(-118, 0), at(0, 67.6), at(-100, -60)];
+  for (const presentation of ["simplified", "immersive"] as const)
+    assert.deepEqual(shown(presentation, { x: 0, z: 0 }, new Map(far)).names.sort(), far.map(([id]) => `At ${id}`).sort(), presentation);
+  assert.deepEqual(shown("immersive", { x: 500, z: 0 }, new Map(far)), { names: [], moving: false });
+  assert.deepEqual(shown("immersive", { x: 500, z: 0 }, new Map([...far, ["own", player()]])).names, [], "a name outside of the screen has no place");
+});

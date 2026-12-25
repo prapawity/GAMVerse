@@ -22,7 +22,7 @@ test("somebody who walks through an open side door is in front of the leaf, and 
     version: 1, props: [], zones: [], walls: [{ id: "wall", axis: "vertical", x: 0, z: 0, length: 8, thickness: 0.2, height: 2.6 }], doors: [{ id: "door", wallId: "wall", offset: 0, width: 1.2 }],
   };
   const { ctx, calls } = recorder(), person: Map2dSceneActor = { x: 0, z: 0.05, local: true, draw: () => { calls.push("person"); } };
-  const inFront = (nowMs: number) => { calls.length = 0; drawMap2dSceneOverlay(ctx, view, [], layout, [person], nowMs); return calls.indexOf("person") > calls.lastIndexOf("lineTo"); };
+  const inFront = (nowMs: number) => { calls.length = 0; drawMap2dSceneOverlay(ctx, view, [], layout, [person], [person], nowMs); return calls.indexOf("person") > calls.lastIndexOf("lineTo"); };
   assert.equal(inFront(0), false, "the closed leaf fills the doorway and covers whoever is not through it");
   for (let nowMs = 100; nowMs < 2000; nowMs += 100) inFront(nowMs);
   assert.equal(inFront(2000), true);
@@ -37,9 +37,20 @@ test("behind a hill everything is cut off at its edge, and what lies on the hill
   };
   for (const pxPerM of [8, 48]) {
     const { ctx, calls } = recorder(), person = (name: string, z: number): Map2dSceneActor => ({ x: 0, z, local: false, draw: () => { calls.push(name); } });
-    drawMap2dSceneOverlay(ctx, { ...view, pxPerM, heightAt: groundHeight(layout) }, layout.props, layout, [person("behind", -3.2), person("on", 0)], 0);
+    drawMap2dSceneOverlay(ctx, { ...view, pxPerM, heightAt: groundHeight(layout) }, layout.props, layout, [person("behind", -3.2), person("on", 0)], [], 0);
     const drawn = calls.filter((call) => ["save", "clip", "restore", "drawImage", "behind", "on"].includes(call)).join(" ");
     // The rug, the shadows of both trees, then what stands there from north to south.
     assert.equal(drawn, "drawImage save clip drawImage restore drawImage save clip drawImage restore save clip behind restore on drawImage", `at ${pxPerM} px/m`);
   }
+});
+
+test("a door stays open for somebody outside of the screen who is not drawn", () => {
+  const layout: RoomLayout = {
+    version: 1, props: [], zones: [], walls: [{ id: "far-wall", axis: "horizontal", x: 0, z: 0, length: 8, thickness: 0.2, height: 2.6 }], doors: [{ id: "far-door", wallId: "far-wall", offset: 0, width: 1.2 }],
+  };
+  const { ctx } = recorder(), person = { x: 0, z: 0.4, local: false }, elsewhere = { ...view, center: { x: 100, z: 0 } };
+  let moving = true;
+  for (let nowMs = 0; nowMs < 3000; nowMs += 100) moving = drawMap2dSceneOverlay(ctx, elsewhere, [], layout, [], [person], nowMs);
+  assert.equal(moving, false, "the door stands still, wide open");
+  assert.equal(drawMap2dSceneOverlay(ctx, elsewhere, [], layout, [], [], 3100), true, "and closes once the person has left");
 });

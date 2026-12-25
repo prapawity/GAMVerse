@@ -24,7 +24,6 @@ import type { Map2dSceneActor } from "./map2dDynamicLayer";
 import { coveredZones, frostedZones, isInsideZone, MAP2D_ZONE_ROOFS_ENABLED } from "../zoneVisibility";
 import { drawMap2dFrostedZones } from "./map2dFrostedZones";
 
-const MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M = 60;
 /** Extra room (metres) around the screen before a prop counts as off screen; covers tall sprites rising above their footprint. */
 const MAP2D_OFFSCREEN_MARGIN_M = 6;
 const supportIndexByProps = new WeakMap<readonly RoomLayoutProp[], ReturnType<typeof createRoomPropSupportIndex>>();
@@ -42,25 +41,22 @@ const PERSON_HALF_WIDTH_M = 0.4;
 type DrawItem = { depth: number; elevation: number; order: number; draw(actors: readonly Map2dActorPoint[]): void };
 type Map2dZoneVisibility = { editing: boolean; editProps: boolean; currentPrivateZoneId?: string | null; lockedZoneIds?: readonly string[] };
 
-/** Draw wall segments and props in world depth order so foreground walls occlude furniture. */
+/** Draw wall segments and props in world depth order so foreground walls occlude furniture. `everybody` also counts people outside of the screen, who open doors and fill rooms. */
 export function drawMap2dSceneOverlay(
   ctx: CanvasRenderingContext2D,
   projection: Map2dProjection,
   props: readonly RoomLayoutProp[],
   layout: RoomLayout | null,
-  actors: readonly Map2dSceneActor[] = [],
-  nowMs = performance.now(),
-  distanceFocus?: { x: number; z: number },
+  actors: readonly Map2dSceneActor[],
+  everybody: readonly Map2dActorPoint[],
+  nowMs: number,
   zoneVisibility: Map2dZoneVisibility = { editing: false, editProps: false },
 ): boolean {
   const currentPropIds = new Set(props.map(prop => prop.id));
   pruneMap2dPropLod(currentPropIds);
   const items: DrawItem[] = [], behind = behindHills(ctx, projection, layout?.floors);
-  const actorPoints = actors.map(({ x, z, local }) => ({ x, z, local }));
   const seated = new Map(actors.filter((actor) => actor.seatPropId).map((actor) => [actor.seatPropId!, actor]));
-  const localActor = actorPoints.find(actor => actor.local);
-  // Match the 3D renderer: normal play follows the local character, while
-  // editor views use their camera focus supplied by the caller.
+  const localActor = everybody.find(person => person.local);
   const zones = layout?.zones ?? [];
   const covered = coveredZones(zones, localActor, zoneVisibility.editing, MAP2D_ZONE_ROOFS_ENABLED);
   // Every room's props stay visible, in play and in the editors (Gather-style); no room is isolated.
@@ -74,7 +70,7 @@ export function drawMap2dSceneOverlay(
     if (!wall || door.kind === "opening") continue;
     const progress = map2dDoorProgress(door.id,
       wall.x + (wall.axis === "horizontal" ? door.offset : 0),
-      wall.z + (wall.axis === "vertical" ? door.offset : 0), actorPoints, nowMs, roomOccupied(doorRoom(door.id, zones), actorPoints));
+      wall.z + (wall.axis === "vertical" ? door.offset : 0), everybody, nowMs, roomOccupied(doorRoom(door.id, zones), everybody));
     doorProgress.set(door.id, progress.progress);
     doorAnimationActive ||= progress.animating;
   }
@@ -137,14 +133,11 @@ export function drawMap2dSceneOverlay(
       draw: hidden(() => drawMap2dProp(ctx, projection, prop)) });
   }
   for (const actor of actors) {
-    const dx = actor.x - projection.center.x;
-    const dz = actor.z - projection.center.z;
-    if (dx * dx + dz * dz > MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M * MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M) continue;
     items.push({ depth: actor.seatPropId ? actor.z : actorSortDepth(actor, deepObstacles), elevation: actor.elevation ?? 0, order: 2,
       draw: behind({ x: actor.x, z: actor.z, halfWidthM: PERSON_HALF_WIDTH_M, halfDepthM: 0 })(() => actor.draw(ctx, projection)) });
   }
   items.sort((a, b) => a.depth - b.depth || a.elevation - b.elevation || a.order - b.order);
-  for (const item of items) item.draw(actorPoints);
+  for (const item of items) item.draw(everybody);
   drawMap2dFrostedZones(ctx, projection, frostedZones(zones, localActor, zoneVisibility.lockedZoneIds ?? [], zoneVisibility.editing));
   return doorAnimationActive;
 }

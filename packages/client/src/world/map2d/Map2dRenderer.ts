@@ -34,6 +34,7 @@ import {
 import type { DomeEntry } from "../proximityGroupShape";
 import { drawMap2dProximityDomes } from "./map2dProximityDome";
 import { drawMap2dSceneOverlay } from "./map2dSceneOverlay";
+import { personOnScreen } from "./map2dVisiblePeople";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
 import { petSpriteAnimationRedrawDue } from "./petSpriteGeometry";
 import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, map2dPropVisualBox, type Map2dPropMove } from "./map2dPropEditing";
@@ -364,14 +365,8 @@ export class Map2dRenderer {
       0,
       this.portraits.revision + this.petSprites.revision,
     );
-    let animatingSprite = false;
-    for (const player of this.playerFrames.players.values()) {
-      if (player.visual.danceElapsedS !== undefined || (player.petId && player.visual.motion === "walking") ||
-          (state.idleAnimationsEnabled && !player.vehicleId && player.visual.motion === "idle" && player.characterId && this.portraits.idleCycleMs(player.characterId))) {
-        animatingSprite = true;
-        break;
-      }
-    }
+    const animatingSprite = [...this.playerFrames.players.values()].some((player) => personOnScreen(p, player) && (player.visual.danceElapsedS !== undefined || (player.petId && player.visual.motion === "walking") ||
+      (state.idleAnimationsEnabled && !player.vehicleId && player.visual.motion === "idle" && player.characterId && this.portraits.idleCycleMs(player.characterId))));
     const spriteAnimationDue = state.presentation !== "simplified" && petSpriteAnimationRedrawDue(animatingSprite, state.nowMs, this.lastSpriteAnimationDrawMs);
     const propTick = state.reduceMotion ? 0 : propAnimationTick(state.nowMs);
     const propAnimationDue = state.presentation !== "simplified" && propTick !== this.lastPropAnimationTick && this.propsMove;
@@ -464,8 +459,7 @@ export class Map2dRenderer {
       movingVehicleProps,
       undefined,
       state.layout?.props,
-      state.presentation === "simplified" ? undefined : actors => { doorAnimationActive = drawMap2dSceneOverlay(ctx, p, visibleProps, this.staticLayout, actors,
-        state.nowMs, state.editing ? p.center : undefined, {
+      state.presentation === "simplified" ? undefined : (actors, everybody) => { doorAnimationActive = drawMap2dSceneOverlay(ctx, p, visibleProps, this.staticLayout, actors, everybody, state.nowMs, {
           editing: Boolean(state.editing),
           editProps: Boolean(state.editProps),
           currentPrivateZoneId: state.currentPrivateZoneId,

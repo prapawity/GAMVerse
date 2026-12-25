@@ -13,6 +13,8 @@ import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
 import { map2dRestingPlayers } from "./map2dRestingPlayers";
 import { map2dPetActor } from "./map2dPetDrawing";
 import type { PetSpriteAtlases } from "./petSpriteAtlases";
+import { personOnScreen } from "./map2dVisiblePeople";
+import type { Map2dActorPoint } from "./map2dWallDrawing";
 export type { Map2dPlayer } from "./map2dAvatarVisual";
 export type Map2dDecoration = { sessionId: string; text: string; expiresAtMs: number };
 const FULL_CIRCLE_RAD = Math.PI * 2;
@@ -20,7 +22,6 @@ const AVATAR_RING_GAP_PX = 4;
 const DECORATION_GAP_PX = 20;
 const DECORATION_RISE_PX = 12;
 const DECORATION_ANIMATION_PERIOD_MS = 600;
-const MAP2D_ACTOR_RENDER_DISTANCE_M = 60;
 
 export type Map2dSceneActor = {
   x: number;
@@ -69,19 +70,14 @@ export function drawMap2dDynamic(
   _movingVehicleProps: readonly RoomLayoutProp[] = [],
   hiddenNameIds: ReadonlySet<string> = new Set(),
   layoutProps: readonly RoomLayoutProp[] = [],
-  drawScene?: (actors: readonly Map2dSceneActor[]) => void,
+  /** Gets the actors to draw, and where everybody is, for doors and rooms. */
+  drawScene?: (actors: readonly Map2dSceneActor[], everybody: readonly Map2dActorPoint[]) => void,
   afterScene?: () => void,
   petSprites?: PetSpriteAtlases,
   idleAnimationsEnabled = false,
 ): void {
-  players = map2dRestingPlayers(players, layoutProps);
-  const renderDistanceSquared = MAP2D_ACTOR_RENDER_DISTANCE_M * MAP2D_ACTOR_RENDER_DISTANCE_M;
-  players = new Map(Array.from(players).filter(([id, player]) => {
-    if (id === localId || presentation === "simplified") return true;
-    const dx = player.x - p.center.x;
-    const dz = player.z - p.center.z;
-    return dx * dx + dz * dz <= renderDistanceSquared;
-  }));
+  const everybody = map2dRestingPlayers(players, layoutProps);
+  players = new Map(Array.from(everybody).filter(([id, player]) => id === localId || personOnScreen(p, player)));
   if (presentation !== "simplified") {
     portraits?.setActiveCharacters(Array.from(players.values(), player => player.characterId).filter(isUploadedCharacter));
     petSprites?.setActivePets(Array.from(players.values(), player => player.petId));
@@ -99,7 +95,7 @@ export function drawMap2dDynamic(
     const pet = map2dPetActor(id, player, petSprites, nowMs);
     if (pet) actors.push(pet);
   }
-  if (drawScene) drawScene(actors);
+  if (drawScene) drawScene(actors, Array.from(everybody, ([id, { x, z }]) => ({ x, z, local: id === localId })));
   else for (const actor of actors.sort((a, b) => a.z - b.z)) actor.draw(ctx, p);
   afterScene?.();
   const tags = placeMap2dNameTags(ctx, p, players, localId, speaking, hiddenNameIds), named = new Set(tags.map((tag) => tag.sessionId));

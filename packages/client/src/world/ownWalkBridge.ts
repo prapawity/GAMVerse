@@ -28,8 +28,8 @@ export class OwnWalkBridge {
   private stands = false;
   private world: { of: RoomLayout; config: WorldConfig } | undefined;
 
-  /** The people to draw. `people` is a new map after every word of the office. Returns the same map, or a copy with the own figure further on. */
-  frame<Person extends Walker>(people: ReadonlyMap<string, Person>, ownId: string | null, keys: ReadonlySet<string>, walking: boolean, layout: RoomLayout | null, nowMs: number): ReadonlyMap<string, Person> {
+  /** The people to draw. `people` is a new map after every word of the office. Returns the same map, or a copy with the own figure further on, never faster than `topSpeedMps`. */
+  frame<Person extends Walker>(people: ReadonlyMap<string, Person>, ownId: string | null, keys: ReadonlySet<string>, walking: boolean, layout: RoomLayout | null, nowMs: number, topSpeedMps: number): ReadonlyMap<string, Person> {
     const own = ownId ? people.get(ownId) : undefined;
     if (!ownId || !own) { this.seen = []; this.shown = null; return people; }
     this.keys = walking ? [...keys].sort().join() : "";
@@ -39,7 +39,7 @@ export class OwnWalkBridge {
     if (!last || last.x !== own.x || last.z !== own.z) { this.news(own, nowMs); return people; }
     this.stands ||= told && nowMs - last.atMs >= BRIDGE_AFTER_MS;
     if (this.stands) return people;
-    const place = own.vehicleId || own.sittingPropId || !layout ? null : this.goOn(last, layout, nowMs);
+    const place = own.vehicleId || own.sittingPropId || !layout ? null : this.goOn(last, layout, nowMs, topSpeedMps);
     return place ? new Map(people).set(ownId, { ...own, x: place.x, z: place.z }) : people;
   }
 
@@ -53,13 +53,14 @@ export class OwnWalkBridge {
     this.stands = false;
   }
 
-  private goOn(last: Seen, layout: RoomLayout, nowMs: number): Position | null {
+  private goOn(last: Seen, layout: RoomLayout, nowMs: number, topSpeedMps: number): Position | null {
     const silentMs = nowMs - last.atMs;
     if (silentMs < BRIDGE_AFTER_MS || silentMs > BRIDGE_LIMIT_MS) { this.shown = null; return null; }
     const from = this.shown ?? last, sinceMs = nowMs - (this.shown ? this.stepAtMs : last.atMs);
     // Other keys or none: the figure waits where it is shown, and does not walk back to the last news.
     if (!this.keys || this.keys !== this.keysAtNews) return this.shown;
-    const speedMps = Math.hypot(this.pace.x, this.pace.z);
+    // Held-up news comes in bunches: a long way in a short time. Nobody is faster than the office lets them walk.
+    const speedMps = Math.min(topSpeedMps, Math.hypot(this.pace.x, this.pace.z));
     if (speedMps < 0.5) return this.shown;
     const next = movePlayer(from, { ...this.pace, sprint: false }, sinceMs / 1000, { ...this.worldOf(layout), movementSpeed: speedMps });
     const room = (place: Position) => zoneAtWithExitMargin(place, layout.zones)?.id;

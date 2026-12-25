@@ -13,7 +13,7 @@ function walk({ othersMove = false, heldUpAtMs = 480, untilMs = 800, keysAt = (_
     if (ms <= heldUpAtMs && ms % (3 * FRAME_MS) === 0) { known = ms * SPEED_MPS / 1000; people = new Map([["me", { x: known, z: 0, ...person }], ["you", { x: 9, z: 9 }]]); }
     else if (othersMove && ms % (3 * FRAME_MS) === 0) people = new Map(people);
     const keys = new Set(keysAt(ms));
-    shown.push(bridge.frame(people, "me", keys, keys.size > 0, layout, ms).get("me")!.x);
+    shown.push(bridge.frame(people, "me", keys, keys.size > 0, layout, ms, SPEED_MPS).get("me")!.x);
   }
   return { shown, end: shown.at(-1)!, known };
 }
@@ -37,6 +37,29 @@ test("not longer than half a second: then the word of the office counts", () => 
   assert.ok(Math.max(...shown) <= known + SPEED_MPS * BRIDGE_LIMIT_MS / 1000 + 0.1);
 });
 
+test("late news in two bunches is not taken for a sprint: the figure is never farther on than somebody can walk", () => {
+  const bridge = new OwnWalkBridge(), placeAt = (ms: number) => ms * SPEED_MPS / 1000, bunches = new Map([[880, 600], [976, 976]]);
+  let people = new Map([["me", { x: 0, z: 0 }]]), drawnOn = 0;
+  for (let ms = 0; ms <= 1_440; ms += FRAME_MS) {
+    const newestMs = ms <= 480 ? ms : bunches.get(ms);
+    if (newestMs !== undefined) people = new Map([["me", { x: placeAt(newestMs), z: 0 }]]);
+    const { x } = bridge.frame(people, "me", new Set(["KeyD"]), true, map(), ms, SPEED_MPS).get("me")!;
+    assert.ok(x <= placeAt(ms) + 1e-6, `${x} m after ${ms} ms, possible are ${placeAt(ms)}`);
+    if (ms > 976) drawnOn = Math.max(drawnOn, x - placeAt(976));
+  }
+  assert.ok(drawnOn > 2, "it still goes on while the news is held up");
+});
+
+test("with other keys the pace of the old ones does not count", () => {
+  const bridge = new OwnWalkBridge();
+  const at = (x: number, z: number, key: string, ms: number) => bridge.frame(new Map([["me", { x, z }]]), "me", new Set([key]), true, map(), ms, SPEED_MPS);
+  for (let ms = 0; ms <= 480; ms += 48) at(ms * SPEED_MPS / 1000, 0, "KeyD", ms);
+  const last = new Map([["me", { x: 2.88, z: 0.02 }]]), still = (ms: number) => bridge.frame(last, "me", new Set(["KeyS"]), true, map(), ms, SPEED_MPS).get("me")!.x;
+  // The news before this one was more than the measured time ago: nothing says yet how fast one walks down.
+  still(780);
+  assert.equal(still(900), 2.88);
+});
+
 test("without the key, or with another key, it goes no step further", () => {
   for (const other of [[], ["KeyA"]]) {
     const { shown } = walk({ keysAt: ms => ms < 640 ? ["KeyD"] : other });
@@ -54,7 +77,7 @@ test("a wall and the border of a room stop it as the office would", () => {
 
 test("a good line, a seat and a vehicle change nothing", () => {
   const people = new Map([["me", { x: 1, z: 1 }]]), bridge = new OwnWalkBridge();
-  assert.equal(bridge.frame(people, "me", new Set(["KeyD"]), true, map(), 0), people);
-  assert.equal(bridge.frame(people, null, new Set(), false, map(), 1), people);
+  assert.equal(bridge.frame(people, "me", new Set(["KeyD"]), true, map(), 0, SPEED_MPS), people);
+  assert.equal(bridge.frame(people, null, new Set(), false, map(), 1, SPEED_MPS), people);
   for (const person of [{ sittingPropId: "chair" }, { vehicleId: "car" }]) { const { end, known } = walk({ person }); assert.equal(end, known); }
 });

@@ -1,4 +1,5 @@
 import { Worker } from "node:worker_threads";
+import { logServerEvent } from "../infra/logger.js";
 import type { RouteSearchSnapshot, RouteSearchRequest, RouteSearchAdmission, RouteSearchResult, RouteWorkerResponse } from "./routeSearchProtocol.js";
 import { resolveRouteSearchWorkerPath } from "./routeSearchWorkerPath.js";
 
@@ -9,7 +10,7 @@ type WorkerLike = {
   on(event: "error", listener: (error: Error) => void): WorkerLike;
   on(event: "exit", listener: (code: number) => void): WorkerLike;
 };
-type PendingJob = { jobId: string; request: RouteSearchRequest; resolve: (result: RouteSearchResult | null) => void; timer?: ReturnType<typeof setTimeout>; settled?: boolean; finished?: boolean };
+type PendingJob = { jobId: string; request: RouteSearchRequest; resolve: (result: RouteSearchResult | null) => void; timer?: ReturnType<typeof setTimeout>; waitsForSnapshot?: string; settled?: boolean; finished?: boolean };
 type Slot = { worker?: WorkerLike; active?: PendingJob; snapshots: Set<string>; generation: number };
 type ResolvedOptions = Required<Omit<RouteSearchPoolOptions, "workerFactory">> & Pick<RouteSearchPoolOptions, "workerFactory">;
 export type RouteSearchPoolOptions = {
@@ -17,20 +18,24 @@ export type RouteSearchPoolOptions = {
   globalQueueLimit?: number;
   roomQueueLimit?: number;
   sessionQueueLimit?: number;
+  /** For one search, once the worker has started and knows the map. */
   workerTimeoutMs?: number;
+  /** For starting the worker and getting to know a map. A busy computer needs long for it, and a new worker no less. */
+  workerStartTimeoutMs?: number;
   snapshotLimit?: number;
   workerFactory?: () => WorkerLike;
 };
 
-const DEFAULTS = { workerCount: 2, globalQueueLimit: 512, roomQueueLimit: 256, sessionQueueLimit: 1, workerTimeoutMs: 2_000, snapshotLimit: 64 } as const;
-const HARD_CAPS = { workerCount: 4, globalQueueLimit: 1024, roomQueueLimit: 512, sessionQueueLimit: 4, workerTimeoutMs: 30_000, snapshotLimit: 256 } as const;
+const DEFAULTS = { workerCount: 2, globalQueueLimit: 512, roomQueueLimit: 256, sessionQueueLimit: 1, workerTimeoutMs: 2_000, workerStartTimeoutMs: 30_000, snapshotLimit: 64 } as const;
+const HARD_CAPS = { workerCount: 4, globalQueueLimit: 1024, roomQueueLimit: 512, sessionQueueLimit: 4, workerTimeoutMs: 30_000, workerStartTimeoutMs: 120_000, snapshotLimit: 256 } as const;
 const PRIORITY_CYCLE = ["interactive", "interactive", "follow", "interactive"] as const;
 const workerSnapshotLimit = 8;
 
 /**
  * Bounded process-local route worker pool. `cancel()` removes queued work only;
  * already-running synchronous A* work is allowed to finish and its result is
- * discarded. The hard worker timeout terminates/replaces a stuck worker.
+ * discarded. The hard worker timeout terminates/replaces a stuck worker; a new
+ * worker gets longer until it knows the map, or a busy computer would kill one after the other.
  */
 export class RouteSearchPool {
   private readonly options: ResolvedOptions;
@@ -53,6 +58,7 @@ export class RouteSearchPool {
       roomQueueLimit: clamp(options.roomQueueLimit, DEFAULTS.roomQueueLimit, HARD_CAPS.roomQueueLimit),
       sessionQueueLimit: clamp(options.sessionQueueLimit, DEFAULTS.sessionQueueLimit, HARD_CAPS.sessionQueueLimit),
       workerTimeoutMs: clamp(options.workerTimeoutMs, DEFAULTS.workerTimeoutMs, HARD_CAPS.workerTimeoutMs, 50),
+      workerStartTimeoutMs: clamp(options.workerStartTimeoutMs, DEFAULTS.workerStartTimeoutMs, HARD_CAPS.workerStartTimeoutMs, 50),
       snapshotLimit: clamp(options.snapshotLimit, DEFAULTS.snapshotLimit, HARD_CAPS.snapshotLimit),
       workerFactory: options.workerFactory,
     };
@@ -155,7 +161,8 @@ export class RouteSearchPool {
     const generation = ++slot.generation;
     let worker: WorkerLike;
     try { worker = this.options.workerFactory?.() ?? createNodeWorker(); }
-    catch {
+    catch (error) {
+      logServerEvent("realtime", "route.worker.start_failed", { reason: error instanceof Error ? error.message : String(error) });
       const retry = setTimeout(() => { if (!this.disposed && slot.generation === generation) this.spawn(slot); }, 100);
       retry.unref?.();
       return;
@@ -163,7 +170,12 @@ export class RouteSearchPool {
     slot.worker = worker; slot.snapshots.clear();
     worker.on("message", (message) => {
       if (slot.generation !== generation || slot.worker !== worker) return;
-      if (message.type === "snapshot-ready") { slot.snapshots.add(`${message.roomId}:${message.revision}`); return; }
+      if (message.type === "snapshot-ready") {
+        const key = `${message.roomId}:${message.revision}`, active = slot.active;
+        slot.snapshots.add(key);
+        if (active?.waitsForSnapshot === key) { active.waitsForSnapshot = undefined; this.limit(slot, active, this.options.workerTimeoutMs); }
+        return;
+      }
       if (message.type === "result" || message.type === "error") {
         const active = slot.active;
         if (!active || message.requestId !== active.request.requestId) return;
@@ -174,14 +186,21 @@ export class RouteSearchPool {
         this.dispatch();
       }
     });
-    worker.on("error", () => this.replace(slot, generation));
-    worker.on("exit", () => { if (slot.generation === generation) this.replace(slot, generation); });
+    worker.on("error", (error) => this.replace(slot, generation, error.message));
+    worker.on("exit", () => { if (slot.generation === generation) this.replace(slot, generation, "exit"); });
     this.dispatch();
   }
 
-  private replace(slot: Slot, generation: number) {
+  /** Gives the job this long from now. A worker that takes longer is stuck. */
+  private limit(slot: Slot, job: PendingJob, timeoutMs: number) {
+    clearTimeout(job.timer);
+    job.timer = setTimeout(() => this.replace(slot, slot.generation, "timeout", timeoutMs), timeoutMs);
+  }
+
+  private replace(slot: Slot, generation: number, reason: string, timeoutMs?: number) {
     if (this.disposed || slot.generation !== generation) return;
     const active = slot.active;
+    logServerEvent("realtime", "route.worker.replaced", { reason, timeoutMs, roomId: active?.request.roomId, starting: active && active.waitsForSnapshot !== undefined });
     if (active) { clearTimeout(active.timer); slot.active = undefined; this.finish(active); if (!active.settled) { active.settled = true; active.resolve(null); } }
     const worker = slot.worker; slot.worker = undefined; slot.generation += 1;
     void worker?.terminate();
@@ -199,12 +218,13 @@ export class RouteSearchPool {
       if (!snapshot || snapshot.revision !== job.request.revision) { this.finish(job); job.settled = true; job.resolve(null); continue; }
       const snapshotKey = `${snapshot.roomId}:${snapshot.revision}`;
       if (!slot.snapshots.has(snapshotKey)) {
+        job.waitsForSnapshot = snapshotKey;
         slot.worker.postMessage({ type: "snapshot", snapshot });
         slot.snapshots.add(snapshotKey);
         while (slot.snapshots.size > workerSnapshotLimit) slot.snapshots.delete(slot.snapshots.values().next().value!);
       }
       slot.active = job;
-      job.timer = setTimeout(() => this.replace(slot, slot.generation), this.options.workerTimeoutMs);
+      this.limit(slot, job, job.waitsForSnapshot === undefined ? this.options.workerTimeoutMs : this.options.workerStartTimeoutMs);
       slot.worker.postMessage({ type: "search", request: job.request });
     }
   }

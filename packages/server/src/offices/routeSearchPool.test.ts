@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { executeRouteSearch } from "./routeSearchExecution.js";
@@ -17,6 +17,7 @@ class FakeWorker extends EventEmitter {
     assert.ok(id, "expected a dispatched request");
     this.emit("message", { type: "result", requestId: id, result: { points: [{ x: 1, z: 2 }] } } satisfies RouteWorkerResponse);
   }
+  ready() { for (const { type, snapshot } of this.messages) if (type === "snapshot") this.emit("message", { type: "snapshot-ready", roomId: snapshot.roomId, revision: snapshot.revision } satisfies RouteWorkerResponse); }
   fail() { this.emit("error", new Error("worker crashed")); }
 }
 
@@ -91,10 +92,36 @@ test("worker timeout resolves active work and replaces the unresponsive worker",
   const workers: FakeWorker[] = [];
   const pool = new RouteSearchPool({ workerCount: 1, workerTimeoutMs: 50, workerFactory: () => { const worker = new FakeWorker(); workers.push(worker); return worker; } });
   pool.setSnapshot(snapshot);
+  const log = mock.method(console, "info", () => {});
   const submitted = pool.submit(request("timeout", "s"));
+  workers[0]!.ready();
+  assert.equal(await resolvesWithin(submitted.result, 1_000), true, "a worker that knows the map has the limit of a search");
   assert.equal(await submitted.result, null);
   await flush();
+  const logged = log.mock.calls.map(call => JSON.parse(String(call.arguments[0])));
+  log.mock.restore();
+  assert.deepEqual(logged.map(({ event, reason, starting }) => ({ event, reason, starting })), [{ event: "route.worker.replaced", reason: "timeout", starting: false }]);
   assert.equal(workers.length, 2); assert.equal(workers[0]!.terminated, true);
+  await pool.dispose();
+});
+
+test("a worker that starts slowly is waited for instead of being replaced by another one that starts as slowly", async () => {
+  const workers: FakeWorker[] = [];
+  const pool = new RouteSearchPool({ workerCount: 1, workerTimeoutMs: 50, workerStartTimeoutMs: 400, workerFactory: () => { const worker = new FakeWorker(); workers.push(worker); return worker; } });
+  pool.setSnapshot(snapshot);
+  const cold = pool.submit(request("cold", "s"));
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(workers.length, 1, "three times the limit of a search");
+  workers[0]!.ready(); workers[0]!.respond();
+  assert.ok(await cold.result);
+  // From now on it knows the map, so a search has its usual limit again; and so has a worker that never starts.
+  const stuck = pool.submit(request("stuck", "s"));
+  assert.equal(await resolvesWithin(stuck.result, 200), true);
+  assert.equal(workers.length, 2);
+  const never = pool.submit(request("never", "s"));
+  assert.equal(await resolvesWithin(never.result, 250), false);
+  assert.equal(await resolvesWithin(never.result, 400), true);
+  assert.equal(workers.length, 3);
   await pool.dispose();
 });
 

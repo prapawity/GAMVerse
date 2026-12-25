@@ -39,9 +39,9 @@ export type CameraEvent =
   | { type: "distance"; distanceM: number; maxDistanceM?: number }
   | { type: "elevation"; radians: number };
 
-export function createCameraState(campus: boolean, alignBehind = true): CameraState {
+export function createCameraState(campus: boolean, alignBehind = true, view: CameraState["view"] = "3d"): CameraState {
   return {
-    mode: "tpp", view: "3d", map2dScalePxPerM: MAP2D_DEFAULT_SCALE_PX_PER_M, following: true, followFacing: false, editing: false, campus, arrival: "awaiting-avatar", alignBehind,
+    mode: view === "2d" ? "map2d" : "tpp", view, map2dScalePxPerM: MAP2D_DEFAULT_SCALE_PX_PER_M, following: true, followFacing: false, editing: false, campus, arrival: "awaiting-avatar", alignBehind,
     distanceM: LIVE_OFFICE_FOCUS_DISTANCE_M, zoomRatio: CAMPUS_MAX_ZOOM_RATIO,
     elevationRad: campus ? MathUtils.degToRad(DEFAULT_CAMPUS_ELEVATION_DEG) : DEFAULT_TPP_ELEVATION_RAD,
   };

@@ -5,7 +5,6 @@ import { placeMap2dRoomSigns } from "./map2dRoomLabels";
 import { groundHeight, ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import {
   MAP2D_COLORS,
-  MAP2D_VIEW_STORAGE_KEY,
 } from "./constants";
 import { Map2dPlayerFrames } from "./map2dPlayerFrames";
 import { Map2dFrameChanges, spriteRedrawDue, writeMap2dFollowProjection } from "./map2dFrameChanges";
@@ -86,20 +85,6 @@ export type Map2dFrame = {
   proximityDomes?: readonly DomeEntry[];
   following?: boolean;
 };
-export function readMap2dPreference(): boolean {
-  try {
-    return localStorage.getItem(MAP2D_VIEW_STORAGE_KEY) === "2d";
-  } catch {
-    return false;
-  }
-}
-export function persistMap2dPreference(view: "2d" | "3d"): void {
-  try {
-    localStorage.setItem(MAP2D_VIEW_STORAGE_KEY, view);
-  } catch {
-    /* Storage-disabled devices keep the preference for this session. */
-  }
-}
 export class Map2dRenderer {
   readonly staticLayer = new Map2dStaticLayer();
   private readonly overviewLayer = new Map2dStaticLayer();

@@ -14,7 +14,7 @@ export const MAP2D_PINCH_FACTOR_PER_PX = 0.01;
 export const MAP2D_SCALE_BUCKETS_PER_UNIT = 4;
 export const MAP2D_BITMAP_MAX_EDGE_PX = 4096;
 export const LOCATE_PULSE_MS = 3000;
-export const MAP2D_VIEW_STORAGE_KEY = "gammyverse.camera.view";
+export const MAP2D_VIEW_STORAGE_KEY = "gammyverse.map.view";
 export const MAP2D_TOGGLE_KEY_CODE = "KeyN";
 export const MAP2D_COLORS = {
   outside: "#070b1a",

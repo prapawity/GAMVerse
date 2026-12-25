@@ -28,7 +28,7 @@ Captured from a local Compose stack with one test account, so the voice, multi-u
 
 1. Start the stack with `docker compose up -d` and open **https://localhost:5173** (see [Run locally](#run-locally)).
 2. Register, then create an office. Pick the headcount, name each team and choose a furnished starter.
-3. Move with `W A S D` (hold Shift to sprint, Space to jump). Click the map to auto-walk. `V` toggles first/third person, `N` toggles 2D/3D, `M` opens the zone map.
+3. Move with `W A S D` (hold Shift to sprint, Space to jump). Click the map to auto-walk. `V` toggles first/third person, `N` switches between the 2D map, on which an office opens, and 3D (your choice is remembered on this device), `M` opens the zone map.
 4. Walk into a meeting room or next to a teammate. Voice joins automatically; the microphone and camera stay off until you turn them on.
 5. Open **Share office** to invite teammates, `Cmd/Ctrl+K` to search people and rooms, and **Edit Map / Props** to rearrange the campus.
 

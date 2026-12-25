@@ -3,6 +3,7 @@ import { EntryProblem } from "../entry/EntryPage";
 import { DeviceSelect, LevelMeter } from "../frame/DeviceParts";
 import { Button, CameraTile, Choice, Switch } from "../kit";
 import type { CameraBackgroundMode } from "../media/cameraBackground";
+import { ConnectionTest, type ConnectionTestProps } from "../media/ConnectionTest";
 import { chosenDevice, deviceLists } from "../office/devices";
 import { browserTrial, DeviceTrial } from "../office/deviceTrial";
 import { playTrialSound } from "../office/trialSound";
@@ -15,12 +16,14 @@ export interface DeviceCheckProps {
   camera: string; mic: string; speaker: string; background: CameraBackgroundMode; lessNoise: boolean;
   /** Our own filter does not run on this computer. */
   noiseFallback: boolean;
+  /** The office whose line can be tried; without one there is no test. */
+  line?: ConnectionTestProps;
   onDevice(kind: "mic" | "camera" | "speaker", id: string): Promise<void>; onBackground(mode: CameraBackgroundMode): Promise<void>; onLessNoise(on: boolean): void;
 }
 const maySpeaker = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
 
 /** Mic, camera and speaker of this computer. The trial starts with a press, so that no camera light surprises anybody, and nothing is sent. */
-export function DeviceCheck({ camera, mic, speaker, background, lessNoise, noiseFallback, onDevice, onBackground, onLessNoise }: DeviceCheckProps) {
+export function DeviceCheck({ camera, mic, speaker, background, lessNoise, noiseFallback, line, onDevice, onBackground, onLessNoise }: DeviceCheckProps) {
   const say = useWords(), [found, setFound] = useState<readonly MediaDeviceInfo[]>([]), [trying, setTrying] = useState(false), [picture, setPicture] = useState<MediaStream | null>(null), [level, setLevel] = useState(0), [micOpen, setMicOpen] = useState(false), [faults, setFaults] = useState<DeviceFaults>(NO_FAULTS), [tries, setTries] = useState(0), [note, setNote] = useState<{ said: Said; problem: boolean } | null>(null), video = useRef<HTMLVideoElement>(null);
   const look = useMemo(() => () => { void navigator.mediaDevices?.enumerateDevices().then(setFound, () => undefined); }, []);
   const [trial] = useState(() => new DeviceTrial(browserTrial, {
@@ -57,5 +60,6 @@ export function DeviceCheck({ camera, mic, speaker, background, lessNoise, noise
     <Choice<CameraBackgroundMode> look="short" nameShown name={say("settings.behindMe")} value={background} onChoose={(mode) => tried(onBackground(mode), ["media.behindFailed"])}
       answers={[{ value: "off", word: say("settings.behindReal") }, { value: "blur", word: say("settings.behindBlurred") }, { value: "image", word: say("settings.behindPicture") }]} />
     <Switch word={say("settings.lessNoise")} help={say(noiseFallback ? "set.noiseFallback" : "settings.lessNoiseHelp")} on={lessNoise} onChange={onLessNoise} />
+    {line && <ConnectionTest {...line} />}
   </>;
 }

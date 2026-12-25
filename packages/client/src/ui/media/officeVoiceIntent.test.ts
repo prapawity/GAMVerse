@@ -85,3 +85,10 @@ test("a status that switches voice off wins over every return", () => {
 test("somebody whose line is lost is not in the office", () => {
   assert.deepEqual([...onlineUsernames([{ username: "ann", presence: "online" }, { username: "bob", presence: "away" }])], ["ann"]);
 });
+
+test("the watcher of the microphone hears where the person belongs, and the same people after a loss are no new conversation", () => {
+  const f = office(), heard: string[] = []; f.intent.onArrived = ({ admitted, newLease }, maySpeak) => heard.push(`${admitted ? "in" : "out"}${newLease ? " new" : ""}${maySpeak ? " speaks" : ""}`);
+  f.says(talk(["me", "ann"], { kind: "meeting", lease: "first" })); f.says(alone()); assert.deepEqual(heard, ["in new speaks", "out"]);
+  f.says(talk(["me", "ann"], { kind: "meeting", lease: "first" })); f.session.setMuted(false); f.lose(); heard.length = 0;
+  f.says(talk(["me", "ann"], { id: "talk-2", kind: "meeting", incarnation: "run-2", lease: "second" })); assert.deepEqual(heard, ["in speaks"]);
+});

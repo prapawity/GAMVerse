@@ -54,12 +54,13 @@ function SoundAndCamera() {
       <Switch word={say("settings.lessNoise")} help={say("settings.lessNoiseHelp")} on={lessNoise} onChange={wishes.setLessNoise} />
       <Switch word={say("settings.messageSound")} on={messageSound} onChange={wishes.setMessageSound} />
       <MoreSettings icon="lock" word="settings.permissions" tool="permissions" />
+      <MoreSettings icon="line" word="check.start" tool="connection" />
     </PanelPart>
   </Pages>;
 }
 
 /** What few people change has a window of its own. */
-function MoreSettings({ icon, word, tool }: { icon: IconName; word: "settings.moreScreen" | "settings.permissions"; tool: OtherTool }) {
+function MoreSettings({ icon, word, tool }: { icon: IconName; word: "settings.moreScreen" | "settings.permissions" | "check.start"; tool: OtherTool }) {
   const say = useWords(), wishes = useWishes();
   return <Button wide="start" icon={icon} word={say(word)} onPress={() => wishes.openTool(tool)} />;
 }

@@ -7,6 +7,9 @@ import { officePeopleEndpoint } from "./officePeopleEndpoint.js";
 import { deskAssignmentControl } from "../http/deskAssignmentControl.js";
 import { conversationTokenEndpoint } from "./conversationEndpoint.js";
 import { startMediaAudienceChecks } from "./mediaAudienceChecks.js";
+import { connectionCheckEndpoint } from "./connectionCheckEndpoint.js";
+import { voiceProblemEndpoint } from "./voiceProblemEndpoint.js";
+import { startVoiceServerWatch } from "../media/voiceServerWatch.js";
 import { spotlightTokenEndpoint } from "./spotlightEndpoint.js";
 import { defineServer, matchMaker } from "@colyseus/core";
 import { OFFICE_MAP_PATH, isOfficeId } from "@gammyverse/shared";
@@ -26,6 +29,7 @@ const serviceToken = process.env.INTERNAL_SERVICE_TOKEN ?? "";
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Realtime PORT must be a valid port.");
 if (process.env.NODE_ENV === "production" && Buffer.byteLength(serviceToken) < 32) throw new Error("INTERNAL_SERVICE_TOKEN must contain at least 32 characters in production.");
 
+const voiceServer = startVoiceServerWatch();
 const stop = new RealtimeStop(() => OfficeRoom.connectedPeople());
 matchMaker.controller.exposedMethods = OFFICE_JOIN_METHODS;
 const server = defineServer({
@@ -64,7 +68,7 @@ const server = defineServer({
         try { await databaseIsReady(); ready = true; }
         catch { ready = false; }
       }
-      return { ready, ...OfficeRoom.getOperationsCounts(), recentErrorCount: getRecentServerErrorCount() };
+      return { ready, ...OfficeRoom.getOperationsCounts(), recentErrorCount: getRecentServerErrorCount(), voice: voiceServer.current() };
     }));
     app.post("/internal/offices/map", async (request: AuthRequest, response: AuthResponse) => {
       if (!authorizedServiceCall(request)) { response.sendStatus(401); return; }
@@ -106,10 +110,12 @@ const server = defineServer({
       app.post("/media/private-token", conversationTokenEndpoint("private"));
       app.post("/media/proximity-token", conversationTokenEndpoint("proximity"));
       app.post("/media/moderate", mediaModerationEndpoint);
+      app.post("/media/check", connectionCheckEndpoint({ voiceAnswers: async () => { await voiceServer.look(); return voiceServer.current().answers; } }));
+      app.post("/media/problem", voiceProblemEndpoint());
     app.get("/health/live", (_request: AuthRequest, response: AuthResponse) => response.json({ status: "ok", service: "realtime" }));
     app.get("/health/ready", async (_request: AuthRequest, response: AuthResponse) => {
       if (stop.stopping) { response.status(503).json({ status: "stopping", service: "realtime" }); return; }
-      try { await databaseIsReady(); response.json({ status: "ready", service: "realtime" }); }
+      try { await databaseIsReady(); response.json({ status: "ready", service: "realtime", voice: voiceServer.word() }); }
       catch { response.status(503).json({ status: "unavailable", service: "realtime" }); }
     });
   },

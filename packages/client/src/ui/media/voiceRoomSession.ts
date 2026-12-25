@@ -2,9 +2,10 @@ import { enableDevice } from "./deviceFallback";
 import { mediaControlError, voiceConnectionError, type MediaControlSource } from "./mediaControlError";
 import type { RoomEvent, LocalTrack, LocalTrackPublication, RoomEventCallbacks, TrackEvent } from "livekit-client";
 import { isVoiceAuthorizationDenied, isVoiceSignInEnded } from "./voiceToken";
+import { isStillCaptured, type RetainedTrack } from "./retainedTrack";
 import { keepsAudience, voiceTargetKey, type VoiceTarget } from "./voiceTarget";
 import { VoicePathTrust } from "./voicePath";
-import { retainable, VOICE_CAMERA_SOURCE, VOICE_MICROPHONE_SOURCE, VOICE_SCREEN_SHARE_SOURCE, type RetainedTrack } from "./voiceMediaTracks";
+import { retainable, VOICE_CAMERA_SOURCE, VOICE_MICROPHONE_SOURCE, VOICE_SCREEN_SHARE_SOURCE } from "./voiceMediaTracks";
 import { VoiceTries } from "./voiceProblem";
 import { browserTimer, leftInTime, VOICE_CONNECT_LIMITS, VOICE_FAILURE_REASON_LIMIT_MS, VOICE_MEDIA_RELEASE_ATTEMPTS, VOICE_REPAIR_SPREAD_MS, voiceRetryDelayMs, voiceTicketLimitMs, type Schedule } from "./voiceRetry";
 import { VoiceRoomLine } from "./voiceRoomLine";
@@ -206,7 +207,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.publish({ connected: false, busy: false });
     if (room && preserveMedia && room.localParticipant.audioTrackPublications && room.localParticipant.videoTrackPublications
       && room.localParticipant.publishTrack && room.localParticipant.unpublishTrack) {
-      this.retainedTracks = this.retainedTracks.filter(({ track }) => track.mediaStreamTrack.readyState === "live");
+      this.retainedTracks = this.retainedTracks.filter(isStillCaptured);
       const publications = [...room.localParticipant.audioTrackPublications.values(), ...room.localParticipant.videoTrackPublications.values()];
       const retained = new Map(this.retainedTracks.map(item => [item.track, item]));
       for (const publication of publications) {
@@ -307,7 +308,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
         if (!publication.isDesired) publication.setSubscribed(true);
   }
   private async restoreRetainedTracks(room: R, generation: number): Promise<Error | null> {
-    const tracks = this.retainedTracks.filter(({ track }) => track.mediaStreamTrack.readyState === "live");
+    const tracks = this.retainedTracks.filter(isStillCaptured);
     this.retainedTracks = [];
     try {
       for (const { track, source, options } of tracks) {
@@ -463,7 +464,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     bind(events.LocalTrackUnpublished, publication => {
       if (!this.current(generation, room)) return;
       const item = retainable(publication, this.state.muted);
-      if (item?.track.mediaStreamTrack.readyState === "live") this.retainedTracks = [...this.retainedTracks.filter(({ track }) => track !== item.track), item];
+      if (item && isStillCaptured(item)) this.retainedTracks = [...this.retainedTracks.filter(({ track }) => track !== item.track), item];
       this.listener.localTracksChanged?.(room);
     });
     bind(events.TrackSubscribed, (track, publication, participant) => {
@@ -508,8 +509,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     if (source === VOICE_MICROPHONE_SOURCE ? this.state.muted : this.runningControl?.source === source) return;
     if (!(source in MUTED_BY_COLLEAGUE_LABELS)) return;
     if (source === VOICE_MICROPHONE_SOURCE) this.publish({ muted: true });
-    const labels = publication.track && this.endedTracks.has(publication.track) ? DEVICE_STOPPED_LABELS : MUTED_BY_COLLEAGUE_LABELS;
-    this.listener.notice?.(labels[source]);
+    const stopped = publication.track && this.endedTracks.has(publication.track) ? source : undefined;
+    this.listener.notice?.((stopped ? DEVICE_STOPPED_LABELS : MUTED_BY_COLLEAGUE_LABELS)[source], stopped);
   }
   control(run: (room: R) => Promise<unknown>, source?: MediaControlSource): Promise<void> {
     if (!this.target || this.suspended || this.disposed) return Promise.resolve();

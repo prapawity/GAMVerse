@@ -26,7 +26,7 @@ export interface Step {
  * nobody lasts for hours, so it does not hide a knock or a call; the bar says it meanwhile (inBar).
  */
 export const ORDER = [
-  "lost", "elsewhere", "soundHeld", "deviceProblem", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer",
+  "lost", "elsewhere", "soundHeld", "deviceProblem", "ownMic", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer", "micNews",
   "noWay", "trouble", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "hearsNobody", "speech", "deskGiven", "news",
   "besideTalk", "freeDesk", "weak", "seatHint", "furnish", "talk", "appointment", "notFree", "seat", "none",
 ] as const;
@@ -50,6 +50,7 @@ function ofMatter(matter: Matter): Step {
   switch (matter.kind) {
     case "soundHeld": return step({ kind: matter.kind, icon: "sound", off: true, look: "problem", asks: true, text: ["step.soundHeld"], sub: [["step.soundHeldHelp"]], main: act("sound", ["step.soundOn"], "unlockSound") });
     case "deviceProblem": return step({ kind: matter.kind, of: `${matter.device} ${matter.why}`, icon: matter.device, off: true, look: "problem", asks: true, text: PROBLEMS[matter.device][matter.why], sub: [PROBLEM_HELP[matter.why]], main: act("turn", ["tryAgain"], "tryDeviceAgain", matter.device), others: [act("close", ["notNow"], "putAway", `deviceProblem ${matter.device} ${matter.why}`)] });
+    case "ownMic": case "micNews": return step({ kind: matter.kind, of: matter.id, icon: "mic", off: true, look: matter.kind === "ownMic" ? "problem" : undefined, asks: true, text: matter.text, sub: [], main: matter.acts[0], others: matter.acts.slice(1) });
     case "recordAsk": return step({ kind: matter.kind, of: matter.id, icon: "record", asks: true, text: ["step.recordAsk", { name: matter.name }], sub: [["step.recordAskHelp"], ["record.what", { name: matter.name }], ["record.limit", { name: matter.name }]], main: act("tick", ["step.agree"], "answerRecording", matter.id, true), others: [act("close", ["step.decline"], "answerRecording", matter.id, false)] });
     case "knock": return step({ kind: matter.kind, of: matter.id, icon: "bell", asks: true, text: ["step.knock", { name: matter.name }], sub: [["step.knockHelp"]], main: act("tick", ["door.letIn"], "answerKnock", matter.id, true), others: [act("close", ["notNow"], "answerKnock", matter.id, false)] });
     case "call": return step({ kind: matter.kind, of: matter.id, icon: "bell", asks: true, text: [matter.inRoom ? "meet.wants" : "step.call", { name: matter.name }], sub: [...(matter.inRoom ? [["meet.wantsHelp"] as const] : []), ["step.callUntil", { time: clock(matter.untilMs) }]], main: act("walk", ["call.goNow"], "answerCall", matter.id, "go"), others: [act("letter", ["call.answerInWriting"], "answerCall", matter.id, "write"), act("close", ["notNow"], "answerCall", matter.id, "no")] });

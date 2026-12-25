@@ -12,6 +12,7 @@ import { speak, type Said } from "../frame/said";
 import type { useJourneys } from "../journeys/useJourneys";
 import type { CameraBackgroundMode } from "../media/cameraBackground";
 import type { LocalPreviewTile } from "../media/localPreviewTile";
+import type { MicrophoneFacts } from "../media/microphoneCare";
 import type { MicrophoneAfterLoss } from "../media/officeVoiceIntent";
 import type { useRemoteMediaViewer } from "../media/useRemoteMediaViewer";
 import { useVoiceNotice } from "../media/useVoiceNotice";
@@ -30,6 +31,7 @@ import { missedOf } from "./activity";
 import { chatsOf } from "./chats";
 import { deviceTrouble } from "./englishNews";
 import { mattersOf, shownMatters } from "./matters";
+import { deliversNothing, ownMicMatter, ownMicNotice } from "./ownMic";
 import { officeFrameState, whyNoVoice, type OfficeRole, type OfficeSource } from "./officeFrameState";
 import { withCampusNames } from "../places/campusNames";
 import { shownZones } from "../places/shownZones";
@@ -70,7 +72,7 @@ export interface OfficeStageProps {
   readonly following: { readonly sessionId: string; readonly name: string } | null; readonly followers: readonly { readonly followerSessionId: string; readonly followerName: string }[];
   readonly waves: ReturnType<typeof useWaves>["waves"]; readonly social: ReturnType<typeof useOfficeSocial>; readonly air: OnAir | null;
   readonly recording: ReturnType<typeof useMeetingRecording>; readonly viewer: ReturnType<typeof useRemoteMediaViewer>;
-  readonly voice: { readonly connected: boolean; readonly busy: boolean; readonly reconnecting: boolean; readonly problem: VoiceProblem | null; readonly micAfterLoss: MicrophoneAfterLoss | null; /** The office line is lost, and the sound still gets through. */ readonly held: boolean; readonly mic: boolean; readonly camera: boolean; readonly screen: boolean; readonly own: readonly LocalPreviewTile[]; readonly notice: string | null; readonly error: string | null; readonly headphonesOff: boolean; readonly soundBlocked: boolean; loudnessOf(username: string): number };
+  readonly voice: { readonly connected: boolean; readonly busy: boolean; readonly reconnecting: boolean; readonly problem: VoiceProblem | null; readonly micAfterLoss: MicrophoneAfterLoss | null; /** The office line is lost, and the sound still gets through. */ readonly held: boolean; readonly mic: boolean; readonly micFacts: MicrophoneFacts; readonly camera: boolean; readonly screen: boolean; readonly own: readonly LocalPreviewTile[]; readonly notice: string | null; readonly error: string | null; readonly headphonesOff: boolean; readonly soundBlocked: boolean; loudnessOf(username: string): number };
   readonly devices: { readonly camera: string; readonly mic: string; readonly speaker: string; readonly background: CameraBackgroundMode; readonly lessNoise: boolean };
   readonly invite: { readonly link: string | null; readonly busy: boolean; readonly failed: boolean };
   readonly look: MapLook; readonly throughEyes: boolean; readonly google: boolean; readonly mayInstall: boolean;
@@ -144,7 +146,7 @@ export function OfficeStage(props: OfficeStageProps) {
     following: props.following && { person: here.find(([session]) => session === props.following!.sessionId)?.[1].username ?? props.following.sessionId, name: props.following.name }, followers: quiet ? [] : props.followers,
     waves: quiet ? [] : props.waves, offers: meetOffers.offers, offersNowMs: meetOffers.nowMs, meetNotice: meetOffers.notice, meetError: meetOffers.error,
     room: { snapshot: door, name: door ? speakPlace(zones.find((zone) => zone.id === door.zoneId)) : "", error: privateAccess.error }, recording,
-    voice: { line: lost ? null : voiceLine, notice: voice.notice, error: voice.error, hearsNothing: voice.headphonesOff || statusVoice === "off" },
+    voice: { line: lost ? null : voiceLine, notice: voice.notice, error: voice.error, hearsNothing: voice.headphonesOff || statusVoice === "off", ownMic: ownMicMatter(ownMicNotice(voice.micFacts, voice.micAfterLoss !== null), say("sound.unnamed")) },
     deskNews: { changed: props.desk.news ? props.desk.myZoneId ? "given" : "gone" : null, freeDesk: props.desk.freeZoneId, problem: props.desk.problem },
     seat: journeys.seat, seated: Boolean(here.find(([session]) => session === line.mySession)?.[1].sittingPropId), beside, bookings: bookings.news, saveProblem: props.saveProblem,
   });
@@ -159,7 +161,7 @@ export function OfficeStage(props: OfficeStageProps) {
     myDeskZone: props.desk.myZoneId, following: props.following?.sessionId ?? null, speaking: { now: social.spotlight.usernames, asked: social.spotlightRequests.outgoing.map((request) => request.targetUsername), air: props.air },
     conversation, mode, talkSinceMs: since.current.atMs, locked: door?.locked ?? null, mayLock: Boolean(door?.capabilities.lock || door?.capabilities.unlock),
     recording: recording.state === "recording" || recording.state === "finalizing" ? { name: recording.isRequester ? user.nickname ?? me : recording.requesterName, mine: recording.isRequester } : null,
-    voice: { ...voice, unsure: voiceWhileLost === "unsure", present: voice.connected ? viewer.present : null, mayShare: maySharesScreen, trouble: trouble ? { [trouble.device]: trouble.why } : {} }, screens, seenScreen,
+    voice: { ...voice, micUnheard: deliversNothing(voice.micFacts), unsure: voiceWhileLost === "unsure", present: voice.connected ? viewer.present : null, mayShare: maySharesScreen, trouble: trouble ? { [trouble.device]: trouble.why } : {} }, screens, seenScreen,
     reservations: bookings.reservations, bookingBusy: bookings.busy, booked: bookings.done, dayMs, matters, invite: { link: props.invite.link, busy: props.invite.busy, problem: props.invite.failed ? say("media.failed") : null },
     chats: (people) => chatsOf({ ...chat, me, people, openId: reading, online: !lost, newWhenOpened: ui.chat?.unread ?? 0 }),
     missed: activities.state === "ready" ? { state: "ready", items: missedOf(activities.items, props.waves, me, nameOfUser, (username) => pictures.get(username) ?? null, (said) => speak(say, said)) } : activities,

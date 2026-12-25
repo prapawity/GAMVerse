@@ -1,11 +1,13 @@
 import { NO_PLACE_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
 import type { LocalAudioTrack, LocalTrackPublication, RemoteAudioTrack, Room, RoomEvent } from "livekit-client";
 import { endOfClose, triesAgain } from "../connection/officeRejoin";
+import type { MicrophoneCare } from "./microphoneCare";
 import { voiceParticipantUsername } from "./mediaIdentity";
 import { createOfficeMediaSession } from "./officeMediaSession";
 import type { OfficeVoiceIntent } from "./officeVoiceIntent";
 import type { RemoteAudioOutput } from "./remoteAudioOutput";
 import { remoteSoundSource } from "./remoteAudioVolume";
+import type { VoiceProblemReporter } from "./voiceProblemReport";
 import type { VoiceAudience } from "./voiceAudience";
 import { PLANNED_RESTART_HOLD_MS, type VoiceHold } from "./voiceHold";
 import { bindPageSuspension, bindRetryTriggers, type PageLike } from "./voicePageLifecycle";
@@ -31,17 +33,26 @@ export interface OfficeVoiceParts {
   reportActivity(room: Room | null): void;
   prepareMicrophone(room: Room, track: LocalAudioTrack): void;
   notice(message: string): void;
+  /** Watches the person's own microphone. */
+  microphone: Pick<MicrophoneCare, "sessionChanged" | "roomChanged" | "trackChanged" | "deviceStopped" | "onDeliveryChanged" | "onNothingSent">;
+  /** Counts who has no voice for long. */
+  problems: Pick<VoiceProblemReporter, "noConversation">;
 }
+
+const ownMicrophone = (room: Room): LocalAudioTrack | null =>
+  [...room.localParticipant.audioTrackPublications.values()].find(({ source }) => String(source) === MICROPHONE_SOURCE)?.audioTrack ?? null;
 
 /** Hands on what happens in the voice room to every part of the office that depends on it. */
 export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListener<Room> {
-  const { audience, viewer, output } = parts;
+  const { audience, viewer, output, microphone } = parts;
   let stopReporting = () => {};
   let current: Room | null = null;
   let heard = false;
   return {
     stateChanged: state => {
       parts.showState(state);
+      microphone.sessionChanged(state);
+      if (!state.target) parts.problems.noConversation();
       if (state.connected === heard) return;
       heard = state.connected;
       // The others must not see a microphone as on while its sound does not reach them.
@@ -49,6 +60,8 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
     },
     roomChanged: (room, target) => {
       viewer.roomChanged(room);
+      microphone.roomChanged(room);
+      microphone.onDeliveryChanged = () => { if (heard) parts.reportActivity(room); };
       audience.enter(room, target);
       stopReporting();
       stopReporting = () => {};
@@ -66,6 +79,7 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
     speakersChanged: room => { parts.showSpeakers(room); viewer.speakersChanged(room); },
     localTracksChanged: (room, publication?: LocalTrackPublication) => {
       parts.showOwnTracks(room);
+      microphone.trackChanged(ownMicrophone(room));
       audience.refresh();
       if (heard) parts.reportActivity(room);
       if (String(publication?.source) === MICROPHONE_SOURCE && publication?.audioTrack) parts.prepareMicrophone(room, publication.audioTrack);
@@ -75,7 +89,7 @@ export function officeVoiceListener(parts: OfficeVoiceParts): VoiceSessionListen
     },
     trackUnsubscribed: (_room, track) => { if (track.kind === AUDIO_KIND) output.detach(track as RemoteAudioTrack); },
     mediaStopped: reason => parts.notice(voiceMediaStoppedLabel(reason)),
-    notice: message => parts.notice(message),
+    notice: (message, stopped) => { if (stopped === MICROPHONE_SOURCE) void microphone.deviceStopped(); else parts.notice(message); },
   };
 }
 
@@ -89,6 +103,7 @@ export function openOfficeVoice({ parts, dependencies, askForPlace, currentTarge
   page?: PageLike;
 }): { session: VoiceRoomSession<Room>; close(): Promise<void> } {
   const session = createOfficeMediaSession(dependencies, officeVoiceListener(parts));
+  parts.microphone.onNothingSent = () => void session.setMuted(true);
   const releases = [
     bindRetryTriggers(session, page),
     bindPageSuspension(() => session.suspend("browser"), () => { askForPlace(); session.resume(currentTarget(), "browser"); }, page),

@@ -17,7 +17,7 @@ export interface MattersSource {
   readonly offers: readonly MeetOffer[]; readonly offersNowMs: number; readonly meetNotice: MeetNotice | null; readonly meetError: string | null;
   readonly room: { readonly snapshot: Pick<PrivateZoneAccessSnapshot, "zoneId" | "access" | "pendingKnocks" | "ownKnock"> | null; readonly name: string; readonly error: string | null };
   readonly recording: RecordingNow;
-  readonly voice: { /** What is wrong with the voice line now, or with the mic after a loss. */ readonly line: VoiceNoticeView | null; readonly notice: string | null; readonly error: string | null; readonly hearsNothing: boolean };
+  readonly voice: { /** What is wrong with the voice line now, or with the mic after a loss. */ readonly line: VoiceNoticeView | null; readonly notice: string | null; readonly error: string | null; readonly hearsNothing: boolean; /** What is wrong with my own mic, or new about it. */ readonly ownMic: Matter | null };
   readonly deskNews: { readonly changed: "given" | "gone" | null; readonly freeDesk: string | null; readonly problem: boolean };
   readonly seat: SeatOffer; readonly seated: boolean;
   /** Others are here to talk with, and I take no part. */ readonly beside: "listening" | "outside" | null;
@@ -51,7 +51,10 @@ export function mattersOf(source: MattersSource): readonly Matter[] {
   const trouble = (id: string, text: Said) => add({ kind: "trouble", id, text });
   add(source.soundHeld && { kind: "soundHeld" });
   const lastVoice = voice.error ?? voice.notice, device = lastVoice ? deviceTrouble(lastVoice) : null;
-  if (device) add({ kind: "deviceProblem", ...device });
+  add(voice.ownMic);
+  // One sentence about one mic: the one that watches it knows more than the last refusal.
+  if (device?.device === "mic" && voice.ownMic?.kind === "ownMic") { /* said above */ }
+  else if (device) add({ kind: "deviceProblem", ...device });
   else if (lastVoice) trouble("voice", voiceNews(lastVoice));
   add(voice.line && voiceMatter(voice.line));
 

@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { MeetOffer } from "@gammyverse/shared";
+import { NO_MICROPHONE_FACTS, type MicrophoneFacts } from "../media/microphoneCare";
+import { microphoneNotice } from "../media/microphoneNotice";
 import { awayName, journeyMatter, mattersOf, meetMatter, shownMatters, type MattersSource } from "./matters";
+import { deliversNothing, ownMicMatter, ownMicNotice } from "./ownMic";
 import { NOW } from "./testOffice";
 
 const QUIET: MattersSource = {
   mySession: "s-me", myState: "free", soundHeld: false, journey: { active: false, news: null, problem: false }, following: null, followers: [], waves: [], offers: [], offersNowMs: NOW, meetNotice: null, meetError: null, room: { snapshot: null, name: "", error: null },
-  recording: { state: "idle", isRequester: false, pendingConsent: null, consentCounts: null, error: null, notice: null }, voice: { line: null, notice: null, error: null, hearsNothing: false }, deskNews: { changed: null, freeDesk: null, problem: false }, seat: null, seated: false, beside: null, bookings: [], saveProblem: false,
+  recording: { state: "idle", isRequester: false, pendingConsent: null, consentCounts: null, error: null, notice: null }, voice: { line: null, notice: null, error: null, hearsNothing: false, ownMic: null }, deskNews: { changed: null, freeDesk: null, problem: false }, seat: null, seated: false, beside: null, bookings: [], saveProblem: false,
 };
 const kinds = (part: Partial<MattersSource>) => mattersOf({ ...QUIET, ...part }).map((matter) => matter.kind);
 const offer = (part: Partial<MeetOffer>): MeetOffer => ({ id: "o", kind: "join-me", state: "pending", expiresAtMs: NOW + 1, from: { sessionId: "s-ann", username: "ann", displayName: "Ann" }, to: { sessionId: "s-me", username: "me", displayName: "Me" }, ...part }) as MeetOffer;
@@ -74,4 +77,26 @@ test("each thing that happens has its card", () => {
   assert.deepEqual(first({ recording: { ...recording, error: "Screen capture was cancelled." } }), { kind: "trouble", id: "record", text: ["record.failed"] });
   const wait = first({ recording: { ...recording, state: "awaiting-consent", isRequester: true } });
   assert.deepEqual("act" in wait && wait.act?.wish, ["record", false], "the one button takes my question back");
+});
+
+test("what is wrong with my own mic is said once, and better than the refusal of the browser", () => {
+  const { voice } = QUIET, of = (facts: Partial<MicrophoneFacts>) => ownMicMatter(microphoneNotice({ ...NO_MICROPHONE_FACTS, ...facts }), "another mic");
+  assert.equal(of({}), null);
+  const ownMic = of({ stopped: "gone", canTurnOn: true });
+  assert.deepEqual([ownMic?.kind, ownMic && "acts" in ownMic && ownMic.acts.map(({ wish }) => wish)], ["ownMic", [["helpMic", "turnOn"], ["helpMic", "choose"], ["helpMic", "leaveOff"]]]);
+  assert.deepEqual(kinds({ voice: { ...voice, ownMic, error: "No microphone was found." } }), ["ownMic"]);
+  assert.deepEqual(kinds({ voice: { ...voice, ownMic, error: "No camera was found." } }), ["ownMic", "deviceProblem"]);
+  assert.deepEqual(kinds({ voice: { ...voice, ownMic: of({ found: { id: "usb", name: "" } }), error: "No microphone was found." } }), ["micNews", "deviceProblem"]);
+  assert.deepEqual((of({ found: { id: "usb", name: "" } }) as { text: unknown }).text, ["sound.found", { name: "another mic" }]);
+  const taken = of({ interrupted: true }); assert.ok(taken && "acts" in taken && taken.acts.length === 1, "a phone shows only what has a button");
+});
+
+test("a mic that was taken away or gives only silence is not heard, a new mic changes nothing about that", () => {
+  assert.deepEqual([{}, { on: true }, { on: true, interrupted: true }, { on: true, silent: true }].map((facts) => deliversNothing({ ...NO_MICROPHONE_FACTS, ...facts })), [false, false, true, true]);
+});
+
+test("a mic that a loss has switched off is explained once: by the loss, not by a new conversation", () => {
+  const facts = { ...NO_MICROPHONE_FACTS, canTurnOn: true, offInNewGroup: true };
+  assert.deepEqual([ownMicNotice(facts, false)?.text, ownMicNotice(facts, true)?.text], ["sound.offInNewGroup", undefined]);
+  assert.equal(ownMicNotice({ ...facts, stopped: "gone" }, true)?.text, "sound.gone", "a broken one is still told");
 });

@@ -15,7 +15,7 @@ export const source = (part: Partial<OfficeSource> = {}): OfficeSource => ({
   nowMs: NOW, office: { name: "Office", role: "user" }, me: { username: "me", name: "Me", characterId: "c-me", status: "available", maintainer: false, google: false, mayInstall: false },
   line: { status: "connected", problem: null, nextTryAtMs: null }, here: [["s-me", person("me")], ["s-ann", person("ann")]], members: ["me", "ann", "bob"], zones: [], places: [], seats: {}, myZone: null, zoneOf: () => null, myDeskZone: null, following: null,
   speaking: { now: [], asked: [], air: null }, conversation: null, mode: "join", talkSinceMs: NOW, locked: null, mayLock: false, recording: null,
-  voice: { present: new Set(["i-ann", "i-bob"]), mic: false, camera: false, screen: false, mayShare: true, headphonesOff: false, held: false, unsure: false, trouble: {} }, screens: [], seenScreen: null,
+  voice: { present: new Set(["i-ann", "i-bob"]), mic: false, micUnheard: false, camera: false, screen: false, mayShare: true, headphonesOff: false, held: false, unsure: false, trouble: {} }, screens: [], seenScreen: null,
   reservations: { state: "ready", items: [] }, bookingBusy: false, booked: null, dayMs: NOW, chats: () => EMPTY_STATE.chat, matters: [], missed: { state: "loading" }, invite: { link: null, busy: false, problem: null }, settings: EMPTY_STATE.settings,
   furnish: null, look: { view: "2d", behindMe: true, has3d: true }, throughEyes: false, loudnessOf: () => 1, pictureOf: (id) => `picture ${id}`, speak: (said) => speak(en, said), ...part,
 });

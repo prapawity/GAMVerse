@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { heardLine } from "../frame/audience";
+import { devicePress } from "../frame/devicePress";
 import { EMPTY_STATE } from "../frame/look/emptyState";
 import type { OnAir } from "../social/onAir";
 import { largeOf, officeFrameState, runsOffice, whyNoVoice, type OfficeSource } from "./officeFrameState";
@@ -18,6 +19,13 @@ test("only those who run the office may invite, furnish and run it", () => {
 test("without a line nobody knows how many are here, and what was on is lost, not on", () => {
   const now = state({ line: lost, voice: { ...source().voice, mic: true } });
   assert.deepEqual([now.office.here, now.mic.state, now.audience.hear], [null, "lost", 0]);
+});
+
+test("a mic that delivers nothing does not look on, and nobody is said to hear me", () => {
+  const now = state({ conversation: meeting, voice: { ...source().voice, mic: true, micUnheard: true } });
+  assert.equal(now.mic.state, "lost"); assert.equal(heardLine(now).key, "heard.nobody");
+  assert.equal(devicePress("mic", now.mic.state).join(" "), "setMic false");
+  assert.equal(state({ voice: { ...source().voice, micUnheard: true } }).mic.state, "off");
 });
 
 test("a short loss of the office line does not say that nobody hears me while the voice goes on", () => {

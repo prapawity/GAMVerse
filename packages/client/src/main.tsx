@@ -17,6 +17,7 @@ import "./ui/office/office.css";
 import "./ui/editing/editing.css";
 import "./ui/settings/olderScreens.css";
 import "./ui/workspace/calmDialog.css";
+import "./ui/media/ConnectionTest.css";
 import "./ui/entry/entryPage.css";
 
 startPersonSettings();

@@ -94,6 +94,8 @@ export interface SharedScreen { readonly by: string; readonly name: string; read
 export type Matter =
   | { readonly kind: "soundHeld" }
   | { readonly kind: "deviceProblem"; readonly device: "mic" | "camera"; readonly why: "blocked" | "missing" | "inUse" }
+  /** ownMic: nobody hears me, although I think so. micNews: another mic is there, or mine is off in a new talk. It ends by itself or with one of its acts. */
+  | { readonly kind: "ownMic" | "micNews"; readonly id: string; readonly text: Said; readonly acts: readonly { readonly icon: IconName; readonly word: Said; readonly wish: Wish }[] }
   | { readonly kind: "recordAsk" | "askSpeak" | "wave" | "followed" | "speech"; readonly id: string; readonly name: string }
   | { readonly kind: "knock"; readonly id: string; readonly name: string }
   /** inRoom: both would walk to a free meeting room; else the one who is called comes to the other. */

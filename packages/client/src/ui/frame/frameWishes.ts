@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { MicrophoneAct } from "../media/microphoneNotice";
 import type { PersonState } from "../kit/icons";
 import type { Behind, Large, PanelName, Span } from "./frameState";
 import type { PixelBox } from "./freePart";
@@ -31,7 +32,7 @@ export interface FrameWishes {
   chooseDevice(kind: "camera" | "mic" | "speaker", id: string): void; setBehind(behind: Behind): void; setLessNoise(on: boolean): void; setMessageSound(on: boolean): void; playSound(): void;
   account(tool: AccountTool): void; /** What has its own window and is needed rarely. */ openTool(tool: OtherTool): void;
 
-  tryLineAgain(): void; tryVoiceAgain(): void; /** Somebody finds no way to me, so I go. */ visitInstead(session: string): void; useHere(): void; unlockSound(): void; tryDeviceAgain(device: "mic" | "camera"): void;
+  tryLineAgain(): void; tryVoiceAgain(): void; /** Somebody finds no way to me, so I go. */ visitInstead(session: string): void; useHere(): void; unlockSound(): void; tryDeviceAgain(device: "mic" | "camera"): void; /** The answer to what is wrong with my mic. */ helpMic(act: MicrophoneAct): void;
   answerRecording(id: string, yes: boolean): void; answerKnock(id: string, letIn: boolean): void; answerCall(id: string, answer: "go" | "write" | "no"): void; stopCalling(id: string): void;
   answerSpeaking(id: string, yes: boolean): void; stopSpeakingToAll(): void; stopHearingSpeech(id: string): void; stopFollower(id: string): void;
   knock(room: string): void; stopKnocking(room: string): void; takeDesk(desk: string): void;
@@ -39,7 +40,7 @@ export interface FrameWishes {
   /** The part of the map that nothing covers, in px of the map; my figure and the chosen colleague belong there. */ mapRoom(box: PixelBox): void;
 }
 export type OfficeTool = "members" | "desks" | "map" | "name" | "speakToAll" | "delete";
-export type OtherTool = "talks" | "links" | "moreSettings" | "permissions" | "dance";
+export type OtherTool = "talks" | "links" | "moreSettings" | "permissions" | "connection" | "dance";
 export type AccountTool = "name" | "password" | "google" | "install" | "signOut" | "figure" | "notes";
 
 /** A wish as data, so that rules can choose one and tests can compare it: ["walkTo", "manee"]. */

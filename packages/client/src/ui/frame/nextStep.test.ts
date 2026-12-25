@@ -18,7 +18,9 @@ const until = NINE + 5 * MINUTE_MS;
 
 /** One of each kind, so that a new kind without a sentence does not compile. */
 const MATTERS: { [K in Matter["kind"]]: Matter & { kind: K } } = {
-  soundHeld: { kind: "soundHeld" }, deviceProblem: { kind: "deviceProblem", device: "mic", why: "blocked" }, recordAsk: { kind: "recordAsk", id: "r", name: "Thana" }, knock: { kind: "knock", id: "k", name: "Thana" },
+  soundHeld: { kind: "soundHeld" }, deviceProblem: { kind: "deviceProblem", device: "mic", why: "blocked" },
+  ownMic: { kind: "ownMic", id: "sound.silent", text: ["sound.silent"], acts: [{ icon: "settings", word: ["sound.choose"], wish: ["helpMic", "choose"] }] },
+  micNews: { kind: "micNews", id: "sound.offInNewGroup", text: ["sound.offInNewGroup"], acts: [{ icon: "mic", word: ["sound.turnOn"], wish: ["helpMic", "turnOn"] }, { icon: "close", word: ["sound.leaveOff"], wish: ["helpMic", "leaveOff"] }] }, recordAsk: { kind: "recordAsk", id: "r", name: "Thana" }, knock: { kind: "knock", id: "k", name: "Thana" },
   call: { kind: "call", id: "c", person: "thana", name: "Thana", untilMs: until }, askSpeak: { kind: "askSpeak", id: "s", name: "Thana" }, wave: { kind: "wave", id: "thana", name: "Thana" }, noAnswer: { kind: "noAnswer", person: "thana", name: "Thana" },
   noWay: { kind: "noWay" }, locked: { kind: "locked", room: "one", name: "Room 1" }, calling: { kind: "calling", id: "c", name: "Thana", untilMs: until }, knocking: { kind: "knocking", room: "one", name: "Room 1" },
   walkingTo: { kind: "walkingTo", person: "thana", name: "Thana" }, walking: { kind: "walking", to: "Room 1" }, following: { kind: "following", person: "thana", name: "Thana" }, followed: { kind: "followed", id: "thana", name: "Thana" },
@@ -30,6 +32,8 @@ const MATTERS: { [K in Matter["kind"]]: Matter & { kind: K } } = {
 test("every matter has its sentence, its next step and its way out", () => {
   assert.deepEqual(of(MATTERS.soundHeld), ["You do not hear the others yet", "Turn on sound", ["unlockSound"], undefined]);
   assert.deepEqual(of(MATTERS.deviceProblem), ["The browser does not allow the mic", "Try again", ["tryDeviceAgain", "mic"], [["putAway", "deviceProblem mic blocked"]]]);
+  assert.deepEqual(of(MATTERS.ownMic), ["We hear nothing from your mic. Check its switch, or choose another one.", "Choose a mic", ["helpMic", "choose"], []]);
+  assert.deepEqual(of(MATTERS.micNews), ["A new conversation begins. Your mic is off.", "Turn on the mic", ["helpMic", "turnOn"], [["helpMic", "leaveOff"]]]);
   assert.deepEqual(of(MATTERS.recordAsk), ["Thana asks to record", "Agree", ["answerRecording", "r", true], [["answerRecording", "r", false]]]);
   assert.deepEqual(of(MATTERS.knock), ["Thana knocks", "Let them in", ["answerKnock", "k", true], [["answerKnock", "k", false]]]);
   assert.deepEqual(of(MATTERS.call), ["Thana asks you to come", "Go now", ["answerCall", "c", "go"], [["answerCall", "c", "write"], ["answerCall", "c", "no"]]]);
@@ -114,7 +118,7 @@ test("the order: every kind stands where ORDER says, whatever order they come in
     furnish: { room: "", kinds: [], kind: "", find: "", things: [], placing: null, picked: null, canUndo: false, canRedo: false, changed: false, saving: false, problem: null }, matters: Object.values(MATTERS).reverse(),
   });
   const kinds = steps(all).map((step) => step.id.split(" ")[0]);
-  assert.deepEqual(kinds, ["soundHeld", "deviceProblem", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer", "noWay", "trouble", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "hearsNobody", "speech", "deskGiven", "news", "besideTalk", "freeDesk", "weak", "seatHint", "furnish", "talk", "appointment", "notFree", "seat", "none"]);
+  assert.deepEqual(kinds, ["soundHeld", "deviceProblem", "ownMic", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer", "micNews", "noWay", "trouble", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "hearsNobody", "speech", "deskGiven", "news", "besideTalk", "freeDesk", "weak", "seatHint", "furnish", "talk", "appointment", "notFree", "seat", "none"]);
   assert.deepEqual([...ORDER.slice(0, 2), ...kinds], [...ORDER]);
   assert.equal(steps({ ...all, line: { state: "lost", tries: 1, nextTryAtMs: null } })[0].id, "lost");
   assert.equal(steps({ ...all, line: { state: "elsewhere" } })[0].id, "elsewhere");

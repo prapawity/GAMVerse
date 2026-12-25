@@ -1,0 +1,10 @@
+.connection-check { display: grid; gap: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.connection-check p { margin: 0; }
+.connection-check-result { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; }
+.connection-check-result > :not(.connection-check-sign) { grid-column: 2; }
+.connection-check-sign { grid-row: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-weight: 700; }
+.connection-check-sign.is-good { background: #1d6b3f; }
+.connection-check-sign.is-weak { background: #8a4b00; }
+.connection-check-sign.is-bad { background: #a3202c; }
+.connection-check-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.connection-check textarea { width: 100%; min-height: 220px; box-sizing: border-box; font: 0.875rem/1.5 ui-monospace, monospace; }

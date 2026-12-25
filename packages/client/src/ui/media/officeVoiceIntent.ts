@@ -44,6 +44,8 @@ export class OfficeVoiceIntent {
   private movedOn = false;
   private shown: MicrophoneAfterLoss | null = null;
   private cancelAgain: (() => void) | null = null;
+  /** The person belongs to a conversation or to none, as the office says it now. The same people after a loss are nothing new. */
+  onArrived: (admission: ReturnType<ConversationAdmissionIntent["receive"]>, maySpeak: boolean) => void = () => {};
 
   constructor(private readonly session: () => VoiceIntentSession | null, private readonly hold: Hold, private readonly audience: { release(): void }, private readonly facts: () => VoiceFacts,
     private readonly show: (state: MicrophoneAfterLoss | null) => void, private readonly schedule: Schedule = browserTimer, private readonly nowMs: () => number = Date.now) {}
@@ -96,7 +98,9 @@ export class OfficeVoiceIntent {
     else if (this.lost) this.lookAgain();
   }
   private apply(session: VoiceIntentSession, { snapshot, target, mode, sessionKey, voiceOff }: VoiceFacts, sameConversation: boolean): void {
-    applyConversationMediaIntent(session, target, mode, this.admission.receive(snapshot, sessionKey), voiceOff, sameConversation);
+    const admission = this.admission.receive(snapshot, sessionKey);
+    applyConversationMediaIntent(session, target, mode, admission, voiceOff, sameConversation);
+    this.onArrived({ ...admission, newLease: admission.newLease && !sameConversation }, target !== null && mode === "join" && !voiceOff);
   }
   /** The time for talking on is over and somebody is still missing. */
   private muteUntilTogether(session: VoiceIntentSession): void {

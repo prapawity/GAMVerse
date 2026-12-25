@@ -156,6 +156,16 @@ test("the switch of the way in stands before the devices, where nobody has to sc
   assert.doesNotMatch(html, /f-meter/, "no meter before the mic is open");
 });
 
+test("the line to an office can be tried on the way in and in the settings, and only when there is an office", async () => {
+  const { WayIn } = await import("./WayIn"), { SettingsWindow } = await import("../settings/SettingsWindow"), nothing = () => {}, off = { on: false, change: nothing };
+  const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const, line = { place: { endpoint: "", officeId: "o" }, inTalk: false };
+  const wayIn = (given: object) => draw(React.createElement(WayIn, { office: "Garden House", devices: { ...devices, ...given }, skip: false, busy: false, error: null, onSkip: nothing, onBack: nothing, onGo: nothing }));
+  const settings = draw(React.createElement(SettingsWindow, { part: "sound", onPart: nothing, idle: off, power: off, skipWayIn: off, devices: { ...devices, line }, account: null, onClose: nothing }));
+  assert.match(wayIn({ line }), /<button.*Test my connection/);
+  assert.match(settings, /<button.*Test my connection/);
+  assert.doesNotMatch(wayIn({}), /Test my connection/);
+});
+
 test("a sign-in that ended by itself does not sound like signing out", () => {
   for (const key of ["plain.signedOut", "notice.signedOut.what", "ended.text"] as const) assert.doesNotMatch(sayer("th")(key), /คุณออกจากระบบแล้ว/, key);
 });

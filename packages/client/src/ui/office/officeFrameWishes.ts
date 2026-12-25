@@ -25,7 +25,7 @@ export interface OfficeActs {
   /** Mic, camera and share of the line to everybody. */ air: AirSwitch;
   readonly journeys: { toPerson(session: string): boolean; toPlace(place: { x: number; z: number }): boolean; sit(seat: string): boolean; stand(): void; stop(): void; close(): void; reset(): void };
   readonly meet: { create(kind: MeetOfferKind, session: string): boolean; act(offer: string, action: "accept" | "decline" | "cancel"): boolean; clearNotice(): void };
-  readonly voice: { mic(on: boolean): void; camera(on: boolean): void; share(on: boolean): void; hearOthers(on: boolean): void; listen(mode: "off" | "join"): void; again(): void; unlock(): void; loudness(person: string, level: number): void; turnOff(what: "microphone" | "camera" | "screen_share", person: string | null): void; seeScreen(key: string): void; forgetTrouble(): void; /** The mic that a loss has switched off stays off. */ leaveMicOff(): void };
+  readonly voice: { mic(on: boolean): void; camera(on: boolean): void; share(on: boolean): void; hearOthers(on: boolean): void; listen(mode: "off" | "join"): void; again(): void; unlock(): void; loudness(person: string, level: number): void; turnOff(what: "microphone" | "camera" | "screen_share", person: string | null): void; seeScreen(key: string): void; forgetTrouble(): void; /** The mic that a loss has switched off stays off. */ leaveMicOff(): void; helpMic: FrameWishes["helpMic"] };
   readonly room: { command(action: PrivateZoneAction): boolean };
   readonly recording: { ask(): void; stop(): void; answer(yes: boolean): void };
   readonly desks: { goToMine(): void; take(zone: string): void; giveBack(): void; forgetNews(): void };
@@ -87,7 +87,7 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
 
     tryLineAgain: acts.app.rejoin, useHere: acts.app.rejoin, tryVoiceAgain: acts.voice.again, unlockSound: acts.voice.unlock,
     visitInstead: (session) => { acts.meet.clearNotice(); walk(acts.journeys.toPerson(session)); },
-    tryDeviceAgain: (which) => { acts.voice.forgetTrouble(); device(which, true); },
+    tryDeviceAgain: (which) => { acts.voice.forgetTrouble(); device(which, true); }, helpMic: acts.voice.helpMic,
     answerRecording: (_, yes) => acts.recording.answer(yes), answerKnock: (id, letIn) => command({ action: letIn ? "admit" : "decline", knockId: id }),
     answerCall: (id, answer) => {
       if (!acts.meet.act(id, answer === "go" ? "accept" : "decline")) return;

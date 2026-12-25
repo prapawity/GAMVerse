@@ -26,6 +26,8 @@ class FakeRoom {
   as() { return this as unknown as Room; }
 }
 function office() {
+  /** What the watcher of the own microphone was told. */
+  const care: string[] = [];
   const calls: string[] = []; const note = (name: string) => (...args: unknown[]) => { calls.push([name, ...args.map(value => value instanceof FakeRoom ? "room" : typeof value === "object" && value ? "…" : String(value))].join(" ")); };
   const audience = new VoiceAudience(() => new Set(), () => "me");
   audience.know({ kind: "meeting", mediaTarget: { id: "room" }, members: [{ sessionId: "me", mediaIdentity: "me-media" }, { sessionId: "anna", mediaIdentity: "anna-media" }] });
@@ -33,8 +35,10 @@ function office() {
     audience, viewer: { roomChanged: note("viewer.room"), participantsChanged: note("viewer.participants"), speakersChanged: note("viewer.speakers") },
     output: { attach: note("sound on"), detach: note("sound off"), detachAll: matches => { calls.push(`all sound off, spotlight ${matches!({ username: "x", kind: "spotlight", source: "microphone" })}`); } },
     showState: note("state"), showRoom: note("room"), showSpeakers: note("speakers"), showOwnTracks: note("own"), reportActivity: note("activity"), prepareMicrophone: note("microphone"), notice: note("notice"),
+    problems: { noConversation() { care.push("no conversation"); } },
+    microphone: { sessionChanged({ muted, connected }) { care.push(`session ${muted ? "off" : "on"}${connected ? "" : ", away"}`); }, roomChanged(room) { care.push(`room ${room !== null}`); }, trackChanged(track) { care.push(`track ${track !== null}`); }, deviceStopped: async () => { calls.push("microphone stopped"); }, onDeliveryChanged() {}, onNothingSent() {} },
   };
-  return { calls, parts };
+  return { calls, care, parts };
 }
 
 test("entering a room tells the media server who may listen, as soon as the connection stands", async () => {
@@ -71,14 +75,14 @@ test("only sound is played, and a room that was left reports nothing any more", 
 });
 
 function voice() {
-  const { calls, parts } = office(); const page = { document: Object.assign(new EventTarget(), { visibilityState: "visible" }), window: new EventTarget() };
+  const { calls, care, parts } = office(); const page = { document: Object.assign(new EventTarget(), { visibilityState: "visible" }), window: new EventTarget() };
   let online = true; let tokens = 0; let asked = 0; const rooms: FakeRoom[] = []; const waiting: (() => void)[] = [];
   const opened = openOfficeVoice({ parts, page, askForPlace: () => { asked++; }, currentTarget: () => meeting, dependencies: {
     createRoom: async () => { const room = new FakeRoom(); rooms.push(room); return { room: room.as(), events: RoomEvent, disconnectError: () => new Error("gone"), authorizationDenied: () => false }; },
     fetchToken: async () => { tokens++; if (!online) throw new Error("offline"); return { url: "wss://voice", token: "ticket" }; },
     schedule: callback => { waiting.push(callback); return () => { waiting.splice(waiting.indexOf(callback), 1); }; },
   } });
-  return { ...opened, calls, page, rooms, waiting, tokens: () => tokens, asked: () => asked, network: (up: boolean) => { online = up; } };
+  return { ...opened, calls, care, parts, page, rooms, waiting, tokens: () => tokens, asked: () => asked, network: (up: boolean) => { online = up; } };
 }
 
 test("voice tries again at once when the network returns, and rests while the browser has put the page away", async () => {
@@ -126,4 +130,28 @@ test("who enters a restarted office anew is not sent out of voice when the time 
   const before = enter(); before.lost(); assert.equal(before.ended(DROPPED_CLOSE_CODE), true); calls.length = 0;
   enter(); assert.equal(hold.held, true, "the others may still be on their way");
   timeUp(); assert.deepEqual(calls, ["resume"]); assert.equal(hold.held, false);
+});
+
+test("a microphone that went away by itself is looked into; a camera, or a colleague's mute, is said as it is", () => {
+  const { calls, parts } = office(); const listener = officeVoiceListener(parts);
+  listener.notice!("stopped working", "microphone"); listener.notice!("camera stopped", "camera"); listener.notice!("muted by a colleague");
+  assert.deepEqual(calls, ["microphone stopped", "notice camera stopped", "notice muted by a colleague"]);
+});
+
+test("the watcher of the own microphone is told about the session, the room and the track, and what it finds reaches the others", () => {
+  const { calls, care, parts } = office(); const listener = officeVoiceListener(parts), room = new FakeRoom(), state = { target: meeting, connected: true, muted: false, busy: false, reconnecting: false, problem: null, error: null };
+  listener.stateChanged(state); listener.roomChanged!(room.as(), meeting); listener.localTracksChanged!(room.as());
+  room.localParticipant.audioTrackPublications.set("m", { source: "microphone", audioTrack: {} }); listener.localTracksChanged!(room.as());
+  assert.deepEqual(care, ["session on", "room true", "track false", "track true"]);
+  calls.length = 0; parts.microphone.onDeliveryChanged(); assert.deepEqual(calls, ["activity room"], "a microphone taken away by the computer is told to the others");
+  listener.stateChanged({ ...state, connected: false }); calls.length = 0; parts.microphone.onDeliveryChanged(); assert.deepEqual(calls, [], "nothing is shown as on while the line is dead");
+  listener.stateChanged(state);
+  care.length = 0; listener.stateChanged({ ...state, target: null, connected: false, muted: true }); listener.roomChanged!(null, null);
+  assert.deepEqual(care, ["session off, away", "no conversation", "room false"]);
+});
+
+test("a microphone without a device behind it is switched off in the session", async () => {
+  const f = voice(), shown = () => f.care.filter(told => told.startsWith("session")).at(-1);
+  f.session.setTarget(meeting); await flush(); await f.session.setMuted(false); assert.equal(shown(), "session on");
+  f.parts.microphone.onNothingSent(); await flush(); assert.equal(shown(), "session off"); await f.close();
 });

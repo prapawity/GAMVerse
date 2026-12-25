@@ -1,9 +1,9 @@
 import { logServerError } from "../infra/logger.js";
 import { MediaAudience } from "./mediaAudience.js";
 import { zoneMediaReady, type ZoneMediaDescriptor } from "./zoneMediaDescriptor.js";
-import type { ConversationTokenMode } from "@gammyverse/shared";
-import { createHash } from "node:crypto";
-import { AccessToken, RoomServiceClient, TrackSource, ServerError } from "livekit-server-sdk";
+import type { ConnectionCheckTickets, ConversationTokenMode } from "@gammyverse/shared";
+import { createHash, randomBytes } from "node:crypto";
+import { AccessToken, RoomConfiguration, RoomServiceClient, TrackSource, ServerError } from "livekit-server-sdk";
 
 function liveKitConfig() {
   const url = process.env.LIVEKIT_URL;
@@ -159,4 +159,21 @@ export async function revokeSpotlightParticipant(roomName: string, identity: str
   catch (error) {
     if (!(error instanceof ServerError) || error.code !== "not_found") throw error;
   }
+}
+
+const CHECK_TOKEN_TTL_SECONDS = 60;
+/** The room of a check is gone soon after the two ends have left, or when nobody comes. */
+const CHECK_ROOM = { maxParticipants: 2, emptyTimeout: 60, departureTimeout: 5 };
+/** Tickets for one check of the connection: a room of its own with a name nobody can guess. The names in the tickets say nothing about the
+ *  person. One end may only send a microphone, the other may only listen, so the room is of no use for a conversation. */
+export async function createConnectionCheckTickets(roomName = `check-${randomBytes(16).toString("hex")}`): Promise<ConnectionCheckTickets> {
+  const { url, apiKey, apiSecret } = liveKitConfig();
+  const ticket = (identity: "speak" | "listen") => {
+    const token = new AccessToken(apiKey, apiSecret, { identity, ttl: CHECK_TOKEN_TTL_SECONDS }), speaks = identity === "speak";
+    token.addGrant({ roomJoin: true, room: roomName, canPublish: speaks, canPublishSources: speaks ? [TrackSource.MICROPHONE] : [], canSubscribe: !speaks, canPublishData: false });
+    token.roomConfig = new RoomConfiguration(CHECK_ROOM);
+    return token.toJwt();
+  };
+  const [speak, listen] = await Promise.all([ticket("speak"), ticket("listen")]);
+  return { url, speak, listen };
 }

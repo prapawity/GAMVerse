@@ -4,6 +4,9 @@ import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft"
 import { FigureDialog, type PersonalAvatarModel } from "./characters/FigureDialog";
 import { setCamera, setScreenShare } from "./media/localMediaControls";
 import { openOfficeVoice, tellOfficeAgain, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./media/officeVoice";
+import { voiceProblems, watchJoin } from "./media/voiceProblemReport";
+import { microphoneActs } from "./media/microphoneActs";
+import { useMicrophoneCare } from "./media/useMicrophoneCare";
 import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 import { rotatedPropElevation } from "./propRotation";
 import { seatFacingRotation, seatUnreachable, duplicatePosition, propPlacementIssue } from "@gammyverse/shared";
@@ -144,7 +147,7 @@ import type { VoiceCircle } from "./meetings/recordedSound";
 import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, countMeetingRoomSeats } from "@gammyverse/shared";
 import { playSocialNotificationSound, unlockSocialNotificationAudio } from "../audio/notificationSounds";
 import { unlockMovementAudio } from "../audio/movementSounds";
-import { setNoiseReduction, type NoiseReductionResult } from "../audio/noiseReduction";
+import { onNoiseFilterLost, setNoiseReduction, type NoiseReductionResult } from "../audio/noiseReduction";
 import { DROP_EVENT_LABEL, LEAVE_EVENT_LABEL, CONSENTED_CLOSE_CODE, installOfficeReconnection } from "./connection/officeReconnection";
 import { endOfClose, endOfFailedJoin, joinInTime, messageOfClose, messageOfFailedJoin, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
 import { useOfficeRejoin } from "./connection/useOfficeRejoin";
@@ -484,6 +487,7 @@ export function OfficeApp() {
   // What the loss of the line did is said until the line is back, and then as long as everything else.
   useAutoDismiss(status === "connected" && voiceMediaNotice && !deviceTrouble(voiceMediaNotice) ? voiceMediaNotice : null, clearVoiceMediaNotice, VOICE_NOTICE_DISMISS_MS);
   useAutoDismiss(voiceError && !deviceTrouble(voiceError) ? voiceError : null, clearVoiceError, VOICE_NOTICE_DISMISS_MS);
+  const { care: microphoneCare, facts: microphoneFacts } = useMicrophoneCare(() => ui.tell(["sound.back"]));
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const rejoin = useOfficeRejoin(() => setConnectionAttempt(attempt => attempt + 1));
   const officeOpen = activeOffice !== null;
@@ -692,6 +696,8 @@ export function OfficeApp() {
       }
       else setNoiseReductionStatus("disabled");
   };
+
+  useEffect(() => onNoiseFilterLost(reportNoiseReductionResult), []);
 
   const configureNoiseReductionForTrack = async (room: LiveKitRoomInstance, track: LocalAudioTrack) => {
     const requestedEnabled = noiseReductionEnabledRef.current;
@@ -1054,6 +1060,8 @@ export function OfficeApp() {
     reportActivity: reportVoiceActivity,
     prepareMicrophone: (room, track) => void configureNoiseReductionForTrack(room, track),
     notice: setVoiceMediaNotice,
+    microphone: microphoneCare,
+    problems: voiceProblems(endpoint),
   };
 
   useEffect(() => {
@@ -1062,7 +1070,7 @@ export function OfficeApp() {
       parts: voiceParts,
       dependencies: {
         initialMuted: availabilityPolicy(userStatusRef.current).voice !== "join" || voiceMutedIntentRef.current, previousTeardown: voiceTeardownRef.current,
-        createRoom: createVoiceRoom,
+        createRoom: async () => watchJoin(await createVoiceRoom(), voiceProblems(endpoint)),
         fetchToken: (target, signal) => fetchVoiceToken(endpoint, target, signal),
       },
       askForPlace: () => roomRef.current?.send("request-spatial-state"),
@@ -1082,6 +1090,7 @@ export function OfficeApp() {
   }, [userStatus, statusVoice]);
   const officeVoice = useOfficeVoiceIntent(voiceSessionRef, voiceHold, voiceAudience, { snapshot: conversation, target: conversationTarget, mode: listening.effectiveMode,
     sessionKey: voiceRealtimeSessionKey, voiceOff: voiceOffByStatus, me: authUser?.username ?? null, muted: voiceMuted }, () => onlineUsernames(playersRef.current.values()));
+  officeVoice.intent.onArrived = (admission, maySpeak) => microphoneCare.arrived(admission, maySpeak);
 
   const officeShare = useOfficeShareLinks(endpoint, window.location.origin, authUser?.username ?? null);
   const signOut = useSignOutConfirmation(endpoint, authUser?.username ?? null, () => returnToSignIn());
@@ -1982,7 +1991,8 @@ export function OfficeApp() {
   // Without a character the office refuses everybody, also the people who look after GAMVerse; their own pages work without one.
   if (!authUser.characterId && !maintainerPortal) return <FirstFigure endpoint={endpoint} shown={characterDraft ?? DEFAULT_CHARACTER_ID} chosen={characterDraft} busy={characterBusy} error={characterError} maintainer={authUser.role === "maintainer"} onChoose={setCharacterDraft} onGoOn={() => void saveCharacter()} />;
 
-  const deviceCheck: DeviceCheckProps = { camera: cameraDeviceId, mic: audioDevicePreferences.inputDeviceId, speaker: audioDevicePreferences.outputDeviceId, background: cameraBackgroundMode, lessNoise: noiseReductionEnabled, noiseFallback,
+  const checkedOffice = activeOffice ?? pendingOfficeEntry?.office;
+  const deviceCheck: DeviceCheckProps = { line: checkedOffice && { place: { endpoint, officeId: checkedOffice.id }, inTalk: voiceConnected || privateVoiceConnected || proximityVoiceConnected }, camera: cameraDeviceId, mic: audioDevicePreferences.inputDeviceId, speaker: audioDevicePreferences.outputDeviceId, background: cameraBackgroundMode, lessNoise: noiseReductionEnabled, noiseFallback,
     onDevice: (kind, id) => (kind === "mic" ? switchMicrophoneDevice : kind === "camera" ? switchCameraDevice : switchSpeakerDevice)(id), onBackground: changeCameraBackgroundMode, onLessNoise: updateNoiseReductionPreference };
   const settingsDialog = settingsPart && <SettingsWindow part={settingsPart} onPart={setSettingsPart} onClose={() => setSettingsPart(null)} devices={deviceCheck}
     idle={{ on: idleAnimationsEnabled, change: updateIdleAnimationsEnabled }} power={{ on: powerSaverEnabled, change: updatePowerSaverEnabled }} skipWayIn={{ on: skipOfficePrejoin, change: updateSkipOfficePrejoin }}
@@ -2082,15 +2092,16 @@ export function OfficeApp() {
         voiceZoneId={meetingZoneId ?? privateZoneId} doorZoneId={zonePrivacyTargetId}
         desk={{ myZoneId: officeDesks.ownDesk?.zoneId ?? null, freeZoneId: activeDeskZone && !activeDeskZone.ownerUsername && canClaimAnyDesk ? activeDeskZone.id : null, news: deskAssignmentNotice.notice !== null, problem: deskClaimError !== null }}
         conversations={officeConversations} journeys={journeys} following={following} followers={followAlerts} waves={waves.waves} social={social} air={onAir.air} recording={meetingRecording} viewer={remoteMediaViewer}
-        voice={{ connected: selectedVoiceConnected, ...voiceLine, micAfterLoss: officeVoice.microphoneAfterLoss, reconnecting: voiceReconnecting, held: voiceHold.active && selectedVoiceConnected, mic: !selectedMicMuted, camera: cameraEnabled, screen: screenShareEnabled, own: localPreviewTiles, notice: voiceMediaNotice, error: voiceError, headphonesOff, soundBlocked: remoteAudio.blocked, loudnessOf: (username) => participantAudioLevels.get(username.toLocaleLowerCase()) ?? 1 }}
+        voice={{ connected: selectedVoiceConnected, ...voiceLine, micAfterLoss: officeVoice.microphoneAfterLoss, reconnecting: voiceReconnecting, held: voiceHold.active && selectedVoiceConnected, mic: !selectedMicMuted, micFacts: microphoneFacts, camera: cameraEnabled, screen: screenShareEnabled, own: localPreviewTiles, notice: voiceMediaNotice, error: voiceError, headphonesOff, soundBlocked: remoteAudio.blocked, loudnessOf: (username) => participantAudioLevels.get(username.toLocaleLowerCase()) ?? 1 }}
         devices={{ camera: cameraDeviceId, mic: audioDevicePreferences.inputDeviceId, speaker: audioDevicePreferences.outputDeviceId, background: cameraBackgroundMode, lessNoise: noiseReductionEnabled }}
         invite={officeShare} look={mapLook} throughEyes={eyeLevel} walkPad={<WalkPad turns={eyeLevel} heldKeysRef={heldKeysRef} onChange={() => sendHeldMovementRef.current()} off={status !== "connected"} />} google={googleHasPassword === false} mayInstall={pwaInstall.canInstall}
         acts={{
           send: (event, payload) => roomRef.current?.send(event, payload), air: onAir.line.send, journeys, meet: meetOffers, waves, copyRoomLink: (zone) => copyLink(createMeetingRoomUrl(window.location.origin, activeOffice.id, zone)),
           voice: {
-            mic: (on) => { void voiceSessionRef.current?.setMuted(!on); }, camera: (on) => { void switchCamera(on); }, share: (on) => { void switchScreenShare(on); }, hearOthers: (on) => { if (on === headphonesOff) toggleHeadphones(); },
+            mic: (on) => { if (!on) microphoneCare.pressedOff(); void voiceSessionRef.current?.setMuted(!on); }, camera: (on) => { void switchCamera(on); }, share: (on) => { void switchScreenShare(on); }, hearOthers: (on) => { if (on === headphonesOff) toggleHeadphones(); },
             again: () => voiceSessionRef.current?.reconnect(), unlock: () => remoteAudio.output.unlock(), loudness: setParticipantAudioLevel, turnOff: (what, person) => { void moderateVoiceMedia(what, person); },
-            forgetTrouble: () => { setVoiceError(null); setVoiceMediaNotice(null); }, leaveMicOff: () => officeVoice.intent.dismiss(),
+            helpMic: microphoneActs(microphoneCare, { turn: (on) => voiceSessionRef.current?.setMuted(!on), use: switchMicrophoneDevice, openSettings: () => ui.open("settings") }),
+            forgetTrouble: () => { setVoiceError(null); setVoiceMediaNotice(null); }, leaveMicOff: () => { officeVoice.intent.dismiss(); microphoneCare.pressedOff(); },
           },
           desks: { goToMine: returnToDesk, take: (zone) => { void claimDeskZone(zone); }, giveBack: () => { if (officeDesks.ownDesk) void unclaimDeskZone(officeDesks.ownDesk.zoneId).then((done) => { if (done) ui.tell(["desk.givenBack"]); }); }, forgetNews: deskAssignmentNotice.dismiss },
           map: {
@@ -2106,7 +2117,7 @@ export function OfficeApp() {
             saveStatus: (next) => { void availability.save(next); }, rejoin: () => onConnectionAction("tryNow"), leave: leaveOffice, otherOffice: () => leaveGuard.ask(() => clearSelectedOffice()),
             furnish: () => { void enterModifyPropsMode(); }, notes: () => setMeetingNotesOpen(true), lookAfterSystem: () => leaveGuard.ask(() => window.location.assign("/maintainer")),
             run: (tool) => { if (tool === "map") void enterMapEditMode(activeOffice); else if (tool === "desks") setDeskManagerOpen(true); else setManagingOffice(activeOffice); },
-            tool: (tool) => { if (tool === "talks") openConversations(); else if (tool === "links") officeShare.open(activeOffice); else setSettingsPart(tool === "permissions" ? "permissions" : "screen"); },
+            tool: (tool) => { if (tool === "talks") openConversations(); else if (tool === "links") officeShare.open(activeOffice); else setSettingsPart(tool === "permissions" ? "permissions" : tool === "connection" ? "sound" : "screen"); },
             account: (tool) => {
               if (tool === "name") setProfileDialogOpen(true);
               else if (tool === "notes") setMeetingNotesOpen(true);

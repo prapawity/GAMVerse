@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mediaControlError } from "./mediaControlError";
 import { ConnectionError, DisconnectReason, RoomEvent, type RoomEventCallbacks } from "livekit-client";
 import { VoiceRoomSession, VOICE_MEDIA_HOLD_MS } from "./voiceRoomSession.ts";
 import { VOICE_FAILURE_REASON_LIMIT_MS, VOICE_RETRY_BASE_MS, VOICE_MEDIA_RELEASE_ATTEMPTS, VOICE_REPAIR_SPREAD_MS, VOICE_RETRY_MAX_DELAY_MS, VOICE_TICKET_LIMIT_MS } from "./voiceRetry.ts";
@@ -77,6 +78,7 @@ function fixture(createSession = (dependencies: ConstructorParameters<typeof Voi
   const states: VoiceSessionState[] = [];
   const tokens: string[] = [];
   const notices: string[] = [];
+  const stoppedDevices: (string | undefined)[] = [];
   const timers: Array<{ callback: () => void; delay: number }> = [];
   const messages: string[] = [];
   let tokenError: Error | null = null;
@@ -89,8 +91,8 @@ function fixture(createSession = (dependencies: ConstructorParameters<typeof Voi
     },
     schedule: (callback, delay) => { const timer = { callback, delay }; timers.push(timer); return () => { const index = timers.indexOf(timer); if (index >= 0) timers.splice(index, 1); }; },
     random: () => 0.5,
-  }, { stateChanged: state => states.push(state), mediaStopped: () => notices.push("stopped"), notice: message => messages.push(message) });
-  return { session, rooms, states, tokens, timers, notices, messages, setTokenError: (error: Error | null) => { tokenError = error; } };
+  }, { stateChanged: state => states.push(state), mediaStopped: () => notices.push("stopped"), notice: (message, stopped) => { messages.push(message); stoppedDevices.push(stopped); } });
+  return { session, rooms, states, tokens, timers, notices, messages, stoppedDevices, setTokenError: (error: Error | null) => { tokenError = error; } };
 }
 async function join(f: ReturnType<typeof fixture>) { f.session.setTarget(target); await flush(); f.rooms[0]!.ready(); await flush(); }
 
@@ -713,7 +715,7 @@ test("a person muted by a colleague sees the microphone as off and is told why",
   assert.equal(f.states.at(-1)?.muted, false, "another person's mute changes nothing here");
   f.rooms[0]!.emitTrackMuted(publication);
   assert.equal(f.states.at(-1)?.muted, true);
-  assert.deepEqual(f.messages, ["Your microphone was muted by a colleague."]);
+  assert.deepEqual(f.messages, ["Your microphone was muted by a colleague."]); assert.deepEqual(f.stoppedDevices, [undefined]);
 });
 
 test("muting oneself is not blamed on a colleague, and a lost device is named as such", async () => {
@@ -727,7 +729,7 @@ test("muting oneself is not blamed on a colleague, and a lost device is named as
   assert.deepEqual(f.messages, []); assert.equal(f.states.at(-1)?.muted, true);
   await f.session.setMuted(false);
   f.rooms[0]!.emitLocalTrackPublished(publication); handlers.get("ended")!(); f.rooms[0]!.emitTrackMuted(publication);
-  assert.deepEqual(f.messages, ["Your microphone stopped working. Check the device, then turn it on again."]);
+  assert.deepEqual(f.messages, ["Your microphone stopped working. Check the device, then turn it on again."]); assert.deepEqual(f.stoppedDevices, ["microphone"], "so that the page asks the browser why");
 });
 
 /** A room where the microphone is on, with the track LiveKit would have. */
@@ -806,6 +808,20 @@ test("a room that ends while joining, without any reason, is tried again too", a
   const index = f.timers.findIndex(timer => timer.delay === VOICE_FAILURE_REASON_LIMIT_MS && f.states.at(-1)?.problem === null); assert.ok(index >= 0, "the reason of the library is awaited first"); f.timers.splice(index, 1)[0]!.callback(); await flush(); assert.equal(f.states.at(-1)?.reconnecting, true);
 });
 
+test("a microphone that disappeared while voice was away does not come back as on: another one is opened, or it is off and that is said", async () => {
+  for (const filtered of [false, true]) for (const another of [true, false]) {
+    const f = fixture(); const track = await joinWithMicrophone(f), device = { readyState: "live" };
+    // The noise filter goes on without its microphone, and sends silence.
+    if (filtered) Object.assign(track, { mediaStream: { getTracks: () => [device] } });
+    f.rooms[0]!.emitDisconnected(); await flush();
+    (filtered ? device : track.mediaStreamTrack).readyState = "ended";
+    f.timers.shift()!.callback(); await flush(); const room = f.rooms[1]!, asked = room.localParticipant.setMicrophoneEnabled;
+    room.localParticipant.setMicrophoneEnabled = async (enabled: boolean) => { await asked(enabled); if (enabled && !another) throw Object.assign(new Error("none"), { name: "NotFoundError" }); };
+    room.ready(); await flush();
+    assert.deepEqual([f.states.at(-1)?.connected, f.states.at(-1)?.muted], [true, !another]); assert.deepEqual(room.publishedTracks, [], "nothing silent is sent");
+    assert.equal(room.microphone.includes(true), true); assert.equal(f.states.at(-1)?.error?.message, another ? undefined : mediaControlError(Object.assign(new Error("none"), { name: "NotFoundError" }), "microphone").message);
+  }
+});
 test("when the office gives the place away, camera and screen stop at once; the microphone is wanted again on return", async () => {
   const { f, reasons, stopped } = reasonFixture(); await joinWithScreenShare(f, stopped); const mic = { kind: "audio", mediaStreamTrack: { readyState: "live" }, muted: false, async mute() { this.muted = true; }, stop() { this.mediaStreamTrack.readyState = "ended"; } };
   await f.session.setMuted(false); f.rooms[0]!.localParticipant.audioTrackPublications.set("mic", { track: mic, source: "microphone", isMuted: false });

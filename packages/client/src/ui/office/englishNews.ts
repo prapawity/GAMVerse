@@ -1,8 +1,7 @@
 import { MEET_WORDS } from "@gammyverse/shared";
 import type { Said } from "../frame/said";
-import type { WordKey } from "../words/words";
+import type { PlainKey as Plain, WordKey } from "../words/words";
 
-type Plain = { [K in WordKey]: Extract<Said, readonly [K, ...unknown[]]>["length"] extends 1 ? K : never }[WordKey];
 /**
  * The voice line, the recorder and the server still tell their news in English sentences. Here each gets its place in the table of words.
  * The first line that fits wins. A sentence that nobody knows gives the plain sentence of its kind, never English in a Thai office.

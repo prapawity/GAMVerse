@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildMapPropsPatch, readRoomLayout, ROOM_PROP_CATALOG, type OfficeDesk, type RoomLayout } from "@gammyverse/shared";
-import { applyDeskOwners, createLeadingTrailingScheduler, missedMapChange, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates.js";
+import { applyDeskOwners, createLeadingTrailingScheduler, missedMapChange, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, takeDeskOwners } from "./officeMapUpdates.js";
 
 const layout = (x = 0): RoomLayout => ({ version: 1, props: [{ id: "p", asset: "a", x, z: 0, width: 1, depth: 1, rotation: 0, collision: false }] as never, zones: [], walls: [], doors: [] });
 
@@ -103,4 +103,18 @@ test("a claim answer and the map message about it rebuild the scene once, in eit
   const messageFirst = deskOffice("ann");
   assert.equal(applyDeskOwners(messageFirst, desksOwnedBy("ann")), messageFirst);
   assert.equal(sameRoomLayout(applyDeskOwners(deskOffice(), desksOwnedBy("ann")), deskOffice("ann")), true);
+});
+
+test("a map message from an older server counts its map version for the desks too", () => {
+  assert.deepEqual(readOfficeMapMessage({ config: {}, configVersion: 4, desksVersion: 9, revision: 2 }), { config: {}, configVersion: 4, desksVersion: 9, revision: 2 });
+  assert.equal(readOfficeMapMessage({ config: {}, configVersion: 4 })?.desksVersion, 4);
+  for (const bad of [null, "map", { config: {} }, { config: {}, configVersion: "4" }]) assert.equal(readOfficeMapMessage(bad), null);
+});
+
+test("an unsaved map takes over new desk owners and keeps everything that was drawn", () => {
+  const zone = (id: string, name: string, ownerUsername?: string) => ({ id, name, kind: "desk", x: 0, z: 0, width: 2, depth: 2, ...(ownerUsername ? { ownerUsername } : {}) });
+  const draft = { ...layout(), zones: [zone("d1", "My new name"), zone("d2", "Two", "ben"), zone("mine", "Drawn now")] } as unknown as RoomLayout;
+  const newest = { ...layout(), zones: [zone("d1", "Old name", "ann"), zone("d2", "Two")] } as unknown as RoomLayout;
+  assert.deepEqual(takeDeskOwners(draft, newest).zones.map((item) => [item.name, item.ownerUsername]), [["My new name", "ann"], ["Two", undefined], ["Drawn now", undefined]]);
+  assert.equal(takeDeskOwners(newest, newest), newest, "nothing new, no new object");
 });

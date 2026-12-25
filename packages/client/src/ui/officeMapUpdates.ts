@@ -90,6 +90,27 @@ export function missedMapChange(known: ServerMapState | null, payload: unknown):
   return known !== null && isMapRevision(payload) && payload.revision !== known.revision;
 }
 
+/** The room's whole map, or null when the message is not one. A server of before the desks had a version of their own counts both in configVersion. */
+export function readOfficeMapMessage(payload: unknown): (ServerMapState & { desksVersion: number }) | null {
+  if (typeof payload !== "object" || payload === null || !("config" in payload) || !("configVersion" in payload) || !Number.isInteger(payload.configVersion)) return null;
+  const configVersion = payload.configVersion as number;
+  const desksVersion = "desksVersion" in payload && Number.isInteger(payload.desksVersion) ? payload.desksVersion as number : configVersion;
+  return { config: payload.config, configVersion, desksVersion, revision: "revision" in payload && typeof payload.revision === "number" ? payload.revision : undefined };
+}
+
+/** A map draft with the desk owners of the newest map. Owners are nobody's edit: they change while somebody builds, and the server puts them back on every save. */
+export function takeDeskOwners(draft: RoomLayout, newest: RoomLayout): RoomLayout {
+  const owners = new Map(newest.zones.map((zone) => [zone.id, zone.ownerUsername]));
+  if (draft.zones.every((zone) => !owners.has(zone.id) || owners.get(zone.id) === zone.ownerUsername)) return draft;
+  return { ...draft, zones: draft.zones.map((zone) => {
+    if (!owners.has(zone.id) || owners.get(zone.id) === zone.ownerUsername) return zone;
+    const { ownerUsername: _before, ...free } = zone;
+    void _before;
+    const owner = owners.get(zone.id);
+    return owner ? { ...free, ownerUsername: owner } : free;
+  }) };
+}
+
 /**
  * The layout on screen with the desk owners a claim or release answered with.
  * A layout that already has these owners is returned as it is, so the scene is

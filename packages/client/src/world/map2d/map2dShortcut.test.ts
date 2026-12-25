@@ -27,6 +27,7 @@ test("N is blocked while paused, building, or editing the map", () => {
 test("N ignores text controls and editable content, but accepts toolbar and canvas focus", () => {
   for (const tagName of ["INPUT", "TEXTAREA", "SELECT"]) {
     assert.equal(shouldToggleMap2d(MAP_KEY, READY, { tagName, isContentEditable: false }), false);
+    assert.equal(shouldToggleMap2d({ ...MAP_KEY, ctrlKey: true }, READY, null), false, "Ctrl+N opens a window of the browser");
   }
   assert.equal(shouldToggleMap2d(MAP_KEY, READY, { tagName: "DIV", isContentEditable: true }), false);
   for (const tagName of ["BODY", "BUTTON", "CANVAS"]) {

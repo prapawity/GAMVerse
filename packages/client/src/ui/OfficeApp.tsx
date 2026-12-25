@@ -8,7 +8,7 @@ import { bindPageSuspension, bindRetryTriggers } from "./media/voicePageLifecycl
 import { VoiceNotices } from "./media/VoiceNotices";
 import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
 import { rotatedPropElevation } from "./propRotation";
-import { roomPropCollisionFootprint, overlappingProp, PROP_SETS, rotatedPropSetItems, rowPositions, seatFacingRotation, seatUnreachable, duplicatePosition, PROP_PLACEMENT_ISSUE_LABEL, propPlacementIssue } from "@gammyverse/shared";
+import { PROP_SETS, seatFacingRotation, seatUnreachable, duplicatePosition, PROP_PLACEMENT_ISSUE_LABEL, propPlacementIssue } from "@gammyverse/shared";
 import { VoiceMediaWorkspace } from "./media/VoiceMediaWorkspace";
 import { BrandMark } from "./BrandMark";
 import { BrandWordmark } from "./BrandWordmark";
@@ -57,7 +57,13 @@ import { CreateOfficeDialog } from "./workspace/CreateOfficeDialog";
 import { areOfficeTeamNamesValid, createDefaultOfficeTeamNames, normalizeOfficeTeamNames, resizeOfficeTeamNames } from "./workspace/teamNames";
 import { DeskManagerDialog } from "./workspace/DeskManagerDialog";
 import { useDeskAssignmentNotice } from "./workspace/useDeskAssignmentNotice";
-import { diffProps } from "../world/props/incrementalProps";
+import { isChordKey, isKeyChord } from "../world/keyChord";
+import { changeNames } from "./editing/mapMerge";
+import { EDITOR_WORDS, listNames } from "./editing/editorWords";
+import { LeaveQuestionDialog, MapConflictNotice, MapWorkOffer, SaveMessage, StoredWorkDialog, UndoButtons } from "./editing/EditorQuestions";
+import { furnitureNames, useOfficeEditors } from "./editing/useOfficeEditors";
+import { planSet, SET_WORDS } from "./editing/placeSet";
+import { buildRoom, doorWidth, freeDoorPlace, furnitureInTheWay, insideMap, moveDoorsToClearSide, removeRoom, ROOM_DRAFT_WORDS, wallLength, type RoomPlan } from "./editing/roomDraft";
 import type { RoomLayoutZoneKind } from "@gammyverse/shared";
 import { desksPerTeam, newOfficeMap, NEW_OFFICE_PEOPLE_COUNT, NEW_OFFICE_TEAMS_COUNT, type NewOfficeMapKind } from "./workspace/newOfficeMap";
 import { ROOM_WALL_FINISHES, snapPropCenterToGrid, type RoomWallFinish } from "@gammyverse/shared";
@@ -67,9 +73,9 @@ import { availabilityPolicy, USER_STATUSES, type UserStatus, type CustomStatus }
 import type { PersonActionCallbacks, PersonActionContext } from "./workspace/personActions";
 import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
-import { MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange } from "@gammyverse/shared";
-import { INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, campusWorldFromConfig, isPositionWalkable, isValidJumpEvent, readRoomLayout, roomLayoutZoneAt, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutDoor, type RoomLayoutProp, type RoomLayoutWall, type RoomLayoutZone } from "@gammyverse/shared";
-import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, missedMapChange, resolvePropsPatch, sameRoomLayout } from "./officeMapUpdates";
+import { MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, type ServerMapState } from "@gammyverse/shared";
+import { INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, OfficeState, campusWorldFromConfig, isPositionWalkable, isValidJumpEvent, readRoomLayout, roomLayoutZoneAt, roomPropPlacementSupport, roomZoneEntranceIssues, ROOM_PROP_CATALOG, ROOM_WALL_MODEL_ASSETS, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, missedMapChange, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, takeDeskOwners } from "./officeMapUpdates";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
@@ -201,6 +207,7 @@ type OfficeInvite = { id: string; officeId: string; officeName: string; inviter:
 const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
 /** Voice messages say what happened to the person's own microphone or camera, so they stay longer than other alerts. */
 const VOICE_NOTICE_DISMISS_MS = 8_000;
+const NO_PROPS: RoomLayoutProp[] = [];
 
 function usePanelPresence(isOpen: boolean, exitDuration = 260) {
   const [isMounted, setIsMounted] = useState(isOpen);
@@ -461,50 +468,48 @@ export function OfficeApp() {
   const [lobbyBusy, setLobbyBusy] = useState(false);
   const [initialLobbyLoading, setInitialLobbyLoading] = useState(false);
   const [managingOffice, setManagingOffice] = useState<Office | null>(null);
-  const [mapEditMode, setMapEditMode] = useState(false);
   const [mapBuildingPickerOpen, setMapBuildingPickerOpen] = useState(false);
   const [selectedMapBuildingAsset, setSelectedMapBuildingAsset] = useState<RoomLayoutProp["asset"] | null>(null);
   const [spawnPlacementMode, setSpawnPlacementMode] = useState(false);
-  const [mapSpawnSaving, setMapSpawnSaving] = useState(false);
-  const mapEditModeRef = useRef(mapEditMode);
-  mapEditModeRef.current = mapEditMode;
   const [mapEditorUsername, setMapEditorUsername] = useState<string | null>(null);
   const [mapEditLockRequestPending, setMapEditLockRequestPending] = useState(false);
-  const [officeMapLayout, setOfficeMapLayout] = useState<RoomLayout | null>(null);
-  const officeMapLayoutRef = useRef(officeMapLayout);
-  officeMapLayoutRef.current = officeMapLayout;
-  const [mapEditBaseline, setMapEditBaseline] = useState<RoomLayout | null>(null);
-  const mapDimensions = officeMapLayout?.dimensions ?? { width: CAMPUS_WORLD.width, depth: CAMPUS_WORLD.depth };
-  const [mapConfigVersion, setMapConfigVersionState] = useState(1);
-  const [mapServerVersion, setMapServerVersion] = useState(mapConfigVersion);
-  const mapConfigVersionRef = useRef(mapConfigVersion);
+  const [serverMapLayout, setServerMapLayout] = useState<RoomLayout | null>(null);
+  const [mapServerVersion, setMapServerVersion] = useState(1);
+  // The newest state of map and desk owners this browser knows; an older answer that arrives late is dropped.
+  const mapServerVersionRef = useRef(mapServerVersion);
   const recordMapServerVersion = useCallback((version: number) => {
-    mapConfigVersionRef.current = version;
+    mapServerVersionRef.current = version;
     setMapServerVersion(version);
   }, []);
-  const setMapConfigVersion = useCallback((version: number) => {
-    recordMapServerVersion(version);
-    setMapConfigVersionState(version);
-  }, [recordMapServerVersion]);
   const [mapPropsConfigVersion, setMapPropsConfigVersion] = useState(1);
-  const [mapSaving, setMapSaving] = useState(false);
-  const [mapConflictLatest, setMapConflictLatest] = useState<{ layout: RoomLayout; configVersion: number; message: string } | null>(null);
-  const mapDraftDirtyRef = useRef(false);
   const officeMapSchedulerRef = useRef<{ cancel(): void } | null>(null);
   // The newest raw map the server sent this connection; props patches apply on top of it.
-  const lastServerMapRef = useRef<{ config: unknown; configVersion: number; revision?: number } | null>(null);
-  // The props the Modify Props editor started from; saves send only what differs from them.
-  const modifyPropsBaseRef = useRef<RoomLayoutProp[]>([]);
-  const mapCommitInFlightRef = useRef(false);
-  const [modifyPropsOpen, setModifyPropsOpen] = useState(false);
-  const modifyPropsOpenRef = useRef(false);
-  modifyPropsOpenRef.current = modifyPropsOpen;
-  const [modifyPropsDraft, setModifyPropsDraft] = useState<RoomLayoutProp[]>([]);
+  const lastServerMapRef = useRef<ServerMapState | null>(null);
   const [modifyPropsVersion, setModifyPropsVersion] = useState(1);
   const [modifyPropsBusy, setModifyPropsBusy] = useState(false);
   const [modifyPropsError, setModifyPropsError] = useState<string | null>(null);
   const [selectedModifyPropId, setSelectedModifyPropId] = useState<string | null>(null);
   const [selectedModifyPropAsset, setSelectedModifyPropAsset] = useState<RoomLayoutProp["asset"] | null>(null);
+  const editors = useOfficeEditors({
+    endpoint, officeId: activeOffice?.id ?? null, username: authUser?.username ?? null,
+    onMapSaved: (layout, versions) => {
+      setServerMapLayout(layout);
+      if (versions.desksVersion !== null) recordMapServerVersion(versions.desksVersion);
+      if (versions.furnitureVersion !== null) setMapPropsConfigVersion(versions.furnitureVersion);
+    },
+    onFurnitureSaved: (props, version) => { setServerMapLayout((layout) => layout && { ...layout, props }); if (version !== null) setModifyPropsVersion(version); },
+    onMapClosed: () => leaveMapEditor(),
+    onFurnitureClosed: () => { setSelectedModifyPropAsset(null); setSelectedModifyPropId(null); setModifyPropsError(null); },
+    onSwitchedOff: (feature) => { setFeatureDisabledDialog(feature); editors.closeKeeping(); },
+  });
+  const { map: mapEditor, furniture: furnitureEditor, guard: leaveGuard } = editors;
+  const mapEditMode = mapEditor.isOpen, modifyPropsOpen = furnitureEditor.isOpen;
+  // While somebody builds, the screen shows the draft; everybody else sees the map of the server.
+  const officeMapLayout = mapEditor.value ?? serverMapLayout;
+  const officeMapLayoutRef = useRef(officeMapLayout);
+  officeMapLayoutRef.current = officeMapLayout;
+  const modifyPropsDraft = furnitureEditor.value ?? NO_PROPS;
+  const mapDimensions = officeMapLayout?.dimensions ?? { width: CAMPUS_WORLD.width, depth: CAMPUS_WORLD.depth };
   const [mapZoneDrawing, setMapZoneDrawing] = useState(false);
   const [generatorTotalPeople, setGeneratorTotalPeople] = useState(NEW_OFFICE_PEOPLE_COUNT);
   const [generatorTeamCount, setGeneratorTeamCount] = useState(NEW_OFFICE_TEAMS_COUNT);
@@ -527,9 +532,7 @@ export function OfficeApp() {
   const [mapZoneWallFinish, setMapZoneWallFinish] = useState<RoomWallFinish>("wainscot");
   const [mapZoneDoorStyle, setMapZoneDoorStyle] = useState<"geometry" | "asset">("geometry");
   const [ghostSessionIds, setGhostSessionIds] = useState<Set<string>>(() => new Set());
-  const [mapZoneSaving, setMapZoneSaving] = useState(false);
   const [selectedMapZoneId, setSelectedMapZoneId] = useState<string | null>(null);
-  const [mapZoneDeleting, setMapZoneDeleting] = useState(false);
   const [meetingZoneActive, setMeetingZoneActive] = useState(false);
   const [meetingZoneId, setMeetingZoneId] = useState<string | null>(null);
   const [activeCameraRoomKey, setActiveCameraRoomKey] = useState("lobby");
@@ -1231,7 +1234,7 @@ export function OfficeApp() {
   const activateOffice = (office: Office, syncUrl = true) => {
     setPendingOfficeEntry(null);
     if (authUser) rememberOfficeForReload(officeReloadStorage(), authUser.username, office.id);
-    exitMapEditMode();
+    if (activeOfficeRef.current?.id !== office.id) editors.closeKeeping();
     localStorage.setItem("gammyverse.activeOfficeId", office.id);
     if (syncUrl && window.location.pathname !== `/office/${office.id}`) {
       window.history.pushState({ officeId: office.id }, "", `/office/${office.id}`);
@@ -1279,12 +1282,10 @@ export function OfficeApp() {
     }
   };
 
-  const closeMapEditMode = () => {
+  /** What closing the map editor means for the rest of the office. The editor itself is closed by editing/useEditor.ts. */
+  const leaveMapEditor = () => {
     roomRef.current?.send("map-edit-lock", { active: false });
     setMapEditLockRequestPending(false);
-    setMapEditMode(false);
-    setMapEditBaseline(null);
-    setMapConflictLatest(null);
     setSpawnPlacementMode(false);
     setMapZoneDrawing(false);
     setMapZoneArea(null);
@@ -1292,19 +1293,13 @@ export function OfficeApp() {
     setMapBuildingPickerOpen(false);
     setSelectedMapBuildingAsset(null);
     setSelectedModifyPropId(null);
-    setModifyPropsOpen(false);
-  };
-
-  const exitMapEditMode = () => {
-    setOfficeMapLayout((current) => mapEditBaseline ?? current);
-    closeMapEditMode();
   };
 
   const clearSelectedOffice = (syncUrl = true) => {
     setPendingOfficeEntry(null);
     clearOfficeForReload(officeReloadStorage());
     localStorage.removeItem("gammyverse.activeOfficeId");
-    exitMapEditMode();
+    editors.closeKeeping();
     const returnPath = authUser?.role === "maintainer" ? "/maintainer/offices" : "/";
     if (syncUrl && (getOfficeRouteId() || getMeetingRouteOfficeId(window.location.pathname))) window.history.pushState({}, "", returnPath);
     if (syncUrl) setRoutePath(window.location.pathname);
@@ -1326,6 +1321,13 @@ export function OfficeApp() {
 
   useEffect(() => {
     const onPopState = () => {
+      const open = activeOfficeRef.current;
+      if (open && leaveGuard.blocks()) {
+        // The browser has gone back already. Return to the office, ask, and go back again after the answer.
+        window.history.pushState({ officeId: open.id }, "", officePathRef.current);
+        leaveGuard.ask(() => window.history.back());
+        return;
+      }
       if (!isKnownAppRoute(window.location.pathname)) {
         window.history.replaceState(window.history.state, "", "/");
       }
@@ -1350,7 +1352,7 @@ export function OfficeApp() {
         selectOffice(office, false);
       } else if (offices.length > 0 || !initialLobbyLoading) {
         localStorage.removeItem("gammyverse.activeOfficeId");
-        exitMapEditMode();
+        editors.closeKeeping();
         setActiveOffice(null);
         setLobbyError("You do not have access to that office.");
         window.history.replaceState(null, "", "/");
@@ -1371,7 +1373,7 @@ export function OfficeApp() {
       return;
     }
     localStorage.removeItem("gammyverse.activeOfficeId");
-    exitMapEditMode();
+    editors.closeKeeping();
     setActiveOffice(null);
     setLobbyError("You do not have access to that office.");
     window.history.replaceState(null, "", "/");
@@ -1382,16 +1384,16 @@ export function OfficeApp() {
     (authUser.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin")), endpoint, setLobbyError);
 
   useEffect(() => {
-    if (!authUser || !activeOffice) { setOfficeMapLayout(null); setMapEditBaseline(null); return; }
+    if (!authUser || !activeOffice) { setServerMapLayout(null); return; }
     let cancelled = false;
-    setOfficeMapLayout(null);
-    setMapConfigVersion(1);
+    setServerMapLayout(null);
+    recordMapServerVersion(1);
     void fetch(`${endpoint}/offices/${activeOffice.id}/map`, { credentials: "include" })
       .then(async (response) => {
-        const result = await response.json() as { config?: unknown; configVersion?: number };
-        if (!response.ok || cancelled || !result.config || !Number.isInteger(result.configVersion) || result.configVersion! < mapConfigVersionRef.current) return;
-        setMapConfigVersion(result.configVersion!);
-        setOfficeMapLayout(readRoomLayout(result.config));
+        const loaded = readOfficeMapMessage(await response.json());
+        if (!response.ok || cancelled || !loaded || loaded.desksVersion < mapServerVersionRef.current) return;
+        recordMapServerVersion(loaded.desksVersion);
+        setServerMapLayout(readRoomLayout(loaded.config));
       })
       .catch(() => undefined);
     return () => { cancelled = true; };
@@ -1544,7 +1546,7 @@ export function OfficeApp() {
     setLobbyError(message ?? OFFICE_GONE_TEXT[end]);
   };
   const onConnectionAction = (action: ConnectionAction) => {
-    if (action === "lobby") { clearSelectedOffice(); return; }
+    if (action === "lobby") { leaveGuard.ask(() => clearSelectedOffice()); return; }
     rejoin.byHand();
     setConnectionProblem(null);
     setStatus("connecting");
@@ -1726,12 +1728,8 @@ export function OfficeApp() {
       setMapZoneDrawing(false);
       setSpawnPlacementMode(false);
       setSelectedDeskZoneId(null);
-      setOfficeMapLayout(layout);
-      setMapEditBaseline(layout);
-      setMapConfigVersion(result.configVersion ?? 1);
       setMapPropsConfigVersion(propsResult.configVersion ?? 1);
-      setMapConflictLatest(null);
-      setMapEditMode(true);
+      mapEditor.open(layout, result.configVersion ?? 1);
       heldKeysRef.current.clear();
       sendMovementInput({ x: 0, z: 0, sprint: false });
       setWorkspacePanelOpen(false);
@@ -1776,69 +1774,15 @@ export function OfficeApp() {
       const response = await fetch(`${endpoint}/offices/${activeOffice.id}/props`, { credentials: "include" });
       const result = await response.json() as { props?: RoomLayoutProp[]; configVersion?: number; error?: string };
       if (!response.ok || !Array.isArray(result.props)) throw new Error(result.error ?? "Could not load office props.");
-      modifyPropsBaseRef.current = result.props;
-      setModifyPropsDraft(result.props);
       setModifyPropsVersion(result.configVersion ?? 1);
       setSelectedModifyPropId(null);
       setSelectedModifyPropAsset(null);
-      setModifyPropsOpen(true);
+      furnitureEditor.open(result.props, result.configVersion ?? 1);
       setWorkspacePanelOpen(false);
       setCharacterPanelOpen(false);
     } catch (cause) {
       setLobbyError(cause instanceof Error ? cause.message : "Could not load office props.");
     } finally { setModifyPropsBusy(false); }
-  };
-
-  const saveModifyProps = async (props: RoomLayoutProp[]) => {
-    if (!activeOffice) return;
-    setModifyPropsError(null);
-    const base = new Map(modifyPropsBaseRef.current.map((prop) => [prop.id, prop]));
-    const diff = diffProps(modifyPropsBaseRef.current, props);
-    // Send only what this editor changed, each with the copy it started from, so
-    // other members' edits to other props merge instead of blocking the save.
-    const ops = [
-      ...diff.added.map((prop) => ({ op: "upsert", prop })),
-      ...diff.changed.map((prop) => ({ op: "upsert", prop, base: base.get(prop.id) })),
-      ...diff.removed.map((id) => ({ op: "remove", id, base: base.get(id) })),
-    ];
-    if (ops.length === 0) {
-      setModifyPropsOpen(false);
-      setSelectedModifyPropAsset(null);
-      return;
-    }
-    const conflictIds = new Set<string>();
-    let latestVersion = modifyPropsVersion;
-    for (let offset = 0; offset < ops.length; offset += 500) {
-      const response = await fetch(`${endpoint}/offices/${activeOffice.id}/props/ops`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ops: ops.slice(offset, offset + 500) }) });
-      const result = await response.json() as { configVersion?: number; conflicts?: { id: string }[]; error?: string };
-      if (!response.ok) {
-        if (response.status === 423) {
-          setFeatureDisabledDialog("propEditing");
-          setModifyPropsOpen(false);
-        }
-        const message = response.status === 429 ? "You are saving too quickly. Wait a few seconds and save again." : result.error ?? "Could not save office props.";
-        setModifyPropsError(message);
-        throw new Error(message);
-      }
-      latestVersion = result.configVersion ?? latestVersion;
-      for (const conflict of result.conflicts ?? []) conflictIds.add(conflict.id);
-    }
-    setModifyPropsVersion(latestVersion);
-    if (conflictIds.size > 0) {
-      // Everything else was saved. Reload so the contested props show the other member's version.
-      const response = await fetch(`${endpoint}/offices/${activeOffice.id}/props`, { credentials: "include" });
-      const latest = await response.json() as { props?: RoomLayoutProp[]; configVersion?: number };
-      if (response.ok && Array.isArray(latest.props)) {
-        modifyPropsBaseRef.current = latest.props;
-        setModifyPropsDraft(latest.props);
-        setModifyPropsVersion(latest.configVersion ?? latestVersion);
-      }
-      const message = `${ops.length - conflictIds.size} change${ops.length - conflictIds.size === 1 ? "" : "s"} saved. ${conflictIds.size} prop${conflictIds.size === 1 ? " was" : "s were"} changed by another member at the same time and now show their version.`;
-      setModifyPropsError(message);
-      throw new Error(message);
-    }
-    setModifyPropsOpen(false);
-    setSelectedModifyPropAsset(null);
   };
 
   // Placement rules (shared/src/propPlacementRules.ts): a placement that overlaps, blocks a door, crosses a wall or
@@ -1860,7 +1804,7 @@ export function OfficeApp() {
     const spot = duplicatePosition(source, { props: modifyPropsDraft, walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
     if (!spot) { setModifyPropsError("No free spot within 4 m to put a copy."); return; }
     const copy: RoomLayoutProp = { ...source, id: `prop-${crypto.randomUUID()}`, x: spot.x, z: spot.z };
-    setModifyPropsDraft((current) => [...current, copy]);
+    furnitureEditor.change((current) => [...current, copy]);
     setSelectedModifyPropId(copy.id);
     setModifyPropsError(null);
   };
@@ -1880,46 +1824,23 @@ export function OfficeApp() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  // Ready-made sets (shared/src/propSets.ts) go down around where your character stands, all or nothing.
-  const placeOfficeSet = (setId: string, quarter = 0) => {
-    const set = PROP_SETS.find((item) => item.id === setId);
-    const me = localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined;
-    if (!set || !me || !officeMapLayout) return;
-    const anchor = { x: Math.round(me.x), z: Math.round(me.z) };
-    const added: RoomLayoutProp[] = [];
-    for (const item of rotatedPropSetItems(set, quarter)) {
-      const definition = ROOM_PROP_CATALOG.find((entry) => entry.asset === item.asset);
-      if (!definition) continue;
-      const prop: RoomLayoutProp = { id: `prop-${crypto.randomUUID()}`, asset: item.asset, x: anchor.x + item.dx, z: anchor.z + item.dz, rotation: item.rotation ?? 0, collision: definition.collision, width: definition.width, depth: definition.depth };
-      if (item.onSurface) {
-        const support = roomPropPlacementSupport([...modifyPropsDraft, ...added], item.asset, prop.x, prop.z, prop.rotation);
-        if (!support) continue;
-        prop.elevation = support.elevation;
-      }
-      const issue = propPlacementIssue(prop, { props: [...modifyPropsDraft, ...added], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
-      if (issue) { setModifyPropsError(`Can't place "${set.label}" here: ${PROP_PLACEMENT_ISSUE_LABEL[issue]}. Stand somewhere more open.`); return; }
-      added.push(prop);
-    }
-    setModifyPropsDraft((current) => [...current, ...added]);
-    setModifyPropsError(null);
+  // Ready-made sets (shared/src/propSets.ts) are chosen, shown under the pointer and put down like one thing.
+  const [placingSet, setPlacingSet] = useState<{ id: string; quarter: number } | null>(null);
+  const placingSetPlan = (at: { x: number; z: number }) => placingSet && officeMapLayout ? planSet(placingSet.id, placingSet.quarter, at, { ...officeMapLayout, props: modifyPropsDraft }, () => `prop-${crypto.randomUUID()}`) : null;
+  const choosePlacement = (asset: RoomLayoutProp["asset"] | null, set: { id: string; quarter: number } | null = null) => {
+    setPlacingSet(set);
+    setSelectedModifyPropAsset(set ? PROP_SETS.find((item) => item.id === set.id)?.items[0]?.asset ?? null : asset);
+    const label = set && PROP_SETS.find((item) => item.id === set.id)?.label;
+    setModifyPropsError(null); setPlacementHint(label ? SET_WORDS.hint(label) : null);
   };
-  const rowOfficeProp = (id: string, count: number, dirX: number, dirZ: number) => {
-    const source = modifyPropsDraft.find((prop) => prop.id === id);
-    if (!source || !officeMapLayout) return;
-    const spots = rowPositions(source, { props: modifyPropsDraft, walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones }, count, dirX, dirZ);
-    if (!spots.length) {
-      // Say what blocks the first spot, e.g. "the first spot overlaps Conifer Park Tree".
-      const step = { width: Math.max(1, Math.ceil(roomPropCollisionFootprint(source).width)), depth: Math.max(1, Math.ceil(roomPropCollisionFootprint(source).depth)) };
-      const first = { ...source, id: "~row", x: source.x + dirX * step.width, z: source.z + dirZ * step.depth };
-      const layout = { props: modifyPropsDraft, walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones };
-      const issue = propPlacementIssue(first, layout);
-      const blocker = issue === "overlap" ? overlappingProp(first, modifyPropsDraft) : undefined;
-      const name = blocker ? ROOM_PROP_CATALOG.find((item) => item.asset === blocker.asset)?.label ?? "another prop" : undefined;
-      setModifyPropsError(`No room for a row that way: the first spot ${name ? `overlaps ${name}` : issue ? PROP_PLACEMENT_ISSUE_LABEL[issue].toLowerCase() : "is blocked"}.`);
-      return;
-    }
-    setModifyPropsDraft((current) => [...current, ...spots.map((spot) => ({ ...source, id: `prop-${crypto.randomUUID()}`, x: spot.x, z: spot.z }))]);
-    setModifyPropsError(spots.length < count ? `Placed ${spots.length} of ${count}: the row ran into a wall, a door or another prop.` : null);
+  const [placementHint, setPlacementHint] = useState<string | null>(null);
+  const placeOfficeSet = (at: { x: number; z: number }) => {
+    const plan = placingSetPlan(at);
+    if (!plan) return;
+    setModifyPropsError(plan.refused);
+    if (plan.refused) return;
+    furnitureEditor.change((current) => [...current, ...plan.props]);
+    choosePlacement(null);
   };
   const placeOfficeProp = (asset: RoomLayoutProp["asset"], position: { x: number; z: number; elevation?: number }) => {
     const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
@@ -1927,7 +1848,7 @@ export function OfficeApp() {
     const id = `prop-${crypto.randomUUID()}`;
     const x = Math.max(-mapDimensions.width / 2 + definition.width / 2, Math.min(mapDimensions.width / 2 - definition.width / 2, position.x));
     const z = Math.max(-mapDimensions.depth / 2 + definition.depth / 2, Math.min(mapDimensions.depth / 2 - definition.depth / 2, position.z));
-    setModifyPropsDraft((current) => {
+    furnitureEditor.change((current) => {
       // Resolve height against the final clamped point and latest draft. This
       // keeps stacked shelf/tabletop placement from saving a stale preview Y.
       const support = roomPropPlacementSupport(current, asset, x, z);
@@ -1949,8 +1870,7 @@ export function OfficeApp() {
     const id = `map-building-${crypto.randomUUID()}`;
     const x = Math.max(-mapDimensions.width / 2 + definition.width / 2, Math.min(mapDimensions.width / 2 - definition.width / 2, position.x));
     const z = Math.max(-mapDimensions.depth / 2 + definition.depth / 2, Math.min(mapDimensions.depth / 2 - definition.depth / 2, position.z));
-    setOfficeMapLayout((layout) => {
-      if (!layout) return layout;
+    mapEditor.change((layout) => {
       const support = roomPropPlacementSupport(layout.props, asset, x, z);
       const elevation = support?.elevation ?? 0;
       const prop: RoomLayoutProp = { id, asset, x, z, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth, ...(elevation > 0 ? { elevation } : {}) };
@@ -1963,10 +1883,10 @@ export function OfficeApp() {
     // Dragging one prop of a multi-selection moves the whole selection by the same offset (all or nothing).
     const group = selectedPropIds({ primary: selectedModifyPropId, extra: extraSelectedPropIds });
     if (group.length > 1 && group.includes(id)) {
-      setModifyPropsDraft((current) => moveSelection(current, group, id, position, (moved, others) => placementRefused(moved, others.filter((other) => other.id !== moved.id))) ?? current);
+      furnitureEditor.change((current) => moveSelection(current, group, id, position, (moved, others) => placementRefused(moved, others.filter((other) => other.id !== moved.id))) ?? current);
       return;
     }
-    setModifyPropsDraft((current) => current.map((prop) => {
+    furnitureEditor.change((current) => current.map((prop) => {
       if (prop.id !== id) return prop;
       const support = roomPropPlacementSupport(current.filter((item) => item.id !== id), prop.asset, position.x, position.z, prop.rotation);
       const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
@@ -1979,7 +1899,7 @@ export function OfficeApp() {
     }));
   };
 
-  const rotateOfficeProp = (id: string) => setModifyPropsDraft((current) => current.map((prop) => {
+  const rotateIn = (current: RoomLayoutProp[], id: string) => current.map((prop) => {
     if (prop.id !== id) return prop;
     const rotation = (prop.rotation + Math.PI / 2) % (Math.PI * 2);
     const isTabletopItem = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset)?.placementClass === "small";
@@ -2001,10 +1921,10 @@ export function OfficeApp() {
       ...(elevation > 0 ? { elevation } : { elevation: undefined }),
     };
     return placementRefused(rotated, current) ? prop : rotated;
-  }));
+  });
+  const rotateOfficeProp = (id: string) => furnitureEditor.change((current) => rotateIn(current, id));
 
-  const moveMapBuilding = (id: string, position: { x: number; z: number; elevation?: number }) => setOfficeMapLayout((layout) => {
-    if (!layout) return layout;
+  const moveMapBuilding = (id: string, position: { x: number; z: number; elevation?: number }) => mapEditor.change((layout) => {
     return { ...layout, props: layout.props.map((prop) => {
       if (prop.id !== id) return prop;
       const support = roomPropPlacementSupport(layout.props.filter((item) => item.id !== id), prop.asset, position.x, position.z, prop.rotation);
@@ -2015,8 +1935,7 @@ export function OfficeApp() {
     }) };
   });
 
-  const rotateMapBuilding = (id: string) => setOfficeMapLayout((layout) => {
-    if (!layout) return layout;
+  const rotateMapBuilding = (id: string) => mapEditor.change((layout) => {
     return { ...layout, props: layout.props.map((prop) => {
       if (prop.id !== id) return prop;
       const rotation = (prop.rotation + Math.PI / 2) % (Math.PI * 2);
@@ -2036,7 +1955,7 @@ export function OfficeApp() {
   });
 
   const deleteMapBuilding = (id: string) => {
-    setOfficeMapLayout((layout) => layout ? { ...layout, props: layout.props.filter((prop) => prop.id !== id) } : layout);
+    mapEditor.change((layout) => ({ ...layout, props: layout.props.filter((prop) => prop.id !== id) }));
     setSelectedModifyPropId((current) => current === id ? null : current);
   };
   // Shift-click multi-selection (propSelection.ts): the extra props beside the primary selected one.
@@ -2051,15 +1970,8 @@ export function OfficeApp() {
     setSelectedModifyPropId(next.primary);
     setExtraSelectedPropIds(next.extra);
   };
-  const rotateSelection = () => { for (const id of selectedPropIds({ primary: selectedModifyPropId, extra: extraSelectedPropIds })) rotateOfficeProp(id); };
-  const deleteSelection = () => {
-    const ids = new Set(selectedPropIds({ primary: selectedModifyPropId, extra: extraSelectedPropIds }));
-    setModifyPropsDraft((current) => current.filter((prop) => !ids.has(prop.id)));
-    setSelectedModifyPropId(null);
-    setExtraSelectedPropIds([]);
-  };
   const deleteOfficeProp = (id: string) => {
-    setModifyPropsDraft((current) => current.filter((prop) => prop.id !== id));
+    furnitureEditor.change((current) => current.filter((prop) => prop.id !== id));
     setSelectedModifyPropId((current) => current === id ? null : current);
   };
 
@@ -2081,225 +1993,67 @@ export function OfficeApp() {
     setMapZoneDrawing(true);
   };
 
+  const mapZonePlan: RoomPlan | null = mapZoneArea && {
+    area: mapZoneArea, name: mapZoneName, kind: mapZoneKind, enclosed: mapZoneEnclosureEnabled,
+    entrance: { side: mapZoneEntranceSide, kind: mapZoneEntranceKind, leaves: mapZoneDoorLeaves, count: mapZoneDoorCount, offsets: mapZoneDoorOffsets, framed: mapZoneDoorStyle === "asset" },
+    wall: mapZoneWallStyle === "asset" ? { asset: mapZoneWallAsset } : { color: mapZoneWallColor, finish: mapZoneWallFinish },
+  };
   const changeMapZoneDoorCount = (count: number, side = mapZoneEntranceSide, leaves = mapZoneDoorLeaves) => {
     setMapZoneDoorCount(count);
     if (!mapZoneArea) { setMapZoneDoorOffsets(Array.from({ length: count }, () => 0)); return; }
-    const length = side === "north" || side === "south" ? mapZoneArea.width : mapZoneArea.depth;
-    const width = Math.min(leaves === 2 ? 2.4 : 1.2, length);
-    const maxOffset = Math.max(0, length / 2 - width / 2);
+    const plan = { area: mapZoneArea, entrance: { ...mapZonePlan!.entrance, side, leaves } };
+    const maxOffset = Math.max(0, wallLength(plan, side) / 2 - doorWidth(plan) / 2);
     setMapZoneDoorOffsets(Array.from({ length: count }, (_, index) => count === 1 ? 0 : -maxOffset + maxOffset * 2 * index / (count - 1)));
   };
 
-  const buildMapZoneDraft = (id: string) => {
-    if (!officeMapLayout || !mapZoneArea) return null;
-    const name = mapZoneKind === "private" ? "Available desk" : mapZoneKind === "restroom" ? "Restroom" : mapZoneName.trim() || (mapZoneKind === "place" ? "Place" : "Meeting zone");
-    const { x, z, width, depth } = mapZoneArea;
-    const zone: RoomLayoutZone = {
-      id, name: name.slice(0, 32), kind: mapZoneKind,
-      x, z, width, depth, color: mapZoneKind === "meeting" ? "#8ecae6" : mapZoneKind === "restroom" ? "#70c1b3" : mapZoneKind === "place" ? "#8fbf6a" : "#ffb703",
-    };
-    if (!mapZoneEnclosureEnabled) {
-      const layout: RoomLayout = { ...officeMapLayout, zones: [...officeMapLayout.zones, zone] };
-      const withinBounds = Math.abs(x) + width / 2 <= mapDimensions.width / 2 && Math.abs(z) + depth / 2 <= mapDimensions.depth / 2;
-      return { layout, withinBounds };
-    }
-    const rawWallSpecs: Array<{ side: "north" | "east" | "south" | "west"; axis: "horizontal" | "vertical"; x: number; z: number; length: number }> = [
-      { side: "north", axis: "horizontal", x, z: z - depth / 2, length: width },
-      { side: "east", axis: "vertical", x: x + width / 2, z, length: depth },
-      { side: "south", axis: "horizontal", x, z: z + depth / 2, length: width },
-      { side: "west", axis: "vertical", x: x - width / 2, z, length: depth },
-    ];
-    const wallHeight = 2.4;
-    const selectedWallModel = mapZoneWallStyle === "asset" ? ROOM_PROP_CATALOG.find((item) => item.asset === mapZoneWallAsset) : undefined;
-    const wallThickness = selectedWallModel?.wallAxis === "x"
-      ? Math.max(0.12, selectedWallModel.depth * wallHeight / selectedWallModel.height)
-      : 0.18;
-    // Keep each wall's outer face aligned with the drawn zone edge. This lets
-    // rooms meet the campus perimeter without placing collision geometry outside it.
-    const wallInset = wallThickness / 2;
-    const wallSpecs = rawWallSpecs.map((wall) => ({
-      ...wall,
-      x: wall.x + (wall.side === "east" ? -wallInset : wall.side === "west" ? wallInset : 0),
-      z: wall.z + (wall.side === "south" ? -wallInset : wall.side === "north" ? wallInset : 0),
-    }));
-    const walls: RoomLayoutWall[] = wallSpecs.map((wall) => {
-      return {
-        id: `${id}-${wall.side}`, axis: wall.axis,
-        x: wall.x, z: wall.z,
-        length: wall.length, thickness: wallThickness, height: wallHeight,
-        ...(mapZoneWallStyle === "asset" ? { asset: mapZoneWallAsset } : { color: mapZoneWallColor, finish: mapZoneWallFinish }),
-      };
-    });
-    const selectedEntrance = wallSpecs.find((wall) => wall.side === mapZoneEntranceSide)!;
-    const entranceWall = walls.find((wall) => wall.id === `${id}-${selectedEntrance.side}`)!;
-    const entranceWidth = Math.min(mapZoneDoorLeaves === 2 ? 2.4 : 1.2, selectedEntrance.length);
-    const maxDoorOffset = Math.max(0, selectedEntrance.length / 2 - entranceWidth / 2);
-    const entranceDoors: RoomLayoutDoor[] = Array.from({ length: mapZoneDoorCount }, (_, index) => ({
-      id: `${id}-entrance-${index + 1}`,
-      wallId: entranceWall.id,
-      offset: Math.max(-maxDoorOffset, Math.min(maxDoorOffset, mapZoneDoorOffsets[index] ?? 0)),
-      width: entranceWidth,
-      kind: mapZoneEntranceKind,
-      leaves: mapZoneEntranceKind === "door" ? mapZoneDoorLeaves : 1,
-      ...(mapZoneEntranceKind === "door" && mapZoneDoorStyle === "asset" ? { asset: ROOM_DOOR_FRAME_ASSETS[0] } : {}),
-    }));
-    const layout: RoomLayout = {
-      ...officeMapLayout,
-      zones: [...officeMapLayout.zones, zone],
-      walls: [...officeMapLayout.walls, ...walls],
-      doors: [...officeMapLayout.doors, ...entranceDoors],
-    };
-    const withinBounds = Math.abs(x) + width / 2 <= mapDimensions.width / 2 &&
-      Math.abs(z) + depth / 2 <= mapDimensions.depth / 2;
-    return { layout, withinBounds };
-  };
-
   const saveMapZone = () => {
-    if (!activeOffice || !officeMapLayout || !mapZoneArea || !zoneCreationValid) return;
-    const draft = buildMapZoneDraft(crypto.randomUUID());
-    if (!draft) return;
+    if (!officeMapLayout || !mapZonePlan || !zoneCreationValid) return;
+    const id = crypto.randomUUID();
     setLobbyError(null);
-    setOfficeMapLayout(draft.layout);
-    setSelectedMapZoneId(draft.layout.zones.at(-1)?.id ?? null);
+    mapEditor.change(buildRoom(officeMapLayout, mapZonePlan, id));
+    setSelectedMapZoneId(id);
     setMapZoneArea(null);
     setMapZoneDrawing(false);
   };
+  /** Takes the door of the new room away from the furniture that stands in it. */
+  const moveNewRoomDoor = () => {
+    const place = officeMapLayout && mapZonePlan && freeDoorPlace(officeMapLayout, mapZonePlan);
+    if (!place) { setLobbyError("No free place for a door. Move the furniture or draw the room somewhere else."); return; }
+    setLobbyError(null);
+    setMapZoneEntranceSide(place.side); setMapZoneDoorCount(1); setMapZoneDoorOffsets([place.offset]);
+  };
 
   const moveMapZoneEntranceToClearSide = (zoneId: string) => {
-    if (!activeOffice || !officeMapLayout || mapZoneSaving) return;
-    const zoneDoors = officeMapLayout.doors.filter((door) => door.id.startsWith(`${zoneId}-entrance-`));
-    if (!zoneDoors.length) return;
-    const sides = ["north", "east", "south", "west"] as const;
-    const candidates = sides.map((side) => {
-      const wallId = `${zoneId}-${side}`;
-      const wall = officeMapLayout.walls.find((item) => item.id === wallId);
-      if (!wall) return null;
-      const doors = officeMapLayout.doors.map((door) => {
-        if (!zoneDoors.some((entry) => entry.id === door.id)) return door;
-        const maxOffset = Math.max(0, wall.length / 2 - door.width / 2);
-        return { ...door, wallId, offset: Math.max(-maxOffset, Math.min(maxOffset, door.offset)) };
-      });
-      return { ...officeMapLayout, doors } satisfies RoomLayout;
-    }).filter((layout): layout is RoomLayout => layout !== null);
-    const accessibleLayout = candidates.find((layout) => !roomZoneEntranceIssues(layout, new Set([zoneId])).length);
-    if (!accessibleLayout) {
-      setLobbyError("No clear side is available for this room entrance. Move the zone away from nearby walls or the map edge.");
-      return;
-    }
-    setLobbyError(null);
-    setOfficeMapLayout(accessibleLayout);
+    const moved = officeMapLayout && moveDoorsToClearSide(officeMapLayout, zoneId);
+    setLobbyError(moved ? null : "No clear side is available for this room entrance. Move the zone away from nearby walls or the map edge.");
+    if (moved) mapEditor.change(moved);
   };
 
   const deleteMapZone = () => {
-    if (!activeOffice || !officeMapLayout || !selectedMapZoneId || mapZoneDeleting) return;
-    const removedWallIds = new Set(officeMapLayout.walls.filter((wall) => wall.id.startsWith(`${selectedMapZoneId}-`)).map((wall) => wall.id));
-    const nextLayout: RoomLayout = {
-      ...officeMapLayout,
-      zones: officeMapLayout.zones.filter((zone) => zone.id !== selectedMapZoneId),
-      walls: officeMapLayout.walls.filter((wall) => !removedWallIds.has(wall.id)),
-      doors: officeMapLayout.doors.filter((door) => !door.id.startsWith(`${selectedMapZoneId}-`) && !removedWallIds.has(door.wallId)),
-    };
+    if (!selectedMapZoneId) return;
     setLobbyError(null);
-    setOfficeMapLayout(nextLayout);
+    mapEditor.change((layout) => removeRoom(layout, selectedMapZoneId));
     setSelectedMapZoneId(null);
   };
 
   const saveMapSpawnPoint = (position: { x: number; z: number }) => {
-    if (!activeOffice || !officeMapLayout || mapSpawnSaving) return;
+    if (!activeOffice || !officeMapLayout) return;
     if (!isPositionWalkable(position, campusWorldFromConfig({ version: 1, layout: officeMapLayout }))) {
       setLobbyError("The spawn point must be placed on walkable ground.");
       return;
     }
     setLobbyError(null);
-    setOfficeMapLayout({ ...officeMapLayout, spawnPoint: position });
+    mapEditor.change({ ...officeMapLayout, spawnPoint: position });
     setSpawnPlacementMode(false);
-  };
-
-  const saveMapDraft = async () => {
-    if (!activeOffice || !officeMapLayout || mapSaving) return;
-    const changedZoneIds = new Set(officeMapLayout.zones.filter((zone) => {
-      const previous = mapEditBaseline?.zones.find((candidate) => candidate.id === zone.id);
-      const snapshot = (layout: RoomLayout, entry: RoomLayoutZone | undefined) => entry ? JSON.stringify({
-        zone: entry,
-        walls: layout.walls.filter((wall) => wall.id.startsWith(`${entry.id}-`)),
-        doors: layout.doors.filter((door) => door.id.startsWith(`${entry.id}-`)),
-      }) : null;
-      return snapshot(officeMapLayout, zone) !== snapshot(mapEditBaseline ?? officeMapLayout, previous);
-    }).map((zone) => zone.id));
-    if (roomZoneEntranceIssues(officeMapLayout, changedZoneIds).length) {
-      setLobbyError("A room entrance is blocked. Move the zone or its entrance before saving.");
-      return;
-    }
-    if (officeMapLayout.zones.some((zone) => Math.abs(zone.x) + zone.width / 2 > mapDimensions.width / 2 || Math.abs(zone.z) + zone.depth / 2 > mapDimensions.depth / 2) ||
-        officeMapLayout.walls.some((wall) => Math.abs(wall.x) + (wall.axis === "horizontal" ? wall.length : wall.thickness) / 2 > mapDimensions.width / 2 || Math.abs(wall.z) + (wall.axis === "vertical" ? wall.length : wall.thickness) / 2 > mapDimensions.depth / 2) ||
-        (officeMapLayout.spawnPoint && !isPositionWalkable(officeMapLayout.spawnPoint, campusWorldFromConfig({ version: 1, layout: officeMapLayout })))) {
-      setLobbyError("The draft has items outside the map or an invalid spawn point. Fix them before saving.");
-      return;
-    }
-    setMapSaving(true);
-    mapCommitInFlightRef.current = true;
-    setLobbyError(null);
-    try {
-      const response = await fetch(`${endpoint}/offices/${activeOffice.id}/map`, {
-        method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version: 1, configVersion: mapConfigVersion, layout: officeMapLayout }),
-      });
-      const result = await response.json() as { config?: unknown; configVersion?: number; error?: string };
-      if (response.status === 409 && result.config) {
-        setMapConflictLatest({ layout: readRoomLayout(result.config), configVersion: result.configVersion ?? mapConfigVersion, message: result.error ?? "The office map changed while you were editing." });
-        setLobbyError(null);
-        return;
-      }
-      if (!response.ok || !result.config) throw new Error(result.error ?? "Could not save the office map.");
-      // Save dimensions and zones before generated props. The props endpoint
-      // validates every prop against the persisted map boundary, so a newly
-      // compacted/widened draft must become its boundary source first.
-      const nextMapConfigVersion = result.configVersion ?? mapConfigVersion + 1;
-      setMapConfigVersion(nextMapConfigVersion);
-      if (JSON.stringify(officeMapLayout.props) !== JSON.stringify(mapEditBaseline?.props ?? [])) {
-        const propsResponse = await fetch(`${endpoint}/offices/${activeOffice.id}/props`, {
-          method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ props: officeMapLayout.props, configVersion: mapPropsConfigVersion }),
-        });
-        const propsResult = await propsResponse.json() as { props?: RoomLayoutProp[]; configVersion?: number; error?: string };
-        if (!propsResponse.ok || !Array.isArray(propsResult.props)) {
-          const message = propsResponse.status === 409 ? "Office props changed while you were editing. Close and reopen the map editor to load the latest props." : propsResult.error ?? "Could not save generated office props.";
-          throw new Error(message);
-        }
-        setMapPropsConfigVersion(propsResult.configVersion ?? mapPropsConfigVersion + 1);
-      }
-      const savedLayout = { ...readRoomLayout(result.config), props: officeMapLayout.props };
-      setOfficeMapLayout(savedLayout);
-      setMapEditBaseline(savedLayout);
-      setMapConfigVersion(nextMapConfigVersion);
-      setMapConflictLatest(null);
-      closeMapEditMode();
-    } catch (cause) { setLobbyError(cause instanceof Error ? cause.message : "Could not save the office map."); }
-    finally { mapCommitInFlightRef.current = false; setMapSaving(false); }
-  };
-
-  const reloadLatestMapAfterConflict = () => {
-    if (!mapConflictLatest) return;
-    setOfficeMapLayout(mapConflictLatest.layout);
-    setMapEditBaseline(mapConflictLatest.layout);
-    setMapConfigVersion(mapConflictLatest.configVersion);
-    setMapConflictLatest(null);
-    setLobbyError(null);
-    setSelectedMapZoneId(null);
   };
 
   const changeDeskOwnership = async (zoneId: string, action: "claim" | "unclaim") => {
     const desk = officeDesks.deskForZone(zoneId);
     if (!desk || deskClaimBusy) { void officeDesks.refresh(); return; }
     const result = await officeDesks[action](desk.id);
-    if (!result || result.configVersion < mapConfigVersionRef.current) return;
+    if (!result || result.configVersion < mapServerVersionRef.current) return;
     recordMapServerVersion(result.configVersion);
-    if (!mapEditModeRef.current || !mapDraftDirtyRef.current && !mapCommitInFlightRef.current) {
-      setMapConfigVersion(result.configVersion);
-      setOfficeMapLayout((current) => applyDeskOwners(current, result.desks));
-      // The map editor compares with this copy; without it the claim would look like an unsaved edit.
-      setMapEditBaseline((current) => applyDeskOwners(current, result.desks));
-    }
+    setServerMapLayout((current) => applyDeskOwners(current, result.desks));
     setSelectedDeskZoneId(action === "claim" ? zoneId : null);
   };
   const claimDeskZone = (zoneId: string) => changeDeskOwnership(zoneId, "claim");
@@ -2326,7 +2080,7 @@ export function OfficeApp() {
     const sendHeldMovement = () => {
       const room = roomRef.current;
       if (!room) return;
-      if (workspaceInputBlockedRef.current || isWorkspaceInputBlocked(null) || appPausedRef.current || mapEditModeRef.current || modifyPropsOpenRef.current) { lockedMovementRef.current = null; sendMovementInput({ x: 0, z: 0, sprint: false }); return; }
+      if (workspaceInputBlockedRef.current || isWorkspaceInputBlocked(null) || appPausedRef.current || mapEditor.opened() || furnitureEditor.opened()) { lockedMovementRef.current = null; sendMovementInput({ x: 0, z: 0, sprint: false }); return; }
       const localSessionId = localSessionIdRef.current;
       const localPlayer = localSessionId ? playersRef.current.get(localSessionId) : undefined;
       const movement = resolveHeldMovement({
@@ -2348,18 +2102,21 @@ export function OfficeApp() {
     sendHeldMovementRef.current = sendHeldMovement;
     const onKeyDown = (event: KeyboardEvent) => {
       if (isWorkspaceInputBlocked(event.target)) { heldKeysRef.current.clear(); lockedMovementRef.current = null; sendHeldMovement(); return; }
+      // A Mac does not tell when a key is released while Cmd is down: stop walking when it goes down.
+      if (isChordKey(event.code) && heldKeysRef.current.size > 0) { heldKeysRef.current.clear(); lockedMovementRef.current = null; sendHeldMovement(); return; }
+      if (isKeyChord(event)) return;
       if (event.code === "Escape" && zoneMapOpenRef.current) { setZoneMapOpen(false); return; }
-      if (event.code === "KeyM" && !event.repeat && !appPausedRef.current && !mapEditModeRef.current && !modifyPropsOpenRef.current) {
+      if (event.code === "KeyM" && !event.repeat && !appPausedRef.current && !mapEditor.opened() && !furnitureEditor.opened()) {
         event.preventDefault();
         setZoneMapOpen((open) => !open);
         return;
       }
-      if (event.code === "KeyZ" && !event.repeat && !appPausedRef.current && !mapEditModeRef.current && !modifyPropsOpenRef.current) {
+      if (event.code === "KeyZ" && !event.repeat && !appPausedRef.current && !mapEditor.opened() && !furnitureEditor.opened()) {
         event.preventDefault();
         roomRef.current?.send("dance", { toggle: true });
         return;
       }
-      if ((appPausedRef.current || mapEditModeRef.current || modifyPropsOpenRef.current) && movementKeys.includes(event.code)) { heldKeysRef.current.delete(event.code); event.preventDefault(); return; }
+      if ((appPausedRef.current || mapEditor.opened() || furnitureEditor.opened()) && movementKeys.includes(event.code)) { heldKeysRef.current.delete(event.code); event.preventDefault(); return; }
       if (movementKeys.includes(event.code)) {
         heldKeysRef.current.add(event.code);
         event.preventDefault();
@@ -2407,6 +2164,8 @@ export function OfficeApp() {
         window.localStorage.removeItem(`gammyverse.vehicle.${connectionUsername}`);
         rejoin.joined();
         appUpdate.check();
+        // After a lost line an editor is still open with its work: ask for the right to edit again.
+        if (mapEditor.opened()) room.send("map-edit-lock", { active: true });
         setStatus("connected");
         setConnectionProblem(null);
 
@@ -2557,38 +2316,35 @@ export function OfficeApp() {
         });
         officeMapSchedulerRef.current?.cancel();
         lastServerMapRef.current = null;
-        const officeMapScheduler = createLeadingTrailingScheduler<{ config: unknown; configVersion: number }>((update) => {
-          if (update.configVersion < mapConfigVersionRef.current) return;
-          if (!mapEditModeRef.current || !mapDraftDirtyRef.current && !mapCommitInFlightRef.current) {
-            setMapConfigVersion(update.configVersion);
-            const incomingLayout = readRoomLayout(update.config);
-            setOfficeMapLayout((current) => sameRoomLayout(current, incomingLayout) ? current : incomingLayout);
-            if (mapEditModeRef.current) setMapEditBaseline(incomingLayout);
-          }
+        const officeMapScheduler = createLeadingTrailingScheduler<{ state: ServerMapState; desksVersion: number }>(({ state, desksVersion }) => {
+          if (desksVersion < mapServerVersionRef.current) return;
+          const incomingLayout = readRoomLayout(state.config);
+          setServerMapLayout((current) => sameRoomLayout(current, incomingLayout) ? current : incomingLayout);
+          // Unsaved work stays as it is; only the owners of desks are taken over, because they are nobody's edit.
+          mapEditor.receive(incomingLayout, state.configVersion, (step) => takeDeskOwners(step, incomingLayout));
+          furnitureEditor.receive(incomingLayout.props, state.configVersion, (step) => step);
           void refreshDesksRef.current();
         }, OFFICE_MAP_APPLY_WINDOW_MS);
         officeMapSchedulerRef.current = officeMapScheduler;
         room.onMessage("office-map", (payload: unknown) => {
-          if (typeof payload !== "object" || payload === null || !("config" in payload) || !("configVersion" in payload)
-            || typeof payload.configVersion !== "number" || !Number.isInteger(payload.configVersion)
-            || payload.configVersion < mapConfigVersionRef.current) return;
-          lastServerMapRef.current = { config: payload.config, configVersion: payload.configVersion, revision: "revision" in payload && typeof payload.revision === "number" ? payload.revision : undefined };
-          // Preserve the editor's private draft while tracking the current server revision.
-          recordMapServerVersion(payload.configVersion);
+          const state = readOfficeMapMessage(payload);
+          if (!state || state.desksVersion < mapServerVersionRef.current) return;
+          lastServerMapRef.current = state;
+          recordMapServerVersion(state.desksVersion);
           // Every layout change rebuilds the 3D scene, so a burst of saves is applied
           // once per window and an update that changes nothing keeps the old layout.
-          officeMapScheduler.push({ config: payload.config, configVersion: payload.configVersion });
+          officeMapScheduler.push({ state, desksVersion: state.desksVersion });
         });
         room.onMessage(MAP_REVISION_EVENT, (payload: unknown) => {
           if (missedMapChange(lastServerMapRef.current, payload)) room.send("request-office-map", {});
         });
         room.onMessage(SERVER_VERSION_EVENT, (payload: unknown) => { void appUpdate.serverVersion(payload); });
-        const stopMapEditing = () => {
-          room.send("map-edit-lock", { active: false });
-          setMapEditMode(false);
-          setMapEditBaseline(null);
-          setMapBuildingPickerOpen(false);
-          setSelectedMapBuildingAsset(null);
+        /** The right to edit ended while somebody was building. The work stays in this browser and is offered next time. */
+        const stopEditing = (editor: { opened(): boolean; isDirty(): boolean; close(keep: boolean): void; setNote(note: string): void }) => {
+          if (!editor.opened()) return false;
+          if (editor.isDirty()) editor.setNote(EDITOR_WORDS.rightsLost);
+          editor.close(true);
+          return true;
         };
         room.onMessage(OFFICE_ROLE_EVENT, (payload: unknown) => {
           if (!isOfficeRoleChange(payload)) return;
@@ -2596,22 +2352,14 @@ export function OfficeApp() {
           setActiveOffice(office => office && { ...office, role });
           setOffices(list => list.map(office => office.id === connectionOfficeId ? { ...office, role } : office));
           if (role !== "user") return;
-          if (mapEditModeRef.current) stopMapEditing();
-          setModifyPropsOpen(false);
-          setSelectedModifyPropAsset(null);
+          stopEditing(mapEditor);
+          stopEditing(furnitureEditor);
         });
         room.onMessage("platform-features", (payload: unknown) => {
           if (typeof payload !== "object" || payload === null || !("mapEditing" in payload) || !("propEditing" in payload)
             || typeof payload.mapEditing !== "boolean" || typeof payload.propEditing !== "boolean") return;
-          if (!payload.mapEditing && mapEditModeRef.current) {
-            setFeatureDisabledDialog("mapEditing");
-            stopMapEditing();
-          }
-          if (!payload.propEditing) {
-            if (modifyPropsOpenRef.current) setFeatureDisabledDialog("propEditing");
-            setModifyPropsOpen(false);
-            setSelectedModifyPropAsset(null);
-          }
+          if (!payload.mapEditing && stopEditing(mapEditor)) setFeatureDisabledDialog("mapEditing");
+          if (!payload.propEditing && stopEditing(furnitureEditor)) setFeatureDisabledDialog("propEditing");
         });
         // A props-only save arrives as a small patch. If it does not fit what this client
         // holds (a missed version), ask the server for the full map instead of guessing.
@@ -2620,8 +2368,7 @@ export function OfficeApp() {
           if (outcome.kind === "stale") return;
           if (outcome.kind === "resync") { room.send("request-office-map", {}); return; }
           lastServerMapRef.current = outcome.next;
-          recordMapServerVersion(outcome.next.configVersion);
-          officeMapScheduler.push(outcome.next);
+          officeMapScheduler.push({ state: outcome.next, desksVersion: outcome.next.desksVersion ?? mapServerVersionRef.current });
         });
         room.onMessage("map-edit-lock", (payload: unknown) => {
           if (typeof payload !== "object" || payload === null || !("editorUsername" in payload)) return;
@@ -2631,17 +2378,17 @@ export function OfficeApp() {
           setMapEditLockRequestPending(false);
           if (typeof payload !== "object" || payload === null || !("granted" in payload)) return;
           if (payload.granted === true) {
+            if (mapEditor.opened()) return; // The line came back and the draft is still open.
             if (activeOfficeRef.current) void loadMapForEditing(activeOfficeRef.current);
             else room.send("map-edit-lock", { active: false });
             return;
           }
-          setMapEditBaseline(null);
-          setMapConflictLatest(null);
           const editor = "editorUsername" in payload && typeof payload.editorUsername === "string" ? payload.editorUsername : null;
           const message = "error" in payload && typeof payload.error === "string"
             ? payload.error
-            : editor ? `${editor} is editing the map right now.` : "The map is already being edited.";
+            : editor ? EDITOR_WORDS.editorBusy(personNameRef.current(editor)) : "Somebody is editing the map now.";
           if (message.includes("Map editing is disabled platform-wide")) setFeatureDisabledDialog("mapEditing");
+          else if (mapEditor.opened() && editor) mapEditor.setNote(EDITOR_WORDS.lockLost(personNameRef.current(editor)));
           else setLobbyError(message);
         });
         room.onMessage("media-zone", (payload: unknown) => {
@@ -2776,8 +2523,7 @@ export function OfficeApp() {
           roomRef.current = null;
           setMapEditorUsername(null);
           setMapEditLockRequestPending(false);
-          setMapEditMode(false);
-          setMapEditBaseline(null);
+          // An open editor stays open with its work. The new line asks for the right to edit again (see below).
           officeLost(endOfClose(code), messageOfClose(code, reason));
         });
         // The server closes the line after an error, so onLeave decides what happens next.
@@ -2817,6 +2563,16 @@ export function OfficeApp() {
     };
   }, [client, connectionAttempt, authReady, connectionUsername, connectionOfficeId]);
 
+  const officePathRef = useRef(window.location.pathname);
+  if (activeOffice && window.location.pathname.includes(activeOffice.id)) officePathRef.current = `${window.location.pathname}${window.location.search}`;
+  // After an undo the framed thing may be gone.
+  const framedPropId = (mapEditMode ? officeMapLayout?.props ?? NO_PROPS : modifyPropsDraft).some((prop) => prop.id === selectedModifyPropId) ? selectedModifyPropId : null;
+  /** People are shown by the name they chose, not by their sign-in name. */
+  const personNameRef = useRef((username: string) => username);
+  personNameRef.current = (username) => [...playersRef.current.values()].find((player) => player.username === username)?.displayName || username;
+  useEffect(() => {
+    if (mapEditMode && map2dViewActive) mapEditor.setNote(EDITOR_WORDS.switchedTo3d);
+  }, [mapEditMode]);
   const displayedOfficeMapLayout = useMemo(
     () => modifyPropsOpen && officeMapLayout ? { ...officeMapLayout, props: modifyPropsDraft } : officeMapLayout,
     [modifyPropsOpen, officeMapLayout, modifyPropsDraft],
@@ -2908,7 +2664,7 @@ export function OfficeApp() {
           <header className="character-drawer-header"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>Account & settings</h2></div></header>
           <section className="character-account" aria-label="Your account"><span className="character-account-avatar">{(authUser?.username ?? "U").slice(0, 1).toUpperCase()}</span><div className="character-account-name"><strong>{playerName({ displayName: authUser.username, isMaintainer: authUser.role === "maintainer" })}</strong><span>{authUser.role}</span></div></section>
           <div className="user-settings-content"><section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setCharacterPanelOpen(false); setProfileDialogOpen(true); }}><span><strong>Profile</strong><small>Edit your display name</small></span><span aria-hidden="true">›</span></button></section>{pwaInstall.canInstall && <section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => void pwaInstall.promptInstall()}><span><strong>Install GAMVerse</strong><small>Add the app to your device</small></span><span aria-hidden="true">↓</span></button></section>}{googleHasPassword !== false && <section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setAccountError(null); setChangePasswordOpen(true); }}><span><strong>Change password</strong><small>Update your sign-in password</small></span><span aria-hidden="true">›</span></button></section>}<section className="user-settings-section"><button type="button" className="settings-menu-row" onClick={() => { setSettingsSection("general"); setPermissionMessage(null); setCharacterPanelOpen(false); setSettingsOpen(true); void refreshBrowserPermissions(); }}><span><strong>Settings</strong><small>General, sound, camera, permissions, theme</small></span><span aria-hidden="true">›</span></button></section></div>
-          <footer className="character-drawer-footer"><button type="button" className="right-drawer-map-mode" aria-label={map2dViewActive ? "Switch to 3D view" : "Switch to 2D view"} onClick={() => map2dToggleRef.current()}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13m6-10v13"/></svg><span>{map2dViewActive ? "Switch to 3D" : "Switch to 2D"}</span></button><button type="button" className="account-action signout" onClick={signOut.request}>Sign out</button></footer>
+          <footer className="character-drawer-footer"><button type="button" className="right-drawer-map-mode" aria-label={map2dViewActive ? "Switch to 3D view" : "Switch to 2D view"} onClick={() => map2dToggleRef.current()}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13m6-10v13"/></svg><span>{map2dViewActive ? "Switch to 3D" : "Switch to 2D"}</span></button><button type="button" className="account-action signout" onClick={() => leaveGuard.ask(signOut.request)}>Sign out</button></footer>
         </aside>}
         <section className="lobby-content">
           {pendingOfficeEntry && <section className="meeting-prejoin-card" aria-labelledby="meeting-prejoin-title">
@@ -2989,19 +2745,18 @@ export function OfficeApp() {
   const selectedMicMuted = meetingZoneActive ? voiceMuted : privateZoneId ? privateVoiceMuted : proximityVoiceMuted;
   const activeDeskZoneId = privateZoneId ?? selectedDeskZoneId;
   const selectedMapZone = selectedMapZoneId ? officeMapLayout?.zones.find((zone) => zone.id === selectedMapZoneId) ?? null : null;
-  const mapDraftDirty = Boolean(mapEditMode && officeMapLayout && mapEditBaseline && JSON.stringify(officeMapLayout) !== JSON.stringify(mapEditBaseline));
-  mapDraftDirtyRef.current = mapDraftDirty;
   const entranceWallLength = mapZoneArea ? mapZoneEntranceSide === "north" || mapZoneEntranceSide === "south" ? mapZoneArea.width : mapZoneArea.depth : 0;
   const entranceOpeningWidth = Math.min(mapZoneEntranceKind === "opening" ? 1.2 : mapZoneDoorLeaves === 2 ? 2.4 : 1.2, entranceWallLength);
   const entrancePositions = mapZoneDoorOffsets.slice(0, mapZoneDoorCount).map((offset) => Math.max(-entranceWallLength / 2 + entranceOpeningWidth / 2, Math.min(entranceWallLength / 2 - entranceOpeningWidth / 2, offset))).sort((a, b) => a - b);
   const entrancesOverlap = entrancePositions.some((offset, index) => index > 0 && offset - entrancePositions[index - 1]! < entranceOpeningWidth - 0.01);
   const entrancesFit = !mapZoneEnclosureEnabled || (entranceWallLength >= entranceOpeningWidth * mapZoneDoorCount && !entrancesOverlap);
-  const mapZoneDraft = mapZoneArea ? buildMapZoneDraft("zone-preview") : null;
+  const mapZoneDraft = officeMapLayout && mapZonePlan ? { layout: buildRoom(officeMapLayout, mapZonePlan, "zone-preview"), withinBounds: insideMap(mapZonePlan, mapDimensions) } : null;
+  const inTheWay = officeMapLayout && mapZoneDraft ? furnitureInTheWay(officeMapLayout, mapZoneDraft.layout, "zone-preview") : { door: [], wall: [] };
   const zoneEntranceIssue = mapZoneEnclosureEnabled && mapZoneDraft ? roomZoneEntranceIssues(mapZoneDraft.layout, new Set(["zone-preview"]))[0] : undefined;
   const zoneOverlapsExisting = Boolean(mapZoneArea && officeMapLayout?.zones.some((zone) =>
     Math.abs(mapZoneArea.x - zone.x) < (mapZoneArea.width + zone.width) / 2 - 0.01 &&
     Math.abs(mapZoneArea.z - zone.z) < (mapZoneArea.depth + zone.depth) / 2 - 0.01));
-  const zoneCreationValid = Boolean(entrancesFit && mapZoneDraft?.withinBounds && !zoneOverlapsExisting && !zoneEntranceIssue);
+  const zoneCreationValid = Boolean(entrancesFit && mapZoneDraft?.withinBounds && !zoneOverlapsExisting && !zoneEntranceIssue && !inTheWay.door.length && !inTheWay.wall.length);
   const selectedZoneEntranceBlocked = Boolean(selectedMapZoneId && officeMapLayout && roomZoneEntranceIssues(officeMapLayout, new Set([selectedMapZoneId])).length);
   const selectedZoneHasGeneratedDoor = Boolean(selectedMapZoneId && officeMapLayout?.doors.some((door) => door.id.startsWith(`${selectedMapZoneId}-entrance-`)));
   const activeDeskZone = activeDeskZoneId ? officeMapLayout?.zones.find((zone) => zone.id === activeDeskZoneId && zone.kind === "private") ?? null : null;
@@ -3065,7 +2820,7 @@ export function OfficeApp() {
       <PageTutorial page={meetingEntry ? "meeting" : "office"} username={authUser.username} />
       <ConnectionBanner status={status} problem={connectionProblem} onAction={onConnectionAction} />
       {profileDialog}
-      <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelFeedback={travel.feedback} travelRequesting={travel.requesting} onCancelTravel={() => roomRef.current?.send("auto-move-cancel", {})} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={selectedModifyPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) setSelectedModifyPropAsset(null); else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorUsername={mapEditorUsername} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={(destination, randomVehicle) => { if (appPausedRef.current) return; if (!travel.expectDestination(destination)) return; heldKeysRef.current.clear(); lockedMovementRef.current = null; roomRef.current?.send("auto-move", { ...destination, randomVehicle }); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
+      <WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} map2dToggleRef={map2dToggleRef} onMapViewChange={setMap2dViewActive} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelFeedback={travel.feedback} travelRequesting={travel.requesting} onCancelTravel={() => roomRef.current?.send("auto-move-cancel", {})} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction) || workspaceOverlayOpen} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapBuildingPickerOpen} previewSet={placingSet ? placingSetPlan : undefined} selectedAsset={mapBuildingPickerOpen ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={framedPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placingSet ? placeOfficeSet(position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) { if (!placingSet) setSelectedModifyPropAsset(null); } else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} onModifyProps={() => void enterModifyPropsMode()} spawnPlacementMode={spawnPlacementMode} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapZoneDrawing} onZoneAreaDrawn={(area) => { setMapZoneArea(area); setMapZoneDrawing(false); setMapZoneName(""); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} canEditMap={authUser?.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin"} mapEditorName={mapEditorUsername && personNameRef.current(mapEditorUsername)} mapEditLockPending={mapEditLockRequestPending} onEditMap={() => enterMapEditMode(activeOffice)} onReserveMeetingRoom={meetingEntry ? () => setMeetingReservationsOpen(true) : undefined} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={(destination, randomVehicle) => { if (appPausedRef.current) return; if (!travel.expectDestination(destination)) return; heldKeysRef.current.clear(); lockedMovementRef.current = null; roomRef.current?.send("auto-move", { ...destination, randomVehicle }); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") setMapPlayerAction({ sessionId }); }} onGhostModeChange={setGhostMode} />
       <OfficeSocialOverlay social={social} room={status === "connected" ? roomRef.current as unknown as ChatTransport : null} endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} sessionKey={localSessionIdRef.current} chatTarget={chatTarget} chatTargetRevision={chatTargetRevision} chatContainer={chatContainer} chatVisible={activeLeftTab === "chat" && workspacePanelOpen} onUnread={setChatUnread} remoteAudio={remoteAudio.output} voiceHeld={voiceHold.active} />
       {zoneMapOpen && <ZoneMapOverlay layout={displayedOfficeMapLayout} playersRef={playersRef} localSessionIdRef={localSessionIdRef} onClose={() => setZoneMapOpen(false)} />}
       <Minimap layout={displayedOfficeMapLayout} configVersion={mapPropsConfigVersion} playersRef={playersRef} localSessionIdRef={localSessionIdRef} cameraYawRef={cameraYawRef} northUpRef={map2dViewRef} hidden={mapEditMode || modifyPropsOpen} />
@@ -3086,7 +2841,7 @@ export function OfficeApp() {
         navigationDisabled={status !== "connected" || mapEditMode || modifyPropsOpen} onInputBlocked={setWorkspaceInputBlocked}
         onSelectPanel={(panel) => { setWorkspacePanelOpen(panel !== activeLeftTab || !workspacePanelOpen); setActiveLeftTab(panel); setCharacterPanelOpen(false); }}
         onOpenPanel={openWorkspacePanel} onAccount={() => { setCharacterPanelOpen((open) => !open); setWorkspacePanelOpen(false); setCharacterError(null); }}
-        onSwitchOffice={(id) => { const office = offices.find((item) => item.id === id); if (office) selectOffice(office); }}
+        onSwitchOffice={(id) => { const office = offices.find((item) => item.id === id); if (office) leaveGuard.ask(() => selectOffice(office)); }}
         onLocate={personActionCallbacks.onLocate} onGoTo={personActionCallbacks.onGoTo}
         onGoToRoom={(zoneId) => { const zone = officeMapLayout?.zones.find((item) => item.id === zoneId); if (zone) { if (!travel.expectDestination(zone)) return; roomRef.current?.send("auto-move", { x: zone.x, z: zone.z, randomVehicle: true }); setWorkspacePanelOpen(false); } }} />
       {workspacePanelMounted && <aside id="office-sidebar" onKeyDown={onWorkspacePanelKeyDown} className={`office-sidebar sidebar-transition${workspacePanelOpen ? " is-open" : ""}`} aria-labelledby="office-panel-title" aria-hidden={!workspacePanelOpen} inert={!workspacePanelOpen}>
@@ -3129,7 +2884,7 @@ export function OfficeApp() {
             <button type="button" className="settings-menu-row" id="user-settings-title" onClick={() => { setSettingsSection("general"); setPermissionMessage(null); setCharacterPanelOpen(false); setWorkspacePanelOpen(false); setSettingsOpen(true); void refreshBrowserPermissions(); }}><span><strong>Settings</strong><small>General, permissions, and security</small></span><span aria-hidden="true">›</span></button>
           </section>
         </div>
-        <footer className="character-drawer-footer"><button type="button" className="right-drawer-map-mode" aria-label={map2dViewActive ? "Switch to 3D view" : "Switch to 2D view"} onClick={() => map2dToggleRef.current()}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13m6-10v13"/></svg><span>{map2dViewActive ? "Switch to 3D" : "Switch to 2D"}</span></button><button type="button" className="account-action signout" onClick={signOut.request}>Sign out</button></footer>
+        <footer className="character-drawer-footer"><button type="button" className="right-drawer-map-mode" aria-label={map2dViewActive ? "Switch to 3D view" : "Switch to 2D view"} onClick={() => map2dToggleRef.current()}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 7 6-3 6 3 6-3v13l-6 3-6-3-6 3V7Z"/><path d="M9 4v13m6-10v13"/></svg><span>{map2dViewActive ? "Switch to 3D" : "Switch to 2D"}</span></button><button type="button" className="account-action signout" onClick={() => leaveGuard.ask(signOut.request)}>Sign out</button></footer>
       </aside>}
 
       {characterDialogOpen && createPortal(<div className="profile-dialog-backdrop character-select-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCharacterDialogOpen(false); }}><section className="profile-dialog character-select-dialog" role="dialog" aria-modal="true" aria-labelledby="character-select-title">
@@ -3171,17 +2926,18 @@ export function OfficeApp() {
           </div>
           {!mapZoneDrawing && <div className="map-edit-group"><span className="map-edit-group-label">WORLD</span>
             <button type="button" className={`lobby-button quiet${mapBuildingPickerOpen ? " primary" : ""}`} onClick={() => { setSpawnPlacementMode(false); setMapZoneDrawing(false); setMapBuildingPickerOpen((open) => !open); setSelectedMapBuildingAsset(null); setSelectedModifyPropId(null); }}>Components</button>
-            <button type="button" className={`lobby-button quiet${spawnPlacementMode ? " primary" : ""}`} disabled={mapSpawnSaving} title="Choose where new users start" onClick={() => { setMapZoneDrawing(false); setLobbyError(null); setSpawnPlacementMode((placing) => !placing); }}>{mapSpawnSaving ? "Saving…" : spawnPlacementMode ? "Cancel spawn" : "◎ Spawn"}</button>
+            <button type="button" className={`lobby-button quiet${spawnPlacementMode ? " primary" : ""}`} title="Choose where new users start" onClick={() => { setMapZoneDrawing(false); setLobbyError(null); setSpawnPlacementMode((placing) => !placing); }}>{spawnPlacementMode ? "Cancel spawn" : "◎ Spawn"}</button>
           </div>}
           {spawnPlacementMode && <span className="map-edit-hint">Click map to move spawn</span>}
           <div className="map-edit-group map-edit-finish-group"><span className="map-edit-group-label">FINISH</span>
-            {mapDraftDirty && <button type="button" className="lobby-button primary" disabled={mapSaving || Boolean(mapConflictLatest)} onClick={() => void saveMapDraft()}>{mapSaving ? "Saving…" : "Save"}</button>}
-            <button type="button" className="lobby-button quiet" onClick={exitMapEditMode}>{mapDraftDirty ? "Discard & exit" : "Exit"}</button>
+            <UndoButtons editor={mapEditor} />
+            {mapEditor.dirty && <button type="button" className="lobby-button primary" disabled={mapEditor.saving || Boolean(mapEditor.conflict)} onClick={() => void mapEditor.save()}>{mapEditor.saving ? EDITOR_WORDS.saving : "Save"}</button>}
+            <button type="button" className="lobby-button quiet" onClick={() => leaveGuard.ask(() => mapEditor.close())}>Exit</button>
+            {!mapEditor.conflict && <SaveMessage editor={mapEditor} extra={mapZoneArea ? null : lobbyError} />}
+            <MapConflictNotice editor={mapEditor} busy={editors.settling} onKeepMine={(joined) => void editors.settleConflict(joined)} />
           </div>
         </div>
         {mapBuildingPickerOpen && officeMapLayout && <MapBuildingPicker props={officeMapLayout.props} selectedAsset={selectedMapBuildingAsset} selectedPropId={selectedModifyPropId} onSelectAsset={(asset) => setSelectedMapBuildingAsset(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onDeleteProp={deleteMapBuilding} onClose={() => { setMapBuildingPickerOpen(false); setSelectedMapBuildingAsset(null); setSelectedModifyPropId(null); }} />}
-        {mapConflictLatest && <div className="map-edit-error map-edit-conflict" role="alert"><span>{mapConflictLatest.message} Your unsaved draft is preserved. Reloading the latest map will discard it.</span><button type="button" className="lobby-button" onClick={reloadLatestMapAfterConflict}>Discard draft & load latest</button></div>}
-        {lobbyError && !mapConflictLatest && <p className="map-edit-error" role="alert">{lobbyError}</p>}
         {selectedMapZone && <section className="map-zone-selection" aria-label="Selected map zone">
           <div><span className="eyebrow">SELECTED ZONE</span><strong>{selectedMapZone.kind === "private" ? selectedMapZone.ownerUsername ? `${selectedMapZone.ownerUsername}\x27s desk` : "Available desk" : selectedMapZone.name}</strong><small>{selectedMapZone.kind === "private" ? "Desk zone" : selectedMapZone.kind === "restroom" ? "Restroom" : "Meeting zone"} · {selectedMapZone.width} × {selectedMapZone.depth} m</small></div>
           {selectedZoneEntranceBlocked && <span className="auth-error" role="alert">Entrance is blocked.</span>}
@@ -3216,6 +2972,8 @@ export function OfficeApp() {
           {mapZoneDraft && !mapZoneDraft.withinBounds && <p className="auth-error" role="alert">This zone is too close to the map edge. Move it inward so its walls stay inside the office.</p>}
           {zoneOverlapsExisting && <p className="auth-error" role="alert">This zone overlaps an existing room. Move it to an empty part of the map.</p>}
           {zoneEntranceIssue && <p className="auth-error" role="alert">This entrance has no clear path outside the room. Move the zone away from the map edge or nearby walls, or choose another door wall.</p>}
+          {inTheWay.door.length > 0 && <p className="auth-error" role="alert">{ROOM_DRAFT_WORDS.door(listNames(inTheWay.door))} <button type="button" className="lobby-button" onClick={moveNewRoomDoor}>{ROOM_DRAFT_WORDS.moveDoor}</button></p>}
+          {inTheWay.wall.length > 0 && <p className="auth-error" role="alert">{ROOM_DRAFT_WORDS.wall(listNames(inTheWay.wall))}</p>}
           {mapZoneEnclosureEnabled && <p className="map-zone-help">Walls and the selected entrance will be created around this grid area.</p>}
           {lobbyError && <p className="auth-error" role="alert">{lobbyError}</p>}
           <footer><button type="button" className="lobby-button" onClick={() => { setMapZoneArea(null); setLobbyError(null); }}>Cancel</button><button type="button" className="lobby-button primary" disabled={!zoneCreationValid} onClick={saveMapZone}>Add to map draft</button></footer>
@@ -3287,7 +3045,7 @@ export function OfficeApp() {
             onStatusChange={next => { void selectUserStatus(next); }} /></div>}
         </div>
         <span className="dock-separator" />
-          <button type="button" className="leave-button" title="Leave office" aria-label="Leave office" onClick={() => {
+          <button type="button" className="leave-button" title="Leave office" aria-label="Leave office" onClick={() => leaveGuard.ask(() => {
             meetingZoneActiveRef.current = false;
             const room = roomRef.current;
             roomRef.current = null;
@@ -3296,7 +3054,7 @@ export function OfficeApp() {
             proximityGroupIdRef.current = null;
             setProximityGroupId(null);
             void room?.leave();
-          }}><FeatherIcon name="exit" /></button>
+          })}><FeatherIcon name="exit" /></button>
       </div>
 
       {meetingNotesOpen && <MeetingNotesDialog officeId={activeOffice.id} officeName={activeOffice.name} onClose={() => setMeetingNotesOpen(false)} />}
@@ -3343,7 +3101,11 @@ export function OfficeApp() {
           <button type="button" className="lobby-button primary" onClick={() => setFeatureDisabledDialog(null)}>OK</button>
         </section>
       </WorkspaceDialog>}
-      {modifyPropsOpen && officeMapLayout && <ModifyPropsEditor open={modifyPropsOpen} officeName={activeOffice.name} dimension={{ width: mapDimensions.width, depth: mapDimensions.depth, gridSize: 1 }} props={modifyPropsDraft} selectedPropId={selectedModifyPropId} placingAsset={selectedModifyPropAsset} error={modifyPropsError} onDraftChange={setModifyPropsDraft} onRequestPlacement={(asset) => setSelectedModifyPropAsset(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onRotateProp={rotateOfficeProp} onDuplicateProp={duplicateOfficeProp} onRowProp={rowOfficeProp} onPlaceSet={placeOfficeSet} extraSelectedCount={extraSelectedPropIds.length} onRotateSelection={rotateSelection} onDeleteSelection={deleteSelection} onSave={saveModifyProps} onCancel={() => { setModifyPropsOpen(false); setSelectedModifyPropAsset(null); setSelectedModifyPropId(null); setModifyPropsError(null); }} />}
+      {modifyPropsOpen && officeMapLayout && <ModifyPropsEditor officeName={activeOffice.name} dimension={{ width: mapDimensions.width, depth: mapDimensions.depth, gridSize: 1 }} editor={furnitureEditor} selectedPropId={framedPropId} placingAsset={placingSet ? null : selectedModifyPropAsset} placingSet={placingSet} message={modifyPropsError ?? null} hint={placementHint} onRequestPlacement={(asset) => choosePlacement(asset as RoomLayoutProp["asset"] | null)} onSelectProp={setSelectedModifyPropId} onChooseSet={(id, quarter) => choosePlacement(null, { id, quarter })} onClose={() => leaveGuard.ask(() => furnitureEditor.close())} />}
+      <LeaveQuestionDialog guard={leaveGuard} />
+      <MapWorkOffer editor={mapEditor} onClose={() => roomRef.current?.send("map-edit-lock", { active: false })} />
+      {furnitureEditor.offer && <StoredWorkDialog when={furnitureEditor.offer.stored.at} what={listNames(furnitureNames(furnitureEditor.offer.stored.base, furnitureEditor.offer.stored.draft))} onGoOn={() => furnitureEditor.restart(furnitureEditor.offer!.stored.base, furnitureEditor.offer!.stored.draft, furnitureEditor.offer!.stored.version)} onDrop={() => furnitureEditor.restart(furnitureEditor.offer!.newest, furnitureEditor.offer!.newest, furnitureEditor.offer!.version)} onClose={() => furnitureEditor.setOffer(null)} />}
+      {!mapEditMode && !modifyPropsOpen && (mapEditor.note ?? furnitureEditor.note) && <div className="editor-toast" role="status">{mapEditor.note ?? furnitureEditor.note}</div>}
       {modifyPropsBusy && <FullScreenLoading label="Loading office props…" />}
       {sessionEndedPrompt}
     </main>

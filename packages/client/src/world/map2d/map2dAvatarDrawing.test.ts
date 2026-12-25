@@ -4,6 +4,7 @@ import { ART_VOXELS_PER_M, KENNEY_CHARACTER_IDS } from "@gammyverse/shared";
 import { AVATAR_SCREEN_HEIGHT_M, avatarMarkerScale } from "./avatarSpriteGeometry";
 import { map2dHeadRadiusPx } from "./avatarPortraitGeometry";
 import { MAP2D_MAX_SCALE_PX_PER_M, MAP2D_MIN_SCALE_PX_PER_M } from "./constants";
+import { drawArt } from "./artSprites";
 import { drawMap2dAvatar, type RestingPlace } from "./map2dAvatarDrawing";
 import type { Map2dRenderedPlayer } from "./map2dAvatarVisual";
 import { drawMap2dDynamic } from "./map2dDynamicLayer";
@@ -100,16 +101,45 @@ test("people keep their size in the world and their feet on their place at every
   }
 });
 
-test("while a new picture waits for its turn the last one stands in", () => {
-  const characterId = "character-female-c", standing = body(player({ characterId })).canvas, realNow = performance.now;
+/** A frame that has no time left to paint people. */
+function inBusyFrame(run: () => void): void {
+  const realNow = performance.now;
+  let clock = 0;
+  performance.now = () => (clock += 1000);
+  try { beginMap2dSpriteFrame(); pictures(player({ characterId: `busy-${Math.random()}` })); run(); } finally { performance.now = realNow; endMap2dSpriteFrame(); }
+}
+
+test("while a new picture waits for its turn the last one stands in, if need be one that looks the other way", () => {
+  const characterId = "character-female-c", standing = body(player({ characterId })).canvas, sitting = player({ characterId, visual: { motion: "seated", stridePhaseRad: 0 } });
+  inBusyFrame(() => {
+    assert.equal(body(sitting).canvas, standing);
+    assert.equal(body(player({ characterId, rotation: Math.PI })).canvas, standing);
+    assert.equal(endMap2dSpriteFrame().pending, true, "the map is drawn again until everybody is painted");
+  });
+  assert.notEqual(body(sitting).canvas, standing);
+});
+
+test("somebody without any picture yet is a plain figure, never an empty place", () => {
+  const stranger = player({ characterId: "never-seen" });
+  inBusyFrame(() => {
+    const { ctx, calls } = drawingContext();
+    drawMap2dAvatar(ctx, projection, stranger);
+    assert.deepEqual(calls.map((call) => call.method), ["beginPath", "ellipse", "arc", "fill"]);
+  });
+  assert.equal(pictures(stranger).length, 2);
+});
+
+test("furniture that waits to be painted takes no time from people", () => {
+  const realNow = performance.now;
+  let clock = 0;
+  performance.now = () => (clock += 1000);
   try {
     beginMap2dSpriteFrame();
-    performance.now = () => realNow.call(performance) + 1000; // the time for this frame is used up
-    const waiting = body(player({ characterId, visual: { motion: "seated", stridePhaseRad: 0 } })).canvas;
-    assert.equal(waiting, standing);
-    assert.equal(endMap2dSpriteFrame().pending, true, "the map is drawn again until everybody is painted");
+    const { ctx } = drawingContext(), place = { rotationRad: 0, x: 0, y: 0, pxPerM: 32 };
+    assert.equal(drawArt(ctx, "vx-desk-dual-birch", place), true);
+    assert.equal(drawArt(ctx, "vx-desk-dual-cherry", place), false, "no time left for things");
+    assert.equal(pictures(player({ characterId: "never-seen-either" })).length, 2);
   } finally { performance.now = realNow; }
-  assert.notEqual(body(player({ characterId, visual: { motion: "seated", stridePhaseRad: 0 } })).canvas, standing);
 });
 
 test("an uploaded model shows its own atlas, and a ready-made person until that is loaded", () => {

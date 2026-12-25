@@ -1,7 +1,7 @@
-import { ART_EFFECT, ART_VOXELS_PER_M, GROUND_SHADOW, bakeSprite, cellEffect, type ArtGrid, type ArtSprite } from "@gammyverse/shared";
+import { ART_EFFECT, ART_VOXELS_PER_M, GROUND_SHADOW, bakeSprite, bakeSpriteInSteps, cellEffect, type ArtGrid, type ArtSprite } from "@gammyverse/shared";
 import { artGridOf, boxModelFor, sculptedGrid } from "../../assets/boxModels/boxModels";
 import { artClockFrame, blinkOn, glowStrength, steamState } from "./artMotion";
-import { blit, markMoving, paintCanvas, withinBudget, type Picture } from "./spriteCanvas";
+import { blit, inSteps, markMoving, paintCanvas, withinBudget, type Picture } from "./spriteCanvas";
 
 // Draws the models of the 3D world as pixel sprites in the 2D map (shared voxelArt/spriteBake.ts). A sprite is painted
 // once per model and facing at 32 pixels per metre and then only enlarged, so every zoom shares one small picture.
@@ -36,17 +36,20 @@ function spriteSet(asset: string, quarter: number, flat: boolean): SpriteSet | u
   if (known) return known;
   const id = boxModelFor(asset);
   if (!id) return undefined;
-  const made = withinBudget(() => paintSet(artGridOf(id).turned(quarter), flat));
+  const made = inSteps(key, () => paintSet(id, quarter, flat));
   if (made) sets.set(key, made);
   return made;
 }
 
+/** So many cubes are looked at in one step. Only whole houses have more. */
+const STEP_CUBES = 2_000_000;
+
 /** Splits the model into the pictures that are drawn one over the other. */
-function paintSet(grid: ArtGrid, flat: boolean): SpriteSet {
-  const isSteam = (cell: number) => cellEffect(cell) === ART_EFFECT.steam;
-  const steam = grid.filtered(isSteam);
-  const solid = steam ? grid.filtered((cell) => !isSteam(cell)) ?? grid : grid;
-  const sprite = bakeSprite(solid, { outline: !flat });
+function* paintSet(id: string, quarter: number, flat: boolean): Generator<void, SpriteSet> {
+  const built = artGridOf(id), steams = yield* hasSteam(built);
+  const grid = built.turned(quarter), steam = steams ? grid.filtered(isSteam) : null, solid = steams ? grid.filtered((cell) => !isSteam(cell)) ?? grid : grid;
+  if (grid.cells.length > STEP_CUBES) yield;
+  const sprite = yield* bakeSpriteInSteps(solid, { outline: !flat });
   const only = (effect: number, colour: (pixel: number) => number): Picture | null =>
     sprite.effects.includes(effect) ? picture(solid, sprite, (pixel, i) => (sprite.effects[i] === effect ? colour(pixel) : 0)) : null;
   return {
@@ -56,6 +59,15 @@ function paintSet(grid: ArtGrid, flat: boolean): SpriteSet {
     blinkOff: only(ART_EFFECT.blink, () => 0xff141020),
     steam: steam && picture(steam, bakeSprite(steam, { outline: false }), (pixel) => pixel),
   };
+}
+
+const isSteam = (cell: number) => cellEffect(cell) === ART_EFFECT.steam;
+function* hasSteam({ cells }: ArtGrid): Generator<void, boolean> {
+  for (let i = 0; i < cells.length; i += 1) {
+    if (i % STEP_CUBES === STEP_CUBES - 1) yield;
+    if (isSteam(cells[i]!)) return true;
+  }
+  return false;
 }
 
 function picture(grid: ArtGrid, sprite: ArtSprite, colourOf: (pixel: number, index: number) => number): Picture {
@@ -106,7 +118,7 @@ export function drawSeatFront(ctx: CanvasRenderingContext2D, asset: string, seat
   if (front === undefined) {
     const id = boxModelFor(asset);
     if (!id) return;
-    front = withinBudget(() => {
+    front = withinBudget("things", () => {
       const grid = artGridOf(id).turned(quarter), sprite = bakeSprite(grid, { only: coversSitter(grid, seat) });
       return sprite.pixels.some(Boolean) ? picture(grid, sprite, (pixel) => pixel) : null;
     });

@@ -10,6 +10,8 @@ const pictures = new Map<string, PersonPicture>();
 const parts = new Map<string, PersonSpriteParts>();
 /** The last picture shown per person and facing: it stands in while a new one waits for its turn to be painted. */
 const lastShown = new Map<string, PersonPicture>();
+/** Better somebody who looks the wrong way for a moment than nobody: the facings to try, as quarter turns from the right one. */
+const STAND_IN_TURNS = [0, 1, 3, 2] as const;
 
 function paint(characterId: string, facing: Facing, moment: PersonMoment): PersonPicture {
   let own = parts.get(characterId);
@@ -22,13 +24,13 @@ function paint(characterId: string, facing: Facing, moment: PersonMoment): Perso
 }
 
 function pictureFor(characterId: string, facing: Facing, wanted: PersonMoment): PersonPicture | undefined {
-  const { id, moment } = pictureOf(wanted), key = `${characterId}|${facing}|${id}`, group = `${characterId}|${facing}`;
+  const { id, moment } = pictureOf(wanted), key = `${characterId}|${facing}|${id}`, shownAs = (turn: number) => `${characterId}|${(facing + turn) % 4}`;
   let found = pictures.get(key);
   if (found) pictures.delete(key);
-  else found = withinBudget(() => paint(characterId, facing, moment));
-  if (!found) return lastShown.get(group);
+  else found = withinBudget("people", () => paint(characterId, facing, moment));
+  if (!found) return STAND_IN_TURNS.map((turn) => lastShown.get(shownAs(turn))).find(Boolean);
   pictures.set(key, found);
-  lastShown.set(group, found);
+  lastShown.set(shownAs(0), found);
   if (pictures.size > MAX_PICTURES) pictures.delete(pictures.keys().next().value!);
   return found;
 }
@@ -43,11 +45,20 @@ export type PersonDrawing = {
   shadow?: boolean;
 };
 
-/** Draws somebody. False when nothing is painted yet; the frame then asks to be drawn again. */
-export function drawPerson(ctx: CanvasRenderingContext2D, characterId: string, moment: PersonMoment, { rotationRad, x, y, pxPerM, shadow = true }: PersonDrawing): boolean {
+/** Draws somebody. Until the first picture is painted that is a plain figure, never an empty place. */
+export function drawPerson(ctx: CanvasRenderingContext2D, characterId: string, moment: PersonMoment, { rotationRad, x, y, pxPerM, shadow = true }: PersonDrawing): void {
   const picture = pictureFor(characterId, facingOf(rotationRad), moment);
-  if (!picture) return false;
+  if (!picture) { drawPlainFigure(ctx, x, y, pxPerM); return; }
   if (shadow) blit(ctx, picture.shadow, x, y, pxPerM);
   blit(ctx, picture.body, x, y, pxPerM);
-  return true;
+}
+
+const PLAIN_FIGURE = { colour: "#7a4a25", headRadiusM: 0.34, headUpM: 1.05, bodyRadiusM: 0.24, bodyUpM: 0.36 } as const;
+function drawPlainFigure(ctx: CanvasRenderingContext2D, x: number, y: number, pxPerM: number): void {
+  const { colour, headRadiusM, headUpM, bodyRadiusM, bodyUpM } = PLAIN_FIGURE;
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.ellipse(x, y - bodyUpM * pxPerM, bodyRadiusM * pxPerM, bodyUpM * pxPerM, 0, 0, Math.PI * 2);
+  ctx.arc(x, y - headUpM * pxPerM, headRadiusM * pxPerM, 0, Math.PI * 2);
+  ctx.fill();
 }

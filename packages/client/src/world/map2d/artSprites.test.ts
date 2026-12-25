@@ -72,20 +72,47 @@ test("the sprite stands with its ground centre on the given point", () => {
   assert.equal(drawn[0]!.y + sprite.originY + grid.nz / 2, place.y);
 });
 
-test("a frame paints new sprites only while it has time and asks to be drawn again", () => {
-  const { drawn, ctx } = recorder(), original = performance.now;
-  const assets = ["vx-desk-dual-oak", "vx-desk-computer-oak", "vx-sofa-two-teal"];
+/** Runs with a clock that moves on by `stepMs` whenever somebody looks at it. */
+function withClock(stepMs: number, run: (wait: (ms: number) => void) => void): void {
+  const original = performance.now;
   let clock = 0;
-  performance.now = () => (clock += 3);
-  try {
+  performance.now = () => (clock += stepMs);
+  try { run((ms) => { clock += ms; }); } finally { performance.now = original; }
+}
+
+test("a frame paints new sprites only while it has time and asks to be drawn again", () => withClock(3, () => {
+  const { drawn, ctx } = recorder(), assets = ["vx-desk-dual-oak", "vx-desk-computer-oak", "vx-desk-dual-walnut", "vx-desk-computer-walnut"];
+  const drawFrame = () => { drawn.length = 0; beginMap2dSpriteFrame(); for (const asset of assets) drawArt(ctx, asset, { ...place, part: "body" }); return endMap2dSpriteFrame().pending; };
+  assert.equal(drawFrame(), true);
+  assert.equal(drawn.length, 2);
+  assert.equal(drawFrame(), false);
+  assert.equal(drawn.length, assets.length);
+}));
+
+test("only painting uses up the time: after a long wait in the same frame a new sprite is still painted", () => withClock(0, (wait) => {
+  const { drawn, ctx } = recorder();
+  beginMap2dSpriteFrame();
+  wait(1000);
+  assert.equal(drawArt(ctx, "vx-sofa-two-plum", { ...place, part: "body" }), true);
+  assert.equal(drawn.length, 1);
+  assert.equal(endMap2dSpriteFrame().pending, false);
+}));
+
+test("a whole house is painted over several frames, and looks the same as in one go", () => withClock(3, () => {
+  const { drawn, ctx } = recorder(), house = "vx-building-shop-teal", whole = bakeSprite(artGridOf(boxModelFor(house)!));
+  let frames = 0, pending = true;
+  while (pending) {
+    assert.ok((frames += 1) < 100, "it is finished at some point");
     beginMap2dSpriteFrame();
-    for (const asset of assets) drawArt(ctx, asset, { ...place, part: "body" });
-    assert.ok(drawn.length >= 1 && drawn.length < assets.length, `${drawn.length} painted in the first frame`);
-    assert.equal(endMap2dSpriteFrame().pending, true);
-    for (let i = 0; i < assets.length; i += 1) { beginMap2dSpriteFrame(); for (const asset of assets) drawArt(ctx, asset, { ...place, part: "body" }); if (!endMap2dSpriteFrame().pending) return; }
-    assert.fail("the sprites never finished");
-  } finally { performance.now = original; }
-});
+    drawArt(ctx, house, { ...place, part: "body" });
+    pending = endMap2dSpriteFrame().pending;
+    assert.equal(drawn.length, pending ? 0 : 1);
+  }
+  assert.ok(frames >= 4, `${frames} frames`);
+  const { data, width } = drawn[0]!.canvas;
+  assert.equal(width, whole.width);
+  whole.pixels.forEach((pixel, i) => { if (i % 97 === 0) assert.equal(data![i * 4 + 3], pixel ? 255 : 0); });
+}));
 
 test("only a frame that shows moving parts asks for the animation clock", () => {
   const { drawn, ctx } = recorder(), motion = { tick: 3, phase: 0 };

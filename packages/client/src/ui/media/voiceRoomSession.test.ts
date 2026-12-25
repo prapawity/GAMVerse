@@ -686,3 +686,75 @@ test("muting oneself is not blamed on a colleague, and a lost device is named as
   f.rooms[0]!.emitLocalTrackPublished(publication); handlers.get("ended")!(); f.rooms[0]!.emitTrackMuted(publication);
   assert.deepEqual(f.messages, ["Your microphone stopped working. Check the device, then turn it on again."]);
 });
+
+/** A room where the microphone is on, with the track LiveKit would have. */
+async function joinWithMicrophone(f: ReturnType<typeof fixture>) {
+  await join(f); await f.session.setMuted(false);
+  const track = { kind: "audio", mediaStreamTrack: { readyState: "live" }, muted: false, async mute() { this.muted = true; }, stop() { this.mediaStreamTrack.readyState = "ended"; } };
+  f.rooms[0]!.localParticipant.audioTrackPublications.set("mic", { track, source: "microphone", isMuted: false });
+  return track;
+}
+/** Does not wait for the answer, because there may be nobody to give one. */
+async function switchOff(f: ReturnType<typeof fixture>) { void f.session.setMuted(true); await flush(); }
+test("an open microphone comes back after an outage, but not when it was switched off meanwhile, however many attempts it takes", async () => {
+  for (const switchedOff of [false, true]) {
+    const f = fixture(); const track = await joinWithMicrophone(f);
+    f.rooms[0]!.emitDisconnected(); await flush();
+    if (switchedOff) { await switchOff(f); assert.equal(f.states.at(-1)?.muted, true, "seen at once"); assert.equal(track.mediaStreamTrack.readyState, "ended", "the device is released"); }
+    f.timers.shift()!.callback(); await flush(); f.rooms[1]!.connection.reject(ConnectionError.timeout("Connect failed")); await flush();
+    f.timers.shift()!.callback(); await flush(); f.rooms[2]!.ready(); await flush();
+    assert.equal(f.states.at(-1)?.connected, true); assert.equal(f.states.at(-1)?.muted, switchedOff);
+    assert.deepEqual(f.rooms.slice(1).flatMap(room => room.publishedTracks), switchedOff ? [] : [track]);
+    assert.ok(f.rooms.slice(1).every(room => !room.microphone.includes(true)));
+  }
+});
+test("switching the microphone off during a long outage holds although captured media was released meanwhile", async () => {
+  const f = fixture(); await joinWithMicrophone(f); f.setTokenError(ConnectionError.timeout("Unavailable")); f.rooms[0]!.emitDisconnected(); await flush();
+  for (let attempt = 0; attempt <= VOICE_MEDIA_RELEASE_ATTEMPTS; attempt++) { f.timers.shift()!.callback(); await flush(); }
+  await switchOff(f); f.timers.shift()!.callback(); await flush();
+  f.setTokenError(null); f.timers.shift()!.callback(); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.equal(f.states.at(-1)?.connected, true); assert.deepEqual(f.rooms[1]!.microphone, [false]);
+});
+test("switching the microphone off also holds while the office connection is gone", async () => {
+  const f = fixture(); const track = await joinWithMicrophone(f);
+  f.session.suspend("realtime"); await flush(); await switchOff(f); f.session.resume(target, "realtime"); await flush(); f.rooms[1]!.ready(); await flush();
+  assert.equal(track.mediaStreamTrack.readyState, "ended"); assert.deepEqual(f.rooms[1]!.publishedTracks, []); assert.equal(f.states.at(-1)?.muted, true);
+});
+test("while LiveKit reconnects the same room the microphone goes off at once, not after the return", async () => {
+  const f = fixture(); const track = await joinWithMicrophone(f); f.rooms[0]!.emitReconnecting();
+  // A full reconnect takes the track out of the room and publishes the same one again.
+  f.rooms[0]!.emitLocalTrackUnpublished({ track, source: "microphone", isMuted: false });
+  await switchOff(f);
+  assert.equal(track.muted, true); assert.equal(track.mediaStreamTrack.readyState, "live", "LiveKit is about to publish it, silent");
+  assert.equal(f.rooms[0]!.microphone.at(-1), false); assert.equal(f.states.at(-1)?.muted, true);
+});
+test("a microphone switched off while it is still being switched on ends up off, in this room and in the next", async () => {
+  for (const lost of [false, true]) {
+    const f = fixture(); await join(f); const permission = deferred(); f.rooms[0]!.reset = permission;
+    const on = f.session.setMuted(false); await flush(); const off = f.session.setMuted(true); await flush();
+    if (lost) { f.rooms[0]!.localParticipant.audioTrackPublications.set("mic", { track: { stop() {}, mediaStreamTrack: { readyState: "live" } }, source: "microphone", isMuted: false }); f.rooms[0]!.emitDisconnected(); }
+    permission.resolve(); await Promise.all([on, off]); await flush();
+    assert.equal(f.rooms[0]!.microphone.at(-1), false); assert.equal(f.states.at(-1)?.muted, true); assert.deepEqual(f.messages, []);
+    if (!lost) continue;
+    f.timers.shift()!.callback(); await flush(); f.rooms[1]!.ready(); await flush();
+    assert.deepEqual(f.rooms[1]!.publishedTracks, []); assert.deepEqual(f.rooms[1]!.microphone, [false]);
+  }
+});
+test("switching the microphone off does not wait for a camera that is still starting", async () => {
+  const f = fixture(); await joinWithMicrophone(f); const camera = deferred(); const starting = f.session.control(() => camera.promise, "camera"); await flush();
+  void f.session.setMuted(true); await flush();
+  assert.equal(f.rooms[0]!.microphone.at(-1), false); assert.equal(f.states.at(-1)?.muted, true);
+  camera.resolve(); await starting; assert.equal(f.states.at(-1)?.muted, true);
+});
+test("a microphone that could not be switched off is shown as still on", async () => {
+  const f = fixture(); await joinWithMicrophone(f); f.rooms[0]!.localParticipant.setMicrophoneEnabled = async () => { throw new Error("Device is busy"); };
+  await switchOff(f);
+  assert.equal(f.states.at(-1)?.muted, false); assert.equal(f.states.at(-1)?.error?.message, "Device is busy");
+});
+test("a status that switches voice off also ends media waiting for the same people to return", async () => {
+  const { f, reasons, stopped } = reasonFixture(); await joinWithScreenShare(f, stopped);
+  f.session.setTarget(null); await flush(); assert.equal(stopped.value, false);
+  f.session.suppressMedia(); await flush();
+  assert.equal(stopped.value, true); assert.deepEqual(reasons, ["left"]); assert.equal(f.timers.length, 0);
+  f.session.setTarget(target); await flush(); f.rooms[1]!.ready(); await flush(); assert.deepEqual(f.rooms[1]!.publishedTracks, []);
+});

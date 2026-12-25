@@ -5,6 +5,8 @@ import { boxModelFor, sculptedGrid } from "../../assets/boxModels/boxModels";
 import { OwnToy } from "./ownToy";
 import { TOYS } from "./toyNames";
 import { sidePicture } from "./toyPicture";
+import { VIEW_LABELS } from "./viewLabels";
+import { WORLD_LABELS } from "../worldLabels";
 
 const [FIRST, SECOND] = KENNEY_BLASTER_IDS as unknown as readonly [typeof KENNEY_BLASTER_IDS[number], typeof KENNEY_BLASTER_IDS[number]];
 
@@ -39,8 +41,12 @@ test("after a new connection the office hears of the toy once more", () => {
 
 test("the box holds every toy once, under a plain name of its own, blasters last", () => {
   assert.deepEqual(TOYS.map((toy) => toy.id).sort(), [...KENNEY_BLASTER_IDS].sort());
-  assert.equal(new Set(TOYS.map((toy) => toy.name)).size, TOYS.length);
-  assert.ok(TOYS.every((toy) => !/another|undefined|saber|katana|weapon/i.test(toy.name)), TOYS.map((toy) => toy.name).join());
+  for (const language of ["th", "en"] as const) {
+    const names = TOYS.map((toy) => toy.name[language]);
+    assert.equal(new Set(names).size, TOYS.length, language);
+    assert.ok(names.every((name) => !/another|undefined|saber|katana|weapon|อีกชิ้น|อาวุธ/i.test(name)), names.join());
+    assert.ok(names.every((name) => /[ก-๙]/.test(name) === (language === "th")), names.join());
+  }
   const firstBlaster = TOYS.findIndex((toy) => toy.id.startsWith("blaster-"));
   assert.ok(firstBlaster > 0 && TOYS.slice(firstBlaster).every((toy) => toy.id.startsWith("blaster-")));
 });
@@ -59,5 +65,12 @@ test("a toy is shown from its long side, with a dark line around it and nothing 
       if (x === 0 || y === 0 || x === width - 1 || y === height - 1) assert.ok(isLine, `${id}: only the line touches the edge`);
     }
     assert.ok(filled > 20, `${id}: ${filled}`);
+  }
+});
+
+test("the words of the view and of the map say the same things in both languages", () => {
+  for (const words of [VIEW_LABELS, WORLD_LABELS]) {
+    assert.deepEqual(Object.keys(words.th), Object.keys(words.en));
+    assert.ok(Object.values(words.th).every((word) => /[ก-๙]/.test(word)) && Object.values(words.en).every((word) => !/[ก-๙]/.test(word)));
   }
 });

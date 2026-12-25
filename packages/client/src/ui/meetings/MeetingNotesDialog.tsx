@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { WorkspaceDialog } from "../workspace/WorkspaceDialog";
+import { useEffect, useState, type FormEvent } from "react";
+import { Button, TextField } from "../kit";
+import { useDayWriter } from "../words/useDayWriter";
+import { useWords } from "../words/useWords";
+import { CalmDialog } from "../workspace/CalmDialog";
 import { putBack, takeOut, useRemovals } from "./undoRemoval";
 import { MEETING_ACTION_ITEM_MAX_COUNT, MEETING_NOTES_MAX_CHARS, MEETING_TASK_WORDS, readMeetingActionItems, readMeetingNotes, writeMeetingActionItems, writeMeetingNotes, type MeetingActionItem } from "./meetingNotes";
+
+const NOTE_ROWS = 6, TASK_LETTERS = 160, NAME_LETTERS = 48;
 
 function getBrowserStorage() {
   try { return window.localStorage; }
@@ -9,6 +14,7 @@ function getBrowserStorage() {
 }
 
 export function MeetingNotesDialog({ officeId, officeName, onClose }: { officeId: string; officeName: string; onClose(): void }) {
+  const say = useWords(), write = useDayWriter();
   const [notes, setNotes] = useState(() => { const storage = getBrowserStorage(); return storage ? readMeetingNotes(storage, officeId) : ""; });
   const [saved, setSaved] = useState(() => Boolean(getBrowserStorage()));
   const [actionItems, setActionItems] = useState<MeetingActionItem[]>(() => { const storage = getBrowserStorage(); return storage ? readMeetingActionItems(storage, officeId) : []; });
@@ -17,7 +23,6 @@ export function MeetingNotesDialog({ officeId, officeName, onClose }: { officeId
   const [actionAssigneeDraft, setActionAssigneeDraft] = useState("");
   const [actionDueDraft, setActionDueDraft] = useState("");
   const removals = useRemovals<MeetingActionItem>();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const storage = getBrowserStorage();
     setNotes(storage ? readMeetingNotes(storage, officeId) : "");
@@ -59,8 +64,8 @@ export function MeetingNotesDialog({ officeId, officeName, onClose }: { officeId
   };
   const exportNotes = () => {
     if (!notes.trim() && actionItems.length === 0) return;
-    const actionSection = actionItems.length ? `\n\nAction items\n${actionItems.map(item => `${item.done ? "[x]" : "[ ]"} ${item.text}${item.assignee ? ` · Owner: ${item.assignee}` : ""}${item.dueAt ? ` · Due: ${item.dueAt}` : ""}`).join("\n")}` : "";
-    const blob = new Blob([`${officeName}\nPersonal meeting notes\n\n${notes}${actionSection}\n`], { type: "text/plain;charset=utf-8" });
+    const actionSection = actionItems.length ? `\n\n${say("book.tasks")}\n${actionItems.map(item => `${item.done ? "[x]" : "[ ]"} ${item.text}${item.assignee ? ` · ${say("book.taskWho", { name: item.assignee })}` : ""}${item.dueAt ? ` · ${say("book.taskWhen", { day: item.dueAt })}` : ""}`).join("\n")}` : "";
+    const blob = new Blob([`${officeName}\n${say("book.notes")}\n\n${notes}${actionSection}\n`], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -68,16 +73,24 @@ export function MeetingNotesDialog({ officeId, officeName, onClose }: { officeId
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   };
-  return <WorkspaceDialog labelledBy="meeting-notes-title" onClose={close} className="meeting-notes-dialog" initialFocusRef={textareaRef}>
-    <header className="meeting-notes-header"><div><span className="eyebrow">PRIVATE TO YOU · {officeName}</span><h2 id="meeting-notes-title">Meeting notes</h2><p>Saved in this browser for this office. Other participants cannot see these notes.</p></div><button type="button" className="workspace-dialog-close" aria-label="Close meeting notes" onClick={close}>×</button></header>
-    <label className="meeting-notes-field"><span className="sr-only">Personal meeting notes</span><textarea ref={textareaRef} value={notes} maxLength={MEETING_NOTES_MAX_CHARS} onChange={event => updateNotes(event.target.value)} placeholder="Add decisions, follow-ups, or anything you want to remember…" /></label>
-    <section className="meeting-action-items" aria-labelledby="meeting-action-items-title">
-      <div className="meeting-action-items-heading"><h3 id="meeting-action-items-title">Action items</h3><span>{actionItems.filter(item => !item.done).length} open</span></div>
-      <form className="meeting-action-add" onSubmit={addActionItem}><label className="sr-only" htmlFor="meeting-action-draft">Add an action item</label><input id="meeting-action-draft" value={actionDraft} maxLength={160} onChange={event => setActionDraft(event.target.value)} placeholder="Write a follow-up…" /><label className="sr-only" htmlFor="meeting-action-assignee">Owner</label><input id="meeting-action-assignee" value={actionAssigneeDraft} maxLength={48} onChange={event => setActionAssigneeDraft(event.target.value)} placeholder="Owner" /><label className="sr-only" htmlFor="meeting-action-due">Due date</label><input id="meeting-action-due" type="date" value={actionDueDraft} onChange={event => setActionDueDraft(event.target.value)} aria-label="Action item due date" /><button type="submit" disabled={!actionDraft.trim() || actionItems.length >= 40}>Add</button></form>
-      {actionItems.length > 0 && <ul className="meeting-action-list">{actionItems.map(item => <li key={item.id} className={item.done ? "is-done" : undefined}><label><input type="checkbox" checked={item.done} onChange={event => updateActionItems(actionItems.map(action => action.id === item.id ? { ...action, done: event.target.checked } : action))} /><span>{item.text}{(item.assignee || item.dueAt) && <small>{[item.assignee && `Owner: ${item.assignee}`, item.dueAt && `Due: ${item.dueAt}`].filter(Boolean).join(" · ")}</small>}</span></label><button type="button" aria-label={`Remove ${item.text}`} onClick={() => removeTask(item.id)}>×</button></li>)}</ul>}
-      {removed && <p className="meeting-action-undo" role="status">{MEETING_TASK_WORDS.removed(removed.item.text)} {listFull ? MEETING_TASK_WORDS.listFull : <button type="button" onClick={() => { updateActionItems(putBack(actionItems, removed)); removals.settle(); }}>{MEETING_TASK_WORDS.undo}</button>}</p>}
-      <span className="sr-only" role="status">{actionItemsSaved ? "Action items saved on this device" : "Action items could not be saved"}</span>
+  const kept = saved && actionItemsSaved, open = actionItems.filter((item) => !item.done).length;
+  return <CalmDialog title={say("book.title")} sub={say("book.private", { office: officeName })} width="usual" onClose={close} foot={<>
+    <p role="status">{say(kept ? "book.saved" : "book.notSaved")} · {notes.length.toLocaleString("en")}/{MEETING_NOTES_MAX_CHARS.toLocaleString("en")}</p>
+    <div className="calm-line"><Button icon="download" word={say("book.download")} stopped={!notes.trim() && actionItems.length === 0} onPress={exportNotes} /><Button kind="main" icon="tick" word={say("book.done")} onPress={close} /></div>
+  </>}>
+    <TextField first label={say("book.notes")} hint={say("book.hint")} rows={NOTE_ROWS} value={notes} maxLength={MEETING_NOTES_MAX_CHARS} onChange={updateNotes} />
+    <section className="calm-part"><h3>{say("book.tasks")}{actionItems.length > 0 && ` · ${say("book.open", { number: open })}`}</h3>
+      {actionItems.length > 0 && <ul className="calm-list">{actionItems.map((item) => <li key={item.id} className={`calm-line${item.done ? " calm-done" : ""}`}>
+        <span>{item.text}{(item.assignee || item.dueAt) && <small>{[item.assignee && say("book.taskWho", { name: item.assignee }), item.dueAt && say("book.taskWhen", { day: write.day(item.dueAt) })].filter(Boolean).join(" · ")}</small>}</span>
+        <Button icon={item.done ? "undo" : "tick"} word={say(item.done ? "undo" : "book.done")} onPress={() => updateActionItems(actionItems.map((action) => action.id === item.id ? { ...action, done: !action.done } : action))} />
+        <Button icon="trash" word={say("furnish.delete")} onPress={() => removeTask(item.id)} /></li>)}</ul>}
+      {removed && <p className="calm-line" role="status"><span>{MEETING_TASK_WORDS.removed(removed.item.text)}{listFull && ` ${MEETING_TASK_WORDS.listFull}`}</span>{!listFull && <Button icon="undo" word={say("undo")} onPress={() => { updateActionItems(putBack(actionItems, removed)); removals.settle(); }} />}</p>}
+      <form className="calm-ask" onSubmit={addActionItem}>
+        <TextField label={say("book.task")} value={actionDraft} maxLength={TASK_LETTERS} onChange={setActionDraft} />
+        <TextField label={say("book.who")} value={actionAssigneeDraft} maxLength={NAME_LETTERS} onChange={setActionAssigneeDraft} />
+        <label className="calm-line"><span>{say("book.when")}</span><input className="calm-address" type="date" value={actionDueDraft} onChange={(event) => setActionDueDraft(event.target.value)} /></label>
+        <Button submit wide icon="plus" word={say("book.add")} stopped={!actionDraft.trim() || listFull} />
+      </form>
     </section>
-    <footer className="meeting-notes-footer"><span role="status">{saved && actionItemsSaved ? "Saved on this device" : "Could not save · browser storage is unavailable"} · {notes.length.toLocaleString()}/{MEETING_NOTES_MAX_CHARS.toLocaleString()}</span><div><button type="button" className="workspace-button" onClick={exportNotes} disabled={!notes.trim() && actionItems.length === 0}>Download notes</button><button type="button" className="workspace-button primary" onClick={close}>Done</button></div></footer>
-  </WorkspaceDialog>;
+  </CalmDialog>;
 }

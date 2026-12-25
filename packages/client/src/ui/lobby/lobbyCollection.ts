@@ -1,7 +1,8 @@
+import { wordsNow } from "../words/wordsNow";
 import { requestJson } from "../entry/plainRequest";
 
 export const LOBBY_PAGE_SIZE_ITEMS = 12;
-export const COLLECTION_NOT_LOADED_LABEL = "Could not load this list. Try again.";
+export const COLLECTION_WORDS = wordsNow({ notLoaded: "lobby.listNotLoaded" });
 /** `items` null: nothing is known yet. An unknown number is never shown as 0. */
 export type Collection<T> = { items: T[]; total: number } | null;
 
@@ -10,8 +11,8 @@ export async function readCollection<T>(url: string, key: string, query: { searc
   params.set("search", query.search.trim());
   params.set("page", String(query.page));
   params.set("pageSize", String(LOBBY_PAGE_SIZE_ITEMS));
-  const answer = await requestJson<Record<string, unknown>>(`${url}?${params}`, { failure: COLLECTION_NOT_LOADED_LABEL, ...request });
-  if (!Array.isArray(answer[key]) || typeof answer.total !== "number") throw new Error(COLLECTION_NOT_LOADED_LABEL);
+  const answer = await requestJson<Record<string, unknown>>(`${url}?${params}`, { failure: COLLECTION_WORDS.notLoaded, ...request });
+  if (!Array.isArray(answer[key]) || typeof answer.total !== "number") throw new Error(COLLECTION_WORDS.notLoaded);
   return { items: answer[key] as T[], total: answer.total };
 }
 

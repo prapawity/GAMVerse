@@ -1,7 +1,7 @@
 /* The way in: notices, waiting pages and forms. The new design replaces the look; sizes are readable until then. */
 .entry-field { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; }
 .entry-field label { margin: 0; }
-.entry-hint { color: var(--color-muted); font-size: 13px; line-height: 1.4; }
+.entry-hint { color: var(--color-muted); font-size: 14px; line-height: 1.4; }
 .entry-hint.is-wrong, .entry-problem { color: var(--color-danger, #a02828); }
 .entry-problem { margin: 12px 0 0; font-size: 15px; font-weight: 600; line-height: 1.45; }
 .entry-note { margin: 14px 0 0; color: var(--color-ink); font-size: 15px; line-height: 1.5; }
@@ -25,5 +25,3 @@
 .entry-buttons button:disabled { opacity: .6; }
 .maintainer-feature-row { flex-wrap: wrap; }
 .workspace-dialog.profile-edit-dialog { width: min(440px, calc(100vw - 32px)); max-width: none; margin: auto; }
-.workspace-dialog.character-select-dialog { width: min(820px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; }
-.workspace-dialog.character-select-dialog[open] { display: flex; flex-direction: column; }

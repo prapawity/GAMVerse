@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { COLLECTION_NOT_LOADED_LABEL, LOBBY_PAGE_SIZE_ITEMS, readCollection, type Collection } from "./lobbyCollection";
+import { COLLECTION_WORDS, LOBBY_PAGE_SIZE_ITEMS, readCollection, type Collection } from "./lobbyCollection";
 import { usePatientLoad } from "../entry/usePatientLoad";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -18,7 +18,7 @@ export function useLobbyCollection<T>(endpoint: string, path: string, key: strin
     const lastPage = Math.max(1, Math.ceil(answer.total / LOBBY_PAGE_SIZE_ITEMS));
     if (page > lastPage) setPage(lastPage);
     else setKnown(answer);
-  }, COLLECTION_NOT_LOADED_LABEL);
+  }, COLLECTION_WORDS.notLoaded);
 
   return {
     search, setSearch: (value: string) => { setSearchInput(value); setPage(1); },

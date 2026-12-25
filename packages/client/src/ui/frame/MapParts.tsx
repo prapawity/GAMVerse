@@ -6,10 +6,11 @@ import { useFrame, useRoom, useViews, useWishes } from "./frameContext";
 export function MapTools() {
   const say = useWords(), wishes = useWishes(), { phone, tight } = useRoom(), chair = useFrame((state) => state.map.chairRide), view = useFrame((state) => state.map.view), whole = useFrame((state) => state.map.whole), furnishing = useFrame((state) => state.furnish !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere");
   if (whole || furnishing || offline) return null;
-  const riding = chair.state === "riding";
+  if (!chair && view === "2d") return null;
+  const riding = chair?.state === "riding";
   return <div className="f-map-tools" role="group" aria-label={say("map.tools")} data-covers-map={phone && !tight ? undefined : true}>
-    {view !== "2d" && <Button icon="map" word={say("menu.fromAbove")} onPress={() => wishes.setView("2d")} />}
-    <Button icon={riding ? "walk" : "chair"} word={say(riding ? "chair.walk" : "chair.roll")} words={[say("chair.walk"), say("chair.roll")]} why={chair.state === "unavailable" ? chair.why : undefined} after={phone ? undefined : <kbd>Shift</kbd>} onPress={() => wishes.setChairRide(!riding)} />
+    {view !== "2d" && <Button icon="map" word={say("menu.fromAbove")} after={view === "eyes" && !phone ? <kbd>Esc</kbd> : undefined} onPress={() => wishes.setView("2d")} />}
+    {chair && <Button icon={riding ? "walk" : "chair"} word={say(riding ? "chair.walk" : "chair.roll")} words={[say("chair.walk"), say("chair.roll")]} why={chair.state === "unavailable" ? chair.why : undefined} after={phone ? undefined : <kbd>Shift</kbd>} onPress={() => wishes.setChairRide(!riding)} />}
   </div>;
 }
 

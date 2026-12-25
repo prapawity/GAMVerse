@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { plainText } from "../entry/plainRequest";
-import { WorkspaceDialog } from "../workspace/WorkspaceDialog";
-import { confirmsName, DELETE_OFFICE_TEXT, insideText, MANAGE_WORDS as WORDS, memberActions, officeRequest, removalNotice, type ManagedMember, type ManagedOffice, type Stored } from "./officeManagement";
+import { Button, Choice, Icon, TextField } from "../kit";
+import { CalmDialog } from "../workspace/CalmDialog";
+import { useWords } from "../words/useWords";
+import { confirmsName, deleteOfficeText, insideText, memberActions, officeRequest, removalNotice, type ManagedMember, type ManagedOffice, type Stored } from "./officeManagement";
 import { OfficeVersions } from "./OfficeVersions";
-import "./ManageOffice.css";
+
+const OFFICE_NAME_FEWEST = 2, OFFICE_NAME_LETTERS = 64, USERNAME_LETTERS = 24;
 
 interface ManageOfficeDialogProps {
   endpoint: string;
@@ -19,6 +22,7 @@ interface ManageOfficeDialogProps {
 
 /** Name, invitations, members, earlier versions and deletion of one office. The server checks every right itself. */
 export function ManageOfficeDialog({ endpoint, office, username, onClose, onChange, onDeleted, onInvited }: ManageOfficeDialogProps) {
+  const say = useWords();
   const [name, setName] = useState(office.name);
   const [members, setMembers] = useState<ManagedMember[]>([]);
   const [invitee, setInvitee] = useState("");
@@ -31,7 +35,7 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
   const [deleteName, setDeleteName] = useState("");
   /** Undefined while it is asked, null when nobody could say it. */
   const [inside, setInside] = useState<string[] | null | undefined>(undefined);
-  const titleRef = useRef<HTMLHeadingElement>(null), deleteRef = useRef<HTMLDivElement>(null), deleteFieldRef = useRef<HTMLInputElement>(null);
+  const deleteRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -40,104 +44,94 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
 
   useEffect(() => {
     let active = true;
-    officeRequest<{ members?: ManagedMember[] }>(base, { failure: "Could not load office members." })
-      .then((result) => { if (active) setMembers(result.members ?? []); }, (cause: unknown) => { if (active) setError(plainText(cause, "Could not load office members.")); });
+    officeRequest<{ members?: ManagedMember[] }>(base, { failure: say("manage.notMembers") })
+      .then((result) => { if (active) setMembers(result.members ?? []); }, (cause: unknown) => { if (active) setError(plainText(cause, say("manage.notMembers"))); });
     return () => { active = false; };
-  }, [base, office.ownerUsername]);
+  }, [base, office.ownerUsername]); // The words of a failure are those of the moment.
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true); setError(null); setNotice(null);
-    try { await action(); } catch (cause) { setError(plainText(cause, "This did not work. Try again.")); }
+    try { await action(); } catch (cause) { setError(plainText(cause, say("manage.failed"))); }
     finally { setBusy(false); }
   };
   /** What happened, and that the open office did not hear about it, if so. */
   const tell = (text: string | null, { warning }: Stored) => setNotice([text, warning].filter(Boolean).join(" ") || null);
   const submit = (action: () => Promise<void>) => (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); void run(action); };
   const rename = async () => {
-    const result = await officeRequest<{ name: string }>(base, { method: "PATCH", body: { name }, failure: "Could not update office." });
+    const result = await officeRequest<{ name: string }>(base, { method: "PATCH", body: { name }, failure: say("manage.failed") });
     onChange({ ...office, name: result.name });
-    setNotice(WORDS.nameSaved);
+    setNotice(say("manage.nameSaved"));
   };
-  const copyLink = (url: string) => { void Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(() => setNotice(WORDS.linkCopied), () => setNotice(WORDS.linkNotCopied)); };
+  const copyLink = (url: string) => { void Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(() => setNotice(say("manage.linkCopied")), () => setNotice(say("manage.linkNotCopied"))); };
   const openDelete = () => {
     setDeleteName(""); setInside(undefined); setDeleteOpen(true);
     officeRequest<{ names?: string[] }>(`${base}/inside`, { failure: "" }).then(({ names }) => setInside(names ?? null), () => setInside(null));
   };
-  useEffect(() => { if (!deleteOpen) return; deleteFieldRef.current?.focus({ preventScroll: true }); deleteRef.current?.scrollIntoView({ block: "end" }); }, [deleteOpen, inside]);
+  useEffect(() => { if (!deleteOpen) return; deleteRef.current?.querySelector("input")?.focus({ preventScroll: true }); deleteRef.current?.scrollIntoView({ block: "end" }); }, [deleteOpen, inside]);
   const invite = async () => {
     const person = invitee.trim();
-    const result = await officeRequest<{ invite: { token: string } }>(`${base}/invites`, { method: "POST", body: { username: person || undefined, role: inviteRole }, failure: "Could not create invite." });
+    const result = await officeRequest<{ invite: { token: string } }>(`${base}/invites`, { method: "POST", body: { username: person || undefined, role: inviteRole }, failure: say("manage.failed") });
     setInviteUrl(person ? null : `${window.location.origin}/join/${result.invite.token}`);
-    if (person) { setNotice(`${person} is invited and sees it in the lobby.`); onInvited(); }
+    if (person) { setNotice(say("manage.invited", { name: person })); onInvited(); }
     setInvitee("");
   };
   const changeRole = async (member: ManagedMember, role: "admin" | "user") => {
-    const result = await officeRequest<Stored>(memberUrl(member), { method: "PATCH", body: { role }, failure: "Could not update role." });
+    const result = await officeRequest<Stored>(memberUrl(member), { method: "PATCH", body: { role }, failure: say("manage.failed") });
     setMembers((current) => current.map((item) => item.username === member.username ? { ...item, role } : item));
-    tell(WORDS.roleSaved(member.username, role), result);
+    tell(say(role === "admin" ? "manage.nowAdmin" : "manage.nowMember", { name: member.username }), result);
   };
   const remove = async (member: ManagedMember) => {
-    const result = await officeRequest<Stored & { revokedLinks: number }>(memberUrl(member), { method: "DELETE", failure: "Could not remove member." });
+    const result = await officeRequest<Stored & { revokedLinks: number }>(memberUrl(member), { method: "DELETE", failure: say("manage.failed") });
     setQuestion(null);
     setMembers((current) => current.filter((item) => item.username !== member.username));
     tell(removalNotice(member.username, result.revokedLinks), result);
   };
   const handOver = async (member: ManagedMember) => {
-    const result = await officeRequest<Stored>(`${base}/owner`, { method: "POST", body: { username: member.username }, failure: "Could not change the owner." });
+    const result = await officeRequest<Stored>(`${base}/owner`, { method: "POST", body: { username: member.username }, failure: say("manage.failed") });
     setQuestion(null);
-    tell(`${member.username} owns this office now.`, result);
+    tell(say("manage.nowOwner", { name: member.username }), result);
     onChange({ ...office, ownerUsername: member.username, role: office.role === "maintainer" ? "maintainer" : "admin" });
   };
   const deleteOffice = async () => {
-    const { warning } = await officeRequest<Stored>(base, { method: "DELETE", failure: "Could not delete office." });
+    const { warning } = await officeRequest<Stored>(base, { method: "DELETE", failure: say("manage.failed") });
     onDeleted(office.id, warning);
   };
 
-  return <WorkspaceDialog labelledBy="manager-title" onClose={onClose} initialFocusRef={titleRef} className="office-management-dialog">
-    <section className="manager-dialog">
-      <button type="button" className="manager-close" aria-label={WORDS.close} onClick={onClose}>×</button>
-      <span className="eyebrow">OFFICE MANAGEMENT · {office.role.toUpperCase()}</span>
-      <h2 id="manager-title" ref={titleRef} tabIndex={-1}>{office.name}</h2>
-      <p className="manager-owner">Owner: {office.ownerUsername}</p>
-      {leads && <form className="manager-name-form" onSubmit={submit(rename)}><input aria-label="Office name" value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={64} /><button className="lobby-button" type="submit" disabled={busy}>Save name</button></form>}
-      <form className="manager-invite-form" onSubmit={submit(invite)}>
-        <label><span className="eyebrow">INVITE BY USERNAME OR CREATE LINK</span><input value={invitee} onChange={(event) => setInvitee(event.target.value)} placeholder="Username (leave blank for one-time link)" maxLength={24} /></label>
-        <select aria-label="Invited office role" value={inviteRole} onChange={(event) => setInviteRole(event.target.value as "admin" | "user")} disabled={!leads}>
-          <option value="user">User</option><option value="admin">Admin</option>
-        </select>
-        <button className="lobby-button primary" type="submit" disabled={busy}>{invitee.trim() ? "Send invite" : "Create link"}</button>
-      </form>
-      {inviteUrl && <div className="invite-link-box"><code>{inviteUrl}</code><button className="lobby-button" onClick={() => copyLink(inviteUrl)}>Copy link</button><small>One use · expires in 7 days</small></div>}
-      {error && <p className="auth-error" role="alert">{error}</p>}
-      {notice && <p className="manager-notice" role="status">{notice}</p>}
-      <div className="manager-members-heading"><strong>Members</strong><span>{members.length}</span></div>
-      <ul className="manager-member-list">{members.map((member) => {
-        const can = memberActions(office.role, member);
-        return <li key={member.username}><div><strong>{member.username}</strong><small>{member.role}</small></div>
-          {question?.username === member.username ? <div className="manager-member-confirm">
-            <p>{question.about === "remove" ? WORDS.removeQuestion(member.username, office.name) : <>Make {member.username} the owner? {office.ownerUsername === username ? "You become an admin, and" : `${office.ownerUsername} becomes an admin, and`} only the new owner or a maintainer can change this again.</>}</p>
-            <button className="lobby-button" disabled={busy} autoFocus onClick={() => setQuestion(null)}>Cancel</button>
-            {question.about === "remove" ? <button className="lobby-button danger" disabled={busy} onClick={() => void run(() => remove(member))}>Remove {member.username}</button>
-              : <button className="lobby-button primary" disabled={busy} onClick={() => void run(() => handOver(member))}>Make owner</button>}
-          </div> : (can.changeRole || can.remove) && <div className="member-actions">
-            {can.handOver && <button className="lobby-button" disabled={busy} onClick={() => setQuestion({ username: member.username, about: "owner" })}>Make owner</button>}
-            {can.changeRole && <button className="lobby-button" disabled={busy} onClick={() => void run(() => changeRole(member, member.role === "admin" ? "user" : "admin"))}>{member.role === "admin" ? "Make user" : "Make admin"}</button>}
-            {can.remove && <button className="lobby-button danger" disabled={busy} onClick={() => setQuestion({ username: member.username, about: "remove" })}>Remove</button>}
+  const roleWord = (role: ManagedOffice["role"]) => say(`manage.role.${role}`);
+  return <CalmDialog title={office.name} sub={[office.role !== "owner" && roleWord(office.role), say("manage.owner", { name: office.ownerUsername })].filter(Boolean).join(" · ")} onClose={onClose}>
+    {error && <p className="k-problem" role="alert"><Icon name="warn" />{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {leads && <form className="calm-line is-low" onSubmit={submit(rename)}><TextField label={say("manage.name")} value={name} maxLength={OFFICE_NAME_LETTERS} onChange={setName} /><Button submit icon="save" word={say("manage.saveName")} stopped={busy || name.trim().length < OFFICE_NAME_FEWEST || name === office.name} /></form>}
+    <form className="calm-part" onSubmit={submit(invite)}><h3>{say("manage.invite")}</h3>
+      <TextField label={say("manage.username")} hint={say("manage.usernameHint")} value={invitee} maxLength={USERNAME_LETTERS} autoComplete="off" onChange={setInvitee} />
+      {leads && <Choice<"user" | "admin"> nameShown name={say("manage.inviteAs")} value={inviteRole} answers={[{ value: "user", word: roleWord("user") }, { value: "admin", word: roleWord("admin") }]} onChoose={setInviteRole} />}
+      <Button submit wide kind="main" icon={invitee.trim() ? "send" : "link"} word={say(invitee.trim() ? "manage.sendInvite" : "manage.makeLink")} stopped={busy} />
+      {inviteUrl && <><input className="calm-address" aria-label={say("share.link")} readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} /><div className="calm-line"><span>{say("manage.linkOnce")}</span><Button icon="copy" word={say("share.copy")} onPress={() => copyLink(inviteUrl)} /></div></>}
+    </form>
+    <section className="calm-part"><h3>{say("manage.members")} · {members.length}</h3>
+      <ul className="calm-list is-long">{members.map((member) => {
+        const can = memberActions(office.role, member), about = question?.username === member.username ? question.about : null, name = member.username;
+        return <li key={name}><div className="calm-line"><span>{name}<small>{roleWord(member.role)}</small></span>
+          {!about && <>
+            {can.handOver && <Button word={say("manage.makeOwner")} stopped={busy} onPress={() => setQuestion({ username: name, about: "owner" })} />}
+            {can.changeRole && <Button word={say(member.role === "admin" ? "manage.makeMember" : "manage.makeAdmin")} stopped={busy} onPress={() => void run(() => changeRole(member, member.role === "admin" ? "user" : "admin"))} />}
+            {can.remove && <Button icon="trash" word={say("manage.remove")} stopped={busy} onPress={() => setQuestion({ username: name, about: "remove" })} />}
+          </>}</div>
+          {about && <div className="calm-ask">
+            <p>{about === "remove" ? say("manage.removeAsk", { name, office: office.name }) : office.ownerUsername === username ? say("manage.ownerAskMine", { name }) : say("manage.ownerAsk", { name, before: office.ownerUsername })}</p>
+            <Button wide word={say("cancel")} stopped={busy} onPress={() => setQuestion(null)} />
+            {about === "remove" ? <Button wide kind="danger" icon="trash" word={say("manage.remove")} stopped={busy} onPress={() => void run(() => remove(member))} /> : <Button wide kind="main" icon="tick" word={say("manage.makeOwner")} stopped={busy} onPress={() => void run(() => handOver(member))} />}
           </div>}</li>;
       })}</ul>
-      {versionsOpen ? <OfficeVersions endpoint={endpoint} officeId={office.id} /> : <section className="office-versions">
-        <strong>Earlier versions</strong><p>Bring back furniture or a map that somebody changed or removed.</p>
-        <div><button className="lobby-button" onClick={() => setVersionsOpen(true)}>Show earlier versions</button></div>
-      </section>}
-      {leads && <section className="office-delete-section">
-        <div><strong>Delete office</strong><p>{DELETE_OFFICE_TEXT}</p></div>
-        {!deleteOpen ? <button className="lobby-button danger" disabled={busy} onClick={openDelete}>Delete office</button> : <div className="office-delete-confirm" ref={deleteRef}>
-          <p role="status">{inside === undefined ? WORDS.lookingInside : insideText(inside)}</p>
-          <p>{WORDS.typeName(office.name)}</p>
-          <input ref={deleteFieldRef} aria-label={WORDS.typeName(office.name)} value={deleteName} onChange={(event) => setDeleteName(event.target.value)} autoComplete="off" />
-          <div><button className="lobby-button" disabled={busy} onClick={() => setDeleteOpen(false)}>Cancel</button><button className="lobby-button danger office-delete-submit" disabled={busy || !confirmsName(deleteName, office.name)} onClick={() => void run(deleteOffice)}>{busy ? "Deleting…" : `Delete ${office.name}`}</button></div>
-        </div>}
-      </section>}
     </section>
-  </WorkspaceDialog>;
+    {versionsOpen ? <OfficeVersions endpoint={endpoint} officeId={office.id} /> : <section className="calm-part"><h3>{say("manage.versions")}</h3><p>{say("manage.versionsHelp")}</p><Button icon="clock" word={say("manage.showVersions")} onPress={() => setVersionsOpen(true)} /></section>}
+    {leads && <section className="calm-part"><h3>{say("manage.delete")}</h3><p>{deleteOfficeText()}</p>
+      {!deleteOpen ? <Button icon="trash" word={say("manage.delete")} stopped={busy} onPress={openDelete} /> : <div className="calm-ask" ref={deleteRef}>
+        <p role="status">{inside === undefined ? say("manage.lookingInside") : insideText(inside)}</p>
+        <TextField label={say("manage.typeName", { name: office.name })} value={deleteName} autoComplete="off" onChange={setDeleteName} />
+        <Button wide word={say("cancel")} stopped={busy} onPress={() => setDeleteOpen(false)} />
+        <Button wide kind="danger" icon="trash" word={say("manage.deleteNow", { name: office.name })} busy={busy} stopped={!confirmsName(deleteName, office.name)} onPress={() => void run(deleteOffice)} />
+      </div>}
+    </section>}
+  </CalmDialog>;
 }

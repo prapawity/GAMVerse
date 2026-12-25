@@ -2,6 +2,7 @@ import type { Words } from "../words";
 
 /** People: finding them, their state, and what one can do with them. */
 export const PEOPLE = {
+  "people.searchName": { th: "พิมพ์ชื่อเพื่อค้นหา", en: "Find by name" },
   "people.search": { th: "ชื่อ ทีม หรือหน้าที่", en: "Name, team or job" },
   "people.searchShort": { th: "หาคน", en: "Find" },
   "people.hereShort": { th: "ตอนนี้", en: "Here" },

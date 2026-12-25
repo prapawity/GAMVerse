@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CHAT_ANSWER_LIMIT_MS, CHAT_DRAFT_WORDS, ChatOutbox, refusalText, returnToDraft, storedDrafts, takeFromDraft, withDraft, type ChatDrafts } from "./chatDrafts.js";
+import { CHAT_ANSWER_LIMIT_MS, returnToDraft, SentMessages, storedDrafts, withDraft, type ChatDrafts } from "./chatDrafts.js";
 import type { ChatMessage } from "./chatTypes.js";
 
 function place() {
@@ -42,53 +42,47 @@ test("a full or broken store never breaks the chat", () => {
   assert.deepEqual([Object.keys(many).length, many["dm:p9"], many["dm:p59"]], [50, undefined, "x"]);
 });
 
-const never = (): void => assert.fail("the office answered");
+const waiting = (box: SentMessages) => box.waiting.map(({ thread, text, problem }) => [thread, text, problem]);
 
-test("a refused message goes back to its own conversation, before what was typed since", () => {
-  const outbox = new ChatOutbox();
-  outbox.sent({ thread: "office", text: "first" }, never); outbox.sent({ thread: "dm:ann", text: "second " }, never);
-  const refused = outbox.refused({ error: "no", scope: "dm", targetUsername: "ann", text: "second " });
-  assert.deepEqual(refused, { thread: "dm:ann", text: "second " });
-  assert.deepEqual(returnToDraft({ "dm:ann": "typed since" }, refused!), { "dm:ann": "second \ntyped since" });
-  assert.deepEqual(outbox.refused({ error: "an older server" }), { thread: "office", text: "first" });
-  assert.equal(outbox.refused({ error: "nothing is on its way" }), null);
+test("a refused message stays in its own conversation with the reason, and is sent again from there", () => {
+  const box = new SentMessages();
+  box.sent({ thread: "office", text: "first" }, 1); box.sent({ thread: "dm:ann", text: "second " }, 2);
+  const refused = box.refused({ reason: "tooFast", scope: "dm", targetUsername: "ann", text: "second " });
+  assert.deepEqual([refused?.thread, refused?.problem], ["dm:ann", "tooFast"]);
+  assert.deepEqual(waiting(box), [["office", "first", null], ["dm:ann", "second ", "tooFast"]]);
+  assert.equal(box.refused({ error: "an older server" })?.problem, "failed", "then it was the first one on its way");
+  assert.equal(box.refused({ error: "nothing is on its way" }), null);
+  assert.equal(box.take(refused!.id)?.text, "second ");
+  assert.deepEqual(waiting(box), [["office", "first", "failed"]]);
 });
 
-test("the reason of a refusal is said, and where the message went when another conversation is open", () => {
-  const unsent = { thread: "dm:ann", text: "x" };
-  assert.match(refusalText({ reason: "tooFast" }, unsent, "dm:ann", "Ann"), /too many messages/);
-  assert.match(refusalText({ reason: "readerGone" }, unsent, "dm:ann", "Ann"), /not in the office any more/);
-  assert.equal(refusalText({ error: "Internal error 42" }, unsent, "dm:ann", "Ann"), CHAT_DRAFT_WORDS.notSent.failed, "no text of the program reaches the screen");
-  assert.match(refusalText({ reason: "tooFast" }, unsent, "office", "Ann"), /Your message to Ann is back/);
+test("words that go back into the field stand before what was typed since", () => {
+  assert.deepEqual(returnToDraft({ "dm:ann": "typed since" }, { thread: "dm:ann", text: "second " }), { "dm:ann": "second \ntyped since" });
 });
 
-test("only messages that never came back are given back when the line breaks", () => {
-  const outbox = new ChatOutbox();
-  outbox.sent({ thread: "dm:ann", text: "  arrived " }, never); outbox.sent({ thread: "dm:ann", text: "lost" }, never);
-  outbox.arrived(mine("arrived"), "me");
-  outbox.arrived(mine("lost", { senderUsername: "ann", recipientUsername: "me" }), "me");
-  assert.deepEqual(outbox.lost(), [{ thread: "dm:ann", text: "lost" }]);
-  assert.deepEqual(outbox.lost(), []);
+test("when the line breaks only messages that never came back are in doubt, and one that arrived after all is gone", () => {
+  const box = new SentMessages();
+  box.sent({ thread: "dm:ann", text: "  arrived " }, 1); box.sent({ thread: "dm:ann", text: "lost" }, 2);
+  box.arrived(mine("arrived"), "me");
+  box.arrived(mine("lost", { senderUsername: "ann", recipientUsername: "me" }), "me");
+  assert.deepEqual(box.lost().map(({ text }) => text), ["lost"]);
+  assert.deepEqual(waiting(box), [["dm:ann", "lost", "lineBroke"]]);
+  assert.deepEqual(box.lost(), []);
+  box.arrived(mine("lost"), "me");
+  assert.deepEqual(waiting(box), []);
 });
 
-test("a message without any answer comes back after 8 s, and leaves the box again when it arrives late", (context) => {
-  context.mock.timers.enable({ apis: ["setTimeout"] });
-  const outbox = new ChatOutbox(), back: string[] = [];
-  const keep = ({ text }: { text: string }) => { back.push(text); };
-  const message = { thread: "dm:ann", text: "hello" };
-  outbox.sent(message, keep);
-  context.mock.timers.tick(CHAT_ANSWER_LIMIT_MS - 1);
-  assert.deepEqual(back, []);
-  context.mock.timers.tick(1);
-  assert.deepEqual(back, ["hello"]);
-  assert.deepEqual(outbox.lost(), [], "it is not given back twice");
-  outbox.sent(message, keep);
-  context.mock.timers.tick(CHAT_ANSWER_LIMIT_MS);
-  assert.deepEqual(outbox.arrived(mine("hello"), "me"), message);
-  assert.deepEqual(takeFromDraft({ "dm:ann": "hello" }, message), {});
-  assert.deepEqual(takeFromDraft({ "dm:ann": "hello\nand more" }, message), { "dm:ann": "and more" });
-  assert.deepEqual(takeFromDraft({ "dm:ann": "hello you" }, message), { "dm:ann": "hello you" }, "changed words stay");
-  outbox.sent({ thread: "dm:ann", text: "quick" }, never);
-  assert.equal(outbox.arrived(mine("quick"), "me"), null);
-  context.mock.timers.tick(CHAT_ANSWER_LIMIT_MS);
+test("a message without any answer is in doubt after 8 s, can be sent again, and is gone when it arrives late", () => {
+  const box = new SentMessages();
+  assert.equal(box.overdueInMs(0), null);
+  box.sent({ thread: "dm:ann", text: "hello" }, 1_000); box.sent({ thread: "office", text: "later" }, 5_000);
+  assert.equal(box.overdueInMs(1_500), CHAT_ANSWER_LIMIT_MS - 500);
+  assert.deepEqual(box.overdue(1_000 + CHAT_ANSWER_LIMIT_MS - 1), []);
+  assert.deepEqual(box.overdue(1_000 + CHAT_ANSWER_LIMIT_MS).map(({ text }) => text), ["hello"]);
+  assert.deepEqual(waiting(box), [["dm:ann", "hello", "noAnswer"], ["office", "later", null]]);
+  assert.deepEqual(box.overdue(1_000 + CHAT_ANSWER_LIMIT_MS), [], "it is said once");
+  assert.equal(box.overdueInMs(9_000), 4_000, "then the next one");
+  assert.deepEqual(box.lost().map(({ text }) => text), ["later"]);
+  box.arrived(mine("hello"), "me");
+  assert.deepEqual(waiting(box), [["office", "later", "lineBroke"]]);
 });

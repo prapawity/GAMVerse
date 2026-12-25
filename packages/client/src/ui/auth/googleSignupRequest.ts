@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { normalizeAccountUsername } from "@gammyverse/shared";
 import { ACCOUNT_WORDS } from "../entry/account";
 import { REQUEST_LIMIT_MS, plainText } from "../entry/plainRequest";
@@ -30,10 +31,10 @@ export async function completeGoogleSignup(endpoint: string, pendingToken: strin
   const body = await response.json().catch(() => ({})) as { user?: unknown; error?: string };
   limited.done();
   if (response.ok && body.user) return { kind: "ok", user: body.user };
-  if (response.status === 409) return { kind: "username-taken", message: body.error ?? "This sign-in name is not free. Choose another one." };
+  if (response.status === 409) return { kind: "username-taken", message: serverText(body.error ?? "This sign-in name is not free. Choose another one.") };
   if (response.status === 400) {
-    if (typeof body.error === "string" && !SERVER_EXPIRED_PATTERN.test(body.error)) return { kind: "invalid-username", message: body.error };
-    return { kind: "expired", message: body.error ?? EXPIRED };
+    if (typeof body.error === "string" && !SERVER_EXPIRED_PATTERN.test(body.error)) return { kind: "invalid-username", message: serverText(body.error) };
+    return { kind: "expired", message: serverText(body.error ?? EXPIRED) };
   }
-  return { kind: "error", message: body.error ?? NOT_FINISHED };
+  return { kind: "error", message: serverText(body.error ?? NOT_FINISHED) };
 }

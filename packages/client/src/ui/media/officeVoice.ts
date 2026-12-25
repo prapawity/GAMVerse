@@ -101,7 +101,8 @@ const VOICE_ENDS_AT_ONCE: readonly number[] = [SIGN_IN_CHANGED_CLOSE_CODE, NO_PL
 
 /** What a loss of the office connection means for voice, which has a connection of its own. */
 export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | "end" | "held">, audience: Pick<VoiceAudience, "keep">, session: () => HeldSession | null, leavePlace: () => void) {
-  const letGo = () => { leavePlace(); session()?.suspend("realtime"); };
+  // The office gives the place away then, so nothing may go on running for it. The microphone is remembered (officeVoiceIntent.ts).
+  const letGo = () => { leavePlace(); session()?.suspend("realtime", false); };
   return {
     /** The conversation goes on; only a longer loss ends it. */
     lost(): void { audience.keep(); hold.start(letGo); },
@@ -113,7 +114,7 @@ export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | 
       if (hold.held && again && !VOICE_ENDS_AT_ONCE.includes(closeCode)) return true;
       hold.end();
       if (!again) session()?.suppressMedia();
-      session()?.suspend("realtime");
+      session()?.suspend("realtime", false);
       return false;
     },
   };
@@ -123,5 +124,5 @@ export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, sessio
   if (again && hold.held) return;
   hold.end();
   if (!again) session?.suppressMedia();
-  session?.suspend("realtime");
+  session?.suspend("realtime", false);
 }

@@ -53,8 +53,8 @@ export class OfficeVoiceIntent {
     this.last = null;
     this.forget();
   }
-  /** The person has read it. */
-  dismiss(): void { if (this.shown === "off") this.say(null); }
+  /** The person has read it, or wants the microphone to stay off. */
+  dismiss(): void { if (this.shown) this.forget(); }
 
   update(): void {
     this.stopLooking();

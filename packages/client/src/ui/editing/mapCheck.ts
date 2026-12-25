@@ -1,11 +1,12 @@
+import { sayNow } from "../words/sayNow";
 import { CAMPUS_WORLD, newlyBlockedEntrances, spawnProblem, type RoomLayout } from "@gammyverse/shared";
 import { roomName } from "./mapMerge";
 
 export const MAP_CHECK_WORDS = {
-  entrance: (room: string) => `Nobody can get into ${room}: its door is blocked. Move the door to another side, or clear the way to it.`,
-  outside: (room: string) => `${room} stands outside the map. Move it in.`,
-  wallOutside: "A wall stands outside the map. Move or remove its room.",
-} as const;
+  entrance: (room: string) => sayNow("editor.roomEntrance", { room }),
+  outside: (room: string) => sayNow("editor.roomOutside", { room }),
+  get wallOutside() { return sayNow("editor.wallOutside"); },
+};
 
 /** What would make the server refuse this map, in words, before anything is sent. The server checks it again. */
 export function mapFault(base: RoomLayout, draft: RoomLayout): string | null {

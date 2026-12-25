@@ -4,6 +4,9 @@ export type PeopleTab = "here" | "team" | "all";
 /** Words of politeness before a name; nobody is stored with them. The longer one stands before the one it begins with. */
 const CALLED = /^(คุณครู|คุณหมอ|คุณ|นางสาว|นาง|นาย|พี่|ป้า|ลุง|น้อง|น้า|อา|ครู|หมอ|(?:khun|mrs|miss|mr|ms|dr)(?:\.|\s))\s*/i;
 const plain = (text: string) => text.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+/** An office that keeps no teams gets no list of a team; one that knows no jobs is not asked for them. */
+export const tabsOf = (people: readonly Person[]): readonly PeopleTab[] => people.some((person) => person.myTeam) ? ["here", "team", "all"] : ["here", "all"];
+export const knowsMore = (people: readonly Person[]): boolean => people.some((person) => person.job || person.team);
 const about = (person: Person) => plain(`${person.name} ${person.job ?? ""} ${person.team ?? ""}`);
 
 /** words: what was really looked for, so that it can be marked in the names. */

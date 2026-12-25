@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { dialogEvents } from "./dialogEvents";
 import { focusReturn } from "./drawerFocus";
-import "./WorkspaceShell.css";
 
 interface WorkspaceDialogProps {
   labelledBy: string;

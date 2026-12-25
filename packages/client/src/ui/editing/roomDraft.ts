@@ -1,3 +1,4 @@
+import { sayNow } from "../words/sayNow";
 import {
   createPropPlacementIndex, propPlacementIssue, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_CATALOG,
   type RoomLayout, type RoomLayoutDoor, type RoomLayoutWall, type RoomLayoutZone, type RoomLayoutZoneKind, type RoomWallFinish,
@@ -110,7 +111,7 @@ export function removeRoom(layout: RoomLayout, zoneId: string): RoomLayout {
 
 
 export const ROOM_DRAFT_WORDS = {
-  door: (names: string) => `${names} would stand in the door.`,
-  wall: (names: string) => `${names} would stand in the wall of this room. Move it first, or draw the room a little further away.`,
-  moveDoor: "Move the door",
-} as const;
+  door: (names: string) => sayNow("editor.inDoor", { names }),
+  wall: (names: string) => sayNow("editor.inWall", { names }),
+  get moveDoor() { return sayNow("editor.moveDoor"); },
+};

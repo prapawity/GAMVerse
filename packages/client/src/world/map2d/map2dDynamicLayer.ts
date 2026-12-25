@@ -19,6 +19,7 @@ import { map2dPetActor } from "./map2dPetDrawing";
 import type { PetCompanions } from "../pets/petCompanion";
 import { personOnScreen } from "./map2dVisiblePeople";
 import type { Map2dActorPoint } from "./map2dWallDrawing";
+import { worldLabels } from "../worldLabels";
 export type { Map2dPlayer } from "./map2dAvatarVisual";
 export type Map2dDecoration = { sessionId: string; text: string; expiresAtMs: number };
 const FULL_CIRCLE_RAD = Math.PI * 2;
@@ -135,7 +136,7 @@ export function drawMap2dInteraction(
   ctx.beginPath();
   ctx.arc(x, y, (Math.max(prop.width, prop.depth) * projection.pxPerM) / 2 + INTERACTION_RING_GAP_PX, 0, FULL_CIRCLE_RAD);
   strokeMarker(ctx, MARKER.own, MARKER_WIDTH_PX);
-  drawMap2dNote(ctx, projection, "X to open", x, propBoxOnScreen(projection, prop).top - NOTE_GAP_PX);
+  drawMap2dNote(ctx, projection, `X · ${worldLabels().open}`, x, propBoxOnScreen(projection, prop).top - NOTE_GAP_PX);
 }
 
 export function drawMap2dDestination(ctx: CanvasRenderingContext2D, projection: Map2dProjection, destination: Map2dPoint): void {

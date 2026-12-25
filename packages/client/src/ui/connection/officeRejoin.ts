@@ -67,6 +67,8 @@ export class OfficeRejoin {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private beenInside = false;
   private failedTries = 0;
+  /** When it tries again by itself (ms since 1970); null while nothing is planned. */
+  nextTryAtMs: number | null = null;
 
   constructor(private readonly join: () => void, private readonly random: () => number = Math.random) {}
 
@@ -108,6 +110,7 @@ export class OfficeRejoin {
   cancel() {
     clearTimeout(this.timer);
     this.timer = undefined;
+    this.nextTryAtMs = null;
   }
 
   private tryLater() {
@@ -117,7 +120,8 @@ export class OfficeRejoin {
 
   private wait(delayMs: number) {
     this.cancel();
-    this.timer = setTimeout(() => { this.timer = undefined; this.join(); }, delayMs);
+    this.nextTryAtMs = Date.now() + delayMs;
+    this.timer = setTimeout(() => { this.timer = undefined; this.nextTryAtMs = null; this.join(); }, delayMs);
   }
 }
 

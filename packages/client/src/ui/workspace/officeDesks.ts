@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { isOfficeDeskChangeResult, isOfficeDeskSnapshot, type OfficeDeskChangeResult, type OfficeDeskSnapshot } from "@gammyverse/shared";
 import { plainText } from "../entry/plainRequest";
 
@@ -14,6 +15,10 @@ const MISSING_DESK_LABEL = "This desk no longer exists. Refresh the office and t
 const emptyState = (): OfficeDesksState => ({ desks: [], configVersion: INITIAL_CONFIG_VERSION, pendingDeskId: null, loading: false, error: null });
 type ActiveOfficeDesksContext = OfficeDesksContext & { officeId: string; username: string; sessionKey: string };
 type RequestContext = { epoch: number; sequence: number; quiet?: boolean; context: ActiveOfficeDesksContext };
+
+const NO_DESKS: OfficeDesksState["desks"] = [];
+/** Desks of an older map are not shown. The empty list is always the same one: whoever watches the list must not see a change with every draw. */
+export const desksForMap = (state: OfficeDesksState, mapVersion: number): OfficeDesksState => state.configVersion < mapVersion ? { ...state, desks: NO_DESKS } : state;
 
 export class OfficeDesksController {
   private context: OfficeDesksContext | null = null;
@@ -112,7 +117,7 @@ export class OfficeDesksController {
       throw error;
     });
     if (!response.ok) {
-      const message = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? payload.error : UNAVAILABLE_LABEL;
+      const message = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? serverText(payload.error) : UNAVAILABLE_LABEL;
       throw new Error(message);
     }
     return payload;

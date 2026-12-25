@@ -41,6 +41,8 @@ export const STEPS = {
   "step.allow": { th: "ให้พูด", en: "Let them speak" },
   "step.onAir": { th: "คุณกำลังพูดให้ทุกคนฟัง", en: "You speak to everybody" },
   "step.onAirHelp": { th: "ทั้งออฟฟิศได้ยินเมื่อไมค์เปิด", en: "The whole office hears you while the mic is on" },
+  "step.onAirQuiet": { th: "คุณพูดให้ทุกคนฟังได้แล้ว", en: "You can speak to everybody" },
+  "step.onAirQuietHelp": { th: "ตอนนี้ไมค์ปิดอยู่ ยังไม่มีใครได้ยิน", en: "The mic is off, so nobody hears you yet" },
   "step.stopSpeaking": { th: "หยุดพูดให้ทุกคน", en: "Stop speaking to all" },
   "step.speech": { th: "{name} กำลังพูดให้ทุกคนฟัง", en: "{name} speaks to everybody" },
   "step.stopHearing": { th: "ไม่ฟัง", en: "Do not listen" },
@@ -112,7 +114,7 @@ export const STEPS = {
 
   "today.title": { th: "วันนี้", en: "Today" },
   "today.none": { th: "วันนี้ไม่มีนัด", en: "No appointments today" },
-  "today.noneHelp": { th: "จองห้องได้ที่ จองห้อง", en: "Book one under Rooms" },
+  "today.noneHelp": { th: "จองได้ที่ปุ่ม ห้อง", en: "Book one under Rooms" },
   "today.newMessages": { th: "ข้อความใหม่", en: "New messages" },
   "today.people": { th: "{count} คน", en: { one: "{count} person", other: "{count} people" } },
 
@@ -184,7 +186,6 @@ export const STEPS = {
   "furnish.nothingHelp": { th: "ลองคำที่สั้นกว่า หรือดูทุกหมวด", en: "Try a shorter word, or see all kinds" },
   "furnish.findHint": { th: "หาของ เช่น โคมไฟ", en: "Find a thing, a lamp" },
   "furnish.kinds": { th: "หมวด", en: "Kinds" },
-  "furnish.leaveQuestion": { th: "เลิกแต่งห้องโดยไม่บันทึกไหม", en: "Stop without saving?" },
 
   "invite.help": { th: "ส่งลิงก์ให้เขา เปิดแล้วเข้ามาได้เลย", en: "Send them the link. It opens the office" },
   "invite.who": { th: "ลิงก์นี้ใช้ได้กี่คน", en: "Who may use the link" },

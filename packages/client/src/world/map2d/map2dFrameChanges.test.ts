@@ -61,14 +61,14 @@ test("a stationary player's maintainer role change wakes the map and updates its
   const inputs = new Map([["ops", target]]);
   frames.update(inputs, null, FRAME_DELTA_S);
   assert.equal(playerName(target), "Ops");
-  assert.equal(playerName(target, true), "You");
+  assert.equal(playerName(target, "You"), "You");
   assert.equal(frames.update(inputs, null, FRAME_DELTA_S), false);
   target.isMaintainer = true;
   assert.equal(frames.update(inputs, null, FRAME_DELTA_S), true);
   const rendered = frames.players.get("ops")!;
   assert.equal(rendered.isMaintainer, true);
   assert.equal(playerName(rendered), "Ops (MAINTAINER)");
-  assert.equal(playerName(rendered, true), "You (MAINTAINER)");
+  assert.equal(playerName(rendered, "You"), "You (MAINTAINER)");
   assert.equal(frames.update(inputs, null, FRAME_DELTA_S), false);
   target.isMaintainer = false;
   assert.equal(frames.update(inputs, null, FRAME_DELTA_S), true);

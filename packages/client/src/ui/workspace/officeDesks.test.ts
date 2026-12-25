@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { OfficeDesksController, QUIET_RETRY_FIRST_MS, type DeskFetch } from "./officeDesks";
+import { desksForMap, OfficeDesksController, QUIET_RETRY_FIRST_MS, type DeskFetch } from "./officeDesks";
 
 const OFFICE_ID = "11111111-1111-1111-1111-111111111111";
 const DESK_ID = "22222222-2222-2222-2222-222222222222";
@@ -178,4 +178,11 @@ test("a reading nobody asked for fails without a sentence and is tried again; a 
   fake.respond(2, {}, 503);
   await byHand;
   assert.match(store.snapshot.error ?? "", /unavailable/);
+});
+
+test("while the desks are older than the map the empty list is one and the same: a new one with every draw never came to rest and ended in a white page", () => {
+  const old = { desks: snapshot(1, "alice").desks, configVersion: 1, pendingDeskId: null, loading: false, error: null };
+  assert.deepEqual(desksForMap(old, 2).desks, []);
+  assert.equal(desksForMap(old, 2).desks, desksForMap(old, 2).desks);
+  assert.equal(desksForMap(old, 1), old);
 });

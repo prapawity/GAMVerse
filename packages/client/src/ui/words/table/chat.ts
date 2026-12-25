@@ -16,6 +16,6 @@ export const CHAT = {
   "chat.send": { th: "ส่ง", en: "Send" },
   "chat.sent": { th: "ส่งแล้ว", en: "Sent" },
   "chat.notSent": { th: "ยังไม่ได้ส่ง", en: "Not sent" },
-  "chat.noAnswer": { th: "ข้อความอาจยังไม่ถึง เราใส่กลับไว้ในช่องแล้ว ดูด้านบนก่อน แล้วค่อยส่งอีกครั้ง", en: "Your message may not have arrived. It is back in the box. Look above first, then send it again" },
+  "chat.noAnswer": { th: "ข้อความอาจยังไม่ถึง ดูก่อนว่าถึงหรือยัง แล้วค่อยส่งอีกครั้ง", en: "Your message may not have arrived. Look first, then send it again" },
   "chat.open": { th: "เปิดดู", en: "Open" },
 } as const satisfies Record<string, Words>;

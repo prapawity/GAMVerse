@@ -289,9 +289,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       await room.connect(token.url, token.token, { autoSubscribe: false, ...VOICE_CONNECT_LIMITS });
       if (!this.current(generation, room)) return;
       this.subscribeRemoteTracks(room);
-      let mediaError: Error | null = null;
-      if (this.retainedTracks.length) await this.restoreRetainedTracks(room, generation);
-      else mediaError = await this.resetMedia(room, generation);
+      const mediaError = this.retainedTracks.length ? await this.restoreRetainedTracks(room, generation) : await this.resetMedia(room, generation);
       if (!this.current(generation, room)) return;
       this.listener.localTracksChanged?.(room);
       this.retries = 0;
@@ -316,7 +314,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       for (const publication of [...participant.audioTrackPublications.values(), ...(this.dependencies.subscribeToVideo ? participant.videoTrackPublications.values() : [])])
         if (!publication.isDesired) publication.setSubscribed(true);
   }
-  private async restoreRetainedTracks(room: R, generation: number): Promise<void> {
+  private async restoreRetainedTracks(room: R, generation: number): Promise<Error | null> {
     const tracks = this.retainedTracks.filter(({ track }) => track.mediaStreamTrack.readyState === "live");
     this.retainedTracks = [];
     try {
@@ -333,6 +331,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       this.listener.mediaStopped?.("connection-lost");
       throw cause;
     }
+    // Only the camera could be kept, or the microphone died on the way: it must not look on while nothing is sent.
+    return tracks.some(({ source }) => source === VOICE_MICROPHONE_SOURCE) || this.state.muted ? null : this.resetMicrophone(room, generation);
   }
   // A track the user switched off is already ended, so it must not be announced as "stopped".
   private hasLiveRetainedVideo(): boolean {
@@ -348,6 +348,14 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.retainedTracks = [];
   }
   private async resetMedia(room: R, generation: number): Promise<Error | null> {
+    const error = await this.resetMicrophone(room, generation);
+    if (!this.current(generation, room)) return null;
+    await room.localParticipant.setCameraEnabled(false);
+    if (!this.current(generation, room)) return null;
+    await room.localParticipant.setScreenShareEnabled(false);
+    return error;
+  }
+  private async resetMicrophone(room: R, generation: number): Promise<Error | null> {
     // Joining voice is receive-only by default. A missing or denied microphone
     // permission must not prevent the participant from hearing the room.
     const muted = this.state.muted;
@@ -362,10 +370,6 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
       error = mediaControlError(cause, "microphone");
       this.publish({ muted: true });
     }
-    if (!this.current(generation, room)) return null;
-    await room.localParticipant.setCameraEnabled(false);
-    if (!this.current(generation, room)) return null;
-    await room.localParticipant.setScreenShareEnabled(false);
     return error;
   }
   private async enableMicrophone(room: R, generation: number): Promise<void> {
@@ -521,6 +525,11 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   /** "Off" counts at once, also while voice is away or another control is busy. "On" counts once it has worked. */
   setMuted(muted: boolean): Promise<void> {
     return muted ? this.mute() : this.control(room => this.enableMicrophone(room, this.generation), VOICE_MICROPHONE_SOURCE);
+  }
+  /** The microphone was on in this very conversation before the office line was lost, and only the loss has switched it off. */
+  restoreMicrophone(): void {
+    if (this.room) void this.setMuted(false);
+    else if (this.target) this.publish({ muted: false });
   }
   private async mute(): Promise<void> {
     this.forgetMicrophone();

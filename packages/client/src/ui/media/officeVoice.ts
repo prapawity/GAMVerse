@@ -1,3 +1,4 @@
+import { NO_PLACE_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyverse/shared";
 import type { LocalAudioTrack, LocalTrackPublication, RemoteAudioTrack, Room, RoomEvent } from "livekit-client";
 import { endOfClose, triesAgain } from "../connection/officeRejoin";
 import { voiceParticipantUsername } from "./mediaIdentity";
@@ -5,7 +6,7 @@ import { createOfficeMediaSession } from "./officeMediaSession";
 import type { RemoteAudioOutput } from "./remoteAudioOutput";
 import { remoteSoundSource } from "./remoteAudioVolume";
 import type { VoiceAudience } from "./voiceAudience";
-import type { VoiceHold } from "./voiceHold";
+import { PLANNED_RESTART_HOLD_MS, type VoiceHold } from "./voiceHold";
 import { bindPageSuspension, bindRetryTriggers, type PageLike } from "./voicePageLifecycle";
 import type { VoiceRoomSession } from "./voiceRoomSession";
 import type { VoiceSessionDependencies, VoiceSessionListener, VoiceSessionState } from "./voiceRoomTypes";
@@ -94,16 +95,33 @@ export function openOfficeVoice({ parts, dependencies, askForPlace, currentTarge
   return { session, close: () => { releases.forEach(release => release()); return session.dispose(); } };
 }
 
+type HeldSession = Pick<VoiceRoomSession, "suspend" | "resume" | "suppressMedia">;
+/** After these the office asks the person or the server anew, so nothing goes on meanwhile. */
+const VOICE_ENDS_AT_ONCE: readonly number[] = [SIGN_IN_CHANGED_CLOSE_CODE, NO_PLACE_CLOSE_CODE];
+
 /** What a loss of the office connection means for voice, which has a connection of its own. */
-export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "end">, session: () => Pick<VoiceRoomSession, "suspend" | "resume" | "dispose"> | null, leavePlace: () => void) {
+export function voiceThroughConnection(hold: Pick<VoiceHold, "start" | "back" | "end" | "held">, audience: Pick<VoiceAudience, "keep">, session: () => HeldSession | null, leavePlace: () => void) {
+  const letGo = () => { leavePlace(); session()?.suspend("realtime"); };
   return {
     /** The conversation goes on; only a longer loss ends it. */
-    lost(): void { hold.start(() => { leavePlace(); session()?.suspend("realtime"); }); },
-    returned(): void { session()?.resume(null, "realtime"); },
-    ended(closeCode: number): void {
+    lost(): void { audience.keep(); hold.start(letGo); },
+    returned(): void { hold.back(); session()?.resume(null, "realtime"); },
+    /** Returns whether voice goes on although this connection is over. A planned restart gives everybody time to return. */
+    ended(closeCode: number): boolean {
+      if (closeCode === SERVER_RESTART_CLOSE_CODE) { audience.keep(); hold.start(letGo, PLANNED_RESTART_HOLD_MS); }
+      const again = triesAgain(endOfClose(closeCode));
+      if (hold.held && again && !VOICE_ENDS_AT_ONCE.includes(closeCode)) return true;
       hold.end();
-      if (triesAgain(endOfClose(closeCode))) session()?.suspend("realtime");
-      else void session()?.dispose();
+      if (!again) session()?.suppressMedia();
+      session()?.suspend("realtime");
+      return false;
     },
   };
+}
+/** The person is not in the office and a try to return has failed, or none will follow. The session waits for the next entry. */
+export function voiceOutsideOffice(hold: Pick<VoiceHold, "held" | "end">, session: HeldSession | null, again: boolean): void {
+  if (again && hold.held) return;
+  hold.end();
+  if (!again) session?.suppressMedia();
+  session?.suspend("realtime");
 }

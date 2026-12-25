@@ -3,7 +3,7 @@ import type { VoiceTarget } from "./voiceTarget";
 
 interface ConversationMediaSession {
   suppressMedia(): void;
-  setTarget(target: VoiceTarget | null): void;
+  setTarget(target: VoiceTarget | null, options?: { sameConversation?: boolean }): void;
   isProximityTarget?(): boolean;
 }
 
@@ -23,18 +23,25 @@ export class ConversationAdmissionIntent {
   }
 }
 
-/** Listen and lost/new guest admission clear publishing intent before authorization. */
+/**
+ * Listen and lost/new guest admission clear publishing intent before authorization. `sameConversation`: exactly the people
+ * and the place from before a restart of the office, so the new admission is no new guest.
+ */
 export function applyConversationMediaIntent(
   session: ConversationMediaSession | null,
   target: VoiceTarget | null,
   mode: ConversationListeningMode,
   admission: AdmissionIntent = { known: true, admitted: true, newLease: false },
   suppressForAvailability = false,
+  sameConversation = false,
 ): void {
   if (!session) return;
   if (suppressForAvailability) { session.suppressMedia(); return; }
   if (!admission.known) { session.setTarget(null); return; }
-  const rotatingProximityRoom = admission.newLease && target?.kind === "proximity" && session.isProximityTarget?.();
-  if (mode !== "join" || !admission.admitted || (admission.newLease && !rotatingProximityRoom)) session.suppressMedia();
-  if (mode !== "off") session.setTarget(target);
+  const newGuest = admission.newLease && !sameConversation;
+  const rotatingProximityRoom = newGuest && target?.kind === "proximity" && session.isProximityTarget?.();
+  if (mode !== "join" || !admission.admitted || (newGuest && !rotatingProximityRoom)) session.suppressMedia();
+  if (mode === "off") return;
+  if (sameConversation && mode === "join") session.setTarget(target, { sameConversation });
+  else session.setTarget(target);
 }

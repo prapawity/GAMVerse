@@ -71,3 +71,12 @@ test("without a list for this room nobody receives anything, and on the way out 
   f.audience.know(null); f.audience.know(talk("proximity", "group", "anna", "stranger"));
   assert.equal(f.calls.length, 2, "neither a lost office connection nor the next conversation changes this room");
 });
+
+test("while the office line is lost exactly the same people receive me, also after the voice line was cut on the way", () => {
+  const f = fixture(); const first = f.room(); const known = { ...talk("proximity", "group", "anna", "ben"), id: "talk-1" }; const target = { kind: "proximity" as const, id: "group", conversationId: "talk-1" };
+  f.audience.know(known); f.near("ben"); f.audience.enter(first.room, target); first.say("connected", "connected"); assert.deepEqual(f.heard(), ["ben-media"]);
+  f.audience.keep(); f.near(); f.audience.know({ ...talk("proximity", "group", "anna", "stranger"), id: "talk-2" }); f.near("stranger"); assert.equal(f.calls.length, 1, "nothing the office says now changes this room");
+  const again = f.room(); f.audience.enter(null, null); f.audience.enter(again.room, target); again.say("connected", "connected"); assert.deepEqual(f.heard(), ["ben-media"]);
+  f.audience.release(); assert.deepEqual(f.heard(), ["ben-media"], "the old room never learns about the next conversation");
+  const next = f.room(); f.audience.enter(next.room, { ...target, conversationId: "talk-2" }); next.say("connected", "connected"); assert.deepEqual(f.heard(), ["stranger-media"]);
+});

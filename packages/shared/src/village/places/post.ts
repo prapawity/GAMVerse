@@ -1,50 +1,50 @@
 import type { PlaceDesign } from "../designTypes.js";
 import { RoomPen } from "../roomPen.js";
-import { inLine, laden } from "../scenes.js";
+import { entrance, inLine, SIGN_END_M } from "../scenes.js";
 
-/** Machines, wood and mats of one post room. */
-type Style = { print: string; machine: string; wood: string; mat: string; chair: string; shelves: readonly string[] };
-const PACKING = ["gv-paper-stack", "gv-tape-dispenser-coral", "gv-envelopes", "gv-stamp-pad"];
+/** Machines, wood and floors of one post room. */
+type Style = { print: string; sorting: string; machine: string; belt: string; wood: string; mat: string; chair: string; shelves: readonly string[] };
 const STYLES: readonly Style[] = [
-  { print: "#b89c74", machine: "coral", wood: "honey", mat: "#b8483f", chair: "teal", shelves: ["gv-mail-shelf-honey", "gv-mail-shelf-honey", "gv-shelf-binders-honey"] },
-  { print: "#a3a898", machine: "teal", wood: "walnut", mat: "#2f7f86", chair: "mustard", shelves: ["gv-parcel-locker-teal", "gv-mail-shelf-walnut", "gv-shelf-binders-walnut"] },
+  { print: "#b89c74", sorting: "#7a5a3c", machine: "coral", belt: "teal", wood: "honey", mat: "#b8483f", chair: "teal", shelves: ["gv-mail-shelf-honey", "gv-mail-shelf-honey", "gv-shelf-binders-honey"] },
+  { print: "#a3a898", sorting: "#4f5f5c", machine: "teal", belt: "coral", wood: "walnut", mat: "#2f7f86", chair: "mustard", shelves: ["gv-parcel-locker-teal", "gv-mail-shelf-walnut", "gv-shelf-binders-walnut"] },
 ];
-/** From north to south: the counter for post, the machines, and lost things beside the door. */
-const COUNTER_Z = 2.8, MACHINES_Z = 5.75, LOST_Z = 7.8, PACKING_FROM_M = 8.8, ROBOT_FROM_M = 9.6;
+/** From north to south: the counter for post, the belt that carries parcels, the machines, and lost things beside the door. */
+const COUNTER = { x: 1.6, z: 2.7, endM: 3.05 } as const, BELT = { z: 4.55, lengthM: 3.25, eastM: 0.3 } as const, MACHINES_Z = 6.45, LOST_Z = 8.05;
+/** From this width on a robot loads the belt, and a trolley waits behind it. */
+const HELPERS_FROM_M = 8;
 
 export const POST: PlaceDesign = {
   id: "post", name: { en: "Post and printing", th: "ไปรษณีย์และพิมพ์งาน" }, kind: "place", colour: "#c98f5a", minWidth: 6.8, maxWidth: 10.5,
   looks: [
-    { floor: ["terrazzo", "#d8c3a2"], wall: ["wainscot", "#3f5a9c"], outside: ["siding", "#d9705c"] },
-    { floor: ["terrazzo", "#cfc7b4"], wall: ["wainscot", "#c9803a"], outside: ["siding", "#4f9d92"] },
+    { floor: ["terrazzo", "#d8c3a2"], wall: ["wainscot", "#3a5296"], outside: ["siding", "#d9705c"] },
+    { floor: ["terrazzo", "#cfc7b4"], wall: ["wainscot", "#b8692a"], outside: ["siding", "#4f9d92"] },
   ],
   draw(pen, { look, doorX }) {
-    const room = look === 1 ? new RoomPen(pen.map, pen.id, pen.area, pen.pick, !pen.mirrored) : pen, { print, machine, wood, mat, chair, shelves } = STYLES[look]!, w = room.width;
-    for (const x of [(doorX - 1) / 2, w - (doorX - 1) / 2]) room.rug(["tiles", print], x, MACHINES_Z + 0.05, doorX - 1, 2.2);
+    const room = look === 1 ? new RoomPen(pen.map, pen.id, pen.area, pen.pick, !pen.mirrored) : pen, style = STYLES[look]!, { print, machine, wood, mat, chair, shelves } = style, w = room.width;
     inLine(room, 0, w - 2.45, shelves, "north");
     room.hang("gv-picture-world-map-gold", w - 1.3); room.against("north", "gv-parcel-pile", w - 1.3);
-    room.rug(["plush", mat], 1.65, COUNTER_Z + 1.05, 2.9, 1);
-    room.put(`gv-desk-reception-${wood}`, 1.6, COUNTER_Z); room.put(`gv-chair-task-${chair}`, 1.6, 1.75);
-    const wide = w > PACKING_FROM_M;
-    if (wide) { packingTable(room, wood, w - 1.75, 3.3); room.put("gv-archive-boxes-kraft", w - 0.8, 4.7); }
-    else laden(room, "east", `gv-shelf-binders-low-${wood}`, 2.9, PACKING.slice(0, 3));
-    if (w > ROBOT_FROM_M) room.put(`gv-robot-helper-${machine}`, w - 3.85, 3.6);
-    room.put(`gv-mail-cart-${machine}`, wide ? w - 4.35 : doorX + 1.1, 2.1);
-    room.put("gv-suggestion-box-teal", 0.5, 4.2);
+    room.rug(["plush", mat], COUNTER.x, COUNTER.z + 1.1, 2.9, 1);
+    room.put(`gv-desk-reception-${wood}`, COUNTER.x, COUNTER.z); room.put(`gv-chair-task-${chair}`, COUNTER.x, 1.65);
+    sorting(room, style);
+    for (const x of [(doorX - 1) / 2, w - (doorX - 1) / 2]) room.rug(["tiles", print], x, MACHINES_Z + 0.05, doorX - 1, 1.9);
     inLine(room, 0, doorX - 1, [`gv-copier-${machine}`, "gv-paper-basket-mustard", `gv-printer-supplies-${wood}`], MACHINES_Z);
-    inLine(room, doorX + 0.9, w, [`gv-poster-printer-${machine}`, `gv-shredder-${machine}`, "gv-paper-basket-navy"], MACHINES_Z);
+    inLine(room, doorX + 0.9, w, [`gv-poster-printer-${machine}`, "gv-paper-basket-navy", `gv-shredder-${machine}`], MACHINES_Z);
     inLine(room, 0, doorX - 1.1, ["gv-lost-and-found", "gv-umbrella-stand-teal", `gv-coat-rack-${wood}`], LOST_Z);
-    room.put(`gv-notice-board-${wood}`, w - 1.2, room.depth - 0.35);
+    inLine(room, doorX + 1.1, w, ["gv-sorting-bins", "gv-suggestion-box-teal"], LOST_Z + 0.35);
+    entrance(pen, doorX, "letter", look === 0 ? "coral" : "teal");
   },
   front(pen, pathX) {
     inLine(pen, 0, pathX - 1.2, ["gv-mailbox-coral", "gv-parcel-locker-navy", "gv-bush-flowers-red"], 1.35);
-    inLine(pen, pathX + 1.2, pen.width, ["gv-scooter-coral", "gv-bush-flowers-yellow", "gv-bike-rack"], 1.35);
-    for (const at of [pathX - 2, pathX + 2]) pen.put("gv-flowers-tulips-red", at, 2.1);
+    inLine(pen, pathX + SIGN_END_M, pen.width, ["gv-scooter-coral", "gv-bush-flowers-yellow"], 1.35);
+    pen.put("gv-flowers-tulips-red", pathX - 2, 2.1); pen.put("gv-flowers-tulips-red", pathX + 1.95, 2.05);
   },
 };
 
-/** Here parcels get their paper, tape and stamps. */
-function packingTable(room: RoomPen, wood: string, x: number, z: number): void {
-  const table = room.put(`gv-table-meeting-6-${wood}`, x, z);
-  PACKING.forEach((thing, i) => room.on(table, thing, (i - 1.5) * 0.7, i % 2 ? -0.2 : 0.2));
+/** The middle of the room: parcels ride over a belt, a robot puts them on, and packed ones wait at the end. */
+function sorting(room: RoomPen, { sorting: floor, belt, machine, wood }: Style): void {
+  const w = room.width, x = w - BELT.eastM - BELT.lengthM / 2, from = w > HELPERS_FROM_M ? COUNTER.endM + 0.25 : x - BELT.lengthM / 2 - 0.15;
+  room.rug(["tiles", floor], (from + w) / 2, BELT.z, w - from, 2);
+  room.put(`gv-parcel-belt-${belt}`, x, BELT.z);
+  if (w > HELPERS_FROM_M) { room.put(`gv-robot-helper-${machine}`, x - BELT.lengthM / 2 - 0.65, BELT.z + 0.1); room.put(`gv-mail-cart-${machine}`, w - 3.35, 2); }
+  room.put(`gv-archive-boxes-${wood === "honey" ? "kraft" : "teal"}`, 0.85, 4.75); room.put("gv-tape-dispenser-coral", 2.1, 4.7);
 }

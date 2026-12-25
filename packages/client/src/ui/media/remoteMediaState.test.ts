@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { RemoteTrack, Room } from "livekit-client";
-import { remoteMediaTiles, screenCameraTile, RemoteMediaViewerState } from "./remoteMediaState";
+import { remoteMediaTiles, screenCameraTile, RemoteMediaViewerState, SCREEN_SIZE_KEPT_MS } from "./remoteMediaState";
 
 function selection(viewer: RemoteMediaViewerState) { return viewer.snapshot.selected; }
 function publication(source: string, sid = source) {
@@ -204,4 +204,13 @@ test("a screen share takes the stage while the visible cameras stay subscribed f
   viewer.setRoom(room); viewer.refresh(room);
   assert.equal(selection(viewer)?.source, "screen_share"); assert.deepEqual(viewer.snapshot.grid, []);
   assert.deepEqual([camera.isDesired, other.isDesired], [true, true]);
+});
+
+test("a shared screen that was watched large is large again after an interruption, for two minutes and only that person's", () => {
+  let nowMs = 0; const viewer = new RemoteMediaViewerState(() => nowMs); const first = fixture(publication("screen_share", "one")); viewer.setRoom(first.room); viewer.refresh(first.room); assert.equal(viewer.snapshot.minimized, true);
+  viewer.toggleSize(); first.participant.videoTrackPublications.clear(); viewer.refresh(first.room); nowMs += 40_000; viewer.refresh(first.room);
+  first.participant.videoTrackPublications.set("two", publication("screen_share", "two")); viewer.refresh(first.room); assert.equal(viewer.snapshot.minimized, false, "the presenter was away");
+  viewer.setRoom(null); nowMs += 40_000; const second = fixture(publication("screen_share", "three")); viewer.setRoom(second.room); viewer.refresh(second.room); assert.equal(viewer.snapshot.minimized, false, "the viewer was away");
+  viewer.toggleSize(); viewer.setRoom(null); viewer.setRoom(second.room); viewer.refresh(second.room); assert.equal(viewer.snapshot.minimized, true, "small stays small");
+  viewer.toggleSize(); viewer.setRoom(null); nowMs += SCREEN_SIZE_KEPT_MS + 1; viewer.setRoom(second.room); viewer.refresh(second.room); assert.equal(viewer.snapshot.minimized, true, "much later it is a new share");
 });

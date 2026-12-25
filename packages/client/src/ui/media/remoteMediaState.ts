@@ -33,6 +33,9 @@ function subscribedTiles(choices: readonly RemoteMediaChoice[]): RemoteMediaTile
     track && track.kind === "video" && publication.isSubscribed ? [{ ...tile, track }] : []);
 }
 
+/** A shared screen that returns within this time is as large as it was, for this viewer. */
+export const SCREEN_SIZE_KEPT_MS = 120_000;
+
 /** Selects video publications and keeps only what can be seen subscribed: the opened picture and the visible cameras. */
 export class RemoteMediaViewerState {
   snapshot: RemoteMediaSnapshot = EMPTY_SNAPSHOT;
@@ -41,8 +44,12 @@ export class RemoteMediaViewerState {
   private visibleCameras: string[] = [];
   /** The camera the person chose to see alone. */
   private openedCamera: string | null = null;
+  /** How somebody's screen was watched when it was seen last. An interruption makes it a new track in a new room. */
+  private readonly watched = new Map<string, { minimized: boolean; atMs: number }>();
+  constructor(private readonly nowMs: () => number = Date.now) {}
 
   setRoom(room: Room | null): void {
+    this.rememberSize();
     this.room = room;
     this.availableTiles = [];
     this.visibleCameras = [];
@@ -51,15 +58,26 @@ export class RemoteMediaViewerState {
   }
   refresh(room: Room): boolean {
     if (room !== this.room) return false;
+    this.rememberSize();
     const choices = remoteMediaChoices(room);
     this.availableTiles = choices.map(({ publication: _publication, lastSpokeAtMs: _spoke, ...tile }) => tile);
     const previous = this.snapshot.selected;
     const previousSelected = previous && this.availableTiles.find(tile => tile.key === previous.key);
     const screenShare = this.availableTiles.find(tile => tile.source === "screen_share");
     const selected = screenShare && previousSelected?.source !== "screen_share" ? screenShare : previousSelected ?? this.availableTiles[0] ?? null;
-    const minimized = selected?.source === "screen_share" && previousSelected?.source !== "screen_share" || this.availableTiles.length > 0 && this.snapshot.minimized;
+    const newScreen = selected?.source === "screen_share" && previousSelected?.source !== "screen_share";
+    const minimized = newScreen ? this.sizeBefore(selected.username) : this.availableTiles.length > 0 && this.snapshot.minimized;
     this.show(choices, selected, minimized);
     return true;
+  }
+  private rememberSize(): void {
+    const { selected, minimized } = this.snapshot;
+    if (selected?.source === "screen_share") this.watched.set(selected.username, { minimized, atMs: this.nowMs() });
+  }
+  /** Small, unless this very screen was watched large a moment ago. */
+  private sizeBefore(username: string): boolean {
+    const before = this.watched.get(username);
+    return !before || this.nowMs() - before.atMs > SCREEN_SIZE_KEPT_MS || before.minimized;
   }
   open(key: string): void {
     const selected = this.availableTiles.find(tile => tile.key === key);

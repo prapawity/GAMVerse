@@ -1,5 +1,5 @@
 import type { RoomLayoutZone } from "@gammyverse/shared";
-import { worldToScreen, type Map2dProjection } from "./map2dProjection";
+import { onLevelOf, worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { abbreviateRoomName } from "../roomLabel";
 import { ROOM_SIGN } from "../roomSign";
 
@@ -25,7 +25,7 @@ export function drawMap2dRoomLabels(ctx: CanvasRenderingContext2D, p: Map2dProje
     const label = zone.kind === "private" && zone.ownerUsername?.trim()
       ? zone.ownerUsername.trim()
       : painted ? zone.name.trim() : abbreviateRoomName(zone.name);
-    const point = worldToScreen(p, zone);
+    const point = worldToScreen(onLevelOf(p, zone), zone);
     const widthPx = ctx.measureText(label).width + ROOM_LABEL_HORIZONTAL_PADDING_PX * 2;
     if (painted && (!label || widthPx > zone.width * p.pxPerM)) continue;
     const left = Math.round(point.x - widthPx / 2), top = Math.round(point.y - zone.depth * p.pxPerM / 2 + ROOM_LABEL_ZONE_INSET_PX), width = Math.round(widthPx);

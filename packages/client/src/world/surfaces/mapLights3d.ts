@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { artModelDef, ART_VOXELS_PER_M, lightPoolOf, type LightPool, type RoomLayoutProp } from "@gammyverse/shared";
+import { artModelDef, ART_VOXELS_PER_M, lightPoolOf, type GroundHeight, type LightPool, type RoomLayoutProp } from "@gammyverse/shared";
 
 /** Just above the ground and the rugs on it. */
 const LIGHT_HEIGHT_M = 0.07;
@@ -26,7 +26,7 @@ function poolMesh(pool: LightPool, count: number): THREE.InstancedMesh {
 export class MapLights3d {
   readonly root = new THREE.Group();
 
-  constructor(private readonly offset: { x: number; z: number }) { this.root.name = "Light on the ground"; }
+  constructor(private readonly offset: { x: number; z: number }, private readonly heightAt: GroundHeight = () => 0) { this.root.name = "Light on the ground"; }
 
   /** Shows the light of these props. Call it again when props were added, moved or removed. */
   show(props: readonly RoomLayoutProp[]): void {
@@ -43,7 +43,7 @@ export class MapLights3d {
       const pool = lightPoolOf(artModelDef(asset)!);
       if (!pool) continue;
       const mesh = poolMesh(pool, list.length);
-      list.forEach((prop, i) => mesh.setMatrixAt(i, matrix.makeRotationY(prop.rotation).setPosition(prop.x + this.offset.x, LIGHT_HEIGHT_M, prop.z + this.offset.z)));
+      list.forEach((prop, i) => mesh.setMatrixAt(i, matrix.makeRotationY(prop.rotation).setPosition(prop.x + this.offset.x, LIGHT_HEIGHT_M + this.heightAt(prop.x, prop.z), prop.z + this.offset.z)));
       this.root.add(mesh);
     }
   }

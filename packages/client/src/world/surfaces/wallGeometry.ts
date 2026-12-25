@@ -57,8 +57,8 @@ export function wallGeometry(piece: WallPiece, layers: { front: number; back: nu
   });
 }
 /** Turns the front of a wall that runs from north to south toward the east. */
-export function wallMatrix(piece: WallPiece, offsetX: number, offsetZ: number): THREE.Matrix4 {
-  return new THREE.Matrix4().makeRotationY(piece.axis === "vertical" ? Math.PI / 2 : 0).setPosition(piece.x + offsetX, 0, piece.z + offsetZ);
+export function wallMatrix(piece: WallPiece, offsetX: number, offsetZ: number, groundM = 0): THREE.Matrix4 {
+  return new THREE.Matrix4().makeRotationY(piece.axis === "vertical" ? Math.PI / 2 : 0).setPosition(piece.x + offsetX, groundM, piece.z + offsetZ);
 }
 
 const LEAF_THICKNESS_M = 2.5 / ART_VOXELS_PER_M;
@@ -67,7 +67,7 @@ export function leafGeometry(leaf: DoorLeaf, layers: { front: number; back: numb
   return standingBox(leaf.width, leaf.height, LEAF_THICKNESS_M, 0, { front: { layer: layers.front }, back: { layer: layers.back }, ends: { colour: edge }, cap: edge });
 }
 /** Place of a leaf that is opened by `progress`: 0 closed, 1 open. */
-export function leafMatrix(leaf: DoorLeaf, progress: number, offsetX: number, offsetZ: number): THREE.Matrix4 {
+export function leafMatrix(leaf: DoorLeaf, progress: number, offsetX: number, offsetZ: number, groundM = 0): THREE.Matrix4 {
   const closed = leaf.axis === "vertical" ? -leaf.direction * (Math.PI / 2) : leaf.direction > 0 ? 0 : Math.PI;
-  return new THREE.Matrix4().makeRotationY(closed + leaf.openTurn * progress).setPosition(leaf.hingeX + offsetX, 0, leaf.hingeZ + offsetZ);
+  return new THREE.Matrix4().makeRotationY(closed + leaf.openTurn * progress).setPosition(leaf.hingeX + offsetX, groundM, leaf.hingeZ + offsetZ);
 }

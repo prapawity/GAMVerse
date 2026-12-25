@@ -19,6 +19,7 @@ import { PLAYER_RADIUS_M } from "./playerScale.js";
 export { ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
 import { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 import { floorBlockers } from "./surfaces/floorBlockers.js";
+import { levelBlockers } from "./surfaces/levelBlockers.js";
 import type { MovementInput } from "./inputDelivery.js";
 import { schema, t } from "@colyseus/schema";
 import { CAMPUS_LAYOUT, campusPropPlacements } from "./campusLayout.js";
@@ -40,7 +41,7 @@ export { generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusM
 export { createCampusOfficeDraft, type CampusInteriorPreset } from "./campusFurnishing.js";
 export { MAX_OFFICE_PROPS } from "./officePropLimits.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
-export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone } from "./roomLayout.js";
+export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutFloor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone } from "./roomLayout.js";
 
 export { INPUT_MIN_INTERVAL_MS, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "./inputDelivery.js";
 export type { MovementInput } from "./inputDelivery.js";
@@ -353,7 +354,7 @@ export function campusWorldFromConfig(
   // (0, 0), which can block auto routes and chair approaches even though the
   // old scene objects are not rendered there.
   const obstacles = placedProps;
-  const walls = [...boundaryWalls, ...mapWalls, ...placedWallProps, ...floorBlockers(layout.floors)];
+  const walls = [...boundaryWalls, ...mapWalls, ...placedWallProps, ...floorBlockers(layout.floors), ...levelBlockers(layout)];
   return { ...CAMPUS_WORLD, width, depth, spawnPoints, walls, obstacles, collisionGrid: makeBlockerGrid([...walls, ...obstacles]) };
 }
 

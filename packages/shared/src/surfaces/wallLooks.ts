@@ -20,8 +20,8 @@ export type WallLook = {
   paint: (colour: Rgb) => WallPaint;
 };
 
-const CAP = rgb("#5a4258"), SHIP_CAP = rgb("#2b3148"), GLASS_CAP = rgb("#6d5a78");
-const OAK = rgb("#c98748"), WHITE = rgb("#f3eee6"), WALNUT = rgb("#8a5a3c"), FOOTING = rgb("#a39aa8");
+const CAP = rgb("#402a3d"), SHIP_CAP = rgb("#1e2338"), GLASS_CAP = rgb("#523f5c");
+const OAK = rgb("#a8652c"), WHITE = rgb("#f3eee6"), WALNUT = rgb("#6b4027"), FOOTING = rgb("#7d7386");
 const TRIM_PX = 7;
 
 /** Skirting board at the floor and a soft shadow under the top edge, around any pattern. */
@@ -141,20 +141,20 @@ const repeating = (paint: WallLook["paint"]): WallLook["paint"] => (colour) => {
 const look = (en: string, th: string, colour: string, cap: Rgb, paint: WallLook["paint"], extra: Partial<WallLook> = {}): WallLook => ({ name: { en, th }, colour, cap, tint: 1, paint: repeating(paint), ...extra });
 
 export const WALL_LOOKS: Record<RoomWallFinish, WallLook> = {
-  plaster: look("Painted wall", "ผนังทาสี", "#f2dcc0", CAP, plaster),
-  wainscot: look("Wood panelling", "ผนังไม้ครึ่งล่าง", "#8fc4d8", CAP, wainscot),
-  stripes: look("Striped wallpaper", "วอลเปเปอร์ลายทาง", "#f0b9c4", CAP, stripes),
-  dots: look("Dotted wallpaper", "วอลเปเปอร์ลายจุด", "#a9cfc4", CAP, dots),
-  leaves: look("Leaf wallpaper", "วอลเปเปอร์ลายใบไม้", "#9dbb84", CAP, leaves),
-  brick: look("Brick", "อิฐ", "#c9745c", CAP, brick),
-  wood: look("Wooden boards", "ผนังไม้", "#c98f5c", CAP, boards),
-  stone: look("Stone", "หิน", "#b3acb8", CAP, stone),
-  tile: look("Tiles", "กระเบื้อง", "#b9e0d8", CAP, tiled),
-  concrete: look("Concrete", "คอนกรีต", "#c3c1c6", CAP, concrete),
-  siding: look("House boards", "ผนังบ้านไม้ตีเกล็ด", "#f4dcae", CAP, siding),
-  glass: look("Glass", "กระจก", "#8b7a96", GLASS_CAP, glass, { glass: true }),
-  hull: look("Ship hull", "ผนังยานอวกาศ", "#9aa3b4", SHIP_CAP, hull, { tint: 0.22 }),
-  panel: look("Cabin panels", "ผนังห้องโดยสาร", "#e4e7ee", SHIP_CAP, panel, { tint: 0.5 }),
+  plaster: look("Painted wall", "ผนังทาสี", "#ecc99c", CAP, plaster),
+  wainscot: look("Wood panelling", "ผนังไม้ครึ่งล่าง", "#5fa3c2", CAP, wainscot),
+  stripes: look("Striped wallpaper", "วอลเปเปอร์ลายทาง", "#df8c9e", CAP, stripes),
+  dots: look("Dotted wallpaper", "วอลเปเปอร์ลายจุด", "#7fb5a6", CAP, dots),
+  leaves: look("Leaf wallpaper", "วอลเปเปอร์ลายใบไม้", "#7a9f5e", CAP, leaves),
+  brick: look("Brick", "อิฐ", "#b0563f", CAP, brick),
+  wood: look("Wooden boards", "ผนังไม้", "#b0713c", CAP, boards),
+  stone: look("Stone", "หิน", "#938b9c", CAP, stone),
+  tile: look("Tiles", "กระเบื้อง", "#8fcabf", CAP, tiled),
+  concrete: look("Concrete", "คอนกรีต", "#a3a0ab", CAP, concrete),
+  siding: look("House boards", "ผนังบ้านไม้ตีเกล็ด", "#eac684", CAP, siding),
+  glass: look("Glass", "กระจก", "#74617f", GLASS_CAP, glass, { glass: true }),
+  hull: look("Ship hull", "ผนังยานอวกาศ", "#7f899d", SHIP_CAP, hull, { tint: 0.22 }),
+  panel: look("Cabin panels", "ผนังห้องโดยสาร", "#cfd5e0", SHIP_CAP, panel, { tint: 0.5 }),
 };
 /** The colour a wall is painted in: the look's own one, moved toward the chosen one. */
 export const wallColour = (finish: RoomWallFinish, chosen?: string): Rgb => (chosen ? mixRgb(rgb(WALL_LOOKS[finish].colour), rgb(chosen), WALL_LOOKS[finish].tint) : rgb(WALL_LOOKS[finish].colour));

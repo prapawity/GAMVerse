@@ -11,3 +11,12 @@ export type SeenPerson = { moving: boolean; sprinting?: boolean; seated: boolean
 export function personActivity({ moving, sprinting, seated, lying, dancing, handRaised, stride }: SeenPerson): PersonActivity {
   return { motion: lying ? "sleep" : seated ? "sit" : moving ? (sprinting ? "run" : "walk") : "stand", stride, dancing, handRaised };
 }
+
+/**
+ * Turn of a body that sits or lies on furniture whose front looks toward `seatRad`. Our own people and our furniture
+ * both look south at zero. The sit pose of older imported models is made the other way round.
+ */
+export function restingYaw(seatRad: number, lying: boolean, model: { person?: unknown; rotationOffset: number } | undefined): number {
+  if (lying || model?.person) return seatRad;
+  return seatRad + (model?.rotationOffset ?? Math.PI) + Math.PI;
+}

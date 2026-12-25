@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { GroundHeight } from "@gammyverse/shared";
 import type { DomeEntry, DomeShape } from "./proximityGroupShape";
 
 /** A ring of short dashes on the floor shows how far voices carry. It never tints the map: people and things keep their colours. */
@@ -30,8 +31,22 @@ function ringGeometry(radiusM: number): THREE.BufferGeometry {
   return geometry;
 }
 
+const VERTICES_PER_DASH = 6;
+/** Lifts each dash to the ground under it. */
+function layOnGround(geometry: THREE.BufferGeometry, { x, z, radius }: DomeShape, heightAt: GroundHeight): void {
+  const place = geometry.getAttribute("position") as THREE.BufferAttribute;
+  let moved = false;
+  for (let first = 0; first < place.count; first += VERTICES_PER_DASH) {
+    const y = heightAt(x + place.getX(first) * radius, z + place.getZ(first) * radius);
+    if (Math.abs(place.getY(first) - y) < 1e-4) continue;
+    for (let i = 0; i < VERTICES_PER_DASH; i += 1) place.setY(first + i, y);
+    moved = true;
+  }
+  if (moved) place.needsUpdate = true;
+}
+
 /** The ring of one group, sized each frame to the group's shared shape. */
-export function createProximityDome(): ProximityDome {
+export function createProximityDome(heightAt?: GroundHeight): ProximityDome {
   const group = new THREE.Group(), material = new THREE.MeshBasicMaterial({ color: VOICE_RING.colour, transparent: true, depthWrite: false });
   group.visible = false;
   const ring = new THREE.Mesh(new THREE.BufferGeometry(), material);
@@ -48,10 +63,12 @@ export function createProximityDome(): ProximityDome {
       group.position.set(shape.x, GROUND_LIFT_M, shape.z);
       group.scale.set(shape.radius, 1, shape.radius);
       const { count } = voiceRingDashes(shape.radius);
-      if (count === dashes) return;
-      dashes = count;
-      ring.geometry.dispose();
-      ring.geometry = ringGeometry(shape.radius);
+      if (count !== dashes) {
+        dashes = count;
+        ring.geometry.dispose();
+        ring.geometry = ringGeometry(shape.radius);
+      }
+      if (heightAt) layOnGround(ring.geometry, shape, heightAt);
     },
     dispose() { ring.geometry.dispose(); material.dispose(); group.removeFromParent(); },
   };
@@ -63,7 +80,7 @@ export interface ProximityDomeSet {
 }
 
 /** One dome per visible proximity group, created and released as groups form and dissolve. */
-export function createProximityDomeSet(parent: THREE.Object3D): ProximityDomeSet {
+export function createProximityDomeSet(parent: THREE.Object3D, heightAt?: GroundHeight): ProximityDomeSet {
   const domes = new Map<string, ProximityDome>();
   return {
     update(entries, offset) {
@@ -71,7 +88,7 @@ export function createProximityDomeSet(parent: THREE.Object3D): ProximityDomeSet
       for (const [key, dome] of domes) if (!live.has(key)) { dome.dispose(); domes.delete(key); }
       for (const entry of entries) {
         let dome = domes.get(entry.key);
-        if (!dome) { dome = createProximityDome(); parent.add(dome.group); domes.set(entry.key, dome); }
+        if (!dome) { dome = createProximityDome(heightAt); parent.add(dome.group); domes.set(entry.key, dome); }
         dome.update(true, { ...entry.shape, x: entry.shape.x + offset.x, z: entry.shape.z + offset.z }, entry.own);
       }
     },

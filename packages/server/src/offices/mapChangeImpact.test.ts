@@ -90,3 +90,9 @@ test("coalesced refresh: failures reach their own waiters and do not wedge the k
   await refresh("office");
   assert.equal(calls, 2);
 });
+
+test("raising a piece of ground closes the way across it; a new colour does not", () => {
+  const garden = (part: object) => layout([], { ground: { look: "grass" }, floors: [{ id: "hill", x: 0, z: 0, width: 8, depth: 6, look: "grass", ...part }] });
+  assert.equal(classifyMapChange(garden({}), garden({ rise: 1 })).navigationChanged, true);
+  assert.equal(classifyMapChange(garden({ rise: 1 }), garden({ rise: 1, color: "#77aa55" })).navigationChanged, false);
+});

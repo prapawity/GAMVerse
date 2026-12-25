@@ -1,23 +1,32 @@
 import * as THREE from "three";
-import { ART_VOXELS_PER_M, GROUND_TILE_M, GROUND_TILE_PX, groundOverviewSize, paintGroundOverview, paintGroundTile, planGround, type GroundPlan, type RoomLayout } from "@gammyverse/shared";
+import { ART_VOXELS_PER_M, GROUND_TILE_M, GROUND_TILE_PX, groundOverviewSize, groundRelief, paintGroundSide, type GroundPlan, type GroundSideFace, type RoomLayout } from "@gammyverse/shared";
+import { groundSideGeometry, groundTopGeometry } from "./groundGeometry";
+import { GroundPictures } from "./groundPictures";
 import { PaintedLayers } from "./paintedLayers";
+import { createWallMaterial } from "./wallMaterial";
 
 /** Ground around the map, in tiles of 8 m. */
 const MARGIN_TILES = 6;
 /** Sharp pictures on the graphics card: 256 KB each. 128 cover 90 × 90 m around the viewer. */
 const MAX_SHARP_TILES = 128;
 const SHARP_RADIUS_M = 46;
-const FRAME_BUDGET_MS = 4;
+/** Pictures of the sides of hills and ponds; the tallest side is 73 px. */
+const SIDE_WIDTH_PX = 256, SIDE_HEIGHT_PX = 96, FIRST_SIDE_LAYERS = 8;
 const OVERVIEW_PX_PER_M = 8, LARGE_MAP_OVERVIEW_PX_PER_M = 3, LARGE_MAP_M2 = 9000;
 
 type Tile = { column: number; row: number; layer: number };
 
 /**
- * The painted ground in 3D: one flat square. Near the viewer it shows the same sharp pictures as the 2D map, painted
- * a few per frame; farther away, and until they are ready, a small picture of the whole map.
+ * The painted ground in 3D: flat pieces at the heights of the map and the upright sides between them. Near the viewer
+ * it shows the same sharp pictures as the 2D map; farther away, and until they are ready, a small one of the whole map.
  */
 export class MapGround3d {
-  readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
+  readonly root = new THREE.Group();
+  private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+  private readonly sides: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+  private readonly sidePictures = new PaintedLayers(SIDE_WIDTH_PX, SIDE_HEIGHT_PX, FIRST_SIDE_LAYERS, true);
+  private readonly pictures = new GroundPictures("above");
+  private readonly ordered = new Set<number>();
   private readonly plan: GroundPlan;
   private readonly columns: number;
   private readonly rows: number;
@@ -30,7 +39,7 @@ export class MapGround3d {
   private readonly freeLayers: number[];
 
   constructor(layout: RoomLayout) {
-    this.plan = planGround(layout);
+    this.plan = this.pictures.show(layout);
     const { widthPx, depthPx } = this.plan, widthM = widthPx / ART_VOXELS_PER_M, depthM = depthPx / ART_VOXELS_PER_M;
     this.columns = Math.ceil(widthPx / GROUND_TILE_PX) + MARGIN_TILES * 2;
     this.rows = Math.ceil(depthPx / GROUND_TILE_PX) + MARGIN_TILES * 2;
@@ -41,15 +50,27 @@ export class MapGround3d {
     this.layerOfTile.internalFormat = "R8UI";
     this.layerOfTile.unpackAlignment = 1;
     this.layerOfTile.needsUpdate = true;
-    this.overview = overviewTexture(this.plan, widthM * depthM > LARGE_MAP_M2 ? LARGE_MAP_OVERVIEW_PX_PER_M : OVERVIEW_PX_PER_M);
-    const sizeX = this.columns * GROUND_TILE_M, sizeZ = this.rows * GROUND_TILE_M;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(sizeX, sizeZ), this.material(widthPx, depthPx));
-    this.mesh.name = "Painted ground";
-    this.mesh.rotation.x = -Math.PI / 2;
+    const pxPerM = widthM * depthM > LARGE_MAP_M2 ? LARGE_MAP_OVERVIEW_PX_PER_M : OVERVIEW_PX_PER_M;
+    this.overview = overviewTexture(this.plan, pxPerM);
+    this.pictures.order({ kind: "overview", pxPerM }, (picture) => { (this.overview.image.data as Uint8Array).set(picture); this.overview.needsUpdate = true; });
+    const relief = groundRelief(this.plan);
     // The world counts metres from the north-west corner of the map.
-    this.mesh.position.set(sizeX / 2 - MARGIN_TILES * GROUND_TILE_M, 0, sizeZ / 2 - MARGIN_TILES * GROUND_TILE_M);
-    this.mesh.receiveShadow = true;
-    this.mesh.userData.blasterSurface = "floor";
+    this.mesh = new THREE.Mesh(groundTopGeometry(relief, widthPx, depthPx, MARGIN_TILES * GROUND_TILE_PX), this.material(widthPx, depthPx));
+    this.sides = new THREE.Mesh(groundSideGeometry(relief.sides, (side) => this.sideLayer(side)), createWallMaterial(this.sidePictures));
+    this.root.name = "Painted ground";
+    for (const part of [this.mesh, this.sides]) { part.receiveShadow = true; part.userData.blasterSurface = "floor"; }
+    this.root.add(this.mesh);
+    if (relief.sides.length) this.root.add(this.sides);
+  }
+
+  private sideLayer({ floor: index, low, high }: GroundSideFace): number {
+    const floor = this.plan.floors[index], height = Math.min(SIDE_HEIGHT_PX, high - low);
+    return this.sidePictures.layer(`${floor ? `${floor.side}|${floor.colour}|${floor.edge}|${floor.steps ? "steps" : ""}` : "ground"}|${height}`, () => {
+      const side = paintGroundSide(this.plan, index, SIDE_WIDTH_PX, height), picture = new Int32Array(SIDE_WIDTH_PX * SIDE_HEIGHT_PX);
+      // Below the side its last row goes on, so that smaller versions of the picture stay clean.
+      for (let row = 0; row < SIDE_HEIGHT_PX; row += 1) picture.set(side.subarray(Math.min(row, height - 1) * SIDE_WIDTH_PX, (Math.min(row, height - 1) + 1) * SIDE_WIDTH_PX), row * SIDE_WIDTH_PX);
+      return picture;
+    });
   }
 
   private material(widthPx: number, depthPx: number): THREE.MeshLambertMaterial {
@@ -88,14 +109,22 @@ diffuseColor.rgb *= groundColour;`);
     return material;
   }
 
-  /** Paints missing pictures around the viewer, for a few milliseconds. True while some are missing. */
+  /** Orders missing pictures around the viewer, the nearest first. True while some are missing. */
   update(x: number, z: number): boolean {
-    const startedAt = performance.now(), missing = this.missingNear(x, z);
-    for (const tile of missing) {
-      if (performance.now() - startedAt >= FRAME_BUDGET_MS) return true;
-      this.paint(tile.column, tile.row, x, z);
+    this.pictures.startFrame();
+    for (const { column, row } of this.missingNear(x, z)) {
+      if (!this.pictures.mayOrder) return true;
+      const key = this.key(column, row);
+      this.ordered.add(key);
+      this.pictures.order({ kind: "tile", column, row }, (picture) => {
+        this.ordered.delete(key);
+        const layer = this.freeLayers.pop() ?? this.dropFarthest(x, z);
+        this.sharp.writeLayer(layer, picture);
+        this.tiles.set(key, { column, row, layer });
+        this.setLayer(key, layer + 1);
+      });
     }
-    return false;
+    return this.ordered.size > 0;
   }
 
   private away(tile: { column: number; row: number }, x: number, z: number): number {
@@ -107,19 +136,14 @@ diffuseColor.rgb *= groundColour;`);
     const reach = Math.ceil(SHARP_RADIUS_M / GROUND_TILE_M), middleColumn = Math.floor(x / GROUND_TILE_M), middleRow = Math.floor(z / GROUND_TILE_M), found: { column: number; row: number; away: number }[] = [];
     for (let row = Math.max(-MARGIN_TILES, middleRow - reach); row <= Math.min(this.rows - MARGIN_TILES - 1, middleRow + reach); row += 1)
       for (let column = Math.max(-MARGIN_TILES, middleColumn - reach); column <= Math.min(this.columns - MARGIN_TILES - 1, middleColumn + reach); column += 1) {
-        if (this.tiles.has(this.key(column, row))) continue;
+        const key = this.key(column, row);
+        if (this.tiles.has(key) || this.ordered.has(key)) continue;
         const away = this.away({ column, row }, x, z);
         if (away <= SHARP_RADIUS_M) found.push({ column, row, away });
       }
     return found.sort((a, b) => a.away - b.away);
   }
 
-  private paint(column: number, row: number, x: number, z: number): void {
-    const layer = this.freeLayers.pop() ?? this.dropFarthest(x, z), key = this.key(column, row);
-    this.sharp.write(layer, paintGroundTile(this.plan, column, row));
-    this.tiles.set(key, { column, row, layer });
-    this.setLayer(key, layer + 1);
-  }
   private dropFarthest(x: number, z: number): number {
     let farthest: Tile | undefined, distance = -1;
     for (const tile of this.tiles.values()) { const away = this.away(tile, x, z); if (away > distance) { distance = away; farthest = tile; } }
@@ -134,17 +158,19 @@ diffuseColor.rgb *= groundColour;`);
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
+    this.pictures.dispose();
+    for (const part of [this.mesh, this.sides]) { part.geometry.dispose(); part.material.dispose(); }
+    this.sidePictures.dispose();
     this.sharp.dispose();
     this.layerOfTile.dispose();
     this.overview.dispose();
   }
 }
 
+/** The small picture of the map, in the colour of its ground until it is painted. */
 function overviewTexture(plan: GroundPlan, pxPerM: number): THREE.DataTexture {
-  const { width, height } = groundOverviewSize(plan, pxPerM), { pixels } = paintGroundOverview(plan, pxPerM), data = new Uint8Array(width * height * 4);
-  pixels.forEach((colour, i) => { data[i * 4] = colour >> 16; data[i * 4 + 1] = colour >> 8; data[i * 4 + 2] = colour; data[i * 4 + 3] = 255; });
+  const { width, height } = groundOverviewSize(plan, pxPerM), data = new Uint8Array(width * height * 4), colour = plan.ground(0, 0);
+  new Uint32Array(data.buffer).fill(0xff000000 | ((colour & 255) << 16) | (colour & 0xff00) | (colour >> 16));
   const texture = new THREE.DataTexture(data, width, height);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = THREE.LinearFilter;

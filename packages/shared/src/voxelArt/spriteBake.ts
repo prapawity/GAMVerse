@@ -162,5 +162,5 @@ function groundShadow(model: ArtGrid): Pick<ArtSprite, "shadow" | "shadowWidth" 
 }
 
 /** Colour of the shadow laid over the ground, and how strongly. */
-export const GROUND_SHADOW: { colour: Rgb; alpha: number } = { colour: 0x2a1c4a, alpha: 0.3 };
+export const GROUND_SHADOW: { colour: Rgb; alpha: number } = { colour: 0x1f1438, alpha: 0.4 };
 export const shadeGround = (colour: Rgb): Rgb => mixRgb(colour, GROUND_SHADOW.colour, GROUND_SHADOW.alpha);

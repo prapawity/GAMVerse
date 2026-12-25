@@ -1,5 +1,5 @@
 import type { RoomLayoutZone } from "@gammyverse/shared";
-import { worldToScreen, type Map2dProjection } from "./map2dProjection";
+import { onLevelOf, worldToScreen, type Map2dProjection } from "./map2dProjection";
 
 /** Blur radius in CSS px for locked rooms seen from outside. */
 export const MAP2D_FROST_BLUR_PX = 7;
@@ -12,6 +12,7 @@ export type ScreenRect = { x: number; y: number; width: number; height: number }
 
 /** Screen rectangle (CSS px) a frosted zone covers, clipped to the viewport; null when off screen. */
 export function map2dFrostRect(projection: Map2dProjection, zone: RoomLayoutZone): ScreenRect | null {
+  projection = onLevelOf(projection, zone);
   const topLeft = worldToScreen(projection, { x: zone.x - zone.width / 2, z: zone.z - zone.depth / 2 });
   const bottomRight = worldToScreen(projection, { x: zone.x + zone.width / 2, z: zone.z + zone.depth / 2 });
   const left = Math.max(0, Math.min(topLeft.x, bottomRight.x));

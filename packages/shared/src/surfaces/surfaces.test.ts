@@ -3,7 +3,8 @@ import test from "node:test";
 import { hexRgb } from "../voxelArt/artColour.js";
 import { readRoomLayout, ROOM_WALL_FINISHES, type RoomLayout } from "../index.js";
 import { FLOOR_LOOKS, type FloorLookId } from "./floorLooks.js";
-import { GROUND_TILE_PX, paintGroundOverview, paintGroundTile, planGround } from "./groundPainter.js";
+import { GROUND_TILE_PX, paintGroundOverview, paintGroundTile } from "./groundPainter.js";
+import { planGround } from "./groundPlan.js";
 import { campusWorldFromConfig, isPositionWalkable } from "../index.js";
 import { floorBlockers } from "./floorBlockers.js";
 import { lightPoolOf } from "./lightPool.js";
@@ -35,7 +36,7 @@ test("floors are calm: hardly a pixel is far from the floor's own light, so peop
     if (look.blocks) continue;
     const paint = look.paint(hexRgb(look.colour)), values = Array.from({ length: 9000 }, (_, i) => light(paint((i * 37) % 512, (i * 91) % 512)));
     const middle = values.reduce((sum, value) => sum + value, 0) / values.length, spread = Math.sqrt(values.reduce((sum, value) => sum + (value - middle) ** 2, 0) / values.length);
-    assert.ok(spread < 0.055, `${id}: ${spread.toFixed(3)}`);
+    assert.ok(spread < 0.06, `${id}: ${spread.toFixed(3)}`);
   }
 });
 

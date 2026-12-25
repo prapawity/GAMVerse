@@ -1,6 +1,6 @@
 import { roomPropDefinition, type RoomLayoutProp } from "@gammyverse/shared";
 import type { PlacementFeedback } from "../placementFeedback";
-import { MAP2D_VERTICAL_LIFT_RATIO, worldToScreen, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
+import { MAP2D_VERTICAL_LIFT_RATIO, onLevelOf, worldToScreen, type Map2dPoint, type Map2dProjection } from "./map2dProjection";
 
 // Props editor in the 2D map: a ghost footprint follows the pointer (red when the spot breaks a placement rule,
 // alignment guides to props lined up with it), a click places the armed prop or selects the prop under the pointer.
@@ -43,6 +43,7 @@ export function map2dPropVisualBox(prop: Pick<RoomLayoutProp, "asset" | "x" | "z
 }
 
 function screenRect(projection: Map2dProjection, center: Map2dPoint, half: { x: number; z: number }) {
+  projection = onLevelOf(projection, center);
   const a = worldToScreen(projection, { x: center.x - half.x, z: center.z - half.z });
   const b = worldToScreen(projection, { x: center.x + half.x, z: center.z + half.z });
   return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
@@ -81,8 +82,7 @@ export function drawMap2dSelectedProps(ctx: CanvasRenderingContext2D, projection
   for (const prop of props) {
     if (!chosen.has(prop.id)) continue;
     const box = map2dPropVisualBox(prop);
-    const a = worldToScreen(projection, { x: box.minX, z: box.minZ });
-    const b = worldToScreen(projection, { x: box.maxX, z: box.maxZ });
+    const level = onLevelOf(projection, prop), a = worldToScreen(level, { x: box.minX, z: box.minZ }), b = worldToScreen(level, { x: box.maxX, z: box.maxZ });
     ctx.strokeRect(Math.round(a.x) - 3, Math.round(a.y) - 3, Math.round(b.x - a.x) + 6, Math.round(b.y - a.y) + 6);
   }
   ctx.restore();

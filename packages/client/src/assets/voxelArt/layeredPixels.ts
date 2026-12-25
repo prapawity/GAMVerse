@@ -35,6 +35,15 @@ export class LayeredPixels {
     this.texture.needsUpdate = true;
   }
 
+  /** Replaces a whole layer by a picture of four bytes per pixel. */
+  writeLayer(layer: number, picture: Uint8ClampedArray): void {
+    while (layer >= this.depth) this.grow();
+    this.used = Math.max(this.used, layer + 1);
+    this.data.set(picture, layer * this.width * this.height * BYTES_PER_PX);
+    this.texture.addLayerUpdate(layer);
+    this.texture.needsUpdate = true;
+  }
+
   private grow(): void {
     const larger = new Uint8Array(this.data.length * 2);
     larger.set(this.data);

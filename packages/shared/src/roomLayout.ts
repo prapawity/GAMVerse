@@ -28,7 +28,12 @@ export type RoomLayoutWall = { id: string; axis: "horizontal" | "vertical"; x: n
 export type RoomLayoutDoor = { id: string; wallId: string; offset: number; width: number; kind?: "door" | "opening"; leaves?: 1 | 2; asset?: string };
 export type RoomLayoutRoadway = { id: string; x: number; z: number; width: number; depth: number; kind: "major" | "small" };
 /** A piece of floor or ground, drawn over the ones before it. */
-export type RoomLayoutFloor = { id: string; x: number; z: number; width: number; depth: number; look: FloorLookId; color?: string; shape?: "round" };
+export type RoomLayoutFloor = { id: string; x: number; z: number; width: number; depth: number; look: FloorLookId; color?: string; shape?: "round";
+  /** Height of its surface above the ground in metres. Without it the floor lies on whatever is below it. */
+  rise?: number;
+  /** A flight of steps that climbs toward this side, from `from` (0 when left out) up to `rise`. */
+  steps?: FloorStepsSide; from?: number };
+export type FloorStepsSide = "north" | "south" | "east" | "west";
 /** What lies under all floors. A map that has it is a painted map: its rooms draw no floor of their own. */
 export type RoomLayoutGround = { look: FloorLookId; color?: string };
 export type RoomLayout = { version: 1; ground?: RoomLayoutGround; floors?: RoomLayoutFloor[]; props: RoomLayoutProp[]; zones: RoomLayoutZone[]; walls: RoomLayoutWall[]; doors: RoomLayoutDoor[]; roadways?: RoomLayoutRoadway[]; dimensions?: { width: number; depth: number }; spawnPoint?: { x: number; z: number } };

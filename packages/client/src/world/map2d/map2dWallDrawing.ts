@@ -1,8 +1,8 @@
 import {
-  ART_VOXELS_PER_M, doorLeaves, doorPaint, SEE_THROUGH, toneRgb, WALL_LOOKS, WALL_REPEAT_PX, wallPieces, withShipWindows, rgbHex,
+  ART_VOXELS_PER_M, doorLeaves, doorPaint, SEE_THROUGH, toneRgb, WALL_LOOKS, WALL_REPEAT_PX, WALL_REACH_M, wallPieces, withShipWindows, rgbHex,
   type DoorLeaf, type RoomLayout, type RoomLayoutWall, type WallFace, type WallPaint, type WallPiece,
 } from "@gammyverse/shared";
-import { MAP2D_VERTICAL_LIFT_RATIO, worldToScreen, type Map2dProjection } from "./map2dProjection";
+import { MAP2D_VERTICAL_LIFT_RATIO, onLevelOf, worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { wallVisualBounds, type WallVisualBounds } from "./map2dWallVisibility";
 
 /** The near wall of a closed room is drawn low, so that one can look into the room from the south. */
@@ -131,7 +131,7 @@ function pieceItem(piece: WallPiece): Map2dWallDrawItem {
     draw(ctx, p, actors = []) {
       const faded = !seeThrough && actors.some((actor) => actor.local && hides(piece, actor));
       if (faded) { ctx.save(); ctx.globalAlpha = OCCLUDED_ALPHA; }
-      drawPiece(ctx, p, piece);
+      drawPiece(ctx, onLevelOf(p, piece, WALL_REACH_M), piece);
       if (faded) ctx.restore();
     },
   };
@@ -140,7 +140,7 @@ function leafItem(leaf: DoorLeaf): Map2dWallDrawItem {
   const depth = leaf.hingeZ + (leaf.axis === "horizontal" ? 0 : Math.max(0, leaf.direction * leaf.width));
   return {
     depth, visualBounds: wallVisualBounds(leaf.hingeX, leaf.hingeZ, leaf.width * 2, leaf.width * 2, leaf.height),
-    draw: (ctx, p, _actors, doorProgress) => drawLeaf(ctx, p, leaf, doorProgress?.get(leaf.doorId) ?? 0),
+    draw: (ctx, p, _actors, doorProgress) => drawLeaf(ctx, onLevelOf(p, { x: leaf.hingeX, z: leaf.hingeZ }, WALL_REACH_M), leaf, doorProgress?.get(leaf.doorId) ?? 0),
   };
 }
 

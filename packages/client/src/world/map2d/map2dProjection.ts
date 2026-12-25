@@ -1,4 +1,4 @@
-import { ART_LIFT } from "@gammyverse/shared";
+import { ART_LIFT, MAX_FLOOR_RISE_M, standingLevel, type GroundHeight } from "@gammyverse/shared";
 import {
   MAP2D_MIN_SCALE_PX_PER_M,
   MAP2D_MAX_SCALE_PX_PER_M,
@@ -15,6 +15,8 @@ export type Map2dProjection = {
   widthPx: number;
   heightPx: number;
   dpr: number;
+  /** Height of the ground, on maps that have hills, steps or ponds. */
+  heightAt?: GroundHeight;
 };
 
 /** How far a metre of height moves up the screen, compared with a metre of ground. The sprites are painted with it. */
@@ -26,13 +28,14 @@ export function worldToScreen(
   point: Map2dPoint,
   elevationM = 0,
 ): ScreenPoint {
+  const heightM = elevationM + (projection.heightAt?.(point.x, point.z) ?? 0);
   return {
     x:
       projection.widthPx / 2 +
       (point.x - projection.center.x) * projection.pxPerM,
     y:
       projection.heightPx / 2 +
-      (point.z - projection.center.z) * projection.pxPerM - elevationM * MAP2D_VERTICAL_LIFT_RATIO * projection.pxPerM,
+      (point.z - projection.center.z) * projection.pxPerM - heightM * MAP2D_VERTICAL_LIFT_RATIO * projection.pxPerM,
   };
 }
 export function screenToWorld(
@@ -47,6 +50,26 @@ export function screenToWorld(
       projection.center.z +
       (point.y - projection.heightPx / 2) / projection.pxPerM,
   };
+}
+
+/** The same view for something that stands on one level as a whole, such as a wall: the ground at `place` counts for all of it. */
+export function onLevelOf(projection: Map2dProjection, place: Map2dPoint, reachM = 0): Map2dProjection {
+  if (!projection.heightAt) return projection;
+  const heightM = reachM ? standingLevel(projection.heightAt, place, reachM) : projection.heightAt(place.x, place.z);
+  return { ...projection, heightAt: () => heightM };
+}
+
+const GROUND_SEARCH_STEP_M = 1 / 32, LOWEST_GROUND_M = -0.5;
+/** The place on the ground that one sees at this point of the screen. In front of a hill that is its front side. */
+export function screenToGround(projection: Map2dProjection, point: ScreenPoint): Map2dPoint {
+  const flat = screenToWorld(projection, point), { heightAt } = projection;
+  if (!heightAt) return flat;
+  // From the nearest place that could be drawn here to the farthest one.
+  for (let heightM = MAX_FLOOR_RISE_M; heightM >= LOWEST_GROUND_M; heightM -= GROUND_SEARCH_STEP_M) {
+    const z = flat.z + heightM * MAP2D_VERTICAL_LIFT_RATIO;
+    if (heightAt(flat.x, z) >= heightM - GROUND_SEARCH_STEP_M / 2) return { x: flat.x, z };
+  }
+  return flat;
 }
 
 export function fitMap2dProjection(

@@ -28,5 +28,8 @@ export class PaintedLayers {
   /** Replaces the picture in a layer. */
   write(layer: number, pixels: ArrayLike<number>): void { this.pictures.write(layer, 0, 0, this.width, this.height, pixels); }
 
+  /** The same for a picture that already has four bytes per pixel. */
+  writeLayer(layer: number, picture: Uint8ClampedArray): void { this.pictures.writeLayer(layer, picture); }
+
   dispose(): void { this.pictures.dispose(); }
 }

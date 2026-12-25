@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import {
-  ART_VOXELS_PER_M, doorLeaves, doorPaint, SEE_THROUGH, WALL_LOOKS, WALL_REPEAT_PX, wallPieces, withShipWindows,
-  type DoorLeaf, type RoomLayout, type WallFace, type WallPaint, type WallPiece,
+  ART_VOXELS_PER_M, doorLeaves, doorPaint, groundHeight, SEE_THROUGH, standingLevel, WALL_REACH_M, WALL_LOOKS, WALL_REPEAT_PX, wallPieces, withShipWindows,
+  type DoorLeaf, type GroundHeight, type RoomLayout, type WallFace, type WallPaint, type WallPiece,
 } from "@gammyverse/shared";
 import type { FadingThing } from "../camera/cameraOcclusion";
 import { PaintedLayers } from "./paintedLayers";
@@ -29,7 +29,10 @@ export class MapWalls3d {
   private readonly material = createWallMaterial(this.layers);
   private readonly leaves = new Map<string, { leaf: DoorLeaf; mesh: THREE.BatchedMesh; id: number }[]>();
 
+  private readonly heightAt: GroundHeight;
+
   constructor(layout: RoomLayout, private readonly offset: { x: number; z: number }) {
+    this.heightAt = groundHeight(layout);
     const pieces = wallPieces(layout), leaves = doorLeaves(layout), isGlass = (piece: WallPiece) => !piece.post && Boolean(WALL_LOOKS[piece.front.finish].glass);
     this.root.name = "Walls and doors";
     const solid = this.batch(pieces.filter((piece) => !isGlass(piece)), leaves), glass = this.batch(pieces.filter(isGlass), []);
@@ -42,13 +45,17 @@ export class MapWalls3d {
     if (!count) return null;
     const mesh = new THREE.BatchedMesh(count, count * VERTICES_PER_BOX, count * INDICES_PER_BOX, this.material);
     mesh.castShadow = mesh.receiveShadow = true;
-    for (const piece of pieces) this.place(mesh, wallGeometry(piece, { front: this.faceLayer(piece.front, piece.height), back: this.faceLayer(piece.back, piece.height) }), wallMatrix(piece, this.offset.x, this.offset.z));
+    for (const piece of pieces) this.place(mesh, wallGeometry(piece, { front: this.faceLayer(piece.front, piece.height), back: this.faceLayer(piece.back, piece.height) }), wallMatrix(piece, this.offset.x, this.offset.z, standingLevel(this.heightAt, piece, WALL_REACH_M)));
     for (const leaf of leaves) {
-      const id = this.place(mesh, leafGeometry(leaf, { front: this.doorLayer(leaf, false), back: this.doorLayer(leaf, true) }, DOOR_EDGE[leaf.style]), leafMatrix(leaf, 0, this.offset.x, this.offset.z));
+      const id = this.place(mesh, leafGeometry(leaf, { front: this.doorLayer(leaf, false), back: this.doorLayer(leaf, true) }, DOOR_EDGE[leaf.style]), this.leafPlace(leaf, 0));
       const entry = { leaf, mesh, id }, known = this.leaves.get(leaf.doorId);
       if (known) known.push(entry); else this.leaves.set(leaf.doorId, [entry]);
     }
     return mesh;
+  }
+
+  private leafPlace(leaf: DoorLeaf, progress: number): THREE.Matrix4 {
+    return leafMatrix(leaf, progress, this.offset.x, this.offset.z, standingLevel(this.heightAt, { x: leaf.hingeX, z: leaf.hingeZ }, WALL_REACH_M));
   }
 
   private place(mesh: THREE.BatchedMesh, geometry: THREE.BufferGeometry, matrix: THREE.Matrix4): number {
@@ -76,7 +83,7 @@ export class MapWalls3d {
 
   /** Turns the leaves of a door: 0 closed, 1 open. */
   openDoor(doorId: string, progress: number): void {
-    for (const { leaf, mesh, id } of this.leaves.get(doorId) ?? []) mesh.setMatrixAt(id, leafMatrix(leaf, progress, this.offset.x, this.offset.z));
+    for (const { leaf, mesh, id } of this.leaves.get(doorId) ?? []) mesh.setMatrixAt(id, this.leafPlace(leaf, progress));
   }
 
   dispose(): void {

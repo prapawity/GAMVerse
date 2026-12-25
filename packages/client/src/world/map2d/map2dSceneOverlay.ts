@@ -12,6 +12,8 @@ const PLATFORM_DEPTH = -1e9;
 const GROUND_SHADOW_DEPTH = -2e9;
 /** Lamp and window light falls over the shadows. */
 const GROUND_LIGHT_DEPTH = -1.5e9;
+import { hillCovers, type StandingThing } from "./map2dHillCover";
+import type { Map2dGround } from "./map2dGround";
 import { doorRoom, roomOccupied } from "../doorOccupancy";
 import { createRoomPropSupportIndex, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { drawMap2dProp } from "./map2dPropDrawing";
@@ -36,6 +38,8 @@ function cachedSupportIndex(props: readonly RoomLayoutProp[]): ReturnType<typeof
   return index;
 }
 
+const PERSON_HALF_WIDTH_M = 0.4;
+
 type DrawItem = { depth: number; elevation: number; order: number; draw(actors: readonly Map2dActorPoint[]): void };
 type Map2dZoneVisibility = { editing: boolean; editProps: boolean; currentPrivateZoneId?: string | null; lockedZoneIds?: readonly string[] };
 
@@ -49,6 +53,7 @@ export function drawMap2dSceneOverlay(
   nowMs = performance.now(),
   distanceFocus?: { x: number; z: number },
   zoneVisibility: Map2dZoneVisibility = { editing: false, editProps: false },
+  ground?: Pick<Map2dGround, "drawPart">,
 ): boolean {
   const currentPropIds = new Set(props.map(prop => prop.id));
   pruneMap2dPropLod(currentPropIds);
@@ -75,7 +80,7 @@ export function drawMap2dSceneOverlay(
     doorProgress.set(door.id, progress.progress);
     doorAnimationActive ||= progress.animating;
   }
-  const deepObstacles: DeepObstacle[] = [];
+  const deepObstacles: DeepObstacle[] = [], standing: StandingThing[] = [];
   for (const wall of layout ? map2dWallDrawItems(layout) : []) {
     if (!wallVisible(wall.visualBounds, projection)) continue;
     if (wall.bounds && wall.bounds.near - wall.bounds.far > DEEP_OBSTACLE_MIN_DEPTH_M) deepObstacles.push(wall.bounds);
@@ -127,6 +132,7 @@ export function drawMap2dSceneOverlay(
       items.push({ depth: sitter.z, elevation: (sitter.elevation ?? 0) + 1e-3, order: 3,
         draw: () => drawSeatFront(ctx, prop.asset, anchor, { rotationRad: prop.rotation, x: place.x, y: place.y, pxPerM: projection.pxPerM }) });
     }
+    if (!flat && !platform && !prop.elevation) standing.push({ x: prop.x, z: prop.z, halfWidthM, halfDepthM });
     // Shadows and light pools of standing props lie on the ground layer, under every person (G3).
     if (!flat && !(prop.elevation ?? 0)) items.push({ depth: GROUND_SHADOW_DEPTH, elevation: 0, order: 0, draw: () => drawMap2dPropGround(ctx, projection, prop) });
     if (throwsLight(prop)) items.push({ depth: GROUND_LIGHT_DEPTH, elevation: 0, order: 0, draw: () => drawPropLight(ctx, projection, prop) });
@@ -138,6 +144,10 @@ export function drawMap2dSceneOverlay(
     const dz = actor.z - projection.center.z;
     if (dx * dx + dz * dz > MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M * MAP2D_ACTOR_OVERLAY_RENDER_DISTANCE_M) continue;
     items.push({ depth: actor.seatPropId ? actor.z : actorSortDepth(actor, deepObstacles), elevation: actor.elevation ?? 0, order: 2, draw: () => actor.draw(ctx, projection) });
+  }
+  if (ground && projection.heightAt && layout?.floors) {
+    const people = actors.map(({ x, z }): StandingThing => ({ x, z, halfWidthM: PERSON_HALF_WIDTH_M, halfDepthM: 0 }));
+    for (const cover of hillCovers(layout.floors, projection.heightAt, [...people, ...standing])) items.push({ depth: cover.depth, elevation: 0, order: 4, draw: () => ground.drawPart(ctx, projection, cover) });
   }
   items.sort((a, b) => a.depth - b.depth || a.elevation - b.elevation || a.order - b.order);
   for (const item of items) item.draw(actorPoints);

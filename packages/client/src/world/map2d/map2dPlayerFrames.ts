@@ -1,3 +1,5 @@
+import type { GroundHeight } from "@gammyverse/shared";
+import { GroundFollower } from "../groundFollower";
 import { smoothAvatarPose, isPoseSettled } from "./avatarPoseSmoother";
 import { advanceMap2dAvatarVisual, createMap2dAvatarVisual, type Map2dPlayer, type Map2dRenderedPlayer } from "./map2dAvatarVisual";
 
@@ -42,21 +44,30 @@ function updatePlayer(current: Map2dRenderedPlayer, target: Map2dPlayer, deltaS:
 /** Persistent render poses: allocation occurs on join, never for a steady player frame. */
 export class Map2dPlayerFrames {
   readonly players = new Map<string, Map2dRenderedPlayer>();
-  update(targets: ReadonlyMap<string, Map2dPlayer>, localId: string | null, deltaS: number, animateDance = true): boolean {
+  private readonly climbing = new GroundFollower();
+  update(targets: ReadonlyMap<string, Map2dPlayer>, localId: string | null, deltaS: number, animateDance = true, heightAt?: GroundHeight): boolean {
     let changed = false;
     for (const [id, target] of targets) {
       const current = this.players.get(id);
       if (current) {
         changed = updatePlayer(current, target, deltaS, id === localId, animateDance) || changed;
+        if (heightAt) changed = this.climb(id, current, heightAt(current.x, current.z), deltaS) || changed;
       } else {
         this.players.set(id, { ...target, visual: createMap2dAvatarVisual(target.sittingPropId) });
+        if (heightAt) this.climbing.follow(id, heightAt(target.x, target.z), 0);
         changed = true;
       }
     }
     for (const id of this.players.keys()) {
-      if (!targets.has(id)) { this.players.delete(id); changed = true; }
+      if (!targets.has(id)) { this.players.delete(id); this.climbing.forget(id); changed = true; }
     }
     return changed;
   }
-  clear(): void { this.players.clear(); }
+  private climb(id: string, player: Map2dRenderedPlayer, groundM: number, deltaS: number): boolean {
+    const before = player.renderElevationM, missingM = this.climbing.follow(id, groundM, deltaS) - groundM;
+    // The map adds the height of the ground itself; this is what the person still lacks.
+    player.renderElevationM = missingM === 0 ? undefined : missingM;
+    return player.renderElevationM !== before;
+  }
+  clear(): void { this.players.clear(); this.climbing.clear(); }
 }

@@ -4,9 +4,9 @@ import * as THREE from "three";
 const SUN_DIRECTION = new THREE.Vector3(-0.42, 1, -0.34).normalize();
 const SUN_DISTANCE_M = 120;
 /** Ground in the sun shows its painted colour; in the shade the violet of the 2D shadows. */
-const SUN_INTENSITY = 1.35, SKY_INTENSITY = 1.95;
+const SUN_INTENSITY = 1.75, SKY_INTENSITY = 1.57;
 /** Light without shadows from the viewer's side, or every wall that looks south would be dim. */
-const FILL_DIRECTION = new THREE.Vector3(0.25, 0.3, 1).normalize(), FILL_INTENSITY = 0.85;
+const FILL_DIRECTION = new THREE.Vector3(0.25, 0.3, 1).normalize(), FILL_INTENSITY = 0.98;
 const SUN_COLOUR = 0xfff1d8, SKY_COLOUR = 0xfff8f0, BOUNCE_COLOUR = 0xc3b2dc, HORIZON_COLOUR = 0xcfeaff;
 /** Shadows are drawn this far around the viewer: fine ones close by, coarse ones when the camera is far away. */
 const NEAR_SHADOW_HALF_M = 44, FAR_SHADOW_HALF_M = 130, FAR_CAMERA_M = 55;

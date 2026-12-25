@@ -2,7 +2,7 @@ import { spaceStarTile } from "../spaceBackdrop";
 import { propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
 import { map2dPresentationForScale, type Map2dPresentation } from "./map2dPresentation";
 import { drawMap2dRoomLabels } from "./map2dRoomLabels";
-import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { groundHeight, ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import {
   MAP2D_COLORS,
   MAP2D_VIEW_STORAGE_KEY,
@@ -24,6 +24,7 @@ import { AvatarPortraits } from "./avatarPortraits";
 import { PetSpriteAtlases } from "./petSpriteAtlases";
 import {
   map2dWheelScale,
+  screenToGround,
   screenToWorld,
   worldToScreen,
   type Map2dPoint,
@@ -111,6 +112,7 @@ export class Map2dRenderer {
   private previousEditing = false;
   private doorAnimationFrame = 0;
   private lastSpriteAnimationDrawMs = Number.NEGATIVE_INFINITY;
+  private heightSource: RoomLayout | null = null;
   private staticLayoutSource: RoomLayout | null | undefined;
   private staticVehicleIds = "";
   private staticLayout: RoomLayout | null = null;
@@ -162,7 +164,7 @@ export class Map2dRenderer {
       marquee: null,
     };
     if (event.button === 0 && this.state.editProps && !this.state.placingAsset) {
-      const move = beginMap2dPropMove(this.state.layout?.props ?? [], screenToWorld(this.projection, point));
+      const move = beginMap2dPropMove(this.state.layout?.props ?? [], screenToGround(this.projection, point));
       // Shift-click on a prop adds it to the selection; Shift-drag on empty map boxes props, as in 3D.
       if (!event.shiftKey) this.pointer.moveProp = move;
       else if (!move) this.pointer.marquee = point;
@@ -175,7 +177,7 @@ export class Map2dRenderer {
     const pointer = this.pointer;
     const state = this.state;
     if (state?.visible && state.editProps) {
-      this.hoverWorld = screenToWorld(this.projection, this.point(event));
+      this.hoverWorld = screenToGround(this.projection, this.point(event));
       this.changes.invalidate();
     }
     if (!pointer || pointer.id !== event.pointerId || !state?.visible) return;
@@ -187,7 +189,7 @@ export class Map2dRenderer {
       return;
     }
     if (pointer.moveProp) {
-      if (pointer.dragged) pointer.moveProp.target = map2dPropMoveTarget(pointer.moveProp, screenToWorld(this.projection, point));
+      if (pointer.dragged) pointer.moveProp.target = map2dPropMoveTarget(pointer.moveProp, screenToGround(this.projection, point));
       pointer.previous = point;
       return;
     }
@@ -219,7 +221,7 @@ export class Map2dRenderer {
     if (pointer.marquee && state?.visible) {
       const box = screenBox(pointer.start, point);
       if (isMarqueeDrag(box)) this.listener.editSelectBox?.(propsInScreenBox(state.layout?.props ?? [], box, (prop) => worldToScreen(this.projection, prop)));
-      else this.listener.editClick?.(screenToWorld(this.projection, point), true, { x: event.clientX, y: event.clientY });
+      else this.listener.editClick?.(screenToGround(this.projection, point), true, { x: event.clientX, y: event.clientY });
       return;
     }
     if (pointer.moveProp?.target && state?.visible) {
@@ -228,7 +230,7 @@ export class Map2dRenderer {
     }
     if (pointer.dragged || isMap2dDrag(pointer.start, point) || !state?.visible) return;
     if (state.editProps) {
-      this.listener.editClick?.(screenToWorld(this.projection, point), event.shiftKey, { x: event.clientX, y: event.clientY });
+      this.listener.editClick?.(screenToGround(this.projection, point), event.shiftKey, { x: event.clientX, y: event.clientY });
       return;
     }
     const renderedPlayers = map2dRestingPlayers(this.playerFrames.players, state.layout?.props ?? []);
@@ -241,7 +243,7 @@ export class Map2dRenderer {
       this.listener.selectPlayer(playerId, event.clientX, event.clientY);
       return;
     }
-    const world = screenToWorld(this.projection, point);
+    const world = screenToGround(this.projection, point);
     if (
       Math.abs(world.x) <= state.widthM / 2 &&
       Math.abs(world.z) <= state.depthM / 2
@@ -350,7 +352,8 @@ export class Map2dRenderer {
     }
     if (this.previousEditing !== Boolean(state.editing)) this.changes.invalidate();
     this.previousEditing = Boolean(state.editing);
-    const playersChanged = this.playerFrames.update(state.players, state.localId, state.deltaS, !state.reduceMotion);
+    if (this.heightSource !== state.layout) { this.heightSource = state.layout; this.projection.heightAt = state.layout ? groundHeight(state.layout) : undefined; }
+    const playersChanged = this.playerFrames.update(state.players, state.localId, state.deltaS, !state.reduceMotion, this.projection.heightAt);
     writeMap2dFollowProjection(this.projection, state.projection, Boolean(state.following),
       state.localId ? this.playerFrames.players.get(state.localId) : undefined);
     const p = this.projection;
@@ -467,7 +470,7 @@ export class Map2dRenderer {
           editProps: Boolean(state.editProps),
           currentPrivateZoneId: state.currentPrivateZoneId,
           lockedZoneIds: state.lockedZoneIds,
-        }); },
+        }, this.ground); },
       () => {
         if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.localId ? this.playerFrames.players.get(state.localId) : undefined);
         if (state.editProps) this.drawPropEditing(ctx, p, state);

@@ -10,6 +10,8 @@ export type GroundPaint = (x: number, y: number) => Rgb;
  * raised: boards that stand a little above the ground.
  */
 export type FloorEdge = "plain" | "bound" | "fringe" | "shore" | "raised";
+/** What one sees of the ground where it ends above something lower. */
+export type FloorSide = "turf" | "stone" | "boards" | "cloth";
 
 export type FloorLook = {
   name: LocalText;
@@ -17,6 +19,9 @@ export type FloorLook = {
   colour: string;
   edge: FloorEdge;
   place: "indoor" | "outdoor";
+  /** How far it lies above or below the ground around it, in cubes of 1/32 m: a path is trodden down, a deck stands up. */
+  relief: number;
+  side: FloorSide;
   /** People cannot walk on it. */
   blocks?: boolean;
   paint: (colour: Rgb) => GroundPaint;
@@ -34,7 +39,7 @@ function hills(x: number, y: number, size: number, seed: number): number {
  * How far a pattern is drawn back toward the floor's own colour. People and furniture have to stand out at a glance, so
  * a floor says what it is made of without calling attention to every joint.
  */
-const CALM = 0.5;
+const CALM = 0.5, CALM_MEADOW = 0.12, CALM_WATER = 0.1;
 const calm = (paint: FloorLook["paint"], share: number): FloorLook["paint"] => (colour) => { const draw = paint(colour); return (x, y) => mixRgb(draw(x, y), colour, share); };
 
 /** The colour in a few fixed strengths, so that painting a pixel is only a lookup. */
@@ -106,7 +111,7 @@ function squares(light: Rgb, dark: Rgb, size: number): GroundPaint {
 
 /** Polished floor with chips of other stone in it. */
 function terrazzo(colour: Rgb): GroundPaint {
-  const chips = [tone(colour, 0.84), tone(colour, 0.9), rgb("#e8b5a2"), rgb("#a9c9c2"), rgb("#d6c5a0")], joint = tone(colour, 0.9);
+  const chips = [tone(colour, 0.84), tone(colour, 0.9), rgb("#d18a70"), rgb("#7fb0a6"), rgb("#bba272")], joint = tone(colour, 0.9);
   const SHAPES = [[1, 1, 3, 2], [2, 1, 2, 3], [0, 2, 4, 1], [1, 0, 2, 2], [3, 3, 1, 1], [1, 2, 3, 3]] as const;
   return (x, y) => {
     if (x % 64 === 0 || y % 64 === 0) return joint;
@@ -157,14 +162,44 @@ function plates(colour: Rgb): GroundPaint {
 }
 
 const FLOWERS = ["#ffffff", "#ffb3cf", "#c9b6ff", "#ffe27a"].map(rgb), FLOWER_HEART = rgb("#ffd257");
-/** Meadow in three greens with tufts; `flowers` is the share of 25 cm fields with a flower. */
+/** The mounds repeat after this many pixels (32 m), are worked out once in blocks of 2 × 2 pixels and then only looked up. */
+const MOUND_REPEAT_PX = 1024, MOUND_BLOCKS = MOUND_REPEAT_PX / 2;
+let moundLight: Uint8Array | null = null;
+/** Soft mounds: 0 in the shade to 255 in the light, which falls from the north-west as on every model. */
+function mounds(): Uint8Array {
+  if (moundLight) return moundLight;
+  const wrap = (value: number, period: number) => ((value % period) + period) % period;
+  const heights = (size: number, seed: number) => {
+    const period = MOUND_BLOCKS / size;
+    return Float32Array.from({ length: MOUND_BLOCKS * MOUND_BLOCKS }, (_, at) => {
+      const x = (at % MOUND_BLOCKS) / size, y = Math.floor(at / MOUND_BLOCKS) / size, cx = Math.floor(x), cy = Math.floor(y), fx = smoothStep(x - cx), fy = smoothStep(y - cy);
+      const corner = (dx: number, dy: number) => noise(wrap(cx + dx, period), wrap(cy + dy, period), seed);
+      return (corner(0, 0) * (1 - fx) + corner(1, 0) * fx) * (1 - fy) + (corner(0, 1) * (1 - fx) + corner(1, 1) * fx) * fy;
+    });
+  };
+  const broad = heights(32, 2), small = heights(16, 3), light = new Uint8Array(MOUND_BLOCKS * MOUND_BLOCKS);
+  const slope = (field: Float32Array, x: number, y: number, reach: number) =>
+    field[wrap(y - reach, MOUND_BLOCKS) * MOUND_BLOCKS + wrap(x - reach, MOUND_BLOCKS)]! - field[wrap(y + reach, MOUND_BLOCKS) * MOUND_BLOCKS + wrap(x + reach, MOUND_BLOCKS)]!;
+  for (let y = 0; y < MOUND_BLOCKS; y += 1) for (let x = 0; x < MOUND_BLOCKS; x += 1)
+    light[y * MOUND_BLOCKS + x] = Math.max(0, Math.min(255, (0.5 - slope(broad, x, y, 6) * 0.75 - slope(small, x, y, 2) * 0.4) * 255));
+  return (moundLight = light);
+}
+/** Meadow with mounds and tufts; `flowers` is the share of 25 cm fields with a flower. */
 const meadow = (flowers: number) => (colour: Rgb): GroundPaint => {
-  const light = tone(colour, 1.07), mid = colour, dark = tone(colour, 0.93), blade = tone(colour, 0.8), bladeLit = tone(colour, 1.2);
+  // The shade goes toward blue and the light toward yellow, as outdoors: that reads as height, not as dirt.
+  const greens = [mixRgb(tone(colour, 0.82), 0x24705f, 0.16), tone(colour, 0.92), colour, mixRgb(tone(colour, 1.05), 0xd8dc5a, 0.1), mixRgb(tone(colour, 1.1), 0xe8e468, 0.18)];
+  const blade = tone(colour, 0.62), bladeLit = mixRgb(tone(colour, 1.2), 0xf4f08a, 0.25), field = mounds();
   return (x, y) => {
-    const height = hills(x, y, 46, 2) * 0.7 + hills(x, y, 13, 3) * 0.3 + ((x + y) % 2) * 0.03, green = height > 0.6 ? light : height > 0.4 ? mid : dark;
+    const light = field[((y & (MOUND_REPEAT_PX - 1)) >> 1) * MOUND_BLOCKS + ((x & (MOUND_REPEAT_PX - 1)) >> 1)]! / 255 + (((x + y) & 1) - 0.5) * 0.03, step = light < 0.24 ? 0 : light < 0.4 ? 1 : light < 0.62 ? 2 : light < 0.78 ? 3 : 4, green = greens[step]!;
     const cx = x >> 3, cy = y >> 3, i = x & 7, j = y & 7, value = noise(cx, cy, 8);
-    if (value > 0.84) return i === 4 && j > 1 && j < 6 ? bladeLit : (i === 2 && j > 2 && j < 6) || (i === 6 && j > 3 && j < 6) ? blade : green;
-    if (value >= flowers || i < 3 || i > 5 || j < 3 || j > 5) return green;
+    // Tufts of three blades with their own small shadow, more of them where the ground is dark.
+    if (value > (step < 2 ? 0.86 : 0.93)) {
+      if ((i === 4 && j > 0 && j < 6) || (i === 2 && j > 2 && j < 6)) return bladeLit;
+      if ((i === 3 && j > 2 && j < 6) || (i === 6 && j > 2 && j < 6) || (j === 6 && i > 2 && i < 8)) return blade;
+      return green;
+    }
+    if (value >= flowers || i < 3 || i > 5 || j < 3 || j > 6) return green;
+    if (j === 6) return i === 4 ? blade : green;
     return i === 4 && j === 4 ? FLOWER_HEART : i === 4 || j === 4 ? FLOWERS[(cx * 7 + cy * 3) % FLOWERS.length]! : green;
   };
 };
@@ -225,32 +260,36 @@ function tatami(colour: Rgb): GroundPaint {
   };
 }
 
-const look = (en: string, th: string, colour: string, edge: FloorEdge, place: FloorLook["place"], paint: FloorLook["paint"], blocks = false): FloorLook => ({ name: { en, th }, colour, edge, place, paint: calm(paint, blocks ? 0.2 : CALM), ...(blocks ? { blocks } : {}) });
+const RELIEF: Record<FloorEdge, number> = { plain: 0, bound: 1, fringe: -2, shore: -9, raised: 5 };
+type LookExtras = { calm?: number; relief?: number; side?: FloorSide; blocks?: boolean };
+function look(en: string, th: string, colour: string, edge: FloorEdge, place: FloorLook["place"], paint: FloorLook["paint"], { calm: share = CALM, relief = RELIEF[edge], side = "stone", blocks }: LookExtras = {}): FloorLook {
+  return { name: { en, th }, colour, edge, place, relief, side, paint: calm(paint, share), ...(blocks ? { blocks } : {}) };
+}
 
 /** Every floor and ground a map can use. The ids are saved in maps: never rename one. */
 export const FLOOR_LOOKS = {
-  planks: look("Wooden boards", "พื้นไม้กระดาน", "#dba873", "plain", "indoor", planks),
-  herringbone: look("Herringbone wood", "พื้นไม้ก้างปลา", "#c98f5c", "plain", "indoor", herringbone),
-  parquet: look("Parquet", "พื้นปาร์เกต์", "#cf9a63", "plain", "indoor", parquet),
-  carpet: look("Carpet tiles", "พรมแผ่น", "#7fb3a8", "plain", "indoor", carpet),
-  plush: look("Soft carpet", "พรมนุ่ม", "#a984c9", "bound", "indoor", plush),
-  checker: look("Café squares", "พื้นตารางคาเฟ่", "#f6e3cf", "plain", "indoor", (c) => squares(c, tone(rgb("#e8a58c"), 1), 16)),
-  tiles: look("Small tiles", "กระเบื้องเล็ก", "#d5ebe6", "plain", "indoor", (c) => squares(c, tone(c, 0.94), 8)),
-  slabs: look("Stone slabs", "แผ่นหิน", "#e4dccf", "plain", "indoor", slabs),
-  terrazzo: look("Terrazzo", "หินขัด", "#eee7dc", "plain", "indoor", terrazzo),
-  concrete: look("Concrete", "คอนกรีต", "#c3c1c6", "plain", "indoor", concrete),
-  tatami: look("Tatami mats", "เสื่อทาทามิ", "#d3cf8f", "plain", "indoor", tatami),
-  plates: look("Ship plates", "แผ่นเหล็กยานอวกาศ", "#a7b0ba", "plain", "indoor", plates),
-  grass: look("Grass", "สนามหญ้า", "#86c66a", "plain", "outdoor", meadow(0.03)),
-  flowers: look("Flower meadow", "ทุ่งดอกไม้", "#86c66a", "plain", "outdoor", meadow(0.24)),
-  paving: look("Paving stones", "ทางเดินปูหิน", "#d9cdb2", "fringe", "outdoor", paving),
-  cobbles: look("Cobblestones", "ทางหินกรวดมน", "#b9b3bd", "fringe", "outdoor", cobbles),
-  gravel: look("Gravel", "กรวด", "#d6cdbf", "fringe", "outdoor", loose(2, 0.16)),
-  sand: look("Sand", "ทราย", "#efd9a3", "fringe", "outdoor", loose(1, 0.07)),
-  soil: look("Garden soil", "ดินปลูกต้นไม้", "#8a5f48", "fringe", "outdoor", loose(3, 0.16)),
-  deck: look("Garden deck", "ระเบียงไม้", "#c08457", "raised", "outdoor", deckBoards),
-  asphalt: look("Asphalt", "ถนนลาดยาง", "#6f7080", "plain", "outdoor", asphalt),
-  water: look("Water", "น้ำ", "#63bfdf", "shore", "outdoor", water, true),
+  planks: look("Wooden boards", "พื้นไม้กระดาน", "#c48548", "plain", "indoor", planks),
+  herringbone: look("Herringbone wood", "พื้นไม้ก้างปลา", "#ab6a38", "plain", "indoor", herringbone),
+  parquet: look("Parquet", "พื้นปาร์เกต์", "#b67a42", "plain", "indoor", parquet),
+  carpet: look("Carpet tiles", "พรมแผ่น", "#478a80", "plain", "indoor", carpet),
+  plush: look("Soft carpet", "พรมนุ่ม", "#7c52a8", "bound", "indoor", plush, { side: "cloth" }),
+  checker: look("Café squares", "พื้นตารางคาเฟ่", "#f0d2ae", "plain", "indoor", (c) => squares(c, rgb("#cf7352"), 16)),
+  tiles: look("Small tiles", "กระเบื้องเล็ก", "#a9d3cc", "plain", "indoor", (c) => squares(c, tone(c, 0.94), 8)),
+  slabs: look("Stone slabs", "แผ่นหิน", "#cbbda6", "plain", "indoor", slabs),
+  terrazzo: look("Terrazzo", "หินขัด", "#d9cbb6", "plain", "indoor", terrazzo),
+  concrete: look("Concrete", "คอนกรีต", "#9d9aa8", "plain", "indoor", concrete),
+  tatami: look("Tatami mats", "เสื่อทาทามิ", "#b8b260", "plain", "indoor", tatami),
+  plates: look("Ship plates", "แผ่นเหล็กยานอวกาศ", "#838e9e", "plain", "indoor", plates),
+  grass: look("Grass", "สนามหญ้า", "#5fa648", "plain", "outdoor", meadow(0.03), { calm: CALM_MEADOW, side: "turf" }),
+  flowers: look("Flower meadow", "ทุ่งดอกไม้", "#5fa648", "plain", "outdoor", meadow(0.24), { calm: CALM_MEADOW, side: "turf" }),
+  paving: look("Paving stones", "ทางเดินปูหิน", "#cdb485", "fringe", "outdoor", paving),
+  cobbles: look("Cobblestones", "ทางหินกรวดมน", "#978ea3", "fringe", "outdoor", cobbles),
+  gravel: look("Gravel", "กรวด", "#b8a58b", "fringe", "outdoor", loose(2, 0.16)),
+  sand: look("Sand", "ทราย", "#e2be74", "fringe", "outdoor", loose(1, 0.07), { side: "turf" }),
+  soil: look("Garden soil", "ดินปลูกต้นไม้", "#69402c", "fringe", "outdoor", loose(3, 0.16), { relief: 2, side: "turf" }),
+  deck: look("Garden deck", "ระเบียงไม้", "#a16136", "raised", "outdoor", deckBoards, { side: "boards" }),
+  asphalt: look("Asphalt", "ถนนลาดยาง", "#4d4e64", "plain", "outdoor", asphalt, { relief: -3 }),
+  water: look("Water", "น้ำ", "#3596cb", "shore", "outdoor", water, { calm: CALM_WATER, blocks: true }),
 } as const satisfies Record<string, FloorLook>;
 export type FloorLookId = keyof typeof FLOOR_LOOKS;
 export const isFloorLook = (value: unknown): value is FloorLookId => typeof value === "string" && Object.hasOwn(FLOOR_LOOKS, value);

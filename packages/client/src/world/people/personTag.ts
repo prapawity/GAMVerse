@@ -1,7 +1,7 @@
 import type { UserStatus } from "@gammyverse/shared";
 
 /** The sign with somebody's name, the same in the 2D and the 3D view: dark ink on paper in a wooden frame. */
-export const NAME_TAG = { paper: "#fff6df", ownPaper: "#ffdf87", ink: "#3b2314", frame: "#6b3f1d", fontPx: 16, paddingPx: 9, frameWidthPx: 2, radiusPx: 6 } as const;
+export const NAME_TAG = { paper: "#fff3d6", ownPaper: "#ffcf4d", ink: "#23110a", frame: "#4a2510", fontPx: 16, paddingPx: 9, frameWidthPx: 2, radiusPx: 6 } as const;
 
 export type PersonBadge = { icon: string; colour: string };
 /** A colour alone says nothing, so every state has its own sign. Somebody who is simply there needs none. */

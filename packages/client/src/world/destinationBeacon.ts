@@ -87,8 +87,8 @@ export function createWorldDestinationBeacon(host: HTMLElement, scene: THREE.Sce
   };
 
   return {
-    setTarget(position: WorldDestination) {
-      target.set(position.x, 0.025, position.z);
+    setTarget(position: WorldDestination, groundM = 0) {
+      target.set(position.x, groundM + 0.025, position.z);
       hasTarget = true;
       modelRoot.position.copy(target);
     },

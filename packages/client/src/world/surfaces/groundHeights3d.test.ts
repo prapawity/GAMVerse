@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import * as THREE from "three";
+import { groundHeight, groundRelief, planGround, wallPieces, type RoomLayout } from "@gammyverse/shared";
+import { computeCameraFrame, NORTHWARD_YAW_RAD } from "../camera/cameraFrame";
+import { createCameraState } from "../camera/cameraState";
+import { restingYaw } from "../people/personActivity";
+import { groundSideGeometry, groundTopGeometry } from "./groundGeometry";
+import { groundUnderRay } from "./groundPicking";
+import { MapWalls3d } from "./mapWalls3d";
+
+const garden = {
+  version: 1, props: [], zones: [], doors: [], dimensions: { width: 40, depth: 40 }, ground: { look: "grass" },
+  floors: [{ id: "hill", x: 0, z: 0, width: 10, depth: 6, look: "slabs", rise: 1 }, { id: "pond", x: 10, z: 10, width: 6, depth: 6, look: "water", shape: "round" }],
+  walls: [{ id: "low", axis: "horizontal", x: 0, z: 10, length: 4, thickness: 0.2, height: 2.6 }, { id: "high", axis: "horizontal", x: 0, z: -3, length: 4, thickness: 0.2, height: 2.6 }],
+} as unknown as RoomLayout;
+const plan = planGround(garden), relief = groundRelief(plan), corners = (geometry: THREE.BufferGeometry) => {
+  const place = geometry.getAttribute("position"), index = geometry.getIndex()!, all: THREE.Vector3[] = [];
+  for (let i = 0; i < index.count; i += 1) all.push(new THREE.Vector3().fromBufferAttribute(place, index.getX(i)));
+  return all;
+};
+
+test("every piece of ground shows its face to the outside", () => {
+  const top = groundTopGeometry(relief, plan.widthPx, plan.depthPx, 256), side = groundSideGeometry(relief.sides, () => 0);
+  for (const geometry of [top, side]) {
+    const all = corners(geometry), normal = geometry.getAttribute("normal"), index = geometry.getIndex()!;
+    for (let i = 0; i < all.length; i += 3) {
+      const turned = all[i + 1]!.clone().sub(all[i]!).cross(all[i + 2]!.clone().sub(all[i]!)).normalize();
+      assert.ok(turned.dot(new THREE.Vector3().fromBufferAttribute(normal, index.getX(i))) > 0.99);
+    }
+  }
+  top.computeBoundingBox();
+  assert.equal(top.boundingBox!.max.y, 1);
+  assert.deepEqual([top.boundingBox!.min.x, top.boundingBox!.max.x], [-8, 48]);
+});
+
+test("the side of a hill looks away from it, toward the lower ground", () => {
+  const south = relief.sides.filter(({ facing, high }) => facing === "south" && high === 32);
+  assert.ok(south.length && south.every(({ at }) => at === plan.floors[0]!.bottom));
+  const texel = groundSideGeometry(south, () => 7).getAttribute("wallTexel");
+  assert.deepEqual([texel.getY(0), texel.getY(3), texel.getZ(0)], [32, 0, 7], "the picture of a side starts at its upper edge");
+});
+
+test("a click finds the ground one sees: the top of a hill, not the meadow behind it", () => {
+  const heightAt = groundHeight(garden), eye = new THREE.Vector3(0, 12, 14), look = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).sub(eye).normalize();
+  const top = groundUnderRay(eye, look(2, 1, 1), heightAt)!, meadow = groundUnderRay(eye, look(2, 0, 7), heightAt)!;
+  assert.ok(Math.hypot(top.x - 2, top.z - 1) < 0.06, JSON.stringify(top));
+  assert.ok(Math.hypot(meadow.x - 2, meadow.z - 7) < 0.06, JSON.stringify(meadow));
+  assert.equal(groundUnderRay(eye, new THREE.Vector3(0, 0.1, -1), heightAt), null, "the sky");
+});
+
+test("walls stand on the ground they are built on", () => {
+  const walls = new MapWalls3d(garden, { x: 20, z: 20 }), pieces = wallPieces(garden), bottoms = walls.fading.map(({ bounds }) => bounds.min.y), high = bottoms.filter((y) => Math.abs(y - 1) < 1e-6).length;
+  assert.equal(bottoms.filter((y) => Math.abs(y) < 1e-6).length + high, pieces.length);
+  assert.ok(high > 0);
+  walls.dispose();
+});
+
+test("the camera opens looking north, as the 2D map is drawn", () => {
+  const person = new THREE.Vector3(20, 0, 20), frame = computeCameraFrame({ state: createCameraState(true), localPosition: person, panTarget: person, width: 40, depth: 40, aspect: 1.6, yaw: NORTHWARD_YAW_RAD, pitch: 0, campusFitDistanceM: 60 });
+  assert.ok(frame.pose.position.z > person.z + 2, "it stands south of the person");
+});
+
+test("people sit the way the seat looks", () => {
+  assert.equal(restingYaw(0.5, false, { person: {}, rotationOffset: 0 }), 0.5);
+  assert.ok(Math.abs(Math.cos(restingYaw(0.5, false, { rotationOffset: 0 }) - 0.5) + 1) < 1e-9, "older models are made the other way round");
+  assert.equal(restingYaw(0.5, true, undefined), 0.5);
+});

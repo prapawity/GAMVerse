@@ -1,3 +1,5 @@
+import { serverText } from "../words/serverText";
+
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
@@ -43,7 +45,7 @@ export function validateNewPassword(password: string, confirm: string): string |
 /** Server `error` text when present, otherwise a fallback; never leaks non-string bodies. */
 export function errorFromBody(body: unknown, fallback: string): string {
   const error = typeof body === "object" && body !== null ? (body as { error?: unknown }).error : undefined;
-  return typeof error === "string" && error ? error : fallback;
+  return typeof error === "string" && error ? serverText(error) : fallback;
 }
 
 export function parseLinkUrl(body: unknown): string | null {
@@ -58,7 +60,7 @@ const REAUTH_FALLBACK = "Password set. Sign in again.";
 export function mapSetPasswordResponse(httpStatus: number, body: unknown): SetPasswordOutcome {
   const b = typeof body === "object" && body !== null ? (body as { reauth?: unknown; message?: unknown }) : {};
   if (httpStatus >= 200 && httpStatus < 300) {
-    if (b.reauth === true) return { kind: "reauth", message: typeof b.message === "string" && b.message ? b.message : REAUTH_FALLBACK };
+    if (b.reauth === true) return { kind: "reauth", message: typeof b.message === "string" && b.message ? serverText(b.message) : REAUTH_FALLBACK };
     return { kind: "ok" };
   }
   return { kind: "error", message: errorFromBody(body, "Could not set the password.") };

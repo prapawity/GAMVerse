@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { socialKey } from "./socialKeys";
 import { spotlightAfterRoomChange } from "./socialState";
 import {
@@ -99,7 +100,7 @@ export function useOfficeSocial({
       setSpotlightCommandError(null);
     });
     const removeSpotlightError = room.onMessage("spotlight-error", (payload: unknown) => {
-      const error = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? payload.error : "Spotlight request failed.";
+      const error = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? serverText(payload.error) : "Spotlight request failed.";
       setSpotlightCommandError(error);
     });
     room.send("spotlight-sync", {});

@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import type { RoomLayout } from "@gammyverse/shared";
 import { plainText } from "../entry/plainRequest";
 
@@ -24,7 +25,7 @@ async function readJson(response: Response) {
 }
 
 function failureText(body: Record<string, unknown>, fallback: string) {
-  return typeof body.error === "string" && body.error.length > 0 ? body.error : fallback;
+  return typeof body.error === "string" && body.error.length > 0 ? serverText(body.error) : fallback;
 }
 
 /** Read the current switch; unknown or unavailable state must not enable creation. */

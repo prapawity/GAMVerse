@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { isOfficeDeskChangeResult, isOfficeDeskSnapshot, type OfficeDeskChangeResult, type OfficeDeskSnapshot } from "@gammyverse/shared";
 import { plainText } from "../entry/plainRequest";
 
@@ -98,7 +99,7 @@ export class OfficeDesksController {
       throw error;
     });
     if (!response.ok) {
-      const message = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? payload.error : UNAVAILABLE_LABEL;
+      const message = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? serverText(payload.error) : UNAVAILABLE_LABEL;
       throw new Error(message);
     }
     return payload;

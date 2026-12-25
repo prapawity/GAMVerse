@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { requestSignal } from "./requestSignal";
 
 /** Longer than any normal answer. A person never waits longer than this without a way out. */
@@ -67,7 +68,7 @@ export async function requestJson<T>(url: string, options: PlainRequest): Promis
   } finally { limited.done(); }
   if (response.ok) return (answer ?? {}) as T;
   const { error, reason, suggestion } = (typeof answer === "object" && answer !== null ? answer : {}) as Record<string, unknown>;
-  const said = typeof error === "string" && error !== "" && error.length <= LONGEST_ANSWER_CHARACTERS ? error : undefined;
+  const said = typeof error === "string" && error !== "" && error.length <= LONGEST_ANSWER_CHARACTERS ? serverText(error) : undefined;
   const more = { status: response.status, ...(answer === undefined ? {} : { answer }), ...(typeof reason === "string" ? { reason } : {}), ...(typeof suggestion === "string" ? { suggestion } : {}) };
   if (response.status === HTTP_UNAUTHORIZED && !signIn) throw new PlainError(PLAIN_WORDS.signedOut, { kind: "signedOut", ...more });
   if (!said && SERVER_AWAY_STATUS.includes(response.status)) throw new PlainError(PLAIN_WORDS.away, { kind: "away", ...more });

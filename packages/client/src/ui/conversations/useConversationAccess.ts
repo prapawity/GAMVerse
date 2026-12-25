@@ -1,3 +1,4 @@
+import { serverText } from "../words/serverText";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Room } from "@colyseus/sdk";
 import { PRIVATE_ZONE_ACCESS_REQUEST_EVENT, PRIVATE_ZONE_COMMAND_EVENT, type PrivateZoneAccessSnapshot } from "@gammyverse/shared";
@@ -35,7 +36,7 @@ export function useConversationAccess(props: ConversationAccessProps) {
     const question = new DoorQuestion(requestId => scopeRoom.send(PRIVATE_ZONE_ACCESS_REQUEST_EVENT, { zoneId: owner.zoneId, requestId }));
     const dispose = observeConversationAccess(owner, scopeRoom, {
       snapshotChanged: snapshot => setAccepted({ owner, snapshot }),
-      resultReceived: result => { if (!question.answered(result.requestId, result.ok)) request.acknowledge(result.requestId, result.ok ? null : result.error || REQUEST_FAILED_LABEL); },
+      resultReceived: result => { if (!question.answered(result.requestId, result.ok)) request.acknowledge(result.requestId, result.ok ? null : (result.error ? serverText(result.error) : REQUEST_FAILED_LABEL)); },
     });
     question.ask();
     return () => { question.stop(); dispose(); };

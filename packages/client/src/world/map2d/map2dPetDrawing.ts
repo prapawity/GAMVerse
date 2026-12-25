@@ -12,6 +12,7 @@ const MS_PER_S = 1000;
 export function updateMap2dPets(pets: PetCompanions, players: ReadonlyMap<string, Map2dRenderedPlayer>, deltaS: number, heightAt?: (x: number, z: number) => number): boolean {
   let changed = pets.keepOnly(players);
   for (const [id, player] of players) {
+    if (!player.petId && !pets.get(id)) continue;
     const owner = { x: player.x, z: player.z, rotation: player.rotation, resting: Boolean(player.sittingPropId) && !player.vehicleId, dancing: player.visual.danceElapsedS !== undefined };
     changed = pets.update(id, player.petId, owner, deltaS, heightAt) || changed;
   }

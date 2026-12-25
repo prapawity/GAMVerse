@@ -10,11 +10,11 @@ export const WATER: Readonly<Record<string, PetLook>> = {
   },
   "gobkit-pet-animal006-bluetang": {
     plan: "fish", coat: { main: 0x2458e0 }, arms: { kind: "fin", c: YELLOW, tip: 0xe8a01f }, tail: { kind: "fish", c: YELLOW, c2: YELLOW }, back: { kind: "sailfin", c: NIGHT, c2: 0x2458e0 },
-    head: { size: [10, 14, 16], round: 2.4, coat: { main: 0x2f6cf0, marks: [{ at: [0, 0.05, -0.35], r: [9, 0.3, 0.3], c: 0x2f6cf0 }, { at: [0, 0.25, -0.3], r: [9, 0.75, 0.75], c: NIGHT }] }, eyes: { at: [2, 6], back: 1 }, muzzle: { size: [4, 3, 1], y: 3, c: 0x6fa0ff, mouth: NIGHT } },
+    head: { size: [12, 13, 16], round: 2.4, coat: { main: 0x3f7cff, marks: [{ at: [0, 0.62, 1], r: [0.3, 0.3, 0.8], c: YELLOW }, { at: [0, 0.05, -0.45], r: [9, 0.3, 0.3], c: 0x3f7cff }, { at: [0, 0.25, -0.45], r: [9, 0.75, 0.7], c: NIGHT }] }, eyes: { at: [2, 4], back: 1, style: "tall" }, muzzle: { size: [4, 2, 1], y: 2, c: 0x8fb8ff, mouth: NIGHT } },
   },
   "gobkit-pet-animal-anglerfish": {
     plan: "fish", coat: { main: 0x5a4496 }, arms: { kind: "fin", c: 0x7a62c0, tip: 0x3f2f70 }, tail: { kind: "fish", c: 0x5a4496, c2: 0x7a62c0 },
-    head: { size: [15, 12, 15], coat: { main: 0x5a4496, belly: 0x7a62c0 }, eyes: { at: [2, 7], back: 2, style: "glow", colour: 0x8ff8e8 }, muzzle: { size: [12, 5, 2], y: 0, c: 0x3a2a60 }, crowns: [{ kind: "lamp", c: 0xfff27a, c2: 0x7a62c0 }, { kind: "fangs", c: SNOW }], cheeks: false },
+    head: { size: [15, 12, 15], coat: { main: 0x5a4496, belly: 0x7a62c0, marks: [[0.5, 0.5, -0.4], [0.3, 0, -0.9], [0, 0.6, -0.8]].map(([x, y, z]) => ({ at: [x!, y!, z!] as const, r: [0.12, 0.16, 0.2] as const, c: 0x8ff8e8 })) }, eyes: { at: [2, 7], back: 2, style: "glow", colour: 0x8ff8e8 }, muzzle: { size: [12, 5, 2], y: 0, c: 0x3a2a60 }, crowns: [{ kind: "lamp", c: 0xfff27a, c2: 0x7a62c0 }, { kind: "fangs", c: SNOW }], cheeks: false },
   },
   "gobkit-pet-animal-shark": {
     plan: "fish", coat: { main: 0x4f86c0 }, arms: { kind: "fin", c: 0x4f86c0, tip: 0x37659a, size: 7 }, tail: { kind: "shark", c: 0x4f86c0, c2: 0x37659a }, back: { kind: "fin", c: 0x4f86c0, c2: 0x37659a },
@@ -29,19 +29,19 @@ export const WATER: Readonly<Record<string, PetLook>> = {
     head: { size: [15, 14, 15], round: 2.2, coat: { main: 0xf6c23a, belly: SNOW, marks: [{ at: [0.4, 0.9, 0], r: [0.2, 0.4, 0.2], c: 0xc07a1f }, { at: [0.5, 0.7, -0.5], r: [0.2, 0.4, 0.2], c: 0xc07a1f }] }, eyes: { at: [3, 6], back: 2 }, muzzle: { size: [5, 3, 1.4], y: 4, c: 0xffa8a0, mouth: 0x8a2a34 }, crowns: [{ kind: "spikes", c: 0xfff0c0 }] },
   },
   "gobkit-pet-animal-jellyfish": {
-    plan: "blob", hover: 2, coat: { main: 0xf07ac8 }, hem: { kind: "strings", h: 8, c: 0xffb0e0, c2: 0xc058c8 },
-    head: { size: [15, 11, 15], round: 2.4, coat: { main: 0xf07ac8, marks: [{ at: [0, -1, 0], r: [9, 0.36, 9], c: 0xffc4ea }, { at: [0.45, 0.8, 0.2], r: [0.2, 0.3, 0.24], c: 0xffc4ea }, { at: [0, 0.95, -0.5], r: [0.24, 0.3, 0.24], c: 0xffc4ea }] }, eyes: { at: [2, 3] }, muzzle: { size: [4, 1, 0.4], y: 2, c: 0xf07ac8, mouth: 0x8a2a78 } },
+    plan: "blob", hover: 2, coat: { main: 0xf07ac8 }, hem: { kind: "strings", h: 9, c: 0xffc4ea, c2: 0xc058c8 },
+    head: { size: [21, 11, 19], round: 2.2, coat: { main: 0xf07ac8, marks: [{ at: [0, -1, 0], r: [9, 0.4, 9], c: 0xffc4ea }, { at: [0.5, 0.7, 0.2], r: [0.16, 0.26, 0.2], c: 0xffc4ea }, { at: [0, 0.95, -0.5], r: [0.2, 0.3, 0.2], c: 0xffc4ea }] }, eyes: { at: [2, 4] }, muzzle: { size: [4, 1, 0.4], y: 2, c: 0xf07ac8, mouth: 0x8a2a78 } },
   },
   "gobkit-pet-animalb-seal": {
-    plan: "crawler", coat: { main: 0x9fbce8, belly: 0xeaf3ff, marks: [[0.4, 0.9, -0.2], [0.8, 0.5, -0.5], [0.3, 0.9, -0.8]].map(([x, y, z]) => ({ at: [x!, y!, z!], r: [0.2, 0.3, 0.12], c: 0x6f90c8 })) }, body: [12, 8, 16], arms: { kind: "flipper", c: 0x7fa0d8 }, tail: { kind: "fluke", c: 0x9fbce8, c2: 0x6f90c8 },
-    head: { size: [14, 11, 11], coat: { main: 0x9fbce8, marks: [{ at: [0.3, 0.9, 0], r: [0.2, 0.3, 0.3], c: 0x6f90c8 }] }, eyes: { at: [2, 4], style: "tall" }, muzzle: { size: [8, 4, 2], y: 0, c: SNOW, nose: { c: 0x2b1d33, w: 2, h: 2 }, mouth: 0x5a6a9a } },
+    plan: "crawler", coat: { main: 0x9fbce8, belly: 0xeaf3ff, marks: [[0.4, 0.9, -0.2], [0.8, 0.5, -0.5], [0.3, 0.9, -0.8]].map(([x, y, z]) => ({ at: [x!, y!, z!], r: [0.26, 0.36, 0.2], c: 0x5a7cc0 })) }, body: [12, 8, 16], arms: { kind: "flipper", c: 0x7fa0d8 }, tail: { kind: "fluke", c: 0x9fbce8, c2: 0x6f90c8 },
+    head: { size: [14, 11, 11], coat: { main: 0x9fbce8, marks: [{ at: [0.3, 0.9, 0], r: [0.24, 0.34, 0.4], c: 0x5a7cc0 }] }, eyes: { at: [2, 4], style: "tall" }, muzzle: { size: [8, 4, 2], y: 0, c: SNOW, nose: { c: 0x2b1d33, w: 2, h: 2 }, mouth: 0x5a6a9a } },
   },
   "animal-crab": {
     plan: "crawler", coat: { main: 0xf0542a }, legs: { h: 3, c: 0xf0542a }, arms: { kind: "claw", c: 0xf0542a, tip: 0xc83a1c, size: 4 },
     head: { size: [17, 8, 12], coat: { main: 0xf0542a, belly: 0xffc48a, marks: [{ at: [0.5, 0.8, -0.2], r: [0.2, 0.4, 0.24], c: 0xff8a5a }] }, eyes: { at: [1, 8], style: "frog" }, muzzle: { size: [5, 2, 0.4], y: 2, c: 0xffc48a, mouth: 0x8a2a1c }, crowns: [{ kind: "stalks", c: 0xf0542a, c2: 0xf0542a }], cheeks: false },
   },
   "quaternius-monster-crab": {
-    plan: "crawler", coat: { main: 0x7a4fd0 }, legs: { h: 3, c: 0x7a4fd0 }, arms: { kind: "claw", c: 0x2fc0b0, tip: 0x5a35a8, size: 6 }, back: { kind: "ridge", c: 0xffc93f, c2: 0xe89a24 },
-    head: { size: [17, 9, 12], coat: { main: 0x7a4fd0, belly: 0xc8a8ff, marks: [{ at: [0.6, 0.7, 0], r: [0.22, 0.4, 0.24], c: 0x2fc0b0 }] }, eyes: { at: [3, 4], colour: 0x22143f }, muzzle: { size: [6, 2, 0.4], y: 1, c: 0xc8a8ff, mouth: 0x3a1f70 }, horns: { kind: "devil", c: 0xffc93f } },
+    plan: "crawler", coat: { main: 0x6a3fc0 }, legs: { h: 3, c: 0x5a35a8 }, arms: { kind: "claw", c: 0x9a70f0, tip: 0x4a2a90, size: 5 },
+    head: { size: [18, 9, 12], coat: { main: 0x6a3fc0, belly: 0xd8c0ff }, eyes: { at: [3, 3], colour: 0x22143f }, muzzle: { size: [6, 1, 0.4], y: 1, c: 0xd8c0ff, mouth: 0x3a1f70 }, crowns: [{ kind: "crest", c: 0xffc93f, c2: 0xffe890 }] },
   },
 };

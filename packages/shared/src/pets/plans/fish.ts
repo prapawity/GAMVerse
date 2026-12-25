@@ -4,7 +4,8 @@ import { armParts } from "../petArms.js";
 import { headParts } from "../petHead.js";
 import type { PetLook } from "../petLook.js";
 import type { PetJoint } from "../petPose.js";
-import { paintBack, paintTail } from "../petTorso.js";
+import { paintTail } from "../petTail.js";
+import { paintBack } from "../petTorso.js";
 import type { PetShape } from "./shape.js";
 
 /** Fish and whales are one big head with fins. They float through the office as if it were full of water. */

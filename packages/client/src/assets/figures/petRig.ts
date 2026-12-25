@@ -16,9 +16,12 @@ export function buildPetRig(petId: string): THREE.Group {
 }
 
 const models = new Map<string, Promise<THREE.Group>>();
-/** The model all copies of a pet are made from. It is kept, as the models of the characters are. */
-export function loadPetModel(petId: string): Promise<THREE.Group> {
+/** The model all copies of a pet are made from. It is kept, as the models of the characters are; after a failure the next wish tries again. */
+export function loadPetModel(petId: string, build: (petId: string) => THREE.Group = buildPetRig): Promise<THREE.Group> {
   let model = models.get(petId);
-  if (!model) models.set(petId, model = buildInTurn(() => buildPetRig(petId)));
+  if (!model) {
+    models.set(petId, model = buildInTurn(() => build(petId)));
+    model.catch(() => models.delete(petId));
+  }
   return model;
 }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import * as THREE from "three";
 import { ART_VOXELS_PER_M, assembled, buildPet, KENNEY_PET_IDS, petLook, petPoseOf, petShows, placePet, type PetClipId } from "@gammyverse/shared";
 import { PetAnimator } from "../../assets/figures/petAnimator";
-import { buildPetRig } from "../../assets/figures/petRig";
+import { buildPetRig, loadPetModel } from "../../assets/figures/petRig";
 import type { PetOwner } from "./petCompanion";
 import { Pets3d, type PetFrame } from "./pets3d";
 
@@ -93,4 +93,11 @@ test("copies share the mesh and give back only their own bones", async () => {
   one.skeleton.boneTexture!.addEventListener("dispose", () => { bones += 1; });
   pets.dispose();
   assert.deepEqual([bones, released], [1, 0]);
+});
+
+test("a pet that could not be built is tried again, and a built one is kept", async () => {
+  await assert.rejects(loadPetModel("animal-cow", () => { throw new Error("no memory"); }), /no memory/);
+  const cow = await loadPetModel("animal-cow");
+  assert.equal(meshOf(cow).name, "pet:animal-cow");
+  assert.equal(await loadPetModel("animal-cow", () => { throw new Error("built twice"); }), cow);
 });

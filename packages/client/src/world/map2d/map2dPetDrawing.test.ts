@@ -39,6 +39,18 @@ test("the scene has one more actor for a pet, beside its owner on the ground, an
   assert.equal(actorsFor(players, pets).length, 1);
 });
 
+test("people who have no pet cost nothing", () => {
+  const asked: string[] = [], pets = new PetCompanions(), update = pets.update.bind(pets);
+  pets.update = (id, ...rest) => { asked.push(id); return update(id, ...rest); };
+  const players = new Map([["a", person({ petId: "" })], ["b", person()]]);
+  updateMap2dPets(pets, players, FRAME_S);
+  assert.deepEqual(asked, ["b"]);
+  players.set("b", person({ petId: "" }));
+  assert.equal(updateMap2dPets(pets, players, FRAME_S), true, "a pet that was sent away still leaves");
+  updateMap2dPets(pets, players, FRAME_S);
+  assert.deepEqual(asked, ["b", "b"]);
+});
+
 test("pets of people far away, and all pets on the simplified map, are left out", () => {
   const pets = new PetCompanions();
   assert.equal(actorsFor(new Map([["remote", person({ x: 200 })]]), pets).length, 0);
@@ -78,7 +90,7 @@ test("the map is drawn again while a pet moves, not while it rests", () => {
   assert.equal(updateMap2dPets(pets, players, FRAME_S), true);
   for (let i = 0; i < 200; i += 1) updateMap2dPets(pets, players, FRAME_S);
   assert.equal(updateMap2dPets(pets, players, FRAME_S), false);
-  players.set("local", person({ x: 3 }));
+  players.set("local", person({ z: 3 }));
   assert.equal(updateMap2dPets(pets, players, FRAME_S), true);
   players.clear();
   assert.equal(updateMap2dPets(pets, players, FRAME_S), true, "it leaves with its owner");

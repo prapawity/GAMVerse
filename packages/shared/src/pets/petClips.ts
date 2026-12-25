@@ -36,7 +36,8 @@ const headDown = ({ headLow }: PetMeasures, sunk: number, most: number) => max(-
 const JOY: PetPose = { eyes: "happy", mouth: true };
 const lift = (y: number, z = 0): JointPose => ({ shift: [0, y, z] });
 
-const SITTING_PITCH = 0.62, LOW_BELLY = 2;
+/** On longer legs than this a pet sinks deeper as it sits, so its tail is lifted off the floor. */
+const SITTING_PITCH = 0.62, LOW_BELLY = 2, USUAL_LEG = 3;
 const fourLegs: PlanClips = {
   stand: (at) => ({ body: lift(breath(at) * -0.6), tail: turn(0, wave(at, 2) * 0.35), ...blink(at) }),
   walk: (at) => { const s = wave(at); return { body: lift(abs(s) * 0.9), head: { shift: [0, -abs(s) * 0.5, 0], turn: [abs(s) * 0.05, 0, 0] }, tail: turn(0, s * 0.4), legFL: turn(s * 0.6), legBR: turn(s * 0.6), legFR: turn(-s * 0.6), legBL: turn(-s * 0.6) }; },
@@ -47,7 +48,7 @@ const fourLegs: PlanClips = {
     const drop = -(up - 1), over = reach * sin(SITTING_PITCH) + drop;
     // The front feet stay on the floor below the raised shoulders.
     const front: JointPose = { turn: [SITTING_PITCH, 0, 0], shift: [0, -over * cos(SITTING_PITCH), over * sin(SITTING_PITCH)] };
-    return { body: { shift: [0, drop, 1], turn: [-SITTING_PITCH, 0, 0] }, head: { shift: [0, breath(at) * 0.6, 0], turn: [SITTING_PITCH, 0, 0] }, tail: turn(SITTING_PITCH, wave(at, 2) * 0.5), legFL: front, legFR: front, ...legs((side) => turn(SITTING_PITCH - PI / 2, side * 0.3)), ...blink(at) };
+    return { body: { shift: [0, drop, 1], turn: [-SITTING_PITCH, 0, 0] }, head: { shift: [0, breath(at) * 0.6, 0], turn: [SITTING_PITCH, 0, 0] }, tail: { ...turn(SITTING_PITCH, wave(at, 2) * 0.5), shift: [0, max(0, up - USUAL_LEG) * 2, 0] }, legFL: front, legFR: front, ...legs((side) => turn(SITTING_PITCH - PI / 2, side * 0.3)), ...blink(at) };
   },
   sleep: (at, m) => { const lying = turn(-PI / 2), sunk = min(m.up, m.belly); return { body: lift(-sunk), head: lift(headDown(m, sunk, 2.4) + breath(at), 1), tail: turn(0.5, -0.9), legFL: lying, legFR: lying, legBL: lying, legBR: lying, eyes: "closed" }; },
   happy: (at) => { const h = hop(at); return { body: { shift: [0, h * 7, 0], turn: [-h * 0.12, 0, 0] }, head: lift(h * 0.8), tail: turn(-0.3, wave(at, 2) * 0.7), legFL: turn(-h * 0.9), legFR: turn(-h * 0.9), ...legs(() => turn(h * 0.9)), ...arms(h * 0.6), ...JOY }; },

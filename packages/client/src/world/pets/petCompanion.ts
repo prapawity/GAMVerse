@@ -1,14 +1,20 @@
 import type { GroundHeight, PetActivity, PetClipId } from "@gammyverse/shared";
 import { GroundFollower } from "../groundFollower";
-import { petFollowTarget, updatePetFollowPosition } from "../petFollowPosition";
+import { petFollowSide, petFollowTarget, petSideBehind, stepPetToward, type PetSide } from "../petFollowPosition";
 
 // What a pet does beside its owner, the same in the 2D map and in 3D. It is only for show: the server knows which pet
 // somebody has, and each browser lets it walk by itself.
 
 export type PetOwner = { x: number; z: number; rotation: number; /** Sits or lies down. */ resting: boolean; dancing: boolean };
 
-/** Owners who turn on the spot or take half a step do not send their pet running. */
+/** An owner who takes half a step does not send the pet running, and one who turns on the spot does not move it at all. */
 const LEASH_M = 0.75, ARRIVED_M = 0.04;
+/** After so much of a way it is clear where the owner is going, and on which side "behind" lies. */
+const REALLY_WALKED_M = 0.6;
+/** It closes this share of the gap per second, at an easy pace beside somebody who stands and a little faster than somebody who hurries. */
+const CATCHES_UP_PER_S = 7.7, EASY_M_PER_S = 3.4, FASTER_THAN_OWNER = 1.3;
+/** How soon it notices that its owner became faster, and the fastest that counts: one jump across the map is no speed. */
+const NOTICES_PER_S = 8, MOST_M_PER_S = 20;
 /** Farther away than this it does not run after its owner but is simply there again. */
 const LOST_M = 9;
 const WALKS_FROM_M_PER_S = 0.2, RUNS_FROM_M_PER_S = 5.2;
@@ -29,19 +35,32 @@ export class PetCompanion implements PetActivity {
   clip: PetClipId = "happy";
   stride = 0;
   private following = false;
+  private side: PetSide;
+  /** Where the owner was when their way was last looked at, and in the last frame; and their usual speed since. */
+  private wayX: number;
+  private wayZ: number;
+  private lastX: number;
+  private lastZ: number;
+  private ownerSpeed = 0;
   private stillS = 0;
   private greetingS = GREETING_S;
 
-  constructor(readonly petId: string, private readonly ownerId: string, owner: PetOwner) {
-    ({ x: this.x, z: this.z } = petFollowTarget(owner, owner.rotation, ownerId));
+  constructor(readonly petId: string, ownerId: string, owner: PetOwner) {
+    this.side = petSideBehind(Math.sin(owner.rotation), Math.cos(owner.rotation), petFollowSide(ownerId));
+    ({ x: this.x, z: this.z } = petFollowTarget(owner, this.side));
+    this.wayX = this.lastX = owner.x;
+    this.wayZ = this.lastZ = owner.z;
     this.rotation = owner.rotation;
   }
 
   /** One frame. @returns whether the pet moved or began something else */
   update(owner: PetOwner, deltaS: number, atOnce = false): boolean {
-    const { x, z, rotation, clip } = this, target = petFollowTarget(owner, owner.rotation, this.ownerId), gapM = Math.hypot(target.x - x, target.z - z), jumps = atOnce || gapM > LOST_M;
+    const { x, z, rotation, clip } = this;
+    this.watch(owner, deltaS);
+    const target = petFollowTarget(owner, this.side), gapM = Math.hypot(target.x - x, target.z - z), jumps = atOnce || gapM > LOST_M;
     if (gapM > LEASH_M) this.following = true;
-    if (this.following || jumps) updatePetFollowPosition(this, target, deltaS, jumps);
+    if (jumps) { this.x = target.x; this.z = target.z; }
+    else if (this.following) stepPetToward(this, target, owner, deltaS * Math.min(gapM * CATCHES_UP_PER_S, Math.max(EASY_M_PER_S, this.ownerSpeed * FASTER_THAN_OWNER)));
     if (jumps || gapM < ARRIVED_M) this.following = false;
     const wayM = jumps ? 0 : Math.hypot(this.x - x, this.z - z), speed = deltaS > 0 ? wayM / deltaS : 0;
     this.greetingS = Math.max(0, this.greetingS - deltaS);
@@ -56,6 +75,16 @@ export class PetCompanion implements PetActivity {
     }
     this.turnTo(speed > WALKS_FROM_M_PER_S ? Math.atan2(this.x - x, this.z - z) : owner.rotation, jumps ? Infinity : deltaS);
     return x !== this.x || z !== this.z || rotation !== this.rotation || clip !== this.clip;
+  }
+
+  /** Learns from the owner's steps how fast they are and which side of them is behind. Turning on the spot tells nothing. */
+  private watch({ x, z }: PetOwner, deltaS: number): void {
+    const stepM = Math.hypot(x - this.lastX, z - this.lastZ), dx = x - this.wayX, dz = z - this.wayZ;
+    if (deltaS > 0) this.ownerSpeed += (Math.min(stepM / deltaS, MOST_M_PER_S) - this.ownerSpeed) * (1 - Math.exp(-NOTICES_PER_S * deltaS));
+    this.lastX = x; this.lastZ = z;
+    if (Math.hypot(dx, dz) < REALLY_WALKED_M) return;
+    this.side = petSideBehind(dx, dz, this.side);
+    this.wayX = x; this.wayZ = z;
   }
 
   private stillClip({ dancing, resting }: PetOwner): PetClipId {

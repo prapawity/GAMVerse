@@ -1,4 +1,4 @@
-import { facingOf, PET_CLIPS, petClipAt, petFrame, petLook, petPoseOf, petSprite, petSpriteParts, type PetActivity, type PetSpriteParts } from "@gammyverse/shared";
+import { facingOf, PET_CLIPS, petClipAt, petFrame, petLook, petPoseOf, petSeen, petSprite, petSpriteParts, type PetActivity, type PetSpriteParts } from "@gammyverse/shared";
 import { FigurePictures, type FigureDrawing } from "./figurePictures";
 
 // Pets on the 2D map, painted from the same figures and poses as in 3D.
@@ -18,6 +18,6 @@ export function drawPet(ctx: CanvasRenderingContext2D, petId: string, activity: 
   const { clip } = activity, frame = petFrame(clip, petClipAt(activity, timeS, shift)), facing = facingOf(rotationRad);
   return pictures.draw(ctx, `${petId}|${facing}`, `${clip}${frame}`, () => {
     const own = partsOf(petId);
-    return petSprite(own, petPoseOf(facing % 2 ? own.side : own.front, clip, frame / PET_CLIPS[clip].frames), facing);
+    return petSprite(own, petPoseOf(petSeen(own, facing), clip, frame / PET_CLIPS[clip].frames), facing);
   }, drawing);
 }

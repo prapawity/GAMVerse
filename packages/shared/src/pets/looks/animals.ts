@@ -28,8 +28,8 @@ export const ANIMALS: Readonly<Record<string, PetLook>> = {
     head: { size: [15, 11, 11], coat: { main: 0xe8602a, marks: [cheeks(CREAM)] }, eyes: { at: [2, 5] }, muzzle: { size: [4, 3, 3], y: 1, c: CREAM, nose: { c: INK, w: 2, h: 2 }, mouth: LIP }, ears: { kind: "point", c: 0xe8602a, inner: 0x8f2f1c, tip: DARK, size: 7 } },
   },
   "gobkit-pet-animal006-fox": {
-    plan: "fourLegs", coat: { main: 0xf6f4ff, belly: 0xc6d3f7 }, body: [10, 7, 12], legs: { h: 3, foot: 0x9fb2e6 }, tail: { kind: "bushy", c: 0xf6f4ff, c2: 0x9fb2e6 },
-    head: { size: [15, 11, 11], coat: { main: 0xf6f4ff, marks: [{ at: [0, 1, 0.2], r: [0.5, 0.4, 0.9], c: 0xc6d3f7 }] }, eyes: { at: [2, 5], colour: 0x2b4f8f }, muzzle: { size: [4, 3, 3], y: 1, c: SNOW, nose: { c: INK, w: 2, h: 2 }, mouth: LIP }, ears: { kind: "point", c: 0xf6f4ff, inner: 0xb9c6f0, tip: 0x9fb2e6, size: 6 } },
+    plan: "fourLegs", coat: { main: 0xfbf9ff, belly: 0xd8e2ff }, body: [9, 7, 11], legs: { h: 2, foot: 0xa9bcf0 }, tail: { kind: "bushy", c: 0xfbf9ff, c2: 0xa9bcf0, size: 1.25 },
+    head: { size: [15, 11, 11], coat: { main: 0xfbf9ff, marks: [{ at: [0.95, -0.5, 0], r: [0.4, 0.5, 0.8], c: 0xd8e2ff }] }, eyes: { at: [2, 4], colour: 0x5a3010 }, muzzle: { size: [4, 3, 3.4], y: 1, c: SNOW, nose: { c: INK, w: 2, h: 2 }, mouth: LIP }, ears: { kind: "point", c: 0xe4ebff, inner: 0xffa0b0, size: 5 } },
   },
   "animal-tiger": {
     plan: "fourLegs", coat: { main: 0xf58a24, belly: CREAM, stripes: { c: DARK, count: 5, share: 0.42, reach: 1.4 } }, body: [11, 8, 13], legs: { h: 3, foot: CREAM }, tail: { kind: "ringed", c: 0xf58a24, c2: DARK },
@@ -44,7 +44,7 @@ export const ANIMALS: Readonly<Record<string, PetLook>> = {
     head: { size: [14, 12, 10], eyes: { at: [2, 5], colour: 0x5a3010 }, muzzle: { size: [7, 4, 2], y: 1, c: 0xffd9a0, nose: { c: DARK, w: 3, h: 2 }, mouth: LIP }, ears: { kind: "round", c: 0xe08a3c, size: 4 }, crowns: [{ kind: "mane", c: 0x4a2a33, c2: 0x34202c }, { kind: "tuft", c: 0x4a2a33, c2: 0x34202c }] },
   },
   "animal-elephant": {
-    plan: "fourLegs", coat: { main: 0x7f97d6 }, body: [13, 9, 13], legs: { h: 3, w: 4, foot: CREAM }, tail: { kind: "tuft", c: 0x6679b4, c2: 0x3f4a80 },
+    plan: "fourLegs", coat: { main: 0x7f97d6, marks: [{ at: [0.5, 0.5, -1], r: [0.24, 0.3, 0.7], c: 0x5a6dae }, { at: [0, 0.9, -0.5], r: [0.2, 0.5, 0.3], c: 0x5a6dae }] }, body: [13, 9, 13], legs: { h: 3, w: 4, foot: CREAM }, tail: { kind: "tuft", c: 0x6679b4, c2: 0x3f4a80 },
     head: { size: [15, 13, 11], eyes: { at: [3, 6] }, muzzle: { size: [5, 5, 3], y: 1, c: 0x7f97d6, trunk: 0x7f97d6, tusks: CREAM }, ears: { kind: "fan", c: 0x6679b4, inner: 0xf2a7b8, size: 7 } },
   },
   "gobkit-pet-animal006-elephant": {
@@ -52,36 +52,36 @@ export const ANIMALS: Readonly<Record<string, PetLook>> = {
     head: { size: [15, 13, 11], up: 1, eyes: { at: [3, 6] }, muzzle: { size: [5, 5, 3], y: 1, c: 0xd58fb8, trunk: 0xd58fb8 }, ears: { kind: "fan", c: 0xb8709c, inner: 0xffd0dc, size: 8 }, crowns: [{ kind: "tuft", c: 0x8a4a78, c2: 0x8a4a78 }] },
   },
   "animal-giraffe": {
-    plan: "fourLegs", coat: { main: 0xf6c452, belly: CREAM, marks: [[0.7, 0.5, 0.7], [0.9, 0.1, 0], [0.5, 0.9, 0], [0.9, 0.3, -0.75], [0.3, 0.9, -0.8]].map(([x, y, z]) => ({ at: [x!, y!, z!], r: [0.36, 0.42, 0.26], c: 0xb8662a })) }, body: [9, 7, 11], legs: { h: 4, w: 2.4, foot: 0x7a4424 }, tail: { kind: "tuft", c: 0xf6c452, c2: 0x7a4424 },
-    head: { size: [12, 9, 9], up: 5, eyes: { at: [2, 4] }, muzzle: { size: [6, 4, 3], y: 0, c: CREAM, nostrils: 0x8a5a3a }, ears: { kind: "side", c: 0xf6c452, size: 4 }, horns: { kind: "stub", c: 0xf6c452, tip: 0x7a4424 } },
+    plan: "fourLegs", coat: { main: 0xf6c452, belly: CREAM, marks: [[0.7, 0.5, 0.7], [0.9, 0.1, 0], [0.5, 0.9, 0], [0.9, 0.3, -0.75], [0.3, 0.9, -0.8]].map(([x, y, z]) => ({ at: [x!, y!, z!], r: [0.36, 0.42, 0.26], c: 0xb8662a })) }, body: [8, 5, 11], legs: { h: 4, w: 2.4, foot: 0x7a4424 }, tail: { kind: "tuft", c: 0xf6c452, c2: 0x7a4424 },
+    head: { size: [10, 7, 7], up: 8, ahead: -1, neck: 2.2, eyes: { at: [1, 3], style: "small" }, muzzle: { size: [6, 3, 2.4], y: 0, c: CREAM, nostrils: 0x8a5a3a }, ears: { kind: "side", c: 0xf6c452, size: 3 }, horns: { kind: "stub", c: 0xf6c452, tip: 0x7a4424 } },
   },
   "gobkit-pet-animal006-zebra": {
     plan: "fourLegs", coat: { main: 0xfdf8ef, stripes: { c: DARK, count: 6, share: 0.46 } }, body: [9, 7, 12], legs: { h: 4, w: 2.4, foot: DARK }, tail: { kind: "tuft", c: 0xfdf8ef, c2: DARK },
     head: { size: [13, 12, 11], coat: { main: 0xfdf8ef, marks: [...strokes(DARK), { at: [1, 0.45, 0.1], r: [0.3, 0.1, 0.6], c: DARK }] }, eyes: { at: [2, 6] }, muzzle: { size: [8, 5, 3], y: 0, c: 0x5a4660, nostrils: DARK }, ears: { kind: "point", c: 0xfdf8ef, size: 5 }, crowns: [{ kind: "ridge", c: DARK, c2: 0xfdf8ef }] },
   },
   "gobkit-pet-animal-hippo": {
-    plan: "fourLegs", coat: { main: 0x8f73c0, belly: 0xd9a8c8 }, body: [13, 9, 13], legs: { h: 2, w: 4, foot: 0x6a4f9a }, tail: { kind: "stub", c: 0x8f73c0 },
-    head: { size: [14, 11, 10], eyes: { at: [3, 6] }, muzzle: { size: [15, 6, 4], y: -1, c: 0xd9b4ea, nostrils: 0x5a3f86 }, ears: { kind: "round", c: 0x8f73c0, size: 5 }, crowns: [{ kind: "fangs", c: SNOW }] },
+    plan: "fourLegs", coat: { main: 0x8f73c0, belly: 0xd9a8c8, marks: [{ at: [0.5, 0.45, -0.9], r: [0.2, 0.26, 0.6], c: 0x674a9c }, { at: [0, 0.85, -0.7], r: [0.16, 0.3, 0.4], c: 0x674a9c }] }, body: [13, 9, 13], legs: { h: 2, w: 4, foot: 0x6a4f9a }, tail: { kind: "stub", c: 0x8f73c0, c2: 0x5a3f8c },
+    head: { size: [14, 11, 10], up: 1, eyes: { at: [3, 7] }, muzzle: { size: [15, 6, 4], y: -1, c: 0xd9b4ea, nostrils: 0x5a3f86 }, ears: { kind: "round", c: 0x8f73c0, size: 5 }, crowns: [{ kind: "fangs", c: SNOW }] },
   },
   "gobkit-pet-animal-rhino": {
-    plan: "fourLegs", coat: { main: 0x7ba7b5, belly: 0xc3dcd9, marks: [{ at: [0, 0.4, 0.42], r: [3, 3, 0.09], c: 0x5c8595 }, { at: [0, 0.4, -0.4], r: [3, 3, 0.09], c: 0x5c8595 }] }, body: [13, 9, 14], legs: { h: 3, w: 4, foot: 0x5c8595 }, tail: { kind: "stub", c: 0x7ba7b5 },
-    head: { size: [14, 11, 11], eyes: { at: [3, 5] }, muzzle: { size: [9, 5, 3], y: 0, c: 0x9cc3cc, nostrils: 0x3f6474 }, ears: { kind: "point", c: 0x7ba7b5, size: 4 }, horns: { kind: "nose", c: CREAM } },
+    plan: "fourLegs", coat: { main: 0x6f9fb8, belly: 0xc3dcd9, marks: [{ at: [0, 0.9, -1], r: [0.2, 1.6, 0.4], c: 0x4a7288 }, { at: [0, 0.4, 0.42], r: [3, 3, 0.09], c: 0x5c8595 }, { at: [0, 0.4, -0.4], r: [3, 3, 0.09], c: 0x5c8595 }] }, body: [13, 9, 14], legs: { h: 3, w: 4, foot: 0x5c8595 }, tail: { kind: "stub", c: 0x6f9fb8, c2: 0x4a7288 },
+    head: { size: [14, 11, 11], coat: { main: 0x6f9fb8, marks: [{ at: [0, 0, -1], r: [0.8, 0.14, 0.4], c: 0x4a7288 }] }, eyes: { at: [3, 5] }, muzzle: { size: [9, 5, 3], y: 0, c: 0x9cc3cc, nostrils: 0x3f6474 }, ears: { kind: "point", c: 0x6f9fb8, size: 4 }, horns: { kind: "nose", c: CREAM } },
   },
   "animal-panda": {
-    plan: "fourLegs", coat: { main: 0xfdf8ef, marks: [{ at: [0, 0, 0.75], r: [3, 3, 0.42], c: DARK }] }, body: [12, 8, 12], legs: { h: 3, w: 4, c: DARK, foot: 0x2a1c2c }, tail: { kind: "puff", c: 0xfdf8ef },
-    head: { size: [16, 13, 11], coat: { main: 0xfdf8ef, marks: [{ at: [0.46, 0.02, 1], r: [0.3, 0.42, 0.9], c: DARK }] }, eyes: { at: [2, 5], colour: 0x120a18 }, muzzle: { size: [5, 3, 1], y: 1, c: SNOW, nose: { c: INK, w: 3, h: 1 }, mouth: LIP }, ears: { kind: "round", c: DARK, inner: DARK, size: 6 } },
+    plan: "fourLegs", coat: { main: 0xfdf8ef, marks: [{ at: [0, 0, 0.5], r: [3, 3, 0.5], c: DARK }] }, body: [12, 8, 13], legs: { h: 3, w: 4, c: DARK, foot: 0x2a1c2c }, tail: { kind: "puff", c: 0xfdf8ef },
+    head: { size: [16, 13, 11], coat: { main: 0xfdf8ef, marks: [{ at: [0.46, 0.02, 1], r: [0.3, 0.42, 0.9], c: DARK }] }, eyes: { at: [2, 5], colour: 0x120a18, rim: false }, muzzle: { size: [5, 3, 1], y: 1, c: SNOW, nose: { c: INK, w: 3, h: 1 }, mouth: LIP }, ears: { kind: "round", c: DARK, inner: DARK, size: 6 } },
   },
   "animal-polar": {
-    plan: "fourLegs", coat: { main: 0xf3f8ff, belly: 0xb9d3f5 }, body: [13, 9, 14], legs: { h: 3, w: 4, foot: 0xb9d3f5 }, tail: { kind: "puff", c: 0xf3f8ff },
+    plan: "fourLegs", coat: { main: 0xf3f8ff, belly: 0xa9c8f2 }, body: [13, 9, 14], legs: { h: 3, w: 4, foot: 0x9dbdea }, tail: { kind: "puff", c: 0xa9c8f2 },
     head: { size: [15, 12, 11], eyes: { at: [2, 6] }, muzzle: { size: [7, 5, 3], y: 1, c: SNOW, nose: { c: INK, w: 4, h: 2 }, mouth: 0x44527a }, ears: { kind: "round", c: 0xf3f8ff, inner: 0x9dbdea, size: 5 } },
   },
   "animal-koala": {
-    plan: "fourLegs", coat: { main: 0x8f9fd0, belly: 0xf1edf8 }, body: [11, 8, 11], legs: { h: 2, w: 3.4, foot: 0x6a78ac }, tail: { kind: "stub", c: 0x8f9fd0 },
+    plan: "fourLegs", coat: { main: 0x8f9fd0, belly: 0xf1edf8, marks: [{ at: [0, -0.35, -1], r: [0.66, 0.6, 0.6], c: 0xf1edf8 }] }, body: [11, 8, 11], legs: { h: 2, w: 3.4, foot: 0x6a78ac }, tail: { kind: "stub", c: 0x8f9fd0, c2: 0x6a78ac },
     head: { size: [15, 12, 11], eyes: { at: [3, 5] }, muzzle: { size: [4, 6, 1.4], y: 2, c: 0x4a4064, nose: { c: 0x352c4c, w: 4, h: 4 } }, ears: { kind: "round", c: 0x8f9fd0, inner: 0xfbf4ff, size: 9 } },
   },
   "animal-monkey": {
     plan: "imp", coat: { main: 0x9a5830, marks: [{ at: [0, -0.1, 1], r: [0.6, 0.8, 0.5], c: 0xf6cf9c }] }, body: [9, 8, 7], legs: { h: 3, w: 3, foot: 0xf6cf9c }, arms: { kind: "arm", c: 0x9a5830, tip: 0xf6cf9c, size: 7 }, tail: { kind: "monkey", c: 0x9a5830 },
-    head: { size: [14, 12, 11], coat: { main: 0x9a5830, marks: [{ at: [0.34, 0.12, 1], r: [0.42, 0.5, 0.6], c: 0xf6cf9c }, { at: [0, -0.6, 1], r: [0.66, 0.5, 0.6], c: 0xf6cf9c }] }, eyes: { at: [1, 5] }, muzzle: { size: [7, 4, 1.4], y: 0, c: 0xf6cf9c, nostrils: 0x9a5830, mouth: LIP }, ears: { kind: "side", c: 0x9a5830, inner: 0xf6cf9c, size: 3 }, crowns: [{ kind: "tuft", c: 0x7a4020, c2: 0x7a4020 }] },
+    head: { size: [14, 12, 11], coat: { main: 0x9a5830, marks: [{ at: [0.34, 0.12, 1], r: [0.42, 0.5, 0.6], c: 0xf6cf9c }, { at: [0, -0.6, 1], r: [0.66, 0.5, 0.6], c: 0xf6cf9c }] }, eyes: { at: [1, 5] }, muzzle: { size: [7, 4, 1.4], y: 0, c: 0xf6cf9c, nostrils: 0x9a5830, mouth: LIP }, ears: { kind: "side", c: 0xb8703c, inner: 0xf6cf9c, size: 4 }, crowns: [{ kind: "tuft", c: 0x7a4020, c2: 0x7a4020 }] },
   },
   "animal-deer": {
     plan: "fourLegs", coat: { main: 0xb86c38, belly: CREAM, marks: [[0.7, 0.8, 0.5], [0.7, 0.7, -0.1], [0.7, 0.8, -0.6], [0.95, 0.3, 0.2], [0.95, 0.3, -0.4]].map(([x, y, z]) => ({ at: [x!, y!, z!], r: [0.24, 0.2, 0.12], c: CREAM })) }, body: [9, 7, 12], legs: { h: 4, w: 2.4, foot: 0x5a3024 }, tail: { kind: "puff", c: CREAM },
@@ -92,7 +92,7 @@ export const ANIMALS: Readonly<Record<string, PetLook>> = {
     head: { size: [14, 12, 10], coat: { main: 0xe39c58, marks: [{ at: [0, 0.9, 0.5], r: [0.4, 0.4, 0.8], c: 0xc47a3a }] }, eyes: { at: [2, 5], style: "tall" }, muzzle: { size: [5, 4, 2], y: 0, c: SNOW, nose: { c: ROSE, w: 2, h: 2 } }, ears: { kind: "side", c: 0xe39c58, inner: 0xffc6c0, size: 6 }, crowns: [{ kind: "flower", c: 0xff5f86, c2: 0xffe066 }] },
   },
   "animal-bunny": {
-    plan: "fourLegs", coat: { main: 0xfff6ea }, body: [9, 7, 9], legs: { h: 2 }, tail: { kind: "puff", c: SNOW },
+    plan: "fourLegs", coat: { main: 0xfff6ea }, body: [9, 7, 9], legs: { h: 2 }, tail: { kind: "puff", c: 0xffc2d0 },
     head: { size: [14, 11, 10], eyes: { at: [2, 4], colour: 0x7a2440 }, muzzle: { size: [5, 3, 1], y: 1, c: SNOW, nose: { c: 0xff7a92, w: 2, h: 1 }, mouth: 0xb8485c }, ears: { kind: "long", c: 0xfff6ea, size: 9 } },
   },
   "gobkit-pet-animal006-hare": {
@@ -103,13 +103,14 @@ export const ANIMALS: Readonly<Record<string, PetLook>> = {
     plan: "fourLegs", coat: { main: 0x935a30, belly: 0xd39a5c }, body: [12, 8, 11], legs: { h: 2, foot: 0x4a2c26 }, tail: { kind: "flat", c: 0x5a3a34, c2: 0x452a28 },
     head: { size: [15, 12, 11], eyes: { at: [2, 6] }, muzzle: { size: [8, 4, 2], y: 2, c: 0xd39a5c, nose: { c: INK, w: 4, h: 2 } }, ears: { kind: "round", c: 0x935a30, inner: 0x5a3a34, size: 4 }, crowns: [{ kind: "buckteeth", c: SNOW }] },
   },
+  // It stands up and looks around, as marmots do before their burrow.
   "gobkit-pet-animalb-marmot": {
-    plan: "fourLegs", coat: { main: 0xd09a50, belly: 0xffe0a6 }, body: [12, 8, 12], legs: { h: 2, foot: 0x6d4630 }, tail: { kind: "bushy", c: 0xa8743a, c2: 0x6d4630 },
-    head: { size: [14, 11, 11], coat: { main: 0xd09a50, marks: [{ at: [0, 1, 0.2], r: [0.95, 0.75, 1.2], c: 0x6d4630 }] }, eyes: { at: [2, 4] }, muzzle: { size: [6, 4, 2], y: 1, c: 0xffe0a6, nose: { c: INK, w: 2, h: 1 } }, ears: { kind: "round", c: 0x6d4630, inner: 0xd09a50, size: 4 }, crowns: [{ kind: "buckteeth", c: SNOW }] },
+    plan: "imp", coat: { main: 0xc98a48, marks: [{ at: [0, -0.1, 1], r: [0.62, 0.95, 0.6], c: 0xffdf9f }, { at: [0, 0.1, -1], r: [0.5, 0.9, 0.5], c: 0x7a4a30 }] }, body: [14, 10, 11], legs: { h: 1.6, w: 4, foot: 0x5a3424 }, arms: { kind: "paws", c: 0xb0743a, tip: 0x5a3424 }, tail: { kind: "stub", c: 0x7a4a30, c2: 0x5a3424 },
+    head: { size: [13, 10, 11], coat: { main: 0xc98a48, marks: [{ at: [0, 1, -0.1], r: [0.9, 0.6, 1], c: 0x7a4a30 }] }, eyes: { at: [3, 4] }, muzzle: { size: [6, 4, 2], y: 1, c: 0xffdf9f, nose: { c: INK, w: 2, h: 1 } }, ears: { kind: "round", c: 0x7a4a30, inner: 0xe0a868, size: 4 }, crowns: [{ kind: "buckteeth", c: SNOW }] },
   },
   "gobkit-pet-animal006-squirrel": {
-    plan: "fourLegs", coat: { main: 0xcf5a26, belly: CREAM }, body: [8, 7, 9], legs: { h: 2, foot: 0x8f3818 }, tail: { kind: "squirrel", c: 0xb84a1e, c2: 0xf0914a },
-    head: { size: [14, 11, 10], coat: { main: 0xcf5a26, marks: [{ at: [0, -0.7, 0.9], r: [0.55, 0.55, 0.5], c: CREAM }] }, eyes: { at: [2, 4] }, muzzle: { size: [5, 3, 1.4], y: 1, c: CREAM, nose: { c: INK, w: 2, h: 1 }, mouth: LIP }, ears: { kind: "tuft", c: 0xcf5a26, tip: 0x8f3818, size: 4 } },
+    plan: "imp", coat: { main: 0xc8662c, marks: [{ at: [0, -0.1, 1], r: [0.6, 0.9, 0.6], c: 0xffe2b8 }] }, body: [9, 8, 8], legs: { h: 1.6, w: 3.4, foot: 0x7a3820 }, arms: { kind: "nut", c: 0xc8662c, tip: 0x7a3820 }, tail: { kind: "squirrel", c: 0x98441f, c2: 0xf0a058 },
+    head: { size: [13, 10, 10], coat: { main: 0xc8662c }, eyes: { at: [2, 4] }, muzzle: { size: [4, 3, 1.4], y: 1, c: 0xffdcae, nose: { c: INK, w: 2, h: 1 }, mouth: LIP }, ears: { kind: "tuft", c: 0xc8662c, tip: 0x4a2220, size: 5 } },
   },
   "gobkit-pet-animal006-hedgehog": {
     plan: "fourLegs", coat: { main: 0xf6d29c }, body: [11, 8, 11], legs: { h: 2, foot: 0xc98a5a }, back: { kind: "quills", c: 0x7a4c34, c2: 0xb98450 },
@@ -120,7 +121,7 @@ export const ANIMALS: Readonly<Record<string, PetLook>> = {
     head: { size: [13, 10, 11], eyes: { at: [2, 4] }, muzzle: { size: [5, 3, 3], y: 1, c: 0xf0e4fa, nose: { c: 0xff6f86, w: 2, h: 2 }, mouth: LIP }, ears: { kind: "round", c: 0xa890cc, inner: 0xffb0c0, size: 9 } },
   },
   "gobkit-pet-animal-platypus": {
-    plan: "fourLegs", coat: { main: 0x8a5236, belly: 0xd8a070 }, body: [12, 7, 13], legs: { h: 2, foot: 0xf09a3a }, tail: { kind: "flat", c: 0x6a3a28, c2: 0x55301f },
+    plan: "fourLegs", coat: { main: 0x8a5236, belly: 0xd8a070, marks: [{ at: [0, 0.6, -0.9], r: [0.5, 0.36, 0.5], c: 0xc08050 }] }, body: [12, 7, 13], legs: { h: 2, foot: 0xf09a3a }, tail: { kind: "flat", c: 0x6a3a28, c2: 0x55301f },
     head: { size: [14, 10, 11], eyes: { at: [2, 4], style: "small" }, beak: { kind: "flat", y: 0, c: 0x6f8fe0 } },
   },
   "gobkit-pet-animal-red": {
@@ -128,8 +129,8 @@ export const ANIMALS: Readonly<Record<string, PetLook>> = {
     head: { size: [15, 11, 11], coat: { main: 0xc94a24, marks: [{ at: [0.7, 0.62, 1], r: [0.26, 0.24, 0.6], c: CREAM }, cheeks(CREAM), { at: [0, -0.6, 1], r: [0.4, 0.5, 0.5], c: CREAM }] }, eyes: { at: [2, 4] }, muzzle: { size: [4, 3, 2], y: 1, c: CREAM, nose: { c: INK, w: 2, h: 1 }, mouth: LIP }, ears: { kind: "round", c: CREAM, inner: 0xc94a24, size: 6 } },
   },
   "gobkit-pet-animalb-blue": {
-    plan: "fourLegs", coat: { main: 0x2f86ea, belly: 0xa6e0ff, marks: [[0.4, 0.9, 0.2], [0.8, 0.6, -0.5], [0, 0.95, -0.7]].map(([x, y, z]) => ({ at: [x!, y!, z!], r: [0.26, 0.4, 0.22], c: 0x1e2a6a })) }, body: [13, 6, 10], legs: { h: 1.6, w: 4, foot: 0xffb03a },
-    head: { size: [15, 8, 10], coat: { main: 0x2f86ea, belly: 0xa6e0ff }, eyes: { at: [1, 8], style: "frog" }, muzzle: { size: [9, 2, 0.6], y: 1, c: 0xa6e0ff, mouth: 0x1e2a6a }, crowns: [{ kind: "stalks", c: 0x2f86ea, c2: 0x2f86ea }], cheeks: false },
+    plan: "fourLegs", coat: { main: 0x2f86ea, belly: 0xa6e0ff, marks: [[0.4, 0.9, 0.2], [0.8, 0.6, -0.5], [0, 0.95, -0.7]].map(([x, y, z]) => ({ at: [x!, y!, z!], r: [0.3, 0.44, 0.3], c: 0x1e3a9a })) }, body: [12, 5, 11], legs: { h: 1.6, w: 3, kind: "frog", foot: 0x5fb8ff },
+    head: { size: [16, 8, 10], coat: { main: 0x2f86ea, belly: 0xc4f0ff, marks: [{ at: [0, -0.36, 1], r: [0.84, 0.13, 0.5], c: 0x16205a }] }, eyes: { at: [2, 8], style: "frog" }, crowns: [{ kind: "stalks", c: 0x2f86ea, c2: 0x2f86ea }], cheeks: 0xff7f8f },
   },
   "animal-caterpillar": {
     plan: "crawler", coat: { main: 0x5fb83a, belly: 0xb4e25a }, body: [10, 8, 6], legs: { h: 1, foot: 0x3f7f34 }, tail: { kind: "sting", c: 0xff7aa8 },

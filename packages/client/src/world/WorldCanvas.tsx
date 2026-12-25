@@ -3270,7 +3270,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const avatarModel = animation?.model;
         if (avatarModel) setGhostModelOpacity(avatarModel, ghostSessionIdsRef.current.has(id));
 
-        if (framePolicy.update3dAnimation) pets.update(id, petId, { x: renderX, z: renderZ, rotation: player.rotation, resting: Boolean(sittingProp), dancing },
+        if (framePolicy.update3dAnimation && (petId || pets.has(id))) pets.update(id, petId, { x: renderX, z: renderZ, rotation: player.rotation, resting: Boolean(sittingProp), dancing },
           { deltaS: delta, heightAt: groundY, motion: !reduceMotion, idle: idleAnimationsEnabledRef.current, atOnce: resume3d });
 
         if (vehicleIds.get(id) !== vehicleId) {

@@ -22,6 +22,7 @@ export class Pets3d {
   private readonly shown = new Map<string, ShownPet>();
   constructor(private readonly scene: THREE.Object3D, private readonly load: (petId: string) => Promise<THREE.Group> = loadPetModel) {}
 
+  has(ownerId: string): boolean { return this.shown.has(ownerId); }
   /** One frame of somebody's pet; without a pet id the old one goes. */
   update(ownerId: string, petId: string, owner: PetOwner, { deltaS, heightAt, motion, idle, atOnce }: PetFrame): void {
     this.companions.update(ownerId, petId, owner, deltaS, heightAt, atOnce);

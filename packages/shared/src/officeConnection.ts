@@ -11,9 +11,12 @@ export const SERVER_RESTART_CLOSE_CODE = 4001;
 export const OFFICE_DELETED_CLOSE_CODE = 4004;
 /** The same account opened the office somewhere else. Coming back by itself would throw that session out. */
 export const SESSION_REPLACED_CLOSE_CODE = 4011;
+/** The person is no longer a member, and for nothing else: the app takes the office off their list. */
 export const ACCESS_REVOKED_CLOSE_CODE = 4012;
 /** The sign-in of this connection ended, for example by a new password. A tab with the new sign-in comes back. */
 export const SIGN_IN_CHANGED_CLOSE_CODE = 4013;
+/** The furniture leaves this person no free place to stand. They are still a member, so the app tries again. */
+export const NO_PLACE_CLOSE_CODE = 4014;
 
 /** Why a join was refused. Colyseus hands the number to the browser as the HTTP status, so they are HTTP statuses. */
 export const OFFICE_JOIN_REFUSAL = {

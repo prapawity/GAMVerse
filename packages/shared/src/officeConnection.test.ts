@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  ACCESS_REVOKED_CLOSE_CODE, APP_VERSION, OFFICE_DELETED_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE,
+  ACCESS_REVOKED_CLOSE_CODE, APP_VERSION, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, SERVER_RESTART_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE,
   SIGN_IN_CHANGED_CLOSE_CODE, isMapRevision, isOfficeId, isOfficeRoleChange, isServerVersion, readOfficeJoinOptions,
 } from "./index.js";
 
@@ -12,7 +12,7 @@ const COLYSEUS_SERVER_SHUTDOWN = 4001;
 const COLYSEUS_CLOSE_CODES = [1000, 1001, 1005, 1006, 4000, 4001, 4002, 4003, 4010];
 
 test("the app's own close codes never collide with one that Colyseus uses", () => {
-  const own = [OFFICE_DELETED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, ACCESS_REVOKED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE];
+  const own = [OFFICE_DELETED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE, ACCESS_REVOKED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, NO_PLACE_CLOSE_CODE];
   assert.equal(new Set(own).size, own.length);
   for (const code of own) assert.equal(COLYSEUS_CLOSE_CODES.includes(code), false, `${code} belongs to Colyseus`);
   assert.equal(SERVER_RESTART_CLOSE_CODE, COLYSEUS_SERVER_SHUTDOWN);

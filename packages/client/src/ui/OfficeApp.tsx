@@ -132,7 +132,7 @@ import { playSocialNotificationSound, unlockSocialNotificationAudio } from "../a
 import { unlockMovementAudio } from "../audio/movementSounds";
 import { setNoiseReduction, type NoiseReductionResult } from "../audio/noiseReduction";
 import { DROP_EVENT_LABEL, LEAVE_EVENT_LABEL, CONSENTED_CLOSE_CODE, installOfficeReconnection } from "./connection/officeReconnection";
-import { endOfClose, endOfFailedJoin, joinInTime, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
+import { endOfClose, endOfFailedJoin, joinInTime, messageOfClose, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
 import { useOfficeRejoin } from "./connection/useOfficeRejoin";
 import { ConnectionBanner } from "./connection/ConnectionBanner";
 import { OFFICE_GONE_TEXT, type ConnectionAction, type ConnectionStatus } from "./connection/connectionBannerView";
@@ -2993,7 +2993,7 @@ export function OfficeApp() {
           setMapEditLockRequestPending(false);
           setMapEditMode(false);
           setMapEditBaseline(null);
-          officeLost(endOfClose(code));
+          officeLost(endOfClose(code), messageOfClose(code, reason));
         });
         // The server closes the line after an error, so onLeave decides what happens next.
         room.onError((code, message) => console.info("office.connection.error", { roomId: room.roomId, code, message }));

@@ -28,8 +28,8 @@ import { trackReconnectionSeat } from "./reconnectionSeat.js";
 import { readReconnectAccess, reconnectRefusalCode, SessionSecurity } from "./sessionSecurity.js";
 import { registerSocialMessages, unregisterSocialMessages, socialPeople } from "./socialMessages.js";
 import { Spotlight, spotlightDepartureReason, type SpotlightDeparture } from "./spotlight.js";
-import { ACCESS_REVOKED_CLOSE_CODE, APP_VERSION, MAP_REVISION_EVENT, OFFICE_DELETED_CLOSE_CODE, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, SESSION_REPLACED_CLOSE_CODE, isOfficeId } from "@gammyverse/shared";
-import { mayEditMap, recheckMember } from "./memberAccess.js";
+import { APP_VERSION, MAP_REVISION_EVENT, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, isOfficeId } from "@gammyverse/shared";
+import { SIGN_IN_ENDED_REASON, mayEditMap, recheckMember } from "./memberAccess.js";
 import { createOfficeAdmission, readJoinAccess, readOfficeCapacity, refuseJoin, requirePlace, type OfficePlaces } from "./officeAdmission.js";
 import { OfficeRoomDirectory } from "./officeRoomDirectory.js";
 import { defineRoom, Protocol, ProtocolModifier, Room, type AuthContext, type Client, type ISendOptions } from "@colyseus/core";
@@ -65,10 +65,9 @@ const INITIAL_MESSAGE_COUNT = 0;
 const PROXIMITY_GROUP_ID_BYTES = 12;
 const SPATIAL_PROJECTION_INTERVAL_MS = 100;
 const DISTANT_MARKER_UPDATE_INTERVAL_MS = 1_000;
-const SPAWN_ACCESS_UNAVAILABLE_LABEL = "No accessible spawn point is available.";
+const NO_PLACE_LABEL = "There is no free place to stand in this office."; // Shown to the person as it is.
 const OFFICE_ACCESS_REVOKED_REASON = "Office access changed. Reopen the office.";
 const REPLACED_SESSION_REASON = "This account connected from another session.";
-const ACCOUNT_SUSPENDED_REASON_LABEL = "Account access was suspended.";
 const OFFICE_DELETED_REASON_LABEL = "This office was deleted.";
 const SECURITY_DEPARTURE_LABEL = "security";
 const SPOTLIGHT_CLOSE_FAILED_EVENT_LABEL = "spotlight.close.failed";
@@ -720,7 +719,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const spawn = preferredPosition && isAccessibleSpawn(preferredPosition, occupied, accessWorld)
       ? preferredPosition
       : findAccessibleSpawn(occupied, accessWorld);
-    if(!spawn){this.sessionSecurity.finish(auth.username,client.sessionId);client.leave(ACCESS_REVOKED_CLOSE_CODE,SPAWN_ACCESS_UNAVAILABLE_LABEL);return;}
+    if(!spawn){this.sessionSecurity.finish(auth.username,client.sessionId);throw refuseJoin("full",NO_PLACE_LABEL);}
     const player = new PlayerState();
     player.x = spawn.x;
     player.z = spawn.z;
@@ -853,7 +852,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
             .map(([, other]) => ({ x: other.x, z: other.z })),
           this.movementAccessWorld(client.sessionId,this.world),
         );
-        if(!spawn){client.leave(ACCESS_REVOKED_CLOSE_CODE,SPAWN_ACCESS_UNAVAILABLE_LABEL);return;}
+        if(!spawn){this.closeSession(client.sessionId,NO_PLACE_CLOSE_CODE,NO_PLACE_LABEL);return;}
         player.x = spawn.x;
         player.z = spawn.z;
         player.rotation = 0;
@@ -1034,12 +1033,13 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     }
   }
 
+  /** For a caller that has revoked every sign-in of the account. The page tries again, is refused and asks for the sign-in. */
   static kickAccountFromAllOffices(username: string) {
     const revokedSpotlights = new Set<Spotlight>();
     let kickedClientCount = 0;
     for (const rooms of OfficeRoom.roomsByOffice.values()) {
       for (const room of rooms) kickedClientCount += room.sessionsOf(username)
-        .filter(sessionId => room.closeSession(sessionId, ACCESS_REVOKED_CLOSE_CODE, ACCOUNT_SUSPENDED_REASON_LABEL, revokedSpotlights)).length;
+        .filter(sessionId => room.closeSession(sessionId, SIGN_IN_CHANGED_CLOSE_CODE, SIGN_IN_ENDED_REASON, revokedSpotlights)).length;
     }
     return kickedClientCount;
   }
@@ -1187,7 +1187,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
         const accessWorld = this.movementAccessWorld(sessionId, this.world);
         // Step aside to the nearest free spot before falling back to a spawn point.
         const spawn = findNearestWalkable({ x: player.x, z: player.z }, others, accessWorld) ?? findAccessibleSpawn(others, accessWorld);
-        if(!spawn){player.presence="away";this.clients.find(client=>client.sessionId===sessionId)?.leave(ACCESS_REVOKED_CLOSE_CODE,SPAWN_ACCESS_UNAVAILABLE_LABEL);continue;}
+        if(!spawn){player.presence="away";this.closeSession(sessionId,NO_PLACE_CLOSE_CODE,NO_PLACE_LABEL);continue;}
         player.x = spawn.x;
         player.z = spawn.z;
         relocatedPlayers += 1;

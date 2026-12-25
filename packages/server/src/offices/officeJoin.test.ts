@@ -57,6 +57,7 @@ type Internals = {
   resetAutoDisposeTimeout(seconds: number): void;
   _reservedSeatTimeouts: Record<string, NodeJS.Timeout>;
   state: InstanceType<typeof OfficeRoom>["state"];
+  world: object;
 };
 const roomOf = (seat: { roomId: string }) => matchMaker.getLocalRoomById(seat.roomId) as unknown as Internals;
 /** Opens the socket of a seat, as the transport does. */
@@ -195,4 +196,21 @@ test("a tab that comes back by itself never takes the office away from a newer t
   await openSocket(again, "ann");
   assert.equal(inside.closedWith[0]?.[0], SESSION_REPLACED_CLOSE_CODE, "the same tab comes back and its old line is closed");
   assert.deepEqual([...roomOf(again).state.players.keys()], [again.sessionId]);
+});
+
+test("a person for whom the furniture leaves no free place is told so and may try again", async () => {
+  answers();
+  const office = officeId(22);
+  const bob = await join(office, "bob");
+  await openSocket(bob, "bob");
+  const room = roomOf(bob);
+  const freeWorld = room.world;
+  room.world = { ...freeWorld, accessOverlay: [{ x: 0, z: 0, width: 1_000, depth: 1_000 }] };
+  // The page repeats the sentence of a "full" refusal and keeps trying; an "access" refusal would end the visit.
+  await assert.rejects(openSocket(await join(office, "ann"), "ann"), { code: OFFICE_JOIN_REFUSAL.full, message: "There is no free place to stand in this office." });
+  assert.deepEqual([...room.state.players.keys()], [bob.sessionId]);
+  room.world = freeWorld;
+  const again = await join(office, "ann", { tab: "tab-again", comeback: true });
+  await openSocket(again, "ann");
+  assert.deepEqual([...room.state.players.keys()], [bob.sessionId, again.sessionId]);
 });

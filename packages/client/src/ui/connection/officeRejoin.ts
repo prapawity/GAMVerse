@@ -1,5 +1,5 @@
 import {
-  ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_JOIN_REFUSAL, SESSION_REPLACED_CLOSE_CODE,
+  ACCESS_REVOKED_CLOSE_CODE, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_JOIN_REFUSAL, SESSION_REPLACED_CLOSE_CODE,
 } from "@gammyverse/shared";
 import { CONSENTED_CLOSE_CODE } from "./officeReconnection";
 
@@ -16,7 +16,10 @@ export const NETWORK_BACK_SPREAD_MS = 1_500;
 /** The server lets a join wait up to 15 s while the office opens; a dead line would otherwise wait for minutes. */
 export const JOIN_TIMEOUT_MS = 40_000;
 
-/** Why the line to the office ended. "lost" and "full" try again by themselves, the others are a decision about this person. */
+/**
+ * Why the line to the office ended. "lost" and "full" (no seat, or no free place to stand) try again by themselves, the
+ * others are a decision about this person.
+ */
 export type ConnectionEnd = "lost" | "full" | "elsewhere" | "left" | "access" | "deleted" | "signIn";
 /** What the page shows while it is not in the office. */
 export type ConnectionProblem = { reason: ConnectionEnd; tries: number; wasInside: boolean; message?: string };
@@ -29,8 +32,12 @@ export function endOfClose(code: number): ConnectionEnd {
   if (code === SESSION_REPLACED_CLOSE_CODE) return "elsewhere";
   if (code === ACCESS_REVOKED_CLOSE_CODE) return "access";
   if (code === OFFICE_DELETED_CLOSE_CODE) return "deleted";
+  if (code === NO_PLACE_CLOSE_CODE) return "full";
   return "lost";
 }
+
+/** The reason of a closed line, where the server wrote it for people. Other reasons are for the log only. */
+export const messageOfClose = (code: number, reason: string | undefined) => code === NO_PLACE_CLOSE_CODE ? reason : undefined;
 
 /** What a refused or failed join means. */
 export function endOfFailedJoin(error: unknown): ConnectionEnd {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { mock, after } from "node:test";
 import type { AuthContext, Client } from "@colyseus/core";
-import { ACCESS_REVOKED_CLOSE_CODE, DEFAULT_CHARACTER_ID, PlayerState, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, defaultAvailability } from "@gammyverse/shared";
+import { ACCESS_REVOKED_CLOSE_CODE, DEFAULT_CHARACTER_ID, NO_PLACE_CLOSE_CODE, PlayerState, SESSION_REPLACED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, defaultAvailability } from "@gammyverse/shared";
 import { getRecentServerErrorCount } from "../infra/logger.js";
 import { Spotlight } from "./spotlight.js";
 
@@ -356,12 +356,12 @@ test("OfficeRoom suspension covers connected and dropped rooms sharing one spotl
   try {
     dropped.room.onDrop(dropped.client, TRANSPORT_DROP_CLOSE_CODE);
     assert.equal(OfficeRoom.kickAccountFromAllOffices(USERNAME), 1);
-    assert.deepEqual(connected.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
+    assert.deepEqual(connected.leaveCodes, [SIGN_IN_CHANGED_CLOSE_CODE]);
     assert.equal(dropped.seatRejected(), true);
     assert.equal(connected.rotations(), 1);
-    connected.room.onDrop(connected.client, ACCESS_REVOKED_CLOSE_CODE);
-    connected.room.onLeave(connected.client, ACCESS_REVOKED_CLOSE_CODE);
-    dropped.room.onLeave(dropped.client, ACCESS_REVOKED_CLOSE_CODE);
+    connected.room.onDrop(connected.client, SIGN_IN_CHANGED_CLOSE_CODE);
+    connected.room.onLeave(connected.client, SIGN_IN_CHANGED_CLOSE_CODE);
+    dropped.room.onLeave(dropped.client, SIGN_IN_CHANGED_CLOSE_CODE);
     assert.equal(connected.rotations(), 1);
   } finally { connected.cleanup(); dropped.cleanup(); }
 });
@@ -563,5 +563,33 @@ test("a person removed while the connection was down is told so and does not com
     await f.room.onReconnect(f.client);
     assert.deepEqual(f.leaveCodes, [ACCESS_REVOKED_CLOSE_CODE]);
     assert.equal(f.player.presence, "away");
+  } finally { f.cleanup(); }
+});
+
+test("a suspension or a new platform role ends the sign-in, not the membership", () => {
+  // The callers have revoked every sign-in of the account by now. "Access revoked" would take the office off the person's list.
+  const f = fixture();
+  f.room.clients.push(f.client);
+  try {
+    assert.equal(OfficeRoom.kickAccountFromAllOffices(PEER_USERNAME), 0);
+    assert.deepEqual(f.leaveCodes, []);
+    assert.equal(OfficeRoom.kickAccountFromAllOffices(USERNAME), 1);
+    assert.deepEqual(f.leaveCodes, [SIGN_IN_CHANGED_CLOSE_CODE]);
+  } finally { f.cleanup(); }
+});
+
+test("a member who comes back to an office without a free place to stand is not told that access ended", async () => {
+  const f = fixture();
+  const internals = f.room as unknown as { world: object; worldVersion: number };
+  try {
+    queryBoundary();
+    f.room.onDrop(f.client, TRANSPORT_DROP_CLOSE_CODE);
+    f.room.clients.push(f.client);
+    internals.worldVersion += 1;
+    internals.world = { ...internals.world, accessOverlay: [{ x: 0, z: 0, width: 1_000, depth: 1_000 }] };
+    await f.room.onReconnect(f.client);
+    assert.deepEqual(f.leaveCodes, [NO_PLACE_CLOSE_CODE]);
+    assert.equal(f.player.presence, "away");
+    assert.equal(f.internals.sessionSecurity.revoke(SESSION_ID), false, "the session has ended, no seat is held for it");
   } finally { f.cleanup(); }
 });

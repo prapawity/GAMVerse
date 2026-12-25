@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  ACCESS_REVOKED_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_JOIN_REFUSAL, SERVER_RESTART_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE,
+  ACCESS_REVOKED_CLOSE_CODE, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_JOIN_REFUSAL, SERVER_RESTART_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE,
   SIGN_IN_CHANGED_CLOSE_CODE, readOfficeJoinOptions,
 } from "@gammyverse/shared";
+import { connectionBannerView } from "./connectionBannerView.ts";
 import {
   JOIN_TIMEOUT_MS, NETWORK_BACK_SPREAD_MS, OfficeRejoin, REJOIN_FIRST_SPREAD_MS, REJOIN_MAX_DELAY_MS, REJOIN_MIN_DELAY_MS,
-  endOfClose, endOfFailedJoin, joinInTime, rejoinDelayMs, triesAgain,
+  endOfClose, endOfFailedJoin, joinInTime, messageOfClose, rejoinDelayMs, triesAgain,
 } from "./officeRejoin.ts";
 
 const OFFICE = "ann:11111111-1111-4111-8111-111111111111";
@@ -33,6 +34,19 @@ test("a decision about this person ends the visit", () => {
   assert.equal(endOfClose(OFFICE_DELETED_CLOSE_CODE), "deleted");
   assert.equal(endOfClose(4000), "left");
   for (const end of ["elsewhere", "access", "deleted", "left", "signIn"] as const) assert.equal(triesAgain(end), false, end);
+});
+
+test("no free place to stand keeps the visit alive and shows what the server says", context => {
+  const { rejoin, joins } = harness(context);
+  const reason = "There is no free place to stand in this office.";
+  rejoin.joined();
+  const end = endOfClose(NO_PLACE_CLOSE_CODE);
+  assert.notEqual(end, "access", "the office stays on the person's list");
+  const problem = rejoin.ended(end, messageOfClose(NO_PLACE_CLOSE_CODE, reason));
+  assert.equal(connectionBannerView("reconnecting", problem)!.text, `${reason} Trying again…`);
+  context.mock.timers.tick(REJOIN_MAX_DELAY_MS);
+  assert.equal(joins.length, 1);
+  for (const code of [ACCESS_REVOKED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE, 1006, 4002]) assert.equal(messageOfClose(code, "for the log"), undefined, String(code));
 });
 
 test("a failed join is tried again unless the server said no to this person", () => {

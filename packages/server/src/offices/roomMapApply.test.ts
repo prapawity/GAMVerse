@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import { PlayerState, ROOM_PROP_CATALOG, isPositionWalkable, isRoomWallProp } from "@gammyverse/shared";
+import { NO_PLACE_CLOSE_CODE, PlayerState, ROOM_PROP_CATALOG, isPositionWalkable, isRoomWallProp } from "@gammyverse/shared";
 import { OfficeRoom } from "./OfficeRoom.js";
 
 const DECORATION = ROOM_PROP_CATALOG.find(item => item.collision === false && !item.interaction && !item.vehicleId && !item.wallMounted)!;
@@ -99,6 +99,21 @@ test("a player under a newly placed blocker steps aside nearby and is not discon
     assert.equal(f.room.state.players.has("walker"), true);
     assert.ok(Math.hypot(player.x, player.z) < 6, `moved only a short way, got (${player.x}, ${player.z})`);
     assert.equal(isPositionWalkable({ x: player.x, z: player.z }, f.internals.world), true);
+  } finally { f.cleanup(); }
+});
+
+test("a person for whom a saved map leaves no place to stand keeps the office and is told why", () => {
+  const f = fixture();
+  try {
+    const left: unknown[] = [];
+    const player = new PlayerState(); player.presence = "online"; player.x = 0; player.z = 0;
+    f.room.state.players.set("walker", player);
+    f.room.clients.push({ sessionId: "walker", send() {}, leave: (...args: unknown[]) => { left.push(args); } } as never);
+    mock.method(f.room as unknown as { movementAccessWorld(id: string, world: object): object }, "movementAccessWorld",
+      (_id: string, world: object) => ({ ...world, accessOverlay: [{ x: 0, z: 0, width: 1_000, depth: 1_000 }] }));
+    f.internals.applyMapConfig(config([prop("sign", DECORATION, 10, 10), prop("wall", BLOCKER, 0, 0)]), 2);
+    assert.deepEqual(left, [[NO_PLACE_CLOSE_CODE, "There is no free place to stand in this office."]]);
+    assert.equal(player.presence, "away");
   } finally { f.cleanup(); }
 });
 

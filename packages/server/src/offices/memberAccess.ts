@@ -2,7 +2,7 @@ import { ACCESS_REVOKED_CLOSE_CODE, SIGN_IN_CHANGED_CLOSE_CODE } from "@gammyver
 import type { JoinQueries } from "./officeAdmission.js";
 import { readReconnectAccess } from "./sessionSecurity.js";
 
-const SIGN_IN_ENDED_REASON = "This sign-in has ended.";
+export const SIGN_IN_ENDED_REASON = "This sign-in has ended.";
 const ACCESS_ENDED_REASON = "Office access changed. Reopen the office.";
 const MAP_EDITOR_ROLES: readonly (string | undefined)[] = ["owner", "admin", "maintainer"];
 

@@ -125,7 +125,7 @@ export async function registerAccount(usernameValue: unknown, passwordValue: unk
  */
 export async function loginAccount(usernameValue: unknown, passwordValue: unknown, door: "any" | "maintainer" = "any") {
   const username = normalizeUsername(usernameValue);
-  if (!username || !validPassword(passwordValue)) return { error: "Username or password is incorrect." };
+  if (!username || !validPassword(passwordValue)) return { error: "The sign-in name or the password is not right." };
   const record = database
     ? (await database.query<UserRecord>(
       "SELECT username, nickname, password_salt AS salt, password_hash AS \"passwordHash\", created_at AS \"createdAt\", last_active_at AS \"lastActiveAt\", is_maintainer AS \"isMaintainer\", COALESCE('custom-' || custom_character_model_id::text, character_id) AS \"characterId\", suspended_at AS \"suspendedAt\" FROM app_users WHERE username = $1",
@@ -135,9 +135,9 @@ export async function loginAccount(usernameValue: unknown, passwordValue: unknow
   // Google-only accounts have no password and cannot sign in this way.
   if (!record?.salt || !record.passwordHash) {
     await hashPassword(passwordValue, NOBODY_SALT);
-    return { error: "Username or password is incorrect." };
+    return { error: "The sign-in name or the password is not right." };
   }
-  if (!await passwordMatches(passwordValue, record.salt, record.passwordHash)) return { error: "Username or password is incorrect." };
+  if (!await passwordMatches(passwordValue, record.salt, record.passwordHash)) return { error: "The sign-in name or the password is not right." };
   // Only the person with the right password learns that the account is paused.
   if (record.suspendedAt) return { error: ACCOUNT_PAUSED_LABEL, reason: ENTRY_REFUSAL.paused };
   const role: PlatformRole = record.isMaintainer ? "maintainer" : "user";

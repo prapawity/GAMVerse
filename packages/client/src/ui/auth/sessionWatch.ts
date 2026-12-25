@@ -1,8 +1,10 @@
+import { ENTRY_REFUSAL } from "@gammyverse/shared";
+
 /** Requests below these paths carry the session; everything else (files, voice server) says nothing about it. */
 const SESSION_PATHS = ["/auth/", "/offices", "/office-invites", "/media/", "/maintainer/", "/api/maintainer/"];
 const HTTP_UNAUTHORIZED = 401;
 
-type Options = { endpoint: string; username: string; fetcher: typeof fetch; onChange(ended: boolean): void };
+type Options = { endpoint: string; username: string; fetcher: typeof fetch; onChange(ended: boolean, paused: boolean): void };
 
 /**
  * Finds out that the sign-in ended while the page stays open. A 401 alone is not proof, because a wrong password gives
@@ -15,10 +17,12 @@ export function createSessionWatch({ endpoint, username, fetcher, onChange }: Op
     try {
       const response = await fetcher(`${base}/auth/me`, { credentials: "include", cache: "no-store" });
       if (!response.ok && response.status !== HTTP_UNAUTHORIZED) return;
-      const person = response.ok ? (await response.json() as { user?: { username?: string } }).user?.username : undefined;
+      // An unreadable "yes" throws and says nothing; an unreadable "no" is still a no.
+      const answer = await (response.ok ? response.json() : response.json().catch(() => ({}))) as { user?: { username?: string }; reason?: unknown };
+      const person = response.ok ? answer.user?.username : undefined;
       if (stopped || (person !== username) === ended) return;
       ended = !ended;
-      onChange(ended);
+      onChange(ended, !response.ok && answer.reason === ENTRY_REFUSAL.paused);
     } catch { /* No connection says nothing about the session; the next request asks again. */ }
     finally { checking = null; }
   })();

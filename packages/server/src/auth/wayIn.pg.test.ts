@@ -22,7 +22,7 @@ test("the ordinary sign-in lets the people who look after GAMVerse in, with thei
   assert.ok("sessionToken" in signedIn, JSON.stringify(signedIn));
   assert.equal(signedIn.user.role, "maintainer");
   assert.equal((await getSession(signedIn.sessionToken))?.role, "maintainer");
-  assert.deepEqual(await loginAccount("keeper", "wrong-guess-1"), { error: "Username or password is incorrect." });
+  assert.deepEqual(await loginAccount("keeper", "wrong-guess-1"), { error: "The sign-in name or the password is not right." });
 });
 
 test("a Thai name is saved as the name others see, and a taken sign-in name comes with a free one", { skip }, async () => {
@@ -47,7 +47,7 @@ test("a paused person learns it from the own session and from the right password
   await database!.query("UPDATE app_sessions SET revoked_at = now() WHERE username = 'left'");
   for (const token of [left.sessionToken, "made-up", undefined]) assert.equal(await endedSessionReason(token), null);
   assert.equal((await loginAccount("paused", PASSWORD) as Failure).reason, ENTRY_REFUSAL.paused);
-  assert.deepEqual(await loginAccount("paused", "wrong-guess-1"), { error: "Username or password is incorrect." });
+  assert.deepEqual(await loginAccount("paused", "wrong-guess-1"), { error: "The sign-in name or the password is not right." });
 });
 
 test("a link for a new password can be looked at before typing, and says whose it is only while it works", { skip }, async () => {

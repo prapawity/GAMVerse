@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import { NEW_OFFICE_MAPS, TEAM_MAX_PEOPLE, type NewOfficeMapKind } from "./newOfficeMap";
+import { NEW_OFFICE_MAPS, TEAM_MAX_PEOPLE, teamsNeeded, type NewOfficeMapKind } from "./newOfficeMap";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import { MAX_OFFICE_TEAM_COUNT, TEAM_NAME_MAX_CHARACTERS, defaultOfficeTeamName } from "./teamNames";
 import "./CreateOfficeDialog.css";
@@ -22,7 +22,10 @@ const REQUIRED_TEAM_NAME_LABEL = "Enter a name for every team.";
 const TEAM_NAME_PAGE_SIZE = 8;
 const MAP_LABEL = "Map";
 const DESCRIPTION_LABEL = "Set a name and the number of people. We’ll make a map to fit.";
-const INVALID_COUNTS_LABEL = `A team can have up to ${TEAM_MAX_PEOPLE} people. Add more teams, or enter fewer people.`;
+const PEOPLE_RULE_LABEL = `Write a number from ${PEOPLE_MIN_COUNT} to ${PEOPLE_MAX_COUNT.toLocaleString("en")}.`;
+const tooFewTeamsLabel = (people: number, teams: number) => `${people} people need at least ${teams} teams, because a team has up to ${TEAM_MAX_PEOPLE} desks.`;
+const useTeamsLabel = (teams: number) => `Take ${teams} teams`;
+const teamsLabel = (teams: number, desks: number) => `${teams} ${teams === 1 ? "team" : "teams"} with ${desks} desks each. You can change the number of teams.`;
 const CANCEL_LABEL = "Cancel";
 const SUBMIT_LABEL = "Create office & map";
 const CREATING_LABEL = "Creating…";
@@ -44,6 +47,7 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
   const pageCount = Math.max(1, Math.ceil(visibleTeamIndexes.length / TEAM_NAME_PAGE_SIZE));
   const visiblePage = Math.min(teamPage, pageCount - 1);
   const pageTeamIndexes = visibleTeamIndexes.slice(visiblePage * TEAM_NAME_PAGE_SIZE, (visiblePage + 1) * TEAM_NAME_PAGE_SIZE);
+  const needed = teamsNeeded(props.totalPeople), peopleValid = Number.isInteger(props.totalPeople) && props.totalPeople >= PEOPLE_MIN_COUNT && props.totalPeople <= PEOPLE_MAX_COUNT;
   const close = () => { if (!props.busy) props.onClose(); };
   return <WorkspaceDialog labelledBy={`${id}-title`} onClose={close} initialFocusRef={nameRef} className="office-creation-dialog">
     <form onSubmit={props.onSubmit} aria-busy={props.busy}>
@@ -53,7 +57,8 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
           <label htmlFor={`${id}-name`}>{NAME_LABEL}</label><input ref={nameRef} id={`${id}-name`} required minLength={OFFICE_NAME_MIN_CHARACTERS} maxLength={OFFICE_NAME_MAX_CHARACTERS} value={props.name} onChange={event => props.onNameChange(event.target.value)} />
           <div className="office-creation-counts"><label htmlFor={`${id}-people`}>{PEOPLE_LABEL}<input id={`${id}-people`} type="number" min={PEOPLE_MIN_COUNT} max={PEOPLE_MAX_COUNT} step={WHOLE_NUMBER_STEP_COUNT} value={props.totalPeople} onChange={event => props.onTotalPeopleChange(Number(event.target.value))} /></label>
             <label htmlFor={`${id}-teams`}>{TEAMS_LABEL}<input id={`${id}-teams`} type="number" min={TEAMS_MIN_COUNT} max={TEAMS_MAX_COUNT} step={WHOLE_NUMBER_STEP_COUNT} value={props.teamCount} onChange={event => props.onTeamCountChange(Number(event.target.value))} /></label></div>
-          {props.inputsValid ? <p>{props.peoplePerTeam} desks in each team</p> : <p role="alert">{INVALID_COUNTS_LABEL}</p>}
+          {props.inputsValid ? <p>{teamsLabel(props.teamCount, props.peoplePerTeam)}</p> : !peopleValid ? <p role="alert">{PEOPLE_RULE_LABEL}</p>
+            : <p role="alert">{tooFewTeamsLabel(props.totalPeople, needed)} <button type="button" onClick={() => props.onTeamCountChange(needed)}>{useTeamsLabel(needed)}</button></p>}
         </fieldset>
         <fieldset disabled={props.busy} className="office-creation-team-names"><legend>{TEAM_NAMES_LABEL}</legend><p>{TEAM_NAMES_HINT}</p>
           <div className="office-creation-team-name-toolbar">
@@ -70,7 +75,7 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
           {(Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]).map((kind) => <label key={kind}><input type="radio" name={`${id}-map`} value={kind} checked={props.mapKind === kind} onChange={() => props.onMapKindChange(kind)} />
             <span><strong>{NEW_OFFICE_MAPS[kind].label}</strong><small>{NEW_OFFICE_MAPS[kind].hint}</small></span></label>)}
         </fieldset>
-        {props.creationEnabled !== true && <p role="status">{props.creationEnabled === false ? "Office creation is turned off by a maintainer." : "Office creation availability is being checked or is unavailable."}</p>}
+        {props.creationEnabled !== true && <p role="status">{props.creationEnabled === false ? "New offices are turned off at the moment. Ask the person who looks after GAMVerse." : "Checking whether new offices are possible…"}</p>}
         {props.error && <p role="alert">{props.error}</p>}
       </div>
       <footer><button type="button" disabled={props.busy} onClick={close}>{CANCEL_LABEL}</button><button className="office-creation-submit" type="submit" disabled={props.busy || props.creationEnabled !== true || !props.inputsValid || !props.teamNamesValid}>{props.busy ? CREATING_LABEL : SUBMIT_LABEL}</button></footer>

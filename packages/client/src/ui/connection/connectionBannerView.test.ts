@@ -39,6 +39,6 @@ test("the banner is announced politely and offers its buttons", async () => {
   const { ConnectionBanner } = await import("./ConnectionBanner.tsx");
   const html = renderToStaticMarkup(React.createElement(ConnectionBanner, { status: "disconnected", problem: problem("elsewhere"), onAction() {} }));
   assert.match(html, /role="status" aria-live="polite"/);
-  assert.match(html, /<button type="button">Use it here<\/button><button type="button">Return to lobby<\/button>/);
+  assert.match(html, /<button type="button">Use it here<\/button><button type="button">Go to my offices<\/button>/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(ConnectionBanner, { status: "connected", problem: null, onAction() {} })), /connection-banner"/);
 });

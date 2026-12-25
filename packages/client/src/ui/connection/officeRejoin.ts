@@ -49,6 +49,9 @@ export function endOfFailedJoin(error: unknown): ConnectionEnd {
   return "lost";
 }
 
+/** The server writes the reason of these refusals for people. */
+export const messageOfFailedJoin = (end: ConnectionEnd, error: unknown) => (end === "full" || end === "access") && error instanceof Error && error.message ? error.message : undefined;
+
 /** Random, so that 100 browsers do not come at once, and never longer than a person is willing to wait. */
 export function rejoinDelayMs(tries: number, random: number) {
   if (tries === 0) return REJOIN_MIN_DELAY_MS + random * (REJOIN_FIRST_SPREAD_MS - REJOIN_MIN_DELAY_MS);

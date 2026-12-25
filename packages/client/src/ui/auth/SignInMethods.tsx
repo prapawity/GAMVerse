@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { errorFromBody, parseGoogleStatus, mapSetPasswordResponse, parseLinkUrl, signInMethodsView, validateNewPassword, type GoogleStatus } from "./signInMethodsView";
+import { plainText } from "../entry/plainRequest";
 
 type Props = { endpoint: string; notice?: string | null; initialError?: string | null; onReauth?: (message: string) => void; onStatus?: (status: GoogleStatus | null) => void };
 
@@ -29,7 +30,7 @@ export function SignInMethods({ endpoint, notice = null, initialError = null, on
 
   const run = async (action: () => Promise<void>, fallback: string) => {
     setBusy(true); setError(null); setInfo(null);
-    try { await action(); } catch (cause) { setError(cause instanceof Error ? cause.message : fallback); }
+    try { await action(); } catch (cause) { setError(plainText(cause, fallback)); }
     finally { setBusy(false); }
   };
   const connect = () => run(async () => {

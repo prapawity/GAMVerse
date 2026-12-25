@@ -53,5 +53,5 @@ test("a wrong name and a wrong password take equally long, and a suspension show
     const other = await time(username);
     assert.ok(other > known / 3, `${username} answered in ${other.toFixed(1)} ms, a known name in ${known.toFixed(1)} ms`);
   }
-  assert.match((await loginAccount("suspended", "correct-horse-1") as { error: string }).error, /suspended/);
+  assert.match((await loginAccount("suspended", "correct-horse-1") as { error: string }).error, /paused/);
 });

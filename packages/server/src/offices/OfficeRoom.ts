@@ -55,6 +55,7 @@ import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { logServerError, logServerEvent } from "../infra/logger.js";
 import { PlayerSpatialInterest } from "./playerSpatialInterest.js";
 import { MeetingRecordingConsent } from "./meetingRecording.js";
+import { namesInside } from "./peopleInside.js";
 
 // At most ceil(1000 / 30) = 34 input messages/s. Allow a three-second
 // buffered movement burst (102) plus 26 control/handshake messages.
@@ -1074,6 +1075,10 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
         .filter(sessionId => room.closeSession(sessionId, SIGN_IN_CHANGED_CLOSE_CODE, SIGN_IN_ENDED_REASON, revokedSpotlights)).length;
     }
     return kickedClientCount;
+  }
+
+  static peopleInside(officeId: string) {
+    return namesInside([...OfficeRoom.roomsByOffice.get(officeId) ?? []].flatMap(room => [...room.state.players.values()]));
   }
 
   static closeOffice(officeId: string) {

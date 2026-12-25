@@ -26,12 +26,12 @@ function harness(options: { session?: { username: string; role: string } | null;
 
 test("no administration route does anything without a session, and the person is never taken from the request", async () => {
   const stranger = harness({ session: null });
-  assert.equal(stranger.keys.length, 9);
+  assert.equal(stranger.keys.length, 10);
   for (const key of stranger.keys) assert.equal((await stranger.call(key, {}, { username: "root" })).status, 401, key);
   assert.deepEqual([stranger.calls, stranger.notified], [[], []]);
   const h = harness();
   for (const key of h.keys) await h.call(key, { username: "bob", versionId: "5" }, { username: "bob", actor: "root", isMaintainer: true });
-  assert.equal(h.calls.length, 9);
+  assert.equal(h.calls.length, 10);
   for (const [name, actor, isMaintainer] of h.calls) assert.deepEqual([actor, isMaintainer], ["alice", false], String(name));
   const maintainer = harness({ session: { username: "boss", role: "maintainer" } });
   await maintainer.call("POST /offices/:officeId/owner", {}, { username: "bob" });

@@ -1,4 +1,4 @@
-import { normalizeAccountUsername } from "@gammyverse/shared";
+import { normalizeAccountUsername, normalizeDisplayName } from "@gammyverse/shared";
 import { database } from "../../infra/db.js";
 import { createWriteRateLimiter } from "../../http/writeRateLimit.js";
 import { clientKey } from "../../http/clientKey.js";
@@ -7,6 +7,7 @@ import { logServerError } from "../../infra/logger.js";
 import type { HttpRequest, HttpResponse } from "../../http/middleware.js";
 import { issueSession as defaultIssueSession, setInitialAccountPassword } from "../service.js";
 import { isGoogleLoginEnabled, readGoogleConfig, readStateSecret } from "./googleConfig.js";
+import { readHelpContact } from "../../infra/helpContact.js";
 import { readPlatformFeatureFlags } from "../../infra/platformFeatures.js";
 import { completePendingSignup, readGoogleAccountStatus, createPendingSignup, emailHeldByIdentity, findUserByIdentity, linkIdentity, touchIdentity, unlinkIdentity } from "./identityRepository.js";
 import { createOAuthState, OAUTH_STATE_COOKIE, OAUTH_STATE_TTL_MS, readOAuthStateCookie, verifyOAuthState } from "./oauthState.js";
@@ -23,7 +24,7 @@ const PENDING_TOKEN_FORMAT = /^[A-Za-z0-9_-]{30,100}$/;
 const REDIRECT_HOME = "/";
 const REDIRECT_SETTINGS_CONNECTED = "/settings?google=connected";
 const REDIRECT_SIGNUP = "/signup/google";
-const redirectError = (code: "google_denied" | "google_failed" | "google_conflict" | "google_rate_limited" | "google_disabled" | "google_registration_closed") => `/?error=${code}`;
+const redirectError = (code: "google_denied" | "google_failed" | "google_conflict" | "google_rate_limited" | "google_disabled" | "google_registration_closed" | "google_paused") => `/?error=${code}`;
 
 /** The API and the web client can sit on different origins, so every redirect is a fixed path on the first CLIENT_ORIGIN. */
 export function clientUrl(path: string, env: NodeJS.ProcessEnv = process.env): string {
@@ -57,6 +58,8 @@ export type GoogleRouteInternals = {
   readFlag(): Promise<boolean>;
   /** The maintainer "registration" platform flag. It decides about new accounts only, not about sign-in. */
   registrationOpen(): Promise<boolean>;
+  /** Whom people ask when they cannot sign in. */
+  readHelpContact: typeof readHelpContact;
   readStatus: typeof readGoogleAccountStatus;
   setInitialPassword: typeof setInitialAccountPassword;
 };
@@ -67,6 +70,7 @@ const defaults: GoogleRouteInternals = {
   issueSession: defaultIssueSession,
   readFlag: async () => (await readPlatformFeatureFlags()).googleSignIn,
   registrationOpen: async () => (await readPlatformFeatureFlags()).registration,
+  readHelpContact: () => readHelpContact(),
   readStatus: readGoogleAccountStatus,
   setInitialPassword: setInitialAccountPassword,
 };
@@ -100,7 +104,7 @@ export function registerGoogleRoutes(app: App, dependencies: GoogleRouteDependen
 
   app.get("/auth/config", async (_request, response) => {
     response.setHeader("Cache-Control", "no-store");
-    response.json({ google: await enabled(), registration: await registrationOpen() });
+    response.json({ google: await enabled(), registration: await registrationOpen(), helpContact: await d.readHelpContact().catch(() => null) });
   });
 
   const startFlow = (response: GoogleResponse, intent: "login" | "link", username: string | null) => {
@@ -164,8 +168,8 @@ export function registerGoogleRoutes(app: App, dependencies: GoogleRouteDependen
       }
 
       if (existing) {
-        // Suspended accounts never get a session. Maintainers keep their platform role.
-        if (existing.suspended) { redirectTo(response, redirectError("google_failed")); return; }
+        // Paused accounts never get a session. Google has confirmed who this is, so the person may know why.
+        if (existing.suspended) { redirectTo(response, redirectError("google_paused")); return; }
         const session = await d.issueSession(existing.username, existing.isMaintainer ? "maintainer" : "user", existing.characterId, existing.nickname);
         await d.touchIdentity(profile.subject);
         dependencies.setSessionCookie(response, session.sessionToken);
@@ -190,16 +194,18 @@ export function registerGoogleRoutes(app: App, dependencies: GoogleRouteDependen
     const token = request.body?.pendingToken;
     const username = normalizeAccountUsername(request.body?.username);
     if (typeof token !== "string" || !PENDING_TOKEN_FORMAT.test(token)) { response.status(400).json({ error: "This sign-up link is invalid or expired. Start again." }); return; }
-    if (!username) { response.status(400).json({ error: "Username must be 3–24 characters: letters, numbers, dot, dash or underscore." }); return; }
+    const nickname = normalizeDisplayName(request.body?.displayName);
+    if (nickname === undefined) { response.status(400).json({ error: "The name others see can have up to 32 characters." }); return; }
+    if (!username) { response.status(400).json({ error: "The sign-in name needs 3 to 24 English letters or numbers, without spaces." }); return; }
     try {
-      const result = await d.completePendingSignup(token, username);
+      const result = await d.completePendingSignup(token, username, undefined, nickname);
       if (!result.ok) {
         if (result.reason === "conflict") {
-          response.status(409).json({ error: result.usernameTaken ? "That username is already taken." : "That Google account cannot be used for a new account." });
+          response.status(409).json({ error: result.usernameTaken ? "This sign-in name is not free. Choose another one." : "That Google account cannot be used for a new account." });
         } else response.status(400).json({ error: "This sign-up link is invalid or expired. Start again." });
         return;
       }
-      const session = await d.issueSession(username, "user", null, null);
+      const session = await d.issueSession(username, "user", null, nickname);
       dependencies.setSessionCookie(response, session.sessionToken);
       response.status(201).json({ user: session.user });
     } catch (error) {

@@ -2,6 +2,7 @@ import { logServerError, logServerEvent } from "../infra/logger.js";
 import { deleteOffice, listDeletedOffices, restoreDeletedOffice } from "../offices/deletedOffices.js";
 import { OfficeActionError } from "../offices/officeActionError.js";
 import { handOverOffice } from "../offices/ownership.js";
+import { readPeopleInside } from "../offices/peopleInside.js";
 import { createOfficeInvite, removeOfficeMember, setOfficeMemberRole } from "../offices/repository.js";
 import { listOfficeRevisions, restoreOfficeRevision } from "../offices/revisions.js";
 import { requestSession, type HttpRequest, type HttpResponse } from "./middleware.js";
@@ -17,7 +18,7 @@ type Session = { username: string; role: string };
 type Answer = { status?: number; body: unknown };
 type Handler = (request: HttpRequest, response: HttpResponse) => Promise<void>;
 type App = Record<"get" | "post" | "patch" | "delete", (path: string, handler: Handler) => void>;
-const actions = { createOfficeInvite, setOfficeMemberRole, removeOfficeMember, deleteOffice, listDeletedOffices, restoreDeletedOffice, handOverOffice, listOfficeRevisions, restoreOfficeRevision };
+const actions = { createOfficeInvite, setOfficeMemberRole, removeOfficeMember, deleteOffice, listDeletedOffices, restoreDeletedOffice, handOverOffice, listOfficeRevisions, restoreOfficeRevision, readPeopleInside };
 type Dependencies = { session(request: HttpRequest): Promise<Session | null>; /** False when the open office did not answer at once. */ notify(action: string, body: Record<string, unknown>): Promise<boolean>; actions: typeof actions; inviteLimiter: ReturnType<typeof createWriteRateLimiter> };
 
 /** Members, invitations, handing over, deleting, and bringing back. The repository functions check office and role. */
@@ -76,6 +77,7 @@ export function registerOfficeAdministrationEndpoints(app: App, options: Pick<De
     await d.actions.deleteOffice(session.username, maintainer(session), officeId!);
     return { body: await tellOffice(["offices/close", { officeId }]) };
   });
+  route("get", `${PATH}/inside`, async (session, request) => ({ body: { names: await d.actions.readPeopleInside(session.username, maintainer(session), request.params.officeId!) } }));
   route("get", "/offices/deleted", async (session) => ({ body: { offices: await d.actions.listDeletedOffices(session.username, maintainer(session)) } }));
   route("post", `${PATH}/restore`, async (session, request) => ({ body: { name: await d.actions.restoreDeletedOffice(session.username, maintainer(session), request.params.officeId!) } }));
   route("get", `${PATH}/versions`, async (session, request) => ({ body: { versions: await d.actions.listOfficeRevisions(session.username, maintainer(session), request.params.officeId!) } }));

@@ -19,8 +19,7 @@ import { PLAYER_RADIUS_M } from "./playerScale.js";
 export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
 export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
 import { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
-import { floorBlockers } from "./surfaces/floorBlockers.js";
-import { levelBlockers } from "./surfaces/levelBlockers.js";
+import { terrainBlockers } from "./surfaces/terrainBlockers.js";
 import type { MovementInput } from "./inputDelivery.js";
 import { schema, t } from "@colyseus/schema";
 import { CAMPUS_LAYOUT, campusPropPlacements } from "./campusLayout.js";
@@ -40,7 +39,7 @@ export { defaultWallFinish, isRoomWallFinish, wallFinishFor, ROOM_WALL_FINISHES,
 export { campusRoomStyle, type CampusRoomStyle } from "./campusRoomStyles.js";
 export { generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
 export { createCampusOfficeDraft, type CampusInteriorPreset } from "./campusFurnishing.js";
-export { MAP_LIMITS, MAX_OFFICE_PROPS } from "./mapLimits.js";
+export { GROUND_LIMITS, MAP_LIMITS, MAX_OFFICE_PROPS } from "./mapLimits.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
 export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutFloor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone, RoomLayoutZoneKind } from "./roomLayout.js";
 
@@ -355,7 +354,7 @@ export function campusWorldFromConfig(
   // (0, 0), which can block auto routes and chair approaches even though the
   // old scene objects are not rendered there.
   const obstacles = placedProps;
-  const walls = [...boundaryWalls, ...mapWalls, ...placedWallProps, ...floorBlockers(layout.floors), ...levelBlockers(layout)];
+  const walls = [...boundaryWalls, ...mapWalls, ...placedWallProps, ...terrainBlockers(layout)];
   return { ...CAMPUS_WORLD, width, depth, spawnPoints, walls, obstacles, collisionGrid: makeBlockerGrid([...walls, ...obstacles]) };
 }
 
@@ -467,6 +466,8 @@ interface Blocker {
   width: number;
   depth: number;
   playerClearanceRadius?: number;
+  /** For water and cliffs: how close a person may come. Wider movers keep the rest of their width as well. */
+  edgeClearanceM?: number;
   vehiclePropId?: string;
 }
 
@@ -524,7 +525,7 @@ function hasNearbyBlocker(position: Position, world: WorldConfig): boolean {
 }
 
 function overlapsBlocker(x: number, z: number, wall: Blocker, radius: number): boolean {
-  radius = wall.playerClearanceRadius ?? radius;
+  radius = wall.edgeClearanceM !== undefined ? wall.edgeClearanceM + Math.max(0, radius - PLAYER_RADIUS_M) : wall.playerClearanceRadius ?? radius;
   const halfWidth = wall.width / 2;
   const halfDepth = wall.depth / 2;
   const closestX = Math.max(wall.x - halfWidth, Math.min(x, wall.x + halfWidth));

@@ -1,6 +1,7 @@
 import { parsePlatformFeatureUpdate } from "../http/platformFeatureUpdate.js";
 import { characterModelFileEndpoint, forgetCharacterModelFile } from "../http/characterModelFile.js";
-import { officeCreationEndpoint } from "../http/officeCreationEndpoint.js";
+import { createOfficeCreationLimiter, officeCreationEndpoint } from "../http/officeCreationEndpoint.js";
+import { registerOfficeAdministrationEndpoints } from "../http/officeAdministrationEndpoints.js";
 import { registerShareLinkEndpoints } from "../http/shareLinkEndpoints.js";
 import { readDiagnostics } from "../http/diagnosticEndpoints.js";
 import { startDiagnostics } from "../infra/diagnostics.js";
@@ -32,12 +33,13 @@ import { createWriteRateLimiter } from "../http/writeRateLimit.js";
 import { isGoogleLoginEnabled } from "../auth/google/googleConfig.js";
 import { registerGoogleRoutes } from "../auth/google/googleRoutes.js";
 import { createGoogleMaintainerDependencies, maintainerClearEmail, maintainerUnlinkGoogle } from "../auth/google/googleMaintainer.js";
-import { acceptOfficeInvite, claimOfficeDeskZone, createOffice, createOfficeInvite, deleteOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficeMapInitialized, isOfficePropsInitialized, listInvites, listOffices, OfficeMapVersionConflict, OfficePropsVersionConflict, removeOfficeMember, saveOfficeMapLayout, saveOfficeProps, setOfficeMemberRole, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
+import { acceptOfficeInvite, claimOfficeDeskZone, createOffice, getOfficeMapLayout, getOfficeMembers, applyOfficePropOps, getOfficeProps, getOfficeRole, isOfficeMapInitialized, isOfficePropsInitialized, listInvites, listOffices, OfficeMapVersionConflict, OfficePropsVersionConflict, saveOfficeMapLayout, saveOfficeProps, unclaimOfficeDeskZone, updateOfficeName } from "../offices/repository.js";
 import { errorMessage, jsonBodyParser, originGuard, requestSession, sessionFromCookie, type HttpRequest as AuthRequest, type HttpResponse as AuthResponse, type Next } from "../http/middleware.js";
 
 // Props saves hold a row lock and re-validate every prop, so cap how fast one person can send them.
 const propWriteLimit = Number(process.env.OFFICE_PROPS_WRITE_LIMIT);
 const propWriteLimiter = createWriteRateLimiter(Number.isFinite(propWriteLimit) && propWriteLimit >= 1 ? Math.floor(propWriteLimit) : 30, 10_000);
+const officeCreationLimiter = createOfficeCreationLimiter();
 const port = Number(process.env.API_PORT ?? 2568);
 const clientOrigins = new Set((process.env.CLIENT_ORIGIN ?? "http://localhost:5173").split(",").map((origin) => origin.trim()).filter(Boolean));
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("API_PORT must be a valid port.");
@@ -343,21 +345,10 @@ function configureApi() {
         response.status(result.status).json(result.body);
       });
       app.post("/offices", async (request: AuthRequest, response: AuthResponse) => {
-        const result = await officeCreationEndpoint(await requestSession(request), request.body?.name, { readFeatures: readPlatformFeatureFlags, create: createOffice });
+        const result = await officeCreationEndpoint(await requestSession(request), request.body?.name, { readFeatures: readPlatformFeatureFlags, create: createOffice, limiter: officeCreationLimiter });
         response.status(result.status).json(result.body);
       });
-      app.delete("/offices/:officeId", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          await deleteOffice(session.username, session.role === "maintainer", request.params.officeId);
-          await notifyRealtime("offices/close", { officeId: request.params.officeId });
-          response.sendStatus(204);
-        } catch (error) {
-          const message = errorMessage(error);
-          response.status(message === "Office not found." ? 404 : message.startsWith("Only the office owner") ? 403 : 503).json({ error: message });
-        }
-      });
+      registerOfficeAdministrationEndpoints(app, { notify: notifyRealtime });
       app.get("/offices/:officeId", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
@@ -555,32 +546,6 @@ function configureApi() {
         if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
         try {
           response.json({ name: await updateOfficeName(session.username, session.role === "maintainer", request.params.officeId, request.body?.name) });
-        } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
-      });
-      app.post("/offices/:officeId/invites", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          response.status(201).json({ invite: await createOfficeInvite(session.username, session.role === "maintainer", request.params.officeId, request.body?.username, request.body?.role) });
-        } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
-      });
-      app.patch("/offices/:officeId/members/:username", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          await setOfficeMemberRole(session.username, session.role === "maintainer", request.params.officeId, request.params.username, request.body?.role);
-          await notifyRealtime("members/kick", { officeId: request.params.officeId, username: request.params.username });
-          response.sendStatus(204);
-        } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
-      });
-      app.delete("/offices/:officeId/members/:username", async (request: AuthRequest, response: AuthResponse) => {
-        const session = await requestSession(request);
-        if (!session) { response.status(401).json({ error: "Authentication required." }); return; }
-        try {
-          await removeOfficeMember(session.username, session.role === "maintainer", request.params.officeId, request.params.username);
-          await notifyRealtime("members/kick", { officeId: request.params.officeId, username: request.params.username });
-          await notifyRealtime("offices/map", { officeId: request.params.officeId });
-          response.sendStatus(204);
         } catch (error) { response.status(403).json({ error: errorMessage(error) }); }
       });
       app.post("/office-invites/accept", async (request: AuthRequest, response: AuthResponse) => {

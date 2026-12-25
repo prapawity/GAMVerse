@@ -1,18 +1,24 @@
 import { changedPropPlacementError } from "./propPlacementCheck.js";
 import { tokenHash } from "../infra/tokenHash.js";
+import { revokeWaysBack } from "./shareLinks.js";
 import { DeskRepository, projectOfficeDeskConfig, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
 import type { Pool } from "pg";
 import { database } from "../infra/db.js";
 import { recordAuditEvent } from "../infra/audit.js";
 import { randomBytes } from "node:crypto";
 import { MAX_OFFICE_PROPS } from "./limits.js";
+import { keepRevision, LARGE_CHANGE_ITEMS } from "./revisionStore.js";
+import { countPropsCutOff, DEFAULT_MAP_SIZE, isPropInside, type MapSize } from "./propBoundary.js";
+import { createRemovalGuard, type RemovalGuard } from "./removalGuard.js";
 import { mergePropOps, parsePropOps, type PropOp, type PropOpConflict } from "./propOps.js";
 import { MAX_MAP_FLOORS, campusWorldFromConfig, isPositionWalkable, isValidPropInteraction, readRoomLayout, createRoomPropSupportIndex, roomPropDefinition, roomZoneEntranceIssues, ROOM_DOOR_FRAME_ASSETS, ROOM_WALL_MODEL_ASSETS, type OfficePropsSnapshot, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 export type OfficePersistenceDependencies = {
   store: Pool | null;
   role: (username: string, officeId: string, isMaintainer: boolean) => Promise<string | null>;
+  removals?: RemovalGuard;
 };
+const officeRemovals = createRemovalGuard();
 const officePersistenceDependencies = (): OfficePersistenceDependencies => ({ store: database, role: getOfficeRole });
 
 export const EMPTY_OFFICE_MAP = { version: 1, layout: { version: 1, props: [], zones: [], walls: [], doors: [] } } as const;
@@ -67,7 +73,7 @@ export function validateOfficePropInteractions(props: unknown[]) {
 }
 
 /** Validate raw props and apply the server-owned fields; throws a user-facing Error when anything is wrong. */
-function normalizeOfficeProps(rawProps: unknown[], dimensions: { width: number; depth: number }, previousProps: readonly RoomLayoutProp[]): RoomLayoutProp[] {
+function normalizeOfficeProps(rawProps: unknown[], dimensions: MapSize, previousProps: readonly RoomLayoutProp[]): RoomLayoutProp[] {
   validateOfficePropInteractions(rawProps);
   const props = readRoomLayout({ layout: { props: rawProps } }).props;
   if (props.length !== rawProps.length) {
@@ -81,6 +87,13 @@ function normalizeOfficeProps(rawProps: unknown[], dimensions: { width: number; 
   // One spatial index replaces a scan of every prop for each stacked/small prop.
   const supportIndex = createRoomPropSupportIndex(props);
   let previousById: Map<string, RoomLayoutProp> | undefined;
+  /** The stored prop when this save leaves it where it is. Old problems must not block changes to other props. */
+  const unmoved = (prop: RoomLayoutProp, elevation: number) => {
+    previousById ??= new Map(previousProps.map((item) => [item.id, item]));
+    const previous = previousById.get(prop.id);
+    return previous && previous.asset === prop.asset && previous.x === prop.x && previous.z === prop.z
+      && previous.rotation === prop.rotation && (previous.elevation ?? 0) === elevation ? previous : undefined;
+  };
   let previousSupportIndex: ReturnType<typeof createRoomPropSupportIndex> | undefined;
   for (let index = 0; index < props.length; index += 1) {
     const prop = props[index]!;
@@ -93,7 +106,7 @@ function normalizeOfficeProps(rawProps: unknown[], dimensions: { width: number; 
     // Collision behavior and footprints are catalog-owned, so a client cannot save
     // different bounds from the preview shown to other members.
     props[index] = { ...prop, id: original.id, collision: catalog.collision, width: catalog.width, depth: catalog.depth };
-    const { x, z, width, depth, rotation } = props[index]!;
+    const { x, z, rotation } = props[index]!;
     if (![x, z, rotation].every(Number.isFinite)) throw new Error("Office prop coordinates are invalid.");
     const rawElevation = "elevation" in original ? original.elevation : 0;
     if (typeof rawElevation !== "number" || !Number.isFinite(rawElevation) || rawElevation < 0 || rawElevation > 15) throw new Error("Office prop elevation is invalid.");
@@ -103,12 +116,8 @@ function normalizeOfficeProps(rawProps: unknown[], dimensions: { width: number; 
         if (support && Math.abs(support.elevation - rawElevation) <= 0.02) {
           props[index]!.elevation = support.elevation;
         } else {
-          // A prop that was already unsupported must not block unrelated edits.
-          // Still reject new overhangs, including when a valid support is removed.
-          previousById ??= new Map(previousProps.map((item) => [item.id, item]));
-          const previous = previousById.get(prop.id);
-          if (!previous || previous.asset !== prop.asset || previous.x !== x || previous.z !== z
-            || previous.rotation !== rotation || (previous.elevation ?? 0) !== rawElevation) {
+          // Reject new overhangs, including when a valid support is removed.
+          if (!unmoved(prop, rawElevation)) {
             throw new Error(`"${catalog.label}" needs a table or shelf that fits its footprint. Shelves can stack on another shelf.`);
           }
           previousSupportIndex ??= createRoomPropSupportIndex(previousProps);
@@ -119,11 +128,7 @@ function normalizeOfficeProps(rawProps: unknown[], dimensions: { width: number; 
         }
       }
     }
-    const cos = Math.abs(Math.cos(rotation));
-    const sin = Math.abs(Math.sin(rotation));
-    const rotatedWidth = width * cos + depth * sin;
-    const rotatedDepth = depth * cos + width * sin;
-    if (Math.abs(x) + rotatedWidth / 2 > dimensions.width / 2 || Math.abs(z) + rotatedDepth / 2 > dimensions.depth / 2) {
+    if (!isPropInside(props[index]!, dimensions) && !unmoved(prop, rawElevation)) {
       throw new Error(`A prop is outside the ${dimensions.width} × ${dimensions.depth} m office boundary.`);
     }
   }
@@ -133,13 +138,15 @@ function normalizeOfficeProps(rawProps: unknown[], dimensions: { width: number; 
 async function officeMapGeometry(storage: NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>, officeId: string) {
   const mapConfigResult = await storage.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
   const layout = readRoomLayout(mapConfigResult.rows[0]?.config);
-  return { dimensions: layout.dimensions ?? { width: 200, depth: 250 }, walls: layout.walls, doors: layout.doors, zones: layout.zones };
+  return { dimensions: layout.dimensions ?? DEFAULT_MAP_SIZE, walls: layout.walls, doors: layout.doors, zones: layout.zones };
 }
 
 export async function saveOfficeProps(username: string, officeId: string, value: unknown, isMaintainer = false, dependencies = officePersistenceDependencies()): Promise<OfficePropsSnapshot> {
   const storage = dependencies.store;
   if (!storage) throw new Error("Office props require PostgreSQL.");
-  if (!(await dependencies.role(username, officeId, isMaintainer))) throw new Error("Office not found or access denied.");
+  const role = await dependencies.role(username, officeId, isMaintainer);
+  if (!role) throw new Error("Office not found or access denied.");
+  const removals = dependencies.removals ?? officeRemovals;
   if (typeof value !== "object" || value === null) throw new Error("Office props are invalid.");
   const body = value as { props?: unknown; configVersion?: unknown };
   if (!Number.isInteger(body.configVersion) || Number(body.configVersion) < 1) throw new Error("Office props version is invalid.");
@@ -148,6 +155,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
   const geometry = await officeMapGeometry(storage, officeId);
   const dimensions = geometry.dimensions;
 
+  let giveBackRemovals = () => {};
   const client = await storage.connect();
   try {
     await client.query("BEGIN");
@@ -169,9 +177,11 @@ export async function saveOfficeProps(username: string, officeId: string, value:
       });
     }
     const previousProps = readRoomLayout({ layout: { props: row.props } }).props;
+    giveBackRemovals = removals.take(officeId, username, role, previousProps, body.props);
     const props = normalizeOfficeProps(body.props, dimensions, previousProps);
     const placementError = changedPropPlacementError(previousProps, props, geometry);
     if (placementError) throw new Error(placementError);
+    await keepRevision(client, { officeId, kind: "props", replacedBy: username, always: true });
     const next = await client.query<{ props: unknown; config_version: number }>(
       `UPDATE app_office_props SET config_version = config_version + 1, props = $2::jsonb, updated_at = now()
        WHERE office_id = $1 RETURNING props, config_version`, [officeId, JSON.stringify(props)],
@@ -180,6 +190,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     await client.query("COMMIT");
     return { props: readRoomLayout({ layout: { props: next.rows[0]!.props } }).props, configVersion: next.rows[0]!.config_version };
   } catch (error) {
+    giveBackRemovals();
     if (!(error instanceof OfficePropsVersionConflict)) await client.query("ROLLBACK");
     throw error;
   } finally {
@@ -189,7 +200,8 @@ export async function saveOfficeProps(username: string, officeId: string, value:
 export type OfficePropOpsResult = { configVersion: number; applied: number; conflicts: PropOpConflict[] };
 
 type PropOpsStorage = NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>;
-type PropOpsRequest = { storage: PropOpsStorage; ops: PropOp[]; resolve(result: OfficePropOpsResult): void; reject(error: unknown): void };
+type PropOpsChange = { username: string; role: string; ops: PropOp[]; removals: RemovalGuard };
+type PropOpsRequest = PropOpsChange & { storage: PropOpsStorage; resolve(result: OfficePropOpsResult): void; reject(error: unknown): void };
 const propOpsQueues = new Map<string, { pending: PropOpsRequest[]; running: boolean }>();
 
 /**
@@ -204,13 +216,14 @@ const propOpsQueues = new Map<string, { pending: PropOpsRequest[]; running: bool
 export async function applyOfficePropOps(username: string, officeId: string, value: unknown, isMaintainer = false, dependencies = officePersistenceDependencies()): Promise<OfficePropOpsResult> {
   const storage = dependencies.store;
   if (!storage) throw new Error("Office props require PostgreSQL.");
-  if (!(await dependencies.role(username, officeId, isMaintainer))) throw new Error("Office not found or access denied.");
+  const role = await dependencies.role(username, officeId, isMaintainer);
+  if (!role) throw new Error("Office not found or access denied.");
   if (typeof value !== "object" || value === null) throw new Error("Office props are invalid.");
   const ops = parsePropOps((value as { ops?: unknown }).ops);
   return new Promise<OfficePropOpsResult>((resolve, reject) => {
     let queue = propOpsQueues.get(officeId);
     if (!queue) { queue = { pending: [], running: false }; propOpsQueues.set(officeId, queue); }
-    queue.pending.push({ storage, ops, resolve, reject });
+    queue.pending.push({ storage, username, role, ops, removals: dependencies.removals ?? officeRemovals, resolve, reject });
     if (!queue.running) { queue.running = true; void drainPropOps(officeId, queue); }
   });
 }
@@ -222,13 +235,13 @@ async function drainPropOps(officeId: string, queue: { pending: PropOpsRequest[]
       const batch = queue.pending.filter((request) => request.storage === storage);
       queue.pending = queue.pending.filter((request) => request.storage !== storage);
       try {
-        const results = await runPropOpsTransaction(storage, officeId, batch.map((request) => request.ops));
+        const results = await runPropOpsTransaction(storage, officeId, batch);
         batch.forEach((request, index) => request.resolve(results[index]!));
       } catch (error) {
         if (batch.length === 1) { batch[0]!.reject(error); continue; }
         // One invalid request must not fail everyone else's save: retry them one by one.
         for (const request of batch) {
-          try { request.resolve((await runPropOpsTransaction(storage, officeId, [request.ops]))[0]!); } catch (single) { request.reject(single); }
+          try { request.resolve((await runPropOpsTransaction(storage, officeId, [request]))[0]!); } catch (single) { request.reject(single); }
         }
       }
     }
@@ -238,11 +251,12 @@ async function drainPropOps(officeId: string, queue: { pending: PropOpsRequest[]
   }
 }
 
-async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, opsLists: PropOp[][]): Promise<OfficePropOpsResult[]> {
+async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, changes: PropOpsChange[]): Promise<OfficePropOpsResult[]> {
   // Read the map size before taking a connection; asking the pool for a second connection
   // while holding one starves the pool as soon as several saves queue on the row lock.
   const geometry = await officeMapGeometry(storage, officeId);
   const dimensions = geometry.dimensions;
+  const giveBackRemovals: (() => void)[] = [];
   const client = await storage.connect();
   try {
     await client.query("BEGIN");
@@ -259,8 +273,9 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
     let state = previousProps;
     const results: { applied: number; conflicts: PropOpConflict[] }[] = [];
     let applied = 0;
-    for (const ops of opsLists) {
-      const merged = mergePropOps(state, ops);
+    for (const change of changes) {
+      const merged = mergePropOps(state, change.ops);
+      giveBackRemovals.push(change.removals.take(officeId, change.username, change.role, state, merged.next));
       state = merged.next as RoomLayoutProp[];
       applied += merged.applied;
       results.push({ applied: merged.applied, conflicts: merged.conflicts });
@@ -274,6 +289,8 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
     const props = normalizeOfficeProps(state, dimensions, previousProps);
     const placementError = changedPropPlacementError(previousProps, props, geometry);
     if (placementError) throw new Error(placementError);
+    const people = [...new Set(changes.map((change) => change.username))];
+    await keepRevision(client, { officeId, kind: "props", replacedBy: people.length === 1 ? people[0]! : `${people[0]} and ${people.length - 1} more`, always: applied >= LARGE_CHANGE_ITEMS });
     const next = await client.query<{ config_version: number }>(
       `UPDATE app_office_props SET config_version = config_version + 1, props = $2::jsonb, updated_at = now()
        WHERE office_id = $1 RETURNING config_version`, [officeId, JSON.stringify(props)],
@@ -282,6 +299,7 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
     await client.query("COMMIT");
     return results.map((result) => ({ ...result, configVersion: next.rows[0]!.config_version }));
   } catch (error) {
+    for (const giveBack of giveBackRemovals.reverse()) giveBack();
     await client.query("ROLLBACK");
     throw error;
   } finally {
@@ -434,11 +452,10 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
     throw new Error("Map contains unsupported or malformed items.");
   }
   if (raw.spawnPoint !== undefined && !layout.spawnPoint) throw new Error("Spawn point is invalid.");
-  const mapWidth = layout.dimensions?.width ?? 200;
-  const mapDepth = layout.dimensions?.depth ?? 250;
+  const mapSize = layout.dimensions ?? DEFAULT_MAP_SIZE;
+  const { width: mapWidth, depth: mapDepth } = mapSize;
   const inside = (x: number, z: number, width = 0, depth = 0) =>
     Math.abs(x) + width / 2 <= mapWidth / 2 && Math.abs(z) + depth / 2 <= mapDepth / 2;
-  if (layout.props.some((prop) => !inside(prop.x, prop.z, prop.width, prop.depth))) throw new Error(`A prop is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.zones.some((zone) => zone.width < 1 || zone.depth < 1 || !inside(zone.x, zone.z, zone.width, zone.depth))) throw new Error(`A zone is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.walls.some((wall) => !inside(wall.x, wall.z, wall.axis === "horizontal" ? wall.length : wall.thickness, wall.axis === "vertical" ? wall.length : wall.thickness))) throw new Error(`A wall is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.floors?.some((floor) => !inside(floor.x, floor.z, floor.width, floor.depth))) throw new Error(`A floor is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
@@ -493,8 +510,11 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
     const latestProps = savedProps.rows[0]
       ? readRoomLayout({ layout: { props: savedProps.rows[0].props } }).props
       : currentLayout.props;
+    const cutOff = countPropsCutOff(latestProps, currentLayout.dimensions ?? DEFAULT_MAP_SIZE, mapSize);
+    if (cutOff > 0) throw new Error(`${cutOff.toLocaleString("en")} ${cutOff === 1 ? "item stands" : "items stand"} outside the ${mapWidth} × ${mapDepth} m office boundary. Move or remove ${cutOff === 1 ? "it" : "them"} first.`);
     await assertDeskMembership(client, officeId, actor, isMaintainer, true);
     const canonicalLayout = await reconcileOfficeDesks(client, officeId, layout);
+    await keepRevision(client, { officeId, kind: "map", replacedBy: actor, always: true });
     const persistedConfig = { version: 1, layout: { ...canonicalLayout, props: latestProps } };
     const result = await client.query<{ config: unknown; config_version: number }>(
       `UPDATE app_office_map_layouts
@@ -642,13 +662,15 @@ export async function acceptOfficeInvite(username: string, tokenValue: unknown) 
     const office = officeResult.rows[0];
     if (!office || office.archived_at) throw new Error("Office is not available.");
     if (office.owner_username !== username) {
-      await client.query(
+      const joined = await client.query<{ created: boolean }>(
         `INSERT INTO app_office_memberships(office_id, username, role, added_by)
         VALUES ($1, $2, $3, (SELECT created_by FROM app_office_invites WHERE id = $4))
         ON CONFLICT (office_id, username) DO UPDATE SET role =
-          CASE WHEN app_office_memberships.role = 'admin' THEN 'admin' ELSE EXCLUDED.role END`,
+          CASE WHEN app_office_memberships.role = 'admin' THEN 'admin' ELSE EXCLUDED.role END
+        RETURNING xmax = 0 AS created`,
         [invite.office_id, username, invite.role, invite.id],
       );
+      if (joined.rows[0]?.created) await recordAuditEvent(client, { actorUsername: username, action: "office_member.joined", targetType: "account", targetId: username, metadata: { officeId: invite.office_id, via: invite.invited_username ? "invite" : "invite_link" } });
     }
     await client.query("UPDATE app_office_invites SET accepted_at = now(), accepted_by_username = $2 WHERE id = $1", [invite.id, username]);
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [invite.office_id]);
@@ -707,11 +729,14 @@ export async function removeOfficeMember(actor: string, isMaintainer: boolean, o
 
     }
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
+    // Somebody who leaves alone keeps the links of the others working; somebody who was removed must not return with one.
+    const revokedShareLinks = actor === target ? 0 : await revokeWaysBack(client, officeId, target);
     await recordAuditEvent(client, {
       actorUsername: actor, action: "office_member.removed", targetType: "account", targetId: target,
-      metadata: { officeId, previousRole: targetRole },
+      metadata: { officeId, previousRole: targetRole, revokedShareLinks },
     });
     await client.query("COMMIT");
+    return { revokedShareLinks };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
@@ -740,30 +765,4 @@ export async function updateOfficeName(actor: string, isMaintainer: boolean, off
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
   return name;
-}
-
-export async function deleteOffice(actor: string, isMaintainer: boolean, officeId: string) {
-  if (!database) throw new Error("Office management requires PostgreSQL.");
-  const client = await database.connect();
-  try {
-    await client.query("BEGIN");
-    const result = await client.query<{ owner_username: string }>(
-      "SELECT owner_username FROM app_offices WHERE id = $1 AND archived_at IS NULL FOR UPDATE",
-      [officeId],
-    );
-    const office = result.rows[0];
-    if (!office) throw new Error("Office not found.");
-    if (!isMaintainer && office.owner_username !== actor) throw new Error("Only the office owner can delete this office.");
-    await recordAuditEvent(client, { actorUsername: actor, action: "office.deleted", targetType: "office", targetId: officeId });
-    // Office-owned records use ON DELETE CASCADE, so membership, invite,
-    // room, map, zone, and activity data are removed in this transaction.
-    await client.query("DELETE FROM app_offices WHERE id = $1", [officeId]);
-    await client.query("COMMIT");
-    officeActivityWriteAt.delete(officeId);
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
 }

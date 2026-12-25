@@ -1,5 +1,6 @@
 import { hexRgb as rgb, mixRgb, toneRgb as tone, type Rgb } from "../../voxelArt/artColour.js";
 import type { ArtGrid } from "../../voxelArt/artGrid.js";
+import { paintCastFace } from "../parts/castFaces.js";
 import type { FaceThing, PersonLook } from "../personLook.js";
 import { eyeColumns, type HeadPlace } from "./place.js";
 
@@ -52,5 +53,6 @@ export function paintFaceThing(grid: ArtGrid, thing: FaceThing, look: PersonLook
       if (side) grid.box(left - 1, b + 5, f - 5, 1, 7, 4, DARK).box(left - 1, b + 12, at.back + 2, 1, 2, f - at.back - 3, DARK);
       else grid.box(leftEye - 1, b + 5, f + 1, 5, 7, 1, DARK).box(left, b + 12, f + 1, width, 2, 1, DARK);
       break;
+    default: paintCastFace(thing, grid, at, look.hair);
   }
 }

@@ -1,3 +1,4 @@
+import { CAST_HAIR_SHAPES } from "../parts/castHair.js";
 import type { HairStyle } from "../personLook.js";
 import type { HairShape, HairTools, Lock } from "./hair.js";
 
@@ -36,4 +37,5 @@ export const HAIR_SHAPES: Record<HairStyle, HairShape | null> = {
   braids: { crown: 24, puff: 1.3, whorl: [0, -0.8], notch: 2, fringe: [[-0.02, 15, 0], [0, 19], [1, 15, 1]], around: SMOOTH_BACK, more: ({ ball, tie }) => both((s) => { for (let i = 0; i < 5; i += 1) ball([s * 1.12, 9 - i * 3, 0.05], 2.6 - i * 0.15, 2); tie([s * 1.12, -5.6, 0.05], 2.2); }) },
   spiky: { crown: 23, puff: 1.4, notch: 5, fringe: [[-0.65, 14, 0.3], [-0.2, 15, 0.4], [0.25, 15, 0.6], [1, 12, 0.7]], around: CROPPED, more: ({ strand }) => { for (const [x, z, up, wide] of [[-0.75, -0.1, 26, -1.25], [-0.4, 0.1, 29, -0.6], [0, 0, 31, 0.05], [0.4, 0.1, 29, 0.65], [0.75, -0.1, 26, 1.25], [-0.4, -0.6, 27, -0.6], [0.4, -0.6, 27, 0.6]] as const) strand([[x * 0.8, 19, z], [wide, up, z - 0.15]], 4, 0.6); } },
   mohawk: { crown: 22.6, puff: 0.5, notch: 0, fringe: [[1, 19.5]], around: [[1.7, 17], [2.05, 13], [2.4, 15], [3, 10], [4, 8]], more: ({ strand }) => { for (const [z, up] of [[0.75, 28], [0.35, 30], [-0.1, 30.5], [-0.55, 29], [-0.95, 25]] as const) strand([[0, 20, z], [0, up, z - 0.15]], 3, 1.6); } },
+  ...CAST_HAIR_SHAPES,
 };

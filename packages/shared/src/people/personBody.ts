@@ -1,5 +1,6 @@
 import { mixRgb, toneRgb as tone, hexRgb as rgb, type Rgb } from "../voxelArt/artColour.js";
 import { ArtGrid, PERSON_FRONT_LIGHT, type ArtPaint } from "../voxelArt/artGrid.js";
+import { CAST_BACKS, CAST_TOPS, OWN_HEM, paintCastBack, paintCastTop, type CastBack, type CastTop } from "./parts/castClothes.js";
 import type { PersonLook } from "./personLook.js";
 
 // Trunk, arms and legs in cubes of 1/32 m. Heights count from the floor of the standing person, x and z from the middle.
@@ -19,7 +20,7 @@ const trimOf = (look: PersonLook) => look.trim ?? (look.topStyle === "suit" ? PA
 /** Trunk with clothes, and what is worn around the neck and on the back. */
 export function trunkGrid(look: PersonLook): ArtGrid {
   const g = new ArtGrid(TRUNK.nx, TRUNK.ny, TRUNK.nz, PERSON_FRONT_LIGHT), { x: cx, z: cz } = TRUNK, style = look.topStyle ?? "plain", top = look.top, trim = trimOf(look), dark = tone(top, 0.84);
-  const front = cz + 3, left = cx - 7, belt = look.bottom === "skirt" || style === "dress" || style === "robe" ? null : tone(look.legs, 0.9);
+  const front = cz + 3, left = cx - 7, belt = look.bottom === "skirt" || style === "dress" || style === "robe" || OWN_HEM.has(style) ? null : tone(look.legs, 0.9);
   const body = (paint: ArtPaint) => g.softBox(left, 8, cz - 4, 14, 14, 8, 2, paint);
   /** Paints only what is already there: buttons, stripes, pockets. */
   const on = (x: number, y: number, z: number, w: number, h: number, d: number, c: Rgb) => g.box(x, y, z, w, h, d, (px, py, pz) => (g.at(px, py, pz) ? c : null));
@@ -45,7 +46,7 @@ export function trunkGrid(look: PersonLook): ArtGrid {
     case "apron": g.box(cx - 5, 5, front + 1, 10, 11, 1, trim).box(cx - 3, 8, front + 1, 6, 3, 1, tone(trim, 0.9)).box(cx - 4, 16, front + 1, 1, 4, 1, trim).box(cx + 3, 16, front + 1, 1, 4, 1, trim); on(left, 10, cz - 4, 14, 1, 8, trim); break;
     case "sport": on(left, 8, cz - 4, 2, 13, 8, trim); on(cx + 5, 8, cz - 4, 2, 13, 8, trim); on(cx - 2, 12, front, 4, 1, 1, trim); on(cx + 1, 13, front, 1, 4, 1, trim); on(cx - 2, 16, front, 3, 1, 1, trim); break;
     case "plain": on(cx - 3, 20, front - 1, 6, 1, 2, dark); break;
-    default: break;
+    default: if (isCastTop(style)) paintCastTop(style, g, TRUNK, top, trim);
   }
   if (look.bottom === "skirt") for (let y = 4; y < 10; y += 1) { const out = Math.round((10 - y) * 0.4); g.softBox(left - out, y, cz - 4 - (out >> 1), 14 + out * 2, 1, 8 + (out >> 1) * 2, 2, (x) => ((x + (y >> 3)) % 4 === 0 ? tone(look.legs, 0.86) : look.legs)); }
   else if (belt !== null && style !== "overalls") on(left, 8, cz - 4, 14, 1, 8, belt);
@@ -62,7 +63,10 @@ function neckThing(g: ArtGrid, look: PersonLook): void {
   if (look.neck === "necklace") for (let i = -4; i < 4; i += 1) g.box(cx + i, 19 - (Math.abs(i + 0.5) < 2 ? 1 : 0) - (Math.abs(i + 0.5) < 1 ? 1 : 0), front, 1, 1, 1, i === 0 || i === -1 ? c : GOLD);
 }
 
+const isCastTop = (style: string): style is CastTop => (CAST_TOPS as readonly string[]).includes(style);
+const isCastBack = (thing: string): thing is CastBack => (CAST_BACKS as readonly string[]).includes(thing);
 function backThing(g: ArtGrid, look: PersonLook): void {
+  if (look.back && isCastBack(look.back)) return paintCastBack(look.back, g, TRUNK, look.extra ?? rgb("#e9b44c"), look.hatTrim ?? trimOf(look));
   const { x: cx, z: cz } = TRUNK, back = cz - 4, c = look.extra ?? rgb("#e9b44c"), dark = tone(c, 0.82);
   if (look.back === "backpack") { g.softBox(cx - 6, 8, back - 6, 12, 13, 6, 2, (x, y) => (y === 15 ? dark : (x + y) % 9 === 0 ? tone(c, 1.08) : c)).softBox(cx - 4, 8, back - 8, 8, 6, 3, 1, dark).box(cx - 1, 11, back - 8, 2, 1, 1, GOLD); for (const x of [cx - 6, cx + 4]) g.box(x, 11, cz + 4, 2, 9, 1, dark).box(x, 20, back, 2, 1, 9, dark); }
   if (look.back === "cape") { for (let y = 2; y < 21; y += 1) { const out = Math.round((21 - y) * 0.16); g.box(cx - 8 - out, y, back - 1 - Math.round((21 - y) * 0.13), 16 + out * 2, 1, 1, (x) => (y < 4 ? dark : (x * 3 + (y >> 3)) % 7 === 0 ? tone(c, 0.9) : c)); } g.box(cx - 8, 19, back - 1, 16, 2, 2, c).box(cx - 4, 19, cz + 4, 8, 1, 1, GOLD); }

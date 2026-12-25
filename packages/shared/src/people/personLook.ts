@@ -1,18 +1,22 @@
 import { hexRgb as rgb, type Rgb } from "../voxelArt/artColour.js";
+import { CAST_BACKS, CAST_TOPS } from "./parts/castClothes.js";
+import { CAST_FACES } from "./parts/castFaces.js";
+import { CAST_HAIR } from "./parts/castHair.js";
+import { CAST_HATS } from "./parts/castHats.js";
 
-export const HAIR_STYLES = ["short", "side", "messy", "buzz", "bald", "bob", "long", "pony", "twin", "bun", "buns", "curly", "afro", "braids", "spiky", "mohawk"] as const;
+export const HAIR_STYLES = ["short", "side", "messy", "buzz", "bald", "bob", "long", "pony", "twin", "bun", "buns", "curly", "afro", "braids", "spiky", "mohawk", ...CAST_HAIR] as const;
 export type HairStyle = (typeof HAIR_STYLES)[number];
-export const HATS = ["cap", "beanie", "hood", "headset", "wizard", "helmet", "crown", "bow", "flower", "cat-ears", "band", "straw", "beret", "fedora", "hard-hat", "chef", "hijab", "turban", "bandana", "horns"] as const;
+export const HATS = ["cap", "beanie", "hood", "headset", "wizard", "helmet", "crown", "bow", "flower", "cat-ears", "band", "straw", "beret", "fedora", "hard-hat", "chef", "hijab", "turban", "bandana", "horns", ...CAST_HATS] as const;
 export type Hat = (typeof HATS)[number];
-export const TOPS = ["plain", "hoodie", "stripes", "shirt", "suit", "overalls", "dress", "robe", "armour", "sweater", "vest", "apron", "sport"] as const;
+export const TOPS = ["plain", "hoodie", "stripes", "shirt", "suit", "overalls", "dress", "robe", "armour", "sweater", "vest", "apron", "sport", ...CAST_TOPS] as const;
 export type Top = (typeof TOPS)[number];
 export const BOTTOMS = ["trousers", "shorts", "skirt"] as const;
 export type Bottom = (typeof BOTTOMS)[number];
-export const FACE_THINGS = ["glasses", "round-glasses", "shades", "beard", "long-beard", "moustache", "stubble", "freckles", "mask", "eyepatch"] as const;
+export const FACE_THINGS = ["glasses", "round-glasses", "shades", "beard", "long-beard", "moustache", "stubble", "freckles", "mask", "eyepatch", ...CAST_FACES] as const;
 export type FaceThing = (typeof FACE_THINGS)[number];
 export const NECK_THINGS = ["scarf", "tie", "lanyard", "necklace"] as const;
 export type NeckThing = (typeof NECK_THINGS)[number];
-export const BACK_THINGS = ["backpack", "cape", "wings"] as const;
+export const BACK_THINGS = ["backpack", "cape", "wings", ...CAST_BACKS] as const;
 export type BackThing = (typeof BACK_THINGS)[number];
 
 /** Everything that makes one person look different from another. */

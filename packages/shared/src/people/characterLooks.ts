@@ -1,8 +1,9 @@
+import { CAST } from "./looks/cast.js";
 import type { PersonLook } from "./personLook.js";
 import { CLOTH_TONES, HAIR_TONES, LEG_TONES, SHOE_TONES, SKIN_TONES, type HairStyle, type Top } from "./personLook.js";
 
 /** Looks that were designed for a preset. Every other id gets a mixed one, always the same for the same id. */
-const DESIGNED: Readonly<Record<string, PersonLook>> = {};
+const DESIGNED: Readonly<Record<string, PersonLook>> = Object.fromEntries(Object.entries(CAST).map(([id, { look }]) => [id, look]));
 
 const STYLES: readonly HairStyle[] = ["short", "side", "messy", "bob", "long", "pony", "bun", "curly", "buns", "spiky"];
 const TOPS: readonly Top[] = ["plain", "hoodie", "stripes", "shirt", "sweater", "overalls", "vest"];

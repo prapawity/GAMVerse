@@ -1,11 +1,12 @@
 import { hexRgb as rgb, mixRgb, toneRgb as tone, type Rgb } from "../../voxelArt/artColour.js";
 import type { ArtGrid } from "../../voxelArt/artGrid.js";
+import { COVERING_CAST_HATS, paintCastHat } from "../parts/castHats.js";
 import type { Hat, PersonLook } from "../personLook.js";
 import { paintCap, paintPicture, type HeadPlace } from "./place.js";
 
 const CREAM = rgb("#f8ecd4"), GOLD = rgb("#f2b93e"), DARK = rgb("#3a3346"), STRAW = rgb("#edbf55"), RED = rgb("#d8414f"), HORN = rgb("#f3e3c0"), PINK = rgb("#ff9db4");
 /** Hats that press the hair flat. The others are worn on top of it. */
-export const COVERING_HATS: ReadonlySet<Hat> = new Set<Hat>(["cap", "beanie", "hood", "wizard", "helmet", "straw", "beret", "fedora", "hard-hat", "chef", "hijab", "turban", "bandana", "horns"]);
+export const COVERING_HATS: ReadonlySet<Hat> = new Set<Hat>(["cap", "beanie", "hood", "wizard", "helmet", "straw", "beret", "fedora", "hard-hat", "chef", "hijab", "turban", "bandana", "horns", ...COVERING_CAST_HATS]);
 
 /**
  * How far a brim may stand out toward the front, the sides and the back. The view comes from above, so every cube toward
@@ -73,5 +74,6 @@ export function paintHat(grid: ArtGrid, look: PersonLook, hat: Hat, at: HeadPlac
     case "turban": cap(15, 28, 2.6, (h, x) => (Math.floor(h + Math.abs(x) * 0.55 + 20) % 4 === 0 ? dark : x < 0 ? light : c)); grid.softBox(m - 2, b + 17, front + 1, 4, 5, 2, 1, trim); break;
     case "bandana": cap(16, 25, 1.7, (h, x, z) => (h < 18 ? dark : Math.floor(x + 40) % 7 < 2 && Math.floor(z + 41) % 6 < 2 ? CREAM : c)); grid.box(right - 2, b + 13, back - 2, 5, 4, 2, dark).box(right + 1, b + 9, back - 2, 3, 5, 2, c); break;
     case "horns": cap(15, 26, 2, (h, x) => (h < 18 ? trim : Math.abs(x) < 1.5 ? dark : c)); for (const s of [-1, 1]) for (let i = 0; i < 9; i += 1) grid.ball(m + s * (width / 2 + 1 + Math.min(i, 4) * 1.1), b + 20 + i * 1.3, centre, 2.4 - i * 0.18, 1.6, 2.4 - i * 0.18, i > 6 ? tone(HORN, 1.1) : mixRgb(HORN, DARK, i < 2 ? 0.25 : 0)); break;
+    default: paintCastHat(hat, grid, at, c, trim);
   }
 }

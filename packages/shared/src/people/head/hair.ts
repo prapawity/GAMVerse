@@ -37,6 +37,8 @@ const { abs, max, min, sign, sqrt } = Math;
 const STEPS = 32, AROUND = 4;
 /** Below the chin the hair is a curtain this thick, as a share of the head. Lower than the neck line it lies in shade. */
 const CURTAIN = 0.68, NECK_SHADE = 4;
+/** Depth of the cheek with the eye on the head for the view from the side. */
+const CHEEK = 7;
 /** Below this height hair stays close to the forehead. */
 const FRINGE_CLOSE = 18;
 const LINE_PX = 1, CROWN_FROM = 16, GLOW_AT = 0.12, GLOW_HALF = 0.13, GLOW_STEP = 0.14, GLOW_REACH = 0.66, DARK_HAIR = 0x130;
@@ -94,7 +96,7 @@ function hairTools(grid: ArtGrid, tones: ReturnType<typeof hairTones>, ribbon: R
   const place = ([x, y, z]: Point) => [at.middle + x * at.width / 2, at.bottom + y, at.centre + z * at.depth / 2] as const;
   /** Lit from above, dark below, and never over the face. */
   const shaded = (cx: number, cy: number, r: number, h: number): ArtPaint => (x, y, z) => {
-    if (z >= at.front - 1 && y < at.bottom + 16 && x > at.left && x < at.right - 1) return null;
+    if (y < at.bottom + 16 && (at.side ? z > at.front - CHEEK : z >= at.front - 1 && x > at.left && x < at.right - 1)) return null;
     const up = (y + 0.5 - cy) / h, over = (x + 0.5 - cx) / r;
     return up - over * 0.3 > 0.5 ? tones.lit : up + over * -0.2 < -0.45 ? tones.line : tones.base;
   };

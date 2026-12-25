@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import type { MeetNotice, MeetOffer, MeetOfferSnapshot, RoomLayoutZone } from "@gammyverse/shared";
+import test, { mock } from "node:test";
+import { MEET_WORDS, type MeetNotice, MeetOffer, MeetOfferSnapshot, RoomLayoutZone } from "@gammyverse/shared";
 import { MeetMessages, type MeetState } from "./meetMessages.js";
 import type { JourneyAim, JourneyOptions } from "./journeys.js";
 import type { MeetParticipant } from "./meetRules.js";
@@ -140,6 +140,25 @@ test("the next room is taken when the nearest cannot be reached or was taken dur
     await f.action("accept");
     assert.deepEqual(f.walks.map(walk => walk.aim), [{ kind: "room", zoneId: "meeting-2" }, { kind: "room", zoneId: "meeting-2" }], change);
   }
+});
+
+test("a membership check that fails refuses, but does not say that somebody is no member", async () => {
+  const log = mock.method(console, "error", () => {});
+  const f = fixture();
+  f.authorize(async () => { throw new Error("timeout exceeded when trying to connect"); });
+  await f.messages.create({ sessionId: FROM_ID }, CREATE);
+  assert.deepEqual(f.errors(), [[FROM_ID, MEET_WORDS.problems.failed]]); assert.deepEqual(f.offers(), []);
+  f.authorize(async () => null);
+  f.advance(1_000);
+  await f.messages.create({ sessionId: FROM_ID }, { ...CREATE, requestId: "create-2" });
+  assert.deepEqual(f.errors().at(-1), [FROM_ID, MEET_WORDS.problems["no-membership"]]);
+  f.authorize(async () => "user");
+  f.advance(1_000);
+  await f.messages.create({ sessionId: FROM_ID }, { ...CREATE, requestId: "create-3" });
+  f.authorize(async () => { throw new Error("timeout exceeded when trying to connect"); });
+  await f.action("accept");
+  assert.deepEqual(f.errors().at(-1), [TO_ID, MEET_WORDS.problems.failed]); assert.deepEqual(f.walks, []);
+  log.mock.restore();
 });
 
 test("membership is checked again after the search for a room", async () => {

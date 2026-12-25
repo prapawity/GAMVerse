@@ -1,7 +1,7 @@
 import { PUBLIC_CONVERSATIONS_EVENT, type PlayerState } from "@gammyverse/shared";
 import { getSession } from "../auth/service.js";
 import { getOfficeRole } from "./repository.js";
-import { readReconnectAccess, type SessionSecurity } from "./sessionSecurity.js";
+import { readReconnectAccess, type ReconnectAccessQueries, type SessionSecurity } from "./sessionSecurity.js";
 import { MeetMessages, registerMeetMessages } from "./meetMessages.js";
 import type { JourneyAim, JourneyOptions } from "./journeys.js";
 import type { MeetParticipant, MeetPlace } from "./meetRules.js";
@@ -30,14 +30,15 @@ export class ConversationActions {
   private readonly disposeMeet: () => void;
   private lastRefreshAtMs = -PUBLIC_DISCOVERY_REFRESH_INTERVAL_MS;
   private readonly discoveryTimer: ReturnType<typeof setInterval>;
-  constructor(private readonly officeId: string, room: ActionRoom, private readonly state: ConversationActionState) {
+  constructor(private readonly officeId: string, room: ActionRoom, private readonly state: ConversationActionState,
+    private readonly queries: ReconnectAccessQueries = {account:getSession,officeRole:getOfficeRole}) {
     this.discovery = new PublicConversations(officeId,state.conversations.roomIncarnationId);
     const navigation = {participant: (id: string) => this.participant(id), participants: () => [...state.players.keys()].map(id => this.participant(id)).filter((person): person is MeetParticipant => Boolean(person)), place: state.place, walk: state.walk, send: state.send, canReachRoom: state.canReachRoom, lockForMeeting: state.lockForMeeting};
     this.meet = new MeetMessages(officeId,state.conversations.roomIncarnationId,navigation,{
       role: async username => {const id=state.security.activeSession(username);return id && await this.authorize(id,username) ? "user" : null;},
     });
     this.disposeMeet = registerMeetMessages(room,this.meet);
-    this.publicMessages = new PublicConversationMessages({...navigation,authorize:(id,username)=>this.authorize(id,username),
+    this.publicMessages = new PublicConversationMessages({...navigation,authorize:(id,username)=>this.authorize(id,username).catch(()=>false),
       conversation:id=>this.resolve(id),navigationIntent:id=>this.navigationIntent(id)},this.discovery);
     registerPublicConversationMessages(room,this.publicMessages);
     this.discoveryTimer = setInterval(() => this.refresh(true), PUBLIC_DISCOVERY_REFRESH_INTERVAL_MS);
@@ -52,8 +53,10 @@ export class ConversationActions {
   participants(): MeetParticipant[] {
     return [...this.state.players.keys()].map(id => this.participant(id)).filter((person): person is MeetParticipant => Boolean(person));
   }
+  /** False for people without access. It throws when the question itself could not be answered; then nobody may pass either. */
   private async authorize(sessionId: string, username: string): Promise<boolean> {
-    const access = await readReconnectAccess(username,this.state.security.token(sessionId),this.officeId,{account:getSession,officeRole:getOfficeRole});
+    const access = await readReconnectAccess(username,this.state.security.token(sessionId),this.officeId,this.queries);
+    if (access.error) throw access.error;
     return access.accountActive && access.officeMember && this.participant(sessionId)?.active === true;
   }
   navigationIntent(sessionId: string) {this.meet.intentChanged(sessionId);this.publicMessages.invalidate(sessionId);}

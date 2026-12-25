@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { mock } from "node:test";
 import { campusWorldFromConfig, generateVillage, isPositionWalkable, zoneAtWithExitMargin, type MeetNotice, type MeetOfferKind, type MeetOfferSnapshot, type Position, type RoomLayoutZone } from "@gammyverse/shared";
 import { withWalkRoom, type WalkRoom } from "./walkRoomKit.js";
 
@@ -34,6 +34,15 @@ async function accept(kit: WalkRoom, id = "bob") {
   await kit.say(id, "meet-action", { requestId: `accept-${++request}`, offerId: offer.id, expectedRevision: offer.revision, action: "accept" });
 }
 const people = { ann: deskOf("ann"), bob: deskOf("bob") };
+
+test("when the database does not answer, nobody is called and nobody is said to be no member", () => withWalkRoom({ layout, people }, async kit => {
+  (kit.internals.conversationActions.authorize as unknown as { mock: { restore(): void } }).mock.restore();
+  mock.method(console, "error", () => {});
+  Object.assign(kit.internals.conversationActions, { queries: { account: async () => { throw new Error("timeout exceeded when trying to connect"); } } });
+  for (const id of ["ann", "bob"]) kit.internals.sessionSecurity.activate(id, id, "a".repeat(64));
+  assert.equal(await ask(kit, "join-me"), undefined);
+  assert.equal((kit.sent("ann", "meet-error").at(-1) as { error: string }).error, "This did not work. Please try again.");
+}));
 
 test("ask to come brings the called person beside the caller, from and to a desk, a meeting room and outdoors", () => withWalkRoom({ layout, people }, async kit => {
   const spots = { desk: people.ann, "meeting room": freeIn(meetingRooms[3]!), outdoors }, starts = { desk: people.bob, "meeting room": freeIn(meetingRooms[9]!), outdoors: { x: outdoors.x - 8, z: outdoors.z } };

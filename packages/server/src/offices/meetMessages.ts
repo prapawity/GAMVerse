@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { MEET_NOTICE_EVENT, MEET_WORDS, isMeetActionCommand, isMeetCreateCommand, isMeetSyncCommand, isValidStatusRequestId, withName, type MeetActionCommand, type MeetCreateCommand, type MeetNotice, type MeetNoticeKind, type MeetOffer, type MeetParty, type MeetProblem } from "@gammyverse/shared";
 import type { JourneyAim, JourneyOptions, JourneyOutcome } from "./journeys.js";
+import { logServerError } from "../infra/logger.js";
 import { getOfficeRole } from "./repository.js";
 import { MeetRequests } from "./meetRequests.js";
 import { freeMeetingRooms, isBehindLock, meetParticipantAvailable, meetProblem, meetingRoomIsEmpty, type MeetParticipant, type MeetPlace } from "./meetRules.js";
@@ -96,7 +97,8 @@ export class MeetMessages {
       || kind === "meet" && next.fromEpoch !== snapshot.fromEpoch) throw new MeetProblemError("gone");
   }
   private async authorized(snapshot: AcceptanceSnapshot) {
-    const roles = await Promise.all([this.role(snapshot.from.username, this.officeId), this.role(snapshot.to.username, this.officeId)]);
+    const roles = await Promise.all([this.role(snapshot.from.username, this.officeId), this.role(snapshot.to.username, this.officeId)])
+      .catch((error: unknown) => { logServerError("realtime", "meet.membership_check.failed", error, { officeId: this.officeId }); throw new MeetProblemError("failed"); });
     if (!roles.every(Boolean)) throw new MeetProblemError("no-membership");
   }
   async create(client: MeetClient, payload: unknown) {

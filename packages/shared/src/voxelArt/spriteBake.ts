@@ -1,5 +1,5 @@
 import { mixRgb, toneRgb, type Rgb } from "./artColour.js";
-import { ART_EFFECT, cellColour, cellEffect, type ArtGrid } from "./artGrid.js";
+import { ART_EFFECT, cellColour, cellEffect, PERSON_FRONT_LIGHT, type ArtGrid } from "./artGrid.js";
 
 /**
  * Draws a model as a pixel sprite for the 2D view: seen from the south and above, one art pixel per cube, with its own
@@ -39,7 +39,9 @@ const TOP_LIT = 1.02, TOP_SHADED = 0.72;
 const EDGE_STEP = 7;
 /** Screen depth of a cube of height compared with a cube of depth, for finding those steps. */
 const HEIGHT_DEPTH = 0.8;
-const OUTLINE_TONE = 0.34, EDGE_DARK = 0.62, EDGE_LIGHT = 1.1;
+/** Lines around a model: its own colour, dark, and drawn toward one warm brown, so that everything belongs together. */
+const OUTLINE_TONE = 0.3, OUTLINE_INK: Rgb = 0x3b2014, OUTLINE_INK_SHARE = 0.55;
+const EDGE_DARK = 0.62, EDGE_LIGHT = 1.1;
 const OPAQUE = 0xff000000;
 
 export type BakeOptions = {
@@ -77,12 +79,18 @@ function castRay(model: ArtGrid, x: number, ground: number): { y: number; z: num
   let y = model.ny - tiny, z = ground + ART_LIFT * y, top = true;
   while (y > 0 && z >= 0) {
     const yi = Math.floor(y), zi = Math.floor(z);
-    if (model.at(x, yi, zi)) return { y: yi, z: zi, top };
+    if (model.at(x, yi, zi)) return { y: yi, z: zi, top: seenFromAbove(model, x, yi, zi, top) };
     const toFloor = y - yi, toBack = (z - zi) / ART_LIFT;
     if (toFloor <= toBack) { y = yi - tiny; z = ground + ART_LIFT * y; top = true; }
     else { z = zi - tiny; y = (z - ground) / ART_LIFT; top = false; }
   }
   return null;
+}
+
+/** A line of sight that meets a cube exactly at its edge could count either side; what is really open decides. */
+function seenFromAbove(model: ArtGrid, x: number, y: number, z: number, top: boolean): boolean {
+  if (model.at(x, y + 1, z)) return false;
+  return top || model.at(x, y, z + 1) !== 0;
 }
 
 function reachesLight(model: ArtGrid, x: number, y: number, z: number): boolean {
@@ -94,13 +102,16 @@ function reachesLight(model: ArtGrid, x: number, y: number, z: number): boolean 
   return true;
 }
 
+/** Furniture has crisp lit edges; on round heads they would draw a line at every step of the hair. */
+const rim = (model: ArtGrid) => (model.frontLight === PERSON_FRONT_LIGHT ? 0.2 : 1);
+
 function topLight(model: ArtGrid, x: number, y: number, z: number): number {
   let light = reachesLight(model, x, y, z) ? TOP_LIT : TOP_SHADED;
   // The seam where a wall rises behind this cube: a crease on a wide top, but no dark line on a one-cube step.
   if (model.at(x, y + 1, z - 1)) light = model.at(x, y, z + 1) ? light - 0.1 : Math.min(light, model.frontLight + 0.1);
   if (model.at(x + 1, y + 1, z)) light -= 0.06;
-  if (light > 1 && !model.at(x, y, z + 1)) light += 0.12;
-  if (light > 1 && !model.at(x - 1, y, z)) light += 0.05;
+  if (light > 1 && !model.at(x, y, z + 1)) light += 0.12 * rim(model);
+  if (light > 1 && !model.at(x - 1, y, z)) light += 0.05 * rim(model);
   return light;
 }
 
@@ -109,7 +120,7 @@ function frontLight(model: ArtGrid, x: number, y: number, z: number): number {
   // Shade under an overhang, strongest right below it.
   for (let j = 1; j <= 5; j += 1) if (model.at(x, y + j, z + 1) || model.at(x, y + j, z + 2)) { light -= (6 - j) * 0.045; break; }
   if (y === 0 || model.at(x, y - 1, z + 1)) light -= 0.12;
-  if (!model.at(x, y + 1, z)) light += 0.07;
+  if (!model.at(x, y + 1, z)) light += 0.07 * rim(model);
   if (model.at(x - 1, y, z + 1)) light -= 0.08;
   if (!model.at(x + 1, y, z)) light -= 0.06;
   return light;
@@ -125,7 +136,7 @@ function drawLines(pixels: Uint32Array, effects: Uint8Array, depth: Float32Array
       if (!outline) continue;
       let darkest = -1, least = Infinity;
       for (const n of [left, right, up, down]) if (n >= 0 && source[n]) { const sum = brightness(source[n]!); if (sum < least) { least = sum; darkest = n; } }
-      if (darkest >= 0) pixels[i] = (toneRgb(source[darkest]! & 0xffffff, OUTLINE_TONE) | OPAQUE) >>> 0;
+      if (darkest >= 0) pixels[i] = (mixRgb(toneRgb(source[darkest]! & 0xffffff, OUTLINE_TONE), OUTLINE_INK, OUTLINE_INK_SHARE) | OPAQUE) >>> 0;
       continue;
     }
     if (effects[i]) continue;

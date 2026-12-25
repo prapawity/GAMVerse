@@ -1,17 +1,16 @@
 import * as THREE from "three";
 import type { DomeEntry, DomeShape } from "./proximityGroupShape";
 
-export const PROXIMITY_DOME_OPACITY = 0.35;
-/** Other people's groups are a lighter hint than your own. */
-export const PROXIMITY_DOME_OTHER_OPACITY = 0.2;
-const PROXIMITY_DOME_COLOR = 0x9fd8ee;
-const PROXIMITY_DOME_RING_OPACITY = 0.6;
-const PROXIMITY_DOME_OTHER_RING_OPACITY = 0.35;
-const PROXIMITY_DOME_RING_WIDTH_RATIO = 0.015;
-const PROXIMITY_DOME_SEGMENTS = 48;
-const PROXIMITY_DOME_RINGS = 16;
-const PROXIMITY_DOME_GROUND_LIFT_M = 0.03;
-const PROXIMITY_DOME_HEIGHT_RATIO = 0.6;
+/** A ring of short dashes on the floor shows how far voices carry. It never tints the map: people and things keep their colours. */
+export const VOICE_RING = { colour: 0xfff3d1, ownOpacity: 0.85, otherOpacity: 0.4, widthM: 0.09, dashM: 0.5, gapM: 0.35 } as const;
+const GROUND_LIFT_M = 0.03;
+const MIN_DASHES = 12;
+
+/** How many dashes go around a ring of this size, and which share of each step is painted. */
+export function voiceRingDashes(radiusM: number): { count: number; share: number } {
+  const step = VOICE_RING.dashM + VOICE_RING.gapM;
+  return { count: Math.max(MIN_DASHES, Math.round((Math.PI * 2 * radiusM) / step)), share: VOICE_RING.dashM / step };
+}
 
 export interface ProximityDome {
   group: THREE.Group;
@@ -19,33 +18,42 @@ export interface ProximityDome {
   dispose(): void;
 }
 
-/** A translucent hemisphere with a ground ring, sized each frame to the group's shared shape. */
+function ringGeometry(radiusM: number): THREE.BufferGeometry {
+  const { count, share } = voiceRingDashes(radiusM), inner = 1 - VOICE_RING.widthM / radiusM, places: number[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const from = (i / count) * Math.PI * 2, to = ((i + share) / count) * Math.PI * 2;
+    const [a, b, c, d] = [[inner, from], [1, from], [1, to], [inner, to]].map(([r, angle]) => [Math.cos(angle!) * r!, 0, Math.sin(angle!) * r!]) as [number[], number[], number[], number[]];
+    places.push(...a, ...c, ...b, ...a, ...d, ...c);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(places, 3));
+  return geometry;
+}
+
+/** The ring of one group, sized each frame to the group's shared shape. */
 export function createProximityDome(): ProximityDome {
-  const group = new THREE.Group();
+  const group = new THREE.Group(), material = new THREE.MeshBasicMaterial({ color: VOICE_RING.colour, transparent: true, depthWrite: false });
   group.visible = false;
-  const fill = new THREE.MeshBasicMaterial({ color: PROXIMITY_DOME_COLOR, transparent: true, opacity: PROXIMITY_DOME_OPACITY, depthWrite: false, side: THREE.DoubleSide });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, PROXIMITY_DOME_SEGMENTS, PROXIMITY_DOME_RINGS, 0, Math.PI * 2, 0, Math.PI / 2), fill);
-  const ringMaterial = new THREE.MeshBasicMaterial({ color: PROXIMITY_DOME_COLOR, transparent: true, opacity: PROXIMITY_DOME_RING_OPACITY, depthWrite: false, side: THREE.DoubleSide });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1 - PROXIMITY_DOME_RING_WIDTH_RATIO, 1, PROXIMITY_DOME_SEGMENTS), ringMaterial);
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = PROXIMITY_DOME_GROUND_LIFT_M;
-  for (const mesh of [dome, ring]) { mesh.renderOrder = 5; mesh.raycast = () => undefined; }
-  group.add(dome, ring);
+  const ring = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  ring.renderOrder = 5;
+  ring.raycast = () => undefined;
+  group.add(ring);
+  let dashes = 0;
   return {
     group,
     update(visible, shape, own = true) {
       group.visible = visible && shape !== null;
       if (!group.visible || !shape) return;
-      fill.opacity = own ? PROXIMITY_DOME_OPACITY : PROXIMITY_DOME_OTHER_OPACITY;
-      ringMaterial.opacity = own ? PROXIMITY_DOME_RING_OPACITY : PROXIMITY_DOME_OTHER_RING_OPACITY;
-      group.position.set(shape.x, 0, shape.z);
+      material.opacity = own ? VOICE_RING.ownOpacity : VOICE_RING.otherOpacity;
+      group.position.set(shape.x, GROUND_LIFT_M, shape.z);
       group.scale.set(shape.radius, 1, shape.radius);
-      dome.scale.y = shape.radius * PROXIMITY_DOME_HEIGHT_RATIO;
+      const { count } = voiceRingDashes(shape.radius);
+      if (count === dashes) return;
+      dashes = count;
+      ring.geometry.dispose();
+      ring.geometry = ringGeometry(shape.radius);
     },
-    dispose() {
-      dome.geometry.dispose(); ring.geometry.dispose(); fill.dispose(); ringMaterial.dispose();
-      group.removeFromParent();
-    },
+    dispose() { ring.geometry.dispose(); material.dispose(); group.removeFromParent(); },
   };
 }
 

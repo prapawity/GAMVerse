@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import type { LoadedCharacterAsset } from "../assets/characterAssets";
+import { isPersonFigure, PersonAnimator } from "../assets/figures/personAnimator";
 import { pickCharacterClips, shouldUseProceduralRig } from "./characterClips";
 import { fitCharacterModel } from "./characterModelFit";
 import { createProceduralHumanoidRig, type ProceduralHumanoidRig } from "./proceduralHumanoidMotion";
@@ -25,6 +26,8 @@ export interface AvatarAnimationState {
   danceElapsedS?: number;
   danceRestore?: { position: THREE.Vector3; rotation: THREE.Quaternion };
   proceduralRig?: ProceduralHumanoidRig;
+  /** Set for our own figures, whose bones follow the shared poses instead of clips. `phase` is their stride. */
+  person?: PersonAnimator;
 }
 
 export function shouldLoadAvatarModel(showMap2d: boolean, loaded: boolean, pending: boolean, failed: boolean): boolean {
@@ -71,6 +74,9 @@ export function createAvatarModelVisual(asset: LoadedCharacterAsset, characterId
       child.userData.sharedKenneyAvatarResources = true;
     });
 
+    if (isPersonFigure(model)) {
+      return { model, animation: { model, proceduralMotion: false, rotationOffset: 0, phase: 0, person: new PersonAnimator(model, asset.animations[0]) } };
+    }
     const clips = pickCharacterClips(asset.animations, characterId.startsWith("custom-"));
     const proceduralRig = shouldUseProceduralRig(characterId, clips)
       ? createProceduralHumanoidRig(model, characterId.startsWith("custom-")) ?? undefined

@@ -30,6 +30,13 @@ function hills(x: number, y: number, size: number, seed: number): number {
   const south = noise(cx, cy + 1, seed) * (1 - fx) + noise(cx + 1, cy + 1, seed) * fx;
   return north * (1 - fy) + south * fy;
 }
+/**
+ * How far a pattern is drawn back toward the floor's own colour. People and furniture have to stand out at a glance, so
+ * a floor says what it is made of without calling attention to every joint.
+ */
+const CALM = 0.5;
+const calm = (paint: FloorLook["paint"], share: number): FloorLook["paint"] => (colour) => { const draw = paint(colour); return (x, y) => mixRgb(draw(x, y), colour, share); };
+
 /** The colour in a few fixed strengths, so that painting a pixel is only a lookup. */
 const shades = (colour: Rgb, from: number, to: number, count = 6) => Array.from({ length: count }, (_, i) => tone(colour, from + ((to - from) * i) / (count - 1)));
 const pickShade = (list: readonly Rgb[], value: number) => list[Math.min(list.length - 1, Math.floor(value * list.length))]!;
@@ -218,7 +225,7 @@ function tatami(colour: Rgb): GroundPaint {
   };
 }
 
-const look = (en: string, th: string, colour: string, edge: FloorEdge, place: FloorLook["place"], paint: FloorLook["paint"], blocks = false): FloorLook => ({ name: { en, th }, colour, edge, place, paint, ...(blocks ? { blocks } : {}) });
+const look = (en: string, th: string, colour: string, edge: FloorEdge, place: FloorLook["place"], paint: FloorLook["paint"], blocks = false): FloorLook => ({ name: { en, th }, colour, edge, place, paint: calm(paint, blocks ? 0.2 : CALM), ...(blocks ? { blocks } : {}) });
 
 /** Every floor and ground a map can use. The ids are saved in maps: never rename one. */
 export const FLOOR_LOOKS = {

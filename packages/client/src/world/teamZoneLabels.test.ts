@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { RoomLayout } from "@gammyverse/shared";
+import { ROOM_SIGN } from "./roomSign";
 import { createTeamZoneLabels } from "./teamZoneLabels";
 
-test("3D team plates share team names, sit over their rooms and use translucent backgrounds", () => {
+test("3D team signs share team names, sit over their rooms and have light words on wood", () => {
   const layout = {
     zones: [
       { id: "team-1-office-01", name: "Design Office 01", kind: "private", x: 4, z: 6, width: 4, depth: 4, color: "#ffffff" },
@@ -12,15 +13,12 @@ test("3D team plates share team names, sit over their rooms and use translucent 
     ],
     walls: [{ x: 4, z: 6, height: 3 }, { x: 8, z: 6, height: 4 }],
   } as RoomLayout;
-  const fills: string[] = [];
+  const fills: string[] = [], words: string[] = [];
   const context = {
     fillStyle: "",
     measureText: () => ({ width: 120 }),
-    beginPath() {},
-    roundRect() {},
-    fill() { fills.push(this.fillStyle); },
-    strokeText() {},
-    fillText() {},
+    fillRect() { fills.push(this.fillStyle); },
+    fillText(text: string) { words.push(text, this.fillStyle); },
   };
   const previousDocument = globalThis.document;
   Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => context }) } });
@@ -30,9 +28,9 @@ test("3D team plates share team names, sit over their rooms and use translucent 
     const [label] = labels;
     assert.equal(label.name, "Team zone: Design");
     assert.deepEqual(label.position.toArray(), [106, 24, 56]);
-    assert.deepEqual(fills, ["rgba(126, 67, 22, 0.9)"]);
-    assert.equal(label.material.transparent, true);
-    assert.equal(label.material.depthWrite, false);
+    assert.deepEqual(fills, [ROOM_SIGN.frame, ROOM_SIGN.board]);
+    assert.deepEqual(words, ["Design", ROOM_SIGN.words]);
+    assert.equal(label.visible, false, "shown only from far above");
     label.material.map?.dispose();
     label.material.dispose();
   } finally {

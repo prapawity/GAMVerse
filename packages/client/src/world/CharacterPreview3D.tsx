@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { loadCharacterAsset } from "../assets/characterAssets";
+import { isPersonFigure, PersonAnimator } from "../assets/figures/personAnimator";
 import { loadGltfAsset } from "../assets/loaders";
 import { hasLargeSkinnedMeshScale } from "./petModelCompatibility";
 import { pickCharacterClips, shouldUseProceduralRig } from "./characterClips";
@@ -31,8 +32,10 @@ export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fal
     let animationFrame = 0;
     let model: THREE.Group | null = null;
     let mixer: THREE.AnimationMixer | null = null;
+    let person: PersonAnimator | null = null;
     let proceduralRig: ReturnType<typeof createProceduralHumanoidRig> = null;
     let proceduralPhase = 0;
+    let shownS = 0;
     let dragPointer: number | null = null;
     let lastPointerX = 0;
     let yaw = 0;
@@ -117,6 +120,12 @@ export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fal
       const isolatedRig = modelUrl ? hasLargeSkinnedMeshScale(asset.scene) : false;
       model = (isolatedRig ? asset.scene : SkeletonUtils.clone(asset.scene)) as THREE.Group;
       fitCharacterModel(model);
+      if (isPersonFigure(model)) {
+        person = new PersonAnimator(model, asset.animations[0]);
+        scene.add(model);
+        setLoadState("ready");
+        return;
+      }
       const clips = pickCharacterClips(asset.animations, characterId.startsWith("custom-"));
       proceduralRig = shouldUseProceduralRig(characterId, clips) ? createProceduralHumanoidRig(model, characterId.startsWith("custom-")) : null;
       if (proceduralRig) updateProceduralHumanoidRig(proceduralRig, 0, false, false, false);
@@ -138,6 +147,8 @@ export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fal
       if (disposed) return;
       const delta = Math.min(clock.getDelta(), 0.05);
       mixer?.update(delta);
+      // A greeting when the character is chosen, then it stands and breathes.
+      if (person) { shownS += delta; person.update({ motion: "stand", gesture: { id: "wave", elapsedS: shownS } }, delta, !reduceMotion); }
       if (proceduralRig && !reduceMotion) {
         proceduralPhase += delta * 1.8;
         updateProceduralHumanoidRig(proceduralRig, proceduralPhase, false, false, true);
@@ -158,6 +169,7 @@ export function CharacterPreview3D({ characterId, modelUrl, endpoint, label, fal
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("pointercancel", onPointerUp);
       mixer?.stopAllAction();
+      person?.dispose();
       // Character assets are cached and shared with the world renderer, so only
       // dispose this preview's own generated geometry and material.
       platformGeometry.dispose();

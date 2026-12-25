@@ -1,0 +1,101 @@
+import { Vector3, type Camera } from "three";
+import { layoutNames, type NameCandidate } from "./nameLayout";
+import { NAME_TAG, personBadge, type PersonBadge } from "./personTag";
+
+/** Names a little outside the picture keep their place, so they do not jump at the edge. */
+const EDGE = 1.05;
+/** Positions snap to half pixels: steady text while the camera glides. */
+const SNAP_PER_PX = 2;
+
+export type TaggedPerson = { text: string; local: boolean; status?: string; speaking?: boolean; handRaised?: boolean; x: number; y: number; z: number };
+type Tag = { root: HTMLDivElement; badge: HTMLSpanElement; name: HTMLSpanElement; shown: boolean; width: number; height: number; text: string; icon: string; local: boolean; left: number; top: number };
+
+/** Where a point of the world is on the screen, or null when it is not in the picture. */
+export function projectTag(point: Vector3, camera: Camera, widthPx: number, heightPx: number): { left: number; top: number } | null {
+  const { x, y, z } = point.project(camera);
+  if (!(Math.abs(x) <= EDGE && Math.abs(y) <= EDGE && Math.abs(z) <= 1)) return null;
+  const snap = (value: number) => Math.round(value * SNAP_PER_PX) / SNAP_PER_PX;
+  return { left: snap((x + 1) * 0.5 * widthPx), top: snap((1 - y) * 0.5 * heightPx) };
+}
+
+/** The name signs over people in the 3D view. They are page elements, so the text stays sharp at every distance. */
+export class NameTags3d {
+  private readonly layer = document.createElement("div");
+  private readonly tags = new Map<string, Tag>();
+  private readonly point = new Vector3();
+  private hidden = false;
+
+  constructor(host: HTMLElement) {
+    this.layer.className = "person-tags";
+    this.layer.setAttribute("aria-hidden", "true");
+    for (const [name, value] of Object.entries({ paper: NAME_TAG.paper, "own-paper": NAME_TAG.ownPaper, ink: NAME_TAG.ink, frame: NAME_TAG.frame, font: `${NAME_TAG.fontPx}px` }))
+      this.layer.style.setProperty(`--tag-${name}`, value);
+    host.appendChild(this.layer);
+  }
+
+  /** `people` gives everybody who is here; null for somebody whose name must not be seen now. */
+  frame(camera: Camera, widthPx: number, heightPx: number, people: Iterable<readonly [string, TaggedPerson | null]>): void {
+    this.hidden = false;
+    const present = new Set<string>(), candidates: NameCandidate[] = [];
+    for (const [id, person] of people) {
+      present.add(id);
+      const place = person && projectTag(this.point.set(person.x, person.y, person.z), camera, widthPx, heightPx);
+      if (!person || !place) continue;
+      const tag = this.tags.get(id) ?? this.create(id);
+      this.write(tag, person);
+      candidates.push({ sessionId: id, text: person.text, xPx: place.left, topPx: place.top - tag.height, widthPx: tag.width, heightPx: tag.height,
+        local: person.local, speaking: Boolean(person.speaking), handRaised: Boolean(person.handRaised) });
+    }
+    const placed = new Map(layoutNames(candidates, { widthPx, heightPx }).map((place) => [place.sessionId, place]));
+    for (const [id, tag] of this.tags) {
+      if (!present.has(id)) { tag.root.remove(); this.tags.delete(id); continue; }
+      const place = placed.get(id);
+      if (place) this.move(tag, place.leftPx, place.topPx);
+      this.show(tag, Boolean(place));
+    }
+  }
+
+  hide(): void {
+    if (this.hidden) return;
+    for (const tag of this.tags.values()) this.show(tag, false);
+    this.hidden = true;
+  }
+
+  dispose(): void { this.layer.remove(); this.tags.clear(); }
+
+  private create(id: string): Tag {
+    const [root, badge, name] = [document.createElement("div"), document.createElement("span"), document.createElement("span")];
+    root.className = "person-tag";
+    badge.className = "person-tag-badge";
+    name.className = "person-tag-name";
+    badge.hidden = true;
+    root.append(badge, name);
+    this.layer.appendChild(root);
+    const tag: Tag = { root, badge, name, shown: true, width: 0, height: 0, text: "", icon: "", local: false, left: NaN, top: NaN };
+    this.tags.set(id, tag);
+    return tag;
+  }
+
+  /** Touches the page only where something changed: with 100 people this runs 6,000 times a second. */
+  private write(tag: Tag, person: TaggedPerson): void {
+    const badge: PersonBadge | null = personBadge(person), icon = badge?.icon ?? "";
+    if (tag.width > 0 && tag.text === person.text && tag.icon === icon && tag.local === person.local) return;
+    this.show(tag, true); // an element that is not shown has no size
+    tag.name.textContent = tag.text = person.text;
+    tag.badge.textContent = tag.icon = icon;
+    tag.badge.hidden = !badge;
+    tag.badge.style.backgroundColor = badge?.colour ?? "";
+    tag.root.classList.toggle("is-own", tag.local = person.local);
+    tag.width = tag.root.offsetWidth;
+    tag.height = tag.root.offsetHeight;
+  }
+
+  private move(tag: Tag, left: number, top: number): void {
+    if (tag.left === left && tag.top === top) return;
+    tag.root.style.transform = `translate(${tag.left = left}px, ${tag.top = top}px)`;
+  }
+
+  private show(tag: Tag, shown: boolean): void {
+    if (tag.shown !== shown) tag.root.style.display = (tag.shown = shown) ? "" : "none";
+  }
+}

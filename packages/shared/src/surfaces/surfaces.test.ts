@@ -29,6 +29,16 @@ test("every floor paints whole colours on the whole map and has both names", () 
   }
 });
 
+test("floors are calm: hardly a pixel is far from the floor's own light, so people and furniture stand out", () => {
+  const light = (c: number) => (0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255)) / 255;
+  for (const [id, look] of Object.entries(FLOOR_LOOKS)) {
+    if (look.blocks) continue;
+    const paint = look.paint(hexRgb(look.colour)), values = Array.from({ length: 9000 }, (_, i) => light(paint((i * 37) % 512, (i * 91) % 512)));
+    const middle = values.reduce((sum, value) => sum + value, 0) / values.length, spread = Math.sqrt(values.reduce((sum, value) => sum + (value - middle) ** 2, 0) / values.length);
+    assert.ok(spread < 0.055, `${id}: ${spread.toFixed(3)}`);
+  }
+});
+
 test("floors lie over the ground, the last one on top, and round floors have no corners", () => {
   const layout = map({ floors: [{ id: "a", x: 0, z: 0, width: 8, depth: 8, look: "planks" }, { id: "b", x: 0, z: 0, width: 4, depth: 4, look: "tiles", shape: "round" }] });
   assert.equal(groundAt(layout, 0, 0), plain("tiles", 0, 0));

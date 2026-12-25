@@ -16,10 +16,9 @@ test("idle and sitting are distinct from the eight distance-driven walking poses
   const poses = Array.from({ length: 8 }, (_, index) => index * Math.PI / 4).map(stridePhaseRad => avatarSpritePoseIndex({ motion: "walking", stridePhaseRad }));
   assert.deepEqual(poses, [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.deepEqual(avatarSpriteSourceRect(Math.PI, { motion: "walking", stridePhaseRad: Math.PI / 2 }),
-    { x: 576, y: 960, width: 192, height: 240 });
+    { x: 3 * AVATAR_SPRITE_TILE_WIDTH_PX, y: 4 * AVATAR_SPRITE_TILE_HEIGHT_PX, width: AVATAR_SPRITE_TILE_WIDTH_PX, height: AVATAR_SPRITE_TILE_HEIGHT_PX });
 });
 test("character frame occupies the full model envelope at every zoom, anchored at its feet", () => {
-  assert.equal(AVATAR_DISPLAY_SCALE, 1.7);
   for (const pxPerM of [2, 12, 80]) {
     const rect = avatarSpriteScreenRect(400, 300, pxPerM);
     assert.ok(Math.abs(rect.height / pxPerM - AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_FRAME_HEIGHT_M) < 1e-12);

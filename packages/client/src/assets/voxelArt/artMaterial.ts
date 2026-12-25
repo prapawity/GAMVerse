@@ -72,5 +72,7 @@ export function createArtMaterial(texture: ArtTexture, clock: ArtClock): THREE.M
       .replace("#include <emissivemap_fragment>", FRAGMENT_LIGHT);
   };
   material.customProgramCacheKey = () => "voxel-art";
+  // Three does not copy the hooks above, and a faded copy of a person must keep its pictures.
+  material.clone = () => createArtMaterial(texture, clock) as ReturnType<typeof material.clone>;
   return material;
 }

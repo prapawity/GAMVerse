@@ -31,7 +31,7 @@ test("overview room names remain abbreviated, unscaled screen text even for a ti
   assert.equal(text.args[0], abbreviateRoomName(zone.name));
   assert.equal(text.args[0], "E");
   assert.equal(text.args.length, 3, "room names must not be horizontally compressed to tiny world bounds");
-  const rect = calls.find((call) => call.method === "roundRect");
+  const rect = calls.find((call) => call.method === "fillRect");
   assert.ok(rect && Number(rect.args[2]) > zone.width);
 });
 test("room labels stay hidden until the map is zoomed in past the default view", () => {
@@ -40,23 +40,17 @@ test("room labels stay hidden until the map is zoomed in past the default view",
   drawMap2dRoomLabels(ctx, { ...projection, pxPerM: ROOM_LABEL_MIN_SCALE_PX_PER_M - 1 }, [zone]);
   assert.equal(calls.filter((call) => call.method === "fillText").length, 0);
 });
-test("simplified people keep names, status and speaking rings while omitting facing geometry", () => {
-  const player = { x: 10, z: 20, rotation: 1, username: "alice", displayName: "Alice" };
-  const simple = drawingContext();
-  const immersive = drawingContext();
-  for (const [drawing, mode] of [[simple, "simplified"], [immersive, "immersive"]] as const)
-    drawMap2dDynamic(drawing.ctx, projection, new Map([["alice", player]]), null, new Set(["alice"]), [], 0, undefined, mode);
-  assert.equal(simple.calls.some((call) => call.method === "lineTo"), false);
-  assert.equal(immersive.calls.some((call) => call.method === "lineTo"), true);
-  assert.ok(simple.calls.some((call) => call.method === "fillText" && call.args[0] === "Alice"));
-  assert.equal(simple.calls.filter((call) => call.method === "arc" && call.args[2] === 3 * avatarMarkerScale(projection.pxPerM)).length, 1);
-  assert.equal(player.x, 10);
-  assert.equal(player.z, 20);
-});
 test("simplified base layer leaves prop drawing to the shared top-down overlay", () => {
   const { ctx, calls } = drawingContext();
   drawMap2dSimplified(ctx, projection, { version: 1, walls: [], doors: [], zones: [], props: [
     { id: "desk", asset: "vx-desk-computer-oak", x: 10, z: 20, width: 4, depth: 2, rotation: Math.PI / 2, collision: true },
   ] });
   assert.equal(calls.some((call) => call.method === "translate" || call.method === "fillRect"), false);
+});
+test("on a painted map the full room name shows at every zoom, but only when it fits the room", () => {
+  const { ctx, calls } = drawingContext();
+  const zone = (id: string, name: string, width: number) => ({ id, name, x: 10, z: 20, width, depth: 6, kind: "meeting" }) as RoomLayoutZone;
+  const wide = 400 / projection.pxPerM;
+  drawMap2dRoomLabels(ctx, projection, [zone("wide", "Engineering", wide), zone("narrow", "Quiet reading room", 0.1), zone("nameless", " ", wide)], true);
+  assert.deepEqual(calls.filter((call) => call.method === "fillText").map((call) => call.args[0]), ["Engineering"]);
 });

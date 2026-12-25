@@ -49,6 +49,13 @@ test("a sprite shows the top in light, the front in shade, an outline and a shad
   assert.equal(s.shadow.length, s.shadowWidth * s.shadowHeight);
 });
 
+test("a flat front has one colour from top to bottom, without lines across", () => {
+  const s = bakeSprite(new ArtGrid(8, 30, 8).box(0, 0, 0, 8, 30, 8, RED)), column = s.originX + 4;
+  // Away from the crease at the top and the shade at the floor; every third row used to be darker.
+  const rows = Array.from({ length: 12 }, (_, i) => s.pixels[(s.originY + 8 - 14 + i) * s.width + column]!);
+  assert.equal(new Set(rows).size, 1, rows.map((c) => c.toString(16)).join(" "));
+});
+
 test("a glowing part keeps its own colour and is marked", () => {
   const s = bakeSprite(new ArtGrid(4, 4, 4).box(0, 0, 0, 4, 4, 4, BLUE, ART_EFFECT.glow));
   const i = (s.originY + 2) * s.width + s.originX + 2;

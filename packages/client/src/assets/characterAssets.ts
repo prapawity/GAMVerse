@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import { loadGltfAsset } from "./loaders";
 import { prepareStaticAvatarRig } from "./staticAvatarRig";
-import { buildVoxelCharacter, VOXEL_PET_URL_PREFIX } from "./voxelAvatars";
+import { buildInTurn } from "./figures/buildInTurn";
+import { buildPresetCharacter } from "./figures/presetCharacter";
+import { VOXEL_PET_URL_PREFIX } from "./voxelAvatars";
 import { heroFor } from "./heroAvatars";
 
 export type LoadedCharacterAsset = { scene: THREE.Group; animations: THREE.AnimationClip[] };
 
-// Preset characters and pets are GAMVerse's own voxel avatars (voxelAvatars.ts); saved ids are unchanged.
+// Preset characters are GAMVerse's own figures (figures/), pets its own voxel models (voxelAvatars.ts).
 const NAMES = ["Ava", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hana", "Ivo", "Jun", "Kai", "Lena", "Milo", "Nia", "Omar", "Pia",
   "Quin", "Rae", "Sol", "Tess", "Uma", "Vic", "Wren", "Xia", "Yuri", "Zoe"] as const;
 const THEMED_LABELS: Record<string, string> = {
@@ -40,7 +42,7 @@ export function loadCharacterAsset(characterId: string, customEndpoint: string):
   if (!isCustom) {
     const key = `voxel:${characterId}`;
     let preset = cache.get(key);
-    if (!preset) cache.set(key, preset = Promise.resolve(buildVoxelCharacter(characterId)));
+    if (!preset) cache.set(key, preset = buildInTurn(() => buildPresetCharacter(characterId)));
     return preset;
   }
   const url = `${customEndpoint}/auth/models/${encodeURIComponent(characterId)}/model`;

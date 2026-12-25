@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { ArtGrid, bakeSprite } from "@gammyverse/shared";
 import { artGridOf, boxModelFor } from "../../assets/boxModels/boxModels";
-import { beginMap2dSpriteFrame, coversSitter, drawArt, endMap2dSpriteFrame, quarterTurn } from "./artSprites";
+import { coversSitter, drawArt, quarterTurn } from "./artSprites";
+import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
 import { ART_LOOP_FRAMES, artClockFrame, blinkOn, glowStrength, steamState } from "./artMotion";
 
 /** A stand-in for the browser's canvas that keeps the painted pixels and records what is drawn where. */

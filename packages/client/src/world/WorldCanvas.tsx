@@ -39,8 +39,11 @@ import { abbreviateRoomName } from "./roomLabel";
 import { createPetModelInstance, disposePetAsset, type PetModelInstance } from "./petModelInstance";
 import { shouldShowNameTag } from "./nameTagVisibility";
 import { createTeamZoneLabels } from "./teamZoneLabels";
+import { makeSign } from "./signTexture";
+import { NameTags3d, type TaggedPerson } from "./people/nameTags3d";
 import { applyAvatarDance, restoreAvatarDance } from "./avatarDanceVisual";
 import { updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
+import { advanceStride, personActivity } from "./people/personActivity";
 import { advanceDeferredAvatarPosition, createAvatarModelVisual, jumpHasExpired, shouldCreateAvatarRoot, shouldLoadAvatarModel, type AvatarAnimationState } from "./avatarModelVisual";
 import { petFollowTarget, updatePetFollowPosition } from "./petFollowPosition";
 import { advanceWorldAnimationPhase, updateWorldAnimationMixer, worldFramePolicy } from "./worldFramePolicy";
@@ -106,29 +109,11 @@ const NORTHWARD_YAW_RAD = 0;
 const ROAD_SURFACE_COLOR = SHIP_PALETTE.corridor;
 const ROAD_JOIN_OVERLAP_M = 0.08;
 const CHARACTER_NAME_TAG_HEIGHT_M = 1.85;
+const ROOM_SIGN_HEIGHT_M = 0.62;
+const MAP_SIZE_SIGN_HEIGHT_M = 1.75;
+const LOCK_ICON_GAP_M = 0.35;
 const CHARACTER_NAME_TAG_CLEARANCE_M = 0.3;
 const VEHICLE_NAME_TAG_HEIGHT_M = 2.8;
-const PLAYER_STATUS_COLORS: Record<PlayerStatus, string> = {
-  available: "#2f9e62",
-  away: "#8a949e",
-  "do-not-disturb": "#dc3545",
-  "in-meeting": "#7950c7",
-  toilet: "#168aad",
-  lunch: "#e08b22",
-  "coffee-break": "#8a5a35",
-};
-const PLAYER_STATUS_ICONS: Partial<Record<PlayerStatus, string>> = {
-  "do-not-disturb": "⊖",
-  "in-meeting": "▣",
-  toilet: "WC",
-  lunch: "♨",
-  "coffee-break": "☕",
-};
-
-function playerStatusColor(status?: PlayerStatus) {
-  return PLAYER_STATUS_COLORS[status ?? "available"];
-}
-
 interface Props {
   activeRoomKey: string;
   cameraRoomKey?: string;
@@ -371,10 +356,9 @@ function makeCampusRoom(room: CampusRoom, floor: CampusFloorId) {
   }
 
   group.add(furnitureFallback);
-  const label = makeNameTag(abbreviateRoomName(room.name));
+  const label = makeSign(abbreviateRoomName(room.name), ROOM_SIGN_HEIGHT_M);
   label.userData.campusRoomNameLabel = true;
   label.position.set(0, wallHeight + 0.35, 0);
-  label.scale.set(Math.min(Math.max(room.width * 0.25, 1.5), 4.8), 0.36, 1);
   group.add(label);
   group.userData.floor = floor;
   return group;
@@ -448,30 +432,6 @@ function disposeGraphicsTree(root: THREE.Object3D) {
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     materials.forEach((material) => material.dispose());
   });
-}
-
-function makeNameTag(name: string, color = "#123247") {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 128;
-  const context = canvas.getContext("2d")!;
-  context.fillStyle = /^#[0-9a-f]{6}$/i.test(color) ? color : "#123247";
-  context.beginPath();
-  context.roundRect(12, 18, 488, 92, 36);
-  context.fill();
-  const r = Number.parseInt(context.fillStyle.slice(1, 3), 16);
-  const g = Number.parseInt(context.fillStyle.slice(3, 5), 16);
-  const b = Number.parseInt(context.fillStyle.slice(5, 7), 16);
-  context.fillStyle = (r * 299 + g * 587 + b * 114) / 1000 > 150 ? "#10212c" : "#f8fafc";
-  context.font = "600 42px Inter, Arial, sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(name, 256, 64, 440);
-  const texture = new THREE.CanvasTexture(canvas);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
-  sprite.scale.set(1.8, 0.45, 1);
-  sprite.position.y = CHARACTER_NAME_TAG_HEIGHT_M;
-  return sprite;
 }
 
 function makeSpeakingBubble() {
@@ -1135,13 +1095,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     renderer.domElement.addEventListener("webglcontextlost", onWebglContextLost);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    const vehicleNameOverlay = document.createElement("div");
-    vehicleNameOverlay.className = "vehicle-name-overlay";
-    vehicleNameOverlay.setAttribute("aria-hidden", "true");
-    host.appendChild(vehicleNameOverlay);
-    const vehicleNameLabels = new Map<string, HTMLDivElement>();
-    let nameTagsHiddenForMap2d = false;
-    const vehicleNameProjection = new THREE.Vector3();
+    const nameTags = new NameTags3d(host);
     host.appendChild(renderer.domElement);
     const map2dCanvas = document.createElement("canvas");
     map2dCanvas.setAttribute("aria-hidden", "true");
@@ -1541,12 +1495,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     );
     mapBoundary.renderOrder = 2;
     mapEditOverlay.add(mapBoundary);
-    const widthLabel = makeNameTag(`${mapWorld.width} m`);
-    widthLabel.scale.set(7, 1.75, 1);
+    const widthLabel = makeSign(`${mapWorld.width} m`, MAP_SIZE_SIGN_HEIGHT_M);
     widthLabel.position.set(mapWorld.width / 2, 0.7, 3.5);
     mapEditOverlay.add(widthLabel);
-    const depthLabel = makeNameTag(`${mapWorld.depth} m`);
-    depthLabel.scale.set(7, 1.75, 1);
+    const depthLabel = makeSign(`${mapWorld.depth} m`, MAP_SIZE_SIGN_HEIGHT_M);
     depthLabel.position.set(3.5, 0.7, mapWorld.depth / 2);
     mapEditOverlay.add(depthLabel);
     const spawnMarker = new THREE.Group();
@@ -1563,8 +1515,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     spawnHead.position.y = 1.08;
     spawnHead.castShadow = true;
     spawnMarker.add(spawnHead);
-    const spawnLabel = makeNameTag("SPAWN");
-    spawnLabel.scale.set(2.4, 0.6, 1);
+    const spawnLabel = makeSign("SPAWN", ROOM_SIGN_HEIGHT_M);
     spawnLabel.position.y = 1.72;
     spawnMarker.add(spawnLabel);
     const spawnPoint = roomLayout?.spawnPoint ?? { x: 0, z: 0 };
@@ -1713,9 +1664,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const zoneLabelText = zone.kind === "private"
           ? zone.ownerUsername ? `${zone.ownerUsername}'s desk` : "Available desk"
           : mapGround ? zone.name : abbreviateRoomName(zone.name);
-        const zoneLabel = makeNameTag(zoneLabelText);
+        const zoneLabel = makeSign(zoneLabelText, ROOM_SIGN_HEIGHT_M, zone.color);
         zoneLabel.position.set(zone.x + mapWorld.width / 2, 0.8, zone.z + mapWorld.depth / 2);
-        zoneLabel.scale.set(Math.max(2.8, Math.min(6, zone.width * 0.7)), 0.7, 1);
         zoneNameLabels.set(zone.id, {
           label: zoneLabel,
           owned: zone.kind === "private" && Boolean(zone.ownerUsername?.trim()),
@@ -1724,7 +1674,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         });
         campusMapProps.add(zoneLabel);
         const lockIcon = makeZoneLockIcon();
-        lockIcon.position.set(zoneLabel.position.x + zoneLabel.scale.x * 0.34, zoneLabel.position.y + 0.04, zoneLabel.position.z + 0.02);
+        lockIcon.position.set(zoneLabel.position.x + zoneLabel.scale.x / 2 + LOCK_ICON_GAP_M, zoneLabel.position.y + 0.04, zoneLabel.position.z + 0.02);
         lockIcon.visible = lockedZoneIds.includes(zone.id);
         campusMapProps.add(lockIcon);
         zoneLockIconsRef.current.set(zone.id, lockIcon);
@@ -2997,9 +2947,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const threshold = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.055, 0.28), new THREE.MeshStandardMaterial({ color: tint, roughness: 0.45 }));
           threshold.position.y = 0.04;
           root.add(threshold);
-          const label = makeNameTag(`${portal.isLocked ? "🔒 " : "↗ "}${portal.name}`);
+          const label = makeSign(`${portal.isLocked ? "🔒 " : "↗ "}${portal.name}`, ROOM_SIGN_HEIGHT_M);
           label.position.y = 2.48;
-          label.scale.set(2.3, 0.58, 1);
           root.add(label);
           scene.add(root);
           entry = { root, label, signature };
@@ -3145,6 +3094,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (avatar && avatarCharacterIds.get(id) !== characterId) {
           scene.remove(avatar);
           avatarAnimations.get(id)?.mixer?.stopAllAction();
+          avatarAnimations.get(id)?.person?.dispose();
           avatarAnimations.delete(id);
           disposeAvatar(avatar);
           avatars.delete(id);
@@ -3232,15 +3182,16 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const requestedWeapon = player.weaponId && KENNEY_BLASTER_IDS.includes(player.weaponId) ? player.weaponId : "";
         let heldWeapon = heldWeaponBySessionId.get(id);
         if (heldWeapon && heldWeapon.userData.weaponId !== requestedWeapon) {
-          avatar.remove(heldWeapon);
+          heldWeapon.removeFromParent();
           heldWeaponBySessionId.delete(id);
           heldWeapon = undefined;
         }
         if (requestedWeapon && !heldWeapon && framePolicy.update3dAssets) {
           const grip = new THREE.Group();
-          grip.position.set(0.3, 0.68, -0.08);
           grip.userData.weaponId = requestedWeapon;
-          avatar.add(grip);
+          const hand = avatarAnimations.get(id)?.person && avatar.getObjectByName("held");
+          if (!hand) grip.position.set(0.3, 0.68, -0.08);
+          (hand || avatar).add(grip);
           heldWeaponBySessionId.set(id, grip);
           void loadBlasterTemplate(requestedWeapon).then((template) => {
             if (disposed || heldWeaponBySessionId.get(id) !== grip) return;
@@ -3269,6 +3220,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const animation = avatarAnimations.get(id);
         const dancing = Boolean(player.dancing) && !moving && !sittingProp && !vehicleId;
         if (framePolicy.update3dAnimation && animation) restoreAvatarDance(animation, dancing);
+        if (framePolicy.update3dAnimation && animation?.person) {
+          if (moving) animation.phase = advanceStride(animation.phase, Math.hypot(renderX - current.x, renderZ - current.z) * avatarPoseBlend(delta, id === localId), delta);
+          animation.person.update(personActivity({ moving, sprinting, seated: Boolean(sittingProp), lying, dancing, handRaised: player.handRaised, stride: animation.phase }), delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
+        }
         if (framePolicy.update3dAnimation && animation?.proceduralRig) {
           const idleEnabled = idleAnimationsEnabledRef.current;
           const rigMoving = moving && !sittingProp && !vehicleId;
@@ -3311,9 +3266,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           }
         }
         if (framePolicy.update3dPresentation && animation?.lyingModel) applyLyingCharacterPose(animation.lyingModel, lying, undefined, undefined, -1);
-        else if (framePolicy.update3dPresentation && animation?.danceBasePosition && animation.danceBaseRotation)
+        else if (framePolicy.update3dPresentation && animation?.danceBasePosition && animation.danceBaseRotation && !animation.person)
           applyLyingCharacterPose(animation.model, lying, animation.danceBasePosition, animation.danceBaseRotation);
-        if (framePolicy.update3dAnimation && animation && dancing && !reduceMotion && !animation.danceAction) applyAvatarDance(animation, delta);
+        if (framePolicy.update3dAnimation && animation && dancing && !reduceMotion && !animation.danceAction && !animation.person) applyAvatarDance(animation, delta);
         const blend = avatarPoseBlend(delta, id === localId);
         const rotationOffset = animation?.rotationOffset ?? Math.PI;
         // Kenney's authored sit clip faces the opposite local direction from
@@ -3439,6 +3394,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (!players.has(id)) {
           scene.remove(avatar);
           avatarAnimations.get(id)?.mixer?.stopAllAction();
+          avatarAnimations.get(id)?.person?.dispose();
           avatarAnimations.delete(id);
           fallbackParts.delete(id);
           disposeAvatar(avatar);
@@ -3773,57 +3729,22 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       const travelActive = travelRequestingRef.current || travelFeedbackRef.current?.status === "started";
       if (!travelActive) destinationBeacon.clearTarget();
       destinationBeacon.render(camera, framePolicy.update3dPresentation && travelActive);
-      if (showMap2d) {
-        if (!nameTagsHiddenForMap2d) {
-          for (const label of vehicleNameLabels.values()) label.style.display = "none";
-          nameTagsHiddenForMap2d = true;
-        }
-      } else {
-        nameTagsHiddenForMap2d = false;
-        const overlayRect = renderer.domElement.getBoundingClientRect();
-        for (const [id, player] of playersRef.current) {
-          let label = vehicleNameLabels.get(id);
-          if (!label) {
-            label = document.createElement("div");
-            label.className = "vehicle-name-label";
-            vehicleNameOverlay.appendChild(label);
-            vehicleNameLabels.set(id, label);
-          }
-          const labelText = playerName(player, id === localId);
-          if (label.textContent !== labelText) label.textContent = labelText;
-          const statusIcon = PLAYER_STATUS_ICONS[player.status ?? "available"];
-          if (statusIcon && label.dataset.statusIcon !== statusIcon) label.dataset.statusIcon = statusIcon;
-          else if (!statusIcon && label.dataset.statusIcon) delete label.dataset.statusIcon;
-          const labelColor = playerStatusColor(player.status);
-          if (label.dataset.color !== labelColor) {
-            label.style.backgroundColor = labelColor;
-            const colorRed = Number.parseInt(labelColor.slice(1, 3), 16);
-            const colorGreen = Number.parseInt(labelColor.slice(3, 5), 16);
-            const colorBlue = Number.parseInt(labelColor.slice(5, 7), 16);
-            label.style.color = (colorRed * 299 + colorGreen * 587 + colorBlue * 114) / 1000 > 150 ? "#10212c" : "#fff";
-            label.dataset.color = labelColor;
-          }
-          const isDriving = Boolean(player.vehicleId);
-          const nameAnchor = isDriving ? vehiclePositions.get(id) : avatars.get(id)?.position;
-          const characterHeightM = avatarAnimations.get(id)?.model.userData.characterHeightM as number | undefined;
-          const nameHeight = isDriving ? VEHICLE_NAME_TAG_HEIGHT_M : characterHeightM === undefined ? CHARACTER_NAME_TAG_HEIGHT_M : characterHeightM + CHARACTER_NAME_TAG_CLEARANCE_M;
-          const showNameTag = nameAnchor !== undefined && shouldShowNameTag({
-            isLocal: id === localId, map2d: false, firstPerson: firstPersonViewRef.current,
-            covered: (campusOverviewRef.current && isCoveredPosition(player, roofZones)) || isCoveredPosition(player, frostedRoomZones), distanceToCameraM: nameAnchor.distanceTo(camera.position),
-          });
-          if (!nameAnchor || !showNameTag) { if (label.style.display !== "none") label.style.display = "none"; continue; }
-          const projected = vehicleNameProjection.set(nameAnchor.x, nameAnchor.y + nameHeight, nameAnchor.z).project(camera);
-          const visible = projected.z >= -1 && projected.z <= 1 && Math.abs(projected.x) <= 1.05 && Math.abs(projected.y) <= 1.05;
-          const display = visible ? "block" : "none";
-          if (label.style.display !== display) label.style.display = display;
-          if (visible) {
-            const left = Math.round((projected.x + 1) * 0.5 * overlayRect.width * 2) / 2;
-            const top = Math.round((1 - projected.y) * 0.5 * overlayRect.height * 2) / 2;
-            if (label.dataset.left !== String(left)) { label.style.left = `${left}px`; label.dataset.left = String(left); }
-            if (label.dataset.top !== String(top)) { label.style.top = `${top}px`; label.dataset.top = String(top); }
-          }
-        }
-        for (const [id, label] of vehicleNameLabels) if (!playersRef.current.has(id)) { label.remove(); vehicleNameLabels.delete(id); }
+      if (showMap2d) nameTags.hide();
+      else {
+        const localId = localSessionIdRef.current, speaking = speakingUsernamesRef?.current;
+        const tagged = (id: string, player: PlayerSnapshot): TaggedPerson | null => {
+          const anchor = player.vehicleId ? vehiclePositions.get(id) : avatars.get(id)?.position;
+          if (!anchor || !shouldShowNameTag({
+            isLocal: id === localId, map2d: false, firstPerson: firstPersonViewRef.current, distanceToCameraM: anchor.distanceTo(camera.position),
+            covered: (campusOverviewRef.current && isCoveredPosition(player, roofZones)) || isCoveredPosition(player, frostedRoomZones),
+          })) return null;
+          const bodyHeightM = avatarAnimations.get(id)?.model.userData.characterHeightM as number | undefined;
+          const heightM = player.vehicleId ? VEHICLE_NAME_TAG_HEIGHT_M
+            : bodyHeightM === undefined ? CHARACTER_NAME_TAG_HEIGHT_M : bodyHeightM + CHARACTER_NAME_TAG_CLEARANCE_M;
+          return { text: playerName(player, id === localId), local: id === localId, status: player.status, handRaised: player.handRaised,
+            speaking: speaking?.has(player.username.trim().toLocaleLowerCase()), x: anchor.x, y: anchor.y + heightM, z: anchor.z };
+        };
+        nameTags.frame(camera, host.clientWidth, host.clientHeight, Array.from(playersRef.current, ([id, player]) => [id, tagged(id, player)] as const));
       }
       map2dCenterRef.current = map2dRenderer.frame({ presentation: mapPresentationRef.current, editing, reduceMotion, idleAnimationsEnabled: idleAnimationsEnabledRef.current,
         editProps: buildModeRef.current && !mapEditModeRef.current,
@@ -3973,7 +3894,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       destinationBeacon.dispose();
       socialOverlay.dispose();
       map2dRenderer.dispose(); removeMap2dShortcut();
-      vehicleNameOverlay.remove(); vehicleNameLabels.clear();
+      nameTags.dispose();
       map2dCanvas.remove(); map2dCanvasRef.current = null;
       scene.clear();
       deskClaimLayer.remove();

@@ -1,6 +1,7 @@
 import { ART_EFFECT, ART_VOXELS_PER_M, GROUND_SHADOW, bakeSprite, cellEffect, type ArtGrid, type ArtSprite } from "@gammyverse/shared";
 import { artGridOf, boxModelFor, sculptedGrid } from "../../assets/boxModels/boxModels";
 import { artClockFrame, blinkOn, glowStrength, steamState } from "./artMotion";
+import { blit, markMoving, paintCanvas, withinBudget, type Picture } from "./spriteCanvas";
 
 // Draws the models of the 3D world as pixel sprites in the 2D map (shared voxelArt/spriteBake.ts). A sprite is painted
 // once per model and facing at 32 pixels per metre and then only enlarged, so every zoom shares one small picture.
@@ -9,7 +10,6 @@ const QUARTER_RAD = Math.PI / 2;
 /** Nearest quarter turn (0..3) of a yaw: the 2D map shows the four facings. */
 export const quarterTurn = (rotationRad: number) => ((Math.round(rotationRad / QUARTER_RAD) % 4) + 4) % 4;
 
-type Picture = { canvas: HTMLCanvasElement; originX: number; originY: number };
 type SpriteSet = { body: Picture; shadow: Picture | null; glow: Picture | null; blinkOff: Picture | null; steam: Picture | null };
 
 /** What to draw: the shadow lies on the ground under people, the body stands among them. */
@@ -27,31 +27,8 @@ export type ArtDrawing = {
   motion?: { tick: number; phase: number };
 };
 
-// Painting takes about two milliseconds per model. While a frame is being drawn only a few new ones are painted, and
-// the renderer draws again until none is left.
-const FRAME_BUDGET_MS = 5;
-export type SpriteFrameResult = {
-  /** Some sprites still have to be painted: draw the map again. */
-  pending: boolean;
-  /** Something on screen glows, blinks or steams: draw again when the animation clock ticks. */
-  moving: boolean;
-};
-let frame: (SpriteFrameResult & { startedAtMs: number }) | null = null;
-export function beginMap2dSpriteFrame(): void { frame = { startedAtMs: performance.now(), pending: false, moving: false }; }
-export function endMap2dSpriteFrame(): SpriteFrameResult {
-  const result = { pending: frame?.pending ?? false, moving: frame?.moving ?? false };
-  frame = null;
-  return result;
-}
-
 const sets = new Map<string, SpriteSet>();
 const fronts = new Map<string, Picture | null>();
-
-/** Runs `paint` unless this frame has used up its time; then it reports the work as pending. */
-function withinBudget<T>(paint: () => T): T | undefined {
-  if (frame && performance.now() - frame.startedAtMs >= FRAME_BUDGET_MS) { frame.pending = true; return undefined; }
-  return paint();
-}
 
 function spriteSet(asset: string, quarter: number, flat: boolean): SpriteSet | undefined {
   const key = `${asset}|${quarter}|${flat ? "flat" : "standing"}`;
@@ -91,30 +68,6 @@ function shadowPicture(grid: ArtGrid, sprite: ArtSprite): Picture {
   return { canvas: paintCanvas(sprite.shadowWidth, sprite.shadowHeight, (i) => (sprite.shadow[i] ? colour : 0)), originX: grid.nx / 2, originY: grid.nz / 2 };
 }
 
-/** A canvas from 0xAARRGGBB pixels. */
-function paintCanvas(width: number, height: number, pixelAt: (index: number) => number): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = width; canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  const image = ctx.createImageData(width, height);
-  for (let i = 0; i < width * height; i += 1) {
-    const pixel = pixelAt(i);
-    if (!pixel) continue;
-    // Image data clamps larger numbers to 255 instead of keeping the low byte, so each channel is cut out first.
-    image.data[i * 4] = (pixel >> 16) & 255; image.data[i * 4 + 1] = (pixel >> 8) & 255; image.data[i * 4 + 2] = pixel & 255; image.data[i * 4 + 3] = pixel >>> 24;
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
-
-function blit(ctx: CanvasRenderingContext2D, image: Picture, x: number, y: number, pxPerM: number): void {
-  const scale = pxPerM / ART_VOXELS_PER_M;
-  // Enlarged art keeps hard pixels; made smaller, it is averaged so that thin lines do not come and go.
-  ctx.imageSmoothingEnabled = scale < 1;
-  ctx.drawImage(image.canvas, Math.round(x - image.originX * scale), Math.round(y - image.originY * scale), Math.round(image.canvas.width * scale), Math.round(image.canvas.height * scale));
-}
-
 const GLOW_MAX_ALPHA = 0.3, BLINK_OFF_ALPHA = 0.6, STEAM_ALPHA = 0.7;
 
 /** Draws a model. False when it has none, or when its sprite is not painted yet. */
@@ -125,7 +78,7 @@ export function drawArt(ctx: CanvasRenderingContext2D, asset: string, { rotation
   if (part === "ground") return true;
   blit(ctx, set.body, x, y, pxPerM);
   if (!motion || !(set.glow || set.blinkOff || set.steam)) return true;
-  if (frame) frame.moving = true;
+  markMoving();
   const at = artClockFrame(motion.tick, motion.phase), before = ctx.globalAlpha;
   if (set.glow) { ctx.globalAlpha = before * GLOW_MAX_ALPHA * glowStrength(at); blit(ctx, set.glow, x, y, pxPerM); }
   if (set.blinkOff && !blinkOn(at)) { ctx.globalAlpha = before * BLINK_OFF_ALPHA; blit(ctx, set.blinkOff, x, y, pxPerM); }

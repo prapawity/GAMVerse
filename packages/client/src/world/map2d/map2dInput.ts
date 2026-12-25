@@ -1,4 +1,4 @@
-import { AVATAR_SPRITE_TARGET_HEIGHT_M } from "./avatarSpriteGeometry";
+import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
 import { LOCATE_PULSE_MS, MAP2D_DRAG_THRESHOLD_PX, MAP2D_PICK_RADIUS_PX } from "./constants";
 import {
   worldToScreen,
@@ -21,7 +21,7 @@ export function pickMap2dPlayer(
     const screen = worldToScreen(projection, player, player.renderElevationM);
     const candidatePx = Math.hypot(point.x - screen.x, point.y - screen.y);
     const bodyWidthPx = Math.max(12, 0.8 * projection.pxPerM);
-    const bodyHeightPx = AVATAR_SPRITE_TARGET_HEIGHT_M * projection.pxPerM;
+    const bodyHeightPx = AVATAR_SCREEN_HEIGHT_M * projection.pxPerM;
     const lying = player.visual?.motion === "lying";
     const bodyTopPx = lying ? screen.y - bodyHeightPx / 2 : screen.y - bodyHeightPx;
     const bodyBottomPx = lying ? screen.y + bodyHeightPx / 2 : screen.y + 4;

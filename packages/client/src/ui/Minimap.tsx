@@ -1,6 +1,7 @@
 import { compassRotationDeg, minimapRotationRad, rotateAroundCenter } from "./minimapOrientation";
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { CAMPUS_WORLD, type RoomLayout } from "@gammyverse/shared";
+import { Map2dMiniature } from "../world/map2d/map2dMiniature";
 import { Map2dStaticLayer } from "../world/map2d/map2dStaticLayer";
 import {
   fitMap2dProjection,
@@ -59,14 +60,9 @@ export function Minimap({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const layer = new Map2dStaticLayer();
-    layer.update(
-      layout,
-      dimensions.width,
-      dimensions.depth,
-      configVersion,
-      projection.pxPerM,
-    );
+    const miniature = layout?.ground ? new Map2dMiniature() : null, staticLayer = miniature ? null : new Map2dStaticLayer(), layer = (miniature ?? staticLayer)!;
+    if (layout) miniature?.update(layout);
+    staticLayer?.update(layout, dimensions.width, dimensions.depth, configVersion, projection.pxPerM);
     const draw = () => {
       canvas.style.display = hidden ? "none" : "block";
       if (hidden || document.visibilityState !== "visible") return false;

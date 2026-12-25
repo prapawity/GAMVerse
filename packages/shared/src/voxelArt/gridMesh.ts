@@ -28,46 +28,62 @@ export const MAX_FACE_CUBES = 1024;
 /** Baked shade per neighbouring cube that rises beside a face, and along the floor line. */
 const CORNER_SHADE = 0.09, FLOOR_SHADE = 0.08, EDGE_LIGHT = 1.1;
 
-export function gridFaces(model: ArtGrid): ArtFace[] {
-  const faces: ArtFace[] = [];
+/** `underside`: also the faces that look down, for limbs that lift off the floor. */
+export function gridFaces(model: ArtGrid, { underside = false } = {}): ArtFace[] {
+  const faces: ArtFace[] = [], filled = filledBox(model);
+  if (!filled) return faces;
   for (const axis of [0, 1, 2] as const) for (const facing of [-1, 1] as const) {
     // Nothing ever shows the underside of a model that stands on the floor.
-    if (axis === 1 && facing === -1) continue;
-    collectFaces(model, axis, facing, faces);
+    if (axis === 1 && facing === -1 && !underside) continue;
+    collectFaces(model, filled, axis, facing, faces);
   }
   return faces;
 }
 
-function collectFaces(model: ArtGrid, axis: 0 | 1 | 2, facing: -1 | 1, faces: ArtFace[]): void {
-  const { nx, ny, nz } = model;
-  const layers = [nx, ny, nz][axis]!;
+/** First and last filled cube along x, y and z. Many grids are mostly air, such as closed eyelids in the space of a head. */
+type FilledBox = { from: Vec3; to: Vec3 };
+function filledBox({ nx, ny, nz, cells }: ArtGrid): FilledBox | null {
+  let x0 = nx, y0 = ny, z0 = nz, x1 = -1, y1 = -1, z1 = -1;
+  for (let y = 0, i = 0; y < ny; y += 1) for (let z = 0; z < nz; z += 1) for (let x = 0; x < nx; x += 1, i += 1) {
+    if (cells[i] === 0) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (z < z0) z0 = z; if (z > z1) z1 = z;
+    if (y < y0) y0 = y; y1 = y;
+  }
+  return x1 < 0 ? null : { from: [x0, y0, z0], to: [x1, y1, z1] };
+}
+
+function collectFaces(model: ArtGrid, { from, to }: FilledBox, axis: 0 | 1 | 2, facing: -1 | 1, faces: ArtFace[]): void {
+  const { nx, ny, nz, cells } = model;
   // In the plane of the face: (u, v) is (z, y) for sides, (x, z) for tops and (x, y) for fronts.
-  const width = axis === 0 ? nz : nx, height = axis === 1 ? nz : ny;
+  const alongU = axis === 0 ? 2 : 0, alongV = axis === 1 ? 2 : 1, layers = [nx, ny, nz][axis]!, width = to[alongU] + 1, height = to[alongV] + 1;
   const at = (layer: number, u: number, v: number) => axis === 0 ? model.at(layer, v, u) : axis === 1 ? model.at(u, layer, v) : model.at(u, v, layer);
+  // Every cube is looked at once per side, so the loops step through the cells directly instead of asking `at`.
+  const steps = [1, nx * nz, nx], stepLayer = steps[axis]!, stepU = steps[alongU]!, stepV = steps[alongV]!, ahead = facing * stepLayer;
   const done = new Uint8Array(width * height);
-  for (let layer = 0; layer < layers; layer += 1) {
-    done.fill(0);
-    const effectAt = (u: number, v: number) => cellEffect(at(layer, u, v));
-    const visible = (u: number, v: number) => at(layer, u, v) !== 0 && at(layer + facing, u, v) === 0;
-    // A rectangle may also run behind cubes that hide it: nobody sees that part and it saves many small pieces.
-    const usable = (u: number, v: number, effect: number) => u < width && v < height && !done[v * width + u] && at(layer, u, v) !== 0 && effectAt(u, v) === effect;
-    for (let v = 0; v < height; v += 1) for (let u = 0; u < width; u += 1) {
-      if (done[v * width + u] || !visible(u, v)) continue;
-      const effect = effectAt(u, v);
-      let w = 1, lastSeen = 1;
-      while (w < MAX_FACE_CUBES && usable(u + w, v, effect)) { w += 1; if (visible(u + w - 1, v)) lastSeen = w; }
-      w = lastSeen;
-      let h = 1, tall = 1;
-      grow: while (h < MAX_FACE_CUBES && v + h < height) {
-        let seen = false;
-        for (let i = 0; i < w; i += 1) { if (!usable(u + i, v + h, effect)) break grow; seen ||= visible(u + i, v + h); }
-        h += 1;
-        if (seen) tall = h;
+  for (let layer = from[axis]; layer <= to[axis]; layer += 1) {
+    const outermost = facing > 0 ? layer === layers - 1 : layer === 0;
+    let used = false;
+    for (let v = from[alongV]; v < height; v += 1) for (let u = from[alongU], start = layer * stepLayer + v * stepV + u * stepU; u < width; u += 1, start += stepU) {
+      if (cells[start] === 0 || (!outermost && cells[start + ahead] !== 0) || done[v * width + u]) continue;
+      const effect = cellEffect(cells[start]!), corner = start, column = u;
+      const seen = (cell: number) => outermost || cells[cell + ahead] === 0;
+      // A rectangle may also run behind cubes that hide it: nobody sees that part and it saves many small pieces.
+      const usable = (i: number, j: number) => { const cell = cells[corner + j * stepV + i * stepU]!; return cell !== 0 && !done[(v + j) * width + column + i] && cellEffect(cell) === effect; };
+      let w = 1;
+      for (let i = 1; u + i < width && i < MAX_FACE_CUBES && usable(i, 0); i += 1) if (seen(corner + i * stepU)) w = i + 1;
+      let h = 1;
+      for (let j = 1; v + j < height && j < MAX_FACE_CUBES; j += 1) {
+        let any = false, i = 0;
+        for (; i < w && usable(i, j); i += 1) any ||= seen(corner + j * stepV + i * stepU);
+        if (i < w) break;
+        if (any) h = j + 1;
       }
-      h = tall;
       for (let j = 0; j < h; j += 1) done.fill(1, (v + j) * width + u, (v + j) * width + u + w);
+      used = true;
       faces.push(makeFace(model, at, axis, facing, layer, u, v, w, h, effect));
     }
+    if (used) done.fill(0);
   }
 }
 

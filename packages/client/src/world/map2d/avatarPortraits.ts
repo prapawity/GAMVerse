@@ -1,14 +1,15 @@
-import { heroFor } from "../../assets/heroAvatars";
 import { getRealtimeEndpoint } from "../../realtimeEndpoint";
-import { AVATAR_SPRITE_TILE_WIDTH_PX, AVATAR_SPRITE_TILE_HEIGHT_PX, AVATAR_SPRITE_POSE_COUNT, AVATAR_SPRITE_DIRECTION_COUNT, AVATAR_SPRITE_ANIMATED_POSE_COUNT, AVATAR_SPRITE_DANCE_FRAME_COUNT, avatarSpriteIdleCycle } from "./avatarSpriteGeometry";
+import { AVATAR_SPRITE_TILE_WIDTH_PX, AVATAR_SPRITE_TILE_HEIGHT_PX, AVATAR_SPRITE_DIRECTION_COUNT, AVATAR_SPRITE_ANIMATED_POSE_COUNT, avatarSpriteIdleCycle } from "./avatarSpriteGeometry";
 import { queueAvatarSnapshot } from "./avatarPortraitSnapshot";
 
 const PORTRAIT_CACHE_BUDGET_BYTES = 40 * 1024 * 1024;
 const CANVAS_BYTES_PER_PIXEL = 4;
-const PORTRAIT_BYTES_PER_POSE = AVATAR_SPRITE_TILE_WIDTH_PX * AVATAR_SPRITE_TILE_HEIGHT_PX * AVATAR_SPRITE_DIRECTION_COUNT * CANVAS_BYTES_PER_PIXEL;
+const PORTRAIT_BYTES = AVATAR_SPRITE_TILE_WIDTH_PX * AVATAR_SPRITE_TILE_HEIGHT_PX * AVATAR_SPRITE_DIRECTION_COUNT * AVATAR_SPRITE_ANIMATED_POSE_COUNT * CANVAS_BYTES_PER_PIXEL;
+/** So many different uploaded characters can be seen at once; ready-made people are painted elsewhere and have no limit. */
+export const MAX_PORTRAITS = Math.floor(PORTRAIT_CACHE_BUDGET_BYTES / PORTRAIT_BYTES);
 const PORTRAIT_ATTEMPT_MAX_CHARACTER_IDS = 512;
 
-/** Full-body atlases share a 40 MiB RGBA canvas budget, including pending renders. */
+/** Full-body pictures of uploaded characters. They share a 40 MiB canvas budget, including pending renders. */
 export class AvatarPortraits {
   private readonly portraits = new Map<string, HTMLCanvasElement>();
   private readonly attempted = new Set<string>();
@@ -28,18 +29,13 @@ export class AvatarPortraits {
     const portrait = characterId && this.activeCharacters.has(characterId) ? this.portraits.get(characterId) : undefined;
     return portrait ? avatarSpriteIdleCycle(portrait) : undefined;
   }
-  private reserveSlot(characterId: string): boolean {
-    const poseCount = (id: string) => heroFor(id) ? AVATAR_SPRITE_POSE_COUNT + AVATAR_SPRITE_DANCE_FRAME_COUNT : id.startsWith("custom-") ? AVATAR_SPRITE_ANIMATED_POSE_COUNT : AVATAR_SPRITE_POSE_COUNT;
-    let reservedPoses = poseCount(characterId);
-    for (const id of this.pending) reservedPoses += poseCount(id);
-    for (const id of this.portraits.keys()) reservedPoses += poseCount(id);
-    if (reservedPoses * PORTRAIT_BYTES_PER_POSE <= PORTRAIT_CACHE_BUDGET_BYTES) return true;
+  private reserveSlot(): boolean {
+    if (this.portraits.size + this.pending.size < MAX_PORTRAITS) return true;
     for (const id of this.portraits.keys()) {
       if (this.activeCharacters.has(id)) continue;
       this.portraits.delete(id);
       this.attempted.delete(id);
-      reservedPoses -= poseCount(id);
-      if (reservedPoses * PORTRAIT_BYTES_PER_POSE <= PORTRAIT_CACHE_BUDGET_BYTES) return true;
+      return true;
     }
     return false;
   }
@@ -48,7 +44,7 @@ export class AvatarPortraits {
     const portrait = this.portraits.get(characterId);
     if (portrait) return portrait;
     if (this.attempted.has(characterId) || this.attempted.size >= PORTRAIT_ATTEMPT_MAX_CHARACTER_IDS) return null;
-    if (!this.reserveSlot(characterId)) return null;
+    if (!this.reserveSlot()) return null;
     this.attempted.add(characterId);
     this.pending.add(characterId);
     this.queueSnapshot({

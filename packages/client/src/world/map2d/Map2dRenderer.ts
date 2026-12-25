@@ -38,7 +38,7 @@ import { petSpriteAnimationRedrawDue } from "./petSpriteGeometry";
 import { beginMap2dPropMove, drawMap2dPlacementGhost, drawMap2dSelectedProps, map2dPropMoveTarget, map2dPropVisualBox, type Map2dPropMove } from "./map2dPropEditing";
 import { placementFeedback, type PlacementFeedback } from "../placementFeedback";
 import { isMarqueeDrag, propsInScreenBox, screenBox } from "../propMarquee";
-import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./artSprites";
+import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
 
 const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)";
 const MARQUEE_STROKE = "#ffffff";
@@ -336,7 +336,8 @@ export class Map2dRenderer {
     this.changes.invalidate();
   }
   frame(state: Map2dFrame): Map2dPoint | undefined {
-    state = { ...state, presentation: map2dPresentationForScale(state.projection.pxPerM, Boolean(state.editing || state.editProps)) };
+    // A painted map looks good at every zoom; older maps switch to coloured areas when they get small.
+    state = { ...state, presentation: state.layout?.ground ? "immersive" : map2dPresentationForScale(state.projection.pxPerM, Boolean(state.editing || state.editProps)) };
     const idleAnimationsChanged = state.idleAnimationsEnabled !== this.state?.idleAnimationsEnabled;
     this.state = state;
     this.canvas.style.display = state.visible ? "block" : "none";
@@ -363,7 +364,7 @@ export class Map2dRenderer {
     let animatingSprite = false;
     for (const player of this.playerFrames.players.values()) {
       if (player.visual.danceElapsedS !== undefined || (player.petId && player.visual.motion === "walking") ||
-          (state.idleAnimationsEnabled && !player.vehicleId && player.visual.motion === "idle" && this.portraits.idleCycleMs(player.characterId))) {
+          (state.idleAnimationsEnabled && !player.vehicleId && player.visual.motion === "idle" && player.characterId && this.portraits.idleCycleMs(player.characterId))) {
         animatingSprite = true;
         break;
       }
@@ -481,13 +482,13 @@ export class Map2dRenderer {
         if (latestState?.visible) this.drawFrame({ ...latestState, nowMs: performance.now(), deltaS: 0 });
       });
     }
-    drawMap2dRoomLabels(ctx, p, state.layout?.zones ?? []);
+    drawMap2dRoomLabels(ctx, p, state.layout?.zones ?? [], Boolean(state.layout?.ground));
     const sprites = endMap2dSpriteFrame();
     if (sprites.pending) this.detailTilesPending = true;
     this.propsMove = sprites.moving;
   }
   private drawBackground(ctx: CanvasRenderingContext2D, p: Map2dProjection, state: Map2dFrame): void {
-    if (this.staticLayout?.ground && state.presentation !== "simplified") {
+    if (this.staticLayout?.ground) {
       if (this.ground.draw(ctx, p, this.staticLayout)) this.detailTilesPending = true;
       return;
     }

@@ -12,24 +12,26 @@ export class FacePacker {
   private layer = 0;
   private nextY = 0;
 
+  constructor(private readonly sidePx = ART_LAYER_PX) {}
+
   get layers(): number { return this.layer + 1; }
 
   place(width: number, height: number): PackedPlace {
-    if (width > ART_LAYER_PX || height > ART_LAYER_PX) throw new Error(`A ${width} × ${height} face does not fit a texture layer`);
+    if (width > this.sidePx || height > this.sidePx) throw new Error(`A ${width} × ${height} face does not fit a texture layer`);
     let best: Shelf | null = null;
     for (const shelf of this.shelves) {
-      if (shelf.height < height || shelf.height > Math.max(height * SHELF_SLACK, height + 1) || shelf.used + width > ART_LAYER_PX) continue;
+      if (shelf.height < height || shelf.height > Math.max(height * SHELF_SLACK, height + 1) || shelf.used + width > this.sidePx) continue;
       if (!best || shelf.height < best.height) best = shelf;
     }
     if (!best) {
-      if (this.nextY + height > ART_LAYER_PX) { this.layer += 1; this.nextY = 0; }
+      if (this.nextY + height > this.sidePx) { this.layer += 1; this.nextY = 0; }
       best = { layer: this.layer, y: this.nextY, height, used: 0 };
       this.nextY += height;
       this.shelves.push(best);
     }
     const place = { x: best.used, y: best.y, layer: best.layer };
     best.used += width;
-    if (best.used === ART_LAYER_PX) this.shelves.splice(this.shelves.indexOf(best), 1);
+    if (best.used === this.sidePx) this.shelves.splice(this.shelves.indexOf(best), 1);
     return place;
   }
 }

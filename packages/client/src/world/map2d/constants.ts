@@ -1,9 +1,9 @@
-export const MAP2D_REFERENCE_SCALE_PX_PER_M = 60;
-/** Gather-like framing at a whole-number scale (2 × the 32 px art grid), so pixel art stays crisp; a person is ~one tile wide. */
-export const MAP2D_DEFAULT_SCALE_PX_PER_M = 64;
-/** The zoom readout is scale / reference; 2D zoom spans 10 %–130 % of it. */
-export const MAP2D_MIN_SCALE_PX_PER_M = MAP2D_REFERENCE_SCALE_PX_PER_M * 0.1;
-export const MAP2D_MAX_SCALE_PX_PER_M = MAP2D_REFERENCE_SCALE_PX_PER_M * 1.3;
+/** 100 % on the zoom readout: three screen pixels per art pixel, so that people and things are seen without effort. */
+export const MAP2D_REFERENCE_SCALE_PX_PER_M = 96;
+export const MAP2D_DEFAULT_SCALE_PX_PER_M = MAP2D_REFERENCE_SCALE_PX_PER_M;
+/** From a whole campus on one screen to five screen pixels per art pixel. */
+export const MAP2D_MIN_SCALE_PX_PER_M = 6;
+export const MAP2D_MAX_SCALE_PX_PER_M = 160;
 export const MAP2D_DRAG_THRESHOLD_PX = 5;
 export const MAP2D_PICK_RADIUS_PX = 18;
 export const MAP2D_SCREEN_YAW_RAD = 0;

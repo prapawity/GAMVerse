@@ -1,28 +1,25 @@
 import type { Map2dAvatarVisual } from "./map2dAvatarVisual";
 import { CHARACTER_MAX_HEIGHT_M, CHARACTER_MAX_WIDTH_M } from "../characterModelFit";
 
-// The sprites are enlarged at close map zoom, so render each atlas frame at
-// higher source resolution instead of stretching a small thumbnail.
-// Keep the sprite's world-sized display envelope, but capture it at a higher
-// raster resolution so close 2D views don't enlarge a soft 144×180 portrait.
-export const AVATAR_SPRITE_TILE_WIDTH_PX = 192;
-export const AVATAR_SPRITE_TILE_HEIGHT_PX = 240;
-export const AVATAR_DISPLAY_SCALE = 1.7;
+// Pictures of uploaded 3D models. (Our own characters are painted by personSprites.ts.) About 32 pixels per metre, the
+// same as everything else on the map, so that an uploaded model does not look like it comes from another game.
+export const AVATAR_SPRITE_TILE_WIDTH_PX = 72;
+export const AVATAR_SPRITE_TILE_HEIGHT_PX = 90;
+/** Seen from above, a standing person is shorter on screen than in the world. */
+export const AVATAR_DISPLAY_SCALE = 0.8;
 export const AVATAR_SPRITE_WIDTH_PX = 44;
 export const AVATAR_SPRITE_HEIGHT_PX = 56;
 // Extra headroom keeps transforming characters inside their 2D frame.
 const AVATAR_SPRITE_FRAME_MARGIN_M = 0.8;
 export const AVATAR_SPRITE_TARGET_HEIGHT_M = Math.min(CHARACTER_MAX_HEIGHT_M, 1.8);
+/** Height of a standing person on screen, from the feet to the top of the hair. */
+export const AVATAR_SCREEN_HEIGHT_M = AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_TARGET_HEIGHT_M;
 export const AVATAR_SPRITE_CAMERA_TARGET_HEIGHT_M = AVATAR_SPRITE_TARGET_HEIGHT_M / 2;
 export const AVATAR_SPRITE_FRAME_HEIGHT_M = Math.hypot(CHARACTER_MAX_HEIGHT_M, CHARACTER_MAX_WIDTH_M)
   * AVATAR_SPRITE_TILE_HEIGHT_PX / AVATAR_SPRITE_TILE_WIDTH_PX + AVATAR_SPRITE_FRAME_MARGIN_M;
 export const AVATAR_SPRITE_ABOVE_ANCHOR_PX = AVATAR_SPRITE_HEIGHT_PX * (0.5 + AVATAR_SPRITE_TARGET_HEIGHT_M / (2 * AVATAR_SPRITE_FRAME_HEIGHT_M));
 export function avatarSpriteScale(pxPerM: number): number {
   return AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_FRAME_HEIGHT_M * pxPerM / AVATAR_SPRITE_HEIGHT_PX;
-}
-/** Match the vector fallback's visible height to the transparent sprite atlas content. */
-export function avatarFallbackScale(pxPerM: number): number {
-  return AVATAR_DISPLAY_SCALE * AVATAR_SPRITE_TARGET_HEIGHT_M * pxPerM / 47;
 }
 /** Keep rings and facing markers readable without inheriting the atlas's transparent padding. */
 export function avatarMarkerScale(pxPerM: number): number {

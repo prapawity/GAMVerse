@@ -12,7 +12,7 @@ const MAX_TILES = 160;
 
 type Tile = { canvas: HTMLCanvasElement; plan: GroundPlan };
 
-function putPixels(canvas: HTMLCanvasElement, pixels: Uint32Array, width: number, height: number, top = 0): void {
+export function putPixels(canvas: HTMLCanvasElement, pixels: Uint32Array, width: number, height: number, top = 0): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const image = ctx.createImageData(width, height), data = image.data;

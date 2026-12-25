@@ -1,4 +1,10 @@
 import type { HouseDesign } from "../designTypes.js";
-import { SUNFLOWER_HOUSE } from "./sunflower.js";
+import { ARCADE_HOUSE } from "./arcade.js";
+import { BAKERY_HOUSE } from "./bakery.js";
+import { BOOK_TOWER_HOUSE } from "./bookTower.js";
+import { GREENHOUSE_HOUSE } from "./greenhouse.js";
+import { HARBOUR_HOUSE } from "./harbour.js";
+import { WINTER_LODGE_HOUSE } from "./winterLodge.js";
 
-export const HOUSES_TWO: readonly HouseDesign[] = [{ ...SUNFLOWER_HOUSE, id: "harbour", name: { en: "Harbour house", th: "บ้านท่าเรือ" }, colour: "#2f6da8", look: { floor: ["parquet"], wall: ["wainscot", "#4f86b8"], outside: ["siding", "#5b93c4"] } }];
+/** In this order two neighbours always have clearly different colours. */
+export const HOUSES_TWO: readonly HouseDesign[] = [HARBOUR_HOUSE, BAKERY_HOUSE, ARCADE_HOUSE, GREENHOUSE_HOUSE, WINTER_LODGE_HOUSE, BOOK_TOWER_HOUSE];

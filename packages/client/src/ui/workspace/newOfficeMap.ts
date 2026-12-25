@@ -1,4 +1,4 @@
-import { createCampusOfficeDraft, generateVillage, type RoomLayout } from "@gammyverse/shared";
+import { createCampusOfficeDraft, generateVillage, type RoomLayout, type VillageLanguage } from "@gammyverse/shared";
 import { sayNow } from "../words/sayNow";
 import type { PlainKey } from "../words/words";
 import { MAX_OFFICE_TEAM_COUNT } from "./teamNames";
@@ -30,10 +30,11 @@ export const teamsNeeded = (people: number) => Number.isInteger(people) && peopl
 /** The number that the person chose stays as long as it is enough for the people; otherwise the number is found by itself again. */
 export const keptTeamCount = (people: number, chosen: number | null) => chosen !== null && !Number.isNaN(desksPerTeam(people, chosen)) ? chosen : null;
 
-export type NewOfficeInputs = { kind: NewOfficeMapKind; people: number; teamNames: readonly string[]; seed: number };
-export function newOfficeMap({ kind, people, teamNames, seed }: NewOfficeInputs): RoomLayout {
+/** `language`: the places of a village get their names in it, and keep them. The names of a space campus are translated when they are shown (places/campusNames.ts). */
+export type NewOfficeInputs = { kind: NewOfficeMapKind; people: number; teamNames: readonly string[]; seed: number; language: VillageLanguage };
+export function newOfficeMap({ kind, people, teamNames, seed, language }: NewOfficeInputs): RoomLayout {
   const teamCount = teamNames.length, peoplePerTeam = desksPerTeam(people, teamCount);
   if (Number.isNaN(peoplePerTeam)) throw new Error(sayNow("create.teamTooLarge", { most: TEAM_MAX_PEOPLE }));
-  if (kind === "village") return generateVillage({ teamCount, peoplePerTeam, teamNames, seed }).layout;
+  if (kind === "village") return generateVillage({ teamCount, peoplePerTeam, teamNames, seed, language }).layout;
   return createCampusOfficeDraft({ totalPeople: teamCount * peoplePerTeam, peoplePerTeam, teamCount, teamNames: [...teamNames], seed }, kind === "campus" ? "furnished" : "empty").layout;
 }

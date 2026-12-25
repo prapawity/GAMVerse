@@ -27,6 +27,7 @@ import { chatsOf } from "./chats";
 import { deviceTrouble } from "./englishNews";
 import { mattersOf, shownMatters } from "./matters";
 import { officeFrameState, whyNoVoice, type OfficeRole, type OfficeSource } from "./officeFrameState";
+import { withCampusNames } from "../places/campusNames";
 import { shownZones } from "../places/shownZones";
 import { walkablePlaces, type WalkablePlace } from "../places/walkablePlaces";
 import { officeFrameWishes, type OfficeActs } from "./officeFrameWishes";
@@ -89,8 +90,8 @@ export function OfficeStage(props: OfficeStageProps) {
   // Another office begins with nothing open and nothing said.
   const { open, showChat, setWhole, setDone } = ui;
   useEffect(() => () => { open(null); showChat(null); setWhole(false); setDone(null); }, [open, showChat, setWhole, setDone]);
-  const places = useMemo(() => layout ? walkablePlaces(layout) : NO_PLACES, [layout]);
-  const zones = useMemo(() => shownZones(layout?.zones ?? NO_ZONES, places, (name) => say("place.tableOf", { name })), [layout, places, say]);
+  const named = useMemo(() => layout && withCampusNames(layout, say), [layout, say]), places = useMemo(() => named ? walkablePlaces(named) : NO_PLACES, [named]);
+  const zones = useMemo(() => shownZones(named?.zones ?? NO_ZONES, places, (name) => say("place.tableOf", { name })), [named, places, say]);
   const [, lookAgain] = useState(0);
   useEffect(() => { const timer = window.setInterval(() => lookAgain((count) => count + 1), PLACES_EVERY_MS); return () => window.clearInterval(timer); }, []);
 
@@ -175,7 +176,7 @@ export function OfficeStage(props: OfficeStageProps) {
     camera: (person: string) => <CameraPicture shelf={shelf} person={person.toLocaleLowerCase()} mirrored={person === me} />, shared: () => <SharedPicture shelf={shelf} />, myScreen: () => <MyScreenPicture shelf={shelf} />, trialCamera: () => <TrialPicture shelf={shelf} />,
   }), [shelf, me]);
   return <OfficeFrame store={ui.store} wishes={wishes} drafts={chat.drafts} editing={props.editing}
-    views={{ ...views, ...furnishing.views, map: props.map, speech: props.speech, walkPad: props.walkPad, wholeMap: () => <ZoneMapPicture layout={layout} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} /> }} />;
+    views={{ ...views, ...furnishing.views, map: props.map, speech: props.speech, walkPad: props.walkPad, wholeMap: () => <ZoneMapPicture layout={named} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} /> }} />;
 }
 const NO_ZONES: readonly RoomLayoutZone[] = [], NO_PLACES: readonly WalkablePlace[] = [];
 /** Rooms lie inside of larger places; the smaller one says more. */

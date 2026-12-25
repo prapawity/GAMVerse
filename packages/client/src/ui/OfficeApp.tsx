@@ -21,6 +21,7 @@ import { withSpeakers } from "./office/talk";
 import { deviceTrouble } from "./office/englishNews";
 import { playTrialSound } from "./office/trialSound";
 import type { Said } from "./frame/said";
+import { personSettings } from "../settings/browserSettings";
 import { sayNow } from "./words/sayNow";
 import { serverText } from "./words/serverText";
 import { useWords } from "./words/useWords";
@@ -1160,7 +1161,7 @@ export function OfficeApp() {
     if (unavailable) { setLobbyError(unavailable); setLobbyBusy(false); return; }
     let generatedLayout: RoomLayout;
     try {
-      generatedLayout = newOfficeMap({ kind: newOfficeMapKind, people: generatorTotalPeople, teamNames: normalizeOfficeTeamNames(generatorTeamNames, generatorTeamCount), seed: Math.floor(Math.random() * 0x1_0000_0000) });
+      generatedLayout = newOfficeMap({ kind: newOfficeMapKind, people: generatorTotalPeople, teamNames: normalizeOfficeTeamNames(generatorTeamNames, generatorTeamCount), seed: Math.floor(Math.random() * 0x1_0000_0000), language: personSettings.shown().language });
     } catch (cause) {
       setLobbyError(plainText(cause, sayNow("create.checkCounts")));
       setLobbyBusy(false);

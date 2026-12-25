@@ -9,6 +9,7 @@ import { PLANTER_MODELS } from "./gardenPlanters.js";
 import { SMALL_PLANT_MODELS } from "./gardenSmall.js";
 import { GARDEN_STREET_MODELS } from "./gardenStreet.js";
 import { TREE_MODELS } from "./gardenTrees.js";
+import { VILLAGE_GROUNDS_MODELS } from "./villageGrounds.js";
 
 /** Plants, trees and everything that stands outside. Each part lives in its own file next to this one. */
 export const GARDEN_MODELS: readonly ArtModelDef[] = [
@@ -22,4 +23,5 @@ export const GARDEN_MODELS: readonly ArtModelDef[] = [
   ...GARDEN_BUILDING_MODELS,
   ...GARDEN_STREET_MODELS,
   ...GARDEN_EXTRA_MODELS,
+  ...VILLAGE_GROUNDS_MODELS,
 ];

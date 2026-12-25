@@ -178,6 +178,7 @@ import { setNoiseReduction, type NoiseReductionResult } from "../audio/noiseRedu
 import { DROP_EVENT_LABEL, LEAVE_EVENT_LABEL, CONSENTED_CLOSE_CODE, installOfficeReconnection } from "./connection/officeReconnection";
 import { endOfClose, endOfFailedJoin, joinInTime, messageOfClose, messageOfFailedJoin, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
 import { useOfficeRejoin } from "./connection/useOfficeRejoin";
+import { freshHttpLines } from "./connection/freshHttpLines";
 import { ConnectionBanner } from "./connection/ConnectionBanner";
 import { type ConnectionAction, type ConnectionStatus } from "./connection/connectionBannerView";
 import "./connection/connection.css";
@@ -1950,6 +1951,8 @@ export function OfficeApp() {
     const connect = async () => {
       try {
         const lastPosition = readLastOfficePosition(connectionUsername, connectionOfficeId);
+        if ("comeback" in rejoin.options) await freshHttpLines();
+        if (disposed) return;
         const room = await joinInTime(client.joinOrCreate<OfficeStateType>("office", {
           officeId: connectionOfficeId, mapByHttp: true, ...rejoin.options, ...(lastPosition ? { lastPosition } : {}),
         }, OfficeState));

@@ -1,3 +1,4 @@
+import { freshHttpLines } from "./freshHttpLines";
 import { OfficeLineWatch, askWhenPageWakes } from "./officeLineWatch";
 
 interface ConnectionClose {
@@ -46,14 +47,14 @@ export function reconnectCloseCode(code: number): number {
 }
 
 /** Adapt the public transport event seam, before Room destroys itself on 4002. */
-export function installOfficeReconnection(room: ReconnectableOfficeRoom): () => void {
+export function installOfficeReconnection(room: ReconnectableOfficeRoom, renewHttpLines: () => Promise<void> = freshHttpLines): () => void {
   const connection = room.connection;
   const onClose = connection.events.onclose;
   const onMessage = connection.events.onmessage;
   const reconnect = connection.reconnect.bind(connection);
   const watch = new OfficeLineWatch({
     ask: () => room.ping(() => undefined),
-    dead: () => connection.close(LINE_DEAD_CLOSE_CODE, "The office does not answer."),
+    dead: () => { connection.close(LINE_DEAD_CLOSE_CODE, "The office does not answer."); void renewHttpLines(); },
   });
   let disposed = false;
   room.reconnection.enabled = true;

@@ -82,12 +82,14 @@ test("a line that stops answering is closed, and a try that gets no answer is gi
   context.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const pass = (ms: number) => { for (let at = 0; at < ms; at += 500) context.mock.timers.tick(500); };
   const { room, asked, closedCodes } = createTransportHarness();
-  const dispose = installOfficeReconnection(room), answer = () => room.connection.events.onmessage?.({} as MessageEvent);
+  let renewed = 0;
+  const dispose = installOfficeReconnection(room, async () => { renewed += 1; }), answer = () => room.connection.events.onmessage?.({} as MessageEvent);
   for (let waitedMs = 0; waitedMs < 60_000; waitedMs += 500) { context.mock.timers.tick(500); answer(); }
   assert.deepEqual(closedCodes, [], "an idle office that answers stays open");
   assert.ok(asked.length >= 25);
   pass(LINE_ASK_INTERVAL_MS + LINE_ANSWER_LIMIT_MS + 500);
   assert.deepEqual(closedCodes, [LINE_DEAD_CLOSE_CODE]);
+  assert.equal(renewed, 1, "the HTTP lines of the page are as dead as this one");
   room.connection.reconnect({ reconnectionToken: TEST_RECONNECTION_TOKEN });
   pass(LINE_TRY_LIMIT_MS);
   assert.deepEqual(closedCodes, [LINE_DEAD_CLOSE_CODE, LINE_DEAD_CLOSE_CODE], "the try has an end of its own");

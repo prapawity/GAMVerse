@@ -1,6 +1,7 @@
-import type { TrackPublishOptions } from "livekit-client";
+import type { LocalTrack, TrackPublishOptions } from "livekit-client";
 import { SCREEN_PUBLISH_OPTIONS } from "../localMediaControls";
 import { browserTimer, type Schedule } from "../voiceRetry";
+import { fullScreenEncoding } from "./screenCapture";
 
 /**
  * The browser begins to send with 9/10 of all that a screen may ever use. On a slow line that fills the queue in front of
@@ -11,11 +12,12 @@ export const SCREEN_FIRST_BITRATE_BPS = 700_000;
 /** The rate is looked at this often. LiveKit can bring the first rate back, when it switches a layer off and on. */
 export const SCREEN_RATE_CHECK_MS = 2_500;
 
-const FULL_BITRATE_BPS = SCREEN_PUBLISH_OPTIONS.screenShareEncoding!.maxBitrate;
-export const SCREEN_START_OPTIONS: TrackPublishOptions = { ...SCREEN_PUBLISH_OPTIONS, screenShareEncoding: { ...SCREEN_PUBLISH_OPTIONS.screenShareEncoding!, maxBitrate: SCREEN_FIRST_BITRATE_BPS } };
+export function screenStartOptions(picture: Pick<LocalTrack, "mediaStreamTrack">): TrackPublishOptions {
+  return { ...SCREEN_PUBLISH_OPTIONS, screenShareEncoding: { ...fullScreenEncoding(picture), maxBitrate: SCREEN_FIRST_BITRATE_BPS } };
+}
 
 type Sender = Pick<RTCRtpSender, "getParameters" | "setParameters">;
-export interface SentPicture { readonly sender?: Sender | undefined }
+export interface SentPicture extends Pick<LocalTrack, "mediaStreamTrack"> { readonly sender?: Sender | undefined }
 
 /** Gives a shared screen its full rate a moment after it went out in a room, each time it does. */
 export class ShareRate {
@@ -28,11 +30,12 @@ export class ShareRate {
   }
   stop(): void { this.cancel?.(); this.cancel = null; }
 
-  private async raise({ sender }: SentPicture): Promise<void> {
+  private async raise(picture: SentPicture): Promise<void> {
+    const { sender } = picture;
     try {
       const parameters = sender?.getParameters(), full = parameters?.encodings?.find(({ maxBitrate }) => maxBitrate === SCREEN_FIRST_BITRATE_BPS);
       if (!full) return;
-      full.maxBitrate = FULL_BITRATE_BPS;
+      full.maxBitrate = fullScreenEncoding(picture).maxBitrate;
       await sender!.setParameters(parameters!);
     } catch (cause) { console.warn("[share] the rate could not be raised, trying again", cause); }
   }

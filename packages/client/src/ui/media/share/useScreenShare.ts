@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LocalTrack, LocalVideoTrack } from "livekit-client";
-import { captureScreen } from "../localMediaControls";
 import type { VoiceAudience } from "../voiceAudience";
-import { SCREEN_START_OPTIONS, ShareRate } from "./shareRate";
+import { captureScreen } from "./screenCapture";
+import { screenStartOptions, ShareRate } from "./shareRate";
 import { ScreenShare, type ShareFacts } from "./screenShare";
 import { isCapturing, NO_SHARE, type ShareAction, type ShareView } from "./shareView";
 
@@ -14,7 +14,7 @@ export function useScreenShare({ snapshot, mode, voiceOff, me }: ShareFacts, pla
   const share = useMemo(() => {
     const rate = new ShareRate();
     const share: ScreenShare = new ScreenShare({
-      capture: captureScreen, publish: (room, track) => room.localParticipant.publishTrack(track, SCREEN_START_OPTIONS),
+      capture: () => captureScreen(), publish: (room, track) => room.localParticipant.publishTrack(track, screenStartOptions(track)),
       published: track => rate.published(track), unpublished: () => rate.stop(),
       show: (view, picture) => setShown({ view, picture }), audienceChanged: () => audience.refresh(), failed: error => failed(error.message),
     });

@@ -1,4 +1,4 @@
-import type { LocalParticipant, LocalTrack, LocalVideoTrack, TrackPublishOptions } from "livekit-client";
+import type { LocalParticipant, LocalVideoTrack, TrackPublishOptions } from "livekit-client";
 import { applyCameraBackgroundMode, type CameraBackgroundMode } from "./cameraBackground";
 import { enableDevice } from "./deviceFallback";
 import { CAMERA_DEGRADATION_PREFERENCE, SCREEN_DEGRADATION_PREFERENCE, SCREEN_VIDEO_CODEC } from "./mediaPublishDefaults";
@@ -38,14 +38,6 @@ export async function setCamera(room: CameraRoom, enabled: boolean, background: 
   try { if (track) await applyBackground(track as LocalVideoTrack, background); }
   catch (cause) { return ownText(cause, BACKGROUND_FAILED_LABEL); }
   return notice;
-}
-
-/** Opens the window picker of the browser. The picture comes first, then the sound of a shared tab if there is one. */
-export async function captureScreen(): Promise<readonly LocalTrack[]> {
-  const { createLocalScreenTracks } = await import("livekit-client");
-  const tracks = await createLocalScreenTracks(SCREEN_CAPTURE_1080P30);
-  tracks[0]!.mediaStreamTrack.contentHint = SCREEN_CAPTURE_1080P30.contentHint;
-  return tracks;
 }
 
 /** For the talk to the whole office. In a conversation the screen belongs to `share/screenShare.ts`. */

@@ -1,6 +1,6 @@
 import type { ArtGrid } from "../voxelArt/index.js";
 import type { FigurePart, Skeleton } from "../figures/figure.js";
-import { assembled, figureSprite, placeJoints, type Facing, type FigureSprite } from "../figures/figure.js";
+import { assembled, figureSprite, placeJoints, trimmed, type Facing, type FigureSprite } from "../figures/figure.js";
 import { combine, moved, movedTo, placementOf, STILL, turnOnly, type JointPose, type Placement, type Vec3 } from "../figures/placement.js";
 import { armGrids, JOINTS, legGrids, trunkGrid, TRUNK } from "./personBody.js";
 import { happyGrid, headCorner, headGrid, lidsGrid, mouthGrid, type HeadShape } from "./personHead.js";
@@ -62,7 +62,7 @@ export function standingPerson(look: PersonLook): ArtGrid {
 }
 
 export type PersonSpriteParts = { front: PersonPart[]; side: PersonPart[] };
-export const personSpriteParts = (look: PersonLook): PersonSpriteParts => ({ front: personParts(look, "front"), side: personParts(look, "side") });
+export const personSpriteParts = (look: PersonLook): PersonSpriteParts => ({ front: personParts(look, "front").map(trimmed), side: personParts(look, "side").map(trimmed) });
 
 export function personSprite(parts: PersonSpriteParts, pose: PersonPose, facing: Facing, held?: PersonPart): FigureSprite {
   const own = (facing % 2 ? parts.side : parts.front).filter((part) => personShows(part, pose));

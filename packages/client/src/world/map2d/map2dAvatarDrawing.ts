@@ -19,6 +19,9 @@ type DrawablePlayer = Map2dPlayer & { visual?: Map2dAvatarVisual };
 
 export const isUploadedCharacter = (characterId: string | undefined): characterId is string => Boolean(characterId?.startsWith("custom-"));
 
+/** Whose look an uploaded model has until its own picture is ready. One for all, so that it is painted only once. */
+const UPLOAD_STAND_IN = "upload-stand-in";
+
 /** What somebody rests on, when it changes the pose. */
 export type RestingPlace = "bed" | "computer";
 
@@ -30,14 +33,13 @@ export function drawMap2dAvatar(ctx: CanvasRenderingContext2D, p: Map2dProjectio
     : player.visual ?? { motion: player.sittingPropId ? "seated" : "idle", stridePhaseRad: 0 };
   const uploaded = isUploadedCharacter(player.characterId) ? portraits?.get(player.characterId) : undefined;
   if (uploaded) { drawUploadedAvatar(ctx, p, player, visual, uploaded, nowMs); return; }
-  // Until the picture of an uploaded model is ready, somebody with a mixed look stands in.
   const activity = personActivity({
     moving: visual.motion === "walking", seated: visual.motion === "seated", working: resting === "computer", lying: visual.motion === "lying",
     dancing: visual.danceElapsedS !== undefined, handRaised: player.handRaised, stride: visual.stridePhaseRad / FULL_CIRCLE_RAD,
   });
   const timeS = visual.danceElapsedS ?? (nowMs === undefined ? 0 : nowMs / MS_PER_S);
   if (nowMs !== undefined && visual.motion !== "walking") markMoving();
-  drawPerson(ctx, player.characterId ?? player.username, personMoment(activity, timeS, nowMs === undefined ? 0 : shiftOf(player.username)),
+  drawPerson(ctx, isUploadedCharacter(player.characterId) ? UPLOAD_STAND_IN : player.characterId ?? player.username, personMoment(activity, timeS, nowMs === undefined ? 0 : shiftOf(player.username)),
     { rotationRad: player.rotation, x: screen.x, y: screen.y, pxPerM: p.pxPerM, shadow: visual.motion !== "seated" && visual.motion !== "lying" });
 }
 /** 0..1 from a name, so that people do not breathe in step. */

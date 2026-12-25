@@ -71,6 +71,12 @@ function paintedBox(grid: ArtGrid): [Vec3, Vec3] {
   return box;
 }
 
+/** The same part without the empty space around its cubes, for figures that are kept in memory. */
+export function trimmed<Part extends FigurePart>(part: Part): Part {
+  const { grid, corner: [x, y, z] } = part, [[x0, y0, z0], [x1, y1, z1]] = paintedBox(grid);
+  return { ...part, grid: new ArtGrid(x1 - x0, y1 - y0, z1 - z0, grid.frontLight).add(grid, -x0, -y0, -z0), corner: [x + x0, y + y0, z + z0] };
+}
+
 /** 0 = toward the viewer (south), 1 = east, 2 = north, 3 = west: quarter turns like a prop's rotation. */
 export type Facing = 0 | 1 | 2 | 3;
 /** A rotation of 0 looks south (+z), a quarter turn looks east. */

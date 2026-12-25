@@ -152,6 +152,7 @@ test("an uploaded model shows its own atlas, and a ready-made person until that 
   assert.equal(draw(null), 2, "stand-in with a shadow");
   assert.equal(draw(atlas), 1);
   assert.deepEqual(asked, ["custom-7", "custom-7"]);
+  assert.equal(body(player({ characterId: "custom-8" })).canvas, body(who).canvas, "all models that are still loading share one stand-in");
   let others = 0;
   drawMap2dAvatar(drawingContext().ctx, projection, player(), { get: () => { others += 1; return null; } });
   assert.equal(others, 0, "ready-made characters never use the few atlases");

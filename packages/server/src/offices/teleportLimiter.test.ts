@@ -15,7 +15,8 @@ test("a person who double-clicks quickly is never stopped, a script is held to a
 
 test("the limit counts for one person and ends with the session", () => {
   const limiter = new TeleportLimiter();
-  while (limiter.admit("a", 0)) { /* use up the burst */ }
+  for (let index = 0; index < TELEPORT_BURST; index += 1) limiter.admit("a", 0);
+  assert.equal(limiter.admit("a", 0), false);
   assert.equal(limiter.admit("b", 0), true);
   limiter.forget("a");
   assert.equal(limiter.admit("a", 0), true);

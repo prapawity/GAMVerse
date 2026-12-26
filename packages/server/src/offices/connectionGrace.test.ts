@@ -102,3 +102,20 @@ test("only in a planned restart does somebody stay in voice, and never with a re
   assert.deepEqual(leavingVoice(["a", "b", "unknown"], identities, false, revoked), ["a-media", "b-media"]);
   assert.deepEqual(leavingVoice(["a", "b"], identities, true, revoked), ["b-media"]);
 });
+
+test("reconnecting keeps the rolling chair but clears the old direction", async () => {
+  const f = await office();
+  try {
+    f.bob.rollingChair = true;
+    f.internal.movementInputs.set("bob", { x: 1, z: 0, sprint: false, receivedAt: 0 });
+    f.room.onDrop(f.client, DROP_CODE);
+    assert.equal(f.bob.rollingChair, true);
+    assert.equal(f.internal.movementInputs.has("bob"), false);
+    const access = f.room as unknown as { accessCheck: { reconnect(...args: unknown[]): Promise<unknown> } };
+    mock.method(access.accessCheck, "reconnect", async () => ({ accountActive: true, officeMember: true, officeRole: "member", unchecked: true }));
+    await f.room.onReconnect(f.client);
+    assert.equal(f.bob.rollingChair, true);
+    const input = f.internal.movementInputs.get("bob");
+    assert.deepEqual([input?.x, input?.z], [0, 0]);
+  } finally { f.cleanup(); }
+});

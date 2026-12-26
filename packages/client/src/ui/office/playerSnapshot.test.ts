@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { PlayerState } from "@gammyverse/shared";
+import { playerSnapshot } from "./playerSnapshot";
+test("confirmed chair state survives full and coarse snapshots, incomplete positions are discarded", () => {
+  const player = new PlayerState();
+  player.username = "alice";
+  player.displayName = "Alice";
+  player.rollingChair = true;
+  player.rotation = 0;
+  player.markerRotation = 0;
+  player.markerZ = 0;
+  player.hasDetailedPosition = true;
+  player.x = 2;
+  player.z = 3;
+  assert.equal(playerSnapshot(player, false)?.rollingChair, true);
+  assert.equal(playerSnapshot(player, true)?.x, 2);
+  player.hasDetailedPosition = false;
+  player.markerX = 8;
+  assert.equal(playerSnapshot(player, true)?.x, 8);
+  assert.equal(playerSnapshot(player, true)?.rollingChair, true);
+  player.markerX = NaN;
+  assert.equal(playerSnapshot(player, true), null);
+});

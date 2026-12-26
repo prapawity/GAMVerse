@@ -338,7 +338,7 @@ test("actual movement, cancel and map handlers invalidate a delayed desk lookup"
     mock.method(console, "info", () => {});
     try {
       await room.onCreate({ officeId: OFFICE_ID });
-      const player = new PlayerState(); player.username = "alice";
+      const player = new PlayerState(); player.username = "alice"; player.presence = "online";
       room.state.players.set(SESSION_ID, player);
       let finish!: () => void;
       let starts = 0;

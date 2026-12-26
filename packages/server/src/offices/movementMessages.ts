@@ -20,6 +20,7 @@ export function registerMovementMessages(room: MovementRoom, state: MovementStat
     if (player.presence !== "online") return;
     const nowMs = performance.now();
     state.inputs.set(client.sessionId, { x: payload.x, z: payload.z, facingYaw: payload.facingYaw, receivedAt: nowMs });
+    if (payload.moveSeq !== undefined) player.lastMoveSeq = payload.moveSeq;
     if (moving) standForMovement(player);
     state.activity(client.sessionId, nowMs);
   });

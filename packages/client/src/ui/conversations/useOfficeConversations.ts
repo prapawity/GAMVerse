@@ -12,6 +12,7 @@ const AVAILABILITY_UNAVAILABLE_LABEL = "Go back to Available to use your microph
 const JOIN_TO_PUBLISH_LABEL = "Join the conversation before turning on your microphone, camera or screen share.";
 export interface OfficeConversationsProps {
   room: Room | null;
+  beforeMeetTravel?(): void;
   officeId: string | null;
   sessionKey: string | null;
   status: UserStatus;
@@ -19,13 +20,13 @@ export interface OfficeConversationsProps {
   accessZones?: readonly ConversationAccessZone[];
 }
 const EMPTY_ACCESS_ZONES: readonly ConversationAccessZone[] = [];
-export function useOfficeConversations({ room, officeId, sessionKey, status, accessZoneId = null, accessZones = EMPTY_ACCESS_ZONES }: OfficeConversationsProps) {
+export function useOfficeConversations({ beforeMeetTravel, room, officeId, sessionKey, status, accessZoneId = null, accessZones = EMPTY_ACCESS_ZONES }: OfficeConversationsProps) {
   const conversation = useConversation(room, officeId, sessionKey);
   const conversationKind = conversation?.conversation?.kind ?? null;
   const statusVoice = availabilityPolicy(status, conversationKind).voice;
   const listening = useConversationListening({ officeId, conversationId: conversation?.conversation?.id ?? null, conversationKind, status });
   const publicConversations = usePublicConversations(room, officeId, sessionKey, conversation?.roomIncarnationId);
-  const meetOffers = useMeetOffers(room, officeId, sessionKey, status, conversation?.roomIncarnationId);
+  const meetOffers = useMeetOffers(room, officeId, sessionKey, status, conversation?.roomIncarnationId, beforeMeetTravel);
   const privateAccess = useConversationAccess({ room, officeId, sessionKey, zoneId: accessZoneId, zones: accessZones, roomIncarnationId: conversation?.roomIncarnationId });
   const conversationTarget = deriveConversationVoiceTarget(conversation, sessionKey, room === null, listening.effectiveMode);
   const canPublishConversation = listening.effectiveMode === "join";

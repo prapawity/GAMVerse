@@ -1,5 +1,6 @@
-import type { WorldPlayerSnapshot as PlayerSnapshot, CharacterModelId } from "./people/worldPlayerSnapshot";
+import type { CharacterModelId, PlayerSnapshot } from "./controls/worldPlayerSnapshot";
 import { PersonSignalFrames } from "./people/personSignals";
+import type { ManualMovement } from "./manualMovement";
 import { loadCivicForestThicket, isCivicForestThicket } from "./civicForest";
 import { mountedVehicleHoverHeightM } from "./vehicles/aerialHover";
 import { BlasterModels } from "./weapons/blasterModels";
@@ -96,8 +97,6 @@ import { openingMapView, rememberMapView } from "./map2d/mapViewPreference";
 import { mountMap2dWithoutWebgl } from "./map2d/map2dNoWebgl";
 import { rememberWebglFailure, retryWebglAfterReload, webglFailedInThisTab } from "./webglFailureSession";
 import { smoothAvatarPose, avatarPoseBlend } from "./map2d/avatarPoseSmoother";
-import { OwnWalkBridge } from "./ownWalkBridge";
-import { heldWalkSpeedMps } from "./camera/heldMovement";
 import { registerMap2dShortcut } from "./map2d/map2dShortcut";
 import { applyCameraView } from "./camera/cameraView";
 import { locateMap2d, type Map2dLocateRequest } from "./map2d/map2dInput";
@@ -202,6 +201,7 @@ interface Props {
   blasterEventsRef?: MutableRefObject<BlasterShotEvent[]>;
   jumpStartedAtRef?: MutableRefObject<Map<string, number>>;
   onJump?: () => void;
+  manualMovementRef?: { current: ManualMovement };
   onVehicleInteract?: (vehicleId: KenneyVehicleId | "", propId?: string) => void;
   onLookChange?: (look: MapLook) => void;
   onFirstPersonChange?: (on: boolean) => void;
@@ -734,7 +734,7 @@ function snapCampusPropPointInZone(
 
 const NO_KEYS: ReadonlySet<string> = new Set();
 
-export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, locateRequestRef, travelDestination = null, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, onFirstPersonChange, selectedPlayerId = null, controlsRef, freeBoxRef, onLookChange }: Props) {
+export function WorldCanvas({ manualMovementRef, activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, locateRequestRef, travelDestination = null, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, onFirstPersonChange, selectedPlayerId = null, controlsRef, freeBoxRef, onLookChange }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const currentPrivateZoneIdRef = useRef(currentPrivateZoneId);
   currentPrivateZoneIdRef.current = currentPrivateZoneId;
@@ -1006,7 +1006,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           }
           lastLocateRequestRef.current = locate.requestId;
         }
-        const fallbackPlayers = signalFrames.frame(playersRef.current, nowMs, reducedMotionPreference.matches);
+        const fallbackPlayers = signalFrames.frame(manualMovementRef?.current.frame(playersRef.current, localSessionIdRef.current, fullLayoutRef.current, nowMs) ?? playersRef.current, nowMs, reducedMotionPreference.matches);
         const fallbackLocalId = localSessionIdRef.current;
         const fallbackZones = roomLayout?.zones ?? [];
         const fallbackOnlinePoints = writeProximityDomePoints(proximityOnlinePoints, fallbackPlayers,
@@ -1027,7 +1027,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         widthM: mapWorld.width, depthM: mapWorld.depth, configVersion: propsConfigVersion,
         projection: { center: map2dCenterRef.current, pxPerM: cameraStateRef.current.map2dScalePxPerM,
           widthPx: host.clientWidth, heightPx: host.clientHeight, dpr: window.devicePixelRatio || 1 },
-        players: fallbackPlayers, localId: localSessionIdRef.current,
+        players: fallbackPlayers, authoritativeLocal: localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined, localId: localSessionIdRef.current,
         speaking: speakingUsernamesRef?.current ?? new Set<string>(),
         decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs, deltaS, reduceMotion: reducedMotionPreference.matches,
         destination: travelDestinationRef.current,
@@ -1079,7 +1079,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     map2dCanvasRef.current = map2dCanvas;
     const destinationBeacon = createWorldDestinationBeacon(host, scene);
     const socialOverlay = new WorldSocialOverlay(host, scene);
-    const map2dRenderer = new Map2dRenderer(map2dCanvas, map2dListener), walkBridge = new OwnWalkBridge();
+    const map2dRenderer = new Map2dRenderer(map2dCanvas, map2dListener);
     const removeMap2dShortcut = registerMap2dShortcut(window, {
       state: () => ({ paused: appPausedRef.current, buildMode: buildModeRef.current, mapEditMode: mapEditModeRef.current }),
       toggle: toggleMap2d,
@@ -2665,10 +2665,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         });
         roomPortalMeshes.delete(roomKey);
       }
-      const localId = localSessionIdRef.current, heldNow = heldKeysRef?.current ?? NO_KEYS;
-      const players = signalFrames.frame(walkBridge.frame(playersRef.current, localId, heldNow, hasCameraMovement(heldNow), fullLayoutRef.current, performance.now(), heldWalkSpeedMps(firstPersonViewRef.current && !map2dViewRef?.current, Boolean(localId && playersRef.current.get(localId)?.rollingChair))), performance.now(), reduceMotion);
+      const localId = localSessionIdRef.current;
+      const players = signalFrames.frame(manualMovementRef?.current.frame(playersRef.current, localId, fullLayoutRef.current, performance.now()) ?? playersRef.current, performance.now(), reduceMotion);
 
-      const localPlayer = localId ? players.get(localId) : undefined;
+      const localPlayer = localId ? players.get(localId) : undefined, authoritativeLocal = localId ? playersRef.current.get(localId) : undefined;
       let sharedDomes: DomeEntry[] = [];
       if (!mapEditModeRef.current && localId && players.has(localId)) {
         // The server leaves anyone inside a private/meeting zone out of proximity chat, so no dome there.
@@ -2747,8 +2747,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         // A just-exited car is parked at its driver's position and remains usable there.
         const canInteract = !occupant && (!occupiedVehiclePropIds.has(prop.id) || Boolean(parkedAt));
         if (localPlayer && !localPlayer.vehicleId && canInteract) {
-          const dx = localPlayer.x - (parkedAt?.vehiclePropX ?? prop.x);
-          const dz = localPlayer.z - (parkedAt?.vehiclePropZ ?? prop.z);
+          const dx = (authoritativeLocal?.x ?? Infinity) - (parkedAt?.vehiclePropX ?? prop.x);
+          const dz = (authoritativeLocal?.z ?? Infinity) - (parkedAt?.vehiclePropZ ?? prop.z);
           const distance = Math.hypot(dx, dz);
           if (distance < nearestDistance) {
             nearestDistance = distance;
@@ -2797,7 +2797,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const offsetZ = campusOverviewRef.current ? mapWorld.depth / 2 : 0;
           let current = positions.get(id);
           if (!current) { current = new THREE.Vector3(player.x + offsetX, 0, player.z + offsetZ); positions.set(id, current); }
-          const moving = advanceDeferredAvatarPosition(current, { x: player.x + offsetX, z: player.z + offsetZ }, delta, id === localId);
+          const moving = advanceDeferredAvatarPosition(current, { x: player.x + offsetX, z: player.z + offsetZ, manualMoving: player.manualMoving }, delta, id === localId);
           if (id === localId) updateFootstepSound(moving && !player.vehicleId && !player.sittingPropId && !player.rollingChair);
           if (id === localId) localVehicleMoving = moving && Boolean(player.vehicleId);
           const jumpStartedAt = jumpStartedAtRef?.current.get(id);
@@ -2884,7 +2884,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const campusOffset = campusOverviewRef.current ? mapWorld.width / 2 : 0;
         const renderX = sittingAnchor ? sittingAnchor.x + campusOffset : player.x + campusOffset;
         const renderZ = sittingAnchor ? sittingAnchor.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0) : player.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0);
-        const moving = !seated && Math.hypot(renderX - current.x, renderZ - current.z) > 0.008;
+        const moving = player.manualMoving !== false && !seated && Math.hypot(renderX - current.x, renderZ - current.z) > 0.008;
         if (id === localId) updateFootstepSound(moving && !vehicleId && !seated);
         if (id === localId) localVehicleMoving = moving && Boolean(vehicleId);
         const animation = avatarAnimations.get(id);
@@ -2944,7 +2944,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const blend = avatarPoseBlend(delta, id === localId);
         const rotationOffset = animation?.rotationOffset ?? Math.PI;
         const targetRotation = sittingProp ? (sittingAnchor?.facingRad ?? sittingProp.rotation) + (lying ? 0 : rotationOffset) : player.rotation + rotationOffset;
-        const pose = smoothAvatarPose({ x: current.x, z: current.z, rotation: avatar.rotation.y }, { x: renderX, z: renderZ, rotation: targetRotation }, delta, id === localId);
+        const pose = smoothAvatarPose({ x: current.x, z: current.z, rotation: avatar.rotation.y }, { x: renderX, z: renderZ, rotation: targetRotation, manualMoving: player.manualMoving }, delta, id === localId);
         current.x = pose.x;
         current.z = pose.z;
         avatar.position.x = current.x;
@@ -3325,8 +3325,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         selectedPropIds: [selectedMapItemIdRef.current, ...(selectedMapItemIdsRef.current ?? [])].filter((id): id is string => Boolean(id)),
         visible: showMap2d, following: cameraStateRef.current.following, aside: asideRef.current(host, delta, reduceMotion), view: cameraStateRef.current.view, layout: fullLayoutRef.current, widthM: mapWorld.width, depthM: mapWorld.depth, configVersion: propsConfigVersion,
         projection: { center: map2dCenterRef.current, pxPerM: cameraStateRef.current.map2dScalePxPerM, widthPx: host.clientWidth, heightPx: host.clientHeight, dpr: window.devicePixelRatio || 1 },
-        players, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelDestinationRef.current, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
-      socialOverlay.frame({ camera, players: playersRef.current, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, heightAt: groundY, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
+        players, authoritativeLocal, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelDestinationRef.current, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
+      socialOverlay.frame({ camera, players, authoritativeLocal: localId ? playersRef.current.get(localId) : undefined, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, heightAt: groundY, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
       if (framePolicy.renderThreeScene) {
         // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their
         // shadows) instead of re-rendering every caster into it every frame.

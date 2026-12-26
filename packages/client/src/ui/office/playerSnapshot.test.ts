@@ -65,7 +65,7 @@ test("one schema update keeps chair and signals while gating nearby metadata and
   for (const player of [local, other, incomplete]) {
     Object.assign(player, { markerX: 2, markerZ: 3, markerRotation: 0 });
   }
-  Object.assign(local, { username: "alice", displayName: "Alice", rollingChair: true });
+  Object.assign(local, { username: "alice", displayName: "Alice", rollingChair: true, lastMoveSeq: 19 });
   Object.assign(other, { username: "bob", displayName: "Bob", gestureId: "wave", handThingId: "coffee", presence: "online" });
   Object.assign(incomplete, { username: "carol", displayName: "Carol", markerX: NaN });
   const players = new Map([["self", local], ["other", other], ["broken", incomplete]]);
@@ -73,6 +73,7 @@ test("one schema update keeps chair and signals while gating nearby metadata and
   const snapshot = playerSnapshots(players, "self", nearby, clock);
   assert.deepEqual([...snapshot.keys()], ["self", "other"]);
   assert.equal(snapshot.get("self")?.rollingChair, true);
+  assert.equal(snapshot.get("self")?.lastMoveSeq, 19);
   assert.equal(snapshot.get("self")?.nearby, false);
   assert.equal(snapshot.get("other")?.nearby, true);
   assert.equal(snapshot.get("other")?.gestureId, "wave");

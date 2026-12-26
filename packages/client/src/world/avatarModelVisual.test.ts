@@ -52,3 +52,9 @@ test("a rolling chair turns with its rider, rests on the floor and detaches when
   assert.equal(mesh.material, original, "a detached chair releases its private faded material");
   assert.equal(avatar.children.length, 0);
 });
+
+test("deferred own-avatar corrections after release do not leave a tail of walking or footsteps", () => {
+  const current = { x: 1, z: 2 };
+  assert.equal(advanceDeferredAvatarPosition(current, { x: 1.2, z: 2.1, manualMoving: false }, 0.05, true), false);
+  assert.deepEqual(current, { x: 1.2, z: 2.1 });
+});

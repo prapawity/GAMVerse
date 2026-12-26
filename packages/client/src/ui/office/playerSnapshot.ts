@@ -28,6 +28,7 @@ export type PlayerSnapshot = {
   vehiclePropRotation: number;
   sittingPropId: string;
   rollingChair: boolean;
+  lastMoveSeq: number;
   gestureId: string;
   gestureStartedAtMs: number;
   gestureLocalStartedAtMs?: number;
@@ -80,6 +81,7 @@ export function playerSnapshot(entry: PlayerState, nearby: boolean, clock: Signa
     vehiclePropRotation: hasDetailedPosition ? entry.vehiclePropRotation : rotation,
     sittingPropId: entry.sittingPropId || "",
     rollingChair: Boolean(entry.rollingChair),
+    lastMoveSeq: entry.lastMoveSeq,
     gestureId: entry.gestureId,
     gestureStartedAtMs: entry.gestureStartedAtMs,
     gestureLocalStartedAtMs: clock.localStart(entry.gestureStartedAtMs),

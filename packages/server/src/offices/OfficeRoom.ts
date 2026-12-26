@@ -57,13 +57,13 @@ import { TeleportLimiter } from "./teleportLimiter.js";
 import { RouteSearchPool } from "./routeSearchPool.js";
 import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
-import { groundHeight, hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, isValidAutoMoveInput, type GroundHeight } from "@gammyverse/shared";
+import { vehiclePoseOverrides, ghostCollisionWorld, groundHeight, hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, isValidAutoMoveInput, type GroundHeight } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
 import { liveKitIdentity, proximityRoomName, removeProximityLeavers, removeZoneParticipants } from "../media/service.js";
 import { recordOfficeActivity } from "./activity.js";
-import { ghostCollisionWorld, movementBlockedByProps } from "./ghostCollision.js";
+import { movementBlockedByProps } from "./ghostCollision.js";
 import { database } from "../infra/db.js";
 import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { logServerError, logServerEvent } from "../infra/logger.js";
@@ -1180,15 +1180,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       this.vehicleCollisionRefreshPending = true;
       return;
     }
-    const movedProps = new Map<string, { x: number; z: number; rotation: number }>();
-    for (const player of this.state.players.values()) {
-      if (!player.vehiclePropId) continue;
-      movedProps.set(player.vehiclePropId, {
-        x: player.vehiclePropX,
-        z: player.vehiclePropZ,
-        rotation: player.vehiclePropRotation,
-      });
-    }
+    const movedProps = vehiclePoseOverrides(this.state.players.values());
 
     const previousWorld = this.world;
     this.world = this.vehicleCollisionIndex.update(this.mapConfig, this.mapLayout, this.collisionRevision, movedProps);

@@ -283,8 +283,11 @@ The campus is a crewed ship in deep space .
 - `client/src/world/campus/` builds the static parts of the 3D office when a scene opens. Painted maps bring their own
   ground. Older maps use the campus floor, hull and roads. The road geometry is independent of Three.js. The same
   scene owns the edit grid, arrival marker and room furnishings. `WorldCanvas` controls visibility and the scene lifetime.
-- Box-model props draw as one `InstancedMesh` per model (`client/src/world/props/boxModelInstances.ts`); each prop keeps an
-  empty proxy for culling and editor lookups. These props no longer fade when they block the camera; walls still do.
+- `client/src/world/props/liveMapProps.ts` updates the scene as furniture changes. Each prop has its own picking targets,
+  selection and collision overlays as needed. Removing a prop releases those objects and prevents pending models from
+  attaching later. When scenery changes, only the affected groups are rebuilt.
+- `boxModelInstances.ts` shares a `BatchedMesh` across box models. Each prop has a proxy for culling and editing.
+  These props stay opaque when they block the camera. Walls still fade.
 - A room's walls and door frames merge into one mesh per material (`wallMerge.ts`), door leaves are one vertex-coloured
   mesh each (`doorLeafMesh.ts`) and zone outlines are one line batch. A room's walls fade together.
 - One light casts shadows and its shadow map refreshes every 200 ms; the render resolution is capped at 1.5×.

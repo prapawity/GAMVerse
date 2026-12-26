@@ -82,3 +82,32 @@ test("in both views only detailed people outside meeting and private zones join 
     assert.deepEqual(read(), []);
   }
 });
+
+test("lazy 2D and 3D frames share chair prediction and signals while interaction hints keep server distance", async () => {
+  const { ManualMovement } = await import("./manualMovement");
+  const { Map2dPlayerFrames } = await import("./map2d/map2dPlayerFrames");
+  const { props, me } = office();
+  const movement = new ManualMovement();
+  movement.reset("me"); movement.available(true);
+  props.manualMovementRef = { current: movement };
+  Object.assign(me, { rollingChair: true, lastMoveSeq: 0, handThingId: "coffee", gestureId: "wave", gestureLocalStartedAtMs: 0 });
+  const hints: unknown[] = [];
+  const read = createOfficeFrame((_driving, near) => hints.push(near?.propId ?? null));
+  const room = { connection: { isOpen: true }, send: () => {} };
+  movement.send(room, { x: 1, z: 0, sprint: false }, 0, false);
+  const moving = read(props, 100);
+  assert.ok(moving.localPlayer!.x > me.x + 1);
+  assert.equal(moving.authoritativeLocal, me);
+  assert.equal(moving.players.get("me")?.thing, "coffee");
+  assert.equal(moving.players.get("me")?.gesture?.id, "wave");
+  assert.deepEqual(hints, [car.id], "prediction cannot remove a nearby vehicle's authoritative prompt");
+  movement.send(room, { x: 0, z: 0, sprint: false }, 120, false);
+  props.map2dViewRef!.current = false;
+  const stopped = read(props, 150, true);
+  assert.equal(stopped.localPlayer?.manualMoving, false);
+  assert.equal(stopped.players.get("me")?.gestureStill, true);
+  const frames = new Map2dPlayerFrames();
+  frames.update(stopped.players, "me", 0.05);
+  assert.equal(frames.players.get("me")?.visual.motion, "seated");
+  assert.equal(props.playersRef.current.get("me")?.x, 0);
+});

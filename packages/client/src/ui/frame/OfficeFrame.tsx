@@ -74,7 +74,7 @@ function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom;
   const pad = room.phone && !panel && !filled && !whole && open !== "leave" && !offline ? walkPad : null;
   useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${filled} ${whole} ${Boolean(furnish?.picked)} ${editing}`);
   return <div ref={frame} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.short ? " is-short" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}${editing ? " is-editing" : ""}`}>
-    {!full && !editing && (!room.phone ? <OfficeRail /> : !(room.tight && panel) && <PhoneTop />)}
+    {!full && !editing && (!room.phone ? <OfficeRail /> : !((room.tight || (room.low && open === "react")) && panel) && <PhoneTop />)}
     <main ref={stage} className="f-stage">
       <div className={`f-map${offline ? " is-offline" : ""}`} inert={!editing && (filled || whole || (room.phone && panel !== null))}><SceneNoticeTarget.Provider value={sceneNotice}>{map}</SceneNoticeTarget.Provider></div>
       <div className="f-over">

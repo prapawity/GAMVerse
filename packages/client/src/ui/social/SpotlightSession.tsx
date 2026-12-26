@@ -143,12 +143,12 @@ export function SpotlightSession({
   useEffect(() => () => line.tell(null), [line]);
   useEffect(() => {
     if (!speaks) return;
-    const control = (source: "camera" | "screen_share", action: (room: Room) => Promise<string | null | void>) => void sessionRef.current?.control(async (room) => { const message = await action(room); if (message) setNotice(message); }, source);
+    const control = (source: "camera" | "screen_share", action: (room: Room, signal: AbortSignal) => Promise<string | null | void>) => void sessionRef.current?.control(async (room, signal) => { const message = await action(room, signal); if (message) setNotice(message); }, source);
     line.bind((source, on) => {
       setNotice(null);
       if (source === "mic") void sessionRef.current?.setMuted(!on);
-      else if (source === "camera") control("camera", (room) => setCamera(room, on, readCameraBackgroundMode()));
-      else control("screen_share", (room) => setScreenShare(room, on));
+      else if (source === "camera") control("camera", (room, signal) => setCamera(room, on, readCameraBackgroundMode(), signal));
+      else control("screen_share", (room, signal) => setScreenShare(room, on, signal));
     });
     return () => line.bind(null);
   }, [line, speaks]);

@@ -1,41 +1,21 @@
 import type { ComponentType, MutableRefObject } from "react";
-import type { KenneyBlasterId, KenneyCharacterId, KenneyVehicleId, RoomLayout, RoomLayoutProp, UserStatus } from "@gammyverse/shared";
+import type { KenneyBlasterId, KenneyVehicleId, RoomLayout, RoomLayoutProp, UserStatus } from "@gammyverse/shared";
 import type { OfficeMapControls, MapLook } from "./controls/mapControls";
 import type { FreeBox } from "./controls/freeMiddle";
 import type { Map2dLocateRequest } from "./map2d/map2dInput";
 import type { Map2dDecoration } from "./map2d/map2dDynamicLayer";
 import type { PreviewSet } from "./setPreview";
 
-export type CharacterModelId = KenneyCharacterId | `custom-${string}`;
+import type { WorldPlayerSnapshot as PlayerSnapshot, CharacterModelId } from "./people/worldPlayerSnapshot";
+import type { ManualMovement } from "./manualMovement";
+export type { CharacterModelId, WorldPlayerSnapshot as PlayerSnapshot } from "./people/worldPlayerSnapshot";
 export type PlayerStatus = UserStatus;
-export type PlayerSnapshot = {
-  x: number;
-  z: number;
-  rotation: number;
-  username: string;
-  displayName: string;
-  isMaintainer?: boolean;
-  characterId: CharacterModelId;
-  petId?: string;
-  weaponId?: KenneyBlasterId | "";
-  vehicleId?: string;
-  vehicleMode?: "" | "manual" | "auto";
-  vehiclePropId?: string;
-  vehiclePropX?: number;
-  vehiclePropZ?: number;
-  vehiclePropRotation?: number;
-  sittingPropId?: string;
-  dancing?: boolean;
-  status?: PlayerStatus;
-  handRaised?: boolean;
-  presence?: "online" | "away";
-  hasDetailedPosition?: boolean;
-};
 export type RoomPortalVisual = { roomKey: string; name: string; x: number; z: number; isLocked: boolean };
 export type BlasterVector = { x: number; y: number; z: number };
 export type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: BlasterVector; end: BlasterVector };
 
 export interface WorldProps {
+  manualMovementRef?: { current: ManualMovement };
   activeRoomKey: string;
   cameraRoomKey?: string;
   playersRef: MutableRefObject<Map<string, PlayerSnapshot>>;

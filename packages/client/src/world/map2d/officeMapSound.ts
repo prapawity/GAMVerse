@@ -14,7 +14,7 @@ export function officeMapSound(read: () => WorldProps) {
   let previous: { x: number; z: number } | null = null;
   const silence = () => {
     previous = null;
-    updateFootstepSound(false, false, 0);
+    updateFootstepSound(false);
     updateVehicleEngineSound(false, false);
   };
   return {
@@ -32,9 +32,7 @@ export function officeMapSound(read: () => WorldProps) {
       }
       previous ??= { x: local.x, z: local.z };
       const moving = advanceDeferredAvatarPosition(previous, local, deltaS, true);
-      const keys = props.heldKeysRef?.current;
-      const sprinting = Boolean(keys?.has("ShiftLeft") || keys?.has("ShiftRight"));
-      updateFootstepSound(moving && !local.vehicleId && !local.sittingPropId, sprinting, deltaS);
+      updateFootstepSound(moving && !local.vehicleId && !local.sittingPropId && !local.rollingChair);
       updateVehicleEngineSound(!!local.vehicleId, moving && !!local.vehicleId);
     },
     silence,

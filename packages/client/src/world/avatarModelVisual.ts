@@ -15,7 +15,6 @@ export interface AvatarAnimationState {
   mixer?: THREE.AnimationMixer;
   idleAction?: THREE.AnimationAction;
   walkAction?: THREE.AnimationAction;
-  runAction?: THREE.AnimationAction;
   sitAction?: THREE.AnimationAction;
   danceAction?: THREE.AnimationAction;
   currentAction?: THREE.AnimationAction;
@@ -86,8 +85,8 @@ export function createAvatarModelVisual(asset: LoadedCharacterAsset, characterId
       for (let index = 1; index < values.length; index += 3) values[index] = 0;
     });
     const idleAction = clips.idle ? mixer?.clipAction(clips.idle) : undefined;
-    const walkAction = clips.walk ? mixer?.clipAction(clips.walk) : undefined;
-    const runAction = clips.run ? mixer?.clipAction(clips.run) : undefined;
+    const walk = clips.walk ?? clips.run;
+    const walkAction = walk ? mixer?.clipAction(walk) : undefined;
     const sitAction = chairSitClip ? mixer?.clipAction(chairSitClip) : undefined;
     const danceAction = clips.dance ? mixer?.clipAction(clips.dance) : undefined;
     const currentAction = idleAction;
@@ -103,7 +102,6 @@ export function createAvatarModelVisual(asset: LoadedCharacterAsset, characterId
         mixer,
         idleAction,
         walkAction,
-        runAction,
         sitAction,
         danceAction,
         currentAction,

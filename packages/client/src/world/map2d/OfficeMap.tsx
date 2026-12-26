@@ -49,7 +49,7 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
       const deltaS = Math.min((nowMs - previous) / 1000, MAX_FRAME_S);
       previous = nowMs;
       const props = current.current,
-        { players, localId, localPlayer, sharedDomes, walking } = readFrame(props, started);
+        { players, localId, localPlayer, authoritativeLocal, sharedDomes, walking } = readFrame(props, started, reduced.matches);
       if (walking) dispatchCamera({ type: "walk-input" });
       if (localPlayer && cameraStateRef.current.arrival === "awaiting-avatar") dispatchCamera({ type: "avatar-ready" });
       sound.frame(localPlayer, nowMs, deltaS);
@@ -81,6 +81,7 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
           configVersion: props.propsConfigVersion ?? 0,
           projection: { center, pxPerM: cameraStateRef.current.map2dScalePxPerM, widthPx, heightPx, dpr: window.devicePixelRatio || 1 },
           players,
+          authoritativeLocal,
           localId,
           speaking: props.speakingUsernamesRef?.current ?? SILENT,
           decorations: [...view.locateDecorations.current, ...(props.map2dDecorationsRef?.current ?? [])],

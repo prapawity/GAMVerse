@@ -19,9 +19,9 @@ import { createSceneRenderer, releaseSceneRenderer } from "./sceneRenderer";
 import { renderQualitySettings, SHADOW_REFRESH_INTERVAL_MS } from "./renderQuality";
 import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
-import { groundHeight, isComputerSeat, isRoomPropBed, teamHouses } from "@gammyverse/shared";
+import { groundHeight, isComputerSeat, teamHouses } from "@gammyverse/shared";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
-import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, WORLD, ROOM_PROP_CATALOG, roomPropCollisionFootprint, roomBoundaryWalls, roomPropPlacementSupport, campusPropPlacements, type CampusRoom, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { useEffect, useRef, useState } from "react";
 import { placementFeedback } from "./placementFeedback";
 import { createZoneOutlineBatch } from "./zoneOutlineBatch";
@@ -57,7 +57,10 @@ import { createTeamZoneLabels, showsZoneOutlines, zoneSign, zoneSignPlace } from
 import { makeSign } from "./signTexture";
 import { NameTags3d, type TaggedPerson } from "./people/nameTags3d";
 import { applyAvatarDance, restoreAvatarDance } from "./avatarDanceVisual";
-import { updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
+import { SEATED_ROOT_OFFSET_M, updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
+import { avatarSeat, CHAIR_SEAT_M } from "./people/chairSeat";
+import { setGhostModelOpacity } from "./people/ghostOpacity";
+import { showRollingChair } from "./people/chairModel";
 import { advanceStride, personActivity } from "./people/personActivity";
 import { advanceDeferredAvatarPosition, createAvatarModelVisual, giveToHold, jumpHasExpired, shouldCreateAvatarRoot, shouldLoadAvatarModel, showFigure, type AvatarAnimationState } from "./avatarModelVisual";
 import { advanceWorldAnimationPhase, updateWorldAnimationMixer, worldFramePolicy } from "./worldFramePolicy";
@@ -114,37 +117,6 @@ const MAP_SIZE_SIGN_HEIGHT_M = 1.75;
 const LOCK_ICON_GAP_M = 0.35;
 const CHARACTER_NAME_TAG_CLEARANCE_M = 0.3;
 const VEHICLE_NAME_TAG_HEIGHT_M = 2.8;
-const ghostMaterialOverrides = new WeakMap<THREE.Mesh, { original: THREE.Material | THREE.Material[]; faded: THREE.Material[] }>();
-const ghostModelOpacity = new WeakMap<THREE.Object3D, boolean>();
-
-function setGhostModelOpacity(model: THREE.Object3D, enabled: boolean) {
-  if (ghostModelOpacity.get(model) === enabled) return;
-  model.traverse((object) => {
-    if (!(object instanceof THREE.Mesh)) return;
-    let override = ghostMaterialOverrides.get(object);
-    if (enabled) {
-      if (!override) {
-        const original = object.material;
-        const originals = Array.isArray(original) ? original : [original];
-        const faded = originals.map((material) => material.clone());
-        override = { original, faded };
-        ghostMaterialOverrides.set(object, override);
-        object.material = Array.isArray(original) ? faded : faded[0]!;
-      }
-      for (const material of override.faded) {
-        material.transparent = true;
-        material.opacity = 0.4;
-        material.depthWrite = false;
-      }
-    } else if (override) {
-      object.material = override.original;
-      for (const material of override.faded) material.dispose();
-      ghostMaterialOverrides.delete(object);
-    }
-  });
-  ghostModelOpacity.set(model, enabled);
-}
-
 type CampusFloorId = 0;
 // Keep imported props at the same normalized scale as the playable office scene.
 const CAMPUS_FURNITURE_SCALE = 1;
@@ -321,12 +293,7 @@ function disposeAvatar(avatar: THREE.Group) {
       object.material.dispose();
     } else if (object instanceof THREE.Mesh) {
       if (object instanceof THREE.SkinnedMesh) object.skeleton.dispose();
-      const ghostOverride = ghostMaterialOverrides.get(object);
-      if (ghostOverride) {
-        object.material = ghostOverride.original;
-        ghostOverride.faded.forEach((material) => material.dispose());
-        ghostMaterialOverrides.delete(object);
-      }
+      setGhostModelOpacity(object, false);
       if (object.userData.sharedKenneyAvatarResources) return;
       object.geometry.dispose();
       const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -2154,7 +2121,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
     const stopJumpKey = registerJumpKey(window, (focused) => {
       if (appPausedRef.current || buildModeRef.current || mapEditModeRef.current || cameraStateRef.current.mode === "map2d" || focused?.closest("[role='dialog']")) return;
       const player = playersRef.current.get(localSessionIdRef.current ?? "");
-      if (player && !player.vehicleId && !player.sittingPropId) buildCallbacksRef.current.onJump?.();
+      if (player && !player.vehicleId && !player.sittingPropId && !player.rollingChair) buildCallbacksRef.current.onJump?.();
     });
     const onMapEditKeyDown = (event: KeyboardEvent) => {
       if (isKeyChord(event) || !mapEditModeRef.current || !mapEditMovementCodes.has(event.code)) return;
@@ -2298,8 +2265,8 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         });
         roomPortalMeshes.delete(roomKey);
       }
-      const { localId, players, localPlayer, sharedDomes, driveableProps, occupantsByProp, parkedByProp } =
-        readFrame(view.current.current, performance.now());
+      const { localId, players, localPlayer, authoritativeLocal, sharedDomes, driveableProps, occupantsByProp, parkedByProp } =
+        readFrame(view.current.current, performance.now(), reduceMotion);
       if (framePolicy.update3dPresentation) {
         // At eye level the rings on the ground are dashes that lead nowhere; the names and the voice panel say who hears whom.
         proximityDomes.update(firstPersonViewRef.current ? NO_DOMES : sharedDomes, campusOverviewRef.current ? { x: mapWorld.width / 2, z: mapWorld.depth / 2 } : { x: 0, z: 0 });
@@ -2379,9 +2346,8 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
           const offsetZ = campusOverviewRef.current ? mapWorld.depth / 2 : 0;
           let current = positions.get(id);
           if (!current) { current = new THREE.Vector3(player.x + offsetX, 0, player.z + offsetZ); positions.set(id, current); }
-          const moving = advanceDeferredAvatarPosition(current, { x: player.x + offsetX, z: player.z + offsetZ }, delta, id === localId);
-          const sprinting = id === localId && Boolean(heldKeysRef?.current.has("ShiftLeft") || heldKeysRef?.current.has("ShiftRight"));
-          if (id === localId) updateFootstepSound(moving && !player.vehicleId && !player.sittingPropId, sprinting, delta);
+          const moving = advanceDeferredAvatarPosition(current, { x: player.x + offsetX, z: player.z + offsetZ, manualMoving: player.manualMoving }, delta, id === localId);
+          if (id === localId) updateFootstepSound(moving && !player.vehicleId && !player.sittingPropId && !player.rollingChair);
           if (id === localId) localVehicleMoving = moving && Boolean(player.vehicleId);
           const jumpStartedAt = jumpStartedAtRef?.current.get(id);
           if (jumpStartedAt !== undefined && jumpHasExpired(jumpStartedAt, now, JUMP_DURATION_MS)) jumpStartedAtRef?.current.delete(id);
@@ -2462,44 +2428,38 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         }
 
         const current = positions.get(id)!;
-        const sittingReference = player.sittingPropId ? parseRoomPropSeatReference(player.sittingPropId) : undefined;
-        const sittingProp = sittingReference ? fullLayoutRef.current?.props.find((prop) => prop.id === sittingReference.propId) : undefined;
-        const sittingDefinition = sittingProp ? ROOM_PROP_CATALOG.find((item) => item.asset === sittingProp.asset) : undefined;
-        const lying = Boolean(sittingProp && isRoomPropBed(sittingProp.asset));
-        const sittingAnchor = sittingProp && sittingReference
-          ? roomPropSeatAnchors(sittingProp, sittingDefinition, renderedPropScales.get(sittingProp.id) ?? 1).find((anchor) => anchor.index === sittingReference.seatIndex)
-          : undefined;
+        const { sittingProp, sittingAnchor, lying } = avatarSeat(player.sittingPropId, fullLayoutRef.current?.props, renderedPropScales);
+        const riding = Boolean(player.rollingChair), seated = Boolean(sittingProp) || riding;
         const campusOffset = campusOverviewRef.current ? mapWorld.width / 2 : 0;
         const renderX = sittingAnchor ? sittingAnchor.x + campusOffset : player.x + campusOffset;
         const renderZ = sittingAnchor ? sittingAnchor.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0) : player.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0);
-        const moving = !sittingProp && Math.hypot(renderX - current.x, renderZ - current.z) > 0.008;
-        const sprinting = id === localId && Boolean(heldKeysRef?.current.has("ShiftLeft") || heldKeysRef?.current.has("ShiftRight"));
-        if (id === localId) updateFootstepSound(moving && !vehicleId && !sittingProp, sprinting, delta);
+        const moving = player.manualMoving !== false && !seated && Math.hypot(renderX - current.x, renderZ - current.z) > 0.008;
+        if (id === localId) updateFootstepSound(moving && !vehicleId && !seated);
         if (id === localId) localVehicleMoving = moving && Boolean(vehicleId);
         const animation = avatarAnimations.get(id);
-        const dancing = Boolean(player.dancing) && !moving && !sittingProp && !vehicleId;
+        const dancing = Boolean(player.dancing) && !moving && !seated && !vehicleId;
         if (framePolicy.update3dAnimation && animation) restoreAvatarDance(animation, dancing);
         const drawsFigure = framePolicy.update3dAnimation && animation?.person;
         if (drawsFigure && moving) animation.phase = advanceStride(animation.phase, Math.hypot(renderX - current.x, renderZ - current.z) * avatarPoseBlend(delta, id === localId), delta);
         // The figure and the own hands in first person follow the same activity.
-        const activity = personActivity({ moving, sprinting, seated: Boolean(sittingProp), working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, talking: Boolean(speakingBubble?.visible), stride: animation?.phase ?? 0 });
+        const activity = personActivity({ moving, seated, working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, talking: Boolean(speakingBubble?.visible), thing: player.thing, gesture: player.gesture, stride: animation?.phase ?? 0 });
         if (drawsFigure) drawsFigure.update(activity, delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
-        if (id === localId) firstPerson.follow({ seatId: player.sittingPropId ?? "", seatFacingRad: sittingAnchor?.facingRad, characterId: avatarCharacterIds.get(id) ?? "", activity });
+        if (id === localId) firstPerson.follow({ seatId: riding ? "rolling" : player.sittingPropId ?? "", seatFacingRad: sittingAnchor?.facingRad, characterId: avatarCharacterIds.get(id) ?? "", activity });
         if (framePolicy.update3dAnimation && animation?.proceduralRig) {
           const idleEnabled = idleAnimationsEnabledRef.current;
           const rigMoving = moving && !sittingProp && !vehicleId;
           animation.phase = advanceWorldAnimationPhase(framePolicy, animation.phase, delta * motionScale,
-            rigMoving ? (sprinting ? 12 : 8) : idleEnabled ? 1.8 : 0);
-          updateProceduralHumanoidRig(animation.proceduralRig, animation.phase, rigMoving, sprinting, idleEnabled);
-          animation.model.position.y = (animation.danceBasePosition?.y ?? animation.model.position.y) + (rigMoving ? Math.max(0, Math.sin(animation.phase * 2)) * 0.018 : 0);
+            rigMoving ? 8 : idleEnabled ? 1.8 : 0);
+          updateProceduralHumanoidRig(animation.proceduralRig, animation.phase, rigMoving, riding, idleEnabled);
+          animation.model.position.y = (animation.danceBasePosition?.y ?? animation.model.position.y) + (riding ? SEATED_ROOT_OFFSET_M : rigMoving ? Math.max(0, Math.sin(animation.phase * 2)) * 0.018 : 0);
         }
         if (framePolicy.update3dAnimation && animation?.mixer) {
           const idleEnabled = idleAnimationsEnabledRef.current;
           const targetAction = dancing && animation.danceAction
             ? animation.danceAction
-            : sittingProp && !lying
+            : seated && !lying
             ? animation.sitAction ?? (idleEnabled ? animation.idleAction : undefined)
-            : moving ? (sprinting ? animation.runAction ?? animation.walkAction : animation.walkAction) : idleEnabled ? animation.idleAction : undefined;
+            : moving ? animation.walkAction : idleEnabled ? animation.idleAction : undefined;
           if (targetAction !== animation.currentAction) {
             animation.currentAction?.fadeOut(0.18);
             targetAction?.reset().fadeIn(0.18).play();
@@ -2509,7 +2469,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         } else if (framePolicy.update3dAnimation && animation?.proceduralMotion) {
           const animateIdle = idleAnimationsEnabledRef.current;
           animation.phase = advanceWorldAnimationPhase(framePolicy, animation.phase, delta * motionScale,
-            dancing ? 7 : moving ? (sprinting ? 12 : 8) : animateIdle ? 2.4 : 0);
+            dancing ? 7 : moving ? 8 : animateIdle ? 2.4 : 0);
           animation.model.position.y = dancing ? Math.abs(Math.sin(animation.phase)) * 0.09 : moving || animateIdle ? Math.sin(animation.phase) * 0.018 : 0;
           animation.model.rotation.z = dancing ? Math.sin(animation.phase * 0.5) * 0.12 : moving ? Math.sin(animation.phase * 0.5) * 0.06 : animateIdle ? Math.sin(animation.phase) * 0.012 : 0;
           animation.model.rotation.y = dancing ? Math.sin(animation.phase * 0.5) * 0.22 : 0;
@@ -2519,7 +2479,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
             fallback.body.position.y = 0.07 + (moving ? Math.max(0, Math.sin(animation.phase)) * 0.045 : animateIdle ? Math.max(0, Math.sin(animation.phase)) * 0.012 : 0);
             fallback.body.rotation.z = dancing ? Math.sin(animation.phase) * 0.14 : stride * 0.035;
             fallback.head.rotation.z = dancing ? -Math.sin(animation.phase) * 0.12 : moving ? -stride * 0.035 : animateIdle ? Math.sin(animation.phase) * 0.012 : 0;
-            const strideAmount = sprinting ? 0.42 : 0.24;
+            const strideAmount = 0.24;
             fallback.leftArm.rotation.x = dancing ? Math.sin(animation.phase) * 0.75 : moving ? stride * strideAmount : 0;
             fallback.rightArm.rotation.x = dancing ? -Math.sin(animation.phase) * 0.75 : moving ? -stride * strideAmount : 0;
             fallback.leftLeg.rotation.x = dancing ? Math.sin(animation.phase * 0.5) * 0.35 : moving ? -stride * strideAmount * 1.15 : 0;
@@ -2533,7 +2493,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         const blend = avatarPoseBlend(delta, id === localId);
         const rotationOffset = animation?.rotationOffset ?? Math.PI;
         const targetRotation = sittingProp ? (sittingAnchor?.facingRad ?? sittingProp.rotation) + (lying ? 0 : rotationOffset) : player.rotation + rotationOffset;
-        const pose = smoothAvatarPose({ x: current.x, z: current.z, rotation: avatar.rotation.y }, { x: renderX, z: renderZ, rotation: targetRotation }, delta, id === localId);
+        const pose = smoothAvatarPose({ x: current.x, z: current.z, rotation: avatar.rotation.y }, { x: renderX, z: renderZ, rotation: targetRotation, manualMoving: player.manualMoving }, delta, id === localId);
         current.x = pose.x;
         current.z = pose.z;
         avatar.position.x = current.x;
@@ -2543,10 +2503,8 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         if (jumpStartedAt !== undefined && jumpElapsedMs >= JUMP_DURATION_MS) jumpStartedAtRef?.current.delete(id);
         avatar.position.y = (sittingProp && sittingAnchor
           ? standsAt(sittingProp) + sittingAnchor.y
-          : climbing.follow(id, groundY(current.x, current.z), delta)) + (!sittingProp && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0);
-        // Seat the rig at the chair's seat height and face the same direction
-        // as the chair. Kenney's character packs include a native "sit" clip;
-        // keep the model's proportions intact while that pose is active.
+          : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? CHAIR_SEAT_M : !seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0);
+        if (framePolicy.update3dPresentation) showRollingChair(avatar, riding, rotationOffset, ghostSessionIdsRef.current.has(id));
         avatar.scale.y = 1;
         avatar.rotation.y = pose.rotation;
         // While mounted, keep the avatar hidden even when the vehicle is idle.
@@ -2887,11 +2845,11 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
           const heightM = player.vehicleId ? VEHICLE_NAME_TAG_HEIGHT_M
             : bodyHeightM === undefined ? CHARACTER_NAME_TAG_HEIGHT_M : bodyHeightM + CHARACTER_NAME_TAG_CLEARANCE_M;
           return { text: playerName(player, id === localId ? worldLabels().you : null), local: id === localId, chosen: ownView.bigNames && id === selectedPlayerIdRef.current, status: player.status, handRaised: player.handRaised,
-            speaking: speaking?.has(player.username.trim().toLocaleLowerCase()), x: anchor.x, y: anchor.y + firstPerson.nameHeight(id, anchor, heightM, Boolean(player.sittingPropId)), z: anchor.z };
+            speaking: speaking?.has(player.username.trim().toLocaleLowerCase()), x: anchor.x, y: anchor.y + firstPerson.nameHeight(id, anchor, heightM, Boolean(player.sittingPropId || player.rollingChair)), z: anchor.z };
         };
         nameTags.frame(camera, host.clientWidth, host.clientHeight, Array.from(playersRef.current, ([id, player]) => [id, tagged(id, player)] as const), ownView.bigNames ? firstPerson.arrangeNames : undefined);
       }
-      socialOverlay.frame({ camera, players: playersRef.current, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, heightAt: groundY, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
+      socialOverlay.frame({ camera, players, authoritativeLocal: localId ? playersRef.current.get(localId) : undefined, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, heightAt: groundY, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
       if (framePolicy.renderThreeScene) {
         // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their
         // shadows) instead of re-rendering every caster into it every frame.

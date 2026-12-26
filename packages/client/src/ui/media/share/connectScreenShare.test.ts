@@ -1,3 +1,4 @@
+import { SessionMediaAccess } from "../sessionMediaAccess";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ConversationSnapshot } from "@gammyverse/shared";
@@ -12,6 +13,8 @@ const talk = (...people: string[]) => ({ officeId: "office", roomIncarnationId: 
 
 /** The real list of receivers and the real owner of the screen; only the browser and the media server are stand-ins. */
 async function office(...people: string[]) {
+  const access = new SessionMediaAccess();
+  let captureWait: Promise<void> | null = null;
   const media = Object.assign(new EventTarget(), { readyState: "live", label: "", getSettings: () => ({ width: 1280, height: 720 }) }), log: string[] = [], failures: string[] = [], timers: { run(): void; delayMs: number }[] = [];
   const sender = { stop() { log.push("channel closed"); } }, track = { kind: "video", source: "screen_share", mediaStreamTrack: media, sender, stop() { media.readyState = "ended"; log.push("capture ended"); } };
   const published = new Map<string, object>([["voice", { trackSid: "TR_voice", kind: "audio", source: "microphone" }]]); let lists: { participantIdentity: string; allowAll: boolean; allowedTrackSids?: string[] }[][] = [];
@@ -23,13 +26,13 @@ async function office(...people: string[]) {
   };
   const room = { state: "connected", on() {}, localParticipant, engine: { pcManager: { publisher: { getTransceivers: () => [{ sender, stop: () => sender.stop() }] } } } } as never;
   const audience = new VoiceAudience(() => new Set(["ann", "eve"]), () => "me"), views: ShareView[] = []; let refuse = false;
-  const link = connectScreenShare({ audience, failed: message => failures.push(message), show: view => views.push(view), capture: async () => { if (refuse) throw new DOMException("", "NotAllowedError"); return [track as never]; },
+  const link = connectScreenShare({ audience, sessionAccess: access, failed: message => failures.push(message), show: view => views.push(view), capture: async () => { if (captureWait) await captureWait; if (refuse) throw new DOMException("", "NotAllowedError"); return [track as never]; },
     schedule: (run, delayMs) => { const timer = { run, delayMs }; timers.push(timer); return () => { if (timers.includes(timer)) timers.splice(timers.indexOf(timer), 1); }; } });
   const says = (snapshot: ConversationSnapshot) => { audience.know(snapshot.conversation as never); link.share.know({ snapshot, mode: "join", voiceOff: false, me: "me" }); };
   link.enter("office me"); says(talk(...people)); audience.enter(room, PLACE); link.share.roomChanged(room, PLACE); link.share.lineChanged(true); says(talk(...people));
   /** What the media server was told last. */
   const gets = (person: string) => { const entry = lists.at(-1)!.find(one => one.participantIdentity === `${person}-media`); return entry ? entry.allowAll || entry.allowedTrackSids!.includes("TR_screen") : false; };
-  return { audience, link, says, gets, log, failures, views, timers, room, track, lists: () => lists.length, live: () => media.readyState === "live", refuse: () => { refuse = true; } };
+  return { access, waitForCapture: (wait:Promise<void>) => {captureWait=wait;}, audience, link, says, gets, log, failures, views, timers, room, track, lists: () => lists.length, live: () => media.readyState === "live", refuse: () => { refuse = true; } };
 }
 const sharing = async (...people: string[]) => { const f = await office(...people); f.link.act("again"); await flush(); assert.equal(f.link.share.view.state, "on"); return f; };
 
@@ -56,4 +59,41 @@ test("a choice that was cancelled is explained", async () => { const f = await o
 
 test("a second link that was made but is not in use does not decide who sees the screen", async () => {
   const f = await sharing("ann"); connectScreenShare({ audience: f.audience, show() {}, failed() {} }); f.says(talk("ann", "eve")); assert.deepEqual([f.gets("ann"), f.gets("eve")], [true, false]);
+});
+
+test("confirmed session loss ends a live display capture even while its office still exists", async () => {
+  const f = await sharing("ann");
+  f.access.set(false);
+  assert.equal(f.live(), false);
+  assert.equal(f.link.share.view.state, "off");
+  assert.equal(f.timers.length, 0);
+  f.link.act("again");
+  await flush();
+  assert.equal(f.live(), false);
+  f.access.set(true);
+  await flush();
+  assert.equal(f.live(), false);
+  assert.equal(f.link.share.view.state, "off");
+  f.link.enter(null);
+});
+test("a display picker completing after session loss stops its tracks without publishing, including after reauth", async () => {
+  const f = await office("ann");
+  let finish!: () => void;
+  f.waitForCapture(
+    new Promise<void>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  f.link.act("again");
+  f.access.set(false);
+  f.access.set(true);
+  finish();
+  await flush();
+  assert.equal(f.live(), false);
+  assert.equal(
+    f.log.some((line) => line.startsWith("published")),
+    false,
+  );
+  assert.equal(f.link.share.view.state, "off");
+  f.link.enter(null);
 });

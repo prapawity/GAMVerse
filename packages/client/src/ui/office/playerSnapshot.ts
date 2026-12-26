@@ -1,8 +1,50 @@
-import { KENNEY_BLASTER_IDS, USER_STATUSES, type PlayerState, type KenneyBlasterId, type KenneyPetId, type KenneyVehicleId, type UserStatus } from "@gammyverse/shared";
-import type { FigureId } from "../characters/figureDetails";
+import {
+  KENNEY_BLASTER_IDS,
+  USER_STATUSES,
+  type PlayerState,
+  type KenneyBlasterId,
+  type KenneyPetId,
+  type KenneyVehicleId,
+  type UserStatus,
+} from "@gammyverse/shared";
 import type { SignalClock } from "../../world/people/signalClock";
+import type { FigureId } from "../characters/figureDetails";
 
-export type PlayerSnapshot = { x: number; z: number; rotation: number; username: string; displayName: string; isMaintainer: boolean; characterId: FigureId; petId: KenneyPetId | ""; weaponId: KenneyBlasterId | ""; vehicleId: KenneyVehicleId | ""; vehicleMode: "" | "manual" | "auto"; vehiclePropId: string; vehiclePropX: number; vehiclePropZ: number; vehiclePropRotation: number; sittingPropId: string; gestureId: string; gestureStartedAtMs: number; gestureLocalStartedAtMs?: number; handThingId: string; dancing: boolean; status: UserStatus; customStatusText: string; customStatusEmoji: string; customStatusExpiresAtMs: number; presence: "online" | "away"; nearby: boolean; hasDetailedPosition: boolean; handRaised: boolean; microphoneEnabled: boolean; cameraEnabled: boolean; screenShareEnabled: boolean };
+export type PlayerSnapshot = {
+  x: number;
+  z: number;
+  rotation: number;
+  username: string;
+  displayName: string;
+  isMaintainer: boolean;
+  characterId: FigureId;
+  petId: KenneyPetId | "";
+  weaponId: KenneyBlasterId | "";
+  vehicleId: KenneyVehicleId | "";
+  vehicleMode: "" | "manual" | "auto";
+  vehiclePropId: string;
+  vehiclePropX: number;
+  vehiclePropZ: number;
+  vehiclePropRotation: number;
+  sittingPropId: string;
+  rollingChair: boolean;
+  gestureId: string;
+  gestureStartedAtMs: number;
+  gestureLocalStartedAtMs?: number;
+  handThingId: string;
+  dancing: boolean;
+  status: UserStatus;
+  customStatusText: string;
+  customStatusEmoji: string;
+  customStatusExpiresAtMs: number;
+  presence: "online" | "away";
+  nearby: boolean;
+  hasDetailedPosition: boolean;
+  handRaised: boolean;
+  microphoneEnabled: boolean;
+  cameraEnabled: boolean;
+  screenShareEnabled: boolean;
+};
 
 /** Keep incomplete schema updates out of React and use coarse markers outside detailed visibility. */
 export function playerSnapshot(entry: PlayerState, nearby: boolean, clock: SignalClock): PlayerSnapshot | null {
@@ -18,7 +60,8 @@ export function playerSnapshot(entry: PlayerState, nearby: boolean, clock: Signa
     !Number.isFinite(x) ||
     !Number.isFinite(z) ||
     !Number.isFinite(rotation)
-  ) return null;
+  )
+    return null;
   return {
     x,
     z,
@@ -28,7 +71,7 @@ export function playerSnapshot(entry: PlayerState, nearby: boolean, clock: Signa
     isMaintainer: entry.isMaintainer === true,
     characterId: entry.characterId as FigureId,
     petId: (entry.petId || "") as KenneyPetId | "",
-    weaponId: KENNEY_BLASTER_IDS.includes(entry.weaponId as KenneyBlasterId) ? entry.weaponId as KenneyBlasterId : "",
+    weaponId: KENNEY_BLASTER_IDS.includes(entry.weaponId as KenneyBlasterId) ? (entry.weaponId as KenneyBlasterId) : "",
     vehicleId: (entry.vehicleId || "") as KenneyVehicleId | "",
     vehicleMode: entry.vehicleMode === "manual" || entry.vehicleMode === "auto" ? entry.vehicleMode : "",
     vehiclePropId: entry.vehiclePropId || "",
@@ -36,11 +79,17 @@ export function playerSnapshot(entry: PlayerState, nearby: boolean, clock: Signa
     vehiclePropZ: hasDetailedPosition ? entry.vehiclePropZ : z,
     vehiclePropRotation: hasDetailedPosition ? entry.vehiclePropRotation : rotation,
     sittingPropId: entry.sittingPropId || "",
-    gestureId: entry.gestureId, gestureStartedAtMs: entry.gestureStartedAtMs, gestureLocalStartedAtMs: clock.localStart(entry.gestureStartedAtMs), handThingId: entry.handThingId,
+    rollingChair: Boolean(entry.rollingChair),
+    gestureId: entry.gestureId,
+    gestureStartedAtMs: entry.gestureStartedAtMs,
+    gestureLocalStartedAtMs: clock.localStart(entry.gestureStartedAtMs),
+    handThingId: entry.handThingId,
     dancing: Boolean(entry.dancing),
     handRaised: Boolean(entry.handRaised),
-    status: USER_STATUSES.includes(entry.status as UserStatus) ? entry.status as UserStatus : "available",
-    customStatusText: entry.customStatusText, customStatusEmoji: entry.customStatusEmoji, customStatusExpiresAtMs: entry.customStatusExpiresAtMs,
+    status: USER_STATUSES.includes(entry.status as UserStatus) ? (entry.status as UserStatus) : "available",
+    customStatusText: entry.customStatusText,
+    customStatusEmoji: entry.customStatusEmoji,
+    customStatusExpiresAtMs: entry.customStatusExpiresAtMs,
     presence: entry.presence === "away" ? "away" : "online",
     nearby: nearby && entry.presence === "online",
     hasDetailedPosition,
@@ -48,4 +97,21 @@ export function playerSnapshot(entry: PlayerState, nearby: boolean, clock: Signa
     cameraEnabled: Boolean(entry.cameraEnabled),
     screenShareEnabled: Boolean(entry.screenShareEnabled),
   };
+}
+
+/** Read one schema update together, preserving the local-player gate for nearby metadata. */
+export function playerSnapshots(
+  players: Iterable<[string, PlayerState]> & { get(sessionId: string): PlayerState | undefined },
+  localSessionId: string | null,
+  nearbySessionIds: ReadonlySet<string>,
+  clock: SignalClock,
+): Map<string, PlayerSnapshot> {
+  const snapshot = new Map<string, PlayerSnapshot>();
+  const localPlayer = localSessionId ? players.get(localSessionId) : undefined;
+  for (const [sessionId, player] of players) {
+    const nearby = Boolean(localPlayer && sessionId !== localSessionId && nearbySessionIds.has(sessionId));
+    const seen = playerSnapshot(player, nearby, clock);
+    if (seen) snapshot.set(sessionId, seen);
+  }
+  return snapshot;
 }

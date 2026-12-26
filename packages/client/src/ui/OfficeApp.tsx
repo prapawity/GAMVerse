@@ -1,4 +1,5 @@
-import { playerSnapshot, type PlayerSnapshot } from "./office/playerSnapshot";
+import { playerSnapshots, type PlayerSnapshot } from "./office/playerSnapshot";
+import { installChairKey } from "./office/chairKey";
 import { SignalClock } from "../world/people/signalClock";
 import { SIGNAL_TIME_EVENT, isSignalTime } from "@gammyverse/shared";
 import { CreateOfficeButton } from "./workspace/CreateOfficeButton";
@@ -81,7 +82,7 @@ import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./works
 import { availabilityPolicy, type UserStatus } from "@gammyverse/shared";
 import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
-import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutProp, spawnProblem, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
+import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type OfficeState as OfficeStateType, type RoomLayout, type RoomLayoutProp, spawnProblem, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
 import { OfficeMapLoader, loadOfficeMap } from "./officeMapLoader";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
 
@@ -170,7 +171,7 @@ type AuthUser = { username: string; nickname: string | null; role: "maintainer" 
 type Office = { id: string; name: string; ownerUsername: string; role: "owner" | "admin" | "user" | "maintainer" };
 type OfficeInvite = { id: string; officeId: string; officeName: string; inviter: string; role: "admin" | "user"; expiresAt: string };
 
-const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
+const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const FIRST_LOOK: MapLook = { view: "2d", behindMe: true, has3d: true };
 /** Voice messages say what happened to the person's own microphone or camera, so they stay longer than other alerts. */
 const VOICE_NOTICE_DISMISS_MS = 8_000;
@@ -1553,6 +1554,7 @@ export function OfficeApp() {
     const onBlur = () => { stopHeldMovement(); sendHeldMovement(); };
     // Capture movement keys before buttons or other UI elements can consume
     // them, so WASD continues to drive while the world or HUD has focus.
+    const disposeChairKey = installChairKey(window, event => isWorkspaceInputBlocked(event.target) || appPausedRef.current || mapEditor.opened() || furnitureEditor.opened() || isTyping(event.target), () => roomRef.current?.send("rollingChair", { toggle: true }));
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("keyup", onKeyUp, true);
     window.addEventListener("blur", onBlur);
@@ -1594,15 +1596,7 @@ export function OfficeApp() {
         const signalClock = new SignalClock();
         const applyState = (state: OfficeState) => {
           const applyStartedAtMs = performance.now();
-          const snapshot = new Map<string, PlayerSnapshot>();
-          const localPlayer = localSessionIdRef.current
-            ? state.players.get(localSessionIdRef.current)
-            : undefined;
-          for (const [sessionId, player] of state.players) {
-            const entry = player as PlayerState;
-            const seen = playerSnapshot(entry, Boolean(localPlayer && sessionId !== localSessionIdRef.current && nearbySessionIdsRef.current.has(sessionId)), signalClock);
-            if (seen) snapshot.set(sessionId, seen);
-          }
+          const snapshot = playerSnapshots(state.players, localSessionIdRef.current, nearbySessionIdsRef.current, signalClock);
           playersRef.current = snapshot;
           const localSnapshot = localSessionIdRef.current ? snapshot.get(localSessionIdRef.current) : undefined;
           const now = performance.now();
@@ -1621,7 +1615,7 @@ export function OfficeApp() {
           setActivePetId(localPet);
           remoteAudio.output.refreshVolumes();
           const signature = [...snapshot]
-            .map(([id, player]) => `${id}:${player.presence}:${player.nearby}:${player.isMaintainer}:${player.microphoneEnabled}:${player.cameraEnabled}:${player.screenShareEnabled}:${player.displayName}:${player.characterId}:${player.petId}:${player.weaponId}:${player.vehicleId}:${player.vehicleMode}:${player.vehiclePropId}:${player.vehiclePropX}:${player.vehiclePropZ}:${player.vehiclePropRotation}:${player.sittingPropId}:${player.status}:${player.customStatusText}:${player.customStatusEmoji}:${player.customStatusExpiresAtMs}:${player.handRaised}`)
+            .map(([id, player]) => `${id}:${player.presence}:${player.nearby}:${player.isMaintainer}:${player.microphoneEnabled}:${player.cameraEnabled}:${player.screenShareEnabled}:${player.displayName}:${player.characterId}:${player.petId}:${player.weaponId}:${player.vehicleId}:${player.vehicleMode}:${player.vehiclePropId}:${player.vehiclePropX}:${player.vehiclePropZ}:${player.vehiclePropRotation}:${player.sittingPropId}:${player.rollingChair}:${player.status}:${player.customStatusText}:${player.customStatusEmoji}:${player.customStatusExpiresAtMs}:${player.handRaised}`)
             .sort()
             .join("|");
           if (signature !== peopleSignatureRef.current) {
@@ -1896,6 +1890,7 @@ export function OfficeApp() {
       if (inputTimer !== undefined) window.clearInterval(inputTimer);
       sendHeldMovementRef.current = () => {};
       lockedMovementRef.current = null;
+      disposeChairKey();
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("keyup", onKeyUp, true);
       window.removeEventListener("blur", onBlur);

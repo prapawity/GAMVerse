@@ -57,7 +57,7 @@ test("through one's own eyes the side arrows do not walk, A and D step aside", (
   assert.notEqual(held("ArrowLeft", { map2d: true }).x, 0, "the 2D map walks with the arrows");
 });
 
-test("through one's own eyes one walks calmly, Shift walks as fast as from above and never faster", () => {
+test("Shift no longer changes the walking intent in any view", () => {
   const strength = (codes: string[], extra: Partial<HeldMovementFrame> = {}) => {
     let last = resolveHeldMovement({ ...FRAME, firstPerson: true, keys: new Set(codes), ...extra });
     for (let i = 1; i <= 60; i += 1) last = resolveHeldMovement({ ...FRAME, firstPerson: true, keys: new Set(codes), nowMs: TEST_NOW_MS + i * 16, walk: last.walk, ...extra });
@@ -65,10 +65,10 @@ test("through one's own eyes one walks calmly, Shift walks as fast as from above
   };
   assert.ok(Math.abs(strength(["KeyW"]).length - CALM_WALK_SHARE) < 1e-6);
   assert.ok(Math.abs(strength(["KeyW", "KeyD"]).length - CALM_WALK_SHARE) < 1e-6, "not faster on the slant");
-  assert.deepEqual(strength(["KeyW", "ShiftLeft"]), { length: 1, sprint: false });
-  assert.deepEqual(strength(["KeyW", "ShiftLeft"], { driving: true }), { length: 1, sprint: true }, "a vehicle keeps its speeds");
+  assert.deepEqual(strength(["KeyW", "ShiftLeft"]), { length: CALM_WALK_SHARE, sprint: false });
+  assert.deepEqual(strength(["KeyW", "ShiftLeft"], { driving: true }), { length: 1, sprint: false }, "Shift does not accelerate a vehicle");
   const above = resolveHeldMovement({ ...FRAME, behindCharacter: false, keys: new Set(["KeyW", "ShiftLeft"]) });
-  assert.deepEqual([Math.hypot(above.input.x, above.input.z), above.input.sprint, above.walk], [1, true, null], "from above nothing changes");
+  assert.deepEqual([Math.hypot(above.input.x, above.input.z), above.input.sprint, above.walk], [1, false, null], "from above nothing changes");
 });
 
 test("driving stays camera-relative while behind-character mode is enabled", () => {
@@ -117,6 +117,13 @@ test("the top speed with the held keys is the one the office gives for what thes
     let walk: HeldMovementFrame["walk"] = null, input = resolveHeldMovement({ ...FRAME, keys, firstPerson, behindCharacter: false }).input;
     for (let step = 0; step < 20; step += 1) ({ walk, input } = resolveHeldMovement({ ...FRAME, keys, firstPerson, behindCharacter: false, walk, nowMs: TEST_NOW_MS + step * 50 }));
     const givenMps = travelSpeedMps(CAMPUS_WORLD.movementSpeed, false, Boolean(input.sprint)) * Math.min(1, Math.hypot(input.x, input.z));
-    assert.ok(Math.abs(heldWalkSpeedMps(keys, firstPerson) - givenMps) < 0.01, `${heldWalkSpeedMps(keys, firstPerson)} and ${givenMps}`);
+    assert.ok(Math.abs(heldWalkSpeedMps(firstPerson) - givenMps) < 0.01, `${heldWalkSpeedMps(firstPerson)} and ${givenMps}`);
+  }
+});
+
+test("only confirmed chair state doubles the predicted speed in each view", () => {
+  for (const eyes of [false, true]) {
+    const keys = new Set(["KeyW"]);
+    assert.equal(heldWalkSpeedMps(eyes, true), 2 * heldWalkSpeedMps(eyes, false));
   }
 });

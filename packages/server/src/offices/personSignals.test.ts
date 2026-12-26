@@ -220,3 +220,38 @@ test("accepted vehicle entry ends a loop and session cleanup resets signal limit
       assert.equal(kit.player("ann").gestureId, GESTURES[0]!.id);
     },
   ));
+
+test("rolling chair keeps gestures while idle, refuses dance and clears only loops on manual rolling", () =>
+  withWalkRoom({ layout: { dimensions: { width: 60, depth: 60 } }, people: { ann: { x: -10, z: 0 } } }, async (kit) => {
+    const player = kit.player("ann");
+    const loop = GESTURES.find((gesture) => gesture.lasts === "loop")!;
+    const shot = GESTURES.find((gesture) => gesture.lasts !== "loop")!;
+    await kit.say("ann", "dance", { toggle: true });
+    assert.equal(player.dancing, true);
+    await kit.say("ann", "rollingChair", { seated: true });
+    assert.equal(player.dancing, false, "taking a chair ends the standing dance");
+    await kit.say("ann", "gesture", { id: loop.id });
+    await kit.say("ann", "thing", { id: HAND_THINGS[0]!.id });
+    await kit.tick(0.2);
+    assert.equal(player.x, -10);
+    assert.equal(player.gestureId, loop.id);
+    await kit.say("ann", "dance", { toggle: true });
+    assert.equal(player.dancing, false, "a rolling chair never starts a standing dance");
+    assert.equal(player.gestureId, loop.id, "a rejected dance preserves the chosen gesture");
+    await kit.say("ann", "input", { x: 1, z: 0 });
+    assert.equal(player.rollingChair, true, "manual direction rolls the chair rather than standing up");
+    assert.equal(player.gestureId, "");
+    assert.equal(player.gestureStartedAtMs, 0);
+    assert.equal(player.handThingId, HAND_THINGS[0]!.id);
+    await kit.tick(0.2);
+    await kit.say("ann", "gesture", { id: shot.id });
+    await kit.say("ann", "input", { x: 1, z: 0 });
+    assert.equal(player.gestureId, shot.id, "a one-shot gesture survives movement as before");
+    await kit.say("ann", "input", { x: 0, z: 0 });
+    await kit.tick(0.2);
+    await kit.say("ann", "gesture", { id: loop.id });
+    await kit.say("ann", "auto-move", { x: 8, z: 0 });
+    assert.equal(player.rollingChair, false);
+    assert.equal(player.gestureId, "", "accepted auto travel stands up and ends the loop");
+    assert.equal(player.handThingId, HAND_THINGS[0]!.id);
+  }));

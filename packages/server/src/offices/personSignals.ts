@@ -22,7 +22,7 @@ export class PersonSignals {
       if (this.disposed || !isValidDanceInput(payload)) return;
       const player = this.player(client.sessionId);
       if (!player || player.presence !== "online") return;
-      player.dancing = !player.dancing && !player.vehicleId && !player.sittingPropId;
+      player.dancing = !player.dancing && !player.vehicleId && !player.sittingPropId && !player.rollingChair;
       if (player.dancing) {
         player.gestureId = "";
         player.gestureStartedAtMs = 0;

@@ -1,3 +1,4 @@
+import { PersonSignals, clearWalkingGesture, standForMovement } from "./personSignals.js";
 import { walkAlong } from "./routeProgress.js";
 import { Journeys, type JourneyAim, type JourneyOptions } from "./journeys.js";
 import { farthestTalkM } from "./journeySearch.js";
@@ -212,6 +213,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     send: (sessionId, event, payload) => this.clients.find((entry) => entry.sessionId === sessionId)?.send(event, payload),
   });
   private lastJumpAtBySessionId = new Map<string, number>();
+  private readonly personSignals = new PersonSignals(id => this.state.players.get(id));
   private activityRefreshAtBySessionId = new Map<string, number>();
   private lastBlasterShotAtBySessionId = new Map<string, number>();
   private usernamesBySessionId = new Map<string, string>();
@@ -374,11 +376,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       if (payload !== "" && !KENNEY_PET_IDS.includes(payload as (typeof KENNEY_PET_IDS)[number])) return;
       player.petId = payload;
     });
-    this.onMessage("dance", (client: Client, payload: unknown) => {
-      const player = this.state.players.get(client.sessionId);
-      if (!player || typeof payload !== "object" || payload === null || !("toggle" in payload) || payload.toggle !== true) return;
-      player.dancing = !player.dancing && !player.vehicleId && !player.sittingPropId;
-    });
+    this.personSignals.register(this);
     this.onMessage("jump", (client: Client, payload: unknown) => {
       if (!isValidJumpInput(payload)) return;
       const player = this.state.players.get(client.sessionId);
@@ -510,8 +508,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       // also blocks its driver, forward/sideways movement starts inside its
       // footprint and gets rejected until the player reverses out of it.
       this.refreshVehicleCollisionWorlds();
-      player.sittingPropId = "";
-      player.dancing = false;
+      standForMovement(player);
       player.rotation = player.vehiclePropRotation;
       // Manual driving remains mounted while idle. The player exits explicitly
       // through the vehicle interaction message.
@@ -562,8 +559,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
         this.stopTravel(client.sessionId);
         const player = this.state.players.get(client.sessionId);
         if (player) {
-          player.sittingPropId = "";
-          player.dancing = false;
+          standForMovement(player);
         }
       }
       const username = this.usernamesBySessionId.get(client.sessionId);
@@ -845,6 +841,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   }
 
   private clearSessionState(sessionId: string) {
+    this.personSignals.forget(sessionId);
     this.invalidateRouteIntent(sessionId);
     this.accessCheck.forget(sessionId);
     this.mapDelivery.left(sessionId);
@@ -904,6 +901,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   }
 
   onDispose() {
+    this.personSignals.dispose();
     officeRooms.closed(this);
     this.connectionGrace.clear();
     this.accessCheck.stop();
@@ -1602,8 +1600,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       search: (id, player, journey) => this.submitRouteSearch({ start: { x: player.x, z: player.z }, sessionId: id, world: this.journeyWorld(id, player), priority: "interactive", journey }),
       wayIsFree: (id, player, from, points) => routeIsWalkable(from, points, this.journeyWorld(id, player)),
       walk: (id, player, points) => {
-        player.sittingPropId = "";
-        player.dancing = false;
+        standForMovement(player);
         this.movementInputs.set(id, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
         const usualMps = travelSpeedMps(this.world.movementSpeed, Boolean(player.vehicleId), false);
         const route: AutoRoute = { points, index: 0, stalledTicks: 0, speedMps: player.vehicleId ? usualMps : journeySpeedMps(usualMps, routeLengthM(player, points)) };
@@ -1870,7 +1867,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
           this.clients.find((client) => client.sessionId === sessionId)?.send("ghost-mode-hint", {});
         }
       }
-      if (player.x !== next.x || player.z !== next.z) this.spatialProjectionDirty = true;
+      if (player.x !== next.x || player.z !== next.z) { clearWalkingGesture(player); this.spatialProjectionDirty = true; }
       player.x = next.x;
       player.z = next.z;
       if (standing && !player.sittingPropId) this.seatOffers.scan(sessionId, player, now);

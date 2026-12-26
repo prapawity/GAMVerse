@@ -1,7 +1,4 @@
-import { availabilityPolicy, USER_STATUSES, type ConversationKind, type CustomStatus, type UserStatus } from "@gammyverse/shared";
-import { USER_STATUS_PRESENTATIONS } from "../../presencePresentation";
-
-export const AVAILABILITY_OPTIONS = USER_STATUSES.map(value => ({ value, ...USER_STATUS_PRESENTATIONS[value] }));
+import { availabilityPolicy, type ConversationKind, type CustomStatus, type UserStatus } from "@gammyverse/shared";
 
 /** What the status does right now, in a few words. */
 export function availabilityEffectLabel(status: UserStatus, conversation: ConversationKind | null): string {

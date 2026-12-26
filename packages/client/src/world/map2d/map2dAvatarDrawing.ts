@@ -30,7 +30,7 @@ export function drawMap2dAvatar(ctx: CanvasRenderingContext2D, p: Map2dProjectio
   portraits?: Pick<AvatarPortraits, "get">, resting?: RestingPlace, nowMs?: number): void {
   const screen = worldToScreen(p, player, player.renderElevationM);
   const visual: Map2dAvatarVisual = resting === "bed" ? { motion: "lying", stridePhaseRad: 0 }
-    : player.visual ?? { motion: player.sittingPropId ? "seated" : "idle", stridePhaseRad: 0 };
+    : player.visual ?? { motion: player.sittingPropId || player.rollingChair ? "seated" : "idle", stridePhaseRad: 0 };
   const uploaded = isUploadedCharacter(player.characterId) ? portraits?.get(player.characterId) : undefined;
   if (uploaded) { drawUploadedAvatar(ctx, p, player, visual, uploaded, nowMs); return; }
   const activity = personActivity({
@@ -40,7 +40,7 @@ export function drawMap2dAvatar(ctx: CanvasRenderingContext2D, p: Map2dProjectio
   });
   const timeS = visual.danceElapsedS ?? (nowMs === undefined ? 0 : nowMs / MS_PER_S);
   const moment = personMoment(activity, timeS, nowMs === undefined ? 0 : shiftOf(player.username));
-  if ((nowMs !== undefined && visual.motion !== "walking") || (player.gesture && moment.upper)) markMoving();
+  if ((nowMs !== undefined && visual.motion !== "walking") || (player.gesture && moment.upper && !player.gestureStill)) markMoving();
   drawPerson(ctx, isUploadedCharacter(player.characterId) ? UPLOAD_STAND_IN : player.characterId ?? player.username, moment,
     { rotationRad: player.rotation, x: screen.x, y: screen.y, pxPerM: p.pxPerM, dpr: p.dpr, shadow: visual.motion !== "seated" && visual.motion !== "lying" });
 }

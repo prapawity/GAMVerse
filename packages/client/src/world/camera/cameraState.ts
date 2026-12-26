@@ -1,5 +1,5 @@
 import { CAMERA } from "@gammyverse/shared";
-import { MathUtils } from "three";
+import { clamp, degToRad } from "./cameraMath";
 import { CAMPUS_MAX_ZOOM_RATIO, CAMPUS_MIN_ZOOM_RATIO, DEFAULT_CAMPUS_ELEVATION_DEG, DEFAULT_TPP_ELEVATION_RAD, LIVE_OFFICE_FOCUS_DISTANCE_M, TPP_ELEVATION_MAX_DEG, TPP_ELEVATION_MIN_DEG } from "./constants";
 
 import { MAP2D_DEFAULT_SCALE_PX_PER_M } from "../map2d/constants";
@@ -43,7 +43,7 @@ export function createCameraState(campus: boolean, alignBehind = true, view: Cam
   return {
     mode: view === "2d" ? "map2d" : "tpp", view, map2dScalePxPerM: MAP2D_DEFAULT_SCALE_PX_PER_M, following: true, followFacing: false, editing: false, campus, arrival: "awaiting-avatar", alignBehind,
     distanceM: LIVE_OFFICE_FOCUS_DISTANCE_M, zoomRatio: CAMPUS_MAX_ZOOM_RATIO,
-    elevationRad: campus ? MathUtils.degToRad(DEFAULT_CAMPUS_ELEVATION_DEG) : DEFAULT_TPP_ELEVATION_RAD,
+    elevationRad: campus ? degToRad(DEFAULT_CAMPUS_ELEVATION_DEG) : DEFAULT_TPP_ELEVATION_RAD,
   };
 }
 
@@ -98,8 +98,8 @@ export function cameraReducer(state: CameraState, event: CameraEvent): CameraSta
     case "manual-rotate": return state.mode === "fpp" ? state : { ...state, followFacing: false };
     case "walk-input": return (state.mode === "free" || state.mode === "map2d") && !state.editing && !state.following ? resolveMode({ ...state, following: true }) : state;
     case "edit": return resolveMode({ ...state, editing: event.active, following: event.active ? false : state.following });
-    case "zoom": return resolveMode({ ...state, zoomRatio: MathUtils.clamp(event.ratio, CAMPUS_MIN_ZOOM_RATIO, CAMPUS_MAX_ZOOM_RATIO), ...(event.distanceM === undefined ? {} : { distanceM: Math.max(CAMERA.minZoom, event.distanceM) }) });
-    case "distance": return { ...state, distanceM: MathUtils.clamp(event.distanceM, CAMERA.minZoom, event.maxDistanceM ?? CAMERA.maxZoom) };
-    case "elevation": return { ...state, elevationRad: MathUtils.clamp(event.radians, MathUtils.degToRad(TPP_ELEVATION_MIN_DEG), MathUtils.degToRad(TPP_ELEVATION_MAX_DEG)) };
+    case "zoom": return resolveMode({ ...state, zoomRatio: clamp(event.ratio, CAMPUS_MIN_ZOOM_RATIO, CAMPUS_MAX_ZOOM_RATIO), ...(event.distanceM === undefined ? {} : { distanceM: Math.max(CAMERA.minZoom, event.distanceM) }) });
+    case "distance": return { ...state, distanceM: clamp(event.distanceM, CAMERA.minZoom, event.maxDistanceM ?? CAMERA.maxZoom) };
+    case "elevation": return { ...state, elevationRad: clamp(event.radians, degToRad(TPP_ELEVATION_MIN_DEG), degToRad(TPP_ELEVATION_MAX_DEG)) };
   }
 }

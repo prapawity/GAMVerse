@@ -35,7 +35,9 @@ test("a recording starts only after everybody has agreed, and is saved when it i
   await f.session.request(); assert.equal(f.session.snapshot.state, "awaiting-consent"); assert.equal(f.recorder.state, "inactive");
   f.say("awaiting-consent", { participantCount: 3 }); f.say("consent-progress", { acceptedCount: 2, participantCount: 3 }); assert.deepEqual(f.session.snapshot.consentCounts, { accepted: 2, total: 3 }); assert.equal(f.recorder.state, "inactive");
   f.say("approved"); assert.equal(f.recorder.state, "recording"); assert.equal(f.session.snapshot.isRequester, true);
-  f.session.stop(); assert.equal(f.session.snapshot.state, "finalizing"); f.say("stopped"); await settle();
+  f.session.stop(); assert.equal(f.session.snapshot.state, "finalizing");
+  assert.equal(f.session.snapshot.isRequester, true, "the office must still keep reload controls hidden until the file is saved");
+  f.say("stopped"); await settle();
   assert.deepEqual(f.actions(), ["status", "request", "started", "stop"]); assert.deepEqual(f.saved, ["Office: end"]);
   assert.equal(f.session.snapshot.state, "idle"); assert.equal(f.session.snapshot.isRequester, false); assert.match(f.session.snapshot.notice ?? "", /downloaded/); assert.equal(f.stoppedTracks(), 2);
 });

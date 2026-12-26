@@ -61,7 +61,10 @@ export async function spotlightTokenEndpoint(
       identity,
       publish,
       {
-        role: () => getOfficeRole(session.username, officeId),
+        role: async () => {
+          const current = await getSession(sessionToken);
+          return current?.username === session.username ? getOfficeRole(current.username, officeId) : null;
+        },
         mint: (roomName, canPublish) =>
           createSpotlightToken(
             session.username,

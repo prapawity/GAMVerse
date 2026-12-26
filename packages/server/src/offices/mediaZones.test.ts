@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import { PlayerState, type RoomLayoutZone } from "@gammyverse/shared";
+import { SIGNAL_TIME_EVENT, isSignalTime, PlayerState, type RoomLayoutZone } from "@gammyverse/shared";
 import { MediaZones } from "./mediaZones.js";
 import { OfficeRoom } from "./OfficeRoom.js";
 import type { AccessCheck } from "./accessCheck.js";
@@ -346,11 +346,25 @@ test("actual room reconnect within grace keeps meeting recording and spatial sna
     );
     f.events.length = 0;
     f.internal.lockedZoneIds = new Set([meeting.id]);
+    const beforeSignalMs = performance.timeOrigin + performance.now();
     f.handlers.get("request-spatial-state")!(peer, undefined);
     assert.deepEqual(
       f.events.map((event) => event.type),
-      ["spotlight-state", "proximity", "proximity-group", "meeting-zone", "media-zone", "zone-locks", "map-edit-lock", "map-revision"],
+      [
+        "spotlight-state",
+        "proximity",
+        "proximity-group",
+        "meeting-zone",
+        "media-zone",
+        "zone-locks",
+        "map-edit-lock",
+        "map-revision",
+        SIGNAL_TIME_EVENT,
+      ],
     );
+    const signal = f.events.at(-1)?.payload;
+    assert.ok(isSignalTime(signal));
+    assert.ok(signal.nowMs >= beforeSignalMs && signal.nowMs <= performance.timeOrigin + performance.now());
     assert.deepEqual(f.events.find((event) => event.type === "media-zone")?.payload, {
       zoneId: meeting.id,
       kind: "meeting",

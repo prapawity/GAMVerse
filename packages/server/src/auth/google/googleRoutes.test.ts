@@ -271,3 +271,31 @@ test("closed registration refuses new Google accounts and still signs known peop
   assert.deepEqual((await closed.call("GET /auth/config")).json, { google: true, registration: false, helpContact: "มานี 081 234 5678" });
   assert.equal((await callback(harness({ registration: false, existing: user() }))).redirects[0], `${CLIENT}/`);
 });
+
+test("maintainer unlink reports committed Google removal only when realtime disconnection fails", async () => {
+  const session = { username: "root", role: "maintainer" as const };
+  let disconnects = 0;
+  const base = {
+    unlink: async () => ({ ok: true as const }),
+    clearEmail: async () => ({ ok: true as const }),
+    disconnectAccount: async () => { disconnects++; throw new Error("office unavailable"); },
+  };
+  const committed = await maintainerUnlinkGoogle(session, "bob", base);
+  assert.deepEqual(committed, {
+    status: 503,
+    body: { googleLinked: false, error: "Google is disconnected, but an open office did not answer. This person may still be inside until they leave it." },
+  });
+  assert.equal(disconnects, 1);
+  for (const reason of ["not_found", "password_required"] as const) {
+    const refused = await maintainerUnlinkGoogle(session, "bob", { ...base, unlink: async () => ({ ok: false as const, reason }) });
+    assert.equal(Object.hasOwn(refused.body, "googleLinked"), false);
+  }
+  const denied = await maintainerUnlinkGoogle(null, "bob", base);
+  assert.equal(Object.hasOwn(denied.body, "googleLinked"), false);
+  const invalid = await maintainerUnlinkGoogle(session, "!!", base);
+  assert.equal(Object.hasOwn(invalid.body, "googleLinked"), false);
+  await assert.rejects(maintainerUnlinkGoogle(session, "bob", { ...base, unlink: async () => { throw new Error("database failed"); } }), /database failed/);
+  assert.equal(disconnects, 1, "refusal and database failure never attempt realtime cleanup");
+  const success = await maintainerUnlinkGoogle(session, "bob", { ...base, disconnectAccount: async () => {} });
+  assert.deepEqual(success, { status: 200, body: { ok: true } });
+});

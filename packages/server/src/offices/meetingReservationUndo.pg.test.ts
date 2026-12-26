@@ -23,6 +23,9 @@ test("setup", { skip }, async () => {
   await initializeDatabase();
   await database!.query("INSERT INTO app_users(username, nickname, password_salt, password_hash) VALUES ('owner', NULL, 'x', 'x'), ('ann', 'Ann K.', 'x', 'x'), ('ben', NULL, 'x', 'x')");
   office = (await createOffice("owner", "Rooms")).id;
+  const zones=["room","other","told","own","over"].map((id,index)=>({id,kind:"meeting",name:"Room",x:index*10-20,z:0,width:6,depth:6,color:"#ffffff"}));
+  await database!.query("INSERT INTO app_office_map_layouts(office_id,config) VALUES($1,$2::jsonb) ON CONFLICT(office_id) DO UPDATE SET config=EXCLUDED.config",[office,JSON.stringify({version:1,layout:{version:1,dimensions:{width:80,depth:60},props:[],zones,walls:[],doors:[]}})]);
+
   await database!.query("INSERT INTO app_office_memberships(office_id, username, role) VALUES ($1, 'ann', 'user'), ($1, 'ben', 'user')", [office]);
 });
 

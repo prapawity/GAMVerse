@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import type { Client } from "@colyseus/core";
-import { APP_VERSION, MAP_REVISION_EVENT, SERVER_VERSION_EVENT, isMapRevision } from "@gammyverse/shared";
+import { APP_VERSION, MAP_REVISION_EVENT, SERVER_VERSION_EVENT, SIGNAL_TIME_EVENT, isMapRevision, isSignalTime } from "@gammyverse/shared";
 import { OfficeRoom } from "./OfficeRoom.js";
 
 type Handler = (client: Client, payload?: unknown) => unknown;
@@ -23,6 +23,7 @@ test("a person who comes back learns the map revision, and gets the map only aft
     const known = of("office-map")[0]!.revision;
     sent.length = 0;
     handlers.get("request-spatial-state")!(client);
+    assert.ok(isSignalTime(of(SIGNAL_TIME_EVENT).at(-1)));
     assert.deepEqual(of(MAP_REVISION_EVENT), [{ revision: known }], "nothing was saved meanwhile: the same revision, and no map");
     assert.deepEqual(of("office-map"), []);
     (room as unknown as { applyMapConfig(config: unknown, version: number): void }).applyMapConfig(map("Later"), 2);

@@ -19,3 +19,12 @@ export function releaseSceneRenderer(renderer: THREE.WebGLRenderer): void {
   renderer.dispose();
   renderer.forceContextLoss();
 }
+
+/** A 3D editor must not take a shared editing lock on a device with no WebGL2. */
+export function supportsScene(): boolean {
+  try {
+    const context = document.createElement("canvas").getContext("webgl2");
+    context?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!context;
+  } catch { return false; }
+}

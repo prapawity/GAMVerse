@@ -140,3 +140,15 @@ test("without a service worker a plain reload is offered once for each server ve
   await again.serverVersion({ version: "1.1.0" });
   assert.equal(again.offered(), false);
 });
+
+test("an explicit reload after failed imports protects typed work even without a service worker", () => {
+  const { browser, page } = fakeBrowser({ worker: false });
+  const update = new AppUpdate(browser);
+  update.setInOffice(true);
+  page.typed = true;
+  assert.equal(update.reloadAfterFailure(), false);
+  assert.equal(page.reloads, 0);
+  page.typed = false;
+  assert.equal(update.reloadAfterFailure(), true);
+  assert.equal(page.reloads, 1);
+});

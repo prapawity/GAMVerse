@@ -36,8 +36,7 @@ export function unlockMovementAudio() {
 }
 
 /** Play synthesised footsteps while the local player walks. */
-export function updateFootstepSound(walking: boolean, sprinting: boolean, deltaS: number) {
-  void deltaS;
+export function updateFootstepSound(walking: boolean) {
   ensureAmbientPreferenceSync();
   walkingRequested = walking && ambientSoundsEnabled;
   const context = getAudioContext();
@@ -49,31 +48,27 @@ export function updateFootstepSound(walking: boolean, sprinting: boolean, deltaS
     stopFootsteps(context);
     return;
   }
-  if (footstepSource) {
-    footstepSource.playbackRate.setTargetAtTime(sprinting ? 1.25 : 1, context.currentTime, 0.12);
-    return;
-  }
-  if (footstepBuffer) startFootsteps(context, sprinting);
-  else if (!footstepLoad && !footstepLoadFailed) void loadFootsteps(context, sprinting);
+  if (footstepSource) return;
+  if (footstepBuffer) startFootsteps(context);
+  else if (!footstepLoad && !footstepLoadFailed) void loadFootsteps(context);
 }
 
-async function loadFootsteps(context: AudioContext, sprinting: boolean) {
+async function loadFootsteps(context: AudioContext) {
   if (!footstepLoad) {
     footstepLoad = Promise.resolve()
       .then(() => { footstepBuffer = samplesToBuffer(context, footstepSamples(context.sampleRate)); })
       .catch(() => { footstepLoad = null; footstepLoadFailed = true; });
   }
   await footstepLoad;
-  if (walkingRequested && ambientSoundsEnabled && footstepBuffer && !footstepSource) startFootsteps(context, sprinting);
+  if (walkingRequested && ambientSoundsEnabled && footstepBuffer && !footstepSource) startFootsteps(context);
 }
 
-function startFootsteps(context: AudioContext, sprinting: boolean) {
+function startFootsteps(context: AudioContext) {
   if (!footstepBuffer || footstepSource || !walkingRequested || !ambientSoundsEnabled) return;
   const source = context.createBufferSource();
   const gain = context.createGain();
   source.buffer = footstepBuffer;
   source.loop = true;
-  source.playbackRate.setValueAtTime(sprinting ? 1.25 : 1, context.currentTime);
   gain.gain.setValueAtTime(0.0001, context.currentTime);
   gain.gain.exponentialRampToValueAtTime(FOOTSTEP_GAIN, context.currentTime + 0.08);
   source.connect(gain);

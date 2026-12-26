@@ -14,7 +14,7 @@ export const createGoogleMaintainerDependencies = (disconnectAccount: (username:
   disconnectAccount,
 });
 
-type Outcome = { status: number; body: { ok: true } | { error: string } };
+type Outcome = { status: number; body: { ok: true } | { error: string; googleLinked?: false } };
 
 async function run(session: MaintainerSession, usernameValue: unknown, action: (username: string, actor: string) => Promise<RepositoryResult>, messages: Record<string, string>): Promise<Outcome> {
   if (!session || session.role !== "maintainer") return { status: 403, body: { error: "Maintainer access required." } };
@@ -35,7 +35,7 @@ export async function maintainerUnlinkGoogle(session: MaintainerSession, usernam
   const username = normalizeAccountUsername(usernameValue);
   if (outcome.status !== 200 || !session || !username || username === session.username) return outcome;
   try { await dependencies.disconnectAccount(username); }
-  catch { return { status: 503, body: { error: "Google is disconnected, but an open office did not answer. This person may still be inside until they leave it." } }; }
+  catch { return { status: 503, body: { googleLinked: false, error: "Google is disconnected, but an open office did not answer. This person may still be inside until they leave it." } }; }
   return outcome;
 }
 

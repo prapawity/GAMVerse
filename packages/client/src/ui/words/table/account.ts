@@ -2,6 +2,9 @@ import type { Words } from "../words";
 
 /** Accounts and what stands before the office: sign in, register, passwords, invitations, notices and waiting. */
 export const ACCOUNT = {
+  "account.checkChange": { th: "ยังยืนยันผลไม่ได้ ตรวจสถานะบัญชีล่าสุดก่อนทำซ้ำ", en: "Could not confirm the change. Check the current account status before trying again." },
+  "account.checkLink": { th: "ยังยืนยันไม่ได้ว่ามีลิงก์ใหม่หรือไม่ ลิงก์เก่าอาจใช้ไม่ได้แล้ว ให้สร้างลิงก์ใหม่เมื่อเชื่อมต่อได้", en: "Could not confirm the new link. The old link may have expired. Make a fresh link once connected." },
+  "account.savingChange": { th: "กำลังบันทึก กรุณารอผลก่อนปิด", en: "Saving. Wait for the result before closing." },
   "who.signInTitle": { th: "เข้าสู่ระบบ", en: "Sign in" },
   "who.signInText": { th: "ใช้ชื่อผู้ใช้และรหัสผ่านของคุณ", en: "Use your sign-in name and password." },
   "who.registerTitle": { th: "สร้างบัญชี", en: "Create your account" },

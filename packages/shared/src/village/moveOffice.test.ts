@@ -66,3 +66,11 @@ test("the houses of a moved office know their team, their ground and their desks
     houses.forEach(({ desks: own }, team) => assert.deepEqual(own.map(({ zoneId }) => zoneId), Array.from({ length: 9 }, (_, i) => `team-${team + 1}-office-0${i + 1}`)));
   }
 });
+
+test("empty offices make full team houses before adding land, and impossible requests fail before generation", () => {
+  const old: RoomLayout = { version: 1, props: [], zones: [], walls: [], doors: [] };
+  const { layout } = moveOfficeToVillage(old, { people: 17 });
+  assert.equal(teamHouses(layout).length, 2);
+  assert.ok(desks(layout).length >= 17);
+  for (const people of [0, Infinity, 0.1, 99999]) assert.throws(() => moveOfficeToVillage(old, { people }), RangeError);
+});

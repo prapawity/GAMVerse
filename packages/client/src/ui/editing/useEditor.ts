@@ -20,8 +20,8 @@ const TEXT_FIELDS = "textarea, [contenteditable=''], [contenteditable=true], inp
 export function useEditor<T>(kind: EditorKind, rules: EditorRules<T>, names: (base: T, draft: T) => string[]) {
   const live = useRef(rules); live.current = rules;
   const session = useMemo(() => new EditorSession<T>({
-    send: (...work) => live.current.send(...work), keepAside: async (base, mine) => await live.current.keepAside?.(base, mine) ?? false,
-    join: rules.join, replay: rules.replay, take: rules.take, same: rules.same, store: () => live.current.store(), onClosed: () => live.current.onClosed(),
+    send: (...work) => live.current.send(...work), keepAside: async (...work) => await live.current.keepAside?.(...work) ?? false,
+    join: rules.join, replay: rules.replay, take: rules.take, same: rules.same, store: (kind) => live.current.store(kind), onClosed: () => live.current.onClosed(),
   }), []);
   const { open, saving, settling, problem, note, conflict, offer } = useSyncExternalStore(session.subscribe, session.read);
   const base = open?.base ?? null, draft = open?.history.present ?? null;
@@ -65,8 +65,8 @@ export function useEditor<T>(kind: EditorKind, rules: EditorRules<T>, names: (ba
     const saved = session.base(), mine = session.draft();
     return saved && mine && session.isDirty() ? { kind, what: listNames(names(saved, mine)), save: () => session.save(), drop: () => session.close() } : null;
   };
-  const { opened, isDirty, change, save, close, setNote, undo, redo, open: openEditor, receive, resume, dropStored, decideLater, settle } = session;
-  return { opened, isDirty, change, save, close, setNote, undo, redo, open: openEditor, receive, resume, dropStored, decideLater, settle, work,
+  const { opened, showing, isDirty, change, save, close, suspend, layoutChanged, setNote, undo, redo, open: openEditor, receive, resume, dropStored, decideLater, settle } = session;
+  return { opened, showing, isDirty, change, save, close, suspend, layoutChanged, setNote, undo, redo, open: openEditor, receive, resume, dropStored, decideLater, settle, work,
     value: draft, isOpen, dirty, saving, settling, problem, note, conflict, offer, canUndo: Boolean(open?.history.past.length), canRedo: Boolean(open?.history.future.length) };
 }
 export type Editor<T> = ReturnType<typeof useEditor<T>>;

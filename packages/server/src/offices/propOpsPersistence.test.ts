@@ -148,3 +148,29 @@ test("furniture of several people that is saved together is still checked for ea
   assert.deepEqual(results.map(result => result.status), ["fulfilled", "fulfilled", "fulfilled", "rejected"]);
   assert.deepEqual(ids(seam).sort(), ["far", "farther", "hers"]);
 });
+
+test("a furniture save uses the map that is active when the transaction starts and holds it through the write", async () => {
+  class Switched extends Seam {
+    small = false;
+    locked = false;
+    override async query(sql: string, values: unknown[] = []) {
+      if (sql === "BEGIN") this.small = true;
+      if (sql.startsWith("SELECT config ") && this.small) {
+        this.locked = sql.endsWith("FOR SHARE");
+        return { rows: [{ config: { version: 1, layout: { dimensions: { width: 40, depth: 40 }, props: [] } } }] };
+      }
+      return super.query(sql, values);
+    }
+  }
+  const desk = make("before-the-move", 36);
+  for (const full of [false, true]) {
+    const seam = new Switched([]);
+    const deps = { ...seam.dependencies(), role: async () => "owner" };
+    await assert.rejects(full
+      ? saveOfficeProps("ann", "moving", { configVersion: 4, props: [desk] }, false, deps)
+      : applyOfficePropOps("ann", "moving", { ops: [{ op: "upsert", prop: desk }] }, false, deps), /outside/);
+    assert.equal(seam.locked, true);
+    assert.deepEqual(ids(seam), []);
+    assert.equal(seam.version, 4);
+  }
+});

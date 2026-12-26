@@ -1,10 +1,18 @@
+import { buildPrecachePlan, filterPrecacheManifest } from "./src/ui/pwa/precachePlan";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
+let precacheFiles: ReadonlySet<string> | null = null;
+
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: "gamverse-on-demand-precache",
+      enforce: "post",
+      generateBundle(_options, bundle) { precacheFiles = buildPrecachePlan(bundle); },
+    },
     VitePWA({
       registerType: "prompt",
       includeAssets: ["favicon.svg", "app-icon-180.png", "app-icon-192.png", "app-icon-512.png"],
@@ -26,6 +34,10 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["index.html", "assets/*.{js,css}"],
+        manifestTransforms: [async manifest => {
+          if (!precacheFiles) throw new Error("The app chunk graph was not collected before precaching.");
+          return { manifest: filterPrecacheManifest(manifest, precacheFiles), warnings: [] };
+        }],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/(?:auth|offices|office-invites|maintainer|health|matchmake|media)(?:\/|$)/],

@@ -1,8 +1,16 @@
 import { useState, type FormEvent } from "react";
+import { Button, TextField } from "./kit";
 import { useLobbyCollection } from "./lobby/useLobbyCollection";
-import { CountChip, LobbyCollectionSearch, LobbyCollectionPagination, LobbyCollectionFeedback } from "./lobby/LobbyCollectionControls";
-
-type MaintainerAuditEvent = {
+import {
+  CountChip,
+  LobbyCollectionSearch,
+  LobbyCollectionPagination,
+  LobbyCollectionFeedback,
+} from "./lobby/LobbyCollectionControls";
+import { auditWord, readableDate } from "./maintainer/maintainerView";
+import { useWords } from "./words/useWords";
+import { useDayWriter } from "./words/useDayWriter";
+type AuditEvent = {
   id: string;
   actorUsername: string;
   action: string;
@@ -11,60 +19,87 @@ type MaintainerAuditEvent = {
   metadata: Record<string, unknown> | null;
   occurredAt: string;
 };
-type AuditFilters = { action: string; targetId: string };
-
-const actionLabels: Record<string, string> = {
-  "password_reset.issued": "Generated a password reset link",
-  "platform.help_contact_changed": "Changed whom people ask for help",
-  "office.created": "Created an office",
-  "office.deleted": "Deleted an office",
-  "office.renamed": "Renamed an office",
-  "office_invite.issued": "Created an office invitation",
-  "office_member.role_changed": "Changed an office member’s role",
-  "office_member.removed": "Removed an office member",
-  "office_member.joined": "Joined an office",
-  "office.owner_changed": "Changed the owner of an office",
-  "office.restored": "Brought a deleted office back",
-  "office.version_restored": "Restored an earlier version of an office",
-};
-
-function readableAction(action: string) {
-  return actionLabels[action] ?? action.replace(/[._-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function formatTimestamp(value: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Unknown time" : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
-
 export function MaintainerAuditPanel({ endpoint }: { endpoint: string }) {
-  const [actionInput, setActionInput] = useState("");
-  const [targetInput, setTargetInput] = useState("");
-  const [filters, setFilters] = useState<AuditFilters>({ action: "", targetId: "" });
-  const query = new URLSearchParams(filters).toString();
-  const collection = useLobbyCollection<MaintainerAuditEvent>(endpoint, "/api/maintainer/audit", "events", undefined, query);
-  const { items: events, loading: busy, error } = collection;
-  const applyFilters = (event: FormEvent<HTMLFormElement>) => {
+  const say = useWords(),
+    write = useDayWriter(),
+    [actionInput, setActionInput] = useState(""),
+    [targetInput, setTargetInput] = useState(""),
+    [filters, setFilters] = useState({ action: "", targetId: "" });
+  const collection = useLobbyCollection<AuditEvent>(
+    endpoint,
+    "/api/maintainer/audit",
+    "events",
+    undefined,
+    new URLSearchParams(filters).toString(),
+  );
+  const apply = (event: FormEvent) => {
     event.preventDefault();
     collection.setPage(1);
     setFilters({ action: actionInput.trim(), targetId: targetInput.trim() });
   };
-
-  return <section className="lobby-panel maintainer-audit-panel" aria-labelledby="maintainer-audit-title">
-    <div className="card-heading"><div><span className="eyebrow">PLATFORM ACTIVITY</span><h2 id="maintainer-audit-title">Audit history</h2></div><CountChip total={collection.total} /></div>
-    <LobbyCollectionSearch label="audit history" {...collection} />
-    <form className="maintainer-audit-filters" onSubmit={applyFilters} role="search" aria-label="Filter audit history">
-      <label>Action<input value={actionInput} onChange={(event) => setActionInput(event.target.value)} placeholder="e.g. office.deleted" /></label>
-      <label>Target ID<input value={targetInput} onChange={(event) => setTargetInput(event.target.value)} placeholder="Account or office ID" /></label>
-      <button className="lobby-button" type="submit" disabled={busy}>Filter</button>
-      {(filters.action || filters.targetId) && <button className="lobby-button" type="button" disabled={busy} onClick={() => { setActionInput(""); setTargetInput(""); collection.setPage(1); setFilters({ action: "", targetId: "" }); }}>Clear</button>}
-    </form>
-    <LobbyCollectionFeedback {...collection} />
-    {!busy && !error && (events.length === 0 ? <p className="empty-people">No audit events match your search or filters.</p>
-      : <ol className="maintainer-audit-list">{events.map((event) => <li key={event.id}>
-        <div className="maintainer-audit-event"><strong>{readableAction(event.action)}</strong><span>{event.actorUsername} · {event.targetType.replaceAll("_", " ")} {event.targetId}</span></div>
-        <time dateTime={event.occurredAt}>{formatTimestamp(event.occurredAt)}</time>
-      </li>)}</ol>)}
-    <LobbyCollectionPagination label="Audit history" {...collection} />
-  </section>;
+  return (
+    <section className="mw-panel" aria-labelledby="maintainer-audit-title">
+      <div className="mw-heading">
+        <h2 id="maintainer-audit-title">{say("maint.audit")}</h2>
+        <CountChip total={collection.total} />
+      </div>
+      <LobbyCollectionSearch label={say("maint.audit")} {...collection} />
+      <form
+        className="mw-filter"
+        onSubmit={apply}
+        role="search"
+        aria-label={say("maint.filterAudit")}
+      >
+        <TextField
+          label={say("maint.action")}
+          value={actionInput}
+          onChange={setActionInput}
+          hint={say("maint.actionHint")}
+        />
+        <TextField
+          label={say("maint.target")}
+          value={targetInput}
+          onChange={setTargetInput}
+          hint={say("maint.targetHint")}
+        />
+        <Button submit word={say("maint.filter")} busy={collection.loading} />
+        {(filters.action || filters.targetId) && (
+          <Button
+            word={say("maint.clear")}
+            busy={collection.loading}
+            onPress={() => {
+              setActionInput("");
+              setTargetInput("");
+              collection.setPage(1);
+              setFilters({ action: "", targetId: "" });
+            }}
+          />
+        )}
+      </form>
+      <LobbyCollectionFeedback {...collection} />
+      {collection.known &&
+        (collection.items.length === 0 ? (
+          <p>{say("maint.auditEmpty")}</p>
+        ) : (
+          <ol className="mw-list">
+            {collection.items.map((event) => (
+              <li className="mw-audit-row" key={event.id}>
+                <strong>{auditWord(say, event.action)}</strong>
+                <span>
+                  {say("maint.by", { name: event.actorUsername })} ·{" "}
+                  {event.targetId}
+                </span>
+                <code className="mw-raw">
+                  {event.action} · {event.targetType}
+                </code>
+                <time dateTime={event.occurredAt}>
+                  {readableDate(event.occurredAt, write.time, say)}
+                </time>
+              </li>
+            ))}
+          </ol>
+        ))}
+      <LobbyCollectionPagination label={say("maint.audit")} {...collection} />
+    </section>
+  );
 }

@@ -1,3 +1,4 @@
+import { enableForCall } from "./captureForCall";
 import { enableDevice } from "./deviceFallback";
 import { mediaControlError, voiceConnectionError, type MediaControlSource } from "./mediaControlError";
 import type { RoomEvent, LocalTrack, LocalTrackPublication, RoomEventCallbacks, TrackEvent } from "livekit-client";
@@ -16,7 +17,7 @@ import { DEVICE_STOPPED_LABELS, MUTED_BY_COLLEAGUE_LABELS, type VoiceMediaStopRe
 export const VOICE_MEDIA_HOLD_MS = 30_000;
 export const VOICE_AUDIO_CAPTURE_OPTIONS = { autoGainControl: true, echoCancellation: true, noiseSuppression: true, voiceIsolation: true };
 
-type QueuedControl<R> = { generation: number; run: (room: R) => Promise<unknown>; finish: () => void; source?: MediaControlSource };
+type QueuedControl<R> = { generation: number; run: (room: R, signal: AbortSignal) => Promise<unknown>; finish: () => void; source?: MediaControlSource };
 
 export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   private target: VoiceTarget | null = null;
@@ -31,8 +32,9 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   private readonly ownSources: readonly string[];
   private generation = 0;
   private disposed = false;
+  private releaseSessionAccess: (() => void) | null = null;
   private suspended = false;
-  private suspensionReasons = new Set<"browser" | "realtime">();
+  private suspensionReasons = new Set<"browser" | "realtime" | "signIn">();
   private retries = 0;
   private abort: AbortController | null = null;
   private cancelRetry: (() => void) | null = null;
@@ -71,6 +73,12 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.ownSources = dependencies.screenElsewhere ? SOURCES_WITHOUT_SCREEN : RETAINABLE_TRACK_SOURCES;
     this.state.muted = dependencies.initialMuted ?? true;
     this.teardown = dependencies.previousTeardown ?? Promise.resolve();
+    this.releaseSessionAccess = dependencies.sessionAccess?.subscribe(allowed => {
+      if (!allowed) {
+        this.forgetMicrophone();
+        this.suspend("signIn", false);
+      } else this.resume(this.target, "signIn");
+    }) ?? null;
   }
 
   /**
@@ -122,6 +130,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   dispose(): Promise<void> {
     if (this.disposed) return this.teardown;
     this.disposed = true;
+    this.releaseSessionAccess?.();
+    this.releaseSessionAccess = null;
     this.cancelHold?.();
     this.cancelHold = null;
     this.heldTarget = null;
@@ -131,7 +141,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     return this.teardown;
   }
   /** keepMedia false: these people cannot come back to the same place, so camera, screen and microphone stop at once. */
-  suspend(reason: "browser" | "realtime" = "browser", keepMedia = true): void {
+  suspend(reason: "browser" | "realtime" | "signIn" = "browser", keepMedia = true): void {
     if (this.disposed) return;
     this.suspensionReasons.add(reason);
     this.log("suspend", { reason });
@@ -144,7 +154,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     this.localVideoActive = false;
     this.discardRetainedMedia("connection-lost");
   }
-  resume(target: VoiceTarget | null, reason: "browser" | "realtime" = "browser"): void {
+  resume(target: VoiceTarget | null, reason: "browser" | "realtime" | "signIn" = "browser"): void {
     if (this.disposed) return;
     if (!this.suspensionReasons.delete(reason)) return;
     if (this.suspensionReasons.size) return;
@@ -380,7 +390,14 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   private async enableMicrophone(room: R, generation: number): Promise<void> {
     let fallback: string | null = null;
     const stillWanted = await this.publishMicrophone(room, async () => {
-      fallback = await enableDevice("microphone", device => room.localParticipant.setMicrophoneEnabled(true, { ...VOICE_AUDIO_CAPTURE_OPTIONS, ...device }));
+      const participant = room.localParticipant, signal = this.abort?.signal;
+      fallback = await enableDevice("microphone", device => {
+        const audio = { ...VOICE_AUDIO_CAPTURE_OPTIONS, ...device };
+        return enableForCall(participant, "microphone", signal, {
+          capture: () => participant.createTracks?.({ audio }),
+          enable: () => participant.setMicrophoneEnabled(true, audio),
+        });
+      });
     });
     if (!stillWanted || !this.current(generation, room)) return;
     this.publish({ muted: false });
@@ -531,7 +548,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
     const stopped = publication.track && this.endedTracks.has(publication.track) ? source : undefined;
     this.listener.notice?.((stopped ? DEVICE_STOPPED_LABELS : MUTED_BY_COLLEAGUE_LABELS)[source], stopped);
   }
-  control(run: (room: R) => Promise<unknown>, source?: MediaControlSource): Promise<void> {
+  control(run: (room: R, signal: AbortSignal) => Promise<unknown>, source?: MediaControlSource): Promise<void> {
     if (!this.target || this.suspended || this.disposed) return Promise.resolve();
     return new Promise(resolve => {
       this.controls.push({ generation: this.generation, run, finish: resolve, source });
@@ -544,6 +561,7 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   }
   /** The microphone was on in this very conversation before the office line was lost, and only the loss has switched it off. */
   restoreMicrophone(): void {
+    if (this.suspensionReasons.has("signIn")) return;
     if (this.room) void this.setMuted(false);
     else if (this.target) this.publish({ muted: false });
   }
@@ -582,7 +600,8 @@ export class VoiceRoomSession<R extends VoiceRoom = VoiceRoom> {
   private async executeControl(control: QueuedControl<R>, room: R): Promise<void> {
     this.runningControl = control;
     try {
-      await control.run(room);
+      if (!this.abort) return;
+      await control.run(room, this.abort.signal);
       if (!this.current(control.generation, room)) return;
       this.publish({ error: null });
       this.localVideoActive = this.sendsVideo(room);

@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import { detectHumanoidBones } from "./humanoidBoneDetection";
 
+const SEATED_THIGH_ANGLE_RAD = -Math.PI / 2;
+const SEATED_SHIN_ANGLE_RAD = Math.PI / 2;
+export const SEATED_ROOT_OFFSET_M = -0.25;
+
 type JointPose = {
   bone: THREE.Object3D;
   rest: THREE.Quaternion;
@@ -140,10 +144,10 @@ function setPose(pose: JointPose | undefined, primary: number, secondary = 0) {
 }
 
 /** Lower Mixamo/VRM T-pose arms and add a small alternating gait to its humanoid rig. */
-export function updateProceduralHumanoidRig(rig: ProceduralHumanoidRig, phase: number, moving: boolean, sprinting: boolean, idleEnabled: boolean) {
-  const stride = moving ? Math.sin(phase) * (sprinting ? 0.48 : 0.31) : 0;
+export function updateProceduralHumanoidRig(rig: ProceduralHumanoidRig, phase: number, moving: boolean, seated: boolean, idleEnabled: boolean) {
+  const stride = moving ? Math.sin(phase) * 0.31 : 0;
   const armSwing = moving ? stride * 1.25 : idleEnabled ? Math.sin(phase) * 0.055 : 0;
-  const kneeBend = moving ? Math.max(0, Math.cos(phase)) * (sprinting ? 0.48 : 0.32) : 0;
+  const kneeBend = moving ? Math.max(0, Math.cos(phase)) * 0.32 : 0;
   const idleSway = idleEnabled && !moving ? Math.sin(phase) * 0.025 : 0;
 
   // The source packs use a consistent Mixamo local arm axis. Applying the
@@ -154,12 +158,21 @@ export function updateProceduralHumanoidRig(rig: ProceduralHumanoidRig, phase: n
   setPose(rig.leftForearm, 0.1);
   setPose(rig.rightForearm, -0.1);
 
+  if (seated) {
+    setPose(rig.leftLeg, SEATED_THIGH_ANGLE_RAD);
+    setPose(rig.rightLeg, SEATED_THIGH_ANGLE_RAD);
+    setPose(rig.leftShin, SEATED_SHIN_ANGLE_RAD);
+    setPose(rig.rightShin, SEATED_SHIN_ANGLE_RAD);
+    setPose(rig.leftFoot, 0);
+    setPose(rig.rightFoot, 0);
+    return;
+  }
   setPose(rig.leftLeg, stride);
   setPose(rig.rightLeg, -stride);
   setPose(rig.leftShin, kneeBend);
-  setPose(rig.rightShin, Math.max(0, -Math.cos(phase)) * (moving ? (sprinting ? 0.48 : 0.32) : 0));
+  setPose(rig.rightShin, Math.max(0, -Math.cos(phase)) * (moving ? 0.32 : 0));
   setPose(rig.leftFoot, -kneeBend * 0.45);
-  setPose(rig.rightFoot, -Math.max(0, -Math.cos(phase)) * (moving ? (sprinting ? 0.22 : 0.14) : 0));
+  setPose(rig.rightFoot, -Math.max(0, -Math.cos(phase)) * (moving ? 0.14 : 0));
 }
 
 export function poseProceduralHumanoidDance(rig: ProceduralHumanoidRig,

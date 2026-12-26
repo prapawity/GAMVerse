@@ -10,9 +10,6 @@ export const SHIP_PALETTE = {
   guideLight: "#6fe3ff",
   /** Guide lights of a small corridor. */
   guideLightDim: "#a9c3d6",
-  /** Glass of the garden dome and the light frame of the sports deck. */
-  domeGlass: "#bfeaff",
-  domeFrame: "#8fdcff",
   /** Sliding door leaf and its inset panel (doors used to be timber). */
   doorPanel: "#5b6675",
   doorInset: "#7f8b99",

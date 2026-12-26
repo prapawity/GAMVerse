@@ -1,3 +1,5 @@
+export { VehicleCollisionIndex, vehiclePoseOverrides, type VehiclePose, type VehiclePoseSource } from "./vehicleCollisionIndex.js";
+export { ghostCollisionWorld } from "./ghostCollision.js";
 export { AIRFIELD_PAD_RADIUS_M, CIVIC_TRACK_WIDTH_M, campusCivicDesign } from "./campusCivicDesign.js";
 import { WEAPON_PRESETS } from "./weaponPresets.js";
 export * from "./weaponPresets.js";
@@ -5,6 +7,9 @@ export * from "./officeShareLinks.js";
 export * from "./propContent.js";
 export * from "./officeConnection.js";
 export * from "./travelSpeed.js";
+export * from "./rollingChair.js";
+export * from "./personSignals.js";
+export * from "./signalTime.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
 export * from "./voiceCheck.js";
@@ -23,13 +28,15 @@ export * from "./propInteraction.js";
 import { zoneAtWithExitMargin } from "./zoneMembership.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
 import { arrivalPlaces } from "./arrivalPlaces.js";
+export * from "./village/transfer.js";
+export { moveOfficeToVillage, type MovedOffice, type MoveOptions } from "./village/moveOffice.js";
 export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
 export { teamHouses, type HouseDesk, type TeamHouse } from "./village/teamHouses.js";
 export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
 export * from "./walkGrid.js";
 import { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 import { terrainBlockers } from "./surfaces/terrainBlockers.js";
-import type { MovementInput } from "./inputDelivery.js";
+import { isMovementSequence, type MovementInput } from "./inputDelivery.js";
 import { schema, t } from "@colyseus/schema";
 import { CAMPUS_LAYOUT, campusPropPlacements } from "./campusLayout.js";
 import { readRoomLayout, roomPropCollisionClearanceRadius, roomPropCollisionFootprint } from "./roomLayout.js";
@@ -53,7 +60,7 @@ export { keepStoredGround, withExplicitGround } from "./mapGroundSave.js";
 export type { RoomPropDefinition } from "./roomLayout.js";
 export type { OfficePropsSnapshot, RoomLayout, RoomLayoutDoor, RoomLayoutFloor, RoomLayoutProp, RoomLayoutWall, RoomLayoutZone, RoomLayoutZoneKind } from "./roomLayout.js";
 
-export { INPUT_MIN_INTERVAL_MS, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, CONNECTION_GRACE_MS, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "./inputDelivery.js";
+export { isMovementSequence, INPUT_MIN_INTERVAL_MS, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, CONNECTION_GRACE_MS, RECONNECTION_SEAT_TIMEOUT_SECONDS } from "./inputDelivery.js";
 export type { MovementInput } from "./inputDelivery.js";
 export { FULL_TURN_RAD, shortestAngleDelta, lerpAngle } from "./angles.js";
 export { resolvePlayerFacing } from "./playerFacing.js";
@@ -423,6 +430,11 @@ export const PlayerState = schema(
     markerX: t.float32(),
     markerZ: t.float32(),
     markerRotation: t.float32(),
+    rollingChair: t.boolean().default(false),
+    gestureId: t.string().default(""),
+    gestureStartedAtMs: t.float64().default(0),
+    handThingId: t.string().default(""),
+    lastMoveSeq: t.uint32().default(0).view(PLAYER_SPATIAL_VIEW_TAG),
   },
   "PlayerState",
 );
@@ -609,6 +621,7 @@ export function isValidMovementInput(value: unknown): value is MovementInput {
     Math.abs(input.x) <= 1 &&
     Math.abs(input.z) <= 1 &&
     (input.sprint === undefined || typeof input.sprint === "boolean") &&
+    (input.moveSeq === undefined || (isMovementSequence(input.moveSeq) && input.moveSeq > 0)) &&
     (input.facingYaw === undefined || (typeof input.facingYaw === "number" && Number.isFinite(input.facingYaw)))
   );
 }

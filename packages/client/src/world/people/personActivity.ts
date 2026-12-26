@@ -8,9 +8,9 @@ const STRIDE_M = 1.7, MAX_STRIDES_PER_S = 1.9;
 /** @returns the place in the stride, 0..1, after walking `distanceM`. */
 export const advanceStride = (stride: number, distanceM: number, deltaS: number) => (stride + Math.min(distanceM / STRIDE_M, deltaS * MAX_STRIDES_PER_S)) % 1;
 
-export type SeenPerson = { moving: boolean; sprinting?: boolean; seated: boolean; working?: boolean; lying: boolean; dancing: boolean; handRaised?: boolean; stride: number } & Pick<PersonActivity, "talking" | "gesture" | "thing">;
+export type SeenPerson = { moving: boolean; seated: boolean; working?: boolean; lying: boolean; dancing: boolean; handRaised?: boolean; stride: number } & Pick<PersonActivity, "talking" | "gesture" | "thing">;
 
 /** What somebody's body does, from what the room tells about them. */
-export function personActivity({ moving, sprinting, seated, working, lying, dancing, handRaised, stride, talking, gesture, thing }: SeenPerson): PersonActivity {
-  return { motion: lying ? "sleep" : seated ? "sit" : moving ? (sprinting ? "run" : "walk") : "stand", stride, dancing, handRaised, working, talking, gesture, thing };
+export function personActivity({ moving, seated, working, lying, dancing, handRaised, stride, talking, gesture, thing }: SeenPerson): PersonActivity {
+  return { motion: lying ? "sleep" : seated ? "sit" : moving ? "walk" : "stand", stride, dancing, handRaised, working, talking, gesture, thing };
 }

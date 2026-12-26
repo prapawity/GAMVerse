@@ -106,3 +106,39 @@ test("news about a booking reaches the person it belongs to, and nobody else", a
     assert.equal(f.sent.filter(entry => entry.event === BOOKING_NOTICES_EVENT).length, 1);
   } finally { f.cleanup(); }
 });
+
+test("a single ended sign-in closes its active or reconnecting room and preserves another sign-in", async () => {
+  for (const dropped of [false, true]) {
+    const ended = await fixture(dropped ? 61 : 60);
+    const kept = await fixture(dropped ? 63 : 62);
+    let rejectedSeats = 0;
+    try {
+      kept.internals.sessionSecurity.activate("alice", "s1", "token-other-sign-in");
+      kept.answers.tokens = new Set(["token-alice", "token-other-sign-in"]);
+      if (dropped) {
+        mock.method(ended.room, "allowReconnection", () =>
+          Object.assign(new Promise(() => {}), {
+            reject() {
+              rejectedSeats++;
+            },
+          }),
+        );
+        const client = ended.room.clients[0]!;
+        ended.room.onDrop(client, 1006);
+      }
+      kept.answers.tokens = new Set(["token-other-sign-in"]);
+      await OfficeRoom.recheckMember("alice");
+      assert.deepEqual(ended.left, [SIGN_IN_CHANGED_CLOSE_CODE]);
+      assert.deepEqual(kept.left, [], "another cookie for the same username remains authorized");
+      if (dropped) {
+        assert.equal(rejectedSeats, 1, "the ended token cannot keep its reconnection reservation");
+        await ended.room.onReconnect(ended.room.clients[0]!);
+        assert.equal(ended.left.at(-1), SIGN_IN_CHANGED_CLOSE_CODE);
+        assert.equal(ended.room.state.players.get("s1")!.presence, "away");
+      }
+    } finally {
+      ended.cleanup();
+      kept.cleanup();
+    }
+  }
+});

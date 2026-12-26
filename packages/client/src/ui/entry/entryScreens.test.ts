@@ -176,3 +176,11 @@ test("a blocked mic and a blocked camera are both told, with the way to allow th
   assert.doesNotMatch(page("blocked", null), /does not allow the camera/);
   assert.doesNotMatch(page(null, "missing"), /Press the lock/);
 });
+
+
+test("the reset-page logout notifies siblings only after a successful server answer", async () => {
+  let notices = 0; const notify = () => { notices++; };
+  assert.deepEqual(await signOtherPersonOut("", answering(new Response(null, { status: 204 })), notify), { step: "signIn" });
+  assert.equal(notices, 1);
+  await signOtherPersonOut("", answering(new Response(null, { status: 500 })), notify); assert.equal(notices, 1);
+});

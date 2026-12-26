@@ -1,3 +1,4 @@
+import { acceptAuthenticatedUser, completeFreshSignIn, takeGoogleSignIn } from "./auth/authenticatedSession";
 import { CreateOfficeButton } from "./workspace/CreateOfficeButton";
 import { useOfficeCreationAvailability } from "./workspace/useOfficeCreationAvailability";
 import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft";
@@ -540,8 +541,8 @@ export function OfficeApp() {
   }, [authUser?.username]);
 
   const accountLoad = usePatientLoad(authReady || resetLinkToken ? null : "account", (signal) => readAccount<AuthUser>(endpoint, { signal }), (answer) => {
-    if (answer.user) { rememberSignedIn(true); setInitialLobbyLoading(true); setAuthUser(answer.user); }
-    else setEntryNotice((shown) => noticeAtSignIn(shown, answer.paused));
+    if (answer.user) { rememberSignedIn(true); setInitialLobbyLoading(true); acceptAuthenticatedUser(answer.user, setAuthUser); }
+    else { takeGoogleSignIn(); setEntryNotice((shown) => noticeAtSignIn(shown, answer.paused)); }
     setAuthReady(true);
   }, ACCOUNT_WORDS.notLoaded);
 
@@ -554,14 +555,11 @@ export function OfficeApp() {
     leaveAddress();
   }, [authUser?.role, normalizedRoutePath]);
 
-  const completeSignIn = (user: AuthUser) => {
-    positionStorageEpochRef.current += 1;
-    clearLastOfficePositions();
-    rememberSignedIn(true);
-    setEntryNotice(null);
-    setInitialLobbyLoading(true);
-    setAuthUser(user);
-  };
+  const completeSignIn = (user: AuthUser) => completeFreshSignIn(user, {
+    resetPositions: () => { positionStorageEpochRef.current += 1; clearLastOfficePositions(); },
+    remember: () => rememberSignedIn(true), clearNotice: () => setEntryNotice(null),
+    showLoading: () => setInitialLobbyLoading(true), showUser: setAuthUser,
+  });
 
   const submitAuth = async (submission: AuthSubmission) => {
     setAuthBusy(true);
@@ -1024,8 +1022,8 @@ export function OfficeApp() {
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, [meetingEntry, meetingTargetZoneId, status, activeOffice?.id, officeMapLayout, journeys.toPlace]);
 
-  const switchCamera = (on: boolean) => voiceSessionRef.current?.control(async (room) => {
-    const notice = await setCamera(room, on, cameraBackgroundModeRef.current);
+  const switchCamera = (on: boolean) => voiceSessionRef.current?.control(async (room, signal) => {
+    const notice = await setCamera(room, on, cameraBackgroundModeRef.current, signal);
     if (notice) setVoiceMediaNotice(notice);
   }, "camera");
 

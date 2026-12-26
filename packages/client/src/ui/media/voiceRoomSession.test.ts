@@ -1,3 +1,4 @@
+import { SessionMediaAccess } from "./sessionMediaAccess";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mediaControlError } from "./mediaControlError";
@@ -849,4 +850,107 @@ test("when the office gives the place away, camera and screen stop at once; the 
   assert.equal(stopped.value, true); assert.equal(mic.mediaStreamTrack.readyState, "ended"); assert.deepEqual(reasons, ["connection-lost"]);
   f.session.resume(target, "realtime"); await flush(); f.rooms[1]!.ready(); await flush();
   assert.deepEqual(f.rooms[1]!.publishedTracks, []); assert.equal(f.states.at(-1)?.muted, false); assert.ok(f.rooms[1]!.microphone.includes(true));
+});
+
+test("confirmed sign-in loss stops held devices and blocks reconnect and controls until a muted restoration", async () => {
+  for (const kind of ["meeting", "spotlight"] as const) {
+    const access = new SessionMediaAccess();
+    const f = fixture((dependencies, listener) =>
+      officeMedia.createOfficeMediaSession(
+        { ...dependencies, sessionAccess: access, screenElsewhere: true },
+        listener,
+      ),
+    );
+    f.session.setTarget({ ...target, kind });
+    await flush();
+    f.rooms[0]!.ready();
+    await flush();
+    await f.session.setMuted(false);
+    const stopped: string[] = [];
+    for (const [source, type] of [
+      ["camera", "video"],
+      ["microphone", "audio"],
+    ] as const) {
+      f.rooms[0]!.localParticipant[`${type}TrackPublications`].set(source, {
+        source,
+        isMuted: false,
+        track: {
+          kind: type,
+          mediaStreamTrack: { readyState: "live" },
+          stop() {
+            stopped.push(source);
+          },
+        },
+      });
+    }
+    f.session.suspend("realtime");
+    access.set(false);
+    assert.deepEqual(stopped.sort(), ["camera", "microphone"]);
+    assert.equal(f.states.at(-1)?.connected, false);
+    assert.equal(f.states.at(-1)?.muted, true);
+    f.session.resume({ ...target, kind }, "realtime");
+    f.session.restoreMicrophone();
+    f.session.retryNow();
+    f.session.reconnect();
+    let ran = false;
+    await f.session.control(async () => {
+      ran = true;
+    });
+    await flush();
+    assert.equal(ran, false);
+    assert.equal(f.rooms.length, 1);
+    access.set(true);
+    await flush();
+    assert.equal(f.rooms.length, 2);
+    f.rooms[1]!.ready();
+    await flush();
+    assert.equal(f.states.at(-1)?.connected, true);
+    assert.equal(f.states.at(-1)?.muted, true);
+    assert.equal(f.rooms[1]!.publishedTracks.length, 0);
+    await f.session.dispose();
+  }
+});
+
+test("a pending join cannot return after confirmed sign-in loss, including page resume", async () => {
+  const access = new SessionMediaAccess();
+  const f = fixture((dependencies, listener) =>
+    officeMedia.createOfficeMediaSession(
+      { ...dependencies, sessionAccess: access },
+      listener,
+    ),
+  );
+  f.session.setTarget(target);
+  await flush();
+  access.set(false);
+  f.rooms[0]!.ready();
+  f.session.resume(target, "browser");
+  f.session.setTarget({ ...target, id: "B" });
+  await flush();
+  assert.equal(f.states.at(-1)?.connected, false);
+  assert.equal(f.rooms.length, 1);
+  assert.equal(f.timers.length, 0);
+  await f.session.dispose();
+  access.set(true);
+  await flush();
+  assert.equal(f.rooms.length, 1);
+});
+
+test("a microphone permission answered after confirmed sign-out releases the track without publishing it", async () => {
+  const access = new SessionMediaAccess();
+  const f = fixture((dependencies, listener) => officeMedia.createOfficeMediaSession({ ...dependencies, sessionAccess: access }, listener));
+  await join(f);
+  const room = f.rooms[0]!;
+  let accept!: (tracks: unknown[]) => void;
+  room.localParticipant.createTracks = () => new Promise(done => { accept = done; });
+  const request = f.session.setMuted(false);
+  await flush();
+  access.set(false);
+  let stopped = false;
+  accept([{ mediaStreamTrack: { readyState: "live" }, stop: () => { stopped = true; } }]);
+  await request;
+  await flush();
+  assert.ok(stopped);
+  assert.deepEqual(room.publishedTracks, []);
+  assert.equal(f.states.at(-1)?.muted, true);
+  await f.session.dispose();
 });

@@ -7,7 +7,7 @@ import test, { after, before, beforeEach } from "node:test";
 import { readVoiceAccessEnded, VOICE_ACCESS_ENDED_TOPIC } from "@gammyverse/shared";
 import { createTestDatabase, SKIP_WITHOUT_DATABASE } from "../infra/testDatabase.js";
 
-// The real processes with a stand-in for LiveKit. The realtime service is away, as in a restart, except in the last test.
+// The real processes with a stand-in for LiveKit. The realtime service is away, as in a restart, except in the restart test.
 const skip = SKIP_WITHOUT_DATABASE, ORIGIN = "http://localhost:5173", PASSWORD = "correct-horse-1", TOKEN = "t".repeat(40);
 const START_LIMIT_MS = 40_000, AT_ONCE_MS = 1_500, ANSWER_LIMIT_MS = 2_500, CLOSED_PORT = 9;
 const testDatabase = skip ? null : await createTestDatabase();
@@ -68,6 +68,8 @@ beforeEach(async () => {
   // A new API each time: the one before still looks after its last removal.
   stopAll(); api = await start("api", voice);
   hanging = false; told.length = 0;
+  // The deletion case archives Garden House. Other cases need both test offices to be active.
+  await database!.query("UPDATE app_offices SET archived_at = NULL, purge_after = NULL WHERE id = $1 AND archived_at IS NOT NULL", [officeId]);
   await database!.query("UPDATE app_users SET suspended_at = NULL, (password_salt, password_hash) = (SELECT password_salt, password_hash FROM app_users WHERE username = 'nok')");
   for (const name of NAMES) await signIn(name);
   for (const office of [officeId, otherOfficeId]) await database!.query("INSERT INTO app_office_memberships(office_id, username, role) VALUES ($1, 'somchai', 'user') ON CONFLICT DO NOTHING", [office]);
@@ -122,4 +124,18 @@ test("a realtime service that has just started takes out who lost access while i
   await start("realtime", voice);
   await until(() => !inside(elsewhere).includes("somchai"), "still in the voice room");
   assert.deepEqual(inside(elsewhere), ["keeper", "manee"]);
+});
+
+test("ordinary sign-out ends only that sign-in's voice in every office while realtime is away", { skip, timeout: 60_000 }, async () => {
+  const old = { ...people.somchai! };
+  const other = (await loginAccount("somchai", PASSWORD)) as { sessionToken: string };
+  const otherIdentity = liveKitIdentity("somchai", other.sessionToken);
+  for (const room of [talk, meeting, elsewhere]) rooms.get(room)!.add(otherIdentity);
+  const response = await ask("somchai", "POST", "/auth/logout");
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get("set-cookie") ?? "", /gv_session=;/);
+  await until(() => ![talk, meeting, elsewhere].some((room) => rooms.get(room)!.has(old.identity)), "signed-out voice stayed connected");
+  for (const room of [talk, meeting, elsewhere]) assert.ok(rooms.get(room)!.has(otherIdentity), "another sign-in still has access");
+  assert.equal((await ask("somchai", "GET", "/auth/me")).status, 401);
+  assert.equal((await ask("somchai", "POST", "/auth/logout")).status, 204, "repeating sign-out with the ended cookie stays safe");
 });

@@ -1,3 +1,5 @@
+import { withTenTeamNames } from "../../tenTeamLabels";
+import { useShownSettings } from "../../settings/browserSettings";
 import { chairRide } from "./chairRide";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { availabilityPolicy, type RoomLayout, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
@@ -39,7 +41,7 @@ import { shareMatter } from "./ownShare";
 import { officeFrameState, whyNoVoice, type OfficeRole, type OfficeSource } from "./officeFrameState";
 import { withCampusNames } from "../places/campusNames";
 import { shownZones } from "../places/shownZones";
-import { walkablePlaces, type WalkablePlace } from "../places/walkablePlaces";
+import { destinationPlaceName, walkablePlaces, type WalkablePlace } from "../places/walkablePlaces";
 import { officeFrameWishes, type OfficeActs } from "./officeFrameWishes";
 import { nameOf, stateOf, type Here, type OfficePerson } from "./people";
 import { CameraPicture, MyScreenPicture, PictureShelf, SharedPicture, TrialPicture } from "./pictures";
@@ -95,12 +97,13 @@ const SEND_PROBLEMS = { tooFast: ["chat.tooFast"], readerGone: ["chat.readerGone
 /** One office in its frame: brings together what line, tracks and server say, and hands on what the person wants. The rules are in the pure modules beside it. */
 export function OfficeStage(props: OfficeStageProps) {
   const { ui, endpoint, office, user, line, here, layout, conversations, journeys, social, recording, viewer, voice, devices, acts, myStatus } = props;
+  const { language } = useShownSettings();
   const say = useWords(), me = user.username, lost = line.status !== "connected", quiet = availabilityPolicy(myStatus).suppressInterruptions;
   const nowMs = useNow(lost), [shelf] = useState(() => new PictureShelf()), [day, setDay] = useState(() => startOfDay(Date.now())), dayMs = Math.max(day, startOfDay(nowMs));
   // Another office begins with nothing open and nothing said.
   const { open, showChat, setWhole, setDone } = ui;
   useEffect(() => () => { open(null); showChat(null); setWhole(false); setDone(null); }, [open, showChat, setWhole, setDone]);
-  const named = useMemo(() => layout && withCampusNames(layout, say), [layout, say]), places = useMemo(() => named ? walkablePlaces(named) : NO_PLACES, [named]);
+  const named = useMemo(() => layout && withTenTeamNames(withCampusNames(layout, say), language), [layout, say, language]), places = useMemo(() => named ? walkablePlaces(named, language) : NO_PLACES, [named, language]);
   const zones = useMemo(() => shownZones(named?.zones ?? NO_ZONES, places, (name) => say("place.tableOf", { name })), [named, places, say]);
   const [, lookAgain] = useState(0);
   useEffect(() => { const timer = window.setInterval(() => lookAgain((count) => count + 1), PLACES_EVERY_MS); return () => window.clearInterval(timer); }, []);
@@ -146,7 +149,7 @@ export function OfficeStage(props: OfficeStageProps) {
   const voiceWhileLost = useVoiceWhileLost(lost, voice.held);
   const voiceLine = useVoiceNotice({ busy: voice.busy, reconnecting: voice.reconnecting, problem: voice.problem, microphone: voice.micAfterLoss, canTurnOn: noVoice === null, voiceOff: statusVoice === "off" });
   const all = mattersOf({
-    mySession: line.mySession ?? "", myState: stateOf(myStatus), soundHeld: voice.soundBlocked, journey: journeys.view,
+    mySession: line.mySession ?? "", myState: stateOf(myStatus), soundHeld: voice.soundBlocked, journey: { ...journeys.view, place: destinationPlaceName(journeys.view.destination, places) },
     following: props.following && { person: here.find(([session]) => session === props.following!.sessionId)?.[1].username ?? props.following.sessionId, name: props.following.name }, followers: quiet ? [] : props.followers,
     waves: quiet ? [] : props.waves, offers: meetOffers.offers, offersNowMs: meetOffers.nowMs, meetNotice: meetOffers.notice, meetError: meetOffers.error,
     room: { snapshot: door, name: door ? speakPlace(zones.find((zone) => zone.id === door.zoneId)) : "", error: privateAccess.error }, recording,

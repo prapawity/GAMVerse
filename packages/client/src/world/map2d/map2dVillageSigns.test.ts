@@ -125,3 +125,46 @@ test("the plate of a desk on the near wall moves out from behind the chairs of t
   assert.deepEqual(hidden.map(({ text }) => text), []);
   assert.ok(plates.length > 10 && chairs.length > 3, `${plates.length} plates, ${chairs.length} chairs`);
 });
+
+for (const seed of [1, 7, 101]) test(`paired team buildings have separate readable boards on their own walls, seed ${seed}`, () => {
+  const map = generateVillage({ teamCount: 10, peoplePerTeam: 14, variant: "ten-teams-fourteen", seed, teamNames: Array(10).fill("Customer Care") }).layout;
+  const p = { ...view(32), widthPx: 20_000, heightPx: 20_000 };
+  const signs = placeVillageSigns(pen, p, map);
+  assert.equal(signs.filter(sign => /^Meeting \d{2}/.test(sign.text)).length, 10);
+  assert.equal(signs.filter(sign => /^Team \d{2}/.test(sign.text)).length, 10);
+  for (let team = 1; team <= 10; team += 1) {
+    const number = String(team).padStart(2, "0"), office = map.floors!.filter(f => f.id.startsWith(`team-${team}-offices-floor`));
+    const board = signs.find(sign => sign.text.startsWith(`Team ${number}`))!;
+    const centerX = (board.leftPx + board.widthPx / 2 - p.widthPx / 2) / p.pxPerM;
+    assert(office.some(f => Math.abs(centerX - f.x) < f.width / 2), `team ${number} sign stays on its office`);
+    assert(signs.find(sign => sign.text === `Meeting ${number} · 14 seats`));
+  }
+  for (const [i, sign] of signs.entries()) for (const other of signs.slice(i + 1)) assert(!overlap(sign, other), `${sign.text} overlaps ${other.text}`);
+});
+
+for (const seed of [1, 7, 101]) test(`paired buildings keep twenty separate boards with duplicate long names, seed ${seed}`, () => {
+  const map = generateVillage({ teamCount: 10, peoplePerTeam: 14, variant: "ten-teams-fourteen", seed, teamNames: Array(10).fill("Customer experience") }).layout;
+  for (const pxPerM of [6, 8, 12, 24]) {
+    const p = { ...view(pxPerM), widthPx: 20_000, heightPx: 20_000 }, signs = placeVillageSigns(pen, p, map);
+    assert.equal(signs.filter(s => /^Team \d{2}/.test(s.text)).length, 10, `team boards at ${pxPerM}`);
+    assert.equal(signs.filter(s => /^Meeting \d{2}/.test(s.text)).length, 10, `meeting boards at ${pxPerM}`);
+    assert(signs.every(s => !s.text.includes("…")), "the role and number are never cut");
+    for (const [i, sign] of signs.entries()) for (const other of signs.slice(i + 1)) assert(!overlap(sign, other), `${pxPerM}: ${sign.text} overlaps ${other.text}`);
+  }
+});
+
+test("paired boards use the chosen language and actual room capacity", async () => {
+  const { personSettings } = await import("../../settings/browserSettings");
+  const previous = personSettings.shown().language;
+  try {
+    const map = generateVillage({ teamCount: 10, peoplePerTeam: 14, variant: "ten-teams-fourteen", seed: 7, teamNames: Array(10).fill("ฝ่ายดูแลลูกค้า") }).layout;
+    const p = { ...view(48), widthPx: 20_000, heightPx: 20_000 };
+    personSettings.change({ language: "th" });
+    assert.equal(placeVillageSigns(pen, p, map).filter(s => /^ประชุม \d{2} · 14 ที่นั่ง/.test(s.text)).length, 10);
+    personSettings.change({ language: "en" });
+    assert.equal(placeVillageSigns(pen, p, map).filter(s => /^Meeting \d{2} · 14 seats/.test(s.text)).length, 10);
+    const room = map.zones.find(z => z.id === "team-1-table")!;
+    const chair = map.props.find(p => roomPropDefinition(p.asset)?.interaction === "sit" && Math.abs(p.x - room.x) < room.width / 2 && Math.abs(p.z - room.z) < room.depth / 2)!;
+    assert(placeVillageSigns(pen, p, { ...map, props: map.props.filter(p => p !== chair) }).some(s => s.text === "Meeting 01 · 13 seats"));
+  } finally { personSettings.change({ language: previous }); }
+});

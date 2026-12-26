@@ -35,7 +35,7 @@ export interface OfficeSource {
   loudnessOf(username: string): number; pictureOf(characterId: string): string | null; speak(said: Said): string;
 }
 /** What is open in this window; nobody else sees it. */
-export interface OpenNow { readonly panel: PanelName | null; readonly chosen: string | null; readonly whole: boolean; readonly large: Large | null; readonly todayShown: boolean; readonly sharedShown: boolean; readonly done: Done | null }
+export interface OpenNow { readonly roomsStart?: "book" | "walk"; readonly panel: PanelName | null; readonly chosen: string | null; readonly whole: boolean; readonly large: Large | null; readonly todayShown: boolean; readonly sharedShown: boolean; readonly done: Done | null }
 
 const RUNS_OFFICE: ReadonlySet<OfficeRole> = new Set(["owner", "admin", "maintainer"]), LEADS_TALKS: ReadonlySet<OfficeRole> = new Set(["owner", "admin"]);
 export const runsOffice = (role: OfficeRole): boolean => RUNS_OFFICE.has(role);
@@ -70,7 +70,7 @@ export function officeFrameState(source: OfficeSource, open: OpenNow, before: Fr
     large: largeOf(open.large, talk, me.username), matters: source.matters, done: open.done, appointments: appointmentsToday(source.reservations, me.username, nowMs), todayShown: open.todayShown, chat: source.chats(people), open: open.panel,
     // Whoever has not come yet is no news: until the first picture of the office is there, nobody is known.
     people: lost && here.length === 0 ? { state: "offline" } : { state: "ready", items: people }, chosen: open.chosen,
-    booking: { dayMs: source.dayMs, rooms: roomsOf(source.reservations, source.zones, source.seats), mine: bookingsToManage(source.reservations, me.username, nowMs, runs), busy: source.bookingBusy, problem: null, done: source.booked },
+    booking: { initialTab: open.roomsStart ?? "book", dayMs: source.dayMs, rooms: roomsOf(source.reservations, source.zones, source.seats), mine: bookingsToManage(source.reservations, me.username, nowMs, runs), busy: source.bookingBusy, problem: null, done: source.booked },
     map: { view: source.look.view === "2d" ? "2d" : source.throughEyes ? "eyes" : "3d", whole: open.whole, chairRide: source.chairRide ?? null, behindMe: source.look.view === "2d" || source.throughEyes ? null : source.look.behindMe, has3d: source.look.has3d },
     places: source.places, furnish: source.furnish, settings: { ...source.settings, level: 0 }, account: { signInName: me.username, google: me.google, mayInstall: me.mayInstall }, invite: source.invite, missed: source.missed,
     may: { invite: runs, furnish: runs, runOffice: runs, lookAfterSystem: me.maintainer, speakToAll: leads, hostTalk: leads && people.length > 0, record: conversation?.kind === "meeting" },

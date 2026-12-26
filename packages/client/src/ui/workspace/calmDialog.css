@@ -1,3 +1,4 @@
+@import "./createOfficeDialog.css";
 /* The windows over the office, in the look of the panels. Rows are as high as what stands in them: a row with a least height would be cut to it. */
 /* The windows over the office, in the look of the panels. Letters grow by rem here, so the enlargement of the older windows is off. */
 :root .workspace-dialog.calm-dialog { box-sizing: border-box; zoom: 1; width: min(36rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); padding: 0; overflow: hidden; border: 1px solid var(--edge); border-radius: var(--round-l); background: var(--panel); color: var(--ink); font: 400 var(--t-text)/var(--lh) var(--font); box-shadow: var(--shade); }

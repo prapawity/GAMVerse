@@ -1,3 +1,4 @@
+import { personSettings } from "../../settings/browserSettings";
 import { type RoomLayout } from "@gammyverse/shared";
 import {
   MAP2D_BITMAP_MAX_EDGE_PX,
@@ -19,7 +20,7 @@ export function map2dStaticCacheKey(
   const staticLayout = layout ? { ...layout, props: [] } : null;
   for (const character of JSON.stringify(staticLayout))
     hash = Math.imul(hash ^ character.charCodeAt(0), HASH_MULTIPLIER);
-  return `${presentation}:${hash >>> 0}:${configVersion}`;
+  return `${presentation}:${hash >>> 0}:${configVersion}${presentation === "simplified" ? `:${personSettings.shown().language}` : ""}`;
 }
 export class Map2dStaticLayer {
   readonly canvas: HTMLCanvasElement;
@@ -42,7 +43,7 @@ export class Map2dStaticLayer {
     pxPerM: number,
     presentation: Map2dPresentation = "immersive",
   ): void {
-    const inputs = `${presentation}:${configVersion}:${widthM}:${depthM}`;
+    const inputs = `${presentation}:${configVersion}:${widthM}:${depthM}${presentation === "simplified" ? `:${personSettings.shown().language}` : ""}`;
     if (layout === this.previousLayout && inputs === this.previousInputs)
       return;
     this.previousLayout = layout;

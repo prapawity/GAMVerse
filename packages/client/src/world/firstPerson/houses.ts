@@ -1,4 +1,6 @@
 import { FLOOR_LOOKS, groundHeight, type RoomLayout, type RoomLayoutWall } from "@gammyverse/shared";
+import { personSettings } from "../../settings/browserSettings";
+import { tenTeamLabels, tenTeamPlaces, meetingSignLabel } from "../../tenTeamLabels";
 import { groupTeamZones } from "../../teamZones";
 
 // Finds the houses of a map: floors with walls around them. Only they get a roof.
@@ -8,7 +10,7 @@ import { groupTeamZones } from "../../teamZones";
  * one. A house with wings or a bay has several, all with the same `building`.
  */
 export type House = { building: number; x: number; z: number; width: number; depth: number; baseY: number; topY: number; rooms: number; shared: boolean };
-export type HouseDoor = { x: number; z: number; /** Direction out of the house: one of ±x, ±z. */ out: readonly [number, number]; widthM: number; topY: number; wallThicknessM: number; label: string; open: boolean };
+export type HouseDoor = { x: number; z: number; /** Direction out of the house: one of ±x, ±z. */ out: readonly [number, number]; widthM: number; topY: number; wallThicknessM: number; label: string; labels?: Readonly<Record<"th" | "en", string>>; open: boolean };
 type Rect = { left: number; right: number; top: number; bottom: number };
 type Room = Rect & { baseY: number; topY: number; shared: boolean };
 
@@ -108,6 +110,11 @@ export function placeName(layout: Pick<RoomLayout, "zones">, x: number, z: numbe
 /** The doors that lead out of the houses, each with the name of the place behind it. */
 export function houseDoors(layout: RoomLayout, houses: readonly House[]): HouseDoor[] {
   const walls = new Map(layout.walls.map((wall) => [wall.id, wall]));
+  const english = new Map(tenTeamLabels(layout, "en")), thai = new Map(tenTeamLabels(layout, "th"));
+  for (const place of tenTeamPlaces(layout)) if (place.meetingZone) {
+    english.set(place.meetingId, meetingSignLabel(place.number, 0, "en", true));
+    thai.set(place.meetingId, meetingSignLabel(place.number, 0, "th", true));
+  }
   return layout.doors.flatMap((door): HouseDoor[] => {
     const wall = walls.get(door.wallId);
     if (!wall) return [];
@@ -117,7 +124,10 @@ export function houseDoors(layout: RoomLayout, houses: readonly House[]): HouseD
       const edge = flat ? near(z, rect.top, WALL_REACH_M) || near(z, rect.bottom, WALL_REACH_M) : near(x, rect.left, WALL_REACH_M) || near(x, rect.right, WALL_REACH_M);
       if (!inside || !edge) continue;
       const out: readonly [number, number] = flat ? [0, Math.sign(z - house.z) || 1] : [Math.sign(x - house.x) || 1, 0];
-      return [{ x, z, out, widthM: door.width, topY: house.topY, wallThicknessM: wall.thickness, label: placeName(layout, x - out[0] * 0.8, z - out[1] * 0.8, houses.filter((part) => part.building === house.building).map(rectOf)), open: door.kind === "opening" }];
+      const id = door.id.endsWith("-door-front") ? door.id.slice(0, -"-door-front".length) : door.id.endsWith("-table-door-s") ? door.id.slice(0, -"-door-s".length) : "";
+      const labels = english.has(id) ? { en: english.get(id)!, th: thai.get(id)! } : undefined;
+      const fallback = placeName(layout, x - out[0] * 0.8, z - out[1] * 0.8, houses.filter((part) => part.building === house.building).map(rectOf));
+      return [{ x, z, out, widthM: door.width, topY: house.topY, wallThicknessM: wall.thickness, ...(labels ? { labels } : {}), get label() { return labels?.[personSettings.shown().language] ?? fallback; }, open: door.kind === "opening" }];
     }
     return [];
   });

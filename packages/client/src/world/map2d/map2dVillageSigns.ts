@@ -1,4 +1,6 @@
 import { roomPropDefinition, teamHouses, WALL_REACH_M, wallPieces, type HouseDesk, type RoomLayout, type WallPiece } from "@gammyverse/shared";
+import { personSettings } from "../../settings/browserSettings";
+import { tenTeamSignPlaces } from "../tenTeamSigns";
 import { NAME_TAG } from "../people/personTag";
 import { fitName, type NameRect } from "../people/nameLayout";
 import { ROOM_SIGN } from "../roomSign";
@@ -33,9 +35,11 @@ const PLATE_ASIDE_M = 0.2;
 /** People stand on what lies on the floor, as on a rug. */
 const ON_FLOOR_DEPTH = -1.2e9, IN_FRONT_M = 0.002;
 const PERSON_HALF_WIDTH_M = 0.45, FAINT_ALPHA = 0.25;
+/** Separate the two neighbouring building boards when their far walls project almost onto the same row. */
+const MEETING_BOARD_GAP_PX = 10;
 
 /** A house, room or garden with its far side. */
-type Named = FarSide & { name: string; colour?: string; widthM: number };
+type Named = FarSide & { name: string; shortName?: string; role?: "team" | "meeting"; colour?: string; widthM: number };
 /** A desk with both of its places known, and the near wall that hides its front. `coveredM`: where something in front of that wall hides it. */
 type NamedDesk = Pick<HouseDesk, "number" | "owner"> & { seat: NonNullable<HouseDesk["seat"]>; desk: NonNullable<HouseDesk["desk"]>; wall?: WallPiece; coveredM?: readonly Stretch[] };
 type Names = { places: readonly Named[]; desks: readonly NamedDesk[]; /** Areas that have no other sign. */ zoneIds: ReadonlySet<string> };
@@ -74,14 +78,15 @@ export function platePlace(desk: Pick<Area, "x" | "width">, covered: readonly St
   return [desk.x, ...covered.flatMap(({ from, to }) => [from - half, to + half])].filter((x) => Math.abs(x - desk.x) <= most && free(x)).sort((a, b) => Math.abs(a - desk.x) - Math.abs(b - desk.x))[0] ?? desk.x;
 }
 
-const namesByLayout = new WeakMap<RoomLayout, Names | null>();
+const namesByLayout = new WeakMap<RoomLayout, {language: string; names: Names | null}>();
 /** What has a name in this village; null for maps from other generators. */
 function namesOf(layout: RoomLayout): Names | null {
-  const known = namesByLayout.get(layout);
-  if (known !== undefined) return known;
+  const language = personSettings.shown().language, known = namesByLayout.get(layout);
+  if (known?.language === language) return known.names;
   const houses = teamHouses(layout), across = houses.length ? wallPieces(layout).filter((piece) => piece.axis === "horizontal" && !piece.post) : [], pieces = across.filter((piece) => !piece.lowIn2d), near = across.filter((piece) => piece.lowIn2d);
   const zoneIds = new Set(houses.flatMap(({ tableId, desks }) => [tableId, ...desks.map(({ zoneId }) => zoneId)]));
-  const teams = houses.map((house) => named(layout, pieces, house.area, house.name, house.area.depth * ALCOVE_SHARE, house.colour));
+  const paired = tenTeamSignPlaces(layout, language);
+  const teams = paired.length ? paired.map(place => { const board = named(layout, pieces, place.area, place.text, place.kind === "team" ? place.area.depth * ALCOVE_SHARE : AT_EDGE_M, place.colour); return board && { ...board, shortName: place.shortText, role: place.kind }; }) : houses.map((house) => named(layout, pieces, house.area, house.name, house.area.depth * ALCOVE_SHARE, house.colour));
   const rooms = layout.zones.filter(({ id }) => !zoneIds.has(id)).flatMap((zone) => {
     // Nobody wants a board over a restroom; its picture and the list of places tell enough.
     if (zone.kind === "restroom") { zoneIds.add(zone.id); return []; }
@@ -95,7 +100,7 @@ function namesOf(layout: RoomLayout): Names | null {
     return [{ number, owner, seat, desk, ...(wall ? { wall, coveredM: coveredOnWall(layout, wall) } : {}) }];
   });
   const names = houses.length ? { places: [...teams.filter((team) => team !== null), ...rooms], desks, zoneIds } : null;
-  namesByLayout.set(layout, names);
+  namesByLayout.set(layout, { language, names });
   return names;
 }
 /** Whether the village signs name this area already, so that it needs no sign of its own. */
@@ -116,9 +121,18 @@ export function placeVillageSigns(ctx: CanvasRenderingContext2D, p: Map2dProject
     const text = cut ? fitName(place.name, mostPx, measure) : place.name, wide = measure(text);
     if (!text || wide > mostPx) return [];
     const widthPx = Math.round(wide) + extraPx, { wall, x, least, most } = boardPlace(place, widthPx / p.pxPerM), foot = worldToScreen(onLevelOf(p, wall, WALL_REACH_M), { x, z: wall.z - wall.thickness / 2 }), leftPx = Math.round(foot.x - widthPx / 2);
-    return [{ text, kind: place.colour ? "team" : "room", font, widthPx, heightPx, leftPx, leastPx: leftPx - Math.floor((x - least) * p.pxPerM), mostPx: leftPx + Math.floor((most - x) * p.pxPerM), topPx: Math.round(foot.y - wallFaceM(wall) * p.pxPerM) - heightPx, depth: Number.POSITIVE_INFINITY, ...(place.colour ? { colour: place.colour } : {}) }];
+    return [{ text, kind: place.role === "meeting" ? "room" : place.colour ? "team" : "room", font, widthPx, heightPx, leftPx, leastPx: leftPx - Math.floor((x - least) * p.pxPerM), mostPx: leftPx + Math.floor((most - x) * p.pxPerM), topPx: Math.round(foot.y - wallFaceM(wall) * p.pxPerM) - heightPx - (place.role === "meeting" ? MEETING_BOARD_GAP_PX : 0), depth: Number.POSITIVE_INFINITY, ...(place.colour ? { colour: place.colour } : {}) }];
   };
   const boards: VillageSign[] = placeBoards(names.places.map((place) => {
+    if (place.shortName) {
+      const compact = { ...place, name: place.shortName }, mostM = place.widthM;
+      const short = choiceOf(compact, "smallTeam", Math.max(mostM, WIDEST_BOARD_PX / p.pxPerM), false).map(choice => {
+        const foot = worldToScreen(p, { x: place.middle, z: 0 }), sidePx = Math.max(0, place.widthM / 2 - AT_EDGE_M) * p.pxPerM;
+        const leastPx = foot.x - sidePx - choice.widthPx / 2, mostPx = foot.x + sidePx - choice.widthPx / 2;
+        return { ...choice, leastPx, mostPx, leftPx: place.role === "meeting" ? place.middle < 0 ? leastPx : mostPx : choice.leftPx };
+      });
+      return { needed: true, choices: [...choiceOf(place, "smallTeam", mostM, false), ...short] };
+    }
     if (!place.colour) return { needed: false, choices: choiceOf(place, "room", place.widthM + ROOM_OVERHANG_M, false) };
     const mostM = Math.max(place.widthM, WIDEST_BOARD_PX / p.pxPerM);
     return { needed: true, choices: [...choiceOf(place, "team", mostM, false), ...choiceOf(place, "smallTeam", mostM, false), ...choiceOf(place, "smallTeam", place.widthM + CUT_TEAM_OVERHANG_M, true)] };

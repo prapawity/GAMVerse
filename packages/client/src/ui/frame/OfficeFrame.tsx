@@ -1,3 +1,5 @@
+import "./pairedTools.css";
+import { useCompactComposerViewport } from "./useCompactComposerViewport";
 import { SceneNoticeTarget } from "../../world/controls/sceneNotice";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useShownSettings } from "../../settings/browserSettings";
@@ -5,7 +7,7 @@ import { useWords } from "../words/useWords";
 import { ChatPanel } from "./ChatPanel";
 import { anyPicture as hasPicture, Faces } from "./Faces";
 import { FrameProvider, RoomProvider, useFrame, useWishes, type Drafts } from "./frameContext";
-import { facesPlace, frameRoom, type FrameRoom } from "./frameRoom";
+import { facesPlace, frameRoom, isShortPhoneLandscape, hasCompactPhoneTools, type FrameRoom } from "./frameRoom";
 import type { PanelName } from "./frameState";
 import { StepsProvider, useCardStep } from "./frameSteps";
 import type { FrameStore } from "./frameStore";
@@ -41,10 +43,19 @@ export function OfficeFrame({ store, wishes, views, drafts, editing = false }: O
 function useWindowRoom(): FrameRoom {
   const { letters } = useShownSettings(), [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   useEffect(() => {
-    const look = () => setSize({ width: window.innerWidth, height: window.innerHeight });
+    // After a phone rotates, only the visual viewport may report the final window size.
+    const viewport = window.visualViewport;
+    const look = () => {
+      const width = window.innerWidth, height = window.innerHeight;
+      setSize(old => old.width === width && old.height === height ? old : { width, height });
+    };
     look();
     window.addEventListener("resize", look);
-    return () => window.removeEventListener("resize", look);
+    viewport?.addEventListener("resize", look);
+    return () => {
+      window.removeEventListener("resize", look);
+      viewport?.removeEventListener("resize", look);
+    };
   }, []);
   return useMemo(() => frameRoom(size.width, size.height, letters), [size, letters]);
 }
@@ -57,6 +68,8 @@ const WIDE_PANELS: ReadonlySet<PanelName> = new Set(["rooms", "settings"]);
 
 function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom; map: ReactNode; walkPad: ReactNode; speech: ReactNode; editing: boolean }) {
   const say = useWords(), { letters } = useShownSettings(), frame = useRef<HTMLDivElement>(null), stage = useRef<HTMLElement>(null);
+  const numberedTeams = useFrame(state => state.places.some(place => place.teamNumber !== undefined)), mapTool = useFrame(state => state.map.whole || state.open === "rooms" || (room.phone && room.low && state.open === "menu") || (numberedTeams && state.open === "react" && isShortPhoneLandscape(room, window.innerWidth, window.innerHeight)));
+  useCompactComposerViewport(frame, numberedTeams && room.phone && room.tight);
   const open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), furnish = useFrame((state) => state.furnish);
   const today = useFrame((state) => state.todayShown), whole = useFrame((state) => state.map.whole), large = useFrame((state) => state.large) !== null && !editing && !furnish, everybody = useFrame((state) => state.large?.person === null), document = useFrame((state) => state.shared?.shown ?? false) && !large && !editing, asks = useCardStep() !== null;
   const anyPicture = useFrame(hasPicture), filled = document || large, [full, setFull] = useFullScreen(frame, filled);
@@ -73,8 +86,8 @@ function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom;
   const showsTools = !editing && !filled && !(room.phone && (panel || (asks && inTalk)));
   const pad = room.phone && !panel && !filled && !whole && open !== "leave" && !offline ? walkPad : null;
   useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${filled} ${whole} ${Boolean(furnish?.picked)} ${editing}`);
-  return <div ref={frame} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.short ? " is-short" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}${editing ? " is-editing" : ""}`}>
-    {!full && !editing && (!room.phone ? <OfficeRail /> : !((room.tight || (room.low && open === "react")) && panel) && <PhoneTop />)}
+  return <div ref={frame} data-compact-phone={hasCompactPhoneTools(room, window.innerWidth, window.innerHeight) || undefined} data-short-phone={isShortPhoneLandscape(room, window.innerWidth, window.innerHeight) || undefined} data-menu-open={open === "menu" || undefined} data-numbered-teams={numberedTeams || undefined} data-map-tool={mapTool || undefined} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.short ? " is-short" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}${editing ? " is-editing" : ""}`}>
+    {!full && !editing && (!room.phone ? <OfficeRail /> : ((numberedTeams && hasCompactPhoneTools(room, window.innerWidth, window.innerHeight)) || !((room.tight || (room.low && open === "react")) && panel)) && <PhoneTop />)}
     <main ref={stage} className="f-stage">
       <div className={`f-map${offline ? " is-offline" : ""}`} inert={!editing && (filled || whole || (room.phone && panel !== null))}><SceneNoticeTarget.Provider value={sceneNotice}>{map}</SceneNoticeTarget.Provider></div>
       <div className="f-over">

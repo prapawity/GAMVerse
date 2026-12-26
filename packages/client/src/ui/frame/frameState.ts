@@ -53,7 +53,7 @@ export interface FrameState {
 export const PANEL_NAMES = ["today", "people", "chat", "rooms", "menu", "me", "talk", "react", "settings", "furnish", "invite", "run", "missed", "help", "leave"] as const;
 export type PanelName = (typeof PANEL_NAMES)[number];
 
-export interface Place { readonly id: string; readonly name: string; readonly kind: "shared" | "meeting" | "team" | "restroom" }
+export interface Place { readonly teamNumber?: number; readonly id: string; readonly name: string; readonly kind: "shared" | "meeting" | "team" | "restroom" }
 
 export interface Large { readonly person: string | null }
 
@@ -138,7 +138,7 @@ export interface Person { readonly id: string; readonly name: string; readonly j
 
 /** The room or desk that I am in, with what I may do there. locked: null, I may not lock it. */
 export interface MyRoom { readonly name: string; readonly meeting: boolean; readonly locked: boolean | null }
-export interface Booking { readonly dayMs: number; readonly rooms: Listed<BookableRoom>; readonly mine: readonly Appointment[]; readonly busy: boolean; readonly problem: string | null; /** What I have just booked. It comes together with the new list of rooms, so that the panel knows that I have taken this time and nobody else. */ readonly done: Appointment | null }
+export interface Booking { readonly initialTab?: "book" | "walk"; readonly dayMs: number; readonly rooms: Listed<BookableRoom>; readonly mine: readonly Appointment[]; readonly busy: boolean; readonly problem: string | null; /** What I have just booked. It comes together with the new list of rooms, so that the panel knows that I have taken this time and nobody else. */ readonly done: Appointment | null }
 export interface BookableRoom { readonly id: string; readonly name: string; readonly seats: number; readonly taken: readonly Span[] }
 export interface Span { readonly fromMs: number; readonly toMs: number }
 

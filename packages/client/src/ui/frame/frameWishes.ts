@@ -1,3 +1,4 @@
+import type { RoomsTab } from "./roomEntry";
 import type { ReactNode } from "react";
 import type { MicrophoneAct } from "../media/microphoneNotice";
 import type { ShareAction } from "../media/share/shareView";
@@ -8,7 +9,7 @@ import type { PixelBox } from "./freePart";
 /** What the person wants. The frame never does it itself; the state changes when it has really happened. */
 export interface FrameWishes {
   setMic(on: boolean): void; setCamera(on: boolean): void; setShare(on: boolean): void; /** The answer about my own shared screen in the talk. */ ownScreen(act: ShareAction): void; hearOthers(on: boolean): void;
-  open(panel: PanelName | null): void; showToday(on: boolean): void; setMyState(state: PersonState): void;
+  open(panel: PanelName | null, roomsStart?: RoomsTab): void; showToday(on: boolean): void; setMyState(state: PersonState): void;
 
   choose(person: string | null): void; walkTo(person: string): void; write(person: string): void; askToCome(person: string): void; wave(person: string): void;
   follow(person: string | null): void; askToSpeakToAll(person: string): void; goToDeskOf(person: string): void; setLoudness(person: string, loudness: number): void;

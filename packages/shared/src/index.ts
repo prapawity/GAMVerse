@@ -34,6 +34,7 @@ export { tenTeamVillageEntries, type TenTeamVillageEntry } from "./village/tenTe
 export { TEN_TEAM_VILLAGE_VARIANT, TEN_TEAM_COUNT, TEN_TEAM_PEOPLE, villageVariantForOffice, villageTeamNumber, type VillageVariant } from "./village/tenTeams/definition.js";
 export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
 export { teamNameFromDeskName } from "./village/teamNames.js";
+export { isVillagePathFloor } from "./village/pathFloor.js";
 export { teamHouses, readVillageTeamFloor, type HouseDesk, type TeamHouse } from "./village/teamHouses.js";
 export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";
 export * from "./walkGrid.js";

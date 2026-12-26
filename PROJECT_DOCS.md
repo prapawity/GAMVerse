@@ -313,16 +313,22 @@ The campus is a crewed ship in deep space .
 
 Isolated authenticated three-profile browser checks with synthetic accounts and LiveKit verified camera-off rosters, virtual camera/microphone publishing, remote decoding, availability suppression and presentation changes without reconnecting. Production-component map fixtures covered up to 100 players. P13/P14 public-conversation and invitation checks passed. P15 checks verified locked entry, scoped knocks, admission/revocation, muted re-admission, stale-grant denial and actual old-JWT isolation to an abandoned empty room. Ten-minute wall-clock expiry and forced media-admin failure have focused test coverage but were not browser-simulated. Full reference parity, real hardware and live spotlight-revocation measurements remain pending. The existing Compose HTTPS certificate path remains unverified; the isolated loopback QA stack does not establish public deployment, external media/TURN reachability, multi-host scaling, restore drills or security-audit acceptance. Historical notes below can mention earlier unimplemented plans or older file paths; use the current source and this section for the present architecture.
 
+Two Chrome profiles in the ten-team village trial saw the same ten reservations for 14 people each. The server refused
+both a duplicate booking and a request for 15 people.
+Both profiles received audio in the same meeting. After the users went to separate meetings, neither profile received
+the other's audio. The visitor reconnected on the same session, returned to the correct voice zone and could reach the
+desks beside a locked meeting room. Unlocking the door let the visitor enter.
+
+Separate owner and member checks covered moving a Campus, a new village, a previously moved village and a restored office
+on a test database. The browser checks used synthetic media and simulated phone screens.
+
+The [load trial](https://github.com/prapawity/GAMVerse/pull/81) used 140 automated clients on one Mac for 15 minutes
+in the square and then 15 minutes in ten meetings of 14. All 140 arrived at their assigned seats. Nobody disconnected.
+The p95 simulation time stayed under 50 ms in both intervals. Ten Chrome processes hosted 14 voice connections
+each. Two participants per room sent test tones to the other 13. All 260 audio paths passed, with no audio from another
+room in the samples. This trial did not measure rendering on 140 devices.
+
 ## Open work
-
-### Village for ten teams of fourteen
-
-Give each of 10 teams 14 personal desks and its own enclosed, bookable meeting room with 14 usable seats. That makes 140 desks and 140 meeting seats. People move between them. Keep the existing Campus option and other village sizes working. Each step is one PR.
-
-1. **Layout.** Add an opt-in 10 × 14 village layout in a separate shared module. Arrange five pairs of team houses along paths from the square. Give each meeting room a separate entrance so locking it cannot block the desks. Test all 10 rooms across seeds for reachable seats, doors, collision, separate voice zones and capacity computed from real seats.
-2. **Finding a team.** Offer the layout when creating an office, preview all 10 team names and counts, and keep numbers 01–10 consistent in the 2D map, directions and booking. Give people separate destinations for desks and meetings. Check Thai and English on desktop and phone, larger text, plus 3D and first person.
-3. **Existing offices.** Leave saved layouts untouched until the owner previews and confirms a move. Reuse server role and version checks, preserve desk IDs, owners, team names, bookings and objects, and list anything that cannot be mapped before confirmation. Keep unplaced items on “ของจากออฟฟิศเดิม”. Support original, restored and already-moved village offices. Roll back to the layout active immediately before the change and keep earlier layouts recoverable, including edits to an existing village. Add a new migration if the paired history cannot retain them. Test each starting state and rollback in the test database, including stale edits and a non-owner request.
-4. **Verify 140 people.** Check travel, reconnection, locks, booking and voice separation in two browsers. On a test network, run the same 140 clients first in the square for 15 minutes and then in 10 simultaneous meetings of 14 for another 15 minutes. Proposed targets are 140 successful arrivals, p95 server tick below 50 ms and no unexpected disconnects in either phase, with two-way audio in every meeting and no cross-room audio. Report movement delay and media delivery separately.
 
 ### Follow-up after multiplayer check
 - Check 2D zoom performance in a browser on a populated office; the off-screen wall culling has only been measured using a mock canvas.

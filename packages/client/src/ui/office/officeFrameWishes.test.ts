@@ -108,3 +108,10 @@ test("while I speak to everybody the one mic button switches that mic, also wher
   wishes.setMic(true); wishes.setMic(false); wishes.setCamera(false); wishes.setShare(false);
   assert.deepEqual(log, ["air mic true", "air mic false", "voice.mic false", "air camera false", "voice.camera false", "air share false", "voice.share false"]);
 });
+
+test("the chair button asks the server for a mode without moving or changing local state", () => {
+  const { log, wishes } = office();
+  wishes.setChairRide(true);
+  wishes.setChairRide(false);
+  assert.deepEqual(log, ['send rollingChair {"seated":true}', 'send rollingChair {"seated":false}']);
+});

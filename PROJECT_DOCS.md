@@ -315,6 +315,15 @@ Isolated authenticated three-profile browser checks with synthetic accounts and 
 
 ## Open work
 
+### Village for ten teams of fourteen
+
+Give each of 10 teams 14 personal desks and its own enclosed, bookable meeting room with 14 usable seats. That makes 140 desks and 140 meeting seats. People move between them. Keep the existing Campus option and other village sizes working. Each step is one PR.
+
+1. **Layout.** Add an opt-in 10 × 14 village layout in a separate shared module. Arrange five pairs of team houses along paths from the square. Give each meeting room a separate entrance so locking it cannot block the desks. Test all 10 rooms across seeds for reachable seats, doors, collision, separate voice zones and capacity computed from real seats.
+2. **Finding a team.** Offer the layout when creating an office, preview all 10 team names and counts, and keep numbers 01–10 consistent in the 2D map, directions and booking. Give people separate destinations for desks and meetings. Check Thai and English on desktop and phone, larger text, plus 3D and first person.
+3. **Existing offices.** Leave saved layouts untouched until the owner previews and confirms a move. Reuse server role and version checks, preserve desk IDs, owners, team names, bookings and objects, and list anything that cannot be mapped before confirmation. Keep unplaced items on “ของจากออฟฟิศเดิม”. Support original, restored and already-moved village offices. Roll back to the layout active immediately before the change and keep earlier layouts recoverable, including edits to an existing village. Add a new migration if the paired history cannot retain them. Test each starting state and rollback in the test database, including stale edits and a non-owner request.
+4. **Verify 140 people.** Check travel, reconnection, locks, booking and voice separation in two browsers. On a test network, run the same 140 clients first in the square for 15 minutes and then in 10 simultaneous meetings of 14 for another 15 minutes. Proposed targets are 140 successful arrivals, p95 server tick below 50 ms and no unexpected disconnects in either phase, with two-way audio in every meeting and no cross-room audio. Report movement delay and media delivery separately.
+
 ### Follow-up after multiplayer check
 - Check 2D zoom performance in a browser on a populated office; the off-screen wall culling has only been measured using a mock canvas.
 - Browser-check the signature dances of the cast and the 2D placement ghost and marquee; remaining layering cases are listed below.

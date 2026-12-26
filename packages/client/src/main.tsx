@@ -19,6 +19,7 @@ import "./ui/settings/olderScreens.css";
 import "./ui/workspace/calmDialog.css";
 import "./ui/media/ConnectionTest.css";
 import "./ui/entry/entryPage.css";
+import "./ui/characters/CharacterPreview.css";
 
 startPersonSettings();
 appUpdate.start();

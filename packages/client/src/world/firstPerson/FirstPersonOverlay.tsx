@@ -3,7 +3,8 @@ import { TOYS } from "./toyNames";
 import type { FirstPersonState } from "./useFirstPerson";
 import { useShownSettings } from "../../settings/browserSettings";
 import { useViewLabels } from "./viewLabels";
-import "./firstPerson.css";
+// A failed stylesheet preload can be skipped on retry. Keep the tools and their sizes in the same optional chunk.
+import toolStyles from "./firstPerson.css?inline";
 
 const LINES = { "aria-hidden": true, viewBox: "0 0 24 24", width: 24, height: 24, fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
@@ -12,6 +13,7 @@ export function FirstPersonOverlay({ state }: { state: FirstPersonState }) {
   const labels = useViewLabels(), { language } = useShownSettings();
   if (!state.view) return null;
   return <>
+    <style>{toolStyles}</style>
     {state.toy && <span className="camera-aim-reticle" aria-hidden="true" />}
     {state.toyBoxOpen && <section className="weapon-inventory first-person-toys" role="dialog" aria-label={labels.toysTitle}>
       <header><h2>{labels.toysTitle}</h2><button type="button" onClick={() => state.setToyBox(false)}><svg {...LINES}><path d="m6 6 12 12M18 6 6 18" /></svg><span>{labels.closeToys}</span></button></header>

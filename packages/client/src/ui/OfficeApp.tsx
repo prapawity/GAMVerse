@@ -36,7 +36,7 @@ import { SettingsWindow, type SettingsPart } from "./settings/SettingsWindow";
 import type { DeviceCheckProps } from "./settings/DeviceCheck";
 import { AccountDialog } from "./lobby/AccountDialog";
 import { OfficeLobby } from "./lobby/OfficeLobby";
-import { NO_MAP_CONTROLS, type MapControls, type MapLook } from "../world/controls/mapControls";
+import { NO_MAP_CONTROLS, type MapLook } from "../world/controls/mapControls";
 import type { FreeBox } from "../world/controls/freeMiddle";
 import { readVoiceRosterActivity } from "./media/voiceRosterActivity";
 import { useOfficeSocial } from "./social/useOfficeSocial";
@@ -67,7 +67,7 @@ import { isChordKey, isKeyChord } from "../world/keyChord";
 import { changeNames } from "./editing/mapMerge";
 import { EDITOR_WORDS } from "./editing/editorWords";
 import { LeaveQuestionDialog, StoredWorkOffer } from "./editing/EditorQuestions";
-import { furnitureNames, useOfficeEditors } from "./editing/useOfficeEditors";
+import { furnitureNames, useMapEditorView, useOfficeEditors } from "./editing/useOfficeEditors";
 import { EMPTY_HAND, planSet, type InHand } from "./editing/placeSet";
 import { MapEditing, type MapTool } from "./editing/MapEditing";
 import { planOf } from "./editing/newRoom";
@@ -113,7 +113,7 @@ import { browserSessionStorage, clearEntryRoute, peekEntryRoute, takeEntryRoute 
 import { capturePendingToken } from "./auth/pendingSignupToken";
 import { GOOGLE_SIGNUP_ROUTE } from "./auth/googleSignupRoute";
 import type { Map2dLocateRequest } from "../world/map2d/map2dInput";
-import { WorldCanvas } from "../world/WorldCanvas";
+import { OfficeWorld } from "../world/OfficeWorld";
 import { clientRuntimeMetrics } from "../world/clientRuntimeMetrics";
 import { recentLockedRotation, type LockedTurnState } from "../world/camera/lockedMovement";
 import { resolveHeldMovement } from "../world/camera/heldMovement";
@@ -157,6 +157,7 @@ import { type ConnectionAction, type ConnectionStatus } from "./connection/conne
 import "./connection/connection.css";
 import "./entry/entry.css";
 import { appUpdate } from "./pwa/appUpdate";
+import { SceneRecovery } from "./pwa/SceneRecovery";
 
 type CharacterSelectionId = FigureId;
 type PlayerSnapshot = { x: number; z: number; rotation: number; username: string; displayName: string; isMaintainer: boolean; characterId: CharacterSelectionId; petId: KenneyPetId | ""; weaponId: KenneyBlasterId | ""; vehicleId: KenneyVehicleId | ""; vehicleMode: "" | "manual" | "auto"; vehiclePropId: string; vehiclePropX: number; vehiclePropZ: number; vehiclePropRotation: number; sittingPropId: string; dancing: boolean; status: UserStatus; customStatusText: string; customStatusEmoji: string; customStatusExpiresAtMs: number; presence: "online" | "away"; nearby: boolean; hasDetailedPosition: boolean; handRaised: boolean; microphoneEnabled: boolean; cameraEnabled: boolean; screenShareEnabled: boolean };
@@ -257,7 +258,7 @@ export function OfficeApp() {
   const firstPersonViewRef = useRef(false);
   const [eyeLevel, setEyeLevel] = useState(false);
   const map2dViewRef = useRef(false);
-  const mapControlsRef = useRef<MapControls>(NO_MAP_CONTROLS);
+  const mapControlsRef = useRef(NO_MAP_CONTROLS);
   const freeBoxRef = useRef<FreeBox | null>(null);
   const [mapLook, setMapLook] = useState(FIRST_LOOK);
   const journeys = useJourneys({ room: () => roomRef.current, letGoOfKeys: stopHeldMovement });
@@ -1247,12 +1248,12 @@ export function OfficeApp() {
 
   const enterMapEditMode = async (office: Office) => {
     if (office.role !== "owner" && office.role !== "admin" && authUser?.role !== "maintainer") return;
-    if (!await checkPlatformFeature("mapEditing")) return;
+    if (!mapLook.has3d) { ui.tell(["need3d"], { problem: true }); return; }
     const room = roomRef.current;
     if (!room) { setLobbyError("Connect to the office before editing its map."); return; }
-    if (mapEditLockRequestPending) return;
-    setMapEditLockRequestPending(true);
-    setLobbyError(null);
+    if (mapEditLockRequestPending || !await checkPlatformFeature("mapEditing") || roomRef.current !== room) return;
+    if (!await mapControlsRef.current.prepareEditor() || roomRef.current !== room || furnitureEditor.opened()) return;
+    setMapEditLockRequestPending(true); setLobbyError(null);
     room.send("map-edit-lock", { active: true });
   };
 
@@ -1953,9 +1954,7 @@ export function OfficeApp() {
   /** People are shown by the name they chose, not by their sign-in name. */
   const personNameRef = useRef((username: string) => username);
   personNameRef.current = (username) => [...playersRef.current.values()].find((player) => player.username === username)?.displayName || username;
-  useEffect(() => {
-    if (mapEditMode && mapLook.view === "2d") mapEditor.setNote(EDITOR_WORDS.switchedTo3d);
-  }, [mapEditMode]);
+  useMapEditorView(mapEditor, mapLook);
   // In the office there is no page for these sentences: the frame says that it did not work.
   useEffect(() => {
     if (!activeOffice || !lobbyError || mapEditMode) return;
@@ -2082,7 +2081,7 @@ export function OfficeApp() {
           editor: furnitureEditor, inHand, pickedId: framedPropId, refused: modifyPropsError, take: choosePlacement, pick: setSelectedModifyPropId, turn: rotateOfficeProp, oneMore: duplicateOfficeProp, remove: deleteOfficeProp,
           leave: (then) => leaveGuard.ask(() => { furnitureEditor.close(); then?.(); }),
         }}
-        map={<WorldCanvas activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} controlsRef={mapControlsRef} freeBoxRef={freeBoxRef} onLookChange={setMapLook} onFirstPersonChange={setEyeLevel} selectedPlayerId={people.find(([, person]) => person.username === ui.chosen)?.[0] ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelDestination={journeys.view.destination} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction)} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapTool === "outside"} previewSet={modifyPropsOpen && placingSet ? placingSetPlan : undefined} selectedAsset={mapTool === "outside" ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={framedPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placingSet ? placeOfficeSet(position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) { if (!placingSet) setInHand(EMPTY_HAND); } else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} spawnPlacementMode={mapTool === "entrance"} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapTool === "drawRoom"} onZoneAreaDrawn={(area) => { setNewRoom(planOf(area)); setMapTool(null); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={destination => { if (!appPausedRef.current) journeys.toPlace(destination); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") ui.person(player.username); }} onGhostModeChange={setGhostMode} />}
+        map={<OfficeWorld SceneRecovery={SceneRecovery} recordingLocally={meetingRecording.isRequester} activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} controlsRef={mapControlsRef} freeBoxRef={freeBoxRef} onLookChange={setMapLook} onFirstPersonChange={setEyeLevel} selectedPlayerId={people.find(([, person]) => person.username === ui.chosen)?.[0] ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelDestination={journeys.view.destination} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction)} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapTool === "outside"} previewSet={modifyPropsOpen && placingSet ? placingSetPlan : undefined} selectedAsset={mapTool === "outside" ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={framedPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placingSet ? placeOfficeSet(position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) { if (!placingSet) setInHand(EMPTY_HAND); } else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} spawnPlacementMode={mapTool === "entrance"} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapTool === "drawRoom"} onZoneAreaDrawn={(area) => { setNewRoom(planOf(area)); setMapTool(null); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) roomRef.current?.send("vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={destination => { if (!appPausedRef.current) journeys.toPlace(destination); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") ui.person(player.username); }} onGhostModeChange={setGhostMode} />}
         speech={<OfficeSpeech social={social} room={liveRoom as unknown as ChatTransport | null} endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} sessionKey={localSessionIdRef.current} line={onAir.line} remoteAudio={remoteAudio.output} voiceHeld={voiceHold.active} />}
         line={{ status, problem: connectionProblem, nextTryAtMs: rejoin.nextTryAtMs, room: liveRoom as unknown as (ChatTransport & { sessionId: string }) | null, mySession: localSessionIdRef.current }}
         here={people} playersRef={playersRef} mySessionRef={localSessionIdRef} myStatus={userStatus} saveProblem={availability.error !== null} layout={displayedOfficeMapLayout} seats={meetingRoomCapacities}

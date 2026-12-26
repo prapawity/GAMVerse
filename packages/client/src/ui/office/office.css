@@ -1,4 +1,6 @@
 /* The frame fills the office; editors, dialogs and touch buttons of the older screens lie above it. */
+/* A short landscape screen needs room for both the map notice and the live call controls. */
+.app-shell.office-experience { height: 100dvh; min-height: 0; }
 .office-experience > .f-frame { position: absolute; inset: 0; }
 /* What stands beside me and may be used: low on the map, above the card of the next step, never in the way of a press. */
 .f-map .world-vehicle-hint { position: absolute; z-index: 4; left: 50%; bottom: 6.5rem; width: max-content; max-width: calc(100% - 2rem); padding: var(--s2) var(--s4); transform: translateX(-50%); pointer-events: none; }
@@ -7,3 +9,16 @@
 .walk-pad > button { height: var(--target); padding: 0; border: var(--edge-w-2) solid var(--edge); border-radius: var(--round); background: var(--panel); color: var(--ink); font: 600 1.4rem/1 var(--font); touch-action: none; user-select: none; -webkit-user-select: none; }
 .walk-pad > button:first-child { grid-column: 2; }
 .walk-pad > button:nth-child(2) { grid-column: 1; }
+
+/* The map and the call stay usable as another view opens. */
+.world-scene-note {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--s2);
+  margin: auto; max-height: 36dvh; overflow-y: auto; padding: var(--s2) var(--s3);
+  font-size: var(--t-text); line-height: var(--lh); text-align: center; pointer-events: auto;
+}
+.world-scene-note > button {
+  min-height: var(--target); padding: var(--s2) var(--s3); border: var(--edge-w) solid currentColor;
+  border-radius: var(--round-s); font: inherit; color: inherit; background: transparent; cursor: pointer;
+}
+.world-scene-note > button:hover { text-decoration: underline; }
+.world-scene-note .k-btn.is-main:hover { border-color: var(--main); background: var(--main); text-decoration: underline; }

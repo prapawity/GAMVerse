@@ -156,8 +156,6 @@ button:focus-visible { outline: 3px solid var(--color-focus, #5b52d6); outline-o
 .invite-link-box code { overflow: hidden; color: var(--color-muted); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .invite-link-box small { grid-column: 1 / -1; color: var(--color-muted); font-size: 14px; }
 .world-canvas { position: absolute; inset: 0; }
-.world-webgl-error { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--color-surface-soft); color: var(--color-ink); text-align: center; z-index: 1; }
-.world-webgl-error button { flex: none; border: 1px solid currentColor; border-radius: 6px; padding: 4px 8px; background: transparent; color: inherit; cursor: pointer; }
 .world-idle-paused { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 16px; background: rgb(18 22 34 / 64%); backdrop-filter: blur(6px); color: #fff; font: 700 15px/1.4 "DM Sans", sans-serif; text-align: center; pointer-events: none; }
 .world-canvas canvas { display: block; width: 100%; height: 100%; outline: none; cursor: grab; }
 .person-tags { position: absolute; z-index: 3; inset: 0; overflow: hidden; pointer-events: none; }

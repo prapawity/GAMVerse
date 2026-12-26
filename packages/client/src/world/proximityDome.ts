@@ -3,8 +3,8 @@ import { hexRgb, type GroundHeight } from "@gammyverse/shared";
 import { NAME_TAG } from "./people/personTag";
 import type { DomeEntry, DomeShape } from "./proximityGroupShape";
 
-/** A ring of short dashes on the floor shows how far voices carry. It never tints the map: people and things keep their colours. */
-export const VOICE_RING = { colour: 0xfff3d1, ownOpacity: 0.85, otherOpacity: 0.4, widthM: 0.09, dashM: 0.5, gapM: 0.35 } as const;
+import { VOICE_RING } from "./voiceRing";
+export { VOICE_RING };
 /** Each dash lies on a dark one that is this much larger on every side, so that it is seen on light and on dark floors. */
 const RIM_M = 0.04, RIM_COLOUR = hexRgb(NAME_TAG.ink);
 const GROUND_LIFT_M = 0.03;

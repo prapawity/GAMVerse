@@ -1,0 +1,3 @@
+/* Keep media mounted and playing while a small screen is used to read the whole map. */
+.f-frame:is(.is-phone, .is-low):has(.zone-map.is-paired) .f-faces-place { display: none; }
+.f-frame:is(.is-phone, .is-low) .zone-map.is-paired .zone-map-scroll-hint { display: block; flex: 0 0 auto; }

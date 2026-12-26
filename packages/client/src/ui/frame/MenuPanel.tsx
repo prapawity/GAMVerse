@@ -1,18 +1,27 @@
+import { useShortPhoneTalkTools } from "./useShortPhoneTalkTools";
+import { phoneRoomsEntry } from "./roomEntry";
 import { Children, type ReactElement, type ReactNode } from "react";
 import { useWords } from "../words/useWords";
 import { Button, Choice, Pages, Panel, Switch, type IconName } from "../kit";
 import { useFrame, useRoom, useWishes } from "./frameContext";
 
+function MenuItems({ scroll, children }: { scroll: boolean; children: ReactNode }) {
+  return scroll ? <div className="f-phone-menu-items">{children}</div> : <Pages count="pages">{children}</Pages>;
+}
+
 /** Every tool that is not needed all the time has its home here. A tool without the right for it is not shown. */
 export function MenuPanel() {
   const say = useWords(), wishes = useWishes(), { phone, low, tight } = useRoom(), may = useFrame((state) => state.may), { view, has3d, behindMe } = useFrame((state) => state.map), inTalk = useFrame((state) => state.talk !== null);
+  const talkTools = useShortPhoneTalkTools();
+  const places = useFrame((state) => state.places), roomsEntry = phoneRoomsEntry(phone, places);
   const tool = (icon: IconName, word: string, onPress: () => void) => <Button wide="start" icon={icon} word={word} onPress={onPress} />;
   // Large letters: the group is longer than a page, so its tools turn the page one by one.
   const group = (title: string, part: ReactElement<{ children: ReactNode }>): ReactNode => {
     const [first, ...rest] = Children.toArray(part.props.children), alone = low || tight;
     return [<section key={title} className="f-group"><h3>{title}</h3>{alone ? first : part}</section>, ...(alone ? rest : [])];
   };
-  return <Panel title={say("rail.menu")} onClose={() => wishes.open(null)}><Pages count="pages">
+  return <Panel title={say("rail.menu")} onClose={() => wishes.open(null)}><MenuItems scroll={talkTools !== null}>
+    {roomsEntry === "walk" && tool("walk", say("rooms.title"), () => wishes.open("rooms", "walk"))}
     {group(say("menu.lookAround"), <>
       {tool("map", say("menu.wholeMap"), () => { wishes.open(null); wishes.showWholeMap(true); })}
       {has3d && <Choice<"2d" | "3d"> look="short" name={say("menu.lookAround")} value={view === "2d" ? "2d" : "3d"} onChoose={wishes.setView} answers={[{ value: "2d", word: say("menu.fromAbove") }, { value: "3d", word: say("menu.aroundMe") }]} />}
@@ -24,18 +33,19 @@ export function MenuPanel() {
     {group(say("menu.goAndDo"), <>
       {tool("clock", say("menu.today"), () => wishes.open("today"))}
       {tool("bell", say("menu.missed"), () => wishes.open("missed"))}
-      {phone && tool("calendar", say("rooms.title"), () => wishes.open("rooms"))}
+      {roomsEntry === "book" && tool("calendar", say("rooms.title"), () => wishes.open("rooms"))}
       {tool("inTalk", say("menu.talks"), () => wishes.openTool("talks"))}
       {!inTalk && tool("react", say("react"), () => wishes.open("react"))}
       {may.furnish && tool("furnish", say("furnish.title"), wishes.startFurnishing)}
       {may.invite && tool("add", say("invite.title"), () => wishes.open("invite"))}
       {may.runOffice && tool("office", say("office.run"), () => wishes.open("run"))}
     </>)}
+    {talkTools}
     {group(say("menu.settingsAndLeaving"), <>
       {tool("settings", say("settings"), () => wishes.open("settings"))}
       {tool("help", say("menu.howItWorks"), () => wishes.open("help"))}
       {may.lookAfterSystem && tool("screen", say("office.system"), wishes.lookAfterSystem)}
       {tool("leave", say("menu.leaveOffice"), () => wishes.open("leave"))}
     </>)}
-  </Pages></Panel>;
+  </MenuItems></Panel>;
 }

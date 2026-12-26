@@ -107,3 +107,10 @@ test("why the mic does nothing: the first reason that counts", () => {
   assert.equal(whyNoVoice(all), null);
   assert.deepEqual([whyNoVoice({ ...all, statusAllows: false, others: false }), whyNoVoice({ ...all, others: false }), whyNoVoice({ ...all, joined: false }), whyNoVoice({ ...all, connected: false })], [["talk.needsFree"], ["talk.needed"], ["talk.outside"], ["talk.connecting"]]);
 });
+
+test("the phone menu's walking intent reaches the room panel and ordinary entry starts booking", () => {
+  const walk = officeFrameState(source(),{...OPEN,panel:"rooms",roomsStart:"walk"},EMPTY_STATE);
+  assert.equal(walk.booking.initialTab,"walk");
+  const normal = officeFrameState(source(),{...OPEN,panel:"rooms"},walk);
+  assert.equal(normal.booking.initialTab,"book");
+});

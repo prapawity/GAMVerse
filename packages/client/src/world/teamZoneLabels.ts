@@ -1,3 +1,5 @@
+import { personSettings } from "../settings/browserSettings";
+import { tenTeamSignPlaces } from "./tenTeamSigns";
 import type { Sprite } from "three";
 import { teamHouses, type RoomLayout, type RoomLayoutZone, type TeamHouse } from "@gammyverse/shared";
 import { groupTeamZones } from "../teamZones";
@@ -41,6 +43,29 @@ export function houseLabelPlace({ area }: Pick<TeamHouse, "area">, walls: RoomLa
 
 export function createTeamZoneLabels(layout: RoomLayout | null | undefined, offsetX: number, offsetZ: number, groundUnder: GroundUnder = () => 0): Sprite[] {
   if (!layout) return [];
+  const paired = tenTeamSignPlaces(layout, personSettings.shown().language);
+  if (paired.length) return paired.map(place => {
+    let language = personSettings.shown().language;
+    const label = makeSign(place.text, HOUSE_LABEL_HEIGHT_M, place.colour), at = houseLabelPlace({ area: place.area }, layout.walls, groundUnder(place.area));
+    label.name = place.text;
+    label.userData.placeId = place.id;
+    label.position.set(at.x + offsetX, at.y, at.z + offsetZ);
+    label.visible = false;
+    label.onBeforeRender = () => {
+      const next = personSettings.shown().language;
+      if (next === language) return;
+      language = next;
+      const text = tenTeamSignPlaces(layout, next).find(item => item.id === place.id)!.text;
+      const replacement = makeSign(text, HOUSE_LABEL_HEIGHT_M, place.colour);
+      label.material.map?.dispose();
+      label.material.map = replacement.material.map;
+      label.material.needsUpdate = true;
+      label.scale.copy(replacement.scale);
+      label.name = text;
+      replacement.material.dispose();
+    };
+    return label;
+  });
   const houses = teamHouses(layout);
   if (houses.length) return houses.map((house) => {
     const label = makeSign(house.name, HOUSE_LABEL_HEIGHT_M, house.colour), { x, y, z } = houseLabelPlace(house, layout.walls, groundUnder(house.area));

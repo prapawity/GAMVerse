@@ -1,10 +1,10 @@
 /* The whole office at once. The colours of a region and of its place in the legend are the same. */
 .zone-map { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
-.zone-map > svg { width: 100%; height: 100%; min-height: 0; }
+.zone-map-canvas > svg { width: 100%; height: 100%; min-height: 0; }
 .zone-map-ground { fill: #39584a; }
 .zone-map-team { --zone: #a9cdec; } .zone-map-meeting { --zone: #6cb6da; } .zone-map-townhall { --zone: #b79be0; }
 .zone-map-common { --zone: #f0b550; } .zone-map-restroom { --zone: #63bfae; } .zone-map-room { --zone: #d3dcd7; }
-.zone-map-region > rect:first-child { fill: var(--zone); stroke: #14202b; stroke-width: .4; }
+.zone-map-region > .zone-map-footprint { fill: var(--zone); stroke: #14202b; stroke-width: .4; }
 .zone-map-region > .zone-map-seat { fill: #fff; fill-opacity: .75; stroke: #3f6d94; stroke-width: .2; }
 .zone-map-label { fill: #10202c; font-family: var(--font); font-weight: 700; paint-order: stroke; stroke: #ffffffd9; stroke-width: .6px; }
 .zone-map-me > circle { fill: #c62828; fill-opacity: .3; }
@@ -13,3 +13,21 @@
 .zone-map-legend > li { display: inline-flex; align-items: center; gap: var(--s2); }
 .zone-map-legend i { width: 1.1em; height: 1.1em; border: 1px solid #fff; border-radius: 3px; background: var(--zone); }
 .zone-map-legend .zone-map-you { border-radius: 50%; background: #c62828; }
+
+.zone-map-canvas { min-height: 0; position: relative; }
+.zone-map.is-paired { display: flex; flex-direction: column; height: 100%; overflow: auto; }
+.zone-map.is-paired .zone-map-canvas { flex: 1 0 var(--overview-min-height); }
+.zone-map.is-paired .zone-map-legend { flex: 0 0 auto; }
+.zone-map-number > rect { fill: #f3f6fc; stroke: #14202b; stroke-width: .5; }
+.zone-map-number > text { fill: #10202c; font-family: var(--font); font-weight: 700; }
+.zone-map-number.zone-map-meeting > rect, .zone-map.is-paired .zone-map-meeting > .zone-map-footprint { stroke-dasharray: 1.5 1; }
+.zone-map.is-paired .zone-map-legend .zone-map-meeting { border: 2px dashed #fff; border-radius: 50%; }
+.zone-map-names { flex: 0 0 auto; color: var(--on-frame); background: var(--frame); padding: var(--s2) var(--s3); font-size: var(--t-text); }
+.zone-map-names summary { min-height: 48px; display: list-item; cursor: pointer; padding-block: var(--s2); }
+.zone-map-names ol { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,20rem),1fr)); gap: var(--s3); list-style: none; padding: 0; }
+.zone-map-names li { min-width: 0; overflow-wrap: anywhere; }
+.zone-map-names li span { display: block; }
+
+.zone-map-path { fill: #c9b08a; }
+
+.zone-map-scroll-hint { display: none; color: var(--on-frame); padding: var(--s1) var(--s3); font-size: var(--t-text); }

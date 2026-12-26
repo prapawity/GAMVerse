@@ -169,6 +169,7 @@ export const NEWS = {
   "sound.off": { th: "ปิดเสียงเตือนข้อความแล้ว", en: "New messages make no sound now" },
   "seen.everybody": { th: "ทุกคนเห็นคุณ", en: "Everybody sees you" },
   "seen.everybodyShort": { th: "ทุกคนเห็น", en: "All see you" },
+  "map.scroll": { th: "เลื่อนเพื่อดูแผนที่ทั้งหมด", en: "Scroll to see the whole map" },
   "map.team": { th: "โต๊ะของทีม", en: "Team desks" },
   "map.meeting": { th: "ห้องประชุม", en: "Meeting rooms" },
   "map.townhall": { th: "ห้องรวมทุกคน", en: "Town hall" },

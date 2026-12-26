@@ -67,7 +67,7 @@ import { parseSettingsReturn, type SettingsReturn } from "./auth/settingsReturn"
 import { FORGOT_ROUTE, isKnownAppRoute, resetTokenOf } from "./workspace/defaultAppRoute";
 import { useSignOutConfirmation } from "./workspace/useSignOutConfirmation";
 import { CreateOfficeDialog } from "./workspace/CreateOfficeDialog";
-import { areOfficeTeamNamesValid, normalizeOfficeTeamNames, resizeOfficeTeamNames } from "./workspace/teamNames";
+import { useOfficeCreationDraft } from "./workspace/useOfficeCreationDraft";
 import { DeskManagerDialog } from "./workspace/DeskManagerDialog";
 import { useDeskAssignmentNotice } from "./workspace/useDeskAssignmentNotice";
 import { isChordKey, isKeyChord } from "../world/keyChord";
@@ -80,7 +80,6 @@ import { useOfficeEditingCommands } from "./editing/useOfficeEditingCommands";
 import { MapEditing, type MapTool } from "./editing/MapEditing";
 import { planOf } from "./editing/newRoom";
 import type { RoomPlan } from "./editing/roomDraft";
-import { desksPerTeam, newOfficeMap, keptTeamCount, NEW_OFFICE_PEOPLE_COUNT, teamsNeeded, type NewOfficeMapKind } from "./workspace/newOfficeMap";
 import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./workspace/officeCreation";
 import { availabilityPolicy, type UserStatus } from "@gammyverse/shared";
 import "./social/social.css";
@@ -303,7 +302,6 @@ export function OfficeApp() {
   const [officeName, setOfficeName] = useState("");
   const [createOfficeDialogOpen, setCreateOfficeDialogOpen] = useState(false);
   const officeCreationAvailability = useOfficeCreationAvailability(endpoint, authUser?.username ?? null, !activeOffice);
-  const [newOfficeMapKind, setNewOfficeMapKind] = useState<NewOfficeMapKind>("village");
   const [deskManagerOpen, setDeskManagerOpen] = useState(false);
   const [lobbyError, setLobbyError] = useState<string | null>(null);
   const [lobbyBusy, setLobbyBusy] = useState(false);
@@ -351,13 +349,8 @@ export function OfficeApp() {
   officeMapLayoutRef.current = officeMapLayout;
   const modifyPropsDraft = furnitureEditor.value ?? NO_PROPS;
   const mapDimensions = officeMapLayout?.dimensions ?? { width: CAMPUS_WORLD.width, depth: CAMPUS_WORLD.depth };
-  const [generatorTotalPeople, setGeneratorTotalPeople] = useState(NEW_OFFICE_PEOPLE_COUNT);
-  /** Null: as many teams as the people need. */
-  const [chosenTeamCount, setChosenTeamCount] = useState<number | null>(null);
-  const [writtenTeamNames, setWrittenTeamNames] = useState<string[]>([]);
-  const generatorTeamCount = chosenTeamCount ?? teamsNeeded(generatorTotalPeople), generatorTeamNames = resizeOfficeTeamNames(writtenTeamNames, generatorTeamCount);
-  const createOfficePeoplePerTeam = desksPerTeam(generatorTotalPeople, generatorTeamCount), createOfficeInputsValid = !Number.isNaN(createOfficePeoplePerTeam);
-  const createOfficeTeamNamesValid = areOfficeTeamNamesValid(generatorTeamNames, generatorTeamCount);
+  const creation = useOfficeCreationDraft(createOfficeDialogOpen);
+  const { people: generatorTotalPeople, teams: generatorTeamCount, names: generatorTeamNames, desks: createOfficePeoplePerTeam, valid: createOfficeInputsValid, namesValid: createOfficeTeamNamesValid, kind: newOfficeMapKind } = creation;
   const [mapTool, setMapTool] = useState<MapTool | null>(null), [newRoom, setNewRoom] = useState<RoomPlan | null>(null);
   const [ghostSessionIds, setGhostSessionIds] = useState<Set<string>>(() => new Set());
   const [selectedMapZoneId, setSelectedMapZoneId] = useState<string | null>(null);
@@ -1006,7 +999,7 @@ export function OfficeApp() {
     if (unavailable) { setLobbyError(unavailable); setLobbyBusy(false); return; }
     let generatedLayout: RoomLayout;
     try {
-      generatedLayout = newOfficeMap({ kind: newOfficeMapKind, people: generatorTotalPeople, teamNames: normalizeOfficeTeamNames(generatorTeamNames, generatorTeamCount), seed: Math.floor(Math.random() * 0x1_0000_0000), language: personSettings.shown().language });
+      generatedLayout = creation.layout();
     } catch (cause) {
       setLobbyError(plainText(cause, sayNow("create.checkCounts")));
       setLobbyBusy(false);
@@ -1023,7 +1016,7 @@ export function OfficeApp() {
       return;
     }
     setOfficeName("");
-    setCreateOfficeDialogOpen(false);
+    creation.afterCreated(); setCreateOfficeDialogOpen(false);
     setLobbyBusy(false);
     if (authUser?.role === "maintainer") activateOffice(outcome.office);
     else selectOffice(outcome.office);
@@ -1624,7 +1617,8 @@ export function OfficeApp() {
       </CoveredPage>
       {createOfficeDialogOpen && <CreateOfficeDialog creationEnabled={officeCreationAvailability.enabled} name={officeName} totalPeople={generatorTotalPeople} teamCount={generatorTeamCount} teamNames={generatorTeamNames} teamNamesValid={createOfficeTeamNamesValid}
         peoplePerTeam={createOfficePeoplePerTeam} inputsValid={createOfficeInputsValid} mapKind={newOfficeMapKind} busy={lobbyBusy} error={lobbyError && serverText(lobbyError)}
-        onNameChange={setOfficeName} onTotalPeopleChange={(people) => { setGeneratorTotalPeople(people); setChosenTeamCount((count) => keptTeamCount(people, count)); }} onTeamCountChange={setChosenTeamCount} onTeamNameChange={(index, value) => setWrittenTeamNames(generatorTeamNames.map((name, nameIndex) => nameIndex === index ? value : name))} onMapKindChange={setNewOfficeMapKind}
+        onNameChange={setOfficeName} onTotalPeopleChange={creation.setPeople} onTeamCountChange={creation.setTeams} onTeamNameChange={creation.setName} onMapKindChange={creation.setKind}
+        onChooseTenTeams={creation.chooseTenTeams} preview={creation.paired ? creation.preview : undefined}
         onSubmit={() => void createOfficeAction()} onClose={() => setCreateOfficeDialogOpen(false)} />}
       {accountOpen && <AccountDialog name={authUser.nickname || authUser.username} username={authUser.username} maintainer={authUser.role === "maintainer"} install={pwaInstall} password={googleHasPassword !== false} onClose={() => setAccountOpen(false)}
         onName={() => { setAccountOpen(false); setProfileDialogOpen(true); }} onPassword={() => { setAccountOpen(false); setChangePasswordOpen(true); }} onSettings={() => { setAccountOpen(false); setSettingsPart("screen"); }} onSignOut={() => { setAccountOpen(false); leaveGuard.ask(signOut.request); }} />}

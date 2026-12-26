@@ -11,7 +11,7 @@ export type RecordingNow = { readonly state: "idle" | "awaiting-consent" | "cons
 
 export interface MattersSource {
   readonly mySession: string; readonly myState: PersonState; readonly soundHeld: boolean;
-  readonly journey: Pick<JourneyView, "active" | "news" | "problem">; readonly following: { readonly person: string; readonly name: string } | null;
+  readonly journey: Pick<JourneyView, "active" | "news" | "problem"> & { readonly place?: string }; readonly following: { readonly person: string; readonly name: string } | null;
   readonly followers: readonly { readonly followerSessionId: string; readonly followerName: string }[];
   readonly waves: readonly { readonly senderUsername: string; readonly senderName: string }[];
   readonly offers: readonly MeetOffer[]; readonly offersNowMs: number; readonly meetNotice: MeetNotice | null; readonly meetError: string | null;
@@ -31,8 +31,8 @@ const REASON: Readonly<Record<Extract<JourneyNews, { kind: "stopped" }>["reason"
 const withName = (reason: string, name: string): Said | null => reason === "locked" ? ["way.lockedPerson", { name }] : reason === "no-space" ? ["way.noSpacePerson", { name }] : reason === "no-way" ? ["way.noWayPerson", { name }] : reason === "person-left" ? ["way.leftPerson", { name }] : null;
 
 /** What is known about my own walk. While it goes on, the one button stops it. */
-export function journeyMatter({ active, news, problem }: MattersSource["journey"]): Matter | null {
-  if (active) return news?.kind === "walking" && news.person ? { kind: "walkingTo", person: news.person, name: news.person } : { kind: "walking", to: null };
+export function journeyMatter({ active, news, problem, place }: MattersSource["journey"]): Matter | null {
+  if (active) return news?.kind === "walking" && news.person ? { kind: "walkingTo", person: news.person, name: news.person } : { kind: "walking", to: place ?? null };
   if (!news) return null;
   if (problem) return { kind: "trouble", id: "walk", text: news.kind === "stopped" ? (news.person ? withName(news.reason, news.person) : null) ?? REASON[news.reason] : [news.kind === "mapChanged" ? "way.mapChanged" : "way.noAnswer"] };
   if (news.kind !== "arrived") return null;

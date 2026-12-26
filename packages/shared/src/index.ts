@@ -6,6 +6,7 @@ export * from "./propContent.js";
 export * from "./officeConnection.js";
 export * from "./travelSpeed.js";
 export * from "./personSignals.js";
+export * from "./signalTime.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
 export * from "./voiceCheck.js";

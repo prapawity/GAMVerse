@@ -1,3 +1,4 @@
+import { registerSpatialStateMessages } from "./spatialStateMessages.js";
 import { PersonSignals, clearWalkingGesture, standForMovement } from "./personSignals.js";
 import { walkAlong } from "./routeProgress.js";
 import { Journeys, type JourneyAim, type JourneyOptions } from "./journeys.js";
@@ -308,17 +309,11 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       maintainer: id => this.officeRolesBySessionId.get(id) === "maintainer",
     });
     this.disposeAvailability = registerAvailabilityMessages(this, this.availability);
-    this.onMessage("request-spatial-state", (client: Client) => {
-      client.send("spotlight-state", this.spotlight?.snapshot());
-      client.send("proximity", { sessionIds: [...(this.proximityBySessionId.get(client.sessionId) ?? [])] });
-      client.send("proximity-group", { groupId: this.proximityGroups.get(client.sessionId) ?? null });
-      client.send("meeting-zone", { meetingId: this.roomKey, active: this.meetingMembersBySessionId.has(client.sessionId) });
-      this.sendMediaZone(client, client.sessionId);
-      client.send("zone-locks", { zoneIds: [...this.lockedZoneIds] });
-      client.send("map-edit-lock", { editorUsername: this.mapEditorUsername });
-      // After a short drop: a browser with another revision missed a change and asks for the whole map.
-      client.send(MAP_REVISION_EVENT, { revision: this.mapRevision });
-    });
+    registerSpatialStateMessages(this, id => ({
+      spotlight: this.spotlight?.snapshot(), sessionIds: [...(this.proximityBySessionId.get(id) ?? [])],
+      groupId: this.proximityGroups.get(id) ?? null, meetingId: this.roomKey, meetingActive: this.meetingMembersBySessionId.has(id),
+      zoneIds: [...this.lockedZoneIds], editorUsername: this.mapEditorUsername, revision: this.mapRevision,
+    }), client => this.sendMediaZone(client, client.sessionId));
     // A client that missed a props patch (version gap) asks for the full map once.
     this.onMessage("request-office-map", (client: Client) => {
       const now = performance.now();

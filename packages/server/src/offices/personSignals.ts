@@ -1,3 +1,4 @@
+import { signalTimestampMs } from "./signalTimestamp.js";
 import { gestureOf, isValidDanceInput, isValidGestureInput, isValidHandThingInput, type PlayerState } from "@gammyverse/shared";
 
 const SIGNAL_MIN_INTERVAL_MS = 150;
@@ -12,7 +13,7 @@ export class PersonSignals {
   private disposed = false;
   constructor(
     private readonly player: (id: string) => PlayerState | undefined,
-    private readonly nowMs = () => Date.now(),
+    private readonly nowMs = signalTimestampMs,
     private readonly monotonicMs = () => performance.now(),
   ) {}
 

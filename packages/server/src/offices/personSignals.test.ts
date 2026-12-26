@@ -147,7 +147,7 @@ test("forget drops only that player's limits, dispose stops every retained handl
   assert.equal(people.get("alice")!.handThingId, "");
 });
 
-test("limiting follows monotonic time while replicated starts use the wall clock", () => {
+test("limiting uses its own clock independently of an injected gesture timestamp", () => {
   let wall = 100_000,
     mono = 1000;
   const player = new PlayerState();

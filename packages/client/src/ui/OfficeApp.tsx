@@ -1,3 +1,6 @@
+import { playerSnapshot, type PlayerSnapshot } from "./office/playerSnapshot";
+import { SignalClock } from "../world/people/signalClock";
+import { SIGNAL_TIME_EVENT, isSignalTime } from "@gammyverse/shared";
 import { CreateOfficeButton } from "./workspace/CreateOfficeButton";
 import { useOfficeCreationAvailability } from "./workspace/useOfficeCreationAvailability";
 import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft";
@@ -75,10 +78,10 @@ import type { RoomPlan } from "./editing/roomDraft";
 import { desksPerTeam, newOfficeMap, keptTeamCount, NEW_OFFICE_PEOPLE_COUNT, teamsNeeded, type NewOfficeMapKind } from "./workspace/newOfficeMap";
 import { snapPropCenterToGrid } from "@gammyverse/shared";
 import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./workspace/officeCreation";
-import { availabilityPolicy, USER_STATUSES, type UserStatus } from "@gammyverse/shared";
+import { availabilityPolicy, type UserStatus } from "@gammyverse/shared";
 import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
-import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, ROOM_PROP_CATALOG, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutProp, spawnProblem, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
+import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutProp, spawnProblem, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
 import { OfficeMapLoader, loadOfficeMap } from "./officeMapLoader";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
 
@@ -159,7 +162,6 @@ import "./entry/entry.css";
 import { appUpdate } from "./pwa/appUpdate";
 
 type CharacterSelectionId = FigureId;
-type PlayerSnapshot = { x: number; z: number; rotation: number; username: string; displayName: string; isMaintainer: boolean; characterId: CharacterSelectionId; petId: KenneyPetId | ""; weaponId: KenneyBlasterId | ""; vehicleId: KenneyVehicleId | ""; vehicleMode: "" | "manual" | "auto"; vehiclePropId: string; vehiclePropX: number; vehiclePropZ: number; vehiclePropRotation: number; sittingPropId: string; dancing: boolean; status: UserStatus; customStatusText: string; customStatusEmoji: string; customStatusExpiresAtMs: number; presence: "online" | "away"; nearby: boolean; hasDetailedPosition: boolean; handRaised: boolean; microphoneEnabled: boolean; cameraEnabled: boolean; screenShareEnabled: boolean };
 
 type FollowAlert = { followerSessionId: string; followerName: string };
 type BlasterVector = { x: number; y: number; z: number };
@@ -1589,6 +1591,7 @@ export function OfficeApp() {
         setStatus("connected"); setEnteredOfficeId(connectionOfficeId);
         setConnectionProblem(null);
 
+        const signalClock = new SignalClock();
         const applyState = (state: OfficeState) => {
           const applyStartedAtMs = performance.now();
           const snapshot = new Map<string, PlayerSnapshot>();
@@ -1597,47 +1600,8 @@ export function OfficeApp() {
             : undefined;
           for (const [sessionId, player] of state.players) {
             const entry = player as PlayerState;
-            const hasDetailedPosition = entry.hasDetailedPosition === true;
-            const x = hasDetailedPosition ? entry.x : entry.markerX;
-            const z = hasDetailedPosition ? entry.z : entry.markerZ;
-            const rotation = hasDetailedPosition ? entry.rotation : entry.markerRotation;
-            // A stale/mismatched Colyseus schema can temporarily expose incomplete
-            // records during development HMR. Never publish those into React state.
-            if (
-              typeof entry.username !== "string" ||
-              typeof entry.displayName !== "string" ||
-              !Number.isFinite(x) ||
-              !Number.isFinite(z) ||
-              !Number.isFinite(rotation)
-            ) continue;
-            snapshot.set(sessionId, {
-              x,
-              z,
-              rotation,
-              username: entry.username,
-              displayName: entry.displayName,
-              isMaintainer: entry.isMaintainer === true,
-              characterId: entry.characterId as CharacterSelectionId,
-              petId: (entry.petId || "") as KenneyPetId | "",
-              weaponId: KENNEY_BLASTER_IDS.includes(entry.weaponId as KenneyBlasterId) ? entry.weaponId as KenneyBlasterId : "",
-              vehicleId: (entry.vehicleId || "") as KenneyVehicleId | "",
-              vehicleMode: entry.vehicleMode === "manual" || entry.vehicleMode === "auto" ? entry.vehicleMode : "",
-              vehiclePropId: entry.vehiclePropId || "",
-              vehiclePropX: hasDetailedPosition ? entry.vehiclePropX : x,
-              vehiclePropZ: hasDetailedPosition ? entry.vehiclePropZ : z,
-              vehiclePropRotation: hasDetailedPosition ? entry.vehiclePropRotation : rotation,
-              sittingPropId: entry.sittingPropId || "",
-              dancing: Boolean(entry.dancing),
-              handRaised: Boolean(entry.handRaised),
-              status: USER_STATUSES.includes(entry.status as UserStatus) ? entry.status as UserStatus : "available",
-              customStatusText: entry.customStatusText, customStatusEmoji: entry.customStatusEmoji, customStatusExpiresAtMs: entry.customStatusExpiresAtMs,
-              presence: entry.presence === "away" ? "away" : "online",
-              nearby: Boolean(localPlayer && sessionId !== localSessionIdRef.current && entry.presence === "online" && nearbySessionIdsRef.current.has(sessionId)),
-              hasDetailedPosition,
-              microphoneEnabled: Boolean(entry.microphoneEnabled),
-              cameraEnabled: Boolean(entry.cameraEnabled),
-              screenShareEnabled: Boolean(entry.screenShareEnabled),
-            });
+            const seen = playerSnapshot(entry, Boolean(localPlayer && sessionId !== localSessionIdRef.current && nearbySessionIdsRef.current.has(sessionId)), signalClock);
+            if (seen) snapshot.set(sessionId, seen);
           }
           playersRef.current = snapshot;
           const localSnapshot = localSessionIdRef.current ? snapshot.get(localSessionIdRef.current) : undefined;
@@ -1859,6 +1823,7 @@ export function OfficeApp() {
         });
         room.onStateChange(applyState);
         if (room.state) applyState(room.state);
+        room.onMessage(SIGNAL_TIME_EVENT, (payload: unknown) => { if (!disposed && !lineEnded && isSignalTime(payload)) { signalClock.receive(payload.nowMs, performance.now()); applyState(room.state); } });
         room.send("request-spatial-state");
 
         const voiceConnection = voiceThroughConnection(voiceHold, voiceAudience, () => voiceSessionRef.current, () => {

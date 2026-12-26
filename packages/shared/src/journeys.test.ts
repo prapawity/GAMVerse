@@ -41,3 +41,9 @@ test("a page takes only seat offers and moves aside that it understands", () => 
   assert.ok(isSeatOffer({ seatId: "chair#0", lie: false }));
   for (const bad of [undefined, "chair", {}, { seatId: "", lie: true }, { seatId: "chair" }]) assert.equal(isSeatOffer(bad), false, JSON.stringify(bad));
 });
+
+test("journey movement acknowledgment accepts legacy omission and uint32 including initial zero",()=>{
+  assert.ok(isJourneyStatus({status:"started"}));
+  for(const lastMoveSeq of [0,1,0xffffffff]) assert.ok(isJourneyStatus({status:"started",lastMoveSeq}));
+  for(const lastMoveSeq of [-1,0x100000000,1.5,NaN,Infinity,"1",null]) assert.equal(isJourneyStatus({status:"started",lastMoveSeq}),false,String(lastMoveSeq));
+});

@@ -230,3 +230,24 @@ test("somebody the office walks sees where they go; own steps to the side do not
   assert.ok(Math.abs(-Math.sin(yaw.current) - 1) < 0.02, `${yaw.current}: east`);
   assert.ok(fastest <= 1.31, `${fastest} rad/s`);
 });
+
+test("own FPP hand items appear, clear for a toy or desk work, and return after a temporary gesture", () => {
+  const { view, frames } = office({ reduceMotion: true });
+  const own = (activity: OwnPerson["activity"]): OwnPerson => ({ ...ME, activity });
+  frames(0.3, { own: own({ motion: "stand", thing: "apple" }) });
+  const held = () => view.hands.root.getObjectByName("held-thing");
+  assert.ok(held());
+  const selected = held();
+  frames(0.2, { own: own({ motion: "stand", thing: "apple", gesture: { id: "drink", elapsedS: 1 } }) });
+  assert.ok(held()); assert.notEqual(held(), selected);
+  frames(0.2, { own: own({ motion: "stand", thing: "apple" }) });
+  assert.ok(held());
+  frames(0.2, { own: own({ motion: "stand", thing: "apple" }), toy: TOY });
+  assert.equal(held(), undefined);
+  frames(0.2, { own: own({ motion: "sit", working: true, thing: "apple" }) });
+  assert.equal(held(), undefined);
+  frames(0.2, { own: own({ motion: "walk", thing: "apple" }) });
+  assert.ok(held(), "walking keeps the selected thing");
+  frames(0.2, { own: own({ motion: "stand" }) });
+  assert.equal(held(), undefined);
+});

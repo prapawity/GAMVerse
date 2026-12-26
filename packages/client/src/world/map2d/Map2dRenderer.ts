@@ -83,6 +83,7 @@ export type Map2dFrame = {
   projection: Map2dProjection;
   players: ReadonlyMap<string, Map2dPlayer>;
   localId: string | null;
+  authoritativeLocal?: { x: number; z: number; rotation: number };
   speaking: ReadonlySet<string>;
   decorations: readonly Map2dDecoration[];
   nowMs: number;
@@ -471,7 +472,7 @@ export class Map2dRenderer {
           lockedZoneIds: state.lockedZoneIds,
         }, signs, villageSigns); },
       () => {
-        if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.localId ? this.playerFrames.players.get(state.localId) : undefined);
+        if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.authoritativeLocal ?? (state.localId ? this.playerFrames.players.get(state.localId) : undefined));
         if (state.editProps) this.drawPropEditing(ctx, p, state);
       },
       this.pets,

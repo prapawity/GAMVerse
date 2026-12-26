@@ -14,7 +14,7 @@ import { audienceOf, deviceOf, keepFast, lineOf, sharedOf, talkOf, type Screen, 
 export type OfficeRole = "owner" | "admin" | "user" | "maintainer";
 /** Everything the office knows now, as it comes from the line, the tracks and the server. Nothing in here is a wish. */
 export interface OfficeSource {
-  readonly nowMs: number;
+  readonly chairRide?: import("../frame/frameState").ChairRide; readonly nowMs: number;
   readonly office: { readonly name: string; readonly role: OfficeRole };
   readonly me: { readonly username: string; readonly name: string; readonly characterId: string | null; readonly status: UserStatus; readonly maintainer: boolean; readonly google: boolean; readonly mayInstall: boolean };
   readonly line: { readonly status: "connecting" | "connected" | "reconnecting" | "disconnected"; readonly problem: ConnectionProblem | null; readonly nextTryAtMs: number | null };
@@ -71,7 +71,7 @@ export function officeFrameState(source: OfficeSource, open: OpenNow, before: Fr
     // Whoever has not come yet is no news: until the first picture of the office is there, nobody is known.
     people: lost && here.length === 0 ? { state: "offline" } : { state: "ready", items: people }, chosen: open.chosen,
     booking: { dayMs: source.dayMs, rooms: roomsOf(source.reservations, source.zones, source.seats), mine: bookingsToManage(source.reservations, me.username, nowMs, runs), busy: source.bookingBusy, problem: null, done: source.booked },
-    map: { view: source.look.view === "2d" ? "2d" : source.throughEyes ? "eyes" : "3d", whole: open.whole, chairRide: null, behindMe: source.look.view === "2d" || source.throughEyes ? null : source.look.behindMe, has3d: source.look.has3d },
+    map: { view: source.look.view === "2d" ? "2d" : source.throughEyes ? "eyes" : "3d", whole: open.whole, chairRide: source.chairRide ?? null, behindMe: source.look.view === "2d" || source.throughEyes ? null : source.look.behindMe, has3d: source.look.has3d },
     places: source.places, furnish: source.furnish, settings: { ...source.settings, level: 0 }, account: { signInName: me.username, google: me.google, mayInstall: me.mayInstall }, invite: source.invite, missed: source.missed,
     may: { invite: runs, furnish: runs, runOffice: runs, lookAfterSystem: me.maintainer, speakToAll: leads, hostTalk: leads && people.length > 0, record: conversation?.kind === "meeting" },
   }, before);

@@ -1,3 +1,4 @@
+import { isMovementSequence } from "./inputDelivery.js";
 import { isValidStatusRequestId } from "./availability.js";
 import type { Position } from "./index.js";
 
@@ -26,6 +27,8 @@ export type JourneyStatus = {
   reason?: JourneyReason;
   /** The one of the press that this answers, so an answer to an older press changes nothing. */
   requestId?: string;
+  /** Latest manual input accepted before the office announced this route. Zero means no input yet. */
+  lastMoveSeq?: number;
   message?: string;
 };
 /** A free seat near somebody who stands still, or null when there is none. */
@@ -111,6 +114,7 @@ export function isJourneyStatus(value: unknown): value is JourneyStatus {
   if (!status || typeof status.status !== "string" || !STATUSES.includes(status.status)) return false;
   const destination = status.destination === undefined ? {} : record(status.destination);
   return destination !== null && (status.destination === undefined || Number.isFinite(destination.x) && Number.isFinite(destination.z))
+    && (status.lastMoveSeq === undefined || isMovementSequence(status.lastMoveSeq))
     && ["name", "aim", "reason", "requestId", "message"].every(key => status[key] === undefined || typeof status[key] === "string");
 }
 

@@ -152,7 +152,7 @@ export const NEWS = {
   "menu.talks": { th: "วงคุยและประตู", en: "Talks and doors" },
   "menu.behindMe": { th: "ให้ภาพหันตามฉัน", en: "Turn the view with me" },
   "invite.links": { th: "ลิงก์ที่ใช้อยู่", en: "Links in use" },
-  "menu.dance": { th: "เต้น", en: "Dance" },
+  "menu.dance": { th: "ท่าเต้นประจำตัว", en: "Signature dance" },
   "settings.tryDevices": { th: "ลองกล้องและไมค์", en: "Try camera and mic" },
   "settings.stopTrying": { th: "ปิดการลอง", en: "Stop trying" },
   "settings.moreScreen": { th: "ประหยัดไฟ เสียงรอบตัว และอย่างอื่น", en: "Power, sounds around you and more" },

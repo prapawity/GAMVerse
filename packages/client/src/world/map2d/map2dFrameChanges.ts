@@ -14,6 +14,7 @@ type FrameInputs = {
   depthM: number;
   view: "2d" | "3d";
   localId: string | null;
+  authoritativeLocal?: Map2dPoint;
   following?: boolean;
   destination?: Map2dPoint | null;
   speaking: ReadonlySet<string>;
@@ -62,6 +63,8 @@ export class Map2dFrameChanges {
   private depthM = 0;
   private view: "2d" | "3d" = "2d";
   private localId: string | null = null;
+  private authoritativeX: number | undefined;
+  private authoritativeZ: number | undefined;
   private following = false;
   private staticRevision = 0;
   private portraitRevision = 0;
@@ -74,7 +77,7 @@ export class Map2dFrameChanges {
   private sceneChanged(input: FrameInputs): boolean {
     const changed = this.presentation !== input.presentation || this.layout !== input.layout || this.configVersion !== input.configVersion ||
       this.widthM !== input.widthM || this.depthM !== input.depthM || this.view !== input.view ||
-      this.localId !== input.localId || this.following !== Boolean(input.following);
+      this.authoritativeX !== input.authoritativeLocal?.x || this.authoritativeZ !== input.authoritativeLocal?.z || this.localId !== input.localId || this.following !== Boolean(input.following);
     this.presentation = input.presentation;
     this.layout = input.layout;
     this.configVersion = input.configVersion;
@@ -82,6 +85,7 @@ export class Map2dFrameChanges {
     this.depthM = input.depthM;
     this.view = input.view;
     this.localId = input.localId;
+    this.authoritativeX = input.authoritativeLocal?.x; this.authoritativeZ = input.authoritativeLocal?.z;
     this.following = Boolean(input.following);
     return changed;
   }

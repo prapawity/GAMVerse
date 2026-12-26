@@ -1,3 +1,7 @@
+import { registerMovementMessages } from "./movementMessages.js";
+import { registerRollingChairMessages } from "./rollingChair.js";
+import { registerSpatialStateMessages } from "./spatialStateMessages.js";
+import { PersonSignals, clearWalkingGesture, standForMovement } from "./personSignals.js";
 import { walkAlong } from "./routeProgress.js";
 import { Journeys, type JourneyAim, type JourneyOptions } from "./journeys.js";
 import { farthestTalkM } from "./journeySearch.js";
@@ -53,13 +57,13 @@ import { TeleportLimiter } from "./teleportLimiter.js";
 import { RouteSearchPool } from "./routeSearchPool.js";
 import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
-import { groundHeight, hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, isValidAutoMoveInput, type GroundHeight } from "@gammyverse/shared";
+import { vehiclePoseOverrides, ghostCollisionWorld, groundHeight, hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, isValidAutoMoveInput, type GroundHeight } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
 import { liveKitIdentity, proximityRoomName, removeProximityLeavers, removeZoneParticipants } from "../media/service.js";
 import { recordOfficeActivity } from "./activity.js";
-import { ghostCollisionWorld, movementBlockedByProps } from "./ghostCollision.js";
+import { movementBlockedByProps } from "./ghostCollision.js";
 import { database } from "../infra/db.js";
 import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { logServerError, logServerEvent } from "../infra/logger.js";
@@ -91,7 +95,7 @@ type DropDiagnosticClient = Client & {
 
 type MediaZoneTransition = { sessionId: string; zone: RoomLayoutZone; direction: "enter" | "exit" };
 
-type InputState = MovementInput & { sprint: boolean; receivedAt: number };
+type InputState = MovementInput & { receivedAt: number };
 type Position = { x: number; z: number };
 /** A way that is being walked: by Follow, or else for a journey. */
 type AutoRoute = { points: Position[]; index: number; stalledTicks: number; speedMps?: number; followTargetSessionId?: string };
@@ -212,6 +216,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     send: (sessionId, event, payload) => this.clients.find((entry) => entry.sessionId === sessionId)?.send(event, payload),
   });
   private lastJumpAtBySessionId = new Map<string, number>();
+  private readonly personSignals = new PersonSignals(id => this.state.players.get(id));
   private activityRefreshAtBySessionId = new Map<string, number>();
   private lastBlasterShotAtBySessionId = new Map<string, number>();
   private usernamesBySessionId = new Map<string, string>();
@@ -306,17 +311,11 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       maintainer: id => this.officeRolesBySessionId.get(id) === "maintainer",
     });
     this.disposeAvailability = registerAvailabilityMessages(this, this.availability);
-    this.onMessage("request-spatial-state", (client: Client) => {
-      client.send("spotlight-state", this.spotlight?.snapshot());
-      client.send("proximity", { sessionIds: [...(this.proximityBySessionId.get(client.sessionId) ?? [])] });
-      client.send("proximity-group", { groupId: this.proximityGroups.get(client.sessionId) ?? null });
-      client.send("meeting-zone", { meetingId: this.roomKey, active: this.meetingMembersBySessionId.has(client.sessionId) });
-      this.sendMediaZone(client, client.sessionId);
-      client.send("zone-locks", { zoneIds: [...this.lockedZoneIds] });
-      client.send("map-edit-lock", { editorUsername: this.mapEditorUsername });
-      // After a short drop: a browser with another revision missed a change and asks for the whole map.
-      client.send(MAP_REVISION_EVENT, { revision: this.mapRevision });
-    });
+    registerSpatialStateMessages(this, id => ({
+      spotlight: this.spotlight?.snapshot(), sessionIds: [...(this.proximityBySessionId.get(id) ?? [])],
+      groupId: this.proximityGroups.get(id) ?? null, meetingId: this.roomKey, meetingActive: this.meetingMembersBySessionId.has(id),
+      zoneIds: [...this.lockedZoneIds], editorUsername: this.mapEditorUsername, revision: this.mapRevision,
+    }), client => this.sendMediaZone(client, client.sessionId));
     // A client that missed a props patch (version gap) asks for the full map once.
     this.onMessage("request-office-map", (client: Client) => {
       const now = performance.now();
@@ -374,15 +373,11 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       if (payload !== "" && !KENNEY_PET_IDS.includes(payload as (typeof KENNEY_PET_IDS)[number])) return;
       player.petId = payload;
     });
-    this.onMessage("dance", (client: Client, payload: unknown) => {
-      const player = this.state.players.get(client.sessionId);
-      if (!player || typeof payload !== "object" || payload === null || !("toggle" in payload) || payload.toggle !== true) return;
-      player.dancing = !player.dancing && !player.vehicleId && !player.sittingPropId;
-    });
+    this.personSignals.register(this);
     this.onMessage("jump", (client: Client, payload: unknown) => {
       if (!isValidJumpInput(payload)) return;
       const player = this.state.players.get(client.sessionId);
-      if (!player || player.presence !== "online" || player.vehicleId || player.sittingPropId) return;
+      if (!player || player.presence !== "online" || player.vehicleId || player.sittingPropId || player.rollingChair) return;
       const now = performance.now();
       if (now - (this.lastJumpAtBySessionId.get(client.sessionId) ?? -JUMP_DURATION_MS) < JUMP_DURATION_MS) return;
       this.lastJumpAtBySessionId.set(client.sessionId, now);
@@ -504,14 +499,14 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       player.vehiclePropX = vehiclePosition.x;
       player.vehiclePropZ = vehiclePosition.z;
       player.vehiclePropRotation = parked?.vehiclePropRotation ?? placed.rotation;
+      player.rollingChair = false;
       player.vehicleId = vehicleId;
       player.vehicleMode = "manual";
       // The parked vehicle remains in the saved map as a collidable prop. If it
       // also blocks its driver, forward/sideways movement starts inside its
       // footprint and gets rejected until the player reverses out of it.
       this.refreshVehicleCollisionWorlds();
-      player.sittingPropId = "";
-      player.dancing = false;
+      standForMovement(player);
       player.rotation = player.vehiclePropRotation;
       // Manual driving remains mounted while idle. The player exits explicitly
       // through the vehicle interaction message.
@@ -527,6 +522,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       player: sessionId => this.state.players.get(sessionId),
       start: (sessionId, player, zone, requestId) => this.startDeskRoute(sessionId, player, zone, requestId),
     });
+    registerRollingChairMessages(this, { player: id => this.state.players.get(id), busy: id => this.journeys.has(id) || this.activeFollowsBySessionId.has(id), withdrawSeatOffer: id => this.seatOffers.withdraw(id) });
     registerDeskMessages(this, this.deskTravel);
     registerJourneyMessages(this, {
       travel: (sessionId, aim, options) => this.travel(sessionId, aim, options),
@@ -553,29 +549,16 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       }
     });
     this.onMessage("wave", (client: Client, payload: unknown) => this.waves.wave(client.sessionId, payload));
-    this.onMessage("input", (client: Client, payload: unknown) => {
-      const now = performance.now();
-      // After a held-up line many of these arrive at once, and the last one may be "stop": every one counts.
-      if (!isValidMovementInput(payload)) return;
-      this.movementInputs.set(client.sessionId, { x: payload.x, z: payload.z, sprint: payload.sprint === true, facingYaw: payload.facingYaw, receivedAt: now });
-      if (payload.x !== 0 || payload.z !== 0) {
-        this.stopTravel(client.sessionId);
-        const player = this.state.players.get(client.sessionId);
-        if (player) {
-          player.sittingPropId = "";
-          player.dancing = false;
-        }
-      }
-      const username = this.usernamesBySessionId.get(client.sessionId);
-      const lastActivityRefreshAt = this.activityRefreshAtBySessionId.get(client.sessionId) ?? 0;
-      if (username && now - lastActivityRefreshAt >= activityRefreshIntervalMs) {
-        // Movement arrives around 20 times per second. Refresh presence at
-        // most once per minute per session; the persistence helpers apply
-        // longer per-user/per-office write intervals on top of this guard.
-        this.activityRefreshAtBySessionId.set(client.sessionId, now);
+    registerMovementMessages(this, {
+      player: id => this.state.players.get(id), inputs: this.movementInputs,
+      stopTravel: id => this.stopTravel(id),
+      activity: (id, nowMs) => {
+        const username = this.usernamesBySessionId.get(id);
+        if (!username || nowMs - (this.activityRefreshAtBySessionId.get(id) ?? 0) < activityRefreshIntervalMs) return;
+        this.activityRefreshAtBySessionId.set(id, nowMs);
         void markUserActive(username).catch(() => console.warn("Could not refresh account activity."));
         void markOfficeActive(this.officeId).catch(() => console.warn("Could not refresh office activity."));
-      }
+      },
     });
 
     // Registration precedes this final read: a concurrent assignment either refreshes this room,
@@ -680,7 +663,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.officeRolesBySessionId.set(client.sessionId, auth.officeRole);
     this.sessionSecurity.activate(auth.username, client.sessionId);
     this.mediaIdentityBySessionId.set(client.sessionId, auth.mediaIdentity);
-    this.movementInputs.set(client.sessionId, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
+    this.movementInputs.set(client.sessionId, { x: 0, z: 0, receivedAt: performance.now() });
     this.ghostModeBySessionId.set(client.sessionId, false);
     this.autoRoutes.delete(client.sessionId);
     this.mapDelivery.joined(client, options);
@@ -797,7 +780,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       player.presence = "online";
     }
     this.connectionGrace.end(client.sessionId);
-    this.movementInputs.set(client.sessionId, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
+    this.movementInputs.set(client.sessionId, { x: 0, z: 0, receivedAt: performance.now() });
     this.autoRoutes.delete(client.sessionId);
     this.ghostModeBySessionId.delete(client.sessionId);
     this.officeMapRequestAt.delete(client.sessionId);
@@ -845,6 +828,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   }
 
   private clearSessionState(sessionId: string) {
+    this.personSignals.forget(sessionId);
     this.invalidateRouteIntent(sessionId);
     this.accessCheck.forget(sessionId);
     this.mapDelivery.left(sessionId);
@@ -904,6 +888,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   }
 
   onDispose() {
+    this.personSignals.dispose();
     officeRooms.closed(this);
     this.connectionGrace.clear();
     this.accessCheck.stop();
@@ -1195,15 +1180,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       this.vehicleCollisionRefreshPending = true;
       return;
     }
-    const movedProps = new Map<string, { x: number; z: number; rotation: number }>();
-    for (const player of this.state.players.values()) {
-      if (!player.vehiclePropId) continue;
-      movedProps.set(player.vehiclePropId, {
-        x: player.vehiclePropX,
-        z: player.vehiclePropZ,
-        rotation: player.vehiclePropRotation,
-      });
-    }
+    const movedProps = vehiclePoseOverrides(this.state.players.values());
 
     const previousWorld = this.world;
     this.world = this.vehicleCollisionIndex.update(this.mapConfig, this.mapLayout, this.collisionRevision, movedProps);
@@ -1602,9 +1579,9 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       search: (id, player, journey) => this.submitRouteSearch({ start: { x: player.x, z: player.z }, sessionId: id, world: this.journeyWorld(id, player), priority: "interactive", journey }),
       wayIsFree: (id, player, from, points) => routeIsWalkable(from, points, this.journeyWorld(id, player)),
       walk: (id, player, points) => {
-        player.sittingPropId = "";
-        player.dancing = false;
-        this.movementInputs.set(id, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
+        player.rollingChair = false;
+        standForMovement(player);
+        this.movementInputs.set(id, { x: 0, z: 0, receivedAt: performance.now() });
         const usualMps = travelSpeedMps(this.world.movementSpeed, Boolean(player.vehicleId), false);
         const route: AutoRoute = { points, index: 0, stalledTicks: 0, speedMps: player.vehicleId ? usualMps : journeySpeedMps(usualMps, routeLengthM(player, points)) };
         this.autoRoutes.set(id, route);
@@ -1660,6 +1637,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       followerClient?.send("follow-status", { status: "unavailable", targetSessionId });
       return;
     }
+    follower.rollingChair = false;
     this.stopFollowing(followerSessionId);
     this.journeys.cancel(followerSessionId);
     const destination = this.followApproachPoint(followerSessionId, follower, target);
@@ -1674,7 +1652,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.activeFollowsBySessionId.set(followerSessionId, follow);
     const targetName = target.displayName || this.usernamesBySessionId.get(targetSessionId) || "Someone";
     followerClient?.send("follow-status", { status: "started", targetSessionId, targetName });
-    this.movementInputs.set(followerSessionId, { x: 0, z: 0, sprint: false, receivedAt: now });
+    this.movementInputs.set(followerSessionId, { x: 0, z: 0, receivedAt: now });
     if (Math.hypot(destination.x - follower.x, destination.z - follower.z) <= 1.45) {
       this.finishInitialFollow(followerSessionId, follow, follower, target);
       return;
@@ -1713,7 +1691,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       ? { ...this.worldForVehicle(follower), playerRadius: Math.max(this.world.playerRadius, VEHICLE_COLLISION_RADIUS_M) }
       : this.world);
     const searchStartedAtMs = performance.now();
-    const targetSpeedMps = this.followSpeedMps(follow.targetSessionId, searchStartedAtMs);
+    const targetSpeedMps = this.followSpeedMps(follow.targetSessionId);
     follow.repathPending = true;
     void this.searchRoute(start, destination, followerSessionId, navigationWorld, "follow").then((points) => {
       if (this.activeFollowsBySessionId.get(followerSessionId) !== follow) return;
@@ -1731,7 +1709,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       }
       const nowMs = performance.now();
       const targetDriftM = Math.hypot(target.x - targetPosition.x, target.z - targetPosition.z);
-      const expectedTravelM = Math.max(targetSpeedMps, this.followSpeedMps(follow.targetSessionId, nowMs)) * (nowMs - searchStartedAtMs) / 1000;
+      const expectedTravelM = Math.max(targetSpeedMps, this.followSpeedMps(follow.targetSessionId)) * (nowMs - searchStartedAtMs) / 1000;
       if (targetDriftM > 0.65 + expectedTravelM || (!points && targetDriftM > 0.65)) {
         follow.nextRepathAt = nowMs;
         return;
@@ -1773,11 +1751,10 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     if (!follow.initialPending) this.clients.find((client) => client.sessionId === follow.targetSessionId)?.send("follow-ended", { followerSessionId, reason });
   }
 
-  private followSpeedMps(targetSessionId: string, now: number): number {
+  private followSpeedMps(targetSessionId: string): number {
     const target = this.state.players.get(targetSessionId);
-    const input = this.movementInputs.get(targetSessionId);
-    const sprinting = !!input?.sprint && now - input.receivedAt <= MOVEMENT_INPUT_TIMEOUT_MS;
-    return travelSpeedMps(this.world.movementSpeed, Boolean(target?.vehicleId), sprinting, this.autoRoutes.get(targetSessionId)?.speedMps);
+
+    return travelSpeedMps(this.world.movementSpeed, Boolean(target?.vehicleId), Boolean(target?.rollingChair), this.autoRoutes.get(targetSessionId)?.speedMps);
   }
 
   private parseMapLayout(config: unknown) {
@@ -1830,17 +1807,17 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
       // Stop a player if the connection has gone quiet; a held key cannot move
       // an avatar forever after the browser stops sending input.
-      let intent: InputState = now - input.receivedAt > MOVEMENT_INPUT_TIMEOUT_MS ? { x: 0, z: 0, sprint: false, receivedAt: now } : input;
+      let intent: InputState = now - input.receivedAt > MOVEMENT_INPUT_TIMEOUT_MS ? { x: 0, z: 0, receivedAt: now } : input;
       const route = this.autoRoutes.get(sessionId);
       const standing = intent.x === 0 && intent.z === 0 && !route && !player.vehicleId;
-      if (standing && (player.sittingPropId || !this.seatOffers.due(sessionId, now))
+      if (standing && (player.sittingPropId || player.rollingChair || !this.seatOffers.due(sessionId, now))
         && player.rotation === resolvePlayerFacing({ input: intent, seated: Boolean(player.sittingPropId), inVehicle: false, currentRotation: player.rotation })) {
         realtimeRuntimeMetrics.increment("stationaryTickSkips");
         continue;
       }
       const movementSpeed = route?.followTargetSessionId
-        ? this.followSpeedMps(route.followTargetSessionId, now)
-        : travelSpeedMps(this.world.movementSpeed, Boolean(player.vehicleId), intent.sprint, route?.speedMps);
+        ? this.followSpeedMps(route.followTargetSessionId)
+        : travelSpeedMps(this.world.movementSpeed, Boolean(player.vehicleId), player.rollingChair, route?.speedMps);
       let movementWorld = player.vehicleId
         ? { ...this.worldForVehicle(player), playerRadius: Math.max(this.world.playerRadius, VEHICLE_COLLISION_RADIUS_M), movementSpeed }
         : { ...this.world, movementSpeed };
@@ -1848,7 +1825,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       if (route) movementWorld = this.movementAccessWorld(sessionId, movementWorld);
       const currentPosition = { x: player.x, z: player.z };
       const step = route && intent.x === 0 && intent.z === 0 ? walkAlong(route, currentPosition, deltaSeconds, movementWorld) : undefined;
-      if (step) intent = { ...step.heading, sprint: input.sprint, receivedAt: input.receivedAt };
+      if (step) intent = { ...step.heading, receivedAt: input.receivedAt };
       // The rendered avatar is anchored to its chair while seated, but its authoritative coordinates remain at the
       // walkable place beside it. Clearing the seat lets the avatar begin to move from there.
       if (intent.x !== 0 || intent.z !== 0) player.sittingPropId = "";
@@ -1870,10 +1847,10 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
           this.clients.find((client) => client.sessionId === sessionId)?.send("ghost-mode-hint", {});
         }
       }
-      if (player.x !== next.x || player.z !== next.z) this.spatialProjectionDirty = true;
+      if (player.x !== next.x || player.z !== next.z) { clearWalkingGesture(player); this.spatialProjectionDirty = true; }
       player.x = next.x;
       player.z = next.z;
-      if (standing && !player.sittingPropId) this.seatOffers.scan(sessionId, player, now);
+      if (standing && !player.sittingPropId && !player.rollingChair) this.seatOffers.scan(sessionId, player, now);
       else this.seatOffers.moving(sessionId);
       // Keep the player seated when a collision blocks a direction. They can
       // steer away with another WASD direction; ejecting on a single blocked
@@ -1939,6 +1916,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     // Keep authoritative coordinates at the walkable approach point; only the
     // renderer anchors the avatar to the seat itself.
     player.rotation = Math.atan2(prop.x - player.x, prop.z - player.z);
+    player.rollingChair = false;
     player.sittingPropId = canonicalSeatId;
     return true;
   }

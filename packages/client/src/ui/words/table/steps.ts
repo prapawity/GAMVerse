@@ -68,6 +68,7 @@ export const STEPS = {
   "step.deskGivenHelp": { th: "โต๊ะนี้เป็นของคุณทุกวัน", en: "It is yours every day" },
   "step.freeDesk": { th: "โต๊ะนี้ยังว่าง", en: "This desk is free" },
   "step.freeDeskHelp": { th: "ใช้เป็นโต๊ะประจำของคุณได้", en: "It can be yours every day" },
+  "step.standHint": { th: "กด Shift เพื่อลุกเดิน", en: "Press Shift to stand up" },
   "step.seatHint": { th: "กด Shift เพื่อเลื่อนเก้าอี้ไป", en: "Press Shift to roll away on your chair" },
   "step.furnish": { th: "กดที่พื้นเพื่อวางของ", en: "Press the floor to put it there" },
   "step.furnishChoose": { th: "เลือกของทางซ้ายก่อน", en: "Choose a thing first" },
@@ -108,6 +109,7 @@ export const STEPS = {
   "done.asked": { th: "เรียก {name} แล้ว", en: "{name} has been asked to come" },
   "done.notKept": { th: "บันทึกการตั้งค่าไม่ได้ ลองอีกครั้ง", en: "The setting could not be saved. Try again" },
 
+  "chair.unavailable": { th: "หยุดการเดินทาง ลงจากรถ หรือลุกจากที่นั่งก่อน", en: "Stop the journey, leave the vehicle or stand from your seat first" },
   "chair.roll": { th: "นั่งเก้าอี้ไป", en: "Roll by chair" },
   "chair.walk": { th: "ลุกเดิน", en: "Walk" },
   "map.tools": { th: "เครื่องมือของแผนที่", en: "Map tools" },

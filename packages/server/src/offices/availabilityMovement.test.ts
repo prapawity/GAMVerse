@@ -290,20 +290,21 @@ test("idle players skip repeated movement work until their next seat scan, while
       step(dt: number): void;
       movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number; facingYaw?: number }>;
     };
-    for (const id of ["idle-a", "idle-b"]) {
+    for (const id of ["idle-a", "idle-b", "idle-chair"]) {
       const player = new PlayerState(); player.presence = "online";
+      player.rollingChair = id === "idle-chair";
       room.state.players.set(id, player);
       internals.movementInputs.set(id, { x: 0, z: 0, sprint: false, receivedAt: nowMs });
     }
     internals.step(0.02);
     const before = realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips;
     internals.step(0.02);
-    assert.equal(realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips - before, 2);
+    assert.equal(realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips - before, 3);
 
     internals.movementInputs.set("idle-a", { x: 0, z: 0, sprint: false, receivedAt: nowMs, facingYaw: 1 });
     internals.step(0.02);
     assert.equal(room.state.players.get("idle-a")!.rotation, 1, "a new facing intent is applied instead of fast-skipped");
-    assert.equal(realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips - before, 3);
+    assert.equal(realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips - before, 5);
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
 });
 

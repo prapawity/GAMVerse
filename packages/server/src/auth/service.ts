@@ -377,8 +377,12 @@ export async function updateAccountCharacter(usernameValue: unknown, characterVa
 export async function revokeSession(value: unknown) {
   if (typeof value !== "string") return;
   if (database) {
-    await database.query("UPDATE app_sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL", [tokenHash(value)]);
+    // Only the first revocation starts removal work; the notifier retries outages in the background.
+    const result = await database.query<{ username: string }>("UPDATE app_sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL RETURNING username", [tokenHash(value)]);
+    if (result.rows[0]) signInsEnded(result.rows[0].username);
   } else {
+    const session = sessions.get(value);
     sessions.delete(value);
+    if (session) signInsEnded(session.username);
   }
 }

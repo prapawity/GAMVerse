@@ -6,7 +6,7 @@ import test, { afterEach, mock } from "node:test";
 process.env.PGDATABASE = "ended-sign-ins-test";
 const { database } = await import("../infra/db.js");
 const { onSignInsEnded } = await import("./endedSignIns.js");
-const { changeAccountPassword, completePasswordReset, setInitialAccountPassword } = await import("./service.js");
+const { changeAccountPassword, completePasswordReset, setInitialAccountPassword, revokeSession } = await import("./service.js");
 assert.ok(database);
 
 const SALT = "00".repeat(16);
@@ -51,4 +51,35 @@ test("a wrong current password ends nothing", async () => {
   answers();
   assert.ok("error" in await changeAccountPassword("ann", "not-the-password", NEW_PASSWORD));
   assert.deepEqual(steps, []);
+});
+
+test("normal sign-out tells rooms once after the exact token is revoked and ignores duplicate sign-outs", async () => {
+  const calls: string[] = [];
+  onSignInsEnded((username) => calls.push(`told ${username}`));
+  let revoked = false;
+  mock.method(database!, "query", async (sql: string, values: unknown[]) => {
+    assert.match(sql, /UPDATE app_sessions/);
+    assert.match(sql, /WHERE token_hash = \$1/);
+    assert.match(sql, /AND revoked_at IS NULL RETURNING username/);
+    assert.notEqual(values[0], "raw-token", "raw cookies never enter the query parameters");
+    calls.push("stored");
+    if (revoked) return { rows: [] };
+    revoked = true;
+    return { rows: [{ username: "ann" }] };
+  });
+  await revokeSession("raw-token");
+  await revokeSession("raw-token");
+  assert.deepEqual(calls, ["stored", "told ann", "stored"]);
+  mock.restoreAll();
+  onSignInsEnded((username) => calls.push(`told ${username}`));
+  mock.method(database!, "query", async () => ({ rows: [] }));
+  await revokeSession("unknown");
+  await revokeSession(undefined);
+  assert.equal(calls.length, 3, "unknown cookies have nobody to disconnect");
+  mock.restoreAll();
+  mock.method(database!, "query", async () => {
+    throw new Error("database failed");
+  });
+  await assert.rejects(revokeSession("raw-token"), /database failed/);
+  assert.equal(calls.length, 3, "a failed revoke never claims that it ended");
 });

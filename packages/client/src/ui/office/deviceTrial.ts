@@ -1,3 +1,4 @@
+import { sessionMediaAccess, type SessionMediaAccess } from "../media/sessionMediaAccess";
 import type { LocalVideoTrack } from "livekit-client";
 import { applyCameraBackgroundMode, type CameraBackgroundMode } from "../media/cameraBackground";
 import { openMicrophoneMeter, type MicrophoneMeter } from "../media/DeviceSettingsAudioMeter";
@@ -20,12 +21,14 @@ export class DeviceTrial {
   private turn = 0;
   private stops: (() => void)[] = [];
   private on = false;
-  constructor(private readonly source: TrialSource, private readonly listener: TrialListener) {}
+  constructor(private readonly source: TrialSource, private readonly listener: TrialListener, private readonly access: SessionMediaAccess = sessionMediaAccess) {}
 
   async start(devices: TrialDevices): Promise<void> {
+    if (!this.access.available) return;
     this.close();
     const turn = this.turn;
     this.on = true;
+    this.stops.push(this.access.subscribe(allowed => { if (!allowed) this.stop(); }));
     this.listener.trying(true);
     const open = async <T extends { stop(): void }>(device: "mic" | "camera", opening: Promise<T>, use: (opened: T) => void) => {
       try {

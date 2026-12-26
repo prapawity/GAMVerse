@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createCampusOfficeDraft, readRoomLayout, type RoomLayout, type RoomLayoutZone } from "../index.js";
+import { createCampusOfficeDraft, generateVillage, readRoomLayout, type RoomLayout, type RoomLayoutZone } from "../index.js";
+import { teamNameFromDeskName } from "./teamNames.js";
 import { moveOfficeToVillage } from "./moveOffice.js";
 import { teamHouses } from "./teamHouses.js";
 import { villageProblems } from "./villageRules.js";
@@ -73,4 +74,20 @@ test("empty offices make full team houses before adding land, and impossible req
   assert.equal(teamHouses(layout).length, 2);
   assert.ok(desks(layout).length >= 17);
   for (const people of [0, Infinity, 0.1, 99999]) assert.throws(() => moveOfficeToVillage(old, { people }), RangeError);
+});
+
+test("moving a paired village recognises numbered dot desk labels and keeps custom labels", () => {
+  const source = generateVillage({ teamCount: 10, peoplePerTeam: 14, variant: "ten-teams-fourteen", teamNames: Array(10).fill("Sales") }).layout;
+  source.zones.find(zone => zone.id === "team-2-office-1")!.name = "Mali's own desk";
+  const { layout } = moveOfficeToVillage(source);
+  assert.equal(layout.zones.find(zone => zone.id === "team-1-office-1")!.name, "01 Sales Office 1");
+  assert.equal(layout.zones.find(zone => zone.id === "team-2-office-1")!.name, "Mali's own desk");
+});
+
+test("desk-to-team labels recognise legacy and compact suffixes without rewriting custom labels", () => {
+  assert.equal(teamNameFromDeskName("Sales Office 14"), "Sales");
+  assert.equal(teamNameFromDeskName("Sales office 2"), "Sales");
+  assert.equal(teamNameFromDeskName("01 Sales · 14"), "01 Sales");
+  assert.equal(teamNameFromDeskName("10 ทีมพัฒนา · 1"), "10 ทีมพัฒนา");
+  for (const name of ["Mali's corner", "Design Office West", "Office 7", "01 Custom · label", ""]) assert.equal(teamNameFromDeskName(name), null);
 });

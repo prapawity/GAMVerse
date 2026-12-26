@@ -30,12 +30,12 @@ function edgesOf(parts: HousePlan["parts"]): Edge[] {
 }
 
 /** Floor, outer walls and doors of a house. Walls are named after their side (`team-1-wall-s`), a second one on a side gets a number. */
-export function drawShell(pen: RoomPen, plan: HousePlan, { floor, wall, outside, height }: ShellLook, sideDoor?: HouseSideDoor): void {
+export function drawShell(pen: RoomPen, plan: HousePlan, { floor, wall, outside, height }: ShellLook, sideDoor?: HouseSideDoor, floorName = "floor"): void {
   const { map, id, mirrored } = pen, { parts, door, terrace } = plan, shallow = Math.min(...parts.map(({ depth }) => depth)), inmost = Math.max(...parts.map(({ north }) => north)), names = new Map<string, number>();
   const named = (name: string) => { const number = (names.get(name) ?? 0) + 1; names.set(name, number); return number > 1 ? `${id}-${name}${number}` : `${id}-${name}`; };
   // One floor under all parts, and one more under each part that reaches farther: no seam lies in the middle of a room.
   const floors = [{ x: 0, width: pen.width, from: inmost - HALF_M, to: shallow + HALF_M }, ...parts.filter(({ north }) => north < inmost).map(({ x, width, north }) => ({ x, width, from: north - HALF_M, to: inmost - HALF_M })), ...parts.filter(({ depth }) => depth > shallow).map(({ x, width, depth }) => ({ x, width, from: shallow + HALF_M, to: depth + HALF_M }))];
-  for (const { x, width, from, to } of floors) map.floor(named("floor"), { x: pen.worldX(x + width / 2), z: pen.worldZ((from + to) / 2), width: width + 2 * HALF_M, depth: to - from }, floor);
+  for (const { x, width, from, to } of floors) map.floor(named(floorName), { x: pen.worldX(x + width / 2), z: pen.worldZ((from + to) / 2), width: width + 2 * HALF_M, depth: to - from }, floor);
   for (const { side, line, from, to } of edgesOf(parts)) {
     const flat = side === "north" || side === "south", off = side === "north" || side === "west" ? -HALF_M : HALF_M, middle = (from + to) / 2, long = to - from + 2 * HALF_M;
     const seen = mirrored && !flat ? (side === "west" ? "east" : "west") : side, inner = seen === "north" || seen === "west", wallId = named(`wall-${seen[0]}`);

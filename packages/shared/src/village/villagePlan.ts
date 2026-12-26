@@ -1,3 +1,5 @@
+import { pairedRows } from "./tenTeams/pairedRows.js";
+import { teamCompoundSize } from "./tenTeams/compound.js";
 import type { Area } from "./mapPen.js";
 import { seededPick, type SeededPick } from "./seededPick.js";
 import { lineAt, lineBetween, type Level, lineThrough, type SoftLine } from "./softLine.js";
@@ -45,8 +47,8 @@ export function planVillage(needs: VillageNeeds): VillagePlan {
 const besideGarden = ({ x, width }: Area): [west: number, east: number] => [x - (width + GARDEN_M.gap) / 2, x + (width + GARDEN_M.gap) / 2];
 
 /** The shared rooms that everybody needs come first, so that they stand nearest to the square, then the houses of the first teams. Other shared rooms, gardens and greens follow between the houses of later teams, or around the village when there are no more. */
-function itemsOf({ teamCount, peoplePerTeam, sharedWidths }: VillageNeeds, { teamsPerPark, teamsPerGreen }: Detail, pick: SeededPick): RowItem[] {
-  const { width, depth } = teamHouseSize(peoplePerTeam), shared = sharedWidths.map((wide, index): RowItem => ({ kind: "shared", index, width: wide, depth: SHARED_HOUSE_DEPTH_M })), items = shared.slice(0, FIRST_SHARED), open: RowItem[] = [], later = shared.slice(FIRST_SHARED);
+function itemsOf({ teamCount, peoplePerTeam, sharedWidths, variant }: VillageNeeds, { teamsPerPark, teamsPerGreen }: Detail, pick: SeededPick): RowItem[] {
+  const { width, depth } = variant ? teamCompoundSize() : teamHouseSize(peoplePerTeam), shared = sharedWidths.map((wide, index): RowItem => ({ kind: "shared", index, width: wide, depth: SHARED_HOUSE_DEPTH_M })), items = shared.slice(0, FIRST_SHARED), open: RowItem[] = [], later = shared.slice(FIRST_SHARED);
   for (let index = 0; index < teamCount; index += 1) {
     items.push({ kind: "team", index, width, depth });
     if (index % teamsPerGreen === GREEN_AFTER && teamCount >= GREENS_FROM_TEAMS) (index * peoplePerTeam < EARLY_PEOPLE ? items : open).push({ kind: "green", index, ...GREEN_M });
@@ -59,7 +61,7 @@ function itemsOf({ teamCount, peoplePerTeam, sharedWidths }: VillageNeeds, { tea
 
 /** Where everything lies, and how large the map has to be. First from west to east, then from the street to the north and to the south. */
 function frameOf(needs: VillageNeeds, pick: SeededPick): { frame: VillageFrame; glades: { from: number; to: number }[] } {
-  const people = needs.teamCount * needs.peoplePerTeam, small = people <= SMALL_COMPANY, detail = detailFor(people, needs.teamCount), grown = growRows(itemsOf(needs, detail, pick), pick, detail.growth), streetGrown = grown.find(({ row }) => row === 0)!;
+  const people = needs.teamCount * needs.peoplePerTeam, small = people <= SMALL_COMPANY, detail = detailFor(people, needs.teamCount), grown = needs.variant ? pairedRows(itemsOf(needs, detail, pick), pick) : growRows(itemsOf(needs, detail, pick), pick, detail.growth), streetGrown = grown.find(({ row }) => row === 0)!;
   const half = (small ? SQUARE_M.small : people < BIG_COMPANY ? SQUARE_M.middle : SQUARE_M.wide) / 2, flank = half + SQUARE_WAY_M;
   // Also the smallest village has a garden beside its square.
   const westEnd = Math.min(streetGrown.west - 1, -flank - GARDEN_M.least), springX = Math.max(streetGrown.east - 4, flank + 4.5), beside = besideSquare(westEnd, springX - 5, flank, detail.squareGardens / 2);
@@ -67,7 +69,7 @@ function frameOf(needs: VillageNeeds, pick: SeededPick): { frame: VillageFrame; 
   const even = (value: number) => Math.max(MIN_SIZE_M, Math.ceil(value / 2) * 2), width = even(reachEast - reachWest + 2 * wood), west = onGrid((reachWest + reachEast - width) / 2), east = west + width;
   const endGardens = rowEndGardens(beside.gardens.length + grown.flatMap((row) => row.places).filter(({ kind }) => kind === "park").length), rows = grown.map((row) => withEnds(row, west, east, endGardens, detail.gladeFromM));
   let team = 0;
-  for (const place of rows.flatMap((row) => row.places)) if (place.kind === "team") { place.bay = needs.bays?.(team) ?? 0; team += 1; }
+  for (const place of rows.flatMap((row) => row.places)) if (place.kind === "team") { place.bay = needs.variant ? 0 : needs.bays?.(team) ?? 0; team += 1; }
 
   const street = streetRow(rows.find(({ row }) => row === 0)!, LEVELS_M.middle, flank + 2, pick), hillRows: VillageFrame["hillRows"] = [], riverRows: VillageFrame["riverRows"] = [];
   const upper = rows.filter((item) => item.row < 0).reverse(), lower = rows.filter((item) => item.row > 0), climb = (row: VillageRow, last: VillageRow | undefined) => row === last || row.row % CLIMB_EVERY === 0 ? climbOf(row, pick) : LEVEL;

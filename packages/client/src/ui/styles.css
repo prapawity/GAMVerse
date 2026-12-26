@@ -321,21 +321,10 @@ button:focus-visible { outline: 3px solid var(--color-focus, #5b52d6); outline-o
 .settings-section-content { padding: 20px; }
 .settings-section-content h3 { margin: 6px 0; color: var(--color-ink); font: 700 17px "Manrope", sans-serif; }
 .settings-intro { margin: 0 0 15px; color: var(--color-muted); font-size: 14px; line-height: 1.5; }
-.sound-device-field { display: grid; gap: 6px; margin: 0 0 13px; color: var(--color-muted); font-size: 14px; font-weight: 700; }
-.sound-device-field select { width: 100%; min-width: 0; min-height: 38px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: 9px; background: color-mix(in srgb, var(--color-surface) 86%, transparent); color: var(--color-ink); font: 500 14px "DM Sans", sans-serif; }
-.sound-device-actions { display: flex; flex-wrap: wrap; gap: 7px; }
-.sound-device-actions .lobby-button { min-height: 32px; padding: 0 10px; font-size: 14px; }
-.sound-device-note,.sound-device-error { margin: 8px 0; font-size: 14px; line-height: 1.45; }
-.sound-device-note { color: var(--color-muted); }
-.sound-device-error { color: var(--color-muted); }
-.sound-noise-row { margin-top: 15px; }
 .permission-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--color-border); }
 .permission-row > div { display: grid; min-width: 0; gap: 4px; }
 .permission-row strong { color: var(--color-muted); font-size: 14px; }
 .permission-row small { color: var(--color-muted); font-size: 14px; text-transform: capitalize; }
-.permission-row .noise-reduction-status { text-transform: none; }
-.permission-row .noise-reduction-status.enabled { color: var(--color-muted); }
-.permission-row .noise-reduction-status.fallback { color: #9a6b25; text-transform: none; overflow-wrap: anywhere; }
 .permission-row .permission-state.granted { color: var(--color-muted); }
 .permission-row .permission-state.denied { color: var(--color-muted); }
 .permission-row .lobby-button { min-height: 32px; padding: 0 10px; font-size: 14px; }
@@ -356,7 +345,6 @@ button:focus-visible { outline: 3px solid var(--color-focus, #5b52d6); outline-o
 .sign-in-methods-notice { padding: 9px 11px; border-radius: 8px; background: var(--color-surface); color: var(--color-muted); font-size: 14px; }
 .sign-in-methods-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sign-in-methods-form { display: grid; gap: 4px; margin-top: 4px; }
-.sign-in-methods-form .sound-device-field input { width: 100%; min-width: 0; min-height: 38px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: 9px; background: color-mix(in srgb, var(--color-surface) 86%, transparent); color: var(--color-ink); font: 500 14px "DM Sans", sans-serif; box-sizing: border-box; }
 .sign-in-methods-form .lobby-button { justify-self: start; min-height: 36px; margin-top: 4px; }
 .manager-backdrop { z-index: 40; }
 .character-current { display: flex; align-items: center; gap: 13px; padding: 12px 18px; border-bottom: 1px solid var(--color-border); }
@@ -578,7 +566,7 @@ button:focus-visible, .focus-character-control:focus-visible { outline-color: va
   -webkit-backdrop-filter: blur(22px) saturate(145%);
   backdrop-filter: blur(22px) saturate(145%);
 }
-:root:is(.auth-card input, .create-office-dialog input, .password-dialog input, .nickname-settings input, .sound-device-field select, .sign-in-methods-form input) {
+:root:is(.auth-card input, .create-office-dialog input, .password-dialog input, .nickname-settings input, .sign-in-methods-form input) {
   background: color-mix(in srgb, var(--color-surface-soft) 92%, transparent);
   color: var(--color-ink);
   border-color: var(--color-border);

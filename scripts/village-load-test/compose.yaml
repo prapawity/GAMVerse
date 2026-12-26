@@ -1,0 +1,24 @@
+# Development services for the local load test. Use only with the separate gamverse-ten-qa project.
+services:
+  office-dev:
+    environment:
+      PGDATABASE: gamverse_10x14_test
+      DEV_HOST: localhost
+      CLIENT_ORIGIN: https://localhost:15173
+      VITE_REALTIME_URL: https://localhost:12567
+      LIVEKIT_URL: wss://localhost:17880
+    command: ["sh", "scripts/village-load-test/office.sh"]
+    restart: "no"
+  caddy-dev:
+    ports: !override
+      - "127.0.0.1:15173:5173/tcp"
+      - "127.0.0.1:12567:2567/tcp"
+      - "127.0.0.1:17880:7880/tcp"
+    restart: "no"
+  livekit-dev:
+    ports: !override
+      - "127.0.0.1:7881:7881/tcp"
+      - "127.0.0.1:7882:7882/udp"
+    restart: "no"
+  postgres-dev:
+    restart: "no"

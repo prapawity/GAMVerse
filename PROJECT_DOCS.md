@@ -184,6 +184,28 @@ Journeys. A press on the ground, Go to, Ask to come, Meet, walking to a seat and
 - **Load:** 100 people at desks who press Go to at one moment: all arrive (half within 8 s, 95 % within 9.5 s), tick p95 22 ms of 50 ms,
   the same as 100 people walking with the keyboard.
 
+**Ten-team village load check.** On 27 December 2026 (Bangkok), the [local Compose trial](README.md#testing-the-village-with-140-people)
+used an M2 Max with 32 GB of memory, a 12-core, 16 GB Docker VM, Chrome 159 and the seed 7 village. One office held the same
+140 Colyseus clients for both 15-minute intervals. The test entrypoint records occupied ticks from `realtimeRuntimeMetrics`
+without changing the production server. Tick duration measures simulation work inside `OfficeRoom.step()`. The separate
+`broadcastPatch()` measurement covers encoding and sending state updates. The gap measures time between tick starts at 20 Hz.
+
+| Phase | Occupied ticks | Simulation p95 | Simulation max | Start gap p95 | Start gap max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Square | 18,008 | 13.85 ms | 28.00 ms | 53.73 ms | 103.25 ms |
+| Travel and voice setup | 489 | 24.98 ms | 54.68 ms | 54.92 ms | 101.19 ms |
+| Ten meetings | 18,000 | 7.24 ms | 23.86 ms | 53.73 ms | 101.51 ms |
+
+One group of 14 walked each second, rotating through all ten teams. Each input lasted 300 ms at half strength.
+Across 12,586 walks the time from input to the first replicated position change was 63.85 ms at the median and 94.90 ms at p95.
+All 140 requested their seats together and reached the correct seat and voice zone within 8.44 seconds. The raw tick log
+showed three simulation steps of 50 ms or more, all during the 24.40 seconds of travel and voice setup. Every phase met the
+goal of p95 simulation time under 50 ms.
+
+Ten Chrome processes each ran 14 LiveKit clients. Two people per meeting published distinct synthetic tones. All 260 routes
+delivered packets and decoded the expected signal at each of 180 five-second checks, with no unexpected identities, drops
+or reconnections. These local samples cannot rule out shorter gaps or predict rendering on 140 devices or remote network quality.
+
 Following a person. Each room has one `offices/followPeople.ts` instance. It owns the active pairs, their notifications and when
 to request a fresh route. The room still admits route work, supplies current access and collision rules, runs the search and moves
 the player. A late result must still belong to the same pair, navigation request, map and access state. Journeys and following

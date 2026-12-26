@@ -2,7 +2,7 @@ import { useRef, type ChangeEvent } from "react";
 import { CHARACTER_MODEL_MAX_MIB, KENNEY_PET_IDS, type KenneyCharacterId, type KenneyPetId } from "@gammyverse/shared";
 import { petLabel } from "../../assets/petNames";
 import { boxModelThumbnailUrl } from "../../world/map2d/boxModelThumbnail";
-import { CharacterPreview3D } from "../../world/CharacterPreview3D";
+import { CharacterPreview } from "./CharacterPreview";
 import { Button, Icon } from "../kit";
 import { useWords } from "../words/useWords";
 import { CalmDialog } from "../workspace/CalmDialog";
@@ -23,7 +23,7 @@ export function FigureDialog({ endpoint, shown, draft, current, pet, own, ownBus
     {error && <p className="k-problem" role="alert"><Icon name="warn" />{error}</p>}
     <Button wide kind="main" icon="tick" word={say("figure.save")} busy={saving} stopped={!changed} onPress={onSave} />
   </>}>
-    <section className="figure-shown"><CharacterPreview3D characterId={shown.id} endpoint={endpoint} label={shown.label} fallbackImage={shown.preview} /><p><strong>{shown.label}</strong>{shown.source}<small>{say("figure.turn")}</small></p></section>
+    <section className="figure-shown"><CharacterPreview characterId={shown.id} endpoint={endpoint} label={shown.label} fallbackImage={shown.preview}><p><strong>{shown.label}</strong><br />{shown.source}</p></CharacterPreview></section>
     <CharacterPicker value={draft} currentCharacterId={current} onChange={onChoose} />
     <section className="calm-part"><h3>{say("figure.own")}</h3><p>{say("figure.ownHelp", { size: CHARACTER_MODEL_MAX_MIB })}</p>
       {ownBusy && <p role="status">{say("figure.loading")}</p>}

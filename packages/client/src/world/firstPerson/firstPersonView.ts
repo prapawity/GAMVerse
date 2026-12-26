@@ -15,6 +15,7 @@ import type { HandsActivity } from "./handPose";
 import { FirstPersonHands } from "./hands";
 import { easeLookFov, fovForShape } from "./lookZoom";
 import { OwnReaction, type FloatingSign } from "./ownReaction";
+import { ThingInHand } from "./thingInHand";
 import { ToyInHand, type Shot } from "./toyInHand";
 import { turnDirection } from "./turning";
 import { ViewGlide } from "./viewGlide";
@@ -52,6 +53,7 @@ export class FirstPersonView {
   private readonly near = new THREE.Group();
   private readonly glide = new ViewGlide();
   private readonly reaction = new OwnReaction();
+  private readonly heldThing = new ThingInHand();
   private readonly walls: RoomBeforeWalls | null;
   private readonly way = new WalkingWay();
   private pitchRad = STANDING_PITCH_RAD;
@@ -166,6 +168,7 @@ export class FirstPersonView {
     const gesture = this.own.activity.gesture ?? this.reaction.gesture(signs, ownId, nowMs), activity = gesture ? { ...this.own.activity, gesture } : this.own.activity;
     const { seatFacingRad } = this.own, fromTableRad = this.stance === "sitting" && seatFacingRad !== undefined ? shortestAngleDelta(this.setting.yaw.current, seatFacingRad + Math.PI) : null;
     const inSight = handsInSight({ pitchRad: this.pitchRad, fromTableRad, gesturing: Boolean(gesture || activity.handRaised || activity.dancing) });
+    this.heldThing.update(this.hands, activity, seconds, shows.hands && !shows.toy);
     this.hands.frame({ activity, seconds, deltaS, aspect, still: reduceMotion, visible: shows.hands, sunk: !inSight, rightHand: !shows.toy });
     const nearer = Math.tan((camera.fov * RAD) / 2) / Math.tan((FPP_FOV_DEG * RAD) / 2);
     this.near.scale.set(nearer, nearer, 1);

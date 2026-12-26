@@ -62,3 +62,37 @@ test("resetting for an unmounted or changed account ignores a late logout result
   assert.equal(await signingOut, false);
   assert.deepEqual(confirmation.snapshot, { open: false, pending: false, error: null });
 });
+
+test("only a completed successful logout asks same-origin tabs to verify their session", async () => {
+  const confirmation = new SignOutConfirmation();
+  let notices = 0;
+  const notify = () => {
+    notices++;
+  };
+  confirmation.request();
+  await confirmation.confirm(
+    ENDPOINT,
+    async () => new Response(null, { status: 500 }),
+    notify,
+  );
+  assert.equal(notices, 0);
+  await confirmation.confirm(
+    ENDPOINT,
+    async () => {
+      throw new TypeError("offline");
+    },
+    notify,
+  );
+  assert.equal(notices, 0);
+  await confirmation.confirm(ENDPOINT, async () => new Response(null), notify);
+  assert.equal(notices, 1);
+});
+
+
+test("a successful logout notifies siblings even when realtime already reset its dialog", async () => {
+  const confirmation = new SignOutConfirmation(); let finish!: (value: Response) => void, notices = 0;
+  const reply = new Promise<Response>(resolve => { finish = resolve; });
+  confirmation.request(); const pending = confirmation.confirm(ENDPOINT, () => reply, () => { notices++; });
+  confirmation.reset(); finish(new Response(null, { status: 204 }));
+  assert.equal(await pending, false); assert.equal(notices, 1);
+});

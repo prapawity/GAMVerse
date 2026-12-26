@@ -1,6 +1,6 @@
-import { FOREST_TREES, isCivicForestThicket } from "../civicForest";
+import { FOREST_TREES, isCivicForestThicket } from "../civicForestPlan";
 import { drawCivicSurface } from "./map2dCivicSurfaces";
-import { boxModelFor } from "../../assets/boxModels/boxModels";
+import { boxModelFor } from "../../assets/boxModels/modelGrids";
 import { drawArt, spriteOrder } from "./artSprites";
 import { spriteKey, type SpriteOrder } from "./spritePixels";
 import { map2dPropAnimationTick, propAnimationPhase } from "./map2dPropAnimation";

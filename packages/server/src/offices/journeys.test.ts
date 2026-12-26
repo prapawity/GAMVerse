@@ -158,3 +158,19 @@ test("a visitor who gets the place beside a taken one stays within hearing of th
   assert.ok(distance(ends[0]!, ends[1]!) >= 0.9);
   for (const end of ends) assert.ok(distance(end, f.people.get("bob")!) <= 9, `${distance(end, f.people.get("bob")!)} m`);
 });
+
+test("every started journey carries its own current movement acknowledgment, even without a request id",async()=>{
+  const f=office();
+  f.people.get("ann")!.lastMoveSeq=23;
+  f.journeys.start("ann",{kind:"place",at:{x:5,z:0}});
+  f.journeys.start("bob",{kind:"place",at:{x:5,z:0}});
+  await settle();
+  const ann=f.statuses("ann").find(status=>status.status==="started")!;
+  const bob=f.statuses("bob").find(status=>status.status==="started")!;
+  assert.equal(ann.lastMoveSeq,23);assert.equal(bob.lastMoveSeq,0);
+  assert.equal(ann.requestId,undefined);assert.equal(bob.requestId,undefined);
+  f.people.get("ann")!.lastMoveSeq=24;
+  f.journeys.start("ann",{kind:"place",at:{x:6,z:0}},{requestId:"new-route"});
+  await settle();
+  assert.equal(f.statuses("ann").at(-1)!.lastMoveSeq,24);
+});

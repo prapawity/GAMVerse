@@ -1,13 +1,14 @@
+import { SessionMediaAccess } from "../media/sessionMediaAccess";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DeviceTrial, shownLevel, type TrialListener, type TrialSource } from "./deviceTrial";
 import { chosenDevice, deviceLists } from "./devices";
 
 const DEVICES = { camera: "", mic: "", background: "off" } as const;
-function trial(openCamera?: TrialSource["openCamera"], openMic?: TrialSource["openMic"]) {
+function trial(openCamera?: TrialSource["openCamera"], openMic?: TrialSource["openMic"], access?: SessionMediaAccess) {
   const stopped: string[] = [], said: string[] = [], listener: TrialListener = { trying: (on) => said.push(`trying ${on}`), picture: (stream) => said.push(stream ? "picture" : "no picture"), micOpen: (on) => said.push(`mic ${on}`), level: () => undefined, failed: (device) => said.push(`failed ${device}`) };
   const source: TrialSource = { openCamera: openCamera ?? (async () => ({ stream: {} as MediaStream, stop: () => { stopped.push("camera"); } })), openMic: openMic ?? (async () => ({ readLevelPercent: () => 0, stop: () => { stopped.push("mic"); } })) };
-  return { trial: new DeviceTrial(source, listener), stopped, said };
+  return { trial: new DeviceTrial(source, listener, access), stopped, said };
 }
 
 test("camera and mic are closed when the trial ends", async () => {
@@ -60,4 +61,20 @@ test("devices without a name get a number, and a saved one that is gone gives wa
   assert.deepEqual(lists.mics.map((one) => one.name), ["Mic 1", "Desk mic"]);
   assert.deepEqual(lists.speakers, [], "a browser that cannot switch the speaker offers no choice");
   assert.deepEqual([chosenDevice(lists.mics, "b"), chosenDevice(lists.mics, "gone"), chosenDevice([], "b")], ["b", "a", ""]);
+});
+
+test("the local device preview ends with the sign-in and never starts by itself on return", async () => {
+  const access = new SessionMediaAccess();
+  const { trial: preview, stopped, said } = trial(undefined, undefined, access);
+  await preview.start(DEVICES);
+  access.set(false);
+  assert.deepEqual(stopped.sort(), ["camera", "mic"]);
+  assert.equal(said.at(-1), "trying false");
+  await preview.start(DEVICES);
+  access.set(true);
+  await preview.again(DEVICES);
+  assert.equal(said.filter(message => message === "trying true").length, 1);
+  await preview.start(DEVICES);
+  preview.stop();
+  assert.equal(stopped.length, 4);
 });

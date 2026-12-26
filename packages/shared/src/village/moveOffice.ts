@@ -1,6 +1,7 @@
 import type { LocalText } from "../artLibrary/index.js";
 import type { RoomLayout, RoomLayoutProp, RoomLayoutZone } from "../roomLayout.js";
 import { generateVillage, type VillageLanguage } from "./generateVillage.js";
+import { MAP_LIMITS } from "../mapLimits.js";
 import { MAX_TEAM_PEOPLE } from "./villageMeasures.js";
 
 const GENERATED_DESK = /^team-(\d+)-office-(\d+)$/, DEFAULT_DESK_NAME = /^(.+) Office \d+$/;
@@ -31,8 +32,13 @@ type Team = { name: string; desks: readonly RoomLayoutZone[]; table?: RoomLayout
 
 /** Makes a village for the people of an office that has another map. */
 export function moveOfficeToVillage(old: RoomLayout, { people = 1, bookedRoomIds = new Set(), language = "en", seed }: MoveOptions = {}): MovedOffice {
-  const teams = teamsOf(old.zones, language), peoplePerTeam = Math.max(1, ...teams.map((team) => team.desks.length));
-  while (teams.length * peoplePerTeam < people || !teams.length) teams.push({ name: `${WORDS.team[language]} ${teams.length + 1}`, desks: [] });
+  if (!Number.isSafeInteger(people) || people < 1 || people > MAP_LIMITS.zones) throw new RangeError("Too many desks for a village.");
+  const teams = teamsOf(old.zones, language);
+  // When a floor has no desks or many more members than desks, fill a house before adding another one.
+  const housesNeeded = Math.max(teams.length, Math.ceil(people / MAX_TEAM_PEOPLE));
+  const peoplePerTeam = Math.max(Math.ceil(people / housesNeeded), ...teams.map((team) => team.desks.length));
+  while (teams.length * peoplePerTeam < people) teams.push({ name: `${WORDS.team[language]} ${teams.length + 1}`, desks: [] });
+  if (teams.length * (peoplePerTeam + 1) > MAP_LIMITS.zones) throw new RangeError("Too many desks and tables for a village.");
   const village = generateVillage({ teamCount: teams.length, peoplePerTeam, teamNames: teams.map((team) => team.name), language, ...(seed === undefined ? {} : { seed }) }), { layout } = village;
 
   const former = new Map<string, RoomLayoutZone>();

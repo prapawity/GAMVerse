@@ -9,7 +9,7 @@ export interface OfficePerson extends CustomStatusFields {
   readonly username: string; readonly displayName: string; readonly characterId: string;
   readonly status: UserStatus; /** away: their line is lost and the office waits for them. */ readonly presence: "online" | "away";
   readonly nearby: boolean; readonly handRaised: boolean; readonly microphoneEnabled: boolean; readonly cameraEnabled: boolean; readonly screenShareEnabled: boolean;
-  readonly sittingPropId: string; readonly x: number; readonly z: number;
+  readonly rollingChair?: boolean; readonly vehicleId?: string; readonly sittingPropId: string; readonly x: number; readonly z: number;
 }
 export type Here = readonly (readonly [sessionId: string, person: OfficePerson])[];
 export interface Zone { readonly id: string; readonly name: string; readonly kind: string; readonly ownerUsername?: string | null }

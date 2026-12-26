@@ -10,3 +10,17 @@ test("Escape closes a dialog through its owner, and keys in it do nothing in the
   onKeyDown(event); onKeyUp(event);
   assert.deepEqual(seen, ["stopped", "stopped"]);
 });
+
+test("a busy dialog suppresses both Escape keys before the browser can force a native close", () => {
+  let prevented = 0;
+  const event = { key: "Escape", preventDefault: () => prevented++, stopPropagation: () => {} };
+  const busy = dialogEvents();
+  busy.onKeyDown(event);
+  busy.onKeyDown(event);
+  busy.onKeyDown({ ...event, key: "Tab" });
+  assert.equal(prevented, 2);
+  busy.onCancel(event);
+  assert.equal(prevented, 3);
+  dialogEvents(() => {}).onKeyDown(event);
+  assert.equal(prevented, 3);
+});

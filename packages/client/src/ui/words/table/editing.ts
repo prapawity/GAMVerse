@@ -153,6 +153,8 @@ export const EDITING = {
   "note.none": { th: "ไม่มี", en: "Nothing" },
   "note.link": { th: "ลิงก์", en: "A link" },
   "note.note": { th: "ข้อความ", en: "A note" },
+  "editor.openChanged": { th: "ออฟฟิศเปลี่ยนระหว่างเปิด ลองเปิดเครื่องมืออีกครั้ง", en: "The office changed while opening. Try opening this tool again." },
+  "editor.layoutChanged": { th: "รูปแบบออฟฟิศเปลี่ยนแล้ว งานที่ยังไม่บันทึกเก็บไว้กับแบบเดิม กลับมาเปิดได้เมื่อใช้แบบเดิม", en: "The office layout changed. Your unsaved work is kept with its original layout. Open it when that layout returns." },
   "note.embed": { th: "กระดานหรือหน้าเว็บ", en: "A board or page" },
   "note.title": { th: "หัวข้อ", en: "Title" },
   "note.text": { th: "ข้อความ", en: "The note" },

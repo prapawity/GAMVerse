@@ -1,6 +1,6 @@
 import { wallVisible } from "./map2dWallVisibility";
-import { isCivicForestThicket } from "../civicForest";
-import { boxModelFor } from "../../assets/boxModels/boxModels";
+import { isCivicForestThicket } from "../civicForestPlan";
+import { boxModelFor } from "../../assets/boxModels/modelGrids";
 import { drawSeatFront } from "./artSprites";
 import { drawMap2dPropGround } from "./map2dPropDrawing";
 import { drawPropLight, throwsLight } from "./map2dLights";

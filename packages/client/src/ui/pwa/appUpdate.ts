@@ -70,6 +70,13 @@ export class AppUpdate {
 
   later() { this.putOff = true; this.changed(); }
 
+  /** A failed optional download must not cost a person the words they have typed. */
+  reloadAfterFailure(): boolean {
+    if (this.browser.hasTypedText()) return false;
+    this.reload();
+    return true;
+  }
+
   reload() {
     if (this.reloading) return;
     this.reloading = true;

@@ -1,3 +1,4 @@
+import { OfficeLayoutChanged } from "../offices/village/editorLayout.js";
 import { parsePlatformFeatureUpdate } from "../http/platformFeatureUpdate.js";
 import { characterModelDeletionEndpoint, characterModelFileEndpoint } from "../http/characterModelFile.js";
 import { createOfficeCreationLimiter, officeCreationEndpoint } from "../http/officeCreationEndpoint.js";
@@ -14,6 +15,7 @@ import { alsoInVoice } from "../media/voiceRemoval.js";
 import { createVoiceRemoval } from "./voiceRemovals.js";
 import { onSignInsEnded } from "../auth/endedSignIns.js";
 import { createDeskChangeLimiter, deskChangeRefused, registerDeskEndpoints } from "../http/deskEndpoints.js";
+import { registerVillageEndpoints } from "../http/villageEndpoints.js";
 import { registerOfficeMapEndpoint } from "../http/officeMapEndpoint.js";
 import { registerMeetingReservationEndpoints } from "../http/meetingReservationEndpoints.js";
 import { registerChatThreadEndpoints } from "../http/chatThreadEndpoints.js";
@@ -407,6 +409,7 @@ function configureApi() {
           response.setHeader("Cache-Control", "no-store");
           response.json(result);
         } catch (error) {
+          if (error instanceof OfficeLayoutChanged) { response.status(409).json({ code: error.code, error: error.message }); return; }
           const message = errorMessage(error);
           logServerError("api", "office.props.ops.failed", error, { officeId: request.params.officeId, username: session.username });
           response.status(message.includes("access denied") ? 403 : message.includes("PostgreSQL") ? 503 : 400).json({ error: message });
@@ -444,6 +447,7 @@ function configureApi() {
           response.setHeader("Cache-Control", "no-store");
           response.json(result);
         } catch (error) {
+          if (error instanceof OfficeLayoutChanged) { response.status(409).json({ code: error.code, error: error.message }); return; }
           if (error instanceof OfficePropsVersionConflict) {
             logServerEvent("api", "office.props.save.conflict", {
               officeId: request.params.officeId,
@@ -504,6 +508,7 @@ function configureApi() {
           response.status(status).json({ error: message });
         }
       });
+      registerVillageEndpoints(app, officeId => notifyRealtime("offices/map", { officeId }));
       registerOfficeMapEndpoint(app, officeId => notifyRealtime("offices/map", { officeId }));
       app.patch("/offices/:officeId", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);

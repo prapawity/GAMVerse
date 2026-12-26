@@ -19,14 +19,15 @@ export function avatarPoseBlend(deltaS: number, local: boolean): number {
 }
 export function smoothAvatarPose(
   current: AvatarPose,
-  target: AvatarPose,
+  target: AvatarPose & { manualMoving?: boolean },
   deltaS: number,
   local: boolean,
   output: AvatarPose = { x: 0, z: 0, rotation: 0 },
 ): AvatarPose {
   const blend = avatarPoseBlend(deltaS, local);
-  output.x = current.x + (target.x - current.x) * blend;
-  output.z = current.z + (target.z - current.z) * blend;
+  const stopCorrection = local && target.manualMoving === false;
+  output.x = stopCorrection ? target.x : current.x + (target.x - current.x) * blend;
+  output.z = stopCorrection ? target.z : current.z + (target.z - current.z) * blend;
   output.rotation = lerpAngle(current.rotation, target.rotation, blend);
   return output;
 }

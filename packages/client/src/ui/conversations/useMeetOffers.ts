@@ -15,7 +15,7 @@ const NEWS_MS = 8_000;
 const isMeetProblem = (notice: MeetNotice) => notice.kind === "no-way" || notice.kind === "locked";
 const OFFER_CLOCK_INTERVAL_MS = 1_000;
 export interface MeetTransport extends ConversationTransport { sessionId: string }
-export function useMeetOffers(room: MeetTransport | null, officeId: string | null, transportKey: string | null, status: UserStatus, roomIncarnationId?: string) {
+export function useMeetOffers(room: MeetTransport | null, officeId: string | null, transportKey: string | null, status: UserStatus, roomIncarnationId?: string, beforeTravel?: () => void) {
   const owner = useMemo(() => room && officeId && transportKey ? new MeetOfferState(officeId, room.sessionId, roomIncarnationId) : null, [room, officeId, transportKey, roomIncarnationId]);
   const [accepted, setAccepted] = useState<{ owner: MeetOfferState; snapshot: MeetOfferSnapshot } | null>(null);
   const [nowMs, setNowMs] = useState(Date.now);
@@ -59,7 +59,9 @@ export function useMeetOffers(room: MeetTransport | null, officeId: string | nul
   const act = (offerId: string, action: MeetActionCommand["action"]): boolean => {
     const offer = offers.find(candidate => candidate.id === offerId);
     if (!room || !offer || !meetOfferActions(offer, room.sessionId, status, Date.now(), request.pending).some(candidate => candidate.action === action && !candidate.disabled)) return false;
-    return request.send(MEET_ACTION_EVENT, { offerId, expectedRevision: offer.revision, action });
+    const sent = request.send(MEET_ACTION_EVENT, { offerId, expectedRevision: offer.revision, action });
+    if (sent && action === "accept") beforeTravel?.();
+    return sent;
   };
   return { offers, pending: request.pending, error: request.error, notice, clearNotice, create, act, nowMs };
 }

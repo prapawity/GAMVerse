@@ -53,3 +53,27 @@ test("a thing in the hand and the course of a gesture reach the picture", () => 
   update();
   assert.deepEqual({ thing: frames.players.get("alice")?.thing, gesture: frames.players.get("alice")?.gesture }, { thing: "coffee", gesture: { id: "drink", elapsedS: 0.4 } });
 });
+
+test("an arriving rider stays seated while rolling and stands on the same spot", () => {
+  const frames = new Map2dPlayerFrames();
+  const rider = { x: 0, z: 0, rotation: 0, displayName: "Alice", username: "alice", rollingChair: true };
+  const targets = new Map([["rider", rider]]);
+  const update = () => frames.update(targets, "someone-else", DELTA_S);
+  update();
+  const seen = frames.players.get("rider")!;
+  assert.equal(seen.visual.motion, "seated");
+  rider.z = 2;
+  update();
+  assert.ok(seen.z > 0);
+  assert.deepEqual(seen.visual, { motion: "seated", stridePhaseRad: 0 });
+  for (let i = 0; i < 180; i++) update();
+  rider.rollingChair = false;
+  assert.equal(update(), true);
+  assert.equal(seen.rollingChair, false);
+  assert.equal(seen.visual.motion, "idle");
+  assert.equal(update(), false);
+  rider.rollingChair = true;
+  assert.equal(update(), true);
+  assert.equal(seen.rollingChair, true);
+  assert.equal(seen.z, 2);
+});

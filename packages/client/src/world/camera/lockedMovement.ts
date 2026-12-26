@@ -43,9 +43,8 @@ export function lockedMovementInput(
   forward: number,
   currentRotationRad: number,
   heldRotationRad: number | null,
-  sprint: boolean,
 ): MovementInput {
   const rotationRad = heldRotationRad ?? currentRotationRad;
   const movement = screenMovementToWorld({ x: 0, z: forward }, rotationRad + Math.PI);
-  return { ...movement, sprint, facingYaw: rotationRad };
+  return { ...movement, sprint: false, facingYaw: rotationRad };
 }

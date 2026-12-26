@@ -363,3 +363,6 @@
 .f-furnish-tools > .f-thing-note { flex-basis: 100%; max-width: 26rem; max-height: 60vh; margin-left: auto; overflow: auto; }
 /* Beside the arrows for a finger; the tools of the view itself stand at the right. */
 .is-phone .f-map-tools { align-self: flex-start; }
+
+/* In landscape the open panel already has a Close button. Keep the map choice and call controls in reach. */
+.f-frame.is-phone.is-low.has-panel:has(.world-scene-note) > .f-top { display: none; }

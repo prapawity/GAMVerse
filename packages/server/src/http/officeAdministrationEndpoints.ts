@@ -1,3 +1,4 @@
+import { OfficeLayoutChanged } from "../offices/village/editorLayout.js";
 import { logServerError, logServerEvent } from "../infra/logger.js";
 import { deleteOffice, listDeletedOffices, restoreDeletedOffice } from "../offices/deletedOffices.js";
 import { keepUnsavedWork } from "../offices/keptWork.js";
@@ -34,6 +35,7 @@ export function registerOfficeAdministrationEndpoints(app: App, options: Pick<De
       const { status = 200, body } = await action(session, request, response);
       response.status(status).json(body);
     } catch (error) {
+      if (error instanceof OfficeLayoutChanged) { response.status(409).json({ code: error.code, error: error.message }); return; }
       // Database errors carry a code and say nothing useful to a person.
       const known = error instanceof Error && !("code" in error);
       if (!known) logServerError("api", "office.administration.failed", error, { method, path, username: session.username });

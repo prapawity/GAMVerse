@@ -6,7 +6,7 @@ import type { PersonActivity } from "@gammyverse/shared";
 export type HandPlace = { x: number; y: number; z: number; lift: number; turn: number; tilt: number };
 export type HandPair = { left: HandPlace; right: HandPlace };
 /** What the hands follow: the activity of the own person, with gestures and things as far as the world knows them. */
-export type HandsActivity = Pick<PersonActivity, "motion" | "stride" | "working" | "handRaised" | "dancing"> & { gesture?: { id: string; elapsedS: number }; holding?: boolean };
+export type HandsActivity = Pick<PersonActivity, "motion" | "stride" | "working" | "handRaised" | "dancing" | "thing"> & { gesture?: { id: string; elapsedS: number }; holding?: boolean };
 
 /** Hands at rest look out of the lower edge, wide apart, so that they never cover what one looks at. */
 const REST: HandPlace = { x: 0.53, y: -0.6, z: -1.04, lift: 112, turn: 16, tilt: 0 };

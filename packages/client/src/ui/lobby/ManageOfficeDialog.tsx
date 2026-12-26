@@ -1,3 +1,5 @@
+import { OfficeVillagePanel, type VillagePanelHandle } from "../village/OfficeVillagePanel";
+import type { VillageStatus } from "@gammyverse/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { plainText } from "../entry/plainRequest";
 import { Button, Choice, Icon, TextField } from "../kit";
@@ -18,11 +20,13 @@ interface ManageOfficeDialogProps {
   /** The warning says that the office is deleted but people inside did not hear about it. */
   onDeleted(officeId: string, warning?: string): void;
   onInvited(): void;
+  onMapChanged?(): void;
+  onLocate?(point: NonNullable<VillageStatus["placedProp"]>): void;
 }
 
 /** Name, invitations, members, earlier versions and deletion of one office. The server checks every right itself. */
-export function ManageOfficeDialog({ endpoint, office, username, onClose, onChange, onDeleted, onInvited }: ManageOfficeDialogProps) {
-  const say = useWords();
+export function ManageOfficeDialog({ endpoint, office, username, onClose, onChange, onDeleted, onInvited, onMapChanged, onLocate }: ManageOfficeDialogProps) {
+  const say = useWords(), village = useRef<VillagePanelHandle>(null);
   const [name, setName] = useState(office.name);
   const [members, setMembers] = useState<ManagedMember[]>([]);
   const [invitee, setInvitee] = useState("");
@@ -98,7 +102,7 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
   };
 
   const roleWord = (role: ManagedOffice["role"]) => say(`manage.role.${role}`);
-  return <CalmDialog title={office.name} sub={[office.role !== "owner" && roleWord(office.role), say("manage.owner", { name: office.ownerUsername })].filter(Boolean).join(" · ")} onClose={onClose}>
+  return <CalmDialog title={office.name} sub={[office.role !== "owner" && roleWord(office.role), say("manage.owner", { name: office.ownerUsername })].filter(Boolean).join(" · ")} onClose={() => { if (!busy && !village.current?.beforeClose()) onClose(); }}>
     {error && <p className="k-problem" role="alert"><Icon name="warn" />{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {leads && <form className="calm-line is-low" onSubmit={submit(rename)}><TextField label={say("manage.name")} value={name} maxLength={OFFICE_NAME_LETTERS} onChange={setName} /><Button submit icon="save" word={say("manage.saveName")} stopped={busy || name.trim().length < OFFICE_NAME_FEWEST || name === office.name} /></form>}
@@ -124,6 +128,7 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
           </div>}</li>;
       })}</ul>
     </section>
+    <OfficeVillagePanel ref={village} endpoint={endpoint} officeId={office.id} ownerUsername={office.ownerUsername} username={username} onChanged={() => onMapChanged?.()} onLocate={onLocate} />
     {versionsOpen ? <OfficeVersions endpoint={endpoint} officeId={office.id} /> : <section className="calm-part"><h3>{say("manage.versions")}</h3><p>{say("manage.versionsHelp")}</p><Button icon="clock" word={say("manage.showVersions")} onPress={() => setVersionsOpen(true)} /></section>}
     {leads && <section className="calm-part"><h3>{say("manage.delete")}</h3><p>{deleteOfficeText()}</p>
       {!deleteOpen ? <Button icon="trash" word={say("manage.delete")} stopped={busy} onPress={openDelete} /> : <div className="calm-ask" ref={deleteRef}>

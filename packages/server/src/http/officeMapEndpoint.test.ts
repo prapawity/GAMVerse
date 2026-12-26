@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { keepStoredGround } from "@gammyverse/shared";
+import { OfficeLayoutChanged } from "../offices/village/editorLayout.js";
 import { OfficeMapVersionConflict } from "../offices/repository.js";
 import type { HttpRequest, HttpResponse, requestSession } from "./middleware.js";
 import { registerOfficeMapEndpoint } from "./officeMapEndpoint.js";
@@ -58,4 +59,12 @@ test("a save without a session, without the right to edit or while editing is of
   const conflict = await endpoint({ save: async () => { throw new OfficeMapVersionConflict({ config: { version: 1 }, configVersion: 7, changedBy: "Bob" }); } }).send();
   const { configVersion, changedBy } = conflict.body as { configVersion: number; changedBy: string };
   assert.deepEqual([conflict.status, configVersion, changedBy], [409, 7, "Bob"]);
+});
+
+test("a draft from the other layout is a distinct conflict with no join candidate", async () => {
+  const { send, told } = endpoint({ save: async () => { throw new OfficeLayoutChanged(); } });
+  const answer = await send();
+  assert.equal(answer.status, 409);
+  assert.deepEqual(answer.body, { code: "layout-changed", error: "This work belongs to the other office layout." });
+  assert.deepEqual(told, []);
 });

@@ -8,8 +8,8 @@ const sameGesture = (current: Map2dPlayer["gesture"], target: Map2dPlayer["gestu
 function sameMetadata(current: Map2dPlayer, target: Map2dPlayer): boolean {
   return current.displayName === target.displayName && current.username === target.username && current.isMaintainer === target.isMaintainer &&
     current.status === target.status && current.handRaised === target.handRaised && current.talking === target.talking && current.thing === target.thing &&
-    sameGesture(current.gesture, target.gesture) && current.characterId === target.characterId && current.petId === target.petId && current.sittingPropId === target.sittingPropId &&
-    current.vehicleId === target.vehicleId && current.vehiclePropId === target.vehiclePropId && current.vehiclePropX === target.vehiclePropX &&
+    current.gestureStill === target.gestureStill && sameGesture(current.gesture, target.gesture) && current.characterId === target.characterId && current.petId === target.petId && current.sittingPropId === target.sittingPropId &&
+    current.rollingChair === target.rollingChair && current.vehicleId === target.vehicleId && current.vehiclePropId === target.vehiclePropId && current.vehiclePropX === target.vehiclePropX &&
     current.vehiclePropZ === target.vehiclePropZ && current.vehiclePropRotation === target.vehiclePropRotation;
 }
 function writeMetadata(current: Map2dPlayer, target: Map2dPlayer): void {
@@ -21,9 +21,11 @@ function writeMetadata(current: Map2dPlayer, target: Map2dPlayer): void {
   current.talking = target.talking;
   current.thing = target.thing;
   current.gesture = target.gesture;
+  current.gestureStill = target.gestureStill;
   current.characterId = target.characterId;
   current.petId = target.petId;
   current.sittingPropId = target.sittingPropId;
+  current.rollingChair = target.rollingChair;
   current.vehicleId = target.vehicleId;
   current.vehiclePropId = target.vehiclePropId;
   current.vehiclePropX = target.vehiclePropX;
@@ -42,7 +44,7 @@ function updatePlayer(current: Map2dRenderedPlayer, target: Map2dPlayer, deltaS:
     current.rotation = target.rotation;
   }
   const visualChanged = advanceMap2dAvatarVisual(current.visual, {
-    previousX, previousZ, x: current.x, z: current.z, deltaS, sittingPropId: target.sittingPropId, dancing: animateDance && target.dancing && !target.vehicleId,
+    previousX, previousZ, x: current.x, z: current.z, deltaS, sittingPropId: target.sittingPropId, rollingChair: target.rollingChair, manualMoving: target.manualMoving, dancing: animateDance && target.dancing && !target.vehicleId,
   });
   writeMetadata(current, target);
   return visualChanged || metadataChanged || previousX !== current.x || previousZ !== current.z || previousRotation !== current.rotation;
@@ -59,7 +61,7 @@ export class Map2dPlayerFrames {
         changed = updatePlayer(current, target, deltaS, id === localId, animateDance) || changed;
         if (heightAt) changed = this.climb(id, current, heightAt(current.x, current.z), deltaS) || changed;
       } else {
-        this.players.set(id, { ...target, visual: createMap2dAvatarVisual(target.sittingPropId) });
+        this.players.set(id, { ...target, visual: createMap2dAvatarVisual(target.sittingPropId, target.rollingChair) });
         if (heightAt) this.climbing.follow(id, heightAt(target.x, target.z), 0);
         changed = true;
       }

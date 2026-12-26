@@ -1,5 +1,6 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { RoomLayout, RoomLayoutProp } from "@gammyverse/shared";
+import type { MapLook } from "../../world/controls/mapControls";
 import { diffProps } from "../../world/props/incrementalProps";
 import { EDITOR_WORDS, listNames } from "./editorWords";
 import { furnitureRules, mapRules } from "./editorRules";
@@ -9,7 +10,7 @@ import { mapFault } from "./mapCheck";
 import { changeNames, propName } from "./mapMerge";
 import { keepAside, saveFurniture, saveMap } from "./saveWork";
 import { storedWork } from "./storedWork";
-import { useEditor } from "./useEditor";
+import { useEditor, type Editor } from "./useEditor";
 
 /** Furniture has no version for the whole room: each change carries the copy it started from (saveWork.ts). */
 const NO_VERSION = 1;
@@ -73,4 +74,14 @@ export function useOfficeEditors(options: Options) {
     furniture: { ...furniture, open: (newest: RoomLayoutProp[]) => open(newest, NO_VERSION), receive: (newest: RoomLayoutProp[]) => receive(newest, NO_VERSION) },
     /** The person did not choose to stop (rights, feature or account gone): the copies in the browser stay. */
     closeKeeping: () => { map.close(true); furniture.close(true); } };
+}
+
+/** Release an unused lock if the renderer fails after the preflight. With changes, keep Save and Stop editing available. */
+export function useMapEditorView(editor: Editor<RoomLayout>, look: MapLook) {
+  useEffect(() => {
+    if (!editor.isOpen) return;
+    if (!look.has3d) {
+      if (!editor.isDirty() && !editor.saving && !editor.settling) editor.close(true);
+    } else if (look.view === "2d") editor.setNote(EDITOR_WORDS.switchedTo3d);
+  }, [editor.isOpen, look.has3d, editor.saving, editor.settling]);
 }

@@ -102,7 +102,7 @@ export class Map2dRenderer {
   private readonly detailTiles = new Map2dDetailTiles();
   private readonly ground = new Map2dGround();
   private detailTilesPending = false;
-  private readonly portraits = new AvatarPortraits();
+  private readonly portraits: AvatarPortraits;
   private readonly pets = new PetCompanions();
   private state: Map2dFrame | null = null;
   private readonly playerFrames = new Map2dPlayerFrames();
@@ -135,9 +135,10 @@ export class Map2dRenderer {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly listener: Map2dListener,
+    snapshot?: ConstructorParameters<typeof AvatarPortraits>[0],
   ) {
+    this.portraits = new AvatarPortraits(snapshot);
     canvas.tabIndex = 0;
-    canvas.setAttribute("aria-label", "2D office map; M toggles view");
     canvas.style.touchAction = "none";
     canvas.addEventListener("pointerdown", this.pointerDown);
     canvas.addEventListener("pointermove", this.pointerMove);

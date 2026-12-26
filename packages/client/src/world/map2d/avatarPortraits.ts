@@ -1,6 +1,6 @@
 import { getRealtimeEndpoint } from "../../realtimeEndpoint";
 import { AVATAR_SPRITE_TILE_WIDTH_PX, AVATAR_SPRITE_TILE_HEIGHT_PX, AVATAR_SPRITE_DIRECTION_COUNT, AVATAR_SPRITE_ANIMATED_POSE_COUNT, avatarSpriteIdleCycle } from "./avatarSpriteGeometry";
-import { queueAvatarSnapshot } from "./avatarPortraitSnapshot";
+import type { queueAvatarSnapshot } from "./avatarPortraitSnapshot";
 
 const PORTRAIT_CACHE_BUDGET_BYTES = 40 * 1024 * 1024;
 const CANVAS_BYTES_PER_PIXEL = 4;
@@ -19,7 +19,7 @@ export class AvatarPortraits {
   private readyFrameId: number | null = null;
   revision = 0;
 
-  constructor(private readonly queueSnapshot = queueAvatarSnapshot) {}
+  constructor(private readonly queueSnapshot?: typeof queueAvatarSnapshot) {}
 
   setActiveCharacters(characterIds: Iterable<string | undefined>): void {
     this.activeCharacters.clear();
@@ -40,7 +40,7 @@ export class AvatarPortraits {
     return false;
   }
   get(characterId: string | undefined): HTMLCanvasElement | null {
-    if (!characterId || this.disposed) return null;
+    if (!this.queueSnapshot || !characterId || this.disposed) return null;
     const portrait = this.portraits.get(characterId);
     if (portrait) return portrait;
     if (this.attempted.has(characterId) || this.attempted.size >= PORTRAIT_ATTEMPT_MAX_CHARACTER_IDS) return null;

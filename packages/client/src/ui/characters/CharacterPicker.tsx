@@ -1,5 +1,5 @@
 import type { KenneyCharacterId } from "@gammyverse/shared";
-import { characterLabel } from "../../assets/characterAssets";
+import { characterLabel } from "../../assets/characterNames";
 import { boxModelThumbnailUrl } from "../../world/map2d/boxModelThumbnail";
 import { useWords } from "../words/useWords";
 import { characterGroups } from "./characterGroups";

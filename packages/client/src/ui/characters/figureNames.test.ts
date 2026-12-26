@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { characterLabel } from "../../assets/characterAssets";
+import { characterLabel } from "../../assets/characterNames";
 import { characterGroups } from "./characterGroups";
 import { thaiFigureName } from "./figureNames";
 

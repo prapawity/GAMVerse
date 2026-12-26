@@ -6,7 +6,7 @@ GAMVerse is a self-hosted virtual office that runs in a browser. Members share a
 
 | | |
 | --- | --- |
-| **Walk around your office** | A shared 3D campus (or a 2.5D/2D map, toggled with `N`) where avatars walk, sit, drive, dance and jump. The server owns movement and collision. |
+| **Walk around your office** | A shared 2D map (press `N` for 3D) where avatars walk, sit, drive, dance and jump. The server owns movement and collision. |
 | **Talk like you are there** | Proximity and room-based voice, camera and screen sharing over self-hosted LiveKit. Walk up to someone to join their conversation. |
 | **Build your own campus** | Generate a campus from headcount and team count, then edit rooms, roads, buildings and about 2,000 in-house voxel props. Each member can claim a private workroom. |
 | **Run meetings** | Book rooms, spotlight a speaker, raise hands, react, take private notes and request consent-based local recordings. |
@@ -28,9 +28,11 @@ Captured from a local Compose stack with one test account, so the voice, multi-u
 
 1. Start the stack with `docker compose up -d` and open **https://localhost:5173** (see [Run locally](#run-locally)).
 2. Register, then create an office. Pick the headcount, name each team and choose a furnished starter.
-3. Move with `W A S D` (Space to jump). Press Shift or **Roll by chair** to sit, then use the same directions to roll at twice walking speed. Press Shift again or **Walk** to stand. Click the ground to walk there; a long way goes faster, and Stop ends it. `V` or **Menu → Through my eyes** changes to the first-person view and back, `N` switches between the 2D map, on which an office opens, and 3D (your choice is remembered on this device), `M` opens the zone map.
+3. Move with `W A S D` or click the ground to walk there. Press Shift or **Roll by chair** to sit, then use the same direction keys to roll at twice walking speed. Press Shift again or **Walk** to stand. Press `N` to switch between 2D and 3D. In 3D, Space jumps and `V` switches to first person and back. Press `M` for the zone map.
 4. Walk into a meeting room or next to a teammate. Voice joins automatically; the microphone and camera stay off until you turn them on.
 5. Everything else is in **Menu**: **Invite people**, **Furnish a room**, **Run the office** (members, desks, the map), settings and leaving. **People** and **Rooms** have their own search.
+
+Offices open in 2D unless you chose 3D on this device. You can walk and furnish rooms in 2D while 3D loads. **Through my eyes**, the 3D map editor and the optional 3D character preview also load 3D on demand. On a fresh page, uploaded characters use a named stand-in in 2D until you open the 3D world and return.
 
 ## Features in this repository
 

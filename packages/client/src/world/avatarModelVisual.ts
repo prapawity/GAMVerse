@@ -5,7 +5,6 @@ import { isPersonFigure, PersonAnimator } from "../assets/figures/personAnimator
 import { pickCharacterClips, shouldUseProceduralRig } from "./characterClips";
 import { fitCharacterModel } from "./characterModelFit";
 import { createProceduralHumanoidRig, type ProceduralHumanoidRig } from "./proceduralHumanoidMotion";
-import { avatarPoseBlend } from "./map2d/avatarPoseSmoother";
 
 export interface AvatarAnimationState {
   model: THREE.Group;
@@ -38,23 +37,7 @@ export function shouldCreateAvatarRoot(update3dAssets: boolean, hasAvatar: boole
   return update3dAssets && !hasAvatar;
 }
 
-/** Keep hidden-avatar motion/audio bookkeeping current while its 3D root is deferred. */
-export function advanceDeferredAvatarPosition(current: { x: number; z: number }, target: { x: number; z: number; manualMoving?: boolean }, deltaS: number, local: boolean): boolean {
-  const distance = Math.hypot(target.x - current.x, target.z - current.z);
-  if ((local && target.manualMoving === false) || distance <= 0.008) {
-    current.x = target.x;
-    current.z = target.z;
-    return false;
-  }
-  const blend = avatarPoseBlend(deltaS, local);
-  current.x += (target.x - current.x) * blend;
-  current.z += (target.z - current.z) * blend;
-  return target.manualMoving !== false;
-}
-
-export function jumpHasExpired(startedAtMs: number, nowMs: number, durationMs: number): boolean {
-  return nowMs - startedAtMs >= durationMs;
-}
+export { advanceDeferredAvatarPosition, jumpHasExpired } from "./avatarMotion";
 
 /** Where something carried hangs on a body that has no hand to hold it, in metres. */
 const BESIDE_BODY_M = new THREE.Vector3(0.3, 0.68, -0.08);

@@ -19,9 +19,6 @@ import { voiceProblems, watchJoin } from "./media/voiceProblemReport";
 import { microphoneActs } from "./media/microphoneActs";
 import { useMicrophoneCare } from "./media/useMicrophoneCare";
 import { useScreenShare } from "./media/share/useScreenShare";
-import { moveSelection, selectedPropIds, selectProp, selectProps } from "./propSelection";
-import { rotatedPropElevation } from "./propRotation";
-import { seatFacingRotation, seatUnreachable, duplicatePosition, propPlacementIssue } from "@gammyverse/shared";
 import type { LocalPreviewTile } from "./media/localPreviewTile";
 import { useRemoteMediaViewer } from "./media/useRemoteMediaViewer";
 import { playerName } from "../identity/playerName";
@@ -78,17 +75,17 @@ import { changeNames } from "./editing/mapMerge";
 import { EDITOR_WORDS } from "./editing/editorWords";
 import { LeaveQuestionDialog, StoredWorkOffer } from "./editing/EditorQuestions";
 import { furnitureNames, useMapEditorView, useOfficeEditors } from "./editing/useOfficeEditors";
-import { EMPTY_HAND, planSet, type InHand } from "./editing/placeSet";
+import { EMPTY_HAND } from "./editing/placeSet";
+import { useOfficeEditingCommands } from "./editing/useOfficeEditingCommands";
 import { MapEditing, type MapTool } from "./editing/MapEditing";
 import { planOf } from "./editing/newRoom";
 import type { RoomPlan } from "./editing/roomDraft";
 import { desksPerTeam, newOfficeMap, keptTeamCount, NEW_OFFICE_PEOPLE_COUNT, teamsNeeded, type NewOfficeMapKind } from "./workspace/newOfficeMap";
-import { snapPropCenterToGrid } from "@gammyverse/shared";
 import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./workspace/officeCreation";
 import { availabilityPolicy, type UserStatus } from "@gammyverse/shared";
 import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
-import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type OfficeState as OfficeStateType, type RoomLayout, type RoomLayoutProp, spawnProblem, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
+import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, OfficeState, isValidJumpEvent, readRoomLayout, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type OfficeState as OfficeStateType, type RoomLayout, type RoomLayoutProp, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
 import { OfficeMapLoader, loadOfficeMap } from "./officeMapLoader";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
 
@@ -1244,199 +1241,16 @@ export function OfficeApp() {
     } finally { setModifyPropsBusy(false); }
   };
 
-  // Placement rules (shared/src/propPlacementRules.ts): a placement that overlaps, blocks a door, crosses a wall or
-  // sticks out of its room is refused and the editor says why.
-  // A seat with every side blocked still places, with a warning: nobody could walk up and sit on it.
-  const warnIfSeatUnreachable = (prop: RoomLayoutProp, draft: readonly RoomLayoutProp[]) => {
-    if (!officeMapLayout || !seatUnreachable(prop, { props: [...draft], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones })) return;
-    queueMicrotask(() => setModifyPropsError(sayNow("editor.noSeatWay")));
-  };
-  const placementRefused = (prop: RoomLayoutProp, draft: readonly RoomLayoutProp[]) => {
-    if (!officeMapLayout) return false;
-    const people = [...playersRef.current].filter(([id, person]) => id !== localSessionIdRef.current && person.presence === "online" && person.hasDetailedPosition && !person.sittingPropId && !person.vehicleId).map(([, person]) => person);
-    const issue = propPlacementIssue(prop, { props: [...draft], walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones, people });
-    queueMicrotask(() => setModifyPropsError(issue && sayNow(`editor.not.${issue}`)));
-    return Boolean(issue);
-  };
-  const duplicateOfficeProp = (id: string) => {
-    const source = modifyPropsDraft.find((prop) => prop.id === id);
-    if (!source || !officeMapLayout) return;
-    const spot = duplicatePosition(source, { props: modifyPropsDraft, walls: officeMapLayout.walls, doors: officeMapLayout.doors, zones: officeMapLayout.zones });
-    if (!spot) { setModifyPropsError(sayNow("editor.noCopyRoom")); return; }
-    const copy: RoomLayoutProp = { ...source, id: `prop-${crypto.randomUUID()}`, x: spot.x, z: spot.z };
-    furnitureEditor.change((current) => [...current, copy]);
-    setSelectedModifyPropId(copy.id);
-    setModifyPropsError(null);
-  };
-  // Cmd/Ctrl+D duplicates the selected prop while the props editor is open.
-  const duplicateShortcutRef = useRef<() => boolean>(() => false);
-  duplicateShortcutRef.current = () => {
-    if (!modifyPropsOpen || !selectedModifyPropId) return false;
-    duplicateOfficeProp(selectedModifyPropId);
-    return true;
-  };
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "d") return;
-      // Only take the browser's bookmark shortcut while a prop is selected in the editor.
-      if (duplicateShortcutRef.current()) event.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  // Ready-made sets (shared/src/propSets.ts) are chosen, shown under the pointer and put down like one thing.
-  const placingSetPlan = (at: { x: number; z: number }) => placingSet && officeMapLayout ? planSet(placingSet.id, placingSet.quarter, at, { ...officeMapLayout, props: modifyPropsDraft }, () => `prop-${crypto.randomUUID()}`) : null;
-  const choosePlacement = (next: InHand) => { setInHand(next); setModifyPropsError(null); };
-  const placeOfficeSet = (at: { x: number; z: number }) => {
-    const plan = placingSetPlan(at);
-    if (!plan) return;
-    setModifyPropsError(plan.refused);
-    if (plan.refused) return;
-    furnitureEditor.change((current) => [...current, ...plan.props]);
-    choosePlacement(EMPTY_HAND);
-  };
-  const placeOfficeProp = (asset: RoomLayoutProp["asset"], position: { x: number; z: number; elevation?: number }) => {
-    const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset);
-    if (!definition) return;
-    const id = `prop-${crypto.randomUUID()}`;
-    const x = Math.max(-mapDimensions.width / 2 + definition.width / 2, Math.min(mapDimensions.width / 2 - definition.width / 2, position.x));
-    const z = Math.max(-mapDimensions.depth / 2 + definition.depth / 2, Math.min(mapDimensions.depth / 2 - definition.depth / 2, position.z));
-    furnitureEditor.change((current) => {
-      // Resolve height against the final clamped point and latest draft. This
-      // keeps stacked shelf/tabletop placement from saving a stale preview Y.
-      const support = roomPropPlacementSupport(current, asset, x, z);
-      if (definition.placementClass === "small" && !definition.allowFloorPlacement && !support) return current;
-      const elevation = support?.elevation ?? 0;
-      // A seat dropped beside a table, desk or counter turns to face it (phase 5).
-      const rotation = elevation > 0 ? 0 : seatFacingRotation({ asset, x, z }, current) ?? 0;
-      const prop: RoomLayoutProp = { id, asset, x, z, rotation, collision: definition.collision, width: definition.width, depth: definition.depth, ...(elevation > 0 ? { elevation } : {}) };
-      if (placementRefused(prop, current)) return current;
-      warnIfSeatUnreachable(prop, [...current, prop]);
-      return [...current, prop];
-    });
-    setSelectedModifyPropId(id);
-  };
-
-  const placeMapBuilding = (asset: RoomLayoutProp["asset"], position: { x: number; z: number; elevation?: number }) => {
-    const definition = ROOM_PROP_CATALOG.find((item) => item.asset === asset && (item.editorRole === "building-prefab" || item.editorRole === "map-component"));
-    if (!definition) return;
-    const id = `map-building-${crypto.randomUUID()}`;
-    const x = Math.max(-mapDimensions.width / 2 + definition.width / 2, Math.min(mapDimensions.width / 2 - definition.width / 2, position.x));
-    const z = Math.max(-mapDimensions.depth / 2 + definition.depth / 2, Math.min(mapDimensions.depth / 2 - definition.depth / 2, position.z));
-    mapEditor.change((layout) => {
-      const support = roomPropPlacementSupport(layout.props, asset, x, z);
-      const elevation = support?.elevation ?? 0;
-      const prop: RoomLayoutProp = { id, asset, x, z, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth, ...(elevation > 0 ? { elevation } : {}) };
-      return { ...layout, props: [...layout.props, prop] };
-    });
-    setSelectedModifyPropId(id);
-  };
-
-  const moveOfficeProp = (id: string, position: { x: number; z: number; elevation?: number }) => {
-    // Dragging one prop of a multi-selection moves the whole selection by the same offset (all or nothing).
-    const group = selectedPropIds({ primary: selectedModifyPropId, extra: extraSelectedPropIds });
-    if (group.length > 1 && group.includes(id)) {
-      furnitureEditor.change((current) => moveSelection(current, group, id, position, (moved, others) => placementRefused(moved, others.filter((other) => other.id !== moved.id))) ?? current);
-      return;
-    }
-    furnitureEditor.change((current) => current.map((prop) => {
-      if (prop.id !== id) return prop;
-      const support = roomPropPlacementSupport(current.filter((item) => item.id !== id), prop.asset, position.x, position.z, prop.rotation);
-      const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
-      if (definition?.placementClass === "small" && !definition.allowFloorPlacement && !support) return prop;
-      const elevation = support?.elevation ?? 0;
-      const moved = { ...prop, x: position.x, z: position.z, ...(elevation > 0 ? { elevation } : { elevation: undefined }) };
-      if (placementRefused(moved, current)) return prop;
-      warnIfSeatUnreachable(moved, current.map((item) => item.id === id ? moved : item));
-      return moved;
-    }));
-  };
-
-  const rotateIn = (current: RoomLayoutProp[], id: string) => current.map((prop) => {
-    if (prop.id !== id) return prop;
-    const rotation = (prop.rotation + Math.PI / 2) % (Math.PI * 2);
-    const isTabletopItem = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset)?.placementClass === "small";
-    const cos = Math.abs(Math.cos(rotation));
-    const sin = Math.abs(Math.sin(rotation));
-    const footprintWidth = prop.width * cos + prop.depth * sin;
-    const footprintDepth = prop.depth * cos + prop.width * sin;
-    const snapCenter = (center: number, footprint: number, boundary: number) => snapPropCenterToGrid(center, footprint, 0, boundary) ?? center;
-    const x = isTabletopItem ? prop.x : snapCenter(prop.x + mapDimensions.width / 2, footprintWidth, mapDimensions.width) - mapDimensions.width / 2;
-    const z = isTabletopItem ? prop.z : snapCenter(prop.z + mapDimensions.depth / 2, footprintDepth, mapDimensions.depth) - mapDimensions.depth / 2;
-    const support = roomPropPlacementSupport(current.filter((item) => item.id !== id), prop.asset, x, z, rotation);
-    const elevation = rotatedPropElevation(prop.elevation, support);
-    if (elevation === null) return prop;
-    const rotated = {
-      ...prop,
-      rotation,
-      x,
-      z,
-      ...(elevation > 0 ? { elevation } : { elevation: undefined }),
-    };
-    return placementRefused(rotated, current) ? prop : rotated;
+  const { duplicateOfficeProp, placingSetPlan, choosePlacement, placeOfficeSet, placeOfficeProp, placeMapBuilding,
+    moveOfficeProp, rotateOfficeProp, moveMapBuilding, rotateMapBuilding, deleteMapBuilding, selectMapItem, selectMapItems,
+    deleteOfficeProp, saveMapSpawnPoint, extraSelectedPropIds } = useOfficeEditingCommands({
+    layout: officeMapLayout, dimensions: mapDimensions, draft: modifyPropsDraft, inHand,
+    selectedId: selectedModifyPropId, hasOffice: Boolean(activeOffice), open: modifyPropsOpen,
+    players: () => playersRef.current, ownSession: () => localSessionIdRef.current,
+  }, {
+    changeFurniture: furnitureEditor.change, changeMap: mapEditor.change, selectPrimary: setSelectedModifyPropId,
+    setInHand, setError: setModifyPropsError, setMapError: setLobbyError, clearMapTool: () => setMapTool(null),
   });
-  const rotateOfficeProp = (id: string) => furnitureEditor.change((current) => rotateIn(current, id));
-
-  const moveMapBuilding = (id: string, position: { x: number; z: number; elevation?: number }) => mapEditor.change((layout) => {
-    return { ...layout, props: layout.props.map((prop) => {
-      if (prop.id !== id) return prop;
-      const support = roomPropPlacementSupport(layout.props.filter((item) => item.id !== id), prop.asset, position.x, position.z, prop.rotation);
-      const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
-      if (definition?.placementClass === "small" && !support) return prop;
-      const elevation = support?.elevation ?? 0;
-      return { ...prop, x: position.x, z: position.z, ...(elevation > 0 ? { elevation } : { elevation: undefined }) };
-    }) };
-  });
-
-  const rotateMapBuilding = (id: string) => mapEditor.change((layout) => {
-    return { ...layout, props: layout.props.map((prop) => {
-      if (prop.id !== id) return prop;
-      const rotation = (prop.rotation + Math.PI / 2) % (Math.PI * 2);
-      const cos = Math.abs(Math.cos(rotation));
-      const sin = Math.abs(Math.sin(rotation));
-      const footprintWidth = prop.width * cos + prop.depth * sin;
-      const footprintDepth = prop.depth * cos + prop.width * sin;
-      const snapCenter = (center: number, footprint: number, boundary: number) => snapPropCenterToGrid(center, footprint, 0, boundary) ?? center;
-      const x = snapCenter(prop.x + mapDimensions.width / 2, footprintWidth, mapDimensions.width) - mapDimensions.width / 2;
-      const z = snapCenter(prop.z + mapDimensions.depth / 2, footprintDepth, mapDimensions.depth) - mapDimensions.depth / 2;
-      const wasElevated = (prop.elevation ?? 0) > 0.001;
-      const support = roomPropPlacementSupport(layout.props.filter((item) => item.id !== id), prop.asset, x, z, rotation);
-      if (wasElevated && !support) return prop;
-      const elevation = support?.elevation ?? 0;
-      return { ...prop, rotation, x, z, ...(elevation > 0 ? { elevation } : { elevation: undefined }) };
-    }) };
-  });
-
-  const deleteMapBuilding = (id: string) => {
-    mapEditor.change((layout) => ({ ...layout, props: layout.props.filter((prop) => prop.id !== id) }));
-    setSelectedModifyPropId((current) => current === id ? null : current);
-  };
-  // Shift-click multi-selection (propSelection.ts): the extra props beside the primary selected one.
-  const [extraSelectedPropIds, setExtraSelectedPropIds] = useState<readonly string[]>([]);
-  const selectMapItem = (id: string | null, options?: { additive?: boolean }) => {
-    const next = selectProp({ primary: selectedModifyPropId, extra: extraSelectedPropIds }, id, Boolean(options?.additive));
-    setSelectedModifyPropId(next.primary);
-    setExtraSelectedPropIds(next.extra);
-  };
-  const selectMapItems = (ids: readonly string[], options?: { additive?: boolean }) => {
-    const next = selectProps({ primary: selectedModifyPropId, extra: extraSelectedPropIds }, ids, Boolean(options?.additive));
-    setSelectedModifyPropId(next.primary);
-    setExtraSelectedPropIds(next.extra);
-  };
-  const deleteOfficeProp = (id: string) => {
-    furnitureEditor.change((current) => current.filter((prop) => prop.id !== id));
-    setSelectedModifyPropId((current) => current === id ? null : current);
-  };
-
-
-  const saveMapSpawnPoint = (position: { x: number; z: number }) => {
-    if (!activeOffice || !officeMapLayout) return;
-    const layout = { ...officeMapLayout, spawnPoint: position }, problem = spawnProblem(layout);
-    setLobbyError(problem);
-    if (problem) return;
-    mapEditor.change(layout);
-    setMapTool(null);
-  };
 
   const changeDeskOwnership = async (zoneId: string, action: "claim" | "unclaim") => {
     const desk = officeDesks.deskForZone(zoneId);

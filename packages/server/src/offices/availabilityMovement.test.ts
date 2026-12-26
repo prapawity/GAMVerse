@@ -151,7 +151,7 @@ test("initial follow uses a worker route, tick repaths stay unique, and stop fen
   mock.method(console, "info", () => {});
   try {
     await room.onCreate({ officeId: OFFICE_ID });
-    const internals = room as unknown as { activeFollowsBySessionId: Map<string, { repathPending?: boolean }>; autoRoutes: Map<string, unknown>; step(dt: number): void };
+    const internals = room as unknown as { autoRoutes: Map<string, unknown>; step(dt: number): void };
     const follower = new PlayerState(); follower.presence = "online"; follower.x = 0; follower.z = 0;
     const target = new PlayerState(); target.presence = "online"; target.x = 5; target.z = 0; target.displayName = "Target";
     room.state.players.set(SESSION_ID, follower); room.state.players.set("target-session", target);
@@ -168,7 +168,6 @@ test("initial follow uses a worker route, tick repaths stay unique, and stop fen
     assert.deepEqual(targetEvents, []);
     pending[0]!.resolve({ points: [{ x: 3.65, z: 0 }] });
     await new Promise<void>(resolve => setImmediate(resolve));
-    assert.equal(internals.activeFollowsBySessionId.has(SESSION_ID), true);
     assert.equal(internals.autoRoutes.has(SESSION_ID), true);
     assert.equal(followerEvents.some(event => typeof event === "object" && event !== null && "status" in event && event.status === "started"), true);
     assert.equal(targetEvents.some(event => typeof event === "object" && event !== null && "followerSessionId" in event), true);
@@ -186,8 +185,10 @@ test("initial follow uses a worker route, tick repaths stay unique, and stop fen
     handlers.get("follow-stop")!(followerClient, "");
     pending[1]!.resolve({ points: [{ x: 4.65, z: 0 }] });
     await new Promise<void>(resolve => setImmediate(resolve));
-    assert.equal(internals.activeFollowsBySessionId.has(SESSION_ID), false);
     assert.equal(internals.autoRoutes.has(SESSION_ID), false, "stopped follow is not resurrected by a late result");
+    nowMs += 600; internals.step(0.02);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(pending.length,2,"stopped follow schedules no new search");
   } finally { room.onDispose(); room.clock.stop(); roomClass.routeSearchPool = previousPool; mock.restoreAll(); }
 });
 

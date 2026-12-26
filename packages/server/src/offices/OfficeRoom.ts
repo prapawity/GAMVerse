@@ -1,3 +1,6 @@
+import { FollowPeople } from "./followPeople.js";
+import type { AutoRoute, InputState } from "./movementState.js";
+import { routeIsWalkable } from "./routeWalkability.js";
 import { walkAlong } from "./routeProgress.js";
 import { Journeys, type JourneyAim, type JourneyOptions } from "./journeys.js";
 import { farthestTalkM } from "./journeySearch.js";
@@ -53,7 +56,7 @@ import { TeleportLimiter } from "./teleportLimiter.js";
 import { RouteSearchPool } from "./routeSearchPool.js";
 import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
 import type { RouteSearchRequest, RouteSearchResult } from "./routeSearchProtocol.js";
-import { groundHeight, hasVoiceRoom, isValidTargetPlayerInput, shouldClearHandRaise, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, type MovementInput, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, isValidAutoMoveInput, type GroundHeight } from "@gammyverse/shared";
+import { groundHeight, hasVoiceRoom, shouldClearHandRaise, weaponAction, RECONNECTION_SEAT_TIMEOUT_SECONDS, CAMPUS_WORLD, campusWorldFromConfig, DEFAULT_CHARACTER_ID, isPositionWalkable, isValidJumpInput, isValidMediaActivity, isValidMovementInput, JUMP_DURATION_MS, resolvePlayerFacing, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, KENNEY_VEHICLE_IDS, movePlayer, OfficeState, PlayerState, parseRoomPropSeatReference, readRoomLayout, zoneAtWithExitMargin, roomPropCollisionFootprint, roomPropSeatAnchors, roomPropSeatReference, WORLD, type KenneyBlasterId, type KenneyCharacterId, type RoomLayout, type RoomLayoutZone, defaultAvailability, type WorldConfig, CONNECTION_GRACE_MS, isValidAutoMoveInput, type GroundHeight } from "@gammyverse/shared";
 import { getAccountNickname, getSession, markUserActive } from "../auth/service.js";
 import { isCustomCharacterId, userOwnsCharacterModel } from "../auth/characterModels.js";
 import { getOfficeRole, markOfficeActive } from "./repository.js";
@@ -91,30 +94,12 @@ type DropDiagnosticClient = Client & {
 
 type MediaZoneTransition = { sessionId: string; zone: RoomLayoutZone; direction: "enter" | "exit" };
 
-type InputState = MovementInput & { sprint: boolean; receivedAt: number };
 type Position = { x: number; z: number };
-/** A way that is being walked: by Follow, or else for a journey. */
-type AutoRoute = { points: Position[]; index: number; stalledTicks: number; speedMps?: number; followTargetSessionId?: string };
-
 const VEHICLE_COLLISION_RADIUS_M = 0.48;
 /** Somebody who does not get on for this long is held up by something. */
 const HELD_UP_TICKS = 12;
-type ActiveFollow = { targetSessionId: string; nextRepathAt: number; lastTargetX: number; lastTargetZ: number; repathPending?: boolean; initialPending?: boolean };
 const activityRefreshIntervalMs = 60_000;
 
-function routeIsWalkable(start: Position, points: readonly Position[], world: WorldConfig) {
-  let previous = start;
-  for (const point of points) {
-    const distance = Math.hypot(point.x - previous.x, point.z - previous.z);
-    const samples = Math.max(1, Math.ceil(distance / 0.2));
-    for (let index = 1; index <= samples; index += 1) {
-      const ratio = index / samples;
-      if (!isPositionWalkable({ x: previous.x + (point.x - previous.x) * ratio, z: previous.z + (point.z - previous.z) * ratio }, world)) return false;
-    }
-    previous = point;
-  }
-  return true;
-}
 
 const officeRooms = new OfficeRoomDirectory<OfficeRoom>();
 const joinQueries = { account: getSession, officeRole: getOfficeRole };
@@ -205,7 +190,18 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private teleportLimiter = new TeleportLimiter();
   private ghostModeBySessionId = new Map<string, boolean>();
   private ghostHintAtBySessionId = new Map<string, number>();
-  private activeFollowsBySessionId = new Map<string, ActiveFollow>();
+  private readonly following = new FollowPeople({
+    player: id => this.state.players.get(id), username: id => this.usernamesBySessionId.get(id),
+    client: id => this.clients.find(client => client.sessionId === id),
+    inputs: this.movementInputs, routes: this.autoRoutes, world: () => this.world,
+    navigationWorld: (id, player) => this.journeyWorld(id, player),
+    navigationIntent: id => this.navigationIntent(id), invalidateRouteIntent: id => this.invalidateRouteIntent(id),
+    invalidateDesk: id => { this.deskTravel?.invalidate(id); }, cancelJourney: id => { this.journeys.cancel(id); },
+    admit: id => this.routeWorkLimiter.admit(id), intentRevision: id => this.routeIntentRevisionBySessionId.get(id),
+    geometryRevision: () => this.navigationGeometryRevision, accessSignature: id => this.routeAccessSignature(id),
+    sessionActive: (id, player) => this.routeSessionIsActive(id, player),
+    search: (start, destination, id, world) => this.searchRoute(start, destination, id, world, "follow"),
+  });
   private readonly waves = new Waves({
     player: (sessionId) => this.state.players.get(sessionId),
     username: (sessionId) => this.usernamesBySessionId.get(sessionId),
@@ -539,19 +535,12 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       if (!player || typeof payload !== "object" || payload === null || !("enabled" in payload) || typeof payload.enabled !== "boolean") return;
       const enabled = payload.enabled;
       this.ghostModeBySessionId.set(client.sessionId, enabled);
-      if (enabled && this.activeFollowsBySessionId.has(client.sessionId)) this.stopFollowing(client.sessionId);
+      if (enabled && this.following.has(client.sessionId)) this.following.stop(client.sessionId);
       if (enabled) this.journeys.cancel(client.sessionId);
       else if (!player.vehicleId && !isPositionWalkable(player, this.world)) this.shutIn.free(client.sessionId, player, null);
       this.broadcastGhostMode(client.sessionId, enabled);
     });
-    this.onMessage("follow-player", this.handleFollowPlayer.bind(this));
-    this.onMessage("follow-stop", (client: Client) => { this.navigationIntent(client.sessionId); this.stopFollowing(client.sessionId, "stopped"); });
-    this.onMessage("follow-cancel", (client: Client, payload: unknown) => {
-      if (typeof payload !== "object" || payload === null || !("followerSessionId" in payload) || typeof payload.followerSessionId !== "string") return;
-      if (this.activeFollowsBySessionId.get(payload.followerSessionId)?.targetSessionId === client.sessionId) {
-        this.stopFollowing(payload.followerSessionId, "cancelled");
-      }
-    });
+    this.following.register(this);
     this.onMessage("wave", (client: Client, payload: unknown) => this.waves.wave(client.sessionId, payload));
     this.onMessage("input", (client: Client, payload: unknown) => {
       const now = performance.now();
@@ -626,7 +615,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const locks = this.privacy?.lockedIds() ?? this.lockedZoneIds;
     if (!current || current.ownerUsername !== player.username || current.x !== zone.x || current.z !== zone.z
       || locks.has(current.id) && !this.canEnterMediaZone(sessionId, current.id)) return false;
-    this.stopFollowing(sessionId);
+    this.following.stop(sessionId);
     this.journeys.start(sessionId, { kind: "desk", zoneId: current.id }, { requestId });
     return true;
   }
@@ -701,10 +690,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       player.presence = "away";
       if (shouldClearHandRaise(this.mediaZoneBySessionId.get(sessionId)?.id ?? "", "", false)) player.handRaised = false;
     }
-    this.stopFollowing(sessionId, "stopped");
-    for (const [followerSessionId, follow] of this.activeFollowsBySessionId) {
-      if (follow.targetSessionId === sessionId) this.stopFollowing(followerSessionId, "target-left");
-    }
+    this.following.depart(sessionId);
   }
 
   private logSessionDrop(client: DropDiagnosticClient, code?: number) {
@@ -911,6 +897,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     OfficeRoom.routeSearchPool?.removeSnapshot(this.roomId);
     for (const sessionId of this.routeIntentRevisionBySessionId.keys()) this.invalidateRouteIntent(sessionId);
     this.routeIntentRevisionBySessionId.clear();
+    this.following.dispose();
     void this.privacy?.dispose({ keepVoice: this.shuttingDown });
     this.conversationActions?.dispose();
     this.deskTravel?.invalidateAll();
@@ -1560,7 +1547,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private travel(sessionId: string, aim: JourneyAim, options: JourneyOptions) {
     this.deskTravel?.invalidate(sessionId);
     this.navigationIntent(sessionId);
-    this.stopFollowing(sessionId);
+    this.following.stop(sessionId);
     this.journeys.start(sessionId, aim, options);
   }
 
@@ -1568,7 +1555,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private stopTravel(sessionId: string) {
     this.deskTravel?.invalidate(sessionId, { status: "cancelled" });
     this.navigationIntent(sessionId);
-    this.stopFollowing(sessionId);
+    this.following.stop(sessionId);
     this.journeys.cancel(sessionId);
   }
 
@@ -1626,160 +1613,6 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     }
   }
 
-  private handleFollowPlayer(client: Client, payload: unknown) {
-    const player = this.state.players.get(client.sessionId);
-    if (!player) return;
-    if (!isValidTargetPlayerInput(payload)) return;
-    if (!this.routeWorkLimiter.admit(client.sessionId)) return;
-    this.navigationIntent(client.sessionId);
-    this.startFollowing(client.sessionId, payload.targetSessionId);
-  }
-
-  private followApproachPoint(followerSessionId: string, follower: InstanceType<typeof PlayerState>, target: InstanceType<typeof PlayerState>): Position {
-    let dx = follower.x - target.x;
-    let dz = follower.z - target.z;
-    let distance = Math.hypot(dx, dz);
-    if (distance < 0.01) {
-      let seed = 0;
-      for (const character of followerSessionId) seed = (seed * 31 + character.charCodeAt(0)) | 0;
-      const angle = (Math.abs(seed) % 6283) / 1000;
-      dx = Math.cos(angle);
-      dz = Math.sin(angle);
-      distance = 1;
-    }
-    const followDistance = Math.max(1.35, (follower.vehicleId ? 0.85 : 0.45) + this.world.playerRadius);
-    return { x: target.x + dx / distance * followDistance, z: target.z + dz / distance * followDistance };
-  }
-
-  private startFollowing(followerSessionId: string, targetSessionId: string) {
-    this.deskTravel?.invalidate(followerSessionId);
-    const follower = this.state.players.get(followerSessionId);
-    const target = this.state.players.get(targetSessionId);
-    const followerClient = this.clients.find((client) => client.sessionId === followerSessionId);
-    if (!follower || !target || target.presence !== "online" || followerSessionId === targetSessionId || follower.vehicleMode === "manual") {
-      followerClient?.send("follow-status", { status: "unavailable", targetSessionId });
-      return;
-    }
-    this.stopFollowing(followerSessionId);
-    this.journeys.cancel(followerSessionId);
-    const destination = this.followApproachPoint(followerSessionId, follower, target);
-    const now = performance.now();
-    const follow: ActiveFollow = {
-      targetSessionId,
-      nextRepathAt: now + 350,
-      lastTargetX: target.x,
-      lastTargetZ: target.z,
-      initialPending: true,
-    };
-    this.activeFollowsBySessionId.set(followerSessionId, follow);
-    const targetName = target.displayName || this.usernamesBySessionId.get(targetSessionId) || "Someone";
-    followerClient?.send("follow-status", { status: "started", targetSessionId, targetName });
-    this.movementInputs.set(followerSessionId, { x: 0, z: 0, sprint: false, receivedAt: now });
-    if (Math.hypot(destination.x - follower.x, destination.z - follower.z) <= 1.45) {
-      this.finishInitialFollow(followerSessionId, follow, follower, target);
-      return;
-    }
-    this.requestFollowRoute(followerSessionId, follow, follower, target);
-  }
-
-  private finishInitialFollow(followerSessionId: string, follow: ActiveFollow, follower: InstanceType<typeof PlayerState>, target: InstanceType<typeof PlayerState>) {
-    follow.initialPending = false;
-    follow.lastTargetX = target.x;
-    follow.lastTargetZ = target.z;
-    follow.nextRepathAt = performance.now() + 350;
-    const followerName = follower.displayName || this.usernamesBySessionId.get(followerSessionId) || "Someone";
-    this.clients.find((client) => client.sessionId === follow.targetSessionId)?.send("follow-alert", { followerSessionId, followerName });
-  }
-
-  private requestFollowRoute(followerSessionId: string, follow: ActiveFollow, follower: InstanceType<typeof PlayerState>, target: InstanceType<typeof PlayerState>) {
-    if (follow.repathPending || this.activeFollowsBySessionId.get(followerSessionId) !== follow) return;
-    const start = { x: follower.x, z: follower.z };
-    const targetPosition = { x: target.x, z: target.z };
-    const destination = this.followApproachPoint(followerSessionId, follower, target);
-    const distance = Math.hypot(destination.x - start.x, destination.z - start.z);
-    if (distance <= 1.45) {
-      if (follow.initialPending) this.finishInitialFollow(followerSessionId, follow, follower, target);
-      else {
-        follow.lastTargetX = target.x; follow.lastTargetZ = target.z; follow.nextRepathAt = performance.now() + 350;
-        const route = this.autoRoutes.get(followerSessionId);
-        if (route?.followTargetSessionId === follow.targetSessionId) this.autoRoutes.delete(followerSessionId);
-      }
-      return;
-    }
-    const intentRevision = this.routeIntentRevisionBySessionId.get(followerSessionId);
-    const geometryRevision = this.navigationGeometryRevision;
-    const accessSignature = this.routeAccessSignature(followerSessionId);
-    const navigationWorld = this.movementAccessWorld(followerSessionId, follower.vehicleId
-      ? { ...this.worldForVehicle(follower), playerRadius: Math.max(this.world.playerRadius, VEHICLE_COLLISION_RADIUS_M) }
-      : this.world);
-    const searchStartedAtMs = performance.now();
-    const targetSpeedMps = this.followSpeedMps(follow.targetSessionId, searchStartedAtMs);
-    follow.repathPending = true;
-    void this.searchRoute(start, destination, followerSessionId, navigationWorld, "follow").then((points) => {
-      if (this.activeFollowsBySessionId.get(followerSessionId) !== follow) return;
-      follow.repathPending = false;
-      const currentFollower = this.state.players.get(followerSessionId);
-      const currentTarget = this.state.players.get(follow.targetSessionId);
-      if (currentFollower !== follower || currentTarget !== target || target.presence !== "online") {
-        this.stopFollowing(followerSessionId, "target-left");
-        return;
-      }
-      if (this.routeIntentRevisionBySessionId.get(followerSessionId) !== intentRevision || this.navigationGeometryRevision !== geometryRevision ||
-          !this.routeSessionIsActive(followerSessionId, follower) || this.routeAccessSignature(followerSessionId) !== accessSignature) {
-        follow.nextRepathAt = performance.now();
-        return;
-      }
-      const nowMs = performance.now();
-      const targetDriftM = Math.hypot(target.x - targetPosition.x, target.z - targetPosition.z);
-      const expectedTravelM = Math.max(targetSpeedMps, this.followSpeedMps(follow.targetSessionId, nowMs)) * (nowMs - searchStartedAtMs) / 1000;
-      if (targetDriftM > 0.65 + expectedTravelM || (!points && targetDriftM > 0.65)) {
-        follow.nextRepathAt = nowMs;
-        return;
-      }
-      if (!points) {
-        if (follow.initialPending) {
-          this.activeFollowsBySessionId.delete(followerSessionId);
-          this.clients.find((client) => client.sessionId === followerSessionId)?.send("follow-status", { status: "unreachable", targetSessionId: follow.targetSessionId });
-        } else follow.nextRepathAt = performance.now() + 350;
-        return;
-      }
-      const currentRouteWorld = this.movementAccessWorld(followerSessionId, follower.vehicleId
-        ? { ...this.worldForVehicle(follower), playerRadius: Math.max(this.world.playerRadius, VEHICLE_COLLISION_RADIUS_M) }
-        : this.world);
-      if (!routeIsWalkable({ x: follower.x, z: follower.z }, points, currentRouteWorld)) { follow.nextRepathAt = performance.now(); return; }
-      follow.nextRepathAt = performance.now() + 350;
-      if (points.length) this.autoRoutes.set(followerSessionId, { points, index: 0, stalledTicks: 0, followTargetSessionId: follow.targetSessionId });
-      else {
-        const route = this.autoRoutes.get(followerSessionId);
-        if (route?.followTargetSessionId === follow.targetSessionId) this.autoRoutes.delete(followerSessionId);
-      }
-      if (follow.initialPending) this.finishInitialFollow(followerSessionId, follow, follower, target);
-      // Repath again if the target moved while the search was in flight.
-      follow.lastTargetX = targetPosition.x;
-      follow.lastTargetZ = targetPosition.z;
-    });
-  }
-
-  private stopFollowing(followerSessionId: string, reason: "stopped" | "cancelled" | "target-left" | "blocked" = "stopped") {
-    this.invalidateRouteIntent(followerSessionId);
-    this.deskTravel?.invalidate(followerSessionId);
-    const follow = this.activeFollowsBySessionId.get(followerSessionId);
-    if (!follow) return;
-    this.activeFollowsBySessionId.delete(followerSessionId);
-    const route = this.autoRoutes.get(followerSessionId);
-    if (route?.followTargetSessionId === follow.targetSessionId) this.autoRoutes.delete(followerSessionId);
-    const followerClient = this.clients.find((client) => client.sessionId === followerSessionId);
-    followerClient?.send("follow-status", { status: reason, targetSessionId: follow.targetSessionId });
-    if (!follow.initialPending) this.clients.find((client) => client.sessionId === follow.targetSessionId)?.send("follow-ended", { followerSessionId, reason });
-  }
-
-  private followSpeedMps(targetSessionId: string, now: number): number {
-    const target = this.state.players.get(targetSessionId);
-    const input = this.movementInputs.get(targetSessionId);
-    const sprinting = !!input?.sprint && now - input.receivedAt <= MOVEMENT_INPUT_TIMEOUT_MS;
-    return travelSpeedMps(this.world.movementSpeed, Boolean(target?.vehicleId), sprinting, this.autoRoutes.get(targetSessionId)?.speedMps);
-  }
-
   private parseMapLayout(config: unknown) {
     realtimeRuntimeMetrics.increment("mapParses");
     return readRoomLayout(config);
@@ -1811,18 +1644,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const now = performance.now();
     this.shutIn.tick(now);
     this.journeys.tick();
-    for (const [followerSessionId, follow] of this.activeFollowsBySessionId) {
-      const follower = this.state.players.get(followerSessionId);
-      const target = this.state.players.get(follow.targetSessionId);
-      if (!follower || !target || target.presence !== "online" || follower.vehicleMode === "manual") {
-        this.stopFollowing(followerSessionId, "target-left");
-        continue;
-      }
-      const targetMoved = Math.hypot(target.x - follow.lastTargetX, target.z - follow.lastTargetZ) >= 0.65;
-      if (now < follow.nextRepathAt || (!follow.initialPending && !targetMoved) || follow.repathPending || !this.routeWorkLimiter.admit(followerSessionId)) continue;
-      follow.nextRepathAt = now + 350;
-      this.requestFollowRoute(followerSessionId, follow, follower, target);
-    }
+    this.following.tick(now);
     let vehicleCollisionChanged = false;
     for (const [sessionId, player] of this.state.players) {
       const input = this.movementInputs.get(sessionId);
@@ -1839,7 +1661,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
         continue;
       }
       const movementSpeed = route?.followTargetSessionId
-        ? this.followSpeedMps(route.followTargetSessionId, now)
+        ? this.following.speedMps(route.followTargetSessionId, now)
         : travelSpeedMps(this.world.movementSpeed, Boolean(player.vehicleId), intent.sprint, route?.speedMps);
       let movementWorld = player.vehicleId
         ? { ...this.worldForVehicle(player), playerRadius: Math.max(this.world.playerRadius, VEHICLE_COLLISION_RADIUS_M), movementSpeed }
@@ -1947,7 +1769,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private endWalkStep(sessionId: string, route: AutoRoute, arrived: boolean, heldUp: boolean) {
     route.stalledTicks = heldUp ? route.stalledTicks + 1 : 0;
     if (arrived) this.autoRoutes.delete(sessionId);
-    if (route.followTargetSessionId) { if (route.stalledTicks >= HELD_UP_TICKS) this.stopFollowing(sessionId, "blocked"); }
+    if (route.followTargetSessionId) { if (route.stalledTicks >= HELD_UP_TICKS) this.following.stop(sessionId, "blocked"); }
     else if (arrived) this.journeys.arrived(sessionId);
     else if (route.stalledTicks >= HELD_UP_TICKS) this.journeys.heldUp(sessionId);
   }

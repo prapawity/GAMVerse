@@ -7,7 +7,8 @@ test("follow reports the target while routing and matches their sprint and drivi
   const room = new OfficeRoom();
   t.mock.method(room, "setMetadata", async () => {});
   t.mock.method(room, "setFixedTimestep", () => {});
-  t.mock.method(room, "onMessage", () => () => {});
+  const handlers = new Map<string,(client:{sessionId:string},payload:unknown)=>void>();
+  t.mock.method(room, "onMessage", (name:string,handler:(client:{sessionId:string},payload:unknown)=>void) => {handlers.set(name,handler);return () => {};});
   t.mock.method(room, "broadcast", () => {});
   t.mock.method(console, "info", () => {});
   let nowMs = 1000;
@@ -16,8 +17,6 @@ test("follow reports the target while routing and matches their sprint and drivi
   t.after(() => { room.onDispose(); room.clock.stop(); });
   const internals = room as unknown as {
     applyMapConfig(config: unknown, version: number): void;
-    startFollowing(followerId: string, targetId: string): void;
-    stopFollowing(followerId: string): void;
     searchRoute(): Promise<Position[]>;
     routeSessionIsActive(): boolean;
     step(deltaSeconds: number): void;
@@ -43,7 +42,7 @@ test("follow reports the target while routing and matches their sprint and drivi
   } } as never);
 
   target.vehicleId = "test-vehicle";
-  internals.startFollowing("follower", "target");
+  handlers.get("follow-player")!({sessionId:"follower"},{targetSessionId:"target"});
   assert.deepEqual(statuses, [{ status: "started", targetSessionId: "target", targetName: "Rin" }]);
   nowMs += 200;
   target.x = 16;
@@ -71,7 +70,7 @@ test("follow reports the target while routing and matches their sprint and drivi
   internals.autoRoutes.delete("target");
   internals.movementInputs.delete("target");
   assertStepSpeed(baseSpeed * 1.5);
-  internals.stopFollowing("follower");
+  handlers.get("follow-stop")!({sessionId:"follower"},{});
   assert.deepEqual(statuses.at(-1), { status: "stopped", targetSessionId: "target" });
   assert.equal(internals.autoRoutes.has("follower"), false);
 });

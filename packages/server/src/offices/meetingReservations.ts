@@ -77,6 +77,20 @@ export async function listMeetingReservations(username: string, officeId: string
   return { reservations: result.rows.map(mapReservation) };
 }
 
+async function lockBookingGeometry(client: PoolClient, officeId: string) {
+  await client.query("SELECT 1 FROM app_office_map_layouts WHERE office_id = $1 FOR SHARE", [officeId]);
+  await client.query("SELECT 1 FROM app_office_props WHERE office_id = $1 FOR SHARE", [officeId]);
+}
+async function requireBookingRoom(client: PoolClient, officeId: string, zoneId: string, attendeeCount: number) {
+  const map = await client.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1 FOR SHARE", [officeId]);
+  const zone = readRoomLayout(map.rows[0]?.config).zones.find(candidate => candidate.id === zoneId && candidate.kind === "meeting");
+  if (!zone) throw new Error("That meeting room is no longer available.");
+  const officeProps = await client.query<{ props: unknown }>("SELECT props FROM app_office_props WHERE office_id = $1 FOR SHARE", [officeId]);
+  const capacity = countMeetingRoomSeatsFromConfig([zone], officeProps.rows[0]?.props)[zone.id] ?? 0;
+  if (capacity > 0 && attendeeCount > capacity) throw new MeetingReservationCapacityExceeded();
+  return zone;
+}
+
 export async function createMeetingReservation(username: string, isMaintainer: boolean, officeId: string, value: unknown, nowMs = Date.now()) {
   if (!database) throw new Error("Meeting reservations require PostgreSQL.");
   if (!isCreateMeetingReservation(value, nowMs)) throw new Error("Meeting reservation details are invalid.");
@@ -87,17 +101,11 @@ export async function createMeetingReservation(username: string, isMaintainer: b
   try {
     await client.query("BEGIN");
     // Map and furniture before the office, in the order in which a save locks them. The other way round both would block each other.
-    await client.query("SELECT 1 FROM app_office_map_layouts WHERE office_id = $1 FOR SHARE", [officeId]);
-    await client.query("SELECT 1 FROM app_office_props WHERE office_id = $1 FOR SHARE", [officeId]);
+    await lockBookingGeometry(client, officeId);
     const role = await officeRoleWithinTransaction(client, username, officeId, isMaintainer);
     if (!role) throw new Error(OFFICE_ACCESS_LABEL);
-    const map = await client.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1 FOR SHARE", [officeId]);
-    const zone = readRoomLayout(map.rows[0]?.config).zones.find(candidate => candidate.id === input.zoneId && candidate.kind === "meeting");
-    if (!zone) throw new Error("That meeting room is no longer available.");
-    const officeProps = await client.query<{ props: unknown }>("SELECT props FROM app_office_props WHERE office_id = $1 FOR SHARE", [officeId]);
-    const capacity = countMeetingRoomSeatsFromConfig([zone], officeProps.rows[0]?.props)[zone.id] ?? 0;
     const attendeeCount = input.attendeeCount ?? 1;
-    if (capacity > 0 && attendeeCount > capacity) throw new MeetingReservationCapacityExceeded();
+    const zone = await requireBookingRoom(client, officeId, input.zoneId, attendeeCount);
     const conflict = await client.query<{ id: string }>(
       `SELECT id FROM app_office_meeting_reservations
       WHERE office_id = $1 AND zone_id = $2 AND cancelled_at IS NULL
@@ -150,6 +158,7 @@ export async function restoreMeetingReservation(username: string, isMaintainer: 
   const client = await database.connect();
   try {
     await client.query("BEGIN");
+    await lockBookingGeometry(client, officeId);
     // The lock on the office keeps a new booking out until this is done.
     const role = await officeRoleWithinTransaction(client, username, officeId, isMaintainer);
     if (!role) throw new Error(OFFICE_ACCESS_LABEL);
@@ -161,6 +170,7 @@ export async function restoreMeetingReservation(username: string, isMaintainer: 
     );
     const row = cancelled.rows[0];
     if (!row) throw new Error("Meeting reservation not found or it was given back too long ago.");
+    await requireBookingRoom(client, officeId, row.zone_id, row.attendee_count);
     const taken = await client.query(
       `SELECT 1 FROM app_office_meeting_reservations
       WHERE office_id = $1 AND zone_id = $2 AND cancelled_at IS NULL AND starts_at < $4 AND ends_at > $3 LIMIT 1`, [officeId, row.zone_id, row.starts_at, row.ends_at],

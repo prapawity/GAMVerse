@@ -1,4 +1,4 @@
-import { applyMapPropsPatch, projectDeskOwners, readRoomLayout, type OfficeDesk, type RoomLayout, type RoomLayoutProp, type ServerMapState } from "@gammyverse/shared";
+import { readOfficeLayoutKind, applyMapPropsPatch, projectDeskOwners, readRoomLayout, type OfficeDesk, type RoomLayout, type RoomLayoutProp, type ServerMapState } from "@gammyverse/shared";
 import { joinMaps, joinProps } from "./editing/mapMerge";
 
 /** Bursts of `office-map` messages inside this window are applied as one scene rebuild. */
@@ -89,6 +89,7 @@ export function resolvePropsPatch(known: ServerMapState | null, payload: unknown
 /** The room's whole map, or null when the message is not one. A server of before the desks had a version of their own counts both in configVersion. */
 export function readOfficeMapMessage(payload: unknown): (ServerMapState & { desksVersion: number }) | null {
   if (typeof payload !== "object" || payload === null || !("config" in payload) || !("configVersion" in payload) || !Number.isInteger(payload.configVersion)) return null;
+  if (!readOfficeLayoutKind(payload.config)) return null;
   const configVersion = payload.configVersion as number;
   const desksVersion = "desksVersion" in payload && Number.isInteger(payload.desksVersion) ? payload.desksVersion as number : configVersion;
   return { config: payload.config, configVersion, desksVersion, revision: "revision" in payload && typeof payload.revision === "number" ? payload.revision : undefined };

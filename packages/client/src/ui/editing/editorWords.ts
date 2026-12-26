@@ -3,6 +3,8 @@ import { sayNow } from "../words/sayNow";
 const orSomebody = (person: string | null): string => person || sayNow("editor.somebody");
 /** Everything the two editors say about saving, leaving and other people, in the language of this moment (words/table/editing.ts). */
 export const EDITOR_WORDS = {
+  get openChanged() { return sayNow("editor.openChanged"); },
+  get layoutChanged() { return sayNow("editor.layoutChanged"); },
   get offline() { return sayNow("editor.offline"); },
   get offlineAgain() { return sayNow("editor.offlineAgain"); },
   get noAnswer() { return sayNow("editor.noAnswer"); },

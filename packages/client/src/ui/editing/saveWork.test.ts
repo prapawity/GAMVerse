@@ -124,3 +124,20 @@ test("a map that has lost its painted ground says so: a save that leaves it out 
   await saveMap({ url: "/offices/o", online: () => true, request: async (_url, init) => { sent.push(JSON.parse(String(init.body))); return new Response(JSON.stringify({ error: "no" }), { status: 400 }); } }, map("Before"), map("After"), 1);
   assert.deepEqual([sent[0]!.layout.ground, sent[0]!.layout.floors], [null, []]);
 });
+
+test("a layout-changed refusal cannot count as saved furniture or kept work", async () => {
+  const refusal = { status: 409, body: { code: "layout-changed", error: "This work belongs to the other office layout." } };
+  const writes = server(refusal, refusal);
+  const result = await saveFurniture(writes.office, [], [thing("mine")]);
+  assert.ok("retry" in result && result.layoutChanged && !result.retry);
+  assert.equal(await keepAside(writes.office, map("before"), map("mine")), false);
+});
+
+test("all map, furniture and kept-work writes carry the draft's captured layout", async () => {
+  const writes = server({ body: { config: { layout: map("mine"), layoutKind: "village" }, configVersion: 2 } }, { body: {} }, { body: {} }, { body: {} });
+  const office = { ...writes.office, layoutKind: "village" as const };
+  await saveMap(office, map("before"), map("mine", [thing("mine")]), 1);
+  await keepAside(office, map("before"), map("mine", [thing("mine")]));
+  assert.equal(writes.calls.length, 4);
+  assert.ok(writes.calls.every(call => call.body.layoutKind === "village"));
+});

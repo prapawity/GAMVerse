@@ -20,3 +20,9 @@ test("only unedited aircraft at former stands are moved to the new stands", () =
   const occupied = [...props, { ...props.find(prop => prop.id === "campus-airfield-aircraft-1")!, id: "custom", ...design.pads[0]! }];
   assert.ok(!alignGeneratedAircraft(layout, occupied).some(op => op.base.id === "campus-airfield-aircraft-1"));
 });
+
+test("the one-time aircraft alignment is available only in the original layout", async () => {
+  const { mayAlignGeneratedAircraft } = await import("./alignGeneratedAircraft.js");
+  assert.equal(mayAlignGeneratedAircraft("village"), false);
+  assert.equal(mayAlignGeneratedAircraft("original"), true);
+});

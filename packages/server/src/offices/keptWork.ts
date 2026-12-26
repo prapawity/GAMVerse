@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { MAP_LIMITS, readRoomLayout } from "@gammyverse/shared";
+import { MAP_LIMITS, readRoomLayout, readOfficeLayoutKind } from "@gammyverse/shared";
 import { database } from "../infra/db.js";
 import { MAX_OFFICE_PROPS } from "./limits.js";
 import { OfficeActionError } from "./officeActionError.js";
@@ -31,14 +31,16 @@ export async function keepUnsavedWork(actor: string, isMaintainer: boolean, offi
   if (!store) throw new Error("Office versions require PostgreSQL.");
   await requireRestoreRole(actor, isMaintainer, officeId);
   if (kind !== "map" && kind !== "props") throw new OfficeActionError(404, "Office not found.");
+  const layoutKind = readOfficeLayoutKind(value);
+  if (!layoutKind) throw new OfficeActionError(400, "The saved work has an invalid layout kind.");
   const { content, itemCount } = readWork(kind, value);
   const table = kind === "map" ? "app_office_map_layouts" : "app_office_props";
-  const kept = await store.query<{ id: string; replaced_at: Date }>(
-    `INSERT INTO app_office_revisions(office_id, kind, version, content, item_count, replaced_by, set_aside)
-     VALUES ($1, $2, COALESCE((SELECT config_version FROM ${table} WHERE office_id = $1), 1), $3::jsonb, $4, $5, true) RETURNING id::text, replaced_at`,
-    [officeId, kind, JSON.stringify(content), itemCount, actor]);
+  const kept = await store.query<{ id: string; replaced_at: Date; layout_kind: string }>(
+    `INSERT INTO app_office_revisions(office_id, kind, version, content, item_count, replaced_by, set_aside, layout_kind)
+     VALUES ($1, $2, COALESCE((SELECT config_version FROM ${table} WHERE office_id = $1), 1), $3::jsonb, $4, $5, true, $6) RETURNING id::text, replaced_at, layout_kind`,
+    [officeId, kind, JSON.stringify(content), itemCount, actor, layoutKind]);
   await store.query(
-    `DELETE FROM app_office_revisions WHERE office_id = $1 AND kind = $2 AND set_aside AND id NOT IN (
-       SELECT id FROM app_office_revisions WHERE office_id = $1 AND kind = $2 AND set_aside ORDER BY id DESC LIMIT $3)`, [officeId, kind, SET_ASIDE_KEPT]);
+    `DELETE FROM app_office_revisions WHERE office_id = $1 AND kind = $2 AND layout_kind = $4 AND set_aside AND id NOT IN (
+       SELECT id FROM app_office_revisions WHERE office_id = $1 AND kind = $2 AND layout_kind = $4 AND set_aside ORDER BY id DESC LIMIT $3)`, [officeId, kind, SET_ASIDE_KEPT, kept.rows[0]!.layout_kind]);
   return { id: kept.rows[0]!.id, keptAt: kept.rows[0]!.replaced_at.toISOString() };
 }

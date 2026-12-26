@@ -23,6 +23,8 @@ export * from "./propInteraction.js";
 import { zoneAtWithExitMargin } from "./zoneMembership.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
 import { arrivalPlaces } from "./arrivalPlaces.js";
+export * from "./village/transfer.js";
+export { moveOfficeToVillage, type MovedOffice, type MoveOptions } from "./village/moveOffice.js";
 export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
 export { teamHouses, type HouseDesk, type TeamHouse } from "./village/teamHouses.js";
 export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMembership.js";

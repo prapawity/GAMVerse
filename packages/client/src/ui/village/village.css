@@ -1,0 +1,32 @@
+.village-office, .village-preview { display: grid; gap: var(--s3); min-width: 0; }
+.village-office h4 { margin: 0; color: var(--ink); font: 600 var(--t-text)/var(--lh) var(--font); }
+.village-office p { font-size: var(--t-text); }
+.village-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
+.village-actions > .k-btn { max-width: 100%; }
+.village-feedback { display: grid; gap: var(--s2); padding: var(--s3); border: var(--edge-w) solid var(--alert); border-radius: var(--round); }
+.village-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--s2); list-style: none; margin: 0; padding: 0; }
+.village-counts > li { padding: var(--s2); border: var(--edge-w) solid var(--line); border-radius: var(--round-s); }
+.village-preview-map { width: 100%; height: 16rem; border: var(--edge-w) solid var(--edge); border-radius: var(--round); }
+.village-preview-ground { fill: var(--panel); }
+.village-preview-room { fill: var(--panel-2); stroke: var(--ink); stroke-width: .4; }
+.village-preview-desk { fill: var(--main); stroke: var(--ink); stroke-width: .2; }
+.village-preview-object { fill: var(--ink-2); }
+.village-shelf-list > li { display: grid; gap: var(--s2); justify-items: start; }
+.village-shelf-item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.village-shelf-item > img { width: 4rem; height: 4rem; object-fit: contain; }
+.village-shelf-item > strong { flex: 1 1 10rem; }
+.village-shelf-item > code { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .village-actions > .k-btn { flex: 1 1 12rem; } }
+
+/* Nested grids must shrink with large Thai letters and the shelf search field. */
+.village-office, .village-preview, .village-shelf, .village-shelf-list, .village-shelf-list > li { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.village-office .k-field, .village-office .k-text-field, .village-office .k-field > input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.village-shelf-list .k-btn { max-width: 100%; }
+
+.village-map { display: grid; gap: var(--s2); min-width: 0; margin: 0; }
+.village-map-key { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); list-style: none; padding: 0; margin: 0; font-size: var(--t-text); }
+.village-map-key > li { display: inline-flex; align-items: center; gap: var(--s2); }
+.village-map-key i { display: inline-block; width: 1em; height: 1em; border: var(--edge-w) solid var(--ink); }
+.village-map-key .is-room { background: var(--panel-2); }
+.village-map-key .is-desk { width: .7em; height: .7em; background: var(--main); }
+.village-map-key .is-object { width: .5em; height: .5em; border-radius: 50%; background: var(--ink-2); }

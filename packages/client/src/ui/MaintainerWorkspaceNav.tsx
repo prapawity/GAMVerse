@@ -1,33 +1,77 @@
-import "./MaintainerWorkspaceNav.css";
+import { Icon, type IconName } from "./kit";
+import { useWords } from "./words/useWords";
+import type { PlainKey } from "./words/words";
+import "./maintainer/maintainer.css";
 
-export type MaintainerWorkspaceSection = "overview" | "offices" | "platform" | "diagnostics";
-
-const sections: { id: MaintainerWorkspaceSection; label: string; href: string }[] = [
-  { id: "overview", label: "Overview", href: "/maintainer" },
-  { id: "offices", label: "Offices & people", href: "/maintainer/offices" },
-  { id: "platform", label: "Platform controls", href: "/maintainer/platform" },
-  { id: "diagnostics", label: "Diagnostics", href: "/maintainer/diagnostics" },
+export type MaintainerWorkspaceSection =
+  "overview" | "offices" | "platform" | "diagnostics";
+const SECTIONS: readonly {
+  id: MaintainerWorkspaceSection;
+  word: PlainKey;
+  help: PlainKey;
+  icon: IconName;
+  href: string;
+}[] = [
+  {
+    id: "overview",
+    word: "maint.overview",
+    help: "maint.overviewHelp",
+    icon: "office",
+    href: "/maintainer",
+  },
+  {
+    id: "offices",
+    word: "maint.officesPeople",
+    help: "maint.officesHelp",
+    icon: "people",
+    href: "/maintainer/offices",
+  },
+  {
+    id: "platform",
+    word: "maint.platform",
+    help: "maint.platformHelp",
+    icon: "settings",
+    href: "/maintainer/platform",
+  },
+  {
+    id: "diagnostics",
+    word: "maint.diagnostics",
+    help: "maint.diagnosticsHelp",
+    icon: "help",
+    href: "/maintainer/diagnostics",
+  },
 ];
-
-const sectionCopy: Record<MaintainerWorkspaceSection, { title: string; description: string }> = {
-  overview: { title: "Platform overview", description: "A quick view of service health and workspace activity." },
-  offices: { title: "Offices & people", description: "Manage offices, invitations, accounts, and activity history." },
-  platform: { title: "Platform controls", description: "Set which editing tools are available across GAMVerse." },
-  diagnostics: { title: "Runtime diagnostics", description: "Inspect performance and connection issues across offices." },
-};
-
-export function MaintainerWorkspaceNav({ section }: { section: MaintainerWorkspaceSection }) {
-  const copy = sectionCopy[section];
-  return <>
-    <header className="maintainer-workspace-heading">
-      <span className="eyebrow">PLATFORM ADMINISTRATION</span>
-      <h1>{copy.title}</h1>
-      <p>{copy.description}</p>
-    </header>
-    <nav className="maintainer-workspace-nav" aria-label="Maintainer sections">
-      {sections.map((item) => <a key={item.id} href={item.href} aria-current={section === item.id ? "page" : undefined}>
-        <span>{item.label}</span>
-      </a>)}
-    </nav>
-  </>;
+export function MaintainerWorkspaceNav({
+  section,
+}: {
+  section: MaintainerWorkspaceSection;
+}) {
+  const say = useWords(),
+    current = SECTIONS.find((one) => one.id === section)!;
+  return (
+    <>
+      <header className="mw-heading">
+        <div>
+          <h1>{say(current.word)}</h1>
+          <p>{say(current.help)}</p>
+        </div>
+        <a className="k-btn is-quiet" href="/">
+          {say("maint.backOffices")}
+        </a>
+      </header>
+      <nav className="mw-nav" aria-label={say("maint.nav")}>
+        {SECTIONS.map((item) => (
+          <a
+            className="k-btn is-quiet"
+            key={item.id}
+            href={item.href}
+            aria-current={section === item.id ? "page" : undefined}
+          >
+            <Icon name={item.icon} />
+            <span>{say(item.word)}</span>
+          </a>
+        ))}
+      </nav>
+    </>
+  );
 }

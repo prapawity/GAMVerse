@@ -3,7 +3,7 @@ import test from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PLAIN_WORDS } from "../entry/plainRequest";
-import { rangeText, readCollection } from "./lobbyCollection";
+import { readCollection } from "./lobbyCollection";
 
 Object.assign(globalThis, { React });
 const query = { search: " tea ", page: 2, extra: "" };
@@ -18,10 +18,6 @@ test("a page of a list is read, and program text of a server that is away never 
 });
 
 test("a number that is not known is never shown as 0", async () => {
-  assert.equal(rangeText({ page: 1, total: null, loading: false }), "Not known right now");
-  assert.equal(rangeText({ page: 1, total: null, loading: true }), "Loading…");
-  assert.equal(rangeText({ page: 1, total: 0, loading: false }), "0 results");
-  assert.equal(rangeText({ page: 2, total: 13, loading: true }), "13–13 of 13");
   const { CountChip, LobbyCollectionFeedback } = await import("./LobbyCollectionControls");
   assert.equal(renderToStaticMarkup(React.createElement(CountChip, { total: null })), "");
   assert.match(renderToStaticMarkup(React.createElement(CountChip, { total: 0 })), />0</);

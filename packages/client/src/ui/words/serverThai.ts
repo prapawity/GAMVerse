@@ -1,11 +1,33 @@
 /**
  * Thai for the sentences that the server and the shared rules say in English, by the English sentence. {name} and {number} stand for
  * whatever the server puts there. A sentence that is not here is shown as it came. A test looks through the server for new ones.
- * What only programs and people who look after GAMVerse see is not here.
+ * Messages intended only for logs are omitted.
  */
 const AGAIN = "ทำไม่สำเร็จ ลองอีกครั้ง", CHANGED = "มีการเปลี่ยนแปลงแล้ว เปิดหน้านี้ใหม่แล้วลองอีกครั้ง", NOT_YOURS = "คุณยังไม่มีสิทธิ์ทำสิ่งนี้";
 
 export const SERVER_THAI: Readonly<Record<string, string>> = {
+  // Maintainer screens. A saved change can still need action in offices that were unreachable.
+  "Maintainer access required.": "เฉพาะผู้ดูแลระบบเท่านั้นที่ทำได้",
+  "This account is not a maintainer account.": "บัญชีนี้ไม่ได้เป็นผู้ดูแลระบบ",
+  "You cannot change your own platform role.": "คุณเปลี่ยนสิทธิ์ดูแลระบบของตัวเองไม่ได้",
+  "Platform role must be user or maintainer.": "เลือกสมาชิกทั่วไปหรือผู้ดูแลระบบ",
+  "You cannot suspend your own account.": "คุณพักบัญชีของตัวเองไม่ได้",
+  "The last active maintainer cannot be suspended.": "ต้องมีผู้ดูแลระบบที่ใช้งานได้อย่างน้อยหนึ่งคน ให้สิทธิ์คนอื่นก่อนพักบัญชีนี้",
+  "The last active maintainer cannot be demoted.": "ต้องมีผู้ดูแลระบบที่ใช้งานได้อย่างน้อยหนึ่งคน ให้สิทธิ์คนอื่นก่อนถอนสิทธิ์บัญชีนี้",
+  "The account is paused, but an open office did not answer. This person may still be inside. To be sure, end the pause and pause the account again.": "พักบัญชีแล้ว แต่มีออฟฟิศที่ไม่ตอบ คนนี้อาจยังอยู่ข้างใน ให้ยกเลิกการพักแล้วพักบัญชีอีกครั้งเพื่อให้แน่ใจว่าออกแล้ว",
+  "The new rights are saved, but an open office did not answer. This person keeps the old rights there until they leave it.": "บันทึกสิทธิ์ใหม่แล้ว แต่มีออฟฟิศที่ไม่ตอบ คนนี้ยังใช้สิทธิ์เดิมในออฟฟิศนั้นได้จนกว่าจะออก",
+  "Request could not be completed.": AGAIN,
+  "That account has no connected Google account.": "บัญชีนี้ไม่ได้เชื่อมกับ Google",
+  "That account has no password. Issue a password reset link before unlinking Google.": "บัญชีนี้ยังไม่มีรหัสผ่าน ให้สร้างลิงก์ตั้งรหัสผ่านและให้เจ้าของบัญชีตั้งรหัสผ่านก่อนเลิกเชื่อมกับ Google",
+  "Google is disconnected, but an open office did not answer. This person may still be inside until they leave it.": "เลิกเชื่อมกับ Google แล้ว แต่มีออฟฟิศที่ไม่ตอบ คนนี้อาจยังอยู่ข้างในจนกว่าจะออกเอง",
+  "This email belongs to a connected Google account. Unlink Google instead.": "อีเมลนี้มาจากบัญชี Google ให้เลิกเชื่อมกับ Google ก่อน",
+  "Unknown platform feature. Check that the API service is up to date.": "ระบบไม่รู้จักการตั้งค่านี้ ตรวจว่าบริการข้อมูลเป็นรุ่นล่าสุด",
+  "The enabled field must be a boolean.": "เลือกเปิดหรือปิดการตั้งค่า",
+  "Could not save the contact. Try again.": "บันทึกข้อมูลผู้ติดต่อไม่ได้ ลองอีกครั้ง",
+  "Could not load platform features.": "โหลดการตั้งค่าระบบไม่ได้",
+  "Could not update platform feature.": "เปลี่ยนการตั้งค่าระบบไม่ได้",
+  "Google sign-in keys are not configured on the server.": "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าการเข้าด้วย Google",
+  "Could not load diagnostics.": "โหลดเหตุการณ์ไม่ได้",
   // How long to wait.
   "Try again in {number} seconds.": "ลองใหม่ในอีก {number} วินาที", "Try again in {number} second.": "ลองใหม่ในอีก {number} วินาที", "Try again in {number} minutes.": "ลองใหม่ในอีก {number} นาที", "Try again in {number} minute.": "ลองใหม่ในอีก {number} นาที", "Try again in {number} hours.": "ลองใหม่ในอีก {number} ชั่วโมง",
   "Try again.": "ลองอีกครั้ง", "Please try again.": "ลองอีกครั้ง", "Try again shortly.": "รอสักครู่แล้วลองอีกครั้ง", "Try again in a moment.": "รอสักครู่แล้วลองอีกครั้ง", "Reload and try again.": "เปิดหน้านี้ใหม่แล้วลองอีกครั้ง", "Refresh and try again.": "เปิดหน้านี้ใหม่แล้วลองอีกครั้ง",

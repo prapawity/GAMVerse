@@ -88,12 +88,14 @@ import { useRemoteAudio } from "./media/useRemoteAudio";
 import { useVoiceAudience } from "./media/useVoiceAudience";
 import { useVoiceHold } from "./media/voiceHold";
 import { distanceToPlayer } from "./media/playerDistance";
-import { applyCameraBackgroundMode, readCameraBackgroundMode, saveCameraBackgroundMode, type CameraBackgroundMode } from "./media/cameraBackground";
-import { persistMediaDevicePreferences, readMediaDevicePreferences } from "./media/mediaDevicePreferences";
 import type { VoiceRoomSession } from "./media/voiceRoomSession";
 import type { VoiceSessionState } from "./media/voiceRoomTypes";
 import { fetchVoiceToken } from "./media/voiceToken";
-import { applyAudioInputPreference, readAudioDevicePreferences, saveAudioInputDevice, saveAudioOutputDevice, type AudioDevicePreferences } from "./media/audioDevicePreferences";
+import { applyAudioInputPreference } from "./media/audioDevicePreferences";
+import { useMediaDevicePreferences } from "./media/useMediaDevicePreferences";
+import { createMediaDeviceSwitches } from "./media/mediaDeviceSwitches";
+import { localMediaPreview, keepLocalPreviewTiles } from "./media/localMediaPreview";
+import { createParticipantAudioLevelControl } from "./media/participantAudioLevel";
 import { readVoiceParticipantAudioLevels, saveVoiceParticipantAudioLevels } from "./media/voiceParticipantPreferences";
 import type { VoiceTarget } from "./media/voiceTarget";
 import { useOfficeConversations } from "./conversations/useOfficeConversations";
@@ -102,7 +104,7 @@ import { WalkPad } from "./office/WalkPad";
 import { TalksDialog } from "./conversations/TalksDialog";
 import { useOfficeVoiceIntent } from "./media/useOfficeVoiceIntent";
 import { onlineUsernames } from "./media/onlineUsernames";
-import type { LocalAudioTrack, LocalVideoTrack, Room as LiveKitRoomInstance } from "livekit-client";
+import type { Room as LiveKitRoomInstance } from "livekit-client";
 import { boxModelThumbnailUrl } from "../world/map2d/boxModelThumbnail";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
 import { AuthCard, type AuthSubmission } from "./auth/AuthCard";
@@ -148,7 +150,8 @@ import type { VoiceCircle } from "./meetings/recordedSound";
 import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, countMeetingRoomSeats } from "@gammyverse/shared";
 import { playSocialNotificationSound, unlockSocialNotificationAudio } from "../audio/notificationSounds";
 import { unlockMovementAudio } from "../audio/movementSounds";
-import { onNoiseFilterLost, setNoiseReduction, type NoiseReductionResult } from "../audio/noiseReduction";
+import { onNoiseFilterLost, setNoiseReduction } from "../audio/noiseReduction";
+import { createNoiseReductionControls } from "./media/noiseReductionControl";
 import { DROP_EVENT_LABEL, LEAVE_EVENT_LABEL, CONSENTED_CLOSE_CODE, installOfficeReconnection } from "./connection/officeReconnection";
 import { endOfClose, endOfFailedJoin, joinInTime, messageOfClose, messageOfFailedJoin, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
 import { useOfficeRejoin } from "./connection/useOfficeRejoin";
@@ -413,26 +416,9 @@ export function OfficeApp() {
     try { window.localStorage.setItem("gammyverse.powerSaverEnabled", String(enabled)); }
     catch { /* Keep the preference for this session when storage is unavailable. */ }
   };
-  const [noiseReductionEnabled, setNoiseReductionEnabled] = useState(() => {
-    try { return window.localStorage.getItem("gammyverse.noiseReductionEnabled") !== "false"; }
-    catch { return true; }
-  });
-  const noiseReductionEnabledRef = useRef(noiseReductionEnabled);
-  const [noiseReductionStatus, setNoiseReductionStatus] = useState<"unknown" | "checking" | "enabled" | "fallback" | "disabled">("unknown"), noiseFallback = noiseReductionStatus === "fallback";
-  const [audioDevicePreferences, setAudioDevicePreferences] = useState<AudioDevicePreferences>(() => readAudioDevicePreferences());
-  const audioDevicePreferencesRef = useRef(audioDevicePreferences);
-  audioDevicePreferencesRef.current = audioDevicePreferences;
-  const [cameraDeviceId, setCameraDeviceId] = useState(() => readMediaDevicePreferences().videoinput);
-  const [cameraBackgroundMode, setCameraBackgroundMode] = useState<CameraBackgroundMode>(() => readCameraBackgroundMode());
-  const cameraBackgroundModeRef = useRef(cameraBackgroundMode);
-  cameraBackgroundModeRef.current = cameraBackgroundMode;
-  const updateNoiseReductionPreference = (enabled: boolean) => {
-    noiseReductionEnabledRef.current = enabled;
-    setNoiseReductionEnabled(enabled);
-    try { window.localStorage.setItem("gammyverse.noiseReductionEnabled", String(enabled)); }
-    catch { /* Keep the preference for this session when storage is unavailable. */ }
-    void applyNoiseReductionToActiveTracks(enabled);
-  };
+  const { noiseReductionEnabled, noiseReductionEnabledRef, setNoiseReductionStatus, noiseFallback,
+    audioDevicePreferences, setAudioDevicePreferences, audioDevicePreferencesRef, cameraDeviceId, setCameraDeviceId,
+    cameraBackgroundMode, setCameraBackgroundMode, cameraBackgroundModeRef, updateNoiseReductionPreference } = useMediaDevicePreferences(enabled => { void applyNoiseReductionToActiveTracks(enabled); });
   const [characterDraft, setCharacterDraft] = useState<CharacterSelectionId | null>(null);
   const [characterBusy, setCharacterBusy] = useState(false);
   const [characterError, setCharacterError] = useState<string | null>(null);
@@ -689,136 +675,21 @@ export function OfficeApp() {
     roomRef.current?.send("media-activity", room ? readVoiceRosterActivity(room.localParticipant) : { microphone: false, camera: false, screenShare: false });
   };
 
-  const isCurrentVoiceRoom = (room: LiveKitRoomInstance) => [liveKitRoomRef.current, privateLiveKitRoomRef.current, proximityLiveKitRoomRef.current].includes(room);
-
-  const reportNoiseReductionResult = (result: NoiseReductionResult) => {
-      if (noiseReductionEnabledRef.current) {
-        setNoiseReductionStatus(result.supported === false ? "fallback" : result.enabled ? "enabled" : "checking");
-      }
-      else setNoiseReductionStatus("disabled");
-  };
-
+  const { reportNoiseReductionResult, configureNoiseReductionForTrack, applyNoiseReductionToActiveTracks } = createNoiseReductionControls({
+    rooms: () => [liveKitRoomRef.current, privateLiveKitRoomRef.current, proximityLiveKitRoomRef.current],
+    enabled: noiseReductionEnabledRef, status: setNoiseReductionStatus, setNoise: setNoiseReduction,
+  });
   useEffect(() => onNoiseFilterLost(reportNoiseReductionResult), []);
-
-  const configureNoiseReductionForTrack = async (room: LiveKitRoomInstance, track: LocalAudioTrack) => {
-    const requestedEnabled = noiseReductionEnabledRef.current;
-    if (requestedEnabled) setNoiseReductionStatus("checking");
-    try {
-      const result = await setNoiseReduction(track, requestedEnabled);
-      if (!isCurrentVoiceRoom(room)) return;
-      reportNoiseReductionResult(result);
-    } catch (cause) {
-      if (!isCurrentVoiceRoom(room)) return;
-      console.warn("Could not apply microphone noise reduction; keeping browser audio processing enabled.", cause);
-      setNoiseReductionStatus(noiseReductionEnabledRef.current ? "fallback" : "disabled");
-    }
-  };
-
-  const applyNoiseReductionToActiveTracks = async (enabled: boolean) => {
-    const rooms = [liveKitRoomRef.current, privateLiveKitRoomRef.current, proximityLiveKitRoomRef.current];
-    const tracks = new Set<LocalAudioTrack>();
-    for (const room of rooms) {
-      if (!room) continue;
-      for (const publication of room.localParticipant.audioTrackPublications.values()) {
-        if (String(publication.source).toLowerCase() !== "microphone") continue;
-        const track = publication.audioTrack;
-        if (track) tracks.add(track);
-      }
-    }
-    if (tracks.size === 0) {
-      setNoiseReductionStatus(enabled ? "unknown" : "disabled");
-      return;
-    }
-    if (enabled) setNoiseReductionStatus("checking");
-    const results = await Promise.all([...tracks].map(async (track): Promise<NoiseReductionResult> => {
-      try { return await setNoiseReduction(track, enabled); }
-      catch (cause) {
-        console.warn("Could not update microphone noise reduction.", cause);
-        return { supported: false, enabled: false };
-      }
-    }));
-    if (!noiseReductionEnabledRef.current) setNoiseReductionStatus("disabled");
-    else if (results.some((result) => result.supported === false)) {
-      setNoiseReductionStatus("fallback");
-    }
-    else if (results.some((result) => result.enabled)) setNoiseReductionStatus("enabled");
-    else setNoiseReductionStatus("checking");
-  };
-
-  const switchMicrophoneDevice = async (deviceId: string) => {
-    const previous = audioDevicePreferencesRef.current;
-    const next = { ...previous, inputDeviceId: deviceId };
-    audioDevicePreferencesRef.current = next;
-    setAudioDevicePreferences(next);
-    saveAudioInputDevice(deviceId);
-    const rooms = [liveKitRoomRef.current, privateLiveKitRoomRef.current, proximityLiveKitRoomRef.current].filter((room): room is LiveKitRoomInstance => Boolean(room));
-    try {
-      await Promise.all(rooms.map((room) => room.switchActiveDevice("audioinput", deviceId || "default")));
-    } catch (cause) {
-      await Promise.allSettled(rooms.map((room) => room.switchActiveDevice("audioinput", previous.inputDeviceId || "default")));
-      audioDevicePreferencesRef.current = previous;
-      setAudioDevicePreferences(previous);
-      saveAudioInputDevice(previous.inputDeviceId);
-      throw cause;
-    }
-  };
-
-  const switchSpeakerDevice = async (deviceId: string) => {
-    const previous = audioDevicePreferencesRef.current;
-    const next = { ...previous, outputDeviceId: deviceId };
-    audioDevicePreferencesRef.current = next;
-    setAudioDevicePreferences(next);
-    saveAudioOutputDevice(deviceId);
-    try { await remoteAudio.output.setSpeaker(deviceId); }
-    catch (cause) {
-      audioDevicePreferencesRef.current = previous;
-      setAudioDevicePreferences(previous);
-      saveAudioOutputDevice(previous.outputDeviceId);
-      throw cause;
-    }
-  };
-
-  const switchCameraDevice = async (deviceId: string) => {
-    const previousPreferences = readMediaDevicePreferences();
-    const nextDeviceId = deviceId || "default";
-    const rooms = [liveKitRoomRef.current, privateLiveKitRoomRef.current, proximityLiveKitRoomRef.current]
-      .filter((room): room is LiveKitRoomInstance => Boolean(room));
-    try {
-      await Promise.all(rooms.map((room) => room.switchActiveDevice("videoinput", nextDeviceId, nextDeviceId !== "default")));
-      persistMediaDevicePreferences({ ...previousPreferences, videoinput: nextDeviceId });
-      setCameraDeviceId(nextDeviceId);
-    } catch (cause) {
-      await Promise.allSettled(rooms.map((room) => room.switchActiveDevice("videoinput", previousPreferences.videoinput, previousPreferences.videoinput !== "default")));
-      throw cause;
-    }
-  };
-
-  const changeCameraBackgroundMode = async (mode: CameraBackgroundMode) => {
-    const previousMode = cameraBackgroundModeRef.current;
-    const { Track } = await import("livekit-client");
-    const rooms = [liveKitRoomRef.current, privateLiveKitRoomRef.current, proximityLiveKitRoomRef.current]
-      .filter((room): room is LiveKitRoomInstance => Boolean(room));
-    const tracks = rooms.map((room) => room.localParticipant.getTrackPublication(Track.Source.Camera)?.track)
-      .filter((track): track is LocalVideoTrack => Boolean(track && track.kind === Track.Kind.Video));
-    try {
-      await Promise.all(tracks.map((track) => applyCameraBackgroundMode(track, mode)));
-      saveCameraBackgroundMode(mode);
-      cameraBackgroundModeRef.current = mode;
-      setCameraBackgroundMode(mode);
-    } catch (cause) {
-      await Promise.allSettled(tracks.map((track) => applyCameraBackgroundMode(track, previousMode)));
-      throw cause;
-    }
-  };
+  const { switchMicrophoneDevice, switchSpeakerDevice, switchCameraDevice, changeCameraBackgroundMode } = createMediaDeviceSwitches({
+    rooms: () => [liveKitRoomRef.current, privateLiveKitRoomRef.current, proximityLiveKitRoomRef.current],
+    audioPreferences: audioDevicePreferencesRef, background: cameraBackgroundModeRef, setAudioDevicePreferences, setCameraDeviceId, setCameraBackgroundMode,
+    speaker: deviceId => remoteAudio.output.setSpeaker(deviceId),
+  });
 
   const syncLocalMediaControls = (room: LiveKitRoomInstance) => {
-    const publications = [...room.localParticipant.videoTrackPublications.values()].filter((publication) => publication.track && !publication.isMuted);
-    setCameraEnabled(publications.some((publication) => String(publication.source ?? publication.track?.source).toLowerCase().includes("camera")));
-    const previews = publications.flatMap((publication): LocalPreviewTile[] => {
-      const track = publication.track as LocalVideoTrack | undefined;
-      return track && String(publication.source) === "camera" ? [{ source: "camera", track }] : [];
-    }).filter((tile, index, all) => all.findIndex(other => other.track === tile.track) === index);
-    setLocalPreviewTiles(current => current.length === previews.length && current.every((tile, index) => tile.track === previews[index]!.track) ? current : previews);
+    const { cameraEnabled: enabled, previews } = localMediaPreview(room);
+    setCameraEnabled(enabled);
+    setLocalPreviewTiles(current => keepLocalPreviewTiles(current, previews));
   };
   const remoteAudio = useRemoteAudio(audioOutputRef, {
     level: username => participantAudioLevelsRef.current.get(username.toLocaleLowerCase()) ?? 1,
@@ -826,14 +697,8 @@ export function OfficeApp() {
     spotlightOff: availabilityPolicy(userStatus).suppressInterruptions,
   }, audioDevicePreferences.outputDeviceId);
 
-  const setParticipantAudioLevel = (username: string, requestedLevel: number) => {
-    const key = username.toLocaleLowerCase();
-    const next = Math.max(0, Math.min(1.5, requestedLevel));
-    participantAudioLevelsRef.current.set(key, next);
-    setParticipantAudioLevels(new Map(participantAudioLevelsRef.current));
-    saveVoiceParticipantAudioLevels(participantAudioLevelsRef.current);
-    remoteAudio.output.refreshVolumes();
-  };
+  const setParticipantAudioLevel = createParticipantAudioLevelControl(participantAudioLevelsRef, setParticipantAudioLevels,
+    saveVoiceParticipantAudioLevels, () => remoteAudio.output.refreshVolumes());
 
   const moderateVoiceMedia = async (source: MediaSource, username: string | null) => {
     if (!activeOffice) return;

@@ -164,6 +164,12 @@ LiveKit publishing (`client/src/ui/media/mediaPublishDefaults.ts`): video prefer
 add 180p/360p simulcast layers and degrade "balanced" (smooth before sharp), screen shares keep resolution, and audio
 keeps RED and DTX on explicitly.
 
+Office device settings live in `client/src/ui/media/`. `useMediaDevicePreferences.ts` holds state and refs for the controls.
+`mediaDeviceSwitches.ts` coordinates device and camera background changes across active rooms, including rollback on errors.
+`noiseReductionControl.ts` applies the preference once per distinct microphone track and checks the current room when a
+new track finishes setup. `localMediaPreview.ts` and `participantAudioLevel.ts` update camera previews and individual
+listening levels. The office route still owns the room connections and speaker list.
+
 The 3D client caches fitted static model local matrices and uses focused static
 prop/wall `StaticSceneGroup` roots to skip unchanged descendant world-matrix traversal. Identity
 scene/campus ancestors do not force updates each frame. Editor translations

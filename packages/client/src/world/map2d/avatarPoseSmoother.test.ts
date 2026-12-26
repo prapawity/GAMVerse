@@ -13,3 +13,12 @@ test("shared avatar pose smoother converges position and shortest yaw", () => {
   assert.equal(isPoseSettled(pose, target), true);
   assert.ok(Math.abs(pose.x - target.x) < EPSILON);
 });
+
+test("only the own stopped correction resolves translation directly while yaw and other players still ease", () => {
+  const from = { x: 1, z: 2, rotation: 0 }, target = { x: 1.2, z: 2.1, rotation: 1, manualMoving: false };
+  const own = smoothAvatarPose(from, target, 0.05, true);
+  assert.equal(own.x, target.x); assert.equal(own.z, target.z);
+  assert.ok(own.rotation > 0 && own.rotation < 1);
+  const other = smoothAvatarPose(from, target, 0.05, false);
+  assert.ok(other.x > from.x && other.x < target.x);
+});

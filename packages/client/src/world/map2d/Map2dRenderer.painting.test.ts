@@ -124,3 +124,20 @@ test("trees go on beyond the border of a village", () => {
   const trees = layout.props.filter(({ asset, x }) => asset.startsWith("gv-tree-") && x < -width / 2 + 10);
   assert.ok(trees.length > 5 && count(trees) > count([]), `${count(trees)} pictures, ${count([])} without trees`);
 });
+
+test("the 2D renderer uses authoritative interaction reach and redraws when reach changes", () => {
+  const board = { ...thing("board", "vx-desk-dual-birch", 2), interaction: { kind: "note" as const, title: "Plan", text: "Plan" } };
+  const local = { x: 2, z: 0, rotation: 0, username: "alice", displayName: "Alice", characterId: "character-female-a", manualMoving: false };
+  const { frame, renderer } = open(plain([board]), { players: new Map([["me", local]]), localId: "me", authoritativeLocal: { x: -5, z: 0, rotation: 0 } });
+  const prompt = () => calls.some(call => call.method === "fillText" && String(call.args[0]).startsWith("X ·"));
+  let nowMs = 0;
+  do {
+    frame((nowMs += 100));
+    assert.equal(prompt(), false, "predicted reach cannot offer an action");
+    while (paintOne());
+  } while (calls.length && nowMs < 20_000);
+  assert.equal(calls.length, 0, "the scene has settled before the server changes reach");
+  frame(nowMs, { authoritativeLocal: { x: 2, z: 0, rotation: 0 } });
+  assert.equal(prompt(), true, "server reach alone redraws a stationary local figure");
+  renderer.dispose();
+});

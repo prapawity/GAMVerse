@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "GAMVerse ใช้กล้องเมื่อคุณเปิดวิดีโอในออฟฟิศ";
+"NSMicrophoneUsageDescription" = "GAMVerse ใช้ไมโครโฟนเมื่อคุณเปิดไมค์เพื่อคุยในออฟฟิศ";
+"NSLocalNetworkUsageDescription" = "GAMVerse เชื่อมต่อกับเซิร์ฟเวอร์ออฟฟิศในเครือข่ายเดียวกัน";

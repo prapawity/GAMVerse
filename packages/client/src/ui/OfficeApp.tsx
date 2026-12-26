@@ -1,4 +1,3 @@
-import { CreateOfficeButton } from "./workspace/CreateOfficeButton";
 import { useOfficeCreationAvailability } from "./workspace/useOfficeCreationAvailability";
 import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft";
 import { FigureDialog, type PersonalAvatarModel } from "./characters/FigureDialog";
@@ -14,7 +13,6 @@ import { seatFacingRotation, seatUnreachable, duplicatePosition, propPlacementIs
 import type { LocalPreviewTile } from "./media/localPreviewTile";
 import { useRemoteMediaViewer } from "./media/useRemoteMediaViewer";
 import { playerName } from "../identity/playerName";
-import { MaintainerDiagnosticsPage } from "./diagnostics/MaintainerDiagnosticsPage";
 import { voiceParticipantUsername } from "./media/mediaIdentity";
 import type { ChatTransport } from "./social/chatTypes";
 import { useWaves } from "./social/useWaves";
@@ -136,9 +134,8 @@ import { PasswordResetPage } from "./entry/PasswordResetPage";
 import { usePatientLoad } from "./entry/usePatientLoad";
 import { plainText, requestJson } from "./entry/plainRequest";
 import { usePwaInstall } from "./pwa/usePwaInstall";
-import { LobbyDirectory } from "./lobby/LobbyDirectory";
-import { MaintainerSystemPanel } from "./MaintainerSystemPanel";
-import { MaintainerWorkspaceNav, type MaintainerWorkspaceSection } from "./MaintainerWorkspaceNav";
+import type { MaintainerWorkspaceSection } from "./MaintainerWorkspaceNav";
+import { MaintainerWorkspace } from "./maintainer/MaintainerWorkspace";
 import { createMeetingRoomUrl, getMeetingRouteOfficeId, getMeetingRouteZoneId, shouldPreserveMeetingRoute } from "./meetings/meetingRoute";
 import { MeetingNotesDialog } from "./meetings/MeetingNotesDialog";
 import { browserPrejoinStorage, readPrejoinSkipPreference, writePrejoinSkipPreference } from "./meetings/prejoinPreference";
@@ -172,7 +169,6 @@ const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "A
 const FIRST_LOOK: MapLook = { view: "2d", behindMe: true, has3d: true };
 /** Voice messages say what happened to the person's own microphone or camera, so they stay longer than other alerts. */
 const VOICE_NOTICE_DISMISS_MS = 8_000;
-const RESET_LINK_NOT_MADE_LABEL = "Could not make the link. Try again.";
 const NO_PROPS: RoomLayoutProp[] = [];
 
 const endpoint = getRealtimeEndpoint();
@@ -208,7 +204,7 @@ export function OfficeApp() {
   const maintainerSection: MaintainerWorkspaceSection = normalizedRoutePath === "/maintainer/offices" ? "offices"
     : normalizedRoutePath === "/maintainer/platform" ? "platform"
       : diagnosticsPage ? "diagnostics" : "overview";
-  const maintainerPage = maintainerPortal && !diagnosticsPage;
+  const maintainerPage = maintainerPortal;
   const entryLink = entryLinkOf(routePath), inviteLinkToken = entryLink?.kind === "join" ? entryLink.token : null;
   const resetLinkToken = resetTokenOf(routePath);
   const meetingLinkOfficeId = getMeetingRouteOfficeId(routePath);
@@ -371,7 +367,6 @@ export function OfficeApp() {
   const [localPreviewTiles, setLocalPreviewTiles] = useState<readonly LocalPreviewTile[]>([]);
   const [participantAudioLevels, setParticipantAudioLevels] = useState<Map<string, number>>(readVoiceParticipantAudioLevels);
   const [conversationsOpen, setConversationsOpen] = useState(false);
-  const [resetUrls, setResetUrls] = useState<Record<string, string>>({});
   const [accountOpen, setAccountOpen] = useState(false), [guideOpen, setGuideOpen] = useState(false);
   const [characterDialogOpen, setCharacterDialogOpen] = useState(false);
   const [profileDialogOpen, setProfileDialogOpen] = useState(false);
@@ -1147,12 +1142,6 @@ export function OfficeApp() {
     setOfficeListVerified(true);
     setInitialLobbyLoading(false);
   }, say("lobby.notLoaded"));
-
-  const issueResetLink = async (username: string) => {
-    const { resetPath } = await requestJson<{ resetPath?: string }>(`${endpoint}/api/maintainer/users/${encodeURIComponent(username)}/password-reset`, { method: "POST", failure: RESET_LINK_NOT_MADE_LABEL });
-    if (!resetPath) throw new Error(RESET_LINK_NOT_MADE_LABEL);
-    setResetUrls((current) => ({ ...current, [username]: `${window.location.origin}${resetPath}` }));
-  };
 
   const createOfficeAction = async () => {
     if (!createOfficeInputsValid || !createOfficeTeamNamesValid || lobbyBusy) return;
@@ -2001,34 +1990,14 @@ export function OfficeApp() {
           onChange={(changed) => { setManagingOffice(changed); setOffices((current) => current.map((office) => office.id === changed.id ? changed : office)); setActiveOffice((open) => open?.id === changed.id ? changed : open); }}
           onDeleted={(officeId, warning) => { setEntryNotice({ kind: "officeDeleted", title: say("notice.officeDeleted.named", { name: managingOffice.name }), more: warning }); setOffices((current) => current.filter((office) => office.id !== officeId)); if (activeOffice?.id === officeId || localStorage.getItem("gammyverse.activeOfficeId") === officeId) clearSelectedOffice(); setManagingOffice(null); }} />;
 
-  if (diagnosticsPage) return <MaintainerDiagnosticsPage endpoint={endpoint} allowed={authUser.role === "maintainer"} />;
-
   if (!activeOffice) {
     const notice = entryNotice && <EntryNoticeBox notice={entryNotice} onClose={() => setEntryNotice(null)} />, openCreation = () => { setLobbyError(null); setCreateOfficeDialogOpen(true); };
     return <>
       <CoveredPage className="e-page k-area" cover={initialLobbyLoading && <EntryWait label={say("lobby.opening")} state={officesLoad.state} onTryNow={officesLoad.tryNow} />}>
         <EntryTop>{!pendingOfficeEntry && !maintainerPage && <Button icon="help" word={say("lobby.help")} onPress={() => setGuideOpen(true)} />}<Button icon="person" word={say("lobby.account")} onPress={() => setAccountOpen(true)} /></EntryTop>
         {pendingOfficeEntry ? <WayIn office={pendingOfficeEntry.office.name} devices={deviceCheck} skip={skipOfficePrejoin} busy={lobbyBusy} error={lobbyError && serverText(lobbyError)} onSkip={setSkipOfficePrejoin} onBack={cancelPendingOfficeEntry} onGo={continueIntoPendingOffice} />
-        : maintainerPage && !meetingLinkOfficeId ? <section className="lobby-content">
-          {notice}
-          <MaintainerWorkspaceNav section={maintainerSection} />
-          {maintainerSection === "overview" && <>
-            <MaintainerSystemPanel endpoint={endpoint} view="overview" />
-            <nav className="maintainer-workspace-shortcuts" aria-label="Platform management shortcuts">
-              <a className="maintainer-workspace-shortcut" href="/maintainer/offices"><span><strong>Offices & people</strong><small>Browse offices, manage accounts, and review activity.</small></span><span aria-hidden="true">›</span></a>
-              <a className="maintainer-workspace-shortcut" href="/maintainer/platform"><span><strong>Platform controls</strong><small>Choose which editing tools are available.</small></span><span aria-hidden="true">›</span></a>
-            </nav>
-          </>}
-          {maintainerSection === "platform" && <MaintainerSystemPanel endpoint={endpoint} view="platform" onOfficeCreationChange={officeCreationAvailability.update} />}
-          {maintainerSection === "offices" && <>
-            <div className="maintainer-offices-actions"><p>Browse and manage workspaces, members, and platform activity.</p><CreateOfficeButton enabled={officeCreationAvailability.enabled} busy={lobbyBusy} onClick={openCreation} /></div>
-            <LobbyDirectory endpoint={endpoint} username={authUser.username} maintainer={true}
-              officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} inviteToken={inviteLinkToken}
-              resetUrls={resetUrls} onEnter={selectOffice} onManage={setManagingOffice} onOfficesChanged={() => void reloadOffices()}
-              onShareOffice={officeShare.open} onAccept={(inviteId) => void acceptInvite(inviteId)} onResetLink={issueResetLink} />
-          </>}
-          {lobbyError && <p className="auth-error" role="alert">{lobbyError}</p>}
-        </section>
+        : maintainerPage && !meetingLinkOfficeId ? <MaintainerWorkspace section={maintainerSection} allowed={authUser.role === "maintainer"} endpoint={endpoint} notice={notice} error={lobbyError} creation={officeCreationAvailability.enabled} busy={lobbyBusy} onCreate={openCreation} onOfficeCreationChange={officeCreationAvailability.update}
+          directory={{ endpoint, username: authUser.username, maintainer: true, officesRevision: offices, invitesRevision: invites, busy: lobbyBusy, inviteToken: inviteLinkToken, onEnter: selectOffice, onManage: setManagingOffice, onOfficesChanged: () => void reloadOffices(), onShareOffice: officeShare.open, onAccept: id => void acceptInvite(id) }} />
         : <OfficeLobby endpoint={endpoint} username={authUser.username} officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} error={createOfficeDialogOpen ? null : lobbyError && serverText(lobbyError)} creation={officeCreationAvailability.enabled} guide={guideOpen} onGuideClosed={() => setGuideOpen(false)}
           onEnter={selectOffice} onManage={setManagingOffice} onShareOffice={officeShare.open} onOfficesChanged={() => void reloadOffices()} onAccept={(inviteId) => void acceptInvite(inviteId)} onCreate={openCreation}>{notice}</OfficeLobby>}
       </CoveredPage>

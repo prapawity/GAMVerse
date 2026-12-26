@@ -52,7 +52,7 @@ flowchart LR
 - The furniture list has the groups of the catalog as kinds (`office/furnishing.ts`; a test fails for a group without a kind) and shows one thing in all its colours as one line.
 - `ui/workspace/CalmDialog.tsx` is the one window over the office: title, content, foot, always with a Close button. Members, desks, talks and doors, figure, notebook and sharing use it.
 - `ui/words/` is the one table of words, Thai and English per key. `useWords()` gives `say(key, places)`; a missing translation or place fails the type check. `sayNow()` gives the same words outside React. Names over people have the colours of the frame (`PERSON_TAG` in `world/people/personTag.ts`), my own turned round.
-- `settings/` keeps the settings of the person (letters, language, colours, calm mode) in localStorage, checked when read, and marks `<html>` with `lang`, `data-text`, `data-theme`, `data-calm`. It stands outside `ui/` so that `world/` can ask `isCalm()`. `ui/settings/olderScreens.css` enlarges the screens that still count in px; its rules go away with those screens.
+- `settings/` keeps the settings of the person (letters, language, colours, calm mode) in localStorage, checked when read, and marks `<html>` with `lang`, `data-text`, `data-theme`, `data-calm`. It stands outside `ui/` so that `world/` can ask `isCalm()`. Letter sizes scale through the shared kit tokens on the entry, office and maintainer screens.
 - `ui/workspace/` owns office navigation, the main-menu switcher, native modal focus policy. Its Share office dialog lists, creates and revokes reusable seven-day member links using server-authorized endpoints; generated raw URLs remain only in dialog memory and support manual copy. `/share/:token` remains in the URL through authentication, then acceptance removes the token from history and opens the authorized destination. One-use `/join/:token` and username invitations retain their existing flow. Its sign-out confirmation uses the shared native dialog with Cancel initially focused; a guarded credentialed logout must succeed before the office/session cleanup runs. Cancel/Escape preserve the session and failures remain retryable in the dialog. OfficeApp supplies current state and authoritative movement intents. The directory reads the existing membership-checked office endpoint and merges its member snapshot with live sessions; offline names/avatars use username/initial fallbacks because the endpoint does not expose profile fields.
 - `world/map2d/map2dPresentation.ts` owns presentation-only Simplified/Immersive/Auto selection with zoom hysteresis; renderer and bitmap/frame caches share the resolved mode without changing projection or collision. The 2.5D scene overlay caches support geometry and wall/door lookup indexes by layout identity so zoom, movement and door-animation frames do not rebuild those indexes. `ui/media/mediaDevices.ts` owns private preview capture and device lifecycle; `mediaDevicePreferences.ts` supplies versioned device preferences to new LiveKit rooms and explicit active-room device changes. Device tests never publish, and prejoin starts the next office media session muted.
 - Shared `availability.ts` separates user availability from movement and transport. `availabilityRepository.ts` stores office/user preferences through compatibility migration 025, preserving installations that applied the original availability migration as 023; `availabilityMessages.ts` serializes bounded updates, checks membership, correlates acknowledgements and expires custom status. `availabilityPolicy(status, conversationKind)` is the one rule for what a status does: Busy and Away take voice off, In meeting keeps meeting and private rooms and drops only open conversations, breaks (Lunch, Coffee break, Back soon) allow listening only. Back soon is the one status for a short absence (stored as `toilet`); it names no reason and moves nobody. The first three also suppress social alerts. No status freezes movement or changes because of a key press. Client save state accepts only the current request's authoritative acknowledgement, including status expiry during storage.
@@ -85,20 +85,23 @@ flowchart LR
 | `/join/:token`, `/share/:token` | Office invitation; looked at before the form, accepted after sign-in |
 | `/forgot` | Who can make a link for a new password, with a message to send |
 | `/reset/:token` | One-use password reset |
-| `/maintainer` | Management for maintainers; everybody signs in at `/` |
+| `/maintainer` | Service health and office activity for maintainers |
+| `/maintainer/offices` | Offices, invitations, accounts and change history |
+| `/maintainer/platform` | Platform features and the help contact |
 | `/maintainer/diagnostics` | Dedicated platform-maintainer incident history |
 
 Before joining a realtime room, the client requests the account's accessible office list and the server rechecks the authenticated session. The server enforces office-scoped owner, admin, and member permissions; active maintainers can list and enter every active office without office membership. The office creator is the owner; maintainer permission is application-wide. Realtime presence carries an `isMaintainer` flag derived from server authorization, and the client adds `(MAINTAINER)` to that user's displayed name. Browser route state and client-supplied role fields are never an access grant. In-world zone locks retain their existing authorization and movement restrictions.
 
-Maintainers can manage platform accounts from the lobby: grant or remove maintainer access, issue one-time password reset links, suspend/reactivate accounts, review recent office/account changes in the audit history, and inspect aggregate service health. Role changes are audited, revoke persisted sessions and ask realtime to disconnect the target account from active offices, cannot change the acting maintainer's own role, and cannot demote the last active maintainer. If realtime control is unavailable, the UI reports that the role changed but active connections may still need disconnecting. Suspension revokes persisted sessions and asks the realtime process to disconnect existing sessions; if realtime control is unavailable, the UI reports that the account was suspended but existing connections may still need disconnecting. The audit table keeps two years and excludes reset tokens, session IDs, passwords, and request bodies. The system overview contains aggregate counts only; realtime/error metrics are process-local and are not durable monitoring.
+The office, entry pages and maintainer workspace use the dark frame, `ui/kit` controls and `ui/words` for Thai and English. `MaintainerWorkspace` renders one section at a time after the account role is known. `EntryTop` keeps account settings available on all four routes. The typefaces come from `ui/theme/fonts.css` and carry their OFL notices in `client/public/fonts`. GAMVerse Thai Looped is the renamed Thai subset of IBM Plex Sans Thai Looped.
 
-The lobby links platform maintainers to a dedicated Runtime diagnostics page at
-`/maintainer/diagnostics`, rather than embedding incident history in System overview.
+Maintainers can grant or remove maintainer access, issue one-time password reset links, suspend or reactivate accounts and review office and account changes in the audit history. Role changes are audited, revoke persisted sessions and ask realtime to disconnect the target account from active offices, cannot change the acting maintainer's own role, and cannot demote the last active maintainer. If realtime control is unavailable, the UI reports that the role changed but active connections may still need disconnecting. Suspension revokes persisted sessions and asks the realtime process to disconnect existing sessions; if realtime control is unavailable, the UI reports that the account was suspended but existing connections may still need disconnecting. The audit table keeps two years and excludes reset tokens, session IDs, passwords, and request bodies. The system overview contains aggregate counts only; realtime/error metrics are process-local and are not durable monitoring.
+
+Maintainers open **System checks** at `/maintainer/diagnostics`.
 The full-width scrolling page provides current-page source/event/office filters,
-expandable event details (UTC timestamp, event ID, technical measurements and
-evidence origin) and numbered 10-event pages with Previous/Next controls over
-bounded 50-event cursor batches. Page numbers cover the loaded batch; Next fetches
-the next batch when needed. Reloading this route does not
+expandable event details (UTC timestamp, event ID, service and measurements)
+and numbered pages of ten events. Each cursor loads up to 50 events. **Next** and
+**Previous** cross batch boundaries. A failed refresh keeps the last results and their
+timestamp visible. An access denial clears those results. Reloading this route does not
 auto-resume a remembered office. Ordinary authenticated accounts see an access
 denial without being logged out; the API independently enforces maintainer access.
 Runtime diagnostics is separate durable, sampled incident history.
@@ -315,12 +318,8 @@ The poses, gestures and things are ready in `shared/src/people` and both views d
 - Verify each dance in 3D and 2D and retain multiplayer checks.
 
 
-### Older screens in the new frame
-The office and the way into it (sign-in, register, password, lobby, create office, profile, settings, way in, waiting and error pages) are built from `ui/kit` and `ui/words`, in Thai and English
-(`ui/entry/EntryPage.tsx`, `ui/lobby/OfficeLobby.tsx`, `ui/settings/SettingsWindow.tsx`; sentences of the server through `ui/words/serverText.ts`). Still in their old build, in English and with small letters: the maintainer
-pages with `LobbyDirectory`. Move them too, then delete `theme/retroNebula.css`, `settings/olderScreens.css`, `lobby/LobbyDirectory.css` and the rules of the old sign-in, lobby, way-in and drawer that are left in `styles.css`.
+### Character text
 Names of the special moves of the figures are English in both languages.
-Fonts: Silkscreen, IBM Plex Sans and GAMVerse Thai Looped (IBM Plex Sans Thai Looped cut to the Thai letters and renamed as its licence asks; all OFL, licences in `client/public/fonts`), declared in `client/src/ui/theme/fonts.css`.
 
 ### Spaceship theme and 2D
 - Meeting rooms are sparse and could be laid out more densely.
@@ -343,6 +342,3 @@ layer) and T2 (outline for fully hidden people).
 
 ### Media and meetings
 - Virtual meeting performance: phase 1 is in place; measured acceptance against the budgets is pending.
-
-### Operations
-- Maintainer dashboard (suspend/reactivate accounts, revoke sessions) still needs a QA pass on the Compose stack.

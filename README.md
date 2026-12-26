@@ -115,21 +115,20 @@ before retrying. LiveKit signaling uses a separate HTTPS endpoint at port 7880.
 
 For a custom local hostname, set `DEV_HOST` in an ignored `.env` file and make that hostname resolve to your machine. The same value is used for the client, realtime endpoint, and LiveKit signaling. `DEV_IP` controls the address LiveKit advertises for local media connections.
 
-Maintainers sign in like everybody else and open **Look after the system** in the account menu (`/maintainer`). In **Platform controls** they write whom people ask who forgot their password; GAMVerse sends no mail. To grant the first maintainer role to an account that has already registered, replace `your_username` below:
+Maintainers sign in like everybody else and open **Look after the system** in the account menu (`/maintainer`). The four sections use the same Thai or English text and letter size as the office. Open **Offices and accounts** to manage accounts or read the change history. In **Platform settings**, specify who can help with a forgotten password. GAMVerse sends no email. To grant the first maintainer role to a registered account, substitute its name for `your_username` in the command below.
 
 ```sh
 docker compose exec postgres-dev psql -U gammyverse -d gammyverse -c "UPDATE app_users SET is_maintainer = TRUE WHERE username = 'your_username';"
 ```
 
-Platform maintainers can select the **Runtime diagnostics** card from the lobby to open
-the dedicated `/maintainer/diagnostics` page, with source/event/office filters,
+Open **System checks** at `/maintainer/diagnostics` to see service, event type and office filters,
 expandable event details and numbered pagination with Previous/Next controls.
 Each visible page contains up to 10 events, fetched in bounded 50-event cursor batches.
-Filters apply to the current visible page; Refresh returns to the newest events. The page shows technical incidents across all offices
+Filters apply to the visible page. **Refresh events** returns to the newest events. The page shows technical incidents across all offices
 for platform maintainers only (office owners/admins cannot read it). PostgreSQL
 migration `030` adds seven-day persistence; the API prunes expired events hourly.
 API and realtime record sampled backend error event names and process CPU and event-loop stalls.
-The table shows the service, timestamp, and event name, with expandable structured details.
+Each event shows the service, time and measurements. Expand it for its identifier, UTC timestamp and original event data.
 Raw error messages and stack traces stay in backend logs. Browser events are excluded.
 Each backend process records at most one event per category per minute. Refresh the panel to load new events. Server CPU uses one-core units (100% = one core,
 including worker threads), not container-wide CPU. See the
@@ -156,7 +155,7 @@ Google sign-in is off until the server has OAuth keys **and** a maintainer turns
    docker compose up -d --force-recreate office-dev
    ```
 
-4. Sign in as a maintainer, open **Platform controls** and turn on **Sign in with Google**. The switch stays disabled while the keys are incomplete. `GET https://localhost:2567/auth/config` then returns `{"google":true}`.
+4. Sign in as a maintainer, open **Platform settings** and turn on **Sign in with Google**. The switch stays disabled while the keys are incomplete. `GET https://localhost:2567/auth/config` then returns `{"google":true}`.
 
 Accounts are matched by Google's account ID, never by email. A username account adds Google from **Settings → Security → Connect Google** while signed in with its password; a Google-only account can set a password there before disconnecting Google. Maintainers can disconnect a user's Google account or clear a stored email from the account dialog. Turning the switch off stops new Google sign-ins, sign-ups and links immediately; disconnecting still works. Design and security decisions: [PROJECT_DOCS.md](PROJECT_DOCS.md).
 
@@ -201,7 +200,7 @@ To enable Google sign-in in production:
 1. In the Google OAuth client, add the origin `https://<DOMAIN>` and the redirect URI `https://<DOMAIN>/auth/google/callback`, and publish the consent screen (Testing mode allows at most 100 listed test users).
 2. On the host, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI=https://<DOMAIN>/auth/google/callback` in `.env.production` (never commit it). `GOOGLE_STATE_SECRET` is optional; by default the state-signing key is derived from `INTERNAL_SERVICE_TOKEN`.
 3. Restart the API: `docker compose --env-file .env.production -f compose.production.yaml up -d api`. Caddy already routes `/auth/*` to the API, and the API trusts Caddy's `X-Forwarded-For` (`TRUST_PROXY_HEADERS=1`) for the auth rate limit.
-4. A maintainer turns on **Sign in with Google** in **Platform controls**. Turn it off at any time without redeploying.
+4. A maintainer turns on **Sign in with Google** in **Platform settings**. Turn it off at any time without redeploying.
 
 ## Assets and licensing
 

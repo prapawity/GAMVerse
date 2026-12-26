@@ -1,16 +1,36 @@
 import { useState } from "react";
-import { SHARE_OFFICE_LABEL } from "../workspace/officeShareLinks";
-import { MaintainerAccountSafety, type MaintainerAccount } from "../MaintainerAccountSafety";
+import {
+  MaintainerAccountSafety,
+  type MaintainerAccount,
+} from "../MaintainerAccountSafety";
 import { MaintainerAuditPanel } from "../MaintainerAuditPanel";
-import { CountChip, LobbyCollectionFeedback, LobbyCollectionPagination, LobbyCollectionSearch } from "./LobbyCollectionControls";
+import { Button, Choice } from "../kit";
+import { roleWord } from "../maintainer/maintainerView";
+import { useWords } from "../words/useWords";
+import {
+  CountChip,
+  LobbyCollectionFeedback,
+  LobbyCollectionPagination,
+  LobbyCollectionSearch,
+} from "./LobbyCollectionControls";
 import { DeletedOffices } from "./DeletedOffices";
 import { OfficeIdChip } from "./OfficeIdChip";
 import { useLobbyCollection } from "./useLobbyCollection";
-import "./LobbyDirectory.css";
 
-type Office = { id: string; name: string; ownerUsername: string; role: "owner" | "admin" | "user" | "maintainer" };
-type Invite = { id: string; officeId: string; officeName: string; inviter: string; role: "admin" | "user" };
-type Props = {
+type Office = {
+  id: string;
+  name: string;
+  ownerUsername: string;
+  role: "owner" | "admin" | "user" | "maintainer";
+};
+type Invite = {
+  id: string;
+  officeId: string;
+  officeName: string;
+  inviter: string;
+  role: "admin" | "user";
+};
+export type LobbyDirectoryProps = {
   endpoint: string;
   username: string;
   maintainer: boolean;
@@ -18,64 +38,200 @@ type Props = {
   invitesRevision: unknown;
   busy: boolean;
   inviteToken: string | null;
-  resetUrls: Record<string, string>;
-  onEnter: (office: Office) => void;
-  onManage: (office: Office) => void;
-  onOfficesChanged: () => void;
-  onShareOffice: (office: Office) => void;
-  onAccept: (inviteId: string) => void;
-  onResetLink: (username: string) => void | Promise<void>;
+  onEnter(office: Office): void;
+  onManage(office: Office): void;
+  onOfficesChanged(): void;
+  onShareOffice(office: Office): void;
+  onAccept(inviteId: string): void;
 };
-
-function OfficesPanel({ props }: { props: Props }) {
-  const collection = useLobbyCollection<Office>(props.endpoint, "/offices", "offices", props.officesRevision);
-  return <section className="lobby-panel" aria-labelledby="offices-title">
-    <div className="card-heading"><div><span className="eyebrow">OFFICES</span><h2 id="offices-title">Your offices</h2></div><CountChip total={collection.total} /></div>
-    <LobbyCollectionSearch label="offices" {...collection} />
-    <LobbyCollectionFeedback {...collection} />
-    {collection.known && (collection.items.length === 0 ? <p className="empty-people">{collection.search ? "No offices match your search." : "No offices yet. Create one or accept an invite."}</p> : <div className="office-grid">{collection.items.map((office) => <article className="office-tile" key={office.id}>
-      <div><span className="live-indicator" /><span className="office-role">{office.role}</span></div><h3>{office.name}</h3><p>Owner: {office.ownerUsername}</p><OfficeIdChip officeId={office.id} />
-      <div className="office-tile-actions"><button className="lobby-button primary" disabled={props.busy} onClick={() => props.onEnter(office)}>Enter office</button>
-        {["owner", "admin", "maintainer"].includes(office.role) ? <><button className="lobby-button" disabled={props.busy} onClick={() => props.onShareOffice(office)}>{SHARE_OFFICE_LABEL}</button><button className="lobby-button office-manage-button" disabled={props.busy} onClick={() => props.onManage(office)}>Manage office</button></> : null}
+function OfficesPanel({ props }: { props: LobbyDirectoryProps }) {
+  const say = useWords(),
+    collection = useLobbyCollection<Office>(
+      props.endpoint,
+      "/offices",
+      "offices",
+      props.officesRevision,
+    );
+  return (
+    <section className="mw-panel" aria-labelledby="offices-title">
+      <div className="mw-heading">
+        <h2 id="offices-title">{say("maint.offices")}</h2>
+        <CountChip total={collection.total} />
       </div>
-    </article>)}</div>)}
-    <LobbyCollectionPagination label="Offices" {...collection} />
-    <DeletedOffices endpoint={props.endpoint} revision={props.officesRevision} onRestored={() => { collection.retry(); props.onOfficesChanged(); }} />
-  </section>;
+      <LobbyCollectionSearch label={say("maint.offices")} {...collection} />
+      <LobbyCollectionFeedback {...collection} />
+      {collection.known &&
+        (collection.items.length === 0 ? (
+          <p>
+            {say(collection.search ? "maint.noResults" : "maint.emptyOffices")}
+          </p>
+        ) : (
+          <ul className="mw-list">
+            {collection.items.map((office) => (
+              <li className="mw-card" key={office.id}>
+                <h3>{office.name}</h3>
+                <p>{say("maint.owner", { name: office.ownerUsername })}</p>
+                <p>{roleWord(say, office.role)}</p>
+                <OfficeIdChip officeId={office.id} />
+                <div className="mw-actions">
+                  <Button
+                    icon="right"
+                    word={say("maint.enter")}
+                    busy={props.busy}
+                    onPress={() => props.onEnter(office)}
+                  />
+                  {["owner", "admin", "maintainer"].includes(office.role) && (
+                    <>
+                      <Button
+                        icon="people"
+                        word={say("maint.invite")}
+                        busy={props.busy}
+                        onPress={() => props.onShareOffice(office)}
+                      />
+                      <Button
+                        icon="settings"
+                        word={say("maint.manage")}
+                        busy={props.busy}
+                        onPress={() => props.onManage(office)}
+                      />
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ))}
+      <LobbyCollectionPagination label={say("maint.offices")} {...collection} />
+      <DeletedOffices
+        endpoint={props.endpoint}
+        revision={props.officesRevision}
+        onRestored={() => {
+          collection.retry();
+          props.onOfficesChanged();
+        }}
+      />
+    </section>
+  );
 }
-
-function InvitationsPanel({ props }: { props: Props }) {
-  const collection = useLobbyCollection<Invite>(props.endpoint, "/office-invites", "invites", props.invitesRevision);
-  return <section className="lobby-panel" aria-labelledby="invites-title">
-    <div className="card-heading"><div><span className="eyebrow">INVITATIONS</span><h2 id="invites-title">Invited to join</h2></div><CountChip total={collection.total} /></div>
-    <LobbyCollectionSearch label="invitations" {...collection} /><LobbyCollectionFeedback {...collection} />
-    {collection.known && (collection.items.length === 0 ? <p className="empty-people">{collection.search ? "No invitations match your search." : "No pending invitations."}</p> : <ul className="invite-list">{collection.items.map((invite) => <li key={invite.id}><div><strong>{invite.officeName}</strong><small>Invited by {invite.inviter} as {invite.role}</small>{invite.officeId ? <OfficeIdChip officeId={invite.officeId} /> : null}</div><button className="lobby-button primary" disabled={props.busy} onClick={() => props.onAccept(invite.id)}>Accept</button></li>)}</ul>)}
-    {props.inviteToken && <p className="invite-notice">Processing your one-time office invite…</p>}
-    <LobbyCollectionPagination label="Invitations" {...collection} />
-  </section>;
+function InvitationsPanel({ props }: { props: LobbyDirectoryProps }) {
+  const say = useWords(),
+    collection = useLobbyCollection<Invite>(
+      props.endpoint,
+      "/office-invites",
+      "invites",
+      props.invitesRevision,
+    );
+  return (
+    <section className="mw-panel" aria-labelledby="invites-title">
+      <div className="mw-heading">
+        <h2 id="invites-title">{say("maint.invitations")}</h2>
+        <CountChip total={collection.total} />
+      </div>
+      <LobbyCollectionSearch label={say("maint.invitations")} {...collection} />
+      <LobbyCollectionFeedback {...collection} />
+      {collection.known &&
+        (collection.items.length === 0 ? (
+          <p>
+            {say(collection.search ? "maint.noResults" : "maint.emptyInvites")}
+          </p>
+        ) : (
+          <ul className="mw-list">
+            {collection.items.map((invite) => (
+              <li className="mw-card" key={invite.id}>
+                <h3>{invite.officeName}</h3>
+                <p>
+                  {say("maint.invitedBy", {
+                    name: invite.inviter,
+                    role: roleWord(say, invite.role),
+                  })}
+                </p>
+                <OfficeIdChip officeId={invite.officeId} />
+                <Button
+                  icon="right"
+                  word={say("maint.accept")}
+                  busy={props.busy}
+                  onPress={() => props.onAccept(invite.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        ))}
+      {props.inviteToken && (
+        <p role="status">{say("maint.processingInvite")}</p>
+      )}
+      <LobbyCollectionPagination
+        label={say("maint.invitations")}
+        {...collection}
+      />
+    </section>
+  );
 }
-
-function AccountsPanel({ props }: { props: Props }) {
-  const collection = useLobbyCollection<MaintainerAccount>(props.endpoint, "/api/maintainer/users", "users");
-  return <div className="lobby-accounts-panel">
-    <MaintainerAccountSafety accounts={collection.items} total={collection.total} loading={collection.loading && !collection.known} loadError={collection.error} onRetry={collection.retry}
-      collectionControls={<LobbyCollectionSearch label="accounts" {...collection} />}
-      pagination={<LobbyCollectionPagination label="Accounts" {...collection} />}
-      endpoint={props.endpoint} currentUsername={props.username} resetUrls={props.resetUrls} onGenerateResetLink={props.onResetLink}
-      onAccountUpdated={(updated) => { collection.setItems((current) => current.map((account) => account.username === updated.username ? updated : account)); collection.retry(); }} />
-  </div>;
+function AccountsPanel({ props }: { props: LobbyDirectoryProps }) {
+  const say = useWords(),
+    collection = useLobbyCollection<MaintainerAccount>(
+      props.endpoint,
+      "/api/maintainer/users",
+      "users",
+    );
+  return (
+    <MaintainerAccountSafety
+      accounts={collection.items}
+      total={collection.total}
+      loading={collection.loading && !collection.known}
+      loadError={collection.error}
+      onRetry={collection.retry}
+      collectionControls={
+        <LobbyCollectionSearch label={say("maint.accounts")} {...collection} />
+      }
+      pagination={
+        <LobbyCollectionPagination
+          label={say("maint.accounts")}
+          {...collection}
+        />
+      }
+      endpoint={props.endpoint}
+      currentUsername={props.username}
+      onAccountUpdated={(updated) => {
+        collection.setItems((current) =>
+          current.map((account) =>
+            account.username === updated.username ? updated : account,
+          ),
+        );
+        collection.retry();
+      }}
+    />
+  );
 }
-
-export function LobbyDirectory(props: Props) {
-  const [tab, setTab] = useState("offices");
-  const tabs = props.maintainer ? ["offices", "invitations", "accounts", "audit"] : ["offices", "invitations"];
-  return <div className="lobby-directory">
-    <nav className="lobby-section-tabs" role="tablist" aria-label="Workspace sections">{tabs.map((item) => <button key={item} type="button" role="tab" id={`${item}-tab`} aria-selected={tab === item} aria-controls={`${item}-panel`} className={tab === item ? "active" : ""} data-tutorial-target={item === "offices" || item === "invitations" ? `lobby-${item}` : undefined} onClick={() => setTab(item)}>{item[0]!.toUpperCase() + item.slice(1)}</button>)}</nav>
-    <div className="lobby-tab-content" role="tabpanel" id={`${tab}-panel`} aria-labelledby={`${tab}-tab`}>
+export function LobbyDirectory(props: LobbyDirectoryProps) {
+  const say = useWords(),
+    [tab, setTab] = useState<"offices" | "invitations" | "accounts" | "audit">(
+      "offices",
+    );
+  const tabs = props.maintainer
+    ? (["offices", "invitations", "accounts", "audit"] as const)
+    : (["offices", "invitations"] as const);
+  return (
+    <div className="mw-page-content">
+      <div className="mw-tabs">
+        <Choice<"offices" | "invitations" | "accounts" | "audit">
+          look="tabs"
+          name={say("maint.directoryTabs")}
+          value={tab}
+          onChoose={setTab}
+          answers={tabs.map((value) => ({
+            value,
+            word: say(`maint.${value}`),
+          }))}
+        />
+      </div>
       {tab === "offices" && <OfficesPanel props={props} />}
       {tab === "invitations" && <InvitationsPanel props={props} />}
-      {props.maintainer && tab === "accounts" && <AccountsPanel props={props} />}
-      {props.maintainer && tab === "audit" && <MaintainerAuditPanel endpoint={props.endpoint} />}
+      {props.maintainer && tab === "accounts" && (
+        <AccountsPanel props={props} />
+      )}
+      {props.maintainer && tab === "audit" && (
+        <MaintainerAuditPanel endpoint={props.endpoint} />
+      )}
     </div>
-  </div>;
+  );
 }

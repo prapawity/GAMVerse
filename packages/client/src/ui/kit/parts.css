@@ -35,7 +35,7 @@
 .k-btn.is-wide { width: 100%; }
 .k-btn.is-start { justify-content: flex-start; }
 .k-btn.is-start > .k-words { flex: 1; }
-.k-btn[aria-disabled="true"] { border-style: dashed; border-color: var(--edge); background: var(--panel); color: var(--ink-2); cursor: default; }
+.k-btn[aria-disabled="true"], .k-btn[aria-disabled="true"]:hover { border-style: dashed; border-color: var(--edge); background: var(--panel); color: var(--ink-2); cursor: default; }
 .k-btn[aria-busy="true"] { cursor: progress; }
 
 /* one of a few answers */

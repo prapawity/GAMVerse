@@ -1,3 +1,4 @@
+import { chairRide } from "./chairRide";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { availabilityPolicy, type RoomLayout, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
 import type { MapLook } from "../../world/controls/mapControls";
@@ -159,6 +160,7 @@ export function OfficeStage(props: OfficeStageProps) {
 
   const furnishing = useFurnishing(props.furnishing, myZone ? speakPlace(myZone) : office.name, ui.open);
   const source: OfficeSource = {
+    chairRide: chairRide(here.find(([session]) => session === line.mySession)?.[1], Boolean(props.following || journeys.view.active), say("chair.unavailable")),
     nowMs, office, me: { username: me, name: user.nickname ?? me, characterId: user.characterId, status: myStatus, maintainer: user.role === "maintainer", google: props.google, mayInstall: props.mayInstall },
     line, here, members: members?.map((member) => member.username) ?? null, zones, places, seats: props.seats, myZone, zoneOf: (person) => zoneAt([...props.playersRef.current.values()].find((one) => one.username === person.username) ?? person),
     myDeskZone: props.desk.myZoneId, following: props.following?.sessionId ?? null, speaking: { now: social.spotlight.usernames, asked: social.spotlightRequests.outgoing.map((request) => request.targetUsername), air: props.air },

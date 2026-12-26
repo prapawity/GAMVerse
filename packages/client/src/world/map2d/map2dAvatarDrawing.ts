@@ -30,7 +30,7 @@ export function drawMap2dAvatar(ctx: CanvasRenderingContext2D, p: Map2dProjectio
   portraits?: Pick<AvatarPortraits, "get">, resting?: RestingPlace, nowMs?: number): void {
   const screen = worldToScreen(p, player, player.renderElevationM);
   const visual: Map2dAvatarVisual = resting === "bed" ? { motion: "lying", stridePhaseRad: 0 }
-    : player.visual ?? { motion: player.sittingPropId ? "seated" : "idle", stridePhaseRad: 0 };
+    : player.visual ?? { motion: player.sittingPropId || player.rollingChair ? "seated" : "idle", stridePhaseRad: 0 };
   const uploaded = isUploadedCharacter(player.characterId) ? portraits?.get(player.characterId) : undefined;
   if (uploaded) { drawUploadedAvatar(ctx, p, player, visual, uploaded, nowMs); return; }
   const activity = personActivity({

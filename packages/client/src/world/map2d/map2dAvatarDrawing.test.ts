@@ -251,3 +251,9 @@ test("everybody on the screen is shown at every zoom, and nobody outside of it i
   assert.deepEqual(shown("immersive", { x: 500, z: 0 }, new Map(far)), { names: [], moving: false });
   assert.deepEqual(shown("immersive", { x: 500, z: 0 }, new Map([...far, ["own", player()]])).names, [], "a name outside of the screen has no place");
 });
+
+test("reduced-motion gesture pictures do not request animation repainting", () => {
+  beginMap2dSpriteFrame();
+  body(player({ gesture: { id: "wave", elapsedS: 0.5 }, gestureStill: true }));
+  assert.equal(endMap2dSpriteFrame().moving, false);
+});

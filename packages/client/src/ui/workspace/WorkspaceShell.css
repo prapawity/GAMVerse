@@ -66,8 +66,7 @@
 :root .office-experience .profile-edit-dialog,
 :root .office-experience .settings-dialog .profile-dialog-header,
 :root .office-experience .profile-edit-dialog .profile-dialog-header,
-:root .office-experience .nickname-settings input,
-:root .office-experience .sound-device-field select {
+:root .office-experience .nickname-settings input {
   background: color-mix(in srgb, var(--workspace-surface) 48%, transparent);
   color: var(--workspace-ink);
   border-color: var(--workspace-edge);
@@ -77,12 +76,6 @@
   border-color: color-mix(in srgb, var(--workspace-edge) 72%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(155%);
   backdrop-filter: blur(16px) saturate(155%);
-}
-:root .office-experience .device-settings-preview,
-:root .office-experience .sound-device-test {
-  border-color: var(--workspace-edge);
-  background: var(--workspace-subtle);
-  color: var(--workspace-ink);
 }
 :root .office-experience .character-account,
 :root .office-experience .profile-edit-identity,
@@ -96,7 +89,6 @@
 :root .office-experience .profile-edit-identity strong,
 :root .office-experience .settings-section-content h3,
 :root .office-experience .nickname-settings > label,
-:root .office-experience .sound-device-field,
 :root .office-experience .permission-row strong { color: var(--workspace-ink); }
 :root .office-experience .settings-character-summary small,
 :root .office-experience .settings-dialog .eyebrow,
@@ -109,8 +101,7 @@
 :root .office-experience .settings-section-nav button,
 :root .office-experience .settings-intro,
 :root .office-experience .nickname-settings > label span,
-:root .office-experience .nickname-settings > small:not(.nickname-saved):not(.auth-error),
-:root .office-experience .sound-device-note { color: var(--workspace-muted); }
+:root .office-experience .nickname-settings > small:not(.nickname-saved):not(.auth-error) { color: var(--workspace-muted); }
 :root .office-experience .settings-menu-row:focus-visible,
 :root .office-experience .profile-dialog:focus-visible,
 :root .office-experience .manager-dialog:focus-visible { outline: 2px solid var(--workspace-focus); outline-offset: 3px; }

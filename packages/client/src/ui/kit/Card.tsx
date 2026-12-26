@@ -33,12 +33,12 @@ interface QuestionProps {
  */
 export function Question({ icon, question, text, stay, go, goIcon, danger, busy, onStay, onGo }: QuestionProps) {
   const card = useRef<HTMLElement>(null), stayButton = useRef<HTMLButtonElement>(null), questionId = useId(), textId = useId();
-  useOpened(card, onStay);
+  useOpened(card, () => { if (!busy) onStay(); });
   useEffect(() => { stayButton.current?.focus({ preventScroll: true }); }, []);
   return <section ref={card} className="k-card k-question" role="alertdialog" aria-labelledby={questionId} aria-describedby={text ? textId : undefined}>
     {icon && <span className="k-question-picture"><Icon name={icon} size="m" /></span>}
     <div><h2 id={questionId}>{question}</h2>{text && <p id={textId}>{text}</p>}</div>
-    <div className="k-answers"><Button buttonRef={stayButton} word={stay} onPress={onStay} /><Button kind={danger ? "danger" : "main"} icon={goIcon} word={go} busy={busy} onPress={onGo} /></div>
+    <div className="k-answers"><Button buttonRef={stayButton} word={stay} stopped={busy} onPress={onStay} /><Button kind={danger ? "danger" : "main"} icon={goIcon} word={go} busy={busy} onPress={onGo} /></div>
   </section>;
 }
 

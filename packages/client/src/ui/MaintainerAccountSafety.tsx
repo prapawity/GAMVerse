@@ -1,132 +1,371 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { RESET_LINK_MINUTES } from "./entry/newPassword";
-import { plainText } from "./entry/plainRequest";
-import { Question } from "./entry/Question";
 import { CountChip } from "./lobby/LobbyCollectionControls";
-import { accessChanges, ACCOUNT_CHANGES, changeAccount, type AccountChange, type MaintainerAccount } from "./maintainerAccountActions";
+import { Button, Choice, Question } from "./kit";
+import {
+  accessChanges,
+  accountChangeIsDangerous,
+  accountProblem,
+  makeResetLink,
+  keepAccountSelection,
+  readCurrentAccount,
+  changeAccount,
+  type AccountChange,
+  type MaintainerAccount,
+} from "./maintainerAccountActions";
 import { maintainerGoogleAvailability } from "./maintainerGoogleActions";
-import { WorkspaceDialog } from "./workspace/WorkspaceDialog";
-import "./MaintainerAccountSafety.css";
-
+import { accountWords, readableDate } from "./maintainer/maintainerView";
+import { CalmDialog } from "./workspace/CalmDialog";
+import { useWords } from "./words/useWords";
+import type { PlainKey } from "./words/words";
+import { useDayWriter } from "./words/useDayWriter";
+import { serverText } from "./words/serverText";
 export type { MaintainerAccount };
-const WORDS = {
-  failed: "This did not work. Try again.",
-  linkTitle: "Link for a new password", linkText: `For somebody who forgot the password. The link works once and for ${RESET_LINK_MINUTES} minutes. A new link ends the one before.`,
-  makeLink: "Make a link for a new password", makingLink: "Making the link…", linkReady: "The link is ready. Send it to this person only.", copyLink: "Copy link", linkCopied: "Link copied. Send it to this person only.", linkNotCopied: "Mark the link and copy it.",
-  rights: "Rights and pause", ownAccount: "You cannot change these for your own account.",
-};
-
-function formatTimestamp(value: string | null) {
-  if (!value) return "Never";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleString();
-}
-
-type MaintainerAccountSafetyProps = {
+type Feedback = { problem: boolean; reason?: string } & ({ word: PlainKey } | { change: AccountChange; name: string });
+type Props = {
   accounts: MaintainerAccount[];
   total?: number | null;
   collectionControls?: ReactNode;
   pagination?: ReactNode;
   loading?: boolean;
   loadError?: string | null;
-  onRetry?: () => void;
+  onRetry?(): void;
   endpoint: string;
   currentUsername: string;
-  onAccountUpdated: (account: MaintainerAccount) => void;
-  resetUrls?: Record<string, string>;
-  onGenerateResetLink?: (username: string) => void | Promise<void>;
+  onAccountUpdated(account: MaintainerAccount): void;
 };
-
-export function MaintainerAccountSafety({ accounts, total = accounts.length, collectionControls, pagination, loading = false, loadError = null, onRetry, endpoint, currentUsername, onAccountUpdated, resetUrls = {}, onGenerateResetLink }: MaintainerAccountSafetyProps) {
-  const [selectedUsername, setSelectedUsername] = useState<string | null>(null);
-  const [question, setQuestion] = useState<AccountChange | null>(null);
-  const [busy, setBusy] = useState<"change" | "link" | null>(null);
-  const [feedback, setFeedback] = useState<{ text: string; problem: boolean } | null>(null);
-  const select = (username: string | null) => { setSelectedUsername(username); setQuestion(null); setFeedback(null); };
-  const run = async (kind: "change" | "link", action: () => Promise<{ text: string; problem: boolean }>) => {
-    setBusy(kind); setFeedback(null);
-    try { setFeedback(await action()); } catch (cause) { setFeedback({ text: plainText(cause, WORDS.failed), problem: true }); }
-    finally { setBusy(null); setQuestion(null); }
+export function MaintainerAccountSafety({
+  accounts,
+  total = accounts.length,
+  collectionControls,
+  pagination,
+  loading = false,
+  loadError = null,
+  onRetry,
+  endpoint,
+  currentUsername,
+  onAccountUpdated,
+}: Props) {
+  const say = useWords(),
+    write = useDayWriter(),
+    selection = useRef(0);
+  const content = useRef<HTMLDivElement>(null),
+    notice = useRef<HTMLDivElement>(null),
+    saving = useRef(false),
+    previousQuestion = useRef<AccountChange | null>(null);
+  const [selected, setSelected] = useState<MaintainerAccount | null>(null),
+    [part, setPart] = useState<"overview" | "signIn" | "rights">("overview");
+  const [unverified, setUnverified] = useState<readonly string[]>([]);
+  const [resetUrl, setResetUrl] = useState<string | null>(null);
+  const [question, setQuestion] = useState<AccountChange | null>(null),
+    [busy, setBusy] = useState<"change" | "link" | "read" | null>(null),
+    [feedback, setFeedback] = useState<Feedback | null>(null);
+  useLayoutEffect(() => {
+    const prior = previousQuestion.current;
+    previousQuestion.current = question;
+    const checked = feedback && "word" in feedback && feedback.word === "account.checkChange";
+    if (question || (!prior && !checked)) return;
+    if (notice.current) notice.current.focus();
+    else if (prior) content.current?.querySelector<HTMLButtonElement>('button[name="' + prior + '"]')?.focus({ preventScroll: true });
+  }, [question, feedback]);
+  // An email or role change can remove this account from the current search. Keep the outcome visible until dismissed.
+  useLayoutEffect(() => {
+    setSelected((previous) => keepAccountSelection(previous, accounts));
+  }, [accounts]);
+  const select = (account: MaintainerAccount | null) => {
+    if (saving.current) return;
+    selection.current++;
+    setResetUrl(null);
+    setSelected(account);
+    setQuestion(null);
+    setFeedback(null);
+    setPart("overview");
   };
-  const change = (account: MaintainerAccount, wanted: AccountChange) => run("change", async () => {
-    const result = await changeAccount(endpoint, account, wanted);
-    onAccountUpdated(result.account);
-    return { text: result.text, problem: result.warning };
-  });
-  const makeLink = (username: string) => run("link", async () => { await onGenerateResetLink!(username); return { text: WORDS.linkReady, problem: false }; });
-  const copyLink = (url: string) => { void Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(() => setFeedback({ text: WORDS.linkCopied, problem: false }), () => setFeedback({ text: WORDS.linkNotCopied, problem: true })); };
-
-  return <section className="lobby-panel maintainer-account-safety" aria-labelledby="maintainer-account-safety-title">
-    <div className="card-heading">
-      <div><span className="eyebrow">ACCOUNT ACCESS</span><h2 id="maintainer-account-safety-title">Accounts</h2></div>
-      <CountChip total={total} />
-    </div>
-    <p className="empty-people">Open an account to make a link for a new password, to pause it or to change its rights.</p>
-    {collectionControls}
-    {loading ? <p className="empty-people" role="status">Loading platform accounts…</p> : loadError && accounts.length === 0 ? <div><p className="auth-error" role="alert">{loadError}</p>{onRetry && <button className="lobby-button" type="button" onClick={onRetry}>Retry</button>}</div> : accounts.length === 0 ? <p className="empty-people">No accounts found.</p> : <ul className="manager-member-list maintainer-account-safety-list">
-      {accounts.map((account) => {
-        const { suspendedAt, role } = account;
-        return <li key={account.username}>
-          <button className="maintainer-account-card" type="button" onClick={() => select(account.username)} aria-label={`Manage account ${account.username}`}>
-            <span className="maintainer-account-safety-info">
-              <strong>{account.username}</strong>
-              <small>{account.email || "No email"}</small>
-            </span>
-            <span className="maintainer-account-card-meta">
-              <span className={`maintainer-account-status${suspendedAt ? " is-suspended" : ""}`}>{suspendedAt ? "Paused" : "Active"}</span>
-              <small>{role === "maintainer" ? "Maintainer" : "User"}</small>
-            </span>
-            <span className="maintainer-account-card-open" aria-hidden="true">›</span>
-          </button>
-        </li>;
-      })}
-    </ul>}
-    {pagination}
-    {loadError && accounts.length > 0 && <p className="entry-problem" role="alert">{loadError}</p>}
-    {selectedUsername && (() => {
-      const account = accounts.find((item) => item.username === selectedUsername);
-      if (!account) return null;
-      const { suspendedAt, role } = account;
-      const isSelf = account.username === currentUsername, resetUrl = resetUrls[account.username];
-      const { canDisconnectGoogle, canClearEmail } = maintainerGoogleAvailability(account);
-      const googleChanges: AccountChange[] = [...(canDisconnectGoogle ? ["google" as const] : []), ...(canClearEmail ? ["email" as const] : [])];
-      const askFor = (changes: AccountChange[]) => question && changes.includes(question)
-        ? <Question text={ACCOUNT_CHANGES[question].question(account.username)} action={ACCOUNT_CHANGES[question].action} danger={ACCOUNT_CHANGES[question].danger} busy={busy === "change"} onCancel={() => setQuestion(null)} onConfirm={() => void change(account, question)} />
-        : <div className="maintainer-account-dialog-actions">{changes.map((item) => <button key={item} className="lobby-button quiet" type="button" disabled={busy !== null || isSelf && !googleChanges.includes(item)} onClick={() => { setFeedback(null); setQuestion(item); }}>{ACCOUNT_CHANGES[item].action}</button>)}</div>;
-      return <WorkspaceDialog className="maintainer-account-dialog" labelledBy="maintainer-account-dialog-title" onClose={() => select(null)}>
-        <header className="maintainer-account-dialog-header">
-          <div><span className="eyebrow">ACCOUNT DETAILS</span><h2 id="maintainer-account-dialog-title">{account.username}</h2></div>
-          <button className="lobby-button" type="button" onClick={() => select(null)} aria-label="Close account details">×</button>
-        </header>
-        <div className="maintainer-account-dialog-content">
-          {onGenerateResetLink && <section className="maintainer-account-dialog-section" aria-labelledby="account-recovery-title">
-            <h3 id="account-recovery-title">{WORDS.linkTitle}</h3>
-            <p>{WORDS.linkText}</p>
-            <button className="lobby-button primary" type="button" disabled={busy !== null} onClick={() => void makeLink(account.username)}>{busy === "link" ? WORDS.makingLink : WORDS.makeLink}</button>
-            {resetUrl && <div className="invite-link-box account-reset-link maintainer-account-reset-link"><code>{resetUrl}</code><button className="lobby-button" type="button" onClick={() => copyLink(resetUrl)}>{WORDS.copyLink}</button></div>}
-          </section>}
-          {feedback && <p className={`maintainer-account-feedback${feedback.problem ? " is-error" : ""}`} role={feedback.problem ? "alert" : "status"}>{feedback.text}</p>}
-          <section className="maintainer-account-dialog-section" aria-labelledby="account-overview-title">
-            <h3 id="account-overview-title">Overview</h3>
-            <dl className="maintainer-account-details">
-              <div><dt>Email</dt><dd>{account.email || "No email"}</dd></div>
-              {account.googleLinked && <div><dt>Google</dt><dd>Connected {account.googleEmail ?? ""}</dd></div>}
-              <div><dt>Rights</dt><dd>{role === "maintainer" ? "Looks after GAMVerse" : "Normal member"}</dd></div>
-              <div><dt>Account</dt><dd><span className={`maintainer-account-status${suspendedAt ? " is-suspended" : ""}`}>{suspendedAt ? `Paused since ${formatTimestamp(suspendedAt)}` : "Active"}</span></dd></div>
-              <div><dt>Last active</dt><dd>{formatTimestamp(account.lastActiveAt)}</dd></div>
-            </dl>
-          </section>
-          {googleChanges.length > 0 && <section className="maintainer-account-dialog-section" aria-labelledby="account-google-title">
-            <h3 id="account-google-title">Google and email</h3>
-            {askFor(googleChanges)}
-          </section>}
-          <section className="maintainer-account-dialog-section" aria-labelledby="account-access-title">
-            <h3 id="account-access-title">{WORDS.rights}</h3>
-            {askFor(accessChanges(account))}
-            {isSelf && <small className="maintainer-account-note">{WORDS.ownAccount}</small>}
-          </section>
+  const recover = async (username: string): Promise<Feedback | null> => {
+    setBusy("read");
+    const current = await readCurrentAccount(endpoint, username);
+    if (!current) {
+      setUnverified((names) => (names.includes(username) ? names : [...names, username]));
+      return null;
+    }
+    setUnverified((names) => names.filter((name) => name !== username));
+    setSelected(current);
+    onAccountUpdated(current);
+    return { word: "account.checkChange", problem: true };
+  };
+  const run = async (kind: "change" | "link" | "read", action: () => Promise<Feedback | null>) => {
+    if (saving.current) return;
+    saving.current = true;
+    const at = ++selection.current;
+    setBusy(kind);
+    setFeedback(null);
+    try {
+      const result = await action();
+      if (selection.current === at) setFeedback(result);
+    } catch (cause) {
+      if (selection.current !== at) return;
+      const problem = accountProblem(cause, kind === "link" ? "link" : "change");
+      if (problem.refresh && selected && kind === "change") setFeedback(await recover(selected.username));
+      else setFeedback({ ...problem, problem: true });
+    } finally {
+      saving.current = false;
+      setBusy(null);
+      if (selection.current === at) setQuestion(null);
+    }
+  };
+  const change = (account: MaintainerAccount, wanted: AccountChange) =>
+    run("change", async () => {
+      const result = await changeAccount(endpoint, account, wanted);
+      setSelected(result.account);
+      onAccountUpdated(result.account);
+      return result.warning
+        ? {
+            word: "maint.pending",
+            problem: true,
+            reason: result.reason,
+          }
+        : {
+            change: wanted,
+            name: account.username,
+            problem: false,
+          };
+    });
+  const makeLink = (name: string) =>
+    run("link", async () => {
+      // Requesting another link invalidates the one displayed, even if the answer is lost.
+      setResetUrl(null);
+      setResetUrl(await makeResetLink(endpoint, name, window.location.origin));
+      return { word: "maint.linkReady", problem: false };
+    });
+  const copy = async (url: string) => {
+    const at = selection.current;
+    try {
+      await navigator.clipboard.writeText(url);
+      if (at === selection.current) setFeedback({ word: "maint.linkCopied", problem: false });
+    } catch {
+      if (at === selection.current) setFeedback({ word: "maint.copyFailed", problem: true });
+    }
+  };
+  return (
+    <section className="mw-panel" aria-labelledby="maintainer-accounts-title">
+      <div className="mw-heading">
+        <h2 id="maintainer-accounts-title">{say("maint.accounts")}</h2>
+        <CountChip total={total} />
+      </div>
+      <p>{say("maint.accountHelp")}</p>
+      {collectionControls}
+      {loading ? (
+        <p role="status">{say("maint.loading")}</p>
+      ) : loadError && !accounts.length ? (
+        <div className="mw-feedback" role="alert">
+          <p>{serverText(loadError)}</p>
+          {onRetry && <Button word={say("maint.retry")} onPress={onRetry} />}
         </div>
-      </WorkspaceDialog>;
-    })()}
-  </section>;
+      ) : !accounts.length ? (
+        <p>{say("maint.noAccounts")}</p>
+      ) : (
+        <ul className="mw-list">
+          {accounts.map((account) => (
+            <li key={account.username}>
+              <button
+                type="button"
+                className="k-btn is-quiet mw-account-row"
+                aria-label={say("maint.manageAccount", {
+                  name: account.username,
+                })}
+                onClick={() => select(account)}
+              >
+                <strong>{account.username}</strong>
+                <span>{account.email || say("maint.noEmail")}</span>
+                <span>
+                  {say(account.suspendedAt ? "maint.paused" : "maint.active")} ·{" "}
+                  {say(account.role === "maintainer" ? "maint.maintainerRole" : "maint.normalUser")}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pagination}
+      {loadError && accounts.length > 0 && (
+        <p className="mw-feedback" role="alert">
+          {serverText(loadError)}
+        </p>
+      )}
+      {selected &&
+        (() => {
+          const account = selected,
+            isSelf = account.username === currentUsername,
+            availability = maintainerGoogleAvailability(account);
+          const googleChanges: AccountChange[] = [
+            ...(availability.canDisconnectGoogle ? ["google" as const] : []),
+            ...(availability.canClearEmail ? ["email" as const] : []),
+          ];
+          const ask = (changes: AccountChange[]) =>
+            question && changes.includes(question) ? (
+              <Question
+                question={accountWords(say, question, account.username).question}
+                go={accountWords(say, question, account.username).action}
+                stay={say("maint.cancel")}
+                danger={accountChangeIsDangerous(question)}
+                busy={busy !== null}
+                onStay={() => {
+                  if (!saving.current) setQuestion(null);
+                }}
+                onGo={() => void change(account, question)}
+              />
+            ) : (
+              <div className="mw-actions">
+                {changes.map((item) => (
+                  <Button
+                    key={item}
+                    name={item}
+                    word={accountWords(say, item, account.username).action}
+                    busy={busy !== null}
+                    why={isSelf && !googleChanges.includes(item) ? say("maint.self") : undefined}
+                    onPress={() => {
+                      setFeedback(null);
+                      setQuestion(item);
+                    }}
+                  />
+                ))}
+              </div>
+            );
+          return (
+            <CalmDialog
+              title={account.username}
+              sub={say("maint.accountDetails")}
+              width="wide"
+              onClose={
+                busy
+                  ? undefined
+                  : () => {
+                      if (saving.current) return;
+                      if (question) setQuestion(null);
+                      else select(null);
+                    }
+              }
+            >
+              <div ref={content}>
+                {unverified.includes(account.username) ? (
+                  <div ref={notice} className="mw-feedback" role="alert" tabIndex={-1}>
+                    <p>{say("maint.unverified")}</p>
+                    <Button
+                      word={say(busy === "read" ? "maint.loading" : "maint.readAccount")}
+                      busy={busy !== null}
+                      onPress={() => void run("read", () => recover(account.username))}
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <fieldset className="mw-tabs" disabled={busy !== null}>
+                      <Choice
+                        look="tabs"
+                        name={say("maint.accountDetails")}
+                        value={part}
+                        onChoose={(value) => {
+                          if (saving.current) return;
+                          setPart(value);
+                          setQuestion(null);
+                        }}
+                        answers={[
+                          { value: "overview", word: say("maint.overview") },
+                          { value: "signIn", word: say("maint.signIn") },
+                          { value: "rights", word: say("maint.rights") },
+                        ]}
+                      />
+                    </fieldset>
+                    {busy && <p role="status">{say(busy === "read" ? "maint.loading" : "account.savingChange")}</p>}
+                    {feedback && (
+                      <div ref={notice} className="mw-feedback" tabIndex={-1} role={feedback.problem ? "alert" : "status"}>
+                        <p>
+                          {feedback.reason
+                            ? serverText(feedback.reason)
+                            : "change" in feedback
+                              ? accountWords(say, feedback.change, feedback.name).done
+                              : say(feedback.word)}
+                        </p>
+                      </div>
+                    )}
+                    {part === "overview" && (
+                      <dl className="mw-details">
+                        <div>
+                          <dt>{say("maint.email")}</dt>
+                          <dd>{account.email || say("maint.noEmail")}</dd>
+                        </div>
+                        {account.googleLinked && (
+                          <div>
+                            <dt>Google</dt>
+                            <dd>
+                              {say("maint.connectedGoogle", {
+                                email: account.googleEmail ?? "",
+                              })}
+                            </dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>{say("maint.rights")}</dt>
+                          <dd>{say(account.role === "maintainer" ? "maint.maintainerRole" : "maint.normalUser")}</dd>
+                        </div>
+                        <div>
+                          <dt>{say("maint.account")}</dt>
+                          <dd>
+                            {account.suspendedAt
+                              ? say("maint.pausedSince", {
+                                  time: readableDate(account.suspendedAt, write.time, say),
+                                })
+                              : say("maint.active")}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{say("maint.lastActive")}</dt>
+                          <dd>{readableDate(account.lastActiveAt, write.time, say)}</dd>
+                        </div>
+                      </dl>
+                    )}
+                    {part === "signIn" && (
+                      <>
+                        <section className="calm-part">
+                          <h3>{say("maint.linkTitle")}</h3>
+                          <p>
+                            {say("maint.linkHelp", {
+                              minutes: RESET_LINK_MINUTES,
+                            })}
+                          </p>
+                          <Button
+                            kind="main"
+                            word={say(busy === "link" ? "maint.makingLink" : "maint.makeLink")}
+                            busy={busy !== null}
+                            onPress={() => void makeLink(account.username)}
+                          />
+                          {resetUrl && (
+                            <div className="mw-feedback">
+                              <code className="mw-link">{resetUrl}</code>
+                              <Button icon="copy" word={say("maint.copy")} onPress={() => void copy(resetUrl)} />
+                            </div>
+                          )}
+                        </section>
+                        {googleChanges.length > 0 && (
+                          <section className="calm-part">
+                            <h3>{say("maint.google")}</h3>
+                            {ask(googleChanges)}
+                          </section>
+                        )}
+                      </>
+                    )}
+                    {part === "rights" && (
+                      <section className="calm-part">
+                        <h3>{say("maint.rights")}</h3>
+                        {ask(accessChanges(account))}
+                        {isSelf && <p>{say("maint.self")}</p>}
+                      </section>
+                    )}
+                  </>
+                )}
+              </div>
+            </CalmDialog>
+          );
+        })()}
+    </section>
+  );
 }

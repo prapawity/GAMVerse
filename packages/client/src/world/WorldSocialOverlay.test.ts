@@ -29,3 +29,20 @@ test("on a hill the ring around a usable thing lies on the ground, and labels ke
     overlay.dispose();
   } finally { Object.assign(globalThis, { document: before }); }
 });
+
+test("social labels follow presentation positions while interactive reach still uses authority", () => {
+  const before = globalThis.document;
+  Object.assign(globalThis, { document: { createElement: () => new FakeElement() } });
+  try {
+    const host = new FakeElement(), scene = new Scene(), overlay = new WorldSocialOverlay(host as unknown as HTMLElement, scene), camera = new PerspectiveCamera(50, 800 / 600, 0.1, 100);
+    camera.position.set(0, 8, 20); camera.lookAt(0, 2, 0); camera.updateMatrixWorld(true);
+    const board = { id: "board", asset: "vx-desk-dual-birch", x: 0, z: 0, width: 1, depth: 1, rotation: 0, collision: true, interaction: { kind: "note", title: "Plan", text: "Plan" } };
+    const layout = { version: 1, props: [board], zones: [], walls: [], doors: [] } as unknown as RoomLayout;
+    overlay.frame({ camera, players: new Map([["me", { x: 5, z: 0, handRaised: true }]]), authoritativeLocal: { x: 0, z: 0 }, decorations: [], localId: "me", layout, offsetX: 0, offsetZ: 0, heightAt: () => 0, visible: true, nowMs: 0 });
+    const ring = scene.children.find(child => child instanceof Mesh)!;
+    assert.equal(ring.visible, true, "interactive reach uses the server's place");
+    const raised = host.children[0]!.children[0]!, projected = new Vector3(5, 3, 0).project(camera);
+    assert.ok(Math.abs(Number.parseFloat(raised.style.left!) - (projected.x + 1) * 400) < 1);
+    overlay.dispose();
+  } finally { Object.assign(globalThis, { document: before }); }
+});

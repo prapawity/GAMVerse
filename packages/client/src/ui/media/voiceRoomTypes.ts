@@ -1,3 +1,5 @@
+import type { CaptureParticipant } from "./captureForCall";
+import type { SessionMediaAccess } from "./sessionMediaAccess";
 import type { DisconnectReason, LocalParticipant, LocalTrackPublication, RemoteParticipant, RemoteTrack, RemoteTrackPublication, RoomConnectOptions, RoomEvent, RoomEventCallbacks } from "livekit-client";
 import type { MediaControlSource } from "./mediaControlError";
 import type { VoicePath } from "./voicePath";
@@ -10,7 +12,7 @@ import type { VoiceTarget } from "./voiceTarget";
 export interface VoiceRoom {
   connect(url: string, token: string, options?: RoomConnectOptions): Promise<void>;
   disconnect(stopTracks?: boolean): Promise<void>;
-  localParticipant: Pick<LocalParticipant, "setMicrophoneEnabled" | "setCameraEnabled" | "setScreenShareEnabled"> & Partial<Pick<LocalParticipant, "isCameraEnabled" | "isScreenShareEnabled" | "audioTrackPublications" | "videoTrackPublications" | "publishTrack" | "unpublishTrack">>;
+  localParticipant: CaptureParticipant & Pick<LocalParticipant, "setMicrophoneEnabled" | "setCameraEnabled" | "setScreenShareEnabled"> & Partial<Pick<LocalParticipant, "isCameraEnabled" | "isScreenShareEnabled" | "unpublishTrack">>;
   remoteParticipants?: ReadonlyMap<string, RemoteParticipant>;
   on<E extends keyof RoomEventCallbacks>(event: E, listener: RoomEventCallbacks[E]): this;
   off<E extends keyof RoomEventCallbacks>(event: E, listener: RoomEventCallbacks[E]): this;
@@ -55,6 +57,8 @@ export interface VoiceRoomAdapter<R extends VoiceRoom> {
   witness?: VoiceLineWitness;
 }
 export interface VoiceSessionDependencies<R extends VoiceRoom> {
+  /** Confirmed sign-in loss ends devices even while realtime is reconnecting. */
+  sessionAccess?: SessionMediaAccess;
   initialMuted?: boolean;
   /** Pictures too, not only sound. The office view chooses its pictures itself. */
   subscribeToVideo?: boolean;

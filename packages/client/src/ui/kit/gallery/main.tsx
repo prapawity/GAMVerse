@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { startPersonSettings } from "../../../settings/browserSettings";
 import "../../styles.css";
 import "../../theme/fonts.css";
-import "../../theme/retroNebula.css";
 import "../tokens.css";
 import "../parts.css";
 import "./gallery.css";

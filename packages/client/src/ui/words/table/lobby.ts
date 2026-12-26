@@ -62,6 +62,8 @@ export const LOBBY = {
   "create.checkCounts": { th: "ดูจำนวนคนและจำนวนทีมอีกครั้ง", en: "Check the numbers of people and teams." },
 
   "wayIn.title": { th: "เข้า {office}", en: "Go in: {office}" },
+  "wayIn.moreShort": { th: "ดูต่อ", en: "More below" },
+  "wayIn.more": { th: "เลื่อนลงเพื่อดูต่อ", en: "Scroll down for more" },
   "wayIn.quiet": { th: "ตอนเข้า ไมค์และกล้องปิดอยู่ คุณเปิดเองเมื่อพร้อม", en: "Mic and camera are off when you come in. You turn them on when you are ready." },
   "wayIn.check": { th: "ลองไมค์ กล้อง และเสียงที่นี่ก่อนก็ได้ ไม่มีใครเห็นหรือได้ยิน", en: "You can try mic, camera and sound here first. Nobody sees or hears you." },
   "wayIn.skip": { th: "ครั้งหน้าเข้าได้เลย", en: "Go in at once next time" },

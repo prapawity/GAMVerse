@@ -1,5 +1,5 @@
 import type { KenneyCharacterId } from "@gammyverse/shared";
-import { CharacterPreview3D } from "../../world/CharacterPreview3D";
+import { CharacterPreview } from "./CharacterPreview";
 import { EntryCard, EntryPage, EntryProblem } from "../entry/EntryPage";
 import { Button } from "../kit";
 import { useWords } from "../words/useWords";
@@ -16,7 +16,7 @@ export function FirstFigure({ endpoint, shown, chosen, busy, error, maintainer, 
     <Button kind="main" icon="right" word={say("entry.goOn")} busy={busy} why={chosen ? undefined : say("figure.chooseFirst")} onPress={onGoOn} />
   </>}>
     {error && <EntryProblem text={error} />}
-    <div className="e-figure"><CharacterPreview3D characterId={shown} endpoint={endpoint} label={label} fallbackImage={preview} /><p><strong>{label}</strong><br />{source}</p></div>
+    <CharacterPreview characterId={shown} endpoint={endpoint} label={label} fallbackImage={preview}><p><strong>{label}</strong><br />{source}</p></CharacterPreview>
     <CharacterPicker value={chosen} currentCharacterId={null} onChange={onChoose} />
   </EntryCard></EntryPage>;
 }

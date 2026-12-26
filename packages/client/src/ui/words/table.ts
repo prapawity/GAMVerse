@@ -1,3 +1,5 @@
+import { DIAGNOSTICS } from "./table/diagnostics";
+import { MAINTAINER } from "./table/maintainer";
 import { VILLAGE } from "./table/village";
 /**
  * Every text of the screens, Thai and English. One part per area, so that people who work on different screens do not meet in one file.
@@ -25,5 +27,5 @@ import { STEPS } from "./table/steps";
 import { TALK } from "./table/talk";
 import { VOICE_LINE } from "./table/voiceLine";
 
-export const WORD_PARTS = [VILLAGE, FRAME, STATES, TALK, PEOPLE, CHAT, ROOMS, SETTINGS, FURNISH, OFFICE, ENTRY, STEPS, NEWS, EDITING, WINDOWS, DOORS, ACCOUNT, LOBBY, VOICE_LINE, SHARE_LINE, SOUND, CHECK] as const;
-export const WORDS = { ...VILLAGE, ...FRAME, ...STATES, ...TALK, ...PEOPLE, ...CHAT, ...ROOMS, ...SETTINGS, ...FURNISH, ...OFFICE, ...ENTRY, ...STEPS, ...NEWS, ...EDITING, ...WINDOWS, ...DOORS, ...ACCOUNT, ...LOBBY, ...VOICE_LINE, ...SHARE_LINE, ...SOUND, ...CHECK };
+export const WORD_PARTS = [DIAGNOSTICS, MAINTAINER, VILLAGE, FRAME, STATES, TALK, PEOPLE, CHAT, ROOMS, SETTINGS, FURNISH, OFFICE, ENTRY, STEPS, NEWS, EDITING, WINDOWS, DOORS, ACCOUNT, LOBBY, VOICE_LINE, SHARE_LINE, SOUND, CHECK] as const;
+export const WORDS = { ...DIAGNOSTICS, ...MAINTAINER, ...VILLAGE, ...FRAME, ...STATES, ...TALK, ...PEOPLE, ...CHAT, ...ROOMS, ...SETTINGS, ...FURNISH, ...OFFICE, ...ENTRY, ...STEPS, ...NEWS, ...EDITING, ...WINDOWS, ...DOORS, ...ACCOUNT, ...LOBBY, ...VOICE_LINE, ...SHARE_LINE, ...SOUND, ...CHECK };

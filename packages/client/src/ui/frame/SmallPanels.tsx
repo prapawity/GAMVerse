@@ -1,3 +1,4 @@
+import { SignalMenu } from "../signals/SignalMenu";
 import type { ReactNode } from "react";
 import { REACTION_EMOJIS } from "@gammyverse/shared";
 import { useWords } from "../words/useWords";
@@ -68,7 +69,7 @@ export function TalkPanel() {
 const EMOJI_WORDS = { "👍": "react.good", "👏": "react.clap", "❤️": "react.love", "😂": "react.funny", "🎉": "react.party", "👋": "people.wave" } as const satisfies Record<(typeof REACTION_EMOJIS)[number], WordKey>;
 export function ReactPanel() {
   const say = useWords(), wishes = useWishes(), inTalk = useFrame((state) => state.talk !== null), handUp = useFrame((state) => state.me.handUp ?? false);
-  return <Panel title={say("react")} onClose={() => wishes.open(null)}><div className="f-two">{!inTalk && <Button icon="hand" word={say(handUp ? "hand.down" : "hand.up")} onPress={() => { wishes.raiseHand(!handUp); wishes.open(null); }} />}{<Button icon="react" word={say("menu.dance")} onPress={() => { wishes.openTool("dance"); wishes.open(null); }} />}{REACTION_EMOJIS.map((emoji) => <button key={emoji} type="button" className="k-btn is-quiet f-emoji" onClick={() => { wishes.react(emoji); wishes.open(null); }}><span aria-hidden="true">{emoji}</span>{say(EMOJI_WORDS[emoji])}</button>)}</div></Panel>;
+  return <Panel title={say("react")} onClose={() => wishes.open(null)}><SignalMenu emoji={<div className="f-two">{!inTalk && <Button icon="hand" word={say(handUp ? "hand.down" : "hand.up")} onPress={() => { wishes.raiseHand(!handUp); wishes.open(null); }} />}<Button icon="react" word={say("menu.dance")} onPress={() => { wishes.openTool("dance"); wishes.open(null); }} />{REACTION_EMOJIS.map((emoji) => <button key={emoji} type="button" className="k-btn is-quiet f-emoji" onClick={() => { wishes.react(emoji); wishes.open(null); }}><span aria-hidden="true">{emoji}</span>{say(EMOJI_WORDS[emoji])}</button>)}</div>} /></Panel>;
 }
 
 export function InvitePanel() {

@@ -5,7 +5,7 @@ export const OFFICE = {
   "office.run": { th: "ดูแลออฟฟิศ", en: "Run the office" },
   "office.members": { th: "สมาชิกและคำเชิญ", en: "Members and invitations" },
   "office.desks": { th: "จัดโต๊ะให้คน", en: "Give people desks" },
-  "office.map": { th: "แก้แผนที่ ห้อง และประตู", en: "Map, rooms and doors" },
+  "office.map": { th: "แก้แผนที่ ห้อง และประตู (3D)", en: "Edit map, rooms and doors (3D)" },
   "office.name": { th: "ชื่อออฟฟิศ", en: "Name of the office" },
   "office.speakToAll": { th: "พูดให้ทุกคนฟัง", en: "Speak to everybody" },
   "office.delete": { th: "ลบออฟฟิศนี้", en: "Delete this office" },

@@ -91,3 +91,14 @@ test("desk-to-team labels recognise legacy and compact suffixes without rewritin
   assert.equal(teamNameFromDeskName("10 ทีมพัฒนา · 1"), "10 ทีมพัฒนา");
   for (const name of ["Mali's corner", "Design Office West", "Office 7", "01 Custom · label", ""]) assert.equal(teamNameFromDeskName(name), null);
 });
+
+
+test("desk suffix parsing keeps ordinary multiword and numeric team names and their spacing", () => {
+  for (const [desk, team] of [
+    ["Sales Office 14", "Sales"], ["Customer Support   OFFICE  14", "Customer Support"],
+    ["North   Design · 2", "North   Design"], ["Sales\tOffice\t3", "Sales"],
+    ["123 Office 14", "123"], ["01 02 · 14", "01 02"], ["Office 365 Office 7", "Office 365"],
+    ["บัญชี ทีม 2 · 14", "บัญชี ทีม 2"], ["  Design Office 1", "  Design"],
+  ]) assert.equal(teamNameFromDeskName(desk!), team);
+  for (const custom of ["Design 3", "Sales Office West", "My desk · blue", "Office 14", "· 14", "Sales Office 14A", "Sales Office 14 "]) assert.equal(teamNameFromDeskName(custom), null);
+});

@@ -298,3 +298,41 @@ test("the paired public-room profile keeps lounge and garden seats usable on pre
     assert.equal(tenTeamVillageEntries(layout).length, 10);
   }
 });
+
+test("the paired cafe sofa faces south toward its coffee table", () => {
+  for (const seed of [7, 1697034193, 831056492]) {
+    const { layout } = village(seed),
+      cafe = layout.zones.find((zone) => zone.id === "cafe-1")!;
+    const sofa = layout.props.find((prop) => prop.asset === "gv-sofa-two-mustard" && inside(prop, cafe))!;
+    const table = layout.props.find((prop) => prop.asset === "gv-coffee-table-round-honey" && inside(prop, cafe))!;
+    assert.ok(sofa && table);
+    for (const seat of roomPropSeatAnchors(sofa)) {
+      assert.ok(table.z > seat.z);
+      assert.ok(Math.cos(seat.facingRad) > 0.99, "a person faces the table to the south rather than the wall to the north");
+    }
+  }
+});
+
+test("the paired cafe has its cup sign and inside mat while its doorway stays reachable", () => {
+  for (const seed of [7, 1697034193, 831056492]) {
+    const { layout } = village(seed),
+      cafe = layout.zones.find((zone) => zone.id === "cafe-1")!;
+    const door = layout.doors.find((door) => door.id === "cafe-1-door-s")!;
+    const wall = layout.walls.find((wall) => wall.id === door.wallId)!;
+    const mat = layout.props.find((prop) => prop.asset === "gv-doormat-plain-teal" && inside(prop, cafe));
+    const sign = layout.props.find(
+      (prop) => prop.asset === "gv-door-sign-cup-teal" && Math.abs(prop.x - cafe.x) < cafe.width / 2 && prop.z > wall.z && prop.z < wall.z + 2,
+    );
+    assert.ok(mat, "the doormat identifies the cafe entrance from inside");
+    assert.ok(sign, "the cup sign identifies the cafe from the public lane");
+    const doorX = wall.x + door.offset;
+    assert.equal(mat.x, doorX);
+    assert.ok(mat.z < wall.z && mat.z > wall.z - 1);
+    assert.ok(Math.abs(sign.x - doorX) > door.width / 2, "the sign stands beside the entrance rather than in it");
+    const { reaches, grid } = publicReach(layout),
+      outside = { x: doorX, z: wall.z + 1.3 },
+      indoors = { x: doorX, z: wall.z - 1.3 };
+    assert.ok(reaches(outside) && reaches(indoors));
+    assert.ok(walkGridLineFree(grid, outside, indoors));
+  }
+});

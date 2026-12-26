@@ -1,5 +1,5 @@
 import { serverText } from "../words/serverText";
-import { readRoomLayout, samePropContent, withExplicitGround, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { readOfficeLayoutKind, readRoomLayout, samePropContent, withExplicitGround, type OfficeLayoutKind, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { diffProps } from "../../world/props/incrementalProps";
 import { PLAIN_WORDS } from "../entry/plainRequest";
 import { EDITOR_WORDS } from "./editorWords";
@@ -11,19 +11,20 @@ const SIGNED_OUT = 401, CONFLICT = 409, SWITCHED_OFF = 423, TOO_FAST = 429, SERV
 
 export type SaveRequest = (url: string, init: RequestInit) => Promise<Response>;
 /** retry: nothing is wrong with the work itself, so the same save can work a moment later. */
-export type SaveProblem = { text: string; retry: boolean; switchedOff?: boolean };
-type Office = { url: string; request?: SaveRequest; online?: () => boolean };
+export type SaveProblem = { text: string; retry: boolean; switchedOff?: boolean; layoutChanged?: boolean };
+type Office = { layoutKind?: OfficeLayoutKind; url: string; request?: SaveRequest; online?: () => boolean };
 type Answer = { status: number; body: Record<string, unknown> };
 
 const browserRequest: SaveRequest = (url, init) => fetch(url, init);
 const browserOnline = () => typeof navigator === "undefined" || navigator.onLine !== false;
 
-async function send({ url, request = browserRequest, online = browserOnline }: Office, path: string, method: string, body: unknown): Promise<Answer | SaveProblem> {
+async function send({ url, request = browserRequest, online = browserOnline, layoutKind = "original" }: Office, path: string, method: string, body: unknown): Promise<Answer | SaveProblem> {
   let response: Response;
-  try { response = await request(`${url}${path}`, { method, credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  try { response = await request(`${url}${path}`, { method, credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(body as Record<string, unknown>), layoutKind }) }); }
   catch { return { text: online() ? EDITOR_WORDS.noAnswer : `${EDITOR_WORDS.offline} ${EDITOR_WORDS.offlineAgain}`, retry: true }; }
   const answer = await response.json().catch(() => null) as Record<string, unknown> | null;
-  if (response.ok && answer || response.status === CONFLICT && answer) return { status: response.status, body: answer };
+  if (response.status === CONFLICT && answer?.code === "layout-changed") return { text: EDITOR_WORDS.layoutChanged, retry: false, layoutChanged: true };
+  if (response.ok && answer || response.status === CONFLICT && answer && ("config" in answer || Array.isArray(answer.conflicts))) return { status: response.status, body: answer };
   if (response.status === SIGNED_OUT) return { text: PLAIN_WORDS.signedOut, retry: false };
   if (response.status === TOO_FAST) return { text: EDITOR_WORDS.tooFast, retry: true };
   if (typeof answer?.error !== "string" || response.status >= SERVER_FAULT) return { text: EDITOR_WORDS.noAnswer, retry: true };
@@ -89,6 +90,7 @@ export async function saveMap(office: Office, base: RoomLayout, draft: RoomLayou
       if (failed(answer)) return { kind: "problem", problem: answer, base, version };
       const { config, configVersion } = answer.body;
       if (typeof configVersion !== "number" || !config) return { kind: "problem", problem: { text: EDITOR_WORDS.noAnswer, retry: true }, base, version };
+      if (readOfficeLayoutKind(config) !== (office.layoutKind ?? "original")) return { kind: "problem", problem: { text: EDITOR_WORDS.layoutChanged, retry: false, layoutChanged: true }, base, version };
       const newest = readRoomLayout(config);
       if (answer.status === CONFLICT && !sameRooms(newest, asSaved(draft))) {
         if (!again && unanswered.some((earlier) => sameRooms(newest, asSaved(earlier)))) { answer = await put(configVersion); continue; }

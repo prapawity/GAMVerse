@@ -1,7 +1,9 @@
-import { campusCivicDesign, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { campusCivicDesign, type OfficeLayoutKind, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 
 const LEGACY_ASSETS = ["transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airplane"] as const;
 const POSITION_EPSILON_M = 0.01;
+
+export const mayAlignGeneratedAircraft = (kind: OfficeLayoutKind) => kind === "original";
 
 /** Only relocate unedited aircraft left at positions from the previous generated airfield. */
 export function alignGeneratedAircraft(layout: RoomLayout, props: readonly RoomLayoutProp[]) {

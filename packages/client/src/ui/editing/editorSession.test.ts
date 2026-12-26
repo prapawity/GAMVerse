@@ -217,3 +217,146 @@ test("when everything was taken back by hand, there is nothing left to try again
   session.undo(); session.tidy();
   assert.deepEqual([session.read().problem, store.read()], [null, null]);
 });
+
+test("a layout switch keeps original work and rejects its late successful save", async () => {
+  const { session, sends, store } = desk<RoomLayoutProp[]>(furnitureRules);
+  session.open([], 1, "original");
+  session.change([thing("original-only")]);
+  const pending = session.save();
+  session.layoutChanged("village");
+  assert.equal(session.opened(), false);
+  assert.deepEqual(places(store.read()?.draft ?? null), ["original-only 0"]);
+  await sends[0]!.answer(saved([thing("original-only")], 2));
+  assert.equal(await pending, false);
+  assert.ok(store.read(), "the late answer cannot discard the original copy");
+  session.open([], 1, "village");
+  assert.equal(session.read().offer, null, "original work is never offered in the village");
+});
+
+test("layout-changed is not a merge conflict or a successful leave", async () => {
+  const { session, sends, store } = desk<RoomLayoutProp[]>(furnitureRules);
+  session.open([], 1);
+  session.change([thing("mine")]);
+  const pending = session.save();
+  await sends[0]!.answer({ kind: "problem", problem: { text: "Layout changed", retry: false, layoutChanged: true }, base: [], version: 1 });
+  assert.equal(await pending, false);
+  assert.equal(session.opened(), false);
+  assert.deepEqual(places(store.read()?.draft ?? null), ["mine 0"]);
+  assert.equal(session.read().conflict, null);
+});
+
+test("each layout resumes only its own dirty work after switching and returning", () => {
+  const stores = { original: memory<RoomLayoutProp[]>(), village: memory<RoomLayoutProp[]>() };
+  const session = new EditorSession<RoomLayoutProp[]>({
+    ...furnitureRules, send: async (_base, draft, version) => saved(draft, version),
+    store: kind => stores[kind], onClosed: () => {},
+  });
+  session.open([], 1, "original");
+  session.change([thing("original")]);
+  session.receive([], 1, "village");
+  assert.equal(session.opened(), false);
+  session.open([], 1, "village");
+  assert.equal(session.read().offer, null);
+  session.change([thing("village")]);
+  session.receive([], 1, "original");
+  session.open([], 1, "original");
+  assert.ok(session.read().offer);
+  session.resume();
+  assert.deepEqual(places(session.draft()), ["original 0"]);
+  assert.deepEqual(places(stores.village.read()?.draft ?? null), ["village 0"]);
+});
+
+test("an in-flight keep cannot join or reopen work after a layout switch", async () => {
+  const { session, sends, kept, store } = desk<RoomLayout>(mapRules);
+  const base = map([room("one", 0)]), mine = map([room("one", 4)]);
+  session.open(base, 1);
+  session.change(mine);
+  void session.save();
+  await sends[0]!.answer({ kind: "conflict", newest: map([room("one", 8)]), version: 2, person: null });
+  const settling = session.settle("join");
+  session.layoutChanged("village");
+  await kept[0]!.answer(true);
+  await settling;
+  assert.equal(session.opened(), false);
+  assert.deepEqual(store.read()?.draft.zones, mine.zones);
+});
+
+test("switching while the stored-work question is open releases the map editor ownership", () => {
+  const { session, store, closed } = desk<RoomLayout>(mapRules);
+  store.write({ base: map([room("one", 0)]), draft: map([room("one", 4)]), version: 1 });
+  session.open(map([room("one", 0)]), 1);
+  assert.ok(session.read().offer);
+  session.layoutChanged("village");
+  assert.equal(closed(), 1);
+  assert.equal(session.read().offer, null);
+  assert.ok(store.read());
+});
+
+test("a confirmed save after leaving the office clears only its exact unchanged stored work", async () => {
+  for (const changed of [false, true]) {
+    const { session, sends, store } = desk<RoomLayoutProp[]>(furnitureRules);
+    session.open([], 1);
+    session.change([thing("mine")]);
+    const pending = session.save();
+    session.suspend("office");
+    if (changed) store.write({ base: [], draft: [thing("mine", 5)], version: 1 });
+    await sends[0]!.answer(saved([thing("mine")], 2));
+    assert.equal(await pending, false, "the old save never navigates the new office");
+    assert.equal(store.read() !== null, changed);
+  }
+});
+
+test("suspending a hung save unlocks the new layout, and its late answer cannot release the new save flag", async () => {
+  const { session, sends, store } = desk<RoomLayoutProp[]>(furnitureRules);
+  session.open([], 1); session.change([thing("old")]);
+  const oldSave = session.save();
+  session.layoutChanged("village");
+  assert.equal(session.read().saving, false);
+  session.open([], 1, "village"); session.change([thing("new")]);
+  const newSave = session.save(true);
+  assert.equal(sends.length, 2);
+  session.flush();
+  await sends[0]!.answer(saved([thing("old")], 1));
+  assert.equal(await oldSave, false);
+  assert.equal(session.read().saving, true);
+  assert.deepEqual(places(session.draft()), ["new 0"]);
+  assert.deepEqual(places(store.read()?.draft ?? null), ["new 0"]);
+  await sends[1]!.answer(saved([thing("new")], 2));
+  assert.equal(await newSave, true);
+  assert.equal(session.read().saving, false);
+});
+
+test("suspending a hung keep unlocks another keep without a late finally clearing its flag", async () => {
+  const { session, sends, kept, store } = desk<RoomLayout>(mapRules);
+  const base = map([room("one", 0)]);
+  session.open(base, 1); session.change(map([room("one", 4)]));
+  void session.save();
+  await sends[0]!.answer({ kind: "conflict", newest: map([room("one", 8)]), version: 2, person: null });
+  const oldKeep = session.settle("keepMine");
+  session.layoutChanged("village");
+  assert.equal(session.read().settling, false);
+  session.open(base, 1, "village"); session.change(map([room("one", 12)]));
+  void session.save();
+  await sends[1]!.answer({ kind: "conflict", newest: map([room("one", 16)]), version: 2, person: null });
+  const newKeep = session.settle("keepMine");
+  session.flush();
+  await kept[0]!.answer(true); await oldKeep;
+  assert.equal(session.read().settling, true);
+  assert.equal(store.read()?.draft.zones[0]?.x, 12);
+  await kept[1]!.answer(true); await newKeep;
+  assert.equal(session.read().settling, false);
+  assert.equal(session.draft()?.zones[0]?.x, 16);
+});
+
+test("a recovery offer requires a reconnect grant just like an open editor, without reopening it", () => {
+  const { session, store } = desk<RoomLayout>(mapRules);
+  store.write({ base: map([room("one", 0)]), draft: map([room("one", 4)]), version: 1 });
+  session.open(map([room("one", 0)]), 1);
+  assert.equal(session.opened(), false);
+  assert.equal(session.showing(), true);
+  const offer = session.read().offer;
+  assert.equal(session.showing(), true);
+  assert.equal(session.read().offer, offer);
+  session.decideLater();
+  assert.equal(session.showing(), false);
+});

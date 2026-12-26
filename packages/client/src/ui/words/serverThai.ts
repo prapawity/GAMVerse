@@ -1,3 +1,5 @@
+import { VILLAGE_THAI } from "./serverThaiVillage";
+
 /**
  * Thai for the sentences that the server and the shared rules say in English, by the English sentence. {name} and {number} stand for
  * whatever the server puts there. A sentence that is not here is shown as it came. A test looks through the server for new ones.
@@ -28,6 +30,7 @@ export const SERVER_THAI: Readonly<Record<string, string>> = {
   "Could not update platform feature.": "เปลี่ยนการตั้งค่าระบบไม่ได้",
   "Google sign-in keys are not configured on the server.": "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าการเข้าด้วย Google",
   "Could not load diagnostics.": "โหลดเหตุการณ์ไม่ได้",
+  ...VILLAGE_THAI,
   // How long to wait.
   "Try again in {number} seconds.": "ลองใหม่ในอีก {number} วินาที", "Try again in {number} second.": "ลองใหม่ในอีก {number} วินาที", "Try again in {number} minutes.": "ลองใหม่ในอีก {number} นาที", "Try again in {number} minute.": "ลองใหม่ในอีก {number} นาที", "Try again in {number} hours.": "ลองใหม่ในอีก {number} ชั่วโมง",
   "Try again.": "ลองอีกครั้ง", "Please try again.": "ลองอีกครั้ง", "Try again shortly.": "รอสักครู่แล้วลองอีกครั้ง", "Try again in a moment.": "รอสักครู่แล้วลองอีกครั้ง", "Reload and try again.": "เปิดหน้านี้ใหม่แล้วลองอีกครั้ง", "Refresh and try again.": "เปิดหน้านี้ใหม่แล้วลองอีกครั้ง",

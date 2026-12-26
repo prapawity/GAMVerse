@@ -4,6 +4,12 @@ import { SignalClock } from "../world/people/signalClock";
 import { SIGNAL_TIME_EVENT, isSignalTime } from "@gammyverse/shared";
 import { ManualMovement } from "../world/manualMovement";
 import { acceptAuthenticatedUser, completeFreshSignIn, takeGoogleSignIn } from "./auth/authenticatedSession";
+import { EditorSourceChangedError, readAcceptedEditorSource } from "./editing/readAcceptedEditorSource";
+import { MapEditorLock } from "./editing/mapEditorLock";
+import { openMapEditorSource } from "./editing/openMapEditorSource";
+import { readOfficeLayoutKind } from "@gammyverse/shared";
+import { loadEditorMap } from "./editing/readEditorSource";
+import { useOfficeMapRead } from "./village/useOfficeMapRead";
 import { useOfficeCreationAvailability } from "./workspace/useOfficeCreationAvailability";
 import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft";
 import { FigureDialog, type PersonalAvatarModel } from "./characters/FigureDialog";
@@ -323,6 +329,7 @@ export function OfficeApp() {
   const [selectedModifyPropId, setSelectedModifyPropId] = useState<string | null>(null);
   const [inHand, setInHand] = useState(EMPTY_HAND);
   const { asset: selectedModifyPropAsset, set: placingSet } = inHand;
+  const mapEditorLock = useMemo(() => new MapEditorLock(), []);
   const editors = useOfficeEditors({
     endpoint, officeId: activeOffice?.id ?? null, username: authUser?.username ?? null,
     onMapSaved: (saved, base, versions) => {
@@ -331,6 +338,7 @@ export function OfficeApp() {
       if (versions.furnitureVersion !== null) setMapPropsConfigVersion(versions.furnitureVersion);
     },
     onFurnitureSaved: (saved, base, version) => { setServerMapLayout((shown) => afterFurnitureSave(shown, base, saved)); if (version !== null) setModifyPropsVersion(version); },
+    onLayoutChanged: (hadWork, refresh, preservePending) => { if (!preservePending) mapEditorLock.releasePending(); if (refresh) reloadVisibleMap(); if (hadWork) ui.tell(["editor.layoutChanged"], { problem: true }); },
     onMapClosed: () => leaveMapEditor(),
     onFurnitureClosed: () => { setInHand(EMPTY_HAND); setSelectedModifyPropId(null); setModifyPropsError(null); },
     onSwitchedOff: (feature) => { setFeatureDisabledDialog(feature); editors.closeKeeping(); },
@@ -889,7 +897,7 @@ export function OfficeApp() {
 
   /** What closing the map editor means for the rest of the office. The editor itself is closed by editing/editorSession.ts. */
   const leaveMapEditor = () => {
-    roomRef.current?.send("map-edit-lock", { active: false });
+    mapEditorLock.releaseEditor();
     setMapEditLockRequestPending(false);
     setMapTool(null);
     setNewRoom(null);
@@ -981,23 +989,9 @@ export function OfficeApp() {
   }, [authReady, authUser, officeListVerified, initialLobbyLoading, offices, routePath, activeOffice?.id]);
 
   useAlignGeneratedAircraft(activeOffice?.id, Boolean(authUser && activeOffice &&
-    (authUser.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin")), endpoint, setLobbyError);
+    (authUser.role === "maintainer" || activeOffice.role === "owner" || activeOffice.role === "admin")), endpoint, setLobbyError, editors.layoutKind);
 
-  useEffect(() => {
-    if (!authUser || !activeOffice) { setServerMapLayout(null); return; }
-    let cancelled = false;
-    setServerMapLayout(null);
-    recordMapServerVersion(1);
-    void fetch(`${endpoint}/offices/${activeOffice.id}/map`, { credentials: "include" })
-      .then(async (response) => {
-        const loaded = readOfficeMapMessage(await response.json());
-        if (!response.ok || cancelled || !loaded || loaded.desksVersion < mapServerVersionRef.current) return;
-        recordMapServerVersion(loaded.desksVersion);
-        setServerMapLayout(readRoomLayout(loaded.config));
-      })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [authUser?.username, activeOffice?.id]);
+  const reloadVisibleMap = useOfficeMapRead({ endpoint, username: authUser?.username ?? null, officeId: activeOffice?.id ?? null, knownDeskVersion: () => mapServerVersionRef.current, knownState: () => lastServerMapRef.current, recordVersion: recordMapServerVersion, show: setServerMapLayout, receiveLayoutKind: editors.receiveLayoutKind });
 
   useEffect(() => {
     if (!meetingEntry || !meetingTargetZoneId || status !== "connected" || !activeOffice || !officeMapLayout) return;
@@ -1190,35 +1184,18 @@ export function OfficeApp() {
     finally { setLobbyBusy(false); }
   };
 
-  const loadMapForEditing = async (office: Office) => {
-    setLobbyBusy(true);
-    setLobbyError(null);
-    try {
-      const [response, propsResponse] = await Promise.all([
-        fetch(`${endpoint}/offices/${office.id}/map`, { credentials: "include" }),
-        fetch(`${endpoint}/offices/${office.id}/props`, { credentials: "include" }),
-      ]);
-      const [result, propsResult] = await Promise.all([
-        response.json() as Promise<{ config?: unknown; configVersion?: number; error?: string }>,
-        propsResponse.json() as Promise<{ props?: RoomLayoutProp[]; configVersion?: number; error?: string }>,
-      ]);
-      if (!response.ok || !result.config) throw new Error(result.error ?? "Could not load the office map.");
-      if (!propsResponse.ok || !Array.isArray(propsResult.props)) throw new Error(propsResult.error ?? "Could not load the office props.");
-      const layout = { ...readRoomLayout(result.config), props: propsResult.props };
-      setNewRoom(null);
-      setMapTool(null);
-      setSelectedDeskZoneId(null);
-      setMapPropsConfigVersion(propsResult.configVersion ?? 1);
-      mapEditor.open(layout, result.configVersion ?? 1);
-      heldKeysRef.current.clear();
-      sendMovementInput({ x: 0, z: 0, sprint: false });
-      ui.open(null);
-    } catch (cause) {
-      roomRef.current?.send("map-edit-lock", { active: false });
-      setLobbyError(plainText(cause, "Could not load the office map."));
-    }
-    finally { setLobbyBusy(false); }
-  };
+  const loadMapForEditing = (office: Office) => openMapEditorSource({
+    lock: mapEditorLock, lease: mapEditorLock.capture(), capture: editors.captureRead, accept: (ticket, result) => result.desksVersion >= mapServerVersionRef.current && editors.acceptRead(ticket, result.layoutKind), current: editors.currentRead,
+    read: () => loadEditorMap(endpoint, office.id),
+    failed: (cause) => { if (cause instanceof EditorSourceChangedError) ui.tell(["editor.openChanged"], { problem: true }); else setLobbyError(plainText(cause, "Could not load the office map.")); },
+    opened: (result) => {
+      setLobbyError(null); setNewRoom(null); setMapTool(null); setSelectedDeskZoneId(null);
+      recordMapServerVersion(Math.max(mapServerVersionRef.current, result.desksVersion)); setServerMapLayout(result.layout);
+      setMapPropsConfigVersion(result.propsVersion);
+      mapEditor.open(result.layout, result.version, result.layoutKind);
+      heldKeysRef.current.clear(); sendMovementInput({ x: 0, z: 0, sprint: false }); ui.open(null);
+    },
+  });
 
   const checkPlatformFeature = async (feature: "mapEditing" | "propEditing") => {
     try {
@@ -1246,19 +1223,24 @@ export function OfficeApp() {
 
   const enterModifyPropsMode = async () => {
     if (!activeOffice || !officeMapLayout || modifyPropsBusy) return;
-    if (!await checkPlatformFeature("propEditing")) return;
+    const ticket = editors.captureRead();
+    if (!await checkPlatformFeature("propEditing") || !editors.acceptRead(ticket, ticket.layoutKind)) return;
     setModifyPropsBusy(true);
     setModifyPropsError(null);
     try {
-      const result = await requestJson<{ props?: RoomLayoutProp[]; configVersion?: number }>(`${endpoint}/offices/${activeOffice.id}/props`, { failure: "Could not load office props." });
-      if (!Array.isArray(result.props)) throw new Error("Could not load office props.");
-      setModifyPropsVersion(result.configVersion ?? 1);
+      const result = await readAcceptedEditorSource({ read: () => loadEditorMap(endpoint, activeOffice.id), current: () => editors.currentRead(ticket),
+        accept: value => value.desksVersion >= mapServerVersionRef.current && editors.acceptRead(ticket, value.layoutKind) });
+      if (!result) return;
+      recordMapServerVersion(Math.max(mapServerVersionRef.current, result.desksVersion)); setServerMapLayout(result.layout);
+      setModifyPropsVersion(result.propsVersion);
       setSelectedModifyPropId(null);
       setInHand(EMPTY_HAND);
-      furnitureEditor.open(result.props);
+      furnitureEditor.open(result.layout.props, 1, result.layoutKind);
       ui.open(null);
     } catch (cause) {
-      setLobbyError(plainText(cause, "Could not load office props."));
+      if (!editors.currentRead(ticket)) return;
+      if (cause instanceof EditorSourceChangedError) ui.tell(["editor.openChanged"], { problem: true });
+      else setLobbyError(plainText(cause, "Could not load office props."));
     } finally { setModifyPropsBusy(false); }
   };
 
@@ -1574,7 +1556,7 @@ export function OfficeApp() {
         rejoin.joined();
         appUpdate.check();
         // After a lost line an editor is still open with its work: ask for the right to edit again.
-        if (mapEditor.opened()) room.send("map-edit-lock", { active: true });
+        if (mapEditor.showing()) room.send("map-edit-lock", { active: true });
         setStatus("connected"); setEnteredOfficeId(connectionOfficeId);
         setConnectionProblem(null);
 
@@ -1673,7 +1655,7 @@ export function OfficeApp() {
         officeMapSchedulerRef.current?.cancel();
         lastServerMapRef.current = null;
         const officeMapScheduler = createLeadingTrailingScheduler<{ state: ServerMapState; desksVersion: number }>(({ state, desksVersion }) => {
-          if (desksVersion < mapServerVersionRef.current) return;
+          if (desksVersion < mapServerVersionRef.current || !editors.matchesLayout(readOfficeLayoutKind(state.config)!)) return;
           const incomingLayout = readRoomLayout(state.config);
           setServerMapLayout((current) => sameRoomLayout(current, incomingLayout) ? current : incomingLayout);
           // Unsaved work stays as it is; only the owners of desks are taken over, because they are nobody's edit.
@@ -1685,6 +1667,7 @@ export function OfficeApp() {
         const receiveMap = (payload: unknown) => {
           const state = readOfficeMapMessage(payload);
           if (!state || state.desksVersion < mapServerVersionRef.current) return;
+          editors.receiveLayoutKind(readOfficeLayoutKind(state.config)!, connectionOfficeId);
           lastServerMapRef.current = state;
           recordMapServerVersion(state.desksVersion);
           // Every layout change rebuilds the 3D scene, so a burst of saves is applied
@@ -1731,9 +1714,10 @@ export function OfficeApp() {
           setMapEditLockRequestPending(false);
           if (typeof payload !== "object" || payload === null || !("granted" in payload)) return;
           if (payload.granted === true) {
-            if (mapEditor.opened()) return; // The line came back and the draft is still open.
+            const lease = mapEditorLock.grant(room);
+            if (mapEditor.showing()) { mapEditorLock.own(lease); return; } // The line came back and the draft is still open.
             if (activeOfficeRef.current) void loadMapForEditing(activeOfficeRef.current);
-            else room.send("map-edit-lock", { active: false });
+            else mapEditorLock.release();
             return;
           }
           const editor = "editorUsername" in payload && typeof payload.editorUsername === "string" ? payload.editorUsername : null;
@@ -1834,6 +1818,7 @@ export function OfficeApp() {
         });
         room.onLeave((code, reason) => {
           console.info(LEAVE_EVENT_LABEL, { roomId: room.roomId, sessionId: room.sessionId, code, reason });
+          mapEditorLock.left(room);
           if (disposed) return;
           lineEnded = true;
           stopMapLoader?.();
@@ -1942,6 +1927,8 @@ export function OfficeApp() {
   const passwordDialog = changePasswordOpen && <PasswordDialog<AuthUser> endpoint={endpoint} username={authUser.username} onChanged={setAuthUser} onClose={() => setChangePasswordOpen(false)} />;
 
   const manageOfficeDialog = managingOffice && <ManageOfficeDialog key={managingOffice.id} endpoint={endpoint} office={managingOffice} username={authUser.username} onClose={() => setManagingOffice(null)} onInvited={() => void reloadOffices()}
+          onMapChanged={() => { if (activeOffice?.id === managingOffice.id) { reloadVisibleMap(); roomRef.current?.send("request-office-map", {}); } }}
+          onLocate={activeOffice?.id === managingOffice.id ? point => { mapControlsRef.current.show("2d"); locateRequestRef.current = { center: point, requestId: performance.now() }; setManagingOffice(null); } : undefined}
           onChange={(changed) => { setManagingOffice(changed); setOffices((current) => current.map((office) => office.id === changed.id ? changed : office)); setActiveOffice((open) => open?.id === changed.id ? changed : open); }}
           onDeleted={(officeId, warning) => { setEntryNotice({ kind: "officeDeleted", title: say("notice.officeDeleted.named", { name: managingOffice.name }), more: warning }); setOffices((current) => current.filter((office) => office.id !== officeId)); if (activeOffice?.id === officeId || localStorage.getItem("gammyverse.activeOfficeId") === officeId) clearSelectedOffice(); setManagingOffice(null); }} />;
 
@@ -2073,7 +2060,7 @@ export function OfficeApp() {
       <p className="screen-reader-only">{sayNow("keys.howToWalk")}</p>
       {featureDisabledDialog && <CalmDialog width="narrow" title={sayNow(featureDisabledDialog === "mapEditing" ? "off.map" : "off.furnish")} onClose={() => setFeatureDisabledDialog(null)}><p>{sayNow("off.why")}</p></CalmDialog>}
       <LeaveQuestionDialog guard={leaveGuard} />
-      <StoredWorkOffer editor={mapEditor} names={changeNames} onClose={() => roomRef.current?.send("map-edit-lock", { active: false })} />
+      <StoredWorkOffer editor={mapEditor} names={changeNames} />
       <StoredWorkOffer editor={furnitureEditor} names={furnitureNames} />
       {!mapEditMode && !modifyPropsOpen && (mapEditor.note ?? furnitureEditor.note) && <div className="editor-toast" role="status">{mapEditor.note ?? furnitureEditor.note}</div>}
       {modifyPropsBusy && <FullScreenLoading label={say("wait.furniture")} />}

@@ -9,6 +9,7 @@ export interface MovementInput {
   z: number;
   sprint?: boolean;
   facingYaw?: number;
+  moveSeq?: number;
 }
 
 /** Keeps only the latest intent; callers retry it on the next heartbeat. */
@@ -18,13 +19,22 @@ export class InputSendGate {
 
   take(input: MovementInput, nowMs: number): MovementInput | null {
     const elapsedMs = nowMs - this.lastSentAtMs;
-    if (elapsedMs < INPUT_MIN_INTERVAL_MS) return null;
-    const changed = !this.lastSentInput || input.x !== this.lastSentInput.x
-      || input.z !== this.lastSentInput.z || Boolean(input.sprint) !== Boolean(this.lastSentInput.sprint)
-      || input.facingYaw !== this.lastSentInput.facingYaw;
+    const stopping = this.lastSentInput !== null && (this.lastSentInput.x !== 0 || this.lastSentInput.z !== 0) && input.x === 0 && input.z === 0;
+    if (!stopping && elapsedMs < INPUT_MIN_INTERVAL_MS) return null;
+    const changed =
+      !this.lastSentInput ||
+      input.x !== this.lastSentInput.x ||
+      input.z !== this.lastSentInput.z ||
+      Boolean(input.sprint) !== Boolean(this.lastSentInput.sprint) ||
+      input.facingYaw !== this.lastSentInput.facingYaw;
     if (!changed && elapsedMs < INPUT_HEARTBEAT_INTERVAL_MS) return null;
     this.lastSentInput = { ...input };
     this.lastSentAtMs = nowMs;
     return input;
   }
+}
+
+/** A zero acknowledgment means that no numbered movement has been received yet. */
+export function isMovementSequence(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
 }

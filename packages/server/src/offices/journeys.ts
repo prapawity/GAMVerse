@@ -353,6 +353,6 @@ export class Journeys {
   }
 
   private send({ sessionId, aim, options, personName }: Journey, status: JourneyStatus) {
-    this.room.send(sessionId, { ...status, aim: aim.kind, ...(personName ? { name: personName } : {}), ...(options.requestId ? { requestId: options.requestId } : {}) });
+    this.room.send(sessionId, { ...status, ...(status.status === "started" ? { lastMoveSeq: this.room.player(sessionId)?.lastMoveSeq ?? 0 } : {}), aim: aim.kind, ...(personName ? { name: personName } : {}), ...(options.requestId ? { requestId: options.requestId } : {}) });
   }
 }

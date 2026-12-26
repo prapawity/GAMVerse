@@ -1,0 +1,37 @@
+/* Only the office's last entry step. Settings and all other entry cards keep their existing layout. */
+.e-way-in > .e-card.is-wide { width: min(100%, 72rem); min-height: 0; max-height: 100%; }
+.e-way-in .e-card-body { gap: var(--s3); overscroll-behavior: contain; scrollbar-gutter: stable; }
+.way-in-device-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5); min-width: 0; }
+.way-in-preview, .way-in-options, .way-in-options > div:first-child { display: grid; align-content: start; gap: var(--s3); min-width: 0; }
+.e-way-in .e-check .k-tile { height: 160px; max-height: 160px; aspect-ratio: auto; }
+.e-way-in .e-check .k-tile > :is(video, img, canvas) { object-fit: contain; }
+.way-in-options .f-device { grid-template-columns: 8rem minmax(0, 1fr); align-items: center; gap: var(--s3); }
+.e-way-in .e-card > footer:focus-visible { outline: 3px solid var(--focus); outline-offset: -4px; }
+.e-way-in .way-in-scroll { flex: 1 0 100%; }
+.e-way-in .way-in-scroll[hidden] { display: none; }
+.e-way-in .way-in-scroll > .k-btn { width: 100%; }
+@media (max-width: 960px) {
+  .way-in-device-columns { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .way-in-options .f-device { grid-template-columns: minmax(0, 1fr); }
+  .e-middle.e-way-in { padding: var(--s2); gap: var(--s2); }
+  .e-way-in::before, .e-way-in::after { display: none; }
+  .e-way-in .e-card-body { padding: var(--s4); }
+  .e-way-in .e-card > footer { gap: var(--s2); padding: var(--s2) var(--s4); }
+  .e-way-in .e-card > footer > .k-btn { flex: 1 1 0; min-width: 0; }
+}
+@media (max-height: 480px) {
+  .e-middle.e-way-in { padding-block: var(--s1); }
+  .e-way-in .e-card-body { padding-block: var(--s3); gap: var(--s2); }
+}
+@media (max-width: 480px) {
+  .e-way-in .e-card > footer > .k-btn > .k-icon { display: none; }
+  .e-way-in .e-card > footer > .k-btn { padding-inline: .6rem; }
+  .e-way-in .e-card > footer > .is-main { flex: 1.5 1 0; }
+  .e-way-in .e-card > footer > .k-btn > .k-words { overflow-wrap: normal; }
+}
+@media (max-height: 480px) {
+  .e-way-in .e-card > footer { flex-wrap: nowrap; align-items: stretch; }
+  .e-way-in .way-in-scroll { display: flex; flex: 1 1 0; min-width: 0; }
+  .e-way-in .way-in-scroll > .k-btn { min-height: 3.375rem; padding-inline: .4rem; }
+  .e-way-in .e-card > footer > .k-btn { flex: 1 1 0; }
+}

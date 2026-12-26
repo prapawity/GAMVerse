@@ -1,3 +1,6 @@
+import type { CharacterModelId, PlayerSnapshot } from "./controls/worldPlayerSnapshot";
+import { PersonSignalFrames } from "./people/personSignals";
+import type { ManualMovement } from "./manualMovement";
 import { loadCivicForestThicket, isCivicForestThicket } from "./civicForest";
 import { mountedVehicleHoverHeightM } from "./vehicles/aerialHover";
 import { BlasterModels } from "./weapons/blasterModels";
@@ -14,9 +17,9 @@ import { createSceneRenderer, releaseSceneRenderer } from "./sceneRenderer";
 import { renderQualitySettings, SHADOW_REFRESH_INTERVAL_MS } from "./renderQuality";
 import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
-import { defaultWallFinish, groundHeight, isComputerSeat, isRoomPropBed, snapPropCenterToGrid, teamHouses, zoneAtWithExitMargin } from "@gammyverse/shared";
+import { defaultWallFinish, groundHeight, isComputerSeat, snapPropCenterToGrid, teamHouses, zoneAtWithExitMargin } from "@gammyverse/shared";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
-import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
+import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { placementFeedback } from "./placementFeedback";
@@ -53,7 +56,10 @@ import { createTeamZoneLabels, showsZoneOutlines, zoneSign, zoneSignPlace } from
 import { makeSign } from "./signTexture";
 import { NameTags3d, type TaggedPerson } from "./people/nameTags3d";
 import { applyAvatarDance, restoreAvatarDance } from "./avatarDanceVisual";
-import { updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
+import { SEATED_ROOT_OFFSET_M, updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
+import { avatarSeat, CHAIR_SEAT_M } from "./people/chairSeat";
+import { setGhostModelOpacity } from "./people/ghostOpacity";
+import { showRollingChair } from "./people/chairModel";
 import { advanceStride, personActivity } from "./people/personActivity";
 import { advanceDeferredAvatarPosition, createAvatarModelVisual, giveToHold, jumpHasExpired, shouldCreateAvatarRoot, shouldLoadAvatarModel, showFigure, type AvatarAnimationState } from "./avatarModelVisual";
 import { advanceWorldAnimationPhase, updateWorldAnimationMixer, worldFramePolicy } from "./worldFramePolicy";
@@ -91,8 +97,6 @@ import { openingMapView, rememberMapView } from "./map2d/mapViewPreference";
 import { mountMap2dWithoutWebgl } from "./map2d/map2dNoWebgl";
 import { rememberWebglFailure, retryWebglAfterReload, webglFailedInThisTab } from "./webglFailureSession";
 import { smoothAvatarPose, avatarPoseBlend } from "./map2d/avatarPoseSmoother";
-import { OwnWalkBridge } from "./ownWalkBridge";
-import { heldWalkSpeedMps } from "./camera/heldMovement";
 import { registerMap2dShortcut } from "./map2d/map2dShortcut";
 import { applyCameraView } from "./camera/cameraView";
 import { locateMap2d, type Map2dLocateRequest } from "./map2d/map2dInput";
@@ -115,9 +119,6 @@ import { diffProps, isIncrementalProp, sceneStructureLayout, sceneStructureSigna
 import { createInstancedSceneryBatches, isInstancedScenery } from "./instancedScenery";
 import { changedSceneryGroups, planScenery } from "./props/sceneryPlan";
 
-type CharacterModelId = KenneyCharacterId | `custom-${string}`;
-type PlayerStatus = UserStatus;
-type PlayerSnapshot = { x: number; z: number; rotation: number; username: string; displayName: string; isMaintainer?: boolean; characterId: CharacterModelId; petId?: string; weaponId?: KenneyBlasterId | ""; vehicleId?: string; vehicleMode?: "" | "manual" | "auto"; vehiclePropId?: string; vehiclePropX?: number; vehiclePropZ?: number; vehiclePropRotation?: number; sittingPropId?: string; dancing?: boolean; status?: PlayerStatus; handRaised?: boolean; presence?: "online" | "away"; hasDetailedPosition?: boolean };
 type RoomPortalVisual = { roomKey: string; name: string; x: number; z: number; isLocked: boolean };
 type BlasterVector = { x: number; y: number; z: number };
 type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: BlasterVector; end: BlasterVector };
@@ -200,42 +201,12 @@ interface Props {
   blasterEventsRef?: MutableRefObject<BlasterShotEvent[]>;
   jumpStartedAtRef?: MutableRefObject<Map<string, number>>;
   onJump?: () => void;
+  manualMovementRef?: { current: ManualMovement };
   onVehicleInteract?: (vehicleId: KenneyVehicleId | "", propId?: string) => void;
   onLookChange?: (look: MapLook) => void;
   onFirstPersonChange?: (on: boolean) => void;
   /** Whose card is open; at eye level their name gets a frame. */
   selectedPlayerId?: string | null;
-}
-
-const ghostMaterialOverrides = new WeakMap<THREE.Mesh, { original: THREE.Material | THREE.Material[]; faded: THREE.Material[] }>();
-const ghostModelOpacity = new WeakMap<THREE.Object3D, boolean>();
-
-function setGhostModelOpacity(model: THREE.Object3D, enabled: boolean) {
-  if (ghostModelOpacity.get(model) === enabled) return;
-  model.traverse((object) => {
-    if (!(object instanceof THREE.Mesh)) return;
-    let override = ghostMaterialOverrides.get(object);
-    if (enabled) {
-      if (!override) {
-        const original = object.material;
-        const originals = Array.isArray(original) ? original : [original];
-        const faded = originals.map((material) => material.clone());
-        override = { original, faded };
-        ghostMaterialOverrides.set(object, override);
-        object.material = Array.isArray(original) ? faded : faded[0]!;
-      }
-      for (const material of override.faded) {
-        material.transparent = true;
-        material.opacity = 0.4;
-        material.depthWrite = false;
-      }
-    } else if (override) {
-      object.material = override.original;
-      for (const material of override.faded) material.dispose();
-      ghostMaterialOverrides.delete(object);
-    }
-  });
-  ghostModelOpacity.set(model, enabled);
 }
 
 type CampusFloorId = 0;
@@ -414,12 +385,7 @@ function disposeAvatar(avatar: THREE.Group) {
       object.material.dispose();
     } else if (object instanceof THREE.Mesh) {
       if (object instanceof THREE.SkinnedMesh) object.skeleton.dispose();
-      const ghostOverride = ghostMaterialOverrides.get(object);
-      if (ghostOverride) {
-        object.material = ghostOverride.original;
-        ghostOverride.faded.forEach((material) => material.dispose());
-        ghostMaterialOverrides.delete(object);
-      }
+      setGhostModelOpacity(object, false);
       if (object.userData.sharedKenneyAvatarResources) return;
       object.geometry.dispose();
       const materials = Array.isArray(object.material) ? object.material : [object.material];
@@ -768,7 +734,7 @@ function snapCampusPropPointInZone(
 
 const NO_KEYS: ReadonlySet<string> = new Set();
 
-export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, locateRequestRef, travelDestination = null, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, onFirstPersonChange, selectedPlayerId = null, controlsRef, freeBoxRef, onLookChange }: Props) {
+export function WorldCanvas({ manualMovementRef, activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, proximityGroupIdRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, map2dViewRef, locateRequestRef, travelDestination = null, propsConfigVersion = 0, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, onVehicleInteract, onFirstPersonChange, selectedPlayerId = null, controlsRef, freeBoxRef, onLookChange }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const currentPrivateZoneIdRef = useRef(currentPrivateZoneId);
   currentPrivateZoneIdRef.current = currentPrivateZoneId;
@@ -1011,6 +977,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const smoothProximityDomes = createDomeSmoothers();
     const proximityTopology = new ProximityDomeTopologyCache();
     const proximityOnlinePoints = new Map<string, PlayerSnapshot>();
+    const signalFrames = new PersonSignalFrames<PlayerSnapshot>();
     const showMap2dFallback = () => {
       setWebglUnavailable(true);
       setMap2dView("2d", false);
@@ -1039,7 +1006,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           }
           lastLocateRequestRef.current = locate.requestId;
         }
-        const fallbackPlayers = playersRef.current;
+        const fallbackPlayers = signalFrames.frame(manualMovementRef?.current.frame(playersRef.current, localSessionIdRef.current, fullLayoutRef.current, nowMs) ?? playersRef.current, nowMs, reducedMotionPreference.matches);
         const fallbackLocalId = localSessionIdRef.current;
         const fallbackZones = roomLayout?.zones ?? [];
         const fallbackOnlinePoints = writeProximityDomePoints(proximityOnlinePoints, fallbackPlayers,
@@ -1060,7 +1027,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         widthM: mapWorld.width, depthM: mapWorld.depth, configVersion: propsConfigVersion,
         projection: { center: map2dCenterRef.current, pxPerM: cameraStateRef.current.map2dScalePxPerM,
           widthPx: host.clientWidth, heightPx: host.clientHeight, dpr: window.devicePixelRatio || 1 },
-        players: playersRef.current, localId: localSessionIdRef.current,
+        players: fallbackPlayers, authoritativeLocal: localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined, localId: localSessionIdRef.current,
         speaking: speakingUsernamesRef?.current ?? new Set<string>(),
         decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs, deltaS, reduceMotion: reducedMotionPreference.matches,
         destination: travelDestinationRef.current,
@@ -1112,7 +1079,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     map2dCanvasRef.current = map2dCanvas;
     const destinationBeacon = createWorldDestinationBeacon(host, scene);
     const socialOverlay = new WorldSocialOverlay(host, scene);
-    const map2dRenderer = new Map2dRenderer(map2dCanvas, map2dListener), walkBridge = new OwnWalkBridge();
+    const map2dRenderer = new Map2dRenderer(map2dCanvas, map2dListener);
     const removeMap2dShortcut = registerMap2dShortcut(window, {
       state: () => ({ paused: appPausedRef.current, buildMode: buildModeRef.current, mapEditMode: mapEditModeRef.current }),
       toggle: toggleMap2d,
@@ -2545,7 +2512,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const stopJumpKey = registerJumpKey(window, (focused) => {
       if (appPausedRef.current || buildModeRef.current || mapEditModeRef.current || cameraStateRef.current.mode === "map2d" || focused?.closest("[role='dialog']")) return;
       const player = playersRef.current.get(localSessionIdRef.current ?? "");
-      if (player && !player.vehicleId && !player.sittingPropId) buildCallbacksRef.current.onJump?.();
+      if (player && !player.vehicleId && !player.sittingPropId && !player.rollingChair) buildCallbacksRef.current.onJump?.();
     });
     const onMapEditKeyDown = (event: KeyboardEvent) => {
       if (isKeyChord(event) || !mapEditModeRef.current || !mapEditMovementCodes.has(event.code)) return;
@@ -2698,10 +2665,10 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         });
         roomPortalMeshes.delete(roomKey);
       }
-      const localId = localSessionIdRef.current, heldNow = heldKeysRef?.current ?? NO_KEYS;
-      const players = walkBridge.frame(playersRef.current, localId, heldNow, hasCameraMovement(heldNow), fullLayoutRef.current, performance.now(), heldWalkSpeedMps(heldNow, firstPersonViewRef.current && !map2dViewRef?.current));
+      const localId = localSessionIdRef.current;
+      const players = signalFrames.frame(manualMovementRef?.current.frame(playersRef.current, localId, fullLayoutRef.current, performance.now()) ?? playersRef.current, performance.now(), reduceMotion);
 
-      const localPlayer = localId ? players.get(localId) : undefined;
+      const localPlayer = localId ? players.get(localId) : undefined, authoritativeLocal = localId ? playersRef.current.get(localId) : undefined;
       let sharedDomes: DomeEntry[] = [];
       if (!mapEditModeRef.current && localId && players.has(localId)) {
         // The server leaves anyone inside a private/meeting zone out of proximity chat, so no dome there.
@@ -2780,8 +2747,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         // A just-exited car is parked at its driver's position and remains usable there.
         const canInteract = !occupant && (!occupiedVehiclePropIds.has(prop.id) || Boolean(parkedAt));
         if (localPlayer && !localPlayer.vehicleId && canInteract) {
-          const dx = localPlayer.x - (parkedAt?.vehiclePropX ?? prop.x);
-          const dz = localPlayer.z - (parkedAt?.vehiclePropZ ?? prop.z);
+          const dx = (authoritativeLocal?.x ?? Infinity) - (parkedAt?.vehiclePropX ?? prop.x);
+          const dz = (authoritativeLocal?.z ?? Infinity) - (parkedAt?.vehiclePropZ ?? prop.z);
           const distance = Math.hypot(dx, dz);
           if (distance < nearestDistance) {
             nearestDistance = distance;
@@ -2830,9 +2797,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const offsetZ = campusOverviewRef.current ? mapWorld.depth / 2 : 0;
           let current = positions.get(id);
           if (!current) { current = new THREE.Vector3(player.x + offsetX, 0, player.z + offsetZ); positions.set(id, current); }
-          const moving = advanceDeferredAvatarPosition(current, { x: player.x + offsetX, z: player.z + offsetZ }, delta, id === localId);
-          const sprinting = id === localId && Boolean(heldKeysRef?.current.has("ShiftLeft") || heldKeysRef?.current.has("ShiftRight"));
-          if (id === localId) updateFootstepSound(moving && !player.vehicleId && !player.sittingPropId, sprinting, delta);
+          const moving = advanceDeferredAvatarPosition(current, { x: player.x + offsetX, z: player.z + offsetZ, manualMoving: player.manualMoving }, delta, id === localId);
+          if (id === localId) updateFootstepSound(moving && !player.vehicleId && !player.sittingPropId && !player.rollingChair);
           if (id === localId) localVehicleMoving = moving && Boolean(player.vehicleId);
           const jumpStartedAt = jumpStartedAtRef?.current.get(id);
           if (jumpStartedAt !== undefined && jumpHasExpired(jumpStartedAt, now, JUMP_DURATION_MS)) jumpStartedAtRef?.current.delete(id);
@@ -2913,44 +2879,38 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         }
 
         const current = positions.get(id)!;
-        const sittingReference = player.sittingPropId ? parseRoomPropSeatReference(player.sittingPropId) : undefined;
-        const sittingProp = sittingReference ? fullLayoutRef.current?.props.find((prop) => prop.id === sittingReference.propId) : undefined;
-        const sittingDefinition = sittingProp ? ROOM_PROP_CATALOG.find((item) => item.asset === sittingProp.asset) : undefined;
-        const lying = Boolean(sittingProp && isRoomPropBed(sittingProp.asset));
-        const sittingAnchor = sittingProp && sittingReference
-          ? roomPropSeatAnchors(sittingProp, sittingDefinition, renderedPropScales.get(sittingProp.id) ?? 1).find((anchor) => anchor.index === sittingReference.seatIndex)
-          : undefined;
+        const { sittingProp, sittingAnchor, lying } = avatarSeat(player.sittingPropId, fullLayoutRef.current?.props, renderedPropScales);
+        const riding = Boolean(player.rollingChair), seated = Boolean(sittingProp) || riding;
         const campusOffset = campusOverviewRef.current ? mapWorld.width / 2 : 0;
         const renderX = sittingAnchor ? sittingAnchor.x + campusOffset : player.x + campusOffset;
         const renderZ = sittingAnchor ? sittingAnchor.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0) : player.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0);
-        const moving = !sittingProp && Math.hypot(renderX - current.x, renderZ - current.z) > 0.008;
-        const sprinting = id === localId && Boolean(heldKeysRef?.current.has("ShiftLeft") || heldKeysRef?.current.has("ShiftRight"));
-        if (id === localId) updateFootstepSound(moving && !vehicleId && !sittingProp, sprinting, delta);
+        const moving = player.manualMoving !== false && !seated && Math.hypot(renderX - current.x, renderZ - current.z) > 0.008;
+        if (id === localId) updateFootstepSound(moving && !vehicleId && !seated);
         if (id === localId) localVehicleMoving = moving && Boolean(vehicleId);
         const animation = avatarAnimations.get(id);
-        const dancing = Boolean(player.dancing) && !moving && !sittingProp && !vehicleId;
+        const dancing = Boolean(player.dancing) && !moving && !seated && !vehicleId;
         if (framePolicy.update3dAnimation && animation) restoreAvatarDance(animation, dancing);
         const drawsFigure = framePolicy.update3dAnimation && animation?.person;
         if (drawsFigure && moving) animation.phase = advanceStride(animation.phase, Math.hypot(renderX - current.x, renderZ - current.z) * avatarPoseBlend(delta, id === localId), delta);
         // The figure and the own hands in first person follow the same activity.
-        const activity = personActivity({ moving, sprinting, seated: Boolean(sittingProp), working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, talking: Boolean(speakingBubble?.visible), stride: animation?.phase ?? 0 });
+        const activity = personActivity({ moving, seated, working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, talking: Boolean(speakingBubble?.visible), thing: player.thing, gesture: player.gesture, stride: animation?.phase ?? 0 });
         if (drawsFigure) drawsFigure.update(activity, delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
-        if (id === localId) firstPerson.follow({ seatId: player.sittingPropId ?? "", seatFacingRad: sittingAnchor?.facingRad, characterId: avatarCharacterIds.get(id) ?? "", activity });
+        if (id === localId) firstPerson.follow({ seatId: riding ? "rolling" : player.sittingPropId ?? "", seatFacingRad: sittingAnchor?.facingRad, characterId: avatarCharacterIds.get(id) ?? "", activity });
         if (framePolicy.update3dAnimation && animation?.proceduralRig) {
           const idleEnabled = idleAnimationsEnabledRef.current;
           const rigMoving = moving && !sittingProp && !vehicleId;
           animation.phase = advanceWorldAnimationPhase(framePolicy, animation.phase, delta * motionScale,
-            rigMoving ? (sprinting ? 12 : 8) : idleEnabled ? 1.8 : 0);
-          updateProceduralHumanoidRig(animation.proceduralRig, animation.phase, rigMoving, sprinting, idleEnabled);
-          animation.model.position.y = (animation.danceBasePosition?.y ?? animation.model.position.y) + (rigMoving ? Math.max(0, Math.sin(animation.phase * 2)) * 0.018 : 0);
+            rigMoving ? 8 : idleEnabled ? 1.8 : 0);
+          updateProceduralHumanoidRig(animation.proceduralRig, animation.phase, rigMoving, riding, idleEnabled);
+          animation.model.position.y = (animation.danceBasePosition?.y ?? animation.model.position.y) + (riding ? SEATED_ROOT_OFFSET_M : rigMoving ? Math.max(0, Math.sin(animation.phase * 2)) * 0.018 : 0);
         }
         if (framePolicy.update3dAnimation && animation?.mixer) {
           const idleEnabled = idleAnimationsEnabledRef.current;
           const targetAction = dancing && animation.danceAction
             ? animation.danceAction
-            : sittingProp && !lying
+            : seated && !lying
             ? animation.sitAction ?? (idleEnabled ? animation.idleAction : undefined)
-            : moving ? (sprinting ? animation.runAction ?? animation.walkAction : animation.walkAction) : idleEnabled ? animation.idleAction : undefined;
+            : moving ? animation.walkAction : idleEnabled ? animation.idleAction : undefined;
           if (targetAction !== animation.currentAction) {
             animation.currentAction?.fadeOut(0.18);
             targetAction?.reset().fadeIn(0.18).play();
@@ -2960,7 +2920,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         } else if (framePolicy.update3dAnimation && animation?.proceduralMotion) {
           const animateIdle = idleAnimationsEnabledRef.current;
           animation.phase = advanceWorldAnimationPhase(framePolicy, animation.phase, delta * motionScale,
-            dancing ? 7 : moving ? (sprinting ? 12 : 8) : animateIdle ? 2.4 : 0);
+            dancing ? 7 : moving ? 8 : animateIdle ? 2.4 : 0);
           animation.model.position.y = dancing ? Math.abs(Math.sin(animation.phase)) * 0.09 : moving || animateIdle ? Math.sin(animation.phase) * 0.018 : 0;
           animation.model.rotation.z = dancing ? Math.sin(animation.phase * 0.5) * 0.12 : moving ? Math.sin(animation.phase * 0.5) * 0.06 : animateIdle ? Math.sin(animation.phase) * 0.012 : 0;
           animation.model.rotation.y = dancing ? Math.sin(animation.phase * 0.5) * 0.22 : 0;
@@ -2970,7 +2930,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
             fallback.body.position.y = 0.07 + (moving ? Math.max(0, Math.sin(animation.phase)) * 0.045 : animateIdle ? Math.max(0, Math.sin(animation.phase)) * 0.012 : 0);
             fallback.body.rotation.z = dancing ? Math.sin(animation.phase) * 0.14 : stride * 0.035;
             fallback.head.rotation.z = dancing ? -Math.sin(animation.phase) * 0.12 : moving ? -stride * 0.035 : animateIdle ? Math.sin(animation.phase) * 0.012 : 0;
-            const strideAmount = sprinting ? 0.42 : 0.24;
+            const strideAmount = 0.24;
             fallback.leftArm.rotation.x = dancing ? Math.sin(animation.phase) * 0.75 : moving ? stride * strideAmount : 0;
             fallback.rightArm.rotation.x = dancing ? -Math.sin(animation.phase) * 0.75 : moving ? -stride * strideAmount : 0;
             fallback.leftLeg.rotation.x = dancing ? Math.sin(animation.phase * 0.5) * 0.35 : moving ? -stride * strideAmount * 1.15 : 0;
@@ -2984,7 +2944,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const blend = avatarPoseBlend(delta, id === localId);
         const rotationOffset = animation?.rotationOffset ?? Math.PI;
         const targetRotation = sittingProp ? (sittingAnchor?.facingRad ?? sittingProp.rotation) + (lying ? 0 : rotationOffset) : player.rotation + rotationOffset;
-        const pose = smoothAvatarPose({ x: current.x, z: current.z, rotation: avatar.rotation.y }, { x: renderX, z: renderZ, rotation: targetRotation }, delta, id === localId);
+        const pose = smoothAvatarPose({ x: current.x, z: current.z, rotation: avatar.rotation.y }, { x: renderX, z: renderZ, rotation: targetRotation, manualMoving: player.manualMoving }, delta, id === localId);
         current.x = pose.x;
         current.z = pose.z;
         avatar.position.x = current.x;
@@ -2994,10 +2954,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         if (jumpStartedAt !== undefined && jumpElapsedMs >= JUMP_DURATION_MS) jumpStartedAtRef?.current.delete(id);
         avatar.position.y = (sittingProp && sittingAnchor
           ? standsAt(sittingProp) + sittingAnchor.y
-          : climbing.follow(id, groundY(current.x, current.z), delta)) + (!sittingProp && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0);
-        // Seat the rig at the chair's seat height and face the same direction
-        // as the chair. Kenney's character packs include a native "sit" clip;
-        // keep the model's proportions intact while that pose is active.
+          : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? CHAIR_SEAT_M : !seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0);
+        if (framePolicy.update3dPresentation) showRollingChair(avatar, riding, rotationOffset, ghostSessionIdsRef.current.has(id));
         avatar.scale.y = 1;
         avatar.rotation.y = pose.rotation;
         // While mounted, keep the avatar hidden even when the vehicle is idle.
@@ -3355,7 +3313,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           const heightM = player.vehicleId ? VEHICLE_NAME_TAG_HEIGHT_M
             : bodyHeightM === undefined ? CHARACTER_NAME_TAG_HEIGHT_M : bodyHeightM + CHARACTER_NAME_TAG_CLEARANCE_M;
           return { text: playerName(player, id === localId ? worldLabels().you : null), local: id === localId, chosen: ownView.bigNames && id === selectedPlayerIdRef.current, status: player.status, handRaised: player.handRaised,
-            speaking: speaking?.has(player.username.trim().toLocaleLowerCase()), x: anchor.x, y: anchor.y + firstPerson.nameHeight(id, anchor, heightM, Boolean(player.sittingPropId)), z: anchor.z };
+            speaking: speaking?.has(player.username.trim().toLocaleLowerCase()), x: anchor.x, y: anchor.y + firstPerson.nameHeight(id, anchor, heightM, Boolean(player.sittingPropId || player.rollingChair)), z: anchor.z };
         };
         nameTags.frame(camera, host.clientWidth, host.clientHeight, Array.from(playersRef.current, ([id, player]) => [id, tagged(id, player)] as const), ownView.bigNames ? firstPerson.arrangeNames : undefined);
       }
@@ -3367,8 +3325,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         selectedPropIds: [selectedMapItemIdRef.current, ...(selectedMapItemIdsRef.current ?? [])].filter((id): id is string => Boolean(id)),
         visible: showMap2d, following: cameraStateRef.current.following, aside: asideRef.current(host, delta, reduceMotion), view: cameraStateRef.current.view, layout: fullLayoutRef.current, widthM: mapWorld.width, depthM: mapWorld.depth, configVersion: propsConfigVersion,
         projection: { center: map2dCenterRef.current, pxPerM: cameraStateRef.current.map2dScalePxPerM, widthPx: host.clientWidth, heightPx: host.clientHeight, dpr: window.devicePixelRatio || 1 },
-        players, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelDestinationRef.current, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
-      socialOverlay.frame({ camera, players: playersRef.current, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, heightAt: groundY, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
+        players, authoritativeLocal, localId, speaking: speakingUsernamesRef?.current ?? new Set<string>(), decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs: performance.now(), deltaS: delta, destination: travelDestinationRef.current, proximityDomes: sharedDomes }) ?? map2dCenterRef.current;
+      socialOverlay.frame({ camera, players, authoritativeLocal: localId ? playersRef.current.get(localId) : undefined, decorations: map2dDecorationsRef?.current ?? [], localId, layout: fullLayoutRef.current, offsetX: campusOverviewRef.current ? mapWorld.width / 2 : 0, offsetZ: campusOverviewRef.current ? mapWorld.depth / 2 : 0, heightAt: groundY, visible: framePolicy.update3dOverlays, nowMs: performance.now() });
       if (framePolicy.renderThreeScene) {
         // Static props and walls dominate the shadow map; refresh it a few times a second (avatars still move their
         // shadows) instead of re-rendering every caster into it every frame.

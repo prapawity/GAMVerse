@@ -303,7 +303,7 @@ then things to click, then the ground. Nothing is told by colour alone.
 ### Gestures and things in the hand reach the game
 The room now accepts requests for the poses and things in `shared/src/people`. One step, one PR:
 1. Done: Room (`offices/personSignals.ts`, called by `OfficeRoom`): messages "gesture" and "thing", checked with `isGestureId` and `isHandThingId`, limited in rate; state fields for the thing, the gesture and the time it began. Test: unknown ids are refused and change nothing.
-2. A menu built from `GESTURES` and `HAND_THINGS` in their groups, with `thingSprite` on the buttons and names in Thai and English.
+2. Done: The office reaction panel sends choices from `GESTURES` and `HAND_THINGS` by group, with `thingSprite` on item buttons and names in Thai and English. The map starts showing these choices in step 3.
 3. `WorldCanvas` hands both fields to the 2D map (`Map2dPlayer.thing`, `.gesture`) and to `PersonAnimator` (`personActivity`); the seconds count from the start time, so that the same gesture can begin again.
 
 ### Character and world improvements

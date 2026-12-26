@@ -29,3 +29,9 @@ test("deferred jump state expires at the normal animation deadline", () => {
   assert.equal(jumpHasExpired(100, 199, 100), false);
   assert.equal(jumpHasExpired(100, 200, 100), true);
 });
+
+test("deferred own-avatar corrections after release do not leave a tail of walking or footsteps", () => {
+  const current = { x: 1, z: 2 };
+  assert.equal(advanceDeferredAvatarPosition(current, { x: 1.2, z: 2.1, manualMoving: false }, 0.05, true), false);
+  assert.deepEqual(current, { x: 1.2, z: 2.1 });
+});

@@ -1,5 +1,4 @@
-import type { Position, WorldConfig } from "@gammyverse/shared";
-import { ghostCollisionWorld } from "./ghostCollision.js";
+import { ghostCollisionWorld, type Position, type WorldConfig } from "@gammyverse/shared";
 
 type Wall = WorldConfig["walls"][number];
 /** The part of the way, from 0 to 1, that lies between two parallel edges. */

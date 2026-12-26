@@ -14,6 +14,7 @@ export type Map2dPlayer = AvatarPose & {
   petId?: string;
   sittingPropId?: string;
   dancing?: boolean;
+  manualMoving?: boolean;
   /** Display-only height above the floor for seated and lying sprite placement. */
   renderElevationM?: number;
   vehicleId?: string;
@@ -26,7 +27,7 @@ export type Map2dPlayer = AvatarPose & {
 export type Map2dRenderedPlayer = Map2dPlayer & { visual: Map2dAvatarVisual };
 export type Map2dAvatarStep = {
   previousX: number; previousZ: number; x: number; z: number;
-  deltaS: number; sittingPropId?: string; dancing?: boolean;
+  deltaS: number; sittingPropId?: string; dancing?: boolean; manualMoving?: boolean;
 };
 const WALK_MIN_SPEED_M_PER_S = 0.03;
 const WALK_STRIDE_LENGTH_M = 1.6;
@@ -39,7 +40,7 @@ export function createMap2dAvatarVisual(sittingPropId?: string): Map2dAvatarVisu
 /** Distance-driven gait never changes the authoritative pose or schedules idle redraws. */
 export function advanceMap2dAvatarVisual(visual: Map2dAvatarVisual, step: Map2dAvatarStep): boolean {
   const distanceM = Math.hypot(step.x - step.previousX, step.z - step.previousZ);
-  const walking = step.deltaS > 0 && distanceM / step.deltaS > WALK_MIN_SPEED_M_PER_S;
+  const walking = step.manualMoving !== false && step.deltaS > 0 && distanceM / step.deltaS > WALK_MIN_SPEED_M_PER_S;
   const motion = step.sittingPropId ? "seated" : standingMotion(walking);
   const stridePhaseRad = motion === "walking"
     ? (visual.stridePhaseRad + Math.min(distanceM / WALK_STRIDE_LENGTH_M, step.deltaS * WALK_MAX_CYCLES_PER_S) * FULL_CIRCLE_RAD) % FULL_CIRCLE_RAD : 0;

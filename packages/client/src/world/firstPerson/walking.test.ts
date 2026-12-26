@@ -25,12 +25,12 @@ test("one walks at a calm pace, and a short press is one small step", () => {
   assert.equal(rest.pace, null, "and then one stands");
 });
 
-test("a walk gets going and stops softly, and never asks for more than the full pace", () => {
+test("a walk starts softly, releases immediately, and never asks for more than the full pace", () => {
   assert.ok(strength(stepWalk(null, AHEAD, false, 0)) < CALM_WALK_SHARE * 0.6, "no jolt");
   const brisk = hold(null, { right: 1, forward: 1 }, true, 1, 0);
   assert.ok(brisk.fastest <= 1 + 1e-9 && Math.abs(strength(brisk.pace) - 1) < 1e-9);
   const stop = hold(brisk.pace, NONE, false, 0.05, brisk.nowMs);
-  assert.ok(stop.pace && strength(stop.pace) < 1 && strength(stop.pace) > 0.3);
+  assert.equal(stop.pace, null, "releasing the final direction stops immediately");
   assert.equal(hold(brisk.pace, NONE, false, 0.5, brisk.nowMs).pace, null);
   assert.ok(strength(stepWalk(stop.pace, AHEAD, false, stop.nowMs + 60_000)) <= 1, "a long pause is no long step");
 });

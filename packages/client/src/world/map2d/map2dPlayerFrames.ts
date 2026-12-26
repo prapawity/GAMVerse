@@ -42,7 +42,7 @@ function updatePlayer(current: Map2dRenderedPlayer, target: Map2dPlayer, deltaS:
     current.rotation = target.rotation;
   }
   const visualChanged = advanceMap2dAvatarVisual(current.visual, {
-    previousX, previousZ, x: current.x, z: current.z, deltaS, sittingPropId: target.sittingPropId, dancing: animateDance && target.dancing && !target.vehicleId,
+    previousX, previousZ, x: current.x, z: current.z, deltaS, sittingPropId: target.sittingPropId, manualMoving: target.manualMoving, dancing: animateDance && target.dancing && !target.vehicleId,
   });
   writeMetadata(current, target);
   return visualChanged || metadataChanged || previousX !== current.x || previousZ !== current.z || previousRotation !== current.rotation;

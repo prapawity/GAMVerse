@@ -1,5 +1,3 @@
-import * as THREE from "three";
-
 // Deep space around the ship (PROJECT_DOCS.md, Spaceship theme). Painted once on a canvas: the 3D view uses it as
 // an equirectangular scene background (no geometry), the 2D view tiles a small star pattern outside the map.
 const PANORAMA_WIDTH_PX = 2048;
@@ -68,16 +66,6 @@ export function paintSpacePanorama(canvas: HTMLCanvasElement) {
   ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(px, py, pr + 2, Math.PI * 0.9, Math.PI * 1.6); ctx.stroke();
   return canvas;
-}
-
-let backgroundTexture: THREE.CanvasTexture | null = null;
-/** Shared equirectangular background; never disposed with a scene. */
-export function spaceBackgroundTexture(): THREE.Texture {
-  if (backgroundTexture) return backgroundTexture;
-  backgroundTexture = new THREE.CanvasTexture(paintSpacePanorama(document.createElement("canvas")));
-  backgroundTexture.mapping = THREE.EquirectangularReflectionMapping;
-  backgroundTexture.colorSpace = THREE.SRGBColorSpace;
-  return backgroundTexture;
 }
 
 let starTile: HTMLCanvasElement | null = null;

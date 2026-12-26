@@ -1,5 +1,5 @@
 import type { Map2dAvatarVisual } from "./map2dAvatarVisual";
-import { CHARACTER_MAX_HEIGHT_M, CHARACTER_MAX_WIDTH_M } from "../characterModelFit";
+import { CHARACTER_MAX_HEIGHT_M, CHARACTER_MAX_WIDTH_M } from "../characterDimensions";
 
 // Pictures of uploaded 3D models. (Our own characters are painted by personSprites.ts.) About 32 pixels per metre, the
 // same as everything else on the map, so that an uploaded model does not look like it comes from another game.

@@ -151,7 +151,7 @@ test("initial follow uses a worker route, tick repaths stay unique, and stop fen
   mock.method(console, "info", () => {});
   try {
     await room.onCreate({ officeId: OFFICE_ID });
-    const internals = room as unknown as { activeFollowsBySessionId: Map<string, { repathPending?: boolean }>; autoRoutes: Map<string, unknown>; step(dt: number): void };
+    const internals = room as unknown as { autoRoutes: Map<string, unknown>; step(dt: number): void };
     const follower = new PlayerState(); follower.presence = "online"; follower.x = 0; follower.z = 0;
     const target = new PlayerState(); target.presence = "online"; target.x = 5; target.z = 0; target.displayName = "Target";
     room.state.players.set(SESSION_ID, follower); room.state.players.set("target-session", target);
@@ -168,7 +168,6 @@ test("initial follow uses a worker route, tick repaths stay unique, and stop fen
     assert.deepEqual(targetEvents, []);
     pending[0]!.resolve({ points: [{ x: 3.65, z: 0 }] });
     await new Promise<void>(resolve => setImmediate(resolve));
-    assert.equal(internals.activeFollowsBySessionId.has(SESSION_ID), true);
     assert.equal(internals.autoRoutes.has(SESSION_ID), true);
     assert.equal(followerEvents.some(event => typeof event === "object" && event !== null && "status" in event && event.status === "started"), true);
     assert.equal(targetEvents.some(event => typeof event === "object" && event !== null && "followerSessionId" in event), true);
@@ -186,8 +185,10 @@ test("initial follow uses a worker route, tick repaths stay unique, and stop fen
     handlers.get("follow-stop")!(followerClient, "");
     pending[1]!.resolve({ points: [{ x: 4.65, z: 0 }] });
     await new Promise<void>(resolve => setImmediate(resolve));
-    assert.equal(internals.activeFollowsBySessionId.has(SESSION_ID), false);
     assert.equal(internals.autoRoutes.has(SESSION_ID), false, "stopped follow is not resurrected by a late result");
+    nowMs += 600; internals.step(0.02);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.equal(pending.length,2,"stopped follow schedules no new search");
   } finally { room.onDispose(); room.clock.stop(); roomClass.routeSearchPool = previousPool; mock.restoreAll(); }
 });
 
@@ -290,20 +291,21 @@ test("idle players skip repeated movement work until their next seat scan, while
       step(dt: number): void;
       movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number; facingYaw?: number }>;
     };
-    for (const id of ["idle-a", "idle-b"]) {
+    for (const id of ["idle-a", "idle-b", "idle-chair"]) {
       const player = new PlayerState(); player.presence = "online";
+      player.rollingChair = id === "idle-chair";
       room.state.players.set(id, player);
       internals.movementInputs.set(id, { x: 0, z: 0, sprint: false, receivedAt: nowMs });
     }
     internals.step(0.02);
     const before = realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips;
     internals.step(0.02);
-    assert.equal(realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips - before, 2);
+    assert.equal(realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips - before, 3);
 
     internals.movementInputs.set("idle-a", { x: 0, z: 0, sprint: false, receivedAt: nowMs, facingYaw: 1 });
     internals.step(0.02);
     assert.equal(room.state.players.get("idle-a")!.rotation, 1, "a new facing intent is applied instead of fast-skipped");
-    assert.equal(realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips - before, 3);
+    assert.equal(realtimeRuntimeMetrics.snapshot().counters.stationaryTickSkips - before, 5);
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
 });
 
@@ -337,7 +339,7 @@ test("actual movement, cancel and map handlers invalidate a delayed desk lookup"
     mock.method(console, "info", () => {});
     try {
       await room.onCreate({ officeId: OFFICE_ID });
-      const player = new PlayerState(); player.username = "alice";
+      const player = new PlayerState(); player.username = "alice"; player.presence = "online";
       room.state.players.set(SESSION_ID, player);
       let finish!: () => void;
       let starts = 0;

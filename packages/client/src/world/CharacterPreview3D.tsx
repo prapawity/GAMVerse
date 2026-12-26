@@ -18,6 +18,8 @@ type CharacterPreview3DProps = {
   endpoint: string;
   label: string;
   fallbackImage?: string | null;
+  /** An owning UI can keep its 2D fallback and show localized status and retry controls. */
+  onStateChanged?(state: "loading" | "ready" | "error"): void;
 };
 
 const PREVIEW_CAMERA_DISTANCE_HEIGHT_RATIO = 2.5;
@@ -27,9 +29,10 @@ const PET_ZOOM = 1.9;
 /** A chosen pet jumps for joy, then it stands and breathes. */
 const PET_GREETING_S = 2.4;
 
-export function CharacterPreview3D({ characterId, pet = false, endpoint, label, fallbackImage }: CharacterPreview3DProps) {
+export function CharacterPreview3D({ characterId, pet = false, endpoint, label, fallbackImage, onStateChanged }: CharacterPreview3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  useEffect(() => onStateChanged?.(loadState), [loadState, onStateChanged]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -197,10 +200,10 @@ export function CharacterPreview3D({ characterId, pet = false, endpoint, label, 
   }, [characterId, pet, endpoint]);
 
   const labels = useWorldLabels();
-  return <div ref={hostRef} className="character-preview-stage" role="img" aria-label={`${label}. ${labels.dragToTurn}`}>
+  return <div ref={hostRef} className="character-preview-stage" role="img" aria-label={loadState === "ready" ? `${label}. ${labels.dragToTurn}` : label}>
     <div className={`character-preview-loading${loadState === "loading" ? " visible" : ""}`} aria-hidden="true"><span /></div>
-    {loadState === "error" && fallbackImage && <img className="character-preview-fallback" src={fallbackImage} alt="" />}
-    {loadState === "error" && !fallbackImage && <span className="character-preview-error">3D preview unavailable</span>}
-    <span className="character-preview-hint" aria-hidden="true">{labels.dragToTurn}</span>
+    {!onStateChanged && loadState === "error" && fallbackImage && <img className="character-preview-fallback" src={fallbackImage} alt="" />}
+    {!onStateChanged && loadState === "error" && !fallbackImage && <span className="character-preview-error">3D preview unavailable</span>}
+    {!onStateChanged && loadState === "ready" && <span className="character-preview-hint" aria-hidden="true">{labels.dragToTurn}</span>}
   </div>;
 }

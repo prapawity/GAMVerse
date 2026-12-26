@@ -1,3 +1,4 @@
+import { notifySessionChange } from "../auth/sessionChange";
 import { PASSWORD_MAX_CHARACTERS, PASSWORD_MIN_CHARACTERS } from "@gammyverse/shared";
 import { sayNow } from "../words/sayNow";
 import { wordsNow } from "../words/wordsNow";
@@ -35,8 +36,8 @@ export async function stepToSignIn(endpoint: string, username: string, request: 
     return user && user.username !== username ? { step: "otherPerson", username: user.username } : { step: "signIn" };
   } catch (cause) { return { step: "problem", text: plainText(cause, ACCOUNT_WORDS.notLoaded) }; }
 }
-export async function signOtherPersonOut(endpoint: string, request: Request = {}): Promise<SignInStep> {
-  try { await requestJson(`${endpoint}/auth/logout`, { method: "POST", failure: PASSWORD_WORDS.notSignedOut, ...request }); return { step: "signIn" }; }
+export async function signOtherPersonOut(endpoint: string, request: Request = {}, notify = notifySessionChange): Promise<SignInStep> {
+  try { await requestJson(`${endpoint}/auth/logout`, { method: "POST", failure: PASSWORD_WORDS.notSignedOut, ...request }); notify(); return { step: "signIn" }; }
   catch (cause) { return { step: "problem", text: plainText(cause, PASSWORD_WORDS.notSignedOut) }; }
 }
 

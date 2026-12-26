@@ -127,3 +127,12 @@ test("geometry fallback requires actual bones and a complete paired humanoid", (
   }
   assert.equal(createProceduralHumanoidRig(fake), null);
 });
+
+test("an uploaded humanoid bends both knees to sit and restores its standing pose", () => {
+  const rig = createProceduralHumanoidRig(humanoid().root)!;
+  updateProceduralHumanoidRig(rig, 0, false, true, false);
+  const legs = [rig.leftLeg!, rig.rightLeg!, rig.leftShin!, rig.rightShin!];
+  for (const joint of legs) assert.ok(Math.abs(joint.bone.quaternion.angleTo(joint.rest) - Math.PI / 2) < 1e-6);
+  updateProceduralHumanoidRig(rig, 0, false, false, false);
+  for (const joint of legs) assert.ok(joint.bone.quaternion.angleTo(joint.rest) < 1e-6);
+});

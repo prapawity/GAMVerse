@@ -12,8 +12,8 @@ test("Ctrl+Z is no office key, a bare letter is", () => {
 });
 
 test("every handler of a one-letter key asks for it", () => {
-  // The handlers live inside two large components that cannot run here, so this reads how each one begins.
-  for (const [file, handlers] of [["./WorldCanvas.tsx", ["onVehicleExit", "onVehicleKeyDown", "onGhostModeKeyDown", "onMapEditKeyDown"]], ["./firstPerson/useFirstPerson.ts", ["onKeyDown"]], ["../ui/OfficeApp.tsx", ["onKeyDown"]]] as const) {
+  // Check the remaining inline handlers and the shared listener used in both views.
+  for (const [file, handlers] of [["./controls/officeKeys.ts", ["down"]], ["./WorldCanvas.tsx", ["onMapEditKeyDown"]], ["./firstPerson/useFirstPerson.ts", ["onKeyDown"]], ["../ui/OfficeApp.tsx", ["onKeyDown"]]] as const) {
     const source = readFileSync(new URL(file, import.meta.url), "utf8");
     for (const name of handlers) assert.match(source.split(`const ${name} = (event: KeyboardEvent) => {`)[1]?.slice(0, 1600) ?? "", /isKeyChord\(event\)/, `${file} ${name}`);
   }

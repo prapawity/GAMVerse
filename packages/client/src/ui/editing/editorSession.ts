@@ -1,3 +1,4 @@
+import type { OfficeLayoutKind } from "@gammyverse/shared";
 import { changeDraft, changeEveryStep, redoDraft, startHistory, undoDraft, type DraftHistory } from "./draftHistory";
 import { EDITOR_WORDS, listNames } from "./editorWords";
 import { sameContent } from "./mapMerge";
@@ -16,9 +17,9 @@ export type SendOutcome<T> =
 /** What the map editor and the furniture editor do differently. */
 export type EditorRules<T> = {
   /** `unanswered`: earlier saves of this work that may have arrived although no answer came. */
-  send(base: T, draft: T, version: number, unanswered: readonly T[]): Promise<SendOutcome<T>>;
+  send(base: T, draft: T, version: number, unanswered: readonly T[], layoutKind: OfficeLayoutKind): Promise<SendOutcome<T>>;
   /** Puts mine beside the earlier versions. True only when the server has all of it. */
-  keepAside?(base: T, mine: T): Promise<boolean>;
+  keepAside?(base: T, mine: T, layoutKind: OfficeLayoutKind): Promise<boolean>;
   join(base: T, mine: T, newest: T): { value: T; newestKept: string[] };
   /** What was changed after `sent`, on top of what the server answered. */
   replay(sent: T, later: T, saved: T): T;
@@ -27,7 +28,7 @@ export type EditorRules<T> = {
   /** True when nobody's edit differs. */
   same(first: T, second: T): boolean;
   /** The copy of unsaved work in the browser, or null while nobody is signed in. */
-  store(): WorkStore<T> | null;
+  store(layoutKind: OfficeLayoutKind): WorkStore<T> | null;
   /** Called after the editor closed, whatever the reason. */
   onClosed(): void;
 };
@@ -37,6 +38,7 @@ type Known<T> = { value: T; version: number };
 type OpenWork<T> = {
   /** Another number after every opening and restart, so that a late answer cannot reach work it does not belong to. */
   id: number;
+  layoutKind: OfficeLayoutKind; epoch: number;
   base: T; version: number; history: DraftHistory<T>;
   /** The newest state of the server this browser has heard of, also while the draft does not follow it. */
   newest: Known<T>;
@@ -63,20 +65,41 @@ export class EditorSession<T> {
   private state: EditorState<T> = { open: null, saving: false, settling: false, problem: null, note: null, conflict: null, offer: null };
   private readonly listeners = new Set<() => void>();
   private openings = 0;
+  private layoutKind: OfficeLayoutKind = "original";
+  private epoch = 0;
+  private savingOperation: object | null = null;
+  private settlingOperation: object | null = null;
+  private readonly officeDepartures = new Set<number>();
 
   constructor(private readonly rules: EditorRules<T>) {}
 
   readonly read = () => this.state;
   readonly subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   readonly opened = () => this.state.open !== null;
+  readonly showing = () => this.state.open !== null || this.state.offer !== null;
   readonly isDirty = () => { const { open } = this.state; return open !== null && !sameContent(open.base, open.history.present); };
   readonly draft = () => this.state.open?.history.present ?? null;
   readonly base = () => this.state.open?.base ?? null;
   readonly setNote = (note: string | null) => this.patch({ note });
 
+  /** Another layout is a separate document, never a merge target. */
+  readonly layoutChanged = (kind: OfficeLayoutKind) => {
+    if (kind === this.layoutKind) return;
+    this.suspend();
+    this.layoutKind = kind;
+  };
+  /** A rejected or superseded request cannot later clear the retained draft. */
+  readonly suspend = (reason: "layout" | "office" = "layout") => {
+    if (reason === "office" && this.state.saving && this.state.open) this.officeDepartures.add(this.state.open.id);
+    this.epoch += 1;
+    this.close(true);
+  };
+
   /** Opens the editor, or offers unsaved work of last time first. */
-  readonly open = (newest: T, version: number) => {
-    const stored = this.rules.store()?.read() ?? null;
+  readonly open = (newest: T, version: number, layoutKind: OfficeLayoutKind = "original") => {
+    this.layoutChanged(layoutKind);
+    const candidate = this.rules.store(layoutKind)?.read() ?? null;
+    const stored = candidate && (candidate.layoutKind ?? "original") === layoutKind ? candidate : null;
     if (stored && !sameContent(stored.base, stored.draft)) this.patch({ offer: { stored, newest, version } });
     else this.start(newest, newest, version);
   };
@@ -90,7 +113,7 @@ export class EditorSession<T> {
   };
   readonly dropStored = () => { const { offer } = this.state; if (offer) this.start(offer.newest, offer.newest, offer.version); };
   /** Decides nothing: the stored work is offered again next time. */
-  readonly decideLater = () => this.patch({ offer: null });
+  readonly decideLater = () => this.close(true);
 
   readonly change = (next: T | ((current: T) => T), key?: string) => {
     const { open } = this.state;
@@ -109,14 +132,15 @@ export class EditorSession<T> {
   /** Writes unsaved work into the browser. */
   readonly flush = () => {
     const { open } = this.state;
-    if (open && this.isDirty()) open.store?.write({ base: open.base, draft: open.history.present, version: open.version });
+    if (open && this.isDirty()) open.store?.write({ base: open.base, draft: open.history.present, version: open.version, layoutKind: open.layoutKind });
   };
   /** `keep`: the work was neither saved nor given up, so its copy in the browser stays for the next time. */
   readonly close = (keep = false) => {
-    const { open } = this.state;
+    const { open, offer } = this.state;
     if (keep) this.flush(); else open?.store?.clear();
-    this.patch({ open: null, problem: null, conflict: null, offer: null });
-    if (open) this.rules.onClosed();
+    this.savingOperation = this.settlingOperation = null;
+    this.patch({ open: null, saving: false, settling: false, problem: null, conflict: null, offer: null });
+    if (open || offer) this.rules.onClosed();
   };
 
   /** True when the server has everything. The editor closes then, unless `stay` is set or there is something to read. */
@@ -124,14 +148,18 @@ export class EditorSession<T> {
     const { open, saving, settling } = this.state;
     if (!open || saving || settling) return false;
     if (!this.isDirty()) { if (!stay) this.close(); return true; }
-    const sent = open.history.present;
+    const sent = open.history.present, operation = this.savingOperation = {};
     this.patch({ saving: true, problem: null });
-    try { return this.answered(open, sent, await this.rules.send(open.base, sent, open.version, open.unanswered), stay); }
-    finally { this.patch({ saving: false }); }
+    try { return this.answered(open, sent, await this.rules.send(open.base, sent, open.version, open.unanswered, open.layoutKind), stay); }
+    finally {
+      this.officeDepartures.delete(open.id);
+      if (this.savingOperation === operation) { this.savingOperation = null; this.patch({ saving: false }); }
+    }
   };
 
   /** The office changed under an open editor. Untouched work follows; unsaved work takes over only what is nobody's edit. */
-  readonly receive = (value: T, version: number) => {
+  readonly receive = (value: T, version: number, layoutKind: OfficeLayoutKind = this.layoutKind) => {
+    this.layoutChanged(layoutKind);
     const { open, conflict, offer, saving, settling } = this.state, newest = { value, version };
     if (offer && version >= offer.version) this.patch({ offer: { ...offer, newest: value, version } });
     // A message of before my own save can arrive after its answer.
@@ -150,6 +178,7 @@ export class EditorSession<T> {
   readonly settle = async (way: "join" | "keepMine"): Promise<void> => {
     const id = this.state.open?.id;
     if (id === undefined || !this.state.conflict || this.state.settling || this.state.saving) return;
+    const operation = this.settlingOperation = {};
     this.patch({ settling: true, note: null });
     try {
       for (let kept: T | null = null; ;) {
@@ -162,16 +191,25 @@ export class EditorSession<T> {
           this.setNote(!joined ? EDITOR_WORDS.keptAside : joined.newestKept.length ? EDITOR_WORDS.joinedWithout(listNames(joined.newestKept), conflict.person) : EDITOR_WORDS.joined);
           return;
         }
-        const done = await this.rules.keepAside?.(open.base, mine) ?? false;
+        const done = await this.rules.keepAside?.(open.base, mine, open.layoutKind) ?? false;
         if (this.state.open?.id !== id) return;
         if (!done) { this.setNote(EDITOR_WORDS.keepFailed); return; }
         kept = mine;
       }
-    } finally { this.patch({ settling: false }); }
+    } finally { if (this.settlingOperation === operation) { this.settlingOperation = null; this.patch({ settling: false }); } }
   };
 
   private answered(before: OpenWork<T>, sent: T, outcome: SendOutcome<T>, stay: boolean): boolean {
+    const officeDeparture = this.officeDepartures.delete(before.id);
+    if (before.epoch !== this.epoch) {
+      if (officeDeparture && outcome.kind === "saved") {
+        const stored = before.store?.read();
+        if (stored && stored.version === before.version && sameContent(stored.base, before.base) && sameContent(stored.draft, sent)) before.store?.clear();
+      }
+      return false;
+    }
     const now = this.state.open, saved = outcome.kind === "saved";
+    if (outcome.kind === "problem" && outcome.problem.layoutChanged) { this.suspend(); return false; }
     if (!now || now.id !== before.id) {
       // Closed while the answer was on its way. Work that arrived need not be offered again.
       const stored = saved && !now ? before.store?.read() : null;
@@ -200,7 +238,7 @@ export class EditorSession<T> {
   }
 
   private start(base: T, draft: T, version: number, newest: Known<T> = { value: base, version }) {
-    this.patch({ problem: null, conflict: null, offer: null, open: { id: ++this.openings, base, version, newest, unanswered: [], history: changeDraft(startHistory(base), draft), store: this.rules.store() } });
+    this.patch({ problem: null, conflict: null, offer: null, open: { id: ++this.openings, base, version, newest, unanswered: [], history: changeDraft(startHistory(base), draft), layoutKind: this.layoutKind, epoch: this.epoch, store: this.rules.store(this.layoutKind) } });
   }
   private step(move: (history: DraftHistory<T>) => DraftHistory<T>) {
     const { open, saving } = this.state;

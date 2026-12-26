@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { DeviceCheckLayout } from "./DeviceCheckLayout";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EntryProblem } from "../entry/EntryPage";
 import { DeviceSelect, LevelMeter } from "../frame/DeviceParts";
 import { Button, CameraTile, Choice, Switch } from "../kit";
@@ -16,6 +17,7 @@ import { deviceNews, emptyListWord, soundWord } from "./deviceState";
 import { NOT_TRIED, trialListener, trialRuns } from "./trialState";
 
 export interface DeviceCheckProps {
+  entryAside?: ReactNode;
   camera: string; mic: string; speaker: string; background: CameraBackgroundMode; lessNoise: boolean;
   /** Our own filter does not run on this computer. */
   noiseFallback: boolean;
@@ -28,7 +30,7 @@ export interface DeviceCheckProps {
 const maySpeaker = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
 
 /** Mic, camera and speaker of this computer. The trial starts with a press, so that no camera light surprises anybody, and nothing is sent. */
-export function DeviceCheck({ camera, mic, speaker, background, lessNoise, noiseFallback, micOn, micInUse, line, onDevice, onBackground, onLessNoise }: DeviceCheckProps) {
+export function DeviceCheck({ entryAside, camera, mic, speaker, background, lessNoise, noiseFallback, micOn, micInUse, line, onDevice, onBackground, onLessNoise }: DeviceCheckProps) {
   const say = useWords(), [found, setFound] = useState<readonly MediaDeviceInfo[]>([]), [picture, setPicture] = useState<MediaStream | null>(null), [level, setLevel] = useState(0), [shown, setShown] = useState(NOT_TRIED), { micOpen, faults, tries } = shown, [note, setNote] = useState<{ said: Said; problem: boolean } | null>(null), video = useRef<HTMLVideoElement>(null);
   const look = useMemo(() => () => { void navigator.mediaDevices?.enumerateDevices().then(setFound, () => undefined); }, []);
   const [trial] = useState(() => new DeviceTrial(besideTalk(browserTrial, micInUse), trialListener({ change: setShown, picture: setPicture, level: setLevel, opened: look })));
@@ -44,21 +46,19 @@ export function DeviceCheck({ camera, mic, speaker, background, lessNoise, noise
   const start = () => { setNote(null); void trial.start(chosen); };
   const tried = (work: Promise<void>, said: Said) => { setNote(null); void work.catch(() => setNote({ said, problem: true })); };
   const play = () => { setNote({ said: [soundWord(true, lists.speakers.length)], problem: false }); void playTrialSound(speaker).catch(() => setNote({ said: [soundWord(false, lists.speakers.length)], problem: true })); };
-  return <><div className="e-check is-pair">
-    <div><CameraTile name={say("tile.onlyYou")} voice="micOff">{picture ? <video ref={video} className="is-mirrored" autoPlay muted playsInline /> : undefined}</CameraTile>
+  const preview = <div><CameraTile name={say("tile.onlyYou")} voice="micOff">{picture ? <video ref={video} className="is-mirrored" autoPlay muted playsInline /> : undefined}</CameraTile>
       <Button wide icon="camera" off={running} word={say(running ? "settings.stopTrying" : "settings.tryDevices")} onPress={() => { if (running) { setNote(null); trial.stop(); } else start(); }} />
       {micOpen && <LevelMeter level={level} />}
-      {deviceNews(faults).problems.length > 0 && <DeviceProblems faults={faults} tries={tries} onAgain={start} />}</div>
-    <div>
+      {deviceNews(faults).problems.length > 0 && <DeviceProblems faults={faults} tries={tries} onAgain={start} />}</div>;
+  const devices = <div>
       <DeviceSelect icon="mic" name={say("settings.mic")} none={say(emptyListWord("audioinput", faults.mic, found))} choices={lists.mics} chosen={chosenDevice(lists.mics, mic)} onChoose={(id) => tried(onDevice("mic", id), ["media.deviceFailed"])} />
       <DeviceSelect icon="camera" name={say("settings.camera")} none={say(emptyListWord("videoinput", faults.camera, found))} choices={lists.cameras} chosen={chosenDevice(lists.cameras, camera)} onChoose={(id) => tried(onDevice("camera", id), ["media.deviceFailed"])} />
       {lists.speakers.length > 0 && <DeviceSelect icon="sound" name={say("settings.speaker")} choices={lists.speakers} chosen={chosenDevice(lists.speakers, speaker)} onChoose={(id) => tried(onDevice("speaker", id), ["media.deviceFailed"])} />}
       <Button wide icon="play" word={say("settings.playSound")} onPress={play} />
-    </div></div>
-    {note && (note.problem ? <EntryProblem text={speak(say, note.said)} /> : <p role="status">{speak(say, note.said)}</p>)}
-    <Choice<CameraBackgroundMode> look="short" nameShown name={say("settings.behindMe")} value={background} onChoose={(mode) => tried(onBackground(mode), ["media.behindFailed"])}
-      answers={[{ value: "off", word: say("settings.behindReal") }, { value: "blur", word: say("settings.behindBlurred") }, { value: "image", word: say("settings.behindPicture") }]} />
-    <Switch word={say("settings.lessNoise")} help={say(noiseFallback ? "set.noiseFallback" : "settings.lessNoiseHelp")} on={lessNoise} onChange={onLessNoise} />
-    {line && <ConnectionTest {...line} />}
-  </>;
+    </div>;
+  const status = note && (note.problem ? <EntryProblem text={speak(say, note.said)} /> : <p role="status">{speak(say, note.said)}</p>);
+  const backdrop = <Choice<CameraBackgroundMode> look="short" nameShown name={say("settings.behindMe")} value={background} onChoose={(mode) => tried(onBackground(mode), ["media.behindFailed"])}
+      answers={[{ value: "off", word: say("settings.behindReal") }, { value: "blur", word: say("settings.behindBlurred") }, { value: "image", word: say("settings.behindPicture") }]} />;
+  const noise = <Switch word={say("settings.lessNoise")} help={say(noiseFallback ? "set.noiseFallback" : "settings.lessNoiseHelp")} on={lessNoise} onChange={onLessNoise} />;
+  return <DeviceCheckLayout entryAside={entryAside} preview={preview} devices={devices} note={status} background={backdrop} noise={noise} line={line && <ConnectionTest {...line} />} />;
 }

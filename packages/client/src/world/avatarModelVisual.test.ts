@@ -29,3 +29,32 @@ test("deferred jump state expires at the normal animation deadline", () => {
   assert.equal(jumpHasExpired(100, 199, 100), false);
   assert.equal(jumpHasExpired(100, 200, 100), true);
 });
+
+test("a rolling chair turns with its rider, rests on the floor and detaches when they stand", async () => {
+  const { Group } = await import("three");
+  const { showRollingChair } = await import("./people/chairModel");
+  const { CHAIR_SEAT_M } = await import("./people/chairSeat");
+  const avatar = new Group();
+  avatar.position.y = CHAIR_SEAT_M;
+  showRollingChair(avatar, true, 0);
+  const chair = avatar.children[0]!;
+  assert.ok(CHAIR_SEAT_M > 0 && chair.children.length > 0);
+  assert.equal(chair.position.y + avatar.position.y, 0);
+  assert.equal(chair.rotation.y, Math.PI);
+  showRollingChair(avatar, true, Math.PI);
+  assert.equal(avatar.children.length, 1);
+  assert.equal(chair.rotation.y, 0);
+  const mesh = chair.children[0] as import("three").Mesh;
+  const original = mesh.material;
+  showRollingChair(avatar, true, 0, true);
+  assert.notEqual(mesh.material, original);
+  showRollingChair(avatar, false, 0);
+  assert.equal(mesh.material, original, "a detached chair releases its private faded material");
+  assert.equal(avatar.children.length, 0);
+});
+
+test("deferred own-avatar corrections after release do not leave a tail of walking or footsteps", () => {
+  const current = { x: 1, z: 2 };
+  assert.equal(advanceDeferredAvatarPosition(current, { x: 1.2, z: 2.1, manualMoving: false }, 0.05, true), false);
+  assert.deepEqual(current, { x: 1.2, z: 2.1 });
+});

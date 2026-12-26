@@ -1,3 +1,4 @@
+import { OfficeLayoutChanged } from "../offices/village/editorLayout.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { OfficeActionError } from "../offices/officeActionError.js";
@@ -78,4 +79,11 @@ test("a stored change is a success with a warning when the open office does not 
   const half = harness({ notifyFails: (_action, username) => username === "bob" });
   assert.match((await half.call("POST /offices/:officeId/owner", {}, { username: "bob" })).answer!.warning!, /^Saved\. The open office/);
   assert.deepEqual(half.notified, [["members/recheck", "bob"], ["members/recheck", "alice"]], "the former owner has new rights too");
+});
+
+test("a history restore that loses a race with a layout switch reports a conflict without notifying the office", async () => {
+  const h = harness({ fail: new OfficeLayoutChanged() });
+  const result = await h.call("POST /offices/:officeId/versions/:versionId/restore", { versionId: "3" });
+  assert.deepEqual(result, { status: 409, answer: { code: "layout-changed", error: "This work belongs to the other office layout." } });
+  assert.deepEqual(h.notified, []);
 });

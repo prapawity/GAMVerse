@@ -1,6 +1,6 @@
 import { rgbHex } from "@gammyverse/shared";
 import { MARKER } from "./map2dMarkers";
-import { VOICE_RING } from "../proximityDome";
+import { VOICE_RING } from "../voiceRing";
 import type { DomeEntry } from "../proximityGroupShape";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 

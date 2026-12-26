@@ -1,9 +1,13 @@
+import { readOfficeMapProjection } from "./officeMapProjection.js";
+import { draftLayoutKind, checkDraftLayout, layoutMarker } from "./village/editorLayout.js";
+import { ACTIVE_REVISION_LAYOUT_SQL } from "./village/revisionLayout.js";
+import type { OfficeLayoutKind } from "@gammyverse/shared";
 import { changedPropPlacementError } from "./propPlacementCheck.js";
 import { askForStandingPeople } from "./standingPeople.js";
 import { tokenHash } from "../infra/tokenHash.js";
 import { revokeWaysBack } from "./shareLinks.js";
 import { lockOfficeMembers } from "./membershipLock.js";
-import { DeskRepository, desksVersionOf, projectOfficeDeskConfig, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
+import { DeskRepository, desksVersionOf, reconcileOfficeDesks, persistDeskProjection, assertDeskMembership } from "./deskRepository.js";
 import type { Pool } from "pg";
 import { database } from "../infra/db.js";
 import { recordAuditEvent } from "../infra/audit.js";
@@ -59,17 +63,16 @@ export async function getOfficeProps(username: string, officeId: string, isMaint
   if (!database) throw new Error("Office props require PostgreSQL.");
   const role = await getOfficeRole(username, officeId, isMaintainer);
   if (!role) throw new Error("Office not found or access denied.");
-  const result = await database.query<{ props: unknown; config_version: number }>(
-    "SELECT props, config_version FROM app_office_props WHERE office_id = $1", [officeId],
+  // Read the marker with the objects in one snapshot, including pre-split maps with embedded furniture.
+  const result = await database.query<{ props: unknown; config_version: number; layout_kind: OfficeLayoutKind }>(
+    `SELECT COALESCE(items.props, maps.config #> '{layout,props}', '[]'::jsonb) AS props,
+      COALESCE(items.config_version, 1) AS config_version, ${ACTIVE_REVISION_LAYOUT_SQL} AS layout_kind
+      FROM app_offices offices LEFT JOIN app_office_props items ON items.office_id = offices.id
+      LEFT JOIN app_office_map_layouts maps ON maps.office_id = offices.id WHERE offices.id = $1`, [officeId],
   );
-  if (result.rows[0]) {
-    const parsed = readRoomLayout({ layout: { props: result.rows[0].props } }).props;
-    return { props: parsed, configVersion: result.rows[0].config_version };
-  }
-  // Support offices created before the props table existed, including a deployment
-  // where the migration has not yet imported a legacy map row.
-  const legacy = await database.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
-  return { props: readRoomLayout(legacy.rows[0]?.config).props, configVersion: 1 };
+  const row = result.rows[0];
+  if (!row) throw new Error("Office not found or access denied.");
+  return { props: readRoomLayout({ layout: { props: row.props } }).props, configVersion: row.config_version, ...layoutMarker(row.layout_kind) };
 }
 
 export function validateOfficePropInteractions(props: unknown[]) {
@@ -143,8 +146,8 @@ function normalizeOfficeProps(rawProps: unknown[], dimensions: MapSize, previous
   return props;
 }
 
-async function officeMapGeometry(storage: NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>, officeId: string) {
-  const mapConfigResult = await storage.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
+async function officeMapGeometry(storage: Pick<Pool, "query">, officeId: string) {
+  const mapConfigResult = await storage.query<{ config: unknown }>("SELECT config FROM app_office_map_layouts WHERE office_id = $1 FOR SHARE", [officeId]);
   const layout = readRoomLayout(mapConfigResult.rows[0]?.config);
   return { dimensions: layout.dimensions ?? DEFAULT_MAP_SIZE, walls: layout.walls, doors: layout.doors, zones: layout.zones };
 }
@@ -156,12 +159,11 @@ export async function saveOfficeProps(username: string, officeId: string, value:
   if (!role) throw new Error("Office not found or access denied.");
   const removals = dependencies.removals ?? officeRemovals;
   if (typeof value !== "object" || value === null) throw new Error("Office props are invalid.");
+  const layoutKind = draftLayoutKind(value);
   const body = value as { props?: unknown; configVersion?: unknown };
   if (!Number.isInteger(body.configVersion) || Number(body.configVersion) < 1) throw new Error("Office props version is invalid.");
   if (!Array.isArray(body.props) || body.props.length > MAX_OFFICE_PROPS) throw new Error(`Office props limit exceeded (maximum ${MAX_OFFICE_PROPS.toLocaleString()}).`);
   validateOfficePropInteractions(body.props);
-  const geometry = await officeMapGeometry(storage, officeId);
-  const dimensions = geometry.dimensions;
   // Whoever furnishes may stand there: the office moves them beside the new thing.
   const standing = (await dependencies.people?.(officeId) ?? []).filter(person => person.username !== username);
 
@@ -169,6 +171,9 @@ export async function saveOfficeProps(username: string, officeId: string, value:
   const client = await storage.connect();
   try {
     await client.query("BEGIN");
+    // A switch must not change the map between a placement check and its commit. Lock map before props, on this connection.
+    const geometry = await officeMapGeometry(client, officeId);
+    const dimensions = geometry.dimensions;
     // Create the row once, then serialize saves through its row lock.
     await client.query(
       `INSERT INTO app_office_props(office_id, config_version, props)
@@ -179,11 +184,12 @@ export async function saveOfficeProps(username: string, officeId: string, value:
       "SELECT props, config_version FROM app_office_props WHERE office_id = $1 FOR UPDATE", [officeId],
     );
     const row = current.rows[0]!;
+    await checkDraftLayout(client, officeId, [layoutKind]);
     if (row.config_version !== Number(body.configVersion)) {
       await client.query("ROLLBACK");
       throw new OfficePropsVersionConflict({
         props: readRoomLayout({ layout: { props: row.props } }).props,
-        configVersion: row.config_version,
+        configVersion: row.config_version, ...layoutMarker(layoutKind),
       });
     }
     const previousProps = readRoomLayout({ layout: { props: row.props } }).props;
@@ -199,7 +205,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
     propAuthors.forget(officeId);
-    return { props: readRoomLayout({ layout: { props: next.rows[0]!.props } }).props, configVersion: next.rows[0]!.config_version };
+    return { props: readRoomLayout({ layout: { props: next.rows[0]!.props } }).props, configVersion: next.rows[0]!.config_version, ...layoutMarker(layoutKind) };
   } catch (error) {
     giveBackRemovals();
     if (!(error instanceof OfficePropsVersionConflict)) await client.query("ROLLBACK");
@@ -211,7 +217,7 @@ export async function saveOfficeProps(username: string, officeId: string, value:
 export type OfficePropOpsResult = { configVersion: number; applied: number; conflicts: (PropOpConflict & { changedBy?: string | null })[] };
 
 type PropOpsStorage = NonNullable<ReturnType<typeof officePersistenceDependencies>["store"]>;
-type PropOpsChange = { people: OfficePersistenceDependencies["people"]; username: string; role: string; ops: PropOp[]; removals: RemovalGuard };
+type PropOpsChange = { layoutKind: OfficeLayoutKind; people: OfficePersistenceDependencies["people"]; username: string; role: string; ops: PropOp[]; removals: RemovalGuard };
 type PropOpsRequest = PropOpsChange & { storage: PropOpsStorage; resolve(result: OfficePropOpsResult): void; reject(error: unknown): void };
 const propOpsQueues = new Map<string, { pending: PropOpsRequest[]; running: boolean }>();
 
@@ -230,11 +236,12 @@ export async function applyOfficePropOps(username: string, officeId: string, val
   const role = await dependencies.role(username, officeId, isMaintainer);
   if (!role) throw new Error("Office not found or access denied.");
   if (typeof value !== "object" || value === null) throw new Error("Office props are invalid.");
+  const layoutKind = draftLayoutKind(value);
   const ops = parsePropOps((value as { ops?: unknown }).ops);
   const result = await new Promise<OfficePropOpsResult>((resolve, reject) => {
     let queue = propOpsQueues.get(officeId);
     if (!queue) { queue = { pending: [], running: false }; propOpsQueues.set(officeId, queue); }
-    queue.pending.push({ storage, people: dependencies.people, username, role, ops, removals: dependencies.removals ?? officeRemovals, resolve, reject });
+    queue.pending.push({ storage, layoutKind, people: dependencies.people, username, role, ops, removals: dependencies.removals ?? officeRemovals, resolve, reject });
     if (!queue.running) { queue.running = true; void drainPropOps(officeId, queue); }
   });
   return result.conflicts.length ? { ...result, conflicts: await propAuthors.named(storage, officeId, result.conflicts) } : result;
@@ -264,10 +271,6 @@ async function drainPropOps(officeId: string, queue: { pending: PropOpsRequest[]
 }
 
 async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, changes: PropOpsChange[]): Promise<OfficePropOpsResult[]> {
-  // Read the map size before taking a connection; asking the pool for a second connection
-  // while holding one starves the pool as soon as several saves queue on the row lock.
-  const geometry = await officeMapGeometry(storage, officeId);
-  const dimensions = geometry.dimensions;
   // Whoever furnishes may stand there. In a shared save nobody may, because each of them could be in the way of another; then it is tried one by one.
   const own = changes.length === 1 ? changes[0]!.username : undefined;
   const standing = (changes.some(change => change.ops.some(op => op.op === "upsert")) && await changes[0]!.people?.(officeId) || []).filter(person => person.username !== own);
@@ -275,6 +278,9 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
   const client = await storage.connect();
   try {
     await client.query("BEGIN");
+    // A switch must not change the map between a placement check and its commit. Lock map before props, on this connection.
+    const geometry = await officeMapGeometry(client, officeId);
+    const dimensions = geometry.dimensions;
     await client.query(
       `INSERT INTO app_office_props(office_id, config_version, props)
        VALUES ($1, 1, COALESCE((SELECT config #> '{layout,props}' FROM app_office_map_layouts WHERE office_id = $1), '[]'::jsonb))
@@ -284,6 +290,7 @@ async function runPropOpsTransaction(storage: PropOpsStorage, officeId: string, 
       "SELECT props, config_version FROM app_office_props WHERE office_id = $1 FOR UPDATE", [officeId],
     );
     const row = current.rows[0]!;
+    await checkDraftLayout(client, officeId, changes.map(change => change.layoutKind));
     const previousProps = readRoomLayout({ layout: { props: row.props } }).props;
     let state = previousProps;
     const results: { applied: number; conflicts: PropOpConflict[] }[] = [];
@@ -405,30 +412,18 @@ export async function getOfficeMapLayout(username: string, officeId: string, isM
   if (!database) throw new Error("Office maps require PostgreSQL.");
   const role = await getOfficeRole(username, officeId, isMaintainer);
   if (!role) throw new Error("Office not found or access denied.");
-  const result = await database.query<{ config: unknown; config_version: number; desks_version: number }>(
-    "SELECT config, config_version, desks_version FROM app_office_map_layouts WHERE office_id = $1",
-    [officeId],
-  );
-  const config = result.rows[0]?.config ?? EMPTY_OFFICE_MAP;
-  const props = await database.query<{ props: unknown }>("SELECT props FROM app_office_props WHERE office_id = $1", [officeId]);
-  const effectiveProps = props.rows[0]
-    ? readRoomLayout({ layout: { props: props.rows[0].props } }).props
-    : readRoomLayout(config).props;
-  return {
-    config: await projectOfficeDeskConfig(database, officeId, mergeOfficeProps(config, effectiveProps)),
-    configVersion: result.rows[0]?.config_version ?? 1,
-    desksVersion: desksVersionOf(result.rows[0]),
-  };
+  return readOfficeMapProjection(database, officeId);
 }
 
 /** Saves the map exactly as given: what it leaves out is gone, which is how an older version comes back. `complete` may fill in what the sender does not know. */
-export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, officeId: string, value: unknown, dependencies = officePersistenceDependencies(), complete = (sent: Record<string, unknown>, _stored: RoomLayout) => sent) {
+export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, officeId: string, value: unknown, dependencies = officePersistenceDependencies(), complete = (sent: Record<string, unknown>, _stored: RoomLayout) => sent): Promise<{ config: unknown; configVersion: number; desksVersion: number }> {
   const storage = dependencies.store;
   if (!storage) throw new Error("Office maps require PostgreSQL.");
   const role = await dependencies.role(actor, officeId, isMaintainer);
   if (!role) throw new Error("Office not found or access denied.");
   if (!["owner", "admin", "maintainer"].includes(role)) throw new Error("Only office owners, admins, and maintainers can edit the map.");
   if (typeof value !== "object" || value === null || !("layout" in value)) throw new Error("Map layout is invalid.");
+  const layoutKind = draftLayoutKind(value);
   const expectedVersion = (value as { configVersion?: unknown }).configVersion;
   if (!Number.isInteger(expectedVersion) || Number(expectedVersion) < 1) throw new Error("Office map version is invalid.");
   const rawLayout = (value as { layout?: unknown }).layout;
@@ -499,6 +494,7 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
       [officeId],
     );
     const currentRow = current.rows[0]!;
+    await checkDraftLayout(client, officeId, [layoutKind]);
     if (currentRow.config_version !== Number(expectedVersion)) {
       const savedProps = await client.query<{ props: unknown }>(
         "SELECT props FROM app_office_props WHERE office_id = $1", [officeId],
@@ -508,7 +504,7 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
         : currentRow.config;
       const changedBy = await lastMapEditor(client, officeId);
       await client.query("ROLLBACK");
-      throw new OfficeMapVersionConflict({ config: latestConfig, configVersion: currentRow.config_version, changedBy });
+      throw new OfficeMapVersionConflict({ config: { ...latestConfig as object, ...layoutMarker(layoutKind) }, configVersion: currentRow.config_version, changedBy });
     }
     // Serialize against props saves and use the latest server-owned props when
     // writing the map document. This prevents an older map draft (or one with
@@ -534,7 +530,7 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
     );
     await client.query("UPDATE app_offices SET last_activity_at = now() WHERE id = $1", [officeId]);
     await client.query("COMMIT");
-    return { config: result.rows[0]!.config, configVersion: result.rows[0]!.config_version, desksVersion: desksVersionOf(result.rows[0]) };
+    return { config: { ...result.rows[0]!.config as object, ...layoutMarker(layoutKind) }, configVersion: result.rows[0]!.config_version, desksVersion: desksVersionOf(result.rows[0]) };
   } catch (error) {
     if (!(error instanceof OfficeMapVersionConflict)) await client.query("ROLLBACK");
     throw error;

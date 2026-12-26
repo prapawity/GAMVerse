@@ -63,14 +63,14 @@ export async function createOfficeWithLayout(request: CreateOfficeRequest): Prom
 
     const mapResponse = await call(`${request.endpoint}/offices/${office.id}/map`, {
       method: "PUT", credentials: "include", headers: json,
-      body: JSON.stringify({ version: 1, configVersion: FIRST_CONFIG_VERSION, layout: request.layout }),
+      body: JSON.stringify({ layoutKind: "original", version: 1, configVersion: FIRST_CONFIG_VERSION, layout: request.layout }),
     });
     const mapBody = await readJson(mapResponse);
     if (!mapResponse.ok || !mapBody.config) return { ok: false, office, error: `${MAP_FAILED}: ${failureText(mapBody, serverText(MAP_HINT))}` };
 
     const propsResponse = await call(`${request.endpoint}/offices/${office.id}/props`, {
       method: "PUT", credentials: "include", headers: json,
-      body: JSON.stringify({ configVersion: FIRST_CONFIG_VERSION, props: request.layout.props }),
+      body: JSON.stringify({ layoutKind: "original", configVersion: FIRST_CONFIG_VERSION, props: request.layout.props }),
     });
     const propsBody = await readJson(propsResponse);
     if (!propsResponse.ok) return { ok: false, office, error: `${PROPS_FAILED}: ${failureText(propsBody, serverText(PROPS_HINT))}` };

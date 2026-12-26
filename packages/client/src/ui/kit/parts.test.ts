@@ -74,3 +74,9 @@ test("a row that opens stands in the same box open and closed, so its button is 
   assert.match(row(true), /More/);
   assert.doesNotMatch(row(false), /More/);
 });
+
+test("a submitted question cannot promise cancellation while the answer is being saved", () => {
+  const shown = html(h(Question, { question: "Pause?", stay: "Cancel", go: "Pause", busy: true, onStay: noop, onGo: noop }));
+  assert.equal(shown.match(/aria-disabled="true"/g)?.length, 2);
+  assert.equal(shown.match(/aria-busy="true"/g)?.length, 1);
+});

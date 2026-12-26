@@ -18,6 +18,7 @@ interface OverlayPlayer {
 interface OverlayState {
   camera: Camera;
   players: ReadonlyMap<string, OverlayPlayer>;
+  authoritativeLocal?: { x: number; z: number };
   decorations: readonly Map2dDecoration[];
   localId: string | null;
   layout: RoomLayout | null;
@@ -107,7 +108,7 @@ export class WorldSocialOverlay {
     const local = state.localId ? state.players.get(state.localId) : undefined;
     const nearest =
       local && state.layout
-        ? nearestInteractiveProp(state.layout.props, local)
+        ? nearestInteractiveProp(state.layout.props, state.authoritativeLocal ?? local)
         : null;
     this.highlight.visible = Boolean(nearest);
     if (!nearest) return;

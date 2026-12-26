@@ -1,4 +1,3 @@
-import { loadCivicForestThicket, isCivicForestThicket } from "./civicForest";
 import { mountedVehicleHoverHeightM } from "./vehicles/aerialHover";
 import { BlasterModels } from "./weapons/blasterModels";
 import { BlasterSound } from "./weapons/blasterSound";
@@ -44,8 +43,7 @@ import { roomPropAssetPaths } from "../assets/roomPropPaths";
 import { VEHICLE_MODEL_LENGTH_M } from "@gammyverse/shared";
 import { getRealtimeEndpoint } from "../realtimeEndpoint";
 import { createOfficePropGeometry } from "./officePropGeometry";
-import { createMapPropHitTarget } from "./mapPropHitTargets";
-import { cacheLocalMatrix, cacheStaticModelLocalMatrices } from "./staticModelTransforms";
+import { cacheLocalMatrix } from "./staticModelTransforms";
 import { abbreviateRoomName } from "./roomLabel";
 import { Pets3d } from "./pets/pets3d";
 import { shouldShowNameTag } from "./nameTagVisibility";
@@ -67,7 +65,7 @@ import { createShipHull } from "./shipHull";
 import { SHIP_PALETTE } from "./shipPalette";
 import { spaceBackgroundTexture } from "./spaceBackdrop";
 import { setArtClock } from "../assets/voxelArt/artMaterial";
-import { boxModelFor, createBoxModelObject, loadBoxModelGeometry, loadBoxModelObject } from "../assets/boxModels/boxModels";
+import { boxModelFor, createBoxModelObject, loadBoxModelObject } from "../assets/boxModels/boxModels";
 import { createFloorFinishMaterial } from "./floorFinishMaterial";
 import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFit";
 import { cameraReducer, createCameraState, isBehindCharacterLocked, type CameraEvent } from "./camera/cameraState";
@@ -111,9 +109,10 @@ import { isKeyChord } from "./keyChord";
 import { menuOfSelected, type PropActionMenu } from "./propActionMenu";
 import { useEditorView } from "./camera/useEditorView";
 import { SetPreview, type PreviewSet } from "./setPreview";
-import { diffProps, isIncrementalProp, sceneStructureLayout, sceneStructureSignature } from "./props/incrementalProps";
-import { createInstancedSceneryBatches, isInstancedScenery } from "./instancedScenery";
-import { changedSceneryGroups, planScenery } from "./props/sceneryPlan";
+import { sceneStructureLayout, sceneStructureSignature } from "./props/incrementalProps";
+import { createMapPropVisualState } from "./props/mapPropVisualState";
+import { propModelLoads } from "./props/propModelLoads";
+import { mountLiveMapProps } from "./props/liveMapProps";
 
 type CharacterModelId = KenneyCharacterId | `custom-${string}`;
 type PlayerStatus = UserStatus;
@@ -577,9 +576,6 @@ function makeAvatar(color: number) {
 
   return { group, proceduralRig, body: torso, head, bodyPivot, leftLeg, rightLeg, leftArm, rightArm };
 }
-
-/** Scenery is never drawn as camera-facing sprites any more; every prop has a box model. */
-const NO_SCENERY_SPRITE = (_asset: string): { file: string } | undefined => undefined;
 
 function loadObjModel(name: string, onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) {
   const boxModel = boxModelFor(name);
@@ -1282,7 +1278,8 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     campusRoot.add(zoneDraftPreview);
     // Only visible mesh roots are culled. Collision, interaction and the
     // authoritative server map remain complete even when their model is far away.
-    const distanceCulledPropVisuals: THREE.Object3D[] = [];
+    const mapPropVisualState = createMapPropVisualState();
+    const distanceCulledPropVisuals = mapPropVisualState.distanceCulledPropVisuals;
     const roadsideScenery = new RoadsideSceneryVisibility(fullLayoutRef.current?.props ?? []);
     const propModelVisibility = new PropModelVisibility();
     const mapOffset = { x: mapWorld.width / 2, z: mapWorld.depth / 2 };
@@ -1291,15 +1288,9 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const zoneRoofs = new ZoneRoofs(roomLayout?.zones ?? [], host, mapOffset, roomLayout?.walls ?? [], groundUnder);
     campusMapProps.add(zoneRoofs.root);
     for (const roof of zoneRoofs.root.children) cameraOcclusion.register(roof);
-    const deferredPropModelLoads: Array<{ propId: string; position: THREE.Vector3; started: boolean; start: () => void }> = [];
-
-    const movableVehicleEditHandles = new Map<string, THREE.Object3D[]>();
-    const trackMovableVehicleHandle = (propId: string, object: THREE.Object3D) => {
-      const handles = movableVehicleEditHandles.get(propId) ?? [];
-      handles.push(object);
-      movableVehicleEditHandles.set(propId, handles);
-    };
-    const mapPropSelectionHighlights = new Map<string, THREE.Group>();
+    const deferredPropModelLoads = mapPropVisualState.deferredPropModelLoads;
+    const movableVehicleEditHandles = mapPropVisualState.movableVehicleEditHandles;
+    const mapPropSelectionHighlights = mapPropVisualState.mapPropSelectionHighlights;
     const mapZoneSelectionHighlights = new Map<string, THREE.Group>();
     const campusRoomNameLabels: THREE.Sprite[] = [];
     const zoneNameLabels = new Map<string, { label: THREE.Sprite; silent: boolean; x: number; z: number }>();
@@ -1525,13 +1516,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     fallbackFloor.receiveShadow = true;
     scene.add(fallbackFloor);
 
-    const furniturePieces: THREE.Object3D[] = [];
+    const furniturePieces = mapPropVisualState.furniturePieces;
     const boxModelInstances = new BoxModelInstances(campusMapProps);
     let mapWalls: MapWalls3d | null = null;
     let mapDoors: MapDoors | null = null;
     const mapLights = new MapLights3d(mapOffset, layoutHeightAt);
     campusMapProps.add(mapLights.root);
-    const renderedPropScales = new Map<string, number>();
+    const renderedPropScales = mapPropVisualState.renderedPropScales;
 
     const grid = new THREE.GridHelper(WORLD.width, 24, "#c7d2c9", "#d5ddd3");
     grid.position.y = 0.012;
@@ -1612,266 +1603,13 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       cameraOcclusion.registerThings(mapWalls.fading);
       mapDoors = new MapDoors(roomLayout);
       mapLights.show(fullLayoutRef.current?.props ?? roomLayout.props);
-      let sceneryPlan = planScenery(fullLayoutRef.current?.props ?? roomLayout.props, roomLayout.zones, NO_SCENERY_SPRITE);
-      const instancedSceneryIds = sceneryPlan.instancedIds;
-      type PropHandle = { removed: boolean; objects: THREE.Object3D[]; cullable: THREE.Object3D[]; onRemove: Array<() => void> };
-      const propHandles = new Map<string, PropHandle>();
-      const addPropVisuals = (prop: RoomLayoutProp) => {
-        const catalog = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
-        // Older saved maps may still contain individual road tiles. The
-        // roadway network above is now the sole renderer for road surfaces;
-        // drawing both causes coplanar z-fighting and striped intersections.
-        if (roomLayout.roadways?.length && catalog?.group === "Roads · Tiles") return;
-        const handle: PropHandle = { removed: false, objects: [], cullable: [], onRemove: [] };
-        propHandles.set(prop.id, handle);
-        if (catalog) {
-          // Raycasting the visible GLTF surface is unreliable across the prop
-          // library: some tables and shelves have open frames or uneven tops.
-          // Add a non-rendering, catalog-sized top plane so small props and
-          // shelves can consistently target the same support height used by
-          // shared validation. Small props intentionally do not become
-          // supports, so multiple tabletop items may overlap/stack freely.
-          if (catalog.supportsPlacement || catalog.placementClass === "shelf") {
-            const supportSurface = new THREE.Group();
-            supportSurface.position.set(
-              prop.x + mapWorld.width / 2,
-              standsAt(prop) + catalog.height + 0.006,
-              prop.z + mapWorld.depth / 2,
-            );
-            supportSurface.rotation.y = prop.rotation;
-            supportSurface.userData.officeMapPropId = prop.id;
-            const supportPlane = createMapPropHitTarget(
-              new THREE.PlaneGeometry(prop.width, prop.depth),
-              prop.id, "support",
-            );
-            supportPlane.rotation.x = -Math.PI / 2;
-            supportSurface.add(supportPlane);
-            mapSceneLayers.pickTargets.add(supportSurface);
-            handle.objects.push(supportSurface);
-          }
-          // The saved collision shape is axis-aligned after rotating the prop.
-          // Use that exact footprint for selection feedback so the orange frame
-          // no longer turns with the mesh or disagrees with the green blocker.
-          const collisionFootprint = roomPropCollisionFootprint(prop);
-          const tabletopItem = catalog.placementClass === "small";
-          const selectionHeight = tabletopItem ? catalog.height : Math.max(0.18, catalog.height);
-          const dragHeight = tabletopItem ? catalog.height : Math.max(0.25, catalog.height);
-          const selection = new THREE.Group();
-          selection.position.set(prop.x + mapWorld.width / 2, standsAt(prop), prop.z + mapWorld.depth / 2);
-          selection.visible = false;
-          selection.userData.officeMapPropId = prop.id;
-          selection.userData.mapPropSelection = true;
-          if (catalog.vehicleId) trackMovableVehicleHandle(prop.id, selection);
-          const selectedFootprint = new THREE.Mesh(
-            new THREE.BoxGeometry(collisionFootprint.width, tabletopItem ? 0.006 : 0.035, collisionFootprint.depth),
-            new THREE.MeshBasicMaterial({ color: "#ffb703", transparent: true, opacity: 0.22, depthWrite: false }),
-          );
-          selectedFootprint.position.y = tabletopItem ? 0.008 : 0.055;
-          selectedFootprint.renderOrder = 5;
-          const selectedBounds = new THREE.LineSegments(
-            new THREE.EdgesGeometry(new THREE.BoxGeometry(collisionFootprint.width, selectionHeight, collisionFootprint.depth)),
-            new THREE.LineBasicMaterial({ color: "#fb8500", depthTest: false }),
-          );
-          selectedBounds.position.y = selectionHeight / 2;
-          selectedBounds.renderOrder = 6;
-          selection.add(selectedFootprint, selectedBounds);
-          mapSceneLayers.selections.add(selection);
-          mapPropSelectionHighlights.set(prop.id, selection);
-          handle.objects.push(selection);
-          handle.onRemove.push(() => { if (mapPropSelectionHighlights.get(prop.id) === selection) mapPropSelectionHighlights.delete(prop.id); });
-          // Give Move mode a generous, invisible hit target matching the
-          // prop's actual footprint. Many models (chairs, screens, plants)
-          // have sparse geometry, so raycasting only the visible mesh makes
-          // it feel like the prop jumps or refuses to follow the cursor.
-          const dragTarget = createMapPropHitTarget(
-            new THREE.BoxGeometry(collisionFootprint.width, dragHeight, collisionFootprint.depth),
-            prop.id, "drag",
-          );
-          dragTarget.position.set(
-            prop.x + mapWorld.width / 2,
-            standsAt(prop) + dragHeight / 2,
-            prop.z + mapWorld.depth / 2,
-          );
-          if (catalog.vehicleId) trackMovableVehicleHandle(prop.id, dragTarget);
-          mapSceneLayers.pickTargets.add(dragTarget);
-          handle.objects.push(dragTarget);
-        }
-        // Driveable props are rendered by the vehicle layer so they can be
-        // hidden while occupied and reappear at their last parked position.
-        if (!catalog?.vehicleId && !instancedSceneryIds.has(prop.id)) {
-          const position = new THREE.Vector3(prop.x + mapWorld.width / 2, standsAt(prop), prop.z + mapWorld.depth / 2);
-          const deferredLoad = { propId: prop.id, position, started: false, start: () => {} };
-          deferredLoad.start = () => {
-            if (deferredLoad.started) return;
-            deferredLoad.started = true;
-            // Box-model props draw as instances of one mesh per model (props/boxModelInstances.ts): no per-prop draw call,
-            // and no per-prop camera-occlusion fade (walls still fade).
-            const boxModelId = boxModelFor(prop.asset);
-            if (boxModelId) {
-              const show = () => {
-                if (disposed || handle.removed) return;
-                const proxy = boxModelInstances.add(boxModelId, position, prop.rotation, prop.id);
-                proxy.visible = !isCoveredPosition(prop, coveredZones(roomLayout.zones, localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined, mapEditModeRef.current || buildModeRef.current)) && (roadsideScenery.visibilityFor(prop.id) ?? true);
-                renderedPropScales.set(prop.id, 1);
-                distanceCulledPropVisuals.push(proxy);
-                handle.onRemove.push(() => {
-                  const culled = distanceCulledPropVisuals.indexOf(proxy);
-                  if (culled >= 0) distanceCulledPropVisuals.splice(culled, 1);
-                  renderedPropScales.delete(prop.id);
-                  proxy.release();
-                });
-              };
-              void loadBoxModelGeometry(boxModelId).then(show).catch((error: unknown) => console.warn(`Could not build room prop ${prop.asset}.`, error));
-              return;
-            }
-            const loadProp = isCivicForestThicket(prop)
-              ? (onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) => void loadCivicForestThicket(prop.width, prop.depth).then(onLoad).catch(onError)
-              : (onLoad: (object: THREE.Group) => void, onError: (error: unknown) => void) => loadObjModel(prop.asset, onLoad, onError);
-            loadProp((object) => {
-              if (disposed || handle.removed) { disposeObjectResources(object); return; }
-              const definition = ROOM_PROP_CATALOG.find((item) => item.asset === prop.asset);
-              if (!definition) { disposeObjectResources(object); return; }
-              if (object.userData.pixelSprite || object.userData.realScale) renderedPropScales.set(prop.id, 1);
-              else {
-                normalizePropModel(object, definition.height);
-                renderedPropScales.set(prop.id, fitPropModelToFootprint(object, prop.width, prop.depth));
-              }
-              // Keep the asset's centering offset local to a pivot at the saved prop
-              // position. Applying rotation to the same object that carries the
-              // offset rotates around its shifted origin and makes chairs/sofas
-              // drift away from their collision footprint when rotated.
-              const propPivot = new StaticSceneGroup();
-              propPivot.position.copy(position);
-              propPivot.rotation.y = prop.rotation;
-              propPivot.userData.roomPropId = prop.id;
-              propPivot.userData.officeMapPropId = prop.id;
-              propPivot.userData.collision = prop.collision;
-              object.userData.roomPropId = prop.id;
-              object.userData.officeMapPropId = prop.id;
-              object.userData.collision = prop.collision;
-              propPivot.add(object);
-              cacheStaticModelLocalMatrices(object);
-              cacheLocalMatrix(propPivot);
-              propPivot.visible = !isCoveredPosition(prop, coveredZones(roomLayout.zones, localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined, mapEditModeRef.current || buildModeRef.current)) && (roadsideScenery.visibilityFor(prop.id) ?? true);
-              campusMapProps.add(propPivot);
-              distanceCulledPropVisuals.push(propPivot);
-              if (prop.collision) cameraOcclusion.register(propPivot);
-              furniturePieces.push(propPivot);
-              handle.onRemove.push(() => {
-                propPivot.removeFromParent();
-                cameraOcclusion.unregister(propPivot);
-                const piece = furniturePieces.indexOf(propPivot);
-                if (piece >= 0) furniturePieces.splice(piece, 1);
-                const culled = distanceCulledPropVisuals.indexOf(propPivot);
-                if (culled >= 0) distanceCulledPropVisuals.splice(culled, 1);
-                renderedPropScales.delete(prop.id);
-                disposeObjectResources(propPivot);
-              });
-            }, (error) => console.warn(`Could not load room prop ${prop.asset}.`, error));
-          };
-          deferredPropModelLoads.push(deferredLoad);
-          handle.onRemove.push(() => { const pending = deferredPropModelLoads.indexOf(deferredLoad); if (pending >= 0) deferredPropModelLoads.splice(pending, 1); });
-        }
-        if (prop.collision && !prop.elevation) {
-          // Keep the in-world proxy identical to the server's axis-aligned blocker.
-          const { width: blockerWidth, depth: blockerDepth } = roomPropCollisionFootprint(prop);
-          const proxy = new THREE.Mesh(
-            new THREE.BoxGeometry(blockerWidth, 0.018, blockerDepth),
-            new THREE.MeshBasicMaterial({ color: "#42d982", transparent: true, opacity: 0.16, depthWrite: false }),
-          );
-          proxy.position.set(prop.x + mapWorld.width / 2, standsAt(prop) + 0.025, prop.z + mapWorld.depth / 2);
-          proxy.userData.roomPropId = prop.id;
-          proxy.userData.officeMapPropId = prop.id;
-          proxy.userData.mapCollisionOverlay = true;
-          proxy.userData.collision = true;
-          if (catalog?.vehicleId) trackMovableVehicleHandle(prop.id, proxy);
-          mapSceneLayers.collisionOverlays.add(proxy);
-          distanceCulledPropVisuals.push(proxy);
-          handle.objects.push(proxy); handle.cullable.push(proxy);
-          const outline = new THREE.LineSegments(
-            new THREE.EdgesGeometry(new THREE.BoxGeometry(blockerWidth, 0.02, blockerDepth)),
-            new THREE.LineBasicMaterial({ color: "#26b866" }),
-          );
-          outline.position.set(prop.x + mapWorld.width / 2, standsAt(prop) + 0.04, prop.z + mapWorld.depth / 2);
-          outline.userData.officeMapPropId = prop.id;
-          outline.userData.mapCollisionOverlay = true;
-          if (catalog?.vehicleId) trackMovableVehicleHandle(prop.id, outline);
-          mapSceneLayers.collisionOverlays.add(outline);
-          distanceCulledPropVisuals.push(outline);
-          handle.objects.push(outline); handle.cullable.push(outline);
-        }
-            };
-      const removePropVisuals = (propId: string) => {
-        const handle = propHandles.get(propId);
-        if (!handle) return;
-        propHandles.delete(propId);
-        handle.removed = true;
-        for (const cleanup of handle.onRemove) cleanup();
-        for (const object of handle.cullable) {
-          const index = distanceCulledPropVisuals.indexOf(object);
-          if (index >= 0) distanceCulledPropVisuals.splice(index, 1);
-        }
-        for (const object of handle.objects) { object.removeFromParent(); disposeGraphicsTree(object); }
-      };
-      const initialProps = fullLayoutRef.current?.props ?? roomLayout.props;
-      for (const prop of initialProps) addPropVisuals(prop);
-      let appliedProps: readonly RoomLayoutProp[] = initialProps;
-      const layoutHasRoadways = Boolean(roomLayout.roadways?.length);
-      const incrementalOnly = (props: readonly RoomLayoutProp[]) => props.filter((prop) => isIncrementalProp(prop, layoutHasRoadways));
-      let syncScenery: (props: readonly RoomLayoutProp[]) => void = () => {};
-      propSyncRef.current = (next) => {
-        const nextProps = next?.props ?? [];
-        const diff = diffProps(incrementalOnly(appliedProps), incrementalOnly(nextProps));
-        appliedProps = nextProps;
-        for (const id of [...diff.removed, ...diff.changed.map((prop) => prop.id)]) { removePropVisuals(id); roadsideScenery.forget(id); }
-        for (const prop of [...diff.changed, ...diff.added]) { addPropVisuals(prop); roadsideScenery.track(prop); }
-        syncScenery(nextProps);
-        mapLights.show(nextProps);
-      };
-      // Each scenery batch is rebuilt on its own when its placements change, so editing a tree does not rebuild the scene.
-      const sceneryBatches = new Map<string, { objects: THREE.Object3D[]; ids: Set<string> }>();
-      const clearSceneryBatch = (key: string) => {
-        const current = sceneryBatches.get(key);
-        if (!current) return;
-        sceneryBatches.delete(key);
-        roadsideScenery.releaseInstances(current.ids);
-        for (const object of current.objects) {
-          object.removeFromParent();
-          const index = furniturePieces.indexOf(object);
-          if (index >= 0) furniturePieces.splice(index, 1);
-          object.traverse((child) => { if (child instanceof THREE.InstancedMesh) child.dispose(); });
-        }
-      };
-      const buildSceneryBatch = (group: NonNullable<ReturnType<typeof sceneryPlan.groups.get>>) => {
-        const slot = { objects: [] as THREE.Object3D[], ids: new Set(group.props.map((prop) => prop.id)) };
-        sceneryBatches.set(group.key, slot);
-        const attach = (batches: THREE.Object3D[]) => {
-          for (const batch of batches) { campusMapProps.add(batch); furniturePieces.push(batch); slot.objects.push(batch); }
-        };
-        if (group.kind === "sprite") return;
-        const definition = ROOM_PROP_CATALOG.find((item) => item.asset === group.asset);
-        if (!definition) return;
-        loadObjModel(group.asset, (template) => {
-          if (disposed || sceneryBatches.get(group.key) !== slot) { disposeObjectResources(template); return; }
-          normalizePropModel(template, definition.height);
-          fitPropModelToFootprint(template, definition.width, definition.depth);
-          attach(createInstancedSceneryBatches(template, group.props.map((prop) => ({ ...prop, elevation: standsAt(prop) })), mapWorld, roadsideScenery));
-        }, (error) => console.warn(`Could not load instanced scenery ${group.asset}.`, error));
-      };
-      for (const group of sceneryPlan.groups.values()) buildSceneryBatch(group);
-      syncScenery = (props) => {
-        const next = planScenery(props, roomLayout.zones, NO_SCENERY_SPRITE);
-        const changed = changedSceneryGroups(sceneryPlan, next);
-        if (!changed.size) return;
-        // Props that move between "batched" and "drawn on their own" swap renderers.
-        const moved = [...new Set([...sceneryPlan.instancedIds, ...next.instancedIds])].filter((id) => sceneryPlan.instancedIds.has(id) !== next.instancedIds.has(id));
-        sceneryPlan = next;
-        instancedSceneryIds.clear();
-        for (const id of next.instancedIds) instancedSceneryIds.add(id);
-        for (const key of changed) { clearSceneryBatch(key); const group = next.groups.get(key); if (group) buildSceneryBatch(group); }
-        const byId = new Map(props.map((prop) => [prop.id, prop]));
-        for (const id of moved) { removePropVisuals(id); const prop = byId.get(id); if (prop) addPropVisuals(prop); }
-      };
+      mountLiveMapProps({
+        world: { roomLayout, mapWorld, standsAt, isDisposed: () => disposed,
+          isVisible: prop => !isCoveredPosition(prop, coveredZones(roomLayout.zones, localSessionIdRef.current ? playersRef.current.get(localSessionIdRef.current) : undefined, mapEditModeRef.current || buildModeRef.current)) && (roadsideScenery.visibilityFor(prop.id) ?? true) },
+        scene: { campusMapProps, mapSceneLayers, cameraOcclusion, boxModelInstances, roadsideScenery },
+        state: mapPropVisualState,
+        assets: { models: propModelLoads(loadObjModel), disposeObjectResources, disposeGraphicsTree },
+      }, () => fullLayoutRef.current?.props ?? roomLayout.props, props => mapLights.show(props), sync => { propSyncRef.current = sync; });
     }
 
     const meetingRug = new THREE.Mesh(

@@ -115,3 +115,16 @@ test("the chair button asks the server for a mode without moving or changing loc
   wishes.setChairRide(false);
   assert.deepEqual(log, ['send rollingChair {"seated":true}', 'send rollingChair {"seated":false}']);
 });
+
+test("gesture and hand thing choices send ids and clear requests through the server without closing the menu", () => {
+  const { wishes, log } = office();
+  wishes.gesture("wai"); wishes.gesture("wai"); wishes.handThing("coffee"); wishes.gesture(""); wishes.handThing("");
+  assert.deepEqual(log, ['send gesture {"id":"wai"}', 'send gesture {"id":"wai"}', 'send thing {"id":"coffee"}', 'send gesture {"id":""}', 'send thing {"id":""}']);
+});
+
+test("the signature dance toggle stays distinct from a catalog gesture request", () => {
+  const { wishes, log } = office();
+  wishes.openTool("dance");
+  wishes.gesture("dance");
+  assert.deepEqual(log, ['send dance {"toggle":true}', 'send gesture {"id":"dance"}']);
+});

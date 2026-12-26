@@ -2,6 +2,14 @@ import type { Words } from "../words";
 
 /** What happens now and what comes next: the sentence of the bar, the question on the map, and the words of the panels around them. */
 export const STEPS = {
+  "signals.parts": { th: "เลือกการแสดงออก", en: "Choose how to express yourself" },
+  "signals.emoji": { th: "ส่งอีโมจิ", en: "Emoji" },
+  "signals.gestures": { th: "แสดงออก", en: "Actions" },
+  "signals.things": { th: "ของในมือ", en: "In hand" },
+  "signals.group": { th: "หมวด", en: "Group" },
+  "signals.stop": { th: "หยุดแสดงท่า", en: "Stop action" },
+  "signals.putAway": { th: "วางของ", en: "Put away" },
+  "signals.offline": { th: "ใช้ได้เมื่อเชื่อมต่อออฟฟิศ", en: "Available when connected to the office" },
   "heard.nobodyNearShort": { th: "ไม่มีใครอยู่ใกล้", en: "Nobody near" },
   "heard.everybody": { th: "ทุกคนได้ยินคุณ", en: "Everybody hears you" },
   "heard.everybodyShort": { th: "ทุกคนได้ยิน", en: "All hear you" },

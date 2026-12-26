@@ -1,4 +1,4 @@
-import { createCampusOfficeDraft, generateVillage, type RoomLayout, type VillageLanguage } from "@gammyverse/shared";
+import { createCampusOfficeDraft, generateVillage, villageVariantForOffice, type RoomLayout, type VillageLanguage } from "@gammyverse/shared";
 import { sayNow } from "../words/sayNow";
 import type { PlainKey } from "../words/words";
 import { MAX_OFFICE_TEAM_COUNT } from "./teamNames";
@@ -35,6 +35,9 @@ export type NewOfficeInputs = { kind: NewOfficeMapKind; people: number; teamName
 export function newOfficeMap({ kind, people, teamNames, seed, language }: NewOfficeInputs): RoomLayout {
   const teamCount = teamNames.length, peoplePerTeam = desksPerTeam(people, teamCount);
   if (Number.isNaN(peoplePerTeam)) throw new Error(sayNow("create.teamTooLarge", { most: TEAM_MAX_PEOPLE }));
-  if (kind === "village") return generateVillage({ teamCount, peoplePerTeam, teamNames, seed, language }).layout;
+  if (kind === "village") {
+    const variant = villageVariantForOffice(people, teamCount);
+    return generateVillage({ teamCount, peoplePerTeam, teamNames, seed, language, ...(variant ? { variant } : {}) }).layout;
+  }
   return createCampusOfficeDraft({ totalPeople: teamCount * peoplePerTeam, peoplePerTeam, teamCount, teamNames: [...teamNames], seed }, kind === "campus" ? "furnished" : "empty").layout;
 }

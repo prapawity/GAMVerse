@@ -1,3 +1,5 @@
+import { countMeetingRoomSeats, generateVillage, readRoomLayout } from "@gammyverse/shared";
+import { createOfficeWithLayout } from "./officeCreation";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { desksPerTeam, keptTeamCount, newOfficeMap, NEW_OFFICE_MAPS, teamsNeeded, type NewOfficeMapKind } from "./newOfficeMap";
@@ -34,4 +36,60 @@ test("a village gets the names of its places in the language of the person who m
   for (const name of ["ลานหมู่บ้าน", "คาเฟ่"]) assert.ok(thai.includes(name), name);
   assert.deepEqual(thai.filter((name) => /[A-Za-z]/.test(name)), [], "no English name in a Thai village");
   for (const name of ["Village square", "Café"]) assert.ok(english.includes(name), name);
+});
+
+
+const TEN_TEAM_NAMES = ["ทีมบัญชีและการเงินกลาง", "ทีมพัฒนาระบบสำนักงาน", "Customer Experience", "Research and Design", "ทีมบุคคลและสวัสดิการ", "Operations and Support", "ทีมขายและดูแลลูกค้า", "Product Engineering", "ทีมข้อมูลและวิเคราะห์", "Quality and Delivery"];
+
+for (const language of ["th", "en"] as const) {
+  test(`existing village inputs create ten teams with fourteen desks and real meeting seats (${language})`, () => {
+    const layout = newOfficeMap({ kind: "village", people: 140, teamNames: TEN_TEAM_NAMES, seed: 3, language });
+    const saved = readRoomLayout(JSON.parse(JSON.stringify({ layout })));
+    assert.equal(saved.zones.filter(zone => zone.kind === "private").length, 140);
+    const seats = countMeetingRoomSeats(saved.zones, saved.props);
+    TEN_TEAM_NAMES.forEach((name, index) => {
+      const team = `team-${index + 1}`;
+      const desks = saved.zones.filter(zone => zone.id.startsWith(`${team}-office-`));
+      assert.equal(desks.length, 14, name);
+      const meeting = saved.zones.find(zone => zone.id === `${team}-table`);
+      assert.ok(meeting, name);
+      assert.equal(meeting.kind, "meeting");
+      assert.ok(meeting.name.includes(name), meeting.name);
+      assert.equal(seats[meeting.id], 14, name);
+    });
+    assert.deepEqual(saved.zones.map(zone => zone.id), layout.zones.map(zone => zone.id), "persistence preserves every room");
+    assert.equal(saved.props.length, layout.props.length, "persistence preserves all real seats and furniture");
+  });
+}
+
+test("nearby head counts retain the legacy village even when rounded desk counts are fourteen", () => {
+  for (const people of [130, 131, 139, 141]) {
+    const teamCount = TEN_TEAM_NAMES.length;
+    const options = { teamCount, peoplePerTeam: desksPerTeam(people, teamCount), teamNames: TEN_TEAM_NAMES, seed: 3, language: "en" as const };
+    assert.deepEqual(newOfficeMap({ kind: "village", people, teamNames: TEN_TEAM_NAMES, seed: 3, language: "en" }), generateVillage(options).layout, `${people} people`);
+  }
+});
+
+test("140 people with a different team count still use the legacy village", () => {
+  for (const teamNames of [TEN_TEAM_NAMES.slice(0, 9), [...TEN_TEAM_NAMES, "ทีมสิบเอ็ด"]]) {
+    const expected = generateVillage({ teamCount: teamNames.length, peoplePerTeam: desksPerTeam(140, teamNames.length), teamNames, seed: 3, language: "en" }).layout;
+    assert.deepEqual(newOfficeMap({ kind: "village", people: 140, teamNames, seed: 3, language: "en" }), expected);
+  }
+});
+
+test("submit sends the real ten-team layout and all its furniture through the existing creation sequence", async () => {
+  const layout = newOfficeMap({ kind: "village", people: 140, teamNames: TEN_TEAM_NAMES, seed: 3, language: "th" });
+  const calls: { url: string; body: Record<string, unknown> }[] = [];
+  const office = { id: "test-office", name: "Test", ownerUsername: "owner", role: "owner" as const };
+  const fetcher: typeof fetch = async (url, options) => {
+    calls.push({ url: String(url), body: JSON.parse(String(options?.body)) });
+    const body = calls.length === 1 ? { office } : calls.length === 2 ? { config: { version: 1 } } : { props: layout.props };
+    return new Response(JSON.stringify(body), { status: calls.length === 1 ? 201 : 200 });
+  };
+  assert.deepEqual(await createOfficeWithLayout({ endpoint: "https://fixture.invalid", name: "Test", layout, fetcher }), { ok: true, office });
+  assert.deepEqual(calls.map(call => call.url), ["https://fixture.invalid/offices", "https://fixture.invalid/offices/test-office/map", "https://fixture.invalid/offices/test-office/props"]);
+  assert.deepEqual(calls[1]!.body.layout, JSON.parse(JSON.stringify(layout)));
+  assert.deepEqual(calls[2]!.body.props, JSON.parse(JSON.stringify(layout.props)));
+  const stored = readRoomLayout({ layout: calls[1]!.body.layout });
+  assert.equal(countMeetingRoomSeats(stored.zones, stored.props)["team-10-table"], 14);
 });

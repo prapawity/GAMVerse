@@ -1,4 +1,4 @@
-import type { RoomLayoutZone } from "@gammyverse/shared";
+import { teamNameFromDeskName, type RoomLayoutZone } from "@gammyverse/shared";
 
 const LEGACY_TEAM_OFFICE_NAME = /^T(\d+)\s+Office\s*(.*)$/i;
 const TEAM_OFFICE_ID = /^team-(\d+)-office-/i;
@@ -23,7 +23,7 @@ export function groupTeamZones(zones: readonly RoomLayoutZone[]) {
   const teams = [...teamMembers].sort(([left], [right]) => left - right).map(([number, members]) => {
     const firstName = members[0].name;
     const legacy = LEGACY_TEAM_OFFICE_NAME.test(firstName);
-    const label = (legacy ? "" : firstName.replace(/\s+Office\s+\d+$/i, "")) || `Team ${number}`;
+    const label = (legacy ? "" : (teamNameFromDeskName(firstName) ?? firstName)) || `Team ${number}`;
     const minX = Math.min(...members.map(zone => zone.x - zone.width / 2));
     const maxX = Math.max(...members.map(zone => zone.x + zone.width / 2));
     const minZ = Math.min(...members.map(zone => zone.z - zone.depth / 2));

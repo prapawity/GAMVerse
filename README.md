@@ -34,6 +34,10 @@ Captured from a local Compose stack with one test account, so the voice, multi-u
 
 Offices open in 2D unless you chose 3D on this device. You can walk and furnish rooms in 2D while 3D loads. **Through my eyes**, the 3D map editor and the optional 3D character preview also load 3D on demand. On a fresh page, uploaded characters use a named stand-in in 2D until you open the 3D world and return.
 
+### A village for 140 people
+
+In **Make a new office**, choose **Village**, enter **140 people** and **10 teams**, then name the teams. Five pairs of team houses share paths to the square. Each team has 14 desks and a separate meeting room with 14 seats. Under **Rooms → Walk somewhere**, choose the team to walk to its desks or the meeting room to join the meeting. Locking the meeting room leaves the desks accessible. Creating this layout leaves saved offices unchanged.
+
 ## Features in this repository
 
 - Account registration and sign-in with a username and password or with Google (optional, maintainer-controlled), office invitations, office-scoped owner/admin/member roles, and a separate maintainer portal.

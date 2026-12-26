@@ -14,7 +14,7 @@ const NEXT_PERSON = 2;
 const WAY_NEAR_M = 4, PATH_INTO_WAY_M = 0.4, PATH_M = 1.7, MAT_M = { off: 0.75, width: 0.8, depth: 1.4 } as const;
 
 /** One house of a village: which design, on which lot, and how it differs from other houses of this design. */
-export type TeamHouseOrder = { id: string; name: string; deskWord: string; lot: VillageLot; people: number; design: HouseDesign; /** How many houses of this design stand in the village before it. */ round: number; mirrored: boolean };
+export type TeamHouseOrder = { tableZone?: boolean; officeFloors?: boolean; id: string; name: string; deskWord: string; lot: VillageLot; people: number; design: HouseDesign; /** How many houses of this design stand in the village before it. */ round: number; mirrored: boolean };
 type PlannedHouse = TeamHouseOrder & { house: HouseInfo; plan: HousePlan; sideDoor?: HouseSideDoor; path?: VillageWay };
 
 /** Decides floor plan and side door, before the ground is drawn: the path to the side door belongs to the ways of the village. */
@@ -33,9 +33,9 @@ export function planHouse(order: TeamHouseOrder, ways: readonly VillageWay[]): P
 }
 
 /** Draws a planned house with its garden and the way to the lane, which ends at `laneEdge`. Gives the x of the front door. */
-export function drawHouse(map: MapPen, pick: SeededPick, { id, name, deskWord, lot, people, design, round, mirrored, house, plan, sideDoor }: PlannedHouse, laneEdge: number): number {
+export function drawHouse(map: MapPen, pick: SeededPick, { id, name, deskWord, lot, people, design, round, mirrored, house, plan, sideDoor, tableZone, officeFloors }: PlannedHouse, laneEdge: number): number {
   const room = new RoomPen(map, id, lot.area, pick, mirrored), { colour, shell } = house.style, part = (key: string, { x, z, width, depth }: Rect) => room.part(key, x, z, width, depth);
-  drawShell(room, plan, shell, sideDoor);
+  drawShell(room, plan, shell, sideDoor, officeFloors ? "offices-floor" : "floor");
   // A mat on both sides shows from above where the side door is.
   if (sideDoor) for (const out of [-1, 1]) room.rug(["plush", house.style.carpet], (sideDoor.side === "west" ? 0 : room.width) + (sideDoor.side === "west" ? -1 : 1) * out * MAT_M.off, sideDoor.at, MAT_M.width, MAT_M.depth);
   plan.middles.forEach((middle, i) => design.middle(part(`middle-${i + 1}`, middle), middle, house));
@@ -46,7 +46,7 @@ export function drawHouse(map: MapPen, pick: SeededPick, { id, name, deskWord, l
   });
   const corner = part("corner", plan.corner), before = map.props.length;
   design.corner(corner, plan.corner, house);
-  map.zone(`${id}-table`, name, "meeting", tableRoom(corner.area, map.props.slice(before)), colour);
+  if (tableZone !== false) map.zone(`${id}-table`, name, "meeting", tableRoom(corner.area, map.props.slice(before)), colour);
   // The way to the door runs through the court, when there is one.
   const from = plan.door.z + OUTER_WALL_M, to = laneEdge - room.worldZ(0), mouth = plan.yard?.kind === "court" ? plan.front.z : from;
   if (plan.yard) design.yard(part("yard", plan.yard), plan.yard, house);

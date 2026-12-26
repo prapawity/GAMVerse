@@ -1,9 +1,15 @@
+import { teamNameFromDeskName } from "./teamNames.js";
 import { artModelDef } from "../artLibrary/index.js";
 import type { RoomLayout, RoomLayoutProp, RoomLayoutZone } from "../roomLayout.js";
 import type { Area } from "./mapPen.js";
 
 /** The generator names the floors of a house after its team; a house with a step has more than one. */
-export const HOUSE_FLOOR = /^(team-\d+)-floor\d*$/;
+export const HOUSE_FLOOR = /^(team-\d+)-(floor\d*|offices-floor\d*|table-floor)$/;
+export function readVillageTeamFloor(id: string): { teamId: string; kind: "office" | "meeting"; paired: boolean } | null {
+  const match = HOUSE_FLOOR.exec(id);
+  if (!match) return null;
+  return { teamId: match[1]!, kind: match[2] === "table-floor" ? "meeting" : "office", paired: match[2]!.startsWith("offices-") || match[2] === "table-floor" };
+}
 /** The middle of a desk lies at most this far in front of the seat, and at most this far beside it. */
 const DESK_AHEAD_M = 1.6, DESK_ASIDE_M = 0.6;
 /** Where somebody looks who sits on a chair with this quarter turn. */
@@ -28,8 +34,8 @@ const standing = (props: readonly RoomLayoutProp[], fits: (def: NonNullable<Retu
  * Maps from other generators have no such floors and give an empty list.
  */
 export function teamHouses({ floors = [], zones, props }: Pick<RoomLayout, "floors" | "zones" | "props">): TeamHouse[] {
-  const grounds = new Map<string, Area[]>();
-  for (const { id, x, z, width, depth } of floors) { const team = HOUSE_FLOOR.exec(id)?.[1]; if (team) grounds.set(team, [...(grounds.get(team) ?? []), { x, z, width, depth }]); }
+  const grounds = new Map<string, Area[]>(), pairedTeams = new Set<string>();
+  for (const { id, x, z, width, depth } of floors) { const part = readVillageTeamFloor(id); if (!part) continue; const team = part.teamId; grounds.set(team, [...(grounds.get(team) ?? []), { x, z, width, depth }]); if (part.paired && part.kind === "office") pairedTeams.add(team); }
   if (!grounds.size) return [];
   const seats = standing(props, (def) => def.seat !== undefined), solids = standing(props, (def) => def.seat === undefined).filter(({ collision }) => collision);
   const deskOf = (zone: RoomLayoutZone, number: number): HouseDesk => {
@@ -41,7 +47,9 @@ export function teamHouses({ floors = [], zones, props }: Pick<RoomLayout, "floo
   };
   return [...grounds].flatMap(([id, parts]) => {
     const own = zones.filter((zone) => parts.some((part) => inside(part, zone))), table = own.find(({ kind }) => kind === "meeting");
-    return table ? [{ id, name: table.name, colour: table.color, area: around(parts), parts, tableId: table.id, desks: own.filter(({ kind }) => kind === "private").map((zone, i) => deskOf(zone, i + 1)) }] : [];
+    if (!table && !pairedTeams.has(id)) return [];
+    const desks = own.filter(({ kind }) => kind === "private"), name = table?.name ?? desks.map(zone => teamNameFromDeskName(zone.name)).find(name => name !== null) ?? desks[0]?.name ?? id;
+    return [{ id, name, colour: table?.color ?? desks[0]?.color ?? "#8ecae6", area: around(parts), parts, tableId: table?.id ?? `${id}-table`, desks: desks.map((zone, i) => deskOf(zone, i + 1)) }];
   });
 }
 const groundOf = ({ x, z, width, depth, rotation }: RoomLayoutProp): Area => (quarterOf(rotation) % 2 ? { x, z, width: depth, depth: width } : { x, z, width, depth });

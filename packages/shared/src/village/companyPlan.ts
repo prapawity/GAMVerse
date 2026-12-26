@@ -1,3 +1,5 @@
+import { tenTeamPublicBuildings } from "./tenTeams/publicRooms.js";
+import type { VillageVariant } from "./tenTeams/definition.js";
 import type { HouseDesign } from "./designTypes.js";
 import { bayOf } from "./houses/forms.js";
 import { HOUSE_DESIGNS } from "./houses/index.js";
@@ -11,10 +13,10 @@ export type CompanyPlan = {
   /** When all designs have had their turn they come again: `round` counts how often. */
   houseOf(team: number): { design: HouseDesign; round: number };
 };
-export function planCompany({ teamCount, peoplePerTeam, seed }: { teamCount: number; peoplePerTeam: number; seed: number }): CompanyPlan {
-  const pick = seededPick(seed), first = pick.number() * HOUSE_DESIGNS.length | 0, buildings = sharedBuildings(teamCount * peoplePerTeam);
+export function planCompany({ teamCount, peoplePerTeam, seed, variant }: { teamCount: number; peoplePerTeam: number; seed: number; variant?: VillageVariant }): CompanyPlan {
+  const pick = seededPick(seed), first = pick.number() * HOUSE_DESIGNS.length | 0, buildings = variant ? tenTeamPublicBuildings(sharedBuildings(teamCount * peoplePerTeam)) : sharedBuildings(teamCount * peoplePerTeam);
   const houseOf = (team: number) => ({ design: HOUSE_DESIGNS[(first + team) % HOUSE_DESIGNS.length]!, round: Math.floor(team / HOUSE_DESIGNS.length) });
   // Houses whose corner stands out in the north need more ground there.
   const bays = (team: number) => { const { design: { looks }, round } = houseOf(team); return bayOf(looks[round % looks.length]!.form, peoplePerTeam); };
-  return { plan: planVillage({ teamCount, peoplePerTeam, seed, bays, sharedWidths: buildings.map(({ width }) => width) }), buildings, pick, houseOf };
+  return { plan: planVillage({ teamCount, peoplePerTeam, seed, variant, bays, sharedWidths: buildings.map(({ width }) => width) }), buildings, pick, houseOf };
 }

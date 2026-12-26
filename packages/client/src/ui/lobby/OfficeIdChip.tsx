@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
-import { officeIdCopyMessage, officeIdDisplay, type OfficeIdCopyStatus } from "./officeIdentity";
-
+import { Button } from "../kit";
+import { useWords } from "../words/useWords";
+import { officeIdDisplay, type OfficeIdCopyStatus } from "./officeIdentity";
 const COPY_FEEDBACK_MS = 4_000;
-
 export function OfficeIdChip({ officeId }: { officeId: string }) {
-  const display = officeIdDisplay(officeId);
-  const [status, setStatus] = useState<OfficeIdCopyStatus>("idle");
+  const say = useWords(),
+    display = officeIdDisplay(officeId),
+    [status, setStatus] = useState<OfficeIdCopyStatus>("idle");
   useEffect(() => setStatus("idle"), [officeId]);
   useEffect(() => {
-    if (status === "idle") return;
+    if (status !== "copied") return;
     const timer = setTimeout(() => setStatus("idle"), COPY_FEEDBACK_MS);
     return () => clearTimeout(timer);
   }, [status, officeId]);
@@ -20,10 +21,20 @@ export function OfficeIdChip({ officeId }: { officeId: string }) {
       setStatus("failed");
     }
   };
-  const message = officeIdCopyMessage(status);
-  return <button type="button" className="office-id-chip" title={display.title} aria-label={display.label} onClick={() => void copy()}>
-    <span className="office-id-chip-key" aria-hidden="true">ID</span>
-    <code>{display.text}</code>
-    <span className={`office-id-chip-feedback${status === "failed" ? " is-error" : ""}`} role="status" aria-live="polite">{message}</span>
-  </button>;
+  return (
+    <div className="mw-copy-id" title={say("maint.officeId", { id: display.fullId })}>
+      <Button
+        icon="copy"
+        word={say("maint.copyId", { id: display.text })}
+        label={say("maint.copyId", { id: display.fullId })}
+        onPress={() => void copy()}
+      />
+      {status === "failed" && <code>{display.fullId}</code>}
+      {status !== "idle" && (
+        <p role="status">
+          {say(status === "copied" ? "maint.copied" : "maint.copyFailed")}
+        </p>
+      )}
+    </div>
+  );
 }

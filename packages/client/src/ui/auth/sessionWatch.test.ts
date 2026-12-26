@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSessionWatch } from "./sessionWatch";
+import { createSessionWatch, SESSION_CHECK_LIMIT_MS, SESSION_CHECK_RETRY_DELAYS_MS } from "./sessionWatch";
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 function fixture(endpoint = "https://office.test") {
@@ -51,6 +51,7 @@ test("a wrong password, a file, another server and a lost connection are no ende
   await f.watch.fetch("https://office.test/offices");
   await flush();
   assert.deepEqual(f.changes, []);
+  f.watch.stop();
 });
 
 test("signing in again elsewhere ends the prompt, but not when it is somebody else", async () => {
@@ -76,4 +77,99 @@ test("a paused account is told apart from a sign-in that simply ended", async ()
     await f.watch.check();
     assert.deepEqual([f.changes, f.paused], [[true], [paused]]);
   }
+});
+
+test("a logout hint during an older account check verifies again once without polling", async () => {
+  let answer!: (response: Response) => void;
+  let count = 0;
+  const changes: boolean[] = [];
+  const first = new Promise<Response>((resolve) => {
+    answer = resolve;
+  });
+  const watch = createSessionWatch({
+    endpoint: "",
+    username: "mia",
+    onChange: (ended) => changes.push(ended),
+    fetcher: (async () => {
+      count++;
+      return count === 1 ? first : Response.json({}, { status: 401 });
+    }) as typeof fetch,
+  });
+  const old = watch.check();
+  const hints = [watch.changed(), watch.changed()];
+  answer(Response.json({ user: { username: "mia" } }));
+  await old;
+  await Promise.all(hints);
+  assert.equal(count, 2);
+  assert.deepEqual(changes, [true]);
+  watch.stop();
+});
+test("media access held from a previous ended session is restored only by the current account response", async () => {
+  const changes: boolean[] = [];
+  const watch = createSessionWatch({
+    endpoint: "",
+    username: "mia",
+    initialEnded: true,
+    onChange: (ended) => changes.push(ended),
+    fetcher: (async () =>
+      Response.json({ user: { username: "mia" } })) as typeof fetch,
+  });
+  assert.deepEqual(changes, []);
+  await watch.check();
+  assert.deepEqual(changes, [false]);
+  watch.stop();
+});
+
+
+function timedWatch(initialEnded = true) {
+  const timers = new Set<{ run(): void; delayMs: number }>(), changes: boolean[] = [];
+  let calls = 0, fetcher: typeof fetch = (async () => Response.json({}, { status: 503 })) as typeof fetch;
+  const watch = createSessionWatch({ endpoint: "", username: "mia", initialEnded, onChange: ended => changes.push(ended),
+    fetcher: ((...args) => { calls++; return fetcher(...args); }) as typeof fetch,
+    schedule: (run, delayMs) => { const timer = { run, delayMs }; timers.add(timer); return () => { timers.delete(timer); }; },
+  });
+  const run = (delayMs: number) => { const timer = [...timers].find(item => item.delayMs === delayMs); assert.ok(timer, `missing timer ${delayMs}`); timers.delete(timer); timer.run(); };
+  return { watch, changes, timers, run, calls: () => calls, answer: (next: typeof fetch) => { fetcher = next; } };
+}
+test("a transient failed validation retries and restores an ended gate without visibility changes", async () => {
+  const f = timedWatch(); await f.watch.check();
+  f.answer((async () => Response.json({ user: { username: "mia" } })) as typeof fetch);
+  f.run(SESSION_CHECK_RETRY_DELAYS_MS[0]); await flush();
+  assert.deepEqual(f.changes, [false]); assert.equal(f.calls(), 2); assert.equal(f.timers.size, 0); f.watch.stop();
+});
+test("inconclusive validation has a fixed retry budget and no idle polling", async () => {
+  const f = timedWatch(); await f.watch.check();
+  for (const delay of SESSION_CHECK_RETRY_DELAYS_MS) { f.run(delay); await flush(); }
+  assert.equal(f.calls(), 1 + SESSION_CHECK_RETRY_DELAYS_MS.length); assert.equal(f.timers.size, 0); assert.deepEqual(f.changes, []); f.watch.stop();
+});
+test("a stalled transport cannot hold a later logout hint indefinitely", async () => {
+  const f = timedWatch(false); f.answer((() => new Promise<Response>(() => {})) as typeof fetch);
+  const old = f.watch.check(), hint = f.watch.changed();
+  f.answer((async () => Response.json({}, { status: 401 })) as typeof fetch);
+  f.run(SESSION_CHECK_LIMIT_MS); await old; await hint;
+  assert.equal(f.calls(), 2); assert.deepEqual(f.changes, [true]); assert.equal(f.timers.size, 0); f.watch.stop();
+});
+test("the validation deadline includes stalled JSON and stop cancels pending work and retries", async () => {
+  const f = timedWatch();
+  f.answer((async () => ({ ok: true, status: 200, json: () => new Promise(() => {}) })) as unknown as typeof fetch);
+  const pending = f.watch.check(); await flush(); f.run(SESSION_CHECK_LIMIT_MS); await pending;
+  assert.equal(f.changes.length, 0); assert.equal(f.timers.size, 1);
+  f.watch.stop(); assert.equal(f.timers.size, 0); await f.watch.changed(); assert.equal(f.calls(), 1);
+  const held = timedWatch(); held.answer((() => new Promise<Response>(() => {})) as typeof fetch);
+  const work = held.watch.check(); held.watch.stop(); await work;
+  assert.equal(held.timers.size, 0); assert.deepEqual(held.changes, []);
+});
+
+test("an incomplete successful account response cannot declare a sign-out", async () => {
+  const f = timedWatch(false);
+  f.answer(async () => Response.json({}));
+  await f.watch.changed();
+  assert.deepEqual(f.changes, []);
+  assert.equal(f.timers.size, 1);
+  f.answer(async () => Response.json({ user: { username: "mia" } }));
+  f.run(SESSION_CHECK_RETRY_DELAYS_MS[0]);
+  await flush();
+  assert.deepEqual(f.changes, []);
+  assert.equal(f.timers.size, 0);
+  f.watch.stop();
 });

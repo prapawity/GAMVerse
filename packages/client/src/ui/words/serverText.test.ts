@@ -27,10 +27,10 @@ test("every Thai sentence is Thai and uses only the places of its English one", 
   }
 });
 
-/** Files whose sentences only programs, their logs or people who look after GAMVerse see. */
-const NOT_FOR_PEOPLE = /infra\/|entrypoints\/|google(Maintainer|Tokens)|identityRepository|platformRole|platformFeatureUpdate|diagnosticEndpoints|helpContactEndpoint|passwordResetEndpoints|refurnish|routeSearch|media\/(service|privateMediaEpoch|conversationGrant)|deskAssignmentControl|activity\.ts|integration|middleware/;
+/** Internal components and mixed entrypoints. The account action routes are checked as user-facing code. */
+const NOT_FOR_PEOPLE = /infra\/|entrypoints\/(?!accountRoleEndpoint|accountSuspensionEndpoint)|googleTokens|identityRepository|diagnosticEndpoints|refurnish|routeSearch|media\/(service|privateMediaEpoch|conversationGrant)|deskAssignmentControl|activity\.ts|integration|middleware/;
 /** Sentences of the other files that never reach a screen of a normal person: the program is set up wrongly, or a request that our own pages never send. */
-const INTERNAL = /PostgreSQL|requires? the database|^Maintainer access|maintainer account|Suspension status|suspend|demoted|Origin is|ROOM_MAX|Invalid chat (cursor|scope|read|history)|storage failed|revocation failed|Desk access storage|deadline|availability access denied|cleanup|Could not (record|refresh|remove (departed|proximity))|A valid office|belongs to another office|^(Upload|Google) |request queue|Imported|Unknown platform|^The database did not answer/;
+const INTERNAL = /PostgreSQL|requires? the database|Suspension status|Origin is|ROOM_MAX|Invalid chat (cursor|scope|read|history)|storage failed|revocation failed|Desk access storage|deadline|availability access denied|cleanup|Could not (record|refresh|remove (departed|proximity))|A valid office|belongs to another office|^(Upload|Google) |request queue|Imported|^The database did not answer/;
 
 test("every sentence that the server says to people has Thai", () => {
   const root = new URL("../../../../server/src/", import.meta.url), missing: string[] = [];

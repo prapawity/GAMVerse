@@ -1,117 +1,75 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { SERVER_DIAGNOSTIC_CODES, type DiagnosticItem, type DiagnosticPage } from "@gammyverse/shared";
+import { useLayoutEffect, useRef, useState } from "react";
+import { DIAGNOSTIC_RETENTION_DAYS, SERVER_DIAGNOSTIC_CODES } from "@gammyverse/shared";
+import { Button, TextField } from "../kit";
+import { useDayWriter } from "../words/useDayWriter";
+import { useWords } from "../words/useWords";
+import { DiagnosticEventCard } from "./DiagnosticEventCard";
+import { diagnosticEvent, diagnosticPage, DIAGNOSTIC_SOURCES, EVENTS_PER_PAGE } from "./diagnosticView";
+import { useDiagnosticPages } from "./useDiagnosticPages";
 import "./MaintainerDiagnosticsPanel.css";
-import { plainText } from "../entry/plainRequest";
-
-const EVENTS_PER_PAGE = 10;
-const PAGES_PER_BATCH = 5;
 
 export function MaintainerDiagnosticsPanel({ endpoint }: { endpoint: string }) {
-  const [items, setItems] = useState<DiagnosticItem[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [source, setSource] = useState("all");
-  const [eventCode, setEventCode] = useState("all");
-  const [office, setOffice] = useState("");
-  const [pageBefore, setPageBefore] = useState<string | undefined>();
-  const [previousPages, setPreviousPages] = useState<(string | undefined)[]>([]);
-  const [batchPage, setBatchPage] = useState(0);
-  const panel = useRef<HTMLElement | null>(null);
-  const controller = useRef<AbortController | null>(null);
-  const load = useCallback(async (before?: string, history: (string | undefined)[] = [], lastPage = false) => {
-    controller.current?.abort();
-    const request = new AbortController();
-    controller.current = request;
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(`${endpoint}/api/maintainer/diagnostics${before ? `?before=${encodeURIComponent(before)}` : ""}`, {
-        credentials: "include", signal: request.signal,
-      });
-      if (!response.ok) throw new Error(`Could not load diagnostics (HTTP ${response.status}).`);
-      const result: DiagnosticPage = await response.json();
-      if (request.signal.aborted) return;
-      setItems(result.items);
-      setPageBefore(before);
-      setPreviousPages(history);
-      setCursor(result.nextCursor);
-      setLoaded(true);
-      setBatchPage(lastPage ? Math.max(0, Math.ceil(result.items.length / EVENTS_PER_PAGE) - 1) : 0);
-    } catch (cause) {
-      if (!request.signal.aborted) setError(plainText(cause, "Could not load diagnostics."));
-    } finally {
-      if (!request.signal.aborted) setLoading(false);
-    }
-  }, [endpoint]);
-  useEffect(() => {
-    void load();
-    return () => controller.current?.abort();
-  }, [load]);
-  const pageItems = items.slice(batchPage * EVENTS_PER_PAGE, (batchPage + 1) * EVENTS_PER_PAGE);
-  const visibleItems = pageItems.filter(item =>
-    (source === "all" || item.source === source)
-    && (eventCode === "all" || item.code === eventCode)
-    && (!office.trim() || (item.officeId ?? "Process / lobby").toLowerCase().includes(office.trim().toLowerCase())));
-  const pageCount = Math.ceil(items.length / EVENTS_PER_PAGE);
-  const pageNumber = previousPages.length * PAGES_PER_BATCH + batchPage + 1;
-  const scrollToPanel = () => panel.current?.scrollIntoView({ block: "start", behavior: "instant" });
-  return <section ref={panel} className="lobby-panel diagnostics-panel" aria-labelledby="diagnostics-heading">
-    <div className="card-heading diagnostics-panel-heading">
-      <div><h2 id="diagnostics-heading">Incident history</h2><p>Technical observations · All offices</p></div>
-      <button className="lobby-button quiet" disabled={loading} onClick={() => void load()}>{loading ? "Refreshing…" : "Refresh diagnostics"}</button>
+  const say = useWords(), date = useDayWriter();
+  const { batch, index, loading, turn, error, refresh, previous, next, setIndex } = useDiagnosticPages(endpoint);
+  const [source, setSource] = useState(""), [event, setEvent] = useState(""), [office, setOffice] = useState("");
+  const page = diagnosticPage(batch?.items ?? [], batch?.location.firstPage ?? 1, index, { source, event, office }, say("diag.shared"));
+  const results = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (!turn) return;
+    results.current?.focus({ preventScroll: true });
+    results.current?.scrollIntoView({ block: "start" });
+  }, [turn]);
+
+  return <section className="mw-panel diag-panel" aria-labelledby="diag-heading">
+    <div className="mw-heading">
+      <div>
+        <h2 id="diag-heading">{say("diag.title", { days: DIAGNOSTIC_RETENTION_DAYS })}</h2>
+        <p className="mw-muted">{say("diag.scope")}</p>
+      </div>
+      <Button busy={loading} word={say("diag.refresh")} onPress={refresh} />
     </div>
-    <div className="diagnostics-context" aria-label="Collection scope">
-      <span>Backend · API and realtime</span><span>Rate-limited collection</span><span>No private content</span>
-    </div>
-    <details className="diagnostics-collection"><summary>About collection & thresholds</summary>
-      <p>Server CPU is process CPU (100% = one core), not container CPU.</p>
-      <p>Records sampled backend error event names, CPU ≥80% of one core over 5 s, and event-loop stalls ≥250 ms. Error messages and stack traces remain in backend logs.</p>
+    <details className="diag-how">
+      <summary>{say("diag.collection")}</summary>
+      <p>{say("diag.privacy")}</p>
+      <p>{say("diag.limits")}</p>
     </details>
-    {error && <p className="diagnostics-error" role="alert">{error}</p>}
-    {loading && <p role="status">Loading diagnostics…</p>}
-    <div className="diagnostics-filters">
-      <div><label htmlFor="diagnostic-source">Source</label><select id="diagnostic-source" value={source} onChange={event => setSource(event.target.value)}>
-        <option value="all">All sources</option>{["api", "realtime"].map(value => <option key={value}>{value}</option>)}
-      </select></div>
-      <div><label htmlFor="diagnostic-event">Event</label><select id="diagnostic-event" value={eventCode} onChange={event => setEventCode(event.target.value)}>
-        <option value="all">All events</option>{[...SERVER_DIAGNOSTIC_CODES].sort().map(value => <option key={value} value={value}>{value.replaceAll("_", " ")}</option>)}
-      </select></div>
-      <label>Office ID<input type="search" value={office} onChange={event => setOffice(event.target.value)} placeholder="Office ID or Process / lobby" /></label>
+    {loading && <p role="status">{say("diag.loading")}</p>}
+    {!loading && error && <p className="mw-feedback" role="alert">{say(error)} {batch && say("diag.stale")}</p>}
+    {batch && <p className="mw-muted">{say("diag.updated", { time: date.time(batch.updatedAt) })}</p>}
+    <div className="diag-filters">
+      <label>{say("diag.source")}
+        <select value={source} onChange={e => setSource(e.target.value)}>
+          <option value="">{say("diag.allSources")}</option>
+          {(["api", "realtime"] as const).map(id => <option key={id} value={id}>{say(DIAGNOSTIC_SOURCES[id])}</option>)}
+        </select>
+      </label>
+      <label>{say("diag.kind")}
+        <select value={event} onChange={e => setEvent(e.target.value)}>
+          <option value="">{say("diag.allEvents")}</option>
+          {SERVER_DIAGNOSTIC_CODES.map(id => <option key={id} value={id}>{diagnosticEvent(say, id)}</option>)}
+        </select>
+      </label>
+      <TextField label={say("diag.office")} hint={say("diag.shared")} value={office} onChange={setOffice} exact />
     </div>
-    <p className="diagnostics-result-count" role="status"><strong>{visibleItems.length}</strong> of {pageItems.length} events on page {pageNumber} <span>· Filters apply to this page only</span></p>
-    {loaded && !!items.length && !visibleItems.length && <p className="diagnostics-empty">No events on this page match these filters.</p>}
-    {loaded && !items.length && <p className="diagnostics-empty">No stored events in the last 7 days. This does not prove that no incident occurred; reporting is sampled and may be unavailable during an outage.</p>}
-    {!!items.length && <div className="diagnostics-table-scroll"><table className="diagnostics-table">
-      <thead><tr><th>Received</th><th>Source</th><th>Event</th><th>Office</th><th>Measurements</th><th>Details</th></tr></thead>
-      <tbody>{visibleItems.map(item => <tr key={item.id}>
-        <td className="diagnostics-time"><time dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleDateString()}<small>{new Date(item.occurredAt).toLocaleTimeString()}</small></time></td>
-        <td><span className={`diagnostics-source is-${item.source}`}>{item.source}</span></td>
-        <td className="diagnostics-event-name">{item.metrics.serverEvent ?? item.code.replaceAll("_", " ")}</td><td className="diagnostics-office">{item.officeId ?? "Process / lobby"}</td>
-        <td className="diagnostics-measurements">{Object.entries(item.metrics).filter(([key]) => key !== "serverEvent").map(([key, value]) => <span key={key}>{key} <strong>{typeof value === "number" ? Math.round(value * 100) / 100 : "Unavailable"}</strong></span>)}{!Object.keys(item.metrics).some(key => key !== "serverEvent") && <span>Event only</span>}</td>
-        <td><details><summary>Event {item.id}</summary>
-          <dl><dt>Event ID</dt><dd>{item.id}</dd><dt>Timestamp (UTC)</dt><dd>{item.occurredAt}</dd>
-            <dt>Event code</dt><dd>{item.code}</dd><dt>Evidence</dt><dd>Server process observation</dd>
-          </dl><pre>{JSON.stringify(item, null, 2)}</pre>
-        </details></td>
-      </tr>)}</tbody>
-    </table></div>}
-    <footer className="diagnostics-footer"><p>10 events per page · Page {pageNumber}</p><nav className="diagnostics-pagination" aria-label="Diagnostic event pages">
-      <button className="lobby-button quiet" disabled={loading || (!batchPage && !previousPages.length)} onClick={() => {
-        if (batchPage) { setBatchPage(batchPage - 1); scrollToPanel(); return; }
-        const before = previousPages.at(-1);
-        void load(before, previousPages.slice(0, -1), true).then(scrollToPanel);
-      }}>Previous</button>
-      <div className="diagnostics-page-numbers">{Array.from({ length: pageCount }, (_, index) => {
-        const number = previousPages.length * PAGES_PER_BATCH + index + 1;
-        return <button key={number} className="lobby-button quiet" aria-label={`Page ${number}`} aria-current={batchPage === index ? "page" : undefined} disabled={loading} onClick={() => { setBatchPage(index); scrollToPanel(); }}>{number}</button>;
-      })}</div>
-      <button className="lobby-button quiet" disabled={loading || (batchPage >= pageCount - 1 && !cursor)} onClick={() => {
-        if (batchPage < pageCount - 1) { setBatchPage(batchPage + 1); scrollToPanel(); return; }
-        if (!cursor) return;
-        void load(cursor, [...previousPages, pageBefore]).then(scrollToPanel);
-      }}>Next</button>
-    </nav></footer>
+    <p className="mw-muted">{say("diag.filter")}</p>
+    {batch && <p className="diag-results" ref={results} role="status" tabIndex={-1}>
+      {batch.items.length ? say("diag.results", { page: page.page, shown: page.visible.length, count: page.count })
+        : say(batch.location.previous ? "diag.noOlder" : "diag.empty")}
+    </p>}
+    {batch && batch.items.length > 0 && <>
+      {!page.visible.length ? <p>{say("diag.none")}</p> :
+        <ol className="diag-list">{page.visible.map(item => <DiagnosticEventCard key={item.id} item={item} />)}</ol>}
+    </>}
+    {batch && (batch.items.length > 0 || batch.location.previous) &&
+      <nav className="diag-pages mw-actions" aria-label={say("diag.paging")}>
+        <Button word={say("pages.previous")} stopped={loading || page.page === 1} onPress={previous} />
+        {Array.from({ length: page.pages }, (_, position) => {
+          const number = page.firstPage + position;
+          return <button type="button" className="k-btn" key={number} aria-label={say("diag.page", { page: number })}
+            aria-current={index === position ? "page" : undefined} disabled={loading} onClick={() => setIndex(position)}>{number}</button>;
+        })}
+        <Button word={say("pages.next")} stopped={loading || (index >= page.pages - 1 && !batch.nextCursor)} onPress={next} />
+        <p className="mw-muted">{say("diag.perPage", { count: EVENTS_PER_PAGE })}</p>
+      </nav>}
   </section>;
 }

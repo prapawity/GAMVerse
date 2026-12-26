@@ -1,3 +1,4 @@
+import { sessionMediaAccess } from "./sessionMediaAccess";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { OfficeVoiceIntent, type MicrophoneAfterLoss, type VoiceFacts, type VoiceIntentSession } from "./officeVoiceIntent";
 import type { VoiceAudience } from "./voiceAudience";
@@ -14,6 +15,7 @@ export function useOfficeVoiceIntent(sessionRef: RefObject<VoiceIntentSession | 
   factsRef.current = { ...facts, inOffice };
   const intent = useMemo(() => new OfficeVoiceIntent(() => sessionRef.current, hold, audience, () => factsRef.current, show), []);
   useEffect(() => () => intent.reset(), [intent]);
+  useEffect(() => sessionMediaAccess.subscribe(allowed => { if (!allowed) { hold.end(); intent.reset(); } }), [intent, hold]);
   useEffect(() => intent.update(), [intent, facts.snapshot, voiceTargetKey(facts.target), facts.mode, facts.sessionKey, facts.voiceOff, facts.me, facts.muted, hold.active]);
   return { intent, microphoneAfterLoss };
 }

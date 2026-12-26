@@ -33,7 +33,7 @@ export const TALK = {
   "talk.morePeople": { th: "อีก {count} คน", en: { one: "{count} more", other: "{count} more" } },
   "talk.leave": { th: "ออกจากวงคุย", en: "Leave the talk" },
   "meeting.leave": { th: "ออกจากประชุม", en: "Leave meeting" },
-  "react": { th: "ส่งอีโมจิ", en: "React" },
+  "react": { th: "อีโมจิและการแสดงออก", en: "Emoji and actions" },
   "react.good": { th: "ดีมาก", en: "Good" },
   "react.clap": { th: "ปรบมือ", en: "Clap" },
   "react.love": { th: "ชอบมาก", en: "Love it" },

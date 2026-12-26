@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { loadCharacterAsset, type LoadedCharacterAsset } from "../../assets/characterAssets";
-import { createProceduralHumanoidRig, updateProceduralHumanoidRig, type ProceduralHumanoidRig } from "../proceduralHumanoidMotion";
+import { createProceduralHumanoidRig, updateProceduralHumanoidRig, SEATED_ROOT_OFFSET_M } from "../proceduralHumanoidMotion";
 import { pickCharacterClips, shouldUseProceduralRig } from "../characterClips";
 import { fitCharacterModel } from "../characterModelFit";
 import { applyLyingCharacterPose } from "../lyingCharacterPose";
@@ -21,9 +21,6 @@ const PORTRAIT_LIGHT_PALETTE = { clear: 0x000000, sky: 0xeaf8ff, ground: 0x63788
 const HEMISPHERE_INTENSITY = 1.35;
 const KEY_LIGHT_INTENSITY = 1.9;
 const KEY_LIGHT_POSITION_M = { x: 3.8, y: 5.5, z: 4.8 };
-const SEATED_THIGH_ANGLE_RAD = -Math.PI / 2;
-const SEATED_SHIN_ANGLE_RAD = Math.PI / 2;
-const SEATED_ROOT_OFFSET_M = -0.25;
 const SEATED_SAMPLE_DURATION_RATIO = 0.5;
 
 type AvatarSnapshotRequest = {
@@ -48,14 +45,6 @@ function snapshotCamera(): THREE.OrthographicCamera {
   camera.lookAt(0, AVATAR_SPRITE_CAMERA_TARGET_HEIGHT_M, 0);
   return camera;
 }
-function poseSeatedRig(rig: ProceduralHumanoidRig): void {
-  for (const thigh of [rig.leftLeg, rig.rightLeg]) {
-    if (thigh) thigh.bone.quaternion.copy(thigh.rest).multiply(thigh.deltaA.setFromAxisAngle(thigh.axisA, SEATED_THIGH_ANGLE_RAD));
-  }
-  for (const shin of [rig.leftShin, rig.rightShin]) {
-    if (shin) shin.bone.quaternion.copy(shin.rest).multiply(shin.deltaA.setFromAxisAngle(shin.axisA, SEATED_SHIN_ANGLE_RAD));
-  }
-}
 function spritePose(model: THREE.Object3D, asset: LoadedCharacterAsset, characterId: string) {
   const clips = pickCharacterClips(asset.animations, characterId.startsWith("custom-"));
   const procedural = shouldUseProceduralRig(characterId, clips)
@@ -70,8 +59,7 @@ function spritePose(model: THREE.Object3D, asset: LoadedCharacterAsset, characte
     const seated = poseIndex === AVATAR_SPRITE_SEATED_POSE_INDEX;
     const phaseRatio = walking ? (poseIndex - 1) / AVATAR_SPRITE_WALK_FRAME_COUNT : 0;
     if (procedural) {
-      updateProceduralHumanoidRig(procedural, phaseRatio * AVATAR_SPRITE_FULL_CIRCLE_RAD, walking, false, false);
-      if (seated) poseSeatedRig(procedural);
+      updateProceduralHumanoidRig(procedural, phaseRatio * AVATAR_SPRITE_FULL_CIRCLE_RAD, walking, seated, false);
       return;
     }
     mixer.stopAllAction();

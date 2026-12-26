@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GESTURES } from "@gammyverse/shared";
 import { withWalkRoom } from "./walkRoomKit.js";
 test("accepted movement acks only the sender, keeps legacy compatibility, and ends a delayed burst with the stop", () =>
   withWalkRoom(
@@ -60,3 +61,27 @@ test("invalid sequence or direction and an absent or offline player cannot chang
       assert.equal(ann.lastMoveSeq, 8);
     },
   ));
+
+test("accepted sequenced movement clears a loop while keeping the chair and rejected input preserves both", () =>
+  withWalkRoom({ layout: { dimensions: { width: 60, depth: 60 } }, people: { ann: { x: -10, z: 0 } } }, async (kit) => {
+    const player = kit.player("ann");
+    const loop = GESTURES.find((gesture) => gesture.lasts === "loop")!;
+    await kit.say("ann", "rollingChair", { seated: true });
+    await kit.say("ann", "gesture", { id: loop.id });
+    await kit.say("ann", "input", { x: 1, z: 0, moveSeq: 0 });
+    assert.equal(player.lastMoveSeq, 0);
+    assert.equal(player.gestureId, loop.id);
+    assert.equal(player.rollingChair, true);
+    await kit.say("ann", "input", { x: 0, z: 0, moveSeq: 12 });
+    assert.equal(player.lastMoveSeq, 12);
+    assert.equal(player.gestureId, loop.id, "a stationary stop does not end the chosen loop");
+    await kit.say("ann", "input", { x: 1, z: 0, moveSeq: 13 });
+    assert.equal(player.lastMoveSeq, 13);
+    assert.equal(player.gestureId, "");
+    assert.equal(player.rollingChair, true);
+    await kit.say("ann", "input", { x: 0, z: 0, moveSeq: 14 });
+    await kit.say("ann", "input", { x: 0, z: 0, facingYaw: 1 });
+    assert.equal(player.lastMoveSeq, 14);
+    await kit.tick();
+    assert.equal(player.x, -10, "the final stop governs room simulation");
+  }));

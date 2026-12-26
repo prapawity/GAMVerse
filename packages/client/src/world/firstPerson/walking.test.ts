@@ -10,29 +10,29 @@ import { BEHIND_ROOM_M, freeWayM, LEAST_ROOM_M, lookDownRad, NEAR_WALL_DOWN_RAD,
 const FRAME_S = 1 / 60, FRAME_MS = 1000 / 60, FULL_SPEED_M_PER_S = 6, NONE = { right: 0, forward: 0 }, AHEAD = { right: 0, forward: 1 };
 const strength = (pace: WalkPace | null) => (pace ? Math.hypot(pace.right, pace.forward) : 0);
 /** Holds the keys for a while and gives the way that was asked for, in metres. */
-function hold(from: WalkPace | null, held: { right: number; forward: number }, brisk: boolean, seconds: number, startMs: number) {
+function hold(from: WalkPace | null, held: { right: number; forward: number }, seconds: number, startMs: number) {
   let pace = from, metres = 0, fastest = 0, nowMs = startMs;
-  for (; nowMs < startMs + seconds * 1000; nowMs += FRAME_MS) { pace = stepWalk(pace, held, brisk, nowMs); metres += strength(pace) * FULL_SPEED_M_PER_S * FRAME_S; fastest = Math.max(fastest, strength(pace)); }
+  for (; nowMs < startMs + seconds * 1000; nowMs += FRAME_MS) { pace = stepWalk(pace, held, nowMs); metres += strength(pace) * FULL_SPEED_M_PER_S * FRAME_S; fastest = Math.max(fastest, strength(pace)); }
   return { pace, metres, fastest, nowMs };
 }
 
 test("one walks at a calm pace, and a short press is one small step", () => {
-  const long = hold(null, AHEAD, false, 2, 0);
+  const long = hold(null, AHEAD, 2, 0);
   assert.ok(Math.abs(strength(long.pace) - CALM_WALK_SHARE) < 1e-9);
   assert.ok(FULL_SPEED_M_PER_S * CALM_WALK_SHARE > 2 && FULL_SPEED_M_PER_S * CALM_WALK_SHARE < 3, "metres per second");
-  const tap = hold(null, AHEAD, false, 0.1, 0), rest = hold(tap.pace, NONE, false, 1, tap.nowMs);
+  const tap = hold(null, AHEAD, 0.1, 0), rest = hold(tap.pace, NONE, 1, tap.nowMs);
   assert.ok(tap.metres + rest.metres > 0.03 && tap.metres + rest.metres < 0.3, `${tap.metres + rest.metres} m`);
   assert.equal(rest.pace, null, "and then one stands");
 });
 
 test("a walk starts softly, releases immediately, and never asks for more than the full pace", () => {
-  assert.ok(strength(stepWalk(null, AHEAD, false, 0)) < CALM_WALK_SHARE * 0.6, "no jolt");
-  const brisk = hold(null, { right: 1, forward: 1 }, true, 1, 0);
-  assert.ok(brisk.fastest <= 1 + 1e-9 && Math.abs(strength(brisk.pace) - 1) < 1e-9);
-  const stop = hold(brisk.pace, NONE, false, 0.05, brisk.nowMs);
+  assert.ok(strength(stepWalk(null, AHEAD, 0)) < CALM_WALK_SHARE * 0.6, "no jolt");
+  const brisk = hold(null, { right: 1, forward: 1 }, 1, 0);
+  assert.ok(brisk.fastest <= CALM_WALK_SHARE + 1e-9 && Math.abs(strength(brisk.pace) - CALM_WALK_SHARE) < 1e-9);
+  const stop = hold(brisk.pace, NONE, 0.05, brisk.nowMs);
   assert.equal(stop.pace, null, "releasing the final direction stops immediately");
-  assert.equal(hold(brisk.pace, NONE, false, 0.5, brisk.nowMs).pace, null);
-  assert.ok(strength(stepWalk(stop.pace, AHEAD, false, stop.nowMs + 60_000)) <= 1, "a long pause is no long step");
+  assert.equal(hold(brisk.pace, NONE, 0.5, brisk.nowMs).pace, null);
+  assert.ok(strength(stepWalk(stop.pace, AHEAD, stop.nowMs + 60_000)) <= 1, "a long pause is no long step");
 });
 
 /** Walks along a way in the world and gives every wish to turn. */

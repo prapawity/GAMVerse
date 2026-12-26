@@ -1,3 +1,4 @@
+import { PersonSignalFrames } from "./people/personSignals";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -519,4 +520,30 @@ test("journey ordering handles the initial zero sequence and uint32 rollover", (
   assert.equal(sequenceBefore(3, 2), false);
   assert.equal(sequenceBefore(0xffffffff, 1), true);
   assert.equal(sequenceBefore(1, 0xffffffff), false);
+});
+
+
+test("combined chair replay uses confirmed server mode, ignores sprint, and preserves gestures through an immediate stop", () => {
+  const walk = office(), legacyShift = office(), chair = office();
+  Object.assign(chair.people().get("me")!, { rollingChair: true });
+  walk.send(forward, 0);
+  legacyShift.send({ ...forward, sprint: true }, 0);
+  chair.send(forward, 0);
+  const walkingX = walk.draw(100).x;
+  assert.ok(walkingX > 0);
+  assert.equal(legacyShift.draw(100).x, walkingX, "a legacy sprint flag cannot change replay speed");
+  assert.ok(Math.abs(chair.draw(100).x - walkingX * 2) < 1e-9, "only the server chair state doubles travel");
+  chair.send(stop, 120);
+  const stopped = chair.draw(150);
+  assert.equal(stopped.manualMoving, false);
+  const person = { ...stopped, rollingChair: true, handThingId: "coffee", gestureId: "wave", gestureLocalStartedAtMs: 0 };
+  const players = new Map([["me", person]]);
+  const shown = new PersonSignalFrames<typeof person>().frame(players, 150);
+  const frames = new Map2dPlayerFrames();
+  frames.update(shown, "me", 0.05);
+  assert.equal(frames.players.get("me")?.visual.motion, "seated");
+  assert.equal(shown.get("me")?.thing, "coffee");
+  assert.equal(shown.get("me")?.gesture?.id, "wave");
+  assert.equal(chair.draw(300).x, stopped.x, "late walking states cannot restart chair movement after release");
+  assert.equal(chair.people().get("me")?.x, 0, "presentation never changes the authoritative snapshot");
 });

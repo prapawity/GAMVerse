@@ -27,6 +27,7 @@ type Command = {
 };
 type Walker = Position & {
   lastMoveSeq?: number;
+  rollingChair?: boolean;
   vehicleId?: string;
   sittingPropId?: string;
   presence?: string;
@@ -294,7 +295,7 @@ export class ManualMovement {
       const speed = travelSpeedMps(
         world.movementSpeed,
         false,
-        Boolean(command.input.sprint),
+        Boolean(own.rollingChair),
       );
       const config = {
         ...(command.ghost ? ghostCollisionWorld(world) : world),

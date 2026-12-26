@@ -23,6 +23,8 @@ export class LeaveGuard {
     this.leave = leave;
     this.show({ kind: work.kind, what: work.what, saving: false });
   };
+  /** The document or account ended while the question was waiting. This never drops its work. */
+  readonly cancel = () => { this.end(); };
   /** The safe answer; Esc means the same. */
   readonly goOn = () => { if (!this.question?.saving) this.end(); };
   readonly doNotKeep = () => {
@@ -36,7 +38,9 @@ export class LeaveGuard {
     const work = this.work();
     if (!this.question || this.question.saving || !work) return;
     this.show({ ...this.question, saving: true });
+    const question = this.question;
     const saved = await work.save().catch(() => false);
+    if (this.question !== question) return;
     const leave = this.end();
     if (saved) leave?.();
   };

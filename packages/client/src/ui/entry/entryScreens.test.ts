@@ -125,7 +125,7 @@ test("the pages behind a link for a new password say how it ended and what to pr
 });
 
 test("after a question the keyboard goes on at the button that asked, or at the one that took its place", async () => {
-  const { buttonAfterQuestion } = await import("./Question");
+  const { buttonAfterQuestion } = await import("../maintainer/maintainerView");
   const role = { textContent: "Take these rights away", disabled: false }, pause = { textContent: "Pause account", disabled: false }, resume = { textContent: "End the pause", disabled: false };
   assert.equal(buttonAfterQuestion([role, pause], "Pause account"), pause);
   assert.equal(buttonAfterQuestion([role, resume], "Pause account"), role);
@@ -175,4 +175,12 @@ test("a blocked mic and a blocked camera are both told, with the way to allow th
   assert.match(page("blocked", "blocked"), /does not allow the mic.*does not allow the camera.*Press the lock beside the web address.*<button.*Check again/);
   assert.doesNotMatch(page("blocked", null), /does not allow the camera/);
   assert.doesNotMatch(page(null, "missing"), /Press the lock/);
+});
+
+
+test("the reset-page logout notifies siblings only after a successful server answer", async () => {
+  let notices = 0; const notify = () => { notices++; };
+  assert.deepEqual(await signOtherPersonOut("", answering(new Response(null, { status: 204 })), notify), { step: "signIn" });
+  assert.equal(notices, 1);
+  await signOtherPersonOut("", answering(new Response(null, { status: 500 })), notify); assert.equal(notices, 1);
 });

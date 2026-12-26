@@ -49,8 +49,8 @@ export async function listLobbyPage(
         OR (CASE WHEN is_maintainer THEN 'maintainer' ELSE 'user' END) ILIKE $1)`;
     projection = `username, email, google_email AS "googleEmail", google_email IS NOT NULL AS "googleLinked", last_active_at AS "lastActiveAt", suspended_at AS "suspendedAt",
       CASE WHEN is_maintainer THEN 'maintainer' ELSE 'user' END AS role`;
-    order = "username ASC";
-    values = [pattern];
+    order = "(username = $2::text) DESC, username ASC";
+    values = [pattern, options.search];
   } else {
     source = `SELECT id, actor_username, action, target_type, target_id, metadata, occurred_at FROM app_maintainer_audit
       WHERE ($1::text IS NULL OR actor_username ILIKE $1 OR action ILIKE $1 OR target_type ILIKE $1 OR target_id ILIKE $1)

@@ -126,3 +126,10 @@ test("after my save the map on screen has my change and everything that colleagu
   assert.deepEqual([places(joined), joined.zones.map((item) => item.id)], [["a 7", "b 0", "theirs 0"], ["one", "mine"]]);
   assert.equal(afterMapSave(joined, base, office(base.props, [zone("one", 0), zone("mine", 20)])), joined);
 });
+
+test("office-map refuses explicit invalid layout markers and retains legacy original messages", () => {
+  assert.equal(readOfficeMapMessage({ config: { layoutKind: "bad" }, configVersion: 2 }), null);
+  assert.equal(readOfficeMapMessage({ config: { layoutKind: null }, configVersion: 2 }), null);
+  assert.ok(readOfficeMapMessage({ config: { layoutKind: "village" }, configVersion: 2 }));
+  assert.ok(readOfficeMapMessage({ config: {}, configVersion: 2 }));
+});

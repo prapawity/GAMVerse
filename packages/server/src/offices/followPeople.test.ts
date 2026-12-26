@@ -7,10 +7,12 @@ const layout = { dimensions: { width: 60, depth: 60 } };
 const people = { ann: { x: -20, z: 0 }, bob: { x: 0, z: 0 }, cid: { x: 20, z: 0 } };
 test("follow messages reject malformed targets and unavailable players without beginning a search", () =>
   withWalkRoom({ layout, people }, async (kit) => {
+    kit.player("ann").rollingChair = true;
     for (const payload of [null, {}, [], { targetSessionId: 7 }]) await kit.say("ann", "follow-player", payload);
     assert.equal(kit.requests.length, 0);
     await kit.say("ann", "follow-player", { targetSessionId: "missing" });
     assert.deepEqual(kit.sent("ann", "follow-status"), [{ status: "unavailable", targetSessionId: "missing" }]);
+    assert.equal(kit.player("ann").rollingChair, true, "an unavailable follow does not stand up from the chair");
     await kit.tick(0.6);
     await kit.say("ann", "follow-player", { targetSessionId: "ann" });
     assert.deepEqual(kit.sent("ann", "follow-status").at(-1), { status: "unavailable", targetSessionId: "ann" });

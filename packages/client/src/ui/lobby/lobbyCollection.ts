@@ -15,10 +15,3 @@ export async function readCollection<T>(url: string, key: string, query: { searc
   if (!Array.isArray(answer[key]) || typeof answer.total !== "number") throw new Error(COLLECTION_WORDS.notLoaded);
   return { items: answer[key] as T[], total: answer.total };
 }
-
-/** The line under a list. It says that the number is not known instead of "0 results". */
-export function rangeText({ page, total, loading }: { page: number; total: number | null; loading: boolean }): string {
-  if (total === null) return loading ? "Loading…" : "Not known right now";
-  if (total === 0) return "0 results";
-  return `${(page - 1) * LOBBY_PAGE_SIZE_ITEMS + 1}–${Math.min(page * LOBBY_PAGE_SIZE_ITEMS, total)} of ${total}`;
-}

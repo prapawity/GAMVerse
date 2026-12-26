@@ -83,6 +83,7 @@ export type Map2dFrame = {
   projection: Map2dProjection;
   players: ReadonlyMap<string, Map2dPlayer>;
   localId: string | null;
+  authoritativeLocal?: { x: number; z: number; rotation: number };
   speaking: ReadonlySet<string>;
   decorations: readonly Map2dDecoration[];
   nowMs: number;
@@ -101,7 +102,7 @@ export class Map2dRenderer {
   private readonly detailTiles = new Map2dDetailTiles();
   private readonly ground = new Map2dGround();
   private detailTilesPending = false;
-  private readonly portraits = new AvatarPortraits();
+  private readonly portraits: AvatarPortraits;
   private readonly pets = new PetCompanions();
   private state: Map2dFrame | null = null;
   private readonly playerFrames = new Map2dPlayerFrames();
@@ -134,9 +135,10 @@ export class Map2dRenderer {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly listener: Map2dListener,
+    snapshot?: ConstructorParameters<typeof AvatarPortraits>[0],
   ) {
+    this.portraits = new AvatarPortraits(snapshot);
     canvas.tabIndex = 0;
-    canvas.setAttribute("aria-label", "2D office map; M toggles view");
     canvas.style.touchAction = "none";
     canvas.addEventListener("pointerdown", this.pointerDown);
     canvas.addEventListener("pointermove", this.pointerMove);
@@ -471,7 +473,7 @@ export class Map2dRenderer {
           lockedZoneIds: state.lockedZoneIds,
         }, signs, villageSigns); },
       () => {
-        if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.localId ? this.playerFrames.players.get(state.localId) : undefined);
+        if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.authoritativeLocal ?? (state.localId ? this.playerFrames.players.get(state.localId) : undefined));
         if (state.editProps) this.drawPropEditing(ctx, p, state);
       },
       this.pets,

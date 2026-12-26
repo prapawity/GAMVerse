@@ -1,6 +1,6 @@
 import { isValidTargetPlayerInput, type PlayerState, type Position, type WorldConfig } from "@gammyverse/shared";
 import type { InputState, AutoRoute } from "./movementState.js";
-import { MOVEMENT_INPUT_TIMEOUT_MS, travelSpeedMps } from "./travelSpeed.js";
+import { travelSpeedMps } from "./travelSpeed.js";
 import { routeIsWalkable } from "./routeWalkability.js";
 import { followApproachPoint } from "./followApproach.js";
 
@@ -98,6 +98,7 @@ export class FollowPeople {
       followerClient?.send("follow-status", { status: "unavailable", targetSessionId });
       return;
     }
+    follower.rollingChair = false;
     this.stop(followerSessionId);
     this.room.cancelJourney(followerSessionId);
     const destination = followApproachPoint(followerSessionId, follower, target, this.room.world().playerRadius);
@@ -112,7 +113,7 @@ export class FollowPeople {
     this.active.set(followerSessionId, follow);
     const targetName = target.displayName || this.room.username(targetSessionId) || "Someone";
     followerClient?.send("follow-status", { status: "started", targetSessionId, targetName });
-    this.room.inputs.set(followerSessionId, { x: 0, z: 0, sprint: false, receivedAt: now });
+    this.room.inputs.set(followerSessionId, { x: 0, z: 0, receivedAt: now });
     if (Math.hypot(destination.x - follower.x, destination.z - follower.z) <= FOLLOW_ARRIVAL_DISTANCE_M) {
       this.finishInitialFollow(followerSessionId, follow, follower, target);
       return;
@@ -161,7 +162,7 @@ export class FollowPeople {
     const accessSignature = this.room.accessSignature(followerSessionId);
     const navigationWorld = this.room.navigationWorld(followerSessionId, follower);
     const searchStartedAtMs = performance.now();
-    const targetSpeedMps = this.speedMps(follow.targetSessionId, searchStartedAtMs);
+    const targetSpeedMps = this.speedMps(follow.targetSessionId);
     follow.repathPending = true;
     void this.room.search(start, destination, followerSessionId, navigationWorld).then((points) => {
       if (this.active.get(followerSessionId) !== follow) return;
@@ -183,7 +184,7 @@ export class FollowPeople {
       }
       const nowMs = performance.now();
       const targetDriftM = Math.hypot(target.x - targetPosition.x, target.z - targetPosition.z);
-      const expectedTravelM = (Math.max(targetSpeedMps, this.speedMps(follow.targetSessionId, nowMs)) * (nowMs - searchStartedAtMs)) / 1000;
+      const expectedTravelM = (Math.max(targetSpeedMps, this.speedMps(follow.targetSessionId)) * (nowMs - searchStartedAtMs)) / 1000;
       if (targetDriftM > FOLLOW_TARGET_DRIFT_M + expectedTravelM || (!points && targetDriftM > FOLLOW_TARGET_DRIFT_M)) {
         follow.nextRepathAt = nowMs;
         return;
@@ -227,14 +228,12 @@ export class FollowPeople {
     if (!follow.initialPending) this.room.client(follow.targetSessionId)?.send("follow-ended", { followerSessionId, reason });
   }
 
-  speedMps(targetSessionId: string, now: number): number {
+  speedMps(targetSessionId: string): number {
     const target = this.room.player(targetSessionId);
-    const input = this.room.inputs.get(targetSessionId);
-    const sprinting = !!input?.sprint && now - input.receivedAt <= MOVEMENT_INPUT_TIMEOUT_MS;
     return travelSpeedMps(
       this.room.world().movementSpeed,
       Boolean(target?.vehicleId),
-      sprinting,
+      Boolean(target?.rollingChair),
       this.room.routes.get(targetSessionId)?.speedMps,
     );
   }

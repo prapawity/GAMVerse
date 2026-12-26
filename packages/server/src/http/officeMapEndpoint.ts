@@ -1,3 +1,4 @@
+import { OfficeLayoutChanged } from "../offices/village/editorLayout.js";
 import { keepStoredGround } from "@gammyverse/shared";
 import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { isOfficeMapInitialized, OfficeMapVersionConflict, saveOfficeMapLayout } from "../offices/repository.js";
@@ -36,6 +37,7 @@ export function registerOfficeMapEndpoint(app: MapApp, notify: Dependencies["not
       response.setHeader("Cache-Control", "no-store");
       response.json(result);
     } catch (error) {
+      if (error instanceof OfficeLayoutChanged) { response.status(409).json({ code: error.code, error: error.message }); return; }
       if (error instanceof OfficeMapVersionConflict) {
         response.setHeader("Cache-Control", "no-store");
         response.status(409).json({ error: error.message, ...error.latest });

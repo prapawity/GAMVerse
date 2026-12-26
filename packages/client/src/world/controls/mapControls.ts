@@ -16,7 +16,10 @@ export interface MapControls {
   /** The 3D view turns with the own person. */
   stayBehindMe(on: boolean): void;
 }
-export const NO_MAP_CONTROLS: MapControls = { show() {}, zoom() {}, backToMe() {}, stayBehindMe() {} };
+export interface OfficeMapControls extends MapControls {
+  prepareEditor(): Promise<boolean>;
+}
+export const NO_MAP_CONTROLS: OfficeMapControls = { prepareEditor: async () => false, show() {}, zoom() {}, backToMe() {}, stayBehindMe() {} };
 
 /** What the map shows now, for the buttons around it. */
 export interface MapLook { readonly view: "2d" | "3d"; readonly behindMe: boolean; /** false: this browser cannot draw 3D. */ readonly has3d: boolean }

@@ -1,3 +1,4 @@
+import { notifySessionChange } from "../auth/sessionChange";
 import { sayNow } from "../words/sayNow";
 
 export type SignOutSnapshot = Readonly<{ open: boolean; pending: boolean; error: string | null }>;
@@ -29,13 +30,14 @@ export class SignOutConfirmation {
     this.generation += 1;
     this.update(CLOSED_SNAPSHOT);
   };
-  async confirm(endpoint: string, logout: LogoutRequest = fetch): Promise<boolean> {
+  async confirm(endpoint: string, logout: LogoutRequest = fetch, notify: () => void = notifySessionChange): Promise<boolean> {
     if (!this.state.open || this.state.pending) return false;
     const generation = this.generation;
     this.update({ open: true, pending: true, error: null });
     const succeeded = await Promise.resolve()
       .then(() => logout(`${endpoint}/auth/logout`, { method: "POST", credentials: "include" }))
       .then(response => response.ok, () => false);
+    if (succeeded) notify();
     if (generation !== this.generation) return false;
     this.update(succeeded ? CLOSED_SNAPSHOT : { open: true, pending: false, error: sayNow("signOut.failed") });
     return succeeded;

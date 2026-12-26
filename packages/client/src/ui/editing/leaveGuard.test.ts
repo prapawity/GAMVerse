@@ -47,3 +47,20 @@ test("Save leaves only when the server has the work, and a second press meanwhil
     assert.deepEqual([bad.log, bad.guard.read()], [["save"], null], "the person stays in the editor with the work");
   }
 });
+
+test("ending a scope unlocks a hung leave question and ignores its late answer during a new question", async () => {
+  const answers: ((saved: boolean) => void)[] = [], left: string[] = [];
+  const work: UnsavedWork = { kind: "map", what: "Room", save: () => new Promise(resolve => { answers.push(resolve); }), drop: () => {} };
+  const guard = new LeaveGuard(() => work);
+  guard.ask(() => { left.push("old"); });
+  const oldSave = guard.save();
+  guard.cancel();
+  assert.equal(guard.read(), null);
+  guard.ask(() => { left.push("new"); });
+  const newSave = guard.save();
+  answers[0]!(true); await oldSave;
+  assert.equal(guard.read()?.saving, true);
+  assert.deepEqual(left, []);
+  answers[1]!(true); await newSave;
+  assert.deepEqual(left, ["new"]);
+});

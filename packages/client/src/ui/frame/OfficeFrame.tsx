@@ -1,3 +1,4 @@
+import { SceneNoticeTarget } from "../../world/controls/sceneNotice";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useShownSettings } from "../../settings/browserSettings";
 import { useWords } from "../words/useWords";
@@ -59,6 +60,7 @@ function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom;
   const open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), furnish = useFrame((state) => state.furnish);
   const today = useFrame((state) => state.todayShown), whole = useFrame((state) => state.map.whole), large = useFrame((state) => state.large) !== null && !editing && !furnish, everybody = useFrame((state) => state.large?.person === null), document = useFrame((state) => state.shared?.shown ?? false) && !large && !editing, asks = useCardStep() !== null;
   const anyPicture = useFrame(hasPicture), filled = document || large, [full, setFull] = useFullScreen(frame, filled);
+  const [sceneNotice, setSceneNotice] = useState<HTMLDivElement | null>(null);
   const [choosing, setChoosing] = useState(true), inHand = furnish ? furnish.placing ?? furnish.picked?.name ?? null : null;
   useEffect(() => { setChoosing(inHand === null); }, [inHand]);
   const onMap = room.phone && furnish !== null && !choosing;
@@ -72,9 +74,9 @@ function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom;
   const pad = room.phone && !panel && !filled && !whole && open !== "leave" && !offline ? walkPad : null;
   useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${filled} ${whole} ${Boolean(furnish?.picked)} ${editing}`);
   return <div ref={frame} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.short ? " is-short" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}${editing ? " is-editing" : ""}`}>
-    {!full && !editing && (!room.phone ? <OfficeRail /> : !(room.tight && panel) && <PhoneTop />)}
+    {!full && !editing && (!room.phone ? <OfficeRail /> : !((room.tight || (room.low && open === "react")) && panel) && <PhoneTop />)}
     <main ref={stage} className="f-stage">
-      <div className={`f-map${offline ? " is-offline" : ""}`} inert={!editing && (filled || whole || (room.phone && panel !== null))}>{map}</div>
+      <div className={`f-map${offline ? " is-offline" : ""}`} inert={!editing && (filled || whole || (room.phone && panel !== null))}><SceneNoticeTarget.Provider value={sceneNotice}>{map}</SceneNoticeTarget.Provider></div>
       <div className="f-over">
         {panel && <div className="f-panel" data-covers-map><PanelGuard key={furnish ? "furnish" : open} onClose={closePanel}>{panel}</PanelGuard></div>}
         <div className="f-free">
@@ -85,7 +87,7 @@ function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom;
         <div key="speech" className={`f-speech${filled ? " is-below-head" : ""}`} data-covers-map>{speech}</div>
       </div>
     </main>
-    <div className="f-bar" aria-label={say("bar.name")}><OfficeBar /></div>
+    <div className="f-bar" aria-label={say("bar.name")}><div ref={setSceneNotice} /><OfficeBar /></div>
   </div>;
 }
 

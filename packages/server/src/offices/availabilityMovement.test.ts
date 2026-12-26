@@ -75,7 +75,7 @@ test("parsed room zones preserve overlaps, exit hysteresis and locked entry afte
     await room.onCreate({ officeId: OFFICE_ID });
     const internals = room as unknown as {
       applyMapConfig(config: unknown, version: number): void; step(dt: number): void;
-      updatePlayerMediaZone(session: string, player: PlayerState): unknown;
+      updatePrivateMembership(): void;
       canEnterMediaZone(session: string, zone: string): boolean;
       mediaZoneBySessionId: Map<string, { id: string }>;
       movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
@@ -91,7 +91,7 @@ test("parsed room zones preserve overlaps, exit hysteresis and locked entry afte
     for (const x of [0, 2.3, 2.6, 4.3, 4.6, 0]) {
       player.x = x; player.z = 0;
       const expected = roomLayoutZoneAt(player, config, previous)?.id;
-      internals.updatePlayerMediaZone(SESSION_ID, player);
+      internals.updatePrivateMembership();
       assert.equal(internals.mediaZoneBySessionId.get(SESSION_ID)?.id, expected, `x=${x}`);
       previous = expected;
     }

@@ -35,7 +35,7 @@ import type { ZoneMediaDescriptor } from "../media/zoneMediaDescriptor.js";
 import { ConversationActions } from "./conversationActions.js";
 import { SpatialConversations, type SpatialConversationMember } from "./spatialConversations.js";
 import { registerConversationMessages } from "./conversationMessages.js";
-import { CONVERSATION_SNAPSHOT_EVENT, isMeetingRecordingMessage, type ConversationSnapshot } from "@gammyverse/shared";
+import { CONVERSATION_SNAPSHOT_EVENT, type ConversationSnapshot } from "@gammyverse/shared";
 import { DeskMessages, registerDeskMessages } from "./deskMessages.js";
 import { AvailabilityMessages, applyPlayerAvailability, registerAvailabilityMessages } from "./availabilityMessages.js";
 import { disposedRoomSpotlightUsernames } from "./spotlightRoomDisposal.js";
@@ -64,7 +64,7 @@ import { database } from "../infra/db.js";
 import { readPlatformFeatureFlags } from "../infra/platformFeatures.js";
 import { logServerError, logServerEvent } from "../infra/logger.js";
 import { PlayerSpatialInterest } from "./playerSpatialInterest.js";
-import { MeetingRecordingConsent } from "./meetingRecording.js";
+import { MediaZones } from "./mediaZones.js";
 import { namesInside } from "./peopleInside.js";
 
 // Large offices can keep the browser busy building the world for longer than Colyseus's 15 s default.
@@ -88,8 +88,6 @@ type DropDiagnosticClient = Client & {
   _messageCountResetsAt?: number;
   _lastMessageTime?: number;
 };
-
-type MediaZoneTransition = { sessionId: string; zone: RoomLayoutZone; direction: "enter" | "exit" };
 
 type InputState = MovementInput & { sprint: boolean; receivedAt: number };
 type Position = { x: number; z: number };
@@ -223,7 +221,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private mediaZoneBySessionId = new Map<string, RoomLayoutZone>();
   private lockedZoneIds = new Set<string>();
   private mediaIdentityBySessionId = new Map<string, string>();
-  private meetingRecordingConsent?: MeetingRecordingConsent;
+  private mediaZones?: MediaZones;
   private sessionSecurity = new SessionSecurity();
   private shuttingDown = false;
   private readonly placeToTakeOver = new Map<string, Position & { sessionId: string }>();
@@ -247,12 +245,19 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     if (!officeRooms.begin(options.officeId, this)) throw refuseJoin("starting", "This office is already open. Please try again.");
     this.setMetadata({ officeId: options.officeId });
     this.officeId = options.officeId;
-    this.meetingRecordingConsent = new MeetingRecordingConsent(
-      zoneId => [...this.mediaZoneBySessionId].filter(([, zone]) => zone.kind === "meeting" && zone.id === zoneId)
-        .map(([sessionId]) => ({ sessionId, displayName: this.state.players.get(sessionId)?.displayName ?? "Participant" })),
-      (sessionId, event, payload) => this.clients.find(client => client.sessionId === sessionId)?.send(event, payload),
-    );
-    this.onMessage("meeting-recording-control", (client: Client, payload: unknown) => this.handleMeetingRecordingControl(client, payload));
+    this.mediaZones = new MediaZones({
+      players: () => this.state.players.entries(),
+      player: id => this.state.players.get(id),
+      zones: () => this.mapLayout.zones,
+      meetingMembers: this.meetingMembersBySessionId,
+      privateZones: this.privateZoneIdBySessionId,
+      mediaZones: this.mediaZoneBySessionId,
+      client: id => this.clients.find(client => client.sessionId === id),
+      username: id => this.usernamesBySessionId.get(id),
+      locked: id => this.lockedZoneIds.has(id),
+      recordActivity: (username, activity, name) => { void recordOfficeActivity(this.officeId, username, activity, name); },
+    });
+    this.mediaZones.registerMessages(this);
     this.conversations = new SpatialConversations(this.officeId);
     registerConversationMessages(this, this.conversations);
     this.privacy = new PrivateConversations(this.officeId,this.conversations.roomIncarnationId, {
@@ -814,7 +819,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   onLeave(client: Client, code?: number) {
     const username = this.usernamesBySessionId.get(client.sessionId);
     this.connectionGrace.end(client.sessionId);
-    this.meetingRecordingConsent?.disconnect(client.sessionId);
+    this.mediaZones?.disconnect(client.sessionId);
     logServerEvent("realtime", "office.client.left", { roomId: this.roomId, officeId: this.officeId, sessionId: client.sessionId, username, code, clientCount: this.clients.length });
     this.releaseMapEditLock(client.sessionId);
     this.broadcastGhostMode(client.sessionId, false);
@@ -907,7 +912,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     officeRooms.closed(this);
     this.connectionGrace.clear();
     this.accessCheck.stop();
-    this.meetingRecordingConsent?.dispose();
+    this.mediaZones?.dispose();
     OfficeRoom.routeSearchPool?.removeSnapshot(this.roomId);
     for (const sessionId of this.routeIntentRevisionBySessionId.keys()) this.invalidateRouteIntent(sessionId);
     this.routeIntentRevisionBySessionId.clear();
@@ -1439,93 +1444,11 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   }
 
   private updatePrivateMembership() {
-    const roomTransitions: MediaZoneTransition[] = [];
-    for (const [sessionId, player] of this.state.players) {
-      roomTransitions.push(...this.updatePlayerMediaZone(sessionId, player));
-    }
-    for (const transition of roomTransitions) this.notifyMediaZoneTransition(transition);
-
-  }
-
-  private updatePlayerMediaZone(sessionId: string, player: PlayerState): MediaZoneTransition[] {
-    const previous = this.mediaZoneBySessionId.get(sessionId) ?? null;
-    const current = player.presence === "online" ? zoneAtWithExitMargin({ x: player.x, z: player.z }, this.mapLayout.zones, previous?.id) : null;
-    if (previous?.id === current?.id) return [];
-    if (shouldClearHandRaise(previous?.id ?? "", current?.id ?? "", player.presence === "online")) player.handRaised = false;
-    const transitions: MediaZoneTransition[] = [];
-    if (previous) {
-      transitions.push({ sessionId, zone: previous, direction: "exit" });
-      this.exitMediaZone(sessionId, previous);
-    }
-    this.meetingMembersBySessionId.delete(sessionId);
-    this.privateZoneIdBySessionId.delete(sessionId);
-    if (current) {
-      transitions.push({ sessionId, zone: current, direction: "enter" });
-      this.mediaZoneBySessionId.set(sessionId, current);
-      if (current.kind === "meeting") this.meetingMembersBySessionId.add(sessionId);
-      else this.privateZoneIdBySessionId.set(sessionId, current.id);
-      this.recordMediaZoneActivity(sessionId, current, "enter");
-    } else this.mediaZoneBySessionId.delete(sessionId);
-    if (previous?.kind === "meeting") this.meetingRecordingConsent?.left(sessionId, previous.id);
-    if (current?.kind === "meeting") this.meetingRecordingConsent?.arrived(sessionId, current.id, player.displayName);
-    const client = this.clients.find((entry) => entry.sessionId === sessionId);
-    if (client) this.sendMediaZone(client, sessionId);
-    return transitions;
-  }
-
-  private handleMeetingRecordingControl(client: Client, payload: unknown) {
-    if (!isMeetingRecordingMessage(payload)) return;
-    if (payload.action === "status") { this.meetingRecordingConsent?.report(client.sessionId, payload.zoneId, payload.requestId); return; }
-    const zone = this.mediaZoneBySessionId.get(client.sessionId);
-    if (!zone || zone.kind !== "meeting" || zone.id !== payload.zoneId || !this.meetingMembersBySessionId.has(client.sessionId)) {
-      client.send("meeting-recording-state", { zoneId: payload.zoneId, requestId: payload.requestId, status: "error", message: "Join the meeting room before recording." });
-      return;
-    }
-    const coordinator = this.meetingRecordingConsent;
-    if (!coordinator) return;
-    let accepted = false;
-    if (payload.action === "request") accepted = coordinator.request(client.sessionId, payload.zoneId, payload.requestId);
-    else if (payload.action === "consent") accepted = coordinator.consent(client.sessionId, payload.zoneId, payload.requestId, payload.accepted!);
-    else if (payload.action === "started") accepted = coordinator.started(client.sessionId, payload.zoneId, payload.requestId);
-    else accepted = coordinator.stop(client.sessionId, payload.zoneId, payload.requestId);
-    if (!accepted) client.send("meeting-recording-state", { zoneId: payload.zoneId, requestId: payload.requestId, status: "error", message: "This recording request is no longer available." });
-  }
-
-  private exitMediaZone(sessionId: string, zone: RoomLayoutZone) {
-    this.recordMediaZoneActivity(sessionId, zone, "exit");
-  }
-
-  private recordMediaZoneActivity(sessionId: string, zone: RoomLayoutZone, direction: "enter" | "exit") {
-    const username = this.usernamesBySessionId.get(sessionId);
-    if (!username) return;
-    const activityType = zone.kind === "meeting"
-      ? direction === "enter" ? "meeting.enter" : "meeting.leave"
-      : direction === "enter" ? "private.enter" : "private.leave";
-    void recordOfficeActivity(this.officeId, username, activityType, zone.name);
-  }
-
-  private notifyMediaZoneTransition(transition: MediaZoneTransition) {
-    // Notify after membership updates. Entrants hear their own arrival too.
-    if (transition.direction === "enter") {
-      this.clients.find((client) => client.sessionId === transition.sessionId)?.send("room-presence", {
-        direction: "enter",
-        displayName: this.state.players.get(transition.sessionId)?.displayName ?? "Someone",
-        zoneId: transition.zone.id,
-      });
-    }
-    for (const [occupantSessionId, occupantZone] of this.mediaZoneBySessionId) {
-      if (occupantSessionId === transition.sessionId || occupantZone.id !== transition.zone.id) continue;
-      this.clients.find((client) => client.sessionId === occupantSessionId)?.send("room-presence", {
-        direction: transition.direction,
-        displayName: this.state.players.get(transition.sessionId)?.displayName ?? "Someone",
-        zoneId: transition.zone.id,
-      });
-    }
+    this.mediaZones?.reconcile();
   }
 
   private sendMediaZone(client: Client, sessionId: string) {
-    const zone = this.mediaZoneBySessionId.get(sessionId);
-    client.send("media-zone", zone ? { zoneId: zone.id, kind: zone.kind, name: zone.name, locked: this.lockedZoneIds.has(zone.id) } : { zoneId: null, kind: "public", name: "Public", locked: false });
+    this.mediaZones?.sendSnapshot(client, sessionId);
   }
 
   private updateProximity() {

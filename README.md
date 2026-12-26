@@ -142,6 +142,14 @@ including worker threads), not container-wide CPU. See the
 diagnostics notes in [PROJECT_DOCS.md](PROJECT_DOCS.md)
 for thresholds and remaining verification limits.
 
+### macOS client
+
+On a Mac with Xcode, run `bash apps/macos/build.sh https://office.example.org` with your own HTTPS office origin. The command runs `make -C apps/macos test`, then prints the paths to a universal macOS 13+ app and a ZIP under `apps/macos/dist/`. The build uses ad hoc signing for local testing. It does not include the server or a database.
+
+The app opens the same office as the website, with its own sign-in session. Keep the server running. Allow microphone and camera access when you want to use them. Use the browser for browser-only features such as external sign-in if your provider requires it.
+
+For local development, the optional second argument is a path to a trusted **public** CA certificate in PEM format. With this option the app validates the configured host and port against that CA, without modifying the Mac’s trust store. Use a single HTTPS origin for the web app, API and media signaling, or make sure the other services already have certificates trusted by macOS. Keep local certificates and built apps out of Git.
+
 ### Google sign-in (optional)
 
 Google sign-in is off until the server has OAuth keys **and** a maintainer turns it on. Email addresses come only from Google: username registration has no email field, and an account's email is the verified address of its linked Google account.

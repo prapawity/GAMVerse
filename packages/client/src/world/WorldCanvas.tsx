@@ -16,7 +16,7 @@ import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
 import { defaultWallFinish, groundHeight, isComputerSeat, isRoomPropBed, snapPropCenterToGrid, teamHouses, zoneAtWithExitMargin } from "@gammyverse/shared";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
-import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, roomPropSeatAnchors, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
+import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, parseRoomPropSeatReference, roomPropCollisionFootprint, roomWallSolidSegments, roomPropPlacementSupport, roomPropSeatAnchors, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { placementFeedback } from "./placementFeedback";
@@ -27,10 +27,12 @@ import { highestGround } from "./surfaces/highestGround";
 import { MapDoors } from "./surfaces/mapDoors";
 import { GroundFollower } from "./groundFollower";
 import { dragStep, groundUnderRay } from "./surfaces/groundPicking";
-import { MapGround3d } from "./surfaces/mapGround3d";
+import { createCampusGround } from "./campus/campusGround";
+import { addCampusEditGuides } from "./campus/campusEditGuides";
+import { createCampusFurnishings } from "./campus/campusFurnishings";
+import { addWorldLighting, addCampusLighting } from "./campus/campusLighting";
 import { MapLights3d } from "./surfaces/mapLights3d";
 import { MapWalls3d } from "./surfaces/mapWalls3d";
-import { PaintedLight } from "./surfaces/paintedLight";
 import { followView } from "./surfaces/paintedView";
 import { createRenderActivityController } from "./renderActivity/renderActivityController";
 import { shouldSkipFrame } from "./renderActivity/renderActivityPolicy";
@@ -47,6 +49,7 @@ import { createOfficePropGeometry } from "./officePropGeometry";
 import { createMapPropHitTarget } from "./mapPropHitTargets";
 import { cacheLocalMatrix, cacheStaticModelLocalMatrices } from "./staticModelTransforms";
 import { abbreviateRoomName } from "./roomLabel";
+import { ROOM_SIGN_HEIGHT_M } from "./campus/campusRooms";
 import { Pets3d } from "./pets/pets3d";
 import { shouldShowNameTag } from "./nameTagVisibility";
 import { createTeamZoneLabels, showsZoneOutlines, zoneSign, zoneSignPlace } from "./teamZoneLabels";
@@ -62,9 +65,6 @@ import { createProximityDomeSet } from "./proximityDome";
 import { createDomeSmoothers, type DomeEntry } from "./proximityGroupShape";
 import { ProximityDomeTopologyCache } from "./proximityDomeTopologyCache";
 import { writeProximityDomePoints } from "./proximityDomePoints";
-import { createHullRim } from "./hullRim";
-import { createShipHull } from "./shipHull";
-import { SHIP_PALETTE } from "./shipPalette";
 import { spaceBackgroundTexture } from "./spaceBackdrop";
 import { setArtClock } from "../assets/voxelArt/artMaterial";
 import { boxModelFor, createBoxModelObject, loadBoxModelGeometry, loadBoxModelObject } from "../assets/boxModels/boxModels";
@@ -76,7 +76,7 @@ import { computeCameraFrame, applyCameraProjection, campusOverviewDistance, NORT
 import { panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, pressedPerson, cameraWheelEvent, zoomAnchorTarget, wheelGesture, TRACKPAD_ROTATE_RAD_PER_PX, panEditorCamera, hasCameraMovement, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./camera/cameraInput";
 import { CameraOcclusion } from "./camera/cameraOcclusion";
 import { smoothCameraPose, type CameraPose } from "./camera/cameraPose";
-import { CAMERA_MOVEMENT_KEY_CODES, CAMERA_FAR_MIN_M, CAMERA_NEAR_MAX_M, CAMERA_PAN_DRAG_SENSITIVITY, CAMPUS_3D_DISTANCE_LIMIT_RATIO, CAMPUS_BOUNDARY_WALL_HEIGHT_M, FOLLOW_FACING_RESPONSE_PER_SECOND, FPP_POINTER_SENSITIVITY_RAD_PER_PIXEL, LOOK_TARGET_HEIGHT_M, TPP_FOV_DEG } from "./camera/constants";
+import { CAMERA_MOVEMENT_KEY_CODES, CAMERA_FAR_MIN_M, CAMERA_NEAR_MAX_M, CAMERA_PAN_DRAG_SENSITIVITY, CAMPUS_3D_DISTANCE_LIMIT_RATIO, FOLLOW_FACING_RESPONSE_PER_SECOND, FPP_POINTER_SENSITIVITY_RAD_PER_PIXEL, LOOK_TARGET_HEIGHT_M, TPP_FOV_DEG } from "./camera/constants";
 
 import { EyeLevelTools } from "./firstPerson/ViewControls";
 import { FreeMiddle, type FreeBox } from "./controls/freeMiddle";
@@ -99,12 +99,11 @@ import { locateMap2d, type Map2dLocateRequest } from "./map2d/map2dInput";
 import type { Map2dDecoration } from "./map2d/map2dDynamicLayer";
 import { campusOverviewMapScalePxPerM } from "./map2d/map2dProjection";
 import { clientRuntimeMetrics } from "./clientRuntimeMetrics";
-import { CAMPUS_GRASS_COLOR, CAMPUS_STONE_COLOR, civicRoomFloorColor, ZONE_COLOR_OPACITY } from "./zoneFloorColor";
+import { civicRoomFloorColor, ZONE_COLOR_OPACITY } from "./zoneFloorColor";
 import { PropModelVisibility, propVisibilityFocus } from "./propModelVisibility";
 import { PropMarquee, propsInScreenBox } from "./propMarquee";
 import { coveredZones, frostedZones, isCoveredPosition, isInsideZone } from "./zoneVisibility";
 import { ZoneRoofs } from "./zoneRoofs";
-import { createShipCivicLots } from "./shipCivicLots";
 import { RoadsideSceneryVisibility } from "./roadsideScenery";
 import { registerJumpKey } from "./jumpKey";
 import { isKeyChord } from "./keyChord";
@@ -125,11 +124,7 @@ type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: Bl
 const ROOM_LABEL_RADIUS_BLOCKS = 50;
 const MAP_GESTURE_THRESHOLD_PX = 10;
 const NO_DOMES: DomeEntry[] = [];
-const ROAD_SURFACE_COLOR = SHIP_PALETTE.corridor;
-const ROAD_JOIN_OVERLAP_M = 0.08;
 const CHARACTER_NAME_TAG_HEIGHT_M = 1.85;
-const ROOM_SIGN_HEIGHT_M = 0.62;
-const MAP_SIZE_SIGN_HEIGHT_M = 1.75;
 const LOCK_ICON_GAP_M = 0.35;
 const CHARACTER_NAME_TAG_CLEARANCE_M = 0.3;
 const VEHICLE_NAME_TAG_HEIGHT_M = 2.8;
@@ -236,175 +231,6 @@ function setGhostModelOpacity(model: THREE.Object3D, enabled: boolean) {
     }
   });
   ghostModelOpacity.set(model, enabled);
-}
-
-type CampusFloorId = 0;
-// Keep imported props at the same normalized scale as the playable office scene.
-const CAMPUS_FURNITURE_SCALE = 1;
-
-function makeCampusRoom(room: CampusRoom, floor: CampusFloorId) {
-  const palette: Record<CampusRoom["kind"], number> = {
-    "private-office": 0xdde8dc,
-    "daily-meeting": 0xc9dfd1,
-    townhall: 0xd8d8ed,
-    cafeteria: 0xf0dfc9,
-    restroom: 0xc9e4e7,
-    gym: 0xd5e6d4,
-    lobby: 0xe7ebdf,
-    corridor: 0xd8dfd9,
-  };
-  const group = new THREE.Group();
-  group.position.set(room.x, 0, room.z);
-  // A continuous campus slab is built by makeCampusFloor below. These subtle
-  // room inlays make each private suite readable without turning it into a
-  // floating box with four closed walls.
-  const floorMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(Math.max(0.4, room.width - 0.24), 0.035, Math.max(0.4, room.depth - 0.24)),
-    new THREE.MeshStandardMaterial({ color: palette[room.kind], roughness: 0.9 }),
-  );
-  floorMesh.position.y = 0.008;
-  floorMesh.receiveShadow = true;
-  group.add(floorMesh);
-  const wallMaterial = new THREE.MeshStandardMaterial({ color: 0xe7e9e3, roughness: 0.9 });
-  const wallHeight = room.kind === "townhall" ? 2.2 : room.kind === "private-office" ? 1.55 : 1.7;
-  const wallThickness = 0.18;
-  const makeWall = (w: number, d: number, x: number, z: number) => ({ w, d, x, z });
-  const halfW = room.width / 2;
-  const halfD = room.depth / 2;
-  const doorWidth = Math.min(1.6, room.width * 0.3);
-  const frontSegment = Math.max(0, (room.width - doorWidth) / 2);
-  // Every room connects to the shared hall through a visible doorway.
-  const walls = [
-    makeWall(room.width, wallThickness, 0, -halfD),
-    makeWall(wallThickness, room.depth, -halfW, 0),
-    makeWall(wallThickness, room.depth, halfW, 0),
-    ...(frontSegment > 0.15
-      ? [
-          makeWall(frontSegment, wallThickness, -(doorWidth + frontSegment) / 2, halfD),
-          makeWall(frontSegment, wallThickness, (doorWidth + frontSegment) / 2, halfD),
-        ]
-      : []),
-  ];
-  for (const wall of walls) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(wall.w, wallHeight, wall.d), wallMaterial);
-    mesh.position.set(wall.x, wallHeight / 2, wall.z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-
-  const markerGeometry = new THREE.BoxGeometry(0.36, 0.08, 0.36);
-  const markerMaterial = new THREE.MeshStandardMaterial({ color: room.kind === "private-office" ? 0x638b72 : 0x527963, roughness: 0.7 });
-  const furnitureFallback = new THREE.Group();
-  furnitureFallback.name = "campus-furniture-fallback";
-  if (room.kind === "private-office") {
-    // A small desk/chair footprint stands in for the detailed OBJ assets in the overview.
-    const desk = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 0.55), markerMaterial);
-    desk.position.set(0, 0.46, -0.55);
-    desk.castShadow = true;
-    furnitureFallback.add(desk);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.42), new THREE.MeshStandardMaterial({ color: 0x9d795e, roughness: 0.8 }));
-    seat.position.set(0, 0.28, 0.35);
-    furnitureFallback.add(seat);
-  } else if (room.kind === "daily-meeting") {
-    const table = new THREE.Mesh(new THREE.BoxGeometry(Math.min(room.width * 0.62, 6), 0.16, 1.8), markerMaterial);
-    table.position.y = 0.52;
-    table.castShadow = true;
-    furnitureFallback.add(table);
-    for (let i = 0; i < 7; i += 1) {
-      const chair = new THREE.Mesh(markerGeometry, new THREE.MeshStandardMaterial({ color: 0x9d795e }));
-      chair.position.set(-3.2 + i * 1.07, 0.22, -1.45);
-      furnitureFallback.add(chair);
-    }
-    for (let i = 0; i < 6; i += 1) {
-        const chair = new THREE.Mesh(markerGeometry, new THREE.MeshStandardMaterial({ color: 0x9d795e }));
-        chair.position.set(-2.675 + i * 1.07, 0.22, 1.45);
-        furnitureFallback.add(chair);
-    }
-    for (const side of [-1, 1]) {
-      const chair = new THREE.Mesh(markerGeometry, new THREE.MeshStandardMaterial({ color: 0x9d795e }));
-      chair.position.set(side * 3.4, 0.22, 0);
-      furnitureFallback.add(chair);
-    }
-  } else if (room.kind === "townhall") {
-    const stage = new THREE.Mesh(new THREE.BoxGeometry(room.width * 0.58, 0.42, 2.4), new THREE.MeshStandardMaterial({ color: 0x5c7968, roughness: 0.82 }));
-    stage.position.set(0, 0.25, -room.depth * 0.32);
-    stage.castShadow = true;
-    furnitureFallback.add(stage);
-    for (let row = 0; row < 10; row += 1) {
-      for (let col = 0; col < 15; col += 1) {
-        const seat = new THREE.Mesh(markerGeometry, new THREE.MeshStandardMaterial({ color: 0x877e9a }));
-        seat.scale.set(0.7, 1, 0.7);
-        seat.position.set(-7.7 + col * 1.1, 0.14, -3 + row * 1.12);
-        furnitureFallback.add(seat);
-      }
-    }
-  } else if (room.kind === "cafeteria") {
-    for (let row = 0; row < 4; row += 1) {
-      for (let col = 0; col < 5; col += 1) {
-        const table = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.12, 0.8), markerMaterial);
-        table.position.set(-6 + col * 2.9, 0.5, -4.2 + row * 2.7);
-        furnitureFallback.add(table);
-        for (const side of [-1, 1]) {
-          const chair = new THREE.Mesh(markerGeometry, new THREE.MeshStandardMaterial({ color: 0x9d795e }));
-          chair.position.set(-6 + col * 2.9 + side * 0.9, 0.2, -4.2 + row * 2.7);
-          furnitureFallback.add(chair);
-        }
-      }
-    }
-  } else if (room.kind === "restroom") {
-    for (let stall = 0; stall < 4; stall += 1) {
-      const cubicle = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.4, 1.55), new THREE.MeshStandardMaterial({ color: 0xf6f8f5, roughness: 0.9 }));
-      cubicle.position.set(-2.4 + stall * 1.6, 0.7, 0.1);
-      furnitureFallback.add(cubicle);
-      const toilet = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 }));
-      toilet.position.set(-2.4 + stall * 1.6, 0.16, 0.25);
-      furnitureFallback.add(toilet);
-    }
-  } else if (room.kind === "gym") {
-    for (let i = 0; i < 3; i += 1) {
-      const mat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.09, 1.2), new THREE.MeshStandardMaterial({ color: 0x6c9d84, roughness: 0.95 }));
-      mat.position.set(-4.2 + i * 4.2, 0.08, 2.3);
-      furnitureFallback.add(mat);
-    }
-    for (let i = 0; i < 3; i += 1) {
-      const weight = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.25, 12), new THREE.MeshStandardMaterial({ color: 0x52615a, metalness: 0.2, roughness: 0.6 }));
-      weight.rotation.z = Math.PI / 2;
-      weight.position.set(-3.8 + i * 3.8, 0.7, -2.2);
-      furnitureFallback.add(weight);
-    }
-  }
-
-  group.add(furnitureFallback);
-  const label = makeSign(abbreviateRoomName(room.name), ROOM_SIGN_HEIGHT_M);
-  label.userData.campusRoomNameLabel = true;
-  label.position.set(0, wallHeight + 0.35, 0);
-  group.add(label);
-  group.userData.floor = floor;
-  return group;
-}
-
-function makeCampusFloor(floor: { id: number; name: string; width: number; depth: number }, outdoorGroundColor = CAMPUS_STONE_COLOR) {
-  const group = new THREE.Group();
-  const base = new THREE.Mesh(
-    new THREE.BoxGeometry(floor.width, 0.22, floor.depth),
-    new THREE.MeshStandardMaterial({ color: outdoorGroundColor, roughness: 0.92 }),
-  );
-  base.position.set(floor.width / 2, -0.12, floor.depth / 2);
-  base.receiveShadow = true;
-  group.add(base);
-
-  const edge = new THREE.MeshStandardMaterial({ color: 0xd7d8d0, roughness: 0.86 });
-  const boundaryWalls: THREE.Mesh[] = [];
-  for (const footprint of roomBoundaryWalls(floor.width, floor.depth)) {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(footprint.width, CAMPUS_BOUNDARY_WALL_HEIGHT_M, footprint.depth), edge);
-    wall.position.set(footprint.x + floor.width / 2, CAMPUS_BOUNDARY_WALL_HEIGHT_M / 2, footprint.z + floor.depth / 2);
-    wall.castShadow = true;
-    wall.receiveShadow = true;
-    group.add(wall);
-    boundaryWalls.push(wall);
-  }
-  return { group, boundaryWalls };
 }
 
 function disposeAvatar(avatar: THREE.Group) {
@@ -603,135 +429,6 @@ function fitVehicleToDriveScale(object: THREE.Object3D) {
   const scale = VEHICLE_MODEL_LENGTH_M / Math.max(size.x, size.z, 0.001);
   object.scale.setScalar(scale);
   object.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-}
-
-type RoadSurfaceRect = { left: number; right: number; top: number; bottom: number };
-
-/** Union axis-aligned roadway rectangles into non-overlapping surface patches. */
-function mergeRoadwayRectangles(roadways: NonNullable<RoomLayout["roadways"]>): RoadSurfaceRect[] {
-  const halfJoin = ROAD_JOIN_OVERLAP_M / 2;
-  const source = roadways.map((road) => ({
-    left: road.x - road.width / 2 - halfJoin,
-    right: road.x + road.width / 2 + halfJoin,
-    top: road.z - road.depth / 2 - halfJoin,
-    bottom: road.z + road.depth / 2 + halfJoin,
-  }));
-  const xEdges = [...new Set(source.flatMap(({ left, right }) => [left, right].map((value) => Math.round(value * 10_000) / 10_000)))].sort((a, b) => a - b);
-  const active = new Map<string, RoadSurfaceRect>();
-  const merged: RoadSurfaceRect[] = [];
-  for (let index = 0; index < xEdges.length - 1; index += 1) {
-    const left = xEdges[index]!;
-    const right = xEdges[index + 1]!;
-    if (right - left < 0.0001) continue;
-    const midX = (left + right) / 2;
-    const intervals = source.filter((rect) => midX > rect.left - 0.0001 && midX < rect.right + 0.0001)
-      .map((rect) => [rect.top, rect.bottom] as const)
-      .sort((a, b) => a[0] - b[0]);
-    const union: Array<[number, number]> = [];
-    for (const [top, bottom] of intervals) {
-      const last = union[union.length - 1];
-      if (last && top <= last[1] + 0.0001) last[1] = Math.max(last[1], bottom);
-      else union.push([top, bottom]);
-    }
-    const keys = new Set(union.map(([top, bottom]) => `${top.toFixed(4)}:${bottom.toFixed(4)}`));
-    for (const [key, rect] of active) {
-      if (keys.has(key)) continue;
-      merged.push(rect);
-      active.delete(key);
-    }
-    for (const [top, bottom] of union) {
-      const key = `${top.toFixed(4)}:${bottom.toFixed(4)}`;
-      const rect = active.get(key);
-      if (rect) rect.right = right;
-      else active.set(key, { left, right, top, bottom });
-    }
-  }
-  merged.push(...active.values());
-  return merged;
-}
-
-/** Keep road paint out of crossings so each junction is drawn only once. */
-function visibleRoadRanges(road: NonNullable<RoomLayout["roadways"]>[number], roadways: NonNullable<RoomLayout["roadways"]>) {
-  const horizontal = road.width >= road.depth;
-  const length = horizontal ? road.width : road.depth;
-  const blocked = roadways.flatMap((crossing) => {
-    if (crossing === road || (crossing.width >= crossing.depth) === horizontal) return [];
-    // Major roads own crossings. For equal priority, stable array order wins.
-    const crossingWins = crossing.kind === "major" && road.kind === "small"
-      || crossing.kind === road.kind && roadways.indexOf(crossing) < roadways.indexOf(road);
-    if (!crossingWins) return [];
-    if (horizontal) {
-      if (road.z < crossing.z - crossing.depth / 2 || road.z > crossing.z + crossing.depth / 2) return [];
-      return [[crossing.x - crossing.width / 2 - 0.12 - road.x, crossing.x + crossing.width / 2 + 0.12 - road.x] as const];
-    }
-    if (road.x < crossing.x - crossing.width / 2 || road.x > crossing.x + crossing.width / 2) return [];
-    return [[crossing.z - crossing.depth / 2 - 0.12 - road.z, crossing.z + crossing.depth / 2 + 0.12 - road.z] as const];
-  }).map(([start, end]) => [Math.max(-length / 2, start), Math.min(length / 2, end)] as const)
-    .filter(([start, end]) => end > start)
-    .sort((a, b) => a[0] - b[0]);
-  const visible: Array<readonly [number, number]> = [];
-  let cursor = -length / 2;
-  for (const [start, end] of blocked) {
-    if (start > cursor) visible.push([cursor, start]);
-    cursor = Math.max(cursor, end);
-  }
-  if (cursor < length / 2) visible.push([cursor, length / 2]);
-  return visible;
-}
-
-/** Draw the same 2D road artwork to one texture for a single 3D ground plane. */
-function makeRoadSurfaceTexture(roadways: NonNullable<RoomLayout["roadways"]>, mapWidth: number, mapDepth: number) {
-  const canvas = document.createElement("canvas");
-  // Supersample the 2D artwork so lane paint stays crisp when viewed obliquely
-  // in 3D, while bounding the GPU texture to a predictable memory budget.
-  const pixelsPerMeter = Math.min(8, 4096 / Math.max(mapWidth, mapDepth), Math.sqrt(8_000_000 / (mapWidth * mapDepth)));
-  canvas.width = Math.max(1, Math.ceil(mapWidth * pixelsPerMeter));
-  canvas.height = Math.max(1, Math.ceil(mapDepth * pixelsPerMeter));
-  const context = canvas.getContext("2d");
-  if (context) {
-    const sx = canvas.width / mapWidth;
-    const sz = canvas.height / mapDepth;
-    const drawRect = (x: number, z: number, width: number, depth: number, color: string) => {
-      context.fillStyle = color;
-      context.fillRect((x - width / 2 + mapWidth / 2) * sx, (z - depth / 2 + mapDepth / 2) * sz, width * sx, depth * sz);
-    };
-    for (const rect of mergeRoadwayRectangles(roadways)) {
-      drawRect((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2, rect.right - rect.left, rect.bottom - rect.top, ROAD_SURFACE_COLOR);
-    }
-    for (const road of roadways) {
-      const horizontal = road.width >= road.depth;
-      const length = horizontal ? road.width : road.depth;
-      const width = horizontal ? road.depth : road.width;
-      const major = road.kind === "major";
-      const acrossPixelsPerMeter = (horizontal ? sz : sx);
-      const paintWidth = Math.max(major ? 0.14 : 0.1, 1.4 / acrossPixelsPerMeter);
-      const ranges = visibleRoadRanges(road, roadways);
-      for (const [start, end] of ranges) {
-        for (const side of [-1, 1]) {
-          const offset = side * (width / 2 - 0.28);
-          if (horizontal) drawRect(road.x + (start + end) / 2, road.z + offset, end - start, paintWidth, SHIP_PALETTE.corridorEdge);
-          else drawRect(road.x + offset, road.z + (start + end) / 2, paintWidth, end - start, SHIP_PALETTE.corridorEdge);
-        }
-        const dashLength = major ? 2.8 : 1.5;
-        const dashGap = major ? 2.4 : 2.5;
-        const phaseStart = -length / 2 + 1.5;
-        const firstDash = phaseStart + Math.max(0, Math.ceil((start - phaseStart) / (dashLength + dashGap))) * (dashLength + dashGap);
-        for (let along = firstDash; along < end - 0.5; along += dashLength + dashGap) {
-          const segment = Math.min(dashLength, end - 0.5 - along);
-          if (segment <= 0) continue;
-          const color = major ? SHIP_PALETTE.guideLight : SHIP_PALETTE.guideLightDim;
-          if (horizontal) drawRect(road.x + along + segment / 2, road.z, segment, paintWidth, color);
-          else drawRect(road.x, road.z + along + segment / 2, paintWidth, segment, color);
-        }
-      }
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.generateMipmaps = true;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  return texture;
 }
 
 /**
@@ -1251,13 +948,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       return mapPositionFromPointer(event);
     };
 
-    const paintedLight = roomLayout?.ground ? new PaintedLight(renderer, scene) : null;
-    if (paintedLight) scene.add(paintedLight.root); else scene.add(new THREE.HemisphereLight(0xe9f5ff, 0x8b7964, 2.1));
-    const sunlight = new THREE.DirectionalLight(0xfff4df, 2.4);
-    sunlight.position.set(-7, 14, 8);
-    // The campus sun below casts every shadow; a second caster only re-rendered the scene into another map each frame.
-    sunlight.castShadow = false;
-    if (!paintedLight) scene.add(sunlight);
+    const paintedLight = addWorldLighting(renderer, scene, Boolean(roomLayout?.ground));
 
     let disposed = false;
 
@@ -1343,176 +1034,12 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     let placementGhostPosition = { x: mapWorld.width / 2, z: mapWorld.depth / 2 };
     let placementGhostElevation = 0;
     let hasPlacementPointer = false;
-    const campusFloorGroups = new Map<number, StaticSceneGroup>();
-    // A painted map brings its own ground. Older layouts keep the ship: coloured floor, hull, lots and roads.
-    const mapGround = roomLayout?.ground ? new MapGround3d(roomLayout) : null;
-    if (mapGround) campusRoot.add(mapGround.root);
-    for (const floor of mapGround ? [] : [activeFloor]) {
-      const floorGroup = new StaticSceneGroup();
-      floorGroup.name = `Campus floor ${floor.id}`;
-      floorGroup.userData.blasterSurface = "floor";
-      floorGroup.visible = true;
-      campusFloorGroups.set(floor.id, floorGroup);
-      campusRoot.add(floorGroup);
-      const campusFloor = makeCampusFloor(floor, roomLayout?.roadways?.length ? CAMPUS_GRASS_COLOR : CAMPUS_STONE_COLOR);
-      floorGroup.add(campusFloor.group);
-      campusFloor.boundaryWalls.forEach((wall) => cameraOcclusion.register(wall));
-    }
-    if (!mapGround) campusRoot.add(createHullRim(mapWorld), createShipHull(mapWorld));
-    if (roomLayout && !mapGround) {
-      const civicLots = createShipCivicLots(roomLayout, mapWorld);
-      if (civicLots) campusRoot.add(civicLots);
-    }
-    const roadwayGroup = new THREE.Group();
-    roadwayGroup.name = "Generated office roads";
-    const roads = mapGround ? [] : roomLayout?.roadways ?? [];
-    if (roads.length) {
-      const texture = makeRoadSurfaceTexture(roads, mapWorld.width, mapWorld.depth);
-      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      const surface = new THREE.Mesh(
-        new THREE.PlaneGeometry(mapWorld.width, mapWorld.depth),
-        new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, depthWrite: false }),
-      );
-      surface.rotation.x = -Math.PI / 2;
-      surface.position.set(mapWorld.width / 2, 0.026, mapWorld.depth / 2);
-      surface.name = "Unified 2D-painted roadway texture";
-      surface.renderOrder = 1;
-      surface.receiveShadow = false;
-      surface.userData.blasterSurface = "floor";
-      roadwayGroup.add(surface);
-    }
-    campusRoot.add(roadwayGroup);
-    const mapFineLines: number[] = [];
-    const mapMajorLines: number[] = [];
-    const gridY = 0.005;
-    for (let x = 0; x <= mapWorld.width; x += 1) {
-      const target = x % 10 === 0 ? mapMajorLines : mapFineLines;
-      target.push(x, gridY, 0, x, gridY, mapWorld.depth);
-    }
-    for (let z = 0; z <= mapWorld.depth; z += 1) {
-      const target = z % 10 === 0 ? mapMajorLines : mapFineLines;
-      target.push(0, gridY, z, mapWorld.width, gridY, z);
-    }
-    const makeGridLines = (positions: number[], color: number, opacity: number) => {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-      const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
-      lines.renderOrder = 2;
-      mapEditOverlay.add(lines);
-    };
-    makeGridLines(mapFineLines, 0x688b8a, 0.24);
-    makeGridLines(mapMajorLines, 0x219ebc, 0.48);
-    const mapBoundary = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, 0.035, 0), new THREE.Vector3(mapWorld.width, 0.035, 0),
-        new THREE.Vector3(mapWorld.width, 0.035, mapWorld.depth), new THREE.Vector3(0, 0.035, mapWorld.depth),
-      ]),
-      // Keep the dimension outline behind walls and props. Disabling depth
-      // testing drew this edge across any room built against the map boundary.
-      new THREE.LineBasicMaterial({ color: 0x023047, depthTest: true, depthWrite: false }),
-    );
-    mapBoundary.renderOrder = 2;
-    mapEditOverlay.add(mapBoundary);
-    const widthLabel = makeSign(`${mapWorld.width} m`, MAP_SIZE_SIGN_HEIGHT_M);
-    widthLabel.position.set(mapWorld.width / 2, 0.7, 3.5);
-    mapEditOverlay.add(widthLabel);
-    const depthLabel = makeSign(`${mapWorld.depth} m`, MAP_SIZE_SIGN_HEIGHT_M);
-    depthLabel.position.set(3.5, 0.7, mapWorld.depth / 2);
-    mapEditOverlay.add(depthLabel);
-    const spawnMarker = new THREE.Group();
-    spawnMarker.name = "Default player spawn point";
-    const spawnRing = new THREE.Mesh(new THREE.CircleGeometry(1.15, 32), new THREE.MeshBasicMaterial({ color: 0xfb8500, transparent: true, opacity: 0.26, depthTest: false }));
-    spawnRing.rotation.x = -Math.PI / 2;
-    spawnRing.position.y = 0.06;
-    spawnMarker.add(spawnRing);
-    const spawnPin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 0.9, 12), new THREE.MeshStandardMaterial({ color: 0xfb8500, roughness: 0.45 }));
-    spawnPin.position.y = 0.52;
-    spawnPin.castShadow = true;
-    spawnMarker.add(spawnPin);
-    const spawnHead = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffb703, roughness: 0.35 }));
-    spawnHead.position.y = 1.08;
-    spawnHead.castShadow = true;
-    spawnMarker.add(spawnHead);
-    const spawnLabel = makeSign(worldLabels().arrival, ROOM_SIGN_HEIGHT_M);
-    spawnLabel.position.y = 1.72;
-    spawnMarker.add(spawnLabel);
-    const spawnPoint = roomLayout?.spawnPoint ?? { x: 0, z: 0 };
-    spawnMarker.position.set(spawnPoint.x + mapWorld.width / 2, layoutHeightAt(spawnPoint.x, spawnPoint.z), spawnPoint.z + mapWorld.depth / 2);
-    mapEditOverlay.add(spawnMarker);
-    const campusRoomViews = new Map<string, THREE.Group>();
-    for (const room of CAMPUS_LAYOUT.rooms) {
-      const floorGroup = campusFloorGroups.get(room.floor);
-      if (floorGroup) {
-        const view = makeCampusRoom(room, room.floor as CampusFloorId);
-        view.traverse((object) => {
-          if (object instanceof THREE.Sprite && object.userData.campusRoomNameLabel) {
-            object.userData.roomLabelX = room.x + mapWorld.width / 2;
-            object.userData.roomLabelZ = room.z + mapWorld.depth / 2;
-            campusRoomNameLabels.push(object);
-          }
-        });
-        floorGroup.add(view);
-        campusRoomViews.set(room.id, view);
-      }
-    }
-    const campusPropHeights: Record<string, number> = { desk: 1.05, chairDesk: 0.9, computerScreen: 0.55, table: 1.05, chair: 0.8, toilet: 0.62, bathroomSink: 0.88 };
-    const campusPropTemplates = new Map<string, THREE.Group>();
-    const campusPropPromises = Object.entries(campusPropHeights).map(([name, height]) => new Promise<[string, THREE.Group | null]>((resolve) => {
-      loadObjModel(name, (object) => {
-        if (disposed) { disposeObjectResources(object); resolve([name, null]); return; }
-        normalizePropModel(object, height);
-        resolve([name, object]);
-      }, () => resolve([name, null]));
-    }));
-    void Promise.all(campusPropPromises).then((entries) => {
-      const templates = new Map(entries.filter((entry): entry is [string, THREE.Group] => entry[1] !== null));
-      if (disposed) { templates.forEach(disposeObjectResources); return; }
-      templates.forEach((template, name) => campusPropTemplates.set(name, template));
-        const measuredPropFootprints = new Map<string, { width: number; depth: number }>();
-        for (const [name, template] of templates) {
-          const bounds = new THREE.Box3().setFromObject(template);
-          const size = bounds.getSize(new THREE.Vector3());
-          measuredPropFootprints.set(name, { width: size.x, depth: size.z });
-        }
-      for (const room of CAMPUS_LAYOUT.rooms) {
-        const placements = campusPropPlacements(room);
-        if (!placements.length || !placements.every((placement) => templates.has(placement.asset))) continue;
-        const view = campusRoomViews.get(room.id);
-        const fallback = view?.getObjectByName("campus-furniture-fallback");
-        if (!view || !fallback) continue;
-        const props = new THREE.Group();
-        props.name = "Kenney room furnishings";
-        for (const placement of placements) {
-          const template = templates.get(placement.asset)!;
-            const footprint = measuredPropFootprints.get(placement.asset)!;
-          const prop = SkeletonUtils.clone(template);
-          prop.scale.multiplyScalar(CAMPUS_FURNITURE_SCALE);
-          prop.position.set(placement.x, placement.y * CAMPUS_FURNITURE_SCALE, placement.z);
-            prop.userData.collision = placement.collision;
-            prop.userData.collisionFootprint = {
-              width: footprint.width * CAMPUS_FURNITURE_SCALE,
-              depth: footprint.depth * CAMPUS_FURNITURE_SCALE,
-            };
-          prop.traverse((object) => {
-            if (object instanceof THREE.Mesh) { object.castShadow = true; object.receiveShadow = true; }
-          });
-          props.add(prop);
-        }
-        fallback.visible = false;
-        view.add(props);
-        campusFloorGroups.get(room.floor)?.invalidate();
-      }
-    });
-    const campusSun = new THREE.DirectionalLight(0xfff0d5, 2.3);
-    campusSun.position.set(-60, 100, 70);
-    campusSun.castShadow = true;
-    campusSun.shadow.mapSize.set(2048, 2048);
-    campusSun.shadow.camera.left = -125;
-    campusSun.shadow.camera.right = 125;
-    campusSun.shadow.camera.top = 125;
-    campusSun.shadow.camera.bottom = -125;
-    campusSun.shadow.camera.far = 280;
-    if (!paintedLight) campusRoot.add(new THREE.HemisphereLight(0xe4ecff, 0x5a6478, 1.25), campusSun);
+    const { mapGround, campusFloorGroups } = createCampusGround({ campusRoot, roomLayout, mapWorld, activeFloor,
+      registerBoundary: wall => cameraOcclusion.register(wall), getMaxAnisotropy: () => renderer.capabilities.getMaxAnisotropy() });
+    addCampusEditGuides(mapEditOverlay, mapWorld, roomLayout, layoutHeightAt, worldLabels().arrival);
+    const campusFurnishings = createCampusFurnishings({ campusFloorGroups, campusRoomNameLabels, mapWorld,
+      isDisposed: () => disposed, loadModel: loadObjModel, disposeObject: disposeObjectResources });
+    addCampusLighting(campusRoot, paintedLight);
     scene.add(campusRoot);
 
     const kenneyFloor = new StaticSceneGroup();
@@ -3442,7 +2969,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
       mapLights.dispose();
       mapGround?.dispose();
       paintedLight?.dispose();
-      campusPropTemplates.forEach(disposeObjectResources);
+      campusFurnishings.disposeTemplates();
       fallbackFloor.geometry.dispose();
       (fallbackFloor.material as THREE.Material).dispose();
       (meetingRug.geometry).dispose();

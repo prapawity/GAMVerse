@@ -40,12 +40,20 @@ In **Make a new office**, press **Use 10 teams of 14**. The button selects Villa
 
 Look for the same team number, 01–10, on the map and in **Rooms**. On a phone, open **Menu** and choose **Rooms and places** to go straight to **Walk**. Search by name or number in **Walk somewhere**. Choose the team for its desks or the meeting room to join a meeting. **Book a room** shows how many seats the room has. Locking the meeting room leaves the desks accessible. Creating this layout leaves saved offices unchanged.
 
+### Moving an existing office
+
+Only the office owner can move it. From the office, open **Menu → Run the office → Members and invitations**. In **Office layout**, choose **Preview 10 teams of 14**. This works for a Campus, a restored office or an older village. Review the rooms, desk owners, bookings and objects before confirming. Nobody moves until you confirm. Everyone in the office then sees the new layout. An active trip can stop if the path has changed.
+
+Each team gets 14 desks. Extra desks from a larger team use free places in other houses. The preview shows affected teams and rooms. More than 140 people or desks, more than ten teams, a missing occupied desk or a booking that cannot fit will stop the move. Furniture that cannot be placed goes on **ของจากออฟฟิศเดิม**. Search the shelf to place an item when there is space. Older objects without a safe location stay there.
+
+Use **Restore the layout before the last move** to review and undo the last change. Open **Layouts saved before moves** for earlier layouts. Every switch saves the layout you leave, including its latest edits and shelf. Current desk owners and active bookings take priority when restoring. The office allows 12 layout changes in a rolling 24 hours. Returning from a village to the original office and undoing a move to the ten-team village remain available at this limit.
+
 ## Features in this repository
 
 - Account registration and sign-in with a username and password or with Google (optional, maintainer-controlled), office invitations, office-scoped owner/admin/member roles, and a separate maintainer portal.
 - Platform operations for maintainers: account recovery, account role management and suspension, office-management audit history, and an aggregate system health overview. New accounts can be turned off for the whole platform.
 - Undo for offices: owners and admins can bring back earlier furniture or an earlier map (kept for 30 days) in Manage office, a deleted office can be brought back for 30 days, and an owner can hand the office to a member. Both editors have Undo and Redo, ask before unsaved work is left, and keep a copy in the browser. If somebody else saved the map first, you can join both maps or keep yours as a version of its own. Accounts and offices are never deleted because nobody used them.
-- Office owners can open **Manage office → Office layout** to preview a village and confirm the move. Desk owners and existing bookings stay with their rooms. The move stops if a booked room or an occupied desk cannot be kept. Objects that do not fit go to **ของจากออฟฟิศเดิม**. Search the shelf and place one object at a time in a free spot. Older models without a safe location stay on the shelf. You can return to the original office and later resume the saved village. Each layout keeps its own work, including editor drafts. Each office can enter its village up to 12 times in 24 hours to limit large archive writes. Returning to the original does not count toward this limit.
+- The owner can switch between a saved office and a village. [Moving to a village and restoring a layout](#moving-an-existing-office) explains how previews, bookings, desk ownership and the shelf work.
 - A server-authoritative multiplayer world with movement, collision, presence, room zones, walks to a pressed place or a colleague, vehicles, seats, and beds that avatars can lie on after standing nearby.
 - Releasing the last direction key sends a stop immediately. Your character comes to rest on your screen even while earlier movement updates are still in transit. The room checks the actual position and corrects it when necessary.
 - Spacebar jumps in 3D view; jumps are shared with other players and do not bypass ground collision.

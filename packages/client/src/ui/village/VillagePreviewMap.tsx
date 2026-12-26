@@ -1,4 +1,11 @@
-import { CAMPUS_WORLD, type RoomLayout } from "@gammyverse/shared";
+import { OfficeLayoutMap } from "../workspace/OfficeLayoutMap";
+import { officeLayoutPreview } from "../workspace/officeLayoutPreview";
+import { useMemo } from "react";
+import {
+  isTenTeamVillage,
+  CAMPUS_WORLD,
+  type RoomLayout,
+} from "@gammyverse/shared";
 import { buildZoneMapRegions, zoneMapViewBox } from "../zoneMap/zoneMapModel";
 import { useWords } from "../words/useWords";
 
@@ -6,7 +13,15 @@ import { useWords } from "../words/useWords";
 export function VillagePreviewMap({ layout }: { layout: RoomLayout }) {
   const say = useWords(),
     view = zoneMapViewBox(layout, CAMPUS_WORLD),
-    regions = buildZoneMapRegions(layout.zones);
+    regions = buildZoneMapRegions(layout.zones),
+    numbered = useMemo(
+      () => (isTenTeamVillage(layout) ? officeLayoutPreview(layout) : null),
+      [layout],
+    );
+  if (numbered)
+    return (
+      <OfficeLayoutMap preview={numbered} label={say("village.previewMap")} />
+    );
   return (
     <figure className="village-map">
       <svg

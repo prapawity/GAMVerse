@@ -1,8 +1,9 @@
-import type { RoomLayout, RoomLayoutProp, VillageAction, VillageProblemCode, VillageVersions } from "@gammyverse/shared";
+import type { RoomLayout, RoomLayoutProp, VillageAction, VillageHistoryEntry, VillageProblemCode, VillageVersions } from "@gammyverse/shared";
 
 export type StoredVillageState = "original" | "village" | "restored";
 export type VillageArchive = {
   id: string;
+  tenTeams?: boolean;
   kind: "original" | "village";
   rawConfig: unknown;
   rawProps: unknown;
@@ -16,6 +17,9 @@ export type VillageSnapshot = {
   officeId: string;
   actor: string;
   state: StoredVillageState;
+  tenTeams?: boolean;
+  history?: VillageHistoryEntry[];
+  lastTransferAction?: VillageAction;
   versions: VillageVersions;
   layout: RoomLayout;
   shelf: RoomLayoutProp[];

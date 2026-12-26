@@ -2,7 +2,8 @@ import { campusWorldFromConfig, isPositionWalkable, type Position } from "../../
 import type { RoomLayout } from "../../roomLayout.js";
 import { makeWalkGrid, walkGridLineFree, WALK_GRID_MARGIN_M, WALK_GRID_STEP_M } from "../../walkGrid.js";
 import { readVillageTeamFloor } from "../teamHouses.js";
-import { teamNameFromDeskName } from "../teamNames.js";
+import { teamHouseName } from "../teamNames.js";
+import { tenTeamDeskZones, tenTeamMeetingZone } from "./rooms.js";
 import { TEN_TEAM_COUNT } from "./definition.js";
 
 const ENTRY_OUTSIDE_M = 1.3;
@@ -20,7 +21,11 @@ export function tenTeamVillageEntries(layout: EntryLayout): TenTeamVillageEntry[
     const part = readVillageTeamFloor(floor.id);
     return part ? [{ floor, ...part }] : [];
   });
-  if (!layout.walls || !layout.doors || !teams.every((id) => floors.some((part) => part.paired && part.kind === "office" && part.teamId === id)))
+  if (
+    !layout.walls ||
+    !layout.doors ||
+    !teams.every((id) => floors.some((part) => part.paired && part.kind === "office" && part.teamId === id))
+  )
     return [];
   const world = campusWorldFromConfig({ version: 1, layout }),
     grid = makeWalkGrid(world);
@@ -37,7 +42,7 @@ export function tenTeamVillageEntries(layout: EntryLayout): TenTeamVillageEntry[
       }
   };
   return teams.flatMap((teamId) => {
-    const room = layout.zones.find((zone) => zone.id === `${teamId}-table` && zone.kind === "meeting");
+    const room = tenTeamMeetingZone(layout, teamId);
     const houseFloors = floors.filter((part) => part.teamId === teamId && part.kind === "office").map((part) => part.floor);
     const deskEntry = insideDoor(
       `${teamId}-door-front`,
@@ -46,9 +51,9 @@ export function tenTeamVillageEntries(layout: EntryLayout): TenTeamVillageEntry[
         !layout.zones.some((zone) => (zone.kind === "meeting" || zone.kind === "private") && inside(point, zone, world.playerRadius)),
     );
     const meetingEntry = room ? insideDoor(`${teamId}-table-door-s`, (point) => inside(point, room)) : undefined;
-    const deskNames = layout.zones.filter((zone) => zone.kind === "private" && zone.id.startsWith(`${teamId}-office-`));
-    const teamName =
-      room?.name ?? deskNames.map((zone) => teamNameFromDeskName(zone.name)).find((name) => name !== null) ?? deskNames[0]?.name ?? teamId;
-    return deskEntry ? [{ teamId, teamName, deskEntry, meetingId: `${teamId}-table`, ...(meetingEntry ? { meetingEntry } : {}) }] : [];
+    const teamName = teamHouseName(teamId, room, tenTeamDeskZones(layout, teamId), true);
+    return deskEntry
+      ? [{ teamId, teamName, deskEntry, meetingId: room?.id ?? `${teamId}-table`, ...(meetingEntry ? { meetingEntry } : {}) }]
+      : [];
   });
 }

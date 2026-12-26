@@ -24,7 +24,7 @@ const readers: { map: (value: unknown) => RoomLayout; props: (value: unknown) =>
 /** Unsaved work of one person in one office. It goes only when the work is saved or the person says so. */
 export function storedWork<Kind extends EditorKind>(kind: Kind, officeId: string, username: string, place: Place | null = browserPlace(), layoutKind: OfficeLayoutKind = "original") {
   type Work = StoredWork<ReturnType<(typeof readers)[Kind]>>;
-  const key = layoutKind === "village" ? `gammyverse.unsaved.village.${kind}.${officeId}.${username}` : `gammyverse.unsaved.${kind}.${officeId}.${username}`;
+  const key = layoutKind === "original" ? `gammyverse.unsaved.${kind}.${officeId}.${username}` : `gammyverse.unsaved.${layoutKind}.${kind}.${officeId}.${username}`;
   return {
     read(): Work | null {
       try {

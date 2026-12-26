@@ -84,3 +84,15 @@ test("failed dirty recovery keeps a browser leave warning until saved or discard
     else Reflect.deleteProperty(globalThis, "window");
   }
 });
+
+test("expanded village drafts never overwrite original or earlier village recovery", () => {
+  const storage=place();
+  for(const kind of ["original","village","ten-teams"] as const) {
+    assert.equal(storedWork("map","office","ann",storage,kind).write({base:map("Base"),draft:map(kind),version:2}),true);
+  }
+  assert.equal(storage.kept.size,3);
+  for(const kind of ["original","village","ten-teams"] as const)assert.equal(storedWork("map","office","ann",storage,kind).read()?.draft.zones[0].name,kind);
+  storedWork("map","office","ann",storage,"ten-teams").clear();
+  assert.ok(storedWork("map","office","ann",storage,"original").read());
+  assert.ok(storedWork("map","office","ann",storage,"village").read());
+});

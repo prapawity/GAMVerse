@@ -1,3 +1,4 @@
+import { isTenTeamVillage, tenTeamDeskZones, tenTeamMeetingZone } from "./rooms.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
@@ -143,7 +144,8 @@ for (const seed of SEEDS) {
     const { layout } = village(seed);
     assert.deepEqual(villageProblems(layout), []);
     assert.deepEqual(hiddenSeats(layout), []);
-    for (const kind of Object.keys(MAP_LIMITS) as (keyof typeof MAP_LIMITS)[]) assert.ok((layout[kind]?.length ?? 0) <= MAP_LIMITS[kind], kind);
+    for (const kind of Object.keys(MAP_LIMITS) as (keyof typeof MAP_LIMITS)[])
+      assert.ok((layout[kind]?.length ?? 0) <= MAP_LIMITS[kind], kind);
     assert.ok(layout.props.length <= mostProps(false));
     assert.ok(layout.floors!.length <= MAP_LIMITS.floors - LEFT_FOR_PEOPLE.floors);
     assert.equal(isTerrainTooDetailed(layout), false);
@@ -321,7 +323,8 @@ test("the paired cafe has its cup sign and inside mat while its doorway stays re
     const wall = layout.walls.find((wall) => wall.id === door.wallId)!;
     const mat = layout.props.find((prop) => prop.asset === "gv-doormat-plain-teal" && inside(prop, cafe));
     const sign = layout.props.find(
-      (prop) => prop.asset === "gv-door-sign-cup-teal" && Math.abs(prop.x - cafe.x) < cafe.width / 2 && prop.z > wall.z && prop.z < wall.z + 2,
+      (prop) =>
+        prop.asset === "gv-door-sign-cup-teal" && Math.abs(prop.x - cafe.x) < cafe.width / 2 && prop.z > wall.z && prop.z < wall.z + 2,
     );
     assert.ok(mat, "the doormat identifies the cafe entrance from inside");
     assert.ok(sign, "the cup sign identifies the cafe from the public lane");
@@ -335,4 +338,29 @@ test("the paired cafe has its cup sign and inside mat while its doorway stays re
     assert.ok(reaches(outside) && reaches(indoors));
     assert.ok(walkGridLineFree(grid, outside, indoors));
   }
+});
+
+test("moving an office preserves arbitrary desk and meeting IDs without losing the team's doors", () => {
+  const { layout } = village(7);
+  const moved = {
+    ...layout,
+    zones: layout.zones.map((zone) => {
+      if (zone.id === "team-1-office-1") return { ...zone, id: "desk-from-old-floor" };
+      if (zone.id === "team-1-table") return { ...zone, id: "reserved-room", name: "Reserved boardroom" };
+      return zone;
+    }),
+  };
+  assert.ok(isTenTeamVillage(moved));
+  assert.equal(isTenTeamVillage(generateVillage({ ...INPUT, variant: undefined }).layout), false);
+  const desks = tenTeamDeskZones(moved, "team-1");
+  assert.equal(desks.length, TEN_TEAM_PEOPLE);
+  assert.ok(desks.some((zone) => zone.id === "desk-from-old-floor"));
+  assert.equal(tenTeamMeetingZone(moved, "team-1")?.id, "reserved-room");
+  const entry = tenTeamVillageEntries(moved).find((team) => team.teamId === "team-1")!;
+  assert.equal(entry.meetingId, "reserved-room");
+  assert.equal(entry.teamName, layout.zones.find((zone) => zone.id === "team-1-table")!.name);
+  assert.equal(teamHouses(moved).find((team) => team.id === "team-1")?.name, entry.teamName);
+  assert.ok(entry.meetingEntry);
+  assert.notDeepEqual(entry.deskEntry, entry.meetingEntry);
+  assert.equal(teamHouses(moved).find((team) => team.id === "team-1")?.tableId, "reserved-room");
 });

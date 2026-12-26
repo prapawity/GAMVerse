@@ -1,7 +1,8 @@
 import type { PoolClient } from "pg";
-import { projectDeskOwners, readRoomLayout, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { isTenTeamVillage, projectDeskOwners, readRoomLayout, teamHouses, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { desksVersionOf, readOfficeDesks } from "../deskRepository.js";
-import { VillageProblem, type VillageArchive, type VillageSnapshot, type StoredVillageState } from "./types.js";
+import { VillageProblem, type VillageArchive, type VillageSnapshot, type StoredVillageState, type VillageAction } from "./types.js";
+import { readVillageHistory } from "./historyStorage.js";
 export const VILLAGE_ENTRY_LIMIT_COUNT = 12;
 const VILLAGE_ENTRY_WINDOW_HOURS = 24;
 const EMPTY_CONFIG = { version: 1, layout: { version: 1, props: [], zones: [], walls: [], doors: [] } };
@@ -56,7 +57,13 @@ async function owner(client: PoolClient, actor: string, officeId: string, lock: 
   if (!result.rowCount) throw new VillageProblem("denied", "Only the current office owner can move or restore this office.");
 }
 type MapRow = { config: unknown; config_version: number; desks_version: number };
-export async function snapshot(client: PoolClient, actor: string, officeId: string, includeArchive = true): Promise<VillageSnapshot> {
+export async function snapshot(
+  client: PoolClient,
+  actor: string,
+  officeId: string,
+  includeArchive = true,
+  archiveId?: string,
+): Promise<VillageSnapshot> {
   const map = (
     await client.query<MapRow>("SELECT config, config_version, desks_version FROM app_office_map_layouts WHERE office_id = $1", [officeId])
   ).rows[0] ?? { config: EMPTY_CONFIG, config_version: 1, desks_version: 0 };
@@ -68,11 +75,11 @@ export async function snapshot(client: PoolClient, actor: string, officeId: stri
     )
   ).rows[0] ?? { props: embeddedProps === undefined ? [] : embeddedProps, config_version: 1 };
   const state = (
-    await client.query<{ state: StoredVillageState; transfer_version: number; shelf: RoomLayoutProp[] }>(
-      "SELECT state, transfer_version, shelf FROM app_office_village_states WHERE office_id = $1",
+    await client.query<{ state: StoredVillageState; transfer_version: number; shelf: RoomLayoutProp[]; ten_teams: boolean }>(
+      "SELECT state, transfer_version, shelf, ten_teams FROM app_office_village_states WHERE office_id = $1",
       [officeId],
     )
-  ).rows[0] ?? { state: "original" as const, transfer_version: 0, shelf: [] };
+  ).rows[0] ?? { state: "original" as const, transfer_version: 0, shelf: [], ten_teams: false };
   const bookings = (
     await client.query<{ zone_id: string; attendee_count: number }>(
       "SELECT zone_id, attendee_count FROM app_office_meeting_reservations WHERE office_id = $1 AND cancelled_at IS NULL AND ends_at > now()",
@@ -94,14 +101,24 @@ export async function snapshot(client: PoolClient, actor: string, officeId: stri
     ).rows[0]!.people,
   );
   const oppositeKind = state.state === "village" ? "original" : "village";
-  const archived = includeArchive
-    ? (
-        await client.query<ArchiveRow>(
-          "SELECT * FROM app_office_village_archives WHERE office_id = $1 AND kind = $2 ORDER BY id DESC LIMIT 1",
-          [officeId, oppositeKind],
-        )
-      ).rows[0]
-    : undefined;
+  const transferHistory = await readVillageHistory(client, officeId);
+  const archived =
+    archiveId !== undefined
+      ? (
+          await client.query<ArchiveRow>("SELECT * FROM app_office_village_archives WHERE office_id=$1 AND id::text=$2", [
+            officeId,
+            archiveId,
+          ])
+        ).rows[0]
+      : includeArchive
+        ? (
+            await client.query<ArchiveRow>(
+              "SELECT * FROM app_office_village_archives WHERE office_id=$1 AND kind=$2 ORDER BY transfer_version DESC LIMIT 1",
+              [officeId, oppositeKind],
+            )
+          ).rows[0]
+        : undefined;
+  if (archiveId !== undefined && !archived) throw new VillageProblem("stale", "This saved office layout is no longer available.");
   const desks = await readOfficeDesks(client, officeId);
   const parsed = combinedLayout(map.config, props.props);
   const present = new Set(desks.map((desk) => desk.zoneId));
@@ -113,6 +130,8 @@ export async function snapshot(client: PoolClient, actor: string, officeId: stri
     officeId,
     actor,
     state: state.state,
+    tenTeams: state.ten_teams,
+    ...transferHistory,
     versions: {
       configVersion: map.config_version,
       desksVersion: desksVersionOf(map),
@@ -135,6 +154,7 @@ export async function snapshot(client: PoolClient, actor: string, officeId: stri
 type ArchiveRow = {
   id: string;
   kind: "original" | "village";
+  ten_teams: boolean;
   raw_config: unknown;
   raw_props: unknown;
   shelf: RoomLayoutProp[];
@@ -146,6 +166,7 @@ function archive(row: ArchiveRow): VillageArchive {
   return {
     id: String(row.id),
     kind: row.kind,
+    tenTeams: row.ten_teams,
     rawConfig: row.raw_config,
     rawProps: row.raw_props,
     layout: combinedLayout(row.raw_config, row.raw_props),
@@ -155,23 +176,38 @@ function archive(row: ArchiveRow): VillageArchive {
     createdAt: row.created_at.toISOString(),
   };
 }
-export async function archiveCurrent(client: PoolClient, current: VillageSnapshot) {
-  if (current.state !== "village") {
+export async function archiveCurrent(
+  client: PoolClient,
+  current: VillageSnapshot,
+  next: { state: StoredVillageState; tenTeams: boolean; action: VillageAction; immediateUndo: boolean },
+) {
+  const staysOriginal = current.state !== "village" && next.state !== "village";
+  if ((next.state === "village" || staysOriginal) && !next.immediateUndo) {
     const recent = await client.query<{ count: number }>(
-      "SELECT count(*)::integer AS count FROM app_office_village_archives WHERE office_id=$1 AND kind='original' AND created_at > now() - make_interval(hours => $2)",
+      "SELECT count(*)::integer AS count FROM app_office_village_archives WHERE office_id=$1 AND created_at > now()-make_interval(hours=>$2) AND (kind='original' OR source_metadata->>'destinationKind' IN ('village','ten-teams'))",
       [current.officeId, VILLAGE_ENTRY_WINDOW_HOURS],
     );
     if (recent.rows[0]!.count >= VILLAGE_ENTRY_LIMIT_COUNT)
-      throw new VillageProblem("switch-limit", "This office has reached its limit of 12 village entries in 24 hours. Try again later.");
+      throw new VillageProblem("switch-limit", "This office has reached its limit of 12 layout changes in 24 hours. Try again later.");
   }
+  const displayKind =
+    current.tenTeams || isTenTeamVillage(current.layout)
+      ? "ten-teams"
+      : current.state === "village" || teamHouses(current.layout).length > 0
+        ? "village"
+        : "original";
   await client.query(
-    "INSERT INTO app_office_village_archives(office_id,kind,transfer_version,raw_config,raw_props,shelf,desks,source_metadata,created_by) SELECT $1,$2,$3,maps.config,furniture.props,$4::jsonb, COALESCE((SELECT jsonb_agg(to_jsonb(desks)) FROM app_office_desks desks WHERE desks.office_id=$1),'[]'::jsonb), jsonb_build_object('map',to_jsonb(maps)-'config','props',to_jsonb(furniture)-'props','office',to_jsonb(offices)),$5 FROM app_office_map_layouts maps JOIN app_office_props furniture USING(office_id) JOIN app_offices offices ON offices.id=maps.office_id WHERE maps.office_id=$1",
+    "INSERT INTO app_office_village_archives(office_id,kind,ten_teams,transfer_version,raw_config,raw_props,shelf,desks,source_metadata,created_by) SELECT $1,$2,$6,$3,maps.config,furniture.props,$4::jsonb, COALESCE((SELECT jsonb_agg(to_jsonb(desks)) FROM app_office_desks desks WHERE desks.office_id=$1),'[]'::jsonb), jsonb_build_object('map',to_jsonb(maps)-'config','props',to_jsonb(furniture)-'props','office',to_jsonb(offices),'transferAction',$7::text,'destinationKind',$8::text,'displayKind',$9::text),$5 FROM app_office_map_layouts maps JOIN app_office_props furniture USING(office_id) JOIN app_offices offices ON offices.id=maps.office_id WHERE maps.office_id=$1",
     [
       current.officeId,
       current.state === "village" ? "village" : "original",
       current.versions.transferVersion,
       json(current.shelf),
       current.actor,
+      current.tenTeams ?? false,
+      next.action,
+      next.tenTeams ? "ten-teams" : next.state === "village" ? "village" : "original",
+      displayKind,
     ],
   );
 }

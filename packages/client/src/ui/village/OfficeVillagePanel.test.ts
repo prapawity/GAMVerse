@@ -298,3 +298,221 @@ test("long shelf pages expose a live page heading before the new list", () => {
       html.indexOf('class="calm-list village-shelf-list"'),
   );
 });
+
+test("blocked previews show actual desk and booking issues and every shelf identity", async () => {
+  const { VillageMoveReview } = await import("./VillageMoveReview");
+  const versions = {
+    configVersion: 1,
+    desksVersion: 1,
+    propsVersion: 1,
+    transferVersion: 0,
+    people: 141,
+    bookedRooms: ["old-room"],
+    reservations: 1,
+  };
+  const preview = {
+    action: "expand" as const,
+    language: "en" as const,
+    versions,
+    previewKey: "a".repeat(64),
+    layout: { version: 1 as const, zones: [], props: [], walls: [], doors: [] },
+    desks: 140,
+    ownedDesks: 140,
+    bookings: 1,
+    placed: 2,
+    shelfCount: 2,
+    blocked: "desks" as const,
+    issues: [
+      { kind: "desk" as const, id: "old-desk", name: "Alice desk" },
+      {
+        kind: "booking" as const,
+        id: "old-room",
+        name: "Whale review",
+        required: 15,
+        available: 14,
+      },
+    ],
+    shelfItems: [
+      { id: "previous-shelf", asset: "old-model" },
+      { id: "new-unplaced", asset: "old-model" },
+    ],
+  };
+  const html = renderToStaticMarkup(
+    React.createElement(VillageMoveReview, {
+      preview,
+      status: { state: "original", versions, shelfCount: 0 },
+      busy: false,
+      writing: false,
+      problem: null,
+      heading: React.createRef<HTMLHeadingElement>(),
+      cancel() {},
+      confirm() {},
+    }),
+  );
+  for (const text of [
+    "Alice desk",
+    "Whale review",
+    "previous-shelf",
+    "new-unplaced",
+    "15",
+    "14",
+  ])
+    assert.ok(html.includes(text), text);
+  assert.match(html, /Items to review/);
+  assert.ok(
+    html.includes(`Unplaced objects will stay on ${VILLAGE_SHELF_NAME}.`),
+  );
+  assert.match(html, /aria-disabled="true"/);
+});
+test("pre-move history names each saved layout and only offers a preview", async () => {
+  const { VillageHistory } = await import("./VillageHistory");
+  const entries = Array.from({ length: 7 }, (_, i) => ({
+    id: String(i + 1),
+    kind: i ? ("village" as const) : ("ten-teams" as const),
+    createdAt: "2026-12-27T00:00:00Z",
+    transferVersion: 7 - i,
+  }));
+  const html = renderToStaticMarkup(
+    React.createElement(VillageHistory, {
+      entries,
+      busy: false,
+      preview() {
+        throw Error("rendering must not move an office");
+      },
+    }),
+  );
+  for (const text of [
+    "10-team village",
+    "Village",
+    "27 Dec 2026",
+    "Page 1 of 2",
+    "Preview this layout",
+  ])
+    assert.ok(html.includes(text), text);
+});
+
+test("capacity refusal names the real limits and aggregate counts without exposing office UUIDs", async () => {
+  const { VillageMoveReview } = await import("./VillageMoveReview");
+  const privateId = "00000000-1111-2222-3333-444444444444";
+  const versions = {
+    configVersion: 1,
+    desksVersion: 1,
+    propsVersion: 1,
+    transferVersion: 0,
+    people: 150,
+    bookedRooms: [],
+    reservations: 0,
+  };
+  const preview = {
+    action: "expand" as const,
+    language: "en" as const,
+    versions,
+    layout: { version: 1 as const, zones: [], props: [], walls: [], doors: [] },
+    desks: 140,
+    ownedDesks: 140,
+    bookings: 0,
+    placed: 0,
+    shelfCount: 0,
+    blocked: "limit" as const,
+    issues: [
+      {
+        kind: "people" as const,
+        id: privateId,
+        name: "",
+        required: 150,
+        available: 140,
+      },
+      {
+        kind: "desk" as const,
+        id: "desks",
+        name: "",
+        required: 150,
+        available: 140,
+      },
+    ],
+  };
+  const html = renderToStaticMarkup(
+    React.createElement(VillageMoveReview, {
+      preview,
+      status: null,
+      busy: false,
+      writing: false,
+      problem: null,
+      heading: React.createRef<HTMLHeadingElement>(),
+      cancel() {},
+      confirm() {},
+    }),
+  );
+  assert.ok(html.includes("10 teams"));
+  assert.ok(html.includes("140"));
+  assert.ok(html.includes("150"));
+  assert.ok(html.includes("Your current office has not changed"));
+  assert.ok(!html.includes(privateId));
+  assert.ok(html.includes('aria-disabled="true"'));
+});
+
+test("blocked review puts claimed desk owners and booked room capacity above the map, apart from bulk issues", async () => {
+  const { VillageMoveReview } = await import("./VillageMoveReview");
+  const preview = {
+    action: "history" as const,
+    archiveId: "saved-small-office",
+    language: "en" as const,
+    versions: {
+      configVersion: 1,
+      desksVersion: 1,
+      propsVersion: 1,
+      transferVersion: 1,
+      people: 1,
+      bookedRooms: [],
+      reservations: 1,
+    },
+    layout: { version: 1 as const, zones: [], props: [], walls: [], doors: [] },
+    desks: 50,
+    ownedDesks: 1,
+    bookings: 1,
+    placed: 0,
+    shelfCount: 0,
+    blocked: "desks" as const,
+    issues: [
+      ...Array.from({ length: 90 }, (_, index) => ({
+        kind: "desk" as const,
+        id: `extra-${index}`,
+        name: "Extra desk",
+      })),
+      {
+        kind: "desk" as const,
+        id: "claimed-extra",
+        name: "Engineering desk 14",
+        ownerUsername: "mia",
+      },
+      {
+        kind: "booking" as const,
+        id: "whale",
+        name: "Whale meeting",
+        required: 15,
+        available: 14,
+      },
+    ],
+  };
+  const html = renderToStaticMarkup(
+    React.createElement(VillageMoveReview, {
+      preview,
+      status: null,
+      busy: false,
+      writing: false,
+      problem: null,
+      heading: React.createRef<HTMLHeadingElement>(),
+      cancel() {},
+      confirm() {},
+    }),
+  );
+  const alert = html.match(/role="alert">([\s\S]*?)<\/div>/)?.[1] ?? "";
+  assert.match(alert, /Engineering desk 14/);
+  assert.match(alert, /Owned by mia/);
+  assert.match(alert, /Whale meeting/);
+  assert.match(alert, /Required 15/);
+  assert.match(alert, /Available 14/);
+  assert.doesNotMatch(alert, /Extra desk/);
+  assert.match(html, /<details class="village-review-items">/);
+  assert.ok(html.includes('aria-disabled="true"'));
+});

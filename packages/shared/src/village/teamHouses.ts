@@ -1,4 +1,4 @@
-import { teamNameFromDeskName } from "./teamNames.js";
+import { teamHouseName } from "./teamNames.js";
 import { artModelDef } from "../artLibrary/index.js";
 import type { RoomLayout, RoomLayoutProp, RoomLayoutZone } from "../roomLayout.js";
 import type { Area } from "./mapPen.js";
@@ -48,7 +48,7 @@ export function teamHouses({ floors = [], zones, props }: Pick<RoomLayout, "floo
   return [...grounds].flatMap(([id, parts]) => {
     const own = zones.filter((zone) => parts.some((part) => inside(part, zone))), table = own.find(({ kind }) => kind === "meeting");
     if (!table && !pairedTeams.has(id)) return [];
-    const desks = own.filter(({ kind }) => kind === "private"), name = table?.name ?? desks.map(zone => teamNameFromDeskName(zone.name)).find(name => name !== null) ?? desks[0]?.name ?? id;
+    const desks = own.filter(({ kind }) => kind === "private"), name = teamHouseName(id, table, desks, pairedTeams.has(id));
     return [{ id, name, colour: table?.color ?? desks[0]?.color ?? "#8ecae6", area: around(parts), parts, tableId: table?.id ?? `${id}-table`, desks: desks.map((zone, i) => deskOf(zone, i + 1)) }];
   });
 }

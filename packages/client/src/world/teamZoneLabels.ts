@@ -75,7 +75,7 @@ export function createTeamZoneLabels(layout: RoomLayout | null | undefined, offs
     return label;
   });
   const labels: Sprite[] = [];
-  for (const team of groupTeamZones(layout.zones).teams) {
+  for (const team of groupTeamZones(layout.zones, layout.floors).teams) {
     const label = makeSign(team.label, LABEL_HEIGHT_M);
     label.name = `Team zone: ${team.label}`;
     label.visible = false;

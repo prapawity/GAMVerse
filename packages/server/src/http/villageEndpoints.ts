@@ -2,6 +2,7 @@ import {
   isVillageLanguage,
   isVillagePlacement,
   isVillageSwitch,
+  readVillageTarget,
   type VillageProblemCode,
   type VillageShelf,
   type VillageStatus,
@@ -93,9 +94,16 @@ export function registerVillageEndpoints(app: App, notify: Dependencies["notify"
   route("get", "", async (actor, id) => villageStatus(await d.repository.read(actor, id, false)));
   route("get", "/preview", async (actor, id, request) => {
     const language = request.query?.language;
-    if (!isVillageLanguage(language)) throw invalid();
+    const target = readVillageTarget(request.query);
+    if (!isVillageLanguage(language) || target === null) throw invalid();
     await allowChange(true);
-    return previewOfficeSwitch(await d.repository.read(actor, id), language);
+    const source = await d.repository.read(
+      actor,
+      id,
+      target?.action !== "expand",
+      target?.action === "history" ? target.archiveId : undefined,
+    );
+    return previewOfficeSwitch(source, language, target);
   });
   route("get", "/shelf", async (actor, id): Promise<VillageShelf> => {
     const { state, versions, shelf } = await d.repository.read(actor, id, false);
@@ -104,7 +112,14 @@ export function registerVillageEndpoints(app: App, notify: Dependencies["notify"
   route("post", "", async (actor, id, { body }) => {
     if (!isVillageSwitch(body)) throw invalid();
     await allowChange(true);
-    const current = await d.repository.switch(actor, id, body.action, body.versions, (source) => planOfficeSwitch(source, body.language));
+    const current = await d.repository.switch(
+      actor,
+      id,
+      body.action,
+      body.versions,
+      (source) => planOfficeSwitch(source, body.language, body),
+      body.archiveId,
+    );
     propAuthors.forget(id);
     await d.notify(id);
     return villageStatus(current);

@@ -30,3 +30,15 @@
 .village-map-key .is-room { background: var(--panel-2); }
 .village-map-key .is-desk { width: .7em; height: .7em; background: var(--main); }
 .village-map-key .is-object { width: .5em; height: .5em; border-radius: 50%; background: var(--ink-2); }
+.village-history, .village-history > details, .village-review-items { min-width: 0; }
+.village-history { display: grid; gap: var(--s3); }
+.village-history summary, .village-review-items summary { min-height: var(--target); padding-block: var(--s2); cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.village-history .calm-list > li { display: grid; gap: var(--s2); justify-items: start; min-width: 0; }
+.village-history .calm-list > li > *, .village-review-items li { max-width: 100%; overflow-wrap: anywhere; }
+.village-review-items > section { padding-block: var(--s2); }
+.village-review-items p { margin-block: var(--s1); }
+.village-preview .office-layout-map { max-width: 100%; }
+.village-office .village-actions { gap: var(--s2); }
+.village-options:not([hidden]) { display: grid; gap: var(--s3); min-width: 0; }
+.village-options[hidden] { display: none; }
+.village-shelf-groups > li { display: grid; gap: var(--s2); padding-block: var(--s2); }

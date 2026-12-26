@@ -1,4 +1,4 @@
-import { readVillageTeamFloor, teamNameFromDeskName, TEN_TEAM_COUNT, villageTeamNumber, type RoomLayout, type RoomLayoutFloor, type RoomLayoutZone } from "@gammyverse/shared";
+import { tenTeamDeskZones, tenTeamMeetingZone, readVillageTeamFloor, teamNameFromDeskName, TEN_TEAM_COUNT, villageTeamNumber, type RoomLayout, type RoomLayoutFloor, type RoomLayoutZone } from "@gammyverse/shared";
 
 type Language = "th" | "en";
 type Layout = Pick<RoomLayout, "zones" | "floors">;
@@ -25,8 +25,8 @@ export function tenTeamPlaces(layout: Layout): TenTeamPlace[] {
   const teams = Array.from({ length: TEN_TEAM_COUNT }, (_, i) => ({ number: i + 1, teamId: `team-${i + 1}` }));
   if (!teams.every(({ teamId }) => offices.has(teamId))) return [];
   return teams.map(({ number, teamId }) => {
-    const meetingId = `${teamId}-table`, meetingZone = layout.zones.find(zone => zone.id === meetingId && zone.kind === "meeting");
-    const deskName = layout.zones.filter(zone => zone.kind === "private" && zone.id.startsWith(`${teamId}-office-`)).map(zone => teamNameFromDeskName(zone.name)).find(name => name !== null);
+    const meetingZone = tenTeamMeetingZone(layout, teamId), meetingId = meetingZone?.id ?? `${teamId}-table`;
+    const deskName = tenTeamDeskZones(layout, teamId).map(zone => teamNameFromDeskName(zone.name)).find(name => name !== null);
     // Desk names retain the team name even when a meeting room is renamed or removed.
     const name = unnumbered(deskName ?? meetingZone?.name ?? teamId, number);
     return { teamId, meetingId, number, name, officeFloors: offices.get(teamId)!, ...(meetingZone ? { meetingZone, meetingName: unnumbered(meetingZone.name, number) } : {}) };

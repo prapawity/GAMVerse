@@ -18,3 +18,14 @@ export function teamNameFromDeskName(name: string): string | null {
   while (at > 0 && name[at - 1]!.trim() === "") at -= 1;
   return at > 0 ? name.slice(0, at) : null;
 }
+
+/** A retained booking can give a paired room its former Campus name. The desk labels still identify the team. */
+export function teamHouseName(
+  teamId: string,
+  table: { id: string; name: string } | undefined,
+  desks: readonly { name: string }[],
+  paired: boolean,
+): string {
+  if (table && (!paired || table.id === `${teamId}-table`)) return table.name;
+  return desks.map((zone) => teamNameFromDeskName(zone.name)).find((name) => name !== null) ?? table?.name ?? desks[0]?.name ?? teamId;
+}

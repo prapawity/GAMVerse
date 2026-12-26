@@ -1,5 +1,7 @@
-import { playerSnapshot, type PlayerSnapshot } from "./office/playerSnapshot";
+import { playerSnapshots, type PlayerSnapshot } from "./office/playerSnapshot";
 import { installChairKey } from "./office/chairKey";
+import { SignalClock } from "../world/people/signalClock";
+import { SIGNAL_TIME_EVENT, isSignalTime } from "@gammyverse/shared";
 import { CreateOfficeButton } from "./workspace/CreateOfficeButton";
 import { useOfficeCreationAvailability } from "./workspace/useOfficeCreationAvailability";
 import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft";
@@ -80,7 +82,7 @@ import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./works
 import { availabilityPolicy, type UserStatus } from "@gammyverse/shared";
 import "./social/social.css";
 import { Client, type Room } from "@colyseus/sdk";
-import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_BLASTER_IDS, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, ROOM_PROP_CATALOG, type KenneyBlasterId, type KenneyCharacterId, type KenneyPetId, type KenneyVehicleId, type OfficeState as OfficeStateType, type PlayerState, type RoomLayout, type RoomLayoutProp, spawnProblem, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
+import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, InputSendGate, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, OfficeState, isValidJumpEvent, readRoomLayout, roomPropPlacementSupport, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type OfficeState as OfficeStateType, type RoomLayout, type RoomLayoutProp, spawnProblem, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
 import { OfficeMapLoader, loadOfficeMap } from "./officeMapLoader";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
 
@@ -1591,17 +1593,10 @@ export function OfficeApp() {
         setStatus("connected"); setEnteredOfficeId(connectionOfficeId);
         setConnectionProblem(null);
 
+        const signalClock = new SignalClock();
         const applyState = (state: OfficeState) => {
           const applyStartedAtMs = performance.now();
-          const snapshot = new Map<string, PlayerSnapshot>();
-          const localPlayer = localSessionIdRef.current
-            ? state.players.get(localSessionIdRef.current)
-            : undefined;
-          for (const [sessionId, player] of state.players) {
-            const entry = player as PlayerState;
-            const seen = playerSnapshot(entry, Boolean(localPlayer && sessionId !== localSessionIdRef.current && nearbySessionIdsRef.current.has(sessionId)));
-            if (seen) snapshot.set(sessionId, seen);
-          }
+          const snapshot = playerSnapshots(state.players, localSessionIdRef.current, nearbySessionIdsRef.current, signalClock);
           playersRef.current = snapshot;
           const localSnapshot = localSessionIdRef.current ? snapshot.get(localSessionIdRef.current) : undefined;
           const now = performance.now();
@@ -1822,6 +1817,7 @@ export function OfficeApp() {
         });
         room.onStateChange(applyState);
         if (room.state) applyState(room.state);
+        room.onMessage(SIGNAL_TIME_EVENT, (payload: unknown) => { if (!disposed && !lineEnded && isSignalTime(payload)) { signalClock.receive(payload.nowMs, performance.now()); applyState(room.state); } });
         room.send("request-spatial-state");
 
         const voiceConnection = voiceThroughConnection(voiceHold, voiceAudience, () => voiceSessionRef.current, () => {

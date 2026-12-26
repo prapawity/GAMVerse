@@ -138,6 +138,8 @@ The server validates map dimensions, counts, allowlisted assets, entrances, spaw
 
 `offices/personSignals.ts` handles the room messages `gesture` and `thing`. Each takes a catalog ID in `{ id }`, or an empty ID to stop or put the item down. Shared validators check both catalogs. The room limits requests per person and writes `gestureId`, `gestureStartedAtMs` and `handThingId` on the sender’s player. The server time distinguishes a repeated gesture from the previous one. These fields last only for the room session. Online players may switch directly between dancing and gestures. Walking ends a looping gesture, and clearing an item or gesture works even immediately after choosing it.
 
+The reaction panel groups `GESTURES` and `HAND_THINGS` from the shared catalogs. It uses their two-language names and the same `thingSprite` pictures as the game. On joining and reconnecting, the spatial state response includes a `signal-time` sample. The room uses the process time origin plus monotonic elapsed milliseconds for both the sample and gesture starts. The browser keeps the least delayed offset to its own monotonic clock. Changing views does not restart a pose and a late arrival skips a finished one. The same elapsed seconds and held item reach the 2D map and the 3D `PersonAnimator` through `personActivity`. The shared `personMoment` chooses which arm stays free or when to put an item aside. The first-person palm uses those same choices, with a size limit so large items stay clear of the eyes. Equipping a toy temporarily hides the selected gesture and item. Reduced motion holds the catalog pose while the server-based time still advances. Uploaded GLB models use their existing animation path.
+
 Journeys. A press on the ground, Go to, Ask to come, Meet, walking to a seat and walking to the desk are all journeys, owned by
 `server/src/offices/journeys.ts`: it searches a way, walks it to its last point, and ends each one with exactly one answer.
 - **Search:** `journeySearch.ts` turns an aim into many possible end places with a cost for each, and `walkFinder.ts` finds the
@@ -301,12 +303,6 @@ then things to click, then the ground. Nothing is told by colour alone.
 6. Library screen: shelves, search in both languages, colour swatches, floors, walls and heights, undo and redo.
 7. Measured speed: 100 people moving, tick time, traffic for each person, time to the first picture; before and after for each change.
 8. Split of the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`), then the Rust realtime server behind the same tests.
-
-### Gestures and things in the hand reach the game
-The room now accepts requests for the poses and things in `shared/src/people`. One step, one PR:
-1. Done: Room (`offices/personSignals.ts`, called by `OfficeRoom`): messages "gesture" and "thing", checked with `isGestureId` and `isHandThingId`, limited in rate; state fields for the thing, the gesture and the time it began. Test: unknown ids are refused and change nothing.
-2. Done: The office reaction panel sends choices from `GESTURES` and `HAND_THINGS` by group, with `thingSprite` on item buttons and names in Thai and English. The map starts showing these choices in step 3.
-3. `WorldCanvas` hands both fields to the 2D map (`Map2dPlayer.thing`, `.gesture`) and to `PersonAnimator` (`personActivity`); the seconds count from the start time, so that the same gesture can begin again.
 
 ### Character and world improvements
 - The character picker groups GAMVerse's own cast by its eight guilds of ten. Aircraft rise visually when occupied and pets have additional species features.

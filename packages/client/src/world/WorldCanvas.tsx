@@ -1,3 +1,5 @@
+import type { WorldPlayerSnapshot as PlayerSnapshot, CharacterModelId } from "./people/worldPlayerSnapshot";
+import { PersonSignalFrames } from "./people/personSignals";
 import { loadCivicForestThicket, isCivicForestThicket } from "./civicForest";
 import { mountedVehicleHoverHeightM } from "./vehicles/aerialHover";
 import { BlasterModels } from "./weapons/blasterModels";
@@ -16,7 +18,7 @@ import { OfficeMapSceneLayers } from "./officeMapSceneLayers";
 import { playerName } from "../identity/playerName";
 import { defaultWallFinish, groundHeight, isComputerSeat, snapPropCenterToGrid, teamHouses, zoneAtWithExitMargin } from "@gammyverse/shared";
 import { applyLyingCharacterPose } from "./lyingCharacterPose";
-import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyCharacterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
+import { CAMPUS_LAYOUT, CAMPUS_WORLD, CAMERA, lerpAngle, DEFAULT_CHARACTER_ID, JUMP_DURATION_MS, jumpHeightAt, weaponAction, KENNEY_BLASTER_IDS, KENNEY_VEHICLE_IDS, WORLD, ROOM_PROP_CATALOG, roomPropCollisionFootprint, roomWallSolidSegments, roomBoundaryWalls, roomPropPlacementSupport, campusPropPlacements, type CampusRoom, type KenneyBlasterId, type KenneyVehicleId, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone } from "@gammyverse/shared";
 import type { MutableRefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { placementFeedback } from "./placementFeedback";
@@ -118,9 +120,6 @@ import { diffProps, isIncrementalProp, sceneStructureLayout, sceneStructureSigna
 import { createInstancedSceneryBatches, isInstancedScenery } from "./instancedScenery";
 import { changedSceneryGroups, planScenery } from "./props/sceneryPlan";
 
-type CharacterModelId = KenneyCharacterId | `custom-${string}`;
-type PlayerStatus = UserStatus;
-type PlayerSnapshot = { x: number; z: number; rotation: number; username: string; displayName: string; isMaintainer?: boolean; characterId: CharacterModelId; petId?: string; weaponId?: KenneyBlasterId | ""; vehicleId?: string; vehicleMode?: "" | "manual" | "auto"; vehiclePropId?: string; vehiclePropX?: number; vehiclePropZ?: number; vehiclePropRotation?: number; sittingPropId?: string; rollingChair?: boolean; dancing?: boolean; status?: PlayerStatus; handRaised?: boolean; presence?: "online" | "away"; hasDetailedPosition?: boolean };
 type RoomPortalVisual = { roomKey: string; name: string; x: number; z: number; isLocked: boolean };
 type BlasterVector = { x: number; y: number; z: number };
 type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: BlasterVector; end: BlasterVector };
@@ -978,6 +977,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
     const smoothProximityDomes = createDomeSmoothers();
     const proximityTopology = new ProximityDomeTopologyCache();
     const proximityOnlinePoints = new Map<string, PlayerSnapshot>();
+    const signalFrames = new PersonSignalFrames<PlayerSnapshot>();
     const showMap2dFallback = () => {
       setWebglUnavailable(true);
       setMap2dView("2d", false);
@@ -1006,7 +1006,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
           }
           lastLocateRequestRef.current = locate.requestId;
         }
-        const fallbackPlayers = playersRef.current;
+        const fallbackPlayers = signalFrames.frame(playersRef.current, nowMs, reducedMotionPreference.matches);
         const fallbackLocalId = localSessionIdRef.current;
         const fallbackZones = roomLayout?.zones ?? [];
         const fallbackOnlinePoints = writeProximityDomePoints(proximityOnlinePoints, fallbackPlayers,
@@ -1027,7 +1027,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         widthM: mapWorld.width, depthM: mapWorld.depth, configVersion: propsConfigVersion,
         projection: { center: map2dCenterRef.current, pxPerM: cameraStateRef.current.map2dScalePxPerM,
           widthPx: host.clientWidth, heightPx: host.clientHeight, dpr: window.devicePixelRatio || 1 },
-        players: playersRef.current, localId: localSessionIdRef.current,
+        players: fallbackPlayers, localId: localSessionIdRef.current,
         speaking: speakingUsernamesRef?.current ?? new Set<string>(),
         decorations: [...locateDecorationsRef.current, ...(map2dDecorationsRef?.current ?? [])], nowMs, deltaS, reduceMotion: reducedMotionPreference.matches,
         destination: travelDestinationRef.current,
@@ -2666,7 +2666,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         roomPortalMeshes.delete(roomKey);
       }
       const localId = localSessionIdRef.current, heldNow = heldKeysRef?.current ?? NO_KEYS;
-      const players = walkBridge.frame(playersRef.current, localId, heldNow, hasCameraMovement(heldNow), fullLayoutRef.current, performance.now(), heldWalkSpeedMps(firstPersonViewRef.current && !map2dViewRef?.current, Boolean(localId && playersRef.current.get(localId)?.rollingChair)));
+      const players = signalFrames.frame(walkBridge.frame(playersRef.current, localId, heldNow, hasCameraMovement(heldNow), fullLayoutRef.current, performance.now(), heldWalkSpeedMps(firstPersonViewRef.current && !map2dViewRef?.current, Boolean(localId && playersRef.current.get(localId)?.rollingChair))), performance.now(), reduceMotion);
 
       const localPlayer = localId ? players.get(localId) : undefined;
       let sharedDomes: DomeEntry[] = [];
@@ -2893,7 +2893,7 @@ export function WorldCanvas({ activeRoomKey, cameraRoomKey = activeRoomKey, play
         const drawsFigure = framePolicy.update3dAnimation && animation?.person;
         if (drawsFigure && moving) animation.phase = advanceStride(animation.phase, Math.hypot(renderX - current.x, renderZ - current.z) * avatarPoseBlend(delta, id === localId), delta);
         // The figure and the own hands in first person follow the same activity.
-        const activity = personActivity({ moving, seated, working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, talking: Boolean(speakingBubble?.visible), stride: animation?.phase ?? 0 });
+        const activity = personActivity({ moving, seated, working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, talking: Boolean(speakingBubble?.visible), thing: player.thing, gesture: player.gesture, stride: animation?.phase ?? 0 });
         if (drawsFigure) drawsFigure.update(activity, delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
         if (id === localId) firstPerson.follow({ seatId: riding ? "rolling" : player.sittingPropId ?? "", seatFacingRad: sittingAnchor?.facingRad, characterId: avatarCharacterIds.get(id) ?? "", activity });
         if (framePolicy.update3dAnimation && animation?.proceduralRig) {

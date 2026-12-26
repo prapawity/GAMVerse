@@ -7,6 +7,7 @@ import {
   type KenneyVehicleId,
   type UserStatus,
 } from "@gammyverse/shared";
+import type { SignalClock } from "../../world/people/signalClock";
 import type { FigureId } from "../characters/figureDetails";
 
 export type PlayerSnapshot = {
@@ -27,6 +28,10 @@ export type PlayerSnapshot = {
   vehiclePropRotation: number;
   sittingPropId: string;
   rollingChair: boolean;
+  gestureId: string;
+  gestureStartedAtMs: number;
+  gestureLocalStartedAtMs?: number;
+  handThingId: string;
   dancing: boolean;
   status: UserStatus;
   customStatusText: string;
@@ -42,7 +47,7 @@ export type PlayerSnapshot = {
 };
 
 /** Keep incomplete schema updates out of React and use coarse markers outside detailed visibility. */
-export function playerSnapshot(entry: PlayerState, nearby: boolean): PlayerSnapshot | null {
+export function playerSnapshot(entry: PlayerState, nearby: boolean, clock: SignalClock): PlayerSnapshot | null {
   const hasDetailedPosition = entry.hasDetailedPosition === true;
   const x = hasDetailedPosition ? entry.x : entry.markerX;
   const z = hasDetailedPosition ? entry.z : entry.markerZ;
@@ -75,6 +80,10 @@ export function playerSnapshot(entry: PlayerState, nearby: boolean): PlayerSnaps
     vehiclePropRotation: hasDetailedPosition ? entry.vehiclePropRotation : rotation,
     sittingPropId: entry.sittingPropId || "",
     rollingChair: Boolean(entry.rollingChair),
+    gestureId: entry.gestureId,
+    gestureStartedAtMs: entry.gestureStartedAtMs,
+    gestureLocalStartedAtMs: clock.localStart(entry.gestureStartedAtMs),
+    handThingId: entry.handThingId,
     dancing: Boolean(entry.dancing),
     handRaised: Boolean(entry.handRaised),
     status: USER_STATUSES.includes(entry.status as UserStatus) ? (entry.status as UserStatus) : "available",
@@ -88,4 +97,21 @@ export function playerSnapshot(entry: PlayerState, nearby: boolean): PlayerSnaps
     cameraEnabled: Boolean(entry.cameraEnabled),
     screenShareEnabled: Boolean(entry.screenShareEnabled),
   };
+}
+
+/** Read one schema update together, preserving the local-player gate for nearby metadata. */
+export function playerSnapshots(
+  players: Iterable<[string, PlayerState]> & { get(sessionId: string): PlayerState | undefined },
+  localSessionId: string | null,
+  nearbySessionIds: ReadonlySet<string>,
+  clock: SignalClock,
+): Map<string, PlayerSnapshot> {
+  const snapshot = new Map<string, PlayerSnapshot>();
+  const localPlayer = localSessionId ? players.get(localSessionId) : undefined;
+  for (const [sessionId, player] of players) {
+    const nearby = Boolean(localPlayer && sessionId !== localSessionId && nearbySessionIds.has(sessionId));
+    const seen = playerSnapshot(player, nearby, clock);
+    if (seen) snapshot.set(sessionId, seen);
+  }
+  return snapshot;
 }

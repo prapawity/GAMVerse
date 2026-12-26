@@ -14,6 +14,7 @@ export type Map2dPlayer = AvatarPose & {
   petId?: string;
   sittingPropId?: string; rollingChair?: boolean;
   dancing?: boolean;
+  gestureStill?: boolean;
   /** Display-only height above the floor for seated and lying sprite placement. */
   renderElevationM?: number;
   vehicleId?: string;

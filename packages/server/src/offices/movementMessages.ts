@@ -1,4 +1,5 @@
 import { isValidMovementInput, type MovementInput, type PlayerState } from "@gammyverse/shared";
+import { standForMovement } from "./personSignals.js";
 type MovementRoom = { onMessage(event: string, handler: (client: { sessionId: string }, payload: unknown) => void): void };
 type MovementState = {
   player(id: string): PlayerState | undefined;
@@ -19,10 +20,7 @@ export function registerMovementMessages(room: MovementRoom, state: MovementStat
     if (player.presence !== "online") return;
     const nowMs = performance.now();
     state.inputs.set(client.sessionId, { x: payload.x, z: payload.z, facingYaw: payload.facingYaw, receivedAt: nowMs });
-    if (moving) {
-      player.sittingPropId = "";
-      player.dancing = false;
-    }
+    if (moving) standForMovement(player);
     state.activity(client.sessionId, nowMs);
   });
 }

@@ -6,6 +6,7 @@ export * from "./propContent.js";
 export * from "./officeConnection.js";
 export * from "./travelSpeed.js";
 export * from "./rollingChair.js";
+export * from "./personSignals.js";
 export * from "./characterModelUpload.js";
 export * from "./diagnostics.js";
 export * from "./voiceCheck.js";
@@ -425,6 +426,9 @@ export const PlayerState = schema(
     markerZ: t.float32(),
     markerRotation: t.float32(),
     rollingChair: t.boolean().default(false),
+    gestureId: t.string().default(""),
+    gestureStartedAtMs: t.float64().default(0),
+    handThingId: t.string().default(""),
   },
   "PlayerState",
 );

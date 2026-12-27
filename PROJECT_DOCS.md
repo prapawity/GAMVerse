@@ -315,6 +315,21 @@ The campus is a crewed ship in deep space .
 
 Isolated authenticated three-profile browser checks with synthetic accounts and LiveKit verified camera-off rosters, virtual camera/microphone publishing, remote decoding, availability suppression and presentation changes without reconnecting. Production-component map fixtures covered up to 100 players. P13/P14 public-conversation and invitation checks passed. P15 checks verified locked entry, scoped knocks, admission/revocation, muted re-admission, stale-grant denial and actual old-JWT isolation to an abandoned empty room. Ten-minute wall-clock expiry and forced media-admin failure have focused test coverage but were not browser-simulated. Full reference parity, real hardware and live spotlight-revocation measurements remain pending. The existing Compose HTTPS certificate path remains unverified; the isolated loopback QA stack does not establish public deployment, external media/TURN reachability, multi-host scaling, restore drills or security-audit acceptance. Historical notes below can mention earlier unimplemented plans or older file paths; use the current source and this section for the present architecture.
 
+Two Chrome profiles in the ten-team village trial saw the same ten reservations for 14 people each. The server refused
+both a duplicate booking and a request for 15 people.
+Both profiles received audio in the same meeting. After the users went to separate meetings, neither profile received
+the other's audio. The visitor reconnected on the same session, returned to the correct voice zone and could reach the
+desks beside a locked meeting room. Unlocking the door let the visitor enter.
+
+Separate owner and member checks covered moving a Campus, a new village, a previously moved village and a restored office
+on a test database. The browser checks used synthetic media and simulated phone screens.
+
+The [load trial](https://github.com/prapawity/GAMVerse/pull/81) used 140 automated clients on one Mac for 15 minutes
+in the square and then 15 minutes in ten meetings of 14. All 140 arrived at their assigned seats. Nobody disconnected.
+The p95 simulation time stayed under 50 ms in both intervals. Ten Chrome processes hosted 14 voice connections
+each. Two participants per room sent test tones to the other 13. All 260 audio paths passed, with no audio from another
+room in the samples. This trial did not measure rendering on 140 devices.
+
 ## Open work
 
 ### Follow-up after multiplayer check

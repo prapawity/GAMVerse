@@ -10,7 +10,7 @@ import { Journeys, type JourneyAim, type JourneyOptions } from "./journeys.js";
 import { farthestTalkM } from "./journeySearch.js";
 import { leavingVoice } from "./voiceDeparture.js";
 import { registerJourneyMessages } from "./journeyMessages.js";
-import { journeySpeedMps, routeLengthM } from "./journeySpeed.js";
+import { createJourneyRoute } from "./journeyRoute.js";
 import { SeatOffers } from "./seatOffers.js";
 import { Waves } from "./waves.js";
 import { REALTIME_TICK_RATE_HZ, realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
@@ -523,7 +523,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       player: sessionId => this.state.players.get(sessionId),
       start: (sessionId, player, zone, requestId) => this.startDeskRoute(sessionId, player, zone, requestId),
     });
-    registerRollingChairMessages(this, { player: id => this.state.players.get(id), busy: id => this.journeys.has(id) || this.following.has(id), withdrawSeatOffer: id => this.seatOffers.withdraw(id) });
+    registerRollingChairMessages(this, { player: id => this.state.players.get(id), busy: id => this.journeys.has(id) || this.following.has(id), withdrawSeatOffer: id => this.seatOffers.withdraw(id), cancelTravel: id => this.stopTravel(id) });
     registerDeskMessages(this, this.deskTravel);
     registerJourneyMessages(this, {
       travel: (sessionId, aim, options) => this.travel(sessionId, aim, options),
@@ -1488,12 +1488,9 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       farthestTalkM: () => farthestTalkM(this.world),
       search: (id, player, journey) => this.submitRouteSearch({ start: { x: player.x, z: player.z }, sessionId: id, world: this.journeyWorld(id, player), priority: "interactive", journey }),
       wayIsFree: (id, player, from, points) => routeIsWalkable(from, points, this.journeyWorld(id, player)),
-      walk: (id, player, points) => {
-        player.rollingChair = false;
-        standForMovement(player);
+      walk: (id, player, points, aim) => {
         this.movementInputs.set(id, { x: 0, z: 0, receivedAt: performance.now() });
-        const usualMps = travelSpeedMps(this.world.movementSpeed, Boolean(player.vehicleId), false);
-        const route: AutoRoute = { points, index: 0, stalledTicks: 0, speedMps: player.vehicleId ? usualMps : journeySpeedMps(usualMps, routeLengthM(player, points)) };
+        const route = createJourneyRoute(player, points, this.world.movementSpeed, aim);
         this.autoRoutes.set(id, route);
         return route;
       },

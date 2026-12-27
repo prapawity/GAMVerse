@@ -80,6 +80,9 @@ export class ManualMovement {
   private readonly collision = new ManualCollision();
   private world: WorldConfig | undefined;
   private latestMovingSeq = 0;
+  private activeJourney = false;
+  // Speed intent only: an old automatic-chair snapshot remains visually authoritative.
+  private footTakeoverSeq = 0;
 
   reset(session: string | null = null): void {
     this.gate = new InputSendGate();
@@ -122,7 +125,11 @@ export class ManualMovement {
     room.send(event, payload);
   }
   journeyStarted(payload: unknown): void {
-    if (!isJourneyStatus(payload) || payload.status !== "started") return;
+    if (!isJourneyStatus(payload)) return;
+    if (payload.status !== "started") {
+      this.activeJourney = false;
+      return;
+    }
     if (this.latestMovingSeq !== 0) {
       if (payload.lastMoveSeq === undefined) {
         // An older server cannot order its report against a local takeover. Preserve pending manual input until its bounded acknowledgment wait ends.
@@ -134,6 +141,7 @@ export class ManualMovement {
       } else if (sequenceBefore(payload.lastMoveSeq, this.latestMovingSeq)) return;
     }
     this.clearPrediction();
+    this.activeJourney = true;
   }
   startTravel(): void {
     this.clearPrediction();
@@ -152,6 +160,8 @@ export class ManualMovement {
     this.correctionUntilMs = 0;
     this.behindSinceMs = null;
     this.latestMovingSeq = 0;
+    this.activeJourney = false;
+    this.footTakeoverSeq = 0;
   }
   send(
     room: InputRoom | null | undefined,
@@ -177,7 +187,12 @@ export class ManualMovement {
     };
     if (this.permitted) {
       if (moving(next) && !this.vehicle && nowMs >= this.vehiclePendingUntilMs) {
+        const leavingJourney = this.activeJourney;
         if (this.latestMovingSeq === 0) this.clearPrediction();
+        if (leavingJourney) {
+          this.footTakeoverSeq = command.seq;
+          this.activeJourney = false;
+        }
         // Each moving heartbeat cancels a journey in the room. A stop alone leaves a newer journey intact.
         this.latestMovingSeq = command.seq;
       }
@@ -232,6 +247,10 @@ export class ManualMovement {
 
     this.world = this.collision.world(layout, people);
     const ack = own.lastMoveSeq ?? 0;
+    if (this.footTakeoverSeq !== 0 && ack !== 0 &&
+        (ack === this.footTakeoverSeq || sequenceBefore(this.footTakeoverSeq, ack))) {
+      this.footTakeoverSeq = 0;
+    }
     const acknowledged = this.trail.findIndex((one) => one.seq === ack);
     if (acknowledged >= 0) {
       this.acknowledgedCommand = this.trail[acknowledged];
@@ -295,7 +314,7 @@ export class ManualMovement {
       const speed = travelSpeedMps(
         world.movementSpeed,
         false,
-        Boolean(own.rollingChair),
+        Boolean(own.rollingChair) && this.footTakeoverSeq === 0,
       );
       const config = {
         ...(command.ghost ? ghostCollisionWorld(world) : world),

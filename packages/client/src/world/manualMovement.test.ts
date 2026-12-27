@@ -547,3 +547,50 @@ test("combined chair replay uses confirmed server mode, ignores sprint, and pres
   assert.equal(chair.draw(300).x, stopped.x, "late walking states cannot restart chair movement after release");
   assert.equal(chair.people().get("me")?.x, 0, "presentation never changes the authoritative snapshot");
 });
+
+test("manual takeover of an active automatic chair predicts walking until its first command ACK, without changing the live chair pose", () => {
+  const walking = office(), automatic = office(), manualChair = office();
+  Object.assign(automatic.people().get("me")!, { rollingChair: true });
+  Object.assign(manualChair.people().get("me")!, { rollingChair: true });
+  automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+  for (const h of [walking, automatic, manualChair]) {
+    h.send(forward, 0);
+    h.send(forward, 60);
+  }
+  assert.equal(automatic.draw(100).x, walking.draw(100).x);
+  assert.equal(manualChair.draw(100).x, walking.draw(100).x * 2);
+  assert.equal((automatic.draw(100) as { rollingChair?: boolean }).rollingChair, true, "the server still owns the visible seated state");
+  automatic.news(0.315, 0);
+  walking.news(0.315, 0);
+  assert.equal(automatic.draw(150).x, walking.draw(150).x, "an older ACK cannot restore chair prediction");
+  // Settle the same acknowledged stop in all histories before measuring a
+  // NEW press. This removes old prediction/pacing offsets from the comparison.
+  for (const h of [walking, automatic, manualChair]) {
+    h.news(0.63, 2);
+    h.draw(180);
+    h.send(stop, 200);
+    h.news(0.63, h.sent.at(-1)!.moveSeq!);
+    assert.equal(h.draw(220).x, 0.63);
+    h.send(forward, 260);
+  }
+  const footDistance = walking.draw(340).x - 0.63;
+  const automaticDistance = automatic.draw(340).x - 0.63;
+  const chairDistance = manualChair.draw(340).x - 0.63;
+  assert.ok(footDistance > 0, "the next press really moves");
+  assert.equal(automaticDistance, chairDistance, "the takeover ACK restores confirmed manual-chair speed for the next press");
+  assert.ok(Math.abs(automaticDistance - footDistance * 2) < 1e-9);
+});
+
+test("a finished automatic journey or a new session cannot turn an idle manual chair into foot prediction", () => {
+  for (const finish of ["arrived", "cancelled", "blocked", "unreachable", "reset"] as const) {
+    const h = office(), chair = office();
+    h.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+    if (finish === "reset") h.movement.reset("me");
+    else h.movement.journeyStarted({ status: finish, destination: { x: 20, z: 0 } });
+    for (const one of [h, chair]) {
+      Object.assign(one.people().get("me")!, { rollingChair: true });
+      one.send(forward, 0);
+    }
+    assert.equal(h.draw(100).x, chair.draw(100).x, finish);
+  }
+});

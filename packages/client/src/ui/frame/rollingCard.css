@@ -1,0 +1,28 @@
+/* Only confirmed chair journeys on short, wide phones use the single-row stop card. */
+.is-phone.is-low:not(.is-tight) .f-ask.is-rolling {
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 8px;
+}
+.is-phone.is-low:not(.is-tight) .f-ask.is-rolling > .f-ask-picture {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  background: none;
+}
+.is-phone.is-low:not(.is-tight) .f-ask.is-rolling > .f-ask-picture > .k-icon {
+  width: 24px;
+  height: 24px;
+}
+.is-phone.is-low:not(.is-tight) .f-ask.is-rolling h2 {
+  white-space: nowrap;
+}
+.is-phone.is-low:not(.is-tight) .f-ask.is-rolling > .f-ask-acts {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.is-phone.is-low:not(.is-tight) .f-ask.is-rolling > .f-ask-acts > .k-btn {
+  min-height: 48px;
+  white-space: nowrap;
+}

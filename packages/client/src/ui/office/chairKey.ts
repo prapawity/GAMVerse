@@ -20,8 +20,11 @@ export class ChairKey {
 /** The server toggles its current state, so quick consecutive presses are preserved through latency. */
 export function installChairKey(target: Window, blocked: (event: KeyboardEvent) => boolean, request: () => void): () => void {
   const key = new ChairKey();
-  const down = (event: KeyboardEvent) => key.down(event, blocked(event));
-  const up = (event: KeyboardEvent) => { if (key.up(event, blocked(event))) { event.preventDefault(); request(); } };
+  const blockedHere = (event: KeyboardEvent) =>
+    (event.code === "ShiftLeft" || event.code === "ShiftRight") &&
+    (blocked(event) || Boolean(target.document?.querySelector('[role="dialog"],dialog[open]')));
+  const down = (event: KeyboardEvent) => key.down(event, blockedHere(event));
+  const up = (event: KeyboardEvent) => { if (key.up(event, blockedHere(event))) { event.preventDefault(); request(); } };
   const cancel = () => key.cancel();
   target.addEventListener("keydown", down, { capture: true });
   target.addEventListener("keyup", up, { capture: true });

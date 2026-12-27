@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { mock } from "node:test";
 import { withWalkRoom } from "./walkRoomKit.js";
 import { ROOM_PROP_CATALOG, roomPropSeatReference, PlayerState } from "@gammyverse/shared";
+import { DeskRepository } from "./deskRepository.js";
 import { registerRollingChairMessages } from "./rollingChair.js";
 
 function fixture() {
@@ -82,7 +83,7 @@ test("real room chair waits for direction, doubles walking, ignores legacy sprin
       assert.ok(Math.abs(chairStep - (player.x - before) * 2) < 0.00001);
       await kit.say("ann", "input", { x: 0, z: 0 });
       await kit.say("ann", "rollingChair", { seated: true });
-      await kit.say("ann", "auto-move", { x: 8, z: 0, requestId: "chair-journey" });
+      await kit.say("ann", "auto-move", { x: -6, z: 0, requestId: "chair-journey" });
       assert.equal(player.rollingChair, false);
       await kit.say("ann", "rollingChair", { seated: true });
       assert.equal(player.rollingChair, false, "active journey refuses chair");
@@ -145,5 +146,154 @@ test("taking a rolling chair withdraws an existing room seat offer immediately",
     assert.ok(kit.sent("ann","seat-offer").at(-1));
     await kit.say("ann","rollingChair",{toggle:true});
     assert.equal(kit.sent("ann","seat-offer").at(-1),null);
+  });
+});
+
+test("long accepted clicked routes use a chair at exactly double walking until arrival", async () => {
+  for (const metres of [6, 12, 80]) await withWalkRoom({ layout: { dimensions: { width: 200, depth: 60 } }, people: { ann: { x: -40, z: 0 } } }, async kit => {
+    const player = kit.player("ann");
+    await kit.say("ann", "auto-move", { x: -40 + metres, z: 0 });
+    assert.equal(player.rollingChair, metres >= 12);
+    const before = player.x;
+    await kit.tick();
+    assert.ok(Math.abs(player.x - before - (metres >= 12 ? 12.6 : 6.3) * 0.05) < 1e-6);
+    while (kit.internals.journeys.has("ann")) {
+      assert.equal(player.rollingChair, metres >= 12);
+      await kit.tick();
+    }
+    assert.equal(player.rollingChair, false);
+    assert.ok(Math.abs(player.x - (-40 + metres)) < 0.06);
+  });
+});
+
+test("automatic chairs are cleared by Stop, Shift, manual takeover and lost presence", async () => {
+  for (const action of ["stop", "shift", "manual", "lost"] as const) await withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 } }, people: { ann: { x: -20, z: 0 } } }, async kit => {
+    const player = kit.player("ann");
+    await kit.say("ann", "auto-move", { x: 20, z: 0 });
+    assert.equal(player.rollingChair, true);
+    await kit.tick();
+    if (action === "stop") await kit.say("ann", "auto-move-cancel");
+    if (action === "shift") await kit.say("ann", "rollingChair", { toggle: true });
+    if (action === "manual") await kit.say("ann", "input", { x: -1, z: 0 });
+    if (action === "lost") { player.presence = "reconnecting"; await kit.tick(); }
+    assert.equal(player.rollingChair, false, action);
+    assert.equal(kit.internals.journeys.has("ann"), false, action);
+  });
+});
+
+test("a rejected long trip keeps a manual idle chair and stale replies cannot revive cancelled travel", async () => {
+  let finish!: () => void;
+  await withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 } }, people: { ann: { x: -20, z: 0 } },
+    answer: async () => ({ points: null, reason: "no-way" }),
+  }, async kit => {
+    const player = kit.player("ann");
+    await kit.say("ann", "rollingChair", { seated: true });
+    await kit.say("ann", "auto-move", { x: 20, z: 0 });
+    assert.equal(player.rollingChair, true);
+    assert.equal(kit.internals.journeys.has("ann"), false);
+  });
+  await withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 } }, people: { ann: { x: -20, z: 0 } },
+    answer: (_request, find) => new Promise(resolve => { finish = () => resolve(find()); }),
+  }, async kit => {
+    const player = kit.player("ann");
+    await kit.say("ann", "auto-move", { x: 20, z: 0 });
+    assert.equal(player.rollingChair, false, "searching alone never seats or moves");
+    await kit.say("ann", "auto-move-cancel");
+    finish(); await kit.settle(); await kit.tick();
+    assert.equal(player.rollingChair, false);
+    assert.equal(player.x, -20);
+    assert.equal(kit.internals.journeys.has("ann"), false);
+  });
+});
+
+test("a short replacement ends automatic rolling and follows the short route walking", () =>
+  withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 } }, people: { ann: { x: -20, z: 0 } } }, async kit => {
+    const player = kit.player("ann");
+    await kit.say("ann", "auto-move", { x: 20, z: 0 });
+    assert.equal(player.rollingChair, true);
+    await kit.say("ann", "auto-move", { x: -18, z: 0 });
+    assert.equal(player.rollingChair, false);
+    await kit.walk("ann");
+    assert.ok(Math.abs(player.x + 18) < 0.06);
+  }));
+
+test("long seat and own-desk routes roll first, then use the fixed seat", async () => {
+  const seat = ROOM_PROP_CATALOG.find(prop => prop.interaction === "sit")!;
+  const zone = { id: "own-desk", kind: "private" as const, name: "Desk", ownerUsername: "ann", x: 15, z: 0, width: 6, depth: 6, color: "#ffffff" };
+  for (const desk of [false, true]) await withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 }, zones: [zone], props: [
+    { id: "destination-chair", asset: seat.asset, x: 15, z: 0, width: 1, depth: 1, rotation: 0, collision: false },
+  ] }, people: { ann: { x: -20, z: 0 } } }, async kit => {
+    const player = kit.player("ann");
+    if (desk) { assert.equal(kit.internals.startDeskRoute("ann", player, zone), true); await kit.settle(); }
+    else await kit.say("ann", "sit", { seatId: roomPropSeatReference("destination-chair", 0) });
+    assert.equal(player.rollingChair, true);
+    await kit.walk("ann");
+    assert.equal(player.rollingChair, false);
+    assert.equal(player.sittingPropId, roomPropSeatReference("destination-chair", 0));
+  });
+});
+
+test("a blocked route releases its automatic chair while searching again and after failure", () =>
+  withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 } }, people: { ann: { x: -20, z: 0 } } }, async kit => {
+    const player = kit.player("ann");
+    await kit.say("ann", "auto-move", { x: 20, z: 0 });
+    assert.equal(player.rollingChair, true);
+    await kit.tick();
+    kit.applyLayout({ dimensions: { width: 80, depth: 60 }, walls: [
+      { id: "new-wall", axis: "vertical", x: 0, z: 0, length: 60, thickness: 0.3, height: 2.4 },
+    ] });
+    await kit.tick(0.5);
+    assert.equal(player.rollingChair, false);
+    assert.equal(kit.internals.journeys.has("ann"), false);
+    assert.ok(player.x < 0);
+  }));
+
+test("Shift during a ride also withdraws the delayed return-to-desk request", () =>
+  withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 }, zones: [
+    { id: "desk-zone", kind: "private", ownerUsername: "ann", name: "Desk", x: 15, z: 0, width: 6, depth: 6, color: "#fff" },
+  ] }, people: { ann: { x: -20, z: 0 } } }, async kit => {
+    const deskId = "00000000-0000-4000-8000-000000000002";
+    let finish!: () => void;
+    mock.method(DeskRepository.prototype, "destination", () => new Promise<Awaited<ReturnType<DeskRepository["destination"]>>>(resolve => {
+      finish = () => resolve({ desk: { id: deskId, officeId: "office", zoneId: "desk-zone", ownerUsername: "ann" }, zone: { id: "desk-zone", kind: "private", ownerUsername: "ann", name: "Desk", x: 15, z: 0, width: 6, depth: 6, color: "#fff" } });
+    }));
+    const player = kit.player("ann");
+    await kit.say("ann", "auto-move", { x: 20, z: 0 });
+    assert.equal(player.rollingChair, true);
+    await kit.say("ann", "return-to-desk", { deskId });
+    await kit.say("ann", "rollingChair", { toggle: true });
+    finish(); await kit.settle(); await kit.tick(0.7);
+    assert.equal(player.rollingChair, false);
+    assert.equal(kit.internals.journeys.has("ann"), false);
+    assert.equal(player.x, -20, "a late desk lookup cannot restart the stopped ride");
+  }));
+
+test("following during an automatic ride returns to following without a chair", () =>
+  withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 } }, people: { ann: { x: -20, z: 0 }, bob: { x: 0, z: 5 } } }, async kit => {
+    const player = kit.player("ann");
+    await kit.say("ann", "auto-move", { x: 20, z: 0 });
+    assert.equal(player.rollingChair, true);
+    await kit.tick(0.6);
+    await kit.say("ann", "follow-player", { targetSessionId: "bob" });
+    await kit.tick(1);
+    assert.equal(player.rollingChair, false);
+    assert.equal(kit.internals.journeys.has("ann"), false);
+    assert.ok(player.x > -20, "the follow route remains active");
+  }));
+
+test("a long clicked route stays driving with no automatic chair", () => {
+  const car = ROOM_PROP_CATALOG.find(prop => prop.vehicleId)!;
+  return withWalkRoom({ layout: { dimensions: { width: 100, depth: 100 }, props: [
+    { id: "travel-car", asset: car.asset, x: -20, z: 0, width: car.width, depth: car.depth, rotation: 0, collision: true },
+  ] }, people: { ann: { x: -20, z: 3 } } }, async kit => {
+    const player = kit.player("ann");
+    await kit.say("ann", "vehicle-interact", { propId: "travel-car" });
+    assert.ok(player.vehicleId);
+    await kit.say("ann", "auto-move", { x: 20, z: 10 });
+    assert.equal(player.rollingChair, false);
+    await kit.walk("ann");
+    assert.equal(kit.journey("ann").at(-1)!.status, "arrived");
+    assert.ok(player.vehicleId);
+    assert.equal(player.rollingChair, false);
   });
 });

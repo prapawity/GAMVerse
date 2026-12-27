@@ -198,3 +198,22 @@ test("whoever may speak to everybody can stop with one button, also with the mic
 test("whoever has left the talk is not counted in it", () => {
   assert.match(String(said({ talk: { ...talk, people: [...talk.people, { ...talk.people[0], id: "piti", notListening: true }] } })[1]), /^2 people in the talk/);
 });
+
+test("confirmed rolling journeys use chair status and Stop in both languages without predicting distance", () => {
+  for (const [language, there, named, stop] of [
+    ["en", "Rolling there", "Rolling to Room 1", "Stop"],
+    ["th", "นั่งเก้าอี้ไป", "นั่งเก้าอี้ไป Room 1", "หยุด"],
+  ] as const) {
+    const say = sayer(language);
+    for (const [matter, title] of [[{ kind: "walking", to: null }, there], [{ kind: "walking", to: "Room 1" }, named]] as const) {
+      const state = at({ matters: [matter], map: { ...EMPTY_STATE.map, chairRide: { state: "riding" } } });
+      const [shown] = steps(state);
+      assert.equal(shown.icon, "chair");
+      assert.equal(speak(say, shown.text), title);
+      assert.equal(speak(say, shown.brief!.text), title);
+      assert.equal(speak(say, shown.main!.word), stop);
+      assert.deepEqual(shown.main!.wish, ["stopWalking"]);
+      assert.equal(steps({ ...state, map: { ...state.map, chairRide: { state: "off" } } })[0].icon, "walk");
+    }
+  }
+});

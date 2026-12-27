@@ -97,7 +97,7 @@ export function MissedPanel() {
 }
 
 const HELP_SHORTCUTS = [["H", "me.goToMyDesk"], ["F", "menu.backToMe"], ["M", "menu.wholeMap"], ["P", "rail.people"], ["R", "rooms.title"]] as const satisfies readonly (readonly [string, WordKey])[];
-const HELP = [["pin", "help.shortcuts", "help.shortcutsHow"], ["walk", "help.walk", "help.walkHow"], ["chair", "help.chair", "help.chairHow"], ["mic", "help.talk", "help.talkHow"], ["ear", "help.heard", "help.heardHow"], ["search", "help.find", "help.findHow"]] as const satisfies readonly (readonly [IconName, WordKey, WordKey])[];
+const HELP = [["pin", "help.shortcuts", "help.shortcutsHow"], ["walk", "help.walk", "help.walkHow"], ["chair", "help.chair", "help.chairHow"], ["chair", "help.autoChair", "help.autoChairHow"], ["mic", "help.talk", "help.talkHow"], ["ear", "help.heard", "help.heardHow"], ["search", "help.find", "help.findHow"]] as const satisfies readonly (readonly [IconName, WordKey, WordKey])[];
 export function HelpPanel() {
   const say = useWords(), wishes = useWishes(), chair = useFrame((state) => state.map.chairRide !== null);
   return <Panel title={say("menu.howItWorks")} onClose={() => wishes.open(null)}><Pages count="pages">{HELP_SHORTCUTS.map(([key, word]) => <div key={key} className="f-who"><span className="f-round"><kbd>{key}</kbd></span><strong>{say(word)}</strong></div>)}{HELP.filter(([icon]) => icon !== "chair" || chair).map(([icon, word, how]): ReactNode => <div key={word} className="f-who"><span className="f-round"><Icon name={icon} /></span><span className="f-grow"><strong>{say(word)}</strong><span>{say(how)}</span></span></div>)}</Pages></Panel>;

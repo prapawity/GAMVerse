@@ -74,6 +74,10 @@ export class ManualMovement {
   private readonly collision = new ManualCollision();
   private world: WorldConfig | undefined;
   private latestMovingSeq = 0;
+  private activeJourney = false;
+  private pendingDeskRequestId: string | null = null;
+  // Speed intent only: an old automatic-chair snapshot remains visually authoritative.
+  private footTakeoverSeq = 0;
   private presentedAtMs: number | null = null;
   private presentedCommand: Command | undefined;
 
@@ -98,7 +102,11 @@ export class ManualMovement {
     nowMs = performance.now(),
   ): void {
     if (!room) return;
-    if (TRAVEL_ACTIONS.includes(event)) this.clearPrediction();
+    if (TRAVEL_ACTIONS.includes(event)) this.clearPrediction(event !== "vehicle-interact");
+    if (event === "return-to-desk" && this.activeJourney && payload &&
+        typeof payload === "object" && "requestId" in payload && typeof payload.requestId === "string") {
+      this.pendingDeskRequestId = payload.requestId;
+    }
     if (
       event === "vehicle-interact" &&
       payload &&
@@ -118,7 +126,17 @@ export class ManualMovement {
     room.send(event, payload);
   }
   journeyStarted(payload: unknown): void {
-    if (!isJourneyStatus(payload) || payload.status !== "started") return;
+    if (!isJourneyStatus(payload)) return;
+    if (payload.status !== "started") {
+      // Desk lookup admission can fail without replacing the existing route.
+      // A real route refusal has aim/reason and must still end the old context.
+      const deskLookupRefused = payload.status === "unreachable" &&
+        this.pendingDeskRequestId !== null && payload.requestId === this.pendingDeskRequestId &&
+        payload.aim === undefined && payload.reason === undefined && typeof payload.message === "string";
+      this.pendingDeskRequestId = null;
+      if (!deskLookupRefused) this.activeJourney = false;
+      return;
+    }
     if (this.latestMovingSeq !== 0) {
       if (payload.lastMoveSeq === undefined) {
         // An older server cannot order its report against a local takeover. Preserve pending manual input until its bounded acknowledgment wait ends.
@@ -130,14 +148,15 @@ export class ManualMovement {
       } else if (sequenceBefore(payload.lastMoveSeq, this.latestMovingSeq)) return;
     }
     this.clearPrediction();
+    this.activeJourney = true;
   }
   startTravel(): void {
-    this.clearPrediction();
+    this.clearPrediction(true);
   }
   vehicleStatus(status: string): void {
     if (status !== "entered") this.vehiclePendingUntilMs = 0;
   }
-  private clearPrediction(): void {
+  private clearPrediction(keepJourneyContext = false): void {
     this.trail = [];
     this.latest = undefined;
     this.shown = null;
@@ -147,6 +166,12 @@ export class ManualMovement {
     this.correctionUntilMs = 0;
     this.behindSinceMs = null;
     this.latestMovingSeq = 0;
+    // Replacement requests clear old presentation, not the provenance of an
+    // in-flight automatic-chair snapshot. Only an accepted journey/takeover
+    // supplies this context; an idle manual chair never creates it.
+    this.activeJourney = keepJourneyContext && (this.activeJourney || this.footTakeoverSeq !== 0);
+    this.footTakeoverSeq = 0;
+    this.pendingDeskRequestId = null;
     this.presentedAtMs = null;
     this.presentedCommand = undefined;
   }
@@ -174,7 +199,12 @@ export class ManualMovement {
     };
     if (this.permitted) {
       if (moving(next) && !this.vehicle && nowMs >= this.vehiclePendingUntilMs) {
+        const leavingJourney = this.activeJourney;
         if (this.latestMovingSeq === 0) this.clearPrediction();
+        if (leavingJourney) {
+          this.footTakeoverSeq = command.seq;
+          this.activeJourney = false;
+        }
         // Each moving heartbeat cancels a journey in the room. A stop alone leaves a newer journey intact.
         this.latestMovingSeq = command.seq;
       }
@@ -229,6 +259,10 @@ export class ManualMovement {
 
     this.world = this.collision.world(layout, people);
     const ack = own.lastMoveSeq ?? 0;
+    if (this.footTakeoverSeq !== 0 && ack !== 0 &&
+        (ack === this.footTakeoverSeq || sequenceBefore(this.footTakeoverSeq, ack))) {
+      this.footTakeoverSeq = 0;
+    }
     const acknowledged = this.trail.findIndex((one) => one.seq === ack);
     if (acknowledged >= 0) {
       this.trail.splice(0, acknowledged + 1);
@@ -266,7 +300,7 @@ export class ManualMovement {
         this.presentedCommand.input.z === this.latest.input.z &&
         this.presentedCommand.ghost === this.latest.ghost) {
       target = paceManualTarget(this.shown, target, this.latest.input, this.latest.ghost,
-        Boolean(own.rollingChair), layout, this.world, nowMs - this.presentedAtMs);
+        Boolean(own.rollingChair) && this.footTakeoverSeq === 0, layout, this.world, nowMs - this.presentedAtMs);
     }
     this.shown = target;
     this.presentedAtMs = nowMs;
@@ -285,6 +319,6 @@ export class ManualMovement {
     });
   }
   private replay(own: Walker, layout: RoomLayout, nowMs: number): Position {
-    return replayManualRuns(own, this.trail, layout, this.world!, nowMs, MANUAL_PREDICTION_LIMIT_MS);
+    return replayManualRuns(this.footTakeoverSeq ? { x: own.x, z: own.z, rollingChair: false } : own, this.trail, layout, this.world!, nowMs, MANUAL_PREDICTION_LIMIT_MS);
   }
 }

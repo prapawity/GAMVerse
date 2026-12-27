@@ -174,3 +174,26 @@ test("every started journey carries its own current movement acknowledgment, eve
   await settle();
   assert.equal(f.statuses("ann").at(-1)!.lastMoveSeq,24);
 });
+
+test("a desk seat taken at arrival clears only its automatic chair before searching again", async () => {
+  let release!: () => void;
+  let searches = 0;
+  const f = office(undefined, {
+    search: async () => {
+      if (++searches > 1) await new Promise<void>(resolve => { release = resolve; });
+      return { points: [{ x: 20, z: 0 }], destination: { x: 20, z: 0 }, propId: "seat" };
+    },
+    walk: (_id, player, points) => { player.rollingChair = true; return { points, index: 0 }; },
+    sit: () => false,
+  });
+  f.journeys.start("ann", { kind: "desk", zoneId: ROOM.id });
+  await settle();
+  assert.equal(f.people.get("ann")!.rollingChair, true);
+  f.journeys.arrived("ann");
+  assert.equal(searches, 2);
+  assert.equal(f.people.get("ann")!.rollingChair, false, "no stationary automatic chair while choosing another seat");
+  f.journeys.cancel("ann");
+  f.people.get("ann")!.rollingChair = true;
+  release(); await settle();
+  assert.equal(f.people.get("ann")!.rollingChair, true, "a cancelled search cannot clear a later manual chair");
+});

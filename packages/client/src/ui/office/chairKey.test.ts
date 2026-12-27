@@ -52,3 +52,26 @@ test("pressing Shift during a walk survives repeats and release of a previously 
     assert.equal(key.up(press, false), true);
   }
 });
+
+test("open help and native dialogs cancel Shift on both press and release without scanning other keys", async () => {
+  const { installChairKey } = await import("./chairKey");
+  for (const dialog of ['[role="dialog"]', 'dialog[open]']) {
+    let opened = false, queries = 0, sent = 0;
+    const target = Object.assign(new EventTarget(), {
+      document: { querySelector: (selector: string) => { queries++; return opened && selector.includes(dialog) ? {} : null; } },
+    });
+    const dispose = installChairKey(target as unknown as Window, () => false, () => sent++);
+    const emit = (type: string, fields = {}) => target.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), press, fields));
+    emit("keydown", { code: "KeyW" }); emit("keyup", { code: "KeyW" });
+    assert.equal(queries, 0, "movement keys do not scan the document");
+    opened = true; emit("keydown"); emit("keyup");
+    assert.equal(sent, 0, `${dialog} blocks both events`);
+    opened = false; emit("keydown"); opened = true; emit("keyup");
+    assert.equal(sent, 0, "opening a dialog before release cancels the press");
+    emit("keydown"); opened = false; emit("keyup");
+    assert.equal(sent, 0, "closing a dialog does not arm an earlier blocked press");
+    emit("keydown"); emit("keyup");
+    assert.equal(sent, 1, "ordinary Shift works after closing the dialog");
+    dispose();
+  }
+});

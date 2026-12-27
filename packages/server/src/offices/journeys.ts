@@ -34,7 +34,7 @@ export type JourneyRoom = {
   /** Checks a way against the office as it is now, with its locked rooms and parked cars. */
   wayIsFree(sessionId: string, player: PlayerState, from: Position, points: readonly Position[]): boolean;
   /** Sets the person walking and returns the route, which moves on from tick to tick. */
-  walk(sessionId: string, player: PlayerState, points: Position[]): WalkedRoute;
+  walk(sessionId: string, player: PlayerState, points: Position[], aim: JourneyAim): WalkedRoute;
   halt(sessionId: string): void;
   leaveVehicle(sessionId: string, player: PlayerState): boolean;
   sit(sessionId: string, player: PlayerState, seatId: string): boolean;
@@ -64,6 +64,7 @@ type Journey = {
   heldUpCount: number;
   freed: boolean;
   checkWay: boolean;
+  chairPlayer?: PlayerState;
 };
 
 const SEARCH_RETRY_MS = 200;
@@ -173,6 +174,7 @@ export class Journeys {
     const journey = this.bySession.get(sessionId), player = this.room.player(sessionId);
     if (!journey || !player) return;
     this.dropRoute(journey);
+    this.clearChair(journey);
     // The person walked on meanwhile: the new way is on its way.
     if (journey.searching || journey.nextSearchAtMs !== undefined) return;
     const person = journey.aim.kind === "person" ? this.room.player(journey.aim.sessionId) : undefined;
@@ -290,7 +292,8 @@ export class Journeys {
   }
 
   private walk(journey: Journey, player: PlayerState, points: Position[], destination: Position) {
-    journey.route = this.room.walk(journey.sessionId, player, points);
+    journey.route = this.room.walk(journey.sessionId, player, points, journey.aim);
+    if (player.rollingChair) journey.chairPlayer = player;
     journey.destination = destination;
     if (!journey.announced) journey.options.onStart?.();
     if (!journey.announced || distance(journey.announced, destination) > DESTINATION_CHANGED_M) {
@@ -337,6 +340,7 @@ export class Journeys {
   }
 
   private stand(journey: Journey) {
+    this.clearChair(journey);
     this.dropRoute(journey);
     this.room.halt(journey.sessionId);
   }
@@ -346,7 +350,13 @@ export class Journeys {
     this.send(journey, { status: reason === "in-the-way" ? "blocked" : "unreachable", reason });
   }
 
+  private clearChair(journey: Journey) {
+    if (journey.chairPlayer) journey.chairPlayer.rollingChair = false;
+    journey.chairPlayer = undefined;
+  }
+
   private finish(journey: Journey, outcome: JourneyOutcome) {
+    this.clearChair(journey);
     this.bySession.delete(journey.sessionId);
     if (outcome !== "arrived") this.room.halt(journey.sessionId);
     journey.options.onEnd?.(outcome);

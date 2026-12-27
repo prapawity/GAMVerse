@@ -27,6 +27,9 @@ export * from "./spotlight.js";
 export * from "./propInteraction.js";
 import { zoneAtWithExitMargin } from "./zoneMembership.js";
 import { PLAYER_RADIUS_M } from "./playerScale.js";
+import { movementDelta, NO_MOVEMENT_DELTA } from "./movementDelta.js";
+export { movementDelta } from "./movementDelta.js";
+export { REALTIME_TICK_RATE_HZ, REALTIME_TICK_INTERVAL_MS } from "./realtimeTick.js";
 import { arrivalPlaces } from "./arrivalPlaces.js";
 export * from "./village/transfer.js";
 export { moveOfficeToVillage, type MovedOffice, type MoveOptions } from "./village/moveOffice.js";
@@ -586,12 +589,9 @@ export function movePlayer(
   deltaSeconds: number,
   world: WorldConfig = WORLD,
 ): Position {
-  const inputLength = Math.hypot(input.x, input.z);
-  if (!Number.isFinite(inputLength) || inputLength === 0) return { ...position };
-
-  const scale = Math.min(inputLength, 1);
-  const dx = (input.x / inputLength) * scale * world.movementSpeed * deltaSeconds;
-  const dz = (input.z / inputLength) * scale * world.movementSpeed * deltaSeconds;
+  const delta = movementDelta(input, deltaSeconds, world.movementSpeed);
+  if (delta === NO_MOVEMENT_DELTA) return { ...position };
+  const { x: dx, z: dz } = delta;
   const limitX = world.width / 2 - world.playerRadius;
   const limitZ = world.depth / 2 - world.playerRadius;
 

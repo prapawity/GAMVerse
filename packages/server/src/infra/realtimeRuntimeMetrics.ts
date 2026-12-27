@@ -1,7 +1,7 @@
 import { monitorEventLoopDelay } from "node:perf_hooks";
 
-export const REALTIME_TICK_RATE_HZ = 20;
-export const REALTIME_TICK_INTERVAL_MS = 1000 / REALTIME_TICK_RATE_HZ;
+import { REALTIME_TICK_INTERVAL_MS } from "@gammyverse/shared";
+export { REALTIME_TICK_RATE_HZ, REALTIME_TICK_INTERVAL_MS } from "@gammyverse/shared";
 export const RUNTIME_SAMPLE_CAPACITY = 4096;
 export const EVENT_LOOP_RESOLUTION_MS = 10;
 const EVENT_LOOP_SAMPLE_INTERVAL_MS = 5000;

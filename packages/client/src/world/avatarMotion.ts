@@ -8,12 +8,12 @@ export function advanceDeferredAvatarPosition(
   local: boolean,
 ): boolean {
   const distance = Math.hypot(target.x - current.x, target.z - current.z);
-  if ((local && target.manualMoving === false) || distance <= 0.008) {
+  if (distance <= 0.008) {
     current.x = target.x;
     current.z = target.z;
     return false;
   }
-  const blend = avatarPoseBlend(deltaS, local);
+  const blend = avatarPoseBlend(deltaS, local, target.manualMoving === false);
   current.x += (target.x - current.x) * blend;
   current.z += (target.z - current.z) * blend;
   return target.manualMoving !== false;

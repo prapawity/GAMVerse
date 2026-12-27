@@ -56,5 +56,6 @@ test("a rolling chair turns with its rider, rests on the floor and detaches when
 test("deferred own-avatar corrections after release do not leave a tail of walking or footsteps", () => {
   const current = { x: 1, z: 2 };
   assert.equal(advanceDeferredAvatarPosition(current, { x: 1.2, z: 2.1, manualMoving: false }, 0.05, true), false);
-  assert.deepEqual(current, { x: 1.2, z: 2.1 });
+  assert.ok(current.x > 1 && current.x < 1.2, "deferred 3D and footstep poses finish forward without a snap");
+  assert.ok(current.z > 2 && current.z < 2.1);
 });

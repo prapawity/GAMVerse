@@ -149,7 +149,8 @@ import { plainText, requestJson } from "./entry/plainRequest";
 import { usePwaInstall } from "./pwa/usePwaInstall";
 import type { MaintainerWorkspaceSection } from "./MaintainerWorkspaceNav";
 import { MaintainerWorkspace } from "./maintainer/MaintainerWorkspace";
-import { createMeetingRoomUrl, getMeetingRouteOfficeId, getMeetingRouteZoneId, shouldPreserveMeetingRoute } from "./meetings/meetingRoute";
+import { getMeetingRouteOfficeId, getMeetingRouteZoneId, shouldPreserveMeetingRoute } from "./meetings/meetingRoute";
+import { copyMeetingRoom } from "./meetings/invitationText";
 import { MeetingNotesDialog } from "./meetings/MeetingNotesDialog";
 import { browserPrejoinStorage, readPrejoinSkipPreference, writePrejoinSkipPreference } from "./meetings/prejoinPreference";
 import { clearOfficeForReload, officeReloadStorage, rememberOfficeForReload, shouldResumeOfficeAfterReload } from "./connection/officeReloadEntry";
@@ -1677,7 +1678,8 @@ export function OfficeApp() {
         devices={{ camera: cameraDeviceId, mic: audioDevicePreferences.inputDeviceId, speaker: audioDevicePreferences.outputDeviceId, background: cameraBackgroundMode, lessNoise: noiseReductionEnabled }}
         invite={officeShare} look={mapLook} throughEyes={eyeLevel} walkPad={<WalkPad turns={eyeLevel} heldKeysRef={heldKeysRef} onChange={() => sendHeldMovementRef.current()} off={status !== "connected"} />} google={googleHasPassword === false} mayInstall={pwaInstall.canInstall}
         acts={{
-          send: (event, payload) => manualMovementRef.current.action(roomRef.current, event, payload), air: onAir.line.send, journeys, meet: meetOffers, waves, copyRoomLink: (zone) => copyLink(createMeetingRoomUrl(window.location.origin, activeOffice.id, zone)),
+          send: (event, payload) => manualMovementRef.current.action(roomRef.current, event, payload), air: onAir.line.send, journeys, meet: meetOffers, waves,
+          copyRoomLink: (target, language) => copyMeetingRoom(target, language, window.location.origin, activeOffice.id, copyLink),
           voice: {
             mic: (on) => { if (!on) microphoneCare.pressedOff(); void voiceSessionRef.current?.setMuted(!on); }, camera: (on) => { void switchCamera(on); }, share: (on) => myScreen.act(on ? "again" : "stop"), ownScreen: myScreen.act, hearOthers: (on) => { if (on === headphonesOff) toggleHeadphones(); },
             again: () => voiceSessionRef.current?.reconnect(), unlock: () => remoteAudio.output.unlock(), loudness: setParticipantAudioLevel, turnOff: (what, person) => { void moderateVoiceMedia(what, person); },

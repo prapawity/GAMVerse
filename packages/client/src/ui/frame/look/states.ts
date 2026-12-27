@@ -65,6 +65,18 @@ const rooms = (tell: (th: string, en: string) => string): readonly BookableRoom[
   ["large", tell("ห้องประชุมใหญ่", "Large meeting room"), 20, [[9, 0, 12, 0], [14, 0, 16, 0]]], ["small", tell("ห้องคุยเล็ก", "Small talk room"), 3, [[8, 30, 9, 0], [11, 30, 12, 30], [16, 0, 17, 0]]],
 ] as const).map(([id, name, seats, taken]) => ({ id, name, seats, taken: taken.map(([h, m, h2, m2]) => ({ fromMs: at(h, m), toMs: at(h2, m2) })) }));
 
+const bookingPlan = (tell: Parameters<Make>[0], confirmed = false): Partial<FrameState> => {
+  const items = rooms(tell);
+  const done: Appointment | null = confirmed ? {
+    id: "mine", room: "two", title: tell("วางแผนงาน", "Planning"), place: items[1].name, fromMs: at(13), toMs: at(15), mine: true,
+  } : null;
+  return {
+    nowMs: at(10, 40), open: "rooms",
+    myRoom: { name: items[0].name, meeting: true, locked: null },
+    booking: { ...EMPTY_STATE.booking, dayMs: at(0), rooms: { state: "ready", items }, mine: done ? [done] : [], done },
+  };
+};
+
 const furnish = (tell: (th: string, en: string) => string): Furnish => ({
   room: tell("ห้องทีมโครงการ", "Project room"), kinds: [["seat", "ที่นั่ง", "Seats"], ["desk", "โต๊ะ", "Desks"], ["shelf", "ตู้ ชั้น", "Shelves"], ["plant", "ต้นไม้", "Plants"], ["lamp", "โคมไฟ", "Lamps"]].map(([id, th, en]) => ({ id, name: tell(th, en) })), kind: "seat", find: "",
   things: ([["โซฟาเล็กพร้อมผ้าห่ม", "Small sofa with throw", "1.7 × 1.0"], ["เก้าอี้ทำงาน", "Office chair", "0.8 × 0.8"], ["เก้าอี้นวม", "Armchair", "1.1 × 1.0"], ["เก้าอี้รับแขก", "Visitor chair", "0.8 × 0.8"], ["โซฟาสองที่นั่ง", "Sofa for two", "2.3 × 1.0"], ["สตูลวางเท้า", "Footstool", "0.9 × 0.7"], ["โต๊ะทำงาน", "Desk", "1.6 × 1.0"], ["โต๊ะยืน", "Standing desk", "1.6 × 0.9"]] as const).map(([th, en, size], id) => ({ id: `t${id}`, name: tell(th, en), size: `${size} ${tell("ม.", "m")}`, picture: pictureOf(`thing-${id}`) })),
@@ -108,7 +120,13 @@ export const STATES = {
   people: () => ({ open: "people", chosen: "p3" }), "people-here": () => ({ open: "people" }), "people-off": () => ({ open: "people", chosen: "p14" }), "people-loading": () => ({ open: "people", people: { state: "loading" } }), "people-in-talk": (_, language) => ({ ...talking(language), open: "people", chosen: "p2" }),
   chat: (tell, language) => inChat(tell, language), chats: () => ({ open: "chat" }), "chat-empty": (tell, language) => inChat(tell, language, { messages: { state: "ready", items: [] }, hasEarlier: false }), "chat-in-talk": (tell, language) => ({ ...talking(language), ...inChat(tell, language) }),
   "chat-failed": (tell, language) => inChat(tell, language, { hasEarlier: false, messages: { state: "ready", items: [{ id: "1", mine: true, name: "", picture: null, atMs: at(9, 2), text: tell("ส่งใบเสนอราคาให้แล้วนะคะ", "I have sent you the offer."), way: "failed" }] } }),
-  book: (tell) => ({ nowMs: at(10, 40), open: "rooms", booking: { dayMs: at(0), rooms: { state: "ready", items: rooms(tell) }, mine: [], busy: false, problem: null, done: null } }), "book-none": () => ({ open: "rooms" }),
+  book: (tell) => bookingPlan(tell),
+  "book-taken": (tell) => bookingPlan(tell),
+  "book-confirmed": (tell) => bookingPlan(tell, true),
+  "book-refused": (tell) => bookingPlan(tell, true),
+  "book-loading": () => ({ open: "rooms", booking: { ...EMPTY_STATE.booking, rooms: { state: "loading" } } }),
+  "book-failed": () => ({ open: "rooms", booking: { ...EMPTY_STATE.booking, rooms: { state: "failed" } } }),
+  "book-none": () => ({ open: "rooms" }),
   furnish: (tell) => ({ open: "furnish", furnish: furnish(tell) }), "furnish-none": (tell) => ({ open: "furnish", furnish: { ...furnish(tell), things: [], picked: null, placing: null, find: "zzz", canUndo: false } }),
   settings: () => ({ open: "settings" }), lost: (_, language) => ({ ...goingOut, talk: talkOf(language, 0), mic: { state: "lost" }, camera: { state: "lost" }, line: lost, office: { ...base(language).office, here: null } }), "lost-desk": () => ({ line: lost }), elsewhere: () => ({ line: { state: "elsewhere" } }),
   blocked: () => ({ mic: { state: "blocked" }, camera: { state: "blocked" }, matters: [{ kind: "deviceProblem", device: "mic", why: "blocked" }] }), weak: (_, language) => ({ ...talking(language), line: { state: "weak" } }), walking: (_, language) => ({ matters: [{ kind: "walkingTo", person: "p3", name: nick(3, language) }] }),

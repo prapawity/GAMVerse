@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { MicrophoneAct } from "../media/microphoneNotice";
 import type { ShareAction } from "../media/share/shareView";
 import type { PersonState } from "../kit/icons";
-import type { Behind, Large, PanelName, Span } from "./frameState";
+import type { Appointment, Behind, Large, PanelName, Span } from "./frameState";
 import type { PixelBox } from "./freePart";
 
 /** What the person wants. The frame never does it itself; the state changes when it has really happened. */
@@ -18,7 +18,9 @@ export interface FrameWishes {
   goToRoom(room: string): void; goToMyDesk(): void; stopWalking(): void; setChairRide(on: boolean): void;
 
   gesture(id: string): void; handThing(id: string): void; raiseHand(up: boolean): void; react(emoji: string): void; leaveTalk(): void; /** Back into the talk I stand beside. */ joinTalk(): void;
-  allMicsOff(): void; allCamerasOff(): void; /** Of one person in the talk; they can turn it on again. */ turnOff(person: string, what: "microphone" | "camera" | "screen_share"): void; lockRoom(on: boolean): void; record(on: boolean): void; roomNotes(): void; copyRoomLink(): void;
+  allMicsOff(): void; allCamerasOff(): void; /** Of one person in the talk; they can turn it on again. */ turnOff(person: string, what: "microphone" | "camera" | "screen_share"): void; lockRoom(on: boolean): void; record(on: boolean): void; roomNotes(): void;
+  /** Without a booking, copy the link for the current room. Return any invitation that needs copying by hand. */
+  copyRoomLink(booking?: Appointment): Promise<string | null>;
   /** The faces of the talk in place of the map; null: the map again. */ seeLarge(large: Large | null): void; /** Of everybody in the talk. */ allScreensOff(): void;
   showShared(on: boolean): void; nextShared(): void;
 

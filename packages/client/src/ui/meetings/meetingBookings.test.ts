@@ -25,7 +25,25 @@ test("every problem says what is true now, and only a lost answer may be tried a
 
 test("a booking that somebody else was faster with names that, and nothing of the server is read out", async () => {
   const booking = { zoneId: "one", title: "Plan", attendeeCount: 1, startsAt: "a", endsAt: "b" };
-  assert.equal(await bookRoom("/b", booking, answers(201).request), null);
+  const reservation = { ...booking, zoneName: "Meeting room 1", id: "17", createdBy: "me" };
+  const created = await bookRoom("/b", booking, async (url, init) => {
+    assert.equal(url, "/b");
+    assert.equal(init.method, "POST");
+    assert.equal(init.credentials, "include");
+    assert.deepEqual(JSON.parse(String(init.body)), booking);
+    return Response.json({ reservation }, { status: 201 });
+  });
+  assert.deepEqual(created, { reservation }, "keep the saved identity, title and place for the invitation");
   assert.deepEqual(await bookRoom("/b", booking, answers(409).request), { text: ["booking.takenMeanwhile"], retry: false });
   assert.deepEqual(await bookRoom("/b", booking, answers("offline").request), { text: ["booking.notBooked"], retry: true });
+});
+
+test("a seat limit, removed room or refused booking never creates an invitation or suggests a time clash", async () => {
+  const booking = { zoneId: "one", title: "Plan", attendeeCount: 2, startsAt: "a", endsAt: "b" };
+  const conflict = (error: string) => bookRoom("/b", booking, async () => Response.json({ error }, { status: 409 }));
+  assert.deepEqual(await conflict("The requested attendee count exceeds this room's configured seating capacity."), { text: ["rooms.notEnoughSeats"], retry: false });
+  assert.deepEqual(await conflict("That meeting room is no longer available."), { text: ["way.roomGone"], retry: false });
+  for (const status of [403, 201]) {
+    assert.deepEqual(await bookRoom("/b", booking, answers(status).request), { text: ["booking.notBooked"], retry: true });
+  }
 });

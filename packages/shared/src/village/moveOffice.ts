@@ -1,10 +1,11 @@
+import { teamNameFromDeskName } from "./teamNames.js";
 import type { LocalText } from "../artLibrary/index.js";
 import type { RoomLayout, RoomLayoutProp, RoomLayoutZone } from "../roomLayout.js";
 import { generateVillage, type VillageLanguage } from "./generateVillage.js";
 import { MAP_LIMITS } from "../mapLimits.js";
 import { MAX_TEAM_PEOPLE } from "./villageMeasures.js";
 
-const GENERATED_DESK = /^team-(\d+)-office-(\d+)$/, DEFAULT_DESK_NAME = /^(.+) Office \d+$/;
+const GENERATED_DESK = /^team-(\d+)-office-(\d+)$/;
 const DEFAULT_ROOM_NAME = /^(?:Meeting|Town Hall|Cafeteria|Lounge|Restroom)(?: \d+)?$/;
 /** Furniture that people placed themselves; the map generators use other ids. */
 const PLACED_BY_PEOPLE = /^prop-/;
@@ -68,7 +69,7 @@ function teamsOf(zones: readonly RoomLayoutZone[], language: VillageLanguage): T
   }
   const teams = [...numbered].sort(([a], [b]) => a - b).flatMap(([number, list]) => {
     const desks = list.sort((a, b) => a.number - b.number).map(({ desk }) => desk);
-    const name = desks.map((desk) => DEFAULT_DESK_NAME.exec(desk.name)?.[1]).find((found) => found !== undefined);
+    const name = desks.map((desk) => teamNameFromDeskName(desk.name)).find((found) => found !== null);
     const table = zones.find((zone) => zone.kind === "meeting" && zone.id === `team-${number}-table`), [first, ...more] = houses(name ?? `${WORDS.team[language]} ${number}`, desks);
     return [{ ...first!, ...(table ? { table } : {}) }, ...more];
   });
@@ -98,7 +99,7 @@ function carryZones(zones: readonly RoomLayoutZone[], former: ReadonlyMap<string
     const before = former.get(zone.id), id = before?.id ?? freeId(zone.id);
     idOf.set(zone.id, id);
     if (!before) return { ...zone, id };
-    const chosen = zone.kind === "private" ? !DEFAULT_DESK_NAME.test(before.name) : hasOwnName(before);
+    const chosen = zone.kind === "private" ? teamNameFromDeskName(before.name) === null : hasOwnName(before);
     return { ...zone, id, ...(chosen ? { name: before.name } : {}), ...(before.ownerUsername ? { ownerUsername: before.ownerUsername } : {}) };
   });
   return { zones: moved, idOf };

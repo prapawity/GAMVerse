@@ -5,7 +5,7 @@ import { plainText } from "../entry/plainRequest";
 import { Button, Choice, Icon, TextField } from "../kit";
 import { CalmDialog } from "../workspace/CalmDialog";
 import { useWords } from "../words/useWords";
-import { confirmsName, deleteOfficeText, insideText, memberActions, officeRequest, removalNotice, type ManagedMember, type ManagedOffice, type Stored } from "./officeManagement";
+import { confirmsName, deleteOfficeText, insideText, memberActions, memberIdentity, officeRequest, removalNotice, type ManagedMember, type ManagedOffice, type Stored } from "./officeManagement";
 import { OfficeVersions } from "./OfficeVersions";
 
 const OFFICE_NAME_FEWEST = 2, OFFICE_NAME_LETTERS = 64, USERNAME_LETTERS = 24;
@@ -82,18 +82,18 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
   const changeRole = async (member: ManagedMember, role: "admin" | "user") => {
     const result = await officeRequest<Stored>(memberUrl(member), { method: "PATCH", body: { role }, failure: say("manage.failed") });
     setMembers((current) => current.map((item) => item.username === member.username ? { ...item, role } : item));
-    tell(say(role === "admin" ? "manage.nowAdmin" : "manage.nowMember", { name: member.username }), result);
+    tell(say(role === "admin" ? "manage.nowAdmin" : "manage.nowMember", { name: memberIdentity(member).label }), result);
   };
   const remove = async (member: ManagedMember) => {
     const result = await officeRequest<Stored & { revokedLinks: number }>(memberUrl(member), { method: "DELETE", failure: say("manage.failed") });
     setQuestion(null);
     setMembers((current) => current.filter((item) => item.username !== member.username));
-    tell(removalNotice(member.username, result.revokedLinks), result);
+    tell(removalNotice(memberIdentity(member).label, result.revokedLinks), result);
   };
   const handOver = async (member: ManagedMember) => {
     const result = await officeRequest<Stored>(`${base}/owner`, { method: "POST", body: { username: member.username }, failure: say("manage.failed") });
     setQuestion(null);
-    tell(say("manage.nowOwner", { name: member.username }), result);
+    tell(say("manage.nowOwner", { name: memberIdentity(member).label }), result);
     onChange({ ...office, ownerUsername: member.username, role: office.role === "maintainer" ? "maintainer" : "admin" });
   };
   const deleteOffice = async () => {
@@ -102,7 +102,8 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
   };
 
   const roleWord = (role: ManagedOffice["role"]) => say(`manage.role.${role}`);
-  return <CalmDialog title={office.name} sub={[office.role !== "owner" && roleWord(office.role), say("manage.owner", { name: office.ownerUsername })].filter(Boolean).join(" · ")} onClose={() => { if (!busy && !village.current?.beforeClose()) onClose(); }}>
+  const owner = memberIdentity(members.find(member => member.username === office.ownerUsername) ?? { username: office.ownerUsername }).label;
+  return <CalmDialog title={office.name} sub={[office.role !== "owner" && roleWord(office.role), say("manage.owner", { name: owner })].filter(Boolean).join(" · ")} onClose={() => { if (!busy && !village.current?.beforeClose()) onClose(); }}>
     {error && <p className="k-problem" role="alert"><Icon name="warn" />{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {leads && <form className="calm-line is-low" onSubmit={submit(rename)}><TextField label={say("manage.name")} value={name} maxLength={OFFICE_NAME_LETTERS} onChange={setName} /><Button submit icon="save" word={say("manage.saveName")} stopped={busy || name.trim().length < OFFICE_NAME_FEWEST || name === office.name} /></form>}
@@ -114,15 +115,15 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
     </form>
     <section className="calm-part"><h3>{say("manage.members")} · {members.length}</h3>
       <ul className="calm-list is-long">{members.map((member) => {
-        const can = memberActions(office.role, member), about = question?.username === member.username ? question.about : null, name = member.username;
-        return <li key={name}><div className="calm-line"><span>{name}<small>{roleWord(member.role)}</small></span>
+        const can = memberActions(office.role, member), about = question?.username === member.username ? question.about : null, name = memberIdentity(member).label;
+        return <li key={member.username}><div className="calm-line"><MemberName member={member} />
           {!about && <>
-            {can.handOver && <Button word={say("manage.makeOwner")} stopped={busy} onPress={() => setQuestion({ username: name, about: "owner" })} />}
+            {can.handOver && <Button word={say("manage.makeOwner")} stopped={busy} onPress={() => setQuestion({ username: member.username, about: "owner" })} />}
             {can.changeRole && <Button word={say(member.role === "admin" ? "manage.makeMember" : "manage.makeAdmin")} stopped={busy} onPress={() => void run(() => changeRole(member, member.role === "admin" ? "user" : "admin"))} />}
-            {can.remove && <Button icon="trash" word={say("manage.remove")} stopped={busy} onPress={() => setQuestion({ username: name, about: "remove" })} />}
+            {can.remove && <Button icon="trash" word={say("manage.remove")} stopped={busy} onPress={() => setQuestion({ username: member.username, about: "remove" })} />}
           </>}</div>
           {about && <div className="calm-ask">
-            <p>{about === "remove" ? say("manage.removeAsk", { name, office: office.name }) : office.ownerUsername === username ? say("manage.ownerAskMine", { name }) : say("manage.ownerAsk", { name, before: office.ownerUsername })}</p>
+            <p>{about === "remove" ? say("manage.removeAsk", { name, office: office.name }) : office.ownerUsername === username ? say("manage.ownerAskMine", { name }) : say("manage.ownerAsk", { name, before: owner })}</p>
             <Button wide word={say("cancel")} stopped={busy} onPress={() => setQuestion(null)} />
             {about === "remove" ? <Button wide kind="danger" icon="trash" word={say("manage.remove")} stopped={busy} onPress={() => void run(() => remove(member))} /> : <Button wide kind="main" icon="tick" word={say("manage.makeOwner")} stopped={busy} onPress={() => void run(() => handOver(member))} />}
           </div>}</li>;
@@ -139,4 +140,13 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
       </div>}
     </section>}
   </CalmDialog>;
+}
+
+export function MemberName({ member }: { member: ManagedMember }) {
+  const say = useWords(), { name, signIn } = memberIdentity(member);
+  return <span>
+    <strong>{name}</strong>
+    {signIn && <small>{say("mine.signInName", { name: signIn })}</small>}
+    <small>{say(`manage.role.${member.role}`)}</small>
+  </span>;
 }

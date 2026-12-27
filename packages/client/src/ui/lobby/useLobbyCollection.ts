@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COLLECTION_WORDS, LOBBY_PAGE_SIZE_ITEMS, readCollection, type Collection } from "./lobbyCollection";
 import { usePatientLoad } from "../entry/usePatientLoad";
+import { watchInvitations } from "./invitationRefresh";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -18,7 +19,7 @@ export function useLobbyCollection<T>(endpoint: string, path: string, key: strin
     const lastPage = Math.max(1, Math.ceil(answer.total / LOBBY_PAGE_SIZE_ITEMS));
     if (page > lastPage) setPage(lastPage);
     else setKnown(answer);
-  }, COLLECTION_WORDS.notLoaded);
+  }, COLLECTION_WORDS.notLoaded, path === "/office-invites" ? watchInvitations : undefined);
 
   return {
     search, setSearch: (value: string) => { setSearchInput(value); setPage(1); },

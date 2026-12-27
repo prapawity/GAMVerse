@@ -63,7 +63,6 @@ export const MAINTAINER = {
   "maint.emptyInvites": {"th": "ไม่มีคำเชิญที่รออยู่", "en": "No pending invitations."},
   "maint.processingInvite": {"th": "กำลังรับคำเชิญครั้งเดียวของคุณ…", "en": "Processing your one-time office invitation…"},
   "maint.invitedBy": {"th": "{name} เชิญให้เป็น {role}", "en": "Invited by {name} as {role}"},
-  "maint.accept": {"th": "รับคำเชิญ", "en": "Accept invitation"},
   "maint.owner": {"th": "เจ้าของ {name}", "en": "Owner {name}"},
   "maint.ownerRole": {"th": "เจ้าของ", "en": "Owner"},
   "maint.adminRole": {"th": "ผู้ดูแลออฟฟิศ", "en": "Office admin"},

@@ -43,6 +43,8 @@ import { SettingsWindow, type SettingsPart } from "./settings/SettingsWindow";
 import type { DeviceCheckProps } from "./settings/DeviceCheck";
 import { AccountDialog } from "./lobby/AccountDialog";
 import { OfficeLobby } from "./lobby/OfficeLobby";
+import type { OfficeInvite } from "./lobby/acceptInvitation";
+import { useAcceptInvitation } from "./lobby/useAcceptInvitation";
 import { NO_MAP_CONTROLS, type MapLook } from "../world/controls/mapControls";
 import type { FreeBox } from "../world/controls/freeMiddle";
 import { readVoiceRosterActivity } from "./media/voiceRosterActivity";
@@ -174,7 +176,6 @@ type BlasterVector = { x: number; y: number; z: number };
 type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: BlasterVector; end: BlasterVector };
 type AuthUser = { username: string; nickname: string | null; role: "maintainer" | "user"; characterId: CharacterSelectionId | null };
 type Office = { id: string; name: string; ownerUsername: string; role: "owner" | "admin" | "user" | "maintainer" };
-type OfficeInvite = { id: string; officeId: string; officeName: string; inviter: string; role: "admin" | "user"; expiresAt: string };
 
 const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const FIRST_LOOK: MapLook = { view: "2d", behindMe: true, has3d: true };
@@ -1028,16 +1029,14 @@ export function OfficeApp() {
     if (list) { setOffices(list.offices); setInvites(list.invites); }
   };
 
-  const acceptInvite = async (inviteId: string) => {
-    setLobbyBusy(true);
-    try {
-      const { officeId } = await requestJson<{ officeId?: string }>(`${endpoint}/office-invites/accept`, { method: "POST", body: { inviteId }, failure: sayNow("lobby.notAccepted") });
-      setInvites((current) => current.filter((invite) => invite.id !== inviteId));
-      await reloadOffices();
-      setLobbyError(null);
-    } catch (cause) { setLobbyError(plainText(cause, sayNow("lobby.notAccepted"))); }
-    finally { setLobbyBusy(false); }
-  };
+  const acceptInvite = useAcceptInvitation(endpoint, connectionUsername, routePath, {
+    setBusy: setLobbyBusy, setError: setLobbyError,
+    enter: ({ office, list }) => {
+      setOffices(list.offices); setInvites(list.invites);
+      setPendingOfficeEntry({ office, syncUrl: true });
+    },
+    refresh: () => { setOffices(current => [...current]); setInvites(current => [...current]); },
+  });
 
   const loadMapForEditing = (office: Office) => openMapEditorSource({
     lock: mapEditorLock, lease: mapEditorLock.capture(), capture: editors.captureRead, accept: (ticket, result) => result.desksVersion >= mapServerVersionRef.current && editors.acceptRead(ticket, result.layoutKind), current: editors.currentRead,
@@ -1611,9 +1610,9 @@ export function OfficeApp() {
         <EntryTop>{!pendingOfficeEntry && !maintainerPage && <Button icon="help" word={say("lobby.help")} onPress={() => setGuideOpen(true)} />}<Button icon="person" word={say("lobby.account")} onPress={() => setAccountOpen(true)} /></EntryTop>
         {pendingOfficeEntry ? <WayIn office={pendingOfficeEntry.office.name} devices={deviceCheck} skip={skipOfficePrejoin} busy={lobbyBusy} error={lobbyError && serverText(lobbyError)} onSkip={setSkipOfficePrejoin} onBack={cancelPendingOfficeEntry} onGo={continueIntoPendingOffice} />
         : maintainerPage && !meetingLinkOfficeId ? <MaintainerWorkspace section={maintainerSection} allowed={authUser.role === "maintainer"} endpoint={endpoint} notice={notice} error={lobbyError} creation={officeCreationAvailability.enabled} busy={lobbyBusy} onCreate={openCreation} onOfficeCreationChange={officeCreationAvailability.update}
-          directory={{ endpoint, username: authUser.username, maintainer: true, officesRevision: offices, invitesRevision: invites, busy: lobbyBusy, inviteToken: inviteLinkToken, onEnter: selectOffice, onManage: setManagingOffice, onOfficesChanged: () => void reloadOffices(), onShareOffice: officeShare.open, onAccept: id => void acceptInvite(id) }} />
+          directory={{ endpoint, username: authUser.username, maintainer: true, officesRevision: offices, invitesRevision: invites, busy: lobbyBusy, inviteToken: inviteLinkToken, onEnter: selectOffice, onManage: setManagingOffice, onOfficesChanged: () => void reloadOffices(), onShareOffice: officeShare.open, onAccept: acceptInvite }} />
         : <OfficeLobby endpoint={endpoint} username={authUser.username} officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} error={createOfficeDialogOpen ? null : lobbyError && serverText(lobbyError)} creation={officeCreationAvailability.enabled} guide={guideOpen} onGuideClosed={() => setGuideOpen(false)}
-          onEnter={selectOffice} onManage={setManagingOffice} onShareOffice={officeShare.open} onOfficesChanged={() => void reloadOffices()} onAccept={(inviteId) => void acceptInvite(inviteId)} onCreate={openCreation}>{notice}</OfficeLobby>}
+          onEnter={selectOffice} onManage={setManagingOffice} onShareOffice={officeShare.open} onOfficesChanged={() => void reloadOffices()} onAccept={acceptInvite} onCreate={openCreation}>{notice}</OfficeLobby>}
       </CoveredPage>
       {createOfficeDialogOpen && <CreateOfficeDialog creationEnabled={officeCreationAvailability.enabled} name={officeName} totalPeople={generatorTotalPeople} teamCount={generatorTeamCount} teamNames={generatorTeamNames} teamNamesValid={createOfficeTeamNamesValid}
         peoplePerTeam={createOfficePeoplePerTeam} inputsValid={createOfficeInputsValid} mapKind={newOfficeMapKind} busy={lobbyBusy} error={lobbyError && serverText(lobbyError)}

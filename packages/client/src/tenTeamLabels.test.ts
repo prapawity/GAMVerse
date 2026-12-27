@@ -56,3 +56,11 @@ test("numbered name inputs do not repeat their matching team number and divider"
   assert.equal(tenTeamLabels(named,"en").get("team-1"),"Team 01 · Engineering");
   assert.equal(tenTeamLabels(named,"en").get("team-1-table"),"Meeting room 01 · Engineering");
 });
+
+test("moved desks and booked meeting rooms retain old IDs and labels by geometry", () => {
+  const renamed={...layout,zones:layout.zones.map((zone,index)=>zone.kind==="private"?{...zone,id:`legacy-desk-${index}`} : zone.id==="team-1-table"?{...zone,id:"old-booked-whale"}:zone)};
+  assert.equal(tenTeamPlaces(renamed)[0].meetingId,"old-booked-whale");
+  assert.equal(tenTeamLabels(renamed,"en").get("team-1"),"Team 01 · Engineering");
+  assert.equal(tenTeamLabels(renamed,"en").get("old-booked-whale"),"Meeting room 01 · Engineering");
+  assert.equal(renamed.zones.filter(zone=>zone.id.startsWith("legacy-desk-")).length,140);
+});

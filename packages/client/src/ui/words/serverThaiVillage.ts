@@ -6,6 +6,14 @@ const CHANGED = "ออฟฟิศเปลี่ยนไปหลังจา
 const DESK = "แผนที่ปลายทางไม่มีห้องสำหรับโต๊ะที่มีเจ้าของอยู่แล้ว";
 const BOOKING = "แผนที่ปลายทางไม่มีห้องประชุมที่จองไว้";
 export const VILLAGE_THAI: Readonly<Record<string, string>> = {
+  "This office already has a ten-team village.": "ออฟฟิศนี้ใช้หมู่บ้าน 10 ทีมอยู่แล้ว",
+  "The other layout cannot retain every desk owner and booking.": "ผังปลายทางยังเก็บเจ้าของโต๊ะและการจองได้ไม่ครบ",
+  "Resolve the listed problems before changing the layout.": "แก้ปัญหาตามรายการก่อนเปลี่ยนผัง",
+  "The selected layout has changed. Preview it again.": "ผังที่เลือกเปลี่ยนไปแล้ว ดูตัวอย่างใหม่อีกครั้ง",
+  "The ten-team village could not be built.": "สร้างผังหมู่บ้าน 10 ทีมไม่ได้",
+  "Choose a saved office layout before restoring it.": "เลือกผังออฟฟิศที่เก็บไว้ก่อนยืนยันใช้ผังนั้น",
+  "This saved office layout is no longer available.": "ผังออฟฟิศที่เก็บไว้นี้เปิดใช้ไม่ได้แล้ว",
+  "This office has reached its limit of 12 layout changes in 24 hours. Try again later.": "ออฟฟิศนี้เปลี่ยนผังครบ 12 ครั้งใน 24 ชั่วโมงแล้ว ลองใหม่ภายหลัง",
   "This work belongs to the other office layout.": "งานนี้เป็นของแผนที่อีกแบบหนึ่ง",
   "The saved work has an invalid layout kind.": "งานที่บันทึกไว้ระบุชนิดแผนที่ไม่ถูกต้อง",
   "Office layout type is invalid.": "ชนิดแผนที่ออฟฟิศไม่ถูกต้อง",

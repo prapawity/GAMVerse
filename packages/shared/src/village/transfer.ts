@@ -5,7 +5,7 @@ import type { VillageLanguage } from "./generateVillage.js";
 
 export const VILLAGE_SHELF_NAME = "ของจากออฟฟิศเดิม";
 export type VillageState = "original" | "village" | "restored" | "native";
-export type VillageAction = "move" | "restore" | "return";
+export type VillageAction = "move" | "restore" | "return" | "expand" | "history";
 export type VillageProblemCode =
   | "denied"
   | "stale"
@@ -34,9 +34,29 @@ export type VillageStatus = {
   state: VillageState;
   versions: VillageVersions;
   shelfCount: number;
+  tenTeams?: boolean;
+  /** Complete saved layouts, most recent first. These are not ordinary editor drafts. */
+  history?: VillageHistoryEntry[];
   placedProp?: { id: string; x: number; z: number };
 };
-export type VillageSwitch = { action: VillageAction; language: VillageLanguage; versions: VillageVersions };
+export type VillageHistoryEntry = { id: string; kind: OfficeLayoutKind; createdAt: string; transferVersion: number };
+export type VillageTarget = { action: "expand" } | { action: "history"; archiveId: string };
+export type VillageSwitch = {
+  action: VillageAction;
+  language: VillageLanguage;
+  versions: VillageVersions;
+  archiveId?: string;
+  previewKey?: string;
+};
+export type VillagePreviewIssue = {
+  kind: "people" | "team" | "desk" | "room" | "booking";
+  id: string;
+  name: string;
+  /** Only a current claim blocks restoration. Show the owner which desk needs attention. */
+  ownerUsername?: string;
+  required?: number;
+  available?: number;
+};
 export type VillagePreview = VillageSwitch & {
   layout: RoomLayout;
   desks: number;
@@ -44,6 +64,9 @@ export type VillagePreview = VillageSwitch & {
   bookings: number;
   placed: number;
   shelfCount: number;
+  shelfItems?: { id: string; asset: string }[];
+  issues?: VillagePreviewIssue[];
+  blocked?: "desks" | "bookings" | "limit";
 };
 export type VillageShelf = { items: RoomLayoutProp[]; versions: VillageVersions };
 export type VillagePlacement = { versions: VillageVersions; propId: string };
@@ -72,14 +95,28 @@ export function isVillageVersions(versions: unknown): versions is VillageVersion
     )
   );
 }
+/** Archive IDs are PostgreSQL bigint values. Keep them as decimal strings without losing precision. */
+export function isVillageArchiveId(value: unknown): value is string {
+  return typeof value === "string" && /^[1-9][0-9]{0,18}$/.test(value) && (value.length < 19 || value <= "9223372036854775807");
+}
+/** A missing selection requests the existing move/restore pair. Reject malformed explicit selections. */
+export function readVillageTarget(query: unknown): VillageTarget | undefined | null {
+  if (!record(query)) return null;
+  const fields = Object.keys(query).filter((key) => key !== "language");
+  if (!fields.length) return undefined;
+  if (fields.length === 1 && query.action === "expand") return { action: "expand" };
+  if (fields.length === 2 && query.action === "history" && isVillageArchiveId(query.archiveId))
+    return { action: "history", archiveId: query.archiveId };
+  return null;
+}
 export function isVillageSwitch(value: unknown): value is VillageSwitch {
-  return (
-    record(value) &&
-    Object.keys(value).length === 3 &&
-    isVillageVersions(value.versions) &&
-    (value.action === "move" || value.action === "restore" || value.action === "return") &&
-    isVillageLanguage(value.language)
-  );
+  if (!record(value) || !isVillageVersions(value.versions) || !isVillageLanguage(value.language)) return false;
+  const fields = Object.keys(value).length;
+  if (value.action === "expand" || value.action === "history") {
+    if (typeof value.previewKey !== "string" || !/^[a-f0-9]{64}$/.test(value.previewKey)) return false;
+    return value.action === "expand" ? fields === 4 : fields === 5 && isVillageArchiveId(value.archiveId);
+  }
+  return fields === 3 && (value.action === "move" || value.action === "restore" || value.action === "return");
 }
 export function isVillageShelfId(id: unknown): id is string {
   return typeof id === "string" && id.length > 0 && id.length <= MAX_PROP_ID_LENGTH;
@@ -102,11 +139,13 @@ export function villageObjectPriority(prop: RoomLayoutProp): number {
 }
 
 /** The first layout of an office (including a native village) owns the legacy draft and revision keys. */
-export type OfficeLayoutKind = "original" | "village";
+export type OfficeLayoutKind = "original" | "village" | "ten-teams";
 
 /** Older clients can only have edited the original. Invalid explicit values must never fall back to the current layout. */
 export function readOfficeLayoutKind(payload: unknown): OfficeLayoutKind | null {
   if (!record(payload)) return null;
   if (!("layoutKind" in payload)) return "original";
-  return payload.layoutKind === "original" || payload.layoutKind === "village" ? payload.layoutKind : null;
+  return payload.layoutKind === "original" || payload.layoutKind === "village" || payload.layoutKind === "ten-teams"
+    ? payload.layoutKind
+    : null;
 }

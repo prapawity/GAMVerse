@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { sayer } from "../words/words";
 import { MINUTE_MS } from "./clock";
+import { cardChoices } from "./cardChoices";
 import { devicePress } from "./devicePress";
 import type { FrameState, Matter, Talk } from "./frameState";
 import { EMPTY_STATE, NINE } from "./look/emptyState";
@@ -55,7 +56,7 @@ test("every matter has its sentence, its next step and its way out", () => {
   assert.deepEqual(of(MATTERS.followed), ["Thana is following you", "Stop them", ["stopFollower", "thana"], [["putAway", "followed thana"]]]);
   assert.deepEqual(of(MATTERS.speech), ["Thana speaks to everybody", "Do not listen", ["stopHearingSpeech", "s"], undefined]);
   assert.deepEqual(of(MATTERS.deskGiven), ["You have a desk now", "See my desk", ["goToMyDesk"], [["putAway", "deskGiven"]]]);
-  assert.deepEqual(of(MATTERS.freeDesk), ["This desk is free", "Make it mine", ["takeDesk", "d"], undefined]);
+  assert.deepEqual(of(MATTERS.freeDesk), ["This desk is free", "Make it mine", ["takeDesk", "d"], [["putAway", "freeDesk d"]]]);
   assert.deepEqual(of(MATTERS.seatHint), ["Press Shift to roll away on your chair", "Roll by chair", ["setChairRide", true], undefined]);
 });
 
@@ -233,5 +234,52 @@ test("confirmed rolling journeys use chair status and Stop in both languages wit
       assert.deepEqual(shown.main!.wish, ["stopWalking"]);
       assert.equal(steps({ ...state, map: { ...state.map, chairRide: { state: "off" } } })[0].icon, "walk");
     }
+  }
+});
+
+test("every kind that can become a card can finish without accepting its offer", () => {
+  const cases: Partial<FrameState>[] = [
+    ...Object.values(MATTERS).map(matter => ({ matters: [matter] })),
+    { appointments: { state: "ready", items: [meeting] } },
+    { talk, me: { ...EMPTY_STATE.me, hearsNobody: true } },
+    { audience: { hear: 3, see: 0, toAll: true } },
+    { matters: [{ kind: "seat", state: "sitting" }] },
+    { line: { state: "lost", tries: 1, nextTryAtMs: null } }, { line: { state: "elsewhere" } },
+  ];
+  for (const part of cases) for (const phone of [false, true]) {
+    const state = at(part), all = steps(state), { card } = placeSteps(all, state, phone);
+    if (!card) continue;
+    const choices = cardChoices(card);
+    if (choices.dismiss) {
+      assert.ok(["soundHeld", "ownMic", "locked", "speech", "seatHint", "besideTalk", "notFree", "seat", "appointment", "hearsNobody", "lost", "elsewhere"].includes(card.id.split(" ")[0]), card.id);
+      if (card.id !== "lost" && card.id !== "elsewhere") assert.notEqual(placeSteps(all, state, phone, [card.id]).card?.id, card.id);
+    } else {
+      const exit = choices.decline ?? choices.stop!;
+      assert.ok(choices.acts.includes(exit), card.id);
+      assert.ok(["putAway", "answerRecording", "answerKnock", "answerCall", "answerSpeaking", "ownScreen", "helpMic", "stopCalling", "stopKnocking", "stopWalking", "stopSpeakingToAll", "follow"].includes(exit.wish[0]), card.id);
+    }
+  }
+});
+
+test("a queue counts unanswered questions, not the schedule, talk, journey or broadcast", () => {
+  const state = at({ talk, appointments: { state: "ready", items: [meeting] }, audience: { hear: 10, see: 0, toAll: true },
+    matters: [MATTERS.askSpeak, MATTERS.walking, MATTERS.knock, MATTERS.recordAsk] });
+  for (const phone of [false, true]) {
+    assert.equal(placeSteps(steps(state), state, phone).card?.id, "recordAsk r");
+    assert.equal(placeSteps(steps(state), state, phone).waiting, 2);
+    const next = { ...state, matters: state.matters.slice(0, -1) };
+    assert.equal(placeSteps(steps(next), next, phone).card?.id, "knock k");
+    assert.equal(placeSteps(steps(next), next, phone).waiting, 1);
+  }
+});
+
+test("editing removes the appointment from both places without suppressing requests", () => {
+  const state = at({ appointments: { state: "ready", items: [meeting] } });
+  assert.equal(steps(state)[0].main?.wish[0], "goToRoom");
+  for (const phone of [false, true]) {
+    const shown = placeSteps(steps(state, true), state, phone);
+    assert.equal(shown.card, null);
+    assert.notEqual(shown.bar.rank, ORDER.indexOf("appointment"));
+    assert.equal(placeSteps(steps({ ...state, matters: [MATTERS.knock] }, true), state, phone).card?.id, "knock k");
   }
 });

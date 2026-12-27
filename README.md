@@ -36,6 +36,8 @@ On a phone, tap the floor to walk. The arrows start hidden. Tap **Walking button
 
 Open **Menu → Today** to check appointments and unread messages. On a computer, you can also press the next appointment in the bottom bar. Today stays closed until you open it.
 
+The map shows one question at a time and counts the others waiting. Press **Not now** to leave a free desk unclaimed. When you choose a status in **Me**, the panel closes and a confirmation appears once the office saves it.
+
 On the map, press `H` or tap **Go to my desk** to walk back to your assigned desk. On a short phone screen, open **Menu** for the same button. Use `F` to bring the view back to you without moving, `P` to find people and `R` to find rooms. These keys use the same positions on Thai and English keyboards. They pause while you type, edit the office, use a panel, look at the whole map or watch a shared screen.
 
 Offices open in 2D unless you chose 3D on this device. You can walk and furnish rooms in 2D while 3D loads. **Through my eyes**, the 3D map editor and the optional 3D character preview also load 3D on demand. On a fresh page, uploaded characters use a named stand-in in 2D until you open the 3D world and return.

@@ -2,6 +2,7 @@ import type { UserStatus } from "@gammyverse/shared";
 import type { Person } from "../frame";
 import type { PersonState } from "../kit/icons";
 import type { Said } from "../frame/said";
+import type { Say } from "../words/words";
 import { customStatusLabel, type CustomStatusFields } from "../workspace/AvailabilityPresentation";
 
 /** One person who is in the office now, as the office tells it. */
@@ -18,6 +19,14 @@ const STATE_OF: Readonly<Record<UserStatus, PersonState>> = { available: "free",
 const STATUS_OF: Readonly<Record<Exclude<PersonState, "off">, UserStatus>> = { free: "available", busy: "do-not-disturb", meeting: "in-meeting", away: "away", soon: "toilet", lunch: "lunch", coffee: "coffee-break" };
 export const stateOf = (status: UserStatus): PersonState => STATE_OF[status] ?? "free";
 export const statusOf = (state: PersonState): UserStatus => state === "off" ? "away" : STATUS_OF[state];
+export const stateConfirmation = (state: PersonState, say: Say): Said => ["done.state", { state: say(`person.${state}` as const) }];
+
+/** A second press, a rejected change or a lost connection must not announce success. */
+export function saveWithConfirmation(save: (status: UserStatus) => Promise<boolean>, tell: (text: Said) => void, say: Say) {
+  return async (status: UserStatus) => {
+    if (await save(status)) tell(stateConfirmation(stateOf(status), say));
+  };
+}
 export const nameOf = (person: Pick<OfficePerson, "username" | "displayName">): string => person.displayName.trim() || person.username;
 
 /** A desk is called after its owner, never by the number that the map gave it. */

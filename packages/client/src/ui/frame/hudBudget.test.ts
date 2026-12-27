@@ -54,3 +54,35 @@ test("at 390 by 844 the whole figure clears the dock and optional pad, including
     }
   }
 });
+
+test("the large-letter phone talk leaves a real gap above the walking pad", () => {
+  // At 150% the media tools leave 295 px above the pad. These are the actual
+  // preview talk positions and sprite bounds, independent of FIGURE_ROOM_PX.
+  const me = { x: 20.8, z: -10.55 }, others = [{ x: 19.45, z: -12.8 }, { x: 22.15, z: -12.8 }];
+  for (const height of [295, 307, 340]) {
+    const free = box(0, 0, 390, height), sight = sightOf(free, me, others, [64, 48, 32, 24]);
+    const scale = sight.pxPerM / 32;
+    // StillMap rounds the map translation before positioning the sprite.
+    const mapTop = Math.round(height / 2 - sight.at.z * sight.pxPerM);
+    const spriteBottom = mapTop + me.z * sight.pxPerM + (76 - 62) * scale;
+    assert.ok(height - spriteBottom >= 8, JSON.stringify({ height, spriteBottom, gap: height - spriteBottom }));
+  }
+});
+
+test("the talk list, one card and optional panels fit the desktop budgets at their design bounds", () => {
+  const screen = box(0, 0, 1440, 900), bottom = 810;
+  const frame = [box(0, 0, 96, bottom), box(0, bottom, 1440, 900), box(1188, 12, 1428, 124)];
+  for (const [panel, max, min] of [[0, 28, 52], [440, 56, 40], [624, 68, 30]]) {
+    const left = 96 + panel;
+    const card = box(left + 16, bottom - 112, Math.min(left + 16 + 820, 1424), bottom - 16);
+    const side = panel ? box(96, 0, left, bottom) : box(1044, bottom - 64, 1424, bottom - 16);
+    const usage = hudUsage(screen, [...frame, card, side]);
+    assert.ok(usage.covered <= max && usage.clear >= min, JSON.stringify({ panel, usage }));
+  }
+});
+
+test("a 150 px meeting question leaves the phone map budget with the media bar intact", () => {
+  const screen = box(0, 0, 390, 844), bottom = 844 - 220;
+  const usage = hudUsage(screen, [box(0, 0, 390, 62), box(0, bottom, 390, 844), box(8, bottom - 158, 382, bottom - 8)]);
+  assert.ok(usage.covered <= 54 && usage.clear >= 45, JSON.stringify(usage));
+});

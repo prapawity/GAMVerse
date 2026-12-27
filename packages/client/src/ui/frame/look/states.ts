@@ -1,4 +1,5 @@
 import type { Language } from "../../../settings/personSettings";
+import { voiceMatter } from "../../office/voiceMatter";
 import { MINUTE_MS } from "../clock";
 import type { Appointment, BookableRoom, ChatEntry, ChatMessage, ChatTalk, FrameState, Furnish, SharedScreen, Talk, TalkPerson } from "../frameState";
 import { EMPTY_STATE, NINE } from "./emptyState";
@@ -32,10 +33,15 @@ const talker = (person: number, language: Language, part: Partial<TalkPerson> = 
 export const talkOf = (language: Language, speaker = 2): Talk => ({ kind: "talk", sinceMs: NINE - 12 * MINUTE_MS, myHandUp: false, locked: null, recording: null, people: [talker(2, language), talker(1, language), talker(3, language), talker(4, language, { mic: false }), talker(6, language, { handUp: true })].map((person) => ({ ...person, talking: person.id === `p${speaker}` })) });
 const goingOut = { mic: { state: "on" }, camera: { state: "on" }, audience: { hear: 5, see: 5, toAll: false } } as const;
 const talking = (language: Language, part: Partial<Talk> = {}): Partial<FrameState> => ({ ...goingOut, talk: { ...talkOf(language), ...part } });
-const withoutPictures = (language: Language, count: number): Partial<FrameState> => {
+const withoutPictures = (language: Language, count: number) => {
   const talk = talkOf(language);
   return { talk: { ...talk, people: talk.people.slice(0, count).map(person => ({ ...person, camera: false })) } };
 };
+const callInTalk = (language: Language): Partial<FrameState> => ({
+  ...withoutPictures(language, 2),
+  matters: [{ kind: "call", id: "c", person: "p3", name: nick(3, language), untilMs: NINE + MINUTE_MS }],
+});
+const voiceProblem = voiceMatter({ text: "voiceLine.reconnecting", actions: ["tryNow"] });
 const meeting = (tell: (th: string, en: string) => string, language: Language): Partial<FrameState> => ({ nowMs: at(9, 42), camera: { state: "on" }, audience: goingOut.audience, talk: { ...talkOf(language, 1), kind: "meeting", title: tell("ประชุมทีมโครงการ", "Project meeting"), untilMs: at(10, 30), locked: false }, shared: { by: "p1", name: nick(1, language), title: tell("งบประมาณโครงการ ไตรมาส 1", "Project budget, quarter 1"), shown: true, screens: 1 } satisfies SharedScreen });
 const lost = { state: "lost", tries: 2, nextTryAtMs: NINE + 5_000 } as const;
 
@@ -67,6 +73,27 @@ const furnish = (tell: (th: string, en: string) => string): Furnish => ({
 
 export const STATES = {
   "talk-list": (_, language) => withoutPictures(language, 2), "talk-list-more": (_, language) => withoutPictures(language, 5),
+  "talk-card": (_, language) => callInTalk(language),
+  "people-talk-card": (_, language) => ({ ...callInTalk(language), open: "people", chosen: "p2" }),
+  "rooms-talk-card": (tell, language) => ({ ...callInTalk(language), open: "rooms", booking: { ...EMPTY_STATE.booking, dayMs: at(0), rooms: { state: "ready", items: rooms(tell) } } }),
+  "meeting-card": (tell, language) => ({
+    nowMs: at(9, 42), talk: { ...withoutPictures(language, 2).talk, kind: "meeting", title: tell("ประชุมทีมโครงการ", "Project meeting"), untilMs: at(10, 30), locked: false },
+    matters: [voiceProblem],
+  }),
+  "voice-alone": () => ({ appointments: EMPTY_STATE.appointments, matters: [voiceProblem] }),
+  "voice-appointment": () => ({ matters: [voiceProblem] }),
+  "free-desk": (_, language) => ({ ...withoutPictures(language, 2), me: { ...base(language).me, atDesk: false, hasDesk: false }, matters: [{ kind: "freeDesk", desk: "d1" }] }),
+  "card-queue": (_, language) => ({ ...withoutPictures(language, 2), matters: [
+    { kind: "knock", id: "k", name: nick(3, language) },
+    { kind: "askSpeak", id: "s", name: nick(1, language) },
+    { kind: "recordAsk", id: "r", name: nick(2, language) },
+  ] }),
+  "camera-card": () => ({ camera: { state: "blocked" }, matters: [{ kind: "deviceProblem", device: "camera", why: "blocked" }] }),
+  "mic-card": (_, language) => ({ ...withoutPictures(language, 2), matters: [voiceMatter({ text: "voiceLine.micWaiting", actions: ["turnOn", "leaveOff"] })] }),
+  "share-card": (_, language) => ({ ...withoutPictures(language, 2), matters: [{ kind: "ownShare", id: "asking p3", text: ["shareLine.asking", { names: nick(3, language) }], acts: [
+    { icon: "tick", word: ["shareLine.show"], wish: ["ownScreen", "show"] }, { icon: "close", word: ["shareLine.stop"], wish: ["ownScreen", "stop"] },
+  ] }] }),
+  editing: () => ({}),
   desk: () => ({}), "desk-closed": () => ({}),
   idle: () => ({ appointments: EMPTY_STATE.appointments }),
   "desk-none": (_, language) => ({ appointments: EMPTY_STATE.appointments, me: { ...base(language).me, atDesk: false } }),

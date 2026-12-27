@@ -40,7 +40,7 @@ interface OfficeFrameProps { initialWalkPad?: boolean; store: FrameStore; wishes
  */
 export function OfficeFrame({ store, wishes, views, drafts, initialWalkPad, editing = false }: OfficeFrameProps) {
   const { map, walkPad, speech, ...others } = views, room = useWindowRoom();
-  return <FrameProvider store={store} wishes={wishes} views={others} drafts={drafts}><RoomProvider value={room}><StepsProvider store={store} phone={room.phone}><FrameLayout initialWalkPad={initialWalkPad} room={room} map={map} walkPad={walkPad} speech={speech} editing={editing} /></StepsProvider></RoomProvider></FrameProvider>;
+  return <FrameProvider store={store} wishes={wishes} views={others} drafts={drafts}><RoomProvider value={room}><StepsProvider store={store} phone={room.phone} editing={editing}><FrameLayout initialWalkPad={initialWalkPad} room={room} map={map} walkPad={walkPad} speech={speech} editing={editing} /></StepsProvider></RoomProvider></FrameProvider>;
 }
 
 function useWindowRoom(): FrameRoom {
@@ -91,7 +91,8 @@ function FrameLayout({ room, map, walkPad, speech, editing, initialWalkPad }: { 
   const wishes = useWishes(), closePanel = () => { if (furnish) wishes.furnish("stop"); else wishes.open(null); };
   const place = full || editing || (large && everybody) ? "none" : facesPlace(window.innerWidth, letters, room, { inTalk, anyPicture, shared, talkList, document: filled, panel: panelWidth });
   // Where there is little room a question comes first, and the sentence that something is done follows it; both would cover my figure.
-  const showsDone = !(asks && (room.phone || room.low));
+  const statusSaved = useFrame(state => state.done?.text[0] === "done.state");
+  const showsDone = !asks || (!room.low && (!room.phone || statusSaved));
   const dock = !editing && !filled && !whole && !furnish && !offline && open !== "leave" && roomForDock(window.innerWidth, letters, panelWidth, place, asks);
   const pad = dock && room.phone && arrows ? walkPad : null;
   useMapRoom(stage, `${open} ${place} ${dock} ${Boolean(pad)} ${asks} ${onMap} ${filled} ${whole} ${Boolean(furnish?.picked)} ${editing}`);

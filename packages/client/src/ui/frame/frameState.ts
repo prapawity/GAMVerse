@@ -113,9 +113,9 @@ export type Matter =
   | { readonly kind: "besideTalk"; readonly listening: boolean }
   | { readonly kind: "notFree"; readonly state: PersonState; /** My state also closes my ears. */ readonly hearsNobody: boolean }
   /** Something went wrong and stays until it is read. */
-  | { readonly kind: "trouble"; readonly id: string; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish }; /** What the button that puts it away says, when that is an answer. */ readonly leave?: Said }
+  | { readonly kind: "trouble"; readonly voiceLine?: true; readonly id: string; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish }; /** What the button that puts it away says, when that is an answer. */ readonly leave?: Said }
   /** Good to know for a moment, then it goes by itself. */
-  | { readonly kind: "news"; readonly id: string; readonly icon: IconName; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish } };
+  | { readonly kind: "news"; readonly voiceLine?: true; readonly id: string; readonly icon: IconName; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish } };
 
 /** For what can be said so: the words "done.…" and "line.back" of the table. undo: only when the server can really take it back. */
 export interface Done { readonly id: string; readonly text: Said; readonly undo?: Wish; readonly problem?: boolean }

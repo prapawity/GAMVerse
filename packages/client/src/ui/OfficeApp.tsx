@@ -28,6 +28,7 @@ import { useWaves } from "./social/useWaves";
 import { waveAnswer } from "./social/waves";
 import { OfficeStage } from "./office/OfficeStage";
 import { useFrameUi } from "./office/useFrameUi";
+import { saveWithConfirmation } from "./office/people";
 import { withSpeakers } from "./office/talk";
 import { deviceTrouble } from "./office/englishNews";
 import { playTrialSound } from "./office/trialSound";
@@ -1695,7 +1696,7 @@ export function OfficeApp() {
           },
           invite: { make: (kind) => { void officeShare.make(activeOffice, kind); }, copy: () => { if (officeShare.link) copyLink(officeShare.link); } },
           app: {
-            saveStatus: (next) => { void availability.save(next); }, rejoin: () => onConnectionAction("tryNow"), leave: leaveOffice, otherOffice: () => leaveGuard.ask(() => clearSelectedOffice()),
+            saveStatus: saveWithConfirmation(availability.save, ui.tell, say), rejoin: () => onConnectionAction("tryNow"), leave: leaveOffice, otherOffice: () => leaveGuard.ask(() => clearSelectedOffice()),
             furnish: () => { void enterModifyPropsMode(); }, notes: () => setMeetingNotesOpen(true), lookAfterSystem: () => leaveGuard.ask(() => window.location.assign("/maintainer")),
             run: (tool) => { if (tool === "map") void enterMapEditMode(activeOffice); else if (tool === "desks") setDeskManagerOpen(true); else setManagingOffice(activeOffice); },
             tool: (tool) => { if (tool === "talks") openConversations(); else if (tool === "links") officeShare.open(activeOffice); else setSettingsPart(tool === "permissions" ? "permissions" : tool === "connection" ? "sound" : "screen"); },

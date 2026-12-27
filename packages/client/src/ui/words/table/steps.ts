@@ -95,6 +95,9 @@ export const STEPS = {
   "step.atPlace": { th: "คุณอยู่ที่ {name}", en: "You are at {name}" },
   "step.findPeople": { th: "หาเพื่อนร่วมงาน", en: "Find a colleague" },
   "step.gotIt": { th: "รับทราบ", en: "Got it" },
+  "step.waiting": { th: "ยังมีอีก {count} เรื่อง", en: "{count} more waiting" },
+  "step.reply": { th: "ตอบ", en: "Reply" },
+  "step.walkOver": { th: "เดินไปหา", en: "Walk over" },
 
   "line.lostShort": { th: "เน็ตหลุด", en: "No connection" },
   "share.blockedHelp": { th: "เบราว์เซอร์นี้ยังไม่ให้แชร์จอ", en: "The browser does not allow sharing" },
@@ -113,6 +116,7 @@ export const STEPS = {
   "me.away": { th: "ไม่อยู่", en: "Away" },
 
   "done.linkCopied": { th: "คัดลอกลิงก์แล้ว", en: "The link is copied" },
+  "done.state": { th: "ตั้งเป็น {state} แล้ว", en: "You are now shown as {state}" },
   "done.roomSaved": { th: "บันทึกห้องแล้ว", en: "The room is saved" },
   "done.booked": { th: "จอง {name} แล้ว", en: "{name} is booked" },
   "done.givenBack": { th: "ยกเลิกการจอง {name} แล้ว", en: "The booking of {name} is given back" },

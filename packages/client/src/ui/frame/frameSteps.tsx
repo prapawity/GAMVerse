@@ -1,17 +1,21 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { remainingDismissals } from "./cardChoices";
 import type { FrameState } from "./frameState";
 import { keepSame, type FrameStore } from "./frameStore";
 import { MainProvider } from "./frameContext";
 import { mayPress, nextShown, type Meant, type Shown } from "./heldSentence";
-import { inBar, mainPlace, placeSteps, steps, type MainPlace, type Step } from "./nextStep";
+import { inBar, mainPlace, placeSteps, steps, type Step } from "./nextStep";
 
-interface Placed { readonly all: readonly Step[]; readonly card: Step | null; readonly bar: Step; readonly main: MainPlace }
-function place(state: FrameState, phone: boolean): Placed {
-  const all = steps(state), { card, bar } = placeSteps(all, state, phone);
-  return { all: all.filter((step) => step !== card && inBar(step, state, phone)), card, bar, main: mainPlace(card ?? bar, state, phone) };
+function place(state: FrameState, phone: boolean, editing: boolean, dismissed: readonly string[]) {
+  const all = steps(state, editing), remaining = remainingDismissals(dismissed, all);
+  const { card, bar, waiting } = placeSteps(all, state, phone, remaining);
+  return { all: all.filter((step) => step !== card && inBar(step, state, phone)), card, bar, waiting, remaining, main: mainPlace(card ?? bar, state, phone) };
 }
+type Placed = ReturnType<typeof place>;
 
 const CardContext = createContext<Step | null>(null), BarContext = createContext<Step | null>(null);
+const QueueContext = createContext({ waiting: 0, dismiss: (_id: string) => {} });
+export const useCardQueue = () => useContext(QueueContext);
 export const useCardStep = (): Step | null => useContext(CardContext);
 export const useBarStep = (): Step | null => useContext(BarContext);
 
@@ -30,17 +34,20 @@ function useHeld(wanted: Step, all: readonly Step[]): Step {
 }
 
 /** Works out once what happens now; only the parts that show it are drawn when it changes. */
-export function StepsProvider({ store, phone, children }: { store: FrameStore; phone: boolean; children: ReactNode }) {
+export function StepsProvider({ store, phone, editing, children }: { store: FrameStore; phone: boolean; editing: boolean; children: ReactNode }) {
+  const [dismissed, setDismissed] = useState<readonly string[]>([]);
   const read = useMemo(() => {
     let from: FrameState | null = null, placed: Placed | null = null;
     return () => {
       const state = store.get();
-      if (state !== from || !placed) { from = state; placed = keepSame(placed, place(state, phone)); }
+      if (state !== from || !placed) { from = state; placed = keepSame(placed, place(state, phone, editing, dismissed)); }
       return placed;
     };
-  }, [store, phone]);
-  const { all, card, bar, main } = useSyncExternalStore(store.subscribe, read, read), held = useHeld(bar, all);
-  return <MainProvider value={main}><CardContext value={card}><BarContext value={held}>{children}</BarContext></CardContext></MainProvider>;
+  }, [store, phone, editing, dismissed]);
+  const { all, card, bar, waiting, remaining, main } = useSyncExternalStore(store.subscribe, read, read), held = useHeld(bar, all);
+  useEffect(() => { if (remaining !== dismissed) setDismissed(remaining); }, [remaining, dismissed]);
+  const queue = useMemo(() => ({ waiting, dismiss: (id: string) => setDismissed(ids => [...ids, id]) }), [waiting]);
+  return <MainProvider value={main}><CardContext value={card}><QueueContext value={queue}><BarContext value={held}>{children}</BarContext></QueueContext></CardContext></MainProvider>;
 }
 
 /** A button whose meaning (meaningOf) has just changed does nothing for a moment, so that nobody presses the wrong thing. */

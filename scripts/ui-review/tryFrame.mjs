@@ -30,6 +30,20 @@ const dock = ".f-map-tools", pad = ".walk-pad";
 page.setDefaultTimeout(6_000);
 page.on("pageerror", (error) => check("no error in the page", false, error.message));
 
+// Check actual targets and their hit areas. A button below a scroll fold is not a visible answer.
+const cardFits = expected => page.locator(".f-ask").evaluate((card, count) => {
+  const box = card.getBoundingClientRect(), bar = document.querySelector(".f-bar").getBoundingClientRect();
+  const buttons = [...card.querySelectorAll("button")];
+  return buttons.length === count && box.height <= (innerWidth <= 800 ? 150 : 96) && box.top >= 0 && box.bottom <= bar.top &&
+    box.left >= 0 && box.right <= innerWidth && buttons.every((button, index) => {
+      const b = button.getBoundingClientRect(), previous = buttons[index - 1]?.getBoundingClientRect();
+      const word = button.querySelector(".k-words");
+      return b.width >= 48 && b.height >= 48 && (!previous || (b.left - previous.right >= 8 && b.top === previous.top)) &&
+        b.left >= box.left && b.right <= box.right && b.top >= box.top && b.bottom <= box.bottom &&
+        word.scrollWidth <= word.clientWidth + 1 && button.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+    });
+}, expected);
+
 const parts = {
   async "Today opens only on request, and the dock offers each action once"() {
     await at("desk");
@@ -93,7 +107,9 @@ const parts = {
       await at("talk-list", { text: 150 });
       check("off stays off in a talk", await arrows.count() === 0);
       await toggle.click();
-      check("the talk uses the same pad", (await page.locator(pad).boundingBox())?.width === 160 && (await hud()).clearFigure);
+      const talkPad = await page.locator(pad).boundingBox();
+      const figureBottom = await page.locator("[data-body=me], [data-figure=me]").evaluateAll(parts => Math.max(...parts.map(part => part.getBoundingClientRect().bottom)));
+      check("the talk uses the same pad with room above it", talkPad?.width === 160 && talkPad.y - figureBottom >= 8 && (await hud()).clearFigure, JSON.stringify({ talkPad, figureBottom }));
       await toggle.click();
     } finally {
       await page.mouse.up();
@@ -122,6 +138,111 @@ const parts = {
             }
           }
         }
+      }
+    } finally { await page.setViewportSize(desktop); }
+  },
+  async "card HUD budgets and fixed media controls"() {
+    try {
+      for (const size of [desktop, phone]) {
+        await page.setViewportSize(size);
+        const cases = size === desktop
+          ? [["talk-card", 28, 52], ["people-talk-card", 56, 40], ["rooms-talk-card", 68, 30]]
+          : [["meeting-card", 54, 45]];
+        for (const lang of ["th", "en"]) for (const text of [100, 150]) {
+          for (const [state, max, min] of cases) {
+            await look({ state, lang, text });
+            const result = await hud(), where = `${size.width} ${lang} ${text}% ${state}`, before = await media();
+            const panel = state.startsWith("people-") || state.startsWith("rooms-");
+            check(where + " has the expected panel, talk and one card", await panels() === Number(panel) &&
+              await page.locator(".f-ask[data-covers-map]").count() === 1 && await page.locator(".f-tools").count() === 1 &&
+              (text !== 100 || await page.locator(".f-talk-list").count() === Number(size === desktop)));
+            check(where + " has one row of reachable answers", await cardFits(size === desktop ? 3 : 2));
+            check(where + " figure and name are clear", result.clearFigure, JSON.stringify(result));
+            if (text === 100) check(`${where} covered ${result.covered.toFixed(1)}%, clear ${result.clear.toFixed(1)}%`,
+              result.covered <= max && result.clear >= min, JSON.stringify({ max, min }));
+            await change("() => ({ matters: [] })");
+            await wait(100);
+            check(where + " removing the card keeps media and audience fixed", await media() === before && await page.locator(".f-ask").count() === 0);
+          }
+        }
+      }
+    } finally { await page.setViewportSize(desktop); }
+  },
+  async "consent answers stay together and no close grants permission"() {
+    try {
+      for (const size of [desktop, phone]) {
+        await page.setViewportSize(size);
+        for (const lang of ["th", "en"]) for (const text of [100, 150]) {
+          for (const state of ["card-queue", "knock-long", "camera-card", "mic-card", "share-card"]) {
+            await look({ state, lang, text });
+            check(`${size.width} ${lang} ${text}% ${state} keeps both answers visible`, await cardFits(2));
+          }
+        }
+      }
+      await at("card-queue");
+      const answers = page.locator(".f-ask button");
+      check("the recording terms are available and two more questions wait", (await words(".f-ask")).includes("60 minutes") && await words(".f-waiting") === "2 more waiting");
+      const terms = page.locator(".f-ask-text");
+      await terms.press("End");
+      await wait();
+      check("the keyboard reaches the last recording term with both answers still visible", await terms.evaluate(part =>
+        document.activeElement === part && part.scrollHeight > part.clientHeight && part.scrollHeight - part.clientHeight - part.scrollTop < 2) && await cardFits(2));
+      await answers.last().press("Escape");
+      check("Escape on Agree declines only this recording", await asked('["answerRecording","r",false]') && await words(".f-waiting") === "1 more waiting");
+      await answers.last().click();
+      check("the new knock takes no press meant for the previous question", !await asked("answerKnock"));
+      await wait();
+      await answers.first().press("Enter");
+      await wait();
+      check("declining a knock advances to speaking permission", await asked('["answerKnock","k",false]') && await cardFits(2) &&
+        await page.locator(".f-waiting").count() === 0 && await answers.last().innerText() === "Let them speak");
+      await answers.last().press("Escape");
+      check("nothing was granted by closing the queue", (await wishes()).join() === '["answerRecording","r",false],["answerKnock","k",false],["answerSpeaking","s",false]');
+      for (const [state, no] of [["camera-card", "deviceProblem camera blocked"], ["mic-card", "trouble micAfterLoss"]]) {
+        await at(state);
+        await answers.last().press("Escape");
+        check(state + " Escape keeps the device off", (await wishes()).join() === JSON.stringify(["putAway", no]));
+      }
+      await at("share-card");
+      await answers.last().press("Escape");
+      check("Esc never shows a paused screen to new people", (await wishes()).length === 0 && await cardFits(2));
+    } finally { await page.setViewportSize(desktop); }
+  },
+  async "finishing a card or a status choice"() {
+    await at("free-desk");
+    await button("Not now", ".f-ask").press("Enter");
+    check("Not now dismisses only this desk", await asked('["putAway","freeDesk d1"]') && !await asked("takeDesk") && await page.locator(".f-ask").count() === 0);
+    await at("voice-alone");
+    await button("Close", ".f-ask").click();
+    check("voice trouble can be closed without retrying", await page.locator(".f-ask").count() === 0 && !await asked("tryVoiceAgain"));
+    await at("voice-appointment");
+    check("alone the appointment comes first", await button(/Project meeting/, ".f-now").isVisible() && await page.locator(".f-ask").count() === 0);
+    await at("editing");
+    check("editing has neither an appointment nor its travel button", await page.locator("button.f-now-words").count() === 0 && await button("Go to the room", ".k-bar").count() === 0);
+    await at("me");
+    await button("Busy", ".k-panel .k-page").press("Enter");
+    check("Me closes after Busy and announces the choice", await panels() === 0 && await asked('["setMyState","busy"]') &&
+      (await words(".k-confirmation")).includes("You are now shown as Busy"));
+    for (const state of ["lost", "elsewhere"]) {
+      await at(state);
+      await button("Close", ".f-ask").click();
+      check(state + " closes without moving or reconnecting the session", await page.locator(".f-ask").count() === 0 && (await wishes()).length === 0);
+      await page.locator(".f-connection button").click();
+      check(state + " can be reopened", await cardFits(2));
+    }
+  },
+  async "an incoming card leaves a typed message and its focus alone"() {
+    try {
+      for (const size of [desktop, phone]) {
+        await page.setViewportSize(size);
+        await at("chat");
+        const field = page.locator(".f-write :is(input, textarea)");
+        await field.fill("still typing");
+        await change("() => ({ matters: [{ kind: 'knock', id: 'k', name: 'Ann' }] })");
+        await wait();
+        await page.keyboard.type(" here");
+        check(`${size.width} the caret stays in the draft and the knock still waits`, await field.evaluate(el => document.activeElement === el) &&
+          await field.inputValue() === "still typing here" && await cardFits(2) && !await asked("answerKnock"));
       }
     } finally { await page.setViewportSize(desktop); }
   },
@@ -271,7 +392,16 @@ const parts = {
   },
   async "a time that I chose myself and that is taken"() {
     await at("book");
-    await page.locator(".f-line .k-answer, .f-line label", { hasText: "11:30" }).first().click();
+    const chosenTime = page.locator(".f-line .k-answer, .f-line label", { hasText: "11:30" }).filter({ visible: true }).first();
+    // The room overview and its time controls can stand on different pages.
+    for (let turn = 0; !await chosenTime.count() && turn < 10; turn += 1) {
+      const next = button("Next", ".k-panel .k-page-turner");
+      if (await next.count() === 0 || await next.getAttribute("aria-disabled") === "true") break;
+      await next.click();
+      await wait(100);
+    }
+    await chosenTime.click();
+    check("the booking starts at my chosen time", (await words(".k-panel > footer")).includes("11:30"));
     await change(`(state) => ({ booking: { ...state.booking, rooms: { state: "ready", items: state.booking.rooms.items.map((room, at) => at === 0 ? { ...room, taken: [...room.taken, { fromMs: state.booking.dayMs + 11.5 * ${HOUR_MS}, toMs: state.booking.dayMs + 12.5 * ${HOUR_MS} }] } : room) } } })`);
     await wait();
     await page.locator(".k-panel > footer").getByRole("button", { name: /Book/ }).click({ force: true });
@@ -280,14 +410,19 @@ const parts = {
   async "furnishing"() {
     await at("furnish");
     await change("(state) => ({ furnish: { ...state.furnish, changed: true } })");
-    await wait(100);
     const close = page.locator(".k-panel > header").getByRole("button", { name: "Close" });
-    await close.click();
-    await wait(100);
-    check("closing unsaved work asks", await page.locator(".k-question").count() === 1);
-    await close.click();
-    await wait(100);
-    check("a second Close throws nothing away", !await asked('"stop"') && await panels() === 1, String(await wishes()));
+    const question = page.getByRole("dialog", { name: "Keep the room like this?" });
+    for (let press = 1; press <= 2; press++) {
+      await close.click();
+      await question.waitFor();
+      const stops = (await wishes()).filter(wish => wish === '["furnish","stop"]').length;
+      check(`Close ${press} asks the owner's guard to stop furnishing`, stops === press && await page.locator(".k-question").count() === 0 && await panels() === 1, String(await wishes()));
+      if (press === 1) await question.getByRole("button", { name: "Close" }).click();
+      else await page.keyboard.press("Escape");
+      await question.waitFor({ state: "hidden" });
+      check(`dismissing question ${press} keeps unsaved work`, !await asked('["furnish","save"]') && !await asked('["open",null]') &&
+        await panels() === 1 && await page.evaluate(() => window.frameStore.get().furnish?.changed === true), String(await wishes()));
+    }
   },
   async "the map knows which part of it is free"() {
     await at("desk");

@@ -20,7 +20,7 @@ export function MePanel() {
   const say = useWords(), wishes = useWishes(), { low } = useRoom(), me = useFrame((state) => state.me), close = () => wishes.open(null);
   return <Panel title={say("rail.me")} sub={low ? undefined : [me.name, me.job].filter(Boolean).join(" · ")} onClose={close}><Pages count="pages">
     <h3 className="f-heading">{say("me.freeOrBusy")}</h3>
-    {MY_STATES.map((state) => <ListRow key={state} picture={<StateIcon state={state} />} name={say(PERSON_STATE_WORDS[state])} chosen={state === me.state} after={state === me.state && <Icon name="tick" />} onPress={() => wishes.setMyState(state)} />)}
+    {MY_STATES.map((state) => <ListRow key={state} picture={<StateIcon state={state} />} name={say(PERSON_STATE_WORDS[state])} chosen={state === me.state} after={state === me.state && <Icon name="tick" />} onPress={() => { wishes.setMyState(state); close(); }} />)}
     <div className="f-two">
       {me.hasDesk && me.atDesk && <Button icon="desk" word={say("desk.giveBack")} onPress={() => wishes.giveDeskBack()} />}
       {me.hasDesk && !me.atDesk && <Button icon="desk" word={say("me.goToMyDesk")} onPress={() => wishes.goToMyDesk()} />}

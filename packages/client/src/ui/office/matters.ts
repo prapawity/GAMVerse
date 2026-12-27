@@ -56,7 +56,7 @@ export function mattersOf(source: MattersSource): readonly Matter[] {
   // One sentence about one mic: the one that watches it knows more than the last refusal.
   if (device?.device === "mic" && voice.ownMic?.kind === "ownMic") { /* said above */ }
   else if (device) add({ kind: "deviceProblem", ...device });
-  else if (lastVoice) trouble("voice", voiceNews(lastVoice));
+  else if (lastVoice) add({ kind: "trouble", id: "voice", voiceLine: true, text: voiceNews(lastVoice) });
   add(voice.line && voiceMatter(voice.line));
 
   if (recording.pendingConsent) add({ kind: "recordAsk", id: recording.pendingConsent.requestId, name: recording.pendingConsent.requesterName });
@@ -104,7 +104,8 @@ export function mattersOf(source: MattersSource): readonly Matter[] {
 /** The name under which the frame puts a matter away; the same as its wish `putAway` says. */
 export function awayName(matter: Matter): string {
   switch (matter.kind) {
-    case "wave": case "followed": return `${matter.kind} ${matter.id}`;
+    case "freeDesk": return `freeDesk ${matter.desk}`;
+    case "news": case "wave": case "followed": return `${matter.kind} ${matter.id}`;
     case "noAnswer": return `noAnswer ${matter.person}`;
     case "deviceProblem": return `deviceProblem ${matter.device} ${matter.why}`;
     case "trouble": return `trouble ${matter.id}`;

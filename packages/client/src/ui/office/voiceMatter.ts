@@ -15,6 +15,6 @@ export function voiceMatter({ text, actions }: VoiceNoticeView): Matter {
   // Nothing is wrong, the others have only gone for a moment.
   if (text === "voiceLine.micAlone") return { kind: "news", id: "micAlone", icon: "mic", text: [text], act: { icon: "close", word: ["voiceLine.leaveOff"], wish: ["putAway", `trouble ${MIC_AFTER_LOSS_ID}`] } };
   const act = actions.includes("tryNow") ? { act: TRY_NOW } : {};
-  // Only here the person has to do something: the others end by themselves.
-  return text === "voiceLine.blocked" ? { kind: "trouble", id: "voiceBlocked", text: [text], ...act } : { kind: "news", id: "voiceLost", icon: "line", text: [text], ...act };
+  // A line failure can wait for an appointment. Never defer a decision about publishing the mic.
+  return text === "voiceLine.blocked" ? { kind: "trouble", id: "voiceBlocked", voiceLine: true, text: [text], ...act } : { kind: "news", id: "voiceLost", voiceLine: true, icon: "line", text: [text], ...act };
 }

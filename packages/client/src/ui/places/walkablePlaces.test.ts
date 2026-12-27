@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { campusWorldFromConfig, generateVillage, isPositionWalkable, teamHouses, TEN_TEAM_VILLAGE_VARIANT } from "@gammyverse/shared";
-import { walkablePlaces } from "./walkablePlaces";
+import { destinationPlaceName, walkablePlaces } from "./walkablePlaces";
 
 for (const [teamCount, peoplePerTeam] of [[2, 4], [8, 8], [10, 10]] as const) test(`${teamCount} teams of ${peoplePerTeam}: every shared place, meeting room and team house is in the list once, and no desk`, () => {
   const { layout } = generateVillage({ teamCount, peoplePerTeam, seed: 1 }), places = walkablePlaces(layout), of = (kind: string) => places.filter((place) => place.kind === kind);
@@ -50,4 +50,25 @@ test("legacy destinations retain their original ids and zone centres except the 
     const arrivesHere = arrival && Math.abs(arrival.x - zone.x) <= zone.width / 2 && Math.abs(arrival.z - zone.z) <= zone.depth / 2;
     assert.deepEqual(place.at, arrivesHere ? arrival : { x: zone.x, z: zone.z });
   }
+});
+
+test("directions keep the distinct named doorway while the walk is active", () => {
+  const { layout } = generateVillage({ teamCount: 10, peoplePerTeam: 14, teamNames: ["Sales"], variant: TEN_TEAM_VILLAGE_VARIANT, seed: 7 });
+  const places = walkablePlaces(layout,"en"), team = places.find(place=>place.id==="team-1")!, meeting=places.find(place=>place.id==="team-1-table")!;
+  assert.equal(destinationPlaceName(team.at,places),"Team 01 · Sales");
+  assert.equal(destinationPlaceName(meeting.at,places),"Meeting room 01 · Sales");
+  assert.equal(destinationPlaceName(null,places),undefined);
+  assert.equal(destinationPlaceName({x:0,z:0},places),undefined);
+});
+
+test("named walk messages remain scoped to paired team and meeting destinations", () => {
+  const legacy = generateVillage({teamCount:3,peoplePerTeam:4,seed:7}).layout;
+  const oldPlaces = walkablePlaces(legacy,"en");
+  for(const place of oldPlaces)assert.equal(destinationPlaceName(place.at,oldPlaces),undefined);
+  const paired = generateVillage({teamCount:10,peoplePerTeam:14,variant:TEN_TEAM_VILLAGE_VARIANT,seed:7}).layout;
+  const places = walkablePlaces(paired,"en");
+  const square = places.find(place=>place.kind==="shared")!;
+  assert.equal(destinationPlaceName(square.at,places),undefined);
+  const team = places.find(place=>place.id==="team-1")!;
+  assert.equal(destinationPlaceName(team.at,places),team.name);
 });

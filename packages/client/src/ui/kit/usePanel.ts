@@ -10,10 +10,12 @@ let listening = false;
 
 /** What opens takes the focus, Esc closes it, and the focus returns to where it was. */
 export function useOpened(part: RefObject<HTMLElement | null>, onClose: () => void): void {
-  const close = useRef(onClose);
+  const close = useRef(onClose), returnTo = useRef<Element | null>(null);
   useLayoutEffect(() => { close.current = onClose; });
   useLayoutEffect(() => {
-    const opener = document.activeElement;
+    // Replaying a layout effect can leave focus on the title while the opener is hidden.
+    if (!part.current?.contains(document.activeElement)) returnTo.current = document.activeElement;
+    const opener = returnTo.current;
     (part.current?.querySelector<HTMLElement>(FIRST_FOCUS) ?? part.current?.querySelector<HTMLElement>(TITLE))?.focus({ preventScroll: true });
     if (!listening) { listening = true; window.addEventListener("keydown", escape.press); }
     const forget = escape.add(() => close.current());
@@ -21,7 +23,13 @@ export function useOpened(part: RefObject<HTMLElement | null>, onClose: () => vo
     return () => {
       forget();
       const focus = document.activeElement, back = focusAfterClosing({ inPanel: Boolean(opened?.contains(focus)), onNothing: !focus || focus === document.body }, opener instanceof HTMLElement && opener.isConnected && opener !== document.body);
-      if (back === "opener") (opener as HTMLElement).focus({ preventScroll: true });
+      if (back === "opener") {
+        const target = opener as HTMLElement;
+        target.focus({ preventScroll: true });
+        if (document.activeElement !== target) requestAnimationFrame(() => {
+          if (document.activeElement === document.body && target.isConnected) target.focus({ preventScroll: true });
+        });
+      }
     };
   }, [part]);
 }

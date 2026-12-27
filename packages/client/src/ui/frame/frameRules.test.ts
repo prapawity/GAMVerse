@@ -158,3 +158,25 @@ test("faces in place of the map are as large as the room allows, and never too s
   const crowd = largeGrid(1200, 700, 60); assert.ok(crowd.places < 60 && crowd.places >= 20);
   assert.equal(largeGrid(350, 600, 4).columns, 1);
 });
+
+test("short conversation tools are limited to low landscape phones", async () => {
+  const { isShortPhoneLandscape } = await import("./frameRoom");
+  assert.equal(isShortPhoneLandscape({phone:true,low:true},667,375),true);
+  assert.equal(isShortPhoneLandscape({phone:true,low:true},320,650),false);
+  assert.equal(isShortPhoneLandscape({phone:true,low:false},390,844),false);
+  assert.equal(isShortPhoneLandscape({phone:false,low:true},844,390),false);
+});
+
+
+test("compact phone tools cover tight low portraits while preserving usual phones and desktop", async () => {
+  const { hasCompactPhoneTools } = await import("./frameRoom");
+  for (const [width,height] of [[320,650],[360,740],[667,375]]) assert.equal(hasCompactPhoneTools(frameRoom(width,height,125),width,height),true);
+  for (const [width,height] of [[390,844],[1440,900],[844,390]]) assert.equal(hasCompactPhoneTools(frameRoom(width,height,125),width,height),false);
+});
+
+test("short phone talk actions are unavailable after a room connection is lost or taken over", async () => {
+  const { shortPhoneTalkActionsAvailable } = await import("./shortPhoneTalkTools");
+  for (const state of ["fine","weak"] as const) assert.equal(shortPhoneTalkActionsAvailable(true,state),true);
+  for (const state of ["lost","elsewhere"] as const) assert.equal(shortPhoneTalkActionsAvailable(true,state),false);
+  assert.equal(shortPhoneTalkActionsAvailable(false,"fine"),false);
+});

@@ -36,7 +36,9 @@ Offices open in 2D unless you chose 3D on this device. You can walk and furnish 
 
 ### A village for 140 people
 
-In **Make a new office**, choose **Village**, enter **140 people** and **10 teams**, then name the teams. Five pairs of team houses share paths to the square. Each team has 14 desks and a separate meeting room with 14 seats. Under **Rooms → Walk somewhere**, choose the team to walk to its desks or the meeting room to join the meeting. Locking the meeting room leaves the desks accessible. Creating this layout leaves saved offices unchanged.
+In **Make a new office**, press **Use 10 teams of 14**. The button selects Village and fills in the numbers. You can still edit the names or change the layout before you press **Make the office**. The preview shows the five pairs of team houses and the paths from the square. Each team has 14 desks and a separate meeting room with 14 seats.
+
+Look for the same team number, 01–10, on the map and in **Rooms**. On a phone, open **Menu** and choose **Rooms and places** to go straight to **Walk**. Search by name or number in **Walk somewhere**. Choose the team for its desks or the meeting room to join a meeting. **Book a room** shows how many seats the room has. Locking the meeting room leaves the desks accessible. Creating this layout leaves saved offices unchanged.
 
 ## Features in this repository
 

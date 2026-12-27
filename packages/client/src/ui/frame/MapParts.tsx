@@ -1,3 +1,4 @@
+import { showChairTool } from "./chairTravel";
 import { DeskMapShortcut } from "./DeskMapShortcut";
 import { useWords } from "../words/useWords";
 import { Button, Icon } from "../kit";
@@ -7,14 +8,15 @@ import { speak } from "./said";
 /** At the lower right corner of the map, where the thumb of a phone reaches: the quick way to travel. */
 export function MapTools() {
   const say = useWords(), wishes = useWishes(), { phone, tight, low } = useRoom(), chair = useFrame((state) => state.map.chairRide), view = useFrame((state) => state.map.view), whole = useFrame((state) => state.map.whole), furnishing = useFrame((state) => state.furnish !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere");
+  const showChair = useFrame(state => showChairTool(state.matters));
   const hasDeskReturn = useFrame(state => state.me.hasDesk && !state.me.atDesk);
   if (whole || furnishing || offline) return null;
   const desk = hasDeskReturn && !(phone && low) ? <div className="f-desk-return" data-covers-map><DeskMapShortcut /></div> : null;
-  if (!chair && view === "2d") return desk;
+  if ((!chair || !showChair) && view === "2d") return desk;
   const riding = chair?.state === "riding";
   return <>{phone ? desk : null}<div className="f-map-tools" role="group" aria-label={say("map.tools")} data-covers-map={phone && !tight ? undefined : true}>
     {view !== "2d" && <Button icon="map" word={say("menu.fromAbove")} after={view === "eyes" && !phone ? <kbd>Esc</kbd> : undefined} onPress={() => wishes.setView("2d")} />}
-    {chair && <Button icon={riding ? "walk" : "chair"} word={say(riding ? "chair.walk" : "chair.roll")} words={[say("chair.walk"), say("chair.roll")]} sub={!phone && chair.state !== "unavailable" ? say(riding ? "step.standHint" : "step.seatHint") : undefined} why={chair.state === "unavailable" ? chair.why : undefined} after={phone || chair.state === "unavailable" ? undefined : <kbd>Shift</kbd>} onPress={() => wishes.setChairRide(!riding)} />}
+    {chair && showChair && <Button icon={riding ? "walk" : "chair"} word={say(riding ? "chair.walk" : "chair.roll")} words={[say("chair.walk"), say("chair.roll")]} why={chair.state === "unavailable" ? chair.why : undefined} onPress={() => wishes.setChairRide(!riding)} />}
     {!phone && desk}
   </div></>;
 }

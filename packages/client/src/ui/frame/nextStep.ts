@@ -1,3 +1,4 @@
+import { journeyPresentation } from "./chairTravel";
 import type { IconName } from "../kit/icons";
 import { clock, minutesUntil } from "./clock";
 import type { Appointment, FrameState, Matter, PanelName } from "./frameState";
@@ -46,7 +47,7 @@ const PROBLEMS = {
 } as const satisfies Record<"mic" | "camera", Record<string, Said>>;
 const PROBLEM_HELP = { blocked: ["step.allowHelp"], missing: ["step.missingHelp"], inUse: ["step.inUseHelp"] } as const satisfies Record<string, Said>;
 
-function ofMatter(matter: Matter): Step {
+function ofMatter(matter: Matter, rolling = false): Step {
   switch (matter.kind) {
     case "soundHeld": return step({ kind: matter.kind, icon: "sound", off: true, look: "problem", asks: true, text: ["step.soundHeld"], sub: [["step.soundHeldHelp"]], main: act("sound", ["step.soundOn"], "unlockSound") });
     case "deviceProblem": return step({ kind: matter.kind, of: `${matter.device} ${matter.why}`, icon: matter.device, off: true, look: "problem", asks: true, text: PROBLEMS[matter.device][matter.why], sub: [PROBLEM_HELP[matter.why]], main: act("turn", ["tryAgain"], "tryDeviceAgain", matter.device), others: [act("close", ["notNow"], "putAway", `deviceProblem ${matter.device} ${matter.why}`)] });
@@ -62,8 +63,8 @@ function ofMatter(matter: Matter): Step {
     case "locked": return step({ kind: matter.kind, of: matter.room, icon: "lock", text: ["step.locked", { name: matter.name }], sub: [["step.lockedHelp"]], main: act("hand", ["door.knock"], "knock", matter.room) });
     case "calling": return step({ kind: matter.kind, of: matter.id, icon: "bell", text: [matter.inRoom ? "meet.asked" : "step.calling", { name: matter.name }], sub: [["step.callUntil", { time: clock(matter.untilMs) }]], main: act("close", ["call.stop"], "stopCalling", matter.id) });
     case "knocking": return step({ kind: matter.kind, of: matter.room, icon: "clock", text: ["step.knocking", { name: matter.name }], sub: [["step.knockingHelp"]], main: act("close", ["step.stopKnocking"], "stopKnocking", matter.room) });
-    case "walkingTo": return step({ kind: matter.kind, of: matter.person, icon: "walk", text: ["step.walkingTo", { name: matter.name }], sub: [["step.walkingHelp"]], brief: { text: ["step.walkingTo", { name: matter.name }], sub: [] }, main: act("close", ["walk.stop"], "stopWalking") });
-    case "walking": return step({ kind: matter.kind, icon: "walk", text: matter.to ? ["step.walkingPlace", { name: matter.to }] : ["step.walking"], sub: [["step.walkingHelp"]], brief: { text: matter.to ? ["step.walkingPlace", { name: matter.to }] : ["step.walking"], sub: [] }, main: act("close", ["walk.stop"], "stopWalking") });
+    case "walkingTo": return step({ kind: matter.kind, of: matter.person, ...journeyPresentation(matter.name, rolling, true) });
+    case "walking": return step({ kind: matter.kind, ...journeyPresentation(matter.to, rolling) });
     case "following": return step({ kind: matter.kind, of: matter.person, icon: "walk", text: ["step.following", { name: matter.name }], sub: [["step.walkingHelp"]], brief: { text: ["step.following", { name: matter.name }], sub: [] }, main: act("close", ["people.stopFollowing"], "follow", null) });
     case "followed": return step({ kind: matter.kind, of: matter.id, icon: "people", text: ["step.followed", { name: matter.name }], sub: [], main: act("close", ["step.notFollowed"], "stopFollower", matter.id), others: [away(`followed ${matter.id}`)] });
     case "speech": return step({ kind: matter.kind, of: matter.id, icon: "sound", look: "live", text: ["step.speech", { name: matter.name }], sub: [], main: act("close", ["step.stopHearing"], "stopHearingSpeech", matter.id) });
@@ -110,7 +111,7 @@ function ofNothing({ office, me, appointments }: FrameState): Step {
 
 /** Everything that is true now, the most important first. There is always at least one. */
 export function steps(state: FrameState): readonly Step[] {
-  const { line, audience, furnish, matters, nowMs } = state, found: Step[] = matters.map(ofMatter);
+  const { line, audience, furnish, matters, nowMs } = state, found: Step[] = matters.map(matter => ofMatter(matter, state.map.chairRide?.state === "riding"));
   if (line.state === "lost") {
     const seconds = line.nextTryAtMs === null ? 0 : Math.ceil((line.nextTryAtMs - nowMs) / 1000);
     found.push(step({ kind: "lost", icon: "clock", text: ["line.try", { number: line.tries }], sub: seconds > 0 ? [["line.nextTry", { seconds }]] : [] }));

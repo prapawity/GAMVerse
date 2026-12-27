@@ -778,3 +778,128 @@ test("analog acceleration and gentle direction changes share one reserve, while 
   const outside = replayManualRuns({ x: 0, z: 0 }, turns, roomMap, world, 500, MANUAL_PREDICTION_LIMIT_MS);
   assert.ok(outside.x < 2.1, "continuous turn replay still waits at the meeting entrance");
 });
+
+test("manual takeover of an active automatic chair predicts walking until its first command ACK, without changing the live chair pose", () => {
+  const walking = office(), automatic = office(), manualChair = office();
+  Object.assign(automatic.people().get("me")!, { rollingChair: true });
+  Object.assign(manualChair.people().get("me")!, { rollingChair: true });
+  automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+  for (const h of [walking, automatic, manualChair]) {
+    h.send(forward, 0);
+    h.send(forward, 60);
+  }
+  assert.equal(automatic.draw(100).x, walking.draw(100).x);
+  assert.equal(manualChair.draw(100).x, walking.draw(100).x * 2);
+  assert.equal((automatic.draw(100) as { rollingChair?: boolean }).rollingChair, true, "the server still owns the visible seated state");
+  automatic.news(0.315, 0);
+  walking.news(0.315, 0);
+  assert.equal(automatic.draw(150).x, walking.draw(150).x, "an older ACK cannot restore chair prediction");
+  // Settle the same acknowledged stop in all histories before measuring a
+  // NEW press. This removes old prediction/pacing offsets from the comparison.
+  for (const h of [walking, automatic, manualChair]) {
+    h.news(0.63, 2);
+    h.draw(180);
+    h.send(stop, 200);
+    h.news(0.63, h.sent.at(-1)!.moveSeq!);
+    assert.equal(h.draw(220).x, 0.63);
+    h.send(forward, 260);
+  }
+  const footDistance = walking.draw(340).x - 0.63;
+  const automaticDistance = automatic.draw(340).x - 0.63;
+  const chairDistance = manualChair.draw(340).x - 0.63;
+  assert.ok(footDistance > 0, "the next press really moves");
+  assert.equal(automaticDistance, chairDistance, "the takeover ACK restores confirmed manual-chair speed for the next press");
+  assert.ok(Math.abs(automaticDistance - footDistance * 2) < 1e-9);
+});
+
+test("a finished automatic journey or a new session cannot turn an idle manual chair into foot prediction", () => {
+  for (const finish of ["arrived", "cancelled", "blocked", "unreachable", "reset"] as const) {
+    const h = office(), chair = office();
+    h.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+    if (finish === "reset") h.movement.reset("me");
+    else h.movement.journeyStarted({ status: finish, destination: { x: 20, z: 0 } });
+    for (const one of [h, chair]) {
+      Object.assign(one.people().get("me")!, { rollingChair: true });
+      one.send(forward, 0);
+    }
+    assert.equal(h.draw(100).x, chair.draw(100).x, finish);
+  }
+});
+
+for (const event of ["return-to-desk", "auto-move"] as const) {
+  test(`${event} replacement preserves automatic-chair takeover speed before a new started reply`, () => {
+    for (const prepare of [false, true]) {
+      const automatic = office(), walking = office();
+      Object.assign(automatic.people().get("me")!, { rollingChair: true });
+      automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+      if (prepare) automatic.movement.startTravel();
+      automatic.movement.action(automatic.room, event, event === "auto-move" ? { x: 30, z: 0 } : { deskId: "mine" }, 0);
+      for (const h of [automatic, walking]) { h.send(forward, 10); h.send(forward, 70); }
+      assert.equal(automatic.draw(110).x, walking.draw(110).x, `prepare=${prepare}`);
+      assert.equal((automatic.draw(110) as { rollingChair?: boolean }).rollingChair, true, "the old seated snapshot stays authoritative");
+    }
+  });
+}
+
+test("standalone travel preparation keeps an active ride's takeover context but never invents one for a manual chair", () => {
+  const automatic = office(), walking = office(), manualChair = office();
+  for (const h of [automatic, manualChair]) Object.assign(h.people().get("me")!, { rollingChair: true });
+  automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+  for (const h of [automatic, manualChair, walking]) { h.movement.startTravel(); h.send(forward, 10); }
+  assert.equal(automatic.draw(110).x, walking.draw(110).x);
+  assert.equal(manualChair.draw(110).x, walking.draw(110).x * 2);
+});
+
+test("terminal cancellation and reset discard replacement context before genuine manual-chair steering", () => {
+  for (const end of ["terminal", "reset"] as const) {
+    const h = office(), manualChair = office();
+    h.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+    h.movement.action(h.room, "auto-move", { x: 30, z: 0 }, 0);
+    if (end === "terminal") h.movement.journeyStarted({ status: "cancelled" });
+    else h.movement.reset("me");
+    for (const one of [h, manualChair]) { Object.assign(one.people().get("me")!, { rollingChair: true }); one.send(forward, 10); }
+    assert.equal(h.draw(110).x, manualChair.draw(110).x, end);
+  }
+});
+
+
+test("replacement also retains automatic provenance during an already unacknowledged foot takeover", () => {
+  const automatic = office(), walking = office();
+  Object.assign(automatic.people().get("me")!, { rollingChair: true });
+  automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+  for (const h of [automatic, walking]) {
+    h.send(forward, 0);
+    h.draw(100);
+    h.movement.startTravel();
+    h.movement.action(h.room, "auto-move", { x: 30, z: 0 }, 110);
+    h.send(forward, 120);
+  }
+  assert.equal(automatic.draw(220).x, walking.draw(220).x);
+});
+
+test("a matching desk lookup refusal before route selection keeps the previous automatic-chair ride for manual takeover", () => {
+  const automatic = office(), walking = office();
+  Object.assign(automatic.people().get("me")!, { rollingChair: true });
+  automatic.movement.journeyStarted({ status: "started", requestId: "old-ride", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+  automatic.movement.startTravel();
+  automatic.movement.action(automatic.room, "return-to-desk", { deskId: "mine", requestId: "new-desk" }, 0);
+  automatic.movement.journeyStarted({ status: "unreachable", message: "Desk lookup is busy.", requestId: "new-desk" });
+  for (const h of [automatic, walking]) h.send(forward, 10);
+  assert.equal(automatic.draw(110).x, walking.draw(110).x);
+});
+
+test("a real refused replacement clears the old ride regardless of its request ID, while manual chairs stay manual", () => {
+  for (const requestId of ["new-desk", "different-route"]) {
+    const h = office(), chair = office();
+    h.movement.journeyStarted({ status: "started", requestId: "old-ride", lastMoveSeq: 0 });
+    h.movement.action(h.room, "return-to-desk", { deskId: "mine", requestId: "new-desk" }, 0);
+    h.movement.journeyStarted({ status: "unreachable", aim: "desk", reason: "in-the-way", requestId });
+    for (const one of [h, chair]) { Object.assign(one.people().get("me")!, { rollingChair: true }); one.send(forward, 10); }
+    assert.equal(h.draw(110).x, chair.draw(110).x, requestId);
+  }
+  const manual = office(), chair = office();
+  manual.movement.action(manual.room, "return-to-desk", { deskId: "mine", requestId: "new-desk" }, 0);
+  manual.movement.journeyStarted({ status: "unreachable", message: "Desk lookup is busy.", requestId: "new-desk" });
+  for (const h of [manual, chair]) { Object.assign(h.people().get("me")!, { rollingChair: true }); h.send(forward, 10); }
+  assert.equal(manual.draw(110).x, chair.draw(110).x);
+});

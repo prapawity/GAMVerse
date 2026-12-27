@@ -1,3 +1,4 @@
+import "./rollingCard.css";
 import { useRef, type ReactNode } from "react";
 import { lostWords } from "./audience";
 import { keepSame } from "./frameStore";
@@ -10,10 +11,10 @@ import { meaningOf } from "./heldSentence";
 import { speak, speakAll, type Said } from "./said";
 import type { Act } from "./nextStep";
 
-interface AskCardProps { icon: IconName; off?: boolean; title: string; /** Each stands on a line of its own. */ texts?: readonly string[]; alarm?: boolean; children: ReactNode }
+interface AskCardProps { icon: IconName; off?: boolean; title: string; /** Each stands on a line of its own. */ texts?: readonly string[]; alarm?: boolean; rolling?: boolean; label?: string; children: ReactNode }
 
-function AskCard({ icon, off, title, texts = [], alarm, children }: AskCardProps) {
-  return <section className={`k-card f-ask${alarm ? " is-alarm" : ""}`} role={alarm ? "alert" : "status"} data-covers-map>
+function AskCard({ icon, off, title, texts = [], alarm, rolling, label, children }: AskCardProps) {
+  return <section className={`k-card f-ask${alarm ? " is-alarm" : ""}${rolling ? " is-rolling" : ""}`} role={alarm ? "alert" : "status"} aria-label={label} data-covers-map>
     <span className="f-ask-picture"><Icon name={icon} off={off} size="m" /></span>
     <div><h2>{title}</h2>{texts.filter(Boolean).map((text) => <p key={text}>{text}</p>)}</div>
     <div className="f-ask-acts">{children}</div>
@@ -24,7 +25,7 @@ function AskCard({ icon, off, title, texts = [], alarm, children }: AskCardProps
 export function StepCard() {
   const say = useWords();
   const wishes = useWishes();
-  const { phone } = useRoom();
+  const { phone, low, tight } = useRoom();
   const step = useCardStep();
   const main = useMainPlace();
   const line = useFrame((state) => state.line.state);
@@ -35,7 +36,9 @@ export function StepCard() {
   if (line === "elsewhere") return <AskCard alarm icon="screen" title={say("step.elsewhere")} texts={[say("step.elsewhereHelp")]}><Button kind="main" icon="tick" word={say("step.useHere")} onPress={() => wishes.useHere()} /></AskCard>;
   if (!step) return null;
   const button = (act: Act, kind: "main" | "quiet") => <Button key={act.wish.join(" ")} kind={kind} icon={act.icon} word={speak(say, act.word)} onPress={() => safely(() => grant(wishes, act.wish))} />;
-  return <AskCard icon={step.icon} off={step.off} alarm={step.look === "problem"} title={speak(say, step.text)} texts={[speakAll(say, step.sub)]}>
+  const rolling = phone && step.icon === "chair" && step.main?.wish[0] === "stopWalking";
+  const title = speak(say, step.text);
+  return <AskCard rolling={rolling} label={rolling && low && !tight ? title : undefined} icon={step.icon} off={step.off} alarm={step.look === "problem"} title={rolling && low && !tight ? say("step.rolling") : title} texts={rolling ? [] : [speakAll(say, step.sub)]}>
     {others.map((act) => button(act, "quiet"))}
     {step.main && button(step.main, main === "card" || phone ? "main" : "quiet")}
   </AskCard>;

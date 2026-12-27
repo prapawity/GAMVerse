@@ -4,3 +4,8 @@ packages:
 allowBuilds:
   esbuild: true
   msgpackr-extract: false
+
+# Only the service-worker build (workbox-build) uses these. The versions it asks for have open advisories.
+overrides:
+  "glob@>=9 <13.0.7": "^13.0.7"
+  "minimatch@>=7 <11.0.8": "^11.0.8"

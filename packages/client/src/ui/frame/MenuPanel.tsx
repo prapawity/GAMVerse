@@ -14,20 +14,24 @@ export function MenuPanel() {
   const say = useWords(), wishes = useWishes(), { phone, low, tight } = useRoom(), may = useFrame((state) => state.may), { view, has3d, behindMe } = useFrame((state) => state.map), inTalk = useFrame((state) => state.talk !== null);
   const talkTools = useShortPhoneTalkTools();
   const places = useFrame((state) => state.places), roomsEntry = phoneRoomsEntry(phone, places);
-  const tool = (icon: IconName, word: string, onPress: () => void) => <Button wide="start" icon={icon} word={word} onPress={onPress} />;
+  const me = useFrame(state => state.me);
+  const hasDeskReturn = me.hasDesk && !me.atDesk;
+  const deskInHeader = phone && low && !tight;
+  const tool = (icon: IconName, word: string, onPress: () => void, shortcut?: string) => <Button wide="start" icon={icon} word={word} after={!phone && shortcut ? <kbd>{shortcut}</kbd> : undefined} onPress={onPress} />;
   // Large letters: the group is longer than a page, so its tools turn the page one by one.
   const group = (title: string, part: ReactElement<{ children: ReactNode }>): ReactNode => {
     const [first, ...rest] = Children.toArray(part.props.children), alone = low || tight;
     return [<section key={title} className="f-group"><h3>{title}</h3>{alone ? first : part}</section>, ...(alone ? rest : [])];
   };
-  return <Panel title={say("rail.menu")} onClose={() => wishes.open(null)}><MenuItems scroll={talkTools !== null}>
+  return <Panel title={say("rail.menu")} beside={hasDeskReturn && deskInHeader ? <Button icon="desk" word={say("me.goToMyDesk")} onPress={() => wishes.goToMyDesk()} /> : undefined} onClose={() => wishes.open(null)}><MenuItems scroll={talkTools !== null}>
+    {hasDeskReturn && !deskInHeader && tool("desk", say("me.goToMyDesk"), wishes.goToMyDesk, "H")}
     {roomsEntry === "walk" && tool("walk", say("rooms.title"), () => wishes.open("rooms", "walk"))}
     {group(say("menu.lookAround"), <>
-      {tool("map", say("menu.wholeMap"), () => { wishes.open(null); wishes.showWholeMap(true); })}
+      {tool("map", say("menu.wholeMap"), () => { wishes.open(null); wishes.showWholeMap(true); }, "M")}
       {has3d && <Choice<"2d" | "3d"> look="short" name={say("menu.lookAround")} value={view === "2d" ? "2d" : "3d"} onChoose={wishes.setView} answers={[{ value: "2d", word: say("menu.fromAbove") }, { value: "3d", word: say("menu.aroundMe") }]} />}
       {has3d && tool("eye", say(view === "eyes" ? "menu.aroundMe" : "menu.throughMyEyes"), () => wishes.setView(view === "eyes" ? "3d" : "eyes"))}
       <div className="f-two"><Button icon="closer" word={say("menu.closer")} onPress={() => wishes.zoom(1)} /><Button icon="further" word={say("menu.further")} onPress={() => wishes.zoom(-1)} /></div>
-      {tool("pin", say("menu.backToMe"), wishes.backToMe)}
+      {tool("pin", say("menu.backToMe"), wishes.backToMe, "F")}
       {behindMe !== null && <Switch word={say("menu.behindMe")} on={behindMe} onChange={wishes.turnWithMe} />}
     </>)}
     {group(say("menu.goAndDo"), <>

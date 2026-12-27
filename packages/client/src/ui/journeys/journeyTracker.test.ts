@@ -93,3 +93,42 @@ test("a reason of a newer office falls back to the usual one, and a walk that th
   assert.deepEqual(tracker.view.news, { kind: "mapChanged" });
   assert.equal(tracker.view.problem, true);
 });
+
+test("desk requests deduplicate immediately, but a ground press before acknowledgement replaces them", () => {
+  const tracker = new JourneyTracker();
+  assert.equal(tracker.goingToDesk("mine"), false);
+  assert.equal(tracker.ask("home-one", null, "mine"), true);
+  assert.equal(tracker.ask("duplicate", null, "mine"), false);
+  assert.equal(tracker.goingToDesk("mine"), true);
+  assert.equal(tracker.goingToDesk("other"), false);
+  tracker.ask("ground", PRESSED);
+  assert.equal(tracker.goingToDesk("mine"), false);
+  assert.equal(tracker.receive({ status: "started", requestId: "home-one", aim: "desk" }), false);
+  tracker.ask("home-two", null, "mine");
+  assert.equal(tracker.goingToDesk("mine"), true);
+  tracker.receive({ status: "started", requestId: "home-two", aim: "desk" });
+  assert.equal(tracker.ask("duplicate-walking", null, "mine"), false);
+  assert.equal(tracker.goingToDesk("mine"), true);
+  tracker.receive({ status: "arrived", requestId: "home-two", aim: "desk" });
+  assert.equal(tracker.goingToDesk("mine"), false);
+});
+
+test("desk deduplication releases on terminal events, timeout, reset and another request", () => {
+  for (const status of ["cancelled", "arrived", "blocked", "unreachable"] as const) {
+    const tracker = new JourneyTracker();
+    tracker.ask("home", null, "mine");
+    tracker.receive({ status, requestId: "home", aim: "desk" });
+    assert.equal(tracker.goingToDesk("mine"), false, status);
+  }
+  for (const end of ["timeUp", "reset", "stop"] as const) {
+    const tracker = new JourneyTracker();
+    tracker.ask("home", null, "mine");
+    tracker[end]();
+    assert.equal(tracker.goingToDesk("mine"), false, end);
+  }
+  const tracker = new JourneyTracker();
+  tracker.receive({ status: "started", aim: "desk" });
+  assert.equal(tracker.goingToDesk("mine"), true, "server-started home walk");
+  tracker.ask("follow", null);
+  assert.equal(tracker.goingToDesk("mine"), false, "following replaces home immediately");
+});

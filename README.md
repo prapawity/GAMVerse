@@ -32,6 +32,8 @@ Captured from a local Compose stack with one test account, so the voice, multi-u
 4. Walk into a meeting room or next to a teammate. Voice joins automatically; the microphone and camera stay off until you turn them on.
 5. Everything else is in **Menu**: **Invite people**, **Furnish a room**, **Run the office** (members, desks, the map), settings and leaving. **People** and **Rooms** have their own search.
 
+On the map, press `H` or tap **Go to my desk** to walk back to your assigned desk. On a short phone screen, open **Menu** for the same button. Use `F` to bring the view back to you without moving, `P` to find people and `R` to find rooms. These keys use the same positions on Thai and English keyboards. They pause while you type, edit the office, use a panel, look at the whole map or watch a shared screen.
+
 Offices open in 2D unless you chose 3D on this device. You can walk and furnish rooms in 2D while 3D loads. **Through my eyes**, the 3D map editor and the optional 3D character preview also load 3D on demand. On a fresh page, uploaded characters use a named stand-in in 2D until you open the 3D world and return.
 
 ### A village for 140 people

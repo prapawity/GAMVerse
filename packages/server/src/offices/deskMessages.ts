@@ -28,7 +28,7 @@ export class DeskMessages {
     if (!username || !player) return;
     if (this.state.admit?.(client.sessionId) === false) { this.failed(client, requestId, DESK_LOOKUP_BUSY_LABEL); return; }
     this.state.navigationIntent?.(client.sessionId);
-    if (this.pending.has(client.sessionId)) { this.invalidate(client.sessionId); this.failed(client, requestId, DESK_LOOKUP_BUSY_LABEL); return; }
+    if (this.pending.get(client.sessionId)?.valid) { this.invalidate(client.sessionId); this.failed(client, requestId, DESK_LOOKUP_BUSY_LABEL); return; }
     const request = { valid: true, client, requestId };
     this.pending.set(client.sessionId, request);
     try {
@@ -36,7 +36,7 @@ export class DeskMessages {
       if (!request.valid || this.state.player(client.sessionId) !== player || this.state.username(client.sessionId) !== username) return;
       if (!this.state.start(client.sessionId, player, zone, requestId)) this.failed(client, requestId, DESK_ROUTE_UNAVAILABLE_LABEL);
     } catch (error) { if (request.valid) this.failed(client, requestId, error instanceof Error ? error.message : DESK_TRAVEL_UNAVAILABLE_LABEL); }
-    finally { this.pending.delete(client.sessionId); }
+    finally { if (this.pending.get(client.sessionId) === request) this.pending.delete(client.sessionId); }
   }
   /** The lookup that still runs leads nowhere any more. `answer` tells the person, unless a newer press answers anyway. */
   invalidate(sessionId: string, answer?: JourneyStatus) {

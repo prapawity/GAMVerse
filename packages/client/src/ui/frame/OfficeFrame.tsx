@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useShownSettings } from "../../settings/browserSettings";
 import { useWords } from "../words/useWords";
 import { ChatPanel } from "./ChatPanel";
-import { anyPicture as hasPicture, Faces } from "./Faces";
+import { anyCamera, hasShare } from "./facePlaces";
+import { Faces } from "./Faces";
 import { FrameProvider, RoomProvider, useFrame, useWishes, type Drafts } from "./frameContext";
 import { facesPlace, frameRoom, isShortPhoneLandscape, hasCompactPhoneTools, type FrameRoom } from "./frameRoom";
 import type { PanelName } from "./frameState";
@@ -14,6 +15,7 @@ import type { FrameStore } from "./frameStore";
 import type { FrameViews, FrameWishes } from "./frameWishes";
 import { freePart, type PixelBox } from "./freePart";
 import { FurnishLow, FurnishPanel, FurnishTools } from "./FurnishPanel";
+import { readHudPreference, saveHudPreference } from "./hudPreference";
 import { LargeFaces } from "./LargeFaces";
 import { MapTools, SharedOnMap, WholeMap } from "./MapParts";
 import { MenuPanel } from "./MenuPanel";
@@ -60,8 +62,8 @@ function useWindowRoom(): FrameRoom {
   return useMemo(() => frameRoom(size.width, size.height, letters), [size, letters]);
 }
 
-const PANELS: Readonly<Record<Exclude<PanelName, "leave" | "furnish">, () => ReactNode>> = {
-  today: () => <TodayPanel />, people: () => <PeoplePanel />, chat: () => <ChatPanel />, rooms: () => <RoomsPanel />, menu: () => <MenuPanel />, me: () => <MePanel />, talk: () => <TalkPanel />, react: () => <ReactPanel />,
+const PANELS: Readonly<Record<Exclude<PanelName, "leave" | "furnish" | "talk">, () => ReactNode>> = {
+  today: () => <TodayPanel />, people: () => <PeoplePanel />, chat: () => <ChatPanel />, rooms: () => <RoomsPanel />, menu: () => <MenuPanel />, me: () => <MePanel />, react: () => <ReactPanel />,
   settings: () => <SettingsPanel />, invite: () => <InvitePanel />, run: () => <RunPanel />, missed: () => <MissedPanel />, help: () => <HelpPanel />,
 };
 const WIDE_PANELS: ReadonlySet<PanelName> = new Set(["rooms", "settings"]);
@@ -72,14 +74,19 @@ function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom;
   useCompactComposerViewport(frame, numberedTeams && room.phone && room.tight);
   const open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), furnish = useFrame((state) => state.furnish);
   const today = useFrame((state) => state.todayShown), whole = useFrame((state) => state.map.whole), large = useFrame((state) => state.large) !== null && !editing && !furnish, everybody = useFrame((state) => state.large?.person === null), document = useFrame((state) => state.shared?.shown ?? false) && !large && !editing, asks = useCardStep() !== null;
-  const anyPicture = useFrame(hasPicture), filled = document || large, [full, setFull] = useFullScreen(frame, filled);
+  const anyPicture = useFrame(anyCamera), shared = useFrame(hasShare), filled = document || large, [full, setFull] = useFullScreen(frame, filled);
+  const [talkList, setTalkList] = useState(() => readHudPreference("talkList"));
+  const showNames = (on: boolean) => { setTalkList(on); saveHudPreference("talkList", on); };
   const [sceneNotice, setSceneNotice] = useState<HTMLDivElement | null>(null);
   const [choosing, setChoosing] = useState(true), inHand = furnish ? furnish.placing ?? furnish.picked?.name ?? null : null;
   useEffect(() => { setChoosing(inHand === null); }, [inHand]);
   const onMap = room.phone && furnish !== null && !choosing;
-  const panel: ReactNode = onMap ? null : furnish ? <FurnishPanel furnish={furnish} /> : open && open !== "leave" && open !== "furnish" ? PANELS[open]() : null, panelWidth = !panel ? null : open && WIDE_PANELS.has(open) ? "wide" : "usual";
+  const panel: ReactNode = onMap ? null : furnish ? <FurnishPanel furnish={furnish} />
+    : open === "talk" ? <TalkPanel showNames={talkList} onShowNames={showNames} />
+    : open && open !== "leave" && open !== "furnish" ? PANELS[open]() : null;
+  const panelWidth = !panel ? null : open && WIDE_PANELS.has(open) ? "wide" : "usual";
   const wishes = useWishes(), closePanel = () => { if (furnish) wishes.furnish("stop"); else wishes.open(null); };
-  const place = full || editing || (large && everybody) ? "none" : facesPlace(window.innerWidth, letters, room, { inTalk, anyPicture, document: filled, panel: panelWidth });
+  const place = full || editing || (large && everybody) ? "none" : facesPlace(window.innerWidth, letters, room, { inTalk, anyPicture, shared, talkList, document: filled, panel: panelWidth });
   const showsToday = !editing && !filled && today && !room.phone && !inTalk && !panel && !offline && !whole && open !== "leave" && !(asks && (room.low || !room.wide));
   // Where there is little room a question comes first, and the sentence that something is done follows it; both would cover my figure.
   const showsDone = !(asks && (room.phone || room.low));
@@ -90,13 +97,13 @@ function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom;
     {!full && !editing && (!room.phone ? <OfficeRail /> : ((numberedTeams && hasCompactPhoneTools(room, window.innerWidth, window.innerHeight)) || !((room.tight || (room.low && open === "react")) && panel)) && <PhoneTop />)}
     <main ref={stage} className="f-stage">
       <div className={`f-map${offline ? " is-offline" : ""}`} inert={!editing && (filled || whole || (room.phone && panel !== null))}><SceneNoticeTarget.Provider value={sceneNotice}>{map}</SceneNoticeTarget.Provider></div>
-      <div className="f-over">
+      <div className="f-over" data-talk-count={room.phone && inTalk && !anyPicture && !shared || undefined}>
         {panel && <div className="f-panel" data-covers-map><PanelGuard key={furnish ? "furnish" : open} onClose={closePanel}>{panel}</PanelGuard></div>}
         <div className="f-free">
           {editing ? null : whole ? <WholeMap /> : large ? <LargeFaces full={full} onFull={setFull} /> : document && !offline ? <SharedStage full={full} onFull={setFull} /> : <>{showsToday && <TodayCard />}{furnish && !room.phone && <FurnishTools furnish={furnish} />}<SharedOnMap /></>}
         </div>
         <div className="f-low">{showsDone && <DoneLine />}{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <>{showsTools && <MapTools />}{pad}<StepCard /></>}</div>
-        {place !== "none" && <div className="f-faces-place" data-covers-map><Faces place={place} /></div>}
+        {place !== "none" && <div className={place === "list" ? "f-faces-place is-list" : "f-faces-place"} data-covers-map><Faces place={place} /></div>}
         <div key="speech" className={`f-speech${filled ? " is-below-head" : ""}`} data-covers-map>{speech}</div>
       </div>
     </main>

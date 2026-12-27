@@ -51,16 +51,42 @@ test("the bar says less when the letters, a talk or English need the room", () =
 });
 
 test("faces give way to a panel, never to my own figure", () => {
-  const need = { inTalk: true, anyPicture: true, document: false, panel: null }, large = frameRoom(1440, 900, 100);
+  const need = { inTalk: true, anyPicture: true, shared: false, talkList: true, document: false, panel: null }, large = frameRoom(1440, 900, 100);
   assert.equal(facesPlace(1440, 100, large, { ...need, inTalk: false }), "none");
   assert.equal(facesPlace(1440, 100, large, need), "wide");
   assert.equal(facesPlace(1440, 100, large, { ...need, document: true }), "slim");
-  assert.equal(facesPlace(1440, 100, large, { ...need, anyPicture: false }), "slim", "nobody has a camera on");
+  assert.equal(facesPlace(1440, 100, large, { ...need, anyPicture: false }), "list", "no camera or share");
   assert.equal(facesPlace(1440, 100, large, { ...need, panel: "usual" }), "slim");
   assert.equal(facesPlace(1280, 150, frameRoom(1280, 720, 150), { ...need, panel: "usual" }), "none");
   assert.equal(facesPlace(390, 100, frameRoom(390, 844, 100), need), "top");
   assert.equal(facesPlace(390, 100, frameRoom(390, 844, 100), { ...need, panel: "usual" }), "none", "a panel of a phone covers them");
   assert.deepEqual([facesWidth("wide", 1440), facesWidth("wide", 1280), facesWidth("slim", 1440), facesWidth("none", 1440)], [560, 512, 252, 0]);
+});
+
+test("names fit beside a panel only with room for the map, and a phone uses the bar alone", () => {
+  const need = { inTalk: true, anyPicture: false, shared: false, talkList: true, document: false, panel: null };
+  const desktop = frameRoom(1440, 900, 100), phone = frameRoom(390, 844, 100);
+  assert.equal(facesWidth("list", 1440), 240);
+  assert.equal(facesPlace(1440, 100, desktop, { ...need, inTalk: false }), "none");
+  assert.equal(facesPlace(1440, 100, desktop, { ...need, panel: "usual" }), "list");
+  assert.equal(facesPlace(1440, 100, desktop, { ...need, panel: "wide" }), "list");
+  assert.equal(facesPlace(1440, 150, frameRoom(1440, 900, 150), { ...need, panel: "usual" }), "none");
+  assert.equal(facesPlace(390, 100, phone, need), "none");
+  assert.equal(facesPlace(390, 100, phone, { ...need, panel: "usual" }), "none");
+});
+
+test("hiding names never hides a camera or a share, including a minimized share", () => {
+  const need = { inTalk: true, anyPicture: false, shared: false, talkList: false, document: false, panel: null };
+  const desktop = frameRoom(1440, 900, 100), phone = frameRoom(390, 844, 150);
+  assert.equal(facesPlace(1440, 100, desktop, need), "none");
+  assert.equal(facesPlace(1440, 100, desktop, { ...need, anyPicture: true }), "wide");
+  for (const document of [true, false]) {
+    const share = { ...need, shared: true, document };
+    assert.equal(facesPlace(1440, 100, desktop, share), "slim");
+    assert.equal(facesPlace(1440, 100, desktop, { ...share, anyPicture: true }), document ? "slim" : "wide");
+    assert.equal(facesPlace(390, 150, phone, share), "top");
+    assert.equal(facesPlace(390, 150, phone, { ...share, panel: "wide" }), "none");
+  }
 });
 
 test("faces that fit, and one row kept for the button when they do not", () => {

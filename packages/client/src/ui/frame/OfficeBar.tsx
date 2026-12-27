@@ -12,6 +12,7 @@ import { meaningOf } from "./heldSentence";
 import { speak, speakAll } from "./said";
 import { barAct } from "./nextStep";
 import { keepSame } from "./frameStore";
+import { talkCount } from "./talkRoster";
 import { useRef } from "react";
 
 /** The largest office. The sentences keep room for this number, so that the buttons beside them never move. */
@@ -74,7 +75,7 @@ export function ChatButton() {
 function Now() {
   const say = useWords(), step = useBarStep()!, wide = useLongWords(), wishes = useWishes(), main = useMainPlace(), open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), { letters } = useShownSettings();
   const act = inTalk ? undefined : barAct(step, open), safely = useSafePress(meaningOf(step, [act?.wish])), { text, sub } = (!wide && step.brief) || step;
-  // Large letters in a talk: the green tile already says who speaks, so the room belongs to the letters of the buttons. A problem is always said.
+  // Large letters in a talk leave the room to the buttons. A problem is always said.
   if (inTalk && letters > 100 && step.look !== "problem") return null;
   return <>
     {wide && <span className="f-rule" aria-hidden="true" />}
@@ -88,12 +89,14 @@ function Now() {
 
 function TalkTools() {
   const say = useWords(), wishes = useWishes(), kind = useFrame((state) => state.talk?.kind), { phone } = useRoom(), long = useLongWords(), handUp = useFrame((state) => state.talk?.myHandUp ?? false), lost = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), open = useFrame((state) => state.open);
+  const count = useFrame(talkCount);
   if (!kind) return null;
+  const people = phone ? say("talk.count", { count }) : say(kind !== "meeting" ? "talk.inIt" : long ? "talk.inMeeting" : "talk.inMeetingShort");
   const leave = say(phone ? "talk.leaveShort" : !long ? "talk.leaveNarrow" : kind === "meeting" ? "meeting.leave" : "talk.leave");
   return <div className="f-tools">
     {!lost && <><BarButton icon="hand" word={say(handUp ? "hand.down" : "hand.up")} words={[say("hand.up"), say("hand.down")]} kind={handUp ? "main" : "quiet"} onPress={() => wishes.raiseHand(!handUp)} />
       <BarButton icon="react" word={say("react.short")} onPress={() => wishes.open(open === "react" ? null : "react")} />
-      <BarButton icon="inTalk" word={say(kind !== "meeting" ? "talk.inIt" : long ? "talk.inMeeting" : "talk.inMeetingShort")} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
+      <BarButton icon="inTalk" word={people} words={phone ? [say("talk.count", { count: MOST_PEOPLE })] : undefined} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
     <BarButton icon="leave" word={leave} kind="danger" onPress={() => wishes.leaveTalk()} />
   </div>;
 }

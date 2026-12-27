@@ -64,6 +64,37 @@ const parts = {
     await page.locator(".k-bar .is-side").click();
     check("the bar too, when only its button is new", (await wishes()).length === before, String(await wishes()));
   },
+  async "the talk list, its switch and phone count"() {
+    await at("talk-list-more");
+    const list = page.locator(".f-talk-list"), names = () => list.locator("li strong").allTextContents();
+    const before = await names(), cover = await page.locator(".f-faces-place").boundingBox();
+    check("only four names cover the corner", before.length === 4 && cover?.width === 240 && cover.height < 300, JSON.stringify(cover));
+    await change("(state) => ({ talk: { ...state.talk, people: state.talk.people.map((p, i) => ({ ...p, talking: i === 4 })) } })");
+    await wait(100);
+    check("a speaker beyond the list does not move the names", JSON.stringify(await names()) === JSON.stringify(before));
+    const more = list.getByRole("button", { name: "1 more" });
+    await more.press("Enter");
+    const toggle = page.getByRole("switch", { name: "Show names on the map" });
+    await toggle.waitFor();
+    await page.keyboard.press("Escape");
+    check("Esc returns to the overflow button", (await focus()).includes("1 more"));
+    await button("In the talk", ".k-bar").press("Enter");
+    await toggle.press("Space");
+    await page.keyboard.press("Escape");
+    await at("talk-list");
+    check("names stay hidden when the frame reopens", await list.count() === 0);
+    await button("Start camera", ".k-bar").click();
+    check("a camera still brings the faces back", await page.locator(".f-faces.is-wide").isVisible());
+    await button("Stop camera", ".k-bar").click();
+    await button("In the talk", ".k-bar").click();
+    await toggle.press("Space");
+    await page.keyboard.press("Escape");
+    check("the names are back", await list.isVisible());
+    await page.setViewportSize({ width: 390, height: 844 });
+    await at("talk-list");
+    check("on a phone only the count remains", await page.locator(".f-faces-place").count() === 0 && await button("In the talk 3", ".k-bar").isVisible());
+    await page.setViewportSize({ width: 1440, height: 900 });
+  },
   async "mic, camera and who hears"() {
     await at("talk");
     await button(/Turn off mic/).click();

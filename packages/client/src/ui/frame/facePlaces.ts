@@ -1,4 +1,10 @@
-import type { TalkPerson } from "./frameState";
+import type { FrameState, TalkPerson } from "./frameState";
+
+/** A paused local camera still has a tile. A minimized screen still belongs to the talk. */
+export const anyCamera = ({ camera, talk }: Pick<FrameState, "camera" | "talk">): boolean =>
+  camera.state === "on" || camera.state === "lost" || !!talk?.people.some(person => person.camera);
+export const hasShare = ({ shared, share }: Pick<FrameState, "shared" | "share">): boolean =>
+  shared !== null || share?.state === "on" || share?.state === "lost";
 
 /** How many faces fit, and who gets a place when not everybody does. Pure; Faces.tsx measures and draws. */
 export interface FaceGrid { readonly columns: number; readonly places: number }

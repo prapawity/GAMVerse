@@ -32,6 +32,10 @@ const talker = (person: number, language: Language, part: Partial<TalkPerson> = 
 export const talkOf = (language: Language, speaker = 2): Talk => ({ kind: "talk", sinceMs: NINE - 12 * MINUTE_MS, myHandUp: false, locked: null, recording: null, people: [talker(2, language), talker(1, language), talker(3, language), talker(4, language, { mic: false }), talker(6, language, { handUp: true })].map((person) => ({ ...person, talking: person.id === `p${speaker}` })) });
 const goingOut = { mic: { state: "on" }, camera: { state: "on" }, audience: { hear: 5, see: 5, toAll: false } } as const;
 const talking = (language: Language, part: Partial<Talk> = {}): Partial<FrameState> => ({ ...goingOut, talk: { ...talkOf(language), ...part } });
+const withoutPictures = (language: Language, count: number): Partial<FrameState> => {
+  const talk = talkOf(language);
+  return { talk: { ...talk, people: talk.people.slice(0, count).map(person => ({ ...person, camera: false })) } };
+};
 const meeting = (tell: (th: string, en: string) => string, language: Language): Partial<FrameState> => ({ nowMs: at(9, 42), camera: { state: "on" }, audience: goingOut.audience, talk: { ...talkOf(language, 1), kind: "meeting", title: tell("ประชุมทีมโครงการ", "Project meeting"), untilMs: at(10, 30), locked: false }, shared: { by: "p1", name: nick(1, language), title: tell("งบประมาณโครงการ ไตรมาส 1", "Project budget, quarter 1"), shown: true, screens: 1 } satisfies SharedScreen });
 const lost = { state: "lost", tries: 2, nextTryAtMs: NINE + 5_000 } as const;
 
@@ -62,6 +66,7 @@ const furnish = (tell: (th: string, en: string) => string): Furnish => ({
 });
 
 export const STATES = {
+  "talk-list": (_, language) => withoutPictures(language, 2), "talk-list-more": (_, language) => withoutPictures(language, 5),
   desk: () => ({ todayShown: true }), "desk-closed": () => ({}), "desk-none": () => ({ appointments: { state: "ready", items: [] }, me: { ...base("th").me, atDesk: false } }),
   talk: (_, language) => talking(language), "talk-off": (_, language) => ({ talk: talkOf(language) }), share: (_, language) => ({ ...talking(language, { myHandUp: true }), share: { state: "on" }, shared: { by: "me", name: "", shown: false, screens: 1 } }),
   crowd: (_, language) => ({ ...talking(language), audience: { hear: 15, see: 15, toAll: false }, talk: { ...talkOf(language), people: [...talkOf(language).people, ...[7, 8, 9, 10, 11, 12, 13, 5, 14, 15].flatMap((person) => [talker(person, language, { camera: false })])] } }),

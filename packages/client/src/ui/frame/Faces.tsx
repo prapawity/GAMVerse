@@ -1,10 +1,11 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { useWords } from "../words/useWords";
 import { Button, CameraTile, type TileVoice } from "../kit";
-import { faceGrid, largeFace, shownFaces, type FaceGrid } from "./facePlaces";
+import { anyCamera, faceGrid, largeFace, shownFaces, type FaceGrid } from "./facePlaces";
 import { facesWidth, type FacesPlace } from "./frameRoom";
 import { useFrame, useRoom, useViews, useWishes } from "./frameContext";
 import type { FrameState, TalkPerson } from "./frameState";
+import { MorePeople, TalkList } from "./TalkList";
 
 type FaceSize = "usual" | "large" | "small";
 const PHONE_SMALL_FACES = 5;
@@ -37,22 +38,16 @@ export function useShownFaces(places: number): readonly string[] {
   return useFrame((state) => (shown.current = shownFaces(state.talk?.people ?? [], places, shown.current)));
 }
 
-/** Somebody's camera is on, or mine. */
-export const anyPicture = (state: FrameState): boolean => state.camera.state === "on" || (state.talk?.people.some((person) => person.camera) ?? false);
-const mayBeLarge = (state: FrameState): boolean => state.furnish === null && anyPicture(state);
+const mayBeLarge = (state: FrameState): boolean => state.furnish === null && anyCamera(state);
 
 export function SeeLarge({ wide = false }: { wide?: boolean }) {
   const say = useWords(), wishes = useWishes(), on = useFrame((state) => state.large !== null);
   return <Button wide={wide} icon={on ? "map" : "closer"} word={say(on ? "shared.seeMap" : "faces.large")} onPress={() => wishes.seeLarge(on ? null : { person: null })} />;
 }
 
-function MoreFaces({ count }: { count: number }) {
-  const say = useWords(), wishes = useWishes();
-  return count > 0 ? <Button icon="people" word={say("talk.morePeople", { count })} onPress={() => wishes.open("talk")} /> : null;
-}
-
-/** The people of the talk at the right edge, on a phone above the map. My own face is always the last. */
+/** Without a picture only the names of colleagues stand on the map. */
 export function Faces({ place }: { place: Exclude<FacesPlace, "none"> }) {
+  if (place === "list") return <TalkList />;
   return place === "top" ? <PhoneFaces /> : <SideFaces look={place} />;
 }
 
@@ -72,7 +67,7 @@ function SideFaces({ look }: { look: "slim" | "wide" }) {
   const shown = useShownFaces(grid.places - 1);
   return <aside ref={tray} className={`f-faces is-${look} k-area`} aria-label={say("talk.inIt")} style={{ width: facesWidth(look, window.innerWidth) }}>
     <div className="f-faces-grid" style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))` }}>{shown.map((id) => <PersonFace key={id} id={id} />)}<MyFace /></div>
-    {(picture || count - 1 > shown.length) && <div className="f-faces-foot"><MoreFaces count={count - 1 - shown.length} />{picture && <SeeLarge />}</div>}
+    {(picture || count - 1 > shown.length) && <div className="f-faces-foot"><MorePeople count={count - 1 - shown.length} />{picture && <SeeLarge />}</div>}
   </aside>;
 }
 
@@ -85,6 +80,6 @@ function PhoneFaces() {
   const others = useFrame((state) => (before.current = shownFaces((state.talk?.people ?? []).filter((person) => low || person.id !== large), small, before.current))), more = rest - others.length;
   return <aside className="f-phone-faces k-area" aria-label={say("talk.inIt")}>
     {!low && large && <PersonFace id={large} size="large" />}
-    <div className="f-phone-row">{others.map((id) => <PersonFace key={id} id={id} size="small" />)}<MyFace size="small" /><MoreFaces count={more} /></div>
+    <div className="f-phone-row">{others.map((id) => <PersonFace key={id} id={id} size="small" />)}<MyFace size="small" /><MorePeople count={more} /></div>
   </aside>;
 }

@@ -5,9 +5,10 @@ import { useWords } from "../words/useWords";
 import type { WordKey } from "../words/words";
 import { Button, Face, Icon, ListRow, Pages, Panel, PanelPart, PERSON_STATE_WORDS, Question, StateIcon, StateNote, Switch, Choice, type IconName, type PersonState } from "../kit";
 import { clock } from "./clock";
-import { anyPicture, SeeLarge } from "./Faces";
+import { anyCamera } from "./facePlaces";
+import { SeeLarge } from "./Faces";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
-import type { TalkPerson } from "./frameState";
+import { talkVoice } from "./talkRoster";
 import type { OfficeTool } from "./frameWishes";
 import { Loudness } from "./PeoplePanel";
 import { useState } from "react";
@@ -30,13 +31,11 @@ export function MePanel() {
   </Pages></Panel>;
 }
 
-const voice = (person: TalkPerson): { icon: IconName; off?: boolean; word: WordKey & `tile.${string}` } =>
-  person.lineLost ? { icon: "line", off: true, word: "tile.lineLost" } : person.notListening ? { icon: "ear", off: true, word: "tile.notListening" } : person.talking ? { icon: "talking", word: "tile.talking" } : person.handUp ? { icon: "hand", word: "tile.handUp" } : person.mic ? { icon: "mic", word: "tile.micOn" } : { icon: "mic", off: true, word: "tile.micOff" };
-
 function InTalk({ id }: { id: string }) {
   const say = useWords(), person = useFrame((state) => state.talk?.people.find((one) => one.id === id));
+  const lost = useFrame(state => state.line.state === "lost");
   if (!person) return null;
-  const { icon, off, word } = voice(person);
+  const { icon, off, word } = talkVoice(person, lost);
   return <div className="f-who"><Face picture={person.picture} /><span className="f-grow"><strong>{person.name}</strong><span className="k-state-line"><Icon name={icon} off={off} />{say(word)}</span></span><Loudness id={id} name={person.name} loudness={person.loudness} /></div>;
 }
 
@@ -52,10 +51,12 @@ export function MyRoom() {
 }
 
 /** Everybody in the talk, how loud I hear each, and the tools of the one who leads. */
-export function TalkPanel() {
-  const say = useWords(), wishes = useWishes(), ids = useFrame((state) => state.talk?.people.map((person) => person.id).join("\n") ?? ""), host = useFrame((state) => state.may.hostTalk), mayRecord = useFrame((state) => state.may.record), picture = useFrame(anyPicture), shared = useFrame((state) => state.shared !== null), locked = useFrame((state) => state.talk?.locked ?? null), recording = useFrame((state) => state.talk?.recording ?? null), meeting = useFrame((state) => state.talk?.kind === "meeting");
+export function TalkPanel({ showNames, onShowNames }: { showNames: boolean; onShowNames(on: boolean): void }) {
+  const { phone } = useRoom();
+  const say = useWords(), wishes = useWishes(), ids = useFrame((state) => state.talk?.people.map((person) => person.id).join("\n") ?? ""), host = useFrame((state) => state.may.hostTalk), mayRecord = useFrame((state) => state.may.record), picture = useFrame(anyCamera), shared = useFrame((state) => state.shared !== null), locked = useFrame((state) => state.talk?.locked ?? null), recording = useFrame((state) => state.talk?.recording ?? null), meeting = useFrame((state) => state.talk?.kind === "meeting");
   return <Panel title={say(meeting ? "talk.inMeeting" : "talk.inIt")} sub={say("voice.onlyMe")} onClose={() => wishes.open(null)}><Pages count="pages">
     {picture && <SeeLarge wide />}
+    {!phone && <Switch word={say("talk.showNames")} on={showNames} onChange={onShowNames} />}
     {ids.split("\n").filter(Boolean).map((id) => <InTalk key={id} id={id} />)}
     {meeting && <div className="f-two"><Button icon="notes" word={say("rooms.notes")} onPress={() => wishes.roomNotes()} /><Button icon="link" word={say("copyLink")} onPress={() => wishes.copyRoomLink()} /></div>}
     {(host || mayRecord || locked !== null) && <PanelPart title={say("host.tools")}>{host && <div className="f-two"><Button icon="mic" off word={say("host.allMicsOff")} onPress={() => wishes.allMicsOff()} /><Button icon="camera" off word={say("host.allCamerasOff")} onPress={() => wishes.allCamerasOff()} />{shared && <Button icon="share" off word={say("host.allScreensOff")} onPress={() => wishes.allScreensOff()} />}</div>}

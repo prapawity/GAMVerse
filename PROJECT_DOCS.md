@@ -406,7 +406,7 @@ then things to click, then the ground. Nothing is told by colour alone.
 5. Screens: wooden frames, cream panels, 18 px text with two larger sizes, buttons with words, Thai and English.
 6. Library screen: shelves, search in both languages, colour swatches, floors, walls and heights, undo and redo.
 7. Measured speed: 100 people moving, tick time, traffic for each person, time to the first picture; before and after for each change.
-8. Split of the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`), then the Rust realtime server behind the same tests.
+8. Split of the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`), then the Rust realtime server (see below) behind the same tests.
 
 ### Character and world improvements
 - The character picker groups GAMVerse's own cast by its eight guilds of ten. Aircraft rise visually when occupied and pets have additional species features.
@@ -440,6 +440,27 @@ layer) and T2 (outline for fully hidden people).
   rollout yet. Proposed next: per-room indexes invalidated on accepted map/prop revisions, seat-claim races covered by
   tests, and a load test with CPU, latency and memory budgets.
 - Map edits: per-prop delta saves (`POST /offices/:id/props/ops`) are done; the load test is not.
+
+### Rust realtime server
+Only the realtime process moves. The API, migrations, map generator and object catalogue stay in TypeScript, and the browser
+stays as it is. Capacity is no reason to hurry: Node ran 140 people in one office with a tick p95 of 14 ms of 50 ms. The
+production gaps (backups, alerts, voice over real networks) come first. Each phase leaves the game playable.
+1. Done: `rust/office-rules` has walking, collision, facing and voice zones. `packages/shared/tools/rulesCorpus.ts` writes the
+   answers of TypeScript; both languages are tested against the same file. Nothing in production uses the crate yet.
+2. Take the decisions out of `OfficeRoom.ts` into modules without Colyseus, and write tests that act like a browser: join, send,
+   see. The Rust server must pass the same ones, so they may not reach into the room.
+3. One file in the browser imports `@colyseus/sdk`. The rest uses a small `OfficeConnection` (send, on message, people, drop, return).
+4. A message format of our own with a version, described in `shared`, first spoken by the Node server. There is no official Colyseus
+   server in Rust, and copying its state encoding would tie us to the inner workings of each release. The browser moves to the
+   new format while the old server is there to go back to.
+5. The Rust server in slices, each behind the tests of phase 2: joining, sessions and reconnecting; movement, seats and vehicles;
+   route search, journeys and following; conversations, private rooms and LiveKit grants; desks, chat, booking and maps.
+   The API sends it the finished blockers of a map, so that the catalogue is not copied.
+6. Both servers get the same recorded input and must give the same result. Then the 140-person check, then one office at a time,
+   with the way back tried before the first one.
+
+Start phase 5 only after the first production release, and when there is a measured reason: tick p95 above 25 ms or start gaps above
+100 ms at the size that is needed, or the cost of memory and servers. Phases 2 and 3 are worth doing without Rust.
 
 ### Media and meetings
 - Virtual meeting performance: phase 1 is in place; measured acceptance against the budgets is pending.

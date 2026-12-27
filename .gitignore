@@ -18,3 +18,5 @@ Thumbs.db
 .codegraph/
 packages/server/.devmode.json
 .pixel-samples/
+
+rust/target/

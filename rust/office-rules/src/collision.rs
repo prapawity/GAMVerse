@@ -1,0 +1,112 @@
+//! `makeBlockerGrid`, `overlapsBlocker` and `isPositionWalkable` of `packages/shared/src/index.ts`.
+
+use crate::Position;
+use std::collections::HashMap;
+
+/// `PLAYER_RADIUS_M` of `packages/shared/src/playerScale.ts`.
+pub const PLAYER_RADIUS_M: f64 = 0.25;
+pub const GRID_CELL_M: f64 = 8.0;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Blocker {
+    pub x: f64,
+    pub z: f64,
+    pub width: f64,
+    pub depth: f64,
+    pub player_clearance_radius_m: Option<f64>,
+    /// For water and cliffs: how close a person may come. Wider movers keep the rest of their width as well.
+    pub edge_clearance_m: Option<f64>,
+    pub vehicle_prop_id: Option<String>,
+}
+
+impl Blocker {
+    pub fn clearance_m(&self, radius_m: f64) -> f64 {
+        match self.edge_clearance_m {
+            Some(edge) => edge + (radius_m - PLAYER_RADIUS_M).max(0.0),
+            None => self.player_clearance_radius_m.unwrap_or(radius_m),
+        }
+    }
+
+    pub fn overlaps(&self, at: Position, radius_m: f64) -> bool {
+        let radius = self.clearance_m(radius_m);
+        let (half_width, half_depth) = (self.width / 2.0, self.depth / 2.0);
+        let closest_x = at.x.min(self.x + half_width).max(self.x - half_width);
+        let closest_z = at.z.min(self.z + half_depth).max(self.z - half_depth);
+        let (dx, dz) = (at.x - closest_x, at.z - closest_z);
+        dx * dx + dz * dz < radius * radius
+    }
+}
+
+/// Blockers by the cells they lie in. A blocker is found only from a cell it lies in, as in TypeScript: one whose
+/// clearance is wider than the mover can be missed from the next cell, and both sides must miss it alike.
+#[derive(Clone, Debug, Default)]
+pub struct BlockerGrid {
+    blockers: Vec<Blocker>,
+    cells: HashMap<(i64, i64), Vec<u32>>,
+}
+
+fn cell(value: f64) -> i64 {
+    (value / GRID_CELL_M).floor() as i64
+}
+
+impl BlockerGrid {
+    pub fn new(blockers: Vec<Blocker>) -> Self {
+        let mut cells: HashMap<(i64, i64), Vec<u32>> = HashMap::new();
+        for (index, blocker) in blockers.iter().enumerate() {
+            let (half_width, half_depth) = (blocker.width / 2.0, blocker.depth / 2.0);
+            for cell_x in cell(blocker.x - half_width)..=cell(blocker.x + half_width) {
+                for cell_z in cell(blocker.z - half_depth)..=cell(blocker.z + half_depth) {
+                    cells.entry((cell_x, cell_z)).or_default().push(index as u32);
+                }
+            }
+        }
+        Self { blockers, cells }
+    }
+
+    fn blocks(&self, at: Position, radius_m: f64, own_vehicle: Option<&str>) -> bool {
+        (cell(at.x - radius_m)..=cell(at.x + radius_m)).any(|cell_x| {
+            (cell(at.z - radius_m)..=cell(at.z + radius_m)).any(|cell_z| {
+                self.cells
+                    .get(&(cell_x, cell_z))
+                    .is_some_and(|found| found.iter().any(|&index| blocks(&self.blockers[index as usize], at, radius_m, own_vehicle)))
+            })
+        })
+    }
+}
+
+fn blocks(blocker: &Blocker, at: Position, radius_m: f64, own_vehicle: Option<&str>) -> bool {
+    let own = own_vehicle.is_some() && blocker.vehicle_prop_id.as_deref() == own_vehicle;
+    !own && blocker.overlaps(at, radius_m)
+}
+
+/// The part of `WorldConfig` that movement reads. The API works out the blockers from the saved map; the catalogue of
+/// objects stays in TypeScript.
+#[derive(Clone, Copy, Debug)]
+pub struct World<'a> {
+    pub width: f64,
+    pub depth: f64,
+    pub radius_m: f64,
+    pub speed_mps: f64,
+    pub fixed: &'a BlockerGrid,
+    /// Vehicles, which move on their own.
+    pub moving: Option<&'a BlockerGrid>,
+    /// Rooms this person may not enter now.
+    pub access: &'a [Blocker],
+    /// A vehicle does not run into itself.
+    pub own_vehicle: Option<&'a str>,
+}
+
+impl World<'_> {
+    pub(crate) fn limits(&self) -> Position {
+        Position { x: self.width / 2.0 - self.radius_m, z: self.depth / 2.0 - self.radius_m }
+    }
+
+    pub fn is_walkable(&self, at: Position) -> bool {
+        let limits = self.limits();
+        at.x.abs() <= limits.x
+            && at.z.abs() <= limits.z
+            && !self.fixed.blocks(at, self.radius_m, self.own_vehicle)
+            && !self.moving.is_some_and(|grid| grid.blocks(at, self.radius_m, self.own_vehicle))
+            && !self.access.iter().any(|blocker| blocks(blocker, at, self.radius_m, self.own_vehicle))
+    }
+}

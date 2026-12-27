@@ -1,0 +1,10 @@
+[package]
+name = "office-rules"
+description = "The movement rules of packages/shared for the Rust realtime server. TypeScript stays the reference."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

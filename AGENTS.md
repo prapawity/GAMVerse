@@ -11,6 +11,8 @@ This is the single rulebook for coding agents (Claude, Codex) and contributors. 
 | Type check + production bundles (all packages) | `pnpm build` |
 | Shared tests | `pnpm test` (runs `packages/shared/src/index.test.ts` only) |
 | Server tests | `pnpm --filter @gammyverse/server test` (runs `src/auth.test.ts` only) |
+| Rust movement rules | `cd rust && cargo test` |
+| Write the answers that the Rust rules are tested against | `pnpm --filter @gammyverse/shared rules:corpus` |
 
 - The tooling is pinned to pnpm 11.25.0 (`packageManager`). If `pnpm` is not on PATH, use `corepack pnpm`. Dependencies are normally installed inside the dev container.
 - Each package's test script names its test files explicitly. **A new `*.test.ts` file does not run until you add it to that package's `test` script.**
@@ -36,6 +38,7 @@ This is the single rulebook for coding agents (Claude, Codex) and contributors. 
 - **Do not grow the god-files.** `client/src/world/WorldCanvas.tsx`, `client/src/ui/OfficeApp.tsx`, `server/src/offices/OfficeRoom.ts` and `shared/src/roomLayout.ts` are already very large. Put new logic in a new focused module next to them (for example `client/src/world/camera/`) and import it. When you change a block inside a god-file, extract it if the change allows.
 - **Pure logic belongs in `packages/shared` or a standalone module, not in a React component or a render loop.** Math, validation, state transitions and geometry must be functions you can test without Three.js scenes, React or Colyseus.
 - **If both client and server use a rule, it lives once in `packages/shared`.** Never copy collision, movement or catalog logic into one side.
+- **`rust/office-rules` repeats movement rules of `shared` for the planned Rust server; TypeScript is the reference.** Change the rule in `shared`, run `rules:corpus`, then change Rust until its tests pass.
 - **Dependencies point one way:** `client` and `server` → `shared`. `shared` imports neither. Inside the client, `ui/` may render `world/`, but `world/` must not import `ui/`. Pass state down as props/refs (the existing `cameraYawRef` pattern) instead of upward callbacks that reach into the owner.
 - **Name tunables as constants with units** (for example `FPP_FOV_DEG`, `POLL_INTERVAL_MS`) at the top of the module, or in `CAMERA`/`WORLD` in shared when both sides use them.
 - **Tests sit next to the module** (`foo.ts` + `foo.test.ts`) and are registered in the package `test` script.

@@ -38,3 +38,15 @@ jobs:
       - name: Server tests
         if: always()
         run: pnpm --filter @gammyverse/server test
+
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v5
+      - name: Movement rules give the answers of the TypeScript rules
+        run: cargo test
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo fmt --check

@@ -440,7 +440,13 @@ export function OfficeApp() {
   const userStatusRef = useRef<UserStatus>("available");
   userStatusRef.current = userStatus;
   const availability = useAvailabilityStatus(status === "connected" ? roomRef.current : null);
-  const officeDesks = useOfficeDesks({ endpoint, officeId: activeOffice?.id ?? null, username: authUser?.username ?? null, sessionKey: status === "connected" ? roomRef.current?.sessionId ?? null : null, configVersion: mapServerVersion });
+  const officeDesks = useOfficeDesks({ endpoint, officeId: activeOffice?.id ?? null, username: authUser?.username ?? null, sessionKey: status === "connected" ? roomRef.current?.sessionId ?? null : null, configVersion: mapServerVersion }, result => {
+    if (result.configVersion < mapServerVersionRef.current) return false;
+    recordMapServerVersion(result.configVersion);
+    setServerMapLayout(current => applyDeskOwners(current, result.desks));
+    return true;
+  }, setSelectedDeskZoneId);
+  const { claimDeskZone, unclaimDeskZone } = officeDesks;
   const deskAssignmentNotice = useDeskAssignmentNotice({ room: status === "connected" ? roomRef.current : null,
     officeId: activeOffice?.id ?? null, sessionKey: status === "connected" ? roomRef.current?.sessionId ?? null : null,
     username: authUser?.username ?? null, desks: officeDesks.desks, configVersion: officeDesks.configVersion, onRefresh: officeDesks.refresh });
@@ -935,7 +941,7 @@ export function OfficeApp() {
     sessionKey: voiceRealtimeSessionKey, voiceOff: voiceOffByStatus, me: authUser?.username ?? null, muted: voiceMuted }, () => onlineUsernames(playersRef.current.values()));
   officeVoice.intent.onArrived = (admission, maySpeak) => microphoneCare.arrived(admission, maySpeak); officeVoice.intent.onSameAgain = () => microphoneCare.sameAgain();
 
-  const officeShare = useOfficeShareLinks(endpoint, window.location.origin, authUser?.username ?? null);
+  const officeShare = useOfficeShareLinks(endpoint, window.location.origin, authUser?.username ?? null, ui.panel === "invite" ? activeOffice : null);
   const signOut = useSignOutConfirmation(endpoint, authUser?.username ?? null, () => returnToSignIn());
 
   const returnToSignIn = (reason: EntryNotice | null = null) => {
@@ -1111,18 +1117,6 @@ export function OfficeApp() {
     setInHand, setError: setModifyPropsError, setMapError: setLobbyError, clearMapTool: () => setMapTool(null),
   });
 
-  const changeDeskOwnership = async (zoneId: string, action: "claim" | "unclaim") => {
-    const desk = officeDesks.deskForZone(zoneId);
-    if (!desk || deskClaimBusy) { void officeDesks.retry(); return false; }
-    const result = await officeDesks[action](desk.id);
-    if (!result || result.configVersion < mapServerVersionRef.current) return Boolean(result);
-    recordMapServerVersion(result.configVersion);
-    setServerMapLayout((current) => applyDeskOwners(current, result.desks));
-    setSelectedDeskZoneId(action === "claim" ? zoneId : null);
-    return true;
-  };
-  const claimDeskZone = (zoneId: string) => changeDeskOwnership(zoneId, "claim");
-  const unclaimDeskZone = (zoneId: string) => changeDeskOwnership(zoneId, "unclaim");
   const returnToDesk = () => {
     if (!officeDesks.ownDesk || status !== "connected" || appPausedRef.current) return;
     journeys.toDesk(officeDesks.ownDesk.id);
@@ -1672,11 +1666,11 @@ export function OfficeApp() {
         line={{ status, problem: connectionProblem, nextTryAtMs: rejoin.nextTryAtMs, room: liveRoom as unknown as (ChatTransport & { sessionId: string }) | null, mySession: localSessionIdRef.current }}
         here={people} playersRef={playersRef} mySessionRef={localSessionIdRef} myStatus={userStatus} saveProblem={availability.error !== null} layout={displayedOfficeMapLayout} seats={meetingRoomCapacities}
         voiceZoneId={meetingZoneId ?? privateZoneId} doorZoneId={zonePrivacyTargetId}
-        desk={{ myZoneId: officeDesks.ownDesk?.zoneId ?? null, freeZoneId: activeDeskZone && !activeDeskZone.ownerUsername && canClaimAnyDesk ? activeDeskZone.id : null, news: deskAssignmentNotice.notice !== null, problem: deskClaimError !== null }}
+        desk={{ source: officeDesks, myZoneId: officeDesks.ownDesk?.zoneId ?? null, freeZoneId: activeDeskZone && !activeDeskZone.ownerUsername && canClaimAnyDesk ? activeDeskZone.id : null, news: deskAssignmentNotice.notice !== null, problem: deskClaimError !== null }}
         conversations={officeConversations} journeys={journeys} following={following} followers={followAlerts} waves={waves.waves} social={social} air={onAir.air} recording={meetingRecording} viewer={remoteMediaViewer}
         voice={{ connected: selectedVoiceConnected, ...voiceLine, micAfterLoss: officeVoice.microphoneAfterLoss, reconnecting: voiceReconnecting, held: voiceHold.active && selectedVoiceConnected, mic: !selectedMicMuted, micFacts: microphoneFacts, micInUse: microphoneCare.inUse, camera: cameraEnabled, screen: myScreen, own: localPreviewTiles, notice: voiceMediaNotice, error: voiceError, headphonesOff, soundBlocked: remoteAudio.blocked, loudnessOf: (username) => participantAudioLevels.get(username.toLocaleLowerCase()) ?? 1 }}
         devices={{ camera: cameraDeviceId, mic: audioDevicePreferences.inputDeviceId, speaker: audioDevicePreferences.outputDeviceId, background: cameraBackgroundMode, lessNoise: noiseReductionEnabled }}
-        invite={officeShare} look={mapLook} throughEyes={eyeLevel} walkPad={<WalkPad turns={eyeLevel} heldKeysRef={heldKeysRef} onChange={() => sendHeldMovementRef.current()} off={status !== "connected"} />} google={googleHasPassword === false} mayInstall={pwaInstall.canInstall}
+        invite={officeShare.invite} look={mapLook} throughEyes={eyeLevel} walkPad={<WalkPad turns={eyeLevel} heldKeysRef={heldKeysRef} onChange={() => sendHeldMovementRef.current()} off={status !== "connected"} />} google={googleHasPassword === false} mayInstall={pwaInstall.canInstall}
         acts={{
           send: (event, payload) => manualMovementRef.current.action(roomRef.current, event, payload), air: onAir.line.send, journeys, meet: meetOffers, waves,
           copyRoomLink: (target, language) => copyMeetingRoom(target, language, window.location.origin, activeOffice.id, copyLink),
@@ -1686,7 +1680,7 @@ export function OfficeApp() {
             helpMic: microphoneActs(microphoneCare, { turn: (on) => voiceSessionRef.current?.setMuted(!on), use: switchMicrophoneDevice, openSettings: () => ui.open("settings") }),
             forgetTrouble: () => { setVoiceError(null); setVoiceMediaNotice(null); }, leaveMicOff: () => { officeVoice.intent.dismiss(); microphoneCare.pressedOff(); },
           },
-          desks: { goToMine: returnToDesk, take: (zone) => { void claimDeskZone(zone); }, giveBack: () => { if (officeDesks.ownDesk) void unclaimDeskZone(officeDesks.ownDesk.zoneId).then((done) => { if (done) ui.tell(["desk.givenBack"]); }); }, forgetNews: deskAssignmentNotice.dismiss },
+          desks: { choose: officeDesks.choose, refresh: officeDesks.retry, goToMine: returnToDesk, take: (zone) => { void claimDeskZone(zone); }, giveBack: () => { if (officeDesks.ownDesk) void unclaimDeskZone(officeDesks.ownDesk.zoneId).then((done) => { if (done) ui.tell(["desk.givenBack"]); }); }, forgetNews: deskAssignmentNotice.dismiss },
           map: {
             show: (view) => mapControlsRef.current.show(view), openToys: () => mapControlsRef.current.openToys(), zoom: (step) => mapControlsRef.current.zoom(step), backToMe: () => mapControlsRef.current.backToMe(), stayBehindMe: (on) => mapControlsRef.current.stayBehindMe(on),
             locate: (sessionId) => { locateRequestRef.current = { sessionId, requestId: performance.now() }; }, free: (box) => { freeBoxRef.current = box; },
@@ -1695,12 +1689,12 @@ export function OfficeApp() {
             choose: (kind, id) => orSay((kind === "mic" ? switchMicrophoneDevice : kind === "camera" ? switchCameraDevice : switchSpeakerDevice)(id), ["media.deviceFailed"]),
             background: (mode) => orSay(changeCameraBackgroundMode(mode), ["media.behindFailed"]), lessNoise: updateNoiseReductionPreference, playSound: () => orSay(playTrialSound(audioDevicePreferences.outputDeviceId), ["media.deviceFailed"]),
           },
-          invite: { make: (kind) => { void officeShare.make(activeOffice, kind); }, copy: () => { if (officeShare.link) copyLink(officeShare.link); } },
+          invite: officeShare.actions,
           app: {
             saveStatus: saveWithConfirmation(availability.save, ui.tell, say), rejoin: () => onConnectionAction("tryNow"), leave: leaveOffice, otherOffice: () => leaveGuard.ask(() => clearSelectedOffice()),
             furnish: () => { void enterModifyPropsMode(); }, notes: () => setMeetingNotesOpen(true), lookAfterSystem: () => leaveGuard.ask(() => window.location.assign("/maintainer")),
             run: (tool) => { if (tool === "map") void enterMapEditMode(activeOffice); else if (tool === "desks") setDeskManagerOpen(true); else setManagingOffice(activeOffice); },
-            tool: (tool) => { if (tool === "talks") openConversations(); else if (tool === "links") officeShare.open(activeOffice); else setSettingsPart(tool === "permissions" ? "permissions" : tool === "connection" ? "sound" : "screen"); },
+            tool: (tool) => { if (tool === "talks") openConversations(); else setSettingsPart(tool === "permissions" ? "permissions" : tool === "connection" ? "sound" : "screen"); },
             account: (tool) => {
               if (tool === "name") setProfileDialogOpen(true);
               else if (tool === "notes") setMeetingNotesOpen(true);

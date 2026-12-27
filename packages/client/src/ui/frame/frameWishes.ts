@@ -1,3 +1,5 @@
+import type { InviteActions } from "../workspace/officeShareLinks";
+import type { DeskChoice } from "../workspace/officeDesks";
 import type { RoomsTab } from "./roomEntry";
 import type { ReactNode } from "react";
 import type { MicrophoneAct } from "../media/microphoneNotice";
@@ -7,7 +9,7 @@ import type { Appointment, Behind, Large, PanelName, Span } from "./frameState";
 import type { PixelBox } from "./freePart";
 
 /** What the person wants. The frame never does it itself; the state changes when it has really happened. */
-export interface FrameWishes {
+export interface FrameWishes extends InviteActions {
   setMic(on: boolean): void; setCamera(on: boolean): void; setShare(on: boolean): void; /** The answer about my own shared screen in the talk. */ ownScreen(act: ShareAction): void; hearOthers(on: boolean): void;
   open(panel: PanelName | null, roomsStart?: RoomsTab): void; setMyState(state: PersonState): void;
 
@@ -31,7 +33,8 @@ export interface FrameWishes {
   setView(view: "2d" | "3d" | "eyes"): void; showWholeMap(on: boolean): void; openToys(): void; zoom(step: 1 | -1): void; backToMe(): void; turnWithMe(on: boolean): void;
   startFurnishing(): void; furnish(act: "undo" | "redo" | "turn" | "colour" | "oneMore" | "delete" | "save" | "stop"): void; chooseKind(kind: string): void; findThing(words: string): void; placeThing(thing: string): void;
 
-  makeLink(kind: "once" | "many"): void; copyLink(): void; runOffice(tool: OfficeTool): void; lookAfterSystem(): void; leaveOffice(): void; otherOffice(): void;
+  chooseDesk(id: string): Promise<DeskChoice>; refreshDesks(): void; walkToClaimedDesk(id: string): void;
+  runOffice(tool: OfficeTool): void; lookAfterSystem(): void; leaveOffice(): void; otherOffice(): void;
   /** While the part "Sound and camera" is open: the trial picture and the level of the mic. */ tryDevices(on: boolean): void;
   chooseDevice(kind: "camera" | "mic" | "speaker", id: string): void; setBehind(behind: Behind): void; setLessNoise(on: boolean): void; setMessageSound(on: boolean): void; playSound(): void;
   account(tool: AccountTool): void; /** What has its own window and is needed rarely. */ openTool(tool: OtherTool): void;
@@ -44,7 +47,7 @@ export interface FrameWishes {
   /** The part of the map that nothing covers, in px of the map; my figure and the chosen colleague belong there. */ mapRoom(box: PixelBox): void;
 }
 export type OfficeTool = "members" | "desks" | "map" | "name" | "speakToAll" | "delete";
-export type OtherTool = "talks" | "links" | "moreSettings" | "permissions" | "connection" | "dance";
+export type OtherTool = "talks" | "moreSettings" | "permissions" | "connection" | "dance";
 export type AccountTool = "name" | "password" | "google" | "install" | "signOut" | "figure" | "notes";
 
 /** A wish as data, so that rules can choose one and tests can compare it: ["walkTo", "manee"]. */

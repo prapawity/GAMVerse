@@ -1,3 +1,4 @@
+import { firstInvite } from "./nextStep";
 import { useDeferredValue, useEffect, useMemo, useState, type ReactElement } from "react";
 import { useWords } from "../words/useWords";
 import { Button, Choice, Icon, Pages, Panel, PersonRow, SearchField, StateNote } from "../kit";
@@ -20,6 +21,7 @@ export function PeoplePanel() {
   const wishes = useWishes();
   const { phone, low, tight } = useRoom();
   const people = useFrame((state) => state.people);
+  const first = useFrame(firstInvite), main = useMainPlace();
   const chosen = useFrame((state) => state.chosen);
   const saysDone = useFrame((state) => state.done !== null);
   const [typed, setTyped] = useState("");
@@ -51,6 +53,11 @@ export function PeoplePanel() {
   // With little height the search stands beside the title, and the next step in the row it belongs to: more people fit on a page.
   const flat = low && !phone;
   const searchField = <SearchField first label={say(tight || low ? "people.searchShort" : knowsMore(all) ? "people.search" : "people.searchName")} value={typed} onChange={(value) => { setTyped(value); wishes.choose(null); }} />;
+
+  if (first) return <Panel title={say("rail.people")} onClose={close}
+    foot={<Button wide kind={main === "panel" ? "main" : "quiet"} icon="add" word={say("invite.title")} onPress={() => wishes.open("invite")} />}>
+    <StateNote state="empty" title={say("invite.first")} />
+  </Panel>;
 
   // On a phone the opened person needs the room of the tabs, and what has just been done the room of the next step.
   return <Panel title={say("rail.people")} staysOpen={Boolean(person)} beside={flat ? searchField : undefined} foot={person && !flat && !(phone && saysDone) && <GoTo person={person} />} onClose={close}>
@@ -116,7 +123,7 @@ function OpenPerson({ person, withStep }: { person: Person; withStep: boolean })
       {person.more && <span className="k-state-line"><Icon name="clock" />{person.more}</span>}
       {person.place && <span className="k-state-line"><Icon name="pin" />{person.place}</span>}
     </div>}
-    {ask === "together" ? <p className="f-text">{say("people.alreadyTogether")}</p> : busy && <p className="f-text">{say("people.closed")}</p>}
+    {ask === "together" ? <p>{say("people.alreadyTogether")}</p> : busy && <p className="f-text">{say("people.closed")}</p>}
     {withStep && <GoTo person={person} />}
     <div className="f-two">
       {ask === "needsFree" && <Button wide icon="bell" word={say("people.askToCome")} why={say("people.askNeedsFree")} />}

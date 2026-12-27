@@ -1,3 +1,4 @@
+import { sayer } from "../../words/words";
 import type { Language } from "../../../settings/personSettings";
 import { voiceMatter } from "../../office/voiceMatter";
 import { MINUTE_MS } from "../clock";
@@ -100,6 +101,24 @@ const furnish = (tell: (th: string, en: string) => string): Furnish => ({
   placing: "t0", picked: { name: tell("โซฟาเล็กพร้อมผ้าห่ม", "Small sofa with throw") }, canUndo: true, canRedo: false, changed: true, saving: false, problem: null,
 });
 
+function solo(language: Language, allowed = true): Partial<FrameState> {
+  const state = base(language);
+  return { appointments: EMPTY_STATE.appointments, office: { ...state.office, here: 1, all: 1 },
+    people: EMPTY_STATE.people, may: { ...state.may, invite: allowed, runOffice: allowed } };
+}
+const openLinks = (["once", "many"] as const).map((kind, at) => ({
+  kind, id: String(at + 1), createdAt: new Date(NINE).toISOString(), expiresAt: new Date(2027, 0, 1, 9, 5).toISOString(),
+}));
+const listedInvite = { ...EMPTY_STATE.invite, links: openLinks };
+function choosing(language: Language): Partial<FrameState> {
+  const say = sayer(language);
+  return { appointments: EMPTY_STATE.appointments, open: "desks", me: { ...base(language).me, hasDesk: false, atDesk: false },
+    desks: { state: "ready", items: Array.from({ length: 12 }, (_, at) => ({
+      id: "desk-" + at, zoneId: "zone-" + at, name: say("desk.number", { number: at % 6 + 2 }),
+      team: at < 6 ? (language === "th" ? "ทีมโครงการ" : "Project team") : (language === "th" ? "ทีมขาย" : "Sales"),
+    })) } };
+}
+
 export const STATES = {
   "lunch-26": (_, language) => ({ ...withStatus(base(language), "lunch"), nowMs: at(9, 4) }),
   "lunch-4": (_, language) => ({ ...withStatus(base(language), "lunch"), nowMs: at(9, 26) }),
@@ -108,6 +127,7 @@ export const STATES = {
   "left-meeting": (_, language) => meetingStatus(language, true),
   "left-meeting-people": (_, language) => ({ ...meetingStatus(language, true), open: "people", chosen: "p2" }),
   "talk-list": (_, language) => withoutPictures(language, 2), "talk-list-more": (_, language) => withoutPictures(language, 5),
+  "talk-self-preview": (_, language) => ({ ...withoutPictures(language, 2), mic: { state: "on" }, camera: { state: "on" }, audience: goingOut.audience }),
   "talk-card": (_, language) => callInTalk(language),
   "people-talk-card": (_, language) => ({ ...callInTalk(language), open: "people", chosen: "p2" }),
   "people-talk-visitor": (_, language) => ({ ...callInTalk(language), open: "people", chosen: "p4" }),
@@ -161,7 +181,23 @@ export const STATES = {
   // Names as people really have them, and one that no line can hold.
   "talk-names": (tell, language) => named(talking(language), realName(tell)), "meeting-names": (tell, language) => named(meeting(tell, language), realName(tell)), "talk-long": (_, language) => named(talking(language), LONG_NAME), "map-names": (tell, language) => named({ ...meeting(tell, language), shared: { ...meeting(tell, language).shared!, shown: false } }, realName(tell)),
   "knock-long": (_, language) => ({ ...talking(language), matters: [{ kind: "knock", id: "k", name: LONG_NAME }] }), "people-long": (_, language) => ({ open: "people", chosen: "p2", people: { state: "ready", items: everybody(language).map((person) => person.id === "p2" ? { ...person, name: LONG_NAME } : person) } }), "in-talk-long": (_, language) => ({ ...named(talking(language), LONG_NAME), open: "talk" }),
-  invite: () => ({ open: "invite" }), "invite-link": () => ({ open: "invite", invite: { link: "https://office.example/i/7f3k2m", busy: false, problem: null } }), run: () => ({ open: "run" }), help: () => ({ open: "help" }), leave: () => ({ open: "leave" }), today: () => ({ open: "today" }),
+  "invite-first": (_, language) => ({ ...solo(language), me: { ...base(language).me, hasDesk: false, atDesk: false } }),
+  "invite-people": (_, language) => ({ ...solo(language), open: "people" }),
+  "invite-member": (_, language) => solo(language, false),
+  invite: () => ({ open: "invite", invite: listedInvite }),
+  "invite-link": () => ({ open: "invite", invite: { ...listedInvite, manual: { id: "1", url: "https://office.example/join/example-for-the-frame-only" } } }),
+  "invite-busy": () => ({ open: "invite", invite: { ...listedInvite, busy: "creating" } }),
+  "invite-failed": () => ({ open: "invite", invite: { ...listedInvite, error: "share.oneNotMade" } }),
+  "invite-copied": () => ({ open: "invite", invite: { ...listedInvite, copiedId: "1" } }),
+  "invite-many": () => ({ open: "invite", invite: { ...listedInvite, copiedId: "2", kind: "many" } }),
+  "desk-choose": (_, language) => ({ ...choosing(language), open: null }),
+  desks: (_, language) => choosing(language),
+  "desks-taken": (_, language) => choosing(language),
+  "desks-empty": (_, language) => ({ ...choosing(language), desks: { state: "ready", items: [] } }),
+  "desks-loading": (_, language) => ({ ...choosing(language), desks: { state: "loading" } }),
+  "desks-failed": (_, language) => ({ ...choosing(language), desks: { state: "failed" } }),
+  "desks-owned": () => ({ open: "desks" }),
+  run: () => ({ open: "run" }), help: () => ({ open: "help" }), leave: () => ({ open: "leave" }), today: () => ({ open: "today" }),
   missed: (tell, language) => ({ open: "missed", missed: { state: "ready", items: [{ id: "1", atMs: at(8, 47), text: tell(`${nick(2, "th")} โบกมือให้คุณ`, "Manee waved to you"), person: "p2", picture: face(2) }, { id: "2", atMs: at(8, 20), text: tell(`${nick(8, "th")} เรียกให้ไปหา`, "Jiraporn asked you to come"), sub: tell("ไม่ได้ตอบ", "No answer"), person: "p8", picture: face(8) }] } }), "missed-none": () => ({ open: "missed" }),
   "whole-map": () => ({ map: { ...EMPTY_STATE.map, whole: true } }), riding: () => ({ map: { ...EMPTY_STATE.map, chairRide: { state: "riding" } } }), "no-chair": (tell) => ({ map: { ...EMPTY_STATE.map, chairRide: { state: "unavailable", why: tell("ตอนนี้คุณนั่งอยู่บนรถ", "You are in a car now") } } }),
 } as const satisfies Record<string, Make>;

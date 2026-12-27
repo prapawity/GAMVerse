@@ -143,3 +143,12 @@ test("room entry keeps the requested walking tab while ordinary booking links ke
   wishes.open("rooms","walk");wishes.open("rooms");
   assert.deepEqual(log,["ui.open rooms walk","ui.open rooms"]);
 });
+
+test("looking at a free desk only walks to its zone, returning after a claim uses the stable id", () => {
+  const { log, wishes } = office({ zones: [zone("area", { kind: "private", x: 2, z: 4 })] });
+  wishes.goToRoom("area");
+  assert.deepEqual(log, ['journeys.toPlace {"x":2,"z":4}', "ui.open null"]);
+  log.length = 0;
+  wishes.walkToClaimedDesk("stable");
+  assert.deepEqual(log, ["journeys.toDesk stable", "ui.open null"]);
+});

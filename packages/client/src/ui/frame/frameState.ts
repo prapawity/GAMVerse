@@ -1,3 +1,5 @@
+import type { Invite } from "../workspace/officeShareLinks";
+export type { Invite } from "../workspace/officeShareLinks";
 import type { BarState } from "../kit/barLook";
 import type { IconName, PersonState } from "../kit/icons";
 import type { MissingState } from "../kit/StateNote";
@@ -44,12 +46,13 @@ export interface FrameState {
   readonly settings: DeviceSettings;
   readonly account: Account;
   readonly invite: Invite;
+  readonly desks: Listed<FreeDesk>;
   readonly missed: Listed<MissedEntry>;
   /** What this person may do here. A tool without the right has no button. */
   readonly may: Readonly<Record<"invite" | "furnish" | "runOffice" | "lookAfterSystem" | "speakToAll" | "hostTalk" | "record", boolean>>;
 }
 
-export const PANEL_NAMES = ["today", "people", "chat", "rooms", "menu", "me", "talk", "react", "settings", "furnish", "invite", "run", "missed", "help", "leave"] as const;
+export const PANEL_NAMES = ["today", "people", "chat", "rooms", "menu", "me", "talk", "react", "settings", "furnish", "invite", "desks", "run", "missed", "help", "leave"] as const;
 export type PanelName = (typeof PANEL_NAMES)[number];
 
 export interface Place { readonly teamNumber?: number; readonly id: string; readonly name: string; readonly kind: "shared" | "meeting" | "team" | "restroom" }
@@ -169,5 +172,5 @@ export interface DeviceSettings {
 }
 export interface DeviceChoice { readonly id: string; readonly name: string }
 export interface Account { readonly signInName: string; readonly google: boolean; readonly mayInstall: boolean }
-export interface Invite { readonly link: string | null; readonly busy: boolean; readonly problem: string | null }
+export interface FreeDesk { readonly id: string; readonly zoneId: string; readonly name: string; readonly team?: string }
 export interface MissedEntry { readonly id: string; readonly atMs: number; readonly text: string; readonly sub?: string; readonly person?: string; readonly picture?: string | null; readonly icon?: "wave" | "bell" | "letter" | "desk" | "people" }

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { REACTION_EMOJIS } from "@gammyverse/shared";
 import { useWords } from "../words/useWords";
 import type { WordKey } from "../words/words";
-import { Button, Face, Icon, ListRow, Pages, Panel, PanelPart, PERSON_STATE_WORDS, Question, StateIcon, StateNote, Switch, Choice, type IconName, type PersonState } from "../kit";
+import { Button, Face, Icon, ListRow, Pages, Panel, PanelPart, PERSON_STATE_WORDS, Question, StateIcon, StateNote, Switch, type IconName, type PersonState } from "../kit";
 import { clock } from "./clock";
 import { anyCamera } from "./facePlaces";
 import { SeeLarge } from "./Faces";
@@ -11,7 +11,7 @@ import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
 import { talkVoice } from "./talkRoster";
 import type { OfficeTool } from "./frameWishes";
 import { Loudness } from "./PeoplePanel";
-import { useState } from "react";
+import { InviteContents, MakeLink } from "../workspace/ShareOfficeDialog";
 
 const MY_STATES = ["free", "busy", "meeting", "lunch", "coffee", "soon", "away"] as const satisfies readonly PersonState[];
 
@@ -19,6 +19,7 @@ const MY_STATES = ["free", "busy", "meeting", "lunch", "coffee", "soon", "away"]
 export function MePanel() {
   const say = useWords(), wishes = useWishes(), { low } = useRoom(), me = useFrame((state) => state.me), close = () => wishes.open(null);
   return <Panel title={say("rail.me")} sub={low ? undefined : [me.name, me.job].filter(Boolean).join(" · ")} onClose={close}><Pages count="pages">
+    {!me.hasDesk && <Button wide icon="desk" word={say("desk.choose")} onPress={() => wishes.open("desks")} />}
     <h3 className="f-heading">{say("me.freeOrBusy")}</h3>
     {MY_STATES.map((state) => <ListRow key={state} picture={<StateIcon state={state} />} name={say(PERSON_STATE_WORDS[state])} chosen={state === me.state} after={state === me.state && <Icon name="tick" />} onPress={() => { wishes.setMyState(state); close(); }} />)}
     <div className="f-two">
@@ -74,13 +75,10 @@ export function ReactPanel() {
 }
 
 export function InvitePanel() {
-  const say = useWords(), wishes = useWishes(), invite = useFrame((state) => state.invite), main = useMainPlace(), [kind, setKind] = useState<"once" | "many">("once"), look = main === "panel" ? "main" : "quiet";
-  return <Panel title={say("invite.title")} onClose={() => wishes.open(null)} foot={invite.link ? <Button wide kind={look} icon="copy" word={say("copyLink")} onPress={() => wishes.copyLink()} /> : <Button wide kind={look} icon="link" word={say("invite.make")} busy={invite.busy} onPress={() => wishes.makeLink(kind)} />}>
-    <p className="f-text">{say("invite.help")}</p>
-    {invite.link ? <PanelPart title={say("invite.ready")}><p className="f-link">{invite.link}</p></PanelPart> : <Choice<"once" | "many"> nameShown name={say("invite.who")} value={kind} onChoose={setKind} answers={[{ value: "once", word: say("invite.once") }, { value: "many", word: say("invite.many") }]} />}
-    {invite.link && <Button wide icon="link" word={say("invite.make")} busy={invite.busy} onPress={() => wishes.makeLink("once")} />}
-    <Button wide icon="lock" word={say("invite.links")} onPress={() => wishes.openTool("links")} />
-    {invite.problem && <p className="k-problem" role="alert"><Icon name="warn" />{invite.problem}</p>}
+  const say = useWords(), wishes = useWishes(), invite = useFrame(state => state.invite), allowed = useFrame(state => state.may.invite), main = useMainPlace();
+  return <Panel title={say("invite.title")} onClose={() => wishes.open(null)}
+    foot={allowed && <MakeLink state={invite} actions={wishes} main={main === "panel"} />}>
+    {allowed ? <InviteContents state={invite} actions={wishes} paged /> : <StateNote state="noRight" />}
   </Panel>;
 }
 

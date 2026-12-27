@@ -57,3 +57,19 @@ test("every change of a desk or of the map raises the version of the desks, so l
   await repository.removeOfficeMember("owner", false, office, "member"); await look();
   assert.deepEqual(seen.map((version) => version - seen[0]!), [0, 1, 2, 3]);
 });
+
+test("two colleagues claiming the same free desk get one owner and a fresh authoritative list", { skip }, async () => {
+  const office = await newOffice(), desks = new DeskRepository();
+  const initial = await desks.list("member", office), deskId = initial.desks[0]!.id;
+  const people = ["member", "other"];
+  const outcomes = await Promise.allSettled(people.map(person => desks.change(person, office, { deskId }, true)));
+  assert.equal(outcomes.filter(outcome => outcome.status === "fulfilled").length, 1);
+  const losingIndex = outcomes.findIndex(outcome => outcome.status === "rejected");
+  const lost = outcomes[losingIndex]!;
+  assert.equal(lost.status, "rejected");
+  if (lost.status === "rejected") assert.match(String(lost.reason), /already been claimed/);
+  const refreshed = await desks.list(people[losingIndex]!, office);
+  assert.equal(refreshed.desks.find(desk => desk.id === deskId)!.ownerUsername, people[1 - losingIndex]);
+  assert.equal(refreshed.configVersion, initial.configVersion + 1);
+  assert.equal(refreshed.desks.some(desk => desk.ownerUsername === people[losingIndex]), false);
+});

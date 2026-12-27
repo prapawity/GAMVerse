@@ -1,23 +1,38 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
-import { OfficeShareLinks, type ShareOffice } from "./officeShareLinks";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { EMPTY_INVITE, OfficeShareLinks, type ShareOffice } from "./officeShareLinks";
 import { ShareOfficeDialog } from "./ShareOfficeDialog";
 
-export function useOfficeShareLinks(endpoint: string, origin: string, sessionKey: string | null) {
+const REFRESH_LINKS_MS = 15_000;
+
+export function useOfficeShareLinks(endpoint: string, origin: string, sessionKey: string | null, panel: ShareOffice | null) {
   const [shares] = useState(() => new OfficeShareLinks(endpoint, origin));
   const state = useSyncExternalStore(shares.subscribe, shares.read);
   const [listed, setListed] = useState(false);
-  useLayoutEffect(() => () => shares.close(), [shares, sessionKey]);
+  const id = panel?.id, role = panel?.role, name = panel?.name;
+  useLayoutEffect(() => {
+    if (id && role && name) {
+      setListed(false);
+      void shares.open({ id, role, name });
+    }
+    return shares.close;
+  }, [shares, sessionKey, id, role, name]);
+  useEffect(() => {
+    if (!state.office || state.error === "state.noRight") return;
+    const refresh = () => { if (!document.hidden) void shares.refreshLinks(true); };
+    const timer = window.setInterval(refresh, REFRESH_LINKS_MS);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [shares, state.office, state.error]);
+  useEffect(() => {
+    if (!state.links.length) return;
+    const until = Math.min(...state.links.map(link => Date.parse(link.expiresAt)));
+    const timer = window.setTimeout(shares.expire, Math.max(0, until - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [shares, state.links]);
   return {
-    /** The window with every link that works now. */
-    open: (office: ShareOffice) => { setListed(true); void shares.open(office); },
-    /** Makes a link without that window. */
-    make: async (office: ShareOffice, kind: "once" | "many") => { setListed(false); if (state.office?.id !== office.id) await shares.open(office); await (kind === "once" ? shares.createOneTime() : shares.create()); },
-    /** The newest one-time link, else the link for many. */
-    link: listed ? null : state.oneTimeUrl ?? state.url, busy: state.busy !== null, failed: !listed && state.error !== null, forget: shares.close,
-    dialog: listed && state.office && <ShareOfficeDialog state={state} onClose={shares.close} onCreate={() => void shares.create()}
-      onCreateOneTime={() => void shares.createOneTime()}
-      onCopy={() => void shares.copy(url => navigator.clipboard.writeText(url))}
-      onCopyOneTime={() => void shares.copyOneTime(url => navigator.clipboard.writeText(url))}
-      onRevoke={id => void shares.revoke(id)} onRefresh={() => void shares.refresh()} />,
+    open: (office: ShareOffice) => { setListed(true); void shares.open(office, "many"); },
+    invite: !listed && id && state.office?.id === id ? state : EMPTY_INVITE,
+    actions: shares,
+    dialog: listed && !panel && state.office && <ShareOfficeDialog state={state} actions={shares} onClose={shares.close} />,
   };
 }

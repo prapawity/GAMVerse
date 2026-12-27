@@ -1,3 +1,4 @@
+import { DeskPanel } from "./DeskPanel";
 import "./pairedTools.css";
 import { useCompactComposerViewport } from "./useCompactComposerViewport";
 import { SceneNoticeTarget } from "../../world/controls/sceneNotice";
@@ -5,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useShownSettings } from "../../settings/browserSettings";
 import { useWords } from "../words/useWords";
 import { ChatPanel } from "./ChatPanel";
-import { anyCamera, hasShare } from "./facePlaces";
+import { anyCamera, hasShare, onlyMyCamera } from "./facePlaces";
 import { Faces } from "./Faces";
 import { FrameProvider, RoomProvider, useFrame, useWishes, type Drafts } from "./frameContext";
 import { facesPlace, frameRoom, roomForDock, isShortPhoneLandscape, hasCompactPhoneTools, type FrameRoom } from "./frameRoom";
@@ -65,7 +66,7 @@ function useWindowRoom(): FrameRoom {
 
 const PANELS: Readonly<Record<Exclude<PanelName, "leave" | "furnish" | "talk">, () => ReactNode>> = {
   today: () => <TodayPanel />, people: () => <PeoplePanel />, chat: () => <ChatPanel />, rooms: () => <RoomsPanel />, menu: () => <MenuPanel />, me: () => <MePanel />, react: () => <ReactPanel />,
-  settings: () => <SettingsPanel />, invite: () => <InvitePanel />, run: () => <RunPanel />, missed: () => <MissedPanel />, help: () => <HelpPanel />,
+  settings: () => <SettingsPanel />, desks: () => <DeskPanel />, invite: () => <InvitePanel />, run: () => <RunPanel />, missed: () => <MissedPanel />, help: () => <HelpPanel />,
 };
 const WIDE_PANELS: ReadonlySet<PanelName> = new Set(["rooms", "settings"]);
 
@@ -75,7 +76,7 @@ function FrameLayout({ room, map, walkPad, speech, editing, initialWalkPad }: { 
   useCompactComposerViewport(frame, numberedTeams && room.phone && room.tight);
   const open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), furnish = useFrame((state) => state.furnish);
   const whole = useFrame((state) => state.map.whole), large = useFrame((state) => state.large) !== null && !editing && !furnish, everybody = useFrame((state) => state.large?.person === null), document = useFrame((state) => state.shared?.shown ?? false) && !large && !editing, asks = useCardStep() !== null;
-  const anyPicture = useFrame(anyCamera), shared = useFrame(hasShare), filled = document || large, [full, setFull] = useFullScreen(frame, filled);
+  const anyPicture = useFrame(anyCamera), selfPreview = useFrame(onlyMyCamera), shared = useFrame(hasShare), filled = document || large, [full, setFull] = useFullScreen(frame, filled);
   const [talkList, setTalkList] = useState(() => readHudPreference("talkList"));
   const showNames = (on: boolean) => { setTalkList(on); saveHudPreference("talkList", on); };
   const [arrows, setArrows] = useState(() => initialWalkPad ?? readHudPreference("walkPad"));
@@ -89,7 +90,7 @@ function FrameLayout({ room, map, walkPad, speech, editing, initialWalkPad }: { 
     : open && open !== "leave" && open !== "furnish" ? PANELS[open]() : null;
   const panelWidth = !panel ? null : open && WIDE_PANELS.has(open) ? "wide" : "usual";
   const wishes = useWishes(), closePanel = () => { if (furnish) wishes.furnish("stop"); else wishes.open(null); };
-  const place = full || editing || (large && everybody) ? "none" : facesPlace(window.innerWidth, letters, room, { inTalk, anyPicture, shared, talkList, document: filled, panel: panelWidth });
+  const place = full || editing || (large && everybody) ? "none" : facesPlace(window.innerWidth, letters, room, { inTalk, anyPicture, selfPreview, shared, talkList, document: filled, panel: panelWidth });
   // Where there is little room a question comes first, and the sentence that something is done follows it; both would cover my figure.
   const statusSaved = useFrame(state => state.done?.text[0] === "done.state");
   const showsDone = !asks || (!room.low && (!room.phone || statusSaved));
@@ -112,7 +113,7 @@ function FrameLayout({ room, map, walkPad, speech, editing, initialWalkPad }: { 
           {!returnsInBar && <ReturnActions />}
           {open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <><StepCard />{dock && <MapDock arrows={arrows} onShowArrows={showArrows} />}{pad}</>}
         </div>
-        {place !== "none" && <div className={place === "list" ? "f-faces-place is-list" : "f-faces-place"} data-covers-map><Faces place={place} /></div>}
+        {place !== "none" && <div className={`f-faces-place${place === "list" ? " is-list" : place === "preview" ? " is-preview" : ""}`} data-covers-map><Faces place={place} showNames={talkList} /></div>}
         <div key="speech" className={`f-speech${filled ? " is-below-head" : ""}`} data-covers-map>{speech}</div>
       </div>
     </main>

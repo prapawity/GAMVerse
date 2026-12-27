@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { plainWords, sayer } from "../words/words";
-import { anyCamera, hasShare } from "./facePlaces";
+import { anyCamera, hasShare, onlyMyCamera } from "./facePlaces";
 import type { Talk, TalkPerson } from "./frameState";
 import { talkCount, talkRoster, talkVoice } from "./talkRoster";
 
@@ -52,6 +52,14 @@ test("portraits are not cameras, but my camera or a camera beyond the four names
   assert.equal(anyCamera({ camera: { state: "on" }, talk }), true);
   assert.equal(anyCamera({ camera: { state: "lost" }, talk }), true);
   assert.equal(anyCamera({ camera, talk: { ...talk, people: [...talk.people, { ...person("last"), camera: true }] } }), true);
+});
+
+test("only my running or paused camera gets a preview, including when remote cameras are beyond the roster", () => {
+  assert.equal(onlyMyCamera({ camera: { state: "off" }, talk }), false);
+  for (const state of ["on", "lost"] as const) {
+    assert.equal(onlyMyCamera({ camera: { state }, talk }), true);
+    assert.equal(onlyMyCamera({ camera: { state }, talk: { ...talk, people: [...talk.people, { ...person("last"), camera: true }] } }), false);
+  }
 });
 
 test("both my own and a colleague's shared screen count before or after opening the stage", () => {

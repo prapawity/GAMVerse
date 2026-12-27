@@ -81,6 +81,7 @@ function ofMatter(matter: Matter, { map, myRoom }: FrameState): Step {
       kind: matter.kind, icon: "people",
       text: [matter.listening ? "talk.onlyListening" : myRoom?.meeting ? "meeting.outside" : "talk.outside"],
       sub: matter.listening ? [] : [["talk.outsideHelp"]],
+      brief: !matter.listening && myRoom?.meeting ? { text: ["meeting.outsideShort"], sub: [] } : undefined,
       main: rejoin(matter.listening, myRoom?.meeting),
     });
     case "notFree": return step({ kind: matter.kind, of: matter.state, icon: "person", text: [`person.${matter.state}`], sub: [[matter.hearsNobody ? "me.notFreeHelp" : "me.othersSee"]], main: freeAgain });
@@ -110,11 +111,24 @@ function ofAppointment(next: Appointment, { nowMs, office }: FrameState): Step {
   return step({ kind: "appointment", of: next.id, icon: "calendar", text, brief: soon && minutes > 0 ? { text: next.title, sub: [["step.inMinutes", { count: minutes }]] } : soon ? undefined : { text, sub: [["step.atTime", { time: clock(next.fromMs) }], next.place] }, sub: soon ? [["rooms.fromTo", { from: clock(next.fromMs), to: clock(next.toMs) }], next.place] : [["step.yourNextAt", { time: clock(next.fromMs) }], next.place], main: soon && next.room && office.place !== next.place ? act("walk", ["rooms.goThere"], "goToRoom", next.room) : undefined });
 }
 
-function ofNothing({ office, me, appointments }: FrameState, editing: boolean): Step {
+/** The directory includes me and members who are away. A new arrival may
+ * appear on the live line before the next directory refresh. */
+export const firstInvite = ({ office, people, may }: Pick<FrameState, "office" | "people" | "may">): boolean =>
+  may.invite && office.all === 1 && people.state === "ready" && people.items.length === 0;
+
+function idleAction(state: FrameState): Act {
+  if (firstInvite(state)) return act("add", ["invite.title"], "open", "invite");
+  if (!state.me.hasDesk) return act("desk", ["desk.choose"], "open", "desks");
+  if (!state.me.atDesk) return act("walk", ["me.goToMyDesk"], "goToMyDesk");
+  return act("people", ["step.findPeople"], "open", "people");
+}
+
+function ofNothing(state: FrameState, editing: boolean): Step {
+  const { office, appointments } = state;
   const free = !editing && appointments.state === "ready";
   return step({
     kind: "none", icon: free ? "calendar" : "pin", text: free ? ["step.noAppointments"] : ["step.atPlace", { name: office.place }], sub: office.here === null ? [] : [["step.hereNow", { count: office.here }]], brief: free ? { text: ["step.noAppointments"], sub: [] } : undefined,
-    main: editing ? undefined : me.hasDesk && !me.atDesk ? act("walk", ["me.goToMyDesk"], "goToMyDesk") : act("people", ["step.findPeople"], "open", "people"),
+    main: editing ? undefined : idleAction(state),
   });
 }
 
@@ -149,7 +163,7 @@ export function steps(state: FrameState, editing = false): readonly Step[] {
 /** Where the one main button stands. mic: the next step in a talk is to be heard. */
 export type MainPlace = "card" | "panel" | "bar" | "mic" | "none";
 /** These panels have their own main button. */
-const WITH_MAIN: ReadonlySet<PanelName> = new Set(["people", "rooms", "furnish", "settings", "invite", "leave", "chat"]);
+const WITH_MAIN: ReadonlySet<PanelName> = new Set(["people", "rooms", "furnish", "settings", "invite", "desks", "leave", "chat"]);
 
 export function onCard(shown: Step, state: Pick<FrameState, "line" | "talk" | "open">, phone: boolean): boolean {
   if (shown.id === "none") return false;
@@ -176,6 +190,8 @@ export function placeSteps(all: readonly Step[], state: Pick<FrameState, "line" 
 /** While a panel is open the way to an appointment waits; everything that answers somebody or stops something stays. */
 export function barAct(shown: Step, open: PanelName | null): Act | undefined {
   if (shown.main?.wish[0] === "setMyState") return shown.main;
+  if (shown.id === "none" && shown.main?.wish[0] === "open" &&
+      ((open === "me" && shown.main.wish[1] === "desks") || (open === "menu" && shown.main.wish[1] === "invite"))) return undefined;
   // The dock, Menu and Me already offer the idle desk shortcut.
   if (shown.main?.wish[0] === "goToMyDesk" && ((shown.id === "none" && !open) || open === "menu" || open === "me")) return undefined;
   if (open && WITH_MAIN.has(open) && open !== "chat" && shown.rank >= ORDER.indexOf("appointment")) return undefined;

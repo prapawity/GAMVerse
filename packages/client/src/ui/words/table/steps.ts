@@ -207,10 +207,8 @@ export const STEPS = {
   "furnish.findHint": { th: "หาของ เช่น โคมไฟ", en: "Find a thing, a lamp" },
   "furnish.kinds": { th: "หมวด", en: "Kinds" },
 
-  "invite.help": { th: "ส่งลิงก์ให้เขา เปิดแล้วเข้ามาได้เลย", en: "Send them the link. It opens the office" },
   "invite.who": { th: "ลิงก์นี้ใช้ได้กี่คน", en: "Who may use the link" },
-  "invite.make": { th: "สร้างลิงก์", en: "Make a link" },
-  "invite.ready": { th: "ลิงก์พร้อมส่ง", en: "The link is ready" },
+  "invite.make": { th: "สร้างและคัดลอกลิงก์", en: "Make and copy link" },
   "missed.none": { th: "ไม่พลาดเรื่องไหน", en: "You missed nothing" },
   "missed.noneHelp": { th: "คนที่เรียกหรือโบกมือให้ จะอยู่ที่นี่", en: "Calls and waves while you are away stand here" },
   "leave.help": { th: "คนอื่นจะเห็นว่าคุณไม่ได้เข้างาน", en: "Others see that you are not at work" },

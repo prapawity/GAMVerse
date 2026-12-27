@@ -68,10 +68,15 @@ export class OfficeShareLinks {
   list(actor: string, officeId: string) {
     return this.transaction(async client => {
       await this.authorize(client, actor, officeId);
-      const result = await client.query<LinkRow>(
-        `SELECT id, created_at, expires_at FROM app_office_share_links
-         WHERE office_id = $1 AND revoked_at IS NULL AND expires_at > now() ORDER BY created_at DESC`, [officeId]);
-      return result.rows.map(summary);
+      const result = await client.query<LinkRow & { kind: "once" | "many" }>(
+        `SELECT id::text, created_at, expires_at, 'many' AS kind FROM app_office_share_links
+         WHERE office_id = $1 AND revoked_at IS NULL AND expires_at > now()
+         UNION ALL
+         SELECT id::text, created_at, expires_at, 'once' AS kind FROM app_office_invites
+         WHERE office_id = $1 AND invited_username IS NULL AND accepted_at IS NULL
+           AND revoked_at IS NULL AND expires_at > now()
+         ORDER BY created_at DESC`, [officeId]);
+      return result.rows.map(row => ({ ...summary(row), kind: row.kind }));
     });
   }
 

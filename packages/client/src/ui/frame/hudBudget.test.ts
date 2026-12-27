@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { middleOf } from "../../world/controls/freeMiddle";
-import { roomForDock } from "./frameRoom";
+import { facesWidth, roomForDock } from "./frameRoom";
 import { FIGURE_ROOM_PX, freePart, sightOf, type PixelBox } from "./freePart";
 import { hudUsage, overlaps } from "./hudBudget";
 
@@ -85,4 +85,20 @@ test("a 150 px meeting question leaves the phone map budget with the media bar i
   const screen = box(0, 0, 390, 844), bottom = 844 - 220;
   const usage = hudUsage(screen, [box(0, 0, 390, 62), box(0, bottom, 390, 844), box(8, bottom - 158, 382, bottom - 8)]);
   assert.ok(usage.covered <= 54 && usage.clear >= 45, JSON.stringify(usage));
+});
+
+test("my camera preview and the compact roster leave the map budget and my whole figure clear", () => {
+  for (const phone of [false, true]) {
+    const width = phone ? 390 : 1440, height = phone ? 844 : 900;
+    const top = phone ? 62 : 0, bottom = height - (phone ? 174 : 90), rail = phone ? 0 : 96;
+    const previewWidth = facesWidth("preview", width);
+    assert.ok(previewWidth <= (phone ? 120 : 240));
+    const preview = box(width - previewWidth - 12, 12, width - 12, 12 + (phone ? 90 : 135 + 8 + 112));
+    const stage = box(rail, 0, width, bottom - top), dock = box(width - (phone ? 374 : 380) - 8, stage.bottom - 56, width - 8, stage.bottom - 8);
+    const usage = hudUsage(box(0, -top, width, height - top), [box(0, -top, width, 0), box(0, stage.bottom, width, height - top), box(0, 0, rail, stage.bottom), preview, dock]);
+    assert.ok(usage.covered <= (phone ? 45 : 30) && usage.clear >= (phone ? 45 : 55), JSON.stringify({ phone, usage }));
+    const free = freePart(stage, [preview, dock]), x = (free.left + free.right) / 2, y = (free.top + free.bottom) / 2;
+    const figure = box(x - FIGURE_ROOM_PX.side, y - FIGURE_ROOM_PX.above, x + FIGURE_ROOM_PX.side, y + FIGURE_ROOM_PX.below);
+    assert.ok(!overlaps(figure, preview) && !overlaps(figure, dock));
+  }
 });

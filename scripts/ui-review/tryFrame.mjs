@@ -215,6 +215,96 @@ const parts = {
       check("Esc never shows a paused screen to new people", (await wishes()).length === 0 && await cardFits(2));
     } finally { await page.setViewportSize(desktop); }
   },
+  async "invite the first colleague and make a fresh link of the chosen kind"() {
+    try {
+      for (const size of [desktop, phone]) for (const lang of ["th", "en"]) for (const text of [100, 150]) {
+        await page.setViewportSize(size);
+        const th = lang === "th", where = `${size.width} ${lang} ${text}%`;
+        const invite = button(th ? "ชวนเพื่อนร่วมงาน" : "Invite colleagues");
+        const make = button(th ? "สร้างและคัดลอกลิงก์" : "Make and copy link", ".k-panel");
+        await at("invite-first", { lang, text });
+        const before = await media();
+        check(where + " invite takes priority over choosing a desk", await reachable(invite));
+        await invite.press("Enter");
+        check(where + " one more press makes and copies", await reachable(make) && before === await media());
+        await make.press("Enter");
+        check(where + " copied for one person and no URL left to reuse", await asked("makeLink") &&
+          (await words(".k-panel")).replaceAll("\u2060", "").includes(th ? "ลิงก์นี้ใช้ได้คนเดียว" : "This link works for one person") &&
+          await page.locator(".k-panel input").count() === 0);
+        const many = page.getByRole("radio").last();
+        await many.click();
+        await make.click();
+        check(where + " many stays chosen for the next link", await many.isChecked() && await reachable(make) &&
+          (await words(".k-panel")).includes(th ? "7 วัน" : "7 days"));
+        await page.keyboard.press("Escape");
+        check(where + " Escape returns to the office without moving media", await panels() === 0 && before === await media());
+        await at("invite-link", { lang, text });
+        check(where + " clipboard refusal selects the link in a read-only field",
+          await page.locator("input.calm-address").evaluate(input => input.readOnly && input.selectionStart === 0 && input.selectionEnd === input.value.length));
+        await button(th ? "คัดลอกลิงก์" : "Copy the link", ".k-panel-body").click();
+        check(where + " retry uses the same address once", (await wishes()).filter(wish => wish === '["copyLink"]').length === 1 && !await asked("makeLink") && !await page.locator("input.calm-address").count());
+      }
+      await page.setViewportSize(desktop);
+      await at("invite-member");
+      check("a member sees Find instead of Invite", await button("Find a colleague").isVisible() && !await button("Invite colleagues").count());
+      await button("Find a colleague").click();
+      check("a member has no invite in empty People", !await button("Invite colleagues").count());
+      await at("invite-people");
+      await button("Invite colleagues", ".k-panel").press("Enter");
+      check("empty People opens Invite", await reachable(button("Make and copy link", ".k-panel")));
+      await at("invite");
+      check("both kinds are listed together without copy buttons", await page.locator(".k-page .calm-line strong").allTextContents().then(names => names.join() === "One person,Many people") &&
+        !await button("Copy the link").count() && await button("Close this link").count() === 1);
+      await at("invite-busy");
+      check("busy creation cannot make a duplicate", await button("Make and copy link").isDisabled());
+      await at("invite-failed");
+      await button("Try again").click();
+      check("retry makes a new link after creation failed", await asked("makeLink") && await button("Make a link for the next person").isVisible());
+    } finally { await page.setViewportSize(desktop); }
+  },
+  async "choose a free desk, look first or recover from another person's claim"() {
+    try {
+      for (const size of [desktop, phone]) for (const lang of ["th", "en"]) for (const text of [100, 150]) {
+        await page.setViewportSize(size);
+        const th = lang === "th", where = `${size.width} ${lang} ${text}%`;
+        const choose = button(th ? /เลือกโต๊ะของ.*ฉัน/ : "Choose my desk");
+        const use = button(th ? "ใช้โต๊ะนี้" : "Use this desk", ".k-panel");
+        const walk = button(th ? "เดินไปดู" : "Walk there to look", ".k-panel");
+        await at("desk-choose", { lang, text });
+        const before = await media();
+        check(where + " a free member can choose a desk", await reachable(choose));
+        await choose.press("Enter");
+        await page.locator(".k-panel input").fill(th ? "ขาย" : "Sales");
+        await page.locator(".k-row:visible").first().press("Enter");
+        check(where + " search keeps the map number and both actions in reach", await reachable(use) && await reachable(walk) &&
+          (await words(".k-opened-row")).includes(th ? "โต๊ะ 2" : "Desk 2") && before === await media());
+        await walk.press("Enter");
+        check(where + " looking sends only a walk", await asked('["goToRoom","zone-6"]') && !await asked("chooseDesk") && await panels() === 0);
+        await at("desks-taken", { lang, text });
+        await page.locator(".k-row:visible").first().click();
+        await use.press("Enter");
+        await wait();
+        check(where + " the losing person sees why, keeps the list and does not walk", await panels() === 1 &&
+          await page.locator('.k-panel [role="alert"]').isVisible() && !await asked("walkToClaimedDesk") &&
+          (await words(".k-row:visible")).includes(th ? "โต๊ะ 3" : "Desk 3"));
+        await page.locator(".k-row:visible").first().click();
+        await use.press("Enter");
+        await wait();
+        check(where + " a successful claim closes and walks by desk id", await asked('["walkToClaimedDesk","desk-1"]') &&
+          await panels() === 0 && !await choose.count() && before === await media());
+      }
+      await page.setViewportSize(desktop);
+      await at("desk-choose");
+      await page.locator(".f-me").press("Enter");
+      await button("Choose my desk", ".k-panel").press("Enter");
+      await page.keyboard.press("Escape");
+      check("Me also opens the list and Escape does not claim", await panels() === 0 && await asked('["open","desks"]') && !await asked("chooseDesk"));
+      for (const state of ["desks-loading", "desks-empty", "desks-failed", "desks-owned"]) {
+        await at(state);
+        check(state + " has an explanation and no claim", await page.locator(".k-panel .k-note").isVisible() && !await button("Use this desk").count());
+      }
+    } finally { await page.setViewportSize(desktop); }
+  },
   async "finishing a card or a status choice"() {
     await at("free-desk");
     await button("Not now", ".f-ask").press("Enter");
@@ -257,8 +347,12 @@ const parts = {
           check(where + " Free stays available inside the meeting", await reachable(action(free)));
           await page.locator(".k-bar .is-danger").click();
           await wait();
+          const brief = size === desktop && text === 150;
+          const left = brief ? (th ? "ออกจากประชุมแล้ว" : "Left the meeting") : (th ? "คุณออกจากประชุมแล้ว" : "You have left the meeting");
+          if (size === desktop) check(where + " the complete exit sentence fits", await page.locator(".f-now-words > *").evaluateAll(lines =>
+            lines.length > 0 && lines.every(line => line.scrollWidth <= line.clientWidth + 1 && line.scrollHeight <= line.clientHeight + 1)));
           check(where + " leaving while marked in a meeting offers both ways back",
-            (await words(size === phone ? ".f-ask" : ".f-now")).includes(th ? "คุณออกจากประชุมแล้ว" : "You have left the meeting") &&
+            (await words(size === phone ? ".f-ask" : ".f-now")).includes(left) &&
             await reachable(action(back)) && await reachable(action(free)));
           await action(back).press("Enter");
           check(where + " rejoin requests no publication or status change", (await wishes()).join() === '["leaveTalk"],["joinTalk"]' &&
@@ -286,6 +380,8 @@ const parts = {
           check(where + " Free allows asking the same person", await asked('["setMyState","free"]') && await asked('["askToCome","p2"]'));
           for (const state of ["people-talk-card", "people-talk-visitor"]) {
             await at(state, { lang, text });
+            if (state === "people-talk-card") check(where + " the partner explanation uses the strong text colour",
+              await page.locator(row + " .k-row-more p").evaluate(line => getComputedStyle(line).color === getComputedStyle(line.closest(".k-panel")).color));
             if (state === "people-talk-card") check(where + " partner has a message instead of Ask", !(await ask.count()) &&
               (await words(row)).replaceAll("\u2060", "").includes(th ? "อยู่ในวงเดียวกับคุณแล้ว" : "Already in the talk with you"));
             else check(where + " others still have Ask", await ask.isEnabled());
@@ -388,7 +484,7 @@ const parts = {
     await at("talk-list");
     check("names stay hidden when the frame reopens", await list.count() === 0);
     await button("Start camera", ".k-bar").click();
-    check("a camera still brings the faces back", await page.locator(".f-faces.is-wide").isVisible());
+    check("my camera keeps a small preview while the names are hidden", await page.locator(".f-self-preview").isVisible() && await list.count() === 0 && await page.locator(".f-faces.is-wide").count() === 0);
     await button("Stop camera", ".k-bar").click();
     await button("In the talk", ".k-bar").click();
     await toggle.press("Space");
@@ -398,6 +494,29 @@ const parts = {
     await at("talk-list");
     check("on a phone only the count remains", await page.locator(".f-faces-place").count() === 0 && await button("In the talk 3", ".k-bar").isVisible());
     await page.setViewportSize({ width: 1440, height: 900 });
+  },
+  async "my camera alone leaves the compact talk and a clear map"() {
+    try {
+      for (const size of [desktop, phone]) for (const lang of ["th", "en"]) for (const text of [100, 150]) {
+        await page.setViewportSize(size);
+        await at("talk-self-preview", { lang, text });
+        const where = `${size.width} ${lang} ${text}%`, before = await media();
+        const preview = await page.locator(".f-self-preview > .f-face").boundingBox(), result = await hud();
+        check(where + " shows just one small local picture and keeps my figure clear", preview && preview.width <= (size === phone ? 120 : 240) &&
+          await page.locator(".f-self-preview .f-face").count() === 1 && await page.locator(".f-faces, .f-phone-faces").count() === 0 && result.clearFigure, JSON.stringify({ preview, result }));
+        check(where + " retains the roster or phone count", size === desktop ? await page.locator(".f-talk-list li").count() === 2 :
+          await button(lang === "en" ? "In the talk 3" : "คนในวง 3", ".k-bar").isVisible());
+        if (text === 100) check(where + " meets the preview map budget", result.covered <= (size === phone ? 45 : 30) && result.clear >= (size === phone ? 45 : 55), JSON.stringify(result));
+        await change("(state) => ({ talk: { ...state.talk, people: state.talk.people.map((person, at) => ({ ...person, camera: at === 0 })) } })");
+        await wait(100);
+        check(where + " a colleague's camera restores today's faces and keeps media fixed", await page.locator(size === phone ? ".f-phone-faces" : ".f-faces").isVisible() &&
+          await page.locator(".f-self-preview").count() === 0 && before === await media());
+        await at("talk-self-preview", { lang, text });
+        await change("() => ({ shared: { by: 'p2', name: 'Manee', shown: false, screens: 1 } })");
+        await wait(100);
+        check(where + " a minimized share also restores today's faces", await page.locator(size === phone ? ".f-phone-faces" : ".f-faces").isVisible() && await page.locator(".f-self-preview").count() === 0);
+      }
+    } finally { await page.setViewportSize(desktop); }
   },
   async "mic, camera and who hears"() {
     await at("talk");

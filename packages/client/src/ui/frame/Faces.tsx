@@ -46,9 +46,19 @@ export function SeeLarge({ wide = false }: { wide?: boolean }) {
 }
 
 /** Without a picture only the names of colleagues stand on the map. */
-export function Faces({ place }: { place: Exclude<FacesPlace, "none"> }) {
+export function Faces({ place, showNames = true }: { place: Exclude<FacesPlace, "none">; showNames?: boolean }) {
   if (place === "list") return <TalkList />;
+  if (place === "preview") return <SelfPreview showNames={showNames} />;
   return place === "top" ? <PhoneFaces /> : <SideFaces look={place} />;
+}
+
+/** A local picture does not turn colleagues without cameras into large tiles. */
+function SelfPreview({ showNames }: { showNames: boolean }) {
+  const { phone } = useRoom();
+  return <div className="f-self-preview" style={{ width: facesWidth("preview", window.innerWidth) }}>
+    {showNames && !phone && <TalkList />}
+    <MyFace />
+  </div>;
 }
 
 function SideFaces({ look }: { look: "slim" | "wide" }) {

@@ -89,6 +89,20 @@ test("hiding names never hides a camera or a share, including a minimized share"
   }
 });
 
+test("my camera alone keeps the compact roster and a small preview until another picture arrives", () => {
+  const need = { inTalk: true, anyPicture: true, selfPreview: true, shared: false, talkList: true, document: false, panel: null };
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const room = frameRoom(width, height, 100);
+    assert.equal(facesPlace(width, 100, room, need), "preview");
+    assert.equal(facesPlace(width, 100, room, { ...need, talkList: false }), "preview");
+    assert.equal(facesPlace(width, 100, room, { ...need, selfPreview: false }), room.phone ? "top" : "wide");
+    assert.equal(facesPlace(width, 100, room, { ...need, shared: true }), room.phone ? "top" : "wide");
+    assert.equal(facesPlace(width, 100, room, { ...need, document: true }), room.phone ? "top" : "slim");
+  }
+  assert.equal(facesPlace(390, 100, frameRoom(390, 844, 100), { ...need, panel: "usual" }), "none");
+  assert.equal(facesPlace(1280, 150, frameRoom(1280, 720, 150), { ...need, panel: "usual" }), "none");
+});
+
 test("faces that fit, and one row kept for the button when they do not", () => {
   assert.deepEqual(faceGrid(800, 16, "wide", 6), { columns: 2, places: 6 });
   assert.deepEqual(faceGrid(800, 16, "wide", 3), { columns: 1, places: 3 });

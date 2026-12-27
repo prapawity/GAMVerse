@@ -146,6 +146,8 @@ test("leaving a meeting while shown as in a meeting offers rejoin and Free as se
       ["th", "คุณออกจากประชุมแล้ว", "กลับเข้าประชุม"], ["en", "You have left the meeting", "Back to the meeting"],
     ] as const) {
       assert.equal(speak(sayer(language), shown.text), title);
+      assert.equal(speak(sayer(language), shown.brief!.text), language === "th" ? "ออกจากประชุมแล้ว" : "Left the meeting");
+      assert.deepEqual(shown.brief!.sub, []);
       assert.equal(speak(sayer(language), shown.main!.word), button);
     }
   }
@@ -336,4 +338,21 @@ test("editing removes the appointment from both places without suppressing reque
     assert.notEqual(shown.bar.rank, ORDER.indexOf("appointment"));
     assert.equal(placeSteps(steps({ ...state, matters: [MATTERS.knock] }, true), state, phone).card?.id, "knock k");
   }
+});
+
+test("idle offers first invitation, choice, return and discovery in order, using members including people who are away", () => {
+  const office = { ...EMPTY_STATE.office, all: 1, here: 1 };
+  const me = { ...EMPTY_STATE.me, hasDesk: false, atDesk: false };
+  const alone = at({ office, me }), member = { ...alone, may: { ...alone.may, invite: false } };
+  const idle = (state: FrameState) => steps(state)[0].main?.wish;
+  assert.deepEqual(idle(alone), ["open", "invite"]);
+  assert.deepEqual(idle({ ...alone, me: EMPTY_STATE.me }), ["open", "invite"]);
+  assert.deepEqual(idle({ ...member, me: EMPTY_STATE.me }), ["open", "people"]);
+  assert.deepEqual(idle(member), ["open", "desks"]);
+  assert.deepEqual(idle({ ...alone, office: { ...office, all: 2 } }), ["open", "desks"]);
+  assert.deepEqual(idle({ ...alone, office: { ...office, all: null } }), ["open", "desks"]);
+  assert.deepEqual(idle({ ...alone, people: { state: "ready", items: [{ id: "new", name: "New", picture: null, state: "free" }] } }), ["open", "desks"]);
+  assert.deepEqual(idle({ ...member, me: { ...me, hasDesk: true } }), ["goToMyDesk"]);
+  assert.equal(steps(alone, true)[0].main, undefined);
+  assert.equal(barAct(steps(member)[0], "desks"), undefined);
 });

@@ -1,3 +1,4 @@
+import { EMPTY_INVITE } from "../workspace/officeShareLinks";
 import { panelEntry, type RoomsTab } from "../frame/roomEntry";
 import { useMemo, useRef, useState } from "react";
 import type { Done, FrameState, Large, PanelName } from "../frame";
@@ -12,7 +13,7 @@ const NOT_YET: FrameState = {
   appointments: { state: "loading" }, chat: { list: { state: "loading" }, talk: null, unread: 0, mayAttach: false }, open: null, people: { state: "loading" }, chosen: null, places: [],
   booking: { dayMs: Date.now(), rooms: { state: "loading" }, mine: [], busy: false, problem: null, done: null }, map: { view: "2d", whole: false, chairRide: null, behindMe: null, has3d: true }, furnish: null,
   settings: { cameras: [], mics: [], speakers: [], camera: "", mic: "", speaker: "", behind: "real", lessNoise: false, messageSound: true, trying: false, trial: { micOpen: false, faults: { mic: null, camera: null }, tries: 0 }, noCamera: "settings.noDevice", noMic: "settings.noDevice", level: 0 },
-  account: { signInName: "", google: false, mayInstall: false }, invite: { link: null, busy: false, problem: null }, missed: { state: "loading" },
+  account: { signInName: "", google: false, mayInstall: false }, invite: EMPTY_INVITE, desks: { state: "loading" }, missed: { state: "loading" },
   may: { invite: false, furnish: false, runOffice: false, lookAfterSystem: false, speakToAll: false, hostTalk: false, record: false },
 };
 

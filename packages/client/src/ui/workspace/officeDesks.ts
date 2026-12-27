@@ -5,6 +5,7 @@ import { plainText } from "../entry/plainRequest";
 export type DeskFetch = (url: string, init: RequestInit) => Promise<Response>;
 export type OfficeDesksContext = { endpoint: string; officeId: string | null; username: string | null; sessionKey: string | null; configVersion: number };
 export type OfficeDesksState = OfficeDeskSnapshot & { pendingDeskId: string | null; loading: boolean; error: string | null };
+export type DeskChoice = "mine" | "taken" | "failed";
 const INITIAL_CONFIG_VERSION = 0;
 export const QUIET_RETRY_FIRST_MS = 2_000;
 export const QUIET_RETRY_LONGEST_MS = 30_000;
@@ -83,6 +84,20 @@ export class OfficeDesksController {
     this.quietFailures += 1;
   }
   readonly claim = (deskId: string) => this.change(deskId, "claim");
+  /** The server may notify the room before the POST finishes. If a newer
+   * read won that race, consult its owner before starting a desk journey. */
+  readonly choose = async (id: string, apply: (result: OfficeDeskChangeResult) => void): Promise<DeskChoice> => {
+    const epoch = this.epoch, username = this.context?.username;
+    if (!username || this.state.pendingDeskId) return "failed";
+    let conflict = false;
+    const result = await this.change(id, "claim", () => { conflict = true; });
+    if (epoch !== this.epoch) return "failed";
+    if (result) apply(result);
+    else await this.refresh();
+    if (epoch !== this.epoch) return "failed";
+    const owner = this.state.desks.find(desk => desk.id === id)?.ownerUsername;
+    return owner === username ? "mine" : owner || conflict ? "taken" : "failed";
+  };
   readonly unclaim = (deskId: string) => this.change(deskId, "unclaim");
   private publish(state: OfficeDesksState) {
     this.state = state;
@@ -109,7 +124,7 @@ export class OfficeDesksController {
     this.publish({ ...this.state, desks: payload.desks, configVersion: payload.configVersion, error: null });
     return true;
   }
-  private async fetchPayload(request: RequestContext, suffix: string, method: string): Promise<unknown> {
+  private async fetchPayload(request: RequestContext, suffix: string, method: string, onConflict?: () => void): Promise<unknown> {
     const { endpoint, officeId } = request.context;
     const response = await this.fetcher(`${endpoint}/offices/${encodeURIComponent(officeId)}/desks${suffix}`, { method, credentials: "include" });
     const payload: unknown = await response.json().catch((error: unknown) => {
@@ -117,6 +132,7 @@ export class OfficeDesksController {
       throw error;
     });
     if (!response.ok) {
+      if (response.status === 409) onConflict?.();
       const message = typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string" ? serverText(payload.error) : UNAVAILABLE_LABEL;
       throw new Error(message);
     }
@@ -127,7 +143,7 @@ export class OfficeDesksController {
     if (request.quiet) { this.readAgainLater(request); return; }
     this.publish({ ...this.state, error: plainText(error, UNAVAILABLE_LABEL) });
   }
-  private async change(deskId: string, action: "claim" | "unclaim"): Promise<OfficeDeskChangeResult | null> {
+  private async change(deskId: string, action: "claim" | "unclaim", onConflict?: () => void): Promise<OfficeDeskChangeResult | null> {
     if (this.state.pendingDeskId) return null;
     const request = this.requestContext();
     if (!request) return null;
@@ -138,7 +154,7 @@ export class OfficeDesksController {
     this.mutationSequence = request.sequence;
     this.publish({ ...this.state, pendingDeskId: deskId, error: null });
     try {
-      const payload = await this.fetchPayload(request, `/${encodeURIComponent(deskId)}/${action}`, "POST");
+      const payload = await this.fetchPayload(request, `/${encodeURIComponent(deskId)}/${action}`, "POST", onConflict);
       if (!this.current(request)) return null;
       if (!isOfficeDeskChangeResult(payload) || !this.belongsToOffice(payload, request)) throw new Error(INVALID_RESPONSE_LABEL);
       return this.accept(payload, request) ? payload : null;

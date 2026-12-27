@@ -1,16 +1,22 @@
-import { sayNow } from "../words/sayNow";
-import { isOfficeShareAcceptance } from "@gammyverse/shared";
+import { isEntryLink } from "@gammyverse/shared";
 
-export const SHARE_OFFICE_LABEL = "Share office";
 export type ShareOffice = { id: string; name: string; role: string };
-export type OfficeShareLink = { id: string; createdAt: string; expiresAt: string };
-export type OfficeShareSnapshot = Readonly<{
-  office: ShareOffice | null; links: readonly OfficeShareLink[]; url: string | null; oneTimeUrl: string | null; freshId: string | null;
-  busy: "loading" | "creating" | "creating-one-time" | "revoking" | null; error: string | null; copyMessage: string | null;
+export type LinkKind = "once" | "many";
+export type OfficeShareLink = { kind: LinkKind; id: string; createdAt: string; expiresAt: string };
+type ManualCopy = { id: string; url: string };
+export type Invite = Readonly<{
+  kind: LinkKind; links: readonly OfficeShareLink[];
+  busy: "loading" | "creating" | "copying" | "revoking" | null;
+  error: "share.notLoaded" | "share.notClosed" | "share.oneNotMade" | "share.notMade" | "invite.ended" | "state.noRight" | "invite.wait" | null;
+  manual: ManualCopy | null; copiedId: string | null; closed: boolean;
 }>;
+export type OfficeShareSnapshot = Invite & { office: ShareOffice | null };
+export interface InviteActions {
+  chooseLink(kind: LinkKind): void; makeLink(): void; copyLink(): void; refreshLinks(): void; revokeLink(id: string): void;
+}
 export type OfficeShareRequest = (url: string, init: RequestInit) => Promise<Response>;
-type ApiResult = { value: unknown; error: null } | { value: null; error: string };
-const CLOSED_SNAPSHOT: OfficeShareSnapshot = { office: null, links: [], url: null, oneTimeUrl: null, freshId: null, busy: null, error: null, copyMessage: null };
+export const EMPTY_INVITE: Invite = { kind: "once", links: [], manual: null, busy: null, error: null, copiedId: null, closed: false };
+const CLOSED_SNAPSHOT: OfficeShareSnapshot = { ...EMPTY_INVITE, office: null };
 
 export function canManageOfficeShareLinks(role: string): boolean {
   return role === "owner" || role === "admin" || role === "maintainer";
@@ -19,113 +25,122 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function isShareLink(value: unknown): value is OfficeShareLink {
-  return record(value) && typeof value.id === "string" && value.id.length > 0 &&
+  return record(value) && (value.kind === "once" || value.kind === "many") && typeof value.id === "string" && value.id.length > 0 &&
     typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt)) &&
     typeof value.expiresAt === "string" && Number.isFinite(Date.parse(value.expiresAt));
 }
-async function requestApi(request: OfficeShareRequest, url: string, method: string, error: string): Promise<ApiResult> {
-  return Promise.resolve().then(() => request(url, { method, credentials: "include" })).then(async response => {
-    if (!response.ok) return { value: null, error };
-    if (response.status === 204) return { value: null, error: null };
-    return response.json().then(value => ({ value, error: null }), () => ({ value: null, error }));
-  }, () => ({ value: null, error }));
-}
+const active = (link: OfficeShareLink) => Date.parse(link.expiresAt) > Date.now();
+const metadata = ({ kind, id, createdAt, expiresAt }: OfficeShareLink): OfficeShareLink => ({ kind, id, createdAt, expiresAt });
 
-/** Raw link tokens live only in this dialog's memory, cleared on close/account change. */
-export class OfficeShareLinks {
+/** Only a refused clipboard write leaves a URL on screen. Lists never supply URLs.
+ * Closing, changing office or changing account invalidates even an in-flight write. */
+export class OfficeShareLinks implements InviteActions {
   private state = CLOSED_SNAPSHOT;
   private generation = 0;
   private readonly listeners = new Set<() => void>();
-  constructor(private readonly endpoint: string, private readonly origin: string, /** Not `fetch` itself: called as this.request(...) the browser refuses it ("Illegal invocation"). */
-    private readonly request: OfficeShareRequest = (url, init) => fetch(url, init)) {}
+  constructor(private readonly endpoint: string, private readonly origin: string,
+    private readonly request: OfficeShareRequest = (url, init) => fetch(url, init),
+    private readonly write: (url: string) => Promise<void> = url => navigator.clipboard.writeText(url)) {}
   get snapshot(): OfficeShareSnapshot { return this.state; }
   readonly read = (): OfficeShareSnapshot => this.state;
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener); return () => { this.listeners.delete(listener); };
   };
-  private update(snapshot: OfficeShareSnapshot): void {
-    this.state = snapshot; for (const listener of this.listeners) listener();
+  private update(change: Partial<OfficeShareSnapshot>) {
+    this.state = { ...this.state, ...change };
+    for (const listener of this.listeners) listener();
   }
-  readonly close = (): void => { this.generation += 1; this.update(CLOSED_SNAPSHOT); };
-  private baseUrl(office: ShareOffice): string { return `${this.endpoint}/offices/${encodeURIComponent(office.id)}/share-links`; }
-  private begin(busy: OfficeShareSnapshot["busy"]): number | null {
-    if (!this.state.office || this.state.busy) return null;
-    this.update({ ...this.state, busy, error: null, copyMessage: null });
-    return this.generation;
-  }
-  async open(office: ShareOffice): Promise<void> {
+  readonly close = () => { this.generation++; this.update(CLOSED_SNAPSHOT); };
+  async open(office: ShareOffice, kind: LinkKind = "once") {
+    this.close();
     if (!canManageOfficeShareLinks(office.role)) return;
-    this.close(); this.update({ ...CLOSED_SNAPSHOT, office }); await this.refresh();
+    this.update({ office, kind });
+    await this.refreshLinks();
   }
-  async refresh(): Promise<void> {
-    const generation = this.begin("loading");
-    const office = this.state.office;
-    if (generation === null || !office) return;
-    const result = await requestApi(this.request, this.baseUrl(office), "GET", sayNow("share.notLoaded"));
-    if (generation !== this.generation) return;
-    const links = record(result.value) ? result.value.links : undefined;
-    if (result.error || !Array.isArray(links) || !links.every(isShareLink)) {
-      this.update({ ...this.state, busy: null, error: result.error ?? sayNow("share.notLoaded") }); return;
+  readonly chooseLink = (kind: LinkKind) => {
+    if (!this.state.busy && this.state.error !== "state.noRight" && this.state.kind !== kind)
+      this.update({ kind, manual: null, copiedId: null, closed: false, error: null });
+  };
+  private async api(path: string, init: RequestInit) {
+    const base = this.endpoint + "/offices/" + encodeURIComponent(this.state.office!.id);
+    try {
+      const response = await this.request(base + path, { credentials: "include", ...init });
+      if (!response.ok) return { status: response.status, data: null };
+      const data: unknown = response.status === 204 ? {} : await response.json();
+      return { status: response.status, data: record(data) ? data : null };
+    } catch { return { status: 0, data: null }; }
+  }
+  private fail(status: number, error: Invite["error"]) {
+    if (status === 403 || status === 401) this.update({ ...EMPTY_INVITE, error: "state.noRight" });
+    else this.update({ busy: null, error: status === 429 ? "invite.wait" : error });
+  }
+  private replaceLinks(links: readonly OfficeShareLink[]) {
+    const { manual, copiedId, kind } = this.state;
+    const id = manual?.id ?? copiedId;
+    const ended = id && !links.some(link => link.kind === kind && link.id === id);
+    if (ended) this.update({ links, manual: null, copiedId: null, error: "invite.ended" });
+    else this.update({ links });
+  }
+  readonly expire = () => this.replaceLinks(this.state.links.filter(active));
+  /** A background refresh must not erase a retry message or interrupt typing. */
+  readonly refreshLinks = async (quiet = false) => {
+    if (!this.state.office || this.state.busy) return;
+    const generation = this.generation, before = this.state;
+    if (!quiet) this.update({ busy: "loading", error: null });
+    const { status, data } = await this.api("/share-links", { method: "GET" });
+    if (generation !== this.generation || (quiet && before !== this.state)) return;
+    const links = data?.links;
+    if (!Array.isArray(links) || !links.every(isShareLink)) {
+      this.update({ links: [], manual: null, copiedId: null });
+      this.fail(status, "share.notLoaded"); return;
     }
-    const freshActive = this.state.freshId === null || links.some(link => link.id === this.state.freshId);
-    this.update({ ...this.state, links, busy: null, url: freshActive ? this.state.url : null, freshId: freshActive ? this.state.freshId : null });
-  }
-  async create(): Promise<void> {
-    const generation = this.begin("creating");
-    const office = this.state.office;
-    if (generation === null || !office) return;
-    const result = await requestApi(this.request, this.baseUrl(office), "POST", sayNow("share.notMade"));
+    this.replaceLinks(links.filter(active).map(metadata));
+    this.update({ busy: null, ...(this.state.error === "share.notLoaded" ? { error: null } : {}) });
+  };
+  readonly makeLink = async () => {
+    const { office, busy, kind } = this.state;
+    if (!office || busy || this.state.error === "state.noRight") return;
+    const generation = this.generation, once = kind === "once";
+    this.update({ busy: "creating", manual: null, error: null, copiedId: null, closed: false });
+    const { status, data } = once
+      ? await this.api("/invites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "user" }) })
+      : await this.api("/share-links", { method: "POST" });
     if (generation !== this.generation) return;
-    const link = record(result.value) ? result.value.link : undefined;
-    if (result.error || !isShareLink(link) || !isOfficeShareAcceptance(link)) {
-      this.update({ ...this.state, busy: null, error: result.error ?? sayNow("share.notMade") }); return;
+    const result = once ? data?.invite : data?.link;
+    const link = record(result) && { ...result, kind, createdAt: once ? new Date().toISOString() : result.createdAt };
+    const address = { kind: once ? "join" : "share", token: record(result) && result.token };
+    if (!isShareLink(link) || !active(link) || !isEntryLink(address)) {
+      this.fail(status, once ? "share.oneNotMade" : "share.notMade"); return;
     }
-    const url = new URL(`/share/${link.token}`, this.origin).href;
-    const metadata: OfficeShareLink = { id: link.id, createdAt: link.createdAt, expiresAt: link.expiresAt };
-    this.update({ ...this.state, links: [metadata, ...this.state.links], url, freshId: link.id, busy: null });
-  }
-  async createOneTime(): Promise<void> {
-    const generation = this.begin("creating-one-time");
-    const office = this.state.office;
-    if (generation === null || !office) return;
-    const result = await Promise.resolve().then(() => this.request(`${this.endpoint}/offices/${encodeURIComponent(office.id)}/invites`, {
-      method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "user" }),
-    })).then(async response => {
-      if (!response.ok) return { value: null, error: sayNow("share.oneNotMade") };
-      return response.json().then(value => ({ value, error: null }), () => ({ value: null, error: sayNow("share.oneNotMade") }));
-    }, () => ({ value: null, error: sayNow("share.oneNotMade") }));
+    this.update({ links: [metadata(link), ...this.state.links.filter(active)] });
+    const url = new URL("/" + address.kind + "/" + address.token, this.origin).href;
+    await this.sendToClipboard({ id: link.id, url }, generation);
+  };
+  private async sendToClipboard(manual: ManualCopy, generation: number) {
+    let copied = false;
+    try { await this.write(manual.url); copied = true; } catch { /* The selected address lets the person copy by hand. */ }
     if (generation !== this.generation) return;
-    const invite = record(result.value) && record(result.value.invite) ? result.value.invite : null;
-    const token = invite?.token;
-    if (result.error || typeof token !== "string" || token.length < 30 || token.length > 100 || !/^[A-Za-z0-9_-]+$/.test(token)) {
-      this.update({ ...this.state, busy: null, error: result.error ?? sayNow("share.oneNotMade") }); return;
-    }
-    this.update({ ...this.state, oneTimeUrl: new URL(`/join/${token}`, this.origin).href, busy: null, error: null, copyMessage: null });
+    const valid = this.state.links.some(link => link.kind === this.state.kind && link.id === manual.id && active(link));
+    this.update({ busy: null, copiedId: valid && copied ? manual.id : null, manual: valid && !copied ? manual : null, error: valid ? null : "invite.ended" });
   }
-  async revoke(linkId: string): Promise<void> {
-    if (!this.state.links.some(link => link.id === linkId)) return;
-    const generation = this.begin("revoking");
-    const office = this.state.office;
-    if (generation === null || !office) return;
-    const result = await requestApi(this.request, `${this.baseUrl(office)}/${encodeURIComponent(linkId)}`, "DELETE", sayNow("share.notClosed"));
-    if (generation !== this.generation) return;
-    if (result.error) { this.update({ ...this.state, busy: null, error: result.error }); return; }
-    const fresh = this.state.freshId === linkId;
-    this.update({ ...this.state, links: this.state.links.filter(link => link.id !== linkId), busy: null, copyMessage: sayNow("share.closed"),
-      url: fresh ? null : this.state.url, freshId: fresh ? null : this.state.freshId });
-  }
-  async copy(write: (url: string) => Promise<void>): Promise<void> {
-    const { url } = this.state;
-    if (!url) return;
+  readonly copyLink = async () => {
+    const { manual, busy } = this.state;
+    if (!manual || busy) return;
     const generation = this.generation;
-    const copyMessage = await Promise.resolve().then(() => write(url)).then(() => sayNow("share.copied"), () => sayNow("share.copySelf"));
-    if (generation === this.generation && url === this.state.url) this.update({ ...this.state, copyMessage });
-  }
-  async copyOneTime(write: (url: string) => Promise<void>): Promise<void> {
-    const { oneTimeUrl } = this.state;
-    if (!oneTimeUrl) return;
+    // The first recipient might already have used the manually copied address.
+    await this.refreshLinks();
+    if (generation !== this.generation || this.state.manual !== manual) return;
+    this.update({ busy: "copying" });
+    await this.sendToClipboard(manual, generation);
+  };
+  readonly revokeLink = async (id: string) => {
+    if (this.state.busy || !this.state.links.some(link => link.kind === "many" && link.id === id)) return;
     const generation = this.generation;
-    const copyMessage = await Promise.resolve().then(() => write(oneTimeUrl)).then(() => sayNow("share.copied"), () => sayNow("share.copySelf"));
-    if (generation === this.generation && oneTimeUrl === this.state.oneTimeUrl) this.update({ ...this.state, copyMessage });
-  }
+    this.update({ busy: "revoking", error: null, copiedId: null, closed: false });
+    const { status, data } = await this.api("/share-links/" + encodeURIComponent(id), { method: "DELETE" });
+    if (generation !== this.generation) return;
+    if (!data) { this.fail(status, "share.notClosed"); return; }
+    this.replaceLinks(this.state.links.filter(link => link.kind !== "many" || link.id !== id));
+    this.update({ busy: null, closed: true, error: null });
+  };
 }

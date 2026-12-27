@@ -1,3 +1,4 @@
+import { EMPTY_INVITE } from "../../workspace/officeShareLinks";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useShownSettings } from "../../../settings/browserSettings";
 import { LeaveQuestionDialog } from "../../editing/EditorQuestions";
@@ -89,14 +90,33 @@ function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: 
         if (refused) { refused = false; throw new Error("Clipboard refused"); }
         window.frameWishes?.push(JSON.stringify(["invitation", text]));
       }),
-    book, giveBack, copyLink: () => set(() => say(["done.linkCopied"])), hearOthers: (on) => set(({ me }) => ({ me: { ...me, hearsNobody: !on } })), putAway: id => set(({ done, matters }) => id === `done ${done?.id}` ? { done: null } : { matters: matters.filter(matter => awayName(matter) !== id) }),
+    chooseLink: kind => set(({ invite }) => ({ invite: { ...EMPTY_INVITE, kind, links: invite.links } })),
+    makeLink: () => set(({ invite }) => {
+      const createdAt = new Date(), expiresAt = new Date(createdAt);
+      expiresAt.setDate(expiresAt.getDate() + 7);
+      const link = { kind: invite.kind, id: String(createdAt.getTime()), createdAt: createdAt.toISOString(), expiresAt: expiresAt.toISOString() };
+      return { invite: { ...EMPTY_INVITE, kind: invite.kind, copiedId: link.id, links: [link, ...invite.links] } };
+    }),
+    copyLink: () => set(({ invite }) => ({ invite: { ...invite, manual: null, copiedId: invite.manual?.id ?? null } })),
+    revokeLink: id => set(({ invite }) => ({ invite: { ...invite, links: invite.links.filter(link => link.id !== id), copiedId: null, closed: true } })),
+    chooseDesk: async id => {
+      await new Promise(resolve => setTimeout(resolve, SERVER_MS));
+      const { desks } = store.get();
+      if (desks.state !== "ready") return "failed";
+      const taken = name === "desks-taken" && id === "desk-0";
+      set(({ me }) => ({ desks: { state: "ready", items: desks.items.filter(desk => desk.id !== id) }, me: { ...me, hasDesk: !taken } }));
+      return taken ? "taken" : "mine";
+    },
+    walkToClaimedDesk: () => set(() => ({ open: null, matters: [{ kind: "walking", to: null }] })),
+    goToRoom: () => set(() => ({ open: null, matters: [{ kind: "walking", to: null }] })),
+    book, giveBack, hearOthers: (on) => set(({ me }) => ({ me: { ...me, hearsNobody: !on } })), putAway: id => set(({ done, matters }) => id === `done ${done?.id}` ? { done: null } : { matters: matters.filter(matter => awayName(matter) !== id) }),
     answerKnock: id => set(({ matters }) => ({ matters: matters.filter(matter => matter.kind !== "knock" || matter.id !== id) })),
     answerRecording: id => set(({ matters }) => ({ matters: matters.filter(matter => matter.kind !== "recordAsk" || matter.id !== id) })),
     answerSpeaking: id => set(({ matters }) => ({ matters: matters.filter(matter => matter.kind !== "askSpeak" || matter.id !== id) })),
     askToCome: (id) => set(({ people }) => say(["done.asked", { name: people.state === "ready" ? people.items.find((one) => one.id === id)?.name ?? "" : "" }], { undo: ["stopCalling", id] })),
     send: (_, text) => addMessages((items) => [...items, { id: `sent ${items.length}`, mine: true, name: "", picture: null, atMs: store.get().nowMs, text, way: "sent" }]),
     loadEarlier: () => { setTimeout(() => addMessages((items) => [...[1, 2, 3].map((at) => ({ ...items[0], id: `${items[0].id} before ${at}` })), ...items]), SERVER_MS); },
-    mapRoom: setFree, open: (open) => set((state) => ({ open, furnish: open === "furnish" ? state.furnish : null, chat: open === "chat" ? state.chat : { ...state.chat, talk: null } })), choose: (chosen) => set(() => ({ chosen })),
+    mapRoom: setFree, open: (open) => set((state) => ({ open, invite: { ...EMPTY_INVITE, links: state.invite.links }, furnish: open === "furnish" ? state.furnish : null, chat: open === "chat" ? state.chat : { ...state.chat, talk: null } })), choose: (chosen) => set(() => ({ chosen })),
     setMic: (on) => set(() => ({ mic: { state: on ? "on" : "off" } })), setCamera: (on) => set(() => ({ camera: { state: on ? "on" : "off" } })),
     setMyState: state => set(frame => ({ ...withStatus(frame, state), ...say(stateConfirmation(state, sayer(language))) })), leaveTalk, leaveOffice: leaveTalk,
     walkTo: () => set(() => ({ talk: talkOf(language), open: null, chosen: null, audience: { hear: 5, see: 5, toAll: false } })), raiseHand: (myHandUp) => set(({ talk }) => ({ talk: talk && { ...talk, myHandUp } })), showShared: (shown) => set(({ shared }) => ({ shared: shared && { ...shared, shown } })),

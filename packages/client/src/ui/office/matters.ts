@@ -1,7 +1,7 @@
 import type { MeetNotice, MeetOffer, PrivateZoneAccessSnapshot, SeatOffer } from "@gammyverse/shared";
 import type { Matter } from "../frame";
 import type { Said } from "../frame/said";
-import type { JourneyNews, JourneyView } from "../journeys/journeyTracker";
+import { arrivedWithPerson, type JourneyNews, type JourneyView } from "../journeys/journeyTracker";
 import type { PersonState } from "../kit/icons";
 import type { VoiceNoticeView } from "../media/voiceNoticeView";
 import { voiceMatter } from "./voiceMatter";
@@ -89,13 +89,15 @@ export function mattersOf(source: MattersSource): readonly Matter[] {
   for (const { id, givenBackBy, zoneName, title } of source.bookings) add({ kind: "trouble", id: `booking ${id}`, text: ["booking.taken", { name: givenBackBy }], sub: `${title} · ${zoneName}`, act: { icon: "calendar", word: ["booking.bookAgain"], wish: ["open", "rooms"] } });
   add(source.following && { kind: "following", ...source.following });
   for (const { followerSessionId, followerName } of source.followers) add({ kind: "followed", id: followerSessionId, name: followerName });
-  add(journeyMatter(source.journey));
+  // The walk's arrival can reach this window just after the person has left the talk.
+  if (source.beside !== "outside" || !arrivedWithPerson(source.journey.news)) add(journeyMatter(source.journey));
   if (source.deskNews.problem) trouble("desk", ["desk.failed"]);
   add(source.deskNews.changed === "given" && { kind: "deskGiven" });
   if (source.deskNews.changed === "gone") trouble("deskGone", ["desk.none"]);
   add(source.deskNews.freeDesk !== null && { kind: "freeDesk", desk: source.deskNews.freeDesk });
   if (source.saveProblem) trouble("state", ["done.notKept"]);
-  add(source.beside && source.myState === "free" && { kind: "besideTalk", listening: source.beside === "listening" });
+  // The office already limits beside to a conversation the current status allows.
+  add(source.beside && { kind: "besideTalk", listening: source.beside === "listening" });
   add(source.myState !== "free" && { kind: "notFree", state: source.myState, hearsNobody: voice.hearsNothing });
   add(source.seated ? { kind: "seat", state: "sitting" } : source.seat && { kind: "seat", state: source.seat.lie ? "freeBed" : "free" });
   return found;

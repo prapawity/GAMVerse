@@ -14,7 +14,7 @@ import type { PixelBox } from "../freePart";
 import { OfficeFrame } from "../OfficeFrame";
 import { pictureOf } from "./people";
 import { figuresOf, StillMap } from "./StillMap";
-import { stateOf, talkOf, type StateName } from "./states";
+import { stateOf, talkOf, withStatus, type StateName } from "./states";
 
 declare global { interface Window { frameStore?: FrameStore; frameWishes?: string[] } }
 const MAP_START: PixelBox = { left: 0, top: 0, right: 1000, bottom: 700 };
@@ -60,7 +60,11 @@ function LiveMap({ store, free }: { store: FrameStore; free: PixelBox }) {
 const SERVER_MS = 120;
 
 function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: "th" | "en", guard: LeaveGuard): FrameWishes {
-  const set = (change: (state: FrameState) => Partial<FrameState>) => store.change(change(store.get())), leaveTalk = () => set(() => ({ talk: null, shared: null, mic: { state: "off" }, camera: { state: "off" }, open: null }));
+  const set = (change: (state: FrameState) => Partial<FrameState>) => store.change(change(store.get()));
+  const leaveTalk = () => set(({ matters, talk }) => ({
+    talk: null, shared: null, mic: { state: "off" }, camera: { state: "off" }, open: null,
+    matters: talk ? [...matters, { kind: "besideTalk", listening: false }] : matters,
+  }));
   const say = (text: Done["text"], more: Partial<Done> = {}) => ({ done: { id: String(performance.now()), text, ...more } });
   /** Books the room, or gives it back, as a server does: a moment later, and everything together. */
   const book: FrameWishes["book"] = ({ room, about, people, ...span }) => {
@@ -81,7 +85,8 @@ function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: 
     send: (_, text) => addMessages((items) => [...items, { id: `sent ${items.length}`, mine: true, name: "", picture: null, atMs: store.get().nowMs, text, way: "sent" }]),
     loadEarlier: () => { setTimeout(() => addMessages((items) => [...[1, 2, 3].map((at) => ({ ...items[0], id: `${items[0].id} before ${at}` })), ...items]), SERVER_MS); },
     mapRoom: setFree, open: (open) => set((state) => ({ open, furnish: open === "furnish" ? state.furnish : null, chat: open === "chat" ? state.chat : { ...state.chat, talk: null } })), choose: (chosen) => set(() => ({ chosen })),
-    setMic: (on) => set(() => ({ mic: { state: on ? "on" : "off" } })), setCamera: (on) => set(() => ({ camera: { state: on ? "on" : "off" } })), setMyState: state => set(({ me }) => ({ me: { ...me, state }, ...say(stateConfirmation(state, sayer(language))) })), leaveTalk, leaveOffice: leaveTalk,
+    setMic: (on) => set(() => ({ mic: { state: on ? "on" : "off" } })), setCamera: (on) => set(() => ({ camera: { state: on ? "on" : "off" } })),
+    setMyState: state => set(frame => ({ ...withStatus(frame, state), ...say(stateConfirmation(state, sayer(language))) })), leaveTalk, leaveOffice: leaveTalk,
     walkTo: () => set(() => ({ talk: talkOf(language), open: null, chosen: null, audience: { hear: 5, see: 5, toAll: false } })), raiseHand: (myHandUp) => set(({ talk }) => ({ talk: talk && { ...talk, myHandUp } })), showShared: (shown) => set(({ shared }) => ({ shared: shared && { ...shared, shown } })),
     stopWalking: () => set(() => ({ matters: [] })),
     openToys: () => set(({ map }) => ({ map: { ...map, view: "eyes" } })),

@@ -93,7 +93,8 @@ test("what a button wants is exactly what the office is told", () => {
   const table: readonly (readonly [Wish, ...string[]])[] = [
     [["answerKnock", "k", true], 'room.command {"action":"admit","knockId":"k"}'], [["answerKnock", "k", false], 'room.command {"action":"decline","knockId":"k"}'],
     [["lockRoom", true], 'room.command {"action":"lock"}'], [["lockRoom", false], 'room.command {"action":"unlock"}'], [["knock", "one"], 'room.command {"action":"knock"}'], [["stopKnocking", "one"], 'room.command {"action":"cancel-knock"}'],
-    [["record", true], "recording.ask"], [["record", false], "recording.stop"], [["leaveTalk"], "voice.listen off"], [["joinTalk"], "voice.listen join"],
+    [["record", true], "recording.ask"], [["record", false], "recording.stop"], [["leaveTalk"], "voice.listen off", "journeys.leftTalk"], [["joinTalk"], "voice.listen join"],
+    [["setMyState", "free"], "app.saveStatus available"], [["askToCome", "ann"], "meet.create join-me s-ann"],
     [["stopSpeakingToAll"], 'send spotlight {"action":"stop","targetUsername":"me"}'], [["answerSpeaking", "q", true], 'send spotlight {"action":"respond","requestId":"q","accept":true}'],
     [["allMicsOff"], "voice.turnOff microphone null"], [["allCamerasOff"], "voice.turnOff camera null"], [["allScreensOff"], "voice.turnOff screen_share null"], [["turnOff", "ann", "camera"], "voice.turnOff camera ann"],
     [["tryDeviceAgain", "mic"], "voice.forgetTrouble", "voice.mic true"], [["tryDeviceAgain", "camera"], "voice.forgetTrouble", "voice.camera true"],

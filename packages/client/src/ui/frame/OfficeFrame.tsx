@@ -20,7 +20,7 @@ import { LargeFaces } from "./LargeFaces";
 import { MapDock } from "./mapDock";
 import { SharedOnMap, WholeMap } from "./MapParts";
 import { MenuPanel } from "./MenuPanel";
-import { OfficeBar } from "./OfficeBar";
+import { OfficeBar, ReturnActions } from "./OfficeBar";
 import { OfficeRail, PhoneTop } from "./OfficeRail";
 import { PanelGuard } from "./PanelGuard";
 import { PeoplePanel } from "./PeoplePanel";
@@ -95,6 +95,8 @@ function FrameLayout({ room, map, walkPad, speech, editing, initialWalkPad }: { 
   const showsDone = !asks || (!room.low && (!room.phone || statusSaved));
   const dock = !editing && !filled && !whole && !furnish && !offline && open !== "leave" && roomForDock(window.innerWidth, letters, panelWidth, place, asks);
   const pad = dock && room.phone && arrows ? walkPad : null;
+  // Panels can take the whole stage on a phone or short screen.
+  const returnsInBar = room.phone || room.low || editing;
   useMapRoom(stage, `${open} ${place} ${dock} ${Boolean(pad)} ${asks} ${onMap} ${filled} ${whole} ${Boolean(furnish?.picked)} ${editing}`);
   return <div ref={frame} data-compact-phone={hasCompactPhoneTools(room, window.innerWidth, window.innerHeight) || undefined} data-short-phone={isShortPhoneLandscape(room, window.innerWidth, window.innerHeight) || undefined} data-menu-open={open === "menu" || undefined} data-numbered-teams={numberedTeams || undefined} data-map-tool={mapTool || undefined} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.short ? " is-short" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}${editing ? " is-editing" : ""}`}>
     {!full && !editing && (!room.phone ? <OfficeRail /> : ((numberedTeams && hasCompactPhoneTools(room, window.innerWidth, window.innerHeight)) || !((room.tight || (room.low && open === "react")) && panel)) && <PhoneTop />)}
@@ -105,12 +107,16 @@ function FrameLayout({ room, map, walkPad, speech, editing, initialWalkPad }: { 
         <div className="f-free">
           {editing ? null : whole ? <WholeMap /> : large ? <LargeFaces full={full} onFull={setFull} /> : document && !offline ? <SharedStage full={full} onFull={setFull} /> : <>{furnish && !room.phone && <FurnishTools furnish={furnish} />}<SharedOnMap /></>}
         </div>
-        <div className="f-low">{showsDone && <DoneLine />}{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <><StepCard />{dock && <MapDock arrows={arrows} onShowArrows={showArrows} />}{pad}</>}</div>
+        <div className="f-low">
+          {showsDone && <DoneLine />}
+          {!returnsInBar && <ReturnActions />}
+          {open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <><StepCard />{dock && <MapDock arrows={arrows} onShowArrows={showArrows} />}{pad}</>}
+        </div>
         {place !== "none" && <div className={place === "list" ? "f-faces-place is-list" : "f-faces-place"} data-covers-map><Faces place={place} /></div>}
         <div key="speech" className={`f-speech${filled ? " is-below-head" : ""}`} data-covers-map>{speech}</div>
       </div>
     </main>
-    <div className="f-bar" aria-label={say("bar.name")}><div ref={setSceneNotice} /><OfficeBar /></div>
+    <div className="f-bar" aria-label={say("bar.name")}><div ref={setSceneNotice} />{returnsInBar && <ReturnActions />}<OfficeBar /></div>
   </div>;
 }
 

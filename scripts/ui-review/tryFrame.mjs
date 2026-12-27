@@ -27,6 +27,12 @@ const media = () => page.locator(".k-bar [data-state], .k-bar-lines").evaluateAl
 })));
 const desktop = { width: 1440, height: 900 }, phone = { width: 390, height: 844 };
 const dock = ".f-map-tools", pad = ".walk-pad";
+const reachable = locator => locator.evaluateAll(items => {
+  if (items.length !== 1) return false;
+  const [item] = items, box = item.getBoundingClientRect();
+  return box.width >= 48 && box.height >= 48 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight &&
+    item.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+});
 page.setDefaultTimeout(6_000);
 page.on("pageerror", (error) => check("no error in the page", false, error.message));
 
@@ -230,6 +236,81 @@ const parts = {
       await page.locator(".f-connection button").click();
       check(state + " can be reopened", await cardFits(2));
     }
+  },
+  async "Free again and returning to the meeting stay separate"() {
+    try {
+      for (const size of [desktop, phone]) {
+        await page.setViewportSize(size);
+        for (const lang of ["th", "en"]) for (const text of [100, 150]) {
+          const where = `${size.width} ${lang} ${text}%`, th = lang === "th";
+          const action = (name, within = "body") => page.locator(within).getByRole("button", { name, exact: true });
+          const free = th ? "กลับมาว่าง" : "Free again", back = th ? "กลับเข้าประชุม" : "Back to the meeting";
+          const primary = size === phone ? ".f-ask" : ".k-bar";
+          await at("lunch-26", { lang, text });
+          check(where + " lunch precedes a booking in 26 minutes", await reachable(action(free, primary)));
+          await at("lunch-4", { lang, text });
+          check(where + " at four minutes both actions are in reach", await reachable(action(th ? "ไปห้องประชุม" : "Go to the room", primary)) && await reachable(action(free)));
+          await action(free).click();
+          check(where + " one press changes only status", (await wishes()).join() === '["setMyState","free"]' && !(await action(free).count()));
+          await at("meeting-status", { lang, text });
+          check(where + " Free stays available inside the meeting", await reachable(action(free)));
+          await page.locator(".k-bar .is-danger").click();
+          await wait();
+          check(where + " leaving while marked in a meeting offers both ways back",
+            (await words(size === phone ? ".f-ask" : ".f-now")).includes(th ? "คุณออกจากประชุมแล้ว" : "You have left the meeting") &&
+            await reachable(action(back)) && await reachable(action(free)));
+          await action(back).press("Enter");
+          check(where + " rejoin requests no publication or status change", (await wishes()).join() === '["leaveTalk"],["joinTalk"]' &&
+            await page.locator('.k-bar [data-state="off"]').count() === (size === phone ? 2 : 3));
+          await at("left-meeting-people", { lang, text });
+          check(where + " an open panel leaves both actions reachable", await reachable(action(free)) && await reachable(action(back)));
+        }
+      }
+    } finally { await page.setViewportSize(desktop); }
+  },
+  async "Ask to come explains status and omits people already in the talk"() {
+    try {
+      for (const size of [desktop, phone]) {
+        await page.setViewportSize(size);
+        for (const lang of ["th", "en"]) for (const text of [100, 150]) {
+          const where = `${size.width} ${lang} ${text}%`, th = lang === "th";
+          const row = ".k-opened-row", ask = button(th ? "เรียกให้มาหา" : "Ask to come", row);
+          await at("people-lunch", { lang, text });
+          check(where + " disabled Ask explains why", await ask.isDisabled() &&
+            (await ask.innerText()).replaceAll("\u2060", "").includes(th ? "คุณตั้งว่าไม่ว่าง กลับมาว่างก่อนจึงเรียกได้" : "You are shown as not free. Set yourself free first"));
+          await ask.press("Enter");
+          check(where + " disabled Ask sends nothing", !await asked("askToCome"));
+          await button(th ? "กลับมาว่าง" : "Free again").click();
+          await ask.click();
+          check(where + " Free allows asking the same person", await asked('["setMyState","free"]') && await asked('["askToCome","p2"]'));
+          for (const state of ["people-talk-card", "people-talk-visitor"]) {
+            await at(state, { lang, text });
+            if (state === "people-talk-card") check(where + " partner has a message instead of Ask", !(await ask.count()) &&
+              (await words(row)).replaceAll("\u2060", "").includes(th ? "อยู่ในวงเดียวกับคุณแล้ว" : "Already in the talk with you"));
+            else check(where + " others still have Ask", await ask.isEnabled());
+            if (size !== phone) continue;
+            const gap = await page.locator(row).evaluate(person => {
+              const list = person.closest(".k-page"), pager = list.nextElementSibling;
+              const top = pager.getBoundingClientRect().top, bottom = list.getBoundingClientRect().bottom;
+              const tools = [...person.querySelectorAll(".k-row-more button")];
+              // Probe the strip itself. A clipped part of a long row must never receive a press here.
+              const measure = () => Math.min(...tools.map(tool => {
+                const box = tool.getBoundingClientRect(), x = (box.left + box.right) / 2;
+                for (let y = top - 0.5; y > top - 8; y--) {
+                  if (tool.contains(document.elementFromPoint(x, y))) return top - y;
+                }
+                return top - Math.min(bottom, box.bottom);
+              }));
+              const start = measure();
+              list.scrollTop = list.scrollHeight;
+              return { start, end: measure(), listGap: top - bottom };
+            });
+            check(where + " " + state + " visible tools stay clear of the pager before and after scrolling",
+              gap.listGap >= 8 && gap.start >= 8 && gap.end >= 8, JSON.stringify(gap));
+          }
+        }
+      }
+    } finally { await page.setViewportSize(desktop); }
   },
   async "an incoming card leaves a typed message and its focus alone"() {
     try {

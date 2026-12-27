@@ -4,7 +4,7 @@ import { Button, Choice, Icon, Pages, Panel, PersonRow, SearchField, StateNote }
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
 import type { Person } from "./frameState";
 import { toolPages, type Tool } from "./toolPages";
-import { knowsMore, findPeople, listWith, peopleOf, tabsOf, type PeopleTab } from "./peopleList";
+import { askToCome, knowsMore, findPeople, listWith, peopleOf, tabsOf, type PeopleTab } from "./peopleList";
 
 /** Steps of "Louder" and "Quieter", and the loudest; 1 is as it comes. */
 export const LOUDNESS = { step: .25, most: 1.5 };
@@ -90,6 +90,7 @@ function OpenPerson({ person, withStep }: { person: Person; withStep: boolean })
   const [page, setPage] = useState<number | null>(null);
   const mayAsk = useFrame((state) => state.may.speakToAll);
   const partner = useFrame((state) => state.talk?.people.find((one) => one.id === person.id));
+  const ask = askToCome(useFrame(state => state.me.state), person.state, Boolean(partner));
   const shares = useFrame((state) => state.shared?.by === person.id);
   const here = person.state !== "off";
   const busy = person.state === "busy" || person.state === "meeting";
@@ -115,10 +116,11 @@ function OpenPerson({ person, withStep }: { person: Person; withStep: boolean })
       {person.more && <span className="k-state-line"><Icon name="clock" />{person.more}</span>}
       {person.place && <span className="k-state-line"><Icon name="pin" />{person.place}</span>}
     </div>}
-    {busy && <p className="f-text">{say("people.closed")}</p>}
+    {ask === "together" ? <p className="f-text">{say("people.alreadyTogether")}</p> : busy && <p className="f-text">{say("people.closed")}</p>}
     {withStep && <GoTo person={person} />}
     <div className="f-two">
-      {here && !busy && <Button icon="bell" word={say("people.askToCome")} onPress={() => wishes.askToCome(person.id)} />}
+      {ask === "needsFree" && <Button wide icon="bell" word={say("people.askToCome")} why={say("people.askNeedsFree")} />}
+      {ask === "ready" && <Button icon="bell" word={say("people.askToCome")} onPress={() => wishes.askToCome(person.id)} />}
       {here && <Button icon="letter" word={say("people.write")} onPress={() => wishes.write(person.id)} />}
       {here && !busy && <Button icon="wave" word={say("people.wave")} onPress={() => wishes.wave(person.id)} />}
       {(here || person.hasDesk) && <Button icon="dots" word={say("more")} onPress={() => setPage(0)} />}

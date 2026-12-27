@@ -62,6 +62,8 @@ export const NEWS = {
   "talk.outside": { th: "คุณออกจากวงคุยแล้ว", en: "You have left the talk" },
   "talk.outsideHelp": { th: "คนในวงไม่ได้ยินและไม่เห็นคุณ", en: "They do not hear or see you" },
   "talk.back": { th: "กลับเข้าวง", en: "Back to the talk" },
+  "meeting.outside": { th: "คุณออกจากประชุมแล้ว", en: "You have left the meeting" },
+  "meeting.back": { th: "กลับเข้าประชุม", en: "Back to the meeting" },
   "talk.onlyListening": { th: "คุณกำลังฟังอย่างเดียว", en: "You only listen" },
   "talk.join": { th: "ร่วมคุย", en: "Join in" },
   "talk.needed": { th: "ใช้ได้เมื่อมีคนอยู่ใกล้หรือในห้องประชุม", en: "This works near somebody or in a meeting room" },

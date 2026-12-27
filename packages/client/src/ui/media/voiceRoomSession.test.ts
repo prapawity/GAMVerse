@@ -2,6 +2,8 @@ import { SessionMediaAccess } from "./sessionMediaAccess";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mediaControlError } from "./mediaControlError";
+import { applyConversationMediaIntent } from "./conversationMediaIntent";
+import { effectiveConversationMode } from "../conversations/conversationListening";
 import { ConnectionError, DisconnectReason, RoomEvent, type RoomEventCallbacks } from "livekit-client";
 import { VoiceRoomSession, VOICE_MEDIA_HOLD_MS } from "./voiceRoomSession.ts";
 import { VOICE_FAILURE_REASON_LIMIT_MS, VOICE_RETRY_BASE_MS, VOICE_MEDIA_RELEASE_ATTEMPTS, VOICE_REPAIR_SPREAD_MS, VOICE_RETRY_MAX_DELAY_MS, VOICE_TICKET_LIMIT_MS } from "./voiceRetry.ts";
@@ -461,6 +463,30 @@ test("suppressing media (availability or listen-only) stops camera/screen immedi
   f.session.suppressMedia(); await flush();
   assert.deepEqual(reasons, ["left"]); assert.equal(f.timers.length, 0);
 });
+test("explicitly returning to the same meeting asks for a new grant with mic and camera off", async () => {
+  const f = fixture();
+  await join(f);
+  await f.session.setMuted(false);
+  const first = f.rooms[0]!;
+  first.localParticipant.isCameraEnabled = true;
+  first.localParticipant.videoTrackPublications.set("camera", { source: "camera", track: liveVideoTrack(), isMuted: false });
+  const mode = (choice: "off" | "join") => effectiveConversationMode(choice, "in-meeting", "meeting");
+  applyConversationMediaIntent(f.session, null, mode("off"));
+  assert.equal(f.session.microphoneWanted, false);
+  applyConversationMediaIntent(f.session, target, mode("join"));
+  await flush();
+  assert.equal(f.tokens.length, 2);
+  assert.deepEqual(first.disconnectStopTracks, [true]);
+  const back = f.rooms[1]!;
+  back.ready();
+  await flush();
+  assert.equal(f.states.at(-1)?.connected, true);
+  assert.deepEqual(back.microphone, [false]);
+  assert.deepEqual(back.publishedTracks, []);
+  assert.equal(back.localParticipant.isCameraEnabled, false);
+  await f.session.dispose();
+});
+
 test("moving to a different meeting stops camera/screen and says why", async () => {
   const reasons: Array<string | undefined> = []; const stopped = { value: false };
   const f = fixture((dependencies, listener) => new VoiceRoomSession(dependencies, { ...listener, mediaStopped: reason => reasons.push(reason) }));

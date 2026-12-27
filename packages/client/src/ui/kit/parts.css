@@ -161,6 +161,9 @@
 .k-bar-btn.is-live, .k-bar-btn.is-live:hover { border-color: var(--live); background: var(--live); color: var(--live-ink); }
 .k-bar-btn.is-problem { border-style: dashed; border-color: var(--alert); }
 .k-bar-btn.is-main { border-color: var(--f-main); background: var(--f-main); color: var(--f-main-ink); font-weight: 700; }
+/* The mic can become the main action without changing its words. Measure both weights in one cell. */
+.k-bar-weight { display: grid; font-weight: 700; }
+.k-bar-btn.is-main .k-bar-weight { font-weight: 600; }
 .k-bar-btn.is-danger { border-color: var(--stop-line); background: var(--stop); color: var(--stop-ink); }
 .k-bar-btn.is-danger:hover { background: var(--stop-2); }
 .k-bar-btn.is-side { flex-direction: row; gap: .6rem; padding: .25rem 1.15rem; font-size: var(--t-name); }

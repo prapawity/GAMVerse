@@ -24,7 +24,7 @@ export interface OfficeNow {
 export interface OfficeActs {
   send(event: string, payload: unknown): void;
   /** Mic, camera and share of the line to everybody. */ air: AirSwitch;
-  readonly journeys: { toPerson(session: string): boolean; toPlace(place: { x: number; z: number }): boolean; sit(seat: string): boolean; stand(): void; stop(): void; close(): void; reset(): void };
+  readonly journeys: { toPerson(session: string): boolean; toPlace(place: { x: number; z: number }): boolean; sit(seat: string): boolean; stand(): void; stop(): void; close(): void; leftTalk(): void; reset(): void };
   readonly meet: { create(kind: MeetOfferKind, session: string): boolean; act(offer: string, action: "accept" | "decline" | "cancel"): boolean; clearNotice(): void };
   readonly voice: { mic(on: boolean): void; camera(on: boolean): void; share(on: boolean): void; /** What the presenter answers about the own screen. */ ownScreen(act: ShareAction): void; hearOthers(on: boolean): void; listen(mode: "off" | "join"): void; again(): void; unlock(): void; loudness(person: string, level: number): void; turnOff(what: "microphone" | "camera" | "screen_share", person: string | null): void; seeScreen(key: string): void; forgetTrouble(): void; /** The mic that a loss has switched off stays off. */ leaveMicOff(): void; helpMic: FrameWishes["helpMic"] };
   readonly room: { command(action: PrivateZoneAction): boolean };
@@ -74,7 +74,8 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
     goToRoom: (room) => toZone(now.places.find((place) => place.id === room)?.at ?? now.zones.find((zone) => zone.id === room)), goToMyDesk: () => { acts.desks.goToMine(); ui.open(null); }, stopWalking: acts.journeys.stop, setChairRide: (seated) => acts.send("rollingChair", { seated }),
 
     gesture: (id) => acts.send("gesture", { id }), handThing: (id) => acts.send("thing", { id }),
-    raiseHand: (raised) => acts.send("hand-raise", { raised }), react: (emoji) => acts.send("reaction", { emoji }), leaveTalk: () => acts.voice.listen("off"), joinTalk: () => acts.voice.listen("join"),
+    raiseHand: (raised) => acts.send("hand-raise", { raised }), react: (emoji) => acts.send("reaction", { emoji }),
+    leaveTalk: () => { acts.voice.listen("off"); acts.journeys.leftTalk(); }, joinTalk: () => acts.voice.listen("join"),
     allMicsOff: () => acts.voice.turnOff("microphone", null), allCamerasOff: () => acts.voice.turnOff("camera", null), allScreensOff: () => acts.voice.turnOff("screen_share", null), turnOff: (person, what) => acts.voice.turnOff(what, person),
     lockRoom: (on) => command({ action: on ? "lock" : "unlock" }), record: (on) => { if (on) acts.recording.ask(); else acts.recording.stop(); }, roomNotes: acts.app.notes, copyRoomLink: acts.app.copyRoomLink,
     seeLarge: ui.seeLarge, showShared: ui.setSharedShown, nextShared: () => { if (now.nextScreen) acts.voice.seeScreen(now.nextScreen); },

@@ -41,6 +41,23 @@ const callInTalk = (language: Language): Partial<FrameState> => ({
   ...withoutPictures(language, 2),
   matters: [{ kind: "call", id: "c", person: "p3", name: nick(3, language), untilMs: NINE + MINUTE_MS }],
 });
+export function withStatus({ me, matters }: FrameState, state: FrameState["me"]["state"]) {
+  const rest = matters.filter(matter => matter.kind !== "notFree");
+  return {
+    me: { ...me, state },
+    matters: state === "free" ? rest : [...rest, { kind: "notFree", state, hearsNobody: me.hearsNobody } as const],
+  };
+}
+
+function meetingStatus(language: Language, left: boolean): Partial<FrameState> {
+  const state = base(language);
+  const status = withStatus(state, "meeting");
+  return {
+    ...status, nowMs: at(9, 42), myRoom: { meeting: true, name: state.office.place, locked: true },
+    ...(left ? { matters: [...status.matters, { kind: "besideTalk", listening: false } as const] }
+      : { talk: { ...withoutPictures(language, 2).talk, kind: "meeting" as const }, mic: goingOut.mic, camera: goingOut.camera }),
+  };
+}
 const voiceProblem = voiceMatter({ text: "voiceLine.reconnecting", actions: ["tryNow"] });
 const meeting = (tell: (th: string, en: string) => string, language: Language): Partial<FrameState> => ({ nowMs: at(9, 42), camera: { state: "on" }, audience: goingOut.audience, talk: { ...talkOf(language, 1), kind: "meeting", title: tell("ประชุมทีมโครงการ", "Project meeting"), untilMs: at(10, 30), locked: false }, shared: { by: "p1", name: nick(1, language), title: tell("งบประมาณโครงการ ไตรมาส 1", "Project budget, quarter 1"), shown: true, screens: 1 } satisfies SharedScreen });
 const lost = { state: "lost", tries: 2, nextTryAtMs: NINE + 5_000 } as const;
@@ -72,9 +89,16 @@ const furnish = (tell: (th: string, en: string) => string): Furnish => ({
 });
 
 export const STATES = {
+  "lunch-26": (_, language) => ({ ...withStatus(base(language), "lunch"), nowMs: at(9, 4) }),
+  "lunch-4": (_, language) => ({ ...withStatus(base(language), "lunch"), nowMs: at(9, 26) }),
+  "people-lunch": (_, language) => ({ ...withStatus(base(language), "lunch"), open: "people", chosen: "p2" }),
+  "meeting-status": (_, language) => meetingStatus(language, false),
+  "left-meeting": (_, language) => meetingStatus(language, true),
+  "left-meeting-people": (_, language) => ({ ...meetingStatus(language, true), open: "people", chosen: "p2" }),
   "talk-list": (_, language) => withoutPictures(language, 2), "talk-list-more": (_, language) => withoutPictures(language, 5),
   "talk-card": (_, language) => callInTalk(language),
   "people-talk-card": (_, language) => ({ ...callInTalk(language), open: "people", chosen: "p2" }),
+  "people-talk-visitor": (_, language) => ({ ...callInTalk(language), open: "people", chosen: "p4" }),
   "rooms-talk-card": (tell, language) => ({ ...callInTalk(language), open: "rooms", booking: { ...EMPTY_STATE.booking, dayMs: at(0), rooms: { state: "ready", items: rooms(tell) } } }),
   "meeting-card": (tell, language) => ({
     nowMs: at(9, 42), talk: { ...withoutPictures(language, 2).talk, kind: "meeting", title: tell("ประชุมทีมโครงการ", "Project meeting"), untilMs: at(10, 30), locked: false },

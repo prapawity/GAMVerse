@@ -38,6 +38,16 @@
 
 /* the bar and the rail */
 .f-frame .k-rail-item.is-chosen > .k-badge { background: var(--f-chosen-ink); color: var(--f-chosen); }
+.f-returns { display: flex; gap: var(--s2); max-width: 100%; }
+.f-returns > .k-btn { min-height: 48px; }
+.f-low > .f-returns { grid-column: 1 / -1; place-self: end; pointer-events: none; }
+.f-low > .f-returns > .k-btn { pointer-events: auto; box-shadow: var(--shade); }
+.f-bar > .f-returns { justify-content: flex-end; padding: var(--s2) var(--s2) 0; }
+.f-bar > .f-returns > .k-btn { color: var(--on-frame); background: var(--frame-2); border-color: var(--frame-line); }
+.f-bar > .f-returns > .k-btn:hover { background: var(--frame-3); }
+.f-bar > .f-returns > .k-btn:focus-visible { outline-color: var(--on-frame); }
+.is-phone .f-returns { padding-bottom: var(--s1); }
+.is-phone .f-returns > .k-btn { flex: 1 1 auto; padding: 0 var(--s1); }
 .f-frame .f-me { width: calc(var(--rail-w) - 2 * var(--s2)); min-width: 0; padding-inline: 0; }
 .f-me > .k-face { --panel: var(--frame-2); }
 .f-me > .k-face > .k-icon { width: 1.15rem; height: 1.15rem; }

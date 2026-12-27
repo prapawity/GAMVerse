@@ -17,6 +17,8 @@ export const PEOPLE = {
   "people.writeTo": { th: "เขียนถึง {name}", en: "Write to {name}" },
   "people.write": { th: "ส่งข้อความ", en: "Write" },
   "people.askToCome": { th: "เรียกให้มาหา", en: "Ask to come" },
+  "people.askNeedsFree": { th: "คุณตั้งว่าไม่ว่าง กลับมาว่างก่อนจึงเรียกได้", en: "You are shown as not free. Set yourself free first" },
+  "people.alreadyTogether": { th: "อยู่ในวงเดียวกับคุณแล้ว", en: "Already in the talk with you" },
   "people.wave": { th: "โบกมือ", en: "Wave" },
   "people.waveBack": { th: "โบกมือตอบ", en: "Wave back" },
   "people.stopFollowing": { th: "เลิกตาม", en: "Stop following" },

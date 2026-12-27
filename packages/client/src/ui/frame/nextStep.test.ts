@@ -6,7 +6,7 @@ import { cardChoices } from "./cardChoices";
 import { devicePress } from "./devicePress";
 import type { FrameState, Matter, Talk } from "./frameState";
 import { EMPTY_STATE, NINE } from "./look/emptyState";
-import { barAct, mainPlace, onCard, ORDER, placeSteps, steps } from "./nextStep";
+import { barAct, mainPlace, onCard, ORDER, placeSteps, returnActions, steps } from "./nextStep";
 import { speak, speakAll } from "./said";
 
 const at = (part: Partial<FrameState>): FrameState => ({ ...EMPTY_STATE, ...part }), en = sayer("en");
@@ -116,15 +116,69 @@ test("the next appointment: soon, running, later today, already there, none", ()
   assert.equal(said({ me: { ...EMPTY_STATE.me, atDesk: false } })[2], "Go to my desk");
 });
 
-test("the order: every kind stands where ORDER says, whatever order they come in", () => {
+const lunch = (untilMs: number) => at({
+  me: { ...EMPTY_STATE.me, state: "lunch" }, matters: [MATTERS.notFree],
+  appointments: { state: "ready", items: [{ ...meeting, fromMs: NINE + untilMs }] },
+});
+
+test("lunch comes before a booking in 26 minutes, then the booking takes priority from five minutes onwards", () => {
+  for (const untilMs of [26 * MINUTE_MS, 5 * MINUTE_MS + 1, 5 * MINUTE_MS, 4 * MINUTE_MS, 0, -MINUTE_MS]) {
+    const state = lunch(untilMs), all = steps(state);
+    assert.deepEqual(all.slice(0, 2).map(step => step.id), untilMs > 5 * MINUTE_MS
+      ? ["notFree lunch", "appointment m"] : ["appointment m", "notFree lunch"]);
+    for (const phone of [false, true]) {
+      const { bar, card } = placeSteps(all, state, phone);
+      assert.equal((phone ? card : bar)?.id, all[0].id);
+      assert.deepEqual(returnActions(state, phone, card, bar).map(action => action.wish),
+        untilMs > 5 * MINUTE_MS ? [] : [["setMyState", "free"]]);
+    }
+  }
+});
+
+test("leaving a meeting while shown as in a meeting offers rejoin and Free as separate actions", () => {
+  const state = at({ me: { ...EMPTY_STATE.me, state: "meeting" }, myRoom: { name: "Room 1", meeting: true, locked: true },
+    matters: [{ ...MATTERS.notFree, state: "meeting" }, MATTERS.besideTalk] });
+  for (const phone of [false, true]) {
+    const { bar, card } = placeSteps(steps(state), state, phone), shown = card ?? bar;
+    assert.deepEqual(shown.main?.wish, ["joinTalk"]);
+    assert.deepEqual(returnActions(state, phone, card, bar).map(action => action.wish), [["setMyState", "free"]]);
+    for (const [language, title, button] of [
+      ["th", "คุณออกจากประชุมแล้ว", "กลับเข้าประชุม"], ["en", "You have left the meeting", "Back to the meeting"],
+    ] as const) {
+      assert.equal(speak(sayer(language), shown.text), title);
+      assert.equal(speak(sayer(language), shown.main!.word), button);
+    }
+  }
+  const panel = { ...state, open: "people" as const }, { card, bar } = placeSteps(steps(panel), panel, true);
+  assert.deepEqual(returnActions(panel, true, card, bar).map(action => action.wish), [["setMyState", "free"], ["joinTalk"]]);
+  assert.deepEqual(returnActions({ ...panel, matters: [] }, true, card, bar).map(action => action.wish), [["setMyState", "free"]]);
+});
+
+test("exactly one press returns to Free even with a panel, a talk, a question, or a dismissed phone card", () => {
+  for (const mine of ["busy", "lunch", "coffee", "soon", "away", "meeting"] as const) {
+    const status = { ...MATTERS.notFree, state: mine };
+    for (const phone of [true, false]) for (const open of [null, "people", "me", "chat"] as const) {
+      for (const part of [{}, { talk }, { matters: [MATTERS.knock, status] }, { matters: [MATTERS.walking, status] }]) {
+        const state = at({ me: { ...EMPTY_STATE.me, state: mine }, open, matters: [status], ...part });
+        const { card, bar } = placeSteps(steps(state), state, phone, [`notFree ${mine}`]);
+        const visible = [card?.main, !phone && !state.talk ? barAct(bar, open) : undefined, ...returnActions(state, phone, card, bar)];
+        assert.deepEqual(visible.filter(action => action?.wish[0] === "setMyState").map(action => action?.wish), [["setMyState", "free"]]);
+      }
+    }
+  }
+});
+
+test("the order: only the position of notFree changes as the booking draws near", () => {
   const all = at({
     me: { ...EMPTY_STATE.me, hearsNobody: true },
     line: { state: "weak" }, audience: { hear: 5, see: 0, toAll: true }, talk: talking, appointments: { state: "ready", items: [meeting] },
     furnish: { room: "", kinds: [], kind: "", find: "", things: [], placing: null, picked: null, canUndo: false, canRedo: false, changed: false, saving: false, problem: null }, matters: Object.values(MATTERS).reverse(),
   });
-  const kinds = steps(all).map((step) => step.id.split(" ")[0]);
+  const kinds = steps({ ...all, nowMs: meeting.fromMs - 4 * MINUTE_MS }).map((step) => step.id.split(" ")[0]);
   assert.deepEqual(kinds, ["soundHeld", "deviceProblem", "ownMic", "ownShare", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer", "micNews", "noWay", "trouble", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "hearsNobody", "speech", "deskGiven", "news", "shareNews", "besideTalk", "freeDesk", "weak", "seatHint", "furnish", "talk", "appointment", "notFree", "seat", "none"]);
   assert.deepEqual([...ORDER.slice(0, 2), ...kinds], [...ORDER]);
+  assert.deepEqual(steps(all).map(step => step.id.split(" ")[0]), kinds.map(kind =>
+    kind === "appointment" ? "notFree" : kind === "notFree" ? "appointment" : kind));
   assert.equal(steps({ ...all, line: { state: "lost", tries: 1, nextTryAtMs: null } })[0].id, "lost");
   assert.equal(steps({ ...all, line: { state: "elsewhere" } })[0].id, "elsewhere");
 });

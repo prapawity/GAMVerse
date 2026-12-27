@@ -17,6 +17,14 @@ test("a bar button keeps the room of all its words, and only the word that is tr
   assert.match(shown, /<span>Turn off mic<\/span><span aria-hidden="true">Turn on mic<\/span><span aria-hidden="true">Mic blocked<\/span>/);
 });
 
+test("the quiet and main mic each reserve both labels in the other weight without a second accessible name", () => {
+  const words = ["Turn on mic", "Turn off mic"];
+  for (const kind of ["quiet", "main"] as const) {
+    const shown = html(h(BarButton, { icon: "mic", state: "off", kind, word: words[0]!, words, onPress: noop }));
+    assert.match(shown, /class="k-bar-weight" aria-hidden="true"><span class="k-slot"><span>Turn on mic<\/span><span aria-hidden="true">Turn off mic<\/span>/);
+  }
+});
+
 test("a blocked and a lost bar button do not look live and carry a mark", () => {
   for (const state of ["blocked", "lost"] as const) {
     const shown = html(h(BarButton, { icon: "mic", state, word: "x", why: "Why", onPress: noop }));

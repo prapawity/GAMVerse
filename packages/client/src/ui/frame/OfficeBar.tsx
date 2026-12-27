@@ -1,16 +1,16 @@
 import type { WordKey } from "../words/words";
 import { useWords } from "../words/useWords";
 import { useShownSettings } from "../../settings/browserSettings";
-import { Bar, BarButton, BarLine, BarLines, barWord, Face, Icon, type IconName, type PersonState } from "../kit";
+import { Bar, BarButton, BarLine, BarLines, barWord, Button, Face, Icon, type IconName, type PersonState } from "../kit";
 import { HEARD_KEYS, HEARD_SHORT_KEYS, heardLine, SEEN_KEYS, SEEN_SHORT_KEYS, seenLine, type AudienceLine } from "./audience";
 import { hasLongWords } from "./frameRoom";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
-import { useBarStep, useSafePress } from "./frameSteps";
+import { useBarStep, useCardStep, useSafePress } from "./frameSteps";
 import { grant } from "./frameWishes";
 import { devicePress } from "./devicePress";
 import { meaningOf } from "./heldSentence";
 import { speak, speakAll } from "./said";
-import { barAct, ORDER } from "./nextStep";
+import { barAct, ORDER, returnActions, type Act } from "./nextStep";
 import { keepSame } from "./frameStore";
 import { talkCount } from "./talkRoster";
 import { useRef } from "react";
@@ -101,6 +101,18 @@ function TalkTools() {
       <BarButton icon="react" word={say("react.short")} onPress={() => wishes.open(open === "react" ? null : "react")} />
       <BarButton icon="inTalk" word={people} words={phone ? [say("talk.count", { count: MOST_PEOPLE })] : undefined} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
     <BarButton icon="leave" word={leave} kind="danger" onPress={() => wishes.leaveTalk()} />
+  </div>;
+}
+
+/** Keep the secondary actions outside the fixed row measured by useBarFit. */
+export function ReturnActions() {
+  const say = useWords(), wishes = useWishes(), { phone } = useRoom(), bar = useBarStep()!, card = useCardStep();
+  const previous = useRef<readonly Act[]>([]);
+  const actions = useFrame(state => (previous.current = keepSame(previous.current, returnActions(state, phone, card, bar))));
+  const safely = useSafePress(meaningOf(null, actions.map(action => action.wish)));
+  if (!actions.length) return null;
+  return <div className="f-returns" data-covers-map>
+    {actions.map(action => <Button key={action.wish[0]} icon={phone ? undefined : action.icon} word={speak(say, action.word)} onPress={() => safely(() => grant(wishes, action.wish))} />)}
   </div>;
 }
 

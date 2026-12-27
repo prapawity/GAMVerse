@@ -1,9 +1,4 @@
-/* Only confirmed chair journeys on short, wide phones use the single-row stop card. */
-.is-phone.is-low:not(.is-tight) .f-ask.is-rolling {
-  flex-wrap: nowrap;
-  gap: 8px;
-  padding: 8px;
-}
+/* A confirmed chair journey fits on one row on short, wide phones. */
 .is-phone.is-low:not(.is-tight) .f-ask.is-rolling > .f-ask-picture {
   display: grid;
   width: 24px;
@@ -15,14 +10,5 @@
   width: 24px;
   height: 24px;
 }
-.is-phone.is-low:not(.is-tight) .f-ask.is-rolling h2 {
-  white-space: nowrap;
-}
-.is-phone.is-low:not(.is-tight) .f-ask.is-rolling > .f-ask-acts {
-  flex: none;
-  flex-wrap: nowrap;
-}
-.is-phone.is-low:not(.is-tight) .f-ask.is-rolling > .f-ask-acts > .k-btn {
-  min-height: 48px;
-  white-space: nowrap;
-}
+.is-phone.is-low:not(.is-tight) .f-ask.is-rolling > .f-ask-copy { grid-column: 2; }
+.is-phone.is-low:not(.is-tight) .f-ask.is-rolling > .f-ask-acts { grid-column: 3; }

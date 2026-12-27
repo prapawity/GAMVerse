@@ -345,9 +345,6 @@ button:focus-visible, .focus-character-control:focus-visible { outline-color: va
   .focus-character-control { background: var(--color-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
-.world-control-dock { position: absolute; z-index: 7; inset: 0 0 0 auto; display: flex; box-sizing: border-box; flex-direction: column-reverse; align-items: flex-end; justify-content: flex-start; gap: 8px; padding: 84px 16px calc(24px + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
-.world-control-dock > .world-control-group,
-.world-control-dock > .world-control-trigger { pointer-events: auto; }
 .world-control-group { display: flex; flex-direction: row; align-items: center; gap: 7px; }
 .character-camera-actions { display: flex; align-items: center; gap: 5px; padding: 4px; border: 1px solid var(--color-border); border-radius: 18px; background: color-mix(in srgb, var(--color-surface-soft) 52%, transparent); box-shadow: 0 8px 24px rgba(2,48,71,.12), inset 0 1px 0 rgba(255,255,255,.72); -webkit-backdrop-filter: blur(16px) saturate(145%); backdrop-filter: blur(16px) saturate(145%); }
 .world-control-trigger { position: static; display: grid; width: 46px; height: 46px; padding: 0; place-items: center; border: 1px solid var(--glass-edge); border-radius: 14px; background: linear-gradient(145deg, color-mix(in srgb, var(--color-surface) 92%, transparent), color-mix(in srgb, var(--color-surface-soft) 72%, transparent)); color: var(--color-primary); box-shadow: 0 8px 24px rgba(2,48,71,.14), inset 0 1px 0 rgba(255,255,255,.75); -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%); cursor: pointer; transition: transform .18s ease, border-color .18s ease, background .18s ease; }
@@ -372,7 +369,7 @@ button:focus-visible, .focus-character-control:focus-visible { outline-color: va
 :root :is(input, select, textarea):not(.k-field > *):focus-visible { outline: 2px solid var(--color-secondary); outline-offset: 1px; }
 :root :is(input[type="checkbox"], input[type="radio"], input[type="range"]) { accent-color: var(--color-primary); }
 .world-control-trigger:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
-@media (max-width: 720px) { .world-control-dock { gap: 7px; padding: 74px 12px calc(98px + env(safe-area-inset-bottom, 0px)); } .world-control-trigger { width: 44px; height: 44px; } }
+@media (max-width: 720px) { .world-control-trigger { width: 44px; height: 44px; } }
 .people-list { overflow: visible; }
 .person-row { min-width: 0; flex-wrap: wrap; gap: 7px; }
 .person-info { min-width: 56px; }
@@ -394,7 +391,6 @@ button:focus-visible, .focus-character-control:focus-visible { outline-color: va
   border-color: var(--color-secondary);
   background: color-mix(in srgb, var(--color-secondary) 16%, var(--color-surface));
 }
-:root .world-control-dock .character-camera-actions { border-color: var(--glass-edge); background: var(--glass-surface); box-shadow: var(--glass-shadow); }
 :root .weapon-inventory { border-color: var(--glass-edge); background: color-mix(in srgb, var(--color-surface) 96%, transparent); color: var(--color-ink); }
 :root .weapon-inventory header button,
 :root .weapon-inventory-card { border-color: var(--color-border); background: var(--color-surface-soft); color: var(--color-ink); }

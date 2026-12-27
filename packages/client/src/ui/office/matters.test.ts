@@ -50,9 +50,23 @@ test("who cannot reach me can be visited instead", () => {
   assert.deepEqual("act" in matter && matter.act?.wish, ["visitInstead", "s-ann"]);
 });
 
-test("beside a talk is said only while I am free; otherwise my state says it", () => {
+test("beside is offered independently of my status, and status alone cannot invent a return", () => {
   assert.deepEqual(kinds({ beside: "outside" }), ["besideTalk"]);
-  assert.deepEqual(kinds({ beside: "outside", myState: "busy" }), ["notFree"]);
+  assert.deepEqual(kinds({ beside: "outside", myState: "busy" }), ["besideTalk", "notFree"]);
+  assert.deepEqual(kinds({ beside: null, myState: "meeting" }), ["notFree"]);
+  for (const beside of ["outside", "listening"] as const) {
+    assert.deepEqual(mattersOf({ ...QUIET, beside, myState: "meeting" }), [
+      { kind: "besideTalk", listening: beside === "listening" },
+      { kind: "notFree", state: "meeting", hearsNobody: false },
+    ]);
+  }
+});
+
+test("a late arrival cannot say I am with somebody after I have left", () => {
+  const journey = { ...QUIET.journey, news: { kind: "arrived", person: "Ann" } as const };
+  assert.deepEqual(kinds({ journey }), ["news"]);
+  assert.deepEqual(kinds({ journey, beside: "outside" }), ["besideTalk"]);
+  assert.deepEqual(kinds({ journey, beside: "listening" }), ["news", "besideTalk"]);
 });
 
 test("what was put away stays away while it is true, and is said again when it happens again", () => {
@@ -66,9 +80,9 @@ test("what was put away stays away while it is true, and is said again when it h
 test("each thing that happens has its card", () => {
   const { voice, recording } = QUIET, first = (part: Partial<MattersSource>) => mattersOf({ ...QUIET, ...part })[0], mine = { from: offer({}).to, to: offer({}).from };
   assert.deepEqual(first({ soundHeld: true }), { kind: "soundHeld" });
-  assert.deepEqual(first({ voice: { ...voice, line: { text: "voiceLine.reconnecting", actions: ["tryNow"] } } }), { kind: "news", id: "voiceLost", icon: "line", text: ["voiceLine.reconnecting"], act: { icon: "turn", word: ["tryAgain"], wish: ["tryVoiceAgain"] } });
+  assert.deepEqual(first({ voice: { ...voice, line: { text: "voiceLine.reconnecting", actions: ["tryNow"] } } }), { kind: "news", id: "voiceLost", voiceLine: true, icon: "line", text: ["voiceLine.reconnecting"], act: { icon: "turn", word: ["tryAgain"], wish: ["tryVoiceAgain"] } });
   assert.deepEqual(first({ voice: { ...voice, error: "Microphone access was denied." } }), { kind: "deviceProblem", device: "mic", why: "blocked" });
-  assert.deepEqual(first({ voice: { ...voice, notice: "Your microphone was muted by a colleague." } }), { kind: "trouble", id: "voice", text: ["media.micByOther"] });
+  assert.deepEqual(first({ voice: { ...voice, notice: "Your microphone was muted by a colleague." } }), { kind: "trouble", id: "voice", voiceLine: true, text: ["media.micByOther"] });
   assert.deepEqual(first({ saveProblem: true }), { kind: "trouble", id: "state", text: ["done.notKept"] });
   assert.deepEqual(first({ room: { snapshot: null, name: "", error: "no" } }), { kind: "trouble", id: "room", text: ["media.failed"] });
   assert.deepEqual(first({ offers: [offer({ ...mine, state: "declined" })] }), { kind: "trouble", id: "offer o", text: ["meet.declined", { name: "Ann" }], act: { icon: "letter", word: ["people.write"], wish: ["write", "ann"] } });

@@ -1,7 +1,7 @@
 import { tokenHash } from "../infra/tokenHash.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { isOfficeShareAcceptance, OFFICE_SHARE_LINK_TTL_DAYS } from "@gammyverse/shared";
+import { isOfficeLinkKind, isOfficeShareAcceptance, OFFICE_SHARE_LINK_TTL_DAYS, type OfficeLinkKind } from "@gammyverse/shared";
 import { recordAuditEvent } from "../infra/audit.js";
 import { database } from "../infra/db.js";
 import { DeadLinkError, officeOfMember } from "./entryLinks.js";
@@ -68,17 +68,29 @@ export class OfficeShareLinks {
   list(actor: string, officeId: string) {
     return this.transaction(async client => {
       await this.authorize(client, actor, officeId);
-      const result = await client.query<LinkRow>(
-        `SELECT id, created_at, expires_at FROM app_office_share_links
-         WHERE office_id = $1 AND revoked_at IS NULL AND expires_at > now() ORDER BY created_at DESC`, [officeId]);
-      return result.rows.map(summary);
+      const result = await client.query<LinkRow & { kind: OfficeLinkKind }>(
+        `SELECT id::text, created_at, expires_at, 'many' AS kind FROM app_office_share_links
+         WHERE office_id = $1 AND revoked_at IS NULL AND expires_at > now()
+         UNION ALL
+         SELECT id::text, created_at, expires_at, 'once' AS kind FROM app_office_invites
+         WHERE office_id = $1 AND invited_username IS NULL AND accepted_at IS NULL
+           AND revoked_at IS NULL AND expires_at > now()
+         ORDER BY created_at DESC`, [officeId]);
+      return result.rows.map(row => ({ ...summary(row), kind: row.kind }));
     });
   }
 
-  revoke(actor: string, officeId: string, linkId: string) {
+  revoke(actor: string, officeId: string, linkId: string, kind: OfficeLinkKind = "many") {
+    if (!isOfficeLinkKind(kind)) return Promise.reject(new Error("Choose a valid office link kind."));
     return this.transaction(async client => {
       await this.authorize(client, actor, officeId);
-      await client.query("UPDATE app_office_share_links SET revoked_at = now() WHERE office_id = $1 AND id = $2", [officeId, linkId]);
+      if (kind === "once") {
+        await client.query(`UPDATE app_office_invites SET revoked_at = now()
+          WHERE office_id = $1 AND id = $2 AND invited_username IS NULL
+            AND accepted_at IS NULL AND revoked_at IS NULL`, [officeId, linkId]);
+      } else {
+        await client.query("UPDATE app_office_share_links SET revoked_at = now() WHERE office_id = $1 AND id = $2", [officeId, linkId]);
+      }
     });
   }
 

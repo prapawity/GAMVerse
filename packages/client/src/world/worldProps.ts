@@ -34,6 +34,8 @@ export interface WorldProps {
   controlsRef?: MutableRefObject<OfficeMapControls>;
   /** What nothing covers; the own person stands in its middle. */
   freeBoxRef?: MutableRefObject<FreeBox | null>;
+  /** Server-reported members whose figures should fit together while following in 2D. */
+  mapFocusSessionIdsRef?: MutableRefObject<readonly string[]>;
   locateRequestRef?: MutableRefObject<Map2dLocateRequest | null>;
   propsConfigVersion?: number;
   /** Where the own walk leads, for the mark on the ground. */

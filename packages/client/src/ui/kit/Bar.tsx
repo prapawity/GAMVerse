@@ -14,6 +14,8 @@ export function Bar({ name, children }: { name: string; children: ReactNode }) {
 interface BarButtonProps {
   icon: IconName;
   word: string;
+  /** Full action name when a compact label is shown. */
+  label?: string;
   /** All words that can stand here, so that the neighbours never move. */
   words?: readonly string[];
   /** Only for mic, camera and share. */
@@ -32,11 +34,14 @@ interface BarButtonProps {
   onPress(): void;
 }
 
-export function BarButton({ icon, word, words, state, plain, kind = "quiet", side, why, count, countName, buttonRef, onPress }: BarButtonProps) {
+export function BarButton({ icon, word, label, words, state, plain, kind = "quiet", side, why, count, countName, buttonRef, onPress }: BarButtonProps) {
   const whyId = useId(), looks = state ? barLook(state) : null;
-  return <button ref={buttonRef} type="button" className={`k-bar-btn is-${looks?.look === "quiet" || !looks ? kind : looks.look}${side ? " is-side" : ""}`} data-state={state} aria-describedby={why ? whyId : undefined} onClick={onPress}>
+  return <button ref={buttonRef} type="button" className={`k-bar-btn is-${looks?.look === "quiet" || !looks ? kind : looks.look}${side ? " is-side" : ""}`} data-state={state} aria-label={label} aria-describedby={why ? whyId : undefined} onClick={onPress}>
     <span className="k-bar-picture"><Icon name={icon} size="m" off={!plain && looks?.crossed} />{looks?.mark && <span className="k-mark"><Icon name={looks.mark} off={looks.mark === "line"} /></span>}</span>
-    <Slot word={word} words={words} />
+    {state && icon === "mic" ? <span className="k-slot">
+      <Slot word={word} words={words} />
+      <span className="k-bar-weight" aria-hidden="true"><Slot word={word} words={words} /></span>
+    </span> : <Slot word={word} words={words} />}
     {why && <span id={whyId} className="k-heard-only">{why}</span>}
     <Badge count={count ?? 0} name={countName ?? ""} />
   </button>;

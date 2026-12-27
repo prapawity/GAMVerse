@@ -58,6 +58,7 @@ export const SERVER_THAI: Readonly<Record<string, string>> = {
   "This office can no longer be brought back.": "นำออฟฟิศนี้กลับมาไม่ได้แล้ว", "This office was deleted.": "ออฟฟิศนี้ถูกลบแล้ว", "Could not see who is inside right now.": "ตอนนี้ดูไม่ได้ว่ามีใครอยู่ข้างใน", "This version is no longer available.": "ไม่มีแบบนี้แล้ว",
   "You can create {number} offices a day.": "สร้างได้วันละ {number} ออฟฟิศ", "Office creation is temporarily disabled by a maintainer.": "ตอนนี้ผู้ดูแลระบบปิดการสร้างออฟฟิศใหม่", "Could not verify office creation availability.": "ตอนนี้ดูไม่ได้ว่าสร้างออฟฟิศได้หรือไม่", "Map editing is disabled platform-wide.": "ตอนนี้ผู้ดูแลระบบปิดการแก้แผนที่", "Prop editing is disabled platform-wide.": "ตอนนี้ผู้ดูแลระบบปิดการแต่งห้อง", "Could not verify platform feature settings.": AGAIN,
   "Saved.": "บันทึกแล้ว", "The open office has not answered yet: people who are inside see the change in a moment, or after they enter again.": "คนที่อยู่ข้างในจะเห็นในอีกสักครู่ หรือเมื่อเข้ามาใหม่", "This did not work.": AGAIN, "Request is too large.": "ข้อมูลใหญ่เกินไป", "You are saving too quickly.": "บันทึกเร็วเกินไป", "Office share link access denied.": NOT_YOURS, "Office access denied.": "คุณยังไม่ได้เป็นสมาชิกของออฟฟิศนี้",
+  "Choose a valid office link kind.": "เลือกประเภทลิงก์เชิญเข้าออฟฟิศให้ถูกต้อง",
   "This link no longer works.": "ลิงก์นี้ใช้ไม่ได้แล้ว", "Ask the person who invited you for a new one.": "ขอลิงก์ใหม่จากคนที่เชิญคุณ",
 
   // Coming in.

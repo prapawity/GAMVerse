@@ -551,20 +551,28 @@ export async function getOfficeMembers(username: string, officeId: string, isMai
   if (!database) throw new Error("Office management requires PostgreSQL.");
   const role = await getOfficeRole(username, officeId, isMaintainer);
   if (!role) throw new Error("Office not found or access denied.");
-  const officeResult = await database.query<{ name: string; owner_username: string }>(
-    "SELECT name, owner_username FROM app_offices WHERE id = $1 AND archived_at IS NULL",
+  const officeResult = await database.query<{ name: string; owner_username: string; nickname: string | null }>(
+    `SELECT offices.name, offices.owner_username, users.nickname
+    FROM app_offices offices LEFT JOIN app_users users ON users.username = offices.owner_username
+    WHERE offices.id = $1 AND offices.archived_at IS NULL`,
     [officeId],
   );
   const office = officeResult.rows[0];
   if (!office) throw new Error("Office not found.");
-  const members = await database.query<{ username: string; role: "admin" | "user"; joined_at: Date }>(
-    "SELECT username, role, joined_at FROM app_office_memberships WHERE office_id = $1 ORDER BY role, username",
+  const members = await database.query<{ username: string; nickname: string | null; role: "admin" | "user"; joined_at: Date }>(
+    `SELECT memberships.username, users.nickname, memberships.role, memberships.joined_at
+    FROM app_office_memberships memberships LEFT JOIN app_users users ON users.username = memberships.username
+    WHERE memberships.office_id = $1 ORDER BY memberships.role, memberships.username`,
     [officeId],
   );
+  const formerOwner = office.owner_username.startsWith("former:");
+  const ownerUsername = formerOwner ? "Former owner" : office.owner_username;
+  const ownerDisplayName = formerOwner ? ownerUsername : office.nickname?.trim() || ownerUsername;
   return {
-    office: { id: officeId, name: office.name, ownerUsername: office.owner_username.startsWith("former:") ? "Former owner" : office.owner_username, role },
-    members: [{ username: office.owner_username.startsWith("former:") ? "Former owner" : office.owner_username, role: "owner", joinedAt: null }, ...members.rows.map((member) => ({
+    office: { id: officeId, name: office.name, ownerUsername, role },
+    members: [{ username: ownerUsername, displayName: ownerDisplayName, role: "owner", joinedAt: null }, ...members.rows.map((member) => ({
       username: member.username,
+      displayName: member.nickname?.trim() || member.username,
       role: member.role,
       joinedAt: member.joined_at.toISOString(),
     }))],

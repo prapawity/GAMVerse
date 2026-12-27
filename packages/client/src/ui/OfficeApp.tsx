@@ -28,6 +28,7 @@ import { useWaves } from "./social/useWaves";
 import { waveAnswer } from "./social/waves";
 import { OfficeStage } from "./office/OfficeStage";
 import { useFrameUi } from "./office/useFrameUi";
+import { saveWithConfirmation } from "./office/people";
 import { withSpeakers } from "./office/talk";
 import { deviceTrouble } from "./office/englishNews";
 import { playTrialSound } from "./office/trialSound";
@@ -43,6 +44,8 @@ import { SettingsWindow, type SettingsPart } from "./settings/SettingsWindow";
 import type { DeviceCheckProps } from "./settings/DeviceCheck";
 import { AccountDialog } from "./lobby/AccountDialog";
 import { OfficeLobby } from "./lobby/OfficeLobby";
+import type { OfficeInvite } from "./lobby/acceptInvitation";
+import { useAcceptInvitation } from "./lobby/useAcceptInvitation";
 import { NO_MAP_CONTROLS, type MapLook } from "../world/controls/mapControls";
 import type { FreeBox } from "../world/controls/freeMiddle";
 import { readVoiceRosterActivity } from "./media/voiceRosterActivity";
@@ -146,7 +149,8 @@ import { plainText, requestJson } from "./entry/plainRequest";
 import { usePwaInstall } from "./pwa/usePwaInstall";
 import type { MaintainerWorkspaceSection } from "./MaintainerWorkspaceNav";
 import { MaintainerWorkspace } from "./maintainer/MaintainerWorkspace";
-import { createMeetingRoomUrl, getMeetingRouteOfficeId, getMeetingRouteZoneId, shouldPreserveMeetingRoute } from "./meetings/meetingRoute";
+import { getMeetingRouteOfficeId, getMeetingRouteZoneId, shouldPreserveMeetingRoute } from "./meetings/meetingRoute";
+import { copyMeetingRoom } from "./meetings/invitationText";
 import { MeetingNotesDialog } from "./meetings/MeetingNotesDialog";
 import { browserPrejoinStorage, readPrejoinSkipPreference, writePrejoinSkipPreference } from "./meetings/prejoinPreference";
 import { clearOfficeForReload, officeReloadStorage, rememberOfficeForReload, shouldResumeOfficeAfterReload } from "./connection/officeReloadEntry";
@@ -174,7 +178,6 @@ type BlasterVector = { x: number; y: number; z: number };
 type BlasterShotEvent = { shooterSessionId: string; weaponId?: string; start: BlasterVector; end: BlasterVector };
 type AuthUser = { username: string; nickname: string | null; role: "maintainer" | "user"; characterId: CharacterSelectionId | null };
 type Office = { id: string; name: string; ownerUsername: string; role: "owner" | "admin" | "user" | "maintainer" };
-type OfficeInvite = { id: string; officeId: string; officeName: string; inviter: string; role: "admin" | "user"; expiresAt: string };
 
 const movementKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const FIRST_LOOK: MapLook = { view: "2d", behindMe: true, has3d: true };
@@ -426,7 +429,13 @@ export function OfficeApp() {
   const userStatusRef = useRef<UserStatus>("available");
   userStatusRef.current = userStatus;
   const availability = useAvailabilityStatus(status === "connected" ? roomRef.current : null);
-  const officeDesks = useOfficeDesks({ endpoint, officeId: activeOffice?.id ?? null, username: authUser?.username ?? null, sessionKey: status === "connected" ? roomRef.current?.sessionId ?? null : null, configVersion: mapServerVersion });
+  const officeDesks = useOfficeDesks({ endpoint, officeId: activeOffice?.id ?? null, username: authUser?.username ?? null, sessionKey: status === "connected" ? roomRef.current?.sessionId ?? null : null, configVersion: mapServerVersion }, result => {
+    if (result.configVersion < mapServerVersionRef.current) return false;
+    recordMapServerVersion(result.configVersion);
+    setServerMapLayout(current => applyDeskOwners(current, result.desks));
+    return true;
+  }, setSelectedDeskZoneId);
+  const { claimDeskZone, unclaimDeskZone } = officeDesks;
   const deskAssignmentNotice = useDeskAssignmentNotice({ room: status === "connected" ? roomRef.current : null,
     officeId: activeOffice?.id ?? null, sessionKey: status === "connected" ? roomRef.current?.sessionId ?? null : null,
     username: authUser?.username ?? null, desks: officeDesks.desks, configVersion: officeDesks.configVersion, onRefresh: officeDesks.refresh });
@@ -923,7 +932,7 @@ export function OfficeApp() {
     sessionKey: voiceRealtimeSessionKey, voiceOff: voiceOffByStatus, me: authUser?.username ?? null, muted: voiceMuted }, () => onlineUsernames(playersRef.current.values()));
   officeVoice.intent.onArrived = (admission, maySpeak) => microphoneCare.arrived(admission, maySpeak); officeVoice.intent.onSameAgain = () => microphoneCare.sameAgain();
 
-  const officeShare = useOfficeShareLinks(endpoint, window.location.origin, authUser?.username ?? null);
+  const officeShare = useOfficeShareLinks(endpoint, window.location.origin, authUser?.username ?? null, ui.panel === "invite" ? activeOffice : null);
   const signOut = useSignOutConfirmation(endpoint, authUser?.username ?? null, () => returnToSignIn());
 
   const returnToSignIn = (reason: EntryNotice | null = null) => {
@@ -1019,16 +1028,14 @@ export function OfficeApp() {
     if (list) { setOffices(list.offices); setInvites(list.invites); }
   };
 
-  const acceptInvite = async (inviteId: string) => {
-    setLobbyBusy(true);
-    try {
-      const { officeId } = await requestJson<{ officeId?: string }>(`${endpoint}/office-invites/accept`, { method: "POST", body: { inviteId }, failure: sayNow("lobby.notAccepted") });
-      setInvites((current) => current.filter((invite) => invite.id !== inviteId));
-      await reloadOffices();
-      setLobbyError(null);
-    } catch (cause) { setLobbyError(plainText(cause, sayNow("lobby.notAccepted"))); }
-    finally { setLobbyBusy(false); }
-  };
+  const acceptInvite = useAcceptInvitation(endpoint, connectionUsername, routePath, {
+    setBusy: setLobbyBusy, setError: setLobbyError,
+    enter: ({ office, list }) => {
+      setOffices(list.offices); setInvites(list.invites);
+      setPendingOfficeEntry({ office, syncUrl: true });
+    },
+    refresh: () => { setOffices(current => [...current]); setInvites(current => [...current]); },
+  });
 
   const loadMapForEditing = (office: Office) => openMapEditorSource({
     lock: mapEditorLock, lease: mapEditorLock.capture(), capture: editors.captureRead, accept: (ticket, result) => result.desksVersion >= mapServerVersionRef.current && editors.acceptRead(ticket, result.layoutKind), current: editors.currentRead,
@@ -1101,18 +1108,6 @@ export function OfficeApp() {
     setInHand, setError: setModifyPropsError, setMapError: setLobbyError, clearMapTool: () => setMapTool(null),
   });
 
-  const changeDeskOwnership = async (zoneId: string, action: "claim" | "unclaim") => {
-    const desk = officeDesks.deskForZone(zoneId);
-    if (!desk || deskClaimBusy) { void officeDesks.retry(); return false; }
-    const result = await officeDesks[action](desk.id);
-    if (!result || result.configVersion < mapServerVersionRef.current) return Boolean(result);
-    recordMapServerVersion(result.configVersion);
-    setServerMapLayout((current) => applyDeskOwners(current, result.desks));
-    setSelectedDeskZoneId(action === "claim" ? zoneId : null);
-    return true;
-  };
-  const claimDeskZone = (zoneId: string) => changeDeskOwnership(zoneId, "claim");
-  const unclaimDeskZone = (zoneId: string) => changeDeskOwnership(zoneId, "unclaim");
   const returnToDesk = () => {
     if (!officeDesks.ownDesk || status !== "connected" || appPausedRef.current) return;
     journeys.toDesk(officeDesks.ownDesk.id);
@@ -1604,9 +1599,9 @@ export function OfficeApp() {
         <EntryTop>{!pendingOfficeEntry && !maintainerPage && <Button icon="help" word={say("lobby.help")} onPress={() => setGuideOpen(true)} />}<Button icon="person" word={say("lobby.account")} onPress={() => setAccountOpen(true)} /></EntryTop>
         {pendingOfficeEntry ? <WayIn office={pendingOfficeEntry.office.name} devices={deviceCheck} skip={skipOfficePrejoin} busy={lobbyBusy} error={lobbyError && serverText(lobbyError)} onSkip={setSkipOfficePrejoin} onBack={cancelPendingOfficeEntry} onGo={continueIntoPendingOffice} />
         : maintainerPage && !meetingLinkOfficeId ? <MaintainerWorkspace section={maintainerSection} allowed={authUser.role === "maintainer"} endpoint={endpoint} notice={notice} error={lobbyError} creation={officeCreationAvailability.enabled} busy={lobbyBusy} onCreate={openCreation} onOfficeCreationChange={officeCreationAvailability.update}
-          directory={{ endpoint, username: authUser.username, maintainer: true, officesRevision: offices, invitesRevision: invites, busy: lobbyBusy, inviteToken: inviteLinkToken, onEnter: selectOffice, onManage: setManagingOffice, onOfficesChanged: () => void reloadOffices(), onShareOffice: officeShare.open, onAccept: id => void acceptInvite(id) }} />
+          directory={{ endpoint, username: authUser.username, maintainer: true, officesRevision: offices, invitesRevision: invites, busy: lobbyBusy, inviteToken: inviteLinkToken, onEnter: selectOffice, onManage: setManagingOffice, onOfficesChanged: () => void reloadOffices(), onShareOffice: officeShare.open, onAccept: acceptInvite }} />
         : <OfficeLobby endpoint={endpoint} username={authUser.username} officesRevision={offices} invitesRevision={invites} busy={lobbyBusy} error={createOfficeDialogOpen ? null : lobbyError && serverText(lobbyError)} creation={officeCreationAvailability.enabled} guide={guideOpen} onGuideClosed={() => setGuideOpen(false)}
-          onEnter={selectOffice} onManage={setManagingOffice} onShareOffice={officeShare.open} onOfficesChanged={() => void reloadOffices()} onAccept={(inviteId) => void acceptInvite(inviteId)} onCreate={openCreation}>{notice}</OfficeLobby>}
+          onEnter={selectOffice} onManage={setManagingOffice} onShareOffice={officeShare.open} onOfficesChanged={() => void reloadOffices()} onAccept={acceptInvite} onCreate={openCreation}>{notice}</OfficeLobby>}
       </CoveredPage>
       {createOfficeDialogOpen && <CreateOfficeDialog creationEnabled={officeCreationAvailability.enabled} name={officeName} totalPeople={generatorTotalPeople} teamCount={generatorTeamCount} teamNames={generatorTeamNames} teamNamesValid={createOfficeTeamNamesValid}
         peoplePerTeam={createOfficePeoplePerTeam} inputsValid={createOfficeInputsValid} mapKind={newOfficeMapKind} busy={lobbyBusy} error={lobbyError && serverText(lobbyError)}
@@ -1659,39 +1654,41 @@ export function OfficeApp() {
           editor: furnitureEditor, inHand, pickedId: framedPropId, refused: modifyPropsError, take: choosePlacement, pick: setSelectedModifyPropId, turn: rotateOfficeProp, oneMore: duplicateOfficeProp, remove: deleteOfficeProp,
           leave: (then) => leaveGuard.ask(() => { furnitureEditor.close(); then?.(); }),
         }}
-        map={<OfficeWorld manualMovementRef={manualMovementRef} SceneRecovery={SceneRecovery} recordingLocally={meetingRecording.isRequester} activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} controlsRef={mapControlsRef} freeBoxRef={freeBoxRef} onLookChange={setMapLook} onFirstPersonChange={setEyeLevel} selectedPlayerId={people.find(([, person]) => person.username === ui.chosen)?.[0] ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelDestination={journeys.view.destination} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction)} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapTool === "outside"} previewSet={modifyPropsOpen && placingSet ? placingSetPlan : undefined} selectedAsset={mapTool === "outside" ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={framedPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placingSet ? placeOfficeSet(position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) { if (!placingSet) setInHand(EMPTY_HAND); } else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} spawnPlacementMode={mapTool === "entrance"} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapTool === "drawRoom"} onZoneAreaDrawn={(area) => { setNewRoom(planOf(area)); setMapTool(null); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) manualMovementRef.current.action(roomRef.current, "vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={destination => { if (!appPausedRef.current) journeys.toPlace(destination); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") ui.person(player.username); }} onGhostModeChange={setGhostMode} />}
+        map={<OfficeWorld mapFocusSessionIdsRef={ui.mapFocusSessionIdsRef}
+          manualMovementRef={manualMovementRef} SceneRecovery={SceneRecovery} recordingLocally={meetingRecording.isRequester} activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} controlsRef={mapControlsRef} freeBoxRef={freeBoxRef} onLookChange={setMapLook} onFirstPersonChange={setEyeLevel} selectedPlayerId={people.find(([, person]) => person.username === ui.chosen)?.[0] ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelDestination={journeys.view.destination} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={headphonesOff || availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction)} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapTool === "outside"} previewSet={modifyPropsOpen && placingSet ? placingSetPlan : undefined} selectedAsset={mapTool === "outside" ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={framedPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placingSet ? placeOfficeSet(position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) { if (!placingSet) setInHand(EMPTY_HAND); } else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} spawnPlacementMode={mapTool === "entrance"} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapTool === "drawRoom"} onZoneAreaDrawn={(area) => { setNewRoom(planOf(area)); setMapTool(null); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) manualMovementRef.current.action(roomRef.current, "vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={destination => { if (!appPausedRef.current) journeys.toPlace(destination); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") ui.person(player.username); }} onGhostModeChange={setGhostMode} />}
         speech={<OfficeSpeech social={social} room={liveRoom as unknown as ChatTransport | null} endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} sessionKey={localSessionIdRef.current} line={onAir.line} remoteAudio={remoteAudio.output} voiceHeld={voiceHold.active} />}
         line={{ status, problem: connectionProblem, nextTryAtMs: rejoin.nextTryAtMs, room: liveRoom as unknown as (ChatTransport & { sessionId: string }) | null, mySession: localSessionIdRef.current }}
         here={people} playersRef={playersRef} mySessionRef={localSessionIdRef} myStatus={userStatus} saveProblem={availability.error !== null} layout={displayedOfficeMapLayout} seats={meetingRoomCapacities}
         voiceZoneId={meetingZoneId ?? privateZoneId} doorZoneId={zonePrivacyTargetId}
-        desk={{ myZoneId: officeDesks.ownDesk?.zoneId ?? null, freeZoneId: activeDeskZone && !activeDeskZone.ownerUsername && canClaimAnyDesk ? activeDeskZone.id : null, news: deskAssignmentNotice.notice !== null, problem: deskClaimError !== null }}
+        desk={{ source: officeDesks, myZoneId: officeDesks.ownDesk?.zoneId ?? null, freeZoneId: activeDeskZone && !activeDeskZone.ownerUsername && canClaimAnyDesk ? activeDeskZone.id : null, news: deskAssignmentNotice.notice !== null, problem: deskClaimError !== null }}
         conversations={officeConversations} journeys={journeys} following={following} followers={followAlerts} waves={waves.waves} social={social} air={onAir.air} recording={meetingRecording} viewer={remoteMediaViewer}
         voice={{ connected: selectedVoiceConnected, ...voiceLine, micAfterLoss: officeVoice.microphoneAfterLoss, reconnecting: voiceReconnecting, held: voiceHold.active && selectedVoiceConnected, mic: !selectedMicMuted, micFacts: microphoneFacts, micInUse: microphoneCare.inUse, camera: cameraEnabled, screen: myScreen, own: localPreviewTiles, notice: voiceMediaNotice, error: voiceError, headphonesOff, soundBlocked: remoteAudio.blocked, loudnessOf: (username) => participantAudioLevels.get(username.toLocaleLowerCase()) ?? 1 }}
         devices={{ camera: cameraDeviceId, mic: audioDevicePreferences.inputDeviceId, speaker: audioDevicePreferences.outputDeviceId, background: cameraBackgroundMode, lessNoise: noiseReductionEnabled }}
-        invite={officeShare} look={mapLook} throughEyes={eyeLevel} walkPad={<WalkPad turns={eyeLevel} heldKeysRef={heldKeysRef} onChange={() => sendHeldMovementRef.current()} off={status !== "connected"} />} google={googleHasPassword === false} mayInstall={pwaInstall.canInstall}
+        invite={officeShare.invite} look={mapLook} throughEyes={eyeLevel} walkPad={<WalkPad turns={eyeLevel} heldKeysRef={heldKeysRef} onChange={() => sendHeldMovementRef.current()} off={status !== "connected"} />} google={googleHasPassword === false} mayInstall={pwaInstall.canInstall}
         acts={{
-          send: (event, payload) => manualMovementRef.current.action(roomRef.current, event, payload), air: onAir.line.send, journeys, meet: meetOffers, waves, copyRoomLink: (zone) => copyLink(createMeetingRoomUrl(window.location.origin, activeOffice.id, zone)),
+          send: (event, payload) => manualMovementRef.current.action(roomRef.current, event, payload), air: onAir.line.send, journeys, meet: meetOffers, waves,
+          copyRoomLink: (target, language) => copyMeetingRoom(target, language, window.location.origin, activeOffice.id, copyLink),
           voice: {
             mic: (on) => { if (!on) microphoneCare.pressedOff(); void voiceSessionRef.current?.setMuted(!on); }, camera: (on) => { void switchCamera(on); }, share: (on) => myScreen.act(on ? "again" : "stop"), ownScreen: myScreen.act, hearOthers: (on) => { if (on === headphonesOff) toggleHeadphones(); },
             again: () => voiceSessionRef.current?.reconnect(), unlock: () => remoteAudio.output.unlock(), loudness: setParticipantAudioLevel, turnOff: (what, person) => { void moderateVoiceMedia(what, person); },
             helpMic: microphoneActs(microphoneCare, { turn: (on) => voiceSessionRef.current?.setMuted(!on), use: switchMicrophoneDevice, openSettings: () => ui.open("settings") }),
             forgetTrouble: () => { setVoiceError(null); setVoiceMediaNotice(null); }, leaveMicOff: () => { officeVoice.intent.dismiss(); microphoneCare.pressedOff(); },
           },
-          desks: { goToMine: returnToDesk, take: (zone) => { void claimDeskZone(zone); }, giveBack: () => { if (officeDesks.ownDesk) void unclaimDeskZone(officeDesks.ownDesk.zoneId).then((done) => { if (done) ui.tell(["desk.givenBack"]); }); }, forgetNews: deskAssignmentNotice.dismiss },
+          desks: { choose: officeDesks.choose, refresh: officeDesks.retry, goToMine: returnToDesk, take: (zone) => { void claimDeskZone(zone); }, giveBack: () => { if (officeDesks.ownDesk) void unclaimDeskZone(officeDesks.ownDesk.zoneId).then((done) => { if (done) ui.tell(["desk.givenBack"]); }); }, forgetNews: deskAssignmentNotice.dismiss },
           map: {
-            show: (view) => mapControlsRef.current.show(view), zoom: (step) => mapControlsRef.current.zoom(step), backToMe: () => mapControlsRef.current.backToMe(), stayBehindMe: (on) => mapControlsRef.current.stayBehindMe(on),
+            show: (view) => mapControlsRef.current.show(view), openToys: () => mapControlsRef.current.openToys(), zoom: (step) => mapControlsRef.current.zoom(step), backToMe: () => mapControlsRef.current.backToMe(), stayBehindMe: (on) => mapControlsRef.current.stayBehindMe(on),
             locate: (sessionId) => { locateRequestRef.current = { sessionId, requestId: performance.now() }; }, free: (box) => { freeBoxRef.current = box; },
           },
           devices: {
             choose: (kind, id) => orSay((kind === "mic" ? switchMicrophoneDevice : kind === "camera" ? switchCameraDevice : switchSpeakerDevice)(id), ["media.deviceFailed"]),
             background: (mode) => orSay(changeCameraBackgroundMode(mode), ["media.behindFailed"]), lessNoise: updateNoiseReductionPreference, playSound: () => orSay(playTrialSound(audioDevicePreferences.outputDeviceId), ["media.deviceFailed"]),
           },
-          invite: { make: (kind) => { void officeShare.make(activeOffice, kind); }, copy: () => { if (officeShare.link) copyLink(officeShare.link); } },
+          invite: officeShare.actions,
           app: {
-            saveStatus: (next) => { void availability.save(next); }, rejoin: () => onConnectionAction("tryNow"), leave: leaveOffice, otherOffice: () => leaveGuard.ask(() => clearSelectedOffice()),
+            saveStatus: saveWithConfirmation(availability.save, ui.tell, say), rejoin: () => onConnectionAction("tryNow"), leave: leaveOffice, otherOffice: () => leaveGuard.ask(() => clearSelectedOffice()),
             furnish: () => { void enterModifyPropsMode(); }, notes: () => setMeetingNotesOpen(true), lookAfterSystem: () => leaveGuard.ask(() => window.location.assign("/maintainer")),
             run: (tool) => { if (tool === "map") void enterMapEditMode(activeOffice); else if (tool === "desks") setDeskManagerOpen(true); else setManagingOffice(activeOffice); },
-            tool: (tool) => { if (tool === "talks") openConversations(); else if (tool === "links") officeShare.open(activeOffice); else setSettingsPart(tool === "permissions" ? "permissions" : tool === "connection" ? "sound" : "screen"); },
+            tool: (tool) => { if (tool === "talks") openConversations(); else setSettingsPart(tool === "permissions" ? "permissions" : tool === "connection" ? "sound" : "screen"); },
             account: (tool) => {
               if (tool === "name") setProfileDialogOpen(true);
               else if (tool === "notes") setMeetingNotesOpen(true);

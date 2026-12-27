@@ -1,5 +1,12 @@
 import type { Person } from "./frameState";
 
+/** A partner is already here, even if either person has since changed status. */
+export function askToCome(myState: Person["state"], theirState: Person["state"], together: boolean) {
+  if (together) return "together";
+  if (theirState === "off" || theirState === "busy" || theirState === "meeting") return "hidden";
+  return myState === "free" ? "ready" : "needsFree";
+}
+
 export type PeopleTab = "here" | "team" | "all";
 /** Words of politeness before a name; nobody is stored with them. The longer one stands before the one it begins with. */
 const CALLED = /^(คุณครู|คุณหมอ|คุณ|นางสาว|นาง|นาย|พี่|ป้า|ลุง|น้อง|น้า|อา|ครู|หมอ|(?:khun|mrs|miss|mr|ms|dr)(?:\.|\s))\s*/i;

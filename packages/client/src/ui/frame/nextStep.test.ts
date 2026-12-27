@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sayer } from "../words/words";
+import { plainWords, sayer } from "../words/words";
 import { MINUTE_MS } from "./clock";
+import { cardChoices } from "./cardChoices";
 import { devicePress } from "./devicePress";
 import type { FrameState, Matter, Talk } from "./frameState";
 import { EMPTY_STATE, NINE } from "./look/emptyState";
-import { barAct, mainPlace, onCard, ORDER, placeSteps, steps } from "./nextStep";
+import { barAct, mainPlace, onCard, ORDER, placeSteps, returnActions, steps } from "./nextStep";
 import { speak, speakAll } from "./said";
 
 const at = (part: Partial<FrameState>): FrameState => ({ ...EMPTY_STATE, ...part }), en = sayer("en");
@@ -55,7 +56,7 @@ test("every matter has its sentence, its next step and its way out", () => {
   assert.deepEqual(of(MATTERS.followed), ["Thana is following you", "Stop them", ["stopFollower", "thana"], [["putAway", "followed thana"]]]);
   assert.deepEqual(of(MATTERS.speech), ["Thana speaks to everybody", "Do not listen", ["stopHearingSpeech", "s"], undefined]);
   assert.deepEqual(of(MATTERS.deskGiven), ["You have a desk now", "See my desk", ["goToMyDesk"], [["putAway", "deskGiven"]]]);
-  assert.deepEqual(of(MATTERS.freeDesk), ["This desk is free", "Make it mine", ["takeDesk", "d"], undefined]);
+  assert.deepEqual(of(MATTERS.freeDesk), ["This desk is free", "Make it mine", ["takeDesk", "d"], [["putAway", "freeDesk d"]]]);
   assert.deepEqual(of(MATTERS.seatHint), ["Press Shift to roll away on your chair", "Roll by chair", ["setChairRide", true], undefined]);
 });
 
@@ -115,15 +116,71 @@ test("the next appointment: soon, running, later today, already there, none", ()
   assert.equal(said({ me: { ...EMPTY_STATE.me, atDesk: false } })[2], "Go to my desk");
 });
 
-test("the order: every kind stands where ORDER says, whatever order they come in", () => {
+const lunch = (untilMs: number) => at({
+  me: { ...EMPTY_STATE.me, state: "lunch" }, matters: [MATTERS.notFree],
+  appointments: { state: "ready", items: [{ ...meeting, fromMs: NINE + untilMs }] },
+});
+
+test("lunch comes before a booking in 26 minutes, then the booking takes priority from five minutes onwards", () => {
+  for (const untilMs of [26 * MINUTE_MS, 5 * MINUTE_MS + 1, 5 * MINUTE_MS, 4 * MINUTE_MS, 0, -MINUTE_MS]) {
+    const state = lunch(untilMs), all = steps(state);
+    assert.deepEqual(all.slice(0, 2).map(step => step.id), untilMs > 5 * MINUTE_MS
+      ? ["notFree lunch", "appointment m"] : ["appointment m", "notFree lunch"]);
+    for (const phone of [false, true]) {
+      const { bar, card } = placeSteps(all, state, phone);
+      assert.equal((phone ? card : bar)?.id, all[0].id);
+      assert.deepEqual(returnActions(state, phone, card, bar).map(action => action.wish),
+        untilMs > 5 * MINUTE_MS ? [] : [["setMyState", "free"]]);
+    }
+  }
+});
+
+test("leaving a meeting while shown as in a meeting offers rejoin and Free as separate actions", () => {
+  const state = at({ me: { ...EMPTY_STATE.me, state: "meeting" }, myRoom: { name: "Room 1", meeting: true, locked: true },
+    matters: [{ ...MATTERS.notFree, state: "meeting" }, MATTERS.besideTalk] });
+  for (const phone of [false, true]) {
+    const { bar, card } = placeSteps(steps(state), state, phone), shown = card ?? bar;
+    assert.deepEqual(shown.main?.wish, ["joinTalk"]);
+    assert.deepEqual(returnActions(state, phone, card, bar).map(action => action.wish), [["setMyState", "free"]]);
+    for (const [language, title, button] of [
+      ["th", "คุณออกจากประชุมแล้ว", "กลับเข้าประชุม"], ["en", "You have left the meeting", "Back to the meeting"],
+    ] as const) {
+      assert.equal(speak(sayer(language), shown.text), title);
+      assert.equal(speak(sayer(language), shown.brief!.text), language === "th" ? "ออกจากประชุมแล้ว" : "Left the meeting");
+      assert.deepEqual(shown.brief!.sub, []);
+      assert.equal(speak(sayer(language), shown.main!.word), button);
+    }
+  }
+  const panel = { ...state, open: "people" as const }, { card, bar } = placeSteps(steps(panel), panel, true);
+  assert.deepEqual(returnActions(panel, true, card, bar).map(action => action.wish), [["setMyState", "free"], ["joinTalk"]]);
+  assert.deepEqual(returnActions({ ...panel, matters: [] }, true, card, bar).map(action => action.wish), [["setMyState", "free"]]);
+});
+
+test("exactly one press returns to Free even with a panel, a talk, a question, or a dismissed phone card", () => {
+  for (const mine of ["busy", "lunch", "coffee", "soon", "away", "meeting"] as const) {
+    const status = { ...MATTERS.notFree, state: mine };
+    for (const phone of [true, false]) for (const open of [null, "people", "me", "chat"] as const) {
+      for (const part of [{}, { talk }, { matters: [MATTERS.knock, status] }, { matters: [MATTERS.walking, status] }]) {
+        const state = at({ me: { ...EMPTY_STATE.me, state: mine }, open, matters: [status], ...part });
+        const { card, bar } = placeSteps(steps(state), state, phone, [`notFree ${mine}`]);
+        const visible = [card?.main, !phone && !state.talk ? barAct(bar, open) : undefined, ...returnActions(state, phone, card, bar)];
+        assert.deepEqual(visible.filter(action => action?.wish[0] === "setMyState").map(action => action?.wish), [["setMyState", "free"]]);
+      }
+    }
+  }
+});
+
+test("the order: only the position of notFree changes as the booking draws near", () => {
   const all = at({
     me: { ...EMPTY_STATE.me, hearsNobody: true },
     line: { state: "weak" }, audience: { hear: 5, see: 0, toAll: true }, talk: talking, appointments: { state: "ready", items: [meeting] },
     furnish: { room: "", kinds: [], kind: "", find: "", things: [], placing: null, picked: null, canUndo: false, canRedo: false, changed: false, saving: false, problem: null }, matters: Object.values(MATTERS).reverse(),
   });
-  const kinds = steps(all).map((step) => step.id.split(" ")[0]);
+  const kinds = steps({ ...all, nowMs: meeting.fromMs - 4 * MINUTE_MS }).map((step) => step.id.split(" ")[0]);
   assert.deepEqual(kinds, ["soundHeld", "deviceProblem", "ownMic", "ownShare", "recordAsk", "knock", "call", "askSpeak", "onAir", "wave", "noAnswer", "micNews", "noWay", "trouble", "locked", "calling", "knocking", "walkingTo", "walking", "following", "followed", "hearsNobody", "speech", "deskGiven", "news", "shareNews", "besideTalk", "freeDesk", "weak", "seatHint", "furnish", "talk", "appointment", "notFree", "seat", "none"]);
   assert.deepEqual([...ORDER.slice(0, 2), ...kinds], [...ORDER]);
+  assert.deepEqual(steps(all).map(step => step.id.split(" ")[0]), kinds.map(kind =>
+    kind === "appointment" ? "notFree" : kind === "notFree" ? "appointment" : kind));
   assert.equal(steps({ ...all, line: { state: "lost", tries: 1, nextTryAtMs: null } })[0].id, "lost");
   assert.equal(steps({ ...all, line: { state: "elsewhere" } })[0].id, "elsewhere");
 });
@@ -131,7 +188,8 @@ test("the order: every kind stands where ORDER says, whatever order they come in
 test("there is one main button: on the card, in the panel, in the bar, or the mic of a talk", () => {
   const main = (part: Partial<FrameState>, phone = false) => { const state = at(part); return mainPlace(steps(state)[0], state, phone); };
   assert.equal(main({}), "bar");
-  assert.equal(main({}, true), "card");
+  assert.equal(main({}, true), "none", "the idle phone has no card");
+  assert.equal(main({ matters: [MATTERS.walking] }, true), "card", "Stop remains available");
   assert.equal(main({ open: "people" }), "panel");
   assert.equal(main({ open: "menu" }), "bar");
   assert.equal(main({ open: "menu" }, true), "none", "the panel of a phone covers the map and its card");
@@ -141,6 +199,23 @@ test("there is one main button: on the card, in the panel, in the bar, or the mi
   assert.equal(main({ open: "chat", matters: [MATTERS.knock] }, true), "card", "somebody waits, so the question comes over the panel too");
   assert.equal(main({ line: { state: "lost", tries: 1, nextTryAtMs: null } }), "card");
   assert.equal(main({ line: { state: "elsewhere" }, open: "chat" }), "card");
+});
+
+test("none stays off the phone map and the idle desk action has only one home", () => {
+  for (const appointments of [EMPTY_STATE.appointments, { state: "loading" } as const]) {
+    for (const atDesk of [false, true]) {
+      const state = at({ appointments, me: { ...EMPTY_STATE.me, atDesk } });
+      const all = steps(state);
+      assert.equal(all[0].id, "none");
+      assert.equal(onCard(all[0], state, true), false);
+      assert.equal(placeSteps(all, state, true).card, null);
+      for (const open of [null, "menu", "me"] as const)
+        assert.deepEqual(barAct(all[0], open)?.wish, atDesk ? ["open", "people"] : undefined);
+    }
+  }
+  const [given] = steps(at({ matters: [MATTERS.deskGiven] }));
+  assert.deepEqual(barAct(given, null)?.wish, ["goToMyDesk"]);
+  for (const open of ["menu", "me"] as const) assert.equal(barAct(given, open), undefined);
 });
 
 test("a question stands on the map, in a talk and without one, and the bar still says the rest", () => {
@@ -199,6 +274,33 @@ test("whoever has left the talk is not counted in it", () => {
   assert.match(String(said({ talk: { ...talk, people: [...talk.people, { ...talk.people[0], id: "piti", notListening: true }] } })[1]), /^2 people in the talk/);
 });
 
+test("a lost line or a stale speaker who stopped listening leaves only me, also in the brief bar", () => {
+  for (const status of [{ lineLost: true }, { notListening: true }]) {
+    const person = { ...talking.people[0], ...status };
+    const [alone] = steps(at({ talk: { ...talk, people: [person] } }));
+    assert.equal(speak(en, alone.text), "Only you are in the talk");
+    assert.equal(plainWords(speak(sayer("th"), alone.brief!.text)), "ตอนนี้มีแค่คุณในวง");
+    assert.equal(speakAll(en, alone.sub), "12 minutes");
+    assert.deepEqual(alone.brief!.sub, []);
+    assert.equal(alone.look, undefined);
+    assert.equal(said({ talk: { ...talk, people: [person, { ...person, id: "two", lineLost: false, notListening: false }] } })[1], "2 people in the talk · 12 minutes");
+  }
+});
+
+test("a talk has just started until a whole minute has passed", () => {
+  const elapsed = (ms: number, lang: "en" | "th") => {
+    const [step] = steps(at({ talk: { ...talk, sinceMs: NINE - ms } }));
+    return plainWords(speak(sayer(lang), step.sub.at(-1)!));
+  };
+  for (const ms of [0, 12_000, MINUTE_MS - 1]) {
+    assert.equal(elapsed(ms, "en"), "Just started");
+    assert.equal(elapsed(ms, "th"), "เพิ่งเริ่ม");
+  }
+  assert.equal(elapsed(MINUTE_MS, "en"), "1 minute");
+  assert.equal(elapsed(MINUTE_MS, "th"), "1 นาทีแล้ว");
+  assert.equal(elapsed(2 * MINUTE_MS, "en"), "2 minutes");
+});
+
 test("confirmed rolling journeys use chair status and Stop in both languages without predicting distance", () => {
   for (const [language, there, named, stop] of [
     ["en", "Rolling there", "Rolling to Room 1", "Stop"],
@@ -216,4 +318,68 @@ test("confirmed rolling journeys use chair status and Stop in both languages wit
       assert.equal(steps({ ...state, map: { ...state.map, chairRide: { state: "off" } } })[0].icon, "walk");
     }
   }
+});
+
+test("every kind that can become a card can finish without accepting its offer", () => {
+  const cases: Partial<FrameState>[] = [
+    ...Object.values(MATTERS).map(matter => ({ matters: [matter] })),
+    { appointments: { state: "ready", items: [meeting] } },
+    { talk, me: { ...EMPTY_STATE.me, hearsNobody: true } },
+    { audience: { hear: 3, see: 0, toAll: true } },
+    { matters: [{ kind: "seat", state: "sitting" }] },
+    { line: { state: "lost", tries: 1, nextTryAtMs: null } }, { line: { state: "elsewhere" } },
+  ];
+  for (const part of cases) for (const phone of [false, true]) {
+    const state = at(part), all = steps(state), { card } = placeSteps(all, state, phone);
+    if (!card) continue;
+    const choices = cardChoices(card);
+    if (choices.dismiss) {
+      assert.ok(["soundHeld", "ownMic", "locked", "speech", "seatHint", "besideTalk", "notFree", "seat", "appointment", "hearsNobody", "lost", "elsewhere"].includes(card.id.split(" ")[0]), card.id);
+      if (card.id !== "lost" && card.id !== "elsewhere") assert.notEqual(placeSteps(all, state, phone, [card.id]).card?.id, card.id);
+    } else {
+      const exit = choices.decline ?? choices.stop!;
+      assert.ok(choices.acts.includes(exit), card.id);
+      assert.ok(["putAway", "answerRecording", "answerKnock", "answerCall", "answerSpeaking", "ownScreen", "helpMic", "stopCalling", "stopKnocking", "stopWalking", "stopSpeakingToAll", "follow"].includes(exit.wish[0]), card.id);
+    }
+  }
+});
+
+test("a queue counts unanswered questions, not the schedule, talk, journey or broadcast", () => {
+  const state = at({ talk, appointments: { state: "ready", items: [meeting] }, audience: { hear: 10, see: 0, toAll: true },
+    matters: [MATTERS.askSpeak, MATTERS.walking, MATTERS.knock, MATTERS.recordAsk] });
+  for (const phone of [false, true]) {
+    assert.equal(placeSteps(steps(state), state, phone).card?.id, "recordAsk r");
+    assert.equal(placeSteps(steps(state), state, phone).waiting, 2);
+    const next = { ...state, matters: state.matters.slice(0, -1) };
+    assert.equal(placeSteps(steps(next), next, phone).card?.id, "knock k");
+    assert.equal(placeSteps(steps(next), next, phone).waiting, 1);
+  }
+});
+
+test("editing removes the appointment from both places without suppressing requests", () => {
+  const state = at({ appointments: { state: "ready", items: [meeting] } });
+  assert.equal(steps(state)[0].main?.wish[0], "goToRoom");
+  for (const phone of [false, true]) {
+    const shown = placeSteps(steps(state, true), state, phone);
+    assert.equal(shown.card, null);
+    assert.notEqual(shown.bar.rank, ORDER.indexOf("appointment"));
+    assert.equal(placeSteps(steps({ ...state, matters: [MATTERS.knock] }, true), state, phone).card?.id, "knock k");
+  }
+});
+
+test("idle offers first invitation, choice, return and discovery in order, using members including people who are away", () => {
+  const office = { ...EMPTY_STATE.office, all: 1, here: 1 };
+  const me = { ...EMPTY_STATE.me, hasDesk: false, atDesk: false };
+  const alone = at({ office, me }), member = { ...alone, may: { ...alone.may, invite: false } };
+  const idle = (state: FrameState) => steps(state)[0].main?.wish;
+  assert.deepEqual(idle(alone), ["open", "invite"]);
+  assert.deepEqual(idle({ ...alone, me: EMPTY_STATE.me }), ["open", "invite"]);
+  assert.deepEqual(idle({ ...member, me: EMPTY_STATE.me }), ["open", "people"]);
+  assert.deepEqual(idle(member), ["open", "desks"]);
+  assert.deepEqual(idle({ ...alone, office: { ...office, all: 2 } }), ["open", "desks"]);
+  assert.deepEqual(idle({ ...alone, office: { ...office, all: null } }), ["open", "desks"]);
+  assert.deepEqual(idle({ ...alone, people: { state: "ready", items: [{ id: "new", name: "New", picture: null, state: "free" }] } }), ["open", "desks"]);
+  assert.deepEqual(idle({ ...member, me: { ...me, hasDesk: true } }), ["goToMyDesk"]);
+  assert.equal(steps(alone, true)[0].main, undefined);
+  assert.equal(barAct(steps(member)[0], "desks"), undefined);
 });

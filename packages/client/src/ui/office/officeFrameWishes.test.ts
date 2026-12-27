@@ -93,7 +93,8 @@ test("what a button wants is exactly what the office is told", () => {
   const table: readonly (readonly [Wish, ...string[]])[] = [
     [["answerKnock", "k", true], 'room.command {"action":"admit","knockId":"k"}'], [["answerKnock", "k", false], 'room.command {"action":"decline","knockId":"k"}'],
     [["lockRoom", true], 'room.command {"action":"lock"}'], [["lockRoom", false], 'room.command {"action":"unlock"}'], [["knock", "one"], 'room.command {"action":"knock"}'], [["stopKnocking", "one"], 'room.command {"action":"cancel-knock"}'],
-    [["record", true], "recording.ask"], [["record", false], "recording.stop"], [["leaveTalk"], "voice.listen off"], [["joinTalk"], "voice.listen join"],
+    [["record", true], "recording.ask"], [["record", false], "recording.stop"], [["leaveTalk"], "voice.listen off", "journeys.leftTalk"], [["joinTalk"], "voice.listen join"],
+    [["setMyState", "free"], "app.saveStatus available"], [["askToCome", "ann"], "meet.create join-me s-ann"],
     [["stopSpeakingToAll"], 'send spotlight {"action":"stop","targetUsername":"me"}'], [["answerSpeaking", "q", true], 'send spotlight {"action":"respond","requestId":"q","accept":true}'],
     [["allMicsOff"], "voice.turnOff microphone null"], [["allCamerasOff"], "voice.turnOff camera null"], [["allScreensOff"], "voice.turnOff screen_share null"], [["turnOff", "ann", "camera"], "voice.turnOff camera ann"],
     [["tryDeviceAgain", "mic"], "voice.forgetTrouble", "voice.mic true"], [["tryDeviceAgain", "camera"], "voice.forgetTrouble", "voice.camera true"],
@@ -107,6 +108,14 @@ test("while I speak to everybody the one mic button switches that mic, also wher
   const { log, wishes } = office({ onAir: true, noVoice: ["talk.needed"] });
   wishes.setMic(true); wishes.setMic(false); wishes.setCamera(false); wishes.setShare(false);
   assert.deepEqual(log, ["air mic true", "air mic false", "voice.mic false", "air camera false", "voice.camera false", "air share false", "voice.share false"]);
+});
+
+test("the dock opens the existing toy box and Menu still controls zoom", () => {
+  const { wishes, log } = office();
+  wishes.openToys();
+  wishes.zoom(1);
+  wishes.zoom(-1);
+  assert.deepEqual(log, ["map.openToys", "map.zoom 1", "map.zoom -1"]);
 });
 
 test("the chair button asks the server for a mode without moving or changing local state", () => {
@@ -133,4 +142,13 @@ test("room entry keeps the requested walking tab while ordinary booking links ke
   const {log,wishes} = office();
   wishes.open("rooms","walk");wishes.open("rooms");
   assert.deepEqual(log,["ui.open rooms walk","ui.open rooms"]);
+});
+
+test("looking at a free desk only walks to its zone, returning after a claim uses the stable id", () => {
+  const { log, wishes } = office({ zones: [zone("area", { kind: "private", x: 2, z: 4 })] });
+  wishes.goToRoom("area");
+  assert.deepEqual(log, ['journeys.toPlace {"x":2,"z":4}', "ui.open null"]);
+  log.length = 0;
+  wishes.walkToClaimedDesk("stable");
+  assert.deepEqual(log, ["journeys.toDesk stable", "ui.open null"]);
 });

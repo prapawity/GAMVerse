@@ -85,3 +85,18 @@ test("why a room cannot be booked", () => {
   const span = { fromMs: at(11), toMs: at(12) };
   assert.deepEqual([whyNotBook(null, span), whyNotBook(room, null), whyNotBook(room, { fromMs: at(13), toMs: at(14) }), whyNotBook(room, span)], ["rooms.chooseRoom", "rooms.over", "rooms.chooseTime", null]);
 });
+
+test("a chosen start lost during booking keeps the choice, but replaces every clashing offer with a free one", () => {
+  const chosen = chooseStart(keepStart(null, ask()), ask(), at(11, 30));
+  const refreshed = ask({ room: taken(11) });
+  assert.equal(keepStart(chosen, { ...refreshed, mineNow: true }), chosen, "no change while waiting for the server");
+  assert.equal(keepStart(chosen, refreshed), chosen);
+  assert.deepEqual(times(offersNow(chosen, refreshed)), ["12:00", "15:00", "15:30"]);
+  for (const fromMs of offersNow(chosen, refreshed)) {
+    assert.equal(whyNotBook(refreshed.room, { fromMs, toMs: fromMs + HOUR_MS }), null);
+  }
+  const replacement = chooseStart(chosen, refreshed, at(15));
+  assert.deepEqual(offersNow(replacement, refreshed), offersNow(chosen, refreshed), "the new free choices stay after picking one");
+  const full = ask({ room: { ...room, taken: [{ fromMs: at(8), toMs: at(18) }] } });
+  assert.deepEqual(offersNow(chosen, full), [], "no unavailable time is offered on a full day");
+});

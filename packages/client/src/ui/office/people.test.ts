@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { USER_STATUSES } from "@gammyverse/shared";
-import { peopleList, placeName, sessionOf, stateOf, statusOf, type PeopleSource } from "./people";
+import { speak } from "../frame/said";
+import { plainWords, sayer } from "../words/words";
+import { saveWithConfirmation, peopleList, placeName, sessionOf, stateOf, statusOf, type PeopleSource } from "./people";
 import { NOW, person, zone } from "./testOffice";
 
 const list = (part: Partial<PeopleSource>) => peopleList({ here: [], me: "me", members: null, deskOwners: new Set(), following: null, speaking: new Set(), pictureOf: () => null, placeOf: () => "Hall", ...part }, NOW);
@@ -34,4 +36,17 @@ test("a desk is called after its owner", () => {
   assert.deepEqual([name("me"), name("ann"), name(null)], [["place.myDesk"], ["place.deskOf", { name: "ANN" }], ["place.freeDesk"]]);
   assert.equal(placeName(zone("Room 1"), "me", String), "Room 1");
   assert.deepEqual(placeName(null, "me", String), ["place.open"]);
+});
+
+test("only a confirmed status is announced in the chosen language", async () => {
+  for (const [lang, expected] of [["en", "You are now shown as Busy"], ["th", "ตั้งเป็น ไม่ว่าง แล้ว"]] as const) {
+    const say = sayer(lang), shown: string[] = [];
+    const save = saveWithConfirmation(async status => status === "do-not-disturb", text => shown.push(plainWords(speak(say, text))), say);
+    await save("lunch");
+    assert.deepEqual(shown, []);
+    const pending = save("do-not-disturb");
+    assert.deepEqual(shown, [], "wait for the server");
+    await pending;
+    assert.deepEqual(shown, [expected]);
+  }
 });

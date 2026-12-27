@@ -1,6 +1,7 @@
 import { journeyPresentation } from "./chairTravel";
 import type { IconName } from "../kit/icons";
-import { clock, minutesUntil } from "./clock";
+import { clock, MINUTE_MS, minutesUntil } from "./clock";
+import { inTalk, talkCount } from "./talkRoster";
 import type { Appointment, FrameState, Matter, PanelName } from "./frameState";
 import type { Wish } from "./frameWishes";
 import type { Said } from "./said";
@@ -35,10 +36,15 @@ type StepKind = (typeof ORDER)[number];
 
 /** An appointment is the next step from this time on (min before it begins). */
 export const GO_BEFORE_MIN = 60;
+/** From this many minutes before the start, the appointment comes before Free again. */
+const APPOINTMENT_FIRST_MIN = 5;
 
 type Draft = Omit<Step, "rank" | "id"> & { readonly kind: StepKind; readonly of?: string };
 const step = ({ kind, of, ...rest }: Draft): Step => ({ id: of ? `${kind} ${of}` : kind, rank: ORDER.indexOf(kind), ...rest });
 const act = (icon: IconName, word: Said, ...wish: Wish): Act => ({ icon, word, wish });
+const freeAgain = act("tick", ["me.freeAgain"], "setMyState", "free");
+const rejoin = (listening: boolean, meeting = false) => act("inTalk", [listening ? "talk.join" : meeting ? "meeting.back" : "talk.back"], "joinTalk");
+const notNow = (id: string): Act => act("close", ["notNow"], "putAway", id);
 const away = (id: string): Act => act("tick", ["step.gotIt"], "putAway", id);
 
 const PROBLEMS = {
@@ -47,7 +53,8 @@ const PROBLEMS = {
 } as const satisfies Record<"mic" | "camera", Record<string, Said>>;
 const PROBLEM_HELP = { blocked: ["step.allowHelp"], missing: ["step.missingHelp"], inUse: ["step.inUseHelp"] } as const satisfies Record<string, Said>;
 
-function ofMatter(matter: Matter, rolling = false): Step {
+function ofMatter(matter: Matter, { map, myRoom }: FrameState): Step {
+  const rolling = map.chairRide?.state === "riding";
   switch (matter.kind) {
     case "soundHeld": return step({ kind: matter.kind, icon: "sound", off: true, look: "problem", asks: true, text: ["step.soundHeld"], sub: [["step.soundHeldHelp"]], main: act("sound", ["step.soundOn"], "unlockSound") });
     case "deviceProblem": return step({ kind: matter.kind, of: `${matter.device} ${matter.why}`, icon: matter.device, off: true, look: "problem", asks: true, text: PROBLEMS[matter.device][matter.why], sub: [PROBLEM_HELP[matter.why]], main: act("turn", ["tryAgain"], "tryDeviceAgain", matter.device), others: [act("close", ["notNow"], "putAway", `deviceProblem ${matter.device} ${matter.why}`)] });
@@ -69,49 +76,89 @@ function ofMatter(matter: Matter, rolling = false): Step {
     case "followed": return step({ kind: matter.kind, of: matter.id, icon: "people", text: ["step.followed", { name: matter.name }], sub: [], main: act("close", ["step.notFollowed"], "stopFollower", matter.id), others: [away(`followed ${matter.id}`)] });
     case "speech": return step({ kind: matter.kind, of: matter.id, icon: "sound", look: "live", text: ["step.speech", { name: matter.name }], sub: [], main: act("close", ["step.stopHearing"], "stopHearingSpeech", matter.id) });
     case "deskGiven": return step({ kind: matter.kind, icon: "desk", text: ["step.deskGiven"], sub: [["step.deskGivenHelp"]], main: act("walk", ["me.seeMyDesk"], "goToMyDesk"), others: [away("deskGiven")] });
-    case "freeDesk": return step({ kind: matter.kind, of: matter.desk, icon: "desk", text: ["step.freeDesk"], sub: [["step.freeDeskHelp"]], main: act("tick", ["me.makeDeskMine"], "takeDesk", matter.desk) });
+    case "freeDesk": return step({ kind: matter.kind, of: matter.desk, icon: "desk", text: ["step.freeDesk"], sub: [["step.freeDeskHelp"]], asks: true, main: act("tick", ["me.makeDeskMine"], "takeDesk", matter.desk), others: [notNow(`freeDesk ${matter.desk}`)] });
     case "seat": return step({ kind: matter.kind, of: matter.state, icon: "chair", text: [matter.state === "sitting" ? "seat.sitting" : matter.state === "freeBed" ? "seat.freeBed" : "seat.free"], sub: [], main: matter.state === "sitting" ? act("up", ["seat.stand"], "standUp") : act("chair", [matter.state === "freeBed" ? "seat.lie" : "seat.sit"], "sitDown"), others: matter.state === "sitting" ? [] : [act("close", ["notNow"], "putAway", "seat")] });
-    case "besideTalk": return step({ kind: matter.kind, icon: "people", text: [matter.listening ? "talk.onlyListening" : "talk.outside"], sub: matter.listening ? [] : [["talk.outsideHelp"]], main: act("inTalk", [matter.listening ? "talk.join" : "talk.back"], "joinTalk") });
-    case "notFree": return step({ kind: matter.kind, of: matter.state, icon: "person", text: [`person.${matter.state}`], sub: [[matter.hearsNobody ? "me.notFreeHelp" : "me.othersSee"]], main: act("tick", ["me.freeAgain"], "setMyState", "free") });
-    case "trouble": return step({ kind: matter.kind, of: matter.id, icon: "warn", look: "problem", text: matter.text, sub: matter.sub ? [matter.sub] : [], main: matter.act ?? (matter.leave ? act("close", matter.leave, "putAway", `trouble ${matter.id}`) : away(`trouble ${matter.id}`)), others: matter.act ? [act("close", matter.leave ?? ["close"], "putAway", `trouble ${matter.id}`)] : [] });
-    case "news": return step({ kind: matter.kind, of: matter.id, icon: matter.icon, text: matter.text, sub: matter.sub ? [matter.sub] : [], brief: { text: matter.text, sub: [] }, main: matter.act });
+    case "besideTalk": return step({
+      kind: matter.kind, icon: "people",
+      text: [matter.listening ? "talk.onlyListening" : myRoom?.meeting ? "meeting.outside" : "talk.outside"],
+      sub: matter.listening ? [] : [["talk.outsideHelp"]],
+      brief: !matter.listening && myRoom?.meeting ? { text: ["meeting.outsideShort"], sub: [] } : undefined,
+      main: rejoin(matter.listening, myRoom?.meeting),
+    });
+    case "notFree": return step({ kind: matter.kind, of: matter.state, icon: "person", text: [`person.${matter.state}`], sub: [[matter.hearsNobody ? "me.notFreeHelp" : "me.othersSee"]], main: freeAgain });
+    case "trouble": return step({ kind: matter.kind, of: matter.id, icon: "warn", look: "problem", asks: matter.voiceLine || matter.act?.wish[0] === "setMic", text: matter.text, sub: matter.sub ? [matter.sub] : [], main: matter.act ?? (matter.leave ? act("close", matter.leave, "putAway", `trouble ${matter.id}`) : away(`trouble ${matter.id}`)), others: matter.act ? [act("close", matter.leave ?? ["close"], "putAway", `trouble ${matter.id}`)] : [] });
+    case "news": return step({ kind: matter.kind, of: matter.id, icon: matter.icon, text: matter.text, sub: matter.sub ? [matter.sub] : [], brief: { text: matter.text, sub: [] }, main: matter.act, asks: matter.voiceLine && Boolean(matter.act), others: matter.voiceLine && matter.act ? [act("close", ["close"], "putAway", `news ${matter.id}`)] : undefined });
     case "seatHint": return step({ kind: matter.kind, icon: "chair", text: ["step.seatHint"], sub: [], main: act("chair", ["chair.roll"], "setChairRide", true) });
   }
 }
 
 function ofTalk({ talk, shared, nowMs }: FrameState): Step | null {
   if (!talk) return null;
-  const speaker = talk.people.find((person) => person.talking), sharing = shared && (shared.by === "me" ? shared.said ?? (["shared.mine"] as const) : (["shared.isSharing", { name: shared.name }] as const));
-  const text: Said = speaker ? ["talk.isTalking", { name: speaker.name }] : sharing ?? ["step.nobodyTalks"];
-  const about: Said[] = talk.recording ? [["step.beingRecorded"]] : [], people: Said = ["talk.people", { count: talk.people.filter((person) => !person.notListening).length + 1 }];
-  if (talk.kind === "meeting") about.push(...(talk.recording ? [] : [talk.title ?? people]), ...(talk.untilMs ? [["step.until", { time: clock(talk.untilMs) }] as const] : []));
-  else about.push(people, ["talk.minutes", { count: Math.max(1, Math.floor((nowMs - talk.sinceMs) / 60_000)) }]);
-  return step({ kind: "talk", icon: speaker ? "talking" : talk.recording ? "record" : "people", look: speaker ? "live" : undefined, text, sub: about, brief: { text, sub: [talk.recording ? ["step.beingRecorded"] : talk.untilMs ? ["step.until", { time: clock(talk.untilMs) }] : people] } });
+  const count = talkCount({ talk }), alone = count === 1;
+  const speaker = talk.people.find(person => inTalk(person) && person.talking);
+  const sharing = shared && (shared.by === "me" ? shared.said ?? (["shared.mine"] as const) : (["shared.isSharing", { name: shared.name }] as const));
+  const text: Said = speaker ? ["talk.isTalking", { name: speaker.name }] : sharing ?? (alone ? ["talk.alone"] : ["step.nobodyTalks"]);
+  const minutes = Math.floor((nowMs - talk.sinceMs) / MINUTE_MS);
+  const duration: Said = minutes < 1 ? ["talk.justStarted"] : ["talk.minutes", { count: minutes }];
+  const people: Said = alone ? ["talk.alone"] : ["talk.people", { count }];
+  const until: Said | null = talk.untilMs ? ["step.until", { time: clock(talk.untilMs) }] : null;
+  const about: Said[] = talk.recording ? [["step.beingRecorded"]] : [];
+  if (talk.kind === "meeting") {
+    if (talk.title && !talk.recording) about.push(talk.title);
+    else if (!talk.recording && (!alone || sharing)) about.push(people);
+    if (until) about.push(until);
+  } else {
+    if (!alone || sharing) about.push(people);
+    about.push(duration);
+  }
+  const brief = talk.recording ? [["step.beingRecorded"] as const] : until ? [until] : alone && !sharing ? [] : [people];
+  return step({ kind: "talk", icon: speaker ? "talking" : talk.recording ? "record" : "people", look: speaker ? "live" : undefined, text, sub: about, brief: { text, sub: brief } });
 }
 
 /** The appointment that comes next, or that runs now. */
 export const nextAppointment = (appointments: readonly Appointment[], nowMs: number): Appointment | null =>
   [...appointments].sort((a, b) => a.fromMs - b.fromMs).find((entry) => entry.toMs > nowMs) ?? null;
 
-function ofAppointment({ appointments, nowMs, office }: FrameState): Step | null {
-  const next = appointments.state === "ready" ? nextAppointment(appointments.items, nowMs) : null;
-  if (!next) return null;
+function ofAppointment(next: Appointment, { nowMs, office }: FrameState): Step {
   const minutes = minutesUntil(next.fromMs, nowMs), soon = minutes <= GO_BEFORE_MIN;
   const text: Said = minutes <= 0 ? ["step.appointmentNow", { name: next.title }] : soon ? ["rooms.inMinutes", { name: next.title, count: minutes }] : next.title;
   return step({ kind: "appointment", of: next.id, icon: "calendar", text, brief: soon && minutes > 0 ? { text: next.title, sub: [["step.inMinutes", { count: minutes }]] } : soon ? undefined : { text, sub: [["step.atTime", { time: clock(next.fromMs) }], next.place] }, sub: soon ? [["rooms.fromTo", { from: clock(next.fromMs), to: clock(next.toMs) }], next.place] : [["step.yourNextAt", { time: clock(next.fromMs) }], next.place], main: soon && next.room && office.place !== next.place ? act("walk", ["rooms.goThere"], "goToRoom", next.room) : undefined });
 }
 
-function ofNothing({ office, me, appointments }: FrameState): Step {
-  const free = appointments.state === "ready";
+/** The directory includes me and members who are away. A new arrival may
+ * appear on the live line before the next directory refresh. */
+export const firstInvite = ({ office, people, may }: Pick<FrameState, "office" | "people" | "may">): boolean =>
+  may.invite && office.all === 1 && people.state === "ready" && people.items.length === 0;
+
+function idleAction(state: FrameState): Act {
+  if (firstInvite(state)) return act("add", ["invite.title"], "open", "invite");
+  if (!state.me.hasDesk) return act("desk", ["desk.choose"], "open", "desks");
+  if (!state.me.atDesk) return act("walk", ["me.goToMyDesk"], "goToMyDesk");
+  return act("people", ["step.findPeople"], "open", "people");
+}
+
+function ofNothing(state: FrameState, editing: boolean): Step {
+  const { office, appointments } = state;
+  const free = !editing && appointments.state === "ready";
   return step({
     kind: "none", icon: free ? "calendar" : "pin", text: free ? ["step.noAppointments"] : ["step.atPlace", { name: office.place }], sub: office.here === null ? [] : [["step.hereNow", { count: office.here }]], brief: free ? { text: ["step.noAppointments"], sub: [] } : undefined,
-    main: me.hasDesk && !me.atDesk ? act("walk", ["me.goToMyDesk"], "goToMyDesk") : act("people", ["step.findPeople"], "open", "people"),
+    main: editing ? undefined : idleAction(state),
   });
 }
 
 /** Everything that is true now, the most important first. There is always at least one. */
-export function steps(state: FrameState): readonly Step[] {
-  const { line, audience, furnish, matters, nowMs } = state, found: Step[] = matters.map(matter => ofMatter(matter, state.map.chairRide?.state === "riding"));
+export function steps(state: FrameState, editing = false): readonly Step[] {
+  const { line, audience, furnish, matters, nowMs, appointments } = state;
+  const next = !editing && appointments.state === "ready" ? nextAppointment(appointments.items, nowMs) : null;
+  const appointment = next && ofAppointment(next, state);
+  const found = matters.map(matter => {
+    const shown = ofMatter(matter, state);
+    if (matter.kind === "notFree" && next && minutesUntil(next.fromMs, nowMs) > APPOINTMENT_FIRST_MIN)
+      return { ...shown, rank: ORDER.indexOf("appointment") - 0.5 };
+    // Device and consent choices keep their rank.
+    return !state.talk && appointment && "voiceLine" in matter && matter.voiceLine
+      ? { ...shown, rank: appointment.rank + 0.5 } : shown;
+  });
   if (line.state === "lost") {
     const seconds = line.nextTryAtMs === null ? 0 : Math.ceil((line.nextTryAtMs - nowMs) / 1000);
     found.push(step({ kind: "lost", icon: "clock", text: ["line.try", { number: line.tries }], sub: seconds > 0 ? [["line.nextTry", { seconds }]] : [] }));
@@ -123,16 +170,17 @@ export function steps(state: FrameState): readonly Step[] {
   // Alone it is no problem, and the next appointment matters more.
   if (state.me.hearsNobody && (state.talk || matters.some((matter) => matter.kind === "speech"))) found.push(step({ kind: "hearsNobody", icon: "sound", off: true, look: "problem", text: ["step.hearsNobody"], sub: [], main: act("sound", ["voice.hearAgain"], "hearOthers", true) }));
   if (furnish) found.push(step({ kind: "furnish", icon: "furnish", text: furnish.placing ? ["step.furnish"] : ["step.furnishChoose"], sub: [["step.furnishHelp"]], brief: { text: furnish.placing ? ["step.furnish"] : ["step.furnishChoose"], sub: [] } }));
-  for (const more of [ofTalk(state), ofAppointment(state), ofNothing(state)]) if (more) found.push(more);
+  for (const more of [ofTalk(state), appointment, ofNothing(state, editing)]) if (more) found.push(more);
   return found.sort((a, b) => a.rank - b.rank);
 }
 
 /** Where the one main button stands. mic: the next step in a talk is to be heard. */
 export type MainPlace = "card" | "panel" | "bar" | "mic" | "none";
 /** These panels have their own main button. */
-const WITH_MAIN: ReadonlySet<PanelName> = new Set(["people", "rooms", "furnish", "settings", "invite", "leave", "chat"]);
+const WITH_MAIN: ReadonlySet<PanelName> = new Set(["people", "rooms", "furnish", "settings", "invite", "desks", "leave", "chat"]);
 
 export function onCard(shown: Step, state: Pick<FrameState, "line" | "talk" | "open">, phone: boolean): boolean {
+  if (shown.id === "none") return false;
   if (state.line.state === "lost" || state.line.state === "elsewhere") return true;
   if (!shown.main) return false;
   if (shown.asks) return true;
@@ -144,16 +192,41 @@ export function onCard(shown: Step, state: Pick<FrameState, "line" | "talk" | "o
 export const inBar = (shown: Step, state: Pick<FrameState, "line" | "talk" | "open">, phone: boolean): boolean => !onCard(shown, state, phone) || shown.id === "hearsNobody";
 
 /** What the two places show: the card one thing that needs buttons, the bar the most important of the rest. */
-export function placeSteps(all: readonly Step[], state: Pick<FrameState, "line" | "talk" | "open">, phone: boolean): { readonly card: Step | null; readonly bar: Step } {
-  const card = onCard(all[0], state, phone) ? all[0] : null;
-  return { card, bar: (card && state.line.state !== "lost" ? all.find((entry) => entry !== card && inBar(entry, state, phone)) : null) ?? all[0] };
+export function placeSteps(all: readonly Step[], state: Pick<FrameState, "line" | "talk" | "open">, phone: boolean, dismissed: readonly string[] = []) {
+  const first = all.find(entry => !dismissed.includes(entry.id) || !onCard(entry, state, phone))!;
+  const card = onCard(first, state, phone) ? first : null;
+  const bar = state.line.state === "lost" || state.line.state === "elsewhere" ? first
+    : all.find(entry => entry !== card && inBar(entry, state, phone)) ?? first;
+  // Count other questions, never the ongoing talk, travel, broadcast or daily schedule.
+  const waiting = card ? all.filter(entry => entry !== card && entry.asks && entry.id !== "onAir" && !dismissed.includes(entry.id)).length : 0;
+  return { card, bar, waiting };
 }
 /** While a panel is open the way to an appointment waits; everything that answers somebody or stops something stays. */
-export const barAct = (shown: Step, open: PanelName | null): Act | undefined => open && WITH_MAIN.has(open) && open !== "chat" && shown.rank >= ORDER.indexOf("appointment") ? undefined : shown.main;
+export function barAct(shown: Step, open: PanelName | null): Act | undefined {
+  if (shown.main?.wish[0] === "setMyState") return shown.main;
+  if (shown.id === "none" && shown.main?.wish[0] === "open" &&
+      ((open === "me" && shown.main.wish[1] === "desks") || (open === "menu" && shown.main.wish[1] === "invite"))) return undefined;
+  // The dock, Menu and Me already offer the idle desk shortcut.
+  if (shown.main?.wish[0] === "goToMyDesk" && ((shown.id === "none" && !open) || open === "menu" || open === "me")) return undefined;
+  if (open && WITH_MAIN.has(open) && open !== "chat" && shown.rank >= ORDER.indexOf("appointment")) return undefined;
+  return shown.main;
+}
+
+/** Keep a way back even when the card or the sentence belongs to something else.
+ * Use the actual displayed sentence, which can stay up while a new one waits. */
+export function returnActions(state: FrameState, phone: boolean, card: Step | null, bar: Step): readonly Act[] {
+  const inCard = card?.main?.wish[0];
+  const inBar = !phone && !state.talk ? barAct(bar, state.open)?.wish[0] : undefined;
+  const result: Act[] = [];
+  if (state.me.state !== "free" && inCard !== "setMyState" && inBar !== "setMyState") result.push(freeAgain);
+  const beside = state.matters.find(matter => matter.kind === "besideTalk");
+  if (beside && inCard !== "joinTalk" && inBar !== "joinTalk") result.push(rejoin(beside.listening, state.myRoom?.meeting));
+  return result;
+}
 
 export function mainPlace(shown: Step, state: Pick<FrameState, "line" | "talk" | "open" | "mic">, phone: boolean): MainPlace {
   if (onCard(shown, state, phone)) return "card";
   if (state.open && WITH_MAIN.has(state.open)) return "panel";
   if (state.talk) return state.mic.state === "off" ? "mic" : "none";
-  return shown.main && !phone ? "bar" : "none";
+  return !phone && barAct(shown, state.open) ? "bar" : "none";
 }

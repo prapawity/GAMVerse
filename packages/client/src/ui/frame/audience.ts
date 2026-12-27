@@ -1,6 +1,7 @@
 import type { PlacesOf, WordKey } from "../words/words";
 import type { FrameState } from "./frameState";
 import type { Said } from "./said";
+import { inTalk } from "./talkRoster";
 
 /** One of the two plain sentences beside mic, camera and share. */
 export interface AudienceLine { readonly key: WordKey; readonly short: WordKey; readonly count: number; readonly look: "yes" | "no" | "problem" }
@@ -16,14 +17,14 @@ export function heardLine(state: Known): AudienceLine {
   if (!hasLine(state) || state.mic.state === "lost") return line("heard.nobody", "heard.nobodyShort", on ? "problem" : "no");
   if (!on) return line("heard.nobody", "heard.nobodyShort", "no");
   if (state.audience.hear === null) return line("heard.connecting", "heard.connectingShort", "problem");
-  if (state.audience.hear === 0 && state.talk?.people.some((person) => person.notListening)) return line("heard.nobody", "heard.nobodyShort", "no");
+  if (state.audience.hear === 0 && state.talk?.people.some(person => !inTalk(person))) return line("heard.nobody", "heard.nobodyShort", "no");
   if (state.audience.hear === 0) return line("heard.nobodyNear", "heard.nobodyNearShort", "no");
   return line("heard.by", "heard.byShort", "yes", state.audience.hear);
 }
 
 /** What is true for me while the line of the office is lost. Only what really comes back is promised. */
 export function lostWords(state: Pick<FrameState, "mic" | "share" | "line" | "audience" | "talk" | "matters">): readonly Said[] {
-  const words: Said[] = [], goesOn = state.line.state === "lost" && Boolean(state.line.voiceGoesOn) && (state.talk?.people.some((person) => !person.notListening) ?? false);
+  const words: Said[] = [], goesOn = state.line.state === "lost" && Boolean(state.line.voiceGoesOn) && (state.talk?.people.some(inTalk) ?? false);
   if (!goesOn) words.push(["line.lostHelp"]);
   // A dead network ends the sound a moment later, so for this moment nothing is said about it.
   else if (state.line.state === "lost" && state.line.voiceGoesOn !== "unsure") words.push([state.mic.state === "on" && (state.audience.hear ?? 0) > 0 ? "line.stillHeard" : "line.talkGoesOn"]);

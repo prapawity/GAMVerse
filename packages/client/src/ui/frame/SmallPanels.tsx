@@ -3,14 +3,15 @@ import type { ReactNode } from "react";
 import { REACTION_EMOJIS } from "@gammyverse/shared";
 import { useWords } from "../words/useWords";
 import type { WordKey } from "../words/words";
-import { Button, Face, Icon, ListRow, Pages, Panel, PanelPart, PERSON_STATE_WORDS, Question, StateIcon, StateNote, Switch, Choice, type IconName, type PersonState } from "../kit";
+import { Button, Face, Icon, ListRow, Pages, Panel, PanelPart, PERSON_STATE_WORDS, Question, StateIcon, StateNote, Switch, type IconName, type PersonState } from "../kit";
 import { clock } from "./clock";
-import { anyPicture, SeeLarge } from "./Faces";
+import { anyCamera } from "./facePlaces";
+import { SeeLarge } from "./Faces";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
-import type { TalkPerson } from "./frameState";
+import { talkCount, talkVoice } from "./talkRoster";
 import type { OfficeTool } from "./frameWishes";
 import { Loudness } from "./PeoplePanel";
-import { useState } from "react";
+import { InviteContents, MakeLink } from "../workspace/ShareOfficeDialog";
 
 const MY_STATES = ["free", "busy", "meeting", "lunch", "coffee", "soon", "away"] as const satisfies readonly PersonState[];
 
@@ -18,8 +19,9 @@ const MY_STATES = ["free", "busy", "meeting", "lunch", "coffee", "soon", "away"]
 export function MePanel() {
   const say = useWords(), wishes = useWishes(), { low } = useRoom(), me = useFrame((state) => state.me), close = () => wishes.open(null);
   return <Panel title={say("rail.me")} sub={low ? undefined : [me.name, me.job].filter(Boolean).join(" · ")} onClose={close}><Pages count="pages">
+    {!me.hasDesk && <Button wide icon="desk" word={say("desk.choose")} onPress={() => wishes.open("desks")} />}
     <h3 className="f-heading">{say("me.freeOrBusy")}</h3>
-    {MY_STATES.map((state) => <ListRow key={state} picture={<StateIcon state={state} />} name={say(PERSON_STATE_WORDS[state])} chosen={state === me.state} after={state === me.state && <Icon name="tick" />} onPress={() => wishes.setMyState(state)} />)}
+    {MY_STATES.map((state) => <ListRow key={state} picture={<StateIcon state={state} />} name={say(PERSON_STATE_WORDS[state])} chosen={state === me.state} after={state === me.state && <Icon name="tick" />} onPress={() => { wishes.setMyState(state); close(); }} />)}
     <div className="f-two">
       {me.hasDesk && me.atDesk && <Button icon="desk" word={say("desk.giveBack")} onPress={() => wishes.giveDeskBack()} />}
       {me.hasDesk && !me.atDesk && <Button icon="desk" word={say("me.goToMyDesk")} onPress={() => wishes.goToMyDesk()} />}
@@ -30,13 +32,11 @@ export function MePanel() {
   </Pages></Panel>;
 }
 
-const voice = (person: TalkPerson): { icon: IconName; off?: boolean; word: WordKey & `tile.${string}` } =>
-  person.lineLost ? { icon: "line", off: true, word: "tile.lineLost" } : person.notListening ? { icon: "ear", off: true, word: "tile.notListening" } : person.talking ? { icon: "talking", word: "tile.talking" } : person.handUp ? { icon: "hand", word: "tile.handUp" } : person.mic ? { icon: "mic", word: "tile.micOn" } : { icon: "mic", off: true, word: "tile.micOff" };
-
 function InTalk({ id }: { id: string }) {
   const say = useWords(), person = useFrame((state) => state.talk?.people.find((one) => one.id === id));
+  const lost = useFrame(state => state.line.state === "lost");
   if (!person) return null;
-  const { icon, off, word } = voice(person);
+  const { icon, off, word } = talkVoice(person, lost);
   return <div className="f-who"><Face picture={person.picture} /><span className="f-grow"><strong>{person.name}</strong><span className="k-state-line"><Icon name={icon} off={off} />{say(word)}</span></span><Loudness id={id} name={person.name} loudness={person.loudness} /></div>;
 }
 
@@ -52,10 +52,13 @@ export function MyRoom() {
 }
 
 /** Everybody in the talk, how loud I hear each, and the tools of the one who leads. */
-export function TalkPanel() {
-  const say = useWords(), wishes = useWishes(), ids = useFrame((state) => state.talk?.people.map((person) => person.id).join("\n") ?? ""), host = useFrame((state) => state.may.hostTalk), mayRecord = useFrame((state) => state.may.record), picture = useFrame(anyPicture), shared = useFrame((state) => state.shared !== null), locked = useFrame((state) => state.talk?.locked ?? null), recording = useFrame((state) => state.talk?.recording ?? null), meeting = useFrame((state) => state.talk?.kind === "meeting");
-  return <Panel title={say(meeting ? "talk.inMeeting" : "talk.inIt")} sub={say("voice.onlyMe")} onClose={() => wishes.open(null)}><Pages count="pages">
+export function TalkPanel({ showNames, onShowNames }: { showNames: boolean; onShowNames(on: boolean): void }) {
+  const { phone } = useRoom();
+  const say = useWords(), wishes = useWishes(), ids = useFrame((state) => state.talk?.people.map((person) => person.id).join("\n") ?? ""), host = useFrame((state) => state.may.hostTalk), mayRecord = useFrame((state) => state.may.record), picture = useFrame(anyCamera), shared = useFrame((state) => state.shared !== null), locked = useFrame((state) => state.talk?.locked ?? null), recording = useFrame((state) => state.talk?.recording ?? null), meeting = useFrame((state) => state.talk?.kind === "meeting");
+  const alone = useFrame(talkCount) === 1;
+  return <Panel title={say(meeting ? "talk.inMeeting" : "talk.inIt")} sub={say(alone ? "talk.alone" : "voice.onlyMe")} onClose={() => wishes.open(null)}><Pages count="pages">
     {picture && <SeeLarge wide />}
+    {!phone && <Switch word={say("talk.showNames")} on={showNames} onChange={onShowNames} />}
     {ids.split("\n").filter(Boolean).map((id) => <InTalk key={id} id={id} />)}
     {meeting && <div className="f-two"><Button icon="notes" word={say("rooms.notes")} onPress={() => wishes.roomNotes()} /><Button icon="link" word={say("copyLink")} onPress={() => wishes.copyRoomLink()} /></div>}
     {(host || mayRecord || locked !== null) && <PanelPart title={say("host.tools")}>{host && <div className="f-two"><Button icon="mic" off word={say("host.allMicsOff")} onPress={() => wishes.allMicsOff()} /><Button icon="camera" off word={say("host.allCamerasOff")} onPress={() => wishes.allCamerasOff()} />{shared && <Button icon="share" off word={say("host.allScreensOff")} onPress={() => wishes.allScreensOff()} />}</div>}
@@ -73,13 +76,10 @@ export function ReactPanel() {
 }
 
 export function InvitePanel() {
-  const say = useWords(), wishes = useWishes(), invite = useFrame((state) => state.invite), main = useMainPlace(), [kind, setKind] = useState<"once" | "many">("once"), look = main === "panel" ? "main" : "quiet";
-  return <Panel title={say("invite.title")} onClose={() => wishes.open(null)} foot={invite.link ? <Button wide kind={look} icon="copy" word={say("copyLink")} onPress={() => wishes.copyLink()} /> : <Button wide kind={look} icon="link" word={say("invite.make")} busy={invite.busy} onPress={() => wishes.makeLink(kind)} />}>
-    <p className="f-text">{say("invite.help")}</p>
-    {invite.link ? <PanelPart title={say("invite.ready")}><p className="f-link">{invite.link}</p></PanelPart> : <Choice<"once" | "many"> nameShown name={say("invite.who")} value={kind} onChoose={setKind} answers={[{ value: "once", word: say("invite.once") }, { value: "many", word: say("invite.many") }]} />}
-    {invite.link && <Button wide icon="link" word={say("invite.make")} busy={invite.busy} onPress={() => wishes.makeLink("once")} />}
-    <Button wide icon="lock" word={say("invite.links")} onPress={() => wishes.openTool("links")} />
-    {invite.problem && <p className="k-problem" role="alert"><Icon name="warn" />{invite.problem}</p>}
+  const say = useWords(), wishes = useWishes(), invite = useFrame(state => state.invite), allowed = useFrame(state => state.may.invite), main = useMainPlace();
+  return <Panel title={say("invite.title")} onClose={() => wishes.open(null)}
+    foot={allowed && <MakeLink state={invite} actions={wishes} main={main === "panel"} />}>
+    {allowed ? <InviteContents state={invite} actions={wishes} paged /> : <StateNote state="noRight" />}
   </Panel>;
 }
 
@@ -98,8 +98,8 @@ export function MissedPanel() {
 const HELP_SHORTCUTS = [["H", "me.goToMyDesk"], ["F", "menu.backToMe"], ["M", "menu.wholeMap"], ["P", "rail.people"], ["R", "rooms.title"]] as const satisfies readonly (readonly [string, WordKey])[];
 const HELP = [["pin", "help.shortcuts", "help.shortcutsHow"], ["walk", "help.walk", "help.walkHow"], ["chair", "help.chair", "help.chairHow"], ["chair", "help.autoChair", "help.autoChairHow"], ["mic", "help.talk", "help.talkHow"], ["ear", "help.heard", "help.heardHow"], ["search", "help.find", "help.findHow"]] as const satisfies readonly (readonly [IconName, WordKey, WordKey])[];
 export function HelpPanel() {
-  const say = useWords(), wishes = useWishes(), chair = useFrame((state) => state.map.chairRide !== null);
-  return <Panel title={say("menu.howItWorks")} onClose={() => wishes.open(null)}><Pages count="pages">{HELP_SHORTCUTS.map(([key, word]) => <div key={key} className="f-who"><span className="f-round"><kbd>{key}</kbd></span><strong>{say(word)}</strong></div>)}{HELP.filter(([icon]) => icon !== "chair" || chair).map(([icon, word, how]): ReactNode => <div key={word} className="f-who"><span className="f-round"><Icon name={icon} /></span><span className="f-grow"><strong>{say(word)}</strong><span>{say(how)}</span></span></div>)}</Pages></Panel>;
+  const say = useWords(), wishes = useWishes(), { phone } = useRoom(), chair = useFrame((state) => state.map.chairRide !== null);
+  return <Panel title={say("menu.howItWorks")} onClose={() => wishes.open(null)}><Pages count="pages">{HELP_SHORTCUTS.map(([key, word]) => <div key={key} className="f-who"><span className="f-round"><kbd>{key}</kbd></span><strong>{say(word)}</strong></div>)}{HELP.filter(([icon]) => icon !== "chair" || chair).map(([icon, word, how]): ReactNode => <div key={word} className="f-who"><span className="f-round"><Icon name={icon} /></span><span className="f-grow"><strong>{say(word)}</strong><span>{say(phone && how === "help.walkHow" ? "help.walkPhone" : how)}</span></span></div>)}</Pages></Panel>;
 }
 
 /** Stands on the map, so mic and camera can still be pressed while it waits. */

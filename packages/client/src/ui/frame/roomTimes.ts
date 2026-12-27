@@ -73,9 +73,17 @@ function propose(ask: StartAsk, moved: Start["moved"] = null): Start {
   // At first a start with a little time before it; instead of a lost one the very next that is free.
   return { of: askedFor(ask), fromMs: (moved ? null : starts[1]) ?? starts[0] ?? firstStart(ask.dayMs, ask.nowMs), chosen: false, moved, offers: starts };
 }
-export const chooseStart = (kept: Start, ask: StartAsk, fromMs: number): Start => ({ of: askedFor(ask), fromMs, chosen: true, moved: null, offers: kept.of === askedFor(ask) ? kept.offers : propose(ask).offers });
-/** The offered times that can still be booked, with the one that stands there now. */
-export function offersNow({ offers, fromMs }: Start, { room, dayMs, nowMs, lengthMs }: StartAsk): readonly number[] {
+const lostStart = ({ fromMs }: Start, { room, lengthMs }: StartAsk) =>
+  fromMs !== null && room !== null && !isFree(room, { fromMs, toMs: fromMs + lengthMs });
+
+export function chooseStart(kept: Start, ask: StartAsk, fromMs: number): Start {
+  const of = askedFor(ask), offers = kept.of === of && !lostStart(kept, ask) ? kept.offers : propose(ask).offers;
+  return { of, fromMs, chosen: true, moved: null, offers };
+}
+/** Keep stable buttons while typing. If the chosen time is taken, refill them from the refreshed plan. */
+export function offersNow(start: Start, ask: StartAsk): readonly number[] {
+  const { offers, fromMs } = start, { room, dayMs, nowMs, lengthMs } = ask;
+  if (lostStart(start, ask)) return goodStarts(room, dayMs, nowMs, lengthMs);
   const first = firstStart(dayMs, nowMs), open = offers.filter((at) => first !== null && at >= first && (!room || isFree(room, { fromMs: at, toMs: at + lengthMs })));
   return [...new Set(fromMs === null ? open : [...open, fromMs])].sort((a, b) => a - b);
 }

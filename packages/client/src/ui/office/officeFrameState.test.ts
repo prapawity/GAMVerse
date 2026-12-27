@@ -114,3 +114,8 @@ test("the phone menu's walking intent reaches the room panel and ordinary entry 
   const normal = officeFrameState(source(),{...OPEN,panel:"rooms"},walk);
   assert.equal(normal.booking.initialTab,"book");
 });
+
+test("a projected owner still has a desk while fresh descriptors load", () => {
+  assert.equal(state({ zones: [zone("mine", { kind: "private", ownerUsername: "me" })], myDeskZone: null }).me.hasDesk, true);
+  assert.deepEqual(state({ line: lost }).desks, { state: "offline" });
+});

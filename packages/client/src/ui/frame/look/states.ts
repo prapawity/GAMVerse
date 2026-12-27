@@ -1,4 +1,6 @@
+import { sayer } from "../../words/words";
 import type { Language } from "../../../settings/personSettings";
+import { voiceMatter } from "../../office/voiceMatter";
 import { MINUTE_MS } from "../clock";
 import type { Appointment, BookableRoom, ChatEntry, ChatMessage, ChatTalk, FrameState, Furnish, SharedScreen, Talk, TalkPerson } from "../frameState";
 import { EMPTY_STATE, NINE } from "./emptyState";
@@ -32,6 +34,32 @@ const talker = (person: number, language: Language, part: Partial<TalkPerson> = 
 export const talkOf = (language: Language, speaker = 2): Talk => ({ kind: "talk", sinceMs: NINE - 12 * MINUTE_MS, myHandUp: false, locked: null, recording: null, people: [talker(2, language), talker(1, language), talker(3, language), talker(4, language, { mic: false }), talker(6, language, { handUp: true })].map((person) => ({ ...person, talking: person.id === `p${speaker}` })) });
 const goingOut = { mic: { state: "on" }, camera: { state: "on" }, audience: { hear: 5, see: 5, toAll: false } } as const;
 const talking = (language: Language, part: Partial<Talk> = {}): Partial<FrameState> => ({ ...goingOut, talk: { ...talkOf(language), ...part } });
+const withoutPictures = (language: Language, count: number) => {
+  const talk = talkOf(language);
+  return { talk: { ...talk, people: talk.people.slice(0, count).map(person => ({ ...person, camera: false })) } };
+};
+const callInTalk = (language: Language): Partial<FrameState> => ({
+  ...withoutPictures(language, 2),
+  matters: [{ kind: "call", id: "c", person: "p3", name: nick(3, language), untilMs: NINE + MINUTE_MS }],
+});
+export function withStatus({ me, matters }: FrameState, state: FrameState["me"]["state"]) {
+  const rest = matters.filter(matter => matter.kind !== "notFree");
+  return {
+    me: { ...me, state },
+    matters: state === "free" ? rest : [...rest, { kind: "notFree", state, hearsNobody: me.hearsNobody } as const],
+  };
+}
+
+function meetingStatus(language: Language, left: boolean): Partial<FrameState> {
+  const state = base(language);
+  const status = withStatus(state, "meeting");
+  return {
+    ...status, nowMs: at(9, 42), myRoom: { meeting: true, name: state.office.place, locked: true },
+    ...(left ? { matters: [...status.matters, { kind: "besideTalk", listening: false } as const] }
+      : { talk: { ...withoutPictures(language, 2).talk, kind: "meeting" as const }, mic: goingOut.mic, camera: goingOut.camera }),
+  };
+}
+const voiceProblem = voiceMatter({ text: "voiceLine.reconnecting", actions: ["tryNow"] });
 const meeting = (tell: (th: string, en: string) => string, language: Language): Partial<FrameState> => ({ nowMs: at(9, 42), camera: { state: "on" }, audience: goingOut.audience, talk: { ...talkOf(language, 1), kind: "meeting", title: tell("ประชุมทีมโครงการ", "Project meeting"), untilMs: at(10, 30), locked: false }, shared: { by: "p1", name: nick(1, language), title: tell("งบประมาณโครงการ ไตรมาส 1", "Project budget, quarter 1"), shown: true, screens: 1 } satisfies SharedScreen });
 const lost = { state: "lost", tries: 2, nextTryAtMs: NINE + 5_000 } as const;
 
@@ -55,24 +83,101 @@ const rooms = (tell: (th: string, en: string) => string): readonly BookableRoom[
   ["large", tell("ห้องประชุมใหญ่", "Large meeting room"), 20, [[9, 0, 12, 0], [14, 0, 16, 0]]], ["small", tell("ห้องคุยเล็ก", "Small talk room"), 3, [[8, 30, 9, 0], [11, 30, 12, 30], [16, 0, 17, 0]]],
 ] as const).map(([id, name, seats, taken]) => ({ id, name, seats, taken: taken.map(([h, m, h2, m2]) => ({ fromMs: at(h, m), toMs: at(h2, m2) })) }));
 
+const bookingPlan = (tell: Parameters<Make>[0], confirmed = false): Partial<FrameState> => {
+  const items = rooms(tell);
+  const done: Appointment | null = confirmed ? {
+    id: "mine", room: "two", title: tell("วางแผนงาน", "Planning"), place: items[1].name, fromMs: at(13), toMs: at(15), mine: true,
+  } : null;
+  return {
+    nowMs: at(10, 40), open: "rooms",
+    myRoom: { name: items[0].name, meeting: true, locked: null },
+    booking: { ...EMPTY_STATE.booking, dayMs: at(0), rooms: { state: "ready", items }, mine: done ? [done] : [], done },
+  };
+};
+
 const furnish = (tell: (th: string, en: string) => string): Furnish => ({
   room: tell("ห้องทีมโครงการ", "Project room"), kinds: [["seat", "ที่นั่ง", "Seats"], ["desk", "โต๊ะ", "Desks"], ["shelf", "ตู้ ชั้น", "Shelves"], ["plant", "ต้นไม้", "Plants"], ["lamp", "โคมไฟ", "Lamps"]].map(([id, th, en]) => ({ id, name: tell(th, en) })), kind: "seat", find: "",
   things: ([["โซฟาเล็กพร้อมผ้าห่ม", "Small sofa with throw", "1.7 × 1.0"], ["เก้าอี้ทำงาน", "Office chair", "0.8 × 0.8"], ["เก้าอี้นวม", "Armchair", "1.1 × 1.0"], ["เก้าอี้รับแขก", "Visitor chair", "0.8 × 0.8"], ["โซฟาสองที่นั่ง", "Sofa for two", "2.3 × 1.0"], ["สตูลวางเท้า", "Footstool", "0.9 × 0.7"], ["โต๊ะทำงาน", "Desk", "1.6 × 1.0"], ["โต๊ะยืน", "Standing desk", "1.6 × 0.9"]] as const).map(([th, en, size], id) => ({ id: `t${id}`, name: tell(th, en), size: `${size} ${tell("ม.", "m")}`, picture: pictureOf(`thing-${id}`) })),
   placing: "t0", picked: { name: tell("โซฟาเล็กพร้อมผ้าห่ม", "Small sofa with throw") }, canUndo: true, canRedo: false, changed: true, saving: false, problem: null,
 });
 
+function solo(language: Language, allowed = true): Partial<FrameState> {
+  const state = base(language);
+  return { appointments: EMPTY_STATE.appointments, office: { ...state.office, here: 1, all: 1 },
+    people: EMPTY_STATE.people, may: { ...state.may, invite: allowed, runOffice: allowed } };
+}
+const openLinks = (["once", "many"] as const).map((kind, at) => ({
+  kind, id: String(at + 1), createdAt: new Date(NINE).toISOString(), expiresAt: new Date(2027, 0, 1, 9, 5).toISOString(),
+}));
+const listedInvite = { ...EMPTY_STATE.invite, links: openLinks };
+function choosing(language: Language): Partial<FrameState> {
+  const say = sayer(language);
+  return { appointments: EMPTY_STATE.appointments, open: "desks", me: { ...base(language).me, hasDesk: false, atDesk: false },
+    desks: { state: "ready", items: Array.from({ length: 12 }, (_, at) => ({
+      id: "desk-" + at, zoneId: "zone-" + at, name: say("desk.number", { number: at % 6 + 2 }),
+      team: at < 6 ? (language === "th" ? "ทีมโครงการ" : "Project team") : (language === "th" ? "ทีมขาย" : "Sales"),
+    })) } };
+}
+
 export const STATES = {
-  desk: () => ({ todayShown: true }), "desk-closed": () => ({}), "desk-none": () => ({ appointments: { state: "ready", items: [] }, me: { ...base("th").me, atDesk: false } }),
+  "lunch-26": (_, language) => ({ ...withStatus(base(language), "lunch"), nowMs: at(9, 4) }),
+  "lunch-4": (_, language) => ({ ...withStatus(base(language), "lunch"), nowMs: at(9, 26) }),
+  "people-lunch": (_, language) => ({ ...withStatus(base(language), "lunch"), open: "people", chosen: "p2" }),
+  "meeting-status": (_, language) => meetingStatus(language, false),
+  "left-meeting": (_, language) => meetingStatus(language, true),
+  "left-meeting-people": (_, language) => ({ ...meetingStatus(language, true), open: "people", chosen: "p2" }),
+  "talk-list": (_, language) => withoutPictures(language, 2), "talk-list-more": (_, language) => withoutPictures(language, 5),
+  "talk-pair": (_, language) => ({ mic: { state: "on" }, audience: { ...goingOut.audience, hear: 1, see: 1 },
+    talk: { ...withoutPictures(language, 1).talk, sinceMs: NINE - 12_000 } }),
+  "talk-alone": (_, language) => ({ mic: { state: "on" }, talk: { ...talkOf(language), people: [
+    talker(2, language, { camera: false, notListening: true }), talker(1, language, { camera: false, lineLost: true }),
+  ] } }),
+  "talk-self-preview": (_, language) => ({ ...withoutPictures(language, 2), mic: { state: "on" }, camera: { state: "on" }, audience: goingOut.audience }),
+  "talk-card": (_, language) => callInTalk(language),
+  "people-talk-card": (_, language) => ({ ...callInTalk(language), open: "people", chosen: "p2" }),
+  "people-talk-visitor": (_, language) => ({ ...callInTalk(language), open: "people", chosen: "p4" }),
+  "rooms-talk-card": (tell, language) => ({ ...callInTalk(language), open: "rooms", booking: { ...EMPTY_STATE.booking, dayMs: at(0), rooms: { state: "ready", items: rooms(tell) } } }),
+  "meeting-card": (tell, language) => ({
+    nowMs: at(9, 42), talk: { ...withoutPictures(language, 2).talk, kind: "meeting", title: tell("ประชุมทีมโครงการ", "Project meeting"), untilMs: at(10, 30), locked: false },
+    matters: [voiceProblem],
+  }),
+  "voice-alone": () => ({ appointments: EMPTY_STATE.appointments, matters: [voiceProblem] }),
+  "voice-appointment": () => ({ matters: [voiceProblem] }),
+  "free-desk": (_, language) => ({ ...withoutPictures(language, 2), me: { ...base(language).me, atDesk: false, hasDesk: false }, matters: [{ kind: "freeDesk", desk: "d1" }] }),
+  "card-queue": (_, language) => ({ ...withoutPictures(language, 2), matters: [
+    { kind: "knock", id: "k", name: nick(3, language) },
+    { kind: "askSpeak", id: "s", name: nick(1, language) },
+    { kind: "recordAsk", id: "r", name: nick(2, language) },
+  ] }),
+  "camera-card": () => ({ camera: { state: "blocked" }, matters: [{ kind: "deviceProblem", device: "camera", why: "blocked" }] }),
+  "mic-card": (_, language) => ({ ...withoutPictures(language, 2), matters: [voiceMatter({ text: "voiceLine.micWaiting", actions: ["turnOn", "leaveOff"] })] }),
+  "share-card": (_, language) => ({ ...withoutPictures(language, 2), matters: [{ kind: "ownShare", id: "asking p3", text: ["shareLine.asking", { names: nick(3, language) }], acts: [
+    { icon: "tick", word: ["shareLine.show"], wish: ["ownScreen", "show"] }, { icon: "close", word: ["shareLine.stop"], wish: ["ownScreen", "stop"] },
+  ] }] }),
+  editing: () => ({}),
+  desk: () => ({}), "desk-closed": () => ({}),
+  idle: () => ({ appointments: EMPTY_STATE.appointments }),
+  "desk-none": (_, language) => ({ appointments: EMPTY_STATE.appointments, me: { ...base(language).me, atDesk: false } }),
+  "pad-on": () => ({ appointments: EMPTY_STATE.appointments }),
+  "pad-off": () => ({ appointments: EMPTY_STATE.appointments }),
+  "idle-3d": () => ({ appointments: EMPTY_STATE.appointments, map: { ...EMPTY_STATE.map, view: "3d" } }),
+  "idle-eyes": () => ({ appointments: EMPTY_STATE.appointments, map: { ...EMPTY_STATE.map, view: "eyes" } }),
   talk: (_, language) => talking(language), "talk-off": (_, language) => ({ talk: talkOf(language) }), share: (_, language) => ({ ...talking(language, { myHandUp: true }), share: { state: "on" }, shared: { by: "me", name: "", shown: false, screens: 1 } }),
   crowd: (_, language) => ({ ...talking(language), audience: { hear: 15, see: 15, toAll: false }, talk: { ...talkOf(language), people: [...talkOf(language).people, ...[7, 8, 9, 10, 11, 12, 13, 5, 14, 15].flatMap((person) => [talker(person, language, { camera: false })])] } }),
-  knock: (_, language) => ({ ...talking(language), matters: [{ kind: "knock", id: "k", name: nick(3, language) }] }), call: (_, language) => ({ todayShown: true, matters: [{ kind: "call", id: "c", person: "p2", name: nick(2, language), untilMs: NINE + MINUTE_MS }] }),
+  knock: (_, language) => ({ ...talking(language), matters: [{ kind: "knock", id: "k", name: nick(3, language) }] }), call: (_, language) => ({ matters: [{ kind: "call", id: "c", person: "p2", name: nick(2, language), untilMs: NINE + MINUTE_MS }] }),
   meeting: (tell, language) => meeting(tell, language), "meeting-map": (tell, language) => ({ ...meeting(tell, language), shared: { ...meeting(tell, language).shared!, shown: false } }), "chat-in-meeting": (tell, language) => ({ ...meeting(tell, language), ...inChat(tell, language) }),
   people: () => ({ open: "people", chosen: "p3" }), "people-here": () => ({ open: "people" }), "people-off": () => ({ open: "people", chosen: "p14" }), "people-loading": () => ({ open: "people", people: { state: "loading" } }), "people-in-talk": (_, language) => ({ ...talking(language), open: "people", chosen: "p2" }),
   chat: (tell, language) => inChat(tell, language), chats: () => ({ open: "chat" }), "chat-empty": (tell, language) => inChat(tell, language, { messages: { state: "ready", items: [] }, hasEarlier: false }), "chat-in-talk": (tell, language) => ({ ...talking(language), ...inChat(tell, language) }),
   "chat-failed": (tell, language) => inChat(tell, language, { hasEarlier: false, messages: { state: "ready", items: [{ id: "1", mine: true, name: "", picture: null, atMs: at(9, 2), text: tell("ส่งใบเสนอราคาให้แล้วนะคะ", "I have sent you the offer."), way: "failed" }] } }),
-  book: (tell) => ({ nowMs: at(10, 40), open: "rooms", booking: { dayMs: at(0), rooms: { state: "ready", items: rooms(tell) }, mine: [], busy: false, problem: null, done: null } }), "book-none": () => ({ open: "rooms" }),
+  book: (tell) => bookingPlan(tell),
+  "book-taken": (tell) => bookingPlan(tell),
+  "book-confirmed": (tell) => bookingPlan(tell, true),
+  "book-refused": (tell) => bookingPlan(tell, true),
+  "book-loading": () => ({ open: "rooms", booking: { ...EMPTY_STATE.booking, rooms: { state: "loading" } } }),
+  "book-failed": () => ({ open: "rooms", booking: { ...EMPTY_STATE.booking, rooms: { state: "failed" } } }),
+  "book-none": () => ({ open: "rooms" }),
   furnish: (tell) => ({ open: "furnish", furnish: furnish(tell) }), "furnish-none": (tell) => ({ open: "furnish", furnish: { ...furnish(tell), things: [], picked: null, placing: null, find: "zzz", canUndo: false } }),
-  settings: () => ({ open: "settings" }), lost: (_, language) => ({ ...goingOut, talk: talkOf(language, 0), mic: { state: "lost" }, camera: { state: "lost" }, line: lost, office: { ...base(language).office, here: null } }), "lost-desk": () => ({ todayShown: true, line: lost }), elsewhere: () => ({ line: { state: "elsewhere" } }),
+  settings: () => ({ open: "settings" }), lost: (_, language) => ({ ...goingOut, talk: talkOf(language, 0), mic: { state: "lost" }, camera: { state: "lost" }, line: lost, office: { ...base(language).office, here: null } }), "lost-desk": () => ({ line: lost }), elsewhere: () => ({ line: { state: "elsewhere" } }),
   blocked: () => ({ mic: { state: "blocked" }, camera: { state: "blocked" }, matters: [{ kind: "deviceProblem", device: "mic", why: "blocked" }] }), weak: (_, language) => ({ ...talking(language), line: { state: "weak" } }), walking: (_, language) => ({ matters: [{ kind: "walkingTo", person: "p3", name: nick(3, language) }] }),
   menu: () => ({ open: "menu" }), "menu-3d": () => ({ open: "menu", map: { ...EMPTY_STATE.map, view: "3d" } }), me: () => ({ open: "me" }), "in-talk": (_, language) => ({ ...talking(language), open: "talk" }), react: (_, language) => ({ ...talking(language), open: "react" }),
   deaf: (_, language) => ({ ...talking(language), me: { ...base(language).me, hearsNobody: true } }), "deaf-knock": (_, language) => ({ ...talking(language), me: { ...base(language).me, hearsNobody: true }, matters: [{ kind: "knock", id: "k", name: nick(3, language) }] }), "deaf-meeting": (tell, language) => ({ ...meeting(tell, language), me: { ...base(language).me, hearsNobody: true } }),
@@ -81,7 +186,25 @@ export const STATES = {
   // Names as people really have them, and one that no line can hold.
   "talk-names": (tell, language) => named(talking(language), realName(tell)), "meeting-names": (tell, language) => named(meeting(tell, language), realName(tell)), "talk-long": (_, language) => named(talking(language), LONG_NAME), "map-names": (tell, language) => named({ ...meeting(tell, language), shared: { ...meeting(tell, language).shared!, shown: false } }, realName(tell)),
   "knock-long": (_, language) => ({ ...talking(language), matters: [{ kind: "knock", id: "k", name: LONG_NAME }] }), "people-long": (_, language) => ({ open: "people", chosen: "p2", people: { state: "ready", items: everybody(language).map((person) => person.id === "p2" ? { ...person, name: LONG_NAME } : person) } }), "in-talk-long": (_, language) => ({ ...named(talking(language), LONG_NAME), open: "talk" }),
-  invite: () => ({ open: "invite" }), "invite-link": () => ({ open: "invite", invite: { link: "https://office.example/i/7f3k2m", busy: false, problem: null } }), run: () => ({ open: "run" }), help: () => ({ open: "help" }), leave: () => ({ open: "leave" }), today: () => ({ open: "today" }),
+  "invite-first": (_, language) => ({ ...solo(language), me: { ...base(language).me, hasDesk: false, atDesk: false } }),
+  "invite-people": (_, language) => ({ ...solo(language), open: "people" }),
+  "invite-member": (_, language) => solo(language, false),
+  invite: () => ({ open: "invite", invite: listedInvite }),
+  "invite-same-id": () => ({ open: "invite", invite: { ...listedInvite, links: openLinks.map(link => ({ ...link, id: "1" })) } }),
+  "invite-link": () => ({ open: "invite", invite: { ...listedInvite, manual: { id: "1", url: "https://office.example/join/example-for-the-frame-only" } } }),
+  "invite-busy": () => ({ open: "invite", invite: { ...listedInvite, busy: "creating" } }),
+  "invite-failed": () => ({ open: "invite", invite: { ...listedInvite, error: "share.oneNotMade" } }),
+  "invite-copied": () => ({ open: "invite", invite: { ...listedInvite, copiedId: "1" } }),
+  "invite-many": () => ({ open: "invite", invite: { ...listedInvite, copiedId: "2", kind: "many" } }),
+  "desk-choose": (_, language) => ({ ...choosing(language), open: null }),
+  "desk-walking": (_, language) => ({ appointments: EMPTY_STATE.appointments, me: { ...base(language).me, atDesk: false }, matters: [{ kind: "walking", to: null }] }),
+  desks: (_, language) => choosing(language),
+  "desks-taken": (_, language) => choosing(language),
+  "desks-empty": (_, language) => ({ ...choosing(language), desks: { state: "ready", items: [] } }),
+  "desks-loading": (_, language) => ({ ...choosing(language), desks: { state: "loading" } }),
+  "desks-failed": (_, language) => ({ ...choosing(language), desks: { state: "failed" } }),
+  "desks-owned": () => ({ open: "desks" }),
+  run: () => ({ open: "run" }), help: () => ({ open: "help" }), leave: () => ({ open: "leave" }), today: () => ({ open: "today" }),
   missed: (tell, language) => ({ open: "missed", missed: { state: "ready", items: [{ id: "1", atMs: at(8, 47), text: tell(`${nick(2, "th")} โบกมือให้คุณ`, "Manee waved to you"), person: "p2", picture: face(2) }, { id: "2", atMs: at(8, 20), text: tell(`${nick(8, "th")} เรียกให้ไปหา`, "Jiraporn asked you to come"), sub: tell("ไม่ได้ตอบ", "No answer"), person: "p8", picture: face(8) }] } }), "missed-none": () => ({ open: "missed" }),
   "whole-map": () => ({ map: { ...EMPTY_STATE.map, whole: true } }), riding: () => ({ map: { ...EMPTY_STATE.map, chairRide: { state: "riding" } } }), "no-chair": (tell) => ({ map: { ...EMPTY_STATE.map, chairRide: { state: "unavailable", why: tell("ตอนนี้คุณนั่งอยู่บนรถ", "You are in a car now") } } }),
 } as const satisfies Record<string, Make>;

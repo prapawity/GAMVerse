@@ -122,6 +122,12 @@ test("a link for a new password is checked first, and the page for help gives a 
   assert.doesNotMatch(forgottenPasswordText(""), /sign-in name/);
   assert.equal(whoCanHelp("มานี 081"), "Ask มานี 081.");
   assert.match(whoCanHelp(null), /looks after GAMVerse/);
+  const { ForgotPasswordPage } = await import("./ForgotPasswordPage");
+  const help = draw(React.createElement(ForgotPasswordPage, { endpoint: "", username: "", onBack() {} }));
+  assert.doesNotMatch(help, /who invited you|You get a link/);
+  assert.match(help, /Only a system maintainer can make a password reset link/);
+  assert.doesNotMatch(sayer("th")("pass.askSomebody"), /เชิญ/);
+  assert.match(sayer("th")("pass.how"), /เฉพาะผู้ดูแลระบบ/);
 });
 
 test("a page under its cover cannot be operated, and is free again without it", async () => {

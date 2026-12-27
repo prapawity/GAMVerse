@@ -1,5 +1,7 @@
 import { personSettings } from "../../settings/browserSettings";
-import type { Offset } from "../controls/freeMiddle";
+import type { Offset, FreeBox } from "../controls/freeMiddle";
+import { Map2dFollowFraming } from "./map2dFollowFraming";
+import { nameScale } from "../people/personTag";
 import { spaceStarTile } from "../spaceBackdrop";
 import { propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
 import { map2dPresentationForScale, type Map2dPresentation } from "./map2dPresentation";
@@ -96,8 +98,12 @@ export type Map2dFrame = {
   following?: boolean;
   /** Where the followed person stands, from the middle of the map (px): the middle of what no panel covers. */
   aside?: Offset;
+  freeBox?: FreeBox;
+  focusSessionIds?: readonly string[];
 };
 export class Map2dRenderer {
+  private readonly followFraming = new Map2dFollowFraming();
+  private readonly framingContext = () => this.canvas.getContext("2d");
   readonly staticLayer = new Map2dStaticLayer();
   private readonly overviewLayer = new Map2dStaticLayer();
   private readonly detailTiles = new Map2dDetailTiles();
@@ -366,6 +372,10 @@ export class Map2dRenderer {
     writeMap2dFollowProjection(p, state.projection, Boolean(state.following),
       state.localId ? this.playerFrames.players.get(state.localId) : undefined, state.aside);
     if (state.view === "2d") this.restZoom(state, shownPxPerM);
+    const local = state.localId ? this.playerFrames.players.get(state.localId) : undefined;
+    if (state.view === "2d" && state.following && !state.editing && state.freeBox && local) {
+      this.followFraming.frame(p, state.freeBox, local, this.playerFrames.players, state.localId, state.focusSessionIds, nameScale(), this.framingContext);
+    }
     this.resizeCanvas();
     const sceneChanged = this.changes.update(
       state,

@@ -22,3 +22,31 @@ test("share acceptance rejects malformed tokens before storage", async () => {
   const store = new OfficeShareLinks(null);
   await assert.rejects(store.accept("alice", { token: "not-a-token" }), /no longer works/);
 });
+
+test("link deletion carries its validated kind and preserves old many-person requests", async () => {
+  let remove!: Parameters<Parameters<typeof registerShareLinkEndpoints>[0]["delete"]>[1];
+  const calls: unknown[][] = [];
+  const store = { revoke: async (...args: unknown[]) => { calls.push(args); } } as unknown as OfficeShareLinks;
+  registerShareLinkEndpoints({ get() {}, post() {}, delete(_path, handler) { remove = handler; } }, {
+    store, session: async () => ({ username: "owner" }) as Awaited<ReturnType<typeof import("./middleware.js").requestSession>>,
+  });
+  const request: HttpRequest = {
+    method: "DELETE", path: "/offices/office/share-links/same-id", params: { officeId: "office", linkId: "same-id" },
+    headers: {}, header() { return undefined; }, on() {}, destroy() {},
+  };
+  for (const [query, expectedKind] of [[undefined, "many"], [{}, "many"], [{ kind: "once" }, "once"], [{ kind: "many" }, "many"]] as const) {
+    let status: number | undefined;
+    const response = { setHeader() {}, sendStatus(value: number) { status = value; } } as unknown as HttpResponse;
+    await remove({ ...request, query }, response);
+    assert.equal(status, 204);
+    assert.deepEqual(calls.at(-1), ["owner", "office", "same-id", expectedKind]);
+  }
+  const validCalls = calls.length;
+  for (const kind of ["join", "share", "", "null", "1", ["once"], ["once", "many"]]) {
+    let status: number | undefined;
+    const response = { setHeader() {}, status(value: number) { status = value; return this; }, json() {} } as unknown as HttpResponse;
+    await remove({ ...request, query: { kind } }, response);
+    assert.equal(status, 400);
+    assert.equal(calls.length, validCalls, "invalid kinds never reach storage");
+  }
+});

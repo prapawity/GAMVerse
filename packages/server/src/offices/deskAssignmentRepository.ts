@@ -2,6 +2,7 @@ import { tokenHash } from "../auth/service.js";
 import type { Pool, PoolClient } from "pg";
 import { OFFICE_DESK_ASSIGNMENT_MEMBERS_MAX_COUNT, readRoomLayout, type OfficeDeskAdministrationSnapshot, type OfficeDeskAssignmentCommand } from "@gammyverse/shared";
 import { database } from "../infra/db.js";
+import { recordAuditEvent } from "../infra/audit.js";
 import { desksVersionOf, persistDeskProjection, readOfficeDesks } from "./deskRepository.js";
 import { DESK_ASSIGNMENT_CONFLICT_LABEL, DeskAssignmentError, planDeskAssignment, type DeskOwnerChange } from "./deskAssignments.js";
 
@@ -18,7 +19,7 @@ export type DeskAssignmentActor = { username: string; sessionToken: string };
 export class DeskAssignmentTransaction {
   private commitAttempted = false;
   private completed = false;
-  private constructor(private readonly client: PoolClient, readonly officeId: string,
+  private constructor(private readonly client: PoolClient, readonly officeId: string, private readonly actorUsername: string,
     readonly map: MapRow, readonly members: { username: string; displayName: string }[]) {}
 
   static async open(store: Pool, officeId: string, actor: DeskAssignmentActor, write: boolean) {
@@ -30,7 +31,7 @@ export class DeskAssignmentTransaction {
       const maps = await client.query<MapRow>(`SELECT config, config_version, desks_version FROM app_office_map_layouts WHERE office_id = $1 FOR ${write ? "UPDATE" : "SHARE"}`, [officeId]);
       if (!maps.rows[0]) throw new DeskAssignmentError("forbidden", ACCESS_DENIED_LABEL);
       const members = await readAdministrationMembers(client, officeId, actor);
-      return new DeskAssignmentTransaction(client, officeId, maps.rows[0], members);
+      return new DeskAssignmentTransaction(client, officeId, actor.username, maps.rows[0], members);
     } catch (error) {
       try { await client.query("ROLLBACK"); } finally { client.release(); }
       throw error;
@@ -68,6 +69,13 @@ export class DeskAssignmentTransaction {
       if (updated.rowCount !== 1) throw new DeskAssignmentError("conflict", DESK_ASSIGNMENT_CONFLICT_LABEL);
     }
     const map = await persistDeskProjection(this.client, this.officeId, this.map.config);
+    for (const change of changes) {
+      if (change.ownerUsername && change.ownerUsername !== this.actorUsername) {
+        // Both timestamps use PostgreSQL's transaction now(), tying the notice to this ownership change.
+        await recordAuditEvent(this.client, { actorUsername: this.actorUsername, action: "desk.assigned", targetType: "desk",
+          targetId: change.desk.id, metadata: { desksVersion: desksVersionOf(map) } });
+      }
+    }
     const desks = await readOfficeDesks(this.client, this.officeId);
     return { config: map.config, configVersion: desksVersionOf(map), desks };
   }

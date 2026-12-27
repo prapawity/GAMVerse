@@ -1,3 +1,5 @@
+import { deskList } from "./freeDesks";
+import type { OfficeDesksState } from "../workspace/officeDesks";
 import { useMapShortcuts } from "./useMapShortcuts";
 import { withTenTeamNames } from "../../tenTeamLabels";
 import { useShownSettings } from "../../settings/browserSettings";
@@ -11,6 +13,8 @@ import type { ConnectionStatus } from "../connection/connectionBannerView";
 import type { ConnectionProblem } from "../connection/officeRejoin";
 import { useVoiceWhileLost } from "../connection/voiceWhileLost";
 import { OfficeFrame, type Behind } from "../frame";
+import type { RoomLinkTarget } from "../meetings/invitationText";
+import type { Language } from "../../settings/personSettings";
 import { startOfDay } from "../frame/clock";
 import { speak, type Said } from "../frame/said";
 import type { useJourneys } from "../journeys/useJourneys";
@@ -46,7 +50,7 @@ import { destinationPlaceName, walkablePlaces, type WalkablePlace } from "../pla
 import { officeFrameWishes, type OfficeActs } from "./officeFrameWishes";
 import { nameOf, stateOf, type Here, type OfficePerson } from "./people";
 import { CameraPicture, MyScreenPicture, PictureShelf, SharedPicture, TrialPicture } from "./pictures";
-import { nextScreen, type Screen } from "./talk";
+import { nextScreen, talkFocusSessions, type Screen } from "./talk";
 import { storedMessageSound } from "./messageSound";
 import { useActivity } from "./useActivity";
 import { useDevices } from "./useDevices";
@@ -74,14 +78,14 @@ export interface OfficeStageProps {
   readonly myStatus: UserStatus; readonly saveProblem: boolean;
   readonly layout: RoomLayout | null; readonly seats: Readonly<Record<string, number>>;
   /** The room or desk whose sound I am in, as the office says it. */ readonly voiceZoneId: string | null; readonly doorZoneId: string | null;
-  readonly desk: { readonly myZoneId: string | null; readonly freeZoneId: string | null; readonly news: boolean; readonly problem: boolean };
+  readonly desk: { readonly source: OfficeDesksState; readonly myZoneId: string | null; readonly freeZoneId: string | null; readonly news: boolean; readonly problem: boolean };
   readonly conversations: OfficeConversationsModel; readonly journeys: ReturnType<typeof useJourneys>;
   readonly following: { readonly sessionId: string; readonly name: string } | null; readonly followers: readonly { readonly followerSessionId: string; readonly followerName: string }[];
   readonly waves: ReturnType<typeof useWaves>["waves"]; readonly social: ReturnType<typeof useOfficeSocial>; readonly air: OnAir | null;
   readonly recording: ReturnType<typeof useMeetingRecording>; readonly viewer: ReturnType<typeof useRemoteMediaViewer>;
   readonly voice: { readonly connected: boolean; readonly busy: boolean; readonly reconnecting: boolean; readonly problem: VoiceProblem | null; readonly micAfterLoss: MicrophoneAfterLoss | null; /** The office line is lost, and the sound still gets through. */ readonly held: boolean; readonly mic: boolean; readonly micFacts: MicrophoneFacts; micInUse(): MicrophoneInUse | null; readonly camera: boolean; readonly screen: Pick<MyScreen, "view" | "picture">; readonly own: readonly LocalPreviewTile[]; readonly notice: string | null; readonly error: string | null; readonly headphonesOff: boolean; readonly soundBlocked: boolean; loudnessOf(username: string): number };
   readonly devices: { readonly camera: string; readonly mic: string; readonly speaker: string; readonly background: CameraBackgroundMode; readonly lessNoise: boolean };
-  readonly invite: { readonly link: string | null; readonly busy: boolean; readonly failed: boolean };
+  readonly invite: OfficeSource["invite"];
   readonly look: MapLook; readonly throughEyes: boolean; readonly google: boolean; readonly mayInstall: boolean;
   readonly acts: StageActs;
 }
@@ -90,7 +94,7 @@ export type StageActs = Omit<OfficeActs, "chat" | "bookings" | "devices" | "room
   readonly voice: Omit<OfficeActs["voice"], "listen" | "seeScreen">;
   readonly devices: Omit<OfficeActs["devices"], "try" | "messageSound">;
   readonly app: Omit<OfficeActs["app"], "copyRoomLink">;
-  copyRoomLink(zone: string): void;
+  copyRoomLink(target: RoomLinkTarget, language: Language): Promise<string | null>;
 };
 const maySharesScreen = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
 const SEND_PROBLEMS = { tooFast: ["chat.tooFast"], readerGone: ["chat.readerGone"], failed: ["media.failed"], lineBroke: ["chat.lineBroke"], noAnswer: ["chat.noAnswer"] } as const satisfies Record<SendProblem, Said>;
@@ -100,12 +104,17 @@ export function OfficeStage(props: OfficeStageProps) {
   const { ui, endpoint, office, user, line, here, layout, conversations, journeys, social, recording, viewer, voice, devices, acts, myStatus } = props;
   const { language } = useShownSettings();
   const say = useWords(), me = user.username, lost = line.status !== "connected", quiet = availabilityPolicy(myStatus).suppressInterruptions;
-  const nowMs = useNow(lost), [shelf] = useState(() => new PictureShelf()), [day, setDay] = useState(() => startOfDay(Date.now())), dayMs = Math.max(day, startOfDay(nowMs));
+  const nowMs = useNow(lost || !!conversations.conversation?.conversation), [shelf] = useState(() => new PictureShelf()), [day, setDay] = useState(() => startOfDay(Date.now())), dayMs = Math.max(day, startOfDay(nowMs));
   // Another office begins with nothing open and nothing said.
   const { open, showChat, setWhole, setDone } = ui;
   useEffect(() => () => { open(null); showChat(null); setWhole(false); setDone(null); }, [open, showChat, setWhole, setDone]);
   const named = useMemo(() => layout && withTenTeamNames(withCampusNames(layout, say), language), [layout, say, language]), places = useMemo(() => named ? walkablePlaces(named, language) : NO_PLACES, [named, language]);
   const zones = useMemo(() => shownZones(named?.zones ?? NO_ZONES, places, (name) => say("place.tableOf", { name })), [named, places, say]);
+  const { desks, loading, error, configVersion } = props.desk.source;
+  const choosingDesk = ui.panel === "desks";
+  const availableDesks = useMemo<OfficeSource["desks"]>(() => choosingDesk
+    ? deskList(named, places, { desks, loading, error, configVersion }, say) : { state: "loading" },
+    [choosingDesk, named, places, desks, loading, error, configVersion, say]);
   const [, lookAgain] = useState(0);
   useEffect(() => { const timer = window.setInterval(() => lookAgain((count) => count + 1), PLACES_EVERY_MS); return () => window.clearInterval(timer); }, []);
 
@@ -155,7 +164,7 @@ export function OfficeStage(props: OfficeStageProps) {
     waves: quiet ? [] : props.waves, offers: meetOffers.offers, offersNowMs: meetOffers.nowMs, meetNotice: meetOffers.notice, meetError: meetOffers.error,
     room: { snapshot: door, name: door ? speakPlace(zones.find((zone) => zone.id === door.zoneId)) : "", error: privateAccess.error }, recording,
     voice: { line: lost ? null : voiceLine, notice: voice.notice, error: voice.error, hearsNothing: voice.headphonesOff || statusVoice === "off", ownMic: ownMicMatter(ownMicNotice(voice.micFacts, voice.micAfterLoss !== null), say("sound.unnamed")), ownShare: shareMatter(voice.screen.view, (said) => speak(say, said)) },
-    deskNews: { changed: props.desk.news ? props.desk.myZoneId ? "given" : "gone" : null, freeDesk: props.desk.freeZoneId, problem: props.desk.problem },
+    deskNews: { changed: props.desk.news ? props.desk.myZoneId ? "given" : "gone" : null, freeDesk: ui.panel === "desks" ? null : props.desk.freeZoneId, problem: ui.panel !== "desks" && props.desk.problem },
     seat: journeys.seat, seated: Boolean(here.find(([session]) => session === line.mySession)?.[1].sittingPropId), beside, bookings: bookings.news, saveProblem: props.saveProblem,
   });
   const { shown: matters, away } = shownMatters(all, ui.away), { setAway } = ui;
@@ -171,14 +180,18 @@ export function OfficeStage(props: OfficeStageProps) {
     conversation, mode, talkSinceMs: since.current.atMs, locked: door?.locked ?? null, mayLock: Boolean(door?.capabilities.lock || door?.capabilities.unlock),
     recording: recording.state === "recording" || recording.state === "finalizing" ? { name: recording.isRequester ? user.nickname ?? me : recording.requesterName, mine: recording.isRequester } : null,
     voice: { ...voice, screen: voice.screen.view, micUnheard: deliversNothing(voice.micFacts), unsure: voiceWhileLost === "unsure", present: voice.connected ? viewer.present : null, mayShare: maySharesScreen, trouble: trouble ? { [trouble.device]: trouble.why } : {} }, screens, seenScreen,
-    reservations: bookings.reservations, bookingBusy: bookings.busy, booked: bookings.done, dayMs, matters, invite: { link: props.invite.link, busy: props.invite.busy, problem: props.invite.failed ? say("media.failed") : null },
+    reservations: bookings.reservations, bookingBusy: bookings.busy, booked: bookings.done, dayMs, matters, invite: props.invite, desks: availableDesks,
     chats: (people) => chatsOf({ ...chat, me, people, openId: reading, online: !lost, newWhenOpened: ui.chat?.unread ?? 0 }),
     missed: activities.state === "ready" ? { state: "ready", items: missedOf(activities.items, props.waves, me, nameOfUser, (username) => pictures.get(username) ?? null, (said) => speak(say, said)) } : activities,
     settings: { ...tried.shown, behind: BEHIND[devices.background], lessNoise: devices.lessNoise, messageSound },
     furnish: furnishing.state, look: props.look, throughEyes: props.throughEyes, loudnessOf: voice.loudnessOf, pictureOf: characterFaceUrl, speak: (said) => speak(say, said),
   };
   // The whole description each time; the store tells only those parts that really say something new.
-  useLayoutEffect(() => { ui.store.put(officeFrameState(source, props.furnishing ? { ...ui, panel: "furnish" } : ui, ui.store.get())); });
+  useLayoutEffect(() => {
+    const frame = officeFrameState(source, props.furnishing ? { ...ui, panel: "furnish" } : ui, ui.store.get());
+    ui.mapFocusSessionIdsRef.current = talkFocusSessions(frame.talk, conversation);
+    ui.store.put(frame);
+  });
 
   const wishes = { ...officeFrameWishes({
     me, here, zones, places, seat: journeys.seat, meetNotice: meetOffers.notice, callers: Object.fromEntries(meetOffers.offers.map((offer) => [offer.id, offer.from.username])), speaking: social.spotlight.usernames, asked: social.spotlightRequests.outgoing,
@@ -188,7 +201,7 @@ export function OfficeStage(props: OfficeStageProps) {
     voice: { ...acts.voice, listen: listening.setMode, seeScreen: viewer.open },
     bookings: { seeDay: (next) => { setDay(next); void bookings.load(); }, book: (booking) => void bookings.book(booking), giveBack: (id) => void bookings.giveBack(id), undoGiveBack: (id) => void bookings.undoGiveBack(id), addToCalendar: bookings.addToCalendar, closeNews: (id) => void bookings.closeNews(id) },
     devices: { ...acts.devices, try: tried.tryDevices, messageSound: (on) => { storedMessageSound.set(on); setMessageSound(on); if (!on) ui.tell(["sound.off"]); } },
-    app: { ...acts.app, copyRoomLink: () => { if (myZone) acts.copyRoomLink(myZone.id); } },
+    app: { ...acts.app, copyRoomLink: (booking) => acts.copyRoomLink({ booking, here: myZone?.id }, language) },
   }), ...furnishing.wishes };
   const goHome = useMapShortcuts({store:ui.store,wishes,tell:ui.tell,available:line.status === "connected" && !props.editing && !props.furnishing});
   const views = useMemo(() => ({

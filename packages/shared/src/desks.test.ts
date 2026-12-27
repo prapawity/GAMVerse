@@ -23,6 +23,17 @@ test("desk snapshot rejects invalid identities, versions, duplicate active zones
   assert.equal(isOfficeDeskSnapshot({ configVersion: 1, desks: [desk, { ...desk, id: OFFICE_ID }] }), false);
 });
 
+test("a personal assignment version belongs to an occupied desk and cannot be newer than the snapshot", () => {
+  const valid = (givenVersion: unknown, ownerUsername: string | null = "alice") => isOfficeDeskSnapshot({
+    configVersion: 5, desks: [{ id: DESK_ID, officeId: OFFICE_ID, zoneId: "desk", ownerUsername, givenVersion }],
+  });
+  assert.equal(valid(null), true);
+  assert.equal(valid(3), true);
+  assert.equal(valid(5), true);
+  for (const value of [0, -1, 6, 2.5, "5", false]) assert.equal(valid(value), false);
+  assert.equal(valid(3, null), false);
+});
+
 test("a company of a thousand people can list all its desks", () => {
   const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const desks = Array.from({ length: 1000 }, (_, i) => ({ id: id(i + 1), officeId: id(0), zoneId: `desk-${i}`, ownerUsername: null }));

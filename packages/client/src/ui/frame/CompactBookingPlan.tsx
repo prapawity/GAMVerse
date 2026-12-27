@@ -1,31 +1,25 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useWords } from "../words/useWords";
-import { Icon, Pages, StateIcon } from "../kit";
+import { Icon, StateIcon } from "../kit";
 import { DeviceSelect } from "./DeviceParts";
 import { clock, isSameDay } from "./clock";
 import { dayEnd, dayStart, roomNow } from "./roomTimes";
 import type { Appointment, BookableRoom } from "./frameState";
 
-/** Narrow paired offices edit one room in the panel's scroll body. Wide and older offices retain their overview pages. */
-export function BookingPlanBody({ compact, children }: { compact: boolean; children: ReactNode }) {
-  return compact ? <div className="f-compact-booking">{children}</div> : <Pages count="pages">{children}</Pages>;
-}
-
-/** The native picker stays ahead of the date controls so it is reachable as soon as the panel opens. */
+/** The room can be chosen without paging through the overview. */
 export function CompactBookingSelect({ rooms, room, choose }: { rooms: readonly BookableRoom[]; room: BookableRoom; choose(room: BookableRoom): void }) {
   const say = useWords();
   return <div className="f-booking-picker"><DeviceSelect icon="calendar" name={say("places.meeting")} chosen={room.id} choices={rooms.map(one => ({id:one.id,name:one.name}))}
     onChoose={id => { const next=rooms.find(one=>one.id===id); if(next)choose(next); }} /></div>;
 }
-export function CompactBookingRoom({ room, dayMs, nowMs, chosenTime, notice }: { room: BookableRoom; dayMs: number; nowMs: number; chosenTime?: string; notice?: ReactNode }) {
+export function CompactBookingRoom({ room, dayMs, nowMs, chosenTime }: { room: BookableRoom; dayMs: number; nowMs: number; chosenTime: string }) {
   const say = useWords(), today = isSameDay(dayMs, nowMs);
   const state = roomNow(room, today ? Math.max(nowMs, dayStart(dayMs)) : dayStart(dayMs));
   const reservations = room.taken.filter(span => span.toMs > dayStart(dayMs) && span.fromMs < dayEnd(dayMs)).sort((a,b) => a.fromMs-b.fromMs);
   return <>
     <section className="f-booking-selected" aria-label={room.name}>
       <strong>{room.name}</strong>
-      {chosenTime && <span>{chosenTime}</span>}
-      {notice}
+      <span>{chosenTime}</span>
       <span>{say("rooms.seats", {count:room.seats})}</span>
       <span className="k-state-line"><StateIcon state={state.free ? "free" : "busy"} />{say(state.free ? "rooms.freeUntil" : "rooms.takenUntil", {time:clock(state.untilMs??dayEnd(dayMs))})}</span>
       <details>
@@ -45,8 +39,9 @@ export function CompactBookingFooter({ room, time, timeIsSpan = true, confirmed 
 export function CompactBookingConfirmation({ done, day, time }: { done: Appointment; day: string; time: string }) {
   const say = useWords(), card = useRef<HTMLElement>(null);
   useLayoutEffect(() => { revealBookingConfirmation(card.current); }, [done.id]);
-  return <section ref={card} className="f-booking-confirmation" role="status" tabIndex={-1}>
-    <strong><Icon name="tick" />{say("rooms.booked")}</strong>
+  return <section ref={card} className="f-booking-confirmation" data-first-focus role="status" tabIndex={-1}>
+    <strong className="f-booked"><Icon name="tick" />{say("rooms.bookedInvite")}</strong>
+    <b>{done.title}</b>
     <span>{done.place}</span>
     <span>{day} {time}</span>
   </section>;

@@ -9,13 +9,16 @@ import "../../theme/fonts.css";
 import "../../kit/tokens.css";
 import "../../kit/parts.css";
 import "../frame.css";
+import "../../office/office.css";
 import "./look.css";
+import { measureHud } from "./measureHud";
 import { Look } from "./Look";
 import { STATES, type StateName } from "./states";
 
 interface Asked { state?: string | null; lang?: string | null; text?: number; light?: string | null }
-declare global { interface Window { look?: (asked: Asked) => void } }
+declare global { interface Window { measureHud: typeof measureHud; look?: (asked: Asked) => void } }
 const root = createRoot(document.getElementById("root")!);
+window.measureHud = measureHud;
 let shown = 0;
 /** Also for the script that measures every state: it changes the picture without loading the page again. */
 window.look = ({ state, lang, text, light }) => {

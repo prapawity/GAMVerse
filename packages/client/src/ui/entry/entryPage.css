@@ -75,7 +75,7 @@
 .e-row.is-new { border: var(--edge-w-2) solid var(--main); }
 .e-row > div:first-of-type { flex: 1 1 15rem; display: grid; gap: .1rem; min-width: 0; }
 .e-row strong { font-size: var(--t-name); font-weight: 700; line-height: var(--lh-tight); overflow-wrap: anywhere; }
-.e-row small { color: var(--ink-2); font-size: var(--t-text); }
+.e-row small { color: var(--ink-2); font-size: var(--t-text); overflow-wrap: anywhere; }
 .e-row-buttons { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .e-row-buttons > .k-btn { flex: 1 0 auto; }
 .e-guide { display: grid; gap: var(--s3); }
@@ -112,6 +112,8 @@
   .e-top.is-in :is(.e-letters, .brand-wordmark) { display: none; }
   .e-figure { grid-template-columns: minmax(0, 1fr); }
   .e-row-buttons { width: 100%; }
+  .e-row.is-new .e-row-buttons > .k-btn { flex: 1 1 auto; }
+  .e-list-head > .k-btn.is-main { width: 100%; }
 }
 
 /* The pages for the whole system keep their older look inside, on the light ground of the lobby. */

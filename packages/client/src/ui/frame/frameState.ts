@@ -1,3 +1,5 @@
+import type { Invite } from "../workspace/officeShareLinks";
+export type { Invite } from "../workspace/officeShareLinks";
 import type { BarState } from "../kit/barLook";
 import type { IconName, PersonState } from "../kit/icons";
 import type { MissingState } from "../kit/StateNote";
@@ -32,7 +34,6 @@ export interface FrameState {
   /** Something that has just worked, or that failed without a place of its own. It is said for 8 seconds, then comes the wish putAway("done " + id). */
   readonly done: Done | null;
   readonly appointments: Listed<Appointment>;
-  readonly todayShown: boolean;
   readonly chat: Chats;
   readonly open: PanelName | null;
   readonly people: Listed<Person>;
@@ -45,12 +46,13 @@ export interface FrameState {
   readonly settings: DeviceSettings;
   readonly account: Account;
   readonly invite: Invite;
+  readonly desks: Listed<FreeDesk>;
   readonly missed: Listed<MissedEntry>;
   /** What this person may do here. A tool without the right has no button. */
   readonly may: Readonly<Record<"invite" | "furnish" | "runOffice" | "lookAfterSystem" | "speakToAll" | "hostTalk" | "record", boolean>>;
 }
 
-export const PANEL_NAMES = ["today", "people", "chat", "rooms", "menu", "me", "talk", "react", "settings", "furnish", "invite", "run", "missed", "help", "leave"] as const;
+export const PANEL_NAMES = ["today", "people", "chat", "rooms", "menu", "me", "talk", "react", "settings", "furnish", "invite", "desks", "run", "missed", "help", "leave"] as const;
 export type PanelName = (typeof PANEL_NAMES)[number];
 
 export interface Place { readonly teamNumber?: number; readonly id: string; readonly name: string; readonly kind: "shared" | "meeting" | "team" | "restroom" }
@@ -87,6 +89,8 @@ export interface TalkPerson {
   readonly lineLost?: boolean;
   /** They still stand here, but have left the talk or are busy: nothing of mine reaches them. */
   readonly notListening?: boolean;
+  /** The office can announce a new person before their voice line arrives. Null until my line connects. */
+  readonly joiningUntilMs?: number | null;
   /** For my ears only, 0 to 1.5. */
   readonly loudness: number;
 }
@@ -114,9 +118,9 @@ export type Matter =
   | { readonly kind: "besideTalk"; readonly listening: boolean }
   | { readonly kind: "notFree"; readonly state: PersonState; /** My state also closes my ears. */ readonly hearsNobody: boolean }
   /** Something went wrong and stays until it is read. */
-  | { readonly kind: "trouble"; readonly id: string; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish }; /** What the button that puts it away says, when that is an answer. */ readonly leave?: Said }
+  | { readonly kind: "trouble"; readonly voiceLine?: true; readonly id: string; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish }; /** What the button that puts it away says, when that is an answer. */ readonly leave?: Said }
   /** Good to know for a moment, then it goes by itself. */
-  | { readonly kind: "news"; readonly id: string; readonly icon: IconName; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish } };
+  | { readonly kind: "news"; readonly voiceLine?: true; readonly id: string; readonly icon: IconName; readonly text: Said; readonly sub?: Said; readonly act?: { readonly icon: IconName; readonly word: Said; readonly wish: Wish } };
 
 /** For what can be said so: the words "done.…" and "line.back" of the table. undo: only when the server can really take it back. */
 export interface Done { readonly id: string; readonly text: Said; readonly undo?: Wish; readonly problem?: boolean }
@@ -170,5 +174,5 @@ export interface DeviceSettings {
 }
 export interface DeviceChoice { readonly id: string; readonly name: string }
 export interface Account { readonly signInName: string; readonly google: boolean; readonly mayInstall: boolean }
-export interface Invite { readonly link: string | null; readonly busy: boolean; readonly problem: string | null }
+export interface FreeDesk { readonly id: string; readonly zoneId: string; readonly name: string; readonly team?: string }
 export interface MissedEntry { readonly id: string; readonly atMs: number; readonly text: string; readonly sub?: string; readonly person?: string; readonly picture?: string | null; readonly icon?: "wave" | "bell" | "letter" | "desk" | "people" }

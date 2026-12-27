@@ -1,29 +1,18 @@
-import { ART_VOXELS_PER_M, carriedTopPx, facingOf, isHandThingId } from "@gammyverse/shared";
-import { playerName } from "../../identity/playerName";
+import { measureMap2dName } from "./map2dFollowNames";
 import { NAME_TAG, nameScale, PERSON_TAG, personBadge, standsAlone, type PersonBadge } from "../people/personTag";
-import { map2dNamePillTopPx, NAME_PILL_HEIGHT_PADDING_PX } from "./avatarPortraitGeometry";
-import { AVATAR_SCREEN_HEIGHT_M } from "./avatarSpriteGeometry";
+import { map2dNamePillTopPx } from "./avatarPortraitGeometry";
+import { map2dNameReachM as reachM, map2dTagSizes as tagSizes, MAP2D_NAME_CLEARANCE_PX as CLEARANCE_PX } from "./map2dFigureRoom";
 import type { Map2dPlayer } from "./map2dAvatarVisual";
-import { fitName, layoutNames, type NameCandidate, type NamePlacement, type NameRect } from "../people/nameLayout";
+import { layoutNames, type NameCandidate, type NamePlacement, type NameRect } from "../people/nameLayout";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 import { drawPaper, paperFont } from "./map2dPaper";
-import { worldLabels } from "../worldLabels";
 
-const MAX_TEXT_WIDTH_PX = 180;
-/** All sizes of a tag at the chosen size of the letters. The badge is a square at the left end. */
-function tagSizes(scale: number) {
-  const fontPx = Math.round(NAME_TAG.fontPx * scale), heightPx = fontPx + NAME_PILL_HEIGHT_PADDING_PX;
-  return { fontPx, heightPx, badgePx: heightPx - NAME_TAG.frameWidthPx * 2, badgeFontPx: Math.round(13 * scale) };
-}
-const BODY_WIDTH_M = 0.8, MIN_BODY_WIDTH_PX = 12, CLEARANCE_PX = 4, BELOW_FEET_PX = 12;
+const BODY_WIDTH_M = 0.8, MIN_BODY_WIDTH_PX = 12, BELOW_FEET_PX = 12;
 
 export type Map2dNameTag = NamePlacement & { scale: number; badge: PersonBadge | null; local: boolean };
 
 type People = ReadonlyMap<string, Map2dPlayer>;
 const speaks = (player: Map2dPlayer, speaking: ReadonlySet<string>) => speaking.has(player.username.toLocaleLowerCase());
-
-/** A name stands above what somebody holds up: a sign must be read, and an open umbrella seen. */
-const reachM = ({ thing, rotation }: Map2dPlayer) => Math.max(AVATAR_SCREEN_HEIGHT_M, isHandThingId(thing) ? carriedTopPx(thing, facingOf(rotation)) / ART_VOXELS_PER_M : 0);
 
 /** Chooses which names are shown and where, so that no name covers a person, another name or something in `taken`. */
 export function placeMap2dNameTags(ctx: CanvasRenderingContext2D, p: Map2dProjection, players: People, localId: string | null, speaking: ReadonlySet<string>, hidden: ReadonlySet<string>, taken: readonly NameRect[] = [], scale: number = nameScale()): Map2dNameTag[] {
@@ -37,11 +26,10 @@ export function placeMap2dNameTags(ctx: CanvasRenderingContext2D, p: Map2dProjec
     bodies.push({ leftPx: x - widthPx / 2 - CLEARANCE_PX, topPx: y - heightPx - CLEARANCE_PX, widthPx: widthPx + CLEARANCE_PX * 2, heightPx: heightPx + BELOW_FEET_PX });
     if (hidden.has(sessionId)) continue;
     const local = sessionId === localId, talks = speaks(player, speaking), badge = personBadge({ status: player.status, speaking: talks, handRaised: player.handRaised });
-    const room = Math.max(0, Math.min(MAX_TEXT_WIDTH_PX * scale, p.widthPx - NAME_TAG.paddingPx * 2 - (badge ? badgePx : 0)));
-    const text = fitName(playerName(player, local ? worldLabels().you : null), room, (name) => ctx.measureText(name).width);
+    const { text, widthPx: nameWidthPx } = measureMap2dName(ctx, player, local, scale, p.widthPx, badge ? badgePx : 0);
     badges.set(sessionId, badge);
     candidates.push({ sessionId, text, xPx: x, topPx: map2dNamePillTopPx(y, heightPx, fontPx) - CLEARANCE_PX, heightPx: tagPx,
-      widthPx: ctx.measureText(text).width + NAME_TAG.paddingPx * 2 + (badge ? badgePx : 0), local, speaking: talks, handRaised: Boolean(player.handRaised) });
+      widthPx: nameWidthPx, local, speaking: talks, handRaised: Boolean(player.handRaised) });
   }
   ctx.restore();
   return layoutNames(candidates, p, bodies).map((place) => ({ ...place, scale, badge: badges.get(place.sessionId) ?? null, local: place.sessionId === localId }));

@@ -50,6 +50,7 @@ export function useJourneys({ room, letGoOfKeys }: JourneyOptions) {
       stand: () => { room()?.send(STAND_EVENT, {}); },
       stop: () => { room()?.send("auto-move-cancel", {}); tracker.stop(); show(); },
       close: () => { tracker.close(); show(); },
+      leftTalk: () => { tracker.leftTalk(); show(); },
     };
     // Both options read refs, so the first ones stay right.
   }, []);

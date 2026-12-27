@@ -40,6 +40,24 @@ test("a walk that the office starts, as after an accepted invitation, is shown a
   assert.deepEqual(tracker.view.news, { kind: "arrived", aim: "person", person: "Ada" });
 });
 
+test("leaving a talk clears only the arrival with a person, without waiting for its timer", () => {
+  const tracker = pressed();
+  tracker.receive({ status: "started", requestId: "one", aim: "person", name: "Ada" });
+  tracker.leftTalk();
+  assert.equal(tracker.view.active, true);
+  tracker.receive({ status: "arrived", requestId: "one", aim: "person", name: "Ada" });
+  assert.equal(tracker.view.news?.kind, "arrived");
+  tracker.leftTalk();
+  assert.deepEqual(tracker.view, new JourneyTracker().view);
+  for (const status of ["arrived", "unreachable"] as const) {
+    tracker.ask("desk", PRESSED);
+    assert.ok(tracker.receive({ status, requestId: "desk", aim: "desk" }));
+    const before = tracker.view;
+    tracker.leftTalk();
+    assert.equal(tracker.view, before);
+  }
+});
+
 test("a reason why somebody cannot get there stays until it is closed or another way is chosen", () => {
   const tracker = pressed();
   tracker.receive({ status: "unreachable", requestId: "one", reason: "locked" });

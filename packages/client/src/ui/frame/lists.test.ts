@@ -5,11 +5,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chatRows, endOf, NEWEST, rowsUpTo, sightAfter, sightDown, sightUp } from "./chatRows";
 import type { ChatMessage, Person } from "./frameState";
-import { knowsMore, tabsOf, findPeople, listWith, peopleOf } from "./peopleList";
+import { askToCome, knowsMore, tabsOf, findPeople, listWith, peopleOf } from "./peopleList";
 import { LEVEL_BOXES, levelBoxes, levelWord } from "./soundLevel";
 
 const person = (name: string, part: Partial<Person> = {}): Person => ({ id: name, name, picture: null, state: "free", ...part });
 const names = (people: readonly Person[]) => people.map((one) => one.name);
+
+test("Ask to come needs a free caller and is never offered to someone already in the talk", () => {
+  for (const mine of ["busy", "lunch", "coffee", "soon", "away", "meeting"] as const) {
+    assert.equal(askToCome(mine, "free", false), "needsFree");
+    assert.equal(askToCome(mine, "free", true), "together");
+  }
+  assert.equal(askToCome("free", "free", false), "ready");
+  assert.equal(askToCome("free", "free", true), "together");
+  for (const theirs of ["busy", "meeting", "off"] as const) assert.equal(askToCome("free", theirs, false), "hidden");
+});
 
 test("somebody is found by a part of the name, the job or the team, with or without a polite word", () => {
   const people = [person("มานี รักเรียน", { job: "นักวิเคราะห์" }), person("วิชัย ทองดี"), person("Pim", { team: "วิศวกรรม" }), person("คุณากร ใจดี")];

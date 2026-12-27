@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { audienceOf, deviceOf, lineOf, nextScreen, sharedOf, talkOf, withSpeakers, type TalkSource } from "./talk";
+import { audienceOf, deviceOf, lineOf, nextScreen, sharedOf, talkFocusSessions, talkOf, withSpeakers, type TalkSource } from "./talk";
 import { member, NOW, person } from "./testOffice";
+import { talkCount } from "../frame/talkRoster";
 
 const talk = (part: Partial<TalkSource> = {}, before: ReturnType<typeof talkOf> = null) => talkOf({
-  here: [["s-me", person("me")], ["s-ann", person("ann", { microphoneEnabled: true })]], me: "me", conversation: { kind: "meeting", members: [member("me"), member("ann")] }, mode: "join", sinceMs: NOW, place: "Room 1", meeting: null, locked: null, recording: null, busyAlone: false, present: new Set(["i-ann", "i-bob"]), loudnessOf: () => 1, pictureOf: () => null, ...part,
+  here: [["s-me", person("me")], ["s-ann", person("ann", { microphoneEnabled: true })]], me: "me", conversation: { kind: "meeting", members: [member("me"), member("ann")] }, mode: "join", sinceMs: NOW, nowMs: NOW, place: "Room 1", meeting: null, locked: null, recording: null, busyAlone: false, present: new Set(["i-ann", "i-bob"]), loudnessOf: () => 1, pictureOf: () => null, ...part,
 }, before);
 
 test("there is a talk only when I take part and somebody else is there", () => {
@@ -31,6 +32,15 @@ test("who speaks is found whatever the case of the name, and only those faces ch
 
 const ALL_THERE = new Set(["i-ann", "i-bob"]), three = (kind: "meeting" | "proximity") => ({ kind, members: [member("me"), member("ann"), member("bob")] });
 const ask = { me: "me", mode: "join" as const, present: ALL_THERE, nearby: new Set(["s-ann"]) };
+test("the map follows active talk partners by current session, never a lost or departed person", () => {
+  const conversation = three("proximity"), here = ["me", "ann", "bob"].map(name => [`s-${name}`, person(name)] as const);
+  const both = talk({ conversation, here });
+  assert.deepEqual(talkFocusSessions(both, conversation), ["s-ann", "s-bob"]);
+  const left = talk({ conversation, here, present: new Set(["i-ann"]) }, both);
+  assert.deepEqual(talkFocusSessions(left, conversation), ["s-ann"]);
+  assert.deepEqual(talkFocusSessions(talk({ conversation, here: here.slice(0, 1) }, left), conversation), []);
+  assert.deepEqual(talkFocusSessions(null, conversation), []);
+});
 test("in the open only those near me hear me; in a room everybody in it does, and all of them see me", () => {
   assert.deepEqual(audienceOf({ ...ask, conversation: three("proximity") }), { hear: 1, see: 2 });
   assert.deepEqual(audienceOf({ ...ask, conversation: three("meeting") }), { hear: 2, see: 2 });
@@ -42,8 +52,25 @@ test("somebody who left the talk or is busy still stands there, but is not count
   assert.deepEqual(audienceOf({ ...ask, conversation: three("meeting"), present: new Set(["i-bob"]) }), { hear: 1, see: 1 }, "ann has left the talk");
   assert.deepEqual(audienceOf({ ...ask, conversation: three("proximity"), present: new Set(["i-bob"]) }), { hear: 0, see: 1 }, "ann is busy, bob stands too far away");
   assert.deepEqual(audienceOf({ ...ask, conversation: three("meeting"), present: new Set() }), { hear: 0, see: 0 });
-  const apart = (part: Partial<TalkSource>) => talk(part)?.people[0].notListening;
+  const apart = (part: Partial<TalkSource>) => talk(part, talk())?.people[0].notListening;
   assert.deepEqual([apart({ present: new Set() }), apart({}), apart({ present: null })], [true, undefined, undefined]);
+});
+
+test("new voice lines have time to connect, but leaving an established talk changes the count immediately", () => {
+  const empty = new Set<string>();
+  const waiting = talk({ present: null });
+  const joining = talk({ present: empty, nowMs: NOW + 5_000 }, waiting);
+  const stillJoining = talk({ present: empty, nowMs: NOW + 7_000 }, joining);
+  const connected = talk({ nowMs: NOW + 7_500 }, stillJoining);
+  for (const stage of [waiting, joining, stillJoining, connected]) assert.equal(talkCount({ talk: stage }), 2);
+  assert.equal(talkCount({ talk: talk({ present: empty, nowMs: NOW + 8_000 }, stillJoining) }), 1, "repeated updates cannot extend the wait");
+  const left = talk({ present: empty, nowMs: NOW + 7_600 }, withSpeakers(connected, new Set(["ann"])))!;
+  assert.equal(talkCount({ talk: left }), 1);
+  assert.equal(left.people[0].notListening, true);
+  assert.equal(left.people[0].talking, false);
+  assert.equal(withSpeakers(left, new Set(["ann"]))!.people[0].talking, false);
+  assert.equal(talkCount({ talk: talk({ present: null }, left) }), 1, "my reconnect cannot bring them back");
+  assert.equal(talkCount({ talk: talk({}, left) }), 2);
 });
 
 test("camera and mic of the others are what they really send; a lost line says nothing else", () => {

@@ -9,6 +9,7 @@ export type JourneyNews =
   | { kind: "searching" | "noAnswer" | "mapChanged" }
   | { kind: "walking" | "arrived"; aim?: JourneyStatus["aim"]; person?: string }
   | { kind: "stopped"; reason: JourneyReason; person?: string };
+export const arrivedWithPerson = (news: JourneyNews | null) => news?.kind === "arrived" && Boolean(news.person);
 const REASONS: readonly string[] = ["outside", "locked", "no-space", "no-way", "shut-in", "in-the-way", "person-left", "seat-taken", "busy"] satisfies JourneyReason[];
 
 function newsOf({ status, reason, aim, name, message }: JourneyStatus): JourneyNews | null {
@@ -79,6 +80,10 @@ export class JourneyTracker {
   }
 
   close(): void { if (!this.value.active) this.value = NOTHING; }
+
+  leftTalk(): void {
+    if (arrivedWithPerson(this.value.news)) this.value = NOTHING;
+  }
 
   reset(): void {
     this.asked = this.walking = this.deskId = undefined;

@@ -1,9 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DAILY_REVISION_DAYS, DELETED_OFFICE_UNDO_DAYS } from "@gammyverse/shared";
-import { confirmsName, deleteOfficeText, insideText, memberActions, officeRequest, removalNotice, versionsKeptText, versionOrigin, versionQuestion, versionTitle, type ManagedMember } from "./officeManagement";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { confirmsName, deleteOfficeText, insideText, memberActions, memberIdentity, officeRequest, removalNotice, versionsKeptText, versionOrigin, versionQuestion, versionTitle, type ManagedMember } from "./officeManagement";
 
 const member = (role: ManagedMember["role"]): ManagedMember => ({ username: "bob", role, joinedAt: null });
+
+test("a member's display name comes before the sign-in name and role, with both names in confirmations", async () => {
+  Object.assign(globalThis, { React });
+  const { MemberName } = await import("./ManageOfficeDialog");
+  const render = (person: ManagedMember) => renderToStaticMarkup(React.createElement(MemberName, { member: person }));
+  const named = { ...member("admin"), displayName: "มานี" };
+  assert.match(render(named), /<strong>มานี<\/strong><small>Sign-in name: bob<\/small><small>Admin<\/small>/);
+  assert.equal(memberIdentity(named).label, "มานี (bob)");
+  assert.equal(memberIdentity({ ...named, username: "alice" }).label, "มานี (alice)");
+  for (const displayName of [undefined, "  ", "bob"]) {
+    const fallback = render({ ...member("owner"), displayName });
+    assert.match(fallback, /<strong>bob<\/strong><small>Owner<\/small>/);
+    assert.equal(fallback.match(/bob/g)?.length, 1);
+  }
+});
 
 test("only the owner and maintainers can hand an office over; admins remove members but not admins", () => {
   for (const role of ["owner", "maintainer"] as const) {

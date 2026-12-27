@@ -1,17 +1,19 @@
 import type { WordKey } from "../words/words";
 import { useWords } from "../words/useWords";
 import { useShownSettings } from "../../settings/browserSettings";
-import { Bar, BarButton, BarLine, BarLines, barWord, Face, Icon, type IconName, type PersonState } from "../kit";
+import { Bar, BarButton, BarLine, BarLines, barWord, Button, Face, Icon, type IconName, type PersonState } from "../kit";
 import { HEARD_KEYS, HEARD_SHORT_KEYS, heardLine, SEEN_KEYS, SEEN_SHORT_KEYS, seenLine, type AudienceLine } from "./audience";
 import { hasLongWords } from "./frameRoom";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
-import { useBarStep, useSafePress } from "./frameSteps";
+import { useBarStep, useCardStep, useSafePress } from "./frameSteps";
 import { grant } from "./frameWishes";
 import { devicePress } from "./devicePress";
+import { idleDoor, idleShortWord } from "./dockTools";
 import { meaningOf } from "./heldSentence";
 import { speak, speakAll } from "./said";
-import { barAct } from "./nextStep";
+import { barAct, ORDER, returnActions, type Act } from "./nextStep";
 import { keepSame } from "./frameStore";
+import { talkButton, talkCount } from "./talkRoster";
 import { useRef } from "react";
 
 /** The largest office. The sentences keep room for this number, so that the buttons beside them never move. */
@@ -74,27 +76,52 @@ export function ChatButton() {
 function Now() {
   const say = useWords(), step = useBarStep()!, wide = useLongWords(), wishes = useWishes(), main = useMainPlace(), open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), { letters } = useShownSettings();
   const act = inTalk ? undefined : barAct(step, open), safely = useSafePress(meaningOf(step, [act?.wish])), { text, sub } = (!wide && step.brief) || step;
-  // Large letters in a talk: the green tile already says who speaks, so the room belongs to the letters of the buttons. A problem is always said.
+  const sentence = <><strong className={sub.length > 0 ? "k-cut" : "f-now-alone"}>{speak(say, text)}</strong>{sub.length > 0 && <span className="k-cut">{speakAll(say, sub)}</span>}</>;
+  // Large letters in a talk leave the room to the buttons. A problem is always said.
   if (inTalk && letters > 100 && step.look !== "problem") return null;
+  // Idle and walking actions share the flexible sentence's space, keeping the media bar fit steady.
+  const door = idleDoor(step), stopping = act?.wish[0] === "stopWalking", sharesSpace = !!door || stopping;
+  const compact = !wide && (door ? idleShortWord(door) : stopping ? "step.stopTravel" : null);
+  const action = act && <BarButton side={!compact} icon={act.icon} word={compact ? say(compact) : speak(say, act.word)}
+    label={compact ? speak(say, act.word) : undefined} kind={main === "bar" ? "main" : "quiet"} onPress={() => safely(() => grant(wishes, act.wish, step.id))} />;
   return <>
     {wide && <span className="f-rule" aria-hidden="true" />}
-    <div className={`f-now${wide ? "" : " is-narrow"}`} role="status" data-gives-way>
+    <div className={`f-now${wide ? "" : " is-narrow"}`} role={sharesSpace ? undefined : "status"} data-gives-way>
       {(wide || step.look === "problem") && <span className={`f-now-picture is-${step.look ?? "usual"}`}><Icon name={step.icon} off={step.off} size="m" /></span>}
-      <span className="f-now-words"><strong className={sub.length > 0 ? "k-cut" : "f-now-alone"}>{speak(say, text)}</strong>{sub.length > 0 && <span className="k-cut">{speakAll(say, sub)}</span>}</span>
+      {step.rank === ORDER.indexOf("appointment")
+        ? <button type="button" className="f-now-words" aria-expanded={open === "today"} onClick={() => wishes.open(open === "today" ? null : "today")}>{sentence}</button>
+        : <span className="f-now-words" role={sharesSpace ? "status" : undefined}>{sentence}</span>}
+      {sharesSpace && action}
     </div>
-    {act && <BarButton side icon={act.icon} word={speak(say, act.word)} kind={main === "bar" ? "main" : "quiet"} onPress={() => safely(() => grant(wishes, act.wish))} />}
+    {!sharesSpace && action}
   </>;
 }
 
 function TalkTools() {
   const say = useWords(), wishes = useWishes(), kind = useFrame((state) => state.talk?.kind), { phone } = useRoom(), long = useLongWords(), handUp = useFrame((state) => state.talk?.myHandUp ?? false), lost = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), open = useFrame((state) => state.open);
+  const count = useFrame(talkCount);
   if (!kind) return null;
+  const title = say(kind !== "meeting" ? "talk.inIt" : long ? "talk.inMeeting" : "talk.inMeetingShort");
+  const people = phone || count === 1 ? talkButton(say, count) : title;
   const leave = say(phone ? "talk.leaveShort" : !long ? "talk.leaveNarrow" : kind === "meeting" ? "meeting.leave" : "talk.leave");
   return <div className="f-tools">
     {!lost && <><BarButton icon="hand" word={say(handUp ? "hand.down" : "hand.up")} words={[say("hand.up"), say("hand.down")]} kind={handUp ? "main" : "quiet"} onPress={() => wishes.raiseHand(!handUp)} />
       <BarButton icon="react" word={say("react.short")} onPress={() => wishes.open(open === "react" ? null : "react")} />
-      <BarButton icon="inTalk" word={say(kind !== "meeting" ? "talk.inIt" : long ? "talk.inMeeting" : "talk.inMeetingShort")} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
+      <BarButton icon="inTalk" word={people} label={count === 1 ? `${title} · ${people}` : undefined}
+        words={[phone ? say("talk.count", { count: MOST_PEOPLE }) : title, say("talk.justYou")]} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
     <BarButton icon="leave" word={leave} kind="danger" onPress={() => wishes.leaveTalk()} />
+  </div>;
+}
+
+/** Keep the secondary actions outside the fixed row measured by useBarFit. */
+export function ReturnActions() {
+  const say = useWords(), wishes = useWishes(), { phone } = useRoom(), bar = useBarStep()!, card = useCardStep();
+  const previous = useRef<readonly Act[]>([]);
+  const actions = useFrame(state => (previous.current = keepSame(previous.current, returnActions(state, phone, card, bar))));
+  const safely = useSafePress(meaningOf(null, actions.map(action => action.wish)));
+  if (!actions.length) return null;
+  return <div className="f-returns" data-covers-map>
+    {actions.map(action => <Button key={action.wish[0]} icon={phone ? undefined : action.icon} word={speak(say, action.word)} onPress={() => safely(() => grant(wishes, action.wish))} />)}
   </div>;
 }
 

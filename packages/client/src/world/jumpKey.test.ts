@@ -33,6 +33,14 @@ test("Ctrl, Cmd or Alt with Space belongs to the computer: nobody jumps, and no 
   assert.equal(jumps(), 0);
 });
 
+test("a focused walking control gets both edges of Space in 3D", () => {
+  const { press, jumps } = keyboard();
+  const target = { tagName: "BUTTON", closest: (selector: string) => selector.includes("[data-owns-space]") ? {} : null };
+  assert.equal(press("keydown", { target }), false);
+  assert.equal(press("keyup", { target }), false);
+  assert.equal(jumps(), 0);
+});
+
 test("in a text field Space is a space", () => {
   const { press, jumps } = keyboard();
   for (const target of [{ closest: () => ({}), tagName: "TEXTAREA" }, { closest: () => null, tagName: "INPUT", type: "text" }]) assert.deepEqual([press("keydown", { target }), press("keyup", { target })], [false, false]);

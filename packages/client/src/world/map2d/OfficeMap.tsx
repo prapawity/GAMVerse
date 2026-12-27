@@ -76,6 +76,8 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
           view: "2d",
           layout: props.roomLayout,
           aside: freeMiddle.frame(widthPx, heightPx, deltaS, reduced.matches),
+          freeBox: props.freeBoxRef?.current ?? undefined,
+          focusSessionIds: props.mapFocusSessionIdsRef?.current,
           widthM: width,
           depthM: depth,
           configVersion: props.propsConfigVersion ?? 0,

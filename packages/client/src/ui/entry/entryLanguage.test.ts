@@ -46,7 +46,7 @@ test("the pages after the sign-in speak Thai too", async () => {
   const { defaultOfficeTeamName } = await import("../workspace/teamNames");
   const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: true, micOn: false, micInUse: () => null, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const, onOff = { on: true, change: nothing };
   inThai("way in", React.createElement(WayIn, { office: "บ้านสวน", devices, skip: false, busy: false, error: null, onSkip: nothing, onBack: nothing, onGo: nothing }));
-  inThai("guide", React.createElement(LobbyGuide, { onClose: nothing }));
+  inThai("guide", React.createElement(LobbyGuide, { canEnter: true, canCreate: true, onClose: nothing }));
   inThai("account", React.createElement(AccountDialog, { name: "สมศรี", username: "somsri", maintainer: true, install: { canInstall: true, installed: false, promptInstall: async () => {} }, password: true, onName: nothing, onPassword: nothing, onSettings: nothing, onSignOut: nothing, onClose: nothing }));
   for (const part of ["screen", "sound", "permissions", "account"] as const) inThai(`settings ${part}`, React.createElement(SettingsWindow, { part, onPart: nothing, idle: onOff, power: onOff, skipWayIn: onOff, devices, account: null, onClose: nothing }));
   inThai("name", React.createElement(ProfileDialog, { endpoint: "", username: "somsri", nickname: null, onSaved: nothing, onClose: nothing }));

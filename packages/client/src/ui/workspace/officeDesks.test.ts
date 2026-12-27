@@ -186,3 +186,52 @@ test("while the desks are older than the map the empty list is one and the same:
   assert.equal(desksForMap(old, 2).desks, desksForMap(old, 2).desks);
   assert.equal(desksForMap(old, 1), old);
 });
+
+test("two people choose the same desk, only the winner applies the claim and the loser rereads the list", async () => {
+  const calls: string[] = [], applied: string[] = [];
+  let owner: string | null = null;
+  async function person(username: string) {
+    const store = new OfficeDesksController(async (url, init) => {
+      calls.push(username + " " + init.method);
+      if (init.method === "GET") return Response.json(snapshot(owner ? 2 : 1, owner));
+      assert.equal(url, context.endpoint + "/offices/" + OFFICE_ID + "/desks/" + DESK_ID + "/claim");
+      if (owner) return Response.json({ error: "This desk has already been claimed." }, { status: 409 });
+      owner = username;
+      return Response.json({ ...snapshot(2, username), config: {} });
+    });
+    store.configure({ ...context, username });
+    await store.refresh();
+    return store;
+  }
+  const [alice, bob] = await Promise.all([person("alice"), person("bob")]);
+  const answers = await Promise.all([alice.choose(DESK_ID, () => applied.push("alice")), bob.choose(DESK_ID, () => applied.push("bob"))]);
+  assert.deepEqual(answers, ["mine", "taken"]);
+  assert.deepEqual(applied, ["alice"]);
+  assert.deepEqual(calls, ["alice GET", "bob GET", "alice POST", "bob POST", "bob GET"]);
+  assert.equal(bob.snapshot.desks[0].ownerUsername, "alice");
+  assert.equal(bob.snapshot.error, null);
+  assert.equal(bob.snapshot.pendingDeskId, null);
+});
+
+test("a conflict is still explained if refreshing the list fails", async () => {
+  const fake = deferredFetch(), store = new OfficeDesksController(fake.fetcher);
+  store.configure(context);
+  const initial = store.refresh(); fake.respond(0, snapshot(1)); await initial;
+  const operation = store.choose(DESK_ID, () => assert.fail("lost claim"));
+  fake.respond(1, { error: "This desk has already been claimed." }, 409);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  fake.respond(2, {}, 503);
+  assert.equal(await operation, "taken");
+  assert.ok(store.snapshot.error);
+});
+
+test("closing a session during a claim cannot refresh another office or cause a return journey", async () => {
+  const fake = deferredFetch(), store = new OfficeDesksController(fake.fetcher);
+  store.configure(context);
+  const initial = store.refresh(); fake.respond(0, snapshot(1)); await initial;
+  const operation = store.choose(DESK_ID, () => assert.fail("late answer"));
+  store.configure({ ...context, sessionKey: "next" });
+  fake.respond(1, { ...snapshot(2, "alice"), config: {} });
+  assert.equal(await operation, "failed");
+  assert.equal(fake.requests.length, 2);
+});

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contrastRatio, gapBetween, laidOver, parseColour, textsOverlap } from "./measureScreen.mjs";
+import { contrastRatio, gapBetween, laidOver, parseColour, targetGap, textsOverlap } from "./measureScreen.mjs";
 
 test("colours are read in every form a browser gives", () => {
   assert.deepEqual(parseColour("rgb(35, 17, 10)"), [35, 17, 10, 1]);
@@ -26,6 +26,16 @@ test("the gap between two targets counts straight and diagonal distance", () => 
   assert.equal(gapBetween(at(0, 0), at(18, 0)), 8);
   assert.equal(gapBetween(at(0, 0), at(5, 5)), 0);
   assert.equal(gapBetween(at(0, 0), at(13, 14)), 5);
+});
+
+test("a partly scrolled People tool ends at the list edge, and real gaps to the pager still count", () => {
+  const own = { left: 20, right: 180, top: 400, bottom: 450 };
+  const tool = { ...own, own, scrolls: true, bottom: 420 };
+  const pager = { own: { left: 20, right: 130, top: 428, bottom: 478 }, scrolls: false };
+  assert.equal(gapBetween(own, pager.own), 0);
+  assert.equal(targetGap(tool, pager), 8);
+  assert.equal(targetGap(pager, { ...tool, bottom: 421 }), 7);
+  assert.equal(targetGap({ ...tool, scrolls: false }, pager), 0);
 });
 
 test("two texts lie on each other when their letters meet, not when only their lines touch", () => {

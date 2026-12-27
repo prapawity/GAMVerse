@@ -42,6 +42,11 @@ export function gapBetween(a, b) {
   return Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
 }
 
+/** A scrolling list clips the hit area at its edge. The rest of a row cannot be pressed through the pager. */
+export function targetGap(a, b) {
+  return gapBetween(a.scrolls ? a : a.own, b.scrolls ? b : b.own);
+}
+
 /** Whether two lines of text lie on each other. The box of a line is higher than its letters, so a little overlap from above is usual. */
 export function textsOverlap(a, b) {
   const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left), high = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
@@ -150,7 +155,7 @@ export function measureScreen(rules = SCREEN_RULES) {
   pressable.forEach(({ element, visible }, index) => {
     for (const other of pressable.slice(index + 1)) {
       if (element.contains(other.element) || other.element.contains(element)) continue;
-      const gap = gapBetween(visible.own, other.visible.own);
+      const gap = targetGap(visible, other.visible);
       if (gap < rules.targetGapMinPx) tooClose.push({ first: label(element), second: label(other.element), gapPx: Math.round(gap), at: place(element) });
     }
   });

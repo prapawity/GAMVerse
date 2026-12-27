@@ -377,6 +377,15 @@ room in the samples. This trial did not measure rendering on 140 devices.
 
 ## Open work
 
+### UI refactor — Phase 1 design proposal
+
+Preview only. Keep current screens unchanged until the owner selects each page. For each page, agree on the design, implement it in a focused PR and check it before moving on.
+
+- Prefer an icon alone wherever the action is clear in context (microphone, camera, search, close, zoom). Omit duplicate visible captions. Give each button a localized accessible name, hover/focus hint, touch-accessible explanation and visible keyboard focus. Keep the meaning consistent across pages.
+- Keep concise text for ambiguous actions, destinations that need explanation, confirmations, errors and who can hear or see you. Show state with a shape or mark as well as colour. Preserve media, navigation, map input and session behaviour.
+- Proposed foundation uses existing kit icons and IBM Plex Sans / GAMVerse Thai Looped. Use 18 px body, 16 px minimum, 24–28 px icons, 52 px controls, 8 px minimum gaps, 12 px control corners and 20 px panels. Use navy framing, cobalt primary actions, green live states, amber warnings and red for dangerous actions.
+- Check each selected page with gamverse-ux and measureScreen on desktop and phone, Thai and English, day and evening, 100–150% text, keyboard and touch. Check two sessions for multiplayer changes.
+
 ### Follow-up after multiplayer check
 - Check 2D zoom performance in a browser on a populated office; the off-screen wall culling has only been measured using a mock canvas.
 - Browser-check the signature dances of the cast and the 2D placement ghost and marquee; remaining layering cases are listed below.

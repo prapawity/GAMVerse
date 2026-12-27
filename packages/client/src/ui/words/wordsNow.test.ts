@@ -9,6 +9,6 @@ test("a sentence is made in the language of the moment in which it is read", () 
   personSettings.change({ language: "en" });
   assert.deepEqual([words.wait, words.short], ["Please wait…", "This password is too short. Take at least 8 characters."]);
   personSettings.change({ language: "th" });
-  assert.deepEqual([words.wait, words.short].map(plainWords), ["รอสักครู่…", "รหัสผ่านนี้สั้นไป ใช้อย่างน้อย 8 ตัว"]);
+  assert.deepEqual([words.wait, words.short].map(plainWords), ["กรุณารอสักครู่…", "กรุณากำหนดรหัสผ่านอย่างน้อย 8 ตัวอักษร"]);
   personSettings.change({ language: before });
 });

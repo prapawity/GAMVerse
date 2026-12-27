@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after, before } from "node:test";
+import { personSettings } from "../../settings/browserSettings";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { withDisplayName, withUsername, NO_NAMES, usernameLooksWrong } from "./nameEntry";
@@ -10,6 +11,10 @@ import { sayer } from "../words/words";
 import { ENTRY_NOTICES, noticeAfterLoss, noticeWords } from "./entryNotice";
 
 Object.assign(globalThis, { React });
+// These assertions check English copy even on a Thai host. entryLanguage.test covers Thai.
+const originalLanguage = personSettings.shown().language;
+before(() => personSettings.change({ language: "en" }));
+after(() => personSettings.change({ language: originalLanguage }));
 const draw = (element: React.ReactElement) => renderToStaticMarkup(element).replaceAll("&#x27;", "'");
 const answering = (answer: Response) => ({ fetcher: (async () => answer) as unknown as typeof fetch });
 
@@ -17,13 +22,35 @@ test("one sign-in for everybody, with help for a forgotten password and no secon
   const { AuthCard } = await import("../auth/AuthCard");
   const card = (mode: "login" | "register", invitation: string | null = null) => draw(React.createElement(AuthCard, { endpoint: "", mode, onModeChange() {}, invitation, username: "somsri", busy: false, onForgot() {}, onSubmit: async () => null }));
   assert.match(card("login"), /Forgot password/);
+  assert.match(card("login"), /Register/);
+  assert.match(card("register"), /Sign in/);
+  for (const mode of ["login", "register"] as const) {
+    const html = card(mode);
+    assert.match(html, /<footer[^>]*>created by Prapawity<\/footer>/);
+    assert.match(html, /<button[^>]*type="button"[^>]*aria-label="Show password"/);
+    assert.match(html, new RegExp(`autoComplete="${mode === "login" ? "current" : "new"}-password"`, "i"));
+    assert.equal(html.match(/type="submit"/g)?.length, 1);
+  }
   assert.match(card("login"), /value="somsri"/);
   assert.doesNotMatch(card("login"), /maintainer/i);
-  assert.match(card("register"), /Your colleagues see this name\. Any language\./);
-  assert.match(card("register"), /3 to 24 English letters or numbers\. Dot, dash and underscore are fine, spaces are not\./);
+  const registration = card("register");
+  assert.match(registration, /Display name/);
+  assert.equal(registration.match(/class="k-help"/g)?.length, 2);
+  assert.match(registration, /3–24 characters using a–z, 0–9 or \. _ -/);
   assert.match(card("register"), /At least 8 characters\./);
   assert.match(card("register"), /novalidate/i, "the browser's own messages stay away");
   assert.match(card("login", "มานี invites you to Garden House."), /<strong>มานี invites you to Garden House\.<\/strong>/);
+});
+
+test("the compact username hint expands to the full rule for invalid input", async () => {
+  const { NameFields } = await import("./NameFields");
+  const fields = (username: string) => draw(React.createElement(NameFields, {
+    compact: true, entry: withUsername(NO_NAMES, username), onChange() {},
+  }));
+  const rule = sayer("en")("who.signInNameRule");
+  assert.ok(!fields("somsri").includes(rule));
+  assert.ok(fields("two words").includes(rule));
+  assert.match(fields("two words"), /aria-invalid="true"/);
 });
 
 test("the sign-in name is suggested from Latin letters until the person writes one", () => {

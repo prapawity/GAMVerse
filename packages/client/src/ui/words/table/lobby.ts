@@ -89,6 +89,8 @@ export const LOBBY = {
   "wayIn.soundPlayedOne": { th: "ถ้าไม่ได้ยินเสียง ดูว่าเครื่องปิดเสียงอยู่ไหม", en: "If you heard nothing, check the volume of your computer." },
   "wayIn.soundFailedOne": { th: "เล่นเสียงไม่ได้ ดูว่าต่อลำโพงหรือหูฟังอยู่ไหม แล้วลองอีกครั้ง", en: "The sound could not be played. Check that a speaker or headphones are connected, then try again." },
 
+  "figure.groups": { th: "กลุ่มตัวละคร", en: "Character groups" },
+  "figure.allGroups": { th: "ทั้งหมด", en: "All" },
   "figure.first": { th: "เลือกตัวละครของคุณ", en: "Choose your figure" },
   "figure.firstText": { th: "คนอื่นจะเห็นคุณแบบนี้ เปลี่ยนได้ทุกเมื่อ", en: "Others see you like this. You can change it at any time." },
   "figure.chooseFirst": { th: "เลือกตัวละครก่อน", en: "Choose a figure first" },

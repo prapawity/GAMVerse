@@ -15,6 +15,7 @@ export function EntryPage({ children }: { children: ReactNode }) {
 }
 
 interface EntryCardProps {
+  className?: string;
   title: string;
   sub?: ReactNode;
   /** More room, for a list or a picture beside the words. */
@@ -26,9 +27,9 @@ interface EntryCardProps {
 }
 
 /** The sheet with the question of the page. It is a form as soon as something is written on it, so that Enter works. */
-export function EntryCard({ title, sub, wide, children, foot, onSubmit }: EntryCardProps) {
+export function EntryCard({ title, sub, wide, className, children, foot, onSubmit }: EntryCardProps) {
   const id = useId(), inside = <><div className="e-card-body"><h1 id={id}>{title}</h1>{sub && <p>{sub}</p>}{children}</div>{foot && <footer>{foot}</footer>}</>;
-  const look = `e-card${wide ? " is-wide" : ""}`;
+  const look = `e-card${wide ? " is-wide" : ""}${className ? ` ${className}` : ""}`;
   if (!onSubmit) return <section className={look} aria-labelledby={id}>{inside}</section>;
   return <form className={look} noValidate aria-labelledby={id} onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit(); }}>{inside}</form>;
 }

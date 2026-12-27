@@ -8,8 +8,8 @@ import { figureName } from "./figureNames";
 
 export type FigureId = KenneyCharacterId | PersonalAvatarModel["id"];
 /** The name of a figure, what is special about it, and its picture. */
-export function figureDetails(id: FigureId, own: readonly PersonalAvatarModel[]): { label: string; source: string; preview: string | null } {
+export function figureDetails(id: FigureId, own: readonly PersonalAvatarModel[], thumbnail = boxModelThumbnailUrl): { label: string; source: string; preview: string | null } {
   if (id.startsWith("custom-")) return { label: own.find((model) => model.id === id)?.label ?? sayNow("figure.ownFile"), source: sayNow("figure.ownFile"), preview: null };
   const index = (KENNEY_CHARACTER_IDS as readonly string[]).indexOf(id), move = SIGNATURE_MOVE_NAMES[id];
-  return { label: figureName(characterLabel(id as KenneyCharacterId, Math.max(0, index))), source: move ? sayNow("figure.move", { move }) : "", preview: boxModelThumbnailUrl(id) };
+  return { label: figureName(characterLabel(id as KenneyCharacterId, Math.max(0, index))), source: move ? sayNow("figure.move", { move }) : "", preview: thumbnail(id) };
 }

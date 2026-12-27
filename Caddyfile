@@ -3,6 +3,7 @@
 }
 
 {$DOMAIN} {
+	encode zstd gzip
 	@websocket header Connection *Upgrade*
 	handle @websocket {
 		reverse_proxy realtime:2567
@@ -23,7 +24,7 @@
 		reverse_proxy api:2568
 	}
 
-	@api path /auth/* /offices* /office-invites/* /health/*
+	@api path /auth/* /offices* /office-invites* /health/*
 	handle @api {
 		reverse_proxy api:2568
 	}

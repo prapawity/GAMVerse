@@ -34,6 +34,12 @@ Captured from a local Compose stack with one test account, so the voice, multi-u
 
 Offices open in 2D unless you chose 3D on this device. You can walk and furnish rooms in 2D while 3D loads. **Through my eyes**, the 3D map editor and the optional 3D character preview also load 3D on demand. On a fresh page, uploaded characters use a named stand-in in 2D until you open the 3D world and return.
 
+### A village for 140 people
+
+In **Make a new office**, press **Use 10 teams of 14**. The button selects Village and fills in the numbers. You can still edit the names or change the layout before you press **Make the office**. The preview shows the five pairs of team houses and the paths from the square. Each team has 14 desks and a separate meeting room with 14 seats.
+
+Look for the same team number, 01–10, on the map and in **Rooms**. On a phone, open **Menu** and choose **Rooms and places** to go straight to **Walk**. Search by name or number in **Walk somewhere**. Choose the team for its desks or the meeting room to join a meeting. **Book a room** shows how many seats the room has. Locking the meeting room leaves the desks accessible. Creating this layout leaves saved offices unchanged.
+
 ## Features in this repository
 
 - Account registration and sign-in with a username and password or with Google (optional, maintainer-controlled), office invitations, office-scoped owner/admin/member roles, and a separate maintainer portal.
@@ -142,6 +148,14 @@ Each backend process records at most one event per category per minute. Refresh 
 including worker threads), not container-wide CPU. See the
 diagnostics notes in [PROJECT_DOCS.md](PROJECT_DOCS.md)
 for thresholds and remaining verification limits.
+
+### macOS client
+
+On a Mac with Xcode, run `bash apps/macos/build.sh https://office.example.org` with your own HTTPS office origin. The command runs `make -C apps/macos test`, then prints the paths to a universal macOS 13+ app and a ZIP under `apps/macos/dist/`. The build uses ad hoc signing for local testing. It does not include the server or a database.
+
+The app opens the same office as the website, with its own sign-in session. Keep the server running. Allow microphone and camera access when you want to use them. Use the browser for browser-only features such as external sign-in if your provider requires it.
+
+For local development, the optional second argument is a path to a trusted **public** CA certificate in PEM format. With this option the app validates the configured host and port against that CA, without modifying the Mac’s trust store. Use a single HTTPS origin for the web app, API and media signaling, or make sure the other services already have certificates trusted by macOS. Keep local certificates and built apps out of Git.
 
 ### Google sign-in (optional)
 

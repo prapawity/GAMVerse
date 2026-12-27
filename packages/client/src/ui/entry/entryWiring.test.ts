@@ -7,8 +7,9 @@ import test from "node:test";
  * changed by many: when a merge drops one of the calls, no other test notices it.
  */
 const ASKED_FOR: Record<string, string[]> = {
-  "../OfficeApp.tsx": ["wayBack(", "if (back.notice) setEntryNotice(back.notice);\n    leaveAddress();", "noticeAtSignIn(shown, answer.paused)", "noticeAfterLoss(end, problem.wasInside, message)", "cover={initialLobbyLoading && <EntryWait", "cover={entering && <OfficeEntryWait", "<InvitationGate", "onStay=", "<WayIn ", "savedLookText(", "language: personSettings.shown().language });"],
-  "../office/OfficeStage.tsx": ["withCampusNames(layout, say)", "walkablePlaces(named)", "layout={named}"],
+  "../OfficeApp.tsx": ["wayBack(", "if (back.notice) setEntryNotice(back.notice);\n    leaveAddress();", "noticeAtSignIn(shown, answer.paused)", "noticeAfterLoss(end, problem.wasInside, message)", "cover={initialLobbyLoading && <EntryWait", "cover={entering && <OfficeEntryWait", "<InvitationGate", "onStay=", "<WayIn ", "savedLookText(", "useOfficeCreationDraft(createOfficeDialogOpen)", "generatedLayout = creation.layout()", "creation.afterCreated()"],
+  "../workspace/useOfficeCreationDraft.ts": ["language: personSettings.shown().language", "draft.preview(latest.current)", "draft.submit(latest.current)"],
+  "../office/OfficeStage.tsx": ["withTenTeamNames(withCampusNames(layout, say), language)", "walkablePlaces(named, language)", "layout={named}"],
   "../settings/DeviceCheck.tsx": ["besideTalk(browserTrial, micInUse)", "background, micOn]", "<DeviceProblems faults={faults}", "{micOpen && <LevelMeter", "soundWord(true, lists.speakers.length)"],
   "../office/useDevices.ts": ["besideTalk(browserTrial", "trialListener({", "trialRuns(tried)", "background, micOn]"],
   "../PlatformSwitches.tsx": ["pressSwitch(enabled)", "<Question"],

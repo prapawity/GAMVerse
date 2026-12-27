@@ -1,0 +1,112 @@
+/* A short phone gives the open map or room form its middle area. Media elements stay mounted. */
+.f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+.f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] > .f-top,
+.f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] .f-faces-place { display: none; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] > .f-stage { grid-area: 1 / 1; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] > .f-bar { grid-area: 2 / 1; }
+
+/* A short desktop uses the space between the rail and media bar for the chosen room tool. */
+.f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-panel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  --panel-most: 100%;
+}
+.f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-panel > .k-panel { width: 100%; max-width: 100%; }
+.f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-faces-place,
+.f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-free,
+.f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-map-tools { visibility: hidden; }
+
+/* Share the four media buttons when a keyboard reduces only the visible viewport. */
+.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .k-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; gap: var(--s2); }
+.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .f-tools { display: contents; }
+.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .f-tools > :not(.is-danger),
+.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .f-me { display: none; }
+.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .f-tools > .is-danger { grid-area: 1 / 4; }
+.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .k-bar > .k-bar-btn { grid-row: 1; width: 100%; min-width: 0; padding-inline: 2px; font-size: clamp(18px, 5.625vw, var(--t-text)); }
+.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .k-bar-lines { grid-area: 2 / 1 / 3 / 5; width: auto; }
+
+/* Landscape keeps the active speaker beside the map. Media stays mounted. */
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) > .f-stage > .f-over { grid-template: minmax(0,1fr) / minmax(0,1fr) auto; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-free,
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-low,
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-speech { grid-area: 1 / 1; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-faces-place { grid-area: 1 / 2; width: 152px; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-faces-place:not(:has(.f-face.is-large)) { display: none; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone] .f-phone-faces { height: 100%; padding: 4px; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone] .f-phone-faces > .f-face { height: 100%; min-height: 0; aspect-ratio: auto; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone] .f-phone-row { display: none; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone].has-panel .f-panel { grid-area: 1 / 1 / -1 / -1; }
+/* Keep the menu entry visible for keyboard focus when its panel closes. */
+.f-frame.is-phone.is-low[data-numbered-teams][data-compact-phone][data-menu-open] { grid-template: auto minmax(0,1fr) auto / minmax(0,1fr); }
+.f-frame.is-phone.is-low[data-numbered-teams][data-compact-phone][data-menu-open] > .f-top { display: flex; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-compact-phone][data-menu-open] > .f-stage { grid-area: 2 / 1; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-compact-phone][data-menu-open] > .f-bar { grid-area: 3 / 1; }
+/* The menu's own scroll body leaves room for full buttons, including on a short phone. */
+.f-phone-menu-items { display: grid; flex: none; min-width: 0; gap: var(--s3); padding-bottom: var(--s3); }
+.f-phone-menu-items > p { overflow-wrap: anywhere; }
+.f-frame[data-numbered-teams][data-short-phone] .f-low:has(> .walk-pad) {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.f-frame[data-numbered-teams][data-short-phone] .f-map-tools { min-width: 0; max-width: 48%; align-self: flex-end; }
+.f-frame[data-numbered-teams][data-short-phone] .f-map-tools > [aria-disabled="true"] { display: none; }
+.f-frame[data-numbered-teams][data-short-phone] .f-phone-faces .k-tile > figcaption {
+  font-size: 18px;
+  padding: 2px 4px;
+  width: 100%;
+}
+.f-frame[data-numbered-teams][data-short-phone] .f-phone-faces .k-cut {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-height: 3.3em;
+}
+/* A complete audience sentence may wrap, including when large English words fill a phone. */
+.f-frame.is-phone[data-numbered-teams] .k-bar-lines { min-width: 0; max-width: 100%; }
+.f-frame.is-phone[data-numbered-teams] .k-bar-line { min-width: 0; max-width: 100%; }
+.f-frame.is-phone[data-numbered-teams] .k-bar-line > .k-slot { min-width: 0; grid-template-columns: minmax(0, 1fr); white-space: normal; overflow-wrap: anywhere; }
+
+/* Keep both pages of Chat inside the visible part of a narrow paired phone. */
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) {
+  position: fixed;
+  top: var(--composer-viewport-top);
+  left: 0;
+  width: 100%;
+  height: var(--composer-viewport-height);
+  grid-template: minmax(0,1fr) auto / minmax(0,1fr);
+}
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) > .f-top,
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) .f-faces-place { display: none; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) > .f-stage { grid-area: 1 / 1; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) > .f-bar { grid-area: 2 / 1; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) .f-over { grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) .f-panel { grid-area: 1 / 1; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-write) > header { flex-wrap: nowrap; gap: 8px; padding: 6px 8px; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-write) > header > .k-btn .k-icon { display: none; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-write) > header > h2 {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0;
+  font-size: var(--t-text);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-write) > header > .k-btn { flex: 0 0 auto; min-height: 48px; padding-inline: 6px; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-write) > .k-panel-body { min-height: 0; padding: 0 8px; overflow: auto; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-write) .k-note.is-empty > .k-icon { display: none; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-write) > footer { flex: 0 0 auto; padding: 6px 8px; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .f-write { width: 100%; flex-wrap: nowrap; gap: 8px; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .f-write > .k-field { flex: 1 1 0; order: 0; min-width: 0; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .f-write > .k-btn { flex: 0 0 auto; min-height: 48px; padding-inline: 8px; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .f-write textarea { field-sizing: fixed; height: 48px; min-height: 48px; max-height: 48px; padding: 6px 8px; overflow: auto; }
+
+/* On the shortest screens the list scrolls as a whole so the first contact has room above the page buttons. */
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-chat-preview) { overflow-y: auto; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-chat-preview) > .k-panel-body { min-height: 11.5rem; }
+
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-chat-preview) .k-page-turner { display: grid; grid-template-columns: auto auto; gap: 8px; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport] .k-panel:has(.f-chat-preview) .k-page-turner > p { grid-area: 1 / 1 / 2 / 3; }

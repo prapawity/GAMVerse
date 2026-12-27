@@ -1,0 +1,36 @@
+/* Only the creation form; other calm dialogs retain their layouts. */
+.calm-dialog:has(.office-create) { min-width: 0; max-width: calc(100vw - 1rem); }
+.calm-dialog:has(.office-create) > header { min-width: 0; }
+.calm-dialog:has(.office-create) > header h2 { min-width: 0; overflow-wrap: anywhere; }
+.calm-dialog:has(.office-create) > header h2 small { display: block; margin-top: 8px; }
+.office-create { min-width: 0; width: 100%; max-width: 100%; padding-bottom: 8px; box-sizing: border-box; }
+.office-create *, .office-create .calm-numbers > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.office-create .calm-numbers { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); }
+.office-create input, .office-create .k-field { width: 100%; max-width: 100%; }
+.office-create .k-choice .k-choice-row { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+.office-create .k-answer { height: auto; min-height: var(--target); align-items: flex-start; white-space: normal; }
+.office-create .k-words, .office-create .k-answer small { white-space: normal; overflow-wrap: anywhere; }
+.office-team-field { display: grid; gap: 4px; }
+.office-team-field > small { color: var(--ink-2); font-size: var(--t-text); }
+.office-team-pages { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 8px; }
+.office-team-pages p { text-align: center; overflow-wrap: anywhere; }
+.office-team-pages .k-btn { min-height: 48px; }
+.office-layout-map { position: relative; aspect-ratio: 1; background: var(--panel-2); border: 1px solid var(--edge); border-radius: var(--round); }
+.office-layout-map svg { position: absolute; width: 100%; height: 100%; }
+.office-layout-map rect { fill: var(--panel); stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.office-layout-map rect[data-kind="meeting"] { fill: var(--panel-2); stroke: var(--main); stroke-dasharray: 3 2; stroke-width: 2; }
+.office-layout-map > span { position: absolute; transform: translate(-50%,-50%); color: var(--ink); background: var(--panel); font-size: var(--t-text); font-weight: 700; line-height: 1.2; }
+.office-layout-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.office-layout-legend > span { display: inline-flex; align-items: center; gap: 8px; }
+.office-layout-legend i { width: 24px; height: 18px; border: 1px solid var(--ink); background: var(--panel); }
+.office-layout-legend i[data-kind="meeting"] { border: 2px dashed var(--main); background: var(--panel-2); }
+@media (max-width: 600px) {
+  .office-team-pages { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .office-team-pages p { grid-column: 1 / -1; grid-row: 1; }
+  .office-team-pages .k-btn { width: 100%; flex-direction: column; gap: 4px; padding-inline: 4px; }
+  .calm-dialog:has(.office-create) > header { align-items: flex-start; }
+}
+
+.office-layout-map .office-preview-path { fill: var(--edge); stroke: none; }
+.office-layout-map > .office-preview-square { border: 1px solid var(--ink); padding: 2px; }
+.office-layout-legend .office-preview-path { background: var(--edge); border: 0; }

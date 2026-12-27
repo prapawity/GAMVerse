@@ -77,3 +77,15 @@ test("a name is hidden by walls but not by a doorway", () => {
   assert.equal(sight.hidden("a", eye, eye, 50), true, "asked again only after a moment");
   assert.equal(sight.hidden("a", eye, eye, 1000), false);
 });
+
+for (const teamName of ["Customer experience HQ", "ฝ่ายบัญชีและการเงินกลาง"]) test(`paired entrances keep short bilingual meeting numbers beside ${teamName}`, async () => {
+  const { layout } = generateVillage({ teamCount: 10, peoplePerTeam: 14, variant: "ten-teams-fourteen", seed: 7, teamNames: Array(10).fill(teamName) });
+  const doors = houseDoors(layout, findHouses(layout));
+  for (let i = 1; i <= 10; i += 1) for (const [suffix, role] of [["-door-front", "Team"], ["-table-door-s", "Meeting room"]] as const) {
+    const saved = layout.doors.find(d => d.id === `team-${i}${suffix}`)!, wall = layout.walls.find(w => w.id === saved.wallId)!;
+    const door = doors.find(d => d.x === wall.x + saved.offset && d.z === wall.z)!;
+    assert(door, `${i}${suffix}`);
+    assert.equal(door.labels?.en, role === "Team" ? `Team ${String(i).padStart(2, "0")} · ${teamName}` : `Meeting ${String(i).padStart(2, "0")}`);
+    assert.equal(door.labels?.th, role === "Team" ? `ทีม ${String(i).padStart(2, "0")} · ${teamName}` : `ประชุม ${String(i).padStart(2, "0")}`);
+  }
+});

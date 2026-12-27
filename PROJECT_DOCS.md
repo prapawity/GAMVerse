@@ -5,6 +5,8 @@ The single project document: how the code works today and what is still open. Se
 
 ## Current implementation
 
+- The optional macOS client in `apps/macos` uses AppKit and a persistent WKWebView to open one configured HTTPS office. It shares the web client's controls, authenticated API and server authority. Its local build can include a public development CA for that origin only. No server credentials, local certificates or binary builds belong in version control.
+
 - Platform feature switches include `office_creation`, default on; the authenticated create-office API reads the current switch for every request and fails closed if it cannot read it. Only maintainers can change the switch.
 
 Occupied aircraft-style transporters rise an additional 0.65 m visually while using the existing server-authoritative ground movement and collision. Sword waves are cosmetic and do not extend the server-validated melee range.
@@ -131,6 +133,10 @@ PostgreSQL migrations are in `packages/server/migrations/` and applied by `initi
 Nothing is deleted because it was not used. `infra/housekeeping.ts` runs hourly in the API and removes ended sessions, old invitations, audit entries after two years, and offices 30 days after somebody deleted them. Deleting an office sets `archived_at` and `purge_after`; every query already hides archived offices, and the owner or a maintainer can bring one back. `offices/revisionStore.ts` copies the furniture or the map into `app_office_revisions` (migration `042`) in the transaction that replaces them: for full saves, map saves and changes of 10 items or more always, otherwise at most every 5 minutes. It keeps the newest 50 per kind, one per hour for two days and one per day for 30 days. Manage office lists all of them. Restoring one is itself kept as a change, and is refused like any other save while a maintainer has turned map or prop editing off. The two periods people are told (30 days each) live once in `packages/shared/src/officeHistory.ts`. Changes of members, invitations and the owner take the map lock and then the office lock (`offices/membershipLock.ts`), the order of a map save, and read the roles under them. Removing a member ends all open share links and one-time links of the office, whoever made them. Members can remove 50 items of others in 10 minutes (`offices/removalGuard.ts`). The owner of an office changes only through `offices/ownership.ts`; the trigger of migration `043` refuses every other way. Movement and presence snapshots stay in Colyseus room memory.
 
 The map carries two version numbers (migration `046`). `config_version` counts saves of the map and decides whether an editor's save is still current. `desks_version` counts changes of desk owners. Their sum orders everything the room sends about the map (`desksVersion` in the `office-map` message), so a claimed desk reaches everybody at once and never makes an unsaved map outdated.
+
+For a new Village, the exact selection of 140 people and 10 teams opts into the `ten-teams-fourteen` generator variant in `shared/src/village/tenTeams/`. The choice happens before rounding people per team. Generation without a variant retains the existing layout. The saved meeting floor, desk floor and door geometry identify the two destinations for each team. Each `team-N-table` meeting zone has its own public entrance, lock and voice boundary. Booking capacity comes from placed seats. Desk zones retain their `team-N-office-K` IDs.
+
+The creation dialog keeps one seed for the preview and submission of a draft. Renaming a team updates the visible name without rebuilding the geometry on every keystroke. On a saved paired village, display names for directions, signs and bookings come from `client/src/tenTeamLabels.ts`. They share team numbers and leave persisted room IDs and user names unchanged. Office and meeting signs are anchored to their own floors.
 
 Only the current office owner can use `/offices/:officeId/village` to preview, switch layouts or place a shelf item. The client sends the action, language and preview versions. The server rebuilds the destination using `offices/relocation` and the shared village generator. It checks map, desk, furniture, transfer, membership count and booking inputs under database locks. Existing desk IDs carry live ownership across both layouts. A missing occupied desk or a booked room without sufficient space stops the switch. Undoing a booking cancellation checks availability and capacity again. Changes reach the realtime room after commit.
 
@@ -314,6 +320,21 @@ The campus is a crewed ship in deep space .
 ### Current limitations and verification boundary
 
 Isolated authenticated three-profile browser checks with synthetic accounts and LiveKit verified camera-off rosters, virtual camera/microphone publishing, remote decoding, availability suppression and presentation changes without reconnecting. Production-component map fixtures covered up to 100 players. P13/P14 public-conversation and invitation checks passed. P15 checks verified locked entry, scoped knocks, admission/revocation, muted re-admission, stale-grant denial and actual old-JWT isolation to an abandoned empty room. Ten-minute wall-clock expiry and forced media-admin failure have focused test coverage but were not browser-simulated. Full reference parity, real hardware and live spotlight-revocation measurements remain pending. The existing Compose HTTPS certificate path remains unverified; the isolated loopback QA stack does not establish public deployment, external media/TURN reachability, multi-host scaling, restore drills or security-audit acceptance. Historical notes below can mention earlier unimplemented plans or older file paths; use the current source and this section for the present architecture.
+
+Two Chrome profiles in the ten-team village trial saw the same ten reservations for 14 people each. The server refused
+both a duplicate booking and a request for 15 people.
+Both profiles received audio in the same meeting. After the users went to separate meetings, neither profile received
+the other's audio. The visitor reconnected on the same session, returned to the correct voice zone and could reach the
+desks beside a locked meeting room. Unlocking the door let the visitor enter.
+
+Separate owner and member checks covered moving a Campus, a new village, a previously moved village and a restored office
+on a test database. The browser checks used synthetic media and simulated phone screens.
+
+The [load trial](https://github.com/prapawity/GAMVerse/pull/81) used 140 automated clients on one Mac for 15 minutes
+in the square and then 15 minutes in ten meetings of 14. All 140 arrived at their assigned seats. Nobody disconnected.
+The p95 simulation time stayed under 50 ms in both intervals. Ten Chrome processes hosted 14 voice connections
+each. Two participants per room sent test tones to the other 13. All 260 audio paths passed, with no audio from another
+room in the samples. This trial did not measure rendering on 140 devices.
 
 ## Open work
 

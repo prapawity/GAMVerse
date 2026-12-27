@@ -1,3 +1,4 @@
+import { personSettings } from "../../settings/browserSettings";
 import type { Offset } from "../controls/freeMiddle";
 import { spaceStarTile } from "../spaceBackdrop";
 import { propAnimationTick, setMap2dPropAnimationTick } from "./map2dPropAnimation";
@@ -109,6 +110,7 @@ export class Map2dRenderer {
   private names: ReturnType<typeof drawMap2dDynamic> = [];
   private readonly changes = new Map2dFrameChanges();
   private previousEditing = false;
+  private signLanguage = personSettings.shown().language;
   private doorAnimationFrame = 0;
   private lastSpriteAnimationDrawMs = Number.NEGATIVE_INFINITY;
   private heightSource: RoomLayout | null = null;
@@ -345,6 +347,8 @@ export class Map2dRenderer {
     state = { ...state, idleAnimationsEnabled: Boolean(state.idleAnimationsEnabled && !state.reduceMotion), presentation: state.layout?.ground ? "immersive" : map2dPresentationForScale(state.projection.pxPerM, Boolean(state.editing || state.editProps)) };
     const idleAnimationsChanged = state.idleAnimationsEnabled !== this.state?.idleAnimationsEnabled;
     this.state = state;
+    const language = personSettings.shown().language;
+    if (language !== this.signLanguage) { this.signLanguage = language; this.changes.invalidate(); }
     this.canvas.style.display = state.visible ? "block" : "none";
     if (!state.visible) {
       if (this.doorAnimationFrame) cancelAnimationFrame(this.doorAnimationFrame);

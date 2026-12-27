@@ -100,3 +100,7 @@ test("a mic that a loss has switched off is explained once: by the loss, not by 
   assert.deepEqual([ownMicNotice(facts, false)?.text, ownMicNotice(facts, true)?.text], ["sound.offInNewGroup", undefined]);
   assert.equal(ownMicNotice({ ...facts, stopped: "gone" }, true)?.text, "sound.gone", "a broken one is still told");
 });
+
+ test("walking to a numbered meeting says the actual meeting rather than a generic destination", () => {
+  assert.deepEqual(journeyMatter({ active:true, news:{kind:"walking"},problem:false, place:"Meeting room 10 · People" }),{kind:"walking",to:"Meeting room 10 · People"});
+});

@@ -32,3 +32,10 @@ test("missing or throwing storage never throws", () => {
   assert.equal(stashEntryRoute(INVITE, bad), false);
   assert.equal(takeEntryRoute(bad), null);
 });
+
+test("a character link survives sign-in without allowing arbitrary return paths", () => {
+  const storage = memory();
+  assert.ok(stashEntryRoute("/character", storage));
+  assert.equal(takeEntryRoute(storage), "/character");
+  assert.equal(stashEntryRoute("/character/other", storage), false);
+});

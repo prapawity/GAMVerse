@@ -20,11 +20,11 @@ const ASKED_FOR: Record<string, string[]> = {
 };
 test("the screens ask for the tested decisions", () => {
   for (const [file, calls] of Object.entries(ASKED_FOR)) {
-    const text = readFileSync(new URL(file, import.meta.url), "utf8");
+    const text = readFileSync(new URL(file, import.meta.url), "utf8").replaceAll("\r\n", "\n");
     for (const call of calls) assert.ok(text.includes(call), `${file} no longer has ${call}`);
   }
 });
 test("a notice ends with its reason: after signing in, and when an office is opened", () => {
-  const text = readFileSync(new URL("../OfficeApp.tsx", import.meta.url), "utf8");
+  const text = readFileSync(new URL("../OfficeApp.tsx", import.meta.url), "utf8").replaceAll("\r\n", "\n");
   for (const start of ["const completeSignIn = ", "const activateOffice = "]) assert.match(text.slice(text.indexOf(start)).split("\n  };")[0]!, /setEntryNotice\(null\)/, start);
 });

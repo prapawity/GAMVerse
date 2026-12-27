@@ -64,7 +64,7 @@ import { entryLinkOf } from "./workspace/officeEntryLink";
 import { savedLookText } from "./workspace/savedLook";
 import { SignInMethods } from "./auth/SignInMethods";
 import { parseSettingsReturn, type SettingsReturn } from "./auth/settingsReturn";
-import { FORGOT_ROUTE, isKnownAppRoute, resetTokenOf } from "./workspace/defaultAppRoute";
+import { CHARACTER_ROUTE, characterPage, FORGOT_ROUTE, resetTokenOf } from "./workspace/defaultAppRoute";
 import { useSignOutConfirmation } from "./workspace/useSignOutConfirmation";
 import { CreateOfficeDialog } from "./workspace/CreateOfficeDialog";
 import { useOfficeCreationDraft } from "./workspace/useOfficeCreationDraft";
@@ -117,8 +117,8 @@ import { AuthCard, type AuthSubmission } from "./auth/AuthCard";
 import { ManageOfficeDialog } from "./lobby/ManageOfficeDialog";
 import { SessionEndedPrompt } from "./auth/SessionEndedPrompt";
 import { GoogleSignupPage } from "./auth/GoogleSignupPage";
-import { browserSessionStorage, clearEntryRoute, peekEntryRoute, takeEntryRoute } from "./auth/entryRouteStash";
-import { capturePendingToken } from "./auth/pendingSignupToken";
+import { browserSessionStorage, clearEntryRoute, takeEntryRoute } from "./auth/entryRouteStash";
+import { initialAppRoute } from "./workspace/initialAppRoute";
 import { GOOGLE_SIGNUP_ROUTE } from "./auth/googleSignupRoute";
 import type { Map2dLocateRequest } from "../world/map2d/map2dInput";
 import { OfficeWorld } from "../world/OfficeWorld";
@@ -190,19 +190,7 @@ export function OfficeApp() {
   const pwaInstall = usePwaInstall();
   // Why the person is not where the address or the click should have led. Read before the address is replaced.
   const [entryNotice, setEntryNotice] = useState<EntryNotice | null>(() => noticeForAddress(window.location.pathname));
-  const [routePath, setRoutePath] = useState(() => {
-    const path = window.location.pathname;
-    // Strip the Google sign-up token from the address bar before anything else can read or log it.
-    if (path.replace(/\/+$/, "") === GOOGLE_SIGNUP_ROUTE) capturePendingToken(window.location, window.history);
-    // Coming back from Google to the landing page: resume the invite or share link the visitor started from.
-    if (path === "/") {
-      const resumed = peekEntryRoute(browserSessionStorage());
-      if (resumed) { window.history.replaceState(window.history.state, "", `${resumed}${window.location.search}`); return resumed; }
-    }
-    if (isKnownAppRoute(path)) return path;
-    window.history.replaceState(window.history.state, "", "/");
-    return "/";
-  });
+  const [routePath, setRoutePath] = useState(initialAppRoute);
   const [meetingEntry, setMeetingEntry] = useState(() => Boolean(getMeetingRouteOfficeId(window.location.pathname)));
   const [meetingTargetZoneId, setMeetingTargetZoneId] = useState(() => getMeetingRouteZoneId(window.location.search));
   const [meetingNotesOpen, setMeetingNotesOpen] = useState(false);
@@ -293,6 +281,7 @@ export function OfficeApp() {
   const connectionUsername = authUser?.username;
   const connectionOfficeId = activeOffice?.id;
   const hasCharacter = Boolean(authUser?.characterId);
+  const picker = characterPage(normalizedRoutePath, hasCharacter, maintainerPortal);
   /** The office this person has really been in since it was opened. Until then nothing in it works. */
   const [enteredOfficeId, setEnteredOfficeId] = useState<string | null>(null);
   const manualMovementRef = useRef(new ManualMovement());
@@ -529,11 +518,12 @@ export function OfficeApp() {
   /** Replaces the address without a trace in the history, because it led nowhere. */
   const leaveAddress = (path = "/") => { window.history.replaceState(null, "", path); setRoutePath(path); };
   useEffect(() => {
+    if (authUser && picker.openFromHome) { leaveAddress(CHARACTER_ROUTE); return; }
     const back = authUser && wayBack(normalizedRoutePath, authUser.role);
     if (!back) return;
     if (back.notice) setEntryNotice(back.notice);
     leaveAddress();
-  }, [authUser?.role, normalizedRoutePath]);
+  }, [authUser?.role, normalizedRoutePath, picker.openFromHome]);
 
   const completeSignIn = (user: AuthUser) => completeFreshSignIn(user, {
     resetPositions: () => { positionStorageEpochRef.current += 1; clearLastOfficePositions(); },
@@ -563,7 +553,7 @@ export function OfficeApp() {
   };
   const saveCharacter = async () => {
     const characterId = characterDraft;
-    if (!authUser || !characterId) return;
+    if (!authUser || !characterId || characterBusy) return;
     setCharacterBusy(true);
     setCharacterError(null);
     try {
@@ -572,6 +562,7 @@ export function OfficeApp() {
       setAuthUser((user) => user ? { ...user, characterId: result.characterId! } : user);
       roomRef.current?.send("character", characterId);
       if (characterDialogOpen) closeCharacterDialog(characterId);
+      if (routePathRef.current.replace(/\/+$/, "") === CHARACTER_ROUTE) leaveAddress();
     } catch (cause) {
       setCharacterError(plainText(cause, sayNow("figure.notSaved")));
     } finally {
@@ -979,7 +970,7 @@ export function OfficeApp() {
     setConnectionAttempt(attempt => attempt + 1);
   };
 
-  const officesLoad = usePatientLoad(authReady && connectionUsername ? connectionUsername : null, (signal) => loadArrival<Office, OfficeInvite>({
+  const officesLoad = usePatientLoad(authReady && !picker.show && connectionUsername ? connectionUsername : null, (signal) => loadArrival<Office, OfficeInvite>({
     endpoint, path: routePathRef.current, origin: window.location.origin, username: connectionUsername!, savedOfficeId: localStorage.getItem("gammyverse.activeOfficeId"), signal,
   }), (arrival) => {
     setOffices(arrival.offices); setInvites(arrival.invites); setLobbyError(null);
@@ -1587,7 +1578,9 @@ export function OfficeApp() {
   }
 
   // Without a character the office refuses everybody, also the people who look after GAMVerse; their own pages work without one.
-  if (!authUser.characterId && !maintainerPortal) return <FirstFigure endpoint={endpoint} shown={characterDraft ?? DEFAULT_CHARACTER_ID} chosen={characterDraft} busy={characterBusy} error={characterError} maintainer={authUser.role === "maintainer"} onChoose={setCharacterDraft} onGoOn={() => void saveCharacter()} />;
+  if (picker.show) return <FirstFigure endpoint={endpoint} current={authUser.characterId}
+    onCancel={hasCharacter ? () => { setCharacterDraft(authUser.characterId); setCharacterError(null); leaveAddress(); } : undefined}
+    shown={characterDraft ?? DEFAULT_CHARACTER_ID} chosen={characterDraft} busy={characterBusy} error={characterError} maintainer={authUser.role === "maintainer"} onChoose={setCharacterDraft} onGoOn={() => void saveCharacter()} />;
 
   const checkedOffice = activeOffice ?? pendingOfficeEntry?.office;
   const deviceCheck: DeviceCheckProps = { line: checkedOffice && { place: { endpoint, officeId: checkedOffice.id }, inTalk: voiceConnected || privateVoiceConnected || proximityVoiceConnected }, camera: cameraDeviceId, mic: audioDevicePreferences.inputDeviceId, speaker: audioDevicePreferences.outputDeviceId, background: cameraBackgroundMode, lessNoise: noiseReductionEnabled, noiseFallback, micOn: microphoneFacts.held, micInUse: microphoneCare.inUse,

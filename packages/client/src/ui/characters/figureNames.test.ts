@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { characterLabel } from "../../assets/characterNames";
 import { characterGroups } from "./characterGroups";
-import { thaiFigureName } from "./figureNames";
+import { figureNameParts, thaiFigureName } from "./figureNames";
 
 const ENGLISH = /[A-Za-z]/, OWN_NAMES = ["Captain Odell", "Chef Hugo", "Dr. Jennifer", "Grandma Elin", "Grandpa Theo"];
 
@@ -23,4 +23,9 @@ test("the own name of a figure stays, and an unknown name stays whole", () => {
   assert.equal(thaiFigureName("Bram · Lighthouse keeper"), "Bram · คนเฝ้าประภาคาร");
   assert.equal(thaiFigureName("Ava"), "Ava");
   assert.equal(thaiFigureName("Nobody · Unheard of"), "Nobody · Unheard of");
+});
+
+test("the tile can omit the occupation without cutting a multi-word name", () => {
+  assert.deepEqual(figureNameParts("Captain Odell"), { name: "Captain Odell", occupation: "" });
+  assert.deepEqual(figureNameParts("Bram · คนเฝ้าประภาคาร"), { name: "Bram", occupation: "คนเฝ้าประภาคาร" });
 });

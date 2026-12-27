@@ -44,6 +44,6 @@ export function EntrySettings() {
     document.addEventListener("keydown", leave);
     return () => { document.removeEventListener("pointerdown", leave); document.removeEventListener("keydown", leave); };
   }, [open]);
-  return <div ref={place} className="e-letters"><Button icon="settings" opens={open} word={say("entry.lettersAndLanguage")} after={<span lang={other}>{other === "th" ? "ภาษา" : "Language"}</span>} onPress={() => setOpen(!open)} />
+  return <div ref={place} className="e-letters" data-hint={say("entry.lettersAndLanguage")}><Button icon="settings" opens={open} label={say("entry.lettersAndLanguage")} word={say("entry.lettersAndLanguage")} after={<span lang={other}>{other === "th" ? "ภาษา" : "Language"}</span>} onPress={() => setOpen(!open)} />
     {open && <div className="e-letters-sheet"><LetterChoice short /><LanguageChoice /><LightSetting /></div>}</div>;
 }

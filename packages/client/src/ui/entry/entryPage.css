@@ -1,4 +1,6 @@
 @import "./wayIn.css";
+@import "../auth/authCard.css";
+@import "../characters/FirstFigure.css";
 /* The pages before the office: the dark frame of the app and one light sheet. Everything counts in rem, so it grows with the letters. */
 :root {
   --e-card-w: 30rem;

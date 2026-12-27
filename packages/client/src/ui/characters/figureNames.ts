@@ -44,3 +44,9 @@ export function thaiFigureName(name: string): string {
   return `${THAI_WHOLE[own] ?? own}${DOT}${THAI_WORK[work] ?? work}`;
 }
 export const figureName = (name: string): string => personSettings.shown().language === "th" ? thaiFigureName(name) : name;
+
+/** Tiles show the name; the preview and accessible label retain the occupation. */
+export function figureNameParts(label: string): { name: string; occupation: string } {
+  const at = label.indexOf(DOT);
+  return at < 0 ? { name: label, occupation: "" } : { name: label.slice(0, at), occupation: label.slice(at + DOT.length) };
+}

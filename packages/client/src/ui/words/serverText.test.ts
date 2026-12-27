@@ -35,7 +35,7 @@ const INTERNAL = /PostgreSQL|requires? the database|Suspension status|Origin is|
 test("every sentence that the server says to people has Thai", () => {
   const root = new URL("../../../../server/src/", import.meta.url), missing: string[] = [];
   for (const file of readdirSync(root, { recursive: true, encoding: "utf8" })) {
-    if (!file.endsWith(".ts") || file.endsWith(".test.ts") || NOT_FOR_PEOPLE.test(file)) continue;
+    if (!file.endsWith(".ts") || file.endsWith(".test.ts") || NOT_FOR_PEOPLE.test(file.replaceAll("\\", "/"))) continue;
     for (const [, sentence] of readFileSync(new URL(file, root), "utf8").matchAll(/"([A-Z][^"\n]{8,}[.!?])"/g)) if (!INTERNAL.test(sentence!) && !THAI.test(th(sentence!))) missing.push(`${file}: ${sentence}`);
   }
   assert.deepEqual(missing, []);

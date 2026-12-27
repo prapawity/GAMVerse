@@ -58,19 +58,22 @@ export function AuthCard({ endpoint, mode, onModeChange, invitation, username, b
   };
   const change = () => { setProblem(null); setGoogleError(null); onModeChange(register ? "login" : "register"); };
 
-  return <EntryCard title={say(register ? "who.registerTitle" : "who.signInTitle")} onSubmit={() => void submit()}
-    sub={invitation ? <><strong>{invitation}</strong> {say(config.registration ? "who.invited" : "who.invitedOnly")}</> : say(register ? "who.registerText" : "who.signInText")}>
-    {googleError && <EntryProblem text={googleError} />}
-    {register ? <NameFields entry={names} onChange={setNames} displayRef={fields.displayName} usernameRef={fields.username} />
-      : <TextField label={say("who.signInName")} inputRef={fields.username} autoComplete="username" exact maxLength={USERNAME_MAX_CHARACTERS} value={names.username} onChange={(name) => setNames(withUsername(names, name))} />}
-    <PasswordField label={say("who.password")} help={register ? ACCOUNT_WORDS.passwordRule : undefined} autoComplete={register ? "new-password" : "current-password"} inputRef={fields.password} value={password} onChange={setPassword} />
-    {problem && <EntryProblem text={problem.problem} />}
-    {problem?.suggestion && <Button icon="tick" word={say("who.take", { name: problem.suggestion })} onPress={() => { setNames(withUsername(names, problem.suggestion!)); setProblem(null); }} />}
-    <Button wide submit kind="main" busy={busy} word={busy ? say("who.wait") : say(register ? "who.register" : "entry.signIn")} />
-    {config.google && <><div className="e-or" role="separator">{say("who.or")}</div><GoogleSignInButton endpoint={endpoint} disabled={busy} /></>}
-    <div className="e-buttons">
-      {config.registration && <Button wide word={say(register ? "who.haveAccount" : "entry.newHere")} onPress={change} />}
-      {!register && <Button wide word={say("entry.forgot")} onPress={() => onForgot(names.username.trim())} />}
-    </div>
-  </EntryCard>;
+  return <>
+    <EntryCard className={register ? "auth-card is-register" : "auth-card"} title={say(register ? "who.registerTitle" : "who.signInTitle")} onSubmit={() => void submit()}
+      sub={invitation ? <><strong>{invitation}</strong> {say(config.registration ? "who.invited" : "who.invitedOnly")}</> : register ? undefined : say("who.signInText")}>
+      {googleError && <EntryProblem text={googleError} />}
+      {register ? <NameFields compact entry={names} onChange={setNames} displayRef={fields.displayName} usernameRef={fields.username} />
+        : <TextField label={say("who.signInName")} inputRef={fields.username} autoComplete="username" exact maxLength={USERNAME_MAX_CHARACTERS} value={names.username} onChange={(name) => setNames(withUsername(names, name))} />}
+      <PasswordField key={register ? "register" : "login"} iconOnly label={say("who.password")} help={register ? ACCOUNT_WORDS.passwordRule : undefined} autoComplete={register ? "new-password" : "current-password"} inputRef={fields.password} value={password} onChange={setPassword} />
+      {problem && <EntryProblem text={problem.problem} />}
+      {problem?.suggestion && <Button icon="tick" word={say("who.take", { name: problem.suggestion })} onPress={() => { setNames(withUsername(names, problem.suggestion!)); setProblem(null); }} />}
+      <Button wide submit kind="main" busy={busy} word={busy ? say("who.wait") : say(register ? "who.register" : "entry.signIn")} />
+      {config.google && <><div className="e-or" role="separator">{say("who.or")}</div><GoogleSignInButton endpoint={endpoint} disabled={busy} /></>}
+      <div className="e-buttons">
+        {config.registration && <Button wide busy={busy} word={say(register ? "who.haveAccount" : "who.register")} onPress={change} />}
+        {!register && <Button wide busy={busy} word={say("entry.forgot")} onPress={() => onForgot(names.username.trim())} />}
+      </div>
+    </EntryCard>
+    <footer className="auth-credit" lang="en">created by Prapawity</footer>
+  </>;
 }

@@ -58,23 +58,42 @@ function Picture({ source, label }: { source: string | null; label: string }) {
     </div>
   );
 }
-function ThreePicture({
+const SLOW_PREVIEW_MS = 8000;
+
+function LoadingNotice() {
+  const say = useWords();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_PREVIEW_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <p className="figure-preview-loading" role="status">
+      {say(slow ? "figure.slow3d" : "figure.opening3d")}
+    </p>
+  );
+}
+
+function PreviewStage({
+  phase,
   renderer: Renderer,
   characterId,
   endpoint,
   label,
   fallbackImage,
   retry,
-}: Props & { renderer: Renderer; retry(): void }) {
+}: Props & { phase: "picture" | "opening" | "loaded" | "error"; renderer: Renderer | null; retry(): void }) {
   const say = useWords(),
     [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const loading = phase === "opening" || (phase === "loaded" && state === "loading");
   return (
     <>
       <div
+        aria-busy={loading}
         className={`character-preview-stage figure-preview-stage${state === "ready" ? " is-ready" : ""}`}
       >
         <Picture source={fallbackImage} label={label} />
-        {state !== "error" && (
+        {Renderer && state !== "error" && (
           <div className="figure-preview-engine">
             <RendererBoundary onError={() => setState("error")}>
               <Renderer
@@ -88,9 +107,9 @@ function ThreePicture({
           </div>
         )}
       </div>
-      {state === "loading" && <p role="status">{say("figure.opening3d")}</p>}
-      {state === "ready" && <p>{say("figure.turn")}</p>}
-      {state === "error" && (
+      {loading && <LoadingNotice />}
+      {state === "ready" && <p className="figure-preview-hint">{say("figure.turn")}</p>}
+      {(phase === "error" || state === "error") && (
         <div className="figure-preview-feedback" role="alert">
           <p>{say("figure.failed3d")}</p>
           <Button word={say("figure.retry3d")} icon="turn" onPress={retry} />
@@ -114,33 +133,13 @@ export function CharacterPreview(props: Props) {
     <section className="figure-preview" aria-label={props.label}>
       <div className="figure-preview-summary">
         <div className="figure-preview-view">
-          {state.renderer ? (
-            <ThreePicture
-              key={`${props.characterId}:${props.endpoint}:${state.attempt}`}
-              {...props}
-              renderer={state.renderer}
-              retry={() => void request.open()}
-            />
-          ) : (
-            <>
-              <div className="character-preview-stage figure-preview-stage">
-                <Picture source={props.fallbackImage} label={props.label} />
-              </div>
-              {state.phase === "opening" && (
-                <p role="status">{say("figure.opening3d")}</p>
-              )}
-              {state.phase === "error" && (
-                <div className="figure-preview-feedback" role="alert">
-                  <p>{say("figure.failed3d")}</p>
-                  <Button
-                    word={say("figure.retry3d")}
-                    icon="turn"
-                    onPress={() => void request.open()}
-                  />
-                </div>
-              )}
-            </>
-          )}
+          <PreviewStage
+            key={`${props.characterId}:${props.endpoint}:${state.attempt}:${state.view}`}
+            {...props}
+            phase={state.phase}
+            renderer={state.renderer}
+            retry={() => void request.open()}
+          />
         </div>
         {props.children && (
           <div className="figure-preview-copy">{props.children}</div>
@@ -155,8 +154,8 @@ export function CharacterPreview(props: Props) {
           else if (state.view !== "3d") void request.open();
         }}
         answers={[
-          { value: "2d", icon: "map", word: say("figure.picture2d") },
-          { value: "3d", icon: "eye", word: say("figure.view3d") },
+          { value: "2d", word: "2D" },
+          { value: "3d", word: "3D" },
         ]}
       />
     </section>

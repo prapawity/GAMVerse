@@ -11,7 +11,7 @@ before(() => personSettings.change({ language: "th" }));
 after(() => personSettings.change({ language }));
 
 /** Names that are the same in every language, and the languages by their own names. */
-const NAMES = /GAMVerse|GAM|Verse|Google|Wi-Fi|English|Language|GLB|somsri|manee/g;
+const NAMES = /created by Prapawity|GAMVerse|GAM|Verse|Google|Wi-Fi|English|Language|GLB|somsri|manee/g;
 /** What a person reads or hears: the texts between the tags and the ones for screen readers. */
 const words = (element: React.ReactElement) => {
   const html = renderToStaticMarkup(element);
@@ -29,6 +29,7 @@ test("every page before the office speaks Thai when the person does", async () =
   const card = (mode: "login" | "register") => React.createElement(AuthCard, { endpoint: "", mode, onModeChange: nothing, invitation: null, username: "somsri", busy: false, onForgot: nothing, onSubmit: async () => null });
   inThai("sign in", React.createElement(EntryPage, null, card("login")));
   inThai("register", card("register"));
+  assert.match(words(card("register")), /ลงทะเบียน[\s\S]*ชื่อที่แสดง[\s\S]*มีบัญชีแล้ว/);
   inThai("forgotten password", React.createElement(ForgotPasswordPage, { endpoint: "", username: "somsri", onBack: nothing }));
   inThai("dead invitation", React.createElement(InvitationAnswer, { invitation: { valid: false }, onSignIn: nothing, children: () => null }));
   inThai("dead link", React.createElement(DeadResetLink, { onForgot: nothing, onSignIn: nothing }));

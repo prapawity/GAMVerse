@@ -1,0 +1,162 @@
+/* The landscape stays in place as taller forms scroll. Keep other entry routes independent. */
+.e-page:has(.auth-card) {
+  --auth-width: min(100%, 26rem);
+  --auth-shade: linear-gradient(100deg, #061735ae, #081d3a38 52%, #06173578);
+  position: relative;
+  isolation: isolate;
+  overflow-y: auto;
+  background: var(--frame);
+}
+.e-page:has(.auth-card)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--auth-shade), url("/assets/auth/office-wide.webp") center / cover no-repeat;
+}
+:root[data-theme="evening"] .e-page:has(.auth-card) {
+  --auth-shade: linear-gradient(110deg, #04112cd9, #0b184993, #05112bc9);
+}
+.e-page:has(.auth-card) > .e-top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  padding: clamp(20px, 3vw, 52px) 4vw;
+  background: transparent;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.e-page:has(.auth-card) .e-brand {
+  position: absolute;
+  top: 50dvh;
+  left: 7vw;
+  transform: translateY(-50%);
+  gap: clamp(12px, 1.2vw, 22px);
+  filter: drop-shadow(0 4px 12px #081638b0);
+}
+.e-page:has(.auth-card) .e-top .brand-mark {
+  width: clamp(60px, 6vw, 100px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 24%;
+  box-shadow: 0 0 0 2px #ffffff88;
+}
+.e-page:has(.auth-card) .e-top .brand-wordmark {
+  font-size: clamp(34px, 3.9vw, 76px);
+  letter-spacing: -.045em;
+  text-shadow: 0 3px 0 #0c245a;
+}
+.e-page:has(.auth-card) .e-top .brand-wordmark-verse { color: #90ffdc; }
+.e-page:has(.auth-card) .e-tools { width: auto; margin-inline-start: auto; pointer-events: auto; }
+.e-page:has(.auth-card) .e-letters-sheet {
+  max-height: calc(100dvh - 9rem);
+  overflow: auto;
+}
+.e-page:has(.auth-card) > .e-middle {
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  padding: 52px 0 0;
+  gap: 12px;
+  overflow: visible;
+}
+.e-page:has(.auth-card) > .e-middle > :is(.auth-card, .e-notice) {
+  width: min(45%, 26rem);
+  margin-left: auto;
+  margin-right: max(8vw, 80px);
+}
+.e-page:has(.auth-card) > .e-middle::after { order: 1; }
+.auth-credit {
+  order: 2;
+  width: 100%;
+  padding: 14px 0;
+  text-align: center;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: white;
+  background: linear-gradient(transparent, #06142de0 30%, #06142def);
+}
+.e-page:has(.auth-card) .e-letters > .k-btn {
+  width: 52px;
+  min-height: 52px;
+  padding: 8px;
+  border: 1px solid #ffffff99;
+  border-radius: 14px;
+  background: #101c30e6;
+  color: white;
+}
+.e-page:has(.auth-card) .e-letters > .k-btn:hover { background: var(--frame-2); }
+.e-page:has(.auth-card) .e-letters > .k-btn > :not(.k-icon) { display: none; }
+.e-page:has(.auth-card) .e-top .k-btn:focus-visible { outline-color: var(--focus); }
+.e-page:has(.auth-card) .e-letters::after,
+.auth-icon-hint {
+  position: absolute;
+  z-index: 6;
+  width: max-content;
+  max-width: min(20rem, 80vw);
+  padding: .5rem .75rem;
+  border-radius: .5rem;
+  background: var(--ink);
+  color: var(--panel);
+  font: 500 1rem/1.5 var(--font);
+  white-space: normal;
+  pointer-events: none;
+  visibility: hidden;
+}
+.e-page:has(.auth-card) .e-letters::after { content: attr(data-hint); top: calc(100% + .5rem); right: 0; }
+.e-page:has(.auth-card) .e-letters:has(> .k-btn[aria-expanded="false"]:is(:hover, :focus-visible))::after,
+.auth-password-toggle:hover .auth-icon-hint,
+.auth-password-toggle:focus-visible .auth-icon-hint { visibility: visible; }
+
+.e-card.auth-card { width: var(--auth-width); border-radius: 20px; box-shadow: 0 16px 54px #03122f52; }
+.auth-card .e-card-body { padding: clamp(20px, 2vw, 30px); gap: 14px; }
+.e-card.auth-card h1 { font-size: 1.875rem; line-height: 1.35; letter-spacing: -.02em; }
+.auth-card .e-card-body > h1 + p { margin-top: -8px; }
+.auth-card .k-help { font-size: 1rem; }
+.auth-card .k-btn, .auth-card .k-field { border-radius: 12px; }
+.auth-card .e-buttons { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; }
+.auth-card .e-buttons > .k-btn { width: auto; padding: .5rem 0; border-color: transparent; background: none; color: var(--main); text-decoration: underline; text-underline-offset: .2em; }
+.auth-card .e-buttons > .k-btn:hover { color: var(--ink); }
+.auth-card .e-buttons > .k-btn[aria-disabled="true"] { border-color: var(--edge); padding-inline: .5rem; }
+.auth-password-toggle {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: stretch;
+  min-width: 3.25rem;
+  min-height: 3.25rem;
+  margin: 0;
+  border: 0;
+  border-radius: .65rem;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.auth-password-toggle:hover { background: var(--panel-2); }
+.auth-password-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.auth-icon-hint { bottom: calc(100% + .5rem); right: 0; }
+
+/* Registration keeps its extra name fields compact while retaining full-size controls. */
+.auth-card.is-register .k-btn.is-main { --main-2: var(--ink); }
+.auth-card.is-register .e-card-body { padding: clamp(20px, 1.5vw, 24px); gap: 12px; }
+.auth-card.is-register :is(.k-text-field, .k-field, .k-btn) { font-size: 1.125rem; }
+.auth-card.is-register .k-help,
+.auth-card.is-register .e-card-body > h1 + p { font-size: 1rem; font-weight: 400; line-height: 1.45; }
+.auth-card.is-register :is(.k-field, .k-btn, .auth-password-toggle) { min-height: max(50px, 3.125rem); }
+.auth-card.is-register .e-buttons { justify-content: center; margin-top: -4px; }
+.auth-card.is-register .e-buttons > .k-btn { text-align: center; }
+
+@media (max-width: 1100px), (max-height: 780px) {
+  .e-page:has(.auth-card) > .e-middle { padding-top: 72px; }
+  .e-page:has(.auth-card) > .e-top { padding-block: 20px; }
+}
+@media (max-width: 800px) {
+  .e-page:has(.auth-card)::before { background-image: var(--auth-shade), url("/assets/auth/office.webp"); }
+  .e-page:has(.auth-card) > .e-top { position: relative; padding: 20px 16px; gap: 8px; align-items: center; }
+  .e-page:has(.auth-card) .e-brand { position: static; transform: none; }
+  .e-page:has(.auth-card) .e-top .brand-wordmark { font-size: clamp(24px, 7.5vw, 38px); }
+  .e-page:has(.auth-card) .e-top .brand-mark { width: 48px; }
+  .e-page:has(.auth-card) > .e-middle { padding: 0; }
+  .e-page:has(.auth-card) > .e-middle > :is(.auth-card, .e-notice) { width: min(calc(100% - 24px), 26rem); margin-inline: auto; }
+  .auth-card .e-card-body { padding: 20px; gap: 12px; }
+}

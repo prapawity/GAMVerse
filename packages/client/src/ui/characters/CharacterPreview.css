@@ -14,3 +14,39 @@
 .figure-preview-feedback { display: grid; justify-items: start; gap: var(--s2); }
 .figure-preview > .k-choice.is-tabs > .k-choice-row { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--s2); }
 .figure-preview > .k-choice.is-tabs .k-answer { border: var(--edge-w) solid var(--edge); }
+.figure-preview-view { position: relative; }
+.figure-preview-view .figure-preview-loading,
+.figure-preview-view .figure-preview-hint,
+.figure-preview-view .figure-preview-feedback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  text-align: center;
+  overflow: auto;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel-2) 86%, transparent);
+}
+.figure-preview-view .figure-preview-loading::before {
+  content: "";
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-bottom: 6px;
+  border: 3px solid var(--edge);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: preview-spin .85s linear infinite;
+}
+.figure-preview-view .figure-preview-hint {
+  inset: auto 0 0;
+  pointer-events: none;
+  animation: preview-hint 3s forwards;
+}
+@keyframes preview-spin { to { transform: rotate(360deg); } }
+@keyframes preview-hint { 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .figure-preview-view .figure-preview-loading::before { animation: none; }
+}

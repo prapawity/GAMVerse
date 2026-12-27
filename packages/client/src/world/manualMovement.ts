@@ -1,11 +1,7 @@
 import { ManualCollision } from "./manualCollision";
+import { replayManualRuns, paceManualTarget } from "./manualReplay";
 import {
   InputSendGate,
-  INPUT_HEARTBEAT_INTERVAL_MS,
-  movePlayer,
-  travelSpeedMps,
-  zoneAtWithExitMargin,
-  ghostCollisionWorld,
   SIT_EVENT,
   isJourneyStatus,
   type MovementInput,
@@ -15,8 +11,7 @@ import {
 } from "@gammyverse/shared";
 
 export const MANUAL_PREDICTION_LIMIT_MS = 1200;
-const PREDICTION_STEP_MS = 25,
-  MAX_TRAIL_COUNT = 96,
+const MAX_TRAIL_COUNT = 96,
   CORRECTION_RETAIN_MS = 300,
   BACKLOG_CORRECTION_WAIT_MS = 300;
 type Command = {
@@ -73,13 +68,14 @@ export class ManualMovement {
   private shown: Position | null = null;
   private stopSeq = 0;
   private ack = 0;
-  private acknowledgedCommand: Command | undefined;
   private stopPosition: Position | null = null;
   private correctionUntilMs = 0;
   private behindSinceMs: number | null = null;
   private readonly collision = new ManualCollision();
   private world: WorldConfig | undefined;
   private latestMovingSeq = 0;
+  private presentedAtMs: number | null = null;
+  private presentedCommand: Command | undefined;
 
   reset(session: string | null = null): void {
     this.gate = new InputSendGate();
@@ -147,11 +143,12 @@ export class ManualMovement {
     this.shown = null;
     this.stopSeq = 0;
     this.ack = 0;
-    this.acknowledgedCommand = undefined;
     this.stopPosition = null;
     this.correctionUntilMs = 0;
     this.behindSinceMs = null;
     this.latestMovingSeq = 0;
+    this.presentedAtMs = null;
+    this.presentedCommand = undefined;
   }
   send(
     room: InputRoom | null | undefined,
@@ -234,7 +231,6 @@ export class ManualMovement {
     const ack = own.lastMoveSeq ?? 0;
     const acknowledged = this.trail.findIndex((one) => one.seq === ack);
     if (acknowledged >= 0) {
-      this.acknowledgedCommand = this.trail[acknowledged];
       this.trail.splice(0, acknowledged + 1);
       this.ack = ack;
     }
@@ -244,8 +240,12 @@ export class ManualMovement {
       this.stopSeq !== 0 &&
       this.ack !== this.stopSeq &&
       nowMs - this.latest.atMs <= MANUAL_PREDICTION_LIMIT_MS;
-    if (stopped && !this.stopPosition)
-      this.stopPosition = this.replay(own, layout, this.latest.atMs);
+    if (stopped && !this.stopPosition) {
+      // Freeze what was already presented; a newly arrived old snapshot must not
+      // rebuild a different release endpoint before the stop is acknowledged.
+      this.stopPosition =
+        this.shown ?? this.replay(own, layout, this.latest.atMs);
+    }
     let target = waitingForStop
       ? this.stopPosition!
       : this.replay(own, layout, nowMs);
@@ -261,7 +261,16 @@ export class ManualMovement {
       if (nowMs - this.behindSinceMs < BACKLOG_CORRECTION_WAIT_MS)
         target = shown;
     } else this.behindSinceMs = null;
+    if (!stopped && this.shown && this.presentedAtMs !== null && this.presentedCommand &&
+        this.presentedCommand.input.x === this.latest.input.x &&
+        this.presentedCommand.input.z === this.latest.input.z &&
+        this.presentedCommand.ghost === this.latest.ghost) {
+      target = paceManualTarget(this.shown, target, this.latest.input, this.latest.ghost,
+        Boolean(own.rollingChair), layout, this.world, nowMs - this.presentedAtMs);
+    }
     this.shown = target;
+    this.presentedAtMs = nowMs;
+    this.presentedCommand = this.latest;
     if (stopped && !waitingForStop) {
       this.correctionUntilMs ||= nowMs + CORRECTION_RETAIN_MS;
       if (nowMs >= this.correctionUntilMs) {
@@ -276,43 +285,6 @@ export class ManualMovement {
     });
   }
   private replay(own: Walker, layout: RoomLayout, nowMs: number): Position {
-    const world = this.world!,
-      room = zoneAtWithExitMargin(own, layout.zones)?.id;
-    let place: Position = { x: own.x, z: own.z };
-    const commands = this.acknowledgedCommand
-      ? [this.acknowledgedCommand, ...this.trail]
-      : this.trail;
-    for (let at = 0; at < commands.length; at++) {
-      const command = commands[at]!,
-        endMs = Math.min(
-          nowMs,
-          commands[at + 1]?.atMs ?? nowMs,
-          command === this.acknowledgedCommand
-            ? command.atMs + INPUT_HEARTBEAT_INTERVAL_MS
-            : Infinity,
-        );
-      if (!moving(command.input)) continue;
-      const speed = travelSpeedMps(
-        world.movementSpeed,
-        false,
-        Boolean(own.rollingChair),
-      );
-      const config = {
-        ...(command.ghost ? ghostCollisionWorld(world) : world),
-        movementSpeed: speed,
-      };
-      const fromMs = Math.max(command.atMs, nowMs - MANUAL_PREDICTION_LIMIT_MS);
-      for (let ms = fromMs; ms < endMs; ms += PREDICTION_STEP_MS) {
-        const next = movePlayer(
-          place,
-          command.input,
-          Math.min(PREDICTION_STEP_MS, endMs - ms) / 1000,
-          config,
-        );
-        if (zoneAtWithExitMargin(next, layout.zones)?.id !== room) return place;
-        place = next;
-      }
-    }
-    return place;
+    return replayManualRuns(own, this.trail, layout, this.world!, nowMs, MANUAL_PREDICTION_LIMIT_MS);
   }
 }

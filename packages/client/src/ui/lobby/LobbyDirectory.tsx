@@ -16,19 +16,13 @@ import {
 import { DeletedOffices } from "./DeletedOffices";
 import { OfficeIdChip } from "./OfficeIdChip";
 import { useLobbyCollection } from "./useLobbyCollection";
+import type { OfficeInvite } from "./acceptInvitation";
 
 type Office = {
   id: string;
   name: string;
   ownerUsername: string;
   role: "owner" | "admin" | "user" | "maintainer";
-};
-type Invite = {
-  id: string;
-  officeId: string;
-  officeName: string;
-  inviter: string;
-  role: "admin" | "user";
 };
 export type LobbyDirectoryProps = {
   endpoint: string;
@@ -42,7 +36,7 @@ export type LobbyDirectoryProps = {
   onManage(office: Office): void;
   onOfficesChanged(): void;
   onShareOffice(office: Office): void;
-  onAccept(inviteId: string): void;
+  onAccept(invite: OfficeInvite): void;
 };
 function OfficesPanel({ props }: { props: LobbyDirectoryProps }) {
   const say = useWords(),
@@ -115,7 +109,7 @@ function OfficesPanel({ props }: { props: LobbyDirectoryProps }) {
 }
 function InvitationsPanel({ props }: { props: LobbyDirectoryProps }) {
   const say = useWords(),
-    collection = useLobbyCollection<Invite>(
+    collection = useLobbyCollection<OfficeInvite>(
       props.endpoint,
       "/office-invites",
       "invites",
@@ -148,9 +142,10 @@ function InvitationsPanel({ props }: { props: LobbyDirectoryProps }) {
                 <OfficeIdChip officeId={invite.officeId} />
                 <Button
                   icon="right"
-                  word={say("maint.accept")}
+                  word={say("lobby.accept")}
+                  label={say("lobby.acceptName", { office: invite.officeName })}
                   busy={props.busy}
-                  onPress={() => props.onAccept(invite.id)}
+                  onPress={() => props.onAccept(invite)}
                 />
               </li>
             ))}

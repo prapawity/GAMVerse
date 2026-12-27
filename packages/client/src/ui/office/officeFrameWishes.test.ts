@@ -109,6 +109,14 @@ test("while I speak to everybody the one mic button switches that mic, also wher
   assert.deepEqual(log, ["air mic true", "air mic false", "voice.mic false", "air camera false", "voice.camera false", "air share false", "voice.share false"]);
 });
 
+test("the dock opens the existing toy box and Menu still controls zoom", () => {
+  const { wishes, log } = office();
+  wishes.openToys();
+  wishes.zoom(1);
+  wishes.zoom(-1);
+  assert.deepEqual(log, ["map.openToys", "map.zoom 1", "map.zoom -1"]);
+});
+
 test("the chair button asks the server for a mode without moving or changing local state", () => {
   const { log, wishes } = office();
   wishes.setChairRide(true);

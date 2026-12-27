@@ -45,13 +45,6 @@
 /* The menu's own scroll body leaves room for full buttons, including on a short phone. */
 .f-phone-menu-items { display: grid; flex: none; min-width: 0; gap: var(--s3); padding-bottom: var(--s3); }
 .f-phone-menu-items > p { overflow-wrap: anywhere; }
-.f-frame[data-numbered-teams][data-short-phone] .f-low:has(> .walk-pad) {
-  flex-direction: row-reverse;
-  justify-content: space-between;
-  align-items: flex-end;
-}
-.f-frame[data-numbered-teams][data-short-phone] .f-map-tools { min-width: 0; max-width: 48%; align-self: flex-end; }
-.f-frame[data-numbered-teams][data-short-phone] .f-map-tools > [aria-disabled="true"] { display: none; }
 .f-frame[data-numbered-teams][data-short-phone] .f-phone-faces .k-tile > figcaption {
   font-size: 18px;
   padding: 2px 4px;

@@ -8,6 +8,29 @@ const memoryStorage = () => {
   return { values, getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
 };
 
+test("walking buttons start off and survive a reload independently of the talk list", () => {
+  const storage = memoryStorage(), preferences = createHudPreferences(() => storage);
+  assert.equal(preferences.read("walkPad"), false);
+  preferences.save("walkPad", true);
+  preferences.save("talkList", false);
+  const reloaded = createHudPreferences(() => storage);
+  assert.equal(reloaded.read("walkPad"), true);
+  assert.equal(reloaded.read("talkList"), false);
+  reloaded.save("walkPad", false);
+  assert.equal(createHudPreferences(() => storage).read("walkPad"), false);
+});
+
+test("walking buttons work for this page when storage is blocked or full", () => {
+  for (const storage of [refuse, () => ({ getItem: refuse, setItem: refuse }), () => ({ getItem: () => "false", setItem: refuse })]) {
+    const preferences = createHudPreferences(storage);
+    assert.equal(preferences.read("walkPad"), false);
+    preferences.save("walkPad", true);
+    assert.equal(preferences.read("walkPad"), true);
+    preferences.save("walkPad", false);
+    assert.equal(preferences.read("walkPad"), false);
+  }
+});
+
 test("the talk list starts on and remembers either choice after a reload", () => {
   const storage = memoryStorage(), preferences = createHudPreferences(() => storage);
   assert.equal(preferences.read("talkList"), true);

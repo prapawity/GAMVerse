@@ -131,7 +131,8 @@ test("the order: every kind stands where ORDER says, whatever order they come in
 test("there is one main button: on the card, in the panel, in the bar, or the mic of a talk", () => {
   const main = (part: Partial<FrameState>, phone = false) => { const state = at(part); return mainPlace(steps(state)[0], state, phone); };
   assert.equal(main({}), "bar");
-  assert.equal(main({}, true), "card");
+  assert.equal(main({}, true), "none", "the idle phone has no card");
+  assert.equal(main({ matters: [MATTERS.walking] }, true), "card", "Stop remains available");
   assert.equal(main({ open: "people" }), "panel");
   assert.equal(main({ open: "menu" }), "bar");
   assert.equal(main({ open: "menu" }, true), "none", "the panel of a phone covers the map and its card");
@@ -141,6 +142,23 @@ test("there is one main button: on the card, in the panel, in the bar, or the mi
   assert.equal(main({ open: "chat", matters: [MATTERS.knock] }, true), "card", "somebody waits, so the question comes over the panel too");
   assert.equal(main({ line: { state: "lost", tries: 1, nextTryAtMs: null } }), "card");
   assert.equal(main({ line: { state: "elsewhere" }, open: "chat" }), "card");
+});
+
+test("none stays off the phone map and the idle desk action has only one home", () => {
+  for (const appointments of [EMPTY_STATE.appointments, { state: "loading" } as const]) {
+    for (const atDesk of [false, true]) {
+      const state = at({ appointments, me: { ...EMPTY_STATE.me, atDesk } });
+      const all = steps(state);
+      assert.equal(all[0].id, "none");
+      assert.equal(onCard(all[0], state, true), false);
+      assert.equal(placeSteps(all, state, true).card, null);
+      for (const open of [null, "menu", "me"] as const)
+        assert.deepEqual(barAct(all[0], open)?.wish, atDesk ? ["open", "people"] : undefined);
+    }
+  }
+  const [given] = steps(at({ matters: [MATTERS.deskGiven] }));
+  assert.deepEqual(barAct(given, null)?.wish, ["goToMyDesk"]);
+  for (const open of ["menu", "me"] as const) assert.equal(barAct(given, open), undefined);
 });
 
 test("a question stands on the map, in a talk and without one, and the bar still says the rest", () => {

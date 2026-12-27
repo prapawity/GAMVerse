@@ -11,6 +11,7 @@ export type ZoomStep = 1 | -1;
 /** What the buttons around the map ask of it. The map fills this in; whoever draws the buttons holds it. */
 export interface MapControls {
   show(view: MapViewName): void;
+  openToys(): void;
   zoom(step: ZoomStep): void;
   backToMe(): void;
   /** The 3D view turns with the own person. */
@@ -19,7 +20,7 @@ export interface MapControls {
 export interface OfficeMapControls extends MapControls {
   prepareEditor(): Promise<boolean>;
 }
-export const NO_MAP_CONTROLS: OfficeMapControls = { prepareEditor: async () => false, show() {}, zoom() {}, backToMe() {}, stayBehindMe() {} };
+export const NO_MAP_CONTROLS: OfficeMapControls = { prepareEditor: async () => false, show() {}, openToys() {}, zoom() {}, backToMe() {}, stayBehindMe() {} };
 
 /** What the map shows now, for the buttons around it. */
 export interface MapLook { readonly view: "2d" | "3d"; readonly behindMe: boolean; /** false: this browser cannot draw 3D. */ readonly has3d: boolean }

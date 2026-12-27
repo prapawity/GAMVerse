@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useShownSettings } from "../../../settings/browserSettings";
+import { WalkPad } from "../../office/WalkPad";
 import { useWords } from "../../words/useWords";
 import type { ChatMessage, Done, FrameState } from "../frameState";
 import { FrameStore } from "../frameStore";
@@ -19,15 +20,27 @@ export function Look({ name }: { name: StateName }) {
   useEffect(() => { window.frameStore = store; window.frameWishes = []; }, [store]);
   const wishes = useMemo(() => pretend(store, setFree, language), [store, language]);
   const views: FrameViews = {
+    walkPad: <PreviewPad store={store} />,
     map: <LiveMap store={store} free={free} />, camera: (person) => <img src={pictureOf(person === "me" ? "camera-0" : `camera-${person.slice(1)}`)} alt="" />,
     shared: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, myScreen: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, trialCamera: () => <img src={pictureOf("camera-0")} alt="" />, thing: () => null, thingNote: () => null, wholeMap: () => <img src={pictureOf("whole-map")} alt="" />,
   };
-  return <OfficeFrame store={store} wishes={wishes} views={views} />;
+  const initialWalkPad = name === "pad-on" ? true : name === "pad-off" ? false : undefined;
+  return <OfficeFrame initialWalkPad={initialWalkPad} store={store} wishes={wishes} views={views} />;
+}
+
+function PreviewPad({ store }: { store: FrameStore }) {
+  const keys = useRef(new Set<string>()), state = useSyncExternalStore(store.subscribe, store.get);
+  return <WalkPad turns={state.map.view === "eyes"} off={false} heldKeysRef={keys}
+    onChange={() => window.frameWishes?.push(JSON.stringify(["keys", ...keys.current]))} />;
 }
 
 function LiveMap({ store, free }: { store: FrameStore; free: PixelBox }) {
   const say = useWords(), { light } = useShownSettings(), state = useSyncExternalStore(store.subscribe, store.get), figures = figuresOf(state, say("tile.me"));
-  return <StillMap free={free} figures={figures} chosen={state.chosen} inTalk={state.talk !== null} evening={light === "evening"} />;
+  const walk = () => {
+    window.frameWishes?.push(JSON.stringify(["floor"]));
+    store.change({ matters: [{ kind: "walking", to: null }] });
+  };
+  return <StillMap onFloor={walk} free={free} figures={figures} chosen={state.chosen} inTalk={state.talk !== null} evening={light === "evening"} />;
 }
 
 /** How long the invented server needs (ms). */
@@ -51,9 +64,11 @@ function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: 
     askToCome: (id) => set(({ people }) => say(["done.asked", { name: people.state === "ready" ? people.items.find((one) => one.id === id)?.name ?? "" : "" }], { undo: ["stopCalling", id] })),
     send: (_, text) => addMessages((items) => [...items, { id: `sent ${items.length}`, mine: true, name: "", picture: null, atMs: store.get().nowMs, text, way: "sent" }]),
     loadEarlier: () => { setTimeout(() => addMessages((items) => [...[1, 2, 3].map((at) => ({ ...items[0], id: `${items[0].id} before ${at}` })), ...items]), SERVER_MS); },
-    mapRoom: setFree, open: (open) => set((state) => ({ open, furnish: open === "furnish" ? state.furnish : null, chat: open === "chat" ? state.chat : { ...state.chat, talk: null } })), choose: (chosen) => set(() => ({ chosen })), showToday: (todayShown) => set(() => ({ todayShown })),
+    mapRoom: setFree, open: (open) => set((state) => ({ open, furnish: open === "furnish" ? state.furnish : null, chat: open === "chat" ? state.chat : { ...state.chat, talk: null } })), choose: (chosen) => set(() => ({ chosen })),
     setMic: (on) => set(() => ({ mic: { state: on ? "on" : "off" } })), setCamera: (on) => set(() => ({ camera: { state: on ? "on" : "off" } })), setMyState: (state) => set(({ me }) => ({ me: { ...me, state } })), leaveTalk, leaveOffice: leaveTalk,
     walkTo: () => set(() => ({ talk: talkOf(language), open: null, chosen: null, audience: { hear: 5, see: 5, toAll: false } })), raiseHand: (myHandUp) => set(({ talk }) => ({ talk: talk && { ...talk, myHandUp } })), showShared: (shown) => set(({ shared }) => ({ shared: shared && { ...shared, shown } })),
+    stopWalking: () => set(() => ({ matters: [] })),
+    openToys: () => set(({ map }) => ({ map: { ...map, view: "eyes" } })),
     showWholeMap: (whole) => set(({ map }) => ({ map: { ...map, whole } })), setView: (view) => set(({ map }) => ({ map: { ...map, view } })), setChairRide: (on) => set(({ map }) => ({ map: { ...map, chairRide: { state: on ? "riding" : "off" } } })), tryLineAgain: () => set(() => ({ line: { state: "fine" }, mic: { state: "on" }, camera: { state: "on" }, ...say(["line.back"]) })),
     openChat: (id) => set((state) => ({ chat: { ...state.chat, talk: id === null ? null : stateOf("chat", language, false).chat.talk } })), write: () => set(() => ({ ...stateOf("chat", language, false), talk: store.get().talk })), startFurnishing: () => set(() => ({ open: "furnish", furnish: stateOf("furnish", language, false).furnish })), furnish: (act) => { if (act === "stop" || act === "save") set(() => ({ open: null, furnish: null, ...(act === "save" ? say(["done.roomSaved"]) : {}) })); },
     placeThing: (placing) => set(({ furnish }) => ({ furnish: furnish && { ...furnish, placing } })), seeDay: (dayMs) => set(({ booking }) => ({ booking: { ...booking, dayMs } })), setLoudness: (id, loudness) => set(({ talk }) => ({ talk: talk && { ...talk, people: talk.people.map((person) => person.id === id ? { ...person, loudness } : person) } })),

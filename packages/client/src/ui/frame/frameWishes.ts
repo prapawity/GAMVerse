@@ -9,7 +9,7 @@ import type { PixelBox } from "./freePart";
 /** What the person wants. The frame never does it itself; the state changes when it has really happened. */
 export interface FrameWishes {
   setMic(on: boolean): void; setCamera(on: boolean): void; setShare(on: boolean): void; /** The answer about my own shared screen in the talk. */ ownScreen(act: ShareAction): void; hearOthers(on: boolean): void;
-  open(panel: PanelName | null, roomsStart?: RoomsTab): void; showToday(on: boolean): void; setMyState(state: PersonState): void;
+  open(panel: PanelName | null, roomsStart?: RoomsTab): void; setMyState(state: PersonState): void;
 
   choose(person: string | null): void; walkTo(person: string): void; write(person: string): void; askToCome(person: string): void; wave(person: string): void;
   follow(person: string | null): void; askToSpeakToAll(person: string): void; goToDeskOf(person: string): void; setLoudness(person: string, loudness: number): void;
@@ -26,7 +26,7 @@ export interface FrameWishes {
 
   seeDay(dayMs: number): void; markRoom(room: string | null): void; book(booking: Span & { room: string; about: string; people: number }): void; giveBack(booking: string): void; undoGiveBack(booking: string): void; addToCalendar(booking: string): void;
 
-  setView(view: "2d" | "3d" | "eyes"): void; showWholeMap(on: boolean): void; zoom(step: 1 | -1): void; backToMe(): void; turnWithMe(on: boolean): void;
+  setView(view: "2d" | "3d" | "eyes"): void; showWholeMap(on: boolean): void; openToys(): void; zoom(step: 1 | -1): void; backToMe(): void; turnWithMe(on: boolean): void;
   startFurnishing(): void; furnish(act: "undo" | "redo" | "turn" | "colour" | "oneMore" | "delete" | "save" | "stop"): void; chooseKind(kind: string): void; findThing(words: string): void; placeThing(thing: string): void;
 
   makeLink(kind: "once" | "many"): void; copyLink(): void; runOffice(tool: OfficeTool): void; lookAfterSystem(): void; leaveOffice(): void; otherOffice(): void;

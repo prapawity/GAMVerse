@@ -35,7 +35,7 @@ export const PEOPLE = {
   "me.notes": { th: "สมุดจดของฉัน", en: "My notebook" },
   "shortcut.noDesk": { th: "คุณยังไม่มีโต๊ะประจำ ลองเลือกโต๊ะว่างบนแผนที่", en: "No desk yet. Choose an available desk on the map." },
   "shortcut.atDesk": { th: "คุณอยู่ที่โต๊ะแล้ว", en: "You are already at your desk" },
-  "me.goToMyDesk": { th: "กลับโต๊ะฉัน", en: "Go to my desk" },
+  "me.goToMyDesk": { th: "ไปโต๊ะของฉัน", en: "Go to my desk" },
   "me.seeMyDesk": { th: "ไปดูโต๊ะ", en: "See my desk" },
   "me.makeDeskMine": { th: "ใช้โต๊ะนี้", en: "Make it mine" },
   "call.goNow": { th: "ไปเลย", en: "Go now" },

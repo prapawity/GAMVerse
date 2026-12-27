@@ -8,7 +8,7 @@ import { openFrame } from "./browser.mjs";
 const SETTLED_MS = 500;
 const HOUR_MS = 3_600_000;
 
-const { browser, page, look } = await openFrame({ width: 1440, height: 900 });
+const { browser, page, look } = await openFrame({ width: 1440, height: 900, touch: true });
 let wrong = 0;
 const check = (what, works, more = "") => { if (!works) wrong += 1; console.log(`${works ? "ok   " : "WRONG"} ${what}${works ? "" : ` ${more}`}`); };
 const wait = (ms = SETTLED_MS) => page.waitForTimeout(ms);
@@ -20,10 +20,111 @@ const focus = () => page.evaluate(() => document.activeElement === document.body
 const button = (name, within = "body") => page.locator(within).getByRole("button", { name }).filter({ visible: true }).first();
 const panels = () => page.locator(".k-panel").count();
 const words = (part) => page.locator(part).first().innerText();
+const hud = () => page.evaluate(() => window.measureHud());
+const media = () => page.locator(".k-bar [data-state], .k-bar-lines").evaluateAll(parts => JSON.stringify(parts.map(part => {
+  const { x, y, width, height } = part.getBoundingClientRect();
+  return [x, y, width, height];
+})));
+const desktop = { width: 1440, height: 900 }, phone = { width: 390, height: 844 };
+const dock = ".f-map-tools", pad = ".walk-pad";
 page.setDefaultTimeout(6_000);
 page.on("pageerror", (error) => check("no error in the page", false, error.message));
 
 const parts = {
+  async "Today opens only on request, and the dock offers each action once"() {
+    await at("desk");
+    const appointment = button(/Project meeting/, ".f-now");
+    check("no morning card, even with appointments and unread chat", await page.locator(".f-today, .f-ask, .k-panel").count() === 0);
+    await appointment.press("Enter");
+    check("the appointment opens Today", await asked('["open","today"]') && await panels() === 1);
+    await page.keyboard.press("Escape");
+    check("Esc closes Today and returns to the appointment", await panels() === 0 && (await focus()).includes("Project meeting"));
+    await at("desk-none");
+    check("one desk button in the dock with H", await page.getByRole("button", { name: "Go to my desk" }).count() === 1 && await words(dock + " kbd") === "H");
+    await button("Go to my desk", dock).press("Enter");
+    await button("Roll by chair", dock).click();
+    check("both travel actions reach the office", await asked("goToMyDesk") && await asked('["setChairRide",true]'));
+    await button("Walk", dock).click();
+    check("Walk requests standing", await asked('["setChairRide",false]'));
+    await change("() => ({ matters: [{ kind: 'deskGiven' }] })");
+    check("a desk announcement replaces the shortcut", await button("Go to my desk", dock).count() === 0 && await button("See my desk", ".k-bar").isVisible());
+    for (const state of ["idle-3d", "idle-eyes"]) {
+      await at(state);
+      check(state + " keeps zoom in Menu", await page.locator(dock + " button").count() === 3 && await page.locator(".world-control-dock").count() === 0);
+      await button("Toys", dock).click();
+      await button("From above (2D)", dock).click();
+      check(state + " opens toys and returns to 2D", await asked("openToys") && await asked('["setView","2d"]'));
+    }
+  },
+  async "walking controls and a floor press between arrows"() {
+    await page.setViewportSize(phone);
+    try {
+      await at("idle", { text: 150 });
+      const before = await media(), arrows = page.locator(pad + " button"), toggle = page.locator(dock + " [aria-expanded]");
+      check("phone starts without a card or pad", await page.locator(".f-today, .f-ask, .walk-pad").count() === 0 && await toggle.innerText() === "Walking buttons");
+      await toggle.tap();
+      check("four arrows and a way to hide them", await arrows.count() === 4 && await toggle.innerText() === "Hide walking buttons");
+      const [up, left, back, right] = await arrows.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
+      check("48 px targets and 8 px gaps", [up, left, back, right].every(rect => rect.width === 48 && rect.height === 48) &&
+        back.left - left.right === 8 && right.left - back.right === 8 && back.top - up.bottom === 8);
+      check("dock and arrows report covers, media stays put", await page.locator(".walk-pad[data-covers-map], .f-map-tools[data-covers-map]").count() === 2 && await media() === before);
+      await arrows.first().press("Space");
+      check("keyboard holds and releases Forward", (await wishes()).slice(-2).join() === '["keys","KeyW"],["keys"]');
+      await arrows.nth(2).tap();
+      check("a touch releases Back", (await wishes()).slice(-2).join() === '["keys","KeyS"],["keys"]');
+      await toggle.focus();
+      await page.mouse.move(up.x + 24, up.y + 24);
+      await page.mouse.down();
+      check("mouse holds Forward", (await wishes()).at(-1) === '["keys","KeyW"]');
+      await page.keyboard.press("Enter");
+      check("hiding while held sends stop before mouseup", await arrows.count() === 0 && (await wishes()).at(-1) === '["keys"]');
+      await page.mouse.up();
+      await toggle.press("Space");
+      await at("idle", { text: 150 });
+      check("arrows stay on after reopening", await arrows.count() === 4);
+      const gap = { x: left.right + 4, y: left.top + 24 };
+      check("the gap hits the map", await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest(".l-map")), gap));
+      await page.touchscreen.tap(gap.x, gap.y);
+      check("pressing that gap starts a walk and leaves Stop", await asked('"floor"') && await button("Stop walking", ".f-ask").isVisible() && await arrows.count() === 0);
+      await wait();
+      await button("Stop walking", ".f-ask").click();
+      check("stopping restores the pad", await arrows.count() === 4 && await media() === before);
+      await toggle.click();
+      await at("talk-list", { text: 150 });
+      check("off stays off in a talk", await arrows.count() === 0);
+      await toggle.click();
+      check("the talk uses the same pad", (await page.locator(pad).boundingBox())?.width === 160 && (await hud()).clearFigure);
+      await toggle.click();
+    } finally {
+      await page.mouse.up();
+      await page.setViewportSize(desktop);
+    }
+  },
+  async "idle and walking HUD budgets and figure clearance"() {
+    try {
+      for (const size of [desktop, phone]) {
+        await page.setViewportSize(size);
+        for (const lang of ["th", "en"]) for (const text of [100, 150]) {
+          const cases = size === desktop
+            ? [["idle", 20, 74], ["desk-none", 20, 74], ["walking", 20, 74], ["idle-3d", 20, 74], ["idle-eyes", 22, 70]]
+            : [["pad-off", 28, 65], ["desk-none", 28, 65], ["walking", 36, 50], ["pad-on"]];
+          for (const [state, max, min] of cases) {
+            await look({ state, lang, text });
+            const result = await hud(), where = `${size.width} ${lang} ${text}% ${state}`;
+            const budget = text === 100 ? (max ? [max, min] : null)
+              : ["idle", "desk-none", "pad-off"].includes(state) ? (size === desktop ? [26, 64] : [42, 55]) : null;
+            check(where + " figure and name are clear", result.clearFigure, JSON.stringify(result));
+            if (budget) check(`${where} covered ${result.covered.toFixed(1)}%, clear ${result.clear.toFixed(1)}%`,
+              result.covered <= budget[0] && result.clear >= budget[1], JSON.stringify(budget));
+            if (state !== "walking") {
+              const row = await page.locator(dock + " button").evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
+              check(where + " dock is a single 48 px row", row.length > 0 && row.every(item => item.height === 48 && item.top === row[0].top && item.left >= 0 && item.right <= size.width));
+            }
+          }
+        }
+      }
+    } finally { await page.setViewportSize(desktop); }
+  },
   async "panels open, Esc closes them, the focus returns"() {
     await at("desk");
     for (const door of ["People", "Chat", "Rooms", "Menu"]) {

@@ -12,7 +12,7 @@ import { chatIdOf } from "./chats";
 import { nameOf, sessionOf, statusOf, type Here } from "./people";
 import type { FrameUi } from "./useFrameUi";
 
-type Open = Pick<FrameUi, "open" | "choose" | "person" | "showChat" | "showToday" | "setWhole" | "setSharedShown" | "seeLarge" | "setDone" | "tell" | "putAway">;
+type Open = Pick<FrameUi, "open" | "choose" | "person" | "showChat" | "setWhole" | "setSharedShown" | "seeLarge" | "setDone" | "tell" | "putAway">;
 /** What the office knows when a wish comes. */
 export interface OfficeNow {
   readonly me: string; readonly here: Here; readonly zones: readonly RoomLayoutZone[]; /** Where one can walk to. */ readonly places: readonly WalkablePlace[]; readonly seat: SeatOffer;
@@ -63,7 +63,7 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
     setMic: (on) => device("mic", on), setCamera: (on) => device("camera", on), setShare: (on) => device("share", on), hearOthers: acts.voice.hearOthers,
     // The own screen in the talk, also while I speak to everybody: "again" must never send it to the whole office.
     ownScreen: (act) => { if (act === "again" && now.noVoice) ui.tell(now.noVoice, { problem: true }); else acts.voice.ownScreen(act); },
-    open: ui.open, showToday: ui.showToday, setMyState: (state) => acts.app.saveStatus(statusOf(state)),
+    open: ui.open, setMyState: (state) => acts.app.saveStatus(statusOf(state)),
 
     choose: ui.choose, walkTo: (person) => withPerson(person, (session) => { acts.waves.dismiss(person); walk(acts.journeys.toPerson(session)); }), write,
     askToCome: (person) => withPerson(person, (session) => { acts.meet.create("join-me", session); }), meetInRoom: (person) => withPerson(person, (session) => { acts.meet.create("meet", session); }),
@@ -82,7 +82,7 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
     openChat: ui.showChat, send: acts.chat.send, sendAgain: acts.chat.sendAgain, attach: nothing, loadEarlier: acts.chat.loadEarlier,
     seeDay: acts.bookings.seeDay, markRoom: nothing, book: acts.bookings.book, giveBack: acts.bookings.giveBack, undoGiveBack: acts.bookings.undoGiveBack, addToCalendar: acts.bookings.addToCalendar,
 
-    setView: (view) => { if (view !== "2d" && !now.has3d) ui.tell(["need3d"], { problem: true }); else acts.map.show(view); }, showWholeMap: ui.setWhole, zoom: acts.map.zoom, backToMe: acts.map.backToMe, turnWithMe: acts.map.stayBehindMe,
+    setView: (view) => { if (view !== "2d" && !now.has3d) ui.tell(["need3d"], { problem: true }); else acts.map.show(view); }, showWholeMap: ui.setWhole, openToys: acts.map.openToys, zoom: acts.map.zoom, backToMe: acts.map.backToMe, turnWithMe: acts.map.stayBehindMe,
     startFurnishing: () => { ui.open(null); acts.app.furnish(); }, furnish: nothing, chooseKind: nothing, findThing: nothing, placeThing: nothing,
     makeLink: acts.invite.make, copyLink: acts.invite.copy, runOffice: (tool) => { ui.open(null); if (tool === "speakToAll") speaking(now.me); else acts.app.run(tool); }, lookAfterSystem: acts.app.lookAfterSystem, leaveOffice: acts.app.leave, otherOffice: acts.app.otherOffice,
 

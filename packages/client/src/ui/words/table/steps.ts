@@ -122,6 +122,10 @@ export const STEPS = {
   "chair.unavailable": { th: "หยุดการเดินทาง ลงจากรถ หรือลุกจากที่นั่งก่อน", en: "Stop the journey, leave the vehicle or stand from your seat first" },
   "chair.roll": { th: "นั่งเก้าอี้ไป", en: "Roll by chair" },
   "chair.walk": { th: "ลุกเดิน", en: "Walk" },
+  "map.aboveShort": { th: "มุม 2D", en: "2D" },
+  "map.toys": { th: "ของเล่น", en: "Toys" },
+  "map.deskShort": { th: "โต๊ะฉัน", en: "My desk" },
+  "map.chairShort": { th: "เก้าอี้", en: "Chair" },
   "map.tools": { th: "เครื่องมือของแผนที่", en: "Map tools" },
 
   "today.title": { th: "วันนี้", en: "Today" },
@@ -207,6 +211,7 @@ export const STEPS = {
   "missed.noneHelp": { th: "คนที่เรียกหรือโบกมือให้ จะอยู่ที่นี่", en: "Calls and waves while you are away stand here" },
   "leave.help": { th: "คนอื่นจะเห็นว่าคุณไม่ได้เข้างาน", en: "Others see that you are not at work" },
   "help.walk": { th: "เดิน", en: "Walk" },
+  "help.walkPhone": { th: "กดที่พื้นเพื่อเดิน หรือกด “ปุ่มเดิน” ที่มุมขวาล่างเพื่อใช้ลูกศร", en: "Press the floor to walk, or tap “Walking buttons” at the bottom right to show the arrows" },
   "help.walkHow": { th: "กดที่พื้น หรือใช้ปุ่มลูกศร", en: "Press the floor or use the arrow keys" },
   "help.chair": { th: "ไปให้เร็วขึ้น", en: "Go faster" },
   "help.chairHow": { th: "กด Shift เพื่อสลับนั่งเก้าอี้กับลุกเดิน", en: "Press Shift to sit or stand" },

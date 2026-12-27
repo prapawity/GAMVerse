@@ -10,7 +10,7 @@ import { grant } from "./frameWishes";
 import { devicePress } from "./devicePress";
 import { meaningOf } from "./heldSentence";
 import { speak, speakAll } from "./said";
-import { barAct } from "./nextStep";
+import { barAct, ORDER } from "./nextStep";
 import { keepSame } from "./frameStore";
 import { talkCount } from "./talkRoster";
 import { useRef } from "react";
@@ -75,13 +75,16 @@ export function ChatButton() {
 function Now() {
   const say = useWords(), step = useBarStep()!, wide = useLongWords(), wishes = useWishes(), main = useMainPlace(), open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), { letters } = useShownSettings();
   const act = inTalk ? undefined : barAct(step, open), safely = useSafePress(meaningOf(step, [act?.wish])), { text, sub } = (!wide && step.brief) || step;
+  const sentence = <><strong className={sub.length > 0 ? "k-cut" : "f-now-alone"}>{speak(say, text)}</strong>{sub.length > 0 && <span className="k-cut">{speakAll(say, sub)}</span>}</>;
   // Large letters in a talk leave the room to the buttons. A problem is always said.
   if (inTalk && letters > 100 && step.look !== "problem") return null;
   return <>
     {wide && <span className="f-rule" aria-hidden="true" />}
     <div className={`f-now${wide ? "" : " is-narrow"}`} role="status" data-gives-way>
       {(wide || step.look === "problem") && <span className={`f-now-picture is-${step.look ?? "usual"}`}><Icon name={step.icon} off={step.off} size="m" /></span>}
-      <span className="f-now-words"><strong className={sub.length > 0 ? "k-cut" : "f-now-alone"}>{speak(say, text)}</strong>{sub.length > 0 && <span className="k-cut">{speakAll(say, sub)}</span>}</span>
+      {step.rank === ORDER.indexOf("appointment")
+        ? <button type="button" className="f-now-words" aria-expanded={open === "today"} onClick={() => wishes.open(open === "today" ? null : "today")}>{sentence}</button>
+        : <span className="f-now-words">{sentence}</span>}
     </div>
     {act && <BarButton side icon={act.icon} word={speak(say, act.word)} kind={main === "bar" ? "main" : "quiet"} onPress={() => safely(() => grant(wishes, act.wish))} />}
   </>;

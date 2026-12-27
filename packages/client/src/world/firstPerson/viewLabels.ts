@@ -3,11 +3,6 @@ import { useShownSettings } from "../../settings/browserSettings";
 /** All words of the first-person view in one place. */
 export const VIEW_LABELS = {
   th: {
-    zoom: "ดูใกล้หรือไกล",
-    nearer: "ใกล้เข้า",
-    farther: "ไกลออก",
-    toys: "ของเล่น",
-    toysHint: "ของเล่น · B",
     toysTitle: "หยิบของเล่น",
     putAway: "เก็บของเล่น",
     inHand: "อยู่ในมือคุณ",
@@ -15,11 +10,6 @@ export const VIEW_LABELS = {
     toysNote: "กดเพื่อเล่น เห็นเฉพาะคนที่อยู่ใกล้คุณ",
   },
   en: {
-    zoom: "How near the picture is",
-    nearer: "Nearer",
-    farther: "Farther",
-    toys: "Toys",
-    toysHint: "Toys · B",
     toysTitle: "Take a toy",
     putAway: "Put the toy away",
     inHand: "In your hand",

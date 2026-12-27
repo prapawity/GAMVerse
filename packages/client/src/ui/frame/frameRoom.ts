@@ -64,6 +64,15 @@ export function facesWidth(place: FacesPlace, widthPx: number): number {
   return 0;
 }
 
+/** The names at the top leave the whole bottom row available to a question and the dock. */
+const DOCK_WITH_CARD_MIN_PX = 1100;
+export function roomForDock(widthPx: number, letters: number, panel: FacesNeed["panel"], faces: FacesPlace, card: boolean): boolean {
+  if (widthPx <= PHONE_MOST_PX) return !panel && !card;
+  const sides = (RAIL_PX + (panel ? PANEL_PX[panel] : 0)) * letters / 100;
+  const pictures = faces === "list" ? 0 : facesWidth(faces, widthPx);
+  return !card || widthPx - sides - pictures >= DOCK_WITH_CARD_MIN_PX;
+}
+
 /** Only a landscape phone with little height needs the compact conversation frame. */
 export function isShortPhoneLandscape(room: Pick<FrameRoom, "phone" | "low">, widthPx: number, heightPx: number): boolean {
   return room.phone && room.low && widthPx > heightPx;

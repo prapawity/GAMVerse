@@ -81,7 +81,6 @@ import { CameraOcclusion } from "./camera/cameraOcclusion";
 import { smoothCameraPose, type CameraPose } from "./camera/cameraPose";
 import { CAMERA_MOVEMENT_KEY_CODES, CAMERA_FAR_MIN_M, CAMERA_NEAR_MAX_M, CAMERA_PAN_DRAG_SENSITIVITY, CAMPUS_3D_DISTANCE_LIMIT_RATIO, FOLLOW_FACING_RESPONSE_PER_SECOND, FPP_POINTER_SENSITIVITY_RAD_PER_PIXEL, TPP_FOV_DEG } from "./camera/constants";
 
-import { EyeLevelTools } from "./firstPerson/ViewControls";
 import { ThingTools } from "./ThingTools";
 import { useWorldLabels, worldLabels } from "./worldLabels";
 import { WorldSocialOverlay } from "./WorldSocialOverlay";
@@ -2254,7 +2253,6 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         onMove={() => { onSelectMapItem?.(propActionMenu.id); onPlacementComplete?.(); movePropArmedIdRef.current = propActionMenu.id; setMovePropArmedId(propActionMenu.id); setPropActionMenu(null); }}
         onTurn={() => { onSelectMapItem?.(propActionMenu.id); onRotateProp?.(propActionMenu.id); }}
         onDelete={() => { onDeleteProp?.(propActionMenu.id); onSelectMapItem?.(null); setPropActionMenu(null); }} />}
-      {campusOverview && !mapEditMode && !buildMode && firstPersonState.view && <div className="world-control-dock"><EyeLevelTools state={firstPersonState} /></div>}
       {campusOverview && !buildMode && <FirstPersonOverlay state={firstPersonState} />}
     </>
   );

@@ -35,7 +35,7 @@ export interface OfficeSource {
   loudnessOf(username: string): number; pictureOf(characterId: string): string | null; speak(said: Said): string;
 }
 /** What is open in this window; nobody else sees it. */
-export interface OpenNow { readonly roomsStart?: "book" | "walk"; readonly panel: PanelName | null; readonly chosen: string | null; readonly whole: boolean; readonly large: Large | null; readonly todayShown: boolean; readonly sharedShown: boolean; readonly done: Done | null }
+export interface OpenNow { readonly roomsStart?: "book" | "walk"; readonly panel: PanelName | null; readonly chosen: string | null; readonly whole: boolean; readonly large: Large | null; readonly sharedShown: boolean; readonly done: Done | null }
 
 const RUNS_OFFICE: ReadonlySet<OfficeRole> = new Set(["owner", "admin", "maintainer"]), LEADS_TALKS: ReadonlySet<OfficeRole> = new Set(["owner", "admin"]);
 export const runsOffice = (role: OfficeRole): boolean => RUNS_OFFICE.has(role);
@@ -67,7 +67,7 @@ export function officeFrameState(source: OfficeSource, open: OpenNow, before: Fr
     mic: deviceOf(sent.mic, micSilent || (voice.mic && voice.micUnheard), trouble.mic), camera: deviceOf(sent.camera, silent, trouble.camera), share: voice.mayShare ? deviceOf(screenOut || capturing, silent || !screenOut) : null,
     audience: voice.held && !conversation ? before.audience : { ...(silent ? { hear: 0, see: 0 } : audienceOf({ conversation, me: me.username, mode, present: voice.present, nearby, unseen: unseenNames(voice.screen) })), ...airAudience },
     line: lineOf(source.line.status, source.line.problem, source.line.nextTryAtMs, voice.held && voice.unsure ? "unsure" : voice.held), talk, myRoom: myZone && !lost && (locked !== null || myZone.kind === "meeting") ? { name: placeOf(myZone), meeting: myZone.kind === "meeting", locked } : null, shared: sharedOf({ screens: source.screens, selected: source.seenScreen, mine: ownScreen(voice.screen, air?.share ?? false, source.speak), shown: open.sharedShown }),
-    large: largeOf(open.large, talk, me.username), matters: source.matters, done: open.done, appointments: appointmentsToday(source.reservations, me.username, nowMs), todayShown: open.todayShown, chat: source.chats(people), open: open.panel,
+    large: largeOf(open.large, talk, me.username), matters: source.matters, done: open.done, appointments: appointmentsToday(source.reservations, me.username, nowMs), chat: source.chats(people), open: open.panel,
     // Whoever has not come yet is no news: until the first picture of the office is there, nobody is known.
     people: lost && here.length === 0 ? { state: "offline" } : { state: "ready", items: people }, chosen: open.chosen,
     booking: { initialTab: open.roomsStart ?? "book", dayMs: source.dayMs, rooms: roomsOf(source.reservations, source.zones, source.seats), mine: bookingsToManage(source.reservations, me.username, nowMs, runs), busy: source.bookingBusy, problem: null, done: source.booked },

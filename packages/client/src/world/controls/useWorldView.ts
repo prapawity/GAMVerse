@@ -142,6 +142,12 @@ export function useWorldView(props: WorldProps) {
         return true;
       },
       show: (view) => show(view),
+      openToys() {
+        // Toys are used through one's own eyes. Use the same transition as V.
+        if (cameraStateRef.current.view !== "3d" || current.current.buildMode || current.current.mapEditMode || current.current.appPaused) return;
+        if (cameraStateRef.current.mode !== "fpp") toggleCameraView();
+        if (cameraStateRef.current.mode === "fpp") firstPersonStateRef.current.setToyBox(true);
+      },
       zoom(step) {
         if (cameraStateRef.current.mode === "fpp") {
           firstPersonStateRef.current.zoomBy(step);

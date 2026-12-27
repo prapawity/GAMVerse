@@ -8,7 +8,7 @@ import { ChatPanel } from "./ChatPanel";
 import { anyCamera, hasShare } from "./facePlaces";
 import { Faces } from "./Faces";
 import { FrameProvider, RoomProvider, useFrame, useWishes, type Drafts } from "./frameContext";
-import { facesPlace, frameRoom, isShortPhoneLandscape, hasCompactPhoneTools, type FrameRoom } from "./frameRoom";
+import { facesPlace, frameRoom, roomForDock, isShortPhoneLandscape, hasCompactPhoneTools, type FrameRoom } from "./frameRoom";
 import type { PanelName } from "./frameState";
 import { StepsProvider, useCardStep } from "./frameSteps";
 import type { FrameStore } from "./frameStore";
@@ -17,7 +17,8 @@ import { freePart, type PixelBox } from "./freePart";
 import { FurnishLow, FurnishPanel, FurnishTools } from "./FurnishPanel";
 import { readHudPreference, saveHudPreference } from "./hudPreference";
 import { LargeFaces } from "./LargeFaces";
-import { MapTools, SharedOnMap, WholeMap } from "./MapParts";
+import { MapDock } from "./mapDock";
+import { SharedOnMap, WholeMap } from "./MapParts";
 import { MenuPanel } from "./MenuPanel";
 import { OfficeBar } from "./OfficeBar";
 import { OfficeRail, PhoneTop } from "./OfficeRail";
@@ -28,18 +29,18 @@ import { SettingsPanel } from "./SettingsPanel";
 import { SharedStage } from "./SharedStage";
 import { HelpPanel, InvitePanel, LeaveQuestion, MePanel, MissedPanel, ReactPanel, RunPanel, TalkPanel } from "./SmallPanels";
 import { DoneLine, StepCard } from "./StepCard";
-import { TodayCard, TodayPanel } from "./TodayPanel";
+import { TodayPanel } from "./TodayPanel";
 
-interface OfficeFrameProps { store: FrameStore; wishes: FrameWishes; views: FrameViews; /** Where unsent messages are kept; without it they last as long as the frame. */ drafts?: Drafts; /** Somebody builds with an editor of its own: map, bar, what waits for an answer and the panels of the bar stay, the rest makes room. */ editing?: boolean }
+interface OfficeFrameProps { initialWalkPad?: boolean; store: FrameStore; wishes: FrameWishes; views: FrameViews; /** Where unsent messages are kept; without it they last as long as the frame. */ drafts?: Drafts; /** Somebody builds with an editor of its own: map, bar, what waits for an answer and the panels of the bar stay, the rest makes room. */ editing?: boolean }
 
 /**
  * The frame of the office: rail and bar, the map between them, one panel beside the rail and the faces of a talk at the right.
  * It shows what the store says and asks for what the person wants. The map fills the whole middle and lies below panel and faces, so
  * it never changes its size when something opens; the wish mapRoom says which part of it can be seen.
  */
-export function OfficeFrame({ store, wishes, views, drafts, editing = false }: OfficeFrameProps) {
+export function OfficeFrame({ store, wishes, views, drafts, initialWalkPad, editing = false }: OfficeFrameProps) {
   const { map, walkPad, speech, ...others } = views, room = useWindowRoom();
-  return <FrameProvider store={store} wishes={wishes} views={others} drafts={drafts}><RoomProvider value={room}><StepsProvider store={store} phone={room.phone}><FrameLayout room={room} map={map} walkPad={walkPad} speech={speech} editing={editing} /></StepsProvider></RoomProvider></FrameProvider>;
+  return <FrameProvider store={store} wishes={wishes} views={others} drafts={drafts}><RoomProvider value={room}><StepsProvider store={store} phone={room.phone}><FrameLayout initialWalkPad={initialWalkPad} room={room} map={map} walkPad={walkPad} speech={speech} editing={editing} /></StepsProvider></RoomProvider></FrameProvider>;
 }
 
 function useWindowRoom(): FrameRoom {
@@ -68,15 +69,17 @@ const PANELS: Readonly<Record<Exclude<PanelName, "leave" | "furnish" | "talk">, 
 };
 const WIDE_PANELS: ReadonlySet<PanelName> = new Set(["rooms", "settings"]);
 
-function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom; map: ReactNode; walkPad: ReactNode; speech: ReactNode; editing: boolean }) {
+function FrameLayout({ room, map, walkPad, speech, editing, initialWalkPad }: { initialWalkPad?: boolean; room: FrameRoom; map: ReactNode; walkPad: ReactNode; speech: ReactNode; editing: boolean }) {
   const say = useWords(), { letters } = useShownSettings(), frame = useRef<HTMLDivElement>(null), stage = useRef<HTMLElement>(null);
   const numberedTeams = useFrame(state => state.places.some(place => place.teamNumber !== undefined)), mapTool = useFrame(state => state.map.whole || state.open === "rooms" || (room.phone && room.low && state.open === "menu") || (numberedTeams && state.open === "react" && isShortPhoneLandscape(room, window.innerWidth, window.innerHeight)));
   useCompactComposerViewport(frame, numberedTeams && room.phone && room.tight);
   const open = useFrame((state) => state.open), inTalk = useFrame((state) => state.talk !== null), offline = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), furnish = useFrame((state) => state.furnish);
-  const today = useFrame((state) => state.todayShown), whole = useFrame((state) => state.map.whole), large = useFrame((state) => state.large) !== null && !editing && !furnish, everybody = useFrame((state) => state.large?.person === null), document = useFrame((state) => state.shared?.shown ?? false) && !large && !editing, asks = useCardStep() !== null;
+  const whole = useFrame((state) => state.map.whole), large = useFrame((state) => state.large) !== null && !editing && !furnish, everybody = useFrame((state) => state.large?.person === null), document = useFrame((state) => state.shared?.shown ?? false) && !large && !editing, asks = useCardStep() !== null;
   const anyPicture = useFrame(anyCamera), shared = useFrame(hasShare), filled = document || large, [full, setFull] = useFullScreen(frame, filled);
   const [talkList, setTalkList] = useState(() => readHudPreference("talkList"));
   const showNames = (on: boolean) => { setTalkList(on); saveHudPreference("talkList", on); };
+  const [arrows, setArrows] = useState(() => initialWalkPad ?? readHudPreference("walkPad"));
+  const showArrows = (on: boolean) => { setArrows(on); saveHudPreference("walkPad", on); };
   const [sceneNotice, setSceneNotice] = useState<HTMLDivElement | null>(null);
   const [choosing, setChoosing] = useState(true), inHand = furnish ? furnish.placing ?? furnish.picked?.name ?? null : null;
   useEffect(() => { setChoosing(inHand === null); }, [inHand]);
@@ -87,22 +90,21 @@ function FrameLayout({ room, map, walkPad, speech, editing }: { room: FrameRoom;
   const panelWidth = !panel ? null : open && WIDE_PANELS.has(open) ? "wide" : "usual";
   const wishes = useWishes(), closePanel = () => { if (furnish) wishes.furnish("stop"); else wishes.open(null); };
   const place = full || editing || (large && everybody) ? "none" : facesPlace(window.innerWidth, letters, room, { inTalk, anyPicture, shared, talkList, document: filled, panel: panelWidth });
-  const showsToday = !editing && !filled && today && !room.phone && !inTalk && !panel && !offline && !whole && open !== "leave" && !(asks && (room.low || !room.wide));
   // Where there is little room a question comes first, and the sentence that something is done follows it; both would cover my figure.
   const showsDone = !(asks && (room.phone || room.low));
-  const showsTools = !editing && !filled && !(room.phone && (panel || (asks && inTalk)));
-  const pad = room.phone && !panel && !filled && !whole && open !== "leave" && !offline ? walkPad : null;
-  useMapRoom(stage, `${open} ${place} ${showsToday} ${asks} ${onMap} ${filled} ${whole} ${Boolean(furnish?.picked)} ${editing}`);
+  const dock = !editing && !filled && !whole && !furnish && !offline && open !== "leave" && roomForDock(window.innerWidth, letters, panelWidth, place, asks);
+  const pad = dock && room.phone && arrows ? walkPad : null;
+  useMapRoom(stage, `${open} ${place} ${dock} ${Boolean(pad)} ${asks} ${onMap} ${filled} ${whole} ${Boolean(furnish?.picked)} ${editing}`);
   return <div ref={frame} data-compact-phone={hasCompactPhoneTools(room, window.innerWidth, window.innerHeight) || undefined} data-short-phone={isShortPhoneLandscape(room, window.innerWidth, window.innerHeight) || undefined} data-menu-open={open === "menu" || undefined} data-numbered-teams={numberedTeams || undefined} data-map-tool={mapTool || undefined} className={`f-frame${room.phone ? " is-phone" : ""}${full ? " is-full" : ""}${room.low ? " is-low" : ""}${room.short ? " is-short" : ""}${room.tight ? " is-tight" : ""}${panel || open === "leave" ? " has-panel" : ""}${furnish ? " is-furnishing" : ""}${editing ? " is-editing" : ""}`}>
     {!full && !editing && (!room.phone ? <OfficeRail /> : ((numberedTeams && hasCompactPhoneTools(room, window.innerWidth, window.innerHeight)) || !((room.tight || (room.low && open === "react")) && panel)) && <PhoneTop />)}
     <main ref={stage} className="f-stage">
       <div className={`f-map${offline ? " is-offline" : ""}`} inert={!editing && (filled || whole || (room.phone && panel !== null))}><SceneNoticeTarget.Provider value={sceneNotice}>{map}</SceneNoticeTarget.Provider></div>
-      <div className="f-over" data-talk-count={room.phone && inTalk && !anyPicture && !shared || undefined}>
+      <div className="f-over">
         {panel && <div className="f-panel" data-covers-map><PanelGuard key={furnish ? "furnish" : open} onClose={closePanel}>{panel}</PanelGuard></div>}
         <div className="f-free">
-          {editing ? null : whole ? <WholeMap /> : large ? <LargeFaces full={full} onFull={setFull} /> : document && !offline ? <SharedStage full={full} onFull={setFull} /> : <>{showsToday && <TodayCard />}{furnish && !room.phone && <FurnishTools furnish={furnish} />}<SharedOnMap /></>}
+          {editing ? null : whole ? <WholeMap /> : large ? <LargeFaces full={full} onFull={setFull} /> : document && !offline ? <SharedStage full={full} onFull={setFull} /> : <>{furnish && !room.phone && <FurnishTools furnish={furnish} />}<SharedOnMap /></>}
         </div>
-        <div className="f-low">{showsDone && <DoneLine />}{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <>{showsTools && <MapTools />}{pad}<StepCard /></>}</div>
+        <div className="f-low">{showsDone && <DoneLine />}{open === "leave" ? <LeaveQuestion /> : onMap ? <FurnishLow furnish={furnish} onChooseMore={() => setChoosing(true)} /> : <><StepCard />{dock && <MapDock arrows={arrows} onShowArrows={showArrows} />}{pad}</>}</div>
         {place !== "none" && <div className={place === "list" ? "f-faces-place is-list" : "f-faces-place"} data-covers-map><Faces place={place} /></div>}
         <div key="speech" className={`f-speech${filled ? " is-below-head" : ""}`} data-covers-map>{speech}</div>
       </div>
@@ -124,20 +126,32 @@ function useFullScreen(frame: React.RefObject<HTMLDivElement | null>, filled: bo
   return [full && filled, (on) => { setFull(on); if (on) void frame.current?.requestFullscreen?.().catch(() => undefined); else leave(); }];
 }
 
+// Transient confirmations and vehicle hints come from outside the frame's controls.
+const MAP_COVERS = "[data-covers-map], .f-low > .k-confirmation, .f-map > .world-vehicle-hint";
+
 /** Tells the owner of the map which part of it is free, whenever something opens, closes or changes its size. */
 function useMapRoom(stage: React.RefObject<HTMLElement | null>, layout: string): void {
   const wishes = useWishes(), told = useRef("");
   useLayoutEffect(() => {
     const box = stage.current!, tell = () => {
       const origin = box.getBoundingClientRect(), inMap = (element: Element): PixelBox => { const place = element.getBoundingClientRect(); return { left: place.left - origin.left, top: place.top - origin.top, right: place.right - origin.left, bottom: place.bottom - origin.top }; };
-      const free = freePart(inMap(box), [...box.querySelectorAll("[data-covers-map]")].map(inMap)), now = Object.values(free).map(Math.round).join(" ");
+      const covers = [...box.querySelectorAll(MAP_COVERS)].filter(part => getComputedStyle(part).visibility === "visible").map(inMap);
+      const free = freePart(inMap(box), covers), now = Object.values(free).map(Math.round).join(" ");
       if (now === told.current) return;
       told.current = now;
       wishes.mapRoom(free);
     };
     const watch = new ResizeObserver(tell);
-    for (const part of [box, ...box.querySelectorAll("[data-covers-map]")]) watch.observe(part);
-    tell();
-    return () => watch.disconnect();
+    const observe = () => {
+      watch.disconnect();
+      for (const part of [box, ...box.querySelectorAll(MAP_COVERS)]) watch.observe(part);
+      tell();
+    };
+    // The world and the confirmation line can add their own covers. Do not watch
+    // the contents of the map, the chat or the video tiles as they update.
+    const changes = new MutationObserver(observe);
+    for (const layer of box.querySelectorAll(".f-map, .f-free, .f-low")) changes.observe(layer, { childList: true });
+    observe();
+    return () => { changes.disconnect(); watch.disconnect(); };
   }, [stage, wishes, layout]);
 }

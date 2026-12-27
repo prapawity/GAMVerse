@@ -1686,7 +1686,7 @@ export function OfficeApp() {
           },
           desks: { goToMine: returnToDesk, take: (zone) => { void claimDeskZone(zone); }, giveBack: () => { if (officeDesks.ownDesk) void unclaimDeskZone(officeDesks.ownDesk.zoneId).then((done) => { if (done) ui.tell(["desk.givenBack"]); }); }, forgetNews: deskAssignmentNotice.dismiss },
           map: {
-            show: (view) => mapControlsRef.current.show(view), zoom: (step) => mapControlsRef.current.zoom(step), backToMe: () => mapControlsRef.current.backToMe(), stayBehindMe: (on) => mapControlsRef.current.stayBehindMe(on),
+            show: (view) => mapControlsRef.current.show(view), openToys: () => mapControlsRef.current.openToys(), zoom: (step) => mapControlsRef.current.zoom(step), backToMe: () => mapControlsRef.current.backToMe(), stayBehindMe: (on) => mapControlsRef.current.stayBehindMe(on),
             locate: (sessionId) => { locateRequestRef.current = { sessionId, requestId: performance.now() }; }, free: (box) => { freeBoxRef.current = box; },
           },
           devices: {

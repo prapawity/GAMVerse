@@ -32,7 +32,6 @@ export interface FrameState {
   /** Something that has just worked, or that failed without a place of its own. It is said for 8 seconds, then comes the wish putAway("done " + id). */
   readonly done: Done | null;
   readonly appointments: Listed<Appointment>;
-  readonly todayShown: boolean;
   readonly chat: Chats;
   readonly open: PanelName | null;
   readonly people: Listed<Person>;

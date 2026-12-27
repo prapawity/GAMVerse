@@ -133,6 +133,7 @@ export type MainPlace = "card" | "panel" | "bar" | "mic" | "none";
 const WITH_MAIN: ReadonlySet<PanelName> = new Set(["people", "rooms", "furnish", "settings", "invite", "leave", "chat"]);
 
 export function onCard(shown: Step, state: Pick<FrameState, "line" | "talk" | "open">, phone: boolean): boolean {
+  if (shown.id === "none") return false;
   if (state.line.state === "lost" || state.line.state === "elsewhere") return true;
   if (!shown.main) return false;
   if (shown.asks) return true;
@@ -149,11 +150,16 @@ export function placeSteps(all: readonly Step[], state: Pick<FrameState, "line" 
   return { card, bar: (card && state.line.state !== "lost" ? all.find((entry) => entry !== card && inBar(entry, state, phone)) : null) ?? all[0] };
 }
 /** While a panel is open the way to an appointment waits; everything that answers somebody or stops something stays. */
-export const barAct = (shown: Step, open: PanelName | null): Act | undefined => open && WITH_MAIN.has(open) && open !== "chat" && shown.rank >= ORDER.indexOf("appointment") ? undefined : shown.main;
+export function barAct(shown: Step, open: PanelName | null): Act | undefined {
+  // The dock, Menu and Me already offer the idle desk shortcut.
+  if (shown.main?.wish[0] === "goToMyDesk" && ((shown.id === "none" && !open) || open === "menu" || open === "me")) return undefined;
+  if (open && WITH_MAIN.has(open) && open !== "chat" && shown.rank >= ORDER.indexOf("appointment")) return undefined;
+  return shown.main;
+}
 
 export function mainPlace(shown: Step, state: Pick<FrameState, "line" | "talk" | "open" | "mic">, phone: boolean): MainPlace {
   if (onCard(shown, state, phone)) return "card";
   if (state.open && WITH_MAIN.has(state.open)) return "panel";
   if (state.talk) return state.mic.state === "off" ? "mic" : "none";
-  return shown.main && !phone ? "bar" : "none";
+  return !phone && barAct(shown, state.open) ? "bar" : "none";
 }

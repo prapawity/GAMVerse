@@ -61,6 +61,9 @@ const talkWith = (notListening?: true): FrameState["talk"] => ({ kind: "talk", s
 test("somebody stands beside me but has left the talk: nobody hears me, not \"nobody is near\"", () => {
   assert.deepEqual(heard({ mic: on, audience: { ...five, hear: 0 }, talk: talkWith(true) }), ["heard.nobody", "no", 0]);
   assert.deepEqual(heard({ mic: on, audience: { ...five, hear: 0 }, talk: talkWith() }), ["heard.nobodyNear", "no", 0]);
+  const talk = { ...talkWith()!, people: [{ ...talker(), lineLost: true }] };
+  assert.deepEqual(heard({ mic: on, audience: { ...five, hear: 0 }, talk }), ["heard.nobody", "no", 0]);
+  assert.deepEqual(lostWords(at({ talk, line: { state: "lost", tries: 1, nextTryAtMs: null, voiceGoesOn: true } })), [["line.lostHelp"]]);
 });
 
 test("while the line is lost only what is true is said, and only what comes back is promised", () => {

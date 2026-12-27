@@ -3,7 +3,7 @@ import test from "node:test";
 import { plainWords, sayer } from "../words/words";
 import { anyCamera, hasShare, onlyMyCamera } from "./facePlaces";
 import type { Talk, TalkPerson } from "./frameState";
-import { talkCount, talkRoster, talkVoice } from "./talkRoster";
+import { talkButton, talkCount, talkRoster, talkVoice } from "./talkRoster";
 
 const person = (id: string): TalkPerson => ({
   id, name: id, picture: "portrait", mic: true, camera: false, talking: false, handUp: false, loudness: 1,
@@ -23,13 +23,19 @@ test("the first four names stay put even as people outside the list speak or rai
   assert.deepEqual(talkRoster([]), { shown: [], more: 0 });
 });
 
-test("the phone counts me and everyone listed in the panel, even with no audio", () => {
-  const count = talkCount({ talk: { ...talk, kind: "meeting", people: [person("a"), { ...person("b"), notListening: true }] } });
-  assert.equal(count, 3);
+test("the phone counts me and listeners, keeping absent colleagues visible with their state", () => {
+  const people = [{ ...person("a"), mic: false }, { ...person("b"), notListening: true }, { ...person("c"), lineLost: true }];
+  const count = talkCount({ talk: { ...talk, kind: "meeting", people } });
+  assert.equal(count, 2);
+  assert.deepEqual(talkRoster(people).shown.map(person => talkVoice(person, false).word), ["tile.micOff", "tile.notListening", "tile.lineLost"]);
   assert.equal(talkCount({ talk: null }), 0);
   const th = sayer("th"), en = sayer("en");
-  assert.equal(plainWords(th("talk.count", { count })), "คนในวง 3");
-  assert.equal(en("talk.count", { count }), "In the talk 3");
+  assert.equal(plainWords(talkButton(th, count)), "คนในวง 2");
+  assert.equal(talkButton(en, count), "In the talk 2");
+  const alone = talkCount({ talk: { ...talk, people: people.slice(1) } });
+  assert.equal(alone, 1);
+  assert.equal(plainWords(talkButton(th, alone)), "มีแค่คุณ");
+  assert.equal(talkButton(en, alone), "Just you");
   assert.equal(plainWords(th("talk.showNames")), "แสดงรายชื่อบนแผนที่");
   assert.equal(en("talk.showNames"), "Show names on the map");
 });

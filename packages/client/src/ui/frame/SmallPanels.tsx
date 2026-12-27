@@ -8,7 +8,7 @@ import { clock } from "./clock";
 import { anyCamera } from "./facePlaces";
 import { SeeLarge } from "./Faces";
 import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
-import { talkVoice } from "./talkRoster";
+import { talkCount, talkVoice } from "./talkRoster";
 import type { OfficeTool } from "./frameWishes";
 import { Loudness } from "./PeoplePanel";
 import { InviteContents, MakeLink } from "../workspace/ShareOfficeDialog";
@@ -55,7 +55,8 @@ export function MyRoom() {
 export function TalkPanel({ showNames, onShowNames }: { showNames: boolean; onShowNames(on: boolean): void }) {
   const { phone } = useRoom();
   const say = useWords(), wishes = useWishes(), ids = useFrame((state) => state.talk?.people.map((person) => person.id).join("\n") ?? ""), host = useFrame((state) => state.may.hostTalk), mayRecord = useFrame((state) => state.may.record), picture = useFrame(anyCamera), shared = useFrame((state) => state.shared !== null), locked = useFrame((state) => state.talk?.locked ?? null), recording = useFrame((state) => state.talk?.recording ?? null), meeting = useFrame((state) => state.talk?.kind === "meeting");
-  return <Panel title={say(meeting ? "talk.inMeeting" : "talk.inIt")} sub={say("voice.onlyMe")} onClose={() => wishes.open(null)}><Pages count="pages">
+  const alone = useFrame(talkCount) === 1;
+  return <Panel title={say(meeting ? "talk.inMeeting" : "talk.inIt")} sub={say(alone ? "talk.alone" : "voice.onlyMe")} onClose={() => wishes.open(null)}><Pages count="pages">
     {picture && <SeeLarge wide />}
     {!phone && <Switch word={say("talk.showNames")} on={showNames} onChange={onShowNames} />}
     {ids.split("\n").filter(Boolean).map((id) => <InTalk key={id} id={id} />)}

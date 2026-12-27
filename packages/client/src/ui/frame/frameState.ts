@@ -89,6 +89,8 @@ export interface TalkPerson {
   readonly lineLost?: boolean;
   /** They still stand here, but have left the talk or are busy: nothing of mine reaches them. */
   readonly notListening?: boolean;
+  /** The office can announce a new person before their voice line arrives. Null until my line connects. */
+  readonly joiningUntilMs?: number | null;
   /** For my ears only, 0 to 1.5. */
   readonly loudness: number;
 }

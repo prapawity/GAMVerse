@@ -1,10 +1,12 @@
 import { OfficeShareLinks } from "../offices/shareLinks.js";
+import { isOfficeLinkKind } from "@gammyverse/shared";
 import { errorMessage, requestSession, type HttpRequest, type HttpResponse } from "./middleware.js";
 
 const HTTP_CREATED_STATUS = 201;
 const HTTP_NO_CONTENT_STATUS = 204;
 const HTTP_UNAUTHORIZED_STATUS = 401;
 const HTTP_FORBIDDEN_STATUS = 403;
+const HTTP_BAD_REQUEST_STATUS = 400;
 const AUTHENTICATION_REQUIRED_LABEL = "Authentication required.";
 type Handler = (request: HttpRequest, response: HttpResponse) => Promise<void>;
 type ShareApp = { get(path: string, handler: Handler): unknown; post(path: string, handler: Handler): unknown; delete(path: string, handler: Handler): unknown };
@@ -24,7 +26,14 @@ async function respond(action: Action, store: OfficeShareLinks, username: string
   switch (action) {
     case "create": response.status(HTTP_CREATED_STATUS).json({ link: await store.create(username, officeId) }); break;
     case "list": response.json({ links: await store.list(username, officeId) }); break;
-    case "revoke": await store.revoke(username, officeId, request.params.linkId!); response.sendStatus(HTTP_NO_CONTENT_STATUS); break;
+    case "revoke": {
+      // DELETE has no JSON parser. Repeated query values must fail validation too.
+      const kind = request.query?.kind === undefined ? "many" : request.query.kind;
+      if (!isOfficeLinkKind(kind)) { response.status(HTTP_BAD_REQUEST_STATUS).json({ error: "Choose a valid office link kind." }); return; }
+      await store.revoke(username, officeId, request.params.linkId!, kind);
+      response.sendStatus(HTTP_NO_CONTENT_STATUS);
+      break;
+    }
   }
 }
 export function registerShareLinkEndpoints(app: ShareApp, overrides: Partial<Dependencies> = {}) {

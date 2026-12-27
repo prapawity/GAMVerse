@@ -56,7 +56,7 @@ export function officeFrameState(source: OfficeSource, open: OpenNow, before: Fr
   const micSilent = silent || (!air?.mic && voice.present === null);
   const locked = source.mayLock || source.locked ? source.locked : null;
   const talk = lost && !conversation ? before.talk : talkOf({
-    here, me: me.username, conversation, mode, sinceMs: source.talkSinceMs, place: myZone ? placeOf(myZone) : null, meeting: meetingNow(source.reservations, myZone?.id ?? null, nowMs),
+    here, me: me.username, conversation, mode, sinceMs: source.talkSinceMs, nowMs, place: myZone ? placeOf(myZone) : null, meeting: meetingNow(source.reservations, myZone?.id ?? null, nowMs),
     locked, recording: source.recording, present: voice.present, busyAlone: source.recording !== null || voice.camera || capturing, loudnessOf: source.loudnessOf, pictureOf: source.pictureOf,
   }, before.talk);
   const nearby = new Set(here.filter(([, person]) => person.nearby).map(([session]) => session)), own = here.find(([, person]) => person.username === me.username)?.[1];

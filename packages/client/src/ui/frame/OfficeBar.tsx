@@ -8,11 +8,12 @@ import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
 import { useBarStep, useCardStep, useSafePress } from "./frameSteps";
 import { grant } from "./frameWishes";
 import { devicePress } from "./devicePress";
+import { idleDoor, idleShortWord } from "./dockTools";
 import { meaningOf } from "./heldSentence";
 import { speak, speakAll } from "./said";
 import { barAct, ORDER, returnActions, type Act } from "./nextStep";
 import { keepSame } from "./frameStore";
-import { talkCount } from "./talkRoster";
+import { talkButton, talkCount } from "./talkRoster";
 import { useRef } from "react";
 
 /** The largest office. The sentences keep room for this number, so that the buttons beside them never move. */
@@ -78,15 +79,20 @@ function Now() {
   const sentence = <><strong className={sub.length > 0 ? "k-cut" : "f-now-alone"}>{speak(say, text)}</strong>{sub.length > 0 && <span className="k-cut">{speakAll(say, sub)}</span>}</>;
   // Large letters in a talk leave the room to the buttons. A problem is always said.
   if (inTalk && letters > 100 && step.look !== "problem") return null;
+  // The idle action shares the flexible sentence's space. Opening its panel cannot change the bar fit.
+  const door = idleDoor(step), compact = !wide && door;
+  const action = act && <BarButton side={!compact} icon={act.icon} word={compact ? say(idleShortWord(compact)) : speak(say, act.word)}
+    label={compact ? speak(say, act.word) : undefined} kind={main === "bar" ? "main" : "quiet"} onPress={() => safely(() => grant(wishes, act.wish))} />;
   return <>
     {wide && <span className="f-rule" aria-hidden="true" />}
-    <div className={`f-now${wide ? "" : " is-narrow"}`} role="status" data-gives-way>
+    <div className={`f-now${wide ? "" : " is-narrow"}`} role={door ? undefined : "status"} data-gives-way>
       {(wide || step.look === "problem") && <span className={`f-now-picture is-${step.look ?? "usual"}`}><Icon name={step.icon} off={step.off} size="m" /></span>}
       {step.rank === ORDER.indexOf("appointment")
         ? <button type="button" className="f-now-words" aria-expanded={open === "today"} onClick={() => wishes.open(open === "today" ? null : "today")}>{sentence}</button>
-        : <span className="f-now-words">{sentence}</span>}
+        : <span className="f-now-words" role={door ? "status" : undefined}>{sentence}</span>}
+      {door && action}
     </div>
-    {act && <BarButton side icon={act.icon} word={speak(say, act.word)} kind={main === "bar" ? "main" : "quiet"} onPress={() => safely(() => grant(wishes, act.wish))} />}
+    {!door && action}
   </>;
 }
 
@@ -94,12 +100,14 @@ function TalkTools() {
   const say = useWords(), wishes = useWishes(), kind = useFrame((state) => state.talk?.kind), { phone } = useRoom(), long = useLongWords(), handUp = useFrame((state) => state.talk?.myHandUp ?? false), lost = useFrame((state) => state.line.state === "lost" || state.line.state === "elsewhere"), open = useFrame((state) => state.open);
   const count = useFrame(talkCount);
   if (!kind) return null;
-  const people = phone ? say("talk.count", { count }) : say(kind !== "meeting" ? "talk.inIt" : long ? "talk.inMeeting" : "talk.inMeetingShort");
+  const title = say(kind !== "meeting" ? "talk.inIt" : long ? "talk.inMeeting" : "talk.inMeetingShort");
+  const people = phone || count === 1 ? talkButton(say, count) : title;
   const leave = say(phone ? "talk.leaveShort" : !long ? "talk.leaveNarrow" : kind === "meeting" ? "meeting.leave" : "talk.leave");
   return <div className="f-tools">
     {!lost && <><BarButton icon="hand" word={say(handUp ? "hand.down" : "hand.up")} words={[say("hand.up"), say("hand.down")]} kind={handUp ? "main" : "quiet"} onPress={() => wishes.raiseHand(!handUp)} />
       <BarButton icon="react" word={say("react.short")} onPress={() => wishes.open(open === "react" ? null : "react")} />
-      <BarButton icon="inTalk" word={people} words={phone ? [say("talk.count", { count: MOST_PEOPLE })] : undefined} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
+      <BarButton icon="inTalk" word={people} label={count === 1 ? `${title} · ${people}` : undefined}
+        words={[phone ? say("talk.count", { count: MOST_PEOPLE }) : title, say("talk.justYou")]} onPress={() => wishes.open(open === "talk" ? null : "talk")} /></>}
     <BarButton icon="leave" word={leave} kind="danger" onPress={() => wishes.leaveTalk()} />
   </div>;
 }

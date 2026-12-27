@@ -1,13 +1,16 @@
 import type { Audience, Device, FrameState, Line, SharedScreen, Talk } from "../frame";
+import type { TalkPerson } from "../frame/frameState";
+import { inTalk } from "../frame/talkRoster";
 import type { ConversationKind } from "@gammyverse/shared";
 import { nameOf, type Here } from "./people";
 
+const VOICE_JOIN_GRACE_MS = 3_000;
 type Member = { readonly username: string; readonly sessionId: string; readonly mediaIdentity: string; readonly displayName: string; readonly characterId: string };
 export interface TalkSource {
   readonly here: Here; readonly me: string;
   readonly conversation: { readonly kind: ConversationKind; readonly members: readonly Member[] } | null;
   /** join: I take part. listen: I only hear. off: I stand beside it. */ readonly mode: "off" | "join" | "listen";
-  readonly sinceMs: number;
+  readonly sinceMs: number; readonly nowMs: number;
   /** The room or desk the talk is in. */ readonly place: string | null;
   readonly meeting: { readonly title: string; readonly toMs: number } | null;
   /** A picture or a recording of mine runs, so there is something to see and to stop although nobody else is here. */ readonly busyAlone: boolean;
@@ -16,25 +19,46 @@ export interface TalkSource {
   loudnessOf(username: string): number; pictureOf(characterId: string): string | null;
 }
 
+/** Only a new line gets time to join. A known departure is immediate and survives a local reconnect.
+ * This affects the roster only. The delivery indicators always use actual voice presence. */
+function listeningState(present: TalkSource["present"], identity: string, previous: TalkPerson | undefined, nowMs: number): Pick<TalkPerson, "notListening" | "joiningUntilMs"> {
+  if (present?.has(identity)) return {};
+  if (previous?.notListening) return { notListening: true };
+  if (!present) return { joiningUntilMs: null };
+  if (previous && !previous.lineLost && previous.joiningUntilMs === undefined) return { notListening: true };
+  const joiningUntilMs = previous?.joiningUntilMs ?? nowMs + VOICE_JOIN_GRACE_MS;
+  return nowMs < joiningUntilMs ? { joiningUntilMs } : { notListening: true };
+}
+
 /** The talk I take part in. Alone in a room is no talk. A desk room is a talk too: nobody holds a meeting there. */
-export function talkOf({ here, me, conversation, mode, sinceMs, place, meeting, locked, recording, busyAlone, present, loudnessOf, pictureOf }: TalkSource, before: Talk | null): Talk | null {
+export function talkOf({ here, me, conversation, mode, sinceMs, nowMs, place, meeting, locked, recording, busyAlone, present, loudnessOf, pictureOf }: TalkSource, before: Talk | null): Talk | null {
   if (!conversation || mode !== "join") return null;
   const others = conversation.members.filter((member) => member.username !== me), inRoom = conversation.kind === "meeting";
   if (others.length === 0 && !busyAlone) return null;
-  const sessions = new Map(here), talking = new Set(before?.people.filter((person) => person.talking).map((person) => person.id));
+  const sessions = new Map(here), prior = new Map(before?.sinceMs === sinceMs ? before.people.map(person => [person.id, person]) : []);
   const title = meeting?.title ?? (inRoom ? place ?? undefined : undefined);
   return {
     kind: inRoom ? "meeting" : "talk", ...(title ? { title } : {}), sinceMs, ...(meeting ? { untilMs: meeting.toMs } : {}),
     people: others.map((member) => {
       const person = sessions.get(member.sessionId), lineLost = !person || person.presence === "away";
+      const previous = prior.get(member.username);
+      const state = lineLost ? { lineLost } : listeningState(present, member.mediaIdentity, previous, Math.max(nowMs, sinceMs));
       return {
         id: member.username, name: person ? nameOf(person) : member.displayName || member.username, picture: pictureOf(person?.characterId ?? member.characterId),
-        mic: person?.microphoneEnabled ?? false, camera: person?.cameraEnabled ?? false, handUp: person?.handRaised ?? false, talking: talking.has(member.username) && (person?.microphoneEnabled ?? false),
-        ...(lineLost ? { lineLost } : present && !present.has(member.mediaIdentity) ? { notListening: true } : {}), loudness: loudnessOf(member.username),
+        mic: person?.microphoneEnabled ?? false, camera: person?.cameraEnabled ?? false, handUp: person?.handRaised ?? false,
+        talking: !!previous?.talking && !!person?.microphoneEnabled && inTalk(state),
+        ...state, loudness: loudnessOf(member.username),
       };
     }),
     myHandUp: here.find(([, person]) => person.username === me)?.[1].handRaised ?? false, locked, recording,
   };
+}
+
+/** Follow only the people counted in my talk, using the office's current session ids. */
+export function talkFocusSessions(talk: Talk | null, conversation: TalkSource["conversation"]): readonly string[] {
+  if (!talk || !conversation) return [];
+  const partners = new Set(talk.people.filter(inTalk).map(person => person.id));
+  return conversation.members.filter(member => partners.has(member.username)).map(member => member.sessionId);
 }
 
 const NOBODY: ReadonlySet<string> = new Set();
@@ -43,7 +67,7 @@ const NOBODY: ReadonlySet<string> = new Set();
 export function withSpeakers(talk: Talk | null, speaking: ReadonlySet<string>): Talk | null {
   if (!talk) return null;
   const people = talk.people.map((person) => {
-    const now = speaking.has(person.id.toLocaleLowerCase()) && !person.lineLost;
+    const now = speaking.has(person.id.toLocaleLowerCase()) && inTalk(person);
     return now === person.talking ? person : { ...person, talking: now };
   });
   return people.some((person, at) => person !== talk.people[at]) ? { ...talk, people } : talk;

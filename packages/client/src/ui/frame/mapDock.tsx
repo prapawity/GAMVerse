@@ -1,7 +1,7 @@
 import { useShownSettings } from "../../settings/browserSettings";
 import { Button, Icon } from "../kit";
 import { useWords } from "../words/useWords";
-import { dockTools, phoneIdleDoor } from "./dockTools";
+import { dockTools, idleDoor, idleShortWord } from "./dockTools";
 import { useFrame, useRoom, useWishes } from "./frameContext";
 import { useBarStep, useCardStep, useSafePress } from "./frameSteps";
 
@@ -13,7 +13,7 @@ export function MapDock({ arrows, onShowArrows }: { arrows: boolean; onShowArrow
   const card = useCardStep(), bar = useBarStep();
   const { desk, chair, above, toys } = dockTools({ me, open, map, matters, inTalk }, room, card, bar);
   const idle = !open && !card && !inTalk && bar?.id === "none";
-  const door = idle && phone && !arrows && !toys ? phoneIdleDoor(bar) : null;
+  const door = idle && phone && !arrows && !toys ? idleDoor(bar) : null;
   const safely = useSafePress(door ?? "");
   const riding = chair?.state === "riding", compact = phone && (desk || toys || !!door);
   const short = compact && (language === "en" || toys || room.tight);
@@ -29,7 +29,7 @@ export function MapDock({ arrows, onShowArrows }: { arrows: boolean; onShowArrow
     {toys && <Button icon="star" word={say("map.toys")} after={map.view === "eyes" && !phone && <kbd>B</kbd>} onPress={() => wishes.openToys()} />}
     {/* Anchor the desk at the right edge even when departure removes the chair. */}
     {door && <Button kind="main" icon={door === "desks" ? "desk" : "add"}
-      word={say(door === "desks" ? "desk.chooseShort" : "invite.short")} label={say(door === "desks" ? "desk.choose" : "invite.title")}
+      word={say(idleShortWord(door))} label={say(door === "desks" ? "desk.choose" : "invite.title")}
       onPress={() => safely(() => wishes.open(door))} />}
     {desk && !door && <Button kind={idle && bar.main?.wish[0] === "goToMyDesk" ? "main" : "quiet"} icon="desk" word={say(short ? "map.deskShort" : "me.goToMyDesk")} label={say("me.goToMyDesk")}
       after={!phone && <kbd>H</kbd>} onPress={() => wishes.goToMyDesk()} />}

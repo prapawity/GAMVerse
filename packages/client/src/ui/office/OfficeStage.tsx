@@ -50,7 +50,7 @@ import { destinationPlaceName, walkablePlaces, type WalkablePlace } from "../pla
 import { officeFrameWishes, type OfficeActs } from "./officeFrameWishes";
 import { nameOf, stateOf, type Here, type OfficePerson } from "./people";
 import { CameraPicture, MyScreenPicture, PictureShelf, SharedPicture, TrialPicture } from "./pictures";
-import { nextScreen, type Screen } from "./talk";
+import { nextScreen, talkFocusSessions, type Screen } from "./talk";
 import { storedMessageSound } from "./messageSound";
 import { useActivity } from "./useActivity";
 import { useDevices } from "./useDevices";
@@ -104,7 +104,7 @@ export function OfficeStage(props: OfficeStageProps) {
   const { ui, endpoint, office, user, line, here, layout, conversations, journeys, social, recording, viewer, voice, devices, acts, myStatus } = props;
   const { language } = useShownSettings();
   const say = useWords(), me = user.username, lost = line.status !== "connected", quiet = availabilityPolicy(myStatus).suppressInterruptions;
-  const nowMs = useNow(lost), [shelf] = useState(() => new PictureShelf()), [day, setDay] = useState(() => startOfDay(Date.now())), dayMs = Math.max(day, startOfDay(nowMs));
+  const nowMs = useNow(lost || !!conversations.conversation?.conversation), [shelf] = useState(() => new PictureShelf()), [day, setDay] = useState(() => startOfDay(Date.now())), dayMs = Math.max(day, startOfDay(nowMs));
   // Another office begins with nothing open and nothing said.
   const { open, showChat, setWhole, setDone } = ui;
   useEffect(() => () => { open(null); showChat(null); setWhole(false); setDone(null); }, [open, showChat, setWhole, setDone]);
@@ -187,7 +187,11 @@ export function OfficeStage(props: OfficeStageProps) {
     furnish: furnishing.state, look: props.look, throughEyes: props.throughEyes, loudnessOf: voice.loudnessOf, pictureOf: characterFaceUrl, speak: (said) => speak(say, said),
   };
   // The whole description each time; the store tells only those parts that really say something new.
-  useLayoutEffect(() => { ui.store.put(officeFrameState(source, props.furnishing ? { ...ui, panel: "furnish" } : ui, ui.store.get())); });
+  useLayoutEffect(() => {
+    const frame = officeFrameState(source, props.furnishing ? { ...ui, panel: "furnish" } : ui, ui.store.get());
+    ui.mapFocusSessionIdsRef.current = talkFocusSessions(frame.talk, conversation);
+    ui.store.put(frame);
+  });
 
   const wishes = { ...officeFrameWishes({
     me, here, zones, places, seat: journeys.seat, meetNotice: meetOffers.notice, callers: Object.fromEntries(meetOffers.offers.map((offer) => [offer.id, offer.from.username])), speaking: social.spotlight.usernames, asked: social.spotlightRequests.outgoing,

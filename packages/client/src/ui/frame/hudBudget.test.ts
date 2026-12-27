@@ -55,6 +55,17 @@ test("at 390 by 844 the whole figure clears the dock and optional pad, including
   }
 });
 
+test("the phone preview keeps both people and their names between the faces and the dock", () => {
+  const me = { x: 20.8, z: -10.55 }, peer = { x: 19.45, z: -12.8 };
+  const height = 196, free = box(0, 0, 390, height);
+  const sight = sightOf(free, me, [peer], [64, 48, 32, 24]);
+  assert.ok(FIGURE_ROOM_PX.above >= 160 && FIGURE_ROOM_PX.side >= 50);
+  assert.equal(sight.all, true);
+  const scale = sight.pxPerM / 32, mapTop = Math.round(height / 2 - sight.at.z * sight.pxPerM);
+  assert.ok(mapTop + peer.z * sight.pxPerM - 46 * scale - 42 >= 0);
+  assert.ok(mapTop + me.z * sight.pxPerM + 14 * scale <= height);
+});
+
 test("the large-letter phone talk leaves a real gap above the walking pad", () => {
   // At 150% the media tools leave 295 px above the pad. These are the actual
   // preview talk positions and sprite bounds, independent of FIGURE_ROOM_PX.

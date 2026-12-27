@@ -1,5 +1,5 @@
 import type { IconName } from "../kit/icons";
-import type { WordKey } from "../words/words";
+import type { Say, WordKey } from "../words/words";
 import type { FrameState, TalkPerson } from "./frameState";
 
 const MOST_NAMES = 4;
@@ -10,8 +10,10 @@ export function talkRoster(people: readonly TalkPerson[]) {
   return { shown, more: people.length - shown.length };
 }
 
-/** The button opens the whole roster, including colleagues who aren't listening. */
-export const talkCount = ({ talk }: Pick<FrameState, "talk">): number => talk ? talk.people.length + 1 : 0;
+/** The list keeps everyone, but only those still in the talk count alongside me. */
+export const inTalk = (person: Pick<TalkPerson, "notListening" | "lineLost">): boolean => !person.notListening && !person.lineLost;
+export const talkCount = ({ talk }: Pick<FrameState, "talk">): number => talk ? talk.people.filter(inTalk).length + 1 : 0;
+export const talkButton = (say: Say, count: number) => count === 1 ? say("talk.justYou") : say("talk.count", { count });
 
 /** Use the same icon and words in the small list and the full talk panel. */
 export function talkVoice(person: TalkPerson, lost: boolean): { icon: IconName; off?: boolean; word: WordKey & `tile.${string}` } {

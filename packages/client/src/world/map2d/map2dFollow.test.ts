@@ -3,7 +3,9 @@ import test from "node:test";
 import { Map2dRenderer, type Map2dFrame } from "./Map2dRenderer";
 import { smoothAvatarPose } from "./avatarPoseSmoother";
 import { groundHeight, type RoomLayout } from "@gammyverse/shared";
-import { MAP2D_VERTICAL_LIFT_RATIO } from "./map2dProjection";
+import { MAP2D_VERTICAL_LIFT_RATIO, worldToScreen, type Map2dProjection } from "./map2dProjection";
+import { placeMap2dNameTags } from "./map2dNameTags";
+import { personSettings } from "../../settings/browserSettings";
 
 const FRAME_DELTA_S = 1 / 60;
 const POSITION_TOLERANCE_M = 1e-9;
@@ -22,8 +24,9 @@ function harness() {
     getBoundingClientRect() { return { left: 0, top: 0 }; },
   } as unknown as HTMLCanvasElement;
   let walkedX = Number.NaN;
+  const zooms: number[] = [];
   const renderer = new Map2dRenderer(canvas, {
-    pan() {}, zoom() {}, zoomOverview() {}, selectPlayer() {},
+    pan() {}, zoom(pxPerM) { zooms.push(pxPerM); }, zoomOverview() {}, selectPlayer() {},
     walk(point) { walkedX = point.x; },
   });
   const frame: Map2dFrame & { following: boolean } = {
@@ -38,7 +41,7 @@ function harness() {
     handlers.get("pointerup")?.(event);
     return walkedX - CLICK_OFFSET_PX / SCALE_PX_PER_M;
   };
-  return { renderer, frame, clickCenterX, canvas };
+  return { renderer, frame, clickCenterX, canvas, zooms };
 }
 function withDocument(run: (value: ReturnType<typeof harness>) => void): void {
   const previous = globalThis.document;
@@ -97,4 +100,93 @@ test("map frame dirty detection does not serialize all players", () => {
     try { assert.doesNotThrow(() => renderer.frame(frame)); }
     finally { JSON.stringify = stringify; }
   });
+});
+
+test("the real phone map fits talk partners 290 px apart and keeps my full name below camera faces", () => {
+  withDocument(({ renderer, frame }) => {
+    const free = { left: 0, top: 240, right: 390, bottom: 670 };
+    Object.assign(frame, { freeBox: free, focusSessionIds: ["partner"] });
+    frame.projection = { ...frame.projection, widthPx: 390, heightPx: 844, pxPerM: 96 };
+    frame.players = new Map([
+      ["local", { x: 0, z: 0, rotation: 0, username: "local", displayName: "Local" }],
+      ["partner", { x: 290 / 96, z: 0, rotation: 0, username: "partner", displayName: "Partner" }],
+    ]);
+    renderer.frame(frame);
+    const p = (renderer as unknown as { projection: Map2dProjection }).projection;
+    const ctx = { save() {}, restore() {}, measureText: (text: string) => ({ width: text.length * 9 }) } as unknown as CanvasRenderingContext2D;
+    for (const scale of [1, 1.5]) {
+      const names = placeMap2dNameTags(ctx, p, frame.players, "local", new Set(), new Set(), [], scale);
+      assert.equal(names.length, 2);
+      for (const tag of names) {
+        assert.ok(tag.leftPx >= free.left && tag.leftPx + tag.widthPx <= free.right, `${tag.sessionId} name fits horizontally`);
+        assert.ok(tag.topPx >= free.top && tag.topPx + tag.heightPx <= free.bottom, `${tag.sessionId} name clears camera faces`);
+      }
+    }
+    for (const person of frame.players.values()) {
+      const feet = worldToScreen(p, person);
+      assert.ok(feet.x - 50 * p.pxPerM / 96 >= free.left && feet.x + 50 * p.pxPerM / 96 <= free.right, "the real 100 px wide figure fits");
+    }
+    assert.equal(frame.projection.pxPerM, 96, "automatic fitting keeps the chosen zoom");
+  });
+});
+
+test("when a talk cannot fit the real phone map keeps my figure and name first", () => {
+  withDocument(({ renderer, frame }) => {
+    const free = { left: 0, top: 300, right: 390, bottom: 600 };
+    Object.assign(frame, { freeBox: free, focusSessionIds: ["partner"] });
+    frame.projection = { ...frame.projection, widthPx: 390, heightPx: 844, pxPerM: 96 };
+    frame.players = new Map([
+      ["local", { x: 0, z: 0, rotation: 0, username: "local", displayName: "Local" }],
+      ["partner", { x: 100, z: 100, rotation: 0, username: "partner", displayName: "Partner" }],
+    ]);
+    renderer.frame(frame);
+    const p = (renderer as unknown as { projection: Map2dProjection }).projection;
+    const feet = worldToScreen(p, frame.players.get("local")!);
+    assert.ok(feet.y - 160 >= free.top, "my whole name clears the faces");
+    assert.ok(feet.y + 30 <= free.bottom, "my feet stay above the media bar");
+    assert.equal(p.pxPerM, 96, "a distant partner does not force an unreadable overview");
+  });
+});
+
+test("the running renderer frames with 150 percent letters, stays steady, and restores the selected zoom after the talk", () => {
+  const saved = personSettings.settings();
+  personSettings.change({ letters: 150 });
+  try {
+    withDocument(({ renderer, frame, canvas, zooms }) => {
+      const free = { left: 0, top: 240, right: 390, bottom: 670 };
+      Object.assign(frame, { freeBox: free, focusSessionIds: ["partner"] });
+      frame.projection = { ...frame.projection, widthPx: 390, heightPx: 844, pxPerM: 96 };
+      frame.players = new Map([
+        ["local", { x: 0, z: 0, rotation: 0, username: "local", displayName: "Local" }],
+        ["partner", { x: 290 / 96, z: 0, rotation: 0, username: "partner", displayName: "Partner" }],
+      ]);
+      const ctx = { save() {}, restore() {}, font: "", measureText(this: { font: string }, text: string) { return { width: text.length * parseFloat(this.font.match(/([\d.]+)px/)?.[1] ?? "24") * 0.55 }; } } as unknown as CanvasRenderingContext2D;
+      let first: unknown;
+      for (let index = 0; index < 8; index += 1) {
+        // Supply the real font measurement to framing, then skip raster painting in this unit harness.
+        let asked = false;
+        canvas.getContext = (() => { if (asked) return null; asked = true; return ctx; }) as typeof canvas.getContext;
+        frame.nowMs = index * 100;
+        renderer.frame(frame);
+        const p = (renderer as unknown as { projection: Map2dProjection }).projection;
+        const shown = { scale: p.pxPerM, x: p.center.x, z: p.center.z };
+        if (index === 0) first = shown;
+        else assert.deepEqual(shown, first, "fitting and zoom rest never oscillate");
+        const tags = placeMap2dNameTags(ctx, p, frame.players, "local", new Set(), new Set(), [], 1.5);
+        assert.equal(tags.length, 2);
+        for (const tag of tags) {
+          assert.equal(tag.heightPx, 34);
+          assert.ok(tag.leftPx >= free.left && tag.leftPx + tag.widthPx <= free.right);
+          assert.ok(tag.topPx >= free.top && tag.topPx + tag.heightPx <= free.bottom);
+        }
+      }
+      assert.deepEqual(zooms, [], "automatic fitting never writes the manual zoom");
+      Object.assign(frame, { focusSessionIds: [], freeBox: { left: 0, top: 0, right: 390, bottom: 844 } });
+      canvas.getContext = (() => null) as typeof canvas.getContext;
+      renderer.frame(frame);
+      const p = (renderer as unknown as { projection: Map2dProjection }).projection;
+      assert.equal(p.pxPerM, 96);
+      assert.deepEqual(p.center, { x: 0, z: 0 });
+    });
+  } finally { personSettings.change(saved); }
 });

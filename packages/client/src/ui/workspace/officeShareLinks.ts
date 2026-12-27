@@ -1,7 +1,7 @@
-import { isEntryLink } from "@gammyverse/shared";
+import { isEntryLink, isOfficeLinkKind, type OfficeLinkKind } from "@gammyverse/shared";
 
 export type ShareOffice = { id: string; name: string; role: string };
-export type LinkKind = "once" | "many";
+export type LinkKind = OfficeLinkKind;
 export type OfficeShareLink = { kind: LinkKind; id: string; createdAt: string; expiresAt: string };
 type ManualCopy = { id: string; url: string };
 export type Invite = Readonly<{
@@ -12,7 +12,7 @@ export type Invite = Readonly<{
 }>;
 export type OfficeShareSnapshot = Invite & { office: ShareOffice | null };
 export interface InviteActions {
-  chooseLink(kind: LinkKind): void; makeLink(): void; copyLink(): void; refreshLinks(): void; revokeLink(id: string): void;
+  chooseLink(kind: LinkKind): void; makeLink(): void; copyLink(): void; refreshLinks(): void; revokeLink(id: string, kind: LinkKind): void;
 }
 export type OfficeShareRequest = (url: string, init: RequestInit) => Promise<Response>;
 export const EMPTY_INVITE: Invite = { kind: "once", links: [], manual: null, busy: null, error: null, copiedId: null, closed: false };
@@ -25,12 +25,22 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function isShareLink(value: unknown): value is OfficeShareLink {
-  return record(value) && (value.kind === "once" || value.kind === "many") && typeof value.id === "string" && value.id.length > 0 &&
+  return record(value) && isOfficeLinkKind(value.kind) && typeof value.id === "string" && value.id.length > 0 &&
     typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt)) &&
     typeof value.expiresAt === "string" && Number.isFinite(Date.parse(value.expiresAt));
 }
 const active = (link: OfficeShareLink) => Date.parse(link.expiresAt) > Date.now();
 const metadata = ({ kind, id, createdAt, expiresAt }: OfficeShareLink): OfficeShareLink => ({ kind, id, createdAt, expiresAt });
+
+/** Ids are local to a link kind. Closing a different row leaves the current copy intact. */
+export function withoutLink(invite: Invite, id: string, kind: LinkKind): Invite {
+  return {
+    ...invite, links: invite.links.filter(link => link.id !== id || link.kind !== kind),
+    manual: invite.kind === kind && invite.manual?.id === id ? null : invite.manual,
+    copiedId: invite.kind === kind && invite.copiedId === id ? null : invite.copiedId,
+    busy: null, closed: true, error: null,
+  };
+}
 
 /** Only a refused clipboard write leaves a URL on screen. Lists never supply URLs.
  * Closing, changing office or changing account invalidates even an in-flight write. */
@@ -133,14 +143,13 @@ export class OfficeShareLinks implements InviteActions {
     this.update({ busy: "copying" });
     await this.sendToClipboard(manual, generation);
   };
-  readonly revokeLink = async (id: string) => {
-    if (this.state.busy || !this.state.links.some(link => link.kind === "many" && link.id === id)) return;
+  readonly revokeLink = async (id: string, kind: LinkKind) => {
+    if (this.state.busy || !this.state.links.some(link => link.kind === kind && link.id === id)) return;
     const generation = this.generation;
-    this.update({ busy: "revoking", error: null, copiedId: null, closed: false });
-    const { status, data } = await this.api("/share-links/" + encodeURIComponent(id), { method: "DELETE" });
+    this.update({ busy: "revoking", error: null, closed: false });
+    const { status, data } = await this.api("/share-links/" + encodeURIComponent(id) + "?kind=" + kind, { method: "DELETE" });
     if (generation !== this.generation) return;
     if (!data) { this.fail(status, "share.notClosed"); return; }
-    this.replaceLinks(this.state.links.filter(link => link.kind !== "many" || link.id !== id));
-    this.update({ busy: null, closed: true, error: null });
+    this.update(withoutLink(this.state, id, kind));
   };
 }

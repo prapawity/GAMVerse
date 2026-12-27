@@ -1,4 +1,4 @@
-import { EMPTY_INVITE } from "../../workspace/officeShareLinks";
+import { EMPTY_INVITE, withoutLink } from "../../workspace/officeShareLinks";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useShownSettings } from "../../../settings/browserSettings";
 import { LeaveQuestionDialog } from "../../editing/EditorQuestions";
@@ -98,7 +98,7 @@ function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: 
       return { invite: { ...EMPTY_INVITE, kind: invite.kind, copiedId: link.id, links: [link, ...invite.links] } };
     }),
     copyLink: () => set(({ invite }) => ({ invite: { ...invite, manual: null, copiedId: invite.manual?.id ?? null } })),
-    revokeLink: id => set(({ invite }) => ({ invite: { ...invite, links: invite.links.filter(link => link.id !== id), copiedId: null, closed: true } })),
+    revokeLink: (id, kind) => set(({ invite }) => ({ invite: withoutLink(invite, id, kind) })),
     chooseDesk: async id => {
       await new Promise(resolve => setTimeout(resolve, SERVER_MS));
       const { desks } = store.get();

@@ -59,3 +59,55 @@ for (const [actor, office] of [["member", OFFICE_ID], ["owner", OTHER_OFFICE_ID]
     assert.equal(store.released(), true);
   });
 }
+
+function revocationStorage() {
+  const links = [
+    { kind: "once", id: "same-id", office: OFFICE_ID, addressed: false, revoked: false },
+    { kind: "many", id: "same-id", office: OFFICE_ID, addressed: false, revoked: false },
+    { kind: "once", id: "other-office", office: OTHER_OFFICE_ID, addressed: false, revoked: false },
+    { kind: "once", id: "addressed", office: OFFICE_ID, addressed: true, revoked: false },
+  ];
+  const client = {
+    async query(sql: string, values: unknown[] = []) {
+      if (sql.includes("FOR UPDATE OF offices")) {
+        const authorized = values[0] === OFFICE_ID && ["owner", "admin", "maintainer"].includes(String(values[1]));
+        return { rowCount: authorized ? 1 : 0, rows: authorized ? [{}] : [] };
+      }
+      if (sql.startsWith("UPDATE app_office_")) {
+        assert.match(sql, /WHERE office_id = \$1 AND id = \$2/);
+        const kind = sql.startsWith("UPDATE app_office_invites") ? "once" : "many";
+        if (kind === "once") assert.match(sql, /invited_username IS NULL/);
+        for (const link of links) {
+          if (link.kind === kind && link.office === values[0] && link.id === values[1] && !link.addressed) link.revoked = true;
+        }
+      }
+      return { rows: [] };
+    },
+    release() {},
+  };
+  return { links, store: new OfficeShareLinks({ connect: async () => client } as unknown as Pool) };
+}
+
+for (const kind of ["once", "many"] as const) {
+  for (const actor of ["owner", "admin", "maintainer"]) {
+    test(`${actor} closes only the requested ${kind} link when ids match`, async () => {
+      const { store, links } = revocationStorage();
+      await store.revoke(actor, OFFICE_ID, "same-id", kind);
+      assert.deepEqual(links.map(link => link.revoked), [kind === "once", kind === "many", false, false]);
+    });
+  }
+  test(`closing a ${kind} link refuses a plain member and an unrelated office`, async () => {
+    const { store, links } = revocationStorage();
+    await assert.rejects(store.revoke("member", OFFICE_ID, "same-id", kind), /access denied/);
+    await assert.rejects(store.revoke("owner", OTHER_OFFICE_ID, "same-id", kind), /access denied/);
+    await store.revoke("owner", OFFICE_ID, "other-office", kind);
+    assert.equal(links.some(link => link.revoked), false);
+  });
+}
+
+test("legacy deletion closes a many-person link and a one-person deletion leaves addressed invitations alone", async () => {
+  const { store, links } = revocationStorage();
+  await store.revoke("owner", OFFICE_ID, "same-id");
+  await store.revoke("owner", OFFICE_ID, "addressed", "once");
+  assert.deepEqual(links.map(link => link.revoked), [false, true, false, false]);
+});

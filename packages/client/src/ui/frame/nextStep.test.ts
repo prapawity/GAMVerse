@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sayer } from "../words/words";
+import { plainWords, sayer } from "../words/words";
 import { MINUTE_MS } from "./clock";
 import { cardChoices } from "./cardChoices";
 import { devicePress } from "./devicePress";
@@ -272,6 +272,33 @@ test("whoever may speak to everybody can stop with one button, also with the mic
 
 test("whoever has left the talk is not counted in it", () => {
   assert.match(String(said({ talk: { ...talk, people: [...talk.people, { ...talk.people[0], id: "piti", notListening: true }] } })[1]), /^2 people in the talk/);
+});
+
+test("a lost line or a stale speaker who stopped listening leaves only me, also in the brief bar", () => {
+  for (const status of [{ lineLost: true }, { notListening: true }]) {
+    const person = { ...talking.people[0], ...status };
+    const [alone] = steps(at({ talk: { ...talk, people: [person] } }));
+    assert.equal(speak(en, alone.text), "Only you are in the talk");
+    assert.equal(plainWords(speak(sayer("th"), alone.brief!.text)), "ตอนนี้มีแค่คุณในวง");
+    assert.equal(speakAll(en, alone.sub), "12 minutes");
+    assert.deepEqual(alone.brief!.sub, []);
+    assert.equal(alone.look, undefined);
+    assert.equal(said({ talk: { ...talk, people: [person, { ...person, id: "two", lineLost: false, notListening: false }] } })[1], "2 people in the talk · 12 minutes");
+  }
+});
+
+test("a talk has just started until a whole minute has passed", () => {
+  const elapsed = (ms: number, lang: "en" | "th") => {
+    const [step] = steps(at({ talk: { ...talk, sinceMs: NINE - ms } }));
+    return plainWords(speak(sayer(lang), step.sub.at(-1)!));
+  };
+  for (const ms of [0, 12_000, MINUTE_MS - 1]) {
+    assert.equal(elapsed(ms, "en"), "Just started");
+    assert.equal(elapsed(ms, "th"), "เพิ่งเริ่ม");
+  }
+  assert.equal(elapsed(MINUTE_MS, "en"), "1 minute");
+  assert.equal(elapsed(MINUTE_MS, "th"), "1 นาทีแล้ว");
+  assert.equal(elapsed(2 * MINUTE_MS, "en"), "2 minutes");
 });
 
 test("confirmed rolling journeys use chair status and Stop in both languages without predicting distance", () => {

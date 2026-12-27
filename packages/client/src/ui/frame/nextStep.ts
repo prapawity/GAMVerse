@@ -1,6 +1,7 @@
 import { journeyPresentation } from "./chairTravel";
 import type { IconName } from "../kit/icons";
-import { clock, minutesUntil } from "./clock";
+import { clock, MINUTE_MS, minutesUntil } from "./clock";
+import { inTalk, talkCount } from "./talkRoster";
 import type { Appointment, FrameState, Matter, PanelName } from "./frameState";
 import type { Wish } from "./frameWishes";
 import type { Said } from "./said";
@@ -93,12 +94,25 @@ function ofMatter(matter: Matter, { map, myRoom }: FrameState): Step {
 
 function ofTalk({ talk, shared, nowMs }: FrameState): Step | null {
   if (!talk) return null;
-  const speaker = talk.people.find((person) => person.talking), sharing = shared && (shared.by === "me" ? shared.said ?? (["shared.mine"] as const) : (["shared.isSharing", { name: shared.name }] as const));
-  const text: Said = speaker ? ["talk.isTalking", { name: speaker.name }] : sharing ?? ["step.nobodyTalks"];
-  const about: Said[] = talk.recording ? [["step.beingRecorded"]] : [], people: Said = ["talk.people", { count: talk.people.filter((person) => !person.notListening).length + 1 }];
-  if (talk.kind === "meeting") about.push(...(talk.recording ? [] : [talk.title ?? people]), ...(talk.untilMs ? [["step.until", { time: clock(talk.untilMs) }] as const] : []));
-  else about.push(people, ["talk.minutes", { count: Math.max(1, Math.floor((nowMs - talk.sinceMs) / 60_000)) }]);
-  return step({ kind: "talk", icon: speaker ? "talking" : talk.recording ? "record" : "people", look: speaker ? "live" : undefined, text, sub: about, brief: { text, sub: [talk.recording ? ["step.beingRecorded"] : talk.untilMs ? ["step.until", { time: clock(talk.untilMs) }] : people] } });
+  const count = talkCount({ talk }), alone = count === 1;
+  const speaker = talk.people.find(person => inTalk(person) && person.talking);
+  const sharing = shared && (shared.by === "me" ? shared.said ?? (["shared.mine"] as const) : (["shared.isSharing", { name: shared.name }] as const));
+  const text: Said = speaker ? ["talk.isTalking", { name: speaker.name }] : sharing ?? (alone ? ["talk.alone"] : ["step.nobodyTalks"]);
+  const minutes = Math.floor((nowMs - talk.sinceMs) / MINUTE_MS);
+  const duration: Said = minutes < 1 ? ["talk.justStarted"] : ["talk.minutes", { count: minutes }];
+  const people: Said = alone ? ["talk.alone"] : ["talk.people", { count }];
+  const until: Said | null = talk.untilMs ? ["step.until", { time: clock(talk.untilMs) }] : null;
+  const about: Said[] = talk.recording ? [["step.beingRecorded"]] : [];
+  if (talk.kind === "meeting") {
+    if (talk.title && !talk.recording) about.push(talk.title);
+    else if (!talk.recording && (!alone || sharing)) about.push(people);
+    if (until) about.push(until);
+  } else {
+    if (!alone || sharing) about.push(people);
+    about.push(duration);
+  }
+  const brief = talk.recording ? [["step.beingRecorded"] as const] : until ? [until] : alone && !sharing ? [] : [people];
+  return step({ kind: "talk", icon: speaker ? "talking" : talk.recording ? "record" : "people", look: speaker ? "live" : undefined, text, sub: about, brief: { text, sub: brief } });
 }
 
 /** The appointment that comes next, or that runs now. */

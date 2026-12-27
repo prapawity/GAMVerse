@@ -20,6 +20,7 @@ const NOT_YET: FrameState = {
 /** What is open in the frame, and what it has just said. It belongs to this page only; nobody else sees it. */
 export function useFrameUi() {
   const [store] = useState(() => new FrameStore(NOT_YET));
+  const mapFocusSessionIdsRef = useRef<readonly string[]>([]);
   const [opening, setOpening] = useState(() => panelEntry(null)), [chosen, choose] = useState<string | null>(null), [chat, setChat] = useState<{ readonly id: string; readonly unread: number } | null>(null);
   const { panel: open, roomsStart } = opening;
   const [whole, setWhole] = useState(false), [sharedShown, showShared] = useState(true), [large, showLarge] = useState<Large | null>(null);
@@ -35,6 +36,6 @@ export function useFrameUi() {
     tell: (text: Said, more: { problem?: boolean; undo?: Wish } = {}) => setDone({ id: String(++count.current), text, ...more }),
     putAway: (name: string) => setAway((now) => new Set(now).add(name)),
   }), [store]);
-  return { store, panel: open, roomsStart, chosen, chat, whole, large, sharedShown, done, away, ...acts };
+  return { store, mapFocusSessionIdsRef, panel: open, roomsStart, chosen, chat, whole, large, sharedShown, done, away, ...acts };
 }
 export type FrameUi = ReturnType<typeof useFrameUi>;

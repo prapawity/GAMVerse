@@ -27,11 +27,11 @@ export function InviteContents({ state, actions, paged = false }: Props & { page
     if (manual) { field.current?.focus(); field.current?.select(); }
   }, [manual]);
   if (error === "state.noRight") return <StateNote state="noRight" />;
-  const rows = links.map(link => <div key={link.kind + link.id} className="calm-line">
-    <span><strong>{say(link.kind === "once" ? "share.one" : "share.many")}</strong>
+  const rows = links.map(link => <div key={link.kind + link.id} className={paged ? "f-who f-link-row" : "calm-line"}>
+    <span className={paged ? "f-grow" : undefined}><strong>{say(link.kind === "once" ? "share.one" : "share.many")}</strong>
       {!paged && <small>{say("share.made", { when: write.time(link.createdAt) })}</small>}
       <small>{say("share.until", { when: write.time(link.expiresAt) })}</small></span>
-    {link.kind === "many" && <Button icon="close" word={say("share.closeLink")} stopped={!!busy} onPress={() => actions.revokeLink(link.id)} />}
+    <Button icon="close" word={say("share.closeLink")} stopped={!!busy} onPress={() => actions.revokeLink(link.id, link.kind)} />
   </div>);
   return <>
     <div className="f-link-kind"><Choice<LinkKind> name={say("invite.who")} value={kind} onChoose={actions.chooseLink}
@@ -39,7 +39,7 @@ export function InviteContents({ state, actions, paged = false }: Props & { page
     {error && <p role="alert" className="k-problem"><Icon name="warn" />{say(error)}</p>}
     {manual ? <>
       <p role="status">{say("share.copySelf")}</p>
-      <input ref={field} data-first-focus className="calm-address" aria-label={say("share.link")} readOnly value={manual.url} onFocus={event => event.currentTarget.select()} />
+      <div className="k-field"><input ref={field} data-first-focus className="calm-address" aria-label={say("share.link")} readOnly value={manual.url} onFocus={event => event.currentTarget.select()} /></div>
       <Button wide icon="copy" word={say("share.copy")} busy={busy === "copying"} stopped={!!busy} onPress={() => actions.copyLink()} />
     </> : state.copiedId ? <strong role="status">{kind === "once" ? say("invite.copiedOnce") : say("invite.copiedMany", { days: OFFICE_SHARE_LINK_TTL_DAYS })}</strong>
       : state.closed ? <p role="status">{say("share.closed")}</p>

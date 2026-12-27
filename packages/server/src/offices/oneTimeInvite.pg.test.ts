@@ -46,6 +46,21 @@ test("a removed person cannot come back with the used link", { skip }, async () 
   await assert.rejects(acceptOfficeInvite("newcomer", token), { name: "DeadLinkError" });
 });
 
+test("closing a one-person link stops acceptance and preserves the other kind", { skip }, async () => {
+  const { office, token } = await officeWithLink();
+  const store = new OfficeShareLinks();
+  const many = await store.create("owner", office);
+  const once = (await store.list("owner", office)).find(link => link.kind === "once")!;
+  const otherOffice = (await createOffice("owner", "Other links")).id;
+  await store.revoke("owner", otherOffice, once.id, "once");
+  assert.equal((await store.list("owner", office)).some(link => link.kind === "once" && link.id === once.id), true);
+  await assert.rejects(store.revoke("member", office, once.id, "once"), /access denied/);
+  await store.revoke("admin", office, once.id, "once");
+  await assert.rejects(acceptOfficeInvite("newcomer", token), { name: "DeadLinkError" });
+  assert.equal(await store.accept("late", { token: many.token }), office);
+  assert.equal((await store.list("owner", office)).some(link => link.kind === "once" && link.id === once.id), false);
+});
+
 test("open links list both kinds, excludes used, expired, revoked and addressed invites, and refuses other office roles", { skip }, async () => {
   const { office, token } = await officeWithLink();
   const store = new OfficeShareLinks();

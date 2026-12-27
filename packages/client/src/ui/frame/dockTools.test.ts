@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dockTools, phoneIdleDoor } from "./dockTools";
+import { dockTools, idleDoor } from "./dockTools";
 import { EMPTY_STATE } from "./look/emptyState";
 import { steps } from "./nextStep";
 
@@ -39,8 +39,8 @@ test("3D and first person both offer Toys and the way back, without repeating Me
 
 test("the two new idle actions have a phone door without adding an idle card", () => {
   const me = { ...state.me, hasDesk: false };
-  assert.equal(phoneIdleDoor(steps({ ...state, me })[0]), "desks");
-  assert.equal(phoneIdleDoor(steps({ ...state, me, office: { ...state.office, all: 1, here: 1 } })[0]), "invite");
-  assert.equal(phoneIdleDoor(idle), null);
-  assert.equal(phoneIdleDoor(steps(EMPTY_STATE)[0]), null);
+  assert.equal(idleDoor(steps({ ...state, me })[0]), "desks");
+  assert.equal(idleDoor(steps({ ...state, me, office: { ...state.office, all: 1, here: 1 } })[0]), "invite");
+  assert.equal(idleDoor(idle), null);
+  assert.equal(idleDoor(steps(EMPTY_STATE)[0]), null);
 });

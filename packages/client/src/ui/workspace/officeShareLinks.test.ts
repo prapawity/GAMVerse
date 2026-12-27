@@ -107,7 +107,7 @@ test("without a request of its own the dialog uses the browser's fetch, which re
   assert.equal(shares.snapshot.manual?.url, ORIGIN + "/join/" + TOKEN);
   assert.deepEqual(urls, [API + "/offices/office-a/share-links", API + "/offices/office-a/invites"]);
 });
-test("only reusable links can be revoked, failed revocation is retryable and success clears the address", async () => {
+test("only a listed kind and id can be revoked, failure is retryable and success clears the address", async () => {
   let fail = true, deletes = 0;
   const shares = new OfficeShareLinks(API, ORIGIN, async (_url, init) => {
     if (init.method === "POST") return response({ link: { ...LINK, token: TOKEN } }, 201);
@@ -115,17 +115,39 @@ test("only reusable links can be revoked, failed revocation is retryable and suc
     return response({ links: [ONCE] });
   }, denied);
   await shares.open(OFFICE, "many"); await shares.makeLink();
-  await shares.revokeLink(ONCE.id);
+  await shares.revokeLink(ONCE.id, "many");
   assert.equal(deletes, 0);
-  await shares.revokeLink(LINK.id);
+  await shares.revokeLink(LINK.id, "many");
   assert.deepEqual(shares.snapshot.links, [LINK, ONCE]);
   assert.ok(shares.snapshot.manual);
   assert.equal(shares.snapshot.error, "share.notClosed");
   fail = false;
-  await shares.revokeLink(LINK.id);
+  await shares.revokeLink(LINK.id, "many");
   assert.equal(shares.snapshot.closed, true);
   assert.deepEqual(shares.snapshot.links, [ONCE]);
   assert.equal(shares.snapshot.manual, null);
+});
+test("close sends the row's kind even when both links have the same id, and retires only its own address", async () => {
+  for (const kind of ["once", "many"] as const) {
+    const many = { ...LINK, id: ONCE.id };
+    const requests: { url: string; init: RequestInit }[] = [];
+    const shares = new OfficeShareLinks(API, ORIGIN, async (url, init) => {
+      if (init.method === "GET") return response({ links: [many] });
+      if (init.method === "POST") return response({ invite }, 201);
+      requests.push({ url, init });
+      return new Response(null, { status: 204 });
+    }, denied);
+    await shares.open(OFFICE);
+    await shares.makeLink();
+    await shares.revokeLink(ONCE.id, kind);
+    assert.deepEqual(requests, [{ url: API + "/offices/office-a/share-links/1?kind=" + kind, init: {
+      method: "DELETE", credentials: "include",
+    } }]);
+    assert.deepEqual(shares.snapshot.links.map(link => link.kind), [kind === "once" ? "many" : "once"]);
+    assert.equal(shares.snapshot.manual?.id ?? null, kind === "once" ? null : ONCE.id);
+    assert.equal(shares.snapshot.error, null);
+    assert.equal(shares.snapshot.closed, true);
+  }
 });
 test("closed or replaced offices ignore late responses and duplicate creation clicks", async () => {
   let resolve!: (response: Response) => void;
@@ -170,7 +192,7 @@ test("old list and revoke completions cannot replace another office or expose it
     });
     await shares.open(OFFICE);
     delay = true;
-    const previous = delayedMethod === "GET" ? shares.refreshLinks() : shares.revokeLink(LINK.id);
+    const previous = delayedMethod === "GET" ? shares.refreshLinks() : shares.revokeLink(LINK.id, "many");
     delay = false;
     await shares.open({ ...OFFICE, id: "office-b", name: "Another office" });
     finish(delayedMethod === "GET" ? new Response(JSON.stringify({ links: [] })) : new Response(null, { status: 204 }));

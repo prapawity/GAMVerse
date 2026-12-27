@@ -4,6 +4,17 @@
 
 {$DOMAIN} {
 	encode zstd gzip
+	# The blur behind a person loads MediaPipe from jsdelivr and its model from Google. The frames are the hosts of canonicalEmbedUrl
+	# (packages/shared/src/propInteraction.ts): add a new one here too.
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@mediapipe/; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: wss://{$DOMAIN} https://{$LIVEKIT_DOMAIN} wss://{$LIVEKIT_DOMAIN} https://cdn.jsdelivr.net/npm/@mediapipe/ https://storage.googleapis.com/mediapipe-models/; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://docs.google.com https://www.figma.com https://miro.com https://excalidraw.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()"
+		Referrer-Policy "no-referrer"
+		Strict-Transport-Security "max-age=2592000"
+		X-Content-Type-Options "nosniff"
+		-Server
+		-X-Powered-By
+	}
 	@websocket header Connection *Upgrade*
 	handle @websocket {
 		reverse_proxy realtime:2567

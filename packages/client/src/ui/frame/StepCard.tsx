@@ -74,7 +74,7 @@ export function StepCard() {
     texts={[speakAll(say, journey && step.brief ? step.brief.sub : step.sub)]}>
     {dismiss && <Button icon="close" word={say("notNow")} onPress={close} />}
     {acts.map(act => <Button key={JSON.stringify(act.wish)} kind={act === step.main && (main === "card" || phone) ? "main" : "quiet"}
-      icon={act.icon} word={speak(say, cardWord(act))} onPress={() => safely(() => grant(wishes, act.wish))} />)}
+      icon={act.icon} word={speak(say, cardWord(act))} onPress={() => safely(() => grant(wishes, act.wish, step.id))} />)}
   </AskCard>;
 }
 

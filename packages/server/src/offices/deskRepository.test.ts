@@ -9,6 +9,7 @@ class DeskStorage {
   readonly calls: string[] = [];
   member = true;
   owner: string | null = null;
+  givenVersion: unknown = null;
   /** The save of a map; a desk must leave it alone. */
   readonly mapVersion = 1;
   desksVersion = 0;
@@ -19,7 +20,8 @@ class DeskStorage {
     if (sql.includes("SELECT 1 FROM app_offices")) return { rows: this.member ? [{}] : [], rowCount: this.member ? 1 : 0 };
     if (sql.startsWith("SELECT config")) return { rows: [{ config: this.config, config_version: this.mapVersion, desks_version: this.desksVersion }] };
     if (sql.startsWith("SELECT id,")) return { rows: [{ id: DESK_ID, office_id: OFFICE_ID, zone_id: "desk", owner_username: this.owner }] };
-    if (sql.startsWith("UPDATE app_office_desks")) this.owner = values[2] as string | null;
+    if (sql.startsWith("SELECT audit.metadata")) return { rows: this.givenVersion === null ? [] : [{ given_version: this.givenVersion }] };
+    if (sql.startsWith("UPDATE app_office_desks")) { this.owner = values[2] as string | null; this.givenVersion = null; }
     if (sql.startsWith("UPDATE app_office_map_layouts")) {
       this.config = JSON.parse(String(values[1])) as unknown;
       assert.doesNotMatch(sql, /[^s]_version = config_version|config_version = /, "a desk owner is no change of the map");
@@ -65,4 +67,33 @@ test("return lookup checks current membership and requires current desk owner", 
   assert.equal(result.zone.x, 2); assert.equal(result.zone.z, 3);
   store.member = false;
   await assert.rejects(store.repository().destination(USERNAME, OFFICE_ID, DESK_ID), /access denied/);
+});
+
+test("personal desk reads distinguish self claims from gifts and preserve a gift through an idempotent claim", async () => {
+  const store = new DeskStorage(), desks = store.repository();
+  const claimed = await desks.change(USERNAME, OFFICE_ID, { deskId: DESK_ID }, true);
+  assert.equal(claimed.desks[0]?.givenVersion, null);
+  store.givenVersion = 2;
+  const gifted = await desks.list(USERNAME, OFFICE_ID);
+  assert.equal(gifted.desks[0]?.givenVersion, 2);
+  const idempotent = await desks.change(USERNAME, OFFICE_ID, { deskId: DESK_ID }, true);
+  assert.equal(idempotent.desks[0]?.givenVersion, 2);
+  assert.equal(idempotent.configVersion, gifted.configVersion);
+  const query = store.calls.find(sql => sql.startsWith("SELECT audit.metadata"))!;
+  assert.match(query, /audit\.occurred_at = desks\.updated_at/);
+  assert.match(query, /audit\.target_id = desks\.id::text/);
+  assert.match(query, /audit\.actor_username <> desks\.owner_username/);
+  assert.match(query, /audit\.target_type = 'desk'.*audit\.action = 'desk\.assigned'/s);
+  await desks.change(USERNAME, OFFICE_ID, { deskId: DESK_ID }, false);
+  assert.equal((await desks.change(USERNAME, OFFICE_ID, { deskId: DESK_ID }, true)).desks[0]?.givenVersion, null);
+});
+
+test("gift provenance is personal and a denied reader never queries it", async () => {
+  const store = new DeskStorage(); store.owner = USERNAME; store.givenVersion = 1;
+  const other = await store.repository().list("bob", OFFICE_ID);
+  assert.equal("givenVersion" in other.desks[0]!, false);
+  assert.equal(store.calls.some(sql => sql.startsWith("SELECT audit.metadata")), false);
+  store.member = false;
+  await assert.rejects(store.repository().list(USERNAME, OFFICE_ID), /access denied/);
+  assert.equal(store.calls.some(sql => sql.startsWith("SELECT audit.metadata")), false);
 });

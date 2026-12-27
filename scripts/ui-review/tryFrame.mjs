@@ -47,6 +47,12 @@ const reachable = locator => locator.evaluateAll(items => {
   return box.width >= 48 && box.height >= 48 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight &&
     item.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
 });
+const fullyPressable = locator => locator.evaluate(item => {
+  const box = item.getBoundingClientRect(), insetPx = 8;
+  return [[box.left + insetPx, box.top + insetPx], [box.right - insetPx, box.top + insetPx],
+    [box.left + insetPx, box.bottom - insetPx], [box.right - insetPx, box.bottom - insetPx],
+    [box.left + box.width / 2, box.top + box.height / 2]].every(([x, y]) => item.contains(document.elementFromPoint(x, y)));
+});
 page.setDefaultTimeout(6_000);
 page.on("pageerror", (error) => check("no error in the page", false, error.message));
 
@@ -82,6 +88,10 @@ const parts = {
     check("Walk requests standing", await asked('["setChairRide",false]'));
     await change("() => ({ matters: [{ kind: 'deskGiven' }] })");
     check("a desk announcement replaces the shortcut", await button("Go to my desk", dock).count() === 0 && await button("See my desk", ".k-bar").isVisible());
+    await wait();
+    await button("See my desk", ".k-bar").press("Enter");
+    check("only the announcement's action acknowledges it and requests a walk",
+      (await wishes()).slice(-2).join() === '["putAway","deskGiven"],["goToMyDesk"]' && !await button("See my desk", ".k-bar").count());
     for (const state of ["idle-3d", "idle-eyes"]) {
       await at(state);
       check(state + " keeps zoom in Menu", await page.locator(dock + " button").count() === 3 && await page.locator(".world-control-dock").count() === 0);
@@ -330,9 +340,18 @@ const parts = {
           (await words(".k-row:visible")).includes(th ? "โต๊ะ 3" : "Desk 3"));
         await page.locator(".k-row:visible").first().click();
         await use.press("Enter");
+        const stop = button(th ? "หยุดเดิน" : "Stop walking", size === phone ? ".f-ask" : ".k-bar");
+        await stop.waitFor(); // The safe-press interval begins when Stop replaces the previous action.
         await wait();
         check(where + " a successful claim closes and walks by desk id", await asked('["walkToClaimedDesk","desk-1"]') &&
           await panels() === 0 && !await choose.count() && before === await media());
+        check(where + " Stop walking stays fully visible and pressable", await reachable(stop) && await idleActionFits(stop) && await fullyPressable(stop));
+        if (size === desktop) {
+          check(where + " the walking sentence and action share the flexible space", await stop.evaluate(item => !!item.closest(".f-now[data-gives-way]")));
+          if (text === 150) check(where + " the compact Stop keeps its full accessible name", (await stop.innerText()).trim() === (th ? "หยุด" : "Stop"));
+        }
+        await stop.click();
+        check(where + " Stop walking sends the stop request", await asked('["stopWalking"]'));
       }
       await page.setViewportSize(desktop);
       await at("desk-choose");

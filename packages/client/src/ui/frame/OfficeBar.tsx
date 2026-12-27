@@ -79,20 +79,21 @@ function Now() {
   const sentence = <><strong className={sub.length > 0 ? "k-cut" : "f-now-alone"}>{speak(say, text)}</strong>{sub.length > 0 && <span className="k-cut">{speakAll(say, sub)}</span>}</>;
   // Large letters in a talk leave the room to the buttons. A problem is always said.
   if (inTalk && letters > 100 && step.look !== "problem") return null;
-  // The idle action shares the flexible sentence's space. Opening its panel cannot change the bar fit.
-  const door = idleDoor(step), compact = !wide && door;
-  const action = act && <BarButton side={!compact} icon={act.icon} word={compact ? say(idleShortWord(compact)) : speak(say, act.word)}
-    label={compact ? speak(say, act.word) : undefined} kind={main === "bar" ? "main" : "quiet"} onPress={() => safely(() => grant(wishes, act.wish))} />;
+  // Idle and walking actions share the flexible sentence's space, keeping the media bar fit steady.
+  const door = idleDoor(step), stopping = act?.wish[0] === "stopWalking", sharesSpace = !!door || stopping;
+  const compact = !wide && (door ? idleShortWord(door) : stopping ? "step.stopTravel" : null);
+  const action = act && <BarButton side={!compact} icon={act.icon} word={compact ? say(compact) : speak(say, act.word)}
+    label={compact ? speak(say, act.word) : undefined} kind={main === "bar" ? "main" : "quiet"} onPress={() => safely(() => grant(wishes, act.wish, step.id))} />;
   return <>
     {wide && <span className="f-rule" aria-hidden="true" />}
-    <div className={`f-now${wide ? "" : " is-narrow"}`} role={door ? undefined : "status"} data-gives-way>
+    <div className={`f-now${wide ? "" : " is-narrow"}`} role={sharesSpace ? undefined : "status"} data-gives-way>
       {(wide || step.look === "problem") && <span className={`f-now-picture is-${step.look ?? "usual"}`}><Icon name={step.icon} off={step.off} size="m" /></span>}
       {step.rank === ORDER.indexOf("appointment")
         ? <button type="button" className="f-now-words" aria-expanded={open === "today"} onClick={() => wishes.open(open === "today" ? null : "today")}>{sentence}</button>
-        : <span className="f-now-words" role={door ? "status" : undefined}>{sentence}</span>}
-      {door && action}
+        : <span className="f-now-words" role={sharesSpace ? "status" : undefined}>{sentence}</span>}
+      {sharesSpace && action}
     </div>
-    {!door && action}
+    {!sharesSpace && action}
   </>;
 }
 

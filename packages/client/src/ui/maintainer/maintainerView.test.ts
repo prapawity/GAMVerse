@@ -33,6 +33,7 @@ const actions = [
   "office.owner_changed",
   "office.restored",
   "office.version_restored",
+  "desk.assigned",
   "account.password_set",
   "account.suspended",
   "account.reactivated",

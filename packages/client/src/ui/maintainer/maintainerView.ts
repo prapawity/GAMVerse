@@ -94,6 +94,7 @@ const AUDIT_KEYS: Readonly<Record<string, PlainKey>> = {
   "office.owner_changed": "maint.audit.office.owner_changed",
   "office.restored": "maint.audit.office.restored",
   "office.version_restored": "maint.audit.office.version_restored",
+  "desk.assigned": "maint.audit.desk.assigned",
   "account.password_set": "maint.audit.account.password_set",
   "account.suspended": "maint.audit.account.suspended",
   "account.reactivated": "maint.audit.account.reactivated",

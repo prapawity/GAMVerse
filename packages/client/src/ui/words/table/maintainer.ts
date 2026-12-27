@@ -178,6 +178,7 @@ export const MAINTAINER = {
   "maint.audit.office.owner_changed": {"th": "เปลี่ยนเจ้าของออฟฟิศ", "en": "Changed an office owner"},
   "maint.audit.office.restored": {"th": "นำออฟฟิศกลับมา", "en": "Restored an office"},
   "maint.audit.office.version_restored": {"th": "นำออฟฟิศแบบก่อนหน้ากลับมา", "en": "Restored an earlier office version"},
+  "maint.audit.desk.assigned": {"th": "จัดโต๊ะให้สมาชิก", "en": "Assigned a desk to a member"},
   "maint.audit.account.password_set": {"th": "ตั้งรหัสผ่าน", "en": "Password set"},
   "maint.audit.account.suspended": {"th": "พักบัญชี", "en": "Account paused"},
   "maint.audit.account.reactivated": {"th": "เปิดบัญชีอีกครั้ง", "en": "Account resumed"},

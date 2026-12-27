@@ -197,6 +197,7 @@ export const STATES = {
   "invite-copied": () => ({ open: "invite", invite: { ...listedInvite, copiedId: "1" } }),
   "invite-many": () => ({ open: "invite", invite: { ...listedInvite, copiedId: "2", kind: "many" } }),
   "desk-choose": (_, language) => ({ ...choosing(language), open: null }),
+  "desk-walking": (_, language) => ({ appointments: EMPTY_STATE.appointments, me: { ...base(language).me, atDesk: false }, matters: [{ kind: "walking", to: null }] }),
   desks: (_, language) => choosing(language),
   "desks-taken": (_, language) => choosing(language),
   "desks-empty": (_, language) => ({ ...choosing(language), desks: { state: "ready", items: [] } }),

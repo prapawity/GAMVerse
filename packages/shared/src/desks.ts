@@ -4,7 +4,11 @@ import type { RoomLayout } from "./roomLayout.js";
 import { normalizeAccountUsername } from "./accountUsername.js";
 import { conversationRecord, conversationText } from "./conversationValidation.js";
 
-export type OfficeDesk = { id: string; officeId: string; zoneId: string; ownerUsername: string | null };
+export type OfficeDesk = {
+  id: string; officeId: string; zoneId: string; ownerUsername: string | null;
+  /** Only on my own desk. The version when somebody else gave it to me, or null for no such assignment. */
+  givenVersion?: number | null;
+};
 export type OfficeDeskSnapshot = { desks: OfficeDesk[]; configVersion: number };
 export type ReturnToDeskIntent = { deskId: string; requestId?: string };
 const DESK_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,19 +28,22 @@ export function projectDeskOwners(layout: RoomLayout, desks: readonly OfficeDesk
 
 export type OfficeDeskChangeResult = OfficeDeskSnapshot & { config: unknown };
 const MIN_CONFIG_VERSION_COUNT = 1;
-function isOfficeDesk(value: unknown): value is OfficeDesk {
+function isOfficeDesk(value: unknown, snapshotVersion: number): value is OfficeDesk {
   if (typeof value !== "object" || value === null) return false;
   const desk = value as Partial<OfficeDesk>;
   return typeof desk.id === "string" && DESK_UUID_PATTERN.test(desk.id)
     && typeof desk.officeId === "string" && DESK_UUID_PATTERN.test(desk.officeId)
     && typeof desk.zoneId === "string" && desk.zoneId.length > 0
-    && (desk.ownerUsername === null || typeof desk.ownerUsername === "string");
+    && (desk.ownerUsername === null || typeof desk.ownerUsername === "string")
+    && (desk.givenVersion === undefined || (desk.ownerUsername !== null &&
+      (desk.givenVersion === null || (configVersion(desk.givenVersion) && desk.givenVersion <= snapshotVersion))));
 }
 export function isOfficeDeskSnapshot(value: unknown): value is OfficeDeskSnapshot {
   if (typeof value !== "object" || value === null) return false;
   const snapshot = value as Partial<OfficeDeskSnapshot>;
-  return Number.isSafeInteger(snapshot.configVersion) && Number(snapshot.configVersion) >= MIN_CONFIG_VERSION_COUNT
-    && Array.isArray(snapshot.desks) && snapshot.desks.length <= MAP_LIMITS.zones && snapshot.desks.every(isOfficeDesk)
+  const version = snapshot.configVersion;
+  return configVersion(version)
+    && Array.isArray(snapshot.desks) && snapshot.desks.length <= MAP_LIMITS.zones && snapshot.desks.every(desk => isOfficeDesk(desk, version))
     && new Set(snapshot.desks.map(desk => desk.id)).size === snapshot.desks.length
     && new Set(snapshot.desks.map(desk => desk.zoneId)).size === snapshot.desks.length;
 }

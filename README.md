@@ -38,7 +38,7 @@ Open **Menu → Today** to check appointments and unread messages. On a computer
 
 If you’re the only member and can invite people, press **Invite colleagues** on the map or in **People**. Pick **One person** or **Many people**, then press **Make and copy link**. If copying is blocked, the address is selected so you can copy it yourself. When you reopen the panel, you can see which links are active and make a fresh link.
 
-To find a free desk, press **Choose my desk** on the map or in **Me**. Search by team or desk number. **Walk there to look** leaves it free. **Use this desk** claims it and starts the trip. If someone else takes it first, you can choose again from the refreshed list.
+To find a free desk, press **Choose my desk** on the map or in **Me**. Search by team or desk number. **Walk there to look** leaves it free. **Use this desk** claims it and starts the trip. If someone else takes it first, you can choose again from the refreshed list. **See my desk** appears only when someone else assigns you a desk, including while you’re away.
 
 The map shows one question at a time and counts the others waiting. Press **Not now** to leave a free desk unclaimed. When you choose a status in **Me**, the panel closes and a confirmation appears once the office saves it.
 

@@ -9,6 +9,8 @@ const { closeDatabase, database, initializeDatabase } = await import("../infra/d
 const repository = await import("./repository.js");
 const { DeskRepository } = await import("./deskRepository.js");
 const { readOfficeMapProjection } = await import("./officeMapProjection.js");
+const { DeskAssignmentTransaction } = await import("./deskAssignmentRepository.js");
+const { tokenHash } = await import("../infra/tokenHash.js");
 after(async () => { await closeDatabase(); await testDatabase?.remove(); });
 
 const layout = createCampusOfficeDraft({ totalPeople: 20, peoplePerTeam: 5, teamCount: 4, seed: 7 }, "furnished").layout;
@@ -23,6 +25,7 @@ const ownersOf = (config: unknown) => readRoomLayout(config).zones.filter((zone)
 test("setup", { skip }, async () => {
   await initializeDatabase();
   await database!.query("INSERT INTO app_users(username, password_salt, password_hash) SELECT unnest($1::text[]), 'x', 'x'", [["owner", "admin", "member", "other"]]);
+  await database!.query("INSERT INTO app_sessions(username, token_hash, expires_at) VALUES ('admin', $1, now() + interval '1 hour')", [tokenHash("desk-origin-admin-token")]);
 });
 
 test("a colleague who takes or leaves a desk does not stop the unsaved map of an admin", { skip }, async () => {
@@ -72,4 +75,46 @@ test("two colleagues claiming the same free desk get one owner and a fresh autho
   assert.equal(refreshed.desks.find(desk => desk.id === deskId)!.ownerUsername, people[1 - losingIndex]);
   assert.equal(refreshed.configVersion, initial.configVersion + 1);
   assert.equal(refreshed.desks.some(desk => desk.ownerUsername === people[losingIndex]), false);
+});
+
+test("a gift remains personal after absence or an idempotent claim, while immediate release and self reclaim clear its origin", { skip }, async () => {
+  const office = await newOffice(), desks = new DeskRepository();
+  const initial = await desks.list("member", office), [first, second] = initial.desks;
+  assert.ok(first && second);
+  const claimed = await desks.change("member", office, { deskId: first.id }, true);
+  assert.equal(claimed.desks.find(desk => desk.id === first.id)?.givenVersion, null);
+  await desks.change("member", office, { deskId: first.id }, false);
+  const assign = async (move = false) => {
+    const version = (await desks.list("member", office)).configVersion;
+    const transaction = await DeskAssignmentTransaction.open(database!, office, { username: "admin", sessionToken: "desk-origin-admin-token" }, true);
+    try {
+      const base = { requestId: "00000000-0000-4000-8000-000000000099", expectedConfigVersion: version };
+      const changes = await transaction.plan(move
+        ? { ...base, action: "move", sourceDeskId: first.id, targetDeskId: second.id, expectedSourceOwnerUsername: "member", expectedTargetOwnerUsername: null }
+        : { ...base, action: "assign", deskId: first.id, expectedOwnerUsername: null, ownerUsername: "member" });
+      const result = await transaction.apply(changes);
+      await transaction.commit();
+      return result;
+    } catch (error) { await transaction.rollback(); throw error; }
+    finally { transaction.release(); }
+  };
+  const gift = await assign();
+  const afterAbsence = await new DeskRepository().list("member", office);
+  assert.equal(afterAbsence.desks.find(desk => desk.id === first.id)?.givenVersion, gift.configVersion);
+  const idempotent = await desks.change("member", office, { deskId: first.id }, true);
+  assert.equal(idempotent.desks.find(desk => desk.id === first.id)?.givenVersion, gift.configVersion);
+  assert.equal(idempotent.configVersion, gift.configVersion);
+  const other = await desks.list("other", office);
+  assert.ok(other.desks.every(desk => !("givenVersion" in desk)), "another member receives no personal provenance");
+  await desks.change("member", office, { deskId: first.id }, false);
+  const reclaimed = await desks.change("member", office, { deskId: first.id }, true);
+  assert.equal(reclaimed.desks.find(desk => desk.id === first.id)?.givenVersion, null, "an old gift cannot describe a later self claim");
+  const moved = await assign(true);
+  const current = await desks.list("member", office);
+  assert.equal(current.desks.find(desk => desk.id === second.id)?.givenVersion, moved.configVersion, "the next external gift survives a nearby self claim");
+  assert.equal("givenVersion" in current.desks.find(desk => desk.id === first.id)!, false);
+  const exact = await database!.query<{ matches: boolean }>(`SELECT audit.occurred_at = desks.updated_at AS matches FROM app_office_desks desks
+    JOIN app_maintainer_audit audit ON audit.target_id = desks.id::text AND audit.action = 'desk.assigned'
+    WHERE desks.id = $1 ORDER BY audit.id DESC LIMIT 1`, [second.id]);
+  assert.equal(exact.rows[0]?.matches, true, "PostgreSQL now() is identical for ownership and audit writes in one transaction");
 });

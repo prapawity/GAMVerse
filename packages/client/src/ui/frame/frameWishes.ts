@@ -52,7 +52,9 @@ export type AccountTool = "name" | "password" | "google" | "install" | "signOut"
 
 /** A wish as data, so that rules can choose one and tests can compare it: ["walkTo", "manee"]. */
 export type Wish = { [K in keyof FrameWishes]: [name: K, ...values: Parameters<FrameWishes[K]>] }[keyof FrameWishes];
-export function grant(wishes: FrameWishes, [name, ...values]: Wish): void {
+export function grant(wishes: FrameWishes, [name, ...values]: Wish, fromStep?: string): void {
+  // Only "See my desk" acknowledges an assignment. A shortcut or automatic walk may precede the notice.
+  if (fromStep === "deskGiven" && name === "goToMyDesk") wishes.putAway(fromStep);
   (wishes[name] as (...values: readonly unknown[]) => void)(...values);
 }
 

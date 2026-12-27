@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Room } from "@colyseus/sdk";
 import type { OfficeDesk } from "@gammyverse/shared";
-import { acceptNotice, DeskAssignmentNoticeState, observeDeskAssignmentChanges, type AcceptedNotice } from "./deskAssignmentNotice";
+import { acceptNotice, currentNotice, DeskAssignmentNoticeState, observeDeskAssignmentChanges, type AcceptedNotice } from "./deskAssignmentNotice";
 
 export interface DeskAssignmentNoticeProps {
   room: Room | null;
@@ -24,6 +24,11 @@ export function useDeskAssignmentNotice({ room, officeId, sessionKey, username, 
     if (!owner || !room) return;
     return observeDeskAssignmentChanges(owner, room, { changed: () => setAccepted((now) => acceptNotice(now, owner)), refresh: onRefresh });
   }, [owner, room, onRefresh]);
-  const dismiss = () => { if (owner) { owner.dismiss(); setAccepted((now) => acceptNotice(now, owner)); } };
-  return { notice: accepted?.owner === owner ? accepted.notice : null, dismiss };
+  const shown = currentNotice(accepted, owner, desks);
+  const dismiss = () => {
+    if (!shown) return;
+    shown.owner.dismiss(shown);
+    setAccepted(now => now === shown ? acceptNotice(now, shown.owner) : now);
+  };
+  return { notice: shown?.notice ?? null, dismiss };
 }

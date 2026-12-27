@@ -32,6 +32,25 @@ export async function readOfficeDesks(client: Queryable, officeId: string): Prom
     "SELECT id, office_id, zone_id, owner_username FROM app_office_desks WHERE office_id = $1 AND retired_at IS NULL ORDER BY id", [officeId]);
   return result.rows.map(row => ({ id: row.id, officeId: row.office_id, zoneId: row.zone_id, ownerUsername: row.owner_username }));
 }
+
+/** Only the caller's descriptor carries notice provenance. Internal reads keep the public desk shape. */
+async function readPersonalOfficeDesks(client: Queryable, officeId: string, username: string): Promise<OfficeDesk[]> {
+  const desks = await readOfficeDesks(client, officeId);
+  const own = desks.find(desk => desk.ownerUsername === username);
+  if (!own) return desks;
+  // Assignment writes and their audit rows use transaction now(). Exact equality excludes an earlier gift
+  // after release/reclaim, while an idempotent claim preserves the original ownership timestamp.
+  const result = await client.query<{ given_version: unknown }>(
+    `SELECT audit.metadata->'desksVersion' AS given_version FROM app_office_desks desks
+     JOIN app_maintainer_audit audit ON audit.target_id = desks.id::text
+       AND audit.target_type = 'desk' AND audit.action = 'desk.assigned'
+       AND audit.occurred_at = desks.updated_at AND audit.actor_username <> desks.owner_username
+     WHERE desks.office_id = $1 AND desks.id = $2 AND desks.owner_username = $3 AND desks.retired_at IS NULL
+     ORDER BY audit.id DESC LIMIT 1`, [officeId, own.id, username]);
+  const version = result.rows[0]?.given_version;
+  const givenVersion = typeof version === "number" && Number.isSafeInteger(version) && version > 0 ? version : null;
+  return desks.map(desk => desk.id === own.id ? { ...desk, givenVersion } : desk);
+}
 export async function projectOfficeDeskConfig(client: Queryable, officeId: string, config: unknown) {
   return { version: 1, layout: projectDeskOwners(readRoomLayout(config), await readOfficeDesks(client, officeId)) };
 }
@@ -58,7 +77,7 @@ export class DeskRepository {
       await client.query("SELECT config_version FROM app_office_map_layouts WHERE office_id = $1 FOR SHARE", [officeId]);
       await assertDeskMembership(client, officeId, username, maintainer);
       const maps = await client.query<MapRow>("SELECT config_version, desks_version FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
-      const desks = await readOfficeDesks(client, officeId);
+      const desks = await readPersonalOfficeDesks(client, officeId, username);
       await client.query("COMMIT");
       return { desks, configVersion: desksVersionOf(maps.rows[0]) };
     } catch (error) { await client.query("ROLLBACK"); throw error; }
@@ -81,7 +100,7 @@ export class DeskRepository {
         await client.query("UPDATE app_office_desks SET owner_username = $3, updated_at = now() WHERE office_id = $1 AND id = $2 AND retired_at IS NULL", [officeId, desk.id, owner]);
         map = await persistDeskProjection(client, officeId, map.config);
       }
-      const currentDesks = await readOfficeDesks(client, officeId);
+      const currentDesks = await readPersonalOfficeDesks(client, officeId, username);
       await client.query("COMMIT");
       return { config: map.config, configVersion: desksVersionOf(map), desks: currentDesks };
     } catch (error) { await client.query("ROLLBACK"); throw error; }

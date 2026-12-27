@@ -15,6 +15,7 @@ const NOW_MS = 100_000;
 class AssignmentStorage {
   calls: string[] = [];
   writes: (string | null)[] = [];
+  audits: unknown[][] = [];
   version = 1;
   owners: (string | null)[] = [null, null];
   admin = true;
@@ -25,9 +26,10 @@ class AssignmentStorage {
   targetSuspended = false;
   failSecondWrite = false;
   failCommit = false;
+  failAudit = false;
   inTransaction = false;
   released = false;
-  private saved = { owners: this.owners.slice(), version: this.version };
+  private saved = { owners: this.owners.slice(), version: this.version, auditCount: 0 };
   config: unknown = { version: 1, layout: { zones: [
     { id: "source", name: "Garden Desk", kind: "private", x: 0, z: 0, width: 4, depth: 4, color: "#ffffff" },
     { id: "target", name: "Window Desk", kind: "private", x: 6, z: 0, width: 4, depth: 4, color: "#ffffff" },
@@ -35,8 +37,8 @@ class AssignmentStorage {
 
   async query(sql: string, values: unknown[] = []) {
     this.calls.push(sql);
-    if (sql === "BEGIN") { this.saved = { owners: this.owners.slice(), version: this.version }; this.inTransaction = true; }
-    if (sql === "ROLLBACK") { this.owners = this.saved.owners; this.version = this.saved.version; this.inTransaction = false; }
+    if (sql === "BEGIN") { this.saved = { owners: this.owners.slice(), version: this.version, auditCount: this.audits.length }; this.inTransaction = true; }
+    if (sql === "ROLLBACK") { this.owners = this.saved.owners; this.version = this.saved.version; this.audits.length = this.saved.auditCount; this.inTransaction = false; }
     if (sql === "COMMIT") { this.inTransaction = false; if (this.failCommit) throw new Error("connection lost during COMMIT"); }
     if (sql.startsWith("SELECT config,")) return { rows: [{ config: this.config, config_version: this.version }] };
     if (sql.startsWith("SELECT username, role")) return { rows: [{ username: "admin", role: this.admin ? "admin" : "user" }, ...(this.targetMember ? [{ username: "bob", role: "user" }] : [])] };
@@ -61,6 +63,11 @@ class AssignmentStorage {
       this.version += 1;
       this.config = JSON.parse(String(values[1]));
       return { rows: [{ config: this.config, config_version: this.version }] };
+    }
+    if (sql.startsWith("INSERT INTO app_maintainer_audit")) {
+      assert.equal(this.inTransaction, true);
+      if (this.failAudit) throw new Error("audit unavailable");
+      this.audits.push(values);
     }
     return { rows: [], rowCount: 0 };
   }
@@ -126,6 +133,24 @@ test("atomic move clears unique source before empty target, increments map once 
   assert.equal(result.realtimeSync, "applied");
   assert.deepEqual(f.events, ["prepare", "refresh"]);
   assert.equal(f.registry.current(OFFICE_ID), undefined);
+  assert.deepEqual(f.storage.audits, [["admin", "desk.assigned", "desk", TARGET_ID, JSON.stringify({ desksVersion: 2 })]]);
+});
+
+test("another person's assignment records canonical provenance in its ownership transaction, while self assignment does not", async () => {
+  const other = fixture();
+  await other.service.change(OFFICE_ID, ACTOR, other.assign);
+  assert.deepEqual(other.storage.audits, [["admin", "desk.assigned", "desk", TARGET_ID, JSON.stringify({ desksVersion: 2 })]]);
+  const own = fixture();
+  await own.service.change(OFFICE_ID, ACTOR, { ...own.assign, ownerUsername: "admin" });
+  assert.deepEqual(own.storage.audits, []);
+  const denied = fixture(); denied.storage.admin = false;
+  await assert.rejects(denied.service.change(OFFICE_ID, ACTOR, denied.assign), /access was denied/);
+  assert.deepEqual(denied.storage.audits, []);
+  const failed = fixture(); failed.storage.failAudit = true;
+  await assert.rejects(failed.service.change(OFFICE_ID, ACTOR, failed.assign), /audit unavailable/);
+  assert.deepEqual(failed.storage.owners, [null, null]);
+  assert.equal(failed.storage.version, 1);
+  assert.deepEqual(failed.storage.audits, []);
 });
 
 test("failed second move write rolls back source and releases only its confirmed rollback fence", async () => {

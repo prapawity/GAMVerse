@@ -27,25 +27,25 @@ export function useJourneys({ room, letGoOfKeys }: JourneyOptions) {
 
   const commands = useMemo(() => {
     /** `send` gives the press its number; false when it could not be sent. */
-    const ask = (destination: Position | null, send: (requestId: string) => boolean): boolean => {
-      letGoOfKeys();
+    const ask = (destination: Position | null, send: (requestId: string) => boolean, deskId?: string): boolean => {
       const requestId = crypto.randomUUID();
-      tracker.ask(requestId, destination);
+      if (!tracker.ask(requestId, destination, deskId)) return false;
+      letGoOfKeys();
       const sent = send(requestId);
       if (!sent) tracker.reset();
       show();
       return sent;
     };
-    const tell = (event: string, payload: object, destination: Position | null = null) => ask(destination, requestId => {
+    const tell = (event: string, payload: object, destination: Position | null = null, deskId?: string) => ask(destination, requestId => {
       const office = room();
       office?.send(event, { ...payload, requestId });
       return Boolean(office);
-    });
+    }, deskId);
     return {
       ask,
       toPlace: ({ x, z }: Position) => tell("auto-move", { x, z }, { x, z }),
       toPerson: (targetSessionId: string) => tell("auto-move-to-player", { targetSessionId }),
-      toDesk: (deskId: string) => tell("return-to-desk", { deskId }),
+      toDesk: (deskId: string) => tell("return-to-desk", { deskId }, null, deskId),
       sit: (seatId: string) => tell(SIT_EVENT, { seatId }),
       stand: () => { room()?.send(STAND_EVENT, {}); },
       stop: () => { room()?.send("auto-move-cancel", {}); tracker.stop(); show(); },

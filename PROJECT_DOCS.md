@@ -161,6 +161,9 @@ Journeys. A press on the ground, Go to, Ask to come, Meet, walking to a seat and
   cost ten times as much per metre, so a way crosses them only when there is no other. The search never grants a place in a room:
   voice, video and knocking keep their own checks.
 - **On foot:** somebody drives only when they sit in a vehicle already. A way longer than 8 s goes faster, up to 2.5 times.
+- `ui/office/useMapShortcuts.ts` routes map keys through the same actions as the frame buttons. The map, Menu and H share
+  the same desk request through `JourneyTracker`. Choosing another destination replaces that request immediately. The room
+  resolves the current location and owner from the desk id. No shortcut claims a desk.
 - **Answers:** each press carries a `requestId`, repeated in every `auto-move-status`; the page ignores answers to older presses.
   Reasons and all words are in `shared/src/journeys.ts` (`JOURNEY_WORDS`) and `shared/src/meetOffers.ts` (`MEET_WORDS`), ready
   for the language table. `client/src/ui/journeys/journeyLine.ts` decides the one sentence and the one button on the screen.

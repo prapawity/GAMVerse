@@ -1,3 +1,4 @@
+import { useMapShortcuts } from "./useMapShortcuts";
 import { chairRide } from "./chairRide";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { availabilityPolicy, type RoomLayout, type RoomLayoutZone, type UserStatus } from "@gammyverse/shared";
@@ -186,10 +187,11 @@ export function OfficeStage(props: OfficeStageProps) {
     devices: { ...acts.devices, try: tried.tryDevices, messageSound: (on) => { storedMessageSound.set(on); setMessageSound(on); if (!on) ui.tell(["sound.off"]); } },
     app: { ...acts.app, copyRoomLink: () => { if (myZone) acts.copyRoomLink(myZone.id); } },
   }), ...furnishing.wishes };
+  const goHome = useMapShortcuts({store:ui.store,wishes,tell:ui.tell,available:line.status === "connected" && !props.editing && !props.furnishing});
   const views = useMemo(() => ({
     camera: (person: string) => <CameraPicture shelf={shelf} person={person.toLocaleLowerCase()} mirrored={person === me} />, shared: () => <SharedPicture shelf={shelf} />, myScreen: () => <MyScreenPicture shelf={shelf} />, trialCamera: () => <TrialPicture shelf={shelf} />,
   }), [shelf, me]);
-  return <OfficeFrame store={ui.store} wishes={wishes} drafts={chat.drafts} editing={props.editing}
+  return <OfficeFrame store={ui.store} wishes={{...wishes,goToMyDesk:goHome}} drafts={chat.drafts} editing={props.editing}
     views={{ ...views, ...furnishing.views, map: props.map, speech: props.speech, walkPad: props.walkPad, wholeMap: () => <ZoneMapPicture layout={named} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} /> }} />;
 }
 const NO_ZONES: readonly RoomLayoutZone[] = [], NO_PLACES: readonly WalkablePlace[] = [];

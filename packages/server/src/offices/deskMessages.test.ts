@@ -92,3 +92,64 @@ test("every answer carries the number of its press, also when Stop or a new map 
   assert.deepEqual(f.events, [{ status: "cancelled", requestId: "press-1" }, { status: "cancelled", message: "The office changed.", requestId: "press-1" }]);
   assert.equal(f.starts.length, 1);
 });
+
+test("a cancelled lookup permits a newer press before the old lookup completes", async () => {
+  for (const staleFirst of [false, true]) {
+    const f = fixture();
+    const finish: (() => void)[] = [];
+    const destination = () => new Promise<Awaited<ReturnType<typeof f.destination>>>(resolve => { finish.push(() => { void f.destination().then(resolve); }); });
+    const messages = new DeskMessages(OFFICE_ID, { ...f.state, admit: () => true }, { destination });
+    const old = messages.command(f.client, { deskId: DESK_ID, requestId: "old" });
+    messages.invalidate(f.client.sessionId);
+    const newer = messages.command(f.client, { deskId: DESK_ID, requestId: "new" });
+    assert.equal(finish.length, 2, "a cancelled lookup does not block a new press");
+    if (staleFirst) { finish[0](); await old; }
+    finish[1](); await newer;
+    if (!staleFirst) { finish[0](); await old; }
+    assert.equal(f.starts.length, 1);
+    assert.equal((f.starts[0] as unknown[])[3], "new");
+    assert.deepEqual(f.events, []);
+  }
+});
+
+test("stale completion cannot erase a newer lookup's cancellation or duplicate guard", async () => {
+  for (const action of ["cancel", "duplicate"] as const) {
+    const f = fixture();
+    const finish: (() => void)[] = [];
+    const destination = () => new Promise<Awaited<ReturnType<typeof f.destination>>>(resolve => { finish.push(() => { void f.destination().then(resolve); }); });
+    const messages = new DeskMessages(OFFICE_ID, f.state, { destination });
+    const old = messages.command(f.client, { deskId: DESK_ID, requestId: "old" });
+    messages.invalidate(f.client.sessionId);
+    const newer = messages.command(f.client, { deskId: DESK_ID, requestId: "new" });
+    assert.equal(finish.length, 2);
+    finish[0](); await old;
+    if (action === "cancel") messages.invalidateAll({ status: "cancelled" });
+    else await messages.command(f.client, { deskId: DESK_ID, requestId: "duplicate" });
+    assert.equal(finish.length, 2, "a valid pending lookup refuses a duplicate");
+    finish[1](); await newer;
+    assert.deepEqual(f.starts, []);
+    assert.deepEqual(f.events, action === "cancel"
+      ? [{ status: "cancelled", requestId: "new" }]
+      : [{ status: "unreachable", requestId: "duplicate", message: "Desk lookup is busy. Try again shortly." }]);
+  }
+});
+
+test("a cancelled pending lookup still requires the limiter to admit a new press", async () => {
+  const f = fixture();
+  let admitted = true;
+  let lookups = 0;
+  let finish!: () => void;
+  const destination = () => new Promise<Awaited<ReturnType<typeof f.destination>>>(resolve => {
+    lookups++;
+    finish = () => { void f.destination().then(resolve); };
+  });
+  const messages = new DeskMessages(OFFICE_ID, { ...f.state, admit: () => admitted }, { destination });
+  const old = messages.command(f.client, { deskId: DESK_ID, requestId: "old" });
+  messages.invalidate(f.client.sessionId);
+  admitted = false;
+  await messages.command(f.client, { deskId: DESK_ID, requestId: "new" });
+  assert.equal(lookups, 1);
+  finish(); await old;
+  assert.deepEqual(f.starts, []);
+  assert.deepEqual(f.events, [{ status: "unreachable", requestId: "new", message: "Desk lookup is busy. Try again shortly." }]);
+});

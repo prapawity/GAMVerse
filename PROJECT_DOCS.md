@@ -5,6 +5,23 @@ The single project document: how the code works today and what is still open. Se
 
 ## Current implementation
 
+### Password recovery
+
+The public request endpoint returns the same accepted response for recognized and unknown valid usernames. Only maintainers can list pending requests. Issuing a reset link clears the pending request in the same transaction. A request is not proof of identity.
+
+### UI language and layout
+
+- Keep UI copy in `packages/client/src/ui/words/table/` and render it through `useWords()`. Translate server responses in `words/serverThai.ts` or `words/serverThaiVillage.ts`. Check the action behind a label before naming it. Use “ทดสอบการแชร์หน้าจอ” for the local permission test and “แชร์หน้าจอ” for a live share.
+- Use concise, formal Thai and plain English. Prefer direct labels such as “ค้นหาออฟฟิศ”, “ทดสอบไมโครโฟน” and “บันทึก”. Avoid conversational questions, filler, repeated headings and instructions that merely restate a visible control.
+- Keep routine guidance on demand. Show permissions, privacy, scope, unavailable actions, destructive consequences, errors and recovery steps at the point of use. Preserve timestamps, measurement periods, units and the difference between zero and unavailable data.
+- Use familiar icons alone for unambiguous tools, with localized accessible names and visible focus. Keep text on destinations and actions whose consequences need explanation.
+- Use the shared danger variant for destructive actions, including their initial buttons and confirmation steps. Use the theme's danger foreground on panel surfaces. Test disabled and hover states in both themes.
+- Microphone monitoring starts only on explicit input. Route the local stream to the selected output with independent RNNoise processing when enabled. Stop on cancellation, device changes, access loss or unmount. No recording or publication.
+- Let the lobby and system workspace use the available screen width. Align the header and content gutters. Use more columns where the data fits, then wrap at larger text sizes and on mobile.
+- Keep personal settings at a consistent size and position across sections. Scroll the content inside the dialog and keep navigation reachable under zoom and on small screens.
+
+- The entry layer resolves the signed-in landing path in `entry/arrival.ts` before loading offices. Regular users land on `/lobby` after character selection and maintainers on `/maintainer`. Both share the lobby header and screen controls. Maintainer links use browser history for in-app navigation. Visited sections retain local state inside React Activity boundaries that pause effects while hidden and reconnect them on return. Explicit invitations, meetings and office routes take priority over the landing page.
+
 - The optional macOS client in `apps/macos` uses AppKit and a persistent WKWebView to open one configured HTTPS office. It shares the web client's controls, authenticated API and server authority. Its local build can include a public development CA for that origin only. No server credentials, local certificates or binary builds belong in version control.
 
 - Platform feature switches include `office_creation`, default on; the authenticated create-office API reads the current switch for every request and fails closed if it cannot read it. Only maintainers can change the switch.
@@ -379,7 +396,7 @@ room in the samples. This trial did not measure rendering on 140 devices.
 
 ### UI refactor — Phase 1 design proposal
 
-Preview only. Keep current screens unchanged until the owner selects each page. For each page, agree on the design, implement it in a focused PR and check it before moving on.
+Apply the UI language and layout rules in Current implementation to each selected page. Verify the page before moving on.
 
 - Prefer an icon alone wherever the action is clear in context (microphone, camera, search, close, zoom). Omit duplicate visible captions. Give each button a localized accessible name, hover/focus hint, touch-accessible explanation and visible keyboard focus. Keep the meaning consistent across pages.
 - Keep concise text for ambiguous actions, destinations that need explanation, confirmations, errors and who can hear or see you. Show state with a shape or mark as well as colour. Preserve media, navigation, map input and session behaviour.

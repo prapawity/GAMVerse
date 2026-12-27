@@ -1,3 +1,4 @@
+import { IconButton } from "../kit/IconButton";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../kit";
 import { useWords } from "../words/useWords";
@@ -46,6 +47,7 @@ export function ConnectionTest({ place, inTalk }: ConnectionTestProps) {
   return <section className="connection-check" aria-label={say("check.start")}>
     {shown.at === "start" && <p>{say("check.about")}</p>}
     {shown.at === "asking" && <p role="alert">{say("check.inTalk")}</p>}
+    {shown.at !== "start" && <strong>{say("check.start")}</strong>}
     <div role="status">
       {shown.at === "running" && <p>{say(STEP_WORDS[shown.step])}</p>}
       {shown.at === "refused" && <p>{refusalText(say, shown.refusal)}</p>}
@@ -56,11 +58,12 @@ export function ConnectionTest({ place, inTalk }: ConnectionTestProps) {
       </div>}
     </div>
     <div className="connection-check-actions">
-      {(shown.at === "start" || shown.at === "refused" || shown.at === "done") && button(say(shown.at === "start" ? "check.start" : "check.again"), () => inTalk ? setShown({ at: "asking" }) : void run())}
+      {(shown.at === "start" || shown.at === "refused" || shown.at === "done") && (shown.at === "start" ? button(say("check.start"), () => inTalk ? setShown({ at: "asking" }) : void run()) : <IconButton icon="turn" word={say("check.again")} onPress={() => inTalk ? setShown({ at: "asking" }) : void run()} />)}
       {shown.at === "asking" && <>{button(say("check.anyway"), () => void run())}{button(say("notNow"), stop)}</>}
       {shown.at === "running" && button(say("check.stop"), stop)}
-      {shown.at === "done" && button(say(copied === "yes" ? "check.copied" : "check.copy"), () => void copy())}
+
     </div>
+    {shown.at === "done" && <details><summary>{say("check.details")}</summary><pre>{forIt}</pre><Button word={say(copied === "yes" ? "check.copied" : "check.copy")} onPress={() => void copy()} /></details>}
     {copied === "no" && <><p role="alert">{say("check.copyFailed")}</p><textarea readOnly value={forIt} aria-label={say("check.copy")} onFocus={event => event.currentTarget.select()} /></>}
   </section>;
 }

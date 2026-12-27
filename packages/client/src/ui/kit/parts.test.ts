@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { IconButton } from "./IconButton";
 
 // The shared-package test runner uses classic JSX; supply the real React runtime.
 Object.assign(globalThis, { React });
@@ -42,14 +43,28 @@ test("a button that cannot be used says why and never sends the form", () => {
   assert.doesNotMatch(shown, / disabled/, "it must stay reachable with the keyboard");
 });
 
+test("a destructive icon tool keeps its accessible name and cannot submit while stopped", () => {
+  const shown = html(h(IconButton, { icon: "trash", kind: "danger", word: "Delete office", stopped: true, submit: true }));
+  assert.match(shown, /class="k-tool-button is-danger"/);
+  assert.match(shown, /aria-label="Delete office"/);
+  assert.match(shown, /aria-disabled="true"/);
+  assert.match(shown, /type="button"/);
+  assert.doesNotMatch(shown, /aria-busy="true"/);
+});
+
 test("one answer stands in the order of the Tab key and carries the tick", () => {
   const shown = html(h(Choice<string>, { name: "Size", value: "b", answers: [{ value: "a", word: "A" }, { value: "b", word: "B" }], onChoose: noop }));
   assert.equal(shown.match(/tabindex="0"/g)?.length, 1);
   assert.match(shown, /aria-checked="true" tabindex="0"[^>]*><svg/);
 });
 
-test("a switch says its state in a word", () => {
-  assert.match(html(h(Switch, { word: "Calm", on: true, onChange: noop })), /aria-checked="true".*<span>On<\/span>/);
+test("a switch exposes its state without a duplicate caption", () => {
+  for (const on of [true, false]) {
+    const view = html(h(Switch, { word: "Calm", on, onChange: noop }));
+    assert.match(view, new RegExp('role="switch" aria-checked="' + on + '"'));
+    assert.match(view, />Calm</);
+    assert.doesNotMatch(view, />(On|Off)</);
+  }
 });
 
 test("the safe answer comes first and the dangerous one is red", () => {

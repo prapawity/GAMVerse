@@ -16,7 +16,7 @@ const WORDS_MIN = 10, EDGE_MIN = 4.5;
 const WORD_PAIRS: Record<string, string[]> = {
   "ink": ["panel", "panel-2", "field", "pick"], "ink-2": ["panel", "panel-2", "field"], "main-ink": ["main"], "tab-ink": ["tab"], "stop-ink": ["stop", "stop-2"],
   "on-frame": ["frame", "frame-2", "frame-3"], "on-frame-2": ["frame"], "live": ["frame"], "alert": ["frame"], "f-main-ink": ["f-main"], "f-chosen-ink": ["f-chosen"],
-  "live-ink": ["live"], "alert-ink": ["alert"], "found-ink": ["found"],
+  "live-ink": ["live"], "alert-ink": ["alert"], "found-ink": ["found"], "danger-ink": ["panel", "panel-2", "field"],
 };
 /** Edges, focus rings and pictures that carry a meaning, and the ground beside them. */
 const EDGE_PAIRS: Record<string, string[]> = {

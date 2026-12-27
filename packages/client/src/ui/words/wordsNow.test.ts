@@ -7,8 +7,8 @@ import { wordsNow } from "./wordsNow";
 test("a sentence is made in the language of the moment in which it is read", () => {
   const before = personSettings.shown().language, words = wordsNow({ wait: "who.wait", short: ["who.passwordShort", { least: 8 }] });
   personSettings.change({ language: "en" });
-  assert.deepEqual([words.wait, words.short], ["Please wait…", "This password is too short. Take at least 8 characters."]);
+  assert.deepEqual([words.wait, words.short], ["Please wait…", "Use at least 8 characters."]);
   personSettings.change({ language: "th" });
-  assert.deepEqual([words.wait, words.short].map(plainWords), ["กรุณารอสักครู่…", "กรุณากำหนดรหัสผ่านอย่างน้อย 8 ตัวอักษร"]);
+  assert.deepEqual([words.wait, words.short].map(plainWords), ["กรุณารอสักครู่…", "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร"]);
   personSettings.change({ language: before });
 });

@@ -35,33 +35,33 @@ const MATTERS: { [K in Matter["kind"]]: Matter & { kind: K } } = {
 test("every matter has its sentence, its next step and its way out", () => {
   assert.deepEqual(of(MATTERS.soundHeld), ["You do not hear the others yet", "Turn on sound", ["unlockSound"], undefined]);
   assert.deepEqual(of(MATTERS.deviceProblem), ["The browser does not allow the mic", "Try again", ["tryDeviceAgain", "mic"], [["putAway", "deviceProblem mic blocked"]]]);
-  assert.deepEqual(of(MATTERS.ownMic), ["We hear nothing from your mic. Check its switch, or choose another one.", "Choose a mic", ["helpMic", "choose"], []]);
-  assert.deepEqual(of(MATTERS.micNews), ["A new conversation begins. Your mic is off.", "Turn on the mic", ["helpMic", "turnOn"], [["helpMic", "leaveOff"]]]);
-  assert.deepEqual(of(MATTERS.ownShare), ["Your screen is paused. Show it to Eve too?", "Show my screen", ["ownScreen", "show"], [["ownScreen", "stop"]]]);
-  assert.deepEqual(of(MATTERS.shareNews), ["Your screen is paused. Nobody is with you now", "Stop sharing", ["ownScreen", "stop"], []]);
-  assert.deepEqual(of(MATTERS.recordAsk), ["Thana asks to record", "Agree", ["answerRecording", "r", true], [["answerRecording", "r", false]]]);
-  assert.deepEqual(of(MATTERS.knock), ["Thana knocks", "Let them in", ["answerKnock", "k", true], [["answerKnock", "k", false]]]);
+  assert.deepEqual(of(MATTERS.ownMic), ["No microphone input detected. Check the mute switch or select another device.", "Choose a mic", ["helpMic", "choose"], []]);
+  assert.deepEqual(of(MATTERS.micNews), ["New conversation. Your microphone is muted.", "Turn on the mic", ["helpMic", "turnOn"], [["helpMic", "leaveOff"]]]);
+  assert.deepEqual(of(MATTERS.ownShare), ["Sharing paused. Allow Eve to view your screen?", "Show my screen", ["ownScreen", "show"], [["ownScreen", "stop"]]]);
+  assert.deepEqual(of(MATTERS.shareNews), ["Sharing paused. No other participants are present.", "Stop sharing", ["ownScreen", "stop"], []]);
+  assert.deepEqual(of(MATTERS.recordAsk), ["Thana requests permission to record the meeting", "Agree", ["answerRecording", "r", true], [["answerRecording", "r", false]]]);
+  assert.deepEqual(of(MATTERS.knock), ["Thana knocks", "Allow", ["answerKnock", "k", true], [["answerKnock", "k", false]]]);
   assert.deepEqual(of(MATTERS.call), ["Thana asks you to come", "Go now", ["answerCall", "c", "go"], [["answerCall", "c", "write"], ["answerCall", "c", "no"]]]);
-  assert.deepEqual(of(MATTERS.askSpeak), ["Thana asks to speak to all", "Let them speak", ["answerSpeaking", "s", true], [["answerSpeaking", "s", false]]]);
+  assert.deepEqual(of(MATTERS.askSpeak), ["Thana requests announcement access", "Allow", ["answerSpeaking", "s", true], [["answerSpeaking", "s", false]]]);
   assert.deepEqual(of(MATTERS.wave), ["Thana waves to you", "Wave back", ["wave", "thana"], [["walkTo", "thana"], ["putAway", "wave thana"]]]);
-  assert.deepEqual(of(MATTERS.noAnswer), ["Thana has not answered", "Write", ["write", "thana"], [["putAway", "noAnswer thana"]]]);
-  assert.deepEqual(of(MATTERS.noWay), ["There is no way to that place", "Got it", ["putAway", "noWay"], undefined]);
+  assert.deepEqual(of(MATTERS.noAnswer), ["Thana has not answered", "Message", ["write", "thana"], [["putAway", "noAnswer thana"]]]);
+  assert.deepEqual(of(MATTERS.noWay), ["Destination inaccessible", "Acknowledged", ["putAway", "noWay"], undefined]);
   assert.deepEqual(of(MATTERS.locked), ["Room 1 is locked", "Knock", ["knock", "one"], undefined]);
-  assert.deepEqual(of(MATTERS.calling), ["Calling Thana", "Stop calling", ["stopCalling", "c"], undefined]);
-  assert.deepEqual(of(MATTERS.knocking), ["You knocked at Room 1", "Stop waiting", ["stopKnocking", "one"], undefined]);
+  assert.deepEqual(of(MATTERS.calling), ["Calling Thana", "Cancel invitation", ["stopCalling", "c"], undefined]);
+  assert.deepEqual(of(MATTERS.knocking), ["Access requested for Room 1", "Cancel request", ["stopKnocking", "one"], undefined]);
   assert.deepEqual(of(MATTERS.walkingTo), ["Walking to Thana", "Stop walking", ["stopWalking"], undefined]);
   assert.deepEqual(of(MATTERS.walking), ["Walking to Room 1", "Stop walking", ["stopWalking"], undefined]);
   assert.deepEqual(of({ kind: "walking", to: null })[0], "Walking there");
   assert.deepEqual(of(MATTERS.following), ["Following Thana", "Stop following", ["follow", null], undefined]);
-  assert.deepEqual(of(MATTERS.followed), ["Thana is following you", "Stop them", ["stopFollower", "thana"], [["putAway", "followed thana"]]]);
-  assert.deepEqual(of(MATTERS.speech), ["Thana speaks to everybody", "Do not listen", ["stopHearingSpeech", "s"], undefined]);
+  assert.deepEqual(of(MATTERS.followed), ["Thana is following you", "Stop follower", ["stopFollower", "thana"], [["putAway", "followed thana"]]]);
+  assert.deepEqual(of(MATTERS.speech), ["Thana is making an announcement", "Stop listening", ["stopHearingSpeech", "s"], undefined]);
   assert.deepEqual(of(MATTERS.deskGiven), ["You have a desk now", "See my desk", ["goToMyDesk"], [["putAway", "deskGiven"]]]);
-  assert.deepEqual(of(MATTERS.freeDesk), ["This desk is free", "Make it mine", ["takeDesk", "d"], [["putAway", "freeDesk d"]]]);
-  assert.deepEqual(of(MATTERS.seatHint), ["Press Shift to roll away on your chair", "Roll by chair", ["setChairRide", true], undefined]);
+  assert.deepEqual(of(MATTERS.freeDesk), ["This desk is free", "Claim desk", ["takeDesk", "d"], [["putAway", "freeDesk d"]]]);
+  assert.deepEqual(of(MATTERS.seatHint), ["Press Shift to roll away on your chair", "Travel by chair", ["setChairRide", true], undefined]);
 });
 
 test("beside a talk, not free, a seat, and what did not work", () => {
-  assert.deepEqual(of(MATTERS.besideTalk), ["You have left the talk", "Back to the talk", ["joinTalk"], undefined]);
+  assert.deepEqual(of(MATTERS.besideTalk), ["You have left the conversation", "Back to the talk", ["joinTalk"], undefined]);
   assert.deepEqual(of({ kind: "besideTalk", listening: true }).slice(0, 3), ["You only listen", "Join in", ["joinTalk"]]);
   assert.deepEqual(of(MATTERS.notFree).slice(1, 3), ["Free again", ["setMyState", "free"]]);
   assert.deepEqual(of(MATTERS.seat).slice(2), [["sitDown"], [["putAway", "seat"]]]);
@@ -72,36 +72,36 @@ test("beside a talk, not free, a seat, and what did not work", () => {
 
 test("each problem of mic and camera names itself and what helps", () => {
   const problem = (device: "mic" | "camera", why: "blocked" | "missing" | "inUse") => said({ matters: [{ kind: "deviceProblem", device, why }] }).slice(0, 2);
-  assert.deepEqual(problem("mic", "missing"), ["No mic found", "Plug it in and try again"]);
-  assert.deepEqual(problem("mic", "inUse"), ["Another program uses the mic", "Close that program and try again"]);
+  assert.deepEqual(problem("mic", "missing"), ["No mic found", "Connect the device and try again."]);
+  assert.deepEqual(problem("mic", "inUse"), ["Microphone in use by another application", "Close the other application and try again."]);
   assert.deepEqual(problem("camera", "blocked"), ["The browser does not allow the camera", "Press the lock beside the web address and allow it"]);
-  assert.deepEqual(problem("camera", "missing"), ["No camera found", "Plug it in and try again"]);
-  assert.deepEqual(problem("camera", "inUse"), ["Another program uses the camera", "Close that program and try again"]);
+  assert.deepEqual(problem("camera", "missing"), ["No camera found", "Connect the device and try again."]);
+  assert.deepEqual(problem("camera", "inUse"), ["Camera in use by another application", "Close the other application and try again."]);
 });
 
 test("the line: lost with its tries, another window, weak", () => {
-  assert.deepEqual(said({ line: { state: "lost", tries: 2, nextTryAtMs: NINE + 5_000 } }), ["Try number 2", "Tries again in 5 seconds", null]);
-  assert.deepEqual(said({ line: { state: "lost", tries: 3, nextTryAtMs: null } }), ["Try number 3", "", null]);
+  assert.deepEqual(said({ line: { state: "lost", tries: 2, nextTryAtMs: NINE + 5_000 } }), ["Connection attempt 2", "Retrying in 5 seconds", null]);
+  assert.deepEqual(said({ line: { state: "lost", tries: 3, nextTryAtMs: null } }), ["Connection attempt 3", "", null]);
   assert.deepEqual(said({ line: { state: "elsewhere" } }), ["The office is open in another window", "", null]);
-  assert.deepEqual(said({ line: { state: "weak" } }), ["Your line is weak. Sound may break up", "", null]);
+  assert.deepEqual(said({ line: { state: "weak" } }), ["Unstable connection. Audio may be interrupted.", "", null]);
 });
 
 test("speaking to all and furnishing", () => {
-  assert.deepEqual(said({ audience: { hear: 60, see: 0, toAll: true } }), ["You speak to everybody", "The whole office hears you while the mic is on", "Stop speaking to all"]);
+  assert.deepEqual(said({ audience: { hear: 60, see: 0, toAll: true } }), ["Making an announcement", "The whole office hears you while the mic is on", "End announcement"]);
   const furnish = { room: "", kinds: [], kind: "", find: "", things: [], placing: null, picked: null, canUndo: false, canRedo: false, changed: false, saving: false, problem: null };
-  assert.equal(said({ furnish })[0], "Choose a thing first");
-  assert.equal(said({ furnish: { ...furnish, placing: "sofa" } })[0], "Press the floor to put it there");
+  assert.equal(said({ furnish })[0], "Select an object first.");
+  assert.equal(said({ furnish: { ...furnish, placing: "sofa" } })[0], "Select a floor position to place the object.");
 });
 
 test("a talk says who speaks, who shares, and for how long", () => {
-  assert.deepEqual(said({ talk: talking }), ["Manee is talking", "2 people in the talk · 12 minutes", null]);
-  assert.deepEqual(said({ talk }), ["Nobody is talking", "2 people in the talk · 12 minutes", null]);
+  assert.deepEqual(said({ talk: talking }), ["Manee is talking", "2 people in the conversation · 12 minutes", null]);
+  assert.deepEqual(said({ talk }), ["Nobody is talking", "2 people in the conversation · 12 minutes", null]);
   const shared = { by: "manee", name: "Manee", shown: true, screens: 1 };
-  assert.equal(said({ talk, shared })[0], "Manee shares the screen");
-  assert.equal(said({ talk, shared: { ...shared, by: "me" } })[0], "You share your screen");
+  assert.equal(said({ talk, shared })[0], "Manee is sharing a screen");
+  assert.equal(said({ talk, shared: { ...shared, by: "me" } })[0], "You are sharing your screen");
   assert.equal(said({ talk: talking, shared })[0], "Manee is talking");
   assert.deepEqual(said({ talk: { ...talking, kind: "meeting", title: "Project meeting", untilMs: NINE + 85 * MINUTE_MS } })[1], "Project meeting · until 10:30");
-  assert.deepEqual(said({ talk: { ...talking, recording: { name: "Thana", mine: false } } })[1], "Being recorded · 2 people in the talk · 12 minutes");
+  assert.deepEqual(said({ talk: { ...talking, recording: { name: "Thana", mine: false } } })[1], "Meeting recording in progress · 2 people in the conversation · 12 minutes");
   assert.equal(steps(at({ talk: talking }))[0].look, "live");
 });
 
@@ -111,8 +111,8 @@ test("the next appointment: soon, running, later today, already there, none", ()
   assert.equal(said(items({ ...meeting, fromMs: NINE - MINUTE_MS }))[0], "Project meeting has started");
   assert.deepEqual(said(items({ ...meeting, fromMs: NINE + 61 * MINUTE_MS })), ["Project meeting", "Your next appointment at 10:06 · Room 1", null]);
   assert.equal(said({ ...items(meeting), office: { ...EMPTY_STATE.office, place: "Room 1" } })[2], null);
-  assert.deepEqual(said(items({ ...meeting, fromMs: NINE - 9 * MINUTE_MS, toMs: NINE })), ["No more appointments today", "64 people are here", "Find a colleague"]);
-  assert.deepEqual(said({ appointments: { state: "loading" }, office: { ...EMPTY_STATE.office, place: "The hall", here: null } }), ["You are at The hall", "", "Find a colleague"]);
+  assert.deepEqual(said(items({ ...meeting, fromMs: NINE - 9 * MINUTE_MS, toMs: NINE })), ["No more appointments today", "64 people are here", "Search colleagues"]);
+  assert.deepEqual(said({ appointments: { state: "loading" }, office: { ...EMPTY_STATE.office, place: "The hall", here: null } }), ["You are at The hall", "", "Search colleagues"]);
   assert.equal(said({ me: { ...EMPTY_STATE.me, atDesk: false } })[2], "Go to my desk");
 });
 
@@ -143,10 +143,10 @@ test("leaving a meeting while shown as in a meeting offers rejoin and Free as se
     assert.deepEqual(shown.main?.wish, ["joinTalk"]);
     assert.deepEqual(returnActions(state, phone, card, bar).map(action => action.wish), [["setMyState", "free"]]);
     for (const [language, title, button] of [
-      ["th", "คุณออกจากประชุมแล้ว", "กลับเข้าประชุม"], ["en", "You have left the meeting", "Back to the meeting"],
+      ["th", "ออกจากการประชุมแล้ว", "กลับเข้าประชุม"], ["en", "You have left the meeting", "Back to the meeting"],
     ] as const) {
       assert.equal(speak(sayer(language), shown.text), title);
-      assert.equal(speak(sayer(language), shown.brief!.text), language === "th" ? "ออกจากประชุมแล้ว" : "Left the meeting");
+      assert.equal(speak(sayer(language), shown.brief!.text), language === "th" ? "ออกจากการประชุมแล้ว" : "Left the meeting");
       assert.deepEqual(shown.brief!.sub, []);
       assert.equal(speak(sayer(language), shown.main!.word), button);
     }
@@ -240,7 +240,7 @@ test("an open panel keeps the way to the appointment back, but never an answer",
 
 test("while I hear nobody the screen of a talk says so, on the card or in the bar, with one press to hear again", () => {
   const me = { ...EMPTY_STATE.me, hearsNobody: true };
-  assert.deepEqual(said({ me, talk: talking }), ["You have turned off everybody's sound", "", "Hear everybody again"]);
+  assert.deepEqual(said({ me, talk: talking }), ["All participants muted", "", "Resume incoming audio"]);
   assert.deepEqual(steps(at({ me, talk }))[0].main?.wish, ["hearOthers", true]);
   for (const phone of [false, true]) {
     const state = at({ me, talk });
@@ -265,25 +265,25 @@ test("a press on mic, camera or share asks for the right thing", () => {
 
 test("whoever may speak to everybody can stop with one button, also with the mic off", () => {
   const onAir = (audience: Partial<FrameState["audience"]>) => said({ audience: { hear: 0, see: 0, toAll: false, onAir: true, ...audience } });
-  assert.deepEqual(onAir({}), ["You can speak to everybody", "The mic is off, so nobody hears you yet", "Stop speaking to all"]);
-  assert.equal(onAir({ toAll: true })[2], "Stop speaking to all"); assert.equal(onAir({ allSee: true })[2], "Stop speaking to all");
+  assert.deepEqual(onAir({}), ["Announcement access granted", "The mic is off, so nobody hears you yet", "End announcement"]);
+  assert.equal(onAir({ toAll: true })[2], "End announcement"); assert.equal(onAir({ allSee: true })[2], "End announcement");
   assert.notEqual(onAir({ toAll: true })[0], onAir({})[0]);
 });
 
 test("whoever has left the talk is not counted in it", () => {
-  assert.match(String(said({ talk: { ...talk, people: [...talk.people, { ...talk.people[0], id: "piti", notListening: true }] } })[1]), /^2 people in the talk/);
+  assert.match(String(said({ talk: { ...talk, people: [...talk.people, { ...talk.people[0], id: "piti", notListening: true }] } })[1]), /^2 people in the conversation/);
 });
 
 test("a lost line or a stale speaker who stopped listening leaves only me, also in the brief bar", () => {
   for (const status of [{ lineLost: true }, { notListening: true }]) {
     const person = { ...talking.people[0], ...status };
     const [alone] = steps(at({ talk: { ...talk, people: [person] } }));
-    assert.equal(speak(en, alone.text), "Only you are in the talk");
-    assert.equal(plainWords(speak(sayer("th"), alone.brief!.text)), "ตอนนี้มีแค่คุณในวง");
+    assert.equal(speak(en, alone.text), "No other participants");
+    assert.equal(plainWords(speak(sayer("th"), alone.brief!.text)), "ยังไม่มีผู้ร่วมสนทนา");
     assert.equal(speakAll(en, alone.sub), "12 minutes");
     assert.deepEqual(alone.brief!.sub, []);
     assert.equal(alone.look, undefined);
-    assert.equal(said({ talk: { ...talk, people: [person, { ...person, id: "two", lineLost: false, notListening: false }] } })[1], "2 people in the talk · 12 minutes");
+    assert.equal(said({ talk: { ...talk, people: [person, { ...person, id: "two", lineLost: false, notListening: false }] } })[1], "2 people in the conversation · 12 minutes");
   }
 });
 

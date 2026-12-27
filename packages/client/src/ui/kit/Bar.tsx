@@ -36,7 +36,7 @@ interface BarButtonProps {
 
 export function BarButton({ icon, word, label, words, state, plain, kind = "quiet", side, why, count, countName, buttonRef, onPress }: BarButtonProps) {
   const whyId = useId(), looks = state ? barLook(state) : null;
-  return <button ref={buttonRef} type="button" className={`k-bar-btn is-${looks?.look === "quiet" || !looks ? kind : looks.look}${side ? " is-side" : ""}`} data-state={state} aria-label={label} aria-describedby={why ? whyId : undefined} onClick={onPress}>
+  return <button ref={buttonRef} type="button" className={`k-bar-btn is-${looks?.look === "quiet" || !looks ? kind : looks.look}${side ? " is-side" : ""}`} data-state={state} aria-label={label ?? (state ? word : undefined)} title={state ? word : undefined} aria-describedby={why ? whyId : undefined} onClick={onPress}>
     <span className="k-bar-picture"><Icon name={icon} size="m" off={!plain && looks?.crossed} />{looks?.mark && <span className="k-mark"><Icon name={looks.mark} off={looks.mark === "line"} /></span>}</span>
     {state && icon === "mic" ? <span className="k-slot">
       <Slot word={word} words={words} />

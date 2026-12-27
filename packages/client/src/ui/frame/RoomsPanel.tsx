@@ -209,7 +209,7 @@ function MyBookings({ onBack, onClose }: { onBack(): void; onClose(): void }) {
         <div className="f-booking-tools">
           <Button icon="walk" word={say("rooms.walkThere")} onPress={() => wishes.goToRoom(one.room)} />
           <Button icon="calendar" word={say("rooms.calendar")} onPress={() => wishes.addToCalendar(one.id)} />
-          <Button icon="trash" word={say("rooms.giveBack")} onPress={() => setAsking(true)} />
+          <Button kind="danger" icon="trash" word={say("rooms.giveBack")} onPress={() => setAsking(true)} />
         </div>
       </ListRow>)}</Pages>}
   </Panel>;

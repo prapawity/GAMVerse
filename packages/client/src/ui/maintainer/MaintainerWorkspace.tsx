@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { Activity, useEffect, useState, type ReactNode } from "react";
 import { officeCreationReason } from "./maintainerView";
-import { Button } from "../kit";
+import { IconButton } from "../kit/IconButton";
 import {
   MaintainerWorkspaceNav,
   type MaintainerWorkspaceSection,
@@ -14,7 +14,16 @@ import {
 import { serverText } from "../words/serverText";
 import { useWords } from "../words/useWords";
 
+/** Defer first render, then preserve local state while inactive effects are disconnected. */
+function Section({ active, children }: { active: boolean; children: ReactNode }) {
+  const [visited, setVisited] = useState(active);
+  useEffect(() => { if (active) setVisited(true); }, [active]);
+  if (!active && !visited) return null;
+  return <Activity mode={active ? "visible" : "hidden"}>{children}</Activity>;
+}
+
 interface Props {
+  onNavigate(path: string): void;
   section: MaintainerWorkspaceSection;
   allowed: boolean;
   endpoint: string;
@@ -29,6 +38,7 @@ interface Props {
 /** Mount privileged views only after account access is known. HTTP actions keep their own server role checks. */
 export function MaintainerWorkspace({
   section,
+  onNavigate,
   allowed,
   endpoint,
   notice,
@@ -56,47 +66,28 @@ export function MaintainerWorkspace({
     <main className="maintainer-workspace">
       <div className="mw-page-content">
         {notice}
-        <MaintainerWorkspaceNav section={section} />
-        {section === "overview" && (
-          <>
-            <MaintainerSystemPanel endpoint={endpoint} />
-            <nav className="mw-grid" aria-label={say("maint.nav")}>
-              <a className="k-btn is-quiet" href="/maintainer/offices">
-                {say("maint.officesPeople")}
-              </a>
-              <a className="k-btn is-quiet" href="/maintainer/platform">
-                {say("maint.platform")}
-              </a>
-            </nav>
-          </>
-        )}
-        {section === "platform" && (
+        <MaintainerWorkspaceNav section={section} onNavigate={onNavigate} />
+        <Section active={section === "overview"}><MaintainerSystemPanel endpoint={endpoint} /></Section>
+        <Section active={section === "platform"}>
           <MaintainerSystemPanel
             endpoint={endpoint}
             view="platform"
             onOfficeCreationChange={onOfficeCreationChange}
           />
-        )}
-        {section === "diagnostics" && (
+        </Section>
+        <Section active={section === "diagnostics"}>
           <MaintainerDiagnosticsPanel endpoint={endpoint} />
-        )}
-        {section === "offices" && (
-          <>
-            <section className="mw-panel">
-              <div className="mw-heading">
-                <p>{say("maint.directoryHelp")}</p>
-                <Button
-                  icon="plus"
-                  word={say("maint.newOffice")}
-                  why={officeCreationReason(say, creation)}
-                  busy={busy}
-                  onPress={onCreate}
-                />
-              </div>
-            </section>
-            <LobbyDirectory {...directory} />
-          </>
-        )}
+        </Section>
+        <Section active={section === "offices"}>
+          <LobbyDirectory {...directory} createAction={
+            <IconButton
+              icon="plus"
+              word={officeCreationReason(say, creation) ?? say("maint.newOffice")}
+              busy={busy || creation !== true}
+              onPress={onCreate}
+            />
+          } />
+        </Section>
         {error && (
           <p className="mw-feedback" role="alert">
             {serverText(error)}

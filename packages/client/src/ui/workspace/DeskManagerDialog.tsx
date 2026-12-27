@@ -29,7 +29,7 @@ export function DeskManagerDialog({ context, officeName, room, onClose, onChange
       {desks.length === 0 ? <p>{say(snapshot.desks.length === 0 ? "desks.none" : "desks.notFound")}</p> : <ul className="calm-list">{desks.map((desk) => {
         const intent = chosen ? vacantDeskIntent(snapshot, desk.id, chosen) : null, busy = manager.pendingDeskId === desk.id;
         return <li key={desk.id} className="calm-line" aria-busy={busy}><span>{desk.name}<small>{deskOwnerDisplayName(snapshot, desk) ?? say("desks.free")}</small></span>
-          {desk.ownerUsername !== null ? <Button icon="undo" word={say("desks.takeBack")} busy={busy} stopped={stopped} onPress={() => void submit({ action: "unassign", deskId: desk.id })} />
+          {desk.ownerUsername !== null ? <Button kind="danger" icon="undo" word={say("desks.takeBack")} busy={busy} stopped={stopped} onPress={() => void submit({ action: "unassign", deskId: desk.id })} />
             : <Button icon="desk" word={say(intent?.action === "move" ? "desks.move" : "desks.give")} busy={busy} stopped={stopped || !intent} onPress={() => { if (intent) void submit(intent); }} />}</li>;
       })}</ul>}
     </>}

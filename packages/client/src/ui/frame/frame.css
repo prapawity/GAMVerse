@@ -394,6 +394,7 @@ button.f-now-words:focus-visible { outline: 4px solid var(--on-frame); outline-o
 :is(.f-shared, .f-whole-map) > header > .k-btn[aria-disabled="true"] { border-style: dashed; color: var(--on-frame-2); }
 .f-where { min-width: 0; color: var(--on-frame); font-weight: 600; line-height: var(--lh-tight); text-align: center; }
 .is-phone .k-bar-btn { flex: 1 1 0; }
+.is-phone .k-bar-btn[data-state] > .k-slot { display: none; }
 .is-phone .f-me { width: auto; margin: 0; }
 .is-phone .f-tools { order: -2; width: 100%; margin: 0; }
 /* Reserve room for the count without changing the media buttons below it. */

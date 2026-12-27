@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { personSettings } from "../settings/browserSettings";
+import { worldLabels } from "./worldLabels";
 
 export type WorldDestination = { x: number; z: number };
 
@@ -13,7 +15,9 @@ export function createWorldDestinationBeacon(host: HTMLElement, scene: THREE.Sce
   const offscreenIndicator = document.createElement("div");
   offscreenIndicator.className = "world-destination-beacon";
   offscreenIndicator.setAttribute("role", "img");
-  offscreenIndicator.setAttribute("aria-label", "Selected travel destination outside the camera view");
+  const labelDestination = () => offscreenIndicator.setAttribute("aria-label", worldLabels().offscreenDestination);
+  labelDestination();
+  const unsubscribe = personSettings.subscribe(labelDestination);
   Object.assign(offscreenIndicator.style, {
     position: "fixed",
     zIndex: "25",
@@ -133,6 +137,7 @@ export function createWorldDestinationBeacon(host: HTMLElement, scene: THREE.Sce
       hasTarget = false;
       scene.remove(modelRoot);
       disposeModel(modelRoot);
+      unsubscribe();
       offscreenIndicator.remove();
     },
   };

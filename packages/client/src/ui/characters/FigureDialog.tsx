@@ -30,7 +30,7 @@ export function FigureDialog({ endpoint, shown, draft, current, pet, own, ownBus
       {ownError && <p className="k-problem" role="alert"><Icon name="warn" />{ownError}</p>}
       {own.length > 0 && <ul className="calm-list">{own.map((model) => { const used = draft === model.id || current === model.id; return <li key={model.id} className="calm-line"><span>{model.label}{used && <small>{say("figure.inUse")}</small>}</span>
         <Button icon={draft === model.id ? "tick" : "person"} word={say(current === model.id ? "figure.now" : "figure.choose")} stopped={draft === model.id} onPress={() => onChoose(model.id)} />
-        <Button icon="trash" word={say("furnish.delete")} stopped={used} onPress={() => onRemove(model)} /></li>; })}</ul>}
+        <Button kind="danger" icon="trash" word={say("furnish.delete")} stopped={used} onPress={() => onRemove(model)} /></li>; })}</ul>}
       <input ref={file} className="k-heard-only" type="file" tabIndex={-1} accept=".glb,model/gltf-binary" aria-label={say("figure.add")} onChange={onAdd} />
       <Button icon="plus" word={say("figure.add")} busy={adding} onPress={() => file.current?.click()} />
     </section>

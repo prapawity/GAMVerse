@@ -20,7 +20,7 @@ test("every server event and service has a readable name in both languages", () 
 test("diagnostic measurements keep zero, units and codes and never invent a measurement", () => {
   assert.deepEqual(measurements(th, { cpuPercent: 90.836, durationMs: 0 }), ["ใช้ซีพียู 90.84%", "ระยะเวลา 0 มิลลิวินาที"]);
   assert.deepEqual(measurements(en, { durationMs: 5123, count: 0, closeCode: 1006 }), ["Duration 5,123 ms", "Count 0", "Close code 1006"]);
-  assert.deepEqual(measurements(th, { durationMs: NaN, serverEvent: "sample" }).map(plainWords), ["ไม่มีค่าที่วัดได้"]);
+  assert.deepEqual(measurements(th, { durationMs: NaN, serverEvent: "sample" }).map(plainWords), ["ไม่มีข้อมูลการวัด"]);
 });
 
 test("the server cursor, page count and local filters stay separate in both languages", () => {

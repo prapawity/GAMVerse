@@ -29,7 +29,7 @@ test("a refused invitation stays in the lobby with the server's reason and never
   assert.deepEqual(await result, { accepted: false, problem: "This office is full." });
   assert.equal(calls.length, 1);
   const expired = accept(Response.json({ reason: ENTRY_REFUSAL.deadLink }, { status: 410 }));
-  assert.deepEqual(await expired.result, { accepted: false, problem: "This invitation is no longer valid. Ask the person who invited you for a new one." });
+  assert.deepEqual(await expired.result, { accepted: false, problem: "Invitation expired or revoked. Request a new invitation." });
   assert.equal(expired.calls.length, 1);
 });
 

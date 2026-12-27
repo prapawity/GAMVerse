@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Button, SearchField, TextField } from "../kit";
+import { IconButton } from "../kit/IconButton";
+import { SearchField, TextField } from "../kit";
 import { EntryProblem } from "../entry/EntryPage";
 import { useWords } from "../words/useWords";
 import { defaultOfficeTeamName, TEAM_NAME_MAX_CHARACTERS } from "./teamNames";
@@ -28,9 +29,9 @@ export function CreateTeamNames({ teamNames, teamCount, teamNamesValid, peoplePe
     </div>)}</div>
     {total === 0 && <p role="status">{say("create.noTeam")}</p>}
     {pages > 1 && <nav className="office-team-pages" aria-label={say("create.teamNames")}>
-      <Button icon="left" word={say("pages.previous")} stopped={shown === 0} onPress={() => turn(shown - 1)} />
+      <IconButton icon="left" word={say("pages.previous")} stopped={shown === 0} onPress={() => turn(shown - 1)} />
       <p role="status" aria-live="polite">{say("pages.page", { page: shown + 1, all: pages })}</p>
-      <Button icon="right" word={say("pages.next")} stopped={shown === pages - 1} onPress={() => turn(shown + 1)} />
+      <IconButton icon="right" word={say("pages.next")} stopped={shown === pages - 1} onPress={() => turn(shown + 1)} />
     </nav>}
     {!teamNamesValid && <EntryProblem text={say("create.namesMissing")} />}
   </section>;

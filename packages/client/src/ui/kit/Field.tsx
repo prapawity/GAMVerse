@@ -1,6 +1,6 @@
 import { useId, useRef, type HTMLInputAutoCompleteAttribute, type ReactNode, type Ref } from "react";
 import { useWords } from "../words/useWords";
-import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 import { Icon } from "./Icon";
 
 interface TextFieldProps {
@@ -48,6 +48,6 @@ export function SearchField({ label, hint = label, value, first, onChange }: Sea
   const say = useWords(), input = useRef<HTMLInputElement>(null);
   return <div className="k-field is-search" role="search"><Icon name="search" />
     <input ref={input} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" spellCheck={false} value={value} placeholder={hint} aria-label={label} data-first-focus={first || undefined} onChange={(event) => onChange(event.target.value)} />
-    {value && <Button kind="plain" icon="close" word={say("clear")} onPress={() => { onChange(""); input.current?.focus(); }} />}
+    {value && <IconButton busy={false} icon="close" word={say("clear")} onPress={() => { onChange(""); input.current?.focus(); }} />}
   </div>;
 }

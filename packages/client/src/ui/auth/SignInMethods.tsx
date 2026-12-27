@@ -8,13 +8,13 @@ import { Button } from "../kit";
 import { sayNow } from "../words/sayNow";
 import { useWords } from "../words/useWords";
 
-type Props = { endpoint: string; notice?: string | null; initialError?: string | null; onReauth?: (message: string) => void; onStatus?: (status: GoogleStatus | null) => void };
+type Props = { onPassword(): void; endpoint: string; notice?: string | null; initialError?: string | null; onReauth?: (message: string) => void; onStatus?: (status: GoogleStatus | null) => void };
 
 async function readBody(response: Response): Promise<unknown> { try { return await response.json(); } catch { return null; } }
 
 /** Part of the settings: connect/disconnect Google and set a first password. */
-export function SignInMethods({ endpoint, notice = null, initialError = null, onStatus, onReauth }: Props) {
-  const say = useWords(), [status, setStatus] = useState<GoogleStatus | null>(null);
+export function SignInMethods({ onPassword, endpoint, notice = null, initialError = null, onStatus, onReauth }: Props) {
+  const say = useWords(), [status, setStatus] = useState<GoogleStatus | null>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
   const [info, setInfo] = useState<string | null>(notice);
@@ -22,17 +22,27 @@ export function SignInMethods({ endpoint, notice = null, initialError = null, on
   const [confirm, setConfirm] = useState("");
   const [asking, setAsking] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetch(`${endpoint}/auth/google/status`, { credentials: "include", cache: "no-store" });
+      const response = await fetch(`${endpoint}/auth/google/status`, { signal, credentials: "include", cache: "no-store" });
       const parsed = response.ok ? parseGoogleStatus(await readBody(response)) : null;
+      if (signal?.aborted) return;
       setStatus(parsed); onStatus?.(parsed);
-    } catch { setStatus(null); onStatus?.(null); }
+    } catch { if (signal?.aborted) return; setStatus(null); onStatus?.(null); }
   }, [endpoint, onStatus]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
+  const feedback = <>{info && <p role="status">{info}</p>}{error && <EntryProblem text={error} />}</>;
+  if (status === undefined) return <>{feedback}<p role="status">{say("mine.loading")}</p></>;
+  if (!status) return <>{feedback}<p role="alert">{say("mine.unavailable")}</p>
+    <Button word={say("tryAgain")} onPress={() => { setStatus(undefined); void load(); }} /></>;
+  const passwordAction = status.hasPassword && <Button wide="start" icon="lock" word={say("pass.change")} onPress={onPassword} />;
   const view = signInMethodsView(status);
-  if (!view.visible) return error || info ? <p role={error ? "alert" : "status"}>{error ?? info}</p> : null;
+  if (!view.visible) return <>{feedback}{passwordAction}</>;
 
   const run = async (action: () => Promise<void>, fallback: string) => {
     setBusy(true); setError(null); setInfo(null);
@@ -66,11 +76,11 @@ export function SignInMethods({ endpoint, notice = null, initialError = null, on
   };
 
   return <>
-    {info && <p role="status">{info}</p>}
-    {error && <EntryProblem text={error} />}
+    {feedback}
+    {passwordAction}
     <p>{status?.linked ? view.email ? say("google.connectedAs", { email: view.email }) : say("google.connected") : say("google.notConnected")}</p>
     {view.canConnect && <Button wide icon="link" word={say("google.connect")} busy={busy} onPress={() => void connect()} />}
-    {status?.linked && !asking && <Button wide icon="line" word={say("google.disconnect")} why={view.disconnectHint ?? undefined} busy={busy} onPress={() => setAsking(true)} />}
+    {status?.linked && !asking && <Button wide kind="danger" icon="line" word={say("google.disconnect")} why={view.disconnectHint ?? undefined} busy={busy} onPress={() => setAsking(true)} />}
     {asking && <div className="calm-ask" role="group"><p>{say("google.disconnectAsk")}</p>
       <div className="calm-line"><Button word={say("cancel")} busy={busy} onPress={() => setAsking(false)} /><Button kind="danger" word={say("google.disconnect")} busy={busy} onPress={() => void disconnect()} /></div></div>}
     {view.showSetPassword && <form className="calm-part calm-form" noValidate onSubmit={setInitialPassword}>

@@ -91,6 +91,7 @@ export async function initializeDatabase() {
     { version: 49, file: "049_village_transfers.sql" },
     { version: 50, file: "050_revision_layout_kind.sql" },
     { version: 51, file: "051_ten_team_village_history.sql" },
+    { version: 52, file: "052_password_recovery_requests.sql" },
   ];
   // A connection of its own without a time limit: a migration may take long, and two processes wait for each other here.
   const client = new Client(connection);

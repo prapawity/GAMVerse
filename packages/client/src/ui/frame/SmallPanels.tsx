@@ -86,7 +86,7 @@ export function InvitePanel() {
 const RUN = [["people", "office.members", "members"], ["desk", "office.desks", "desks"], ["map", "office.map", "map"], ["office", "office.name", "name"], ["sound", "office.speakToAll", "speakToAll"], ["trash", "office.delete", "delete"]] as const satisfies readonly (readonly [IconName, WordKey, OfficeTool])[];
 export function RunPanel() {
   const say = useWords(), wishes = useWishes(), speak = useFrame((state) => state.may.speakToAll);
-  return <Panel title={say("office.run")} before={<Button icon="back" word={say("back")} onPress={() => wishes.open("menu")} />} onClose={() => wishes.open(null)}><Pages count="pages">{RUN.filter(([, , tool]) => tool !== "speakToAll" || speak).map(([icon, word, tool]) => <Button key={tool} wide="start" icon={icon} word={say(word)} onPress={() => wishes.runOffice(tool)} />)}</Pages></Panel>;
+  return <Panel title={say("office.run")} before={<Button icon="back" word={say("back")} onPress={() => wishes.open("menu")} />} onClose={() => wishes.open(null)}><Pages count="pages">{RUN.filter(([, , tool]) => tool !== "speakToAll" || speak).map(([icon, word, tool]) => <Button key={tool} wide="start" kind={tool === "delete" ? "danger" : "quiet"} icon={icon} word={say(word)} onPress={() => wishes.runOffice(tool)} />)}</Pages></Panel>;
 }
 
 export function MissedPanel() {

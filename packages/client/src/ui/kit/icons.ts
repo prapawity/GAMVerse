@@ -23,6 +23,7 @@ export const ICONS = {
   menu: { line: "M4 6.3h16M4 12h16M4 17.7h16" },
   dots: { fill: "M3 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM17 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z" },
   search: { line: "M3.4 10.3a6.9 6.9 0 1 0 13.8 0a6.9 6.9 0 1 0 -13.8 0zM15.5 15.5l5.6 5.6" },
+  filter: { line: "M3 4.5h18L14.5 12v6.5l-5 2V12z" },
   close: { line: "M5.8 5.8l12.4 12.4M18.2 5.8L5.8 18.2" },
   tick: { line: "M4.6 12.6l5 5L19.6 7" },
   plus: { line: "M12 4.5v15M4.5 12h15" },

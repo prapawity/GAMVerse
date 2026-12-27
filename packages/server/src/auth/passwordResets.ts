@@ -25,6 +25,7 @@ export async function createPasswordResetLink(actorValue: unknown, usernameValue
     await client.query("UPDATE app_password_resets SET revoked_at = now() WHERE username = $1 AND used_at IS NULL AND revoked_at IS NULL", [username]);
     await client.query("INSERT INTO app_password_resets(username, token_hash, created_by, expires_at) VALUES ($1, $2, $3, $4)", [username, tokenHash(token), actor, expiresAt]);
     await recordAuditEvent(client, { actorUsername: actor, action: "password_reset.issued", targetType: "account", targetId: username });
+    await client.query("DELETE FROM app_password_recovery_requests WHERE username = $1", [username]);
     await client.query("COMMIT");
     return { token, expiresAt: expiresAt.toISOString() };
   } catch (error) { await client.query("ROLLBACK"); throw error; }

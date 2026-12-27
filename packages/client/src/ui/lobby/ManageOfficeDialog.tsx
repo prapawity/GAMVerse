@@ -3,6 +3,7 @@ import type { VillageStatus } from "@gammyverse/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { plainText } from "../entry/plainRequest";
 import { Button, Choice, Icon, TextField } from "../kit";
+import { IconButton } from "../kit/IconButton";
 import { CalmDialog } from "../workspace/CalmDialog";
 import { useWords } from "../words/useWords";
 import { confirmsName, deleteOfficeText, insideText, memberActions, memberIdentity, officeRequest, removalNotice, type ManagedMember, type ManagedOffice, type Stored } from "./officeManagement";
@@ -61,7 +62,9 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
   /** What happened, and that the open office did not hear about it, if so. */
   const tell = (text: string | null, { warning }: Stored) => setNotice([text, warning].filter(Boolean).join(" ") || null);
   const submit = (action: () => Promise<void>) => (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); void run(action); };
+  const nameUnchangedOrInvalid = name.trim().length < OFFICE_NAME_FEWEST || name.trim() === office.name;
   const rename = async () => {
+    if (nameUnchangedOrInvalid) return;
     const result = await officeRequest<{ name: string }>(base, { method: "PATCH", body: { name }, failure: say("manage.failed") });
     onChange({ ...office, name: result.name });
     setNotice(say("manage.nameSaved"));
@@ -106,12 +109,12 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
   return <CalmDialog title={office.name} sub={[office.role !== "owner" && roleWord(office.role), say("manage.owner", { name: owner })].filter(Boolean).join(" · ")} onClose={() => { if (!busy && !village.current?.beforeClose()) onClose(); }}>
     {error && <p className="k-problem" role="alert"><Icon name="warn" />{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {leads && <form className="calm-line is-low" onSubmit={submit(rename)}><TextField label={say("manage.name")} value={name} maxLength={OFFICE_NAME_LETTERS} onChange={setName} /><Button submit icon="save" word={say("manage.saveName")} stopped={busy || name.trim().length < OFFICE_NAME_FEWEST || name === office.name} /></form>}
+    {leads && <form className="calm-line is-low" onSubmit={submit(rename)}><TextField label={say("manage.name")} value={name} maxLength={OFFICE_NAME_LETTERS} onChange={setName} /><IconButton submit icon="save" word={say("manage.saveName")} busy={busy} stopped={nameUnchangedOrInvalid} /></form>}
     <form className="calm-part" onSubmit={submit(invite)}><h3>{say("manage.invite")}</h3>
       <TextField label={say("manage.username")} hint={say("manage.usernameHint")} value={invitee} maxLength={USERNAME_LETTERS} autoComplete="off" onChange={setInvitee} />
       {leads && <Choice<"user" | "admin"> nameShown name={say("manage.inviteAs")} value={inviteRole} answers={[{ value: "user", word: roleWord("user") }, { value: "admin", word: roleWord("admin") }]} onChoose={setInviteRole} />}
       <Button submit wide kind="main" icon={invitee.trim() ? "send" : "link"} word={say(invitee.trim() ? "manage.sendInvite" : "manage.makeLink")} stopped={busy} />
-      {inviteUrl && <><input className="calm-address" aria-label={say("share.link")} readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} /><div className="calm-line"><span>{say("manage.linkOnce")}</span><Button icon="copy" word={say("share.copy")} onPress={() => copyLink(inviteUrl)} /></div></>}
+      {inviteUrl && <><input className="calm-address" aria-label={say("share.link")} readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} /><div className="calm-line"><span>{say("manage.linkOnce")}</span><IconButton icon="copy" word={say("share.copy")} busy={busy} onPress={() => copyLink(inviteUrl)} /></div></>}
     </form>
     <section className="calm-part"><h3>{say("manage.members")} · {members.length}</h3>
       <ul className="calm-list is-long">{members.map((member) => {
@@ -120,7 +123,7 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
           {!about && <>
             {can.handOver && <Button word={say("manage.makeOwner")} stopped={busy} onPress={() => setQuestion({ username: member.username, about: "owner" })} />}
             {can.changeRole && <Button word={say(member.role === "admin" ? "manage.makeMember" : "manage.makeAdmin")} stopped={busy} onPress={() => void run(() => changeRole(member, member.role === "admin" ? "user" : "admin"))} />}
-            {can.remove && <Button icon="trash" word={say("manage.remove")} stopped={busy} onPress={() => setQuestion({ username: member.username, about: "remove" })} />}
+            {can.remove && <IconButton kind="danger" icon="trash" word={say("manage.remove")} busy={busy} onPress={() => setQuestion({ username: member.username, about: "remove" })} />}
           </>}</div>
           {about && <div className="calm-ask">
             <p>{about === "remove" ? say("manage.removeAsk", { name, office: office.name }) : office.ownerUsername === username ? say("manage.ownerAskMine", { name }) : say("manage.ownerAsk", { name, before: owner })}</p>
@@ -130,9 +133,9 @@ export function ManageOfficeDialog({ endpoint, office, username, onClose, onChan
       })}</ul>
     </section>
     <OfficeVillagePanel ref={village} endpoint={endpoint} officeId={office.id} ownerUsername={office.ownerUsername} username={username} onChanged={() => onMapChanged?.()} onLocate={onLocate} />
-    {versionsOpen ? <OfficeVersions endpoint={endpoint} officeId={office.id} /> : <section className="calm-part"><h3>{say("manage.versions")}</h3><p>{say("manage.versionsHelp")}</p><Button icon="clock" word={say("manage.showVersions")} onPress={() => setVersionsOpen(true)} /></section>}
-    {leads && <section className="calm-part"><h3>{say("manage.delete")}</h3><p>{deleteOfficeText()}</p>
-      {!deleteOpen ? <Button icon="trash" word={say("manage.delete")} stopped={busy} onPress={openDelete} /> : <div className="calm-ask" ref={deleteRef}>
+    {versionsOpen ? <OfficeVersions endpoint={endpoint} officeId={office.id} /> : <section className="calm-part"><Button icon="clock" word={say("manage.showVersions")} onPress={() => setVersionsOpen(true)} /></section>}
+    {leads && <section className="calm-part"><p>{deleteOfficeText()}</p>
+      {!deleteOpen ? <Button kind="danger" icon="trash" word={say("manage.delete")} stopped={busy} onPress={openDelete} /> : <div className="calm-ask" ref={deleteRef}>
         <p role="status">{inside === undefined ? say("manage.lookingInside") : insideText(inside)}</p>
         <TextField label={say("manage.typeName", { name: office.name })} value={deleteName} autoComplete="off" onChange={setDeleteName} />
         <Button wide word={say("cancel")} stopped={busy} onPress={() => setDeleteOpen(false)} />

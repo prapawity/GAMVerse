@@ -1,0 +1,65 @@
+/* Personal dialogs share one close control. Keep other workspace dialogs unchanged. */
+:root dialog.workspace-dialog.calm-dialog:is(.dialog-account,.dialog-preferences) {
+  width: min(760px, 100vw - 24px);
+  height: min(600px, 100dvh - 24px);
+  max-height: calc(100dvh - 24px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+
+.calm-dialog:is(.dialog-account,.dialog-preferences) > header {
+  align-items: center;
+  padding: 12px 14px 8px 22px;
+}
+
+
+.account-identity { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 16px; background: var(--panel-2); }
+.account-avatar { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; color: var(--main-ink); background: var(--main); }
+.account-identity > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.account-identity > div > span { color: var(--ink-2); font-size: 1rem; }
+.account-exit { border-top: 1px solid var(--line); padding-top: 10px; }
+.account-exit .k-btn.is-plain { color: var(--danger-ink); }
+:is(.dialog-preferences,.dialog-account) > .calm-dialog-body { padding: 6px 20px 20px; gap: 14px; }
+:is(.dialog-preferences,.dialog-account) .k-choice.is-tabs { background: var(--panel-2); padding: 6px; border-radius: 16px; }
+:is(.dialog-preferences,.dialog-account) .k-choice .k-answer { min-height: 50px; border-radius: 10px; padding: 5px; }
+:is(.dialog-preferences,.dialog-account) .k-choice.is-tabs .k-answer:not(.is-chosen) { border-color: transparent; background: transparent; color: var(--ink); }
+:is(.dialog-preferences,.dialog-account) .k-choice.is-tabs .k-answer:not(.is-chosen):hover { background: var(--panel); }
+.preference-content { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; }
+.preference-content .k-switch small, .preference-content .calm-line small { font-size: 1rem; line-height: 1.5; }
+.preference-content .k-choice-name { font-size: var(--t-text); }
+.preference-screen > .k-choice .k-answer:not(.is-chosen) { border: 1px solid var(--edge); }
+.preference-more { border-top: 1px solid var(--line); }
+.preference-more > summary { cursor: pointer; box-sizing: border-box; min-height: 52px; padding: 14px 0; font-weight: 600; }
+.preference-more > summary:focus-visible { outline: 3px solid var(--focus); }
+.preference-more > .k-switch { padding-block: 10px; border-radius: 0; border-top: 1px solid var(--line); }
+.preference-sound .e-check .k-tile { max-height: 190px; aspect-ratio: 16/9; }
+.preference-permissions .calm-line > span { display: grid; }
+.preference-permissions .calm-line > .k-btn { min-height: 50px; }
+@media (min-width: 641px) {
+  .preference-screen > .k-choice { display: grid; grid-template-columns: minmax(120px, 24%) 1fr; align-items: center; }
+}
+@media (max-width: 640px) {
+  :is(.dialog-preferences,.dialog-account) > .calm-dialog-body { padding-inline: 14px; }
+
+  .preference-content .k-switch { flex-wrap: wrap; gap: 8px; }
+  .preference-content .k-switch > .k-words { flex: 1 1 140px; }
+  .preference-sound .e-check.is-pair { grid-template-columns: minmax(0,1fr); }
+}
+@media (min-height: 440px) {
+  :is(.dialog-preferences,.dialog-account) > .calm-dialog-body { flex: 1; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  :is(.dialog-preferences,.dialog-account) .preference-content { overflow: auto; padding: 6px; overscroll-behavior: contain; }
+}
+.preference-more[open] > .k-switch { margin-top: 8px; }
+
+:root dialog.workspace-dialog.calm-dialog.dialog-account-detail { width: min(440px, 100vw - 24px); height: fit-content; min-height: 0; margin: auto; }
+.calm-dialog.dialog-preferences .k-choice.is-tabs > .k-choice-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.calm-dialog.dialog-account .k-choice.is-tabs > .k-choice-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.preference-profile .calm-form > .k-btn { justify-self: end; width: auto; min-width: 9rem; }
+.preference-profile .account-exit { margin-top: auto; }
+.preference-profile .account-exit .k-btn { padding-inline: 0; }
+.preference-profile .k-text-field small { font-size: 1rem; }
+.preference-profile[hidden] { display: none; }
+@media (max-width: 560px) {
+  .calm-dialog:is(.dialog-preferences,.dialog-account) .k-choice.is-tabs .k-answer { font-size: 1rem; padding-inline: 2px; }
+  .preference-profile .calm-form > .k-btn { width: 100%; }
+}

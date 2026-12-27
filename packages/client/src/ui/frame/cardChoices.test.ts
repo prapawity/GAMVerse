@@ -19,7 +19,7 @@ test("Not now belongs to one free desk for this visit only", () => {
   const state = withMatter(desk), card = placeSteps(steps(state), state, false).card!;
   const { decline, acts } = cardChoices(card);
   assert.deepEqual(acts.map(act => act.wish), [["putAway", "freeDesk east"], ["takeDesk", "east"]]);
-  assert.equal(speak(sayer("th"), decline!.word), "ไว้ก่อน");
+  assert.equal(speak(sayer("th"), decline!.word), "ภายหลัง");
   assert.equal(speak(sayer("en"), decline!.word), "Not now");
   const away = new Set([String(decline!.wish[1])]);
   assert.deepEqual(shownMatters([desk, another], away).shown, [another]);
@@ -77,7 +77,7 @@ test("the appointment precedes voice trouble only outside a talk, and retry has 
 test("button text stays short regardless of the sender's name", () => {
   const [wave] = steps(withMatter({ kind: "wave", name: "W".repeat(40), id: "w" }));
   const { acts } = cardChoices(wave);
-  assert.deepEqual(acts.map(act => speak(sayer("en"), cardWord(act))), ["Got it", "Walk over", "Wave back"]);
+  assert.deepEqual(acts.map(act => speak(sayer("en"), cardWord(act))), ["Acknowledged", "Walk over", "Wave back"]);
   assert.deepEqual(acts[1].wish, ["walkTo", "w"]);
   assert.equal(sayer("th")("step.waiting", { count: 2 }), "ยังมีอีก 2 เรื่อง");
   assert.equal(sayer("en")("step.waiting", { count: 1 }), "1 more waiting");

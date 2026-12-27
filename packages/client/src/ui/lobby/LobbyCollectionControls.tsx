@@ -1,4 +1,5 @@
 import { Button, SearchField } from "../kit";
+import { IconButton } from "../kit/IconButton";
 import { collectionRange } from "../maintainer/maintainerView";
 import { serverText } from "../words/serverText";
 import { useWords } from "../words/useWords";
@@ -49,23 +50,25 @@ export function LobbyCollectionPagination({
       aria-label={say("maint.pages", { kind: label })}
     >
       <span aria-live="polite">{range}</span>
-      <div className="mw-actions">
-        <Button
+      {pages > 1 && <div className="mw-actions">
+        <IconButton
           icon="left"
           word={say("pages.previous")}
-          stopped={loading || page <= 1}
+          busy={loading}
+          stopped={page <= 1}
           onPress={() => setPage(page - 1)}
         />
         {total !== null && (
           <span>{say("pages.page", { page, all: pages })}</span>
         )}
-        <Button
+        <IconButton
           icon="right"
           word={say("pages.next")}
-          stopped={loading || page >= pages}
+          busy={loading}
+          stopped={page >= pages}
           onPress={() => setPage(page + 1)}
         />
-      </div>
+      </div>}
     </nav>
   );
 }

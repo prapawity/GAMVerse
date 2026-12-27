@@ -7,10 +7,10 @@ import { Switch } from "../kit/Switch";
 import { useWords } from "../words/useWords";
 
 /** The size of the letters. It changes with the press, so the answers show themselves what they do. */
-export function LetterChoice({ short = false }: { short?: boolean }) {
+export function LetterChoice({ short = false, numeric = false }: { short?: boolean; numeric?: boolean }) {
   const say = useWords(), { letters } = usePersonSettings();
   return <Choice<LetterSize> look={short ? "short" : "answers"} name={say("settings.letters")} nameShown value={letters} onChoose={(chosen) => personSettings.change({ letters: chosen })}
-    answers={[{ value: 100, word: say("settings.letters100") }, { value: 125, word: say("settings.letters125") }, { value: 150, word: say("settings.letters150") }]} />;
+    answers={[{ value: 100, word: numeric ? "100%" : say("settings.letters100") }, { value: 125, word: numeric ? "125%" : say("settings.letters125") }, { value: 150, word: numeric ? "150%" : say("settings.letters150") }]} />;
 }
 
 /** Each language stands here in its own words, so everybody finds it. */

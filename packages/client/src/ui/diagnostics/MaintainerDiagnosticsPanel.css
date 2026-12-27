@@ -30,3 +30,23 @@
 @media (max-width: 600px) {
   .diag-evidence { grid-template-columns: minmax(0, 1fr); }
 }
+
+.diag-how summary, .diag-event summary { display: flex; align-items: center; min-height: 50px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: var(--main); font-size: 1rem; text-decoration: underline; text-underline-offset: .2em; }
+.diag-how summary:hover, .diag-event summary:hover { background: transparent; color: var(--ink); }
+.diag-how > p { max-width: 75ch; color: var(--ink-2); font-size: 1rem; }
+.diag-filters { gap: 12px; padding-block: 16px; border-block: 1px solid var(--line); }
+.diag-filters select { border-radius: 12px; }
+.diag-filters + p, .diag-panel > .mw-muted { font-size: 1rem; }
+.diag-list { gap: 0; }
+.diag-event.mw-card { grid-template-columns: minmax(6rem, .65fr) minmax(0, 2fr) minmax(0, 1.4fr); padding: 20px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+.diag-when, .diag-event .mw-muted, .diag-event > div:last-of-type { font-size: 1rem; }
+.diag-when strong { font-weight: 500; color: var(--ink-2); }
+.diag-event h3 { margin-bottom: 6px; }
+.diag-event > details { margin-top: -8px; }
+.diag-panel pre { border-radius: 12px; font-size: 1rem; }
+.diag-pages { gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+.diag-pages > p { font-size: 1rem; }
+@media (max-width: 700px) {
+  .diag-event.mw-card { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .diag-when { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+}

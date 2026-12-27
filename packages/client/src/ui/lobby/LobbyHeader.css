@@ -1,0 +1,38 @@
+.e-page.lobby-shell {
+  --workspace-gutter: max(20px, 2.5vw, (100vw - 1760px) / 2);
+  background: linear-gradient(115deg, #061735d9, #081d3a99), url("/assets/auth/office-wide.webp") center / cover no-repeat;
+}
+.lobby-shell > .e-top.is-in {
+  background: transparent;
+  padding: 12px var(--workspace-gutter);
+}
+
+.lobby-shell .e-tools { gap: 8px; }
+.lobby-shell .e-tools > .k-btn {
+  width: 52px;
+  height: 52px;
+  padding: 8px;
+  border: 1px solid #ffffff99;
+  border-radius: 14px;
+  background: #101c30e6;
+  color: white;
+}
+.lobby-shell > :is(.e-lobby, .maintainer-workspace) {
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--workspace-gutter));
+  margin: 0 auto 18px;
+  scrollbar-gutter: stable;
+  padding: clamp(16px, 2vw, 28px);
+  border-radius: 24px;
+  background: var(--panel-2);
+  box-shadow: 0 14px 48px #040b233d;
+}
+@media (max-width: 640px) {
+  .lobby-shell > .e-top.is-in { padding: 10px 12px; gap: 8px; }
+  .lobby-shell > :is(.e-lobby, .maintainer-workspace) {
+    width: calc(100% - 20px);
+    margin-bottom: 10px;
+    padding: 12px;
+    border-radius: 18px;
+  }
+}

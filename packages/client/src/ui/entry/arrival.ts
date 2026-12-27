@@ -2,7 +2,7 @@ import { ENTRY_REFUSAL } from "@gammyverse/shared";
 import { getMeetingRouteOfficeId } from "../meetings/meetingRoute";
 import { acceptOfficeEntryLink, acceptPendingOfficeInvite } from "../workspace/officeEntryLink";
 import { wordsNow } from "../words/wordsNow";
-import { FORGOT_ROUTE } from "../workspace/defaultAppRoute";
+import { CHARACTER_ROUTE, FORGOT_ROUTE, LOBBY_ROUTE } from "../workspace/defaultAppRoute";
 import { inviteRequestText, type EntryNotice } from "./entryNotice";
 import { PlainError, requestJson } from "./plainRequest";
 
@@ -26,6 +26,14 @@ export const isMaintainerAddress = (path: string) => path === "/maintainer" || p
 export function wayBack(path: string, role: string): { notice: EntryNotice | null } | null {
   if (isMaintainerAddress(path) && role !== "maintainer") return { notice: { kind: "maintainersOnly" } };
   return path === FORGOT_ROUTE ? { notice: null } : null;
+}
+
+/** Resolve the landing address before any office restoration or privileged UI mounts. */
+export function signedInRoute(path: string, role: "maintainer" | "user", hasCharacter: boolean) {
+  const back = wayBack(path, role);
+  if (!back && path !== "/" && path !== LOBBY_ROUTE) return { path, notice: null };
+  const home = role === "maintainer" ? "/maintainer" : hasCharacter ? LOBBY_ROUTE : CHARACTER_ROUTE;
+  return { path: home, notice: back?.notice ?? null };
 }
 
 export async function readOfficeList<Office, Invite>({ endpoint, signal, fetcher }: Pick<Options, "endpoint" | "signal" | "fetcher">): Promise<OfficeList<Office, Invite>> {
@@ -58,7 +66,7 @@ export async function loadArrival<Office extends Listed, Invite extends { id: st
     if (destination) return done({ destination, addressed: true });
     return done({ leaveAddress: true, notice: notInvitedNotice(username, `${origin}${path}`) });
   }
-  return done(isMaintainerAddress(path) ? {} : { destination: find(savedOfficeId) });
+  return done(isMaintainerAddress(path) || path === LOBBY_ROUTE || path === LOBBY_ROUTE + "/" ? {} : { destination: find(savedOfficeId) });
 }
 
 export const notInvitedNotice = (username: string, address: string): EntryNotice => ({ kind: "notInvited", copy: inviteRequestText(username, address) });

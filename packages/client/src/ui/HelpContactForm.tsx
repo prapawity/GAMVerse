@@ -117,14 +117,14 @@ export function HelpContactForm({ endpoint }: { endpoint: string }) {
             value={draft}
             onChange={setDraft}
           />
-          <p>
+          {(saved || message?.status === "unknown") && <p>
             {say(
               message?.status === "unknown"
                 ? "maint.lastReadContact"
                 : "maint.helpShown",
             )}{" "}
             · {saved || say("maint.helpEmpty")}
-          </p>
+          </p>}
           {message && (
             <div
               className="mw-feedback"

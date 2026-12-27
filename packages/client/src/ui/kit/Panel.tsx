@@ -1,6 +1,6 @@
 import { useId, useRef, type ReactNode } from "react";
 import { useWords } from "../words/useWords";
-import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 import { useClosingPress, useOpened } from "./usePanel";
 
 interface PanelProps {
@@ -25,7 +25,7 @@ export function Panel({ title, sub, before, beside, foot, width = "usual", stays
   useOpened(panel, onClose);
   useClosingPress(panel, onClose, !staysOpen);
   return <section ref={panel} className={`k-panel is-${width}`} role="dialog" aria-labelledby={titleId}>
-    <header>{before}<h2 id={titleId} tabIndex={-1} data-panel-title>{title}{sub && <small>{sub}</small>}</h2>{beside}<Button icon="close" word={say("close")} onPress={onClose} /></header>
+    <header>{before}<h2 id={titleId} tabIndex={-1} data-panel-title>{title}{sub && <small>{sub}</small>}</h2>{beside}<IconButton busy={false} icon="close" word={say("close")} onPress={onClose} /></header>
     <div className="k-panel-body">{children}</div>
     {foot && <footer>{foot}</footer>}
   </section>;

@@ -25,6 +25,7 @@
 
   /* panels: day */
   --panel: #ffffff; --panel-2: #eef2f8; --ink: #0f1b33; --ink-2: #2b364c; --line: #cbd4e2; --edge: #5b6983;
+  --danger-ink: #750909; /* destructive text and error messages on panel surfaces */
   --main: #0a3a8a; --main-2: #0d4aae; --main-ink: #ffffff; --on: #0a4a2d; --on-ink: #ffffff;
   --pick: #dfe9fb; --pick-line: #0a3a8a; --tab: #0f1b33; --tab-ink: #ffffff; --field: #ffffff;
   --found: #ffe08a; --found-ink: #1c1400; --focus: #0a55d6; --shade: 0 6px 22px #0f1b3340;
@@ -34,6 +35,7 @@
 :root[data-theme="evening"] {
   --frame: #0a1224; --frame-2: #1a294a; --frame-line: #7f93ba;
   --panel: #19243c; --panel-2: #1f2c49; --ink: #f3f6fc; --ink-2: #dbe4f5; --line: #3b4a6c; --edge: #93a5c8;
+  --danger-ink: #ffd1cc;
   --main: #c3daff; --main-2: #dbe8ff; --main-ink: #0b1830; --on: #8fe6b8; --on-ink: #06281a;
   --pick: #243760; --pick-line: #c3daff; --tab: #f3f6fc; --tab-ink: #0f1b33; --field: #111a2e;
   --focus: #9cc4ff; --shade: 0 6px 22px #00000088;

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { personSettings } from "../../settings/browserSettings";
 import {
+  isSectionClick,
   accountWords,
   auditWord,
   countWord,
@@ -17,7 +21,118 @@ import {
   buttonAfterQuestion,
 } from "./maintainerView";
 import { PLATFORM_FEATURE_KEYS } from "../workspace/platformFeatureSwitch";
-import { sayer } from "../words/words";
+import { plainWords, sayer } from "../words/words";
+
+test("maintainer navigation has one link per section and one current destination", async (t) => {
+  Object.assign(globalThis, { React });
+  const language = personSettings.shown().language;
+  t.after(() => personSettings.change({ language }));
+  personSettings.change({ language: "en" });
+  const { MaintainerWorkspaceNav } = await import("../MaintainerWorkspaceNav");
+  for (const section of ["overview", "offices", "platform", "diagnostics"] as const) {
+    const html = renderToStaticMarkup(React.createElement(MaintainerWorkspaceNav, { section, onNavigate() {} }));
+    const links = [...html.matchAll(/<a\b([^>]*)>/g)];
+    assert.equal(links.length, 4, section);
+    assert.equal(links.filter((link) => link[1]!.includes('aria-current="page"')).length, 1);
+    assert.equal([...html.matchAll(/href="\/maintainer\/offices"/g)].length, 1);
+    assert.doesNotMatch(html, /<p>/, "navigation keeps destinations and the page title concise");
+  }
+});
+
+test("compact office rows preserve role gates, full identity and busy icon actions", async (t) => {
+  Object.assign(globalThis, { React });
+  const language = personSettings.shown().language;
+  t.after(() => personSettings.change({ language }));
+  personSettings.change({ language: "en" });
+  const { MaintainerOfficeRow } = await import("./MaintainerOfficeRow");
+  const office = { id: "office-unique-full-id", name: "Garden", ownerUsername: "joy", role: "owner" as const };
+  const nothing = () => {};
+  for (const role of ["owner", "admin", "maintainer", "user"] as const) {
+    const html = renderToStaticMarkup(React.createElement(MaintainerOfficeRow, { office: { ...office, role }, busy: true, onEnter: nothing, onManage: nothing, onShareOffice: nothing }));
+    assert.match(html, /aria-label="Enter office Garden"/);
+    assert.match(html, /aria-label="Copy ID office-unique-full-id"/);
+    for (const word of ["Invite members · Garden", "Manage office · Garden"]) {
+      const action = [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].find((match) => match[1]!.includes(`aria-label="${word}"`));
+      assert.equal(Boolean(action), role !== "user");
+      if (action) { assert.match(action[1]!, /aria-disabled="true"/); assert.doesNotMatch(action[2]!, /k-words/); }
+    }
+  }
+});
+
+test("directory pagination keeps range, hides single-page controls and names icon-only navigation", async (t) => {
+  Object.assign(globalThis, { React });
+  const language = personSettings.shown().language;
+  t.after(() => personSettings.change({ language }));
+  personSettings.change({ language: "en" });
+  const { LobbyCollectionPagination } = await import("../lobby/LobbyCollectionControls");
+  const props = { label: "Offices", page: 1, setPage() {}, total: 3, loading: false };
+  const single = renderToStaticMarkup(React.createElement(LobbyCollectionPagination, props));
+  assert.doesNotMatch(single, /<button/);
+  assert.match(single, /1–3/);
+  const multiple = renderToStaticMarkup(React.createElement(LobbyCollectionPagination, { ...props, total: 30 }));
+  for (const word of ["Previous", "Next"]) {
+    const button = [...multiple.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].find(match => match[1]!.includes(`aria-label="${word}"`));
+    assert.ok(button);
+    assert.doesNotMatch(button[2]!, /k-words/);
+    if (word === "Previous") assert.match(button[1]!, /aria-disabled="true"/);
+  }
+});
+
+test("audit filter keeps labelled fields and names its icon action in both languages", async (t) => {
+  Object.assign(globalThis, { React });
+  const language = personSettings.shown().language;
+  t.after(() => personSettings.change({ language }));
+  const { AuditFilters } = await import("./AuditFilters");
+  for (const language of ["th", "en"] as const) {
+    personSettings.change({ language });
+    const say = sayer(language);
+    const html = renderToStaticMarkup(React.createElement(AuditFilters, { action: "office.deleted", target: "garden", applied: { action: "", targetId: "" }, busy: false, onAction() {}, onTarget() {}, onApply() {}, onClear() {} }));
+    const filter = [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].find(match => match[1]!.includes(`aria-label="${say("maint.applyAuditFilters")}"`));
+    assert.ok(filter);
+    assert.doesNotMatch(filter[2]!, /k-words/);
+    for (const label of ["maint.action", "maint.targetExact"] as const) assert.ok(html.includes(say(label)));
+    assert.match(filter[1]!, /type="submit"/);
+    assert.ok(html.includes(`aria-label="${say("maint.clearAuditFilters")}"`));
+    assert.match(html, /value="office.deleted"/);
+    assert.match(html, /<details class="mw-audit-filters">/);
+    assert.match(html, /<select/);
+    const unchanged = renderToStaticMarkup(React.createElement(AuditFilters, { action: "office.deleted", target: "garden", applied: { action: "office.deleted", targetId: "garden" }, busy: false, onAction() {}, onTarget() {}, onApply() {}, onClear() {} }));
+    assert.match(unchanged, /class="mw-audit-filter-summary" role="status"/);
+    const apply = [...unchanged.matchAll(/<button([^>]*)>/g)].find(match => match[1]!.includes(`aria-label="${say("maint.applyAuditFilters")}"`));
+    assert.match(apply![1]!, /aria-disabled="true"/);
+  }
+});
+
+test("audit filter encodes exact server filters and ignores unchanged whitespace", async () => {
+  const { auditFilterQuery, auditFilterChanged } = await import("./auditFilter");
+  const filters = { action: "office.deleted", targetId: "garden & friends" };
+  const query = new URLSearchParams(auditFilterQuery({ action: " office.deleted ", targetId: " garden & friends " }));
+  assert.equal(query.get("action"), "office.deleted");
+  assert.equal(query.get("targetId"), "garden & friends");
+  assert.equal(auditFilterChanged({ action: " office.deleted ", targetId: " garden & friends " }, filters), false);
+  assert.equal(auditFilterChanged({ action: "account.suspended", targetId: filters.targetId }, filters), true);
+  assert.equal(auditFilterQuery({ action: "", targetId: "" }), "");
+});
+
+test("dashboard preserves metric units, partial errors and outage evidence without inventing zeroes", async (t) => {
+  Object.assign(globalThis, { React });
+  const language = personSettings.shown().language;
+  t.after(() => personSettings.change({ language }));
+  personSettings.change({ language: "en" });
+  const { DashboardOverview } = await import("./DashboardOverview");
+  const html = plainWords(renderToStaticMarkup(React.createElement(DashboardOverview, { overview: {
+    counts: { accounts: 21, suspendedAccounts: 2, offices: 8, activeOffices: 5, officeActivity24h: 19 },
+    services: { api: { status: "ok" }, database: { status: "ok" }, realtime: { status: "ready", activeParticipants: 37, activeRooms: 6 }, voice: { status: "unavailable", silentSinceMs: Date.parse("2026-01-01T10:00:00Z") } },
+    voiceProblems: { people: 3, blocked: 2 }, recentErrors: { count: 4, windowMinutes: 60, complete: false },
+  } })));
+  assert.equal([...html.matchAll(/class="mw-dashboard-metric"/g)].length, 4);
+  for (const value of ["21", "8", "5", "37"]) assert.match(html, new RegExp(`class="mw-dashboard-value">${value}<`));
+  for (const evidence of ["Connections", "Suspended accounts 2", "Active rooms 6", "Office changes · 24 hours", "Network blocked 2 people", "Server errors · 60 minutes", "Partial data · 4", "Voice service unavailable since"]) assert.ok(html.includes(evidence), evidence);
+  const unknown = renderToStaticMarkup(React.createElement(DashboardOverview, { overview: {} }));
+  assert.equal([...unknown.matchAll(/class="mw-dashboard-value is-unknown"/g)].length, 4);
+  assert.doesNotMatch(unknown, /class="mw-dashboard-value">0</);
+  assert.equal([...unknown.matchAll(/data-tone="unknown"/g)].length, 4);
+});
 
 const actions = [
   "password_reset.issued",
@@ -92,7 +207,7 @@ test("account confirmations name the person and preserve Google session warning"
   }
   assert.match(
     accountWords(sayer("en"), "google", "Manee").question,
-    /sessions will be signed out/,
+    /All active sign-ins will end/,
   );
 });
 
@@ -191,4 +306,12 @@ test("live creation availability and question focus exclude unavailable controls
     buttonAfterQuestion([{ ...first, disabled: true }], "action"),
     undefined,
   );
+});
+
+test("only ordinary maintainer link activations use in-app navigation", () => {
+  const click = { button: 0, defaultPrevented: false, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
+  assert.ok(isSectionClick(click));
+  for (const key of ["shiftKey", "altKey", "ctrlKey", "metaKey", "defaultPrevented"])
+    assert.equal(isSectionClick({ ...click, [key]: true }), false);
+  assert.equal(isSectionClick({ ...click, button: 1 }), false);
 });

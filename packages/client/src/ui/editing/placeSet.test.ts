@@ -23,7 +23,7 @@ test("the place where people come in stays free, and a refusal names what is in 
   assert.equal(planSet("lounge", 0, { x: 1, z: 1 }, map(), id)!.refused, SET_WORDS.entrance);
   const sofa = roomPropDefinition("vx-sofa-two-teal")!;
   const taken = map({ props: [{ id: "old", asset: sofa.asset, x: 15, z: 15, rotation: 0, collision: true, width: sofa.width, depth: sofa.depth }] });
-  assert.match(planSet("lounge", 0, { x: 15, z: 15 }, taken, id)!.refused!, /does not fit here: .+ stands in something else/);
+  assert.match(planSet("lounge", 0, { x: 15, z: 15 }, taken, id)!.refused!, /Cannot place .+\. .+ overlaps another object/);
 });
 
 test("the hand holds one thing or one set, and nothing of a set is left when it is put away", () => {

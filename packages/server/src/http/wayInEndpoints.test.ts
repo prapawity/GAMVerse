@@ -8,6 +8,50 @@ import { registerHelpContactEndpoint } from "./helpContactEndpoint.js";
 import { errorMessage, type HttpRequest, type HttpResponse } from "./middleware.js";
 import { registerPasswordResetEndpoints, RESET_TRIES_PER_ADDRESS } from "./passwordResetEndpoints.js";
 import { registerSessionEndpoints } from "./sessionEndpoints.js";
+import { registerPasswordRecoveryEndpoints, RECOVERY_REQUESTS_PER_ADDRESS } from "./passwordRecoveryEndpoints.js";
+import { readFileSync } from "node:fs";
+import { originGuard } from "./middleware.js";
+
+test("API liveness responds to allowed browser origins and keeps anonymous probes working", () => {
+  const source = readFileSync(new URL("../entrypoints/api.ts", import.meta.url), "utf8");
+  const paths = source.match(/originGuard\(clientOrigins, \[([^\]]+)\]/)?.[1]?.match(/"[^"]+"/g)?.map(value => JSON.parse(value) as string) ?? [];
+  const guard = originGuard(new Set(["https://app.test"]), paths, ["GET", "OPTIONS"]);
+  for (const origin of [undefined, "https://app.test"]) {
+    const headers: Record<string, string> = {};
+    let next = false;
+    guard({ headers: { origin }, method: "GET", path: "/health/live" } as unknown as HttpRequest,
+      { setHeader: (key: string, value: string) => { headers[key] = value; } } as HttpResponse, () => { next = true; });
+    assert.equal(next, true);
+    assert.equal(headers["Access-Control-Allow-Origin"], origin);
+  }
+});
+
+test("recovery requests give the same accepted answer and protect the maintainer inbox", async () => {
+  const seen: string[] = [];
+  const call = server(app => registerPasswordRecoveryEndpoints(app, {
+    session: async () => null,
+    request: async username => { seen.push(String(username)); },
+    list: async () => { throw new Error("must not read inbox without authorization"); },
+  }));
+  for (const username of ["somsri", "unknown-user"]) assert.deepEqual(await call("POST /auth/password/recovery-requests", { username }), { status: 202, body: { ok: true } });
+  assert.deepEqual(seen, ["somsri", "unknown-user"]);
+  assert.equal((await call("POST /auth/password/recovery-requests", { username: "!" })).status, 400);
+  assert.equal((await call("GET /maintainer/password-recovery-requests")).status, 403);
+  for (let index = 3; index < RECOVERY_REQUESTS_PER_ADDRESS; index++) await call("POST /auth/password/recovery-requests", { username: "somsri" });
+  assert.equal((await call("POST /auth/password/recovery-requests", { username: "somsri" })).status, 429);
+});
+
+test("only maintainers can read pending password requests", async () => {
+  for (const role of ["user", "maintainer"]) {
+    let reads = 0;
+    const call = server(app => registerPasswordRecoveryEndpoints(app, {
+      session: async () => ({ username: "keeper", role }) as never,
+      list: async () => { reads++; return [{ username: "somsri", requestedAt: "2026-12-27T00:00:00.000Z" }]; },
+    }));
+    assert.equal((await call("GET /maintainer/password-recovery-requests")).status, role === "maintainer" ? 200 : 403);
+    assert.equal(reads, role === "maintainer" ? 1 : 0);
+  }
+});
 
 console.error = () => {};
 type Handler = (request: HttpRequest, response: HttpResponse) => Promise<void>;

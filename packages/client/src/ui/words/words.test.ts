@@ -55,8 +55,16 @@ test("Thai words of two halves stay on one line", () => {
   for (const word of KEPT_WHOLE) assert.equal(word.split("|").length, 2, word);
 });
 
+test("Thai controls use explicit action names and formal device terminology", () => {
+  const th = sayer("th");
+  assert.equal(plainWords(th("set.shareTry")), "ทดสอบการแชร์หน้าจอ");
+  for (const [key, words] of ENTRIES) {
+    assert.doesNotMatch(words.th, /แชร์จอ|ลองเลย|เน็ตหลุด|ไม่เจอ|ข้างหลังฉัน|ห้องจริง|ให้หน่อย|ยังไง/, key);
+  }
+});
+
 test("the words sound like an office, not like a game", () => {
-  for (const [key, words] of ENTRIES) assert.doesNotMatch([words.th, ...forms(words)].join(" "), /ท่าทาง|เดินออก|Gesture|Walk away|Unmute|Spotlight|Props|Quest|Avatar/i, key);
+  for (const [key, words] of ENTRIES) assert.doesNotMatch([words.th, ...forms(words)].join(" "), /ท่าทาง|เดินออก|Gesture|Walk away|Unmute|Spotlight|Props|\bQuests?\b|Avatar/i, key);
 });
 
 /** Never runs: the type check reads it. Each line must be refused, else a wrong text could reach a screen. */

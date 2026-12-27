@@ -20,12 +20,12 @@ async function panel(faults: DeviceFaults, micOpen = false) {
 
 test("the settings in the office say which device does not work and the way out, and show no level of a mic that is not open", async () => {
   const blocked = await panel({ mic: "blocked", camera: "inUse" });
-  assert.match(blocked, /does not allow the mic.*Another program uses the camera.*Press the lock beside the web address.*<button.*Check again/);
+  assert.match(blocked, /does not allow the mic.*Camera in use by another application.*Allow microphone or camera access in browser site settings.*<button.*Check again/);
   assert.match(blocked, /<option value=""[^>]*>Blocked<\/option>/);
   assert.doesNotMatch(blocked, /role="meter"/);
 });
 
 test("devices that work show the level and no trouble", async () => {
   const works = await panel({ mic: null, camera: null }, true);
-  assert.match(works, /role="meter"/); assert.doesNotMatch(works, /Check again/); assert.match(works, /Not allowed yet/);
+  assert.match(works, /role="meter"/); assert.doesNotMatch(works, /Check again/); assert.match(works, /Not requested/);
 });

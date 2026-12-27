@@ -74,7 +74,7 @@ function PickedTools({ id, name, card, shown }: { id?: string; name: string; car
       {shown && <strong>{name}</strong>}
       <Button icon="turn" word={say("furnish.turn")} onPress={() => wishes.furnish("turn")} />
       <Button icon="copy" word={say("furnish.oneMore")} onPress={() => wishes.furnish("oneMore")} />
-      <Button icon="trash" word={say("furnish.delete")} onPress={() => wishes.furnish("delete")} />
+      <Button kind="danger" icon="trash" word={say("furnish.delete")} onPress={() => wishes.furnish("delete")} />
       {id !== undefined && <Button icon="link" word={say("editor.thingNote")} opens={note !== null} onPress={() => setNoting(note ? null : id)} />}
     </div>
     {note && <div className="k-card f-thing-note">{note}</div>}

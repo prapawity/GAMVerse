@@ -1,6 +1,6 @@
 import { Children, isValidElement, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useWords } from "../words/useWords";
-import { Button } from "./Button";
+import { IconButton } from "./IconButton";
 import { keepEntry, pageStarts, pageView, type Kept, type KeptEntry, type PageView } from "./paging";
 
 const same = (a: PageView | null, b: PageView) => a !== null && a.page === b.page && a.pages === b.pages && a.from === b.from && a.to === b.to && a.all === b.all;
@@ -52,9 +52,9 @@ export function Pages({ children, look = "rows", count = "rows", columns = 2, ke
   return <div className="k-pages">
     <div ref={list} className={`k-page is-${look}`} style={look === "tiles" ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>{entries.map((entry, at) => <div key={isValidElement(entry) ? entry.key : at} className="k-page-entry">{entry}</div>)}</div>
     <nav ref={turner} className="k-page-turner" aria-label={view ? say("pages.page", { page: view.page + 1, all: view.pages }) : undefined}>
-      <Button icon="left" word={say("pages.previous")} stopped={view?.page === 0} onPress={() => turn(-1)} />
+      <IconButton icon="left" word={say("pages.previous")} stopped={view?.page === 0} onPress={() => turn(-1)} />
       <p role="status">{view && (count === "pages" ? say("pages.page", { page: view.page + 1, all: view.pages }) : say("pages.rows", { from: view.from + 1, to: view.to, all }))}</p>
-      <Button icon="right" word={say("pages.next")} stopped={view ? view.page === view.pages - 1 : false} onPress={() => turn(1)} />
+      <IconButton icon="right" word={say("pages.next")} stopped={view ? view.page === view.pages - 1 : false} onPress={() => turn(1)} />
     </nav>
   </div>;
 }

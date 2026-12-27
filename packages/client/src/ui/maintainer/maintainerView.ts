@@ -107,6 +107,7 @@ const AUDIT_KEYS: Readonly<Record<string, PlainKey>> = {
 };
 export const auditWord = (say: Say, action: string) =>
   AUDIT_KEYS[action] ? say(AUDIT_KEYS[action]!) : say("maint.action");
+export const AUDIT_ACTIONS = Object.keys(AUDIT_KEYS);
 
 export const officeCreationReason = (
   say: Say,
@@ -194,4 +195,9 @@ export function buttonAfterQuestion<B extends QuestionButton>(
       !button.disabled && button.getAttribute?.("aria-disabled") !== "true",
   );
   return usable.find((button) => button.textContent === action) ?? usable[0];
+}
+
+/** Keep browser link gestures such as opening a new tab intact. */
+export function isSectionClick(event: Pick<MouseEvent, "button" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "defaultPrevented">) {
+  return event.button === 0 && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
 }

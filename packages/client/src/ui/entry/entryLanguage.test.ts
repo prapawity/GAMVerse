@@ -29,7 +29,7 @@ test("every page before the office speaks Thai when the person does", async () =
   const card = (mode: "login" | "register") => React.createElement(AuthCard, { endpoint: "", mode, onModeChange: nothing, invitation: null, username: "somsri", busy: false, onForgot: nothing, onSubmit: async () => null });
   inThai("sign in", React.createElement(EntryPage, null, card("login")));
   inThai("register", card("register"));
-  assert.match(words(card("register")), /ลงทะเบียน[\s\S]*ชื่อที่แสดง[\s\S]*มีบัญชีแล้ว/);
+  assert.match(words(card("register")), /ลงทะเบียน[\s\S]*ชื่อที่แสดง[\s\S]*เข้าสู่ระบบ/);
   inThai("forgotten password", React.createElement(ForgotPasswordPage, { endpoint: "", username: "somsri", onBack: nothing }));
   inThai("dead invitation", React.createElement(InvitationAnswer, { invitation: { valid: false }, onSignIn: nothing, children: () => null }));
   inThai("dead link", React.createElement(DeadResetLink, { onForgot: nothing, onSignIn: nothing }));
@@ -42,15 +42,15 @@ test("every page before the office speaks Thai when the person does", async () =
 
 test("the pages after the sign-in speak Thai too", async () => {
   const { WayIn } = await import("./WayIn"), { LobbyGuide } = await import("../lobby/LobbyGuide"), { AccountDialog } = await import("../lobby/AccountDialog"), { SettingsWindow } = await import("../settings/SettingsWindow");
-  const { ProfileDialog } = await import("../workspace/ProfileDialog"), { SignOutDialog } = await import("../workspace/SignOutDialog"), { CreateOfficeDialog } = await import("../workspace/CreateOfficeDialog"), { PasswordDialog } = await import("./PasswordDialog");
+  const { ProfileForm } = await import("../workspace/ProfileForm"), { SignOutDialog } = await import("../workspace/SignOutDialog"), { CreateOfficeDialog } = await import("../workspace/CreateOfficeDialog"), { PasswordForm } = await import("./PasswordForm");
   const { defaultOfficeTeamName } = await import("../workspace/teamNames");
   const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: true, micOn: false, micInUse: () => null, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const, onOff = { on: true, change: nothing };
   inThai("way in", React.createElement(WayIn, { office: "บ้านสวน", devices, skip: false, busy: false, error: null, onSkip: nothing, onBack: nothing, onGo: nothing }));
   inThai("guide", React.createElement(LobbyGuide, { canEnter: true, canCreate: true, onClose: nothing }));
-  inThai("account", React.createElement(AccountDialog, { name: "สมศรี", username: "somsri", maintainer: true, install: { canInstall: true, installed: false, promptInstall: async () => {} }, password: true, onName: nothing, onPassword: nothing, onSettings: nothing, onSignOut: nothing, onClose: nothing }));
-  for (const part of ["screen", "sound", "permissions", "account"] as const) inThai(`settings ${part}`, React.createElement(SettingsWindow, { part, onPart: nothing, idle: onOff, power: onOff, skipWayIn: onOff, devices, account: null, onClose: nothing }));
-  inThai("name", React.createElement(ProfileDialog, { endpoint: "", username: "somsri", nickname: null, onSaved: nothing, onClose: nothing }));
-  inThai("password", React.createElement(PasswordDialog, { endpoint: "", username: "somsri", onChanged: nothing, onClose: nothing }));
+  inThai("account", React.createElement(AccountDialog, { part: "profile", onPart: nothing, endpoint: "", nickname: "สมศรี", username: "somsri", maintainer: true, returned: null, onSaved: nothing, onStatus: nothing, onChanged: nothing, onReauth: nothing, onSignOut: nothing, onClose: nothing, install: { canInstall: true, installed: false, promptInstall: async () => {} } }));
+  for (const part of ["screen", "sound", "permissions"] as const) inThai(`settings ${part}`, React.createElement(SettingsWindow, { part, onPart: nothing, idle: onOff, power: onOff, skipWayIn: onOff, devices, onClose: nothing }));
+  inThai("name", React.createElement(ProfileForm, { endpoint: "", nickname: null, onSaved: nothing }));
+  inThai("password", React.createElement(PasswordForm, { endpoint: "", username: "somsri", onChanged: nothing, onClose: nothing }));
   inThai("sign out", React.createElement(SignOutDialog, { state: { open: true, pending: false, error: null }, onCancel: nothing, onConfirm: nothing }));
   const teamNames = Array.from({ length: 8 }, (_, index) => defaultOfficeTeamName(index));
   for (const totalPeople of [20, 4000, Number.NaN]) inThai("new office", React.createElement(CreateOfficeDialog, { name: "", totalPeople, teamCount: 8, teamNames, teamNamesValid: false, peoplePerTeam: 3, inputsValid: totalPeople === 20, mapKind: "village", busy: false, error: null, creationEnabled: false,

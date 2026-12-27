@@ -15,15 +15,17 @@ export function onNoiseFilterLost(listener: Lost): () => void {
   return () => { lostListeners.delete(listener); };
 }
 
+export async function createNoiseNode(context: AudioContext) {
+  const [wasmBinary] = await Promise.all([
+    loadRnnoise({ url: rnnoiseWasmUrl, simdUrl: rnnoiseSimdWasmUrl }),
+    context.audioWorklet.addModule(rnnoiseWorkletUrl),
+  ]);
+  return new RnnoiseWorkletNode(context, { wasmBinary, maxChannels: 1 });
+}
+
 const noiseFilter = new NoiseFilter({
   createContext: sampleRate => new AudioContext({ sampleRate }),
-  createFilter: async context => {
-    const [wasmBinary] = await Promise.all([
-      loadRnnoise({ url: rnnoiseWasmUrl, simdUrl: rnnoiseSimdWasmUrl }),
-      context.audioWorklet.addModule(rnnoiseWorkletUrl),
-    ]);
-    return new RnnoiseWorkletNode(context, { wasmBinary, maxChannels: 1 });
-  },
+  createFilter: createNoiseNode,
   gaveUp: result => lostListeners.forEach(listener => listener(result)),
 });
 

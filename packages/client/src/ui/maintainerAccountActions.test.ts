@@ -10,7 +10,10 @@ const bob: MaintainerAccount = { username: "bob", email: "b@example.com", lastAc
 const answering = (status: number, body: unknown, calls: string[] = []) => (async (url: string, init?: RequestInit) => { calls.push(`${init?.method} ${url} ${init?.body ?? ""}`); return Response.json(body, { status }); }) as typeof fetch;
 
 test("every change names the person and says what they will notice", () => {
-  for (const change of Object.keys(CHANGE_KEYS) as AccountChange[]) assert.match(accountWords(sayer("en"), change, "bob").question, /bob.*\?/, change);
+  for (const change of Object.keys(CHANGE_KEYS) as AccountChange[]) assert.match(accountWords(sayer("en"), change, "bob").question, /bob/, change);
+  assert.match(accountWords(sayer("en"), "pause", "bob").question, /leaves all offices immediately.*cannot sign in until reactivated/);
+  assert.match(accountWords(sayer("en"), "maintainer", "bob").question, /all accounts, offices and system settings.*must sign in again/);
+  assert.match(accountWords(sayer("en"), "google", "bob").question, /All active sign-ins will end/);
   assert.equal(accountChangeIsDangerous("resume"), false);
   assert.equal(accountChangeIsDangerous("pause"), true);
   assert.deepEqual(accessChanges(bob), ["maintainer", "pause"]);
@@ -20,7 +23,7 @@ test("every change names the person and says what they will notice", () => {
 test("a change is sent once and its result is said", async () => {
   const calls: string[] = [];
   const paused = await changeAccount("", bob, "pause", answering(200, { suspendedAt: "2026-01-01" }, calls));
-  assert.deepEqual([paused.account.suspendedAt, accountWords(sayer("en"), "pause", paused.account.username).done, paused.warning], ["2026-01-01", "The account of bob is paused.", false]);
+  assert.deepEqual([paused.account.suspendedAt, accountWords(sayer("en"), "pause", paused.account.username).done, paused.warning], ["2026-01-01", "Account bob suspended.", false]);
   assert.equal((await changeAccount("", bob, "maintainer", answering(200, { role: "maintainer" }, calls))).account.role, "maintainer");
   assert.equal((await changeAccount("", bob, "email", answering(200, {}, calls))).account.email, null);
   assert.deepEqual(calls, ['PATCH /api/maintainer/users/bob/suspension {"suspended":true}', 'PATCH /api/maintainer/users/bob/role {"role":"maintainer"}', "DELETE /api/maintainer/users/bob/email "]);

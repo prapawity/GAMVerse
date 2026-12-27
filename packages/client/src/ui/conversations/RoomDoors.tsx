@@ -49,7 +49,7 @@ function MyKnock({ access, connected }: RoomDoorsProps) {
 
 function Guests({ access, connected }: RoomDoorsProps) {
   const say = useWords(), snapshot = access.snapshot!, can = (action: PrivateZoneAction) => connected && privateActionEnabled(snapshot, action, access.pending, access.nowMs);
-  const tool = (word: string, action: PrivateZoneAction, main = false) => <Button kind={main ? "main" : "quiet"} word={word} stopped={!can(action)} onPress={() => access.command(action)} />;
+  const tool = (word: string, action: PrivateZoneAction, main = false) => <Button kind={action.action === "revoke" ? "danger" : main ? "main" : "quiet"} word={word} stopped={!can(action)} onPress={() => access.command(action)} />;
   return <>
     {snapshot.capabilities.admit && <><h3>{say("door.asking")}</h3>{snapshot.pendingKnocks.length === 0 ? <p>{say("door.noneAsking")}</p> : <ul className="calm-list">{snapshot.pendingKnocks.map((knock) => <li key={knock.id} className="calm-line">
       <span>{knock.displayName}<small>{speak(say, remainingAccessTime(knock.expiresAtMs, access.nowMs, "knock"))}</small></span>{tool(say("door.letIn"), { action: "admit", knockId: knock.id }, true)}{tool(say("door.notNow"), { action: "decline", knockId: knock.id })}</li>)}</ul>}</>}

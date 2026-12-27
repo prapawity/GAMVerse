@@ -48,7 +48,7 @@
 }
 .e-page:has(.auth-card) .e-top .brand-wordmark-verse { color: #90ffdc; }
 .e-page:has(.auth-card) .e-tools { width: auto; margin-inline-start: auto; pointer-events: auto; }
-.e-page:has(.auth-card) .e-letters-sheet {
+.e-page:has(.auth-card, .e-recover) .e-letters-sheet {
   max-height: calc(100dvh - 9rem);
   overflow: auto;
 }
@@ -75,7 +75,7 @@
   color: white;
   background: linear-gradient(transparent, #06142de0 30%, #06142def);
 }
-.e-page:has(.auth-card) .e-letters > .k-btn {
+.e-page:has(.auth-card, .e-recover) .e-letters > .k-btn {
   width: 52px;
   min-height: 52px;
   padding: 8px;
@@ -84,10 +84,10 @@
   background: #101c30e6;
   color: white;
 }
-.e-page:has(.auth-card) .e-letters > .k-btn:hover { background: var(--frame-2); }
-.e-page:has(.auth-card) .e-letters > .k-btn > :not(.k-icon) { display: none; }
+.e-page:has(.auth-card, .e-recover) .e-letters > .k-btn:hover { background: var(--frame-2); }
+.e-page:has(.auth-card, .e-recover) .e-letters > .k-btn > :not(.k-icon) { display: none; }
 .e-page:has(.auth-card) .e-top .k-btn:focus-visible { outline-color: var(--focus); }
-.e-page:has(.auth-card) .e-letters::after,
+.e-page:has(.auth-card, .e-recover) .e-letters::after,
 .auth-icon-hint {
   position: absolute;
   z-index: 6;
@@ -102,8 +102,8 @@
   pointer-events: none;
   visibility: hidden;
 }
-.e-page:has(.auth-card) .e-letters::after { content: attr(data-hint); top: calc(100% + .5rem); right: 0; }
-.e-page:has(.auth-card) .e-letters:has(> .k-btn[aria-expanded="false"]:is(:hover, :focus-visible))::after,
+.e-page:has(.auth-card, .e-recover) .e-letters::after { content: attr(data-hint); top: calc(100% + .5rem); right: 0; }
+.e-page:has(.auth-card, .e-recover) .e-letters:has(> .k-btn[aria-expanded="false"]:is(:hover, :focus-visible))::after,
 .auth-password-toggle:hover .auth-icon-hint,
 .auth-password-toggle:focus-visible .auth-icon-hint { visibility: visible; }
 

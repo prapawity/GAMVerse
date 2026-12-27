@@ -39,7 +39,7 @@ test("a desk is called after its owner", () => {
 });
 
 test("only a confirmed status is announced in the chosen language", async () => {
-  for (const [lang, expected] of [["en", "You are now shown as Busy"], ["th", "ตั้งเป็น ไม่ว่าง แล้ว"]] as const) {
+  for (const [lang, expected] of [["en", "Status set to Busy"], ["th", "ตั้งเป็น ไม่ว่าง แล้ว"]] as const) {
     const say = sayer(lang), shown: string[] = [];
     const save = saveWithConfirmation(async status => status === "do-not-disturb", text => shown.push(plainWords(speak(say, text))), say);
     await save("lunch");

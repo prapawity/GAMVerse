@@ -97,7 +97,7 @@ test("sharing is left out where the browser cannot do it", () => assert.equal(st
 
 test("the loudness of my mic is kept, because it comes on its own way", () => assert.equal(state({}, { ...EMPTY_STATE, settings: { ...EMPTY_STATE.settings, level: 0.4 } }).settings.level, 0.4));
 
-test("until the first picture of the office is there the list of people is not empty but unknown", () => {
+test("Due the first picture of the office is there the list of people is not empty but unknown", () => {
   assert.equal(state({ here: [], line: lost }).people.state, "offline");
   assert.equal(state({ here: [["s-ann", person("ann")]] }).people.state, "ready");
 });

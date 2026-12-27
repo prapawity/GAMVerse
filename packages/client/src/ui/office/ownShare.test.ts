@@ -11,8 +11,8 @@ const surface = { kind: "tab", name: null } as const, eve = { username: "eve", n
 const shown = (view: ShareView) => { const matter = shareMatter(view, say); if (!matter) return null; const step = steps({ ...EMPTY_STATE, matters: [matter] })[0]!; return [say(step.text), step.main?.wish, ...(step.others ?? []).map((act) => act.wish)]; };
 
 test("the question about a screen has both answers, and after the end one can share again", () => {
-  assert.deepEqual(shown({ state: "asking", surface, people: [eve] }), ["Your screen is paused. Show it to Eve too?", ["ownScreen", "show"], ["ownScreen", "stop"]]);
-  assert.deepEqual(shown({ state: "on", surface, unseenBy: [eve] }), ["Eve just came and cannot see your screen yet", ["ownScreen", "show"], ["ownScreen", "stop"]]);
+  assert.deepEqual(shown({ state: "asking", surface, people: [eve] }), ["Sharing paused. Allow Eve to view your screen?", ["ownScreen", "show"], ["ownScreen", "stop"]]);
+  assert.deepEqual(shown({ state: "on", surface, unseenBy: [eve] }), ["Eve joined and cannot see your screen yet.", ["ownScreen", "show"], ["ownScreen", "stop"]]);
   assert.deepEqual(shown({ state: "ended" })?.slice(1), [["ownScreen", "again"], ["ownScreen", "close"]]);
   assert.deepEqual([shown({ state: "off" }), shown({ state: "on", surface, unseenBy: [] })], [null, null]);
 });

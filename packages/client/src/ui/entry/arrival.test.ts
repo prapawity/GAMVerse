@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadArrival, wayBack } from "./arrival";
+import { loadArrival, signedInRoute, wayBack } from "./arrival";
 import { entryLinkOf } from "../workspace/officeEntryLink";
 import { noticeForAddress } from "./entryNotice";
 import { PLAIN_WORDS } from "./plainRequest";
@@ -37,7 +37,7 @@ test("a server that is away is not a dead invitation and not an empty list", asy
 test("an office that is not open to this person gives a request to send, which names the person and not the office", async () => {
   const { notice, leaveAddress, destination } = await arrive(`/office/${OTHER}`).arrival;
   assert.deepEqual([notice?.kind, leaveAddress, destination], ["notInvited", true, null]);
-  assert.match(notice!.copy!, /My sign-in name is somsri\. .*\/office\/22222222-/);
+  assert.match(notice!.copy!, /Please invite username somsri to the GAMVerse office at .*\/office\/22222222-/);
 });
 
 test("the address of an office opens it, also with a waiting invitation, and the last office opens from the start page", async () => {
@@ -62,4 +62,20 @@ test("somebody who may not look after GAMVerse stays signed in and reads why the
   assert.equal(wayBack("/maintainer", "maintainer"), null);
   for (const role of ["user", "maintainer"]) assert.deepEqual(wayBack("/forgot", role), { notice: null });
   assert.equal(wayBack("/", "user"), null);
+});
+
+test("signed-in home routes respect the account role and preserve deep links", async () => {
+  for (const path of ["/", "/lobby"]) {
+    assert.equal(signedInRoute(path, "maintainer", false).path, "/maintainer");
+    assert.equal(signedInRoute(path, "maintainer", true).path, "/maintainer");
+    assert.equal(signedInRoute(path, "user", true).path, "/lobby");
+    assert.equal(signedInRoute(path, "user", false).path, "/character");
+  }
+  assert.deepEqual(signedInRoute("/maintainer/platform", "user", true), {path: "/lobby", notice: {kind: "maintainersOnly"}});
+  for (const path of ["/maintainer/offices", "/character", "/office/" + HOME, "/meeting/" + HOME, "/join/" + TOKEN, "/share/" + TOKEN])
+    assert.equal(signedInRoute(path, "maintainer", true).path, path);
+  for (const path of ["/lobby", "/lobby/"]) {
+    assert.equal(noticeForAddress(path), null);
+    assert.equal((await arrive(path, { saved: HOME }).arrival).destination, null);
+  }
 });

@@ -1,6 +1,5 @@
 import { notifySessionChange } from "../auth/sessionChange";
 import { PASSWORD_MAX_CHARACTERS, PASSWORD_MIN_CHARACTERS } from "@gammyverse/shared";
-import { sayNow } from "../words/sayNow";
 import { wordsNow } from "../words/wordsNow";
 import { ACCOUNT_WORDS, readAccount } from "./account";
 import { plainText, requestJson } from "./plainRequest";
@@ -41,6 +40,9 @@ export async function signOtherPersonOut(endpoint: string, request: Request = {}
   catch (cause) { return { step: "problem", text: plainText(cause, PASSWORD_WORDS.notSignedOut) }; }
 }
 
-/** Ready to send to the person who looks after GAMVerse. */
-export const forgottenPasswordText = (username: string) => username.trim() ? sayNow("pass.requestNamed", { name: username.trim() }) : sayNow("pass.request");
-export const whoCanHelp = (contact: string | null) => contact ? sayNow("pass.ask", { contact }) : sayNow("pass.askSomebody");
+export async function requestRecovery(endpoint: string, username: string, fetcher?: typeof fetch) {
+  const reply = await requestJson<{ ok?: boolean }>(endpoint + "/auth/password/recovery-requests", {
+    method: "POST", body: { username }, failure: PASSWORD_WORDS.notSaved, fetcher,
+  });
+  if (reply.ok !== true) throw new Error(PASSWORD_WORDS.notSaved);
+}

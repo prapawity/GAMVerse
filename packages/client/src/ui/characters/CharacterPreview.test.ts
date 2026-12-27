@@ -55,9 +55,9 @@ test("first-time figure selection also starts in 2D while preserving its real se
   );
   assert.match(html, /2D<\/span>/);
   assert.match(html, /3D<\/span>/);
-  assert.match(html, /Go on/);
+  assert.match(html, /Next/);
   assert.match(html, /type="radio"/);
   assert.match(html, /Character groups<\/label><select/);
   assert.match(html, /<input(?=[^>]*aria-label="[^"]+")(?=[^>]*checked="")(?=[^>]*type="radio")/);
-  assert.doesNotMatch(html, /character-preview-canvas|Drag it to turn/);
+  assert.doesNotMatch(html, /character-preview-canvas|Drag to rotate/);
 });

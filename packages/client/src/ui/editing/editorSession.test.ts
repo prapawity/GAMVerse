@@ -246,7 +246,7 @@ test("layout-changed is not a merge conflict or a successful leave", async () =>
 });
 
 test("each layout resumes only its own dirty work after switching and returning", () => {
-  const stores = { original: memory<RoomLayoutProp[]>(), village: memory<RoomLayoutProp[]>() };
+  const stores = { original: memory<RoomLayoutProp[]>(), village: memory<RoomLayoutProp[]>(), "ten-teams": memory<RoomLayoutProp[]>() };
   const session = new EditorSession<RoomLayoutProp[]>({
     ...furnitureRules, send: async (_base, draft, version) => saved(draft, version),
     store: kind => stores[kind], onClosed: () => {},
@@ -359,4 +359,17 @@ test("a recovery offer requires a reconnect grant just like an open editor, with
   assert.equal(session.read().offer, offer);
   session.decideLater();
   assert.equal(session.showing(), false);
+});
+
+
+test("upgrading an edited village and returning keeps each editor recovery offer separate", () => {
+  const stores = {original:memory<RoomLayoutProp[]>(),village:memory<RoomLayoutProp[]>(),"ten-teams":memory<RoomLayoutProp[]>()};
+  const session = new EditorSession<RoomLayoutProp[]>({...furnitureRules,send:async(_base,draft,version)=>saved(draft,version),store:kind=>stores[kind],onClosed:()=>{}});
+  session.open([],1,"village");session.change([thing("before-upgrade")]);
+  session.receive([],2,"ten-teams");assert.equal(session.opened(),false);
+  session.open([],2,"ten-teams");assert.equal(session.read().offer,null);session.change([thing("after-upgrade")]);
+  session.receive([],3,"village");session.open([],3,"village");assert.ok(session.read().offer);session.resume();
+  assert.deepEqual(places(session.draft()),["before-upgrade 0"]);
+  session.receive([],4,"ten-teams");session.open([],4,"ten-teams");assert.ok(session.read().offer);session.resume();
+  assert.deepEqual(places(session.draft()),["after-upgrade 0"]);
 });

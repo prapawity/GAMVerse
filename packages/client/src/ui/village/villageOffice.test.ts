@@ -302,7 +302,11 @@ test("a local map refresh failure does not misreport a confirmed server commit",
 test("the village entry limit is shown without claiming a move or losing the original layout", async () => {
   const f = fixture();
   f.api.switch = async () => {
-    throw new PlainError("limit", { kind: "refused", status: 429, answer: { code: "switch-limit" } });
+    throw new PlainError("limit", {
+      kind: "refused",
+      status: 429,
+      answer: { code: "switch-limit" },
+    });
   };
   await f.office.load();
   await f.office.preview("th");
@@ -311,4 +315,227 @@ test("the village entry limit is shown without claiming a move or losing the ori
   assert.equal(f.office.read().status?.state, "original");
   assert.equal(f.committed.length, 0);
   assert.equal(f.office.read().pending, null);
+});
+
+test("explicit ten-team previews and history retain their server keys on confirmation", async () => {
+  const calls: unknown[] = [];
+  const api: VillageApi = {
+    status: async () => ({
+      ...original,
+      state: "native",
+      history: [
+        {
+          id: "123",
+          kind: "original",
+          createdAt: "2026-12-27T00:00:00Z",
+          transferVersion: 1,
+        },
+      ],
+    }),
+    shelf: async () => ({ versions, items: [] }),
+    preview: async (language, _signal, selection) => {
+      calls.push(selection);
+      return {
+        ...preview,
+        language,
+        action: selection?.action ?? "move",
+        ...(selection?.action === "history"
+          ? { archiveId: selection.archiveId }
+          : {}),
+        previewKey: "a".repeat(64),
+      };
+    },
+    switch: async (input) => {
+      calls.push(input);
+      return moved;
+    },
+    place: async () => moved,
+  };
+  const office = new VillageOffice(api);
+  office.start();
+  await flush();
+  await office.preview("en", { action: "expand" });
+  assert.deepEqual(office.read().selection, { action: "expand" });
+  await office.confirm();
+  assert.deepEqual(calls[1], {
+    action: "expand",
+    language: "en",
+    versions,
+    previewKey: "a".repeat(64),
+  });
+  await office.preview("th", { action: "history", archiveId: "123" });
+  await office.confirm();
+  assert.deepEqual(calls[3], {
+    action: "history",
+    language: "th",
+    versions,
+    archiveId: "123",
+    previewKey: "a".repeat(64),
+  });
+});
+test("blocked previews and missing new-action keys never submit a switch", async () => {
+  for (const extra of [
+    { blocked: "desks" },
+    { blocked: "bookings" },
+    { blocked: "limit" },
+    { previewKey: undefined },
+  ] as const) {
+    let writes = 0;
+    const api: VillageApi = {
+      status: async () => original,
+      shelf: async () => ({ versions, items: [] }),
+      preview: async (language) => ({
+        ...preview,
+        language,
+        action: "expand",
+        previewKey: "a".repeat(64),
+        ...extra,
+      }),
+      switch: async () => {
+        writes++;
+        return moved;
+      },
+      place: async () => moved,
+    };
+    const office = new VillageOffice(api);
+    await office.preview("en", { action: "expand" });
+    await office.confirm();
+    assert.equal(writes, 0);
+  }
+});
+test("preview transport includes explicit action and archive and never submits map coordinates", async () => {
+  const calls: { url: string; body: unknown }[] = [];
+  const fetcher: typeof fetch = async (url, init) => {
+    calls.push({
+      url: String(url),
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    });
+    return Response.json(preview);
+  };
+  const api = villageApi("https://office.test", "my office", fetcher);
+  await api.preview("en", undefined, { action: "expand" });
+  await api.preview("th", undefined, { action: "history", archiveId: "123" });
+  assert.equal(new URL(calls[0].url).searchParams.get("action"), "expand");
+  assert.equal(new URL(calls[1].url).searchParams.get("archiveId"), "123");
+  await api.switch({
+    action: "history",
+    archiveId: "123",
+    previewKey: "key",
+    language: "th",
+    versions,
+  });
+  assert.deepEqual(calls[2].body, {
+    action: "history",
+    archiveId: "123",
+    previewKey: "key",
+    language: "th",
+    versions,
+  });
+  assert.ok(
+    calls.every(
+      (call) => !String(JSON.stringify(call.body)).includes('"layout"'),
+    ),
+  );
+});
+
+test("an older server ignoring expand or history selection can never authorize a different move", async () => {
+  for (const [selection, response] of [
+    [{ action: "expand" }, { ...preview, action: "move" }],
+    [
+      { action: "history", archiveId: "123" },
+      {
+        ...preview,
+        action: "history",
+        archiveId: "999",
+        previewKey: "a".repeat(64),
+      },
+    ],
+    [
+      { action: "expand" },
+      { ...preview, action: "expand", previewKey: "not-a-preview-key" },
+    ],
+  ] as const) {
+    let writes = 0;
+    const api: VillageApi = {
+      status: async () => original,
+      shelf: async () => ({ versions, items: [] }),
+      preview: async (language) => ({ ...response, language }),
+      switch: async () => {
+        writes++;
+        return moved;
+      },
+      place: async () => moved,
+    };
+    const office = new VillageOffice(api);
+    await office.preview("en", selection);
+    await office.confirm();
+    assert.equal(writes, 0);
+    assert.equal(office.read().preview, null);
+    assert.equal(office.read().problem, "invalid");
+  }
+});
+
+test("capacity-blocked previews without a key show reasons but can never switch", async () => {
+  for (const blocked of ["limit", "desks", "bookings"] as const) {
+    let writes = 0;
+    const response = {
+      ...preview,
+      action: "expand" as const,
+      blocked,
+      issues: [
+        {
+          kind: "desk" as const,
+          id: "desks",
+          name: "",
+          required: 150,
+          available: 140,
+        },
+      ],
+    };
+    const api: VillageApi = {
+      status: async () => original,
+      shelf: async () => ({ versions, items: [] }),
+      preview: async (language) => ({ ...response, language }),
+      switch: async () => {
+        writes++;
+        return moved;
+      },
+      place: async () => moved,
+    };
+    const office = new VillageOffice(api);
+    await office.preview("en", { action: "expand" });
+    assert.equal(office.read().preview?.blocked, blocked);
+    assert.equal(office.read().problem, null);
+    await office.confirm();
+    assert.equal(writes, 0);
+  }
+});
+test("blocked preview exceptions still reject invalid versions or a different selection", async () => {
+  for (const response of [
+    {
+      ...preview,
+      action: "expand" as const,
+      blocked: "limit" as const,
+      versions: { ...versions, configVersion: 0 },
+    },
+    { ...preview, action: "move" as const, blocked: "limit" as const },
+  ]) {
+    let writes = 0;
+    const api: VillageApi = {
+      status: async () => original,
+      shelf: async () => ({ versions, items: [] }),
+      preview: async (language) => ({ ...response, language }),
+      switch: async () => {
+        writes++;
+        return moved;
+      },
+      place: async () => moved,
+    };
+    const office = new VillageOffice(api);
+    await office.preview("en", { action: "expand" });
+    await office.confirm();
+    assert.equal(writes, 0);
+    assert.equal(office.read().preview, null);
+    assert.equal(office.read().problem, "invalid");
+  }
 });

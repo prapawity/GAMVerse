@@ -39,7 +39,13 @@ function routes() {
       people: async () => [],
     },
   );
-  async function request<T = { code: string }>(key: string, body?: unknown, language = "en", id = officeId) {
+  async function request<T = { code: string }>(
+    key: string,
+    body?: unknown,
+    language = "en",
+    id = officeId,
+    target: Record<string, unknown> = {},
+  ) {
     let status = 200,
       answer: unknown,
       cache: string | undefined;
@@ -55,7 +61,7 @@ function routes() {
         answer = value;
       },
     } as HttpResponse;
-    await handlers.get(key)!({ params: { officeId: id }, body, query: { language } } as unknown as HttpRequest, response);
+    await handlers.get(key)!({ params: { officeId: id }, body, query: { language, ...target } } as unknown as HttpRequest, response);
     assert.equal(cache, "no-store");
     return { status, answer: answer as T };
   }
@@ -178,3 +184,127 @@ test("owner-only HTTP flow through PostgreSQL keeps both layouts and a shelf acr
     ["village/1", "village/2", "restored/3", "village/4"].map((state) => officeId + "/" + state),
   );
 });
+
+function confirmation({ language, versions, action, previewKey, archiveId }: VillagePreview) {
+  return { language, versions, action, ...(previewKey ? { previewKey } : {}), ...(archiveId ? { archiveId } : {}) };
+}
+
+test(
+  "an owner must confirm the exact ten-team preview and can recover every earlier office using its own archive ID",
+  { skip },
+  async () => {
+    await initializeDatabase();
+    const id = "52a3955c-8583-4361-aa03-ebbb9717c756";
+    const store = database!;
+    await store.query(
+      "INSERT INTO app_users(username,password_salt,password_hash) VALUES ('owner','x','x'),('admin','x','x') ON CONFLICT DO NOTHING",
+    );
+    await store.query("INSERT INTO app_offices(id,name,owner_username) VALUES ($1,'Move preview','owner')", [id]);
+    await store.query("INSERT INTO app_office_memberships(office_id,username,role) VALUES ($1,'admin','admin')", [id]);
+    const desk = {
+      id: "desk-blue",
+      kind: "private",
+      name: "Blue",
+      ownerUsername: "admin",
+      x: 6,
+      z: 7,
+      width: 5,
+      depth: 5,
+      color: "#577ccc",
+    };
+    const meeting = { id: "booked-here", kind: "meeting", name: "Our room", x: -10, z: 7, width: 7, depth: 5, color: "#55cc77" };
+    const item = { id: "old-item", asset: "discontinued-model", extra: { text: "Do not drop" } };
+    const original = { version: 1, layout: { version: 1, zones: [desk, meeting], props: [item], doors: [], walls: [], futureData: 42 } };
+    await store.query("INSERT INTO app_office_map_layouts(office_id,config) VALUES ($1,$2::jsonb)", [id, JSON.stringify(original)]);
+    await store.query("INSERT INTO app_office_desks(office_id,zone_id,owner_username) VALUES ($1,'desk-blue','admin')", [id]);
+    await store.query(
+      "INSERT INTO app_office_meeting_reservations(office_id,zone_id,zone_name,title,attendee_count,created_by,starts_at,ends_at) VALUES($1,'booked-here','Our room','Planning',4,'owner',now()+interval '2 hours',now()+interval '3 hours')",
+      [id],
+    );
+    const active = async () => (await store.query("SELECT config FROM app_office_map_layouts WHERE office_id=$1", [id])).rows[0]!.config;
+    const claim = async () =>
+      (
+        await store.query(
+          "SELECT id,zone_id,owner_username FROM app_office_desks WHERE office_id=$1 AND zone_id='desk-blue' AND retired_at IS NULL",
+          [id],
+        )
+      ).rows[0];
+    const oldClaim = await claim();
+    const count = async () =>
+      (await store.query("SELECT count(*)::int AS n FROM app_office_village_archives WHERE office_id=$1", [id])).rows[0].n;
+    const expand = { action: "expand" };
+    let h = routes();
+    const preview = (params: Record<string, unknown>) => h.request<VillagePreview>("GET/preview", undefined, "th", id, params);
+    const apply = (view: VillagePreview) => h.request<VillageStatus>("POST", confirmation(view), "th", id);
+    const history = (archiveId: string) => preview({ action: "history", archiveId });
+
+    h.as("admin");
+    assert.equal((await preview(expand)).status, 403);
+    h.as("owner");
+    assert.equal((await preview({ ...expand, archiveId: "1" })).status, 400);
+    assert.equal((await preview({ action: "history" })).status, 400);
+    const first = await preview(expand);
+    assert.equal(first.status, 200);
+    assert.equal(first.answer.bookings, 1);
+    assert.equal(first.answer.desks, 140);
+    assert.equal(first.answer.ownedDesks, 1);
+    assert.deepEqual(first.answer.shelfItems, [{ id: item.id, asset: item.asset }]);
+    assert.equal(await count(), 0);
+    assert.deepEqual(await active(), original);
+    assert.equal((await h.request("POST", { ...confirmation(first.answer), previewKey: undefined }, "th", id)).status, 400);
+    h.as("admin");
+    assert.equal((await apply(first.answer)).status, 403);
+    h.as("owner");
+    assert.equal((await apply({ ...first.answer, language: "en" })).status, 409);
+    // Same count and room, but not the booking size the owner reviewed.
+    await store.query("UPDATE app_office_meeting_reservations SET attendee_count=6 WHERE office_id=$1", [id]);
+    assert.equal((await apply(first.answer)).status, 409);
+    assert.equal(await count(), 0);
+    assert.deepEqual(await active(), original);
+    const fresh = (await preview(expand)).answer;
+    const moved = await apply(fresh);
+    assert.equal(moved.status, 200);
+    assert.equal(moved.answer.tenTeams, true);
+    assert.equal(moved.answer.history?.[0]?.kind, "original");
+    assert.deepEqual(await claim(), oldClaim);
+    assert.equal(await count(), 1);
+    const initial = moved.answer.history![0]!.id;
+    assert.equal((await apply(fresh)).status, 409);
+    assert.equal(h.notified.length, 1);
+    assert.equal((await h.request<VillageShelf>("GET/shelf", undefined, "th", id)).answer.items[0]!.asset, item.asset);
+
+    h = routes();
+    // An edit made after moving must be in the outgoing archive, even on a move back to an older map.
+    await store.query(
+      "UPDATE app_office_map_layouts SET config=jsonb_set(config,'{editAfterMove}', 'true'),config_version=config_version+1 WHERE office_id=$1",
+      [id],
+    );
+    const beforeUndo = await active();
+    const undo = (await history(initial)).answer;
+    const restored = await apply(undo);
+    assert.equal(restored.status, 200);
+    assert.equal(restored.answer.state, "restored");
+    assert.deepEqual(await active(), original);
+    assert.deepEqual(await claim(), oldClaim);
+    assert.equal(restored.answer.history![0]!.kind, "ten-teams");
+    const edited = restored.answer.history![0]!.id;
+    const archive = (await history(edited)).answer;
+    assert.equal(archive.placed, archive.layout.props.length);
+    assert.ok(archive.placed > 0);
+    assert.equal((await apply({ ...archive, archiveId: initial })).status, 409);
+    const recovered = await apply(archive);
+    assert.equal(recovered.status, 200);
+    assert.deepEqual(await active(), beforeUndo);
+    assert.deepEqual(await claim(), oldClaim);
+    assert.equal(recovered.answer.history!.length, 3);
+    assert.equal(
+      (
+        await store.query(
+          "SELECT count(*)::int n FROM app_office_meeting_reservations WHERE office_id=$1 AND zone_id='booked-here' AND attendee_count=6 AND cancelled_at IS NULL",
+          [id],
+        )
+      ).rows[0].n,
+      1,
+    );
+  },
+);

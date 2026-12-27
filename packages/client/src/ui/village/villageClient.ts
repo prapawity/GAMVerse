@@ -9,11 +9,15 @@ import type {
 import { requestJson } from "../entry/plainRequest";
 import { sayNow } from "../words/sayNow";
 
+export type VillagePreviewSelection =
+  | { action: "expand" }
+  | { action: "history"; archiveId: string };
 export interface VillageApi {
   status(signal?: AbortSignal): Promise<VillageStatus>;
   preview(
     language: VillageLanguage,
     signal?: AbortSignal,
+    selection?: VillagePreviewSelection,
   ): Promise<VillagePreview>;
   shelf(signal?: AbortSignal): Promise<VillageShelf>;
   switch(input: VillageSwitch): Promise<VillageStatus>;
@@ -41,7 +45,13 @@ export function villageApi(
     });
   return {
     status: (signal) => get("", signal),
-    preview: (language, signal) => get(`/preview?language=${language}`, signal),
+    preview: (language, signal, selection) => {
+      const query = new URLSearchParams({ language });
+      if (selection) query.set("action", selection.action);
+      if (selection?.action === "history")
+        query.set("archiveId", selection.archiveId);
+      return get(`/preview?${query}`, signal);
+    },
     shelf: (signal) => get("/shelf", signal),
     switch: (input) => post("", input),
     place: (input) => post("/place", input),

@@ -92,3 +92,117 @@ test("omitting a crowded set of meeting numbers leaves space for landmarks", asy
   const labels = overviewLabels(regions, 3);
   assert.deepEqual(labels.map(label => label.id), ["cafe-1"]);
 });
+
+test("overflow and hand-written desk IDs stay in their physical team house", async () => {
+  const { generateVillage, tenTeamDeskZones } =
+    await import("@gammyverse/shared");
+  const { groupTeamZones } = await import("../../teamZones");
+  const old = generateVillage({
+    teamCount: 6,
+    peoplePerTeam: 16,
+    seed: 7,
+  }).layout.zones.filter((z) => z.kind === "private");
+  const target = generateVillage({
+    teamCount: 10,
+    peoplePerTeam: 14,
+    variant: "ten-teams-fourteen",
+    seed: 7,
+  }).layout;
+  const ordered = [
+    ...old.filter((z) => Number(z.id.split("-").at(-1)) <= 14),
+    ...old.filter((z) => Number(z.id.split("-").at(-1)) > 14),
+  ];
+  let at = 0;
+  const layout = {
+    ...target,
+    zones: target.zones.map((zone) =>
+      zone.kind !== "private"
+        ? zone
+        : { ...zone, ...(at < ordered.length ? { id: ordered[at++].id } : {}) },
+    ),
+  };
+  assert(
+    tenTeamDeskZones(layout, "team-7").some((z) => z.id === "team-1-office-15"),
+  );
+  tenTeamDeskZones(layout, "team-7")[0].id = "handmade-desk";
+  tenTeamDeskZones(layout, "team-2")[0].id = "team-8-office-legacy";
+  layout.zones.find((z) => z.id === "team-7-table")!.id = "old-meeting-seven";
+  const groups = groupTeamZones(layout.zones, layout.floors);
+  assert.deepEqual(
+    groups.teams.map((t) => t.members.length),
+    Array(10).fill(14),
+  );
+  assert(
+    groups.teams
+      .find((t) => t.id === "team-7")!
+      .members.some((z) => z.id === "handmade-desk"),
+  );
+  assert(
+    groups.teams
+      .find((t) => t.id === "team-2")!
+      .members.some((z) => z.id === "team-8-office-legacy"),
+  );
+  for (const team of groups.teams) {
+    const floors = layout.floors!.filter((f) =>
+      f.id.startsWith(team.id + "-offices-floor"),
+    );
+    assert(
+      team.x - team.width / 2 >=
+        Math.min(...floors.map((f) => f.x - f.width / 2)) - 1e-8,
+    );
+    assert(
+      team.x + team.width / 2 <=
+        Math.max(...floors.map((f) => f.x + f.width / 2)) + 1e-8,
+    );
+    const region = buildZoneMapRegions(layout.zones, layout, "en").find(
+      (r) => r.id === team.id,
+    )!;
+    assert.equal(region.seats.length, 14);
+    assert(
+      region.label.startsWith("Team " + team.id.split("-")[1].padStart(2, "0")),
+    );
+    assert(region.width < 50);
+  }
+  const aliasedMeeting = buildZoneMapRegions(layout.zones, layout, "en").find(
+    (r) => r.id === "old-meeting-seven",
+  )!;
+  assert.equal(aliasedMeeting.category, "meeting");
+  assert.equal(aliasedMeeting.teamNumber, 7);
+  const { drawMap2dSimplified } =
+    await import("../../world/map2d/map2dSimplifiedDrawing");
+  const blocks: number[][] = [];
+  const ctx = {
+    fillStyle: "",
+    font: "",
+    textAlign: "",
+    textBaseline: "",
+    fillRect(this: { fillStyle: string }, ...args: number[]) {
+      if (this.fillStyle === "#cfe3f4") blocks.push(args);
+    },
+    fillText() {},
+  } as unknown as CanvasRenderingContext2D;
+  drawMap2dSimplified(
+    ctx,
+    {
+      center: { x: 0, z: 0 },
+      widthPx: 2000,
+      heightPx: 2000,
+      pxPerM: 1,
+      dpr: 1,
+    },
+    layout,
+  );
+  assert.equal(blocks.length, 10);
+  assert(
+    blocks.every((rect) => rect[2] < 50 && rect[3] < 20),
+    "simplified house blocks cannot span another house",
+  );
+  const { findHouses, houseDoors } =
+    await import("../../world/firstPerson/houses");
+  const front = layout.doors.find((d) => d.id === "team-7-table-door-s")!,
+    wall = layout.walls.find((w) => w.id === front.wallId)!;
+  const sign = houseDoors(layout, findHouses(layout)).find(
+    (d) => d.x === wall.x + front.offset && d.z === wall.z,
+  )!;
+  assert.equal(sign.labels?.en, "Meeting 07");
+});

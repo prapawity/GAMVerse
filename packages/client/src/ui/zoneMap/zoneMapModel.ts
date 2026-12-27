@@ -36,7 +36,7 @@ export function buildZoneMapRegions(zones: readonly RoomLayoutZone[], layout?: P
     labels.set(place.teamId, { label: formatTenTeamLabel(place, "team", language), teamNumber: place.number });
     if (place.meetingZone) labels.set(place.meetingId, { label: formatTenTeamLabel(place, "meeting", language), teamNumber: place.number });
   }
-  const { teams, otherZones } = groupTeamZones(zones);
+  const { teams, otherZones } = groupTeamZones(zones, layout?.floors);
   const regions: ZoneMapRegion[] = otherZones.map(zone => ({
     id: zone.id, label: zone.name, ...labels.get(zone.id), category: labels.has(zone.id) ? "meeting" : zoneCategory(zone),
     x: zone.x, z: zone.z, width: zone.width, depth: zone.depth, seats: [],

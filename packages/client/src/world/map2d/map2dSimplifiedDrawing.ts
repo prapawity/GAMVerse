@@ -4,7 +4,7 @@ import { tenTeamLabels } from "../../tenTeamLabels";
 import { groupTeamZones } from "../../teamZones";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 export function drawMap2dSimplified(ctx: CanvasRenderingContext2D, p: Map2dProjection, layout: RoomLayout): void {
-  const { teams, otherZones } = groupTeamZones(layout.zones), labels = tenTeamLabels(layout, personSettings.shown().language);
+  const { teams, otherZones } = groupTeamZones(layout.zones, layout.floors), labels = tenTeamLabels(layout, personSettings.shown().language);
   const rect = (item: { x: number; z: number; width: number; depth: number }, color: string) => {
     const point = worldToScreen(p, item);
     ctx.fillStyle = color;

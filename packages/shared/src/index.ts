@@ -30,6 +30,7 @@ import { PLAYER_RADIUS_M } from "./playerScale.js";
 import { arrivalPlaces } from "./arrivalPlaces.js";
 export * from "./village/transfer.js";
 export { moveOfficeToVillage, type MovedOffice, type MoveOptions } from "./village/moveOffice.js";
+export { isTenTeamVillage, tenTeamDeskZones, tenTeamMeetingZone } from "./village/tenTeams/rooms.js";
 export { tenTeamVillageEntries, type TenTeamVillageEntry } from "./village/tenTeams/entries.js";
 export { TEN_TEAM_VILLAGE_VARIANT, TEN_TEAM_COUNT, TEN_TEAM_PEOPLE, villageVariantForOffice, villageTeamNumber, type VillageVariant } from "./village/tenTeams/definition.js";
 export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";

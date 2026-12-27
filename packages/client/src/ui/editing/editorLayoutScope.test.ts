@@ -103,3 +103,12 @@ test("a visible HTTP map switch releases a hanging editor read, but its own acce
     assert.equal(sends.length, ownRead ? 0 : 1);
   }
 });
+
+test("two sessions cannot apply village editor replies after a ten-team upgrade or its rollback", () => {
+  const tabs=[new EditorLayoutScope(()=>"office/owner",()=>{}),new EditorLayoutScope(()=>"office/member",()=>{})];
+  const pending=tabs.map(tab=>{tab.receive("village");return tab.capture()});
+  tabs.forEach(tab=>tab.receive("ten-teams"));
+  tabs.forEach((tab,i)=>{assert.equal(tab.current(pending[i]),false);assert.equal(tab.accept(pending[i],"village"),false);assert.equal(tab.readKind(),"ten-teams")});
+  const expanded=tabs.map(tab=>tab.capture());tabs.forEach(tab=>tab.receive("village"));
+  tabs.forEach((tab,i)=>{assert.equal(tab.current(expanded[i]),false);assert.equal(tab.current(pending[i]),false)});
+});

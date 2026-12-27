@@ -1,3 +1,4 @@
+import { focusVillageElement } from "./villageFocus";
 import {
   forwardRef,
   useEffect,
@@ -11,10 +12,11 @@ import { VILLAGE_SHELF_NAME, type VillageStatus } from "@gammyverse/shared";
 import { Button } from "../kit";
 import { useShownSettings } from "../../settings/browserSettings";
 import { useWords } from "../words/useWords";
-import { villageApi } from "./villageClient";
+import { villageApi, type VillagePreviewSelection } from "./villageClient";
 import { VillageOffice, ownsVillageOffice } from "./villageOffice";
 import { VillageShelf } from "./VillageShelf";
-import { VillagePreviewMap } from "./VillagePreviewMap";
+import { VillageMoveReview } from "./VillageMoveReview";
+import { VillageHistory } from "./VillageHistory";
 
 export interface VillagePanelHandle {
   beforeClose(): boolean;
@@ -43,9 +45,12 @@ const Panel = forwardRef<VillagePanelHandle, Props>(function VillagePanel(
   );
   const view = useSyncExternalStore(office.subscribe, office.read, office.read),
     openButton = useRef<HTMLButtonElement>(null),
-    heading = useRef<HTMLHeadingElement>(null),
+    heading = useRef<HTMLHeadingElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null),
     wasPreview = useRef(false),
-    attemptedLanguage = useRef<string | null>(null);
+    attemptedLanguage = useRef<string | null>(null),
+    notice = useRef<HTMLParagraphElement>(null),
+    problemBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
     office.start();
     return () => office.dispose();
@@ -55,11 +60,19 @@ const Panel = forwardRef<VillagePanelHandle, Props>(function VillagePanel(
   ]);
   useLayoutEffect(() => {
     if (view.preview && !wasPreview.current)
-      heading.current?.focus({ preventScroll: true });
+      focusVillageElement(heading.current);
     else if (!view.preview && wasPreview.current)
-      openButton.current?.focus({ preventScroll: true });
+      focusVillageElement(
+        returnFocus.current?.isConnected
+          ? returnFocus.current
+          : openButton.current,
+      );
     wasPreview.current = view.preview !== null;
   }, [view.preview]);
+  useLayoutEffect(() => {
+    if (view.notice && view.notice !== "read")
+      focusVillageElement(notice.current);
+  }, [view.notice]);
   useEffect(() => {
     if (view.preview?.language === language) attemptedLanguage.current = null;
     else if (
@@ -68,24 +81,40 @@ const Panel = forwardRef<VillagePanelHandle, Props>(function VillagePanel(
       attemptedLanguage.current !== language
     ) {
       attemptedLanguage.current = language;
-      void office.preview(language);
+      void office.preview(language, view.selection ?? undefined);
     }
-  }, [office, view.preview, view.pending, language]);
+  }, [office, view.preview, view.selection, view.pending, language]);
+  useLayoutEffect(() => {
+    if (view.problem) focusVillageElement(problemBox.current);
+  }, [view.problem]);
   const { status, preview, pending, problem } = view,
-    busy = pending !== null;
-  const problemText = problem ? say(`village.problem.${problem}`) : null;
-  const action =
-    status?.state === "village"
-      ? "restore"
-      : status?.state === "restored"
-        ? "return"
-        : "move";
+    busy = pending !== null,
+    writing = pending === "switch" || pending === "place";
+  const denied = problem === "denied" || problem === "unknown",
+    action =
+      status?.state === "village"
+        ? "restore"
+        : status?.state === "restored"
+          ? "return"
+          : "move";
+  const requestPreview = (selection?: VillagePreviewSelection) => {
+    returnFocus.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    void office.preview(language, selection);
+  };
   return (
     <section className="calm-part village-office" aria-busy={busy}>
       <h3>{say("village.title")}</h3>
-      {problemText && (
-        <div className="village-feedback" role="alert">
-          <p>{problemText}</p>
+      {problem && (
+        <div
+          ref={problemBox}
+          tabIndex={-1}
+          className="village-feedback"
+          role="alert"
+        >
+          <p>{say(`village.problem.${problem}`)}</p>
           <Button
             icon="turn"
             word={say("village.readCurrent")}
@@ -97,7 +126,7 @@ const Panel = forwardRef<VillagePanelHandle, Props>(function VillagePanel(
       {view.notice === "read" && <p role="status">{say("village.read")}</p>}
       {view.notice === "placed" && (
         <div className="village-actions">
-          <p role="status">
+          <p ref={notice} tabIndex={-1} role="status">
             {say("village.saved.placed", { name: view.placedName ?? "" })}
           </p>
           {view.placed && onLocate && (
@@ -110,12 +139,17 @@ const Panel = forwardRef<VillagePanelHandle, Props>(function VillagePanel(
         </div>
       )}
       {view.notice && view.notice !== "placed" && view.notice !== "read" && (
-        <p role="status">{say(`village.saved.${view.notice}`)}</p>
+        <p ref={notice} tabIndex={-1} role="status">
+          {say(`village.saved.${view.notice}`)}
+        </p>
       )}
-      {pending === "switch" || pending === "place" ? (
+      {writing ? (
         <p role="status">{say("village.saving")}</p>
       ) : pending === "preview" ? (
-        <p role="status">{say("village.previewLoading")}</p>
+        <div className="village-actions">
+          <p role="status">{say("village.previewLoading")}</p>
+          <Button word={say("cancel")} onPress={office.beforeClose} />
+        </div>
       ) : pending === "load" ? (
         <p role="status">{say("village.loading")}</p>
       ) : null}
@@ -123,94 +157,93 @@ const Panel = forwardRef<VillagePanelHandle, Props>(function VillagePanel(
         <p>
           {say("village.current", {
             name: say(
-              status.state === "village" || status.state === "native"
-                ? "village.village"
-                : "village.original",
+              status.tenTeams
+                ? "village.layout.ten-teams"
+                : status.state === "village" || status.state === "native"
+                  ? "village.village"
+                  : "village.original",
             ),
           })}
         </p>
       )}
-      {status?.state === "native" ? (
-        <p>{say("village.native")}</p>
-      ) : preview ? (
-        <section className="village-preview">
-          <h4 ref={heading} tabIndex={-1}>
-            {say("village.previewTitle")}
-          </h4>
-          <VillagePreviewMap layout={preview.layout} />
-          <ul className="village-counts">
-            <li>{say("village.desks", { count: preview.desks })}</li>
-            <li>{say("village.ownedDesks", { count: preview.ownedDesks })}</li>
-            {preview.action === "move" && (
-              <li>{say("village.placed", { count: preview.placed })}</li>
-            )}
-            <li>{say("village.shelfCount", { count: preview.shelfCount })}</li>
-            <li>{say("village.bookings", { count: preview.bookings })}</li>
-          </ul>
-          <p>
-            {say(
-              preview.action === "restore"
-                ? "village.keepVillage"
-                : "village.keepOriginal",
-            )}
-          </p>
-          <p>{say("village.help", { name: VILLAGE_SHELF_NAME })}</p>
-          <div className="village-actions">
+      {preview && (
+        <VillageMoveReview
+          preview={preview}
+          status={status}
+          busy={busy}
+          writing={writing}
+          problem={problem}
+          heading={heading}
+          cancel={office.beforeClose}
+          confirm={() => void office.confirm()}
+        />
+      )}
+      {status && (
+        <div className="village-options" hidden={!!preview}>
+          {status.tenTeams ? (
+            <p>{say("village.tenUsing")}</p>
+          ) : (
             <Button
-              word={say("village.notNow")}
-              stopped={pending === "switch" || pending === "place"}
-              onPress={office.beforeClose}
+              buttonRef={status.state === "native" ? openButton : undefined}
+              wide
+              icon="map"
+              word={say("village.tenPreview")}
+              stopped={busy || denied}
+              onPress={() => requestPreview({ action: "expand" })}
             />
-            <Button
-              icon="tick"
-              kind="main"
-              word={say(`village.${preview.action}`)}
-              busy={pending === "switch"}
-              stopped={
-                busy ||
-                problem === "unknown" ||
-                problem === "denied" ||
-                preview.language !== language
-              }
-              onPress={() => void office.confirm()}
-            />
-          </div>
-        </section>
-      ) : (
-        status && (
-          <>
-            <p>{say("village.help", { name: VILLAGE_SHELF_NAME })}</p>
+          )}
+          {status.state === "native" ? (
             <p>
               {say(
-                status.state === "village"
-                  ? "village.keepVillage"
-                  : "village.keepOriginal",
+                status.history?.length
+                  ? "village.nativeHistory"
+                  : "village.native",
               )}
             </p>
-            <Button
-              buttonRef={openButton}
-              icon={action === "move" ? "map" : "undo"}
-              word={say(
-                action === "move" ? "village.preview" : `village.${action}`,
-              )}
-              stopped={busy || problem === "denied" || problem === "unknown"}
-              onPress={() => void office.preview(language)}
+          ) : (
+            <>
+              <p>{say("village.help", { name: VILLAGE_SHELF_NAME })}</p>
+              <p>
+                {say(
+                  status.state === "village"
+                    ? "village.keepVillage"
+                    : "village.keepOriginal",
+                )}
+              </p>
+              <Button
+                buttonRef={openButton}
+                icon={action === "move" ? "map" : "undo"}
+                word={say(
+                  action === "move" ? "village.preview" : `village.${action}`,
+                )}
+                stopped={busy || denied}
+                onPress={() => requestPreview()}
+              />
+            </>
+          )}
+          {status.state === "village" && view.shelf && (
+            <VillageShelf
+              shelf={view.shelf}
+              busy={busy || problem === "denied"}
+              unknown={problem === "unknown"}
+              place={(id, name) => void office.place(id, name)}
             />
-          </>
-        )
-      )}
-      {status?.state === "village" && view.shelf && !preview && (
-        <VillageShelf
-          shelf={view.shelf}
-          busy={busy || problem === "denied"}
-          unknown={problem === "unknown"}
-          place={(id, name) => void office.place(id, name)}
-        />
+          )}
+          {status.history && (
+            <VillageHistory
+              entries={status.history}
+              busy={busy || denied}
+              preview={(archiveId) =>
+                requestPreview({ action: "history", archiveId })
+              }
+            />
+          )}
+        </div>
       )}
     </section>
   );
 });
-/** This guard also prevents reads for admins or maintainers who are not the actual owner. */
+/** The actual owner guard prevents reads as well as writes for other administrators and maintainers. */
 export const OfficeVillagePanel = forwardRef<VillagePanelHandle, Props>(
   function OfficeVillagePanel(props, ref) {
     return ownsVillageOffice(props.ownerUsername, props.username) ? (

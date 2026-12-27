@@ -5,6 +5,8 @@ The single project document: how the code works today and what is still open. Se
 
 ## Current implementation
 
+- The optional macOS client in `apps/macos` uses AppKit and a persistent WKWebView to open one configured HTTPS office. It shares the web client's controls, authenticated API and server authority. Its local build can include a public development CA for that origin only. No server credentials, local certificates or binary builds belong in version control.
+
 - Platform feature switches include `office_creation`, default on; the authenticated create-office API reads the current switch for every request and fails closed if it cannot read it. Only maintainers can change the switch.
 
 Occupied aircraft-style transporters rise an additional 0.65 m visually while using the existing server-authoritative ground movement and collision. Sword waves are cosmetic and do not extend the server-validated melee range.

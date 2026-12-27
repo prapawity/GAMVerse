@@ -1,23 +1,28 @@
 import {
   canPlaceFromShelf,
+  isVillageSwitch,
+  isVillageVersions,
   type VillageLanguage,
+  type VillageAction,
+  type VillageSwitch,
   VillagePreview,
   VillageProblemCode,
   VillageShelf,
   VillageStatus,
 } from "@gammyverse/shared";
 import { PlainError } from "../entry/plainRequest";
-import type { VillageApi } from "./villageClient";
+import type { VillageApi, VillagePreviewSelection } from "./villageClient";
 
 export type VillageProblem = VillageProblemCode | "unknown" | "failed";
 export type VillagePending = "load" | "preview" | "switch" | "place" | null;
 export type VillageView = Readonly<{
   status: VillageStatus | null;
   preview: VillagePreview | null;
+  selection: VillagePreviewSelection | null;
   shelf: VillageShelf | null;
   pending: VillagePending;
   problem: VillageProblem | null;
-  notice: "move" | "restore" | "return" | "read" | "placed" | null;
+  notice: VillageAction | "read" | "placed" | null;
   placed: VillageStatus["placedProp"] | null;
   placedName: string | null;
 }>;
@@ -60,6 +65,7 @@ export class VillageOffice {
   private state: VillageView = {
     status: null,
     preview: null,
+    selection: null,
     shelf: null,
     pending: null,
     problem: null,
@@ -106,25 +112,43 @@ export class VillageOffice {
     try {
       const answer = await this.current(reading.signal);
       if (this.alive(generation))
-        this.show({ ...answer, preview: null, problem: null, pending: null });
+        this.show({
+          ...answer,
+          preview: null,
+          selection: null,
+          problem: null,
+          pending: null,
+        });
     } catch (cause) {
       if (this.alive(generation))
         this.show({ pending: null, problem: villageProblem(cause) });
     }
   };
-  readonly preview = async (language: VillageLanguage): Promise<void> => {
+  readonly preview = async (
+    language: VillageLanguage,
+    selection?: VillagePreviewSelection,
+  ): Promise<void> => {
     if (this.stopped || this.state.pending) return;
     const generation = ++this.generation,
       reading = (this.reading = new AbortController());
     this.show({
       pending: "preview",
+      selection: selection ?? null,
       notice: null,
       problem: null,
       placed: null,
     });
     try {
-      const preview = await this.api.preview(language, reading.signal);
-      if (this.alive(generation)) this.show({ preview, pending: null });
+      const preview = await this.api.preview(
+        language,
+        reading.signal,
+        selection,
+      );
+      if (this.alive(generation)) {
+        if (!villagePreviewMatches(preview, language, selection))
+          this.show({ preview: null, pending: null, problem: "invalid" });
+        else this.show({ preview, pending: null });
+      }
     } catch (cause) {
       if (this.alive(generation))
         this.show({ pending: null, problem: villageProblem(cause) });
@@ -139,17 +163,11 @@ export class VillageOffice {
       this.state.pending
     )
       return;
-    await this.write(
-      "switch",
-      () =>
-        this.api.switch({
-          action: preview.action,
-          language: preview.language,
-          versions: preview.versions,
-        }),
-      preview.action,
-    );
+    const input = villageSwitchForPreview(preview);
+    if (!input) return;
+    await this.write("switch", () => this.api.switch(input), preview.action);
   };
+
   readonly place = async (propId: string, name: string): Promise<void> => {
     const shelf = this.state.shelf;
     if (
@@ -188,7 +206,8 @@ export class VillageOffice {
       this.show({
         status,
         preview: null,
-        shelf: null,
+        shelf: status.state === "village" ? this.state.shelf : null,
+        selection: null,
         notice,
         placed: status.placedProp ?? null,
       });
@@ -228,7 +247,7 @@ export class VillageOffice {
     if (!this.state.preview && this.state.pending !== "preview") return false;
     this.generation++;
     this.reading?.abort();
-    this.show({ preview: null, pending: null });
+    this.show({ preview: null, selection: null, pending: null });
     return true;
   };
   private alive(generation: number) {
@@ -240,4 +259,54 @@ export class VillageOffice {
     this.reading?.abort();
     this.state = { ...this.state, pending: null };
   }
+}
+
+function switchPayload(preview: VillagePreview): VillageSwitch {
+  return {
+    action: preview.action,
+    language: preview.language,
+    versions: preview.versions,
+    ...(preview.archiveId !== undefined
+      ? { archiveId: preview.archiveId }
+      : {}),
+    ...(preview.previewKey !== undefined
+      ? { previewKey: preview.previewKey }
+      : {}),
+  };
+}
+/** An old server must never silently turn an explicit upgrade or archive request into its default move. */
+export function villagePreviewMatches(
+  preview: VillagePreview,
+  language: VillageLanguage,
+  selection?: VillagePreviewSelection,
+): boolean {
+  if (preview.language !== language) return false;
+  if (!selection)
+    return (
+      preview.action === "move" ||
+      preview.action === "restore" ||
+      preview.action === "return"
+    );
+  if (
+    preview.action !== selection.action ||
+    (selection.action === "history" &&
+      preview.archiveId !== selection.archiveId)
+  )
+    return false;
+  if (preview.blocked !== undefined) {
+    return (
+      (preview.blocked === "desks" ||
+        preview.blocked === "bookings" ||
+        preview.blocked === "limit") &&
+      isVillageVersions(preview.versions)
+    );
+  }
+  return isVillageSwitch(switchPayload(preview));
+}
+/** Confirmation sends only the validated server selection, key and versions, never a client map. */
+export function villageSwitchForPreview(
+  preview: VillagePreview,
+): VillageSwitch | null {
+  const input = switchPayload(preview);
+  return !preview.blocked && isVillageSwitch(input) ? input : null;
 }

@@ -25,7 +25,7 @@ function AllChats() {
   const when = (atMs: number) => isSameDay(atMs, nowMs) ? clock(atMs) : daysBetween(atMs, nowMs) === 1 ? say("day.yesterday") : dayWords(atMs, language, "short");
   return <Panel title={say("chat.all")} onClose={() => wishes.open(null)} foot={<Button wide icon="add" word={say("chat.writeToSomeone")} onPress={() => wishes.open("people")} />}>
     {list.state !== "ready" ? <StateNote state={list.state} /> : list.items.length === 0 ? <StateNote state="empty" title={say("chat.noList")} text={say("chat.noListHelp")} />
-      : <Pages>{list.items.map((chat) => <ListRow key={chat.id} picture={<ChatPicture chat={chat} />} name={chatName(chat, say)} sub={<span className="f-preview">{chat.last ?? (chat.kind === "person" ? "" : say(KIND_HELP[chat.kind]))}</span>}
+      : <Pages>{list.items.map((chat) => <ListRow key={chat.id} picture={<ChatPicture chat={chat} />} name={chatName(chat, say)} sub={<span className="f-preview f-chat-preview">{chat.last ?? (chat.kind === "person" ? "" : say(KIND_HELP[chat.kind]))}</span>}
         after={<span className="f-after">{chat.lastMs !== undefined && <time>{when(chat.lastMs)}</time>}<Badge count={chat.unread} name={say("badge.messages", { count: chat.unread })} /></span>} onPress={() => wishes.openChat(chat.id)} />)}</Pages>}
   </Panel>;
 }

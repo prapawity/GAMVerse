@@ -36,12 +36,26 @@ On the map, press `H` or tap **Go to my desk** to walk back to your assigned des
 
 Offices open in 2D unless you chose 3D on this device. You can walk and furnish rooms in 2D while 3D loads. **Through my eyes**, the 3D map editor and the optional 3D character preview also load 3D on demand. On a fresh page, uploaded characters use a named stand-in in 2D until you open the 3D world and return.
 
+### A village for 140 people
+
+In **Make a new office**, press **Use 10 teams of 14**. The button selects Village and fills in the numbers. You can still edit the names or change the layout before you press **Make the office**. The preview shows the five pairs of team houses and the paths from the square. Each team has 14 desks and a separate meeting room with 14 seats.
+
+Look for the same team number, 01–10, on the map and in **Rooms**. On a phone, open **Menu** and choose **Rooms and places** to go straight to **Walk**. Search by name or number in **Walk somewhere**. Choose the team for its desks or the meeting room to join a meeting. **Book a room** shows how many seats the room has. Locking the meeting room leaves the desks accessible. Creating this layout leaves saved offices unchanged.
+
+### Moving an existing office
+
+Only the office owner can move it. From the office, open **Menu → Run the office → Members and invitations**. In **Office layout**, choose **Preview 10 teams of 14**. This works for a Campus, a restored office or an older village. Review the rooms, desk owners, bookings and objects before confirming. Nobody moves until you confirm. Everyone in the office then sees the new layout. An active trip can stop if the path has changed.
+
+Each team gets 14 desks. Extra desks from a larger team use free places in other houses. The preview shows affected teams and rooms. More than 140 people or desks, more than ten teams, a missing occupied desk or a booking that cannot fit will stop the move. Furniture that cannot be placed goes on **ของจากออฟฟิศเดิม**. Search the shelf to place an item when there is space. Older objects without a safe location stay there.
+
+Use **Restore the layout before the last move** to review and undo the last change. Open **Layouts saved before moves** for earlier layouts. Every switch saves the layout you leave, including its latest edits and shelf. Current desk owners and active bookings take priority when restoring. The office allows 12 layout changes in a rolling 24 hours. Returning from a village to the original office and undoing a move to the ten-team village remain available at this limit.
+
 ## Features in this repository
 
 - Account registration and sign-in with a username and password or with Google (optional, maintainer-controlled), office invitations, office-scoped owner/admin/member roles, and a separate maintainer portal.
 - Platform operations for maintainers: account recovery, account role management and suspension, office-management audit history, and an aggregate system health overview. New accounts can be turned off for the whole platform.
 - Undo for offices: owners and admins can bring back earlier furniture or an earlier map (kept for 30 days) in Manage office, a deleted office can be brought back for 30 days, and an owner can hand the office to a member. Both editors have Undo and Redo, ask before unsaved work is left, and keep a copy in the browser. If somebody else saved the map first, you can join both maps or keep yours as a version of its own. Accounts and offices are never deleted because nobody used them.
-- Office owners can open **Manage office → Office layout** to preview a village and confirm the move. Desk owners and existing bookings stay with their rooms. The move stops if a booked room or an occupied desk cannot be kept. Objects that do not fit go to **ของจากออฟฟิศเดิม**. Search the shelf and place one object at a time in a free spot. Older models without a safe location stay on the shelf. You can return to the original office and later resume the saved village. Each layout keeps its own work, including editor drafts. Each office can enter its village up to 12 times in 24 hours to limit large archive writes. Returning to the original does not count toward this limit.
+- The owner can switch between a saved office and a village. [Moving to a village and restoring a layout](#moving-an-existing-office) explains how previews, bookings, desk ownership and the shelf work.
 - A server-authoritative multiplayer world with movement, collision, presence, room zones, walks to a pressed place or a colleague, vehicles, seats, and beds that avatars can lie on after standing nearby.
 - Releasing the last direction key sends a stop immediately. Your character comes to rest on your screen even while earlier movement updates are still in transit. The room checks the actual position and corrects it when necessary.
 - Spacebar jumps in 3D view; jumps are shared with other players and do not bypass ground collision.
@@ -143,6 +157,14 @@ Each backend process records at most one event per category per minute. Refresh 
 including worker threads), not container-wide CPU. See the
 diagnostics notes in [PROJECT_DOCS.md](PROJECT_DOCS.md)
 for thresholds and remaining verification limits.
+
+### macOS client
+
+On a Mac with Xcode, run `bash apps/macos/build.sh https://office.example.org` with your own HTTPS office origin. The command runs `make -C apps/macos test`, then prints the paths to a universal macOS 13+ app and a ZIP under `apps/macos/dist/`. The build uses ad hoc signing for local testing. It does not include the server or a database.
+
+The app opens the same office as the website, with its own sign-in session. Keep the server running. Allow microphone and camera access when you want to use them. Use the browser for browser-only features such as external sign-in if your provider requires it.
+
+For local development, the optional second argument is a path to a trusted **public** CA certificate in PEM format. With this option the app validates the configured host and port against that CA, without modifying the Mac’s trust store. Use a single HTTPS origin for the web app, API and media signaling, or make sure the other services already have certificates trusted by macOS. Keep local certificates and built apps out of Git.
 
 ### Google sign-in (optional)
 

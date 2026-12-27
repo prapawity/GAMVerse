@@ -1,90 +1,33 @@
+import { createHash } from "node:crypto";
 import {
-  countMeetingRoomSeats,
-  isTerrainTooDetailed,
-  isVillageShelfId,
-  MAP_LIMITS,
+  isTenTeamVillage,
   moveOfficeToVillage,
-  readRoomLayout,
-  spawnProblem,
   teamHouses,
-  villageObjectPriority,
-  type RoomLayout,
-  type RoomLayoutProp,
-  type VillageLanguage,
   type VillageAction,
+  type VillageLanguage,
   type VillagePreview,
+  type VillagePreviewIssue,
   type VillageStatus,
+  type VillageSwitch,
+  type VillageTarget,
 } from "@gammyverse/shared";
 import { VillageProblem, type VillageDestination, type VillageSnapshot } from "../village/types.js";
-import { carryRoomObjects } from "./placement.js";
+import { tenTeamLayout } from "./tenTeamLayout.js";
+import { reviewDestination } from "./reviewDestination.js";
+import { furnishVillage } from "./villageFurniture.js";
 
 type Plan = VillageDestination & { action: VillageAction; placed: number };
+type Selection = { plan: Plan; issues?: VillagePreviewIssue[]; limit?: boolean };
 
 export function villageStatus(source: VillageSnapshot): VillageStatus {
   const state = source.state === "original" && teamHouses(source.layout).length ? "native" : source.state;
-  return { state, versions: source.versions, shelfCount: source.shelf.length };
-}
-
-/** The original record stays untouched in the archive. A malformed or ambiguous object gets a distinct shelf entry
- * instead of borrowing its namesake's asset or silently disappearing during normalization. */
-function previousItems(source: VillageSnapshot) {
-  if (!Array.isArray(source.rawProps)) throw new VillageProblem("invalid", "The original furniture could not be read.");
-  const known = new Map(source.layout.props.map((item) => [item.id, item]));
-  const reserved = new Set<string>(),
-    duplicates = new Set<string>();
-  for (const raw of source.rawProps) {
-    if (!isVillageShelfId(raw?.id)) continue;
-    if (reserved.has(raw.id)) duplicates.add(raw.id);
-    reserved.add(raw.id);
-  }
-  let nextId = 0;
-  const available: RoomLayoutProp[] = [],
-    held: RoomLayoutProp[] = [];
-  for (const raw of source.rawProps) {
-    const record = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : { legacyRecord: raw };
-    let id = record.id;
-    if (!isVillageShelfId(id) || duplicates.has(id)) {
-      do {
-        id = `legacy-${++nextId}`;
-      } while (reserved.has(id));
-      reserved.add(id);
-    } else {
-      const item = known.get(id);
-      if (item) {
-        available.push({ ...record, ...item });
-        continue;
-      }
-    }
-    held.push({
-      x: 0,
-      z: 0,
-      rotation: 0,
-      collision: false,
-      width: 0,
-      depth: 0,
-      ...record,
-      id,
-      asset: typeof record.asset === "string" ? record.asset : "",
-    });
-  }
-  return { available, held };
-}
-
-/** Generated furniture may have the same short ID as a legacy item. Only the generated copy gets a new ID. */
-function reserveIds(layout: RoomLayout, items: readonly RoomLayoutProp[]) {
-  const used = new Set([...items, ...layout.props].map((item) => item.id)),
-    taken = new Set(items.map((item) => item.id));
-  let nextId = 0;
-  const props = layout.props.map((prop) => {
-    if (!taken.has(prop.id)) return prop;
-    let id: string;
-    do {
-      id = `village-${++nextId}`;
-    } while (used.has(id));
-    used.add(id);
-    return { ...prop, id };
-  });
-  return { ...layout, props };
+  return {
+    state,
+    versions: source.versions,
+    shelfCount: source.shelf.length,
+    ...(source.tenTeams || isTenTeamVillage(source.layout) ? { tenTeams: true } : {}),
+    ...(source.history?.length ? { history: source.history } : {}),
+  };
 }
 
 function buildVillage(source: VillageSnapshot, language: VillageLanguage): Plan {
@@ -100,79 +43,37 @@ function buildVillage(source: VillageSnapshot, language: VillageLanguage): Plan 
     throw error;
   }
   if (moved.issues.length) throw new VillageProblem("invalid", "The generated village is not usable.");
-  const layout = moved.layout;
-  for (const field of Object.keys(MAP_LIMITS) as (keyof typeof MAP_LIMITS)[]) {
-    if ((layout[field]?.length ?? 0) > MAP_LIMITS[field]) throw new VillageProblem("limit", "The village would exceed the map limits.");
-  }
-  if (isTerrainTooDetailed(layout)) throw new VillageProblem("limit", "The village terrain exceeds the map limits.");
-  const parsed = readRoomLayout({ version: 1, layout });
-  if (
-    !parsed.dimensions ||
-    !parsed.spawnPoint ||
-    parsed.props.length !== layout.props.length ||
-    parsed.zones.length !== layout.zones.length ||
-    parsed.walls.length !== layout.walls.length ||
-    parsed.doors.length !== layout.doors.length ||
-    parsed.floors?.length !== layout.floors?.length
-  ) {
-    throw new VillageProblem("invalid", "This village could not be saved without losing part of the map.");
-  }
-  const { available, held } = previousItems(source);
-  available.sort((a, b) => villageObjectPriority(a) - villageObjectPriority(b));
-  const result = carryRoomObjects(source.layout, reserveIds(parsed, [...available, ...held]), available);
-  if (spawnProblem(result.layout)) throw new VillageProblem("invalid", "The village entrance is not clear.");
-  return {
-    ...result,
-    action: "move",
-    shelf: [...result.shelf, ...held],
-    placed: available.length - result.shelf.length,
-    rawConfig: { version: 1, layout: result.layout },
-    rawProps: result.layout.props,
-  };
+  return { ...furnishVillage(source, moved.layout), action: "move" };
 }
 
-function savedMap(source: VillageSnapshot): Plan {
+function selectPlan(source: VillageSnapshot, language: VillageLanguage, target?: VillageTarget): Selection {
+  const { state, tenTeams } = villageStatus(source);
+  if (target?.action === "expand") {
+    if (tenTeams) throw new VillageProblem("native", "This office already has a ten-team village.");
+    const { layout, issues, limit } = tenTeamLayout(source, language);
+    return { plan: { ...furnishVillage(source, layout), action: "expand" }, issues, limit };
+  }
+  if (!target) {
+    if (state === "native") throw new VillageProblem("native", "This office already uses a village.");
+    if (state === "original") return { plan: buildVillage(source, language) };
+  }
   const archived = source.opposite;
-  if (!archived || archived.kind !== (source.state === "village" ? "original" : "village")) {
+  if (!archived || (target ? archived.id !== target.archiveId : archived.kind !== (state === "village" ? "original" : "village")))
     throw new VillageProblem("stale", "The saved map is not available.");
-  }
   const { rawConfig, rawProps, layout, shelf } = archived;
-  return { action: source.state === "village" ? "restore" : "return", layout, rawConfig, rawProps, shelf, placed: 0 };
+  const action = target ? "history" : state === "village" ? "restore" : "return";
+  // A history preview shows the furniture that will actually be on the selected floor.
+  return { plan: { action, layout, rawConfig, rawProps, shelf, placed: target ? layout.props.length : 0 } };
 }
 
-/** Preview and commit always use the same planner, including the active desk claims instead of stale owners in a backup. */
-export function planOfficeSwitch(source: VillageSnapshot, language: VillageLanguage): Plan {
-  const { state } = villageStatus(source);
-  if (state === "native") throw new VillageProblem("native", "This office already uses a village.");
-  const plan = state === "original" ? buildVillage(source, language) : savedMap(source);
-  const owners = new Map(
-    source.layout.zones.filter((room) => room.kind === "private" && room.ownerUsername).map((room) => [room.id, room.ownerUsername!]),
-  );
-  const zones = plan.layout.zones.map((zone) => {
-    if (zone.kind !== "private") return zone;
-    const { ownerUsername: _oldOwner, ...desk } = zone,
-      ownerUsername = owners.get(zone.id);
-    owners.delete(zone.id);
-    return ownerUsername ? { ...desk, ownerUsername } : desk;
-  });
-  if (owners.size) throw new VillageProblem("desks", "An occupied desk has no matching room in the other office.");
-  const meetings = new Set(zones.filter((room) => room.kind === "meeting").map((room) => room.id));
-  if (source.bookedRoomIds.some((id) => !meetings.has(id)))
-    throw new VillageProblem("bookings", "A booked meeting room cannot be carried over.");
-  // Match the booking service. Zero authored seats means the room has no configured limit.
-  if (source.bookedCount) {
-    const capacity = countMeetingRoomSeats(zones, plan.layout.props);
-    if (source.bookedRoomIds.some((id) => capacity[id]! > 0 && capacity[id]! < source.requiredSeats[id]!)) {
-      throw new VillageProblem("bookings", "A booked meeting would no longer fit its room.");
-    }
-  }
-  return { ...plan, layout: { ...plan.layout, zones } };
-}
-
-export function previewOfficeSwitch(source: VillageSnapshot, language: VillageLanguage): VillagePreview {
-  const { action, placed, layout, shelf } = planOfficeSwitch(source, language);
+/** Bind the choice and computed result to the preview. This comparison supplements owner and version checks under lock. */
+function prepare(source: VillageSnapshot, language: VillageLanguage, target?: VillageTarget) {
+  const choice = selectPlan(source, language, target);
+  const review = reviewDestination(source, choice.plan.layout, choice.issues, choice.limit);
+  const plan = { ...choice.plan, layout: review.layout };
+  const { action, placed, layout, shelf } = plan;
   const desks = layout.zones.filter((zone) => zone.kind === "private");
-  return {
+  const preview: VillagePreview = {
     action,
     language,
     versions: source.versions,
@@ -183,4 +84,37 @@ export function previewOfficeSwitch(source: VillageSnapshot, language: VillageLa
     ownedDesks: desks.filter((desk) => desk.ownerUsername).length,
     bookings: source.bookedCount,
   };
+  if (target) {
+    if (target.action === "history") preview.archiveId = target.archiveId;
+    preview.issues = review.issues;
+    preview.shelfItems = shelf.map(({ id, asset }) => ({ id, asset }));
+    if (review.blocked) preview.blocked = review.blocked;
+    else {
+      const capacity = source.bookedRoomIds.map((id) => [id, source.requiredSeats[id]]);
+      preview.previewKey = createHash("sha256")
+        .update(JSON.stringify([source.officeId, source.actor, capacity, preview]))
+        .digest("hex");
+    }
+  } else if (review.blocked) {
+    throw new VillageProblem(review.blocked, "The other layout cannot retain every desk owner and booking.");
+  }
+  return { plan, preview };
+}
+
+export function previewOfficeSwitch(source: VillageSnapshot, language: VillageLanguage, target?: VillageTarget): VillagePreview {
+  return prepare(source, language, target).preview;
+}
+
+export function planOfficeSwitch(source: VillageSnapshot, language: VillageLanguage, request?: VillageSwitch): Plan {
+  const target =
+    request?.action === "expand"
+      ? { action: "expand" as const }
+      : request?.action === "history"
+        ? { action: "history" as const, archiveId: request.archiveId! }
+        : undefined;
+  const { plan, preview } = prepare(source, language, target);
+  if (preview.blocked) throw new VillageProblem(preview.blocked, "Resolve the listed problems before changing the layout.");
+  if (request && (request.action !== plan.action || request.previewKey !== preview.previewKey))
+    throw new VillageProblem("stale", "The selected layout has changed. Preview it again.");
+  return plan;
 }

@@ -1,3 +1,4 @@
+import { personSettings } from "../../settings/browserSettings";
 import * as THREE from "three";
 import { artNoise, hexRgb, toneRgb, type Rgb } from "@gammyverse/shared";
 import { ROOM_SIGN } from "../roomSign";
@@ -65,6 +66,7 @@ export class HouseRoofs {
   private readonly own: { dispose(): void }[] = [];
   readonly signs: DoorSign[] = [];
   private readonly faded: THREE.Material[] = [];
+  private readonly localizedSigns = new Map<"th" | "en", THREE.Mesh>();
   private readonly ceiling = new THREE.MeshBasicMaterial({ vertexColors: true });
 
   constructor(houses: readonly House[], doors: readonly HouseDoor[], offset: { x: number; z: number }) {
@@ -80,7 +82,12 @@ export class HouseRoofs {
     const { board, beam } = MOODS.day.ceiling;
     this.add("ceilings", mergedFaces([...ceilings.map((ceiling) => ({ faces: ceiling.boards, colour: board })), ...ceilings.map((ceiling) => ({ faces: ceiling.beams, colour: beam }))]), this.ceiling);
     this.own.push(tiles, boards);
-    this.addSigns(doors);
+    if (doors.some(door => door.labels)) {
+      for (const language of ["th", "en"] as const) {
+        const mesh = this.addSigns(doors.map(door => ({ ...door, label: door.labels?.[language] ?? door.label })), language === "en");
+        if (mesh) this.localizedSigns.set(language, mesh);
+      }
+    } else this.addSigns(doors);
   }
 
   /** In the evening the lamps colour the ceilings warm: the boards are painted for the day, so this is the way from one to the other. */
@@ -93,11 +100,12 @@ export class HouseRoofs {
   show(share: number): void {
     this.root.visible = share > 0;
     for (const material of this.faded) material.opacity = share;
+    for (const [language, mesh] of this.localizedSigns) mesh.visible = language === personSettings.shown().language;
   }
 
   dispose(): void { for (const thing of this.own) thing.dispose(); this.root.removeFromParent(); }
 
-  private add(name: string, geometry: THREE.BufferGeometry, material: THREE.Material): void {
+  private add(name: string, geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `Roofs: ${name}`;
     // Rooms stay as light as they are from above, so roofs throw no shadow.
@@ -108,12 +116,13 @@ export class HouseRoofs {
     this.faded.push(material);
     this.root.add(mesh);
     this.own.push(geometry, material);
+    return mesh;
   }
 
-  private addSigns(doors: readonly HouseDoor[]): void {
+  private addSigns(doors: readonly HouseDoor[], remember = true): THREE.Mesh | undefined {
     const named = doors.filter((door) => door.label), names = [...new Set(named.map((door) => door.label))].slice(0, SIGN_PX.columns * SIGN_PX.rows);
     if (!names.length) return;
-    const { canvas, widthOf } = signSheet(names), rows = Math.ceil(names.length / SIGN_PX.columns), faces = named.flatMap((door) => { const place = names.indexOf(door.label), widthM = ((widthOf[place] ?? 0) / SIGN_PX.height) * SIGN.heightM; if (place < 0) return []; this.signs.push({ door, widthM }); return [{ place, face: signFace(door, widthM) }]; });
+    const { canvas, widthOf } = signSheet(names), rows = Math.ceil(names.length / SIGN_PX.columns), faces = named.flatMap((door) => { const place = names.indexOf(door.label), widthM = ((widthOf[place] ?? 0) / SIGN_PX.height) * SIGN.heightM; if (place < 0) return []; if (remember) this.signs.push({ door: door.labels ? { ...door, get label() { return door.labels![personSettings.shown().language]; } } : door, widthM }); return [{ place, face: signFace(door, widthM) }]; });
     const geometry = mergedFaces([{ faces: faces.map(({ face }) => face), colour: 0xffffff }]), uv = geometry.getAttribute("uv") as THREE.BufferAttribute;
     faces.forEach(({ place }, n) => {
       const left = (place % SIGN_PX.columns) / SIGN_PX.columns, right = left + widthOf[place]! / SIGN_PX.width / SIGN_PX.columns, top = 1 - Math.floor(place / SIGN_PX.columns) / rows, bottom = top - 1 / rows;
@@ -122,8 +131,9 @@ export class HouseRoofs {
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
-    this.add("signs", geometry, new THREE.MeshBasicMaterial({ map: texture }));
+    const mesh = this.add("signs", geometry, new THREE.MeshBasicMaterial({ map: texture }));
     this.own.push(texture);
+    return mesh;
   }
 }
 

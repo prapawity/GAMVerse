@@ -1,0 +1,31 @@
+.f-compact-booking { display: grid; flex: none; min-width: 0; gap: var(--s3); padding-bottom: calc(var(--s4) + 2px); }
+.f-compact-booking > .f-line { display: grid; align-items: start; gap: var(--s2); }
+.f-compact-booking > .f-line > span:not(.k-field) { width: auto; }
+.f-compact-booking .f-device { min-width: 0; }
+.f-compact-booking select { min-width: 0; width: 100%; }
+.f-booking-selected { display: grid; min-width: 0; gap: var(--s2); padding: var(--s3); border: var(--edge-w) solid var(--line); border-radius: var(--round); overflow-wrap: anywhere; }
+.f-booking-selected > strong { font-size: var(--t-name); }
+.f-booking-selected summary { min-height: var(--target); padding-block: var(--s2); cursor: pointer; font-weight: 600; }
+.f-booking-selected details > :is(ul,p) { margin-block: var(--s2) 0; }
+.f-booking-foot { display: grid; flex: 1 0 100%; min-width: 0; gap: var(--s2); }
+.f-booking-summary { min-width: 0; overflow-wrap: anywhere; }
+.f-booking-summary > .is-time { white-space: nowrap; }
+.f-booking-foot > .k-btn { width: 100%; }
+.f-frame:is(.is-tight, .is-low) .k-panel:has(.f-compact-booking) > header { flex-wrap: nowrap; }
+.f-frame:is(.is-tight, .is-low) .k-panel:has(.f-compact-booking) > header > h2 { flex: 1 1 0; min-width: 0; max-width: none; overflow-wrap: normal; word-break: normal; }
+@media (orientation: landscape) {
+  .f-frame.is-low .f-booking-foot { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .f-frame.is-low .f-booking-foot > .f-booking-summary { grid-row: 1; grid-column: 1; }
+  .f-frame.is-low .f-booking-foot > .k-btn { grid-row: 1; grid-column: 2; width: auto; }
+}
+.f-frame:is(.is-tight, .is-low) .k-panel:has(.f-compact-booking) > header > .k-btn { flex: none; }
+.f-frame:is(.is-tight, .is-low) .k-panel:has(.f-compact-booking) > header > .k-btn .k-words { white-space: nowrap; }
+
+.f-booking-foot.is-confirmed .f-booking-summary > strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f-booking-foot.is-confirmed .f-booking-summary > .f-booking-divider { display: none; }
+.f-booking-foot.is-confirmed .f-booking-summary > span:last-child { display: block; }
+.f-booking-confirmation { display: grid; flex: none; min-width: 0; gap: var(--s1); padding: var(--s2); border: var(--edge-w) solid var(--line); border-radius: var(--round); overflow-wrap: anywhere; }
+.f-booking-confirmation > strong { display: flex; align-items: center; gap: var(--s2); }
+
+.f-booking-picker { flex: none; min-width: 0; }
+.f-booking-picker select { width: 100%; min-width: 0; }

@@ -111,3 +111,31 @@ test(
     assert.equal((await applyOfficePropOps("member", id, { ops: [add("older-client")] })).applied, 1);
   },
 );
+
+test("upgraded village drafts and revisions remain separate from older village work in both directions", { skip }, async () => {
+  const id = await fresh();
+  let current = await store.read("owner", id);
+  current = await store.switch("owner", id, "move", current.versions, source => ({ layout: source.layout, shelf: [] }));
+  await applyOfficePropOps("member", id, { layoutKind: "village", ops: [add("older-village-work")] });
+  current = await store.read("owner", id);
+  current = await store.switch("owner", id, "expand", current.versions, source => ({ layout: source.layout, shelf: source.shelf }));
+  const upgraded = current;
+  assert.equal(readOfficeLayoutKind((await getOfficeMapLayout("member", id)).config), "ten-teams");
+  assert.equal(readOfficeLayoutKind(await getOfficeProps("member", id)), "ten-teams");
+  for (const layoutKind of ["original", "village"] as const) {
+    await assert.rejects(applyOfficePropOps("member", id, { layoutKind, ops: [add("wrong-" + layoutKind)] }), OfficeLayoutChanged);
+    await assert.rejects(saveOfficeMapLayout("owner", false, id, { layoutKind, configVersion: upgraded.versions.configVersion, layout }), OfficeLayoutChanged);
+    await assert.rejects(saveOfficeProps("member", id, { layoutKind, configVersion: upgraded.versions.propsVersion, props: [] }), OfficeLayoutChanged);
+  }
+  await applyOfficePropOps("member", id, { layoutKind: "ten-teams", ops: [add("upgraded-work", 20)] });
+  current = await store.read("owner", id);
+  const edited = await saveOfficeMapLayout("owner", false, id, { layoutKind: "ten-teams", configVersion: current.versions.configVersion, layout: current.layout });
+  assert.equal(readOfficeLayoutKind(edited.config), "ten-teams");
+  current = await store.read("owner", id);
+  const previous = current.history![0]!.id;
+  current = await store.switch("owner", id, "history", current.versions, source => source.opposite!, previous);
+  assert.equal(readOfficeLayoutKind((await getOfficeMapLayout("member", id)).config), "village");
+  await assert.rejects(applyOfficePropOps("member", id, { layoutKind: "ten-teams", ops: [add("stale-upgrade")] }), OfficeLayoutChanged);
+  const revisionKinds = (await database!.query("SELECT DISTINCT layout_kind FROM app_office_revisions WHERE office_id=$1", [id])).rows.map(row => row.layout_kind).sort();
+  assert.deepEqual(revisionKinds, ["ten-teams", "village"]);
+});

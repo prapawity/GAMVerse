@@ -1,3 +1,4 @@
+import type { VillageVariant } from "./tenTeams/definition.js";
 import type { Area } from "./mapPen.js";
 
 /** Largest team of the office form. */
@@ -27,7 +28,7 @@ export type VillageLedge = { x: number; z: number; width: number; rise: number; 
 export type VillageBridge = { area: Area; wide: boolean };
 /** Free ground beside the village: the view from the hill, a fire place at the river, small glades in the wood. */
 export type VillageClearing = { kind: "view" | "fire" | "glade"; area: Area; laneZ: number };
-export type VillageNeeds = { teamCount: number; peoplePerTeam: number; /** Widths of the buildings with shared rooms, the most needed first. */ sharedWidths: readonly number[]; seed?: number; /** How far the house of the team with this number, in reading order from 0, stands out behind its lot. */ bays?: (team: number) => number };
+export type VillageNeeds = { variant?: VillageVariant; teamCount: number; peoplePerTeam: number; /** Widths of the buildings with shared rooms, the most needed first. */ sharedWidths: readonly number[]; seed?: number; /** How far the house of the team with this number, in reading order from 0, stands out behind its lot. */ bays?: (team: number) => number };
 
 /** Inner size of the house of a team. */
 export function teamHouseSize(people: number): { width: number; depth: number; nookColumns: number; nookRows: 1 | 2 } {

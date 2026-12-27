@@ -281,7 +281,7 @@ const parts = {
             (await ask.innerText()).replaceAll("\u2060", "").includes(th ? "คุณตั้งว่าไม่ว่าง กลับมาว่างก่อนจึงเรียกได้" : "You are shown as not free. Set yourself free first"));
           await ask.press("Enter");
           check(where + " disabled Ask sends nothing", !await asked("askToCome"));
-          await button(th ? "กลับมาว่าง" : "Free again").click();
+          await button(th ? /^กลับ\u2060?มา\u2060?ว่าง$/ : /^Free again$/).click(); // The disabled Ask names the same words in its reason.
           await ask.click();
           check(where + " Free allows asking the same person", await asked('["setMyState","free"]') && await asked('["askToCome","p2"]'));
           for (const state of ["people-talk-card", "people-talk-visitor"]) {

@@ -11,6 +11,8 @@ import type { ConnectionStatus } from "../connection/connectionBannerView";
 import type { ConnectionProblem } from "../connection/officeRejoin";
 import { useVoiceWhileLost } from "../connection/voiceWhileLost";
 import { OfficeFrame, type Behind } from "../frame";
+import type { RoomLinkTarget } from "../meetings/invitationText";
+import type { Language } from "../../settings/personSettings";
 import { startOfDay } from "../frame/clock";
 import { speak, type Said } from "../frame/said";
 import type { useJourneys } from "../journeys/useJourneys";
@@ -90,7 +92,7 @@ export type StageActs = Omit<OfficeActs, "chat" | "bookings" | "devices" | "room
   readonly voice: Omit<OfficeActs["voice"], "listen" | "seeScreen">;
   readonly devices: Omit<OfficeActs["devices"], "try" | "messageSound">;
   readonly app: Omit<OfficeActs["app"], "copyRoomLink">;
-  copyRoomLink(zone: string): void;
+  copyRoomLink(target: RoomLinkTarget, language: Language): Promise<string | null>;
 };
 const maySharesScreen = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia);
 const SEND_PROBLEMS = { tooFast: ["chat.tooFast"], readerGone: ["chat.readerGone"], failed: ["media.failed"], lineBroke: ["chat.lineBroke"], noAnswer: ["chat.noAnswer"] } as const satisfies Record<SendProblem, Said>;
@@ -188,7 +190,7 @@ export function OfficeStage(props: OfficeStageProps) {
     voice: { ...acts.voice, listen: listening.setMode, seeScreen: viewer.open },
     bookings: { seeDay: (next) => { setDay(next); void bookings.load(); }, book: (booking) => void bookings.book(booking), giveBack: (id) => void bookings.giveBack(id), undoGiveBack: (id) => void bookings.undoGiveBack(id), addToCalendar: bookings.addToCalendar, closeNews: (id) => void bookings.closeNews(id) },
     devices: { ...acts.devices, try: tried.tryDevices, messageSound: (on) => { storedMessageSound.set(on); setMessageSound(on); if (!on) ui.tell(["sound.off"]); } },
-    app: { ...acts.app, copyRoomLink: () => { if (myZone) acts.copyRoomLink(myZone.id); } },
+    app: { ...acts.app, copyRoomLink: (booking) => acts.copyRoomLink({ booking, here: myZone?.id }, language) },
   }), ...furnishing.wishes };
   const goHome = useMapShortcuts({store:ui.store,wishes,tell:ui.tell,available:line.status === "connected" && !props.editing && !props.furnishing});
   const views = useMemo(() => ({

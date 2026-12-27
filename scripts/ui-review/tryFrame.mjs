@@ -18,6 +18,7 @@ const asked = async (part) => (await wishes()).some((wish) => wish.includes(part
 const change = (code) => page.evaluate(`window.frameStore.change((${code})(window.frameStore.get()))`);
 const focus = () => page.evaluate(() => document.activeElement === document.body ? "nothing" : document.activeElement.textContent.slice(0, 60) || document.activeElement.tagName);
 const button = (name, within = "body") => page.locator(within).getByRole("button", { name }).filter({ visible: true }).first();
+const invitations = async () => (await wishes()).map(wish => JSON.parse(wish)).filter(([name]) => name === "invitation").map(([, text]) => text);
 const panels = () => page.locator(".k-panel").count();
 const words = (part) => page.locator(part).first().innerText();
 const hud = () => page.evaluate(() => window.measureHud());
@@ -460,10 +461,15 @@ const parts = {
     await wait();
     const booked = (await wishes()).filter((wish) => wish.startsWith('["book"')).length;
     check("two quick presses book once, and it says booked", booked === 1 && await page.locator(".f-booked").count() === 1 && await book.count() === 0, `${booked} ${await words(".k-panel > footer")}`);
-    await page.locator(".k-panel > footer").getByRole("button").first().click();
+    await button("Copy the invitation", ".k-panel > footer").press("Enter");
+    const [sent] = await invitations();
+    check("the default subject names the meeting and copying confirms it", sent?.split("\n")[0].endsWith("'s meeting") && (await words(".f-invitation")).includes("The invitation is copied"));
+    await button("My bookings", ".k-panel").click();
     await wait(150);
     await page.locator(".k-page .k-row").filter({ visible: true }).last().click();
     await wait(150);
+    await button("Copy the invitation", ".k-opened-row").click();
+    check("My bookings copies the same meeting", (await invitations())[1] === sent && Boolean(sent));
     await button(/Give/).click();
     await wait(150);
     check("giving back asks first", await page.locator(".k-question").count() === 1 && !await asked("giveBack"));
@@ -474,19 +480,64 @@ const parts = {
   async "a time that I chose myself and that is taken"() {
     await at("book");
     const chosenTime = page.locator(".f-line .k-answer, .f-line label", { hasText: "11:30" }).filter({ visible: true }).first();
-    // The room overview and its time controls can stand on different pages.
-    for (let turn = 0; !await chosenTime.count() && turn < 10; turn += 1) {
-      const next = button("Next", ".k-panel .k-page-turner");
-      if (await next.count() === 0 || await next.getAttribute("aria-disabled") === "true") break;
-      await next.click();
-      await wait(100);
-    }
+    check("time and subject can be chosen without turning a page", await chosenTime.count() === 1 && await page.locator(".f-booking-plan input").count() === 1 && !await page.locator(".k-panel .k-page-turner").count());
     await chosenTime.click();
     check("the booking starts at my chosen time", (await words(".k-panel > footer")).includes("11:30"));
     await change(`(state) => ({ booking: { ...state.booking, rooms: { state: "ready", items: state.booking.rooms.items.map((room, at) => at === 0 ? { ...room, taken: [...room.taken, { fromMs: state.booking.dayMs + 11.5 * ${HOUR_MS}, toMs: state.booking.dayMs + 12.5 * ${HOUR_MS} }] } : room) } } })`);
     await wait();
     await page.locator(".k-panel > footer").getByRole("button", { name: /Book/ }).click({ force: true });
     check("cannot be booked", !await asked('"book"'), String(await wishes()));
+  },
+  async "a server conflict keeps the draft and offers free starts"() {
+    await at("book-taken");
+    const subject = page.locator(".f-booking-plan input"), book = button("Book this room", ".k-panel > footer");
+    await page.locator(".f-booking-picker select").selectOption("two");
+    await page.getByRole("radio", { name: "11:30" }).click();
+    await subject.fill("Keep my title");
+    await wait();
+    await book.click();
+    await wait();
+    const free = await page.locator(".f-starts .k-answer").allInnerTexts();
+    check("the rejected time disappears from the offers and no invitation is made", !free.includes("11:30") && free.includes("15:00") &&
+      await book.getAttribute("aria-disabled") === "true" && !await page.locator(".f-booked").count() && await subject.inputValue() === "Keep my title", String(free));
+    await page.getByRole("radio", { name: "15:00" }).click();
+    await wait();
+    await book.press("Enter");
+    await wait();
+    await button("Copy the invitation", ".k-panel > footer").press("Enter");
+    const [sent] = await invitations();
+    check("the invitation follows the accepted room and time while I stand in room one", sent?.includes("Keep my title") && sent.includes("15:00 to 16:00") && sent.includes("Meeting room 2") && sent.includes("?room=two") && !sent.includes("?room=one"), sent);
+  },
+  async "booking and clipboard recovery on desktop and phone"() {
+    try {
+      for (const size of [desktop, phone]) for (const lang of ["th", "en"]) for (const text of [100, 150]) {
+        await page.setViewportSize(size);
+        const where = `${size.width} ${lang} ${text}%`;
+        await at("book", { lang, text });
+        const controls = page.locator(".f-booking-plan"), before = await media();
+        check(where + " has day, room, start, length and title in the first panel", await controls.getByRole("radiogroup").count() === 3 &&
+          await controls.locator("select").count() === 1 && await controls.locator("input").count() === 1 && !await page.locator(".k-panel .k-page-turner").count());
+        const footFits = () => page.locator(".k-panel > footer").evaluate(foot => {
+          const box = foot.getBoundingClientRect(), button = foot.querySelector("button:last-child").getBoundingClientRect();
+          return box.bottom <= document.querySelector(".k-bar").getBoundingClientRect().top + 1 && button.left >= box.left && button.right <= box.right + 1 &&
+            button.width >= 48 && button.height >= 48 && foot.scrollWidth <= foot.clientWidth + 1 && foot.contains(document.elementFromPoint(button.left + button.width/2, button.top + button.height/2));
+        });
+        check(where + " keeps the booking action above the bar", await footFits());
+        await at("book-refused", { lang, text });
+        const copy = button(lang === "en" ? "Copy the invitation" : "คัดลอกคำเชิญ", ".k-panel > footer");
+        await copy.press("Enter");
+        const field = page.locator(".f-invitation textarea");
+        const value = await field.inputValue(), lines = value.split("\n"), url = new URL(lines[3]);
+        check(where + " refusal selects the entire invitation in the scroll body", await field.evaluate(node => node.readOnly && document.activeElement === node && node.selectionStart === 0 && node.selectionEnd === node.value.length) &&
+          lines[0] === (lang === "en" ? "Planning" : "วางแผนงาน") && lines[1].includes("13:00") && lines[1].includes("15:00") && lines[2].endsWith(" 2") &&
+          url.search === "?room=two" && !url.hash && lines[4] === (lang === "en" ? "This link works only for members of this office" : "ลิงก์นี้ใช้ได้เฉพาะสมาชิกของออฟฟิศ"), value);
+        check(where + " keeps Copy reachable and the media bar fixed", await footFits() && before === await media());
+        await copy.click();
+        check(where + " one retry copies exactly that text", (await invitations())[0] === value && await field.count() === 0);
+        await page.keyboard.press("Escape");
+        check(where + " Escape closes the booking", await panels() === 0);
+      }
+    } finally { await page.setViewportSize(desktop); }
   },
   async "furnishing"() {
     await at("furnish");

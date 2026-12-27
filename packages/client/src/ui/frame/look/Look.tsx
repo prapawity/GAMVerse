@@ -5,6 +5,7 @@ import { LeaveGuard } from "../../editing/leaveGuard";
 import { awayName } from "../../office/matters";
 import { stateConfirmation } from "../../office/people";
 import { sayer } from "../../words/words";
+import { copyMeetingRoom } from "../../meetings/invitationText";
 import { WalkPad } from "../../office/WalkPad";
 import { useWords } from "../../words/useWords";
 import type { ChatMessage, Done, FrameState } from "../frameState";
@@ -28,7 +29,7 @@ export function Look({ name }: { name: StateName }) {
     const work = store.get().furnish;
     return work?.changed ? { kind: "props", what: work.room, save: async () => true, drop: () => {} } : null;
   }), [store]);
-  const wishes = useMemo(() => pretend(store, setFree, language, guard), [store, language, guard]);
+  const wishes = useMemo(() => pretend(store, setFree, language, guard, name), [store, language, guard, name]);
   const views: FrameViews = {
     walkPad: <PreviewPad store={store} />,
     map: <LiveMap store={store} free={free} />, camera: (person) => <img src={pictureOf(person === "me" ? "camera-0" : `camera-${person.slice(1)}`)} alt="" />,
@@ -59,24 +60,35 @@ function LiveMap({ store, free }: { store: FrameStore; free: PixelBox }) {
 /** How long the invented server needs (ms). */
 const SERVER_MS = 120;
 
-function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: "th" | "en", guard: LeaveGuard): FrameWishes {
+function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: "th" | "en", guard: LeaveGuard, name: StateName): FrameWishes {
   const set = (change: (state: FrameState) => Partial<FrameState>) => store.change(change(store.get()));
   const leaveTalk = () => set(({ matters, talk }) => ({
     talk: null, shared: null, mic: { state: "off" }, camera: { state: "off" }, open: null,
     matters: talk ? [...matters, { kind: "besideTalk", listening: false }] : matters,
   }));
   const say = (text: Done["text"], more: Partial<Done> = {}) => ({ done: { id: String(performance.now()), text, ...more } });
+  let taken = name === "book-taken", refused = name === "book-refused";
   /** Books the room, or gives it back, as a server does: a moment later, and everything together. */
   const book: FrameWishes["book"] = ({ room, about, people, ...span }) => {
     set(({ booking }) => ({ booking: { ...booking, busy: true } }));
     setTimeout(() => set(({ booking }) => {
       const items = booking.rooms.state === "ready" ? booking.rooms.items : [], done = { id: `mine ${span.fromMs}`, room, title: about, place: items.find((one) => one.id === room)?.name ?? "", people, mine: true, ...span };
-      return { booking: { ...booking, busy: false, done, mine: [...booking.mine, done], rooms: { state: "ready", items: items.map((one) => one.id === room ? { ...one, taken: [...one.taken, span] } : one) } } };
+      const rooms = { state: "ready" as const, items: items.map((one) => one.id === room ? { ...one, taken: [...one.taken, span] } : one) };
+      if (taken) {
+        taken = false;
+        return { booking: { ...booking, busy: false, rooms }, ...say(["booking.takenMeanwhile"], { problem: true }) };
+      }
+      return { booking: { ...booking, busy: false, done, mine: [...booking.mine, done], rooms } };
     }), SERVER_MS);
   };
   const giveBack: FrameWishes["giveBack"] = (id) => set(({ booking }) => ({ booking: { ...booking, mine: booking.mine.filter((entry) => entry.id !== id) }, ...say(["done.givenBack", { name: booking.mine.find((entry) => entry.id === id)?.place ?? "" }]) }));
   const addMessages = (add: (items: readonly ChatMessage[]) => readonly ChatMessage[]) => set(({ chat }) => ({ chat: { ...chat, talk: chat.talk?.messages.state === "ready" ? { ...chat.talk, messages: { state: "ready", items: add(chat.talk.messages.items) } } : chat.talk } }));
   const does: Partial<FrameWishes> = {
+    copyRoomLink: (booking) => copyMeetingRoom({ booking, here: "one" }, language, window.location.origin, "11111111-2222-3333-4444-555555555555",
+      () => set(() => say(["done.linkCopied"])), async (text) => {
+        if (refused) { refused = false; throw new Error("Clipboard refused"); }
+        window.frameWishes?.push(JSON.stringify(["invitation", text]));
+      }),
     book, giveBack, copyLink: () => set(() => say(["done.linkCopied"])), hearOthers: (on) => set(({ me }) => ({ me: { ...me, hearsNobody: !on } })), putAway: id => set(({ done, matters }) => id === `done ${done?.id}` ? { done: null } : { matters: matters.filter(matter => awayName(matter) !== id) }),
     answerKnock: id => set(({ matters }) => ({ matters: matters.filter(matter => matter.kind !== "knock" || matter.id !== id) })),
     answerRecording: id => set(({ matters }) => ({ matters: matters.filter(matter => matter.kind !== "recordAsk" || matter.id !== id) })),
@@ -98,5 +110,5 @@ function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: 
     placeThing: (placing) => set(({ furnish }) => ({ furnish: furnish && { ...furnish, placing } })), seeDay: (dayMs) => set(({ booking }) => ({ booking: { ...booking, dayMs } })), setLoudness: (id, loudness) => set(({ talk }) => ({ talk: talk && { ...talk, people: talk.people.map((person) => person.id === id ? { ...person, loudness } : person) } })),
     setBehind: (behind) => set(({ settings }) => ({ settings: { ...settings, behind } })), setLessNoise: (lessNoise) => set(({ settings }) => ({ settings: { ...settings, lessNoise } })), setMessageSound: (messageSound) => set(({ settings }) => ({ settings: { ...settings, messageSound } })), lockRoom: (locked) => set(({ talk }) => ({ talk: talk && { ...talk, locked } })),
   };
-  return new Proxy({} as FrameWishes, { get: (_, wish: string) => (...values: unknown[]) => { if (wish !== "mapRoom") window.frameWishes?.push(JSON.stringify([wish, ...values])); (does[wish as keyof FrameWishes] as ((...values: unknown[]) => void) | undefined)?.(...values); } });
+  return new Proxy({} as FrameWishes, { get: (_, wish: string) => (...values: unknown[]) => { if (wish !== "mapRoom") window.frameWishes?.push(JSON.stringify([wish, ...values])); return (does[wish as keyof FrameWishes] as ((...values: unknown[]) => unknown) | undefined)?.(...values); } });
 }

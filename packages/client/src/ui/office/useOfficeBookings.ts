@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BOOKING_NOTICES_EVENT, type RoomLayoutZone } from "@gammyverse/shared";
-import type { Appointment } from "../frame";
 import type { Said } from "../frame/said";
 import { bookAgain, bookRoom, giveBackRoom } from "../meetings/meetingBookings";
 import { BookingNotices } from "../meetings/bookingNotices";
@@ -16,10 +15,13 @@ interface Options { endpoint: string; office: { id: string; name: string }; user
 
 export function useOfficeBookings({ endpoint, office, username, zones, room, looking, tell }: Options) {
   const url = `${endpoint}/offices/${office.id}/meeting-reservations`;
-  const [stored, setReservations] = useState<Reservations>({ state: "loading" }), [busy, setBusy] = useState(false), [done, setDone] = useState<Appointment | null>(null);
+  const [stored, setReservations] = useState<Reservations>({ state: "loading" }), [busy, setBusy] = useState(false), [bookedId, setBookedId] = useState<string | null>(null);
   const given = useRef(new Map<string, Reservation>()), asked = useRef(0);
 
   const reservations = useMemo<Reservations>(() => stored.state === "ready" ? { state: "ready", items: stored.items.map((entry) => withShownName(entry, zones)) } : stored, [stored, zones]);
+  const saved = reservations.state === "ready" && reservations.items.find((entry) => entry.id === bookedId);
+  const done = saved ? appointmentOf(saved, username) : null;
+  useEffect(() => { if (!looking) setBookedId(null); }, [looking, bookedId]);
 
   const load = useCallback(async (): Promise<readonly Reservation[] | null> => {
     const question = ++asked.current;
@@ -42,12 +44,18 @@ export function useOfficeBookings({ endpoint, office, username, zones, room, loo
   const book = async (booking: { room: string; about: string; people: number; fromMs: number; toMs: number }) => {
     if (busy) return;
     setBusy(true);
-    const problem = await bookRoom(url, { zoneId: booking.room, title: booking.about, attendeeCount: booking.people, startsAt: new Date(booking.fromMs).toISOString(), endsAt: new Date(booking.toMs).toISOString() });
-    const items = await load();
+    const result = await bookRoom(url, { zoneId: booking.room, title: booking.about, attendeeCount: booking.people, startsAt: new Date(booking.fromMs).toISOString(), endsAt: new Date(booking.toMs).toISOString() });
+    if ("reservation" in result) {
+      const { reservation } = result;
+      setReservations((now) => ({ state: "ready", items: [...(now.state === "ready" ? now.items.filter((one) => one.id !== reservation.id) : []), reservation] }));
+      setBookedId(reservation.id);
+      void load();
+    } else {
+      // Keep the form busy until fresh availability can replace a rejected time.
+      await load();
+      tell(result.text, { problem: true });
+    }
     setBusy(false);
-    if (problem) { tell(problem.text, { problem: true }); return; }
-    const mine = items?.find((entry) => entry.zoneId === booking.room && entry.createdBy === username && Date.parse(entry.startsAt) === booking.fromMs);
-    if (mine) setDone(appointmentOf(withShownName(mine, zones), username));
   };
   const giveBack = async (id: string) => {
     const entry = reservations.state === "ready" ? reservations.items.find((one) => one.id === id) : undefined;

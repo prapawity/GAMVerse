@@ -36,7 +36,7 @@ export interface OfficeActs {
   readonly map: MapControls & { locate(session: string): void; free(box: PixelBox): void };
   readonly devices: { try(on: boolean): void; choose(kind: "camera" | "mic" | "speaker", id: string): void; background(mode: CameraBackgroundMode): void; lessNoise(on: boolean): void; messageSound(on: boolean): void; playSound(): void };
   readonly invite: { make(kind: "once" | "many"): void; copy(): void };
-  readonly app: { saveStatus(status: UserStatus): void; furnish(): void; run(tool: Exclude<OfficeTool, "speakToAll">): void; lookAfterSystem(): void; leave(): void; otherOffice(): void; account(tool: AccountTool): void; tool(tool: Exclude<OtherTool, "dance">): void; rejoin(): void; notes(): void; copyRoomLink(): void };
+  readonly app: { saveStatus(status: UserStatus): void; furnish(): void; run(tool: Exclude<OfficeTool, "speakToAll">): void; lookAfterSystem(): void; leave(): void; otherOffice(): void; account(tool: AccountTool): void; tool(tool: Exclude<OtherTool, "dance">): void; rejoin(): void; notes(): void; copyRoomLink: FrameWishes["copyRoomLink"] };
 }
 const BACKGROUND = { real: "off", blurred: "blur", picture: "image" } as const;
 const nothing = () => undefined;

@@ -47,3 +47,14 @@ export function facesPlace(widthPx: number, letters: number, room: FrameRoom, ne
   return need.document || !need.anyPicture ? "slim" : "wide";
 }
 export const facesWidth = (place: FacesPlace, widthPx: number): number => place === "slim" ? FACES_SLIM_PX : place === "wide" ? Math.round(Math.min(FACES_WIDE_PX, widthPx * FACES_WIDE_SHARE)) : 0;
+
+/** Only a landscape phone with little height needs the compact conversation frame. */
+export function isShortPhoneLandscape(room: Pick<FrameRoom, "phone" | "low">, widthPx: number, heightPx: number): boolean {
+  return room.phone && room.low && widthPx > heightPx;
+}
+
+
+/** Tight short portrait phones share the compact controls, while faces keep their portrait arrangement. */
+export function hasCompactPhoneTools(room: Pick<FrameRoom, "phone" | "low" | "tight">, widthPx: number, heightPx: number): boolean {
+  return room.phone && room.low && (room.tight || widthPx > heightPx);
+}

@@ -95,10 +95,11 @@ export function MissedPanel() {
     : <Pages>{missed.items.map((entry) => <ListRow key={entry.id} picture={entry.picture ? <Face picture={entry.picture} /> : <span className="f-round"><Icon name={entry.icon ?? "bell"} /></span>} name={entry.text} sub={entry.sub} after={<time className="f-when">{clock(entry.atMs)}</time>} onPress={() => { if (entry.person) { wishes.choose(entry.person); wishes.open("people"); } }} />)}</Pages>}</Panel>;
 }
 
-const HELP = [["walk", "help.walk", "help.walkHow"], ["chair", "help.chair", "help.chairHow"], ["chair", "help.autoChair", "help.autoChairHow"], ["mic", "help.talk", "help.talkHow"], ["ear", "help.heard", "help.heardHow"], ["search", "help.find", "help.findHow"]] as const satisfies readonly (readonly [IconName, WordKey, WordKey])[];
+const HELP_SHORTCUTS = [["H", "me.goToMyDesk"], ["F", "menu.backToMe"], ["M", "menu.wholeMap"], ["P", "rail.people"], ["R", "rooms.title"]] as const satisfies readonly (readonly [string, WordKey])[];
+const HELP = [["pin", "help.shortcuts", "help.shortcutsHow"], ["walk", "help.walk", "help.walkHow"], ["chair", "help.chair", "help.chairHow"], ["chair", "help.autoChair", "help.autoChairHow"], ["mic", "help.talk", "help.talkHow"], ["ear", "help.heard", "help.heardHow"], ["search", "help.find", "help.findHow"]] as const satisfies readonly (readonly [IconName, WordKey, WordKey])[];
 export function HelpPanel() {
   const say = useWords(), wishes = useWishes(), chair = useFrame((state) => state.map.chairRide !== null);
-  return <Panel title={say("menu.howItWorks")} onClose={() => wishes.open(null)}><Pages count="pages">{HELP.filter(([icon]) => icon !== "chair" || chair).map(([icon, word, how]): ReactNode => <div key={word} className="f-who"><span className="f-round"><Icon name={icon} /></span><span className="f-grow"><strong>{say(word)}</strong><span>{say(how)}</span></span></div>)}</Pages></Panel>;
+  return <Panel title={say("menu.howItWorks")} onClose={() => wishes.open(null)}><Pages count="pages">{HELP_SHORTCUTS.map(([key, word]) => <div key={key} className="f-who"><span className="f-round"><kbd>{key}</kbd></span><strong>{say(word)}</strong></div>)}{HELP.filter(([icon]) => icon !== "chair" || chair).map(([icon, word, how]): ReactNode => <div key={word} className="f-who"><span className="f-round"><Icon name={icon} /></span><span className="f-grow"><strong>{say(word)}</strong><span>{say(how)}</span></span></div>)}</Pages></Panel>;
 }
 
 /** Stands on the map, so mic and camera can still be pressed while it waits. */

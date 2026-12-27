@@ -128,3 +128,9 @@ test("the signature dance toggle stays distinct from a catalog gesture request",
   wishes.gesture("dance");
   assert.deepEqual(log, ['send dance {"toggle":true}', 'send gesture {"id":"dance"}']);
 });
+
+test("room entry keeps the requested walking tab while ordinary booking links keep the default", () => {
+  const {log,wishes} = office();
+  wishes.open("rooms","walk");wishes.open("rooms");
+  assert.deepEqual(log,["ui.open rooms walk","ui.open rooms"]);
+});

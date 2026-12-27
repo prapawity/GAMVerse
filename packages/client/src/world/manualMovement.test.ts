@@ -1,3 +1,5 @@
+import { paceManualTarget, replayManualRuns } from "./manualReplay";
+import { ManualCollision } from "./manualCollision";
 import { PersonSignalFrames } from "./people/personSignals";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -12,6 +14,7 @@ import {
   sequenceBefore,
 } from "./manualMovement";
 import { Map2dPlayerFrames } from "./map2d/map2dPlayerFrames";
+import { smoothAvatarPose } from "./map2d/avatarPoseSmoother";
 const layout = (part: Partial<RoomLayout> = {}) =>
   readRoomLayout({
     version: 1,
@@ -177,12 +180,13 @@ test("predicted paths respect walls and wait at room boundaries until the server
   }
 });
 
-test("irregular rendering replays the acknowledged anchor up to the next sent intent and resolves release only once", () => {
+test("irregular rendering freezes its last presented endpoint and resolves release only once", () => {
   for (const lagMs of [175, 350]) {
     const h = office(),
       speedMps = 6.3,
       stopAtMs = 1200;
     let nextSendAtMs = 0;
+    let lastPresentedX = 0;
     for (let nowMs = 0; nowMs <= 1050; nowMs += 150) {
       for (; nextSendAtMs <= nowMs; nextSendAtMs += 50)
         h.send(forward, nextSendAtMs);
@@ -192,7 +196,7 @@ test("irregular rendering replays the acknowledged anchor up to the next sent in
           Math.floor(knownAtMs / 50)
         ] ?? 0;
       h.news((knownAtMs * speedMps) / 1000, ack);
-      h.draw(nowMs);
+      lastPresentedX = h.draw(nowMs).x;
     }
     for (; nextSendAtMs < stopAtMs; nextSendAtMs += 50)
       h.send(forward, nextSendAtMs);
@@ -203,10 +207,8 @@ test("irregular rendering replays the acknowledged anchor up to the next sent in
     ]!.moveSeq!;
     h.news((knownAtMs * speedMps) / 1000, ack);
     const endpoint = h.draw(1350).x;
-    assert.ok(
-      Math.abs(endpoint - (stopAtMs * speedMps) / 1000) < 0.35,
-      `${lagMs}ms: ${endpoint}`,
-    );
+    assert.equal(endpoint, lastPresentedX, "release cannot invent movement during a skipped render interval");
+    assert.ok(endpoint <= (stopAtMs * speedMps) / 1000);
     h.news(6, ack);
     assert.equal(h.draw(1400).x, endpoint);
     const stopSeq = h.sent.at(-1)!.moveSeq!;
@@ -227,13 +229,13 @@ test("healthy snapshots and direction changes use only current sent intent and t
   const right = h.draw(50).x;
   assert.ok(right >= 0.2 && right < 0.7);
   h.send({ x: 0, z: 1 }, 60);
-  const turned = h.draw(110);
+  const turned = h.draw(126);
   assert.ok(turned.z > 0);
   assert.ok(turned.x >= right - 0.4);
-  h.send({ x: 0, z: 0, facingYaw: Math.PI }, 120);
+  h.send({ x: 0, z: 0, facingYaw: Math.PI }, 140);
   const stopSeq = h.sent.at(-1)!.moveSeq!;
   h.news(turned.x, stopSeq);
-  assert.equal(h.draw(130).manualMoving, false);
+  assert.equal(h.draw(150).manualMoving, false);
 });
 
 test("a missing stop acknowledgment times out and idle presentation returns to authority", () => {
@@ -258,7 +260,7 @@ test("low render rates cannot revive walking after stop correction metadata expi
     const seq = h.sent.at(-1)!.moveSeq!;
     frames.update(new Map([["me", h.draw(620)]]), "me", 0.05);
     const end = frames.players.get("me")!.x;
-    h.news(end + 0.2, seq);
+    h.news(end + 0.63, seq);
     for (let ms = 750; ms < 2200; ms += intervalMs) {
       const seen = h.draw(ms);
       frames.update(new Map([["me", seen]]), "me", 0.05);
@@ -268,7 +270,7 @@ test("low render rates cannot revive walking after stop correction metadata expi
         `${intervalMs}ms frame at ${ms}`,
       );
     }
-    assert.ok(Math.abs(frames.players.get("me")!.x - end - 0.2) < 0.001);
+    assert.ok(Math.abs(frames.players.get("me")!.x - end - 0.63) < 0.001);
   }
 });
 
@@ -548,6 +550,235 @@ test("combined chair replay uses confirmed server mode, ignores sprint, and pres
   assert.equal(chair.people().get("me")?.x, 0, "presentation never changes the authoritative snapshot");
 });
 
+
+test("a tick already included in an acknowledged position is never replayed into a backward release", () => {
+  for (const input of [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }]) {
+    const h = office();
+    const mapFrames = new Map2dPlayerFrames();
+    mapFrames.update(h.people(), "me", 1 / 60);
+    let body = { x: 0, z: 0, rotation: 0 };
+    const present = (ms: number) => {
+      const target = h.draw(ms);
+      const previousMap = { ...mapFrames.players.get("me")! };
+      const previousBody = body;
+      mapFrames.update(new Map([["me", target]]), "me", 1 / 60);
+      body = smoothAvatarPose(body, target, 1 / 60, true);
+      const mapPose = mapFrames.players.get("me")!;
+      assert.ok((mapPose.x - previousMap.x) * input.x + (mapPose.z - previousMap.z) * input.z >= 0, "2D finishes in the travel direction");
+      assert.ok((body.x - previousBody.x) * input.x + (body.z - previousBody.z) * input.z >= 0, "3D body and first-person camera finish in the travel direction");
+    };
+    h.send(input, 0);
+    const end = { x: input.x * 0.315, z: input.z * 0.315 };
+    Object.assign(h.people().get("me")!, end, { lastMoveSeq: 1 });
+    const walking = h.draw(50);
+    present(50);
+    assert.deepEqual({ x: walking.x, z: walking.z }, end, "the acknowledged server tick is the anchor, not an extra step");
+    h.send(stop, 60);
+    assert.deepEqual({ x: h.draw(65).x, z: h.draw(65).z }, end);
+    present(65);
+    Object.assign(h.people().get("me")!, { lastMoveSeq: h.sent.at(-1)!.moveSeq! });
+    assert.deepEqual({ x: h.draw(100).x, z: h.draw(100).z }, end);
+    for (let ms = 100; ms <= 500; ms += 16) present(ms);
+    assert.equal(mapFrames.players.get("me")?.visual.motion, "idle");
+    assert.ok(Math.hypot(body.x - end.x, body.z - end.z) < 0.001);
+    assert.deepEqual({ x: h.people().get("me")!.x, z: h.people().get("me")!.z }, end);
+  }
+});
+
+test("release freezes the last presented prediction instead of replaying a fresh endpoint from a stale snapshot", () => {
+  const h = office();
+  h.send(forward, 0);
+  const shown = h.draw(190);
+  h.send(stop, 210);
+  h.news(0.4, 1);
+  assert.equal(h.draw(220).x, shown.x, "release itself must not add another predicted step");
+  assert.equal(h.draw(220).manualMoving, false);
+});
+
+
+test("unacknowledged tap prediction reserves a tick so delayed release finishes forward, including chairs", () => {
+  for (const rollingChair of [false, true]) {
+    for (const durationMs of [22, 57, 68, 277]) {
+      const h = office();
+      Object.assign(h.people().get("me")!, { rollingChair });
+      const speedMps = rollingChair ? 12.6 : 6.3;
+      h.send(forward, 0);
+      for (let ms = 16; ms < durationMs; ms += 16) {
+        if (ms % 48 === 0) h.send(forward, ms);
+        h.draw(ms);
+      }
+      h.send(stop, durationMs);
+      const released = h.draw(durationMs + 5);
+      // Input can arrive just after a fixed tick. These are the fewest complete
+      // ticks before its delayed stop, while no ACK has reached the browser.
+      const serverEnd = Math.floor(durationMs / 50) * speedMps * 0.05;
+      assert.ok(released.x <= serverEnd + 1e-9, `${durationMs}ms chair=${rollingChair}: ${released.x} exceeds ${serverEnd}`);
+      assert.equal(released.manualMoving, false);
+      h.news(serverEnd, h.sent.at(-1)!.moveSeq!);
+      assert.ok(h.draw(durationMs + 520).x >= released.x);
+    }
+  }
+  const held = office();
+  held.send(forward, 0);
+  assert.ok(held.draw(66).x > 0, "a still-held direction responds within one heartbeat plus a frame");
+});
+
+test("each independent pending tap retains its reserved tick after a restart", () => {
+  for (const rollingChair of [false, true]) {
+    const h = office();
+    Object.assign(h.people().get("me")!, { rollingChair });
+    h.send(forward, 0);
+    h.draw(80);
+    h.send(stop, 90);
+    h.draw(100);
+    h.send(forward, 200);
+    const restarting = h.draw(239);
+    h.send(stop, 240);
+    const end = h.draw(250);
+    const serverEnd = rollingChair ? 0.63 : 0.315;
+    assert.ok(restarting.x <= serverEnd && end.x <= serverEnd, "a later tap cannot spend the earlier tap's reserve");
+    h.news(serverEnd, h.sent.at(-1)!.moveSeq!);
+    assert.ok(h.draw(750).x >= end.x);
+  }
+});
+
+test("irregular pending heartbeats cannot creep beyond a full authoritative wall tick", () => {
+  const h = office(layout({ walls: [{ id: "wstop", axis: "vertical", x: 0, z: 0, length: 10, thickness: 0.2, height: 2.4 }] }));
+  h.news(-0.375, 0);
+  h.draw(0);
+  h.send(forward, 1);
+  const heartbeatTimes = [51, 117, 165, 260, 316, 417, 467, 566, 618, 716, 816, 916, 1016];
+  let command = 0;
+  for (let ms = 17; ms < 1077; ms += 16) {
+    while ((heartbeatTimes[command] ?? Infinity) <= ms) h.send(forward, heartbeatTimes[command++]!);
+    assert.ok(h.draw(ms).x <= -0.375, `wall creep at ${ms}ms`);
+  }
+  h.send(stop, 1077);
+  const end = h.draw(1085).x;
+  h.news(-0.375, h.sent.at(-1)!.moveSeq!);
+  assert.ok(h.draw(1600).x >= end, "the final wall ACK does not pull backward");
+});
+
+test("warm 16ms rendered motion stays steady with 50ms float32 snapshots, including off-center diagonals", () => {
+  for (const rollingChair of [false, true]) for (const diagonal of [false, true]) {
+    const h = office(layout({ dimensions: { width: 250, depth: 250 } }));
+    const start = diagonal ? { x: 60, z: 45 } : { x: 0, z: 0 };
+    const input = diagonal ? { x: Math.cos(0.7), z: Math.sin(0.7) } : forward;
+    Object.assign(h.people().get("me")!, start, { rollingChair });
+    const frames = new Map2dPlayerFrames();
+    let body = { ...start, rotation: 0 };
+    const speedMps = rollingChair ? 12.6 : 6.3;
+    let nextCommandMs = 0;
+    let previousMap = start, previousBody = start;
+    const mapSpeeds: number[] = [], bodySpeeds: number[] = [];
+    for (let ms = 0; ms <= 1800; ms += 16) {
+      while (nextCommandMs <= ms) { h.send(input, nextCommandMs); nextCommandMs += 50; }
+      const tick = Math.floor(ms / 50);
+      h.news(Math.fround(start.x + tick * speedMps * 0.05 * input.x), h.sent[tick]!.moveSeq!);
+      Object.assign(h.people().get("me")!, { z: Math.fround(start.z + tick * speedMps * 0.05 * input.z) });
+      const target = h.draw(ms);
+      frames.update(new Map([["me", target]]), "me", 0.016);
+      body = smoothAvatarPose(body, target, 0.016, true);
+      const mapPose = frames.players.get("me")!;
+      if (ms >= 600) {
+        mapSpeeds.push(((mapPose.x - previousMap.x) * input.x + (mapPose.z - previousMap.z) * input.z) / 0.016);
+        bodySpeeds.push(((body.x - previousBody.x) * input.x + (body.z - previousBody.z) * input.z) / 0.016);
+      }
+      previousMap = { x: mapPose.x, z: mapPose.z };
+      previousBody = body;
+    }
+    for (const speeds of [mapSpeeds, bodySpeeds]) {
+      const mean = speeds.reduce((sum, value) => sum + value, 0) / speeds.length;
+      const cv = Math.sqrt(speeds.reduce((sum, value) => sum + (value - mean) ** 2, 0) / speeds.length) / mean;
+      const change = speeds.slice(1).reduce((sum, value, at) => sum + Math.abs(value - speeds[at]!), 0) / (speeds.length - 1);
+      assert.ok(cv < 0.1, `diagonal=${diagonal} held speed CV=${cv}`);
+      assert.ok(change < speedMps * 0.1, `held speed variation=${change}`);
+      assert.ok(Math.abs(mean - speedMps) < 0.01, "pacing uses real travel speed");
+    }
+  }
+});
+
+test("held pacing never delays a real correction, interrupted frame or room transition", () => {
+  const map = layout();
+  const world = new ManualCollision().world(map, new Map());
+  const own = { x: 0, z: 0 };
+  for (const target of [{ x: 5, z: 0 }, { x: -0.315, z: 0 }, { x: 0.315, z: 0.2 }]) {
+    assert.equal(paceManualTarget(own, target, forward, false, false, map, world, 16), target);
+  }
+  const target = { x: 0.315, z: 0 };
+  assert.equal(paceManualTarget(own, target, forward, false, false, map, world, 500), target);
+  const meetingMap = layout({ zones: [{ id: "meeting", kind: "meeting", name: "Room", x: 2, z: 0, width: 4, depth: 4, color: "#fff" }] });
+  const enter = { x: 1, z: 0 };
+  assert.equal(paceManualTarget({ x: -0.5, z: 0 }, enter, forward, false, false, meetingMap, world, 16), enter);
+});
+
+test("a partial tick never cuts diagonally through the wall's blocked corner", () => {
+  const map = layout({ walls: [{ id: "corner", axis: "vertical", x: 0, z: 0, length: 10, thickness: 0.2, height: 2.4 }] });
+  const world = new ManualCollision().world(map, new Map());
+  const own = { x: -0.375, z: 0 };
+  const input = { x: 1, z: 1 };
+  const commands = [{ atMs: 0, input, ghost: false }, { atMs: 33, input, ghost: false }, { atMs: 74, input, ghost: false }];
+  const partial = replayManualRuns(own, commands, map, world, 99, MANUAL_PREDICTION_LIMIT_MS);
+  assert.deepEqual(partial, own, "blocked full-tick probe forbids fractional corner movement");
+  const full = replayManualRuns(own, commands, map, world, 149, MANUAL_PREDICTION_LIMIT_MS);
+  assert.equal(full.x, own.x);
+  assert.ok(full.z > 0);
+});
+
+
+test("continuous turning with 100ms each-way delay keeps advancing and releases toward the final heading", () => {
+  const h = office();
+  const inputs = Array.from({ length: 33 }, (_, at) => ({ x: Math.cos(at * 0.05), z: Math.sin(at * 0.05) }));
+  const server: { x: number; z: number; ack: number }[] = [{ x: 0, z: 0, ack: 0 }];
+  for (let tick = 1; tick <= 35; tick++) {
+    const previous = server[tick - 1]!;
+    const command = tick - 2;
+    const input = inputs[command];
+    server.push(input ? { x: previous.x + input.x * 0.315, z: previous.z + input.z * 0.315, ack: command + 1 } : previous);
+  }
+  let nextCommand = 0, advancing = 0, observed = 0;
+  let previous = { x: 0, z: 0 };
+  for (let ms = 0; ms <= 1600; ms += 16) {
+    while (nextCommand * 50 <= ms && nextCommand < inputs.length) {
+      h.send(inputs[nextCommand]!, nextCommand * 50);
+      nextCommand++;
+    }
+    const snapshot = server[Math.max(0, Math.floor((ms - 100) / 50))]!;
+    h.news(snapshot.x, snapshot.ack);
+    Object.assign(h.people().get("me")!, { z: snapshot.z });
+    const shown = h.draw(ms);
+    const input = inputs[nextCommand - 1]!;
+    if (ms >= 600) {
+      if ((shown.x - previous.x) * input.x + (shown.z - previous.z) * input.z > 0.001) advancing++;
+      observed++;
+    }
+    previous = shown;
+  }
+  assert.ok(advancing / observed > 0.9, `continuous turning advanced only ${advancing}/${observed} frames`);
+  h.send(stop, 1640);
+  const released = h.draw(1650);
+  const final = server[34]!;
+  h.news(final.x, h.sent.at(-1)!.moveSeq!);
+  Object.assign(h.people().get("me")!, { z: final.z });
+  const confirmed = h.draw(2200);
+  const heading = inputs.at(-1)!;
+  assert.ok((confirmed.x - released.x) * heading.x + (confirmed.z - released.z) * heading.z >= 0, "late turn release cannot reverse the new direction");
+});
+
+test("analog acceleration and gentle direction changes share one reserve, while sharp reversals keep their own", () => {
+  const map = layout();
+  const world = new ManualCollision().world(map, new Map());
+  const commands = [0.2, 0.4, 0.6, 0.8, 1].map((x, at) => ({ atMs: at * 40, input: { x, z: 0 }, ghost: false }));
+  const ramp = replayManualRuns({ x: 0, z: 0 }, commands, map, world, 200, MANUAL_PREDICTION_LIMIT_MS);
+  assert.ok(ramp.x > 0.3, "first-person analog ramp must not collapse to zero prediction");
+  const reverse = replayManualRuns({ x: 0, z: 0 }, [{ atMs: 0, input: forward, ghost: false }, { atMs: 90, input: { x: -1, z: 0 }, ghost: false }], map, world, 130, MANUAL_PREDICTION_LIMIT_MS);
+  assert.ok(reverse.x >= 0 && reverse.x <= 0.315, "a short reversal cannot borrow the outgoing run's reserved tick");
+  const roomMap = layout({ zones: [{ id: "meeting", kind: "meeting", name: "Room", x: 5, z: 0, width: 6, depth: 6, color: "#fff" }] });
+  const turns = Array.from({ length: 12 }, (_, at) => ({ atMs: at * 40, input: { x: Math.cos(at * 0.01), z: Math.sin(at * 0.01) }, ghost: false }));
+  const outside = replayManualRuns({ x: 0, z: 0 }, turns, roomMap, world, 500, MANUAL_PREDICTION_LIMIT_MS);
+  assert.ok(outside.x < 2.1, "continuous turn replay still waits at the meeting entrance");
+});
+
 test("manual takeover of an active automatic chair predicts walking until its first command ACK, without changing the live chair pose", () => {
   const walking = office(), automatic = office(), manualChair = office();
   Object.assign(automatic.people().get("me")!, { rollingChair: true });
@@ -593,4 +824,82 @@ test("a finished automatic journey or a new session cannot turn an idle manual c
     }
     assert.equal(h.draw(100).x, chair.draw(100).x, finish);
   }
+});
+
+for (const event of ["return-to-desk", "auto-move"] as const) {
+  test(`${event} replacement preserves automatic-chair takeover speed before a new started reply`, () => {
+    for (const prepare of [false, true]) {
+      const automatic = office(), walking = office();
+      Object.assign(automatic.people().get("me")!, { rollingChair: true });
+      automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+      if (prepare) automatic.movement.startTravel();
+      automatic.movement.action(automatic.room, event, event === "auto-move" ? { x: 30, z: 0 } : { deskId: "mine" }, 0);
+      for (const h of [automatic, walking]) { h.send(forward, 10); h.send(forward, 70); }
+      assert.equal(automatic.draw(110).x, walking.draw(110).x, `prepare=${prepare}`);
+      assert.equal((automatic.draw(110) as { rollingChair?: boolean }).rollingChair, true, "the old seated snapshot stays authoritative");
+    }
+  });
+}
+
+test("standalone travel preparation keeps an active ride's takeover context but never invents one for a manual chair", () => {
+  const automatic = office(), walking = office(), manualChair = office();
+  for (const h of [automatic, manualChair]) Object.assign(h.people().get("me")!, { rollingChair: true });
+  automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+  for (const h of [automatic, manualChair, walking]) { h.movement.startTravel(); h.send(forward, 10); }
+  assert.equal(automatic.draw(110).x, walking.draw(110).x);
+  assert.equal(manualChair.draw(110).x, walking.draw(110).x * 2);
+});
+
+test("terminal cancellation and reset discard replacement context before genuine manual-chair steering", () => {
+  for (const end of ["terminal", "reset"] as const) {
+    const h = office(), manualChair = office();
+    h.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+    h.movement.action(h.room, "auto-move", { x: 30, z: 0 }, 0);
+    if (end === "terminal") h.movement.journeyStarted({ status: "cancelled" });
+    else h.movement.reset("me");
+    for (const one of [h, manualChair]) { Object.assign(one.people().get("me")!, { rollingChair: true }); one.send(forward, 10); }
+    assert.equal(h.draw(110).x, manualChair.draw(110).x, end);
+  }
+});
+
+
+test("replacement also retains automatic provenance during an already unacknowledged foot takeover", () => {
+  const automatic = office(), walking = office();
+  Object.assign(automatic.people().get("me")!, { rollingChair: true });
+  automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+  for (const h of [automatic, walking]) {
+    h.send(forward, 0);
+    h.draw(100);
+    h.movement.startTravel();
+    h.movement.action(h.room, "auto-move", { x: 30, z: 0 }, 110);
+    h.send(forward, 120);
+  }
+  assert.equal(automatic.draw(220).x, walking.draw(220).x);
+});
+
+test("a matching desk lookup refusal before route selection keeps the previous automatic-chair ride for manual takeover", () => {
+  const automatic = office(), walking = office();
+  Object.assign(automatic.people().get("me")!, { rollingChair: true });
+  automatic.movement.journeyStarted({ status: "started", requestId: "old-ride", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
+  automatic.movement.startTravel();
+  automatic.movement.action(automatic.room, "return-to-desk", { deskId: "mine", requestId: "new-desk" }, 0);
+  automatic.movement.journeyStarted({ status: "unreachable", message: "Desk lookup is busy.", requestId: "new-desk" });
+  for (const h of [automatic, walking]) h.send(forward, 10);
+  assert.equal(automatic.draw(110).x, walking.draw(110).x);
+});
+
+test("a real refused replacement clears the old ride regardless of its request ID, while manual chairs stay manual", () => {
+  for (const requestId of ["new-desk", "different-route"]) {
+    const h = office(), chair = office();
+    h.movement.journeyStarted({ status: "started", requestId: "old-ride", lastMoveSeq: 0 });
+    h.movement.action(h.room, "return-to-desk", { deskId: "mine", requestId: "new-desk" }, 0);
+    h.movement.journeyStarted({ status: "unreachable", aim: "desk", reason: "in-the-way", requestId });
+    for (const one of [h, chair]) { Object.assign(one.people().get("me")!, { rollingChair: true }); one.send(forward, 10); }
+    assert.equal(h.draw(110).x, chair.draw(110).x, requestId);
+  }
+  const manual = office(), chair = office();
+  manual.movement.action(manual.room, "return-to-desk", { deskId: "mine", requestId: "new-desk" }, 0);
+  manual.movement.journeyStarted({ status: "unreachable", message: "Desk lookup is busy.", requestId: "new-desk" });
+  for (const h of [manual, chair]) { Object.assign(h.people().get("me")!, { rollingChair: true }); h.send(forward, 10); }
+  assert.equal(manual.draw(110).x, chair.draw(110).x);
 });

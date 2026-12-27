@@ -96,7 +96,7 @@ test("lazy 2D and 3D frames share chair prediction and signals while interaction
   const room = { connection: { isOpen: true }, send: () => {} };
   movement.send(room, { x: 1, z: 0, sprint: false }, 0, false);
   const moving = read(props, 100);
-  assert.ok(moving.localPlayer!.x > me.x + 1);
+  assert.ok(Math.abs(moving.localPlayer!.x - me.x - 0.63) < 1e-9, "the first 100ms of chair intent reserves one speculative tick");
   assert.equal(moving.authoritativeLocal, me);
   assert.equal(moving.players.get("me")?.thing, "coffee");
   assert.equal(moving.players.get("me")?.gesture?.id, "wave");

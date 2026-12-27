@@ -5,6 +5,8 @@ The single project document: how the code works today and what is still open. Se
 
 ## Current implementation
 
+- The optional macOS client in `apps/macos` uses AppKit and a persistent WKWebView to open one configured HTTPS office. It shares the web client's controls, authenticated API and server authority. Its local build can include a public development CA for that origin only. No server credentials, local certificates or binary builds belong in version control.
+
 - Platform feature switches include `office_creation`, default on; the authenticated create-office API reads the current switch for every request and fails closed if it cannot read it. Only maintainers can change the switch.
 
 Occupied aircraft-style transporters rise an additional 0.65 m visually while using the existing server-authoritative ground movement and collision. Sword waves are cosmetic and do not extend the server-validated melee range.
@@ -132,9 +134,17 @@ Nothing is deleted because it was not used. `infra/housekeeping.ts` runs hourly 
 
 The map carries two version numbers (migration `046`). `config_version` counts saves of the map and decides whether an editor's save is still current. `desks_version` counts changes of desk owners. Their sum orders everything the room sends about the map (`desksVersion` in the `office-map` message), so a claimed desk reaches everybody at once and never makes an unsaved map outdated.
 
-Only the current office owner can use `/offices/:officeId/village` to preview, switch layouts or place a shelf item. The client sends the action, language and preview versions. The server rebuilds the destination using `offices/relocation` and the shared village generator. It checks map, desk, furniture, transfer, membership count and booking inputs under database locks. Existing desk IDs carry live ownership across both layouts. A missing occupied desk or a booked room without sufficient space stops the switch. Undoing a booking cancellation checks availability and capacity again. Changes reach the realtime room after commit.
+For a new Village, the exact selection of 140 people and 10 teams opts into the `ten-teams-fourteen` generator variant in `shared/src/village/tenTeams/`. The choice happens before rounding people per team. Generation without a variant retains the existing layout. The saved meeting floor, desk floor and door geometry identify the two destinations for each team. Each `team-N-table` meeting zone has its own public entrance, lock and voice boundary. Booking capacity comes from placed seats. Desk zones retain their `team-N-office-K` IDs.
 
-Migration 049 keeps a paired history in `app_office_village_archives` for the life of the office. At most 12 village entries can commit per office in a rolling 24 hours. Returning to the original office stays available at that limit. Each switch saves the complete raw source map, furniture, desks and shelf before making the other layout active. Restoring and returning use the latest saved copy of the requested layout. On the first move the server places compatible objects in their own rooms and keeps the rest on **ของจากออฟฟิศเดิม**, including unsupported legacy records. Placing an object from the shelf advances furniture and transfer versions together. The server chooses the position and retains the item if placement fails. Legacy objects with duplicate or missing identifiers get distinct shelf IDs. Objects with notes or other interactions have first choice of free desk space. Migration 050 keeps the ordinary map and furniture revision lists, their retention rules and set-aside work separate for each layout. Restore checks the active layout and version again so an earlier dialog cannot replace the furniture on a different map.
+The creation dialog keeps one seed for the preview and submission of a draft. Renaming a team updates the visible name without rebuilding the geometry on every keystroke. On a saved paired village, display names for directions, signs and bookings come from `client/src/tenTeamLabels.ts`. They share team numbers and leave persisted room IDs and user names unchanged. Office and meeting signs are anchored to their own floors.
+
+Only the current office owner can use `/offices/:officeId/village` to preview, switch layouts or place a shelf item. The server rebuilds the destination in `offices/relocation` under database locks and compares map, desk, furniture, transfer, membership count and booking inputs. For `expand` and `history`, a preview key binds the chosen action and archive to the office, actor, language, versions, seat requirements and computed preview. The server checks it again before committing. A blocked preview reports the affected people, teams, desks or bookings and has no confirmation key. A missing occupied desk or a booked room with insufficient space stops the switch. Undoing a booking cancellation checks availability and capacity again. Changes reach the realtime room after commit.
+
+The ten-team planner groups existing desks by their house floors or generated team IDs. It preserves desk IDs and current claims, assigns excess desks to free slots and keeps reserved meeting IDs on rooms with sufficient seats. Paired meeting floors identify rooms whose IDs came from another map. The preview lists rooms left behind and objects going to **ของจากออฟฟิศเดิม**. Placement gives priority to items with notes or other interactions. Unsupported records stay on the shelf, and duplicate or missing identifiers get distinct shelf IDs. Placing an item advances the furniture and transfer versions together. Failed placements leave it on the shelf.
+
+Migrations 049 and 051 keep the full raw map, furniture, desks and shelf of each layout before a switch in `app_office_village_archives`. The office owner can preview the last layout or any earlier saved version belonging to this office. The server projects current claims onto the selected layout. Legacy restore and return still use the latest opposite layout. The limit is 12 changes per office in a rolling 24 hours, including copies between original layouts. A village can always return to the original, and the first undo immediately following expansion remains available at the limit.
+
+Migrations 050 and 051 separate ordinary map and furniture revisions, drafts and set-aside work by layout. The first layout keeps its original editing history even when the office was created as a village. A move to the ten-team layout uses `ten-teams`, distinct from `village` and `original`. Restore checks the active layout and version again so an earlier dialog cannot replace furniture on a different map.
 
 The HTTP and realtime map projections expose the active layout in `config.layoutKind`. Furniture reads expose it on the response. A missing marker means the original office, including for older clients and offices created directly as villages. Drafts keep the layout they came from. Map and furniture saves, including batched operations, check it after taking the map lock. A mismatch returns HTTP 409 with `layout-changed` without offering a cross-layout merge. Set-aside work remains in the history of its source layout.
 
@@ -164,6 +174,9 @@ Journeys. A press on the ground, Go to, Ask to come, Meet, walking to a seat and
   temporary rolling chair unless the person is driving. The speed comes from `shared/src/travelSpeed.ts` at exactly twice the
   walking pace. No long-walk boost is added. A trip to a person or a meeting still uses the existing pace, up to 2.5 times
   walking speed for long trips. Following and driving keep their own speeds.
+- `ui/office/useMapShortcuts.ts` routes map keys through the same actions as the frame buttons. The map, Menu and H share
+  the same desk request through `JourneyTracker`. Choosing another destination replaces that request immediately. The room
+  resolves the current location and owner from the desk id. No shortcut claims a desk.
 - **Answers:** each press carries a `requestId`, repeated in every `auto-move-status`; the page ignores answers to older presses.
   Reasons and all words are in `shared/src/journeys.ts` (`JOURNEY_WORDS`) and `shared/src/meetOffers.ts` (`MEET_WORDS`), ready
   for the language table. `client/src/ui/journeys/journeyLine.ts` decides the one sentence and the one button on the screen.
@@ -178,6 +191,28 @@ Journeys. A press on the ground, Go to, Ask to come, Meet, walking to a seat and
 - **Arriving:** `shared/src/arrivalPlaces.ts` places people side by side, 1.5 m apart.
 - **Load:** 100 people at desks who press Go to at one moment: all arrive (half within 8 s, 95 % within 9.5 s), tick p95 22 ms of 50 ms,
   the same as 100 people walking with the keyboard.
+
+**Ten-team village load check.** On 27 December 2026 (Bangkok), the [local Compose trial](README.md#testing-the-village-with-140-people)
+used an M2 Max with 32 GB of memory, a 12-core, 16 GB Docker VM, Chrome 159 and the seed 7 village. One office held the same
+140 Colyseus clients for both 15-minute intervals. The test entrypoint records occupied ticks from `realtimeRuntimeMetrics`
+without changing the production server. Tick duration measures simulation work inside `OfficeRoom.step()`. The separate
+`broadcastPatch()` measurement covers encoding and sending state updates. The gap measures time between tick starts at 20 Hz.
+
+| Phase | Occupied ticks | Simulation p95 | Simulation max | Start gap p95 | Start gap max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Square | 18,008 | 13.85 ms | 28.00 ms | 53.73 ms | 103.25 ms |
+| Travel and voice setup | 489 | 24.98 ms | 54.68 ms | 54.92 ms | 101.19 ms |
+| Ten meetings | 18,000 | 7.24 ms | 23.86 ms | 53.73 ms | 101.51 ms |
+
+One group of 14 walked each second, rotating through all ten teams. Each input lasted 300 ms at half strength.
+Across 12,586 walks the time from input to the first replicated position change was 63.85 ms at the median and 94.90 ms at p95.
+All 140 requested their seats together and reached the correct seat and voice zone within 8.44 seconds. The raw tick log
+showed three simulation steps of 50 ms or more, all during the 24.40 seconds of travel and voice setup. Every phase met the
+goal of p95 simulation time under 50 ms.
+
+Ten Chrome processes each ran 14 LiveKit clients. Two people per meeting published distinct synthetic tones. All 260 routes
+delivered packets and decoded the expected signal at each of 180 five-second checks, with no unexpected identities, drops
+or reconnections. These local samples cannot rule out shorter gaps or predict rendering on 140 devices or remote network quality.
 
 Following a person. Each room has one `offices/followPeople.ts` instance. It owns the active pairs, their notifications and when
 to request a fresh route. The room still admits route work, supplies current access and collision rules, runs the search and moves
@@ -209,6 +244,8 @@ The 3D world keeps one renderer across pause and ordinary UI updates. The prop e
 The browser sends movement intent. The server simulates movement at a fixed interval, validates paths and collision, and broadcasts player state. Office zones and proximity groups are computed from server-owned positions. Automatic travel is described under Journeys. Bed props reuse the authoritative seat assignment and occupancy path, with one sleeping anchor on single and bunk beds and two on double beds; the client renders those assignments as lying down. The client normalizes VRM 0 avatar facing in its shared loader so world, preview and 2D sprites agree; third-person heading lock uses 45-degree A/D turns and treats S as a single turn-around followed by forward movement.
 
 Space triggers a short jump in 3D camera modes when gameplay has keyboard focus. The realtime room validates the request, rejects seated or driving players, rate-limits repeated jumps, and broadcasts the event. Clients animate avatar height and the first-person camera without changing server-owned ground position or collision; 2D mode has no jump.
+
+For manual movement, `world/manualMovement.ts` predicts only input the server has yet to acknowledge. `world/manualReplay.ts` reserves one simulation tick for each continuous movement. Gentle turns share that allowance. Stopping or changing direction by 90° or more starts a new movement. It uses the room’s shared tick interval, movement delta and collision rules. While a key is held, ordinary position updates are paced at the current travel speed. On release the browser holds the last presented target until the server confirms the stop or the prediction timeout expires. The 2D and 3D views settle toward the server position with the walking animation off.
 
 First-person state is shared through an OfficeApp-owned ref passed into WorldCanvas alongside camera yaw. FPP input includes a validated optional facing yaw (camera yaw plus π), including stationary aim updates through the existing input send gate. The server applies aim only to on-foot, unseated orientation; movement, seat and vehicle positions remain authoritative. Rendered avatar turns use shared shortest-angle interpolation. Entering FPP keeps the yaw, height, distance and zoom of the map camera, and leaving gives them back.
 
@@ -315,6 +352,21 @@ The campus is a crewed ship in deep space .
 ### Current limitations and verification boundary
 
 Isolated authenticated three-profile browser checks with synthetic accounts and LiveKit verified camera-off rosters, virtual camera/microphone publishing, remote decoding, availability suppression and presentation changes without reconnecting. Production-component map fixtures covered up to 100 players. P13/P14 public-conversation and invitation checks passed. P15 checks verified locked entry, scoped knocks, admission/revocation, muted re-admission, stale-grant denial and actual old-JWT isolation to an abandoned empty room. Ten-minute wall-clock expiry and forced media-admin failure have focused test coverage but were not browser-simulated. Full reference parity, real hardware and live spotlight-revocation measurements remain pending. The existing Compose HTTPS certificate path remains unverified; the isolated loopback QA stack does not establish public deployment, external media/TURN reachability, multi-host scaling, restore drills or security-audit acceptance. Historical notes below can mention earlier unimplemented plans or older file paths; use the current source and this section for the present architecture.
+
+Two Chrome profiles in the ten-team village trial saw the same ten reservations for 14 people each. The server refused
+both a duplicate booking and a request for 15 people.
+Both profiles received audio in the same meeting. After the users went to separate meetings, neither profile received
+the other's audio. The visitor reconnected on the same session, returned to the correct voice zone and could reach the
+desks beside a locked meeting room. Unlocking the door let the visitor enter.
+
+Separate owner and member checks covered moving a Campus, a new village, a previously moved village and a restored office
+on a test database. The browser checks used synthetic media and simulated phone screens.
+
+The [load trial](https://github.com/prapawity/GAMVerse/pull/81) used 140 automated clients on one Mac for 15 minutes
+in the square and then 15 minutes in ten meetings of 14. All 140 arrived at their assigned seats. Nobody disconnected.
+The p95 simulation time stayed under 50 ms in both intervals. Ten Chrome processes hosted 14 voice connections
+each. Two participants per room sent test tones to the other 13. All 260 audio paths passed, with no audio from another
+room in the samples. This trial did not measure rendering on 140 devices.
 
 ## Open work
 

@@ -38,13 +38,21 @@ const NOTHING: JourneyView = { active: false, destination: null, news: null, pro
 export class JourneyTracker {
   private asked: string | undefined;
   private walking: string | undefined;
+  private deskId: string | undefined;
   private value = NOTHING;
 
   get view(): JourneyView { return this.value; }
 
-  ask(requestId: string, destination: Position | null): void {
+  goingToDesk(deskId: string): boolean {
+    return this.value.active && (this.deskId === deskId || (this.value.news?.kind === "walking" && this.value.news.aim === "desk"));
+  }
+
+  ask(requestId: string, destination: Position | null, deskId?: string): boolean {
+    if (deskId && this.goingToDesk(deskId)) return false;
+    this.deskId = deskId;
     this.asked = requestId;
     this.value = { active: true, destination, news: { kind: "searching" }, problem: false, endsInMs: ANSWER_TIMEOUT_MS };
+    return true;
   }
 
   receive(payload: unknown): boolean {
@@ -53,6 +61,7 @@ export class JourneyTracker {
     if (this.asked ? payload.requestId !== this.asked : !started && payload.requestId !== this.walking) return false;
     this.asked = undefined;
     this.walking = started ? payload.requestId : undefined;
+    if (!started || payload.aim && payload.aim !== "desk") this.deskId = undefined;
     const news = newsOf(payload);
     if (started) this.value = { active: true, destination: payload.destination ?? this.value.destination, news, problem: false, endsInMs: null };
     else if (news === null) this.value = NOTHING;
@@ -66,12 +75,13 @@ export class JourneyTracker {
     if (this.asked) this.value = { ...NOTHING, news: { kind: "noAnswer" }, problem: true };
     else if (!this.value.active && !this.value.problem) this.value = NOTHING;
     this.asked = undefined;
+    this.deskId = undefined;
   }
 
   close(): void { if (!this.value.active) this.value = NOTHING; }
 
   reset(): void {
-    this.asked = this.walking = undefined;
+    this.asked = this.walking = this.deskId = undefined;
     this.value = NOTHING;
   }
 }

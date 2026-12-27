@@ -1,4 +1,6 @@
 import { FLOOR_LOOKS, groundHeight, type RoomLayout, type RoomLayoutWall } from "@gammyverse/shared";
+import { personSettings } from "../../settings/browserSettings";
+import { tenTeamLabels, tenTeamPlaces, meetingSignLabel } from "../../tenTeamLabels";
 import { groupTeamZones } from "../../teamZones";
 
 // Finds the houses of a map: floors with walls around them. Only they get a roof.
@@ -8,7 +10,7 @@ import { groupTeamZones } from "../../teamZones";
  * one. A house with wings or a bay has several, all with the same `building`.
  */
 export type House = { building: number; x: number; z: number; width: number; depth: number; baseY: number; topY: number; rooms: number; shared: boolean };
-export type HouseDoor = { x: number; z: number; /** Direction out of the house: one of ±x, ±z. */ out: readonly [number, number]; widthM: number; topY: number; wallThicknessM: number; label: string; open: boolean };
+export type HouseDoor = { x: number; z: number; /** Direction out of the house: one of ±x, ±z. */ out: readonly [number, number]; widthM: number; topY: number; wallThicknessM: number; label: string; labels?: Readonly<Record<"th" | "en", string>>; open: boolean };
 type Rect = { left: number; right: number; top: number; bottom: number };
 type Room = Rect & { baseY: number; topY: number; shared: boolean };
 
@@ -99,8 +101,8 @@ export function houseAt(houses: readonly House[], { x, z }: { x: number; z: numb
 export const buildingAt = (houses: readonly House[], at: { x: number; z: number }): number => houses[houseAt(houses, at)]?.building ?? -1;
 
 /** The name people know a place by: the team whose desks are there, or else the largest named room. */
-export function placeName(layout: Pick<RoomLayout, "zones">, x: number, z: number, house: readonly Rect[]): string {
-  for (const team of groupTeamZones(layout.zones).teams) if (house.some((part) => team.x > part.left && team.x < part.right && team.z > part.top && team.z < part.bottom)) return team.label;
+export function placeName(layout: Pick<RoomLayout, "zones"> & Partial<Pick<RoomLayout, "floors">>, x: number, z: number, house: readonly Rect[]): string {
+  for (const team of groupTeamZones(layout.zones, layout.floors).teams) if (house.some((part) => team.x > part.left && team.x < part.right && team.z > part.top && team.z < part.bottom)) return team.label;
   const here = layout.zones.filter((zone) => { const rect = rectOf(zone); return x > rect.left - 0.6 && x < rect.right + 0.6 && z > rect.top - 0.6 && z < rect.bottom + 0.6; }).sort((a, b) => b.width * b.depth - a.width * a.depth);
   return here[0]?.name ?? "";
 }
@@ -108,6 +110,12 @@ export function placeName(layout: Pick<RoomLayout, "zones">, x: number, z: numbe
 /** The doors that lead out of the houses, each with the name of the place behind it. */
 export function houseDoors(layout: RoomLayout, houses: readonly House[]): HouseDoor[] {
   const walls = new Map(layout.walls.map((wall) => [wall.id, wall]));
+  const english = new Map(tenTeamLabels(layout, "en")), thai = new Map(tenTeamLabels(layout, "th"));
+  const meetingAliases = new Map(tenTeamPlaces(layout).map(place => [`${place.teamId}-table`, place.meetingId]));
+  for (const place of tenTeamPlaces(layout)) if (place.meetingZone) {
+    english.set(place.meetingId, meetingSignLabel(place.number, 0, "en", true));
+    thai.set(place.meetingId, meetingSignLabel(place.number, 0, "th", true));
+  }
   return layout.doors.flatMap((door): HouseDoor[] => {
     const wall = walls.get(door.wallId);
     if (!wall) return [];
@@ -117,7 +125,11 @@ export function houseDoors(layout: RoomLayout, houses: readonly House[]): HouseD
       const edge = flat ? near(z, rect.top, WALL_REACH_M) || near(z, rect.bottom, WALL_REACH_M) : near(x, rect.left, WALL_REACH_M) || near(x, rect.right, WALL_REACH_M);
       if (!inside || !edge) continue;
       const out: readonly [number, number] = flat ? [0, Math.sign(z - house.z) || 1] : [Math.sign(x - house.x) || 1, 0];
-      return [{ x, z, out, widthM: door.width, topY: house.topY, wallThicknessM: wall.thickness, label: placeName(layout, x - out[0] * 0.8, z - out[1] * 0.8, houses.filter((part) => part.building === house.building).map(rectOf)), open: door.kind === "opening" }];
+      const id = door.id.endsWith("-door-front") ? door.id.slice(0, -"-door-front".length) : door.id.endsWith("-table-door-s") ? door.id.slice(0, -"-door-s".length) : "";
+      const shownId = meetingAliases.get(id) ?? id;
+      const labels = english.has(shownId) ? { en: english.get(shownId)!, th: thai.get(shownId)! } : undefined;
+      const fallback = placeName(layout, x - out[0] * 0.8, z - out[1] * 0.8, houses.filter((part) => part.building === house.building).map(rectOf));
+      return [{ x, z, out, widthM: door.width, topY: house.topY, wallThicknessM: wall.thickness, ...(labels ? { labels } : {}), get label() { return labels?.[personSettings.shown().language] ?? fallback; }, open: door.kind === "opening" }];
     }
     return [];
   });

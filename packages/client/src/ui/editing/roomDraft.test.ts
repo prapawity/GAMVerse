@@ -50,3 +50,20 @@ test("the door of a room at the edge moves to a side where people can get in, an
   const left = removeRoom(two, "r");
   assert.deepEqual([left.zones.map((zone) => zone.id), left.walls.length, left.doors.length], [["other"], 4, 1]);
 });
+
+test("deleting a numbered team meeting removes its walls and doors and keeps its separate team destination", async () => {
+  const { generateVillage, TEN_TEAM_VILLAGE_VARIANT } = await import("@gammyverse/shared");
+  const { walkablePlaces } = await import("../places/walkablePlaces");
+  const { layout } = generateVillage({ teamCount: 10, peoplePerTeam: 14, variant: TEN_TEAM_VILLAGE_VARIANT, seed: 7 });
+  assert.equal(layout.walls.filter(wall => wall.id.startsWith("team-1-table-")).length, 4);
+  const changed = removeRoom(layout, "team-1-table");
+  assert.equal(changed.zones.some(zone => zone.id === "team-1-table"), false);
+  assert.equal(changed.walls.some(wall => wall.id.startsWith("team-1-table-")), false);
+  assert.equal(changed.doors.some(door => door.id.startsWith("team-1-table-") || door.wallId.startsWith("team-1-table-")), false);
+  assert.ok(changed.zones.some(zone => zone.id === "team-1-office-1"));
+  const places = walkablePlaces(changed);
+  assert.equal(places.find(place => place.id === "team-1")?.kind, "team");
+  assert.equal(places.some(place => place.id === "team-1-table"), false);
+  const withoutMeetings = Array.from({ length: 10 }, (_, index) => `team-${index + 1}-table`).reduce(removeRoom, layout);
+  assert.equal(walkablePlaces(withoutMeetings).filter(place => place.kind === "team").length, 10);
+});

@@ -214,6 +214,8 @@ export const STEPS = {
   "help.autoChairHow": { th: "ตัวละครจะนั่งเก้าอี้ไปเอง", en: "You roll there automatically" },
   "help.talk": { th: "คุยกับคนอื่น", en: "Talk with others" },
   "help.talkHow": { th: "เดินเข้าไปใกล้ แล้วเปิดไมค์", en: "Walk up to them and turn on the mic" },
+  "help.shortcuts": { th: "ปุ่มลัดบนแผนที่", en: "Map shortcuts" },
+  "help.shortcutsHow": { th: "ปิดเมนูหรือออกจากช่องพิมพ์ก่อน", en: "Exit menus and text fields first." },
   "help.find": { th: "หาคน", en: "Find somebody" },
   "help.findHow": { th: "กด ผู้คน แล้วพิมพ์ชื่อ", en: "Press People and type the name" },
   "help.heard": { th: "ใครได้ยินฉัน", en: "Who hears me" },

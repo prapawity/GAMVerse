@@ -248,8 +248,8 @@ test("a blocked route releases its automatic chair while searching again and aft
     assert.ok(player.x < 0);
   }));
 
-test("Shift during a ride also withdraws the delayed return-to-desk request", () =>
-  withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 }, zones: [
+test("an accepted Shift from standing or riding withdraws a delayed return-to-desk request", async () => {
+  for (const riding of [false, true]) await withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 }, zones: [
     { id: "desk-zone", kind: "private", ownerUsername: "ann", name: "Desk", x: 15, z: 0, width: 6, depth: 6, color: "#fff" },
   ] }, people: { ann: { x: -20, z: 0 } } }, async kit => {
     const deskId = "00000000-0000-4000-8000-000000000002";
@@ -258,15 +258,21 @@ test("Shift during a ride also withdraws the delayed return-to-desk request", ()
       finish = () => resolve({ desk: { id: deskId, officeId: "office", zoneId: "desk-zone", ownerUsername: "ann" }, zone: { id: "desk-zone", kind: "private", ownerUsername: "ann", name: "Desk", x: 15, z: 0, width: 6, depth: 6, color: "#fff" } });
     }));
     const player = kit.player("ann");
-    await kit.say("ann", "auto-move", { x: 20, z: 0 });
-    assert.equal(player.rollingChair, true);
+    if (riding) await kit.say("ann", "auto-move", { x: 20, z: 0 });
+    assert.equal(player.rollingChair, riding);
     await kit.say("ann", "return-to-desk", { deskId });
+    await kit.tick(0.25);
+    const stoppedX = player.x;
     await kit.say("ann", "rollingChair", { toggle: true });
+    assert.equal(player.rollingChair, !riding);
+    await kit.tick(1.55);
+    assert.equal(player.x, stoppedX, "Shift leaves the person still while the lookup runs");
     finish(); await kit.settle(); await kit.tick(0.7);
-    assert.equal(player.rollingChair, false);
+    assert.equal(player.rollingChair, !riding);
     assert.equal(kit.internals.journeys.has("ann"), false);
-    assert.equal(player.x, -20, "a late desk lookup cannot restart the stopped ride");
-  }));
+    assert.equal(player.x, stoppedX, "a late desk lookup cannot start travel after Shift");
+  });
+});
 
 test("following during an automatic ride returns to following without a chair", () =>
   withWalkRoom({ layout: { dimensions: { width: 80, depth: 60 } }, people: { ann: { x: -20, z: 0 }, bob: { x: 0, z: 5 } } }, async kit => {
@@ -296,4 +302,41 @@ test("a long clicked route stays driving with no automatic chair", () => {
     assert.ok(player.vehicleId);
     assert.equal(player.rollingChair, false);
   });
+});
+
+test("only an accepted chair state change cancels stale travel", () => {
+  const player = new PlayerState();
+  player.presence = "online";
+  let busy = false;
+  let cancelled = 0;
+  let send!: (client: { sessionId: string }, payload: unknown) => void;
+  registerRollingChairMessages({ onMessage: (_event, handler) => { send = handler; } }, {
+    player: id => id === "ann" ? player : undefined,
+    busy: () => busy,
+    cancelTravel: () => { cancelled++; },
+  });
+  const request = (payload: unknown) => send({ sessionId: "ann" }, payload);
+  request({ seated: false });
+  assert.equal(cancelled, 0, "an already standing request leaves navigation alone");
+  request({ seated: true });
+  assert.equal(player.rollingChair, true);
+  assert.equal(cancelled, 1);
+  request({ seated: true });
+  assert.equal(cancelled, 1, "a duplicate explicit request has no cancellation side effect");
+  request({ seated: false });
+  assert.equal(player.rollingChair, false);
+  assert.equal(cancelled, 2);
+  request({ seated: false });
+  for (const blocked of ["journey or follow", "vehicle", "fixed seat", "offline"] as const) {
+    busy = blocked === "journey or follow";
+    player.vehicleId = blocked === "vehicle" ? "car" : "";
+    player.sittingPropId = blocked === "fixed seat" ? "seat" : "";
+    player.presence = blocked === "offline" ? "reconnecting" : "online";
+    request({ toggle: true });
+    assert.equal(player.rollingChair, false, blocked);
+    assert.equal(cancelled, 2, "a refused request keeps existing travel intact");
+  }
+  request({ seated: "true" });
+  send({ sessionId: "stranger" }, { toggle: true });
+  assert.equal(cancelled, 2);
 });

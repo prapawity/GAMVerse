@@ -18,7 +18,7 @@ export function registerRollingChairMessages(room: ChairRoom, state: ChairState)
     if (!player || player.presence !== "online") return;
     const seated = "toggle" in payload ? !player.rollingChair : payload.seated;
     if (seated && !canSitOnRollingChair(player, state.busy(client.sessionId))) return;
-    if (!seated && player.rollingChair) state.cancelTravel?.(client.sessionId);
+    if (seated !== player.rollingChair) state.cancelTravel?.(client.sessionId);
     player.rollingChair = seated;
     if (seated) {
       player.dancing = false;

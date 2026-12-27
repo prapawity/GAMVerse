@@ -202,6 +202,21 @@ pnpm test
 
 `pnpm dev` starts the three application processes but does not start PostgreSQL, LiveKit, or the Caddy routing/TLS profile. Use Compose for the full office experience. The root `pnpm test` script runs the shared-package and client connection, camera, and Gather feature tests; the server package also has its own test script. Server tests named `*.pg.test.ts` need a PostgreSQL server and are skipped without one: set `GAMVERSE_TEST_DATABASE_URL` to a role that may create databases. Each file makes a throwaway database and removes it.
 
+### Testing the village with 140 people
+
+Run this separately from your regular office. It uses Docker Compose with `!override` support, Chrome, and the workspace dependencies above. It needs free loopback ports 15173, 12567, 17880, 7881 (TCP) and 7882 (UDP). The last two may already belong to another LiveKit instance.
+
+```sh
+npm install --prefix .loadtest --no-save --package-lock=false --ignore-scripts playwright-core@1.66.1
+sh scripts/village-load-test/stack.sh start
+sh scripts/village-load-test/stack.sh run
+sh scripts/village-load-test/stack.sh stop
+```
+
+The separate `gamverse-ten-qa` project uses a test database named `gamverse_10x14_test`. Each run creates one office and 140 test accounts. Stopping keeps the data. Run once per fresh start so registrations stay within the normal per-process rate limits. For a short setup check, use `smoke` in place of `run` (30 seconds per phase).
+
+The full run lasts a little over half an hour. The same 140 sessions spend 15 minutes moving in groups in the square, then 15 minutes in ten meetings. Two synthetic speakers in each room send distinct tones. No microphone, camera or audible playback is needed. The terminal reports movement delay, server tick time and received audio separately. This measures the local stack. It does not measure a remote network or rendering on 140 devices.
+
 ## CI and releases
 
 - Every pull request and push to `main` runs `pnpm build` and the shared, client and server test suites; both must pass.

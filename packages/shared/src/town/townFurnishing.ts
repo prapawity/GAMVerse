@@ -1,4 +1,3 @@
-import { roomPropDefinition } from "../roomLayout.js";
 import { propPlacementIssue } from "../propPlacementRules.js";
 import type { MapPen, Turn } from "../village/mapPen.js";
 
@@ -86,14 +85,6 @@ export function furnishTown(map: MapPen, people: number): void {
     }
     put("gv-bench-park-honey", -46, z - side * 4);
     put("gv-street-lamp-black", -35, z - side * 4);
-  }
-  // Parking bays already have lines and a clear driving aisle. Cars occupy alternating bays.
-  for (const parking of map.floors.filter(item => /^town-parking-\d+-/.test(item.id) && !item.id.includes("line"))) {
-    for (const dx of [-4.5, 1.5]) {
-      const asset = dx < 0 ? "car-sedan" : "car-taxi", def = roomPropDefinition(asset)!;
-      const prop = { id: `town-car-${map.props.length}`, asset, x: parking.x + dx, z: parking.z - 4, rotation: 0, collision: true, width: def.width, depth: def.depth };
-      if (!propPlacementIssue(prop, map)) map.props.push(prop);
-    }
   }
   for (const team of map.floors.filter(item => /^town-team-\d+-court$/.test(item.id))) {
     for (let x = team.x - team.width / 2 + 3; x < team.x + team.width / 2 - 2; x += 5) put("gv-planter-long-mixed-white", x, team.z);

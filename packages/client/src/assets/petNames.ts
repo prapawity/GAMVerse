@@ -8,7 +8,7 @@ const NAMES: Readonly<Record<string, string>> = {
   "gobkit-pet-minion-a01": "Leaf sprite", "gobkit-pet-minion-a02": "Autumn sprite", "gobkit-pet-minion-b01": "Horned imp", "gobkit-pet-minion-b02": "Finned imp",
   "gobkit-pet-minion-c01": "Pink slime", "gobkit-pet-minion-c02": "Blue slime", "gobkit-pet-minion-d01": "Moss golem", "gobkit-pet-minion-d02": "Crystal golem",
 };
-const PACK = /^(animal-|quaternius-monster-|gobkit-pet-(?:animal006-|animalb-|animal-|dino-|bird-|farm-)?)/;
+const PACK = /^(pet-|animal-|quaternius-monster-|gobkit-pet-(?:animal006-|animalb-|animal-|dino-|bird-|farm-)?)/;
 
 export function petLabel(id: string): string {
   const words = id.replace(PACK, "").replaceAll("-", " ");

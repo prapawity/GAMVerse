@@ -15,7 +15,7 @@ export function registerJourneyMessages(room: MessageRoom, commands: JourneyComm
   const refuse = (client: JourneyClient) => client.send(JOURNEY_STATUS_EVENT, { status: "unreachable" });
   room.onMessage("auto-move", (client, payload) => {
     if (!isValidAutoMoveInput(payload)) return refuse(client);
-    commands.travel(client.sessionId, { kind: "place", at: { x: payload.x, z: payload.z } }, { requestId: payload.requestId });
+    commands.travel(client.sessionId, { kind: "place", at: { x: payload.x, z: payload.z }, doubleClick: payload.doubleClick === true }, { requestId: payload.requestId });
   });
   room.onMessage("auto-move-to-player", (client, payload) => {
     if (!isValidTargetPlayerInput(payload)) return refuse(client);

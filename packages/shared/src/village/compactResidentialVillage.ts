@@ -17,7 +17,6 @@ export function compactResidentialVillage(inputs: TownInputs) {
   layout.zones = layout.zones.map(zone => ({ ...zone, id: rename(zone.id), name: zone.id === "town-square" ? inputs.language === "th" ? "ลานหมู่บ้าน" : "Village square" : zone.name.replace("Town Hall", "Village hall").replace("City park", "Village park") }));
   layout.walls = layout.walls.map(wall => ({ ...wall, id: rename(wall.id), ...(wall.finish === "concrete" || wall.finish === "brick" ? { finish: "wood" as const, color: "#bd936a" } : {}) }));
   layout.doors = layout.doors.map(door => ({ ...door, id: rename(door.id), wallId: rename(door.wallId) }));
-  layout.props = layout.props.filter(prop => !prop.id.startsWith("town-car-"));
   const pen = new MapPen(), { width, depth } = layout.dimensions!;
   let count = 0;
   for (let z = -depth / 2 + 5; z < depth / 2 - 4; z += GARDEN_PITCH_M) for (let x = -width / 2 + 5; x < width / 2 - 4; x += GARDEN_PITCH_M) {

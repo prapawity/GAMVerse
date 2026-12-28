@@ -141,7 +141,7 @@ export const EDITING = {
   "room.delete": { th: "ลบห้องนี้", en: "Delete room" },
   "outside.kind": { th: "ประเภทวัตถุ", en: "Object type" },
   "outside.parts": { th: "ถนน ต้นไม้", en: "Roads and trees" },
-  "outside.cars": { th: "รถ เรือ", en: "Vehicles" },
+  "outside.cars": { th: "สัตว์ขี่", en: "Mounts" },
   "outside.houses": { th: "อาคาร", en: "Buildings" },
   "outside.placed": { th: "ที่วางแล้ว", en: "Placed objects" },
   "outside.find": { th: "ค้นหา", en: "Search" },

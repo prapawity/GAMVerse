@@ -33,7 +33,7 @@ test("2D and 3D share one E/G listener that ignores shortcuts and typing, and re
     const remove = listenForOfficeKeys(
       target,
       () => props,
-      () => ({ vehicleId: "vehicle-speedster", propId: "parked" }),
+      () => ({ vehicleId: "mount-horse", propId: "parked" }),
     );
     const key = (code: string, changes: object = {}) => listeners.get("keydown")?.({ code, preventDefault() {}, ...changes });
     for (const code of ["KeyG", "KeyE"]) {
@@ -54,7 +54,7 @@ test("2D and 3D share one E/G listener that ignores shortcuts and typing, and re
     }
     assert.deepEqual(events, []);
     key("KeyE");
-    me.vehicleId = "vehicle-speedster";
+    me.vehicleId = "mount-horse";
     key("KeyE");
     key("KeyG");
     key("KeyG");
@@ -63,7 +63,7 @@ test("2D and 3D share one E/G listener that ignores shortcuts and typing, and re
     listeners.get("blur")?.({});
     key("KeyG");
     remove();
-    assert.deepEqual(events, [["vehicle-speedster", "parked"], ["", undefined], true, false, true, false, true, false]);
+    assert.deepEqual(events, [["mount-horse", "parked"], ["", undefined], true, false, true, false, true, false]);
     assert.equal(listeners.size, 0);
   } finally {
     if (before) Object.defineProperty(globalThis, "HTMLElement", before);

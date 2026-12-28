@@ -32,3 +32,11 @@ test("the front of a chair covers whoever sits on it, and only then", () => {
   assert.equal(free.filter((what) => what !== "Ann").length + 1, taken.filter((what) => what !== "Ann").length, "one more picture");
   assert.equal(taken.indexOf("Ann"), taken.length - 2, taken.join(" "));
 });
+
+test("a mounted creature draws once behind its elevated rider without a seat-front overlay", () => {
+  const mount = { ...prop("raptor", "mount-raptor", 0), width: .85, depth: 2.2 };
+  const taken = drawn([mount], [{ name: "Rider", x: 0, z: 0, elevation: .59, seatPropId: mount.id }]);
+  assert.equal(taken.at(-1), "Rider", taken.join(" "));
+  const free = drawn([mount], []);
+  assert.equal(taken.length, free.length + 1, "mount rendered once, rider adds one draw");
+});

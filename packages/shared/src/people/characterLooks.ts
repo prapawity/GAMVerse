@@ -1,3 +1,4 @@
+import { ORIGINAL_HEROES } from "./looks/originalHeroes.js";
 import { CAST } from "./looks/cast.js";
 import { OFFICE_PEOPLE } from "./looks/officePeople.js";
 import type { Rgb } from "../voxelArt/artColour.js";
@@ -6,7 +7,7 @@ import type { PersonLook } from "./personLook.js";
 import { CLOTH_TONES, HAIR_TONES, LEG_TONES, SHOE_TONES, SKIN_TONES, type HairStyle, type Top } from "./personLook.js";
 
 /** Looks that were designed for a preset. Every other id gets a mixed one, always the same for the same id. */
-const DESIGNED: Readonly<Record<string, PersonLook>> = Object.fromEntries(Object.entries({ ...OFFICE_PEOPLE, ...CAST }).map(([id, { look }]) => [id, look]));
+const DESIGNED: Readonly<Record<string, PersonLook>> = Object.fromEntries(Object.entries({ ...OFFICE_PEOPLE, ...CAST, ...ORIGINAL_HEROES }).map(([id, { look }]) => [id, look]));
 
 const STYLES: readonly HairStyle[] = ["short", "side", "messy", "bob", "long", "pony", "bun", "curly", "buns", "spiky", "parted", "pixie", "slick", "braids"];
 const TOPS: readonly Top[] = ["plain", "hoodie", "stripes", "shirt", "sweater", "overalls", "vest", "cardigan", "jacket"];

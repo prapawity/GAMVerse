@@ -1,3 +1,4 @@
+import { drawOriginalSignatureEffect } from "./originalSignatureEffect";
 import { outlinedAvatarFrame, outlineSourcePx } from "./avatarOutline";
 import { sampleAvatarDance } from "../avatarDance";
 import { MARKER, strokeMarker } from "./map2dMarkers";
@@ -43,6 +44,7 @@ export function drawMap2dAvatar(ctx: CanvasRenderingContext2D, p: Map2dProjectio
   if ((nowMs !== undefined && visual.motion !== "walking") || (player.gesture && moment.upper && !player.gestureStill)) markMoving();
   drawPerson(ctx, isUploadedCharacter(player.characterId) ? UPLOAD_STAND_IN : player.characterId ?? player.username, moment,
     { rotationRad: player.rotation, x: screen.x, y: screen.y, pxPerM: p.pxPerM, dpr: p.dpr, shadow: visual.motion !== "seated" && visual.motion !== "lying" });
+  if (drawOriginalSignatureEffect(ctx, player.characterId, visual.danceElapsedS, screen.x, screen.y, p.pxPerM)) markMoving();
 }
 /** 0..1 from a name, so that people do not breathe in step. */
 function shiftOf(name: string): number {

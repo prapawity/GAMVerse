@@ -6,14 +6,19 @@ import { characterLook } from "../characterLooks.js";
 import { colourDistance } from "../colours.js";
 import { faceThings } from "../personLook.js";
 import { shownEyes } from "../testing/pictures.js";
+import { CAST } from "./cast.js";
 import { OFFICE_PEOPLE } from "./officePeople.js";
+import { ORIGINAL_HEROES } from "./originalHeroes.js";
 
 const PEOPLE = Object.entries(OFFICE_PEOPLE);
 
-test("everybody who does not belong to the cast is an office person with a design", () => {
-  const wanted = KENNEY_CHARACTER_IDS.filter((id) => !/^character-(hero|anime|aot)-/.test(id));
-  assert.deepEqual(Object.keys(OFFICE_PEOPLE).sort(), [...wanted].sort());
-  for (const [id, { look }] of PEOPLE) assert.equal(characterLook(id), look);
+test("each selectable character belongs to exactly one roster and uses its design", () => {
+  const roster = [...PEOPLE, ...Object.entries(CAST), ...Object.entries(ORIGINAL_HEROES)];
+  assert.deepEqual(roster.map(([id]) => id).sort(), [...KENNEY_CHARACTER_IDS].sort());
+  for (const [id, { look }] of roster) assert.equal(characterLook(id), look, id);
+});
+
+test("office people have distinct names", () => {
   assert.equal(new Set(PEOPLE.map(([, { name }]) => name)).size, PEOPLE.length, "every name once");
 });
 

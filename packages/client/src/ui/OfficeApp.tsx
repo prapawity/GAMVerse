@@ -11,7 +11,8 @@ import { loadEditorMap } from "./editing/readEditorSource";
 import { useOfficeMapRead } from "./village/useOfficeMapRead";
 import { useOfficeCreationAvailability } from "./workspace/useOfficeCreationAvailability";
 import { useAlignGeneratedAircraft } from "./airfield/useAlignGeneratedAircraft";
-import { FigureDialog, type PersonalAvatarModel } from "./characters/FigureDialog";
+import { usePersonalUploads } from "./characters/usePersonalUploads";
+import { FigureDialog } from "./characters/FigureDialog";
 import { setCamera } from "./media/localMediaControls";
 import { openOfficeVoice, tellOfficeAgain, voiceOutsideOffice, voiceThroughConnection, type OfficeVoiceParts } from "./media/officeVoice";
 import { voiceProblems, watchJoin } from "./media/voiceProblemReport";
@@ -83,13 +84,13 @@ import type { RoomPlan } from "./editing/roomDraft";
 import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./workspace/officeCreation";
 import { availabilityPolicy, type UserStatus } from "@gammyverse/shared";
 import "./social/social.css";
-import type { OfficeConnection } from "../connection/officeConnection";
+import type { OfficeConnection, OfficeConnectionState } from "../connection/officeConnection";
 import { createOfficeClient } from "./connection/officeSdk";
-import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, type OfficeState, isValidJumpEvent, readRoomLayout, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type RoomLayout, type RoomLayoutProp, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
+import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, isValidJumpEvent, readRoomLayout, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type RoomLayout, type RoomLayoutProp, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
 import { OfficeMapLoader, loadOfficeMap } from "./officeMapLoader";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createVoiceRoom } from "./media/voiceRoomSdk";
 import { useRemoteAudio } from "./media/useRemoteAudio";
 import { useVoiceAudience } from "./media/useVoiceAudience";
@@ -154,13 +155,13 @@ import { browserPrejoinStorage, readPrejoinSkipPreference, writePrejoinSkipPrefe
 import { clearOfficeForReload, officeReloadStorage, rememberOfficeForReload, shouldResumeOfficeAfterReload } from "./connection/officeReloadEntry";
 import { useMeetingRecording } from "./meetings/useMeetingRecording";
 import type { VoiceCircle } from "./meetings/recordedSound";
-import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR, countMeetingRoomSeats } from "@gammyverse/shared";
+import { countMeetingRoomSeats } from "@gammyverse/shared";
 import { playSocialNotificationSound, unlockSocialNotificationAudio } from "../audio/notificationSounds";
 import { unlockMovementAudio } from "../audio/movementSounds";
 import { onNoiseFilterLost, setNoiseReduction } from "../audio/noiseReduction";
 import { createNoiseReductionControls } from "./media/noiseReductionControl";
 import { DROP_EVENT_LABEL, LEAVE_EVENT_LABEL } from "./connection/officeReconnection";
-import { endOfClose, endOfFailedJoin, joinInTime, messageOfClose, messageOfFailedJoin, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
+import { endOfFailedJoin, joinInTime, officeLineEnded, messageOfFailedJoin, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
 import { useOfficeRejoin } from "./connection/useOfficeRejoin";
 import { freshHttpLines } from "./connection/freshHttpLines";
 import { type ConnectionAction, type ConnectionStatus } from "./connection/connectionBannerView";
@@ -403,10 +404,7 @@ export function OfficeApp() {
   const [characterDraft, setCharacterDraft] = useState<CharacterSelectionId | null>(null);
   const [characterBusy, setCharacterBusy] = useState(false);
   const [characterError, setCharacterError] = useState<string | null>(null);
-  const [personalAvatarModels, setPersonalAvatarModels] = useState<PersonalAvatarModel[]>([]);
-  const [personalModelsBusy, setPersonalModelsBusy] = useState(false);
-  const [personalModelsError, setPersonalModelsError] = useState<string | null>(null);
-  const [avatarUploadBusy, setAvatarUploadBusy] = useState(false);
+  const uploads = usePersonalUploads(endpoint, authUser?.username, authUser?.characterId, setCharacterDraft);
   /** Carried from one entry page to the next, so that nobody types it twice. */
   const [signInName, setSignInName] = useState("");
   const [authMode, setAuthMode] = useState<"login" | "register">(() => entryLinkOf(window.location.pathname)?.kind === "join" ? "register" : "login");
@@ -491,21 +489,6 @@ export function OfficeApp() {
     setCharacterDraft(authUser?.characterId ?? null);
   }, [authUser?.username, authUser?.characterId]);
 
-  useEffect(() => {
-    if (!authUser) return;
-    let active = true;
-    setPersonalModelsBusy(true);
-    void fetch(`${endpoint}/auth/models`, { credentials: "include" })
-      .then(async (response) => {
-        const result = await response.json() as { models?: PersonalAvatarModel[]; error?: string };
-        if (!response.ok) throw new Error(result.error ? serverText(result.error) : sayNow("figure.notLoaded"));
-        if (active) setPersonalAvatarModels(result.models ?? []);
-      })
-      .catch((cause) => { if (active) setPersonalModelsError(plainText(cause, sayNow("figure.notLoaded"))); })
-      .finally(() => { if (active) setPersonalModelsBusy(false); });
-    return () => { active = false; };
-  }, [authUser?.username]);
-
   const accountLoad = usePatientLoad(authReady || resetLinkToken ? null : "account", (signal) => readAccount<AuthUser>(endpoint, { signal }), (answer) => {
     if (answer.user) { rememberSignedIn(true); setInitialLobbyLoading(true); acceptAuthenticatedUser(answer.user, setAuthUser); }
     else { takeGoogleSignIn(); setEntryNotice((shown) => noticeAtSignIn(shown, answer.paused)); }
@@ -565,65 +548,6 @@ export function OfficeApp() {
     }
   };
 
-
-  const uploadPersonalAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (!file) return;
-    setPersonalModelsError(null);
-    if (!file.name.toLowerCase().endsWith(".glb")) {
-      setPersonalModelsError(sayNow("figure.notGlb"));
-      return;
-    }
-    if (file.size > CHARACTER_MODEL_MAX_BYTES) {
-      setPersonalModelsError(serverText(CHARACTER_MODEL_SIZE_ERROR));
-      return;
-    }
-    const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-    if (header.length !== 4 || header[0] !== 0x67 || header[1] !== 0x6c || header[2] !== 0x54 || header[3] !== 0x46) {
-      setPersonalModelsError(sayNow("figure.badFile"));
-      return;
-    }
-    setAvatarUploadBusy(true);
-    try {
-      const response = await fetch(`${endpoint}/auth/models`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/octet-stream", "X-Model-Name": file.name },
-        body: file,
-      });
-      const result = await response.json() as { model?: PersonalAvatarModel; error?: string };
-      if (!response.ok || !result.model) throw new Error(result.error ? serverText(result.error) : sayNow("figure.notAdded"));
-      setPersonalAvatarModels((models) => [...models, result.model!]);
-      setCharacterDraft(result.model.id);
-    } catch (cause) {
-      setPersonalModelsError(plainText(cause, sayNow("figure.notAdded")));
-    } finally {
-      setAvatarUploadBusy(false);
-    }
-  };
-
-  const removePersonalAvatar = async (model: PersonalAvatarModel) => {
-    if (authUser?.characterId === model.id) {
-      setPersonalModelsError(sayNow("figure.inUse"));
-      return;
-    }
-    setPersonalModelsBusy(true);
-    setPersonalModelsError(null);
-    try {
-      const response = await fetch(`${endpoint}/auth/models/${encodeURIComponent(model.id)}`, { method: "DELETE", credentials: "include" });
-      if (!response.ok) {
-        const result = await response.json().catch(() => ({})) as { error?: string };
-        throw new Error(result.error ? serverText(result.error) : sayNow("figure.notRemoved"));
-      }
-      setPersonalAvatarModels((models) => models.filter((entry) => entry.id !== model.id));
-      if (characterDraft === model.id) setCharacterDraft(authUser?.characterId ?? DEFAULT_CHARACTER_ID);
-    } catch (cause) {
-      setPersonalModelsError(plainText(cause, sayNow("figure.notRemoved")));
-    } finally {
-      setPersonalModelsBusy(false);
-    }
-  };
 
   const rebuildSpeakingUsernames = () => {
     const next = new Set<string>();
@@ -1211,7 +1135,7 @@ export function OfficeApp() {
         setConnectionProblem(null);
 
         const signalClock = new SignalClock();
-        const applyState = (state: OfficeState) => {
+        const applyState = (state: OfficeConnectionState) => {
           const applyStartedAtMs = performance.now();
           const snapshot = playerSnapshots(state.players, localSessionIdRef.current, nearbySessionIdsRef.current, signalClock);
           playersRef.current = snapshot;
@@ -1487,7 +1411,7 @@ export function OfficeApp() {
           roomRef.current = null;
           setMapEditLockRequestPending(false);
           // An open editor stays open with its work. The new line asks for the right to edit again (see below).
-          officeLost(endOfClose(code), messageOfClose(code, reason));
+          officeLineEnded(rejoin, code, reason, officeLost);
         });
         // The server closes the line after an error, so onLeave decides what happens next.
         room.onError((code, message) => console.info("office.connection.error", { roomId: room.roomId, code, message }));
@@ -1563,7 +1487,7 @@ export function OfficeApp() {
   }
 
   // Without a character the office refuses everybody, also the people who look after GAMVerse; their own pages work without one.
-  if (picker.show) return <FirstFigure endpoint={endpoint} current={authUser.characterId}
+  if (picker.show) return <FirstFigure uploads={uploads} endpoint={endpoint} current={authUser.characterId}
     onCancel={hasCharacter ? () => { setCharacterDraft(authUser.characterId); setCharacterError(null); leaveAddress(); } : undefined}
     shown={characterDraft ?? DEFAULT_CHARACTER_ID} chosen={characterDraft} busy={characterBusy} error={characterError} maintainer={authUser.role === "maintainer"} onChoose={setCharacterDraft} onGoOn={() => void saveCharacter()} />;
 
@@ -1611,7 +1535,7 @@ export function OfficeApp() {
   const activeDeskZone = activeDeskZoneId ? officeMapLayout?.zones.find((zone) => zone.id === activeDeskZoneId && zone.kind === "private") ?? null : null;
   const canClaimAnyDesk = officeDesks.canClaimDesk !== false && status === "connected" && !deskClaimBusy && !officeDesks.ownDesk;
   const previewCharacterId = characterDraft ?? authUser.characterId ?? DEFAULT_CHARACTER_ID;
-  const previewCharacter = figureDetails(previewCharacterId, personalAvatarModels);
+  const previewCharacter = figureDetails(previewCharacterId, uploads.own);
   const setGhostMode = (enabled: boolean) => {
     if (enabled && appPausedRef.current) return;
     manualMovementRef.current.action(roomRef.current, "ghost-mode", { enabled });
@@ -1645,7 +1569,7 @@ export function OfficeApp() {
           leave: (then) => leaveGuard.ask(() => { furnitureEditor.close(); then?.(); }),
         }}
         map={<OfficeWorld mapFocusSessionIdsRef={ui.mapFocusSessionIdsRef}
-          manualMovementRef={manualMovementRef} SceneRecovery={SceneRecovery} recordingLocally={meetingRecording.isRequester} activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} controlsRef={mapControlsRef} freeBoxRef={freeBoxRef} onLookChange={setMapLook} onFirstPersonChange={setEyeLevel} selectedPlayerId={people.find(([, person]) => person.username === ui.chosen)?.[0] ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} displayedCameraYawRef={displayedCameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelDestination={journeys.view.destination} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction)} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapTool === "outside"} previewSet={modifyPropsOpen && placingSet ? placingSetPlan : undefined} selectedAsset={mapTool === "outside" ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={framedPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placingSet ? placeOfficeSet(position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) { if (!placingSet) setInHand(EMPTY_HAND); } else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} spawnPlacementMode={mapTool === "entrance"} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapTool === "drawRoom"} onZoneAreaDrawn={(area) => { setNewRoom(planOf(area)); setMapTool(null); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) manualMovementRef.current.action(roomRef.current, "vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={destination => { if (!appPausedRef.current) journeys.toPlace(destination); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") ui.person(player.username); }} onGhostModeChange={setGhostMode} />}
+          manualMovementRef={manualMovementRef} SceneRecovery={SceneRecovery} recordingLocally={meetingRecording.isRequester} activeRoomKey="lobby" cameraRoomKey={activeCameraRoomKey} playersRef={playersRef} localSessionIdRef={localSessionIdRef} proximityGroupIdRef={proximityGroupIdRef} headingIntentRef={headingIntentRef} localPetIdRef={localPetIdRef} controlsRef={mapControlsRef} freeBoxRef={freeBoxRef} onLookChange={setMapLook} onFirstPersonChange={setEyeLevel} selectedPlayerId={people.find(([, person]) => person.username === ui.chosen)?.[0] ?? null} speakingUsernamesRef={speakingUsernamesRef} heldKeysRef={heldKeysRef} cameraYawRef={cameraYawRef} displayedCameraYawRef={displayedCameraYawRef} cameraBehindCharacterRef={cameraBehindCharacterRef} firstPersonViewRef={firstPersonViewRef} map2dDecorationsRef={social.decorationsRef} map2dViewRef={map2dViewRef} locateRequestRef={locateRequestRef} travelDestination={journeys.view.destination} propsConfigVersion={modifyPropsOpen ? modifyPropsVersion : mapPropsConfigVersion} roomLayout={displayedOfficeMapLayout} deskClaimingZoneId={deskClaimingZoneId} currentPrivateZoneId={privateZoneId} inboundAudioMuted={availabilityPolicy(userStatus).suppressInterruptions} appPaused={deskManagerOpen || conversationsOpen || Boolean(social.interaction)} idleAnimationsEnabled={idleAnimationsEnabled} powerSaverEnabled={powerSaverEnabled} ghostSessionIds={ghostSessionIds} mapEditMode={mapEditMode} selectedMapZoneId={selectedMapZoneId} buildMode={modifyPropsOpen || mapTool === "outside"} previewSet={modifyPropsOpen && placingSet ? placingSetPlan : undefined} selectedAsset={mapTool === "outside" ? selectedMapBuildingAsset : selectedModifyPropAsset} selectedMapItemId={framedPropId} onPlaceProp={(asset, position) => mapEditMode ? placeMapBuilding(asset, position) : placingSet ? placeOfficeSet(position) : placeOfficeProp(asset, position)} onPlacementComplete={() => { if (!mapEditMode) { if (!placingSet) setInHand(EMPTY_HAND); } else if (ROOM_PROP_CATALOG.find((item) => item.asset === selectedMapBuildingAsset)?.editorRole !== "map-component") setSelectedMapBuildingAsset(null); }} onMoveProp={(id, position) => mapEditMode ? moveMapBuilding(id, position) : moveOfficeProp(id, position)} onRotateProp={(id) => mapEditMode ? rotateMapBuilding(id) : rotateOfficeProp(id)} onDeleteProp={(id) => mapEditMode ? deleteMapBuilding(id) : deleteOfficeProp(id)} onSelectMapItem={selectMapItem} onSelectMapItems={selectMapItems} selectedMapItemIds={extraSelectedPropIds} spawnPlacementMode={mapTool === "entrance"} onMoveSpawnPoint={(position) => void saveMapSpawnPoint(position)} zoneDrawing={mapTool === "drawRoom"} onZoneAreaDrawn={(area) => { setNewRoom(planOf(area)); setMapTool(null); setLobbyError(null); }} onSelectDeskZone={(zoneId) => setSelectedDeskZoneId(zoneId)} onSelectMapZone={(zoneId) => setSelectedMapZoneId(zoneId)} onClaimDeskZone={(zoneId) => void claimDeskZone(zoneId)} canClaimDesk={canClaimAnyDesk} blasterEventsRef={blasterEventsRef} jumpStartedAtRef={jumpStartedAtRef} onJump={() => roomRef.current?.send("jump", true)} onBlasterShot={(shot) => { if (!appPausedRef.current) roomRef.current?.send("blaster-shot", shot); }} onWeaponEquip={(weaponId) => { if (!appPausedRef.current) roomRef.current?.send("weapon-equip", weaponId); }} onVehicleInteract={(vehicleId, propId) => { if (!appPausedRef.current) manualMovementRef.current.action(roomRef.current, "vehicle-interact", vehicleId ? { vehicleId, propId } : ""); }} onAutoMove={destination => { if (!appPausedRef.current) journeys.toPlace(destination, true); }} onSelectPlayer={(sessionId) => { const player = playersRef.current.get(sessionId); if (player?.presence === "online") ui.person(player.username); }} onGhostModeChange={setGhostMode} />}
         speech={<OfficeSpeech social={social} room={liveRoom as unknown as ChatTransport | null} endpoint={endpoint} officeId={activeOffice.id} username={authUser.username} sessionKey={localSessionIdRef.current} line={onAir.line} remoteAudio={remoteAudio.output} voiceHeld={voiceHold.active} />}
         line={{ status, problem: connectionProblem, nextTryAtMs: rejoin.nextTryAtMs, room: liveRoom as unknown as (ChatTransport & { sessionId: string }) | null, mySession: localSessionIdRef.current }}
         here={people} playersRef={playersRef} mySessionRef={localSessionIdRef} myStatus={userStatus} saveProblem={availability.error !== null} layout={displayedOfficeMapLayout} seats={meetingRoomCapacities}
@@ -1694,8 +1618,8 @@ export function OfficeApp() {
         onApproach={(id) => { journeys.ask(null, (requestId) => publicConversations.approach(id, requestId)); }} />}
       {blasterHitNotice !== null && <div className="blaster-hit-feedback" key={blasterHitNotice} aria-hidden="true" />}
       {characterDialogOpen && <FigureDialog endpoint={endpoint} shown={{ id: previewCharacterId, ...previewCharacter }} draft={characterDraft} current={authUser.characterId ?? DEFAULT_CHARACTER_ID} pet={activePetId}
-        own={personalAvatarModels} ownBusy={personalModelsBusy} ownError={personalModelsError} adding={avatarUploadBusy} error={characterError} saving={characterBusy} changed={Boolean(characterDraft) && (characterDraft !== authUser.characterId || activePetId !== characterDialogInitialPetId)}
-        onChoose={setCharacterDraft} onAdd={(event) => void uploadPersonalAvatar(event)} onRemove={(model) => void removePersonalAvatar(model)} onPet={choosePet} onClose={() => closeCharacterDialog()} onSave={() => { if (characterDraft === authUser.characterId) closeCharacterDialog(); else void saveCharacter(); }} />}
+        uploads={uploads} error={characterError} saving={characterBusy} changed={Boolean(characterDraft) && (characterDraft !== authUser.characterId || activePetId !== characterDialogInitialPetId)}
+        onChoose={setCharacterDraft} onPet={choosePet} onClose={() => closeCharacterDialog()} onSave={() => { if (characterDraft === authUser.characterId) closeCharacterDialog(); else void saveCharacter(); }} />}
 
       {settingsDialog}{signOut.dialog}{officeShare.dialog}{manageOfficeDialog}
 

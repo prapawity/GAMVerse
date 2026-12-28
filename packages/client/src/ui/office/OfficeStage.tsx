@@ -222,7 +222,7 @@ export function OfficeStage(props: OfficeStageProps) {
     camera: (person: string) => <CameraPicture shelf={shelf} person={person.toLocaleLowerCase()} mirrored={person === me} />, shared: () => <SharedPicture shelf={shelf} />, myScreen: () => <MyScreenPicture shelf={shelf} />, trialCamera: () => <TrialPicture shelf={shelf} />,
   }), [shelf, me]);
   return <OfficeFrame store={ui.store} wishes={{...wishes,goToMyDesk:goHome}} drafts={chat.drafts} editing={props.editing}
-    views={{ ...views, ...furnishing.views, map: props.map, speech: props.speech, walkPad: props.walkPad, miniMap: () => <MiniMapPicture layout={named} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} cameraYawRef={props.look.view === "3d" ? props.displayedCameraYawRef : undefined} />, wholeMap: () => <ZoneMapPicture layout={named} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} /> }} />;
+    views={{ ...views, ...furnishing.views, map: props.map, speech: props.speech, walkPad: props.walkPad, miniMap: () => <MiniMapPicture layout={named} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} cameraYawRef={props.look.view === "3d" ? props.displayedCameraYawRef : undefined} destination={journeys.view.destination} />, wholeMap: () => <ZoneMapPicture layout={named} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} destination={journeys.view.destination} onWalkTo={wishes.walkToPlace} /> }} />;
 }
 const NO_ZONES: readonly RoomLayoutZone[] = [], NO_PLACES: readonly WalkablePlace[] = [];
 /** Rooms lie inside of larger places; the smaller one says more. */

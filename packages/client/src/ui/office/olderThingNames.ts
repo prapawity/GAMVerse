@@ -3,6 +3,7 @@
  * names. A test keeps this list complete for everything that can be chosen.
  */
 export const OLDER_THING_NAMES: Readonly<Record<string, string>> = {
+  "Horse": "ม้า", "Raptor": "แรปเตอร์", "Triceratops": "ไทรเซอราทอปส์", "T-rex": "ทีเร็กซ์", "Stegosaurus": "สเตโกซอรัส", "Elk": "กวางเอลก์", "Bison": "ไบซัน", "Tiger": "เสือ", "Wolf": "หมาป่า", "Bear": "หมี", "Boar": "หมูป่า", "Rhino": "แรด", "Elephant": "ช้าง", "Camel": "อูฐ", "Ostrich": "นกกระจอกเทศ", "Panda": "แพนด้า", "Fox": "สุนัขจิ้งจอก", "Dragon": "มังกร", "Griffin": "กริฟฟิน", "Unicorn": "ยูนิคอร์น",
   "Town Hall · Stage": "เวที", "Town Hall · Podium": "แท่นพูด", "Restroom · Privacy divider": "ฉากกั้นห้องน้ำ", "Restroom · Wash island backboard": "แผงหลังอ่างล้างมือ", "Wayfinding · Blank sign": "ป้ายเปล่า",
   "Office · Framed wall art": "ภาพใส่กรอบ", "Office · Floating bookshelf": "ชั้นหนังสือติดผนัง", "Meeting · Presentation screen": "จอนำเสนอ", "Town Hall · Presentation screen": "จอนำเสนอใหญ่",
   "Single bed": "เตียงเดี่ยว", "Oak wardrobe": "ตู้เสื้อผ้าไม้โอ๊ก", "Computer desk": "โต๊ะคอมพิวเตอร์", "Office chair": "เก้าอี้ทำงาน", "Teal armchair": "เก้าอี้นวมสีเขียวอมฟ้า", "Plum two-seat sofa": "โซฟาสองที่นั่งสีม่วง", "Bookshelf": "ชั้นหนังสือ", "White fridge": "ตู้เย็นสีขาว", "Floor lamp": "โคมไฟตั้งพื้น",

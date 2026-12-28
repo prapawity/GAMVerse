@@ -46,6 +46,7 @@ test("first-time figure selection also starts in 2D while preserving its real se
       endpoint: "",
       shown: id,
       chosen: id,
+      uploads: { own: [], ownBusy: false, adding: false, ownError: null, onAdd() {}, onRemove() {}, onRetry() {} },
       busy: false,
       error: null,
       maintainer: false,
@@ -56,8 +57,23 @@ test("first-time figure selection also starts in 2D while preserving its real se
   assert.match(html, /2D<\/span>/);
   assert.match(html, /3D<\/span>/);
   assert.match(html, /Next/);
+  assert.match(html, /type="file"[^>]*accept="\.glb,model\/gltf-binary"/);
+  assert.match(html, /Upload GLB<\/span>/);
+  assert.ok(html.indexOf("Upload GLB") < html.indexOf("Character groups"));
   assert.match(html, /type="radio"/);
   assert.match(html, /Character groups<\/label><select/);
   assert.match(html, /<input(?=[^>]*aria-label="[^"]+")(?=[^>]*checked="")(?=[^>]*type="radio")/);
   assert.doesNotMatch(html, /character-preview-canvas|Drag to rotate/);
+});
+
+test("the character page identifies the selected upload in the preview and list", () => {
+  const model = { id: "custom-one", label: "ตัวละคร 100%.glb", modelUrl: "/auth/models/custom-one/model" } as const;
+  const html = renderToStaticMarkup(React.createElement(FirstFigure, {
+    endpoint: "", shown: model.id, chosen: model.id, current: model.id,
+    uploads: { own: [model], ownBusy: false, adding: false, ownError: null, onAdd() {}, onRemove() {}, onRetry() {} },
+    busy: false, error: null, maintainer: false, onChoose() {}, onGoOn() {},
+  }));
+  assert.ok(html.includes(`aria-label="${model.label}"`));
+  assert.match(html, /personal-uploads-row is-chosen/);
+  assert.match(html, /In use/);
 });

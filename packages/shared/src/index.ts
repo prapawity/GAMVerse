@@ -6,6 +6,7 @@ import { WEAPON_PRESETS } from "./weaponPresets.js";
 export * from "./weaponPresets.js";
 export * from "./officeShareLinks.js";
 export * from "./propContent.js";
+export * from "./templatePropAssets.js";
 export * from "./officeConnection.js";
 export * from "./travelSpeed.js";
 export * from "./rollingChair.js";
@@ -40,6 +41,7 @@ export { isTenTeamVillage, pairedVillageTeamIds, tenTeamDeskZones, tenTeamMeetin
 export { tenTeamVillageEntries, type TenTeamVillageEntry } from "./village/tenTeams/entries.js";
 export { TEN_TEAM_VILLAGE_VARIANT, TEN_TEAM_COUNT, TEN_TEAM_PEOPLE, villageVariantForOffice, villageTeamNumber, type VillageVariant } from "./village/tenTeams/definition.js";
 export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
+export { generateTown, TOWN_MAX_PEOPLE, TOWN_ROOM_SIZE_M, townTeamLimit, type TownInputs } from "./town/generateTown.js";
 export { teamNameFromDeskName } from "./village/teamNames.js";
 export { isVillagePathFloor } from "./village/pathFloor.js";
 export { teamHouses, readVillageTeamFloor, type HouseDesk, type TeamHouse } from "./village/teamHouses.js";
@@ -47,13 +49,14 @@ export { hasVoiceRoom, ZONE_EXIT_MARGIN_M, zoneAtWithExitMargin } from "./zoneMe
 export * from "./walkGrid.js";
 import { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 import { terrainBlockers } from "./surfaces/terrainBlockers.js";
-import { isMovementSequence, type MovementInput } from "./inputDelivery.js";
+import { type MovementInput } from "./inputDelivery.js";
 import { schema, t } from "@colyseus/schema";
 import { CAMPUS_LAYOUT, campusPropPlacements } from "./campusLayout.js";
 import { readRoomLayout, roomPropCollisionClearanceRadius, roomPropCollisionFootprint } from "./roomLayout.js";
 import { isRoomWallProp } from "./roomWallProps.js";
 export { VEHICLE_MODEL_LENGTH_M } from "./vehicleFootprints.js";
-export { TRANSPORTERS, type Transporter } from "./transporters.js";
+import { TRANSPORTERS } from "./transporters.js";
+export { TRANSPORTERS, LEGACY_TRANSPORTERS, isCreatureMount, type Transporter } from "./transporters.js";
 
 export { roomBoundaryWalls, roomWallSolidSegments } from "./roomWallSegments.js";
 export { isRoomWallProp } from "./roomWallProps.js";
@@ -111,11 +114,44 @@ export const KENNEY_CHARACTER_IDS = [
   "character-anime-mumen-rider", "character-anime-speed-o-sound-sonic", "character-anime-bang", "character-anime-atomic-samurai",
   "character-anime-gohan", "character-anime-piccolo", "character-anime-krillin", "character-anime-trunks",
   "character-anime-bulma", "character-anime-frieza", "character-anime-android-18", "character-anime-cell",
+  "character-original-cinder-01", "character-original-cinder-02", "character-original-cinder-03",
+  "character-original-cinder-04", "character-original-cinder-05", "character-original-cinder-06",
+  "character-original-cinder-07", "character-original-cinder-08", "character-original-cinder-09",
+  "character-original-cinder-10", "character-original-zephyr-01", "character-original-zephyr-02",
+  "character-original-zephyr-03", "character-original-zephyr-04", "character-original-zephyr-05",
+  "character-original-zephyr-06", "character-original-zephyr-07", "character-original-zephyr-08",
+  "character-original-zephyr-09", "character-original-zephyr-10", "character-original-vesper-01",
+  "character-original-vesper-02", "character-original-vesper-03", "character-original-vesper-04",
+  "character-original-vesper-05", "character-original-vesper-06", "character-original-vesper-07",
+  "character-original-vesper-08", "character-original-vesper-09", "character-original-vesper-10",
+  "character-original-umbra-01", "character-original-umbra-02", "character-original-umbra-03",
+  "character-original-umbra-04", "character-original-umbra-05", "character-original-umbra-06",
+  "character-original-umbra-07", "character-original-umbra-08", "character-original-umbra-09",
+  "character-original-umbra-10", "character-original-prism-01", "character-original-prism-02",
+  "character-original-prism-03", "character-original-prism-04", "character-original-prism-05",
+  "character-original-prism-06", "character-original-prism-07", "character-original-prism-08",
+  "character-original-prism-09", "character-original-prism-10", "character-original-rill-01",
+  "character-original-rill-02", "character-original-rill-03", "character-original-rill-04",
+  "character-original-rill-05", "character-original-rill-06", "character-original-rill-07",
+  "character-original-rill-08", "character-original-rill-09", "character-original-rill-10",
+  "character-original-forge-01", "character-original-forge-02", "character-original-forge-03",
+  "character-original-forge-04", "character-original-forge-05", "character-original-forge-06",
+  "character-original-forge-07", "character-original-forge-08", "character-original-forge-09",
+  "character-original-forge-10", "character-original-pulse-01", "character-original-pulse-02",
+  "character-original-pulse-03", "character-original-pulse-04", "character-original-pulse-05",
+  "character-original-pulse-06", "character-original-pulse-07", "character-original-pulse-08",
+  "character-original-pulse-09", "character-original-pulse-10", "character-original-aerie-01",
+  "character-original-aerie-02", "character-original-aerie-03", "character-original-aerie-04",
+  "character-original-aerie-05", "character-original-aerie-06", "character-original-aerie-07",
+  "character-original-aerie-08", "character-original-aerie-09", "character-original-aerie-10",
 ] as const;
 export type KenneyCharacterId = typeof KENNEY_CHARACTER_IDS[number];
 export const DEFAULT_CHARACTER_ID: KenneyCharacterId = "character-female-a";
 
 export const KENNEY_PET_IDS = [
+  "pet-ember-marten", "pet-cloud-moth", "pet-dusk-raven",
+  "pet-lantern-lynx", "pet-prism-finch", "pet-river-otter",
+  "pet-copper-beetle", "pet-comet-hare", "pet-sky-grifflet",
   "animal-beaver", "animal-bee", "animal-bunny", "animal-cat", "animal-caterpillar", "animal-chick",
   "animal-cow", "animal-crab", "animal-deer", "animal-dog", "animal-elephant", "animal-fish",
   "animal-fox", "animal-giraffe", "animal-hog", "animal-koala", "animal-lion", "animal-monkey",
@@ -154,32 +190,9 @@ export const KENNEY_BLASTER_IDS = [
 export type KenneyBlasterId = (typeof KENNEY_BLASTER_IDS)[number];
 export type KenneyPetId = typeof KENNEY_PET_IDS[number];
 
-export const KENNEY_VEHICLE_IDS = [
-  "vehicle-speedster", "vehicle-racer", "vehicle-suv", "vehicle-monster-truck", "vehicle-truck",
-  "car-sedan", "car-hatchback-sports", "car-taxi", "car-kart-oopi",
-  "kenney-editor-car-kit-ambulance", "kenney-editor-car-kit-delivery-flat", "kenney-editor-car-kit-delivery",
-  "kenney-editor-car-kit-firetruck", "kenney-editor-car-kit-garbage-truck", "kenney-editor-car-kit-police",
-  "kenney-editor-car-kit-race-future", "kenney-editor-car-kit-race", "kenney-editor-car-kit-sedan-sports",
-  "kenney-editor-car-kit-suv-luxury", "kenney-editor-car-kit-suv", "kenney-editor-car-kit-tractor-police",
-  "kenney-editor-car-kit-tractor-shovel", "kenney-editor-car-kit-tractor", "kenney-editor-car-kit-truck-flat",
-  "kenney-editor-car-kit-truck", "kenney-editor-car-kit-van",
-  "transport-hover-bike", "transport-mini-bus", "transport-saucer", "transport-scooter",
-  "transport-airplane", "transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airship",
-] as const;
+export const KENNEY_VEHICLE_IDS = TRANSPORTERS.map(item => item.id);
 export type KenneyVehicleId = typeof KENNEY_VEHICLE_IDS[number];
 
-/** Parked vehicles on the shared campus, using centered world coordinates. */
-export const INTERACTABLE_VEHICLE_PROPS = [
-  { id: "campus-car-speedster", vehicleId: "vehicle-speedster", x: -4.5, z: -4.5, rotation: 0 },
-  { id: "campus-car-racer", vehicleId: "vehicle-racer", x: 4.5, z: -4.5, rotation: 0 },
-  { id: "campus-car-suv", vehicleId: "vehicle-suv", x: -4.5, z: 4.5, rotation: Math.PI },
-  { id: "campus-car-taxi", vehicleId: "car-taxi", x: 4.5, z: 4.5, rotation: Math.PI },
-  { id: "campus-car-monster-truck", vehicleId: "vehicle-monster-truck", x: -10, z: -10, rotation: 0 },
-  { id: "campus-car-truck", vehicleId: "vehicle-truck", x: 0, z: -10, rotation: 0 },
-  { id: "campus-car-sedan", vehicleId: "car-sedan", x: 10, z: -10, rotation: 0 },
-  { id: "campus-car-sports-hatchback", vehicleId: "car-hatchback-sports", x: -10, z: 0, rotation: Math.PI },
-  { id: "campus-car-kart", vehicleId: "car-kart-oopi", x: 10, z: 0, rotation: Math.PI },
-] as const satisfies ReadonlyArray<{ id: string; vehicleId: KenneyVehicleId; x: number; z: number; rotation: number }>;
 
 export const WORLD = {
   width: 24,
@@ -213,6 +226,8 @@ export const WORLD = {
     { x: 8, z: -5, width: 1.7, depth: 0.9 },
   ],
 } as const;
+
+export { finishOfficeMap, FINISHED_OFFICE_MAP_VERSION, type FinishedOfficeMap, type FinishedMapVersions } from "./finishedOfficeMap.js";
 
 export type WorldConfig = {
   width: number;
@@ -619,21 +634,7 @@ export function movePlayer(
   return { x, z };
 }
 
-export function isValidMovementInput(value: unknown): value is MovementInput {
-  if (typeof value !== "object" || value === null) return false;
-  const input = value as Record<string, unknown>;
-  return (
-    typeof input.x === "number" &&
-    Number.isFinite(input.x) &&
-    typeof input.z === "number" &&
-    Number.isFinite(input.z) &&
-    Math.abs(input.x) <= 1 &&
-    Math.abs(input.z) <= 1 &&
-    (input.sprint === undefined || typeof input.sprint === "boolean") &&
-    (input.moveSeq === undefined || (isMovementSequence(input.moveSeq) && input.moveSeq > 0)) &&
-    (input.facingYaw === undefined || (typeof input.facingYaw === "number" && Number.isFinite(input.facingYaw)))
-  );
-}
+export { isValidMovementInput } from "./movementInput.js";
 
 export * from "./accountUsername.js";
 export * from "./entryRefusal.js";
@@ -660,3 +661,6 @@ export * from "./pets/index.js";
 export * from "./artLibrary/index.js";
 export * from "./surfaces/index.js";
 export { VOXEL_ANIM, VOXEL_PROPS, VOXEL_PROP_CATALOG, VOXELS_PER_M, VoxelGrid, buildVoxelProp, voxelBoxes, voxelNoise, voxelPropBoxes, voxelPropDef, type VoxelAnim, type VoxelBox, type VoxelPropDef } from "./voxelProps/index.js";
+export { generateResidentialVillage, RESIDENTIAL_VILLAGE_MAX_PEOPLE, residentialVillageTeamLimit, type ResidentialVillageInputs } from "./village/generateResidentialVillage.js";
+export { generateGardenTown } from "./town/generateGardenTown.js";
+export { isFloorOutsideMap } from "./mapBounds.js";

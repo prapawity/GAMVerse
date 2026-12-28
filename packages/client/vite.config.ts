@@ -51,6 +51,10 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    proxy: {
+      "/office-socket": { target: "http://localhost:2567", ws: true },
+      "/media/office-protocol": { target: "http://localhost:2567" },
+    },
     allowedHosts: [process.env.DEV_HOST ?? "localhost", "localhost"],
     watch: {
       // Docker Desktop on Windows does not always forward bind-mount file

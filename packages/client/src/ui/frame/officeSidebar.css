@@ -103,23 +103,23 @@
     from { opacity: 0; transform: translate(calc(-1 * var(--run)), var(--rise)) scale(.6); }
   }
 }
-.f-mini-slot { grid-column: 2; grid-row: 1 / 3; pointer-events: auto; }
-.f-mini-slot > .k-tool-button { display: none; }
+.f-mini-slot { position: relative; grid-column: 2; grid-row: 1 / 3; pointer-events: auto; }
+/* A press on the small map walks, so the button for the whole map sits on its corner. */
+.f-mini-slot > .f-minimap + .k-tool-button { position: absolute; top: -10px; left: -18px; }
 .f-frame .f-view-picker button { font: 700 var(--t-text)/1 var(--font); padding: var(--s1); }
 .f-frame.is-phone .f-mini-slot { grid-row: 2; }
-.f-frame.is-phone .f-mini-slot > .k-tool-button { display: grid; }
 .f-frame.is-phone .f-map-tools { grid-column: 1 / -1; }
 @container map-row (max-width: 540px) {
   .f-mini-slot { grid-row: 2; }
   .f-mini-slot > .f-minimap { display: none; }
-  .f-mini-slot > .k-tool-button { display: grid; }
+  .f-mini-slot > .f-minimap + .k-tool-button { position: static; }
   .f-map-row > .f-map-tools { grid-column: 1 / -1; }
 }
 
 /* Align to the viewport when both corners are free. Side panels keep their own gutters. */
 .f-frame:not(.is-phone):not(.has-panel):has(.f-map-row, .f-popover) {
   --corner-gap: var(--s3);
-  --corner-size: 144px;
+  --corner-size: 168px;
   --corner-bottom: calc(var(--corner-gap) + env(safe-area-inset-bottom));
 }
 .f-frame:not(.is-phone):not(.has-panel) .f-map-row { container-type: normal; }

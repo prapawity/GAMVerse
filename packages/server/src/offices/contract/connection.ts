@@ -15,8 +15,10 @@ export interface Connection {
   closed(): Promise<{ code: number; reason: string }>;
   leave(): Promise<void>;
 }
+export type OfficeLine = "colyseus" | "office-v1" | "rust";
+export type JoinTestOptions = { line?: OfficeLine; origin?: string; noCookie?: boolean };
 export interface Office {
-  join(name: string, position?: Position, comeback?: boolean): Promise<Connection>;
+  join(name: string, position?: Position, comeback?: boolean, options?: JoinTestOptions): Promise<Connection>;
   removeMember(name: string): Promise<void>;
   addWall(): Promise<void>;
 }

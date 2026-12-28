@@ -50,6 +50,10 @@ fn cell(value: f64) -> i64 {
 }
 
 impl BlockerGrid {
+    pub fn blockers(&self) -> &[Blocker] {
+        &self.blockers
+    }
+
     pub fn new(blockers: Vec<Blocker>) -> Self {
         let mut cells: HashMap<(i64, i64), Vec<u32>> = HashMap::new();
         for (index, blocker) in blockers.iter().enumerate() {

@@ -7,19 +7,21 @@ import { mock, type TestContext } from "node:test";
 import { defineServer, matchMaker } from "@colyseus/core";
 import { DEFAULT_CHARACTER_ID, OfficeState, ROOM_PROP_CATALOG, type OfficeJoinOptions } from "@gammyverse/shared";
 import { RoomServiceClient } from "livekit-server-sdk";
-import { OfficeTransport } from "../../infra/officeTransport.js";
+import { ContractTransport } from "./memorySocket.js";
 import { tokenHash } from "../../infra/tokenHash.js";
 import { OFFICE_JOIN_METHODS } from "../officeAdmission.js";
-import { observe, type Connection, type Office } from "./connection.js";
+import { observe, type Connection, type Office, type OfficeLine } from "./connection.js";
+import { RawWebSocket, socketConnection, type RawSocket, type TestConnection } from "./socketConnection.js";
 
 const CONNECTION_LIMIT_MS = 15_000;
 const ORIGIN = "http://localhost:5173";
 const HOST = "127.0.0.1";
+const TEST_PING_INTERVAL_MS = 250;
 const SESSION_LEFT_MS = 30 * 24 * 60 * 60 * 1000;
 const chair = ROOM_PROP_CATALOG.find(item => item.interaction === "sit")!;
 const car = ROOM_PROP_CATALOG.find(item => item.vehicleId)!;
 const wall = (id: string, x: number) => ({ id, axis: "vertical", x, z: 0, length: 8, thickness: 0.3, height: 2.4 });
-function map(version: number) {
+export function contractMap(version: number) {
   const prop = { width: 1, depth: 1, rotation: 0, collision: false };
   return { version: 1, layout: {
     version: 1, dimensions: { width: 60, depth: 60 }, doors: [],
@@ -33,6 +35,7 @@ function map(version: number) {
 // Resolve the browser's installed SDK, just like scripts/village-load-test. No server dependency.
 const browser = createRequire(new URL("../../../../client/package.json", import.meta.url));
 type BrowserRoom = {
+  roomId: string;
   sessionId: string;
   state: OfficeState;
   send(event: string, value: unknown): void;
@@ -40,12 +43,18 @@ type BrowserRoom = {
   onLeave(listen: (code: number, reason: string) => void): void;
   onDrop(listen: () => void): void;
   onReconnect(listen: () => void): void;
-  connection: { close(): void };
+  connection: { close(): void; transport: { ws: RawSocket } };
   reconnection: { minUptime: number; enabled: boolean };
   leave(): Promise<unknown>;
 };
+// The SDK captures WebSocket at module load. ws supplies cookie headers and lets the receiver test pause reads.
+let memory: ContractTransport | undefined;
+globalThis.WebSocket = Object.assign(function (url: string, options: { headers: Record<string, string> }) {
+  return memory ? memory.memorySocket(url, options.headers) : new RawWebSocket(url, options);
+}, { OPEN: 1 }) as unknown as typeof WebSocket;
 const { Client }: { Client: new (url: string, options: { headers: Record<string, string> }) => {
   joinOrCreate(type: string, options: OfficeJoinOptions, state: typeof OfficeState): Promise<BrowserRoom>;
+  consumeSeatReservation(seat: { roomId: string; sessionId: string; name: string; processId?: string; reconnectionToken?: string }, state: typeof OfficeState): Promise<BrowserRoom>;
 } } = await import(browser.resolve("@colyseus/sdk"));
 
 /** Bound protocol operations too, including a server that accepts a socket but never completes the join. */
@@ -61,7 +70,9 @@ async function bounded<T>(pending: Promise<T>, label: string, late?: (value: T) 
   finally { clearTimeout(timer); }
 }
 
-function connect(room: BrowserRoom): Connection {
+type BrowserClient = InstanceType<typeof Client>;
+function connect(room: BrowserRoom, client: BrowserClient): TestConnection {
+  room.reconnection.enabled = false; // Only dropAndReturn asks to reclaim a seat.
   const inbox: { event: string; payload: unknown }[] = [];
   room.onMessage("*", (event, payload) => inbox.push({ event, payload }));
   let end: { code: number; reason: string } | undefined;
@@ -84,7 +95,14 @@ function connect(room: BrowserRoom): Connection {
       await observe("drop and reconnection", () => dropped && returned || undefined);
     },
     closed: () => observe("close", () => end),
-    leave: async () => { if (!end) await bounded(room.leave(), "leave"); },
+    leave: async () => { room.connection.transport.ws.resume(); if (!end) await bounded(room.leave(), "leave"); },
+    raw: bytes => room.connection.transport.ws.send(bytes),
+    pauseReading: () => room.connection.transport.ws.pause(),
+    resumeReading: () => room.connection.transport.ws.resume(),
+    staleReturn: async () => { await bounded(client.consumeSeatReservation({
+      roomId: room.roomId, sessionId: room.sessionId, name: "office", processId: matchMaker.processId,
+      reconnectionToken: "expired-return-ticket",
+    }, OfficeState), "stale return"); },
   };
 }
 
@@ -118,7 +136,7 @@ export async function startOfficeServer() {
     if (sql.includes("AS membership_role")) return [role(values[0]!, values[1]!)];
     if (sql.includes("SELECT maps.config")) {
       const version = changed.has(values[0]!) ? 2 : 1;
-      return [{ config: map(version), config_version: version, desks_version: 0, layout_kind: "original" }];
+      return [{ config: contractMap(version), config_version: version, desks_version: 0, layout_kind: "original" }];
     }
     if (sql.includes("INSERT INTO app_office_chat_messages")) return [{ id: "1", created_at: new Date() }];
     if (/app_office_desks|app_office_user_availability|app_office_activity|^UPDATE app_(users|offices)/.test(sql)) return [];
@@ -131,7 +149,8 @@ export async function startOfficeServer() {
   mock.method(RoomServiceClient.prototype, "sendData", async () => {});
   matchMaker.controller.exposedMethods = OFFICE_JOIN_METHODS;
   const http = createServer();
-  const server = defineServer({ transport: new OfficeTransport({ server: http }), rooms: { office: officeRoomDefinition }, greet: false, gracefullyShutdown: false });
+  const transport = new ContractTransport({ server: http, pingInterval: TEST_PING_INTERVAL_MS }, () => true);
+  const server = defineServer({ transport, rooms: { office: officeRoomDefinition }, greet: false, gracefullyShutdown: false });
   async function stop() {
     try { await bounded(server.gracefullyShutdown(false), "shutdown"); }
     finally {
@@ -140,7 +159,7 @@ export async function startOfficeServer() {
       mock.restoreAll();
     }
   }
-  let url: string;
+  let url: string, listeningOnLoopback = true;
   try {
     const listening = Promise.race([server.listen(0, HOST), new Promise<never>((_, reject) => http.once("error", reject))]);
     await bounded(listening, "listening socket");
@@ -148,24 +167,34 @@ export async function startOfficeServer() {
     if (!address || typeof address === "string") throw new Error("Missing office listener");
     url = `http://${HOST}:${address.port}`;
   } catch (error) {
-    await stop();
     const failure = error as NodeJS.ErrnoException;
-    if (failure.syscall === "listen" && failure.code === "EPERM") return undefined;
-    throw error;
+    if (failure.syscall !== "listen" || failure.code !== "EPERM") { await stop(); throw error; }
+    // The matchmaker is already accepting. The additional in-memory checks never claim a loopback result.
+    url = "http://office.invalid";
+    listeningOnLoopback = false;
+    memory = transport;
   }
   return {
-    stop,
-    office(t: TestContext): Office {
+    stop, listeningOnLoopback,
+    office(t: TestContext, defaultLine: OfficeLine = "colyseus"): Office {
       const officeId = randomUUID();
       const people: Connection[] = [];
       t.after(async () => { await Promise.all(people.map(person => person.leave())); });
       return {
-        async join(name, lastPosition, comeback) {
+        async join(name, lastPosition, comeback, testOptions = {}) {
           const token = randomUUID();
           users.set(tokenHash(token), name);
-          const client = new Client(url, { headers: { origin: ORIGIN, cookie: "gv_session=" + token } });
-          const joining = client.joinOrCreate("office", { officeId, tab: randomUUID(), lastPosition, ...(comeback && { comeback }) }, OfficeState);
-          const line = connect(await bounded(joining, "join", room => { void room.leave(); }));
+          const headers = { origin: testOptions.origin ?? ORIGIN, ...(!testOptions.noCookie && { cookie: "gv_session=" + token }) };
+          const options = { officeId, tab: randomUUID(), lastPosition, ...(comeback && { comeback: true as const }) };
+          const client = new Client(url, { headers });
+          const sdkJoin = () => memory
+            ? matchMaker.joinOrCreate("office", options, { headers: new Headers(headers), ip: HOST })
+              .then(seat => client.consumeSeatReservation(seat, OfficeState))
+            : client.joinOrCreate("office", options, OfficeState);
+          const joining = (testOptions.line ?? defaultLine) === "office-v1"
+            ? socketConnection(url, headers, options, listeningOnLoopback ? undefined : transport.memorySocket.bind(transport))
+            : sdkJoin().then(room => connect(room, client));
+          const line = await bounded(joining, "join", line => { void line.leave(); });
           people.push(line);
           await observe("own avatar", () => line.person()?.presence === "online" ? line.person() : undefined);
           return line;

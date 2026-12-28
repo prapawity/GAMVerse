@@ -1,6 +1,7 @@
 import {
-  ACCESS_REVOKED_CLOSE_CODE, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_JOIN_REFUSAL, SESSION_REPLACED_CLOSE_CODE,
-} from "@gammyverse/shared";
+  ACCESS_REVOKED_CLOSE_CODE, NO_PLACE_CLOSE_CODE, OFFICE_DELETED_CLOSE_CODE, OFFICE_JOIN_REFUSAL,
+  OFFICE_RETURN_EXPIRED_CLOSE_CODE, SESSION_REPLACED_CLOSE_CODE,
+} from "@gammyverse/shared/officeProtocol";
 import { CONSENTED_CLOSE_CODE } from "./officeReconnection";
 
 /** After a restart everybody comes back at the same time, so each browser waits a random part of this. */
@@ -133,4 +134,15 @@ export function joinInTime<Room extends { leave(): unknown }>(joining: Promise<R
     joining.then(room => { clearTimeout(timer); if (late) void room.leave(); else resolve(room); },
       (error: unknown) => { clearTimeout(timer); reject(error); });
   });
+}
+
+/** An expired return ticket cannot recover the old seat. Begin the ordinary fresh join immediately. */
+export function officeLineEnded(
+  rejoin: Pick<OfficeRejoin, "trySoon">,
+  code: number,
+  reason: string | undefined,
+  lost: (end: ConnectionEnd, message?: string) => void,
+): void {
+  lost(endOfClose(code), messageOfClose(code, reason));
+  if (code === OFFICE_RETURN_EXPIRED_CLOSE_CODE) rejoin.trySoon();
 }

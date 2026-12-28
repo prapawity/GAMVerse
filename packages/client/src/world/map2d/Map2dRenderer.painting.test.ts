@@ -112,11 +112,13 @@ test("the names of the village are drawn, and the name of a person makes way for
 test("trees go on beyond the border of a village", () => {
   const { layout } = generateVillage({ teamCount: 2, peoplePerTeam: 4, seed: 1 }), { width } = layout.dimensions!, count = (props: RoomLayout["props"]) => {
     while (paintOne());
-    const { frame, renderer } = open({ ...layout, props }, { projection: { center: { x: -width / 2 - 20, z: -30 }, pxPerM: 24, widthPx: 800, heightPx: 1200, dpr: 1 } });
-    frame(0);
+    const look = () => { const one = open({ ...layout, props }, { projection: { center: { x: -width / 2 - 20, z: -30 }, pxPerM: 24, widthPx: 800, heightPx: 1200, dpr: 1 } }); one.frame(0); return one; };
+    const painting = look();
     while (paintOne());
-    frame(1000);
-    const { length } = calls.filter(({ method, args }) => method === "drawImage" && args.length === 5);
+    painting.renderer.dispose();
+    // The first frame of a map draws every thing by itself.
+    const { renderer } = look();
+    const { length } = calls.filter(({ method, args }) => method === "drawImage" && args.length === 9);
     renderer.dispose();
     return length;
   };

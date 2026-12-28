@@ -6,10 +6,13 @@
  *
  * One line is one fact. Numbers are written so that they read back as the same number; "-" stands for nothing.
  */
+import { finishGround } from "../src/finishedGround.js";
+import { groundHeight } from "../src/surfaces/groundPlan.js";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { campusWorldFromConfig, generateVillage, hasVoiceRoom, isPositionWalkable, makeBlockerGrid, movePlayer, resolvePlayerFacing, zoneAtWithExitMargin, type Blocker, type Position, type RoomLayoutZone, type WorldConfig } from "../src/index.js";
+import { canWalkAway, campusWorldFromConfig, generateVillage, hasVoiceRoom, isPositionWalkable, makeBlockerGrid, movePlayer, resolvePlayerFacing, zoneAtWithExitMargin, type Blocker, type Position, type RoomLayoutZone, type WorldConfig } from "../src/index.js";
 
 export const CORPUS_FILE = fileURLToPath(new URL("../../../rust/office-rules/tests/corpus/rules.txt", import.meta.url));
 const NOTHING = "-", TICK_S = 0.05;
@@ -77,6 +80,10 @@ export function writeCorpus(options: { teamCount: number; peoplePerTeam: number;
     const at = random.chance(0.8) ? beside(random.pick(scene.zones)) : place(), before = random.chance(0.6) ? random.pick(scene.zones).id : null;
     lines.push(["voice", at.x, at.z, before ?? NOTHING, "=", zoneAtWithExitMargin(at, scene.zones, before)?.id ?? NOTHING].join(" "));
   }
+  for (let i = 0; i < 32; i += 1) {
+    const mover = random.pick(worlds), at = place();
+    lines.push(["arrival", mover.radius, mover.own ?? NOTHING, at.x, at.z, "=", Number(canWalkAway(at, mover.world))].join(" "));
+  }
   return `${lines.join("\n")}\n`;
 }
 
@@ -86,5 +93,34 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     : writeCorpus({ teamCount: 1, peoplePerTeam: 5, windowM: WINDOW_M, questions: WINDOW_QUESTIONS, seed: 7 });
   const target = file ? resolve(file) : CORPUS_FILE;
   mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, text);
+  if (!file) {
+    // Run the server reference in its own package. Shared never imports server code.
+    const server = fileURLToPath(new URL("../../server/", import.meta.url));
+    execFileSync(process.execPath, ["--import", "tsx", "tools/routesCorpus.ts", resolve(dirname(target), "routes.txt")], { cwd: server, stdio: "inherit" });
+    const scenes = writeGroundCorpus().map(({ layout, ground, samples }) => {
+      const rows = samples.map(sample => JSON.stringify(sample)).join(",\n");
+      return `{"layout":${JSON.stringify(layout)},"ground":${JSON.stringify(ground)},"samples":[\n${rows}\n]}`;
+    });
+    writeFileSync(resolve(dirname(target), "ground.json"), `[\n${scenes.join(",\n")}\n]\n`);
+  }
   console.log(`${target}: ${text.split("\n").length - 1} lines`);
+}
+
+/** Finished height levels and exact samples exercise terrain used when leaving ghost mode. */
+export function writeGroundCorpus() {
+  const layouts = [
+    { version: 1 as const, ground: { look: "grass" as const }, dimensions: { width: 60, depth: 60 }, walls: [], doors: [], zones: [], props: [], floors: [
+      { id: "hill", x: 0, z: 0, width: 16, depth: 14, look: "grass" as const, rise: 2 },
+      { id: "steps", x: 0, z: 10, width: 4, depth: 8, look: "grass" as const, rise: 2, steps: "north" as const },
+      { id: "pond", x: 15, z: 0, width: 8, depth: 8, look: "water" as const, shape: "round" as const },
+    ] },
+  ];
+  return layouts.map(layout => {
+    const ground = finishGround(layout), height = groundHeight(layout);
+    const samples = Array.from({ length: 400 }, (_, i) => {
+      const x = -10 + (i % 20) * 1.5, z = -10 + Math.floor(i / 20) * 1.5;
+      return { x, z, height: height(x, z) };
+    });
+    return { layout, ground, samples };
+  });
 }

@@ -9,6 +9,8 @@ test("restroom requests carry only a correlated press, never a client-picked des
 
 test("a journey is asked for with finite numbers, short names and nothing else that counts", () => {
   assert.ok(isValidAutoMoveInput({ x: 1, z: -2.5 }));
+  assert.ok(isValidAutoMoveInput({ x: 1, z: 2, doubleClick: true }));
+  assert.equal(isValidAutoMoveInput({ x: 1, z: 2, doubleClick: 3 }), false);
   assert.ok(isValidAutoMoveInput({ x: 1, z: 2, randomVehicle: true, requestId: "press-1" }), "older pages still send randomVehicle");
   for (const bad of [null, [], "1,2", { x: 1 }, { x: Infinity, z: 0 }, { x: "1", z: 2 }, { x: 1, z: 2, randomVehicle: 1 }, { x: 1, z: 2, requestId: "" }, { x: 1, z: 2, requestId: "x".repeat(65) }, { x: 1, z: 2, requestId: 7 }]) assert.equal(isValidAutoMoveInput(bad), false, JSON.stringify(bad));
   assert.ok(isValidTargetPlayerInput({ targetSessionId: "abc", requestId: "press-2" }));

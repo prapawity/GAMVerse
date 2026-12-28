@@ -8,6 +8,7 @@ import { VILLAGE_THAI } from "./serverThaiVillage";
 const AGAIN = "ดำเนินการไม่สำเร็จ โปรดลองอีกครั้ง", CHANGED = "มีการเปลี่ยนแปลงแล้ว เปิดหน้านี้ใหม่แล้วลองอีกครั้ง", NOT_YOURS = "คุณไม่มีสิทธิ์ดำเนินการนี้";
 
 export const SERVER_THAI: Readonly<Record<string, string>> = {
+  "This session can no longer return.": "กลับเข้าออฟฟิศด้วยเซสชันเดิมไม่ได้แล้ว", "Join the office again.": "เข้าออฟฟิศอีกครั้ง",
   // Maintainer screens. A saved change can still need action in offices that were unreachable.
   "Maintainer access required.": "จำกัดสิทธิ์เฉพาะผู้ดูแลระบบ",
   "Too many requests. Try again later.": "ส่งคำขอเกินจำนวนที่กำหนด โปรดลองอีกครั้งภายหลัง",

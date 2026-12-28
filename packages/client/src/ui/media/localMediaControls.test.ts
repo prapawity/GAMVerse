@@ -41,7 +41,7 @@ test("a shared tab brings its sound along, but never the sound of the office its
   fake.localParticipant.setScreenShareEnabled = async (_enabled: boolean, options: any) => { capture = options; };
   fake.localParticipant.audioTrackPublications = new Map(["microphone", "screen_share_audio"].map(source => [source, { source, isMuted: true, unmute: async () => { unmuted.push(source); } }]));
   await setScreenShare(fake, true);
-  assert.deepEqual(capture.audio, { echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  assert.deepEqual(capture.audio, { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 });
   assert.equal(capture.systemAudio, "exclude"); assert.equal(capture.selfBrowserSurface, "exclude");
   assert.deepEqual(unmuted, ["screen_share_audio"], "the microphone stays as it was");
 });

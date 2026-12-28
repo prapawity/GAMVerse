@@ -1,4 +1,4 @@
-import { PROP_SETS, ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
+import { PROP_SETS, ROOM_PROP_CATALOG, isTemplatePropAsset, type RoomLayoutProp } from "@gammyverse/shared";
 import { hasGeneratedArt } from "../../assets/generatedArt";
 import type { Furnish, Thing } from "../frame";
 import type { Said } from "../frame/said";
@@ -25,7 +25,7 @@ export const setOfThing = (id: string): string | null => id.startsWith(SET) ? id
 /** The thing that shows what a set is: its first one. */
 export const pictureAsset = (id: string): string => { const set = setOfThing(id); return set === null ? id : PROP_SETS.find((one) => one.id === set)?.items[0]?.asset ?? id; };
 
-const OFFERED = ROOM_PROP_CATALOG.filter((item) => item.editorRole !== "map-component" && item.editorRole !== "building-prefab" && item.editorRole !== "building-component" && hasGeneratedArt(item));
+const OFFERED = ROOM_PROP_CATALOG.filter((item) => isTemplatePropAsset(item.asset) && item.editorRole !== "map-component" && item.editorRole !== "building-prefab" && item.editorRole !== "building-component" && hasGeneratedArt(item));
 
 type Item = (typeof OFFERED)[number];
 /** One thing in all its colours: "Task chair, teal" and "Task chair, navy" are one line of the list. */

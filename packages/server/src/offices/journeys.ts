@@ -7,7 +7,7 @@ import { accessibleRestrooms, insideRestroom } from "./restroomJourneys.js";
 
 /** What somebody walks to. */
 export type JourneyAim =
-  | { kind: "place"; at: Position }
+  | { kind: "place"; at: Position; doubleClick?: boolean }
   | { kind: "person"; sessionId: string }
   | { kind: "room"; zoneId: string }
   | { kind: "restroom" }

@@ -1,4 +1,4 @@
-import { mediaPublishDefaults } from "./mediaPublishDefaults";
+import { mediaPublishDefaults, pictureDensity } from "./mediaPublishDefaults";
 import type { Room } from "livekit-client";
 import type { VoicePath } from "./voicePath";
 import type { VoiceRoomAdapter } from "./voiceRoomTypes";
@@ -46,7 +46,7 @@ export async function createVoiceRoom(): Promise<VoiceRoomAdapter<Room>> {
   const { Room, RoomEvent, ConnectionError, ConnectionErrorReason, DisconnectReason, VideoPreset } = await import("livekit-client");
   const devices = readMediaDevicePreferences();
   const room = new Room({
-    adaptiveStream: true, dynacast: true,
+    adaptiveStream: { pixelDensity: pictureDensity(globalThis.devicePixelRatio) }, dynacast: true,
     publishDefaults: mediaPublishDefaults(VideoPreset),
     // Membership rotation disconnects proximity rooms; the session republishes only after a fresh grant.
     stopLocalTrackOnUnpublish: false,

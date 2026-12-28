@@ -2,7 +2,34 @@
 // The client draws each one from its own box model (client/src/assets/boxModels/transporterBoxModels.ts).
 export type Transporter = { id: string; label: string; widthM: number; heightM: number };
 
-export const TRANSPORTERS: readonly Transporter[] = [
+export const TRANSPORTERS = [
+  { id: "mount-horse", label: "Horse", widthM: 0.9, heightM: 1.65 },
+  { id: "mount-raptor", label: "Raptor", widthM: 0.85, heightM: 1.6 },
+  { id: "mount-triceratops", label: "Triceratops", widthM: 1.35, heightM: 1.42 },
+  { id: "mount-rex", label: "T-rex", widthM: 1.1, heightM: 1.8 },
+  { id: "mount-stegosaurus", label: "Stegosaurus", widthM: 1.2, heightM: 1.56 },
+  { id: "mount-elk", label: "Elk", widthM: 1, heightM: 1.97 },
+  { id: "mount-bison", label: "Bison", widthM: 1.35, heightM: 1.45 },
+  { id: "mount-tiger", label: "Tiger", widthM: 1, heightM: 1.32 },
+  { id: "mount-wolf", label: "Wolf", widthM: 0.9, heightM: 1.33 },
+  { id: "mount-bear", label: "Bear", widthM: 1.25, heightM: 1.5 },
+  { id: "mount-boar", label: "Boar", widthM: 1, heightM: 1.21 },
+  { id: "mount-rhino", label: "Rhino", widthM: 1.35, heightM: 1.39 },
+  { id: "mount-elephant", label: "Elephant", widthM: 1.45, heightM: 1.7 },
+  { id: "mount-camel", label: "Camel", widthM: 1, heightM: 1.9 },
+  { id: "mount-ostrich", label: "Ostrich", widthM: 0.8, heightM: 1.96 },
+  { id: "mount-panda", label: "Panda", widthM: 1.2, heightM: 1.5 },
+  { id: "mount-fox", label: "Fox", widthM: 0.9, heightM: 1.31 },
+  { id: "mount-dragon", label: "Dragon", widthM: 1.45, heightM: 1.75 },
+  { id: "mount-griffin", label: "Griffin", widthM: 1.35, heightM: 1.72 },
+  { id: "mount-unicorn", label: "Unicorn", widthM: 0.95, heightM: 1.86 },
+] as const satisfies readonly Transporter[];
+
+const mountIds = new Set<string>(TRANSPORTERS.map(mount => mount.id));
+export const isCreatureMount = (id: string): id is typeof TRANSPORTERS[number]["id"] => mountIds.has(id);
+
+/** Kept only to read and draw vehicles already placed in saved offices. */
+export const LEGACY_TRANSPORTERS: readonly Transporter[] = [
   { id: "car-sedan", label: "Hover sedan", widthM: 1.2, heightM: 0.75 },
   { id: "car-hatchback-sports", label: "Sports hatchback", widthM: 1.1, heightM: 0.7 },
   { id: "car-taxi", label: "Taxi", widthM: 1.2, heightM: 0.85 },

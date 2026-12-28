@@ -72,7 +72,8 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
     follow: (person) => { if (person === null) { acts.journeys.reset(); acts.send("follow-stop", undefined); } else withPerson(person, (session) => { acts.journeys.reset(); acts.send("follow-player", { targetSessionId: session }); }); },
     askToSpeakToAll: speaking, goToDeskOf: (person) => toZone(now.zones.find((zone) => zone.kind === "private" && zone.ownerUsername === person)), setLoudness: acts.voice.loudness,
     showOnMap: (person) => withPerson(person, acts.map.locate), sitDown: () => { if (now.seat) acts.journeys.sit(now.seat.seatId); }, standUp: acts.journeys.stand, giveDeskBack: acts.desks.giveBack,
-    goToRoom: (room) => toZone(now.places.find((place) => place.id === room)?.at ?? now.zones.find((zone) => zone.id === room)), goToMyDesk: () => { acts.desks.goToMine(); ui.open(null); }, stopWalking: acts.journeys.stop,
+    goToRoom: (room) => toZone(now.places.find((place) => place.id === room)?.at ?? now.zones.find((zone) => zone.id === room)), goToMyDesk: () => { acts.desks.goToMine(); ui.open(null); },
+    walkToPlace: ({ x, z }) => { if (acts.journeys.toPlace({ x, z })) { ui.open(null); ui.setWhole(false); } }, stopWalking: acts.journeys.stop,
 
     gesture: (id) => acts.send("gesture", { id }), handThing: (id) => acts.send("thing", { id }),
     raiseHand: (raised) => acts.send("hand-raise", { raised }), react: (emoji) => acts.send("reaction", { emoji }),

@@ -2,6 +2,7 @@
 
 use office_rules::{
     Position,
+    arrival::can_walk_away,
     collision::{Blocker, BlockerGrid, World},
     facing::facing,
     movement::{Intent, move_player},
@@ -54,9 +55,14 @@ fn gives_the_answers_of_the_typescript_rules() {
         own_vehicle,
     };
 
-    let (mut wrong, mut asked) = (Vec::new(), [0_usize; 4]);
+    let (mut wrong, mut asked) = (Vec::new(), [0_usize; 5]);
     for f in &lines {
         let (index, right) = match f[0] {
+            "arrival" => (
+                4,
+                can_walk_away(Position { x: number(f[3]), z: number(f[4]) }, &world(number(f[1]), 0.0, optional(f[2])), &mut std::collections::HashSet::new())
+                    == (f[6] == "1"),
+            ),
             "stand" => (0, world(number(f[1]), 0.0, optional(f[2])).is_walkable(Position { x: number(f[3]), z: number(f[4]) }) == (f[6] == "1")),
             "move" => {
                 let intent = Intent { x: number(f[6]), z: number(f[7]), facing_yaw: None };
@@ -80,5 +86,5 @@ fn gives_the_answers_of_the_typescript_rules() {
     }
     assert!(asked.iter().all(|&count| count > 0), "every rule is asked: {asked:?}");
     assert!(wrong.is_empty(), "{} of {asked:?} answers differ, the first: {:#?}", wrong.len(), &wrong[..wrong.len().min(5)]);
-    println!("stand, move, face, voice: {asked:?} answers are the same");
+    println!("stand, move, face, voice, arrival: {asked:?} answers are the same");
 }

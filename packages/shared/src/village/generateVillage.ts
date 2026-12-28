@@ -52,9 +52,9 @@ export function generateVillage({ teamCount, peoplePerTeam, teamNames = [], seed
 }
 
 /** The arrival square, and gardens on the free places beside it and between the houses. */
-function drawGrounds(map: MapPen, pick: SeededPick, lots: readonly VillageLot[], language: VillageLanguage, variant?: VillageVariant): void {
+export function drawGrounds(map: MapPen, pick: SeededPick, lots: readonly VillageLot[], language: VillageLanguage, variant?: VillageVariant, excluded: ReadonlySet<string> = new Set()): void {
   let next = 0;
-  const designs = variant ? GROUNDS.filter(design => design.id !== "beach") : GROUNDS;
+  const designs = GROUNDS.filter(design => !excluded.has(design.id) && (!variant || design.id !== "beach"));
   const gardens = lots.flatMap((lot): { design: GroundsDesign; ground: VillageLot["area"] }[] => {
     if (lot.kind === "team" || lot.kind === "shared") return [];
     const ground = gardenGround(lot);

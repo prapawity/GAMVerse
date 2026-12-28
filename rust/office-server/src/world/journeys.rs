@@ -1,0 +1,315 @@
+//! The room owns the destination, arrival, refusals and retry clock. Workers
+//! only see start positions and the geometry and occupancy needed for a route.
+use super::{
+    FinishedMap, World,
+    notices::{JourneyStatus, Notice},
+    progress::{Step, Walk, distance, walkable_length},
+    searches::{Answer, Pending, Request},
+    travel::Travel,
+};
+use office_rules::{
+    Position,
+    routes::{Goal, PERSON_SPACING_M, Route},
+    zones::zone_at,
+};
+
+const SEARCH_PATIENCE_MS: u64 = 10_000;
+const SEARCH_RETRY_MS: u64 = 200;
+const JOURNEY_MAX_MS: u64 = 180_000;
+const MAX_HELD_UP_COUNT: u8 = 3;
+const PERSON_MOVED_M: f64 = 1.5;
+const ARRIVAL_TOLERANCE_M: f64 = 0.05;
+const DESTINATION_CHANGED_M: f64 = 0.5;
+const HORSE_ROUTE_MIN_M: f64 = 12.;
+const HORSE_FACTOR: f64 = 2.;
+const DOUBLE_CLICK_FACTOR: f64 = 3.;
+const LONG_WALK_S: f64 = 8.;
+const FASTEST_WALK_FACTOR: f64 = 2.5;
+const SPOT_STEP_M: f64 = 0.3;
+const SPOT_REACH_M: f64 = 3.;
+
+pub(super) enum Aim {
+    Place { at: Position, double: bool },
+    Person(String),
+    Restroom,
+}
+
+pub(super) struct Journey {
+    aim: Aim,
+    name: Option<String>,
+    request_id: Option<String>,
+    started: u64,
+    patience: u64,
+    retry: Option<u64>,
+    pending: Option<Pending>,
+    person_at: Option<Position>,
+    announced: Option<Position>,
+    destination: Option<Position>,
+    walk: Option<Walk>,
+    speed_mps: f64,
+    held_up: u8,
+    freed: bool,
+}
+
+impl World {
+    pub(super) fn begin_journey(&mut self, id: &str, aim: Aim, request_id: Option<String>, now: u64) {
+        self.stop_travel(id, false);
+        let name = match &aim {
+            Aim::Person(target) => self.target(target).map(|p| p.name().to_owned()).filter(|n| !n.is_empty()),
+            _ => None,
+        };
+        let mut j = Journey {
+            aim,
+            name,
+            request_id,
+            started: now,
+            patience: now.saturating_add(SEARCH_PATIENCE_MS),
+            retry: Some(now),
+            pending: None,
+            person_at: None,
+            announced: None,
+            destination: None,
+            walk: None,
+            speed_mps: 0.,
+            held_up: 0,
+            freed: false,
+        };
+        if let Some(reason) = j.refusal(self, id) {
+            self.tell(id, j.notice(JourneyStatus::Refused(reason)));
+            return;
+        }
+        j.search(self, id, now);
+        self.people.get_mut(id).unwrap().travel = Some(Travel::Journey(j));
+    }
+
+    fn taken(&self, id: &str) -> Vec<Position> {
+        self.people.iter().filter(|(other, p)| other.as_str() != id && p.online()).map(|(_, p)| p.reserved()).collect()
+    }
+}
+
+impl Journey {
+    pub fn target(&self) -> Option<&str> {
+        match &self.aim {
+            Aim::Person(other) => Some(other),
+            _ => None,
+        }
+    }
+    pub fn destination(&self) -> Option<Position> {
+        self.destination
+    }
+    pub fn speed(&self) -> Option<f64> {
+        self.walk.as_ref().map(|_| self.speed_mps)
+    }
+    pub fn notice(&self, status: JourneyStatus) -> Notice {
+        let aim = match self.aim {
+            Aim::Place { .. } => "place",
+            Aim::Person(_) => "person",
+            Aim::Restroom => "restroom",
+        };
+        Notice::Journey { aim, name: self.name.clone(), request_id: self.request_id.clone(), status }
+    }
+
+    fn refusal(&self, world: &World, id: &str) -> Option<&'static str> {
+        match &self.aim {
+            Aim::Person(other) if id == other || world.target(other).is_none() => Some("person-left"),
+            Aim::Restroom if world.people[id].profile.status != "toilet" || world.map.restrooms.is_empty() => Some("no-way"),
+            _ => None,
+        }
+    }
+
+    fn search(&mut self, world: &mut World, id: &str, now: u64) {
+        let p = world.people.get_mut(id).unwrap();
+        if !p.admit_search(now) {
+            self.retry = Some(p.next_search_ms);
+            return;
+        }
+        let start = p.position;
+        let goal = match &self.aim {
+            Aim::Place { at, .. } => Goal::Place(*at),
+            Aim::Restroom => Goal::Restroom,
+            Aim::Person(other) => {
+                let at = world.people[other].position;
+                self.person_at = Some(at);
+                Goal::Beside(at)
+            }
+        };
+        let recovery = (!self.freed).then(|| world.people.iter().filter(|(other, _)| other.as_str() != id).map(|(_, p)| p.position).collect());
+        self.pending = world.searches.submit(&world.map, id, Request { start, goal, follow: false, taken: world.taken(id), recovery, adjust: None }).ok();
+        self.retry = self.pending.is_none().then(|| now.saturating_add(SEARCH_RETRY_MS));
+    }
+
+    fn accept(&mut self, world: &mut World, id: &str, route: Route, length: f64, now: u64) {
+        let at = world.people[id].position;
+        let dest = route.destination;
+        if world.people.iter().any(|(other, p)| other != id && p.online() && distance(p.reserved(), dest) < PERSON_SPACING_M) {
+            // Simultaneous searches can reserve the same place. Only the last
+            // segment changes. Try nearby spots off the actor, then recheck.
+            let goal = self.person_at.map_or(Goal::Place(dest), Goal::Beside);
+            self.pending = world
+                .searches
+                .submit(&world.map, id, Request { start: at, goal, taken: world.taken(id), follow: false, recovery: None, adjust: Some(route) })
+                .ok();
+            if self.pending.is_none() {
+                self.retry = Some(now.saturating_add(SEARCH_RETRY_MS));
+            }
+            return;
+        }
+        if matches!(self.aim, Aim::Restroom) && !world.map.restrooms.iter().any(|r| (dest.x - r.x).abs() < r.width / 2. && (dest.z - r.z).abs() < r.depth / 2.)
+        {
+            self.retry = Some(now.saturating_add(SEARCH_RETRY_MS));
+            return;
+        }
+        let player = world.people.get_mut(id).unwrap();
+        player.input = None;
+        player.riding_horse = matches!(self.aim, Aim::Place { .. }) || matches!(self.aim, Aim::Person(_)) && length >= HORSE_ROUTE_MIN_M;
+        let usual = world.map.rules(false, false).speed_mps;
+        self.speed_mps = match self.aim {
+            Aim::Place { double: true, .. } => usual * HORSE_FACTOR * DOUBLE_CLICK_FACTOR,
+            _ if player.riding_horse => usual * HORSE_FACTOR,
+            Aim::Restroom => usual,
+            _ => (length / LONG_WALK_S).clamp(usual, usual * FASTEST_WALK_FACTOR),
+        };
+        self.walk = Some(Walk::new(route.points));
+        self.destination = Some(dest);
+        if self.announced.is_none_or(|old| distance(old, dest) > DESTINATION_CHANGED_M) {
+            self.announced = Some(dest);
+            let seq = player.last_move_seq;
+            world.tell(id, self.notice(JourneyStatus::Started(dest, seq)));
+        }
+    }
+
+    fn arrived(&self, world: &mut World, id: &str) -> bool {
+        if let Some(other) = self.target() {
+            let target = world.people[other].position;
+            let before = self.person_at.unwrap();
+            let p = world.people.get_mut(id).unwrap();
+            let room = |at| zone_at(at, &world.map.zones, None).map(|z| &z.id);
+            if room(target) != room(before)
+                || (room(target).is_none()
+                    && distance(before, target) > ARRIVAL_TOLERANCE_M
+                    && distance(p.position, target) > world.map.farthest_talk_m + ARRIVAL_TOLERANCE_M)
+            {
+                return false;
+            }
+            p.rotation = (target.x - p.position.x).atan2(target.z - p.position.z);
+        }
+        true
+    }
+
+    fn stand(&mut self, person: &mut super::Person, now: u64) {
+        if self.walk.take().is_some() {
+            self.patience = now.saturating_add(SEARCH_PATIENCE_MS);
+        }
+        self.destination = None;
+        person.riding_horse = false;
+    }
+
+    fn advance(&mut self, world: &mut World, id: &str, now: u64) -> Option<JourneyStatus> {
+        if let Some(reason) = self.refusal(world, id) {
+            return Some(JourneyStatus::Refused(reason));
+        }
+        if now.saturating_sub(self.started) > JOURNEY_MAX_MS || (self.walk.is_none() && now >= self.patience) {
+            return Some(JourneyStatus::Refused("busy"));
+        }
+        let at = world.people[id].position;
+        if let Some(answer) = self.pending.as_mut().and_then(|job| job.poll(&world.map, at)) {
+            self.pending = None;
+            let moved = self.target().zip(self.person_at).is_some_and(|(other, before)| distance(world.people[other].position, before) > PERSON_MOVED_M);
+            match answer {
+                Answer::Found(route, length) => self.accept(world, id, route, length, now),
+                Answer::Blocked => {
+                    self.stand(world.people.get_mut(id).unwrap(), now);
+                    self.retry = Some(now.saturating_add(SEARCH_RETRY_MS));
+                }
+                _ if moved => self.retry = Some(now),
+                Answer::Refused(reason) => return Some(JourneyStatus::Refused(reason.as_str())),
+                Answer::Retry | Answer::Unavailable => self.retry = Some(now.saturating_add(SEARCH_RETRY_MS)),
+                Answer::Free(place) => {
+                    if world.people.iter().all(|(other, p)| other == id || distance(p.position, place) >= PERSON_SPACING_M) {
+                        world.people.get_mut(id).unwrap().position = place;
+                        world.tell(id, Notice::MovedAside("shut-in"));
+                        self.freed = true;
+                    }
+                    self.retry = Some(now.saturating_add(SEARCH_RETRY_MS));
+                }
+            }
+        }
+        if let Some(walk) = &mut self.walk {
+            let mut rules = world.map.rules(false, false);
+            rules.speed_mps = self.speed_mps;
+            let player = world.people.get_mut(id).unwrap();
+            player.input = None;
+            let step = walk.advance(player, rules);
+            if !matches!(step, Step::Walking) {
+                self.stand(player, now);
+                if matches!(step, Step::HeldUp) {
+                    self.held_up += 1;
+                    if self.held_up > MAX_HELD_UP_COUNT {
+                        return Some(JourneyStatus::Refused("in-the-way"));
+                    }
+                    if self.pending.is_none() {
+                        self.retry = Some(now);
+                    }
+                } else if self.pending.is_none() && self.retry.is_none() {
+                    if self.arrived(world, id) {
+                        return Some(JourneyStatus::Arrived(world.people[id].position));
+                    }
+                    self.retry = Some(now);
+                }
+            }
+        }
+        // A person who walked on can need another search even on the tick
+        // their previous route arrived. Keep walking during that search.
+        if self.pending.is_none()
+            && self.retry.map_or_else(
+                || self.target().zip(self.person_at).is_some_and(|(other, before)| distance(world.people[other].position, before) > PERSON_MOVED_M),
+                |due| now >= due,
+            )
+        {
+            self.search(world, id, now);
+        }
+        None
+    }
+
+    pub fn tick(&mut self, world: &mut World, id: &str, now: u64) -> bool {
+        if let Some(status) = self.advance(world, id, now) {
+            world.tell(id, self.notice(status));
+            return false;
+        }
+        true
+    }
+}
+
+// journeys.ts spotBeside: keep the same voice room and hearing range.
+pub(super) fn adjust_spot(map: &FinishedMap, request: &Request, route: &Route, cancelled: &dyn Fn() -> bool) -> Option<Route> {
+    let dest = route.destination;
+    let room = |at| zone_at(at, &map.zones, None).map(|z| &z.id);
+    let original = room(dest);
+    let prefix = &route.points[..route.points.len().saturating_sub(1)];
+    let from = prefix.last().copied().unwrap_or(request.start);
+    let rules = map.rules(false, false);
+    let mut reach = SPOT_STEP_M;
+    while reach <= SPOT_REACH_M {
+        let count = (std::f64::consts::TAU * reach / SPOT_STEP_M).ceil() as usize;
+        for i in 0..count {
+            if cancelled() {
+                return None;
+            }
+            let angle = i as f64 / count as f64 * std::f64::consts::TAU;
+            let at = Position { x: dest.x + angle.cos() * reach, z: dest.z + angle.sin() * reach };
+            if original.is_none() && matches!(request.goal, Goal::Beside(person) if distance(at,person)>map.farthest_talk_m) {
+                continue;
+            }
+            if request.taken.iter().all(|&p| distance(p, at) >= PERSON_SPACING_M)
+                && room(at) == original
+                && walkable_length(from, &[at], &rules, cancelled).is_some()
+            {
+                let mut points = prefix.to_vec();
+                points.push(at);
+                return Some(Route { points, destination: at });
+            }
+        }
+        reach += SPOT_STEP_M;
+    }
+    None
+}

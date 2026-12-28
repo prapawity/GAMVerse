@@ -1,7 +1,8 @@
+import { GUILD_HAIR, GUILD_HAIR_SHAPES } from "./guildHair.js";
 import type { HairShape, Lock } from "../head/hair.js";
 
 /** Hair shapes of the cast, in the terms of head/hair.ts. */
-export const CAST_HAIR = ["wavy", "flowing", "crown-braid", "side-braid", "wild", "quiff", "ringlets", "topknot"] as const;
+export const CAST_HAIR = ["wavy", "flowing", "crown-braid", "side-braid", "wild", "quiff", "ringlets", "topknot", ...GUILD_HAIR] as const;
 export type CastHair = (typeof CAST_HAIR)[number];
 
 const NEAT: readonly Lock[] = [[1.4, 13], [1.9, 9], [2.5, 8], [3.2, 5], [4, 4]];
@@ -10,6 +11,7 @@ const PARTED: readonly Lock[] = [[-0.6, 12, 0.1], [0, 16, 0.3], [0.6, 15, 0.8], 
 const both = (paint: (side: 1 | -1) => void) => { paint(-1); paint(1); };
 
 export const CAST_HAIR_SHAPES: Record<CastHair, HairShape> = {
+  ...GUILD_HAIR_SHAPES,
   wavy: { crown: 25, puff: 2, hang: 1, waves: 0.9, whorl: [-0.3, -0.3], fringe: PARTED, around: [[1.6, 14, 0.1], [2, -6], [2.6, -9], [3.2, -10], [4, -10]] },
   /** Broad strands that swing in long curves. */
   flowing: { crown: 25, puff: 1.8, hang: 0.8, waves: 1.3, notch: 4, whorl: [0.1, -0.1], fringe: PARTED, around: [[1.6, 14, 0.1], [2.1, 0], [2.7, -4], [3.3, -2, 0.7], [4, -6, 0.3]] },

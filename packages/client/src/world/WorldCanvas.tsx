@@ -1,5 +1,7 @@
+import { creatureRiderHeightM, creatureDriverVisible } from "./vehicles/creatureRider";
 import { doublePressTravel } from "./controls/doublePressTravel";
 import { SceneFrameLoop } from "./renderActivity/sceneFrameLoop";
+import { IdleDrawingBuffer } from "./renderActivity/idleDrawingBuffer";
 import { editorFocus } from "./camera/viewHandoff";
 import type { WorldView } from "./controls/useWorldView";
 import type { ReadOfficeFrame } from "./officeFrame";
@@ -79,6 +81,8 @@ import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFi
 import { isBehindCharacterLocked } from "./camera/cameraState";
 import { isLockedBackwardHeld } from "./camera/lockedMovement";
 import { computeCameraFrame, applyCameraProjection, campusOverviewDistance, NORTHWARD_YAW_RAD } from "./camera/cameraFrame";
+import { occupiedMapSize, orbitZoomLimit, usableViewport } from "./camera/zoomBounds";
+import { disposeWorldObject } from "./disposeWorldObject";
 import { panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, pressedPerson, cameraWheelEvent, zoomAnchorTarget, wheelGesture, TRACKPAD_ROTATE_RAD_PER_PX, panEditorCamera, hasCameraMovement, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./camera/cameraInput";
 import { CameraOcclusion } from "./camera/cameraOcclusion";
 import { cameraPoseYawRad, smoothCameraPose, type CameraPose } from "./camera/cameraPose";
@@ -1708,7 +1712,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
 
         const current = positions.get(id)!;
         const { sittingProp, sittingAnchor, lying } = avatarSeat(player.sittingPropId, fullLayoutRef.current?.props, renderedPropScales);
-        const riding = Boolean(player.ridingHorse), seated = Boolean(sittingProp) || riding;
+        const riding = Boolean(player.ridingHorse), seated = Boolean(sittingProp) || riding || creatureDriverVisible(vehicleId);
         const campusOffset = campusOverviewRef.current ? mapWorld.width / 2 : 0;
         const renderX = sittingAnchor ? sittingAnchor.x + campusOffset : player.x + campusOffset;
         const renderZ = sittingAnchor ? sittingAnchor.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0) : player.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0);
@@ -1782,12 +1786,12 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         if (jumpStartedAt !== undefined && jumpElapsedMs >= JUMP_DURATION_MS) jumpStartedAtRef?.current.delete(id);
         avatar.position.y = (sittingProp && sittingAnchor
           ? standsAt(sittingProp) + sittingAnchor.y
-          : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? HORSE_RIDER_ROOT_M : !seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0);
+          : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? HORSE_RIDER_ROOT_M : creatureRiderHeightM(vehicleId) || (!seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0));
         if (framePolicy.update3dPresentation) showHorseMount(avatar, riding, rotationOffset, delta, reduceMotion, ghostSessionIdsRef.current.has(id), animation?.model);
         avatar.scale.y = 1;
         avatar.rotation.y = pose.rotation;
-        // While mounted, keep the avatar hidden even when the vehicle is idle.
-        avatar.visible = !vehicleId;
+        // Show the rider above the saddle on creature mounts.
+        avatar.visible = !vehicleId || creatureDriverVisible(vehicleId);
         const avatarModel = animation?.model;
         if (avatarModel) setGhostModelOpacity(avatarModel, ghostSessionIdsRef.current.has(id));
 
@@ -1819,7 +1823,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
           // Ride on the avatar's own smoothed position, so the car, its driver and the follow camera move together
           // instead of three separately smoothed positions jittering against each other.
           const vehiclePosition = vehiclePositions.get(id) ?? new THREE.Vector3(current.x, 0, current.z);
-          vehiclePosition.set(current.x, avatar.position.y + mountedVehicleHoverHeightM(vehicleId), current.z);
+          vehiclePosition.set(current.x, avatar.position.y - creatureRiderHeightM(vehicleId) + mountedVehicleHoverHeightM(vehicleId), current.z);
           vehiclePositions.set(id, vehiclePosition);
           vehicleRoot.position.copy(vehiclePosition);
           // Toy Car Kit models face local -Z; Car Kit cars and generated voxel vehicles face local +Z.
@@ -1829,7 +1833,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
           vehicleRoot.userData.steered = true;
         }
       }
-      updateVehicleEngineSound(Boolean(localPlayer?.vehicleId), localVehicleMoving);
+      updateVehicleEngineSound(Boolean(localPlayer?.vehicleId) && !creatureDriverVisible(localPlayer?.vehicleId), localVehicleMoving);
 
       for (const [id, avatar] of avatars) {
         if (!players.has(id)) {
@@ -1923,13 +1927,20 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         cameraYawRef.current = lerpAngle(cameraYawRef.current, (headingIntentRef?.current ?? localPlayerState.rotation) + Math.PI, blend);
       }
       const eyeHeightM = firstPerson.beforeCamera({ active: cameraStateRef.current.mode === "fpp", body: local?.position, keys: heldKeys, vehicle: localId ? vehicleGroups.get(localId) : undefined, deltaS: delta, zoom: firstPersonStateRef.current.zoomRef.current });
+      if (campusOverviewRef.current) {
+        const size = occupiedMapSize(fullLayoutRef.current, activeFloor);
+        const viewport = usableViewport(host.clientWidth, host.clientHeight, view.current.current.freeBoxRef?.current);
+        const maximum = editing ? Math.max(CAMERA.minZoom, campusFitDistanceM) : orbitZoomLimit(size, viewport, cameraStateRef.current.elevationRad, TPP_FOV_DEG);
+        tppMaxDistanceMRef.current = maximum;
+        if (!editing && cameraStateRef.current.mode !== "fpp" && cameraStateRef.current.distanceM > maximum) dispatchCamera({ type: "distance", distanceM: maximum, maxDistanceM: maximum });
+      }
       const frame = computeCameraFrame({
         state: cameraStateRef.current, localPosition: local?.position, panTarget: cameraPanTarget,
         width: activeFloor.width, depth: activeFloor.depth, aspect: camera.aspect,
         yaw: cameraYawRef.current, pitch: firstPerson.pitch, eyeHeightM, campusFitDistanceM,
       });
       currentLookTarget.copy(frame.focus);
-      if (local) local.visible = !localPlayerState?.vehicleId;
+      if (local) local.visible = !localPlayerState?.vehicleId || creatureDriverVisible(localPlayerState.vehicleId);
       applyCameraProjection(camera, frame, campusOverviewRef.current);
       const roomChanged = previousCameraWorldKey !== previousWorldKeyRef.current;
       const modeChanged = previousCameraMode !== frame.mode;
@@ -2155,8 +2166,10 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       frameLoop.wake();
     });
     const frameLoop = new SceneFrameLoop(() => cameraStateRef.current.view !== "2d" && renderActivity.current().mode !== "paused", render);
+    const drawingBuffer = new IdleDrawingBuffer(() => renderer.setSize(1, 1, false), resize);
     const wake = () => {
       previousFrame = performance.now();
+      drawingBuffer.seen(cameraStateRef.current.view !== "2d");
       if (cameraStateRef.current.view === "2d") {
         previousCameraMode = "map2d";
         const captured = [cameraDrag?.pointerId, draggingMapProp?.pointerId, zoneAreaDrag?.pointerId];
@@ -2191,6 +2204,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       zoneLockIconsRef.current.clear();
       if (wakeScene.current === wake) wakeScene.current = null;
       frameLoop.dispose();
+      drawingBuffer.dispose();
       renderActivity.dispose();
       renderer.domElement.removeEventListener("webglcontextlost", onWebglContextLost);
       observer.disconnect();
@@ -2225,16 +2239,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       kenneyFloor.clear();
       kenneyWalls.clear();
       furniture.clear();
-      campusRoot.traverse((object) => {
-        if (object instanceof THREE.Mesh) {
-          if (!object.userData.sharedRoomPropGeometry) object.geometry.dispose();
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          if (!object.userData.sharedRoomPropMaterials) materials.forEach((material) => material.dispose());
-        } else if (object instanceof THREE.Sprite) {
-          object.material.map?.dispose();
-          object.material.dispose();
-        }
-      });
+      campusRoot.traverse(disposeWorldObject);
       for (const [id, avatar] of avatars) {
         scene.remove(avatar);
         disposeAvatar(avatar);

@@ -1,3 +1,4 @@
+import { isFloorOutsideMap } from "@gammyverse/shared";
 import { readOfficeMapProjection } from "./officeMapProjection.js";
 import { draftLayoutKind, checkDraftLayout, layoutMarker } from "./village/editorLayout.js";
 import { ACTIVE_REVISION_LAYOUT_SQL } from "./village/revisionLayout.js";
@@ -470,7 +471,7 @@ export async function saveOfficeMapLayout(actor: string, isMaintainer: boolean, 
   if (layout.zones.some((zone) => zone.width < 1 || zone.depth < 1 || !inside(zone.x, zone.z, zone.width, zone.depth))) throw new Error(`A zone is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.walls.some((wall) => !inside(wall.x, wall.z, wall.axis === "horizontal" ? wall.length : wall.thickness, wall.axis === "vertical" ? wall.length : wall.thickness))) throw new Error(`A wall is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   // Painted ground may hang over the edge, as a river does; what lies beside the map altogether is a mistake.
-  if (layout.floors?.some((floor) => Math.abs(floor.x) - floor.width / 2 >= mapWidth / 2 || Math.abs(floor.z) - floor.depth / 2 >= mapDepth / 2)) throw new Error(`A floor is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
+  if (layout.floors?.some((floor) => isFloorOutsideMap(floor, mapSize))) throw new Error(`A floor is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.roadways?.some((road) => !inside(road.x, road.z, road.width, road.depth))) throw new Error(`A road is outside the ${mapWidth} × ${mapDepth} m office boundary.`);
   if (layout.doors.some((door) => { const wall = layout.walls.find((entry) => entry.id === door.wallId); return !wall || Math.abs(door.offset) + door.width / 2 > wall.length / 2; })) throw new Error("A doorway must fit entirely within its wall.");
   // Before anything that works out where people can walk: hostile floors would hold up every office.

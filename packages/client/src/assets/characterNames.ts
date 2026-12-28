@@ -1,4 +1,4 @@
-import { CAST } from "@gammyverse/shared";
+import { CAST, ORIGINAL_HEROES } from "@gammyverse/shared";
 
 // Preset characters are GAMVerse's own figures (figures/); uploaded ones are files.
 const NAMES = ["Ava", "Ben", "Cleo", "Dev", "Eli", "Fay", "Gus", "Hana", "Ivo", "Jun", "Kai", "Lena", "Milo", "Nia", "Omar", "Pia",
@@ -10,7 +10,7 @@ const THEMED_LABELS: Record<string, string> = {
 const titleCase = (text: string) => text.replaceAll("-", " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
 export function characterLabel(id: string, index = 0): string {
-  const member = CAST[id];
+  const member = ORIGINAL_HEROES[id] ?? CAST[id];
   if (member) return member.name;
   if (THEMED_LABELS[id]) return THEMED_LABELS[id]!;
   const pm = /^character-pm-(.+)$/.exec(id);

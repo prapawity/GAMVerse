@@ -1,4 +1,5 @@
 import { Client } from "@colyseus/sdk";
+import { chooseOfficeConnection } from "./officeProtocolChoice";
 import { OfficeState, type OfficeJoinOptions } from "@gammyverse/shared";
 import type { OfficeConnection } from "../../connection/officeConnection";
 import { freshHttpLines } from "./freshHttpLines";
@@ -130,6 +131,8 @@ export function createOfficeClient(endpoint: string) {
   const client = new Client(endpoint);
   return {
     join: async (options: OfficeJoinOptions): Promise<OfficeConnection> =>
-      officeConnection(await client.joinOrCreate<OfficeState>("office", options, OfficeState)),
+      chooseOfficeConnection(endpoint, options,
+        async () => officeConnection(await client.joinOrCreate<OfficeState>("office", options, OfficeState)),
+        async () => (await import("./officeSocket")).joinOfficeSocket(endpoint, options)),
   };
 }

@@ -549,6 +549,19 @@ test("OfficeRoom non-last disposal of pending-seat non-presenter keeps spotlight
 });
 
 
+test("an abandoned opening cannot replace a live session after the browser falls back", async () => {
+  const f = fixture();
+  try {
+    queryBoundary();
+    const socket = { ...f.client, sessionId: REPLACEMENT_SESSION_ID, readyState: 1 };
+    const pending = f.room.onAuth(socket, { officeId: OFFICE_ID }, authContext());
+    socket.readyState = 3;
+    await assert.rejects(pending, { code: 503 });
+    assert.equal(f.internals.sessionSecurity.activeSession(USERNAME), SESSION_ID);
+    assert.equal(f.room.state.players.get(SESSION_ID), f.player);
+  } finally { f.cleanup(); }
+});
+
 test("concurrent authentication replaces the session activated while availability was loading", async () => {
   const f = fixture();
   const pending: Array<() => void> = [];

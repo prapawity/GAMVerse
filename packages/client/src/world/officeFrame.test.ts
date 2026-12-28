@@ -4,7 +4,7 @@ import { DEFAULT_CHARACTER_ID, type RoomLayout, type RoomLayoutProp } from "@gam
 import { createOfficeFrame } from "./officeFrame";
 import type { PlayerSnapshot, WorldProps } from "./worldProps";
 
-const car: RoomLayoutProp = { id: "speedster", asset: "vehicle-speedster", x: -2, z: 0, width: 1.5, depth: 2.5, rotation: 0, collision: true };
+const car: RoomLayoutProp = { id: "raptor", asset: "mount-raptor", x: -2, z: 0, width: 1.5, depth: 2.5, rotation: 0, collision: true };
 const person = (x: number, name: string): PlayerSnapshot => ({
   x,
   z: 0,

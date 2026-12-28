@@ -10,7 +10,7 @@ import { readRoomLayoutProps, ROOM_PROP_BLOCK_SIZE_M, roomPropBlockFootprint } f
 import { CIVIC_PARK_PROP_CATALOG } from "./campusCivicParkCatalog.js";
 import { CIVIC_ROOM_PROP_CATALOG } from "./campusCivicRoomCatalog.js";
 import { VEHICLE_MODEL_LENGTH_M, VEHICLE_MODEL_WIDTH_M } from "./vehicleFootprints.js";
-import { TRANSPORTERS } from "./transporters.js";
+import { TRANSPORTERS, LEGACY_TRANSPORTERS } from "./transporters.js";
 import type { FloorLookId } from "./surfaces/floorLooks.js";
 import { readFloors, readGround, readWallBack } from "./surfaces/readSurfaces.js";
 /** Office-owned shared props snapshot; configVersion is independent from the admin map version. */
@@ -84,7 +84,7 @@ const ROOM_PROP_CATALOG_BASE: ReadonlyArray<RoomPropDefinition> = [
   ...OFFICE_GEOMETRY_PROPS,
   ...CIVIC_PARK_PROP_CATALOG,
   ...CIVIC_ROOM_PROP_CATALOG,
-  ...TRANSPORTERS.map((t): RoomPropDefinition => ({ asset: t.id, label: t.label, height: t.heightM, width: t.widthM + 0.2, depth: VEHICLE_MODEL_LENGTH_M + 0.2, collision: true, group: "Vehicles", vehicleId: t.id })),
+  ...[...TRANSPORTERS, ...LEGACY_TRANSPORTERS].map((t): RoomPropDefinition => ({ asset: t.id, label: t.label, height: t.heightM, width: t.widthM + 0.2, depth: VEHICLE_MODEL_LENGTH_M + 0.2, collision: true, group: "Vehicles", vehicleId: t.id })),
 ];
 
 /** Things that people lie on. */

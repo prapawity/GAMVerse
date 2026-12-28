@@ -13,3 +13,9 @@ export function propAnimationPhase(id: string): number {
 let currentTick = 0;
 export function setMap2dPropAnimationTick(tick: number): void { currentTick = tick; }
 export function map2dPropAnimationTick(): number { return currentTick; }
+
+/** Below this zoom a lamp is a few pixels wide: nobody sees it breathe, and a whole village of them would be drawn again six times a second. */
+export const PROP_MOTION_MIN_PX_PER_M = 24;
+export const propsMoveAt = (pxPerM: number): boolean => pxPerM >= PROP_MOTION_MIN_PX_PER_M;
+/** The moment of the loop that one prop shows. */
+export const propMotion = ({ pxPerM }: { pxPerM: number }, id: string) => propsMoveAt(pxPerM) ? { tick: currentTick, phase: propAnimationPhase(id) } : { tick: 0, phase: propAnimationPhase(id), still: true };

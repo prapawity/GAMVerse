@@ -5,7 +5,7 @@ import { TRANSPORTER_BOX_MODELS } from "./transporterBoxModels";
 
 test("every vehicle id is a transporter with its own distinct model", () => {
   assert.deepEqual([...KENNEY_VEHICLE_IDS].sort(), TRANSPORTERS.map((t) => t.id).sort());
-  const looks = new Set([...TRANSPORTER_BOX_MODELS.values()].map((boxes) => JSON.stringify(boxes)));
+  const looks = new Set(TRANSPORTERS.map(t => JSON.stringify(TRANSPORTER_BOX_MODELS.get(t.id))));
   assert.equal(looks.size, TRANSPORTERS.length, "no two transporters share a model");
 });
 
@@ -42,5 +42,22 @@ test("aircraft use the normal model loader at authored hover height", async () =
     assert.equal(object.userData.realScale, true, `${id} keeps its authored altitude when mounted`);
     const bounds = new Box3().setFromObject(object);
     assert.ok(bounds.min.y > 0.2, `${id} remains visibly above ground`);
+  }
+});
+
+test("creature mounts show a seated rider above the saddle", async () => {
+  const { creatureRiderHeightM, creatureDriverVisible } = await import("../../world/vehicles/creatureRider");
+  const { boxModelFor, createBoxModelObject } = await import("./boxModels");
+  assert.equal(creatureRiderHeightM("car-sedan"), 0);
+  assert.equal(creatureDriverVisible("mount-horse"), true);
+  const creatures = TRANSPORTERS.filter(t => t.id.startsWith("mount-"));
+  assert.equal(creatures.length, 20);
+  for (const item of creatures) {
+    const boxes = TRANSPORTER_BOX_MODELS.get(item.id)!;
+    assert.ok(boxes.length >= 20, item.id + " has sculpted details");
+    assert.ok(boxes.some(b => b[6] === "#e3bd62"), item.id + " has a saddle");
+    assert.ok(creatureRiderHeightM(item.id) > .5);
+    assert.equal(boxModelFor(item.id), item.id, "both renderers use the creature model");
+    assert.equal(createBoxModelObject(item.id).userData.realScale, true);
   }
 });

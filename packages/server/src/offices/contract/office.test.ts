@@ -3,15 +3,40 @@ import test, { after } from "node:test";
 import { startOfficeServer } from "./officeServer.js";
 import { roomPropSeatReference, type ConversationSnapshot, type JourneyStatus, type PrivateZoneAccessSnapshot, type PrivateZoneResult } from "@gammyverse/shared";
 import { type Connection, type Office, type Person, observe } from "./connection.js";
+import type { TestConnection, SocketTestConnection } from "./socketConnection.js";
+import { OFFICE_MAX_MESSAGES_PER_SECOND_COUNT } from "../messageLimit.js";
+import { startRustOfficeServer } from "./rustOfficeServer.js";
 
-const server = await startOfficeServer();
-after(() => server?.stop());
+const fixture = await startOfficeServer();
+const server = fixture.listeningOnLoopback ? fixture : undefined;
+after(() => fixture.stop());
+const rust = await startRustOfficeServer();
+after(async () => { if (rust.skip === undefined) await rust.stop(); });
+
+const RUST_LATER_SCENARIOS = new Set([
+  "sitting takes a real seat and standing releases it",
+  "enter, drive, park and step out of a vehicle",
+  "a locked meeting bars travel until the guest knocks and is admitted",
+  "nearby people start a conversation and walking away ends it",
+  "office chat and reaction reach another connected person",
+  "a bystander receives office chat but never another person's direct message",
+  "a changed map reaches a person inside and moves them clear of a new wall",
+]);
 
 const SCENARIO_LIMIT_MS = 40_000;
-function scenario(name: string, run: (office: Office) => Promise<void>) {
-  test(name, { timeout: SCENARIO_LIMIT_MS }, async t => {
-    if (!server) return t.skip("Sandbox denied listen on 127.0.0.1 (EPERM)");
-    await run(server.office(t));
+const WALK_INPUT_INTERVAL_MS = 100;
+function scenario(name: string, run: (office: Office) => Promise<void>, requiresSocket = false) {
+  for (const line of ["colyseus", "office-v1"] as const) {
+    if (!server && !requiresSocket) test(`${line} in memory: ${name}`, { timeout: SCENARIO_LIMIT_MS }, t => run(fixture.office(t, line)));
+    test(`${line}: ${name}`, { timeout: SCENARIO_LIMIT_MS }, async t => {
+      if (!server) return t.skip("Sandbox denied listen on 127.0.0.1 (EPERM)");
+      await run(server.office(t, line));
+    });
+  }
+  test(`rust: ${name}`, { timeout: SCENARIO_LIMIT_MS }, async t => {
+    if (RUST_LATER_SCENARIOS.has(name)) return t.skip("later Rust slice");
+    if (rust.skip !== undefined) return t.skip(rust.skip);
+    await run(rust.office(t));
   });
 }
 
@@ -93,6 +118,110 @@ scenario("travel reaches a chosen place and then stops beside a person", async o
   assert.ok(Math.hypot(beside.x, beside.z - 6) >= 1);
 });
 
+scenario("doubleClick reaches the end of an equal route before ordinary auto-move", async office => {
+  const ordinary = await office.join("ordinary_rider", { x: -18, z: 6 });
+  const fast = await office.join("fast_rider", { x: -18, z: 8 });
+  // Give the ordinary rider a head start. Compare distances on the same room clock.
+  ordinary.send("auto-move", { x: 6, z: 6, requestId: "ordinary" });
+  await untilPerson(fast, "ordinary rider is moving", p => p.x > -18, ordinary.id);
+  const result = await journey(fast, "auto-move", { x: 6, z: 8, doubleClick: true }, "fast");
+  assert.equal(result.status, "arrived");
+  await untilPerson(fast, "double-click rider at the finish", p => Math.abs(p.x - 6) < 0.1);
+  assert.ok(fast.person(ordinary.id)!.x < 0, "ordinary rider still has at least a quarter of the route left");
+  const finish = await ordinary.message<JourneyStatus>("auto-move-status", m => m.requestId === "ordinary" && m.status !== "started");
+  assert.equal(finish.status, "arrived");
+});
+
+scenario("a key press cancels travel and its route cannot resume after the input times out", async office => {
+  const walker = await office.join("key_walker", { x: -20, z: 6 });
+  const witness = await office.join("key_witness", { x: -20, z: 8 });
+  walker.send("auto-move", { x: 0, z: 6, requestId: "key-cancel" });
+  const started = await walker.message<JourneyStatus>("auto-move-status", m => m.requestId === "key-cancel" && m.status === "started");
+  assert.deepEqual([started.aim, started.lastMoveSeq], ["place", 0]);
+  await untilPerson(witness, "journey has begun", p => p.x > -19, walker.id);
+  walker.send("input", { x: 0, z: 1, moveSeq: 1 });
+  const cancelled = await walker.message<JourneyStatus>("auto-move-status", m => m.requestId === "key-cancel" && m.status === "cancelled");
+  assert.equal(cancelled.aim, "place");
+  const manual = await untilPerson(witness, "manual key replaces the route", p => p.lastMoveSeq === 1 && p.z > 6, walker.id);
+  const routeStoppedX = manual.x;
+  // Another complete journey gives the 450 ms manual input lifetime time to elapse.
+  assert.equal((await journey(witness, "auto-move", { x: -5, z: 8 }, "cancel-clock")).status, "arrived");
+  const stopped = { x: walker.person()!.x, z: walker.person()!.z };
+  assert.equal(stopped.x, routeStoppedX);
+  assert.ok(stopped.z > 6 && stopped.z < 9.5);
+  assert.equal((await journey(witness, "auto-move", { x: -20, z: 8 }, "cancel-clock-back")).status, "arrived");
+  assert.deepEqual([walker.person()!.x, walker.person()!.z], [stopped.x, stopped.z]);
+});
+
+async function walkEastTo(line: Connection, x: number) {
+  let moveSeq = 1;
+  const press = () => line.send("input", { x: 1, z: 0, moveSeq: moveSeq++ });
+  press();
+  const timer = setInterval(press, WALK_INPUT_INTERVAL_MS);
+  try { await untilPerson(line, "leader walks east", person => person.x >= x); }
+  finally {
+    clearInterval(timer);
+    line.send("input", { x: 0, z: 0, moveSeq: moveSeq++ });
+  }
+  return untilPerson(line, "leader releases the key", person => person.lastMoveSeq === moveSeq - 1);
+}
+
+scenario("following approaches a person and continues when that person walks", async office => {
+  const follower = await office.join("walking_follower", { x: -16, z: 6 });
+  const target = await office.join("walking_leader", { x: -9, z: 6 });
+  follower.send("follow-player", { targetSessionId: target.id });
+  assert.deepEqual(await follower.message("follow-status"), {
+    status: "started", targetSessionId: target.id, targetName: "walking_leader",
+  });
+  assert.deepEqual(await target.message("follow-alert"), { followerSessionId: follower.id, followerName: "walking_follower" });
+  await untilPerson(follower, "approach the stationary leader", p => p.x > -12);
+  const leader = await walkEastTo(target, -2);
+  const beside = await untilPerson(target, "follow the walking leader", p => Math.hypot(p.x - leader.x, p.z - leader.z) < 3, follower.id);
+  assert.ok(beside.x > -5, "the follower must leave the original approach point");
+  assert.ok(Math.hypot(beside.x - leader.x, beside.z - leader.z) >= 0.9);
+});
+
+scenario("stopping following ends both notifications and later leader movement cannot resume it", async office => {
+  const follower = await office.join("stopping_follower", { x: -12, z: 6 });
+  const target = await office.join("stopping_leader", { x: -10, z: 6 });
+  follower.send("follow-player", { targetSessionId: target.id });
+  await follower.message<{ status: string }>("follow-status", m => m.status === "started");
+  await target.message("follow-alert");
+  follower.send("follow-stop", {});
+  assert.deepEqual(await follower.message<{ status: string }>("follow-status", m => m.status === "stopped"), {
+    status: "stopped", targetSessionId: target.id,
+  });
+  assert.deepEqual(await target.message("follow-ended"), { followerSessionId: follower.id, reason: "stopped" });
+  const stopped = { x: follower.person()!.x, z: follower.person()!.z };
+  await walkEastTo(target, -2);
+  assert.deepEqual({ x: follower.person()!.x, z: follower.person()!.z }, stopped);
+});
+
+scenario("the followed person can cancel following and receives the ending notification", async office => {
+  const follower = await office.join("cancelled_follower", { x: -12, z: 6 });
+  const target = await office.join("cancelling_leader", { x: -10, z: 6 });
+  follower.send("follow-player", { targetSessionId: target.id });
+  await follower.message<{ status: string }>("follow-status", m => m.status === "started");
+  await target.message("follow-alert");
+  target.send("follow-cancel", { followerSessionId: follower.id });
+  assert.deepEqual(await follower.message<{ status: string }>("follow-status", m => m.status === "cancelled"), {
+    status: "cancelled", targetSessionId: target.id,
+  });
+  assert.deepEqual(await target.message("follow-ended"), { followerSessionId: follower.id, reason: "cancelled" });
+  const stopped = { x: follower.person()!.x, z: follower.person()!.z };
+  await walkEastTo(target, -2);
+  assert.deepEqual({ x: follower.person()!.x, z: follower.person()!.z }, stopped);
+});
+
+scenario("an outside travel destination is refused with a correlated reason and leaves the person still", async office => {
+  const walker = await office.join("refused_walker", { x: -12, z: 6 });
+  const witness = await office.join("refusal_witness", { x: -16, z: 8 });
+  const refused = await journey(walker, "auto-move", { x: 100, z: 6 }, "outside");
+  assert.deepEqual(refused, { status: "unreachable", aim: "place", reason: "outside", requestId: "outside" });
+  assert.equal((await journey(witness, "auto-move", { x: -1, z: 8 }, "refusal-clock")).status, "arrived");
+  assert.deepEqual([walker.person()!.x, walker.person()!.z], [-12, 6]);
+});
+
 scenario("enter, drive, park and step out of a vehicle", async office => {
   const alice = await office.join("alice", { x: -2.5, z: -10 });
   alice.send("vehicle-interact", { propId: "car" });
@@ -161,6 +290,17 @@ scenario("office chat and reaction reach another connected person", async office
   assert.deepEqual(await bob.message("reaction"), { sessionId: alice.id, emoji: "👍" });
 });
 
+scenario("a bystander receives office chat but never another person's direct message", async office => {
+  const sender = await office.join("writer");
+  const recipient = await office.join("reader");
+  const bystander = await office.join("other");
+  sender.send("chat", { scope: "dm", text: "private", targetUsername: "reader" });
+  assert.equal((await recipient.message<{ text: string }>("chat-message")).text, "private");
+  // WebSockets preserve order. A leaked DM would precede the public message in this inbox.
+  recipient.send("chat", { scope: "office", text: "public" });
+  assert.equal((await bystander.message<{ text: string }>("chat-message")).text, "public");
+});
+
 scenario("a dropped connection returns to its place and can move again", async office => {
   const alice = await office.join("alice", { x: -6, z: 3 });
   const bob = await office.join("bob", { x: -8, z: 3 });
@@ -184,4 +324,140 @@ scenario("a changed map reaches a person inside and moves them clear of a new wa
   const update = await alice.message<{ configVersion: number; config: { layout: { walls: unknown[] } } }>("office-map", m => m.configVersion === 2);
   assert.equal(update.config.layout.walls.length, 2);
   await untilPerson(alice, "clear of the wall", p => p.worldVersion > worldVersion && Math.abs(p.x + 3) > 0.3);
+});
+
+// Distinct accounts keep both runs under the real 30-joins-per-account limit.
+scenario("wrong Origin and missing sign-in cookie are refused before joining", async office => {
+  await assert.rejects(office.join("ann", undefined, false, { origin: "https://untrusted.invalid" }), { code: 403 });
+  await assert.rejects(office.join("ann", undefined, false, { noCookie: true }), { code: 401 });
+});
+
+scenario("a stale return ticket is refused without replacing the live session", async office => {
+  const alice = await office.join("ann", { x: -8, z: 3 }) as TestConnection;
+  await assert.rejects(alice.staleReturn(), error => {
+    const code = (error as { code?: number }).code;
+    return code === 410 || code === 524;
+  });
+  alice.send("input", { x: 0, z: 1, moveSeq: 93 });
+  await untilPerson(alice, "original session still moves", p => p.lastMoveSeq === 93 && p.z > 3);
+});
+
+scenario("oversized frames close only their sender and another person can still move", async office => {
+  const alice = await office.join("ann") as TestConnection;
+  const bob = await office.join("bill", { x: -8, z: 3 });
+  alice.raw(new Uint8Array(128 * 1024));
+  assert.equal((await alice.closed()).code, 1009);
+  bob.send("input", { x: 0, z: 1, moveSeq: 94 });
+  await untilPerson(bob, "healthy line survives oversized frame", p => p.lastMoveSeq === 94 && p.z > 3);
+}, true);
+
+scenario("flooding closes only the sender and leaves the room usable", async office => {
+  const alice = await office.join("ann");
+  const bob = await office.join("bill", { x: -8, z: 3 });
+  for (let index = 0; index < OFFICE_MAX_MESSAGES_PER_SECOND_COUNT + 50; index++) {
+    alice.send("input", { x: 0, z: 0, moveSeq: index + 1 });
+  }
+  assert.equal((await alice.closed()).code, 4002);
+  bob.send("input", { x: 0, z: 1, moveSeq: 95 });
+  await untilPerson(bob, "healthy line survives flood", p => p.lastMoveSeq === 95 && p.z > 3);
+});
+
+scenario("a receiver that stops reading is dropped while another person keeps moving", async office => {
+  const alice = await office.join("ann") as TestConnection;
+  const bob = await office.join("bill", { x: -8, z: 3 });
+  alice.pauseReading();
+  try {
+    // The fixture shortens the transport heartbeat to 250 ms. Pausing reads also prevents automatic pong replies.
+    await new Promise(resolve => setTimeout(resolve, 1_250));
+  } finally { alice.resumeReading(); }
+  assert.equal((await alice.closed()).code, 1006);
+  bob.send("input", { x: 0, z: 1, moveSeq: 96 });
+  await untilPerson(bob, "healthy line survives stuck receiver", p => p.lastMoveSeq === 96 && p.z > 3);
+}, true);
+
+function transportScenario(name: string, run: (office: Office) => Promise<void>, line: "colyseus" | "office-v1" = "office-v1") {
+  if (!server) test(`in memory: ${name}`, { timeout: SCENARIO_LIMIT_MS }, t => run(fixture.office(t, line)));
+  test(name, { timeout: SCENARIO_LIMIT_MS }, async t => {
+    if (!server) return t.skip("Sandbox denied listen on 127.0.0.1 (EPERM)");
+    await run(server.office(t, line));
+  });
+  test(`rust: ${name}`, { timeout: SCENARIO_LIMIT_MS }, async t => {
+    if (line === "colyseus" || name === "different lines in one office see movement, conversation and chat") return t.skip("later Rust slice or Node compatibility transport");
+    if (rust.skip !== undefined) return t.skip(rust.skip);
+    await run(rust.office(t));
+  });
+}
+
+transportScenario("different lines in one office see movement, conversation and chat", async office => {
+  const alice = await office.join("ann", { x: -13, z: 10 }, false, { line: "colyseus" });
+  const bob = await office.join("bill", { x: -12, z: 10 }, false, { line: "office-v1" });
+  const conversation = await alice.message<ConversationSnapshot>("conversation-snapshot", m => m.conversation?.kind === "proximity");
+  assert.deepEqual(conversation.conversation!.members.map(member => member.username).sort(), ["ann", "bill"]);
+  await bob.message<ConversationSnapshot>("conversation-snapshot", m => m.conversation?.id === conversation.conversation!.id);
+  alice.send("input", { x: 0, z: 1, moveSeq: 97 });
+  await untilPerson(bob, "new line sees old line walking", p => p.z > 10, alice.id);
+  bob.send("input", { x: 0, z: 1, moveSeq: 98 });
+  await untilPerson(alice, "old line sees new line walking", p => p.z > 10, bob.id);
+  alice.send("chat", { scope: "office", text: "from old" });
+  assert.equal((await bob.message<{ text: string }>("chat-message")).text, "from old");
+  bob.send("chat", { scope: "office", text: "from new" });
+  assert.equal((await alice.message<{ text: string }>("chat-message", m => m.text === "from new")).text, "from new");
+});
+
+transportScenario("office-v1 rejects malformed binary frames without affecting another member", async office => {
+  const alice = await office.join("ann") as TestConnection;
+  const bob = await office.join("bill", { x: -8, z: 3 });
+  alice.raw(new Uint8Array([255, 0, 0]));
+  assert.equal((await alice.closed()).code, 1002);
+  bob.send("input", { x: 0, z: 1, moveSeq: 99 });
+  await untilPerson(bob, "healthy line survives malformed frame", p => p.lastMoveSeq === 99 && p.z > 3);
+});
+
+
+transportScenario("colyseus ignores an unknown opcode and keeps valid messages working", async office => {
+  const alice = await office.join("ann", { x: -8, z: 3 }) as TestConnection;
+  const bob = await office.join("bill");
+  alice.raw(new Uint8Array([255, 0, 0]));
+  alice.send("input", { x: 0, z: 1, moveSeq: 100 });
+  await untilPerson(bob, "valid input still works after unknown opcode", p => p.lastMoveSeq === 100 && p.z > 3, alice.id);
+}, "colyseus");
+
+transportScenario("office-v1 rejects a valid ticket with another sign-in cookie", async office => {
+  const alice = await office.join("ann", { x: -8, z: 3 }) as SocketTestConnection;
+  await assert.rejects(alice.wrongCookieReturn(), { code: 410 });
+  alice.send("input", { x: 0, z: 1, moveSeq: 101 });
+  await untilPerson(alice, "failed ticket theft leaves owner able to return", p => p.lastMoveSeq === 101 && p.z > 3);
+});
+
+transportScenario("office-v1 rotates a used return ticket and refuses its reuse", async office => {
+  const alice = await office.join("ann", { x: -8, z: 3 }) as SocketTestConnection;
+  const id = alice.id;
+  await assert.rejects(alice.reuseReturnTicket(), { code: 410 });
+  assert.equal(alice.id, id);
+  alice.send("input", { x: 0, z: 1, moveSeq: 102 });
+  await untilPerson(alice, "current return ticket remains active", p => p.lastMoveSeq === 102 && p.z > 3);
+});
+
+test("rust: SIGTERM drains leave activity for every room before exiting", { timeout: SCENARIO_LIMIT_MS }, async t => {
+  // Use a separate process so shutdown cannot affect any other contract scenario.
+  const stopping = await startRustOfficeServer();
+  if (stopping.skip !== undefined) return t.skip(stopping.skip);
+  t.after(() => stopping.stop());
+  const offices = [stopping.office(t), stopping.office(t)];
+  const people = [];
+  for (const office of offices) {
+    for (const username of ["shutdown_alice", "shutdown_bob"]) {
+      const connection = await office.join(username);
+      assert.equal((await office.activity(username)).includes("office.leave"), false);
+      people.push({ office, username, connection });
+    }
+  }
+  const result = await stopping.terminate();
+  assert.equal(result.signal, null, result.diagnostics);
+  assert.equal(result.code, 0, result.diagnostics);
+  assert.doesNotMatch(result.diagnostics, /office\.activity\.failed|service\.stop\.forced/);
+  for (const { office, username, connection } of people) {
+    assert.equal((await connection.closed()).code, 4001);
+    assert.deepEqual(await office.activity(username), ["office.join", "office.leave"]);
+  }
 });

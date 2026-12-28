@@ -21,7 +21,14 @@ fn displacement(intent: Intent, delta_s: f64, speed_mps: f64) -> Option<Position
 }
 
 pub fn move_player(from: Position, intent: Intent, delta_s: f64, world: &World) -> Position {
-    let Some(delta) = displacement(intent, delta_s, world.speed_mps) else { return from };
+    move_player_with_collision(from, intent, delta_s, world).0
+}
+
+/// Also report whether any axis step failed collision. A second simulation
+/// against a subset of the blockers can only differ after such a rejection.
+pub fn move_player_with_collision(from: Position, intent: Intent, delta_s: f64, world: &World) -> (Position, bool) {
+    let Some(delta) = displacement(intent, delta_s, world.speed_mps) else { return (from, false) };
+    let mut blocked = false;
     let limits = world.limits();
     // Small steps, so that a fast mover cannot pass through a thin wall.
     let steps = (hypot(delta.x, delta.z) / (world.radius_m / 2.0)).ceil().max(1.0);
@@ -31,11 +38,15 @@ pub fn move_player(from: Position, intent: Intent, delta_s: f64, world: &World) 
         let sideways = Position { x: (at.x + step.x).min(limits.x).max(-limits.x), z: at.z };
         if world.is_walkable(sideways) {
             at = sideways;
+        } else {
+            blocked = true;
         }
         let forward = Position { x: at.x, z: (at.z + step.z).min(limits.z).max(-limits.z) };
         if world.is_walkable(forward) {
             at = forward;
+        } else {
+            blocked = true;
         }
     }
-    at
+    (at, blocked)
 }

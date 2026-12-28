@@ -75,6 +75,13 @@ export class Map2dStaticLayer {
     if (presentation === "simplified") drawMap2dSimplified(ctx, p, layout);
     else drawMap2dStaticDetail(ctx, p, layout);
   }
+  /** Gives the memory back until it is needed: painted maps have a ground of their own. */
+  release(): void {
+    if (!this.cacheKey) return;
+    this.cacheKey = this.previousInputs = "";
+    this.previousLayout = undefined;
+    this.canvas.width = this.canvas.height = 0;
+  }
   blit(ctx: CanvasRenderingContext2D, p: Map2dProjection): void {
     const factor = p.pxPerM / this.scalePxPerM;
     const left =

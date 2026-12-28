@@ -24,6 +24,8 @@ export interface CampusMapGeneratorInputs {
   teamNames?: readonly string[];
   /** Optional seed for repeatable map previews and tests. */
   seed?: number;
+  /** New office drafts reserve a meeting room for every team. Older plans keep their original rows. */
+  completeTeamMeetings?: boolean;
 }
 
 export interface GeneratedCampusMap {
@@ -61,6 +63,13 @@ const SMALL_MEETING_WIDTH_M = 20;
 const GENERIC_ROOM_COLUMNS = 3;
 const LARGE_TEAM_ROOM_COLUMNS = 4;
 export const CAMPUS_MAX_TEAM_PEOPLE = 16;
+const CAMPUS_MAX_ZONE_COUNT = 250;
+const CAMPUS_SHARED_ZONE_COUNT = 5;
+const LEGACY_TEAM_MEETING_COUNT = 10;
+/** Creation reserves a meeting room for every team and keeps the legacy spare rooms on small campuses. */
+export const campusTeamZonesFit = (teams: number, desks: number): boolean =>
+  Number.isSafeInteger(teams) && teams > 0 && Number.isSafeInteger(desks) && desks > 0 && desks <= CAMPUS_MAX_TEAM_PEOPLE
+  && teams * desks + Math.max(LEGACY_TEAM_MEETING_COUNT, teams) + CAMPUS_SHARED_ZONE_COUNT <= CAMPUS_MAX_ZONE_COUNT;
 const MAX_THREE_COLUMN_TEAM_PEOPLE = 12;
 const SMALL_MEETING_DEPTH_M = 16;
 // "Meeting L" is larger than the small meeting room and stands in the forest corner beside its team rows.
@@ -181,11 +190,13 @@ function addProp(layout: RoomLayout, id: string, templateAsset: string, x: numbe
 
 /** Build a compact, symmetric campus plan with road vehicles and landscaping. */
 export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCampusMap {
-  const { totalPeople, peoplePerTeam, teamCount } = input;
+  const { totalPeople, peoplePerTeam, teamCount, completeTeamMeetings = false } = input;
   if (![totalPeople, peoplePerTeam, teamCount].every((value) => Number.isInteger(value) && value > 0)) throw new Error("Enter positive whole numbers for people and teams.");
   if (totalPeople !== peoplePerTeam * teamCount) throw new Error("Total people must equal people per team × team count.");
   if (peoplePerTeam > CAMPUS_MAX_TEAM_PEOPLE) throw new Error(`This layout supports up to ${CAMPUS_MAX_TEAM_PEOPLE} private rooms per team.`);
-  if (peoplePerTeam * teamCount + 15 > 250) throw new Error("These inputs create more zones or walls than one office map can save. Reduce the team count or team size.");
+  const zonesFit = completeTeamMeetings ? campusTeamZonesFit(teamCount, peoplePerTeam)
+    : peoplePerTeam * teamCount + LEGACY_TEAM_MEETING_COUNT + CAMPUS_SHARED_ZONE_COUNT <= CAMPUS_MAX_ZONE_COUNT;
+  if (!zonesFit) throw new Error("These inputs create more zones or walls than one office map can save. Reduce the team count or team size.");
   if (input.teamNames && (input.teamNames.length !== teamCount || input.teamNames.some((name) => typeof name !== "string" || !name.trim() || name.trim().length > 22))) {
     throw new Error("Enter a name of up to 22 characters for every team.");
   }
@@ -257,7 +268,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     createTeam(teamNumber, index < leftBottom ? "left" : "right", index < leftBottom ? index : index - leftBottom, "bottom");
   }
 
-  // Five equal team meeting rooms fill the strip between the edge avenue and
+  // Team meeting rooms fill the strip between the edge avenue and
   // perimeter road, with no leftover verge between their walls and either curb.
   const edgeRoadZ = compactPlan ? compactPlan.edgeRoadZ : MEETING_EDGE_ROAD_Z;
   const perimeterRoadZ = depth / 2 - PERIMETER_ROAD_INSET_M;
@@ -283,11 +294,14 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
       }
     }
   } else {
-    const defaultMeetingWidth = Math.min(TEAM_MEETING_MAX_WIDTH_M, (width - 2 * (PERIMETER_ROAD_INSET_M + CENTRAL_ROAD / 2) - 4 * TEAM_MEETING_GAP_M) / 5);
-    const defaultMeetingXs = Array.from({ length: 5 }, (_, index) => (index - 2) * (defaultMeetingWidth + TEAM_MEETING_GAP_M));
+    const legacyMeetingsPerEdge = LEGACY_TEAM_MEETING_COUNT / 2;
+    const meetingCounts = { north: Math.max(legacyMeetingsPerEdge, completeTeamMeetings ? topTeams : 0), south: Math.max(legacyMeetingsPerEdge, completeTeamMeetings ? bottomTeams : 0) };
+    const widestMeetingCount = Math.max(meetingCounts.north, meetingCounts.south);
+    const defaultMeetingWidth = Math.min(TEAM_MEETING_MAX_WIDTH_M, (width - 2 * (PERIMETER_ROAD_INSET_M + CENTRAL_ROAD / 2) - (widestMeetingCount - 1) * TEAM_MEETING_GAP_M) / widestMeetingCount);
     // Meeting N sits above (north row) or below (south row) the zone of the team
     // with the same number; a slot without a matching team keeps its default x.
     const meetingXsFor = (edge: "north" | "south") => {
+      const defaultMeetingXs = Array.from({ length: meetingCounts[edge] }, (_, index) => (index - (meetingCounts[edge] - 1) / 2) * (defaultMeetingWidth + TEAM_MEETING_GAP_M));
       const aligned = defaultMeetingXs.map((fallback, index) => teamCenterX.get((edge === "north" ? 0 : topTeams) + index + 1) ?? fallback);
       // Use the aligned row only when it is in order, clear of the ring street and leaves room between neighbours.
       const insideRing = aligned.every((x) => Math.abs(x) + defaultMeetingWidth / 2 <= width / 2 - MAP_EDGE_VERGE_M - RING_STREET_WIDTH_M);
@@ -297,11 +311,17 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     const meetingXsByEdge = { north: meetingXsFor("north"), south: meetingXsFor("south") };
     // Keep neighbouring rooms apart when team blocks are closer than a default room is wide.
     const meetingRoomWidth = Math.max(ROOM_SIZE, Math.min(defaultMeetingWidth, ...Object.values(meetingXsByEdge).flatMap((xs) => xs.slice(1).map((x, index) => Math.abs(x - xs[index]!) - TEAM_MEETING_GAP_M))));
-    for (let index = 0; index < Math.min(5, Math.max(topTeams, bottomTeams, 5)); index += 1) {
+    let spareMeetingNumber = teamCount;
+    for (let index = 0; index < widestMeetingCount; index += 1) {
       for (const [edge, direction] of [["north", -1], ["south", 1]] as const) {
+        if (index >= meetingCounts[edge]) continue;
+        const teamNumber = edge === "north" ? index + 1 : topTeams + index + 1;
+        const matchingTeam = index < (edge === "north" ? topTeams : bottomTeams);
+        let meetingNumber = edge === "north" ? index + 1 : index + legacyMeetingsPerEdge + 1;
+        if (completeTeamMeetings) meetingNumber = matchingTeam ? teamNumber : ++spareMeetingNumber;
         addZone(layout, {
           id: `meeting-${edge}-${index + 1}`,
-          name: `Meeting ${edge === "north" ? index + 1 : index + 6}`,
+          name: `Meeting ${meetingNumber}`,
           kind: "meeting",
           x: meetingXsByEdge[edge][index]!,
           z: direction * meetingRoomZ,

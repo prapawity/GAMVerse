@@ -60,15 +60,17 @@ Open **Map tools** at the lower left to switch views, recenter or zoom. The inne
 
 Offices open in 2D unless you chose 3D on this device. You can walk and furnish rooms in 2D while 3D loads. A progress ring appears on the 3D button or on Map tools when collapsed. Choose 2D to cancel. **Through my eyes**, the 3D map editor and the optional 3D character preview also load 3D on demand. On a fresh page, uploaded characters use a named stand-in in 2D until you open the 3D world and return.
 
-### Village team sizes
+### Team sizes in new offices
 
-Village supports up to 30 people per team. Both Space campus layouts support up to 16. The form suggests one team per 16 people, rounded up. For example, it suggests seven teams for 100 people. Choose fewer teams in Village if you want larger groups.
+Every team gets space for at least **14 desks and 14 meeting seats**. The form divides the member count equally among teams and rounds up, with a minimum of 14 desks per team. For example, 20 members in two teams get 14 desks each. In Village, 20 members in ten teams get the same ten houses as the **10 teams of 14** preset.
 
-Each team gets the same number of desks, rounded up so everyone has a place. With 14 to 30 desks per team, each house has a separate meeting room beside it. The room has its own door and one chair per desk. The preview shows both buildings. Smaller teams keep their table inside the house.
+Village allows up to 30 desks per team. Its preview shows every team house and its separate meeting room, with one chair per desk. Both Space campus layouts allow up to 16 desks per team. The unfurnished campus reserves the same rooms for you to furnish.
+
+When you change the member count, the form keeps your team count as long as it fits. If you need more teams, the form suggests one team per 16 members, rounded up. If that count exceeds the map limits, the form suggests a count that fits when possible. At 14 desks per team, Village fits up to 89 teams and either campus fits up to 16. The form asks you to correct unsupported counts before creation. Saved offices and moves keep their existing sizing rules.
 
 ### A village for 140 people
 
-In **Make a new office**, press **Use 10 teams of 14**. The button selects Village and fills in the numbers. You can still edit the names or change the layout before you press **Make the office**. The preview shows the five pairs of team houses and the paths from the square. Each team has 14 desks and a separate meeting room with 14 seats.
+**Make a new office** starts in Village with **140 members in 10 teams**. The preview shows the five pairs of team houses and the paths from the square. Each team has 14 desks and a separate meeting room with 14 seats. You can edit the names, counts or layout before you press **Make the office**. Press **Use 10 teams of 14** to restore Village and the starting counts.
 
 Look for the same team number, 01–10, on the map and in **Rooms**. On a phone, open **Menu** and choose **Rooms and places** to go straight to **Walk**. Search by name or number in **Walk somewhere**. Choose the team for its desks or the meeting room to join a meeting. **Book a room** shows how many seats the room has. Locking the meeting room leaves the desks accessible. Creating this layout leaves saved offices unchanged.
 

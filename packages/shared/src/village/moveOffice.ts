@@ -3,7 +3,7 @@ import type { LocalText } from "../artLibrary/index.js";
 import type { RoomLayout, RoomLayoutProp, RoomLayoutZone } from "../roomLayout.js";
 import { generateVillage, type VillageLanguage } from "./generateVillage.js";
 import { MAP_LIMITS } from "../mapLimits.js";
-import { MAX_TEAM_PEOPLE, SUGGESTED_TEAM_PEOPLE_COUNT, officeDesksPerTeam } from "./villageMeasures.js";
+import { MAX_TEAM_PEOPLE, SUGGESTED_TEAM_PEOPLE_COUNT, dividedTeamSize } from "./villageMeasures.js";
 import { villageTeamZonesFit } from "./villageLimits.js";
 import { teamRoomsForSize, villageTeamNumber } from "./tenTeams/definition.js";
 import { pairedVillageTeamIds, tenTeamDeskZones, tenTeamMeetingZone } from "./tenTeams/rooms.js";
@@ -41,7 +41,7 @@ export function moveOfficeToVillage(old: RoomLayout, { people = 1, bookedRoomIds
   // A large team needs its own extra desks. They do not raise the packing limit for other houses.
   const places = teams.reduce((sum, team) => sum + Math.max(SUGGESTED_TEAM_PEOPLE_COUNT, team.desks.length), 0);
   const housesNeeded = teams.length + Math.ceil(Math.max(0, people - places) / SUGGESTED_TEAM_PEOPLE_COUNT);
-  const peoplePerTeam = Math.max(officeDesksPerTeam(people, housesNeeded), ...teams.map((team) => team.desks.length));
+  const peoplePerTeam = Math.max(dividedTeamSize(people, housesNeeded), ...teams.map((team) => team.desks.length));
   while (teams.length < housesNeeded) teams.push({ name: `${WORDS.team[language]} ${teams.length + 1}`, desks: [] });
   if (!villageTeamZonesFit(teams.length, peoplePerTeam)) throw new RangeError("Too many desks and tables for a village.");
   const { layout, issues } = generateVillage({

@@ -1,14 +1,21 @@
 import type { VillageVariant } from "./tenTeams/definition.js";
 import type { Area } from "./mapPen.js";
 
-/** Largest team of the office form. */
+/** The preset has a fixed size. New offices use that size as their minimum. */
+export const TEN_TEAM_PEOPLE = 14;
+export const MIN_OFFICE_TEAM_PEOPLE = TEN_TEAM_PEOPLE;
 export const MAX_TEAM_PEOPLE = 30;
 /** Automatic form suggestions and groups without a known team on a move. */
 export const SUGGESTED_TEAM_PEOPLE_COUNT = 16;
-/** Equal-sized houses include a spare desk when the headcount does not divide evenly. */
-export function officeDesksPerTeam(people: number, teams: number): number {
+/** Moves can keep smaller houses. Round up so everyone has a desk. */
+export function dividedTeamSize(people: number, teams: number): number {
   if (!Number.isSafeInteger(people) || !Number.isSafeInteger(teams) || people < 1 || teams < 1) return Number.NaN;
   return Math.ceil(people / teams);
+}
+/** Creation only. An oversized team needs a correction, never a reduced desk count. */
+export function officeDesksPerTeam(people: number, teams: number, most: number = MAX_TEAM_PEOPLE): number {
+  const desks = Math.max(MIN_OFFICE_TEAM_PEOPLE, dividedTeamSize(people, teams));
+  return desks <= most ? desks : Number.NaN;
 }
 /** The land goes on this far beyond the edge of the map, so that a village never ends like a model on a table. */
 export const BEYOND_M = 14;

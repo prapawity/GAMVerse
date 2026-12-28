@@ -2,9 +2,18 @@ import { artModelDef } from "../artLibrary/index.js";
 import { MAP_LIMITS } from "../mapLimits.js";
 import { roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "../roomLayout.js";
 import type { MapPen } from "./mapPen.js";
+import { PLACE_NEEDS } from "./places/index.js";
+import { MOST_GARDENS } from "./villageEdges.js";
 
 /** Each team needs one zone per desk and one for its table, even before adding public rooms. */
 export const villageTeamZonesFit = (teams: number, desks: number) => teams * (desks + 1) <= MAP_LIMITS.zones;
+/** Reserve the public rooms and grounds before picking a seed. Large villages have
+ * a square and a viewpoint. The campfire only appears on maps without southern rows. */
+const PUBLIC_GROUNDS = MOST_GARDENS + 2;
+export function newVillageZonesFit(teams: number, desks: number): boolean {
+  const rooms = PLACE_NEEDS.reduce((sum, need) => sum + need.count(teams * desks), 0);
+  return teams * (desks + 1) + rooms + PUBLIC_GROUNDS <= MAP_LIMITS.zones;
+}
 export const villagePartsFit = (layout: RoomLayout) =>
   (Object.keys(MAP_LIMITS) as (keyof typeof MAP_LIMITS)[]).every(field => (layout[field]?.length ?? 0) <= MAP_LIMITS[field]);
 

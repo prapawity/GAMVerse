@@ -34,8 +34,8 @@ export { REALTIME_TICK_RATE_HZ, REALTIME_TICK_INTERVAL_MS } from "./realtimeTick
 import { arrivalPlaces } from "./arrivalPlaces.js";
 export * from "./village/transfer.js";
 export { moveOfficeToVillage, type MovedOffice, type MoveOptions } from "./village/moveOffice.js";
-export { MAX_TEAM_PEOPLE, SUGGESTED_TEAM_PEOPLE_COUNT, officeDesksPerTeam } from "./village/villageMeasures.js";
-export { villageTeamZonesFit, villagePartsFit } from "./village/villageLimits.js";
+export { MIN_OFFICE_TEAM_PEOPLE, MAX_TEAM_PEOPLE, SUGGESTED_TEAM_PEOPLE_COUNT, officeDesksPerTeam } from "./village/villageMeasures.js";
+export { newVillageZonesFit, villageTeamZonesFit, villagePartsFit } from "./village/villageLimits.js";
 export { isTenTeamVillage, pairedVillageTeamIds, tenTeamDeskZones, tenTeamMeetingZone } from "./village/tenTeams/rooms.js";
 export { tenTeamVillageEntries, type TenTeamVillageEntry } from "./village/tenTeams/entries.js";
 export { TEN_TEAM_VILLAGE_VARIANT, TEN_TEAM_COUNT, TEN_TEAM_PEOPLE, villageVariantForOffice, villageTeamNumber, type VillageVariant } from "./village/tenTeams/definition.js";
@@ -63,7 +63,7 @@ export { ROOM_DOOR_FRAME_ASSETS, ROOM_PROP_BLOCK_SIZE_M, ROOM_PROP_CATALOG, ROOM
 export { PLAYER_HEIGHT_M, PLAYER_MIN_HEIGHT_M, PLAYER_RADIUS_M } from "./playerScale.js";
 export { defaultWallFinish, isRoomWallFinish, wallFinishFor, ROOM_WALL_FINISHES, type RoomWallFinish } from "./wallFinish.js";
 export { campusRoomStyle, type CampusRoomStyle } from "./campusRoomStyles.js";
-export { CAMPUS_MAX_TEAM_PEOPLE, generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
+export { CAMPUS_MAX_TEAM_PEOPLE, campusTeamZonesFit, generateCampusMap, type CampusMapGeneratorInputs, type GeneratedCampusMap } from "./campusMapGenerator.js";
 export { createCampusOfficeDraft, type CampusInteriorPreset } from "./campusFurnishing.js";
 export { GROUND_LIMITS, MAP_LIMITS, MAX_OFFICE_PROPS } from "./mapLimits.js";
 export { canWalkAway, newlyBlockedEntrances, roomZoneEntranceIssues, spawnProblem } from "./mapAccess.js";

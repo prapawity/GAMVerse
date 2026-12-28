@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomLayout } from "@gammyverse/shared";
 import { personSettings } from "../../settings/browserSettings";
 import { areOfficeTeamNamesValid, normalizeOfficeTeamNames, resizeOfficeTeamNames } from "./teamNames";
-import { officeCreationCounts, keptTeamCount, NEW_OFFICE_PEOPLE_COUNT, type NewOfficeMapKind } from "./newOfficeMap";
+import { officeCreationCounts, keptTeamCount, type NewOfficeMapKind } from "./newOfficeMap";
 import { OfficeCreationDraft, tenTeamOfficeChoice, type OfficeDraftInputs } from "./officeCreationDraft";
 
 const freshDraft = () => new OfficeCreationDraft(Math.floor(Math.random() * 0x1_0000_0000));
+const initialChoice = tenTeamOfficeChoice();
 /** The creation form owns its editable counts, names and seed together. */
 export function useOfficeCreationDraft(open: boolean) {
-  const [people, setPeople] = useState(NEW_OFFICE_PEOPLE_COUNT), [chosen, setChosen] = useState<number | null>(null);
-  const [written, setWritten] = useState<string[]>([]), [kind, setKind] = useState<NewOfficeMapKind>("village");
+  const [people, setPeople] = useState(initialChoice.people), [chosen, setChosen] = useState<number | null>(initialChoice.teams);
+  const [written, setWritten] = useState<string[]>([]), [kind, setKind] = useState<NewOfficeMapKind>(initialChoice.kind);
   const [draft, setDraft] = useState(freshDraft);
   const { teams, desks, valid, paired } = officeCreationCounts(people, chosen, kind), names = resizeOfficeTeamNames(written, teams);
   const namesValid = areOfficeTeamNamesValid(names, teams);
@@ -29,7 +30,7 @@ export function useOfficeCreationDraft(open: boolean) {
     setKind, setTeams: setChosen,
     setPeople: (next: number) => { setPeople(next); setChosen(count => keptTeamCount(next, count, kind)); },
     setName: (index: number, value: string) => setWritten(current => resizeOfficeTeamNames(current, Math.max(current.length, teams)).map((name, at) => at === index ? value : name)),
-    chooseTenTeams: () => { const preset = tenTeamOfficeChoice(); setKind(preset.kind); setPeople(preset.people); setChosen(preset.teams); },
+    chooseTenTeams: () => { setKind(initialChoice.kind); setPeople(initialChoice.people); setChosen(initialChoice.teams); },
     layout: () => draft.submit(latest.current), afterCreated: () => setDraft(freshDraft()),
   };
 }

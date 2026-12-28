@@ -1,4 +1,6 @@
 import { OfficeLayoutChanged } from "../offices/village/editorLayout.js";
+import { finishedOfficeMapEndpoint } from "./finishedOfficeMapEndpoint.js";
+import { readFinishedOfficeMap } from "../offices/finishedOfficeMap.js";
 import { parsePlatformFeatureUpdate } from "../http/platformFeatureUpdate.js";
 import { characterModelDeletionEndpoint, characterModelFileEndpoint } from "../http/characterModelFile.js";
 import { createOfficeCreationLimiter, officeCreationEndpoint } from "../http/officeCreationEndpoint.js";
@@ -102,6 +104,8 @@ function isCharacterModelUpload(request: AuthRequest) {
 }
 
 function configureApi() {
+  app.post("/internal/offices/finished-map", jsonBodyParser({ methods: ["POST"], maxBytes: 8_192 }),
+    finishedOfficeMapEndpoint(process.env.INTERNAL_SERVICE_TOKEN ?? "", officeId => readFinishedOfficeMap(database, officeId)));
   app.use(originGuard(clientOrigins, ["/auth", "/offices", "/office-invites", "/maintainer", "/media", "/health/live"], ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]));
       app.use((request: AuthRequest, response: AuthResponse, next: Next) => {
         const isCharacterUpload = isCharacterModelUpload(request);

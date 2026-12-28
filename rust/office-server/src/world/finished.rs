@@ -1,0 +1,190 @@
+use office_rules::{
+    Position,
+    collision::{Blocker, BlockerGrid, GRID_CELL_M, PLAYER_RADIUS_M, World as RulesWorld},
+    zones::VoiceZone,
+};
+use serde_json::Value;
+
+const MAX_FINISHED_ITEMS: usize = 100_000;
+const MAX_WORLD_AREA_M2: f64 = 2_000_000.0;
+const MAX_GRID_CELLS: f64 = 1_000_000.0;
+
+#[derive(Clone, Debug)]
+pub struct FinishedMap {
+    pub config_version: u64,
+    pub props_version: u64,
+    pub desks_version: u64,
+    pub width: f64,
+    pub depth: f64,
+    pub radius_m: f64,
+    pub speed_mps: f64,
+    pub fixed: BlockerGrid,
+    pub ghost: BlockerGrid,
+    pub zones: Vec<VoiceZone>,
+    pub zone_metadata: Vec<Value>,
+    pub spawn_points: Vec<Position>,
+    pub seats: Vec<Value>,
+    pub ground: office_rules::ground::Ground,
+    pub recovery_zones: Vec<VoiceZone>,
+}
+
+pub(super) fn number(value: &Value, key: &str) -> Option<f64> {
+    value.get(key)?.as_f64().filter(|n| n.is_finite())
+}
+fn positive(value: &Value, key: &str) -> Option<f64> {
+    number(value, key).filter(|n| *n > 0.0 && *n <= 100_000.0)
+}
+fn array<'a>(value: &'a Value, key: &str) -> Option<&'a Vec<Value>> {
+    value.get(key)?.as_array().filter(|v| v.len() <= MAX_FINISHED_ITEMS)
+}
+fn optional_number(value: &Value, key: &str) -> Option<Option<f64>> {
+    match value.get(key) {
+        None => Some(None),
+        Some(v) => Some(Some(v.as_f64().filter(|n| n.is_finite() && *n >= 0.0 && *n <= 100_000.0)?)),
+    }
+}
+fn blockers(value: &Value, key: &str) -> Option<BlockerGrid> {
+    let mut cells = 0.0;
+    let mut result = Vec::new();
+    for value in array(value, key)? {
+        let (x, z) = (number(value, "x")?, number(value, "z")?);
+        if x.abs() > 100_000.0 || z.abs() > 100_000.0 {
+            return None;
+        }
+        let (width, depth) = (positive(value, "width")?, positive(value, "depth")?);
+        cells += ((width / GRID_CELL_M).ceil() + 2.0) * ((depth / GRID_CELL_M).ceil() + 2.0);
+        if cells > MAX_GRID_CELLS {
+            return None;
+        }
+        result.push(Blocker {
+            x,
+            z,
+            width,
+            depth,
+            player_clearance_radius_m: optional_number(value, "playerClearanceRadius")?,
+            edge_clearance_m: optional_number(value, "edgeClearanceM")?,
+            vehicle_prop_id: match value.get("vehiclePropId") {
+                None => None,
+                Some(v) => Some(v.as_str()?.to_owned()),
+            },
+        });
+    }
+    Some(BlockerGrid::new(result))
+}
+impl FinishedMap {
+    pub fn parse(value: &Value) -> Option<Self> {
+        if value.get("version")?.as_u64()? != 1 || value.get("officeId")?.as_str()?.is_empty() {
+            return None;
+        }
+        let dimensions = value.get("dimensions")?;
+        let width = positive(dimensions, "width")?;
+        let depth = positive(dimensions, "depth")?;
+        let radius_m = positive(value, "playerRadius")?;
+        let speed_mps = positive(value, "movementSpeed")?;
+        if radius_m != PLAYER_RADIUS_M || radius_m * 2.0 >= width.min(depth) || width * depth > MAX_WORLD_AREA_M2 || speed_mps > 100.0 {
+            return None;
+        }
+        let zones = array(value, "zones")?
+            .iter()
+            .map(|v| {
+                if !matches!(v.get("kind")?.as_str()?, "private" | "meeting") || v.get("id")?.as_str()?.is_empty() {
+                    return None;
+                }
+                v.get("name")?.as_str()?;
+                Some(VoiceZone {
+                    id: v.get("id")?.as_str()?.to_owned(),
+                    x: number(v, "x")?,
+                    z: number(v, "z")?,
+                    width: positive(v, "width")?,
+                    depth: positive(v, "depth")?,
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let spawn_points =
+            array(value, "spawnPoints")?.iter().map(|v| Some(Position { x: number(v, "x")?, z: number(v, "z")? })).collect::<Option<Vec<_>>>()?;
+        let seats = array(value, "seats")?.clone();
+        for seat in &seats {
+            seat.get("id")?.as_str()?;
+            number(seat, "x")?;
+            number(seat, "z")?;
+            number(seat, "rotation")?;
+        }
+        Some(Self {
+            config_version: value.get("configVersion")?.as_u64()?,
+            props_version: value.get("propsVersion")?.as_u64()?,
+            desks_version: value.get("desksVersion")?.as_u64()?,
+            width,
+            depth,
+            radius_m,
+            speed_mps,
+            fixed: blockers(value, "blockers")?,
+            ghost: blockers(value, "ghostBlockers")?,
+            zones,
+            zone_metadata: array(value, "zones")?.clone(),
+            spawn_points,
+            ground: ground(value.get("ground")?)?,
+            recovery_zones: array(value, "recoveryZones")?
+                .iter()
+                .map(|v| {
+                    Some(VoiceZone {
+                        id: v.get("id")?.as_str()?.into(),
+                        x: number(v, "x")?,
+                        z: number(v, "z")?,
+                        width: positive(v, "width")?,
+                        depth: positive(v, "depth")?,
+                    })
+                })
+                .collect::<Option<Vec<_>>>()?,
+            seats,
+        })
+    }
+    pub fn rules(&self, ghost: bool, sprint: bool) -> RulesWorld<'_> {
+        RulesWorld {
+            width: self.width,
+            depth: self.depth,
+            radius_m: self.radius_m,
+            speed_mps: self.speed_mps * 1.5 * if sprint { 2.0 } else { 1.0 },
+            fixed: if ghost { &self.ghost } else { &self.fixed },
+            moving: None,
+            access: &[],
+            own_vehicle: None,
+        }
+    }
+}
+
+fn ground(v: &Value) -> Option<office_rules::ground::Ground> {
+    use office_rules::ground::{Floor, Ground};
+    let mut floors = Vec::new();
+    for f in array(v, "floors")? {
+        let left = number(f, "left")?;
+        let right = number(f, "right")?;
+        let top = number(f, "top")?;
+        let bottom = number(f, "bottom")?;
+        if left >= right || top >= bottom {
+            return None;
+        }
+        floors.push(Floor {
+            left,
+            right,
+            top,
+            bottom,
+            round: f.get("round")?.as_bool()?,
+            rise: if f.get("rise")?.is_null() { None } else { Some(number(f, "rise")?) },
+            relief: number(f, "relief")?,
+            stand_relief: number(f, "standRelief")?,
+            carries: f.get("carries")?.as_bool()?,
+            shore: f.get("shore")?.as_bool()?,
+            from: number(f, "from")?,
+            steps: f.get("steps")?.as_str()?.into(),
+            mates: array(f, "mates")?.iter().map(|v| v.as_u64().and_then(|n| usize::try_from(n).ok())).collect::<Option<Vec<_>>>()?,
+        });
+    }
+    if floors.iter().any(|f| f.mates.iter().any(|i| *i >= floors.len())) {
+        return None;
+    }
+    let scale = positive(v, "pixelsPerMetre")?;
+    if scale != 32.0 {
+        return None;
+    }
+    Some(Ground { width_px: positive(v, "widthPx")?, depth_px: positive(v, "depthPx")?, pixels_per_metre: scale, floors })
+}

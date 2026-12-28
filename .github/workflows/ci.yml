@@ -41,12 +41,35 @@ jobs:
 
   rust:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: rust
     steps:
       - uses: actions/checkout@v5
-      - name: Movement rules give the answers of the TypeScript rules
-        run: cargo test
-      - run: cargo clippy --all-targets -- -D warnings
+      - name: Office rules, protocol and realtime process
+        run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo fmt --check
+      - run: cargo build --locked --bin office-server
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - name: Run Rust office contracts against a disposable database
+        working-directory: .
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGDATABASE: postgres
+        run: pnpm --filter @gammyverse/server exec tsx --test --test-name-pattern='^rust:' src/offices/contract/office.test.ts

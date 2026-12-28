@@ -209,6 +209,14 @@ Realtime reads `OFFICE_PROTOCOL` at startup. Its uncached `GET /media/office-pro
 
 `packages/shared/src/officeProtocol/` defines the wire contract. Each binary WebSocket message starts with version and kind bytes. Controls and infrequent events use UTF-8 JSON. Full state and patches use per-observer player slots, field masks and little-endian values. Only the room's spatial view grants the detailed fields. Positions round to IEEE 754 binary32, movement intent stays binary64 and sequence numbers are unsigned 32-bit. The movement frame carries intent and optional fields in flag order. `rust/office-protocol.json` pairs example bytes with their decoded meanings, including refusals and invalid frames.
 
+The experimental `rust/office-server` binary speaks v1 only. Nothing in Compose, the browser or the Node entrypoints selects it. For an isolated run it needs `OFFICE_PROTOCOL=all` or an office UUID list, the realtime PostgreSQL settings, a shared `INTERNAL_SERVICE_TOKEN` of at least 32 bytes and `FINISHED_MAP_URL` pointing to the API's private `POST /internal/offices/finished-map`. The process checks the existing migration ledger through 53 and never initializes a database. Without PostgreSQL it can serve development health checks but cannot admit people. PostgreSQL connections currently require a trusted network without mandatory TLS.
+
+The API reads the active layout, props, desks and their independent revision counters in one read-only repeatable-read transaction. Shared TypeScript turns that projection into version 1 geometry, including wall openings, ordinary and ghost blockers, seat references and anchors, spawn points, zones and floor heights. The catalogue stays in TypeScript. Rust checks the office id, format, shared app version, geometry and browser map, then compares the layout kind and all three counters against PostgreSQL before admitting or returning anyone. Unavailable or stale geometry prevents admission. A map notification or a detected revision change retires the room with restart code 4001. A new room fetches a new export. Only the browser map is sent to participants. A missed notification can leave existing walkers on the previous map until the next successful check.
+
+One Tokio task owns each office, its sessions, 50 ms simulation and per-observer state. Account and revision reads run in order while ticks and inputs continue. Checks recur every 15 s with a 3 s retry and a 60 s limit on unverified access. A return can reuse recent rights only after verifying the map. A dropped line stops movement at the next tick, becomes away after 8 s and expires after 20 s. A valid return rotates the ticket tied to the session and cookie hash. Socket writers run independently and shutdown requests bypass queued frames.
+
+The directory rejects excess requests beyond 512 pending. Each office rejects excess controls beyond 256 and closes the sender on overflow of 2,048 pending inputs. Its 256-entry activity queue drops excess records and logs the failure. Each socket permits 256 queued frames and 4 MiB plus 64 KiB in total. Overflow, a stalled write or two missed pongs end that line. The event table in `rust/office-server/src/world/events.rs` identifies every deferred event. Valid deferred requests consume the normal message budget and receive no reply or gameplay action.
+
 `offices/personSignals.ts` handles the room messages `gesture` and `thing`. Each takes a catalog ID in `{ id }`, or an empty ID to stop or put the item down. Shared validators check both catalogs. The room limits requests per person and writes `gestureId`, `gestureStartedAtMs` and `handThingId` on the sender’s player. The server time distinguishes a repeated gesture from the previous one. These fields last only for the room session. Online players may switch directly between dancing and gestures. Walking ends a looping gesture, and clearing an item or gesture works even immediately after choosing it.
 
 The reaction panel groups `GESTURES` and `HAND_THINGS` from the shared catalogs. It uses their two-language names and the same `thingSprite` pictures as the game. On joining and reconnecting, the spatial state response includes a `signal-time` sample. The room uses the process time origin plus monotonic elapsed milliseconds for both the sample and gesture starts. The browser keeps the least delayed offset to its own monotonic clock. Changing views does not restart a pose and a late arrival skips a finished one. The same elapsed seconds and held item reach the 2D map and the 3D `PersonAnimator` through `personActivity`. The shared `personMoment` chooses which arm stays free or when to put an item aside. The first-person palm uses those same choices, with a size limit so large items stay clear of the eyes. Equipping a toy temporarily hides the selected gesture and item. Reduced motion holds the catalog pose while the server-based time still advances. Uploaded GLB models use their existing animation path.
@@ -448,7 +456,7 @@ then things to click, then the ground. Nothing is told by colour alone.
 5. Screens: wooden frames, cream panels, 18 px text with two larger sizes, buttons with words, Thai and English.
 6. Library screen: shelves, search in both languages, colour swatches, floors, walls and heights, undo and redo.
 7. Measured speed: 100 people moving, tick time, traffic for each person, time to the first picture; before and after for each change.
-8. Split of the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`), then the Rust realtime server (see below) behind the same tests.
+8. Split the large files (`WorldCanvas.tsx`, `OfficeApp.tsx`, `OfficeRoom.ts`). Rust realtime work has started separately behind the same tests.
 
 ### Character and world improvements
 - The character picker groups GAMVerse's own cast by its eight guilds of ten. Aircraft rise visually when occupied and pets have additional species features.
@@ -485,8 +493,8 @@ layer) and T2 (outline for fully hidden people).
 
 ### Rust realtime server
 Only the realtime process moves. The API, migrations, map generator and object catalogue stay in TypeScript, and the browser
-stays as it is. Capacity is no reason to hurry: Node ran 140 people in one office with a tick p95 of 14 ms of 50 ms. The
-production gaps (backups, alerts, voice over real networks) come first. Each phase leaves the game playable.
+stays as it is. Node ran 140 people in one office with a tick p95 of 14 ms of 50 ms. Backups, alerts and voice over real
+networks remain production work. Each phase leaves the game playable.
 1. Done: `rust/office-rules` has walking, collision, facing and voice zones. `packages/shared/tools/rulesCorpus.ts` writes the
    answers of TypeScript; both languages are tested against the same file. Nothing in production uses the crate yet.
 2. The TypeScript room delegates simulation, session changes, access, map and desk updates, and vehicles to modules without
@@ -499,14 +507,23 @@ production gaps (backups, alerts, voice over real networks) come first. Each pha
    The 60 s replay with 140 moving people measured 39,297 B/s per connection on v1 and 44,781 B/s on Colyseus,
    including inputs and state. In-memory contracts passed. Loopback tests and a two-browser Compose check remain
    before rollout, including oversized messages, stalled receivers and live voice continuity.
-5. The Rust server in slices, each behind the tests of phase 2: joining, sessions and reconnecting; movement, seats and vehicles;
-   route search, journeys and following; conversations, private rooms and LiveKit grants; desks, chat, booking and maps.
-   The API sends it the finished blockers of a map, so that the catalogue is not copied.
+5. Slice 1 is implemented locally in `rust/office-server`. It covers the v1 codec, admission, takeover, drop and return,
+   presence, spatial interest, manual movement, sprint, jump, ghost mode and zone membership. The API supplies finished maps.
+   The offline tests include golden frames, mutations, room transitions and the TypeScript movement and terrain samples.
+   Live verification is outstanding. Build `office-server` in the Rust workspace, then run
+   `pnpm --filter @gammyverse/server exec tsx --test --test-name-pattern='^rust:' src/offices/contract/office.test.ts`
+   with loopback and an isolated PostgreSQL role allowed to create databases via `PG*` or `GAMVERSE_TEST_DATABASE_URL`.
+   The fixture creates and removes a unique database, initializes it with the existing Node code, serves the real map
+   exporter and runs the binary. Thirteen scenarios target this slice. Eleven are named skips, including the timeout
+   scenario whose second walker needs auto travel and the Colyseus compatibility cases.
+   Later slices cover routes, journeys and following, seating and vehicles, conversations, private rooms and LiveKit,
+   desks, live map updates, chat, bookings, signals and spotlight.
 6. Both servers get the same recorded input and must give the same result. Then the 140-person check, then one office at a time,
    with the way back tried before the first one.
 
-Start phase 5 only after the first production release, and when there is a measured reason: tick p95 above 25 ms or start gaps above
-100 ms at the size that is needed, or the cost of memory and servers. Phases 2 and 3 are worth doing without Rust.
+The owner chose to start phase 5 before the first production release and before reaching the proposed performance
+thresholds. Node and Colyseus remain the reference and default. This decision starts implementation only. Rollout
+still requires live contract checks, replay, load measurements and a tested way back.
 
 ### Media and meetings
 - Virtual meeting performance: phase 1 is in place; measured acceptance against the budgets is pending.

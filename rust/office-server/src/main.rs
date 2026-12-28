@@ -1,0 +1,134 @@
+mod actor;
+mod admission;
+mod config;
+mod database;
+mod directory;
+mod http;
+mod line;
+mod map;
+mod room;
+mod sessions;
+mod socket;
+
+use config::Settings;
+use deadpool_postgres::Pool;
+use directory::Directory;
+use serde_json::{Value, json};
+use std::{
+    io::Write,
+    process::ExitCode,
+    sync::{
+        Arc, LazyLock,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
+};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+use tokio::{
+    net::TcpListener,
+    signal,
+    sync::{Semaphore, watch},
+    time::timeout,
+};
+
+const STOP_LIMIT: Duration = Duration::from_secs(5);
+const MAX_SOCKETS: u32 = 4096;
+const ERROR_WINDOW_MINUTES: usize = 15;
+static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+static ERRORS: [AtomicU64; ERROR_WINDOW_MINUTES] = [const { AtomicU64::new(0) }; ERROR_WINDOW_MINUTES];
+
+fn now_ms() -> u64 {
+    START.elapsed().as_millis() as u64
+}
+
+fn recent_errors() -> u64 {
+    let minute = now_ms() / 60_000;
+    ERRORS
+        .iter()
+        .map(|bucket| bucket.load(Ordering::Relaxed))
+        .filter(|value| minute.saturating_sub(value >> 32) < ERROR_WINDOW_MINUTES as u64)
+        .map(|value| value & u32::MAX as u64)
+        .sum()
+}
+
+fn log(level: &str, name: &str, mut fields: Value) {
+    if level == "error" {
+        let minute = now_ms() / 60_000;
+        let bucket = &ERRORS[minute as usize % ERROR_WINDOW_MINUTES];
+        let _ = bucket
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |prev| Some(if prev >> 32 == minute { prev.saturating_add(1) } else { (minute << 32) + 1 }));
+    }
+    fields["timestamp"] = json!(OffsetDateTime::now_utc().format(&Rfc3339).ok());
+    fields["service"] = json!("realtime");
+    fields["level"] = json!(level);
+    fields["event"] = json!(name);
+    let _ = writeln!(std::io::stdout().lock(), "{fields}");
+}
+
+#[derive(Clone)]
+struct App {
+    config: Arc<Settings>,
+    directory: Directory,
+    pool: Option<Pool>,
+    stop: watch::Receiver<bool>,
+    sockets: Arc<Semaphore>,
+}
+
+#[tokio::main(worker_threads = 4)]
+async fn main() -> ExitCode {
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            log("error", "service.start.failed", json!({"message":message}));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run() -> Result<(), &'static str> {
+    let config = Arc::new(Settings::load()?);
+    let pool = database::pool(&config).map_err(|_| "Could not create PostgreSQL pool.")?;
+    database::ready(pool.as_ref()).await.map_err(|_| "PostgreSQL unavailable or schema older than 53.")?;
+    let (shutdown, stop) = watch::channel(false);
+    let directory = Directory::start(config.clone(), pool.clone(), stop.clone());
+    let sockets = Arc::new(Semaphore::new(MAX_SOCKETS as usize));
+    let router = http::router(App { config: config.clone(), pool, directory, stop: stop.clone(), sockets: sockets.clone() });
+    let bind = if config.node_env == "test" { "127.0.0.1" } else { "0.0.0.0" };
+    let listener = TcpListener::bind((bind, config.port)).await.map_err(|_| "Could not listen on PORT.")?;
+    log("info", "service.listening", json!({"port":config.port,"nodeEnv":config.node_env}));
+    let mut stopping = stop;
+    let server = axum::serve(listener, router)
+        .with_graceful_shutdown(async move {
+            let _ = stopping.wait_for(|stop| *stop).await;
+        })
+        .into_future();
+    tokio::pin!(server);
+    #[cfg(unix)]
+    let mut terminate = signal::unix::signal(signal::unix::SignalKind::terminate()).map_err(|_| "Cannot handle SIGTERM.")?;
+    let term = async {
+        #[cfg(unix)]
+        terminate.recv().await;
+        #[cfg(not(unix))]
+        std::future::pending::<()>().await;
+    };
+    tokio::select! {
+        _ = term => {},
+        _ = signal::ctrl_c() => {},
+        result = &mut server => return result.map_err(|_| "HTTP listener failed."),
+    }
+    shutdown.send_replace(true);
+    // Upgraded sockets outlive HTTP requests. Wait for each writer's restart close as well.
+    if timeout(STOP_LIMIT, async {
+        let _ = server.await;
+        let _permits = sockets.acquire_many(MAX_SOCKETS).await;
+    })
+    .await
+    .is_err()
+    {
+        log("info", "service.stop.forced", json!({"afterMs":STOP_LIMIT.as_millis(),"connectedPeople":MAX_SOCKETS as usize-sockets.available_permits()}));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod room_tests;

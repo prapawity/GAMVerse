@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "officeId": "12345678-1234-1234-1234-123456789abc",
+  "configVersion": 7,
+  "propsVersion": 9,
+  "desksVersion": 3,
+  "layoutKind": "original",
+  "appVersion": "1.2.1",
+  "dimensions": {
+    "width": 60,
+    "depth": 60
+  },
+  "playerRadius": 0.25,
+  "movementSpeed": 4.2,
+  "blockers": [
+    {
+      "x": 0,
+      "z": -30,
+      "width": 60,
+      "depth": 0.3
+    },
+    {
+      "x": 0,
+      "z": 30,
+      "width": 60,
+      "depth": 0.3
+    },
+    {
+      "x": -30,
+      "z": 0,
+      "width": 0.3,
+      "depth": 60
+    },
+    {
+      "x": 30,
+      "z": 0,
+      "width": 0.3,
+      "depth": 60
+    },
+    {
+      "x": 3,
+      "z": 0,
+      "width": 0.3,
+      "depth": 8
+    }
+  ],
+  "ghostBlockers": [
+    {
+      "x": 0,
+      "z": -30,
+      "width": 60,
+      "depth": 0.3
+    },
+    {
+      "x": 0,
+      "z": 30,
+      "width": 60,
+      "depth": 0.3
+    },
+    {
+      "x": -30,
+      "z": 0,
+      "width": 0.3,
+      "depth": 60
+    },
+    {
+      "x": 30,
+      "z": 0,
+      "width": 0.3,
+      "depth": 60
+    },
+    {
+      "x": 3,
+      "z": 0,
+      "width": 0.3,
+      "depth": 8
+    }
+  ],
+  "zones": [
+    {
+      "id": "studio",
+      "kind": "meeting",
+      "name": "Studio",
+      "x": 12,
+      "z": 0,
+      "width": 6,
+      "depth": 6
+    }
+  ],
+  "seats": [
+    {
+      "id": "seat::seat:0",
+      "x": 0,
+      "z": 10,
+      "rotation": 3.141592653589793
+    }
+  ],
+  "spawnPoints": [
+    {
+      "x": 0,
+      "z": 0
+    },
+    {
+      "x": -3,
+      "z": 0
+    },
+    {
+      "x": 3,
+      "z": 0
+    },
+    {
+      "x": 0,
+      "z": -3
+    },
+    {
+      "x": 0,
+      "z": 3
+    }
+  ],
+  "map": {
+    "config": {
+      "version": 1,
+      "layout": {
+        "version": 1,
+        "dimensions": {
+          "width": 60,
+          "depth": 60
+        },
+        "walls": [
+          {
+            "id": "east",
+            "axis": "vertical",
+            "x": 3,
+            "z": 0,
+            "length": 8,
+            "thickness": 0.3,
+            "height": 2.4
+          }
+        ],
+        "doors": [],
+        "props": [
+          {
+            "id": "seat",
+            "asset": "gv-chair-task-teal",
+            "x": 0,
+            "z": 10,
+            "width": 1,
+            "depth": 1,
+            "rotation": 0,
+            "collision": false
+          }
+        ],
+        "zones": [
+          {
+            "id": "studio",
+            "kind": "meeting",
+            "name": "Studio",
+            "x": 12,
+            "z": 0,
+            "width": 6,
+            "depth": 6,
+            "color": "#ffffff"
+          }
+        ]
+      }
+    },
+    "configVersion": 7,
+    "desksVersion": 10,
+    "revision": 0
+  },
+  "ground": {
+    "widthPx": 1920,
+    "depthPx": 1920,
+    "pixelsPerMetre": 32,
+    "floors": []
+  },
+  "recoveryZones": [
+    {
+      "id": "studio",
+      "x": 12,
+      "z": 0,
+      "width": 6,
+      "depth": 6
+    }
+  ]
+}

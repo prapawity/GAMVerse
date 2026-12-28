@@ -215,6 +215,8 @@ export const WORLD = {
   ],
 } as const;
 
+export { finishOfficeMap, FINISHED_OFFICE_MAP_VERSION, type FinishedOfficeMap, type FinishedMapVersions } from "./finishedOfficeMap.js";
+
 export type WorldConfig = {
   width: number;
   depth: number;

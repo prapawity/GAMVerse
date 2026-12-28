@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["office-rules"]
+members = ["office-rules", "office-server"]
 
 [workspace.package]
 edition = "2024"

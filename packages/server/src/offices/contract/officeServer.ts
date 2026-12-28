@@ -21,7 +21,7 @@ const SESSION_LEFT_MS = 30 * 24 * 60 * 60 * 1000;
 const chair = ROOM_PROP_CATALOG.find(item => item.interaction === "sit")!;
 const car = ROOM_PROP_CATALOG.find(item => item.vehicleId)!;
 const wall = (id: string, x: number) => ({ id, axis: "vertical", x, z: 0, length: 8, thickness: 0.3, height: 2.4 });
-function map(version: number) {
+export function contractMap(version: number) {
   const prop = { width: 1, depth: 1, rotation: 0, collision: false };
   return { version: 1, layout: {
     version: 1, dimensions: { width: 60, depth: 60 }, doors: [],
@@ -136,7 +136,7 @@ export async function startOfficeServer() {
     if (sql.includes("AS membership_role")) return [role(values[0]!, values[1]!)];
     if (sql.includes("SELECT maps.config")) {
       const version = changed.has(values[0]!) ? 2 : 1;
-      return [{ config: map(version), config_version: version, desks_version: 0, layout_kind: "original" }];
+      return [{ config: contractMap(version), config_version: version, desks_version: 0, layout_kind: "original" }];
     }
     if (sql.includes("INSERT INTO app_office_chat_messages")) return [{ id: "1", created_at: new Date() }];
     if (/app_office_desks|app_office_user_availability|app_office_activity|^UPDATE app_(users|offices)/.test(sql)) return [];

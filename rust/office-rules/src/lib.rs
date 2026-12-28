@@ -4,8 +4,10 @@
 //! reference: `packages/shared/tools/rulesCorpus.ts` writes its answers to `tests/corpus`, and the tests here must give
 //! the same ones. Change a rule there first, write the corpus again, then change it here.
 
+pub mod arrival;
 pub mod collision;
 pub mod facing;
+pub mod ground;
 pub mod js_math;
 pub mod movement;
 pub mod zones;

@@ -5,10 +5,25 @@ import { roomPropSeatReference, type ConversationSnapshot, type JourneyStatus, t
 import { type Connection, type Office, type Person, observe } from "./connection.js";
 import type { TestConnection, SocketTestConnection } from "./socketConnection.js";
 import { OFFICE_MAX_MESSAGES_PER_SECOND_COUNT } from "../messageLimit.js";
+import { startRustOfficeServer } from "./rustOfficeServer.js";
 
 const fixture = await startOfficeServer();
 const server = fixture.listeningOnLoopback ? fixture : undefined;
 after(() => fixture.stop());
+const rust = await startRustOfficeServer();
+after(async () => { if (rust.skip === undefined) await rust.stop(); });
+
+const RUST_LATER_SCENARIOS = new Set([
+  "a single input times out on clear ground while another walker continues",
+  "sitting takes a real seat and standing releases it",
+  "travel reaches a chosen place and then stops beside a person",
+  "enter, drive, park and step out of a vehicle",
+  "a locked meeting bars travel until the guest knocks and is admitted",
+  "nearby people start a conversation and walking away ends it",
+  "office chat and reaction reach another connected person",
+  "a bystander receives office chat but never another person's direct message",
+  "a changed map reaches a person inside and moves them clear of a new wall",
+]);
 
 const SCENARIO_LIMIT_MS = 40_000;
 function scenario(name: string, run: (office: Office) => Promise<void>, requiresSocket = false) {
@@ -19,6 +34,11 @@ function scenario(name: string, run: (office: Office) => Promise<void>, requires
       await run(server.office(t, line));
     });
   }
+  test(`rust: ${name}`, { timeout: SCENARIO_LIMIT_MS }, async t => {
+    if (RUST_LATER_SCENARIOS.has(name)) return t.skip("later Rust slice");
+    if (rust.skip !== undefined) return t.skip(rust.skip);
+    await run(rust.office(t));
+  });
 }
 
 scenario("a member joins, an outsider is refused and a second tab cannot silently take over", async office => {
@@ -257,6 +277,11 @@ function transportScenario(name: string, run: (office: Office) => Promise<void>,
   test(name, { timeout: SCENARIO_LIMIT_MS }, async t => {
     if (!server) return t.skip("Sandbox denied listen on 127.0.0.1 (EPERM)");
     await run(server.office(t, line));
+  });
+  test(`rust: ${name}`, { timeout: SCENARIO_LIMIT_MS }, async t => {
+    if (line === "colyseus" || name === "different lines in one office see movement, conversation and chat") return t.skip("later Rust slice or Node compatibility transport");
+    if (rust.skip !== undefined) return t.skip(rust.skip);
+    await run(rust.office(t));
   });
 }
 

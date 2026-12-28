@@ -7,7 +7,7 @@ import type { RoomLook, RoomPen } from "./roomPen.js";
 export type ShellLook = Omit<RoomLook, "doors" | "walls">;
 
 /**
- * The floor plan of a team house. All of them take 1 to 16 people on the same ground; a very small team gets a simpler house.
+ * The floor plan of a team house. All of them grow with the people; a very small team gets a simpler house.
  * - row: two rows of desks, the team's corner at one end. Its north side is a bay that stands out behind the house.
  * - middle: the corner lies in the middle, desks on both sides of it. It has a bay as well.
  * - step: the corner reaches 2 m farther to the south, beside it lies a deck.
@@ -34,7 +34,7 @@ export type HouseCorner = { deep: boolean; bay: number; open: readonly ("west" |
  * Ground inside between the places. aisle: the way between two rows. strip: the way along the wall beside the islands. spare: a place that nobody needs.
  * On the sides of `walls` a wall stands, for shelves and pictures. A way of 1.2 m stays free, and 0.9 m at both ends, where a door may be.
  */
-export type HouseMiddle = { kind: "aisle" | "strip" | "spare"; walls: readonly ("north" | "south")[] };
+export type HouseMiddle = { kind: "aisle" | "strip" | "spare"; walls: readonly ("north" | "south")[]; housePeople?: number };
 /** Ground outside that belongs to the form. court: 4.8 x 3.1 m between the wings, with the way 2 m wide in its middle. deck: boards, 2.2 m deep, beside the corner, whose side door opens onto its east end. */
 export type HouseYard = { kind: "court" | "deck" };
 /** The garden between the house and the lane, 2.4 m deep: two beds, each from x to x. The way lies between them. The east bed may be missing. */

@@ -5,18 +5,18 @@ import type { FrontDoor } from "../outdoors/wayside.js";
 import { laneEdge } from "../sharedBuildings.js";
 import type { SeededPick } from "../seededPick.js";
 import { teamHouseSize } from "../villageMeasures.js";
-import { COMPOUND_PASSAGE_M, TEAM_MEETING_DEPTH_M, TEAM_MEETING_WIDTH_M, TEN_TEAM_PEOPLE } from "./definition.js";
-import { drawTeamMeeting } from "./meetingRoom.js";
+import { COMPOUND_PASSAGE_M, TEAM_MEETING_WIDTH_M, TEN_TEAM_VILLAGE_VARIANT, type VillageVariant } from "./definition.js";
+import { drawTeamMeeting, teamMeetingDepthM } from "./meetingRoom.js";
 
-export const teamCompoundSize = () => ({
-  width: teamHouseSize(TEN_TEAM_PEOPLE).width + COMPOUND_PASSAGE_M + TEAM_MEETING_WIDTH_M,
-  depth: TEAM_MEETING_DEPTH_M,
+export const teamCompoundSize = (people: number) => ({
+  width: teamHouseSize(people).width + COMPOUND_PASSAGE_M + TEAM_MEETING_WIDTH_M,
+  depth: teamMeetingDepthM(people),
 });
 
 /** The office house stays outside, its meeting building beside the avenue. Both front doors reach the public lane. */
-export function planTeamCompound(order: TeamHouseOrder, ways: Parameters<typeof planHouse>[1]) {
+export function planTeamCompound(order: TeamHouseOrder, ways: Parameters<typeof planHouse>[1], variant: VillageVariant) {
   const { lot, mirrored } = order,
-    houseSize = teamHouseSize(TEN_TEAM_PEOPLE),
+    houseSize = teamHouseSize(order.people),
     west = lot.area.x - lot.area.width / 2,
     east = lot.area.x + lot.area.width / 2,
     south = lot.area.z + lot.area.depth / 2;
@@ -33,12 +33,13 @@ export function planTeamCompound(order: TeamHouseOrder, ways: Parameters<typeof 
     ...lot,
     area: {
       x: mirrored ? west + TEAM_MEETING_WIDTH_M / 2 : east - TEAM_MEETING_WIDTH_M / 2,
-      z: south - TEAM_MEETING_DEPTH_M / 2,
+      z: lot.area.z,
       width: TEAM_MEETING_WIDTH_M,
-      depth: TEAM_MEETING_DEPTH_M,
+      depth: lot.area.depth,
     },
   };
-  return { house: planHouse({ ...order, lot: houseLot, tableZone: false, officeFloors: true }, ways), meetingLot };
+  const floorName = variant === TEN_TEAM_VILLAGE_VARIANT ? "offices-floor" : "desks-floor";
+  return { house: planHouse({ ...order, lot: houseLot, tableZone: false, floorName }, ways), meetingLot };
 }
 const DOOR_COLOURS: readonly DoorColour[] = ["teal", "coral", "navy", "moss", "plum", "walnut"];
 export function drawTeamCompound(map: MapPen, pick: SeededPick, compound: ReturnType<typeof planTeamCompound>): FrontDoor[] {
@@ -54,6 +55,7 @@ export function drawTeamCompound(map: MapPen, pick: SeededPick, compound: Return
     { x, laneZ: house.lot.laneZ, lot: house.lot.area, team: true },
     drawTeamMeeting(map, pick, {
       lot: meetingLot,
+      people: house.people,
       teamId: house.id,
       name: house.name,
       look: house.house.style,

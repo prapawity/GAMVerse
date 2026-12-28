@@ -1,4 +1,4 @@
-import { TEN_TEAM_COUNT, TEN_TEAM_PEOPLE, TEN_TEAM_VILLAGE_VARIANT, villageTeamNumber, type VillageVariant } from "./tenTeams/definition.js";
+import { villageTeamNumber, type VillageVariant } from "./tenTeams/definition.js";
 import { drawTeamCompound, planTeamCompound } from "./tenTeams/compound.js";
 import type { LocalText } from "../artLibrary/index.js";
 import type { RoomLayout } from "../roomLayout.js";
@@ -27,16 +27,15 @@ const GARDEN_COLOUR = "#8fbf6a";
 const WORDS = { team: { en: "Team", th: "ทีม" }, desk: { en: "Office", th: "Office" } } as const satisfies Record<string, LocalText>;
 
 /** Makes the map of a company: a house for each team, shared rooms, a square and gardens. The same inputs always give the same map. */
-export function generateVillage({ teamCount, peoplePerTeam, teamNames = [], seed = DEFAULT_SEED, language = "en", variant }: VillageInputs): GeneratedVillage {
-  if (variant !== undefined && (variant !== TEN_TEAM_VILLAGE_VARIANT || teamCount !== TEN_TEAM_COUNT || peoplePerTeam !== TEN_TEAM_PEOPLE)) throw new RangeError("This village variant requires exactly ten teams of fourteen people.");
-  const { plan, buildings, pick, houseOf } = planCompany({ teamCount, peoplePerTeam, seed, variant });
+export function generateVillage({ teamCount, peoplePerTeam, teamNames = [], seed = DEFAULT_SEED, language = "en", variant: requested }: VillageInputs): GeneratedVillage {
+  const { plan, buildings, pick, houseOf, variant } = planCompany({ teamCount, peoplePerTeam, seed, variant: requested });
   const map = new MapPen(), doors: FrontDoor[] = [];
   // Teams live in reading order. When all designs have had their turn they come again with another look. The front door lies at the end of the house that is nearer to the avenue.
   const middle = plan.spawn.x;
   const teams = plan.lots.filter((lot) => lot.kind === "team").sort((a, b) => a.row - b.row || a.area.x - b.area.x).map((lot, i) => {
     const name = variant ? `${villageTeamNumber(i + 1)} ${teamNames[i]?.trim() || WORDS.team[language]}` : teamNames[i]?.trim() || `${WORDS.team[language]} ${i + 1}`;
     const order = { id: `team-${i + 1}`, name, deskWord: variant ? "·" : WORDS.desk[language], lot, people: peoplePerTeam, ...houseOf(i), mirrored: lot.area.x > middle };
-    return variant ? planTeamCompound(order, plan.ways) : { house: planHouse(order, plan.ways) };
+    return variant ? planTeamCompound(order, plan.ways, variant) : { house: planHouse(order, plan.ways) };
   });
   plan.ways.push(...teams.flatMap(({ house }) => house.path ?? []));
   drawGround(map, plan, pick);
@@ -46,7 +45,7 @@ export function generateVillage({ teamCount, peoplePerTeam, teamNames = [], seed
   }
   doors.push(...drawBuildings(map, pick, plan.lots, buildings, language));
   drawGrounds(map, pick, plan.lots, language, variant);
-  drawStreets(map, plan, pick, doors, language);
+  drawStreets(map, plan, pick, doors, language, variant);
   pondsInRows(map.floors);
   const layout = map.layout({ width: plan.width, depth: plan.depth }, GRASS, plan.spawn);
   return { layout, issues: map.issues, leftOut: map.leftOut };

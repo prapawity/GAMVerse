@@ -1,4 +1,4 @@
-import { tenTeamDeskZones, tenTeamMeetingZone, readVillageTeamFloor, teamNameFromDeskName, TEN_TEAM_COUNT, villageTeamNumber, type RoomLayout, type RoomLayoutFloor, type RoomLayoutZone } from "@gammyverse/shared";
+import { tenTeamDeskZones, tenTeamMeetingZone, readVillageTeamFloor, teamNameFromDeskName, pairedVillageTeamIds, villageTeamNumber, type RoomLayout, type RoomLayoutFloor, type RoomLayoutZone } from "@gammyverse/shared";
 
 type Language = "th" | "en";
 type Layout = Pick<RoomLayout, "zones" | "floors">;
@@ -15,15 +15,14 @@ function unnumbered(name: string, number: number): string {
   return plain.startsWith(repeated) ? plain.slice(repeated.length) : plain.startsWith("· ") ? plain.slice(2) : plain;
 }
 
-/** Saved paired office floors distinguish this layout from earlier ten-team villages. No path grid is built to read labels. */
+/** Saved paired office floors identify every team. No path grid is built to read labels. */
 export function tenTeamPlaces(layout: Layout): TenTeamPlace[] {
   const offices = new Map<string, RoomLayoutFloor[]>();
   for (const floor of layout.floors ?? []) {
     const part = readVillageTeamFloor(floor.id);
     if (part?.paired && part.kind === "office") offices.set(part.teamId, [...(offices.get(part.teamId) ?? []), floor]);
   }
-  const teams = Array.from({ length: TEN_TEAM_COUNT }, (_, i) => ({ number: i + 1, teamId: `team-${i + 1}` }));
-  if (!teams.every(({ teamId }) => offices.has(teamId))) return [];
+  const teams = pairedVillageTeamIds(layout).map(teamId => ({ number: Number(teamId.slice("team-".length)), teamId }));
   return teams.map(({ number, teamId }) => {
     const meetingZone = tenTeamMeetingZone(layout, teamId), meetingId = meetingZone?.id ?? `${teamId}-table`;
     const deskName = tenTeamDeskZones(layout, teamId).map(zone => teamNameFromDeskName(zone.name)).find(name => name !== null);

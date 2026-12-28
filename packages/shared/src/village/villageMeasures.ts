@@ -2,7 +2,14 @@ import type { VillageVariant } from "./tenTeams/definition.js";
 import type { Area } from "./mapPen.js";
 
 /** Largest team of the office form. */
-export const MAX_TEAM_PEOPLE = 16;
+export const MAX_TEAM_PEOPLE = 30;
+/** Automatic form suggestions and groups without a known team on a move. */
+export const SUGGESTED_TEAM_PEOPLE_COUNT = 16;
+/** Equal-sized houses include a spare desk when the headcount does not divide evenly. */
+export function officeDesksPerTeam(people: number, teams: number): number {
+  if (!Number.isSafeInteger(people) || !Number.isSafeInteger(teams) || people < 1 || teams < 1) return Number.NaN;
+  return Math.ceil(people / teams);
+}
 /** The land goes on this far beyond the edge of the map, so that a village never ends like a model on a table. */
 export const BEYOND_M = 14;
 /** One person's place in a team house. */

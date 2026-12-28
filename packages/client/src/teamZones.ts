@@ -1,6 +1,6 @@
 import { tenTeamPlaces } from "./tenTeamLabels";
 import {
-  isTenTeamVillage,
+  pairedVillageTeamIds,
   tenTeamDeskZones,
   teamNameFromDeskName,
   villageTeamNumber,
@@ -18,7 +18,7 @@ export function groupTeamZones(
   floors?: RoomLayout["floors"],
 ) {
   const layout = { zones: [...zones], floors };
-  if (isTenTeamVillage(layout)) {
+  if (pairedVillageTeamIds(layout).length) {
     const teams = tenTeamPlaces(layout).map((place) => {
       const members = tenTeamDeskZones(layout, place.teamId),
         parts = place.officeFloors;

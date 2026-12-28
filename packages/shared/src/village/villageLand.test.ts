@@ -5,6 +5,7 @@ import { MAP_LIMITS } from "../mapLimits.js";
 import type { RoomLayout, RoomLayoutFloor } from "../roomLayout.js";
 import { planCompany } from "./companyPlan.js";
 import { generateVillage } from "./generateVillage.js";
+import { FreeGround } from "./outdoors/freeGround.js";
 import { MapPen } from "./mapPen.js";
 import { lineAt } from "./softLine.js";
 import { LEVELS_M } from "./villageFrame.js";
@@ -117,4 +118,15 @@ test("people get to every seat on the hill, along the river and in the wood", ()
 test("the same inputs give the same land, another seed gives another one", () => {
   assert.deepEqual(planOf([10, 10, 3]), planOf([10, 10, 3]));
   assert.notDeepEqual(planOf([10, 10, 3]).river.north, planOf([10, 10, 4]).river.north);
+});
+
+test("new village planting checks its final catalog position at the map edge", () => {
+  for (const turn of [0, 1] as const) for (const side of [-1, 1]) {
+    const map = new MapPen(), ground = new FreeGround(map, 20, 20, true);
+    const placed = ground.put("gv-bush-berries-blue", side * 10, 0, turn);
+    assert.ok(placed);
+    const layout = map.layout({ width: 20, depth: 20 }, ["grass"], { x: 0, z: 0 });
+    assert.deepEqual(map.leftOut, []);
+    assert.deepEqual(layout.props, [placed.prop], "settlement does not move a plant into neighbouring furniture");
+  }
 });

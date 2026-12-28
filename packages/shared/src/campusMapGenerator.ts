@@ -60,6 +60,7 @@ const TEAM_MEETING_GAP_DECOR_ASSET = "vx-flower-bed-mixed-green";
 const SMALL_MEETING_WIDTH_M = 20;
 const GENERIC_ROOM_COLUMNS = 3;
 const LARGE_TEAM_ROOM_COLUMNS = 4;
+export const CAMPUS_MAX_TEAM_PEOPLE = 16;
 const MAX_THREE_COLUMN_TEAM_PEOPLE = 12;
 const SMALL_MEETING_DEPTH_M = 16;
 // "Meeting L" is larger than the small meeting room and stands in the forest corner beside its team rows.
@@ -183,7 +184,7 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   const { totalPeople, peoplePerTeam, teamCount } = input;
   if (![totalPeople, peoplePerTeam, teamCount].every((value) => Number.isInteger(value) && value > 0)) throw new Error("Enter positive whole numbers for people and teams.");
   if (totalPeople !== peoplePerTeam * teamCount) throw new Error("Total people must equal people per team × team count.");
-  if (peoplePerTeam > 16) throw new Error("This layout supports up to 16 private rooms per team.");
+  if (peoplePerTeam > CAMPUS_MAX_TEAM_PEOPLE) throw new Error(`This layout supports up to ${CAMPUS_MAX_TEAM_PEOPLE} private rooms per team.`);
   if (peoplePerTeam * teamCount + 15 > 250) throw new Error("These inputs create more zones or walls than one office map can save. Reduce the team count or team size.");
   if (input.teamNames && (input.teamNames.length !== teamCount || input.teamNames.some((name) => typeof name !== "string" || !name.trim() || name.trim().length > 22))) {
     throw new Error("Enter a name of up to 22 characters for every team.");

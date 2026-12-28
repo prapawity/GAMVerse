@@ -60,6 +60,12 @@ Open **Map tools** at the lower left to switch views, recenter or zoom. The inne
 
 Offices open in 2D unless you chose 3D on this device. You can walk and furnish rooms in 2D while 3D loads. A progress ring appears on the 3D button or on Map tools when collapsed. Choose 2D to cancel. **Through my eyes**, the 3D map editor and the optional 3D character preview also load 3D on demand. On a fresh page, uploaded characters use a named stand-in in 2D until you open the 3D world and return.
 
+### Village team sizes
+
+Village supports up to 30 people per team. Both Space campus layouts support up to 16. The form suggests one team per 16 people, rounded up. For example, it suggests seven teams for 100 people. Choose fewer teams in Village if you want larger groups.
+
+Each team gets the same number of desks, rounded up so everyone has a place. With 14 to 30 desks per team, each house has a separate meeting room beside it. The room has its own door and one chair per desk. The preview shows both buildings. Smaller teams keep their table inside the house.
+
 ### A village for 140 people
 
 In **Make a new office**, press **Use 10 teams of 14**. The button selects Village and fills in the numbers. You can still edit the names or change the layout before you press **Make the office**. The preview shows the five pairs of team houses and the paths from the square. Each team has 14 desks and a separate meeting room with 14 seats.
@@ -70,7 +76,7 @@ Look for the same team number, 01–10, on the map and in **Rooms**. On a phone,
 
 Only the office owner can move it. From the office, open **Menu → Run the office → Members and invitations**. In **Office layout**, choose **Preview 10 teams of 14**. This works for a Campus, a restored office or an older village. Review the rooms, desk owners, bookings and objects before confirming. Nobody moves until you confirm. Everyone in the office then sees the new layout. An active trip can stop if the path has changed.
 
-Each team gets 14 desks. Extra desks from a larger team use free places in other houses. The preview shows affected teams and rooms. More than 140 people or desks, more than ten teams, a missing occupied desk or a booking that cannot fit will stop the move. Furniture that cannot be placed goes on **ของจากออฟฟิศเดิม**. Search the shelf to place an item when there is space. Older objects without a safe location stay there.
+The standard move to Village keeps teams of up to 30 together. The **10 teams of 14** preset has a fixed capacity. Each team gets 14 desks. Extra desks from a larger team use free places in other houses. The preview shows affected teams and rooms. More than 140 people or desks, more than ten teams, a missing occupied desk or a booking that cannot fit will stop the preset move. Furniture that cannot be placed goes on **ของจากออฟฟิศเดิม**. Search the shelf to place an item when there is space. Older objects without a safe location stay there.
 
 Use **Restore the layout before the last move** to review and undo the last change. Open **Layouts saved before moves** for earlier layouts. Every switch saves the layout you leave, including its latest edits and shelf. Current desk owners and active bookings take priority when restoring. The office allows 12 layout changes in a rolling 24 hours. Returning from a village to the original office and undoing a move to the ten-team village remain available at this limit.
 

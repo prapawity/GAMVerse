@@ -60,7 +60,7 @@ function houseAlone(design: (typeof HOUSE_DESIGNS)[number], people: number, roun
   return { layout: map.layout({ width: Math.ceil(width) + AROUND_M, depth: Math.ceil(depth) + AROUND_M }, ["grass"], { x: 0, z: laneZ + 1 }), issues: map.issues };
 }
 
-test("every house design works in every floor plan, for one person and for sixteen", () => {
+test("every house design works in every floor plan, from one person to thirty", () => {
   const wrong: string[] = [];
   HOUSE_DESIGNS.forEach((design, d) => FORMS.forEach((form, f) => TEAM_SIZES.forEach((people) => {
     // Each design is tried with a quarter of the sizes in each plan; the first and the last design with all.

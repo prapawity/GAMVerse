@@ -6,7 +6,7 @@ import { EntryProblem } from "../entry/EntryPage";
 import { Button, Choice, TextField } from "../kit";
 import { useWords } from "../words/useWords";
 import { CalmDialog } from "./CalmDialog";
-import { NEW_OFFICE_MAPS, PEOPLE_MAX_COUNT, PEOPLE_MIN_COUNT, peopleCountFits, TEAM_MAX_PEOPLE, teamsNeeded, wholeNumber, type NewOfficeMapKind } from "./newOfficeMap";
+import { NEW_OFFICE_MAPS, PEOPLE_MAX_COUNT, PEOPLE_MIN_COUNT, minimumTeamCount, peopleCountFits, teamPeopleLimit, teamsNeeded, wholeNumber, type NewOfficeMapKind } from "./newOfficeMap";
 import { MAX_OFFICE_TEAM_COUNT } from "./teamNames";
 
 const OFFICE_NAME_MAX_CHARACTERS = 64;
@@ -38,11 +38,11 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
       </div>
       <Button wide icon="people" word={say("create.tenTeams")} sub={say("create.tenTeamsHelp")} stopped={props.busy} onPress={props.onChooseTenTeams} />
       {props.inputsValid ? <p>{say("create.fits", { teams: props.teamCount, desks: props.peoplePerTeam })}</p> : !peopleCountFits(props.totalPeople) ? <EntryProblem text={say("create.peopleRule", { least: PEOPLE_MIN_COUNT, most: PEOPLE_MAX_COUNT })} />
-        : <><EntryProblem text={say("create.tooFewTeams", { people: props.totalPeople, teams: needed, most: TEAM_MAX_PEOPLE })} /><Button icon="tick" word={say("create.takeTeams", { teams: needed })} onPress={() => props.onTeamCountChange(needed)} /></>}
+        : <><EntryProblem text={say("create.tooFewTeams", { people: props.totalPeople, teams: minimumTeamCount(props.totalPeople, props.mapKind), most: teamPeopleLimit(props.mapKind) })} /><Button icon="tick" word={say("create.takeTeams", { teams: needed })} onPress={() => props.onTeamCountChange(needed)} /></>}
       {props.preview && <CreateLayoutPreview {...props.preview} />}
       <CreateTeamNames {...props} />
       <section className="calm-part calm-below"><Choice<NewOfficeMapKind> name={say("create.map")} nameShown value={props.mapKind} onChoose={props.onMapKindChange}
-        answers={(Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]).map((kind) => ({ value: kind, word: say(NEW_OFFICE_MAPS[kind].word), sub: say(NEW_OFFICE_MAPS[kind].help) }))} /></section>
+        answers={(Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]).map((kind) => ({ value: kind, word: say(NEW_OFFICE_MAPS[kind].word), sub: say(NEW_OFFICE_MAPS[kind].help, { most: teamPeopleLimit(kind) }) }))} /></section>
       <input type="submit" hidden />
     </form>
   </CalmDialog>;

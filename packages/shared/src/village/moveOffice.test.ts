@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createCampusOfficeDraft, generateVillage, readRoomLayout, type RoomLayout, type RoomLayoutZone } from "../index.js";
+import { countMeetingRoomSeats, createCampusOfficeDraft, generateVillage, isTenTeamVillage, readRoomLayout, tenTeamVillageEntries, type RoomLayout, type RoomLayoutZone } from "../index.js";
 import { teamNameFromDeskName } from "./teamNames.js";
 import { moveOfficeToVillage } from "./moveOffice.js";
 import { teamHouses } from "./teamHouses.js";
@@ -68,20 +68,61 @@ test("the houses of a moved office know their team, their ground and their desks
   }
 });
 
-test("empty offices make full team houses before adding land, and impossible requests fail before generation", () => {
+test("members without desks get one house per sixteen people, and impossible requests fail before generation", () => {
   const old: RoomLayout = { version: 1, props: [], zones: [], walls: [], doors: [] };
-  const { layout } = moveOfficeToVillage(old, { people: 17 });
-  assert.equal(teamHouses(layout).length, 2);
-  assert.ok(desks(layout).length >= 17);
+  for (const [people, houses] of [[16, 1], [17, 2], [30, 2], [32, 2], [33, 3]] as const) {
+    const { layout } = moveOfficeToVillage(old, { people });
+    assert.equal(teamHouses(layout).length, houses, `${people} members`);
+    assert.ok(desks(layout).length >= people);
+  }
   for (const people of [0, Infinity, 0.1, 99999]) assert.throws(() => moveOfficeToVillage(old, { people }), RangeError);
+});
+
+test("desks without a team move in groups of sixteen beside a known team of thirty", () => {
+  const team = Array.from({ length: 30 }, (_, i) => byHand(`team-1-office-${i + 1}`, i * 5));
+  const other = Array.from({ length: 17 }, (_, i) => byHand(`other-${i}`, i * 5));
+  const old: RoomLayout = { version: 1, props: [], zones: [...team, ...other], walls: [], doors: [] };
+  const { layout } = moveOfficeToVillage(old);
+  const groups = teamHouses(layout).map(house => house.desks.map(desk => desk.zoneId).filter(id => id.startsWith("other-")));
+  assert.deepEqual(groups, [[], other.slice(0, 16).map(desk => desk.id), ["other-16"]]);
+  const withoutDesks = { ...old, zones: team };
+  for (const [people, houses] of [[30, 1], [46, 2], [47, 3]] as const) {
+    assert.equal(teamHouses(moveOfficeToVillage(withoutDesks, { people }).layout).length, houses, `${people} members`);
+  }
+});
+
+test("an ordinary move to ten teams of fourteen uses separate team rooms without the preset", () => {
+  const { layout, issues } = moveOfficeToVillage(campus(10, 14));
+  assert.deepEqual(issues, []);
+  assert.equal(isTenTeamVillage(layout), false);
+  assert.equal(tenTeamVillageEntries(layout).length, 10);
+  assert.deepEqual(teamHouses(layout).map(house => house.desks.length), Array(10).fill(14));
 });
 
 test("moving a paired village recognises numbered dot desk labels and keeps custom labels", () => {
   const source = generateVillage({ teamCount: 10, peoplePerTeam: 14, variant: "ten-teams-fourteen", teamNames: Array(10).fill("Sales") }).layout;
   source.zones.find(zone => zone.id === "team-2-office-1")!.name = "Mali's own desk";
   const { layout } = moveOfficeToVillage(source);
-  assert.equal(layout.zones.find(zone => zone.id === "team-1-office-1")!.name, "01 Sales Office 1");
+  assert.equal(layout.zones.find(zone => zone.id === "team-1-office-1")!.name, "01 Sales · 1");
   assert.equal(layout.zones.find(zone => zone.id === "team-2-office-1")!.name, "Mali's own desk");
+});
+
+test("a team of thirty keeps one house, its bookings and every desk claim across moves", () => {
+  const zones = Array.from({ length: 30 }, (_, index) => ({
+    ...byHand(`team-3-office-${index + 1}`, index * 5, `Sales Office ${index + 1}`), ownerUsername: `owner${index}`,
+  }));
+  const table = { ...byHand("team-3-table", -5, "Sales"), kind: "meeting" as const };
+  const source: RoomLayout = { version: 1, props: [], zones: [...zones, table], walls: [], doors: [] };
+  const { layout } = moveOfficeToVillage(source, { people: 30 });
+  assert.equal(teamHouses(layout).length, 1);
+  assert.deepEqual(desks(layout).map(desk => [desk.id, desk.ownerUsername]), zones.map(desk => [desk.id, desk.ownerUsername]));
+  assert.equal(countMeetingRoomSeats(layout.zones, layout.props)[table.id], 30);
+  const custom = withZones(layout, zone => zone.id === "team-3-office-30" ? { ...zone, id: "claimed-desk" } : zone);
+  const again = moveOfficeToVillage(custom, { bookedRoomIds: new Set([table.id]) }).layout;
+  assert.equal(teamHouses(again).length, 1);
+  assert.equal(zone(again, "claimed-desk")?.ownerUsername, "owner29");
+  assert.equal(tenTeamVillageEntries(again)[0]?.meetingId, table.id);
+  assert.equal(countMeetingRoomSeats(again.zones, again.props)[table.id], 30);
 });
 
 test("desk-to-team labels recognise legacy and compact suffixes without rewriting custom labels", () => {

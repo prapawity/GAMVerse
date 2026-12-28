@@ -27,7 +27,7 @@ function drawClearCafe(room: RoomPen, { doorX }: { doorX: number }) {
   entrance(room, doorX, "cup", "teal");
 }
 
-/** The existing café and all other village sizes keep their original scenes. */
+/** Paired villages use the café with a clear central entrance. */
 export function tenTeamPublicBuildings(buildings: Building[]): Building[] {
   return buildings.map((building) => ({
     ...building,

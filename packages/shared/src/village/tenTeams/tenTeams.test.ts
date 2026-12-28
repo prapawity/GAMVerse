@@ -1,6 +1,5 @@
 import { isTenTeamVillage, tenTeamDeskZones, tenTeamMeetingZone } from "./rooms.js";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import test from "node:test";
 import { campusWorldFromConfig, isPositionWalkable } from "../../index.js";
 import { countMeetingRoomSeats } from "../../meetingRoomCapacity.js";
@@ -14,7 +13,7 @@ import { teamHouses } from "../teamHouses.js";
 import { mostProps, LEFT_FOR_PEOPLE } from "../villageLimits.js";
 import { hiddenSeats, villageProblems } from "../villageRules.js";
 import { tenTeamVillageEntries } from "./entries.js";
-import { TEN_TEAM_COUNT, TEN_TEAM_PEOPLE, TEN_TEAM_VILLAGE_VARIANT, villageTeamNumber, villageVariantForOffice } from "./definition.js";
+import { TEAM_ROOMS_VARIANT, TEN_TEAM_COUNT, TEN_TEAM_PEOPLE, TEN_TEAM_VILLAGE_VARIANT, villageTeamNumber, villageVariantForOffice } from "./definition.js";
 
 const SEEDS = [1, 3, 7, 23, 101] as const;
 const INPUT = { teamCount: TEN_TEAM_COUNT, peoplePerTeam: TEN_TEAM_PEOPLE, variant: TEN_TEAM_VILLAGE_VARIANT } as const;
@@ -77,12 +76,16 @@ function openDoorPoints(layout: RoomLayout, team: number) {
   return { outside: { x: wall.x + door.offset, z: wall.z + 1.3 }, inside: { x: wall.x + door.offset, z: wall.z - 1.3 } };
 }
 
-test("only exactly 140 people in ten teams opts in, and explicit incompatible inputs are refused", () => {
+test("the rounded number of desks determines the village and incompatible presets are refused", () => {
   assert.equal(villageVariantForOffice(140, 10), TEN_TEAM_VILLAGE_VARIANT);
+  assert.equal(villageVariantForOffice(131, 10), TEN_TEAM_VILLAGE_VARIANT);
+  for (const [people, teams] of [[141, 10], [140, 9], [14, 1], [600, 20]] as const)
+    assert.equal(villageVariantForOffice(people, teams), TEAM_ROOMS_VARIANT);
   for (const [people, teams] of [
-    [139, 10],
-    [141, 10],
-    [140, 9],
+    [130, 10],
+    [301, 10],
+    [14, 0],
+    [27.5, 2],
     [140, 11],
     [NaN, 10],
     [140, Infinity],
@@ -94,19 +97,6 @@ test("only exactly 140 people in ten teams opts in, and explicit incompatible in
     { ...INPUT, variant: "unknown" },
   ])
     assert.throws(() => generateVillage(input as VillageInputs), /exactly ten teams of fourteen/);
-});
-
-test("existing village output remains byte-for-byte stable without the opt-in", () => {
-  for (const [teamCount, peoplePerTeam, expected] of [
-    [10, 14, "6f8d88070bf97c1c53ccabf84de27b3a7aeafaa3abeb9886e16ca704a9da5c6f"],
-    [3, 2, "faa2c027f5cc47d3e85d9b40689bb1962dc93f18f3bd5e0387eba6afaa2672b8"],
-  ] as const)
-    assert.equal(
-      createHash("sha256")
-        .update(JSON.stringify(generateVillage({ teamCount, peoplePerTeam })))
-        .digest("hex"),
-      expected,
-    );
 });
 
 for (const seed of SEEDS) {
@@ -256,7 +246,7 @@ test("public team destinations are inside the office house without crossing any 
     assert.deepEqual(tenTeamVillageEntries({ ...layout, doors: undefined }), []);
     assert.deepEqual(tenTeamVillageEntries({ ...layout, floors: [] }), []);
   }
-  assert.deepEqual(tenTeamVillageEntries(generateVillage({ teamCount: 10, peoplePerTeam: 14 }).layout), []);
+  assert.deepEqual(tenTeamVillageEntries(generateVillage({ teamCount: 10, peoplePerTeam: 13 }).layout), []);
 });
 
 test("meeting geometry uses its zone prefix so editor removal can remove the room without orphan walls", () => {
@@ -351,7 +341,7 @@ test("moving an office preserves arbitrary desk and meeting IDs without losing t
     }),
   };
   assert.ok(isTenTeamVillage(moved));
-  assert.equal(isTenTeamVillage(generateVillage({ ...INPUT, variant: undefined }).layout), false);
+  assert.equal(isTenTeamVillage(generateVillage({ teamCount: 10, peoplePerTeam: 15 }).layout), false);
   const desks = tenTeamDeskZones(moved, "team-1");
   assert.equal(desks.length, TEN_TEAM_PEOPLE);
   assert.ok(desks.some((zone) => zone.id === "desk-from-old-floor"));

@@ -17,6 +17,7 @@ import type { SeededPick } from "./seededPick.js";
 import { lineAt } from "./softLine.js";
 import { LEFT_FOR_PEOPLE, mostProps, thinDecoration, thinRugs } from "./villageLimits.js";
 import { HOUSE_FLOOR } from "./teamHouses.js";
+import { TEAM_ROOMS_VARIANT, type VillageVariant } from "./tenTeams/definition.js";
 import { VILLAGE_FRONT_M, type VillagePlan } from "./villagePlan.js";
 export { drawGround } from "./outdoors/groundWork.js";
 
@@ -24,8 +25,8 @@ export { drawGround } from "./outdoors/groundWork.js";
 const LEDGE_KEEP_M = 1.2, DOOR_KEEP_M = 1.3, WALL_M = 0.4, PATH_M = 2.2, BANK_KEEP_M = 2.4, WILD_KEEP_M = 1;
 
 /** Everything along the ways: the avenue, front gardens, lamps and benches, the banks of the river, clearings and the wood around the village. Drawn after the houses, on ground that they left free. */
-export function drawStreets(map: MapPen, plan: VillagePlan, pick: SeededPick, doors: readonly FrontDoor[], language: keyof LocalText): void {
-  const joined = joinGardens(map, plan), ground = groundOf(map, plan, doors);
+export function drawStreets(map: MapPen, plan: VillagePlan, pick: SeededPick, doors: readonly FrontDoor[], language: keyof LocalText, variant?: VillageVariant): void {
+  const joined = joinGardens(map, plan), ground = groundOf(map, plan, doors, variant === TEAM_ROOMS_VARIANT);
   for (const area of joined) ground.mark(area, OPEN | SEEN);
   dressStairs(ground, plan);
   furnishRiver(ground, plan);
@@ -53,8 +54,8 @@ export function drawStreets(map: MapPen, plan: VillagePlan, pick: SeededPick, do
 }
 
 /** What the houses, gardens, ways and the river already use. */
-function groundOf(map: MapPen, plan: VillagePlan, doors: readonly FrontDoor[]): FreeGround {
-  const ground = new FreeGround(map, plan.width, plan.depth), { north, south, spring, bridges } = plan.river, STEP_M = 0.5;
+function groundOf(map: MapPen, plan: VillagePlan, doors: readonly FrontDoor[], catalogBounds: boolean): FreeGround {
+  const ground = new FreeGround(map, plan.width, plan.depth, catalogBounds), { north, south, spring, bridges } = plan.river, STEP_M = 0.5;
   ground.markPropsFrom(0);
   for (const { area, kind } of plan.lots) { const front = kind === "square" || kind === "garden" ? 0 : VILLAGE_FRONT_M; ground.mark({ ...area, z: area.z + front / 2, width: area.width + WALL_M, depth: area.depth + front + WALL_M }, TAKEN | SEEN); }
   // Some houses stand out behind their lot.

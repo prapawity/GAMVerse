@@ -7,6 +7,9 @@ import type { HouseDesign } from "../designTypes.js";
 import { MapPen } from "../mapPen.js";
 import { seededPick } from "../seededPick.js";
 import { teamHouseSize } from "../villageMeasures.js";
+import { RoomPen } from "../roomPen.js";
+import { villageProblems } from "../villageRules.js";
+import { aisleScene } from "./aisleScenes.js";
 import { drawHouse, planHouse } from "./drawHouse.js";
 import { HOUSES_TWO } from "./setTwo.js";
 
@@ -39,6 +42,32 @@ function brightness(asset: string): number {
   return middle;
 }
 const each = HOUSES_TWO.flatMap((design) => design.looks.map((look, round) => ({ design, look, round, props: drawAlone(design, round), name: `${design.id}, look ${round + 1}` })));
+
+test("long house aisles keep their talk groups inside the walls and clear of both side entrances", () => {
+  for (const width of [18, 30]) for (const mirrored of [false, true]) {
+    const map = new MapPen(), depth = 2.6;
+    const room = new RoomPen(map, "aisle", { x: 0, z: 0, width, depth }, seededPick(1), mirrored);
+    room.build({ floor: ["planks"], wall: ["plaster"], outside: ["siding"], doors: ["west", "east"].map(side => ({ side: side as "west" | "east", at: depth / 2, width: 1.6 })) });
+    aisleScene(room, { kind: "aisle", walls: [] }, {
+      runner: "gv-runner-moss", picture: "gv-floor-flower-moss",
+      group: [["gv-pouf-knitted-cream", -1.28, 0.75], ["gv-coffee-table-white", 0, 0.75], ["gv-pouf-knitted-mustard", 1.28, 0.75]],
+    });
+    const layout = map.layout({ width: width + 8, depth: 12 }, ["grass"], { x: -width / 2 - 2, z: 0 });
+    assert.deepEqual([...map.issues, ...map.leftOut, ...villageProblems(layout)], [], `${width} m, mirrored ${mirrored}`);
+    assert.equal(layout.props.filter(prop => prop.asset === "gv-coffee-table-white").length, width === 18 ? 2 : 3, "every planned talk group remains");
+  }
+});
+
+test("eleven- and twelve-person houses keep their original aisle group positions", () => {
+  for (const housePeople of [11, 12]) {
+    const map = new MapPen(), room = new RoomPen(map, "aisle", { x: 0, z: 0, width: 18, depth: 2.6 }, seededPick(1));
+    aisleScene(room, { kind: "aisle", walls: [], housePeople }, {
+      runner: "gv-runner-moss", picture: "gv-floor-flower-moss",
+      group: [["gv-pouf-knitted-cream", -1.28, 0.75], ["gv-coffee-table-white", 0, 0.75], ["gv-pouf-knitted-mustard", 1.28, 0.75]],
+    });
+    assert.deepEqual(map.props.filter(prop => prop.asset === "gv-coffee-table-white").map(prop => prop.x), [-4.5, 7.5]);
+  }
+});
 
 test("every place to sit stands out from its floor", () => {
   const pale = new Set<string>();

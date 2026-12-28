@@ -40,7 +40,7 @@ export class FreeGround {
   private readonly columns: number;
   private readonly rows: number;
   private readonly cells: Uint8Array;
-  constructor(readonly map: MapPen, readonly width: number, readonly depth: number) {
+  constructor(readonly map: MapPen, readonly width: number, readonly depth: number, private readonly catalogBounds = false) {
     this.columns = Math.ceil(width / CELL_M); this.rows = Math.ceil(depth / CELL_M); this.cells = new Uint8Array(this.columns * this.rows);
   }
   private span({ x, z, width, depth }: Area): [west: number, east: number, north: number, south: number] {
@@ -92,7 +92,11 @@ export class FreeGround {
   }
   /** The whole thing lies on the map: at its edge a crown moves inward. */
   private onMap(asset: string, x: number, z: number, turn: Turn): [x: number, z: number] {
-    const { width, depth } = MapPen.size(asset, turn), mostX = Math.floor((this.width - width) * 50) / 100, mostZ = Math.floor((this.depth - depth) * 50) / 100;
+    const size = MapPen.size(asset, turn), entry = this.catalogBounds ? roomPropDefinition(asset) : undefined;
+    // Settlement keeps the complete catalog bounds on the map. Use them before checking occupied ground.
+    const width = Math.max(size.width, entry ? turn % 2 ? entry.depth : entry.width : 0);
+    const depth = Math.max(size.depth, entry ? turn % 2 ? entry.width : entry.depth : 0);
+    const mostX = Math.floor((this.width - width) * 50) / 100, mostZ = Math.floor((this.depth - depth) * 50) / 100;
     return [Math.max(-mostX, Math.min(mostX, x)), Math.max(-mostZ, Math.min(mostZ, z))];
   }
   /** Puts an object down where it fits. */

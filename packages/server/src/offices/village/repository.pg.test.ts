@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
-import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { generateCampusMap, isTenTeamVillage, ROOM_PROP_CATALOG, teamHouses, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { createTestDatabase, SKIP_WITHOUT_DATABASE } from "../../infra/testDatabase.js";
+import { planOfficeSwitch, previewOfficeSwitch, villageStatus } from "../relocation/officePlan.js";
 
 const skip = SKIP_WITHOUT_DATABASE;
 const testDatabase = skip ? null : await createTestDatabase();
@@ -78,6 +79,76 @@ test("preview is read-only, preserves legacy claims, and refuses admins and main
   }
   const moved = await repo.switch("owner", f.officeId, "move", preview.versions, samePlan);
   assert.equal(moved.layout.zones.find((zone) => zone.id === "desk-a")!.ownerUsername, "member");
+});
+test("an ordinary 10 by 14 move keeps flags, archive kinds and geometry aligned through restore, expansion and history", { skip }, async () => {
+  const { officeId } = await fresh(true);
+  const campus = generateCampusMap({ totalPeople: 140, teamCount: 10, peoplePerTeam: 14, seed: 7 }).layout;
+  await database!.query("UPDATE app_office_map_layouts SET config=$2::jsonb WHERE office_id=$1", [
+    officeId,
+    JSON.stringify({ version: 1, layout: campus }),
+  ]);
+  await database!.query("UPDATE app_office_props SET props=$2::jsonb WHERE office_id=$1", [officeId, JSON.stringify(campus.props)]);
+  let current = await repo.read("owner", officeId);
+  const movedPreview = previewOfficeSwitch(current, "en");
+  assert.equal(movedPreview.action, "move");
+  current = await repo.switch("owner", officeId, "move", current.versions, (source) => planOfficeSwitch(source, "en", movedPreview));
+  assert.equal(current.state, "village");
+  assert.equal(current.tenTeams, false);
+  assert.equal(isTenTeamVillage(current.layout), false);
+  assert.equal(Object.hasOwn(villageStatus(current), "tenTeams"), false);
+  assert.deepEqual(teamHouses(current.layout).map((house) => house.desks.length), Array(10).fill(14));
+  const persisted = (
+    await database!.query<{ ten_teams: boolean; destination_kind: string }>(
+      "SELECT states.ten_teams,archives.source_metadata->>'destinationKind' AS destination_kind FROM app_office_village_states states JOIN app_office_village_archives archives USING(office_id) WHERE states.office_id=$1 ORDER BY archives.transfer_version DESC LIMIT 1",
+      [officeId],
+    )
+  ).rows[0]!;
+  assert.deepEqual(persisted, { ten_teams: false, destination_kind: "village" });
+  assert.equal(persisted.ten_teams, isTenTeamVillage(current.layout));
+  assert.equal(persisted.destination_kind, isTenTeamVillage(current.layout) ? "ten-teams" : "village");
+  const movedLayout = current.layout;
+
+  const restoredPreview = previewOfficeSwitch(current, "en");
+  assert.equal(restoredPreview.action, "restore");
+  current = await repo.switch("owner", officeId, "restore", current.versions, (source) => planOfficeSwitch(source, "en", restoredPreview));
+  assert.equal(current.state, "restored");
+  assert.equal(current.tenTeams, false);
+  assert.equal(villageStatus(current).tenTeams, undefined);
+  assert.deepEqual(current.layout.zones, campus.zones);
+  assert.equal(current.history![0]!.kind, "village");
+
+  const returnedPreview = previewOfficeSwitch(current, "en");
+  assert.equal(returnedPreview.action, "return");
+  current = await repo.switch("owner", officeId, "return", current.versions, (source) => planOfficeSwitch(source, "en", returnedPreview));
+  assert.deepEqual(current.layout, movedLayout);
+  assert.equal(villageStatus(current).tenTeams, undefined);
+
+  const expandedPreview = previewOfficeSwitch(current, "en", { action: "expand" });
+  assert.equal(expandedPreview.blocked, undefined);
+  current = await repo.switch("owner", officeId, "expand", current.versions, (source) => planOfficeSwitch(source, "en", expandedPreview));
+  assert.equal(current.tenTeams, true);
+  assert.equal(isTenTeamVillage(current.layout), true);
+  assert.equal(villageStatus(current).tenTeams, true);
+  const expandedLayout = current.layout;
+  const previousVillage = current.history![0]!;
+  assert.equal(previousVillage.kind, "village");
+  const historySource = await repo.read("owner", officeId, true, previousVillage.id);
+  const historyPreview = previewOfficeSwitch(historySource, "en", { action: "history", archiveId: previousVillage.id });
+  current = await repo.switch("owner", officeId, "history", current.versions, (source) => planOfficeSwitch(source, "en", historyPreview), previousVillage.id);
+  assert.deepEqual(current.layout, movedLayout);
+  assert.equal(current.tenTeams, false);
+  assert.equal(isTenTeamVillage(current.layout), false);
+  assert.equal(villageStatus(current).tenTeams, undefined);
+
+  const savedPreset = current.history![0]!;
+  assert.equal(savedPreset.kind, "ten-teams");
+  const presetSource = await repo.read("owner", officeId, true, savedPreset.id);
+  const presetPreview = previewOfficeSwitch(presetSource, "en", { action: "history", archiveId: savedPreset.id });
+  current = await repo.switch("owner", officeId, "history", current.versions, (source) => planOfficeSwitch(source, "en", presetPreview), savedPreset.id);
+  assert.deepEqual(current.layout, expandedLayout);
+  assert.equal(current.tenTeams, true);
+  assert.equal(isTenTeamVillage(current.layout), true);
+  assert.equal(villageStatus(current).tenTeams, true);
 });
 test("paired switches retain raw maps, authors, furniture, shelf and canonical desk IDs beyond revision retention", { skip }, async () => {
   const f = await fresh();

@@ -43,7 +43,7 @@ for (const seed of [1, 3, 7]) test(`ten-team village seed ${seed}: team homes an
 });
 
 test("legacy destinations retain their original ids and zone centres except the arrival square", () => {
-  const { layout } = generateVillage({ teamCount: 10, peoplePerTeam: 14, seed: 7 });
+  const { layout } = generateVillage({ teamCount: 10, peoplePerTeam: 13, seed: 7 });
   for (const place of walkablePlaces(layout)) {
     const zone = layout.zones.find(zone => zone.id === place.id)!;
     const arrival = layout.spawnPoint;

@@ -22,7 +22,7 @@ test("paired village labels separate desks and meetings, with one stable number 
   assert.equal(groups[0].meetingZone?.id, "team-1-table");
 });
 test("only explicitly paired floors opt into numbered labels, including after the meeting is removed", () => {
-  const old = generateVillage({ teamCount: 10, peoplePerTeam: 14, teamNames: names, seed: 7 }).layout;
+  const old = generateVillage({ teamCount: 10, peoplePerTeam: 13, teamNames: names, seed: 7 }).layout;
   assert.equal(tenTeamLabels(old, "en").size, 0);
   assert.equal(withTenTeamNames(old, "en"), old);
   const removed = { ...layout, zones: layout.zones.filter(z => z.id !== "team-1-table") };

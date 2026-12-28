@@ -38,6 +38,27 @@ function source(layout: RoomLayout, people = 140): VillageSnapshot {
 const preview = (state: VillageSnapshot) => previewOfficeSwitch(state, "th", { action: "expand" });
 const failure = (code: string) => (e: unknown) => e instanceof VillageProblem && e.code === code;
 
+test("paired houses outside the preset remain ordinary villages for transfers", () => {
+  for (const [teamCount, peoplePerTeam] of [[10, 15], [11, 14]] as const) {
+    const layout = generateVillage({ teamCount, peoplePerTeam }).layout;
+    const state = source(layout, teamCount * peoplePerTeam);
+    assert.equal(villageStatus(state).state, "native");
+    assert.equal(villageStatus(state).tenTeams, undefined);
+    assert.equal(tenTeamVillageEntries(layout).length, teamCount);
+    assert.equal(preview(state).blocked, "limit");
+  }
+});
+
+test("an ordinary 10 × 14 move leaves the preset available for explicit expansion", () => {
+  const original = source(campus);
+  const move = planOfficeSwitch(original, "en", { action: "move", language: "en", versions: original.versions });
+  const moved: VillageSnapshot = { ...source(move.layout), state: "village", tenTeams: false, shelf: move.shelf };
+  assert.equal(Object.hasOwn(villageStatus(moved), "tenTeams"), false);
+  const expansion = preview(moved);
+  assert.equal(expansion.blocked, undefined);
+  assert.ok(isTenTeamVillage(planOfficeSwitch(moved, "th", expansion).layout));
+});
+
 test("all Campus desk IDs and twelve simultaneous bookings survive a 140-person preview and confirmation", () => {
   const layout = structuredClone(campus);
   const desks = layout.zones.filter((zone) => zone.kind === "private");

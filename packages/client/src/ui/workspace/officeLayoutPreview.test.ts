@@ -35,3 +35,13 @@ test("the overview clips roads at the village edge and omits extensions entirely
   ] });
   assert.deepEqual(paths.map(path => [path.x, path.z, path.width, path.depth]), [[-80, -1, 17, 2], [63, -1, 17, 2]]);
 });
+
+test("paired previews keep saved team numbers when floors are reordered or a house is removed", () => {
+  const layout = newOfficeMap({ kind: "village", people: 42, teamNames: ["One", "Two", "Three"], seed: 7, language: "en" });
+  const reordered = { ...layout, floors: [...layout.floors!].reverse() };
+  const preview = officeLayoutPreview(reordered);
+  assert.deepEqual(preview.teams.map(team => [team.id, team.number]), [["team-1", "01"], ["team-2", "02"], ["team-3", "03"]]);
+  const removed = officeLayoutPreview({ ...reordered, floors: reordered.floors.filter(floor => !floor.id.startsWith("team-2-")) });
+  assert.deepEqual(removed.teams.map(team => [team.id, team.number]), [["team-1", "01"], ["team-3", "03"]]);
+  assert.deepEqual([...new Set(removed.rectangles.map(rectangle => rectangle.team))].sort(), ["01", "03"]);
+});

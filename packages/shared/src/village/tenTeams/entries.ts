@@ -3,8 +3,7 @@ import type { RoomLayout } from "../../roomLayout.js";
 import { makeWalkGrid, walkGridLineFree, WALK_GRID_MARGIN_M, WALK_GRID_STEP_M } from "../../walkGrid.js";
 import { readVillageTeamFloor } from "../teamHouses.js";
 import { teamHouseName } from "../teamNames.js";
-import { tenTeamDeskZones, tenTeamMeetingZone } from "./rooms.js";
-import { TEN_TEAM_COUNT } from "./definition.js";
+import { pairedVillageTeamIds, tenTeamDeskZones, tenTeamMeetingZone } from "./rooms.js";
 
 const ENTRY_OUTSIDE_M = 1.3;
 const ENTRY_DEPTHS_M = [0.55, 0.65, 0.9, 1.15, 1.4, 1.65, 1.9] as const;
@@ -16,17 +15,12 @@ const inside = (point: Position, area: Position & { width: number; depth: number
 
 /** The public doorways are the way in. Nearby furniture is checked with the same collision grid as real route searches. */
 export function tenTeamVillageEntries(layout: EntryLayout): TenTeamVillageEntry[] {
-  const teams = Array.from({ length: TEN_TEAM_COUNT }, (_, index) => `team-${index + 1}`);
+  const teams = pairedVillageTeamIds(layout);
+  if (!teams.length || !layout.walls || !layout.doors) return [];
   const floors = (layout.floors ?? []).flatMap((floor) => {
     const part = readVillageTeamFloor(floor.id);
     return part ? [{ floor, ...part }] : [];
   });
-  if (
-    !layout.walls ||
-    !layout.doors ||
-    !teams.every((id) => floors.some((part) => part.paired && part.kind === "office" && part.teamId === id))
-  )
-    return [];
   const world = campusWorldFromConfig({ version: 1, layout }),
     grid = makeWalkGrid(world);
   const insideDoor = (id: string, belongs: (point: Position) => boolean): Position | undefined => {

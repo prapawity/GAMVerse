@@ -2,7 +2,7 @@ import { OfficeLayoutMap } from "../workspace/OfficeLayoutMap";
 import { officeLayoutPreview } from "../workspace/officeLayoutPreview";
 import { useMemo } from "react";
 import {
-  isTenTeamVillage,
+  pairedVillageTeamIds,
   CAMPUS_WORLD,
   type RoomLayout,
 } from "@gammyverse/shared";
@@ -15,7 +15,7 @@ export function VillagePreviewMap({ layout }: { layout: RoomLayout }) {
     view = zoneMapViewBox(layout, CAMPUS_WORLD),
     regions = buildZoneMapRegions(layout.zones),
     numbered = useMemo(
-      () => (isTenTeamVillage(layout) ? officeLayoutPreview(layout) : null),
+      () => (pairedVillageTeamIds(layout).length ? officeLayoutPreview(layout) : null),
       [layout],
     );
   if (numbered)

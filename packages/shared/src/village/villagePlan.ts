@@ -1,4 +1,5 @@
 import { pairedRows } from "./tenTeams/pairedRows.js";
+import { TEAM_ROOMS_VARIANT, TEN_TEAM_VILLAGE_VARIANT } from "./tenTeams/definition.js";
 import { teamCompoundSize } from "./tenTeams/compound.js";
 import type { Area } from "./mapPen.js";
 import { seededPick, type SeededPick } from "./seededPick.js";
@@ -48,7 +49,7 @@ const besideGarden = ({ x, width }: Area): [west: number, east: number] => [x - 
 
 /** The shared rooms that everybody needs come first, so that they stand nearest to the square, then the houses of the first teams. Other shared rooms, gardens and greens follow between the houses of later teams, or around the village when there are no more. */
 function itemsOf({ teamCount, peoplePerTeam, sharedWidths, variant }: VillageNeeds, { teamsPerPark, teamsPerGreen }: Detail, pick: SeededPick): RowItem[] {
-  const { width, depth } = variant ? teamCompoundSize() : teamHouseSize(peoplePerTeam), shared = sharedWidths.map((wide, index): RowItem => ({ kind: "shared", index, width: wide, depth: SHARED_HOUSE_DEPTH_M })), items = shared.slice(0, FIRST_SHARED), open: RowItem[] = [], later = shared.slice(FIRST_SHARED);
+  const { width, depth } = variant ? teamCompoundSize(peoplePerTeam) : teamHouseSize(peoplePerTeam), shared = sharedWidths.map((wide, index): RowItem => ({ kind: "shared", index, width: wide, depth: SHARED_HOUSE_DEPTH_M })), items = shared.slice(0, FIRST_SHARED), open: RowItem[] = [], later = shared.slice(FIRST_SHARED);
   for (let index = 0; index < teamCount; index += 1) {
     items.push({ kind: "team", index, width, depth });
     if (index % teamsPerGreen === GREEN_AFTER && teamCount >= GREENS_FROM_TEAMS) (index * peoplePerTeam < EARLY_PEOPLE ? items : open).push({ kind: "green", index, ...GREEN_M });
@@ -61,7 +62,11 @@ function itemsOf({ teamCount, peoplePerTeam, sharedWidths, variant }: VillageNee
 
 /** Where everything lies, and how large the map has to be. First from west to east, then from the street to the north and to the south. */
 function frameOf(needs: VillageNeeds, pick: SeededPick): { frame: VillageFrame; glades: { from: number; to: number }[] } {
-  const people = needs.teamCount * needs.peoplePerTeam, small = people <= SMALL_COMPANY, detail = detailFor(people, needs.teamCount), grown = needs.variant ? pairedRows(itemsOf(needs, detail, pick), pick) : growRows(itemsOf(needs, detail, pick), pick, detail.growth), streetGrown = grown.find(({ row }) => row === 0)!;
+  const people = needs.teamCount * needs.peoplePerTeam, small = people <= SMALL_COMPANY;
+  const detail = detailFor(people, needs.teamCount, needs.variant === TEAM_ROOMS_VARIANT);
+  const items = itemsOf(needs, detail, pick);
+  const grown = needs.variant === TEN_TEAM_VILLAGE_VARIANT ? pairedRows(items, pick) : growRows(items, pick, detail.growth);
+  const streetGrown = grown.find(({ row }) => row === 0)!;
   const half = (small ? SQUARE_M.small : people < BIG_COMPANY ? SQUARE_M.middle : SQUARE_M.wide) / 2, flank = half + SQUARE_WAY_M;
   // Also the smallest village has a garden beside its square.
   const westEnd = Math.min(streetGrown.west - 1, -flank - GARDEN_M.least), springX = Math.max(streetGrown.east - 4, flank + 4.5), beside = besideSquare(westEnd, springX - 5, flank, detail.squareGardens / 2);

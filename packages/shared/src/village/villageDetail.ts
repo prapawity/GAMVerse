@@ -37,7 +37,9 @@ const RIDGE: Detail = { ...LOW, grovesApartM: 17 };
 /** The work of the server grows with the houses as well as with the people, so both decide. */
 const MOST = { fine: { people: 110, teams: 10 }, plain: { people: 195, teams: 17 }, low: { people: 240, teams: 20 }, ridge: { people: 379, teams: 45 } } as const;
 
-export function detailFor(people: number, teams: number): Detail {
+export function detailFor(people: number, teams: number, teamRooms = false): Detail {
   const fits = (most: { people: number; teams: number }) => people <= most.people && teams <= most.teams;
+  // Deeper lots lengthen banks and terraces. Use longer river pieces and a single ridge sooner.
+  if (teamRooms) return fits(MOST.fine) ? PLAIN : fits(MOST.ridge) ? RIDGE : SPARSE;
   return fits(MOST.fine) ? FINE : fits(MOST.plain) ? PLAIN : fits(MOST.low) ? LOW : fits(MOST.ridge) ? RIDGE : SPARSE;
 }

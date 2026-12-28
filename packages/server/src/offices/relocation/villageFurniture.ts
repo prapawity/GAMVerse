@@ -1,7 +1,7 @@
 import {
   isTerrainTooDetailed,
   isVillageShelfId,
-  MAP_LIMITS,
+  villagePartsFit,
   readRoomLayout,
   spawnProblem,
   villageObjectPriority,
@@ -75,9 +75,7 @@ function reserveIds(layout: RoomLayout, items: readonly RoomLayoutProp[]) {
 
 /** Use the same storage checks, collision rules and shelf for either generated layout. */
 export function furnishVillage(source: VillageSnapshot, layout: RoomLayout) {
-  for (const field of Object.keys(MAP_LIMITS) as (keyof typeof MAP_LIMITS)[]) {
-    if ((layout[field]?.length ?? 0) > MAP_LIMITS[field]) throw new VillageProblem("limit", "The village would exceed the map limits.");
-  }
+  if (!villagePartsFit(layout)) throw new VillageProblem("limit", "The village would exceed the map limits.");
   if (isTerrainTooDetailed(layout)) throw new VillageProblem("limit", "The village terrain exceeds the map limits.");
   const parsed = readRoomLayout({ version: 1, layout });
   if (

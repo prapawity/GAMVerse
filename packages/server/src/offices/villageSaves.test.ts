@@ -50,6 +50,8 @@ test("the server accepts the generated village of every company size as it is", 
     [4, 8, 7],
     [8, 8, 7],
     [10, 10, 3],
+    [5, 24, 1],
+    [20, 30, 7],
     [20, 10, 7],
     [20, 50, 7],
   ] as const) {

@@ -21,3 +21,17 @@ test("preview generation is independent of typing names and submits the latest n
 test("the shortcut describes a reversible choice and never creates an office", () => {
   assert.deepEqual(tenTeamOfficeChoice(), { kind: "village", people: 140, teams: 10 });
 });
+
+test("changing a paired team size or count rebuilds the preview and submits the same positions", () => {
+  let calls = 0;
+  const draft = new OfficeCreationDraft(7, options => { calls++; return newOfficeMap(options); });
+  const first = { ...inputs, people: 14, teamNames: ["Sales"] };
+  const before = draft.preview(first);
+  for (const changed of [{ ...first, people: 30 }, { ...first, people: 60, teamNames: ["Sales", "Design"] }]) {
+    const preview = draft.preview(changed);
+    assert.notDeepEqual(preview.dimensions, before.dimensions);
+    assert.equal(draft.submit(changed), preview);
+    assert.equal(preview.zones.filter(zone => zone.kind === "private").length, changed.people);
+  }
+  assert.equal(calls, 3);
+});

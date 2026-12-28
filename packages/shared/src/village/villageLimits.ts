@@ -1,7 +1,12 @@
 import { artModelDef } from "../artLibrary/index.js";
 import { MAP_LIMITS } from "../mapLimits.js";
-import { roomPropDefinition, type RoomLayoutProp } from "../roomLayout.js";
+import { roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "../roomLayout.js";
 import type { MapPen } from "./mapPen.js";
+
+/** Each team needs one zone per desk and one for its table, even before adding public rooms. */
+export const villageTeamZonesFit = (teams: number, desks: number) => teams * (desks + 1) <= MAP_LIMITS.zones;
+export const villagePartsFit = (layout: RoomLayout) =>
+  (Object.keys(MAP_LIMITS) as (keyof typeof MAP_LIMITS)[]).every(field => (layout[field]?.length ?? 0) <= MAP_LIMITS[field]);
 
 /** The server refuses a map that holds more than MAP_LIMITS. So much stays free for what people add to their office later. */
 export const LEFT_FOR_PEOPLE = { props: 600, propsOfBigCompany: 100, floors: 20 } as const;

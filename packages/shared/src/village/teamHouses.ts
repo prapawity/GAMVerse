@@ -4,11 +4,11 @@ import type { RoomLayout, RoomLayoutProp, RoomLayoutZone } from "../roomLayout.j
 import type { Area } from "./mapPen.js";
 
 /** The generator names the floors of a house after its team; a house with a step has more than one. */
-export const HOUSE_FLOOR = /^(team-\d+)-(floor\d*|offices-floor\d*|table-floor)$/;
+export const HOUSE_FLOOR = /^(team-\d+)-(floor\d*|offices-floor\d*|desks-floor\d*|table-floor)$/;
 export function readVillageTeamFloor(id: string): { teamId: string; kind: "office" | "meeting"; paired: boolean } | null {
   const match = HOUSE_FLOOR.exec(id);
   if (!match) return null;
-  return { teamId: match[1]!, kind: match[2] === "table-floor" ? "meeting" : "office", paired: match[2]!.startsWith("offices-") || match[2] === "table-floor" };
+  return { teamId: match[1]!, kind: match[2] === "table-floor" ? "meeting" : "office", paired: !match[2]!.startsWith("floor") };
 }
 /** The middle of a desk lies at most this far in front of the seat, and at most this far beside it. */
 const DESK_AHEAD_M = 1.6, DESK_ASIDE_M = 0.6;

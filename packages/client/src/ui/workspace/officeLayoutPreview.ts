@@ -1,10 +1,13 @@
 import { countMeetingRoomSeats, readVillageTeamFloor, teamHouses, villageTeamNumber, type RoomLayout } from "@gammyverse/shared";
 import { villagePathPreview } from "../../villagePathPreview";
+import { tenTeamPlaces } from "../../tenTeamLabels";
 
 /** Only existing floor rectangles and authored seat anchors are projected; no scene, assets or invented positions. */
 export function officeLayoutPreview(layout: RoomLayout) {
   const houses = teamHouses(layout), seats = countMeetingRoomSeats(layout.zones, layout.props);
-  const teams = houses.map((house, index) => ({ id: house.id, number: villageTeamNumber(index + 1), desks: house.desks.length, seats: seats[house.tableId] ?? 0 }));
+  const numbers = new Map(tenTeamPlaces(layout).map(place => [place.teamId, place.number]));
+  if (numbers.size) houses.sort((a, b) => numbers.get(a.id)! - numbers.get(b.id)!);
+  const teams = houses.map((house, index) => ({ id: house.id, number: villageTeamNumber(numbers.get(house.id) ?? index + 1), desks: house.desks.length, seats: seats[house.tableId] ?? 0 }));
   const rectangles = (layout.floors ?? []).flatMap(floor => {
     const part = readVillageTeamFloor(floor.id), team = part && teams.find(team => team.id === part.teamId);
     return part && team ? [{ id: floor.id, team: team.number, kind: part.kind, x: floor.x - floor.width / 2, z: floor.z - floor.depth / 2, width: floor.width, depth: floor.depth }] : [];

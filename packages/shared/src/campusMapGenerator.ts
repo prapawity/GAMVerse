@@ -1,6 +1,5 @@
-import { keepRoadVehicleSpot } from "./campusRoadVehicleSelection.js";
+
 import { appendCampusCivicHangouts } from "./campusCivicHangout.js";
-import { campusCivicDesign } from "./campusCivicDesign.js";
 import { TRANSPORTERS } from "./transporters.js";
 import { STUDIO_SIZE_M } from "./campusPrivateRoomTemplate.js";
 import { appendCampusCityBlocks } from "./campusCityBlocks.js";
@@ -95,6 +94,7 @@ const VEHICLE_DOOR_CLEARANCE_M = 7;
 const VEHICLE_EDGE_CLEARANCE_M = 4;
 /** Closest two parked transporters may stand, centre to centre. */
 const VEHICLE_MIN_GAP_M = 5;
+const CAMPUS_MOUNT_POINT_COUNT = 12;
 const UTILITY_POLE_ASSET = "vx-street-lamp-steel";
 const UTILITY_POLE_SPACING_M = 36;
 const UTILITY_POLE_OFFSET_M = 2.6;
@@ -389,13 +389,14 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   appendCampusCivicHangouts(layout);
   appendCampusCityBlocks(layout);
 
-  // Cars are parked on the wide roads with enough room between them to drive through.
+  // Creature mounts wait on wide roads with enough room between them to ride through.
   // A seeded shuffle gives variety while keeping the saved layout reproducible.
   const random = seededRandom(input.seed ?? (totalPeople * 31 + peoplePerTeam * 17 + teamCount));
   // Every transporter type once, in a seeded order, before any repeats.
-  const vehicleAssets = TRANSPORTERS.map((t) => t.id);
+  const vehicleAssets: string[] = TRANSPORTERS.map((t) => t.id).filter(id => id !== "mount-horse" && id !== "mount-raptor");
   for (let i = vehicleAssets.length - 1; i > 0; i -= 1) { const j = Math.floor(random() * (i + 1)); [vehicleAssets[i], vehicleAssets[j]] = [vehicleAssets[j]!, vehicleAssets[i]!]; }
-  // Up to twenty-six transporters, two lanes per street in opposite directions. Compact campuses spread them over the cross streets and the
+  vehicleAssets.unshift("mount-horse", "mount-raptor");
+  // Twelve mount points spread over the cross streets and the
   // perimeter ring; the generic layout keeps its original parking spots.
   const QUARTER = Math.PI / 2;
   const compactVehicleSpots = () => {
@@ -437,7 +438,8 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
   const nearDoor = (x: number, z: number) => doorPoints.some((point) => Math.abs(point.x - x) < VEHICLE_DOOR_CLEARANCE_M && Math.abs(point.z - z) < VEHICLE_DOOR_CLEARANCE_M);
   const parkedVehicles: Array<{ x: number; z: number }> = [];
   for (let index = 0; index < vehicleSpots.length; index += 1) {
-    if (!keepRoadVehicleSpot(index)) continue;
+    const pointCount = Math.min(CAMPUS_MOUNT_POINT_COUNT, vehicleSpots.length);
+    if (!Array.from({ length: pointCount }, (_, slot) => Math.round(slot * (vehicleSpots.length - 1) / (pointCount - 1))).includes(index)) continue;
     // Slide a car along its street, alternately ahead and behind, until it is clear of every doorway and still on the map.
     // A street lined with doors (a team row opening onto it) has no such spot; the car then parks on the side street.
     const findSpot = (start: { x: number; z: number; rotation: number }) => {
@@ -462,24 +464,6 @@ export function generateCampusMap(input: CampusMapGeneratorInputs): GeneratedCam
     const definition = roomPropDefinition(asset);
     if (!definition) continue;
     layout.props.push({ id: `campus-vehicle-${index + 1}`, asset, ...spot, collision: definition.collision, width: definition.width, depth: definition.depth });
-  }
-
-  // Add aircraft as ordinary persisted transporter props on new campuses.
-  const civic = campusCivicDesign(layout);
-  if (civic) for (const [index, pad] of civic.pads.entries()) {
-    const asset = ["transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airplane"][index]!;
-    const definition = roomPropDefinition(asset);
-    if (!definition) continue;
-    if (layout.props.some(prop => Math.abs(prop.x - pad.x) < (prop.width + definition.width) / 2 + 1 && Math.abs(prop.z - pad.z) < (prop.depth + definition.depth) / 2 + 1)) continue;
-    layout.props.push({ id: `campus-airfield-aircraft-${index + 1}`, asset, ...pad, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth });
-  }
-
-  if (civic) for (const [index, spot] of civic.parkingSpots.entries()) {
-    const asset = ["car-sedan", "car-taxi", "vehicle-suv", "vehicle-speedster", "transport-scooter", "transport-mini-bus"][index]!;
-    const definition = roomPropDefinition(asset);
-    if (!definition) continue;
-    if (layout.props.some(prop => Math.abs(prop.x - spot.x) < (prop.width + definition.width) / 2 + 0.5 && Math.abs(prop.z - spot.z) < (prop.depth + definition.depth) / 2 + 0.5)) continue;
-    layout.props.push({ id: `campus-car-park-${index + 1}`, asset, ...spot, rotation: 0, collision: definition.collision, width: definition.width, depth: definition.depth });
   }
 
   // Street furniture stays beside the road surface, outside room footprints,

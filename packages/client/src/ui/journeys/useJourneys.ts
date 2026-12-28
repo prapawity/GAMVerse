@@ -43,7 +43,7 @@ export function useJourneys({ room, letGoOfKeys }: JourneyOptions) {
     }, deskId, aim);
     return {
       ask,
-      toPlace: ({ x, z }: Position) => tell("auto-move", { x, z }, { x, z }),
+      toPlace: ({ x, z }: Position, doubleClick = false) => tell("auto-move", { x, z, doubleClick }, { x, z }),
       toPerson: (targetSessionId: string) => tell("auto-move-to-player", { targetSessionId }),
       toRestroom: () => tell("auto-move-to-restroom", {}, null, undefined, "restroom"),
       cancelRestroom: () => { if (tracker.cancelRestroom()) { room()?.send("auto-move-cancel", {}); show(); } },

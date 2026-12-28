@@ -8,10 +8,11 @@ test("only unedited aircraft at former stands are moved to the new stands", () =
   const design = campusCivicDesign(layout)!;
   const centre = (design.airfield.x + design.football.x) / 2;
   const gap = Math.min(12, (design.airfield.width + design.football.width - 12) / 2);
-  const props = layout.props.map(prop => {
-    const index = ["campus-airfield-aircraft-1", "campus-airfield-aircraft-2", "campus-airfield-aircraft-3"].indexOf(prop.id);
-    return index < 0 ? prop : { ...prop, x: centre + (index - 1) * gap, z: 0 };
-  });
+  // New offices have mounts. Recreate only the old, previously saved stands.
+  const props = ["transport-helicopter", "transport-shuttle", "transport-starfighter"].map((asset, index) => ({
+    id: "campus-airfield-aircraft-" + (index + 1), asset, x: centre + (index - 1) * gap, z: 0,
+    width: 2, depth: 2.4, rotation: 0, collision: true,
+  }));
   const ops = alignGeneratedAircraft(layout, props);
   assert.equal(ops.length, 3);
   for (const [index, op] of ops.entries()) assert.deepEqual({ x: op.prop.x, z: op.prop.z }, design.pads[index]);

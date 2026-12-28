@@ -181,7 +181,8 @@ test("the settings do not speak of 'this page' where they mean the way in", asyn
 
 test("the first figure page says why it cannot go on, until a figure is chosen", async () => {
   const { FirstFigure } = await import("../characters/FirstFigure"), { KENNEY_CHARACTER_IDS } = await import("@gammyverse/shared"), id = KENNEY_CHARACTER_IDS[0]!;
-  const page = (chosen: typeof id | null) => draw(React.createElement(FirstFigure, { endpoint: "", shown: id, chosen, busy: false, error: null, maintainer: false, onChoose() {}, onGoOn() {} }));
+  const uploads = { own: [], ownBusy: false, adding: false, ownError: null, onAdd() {}, onRemove() {}, onRetry() {} };
+  const page = (chosen: typeof id | null) => draw(React.createElement(FirstFigure, { endpoint: "", shown: id, chosen, uploads, busy: false, error: null, maintainer: false, onChoose() {}, onGoOn() {} }));
   assert.match(page(null), /aria-disabled="true"[^>]*>.*Select a character/);
   assert.doesNotMatch(page(id), /Select a character/);
 });

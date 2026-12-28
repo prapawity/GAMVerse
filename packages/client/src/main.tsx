@@ -19,6 +19,7 @@ import "./ui/workspace/calmDialog.css";
 import "./ui/media/ConnectionTest.css";
 import "./ui/entry/entryPage.css";
 import "./ui/characters/CharacterPreview.css";
+import "./ui/characters/PersonalUploads.css";
 
 startPersonSettings();
 appUpdate.start();

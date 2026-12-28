@@ -18,6 +18,7 @@ const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z);
 for (const [name, end, event, payload, propId] of [
   ["Go to a colleague", { x: 6, z: 6.5 }, "auto-move-to-player", { targetSessionId: "bob" }, undefined],
   ["a walk to a place", { x: 6, z: 5 }, "auto-move", { x: 6, z: 5 }, undefined],
+  ["a double-click walk to a place", { x: 6, z: 5 }, "auto-move", { x: 6, z: 5, doubleClick: true }, undefined],
   ["a walk to a seat", { x: 6, z: 6.9 }, "sit", { seatId: SEAT_ID }, SEAT_ID],
 ] as const) test(`${name} goes on behind two corners and arrives`, () => withWalkRoom(room(end, propId), async kit => {
   await kit.say("ann", event, payload);

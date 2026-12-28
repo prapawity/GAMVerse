@@ -2,6 +2,47 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR } from "@gammyverse/shared";
 import { validateGlb } from "./characterModels.js";
+import { characterModelName } from "./characterModelName.js";
+import { originGuard, type HttpRequest, type HttpResponse } from "../http/middleware.js";
+
+test("model upload preflight allows encoded names only from allowed origins", () => {
+  const guard = originGuard(new Set(["https://office.example"]), ["/auth"], ["POST", "OPTIONS"]);
+  for (const origin of ["https://office.example", "https://other.example"]) {
+    const headers = new Map<string, string>();
+    let status = 0;
+    const response: HttpResponse = {
+      clearCookie: () => response, cookie: () => response, send: () => {},
+      setHeader: (name: string, value: string) => { headers.set(name, value); },
+      status: (code: number) => { status = code; return response; },
+      json: () => {}, sendStatus: (code: number) => { status = code; },
+    };
+    const request: HttpRequest = {
+      headers: { origin }, method: "OPTIONS", path: "/auth/models", params: {},
+      header: name => name.toLowerCase() === "origin" ? origin : undefined, on() {}, destroy() {},
+    };
+    guard(request, response, () => assert.fail("preflight must end"));
+    if (origin === "https://office.example") {
+      assert.equal(status, 204);
+      assert.ok(headers.get("Access-Control-Allow-Headers")?.includes("X-Model-Name-Encoded"));
+    } else {
+      assert.equal(status, 403);
+      assert.equal(headers.has("Access-Control-Allow-Origin"), false);
+    }
+  }
+});
+
+test("model upload names decode Unicode once and preserve legacy names", () => {
+  const name = "ตัวละคร 100%.glb";
+  assert.equal(characterModelName(encodeURIComponent(name), "old.glb"), name);
+  assert.equal(characterModelName(undefined, "100%20.glb"), "100%20.glb");
+  assert.equal(characterModelName(undefined, undefined), undefined);
+  assert.equal(characterModelName("%2520.glb", undefined), "%20.glb");
+});
+
+test("malformed encoded model names are rejected without falling back", () => {
+  assert.equal(characterModelName("%E0%A4%A", "old.glb"), null);
+  assert.equal(characterModelName("%ZZ", undefined), null);
+});
 
 test("GLB validation accepts a 15 MiB model and rejects one byte over the limit", () => {
   const json = JSON.stringify({ asset: { version: "2.0" }, nodes: [{}], meshes: [{}] });

@@ -1,3 +1,4 @@
+import { addMountStops, MAX_MOUNT_STOPS } from "../mountStops.js";
 import type { RoomLayoutRoadway } from "../roomLayout.js";
 import { formatTemplateRoadways } from "../templateRoadwayFormat.js";
 import { MapPen } from "../village/mapPen.js";
@@ -98,8 +99,9 @@ export function generateTown({ teamCount, peoplePerTeam, totalPeople = teamCount
   restroom.against("north", "gv-toilet-white", 6);
   drawTownDistricts(map, pick, totalPeople, language);
   furnishTown(map, totalPeople);
-  thinDecoration(map, mostProps(true));
+  thinDecoration(map, mostProps(true) - MAX_MOUNT_STOPS);
   const layout = map.layout({ width, depth }, ["slabs", "#c3cbc6"], { x: 0, z: 0 });
   layout.roadways = formatTemplateRoadways(roadways);
+  addMountStops(layout, seed, teamCount);
   return { layout, issues: map.issues, leftOut: map.leftOut };
 }

@@ -98,10 +98,11 @@ export function isValidRestroomInput(value: unknown): value is { requestId?: str
 }
 
 /** A pressed place. `randomVehicle` comes from older pages and has no meaning any more. */
-export function isValidAutoMoveInput(value: unknown): value is { x: number; z: number; randomVehicle?: boolean; requestId?: string } {
+export function isValidAutoMoveInput(value: unknown): value is { x: number; z: number; randomVehicle?: boolean; doubleClick?: boolean; requestId?: string } {
   const input = record(value);
   return input !== null && typeof input.x === "number" && Number.isFinite(input.x) && typeof input.z === "number" && Number.isFinite(input.z)
-    && (input.randomVehicle === undefined || typeof input.randomVehicle === "boolean") && requestId(input.requestId);
+    && (input.randomVehicle === undefined || typeof input.randomVehicle === "boolean")
+    && (input.doubleClick === undefined || typeof input.doubleClick === "boolean") && requestId(input.requestId);
 }
 
 export function isValidTargetPlayerInput(value: unknown): value is { targetSessionId: string; requestId?: string } {

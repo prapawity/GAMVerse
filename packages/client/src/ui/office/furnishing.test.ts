@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PROP_SETS } from "@gammyverse/shared";
+import { PROP_SETS, ROOM_PROP_CATALOG, isTemplatePropAsset } from "@gammyverse/shared";
 import { EMPTY_HAND, readySetInHand } from "../editing/placeSet";
 import { speak } from "../frame/said";
 import { furnishOf, KINDS, lineIn, nextColour, offeredThings, pictureAsset, setOfThing, thingsOf, type FurnishSource } from "./furnishing";
@@ -23,12 +23,23 @@ test("everything of all kinds together is what \"all\" shows", () => {
 });
 
 test("one thing in many colours is one line, and each of its colours can be had", () => {
-  assert.ok(things("all").length < offeredThings.length / 3);
-  const line = things("seats").find(({ name }) => name === "Task chair")!, count = Number.parseInt(line.colours!, 10), seen = new Set<string>();
+  assert.ok(things("all").length < offeredThings.length, "colour families share rows within the template-used selection");
+  const line = things("seats").find(({ colours }) => colours !== undefined)!;
+  assert.ok(line, "the template-used shelf still contains a seat colour family");
+  const count = Number.parseInt(line.colours!, 10), seen = new Set<string>();
   for (let asset = line.id; !seen.has(asset); asset = nextColour(asset)!) { seen.add(asset); assert.equal(lineIn(things("seats"), asset), line.id); }
   assert.equal(seen.size, count);
   const reached = new Set(things("all").flatMap(({ id }) => { const all = [id]; for (let next = nextColour(id); next && next !== id; next = nextColour(next)) all.push(next); return all; }));
   assert.equal(reached.size, offeredThings.length, "nothing is lost");
+});
+
+test("the placement shelf excludes assets unused by templates and retains saved catalog entries", () => {
+  assert.ok(offeredThings.length > 0);
+  for (const item of offeredThings) assert.equal(isTemplatePropAsset(item.asset), true, item.asset);
+  const hidden = ROOM_PROP_CATALOG.find(item => !isTemplatePropAsset(item.asset));
+  assert.ok(hidden);
+  assert.equal(offeredThings.some(item => item.asset === hidden.asset), false);
+  assert.ok(ROOM_PROP_CATALOG.includes(hidden));
 });
 
 test("the thing in the hand says its colour, and a colour that was searched keeps its line", () => {

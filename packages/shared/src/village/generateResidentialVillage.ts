@@ -1,3 +1,4 @@
+import { addMountStops, MAX_MOUNT_STOPS } from "../mountStops.js";
 import { townTeamLimit as residentialVillageTeamLimit, TOWN_MAX_PEOPLE as RESIDENTIAL_VILLAGE_MAX_PEOPLE, type TownInputs } from "../town/generateTown.js";
 import type { VillageVariant } from "./tenTeams/definition.js";
 import { MapPen } from "./mapPen.js";
@@ -40,8 +41,9 @@ export function generateResidentialVillage({ teamCount, peoplePerTeam, totalPeop
   const cafe = map.zones.find(zone => zone.id.startsWith("cafe-")); if (cafe) cafe.id = "village-cafe";
   drawStreets(map, plan, pick, doors, language);
   pondsInRows(map.floors);
-  if ((["props", "floors", "zones", "walls", "doors"] as const).some(key => map[key].length > MAP_LIMITS[key])) return compactResidentialVillage({ teamCount, peoplePerTeam, totalPeople, teamNames, seed, language });
+  if ((["props", "floors", "zones", "walls", "doors"] as const).some(key => map[key].length + (key === "props" ? MAX_MOUNT_STOPS : 0) > MAP_LIMITS[key])) return compactResidentialVillage({ teamCount, peoplePerTeam, totalPeople, teamNames, seed, language });
   const layout = map.layout({ width: plan.width, depth: plan.depth }, GRASS, plan.spawn);
   if (!fitVillageTerrain(layout)) return compactResidentialVillage({ teamCount, peoplePerTeam, totalPeople, teamNames, seed, language });
+  addMountStops(layout, seed, teamCount);
   return { layout, issues: map.issues, leftOut: map.leftOut };
 }

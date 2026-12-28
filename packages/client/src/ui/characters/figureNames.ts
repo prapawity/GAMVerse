@@ -2,6 +2,8 @@ import { personSettings } from "../../settings/browserSettings";
 
 /** What a figure does, as the English name says it behind the dot. The own name of a figure stays as it is. */
 const THAI_WORK: Record<string, string> = {
+  Captain: "หัวหน้าหน่วย", Pathfinder: "นักบุกเบิก", Healer: "ผู้เยียวยา", Sentinel: "ผู้พิทักษ์", Tracker: "นักสะกดรอย",
+  Seer: "ผู้หยั่งรู้", Duelist: "นักประลอง", Scout: "หน่วยลาดตระเวน", Alchemist: "นักเล่นแร่แปรธาตุ", Herald: "ผู้ส่งสาร",
   "Project lead": "หัวหน้าโครงการ", "Tour guide": "ไกด์นำเที่ยว", "Event planner": "คนจัดงาน", Strongman: "จอมพลัง", Beekeeper: "คนเลี้ยงผึ้ง",
   Programmer: "โปรแกรมเมอร์", Firefighter: "นักดับเพลิง", "Noodle cook": "คนทำก๋วยเตี๋ยว", Robot: "หุ่นยนต์", "Sleigh driver": "คนขับเลื่อน",
   Ranger: "เจ้าหน้าที่ป่าไม้", "Lighthouse keeper": "คนเฝ้าประภาคาร", "Map maker": "คนทำแผนที่", Skater: "นักสเก็ตบอร์ด", "Choir singer": "นักร้องประสานเสียง",
@@ -31,6 +33,7 @@ const THAI_WORK: Record<string, string> = {
 };
 /** Figures without a name of their own, and the headings of the list. */
 const THAI_WHOLE: Record<string, string> = {
+  "Ember covenant": "พันธสัญญาเปลวไฟ", "Wind couriers": "ผู้ส่งสารสายลม", "Dusk wardens": "ผู้พิทักษ์สนธยา", "Moon explorers": "นักสำรวจจันทรา", "Crystal circle": "วงแหวนผลึก", "River guardians": "ผู้รักษาสายน้ำ", "Copper vanguard": "ทัพหน้าทองแดง", "Aurora runners": "นักวิ่งแสงเหนือ", "Cloud rangers": "พรานเมฆา",
   Barbarian: "นักรบป่า", Knight: "อัศวิน", Mage: "จอมเวท", Ranger: "พรานป่า", Rogue: "จอมโจร", "Hooded rogue": "จอมโจรใส่ฮู้ด", "Current character": "ตัวละครตอนนี้",
   Harbour: "ท่าเรือ", "Mountain post": "บ้านบนเขา", "Night market": "ตลาดกลางคืน", "Winter court": "เมืองหนาว", Forest: "ป่า", Town: "ในเมือง", Quarry: "เหมืองหิน", "Sky and stars": "ฟ้าและดาว",
 };

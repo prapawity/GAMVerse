@@ -1,0 +1,85 @@
+import type { Box } from "./boxModelTypes";
+
+/** Grounded toy creatures, +Z faces forward. Saddle surface is 1.04 m above ground. */
+export function creatureMountBoxes(id: string, widthM: number): Box[] {
+  const kind = id.replace("mount-", "");
+  const coats: Record<string,string> = {horse:"#9a603f",raptor:"#498d75",triceratops:"#5d9298",rex:"#788e46",stegosaurus:"#59875d",elk:"#a67a50",bison:"#60483d",tiger:"#e79a39",wolf:"#7a8999",bear:"#715647",boar:"#8a6751",rhino:"#8d95a3",elephant:"#98a2ab",camel:"#c7a46e",ostrich:"#343d4b",panda:"#eff2e9",fox:"#dc7739",dragon:"#7263b0",griffin:"#d6a760",unicorn:"#e6dbe9"};
+  const coat=coats[kind] ?? "#9a603f", dark="#303640", ivory="#fff1d5", leather="#674039", gold="#e3bd62";
+  const w=widthM*.78;
+  const b:Box[]=[[0,.48,-.1,w,.46,1.25,coat],[0,.93,-.2,w*.72,.08,.65,leather],[0,1.01,-.2,w*.8,.035,.52,gold]];
+  const add=(x:number,y:number,z:number,dx:number,dy:number,dz:number,c:string)=>b.push([x,y,z,dx,dy,dz,c]);
+  const bip=kind==="raptor"||kind==="rex"||kind==="ostrich";
+  for(const side of [-1,1]) for(const z of bip?[-.25]:[-.52,.4]) {
+    add(side*w*.36,.08,z,.16,.53,.18,coat);add(side*w*.36,.02,z+.04,.18,.09,.27,dark);
+  }
+  const neck=kind==="horse"||kind==="elk"||kind==="camel"||kind==="unicorn"||kind==="ostrich";
+  add(0,.76,.5,w*.56,neck?.48:.3,.35,coat);
+  add(0,neck?1.12:.9,.64,w*.63,.3,.48,coat);
+  add(0,neck?1.11:.89,.91,w*.55,.14,.18,kind==="griffin"?gold:dark);
+  for(const s of [-1,1]) {
+    add(s*w*.33,neck?1.28:1.06,.79,.06,.065,.1,ivory);add(s*w*.36,neck?1.29:1.07,.82,.025,.04,.05,dark);
+    add(s*w*.22,neck?1.38:1.17,.56,.12,.2,.13,coat);
+  }
+  // Dark pupils with a contrasting rim read from the front as well as in profile.
+  for (const side of [-1, 1]) {
+    const eyeY = neck ? 1.26 : 1.04;
+    add(side * w * 0.21, eyeY, 0.9, 0.1, 0.12, 0.05, ivory);
+    add(side * w * 0.21, eyeY, 0.935, 0.065, 0.09, 0.035, dark);
+    add(side * w * 0.49, 0.57, -0.16, 0.055, 0.36, 0.46, leather);
+    add(side * w * 0.52, 0.64, -0.16, 0.055, 0.09, 0.31, gold);
+  }
+  // Join the tail to the rump, and leave a clear seat between the two pommels.
+  add(0, 0.63, -0.76, 0.14, 0.17, 0.26, coat);
+  add(0, 0.58, -0.92, 0.13, 0.17, 0.3, coat);
+  add(0, 1.022, -0.2, w * 0.64, 0.022, 0.41, "#82402b");
+  if (kind === "rex" || kind === "raptor") {
+    const jaw = kind === "rex" ? 0.68 : 0.44;
+    add(0, 0.96, 0.97, w * jaw, 0.12, 0.37, coat);
+    add(0, 0.89, 1.025, w * jaw, 0.07, 0.24, "#672a39");
+    for (const side of [-1, 1]) {
+      add(side * w * jaw * 0.4, 0.89, 1.15, 0.06, 0.08, 0.05, ivory);
+      add(side * w * 0.39, 0.18, -0.28, w * 0.29, 0.5, 0.36, coat);
+    }
+  }
+  if (kind === "tiger" || kind === "bear" || kind === "panda") {
+    add(0, 0.9, 0.95, w * 0.4, 0.17, 0.18, ivory);
+    add(0, 0.98, 1.05, w * 0.17, 0.09, 0.06, dark);
+  }
+  if (kind === "boar") {
+    add(0, 0.92, 1.01, 0.3, 0.15, 0.12, "#d69885");
+    for (const side of [-1, 1]) add(side * 0.075, 0.95, 1.08, 0.05, 0.07, 0.03, dark);
+  }
+  if(["horse","unicorn","elk","camel"].includes(kind)) {
+    for(let i=0;i<4;i++) add(0,.83+i*.12,.39,.15,.14,.18,dark);
+    add(0,.4,-1,.16,.3,.16,dark);
+  }
+  if(["raptor","rex","stegosaurus","dragon","triceratops"].includes(kind)){
+    add(0,.5,-.96,w*.44,.23,.24,coat);
+    if(bip) for(const s of [-1,1])add(s*w*.5,.65,.4,.13,.12,.35,coat);
+    for (const z of [-0.71, -0.56, 0.19, 0.34]) add(0, 0.91, z, 0.12, 0.21, 0.13, kind === "dragon" ? gold : dark);
+  }
+  if(kind==="triceratops"){
+    add(0,1.05,.39,w*.95,.42,.13,coat);
+    for(const s of [-1,1])add(s*w*.23,1.12,.88,.09,.23,.11,ivory);
+  }
+  if(kind==="stegosaurus") for(let i=0;i<5;i++)for(const s of [-1,1])add(s*w*.3,.93,-.65+i*.22,.09,.27,.17,"#df9e65");
+  if(kind==="elk")for(const s of [-1,1]){add(s*w*.26,1.37,.5,.08,.44,.08,ivory);add(s*w*.35,1.6,.5,w*.26,.08,.08,ivory);}
+  if(kind==="bison"){add(0,.85,.24,w*.95,.32,.4,dark);for(const s of [-1,1])add(s*w*.48,1.1,.6,.1,.14,.16,ivory);}
+  if(kind==="tiger")for(let i=0;i<5;i++)for(const s of [-1,1])add(s*(w/2+.005),.59,-.55+i*.22,.015,.29,.07,dark);
+  if(kind==="panda"){for(const s of [-1,1]){add(s*w*.25,.98,.89,.17,.16,.025,dark);add(s*w*.23,1.17,.56,.15,.2,.13,dark);} add(0,.56,.38,w+.01,.28,.17,dark);}
+  if(kind==="elephant"){add(0,.56,1,.19,.49,.17,coat);for(const s of [-1,1]){add(s*w*.4,.8,.55,.15,.48,.34,coat);add(s*w*.23,.8,.94,.075,.1,.25,ivory);}}
+  if(kind==="rhino")add(0,1.07,.94,.15,.3,.15,ivory);
+  if(kind==="boar")for(const s of [-1,1])add(s*w*.25,.9,.98,.08,.19,.08,ivory);
+  if(kind==="camel")add(0,.92,-.5,w*.65,.24,.32,coat);
+  if(kind==="fox"||kind==="wolf"){add(0,.58,-.97,w*.5,.29,.23,kind==="fox"?ivory:coat);for(const s of [-1,1])add(s*w*.23,1.2,.56,.11,.24,.13,dark);}
+  if(kind==="ostrich"){add(0,.7,-.28,w,.27,.7,dark);add(0,.83,.48,.14,.55,.15,"#d8ac91");}
+  if(kind==="dragon"||kind==="griffin")for(const s of [-1,1]){add(s*w*.48,1.07,-.3,w*.25,.08,.7,kind==="dragon"?"#bc83c0":ivory);add(s*w*.55,1.13,-.35,w*.18,.08,.49,gold);}
+  if (kind === "unicorn") {
+    add(0, 1.4, 0.73, 0.11, 0.25, 0.11, gold);
+    add(0, 1.65, 0.73, 0.055, 0.12, 0.06, ivory);
+    for (let i = 0; i < 4; i++) add(0, 0.86 + i * 0.14, 0.32, 0.2, 0.15, 0.16, i % 2 ? "#81ced9" : "#cd8add");
+  }
+  add(0,.51,.29,w*.63,.18,.25,ivory);
+  add(0,.85,-.2,w*.5,.08,.4,leather);
+  return b;
+}

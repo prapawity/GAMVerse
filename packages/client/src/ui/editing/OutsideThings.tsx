@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ROOM_PROP_CATALOG, type RoomLayoutProp } from "@gammyverse/shared";
+import { ROOM_PROP_CATALOG, isTemplatePropAsset, type RoomLayoutProp } from "@gammyverse/shared";
 import { hasGeneratedArt } from "../../assets/generatedArt";
 import { Button, Choice, SearchField, StateNote } from "../kit";
 import { PropThumbnail } from "../PropThumbnail";
@@ -9,7 +9,7 @@ import { propName } from "./mapMerge";
 import { useWords } from "../words/useWords";
 
 // Only things drawn from GAMVerse's own art are offered; placed third-party things still show under "Already there".
-const OFFERED = ROOM_PROP_CATALOG.filter(hasGeneratedArt), LOOSE = OFFERED.filter((item) => item.editorRole === "map-component");
+const OFFERED = ROOM_PROP_CATALOG.filter(item => isTemplatePropAsset(item.asset) && hasGeneratedArt(item)), LOOSE = OFFERED.filter((item) => item.editorRole === "map-component");
 const isCar = (item: (typeof OFFERED)[number]) => Boolean(item.vehicleId) || item.group === "Transporter";
 const SHELVES = { parts: LOOSE.filter((item) => !isCar(item)), cars: LOOSE.filter(isCar), houses: OFFERED.filter((item) => item.editorRole === "building-prefab") };
 const KINDS = (["parts", "cars", "houses", "placed"] as const).filter((kind) => kind === "placed" || SHELVES[kind].length > 0);

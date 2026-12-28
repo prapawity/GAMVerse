@@ -31,21 +31,23 @@ test("every compact campus is clear of overlaps, has a clear entrance on every r
     assert.deepEqual(roomZoneEntranceIssues(layout), [], `${teamCount}×${peoplePerTeam} entrances`);
     const lots = compactCivicLots(layout);
     assert.ok(lots && lots.park.width >= 30 && lots.field.width >= 40, `${teamCount}×${peoplePerTeam} lots`);
-    assert.equal(layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-")).length >= 14, true);
+    assert.equal(layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-")).length >= 5 && layout.props.filter(prop => prop.asset.startsWith("mount-")).length <= 15, true);
   }
 });
 
 test("parked transporters are spread over the streets: different types, never bunched together", () => {
   const { layout } = generateCampusMap({ totalPeople: 60, peoplePerTeam: 6, teamCount: 10, seed: 3 });
   const vehicles = layout.props.filter((prop) => prop.id.startsWith("campus-vehicle-"));
-  assert.ok(vehicles.length >= 14);
+  assert.ok(vehicles.length >= 5 && vehicles.length <= 15);
+  assert.ok(vehicles.some(prop => prop.asset === "mount-horse"));
+  assert.ok(vehicles.some(prop => prop.asset === "mount-raptor"));
   assert.equal(new Set(vehicles.map((v) => v.asset)).size, vehicles.length, "each parked transporter is a different type");
   for (const a of vehicles) for (const b of vehicles) if (a.id < b.id) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 5, `${a.id} / ${b.id}`);
   const xs = vehicles.map((v) => v.x), zs = vehicles.map((v) => v.z);
   assert.ok(Math.max(...xs) - Math.min(...xs) > 150 && Math.max(...zs) - Math.min(...zs) > 30, "they cover the map, not one corner");
 });
 
-test("compact civic row contains a planted garden and usable aircraft on the four marked stands", async () => {
+test("compact civic row contains a planted garden and clear former aircraft stands", async () => {
   const { campusCivicDesign, AIRFIELD_PAD_RADIUS_M } = await import("./campusCivicDesign.js");
   for (const teamCount of [5, 8, 10]) {
     const { layout } = generateCampusMap({ totalPeople: teamCount * 10, peoplePerTeam: 10, teamCount, seed: 3 });
@@ -53,17 +55,18 @@ test("compact civic row contains a planted garden and usable aircraft on the fou
     const trees = layout.props.filter(prop => prop.id.startsWith("campus-civic-park-west-public-park") && prop.asset.startsWith("vx-tree-"));
     assert.ok(trees.length >= 10, `${teamCount}: ${trees.length} trees`);
     const aircraft = layout.props.filter(prop => prop.id.startsWith("campus-airfield-aircraft-"));
-    assert.deepEqual(aircraft.map(prop => prop.asset), ["transport-helicopter", "transport-shuttle", "transport-starfighter", "transport-airplane"]);
+    assert.equal(aircraft.length, 0);
+    assert.ok(layout.props.every(prop => !/^(car-|vehicle-|transport-|kenney-editor-car-kit-)/.test(prop.asset)));
     assert.equal(design.garden.width, design.parking.width);
     const parking = layout.props.filter(prop => prop.id.startsWith("campus-car-park-"));
-    assert.equal(parking.length, design.parkingSpots.length);
+    assert.equal(parking.length, 0);
     assert.equal(design.track.x - design.track.width / 2 + 1.4, layout.zones.find(zone => zone.id === "shared-lobby")!.x - layout.zones.find(zone => zone.id === "shared-lobby")!.width / 2);
     assert.equal(design.airfield.width, design.football.width);
     assert.equal(design.airfield.x + design.airfield.width / 2, design.football.x - design.football.width / 2);
     for (const [index, pad] of design.pads.entries()) {
       for (const other of design.pads.slice(index + 1)) assert.ok(Math.hypot(pad.x - other.x, pad.z - other.z) >= 2 * AIRFIELD_PAD_RADIUS_M);
       assert.ok(Math.abs(pad.z) + AIRFIELD_PAD_RADIUS_M < design.airfield.depth / 2);
-      assert.deepEqual({ x: aircraft[index]!.x, z: aircraft[index]!.z }, pad);
+
       assert.ok(Math.abs(pad.x - design.airfield.x) + AIRFIELD_PAD_RADIUS_M < design.airfield.width / 2);
     }
     assert.deepEqual(roomZoneEntranceIssues(layout), []);

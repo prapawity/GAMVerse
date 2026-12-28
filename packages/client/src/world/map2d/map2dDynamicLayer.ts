@@ -1,3 +1,4 @@
+import { creatureRiderHeightM } from "../vehicles/creatureRider";
 import { drawHorseRider } from "./horseDrawing";
 import type { Map2dPresentation } from "./map2dPresentation";
 import { isComputerSeat, isRoomPropBed, parseRoomPropSeatReference, nearestInteractiveProp, type RoomLayoutProp } from "@gammyverse/shared";
@@ -97,7 +98,7 @@ export function drawMap2dDynamic(
     elevation: player.renderElevationM ?? 0,
     local: id === localId,
     large: Boolean(player.ridingHorse || player.vehicleId || player.visual?.danceElapsedS !== undefined || isUploadedCharacter(player.characterId)),
-    seatPropId: player.sittingPropId && !player.vehicleId ? parseRoomPropSeatReference(player.sittingPropId)?.propId : undefined,
+    seatPropId: creatureRiderHeightM(player.vehicleId) ? player.vehiclePropId || `auto-vehicle:${id}` : player.sittingPropId && !player.vehicleId ? parseRoomPropSeatReference(player.sittingPropId)?.propId : undefined,
     draw: (target: CanvasRenderingContext2D, projection: Map2dProjection) =>
       drawAvatarBody(target, projection, id, speaking.has(player.username.toLocaleLowerCase()) ? { ...player, talking: true } : player, localId, portraits, presentation, layoutProps, idleAnimationsEnabled ? nowMs : undefined),
   }));

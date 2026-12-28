@@ -45,7 +45,7 @@ test("Town floors meet the server office boundary check when avenues extend beyo
     const { width, depth } = saved.dimensions!;
     if (totalPeople === 150 && seed === 3) assert.deepEqual(saved.dimensions, { width: 202, depth: 210 });
     if (totalPeople === 150 && seed === 12) {
-      for (const prop of saved.props.filter(item => item.id.startsWith("town-arrival-car-"))) {
+      for (const prop of saved.props.filter(item => item.id.startsWith("mount-stop-"))) {
         const { width, depth, collision } = roomPropDefinition(prop.asset)!;
         Object.assign(prop, { width, depth, collision });
       }

@@ -34,6 +34,7 @@ import { registerPasswordRecoveryEndpoints } from "../http/passwordRecoveryEndpo
 import { registerSessionEndpoints, setSessionCookie } from "../http/sessionEndpoints.js";
 import { listAccountsForMaintainer, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
 import { listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
+import { characterModelName } from "../auth/characterModelName.js";
 import { database, databaseIsReady, initializeDatabase } from "../infra/db.js";
 import { listMaintainerAuditEvents, recordAuditEvent } from "../infra/audit.js";
 import { readPlatformFeatureFlags, setPlatformFeatureFlag } from "../infra/platformFeatures.js";
@@ -311,7 +312,9 @@ function configureApi() {
         if (length > CHARACTER_MODEL_MAX_BYTES) { response.status(413).json({ error: CHARACTER_MODEL_SIZE_ERROR }); return; }
         try {
           const bytes = await readLimitedBody(request, CHARACTER_MODEL_MAX_BYTES);
-          const result = await uploadUserCharacterModel(session.username, request.header("x-model-name"), bytes);
+          const name = characterModelName(request.header("x-model-name-encoded"), request.header("x-model-name"));
+          if (name === null) { response.status(400).json({ error: "Enter a model name up to 40 characters." }); return; }
+          const result = await uploadUserCharacterModel(session.username, name, bytes);
           if ("error" in result) response.status(result.error?.startsWith("You can store") ? 413 : 400).json(result);
           else { response.setHeader("Cache-Control", "no-store"); response.status(201).json(result); }
         } catch (error) { response.status(error instanceof RequestTooLargeError ? 413 : 503).json({ error: errorMessage(error) }); }

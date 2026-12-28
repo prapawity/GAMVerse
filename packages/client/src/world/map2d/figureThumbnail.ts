@@ -1,4 +1,4 @@
-import { bakeSprite } from "@gammyverse/shared";
+import { bakeSprite, isCreatureMount } from "@gammyverse/shared";
 import { boxModelFor, sculptedGrid } from "../../assets/boxModels/modelGrids";
 import { spritePicture } from "./spritePixels";
 
@@ -10,7 +10,8 @@ export function figureThumbnail(asset: string): string | null {
   if (!id || typeof document === "undefined") return null;
   const cached = pictures.get(id);
   if (cached) return cached;
-  const grid = sculptedGrid(id);
+  const model = sculptedGrid(id);
+  const grid = isCreatureMount(id) ? model.turned(1) : model;
   const { width, height, bytes } = spritePicture(grid, bakeSprite(grid));
   const bounds = visibleFigureBounds(width, height, bytes);
   if (!bounds) return null;

@@ -50,6 +50,9 @@ impl World {
                 return vec![t.snapshot(None, None)];
             }
             "public-conversations-request" => {
+                if self.people.get(id).is_some_and(|p| p.editing) {
+                    return vec![];
+                }
                 let Some(l) = self.talk.listeners.get_mut(id) else { return vec![] };
                 if now >= l.next_read {
                     l.next_read = now.saturating_add(ACTION_INTERVAL_MS);
@@ -72,6 +75,9 @@ impl World {
                 TalkNotice::Approach { request: request.into(), failure: Some(message) }.frame(),
             ]
         };
+        if self.people.get(id).is_some_and(|p| p.editing) {
+            return failed(UNAVAILABLE);
+        }
         let Some(l) = self.talk.listeners.get_mut(id) else { return failed(UNAVAILABLE) };
         if now < l.next_approach {
             return failed(BUSY);

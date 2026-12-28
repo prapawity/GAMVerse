@@ -119,15 +119,14 @@ impl TalkNotice {
         }
     }
 }
+impl Conversations {
+    pub(super) fn new(office: String, epoch_ms: u64) -> Self {
+        Self { office, epoch_ms, incarnation: Uuid::new_v4().to_string(), spotlight: super::proximity::new_key(), ..Default::default() }
+    }
+}
 impl World {
-    pub fn bind_voice(&mut self, id: &str, hash: &str, office: &str, epoch_ms: u64, now: u64) {
+    pub fn bind_voice(&mut self, id: &str, hash: &str, now: u64) {
         let Some(person) = self.people.get_mut(id) else { return };
-        if self.talk.incarnation.is_empty() {
-            self.talk.incarnation = Uuid::new_v4().to_string();
-            self.talk.office = office.into();
-            self.talk.epoch_ms = epoch_ms;
-            self.talk.spotlight = super::proximity::new_key();
-        }
         self.talk.serial += 1;
         let listener = self.talk.listeners.entry(id.into()).or_default();
         if listener.serial == 0 {
@@ -150,6 +149,11 @@ impl World {
         self.talk.listeners.remove(id);
     }
     pub fn refresh_voice(&mut self, now: u64) {
+        // A room can tick and complete owner checks before the first join.
+        // Leave both initial revisions for the first listener.
+        if self.talk.listeners.is_empty() && self.talk.revision == 0 {
+            return;
+        }
         self.meet_tick(now);
         self.update_listeners(now);
         let next = self.group_members();

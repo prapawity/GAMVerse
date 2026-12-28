@@ -39,6 +39,7 @@ struct LivePose {
 
 pub(super) struct Vehicles {
     poses: Vec<LivePose>,
+    blocker_indices: Vec<Option<usize>>,
     // The reference defers sub-millimetre movements until the next refresh.
     // Parking must publish the exact pose even after one of those ticks.
     grid_dirty: bool,
@@ -48,11 +49,72 @@ pub(super) struct Vehicles {
 }
 
 impl Vehicles {
+    pub(super) fn live_pose(&self, mount: &Mount) -> Option<(Position, f64)> {
+        let pose = self.poses.get(mount.held()?)?;
+        Some((pose.at, pose.rotation))
+    }
+
+    pub(super) fn plan_pose(&mut self, map: &FinishedMap, index: usize, at: Position, rotation: f64) {
+        if let Some(pose) = self.poses.get_mut(index) {
+            *pose = LivePose { at, rotation };
+            if let (Some(blocker), Some(grid), Some(Some(slot))) =
+                (map.vehicles.get(index).and_then(|v| v.blocker(at, rotation)), &mut self.grid, self.blocker_indices.get(index))
+            {
+                Arc::make_mut(grid).replace(*slot, blocker);
+            }
+        }
+    }
     pub fn new(map: &FinishedMap) -> Self {
         let poses = map.vehicles.iter().map(|v| LivePose { at: v.position, rotation: v.rotation }).collect();
-        let mut vehicles = Self { poses, grid_dirty: false, grid: None, revision: 0, activity: vec![] };
+        let mut next = 0;
+        let blocker_indices = map
+            .vehicles
+            .iter()
+            .map(|v| {
+                v.collision.then(|| {
+                    let index = next;
+                    next += 1;
+                    index
+                })
+            })
+            .collect();
+        let mut vehicles = Self { poses, blocker_indices, grid_dirty: false, grid: None, revision: 0, activity: vec![] };
         vehicles.grid = vehicles.blockers(map, None);
         vehicles
+    }
+
+    pub(super) fn retain_live(
+        &mut self,
+        map: &FinishedMap,
+        ids: &std::collections::HashMap<Arc<str>, usize>,
+        old: &Self,
+        people: &mut std::collections::BTreeMap<String, Person>,
+        directed: &mut Vec<(String, Notice)>,
+    ) {
+        self.revision = old.revision.wrapping_add(1);
+        for (id, p) in people {
+            let Some(prop) = p.mount.prop.as_deref() else { continue };
+            let mapped =
+                ids.get(prop).copied().filter(|&i| map.vehicles.get(i).is_some_and(|v| p.mount.vehicle.as_ref().is_none_or(|kind| *kind == v.vehicle_id)));
+            let Some(index) = mapped else {
+                if p.mount.driving() {
+                    directed.push((id.clone(), Notice::Exited));
+                }
+                p.mount = Mount::default();
+                p.vehicle = Pose::new(p.position, p.rotation);
+                continue;
+            };
+            let previous = old.poses.get(p.mount.index).copied();
+            p.mount.index = index;
+            if let (Some(previous), Some(pose)) = (previous, self.poses.get_mut(index)) {
+                *pose = previous;
+                if let (Some(blocker), Some(grid), Some(Some(slot))) =
+                    (map.vehicles[index].blocker(previous.at, previous.rotation), &mut self.grid, self.blocker_indices.get(index))
+                {
+                    Arc::make_mut(grid).replace(*slot, blocker);
+                }
+            }
+        }
     }
 
     fn blockers(&self, map: &FinishedMap, reset: Option<usize>) -> Option<Arc<BlockerGrid>> {

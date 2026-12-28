@@ -1,4 +1,5 @@
 use super::*;
+mod map_change;
 
 fn frame(w: &mut World, view: &mut Projection) -> Option<Value> {
     let bytes = view.frame(&mut w.capture(), "a").unwrap()?;
@@ -13,7 +14,7 @@ fn map() -> FinishedMap {
     .unwrap_or_else(|| unreachable!("test fixture"))
 }
 pub(super) fn world() -> World {
-    World::new(map())
+    World::for_office(map(), "office".into(), 1000)
 }
 pub(super) fn join(world: &mut World, id: &str, x: f64, z: f64) {
     assert!(world.join(

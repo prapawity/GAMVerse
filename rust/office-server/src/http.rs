@@ -1,3 +1,4 @@
+mod maps;
 use crate::{
     App,
     actor::{Command, Handle},
@@ -168,16 +169,16 @@ async fn control(State(app): State<App>, Path((group, action)): Path<(String, St
             log("info", "account.sessions.kicked", result.clone());
             return Json(result).into_response();
         }
-        ("offices", "close" | "map") => {
+        ("offices", "map") => return maps::refresh(&app, office, id).await,
+        ("offices", "desk-assignment") => return maps::assignment(&app, body).await,
+        ("offices", "desk-zone") => return maps::zone(&app, &body, id).await,
+        ("platform", "features") => return maps::features(&app, &body).await,
+        ("offices", "close") => {
             if office.is_none() {
                 return bad("Office id is required.");
             }
-            let end = if action == "close" {
-                log("info", "office.close.requested", json!({"officeId":office}));
-                line::DELETED
-            } else {
-                line::RESTART
-            };
+            log("info", "office.close.requested", json!({"officeId":office}));
+            let end = line::DELETED;
             if let Some(id) = id {
                 let Some(rooms) = app.directory.offices(Some(id)).await else { return UNAVAILABLE.into_response() };
                 for room in rooms {
@@ -237,11 +238,46 @@ mod tests {
             assert_eq!(request(action, "{}", TOKEN).await.status(), 400);
             assert_eq!(request(action, valid, TOKEN).await.status(), status);
         }
+        for (action, body, status) in [
+            ("offices/desk-assignment", r#"{"action":"status","officeId":"12345678-1234-1234-1234-123456789abc"}"#, 200),
+            ("offices/desk-zone", r#"{"zoneId":"desk","name":"Studio","ownerUsername":"","officeId":"12345678-1234-1234-1234-123456789abc"}"#, 204),
+            ("platform/features", r#"{"mapEditing":"true","propEditing":"false"}"#, 204),
+        ] {
+            assert_eq!(request(action, body, "incorrect").await.status(), 401);
+            assert_eq!(request(action, "{}", TOKEN).await.status(), 400);
+            assert_eq!(request(action, body, TOKEN).await.status(), status);
+        }
         assert_eq!(request("members/recheck", r#"{"username":"alice","officeId":null}"#, TOKEN).await.status(), 400);
         assert_eq!(request("members/recheck", "{", "incorrect").await.status(), 400);
         assert_eq!(metrics(State(app), HeaderMap::new()).await.status(), 401);
     }
 
+    #[tokio::test]
+    async fn assignment_status_prepare_recover_and_cancellation_follow_the_internal_contract() {
+        let (app, _stop) = fixture();
+        let id = uuid::Uuid::new_v4();
+        let mut operation = crate::fences::tests::sample(id);
+        operation.deadline_at_ms = crate::media::unix_ms() + 9000;
+        let mut prepare = json!(operation);
+        prepare["action"] = "prepare".into();
+        let status = json!({"action":"status","officeId":id.to_string()});
+        let mut invalid = prepare.clone();
+        invalid["zoneIds"] = json!(["studio", "studio"]);
+        assert_eq!(maps::assignment(&app, invalid).await.status(), 400);
+        for _ in 0..2 {
+            assert_eq!(maps::assignment(&app, prepare.clone()).await.status(), 204);
+        }
+        let current = maps::assignment(&app, status.clone()).await;
+        let bytes = axum::body::to_bytes(current.into_body(), 4096).await.unwrap();
+        assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap(), json!({"operation":prepare,"appliedConfigVersion":null}));
+        let mut recovery = prepare.clone();
+        recovery["action"] = "recover".into();
+        assert_eq!(maps::assignment(&app, recovery).await.status(), 204);
+        assert_eq!(maps::assignment(&app, prepare).await.status(), 409);
+        let cleared = maps::assignment(&app, status).await;
+        let bytes = axum::body::to_bytes(cleared.into_body(), 4096).await.unwrap();
+        assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap(), json!({"operation":null,"appliedConfigVersion":null}));
+    }
     #[tokio::test]
     async fn a_cookie_alone_cannot_read_an_office_map_and_shutdown_lowers_readiness() {
         let (app, stop) = fixture();

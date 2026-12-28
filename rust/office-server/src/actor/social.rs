@@ -27,6 +27,7 @@ pub(super) enum Social {
 }
 pub(super) struct Action {
     input: Input,
+    fence: u64,
     intent: u64,
     deadline_ms: u64,
 }
@@ -57,9 +58,14 @@ impl Queue {
             room.input(input, now);
             return;
         }
+        if name == "approach-conversation" && room.editor.as_ref().is_some_and(|(id, _)| *id == input.session) {
+            return;
+        }
         let intent = room.world.intent_revision(&input.session);
-        let action = Action { input, intent, deadline_ms: now.saturating_add(super::QUERY_TIMEOUT.as_millis() as u64) };
-        if self.0.len() >= MAX_PENDING {
+        let zone = input.frame["payload"]["zoneId"].as_str().unwrap_or_default();
+        let fence = room.world.fence_generation(zone);
+        let action = Action { fence, input, intent, deadline_ms: now.saturating_add(super::QUERY_TIMEOUT.as_millis() as u64) };
+        if room.world.fence_active(action.input.frame["payload"]["zoneId"].as_str().unwrap_or_default()) || self.0.len() >= MAX_PENDING {
             action.apply(room, false, None, now);
             room.broadcast();
         } else {
@@ -113,6 +119,11 @@ impl Action {
         let payload = &frame["payload"];
         let private = matches!(name, "private-zone-command" | "private-zone-access-request" | "zone-lock");
         let zone = payload["zoneId"].as_str().unwrap_or_default();
+        if private && (room.world.fence_active(zone) || room.world.fence_generation(zone) != self.fence) {
+            let request = payload["requestId"].as_str().map(str::to_owned).unwrap_or_else(|| Uuid::new_v4().to_string());
+            line.send(&json!({"type":"event","event":"private-zone-result","payload":{"requestId":request,"ok":false,"error":"Room access is unavailable. Refresh and try again."}}));
+            return;
+        }
         if private && (!authorized || room.world.is_desk(zone) && !owners.is_some_and(|map| map.contains_key(zone))) {
             let error = if authorized { DESK_MISSING } else { SERVICE_ERROR };
             let request = payload["requestId"].as_str().map(str::to_string).unwrap_or_else(|| Uuid::new_v4().to_string());

@@ -82,6 +82,7 @@ impl Pose {
 // Published precision only. The simulation and visibility tests retain f64.
 #[derive(Clone, PartialEq)]
 pub(super) struct Image {
+    pub world_version: u8,
     pub pose: Pose,
     pub marker: Pose,
     pub vehicle: Pose,
@@ -95,6 +96,8 @@ pub(super) struct Image {
 }
 
 pub(super) struct Person {
+    pub editing: bool,
+    pub world_version: u8,
     pub access: Arc<[office_rules::collision::Blocker]>,
     pub position: Position,
     pub rotation: f64,
@@ -153,6 +156,8 @@ impl Person {
     pub fn new(profile: &Value, at: Position) -> Option<Self> {
         let pose = Pose::new(at, 0.);
         Some(Self {
+            editing: false,
+            world_version: 4,
             access: Arc::default(),
             position: at,
             rotation: 0.0,
@@ -185,6 +190,7 @@ impl Person {
     }
     pub fn publish(&mut self) -> &Arc<Image> {
         let image = Image {
+            world_version: self.world_version,
             pose: Pose::new(self.position, self.rotation),
             marker: self.marker,
             vehicle: self.vehicle,

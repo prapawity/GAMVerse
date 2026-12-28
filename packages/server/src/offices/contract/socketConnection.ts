@@ -38,6 +38,7 @@ export async function socketConnection(endpoint: string, headers: Record<string,
   dial = (url: string, headers: Record<string, string>) => new RawWebSocket(url, { headers })): Promise<SocketTestConnection> {
   const state = createOfficeView();
   const inbox: { event: string; payload: unknown }[] = [];
+  const history: string[] = [];
   let identity: Extract<ServerFrame, { type: "joined" }> | undefined;
   let end: { code: number; reason: string } | undefined;
   let socket: RawSocket;
@@ -62,7 +63,7 @@ export async function socketConnection(endpoint: string, headers: Record<string,
       } else if (frame.type === "full" || frame.type === "patch") {
         if (!applyOfficeState(state, frame)) failure = new Error("Server emitted an invalid state transition");
         if (frame.type === "full") opened = true;
-      } else if (frame.type === "event") inbox.push(frame);
+      } else if (frame.type === "event") { history.push(frame.event); inbox.push(frame); }
     });
     await observe("office protocol join", () => {
       if (failure) throw failure;
@@ -87,6 +88,7 @@ export async function socketConnection(endpoint: string, headers: Record<string,
   }
   return {
     get id() { return identity!.sessionId; },
+    receivedEvents: () => history,
     person: (id = identity!.sessionId) => state.players.get(id),
     send(event, payload) { socket.send(encodeClientFrame({ type: "event", event, payload: payload ?? null })); },
     message: <T>(event: string, accept?: (payload: T) => boolean) => observe(event, () => {

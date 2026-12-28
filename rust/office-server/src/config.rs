@@ -9,6 +9,7 @@ const PING_INTERVAL_MS: u64 = 3_000;
 pub const TOKEN_MIN_BYTES: usize = 32;
 
 pub struct Settings {
+    pub fences: crate::fences::Registry,
     pub media: std::sync::Arc<crate::media::Media>,
     pub port: u16,
     pub node_env: String,
@@ -78,6 +79,7 @@ impl Settings {
             HashSet::new()
         };
         Ok(Self {
+            fences: Default::default(),
             media: std::sync::Arc::new(crate::media::Media::new(&get)?),
             port,
             node_env,

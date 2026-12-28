@@ -77,6 +77,9 @@ impl Zone {
 }
 #[derive(Default)]
 pub(super) struct Access {
+    pub fenced: BTreeSet<String>,
+    pub generations: BTreeMap<String, u64>,
+    pub next_fence: u64,
     pub overlay_dirty: bool,
     pub now_ms: u64,
     pub watches: BTreeMap<String, (String, u64)>,
@@ -101,6 +104,41 @@ pub(super) enum Action {
     Retry,
 }
 impl Access {
+    /// Transfer the live lock and admissions into the prepared zone table.
+    /// The unused table remains in `next` for disposal away from the actor.
+    pub(super) fn map_changed(&mut self, next: &mut Self) -> Vec<String> {
+        let mut changed = Vec::new();
+        for (id, incoming) in &mut next.zones {
+            let Some(mut current) = self.zones.remove(id) else { continue };
+            let owner_changed = current.owner != incoming.owner || current.meeting != incoming.meeting;
+            let moved = current.geometry.x != incoming.geometry.x
+                || current.geometry.z != incoming.geometry.z
+                || current.geometry.width != incoming.geometry.width
+                || current.geometry.depth != incoming.geometry.depth;
+            if owner_changed || moved {
+                if owner_changed {
+                    current.admissions.clear();
+                }
+                current.revision = current.revision.saturating_add(1);
+                changed.push(id.clone());
+            }
+            current.geometry = incoming.geometry.clone();
+            current.owner.clone_from(&incoming.owner);
+            current.meeting = incoming.meeting;
+            *incoming = current;
+        }
+        changed.extend(self.zones.keys().cloned());
+        for knock in &mut self.knocks {
+            if knock.state == "pending" && changed.contains(&knock.zone) {
+                knock.state = "unavailable";
+            }
+        }
+        std::mem::swap(&mut self.zones, &mut next.zones);
+        self.watches.retain(|_, (zone, _)| self.zones.contains_key(zone));
+        self.generations.retain(|zone, _| self.zones.contains_key(zone));
+        self.overlay_dirty = true;
+        changed
+    }
     pub fn new(map: &FinishedMap) -> Self {
         let mut access = Self::default();
         for geometry in &map.zones {

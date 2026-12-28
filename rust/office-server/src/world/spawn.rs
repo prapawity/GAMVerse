@@ -20,8 +20,14 @@ impl World {
         grid: Option<&office_rules::collision::BlockerGrid>,
     ) -> Option<Person> {
         let mut person = Person::new(profile, Position { x: 0., z: 0. })?;
+        person.world_version = self.world_version;
         person.access = Arc::from(
-            self.access.zones.values().filter(|z| z.locked && !z.can_enter(id, &person, self.access.now_ms)).map(|z| z.blocker()).collect::<Vec<_>>(),
+            self.access
+                .zones
+                .values()
+                .filter(|z| self.access.fenced.contains(&z.geometry.id) || z.locked && !z.can_enter(id, &person, self.access.now_ms))
+                .map(|z| z.blocker())
+                .collect::<Vec<_>>(),
         );
         let mut rules = super::vehicles::travel_rules(&self.map, grid, None, false, false);
         rules.access = &person.access;
@@ -33,6 +39,12 @@ impl World {
     }
 
     pub(super) fn spawn(&self, preferred: Option<Position>, occupied: &[Position], rules: Rules) -> Option<Position> {
+        self.map.spawn(preferred, occupied, rules, &|| false)
+    }
+}
+
+impl super::FinishedMap {
+    pub(super) fn spawn(&self, preferred: Option<Position>, occupied: &[Position], rules: Rules, cancelled: &dyn Fn() -> bool) -> Option<Position> {
         let available = |p: Position| {
             (p.x as f32).is_finite()
                 && (p.z as f32).is_finite()
@@ -53,20 +65,24 @@ impl World {
             }
             can_walk_away(p, &rules, &mut closed).then_some(p)
         };
-        for p in preferred.into_iter().chain(self.map.spawn_points.iter().copied()) {
+        for p in preferred.into_iter().chain(self.spawn_points.iter().copied()) {
+            if cancelled() {
+                return None;
+            }
             if let Some(at) = consider(p) {
                 return Some(at);
             }
         }
-        let step = if self.map.width > LARGE_WORLD_WIDTH_M { LARGE_SPAWN_STEP_M } else { SMALL_SPAWN_STEP_M };
-        let columns = ((self.map.width - 2.0 * BOUNDARY_INSET_M) / step).floor().max(1.0) as usize;
-        let rows = ((self.map.depth - 2.0 * BOUNDARY_INSET_M) / step).floor().max(1.0) as usize;
+        let step = if self.width > LARGE_WORLD_WIDTH_M { LARGE_SPAWN_STEP_M } else { SMALL_SPAWN_STEP_M };
+        let columns = ((self.width - 2.0 * BOUNDARY_INSET_M) / step).floor().max(1.0) as usize;
+        let rows = ((self.depth - 2.0 * BOUNDARY_INSET_M) / step).floor().max(1.0) as usize;
         for row in 0..rows {
             for column in 0..columns {
-                let p = Position {
-                    x: -self.map.width / 2.0 + BOUNDARY_INSET_M + column as f64 * step,
-                    z: -self.map.depth / 2.0 + BOUNDARY_INSET_M + row as f64 * step,
-                };
+                if cancelled() {
+                    return None;
+                }
+                let p =
+                    Position { x: -self.width / 2.0 + BOUNDARY_INSET_M + column as f64 * step, z: -self.depth / 2.0 + BOUNDARY_INSET_M + row as f64 * step };
                 if let Some(at) = consider(p) {
                     return Some(at);
                 }

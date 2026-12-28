@@ -50,6 +50,9 @@ struct GridCache(VecDeque<(u64, Arc<Grids>)>);
 // Driver clearance changes static walkability too. Each radius is prepared
 // lazily and shared by every search, independent of the moving overlay.
 type Grids = [OnceLock<RouteMap>; 2];
+pub(super) struct RetiredGrid {
+    _grid: Arc<Grids>,
+}
 
 impl GridCache {
     fn remove(&mut self, room: u64) -> Option<Arc<Grids>> {
@@ -290,6 +293,11 @@ impl Drop for Searches {
 }
 
 impl Searches {
+    pub(super) fn retire_grid(&mut self) -> Option<RetiredGrid> {
+        self.geometry = Weak::new();
+        self.grid = Weak::new();
+        POOL.grids.lock().ok().and_then(|mut grids| grids.remove(self.room)).map(|grid| RetiredGrid { _grid: grid })
+    }
     fn grid(&mut self, map: &Arc<FinishedMap>) -> Arc<Grids> {
         if self.geometry.as_ptr() == Arc::as_ptr(map)
             && let Some(grid) = self.grid.upgrade()

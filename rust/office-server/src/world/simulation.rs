@@ -64,7 +64,10 @@ impl World {
                 person.zone_id = next_zone.map(str::to_owned);
                 self.directed.push((
                     id.clone(),
-                    Notice::Zone(person.zone_id.clone(), person.zone_id.as_ref().is_some_and(|id| self.access.zones.get(id).is_some_and(|z| z.locked))),
+                    Notice::Zone(
+                        person.zone_id.clone(),
+                        person.zone_id.as_ref().is_some_and(|id| self.access.fenced.contains(id) || self.access.zones.get(id).is_some_and(|z| z.locked)),
+                    ),
                 ));
             }
             if now_ms >= self.next_marker_ms {

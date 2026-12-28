@@ -3,7 +3,7 @@ use super::*;
 use crate::protocol::{decode_server, encode_server};
 fn add(w: &mut World, id: &str, x: f64, z: f64) {
     join(w, id, x, z);
-    w.bind_voice(id, "0123456789abcdef-id", "office", 1000, 1);
+    w.bind_voice(id, "0123456789abcdef-id", 1);
 }
 fn sync(w: &mut World, id: &str) -> Value {
     let frames = w.social_event(id, "conversation-snapshot-request", &json!({}), 20, true);
@@ -45,7 +45,7 @@ fn direct_audiences_are_not_the_transitive_group_and_grace_ends_once() {
     w.refresh_voice(9250);
     assert!(w.voice_jobs().is_empty());
     assert!(w.restore("bob", &json!({"role":"user"})));
-    w.bind_voice("bob", "0123456789abcdef-id", "office", 1000, 9300);
+    w.bind_voice("bob", "0123456789abcdef-id", 9300);
     assert_ne!(w.voice_grant("alice").unwrap().room_name, grant.room_name);
 }
 

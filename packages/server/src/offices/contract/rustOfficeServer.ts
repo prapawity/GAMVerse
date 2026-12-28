@@ -14,7 +14,7 @@ import { tokenHash } from "../../infra/tokenHash.js";
 import type { Connection, Office } from "./connection.js";
 import { observe } from "./connection.js";
 import { socketConnection } from "./socketConnection.js";
-import { contractMap } from "./officeServer.js";
+import { contractMap, decoration } from "./officeServer.js";
 
 const ORIGIN = "http://localhost:5173";
 const TOKEN = randomUUID();
@@ -31,6 +31,7 @@ const configured = Boolean(suppliedEnvironment.GAMVERSE_TEST_DATABASE_URL || sup
 
 interface RustOffice extends Office {
   activity(username: string): Promise<string[]>;
+  diagnostics(): string;
 }
 
 export async function startRustOfficeServer(): Promise<{ skip: string } | {
@@ -142,6 +143,7 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
       const accounts = new Set<string>();
       t.after(async () => { await Promise.all(connections.map(person => person.leave())); });
       return {
+        diagnostics: () => diagnostics,
         async activity(username) {
           const { rows } = await store!.query<{ activity_type: string }>(
             "SELECT activity_type FROM app_office_activity WHERE office_id=$1 AND actor_username=$2 ORDER BY id",
@@ -163,7 +165,7 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
           await store!.query("INSERT INTO app_sessions(username,token_hash,expires_at) VALUES ($1,$2,now()+interval '1 day')", [name, tokenHash(token)]);
           const connection = await socketConnection(endpoint, {
             origin: options.origin ?? ORIGIN, ...(!options.noCookie && { cookie: `gv_session=${token}` }),
-          }, { officeId, tab: randomUUID(), lastPosition, ...(comeback && { comeback: true as const }) });
+          }, { officeId, tab: randomUUID(), lastPosition, mapByHttp: options.mapByHttp, ...(comeback && { comeback: true as const }) });
           connections.push(connection);
           cookies.set(name, token);
           cookies.set(connection.id, token);
@@ -184,6 +186,39 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
         async removeMember(username) {
           await store!.query("DELETE FROM app_office_memberships WHERE office_id=$1 AND username=$2", [officeId, username]);
           await control("members/recheck", { officeId, username });
+        },
+        async deskFence(body) {
+          const response = await fetch(`${endpoint}/internal/offices/desk-assignment`, { method: "POST", headers: {
+            "content-type": "application/json", "x-internal-service-token": TOKEN,
+          }, body: JSON.stringify({ officeId, ...body }) });
+          return { status: response.status, body: response.status === 204 ? undefined : await response.json() };
+        },
+        async deskId() {
+          await initialized;
+          const { rows } = await store!.query<{ id: string }>("SELECT id FROM app_office_desks WHERE office_id=$1 AND zone_id='desk' AND retired_at IS NULL", [officeId]);
+          if (!rows[0]) throw new Error("Missing contract desk");
+          return rows[0].id;
+        },
+        async assignDesk(owner) {
+          await store!.query("UPDATE app_office_desks SET owner_username=$2 WHERE office_id=$1 AND zone_id='desk' AND retired_at IS NULL", [officeId, owner]);
+          await store!.query("UPDATE app_office_map_layouts SET desks_version=desks_version+1 WHERE office_id=$1", [officeId]);
+          await control("offices/map", { officeId });
+        },
+        async moveMeeting() {
+          const config = contractMap(1);
+          Object.assign(config.layout.zones[0]!, { x: 22, z: 10 });
+          await store!.query("UPDATE app_office_map_layouts SET config=$2,config_version=config_version+1 WHERE office_id=$1", [officeId, config]);
+          await control("offices/map", { officeId });
+        },
+        async clearFurniture() {
+          await store!.query("INSERT INTO app_office_props(office_id,props,config_version) VALUES ($1,'[]'::jsonb,1)", [officeId]);
+          await control("offices/map", { officeId });
+        },
+        async moveDecoration() {
+          const config = contractMap(1);
+          config.layout.props.push({ ...decoration });
+          await store!.query("INSERT INTO app_office_props(office_id,props,config_version) VALUES ($1,$2,1) ON CONFLICT(office_id) DO UPDATE SET props=EXCLUDED.props,config_version=app_office_props.config_version+1", [officeId, JSON.stringify(config.layout.props)]);
+          await control("offices/map", { officeId });
         },
         async addWall() {
           await store!.query("UPDATE app_office_map_layouts SET config=$2,config_version=config_version+1 WHERE office_id=$1", [officeId, contractMap(2)]);

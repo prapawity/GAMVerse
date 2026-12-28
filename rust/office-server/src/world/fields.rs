@@ -84,14 +84,15 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
             && p.riding_horse == now.riding_horse
             && p.mount == now.mount
             && p.sitting == now.sitting
+            && p.world_version == now.world_version
     }) {
         return out.finish();
     }
     // Deferred features stay at their v1 defaults for the whole session.
     let profile = &now.profile;
     let old = before.map(|p| &p.profile);
-    if before.is_none() {
-        out.put(11, &[4]); // worldVersion
+    if before.is_none_or(|p| p.world_version != now.world_version) {
+        out.put(11, &[now.world_version]);
     }
     if old.is_none_or(|p| p.display_name != profile.display_name) {
         out.string(12, &profile.display_name);

@@ -30,14 +30,16 @@ impl WayChecks {
 }
 
 impl World {
-    fn way_clear(&mut self, id: &str, points: &[office_rules::Position]) -> bool {
+    fn way_clear(&mut self, id: &str, points: &[office_rules::Position], static_changed: bool) -> bool {
         self.ways.charge();
         let p = &self.people[id];
         let empty = BlockerGrid::default();
         let mut rules = self.vehicles.rules(&self.map, p.mount.driver(), false, false);
         // Static legs were checked on the worker. A changed first link has
         // already been rejoined against both layers by Pending::poll.
-        rules.fixed = &empty;
+        if !static_changed {
+            rules.fixed = &empty;
+        }
         rules.access = &p.access;
         walkable_length(p.position, points, &rules, &|| false).is_some()
     }
@@ -52,17 +54,18 @@ impl World {
         let answer = pending.poll(&self.map, p.position, rules)?;
         if dirty
             && let Answer::Found(route, _) = &answer
-            && !self.way_clear(id, &route.points)
+            && !self.way_clear(id, &route.points, false)
         {
             return Some(Answer::Blocked);
         }
         Some(answer)
     }
     pub(super) fn blocked_way(&mut self, id: &str, walk: &mut Walk) -> bool {
-        if walk.revision == self.vehicles.revision || self.ways.remaining == 0 {
+        if (!walk.static_changed && walk.revision == self.vehicles.revision) || self.ways.remaining == 0 {
             return false;
         }
         walk.revision = self.vehicles.revision;
-        !self.way_clear(id, walk.remaining())
+        let static_changed = std::mem::take(&mut walk.static_changed);
+        !self.way_clear(id, walk.remaining(), static_changed)
     }
 }

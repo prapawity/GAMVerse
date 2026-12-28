@@ -9,6 +9,7 @@ import { startRustOfficeServer } from "./rustOfficeServer.js";
 import { seatVehicleScenarios } from "./seatVehicleScenarios.js";
 import { conversationScenarios } from "./conversationScenarios.test.js";
 import { discoveryScenarios } from "./discoveryScenarios.js";
+import { deskMapScenarios } from "./deskMapScenarios.js";
 import { mediaScenarios } from "./mediaScenarios.js";
 
 const fixture = await startOfficeServer();
@@ -20,7 +21,6 @@ after(async () => { if (rust.skip === undefined) await rust.stop(); });
 const RUST_LATER_SCENARIOS = new Set([
   "office chat and reaction reach another connected person",
   "a bystander receives office chat but never another person's direct message",
-  "a changed map reaches a person inside and moves them clear of a new wall",
 ]);
 
 const SCENARIO_LIMIT_MS = 40_000;
@@ -44,6 +44,7 @@ seatVehicleScenarios(scenario);
 conversationScenarios(scenario);
 mediaScenarios(scenario);
 discoveryScenarios(scenario);
+deskMapScenarios(scenario);
 
 scenario("a member joins, an outsider is refused and a second tab cannot silently take over", async office => {
   await assert.rejects(office.join("visitor"), { code: 403 });
@@ -454,6 +455,15 @@ transportScenario("office-v1 rotates a used return ticket and refuses its reuse"
   assert.equal(alice.id, id);
   alice.send("input", { x: 0, z: 1, moveSeq: 102 });
   await untilPerson(alice, "current return ticket remains active", p => p.lastMoveSeq === 102 && p.z > 3);
+});
+
+test("rust: a new room publishes its first public list without invalid snapshot logs", { timeout: SCENARIO_LIMIT_MS }, async t => {
+  if (rust.skip !== undefined) return t.skip(rust.skip);
+  const office = rust.office(t);
+  const first = await office.join("startup_public_reader");
+  first.send("public-conversations-request", {});
+  await first.message("public-conversations");
+  assert.doesNotMatch(office.diagnostics(), /office\.snapshot\.invalid/);
 });
 
 test("rust: SIGTERM drains leave activity for every room before exiting", { timeout: SCENARIO_LIMIT_MS }, async t => {

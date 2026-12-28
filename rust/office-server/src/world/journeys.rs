@@ -32,6 +32,7 @@ pub(super) enum Aim {
     Place { at: Position, double: bool },
     Person(String),
     Room(String),
+    Desk(String),
     Restroom,
     Seat { seat: Option<usize>, known_prop: bool },
 }
@@ -47,6 +48,7 @@ pub(super) struct Journey {
     person_at: Option<Position>,
     announced: Option<Position>,
     destination: Option<Position>,
+    destination_seat: Option<usize>,
     walk: Option<Walk>,
     speed_mps: f64,
     held_up: u8,
@@ -74,6 +76,7 @@ impl World {
             person_at: None,
             announced: None,
             destination: None,
+            destination_seat: None,
             walk: None,
             speed_mps: 0.,
             held_up: 0,
@@ -83,7 +86,7 @@ impl World {
             self.tell(id, j.notice(JourneyStatus::Refused(reason)));
             return;
         }
-        if matches!(j.aim, Aim::Seat { .. } | Aim::Restroom | Aim::Room(_)) && self.people[id].mount.driving() && !self.exit_vehicle(id) {
+        if matches!(j.aim, Aim::Seat { .. } | Aim::Restroom | Aim::Room(_) | Aim::Desk(_)) && self.people[id].mount.driving() && !self.exit_vehicle(id) {
             self.tell(id, j.notice(JourneyStatus::Refused("in-the-way")));
             return;
         }
@@ -99,6 +102,30 @@ impl World {
 }
 
 impl Journey {
+    pub(super) fn invalidate_search(&mut self, now: u64) {
+        if self.pending.take().is_some() {
+            self.retry = Some(now);
+        }
+    }
+    pub(super) fn desk_zone(&self) -> Option<&str> {
+        match &self.aim {
+            Aim::Desk(zone) => Some(zone),
+            _ => None,
+        }
+    }
+    pub(super) fn map_changed(&mut self, old: &FinishedMap, next: &FinishedMap, now: u64) {
+        let pending = self.pending.take().is_some();
+        if pending || self.walk.is_none() {
+            self.retry = Some(now);
+        }
+        if let Some(walk) = &mut self.walk {
+            walk.static_changed = true;
+        }
+        if let Aim::Seat { seat, .. } = &mut self.aim {
+            *seat = seat.and_then(|i| old.seats.get(i)).and_then(|s| next.seats.iter().position(|n| n.id == s.id));
+        }
+        self.destination_seat = self.destination_seat.and_then(|i| old.seats.get(i)).and_then(|s| next.seats.iter().position(|n| n.id == s.id));
+    }
     pub fn target(&self) -> Option<&str> {
         match &self.aim {
             Aim::Person(other) => Some(other),
@@ -116,6 +143,7 @@ impl Journey {
             Aim::Place { .. } => "place",
             Aim::Person(_) => "person",
             Aim::Room(_) => "room",
+            Aim::Desk(_) => "desk",
             Aim::Restroom => "restroom",
             Aim::Seat { .. } => "seat",
         };
@@ -127,7 +155,7 @@ impl Journey {
             Aim::Place { at, .. } => zone_at(*at, &world.map.zones, None),
             Aim::Person(other) => world.target(other).and_then(|p| zone_at(p.position, &world.map.zones, None)),
             Aim::Seat { seat: Some(index), .. } => world.map.seats.get(*index).and_then(|s| zone_at(s.prop, &world.map.zones, None)),
-            Aim::Room(zone) => world.map.zones.iter().find(|z| z.id == *zone),
+            Aim::Room(zone) | Aim::Desk(zone) => world.map.zones.iter().find(|z| z.id == *zone),
             _ => None,
         };
         if let Some(zone) = destination_zone
@@ -137,7 +165,8 @@ impl Journey {
             return Some("locked");
         }
         match &self.aim {
-            Aim::Room(room) if !world.map.zones.iter().any(|z| &z.id == room) => Some("no-way"),
+            Aim::Desk(room) if world.map.zone_owners.get(room).and_then(|o| o.as_deref()) != Some(world.people[id].profile.username.as_str()) => Some("no-way"),
+            Aim::Room(room) | Aim::Desk(room) if !world.map.zones.iter().any(|z| &z.id == room) => Some("no-way"),
             Aim::Person(other) if id == other || world.target(other).is_none() => Some("person-left"),
             Aim::Seat { seat: None, known_prop: false } => Some("seat-taken"),
             Aim::Restroom if world.people[id].profile.status != "toilet" || world.map.restrooms.is_empty() => Some("no-way"),
@@ -156,9 +185,9 @@ impl Journey {
         let goal = match &self.aim {
             Aim::Place { at, .. } => Goal::Place(*at),
             Aim::Restroom => Goal::Restroom,
-            Aim::Room(room) => {
+            Aim::Room(room) | Aim::Desk(room) => {
                 let Some(index) = world.map.zones.iter().position(|z| &z.id == room) else { return };
-                Goal::Room(index)
+                if matches!(self.aim, Aim::Desk(_)) { Goal::Desk(index) } else { Goal::Room(index) }
             }
             Aim::Seat { seat: None, .. } => Goal::UnmatchedSeat,
             Aim::Seat { seat: Some(index), .. } => {
@@ -253,6 +282,7 @@ impl Journey {
         }
         self.walk = Some(Walk::new(route.points, world.vehicles.revision));
         self.destination = Some(dest);
+        self.destination_seat = route.seat;
         if self.announced.is_none_or(|old| distance(old, dest) > DESTINATION_CHANGED_M) {
             self.announced = Some(dest);
             let seq = player.last_move_seq;
@@ -356,6 +386,12 @@ impl Journey {
                     }
                 } else if self.pending.is_none() && self.retry.is_none() {
                     if let Aim::Seat { seat: Some(index), .. } = self.aim
+                        && !world.take_seat(id, index)
+                    {
+                        return Some(JourneyStatus::Refused("seat-taken"));
+                    }
+                    if matches!(self.aim, Aim::Desk(_))
+                        && let Some(index) = self.destination_seat
                         && !world.take_seat(id, index)
                     {
                         return Some(JourneyStatus::Refused("seat-taken"));

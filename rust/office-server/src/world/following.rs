@@ -103,6 +103,22 @@ impl World {
 }
 
 impl Follow {
+    pub(super) fn invalidate_search(&mut self, now: u64) {
+        if self.pending.take().is_some() {
+            self.waiting_for_worker = false;
+            self.needs_repath = true;
+            self.next_repath = now;
+        }
+    }
+    pub(super) fn map_changed(&mut self, now: u64) {
+        self.pending = None;
+        self.waiting_for_worker = false;
+        self.needs_repath = true;
+        self.next_repath = now;
+        if let Some(walk) = &mut self.walk {
+            walk.static_changed = true;
+        }
+    }
     pub(super) fn vehicle_command(&mut self, clear_route: bool) {
         // A navigation intent fences searches even when the interaction
         // is refused. Dismount clears the walk but not the follow itself.

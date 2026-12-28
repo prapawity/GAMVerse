@@ -3,6 +3,7 @@ mod admission;
 mod config;
 mod database;
 mod directory;
+mod fences;
 mod http;
 mod line;
 mod map;

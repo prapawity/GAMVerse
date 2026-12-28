@@ -2,7 +2,7 @@
 use office_rules::{
     Position,
     collision::{Blocker, BlockerGrid, World},
-    routes::{Goal, Problem, RouteMap},
+    routes::{Goal, Problem, RoomSeat, RouteMap},
     zones::VoiceZone,
 };
 fn n(s: &str) -> f64 {
@@ -26,6 +26,8 @@ fn typescript_route_corpus() {
         let mut walls = vec![];
         let mut zones = vec![];
         let mut restrooms = vec![];
+        let mut seats = vec![];
+        let mut seat_ids = vec![];
         for f in &lines[1..] {
             match f[0] {
                 "wall" | "obstacle" => {
@@ -42,6 +44,15 @@ fn typescript_route_corpus() {
                         walls.push(b.clone());
                     }
                     blockers.push(b);
+                }
+                "seat" => {
+                    seat_ids.push(f[1]);
+                    seats.push(RoomSeat {
+                        index: seats.len(),
+                        prop: pos(&f[2..]),
+                        bed: f[4] == "1",
+                        approaches: [pos(&f[5..]), pos(&f[7..]), pos(&f[9..]), pos(&f[11..])],
+                    });
                 }
                 "zone" => {
                     if f[2] == "restroom" {
@@ -65,7 +76,7 @@ fn typescript_route_corpus() {
             access: &[],
             own_vehicle: None,
         };
-        let map = RouteMap::build(&world, &zones, &restrooms, &|| false).unwrap();
+        let map = RouteMap::build(&world, &zones, &restrooms, &|| false).unwrap().with_room_seats(seats);
         assert!(RouteMap::build(&world, &zones, &restrooms, &|| true).is_none());
         let hash = map.grid.blocked.iter().fold(2166136261u32, |hash, &byte| (hash ^ byte as u32).wrapping_mul(16777619));
         let grid = lines.iter().find(|f| f[0] == "grid").unwrap();
@@ -87,6 +98,7 @@ fn typescript_route_corpus() {
                 "place" => Goal::Place(pos(&q[5..])),
                 "beside" => Goal::Beside(pos(&q[5..])),
                 "restroom" => Goal::Restroom,
+                "seat-in-room" => Goal::Desk(zones.iter().position(|z| z.id == q[5]).unwrap()),
                 "room" => Goal::Room(zones.iter().position(|z| z.id == q[5]).unwrap()),
                 _ => panic!(),
             };
@@ -98,15 +110,21 @@ fn typescript_route_corpus() {
                 taken.push(pos(&lines[index][1..]));
                 index += 1;
             }
+            let mut occupied = vec![];
+            while lines[index][0] == "occupied" {
+                occupied.push(seat_ids.iter().position(|id| *id == lines[index][1]).unwrap());
+                index += 1;
+            }
             let answer = &lines[index];
             index += 1;
             assert_eq!(answer[0], "result");
-            let got = map.search(&world, &walls, start, goal, &taken, n(header[4]), n(header[5]), &|| false);
+            let got = map.search_with_seats(&world, &walls, start, goal, &taken, &occupied, n(header[4]), n(header[5]), &|| false);
             if answer[1] != "ok" {
                 assert_eq!(got.as_ref().err().map(|p| p.as_str()), Some(answer[1]), "{} {}: {got:?}", header[0], q[1]);
             } else {
                 let got = got.unwrap_or_else(|e| panic!("{} {}: {e:?}", header[0], q[1]));
                 let expected = pos(&answer[2..]);
+                assert_eq!(got.seat.map(|i| seat_ids[i]).unwrap_or("-"), answer[5], "{} {} seat", header[0], q[1]);
                 assert!(
                     (got.destination.x - expected.x).abs() <= 1e-9 && (got.destination.z - expected.z).abs() <= 1e-9,
                     "{} {} destination {:?} != {:?}",

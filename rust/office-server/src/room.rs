@@ -28,6 +28,7 @@ pub struct Input {
 }
 
 pub struct Room {
+    pub editor: Option<(String, String)>,
     pub office: Uuid,
     pub id: String,
     pub seats: Sessions,
@@ -110,22 +111,7 @@ impl Room {
             self.seats.insert(id.clone(), seat);
             id
         };
-        let seat = self.seats.get_mut(&id).ok_or_else(Refusal::unavailable)?;
-        self.world.bind_voice(&id, &seat.hash, &self.office.to_string(), self.epoch_ms, now_ms);
-        seat.bind(&self.id, &id, opening.line);
-        let line = seat.line.as_ref().ok_or_else(Refusal::unavailable)?;
-        let Ok(Some(full)) = seat.projection.frame(&mut self.world.capture(), &id) else {
-            line.close((4002, ""));
-            return Err(Refusal::unavailable());
-        };
-        line.bytes(full.into());
-        if !returning {
-            line.bytes(if seat.by_http { self.map.revision.clone() } else { self.map.event.clone() });
-            line.send(&json!({"type":"event","event":"map-edit-lock","payload":{"editorUsername":null}}));
-            line.send(&json!({"type":"event","event":"ghost-mode-status","payload":{"sessionId":id,"enabled":false}}));
-            line.bytes(self.map.app_version.clone());
-        }
-        self.broadcast();
+        self.bind(&id, opening.line, returning, now_ms)?;
         self.report(if returning { "office.client.reconnected" } else { "office.client.joined" }, &id, None);
         Ok(id)
     }
@@ -163,6 +149,7 @@ impl Room {
         for (id, reason) in expired {
             self.remove(&id, reason);
         }
+        crate::actor::desks::release_invalid(self);
         self.world.tick(now_ms);
         self.world.refresh_voice(now_ms);
         let mut snapshot = self.world.capture();
@@ -202,6 +189,7 @@ impl Room {
                 }
             }
         }
+        crate::actor::desks::release_invalid(self);
         for (id, reason) in removed {
             self.remove(&id, reason);
         }
@@ -220,11 +208,12 @@ impl Room {
             line.close(end);
         }
         self.world.remove(id);
+        crate::actor::desks::release_invalid(self);
         self.report("office.client.left", id, Some(end.0));
         Some(seat.user)
     }
 
-    fn remove(&mut self, id: &str, end: End) {
+    pub(crate) fn remove(&mut self, id: &str, end: End) {
         if let Some(user) = self.detach(id, end) {
             self.record(&user, "office.leave");
         }

@@ -238,3 +238,46 @@ fn request_replays_and_terminal_offers_have_reference_bounds() {
         Some("This person has too many pending invitations.")
     );
 }
+
+#[test]
+fn editor_is_unavailable_for_offers_and_sync_but_keeps_conversation_membership() {
+    let mut w = world();
+    join(&mut w, "a", -10., 0.);
+    join(&mut w, "b", -8., 0.);
+    w.bind_voice("a", "a", 0);
+    w.bind_voice("b", "b", 0);
+    w.refresh_voice(1);
+    w.meet_event("a", "meet-create", &json!({"requestId":"before","kind":"join-me","targetSessionId":"b"}), 1, true);
+    assert_eq!(w.meets.requests.visible("a")[0].state, "pending");
+    frames(&mut w);
+    w.set_editor(Some("a"));
+    w.meet_tick(2);
+    assert_eq!(w.meets.requests.visible("a")[0].state, "unavailable");
+    assert!(!frames(&mut w).iter().any(|f| f["event"] == "meet-offers" && f["payload"]["requestId"] == "editor-sync"));
+    w.meet_event("a", "meet-sync", &json!({}), 3, true);
+    assert!(frames(&mut w).is_empty());
+    w.meet_event("b", "meet-create", &json!({"requestId":"busy","kind":"join-me","targetSessionId":"a"}), 4, true);
+    assert!(frames(&mut w).iter().any(|f| f["payload"]["error"] == problem("not-available", "a")));
+    assert!(w.social_event("a", "public-conversations-request", &json!({}), 5, true).is_empty());
+    let snapshot = w.social_event("a", "conversation-snapshot-request", &json!({}), 5, true);
+    assert!(snapshot.iter().any(|f| f["payload"]["conversation"]["members"].as_array().is_some_and(|members| members.len() == 2)));
+    let conversation = w.talk.groups[0].id.clone();
+    let replies = w.social_event("a", "approach-conversation", &json!({"conversationId":conversation,"requestId":"delayed"}), 5, true);
+    assert!(replies.iter().any(|f| f["payload"]["message"] == "This conversation is no longer available to approach."));
+    w.set_editor(None);
+    w.meet_event("b", "meet-create", &json!({"requestId":"after","kind":"join-me","targetSessionId":"a"}), 1005, true);
+    assert!(w.meets.requests.visible("b").iter().any(|offer| offer.state == "pending"));
+}
+
+#[test]
+fn editor_does_not_count_as_a_participant_when_selecting_a_meeting_room() {
+    let mut w = world();
+    join(&mut w, "a", -10., 0.);
+    join(&mut w, "b", -8., 0.);
+    join(&mut w, "editor", 12., 0.);
+    assert!(w.free_meet_rooms("a", "b").is_empty());
+    w.set_editor(Some("editor"));
+    assert_eq!(w.free_meet_rooms("a", "b").len(), 1);
+    w.set_editor(None);
+    assert!(w.free_meet_rooms("a", "b").is_empty());
+}

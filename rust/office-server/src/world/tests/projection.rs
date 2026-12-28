@@ -14,7 +14,7 @@ fn allowed(p: &Person, detailed: bool) -> Value {
     let profile = &p.profile;
     let mut fields = json!({
         "markerX":f64::from(p.marker.x),"markerZ":f64::from(p.marker.z),"markerRotation":f64::from(p.marker.rotation),
-        "hasDetailedPosition":detailed,"worldVersion":4,"displayName":profile.display_name,"username":profile.username,
+        "hasDetailedPosition":detailed,"worldVersion":p.world_version,"displayName":profile.display_name,"username":profile.username,
         "characterId":profile.character_id,"petId":"","vehicleId":p.mount.vehicle.as_deref().unwrap_or_default(),
         "vehicleMode": if p.mount.vehicle.is_some() {"manual"} else {""}, "vehiclePropId":p.mount.prop.as_deref().unwrap_or_default(),
         "sittingPropId":p.sitting.as_deref().unwrap_or_default(),
@@ -117,7 +117,10 @@ fn randomized_publications_rebuild_every_observers_allowed_image() {
     for step in 1..=250 {
         let now = step * 50;
         let id = clients.keys().nth(rng.random_range(0..clients.len())).unwrap().clone();
-        match rng.random_range(0..11) {
+        match rng.random_range(0..12) {
+            11 => {
+                w.people.get_mut(&id).unwrap().world_version = rng.random();
+            }
             0 if clients.len() < 10 => {
                 let name = format!("joined-{step}");
                 join(&mut w, &name, rng.random_range(-160.0..160.0), 1.);

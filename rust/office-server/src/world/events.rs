@@ -1,6 +1,6 @@
 //! Every v1 client event is listed here. Later events are validated by the codec and ignored.
 //! They produce no side effects, replies or disconnections.
-//! A deferred desk request receives an immediate journey refusal. The retired
+//! Desk lookups and map edit requests run outside the simulation turn. The retired
 //! rollingChair command is accepted but never changes the person's mount.
 
 pub const CLIENT_EVENTS: &[(&str, &str)] = &[
@@ -23,7 +23,7 @@ pub const CLIENT_EVENTS: &[(&str, &str)] = &[
     ("spotlight-sync", "later"),
     ("request-spatial-state", "done"),
     ("request-office-map", "done"),
-    ("map-edit-lock", "later"),
+    ("map-edit-lock", "done"),
     ("blaster-shot", "later"),
     ("vehicle", "done"),
     ("vehicle-interact", "done"),
@@ -38,7 +38,7 @@ pub const CLIENT_EVENTS: &[(&str, &str)] = &[
     ("auto-move-to-restroom", "done"),
     ("auto-move-cancel", "done"),
     ("stand", "done"),
-    ("return-to-desk", "refused"),
+    ("return-to-desk", "done"),
     ("conversation-snapshot-request", "done"),
     ("public-conversations-request", "done"),
     ("approach-conversation", "done"),
@@ -70,7 +70,7 @@ impl World {
             let current = zone_at(p.position, &self.map.zones, None);
             return vec![Notice::Zone(current.map(|z| z.id.clone()), current.is_some_and(|z| self.locked(&z.id))).frame(&self.map)];
         }
-        if matches!(name, "return-to-desk" | "stand" | "sit" | "rollingChair" | "vehicle" | "vehicle-interact") {
+        if matches!(name, "stand" | "sit" | "rollingChair" | "vehicle" | "vehicle-interact") {
             return self.interaction(id, name, payload, now_ms);
         }
         match name {

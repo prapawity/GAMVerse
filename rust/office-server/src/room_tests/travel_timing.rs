@@ -32,8 +32,17 @@ fn run(fixture: &Value, load: Load) {
     let (map, geometry) = map::parse(office, value.clone()).unwrap();
     let count = if follow { PEOPLE + GROUPS } else { PEOPLE };
     let (activity, mut records) = mpsc::channel(count * 2);
-    let mut room =
-        Room { office, id: "village".into(), world: World::new(geometry), seats: Default::default(), map, capacity: count, epoch_ms: 1000, activity };
+    let mut room = Room {
+        office,
+        id: "village".into(),
+        editor: None,
+        world: World::for_office(geometry, office.to_string(), 1000),
+        seats: Default::default(),
+        map,
+        capacity: count,
+        epoch_ms: 1000,
+        activity,
+    };
     let (tx, rx) = std::sync::mpsc::sync_channel(4096);
     room.world.observe_search_times(tx);
     let mut clients = Vec::new();

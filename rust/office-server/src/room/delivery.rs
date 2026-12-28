@@ -1,6 +1,27 @@
 use super::*;
 use office_server::protocol::encode_server;
 impl Room {
+    pub(super) fn bind(&mut self, id: &str, line: Line, returning: bool, now_ms: u64) -> Result<(), Refusal> {
+        let seat = self.seats.get_mut(id).ok_or_else(Refusal::unavailable)?;
+        self.world.bind_voice(id, &seat.hash, now_ms);
+        seat.bind(&self.id, id, line);
+        let line = seat.line.as_ref().ok_or_else(Refusal::unavailable)?;
+        let Ok(Some(full)) = seat.projection.frame(&mut self.world.capture(), id) else {
+            line.close((4002, ""));
+            return Err(Refusal::unavailable());
+        };
+        line.bytes(full.into());
+        if !returning {
+            line.bytes(if seat.by_http { self.map.revision.clone() } else { self.map.event.clone() });
+            line.send(&json!({"type":"event","event":"map-edit-lock","payload":{"editorUsername":self.editor.as_ref().map(|(_, name)|name)}}));
+            line.send(&json!({"type":"event","event":"ghost-mode-status","payload":{"sessionId":id,"enabled":false}}));
+            line.bytes(self.map.app_version.clone());
+        }
+        crate::actor::desks::release_invalid(self);
+        self.broadcast();
+        Ok(())
+    }
+
     pub(crate) fn broadcast(&mut self) {
         for (user, kind, zone) in self.world.take_room_activity() {
             self.record_location(&user, kind, Some(zone));
@@ -67,7 +88,7 @@ impl Room {
         if event == "request-spatial-state"
             && let Some(line) = &seat.line
         {
-            line.send(&json!({"type":"event", "event":"map-edit-lock", "payload":{"editorUsername":null}}));
+            line.send(&json!({"type":"event", "event":"map-edit-lock", "payload":{"editorUsername":self.editor.as_ref().map(|(_, name)| name)}}));
             line.bytes(self.map.revision.clone());
             line.send(&json!({"type":"event", "event":"signal-time", "payload":{"nowMs":self.epoch_ms.saturating_add(now_ms)}}));
         }

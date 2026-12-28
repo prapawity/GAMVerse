@@ -36,6 +36,7 @@ pub enum Goal {
     },
     Restroom,
     Room(usize),
+    Desk(usize),
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Route {
@@ -171,7 +172,7 @@ impl RouteMap {
         };
         let goal_room = match goal {
             Goal::Place(at) | Goal::Beside(at) | Goal::Seat { prop: at, .. } => zone_at(at, &self.zones, None),
-            Goal::Room(index) => self.zones.get(index),
+            Goal::Room(index) | Goal::Desk(index) => self.zones.get(index),
             Goal::Restroom | Goal::UnmatchedSeat => None,
         };
         let ends = match goal {
@@ -185,7 +186,7 @@ impl RouteMap {
                 .map(|at| End { seat: None, at, penalty_m: 0.0 })
                 .collect(),
             Goal::UnmatchedSeat => Vec::new(),
-            Goal::Room(index) => self.zones.get(index).map_or_else(Vec::new, |room| {
+            Goal::Room(index) | Goal::Desk(index) => self.zones.get(index).map_or_else(Vec::new, |room| {
                 let center = Position { x: room.x, z: room.z };
                 let mut ends: Vec<_> = self
                     .free_points(grid, center, hypot(room.width, room.depth) / 2., taken, Some(room), TIGHT_ROOM_EDGE_M, cancelled)
@@ -193,11 +194,15 @@ impl RouteMap {
                     .map(|at| End {
                         seat: None,
                         at,
-                        penalty_m: distance(at, center) * 2. + if inside(at, room, ROOM_EDGE_M) { 0. } else { LESS_GOOD_SPOT_PENALTY_M },
+                        penalty_m: distance(at, center) * 2.
+                            + if inside(at, room, ROOM_EDGE_M) { 0. } else { LESS_GOOD_SPOT_PENALTY_M }
+                            + if matches!(goal, Goal::Desk(_)) { SECOND_CHOICE_PENALTY_M } else { 0. },
                     })
                     .collect();
                 for seat in self.room_seats.iter().filter(|s| inside(s.prop, room, 0.) && !occupied_seats.contains(&s.index)) {
-                    let penalty_m = distance(seat.prop, center) + if seat.bed { BED_PENALTY_M } else { 0. } + SECOND_CHOICE_PENALTY_M;
+                    let penalty_m = distance(seat.prop, center)
+                        + if seat.bed { BED_PENALTY_M } else { 0. }
+                        + if matches!(goal, Goal::Room(_)) { SECOND_CHOICE_PENALTY_M } else { 0. };
                     ends.extend(
                         seat.approaches.into_iter().filter(|&at| inside(at, room, crate::collision::PLAYER_RADIUS_M) && world.is_walkable(at)).map(|at| End {
                             at,

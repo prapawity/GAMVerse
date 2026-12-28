@@ -1,6 +1,7 @@
 //! Invitations and recording consent belong to the current room incarnation.
 //! The actor checks membership in storage before creating or acting on an invitation.
 //! Offer sync and recording consent use the current session and room state.
+mod map_change;
 mod recording;
 mod requests;
 #[cfg(test)]
@@ -76,7 +77,7 @@ struct Accept {
     deadline_ms: u64,
 }
 fn available(p: &super::Person) -> bool {
-    p.online() && !matches!(p.profile.status.as_str(), "do-not-disturb" | "away" | "in-meeting")
+    p.online() && !p.editing && !matches!(p.profile.status.as_str(), "do-not-disturb" | "away" | "in-meeting")
 }
 fn participant(id: &str, p: &super::Person) -> Party {
     Party { username: p.profile.username.clone(), session_id: id.into(), display_name: p.profile.display_name.clone() }
@@ -108,7 +109,7 @@ impl World {
         }
     }
     fn meet_sync(&mut self, id: &str, request: Option<String>) {
-        if self.target(id).is_none() {
+        if self.target(id).is_none_or(|p| p.editing) {
             return;
         }
         self.tell(
@@ -164,7 +165,7 @@ impl World {
             .filter(|(_, z)| {
                 self.map.zone_metadata.get(&z.id).is_some_and(|m| m.0 == "meeting")
                     && !self.room_locked(&z.id)
-                    && !self.people.values().any(|p| p.online() && inside(p.position, z))
+                    && !self.people.values().any(|p| p.online() && !p.editing && inside(p.position, z))
             })
             .map(|(i, _)| i)
             .collect();
@@ -319,7 +320,18 @@ impl World {
         self.meet_expire(now);
         let unavailable: Vec<_> = self.meets.requests.pending_parties().into_iter().filter(|id| self.people.get(id).is_none_or(|p| !available(p))).collect();
         for id in unavailable {
-            self.meet_depart(&id);
+            if self.people.get(&id).is_some_and(|p| p.editing) {
+                self.meet_intent(&id);
+                let changed = self.meets.requests.remove_session(&id);
+                self.meet_publish(&changed);
+                self.meets.epochs.remove(&id);
+                let pending: Vec<_> = self.meets.accepting.iter().filter(|(_, a)| a.offer.includes(&id)).map(|(key, _)| key.clone()).collect();
+                for key in pending {
+                    self.meet_accept_fail(&key, "gone");
+                }
+            } else {
+                self.meet_depart(&id);
+            }
         }
         let keys: Vec<_> = self.meets.accepting.keys().cloned().collect();
         for key in keys {

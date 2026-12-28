@@ -15,25 +15,33 @@ impl World {
         self.access.zones.get(zone)?.owner.as_deref()
     }
     pub fn locked(&self, zone: &str) -> bool {
-        self.access.zones.get(zone).is_some_and(|z| z.locked)
+        self.fence_active(zone) || self.access.zones.get(zone).is_some_and(|z| z.locked)
     }
     pub fn locked_ids(&self) -> Vec<String> {
-        self.map.zones.iter().filter(|z| self.locked(&z.id)).map(|z| z.id.clone()).collect()
+        self.map
+            .zones
+            .iter()
+            .filter(|z| self.locked(&z.id))
+            .map(|z| z.id.clone())
+            .chain(self.access.fenced.iter().filter(|id| !self.access.zones.contains_key(*id)).cloned())
+            .collect()
     }
     pub fn room_locked(&self, zone: &str) -> bool {
         self.locked(zone)
     }
     pub fn room_may_enter(&self, id: &str, zone: &str) -> bool {
-        !self.locked(zone) || self.access.zones.get(zone).is_some_and(|z| self.people.get(id).is_some_and(|p| z.can_enter(id, p, self.access.now_ms)))
+        !self.locked(zone)
+            || !self.fence_active(zone)
+                && self.access.zones.get(zone).is_some_and(|z| self.people.get(id).is_some_and(|p| z.can_enter(id, p, self.access.now_ms)))
     }
     pub fn may_hear(&self, id: &str, zone: &str) -> bool {
-        self.access.zones.get(zone).is_some_and(|z| self.people.get(id).is_some_and(|p| z.may_hear(id, p, self.access.now_ms)))
+        !self.fence_active(zone) && self.access.zones.get(zone).is_some_and(|z| self.people.get(id).is_some_and(|p| z.may_hear(id, p, self.access.now_ms)))
     }
     pub fn lease(&self, id: &str, zone: &str) -> Option<String> {
         self.access.zones.get(zone)?.admissions.get(id).filter(|a| a.expires_at_ms.is_some() && self.may_hear(id, zone)).and_then(|a| a.lease.clone())
     }
     pub fn lock_for_meeting(&mut self, zone: &str, sessions: &[String]) -> bool {
-        if self.access.meeting(zone, sessions, &self.people, self.access.now_ms).is_err() {
+        if self.fence_active(zone) || self.access.meeting(zone, sessions, &self.people, self.access.now_ms).is_err() {
             return false;
         }
         self.refresh_private_overlays();
@@ -64,17 +72,25 @@ impl World {
             return;
         }
         self.access.overlay_dirty = false;
-        let mut changed = Vec::new();
+        let now = self.access.now_ms.saturating_sub(self.talk.epoch_ms);
         for (id, p) in &mut self.people {
-            let denied: Vec<Blocker> =
-                self.access.zones.values().filter(|z| z.locked && !z.can_enter(id, p, self.access.now_ms)).map(|z| z.blocker()).collect();
+            let denied: Vec<Blocker> = self
+                .access
+                .zones
+                .values()
+                .filter(|z| self.access.fenced.contains(&z.geometry.id) || z.locked && !z.can_enter(id, p, self.access.now_ms))
+                .map(|z| z.blocker())
+                .collect();
             if p.access.as_ref() != denied.as_slice() {
                 p.access = Arc::from(denied);
-                changed.push(id.clone());
+                // Changing an overlay invalidates the old path, not the person's
+                // destination. The next step checks admission again.
+                match &mut p.travel {
+                    Some(super::travel::Travel::Journey(j)) => j.map_changed(&self.map, &self.map, now),
+                    Some(super::travel::Travel::Follow(f)) => f.map_changed(now),
+                    None => {}
+                }
             }
-        }
-        for id in changed {
-            self.stop_travel(&id, true);
         }
     }
     pub fn private_reconcile(&mut self, now_ms: u64) {
@@ -113,7 +129,13 @@ impl World {
         for (id, zone, revision) in changed {
             self.access.watches.insert(id.clone(), (zone.clone(), revision));
             if self.target(&id).is_some()
-                && let Some(snapshot) = self.access.snapshot(&id, &zone, &self.people, self.access.now_ms, self.voice_state(&zone))
+                && let Some(snapshot) = self.access.snapshot(
+                    &id,
+                    &zone,
+                    &self.people,
+                    self.access.now_ms,
+                    if self.fence_active(&zone) { "rotating" } else { self.voice_state(&zone) },
+                )
             {
                 self.tell(&id, Notice::PrivateSnapshot(snapshot));
             }
@@ -144,6 +166,10 @@ impl World {
         }
         let request = if legacy { uuid::Uuid::new_v4().to_string() } else { payload.get("requestId").and_then(Value::as_str).unwrap_or("").into() };
         let action = name != "private-zone-access-request";
+        if self.fence_active(zone) {
+            self.tell(id, Notice::PrivateResult(ResultNotice { request_id: request, ok: false, error: Some(ACCESS_DENIED) }));
+            return;
+        }
         if action && let Some((_, result)) = self.access.results.iter().find(|(session, result)| session == id && result.request_id == request) {
             self.tell(id, Notice::PrivateResult(result.clone()));
             return;

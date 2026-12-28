@@ -1,0 +1,1551 @@
+{
+ "frames": [
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [
+       {
+        "id": "a",
+        "asset": "gv-laptop-open-silver",
+        "x": 0,
+        "z": 1,
+        "rotation": 0,
+        "collision": false,
+        "width": 0.5,
+        "depth": 0.40625
+       }
+      ],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [
+       {
+        "id": "a",
+        "asset": "gv-laptop-open-silver",
+        "x": 3,
+        "z": 1,
+        "rotation": 0,
+        "collision": false,
+        "width": 0.5,
+        "depth": 0.40625
+       },
+       {
+        "id": "b",
+        "asset": "gv-laptop-open-silver",
+        "x": 5,
+        "z": 1,
+        "rotation": 0,
+        "collision": false,
+        "width": 0.5,
+        "depth": 0.40625
+       }
+      ],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [
+       {
+        "id": "b",
+        "asset": "gv-laptop-open-silver",
+        "x": 5,
+        "z": 1,
+        "rotation": 0,
+        "collision": false,
+        "width": 0.5,
+        "depth": 0.40625
+       },
+       {
+        "id": "a",
+        "asset": "gv-laptop-open-silver",
+        "x": 0,
+        "z": 1,
+        "rotation": 0,
+        "collision": false,
+        "width": 0.5,
+        "depth": 0.40625
+       }
+      ],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [
+       {
+        "id": "a",
+        "asset": "gv-laptop-open-silver",
+        "x": 0,
+        "z": 1,
+        "rotation": 0,
+        "collision": false,
+        "width": 0.5,
+        "depth": 0.40625
+       }
+      ],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [
+       {
+        "id": "a",
+        "asset": "gv-laptop-open-silver",
+        "x": 0,
+        "z": 1,
+        "rotation": 0,
+        "collision": true,
+        "width": 0.5,
+        "depth": 0.40625
+       }
+      ],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [
+       {
+        "id": "chair",
+        "asset": "gv-chair-task-teal",
+        "x": 0,
+        "z": 1,
+        "rotation": 0,
+        "collision": true,
+        "width": 1,
+        "depth": 1
+       }
+      ],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [
+    {
+     "id": "chair::seat:0",
+     "propId": "chair",
+     "x": 0,
+     "z": 1,
+     "rotation": 0,
+     "facing": 3.141592653589793,
+     "propX": 0,
+     "propZ": 1,
+     "width": 1,
+     "depth": 1,
+     "localX": 0,
+     "localZ": 0,
+     "bed": false,
+     "collisionWidth": 0.675,
+     "collisionDepth": 0.675,
+     "clearanceM": 0.2
+    }
+   ],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [
+       {
+        "id": "car",
+        "asset": "mount-horse",
+        "x": 0,
+        "z": 1,
+        "rotation": 0,
+        "collision": false,
+        "width": 1.5,
+        "depth": 2.5
+       }
+      ],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [
+    {
+     "id": "car",
+     "vehicleId": "mount-horse",
+     "x": 0,
+     "z": 1,
+     "rotation": 0,
+     "width": 0.9,
+     "depth": 2.2,
+     "clearanceM": 0.25,
+     "collision": false,
+     "drivable": true
+    }
+   ],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [
+       {
+        "id": "wall",
+        "asset": "gv-shelf-library-oak",
+        "x": 0,
+        "z": 1,
+        "rotation": 0,
+        "collision": false,
+        "width": 3.5,
+        "depth": 1
+       }
+      ],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 0,
+     "z": 1,
+     "width": 3.25,
+     "depth": 0.8125,
+     "playerClearanceRadius": 0.25
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [],
+      "zones": [
+       {
+        "id": "desk",
+        "name": "Lab",
+        "kind": "private",
+        "x": 4,
+        "z": 2,
+        "width": 4,
+        "depth": 5,
+        "color": "#ffffff"
+       }
+      ],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [],
+      "zones": [
+       {
+        "id": "desk",
+        "name": "Work",
+        "kind": "private",
+        "x": 4,
+        "z": 2,
+        "width": 4,
+        "depth": 5,
+        "color": "#ffffff"
+       }
+      ],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [],
+      "zones": [
+       {
+        "id": "desk",
+        "name": "Lab",
+        "kind": "private",
+        "ownerUsername": "alice",
+        "x": 4,
+        "z": 2,
+        "width": 4,
+        "depth": 5,
+        "color": "#ffffff"
+       }
+      ],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [],
+      "zones": [
+       {
+        "id": "desk",
+        "name": "Lab",
+        "kind": "private",
+        "ownerUsername": "bob",
+        "x": 4,
+        "z": 2,
+        "width": 4,
+        "depth": 5,
+        "color": "#ffffff"
+       }
+      ],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "floors": [
+       {
+        "id": "rug",
+        "x": 1,
+        "z": 1,
+        "width": 4,
+        "depth": 4,
+        "look": "grass"
+       }
+      ],
+      "props": [],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "floors": [
+       {
+        "id": "rug",
+        "x": 1,
+        "z": 1,
+        "width": 4,
+        "depth": 4,
+        "look": "planks"
+       }
+      ],
+      "props": [],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "floors": [
+       {
+        "id": "rug",
+        "x": 1,
+        "z": 1,
+        "width": 4,
+        "depth": 4,
+        "look": "water"
+       }
+      ],
+      "props": [],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 1,
+     "z": 1,
+     "width": 4,
+     "depth": 4,
+     "edgeClearanceM": 0.12
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [],
+      "zones": [],
+      "walls": [],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      },
+      "spawnPoint": {
+       "x": 12,
+       "z": 2
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    }
+   ]
+  },
+  {
+   "map": {
+    "config": {
+     "version": 1,
+     "layout": {
+      "version": 1,
+      "props": [],
+      "zones": [],
+      "walls": [
+       {
+        "id": "one",
+        "axis": "horizontal",
+        "x": 0,
+        "z": 5,
+        "length": 10,
+        "thickness": 0.2,
+        "height": 2.4
+       }
+      ],
+      "doors": [],
+      "dimensions": {
+       "width": 60,
+       "depth": 60
+      }
+     }
+    },
+    "configVersion": 7,
+    "desksVersion": 7,
+    "revision": 0
+   },
+   "seats": [],
+   "vehicles": [],
+   "ghostBlockers": [
+    {
+     "x": 0,
+     "z": -30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": 0,
+     "z": 30,
+     "width": 60,
+     "depth": 0.3
+    },
+    {
+     "x": -30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 30,
+     "z": 0,
+     "width": 0.3,
+     "depth": 60
+    },
+    {
+     "x": 0,
+     "z": 5,
+     "width": 10,
+     "depth": 0.2
+    }
+   ]
+  }
+ ],
+ "transitions": [
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": false,
+   "seatsChanged": false,
+   "changedPropIds": [
+    "a"
+   ],
+   "owners": [],
+   "patch": {
+    "baseRevision": 0,
+    "revision": 1,
+    "configVersion": 7,
+    "upsert": [
+     {
+      "id": "a",
+      "asset": "gv-laptop-open-silver",
+      "x": 0,
+      "z": 1,
+      "rotation": 0,
+      "collision": false,
+      "width": 0.5,
+      "depth": 0.40625
+     }
+    ],
+    "removed": []
+   }
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": false,
+   "seatsChanged": false,
+   "changedPropIds": [
+    "a",
+    "b"
+   ],
+   "owners": [],
+   "patch": {
+    "baseRevision": 1,
+    "revision": 2,
+    "configVersion": 7,
+    "upsert": [
+     {
+      "id": "a",
+      "asset": "gv-laptop-open-silver",
+      "x": 3,
+      "z": 1,
+      "rotation": 0,
+      "collision": false,
+      "width": 0.5,
+      "depth": 0.40625
+     },
+     {
+      "id": "b",
+      "asset": "gv-laptop-open-silver",
+      "x": 5,
+      "z": 1,
+      "rotation": 0,
+      "collision": false,
+      "width": 0.5,
+      "depth": 0.40625
+     }
+    ],
+    "removed": []
+   }
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": false,
+   "seatsChanged": false,
+   "changedPropIds": [
+    "a"
+   ],
+   "owners": [],
+   "patch": null
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": false,
+   "seatsChanged": false,
+   "changedPropIds": [
+    "b"
+   ],
+   "owners": [],
+   "patch": {
+    "baseRevision": 3,
+    "revision": 4,
+    "configVersion": 7,
+    "upsert": [],
+    "removed": [
+     "b"
+    ]
+   }
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [
+    "a"
+   ],
+   "owners": [],
+   "patch": {
+    "baseRevision": 4,
+    "revision": 5,
+    "configVersion": 7,
+    "upsert": [
+     {
+      "id": "a",
+      "asset": "gv-laptop-open-silver",
+      "x": 0,
+      "z": 1,
+      "rotation": 0,
+      "collision": true,
+      "width": 0.5,
+      "depth": 0.40625
+     }
+    ],
+    "removed": []
+   }
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": true,
+   "seatsChanged": true,
+   "changedPropIds": [
+    "a",
+    "chair"
+   ],
+   "owners": [],
+   "patch": {
+    "baseRevision": 5,
+    "revision": 6,
+    "configVersion": 7,
+    "upsert": [
+     {
+      "id": "chair",
+      "asset": "gv-chair-task-teal",
+      "x": 0,
+      "z": 1,
+      "rotation": 0,
+      "collision": true,
+      "width": 1,
+      "depth": 1
+     }
+    ],
+    "removed": [
+     "a"
+    ]
+   }
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": true,
+   "seatsChanged": true,
+   "changedPropIds": [
+    "chair",
+    "car"
+   ],
+   "owners": [],
+   "patch": {
+    "baseRevision": 6,
+    "revision": 7,
+    "configVersion": 7,
+    "upsert": [
+     {
+      "id": "car",
+      "asset": "mount-horse",
+      "x": 0,
+      "z": 1,
+      "rotation": 0,
+      "collision": false,
+      "width": 1.5,
+      "depth": 2.5
+     }
+    ],
+    "removed": [
+     "chair"
+    ]
+   }
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [
+    "car",
+    "wall"
+   ],
+   "owners": [],
+   "patch": {
+    "baseRevision": 7,
+    "revision": 8,
+    "configVersion": 7,
+    "upsert": [
+     {
+      "id": "wall",
+      "asset": "gv-shelf-library-oak",
+      "x": 0,
+      "z": 1,
+      "rotation": 0,
+      "collision": false,
+      "width": 3.5,
+      "depth": 1
+     }
+    ],
+    "removed": [
+     "car"
+    ]
+   }
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [
+    "wall"
+   ],
+   "owners": [],
+   "patch": {
+    "baseRevision": 8,
+    "revision": 9,
+    "configVersion": 7,
+    "upsert": [],
+    "removed": [
+     "wall"
+    ]
+   }
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [],
+   "owners": [],
+   "patch": null
+  },
+  {
+   "worldGeometryChanged": false,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [],
+   "owners": [],
+   "patch": null
+  },
+  {
+   "worldGeometryChanged": false,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [],
+   "owners": [
+    "alice"
+   ],
+   "patch": null
+  },
+  {
+   "worldGeometryChanged": false,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [],
+   "owners": [
+    "alice",
+    "bob"
+   ],
+   "patch": null
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [],
+   "owners": [
+    "bob"
+   ],
+   "patch": null
+  },
+  {
+   "worldGeometryChanged": false,
+   "navigationChanged": false,
+   "seatsChanged": false,
+   "changedPropIds": [],
+   "owners": [],
+   "patch": null
+  },
+  {
+   "worldGeometryChanged": false,
+   "navigationChanged": false,
+   "seatsChanged": false,
+   "changedPropIds": [],
+   "owners": [],
+   "patch": null
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [],
+   "owners": [],
+   "patch": null
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [],
+   "owners": [],
+   "patch": null
+  },
+  {
+   "worldGeometryChanged": true,
+   "navigationChanged": true,
+   "seatsChanged": false,
+   "changedPropIds": [],
+   "owners": [],
+   "patch": null
+  }
+ ]
+}

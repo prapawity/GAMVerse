@@ -104,6 +104,12 @@ impl World {
             _ => "ready",
         }
     }
+    pub(super) fn map_voice_changed(&mut self, zone: &str) {
+        // A removed zone with no media history has no room to retire.
+        if self.access.zones.contains_key(zone) || self.talk.epochs.entries.contains_key(zone) {
+            self.rotate_voice(zone);
+        }
+    }
     pub(super) fn rotate_voice(&mut self, zone: &str) {
         let e = self.talk.epochs.get(&self.talk.office, zone);
         e.generation += 1;
@@ -128,6 +134,10 @@ impl World {
     pub fn voice_deleted(&mut self, zone: &str, room: &str, ok: bool, now: u64) {
         let Some(e) = self.talk.epochs.entries.get_mut(zone) else { return };
         if e.previous.as_deref() != Some(room) || e.failed_ms.is_some() {
+            return;
+        }
+        if ok && !self.access.zones.contains_key(zone) {
+            self.talk.epochs.entries.remove(zone);
             return;
         }
         if ok {

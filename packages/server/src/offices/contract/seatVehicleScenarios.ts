@@ -44,6 +44,48 @@ async function driveWest(line: Connection, endX: number) {
 
 /** The same commands and observations exercise Colyseus, office-v1 and Rust. */
 export function seatVehicleScenarios(scenario: Scenario) {
+  scenario("removing an occupied seat and car exits the driver before the furniture patch", async office => {
+    const driver = await office.join("edit_driver", { x: -2.5, z: -10 });
+    const seated = await office.join("edit_seated", { x: -2, z: 12 });
+    await enter(driver);
+    await sit(seated, "edit-sit");
+    const start = driver.receivedEvents().length;
+    await office.clearFurniture();
+    const patch = await driver.message<{ removed: string[] }>("props-changed");
+    assert.deepEqual(patch.removed.sort(), ["car", "seat"]);
+    const events = driver.receivedEvents().slice(start);
+    assert.ok(events.indexOf("vehicle-exited") >= 0 && events.indexOf("vehicle-exited") < events.indexOf("props-changed"));
+    for (const observer of [seated, driver]) {
+      await person(observer, "old seat cleared", p => !p.sittingPropId, seated.id);
+      await person(observer, "driver detached", p => !p.vehicleId && !p.vehiclePropId, driver.id);
+    }
+  });
+
+  scenario("a wall edit during a drive keeps the driver and updates the observer's world", async office => {
+    const driver = await office.join("wall_driver", { x: -2.5, z: -10 });
+    const observer = await office.join("wall_observer", { x: -7, z: -15 });
+    const vehicle = await enter(driver);
+    const before = await person(observer, "driving before map edit", p => p.vehicleId === vehicle, driver.id);
+    const version = before.worldVersion;
+    const x = before.x;
+    let moveSeq = 1;
+    const press = () => driver.send("input", { x: -1, z: 0, moveSeq: moveSeq++ });
+    const moving = setInterval(press, INPUT_INTERVAL_MS);
+    try {
+      press();
+      await person(observer, "driver moving", p => p.x < x, driver.id);
+      await office.addWall();
+      await observer.message<{ configVersion: number }>("office-map", m => m.configVersion === 2);
+      const after = await person(observer, "observer sees the update", p => p.worldVersion !== version, driver.id);
+      assert.equal(after.vehicleId, vehicle);
+      const at = after.x;
+      await person(observer, "driver still moving", p => p.x < at && p.vehiclePropX === p.x, driver.id);
+    } finally {
+      clearInterval(moving);
+      driver.send("input", { x: 0, z: 0, moveSeq });
+    }
+  });
+
   scenario("two people want the same seat and exactly one sits", async office => {
     const left = await office.join("seat_left", { x: -2, z: 12 });
     const right = await office.join("seat_right", { x: 2, z: 12 });

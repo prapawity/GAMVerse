@@ -18,7 +18,20 @@ pub(crate) fn room_from_map(value: Value) -> (Room, mpsc::Receiver<Activity>) {
     let office = Uuid::try_parse(value["officeId"].as_str().unwrap()).unwrap();
     let (map, geometry) = map::parse(office, value).unwrap();
     let (activity, records) = mpsc::channel(8);
-    (Room { office, id: "room".into(), world: World::new(geometry), seats: Default::default(), map, capacity: 2, epoch_ms: 1000, activity }, records)
+    (
+        Room {
+            office,
+            id: "room".into(),
+            editor: None,
+            world: World::for_office(geometry, office.to_string(), 1000),
+            seats: Default::default(),
+            map,
+            capacity: 2,
+            epoch_ms: 1000,
+            activity,
+        },
+        records,
+    )
 }
 pub(crate) fn account(user: &str, role: Option<&str>) -> Account {
     Account {
@@ -357,7 +370,7 @@ async fn retirement_and_shutdown_dispose_unclaimed_journey_and_follow_results() 
     let b = room.enter(o, Some(account("bob", Some("user"))), 2, 2).unwrap();
     room.input(Input { session: a.clone(), line_id: line_a, frame: json!({"event":"auto-move","payload":{"x":-15,"z":-10}}) }, 5);
     room.input(Input { session: b.clone(), line_id: line_b, frame: json!({"event":"follow-player","payload":{"targetSessionId":a}}) }, 5);
-    // The actor takes the same close path on a stale map and on process stop.
+    // Process stop drains pending journeys and closes both lines.
     room.close(line::RESTART).await;
     assert_eq!(*first.close.borrow(), Some(line::RESTART));
     assert_eq!(*second.close.borrow(), Some(line::RESTART));
@@ -365,4 +378,23 @@ async fn retirement_and_shutdown_dispose_unclaimed_journey_and_follow_results() 
     assert_eq!(room.world.position(&a), None);
     assert_eq!(room.world.position(&b), None);
     assert!(room.world.take_directed().is_empty());
+}
+
+#[test]
+fn empty_room_owner_read_preserves_the_first_public_list() {
+    let (mut room, _records) = room();
+    room.world.private_owners(&Default::default(), 0);
+    room.world.refresh_voice(0);
+    // No envelope (including an invalid one) should reach the logger.
+    assert!(room.world.take_snapshots().is_empty());
+    room.broadcast();
+    room.tick(1);
+    let (_, mut rx, _, _) = join(&mut room, "alice");
+    let frames: Vec<_> = std::iter::from_fn(|| rx.packets.try_recv().ok()).filter_map(|p| decode_server(&p.bytes)).collect();
+    let first = frames.iter().find(|f| f["event"] == "public-conversations").unwrap();
+    let payload = &first["payload"];
+    assert_eq!(payload["officeId"], room.office.to_string());
+    assert!(payload["roomIncarnationId"].as_str().is_some_and(|s| !s.is_empty()));
+    assert_eq!(payload["revision"], 1);
+    assert_eq!(payload["conversations"], json!([]));
 }

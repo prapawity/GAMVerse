@@ -1,4 +1,6 @@
+mod assignment;
 mod conversations;
+mod desk;
 pub mod events;
 mod meet;
 mod proximity;
@@ -9,8 +11,11 @@ mod fields;
 mod finished;
 mod following;
 mod journeys;
+mod map_change;
+pub use map_change::{MapOccupants, PreparedMap};
 pub mod limits;
 mod notices;
+mod open;
 mod person;
 mod private_access;
 mod private_rooms;
@@ -40,6 +45,8 @@ pub const TICK_INTERVAL_MS: u64 = 50;
 const INPUT_TIMEOUT_MS: u64 = 450;
 pub struct World {
     pub map: Arc<FinishedMap>,
+    world_version: u8,
+    retired_maps: Vec<PreparedMap>,
     access: private_access::Access,
     searches: searches::Searches,
     talk: conversations::Conversations,
@@ -58,24 +65,6 @@ fn event(name: &str, payload: Value) -> Value {
     json!({"type":"event","event":name,"payload":payload})
 }
 impl World {
-    pub fn new(map: FinishedMap) -> Self {
-        Self {
-            access: private_access::Access::new(&map),
-            vehicles: vehicles::Vehicles::new(&map),
-            seats: seating::SeatIndex::new(&map),
-            ways: Default::default(),
-            map: Arc::new(map),
-            searches: Default::default(),
-            talk: Default::default(),
-            meets: Default::default(),
-            people: BTreeMap::new(),
-            roster: None,
-            broadcasts: Vec::new(),
-            directed: Vec::new(),
-            next_marker_ms: 0,
-            next_recovery_ms: 0,
-        }
-    }
     pub fn join(&mut self, id: &str, replace: Option<&str>, profile: &Value, options: &Value, _now_ms: u64) -> bool {
         if id.is_empty() || id.len() > SESSION_ID_BYTES {
             return false;

@@ -11,6 +11,7 @@ export type Person = Position & {
 /** The scenarios see only a browser's data. A different protocol can translate at this boundary. */
 export interface Connection {
   id: string;
+  receivedEvents(): readonly string[];
   person(id?: string): Person | undefined;
   send(event: string, payload: unknown): void;
   message<T>(event: string, accept?: (payload: T) => boolean): Promise<T>;
@@ -19,13 +20,19 @@ export interface Connection {
   leave(): Promise<void>;
 }
 export type OfficeLine = "colyseus" | "office-v1" | "rust";
-export type JoinTestOptions = { line?: OfficeLine; origin?: string; noCookie?: boolean };
+export type JoinTestOptions = { line?: OfficeLine; origin?: string; noCookie?: boolean; mapByHttp?: true };
 export interface Office {
   join(name: string, position?: Position, comeback?: boolean, options?: JoinTestOptions): Promise<Connection>;
   removeMember(name: string): Promise<void>;
   setRole(name: string, role: "admin" | "user"): Promise<void>;
   media(path: string, identity: string, body: Record<string, unknown>): Promise<{ status: number; body: unknown }>;
   addWall(): Promise<void>;
+  deskId(): Promise<string>;
+  deskFence(body: Record<string, unknown>): Promise<{ status: number; body: unknown }>;
+  assignDesk(owner: string): Promise<void>;
+  clearFurniture(): Promise<void>;
+  moveDecoration(): Promise<void>;
+  moveMeeting(): Promise<void>;
 }
 
 const LIMIT_MS = 10_000;

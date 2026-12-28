@@ -67,6 +67,30 @@ impl BlockerGrid {
         &self.blockers
     }
 
+    /// Replace one entry without rebuilding the other cells in a prepared map.
+    pub fn replace(&mut self, index: usize, next: Blocker) -> bool {
+        let Some(previous) = self.blockers.get_mut(index) else { return false };
+        let old = std::mem::replace(previous, next);
+        let next = &self.blockers[index];
+        let index = index as u32;
+        for x in cell(old.x - old.width / 2.)..=cell(old.x + old.width / 2.) {
+            for z in cell(old.z - old.depth / 2.)..=cell(old.z + old.depth / 2.) {
+                if let Some(indices) = self.cells.get_mut(&(x, z)) {
+                    indices.retain(|i| *i != index);
+                    if indices.is_empty() {
+                        self.cells.remove(&(x, z));
+                    }
+                }
+            }
+        }
+        for x in cell(next.x - next.width / 2.)..=cell(next.x + next.width / 2.) {
+            for z in cell(next.z - next.depth / 2.)..=cell(next.z + next.depth / 2.) {
+                self.cells.entry((x, z)).or_default().push(index);
+            }
+        }
+        true
+    }
+
     pub fn new(blockers: Vec<Blocker>) -> Self {
         let mut cells: HashMap<(i64, i64), Vec<u32>> = HashMap::new();
         for (index, blocker) in blockers.iter().enumerate() {
@@ -144,4 +168,33 @@ pub(crate) fn crosses(from: Position, to: Position, wall: &Blocker) -> bool {
     let (west, east) = between(from.x, to.x, wall.x, wall.width);
     let (north, south) = between(from.z, to.z, wall.z, wall.depth);
     west.max(north).max(0.0) <= east.min(south).min(1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replacing_a_blocker_matches_a_rebuilt_grid_across_old_and_new_cells() {
+        let mut blocks =
+            vec![Blocker { x: 0., z: 0., width: 3., depth: 2., ..Blocker::default() }, Blocker { x: -15., z: 8., width: 20., depth: 2., ..Blocker::default() }];
+        let mut grid = BlockerGrid::new(blocks.clone());
+        for step in 0..20 {
+            let index = step % 2;
+            blocks[index].x += 2.;
+            blocks[index].z -= 1.5;
+            blocks[index].width = 1. + step as f64;
+            assert!(grid.replace(index, blocks[index].clone()));
+            assert!(!grid.replace(blocks.len(), Blocker::default()));
+            let rebuilt = BlockerGrid::new(blocks.clone());
+            for x in -30..30 {
+                for z in -25..20 {
+                    let at = Position { x: x as f64 / 2., z: z as f64 / 2. };
+                    assert_eq!(grid.blocks(at, 0.25, None), rebuilt.blocks(at, 0.25, None));
+                    assert_eq!(grid.blocks_way(at, Position { x: -at.x, z: -at.z }), rebuilt.blocks_way(at, Position { x: -at.x, z: -at.z }));
+                }
+            }
+        }
+        assert_eq!(grid.blockers(), blocks);
+    }
 }

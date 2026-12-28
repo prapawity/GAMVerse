@@ -100,7 +100,7 @@ fn concurrent_seat_searches_compete_on_arrival_then_standing_frees_the_seat() {
 }
 
 #[test]
-fn a_seat_is_opt_in_and_refusals_and_deferred_desk_answers_keep_the_request() {
+fn a_seat_is_opt_in_and_refusals_keep_the_request() {
     let mut w = office();
     join(&mut w, "a", 0., 11.);
     w.event("a", "auto-move", &json!({"x":0,"z":10}), 0);
@@ -116,12 +116,6 @@ fn a_seat_is_opt_in_and_refusals_and_deferred_desk_answers_keep_the_request() {
             w.tick(now + 50);
         }
         assert_eq!(events(&mut w, "a", "auto-move-status"), [json!({"aim":"seat","requestId":"x","status":"unreachable","reason":reason})]);
-    }
-    for i in 0..9 {
-        let r = w.event("a", "return-to-desk", &json!({"deskId":"12345678-1234-4234-9234-123456789abc","requestId":"desk"}), 1000);
-        assert_eq!(r[0]["payload"]["status"], "unreachable");
-        assert_eq!(r[0]["payload"]["requestId"], "desk");
-        assert_eq!(r[0]["payload"]["message"], if i == 8 { "Desk lookup is busy. Try again shortly." } else { "Desk travel is unavailable." });
     }
 }
 

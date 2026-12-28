@@ -77,6 +77,7 @@ pub(super) struct Walk {
     index: usize,
     stalled: u8,
     pub revision: u64,
+    pub static_changed: bool,
 }
 pub(super) enum Step {
     Walking,
@@ -86,7 +87,7 @@ pub(super) enum Step {
 
 impl Walk {
     pub fn new(points: Vec<Position>, revision: u64) -> Self {
-        Self { points, index: 0, stalled: 0, revision }
+        Self { points, index: 0, stalled: 0, revision, static_changed: false }
     }
 
     pub fn remaining(&self) -> &[Position] {

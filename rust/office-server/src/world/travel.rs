@@ -62,14 +62,6 @@ impl World {
                 }
             }
             "vehicle" | "vehicle-interact" => self.vehicle_event(id, payload.get("propId").and_then(Value::as_str), name == "vehicle-interact"),
-            "return-to-desk" => {
-                let message = if p.teleport_limiter.admit(now) { "Desk travel is unavailable." } else { "Desk lookup is busy. Try again shortly." };
-                let mut reply = serde_json::json!({"status":"unreachable","message":message});
-                if let Some(r) = request {
-                    reply["requestId"] = r.into();
-                }
-                return vec![super::event("auto-move-status", reply)];
-            }
             // The retired rollingChair action always leaves the wire field false.
             _ => {}
         }

@@ -12,6 +12,7 @@ pub(super) enum JourneyStatus {
 }
 pub(super) enum Notice {
     Journey { aim: &'static str, request_id: Option<String>, name: Option<String>, status: JourneyStatus },
+    DeskCancelled(Option<String>),
     Follow { status: &'static str, target: String, name: Option<String> },
     Alert { follower: String, name: String },
     Ended { follower: String, reason: &'static str },
@@ -45,6 +46,13 @@ impl Notice {
                 }
                 if let Some(name) = name {
                     payload["name"] = name.into();
+                }
+                event("auto-move-status", payload)
+            }
+            Self::DeskCancelled(request_id) => {
+                let mut payload = json!({"status":"cancelled","aim":"desk","message":"The office desk map changed. Choose your desk again."});
+                if let Some(id) = request_id {
+                    payload["requestId"] = id.into();
                 }
                 event("auto-move-status", payload)
             }
@@ -86,6 +94,22 @@ impl World {
             self.approach_outcome(id, request_id.as_deref(), status);
         }
         self.directed.push((id.to_owned(), notice));
+    }
+    // Map edits that only relocate an occupant through collision publish
+    // spatial changes after the map. Access changes publish immediately.
+    pub fn before_map(&mut self, voice_changed: bool) -> Vec<(String, Value)> {
+        if voice_changed {
+            return self.take_directed();
+        }
+        let mut outgoing = Vec::new();
+        for (id, notice) in std::mem::take(&mut self.directed) {
+            if matches!(notice, Notice::Zone(..) | Notice::ZoneLocks(..) | Notice::Talk(super::conversations::TalkNotice::Presence { .. })) {
+                self.directed.push((id, notice));
+            } else {
+                outgoing.push((id, notice.frame(&self.map)));
+            }
+        }
+        outgoing
     }
     pub fn take_directed(&mut self) -> Vec<(String, Value)> {
         std::mem::take(&mut self.directed).into_iter().map(|(id, notice)| (id, notice.frame(&self.map))).collect()

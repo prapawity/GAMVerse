@@ -184,7 +184,7 @@ For a custom local hostname, set `DEV_HOST` in an ignored `.env` file and make t
 
 The realtime process reads `OFFICE_PROTOCOL` once at startup. Leave it unset for Colyseus. To try the version 1 WebSocket in one office, set it to that office's lowercase UUID. A comma-separated list selects several offices and `all` selects every office. An invalid list or more than 1,024 configured seats (three times `ROOM_MAX_CLIENTS`, including reservations) keeps everyone on Colyseus. Unset the variable and restart realtime to roll back.
 
-The experimental Rust realtime binary runs separately from Compose. For voice tests it reads `LIVEKIT_URL`, `LIVEKIT_INTERNAL_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Its `/health/ready` response includes voice availability. See [the Rust phase and local verification steps](PROJECT_DOCS.md#rust-realtime-server) for the PostgreSQL fixture, map exporter and performance tests.
+The experimental Rust realtime binary runs separately from Compose. It supports returning to a claimed desk and receiving map and furniture edits without reconnecting. For voice tests it reads `LIVEKIT_URL`, `LIVEKIT_INTERNAL_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Its `/health/ready` response includes voice availability. See [the Rust phase and local verification steps](PROJECT_DOCS.md#rust-realtime-server) for the PostgreSQL fixture, map exporter and performance tests.
 
 The page asks `GET /media/office-protocol/<officeId>` before joining. A version of 1 selects `/office-socket` on the realtime port. Both lines enter the same office using the existing sign-in cookie. If the preference request or the new connection fails, the page uses Colyseus. A refusal from the office applies to both lines.
 

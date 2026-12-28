@@ -22,6 +22,9 @@ pub(super) struct SeatIndex {
     large: Vec<usize>,
 }
 impl SeatIndex {
+    pub(super) fn index(&self, id: &str) -> Option<usize> {
+        self.ids.get(id).copied()
+    }
     pub fn new(map: &FinishedMap) -> Self {
         let mut index = Self::default();
         for (i, seat) in map.seats.iter().enumerate() {
@@ -103,9 +106,6 @@ impl World {
     }
 
     pub(super) fn scan_offers(&mut self, now: u64) {
-        if self.map.seats.is_empty() {
-            return;
-        }
         let occupied: HashSet<_> = self.people.values().filter(|p| p.online()).filter_map(|p| p.sitting.clone()).collect();
         for (id, p) in &mut self.people {
             if !p.available() {

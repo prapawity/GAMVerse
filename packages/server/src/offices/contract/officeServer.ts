@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { mock, type TestContext } from "node:test";
 import { defineServer, matchMaker } from "@colyseus/core";
-import { DEFAULT_CHARACTER_ID, OfficeState, ROOM_PROP_CATALOG, type OfficeJoinOptions } from "@gammyverse/shared";
+import { DEFAULT_CHARACTER_ID, OfficeState, ROOM_PROP_CATALOG, isRoomWallProp, type OfficeJoinOptions } from "@gammyverse/shared";
 import { RoomServiceClient } from "livekit-server-sdk";
 import { ContractTransport } from "./memorySocket.js";
 import { tokenHash } from "../../infra/tokenHash.js";
@@ -20,6 +20,8 @@ const TEST_PING_INTERVAL_MS = 250;
 const SESSION_LEFT_MS = 30 * 24 * 60 * 60 * 1000;
 const chair = ROOM_PROP_CATALOG.find(item => item.interaction === "sit")!;
 const car = ROOM_PROP_CATALOG.find(item => item.vehicleId)!;
+const decor = ROOM_PROP_CATALOG.find(item => !item.collision && !item.interaction && !item.vehicleId && !isRoomWallProp(item))!;
+export const decoration = { id: "decoration", asset: decor.asset, x: -20, z: -20, width: decor.width, depth: decor.depth, rotation: 0, collision: false };
 const wall = (id: string, x: number) => ({ id, axis: "vertical", x, z: 0, length: 8, thickness: 0.3, height: 2.4 });
 export function contractMap(version: number) {
   const prop = { width: 1, depth: 1, rotation: 0, collision: false };
@@ -75,11 +77,13 @@ type BrowserClient = InstanceType<typeof Client>;
 function connect(room: BrowserRoom, client: BrowserClient): TestConnection {
   room.reconnection.enabled = false; // Only dropAndReturn asks to reclaim a seat.
   const inbox: { event: string; payload: unknown }[] = [];
-  room.onMessage("*", (event, payload) => inbox.push({ event, payload }));
+  const history: string[] = [];
+  room.onMessage("*", (event, payload) => { history.push(event); inbox.push({ event, payload }); });
   let end: { code: number; reason: string } | undefined;
   room.onLeave((code, reason) => { end = { code, reason }; });
   return {
     id: room.sessionId,
+    receivedEvents: () => history,
     person: (id = room.sessionId) => room.state.players.get(id),
     send: (event, payload) => room.send(event, payload),
     message: <T>(event: string, accept?: (payload: T) => boolean) => observe(event, () => {
@@ -120,6 +124,9 @@ export async function startOfficeServer() {
     PGDATABASE: "office-contract-test", CLIENT_ORIGIN: ORIGIN,
     LIVEKIT_URL: "ws://127.0.0.1", LIVEKIT_API_KEY: "test", LIVEKIT_API_SECRET: "test",
   });
+  const { deskAssignmentControl } = await import("../../http/deskAssignmentControl.js");
+  const fenceToken = randomUUID();
+  const fenceHandler = deskAssignmentControl(fenceToken);
   const { database } = await import("../../infra/db.js");
   const { OfficeRoom, officeRoomDefinition } = await import("../OfficeRoom.js");
   const { conversationTokenEndpoint } = await import("../../entrypoints/conversationEndpoint.js");
@@ -136,6 +143,19 @@ export async function startOfficeServer() {
   const users = new Map<string, string>();
   const removed = new Set<string>();
   const changed = new Set<string>();
+  const deskOwners = new Map<string, string>();
+  const deskVersions = new Map<string, number>();
+  const cleared = new Set<string>();
+  const decorated = new Set<string>();
+  const movedMeetings = new Set<string>();
+  const versionOf = (id: string) => changed.has(id) || movedMeetings.has(id) ? 2 : 1;
+  const mapFor = (id: string) => {
+    const config = contractMap(changed.has(id) ? 2 : 1);
+    if (cleared.has(id)) config.layout.props = [];
+    if (decorated.has(id)) config.layout.props.push({ ...decoration });
+    if (movedMeetings.has(id)) Object.assign(config.layout.zones[0]!, { x: 22, z: 10 });
+    return config;
+  };
   const roles = new Map<string, "admin" | "user">();
   const role = (office: string, username: string) => ({ owner_username: "owner",
     membership_role: removed.has(office + username) || username === "visitor" ? null : roles.get(office + username) ?? "user" });
@@ -148,16 +168,22 @@ export async function startOfficeServer() {
     }
     if (sql.includes("AS membership_role")) return [role(values[0]!, values[1]!)];
     if (sql.includes("SELECT maps.config")) {
-      const version = changed.has(values[0]!) ? 2 : 1;
-      return [{ config: contractMap(version), config_version: version, desks_version: 0, layout_kind: "original" }];
+      const version = versionOf(values[0]!);
+      return [{ config: mapFor(values[0]!), config_version: version, desks_version: deskVersions.get(values[0]!) ?? 0, layout_kind: "original" }];
     }
+    if (sql.startsWith("SELECT config, config_version")) return [{ config: mapFor(values[0]!), config_version: versionOf(values[0]!) }];
+    if (sql.includes("SELECT 1 FROM app_offices")) return removed.has(values[0]! + values[1]!) ? [] : [{}];
+    if (sql.includes("FROM app_platform_feature_flags")) return [];
+    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql)) return [];
     if (sql.includes("INSERT INTO app_runtime_diagnostics")) return [];
     if (sql.includes("INSERT INTO app_office_chat_messages")) return [{ id: "1", created_at: new Date() }];
-    if (sql.includes("FROM app_office_desks")) return [{ id: "1", office_id: values[0], zone_id: "desk", owner_username: "desk_speaker" }];
+    if (sql.includes("FROM app_office_desks")) return [{ id: "00000000-0000-4000-8000-000000000001", office_id: values[0], zone_id: "desk", owner_username: deskOwners.get(values[0]!) ?? "desk_speaker" }];
     if (/app_office_desks|app_office_user_availability|app_office_activity|^UPDATE app_(users|offices)/.test(sql)) return [];
     throw new Error(`Unexpected database query: ${sql}`);
   }
-  mock.method(database!, "query", async (sql: string, values: string[]) => ({ rows: rows(sql, values) }));
+  const query = async (sql: string, values: string[] = []) => { const found = rows(sql, values); return { rows: found, rowCount: found.length }; };
+  mock.method(database!, "query", query);
+  mock.method(database!, "connect", async () => ({ query, release() {} }));
   mock.method(RoomServiceClient.prototype, "listParticipants", async () => []);
   mock.method(RoomServiceClient.prototype, "removeParticipant", async () => {});
   mock.method(RoomServiceClient.prototype, "deleteRoom", async () => {});
@@ -201,7 +227,7 @@ export async function startOfficeServer() {
           const token = randomUUID();
           users.set(tokenHash(token), name);
           const headers = { origin: testOptions.origin ?? ORIGIN, ...(!testOptions.noCookie && { cookie: "gv_session=" + token }) };
-          const options = { officeId, tab: randomUUID(), lastPosition, ...(comeback && { comeback: true as const }) };
+          const options = { officeId, tab: randomUUID(), lastPosition, mapByHttp: testOptions.mapByHttp, ...(comeback && { comeback: true as const }) };
           const client = new Client(url, { headers });
           const sdkJoin = () => memory
             ? matchMaker.joinOrCreate("office", options, { headers: new Headers(headers), ip: HOST })
@@ -238,6 +264,20 @@ export async function startOfficeServer() {
         async setRole(name, role) { roles.set(officeId + name, role); await OfficeRoom.recheckMember(name, officeId); },
         async removeMember(name) { removed.add(officeId + name); await OfficeRoom.recheckMember(name, officeId); },
         async addWall() { changed.add(officeId); await OfficeRoom.updateMap(officeId); },
+        async deskFence(body) {
+          let status = 200, result: unknown;
+          await fenceHandler({ body: { officeId, ...body }, header: () => fenceToken } as never, {
+            status(code: number) { status = code; return this; },
+            json(value: unknown) { result = value; return this; },
+            sendStatus(code: number) { status = code; },
+          } as never);
+          return { status, body: result };
+        },
+        async deskId() { return "00000000-0000-4000-8000-000000000001"; },
+        async assignDesk(owner) { deskOwners.set(officeId, owner); deskVersions.set(officeId, (deskVersions.get(officeId) ?? 0) + 1); await OfficeRoom.updateMap(officeId); },
+        async moveMeeting() { movedMeetings.add(officeId); await OfficeRoom.updateMap(officeId); },
+        async clearFurniture() { cleared.add(officeId); await OfficeRoom.updateMap(officeId); },
+        async moveDecoration() { decorated.add(officeId); await OfficeRoom.updateMap(officeId); },
       };
     },
   };

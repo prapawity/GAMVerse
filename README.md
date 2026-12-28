@@ -113,7 +113,7 @@ Use **Restore the layout before the last move** to review and undo the last chan
 - Release the last direction key to stop walking. Your avatar finishes the step smoothly. On a slow connection you may see a final adjustment as the office confirms where you stopped.
 - Person details use a nonmodal profile panel so viewing someone does not stop walking or automatic travel. Soft footstep sounds follow actual movement in both 2D and 3D; Settings → Sound → Ambient sounds controls footsteps and the vehicle engine together, and is on by default. Seated, driving, paused, hidden and deafened states remain silent for footsteps.
 - Follow shows who you're following and offers a Stop following button. Automatic follow uses the target's walking, riding or driving speed.
-- Hold Shift for 1.5× walking speed. Horse travel runs at 2× walking speed. Use Stop or a direction key to dismount. Arrival ends the ride automatically.
+- Hold Shift for 2× walking speed. Horse travel runs at 2× walking speed. Use Stop or a direction key to dismount. Arrival ends the ride automatically.
 - Open Menu near a seat or bed to sit or lie down. The same menu lets you stand up or claim an available desk.
 - Vehicle collision follows the model's driving size. Furniture and other props use their catalog collision dimensions independently of the editor's placement grid.
 - Small props can be placed and moved freely on tables and shelves using their own footprint.

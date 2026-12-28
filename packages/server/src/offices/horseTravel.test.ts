@@ -54,7 +54,7 @@ test("horse mounting waits for a real route and ends on arrival, cancellation or
   await kit.say("ann", "input", { x: 1, z: 0, sprint: false });
   const walkedFrom = player.x;
   await kit.tick();
-  assert.ok(Math.abs(sprintStep / (player.x - walkedFrom) - 1.5) < 1e-8);
+  assert.ok(Math.abs(sprintStep / (player.x - walkedFrom) - 2) < 1e-8);
   await kit.say("ann", "input", { x: 1, z: 0, sprint: "yes" });
   assert.equal(kit.internals.movementInputs.get("ann")!.sprint, false);
 }));

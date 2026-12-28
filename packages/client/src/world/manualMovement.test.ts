@@ -533,7 +533,7 @@ test("manual input dismounts the horse, honors sprint and preserves gestures thr
   chair.send(forward, 0);
   const walkingX = walk.draw(100).x;
   assert.ok(walkingX > 0);
-  assert.ok(Math.abs(legacyShift.draw(100).x - walkingX * 1.5) < 1e-9, "sprint matches the shared authoritative multiplier");
+  assert.ok(Math.abs(legacyShift.draw(100).x - walkingX * 2) < 1e-9, "sprint matches the shared authoritative multiplier");
   assert.ok(Math.abs(chair.draw(100).x - walkingX) < 1e-9, "manual input starts on-foot even before the dismount ACK");
   chair.send(stop, 120);
   const stopped = chair.draw(150);
@@ -907,6 +907,6 @@ test("changing Shift while holding one direction splits replay runs at the serve
   const h = office();
   h.send(forward, 0);
   h.send({ ...forward, sprint: true }, 100);
-  const expectedM = .1 * 6.3 + .05 * 6.3 * 1.5;
+  const expectedM = .1 * 6.3 + .05 * 6.3 * 2;
   assert.ok(Math.abs(h.draw(200).x - expectedM) < 1e-9);
 });

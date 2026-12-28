@@ -84,7 +84,7 @@ test("follow reports the target while routing and matches their horse and drivin
   const baseSpeed = internals.world.movementSpeed;
   assertStepSpeed(baseSpeed * 1.5);
   internals.movementInputs.set("target", { x: 1, z: 0, sprint: true, receivedAt: performance.now() });
-  assertStepSpeed(baseSpeed * 2.25);
+  assertStepSpeed(baseSpeed * 3);
   target.ridingHorse = true;
   assertStepSpeed(baseSpeed * 3);
   target.vehicleId = "test-vehicle";

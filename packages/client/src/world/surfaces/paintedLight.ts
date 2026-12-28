@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /** Light from the north-west and high up, so that shadows fall to the south-east as in the 2D sprites. */
-const SUN_DIRECTION = new THREE.Vector3(-0.42, 1, -0.34).normalize();
+export const SUN_DIRECTION = new THREE.Vector3(-0.42, 1, -0.34).normalize();
 const SUN_DISTANCE_M = 120;
 /** Ground in the sun shows its painted colour; in the shade the violet of the 2D shadows. */
 const SUN_INTENSITY = 1.75, SKY_INTENSITY = 1.57;

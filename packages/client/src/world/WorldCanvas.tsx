@@ -33,6 +33,8 @@ import { BoxModelInstances } from "./props/boxModelInstances";
 import { highestGround } from "./surfaces/highestGround";
 import { MapDoors } from "./surfaces/mapDoors";
 import { GroundFollower } from "./groundFollower";
+import { MovingShades } from "./surfaces/movingShades";
+import { shadeOfHorse, shadeOfPerson, shadeOfVehicle, shadowsWithout } from "./people/movingThingShades";
 import { dragStep, groundUnderRay } from "./surfaces/groundPicking";
 import { createCampusGround } from "./campus/campusGround";
 import { addCampusEditGuides } from "./campus/campusEditGuides";
@@ -462,7 +464,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
     const groundY = (x: number, z: number) => (campusOverviewRef.current ? layoutHeightAt(x - mapWorld.width / 2, z - mapWorld.depth / 2) : 0);
     const groundUnder = highestGround(roomLayout ?? null, layoutHeightAt);
     const standsAt = (prop: { x: number; z: number; elevation?: number }) => (prop.elevation ?? 0) + layoutHeightAt(prop.x, prop.z);
-    const climbing = new GroundFollower();
+    const climbing = new GroundFollower(), movingShades = new MovingShades(scene);
     const mapRaycaster = new THREE.Raycaster();
     const mapPointerNdc = new THREE.Vector2();
     const mapPointerPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -1600,6 +1602,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       }
 
       const resume3d = framePolicy.resumed3d;
+      movingShades.begin();
       let localVehicleMoving = false;
       for (const [id, player] of players) {
         const characterId = player.characterId || DEFAULT_CHARACTER_ID;
@@ -1792,6 +1795,8 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         avatar.rotation.y = pose.rotation;
         // Show the rider above the saddle on creature mounts.
         avatar.visible = !vehicleId || creatureDriverVisible(vehicleId);
+        const shadeGroundM = groundY(current.x, current.z), standsOnGround = !vehicleId && !sittingProp;
+        if (framePolicy.update3dPresentation && standsOnGround) movingShades.add(riding ? shadeOfHorse(current, shadeGroundM, player.rotation) : shadeOfPerson(current, shadeGroundM, avatar.position.y));
         const avatarModel = animation?.model;
         if (avatarModel) setGhostModelOpacity(avatarModel, ghostSessionIdsRef.current.has(id));
 
@@ -1831,8 +1836,11 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
           const targetVehicleRotation = player.rotation + (vehicleId.startsWith("vehicle-") && !boxModelFor(vehicleId) ? Math.PI : 0);
           vehicleRoot.rotation.y = vehicleRoot.userData.steered ? lerpAngle(vehicleRoot.rotation.y, targetVehicleRotation, blend) : targetVehicleRotation;
           vehicleRoot.userData.steered = true;
+          if (framePolicy.update3dPresentation) movingShades.add(shadeOfVehicle(vehicleRoot, shadeGroundM));
         }
       }
+      if (framePolicy.update3dPresentation) pets.shade(movingShades);
+      movingShades.end();
       updateVehicleEngineSound(Boolean(localPlayer?.vehicleId) && !creatureDriverVisible(localPlayer?.vehicleId), localVehicleMoving);
 
       for (const [id, avatar] of avatars) {
@@ -2147,6 +2155,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         const shadowsDue = renderer.shadowMap.enabled && now - lastShadowRefreshAtMs >= SHADOW_REFRESH_INTERVAL_MS;
         followView({ ground: mapGround, light: paintedLight }, currentLookTarget, camera.position, shadowsDue);
         if (shadowsDue) {
+          shadowsWithout(avatars, vehicleGroups, (id) => Boolean(players.get(id)?.sittingPropId));
           renderer.shadowMap.needsUpdate = true;
           lastShadowRefreshAtMs = now;
         }
@@ -2271,6 +2280,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       }
       propSyncRef.current = null;
       proximityDomes.dispose();
+      movingShades.dispose();
       releaseSceneRenderer(renderer);
       destinationBeacon.dispose();
       socialOverlay.dispose();

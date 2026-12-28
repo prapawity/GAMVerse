@@ -47,7 +47,8 @@ impl World {
             return false;
         }
         let from = person.position;
-        let rules = self.vehicles.rules(&self.map, None, false, false);
+        let mut rules = self.vehicles.rules(&self.map, None, false, false);
+        rules.access = &person.access;
         if rules.is_walkable(from) {
             return false;
         }

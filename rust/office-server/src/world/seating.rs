@@ -80,6 +80,13 @@ impl World {
         self.begin_journey(id, Aim::Seat { seat, known_prop }, request, now);
     }
 
+    pub(super) fn occupied_seat_indices(&self, id: &str) -> Vec<usize> {
+        self.people
+            .iter()
+            .filter(|(other, p)| other.as_str() != id && p.online())
+            .filter_map(|(_, p)| p.sitting.as_ref().and_then(|seat| self.seats.ids.get(seat).copied()))
+            .collect()
+    }
     pub(super) fn occupied(&self, id: &str, seat: &str) -> bool {
         self.people.iter().any(|(other, p)| other != id && p.online() && p.sitting.as_deref() == Some(seat))
     }

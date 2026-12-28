@@ -2,7 +2,9 @@ import type { Position } from "@gammyverse/shared";
 
 export type Person = Position & {
   username: string; presence: string; rotation: number; lastMoveSeq: number; worldVersion: number;
+  hasDetailedPosition: boolean; markerX: number; markerZ: number;
   sittingPropId: string; vehicleId: string; vehicleMode: string; vehiclePropId: string;
+  microphoneEnabled: boolean; cameraEnabled: boolean; screenShareEnabled: boolean;
   vehiclePropX: number; vehiclePropZ: number; vehiclePropRotation: number;
 };
 
@@ -21,6 +23,8 @@ export type JoinTestOptions = { line?: OfficeLine; origin?: string; noCookie?: b
 export interface Office {
   join(name: string, position?: Position, comeback?: boolean, options?: JoinTestOptions): Promise<Connection>;
   removeMember(name: string): Promise<void>;
+  setRole(name: string, role: "admin" | "user"): Promise<void>;
+  media(path: string, identity: string, body: Record<string, unknown>): Promise<{ status: number; body: unknown }>;
   addWall(): Promise<void>;
 }
 

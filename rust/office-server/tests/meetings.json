@@ -1,0 +1,2367 @@
+{
+  "recording": [
+    {
+      "name": "two agree and start then stop",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 0
+        },
+        {
+          "action": "consent",
+          "id": "b",
+          "accepted": true
+        },
+        {
+          "action": "started"
+        },
+        {
+          "action": "status",
+          "id": "b"
+        },
+        {
+          "action": "stop"
+        }
+      ],
+      "output": [
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "awaiting-consent",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "stopped"
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "stopped"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "one may record immediately",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a"
+          ],
+          "now": 0
+        },
+        {
+          "action": "started"
+        },
+        {
+          "action": "stop"
+        }
+      ],
+      "output": [
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 1
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 1
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "stopped"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "decline",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 0
+        },
+        {
+          "action": "consent",
+          "id": "b",
+          "accepted": false
+        },
+        {
+          "action": "status"
+        }
+      ],
+      "output": [
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "awaiting-consent",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "declined",
+              "declinedBy": "b"
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "declined",
+              "declinedBy": "b"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "none"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "pending member leaves",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b",
+            "c"
+          ],
+          "now": 0
+        },
+        {
+          "action": "consent",
+          "id": "b",
+          "accepted": true
+        },
+        {
+          "action": "left",
+          "id": "c"
+        },
+        {
+          "action": "started"
+        }
+      ],
+      "output": [
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "c",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "awaiting-consent",
+              "requesterName": "a",
+              "participantCount": 3
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "consent-progress",
+              "acceptedCount": 2,
+              "participantCount": 3
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "requester disconnects",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 0
+        },
+        {
+          "action": "disconnect"
+        },
+        {
+          "action": "status",
+          "id": "b"
+        }
+      ],
+      "output": [
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "awaiting-consent",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "cancelled"
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "cancelled"
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "none"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "new voice ends consent",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 0
+        },
+        {
+          "action": "arrived",
+          "id": "c"
+        },
+        {
+          "action": "status"
+        }
+      ],
+      "output": [
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "awaiting-consent",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "cancelled",
+              "message": "Somebody new entered. Ask everyone again to record."
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "cancelled",
+              "message": "Somebody new entered. Ask everyone again to record."
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "none"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "new voice ends recording",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 0
+        },
+        {
+          "action": "consent",
+          "id": "b",
+          "accepted": true
+        },
+        {
+          "action": "started"
+        },
+        {
+          "action": "arrived",
+          "id": "c"
+        }
+      ],
+      "output": [
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "awaiting-consent",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "cancelled",
+              "message": "Somebody new entered, so the recording ended. Ask everyone again to continue."
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "cancelled",
+              "message": "Somebody new entered, so the recording ended. Ask everyone again to continue."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "agreed voice returns",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 0
+        },
+        {
+          "action": "consent",
+          "id": "b",
+          "accepted": true
+        },
+        {
+          "action": "started"
+        },
+        {
+          "action": "left",
+          "id": "b"
+        },
+        {
+          "action": "arrived",
+          "id": "b"
+        },
+        {
+          "action": "status",
+          "id": "b"
+        }
+      ],
+      "output": [
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "awaiting-consent",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "recording",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "outsider status and duplicate consent",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 0
+        },
+        {
+          "action": "status",
+          "id": "c"
+        },
+        {
+          "action": "consent",
+          "id": "b",
+          "accepted": true
+        },
+        {
+          "action": "consent",
+          "id": "b",
+          "accepted": true
+        },
+        {
+          "action": "started",
+          "id": "b"
+        },
+        {
+          "action": "stop",
+          "id": "b"
+        }
+      ],
+      "output": [
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "awaiting-consent",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "c",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "none"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterSessionId": "a",
+              "status": "approved",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "report asks again",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 0
+        },
+        {
+          "action": "status",
+          "id": "b"
+        },
+        {
+          "action": "status"
+        }
+      ],
+      "output": [
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "awaiting-consent",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        },
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "consent-progress",
+              "acceptedCount": 1,
+              "participantCount": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "cooldown and concurrent request",
+      "commands": [
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 0
+        },
+        {
+          "action": "request",
+          "id": "a",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 0
+        },
+        {
+          "action": "request",
+          "id": "b",
+          "members": [
+            "a",
+            "b"
+          ],
+          "now": 4000
+        }
+      ],
+      "output": [
+        {
+          "id": "b",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-consent-request",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "requesterName": "a"
+            }
+          }
+        },
+        {
+          "id": "a",
+          "event": {
+            "type": "event",
+            "event": "meeting-recording-state",
+            "payload": {
+              "zoneId": "meeting",
+              "requestId": "recording-request-0001",
+              "status": "awaiting-consent",
+              "requesterName": "a",
+              "participantCount": 2
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "roomRoutes": {
+    "finished": {
+      "version": 2,
+      "officeId": "office",
+      "configVersion": 1,
+      "propsVersion": 1,
+      "desksVersion": 0,
+      "layoutKind": "original",
+      "appVersion": "1.2.1",
+      "dimensions": {
+        "width": 200,
+        "depth": 250
+      },
+      "playerRadius": 0.25,
+      "movementSpeed": 4.2,
+      "proximityRadius": 10,
+      "voiceFullVolumeRadius": 5,
+      "blockers": [
+        {
+          "x": 0,
+          "z": -125,
+          "width": 200,
+          "depth": 0.3
+        },
+        {
+          "x": 0,
+          "z": 125,
+          "width": 200,
+          "depth": 0.3
+        },
+        {
+          "x": -100,
+          "z": 0,
+          "width": 0.3,
+          "depth": 250
+        },
+        {
+          "x": 100,
+          "z": 0,
+          "width": 0.3,
+          "depth": 250
+        }
+      ],
+      "ghostBlockers": [
+        {
+          "x": 0,
+          "z": -125,
+          "width": 200,
+          "depth": 0.3
+        },
+        {
+          "x": 0,
+          "z": 125,
+          "width": 200,
+          "depth": 0.3
+        },
+        {
+          "x": -100,
+          "z": 0,
+          "width": 0.3,
+          "depth": 250
+        },
+        {
+          "x": 100,
+          "z": 0,
+          "width": 0.3,
+          "depth": 250
+        }
+      ],
+      "vehicleInteractionReachM": 3.6,
+      "seatOfferReachM": 1.5,
+      "vehicles": [],
+      "indoorVoiceAreas": [],
+      "zones": [
+        {
+          "id": "meeting",
+          "kind": "meeting",
+          "name": "Meeting",
+          "x": 0,
+          "z": 0,
+          "width": 4,
+          "depth": 4
+        }
+      ],
+      "seats": [
+        {
+          "id": "chair::seat:0",
+          "propId": "chair",
+          "x": 0,
+          "z": 0,
+          "rotation": 0,
+          "facing": 3.141592653589793,
+          "propX": 0,
+          "propZ": 0,
+          "width": 1,
+          "depth": 1,
+          "localX": 0,
+          "localZ": 0,
+          "bed": false,
+          "collisionWidth": 0.675,
+          "collisionDepth": 0.675,
+          "clearanceM": 0.2
+        }
+      ],
+      "spawnPoints": [
+        {
+          "x": 0,
+          "z": 0
+        },
+        {
+          "x": -3,
+          "z": 0
+        },
+        {
+          "x": 3,
+          "z": 0
+        },
+        {
+          "x": 0,
+          "z": -3
+        },
+        {
+          "x": 0,
+          "z": 3
+        }
+      ],
+      "ground": {
+        "widthPx": 6400,
+        "depthPx": 8000,
+        "pixelsPerMetre": 32,
+        "floors": []
+      },
+      "recoveryZones": [
+        {
+          "id": "meeting",
+          "kind": "meeting",
+          "x": 0,
+          "z": 0,
+          "width": 4,
+          "depth": 4
+        }
+      ],
+      "map": {
+        "config": {
+          "version": 1,
+          "layout": {
+            "version": 1,
+            "dimensions": {
+              "width": 20,
+              "depth": 20
+            },
+            "walls": [],
+            "doors": [],
+            "zones": [
+              {
+                "id": "meeting",
+                "name": "Meeting",
+                "kind": "meeting",
+                "color": "#ffffff",
+                "x": 0,
+                "z": 0,
+                "width": 4,
+                "depth": 4
+              }
+            ],
+            "props": [
+              {
+                "id": "chair",
+                "asset": "gv-chair-task-teal",
+                "x": 0,
+                "z": 0,
+                "width": 1,
+                "depth": 1,
+                "rotation": 0,
+                "collision": false
+              }
+            ]
+          }
+        },
+        "configVersion": 1,
+        "desksVersion": 1,
+        "revision": 0
+      }
+    },
+    "cases": [
+      {
+        "name": "room floor first",
+        "taken": [],
+        "occupiedSeatIds": [],
+        "start": {
+          "x": -6,
+          "z": 0
+        },
+        "result": {
+          "points": [
+            {
+              "x": 0,
+              "z": 0
+            }
+          ],
+          "destination": {
+            "x": 0,
+            "z": 0
+          }
+        }
+      },
+      {
+        "name": "full room uses seat",
+        "taken": [
+          {
+            "x": -2,
+            "z": -2
+          },
+          {
+            "x": -2,
+            "z": -1.6
+          },
+          {
+            "x": -2,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -2,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -2,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -2,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -2,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -2,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -2,
+            "z": 1.2
+          },
+          {
+            "x": -2,
+            "z": 1.6
+          },
+          {
+            "x": -2,
+            "z": 2
+          },
+          {
+            "x": -1.6,
+            "z": -2
+          },
+          {
+            "x": -1.6,
+            "z": -1.6
+          },
+          {
+            "x": -1.6,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -1.6,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -1.6,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -1.6,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -1.6,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -1.6,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -1.6,
+            "z": 1.2
+          },
+          {
+            "x": -1.6,
+            "z": 1.6
+          },
+          {
+            "x": -1.6,
+            "z": 2
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -2
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -1.6
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": 1.2
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": 1.6
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": 2
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -2
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -1.6
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": 1.2
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": 1.6
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": 2
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -2
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -1.6
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": 1.2
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": 1.6
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": 2
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -2
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -1.6
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": 1.2
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": 1.6
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": 2
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -2
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -1.6
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": 1.2
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": 1.6
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": 2
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -2
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -1.6
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": 1.2
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": 1.6
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": 2
+          },
+          {
+            "x": 1.2,
+            "z": -2
+          },
+          {
+            "x": 1.2,
+            "z": -1.6
+          },
+          {
+            "x": 1.2,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": 1.2,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": 1.2,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": 1.2,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": 1.2,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": 1.2,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": 1.2,
+            "z": 1.2
+          },
+          {
+            "x": 1.2,
+            "z": 1.6
+          },
+          {
+            "x": 1.2,
+            "z": 2
+          },
+          {
+            "x": 1.6,
+            "z": -2
+          },
+          {
+            "x": 1.6,
+            "z": -1.6
+          },
+          {
+            "x": 1.6,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": 1.6,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": 1.6,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": 1.6,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": 1.6,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": 1.6,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": 1.6,
+            "z": 1.2
+          },
+          {
+            "x": 1.6,
+            "z": 1.6
+          },
+          {
+            "x": 1.6,
+            "z": 2
+          },
+          {
+            "x": 2,
+            "z": -2
+          },
+          {
+            "x": 2,
+            "z": -1.6
+          },
+          {
+            "x": 2,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": 2,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": 2,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": 2,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": 2,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": 2,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": 2,
+            "z": 1.2
+          },
+          {
+            "x": 2,
+            "z": 1.6
+          },
+          {
+            "x": 2,
+            "z": 2
+          }
+        ],
+        "occupiedSeatIds": [],
+        "start": {
+          "x": -6,
+          "z": 0
+        },
+        "result": {
+          "points": [
+            {
+              "x": -0.6575,
+              "z": 0
+            }
+          ],
+          "destination": {
+            "x": -0.6575,
+            "z": 0
+          },
+          "propId": "chair::seat:0"
+        }
+      },
+      {
+        "name": "full room and seat occupied",
+        "taken": [
+          {
+            "x": -2,
+            "z": -2
+          },
+          {
+            "x": -2,
+            "z": -1.6
+          },
+          {
+            "x": -2,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -2,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -2,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -2,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -2,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -2,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -2,
+            "z": 1.2
+          },
+          {
+            "x": -2,
+            "z": 1.6
+          },
+          {
+            "x": -2,
+            "z": 2
+          },
+          {
+            "x": -1.6,
+            "z": -2
+          },
+          {
+            "x": -1.6,
+            "z": -1.6
+          },
+          {
+            "x": -1.6,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -1.6,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -1.6,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -1.6,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -1.6,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -1.6,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -1.6,
+            "z": 1.2
+          },
+          {
+            "x": -1.6,
+            "z": 1.6
+          },
+          {
+            "x": -1.6,
+            "z": 2
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -2
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -1.6
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": 1.2
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": 1.6
+          },
+          {
+            "x": -1.2000000000000002,
+            "z": 2
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -2
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -1.6
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": 1.2
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": 1.6
+          },
+          {
+            "x": -0.8000000000000002,
+            "z": 2
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -2
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -1.6
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": 1.2
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": 1.6
+          },
+          {
+            "x": -0.40000000000000013,
+            "z": 2
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -2
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -1.6
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": 1.2
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": 1.6
+          },
+          {
+            "x": -1.1102230246251565e-16,
+            "z": 2
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -2
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -1.6
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": 1.2
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": 1.6
+          },
+          {
+            "x": 0.3999999999999999,
+            "z": 2
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -2
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -1.6
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": 1.2
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": 1.6
+          },
+          {
+            "x": 0.7999999999999999,
+            "z": 2
+          },
+          {
+            "x": 1.2,
+            "z": -2
+          },
+          {
+            "x": 1.2,
+            "z": -1.6
+          },
+          {
+            "x": 1.2,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": 1.2,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": 1.2,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": 1.2,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": 1.2,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": 1.2,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": 1.2,
+            "z": 1.2
+          },
+          {
+            "x": 1.2,
+            "z": 1.6
+          },
+          {
+            "x": 1.2,
+            "z": 2
+          },
+          {
+            "x": 1.6,
+            "z": -2
+          },
+          {
+            "x": 1.6,
+            "z": -1.6
+          },
+          {
+            "x": 1.6,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": 1.6,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": 1.6,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": 1.6,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": 1.6,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": 1.6,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": 1.6,
+            "z": 1.2
+          },
+          {
+            "x": 1.6,
+            "z": 1.6
+          },
+          {
+            "x": 1.6,
+            "z": 2
+          },
+          {
+            "x": 2,
+            "z": -2
+          },
+          {
+            "x": 2,
+            "z": -1.6
+          },
+          {
+            "x": 2,
+            "z": -1.2000000000000002
+          },
+          {
+            "x": 2,
+            "z": -0.8000000000000002
+          },
+          {
+            "x": 2,
+            "z": -0.40000000000000013
+          },
+          {
+            "x": 2,
+            "z": -1.1102230246251565e-16
+          },
+          {
+            "x": 2,
+            "z": 0.3999999999999999
+          },
+          {
+            "x": 2,
+            "z": 0.7999999999999999
+          },
+          {
+            "x": 2,
+            "z": 1.2
+          },
+          {
+            "x": 2,
+            "z": 1.6
+          },
+          {
+            "x": 2,
+            "z": 2
+          }
+        ],
+        "occupiedSeatIds": [
+          "chair::seat:0"
+        ],
+        "start": {
+          "x": -6,
+          "z": 0
+        },
+        "result": {
+          "points": null,
+          "reason": "no-space"
+        }
+      }
+    ]
+  }
+}

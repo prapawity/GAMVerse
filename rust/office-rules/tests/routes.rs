@@ -87,6 +87,7 @@ fn typescript_route_corpus() {
                 "place" => Goal::Place(pos(&q[5..])),
                 "beside" => Goal::Beside(pos(&q[5..])),
                 "restroom" => Goal::Restroom,
+                "room" => Goal::Room(zones.iter().position(|z| z.id == q[5]).unwrap()),
                 _ => panic!(),
             };
             if goal == Goal::Restroom {

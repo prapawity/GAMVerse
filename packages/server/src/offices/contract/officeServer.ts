@@ -28,7 +28,8 @@ export function contractMap(version: number) {
     walls: version === 1 ? [wall("east", 3)] : [wall("east", 3), wall("west", -3)],
     props: [{ ...prop, id: "seat", asset: chair.asset, x: 0, z: 10 },
       { ...prop, id: "car", asset: car.asset, x: 0, z: -10, collision: true }],
-    zones: [{ id: "studio", kind: "meeting", name: "Studio", x: 12, z: 0, width: 6, depth: 6, color: "#ffffff" }],
+    zones: [{ id: "studio", kind: "meeting", name: "Studio", x: 12, z: 0, width: 6, depth: 6, color: "#ffffff" },
+      { id: "desk", kind: "private", name: "Personal desk", x: 24, z: -24, width: 6, depth: 6, color: "#ffffff", ownerUsername: "desk_speaker" }],
   } };
 }
 
@@ -121,11 +122,23 @@ export async function startOfficeServer() {
   });
   const { database } = await import("../../infra/db.js");
   const { OfficeRoom, officeRoomDefinition } = await import("../OfficeRoom.js");
+  const { conversationTokenEndpoint } = await import("../../entrypoints/conversationEndpoint.js");
+  const { spotlightTokenEndpoint } = await import("../../entrypoints/spotlightEndpoint.js");
+  const { mediaModerationEndpoint } = await import("../../entrypoints/mediaModerationEndpoint.js");
+  const { connectionCheckEndpoint } = await import("../../entrypoints/connectionCheckEndpoint.js");
+  const { voiceProblemEndpoint } = await import("../../entrypoints/voiceProblemEndpoint.js");
+  const mediaEndpoints = new Map([
+    ["proximity-token", conversationTokenEndpoint("proximity")], ["meeting-token", conversationTokenEndpoint("meeting")],
+    ["private-token", conversationTokenEndpoint("private")], ["spotlight-token", spotlightTokenEndpoint],
+    ["moderate", mediaModerationEndpoint], ["check", connectionCheckEndpoint()], ["problem", voiceProblemEndpoint()],
+  ]);
+
   const users = new Map<string, string>();
   const removed = new Set<string>();
   const changed = new Set<string>();
+  const roles = new Map<string, "admin" | "user">();
   const role = (office: string, username: string) => ({ owner_username: "owner",
-    membership_role: removed.has(office + username) || username === "visitor" ? null : "user" });
+    membership_role: removed.has(office + username) || username === "visitor" ? null : roles.get(office + username) ?? "user" });
   function rows(sql: string, values: string[]) {
     if (sql.includes("SELECT sessions.token_hash")) return [...users].map(([token_hash, username]) =>
       ({ token_hash, username, ...role(values[0]!, username) }));
@@ -138,7 +151,9 @@ export async function startOfficeServer() {
       const version = changed.has(values[0]!) ? 2 : 1;
       return [{ config: contractMap(version), config_version: version, desks_version: 0, layout_kind: "original" }];
     }
+    if (sql.includes("INSERT INTO app_runtime_diagnostics")) return [];
     if (sql.includes("INSERT INTO app_office_chat_messages")) return [{ id: "1", created_at: new Date() }];
+    if (sql.includes("FROM app_office_desks")) return [{ id: "1", office_id: values[0], zone_id: "desk", owner_username: "desk_speaker" }];
     if (/app_office_desks|app_office_user_availability|app_office_activity|^UPDATE app_(users|offices)/.test(sql)) return [];
     throw new Error(`Unexpected database query: ${sql}`);
   }
@@ -179,6 +194,7 @@ export async function startOfficeServer() {
     office(t: TestContext, defaultLine: OfficeLine = "colyseus"): Office {
       const officeId = randomUUID();
       const people: Connection[] = [];
+      const cookies = new Map<string, string>();
       t.after(async () => { await Promise.all(people.map(person => person.leave())); });
       return {
         async join(name, lastPosition, comeback, testOptions = {}) {
@@ -196,10 +212,30 @@ export async function startOfficeServer() {
             : sdkJoin().then(room => connect(room, client));
           const line = await bounded(joining, "join", line => { void line.leave(); });
           people.push(line);
+          cookies.set(name, token);
+          cookies.set(line.id, token);
           await observe("own avatar", () => line.person()?.presence === "online" ? line.person() : undefined);
           return line;
         },
         // The same two notifications the API sends after a committed change. All assertions use the socket.
+        async media(path, identity, body) {
+          let status = 200, result: unknown;
+          const handler = mediaEndpoints.get(path);
+          if (!handler) throw new Error("Unknown media test endpoint");
+          const token = cookies.get(identity);
+          const response = {
+            status(code: number) { status = code; return this; },
+            json(value: unknown) { result = value; return this; },
+            setHeader() {},
+            clearCookie() { return this; },
+            cookie() { return this; },
+            send(value: Buffer) { result = value; },
+            sendStatus(code: number) { status = code; },
+          };
+          await handler({ headers: {}, method: "POST", path: `/media/${path}`, params: {}, on() {}, destroy() {}, body: path === "problem" ? body : { officeId, ...body }, header: (name: string) => name.toLowerCase() === "cookie" && token ? `gv_session=${token}` : undefined }, response);
+          return { status, body: result };
+        },
+        async setRole(name, role) { roles.set(officeId + name, role); await OfficeRoom.recheckMember(name, officeId); },
         async removeMember(name) { removed.add(officeId + name); await OfficeRoom.recheckMember(name, officeId); },
         async addWall() { changed.add(officeId); await OfficeRoom.updateMap(officeId); },
       };

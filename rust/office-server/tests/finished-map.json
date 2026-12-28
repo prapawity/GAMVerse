@@ -81,6 +81,7 @@
   "vehicleInteractionReachM": 3.6,
   "seatOfferReachM": 1.5,
   "vehicles": [],
+  "indoorVoiceAreas": [],
   "zones": [
     {
       "id": "studio",

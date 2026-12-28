@@ -120,7 +120,7 @@ function partitionRooms(layout: RoomLayout, rooms: Room[]) {
   return rooms;
 }
 
-function voiceAreas(layout: RoomLayout) {
+export function voiceAreas(layout: RoomLayout) {
   const rooms = partitionRooms(layout, roomsOf(layout));
   const ids = buildings(layout, rooms);
   return [

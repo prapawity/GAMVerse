@@ -192,9 +192,10 @@ impl World {
         let Some(p) = self.people.get(id) else { return false };
         let Some(v) = p.mount.driver().and_then(|i| self.map.vehicles.get(i)) else { return false };
         // Land as a pedestrian. Keep the own-prop exclusion even for the
-        // fallback spawn search. All accessible rooms are currently unlocked.
+        // fallback spawn search, with this person's current access restrictions.
         let mut rules = self.vehicles.rules(&self.map, None, false, false);
         rules.own_vehicle = Some(&v.id);
+        rules.access = &p.access;
         let size = footprint(v.width, v.depth, p.rotation);
         let exit = exit_position(p.position, Some(size), &rules, &self.map.ghost).or_else(|| {
             let occupied: Vec<_> = self.people.iter().filter(|(other, _)| other.as_str() != id).map(|(_, p)| p.position).collect();

@@ -1,4 +1,10 @@
+mod conversations;
 pub mod events;
+mod meet;
+mod proximity;
+mod voice;
+pub use proximity::{PAIR_CHECKS, POSSIBLE_PAIRS};
+pub use voice::{VoiceGrant, VoiceJob};
 mod fields;
 mod finished;
 mod following;
@@ -6,6 +12,8 @@ mod journeys;
 pub mod limits;
 mod notices;
 mod person;
+mod private_access;
+mod private_rooms;
 mod progress;
 mod projection;
 mod recovery;
@@ -21,7 +29,7 @@ mod way_checks;
 use crate::protocol::{MAX_PEOPLE, SESSION_ID_BYTES};
 pub use finished::FinishedMap;
 use notices::Notice;
-use office_rules::{Position, zones::zone_at};
+use office_rules::Position;
 use person::{Person, Pose};
 pub use projection::{Projection, Snapshot};
 use serde_json::{Value, json};
@@ -32,7 +40,10 @@ pub const TICK_INTERVAL_MS: u64 = 50;
 const INPUT_TIMEOUT_MS: u64 = 450;
 pub struct World {
     pub map: Arc<FinishedMap>,
+    access: private_access::Access,
     searches: searches::Searches,
+    talk: conversations::Conversations,
+    meets: meet::MeetState,
     vehicles: vehicles::Vehicles,
     seats: seating::SeatIndex,
     ways: way_checks::WayChecks,
@@ -49,11 +60,14 @@ fn event(name: &str, payload: Value) -> Value {
 impl World {
     pub fn new(map: FinishedMap) -> Self {
         Self {
+            access: private_access::Access::new(&map),
             vehicles: vehicles::Vehicles::new(&map),
             seats: seating::SeatIndex::new(&map),
             ways: Default::default(),
             map: Arc::new(map),
             searches: Default::default(),
+            talk: Default::default(),
+            meets: Default::default(),
             people: BTreeMap::new(),
             roster: None,
             broadcasts: Vec::new(),
@@ -76,11 +90,7 @@ impl World {
         });
         let occupied: Vec<_> = self.people.iter().filter(|(other, _)| Some(other.as_str()) != replace).map(|(_, p)| p.position).collect();
         let grid = self.vehicles.arrival(&self.map, replace.and_then(|old| self.people.get(old)));
-        let rules = vehicles::travel_rules(&self.map, grid.as_deref(), None, false, false);
-        let Some(at) = self.spawn(preferred, &occupied, rules) else {
-            return false;
-        };
-        let Some(person) = Person::new(profile, at) else { return false };
+        let Some(person) = self.spawn_person(id, profile, preferred, &occupied, grid.as_deref()) else { return false };
         if let Some(id) = replace {
             self.remove(id);
         }
@@ -89,6 +99,8 @@ impl World {
         true
     }
     pub fn remove(&mut self, id: &str) {
+        self.private_remove(id, false);
+        self.forget_talk(id);
         self.depart(id);
         if let Some(p) = self.people.remove(id) {
             self.vehicles.release(&self.map, &p.mount);
@@ -106,6 +118,8 @@ impl World {
     }
     pub fn away(&mut self, id: &str) {
         self.drop_input(id);
+        self.meet_depart(id);
+        self.private_remove(id, true);
         if let Some(p) = self.people.get_mut(id) {
             p.presence = "away";
         }
@@ -130,6 +144,8 @@ impl World {
         p.ghost = false;
         p.last_jump_ms = None;
         p.last_hint_ms = None;
+        self.access.overlay_dirty = true;
+        self.refresh_private_overlays();
         self.free_near(id);
         self.broadcast(event("ghost-mode-status", json!({"sessionId":id,"enabled":false})));
         true
@@ -159,50 +175,6 @@ impl World {
     pub fn position(&self, id: &str) -> Option<(f64, f64)> {
         self.people.get(id).map(|p| (p.position.x, p.position.z))
     }
-    pub fn event(&mut self, id: &str, name: &str, payload: &Value, now_ms: u64) -> Vec<Value> {
-        let Some(p) = self.people.get_mut(id) else {
-            return vec![];
-        };
-        if name == "request-spatial-state" {
-            let current = zone_at(p.position, &self.map.zones, p.zone_id.as_deref());
-            return vec![Notice::Zone(current.map(|z| z.id.clone())).frame(&self.map)];
-        }
-        if matches!(name, "return-to-desk" | "stand" | "sit" | "rollingChair" | "vehicle" | "vehicle-interact") {
-            return self.interaction(id, name, payload, now_ms);
-        }
-        match name {
-            "input" if p.available() && crate::protocol::valid_event(name, payload, true) => {
-                if p.manual_input(payload, now_ms) {
-                    self.stop_travel(id, true);
-                }
-            }
-            "jump" if payload == true && p.can_jump(now_ms) => {
-                p.last_jump_ms = Some(now_ms);
-                self.broadcast(event("player-jump", json!({"sessionId":id})));
-            }
-            "ghost-mode" => {
-                let Some(enabled) = payload.get("enabled").and_then(Value::as_bool) else {
-                    return vec![];
-                };
-                p.ghost = enabled;
-                if enabled {
-                    self.stop_travel(id, true);
-                } else {
-                    self.free_near(id);
-                }
-                self.broadcast(event("ghost-mode-status", json!({"sessionId":id,"enabled":enabled})));
-            }
-            "auto-move" | "auto-move-to-player" | "auto-move-to-restroom" | "auto-move-cancel" | "follow-player" | "follow-stop" | "follow-cancel" => {
-                if crate::protocol::valid_event(name, payload, true) {
-                    self.travel_event(id, name, payload, now_ms);
-                } else if name.starts_with("auto-move") {
-                    return vec![event("auto-move-status", json!({"status":"unreachable"}))];
-                }
-            }
-            _ => {}
-        }
-        vec![]
-    }
     fn broadcast(&mut self, frame: Value) {
         // The owner drains after each command. If misused, drop the newest transient signal.
         if self.broadcasts.len() < 1024 {
@@ -211,19 +183,5 @@ impl World {
     }
     pub fn take_broadcasts(&mut self) -> Vec<Value> {
         std::mem::take(&mut self.broadcasts)
-    }
-    pub fn standing(&self) -> Value {
-        let mut names = BTreeMap::new();
-        let mut people = Vec::new();
-        for person in self.people.values().filter(|p| p.online()) {
-            let username = person.profile.username.as_str();
-            names.insert(username, person.profile.display_name.as_str());
-            if !person.ghost {
-                people.push(json!({"username":username,"x":person.position.x,"z":person.position.z}));
-            }
-        }
-        let mut names: Vec<_> = names.values().copied().collect();
-        names.sort_unstable();
-        json!({"names":names,"people":people})
     }
 }

@@ -38,6 +38,7 @@ impl World {
         // Static legs were checked on the worker. A changed first link has
         // already been rejoined against both layers by Pending::poll.
         rules.fixed = &empty;
+        rules.access = &p.access;
         walkable_length(p.position, points, &rules, &|| false).is_some()
     }
     pub(super) fn poll_route(&mut self, id: &str, pending: &mut Pending) -> Option<Answer> {
@@ -46,7 +47,8 @@ impl World {
             return None;
         }
         let p = &self.people[id];
-        let rules = self.vehicles.rules(&self.map, p.mount.driver(), false, false);
+        let mut rules = self.vehicles.rules(&self.map, p.mount.driver(), false, false);
+        rules.access = &p.access;
         let answer = pending.poll(&self.map, p.position, rules)?;
         if dirty
             && let Answer::Found(route, _) = &answer

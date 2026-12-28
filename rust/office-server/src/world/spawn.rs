@@ -1,6 +1,8 @@
-use super::World;
+use super::{Person, Pose, World};
 use office_rules::{Position, arrival::can_walk_away, collision::World as Rules, js_math::hypot};
+use serde_json::Value;
 use std::collections::HashSet;
+use std::sync::Arc;
 const LARGE_WORLD_WIDTH_M: f64 = 30.0;
 const LARGE_SPAWN_STEP_M: f64 = 2.2;
 const SMALL_SPAWN_STEP_M: f64 = 0.94;
@@ -9,6 +11,27 @@ const MIN_SPAWN_SEPARATION_M: f64 = 0.9;
 const MAX_CLOSED_PLACES: usize = 20_000;
 
 impl World {
+    pub(super) fn spawn_person(
+        &self,
+        id: &str,
+        profile: &Value,
+        preferred: Option<Position>,
+        occupied: &[Position],
+        grid: Option<&office_rules::collision::BlockerGrid>,
+    ) -> Option<Person> {
+        let mut person = Person::new(profile, Position { x: 0., z: 0. })?;
+        person.access = Arc::from(
+            self.access.zones.values().filter(|z| z.locked && !z.can_enter(id, &person, self.access.now_ms)).map(|z| z.blocker()).collect::<Vec<_>>(),
+        );
+        let mut rules = super::vehicles::travel_rules(&self.map, grid, None, false, false);
+        rules.access = &person.access;
+        let at = self.spawn(preferred, occupied, rules)?;
+        person.position = at;
+        person.marker = Pose::new(at, 0.);
+        person.vehicle = person.marker;
+        Some(person)
+    }
+
     pub(super) fn spawn(&self, preferred: Option<Position>, occupied: &[Position], rules: Rules) -> Option<Position> {
         let available = |p: Position| {
             (p.x as f32).is_finite()

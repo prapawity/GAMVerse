@@ -31,6 +31,7 @@ const SPOT_REACH_M: f64 = 3.;
 pub(super) enum Aim {
     Place { at: Position, double: bool },
     Person(String),
+    Room(String),
     Restroom,
     Seat { seat: Option<usize>, known_prop: bool },
 }
@@ -38,7 +39,7 @@ pub(super) enum Aim {
 pub(super) struct Journey {
     aim: Aim,
     name: Option<String>,
-    request_id: Option<String>,
+    pub(super) request_id: Option<String>,
     started: u64,
     patience: u64,
     retry: Option<u64>,
@@ -53,6 +54,9 @@ pub(super) struct Journey {
 }
 
 impl World {
+    pub(super) fn begin_room_journey(&mut self, id: &str, zone: &str, request_id: Option<String>, now: u64) {
+        self.begin_journey(id, Aim::Room(zone.to_owned()), request_id, now);
+    }
     pub(super) fn begin_journey(&mut self, id: &str, aim: Aim, request_id: Option<String>, now: u64) {
         self.stop_travel(id, false);
         let name = match &aim {
@@ -79,7 +83,7 @@ impl World {
             self.tell(id, j.notice(JourneyStatus::Refused(reason)));
             return;
         }
-        if matches!(j.aim, Aim::Seat { .. } | Aim::Restroom) && self.people[id].mount.driving() && !self.exit_vehicle(id) {
+        if matches!(j.aim, Aim::Seat { .. } | Aim::Restroom | Aim::Room(_)) && self.people[id].mount.driving() && !self.exit_vehicle(id) {
             self.tell(id, j.notice(JourneyStatus::Refused("in-the-way")));
             return;
         }
@@ -111,6 +115,7 @@ impl Journey {
         let aim = match self.aim {
             Aim::Place { .. } => "place",
             Aim::Person(_) => "person",
+            Aim::Room(_) => "room",
             Aim::Restroom => "restroom",
             Aim::Seat { .. } => "seat",
         };
@@ -118,7 +123,21 @@ impl Journey {
     }
 
     fn refusal(&self, world: &World, id: &str) -> Option<&'static str> {
+        let destination_zone = match &self.aim {
+            Aim::Place { at, .. } => zone_at(*at, &world.map.zones, None),
+            Aim::Person(other) => world.target(other).and_then(|p| zone_at(p.position, &world.map.zones, None)),
+            Aim::Seat { seat: Some(index), .. } => world.map.seats.get(*index).and_then(|s| zone_at(s.prop, &world.map.zones, None)),
+            Aim::Room(zone) => world.map.zones.iter().find(|z| z.id == *zone),
+            _ => None,
+        };
+        if let Some(zone) = destination_zone
+            && !world.room_may_enter(id, &zone.id)
+            && zone_at(world.people[id].position, &world.map.zones, None).is_none_or(|current| current.id != zone.id)
+        {
+            return Some("locked");
+        }
         match &self.aim {
+            Aim::Room(room) if !world.map.zones.iter().any(|z| &z.id == room) => Some("no-way"),
             Aim::Person(other) if id == other || world.target(other).is_none() => Some("person-left"),
             Aim::Seat { seat: None, known_prop: false } => Some("seat-taken"),
             Aim::Restroom if world.people[id].profile.status != "toilet" || world.map.restrooms.is_empty() => Some("no-way"),
@@ -137,6 +156,10 @@ impl Journey {
         let goal = match &self.aim {
             Aim::Place { at, .. } => Goal::Place(*at),
             Aim::Restroom => Goal::Restroom,
+            Aim::Room(room) => {
+                let Some(index) = world.map.zones.iter().position(|z| &z.id == room) else { return };
+                Goal::Room(index)
+            }
             Aim::Seat { seat: None, .. } => Goal::UnmatchedSeat,
             Aim::Seat { seat: Some(index), .. } => {
                 let Some(s) = world.map.seats.get(*index) else { return };
@@ -156,8 +179,10 @@ impl Journey {
                 &world.map,
                 id,
                 Request {
+                    occupied_seats: world.occupied_seat_indices(id),
                     driver,
                     overlay: world.vehicles.grid.clone(),
+                    access: world.people[id].access.clone(),
                     revision: world.vehicles.revision,
                     start,
                     goal,
@@ -175,6 +200,7 @@ impl Journey {
         let at = world.people[id].position;
         let dest = route.destination;
         if !matches!(self.aim, Aim::Seat { .. })
+            && route.seat.is_none()
             && world.people.iter().any(|(other, p)| other != id && p.online() && distance(p.reserved(), dest) < PERSON_SPACING_M)
         {
             // Simultaneous searches can reserve the same place. Only the last
@@ -186,8 +212,10 @@ impl Journey {
                     &world.map,
                     id,
                     Request {
+                        occupied_seats: world.occupied_seat_indices(id),
                         driver: world.people[id].mount.driver(),
                         overlay: world.vehicles.grid.clone(),
+                        access: world.people[id].access.clone(),
                         revision: world.vehicles.revision,
                         start: at,
                         goal,
@@ -287,9 +315,9 @@ impl Journey {
                 Answer::Refused(reason) => return Some(JourneyStatus::Refused(reason.as_str())),
                 Answer::Retry | Answer::Unavailable => self.retry = Some(now.saturating_add(SEARCH_RETRY_MS)),
                 Answer::Free(place) => {
-                    if world.vehicles.rules(&world.map, None, false, false).is_walkable(place)
-                        && world.people.iter().all(|(other, p)| other == id || distance(p.position, place) >= PERSON_SPACING_M)
-                    {
+                    let mut rules = world.vehicles.rules(&world.map, None, false, false);
+                    rules.access = &world.people[id].access;
+                    if rules.is_walkable(place) && world.people.iter().all(|(other, p)| other == id || distance(p.position, place) >= PERSON_SPACING_M) {
                         world.people.get_mut(id)?.position = place;
                         if world.people[id].sitting.is_none() {
                             world.tell(id, Notice::MovedAside("shut-in"));
@@ -311,6 +339,8 @@ impl Journey {
         if let Some(walk) = &mut self.walk {
             let mut rules = world.vehicles.rules(&world.map, world.people[id].mount.driver(), false, false);
             rules.speed_mps = self.speed_mps;
+            let access = world.people[id].access.clone();
+            rules.access = &access;
             let player = world.people.get_mut(id)?;
             player.input = None;
             let step = walk.advance(player, rules);
@@ -366,7 +396,8 @@ pub(super) fn adjust_spot(map: &FinishedMap, request: &Request, route: &Route, c
     let original = room(dest);
     let prefix = &route.points[..route.points.len().saturating_sub(1)];
     let from = prefix.last().copied().unwrap_or(request.start);
-    let rules = super::vehicles::travel_rules(map, request.overlay.as_deref(), request.driver, false, false);
+    let mut rules = super::vehicles::travel_rules(map, request.overlay.as_deref(), request.driver, false, false);
+    rules.access = &request.access;
     let mut reach = SPOT_STEP_M;
     while reach <= SPOT_REACH_M {
         let count = (std::f64::consts::TAU * reach / SPOT_STEP_M).ceil() as usize;
@@ -385,7 +416,7 @@ pub(super) fn adjust_spot(map: &FinishedMap, request: &Request, route: &Route, c
             {
                 let mut points = prefix.to_vec();
                 points.push(at);
-                return Some(Route { points, destination: at });
+                return Some(Route { points, destination: at, seat: route.seat });
             }
         }
         reach += SPOT_STEP_M;

@@ -12,10 +12,10 @@ fn map() -> FinishedMap {
         "zones":[{"id":"meeting","kind":"meeting","name":"Meeting","x":12,"z":0,"width":6,"depth":6}],"seats":[],"ground":{"widthPx":19200,"depthPx":19200,"pixelsPerMetre":32,"floors":[]},"recoveryZones":[],"spawnPoints":[{"x":0,"z":0}]}))
     .unwrap_or_else(|| unreachable!("test fixture"))
 }
-fn world() -> World {
+pub(super) fn world() -> World {
     World::new(map())
 }
-fn join(world: &mut World, id: &str, x: f64, z: f64) {
+pub(super) fn join(world: &mut World, id: &str, x: f64, z: f64) {
     assert!(world.join(
         id,
         None,
@@ -379,5 +379,6 @@ fn a_patch_removes_departures_before_reusing_observer_slots_in_reverse_order() {
 
 mod projection;
 
+mod conversations;
 mod interactions;
 mod travel;

@@ -9,7 +9,7 @@ import {
 import { farthestTalkM, searchJourney, type JourneyGoal } from "../src/offices/journeySearch.js";
 import type { RouteSearchSnapshot } from "../src/offices/routeSearchProtocol.js";
 
-type Query = { name: string; from: Position; goal: Extract<JourneyGoal, { kind: "place" | "beside" | "restroom" }>; taken?: Position[] };
+type Query = { name: string; from: Position; goal: Extract<JourneyGoal, { kind: "place" | "beside" | "restroom" | "room" }>; taken?: Position[] };
 type Scene = { name: string; world: WorldConfig; zones: RoomLayoutZone[]; queries: Query[] };
 const point = (x: number, z: number): Position => ({ x, z });
 const wall = (x: number, z: number, width: number, depth: number): Blocker => ({ x, z, width, depth });
@@ -58,6 +58,9 @@ function scenes(): Scene[] {
     ], [near]),
     scene("foreign-room", [], [
       to("prefer-around-room", point(-8, 0), point(8, 0)), beside("person-in-room", point(-8, 0), origin),
+      { name: "room-from-outdoors", from: point(-8, 0), goal: { kind: "room", zoneId: "meeting" } },
+      { name: "room-with-taken-middle", from: point(-8, 0), goal: { kind: "room", zoneId: "meeting" }, taken: [origin, point(0, 1), point(-1, 0)] },
+      { name: "room-from-inside", from: origin, goal: { kind: "room", zoneId: "meeting" } },
     ], [{ ...zone("meeting", 0, 0), depth: 6 }]),
   ];
   for (const [name, layout] of [
@@ -75,7 +78,8 @@ function scenes(): Scene[] {
     const rooms = layout.zones.filter(hasVoiceRoom).filter((_, i) => i % 17 === 0).slice(0, 6);
     for (const [index, room] of rooms.entries()) {
       const at = closest(room);
-      queries.push(to("room-" + index, from, at), beside("person-" + index, from, at));
+      queries.push(to("room-" + index, from, at), beside("person-" + index, from, at),
+        { name: "room-floor-" + index, from, goal: { kind: "room", zoneId: room.id } });
     }
     const mount = layout.props.find(p => p.id.startsWith("mount-stop-"));
     if (mount) queries.push(to("mount-stop-blocked-goal", from, mount));
@@ -105,7 +109,7 @@ export function writeRoutesCorpus(): string {
     lines.push(["grid", grid.columns, grid.rows, grid.minColumn, grid.minRow, hash].join(" "));
     const snapshot: RouteSearchSnapshot = { roomId: name, revision: 1, world, seatLayout: { zones, props: [] } };
     for (const { name, from, goal, taken = [] } of queries) {
-      const args = goal.kind === "restroom" ? goal.zoneIds : [goal.at.x, goal.at.z];
+      const args = goal.kind === "restroom" ? goal.zoneIds : goal.kind === "room" ? [goal.zoneId] : [goal.at.x, goal.at.z];
       lines.push(["query", name, from.x, from.z, goal.kind, ...args].join(" "));
       for (const p of taken) lines.push(["taken", p.x, p.z].join(" "));
       const found = searchJourney(snapshot, world, from, { goal, taken, occupiedSeatIds: [] });

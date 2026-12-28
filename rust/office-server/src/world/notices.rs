@@ -16,12 +16,17 @@ pub(super) enum Notice {
     Alert { follower: String, name: String },
     Ended { follower: String, reason: &'static str },
     MovedAside(&'static str),
-    Zone(Option<String>),
+    Zone(Option<String>, bool),
+    ZoneLocks(Vec<String>),
+    PrivateSnapshot(super::private_access::Snapshot),
+    PrivateResult(super::private_access::ResultNotice),
     SeatOffer(Option<usize>),
     VehicleStatus(&'static str),
     Entered(std::sync::Arc<str>),
     Exited,
     GhostHint,
+    Meet(super::meet::MeetNotice),
+    Talk(super::conversations::TalkNotice),
 }
 
 impl Notice {
@@ -59,11 +64,16 @@ impl Notice {
             Self::VehicleStatus(status) => event("vehicle-interact-status", json!({"status":status})),
             Self::Entered(vehicle) => event("vehicle-interact-status", json!({"status":"entered","vehicleId":vehicle.as_ref()})),
             Self::Exited => event("vehicle-exited", json!({})),
+            Self::Meet(notice) => notice.frame(),
+            Self::Talk(notice) => notice.frame(),
             Self::GhostHint => event("ghost-mode-hint", json!({})),
-            Self::Zone(id) => {
+            Self::ZoneLocks(zones) => event("zone-locks", json!({"zoneIds":zones})),
+            Self::PrivateSnapshot(snapshot) => event("private-zone-access", serde_json::to_value(snapshot).unwrap_or(Value::Null)),
+            Self::PrivateResult(result) => event("private-zone-result", serde_json::to_value(result).unwrap_or(Value::Null)),
+            Self::Zone(id, locked) => {
                 let zone = id.as_ref().and_then(|id| map.zone_metadata.get(id));
-                let (kind, name) = zone.map_or(("public", ""), |(kind, name)| (kind.as_str(), name.as_str()));
-                event("media-zone", json!({"zoneId":id,"kind":kind,"name":name,"locked":false}))
+                let (kind, name) = zone.map_or(("public", "Public"), |(kind, name)| (kind.as_str(), name.as_str()));
+                event("media-zone", json!({"zoneId":id,"kind":kind,"name":name,"locked":locked}))
             }
         }
     }
@@ -71,6 +81,10 @@ impl Notice {
 
 impl World {
     pub(super) fn tell(&mut self, id: &str, notice: Notice) {
+        if let Notice::Journey { status, request_id, .. } = &notice {
+            self.meet_journey(id, status);
+            self.approach_outcome(id, request_id.as_deref(), status);
+        }
         self.directed.push((id.to_owned(), notice));
     }
     pub fn take_directed(&mut self) -> Vec<(String, Value)> {

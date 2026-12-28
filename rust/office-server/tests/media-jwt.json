@@ -1,0 +1,248 @@
+[
+  {
+    "kind": "meeting",
+    "identity": "alice-d6440983c454c2e5",
+    "room": "office-office-zone-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "ttl": 300,
+    "publish": true,
+    "claims": {
+      "name": "alice",
+      "video": {
+        "roomJoin": true,
+        "room": "office-office-zone-aaaaaaaaaaaaaaaaaaaaaaaa",
+        "canPublish": true,
+        "canPublishSources": [
+          "microphone",
+          "camera",
+          "screen_share",
+          "screen_share_audio"
+        ],
+        "canSubscribe": true,
+        "canPublishData": false
+      },
+      "iss": "fixture-key",
+      "exp": 1700000300,
+      "nbf": 1700000000,
+      "sub": "alice-d6440983c454c2e5"
+    },
+    "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAzMDAsImlzcyI6ImZpeHR1cmUta2V5IiwibmFtZSI6ImFsaWNlIiwibmJmIjoxNzAwMDAwMDAwLCJzdWIiOiJhbGljZS1kNjQ0MDk4M2M0NTRjMmU1IiwidmlkZW8iOnsiY2FuUHVibGlzaCI6dHJ1ZSwiY2FuUHVibGlzaERhdGEiOmZhbHNlLCJjYW5QdWJsaXNoU291cmNlcyI6WyJtaWNyb3Bob25lIiwiY2FtZXJhIiwic2NyZWVuX3NoYXJlIiwic2NyZWVuX3NoYXJlX2F1ZGlvIl0sImNhblN1YnNjcmliZSI6dHJ1ZSwicm9vbSI6Im9mZmljZS1vZmZpY2Utem9uZS1hYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJyb29tSm9pbiI6dHJ1ZX19.GDNrBC8WxWsgU6dUBO4SLxQLVq0JbY-0pwTP4MFJYfo"
+  },
+  {
+    "kind": "meeting",
+    "identity": "alice-d6440983c454c2e5",
+    "room": "office-office-zone-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "ttl": 300,
+    "publish": false,
+    "claims": {
+      "name": "alice",
+      "video": {
+        "roomJoin": true,
+        "room": "office-office-zone-aaaaaaaaaaaaaaaaaaaaaaaa",
+        "canPublish": false,
+        "canPublishSources": [],
+        "canSubscribe": true,
+        "canPublishData": false
+      },
+      "iss": "fixture-key",
+      "exp": 1700000300,
+      "nbf": 1700000000,
+      "sub": "alice-d6440983c454c2e5"
+    },
+    "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAzMDAsImlzcyI6ImZpeHR1cmUta2V5IiwibmFtZSI6ImFsaWNlIiwibmJmIjoxNzAwMDAwMDAwLCJzdWIiOiJhbGljZS1kNjQ0MDk4M2M0NTRjMmU1IiwidmlkZW8iOnsiY2FuUHVibGlzaCI6ZmFsc2UsImNhblB1Ymxpc2hEYXRhIjpmYWxzZSwiY2FuUHVibGlzaFNvdXJjZXMiOltdLCJjYW5TdWJzY3JpYmUiOnRydWUsInJvb20iOiJvZmZpY2Utb2ZmaWNlLXpvbmUtYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwicm9vbUpvaW4iOnRydWV9fQ.ZLy9w7EIsw_AL1KFFtBCJ1EO6SUVNB5_olB4qNC2qDU"
+  },
+  {
+    "kind": "private",
+    "identity": "alice-d6440983c454c2e5",
+    "room": "office-office-zone-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "ttl": 60,
+    "publish": true,
+    "claims": {
+      "name": "alice",
+      "video": {
+        "roomJoin": true,
+        "room": "office-office-zone-aaaaaaaaaaaaaaaaaaaaaaaa",
+        "canPublish": true,
+        "canPublishSources": [
+          "microphone",
+          "camera",
+          "screen_share",
+          "screen_share_audio"
+        ],
+        "canSubscribe": true,
+        "canPublishData": false
+      },
+      "iss": "fixture-key",
+      "exp": 1700000060,
+      "nbf": 1700000000,
+      "sub": "alice-d6440983c454c2e5"
+    },
+    "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwNjAsImlzcyI6ImZpeHR1cmUta2V5IiwibmFtZSI6ImFsaWNlIiwibmJmIjoxNzAwMDAwMDAwLCJzdWIiOiJhbGljZS1kNjQ0MDk4M2M0NTRjMmU1IiwidmlkZW8iOnsiY2FuUHVibGlzaCI6dHJ1ZSwiY2FuUHVibGlzaERhdGEiOmZhbHNlLCJjYW5QdWJsaXNoU291cmNlcyI6WyJtaWNyb3Bob25lIiwiY2FtZXJhIiwic2NyZWVuX3NoYXJlIiwic2NyZWVuX3NoYXJlX2F1ZGlvIl0sImNhblN1YnNjcmliZSI6dHJ1ZSwicm9vbSI6Im9mZmljZS1vZmZpY2Utem9uZS1hYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJyb29tSm9pbiI6dHJ1ZX19.WwymCVJbTByXWHHqaQI1haNUphKM2bZJrt-4CTVahsw"
+  },
+  {
+    "kind": "private",
+    "identity": "alice-d6440983c454c2e5",
+    "room": "office-office-zone-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "ttl": 60,
+    "publish": false,
+    "claims": {
+      "name": "alice",
+      "video": {
+        "roomJoin": true,
+        "room": "office-office-zone-aaaaaaaaaaaaaaaaaaaaaaaa",
+        "canPublish": false,
+        "canPublishSources": [],
+        "canSubscribe": true,
+        "canPublishData": false
+      },
+      "iss": "fixture-key",
+      "exp": 1700000060,
+      "nbf": 1700000000,
+      "sub": "alice-d6440983c454c2e5"
+    },
+    "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwNjAsImlzcyI6ImZpeHR1cmUta2V5IiwibmFtZSI6ImFsaWNlIiwibmJmIjoxNzAwMDAwMDAwLCJzdWIiOiJhbGljZS1kNjQ0MDk4M2M0NTRjMmU1IiwidmlkZW8iOnsiY2FuUHVibGlzaCI6ZmFsc2UsImNhblB1Ymxpc2hEYXRhIjpmYWxzZSwiY2FuUHVibGlzaFNvdXJjZXMiOltdLCJjYW5TdWJzY3JpYmUiOnRydWUsInJvb20iOiJvZmZpY2Utb2ZmaWNlLXpvbmUtYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhIiwicm9vbUpvaW4iOnRydWV9fQ.cxYIR-PhU9a-1ejl-s178eCF9XdUGusn3ZVD9AWisXA"
+  },
+  {
+    "kind": "proximity",
+    "identity": "alice-d6440983c454c2e5",
+    "room": "office-office-proximity-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "ttl": 60,
+    "publish": true,
+    "claims": {
+      "name": "alice",
+      "video": {
+        "roomJoin": true,
+        "room": "office-office-proximity-aaaaaaaaaaaaaaaaaaaaaaaa",
+        "canPublish": true,
+        "canPublishSources": [
+          "microphone",
+          "camera",
+          "screen_share",
+          "screen_share_audio"
+        ],
+        "canSubscribe": true,
+        "canPublishData": false
+      },
+      "iss": "fixture-key",
+      "exp": 1700000060,
+      "nbf": 1700000000,
+      "sub": "alice-d6440983c454c2e5"
+    },
+    "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwNjAsImlzcyI6ImZpeHR1cmUta2V5IiwibmFtZSI6ImFsaWNlIiwibmJmIjoxNzAwMDAwMDAwLCJzdWIiOiJhbGljZS1kNjQ0MDk4M2M0NTRjMmU1IiwidmlkZW8iOnsiY2FuUHVibGlzaCI6dHJ1ZSwiY2FuUHVibGlzaERhdGEiOmZhbHNlLCJjYW5QdWJsaXNoU291cmNlcyI6WyJtaWNyb3Bob25lIiwiY2FtZXJhIiwic2NyZWVuX3NoYXJlIiwic2NyZWVuX3NoYXJlX2F1ZGlvIl0sImNhblN1YnNjcmliZSI6dHJ1ZSwicm9vbSI6Im9mZmljZS1vZmZpY2UtcHJveGltaXR5LWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsInJvb21Kb2luIjp0cnVlfX0.Mq4_gxIuJkETcREmjGlkuB6K69vojPbewm93B2wiCXI"
+  },
+  {
+    "kind": "proximity",
+    "identity": "alice-d6440983c454c2e5",
+    "room": "office-office-proximity-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "ttl": 60,
+    "publish": false,
+    "claims": {
+      "name": "alice",
+      "video": {
+        "roomJoin": true,
+        "room": "office-office-proximity-aaaaaaaaaaaaaaaaaaaaaaaa",
+        "canPublish": false,
+        "canPublishSources": [],
+        "canSubscribe": true,
+        "canPublishData": false
+      },
+      "iss": "fixture-key",
+      "exp": 1700000060,
+      "nbf": 1700000000,
+      "sub": "alice-d6440983c454c2e5"
+    },
+    "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwNjAsImlzcyI6ImZpeHR1cmUta2V5IiwibmFtZSI6ImFsaWNlIiwibmJmIjoxNzAwMDAwMDAwLCJzdWIiOiJhbGljZS1kNjQ0MDk4M2M0NTRjMmU1IiwidmlkZW8iOnsiY2FuUHVibGlzaCI6ZmFsc2UsImNhblB1Ymxpc2hEYXRhIjpmYWxzZSwiY2FuUHVibGlzaFNvdXJjZXMiOltdLCJjYW5TdWJzY3JpYmUiOnRydWUsInJvb20iOiJvZmZpY2Utb2ZmaWNlLXByb3hpbWl0eS1hYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJyb29tSm9pbiI6dHJ1ZX19.XiiQo9EYs0cn3buVvtskOHToj1HYRdFq2PBMNWaibSY"
+  },
+  {
+    "kind": "spotlight",
+    "identity": "alice-d6440983c454c2e5",
+    "room": "office-office-spotlight-aaaaaaaaaaaaaaaaaaaaaaaa",
+    "ttl": 60,
+    "publish": false,
+    "claims": {
+      "name": "alice",
+      "video": {
+        "roomJoin": true,
+        "room": "office-office-spotlight-aaaaaaaaaaaaaaaaaaaaaaaa",
+        "canPublish": false,
+        "canPublishSources": [],
+        "canSubscribe": true,
+        "canPublishData": false
+      },
+      "iss": "fixture-key",
+      "exp": 1700000060,
+      "nbf": 1700000000,
+      "sub": "alice-d6440983c454c2e5"
+    },
+    "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwNjAsImlzcyI6ImZpeHR1cmUta2V5IiwibmFtZSI6ImFsaWNlIiwibmJmIjoxNzAwMDAwMDAwLCJzdWIiOiJhbGljZS1kNjQ0MDk4M2M0NTRjMmU1IiwidmlkZW8iOnsiY2FuUHVibGlzaCI6ZmFsc2UsImNhblB1Ymxpc2hEYXRhIjpmYWxzZSwiY2FuUHVibGlzaFNvdXJjZXMiOltdLCJjYW5TdWJzY3JpYmUiOnRydWUsInJvb20iOiJvZmZpY2Utb2ZmaWNlLXNwb3RsaWdodC1hYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJyb29tSm9pbiI6dHJ1ZX19.7Vnb-shE3p4sPnoauSPuNqmW7qb0MzTUKaWFIgmQtXY"
+  },
+  {
+    "kind": "check",
+    "identity": "speak",
+    "room": "check-fixture",
+    "ttl": 60,
+    "publish": true,
+    "claims": {
+      "video": {
+        "roomJoin": true,
+        "room": "check-fixture",
+        "canPublish": true,
+        "canPublishSources": [
+          "microphone"
+        ],
+        "canSubscribe": false,
+        "canPublishData": false
+      },
+      "roomConfig": {
+        "name": "",
+        "emptyTimeout": 60,
+        "departureTimeout": 5,
+        "maxParticipants": 2,
+        "minPlayoutDelay": 0,
+        "maxPlayoutDelay": 0,
+        "syncStreams": false,
+        "agents": [],
+        "metadata": "",
+        "tags": {}
+      },
+      "iss": "fixture-key",
+      "exp": 1700000060,
+      "nbf": 1700000000,
+      "sub": "speak"
+    },
+    "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwNjAsImlzcyI6ImZpeHR1cmUta2V5IiwibmJmIjoxNzAwMDAwMDAwLCJyb29tQ29uZmlnIjp7ImFnZW50cyI6W10sImRlcGFydHVyZVRpbWVvdXQiOjUsImVtcHR5VGltZW91dCI6NjAsIm1heFBhcnRpY2lwYW50cyI6MiwibWF4UGxheW91dERlbGF5IjowLCJtZXRhZGF0YSI6IiIsIm1pblBsYXlvdXREZWxheSI6MCwibmFtZSI6IiIsInN5bmNTdHJlYW1zIjpmYWxzZSwidGFncyI6e319LCJzdWIiOiJzcGVhayIsInZpZGVvIjp7ImNhblB1Ymxpc2giOnRydWUsImNhblB1Ymxpc2hEYXRhIjpmYWxzZSwiY2FuUHVibGlzaFNvdXJjZXMiOlsibWljcm9waG9uZSJdLCJjYW5TdWJzY3JpYmUiOmZhbHNlLCJyb29tIjoiY2hlY2stZml4dHVyZSIsInJvb21Kb2luIjp0cnVlfX0.DORN4heAKd0UUr91xBOwBmRfyMrtK2lV19aRA9V8KPc"
+  },
+  {
+    "kind": "check",
+    "identity": "listen",
+    "room": "check-fixture",
+    "ttl": 60,
+    "publish": false,
+    "claims": {
+      "video": {
+        "roomJoin": true,
+        "room": "check-fixture",
+        "canPublish": false,
+        "canPublishSources": [],
+        "canSubscribe": true,
+        "canPublishData": false
+      },
+      "roomConfig": {
+        "name": "",
+        "emptyTimeout": 60,
+        "departureTimeout": 5,
+        "maxParticipants": 2,
+        "minPlayoutDelay": 0,
+        "maxPlayoutDelay": 0,
+        "syncStreams": false,
+        "agents": [],
+        "metadata": "",
+        "tags": {}
+      },
+      "iss": "fixture-key",
+      "exp": 1700000060,
+      "nbf": 1700000000,
+      "sub": "listen"
+    },
+    "canonicalToken": "eyJhbGciOiJIUzI1NiJ9.eyJleHAiOjE3MDAwMDAwNjAsImlzcyI6ImZpeHR1cmUta2V5IiwibmJmIjoxNzAwMDAwMDAwLCJyb29tQ29uZmlnIjp7ImFnZW50cyI6W10sImRlcGFydHVyZVRpbWVvdXQiOjUsImVtcHR5VGltZW91dCI6NjAsIm1heFBhcnRpY2lwYW50cyI6MiwibWF4UGxheW91dERlbGF5IjowLCJtZXRhZGF0YSI6IiIsIm1pblBsYXlvdXREZWxheSI6MCwibmFtZSI6IiIsInN5bmNTdHJlYW1zIjpmYWxzZSwidGFncyI6e319LCJzdWIiOiJsaXN0ZW4iLCJ2aWRlbyI6eyJjYW5QdWJsaXNoIjpmYWxzZSwiY2FuUHVibGlzaERhdGEiOmZhbHNlLCJjYW5QdWJsaXNoU291cmNlcyI6W10sImNhblN1YnNjcmliZSI6dHJ1ZSwicm9vbSI6ImNoZWNrLWZpeHR1cmUiLCJyb29tSm9pbiI6dHJ1ZX19.erl_kqlmQ6_Flv7FzG3zKQW5mX_PefnT6N8Tc6SqJAo"
+  }
+]

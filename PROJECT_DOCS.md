@@ -211,9 +211,15 @@ Realtime reads `OFFICE_PROTOCOL` at startup. Its uncached `GET /media/office-pro
 
 The experimental `rust/office-server` binary speaks v1 only. Nothing in Compose, the browser or the Node entrypoints selects it. For an isolated run it needs `OFFICE_PROTOCOL=all` or an office UUID list, the realtime PostgreSQL settings, a shared `INTERNAL_SERVICE_TOKEN` of at least 32 bytes and `FINISHED_MAP_URL` pointing to the API's private `POST /internal/offices/finished-map`. The process checks the existing migration ledger through 53 and never initializes a database. Without PostgreSQL it can serve development health checks but cannot admit people. PostgreSQL connections currently require a trusted network without mandatory TLS.
 
-The API reads the active layout, props, desks and their independent revision counters in one read-only repeatable-read transaction. The private map export requires version 2. Shared TypeScript resolves wall openings, ordinary and ghost blockers, spawn points, zones, floor heights, interaction distances, seat references and anchors, vehicle ids, local footprints and clearances. The catalogue stays in TypeScript. Vehicle props, including generated mount stops, are excluded from the static blockers. The browser protocol stays at v1. Rust checks the office id, format, shared app version, geometry and browser map, then compares the layout kind and all three counters against PostgreSQL before admitting or returning anyone. Unavailable or stale geometry prevents admission. A map notification or a detected revision change retires the room with restart code 4001. A new room fetches a new export. Only the browser map is sent to participants. A missed notification can leave existing walkers on the previous map until the next successful check.
+The API reads the active layout, props, desks and their independent revision counters in one read-only repeatable-read transaction. The private map export requires version 2. Shared TypeScript resolves wall openings, ordinary and ghost blockers, spawn points, voice zones and their owners, indoor voice areas, floor heights, interaction distances, seat references and anchors, vehicle ids, local footprints and clearances. The catalogue stays in TypeScript. Vehicle props, including generated mount stops, are excluded from the static blockers. The browser protocol stays at v1. Rust checks the office id, format, shared app version, geometry and browser map, then compares the layout kind and all three counters against PostgreSQL before admitting or returning anyone. Unavailable or stale geometry prevents admission. A map notification or a detected geometry change retires the room with restart code 4001. When only the desk revision changes, the room replaces the public map in place and refreshes desk owners. An ownership change invalidates admissions and rotates the voice room. A new room fetches a new export. Only the browser map is sent to participants. A missed notification can leave existing walkers on the previous map until the next successful check.
 
-One Tokio task owns each office, its sessions, 50 ms simulation and per-observer state. Each tick captures typed player images once. Sockets keep individual slot tables and baselines. Observers with the same earlier image and visibility transition share the encoded field bytes. A return always gets a fresh full frame. Account and revision reads run in order while ticks and inputs continue. Checks recur every 15 s with a 3 s retry and a 60 s limit on unverified access. A return can reuse recent rights only after verifying the map. A dropped line stops movement at the next tick, becomes away after 8 s and expires after 20 s. A valid return rotates the ticket tied to the session and cookie hash. Socket writers run independently and shutdown requests bypass queued frames.
+One Tokio task owns each office, its sessions, 50 ms simulation and per-observer state. Each tick captures typed player images once. Sockets keep individual slot tables and baselines. Observers with the same earlier image and visibility transition share the encoded field bytes. A return always gets a fresh full frame. Account and revision reads run in order while ticks and inputs continue. Checks recur every 15 s with a 3 s retry and a 60 s limit on unverified access. A return can reuse recent rights during a membership outage only after verifying the map and only when there are no locked rooms. A dropped line stops movement at the next tick, becomes away after 8 s and expires after 20 s. A valid return rotates the ticket tied to the session and cookie hash. Socket writers run independently and shutdown requests bypass queued frames.
+
+Conversation groups and their LiveKit audiences come from the same typed office state. Outdoor neighbours use a spatial grid, an exit margin and timed joins and merges. People in one indoor voice area hear each other. Room admissions, knocks, invitation revisions, journey reservations, recording consent and media generations belong to one office incarnation. An invitation to a free room checks paths for both people, then checks membership again before locking the room. Movement, recovery, seating and vehicle exits use each person's access rules. Public discovery omits locked meetings and private rooms. Only admitted participants receive their conversation roster, and only the guest receives their own admission lease. Room presence and recording consent follow physical occupancy. Leaving the room ends its voice membership at the boundary.
+
+Room locks never change player frames. Observers see detail within 100 m and keep it out to 100.5 m. Everyone receives the same one-second markers, seat and mount identifiers and media activity flags. The internal people endpoint includes standing occupants of locked rooms. It excludes seated people, drivers, ghosts and away players from floor positions.
+
+The actor batches up to 16 social actions per access read with a 256-action queue and a five-second deadline. A storage task checks persisted versions and owners before reading membership. Replaced lines, superseded navigation and concurrent revocations invalidate pending actions. The media endpoints check current membership and the actor's conversation binding before releasing a signed token. Meeting tokens last 300 seconds. Proximity, private, connection check and empty spotlight listener tokens last 60 seconds. LiveKit server requests share 16 permits with a two-second deadline. Room retirement closes sockets immediately while cleanup drains. Audience checks repeat every three seconds. Membership changes also trigger repeated removal checks for 30 seconds. Readiness reports voice separately from database health.
 
 Rust travel uses the private map export's voice radii and restroom rectangles. The room owns each person's destination, follow relationship, movement and horse state. A process-wide pool of two workers caches a static walk grid for each mover radius and runs `office-rules` searches. It rotates offices, giving three turns to journeys for each follow turn. At most 512 jobs wait globally and 256 per office. Each session can have one outstanding job and shares a 500 ms search interval across commands. Grid preparation has a 30 s budget and a search has 2 s. Cancellation removes queued jobs and signals running work. An admitted follow retries on the next tick while its own cancelled search finishes. The room accepts routes only for the same request, session and map. If the walker moved during a search or destination adjustment, the room checks the link from the current position and updates the remaining length before choosing speed and mount. On a long first leg it rejoins the segment already checked by the worker, sampling at most 12.8 m at 20 cm intervals. If the leg is too far away, the current walk continues during a fresh search. The room also checks target movement and destination occupancy. A replacement line, disconnect or departure also ends visits and follows targeting that person. Map retirement and shutdown dispose of the room's pending work.
 
@@ -513,44 +519,50 @@ networks remain production work. Each phase leaves the game playable.
    The 60 s replay with 140 moving people measured 39,297 B/s per connection on v1 and 44,781 B/s on Colyseus,
    including inputs and state. In-memory contracts passed. Loopback tests and a two-browser Compose check remain
    before rollout, including oversized messages, stalled receivers and live voice continuity.
-5. Slices 1 and 2 of `rust/office-server` are accepted on main. They cover the v1 codec, admission, takeover, drop
+5. Slices 1 through 3 of `rust/office-server` are accepted. They cover the v1 codec, admission, takeover, drop
    and return, presence, spatial interest, manual movement, sprint, jump, ghost mode, zone membership, journeys,
    cancellation and following. The API supplies finished maps. Place travel rides a horse, visits ride from 12 m
-   and restroom journeys walk. Restrooms require a saved `toilet` status on join or return. Rooms are unlocked.
-   Slice 3 implements seat offers, sitting, standing, journeys to seats and manual vehicles locally. A place click
+   and restroom journeys walk. Restrooms require a saved `toilet` status on join or return.
+   Slice 3 implements seat offers, sitting, standing, journeys to seats and manual vehicles. A place click
    still picks nearby floor or returns a refusal. A driver can travel to a place or a person and will park to use a
    narrower route, sit or visit a restroom. A person on foot can follow a driver. Starting a follow while driving
    returns `unavailable`. Mount stops use the same interaction as other placed vehicles.
-   `pnpm --filter @gammyverse/shared rules:corpus` generates the reference movement, terrain, search, vehicle
-   collision and exit answers. The route corpus specifies exact checks and the coordinate tolerance.
+   Slice 4 implements conversations, discovery and approach, invitations, recording consent, private access,
+   locked-room movement and the realtime media endpoints locally. Player detail remains distance-based.
+   Active sessions read conversation and invitation snapshots, report media activity and handle recording
+   consent directly in the room. Access changes and token grants still check storage. The empty spotlight permits listening.
+   `pnpm --filter @gammyverse/shared rules:corpus` generates the reference movement, terrain, search, vehicle,
+   proximity, private access, meeting, recording and LiveKit claim answers. The route corpus specifies exact checks and the coordinate tolerance.
    For release timings with workspace Node packages installed, run
    `cargo test --release -p office-server room_ticks -- --ignored --test-threads=1 --nocapture` from `rust/`.
-   The walking check samples 500 ticks. The village checks sample 100 ticks with 140 journeys, 140 followers
+   The walking and conversation checks sample 500 ticks each. The village checks sample 100 ticks with 140 journeys, 140 followers
    plus ten leaders, or 100 journeys plus 40 drivers. Worker times include cold grid preparation. Room ticks
    include projection and outgoing queues. These checks exclude network and database time.
 
-   Local release results in ms, shown as mean / p99. The mixed run started all 100 journeys and reached 140
-   moving people. Its 40 drivers moved on every tick. The baseline predates manual driving in Rust.
+   Local release measurements in milliseconds, mean / p99. The slice 3 baseline was measured again on this
+   machine before slice 4. Slice 4 timings include the correction to distance-only player detail.
+   The conversation load adds seven locked rooms of ten with 63 open consent requests,
+   70 walkers outside and changing media flags. The village runs accepted every journey and follow request.
 
    | Workload | Slice | Room tick | Worker search | Queue wait |
    | --- | --- | --- | --- | --- |
-   | 140 walking | 2 | 0.236 / 0.326 | — | — |
-   | 140 walking | 3 | 0.233 / 0.359 | — | — |
-   | 140 journeys | 2 | 0.516 / 0.661 | 1.321 / 4.250 | 35.725 / 89.764 |
-   | 140 journeys | 3 | 0.525 / 0.737 | 1.331 / 4.349 | 35.989 / 90.159 |
-   | 140 followers + 10 leaders | 2 | 0.595 / 0.785 | 2.595 / 7.220 | 70.835 / 263.029 |
-   | 140 followers + 10 leaders | 3 | 0.605 / 0.769 | 2.601 / 7.005 | 73.857 / 260.780 |
-   | 100 journeys + 40 drivers | 3 | 0.679 / 0.802 | 0.930 / 2.471 | 23.550 / 44.438 |
+   | 140 walking | 3 | 0.230 / 0.337 | — | — |
+   | 140 walking | 4 | 1.018 / 1.362 | — | — |
+   | 140 journeys | 3 | 0.575 / 1.291 | 1.337 / 4.315 | 36.752 / 90.518 |
+   | 140 journeys | 4 | 1.423 / 2.490 | 1.352 / 4.320 | 36.567 / 91.302 |
+   | 140 followers + 10 leaders | 3 | 0.630 / 0.858 | 2.589 / 7.156 | 70.182 / 259.815 |
+   | 140 followers + 10 leaders | 4 | 1.344 / 1.808 | 2.630 / 7.135 | 72.788 / 265.533 |
+   | 100 journeys + 40 drivers | 3 | 0.687 / 1.315 | 0.955 / 2.558 | 24.979 / 45.633 |
+   | 100 journeys + 40 drivers | 4 | 1.390 / 1.985 | 0.974 / 2.465 | 24.647 / 46.148 |
+   | 70 in locked meetings + 70 walking | 4 | 0.372 / 0.685 | — | — |
 
    To verify against PostgreSQL, build `office-server` in the Rust workspace, then run
    `pnpm --filter @gammyverse/server exec tsx --test --test-name-pattern='^rust:' src/offices/contract/office.test.ts`
    with loopback and an isolated PostgreSQL role allowed to create databases via `PG*` or `GAMVERSE_TEST_DATABASE_URL`.
    The fixture creates and removes a unique database, initializes it with the existing Node code, serves the real map
-   exporter and runs the binary. Thirty-two scenarios target Rust, including competing seat requests, parked
-   vehicle detours, driver return and takeover, and SIGTERM. Seven remain named skips. The new Rust cases still
-   need a live database and loopback run.
-   Later slices cover conversations, private rooms and LiveKit, desks, live map updates, chat, bookings,
-   signals and spotlight.
+   exporter and runs the binary. Of 57 Rust cases, 52 are enabled and five are named skips. The 32 enabled
+   slice 3 cases passed against PostgreSQL. Slice 4 still needs a live run, including LiveKit and two browsers.
+   Later slices cover desk commands, live map edits, chat, bookings, signals and spotlight publishing.
 6. Both servers get the same recorded input and must give the same result. Then the 140-person check, then one office at a time,
    with the way back tried before the first one.
 

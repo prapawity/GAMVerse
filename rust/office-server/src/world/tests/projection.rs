@@ -19,7 +19,7 @@ fn allowed(p: &Person, detailed: bool) -> Value {
         "vehicleMode": if p.mount.vehicle.is_some() {"manual"} else {""}, "vehiclePropId":p.mount.prop.as_deref().unwrap_or_default(),
         "sittingPropId":p.sitting.as_deref().unwrap_or_default(),
         "dancing":false,"handRaised":false,"weaponId":"","status":profile.status,"presence":p.presence,
-        "microphoneEnabled":false,"cameraEnabled":false,"screenShareEnabled":false,"isMaintainer":profile.is_maintainer,
+        "microphoneEnabled":p.media[0],"cameraEnabled":p.media[1],"screenShareEnabled":p.media[2],"isMaintainer":profile.is_maintainer,
         "customStatusText":profile.custom_status_text,"customStatusEmoji":profile.custom_status_emoji,
         "customStatusExpiresAtMs":profile.custom_status_expires_at_ms,"rollingChair":false,"gestureId":"",
         "gestureStartedAtMs":0.0,"handThingId":"","ridingHorse":p.riding_horse
@@ -111,6 +111,7 @@ fn randomized_publications_rebuild_every_observers_allowed_image() {
         join(&mut w, id, x, 0.);
         clients.insert(id.to_owned(), Observer::default());
     }
+    let mut locked_publications = 0;
     let mut upgrades = 0;
     let mut downgrades = 0;
     for step in 1..=250 {
@@ -150,6 +151,10 @@ fn randomized_publications_rebuild_every_observers_allowed_image() {
                 person.mount.vehicle = person.mount.prop.as_ref().filter(|_| rng.random_bool(0.6)).map(|_| "mount-elk".into());
                 person.vehicle = super::Pose::new(person.position, rng.random_range(-3.0..3.0));
             }
+            10 => {
+                let media: [bool; 3] = rng.random();
+                w.people.get_mut(&id).unwrap().media = media;
+            }
             5 => {
                 // Vary interest independently of movement, including stationary targets.
                 w.people.get_mut(&id).unwrap().position.x = rng.random_range(-200.0..200.0);
@@ -162,8 +167,20 @@ fn randomized_publications_rebuild_every_observers_allowed_image() {
                 w.event(id, "input", &json!({"x":yaw.cos(),"z":yaw.sin(),"moveSeq":step,"sprint":step%2==0}), now);
             }
         }
+        if step % 12 == 1
+            && let Some(person) = w.people.values_mut().find(|p| p.online())
+        {
+            person.position = office_rules::Position { x: 12., z: 0. };
+        }
         w.expire_status(now);
         w.tick(now);
+        if step % 6 == 1 && w.people.values().any(|p| p.online() && p.zone_id.as_deref() == Some("meeting")) {
+            let zone = w.access.zones.get_mut("meeting").unwrap();
+            zone.locked = !zone.locked;
+            zone.admissions.clear();
+            w.private_reconcile(now);
+            locked_publications += usize::from(w.locked("meeting"));
+        }
         let mut expected = BTreeMap::new();
         for (id, client) in &clients {
             // Some observers keep their older image across movement and roster changes.
@@ -186,7 +203,7 @@ fn randomized_publications_rebuild_every_observers_allowed_image() {
             client.receive(bytes, next);
         }
     }
-    assert!(upgrades > 0 && downgrades > 0);
+    assert!(locked_publications > 0 && upgrades > 0 && downgrades > 0);
 }
 
 #[test]

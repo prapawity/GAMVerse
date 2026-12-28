@@ -149,8 +149,10 @@ impl Follow {
             return true;
         }
         let request = Request {
+            occupied_seats: vec![],
             driver: None,
             overlay: world.vehicles.grid.clone(),
+            access: world.people[id].access.clone(),
             revision: world.vehicles.revision,
             start,
             goal: Goal::Place(at),
@@ -210,6 +212,8 @@ impl Follow {
         if let Some(walk) = &mut self.walk {
             let mut rules = world.vehicles.rules(&world.map, None, false, false);
             rules.speed_mps = speed;
+            let access = world.people[id].access.clone();
+            rules.access = &access;
             let Some(player) = world.people.get_mut(id) else { return false };
             player.input = None;
             match walk.advance(player, rules) {

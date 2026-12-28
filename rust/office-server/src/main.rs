@@ -6,6 +6,7 @@ mod directory;
 mod http;
 mod line;
 mod map;
+mod media;
 mod room;
 mod sessions;
 mod socket;
@@ -91,6 +92,8 @@ async fn run() -> Result<(), &'static str> {
     database::ready(pool.as_ref()).await.map_err(|_| "PostgreSQL unavailable or schema older than 53.")?;
     let (shutdown, stop) = watch::channel(false);
     let (directory, rooms) = Directory::start(config.clone(), pool.clone(), stop.clone());
+    config.media.start(directory.clone(), stop.clone());
+    config.media.begin_removal(pool.clone(), None);
     let sockets = Arc::new(Semaphore::new(MAX_SOCKETS as usize));
     let router = http::router(App { config: config.clone(), pool, directory, stop: stop.clone(), sockets: sockets.clone() });
     let bind = if config.node_env == "test" { "127.0.0.1" } else { "0.0.0.0" };

@@ -1,5 +1,6 @@
 use axum::body::Bytes;
-use office_server::{protocol::encode_server, world::World};
+use office_server::world::World;
+mod delivery;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -41,6 +42,10 @@ impl Room {
     // A timed-out access read never advances checked_ms or grants a new role.
     pub fn return_unchecked(&mut self, opening: Opening, now_ms: u64) -> Result<String, Refusal> {
         self.verify_ticket(&opening, now_ms)?;
+        // A locked conversation requires a verified return, even during the grace period.
+        if !self.world.locked_ids().is_empty() {
+            return Err(Refusal::unavailable());
+        }
         let id = opening.frame["sessionId"].as_str().ok_or_else(Refusal::expired)?;
         let seat = self.seats.get(id).ok_or_else(Refusal::expired)?;
         let known = Account { username: seat.user.clone(), role: Some(seat.role.clone()), profile: json!({"role":seat.role}) };
@@ -106,6 +111,7 @@ impl Room {
             id
         };
         let seat = self.seats.get_mut(&id).ok_or_else(Refusal::unavailable)?;
+        self.world.bind_voice(&id, &seat.hash, &self.office.to_string(), self.epoch_ms, now_ms);
         seat.bind(&self.id, &id, opening.line);
         let line = seat.line.as_ref().ok_or_else(Refusal::unavailable)?;
         let Ok(Some(full)) = seat.projection.frame(&mut self.world.capture(), &id) else {
@@ -122,61 +128,6 @@ impl Room {
         self.broadcast();
         self.report(if returning { "office.client.reconnected" } else { "office.client.joined" }, &id, None);
         Ok(id)
-    }
-
-    fn broadcast(&mut self) {
-        for (user, kind, vehicle) in self.world.take_vehicle_activity() {
-            self.record_location(&user, kind, Some(vehicle));
-        }
-        for (id, frame) in self.world.take_directed() {
-            if let Some(line) = self.seats.get(&id).and_then(|s| s.line.as_ref()) {
-                line.send(&frame);
-            }
-        }
-        for frame in self.world.take_broadcasts() {
-            if let Some(data) = encode_server(&frame) {
-                let bytes = Bytes::from(data);
-                for line in self.seats.values().filter_map(|s| s.line.as_ref()) {
-                    line.bytes(bytes.clone());
-                }
-            } else {
-                log("error", "office.frame.invalid", json!({}));
-            }
-        }
-    }
-
-    pub fn input(&mut self, input: Input, now_ms: u64) {
-        let Input { session: id, line_id, frame } = input;
-        let Some(seat) = self.seats.get_mut(&id) else { return };
-        if !seat.line.as_ref().is_some_and(|line| line.id == line_id && !line.gone()) {
-            return;
-        }
-        let Some(event) = frame["event"].as_str() else { return };
-        let refresh = (event == "input" && seat.refresh_activity(now_ms)).then(|| seat.user.clone());
-        if event == "request-office-map" {
-            if seat.request_map(now_ms)
-                && let Some(line) = &seat.line
-            {
-                line.bytes(self.map.event.clone());
-            }
-        } else {
-            for reply in self.world.event(&id, event, &frame["payload"], now_ms) {
-                if let Some(line) = &seat.line {
-                    line.send(&reply);
-                }
-            }
-        }
-        if event == "request-spatial-state"
-            && let Some(line) = &seat.line
-        {
-            line.send(&json!({"type":"event", "event":"map-edit-lock", "payload":{"editorUsername":null}}));
-            line.bytes(self.map.revision.clone());
-            line.send(&json!({"type":"event", "event":"signal-time", "payload":{"nowMs":self.epoch_ms.saturating_add(now_ms)}}));
-        }
-        if let Some(user) = refresh {
-            self.record(&user, "refresh");
-        }
-        self.broadcast();
     }
 
     pub fn tick(&mut self, now_ms: u64) {
@@ -213,6 +164,7 @@ impl Room {
             self.remove(&id, reason);
         }
         self.world.tick(now_ms);
+        self.world.refresh_voice(now_ms);
         let mut snapshot = self.world.capture();
         for (id, seat) in &mut self.seats {
             if let Some(line) = &seat.line {

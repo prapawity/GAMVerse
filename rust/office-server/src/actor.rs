@@ -1,5 +1,9 @@
 //! The office task owns both the session table and simulation. Checks are ordered within
 //! an office. While PostgreSQL is busy the same task still accepts input and ticks.
+mod access;
+mod social;
+use access::{Failure, Verified};
+mod voice;
 use crate::{
     admission::Refusal,
     config::{QUERY_TIMEOUT, Settings},
@@ -11,6 +15,7 @@ use axum::body::Bytes;
 use deadpool_postgres::Pool;
 use office_server::world::{TICK_INTERVAL_MS, World};
 use serde_json::{Value, json};
+use social::Social;
 use std::{sync::Arc, time::Duration};
 use tokio::{
     sync::{mpsc, oneshot, watch},
@@ -37,6 +42,9 @@ pub struct Handle {
 }
 
 pub enum Command {
+    SpotlightGrant { hash: String, reply: oneshot::Sender<Option<(String, String, String)>> },
+    MediaGrant { hash: String, require_admin: bool, reply: oneshot::Sender<social::GrantResult> },
+    Audiences(oneshot::Sender<std::collections::BTreeMap<String, Vec<String>>>),
     Enter(Opening, oneshot::Sender<Result<String, Refusal>>),
     Check(String, oneshot::Sender<bool>),
     Kick(String, oneshot::Sender<usize>),
@@ -54,7 +62,7 @@ pub fn start(tasks: &mut JoinSet<()>, office: Uuid, settings: Arc<Settings>, poo
     tasks.spawn(async move {
         let loaded = tokio::select! {
             _ = stop.wait_for(|stopping| *stopping) => return,
-            result = map::load(&settings, office) => result,
+            result = map::load(&settings, office, 0) => result,
         };
         let Ok((map, geometry)) = loaded else {
             log("error", "office.map.read.failed", json!({"officeId":office.to_string()}));
@@ -74,8 +82,12 @@ pub fn start(tasks: &mut JoinSet<()>, office: Uuid, settings: Arc<Settings>, poo
         let mut room = Room { office, id, epoch_ms, seats: Default::default(), world: World::new(geometry), map, activity, capacity: settings.capacity };
         let fields = json!({"roomId":room.id,"officeId":office.to_string(),"capacity":room.capacity});
         log("info", "office.room.created", fields.clone());
-        let end = run(&mut room, pool, stop, commands, events).await;
-        dispose(room, end, writer).await;
+        let mut voice = voice::Jobs::new(settings.media.clone());
+        let end = run(&mut room, pool, stop.clone(), commands, events, &mut voice, &settings).await;
+        if !*stop.borrow() {
+            voice.close(&mut room);
+        }
+        tokio::join!(dispose(room, end, writer), voice.drain());
         log("info", "office.room.disposed", fields);
     });
     handle
@@ -90,33 +102,26 @@ pub(crate) async fn dispose(mut room: Room, end: line::End, writer: JoinHandle<(
     }
 }
 
-enum Check {
-    MapUnavailable,
-    StaleMap,
-    AccessUnavailable,
-    Allowed(Accounts),
-}
-
-async fn check(pool: &Pool, id: Uuid, versions: &map::Versions, hashes: &[String], extend: bool, limit: Duration) -> Check {
-    let deadline = time::Instant::now() + limit;
-    match time::timeout_at(deadline, versions.current(pool, id)).await {
-        Ok(Ok(true)) => {}
-        Ok(Ok(false)) => return Check::StaleMap,
-        _ => return Check::MapUnavailable,
-    }
-    match time::timeout_at(deadline, database::accounts(pool, id, hashes, extend)).await {
-        Ok(Ok(accounts)) => Check::Allowed(accounts),
-        _ => Check::AccessUnavailable,
-    }
-}
-
 enum Work {
+    Social(Social),
     Open(Opening, oneshot::Sender<Result<String, Refusal>>),
     Verify(Option<(String, oneshot::Sender<bool>)>),
 }
 
 fn begin(room: &mut Room, command: Command) -> Result<Option<Work>, line::End> {
     match command {
+        Command::SpotlightGrant { hash, reply } => {
+            let answer = room
+                .seats
+                .iter()
+                .find(|(_, s)| s.hash == hash && s.line.as_ref().is_some_and(|l| !l.gone() && !l.consented()))
+                .and_then(|(id, _)| room.world.spotlight_listener(id));
+            let _ = reply.send(answer);
+        }
+        Command::MediaGrant { hash, require_admin, reply } => return Ok(Some(Work::Social(Social::Grant { hash, require_admin, reply }))),
+        Command::Audiences(reply) => {
+            let _ = reply.send(room.world.audiences());
+        }
         Command::Enter(opening, reply) => {
             if reply.is_closed() {
                 return Ok(None);
@@ -131,7 +136,11 @@ fn begin(room: &mut Room, command: Command) -> Result<Option<Work>, line::End> {
         }
         Command::Check(user, reply) => return Ok(Some(Work::Verify(Some((user, reply))))),
         Command::Kick(user, reply) => {
-            let _ = reply.send(room.kick(&user));
+            let count = room.kick(&user);
+            room.world.private_reconcile(now_ms());
+            room.world.refresh_voice(now_ms());
+            room.broadcast();
+            let _ = reply.send(count);
         }
         Command::Count(reply) => {
             let _ = reply.send(room.seats.values().filter(|seat| seat.line.is_some()).count());
@@ -167,9 +176,13 @@ async fn run(
     mut stop: watch::Receiver<bool>,
     mut commands: mpsc::Receiver<Command>,
     mut events: mpsc::Receiver<Input>,
+    voice: &mut voice::Jobs,
+    settings: &Arc<Settings>,
 ) -> line::End {
     let mut tick = time::interval(Duration::from_millis(TICK_INTERVAL_MS));
     tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut pending = social::Queue::default();
+    let mut queued = std::collections::VecDeque::new();
     let mut last_busy_ms = now_ms();
     let mut next_check_ms = last_busy_ms + ACCESS_INTERVAL_MS;
     let mut next_status_ms = last_busy_ms + STATUS_INTERVAL_MS;
@@ -177,28 +190,33 @@ async fn run(
         if *stop.borrow() {
             return line::RESTART;
         }
+        voice.pump(room);
+        pending.expire(room, now_ms());
         let work = tokio::select! {
+            _=std::future::ready(()), if !pending.is_empty()=>Work::Social(pending.batch()),
+            result=voice.next(),if voice.active()=>{voice.apply(room,result);continue;}
             _ = stop.changed() => return line::RESTART,
             _ = tick.tick() => {
                 let now = now_ms();
                 simulate(room, now, &mut next_status_ms);
                 if room.seats.is_empty() {
-                    if now.saturating_sub(last_busy_ms) >= IDLE_MS && commands.is_empty() {
+                    if now.saturating_sub(last_busy_ms) >= IDLE_MS && commands.is_empty() && queued.is_empty() {
                         return line::RESTART;
                     }
                     continue;
                 }
                 last_busy_ms = now;
-                if now < next_check_ms {
+                if room.world.meet_needs_check(){ Work::Social(Social::Meet) }
+                else if now < next_check_ms {
                     continue;
                 }
-                Work::Verify(None)
+                else {Work::Verify(None)}
             }
             Some(input) = events.recv() => {
-                room.input(input, now_ms());
+                pending.receive(room,input,now_ms());
                 continue;
             }
-            command = commands.recv() => {
+            command = async {match queued.pop_front(){Some(c)=>Some(c),None=>commands.recv().await}} => {
                 let Some(command) = command else { return line::RESTART };
                 match begin(room, command) {
                     Ok(Some(work)) => work,
@@ -208,6 +226,7 @@ async fn run(
             }
         };
         let (hashes, extend, limit) = match &work {
+            Work::Social(_) => (room.seats.values().map(|s| s.hash.clone()).collect(), false, QUERY_TIMEOUT),
             Work::Open(o, _) => {
                 let returning = o.frame["type"] == "return";
                 (vec![o.hash.clone()], returning, if returning { RETURN_TIMEOUT } else { QUERY_TIMEOUT })
@@ -218,28 +237,64 @@ async fn run(
             }
         };
         let asked_ms = now_ms();
-        let versions = room.map.versions.clone();
-        let checking = check(&pool, room.office, &versions, &hashes, extend, limit);
-        tokio::pin!(checking);
+        let read = access::Read {
+            office: room.office,
+            versions: room.map.versions.clone(),
+            sequence: room.map.sequence,
+            desks: room.world.has_desks(),
+            hashes,
+            extend,
+            limit,
+        };
+        // One cancellable storage task per office. Dropping the room aborts
+        // the pending query and no row decoding runs on a simulation turn.
+        let mut checking = JoinSet::new();
+        let db = pool.clone();
+        let config = settings.clone();
+        checking.spawn(async move { read.check(&db, &config).await });
+        let mut invalidated = false;
         let answer = loop {
             tokio::select! {
                 _ = stop.changed() => return line::RESTART,
-                _ = tick.tick() => simulate(room, now_ms(), &mut next_status_ms),
-                Some(input) = events.recv() => room.input(input, now_ms()),
-                answer = &mut checking => break answer,
+                _ = tick.tick() => {
+                    let now=now_ms();
+                    simulate(room, now, &mut next_status_ms);
+                    pending.expire(room,now);
+                    voice.pump(room);
+                },
+                result=voice.next(),if voice.active()=>voice.apply(room,result),
+                Some(input) = events.recv() => pending.receive(room,input,now_ms()),
+                Some(command)=commands.recv(),if queued.len()<CONTROL_QUEUE=>{
+                    match command{
+                        Command::Check(..)=>{invalidated=true;queued.push_back(command);}
+                        Command::Kick(..)|Command::Close(..)|Command::Audiences(..)|Command::Count(..)=>{
+                            invalidated|=matches!(command,Command::Kick(..));
+                            if let Err(end)=begin(room,command){return end;}
+                            voice.pump(room);
+                        }
+                        _=>queued.push_back(command),
+                    }
+                }
+                answer = checking.join_next() => break answer.and_then(Result::ok).unwrap_or(Err(Failure::MapUnavailable)),
             }
         };
-        let mut accounts = match answer {
-            Check::Allowed(accounts) => accounts,
-            Check::StaleMap => {
+        // A concurrent revocation invalidates even a successfully completed query.
+        let answer = if invalidated { Err(Failure::MapUnavailable) } else { answer };
+        let Verified { mut accounts, owners, map } = match answer {
+            Ok(verified) => verified,
+            Err(Failure::StaleMap) => {
                 log("error", "office.map.refresh.failed", json!({"officeId":room.office.to_string()}));
                 return line::RESTART;
             }
-            Check::MapUnavailable | Check::AccessUnavailable => {
+            Err(Failure::MapUnavailable | Failure::AccessUnavailable) => {
                 let name = match work {
+                    Work::Social(work) => {
+                        work.finish(room, false, None);
+                        "office.access.check.failed"
+                    }
                     Work::Open(o, reply) => {
                         let returning = o.frame["type"] == "return";
-                        if returning && matches!(answer, Check::AccessUnavailable) {
+                        if returning && matches!(answer, Err(Failure::AccessUnavailable)) {
                             if !reply.is_closed() {
                                 let _ = reply.send(room.return_unchecked(o, now_ms()));
                             }
@@ -261,8 +316,20 @@ async fn run(
                 continue;
             }
         };
+        if let Some(map) = map {
+            access::replace_map(room, map);
+        }
         match work {
+            Work::Social(work) => {
+                room.recheck(None, &accounts, asked_ms);
+                work.finish(room, true, owners.as_ref());
+            }
             Work::Open(opening, reply) => {
+                if let Some(owners) = owners {
+                    room.world.private_owners(&owners, now_ms());
+                    room.world.refresh_voice(now_ms());
+                    room.broadcast();
+                }
                 if !reply.is_closed() {
                     let account = accounts.remove(&opening.hash);
                     let _ = reply.send(room.enter(opening, account, asked_ms, now_ms()));
@@ -270,6 +337,13 @@ async fn run(
             }
             Work::Verify(person) => {
                 room.recheck(person.as_ref().map(|(s, _)| s.as_str()), &accounts, asked_ms);
+                if let Some(owners) = owners {
+                    room.world.private_owners(&owners, now_ms());
+                } else {
+                    room.world.private_reconcile(now_ms());
+                }
+                room.world.refresh_voice(now_ms());
+                room.broadcast();
                 if let Some((_, reply)) = person {
                     let _ = reply.send(true);
                 } else {

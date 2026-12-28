@@ -89,11 +89,13 @@ pub(super) struct Image {
     pub sitting: Option<Arc<str>>,
     pub last_move_seq: u32,
     pub riding_horse: bool,
+    pub media: [bool; 3],
     pub presence: &'static str,
     pub profile: Arc<Profile>,
 }
 
 pub(super) struct Person {
+    pub access: Arc<[office_rules::collision::Blocker]>,
     pub position: Position,
     pub rotation: f64,
     pub marker: Pose,
@@ -102,6 +104,7 @@ pub(super) struct Person {
     pub sitting: Option<Arc<str>>,
     pub last_move_seq: u32,
     pub riding_horse: bool,
+    pub media: [bool; 3],
     pub presence: &'static str,
     pub profile: Arc<Profile>,
     pub input: Option<Input>,
@@ -150,6 +153,7 @@ impl Person {
     pub fn new(profile: &Value, at: Position) -> Option<Self> {
         let pose = Pose::new(at, 0.);
         Some(Self {
+            access: Arc::default(),
             position: at,
             rotation: 0.0,
             marker: pose,
@@ -160,6 +164,7 @@ impl Person {
             offered: None,
             next_offer_ms: 0,
             last_move_seq: 0,
+            media: [false; 3],
             presence: "online",
             profile: Arc::new(Profile::new(profile)?),
             input: None,
@@ -187,6 +192,7 @@ impl Person {
             sitting: self.sitting.clone(),
             last_move_seq: self.last_move_seq,
             riding_horse: self.riding_horse,
+            media: self.media,
             presence: self.presence,
             profile: self.profile.clone(),
         };

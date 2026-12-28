@@ -31,7 +31,7 @@ fn run(fixture: &Value, load: Load) {
     let office = Uuid::try_parse(value["officeId"].as_str().unwrap()).unwrap();
     let (map, geometry) = map::parse(office, value.clone()).unwrap();
     let count = if follow { PEOPLE + GROUPS } else { PEOPLE };
-    let (activity, _records) = mpsc::channel(count * 2);
+    let (activity, mut records) = mpsc::channel(count * 2);
     let mut room =
         Room { office, id: "village".into(), world: World::new(geometry), seats: Default::default(), map, capacity: count, epoch_ms: 1000, activity };
     let (tx, rx) = std::sync::mpsc::sync_channel(4096);
@@ -56,6 +56,7 @@ fn run(fixture: &Value, load: Load) {
         let id = room.enter(o, Some(account(&user, Some("user"))), 1, 1).unwrap();
         while packets.packets.try_recv().is_ok() {}
         clients.push((id, line, packets));
+        while records.try_recv().is_ok() {}
     }
     room.tick(TICK_INTERVAL_MS);
     let input =
@@ -92,6 +93,7 @@ fn run(fixture: &Value, load: Load) {
         let before = Instant::now();
         room.tick(now);
         samples.push(before.elapsed());
+        while records.try_recv().is_ok() {}
         let mut changed = 0;
         for (i, (id, _, packets)) in clients.iter_mut().enumerate() {
             if i < PEOPLE {
@@ -148,4 +150,84 @@ fn village_room_ticks() {
     run(&fixture, Load::Journeys);
     run(&fixture, Load::Following);
     run(&fixture, Load::Mixed);
+}
+
+/// Seven locked meetings with ten listeners each, seven recording requests,
+/// and seventy walking in the open. Includes actor projections and transport
+/// encoding. Service calls and the simulated network drains are outside time.
+#[test]
+#[ignore = "release timing for locked rooms, activity flags and proximity churn"]
+fn conversation_room_ticks() {
+    const ZONES: usize = 7;
+    const LISTENERS: usize = 10;
+    const INSIDE: usize = ZONES * LISTENERS;
+    let mut fixture: Value = serde_json::from_str(include_str!("../../tests/finished-map.json")).unwrap();
+    fixture["zones"] = Value::Array(
+        (0..ZONES)
+            .map(|k| json!({"id":format!("talk-{k}"),"kind":"meeting","name":format!("Meeting {k}"),"x":k as f64*8.-24.,"z":-16.,"width":7.,"depth":7.}))
+            .collect(),
+    );
+    let (mut room, mut records) = room_from_map(fixture);
+    room.capacity = PEOPLE;
+    let mut clients = Vec::new();
+    for i in 0..PEOPLE {
+        let user = format!("talker{i}");
+        let x = (i / LISTENERS % ZONES) as f64 * 8. - 24. + (i % 5) as f64 - 2.;
+        let z = if i < INSIDE { -16. } else { 14. } + ((i % LISTENERS) / 5) as f64 * 1.5;
+        let (o, rx) = opening(json!({"type":"join","options":{"mapByHttp":true,"lastPosition":{"x":x,"z":z}}}), &user);
+        let line = o.line.id;
+        let id = room.enter(o, Some(account(&user, Some("user"))), 1, 1).unwrap();
+        clients.push((id, line, rx));
+        while records.try_recv().is_ok() {}
+        for (_, _, rx) in &mut clients {
+            while rx.packets.try_recv().is_ok() {}
+        }
+    }
+    room.tick(50);
+    for k in 0..ZONES {
+        let id = &clients[k * LISTENERS].0;
+        let zone = format!("talk-{k}");
+        room.world.social_event(id, "zone-lock", &json!({"zoneId":zone,"locked":true}), 100, true);
+        assert!(room.world.locked(&zone));
+        room.world.social_event(
+            id,
+            "meeting-recording-control",
+            &json!({"zoneId":zone,"action":"request","requestId":format!("recording-request-{k}")}),
+            101,
+            true,
+        );
+    }
+    room.tick(150);
+    let mut requests = 0;
+    for (_, _, rx) in &mut clients {
+        while let Ok(p) = rx.packets.try_recv() {
+            if p.bytes[1] == 1 && decode_server(&p.bytes).is_some_and(|frame| frame["event"] == "meeting-recording-consent-request") {
+                requests += 1;
+            }
+        }
+    }
+    assert_eq!(requests, INSIDE - ZONES);
+    let mut samples = Vec::new();
+    for tick in 0..500 {
+        let now = (tick + 4) * TICK_INTERVAL_MS;
+        for (i, (id, line_id, _)) in clients.iter().enumerate() {
+            if tick % 10 == i as u64 % 10 {
+                room.world.social_event(id, "media-activity", &json!({"microphone":tick%20<10,"camera":i%2==0,"screenShare":i%10==0}), now, true);
+            }
+            if i >= INSIDE && tick % 4 == 0 {
+                let z = if (tick / 32 + i as u64).is_multiple_of(2) { 1 } else { -1 };
+                room.input(Input { session: id.clone(), line_id: *line_id, frame: json!({"event":"input","payload":{"x":0,"z":z}}) }, now);
+            }
+        }
+        let started = Instant::now();
+        room.tick(now);
+        samples.push(started.elapsed());
+        for (_, _, rx) in &mut clients {
+            while rx.packets.try_recv().is_ok() {}
+        }
+        while records.try_recv().is_ok() {}
+    }
+    assert_eq!(room.seats.len(), PEOPLE);
+    assert!(clients.iter().take(INSIDE).all(|(id, _, _)| room.world.voice_grant(id).is_some_and(|g| g.members.len() == LISTENERS)));
+    report("140 people (70 in locked meetings, 70 walking), room tick", samples);
 }

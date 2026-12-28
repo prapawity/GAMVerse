@@ -3,6 +3,7 @@ import {
   roomPropCollisionFootprint, roomPropCollisionClearanceRadius, isRoomPropBed, KENNEY_VEHICLE_IDS,
   type OfficeLayoutKind,
 } from "./index.js";
+import { voiceAreas } from "./indoorRooms.js";
 import { finishGround } from "./finishedGround.js";
 import { hasVoiceRoom } from "./zoneMembership.js";
 import { SEAT_OFFER_REACH_M, VEHICLE_INTERACTION_REACH_M } from "./interactionReach.js";
@@ -33,7 +34,9 @@ export function finishOfficeMap(officeId: string, config: unknown, versions: Fin
     vehicleInteractionReachM: VEHICLE_INTERACTION_REACH_M,
     seatOfferReachM: SEAT_OFFER_REACH_M,
     vehicles,
-    zones: layout.zones.filter(hasVoiceRoom).map(({ id, kind, name, x, z, width, depth }) => ({ id, kind, name, x, z, width, depth })),
+    indoorVoiceAreas: voiceAreas(layout).map(({ id, left, right, top, bottom }) => ({ id, left, right, top, bottom })),
+    zones: layout.zones.filter(hasVoiceRoom).map(({ id, kind, name, x, z, width, depth, ownerUsername }) =>
+      ({ id, kind, name, x, z, width, depth, ...(ownerUsername ? { ownerUsername } : {}) })),
     seats: layout.props.flatMap(prop => {
       const definition = roomPropDefinition(prop.asset);
       if (definition?.interaction !== "sit") return [];

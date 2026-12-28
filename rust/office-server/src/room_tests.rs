@@ -10,17 +10,17 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
-fn room() -> (Room, mpsc::Receiver<Activity>) {
+pub(crate) fn room() -> (Room, mpsc::Receiver<Activity>) {
     let value: Value = serde_json::from_str(include_str!("../tests/finished-map.json")).unwrap();
     room_from_map(value)
 }
-fn room_from_map(value: Value) -> (Room, mpsc::Receiver<Activity>) {
+pub(crate) fn room_from_map(value: Value) -> (Room, mpsc::Receiver<Activity>) {
     let office = Uuid::try_parse(value["officeId"].as_str().unwrap()).unwrap();
     let (map, geometry) = map::parse(office, value).unwrap();
     let (activity, records) = mpsc::channel(8);
     (Room { office, id: "room".into(), world: World::new(geometry), seats: Default::default(), map, capacity: 2, epoch_ms: 1000, activity }, records)
 }
-fn account(user: &str, role: Option<&str>) -> Account {
+pub(crate) fn account(user: &str, role: Option<&str>) -> Account {
     Account {
         username: user.into(),
         role: role.map(String::from),
@@ -28,7 +28,7 @@ fn account(user: &str, role: Option<&str>) -> Account {
         "characterId":"character-female-a","nickname":" Alice ","sessionToken":"must-not-leak","passwordHash":"must-not-leak"}),
     }
 }
-fn opening(frame: Value, hash: &str) -> (Opening, Receiver) {
+pub(crate) fn opening(frame: Value, hash: &str) -> (Opening, Receiver) {
     let (line, rx) = Line::pair();
     (Opening { frame, hash: hash.into(), line }, rx)
 }
@@ -38,7 +38,7 @@ fn read(rx: &mut Receiver) -> Value {
     assert!(!v.to_string().contains("must-not-leak"));
     v
 }
-fn join(room: &mut Room, user: &str) -> (String, Receiver, Value, Uuid) {
+pub(crate) fn join(room: &mut Room, user: &str) -> (String, Receiver, Value, Uuid) {
     let (o, mut rx) = opening(json!({"type":"join","options":{"tab":"alice-tab","lastPosition":{"x":-10,"z":0}}}), user);
     let line = o.line.id;
     let id = room.enter(o, Some(account(user, Some("user"))), 1, 1).unwrap();
@@ -68,7 +68,8 @@ async fn first_snapshot_then_only_the_browser_map_and_allowlisted_events() {
     assert_eq!(read(&mut second)["changes"].as_array().unwrap().len(), 2);
     assert_eq!(read(&mut second)["event"], "map-revision");
     room.tick(51);
-    assert_eq!(read(&mut rx)["changes"][0]["op"], "add");
+    let patch = std::iter::from_fn(|| rx.packets.try_recv().ok()).filter_map(|p| decode_server(&p.bytes)).find(|v| v["type"] == "patch").unwrap();
+    assert_eq!(patch["changes"][0]["op"], "add");
     room.close(line::RESTART).await;
     assert_eq!(*rx.close.borrow(), Some(line::RESTART));
     assert!(room.world.position(&id).is_none());
@@ -246,7 +247,7 @@ fn spatial_request_refreshes_the_zone_map_and_clock_on_the_requesting_line() {
     let (id, mut rx, _, line_id) = join(&mut room, "alice");
     while rx.packets.try_recv().is_ok() {}
     room.input(Input { session: id, line_id, frame: json!({"event":"request-spatial-state","payload":null}) }, 125);
-    for name in ["media-zone", "map-edit-lock", "map-revision"] {
+    for name in ["spotlight-state", "proximity", "proximity-group", "meeting-zone", "media-zone", "zone-locks", "map-edit-lock", "map-revision"] {
         assert_eq!(read(&mut rx)["event"], name);
     }
     assert_eq!(read(&mut rx), json!({"type":"event","event":"signal-time","payload":{"nowMs":1125}}));

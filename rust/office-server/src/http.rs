@@ -29,6 +29,7 @@ pub fn router(app: App) -> Router {
     let media = Router::new()
         .route("/media/office-protocol/{id}", get(preference))
         .route("/media/office-map/{id}", get(office_map))
+        .merge(crate::media::routes())
         .layer(middleware::from_fn_with_state(app.clone(), cors));
     Router::new()
         .route("/health/live", get(|| async { Json(json!({"status":"ok","service":"realtime"})) }))
@@ -45,7 +46,7 @@ async fn ready(State(app): State<App>) -> Response {
     let (code, body) = if *app.stop.borrow() {
         (UNAVAILABLE, json!({"status":"stopping","service":"realtime"}))
     } else if database::ready(app.pool.as_ref()).await.is_ok() {
-        (StatusCode::OK, json!({"status":"ready","service":"realtime","voice":"unknown"}))
+        (StatusCode::OK, json!({"status":"ready","service":"realtime","voice":app.config.media.word()}))
     } else {
         (UNAVAILABLE, json!({"status":"unavailable","service":"realtime"}))
     };
@@ -54,7 +55,9 @@ async fn ready(State(app): State<App>) -> Response {
 
 async fn cors(State(app): State<App>, request: Request, next: Next) -> Response {
     let origin = request.headers().get(header::ORIGIN).filter(|v| v.to_str().is_ok_and(|s| app.config.origins.contains(s))).cloned();
-    let mut response = if request.method() == "OPTIONS" {
+    let mut response = if request.method() != "GET" && request.headers().contains_key(header::ORIGIN) && origin.is_none() {
+        error(StatusCode::FORBIDDEN, "Origin is not allowed.")
+    } else if request.method() == "OPTIONS" {
         if origin.is_some() { StatusCode::NO_CONTENT } else { StatusCode::FORBIDDEN }.into_response()
     } else {
         next.run(request).await
@@ -66,7 +69,7 @@ async fn cors(State(app): State<App>, request: Request, next: Next) -> Response 
         h.append(header::VARY, header::HeaderValue::from_static("Origin"));
         h.insert(header::ACCESS_CONTROL_ALLOW_CREDENTIALS, header::HeaderValue::from_static("true"));
         h.insert(header::ACCESS_CONTROL_ALLOW_METHODS, header::HeaderValue::from_static("GET, POST, OPTIONS"));
-        h.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, header::HeaderValue::from_static("Content-Type, X-Model-Name"));
+        h.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, header::HeaderValue::from_static("Content-Type, X-Model-Name, X-Model-Name-Encoded"));
     }
     response
 }
@@ -115,7 +118,7 @@ async fn metrics(State(app): State<App>, headers: HeaderMap) -> Response {
         Json(json!({
             "ready":app.pool.is_some() && !*app.stop.borrow() && database::ready(app.pool.as_ref()).await.is_ok(),
             "activeRoomCount":rooms.len(),"activeParticipantCount":people,
-            "recentErrorCount":crate::recent_errors(),"runtime":null
+            "recentErrorCount":crate::recent_errors(),"runtime":{"counters":{"proximityPairChecks":office_server::world::PAIR_CHECKS.load(std::sync::atomic::Ordering::Relaxed),"proximityPossiblePairs":office_server::world::POSSIBLE_PAIRS.load(std::sync::atomic::Ordering::Relaxed)}},"voice":app.config.media.current()
         })),
     )
         .into_response()
@@ -131,6 +134,9 @@ async fn control(State(app): State<App>, Path((group, action)): Path<(String, St
     };
     if !internal(&headers, &app.config.service_token) {
         return StatusCode::UNAUTHORIZED.into_response();
+    }
+    if matches!((group.as_str(), action.as_str()), ("members", "recheck" | "kick" | "kick-account") | ("offices", "close")) {
+        app.config.media.begin_removal(app.pool.clone(), body["officeId"].as_str().and_then(office_id));
     }
     let office = body["officeId"].as_str();
     let id = office.and_then(office_id);

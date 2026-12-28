@@ -7,7 +7,7 @@ use serde_json::Value;
 mod geometry;
 pub use geometry::{Seat, Vehicle};
 
-const VOICE_EDGE_M: f64 = 1.;
+pub(super) const VOICE_EDGE_M: f64 = 1.;
 const MAX_FINISHED_ITEMS: usize = 100_000;
 // readRoomLayout accepts at most 1,000 m per side. Bound the fine grid as
 // well as the coarser collision index before allocating worker scratch space.
@@ -27,10 +27,12 @@ pub struct FinishedMap {
     pub ghost: BlockerGrid,
     pub(super) ghost_is_subset: bool,
     pub zones: Vec<VoiceZone>,
+    pub(super) zone_owners: std::collections::BTreeMap<String, Option<String>>,
     pub(super) zone_metadata: std::collections::HashMap<String, (String, String)>,
     pub restrooms: Vec<VoiceZone>,
     pub full_volume_m: f64,
     pub farthest_talk_m: f64,
+    pub(super) indoor: Vec<super::proximity::Area>,
     pub spawn_points: Vec<Position>,
     pub seats: Vec<Seat>,
     pub vehicles: Vec<Vehicle>,
@@ -110,6 +112,7 @@ impl FinishedMap {
         if farthest_talk_m < full_volume_m {
             return None;
         }
+        let mut zone_owners = std::collections::BTreeMap::new();
         let mut zone_metadata = std::collections::HashMap::new();
         let mut zones = Vec::new();
         for v in array(value, "zones")? {
@@ -118,6 +121,7 @@ impl FinishedMap {
             if !matches!(kind, "private" | "meeting") || zone.id.is_empty() {
                 return None;
             }
+            zone_owners.insert(zone.id.clone(), v.get("ownerUsername").and_then(Value::as_str).map(str::to_owned));
             zone_metadata.insert(zone.id.clone(), (kind.to_owned(), v.get("name")?.as_str()?.to_owned()));
             zones.push(zone);
         }
@@ -160,9 +164,14 @@ impl FinishedMap {
             ghost_is_subset: array(value, "blockers")?.starts_with(array(value, "ghostBlockers")?),
             zones,
             zone_metadata,
+            zone_owners,
             restrooms,
             full_volume_m,
             farthest_talk_m,
+            indoor: match value.get("indoorVoiceAreas") {
+                Some(_) => array(value, "indoorVoiceAreas")?.iter().map(super::proximity::Area::parse).collect::<Option<_>>()?,
+                None => vec![],
+            },
             spawn_points,
             ground: ground(value.get("ground")?)?,
             recovery_zones,

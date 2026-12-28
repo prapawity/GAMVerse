@@ -79,6 +79,7 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
     }
     if before.is_some_and(|p| {
         std::sync::Arc::ptr_eq(&p.profile, &now.profile)
+            && p.media == now.media
             && p.presence == now.presence
             && p.riding_horse == now.riding_horse
             && p.mount == now.mount
@@ -125,10 +126,9 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
     if before.is_none_or(|p| p.presence != now.presence) {
         out.string(24, now.presence);
     }
-    if before.is_none() {
-        for index in 25..=27 {
-            // microphone, camera and screen share
-            out.put(index, &[0]);
+    for (index, active) in now.media.iter().enumerate() {
+        if before.is_none_or(|previous| previous.media[index] != *active) {
+            out.put(25 + index as u32, &[(*active).into()]);
         }
     }
     if old.is_none_or(|p| p.is_maintainer != profile.is_maintainer) {

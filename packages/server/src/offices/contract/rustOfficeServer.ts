@@ -113,6 +113,7 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
       PORT: String(port), CLIENT_ORIGIN: ORIGIN, NODE_ENV: "test", OFFICE_PROTOCOL: "all",
       FINISHED_MAP_URL: `http://127.0.0.1:${address.port}/internal/offices/finished-map`,
       OFFICE_TEST_PING_MS: "250", INTERNAL_SERVICE_TOKEN: TOKEN,
+      LIVEKIT_URL: "ws://127.0.0.1", LIVEKIT_API_KEY: "test", LIVEKIT_API_SECRET: "test",
     } });
     child.stdout?.on("data", chunk => { diagnostics = (diagnostics + String(chunk)).slice(-16_384); });
     child.stderr?.on("data", chunk => { diagnostics = (diagnostics + String(chunk)).slice(-16_384); });
@@ -132,6 +133,7 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
     return { stop, terminate, office(t) {
       const officeId = randomUUID(), prefix = randomUUID().replaceAll("-", "").slice(0, 12);
       const connections: Connection[] = [];
+      const cookies = new Map<string, string>();
       const initialized = (async () => {
         await store!.query("INSERT INTO app_users(username,password_salt,password_hash,character_id) VALUES ($1,$2,$3,$4)", [`o_${prefix}`, "0".repeat(32), "0".repeat(128), DEFAULT_CHARACTER_ID]);
         await store!.query("INSERT INTO app_offices(id,name,owner_username) VALUES ($1,'Contract office',$2)", [officeId, `o_${prefix}`]);
@@ -153,6 +155,8 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
           if (!accounts.has(name)) {
             await store!.query("INSERT INTO app_users(username,password_salt,password_hash,character_id) VALUES ($1,$2,$3,$4) ON CONFLICT (username) DO NOTHING", [name, "0".repeat(32), "0".repeat(128), DEFAULT_CHARACTER_ID]);
             if (name !== "visitor") await store!.query("INSERT INTO app_office_memberships(office_id,username) VALUES ($1,$2)", [officeId, name]);
+            if (name === "desk_speaker") await store!.query(
+              "INSERT INTO app_office_desks(office_id,zone_id,owner_username) VALUES ($1,'desk',$2)", [officeId, name]);
             accounts.add(name);
           }
           const token = randomUUID();
@@ -161,8 +165,21 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
             origin: options.origin ?? ORIGIN, ...(!options.noCookie && { cookie: `gv_session=${token}` }),
           }, { officeId, tab: randomUUID(), lastPosition, ...(comeback && { comeback: true as const }) });
           connections.push(connection);
+          cookies.set(name, token);
+          cookies.set(connection.id, token);
           await observe("Rust own avatar", () => connection.person()?.presence === "online" ? true : undefined);
           return connection;
+        },
+        async media(path, identity, body) {
+          const token = cookies.get(identity);
+          const response = await fetch(`${endpoint}/media/${path}`, { method: "POST", headers: {
+            "content-type": "application/json", ...(token && { cookie: `gv_session=${token}` }),
+          }, body: JSON.stringify(path === "problem" ? body : { officeId, ...body }) });
+          return { status: response.status, body: response.status === 204 ? undefined : await response.json() };
+        },
+        async setRole(username, role) {
+          await store!.query("UPDATE app_office_memberships SET role=$3 WHERE office_id=$1 AND username=$2", [officeId, username, role]);
+          await control("members/recheck", { officeId, username });
         },
         async removeMember(username) {
           await store!.query("DELETE FROM app_office_memberships WHERE office_id=$1 AND username=$2", [officeId, username]);

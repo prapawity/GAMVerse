@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import { startOfficeServer } from "./officeServer.js";
-import { roomPropSeatReference, type ConversationSnapshot, type JourneyStatus, type PrivateZoneAccessSnapshot, type PrivateZoneResult } from "@gammyverse/shared";
+import { PRIVATE_ACTION_INTERVAL_MS, roomPropSeatReference, type ConversationSnapshot, type JourneyStatus, type PrivateZoneAccessSnapshot, type PrivateZoneResult } from "@gammyverse/shared";
 import { type Connection, type Office, type Person, observe } from "./connection.js";
 import type { TestConnection, SocketTestConnection } from "./socketConnection.js";
 import { OFFICE_MAX_MESSAGES_PER_SECOND_COUNT } from "../messageLimit.js";
 import { startRustOfficeServer } from "./rustOfficeServer.js";
 import { seatVehicleScenarios } from "./seatVehicleScenarios.js";
+import { conversationScenarios } from "./conversationScenarios.test.js";
+import { discoveryScenarios } from "./discoveryScenarios.js";
+import { mediaScenarios } from "./mediaScenarios.js";
 
 const fixture = await startOfficeServer();
 const server = fixture.listeningOnLoopback ? fixture : undefined;
@@ -15,8 +18,6 @@ const rust = await startRustOfficeServer();
 after(async () => { if (rust.skip === undefined) await rust.stop(); });
 
 const RUST_LATER_SCENARIOS = new Set([
-  "a locked meeting bars travel until the guest knocks and is admitted",
-  "nearby people start a conversation and walking away ends it",
   "office chat and reaction reach another connected person",
   "a bystander receives office chat but never another person's direct message",
   "a changed map reaches a person inside and moves them clear of a new wall",
@@ -40,6 +41,9 @@ function scenario(name: string, run: (office: Office) => Promise<void>, requires
 }
 
 seatVehicleScenarios(scenario);
+conversationScenarios(scenario);
+mediaScenarios(scenario);
+discoveryScenarios(scenario);
 
 scenario("a member joins, an outsider is refused and a second tab cannot silently take over", async office => {
   await assert.rejects(office.join("visitor"), { code: 403 });
@@ -246,7 +250,7 @@ async function changeAccess(line: Connection, snapshot: PrivateZoneAccessSnapsho
   assert.equal(answer.ok, true, answer.error);
 }
 
-scenario("a locked meeting bars travel until the guest knocks and is admitted", async office => {
+scenario("a locked meeting bars travel until admission and still requires consent after voice revocation", async office => {
   const host = await office.join("alice", { x: 12, z: 0 });
   const guest = await office.join("bob", { x: 8, z: 18 });
   host.send("private-zone-access-request", { zoneId: "studio", requestId: "read" });
@@ -264,11 +268,24 @@ scenario("a locked meeting bars travel until the guest knocks and is admitted", 
   const request = await host.message<PrivateZoneAccessSnapshot>("private-zone-access", m => m.pendingKnocks.length === 1);
   assert.equal(request.pendingKnocks[0]!.sessionId, guest.id);
   await changeAccess(host, request, "admit", { knockId: request.pendingKnocks[0]!.id });
+  const cooldown = new Promise(resolve => setTimeout(resolve, PRIVATE_ACTION_INTERVAL_MS));
+  const admitted = await host.message<PrivateZoneAccessSnapshot>("private-zone-access", m => m.revocableGuests.some(g => g.sessionId === guest.id));
   await guest.message<PrivateZoneAccessSnapshot>("private-zone-access", m => m.access === "admitted");
   assert.equal((await journey(guest, "auto-move", { x: 11, z: 0 }, "enter")).status, "arrived");
   const inside = await guest.message<ConversationSnapshot>("conversation-snapshot", m => m.conversation?.kind === "meeting");
   assert.ok(inside.admissionLeaseId);
   assert.equal(inside.conversation!.members.length, 2);
+  const occupied = await host.message<PrivateZoneAccessSnapshot>("private-zone-access", m => m.revision > admitted.revision);
+  await cooldown;
+  await changeAccess(host, occupied, "revoke", { targetSessionId: guest.id });
+  await guest.message<ConversationSnapshot>("conversation-snapshot", m => m.revision > inside.revision && m.conversation === null);
+  const recording = { zoneId: "studio", requestId: "recording-request-0001" };
+  host.send("meeting-recording-control", { ...recording, action: "request" });
+  await guest.message("meeting-recording-consent-request");
+  guest.send("meeting-recording-control", { ...recording, action: "consent", accepted: false });
+  await host.message<{ status: string }>("meeting-recording-state", m => m.status === "declined");
+  assert.equal((await journey(host, "auto-move", { x: 8.8, z: 0 }, "step-out")).status, "arrived");
+  await guest.message<{ direction: string; displayName: string }>("room-presence", m => m.direction === "exit" && m.displayName === "alice");
 });
 
 scenario("nearby people start a conversation and walking away ends it", async office => {

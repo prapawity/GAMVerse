@@ -792,6 +792,7 @@ dependencies = [
  "axum",
  "deadpool-postgres",
  "hex",
+ "hmac",
  "office-rules",
  "rand 0.9.5",
  "reqwest",

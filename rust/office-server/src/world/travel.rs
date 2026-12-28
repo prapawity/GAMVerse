@@ -118,6 +118,9 @@ impl World {
                 person.riding_horse = false;
                 if announce {
                     self.tell(id, j.notice(JourneyStatus::Cancelled));
+                } else {
+                    self.meet_journey(id, &JourneyStatus::Cancelled);
+                    self.approach_outcome(id, j.request_id.as_deref(), &JourneyStatus::Cancelled);
                 }
             }
             None => {}

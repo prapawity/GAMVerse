@@ -3,15 +3,15 @@ import { useShownSettings } from "../../settings/browserSettings";
 /** All words of the first-person view in one place. */
 export const VIEW_LABELS = {
   th: {
-    toysTitle: "เลือกของเล่น",
-    putAway: "เก็บของเล่น",
+    toysTitle: "อาวุธ",
+    putAway: "เก็บอาวุธ",
     inHand: "กำลังถือ",
     closeToys: "ปิด",
     toysNote: "กดเพื่อใช้งาน เฉพาะผู้ที่อยู่ใกล้เท่านั้นที่มองเห็น",
   },
   en: {
-    toysTitle: "Select a toy",
-    putAway: "Put away",
+    toysTitle: "Weapons",
+    putAway: "Unequip",
     inHand: "Equipped",
     closeToys: "Close",
     toysNote: "Click to use. Only nearby participants can see it.",

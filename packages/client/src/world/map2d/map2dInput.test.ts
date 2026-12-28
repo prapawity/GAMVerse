@@ -159,7 +159,7 @@ function pointerEvent(pointerId: number, clientX = CLICK_CLIENT_PX): PointerEven
   return { pointerId, clientX, clientY: CLICK_CLIENT_PX, button: 0, buttons: 0 } as PointerEvent;
 }
 
-function withPointerRenderer(check: (handlers: Map<string, EventListener>, walks: unknown[], pans: unknown[], renderer: Map2dRenderer, frame: Map2dFrame) => void): void {
+function withPointerRenderer(check: (handlers: Map<string, EventListener>, walks: unknown[], pans: unknown[], renderer: Map2dRenderer, frame: Map2dFrame, canvas: HTMLCanvasElement) => void): void {
   const { canvas, handlers } = createTestCanvas();
   const originalDocument = globalThis.document;
   globalThis.document = { createElement: () => canvas } as unknown as Document;
@@ -177,7 +177,7 @@ function withPointerRenderer(check: (handlers: Map<string, EventListener>, walks
   };
   try {
     renderer.frame(frame);
-    check(handlers, walks, pans, renderer, frame);
+    check(handlers, walks, pans, renderer, frame, canvas);
   } finally {
     renderer.dispose();
     globalThis.document = originalDocument;
@@ -224,13 +224,33 @@ test("map travel clicks are independent from drag gestures", () => {
   withPointerRenderer((handlers, walks) => {
     handlers.get("pointerdown")!(pointerEvent(PRIMARY_POINTER_ID));
     handlers.get("pointerup")!(pointerEvent(PRIMARY_POINTER_ID));
-    assert.equal(walks.length, 1);
+    assert.equal(walks.length, 0);
     handlers.get("pointerdown")!(pointerEvent(PRIMARY_POINTER_ID));
     handlers.get("pointerup")!(pointerEvent(PRIMARY_POINTER_ID));
-    assert.equal(walks.length, 2);
+    assert.equal(walks.length, 1);
     handlers.get("pointerdown")!(pointerEvent(PRIMARY_POINTER_ID));
     handlers.get("pointerup")!(pointerEvent(PRIMARY_POINTER_ID, DRAG_END_CLIENT_PX));
-    assert.equal(walks.length, 2);
+    assert.equal(walks.length, 1);
+  });
+});
+
+test("the hand cursor only appears while panning and a pan breaks a travel pair", () => {
+  withPointerRenderer((handlers, walks, _pans, _renderer, _frame, canvas) => {
+    const press = (type: string, x = CLICK_CLIENT_PX) => handlers.get(type)!(pointerEvent(PRIMARY_POINTER_ID, x));
+    press("pointerdown");
+    press("pointerup");
+    press("pointerdown");
+    assert.equal(canvas.style.cursor, "");
+    press("pointermove", DRAG_END_CLIENT_PX);
+    assert.equal(canvas.style.cursor, "grabbing");
+    press("pointerup", DRAG_END_CLIENT_PX);
+    assert.equal(canvas.style.cursor, "");
+    press("pointerdown");
+    press("pointerup");
+    assert.equal(walks.length, 0);
+    press("pointerdown");
+    press("pointerup");
+    assert.equal(walks.length, 1);
   });
 });
 
@@ -241,6 +261,9 @@ test("another pointer cannot pan or release the active map gesture", () => {
     handlers.get("pointerup")!(pointerEvent(SECONDARY_POINTER_ID));
     assert.equal(pans.length, 0);
     assert.equal(walks.length, 0);
+    handlers.get("pointerup")!(pointerEvent(PRIMARY_POINTER_ID));
+    assert.equal(walks.length, 0);
+    handlers.get("pointerdown")!(pointerEvent(PRIMARY_POINTER_ID));
     handlers.get("pointerup")!(pointerEvent(PRIMARY_POINTER_ID));
     assert.equal(walks.length, 1);
   });

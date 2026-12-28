@@ -17,7 +17,10 @@ class DeskStorage {
   config: unknown = { version: 1, layout: { zones: [{ id: "desk", kind: "private", name: "Desk", x: 2, z: 3, width: 4, depth: 4, color: "#ffffff" }] } };
   async query(sql: string, values: unknown[] = []) {
     this.calls.push(sql);
-    if (sql.includes("SELECT 1 FROM app_offices")) return { rows: this.member ? [{}] : [], rowCount: this.member ? 1 : 0 };
+    if (sql.includes("SELECT 1 FROM app_offices")) {
+      const allowed = this.member || values[2] === true;
+      return { rows: allowed ? [{}] : [], rowCount: allowed ? 1 : 0 };
+    }
     if (sql.startsWith("SELECT config")) return { rows: [{ config: this.config, config_version: this.mapVersion, desks_version: this.desksVersion }] };
     if (sql.startsWith("SELECT id,")) return { rows: [{ id: DESK_ID, office_id: OFFICE_ID, zone_id: "desk", owner_username: this.owner }] };
     if (sql.startsWith("SELECT audit.metadata")) return { rows: this.givenVersion === null ? [] : [{ given_version: this.givenVersion }] };
@@ -43,6 +46,19 @@ test("claim checks membership after map lock and rejects outsider without changi
   assert.ok(store.calls.findIndex(sql => sql.includes("FOR UPDATE")) < store.calls.findIndex(sql => sql.includes("SELECT 1 FROM app_offices")));
   assert.ok(store.calls.includes("ROLLBACK"));
   assert.equal(store.released, true);
+});
+test("maintainers may inspect desks but only actual office members may claim them", async () => {
+  const store = new DeskStorage();
+  store.member = false;
+  const visitor = await store.repository().list(USERNAME, OFFICE_ID, true);
+  assert.equal(visitor.canClaimDesk, false);
+  assert.equal(visitor.desks.length, 1);
+  await assert.rejects(store.repository().change(USERNAME, OFFICE_ID, { deskId: DESK_ID }, true), /access denied/);
+  assert.equal(store.owner, null);
+  store.member = true;
+  assert.equal((await store.repository().list(USERNAME, OFFICE_ID, true)).canClaimDesk, true);
+  assert.equal((await store.repository().list(USERNAME, OFFICE_ID)).canClaimDesk, true);
+  assert.equal((await store.repository().change(USERNAME, OFFICE_ID, { deskId: DESK_ID }, true)).desks[0]?.ownerUsername, USERNAME);
 });
 test("claim persists canonical owner and map revision; repeated claim is idempotent", async () => {
   const store = new DeskStorage();

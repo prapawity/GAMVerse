@@ -1,3 +1,4 @@
+import { CatalogPage } from "./CatalogPage";
 import { useRef, useState } from "react";
 import { useWords } from "../words/useWords";
 import { Button, Icon, Pages, Panel, SearchField, StateNote, useOpened } from "../kit";
@@ -32,9 +33,9 @@ export function FurnishPanel({ furnish }: { furnish: Furnish }) {
       </div>}
       {phone && furnish.problem && <p className="k-problem" role="alert"><Icon name="warn" />{furnish.problem}</p>}
       {allKinds && !furnish.find ? <Pages look="tiles" count="pages" columns={3}>{kinds.map(kindButton)}</Pages> : furnish.things.length === 0 ? <StateNote state="empty" title={say("furnish.nothing")} text={say("furnish.nothingHelp")} />
-        : <Pages look="tiles" columns={tileColumns(furnish.things.map(({ name }) => name), lowTiles)}>{furnish.things.map((thing) => <button key={thing.id} type="button" className={`k-row f-thing${thing.id === furnish.placing ? " is-chosen" : ""}`} aria-pressed={thing.id === furnish.placing} onClick={() => wishes.placeThing(thing.id)}>
+        : <CatalogPage items={furnish.things} resetKey={furnish.kind + "/" + furnish.find} columns={tileColumns(furnish.things.map(({ name }) => name), lowTiles)} render={(thing) => <button key={thing.id} type="button" className={`k-row f-thing${thing.id === furnish.placing ? " is-chosen" : ""}`} aria-pressed={thing.id === furnish.placing} onClick={() => wishes.placeThing(thing.id)}>
           <span className="f-thing-picture">{thing.picture ? <img src={thing.picture} alt="" draggable={false} /> : views.thing(thing.id)}</span><strong>{thing.name}</strong>{!lowTiles && <span>{thing.colours ?? thing.size}</span>}
-        </button>)}</Pages>}
+        </button>} />}
     </>
   </Panel>;
 }

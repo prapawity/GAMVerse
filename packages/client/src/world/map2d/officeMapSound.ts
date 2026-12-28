@@ -32,7 +32,7 @@ export function officeMapSound(read: () => WorldProps) {
       }
       previous ??= { x: local.x, z: local.z };
       const moving = advanceDeferredAvatarPosition(previous, local, deltaS, true);
-      updateFootstepSound(moving && !local.vehicleId && !local.sittingPropId && !local.rollingChair);
+      updateFootstepSound(moving && !local.vehicleId && !local.sittingPropId && !local.ridingHorse);
       updateVehicleEngineSound(!!local.vehicleId, moving && !!local.vehicleId);
     },
     silence,

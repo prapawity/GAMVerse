@@ -1,4 +1,4 @@
-import { JOURNEY_STATUS_EVENT, SIT_EVENT, STAND_EVENT, isValidAutoMoveInput, isValidSitInput, isValidTargetPlayerInput, type JourneyStatus } from "@gammyverse/shared";
+import { JOURNEY_STATUS_EVENT, RESTROOM_EVENT, SIT_EVENT, STAND_EVENT, isValidAutoMoveInput, isValidRestroomInput, isValidSitInput, isValidTargetPlayerInput, type JourneyStatus } from "@gammyverse/shared";
 import type { JourneyAim, JourneyOptions } from "./journeys.js";
 
 type JourneyClient = { sessionId: string; send(event: string, payload: JourneyStatus): void };
@@ -24,6 +24,10 @@ export function registerJourneyMessages(room: MessageRoom, commands: JourneyComm
   room.onMessage(SIT_EVENT, (client, payload) => {
     if (!isValidSitInput(payload)) return refuse(client);
     commands.travel(client.sessionId, { kind: "seat", seatId: payload.seatId }, { requestId: payload.requestId });
+  });
+  room.onMessage(RESTROOM_EVENT, (client, payload) => {
+    if (!isValidRestroomInput(payload)) return refuse(client);
+    commands.travel(client.sessionId, { kind: "restroom" }, { requestId: payload.requestId });
   });
   room.onMessage("auto-move-cancel", client => commands.stop(client.sessionId));
   room.onMessage(STAND_EVENT, client => commands.stand(client.sessionId));

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Vector3 } from "three";
-import { computeCameraPose, smoothCameraPose, type CameraPose, type CameraSmoothing } from "./cameraPose";
+import { cameraPoseYawRad, computeCameraPose, smoothCameraPose, type CameraPose, type CameraSmoothing } from "./cameraPose";
 
 const TOLERANCE_M = 1e-9;
 const POSE_DISTANCE_M = 10;
@@ -109,4 +109,14 @@ test("orbit smoothing takes the short path across the yaw wrap", () => {
   const offset = smoothed.position.clone().sub(smoothed.lookAt);
   assert.ok(offset.z < 0);
   assert.ok(Math.abs(offset.x) < offset.length() / POSE_DISTANCE_M);
+});
+
+test("compass bearing uses the displayed camera pose instead of its requested yaw", () => {
+ const center = new Vector3(2,3,4);
+ for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
+  const position = center.clone().add(new Vector3(Math.sin(yaw)*10,5,Math.cos(yaw)*10));
+  const actual = cameraPoseYawRad({position,lookAt:center,fov:38});
+  assert.ok(Math.abs(Math.sin(actual)-Math.sin(yaw))<1e-10);
+  assert.ok(Math.abs(Math.cos(actual)-Math.cos(yaw))<1e-10);
+ }
 });

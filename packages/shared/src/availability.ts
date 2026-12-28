@@ -2,7 +2,7 @@ import type { ConversationKind } from "./conversation.js";
 import type { ConversationListeningMode } from "./conversationListening.js";
 
 /** User intent is separate from transport presence and movement permission. */
-export const USER_STATUSES = ["available", "do-not-disturb", "in-meeting", "away", "toilet", "lunch", "coffee-break"] as const;
+export const USER_STATUSES = ["available", "do-not-disturb", "in-meeting", "away", "back-soon", "toilet", "lunch", "coffee-break"] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 export const CUSTOM_STATUS_TEXT_MAX_CODE_POINTS = 80;
 export const CUSTOM_STATUS_EMOJI_MAX_CODE_POINTS = 16;
@@ -23,7 +23,7 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 export function availabilityPolicy(status: string, conversation: ConversationKind | null = null): { voice: ConversationListeningMode; suppressInterruptions: boolean } {
   if (status === "do-not-disturb" || status === "away") return { voice: "off", suppressInterruptions: true };
   if (status === "in-meeting") return { voice: conversation === "proximity" ? "off" : "join", suppressInterruptions: true };
-  const onBreak = status === "toilet" || status === "lunch" || status === "coffee-break";
+  const onBreak = status === "back-soon" || status === "toilet" || status === "lunch" || status === "coffee-break";
   return { voice: onBreak ? "listen" : "join", suppressInterruptions: false };
 }
 function validStatusString(value: unknown, maxCodePoints: number): value is string {

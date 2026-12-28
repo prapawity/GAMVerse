@@ -47,7 +47,7 @@ test("an invitation has the main action, with its office in the accessible name,
     offices: { ...empty, search: "tea" }, error: "This invitation is no longer valid.",
   });
   assert.match(html, /role="alert".*This invitation is no longer valid\./);
-  assert.match(html, /Connection lost.*Showing the last loaded list.*Try again.*Garden/);
+  assert.match(html, /Connection lost.*Showing the last loaded list.*Retry.*Garden/);
   assert.match(html, /class="k-btn is-main" aria-label="Accept and enter Garden".*>Accept and enter</);
   assert.match(html, /Page 2 of 2.*value="tea"/);
   assert.equal(html.match(/is-main/g)?.length, 1);

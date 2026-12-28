@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { JOURNEY_WORDS, isJourneyStatus, isMovedAside, isSeatOffer, isValidAutoMoveInput, isValidSitInput, isValidTargetPlayerInput, journeySentence, type JourneyReason } from "./journeys.js";
+import { JOURNEY_WORDS, isJourneyStatus, isMovedAside, isSeatOffer, isValidAutoMoveInput, isValidRestroomInput, isValidSitInput, isValidTargetPlayerInput, journeySentence, type JourneyReason } from "./journeys.js";
+
+test("restroom requests carry only a correlated press, never a client-picked destination or identity", () => {
+  for (const value of [{}, { requestId: "restroom-1" }]) assert.equal(isValidRestroomInput(value), true);
+  for (const value of [null, [], "restroom", { x: 2, z: 3 }, { zoneId: "room" }, { username: "victim" }, { requestId: "" }, { requestId: 1 }, { requestId: "x".repeat(65) }]) assert.equal(isValidRestroomInput(value), false);
+});
 
 test("a journey is asked for with finite numbers, short names and nothing else that counts", () => {
   assert.ok(isValidAutoMoveInput({ x: 1, z: -2.5 }));

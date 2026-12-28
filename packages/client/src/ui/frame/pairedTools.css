@@ -1,8 +1,8 @@
 /* A short phone gives the open map or room form its middle area. Media elements stay mounted. */
 .f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
 .f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] > .f-top,
-.f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] .f-faces-place { display: none; }
-.f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] > .f-stage { grid-area: 1 / 1; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] .f-faces-place:not(.is-strip) { display: none; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] > .f-stage { grid-area: 1 / 1 / -1; }
 .f-frame.is-phone.is-low[data-numbered-teams][data-map-tool] > .f-bar { grid-area: 2 / 1; }
 
 /* A short desktop uses the space between the rail and media bar for the chosen room tool. */
@@ -13,26 +13,17 @@
   --panel-most: 100%;
 }
 .f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-panel > .k-panel { width: 100%; max-width: 100%; }
-.f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-faces-place,
+.f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-faces-place:not(.is-strip),
 .f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-free,
-.f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-map-tools { visibility: hidden; }
-
-/* Share the four media buttons when a keyboard reduces only the visible viewport. */
-.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .k-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; gap: var(--s2); }
-.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .f-tools { display: contents; }
-.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .f-tools > :not(.is-danger),
-.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .f-me { display: none; }
-.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .f-tools > .is-danger { grid-area: 1 / 4; }
-.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .k-bar > .k-bar-btn { grid-row: 1; width: 100%; min-width: 0; padding-inline: 2px; font-size: clamp(18px, 5.625vw, var(--t-text)); }
-.f-frame.is-phone[data-numbered-teams]:is(.is-low[data-map-tool], [data-compact-phone], .is-tight[data-low-viewport]:has(.f-write, .f-chat-preview)) .k-bar-lines { grid-area: 2 / 1 / 3 / 5; width: auto; }
+.f-frame.is-low:not(.is-phone)[data-numbered-teams][data-map-tool].has-panel .f-map-row { visibility: hidden; }
 
 /* Landscape keeps the active speaker beside the map. Media stays mounted. */
 .f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) > .f-stage > .f-over { grid-template: minmax(0,1fr) / minmax(0,1fr) auto; }
 .f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-free,
 .f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-low,
 .f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-speech { grid-area: 1 / 1; }
-.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-faces-place { grid-area: 1 / 2; width: 152px; }
-.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-faces-place:not(:has(.f-face.is-large)) { display: none; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-faces-place:not(.is-strip) { grid-area: 1 / 2; width: 152px; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-short-phone]:not([data-map-tool]) .f-faces-place:not(.is-strip):not(:has(.f-face.is-large)) { display: none; }
 .f-frame.is-phone.is-low[data-numbered-teams][data-short-phone] .f-phone-faces { height: 100%; padding: 4px; }
 .f-frame.is-phone.is-low[data-numbered-teams][data-short-phone] .f-phone-faces > .f-face { height: 100%; min-height: 0; aspect-ratio: auto; }
 .f-frame.is-phone.is-low[data-numbered-teams][data-short-phone] .f-phone-row { display: none; }
@@ -40,7 +31,7 @@
 /* Keep the menu entry visible for keyboard focus when its panel closes. */
 .f-frame.is-phone.is-low[data-numbered-teams][data-compact-phone][data-menu-open] { grid-template: auto minmax(0,1fr) auto / minmax(0,1fr); }
 .f-frame.is-phone.is-low[data-numbered-teams][data-compact-phone][data-menu-open] > .f-top { display: flex; }
-.f-frame.is-phone.is-low[data-numbered-teams][data-compact-phone][data-menu-open] > .f-stage { grid-area: 2 / 1; }
+.f-frame.is-phone.is-low[data-numbered-teams][data-compact-phone][data-menu-open] > .f-stage { grid-area: 2 / 1 / -1; }
 .f-frame.is-phone.is-low[data-numbered-teams][data-compact-phone][data-menu-open] > .f-bar { grid-area: 3 / 1; }
 /* The menu's own scroll body leaves room for full buttons, including on a short phone. */
 .f-phone-menu-items { display: grid; flex: none; min-width: 0; gap: var(--s3); padding-bottom: var(--s3); }
@@ -70,8 +61,8 @@
   grid-template: minmax(0,1fr) auto / minmax(0,1fr);
 }
 .f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) > .f-top,
-.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) .f-faces-place { display: none; }
-.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) > .f-stage { grid-area: 1 / 1; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) .f-faces-place:not(.is-strip) { display: none; }
+.f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) > .f-stage { grid-area: 1 / 1 / -1; }
 .f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) > .f-bar { grid-area: 2 / 1; }
 .f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) .f-over { grid-template: minmax(0,1fr) / minmax(0,1fr); }
 .f-frame.is-phone.is-tight[data-numbered-teams][data-low-viewport]:has(.f-write, .f-chat-preview) .f-panel { grid-area: 1 / 1; }

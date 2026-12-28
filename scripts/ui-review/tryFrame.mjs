@@ -22,14 +22,13 @@ const invitations = async () => (await wishes()).map(wish => JSON.parse(wish)).f
 const panels = () => page.locator(".k-panel").count();
 const words = (part) => page.locator(part).first().innerText();
 const hud = () => page.evaluate(() => window.measureHud());
-const media = () => page.locator(".k-bar [data-state], .k-bar-lines").evaluateAll(parts => JSON.stringify(parts.map(part => {
+const media = () => page.locator(".f-media-dock [data-state], .k-bar-lines").evaluateAll(parts => JSON.stringify(parts.map(part => {
   const { x, y, width, height } = part.getBoundingClientRect();
   return [x, y, width, height];
 })));
 const desktop = { width: 1440, height: 900 }, phone = { width: 390, height: 844 };
 const dock = ".f-map-tools", pad = ".walk-pad";
 // Match the visible count, including the optional Thai word joiner that keeps คนใน together.
-const phoneCount = (lang, count) => button(lang === "th" ? new RegExp(`^คน\u2060?ในวง ${count}$`) : `In the talk ${count}`, ".k-bar");
 const idleActionFits = locator => locator.evaluate(item => {
   const label = item.querySelector(".k-words") ?? item.lastElementChild;
   const box = item.getBoundingClientRect(), word = label.getBoundingClientRect();
@@ -80,18 +79,16 @@ const parts = {
     await page.keyboard.press("Escape");
     check("Esc closes Today and returns to the appointment", await panels() === 0 && (await focus()).includes("Project meeting"));
     await at("desk-none");
-    check("one desk button in the dock with H", await page.getByRole("button", { name: "Go to my desk" }).count() === 1 && await words(dock + " kbd") === "H");
-    await button("Go to my desk", dock).press("Enter");
-    await button("Roll by chair", dock).click();
-    check("both travel actions reach the office", await asked("goToMyDesk") && await asked('["setChairRide",true]'));
-    await button("Walk", dock).click();
-    check("Walk requests standing", await asked('["setChairRide",false]'));
+    const mediaDock = ".f-media-dock";
+    check("one desk shortcut", await button("Go to my desk", mediaDock).count() === 1);
+    await button("Go to my desk", mediaDock).press("Enter");
+    check("desk travel reaches the office", await asked("goToMyDesk"));
     await change("() => ({ matters: [{ kind: 'deskGiven' }] })");
-    check("a desk announcement replaces the shortcut", await button("Go to my desk", dock).count() === 0 && await button("See my desk", ".k-bar").isVisible());
+    check("a desk announcement replaces the shortcut", await button("Go to my desk", mediaDock).count() === 0 && await button("Go to assigned desk", ".k-bar").isVisible());
     await wait();
-    await button("See my desk", ".k-bar").press("Enter");
+    await button("Go to assigned desk", ".k-bar").press("Enter");
     check("only the announcement's action acknowledges it and requests a walk",
-      (await wishes()).slice(-2).join() === '["putAway","deskGiven"],["goToMyDesk"]' && !await button("See my desk", ".k-bar").count());
+      (await wishes()).slice(-2).join() === '["putAway","deskGiven"],["goToMyDesk"]' && !await button("Go to assigned desk", ".k-bar").count());
     for (const state of ["idle-3d", "idle-eyes"]) {
       await at(state);
       check(state + " keeps zoom in Menu", await page.locator(dock + " button").count() === 3 && await page.locator(".world-control-dock").count() === 0);
@@ -185,7 +182,7 @@ const parts = {
             const panel = state.startsWith("people-") || state.startsWith("rooms-");
             check(where + " has the expected panel, talk and one card", await panels() === Number(panel) &&
               await page.locator(".f-ask[data-covers-map]").count() === 1 && await page.locator(".f-tools").count() === 1 &&
-              (text !== 100 || await page.locator(".f-talk-list").count() === Number(size === desktop)));
+              (text !== 100 || await page.locator(".f-session-strip").count() === 1));
             check(where + " has one row of reachable answers", await cardFits(size === desktop ? 3 : 2));
             check(where + " figure and name are clear", result.clearFigure, JSON.stringify(result));
             if (text === 100) check(`${where} covered ${result.covered.toFixed(1)}%, clear ${result.clear.toFixed(1)}%`,
@@ -524,55 +521,56 @@ const parts = {
     await page.locator(".k-bar .is-side").click();
     check("the bar too, when only its button is new", (await wishes()).length === before, String(await wishes()));
   },
-  async "the talk list, its switch and phone count"() {
+  async "the session strip, roster and phone overflow"() {
     await at("talk-list-more");
-    const list = page.locator(".f-talk-list"), names = () => list.locator("li strong").allTextContents();
-    const before = await names(), cover = await page.locator(".f-faces-place").boundingBox();
-    check("only four names cover the corner", before.length === 4 && cover?.width === 240 && cover.height < 300, JSON.stringify(cover));
+    const strip = page.locator(".f-session-strip"), tiles = strip.locator(".f-face");
+    const cover = await strip.boundingBox();
+    check("six compact tiles above the map", await tiles.count() === 6 && cover?.height < 140, JSON.stringify(cover));
+    const names = () => tiles.locator("figcaption .k-cut").allTextContents();
+    const before = await names();
     await change("(state) => ({ talk: { ...state.talk, people: state.talk.people.map((p, i) => ({ ...p, talking: i === 4 })) } })");
     await wait(100);
-    check("a speaker beyond the list does not move the names", JSON.stringify(await names()) === JSON.stringify(before));
-    const more = list.getByRole("button", { name: "1 more" });
-    await more.press("Enter");
+    check("speech highlights the tile without reordering it", JSON.stringify(await names()) === JSON.stringify(before) && await tiles.nth(4).locator(".k-tile.is-live").count() === 1);
+    const roster = strip.getByRole("button", { name: /Participants/ });
+    await roster.press("Enter");
     const toggle = page.getByRole("switch", { name: "Show names on the map" });
     await toggle.waitFor();
-    await page.keyboard.press("Escape");
-    check("Esc returns to the overflow button", (await focus()).includes("1 more"));
-    await button("In the talk", ".k-bar").press("Enter");
     await toggle.press("Space");
     await page.keyboard.press("Escape");
     await at("talk-list");
-    check("names stay hidden when the frame reopens", await list.count() === 0);
-    await button("Start camera", ".k-bar").click();
-    check("my camera keeps a small preview while the names are hidden", await page.locator(".f-self-preview").isVisible() && await list.count() === 0 && await page.locator(".f-faces.is-wide").count() === 0);
-    await button("Stop camera", ".k-bar").click();
-    await button("In the talk", ".k-bar").click();
+    check("hidden labels keep the session tiles", await tiles.count() === 3 && !await tiles.first().locator(".k-cut").isVisible());
+    await roster.press("Enter");
     await toggle.press("Space");
     await page.keyboard.press("Escape");
-    check("the names are back", await list.isVisible());
+    check("labels return", await tiles.first().locator(".k-cut").isVisible());
     await page.setViewportSize({ width: 390, height: 844 });
     await at("talk-list");
-    check("on a phone only the count remains", await page.locator(".f-faces-place").count() === 0 && await button("In the talk 3", ".k-bar").isVisible());
+    check("phone shows both peers and self", await tiles.count() === 3);
+    await at("crowd");
+    const first = await tiles.first().textContent(), self = await tiles.last().textContent();
+    await strip.getByRole("button", { name: /next/i }).click();
+    await wait();
+    check("paging changes peers and pins self", first !== await tiles.first().textContent() && self === await tiles.last().textContent());
     await page.setViewportSize({ width: 1440, height: 900 });
   },
   async "a new talk, the last listener leaving and the way out"() {
     try {
       for (const lang of ["th", "en"]) {
-        const th = lang === "th", alone = th ? "ตอนนี้มีแค่คุณในวง" : "Only you are in the talk";
+        const th = lang === "th", alone = th ? "ยังไม่มีผู้ร่วมสนทนา" : "No other participants";
         const plain = async selector => (await words(selector)).replaceAll("\u2060", "");
         // Both languages have room for the elapsed time in the long bar.
         await page.setViewportSize({ width: 1600, height: 900 });
         await at("talk-pair", { lang });
-        check(lang + " twelve seconds is less than one minute", (await plain(".f-now")).includes(th ? "เพิ่งเริ่ม" : "Just started"));
+        check(lang + " no redundant talk sentence", await page.locator(".f-now").count() === 0);
         for (const size of [desktop, phone]) for (const text of [100, 150]) {
           await page.setViewportSize(size);
           const where = `${size.width} ${lang} ${text}%`;
           await at("talk-pair", { lang, text });
           if (size === phone) {
-            check(where + " counts both people", await phoneCount(lang, 2).isVisible());
+            check(where + " counts both people", await page.locator(".f-session-strip .f-face").count() === 2);
             await change("(state) => ({ talk: { ...state.talk, people: state.talk.people.map(p => ({ ...p, camera: true })) } })");
             await wait(100);
-            check(where + " a colleague's camera leaves both names and figures clear", await page.locator(".f-phone-faces").isVisible() &&
+            check(where + " a colleague's camera leaves both names and figures clear", await page.locator(".f-session-strip").isVisible() &&
               await page.locator("[data-figure], [data-body]").evaluateAll(parts => {
                 const covers = [...document.querySelectorAll(".f-top, .f-bar, [data-covers-map]")].map(part => part.getBoundingClientRect());
                 return parts.length === 4 && parts.every(part => {
@@ -583,9 +581,9 @@ const parts = {
               }));
           }
           await at("talk-alone", { lang, text });
-          const roster = button(th ? "มีแค่คุณ" : "Just you", ".k-bar"), leave = page.locator(".k-bar .is-danger");
+          const roster = page.locator(".f-session-actions").getByRole("button", { name: /Participants/ }), leave = page.locator(".f-media-dock .is-danger");
           check(where + " the roster says only you and Leave stays available", await reachable(roster) && await reachable(leave));
-          if (size === desktop && text === 100) check(where + " no stale count in the bar", (await plain(".f-now")).includes(alone));
+          if (size === desktop && text === 100) check(where + " no stale count in the bar", await page.locator(".f-now").count() === 0);
           await roster.press("Enter");
           let list = await plain(".k-panel");
           const more = button(th ? "ดูต่อ" : "Next", ".k-panel .k-page-turner");
@@ -594,7 +592,7 @@ const parts = {
             list += await plain(".k-panel");
           }
           check(where + " the list keeps both people with their actual state", list.includes(alone) &&
-            list.includes(th ? "ไม่ได้ฟังอยู่" : "Not listening") && list.includes(th ? "เน็ตหลุด" : "Line is lost"));
+            list.includes(th ? "ไม่ได้ฟังอยู่" : "Not listening") && list.includes(th ? "ขาดการเชื่อมต่อ" : "Disconnected"));
           await leave.press("Enter");
           check(where + " Leave works from the roster", await asked("leaveTalk"));
         }
@@ -607,20 +605,18 @@ const parts = {
         await page.setViewportSize(size);
         await at("talk-self-preview", { lang, text });
         const where = `${size.width} ${lang} ${text}%`, before = await media();
-        const preview = await page.locator(".f-self-preview > .f-face").boundingBox(), result = await hud();
+        const preview = await page.locator(".f-session-tiles > .f-face").last().boundingBox(), result = await hud();
         check(where + " shows just one small local picture and keeps my figure clear", preview && preview.width <= (size === phone ? 120 : 240) &&
-          await page.locator(".f-self-preview .f-face").count() === 1 && await page.locator(".f-faces, .f-phone-faces").count() === 0 && result.clearFigure, JSON.stringify({ preview, result }));
-        check(where + " retains the roster or phone count", size === desktop ? await page.locator(".f-talk-list li").count() === 2 :
-          await phoneCount(lang, 3).isVisible());
+          await page.locator(".f-session-strip .f-face").count() === 3 && await page.locator(".f-faces, .f-phone-faces").count() === 0 && result.clearFigure, JSON.stringify({ preview, result }));
+        check(where + " retains roster access", await page.locator(".f-session-actions button").first().isVisible());
         if (text === 100) check(where + " meets the preview map budget", result.covered <= (size === phone ? 45 : 30) && result.clear >= (size === phone ? 45 : 55), JSON.stringify(result));
         await change("(state) => ({ talk: { ...state.talk, people: state.talk.people.map((person, at) => ({ ...person, camera: at === 0 })) } })");
         await wait(100);
-        check(where + " a colleague's camera restores today's faces and keeps media fixed", await page.locator(size === phone ? ".f-phone-faces" : ".f-faces").isVisible() &&
-          await page.locator(".f-self-preview").count() === 0 && before === await media());
+        check(where + " a colleague's camera restores today's faces and keeps media fixed", await page.locator(".f-session-strip").isVisible() && before === await media());
         await at("talk-self-preview", { lang, text });
         await change("() => ({ shared: { by: 'p2', name: 'Manee', shown: false, screens: 1 } })");
         await wait(100);
-        check(where + " a minimized share also restores today's faces", await page.locator(size === phone ? ".f-phone-faces" : ".f-faces").isVisible() && await page.locator(".f-self-preview").count() === 0);
+        check(where + " a minimized share also restores today's faces", await page.locator(".f-session-strip").isVisible());
       }
     } finally { await page.setViewportSize(desktop); }
   },
@@ -673,7 +669,7 @@ const parts = {
     // Somebody else books the time that is written at the bottom of the panel, in the first room.
     const takeIt = () => change(`(state) => { const time = document.querySelector(".k-panel > footer").innerText.match(/(\\d\\d):(\\d\\d)/), from = state.booking.dayMs + time[1] * ${HOUR_MS} + time[2] * 60000, items = state.booking.rooms.items; return { booking: { ...state.booking, rooms: { state: "ready", items: items.map((room, at) => at === 0 ? { ...room, taken: [...room.taken, { fromMs: from, toMs: from + ${HOUR_MS} }] } : room) } } }; }`);
     await at("book");
-    const book = page.locator(".k-panel > footer").getByRole("button", { name: /Book/ }), chosen = await words(".k-panel > footer");
+    const book = page.locator(".k-panel > footer").getByRole("button", { name: "Reserve room" }), chosen = await words(".k-panel > footer");
     await change("(state) => ({ nowMs: state.nowMs + 240000 })");
     await wait();
     check("the proposed time stays while minutes pass", await words(".k-panel > footer") === chosen, `${chosen} / ${await words(".k-panel > footer")}`);
@@ -686,50 +682,77 @@ const parts = {
     await wait();
     const booked = (await wishes()).filter((wish) => wish.startsWith('["book"')).length;
     check("two quick presses book once, and it says booked", booked === 1 && await page.locator(".f-booked").count() === 1 && await book.count() === 0, `${booked} ${await words(".k-panel > footer")}`);
-    await button("Copy the invitation", ".k-panel > footer").press("Enter");
+    await button("Copy invitation", ".k-panel > footer").press("Enter");
     const [sent] = await invitations();
-    check("the default subject names the meeting and copying confirms it", sent?.split("\n")[0].endsWith("'s meeting") && (await words(".f-invitation")).includes("The invitation is copied"));
+    check("the default subject names the meeting and copying confirms it", sent?.split("\n")[0].endsWith("'s meeting") && (await words(".f-invitation")).includes("Invitation copied"));
     await button("My bookings", ".k-panel").click();
     await wait(150);
     await page.locator(".k-page .k-row").filter({ visible: true }).last().click();
     await wait(150);
-    await button("Copy the invitation", ".k-opened-row").click();
+    await button("Copy invitation", ".k-opened-row").click();
     check("My bookings copies the same meeting", (await invitations())[1] === sent && Boolean(sent));
-    await button(/Give/).click();
+    await button("Cancel booking").click();
     await wait(150);
     check("giving back asks first", await page.locator(".k-question").count() === 1 && !await asked("giveBack"));
     await page.locator(".k-question").getByRole("button").last().click();
     await wait(150);
     check("... then gives it back", await asked("giveBack"));
   },
+  async "booking date and duration changes"() {
+    await at("book");
+    await page.getByRole("radio", { name: "Choose date" }).click();
+    const date = page.locator(".f-booking-calendar input");
+    const tomorrow = await date.evaluate(input => {
+      const day = new Date(input.min);
+      day.setUTCDate(day.getUTCDate() + 1);
+      return day.toISOString().slice(0, 10);
+    });
+    await date.fill(tomorrow);
+    await wait();
+    check("calendar selects the requested day", await date.inputValue() === tomorrow && await asked('"seeDay"'));
+    const times = page.locator(".f-booking-time-row select");
+    await times.first().selectOption({ label: "17:00" });
+    await times.last().selectOption("120");
+    const confirm = page.locator(".f-booking-foot button").last();
+    check("duration cannot extend beyond closing", await confirm.getAttribute("aria-disabled") === "true");
+    await page.locator(".f-booking-next").click();
+    await wait();
+    check("next available time restores a valid booking", await confirm.getAttribute("aria-disabled") !== "true" && !await asked('"book"'));
+    const topic = page.locator(".f-booking-plan input[placeholder]");
+    await topic.fill("A");
+    check("a single character cannot be submitted", await confirm.getAttribute("aria-disabled") === "true");
+    await topic.fill("");
+    check("clearing an optional topic restores the default", await confirm.getAttribute("aria-disabled") !== "true");
+  },
   async "a time that I chose myself and that is taken"() {
     await at("book");
-    const chosenTime = page.locator(".f-line .k-answer, .f-line label", { hasText: "11:30" }).filter({ visible: true }).first();
+    const chosenTime = page.locator(".f-booking-time-row select").first();
     check("time and subject can be chosen without turning a page", await chosenTime.count() === 1 && await page.locator(".f-booking-plan input").count() === 1 && !await page.locator(".k-panel .k-page-turner").count());
-    await chosenTime.click();
+    await chosenTime.selectOption({ label: "11:30" });
     check("the booking starts at my chosen time", (await words(".k-panel > footer")).includes("11:30"));
     await change(`(state) => ({ booking: { ...state.booking, rooms: { state: "ready", items: state.booking.rooms.items.map((room, at) => at === 0 ? { ...room, taken: [...room.taken, { fromMs: state.booking.dayMs + 11.5 * ${HOUR_MS}, toMs: state.booking.dayMs + 12.5 * ${HOUR_MS} }] } : room) } } })`);
     await wait();
-    await page.locator(".k-panel > footer").getByRole("button", { name: /Book/ }).click({ force: true });
+    await page.locator(".k-panel > footer").getByRole("button", { name: "Reserve room" }).click({ force: true });
     check("cannot be booked", !await asked('"book"'), String(await wishes()));
   },
   async "a server conflict keeps the draft and offers free starts"() {
     await at("book-taken");
-    const subject = page.locator(".f-booking-plan input"), book = button("Book this room", ".k-panel > footer");
+    const subject = page.locator(".f-booking-plan input"), book = button("Reserve room", ".k-panel > footer");
     await page.locator(".f-booking-picker select").selectOption("two");
-    await page.getByRole("radio", { name: "11:30" }).click();
+    const start = page.locator(".f-booking-time-row select").first();
+    await start.selectOption({ label: "11:30" });
     await subject.fill("Keep my title");
     await wait();
     await book.click();
     await wait();
-    const free = await page.locator(".f-starts .k-answer").allInnerTexts();
+    const free = await start.locator("option:enabled").allTextContents();
     check("the rejected time disappears from the offers and no invitation is made", !free.includes("11:30") && free.includes("15:00") &&
       await book.getAttribute("aria-disabled") === "true" && !await page.locator(".f-booked").count() && await subject.inputValue() === "Keep my title", String(free));
-    await page.getByRole("radio", { name: "15:00" }).click();
+    await start.selectOption({ label: "15:00" });
     await wait();
     await book.press("Enter");
     await wait();
-    await button("Copy the invitation", ".k-panel > footer").press("Enter");
+    await button("Copy invitation", ".k-panel > footer").press("Enter");
     const [sent] = await invitations();
     check("the invitation follows the accepted room and time while I stand in room one", sent?.includes("Keep my title") && sent.includes("15:00 to 16:00") && sent.includes("Meeting room 2") && sent.includes("?room=two") && !sent.includes("?room=one"), sent);
   },
@@ -740,22 +763,22 @@ const parts = {
         const where = `${size.width} ${lang} ${text}%`;
         await at("book", { lang, text });
         const controls = page.locator(".f-booking-plan"), before = await media();
-        check(where + " has day, room, start, length and title in the first panel", await controls.getByRole("radiogroup").count() === 3 &&
-          await controls.locator("select").count() === 1 && await controls.locator("input").count() === 1 && !await page.locator(".k-panel .k-page-turner").count());
+        check(where + " has day, room, start, length and title in the first panel", await controls.getByRole("radiogroup").count() === 1 &&
+          await controls.locator("select").count() === 3 && await controls.locator("input").count() === 1 && !await page.locator(".k-panel .k-page-turner").count());
         const footFits = () => page.locator(".k-panel > footer").evaluate(foot => {
           const box = foot.getBoundingClientRect(), button = foot.querySelector("button:last-child").getBoundingClientRect();
-          return box.bottom <= document.querySelector(".k-bar").getBoundingClientRect().top + 1 && button.left >= box.left && button.right <= box.right + 1 &&
+          return box.bottom <= window.innerHeight + 1 && button.left >= box.left && button.right <= box.right + 1 &&
             button.width >= 48 && button.height >= 48 && foot.scrollWidth <= foot.clientWidth + 1 && foot.contains(document.elementFromPoint(button.left + button.width/2, button.top + button.height/2));
         });
         check(where + " keeps the booking action above the bar", await footFits());
         await at("book-refused", { lang, text });
-        const copy = button(lang === "en" ? "Copy the invitation" : "คัดลอกคำเชิญ", ".k-panel > footer");
+        const copy = button(lang === "en" ? "Copy invitation" : "คัดลอกคำเชิญ", ".k-panel > footer");
         await copy.press("Enter");
         const field = page.locator(".f-invitation textarea");
         const value = await field.inputValue(), lines = value.split("\n"), url = new URL(lines[3]);
         check(where + " refusal selects the entire invitation in the scroll body", await field.evaluate(node => node.readOnly && document.activeElement === node && node.selectionStart === 0 && node.selectionEnd === node.value.length) &&
           lines[0] === (lang === "en" ? "Planning" : "วางแผนงาน") && lines[1].includes("13:00") && lines[1].includes("15:00") && lines[2].endsWith(" 2") &&
-          url.search === "?room=two" && !url.hash && lines[4] === (lang === "en" ? "This link works only for members of this office" : "ลิงก์นี้ใช้ได้เฉพาะสมาชิกของออฟฟิศ"), value);
+          url.search === "?room=two" && !url.hash && lines[4] === (lang === "en" ? "Only office members can use this link." : "ลิงก์นี้ใช้ได้เฉพาะสมาชิกของออฟฟิศ"), value);
         check(where + " keeps Copy reachable and the media bar fixed", await footFits() && before === await media());
         await copy.click();
         check(where + " one retry copies exactly that text", (await invitations())[0] === value && await field.count() === 0);

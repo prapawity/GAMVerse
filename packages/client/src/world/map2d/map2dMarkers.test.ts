@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contrastRgb, FLOOR_LOOKS, hexRgb, mixRgb } from "@gammyverse/shared";
-import { VOICE_RING } from "../proximityDome";
+import { contrastRgb, FLOOR_LOOKS, hexRgb } from "@gammyverse/shared";
+import { PROXIMITY_DOME } from "../proximityDomeStyle";
 import { NAME_TAG, PERSON_TAG } from "../people/personTag";
 import { drawMap2dDestination, drawMap2dDynamic, drawMap2dInteraction } from "./map2dDynamicLayer";
 import { MARKER } from "./map2dMarkers";
@@ -16,10 +16,11 @@ const VISIBLE = 3;
 
 type Stroke = { colour: string; width: number; dash: number[]; offset: number };
 function recorder() {
-  const state = { strokeStyle: "", fillStyle: "", lineWidth: 1, lineDashOffset: 0, font: "" }, strokes: Stroke[] = [], words: { text: string; ink: string; font: string; y: number }[] = [], papers: { colour: string; box: number[] }[] = [];
+  const state = { globalAlpha: 1, strokeStyle: "", fillStyle: "", lineWidth: 1, lineDashOffset: 0, font: "" }, strokes: Stroke[] = [], words: { text: string; ink: string; font: string; y: number }[] = [], papers: { colour: string; box: number[] }[] = [];
   let dash: number[] = [], box: number[] = [];
   const ctx = new Proxy(state as unknown as CanvasRenderingContext2D, {
     get: (target, key: string) => key in target ? Reflect.get(target, key) : (...args: never[]) => {
+      if (key === "createRadialGradient") return { addColorStop() {} };
       if (key === "setLineDash") dash = args[0]!;
       if (key === "roundRect") box = args;
       if (key === "stroke") strokes.push({ colour: state.strokeStyle, width: state.lineWidth, dash, offset: state.lineDashOffset });
@@ -29,7 +30,7 @@ function recorder() {
     },
     set: (target, key, value) => Reflect.set(target, key, value),
   });
-  return { ctx, strokes, words, papers };
+  return { ctx, strokes, words, papers, state };
 }
 const prop = { id: "board", asset: "vx-desk-dual-birch", x: 0.5, z: 0, width: 1.6, depth: 0.8, rotation: 0, collision: true, interaction: { kind: "note", title: "Plan", text: "Plan" } } as never;
 const alice = { x: 0, z: 0, rotation: 0, username: "alice", displayName: "Alice" };
@@ -51,14 +52,12 @@ test("every ring, frame and cross on the map stands out from every floor", () =>
   }
 });
 
-test("the ring of the own voice is seen on every floor, each dash with a dark border all around", () => {
-  const { ctx, strokes } = recorder();
+test("voice proximity is a soft 20% fill with no dashed outline", () => {
+  const { ctx, strokes, papers, state } = recorder();
   drawMap2dProximityDomes(ctx, view, [{ key: "own", own: true, shape: { x: 0, z: 0, radius: 4 } }]);
-  const [dark, light] = strokes as [Stroke, Stroke], rim = (dark.width - light.width) / 2;
-  assert.ok(strokes.length === 2 && rim > 0);
-  assert.deepEqual(dark.dash, [light.dash[0]! + rim * 2, light.dash[1]! - rim * 2]);
-  assert.equal(dark.offset - light.offset, rim, "it begins as much earlier as it ends later");
-  for (const [floor, colour] of FLOORS) assert.ok(strokes.some((line) => contrastRgb(mixRgb(colour, hexRgb(line.colour), VOICE_RING.ownOpacity), colour) >= VISIBLE), floor);
+  assert.equal(strokes.length, 0);
+  assert.equal(papers.length, 1);
+  assert.equal(state.globalAlpha, PROXIMITY_DOME.opacity);
 });
 
 test("what somebody says and what a thing offers stands in large dark letters on paper", () => {

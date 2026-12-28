@@ -59,3 +59,25 @@ export function shownFaces(people: readonly TalkPerson[], places: number, before
   }
   return shown.length === before.length && shown.every((id, at) => id === before[at]) ? before : shown;
 }
+
+const TOOL_STEP_PX = 58, STRIP_TILE_PX = 160, PHONE_TILE_PX = 104;
+const STRIP_PEERS = 5, MINI_PEERS = 1, SIDE_CONTROLS = 3, PAGE_CONTROLS = 2;
+export const STACK_CONTROLS_BELOW_PX = 620;
+
+/** Keep space for the local camera. Arrows only take space if the unpaged row overflows. */
+export function stripCapacity(widthPx: number, phone: boolean, mini: boolean, peers = Infinity) {
+  if (mini) return MINI_PEERS;
+  const stacked = widthPx < STACK_CONTROLS_BELOW_PX;
+  const capacity = (tools: number) => Math.max(1, Math.min(STRIP_PEERS,
+    Math.floor((widthPx - (stacked ? 0 : tools * TOOL_STEP_PX)) / (phone ? PHONE_TILE_PX : STRIP_TILE_PX)) - 1));
+  const available = capacity(SIDE_CONTROLS);
+  return peers <= available ? available : capacity(SIDE_CONTROLS + PAGE_CONTROLS);
+}
+
+/** Only remote peers are paginated. The last page clamps immediately when somebody leaves. */
+export function participantPage(count: number, capacity: number, requested: number) {
+  const size = Math.max(1, capacity);
+  const pages = Math.max(1, Math.ceil(count / size));
+  const index = Math.min(pages - 1, Math.max(0, requested));
+  return { index, pages, start: index * size, end: Math.min(count, (index + 1) * size) };
+}

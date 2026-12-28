@@ -78,6 +78,8 @@ test("another time of day paints new pictures and throws the old ones away, one 
   backdrop.frame({ camera: new THREE.Vector3(), mood: "day", seconds: 0, still: true });
   assert.deepEqual(gone, [], "the same time of day keeps its pictures");
   backdrop.frame({ camera: new THREE.Vector3(3, 1, 2), mood: "evening", seconds: 0, still: true });
+  assert.equal(gone.length, 1, "only one layer is repainted per visible frame");
+  for (let i = 0; i < 4; i++) backdrop.frame({ camera: new THREE.Vector3(), mood: "evening", seconds: 0, still: true });
   assert.equal(gone.length, 5);
   assert.ok(pictures().every((map, i) => map && map !== day[i]));
   backdrop.dispose();

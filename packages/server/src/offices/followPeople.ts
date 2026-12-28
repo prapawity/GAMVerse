@@ -3,6 +3,7 @@ import type { InputState, AutoRoute } from "./movementState.js";
 import { travelSpeedMps } from "./travelSpeed.js";
 import { routeIsWalkable } from "./routeWalkability.js";
 import { followApproachPoint } from "./followApproach.js";
+import { MOVEMENT_INPUT_TIMEOUT_MS } from "./travelSpeed.js";
 
 const FOLLOW_REPATH_INTERVAL_MS = 350;
 const FOLLOW_TARGET_DRIFT_M = 0.65;
@@ -99,6 +100,7 @@ export class FollowPeople {
       return;
     }
     follower.rollingChair = false;
+    follower.ridingHorse = false;
     this.stop(followerSessionId);
     this.room.cancelJourney(followerSessionId);
     const destination = followApproachPoint(followerSessionId, follower, target, this.room.world().playerRadius);
@@ -230,11 +232,13 @@ export class FollowPeople {
 
   speedMps(targetSessionId: string): number {
     const target = this.room.player(targetSessionId);
+    const input = this.room.inputs.get(targetSessionId);
     return travelSpeedMps(
       this.room.world().movementSpeed,
       Boolean(target?.vehicleId),
-      Boolean(target?.rollingChair),
+      Boolean(target?.ridingHorse),
       this.room.routes.get(targetSessionId)?.speedMps,
+      Boolean(input?.sprint && performance.now() - input.receivedAt <= MOVEMENT_INPUT_TIMEOUT_MS),
     );
   }
 }

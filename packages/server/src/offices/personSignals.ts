@@ -22,7 +22,7 @@ export class PersonSignals {
       if (this.disposed || !isValidDanceInput(payload)) return;
       const player = this.player(client.sessionId);
       if (!player || player.presence !== "online") return;
-      player.dancing = !player.dancing && !player.vehicleId && !player.sittingPropId && !player.rollingChair;
+      player.dancing = !player.dancing && !player.vehicleId && !player.sittingPropId && !player.ridingHorse;
       if (player.dancing) {
         player.gestureId = "";
         player.gestureStartedAtMs = 0;
@@ -74,6 +74,8 @@ export function clearWalkingGesture(player: PlayerState) {
 }
 
 export function standForMovement(player: PlayerState) {
+  player.rollingChair = false;
+  player.ridingHorse = false;
   player.sittingPropId = "";
   player.dancing = false;
   clearWalkingGesture(player);

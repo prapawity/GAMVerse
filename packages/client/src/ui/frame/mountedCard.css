@@ -1,0 +1,14 @@
+/* A confirmed mounted journey fits on one row on short, wide phones. */
+.is-phone.is-low:not(.is-tight) .f-ask.is-mounted > .f-ask-picture {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  background: none;
+}
+.is-phone.is-low:not(.is-tight) .f-ask.is-mounted > .f-ask-picture > .k-icon {
+  width: 24px;
+  height: 24px;
+}
+.is-phone.is-low:not(.is-tight) .f-ask.is-mounted > .f-ask-copy { grid-column: 2; }
+.is-phone.is-low:not(.is-tight) .f-ask.is-mounted > .f-ask-acts { grid-column: 3; }

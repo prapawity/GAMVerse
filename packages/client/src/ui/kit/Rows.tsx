@@ -29,7 +29,7 @@ export function ListRow({ picture, name, sub, after, chosen = false, opens = fal
 }
 
 export const PERSON_STATE_WORDS: Readonly<Record<PersonState, WordKey & `person.${PersonState}`>> = {
-  free: "person.free", busy: "person.busy", meeting: "person.meeting", lunch: "person.lunch", coffee: "person.coffee", soon: "person.soon", away: "person.away", off: "person.off",
+  free: "person.free", busy: "person.busy", meeting: "person.meeting", lunch: "person.lunch", coffee: "person.coffee", soon: "person.soon", restroom: "person.restroom", away: "person.away", off: "person.off",
 };
 
 /** A face with the state of the person on its edge. Somebody who is not at work is grey. */

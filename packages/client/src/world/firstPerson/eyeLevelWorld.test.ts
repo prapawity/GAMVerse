@@ -28,11 +28,14 @@ function village() {
   return { scene, camera, world, state, frame, named, stand, now: () => nowMs };
 }
 
-test("the first look through the own eyes has sky, hills, roofs, grass and the fronts of the houses", () => {
+test("cold first-person entry shows sky immediately and spreads scenery across frames", () => {
   const { frame, named, world } = village();
   frame(FROM_ABOVE);
   assert.equal(named("Sky and far land"), undefined, "nothing is made in the first frame");
   frame(EYES);
+  assert.ok(named("Sky and far land")?.visible);
+  assert.equal(named("Tufts of grass"), undefined);
+  for (let i = 0; i < 10; i++) frame(EYES);
   for (const part of ["Sky and far land", "Roofs", "Tufts of grass", "Fronts of houses and meadow", "Edges of steps"]) if (part !== "Edges of steps" || layout.floors!.some((floor) => floor.steps)) assert.equal(named(part)?.visible, true, part);
   frame(FROM_ABOVE);
   assert.deepEqual([named("Sky and far land")!.visible, named("Roofs")!.visible, named("Tufts of grass")!.visible], [false, false, false]);
@@ -76,7 +79,7 @@ test("the evening is in both views, and the day comes back exactly as it was", (
 
 test("everything that was made is thrown away again: shapes, materials and pictures", () => {
   const { frame, scene, world } = village(), alive = new Set<string>();
-  frame(EYES);
+  for (let i = 0; i < 10; i++) frame(EYES);
   const watch = (what: string, thing: { addEventListener(type: "dispose", on: () => void): void }) => { alive.add(what); thing.addEventListener("dispose", () => alive.delete(what)); };
   const made = scene.children.filter((child) => child.name && !(child instanceof THREE.Camera));
   assert.ok(made.length >= 4);
@@ -114,6 +117,7 @@ test("the sign over a door has its place in the picture, from its front only", (
   const { frame, stand, world } = village(), door = doors.find((candidate) => candidate.label && candidate.open)!, view = { widthPx: 1440, heightPx: 900 };
   const front = { x: door.x + door.out[0] * 5, z: door.z + door.out[1] * 5 }, inside = { x: door.x - door.out[0] * 1.5, z: door.z - door.out[1] * 1.5 }, eyesY = groundHeight(layout)(front.x, front.z) + 1.3;
   stand(front, door, eyesY);
+  frame(EYES);
   frame(EYES);
   const [sign] = world.signRects(view).filter((rect) => Math.abs(rect.leftPx + rect.widthPx / 2 - 720) < 60);
   assert.ok(sign && sign.topPx > 0 && sign.topPx + sign.heightPx < 450 && sign.widthPx > sign.heightPx, JSON.stringify(sign));

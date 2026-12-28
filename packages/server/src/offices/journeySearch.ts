@@ -15,6 +15,8 @@ export type JourneyGoal =
   | { kind: "beside"; at: Position }
   /** Free floor anywhere in a room. */
   | { kind: "room"; zoneId: string }
+  /** The room supplies only restroom IDs this authenticated caller may enter. */
+  | { kind: "restroom"; zoneIds: string[] }
   /** This seat, or with a room any free seat in it, or else free floor there. */
   | { kind: "seat"; seatId: string }
   | { kind: "seat-in-room"; zoneId: string };
@@ -101,6 +103,10 @@ export function searchJourney(snapshot: RouteSearchSnapshot, world: WorldConfig,
   if (!ends.length) return { points: null, reason: search.goal.kind === "seat" && search.occupiedSeatIds.includes(search.goal.seatId) ? "seat-taken" : "no-space" };
 
   const costs = map.costs.slice();
+  if (search.goal.kind === "restroom") {
+    const ids = new Set(search.goal.zoneIds);
+    for (const zone of snapshot.seatLayout?.zones ?? []) if (zone.kind === "restroom" && ids.has(zone.id)) fillZone(grid, costs, zone, 0);
+  }
   for (const room of [zoneAtWithExitMargin(start, zones), goalRoom]) if (room) fillZone(grid, costs, room, 0);
   const closed = openGroundM2(grid, start, walkable, SHUT_IN_BELOW_M2) < SHUT_IN_BELOW_M2;
   const walk = findWalk({ grid, start, ends, walkable, costs });
@@ -113,6 +119,7 @@ const insideMap = (at: Position, world: WorldConfig) => Math.abs(at.x) <= world.
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function roomOfGoal(goal: JourneyGoal, snapshot: RouteSearchSnapshot, zones: RoomLayoutZone[]): RoomLayoutZone | null {
+  if (goal.kind === "restroom") return null;
   if (goal.kind === "place" || goal.kind === "beside") return zoneAtWithExitMargin(goal.at, zones);
   if (goal.kind !== "seat") return zones.find(zone => zone.id === goal.zoneId) ?? null;
   const prop = snapshot.seatLayout?.props.find(item => roomPropSeatReferences(item).includes(goal.seatId));
@@ -128,6 +135,11 @@ type EndSearch = { start: Position; snapshot: RouteSearchSnapshot; grid: WalkGri
 
 function endsOf({ goal, taken, occupiedSeatIds }: JourneySearch, context: EndSearch): End[] {
   const { snapshot, goalRoom } = context;
+  if (goal.kind === "restroom") {
+    const ids = new Set(goal.zoneIds);
+    return (snapshot.seatLayout?.zones ?? []).filter(zone => zone.kind === "restroom" && ids.has(zone.id))
+      .flatMap(zone => roomEnds(zone, taken, context).map(end => ({ ...end, penaltyM: 0 })));
+  }
   if (goal.kind === "place") return placeEnds(goal.at, taken, context);
   if (goal.kind === "beside") return besideEnds(goal.at, taken, context);
   if (goal.kind === "seat") return seatEnds((snapshot.seatLayout?.props ?? []).filter(prop => roomPropSeatReferences(prop).includes(goal.seatId)), goalRoom, new Set(occupiedSeatIds), context).filter(end => end.propId === goal.seatId);

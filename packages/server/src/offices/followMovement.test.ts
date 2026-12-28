@@ -3,7 +3,7 @@ import test from "node:test";
 import { PlayerState, type Position } from "@gammyverse/shared";
 import { OfficeRoom } from "./OfficeRoom.js";
 
-test("follow reports the target while routing and matches their rolling chair and driving speeds", async (t) => {
+test("follow reports the target while routing and matches their horse and driving speeds", async (t) => {
   const room = new OfficeRoom();
   t.mock.method(room, "setMetadata", async () => {});
   t.mock.method(room, "setFixedTimestep", () => {});
@@ -60,10 +60,10 @@ test("follow reports the target while routing and matches their rolling chair an
     },
   } as never);
 
-  follower.rollingChair = true;
+  follower.ridingHorse = true;
   target.vehicleId = "test-vehicle";
   handlers.get("follow-player")!({ sessionId: "follower" }, { targetSessionId: "target" });
-  assert.equal(follower.rollingChair, false, "following stands up from the rolling chair");
+  assert.equal(follower.ridingHorse, false, "following stands up from the horse");
   assert.deepEqual(statuses, [{ status: "started", targetSessionId: "target", targetName: "Rin" }]);
   nowMs += 200;
   target.x = 16;
@@ -84,8 +84,8 @@ test("follow reports the target while routing and matches their rolling chair an
   const baseSpeed = internals.world.movementSpeed;
   assertStepSpeed(baseSpeed * 1.5);
   internals.movementInputs.set("target", { x: 1, z: 0, sprint: true, receivedAt: performance.now() });
-  assertStepSpeed(baseSpeed * 1.5);
-  target.rollingChair = true;
+  assertStepSpeed(baseSpeed * 2.25);
+  target.ridingHorse = true;
   assertStepSpeed(baseSpeed * 3);
   target.vehicleId = "test-vehicle";
   assertStepSpeed(baseSpeed * 5);
@@ -94,7 +94,7 @@ test("follow reports the target while routing and matches their rolling chair an
   target.vehicleId = "";
   assertStepSpeed(24);
   internals.autoRoutes.delete("target");
-  target.rollingChair = false;
+  target.ridingHorse = false;
   internals.movementInputs.delete("target");
   assertStepSpeed(baseSpeed * 1.5);
   handlers.get("follow-stop")!({ sessionId: "follower" }, {});

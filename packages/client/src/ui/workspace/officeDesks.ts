@@ -88,7 +88,7 @@ export class OfficeDesksController {
    * read won that race, consult its owner before starting a desk journey. */
   readonly choose = async (id: string, apply: (result: OfficeDeskChangeResult) => void): Promise<DeskChoice> => {
     const epoch = this.epoch, username = this.context?.username;
-    if (!username || this.state.pendingDeskId) return "failed";
+    if (!username || this.state.canClaimDesk === false || this.state.pendingDeskId) return "failed";
     let conflict = false;
     const result = await this.change(id, "claim", () => { conflict = true; });
     if (epoch !== this.epoch) return "failed";
@@ -121,7 +121,7 @@ export class OfficeDesksController {
     }
     if (payload.configVersion === this.state.configVersion && request.sequence < this.acceptedSequence) return false;
     this.acceptedSequence = request.sequence;
-    this.publish({ ...this.state, desks: payload.desks, configVersion: payload.configVersion, error: null });
+    this.publish({ ...this.state, desks: payload.desks, canClaimDesk: payload.canClaimDesk ?? true, configVersion: payload.configVersion, error: null });
     return true;
   }
   private async fetchPayload(request: RequestContext, suffix: string, method: string, onConflict?: () => void): Promise<unknown> {
@@ -144,7 +144,7 @@ export class OfficeDesksController {
     this.publish({ ...this.state, error: plainText(error, UNAVAILABLE_LABEL) });
   }
   private async change(deskId: string, action: "claim" | "unclaim", onConflict?: () => void): Promise<OfficeDeskChangeResult | null> {
-    if (this.state.pendingDeskId) return null;
+    if (this.state.pendingDeskId || (action === "claim" && this.state.canClaimDesk === false)) return null;
     const request = this.requestContext();
     if (!request) return null;
     if (!this.state.desks.some(desk => desk.id === deskId)) {

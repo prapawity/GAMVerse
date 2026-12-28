@@ -94,6 +94,7 @@ test("what a button wants is exactly what the office is told", () => {
     [["answerKnock", "k", true], 'room.command {"action":"admit","knockId":"k"}'], [["answerKnock", "k", false], 'room.command {"action":"decline","knockId":"k"}'],
     [["lockRoom", true], 'room.command {"action":"lock"}'], [["lockRoom", false], 'room.command {"action":"unlock"}'], [["knock", "one"], 'room.command {"action":"knock"}'], [["stopKnocking", "one"], 'room.command {"action":"cancel-knock"}'],
     [["record", true], "recording.ask"], [["record", false], "recording.stop"], [["leaveTalk"], "voice.listen off", "journeys.leftTalk"], [["joinTalk"], "voice.listen join"],
+    [["hearOthers", false], "app.saveStatus do-not-disturb"], [["hearOthers", true], "app.saveStatus available"],
     [["setMyState", "free"], "app.saveStatus available"], [["askToCome", "ann"], "meet.create join-me s-ann"],
     [["stopSpeakingToAll"], 'send spotlight {"action":"stop","targetUsername":"me"}'], [["answerSpeaking", "q", true], 'send spotlight {"action":"respond","requestId":"q","accept":true}'],
     [["allMicsOff"], "voice.turnOff microphone null"], [["allCamerasOff"], "voice.turnOff camera null"], [["allScreensOff"], "voice.turnOff screen_share null"], [["turnOff", "ann", "camera"], "voice.turnOff camera ann"],
@@ -118,12 +119,6 @@ test("the dock opens the existing toy box and Menu still controls zoom", () => {
   assert.deepEqual(log, ["map.openToys", "map.zoom 1", "map.zoom -1"]);
 });
 
-test("the chair button asks the server for a mode without moving or changing local state", () => {
-  const { log, wishes } = office();
-  wishes.setChairRide(true);
-  wishes.setChairRide(false);
-  assert.deepEqual(log, ['send rollingChair {"seated":true}', 'send rollingChair {"seated":false}']);
-});
 
 test("gesture and hand thing choices send ids and clear requests through the server without closing the menu", () => {
   const { wishes, log } = office();

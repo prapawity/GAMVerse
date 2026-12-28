@@ -3,12 +3,14 @@ import { hasVoiceRoom, zoneAtWithExitMargin } from "@gammyverse/shared";
 import { PERSON_SPACING_M, type JourneyGoal, type JourneySearch } from "./journeySearch.js";
 import type { WalkedRoute } from "./routeProgress.js";
 import type { RouteSearchResult } from "./routeSearchProtocol.js";
+import { accessibleRestrooms, insideRestroom } from "./restroomJourneys.js";
 
 /** What somebody walks to. */
 export type JourneyAim =
   | { kind: "place"; at: Position }
   | { kind: "person"; sessionId: string }
   | { kind: "room"; zoneId: string }
+  | { kind: "restroom" }
   | { kind: "seat"; seatId: string }
   | { kind: "desk"; zoneId: string };
 /** How a journey ended, for whoever asked for it. */
@@ -64,7 +66,7 @@ type Journey = {
   heldUpCount: number;
   freed: boolean;
   checkWay: boolean;
-  chairPlayer?: PlayerState;
+  mountedPlayer?: PlayerState;
 };
 
 const SEARCH_RETRY_MS = 200;
@@ -121,6 +123,11 @@ export class Journeys {
 
   has(sessionId: string) { return this.bySession.has(sessionId); }
 
+  /** A status change withdraws a restroom search without affecting another destination. */
+  cancelRestroom(sessionId: string) {
+    return this.bySession.get(sessionId)?.aim.kind === "restroom" && this.cancel(sessionId);
+  }
+
   /** The person stopped it: with a key, a button, or by going somewhere else. */
   cancel(sessionId: string, message?: string): boolean {
     const journey = this.bySession.get(sessionId);
@@ -174,7 +181,7 @@ export class Journeys {
     const journey = this.bySession.get(sessionId), player = this.room.player(sessionId);
     if (!journey || !player) return;
     this.dropRoute(journey);
-    this.clearChair(journey);
+    this.clearMount(journey);
     // The person walked on meanwhile: the new way is on its way.
     if (journey.searching || journey.nextSearchAtMs !== undefined) return;
     const person = journey.aim.kind === "person" ? this.room.player(journey.aim.sessionId) : undefined;
@@ -213,7 +220,15 @@ export class Journeys {
   private zoneAt(at: Position) { return zoneAtWithExitMargin(at, this.room.zones()); }
 
   /** A reason that ends the journey at any time, or null. */
-  private refusal({ sessionId, aim }: Journey): JourneyReason | null {
+  private refusal({ sessionId, aim, destination }: Journey): JourneyReason | null {
+    if (aim.kind === "restroom") {
+      if (this.room.player(sessionId)?.status !== "toilet") return "no-way";
+      const zones = this.room.zones();
+      if (!zones.some(zone => zone.kind === "restroom")) return "no-way";
+      const allowed = accessibleRestrooms(zones, id => this.room.mayEnter(sessionId, id));
+      if (!allowed.length) return "locked";
+      return destination && !insideRestroom(destination, allowed) ? "no-way" : null;
+    }
     let zone: RoomLayoutZone | null | undefined;
     if (aim.kind === "person") {
       const person = this.room.player(aim.sessionId);
@@ -256,7 +271,9 @@ export class Journeys {
     if (delayMs > 0) { journey.nextSearchAtMs = this.room.nowMs() + delayMs; return; }
     const person = aim.kind === "person" ? this.room.player(aim.sessionId) : undefined;
     if (aim.kind === "person" && !person) return this.end(journey, "person-left");
-    const goal: JourneyGoal = aim.kind === "person" ? { kind: "beside", at: { x: person!.x, z: person!.z } } : aim.kind === "desk" ? { kind: "seat-in-room", zoneId: aim.zoneId } : aim;
+    const goal: JourneyGoal = aim.kind === "person" ? { kind: "beside", at: { x: person!.x, z: person!.z } }
+      : aim.kind === "desk" ? { kind: "seat-in-room", zoneId: aim.zoneId }
+      : aim.kind === "restroom" ? { kind: "restroom", zoneIds: accessibleRestrooms(this.room.zones(), id => this.room.mayEnter(sessionId, id)).map(zone => zone.id) } : aim;
     journey.personAt = person && { x: person.x, z: person.z };
     journey.searching = true;
     journey.nextSearchAtMs = undefined;
@@ -286,6 +303,7 @@ export class Journeys {
       destination = free; points = [...points.slice(0, -1), free];
     }
     // The person may have walked on along the old way, and the office may have changed.
+    if (aim.kind === "restroom" && !insideRestroom(destination, accessibleRestrooms(this.room.zones(), id => this.room.mayEnter(sessionId, id)))) return this.searchLater(journey);
     if (!this.room.wayIsFree(sessionId, player, player, points)) { this.stand(journey); return this.searchLater(journey); }
     journey.seatId = aim.kind === "seat" || aim.kind === "desk" ? result.propId : undefined;
     this.walk(journey, player, points, destination);
@@ -293,7 +311,7 @@ export class Journeys {
 
   private walk(journey: Journey, player: PlayerState, points: Position[], destination: Position) {
     journey.route = this.room.walk(journey.sessionId, player, points, journey.aim);
-    if (player.rollingChair) journey.chairPlayer = player;
+    if (player.ridingHorse) journey.mountedPlayer = player;
     journey.destination = destination;
     if (!journey.announced) journey.options.onStart?.();
     if (!journey.announced || distance(journey.announced, destination) > DESTINATION_CHANGED_M) {
@@ -340,7 +358,7 @@ export class Journeys {
   }
 
   private stand(journey: Journey) {
-    this.clearChair(journey);
+    this.clearMount(journey);
     this.dropRoute(journey);
     this.room.halt(journey.sessionId);
   }
@@ -350,13 +368,13 @@ export class Journeys {
     this.send(journey, { status: reason === "in-the-way" ? "blocked" : "unreachable", reason });
   }
 
-  private clearChair(journey: Journey) {
-    if (journey.chairPlayer) journey.chairPlayer.rollingChair = false;
-    journey.chairPlayer = undefined;
+  private clearMount(journey: Journey) {
+    if (journey.mountedPlayer) journey.mountedPlayer.ridingHorse = false;
+    journey.mountedPlayer = undefined;
   }
 
   private finish(journey: Journey, outcome: JourneyOutcome) {
-    this.clearChair(journey);
+    this.clearMount(journey);
     this.bySession.delete(journey.sessionId);
     if (outcome !== "arrived") this.room.halt(journey.sessionId);
     journey.options.onEnd?.(outcome);

@@ -1,3 +1,5 @@
+import { indoorVoiceRoomAt, type RoomLayout } from "@gammyverse/shared";
+
 export const PROXIMITY_EXIT_MARGIN_BLOCKS = 0.5;
 
 type PersonPosition = readonly [string, { readonly x: number; readonly z: number }];
@@ -41,4 +43,48 @@ export function proximityNeighbors(
     }
   }
   return { neighbors, candidatePairCount, possiblePairCount: people.length * (people.length - 1) / 2 };
+}
+
+
+/** Explicit meeting and private memberships have already been removed by OfficeRoom.
+ * Indoor sessions never enter the outdoor distance graph, even at a doorway. */
+export function voiceNeighbors(people: readonly PersonPosition[], previous: ReadonlyMap<string, ReadonlySet<string>>, radius: number, layout: RoomLayout) {
+  const outdoors: PersonPosition[] = [];
+  const indoor = new Map<string, number>();
+  for (const entry of people) {
+    const [session, point] = entry;
+    const id = indoorVoiceRoomAt(layout, point);
+    if (id === undefined) outdoors.push(entry);
+    else indoor.set(session, id);
+  }
+  const result = proximityNeighbors(outdoors, previous, radius);
+  return { ...result, indoor };
+}
+
+function samePeers(previous: Set<string>, members: Set<string>) {
+  for (const peer of previous) if (!members.has(peer)) return false;
+  return true;
+}
+
+/** LiveKit senders allow audio only for sessions in their direct audience.
+ * Reuse unchanged peer sets rather than rebuilding an all-to-all graph on every tick. */
+export function voiceAudienceNeighbors(outdoors: Map<string, Set<string>>, indoor: ReadonlyMap<string, number>, previous: ReadonlyMap<string, Set<string>>) {
+  const rooms = new Map<number, Set<string>>();
+  for (const [session, room] of indoor) {
+    const members = rooms.get(room) ?? new Set<string>();
+    members.add(session);
+    rooms.set(room, members);
+  }
+  const audience = new Map(outdoors);
+  for (const members of rooms.values()) for (const session of members) {
+    const prior = previous.get(session);
+    if (prior && prior.size === members.size - 1 && !prior.has(session) && samePeers(prior, members)) {
+      audience.set(session, prior);
+    } else {
+      const peers = new Set(members);
+      peers.delete(session);
+      audience.set(session, peers);
+    }
+  }
+  return audience;
 }

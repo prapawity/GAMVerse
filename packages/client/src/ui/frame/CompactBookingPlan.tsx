@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useWords } from "../words/useWords";
+import { IconButton } from "../kit/IconButton";
 import { Icon, StateIcon } from "../kit";
 import { DeviceSelect } from "./DeviceParts";
 import { clock, isSameDay } from "./clock";
@@ -12,22 +13,26 @@ export function CompactBookingSelect({ rooms, room, choose }: { rooms: readonly 
   return <div className="f-booking-picker"><DeviceSelect icon="calendar" name={say("places.meeting")} chosen={room.id} choices={rooms.map(one => ({id:one.id,name:one.name}))}
     onChoose={id => { const next=rooms.find(one=>one.id===id); if(next)choose(next); }} /></div>;
 }
-export function CompactBookingRoom({ room, dayMs, nowMs, chosenTime }: { room: BookableRoom; dayMs: number; nowMs: number; chosenTime: string }) {
+export function CompactBookingRoom({ room, dayMs, nowMs, onWalk }: { room: BookableRoom; dayMs: number; nowMs: number; onWalk?(): void }) {
   const say = useWords(), today = isSameDay(dayMs, nowMs);
   const state = roomNow(room, today ? Math.max(nowMs, dayStart(dayMs)) : dayStart(dayMs));
-  const reservations = room.taken.filter(span => span.toMs > dayStart(dayMs) && span.fromMs < dayEnd(dayMs)).sort((a,b) => a.fromMs-b.fromMs);
-  return <>
-    <section className="f-booking-selected" aria-label={room.name}>
-      <strong>{room.name}</strong>
-      <span>{chosenTime}</span>
-      <span>{say("rooms.seats", {count:room.seats})}</span>
-      <span className="k-state-line"><StateIcon state={state.free ? "free" : "busy"} />{say(state.free ? "rooms.freeUntil" : "rooms.takenUntil", {time:clock(state.untilMs??dayEnd(dayMs))})}</span>
-      <details>
-        <summary>{say("rooms.bookedTimes")}</summary>
-        {reservations.length ? <ul>{reservations.map((span,i) => <li key={`${span.fromMs}-${i}`}>{say("rooms.fromTo", {from:clock(Math.max(dayStart(dayMs),span.fromMs)),to:clock(Math.min(dayEnd(dayMs),span.toMs))})}</li>)}</ul> : <p>{say("rooms.noBookedTimes")}</p>}
-      </details>
-    </section>
-  </>;
+  return <section className="f-booking-selected" aria-label={room.name}>
+    <span className="f-booking-capacity"><Icon name="people" />{say("rooms.seats", { count: room.seats })}</span>
+    <span className="k-state-line"><StateIcon state={state.free ? "free" : "busy"} />{say(state.free ? "rooms.freeUntil" : "rooms.takenUntil", { time: clock(state.untilMs ?? dayEnd(dayMs)) })}</span>
+    {onWalk && <IconButton icon="walk" word={say("places.walkTo", { name: room.name })} onPress={onWalk} />}
+  </section>;
+}
+
+/** Schedules are available without pushing the primary time controls below the fold. */
+export function CompactBookingSchedule({ room, dayMs, children }: { room: BookableRoom; dayMs: number; children?: ReactNode }) {
+  const say = useWords();
+  const reservations = room.taken.filter(span => span.toMs > dayStart(dayMs) && span.fromMs < dayEnd(dayMs)).sort((a, b) => a.fromMs - b.fromMs);
+  return <details className="f-booking-schedule">
+    <summary><Icon name="calendar" />{say("booking.schedule")}<Icon name="down" /></summary>
+    <strong>{room.name}</strong>
+    {reservations.length ? <ul>{reservations.map((span, i) => <li key={span.fromMs + "-" + i}>{say("rooms.fromTo", { from: clock(Math.max(dayStart(dayMs), span.fromMs)), to: clock(Math.min(dayEnd(dayMs), span.toMs)) })}</li>)}</ul> : <p>{say("rooms.noBookedTimes")}</p>}
+    {children}
+  </details>;
 }
 
 /** The full room and date stay beside its selector. A short summary leaves the scroll body usable at large letter sizes. */

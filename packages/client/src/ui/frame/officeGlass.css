@@ -1,0 +1,138 @@
+/* Office chrome only. Keep the canvas, video and scene objects unfiltered. */
+.f-frame, .editor-map {
+  --glass-bar: var(--bar-surface);
+  --glass-paper: var(--panel);
+  --glass-frost: none;
+  --glass-light: color-mix(in srgb, var(--on-frame) 36%, transparent);
+  --glass-sheen: linear-gradient(155deg, color-mix(in srgb, var(--on-frame) 15%, transparent), transparent 39%, transparent 74%, color-mix(in srgb, var(--bar-selected) 6%, transparent));
+  --glass-rim: inset 0 1px 0 var(--glass-light), inset 0 0 0 1px color-mix(in srgb, var(--on-frame) 19%, transparent);
+  --glass-depth: var(--glass-rim), 0 4px 14px color-mix(in srgb, var(--frame) 24%, transparent);
+  --glass-pill: 999px;
+  --glass-corner: calc(var(--round-l) + var(--s2));
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .f-frame, .editor-map {
+      --glass-bar: color-mix(in srgb, var(--bar-surface) 86%, transparent);
+      --glass-paper: color-mix(in srgb, var(--panel) 88%, transparent);
+      --glass-frost: blur(18px) saturate(145%);
+    }
+  }
+}
+
+/* Adapt kit controls locally. Video captions and the canvas retain their media palette. */
+.f-frame :is(.k-rail, .f-top, .f-bar, .f-profile-button, .f-session-strip, .f-map-capsule, .f-map-options,
+    .f-tray-actions, .f-phone-row > .k-tool-button, .f-shared > header, .f-whole-map > header,
+    .f-large > .k-btn, .f-minimap-compass) {
+  --frame: var(--bar-surface);
+  --frame-2: var(--bar-button);
+  --frame-3: var(--bar-hover);
+  --frame-line: var(--bar-edge);
+  --on-frame: var(--bar-ink);
+  --on-frame-2: var(--bar-secondary);
+  --f-main: var(--bar-selected);
+  --f-main-ink: var(--bar-selected-ink);
+  --f-chosen: var(--bar-selected);
+  --f-chosen-ink: var(--bar-selected-ink);
+}
+
+/* Extend the background beneath navigation, reserving the same camera space. */
+.f-nav-cover { display: none; pointer-events: none; }
+.f-frame:not(.is-phone) > .k-rail {
+  grid-area: 1 / 1;
+  z-index: 4;
+  width: calc(var(--rail-w) - var(--s2));
+  height: fit-content;
+  max-height: calc(100% - 2 * var(--s3));
+  margin: var(--s3) var(--s1);
+  padding: var(--s2) var(--s1);
+  border-radius: var(--glass-pill);
+}
+.f-frame > .k-rail + .f-stage { grid-column: 1 / -1; grid-template-columns: subgrid; }
+.f-frame > .k-rail + .f-stage > .f-nav-cover { display: block; grid-area: 1 / 1 / -1 / 2; }
+.f-frame > .k-rail + .f-stage > :is(.f-over, .f-dock-cover) { grid-column: 2 / -1; }
+.f-frame .k-rail .k-rail-gap {
+  flex: none;
+  height: 1px;
+  margin-inline: var(--s2);
+  background: var(--line);
+}
+.f-frame .k-rail .k-rail-item.is-chosen::before { display: none; }
+.f-frame.is-phone:not(.is-low) > .f-top {
+  grid-area: 1 / 1;
+  z-index: 4;
+  margin: var(--s2);
+  padding: var(--s1);
+  border-radius: var(--glass-pill);
+}
+.f-frame.is-phone:not(.is-low) > .f-top + .f-stage { grid-row: 1 / -1; }
+.f-frame.is-phone:not(.is-low) > .f-top + .f-stage > .f-nav-cover { display: block; grid-area: 1 / 1; }
+.f-frame.is-phone:not(.is-low) > .f-top + .f-stage > .f-over { grid-row: 2 / 3; }
+.f-frame.is-phone:not(.is-low) > .f-top + .f-stage > .f-dock-cover { grid-row: 3 / 4; }
+
+/* Frost each surface once, without stacking blur on its children. */
+.editor-map > .editor-bar,
+.f-frame :is(.k-rail, .f-top, .f-bottom > *, .f-faces, .f-phone-faces, .f-shared > header, .f-whole-map > header),
+.f-frame :is(.f-panel > .k-panel, .f-low > .k-card, .f-map-tools > .k-btn:not(.is-main, [aria-expanded="true"])) {
+  background: var(--glass-sheen), var(--glass-base, var(--glass-bar));
+  box-shadow: var(--glass-depth);
+  -webkit-backdrop-filter: var(--glass-frost);
+  backdrop-filter: var(--glass-frost);
+}
+.f-frame :is(.f-panel > .k-panel, .f-low > .k-card, .f-map-tools > .k-btn) {
+  --glass-base: var(--glass-paper);
+}
+/* Keep secondary text and live audience counts readable over bright tiles. */
+.f-frame .f-bottom > :is(.f-context, .k-bar-lines) {
+  --glass-base: color-mix(in srgb, var(--frame) 40%, var(--glass-bar));
+}
+.f-frame .f-bottom > .k-bar-lines {
+  --glass-base: color-mix(in srgb, var(--frame) 64%, var(--glass-bar));
+  --glass-sheen: none;
+}
+.f-frame .f-bottom .k-bar-line.is-yes { color: var(--on-frame); }
+.f-frame .f-bottom .k-bar-line.is-yes > .k-icon, .f-frame .f-now-picture.is-live { color: var(--on); }
+.f-frame :is(.f-panel > .k-panel, .f-low > .k-card, .f-faces, .f-phone-faces, .f-bottom > *) {
+  border-radius: var(--glass-corner);
+}
+.f-frame .f-bottom .f-media-dock { border-radius: var(--glass-pill); }
+.f-frame .f-panel > .k-panel { --round: var(--round-l); }
+.f-frame .f-panel > .k-panel > header { border-bottom: 1px solid var(--line); }
+.f-frame .f-panel .k-row:not(.is-chosen) { border-color: var(--line); }
+.f-frame .f-panel .k-row:not(.is-chosen):hover { background-color: var(--panel); }
+.f-frame .f-map-tools > .k-btn:not(.is-main, [aria-expanded="true"]):hover { --glass-base: var(--panel-2); }
+
+/* Round icon targets and pill-shaped actions. Keep long rows easy to scan. */
+.f-frame :is(.f-over, .f-bar, .f-top, .k-rail) :is(.k-btn, .k-tool-button, .k-answer, .k-rail-item, .k-bar-btn) {
+  border-radius: var(--glass-pill);
+}
+.f-frame :is(.f-over, .f-bar) .k-btn:has(.k-words small),
+.f-frame .f-panel .k-btn.is-start { border-radius: var(--round-l); }
+.f-frame :where(.f-bar, .f-over, .k-rail, .f-top) :is(.k-bar-btn, .k-rail-item, .k-tool-button, .k-btn:not(.is-plain), .k-answer) {
+  box-shadow: var(--glass-rim);
+}
+.f-frame .f-media-dock .k-bar-btn {
+  border-color: transparent;
+  background-image: var(--glass-sheen);
+}
+.f-frame :is(.f-media-dock, .f-context) .k-bar-btn.is-quiet,
+.f-frame .f-media-dock .f-me,
+.f-frame .k-rail-item:not(.is-chosen) {
+  background-color: color-mix(in srgb, var(--frame-2) 70%, transparent);
+  border-color: transparent;
+  color: var(--on-frame);
+}
+.f-frame .f-media-dock .k-bar-btn.is-danger { border-color: var(--stop-line); }
+.f-frame .f-media-dock .k-bar-btn.is-problem { border-color: var(--bar-warning); }
+.f-frame .f-bar :is(.k-bar-btn, .k-bar-line, .f-now-picture).is-problem { color: var(--bar-warning); }
+.f-frame .f-media-dock .k-bar-btn:is(.is-live, .is-main, .is-danger) { background-image: none; }
+.f-frame :is(.f-media-dock, .f-context) .k-bar-btn.is-quiet:is(:hover, [aria-expanded="true"]),
+.f-frame .k-rail-item:not(.is-chosen):hover {
+  background-color: var(--frame-3);
+  border-color: var(--f-main);
+}
+.f-frame :is(.k-rail-item, .k-bar-btn):focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 6px var(--frame); }
+@media (forced-colors: active) {
+  .f-frame :is(.k-rail-item, .k-bar-btn) { border: 1px solid ButtonText; }
+  .f-frame :is(.k-rail-item.is-chosen, .k-bar-btn[aria-pressed="true"]) { outline: 2px solid Highlight; }
+}

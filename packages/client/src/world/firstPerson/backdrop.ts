@@ -42,12 +42,15 @@ export class Backdrop {
   /** Paints one picture that is missing for this mood. True while there are more. */
   prepare(mood: SkyMood): boolean {
     if (this.mood !== mood) { this.mood = mood; this.missing = this.painted.length; }
-    if (this.missing > 0) this.paint(this.painted[(this.missing -= 1)]!, mood);
+    if (this.missing > 0) {
+      this.paint(this.painted[this.painted.length - this.missing]!, mood);
+      this.missing -= 1;
+    }
     return this.missing > 0;
   }
 
   frame({ camera, mood, seconds, still }: { camera: THREE.Vector3; mood: SkyMood; seconds: number; still: boolean }): void {
-    while ((this.mood !== mood || this.missing > 0) && this.prepare(mood));
+    this.prepare(mood);
     this.sky.position.copy(camera);
     this.clouds.rotation.y = still ? 0 : seconds * CLOUD_TURN_RAD_PER_S;
   }
@@ -61,6 +64,7 @@ export class Backdrop {
     const first = !mesh.material.map;
     mesh.material.map?.dispose();
     mesh.material.map = pictureTexture(paint(mood), { smoothFar: !sky, repeat: false });
+    mesh.visible = true;
     if (first) mesh.material.needsUpdate = true;
   }
 
@@ -68,6 +72,7 @@ export class Backdrop {
     // The colours already hold the air between; fog and lights of the map must not touch them again.
     const material = new THREE.MeshBasicMaterial({ side, alphaTest: 0.5, fog: false, ...(sky ? { depthTest: false, depthWrite: false } : {}) });
     const mesh = new THREE.Mesh(geometry, material);
+    mesh.visible = false;
     mesh.name = `Far land: ${name}`;
     mesh.frustumCulled = false;
     mesh.raycast = () => {};

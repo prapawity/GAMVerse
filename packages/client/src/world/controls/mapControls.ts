@@ -23,7 +23,7 @@ export interface OfficeMapControls extends MapControls {
 export const NO_MAP_CONTROLS: OfficeMapControls = { prepareEditor: async () => false, show() {}, openToys() {}, zoom() {}, backToMe() {}, stayBehindMe() {} };
 
 /** What the map shows now, for the buttons around it. */
-export interface MapLook { readonly view: "2d" | "3d"; readonly behindMe: boolean; /** false: this browser cannot draw 3D. */ readonly has3d: boolean }
+export interface MapLook { readonly view: "2d" | "3d"; readonly behindMe: boolean; /** false: this browser cannot draw 3D. */ readonly loading3d?: boolean; readonly has3d: boolean }
 
 /** Each press on the 2D map leads straight to a zoom with sharp art. Null: nothing would change. Through the own eyes the view zooms by itself. */
 export function zoomEvent(state: CameraState, step: ZoomStep, maxDistanceM: number, dpr: number): CameraEvent | null {

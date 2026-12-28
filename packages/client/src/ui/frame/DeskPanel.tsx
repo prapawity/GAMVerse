@@ -14,10 +14,11 @@ export function DeskPanel() {
   const mounted = useRef(false);
   useLayoutEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { wishes.refreshDesks(); }, [wishes]);
+  const readOnly = desks.canClaimDesk === false;
   const list = desks.state === "ready" ? findDesks(desks.items, typed) : [];
   const at = list.findIndex(desk => desk.id === chosen), selected = list[at];
   const claim = async () => {
-    if (!selected || busy) return;
+    if (readOnly || !selected || busy) return;
     setBusy(true); setProblem(null);
     const result = await wishes.chooseDesk(selected.id);
     if (!mounted.current) return;
@@ -26,8 +27,9 @@ export function DeskPanel() {
     else { choose(null); setProblem(result); }
   };
   return <Panel title={say("desk.free")} onClose={() => wishes.open(null)}
-    foot={!me.hasDesk && selected && <Button wide kind={main === "panel" ? "main" : "quiet"} icon="tick" word={say("desk.use")} sub={[selected.team, selected.name].filter(Boolean).join(" · ")} busy={busy} onPress={claim} />}>
-    {problem && !me.hasDesk && <p role="alert" className="k-problem"><Icon name="warn" />{say(problem === "taken" ? "desk.taken" : "desk.failed")}</p>}
+    foot={!readOnly && !me.hasDesk && selected && <Button wide kind={main === "panel" ? "main" : "quiet"} icon="tick" word={say("desk.use")} sub={[selected.team, selected.name].filter(Boolean).join(" · ")} busy={busy} onPress={claim} />}>
+    {readOnly && !me.hasDesk && <p role="status">{say("desk.membersOnly")}</p>}
+    {!readOnly && problem && !me.hasDesk && <p role="alert" className="k-problem"><Icon name="warn" />{say(problem === "taken" ? "desk.taken" : "desk.failed")}</p>}
     {me.hasDesk ? <StateNote state="empty" title={say("desk.owned")} action={me.atDesk ? undefined : { word: say("me.goToMyDesk"), icon: "walk", onPress: () => wishes.goToMyDesk() }} />
       : desks.state !== "ready" ? <StateNote state={desks.state} onTryAgain={() => wishes.refreshDesks()} />
       : desks.items.length === 0 ? <StateNote state="empty" title={say("desk.noFree")} />

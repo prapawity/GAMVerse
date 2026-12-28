@@ -5,7 +5,7 @@ export const DIAGNOSTICS = {
   "diag.scope": { th: "ทุกออฟฟิศและหน้ารวมออฟฟิศ", en: "All offices and the lobby" },
   "diag.refresh": { th: "โหลดข้อมูลล่าสุด", en: "Refresh events" },
   "diag.loading": { th: "กำลังโหลดเหตุการณ์…", en: "Loading events…" },
-  "diag.failed": { th: "โหลดเหตุการณ์ไม่สำเร็จ ลองอีกครั้ง", en: "Could not load events. Try again." },
+  "diag.failed": { th: "โหลดเหตุการณ์ไม่สำเร็จ โปรดดำเนินการอีกครั้ง", en: "Unable to load events. Please retry." },
   "diag.denied": { th: "เฉพาะผู้ดูแลระบบ", en: "Maintainer access required." },
   "diag.updated": { th: "ข้อมูลเมื่อ {time}", en: "Updated {time}" },
   "diag.stale": { th: "แสดงข้อมูลที่โหลดสำเร็จครั้งล่าสุด", en: "Showing the last loaded results." },

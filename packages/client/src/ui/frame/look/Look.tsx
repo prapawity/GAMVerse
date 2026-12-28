@@ -1,3 +1,4 @@
+import { PreviewMiniMap } from "./PreviewMiniMap";
 import { EMPTY_INVITE, withoutLink } from "../../workspace/officeShareLinks";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useShownSettings } from "../../../settings/browserSettings";
@@ -34,7 +35,7 @@ export function Look({ name }: { name: StateName }) {
   const views: FrameViews = {
     walkPad: <PreviewPad store={store} />,
     map: <LiveMap store={store} free={free} />, camera: (person) => <img src={pictureOf(person === "me" ? "camera-0" : `camera-${person.slice(1)}`)} alt="" />,
-    shared: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, myScreen: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, trialCamera: () => <img src={pictureOf("camera-0")} alt="" />, thing: () => null, thingNote: () => null, wholeMap: () => <img src={pictureOf("whole-map")} alt="" />,
+    shared: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, myScreen: () => <img src={pictureOf(`sheet-${language}`)} alt="" />, trialCamera: () => <img src={pictureOf("camera-0")} alt="" />, thing: () => null, thingNote: () => null, miniMap: () => <PreviewMiniMap store={store} />, wholeMap: () => <img src={pictureOf("whole-map")} alt="" />,
   };
   const initialWalkPad = name === "pad-on" ? true : name === "pad-off" ? false : undefined;
   return <>
@@ -109,7 +110,7 @@ function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: 
     },
     walkToClaimedDesk: () => set(() => ({ open: null, matters: [{ kind: "walking", to: null }] })),
     goToRoom: () => set(() => ({ open: null, matters: [{ kind: "walking", to: null }] })),
-    book, giveBack, hearOthers: (on) => set(({ me }) => ({ me: { ...me, hearsNobody: !on } })), putAway: id => set(({ done, matters }) => id === `done ${done?.id}` ? { done: null } : { matters: matters.filter(matter => awayName(matter) !== id) }),
+    book, giveBack, hearOthers: (on) => set(frame => withStatus(frame, on ? "free" : "busy")), putAway: id => set(({ done, matters }) => id === `done ${done?.id}` ? { done: null } : { matters: matters.filter(matter => awayName(matter) !== id) }),
     answerKnock: id => set(({ matters }) => ({ matters: matters.filter(matter => matter.kind !== "knock" || matter.id !== id) })),
     answerRecording: id => set(({ matters }) => ({ matters: matters.filter(matter => matter.kind !== "recordAsk" || matter.id !== id) })),
     answerSpeaking: id => set(({ matters }) => ({ matters: matters.filter(matter => matter.kind !== "askSpeak" || matter.id !== id) })),
@@ -121,8 +122,10 @@ function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: 
     setMyState: state => set(frame => ({ ...withStatus(frame, state), ...say(stateConfirmation(state, sayer(language))) })), leaveTalk, leaveOffice: leaveTalk,
     walkTo: () => set(() => ({ talk: talkOf(language), open: null, chosen: null, audience: { hear: 5, see: 5, toAll: false } })), raiseHand: (myHandUp) => set(({ talk }) => ({ talk: talk && { ...talk, myHandUp } })), showShared: (shown) => set(({ shared }) => ({ shared: shared && { ...shared, shown } })),
     stopWalking: () => set(() => ({ matters: [] })),
-    openToys: () => set(({ map }) => ({ map: { ...map, view: "eyes" } })),
-    showWholeMap: (whole) => set(({ map }) => ({ map: { ...map, whole } })), setView: (view) => set(({ map }) => ({ map: { ...map, view } })), setChairRide: (on) => set(({ map }) => ({ map: { ...map, chairRide: { state: on ? "riding" : "off" } } })), tryLineAgain: () => set(() => ({ line: { state: "fine" }, mic: { state: "on" }, camera: { state: "on" }, ...say(["line.back"]) })),
+    seeLarge: (large) => set(() => ({ large })),
+    openToys: () => {},
+    turnWithMe: (behindMe) => set(({ map }) => ({ map: { ...map, behindMe } })),
+    showWholeMap: (whole) => set(({ map }) => ({ map: { ...map, whole } })), setView: (view) => set(({ map }) => ({ map: { ...map, view, behindMe: map.behindMe ?? true } })), tryLineAgain: () => set(() => ({ line: { state: "fine" }, mic: { state: "on" }, camera: { state: "on" }, ...say(["line.back"]) })),
     openChat: (id) => set((state) => ({ chat: { ...state.chat, talk: id === null ? null : stateOf("chat", language, false).chat.talk } })), write: () => set(() => ({ ...stateOf("chat", language, false), talk: store.get().talk })), startFurnishing: () => set(() => ({ open: "furnish", furnish: stateOf("furnish", language, false).furnish })), furnish: act => {
       if (act === "stop") guard.ask(() => set(() => ({ open: null, furnish: null })));
       if (act === "save") set(() => ({ open: null, furnish: null, ...say(["done.roomSaved"]) }));

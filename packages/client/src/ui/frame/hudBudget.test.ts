@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { middleOf } from "../../world/controls/freeMiddle";
-import { facesWidth, roomForDock } from "./frameRoom";
+import { roomForDock } from "./frameRoom";
 import { FIGURE_ROOM_PX, freePart, sightOf, type PixelBox } from "./freePart";
 import { hudUsage, overlaps } from "./hudBudget";
 
 const box = (left: number, top: number, right: number, bottom: number): PixelBox => ({ left, top, right, bottom });
 
 test("only a wide free map has a dock beside a card, including a corner list", () => {
-  assert.equal(roomForDock(1196, 100, null, "none", true), true);
-  assert.equal(roomForDock(1195, 100, null, "none", true), false);
-  assert.equal(roomForDock(1196, 150, null, "none", true), false);
-  assert.equal(roomForDock(1440, 100, null, "list", true), true);
-  assert.equal(roomForDock(1440, 100, "usual", "list", true), false);
+  assert.equal(roomForDock(1166, 100, null, "none", true), true);
+  assert.equal(roomForDock(1165, 100, null, "none", true), false);
+  assert.equal(roomForDock(1166, 150, null, "none", true), false);
+  assert.equal(roomForDock(1440, 100, null, "strip", true), true);
+  assert.equal(roomForDock(1440, 100, "usual", "strip", true), false);
   assert.equal(roomForDock(1440, 100, null, "wide", true), false);
   assert.equal(roomForDock(390, 150, null, "none", false), true);
   assert.equal(roomForDock(390, 150, "usual", "none", false), false);
@@ -98,13 +98,12 @@ test("a 150 px meeting question leaves the phone map budget with the media bar i
   assert.ok(usage.covered <= 54 && usage.clear >= 45, JSON.stringify(usage));
 });
 
-test("my camera preview and the compact roster leave the map budget and my whole figure clear", () => {
+test("the top conversation strip and bottom tools leave the map budget and my whole figure clear", () => {
   for (const phone of [false, true]) {
     const width = phone ? 390 : 1440, height = phone ? 844 : 900;
     const top = phone ? 62 : 0, bottom = height - (phone ? 174 : 90), rail = phone ? 0 : 96;
-    const previewWidth = facesWidth("preview", width);
-    assert.ok(previewWidth <= (phone ? 120 : 240));
-    const preview = box(width - previewWidth - 12, 12, width - 12, 12 + (phone ? 90 : 135 + 8 + 112));
+    const previewWidth = phone ? 324 : 988;
+    const preview = box((width - previewWidth) / 2, 12, (width + previewWidth) / 2, 12 + (phone ? 94 : 108));
     const stage = box(rail, 0, width, bottom - top), dock = box(width - (phone ? 374 : 380) - 8, stage.bottom - 56, width - 8, stage.bottom - 8);
     const usage = hudUsage(box(0, -top, width, height - top), [box(0, -top, width, 0), box(0, stage.bottom, width, height - top), box(0, 0, rail, stage.bottom), preview, dock]);
     assert.ok(usage.covered <= (phone ? 45 : 30) && usage.clear >= (phone ? 45 : 55), JSON.stringify({ phone, usage }));

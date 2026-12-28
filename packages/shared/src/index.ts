@@ -1,3 +1,4 @@
+export { findHouses, houseAt, buildingAt, indoorVoiceRoomAt, rectOf as houseRect, near as nearHouseEdge, WALL_REACH_M as HOUSE_WALL_REACH_M, type Rect as HouseRect, type House } from "./indoorRooms.js";
 export { VehicleCollisionIndex, vehiclePoseOverrides, type VehiclePose, type VehiclePoseSource } from "./vehicleCollisionIndex.js";
 export { ghostCollisionWorld } from "./ghostCollision.js";
 export { AIRFIELD_PAD_RADIUS_M, CIVIC_TRACK_WIDTH_M, campusCivicDesign } from "./campusCivicDesign.js";
@@ -443,6 +444,7 @@ export const PlayerState = schema(
     gestureStartedAtMs: t.float64().default(0),
     handThingId: t.string().default(""),
     lastMoveSeq: t.uint32().default(0).view(PLAYER_SPATIAL_VIEW_TAG),
+    ridingHorse: t.boolean().default(false),
   },
   "PlayerState",
 );
@@ -634,7 +636,7 @@ export function isValidMovementInput(value: unknown): value is MovementInput {
 export * from "./accountUsername.js";
 export * from "./entryRefusal.js";
 export * from "./entryLink.js";
-export { BOOKING_NOTICES_EVENT, type BookingNotice, isCreateMeetingReservation, MEETING_RESERVATION_MAX_AHEAD_MS, MEETING_RESERVATION_MIN_DURATION_MS, MEETING_RESERVATION_MAX_DURATION_MS, MEETING_RESERVATION_MAX_TITLE_CHARS, MEETING_RESERVATION_MAX_ATTENDEES, type CreateMeetingReservation } from "./meetingReservations.js";
+export { BOOKING_NOTICES_EVENT, type BookingNotice, isCreateMeetingReservation, isMeetingReservationTitle, isMeetingReservationTime, MEETING_RESERVATION_MAX_AHEAD_MS, MEETING_RESERVATION_MIN_DURATION_MS, MEETING_RESERVATION_MAX_DURATION_MS, MEETING_RESERVATION_MAX_TITLE_CHARS, MEETING_RESERVATION_MAX_ATTENDEES, type CreateMeetingReservation } from "./meetingReservations.js";
 export { countMeetingRoomSeats, countMeetingRoomSeatsFromConfig } from "./meetingRoomCapacity.js";
 
 export * from "./desks.js";

@@ -83,20 +83,20 @@ test("in both views only detailed people outside meeting and private zones join 
   }
 });
 
-test("lazy 2D and 3D frames share chair prediction and signals while interaction hints keep server distance", async () => {
+test("lazy 2D and 3D frames share dismount prediction and signals while interaction hints keep server distance", async () => {
   const { ManualMovement } = await import("./manualMovement");
   const { Map2dPlayerFrames } = await import("./map2d/map2dPlayerFrames");
   const { props, me } = office();
   const movement = new ManualMovement();
   movement.reset("me"); movement.available(true);
   props.manualMovementRef = { current: movement };
-  Object.assign(me, { rollingChair: true, lastMoveSeq: 0, handThingId: "coffee", gestureId: "wave", gestureLocalStartedAtMs: 0 });
+  Object.assign(me, { ridingHorse: true, lastMoveSeq: 0, handThingId: "coffee", gestureId: "wave", gestureLocalStartedAtMs: 0 });
   const hints: unknown[] = [];
   const read = createOfficeFrame((_driving, near) => hints.push(near?.propId ?? null));
   const room = { connection: { isOpen: true }, send: () => {} };
   movement.send(room, { x: 1, z: 0, sprint: false }, 0, false);
   const moving = read(props, 100);
-  assert.ok(Math.abs(moving.localPlayer!.x - me.x - 0.63) < 1e-9, "the first 100ms of chair intent reserves one speculative tick");
+  assert.ok(Math.abs(moving.localPlayer!.x - me.x - 0.315) < 1e-9, "manual input predicts dismount immediately");
   assert.equal(moving.authoritativeLocal, me);
   assert.equal(moving.players.get("me")?.thing, "coffee");
   assert.equal(moving.players.get("me")?.gesture?.id, "wave");
@@ -108,6 +108,36 @@ test("lazy 2D and 3D frames share chair prediction and signals while interaction
   assert.equal(stopped.players.get("me")?.gestureStill, true);
   const frames = new Map2dPlayerFrames();
   frames.update(stopped.players, "me", 0.05);
-  assert.equal(frames.players.get("me")?.visual.motion, "seated");
+  assert.equal(frames.players.get("me")?.visual.motion, "riding");
   assert.equal(props.playersRef.current.get("me")?.x, 0);
+});
+
+test("communal indoor floors suppress domes and own fallback but outdoor named plazas keep them", () => {
+ const {props,layout,me,other}=office();
+ const read=createOfficeFrame(()=>{});
+ const zone={id:"plaza",name:"Plaza",kind:"place" as const,x:0,z:0,width:20,depth:20,color:"#fff"};
+ props.roomLayout={...layout,zones:[zone]};
+ assert.equal(read(props,0).sharedDomes.length,1);
+ props.roomLayout={...layout,zones:[zone], floors:[{id:"public-office",x:0,z:0,width:20,depth:20,look:"planks"}], walls:[{id:"n",axis:"horizontal",x:0,z:-10,length:20,thickness:.2,height:2.6},{id:"s",axis:"horizontal",x:0,z:10,length:20,thickness:.2,height:2.6},{id:"w",axis:"vertical",x:-10,z:0,length:20,thickness:.2,height:2.6},{id:"e",axis:"vertical",x:10,z:0,length:20,thickness:.2,height:2.6}]};
+ assert.deepEqual(read(props,16).sharedDomes,[],"entry must immediately remove own fallback");
+ props.roomLayout=layout;
+ assert.equal(read(props,32).sharedDomes.length,1);
+});
+
+test("an indoor authoritative player cannot acquire an outdoor fallback through predicted motion", async () => {
+ const {ManualMovement}=await import("./manualMovement");
+ const {props,me,other,layout}=office();
+ props.roomLayout={...layout,props:[],zones:[{id:"desk",name:"Desk",kind:"private",x:0,z:0,width:1,depth:1,color:"#fff"}]};
+ const movement=new ManualMovement();movement.reset("me");movement.available(true);
+ props.manualMovementRef={current:movement};
+ me.x=.2;other.x=5;
+ movement.frame = (people, ownId) => {
+   const predicted = new Map(people);
+   const own = ownId && predicted.get(ownId);
+   if (ownId && own) predicted.set(ownId, { ...own, x: 2 });
+   return predicted;
+ };
+ const output=createOfficeFrame(()=>{})(props,200);
+ assert.ok(output.localPlayer!.x>.5,"predicted figure has left the zone while server position remains indoors");
+ assert.deepEqual(output.sharedDomes,[]);
 });

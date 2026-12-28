@@ -1,3 +1,5 @@
+import { tooltipPosition } from "./tooltipPosition";
+import { participantPage, stripCapacity } from "./facePlaces";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { faceGrid, largeFace, largeGrid, shownFaces } from "./facePlaces";
@@ -50,57 +52,23 @@ test("the bar says less when the letters, a talk or English need the room", () =
   assert.deepEqual([hasLongWords(1440, 125, "th", false), hasLongWords(1280, 100, "th", false), hasLongWords(390, 100, "th", false)], [false, false, false]);
 });
 
-test("faces give way to a panel, never to my own figure", () => {
-  const need = { inTalk: true, anyPicture: true, shared: false, talkList: true, document: false, panel: null }, large = frameRoom(1440, 900, 100);
-  assert.equal(facesPlace(1440, 100, large, { ...need, inTalk: false }), "none");
-  assert.equal(facesPlace(1440, 100, large, need), "wide");
-  assert.equal(facesPlace(1440, 100, large, { ...need, document: true }), "slim");
-  assert.equal(facesPlace(1440, 100, large, { ...need, anyPicture: false }), "list", "no camera or share");
-  assert.equal(facesPlace(1440, 100, large, { ...need, panel: "usual" }), "slim");
-  assert.equal(facesPlace(1280, 150, frameRoom(1280, 720, 150), { ...need, panel: "usual" }), "none");
-  assert.equal(facesPlace(390, 100, frameRoom(390, 844, 100), need), "top");
-  assert.equal(facesPlace(390, 100, frameRoom(390, 844, 100), { ...need, panel: "usual" }), "none", "a panel of a phone covers them");
-  assert.deepEqual([facesWidth("wide", 1440), facesWidth("wide", 1280), facesWidth("slim", 1440), facesWidth("none", 1440)], [560, 512, 252, 0]);
-});
-
-test("names fit beside a panel only with room for the map, and a phone uses the bar alone", () => {
-  const need = { inTalk: true, anyPicture: false, shared: false, talkList: true, document: false, panel: null };
-  const desktop = frameRoom(1440, 900, 100), phone = frameRoom(390, 844, 100);
-  assert.equal(facesWidth("list", 1440), 240);
-  assert.equal(facesPlace(1440, 100, desktop, { ...need, inTalk: false }), "none");
-  assert.equal(facesPlace(1440, 100, desktop, { ...need, panel: "usual" }), "list");
-  assert.equal(facesPlace(1440, 100, desktop, { ...need, panel: "wide" }), "list");
-  assert.equal(facesPlace(1440, 150, frameRoom(1440, 900, 150), { ...need, panel: "usual" }), "none");
-  assert.equal(facesPlace(390, 100, phone, need), "none");
-  assert.equal(facesPlace(390, 100, phone, { ...need, panel: "usual" }), "none");
-});
-
-test("hiding names never hides a camera or a share, including a minimized share", () => {
-  const need = { inTalk: true, anyPicture: false, shared: false, talkList: false, document: false, panel: null };
-  const desktop = frameRoom(1440, 900, 100), phone = frameRoom(390, 844, 150);
-  assert.equal(facesPlace(1440, 100, desktop, need), "none");
-  assert.equal(facesPlace(1440, 100, desktop, { ...need, anyPicture: true }), "wide");
-  for (const document of [true, false]) {
-    const share = { ...need, shared: true, document };
-    assert.equal(facesPlace(1440, 100, desktop, share), "slim");
-    assert.equal(facesPlace(1440, 100, desktop, { ...share, anyPicture: true }), document ? "slim" : "wide");
-    assert.equal(facesPlace(390, 150, phone, share), "top");
-    assert.equal(facesPlace(390, 150, phone, { ...share, panel: "wide" }), "none");
-  }
-});
-
-test("my camera alone keeps the compact roster and a small preview until another picture arrives", () => {
-  const need = { inTalk: true, anyPicture: true, selfPreview: true, shared: false, talkList: true, document: false, panel: null };
+test("sessions use the top strip for speech, camera and minimized shares", () => {
+  const need = { inTalk: true, anyPicture: false, shared: false, peers: 1, document: false, panel: null };
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     const room = frameRoom(width, height, 100);
-    assert.equal(facesPlace(width, 100, room, need), "preview");
-    assert.equal(facesPlace(width, 100, room, { ...need, talkList: false }), "preview");
-    assert.equal(facesPlace(width, 100, room, { ...need, selfPreview: false }), room.phone ? "top" : "wide");
-    assert.equal(facesPlace(width, 100, room, { ...need, shared: true }), room.phone ? "top" : "wide");
+    assert.equal(facesPlace(width, 100, room, { ...need, inTalk: false }), "none");
+    assert.equal(facesPlace(width, 100, room, need), "strip");
+    assert.equal(facesPlace(width, 100, room, { ...need, peers: 0 }), "none");
+    assert.equal(facesPlace(width, 100, room, { ...need, peers: 0, anyPicture: true }), "strip");
+    assert.equal(facesPlace(width, 100, room, { ...need, shared: true }), "strip");
     assert.equal(facesPlace(width, 100, room, { ...need, document: true }), room.phone ? "top" : "slim");
+    assert.equal(facesPlace(width, 100, room, { ...need, panel: "usual" }), room.phone ? "none" : "strip");
   }
-  assert.equal(facesPlace(390, 100, frameRoom(390, 844, 100), { ...need, panel: "usual" }), "none");
   assert.equal(facesPlace(1280, 150, frameRoom(1280, 720, 150), { ...need, panel: "usual" }), "none");
+  assert.equal(facesWidth("strip", 1440), 0);
+  assert.equal(stripCapacity(374, true, false), 2);
+  assert.equal(stripCapacity(1280, false, false), 5);
+  assert.equal(stripCapacity(1280, false, true), 1);
 });
 
 test("faces that fit, and one row kept for the button when they do not", () => {
@@ -219,4 +187,35 @@ test("short phone talk actions are unavailable after a room connection is lost o
   for (const state of ["fine","weak"] as const) assert.equal(shortPhoneTalkActionsAvailable(true,state),true);
   for (const state of ["lost","elsewhere"] as const) assert.equal(shortPhoneTalkActionsAvailable(true,state),false);
   assert.equal(shortPhoneTalkActionsAvailable(false,"fine"),false);
+});
+
+test("crowded session pages cover every remote peer once, including after resizing or departures", () => {
+  for (const width of [304, 374, 620, 960, 1280]) {
+    const capacity = stripCapacity(width, width <= 800, false, 101);
+    const ids = Array.from({ length: 101 }, (_, i) => i);
+    const { pages } = participantPage(ids.length, capacity, 0);
+    const seen = Array.from({ length: pages }, (_, page) => {
+      const { start, end } = participantPage(ids.length, capacity, page);
+      return ids.slice(start, end);
+    }).flat();
+    assert.deepEqual(seen, ids);
+    assert.deepEqual(participantPage(1, capacity, pages), { index: 0, pages: 1, start: 0, end: 1 });
+  }
+  assert.equal(stripCapacity(980, false, false, 4), 4);
+  assert.equal(stripCapacity(980, false, false, 5), 3);
+  assert.equal(participantPage(0, 0, 10).end, 0);
+});
+
+test("Office hints flip at edges and remain inside a zoomed visual viewport", () => {
+  const viewport = { left: 40, top: 30, right: 360, bottom: 530 };
+  const tip = { width: 240, height: 76 };
+  for (const x of [40, 175, 310]) for (const y of [30, 260, 480]) {
+    const button = { left: x, top: y, right: x + 50, bottom: y + 50 };
+    for (const side of ["top", "bottom", "left", "right"] as const) {
+      const { left, top } = tooltipPosition(button, tip, viewport, side);
+      assert.ok(left >= 48 && left + tip.width <= 352);
+      assert.ok(top >= 38 && top + tip.height <= 522);
+      assert.ok(top + tip.height <= y - 8 || top >= button.bottom + 8 || left + tip.width <= x - 8 || left >= button.right + 8);
+    }
+  }
 });

@@ -22,6 +22,12 @@ test("desk snapshot rejects invalid identities, versions, duplicate active zones
   assert.equal(isOfficeDeskSnapshot({ configVersion: 0, desks: [desk] }), false);
   assert.equal(isOfficeDeskSnapshot({ configVersion: 1, desks: [desk, { ...desk, id: OFFICE_ID }] }), false);
 });
+test("desk eligibility is optional for old snapshots and boolean when supplied", () => {
+  const snapshot = { configVersion: 1, desks: [] };
+  assert.equal(isOfficeDeskSnapshot(snapshot), true);
+  for (const canClaimDesk of [true, false]) assert.equal(isOfficeDeskSnapshot({ ...snapshot, canClaimDesk }), true);
+  for (const canClaimDesk of [null, 1, "false"]) assert.equal(isOfficeDeskSnapshot({ ...snapshot, canClaimDesk }), false);
+});
 
 test("a personal assignment version belongs to an occupied desk and cannot be newer than the snapshot", () => {
   const valid = (givenVersion: unknown, ownerUsername: string | null = "alice") => isOfficeDeskSnapshot({

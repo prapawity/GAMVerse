@@ -1,0 +1,11 @@
+.f-menu-groups { container-type: inline-size; display: grid; gap: var(--s3); }
+.f-menu-group { display: grid; min-width: 0; gap: var(--s2); }
+.f-menu-group + .f-menu-group, .f-menu-exit { padding-top: var(--s3); border-top: 1px solid var(--line); }
+.f-menu-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+.f-menu-links .k-btn { padding: var(--s2); gap: var(--s2); }
+.f-menu-links .k-words { overflow-wrap: anywhere; }
+.f-menu-links kbd { font: inherit; font-size: var(--t-text); color: var(--ink-2); }
+.f-menu-links .k-btn[aria-describedby] { grid-column: 1 / -1; }
+@container (max-width: 19rem) {
+  .f-menu-links { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,8 @@
+.f-frame .k-tool-hint { display: none; }
+.f-office-tooltip {
+  position: fixed; z-index: 10000; pointer-events: none;
+  width: max-content; box-sizing: border-box; overflow-wrap: anywhere;
+  padding: var(--s2) var(--s3); border-radius: var(--round-s);
+  background: var(--ink); color: var(--panel); box-shadow: var(--shade);
+  font: 500 max(16px, 1rem)/1.5 var(--font);
+}

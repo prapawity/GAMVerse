@@ -50,3 +50,10 @@ test("only a confirmed status is announced in the chosen language", async () => 
     assert.deepEqual(shown, [expected]);
   }
 });
+
+test("restroom and back-soon remain separate round-trip statuses", () => {
+ assert.equal(stateOf("toilet"),"restroom");
+ assert.equal(statusOf("restroom" as never),"toilet");
+ assert.equal(stateOf("back-soon" as never),"soon");
+ assert.equal(statusOf("soon"),"back-soon");
+});

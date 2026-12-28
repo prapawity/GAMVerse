@@ -114,6 +114,8 @@ test("a press on a name on the map opens the person and does not walk there", ()
   press(Number(x) + 60, Number(y));
   assert.deepEqual([opened, walked.length], [["ann"], 0]);
   press(Number(x) + 250, Number(y));
+  assert.equal(walked.length, 0);
+  press(Number(x) + 250, Number(y));
   assert.deepEqual([opened.length, walked.length], [1, 1]);
   map.renderer.dispose();
 });
@@ -156,4 +158,25 @@ test("only people who can be seen keep the map moving, down to a shoulder at the
   assert.ok(redraws(0, bottomEdgeM + 1.5) > 5, "a head");
   assert.equal(redraws(leftEdgeM - 5, 0), 0);
   assert.equal(redraws(0, bottomEdgeM + 6), 0);
+});
+
+test("suspending a retained map cancels captured clicks and editor moves", () => {
+  for (const editProps of [false, true]) {
+    let actions = 0;
+    const h = open({ editProps }, { walk: () => { actions += 1; }, editClick: () => { actions += 1; }, editMove: () => { actions += 1; }, zoom: () => { actions += 1; } });
+    h.renderer.frame(h.frame);
+    h.canvas.handlers.get("pointerdown")!({ button: 0, pointerId: 1, clientX: 400, clientY: 300, shiftKey: false });
+    h.renderer.suspend();
+    h.canvas.handlers.get("pointerup")!({ button: 0, pointerId: 1, clientX: 400, clientY: 300 });
+    h.canvas.handlers.get("wheel")!({ deltaY: 10, clientX: 400, clientY: 300, preventDefault() {} });
+    assert.equal(actions, 0, "hidden canvases cannot commit an action after a switch");
+    h.renderer.dispose();
+  }
+});
+test("opening a sidebar cannot shift the followed map projection", () => {
+ const map = open({following:true, localId:"me", players:new Map([["me",person(0,0)]])});
+ const before={...map.renderer.frame(map.frame)!};
+ const after=map.renderer.frame({...map.frame, freeBox:{left:500,top:0,right:800,bottom:600},aside:{x:250,y:0}});
+ assert.deepEqual(after,before);
+ map.renderer.dispose();
 });

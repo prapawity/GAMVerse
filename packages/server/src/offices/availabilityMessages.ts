@@ -19,6 +19,7 @@ export type AvailabilityState = {
   player(sessionId: string): PlayerState | undefined;
   sessions(): Iterable<string>;
   maintainer(sessionId: string): boolean;
+  changed?(sessionId: string, status: UserStatus): void;
 };
 export type AvailabilityStore = Pick<AvailabilityRepository, "load" | "save">;
 export function playerAvailability(player: PlayerState): AvailabilityProfile {
@@ -94,6 +95,7 @@ export class AvailabilityMessages {
   private publish(sessionId: string, player: PlayerState, profile: AvailabilityProfile, requestId?: string) {
     applyPlayerAvailability(player, profile);
     this.room.broadcast("user-status", { sessionId, ...profile, ...(requestId ? { requestId } : {}) });
+    this.state.changed?.(sessionId, profile.status);
   }
   expire(nowMs = Date.now()) {
     if (this.disposed) return;

@@ -13,7 +13,7 @@ export function officeLayoutPreview(layout: RoomLayout) {
     return part && team ? [{ id: floor.id, team: team.number, kind: part.kind, x: floor.x - floor.width / 2, z: floor.z - floor.depth / 2, width: floor.width, depth: floor.depth }] : [];
   });
   const paths = villagePathPreview(layout);
-  const square = layout.zones.find(zone => zone.id === "square-1");
+  const square = layout.zones.find(zone => zone.id === "square-1" || zone.id === "village-square");
   const width = layout.dimensions?.width ?? 1, depth = layout.dimensions?.depth ?? 1;
   return { width, depth, rectangles, paths, square, teams, desks: teams.reduce((sum, team) => sum + team.desks, 0), meetingRooms: teams.filter(team => team.seats > 0).length };
 }

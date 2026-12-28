@@ -1,5 +1,5 @@
 import { serverText } from "../words/serverText";
-import type { RoomLayout } from "@gammyverse/shared";
+import { DEFAULT_MAP_SIZE_M, isFloorOutsideMap, isTerrainTooDetailed, type RoomLayout } from "@gammyverse/shared";
 import { plainText } from "../entry/plainRequest";
 
 const CREATE_FAILED = "Could not create office.";
@@ -49,6 +49,15 @@ export async function checkOfficeCreationAvailability(endpoint: string, fetcher:
  * request always carries the furniture from the same generated draft.
  */
 export async function createOfficeWithLayout(request: CreateOfficeRequest): Promise<CreateOfficeOutcome> {
+  const dimensions = request.layout.dimensions ?? DEFAULT_MAP_SIZE_M;
+  if (request.layout.floors?.some(floor => isFloorOutsideMap(floor, dimensions))) return {
+    ok: false, office: null,
+    error: serverText(`A floor is outside the ${dimensions.width} × ${dimensions.depth} m office boundary.`),
+  };
+  if (isTerrainTooDetailed(request.layout)) return {
+    ok: false, office: null,
+    error: serverText("The ground of this map has too many overlapping floors, hills or ponds. Use fewer or larger ones."),
+  };
   const call = request.fetcher ?? fetch;
   const json = { "Content-Type": "application/json" };
   let office: CreatedOffice | null = null;

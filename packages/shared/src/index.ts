@@ -40,6 +40,7 @@ export { isTenTeamVillage, pairedVillageTeamIds, tenTeamDeskZones, tenTeamMeetin
 export { tenTeamVillageEntries, type TenTeamVillageEntry } from "./village/tenTeams/entries.js";
 export { TEN_TEAM_VILLAGE_VARIANT, TEN_TEAM_COUNT, TEN_TEAM_PEOPLE, villageVariantForOffice, villageTeamNumber, type VillageVariant } from "./village/tenTeams/definition.js";
 export { generateVillage, type GeneratedVillage, type VillageInputs, type VillageLanguage } from "./village/generateVillage.js";
+export { generateTown, TOWN_MAX_PEOPLE, TOWN_ROOM_SIZE_M, townTeamLimit, type TownInputs } from "./town/generateTown.js";
 export { teamNameFromDeskName } from "./village/teamNames.js";
 export { isVillagePathFloor } from "./village/pathFloor.js";
 export { teamHouses, readVillageTeamFloor, type HouseDesk, type TeamHouse } from "./village/teamHouses.js";
@@ -660,3 +661,6 @@ export * from "./pets/index.js";
 export * from "./artLibrary/index.js";
 export * from "./surfaces/index.js";
 export { VOXEL_ANIM, VOXEL_PROPS, VOXEL_PROP_CATALOG, VOXELS_PER_M, VoxelGrid, buildVoxelProp, voxelBoxes, voxelNoise, voxelPropBoxes, voxelPropDef, type VoxelAnim, type VoxelBox, type VoxelPropDef } from "./voxelProps/index.js";
+export { generateResidentialVillage, RESIDENTIAL_VILLAGE_MAX_PEOPLE, residentialVillageTeamLimit, type ResidentialVillageInputs } from "./village/generateResidentialVillage.js";
+export { generateGardenTown } from "./town/generateGardenTown.js";
+export { isFloorOutsideMap } from "./mapBounds.js";

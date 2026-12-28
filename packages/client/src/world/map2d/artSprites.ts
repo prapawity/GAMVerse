@@ -2,7 +2,7 @@ import { ART_VOXELS_PER_M, bakeSprite, type ArtGrid } from "@gammyverse/shared";
 import { artGridOf, boxModelFor, sculptedGrid } from "../../assets/boxModels/modelGrids";
 import { artClockFrame, blinkOn, glowStrength, STEAM_RISE_M, steamState } from "./artMotion";
 import type { ArtScale } from "./map2dPixels";
-import { blit, inSteps, markMissing, markMoving, pictureOnCanvas, pixelsFromMiddle, withinBudget, type Picture } from "./spriteCanvas";
+import { blit, inSteps, markMissing, markMoving, pictureOnCanvas, pictureOnSheet, pictureSize, pixelsFromMiddle, withinBudget, type Picture } from "./spriteCanvas";
 import { SpriteOrders } from "./spriteOrders";
 import { paintSprite, spriteKey, spritePicture, type PixelPicture, type SpriteOrder, type SpritePixels } from "./spritePixels";
 import { SpriteThreads } from "./spriteThreads";
@@ -38,7 +38,7 @@ const fronts = new Map<string, Picture | null>();
 const REDRAW_EVERY_MS = 60;
 const orders = new SpriteOrders((key) => sets.has(key), REDRAW_EVERY_MS);
 const threads = new SpriteThreads(orders, (key, pixels) => sets.set(key, pixels && onCanvases(pixels)));
-const onCanvas = (picture: PixelPicture | null) => picture && pictureOnCanvas(picture);
+const onCanvas = (picture: PixelPicture | null) => picture && pictureOnSheet(picture);
 const onCanvases = ({ body, shadow, glow, blinkOff, steam }: SpritePixels): SpriteSet => ({ body: onCanvas(body), shadow: onCanvas(shadow), glow: onCanvas(glow), blinkOff: onCanvas(blinkOff), steam: onCanvas(steam) });
 
 /** The picture that a thing at this turn needs, or undefined when it has no model. */
@@ -69,7 +69,7 @@ function spriteSet(asset: string, rotationRad: number, flat: boolean, x: number,
 export type ArtReach = { left: number; right: number; up: number; down: number };
 export function reachOf(pictures: readonly Picture[]): ArtReach {
   const most = (sizeOf: (picture: Picture) => number) => Math.max(0, ...pictures.map(sizeOf)) / ART_VOXELS_PER_M;
-  return { left: most(({ originX }) => originX), right: most(({ originX, canvas }) => canvas.width - originX), up: most(({ originY }) => originY), down: most(({ originY, canvas }) => canvas.height - originY) };
+  return { left: most(({ originX }) => originX), right: most((picture) => pictureSize(picture).width - picture.originX), up: most(({ originY }) => originY), down: most((picture) => pictureSize(picture).height - picture.originY) };
 }
 const reaches = new WeakMap<SpriteSet, ArtReach>();
 const knownSet = (asset: string, rotationRad: number, flat: boolean) => { const order = spriteOrder(asset, rotationRad, flat); return order && sets.get(spriteKey(order)); };
@@ -132,7 +132,7 @@ export function drawSeatFront(ctx: CanvasRenderingContext2D, asset: string, seat
     if (!id) return;
     front = withinBudget("things", () => {
       const grid = artGridOf(id).turned(quarter), sprite = bakeSprite(grid, { only: coversSitter(grid, seat) });
-      return sprite.pixels.some(Boolean) ? pictureOnCanvas(spritePicture(grid, sprite)) : null;
+      return sprite.pixels.some(Boolean) ? pictureOnSheet(spritePicture(grid, sprite)) : null;
     });
     if (front === undefined) return;
     fronts.set(key, front);

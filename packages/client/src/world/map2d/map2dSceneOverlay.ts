@@ -16,7 +16,7 @@ import { map2dWallsById, type Map2dActorPoint } from "./map2dWallDrawing";
 
 type Map2dZoneVisibility = { editing: boolean; editProps: boolean; currentPrivateZoneId?: string | null; lockedZoneIds?: readonly string[] };
 /** The picture of everything that stands still. `still` and `moving` are the things of the map, vehicles on the way apart. */
-export type SceneStore = { cache: Map2dSceneCache; still: readonly RoomLayoutProp[]; moving: readonly RoomLayoutProp[] };
+export type SceneStore = { cache: Map2dSceneCache; still: readonly RoomLayoutProp[]; moving: readonly RoomLayoutProp[]; /** The zoom has not come to rest: a soft picture will do. */ zooming?: boolean };
 /** Turns of what comes after walls and things. */
 const VEHICLES_TURN = 1e6, SEATS_TURN = 2e6, ACTORS_TURN = 3e6, SIGNS_TURN = 4e6;
 
@@ -72,7 +72,7 @@ export function drawMap2dSceneOverlay(
   const doors = openDoors(layout, everybody, nowMs), signsHere = signItems(projection, layout, signs, villageSigns);
   const seated = new Map(actors.filter((actor) => actor.seatPropId).map((actor) => [actor.seatPropId!, actor]));
 
-  const usable = store && !zoneVisibility.editing && !zoneVisibility.editProps && !covered.length && store.cache.prepare(projection, { props: store.still, layout, doors: doors.progress, movingDoors: doors.moving });
+  const usable = store && !zoneVisibility.editing && !zoneVisibility.editProps && !covered.length && store.cache.prepare(projection, { props: store.still, layout, doors: doors.progress, movingDoors: doors.moving }, store.zooming);
   const drawn = usable && store.cache.draw(ctx, projection, (deepObstacles) => {
     const vehicles = sceneItems(projection, store.moving, layout, doors.progress, { seated, only: true }, VEHICLES_TURN);
     const seats = sceneItems(projection, seated.size ? store.still.filter(({ id }) => seated.has(id)) : [], layout, doors.progress, { seated, only: true }, SEATS_TURN);

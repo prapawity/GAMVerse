@@ -38,7 +38,7 @@ function context(canvas: FakeCanvas) {
     save: () => { saved.push({ ...state }); }, restore: () => { state = saved.pop()!; },
     setTransform: (scale: number) => { state.scale = scale; },
     beginPath: () => { path = []; }, rect: (x: number, y: number, w: number, h: number) => { path.push(boxOf(x, y, w, h)); },
-    clip: (rule?: string) => { if (rule) return; const [box] = path; state.clip = { left: Math.max(state.clip.left, box!.left), top: Math.max(state.clip.top, box!.top), right: Math.min(state.clip.right, box!.right), bottom: Math.min(state.clip.bottom, box!.bottom) }; },
+    clip: (rule?: string) => { if (rule || path.length !== 1) return; const [box] = path; state.clip = { left: Math.max(state.clip.left, box!.left), top: Math.max(state.clip.top, box!.top), right: Math.min(state.clip.right, box!.right), bottom: Math.min(state.clip.bottom, box!.bottom) }; },
     clearRect: (x: number, y: number, w: number, h: number) => each(boxOf(x, y, w, h), (at) => { canvas.pixels[at] = 0; }),
     fillRect: (x: number, y: number, w: number, h: number) => paint(boxOf(x, y, w, h), 100_000 + colourOf(fill)),
     drawImage: (image: FakeCanvas, ...at: number[]) => {
@@ -50,7 +50,8 @@ function context(canvas: FakeCanvas) {
       const [sx, sy, w, h, x, y] = (at.length === 2 ? [0, 0, image.width, image.height, ...at] : at) as [number, number, number, number, number, number], from = image.pixels.slice(), wide = image.width;
       if (state.mode === "copy") canvas.pixels.fill(0);
       drawn += 1;
-      each(boxOf(x, y, w, h), (to, px, py) => { canvas.pixels[to] = from[(py - y + sy) * wide + px - x + sx] ?? 0; });
+      const [shownWidth, shownHeight] = at.length === 8 ? [at[6]!, at[7]!] : [w, h];
+      each(boxOf(x, y, shownWidth, shownHeight), (to, px, py) => { canvas.pixels[to] = from[Math.floor(((py - y) * h) / shownHeight + sy) * wide + Math.floor(((px - x) * w) / shownWidth + sx)] ?? 0; });
     },
     createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, measureText: () => ({ width: 30 }),
     moveTo() {}, lineTo() {}, closePath() {}, stroke() {}, fill() {}, arc() {}, ellipse() {}, roundRect() {}, fillText() {}, strokeRect() {}, translate() {}, rotate() {}, transform() {}, scale() {},
@@ -81,19 +82,20 @@ const person = (x: number, z: number, more: Partial<Map2dSceneActor> = {}): Map2
 function frames(size: { pxPerM: number; dpr: number }) {
   const cache = new Map2dSceneCache(), screens = [new FakeCanvas(), new FakeCanvas()] as const;
   for (const screen of screens) { screen.width = 240 * size.dpr; screen.height = 180 * size.dpr; }
-  return { cache, draw: (center: { x: number; z: number }, actors: Map2dSceneActor[], nowMs: number, props = layout.props) => {
-    const p: Map2dProjection = onWholePixels({ ...size, center, widthPx: 240, heightPx: 180, heightAt });
+  return { cache, draw: (center: { x: number; z: number }, actors: Map2dSceneActor[], nowMs: number, props = layout.props, zoom?: number) => {
+    const p: Map2dProjection = onWholePixels({ ...size, ...(zoom && { pxPerM: zoom }), center, widthPx: 240, heightPx: 180, heightAt });
     const [work, usual] = screens.map((screen, i) => {
       const ctx = screen.getContext() as CanvasRenderingContext2D;
       ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0); ctx.clearRect(0, 0, 240, 180);
       drawn = 0;
       beginMap2dSpriteFrame();
-      drawMap2dSceneOverlay(ctx, p, props, layout, actors, actors, nowMs, undefined, [], [], i ? undefined : { cache, still: props, moving: [] });
+      drawMap2dSceneOverlay(ctx, p, props, layout, actors, actors, nowMs, undefined, [], [], i ? undefined : { cache, still: props, moving: [], zooming: zoom !== undefined });
       endMap2dSpriteFrame();
       return drawn;
     }) as [number, number];
     const different = screens[0].pixels.filter((pixel, at) => pixel !== screens[1].pixels[at]).length;
-    return { work, usual, different };
+    const empty = screens[0].pixels.filter((pixel, at) => !pixel && screens[1].pixels[at]).length;
+    return { work, usual, different, empty };
   } };
 }
 /** The first frames paint the pictures. */
@@ -126,6 +128,17 @@ test("a changed map, a zoom and a jump across the map show at once", () => {
   assert.equal(view.draw({ x: 0, z: 0 }, [], 0, fewer).different, 0);
   assert.equal(view.draw({ x: 24, z: -15 }, [], 0, fewer).different, 0);
   assert.equal(view.draw({ x: 24.5, z: -15 }, [], 0, layout.props).different, 0);
+});
+
+test("while the zoom moves the stored picture is scaled, fills the screen, and is sharp again at rest", () => {
+  const view = frames({ pxPerM: 24, dpr: 1 }), frame = (zoom: number) => view.draw({ x: 0, z: 0 }, [person(0, 0, { local: true })], 0, layout.props, zoom);
+  ready(view, { x: 0, z: 0 });
+  const steps = [...Array.from({ length: 24 }, (_, i) => 24 * 0.95 ** (i + 1)), ...Array.from({ length: 24 }, (_, i) => 7 * 1.05 ** (i + 1))].map(frame);
+  const cheap = steps.filter(({ work, usual }) => work < usual * 0.5).length;
+  assert.ok(cheap > steps.length * 0.7, `only ${cheap} of ${steps.length} frames are cheaper`);
+  // The edges of things lie on other pixels in a scaled picture; a missing side of the screen would be far more.
+  for (const [i, { empty }] of steps.entries()) assert.ok(empty < 240 * 180 * 0.05, `step ${i}: ${empty} pixels are empty`);
+  assert.equal(view.draw({ x: 0, z: 0 }, [], 0).different, 0);
 });
 
 test("the own person stays on one pixel while the map moves under them", () => {

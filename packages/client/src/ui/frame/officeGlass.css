@@ -23,7 +23,7 @@
 /* Adapt kit controls locally. Video captions and the canvas retain their media palette. */
 .f-frame :is(.k-rail, .f-top, .f-bar, .f-profile-button, .f-session-strip, .f-map-capsule, .f-map-options,
     .f-tray-actions, .f-phone-row > .k-tool-button, .f-shared > header, .f-whole-map > header,
-    .f-large > .k-btn, .f-minimap-compass) {
+    .f-large > .k-btn) {
   --frame: var(--bar-surface);
   --frame-2: var(--bar-button);
   --frame-3: var(--bar-hover);

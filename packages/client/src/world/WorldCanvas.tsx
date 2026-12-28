@@ -1,5 +1,6 @@
 import { doublePressTravel } from "./controls/doublePressTravel";
 import { SceneFrameLoop } from "./renderActivity/sceneFrameLoop";
+import { IdleDrawingBuffer } from "./renderActivity/idleDrawingBuffer";
 import { editorFocus } from "./camera/viewHandoff";
 import type { WorldView } from "./controls/useWorldView";
 import type { ReadOfficeFrame } from "./officeFrame";
@@ -2164,8 +2165,10 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       frameLoop.wake();
     });
     const frameLoop = new SceneFrameLoop(() => cameraStateRef.current.view !== "2d" && renderActivity.current().mode !== "paused", render);
+    const drawingBuffer = new IdleDrawingBuffer(() => renderer.setSize(1, 1, false), resize);
     const wake = () => {
       previousFrame = performance.now();
+      drawingBuffer.seen(cameraStateRef.current.view !== "2d");
       if (cameraStateRef.current.view === "2d") {
         previousCameraMode = "map2d";
         const captured = [cameraDrag?.pointerId, draggingMapProp?.pointerId, zoneAreaDrag?.pointerId];
@@ -2200,6 +2203,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       zoneLockIconsRef.current.clear();
       if (wakeScene.current === wake) wakeScene.current = null;
       frameLoop.dispose();
+      drawingBuffer.dispose();
       renderActivity.dispose();
       renderer.domElement.removeEventListener("webglcontextlost", onWebglContextLost);
       observer.disconnect();

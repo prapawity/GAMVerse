@@ -15,6 +15,10 @@ import { markMoving, takeMissing } from "./spriteCanvas";
 const MARGIN_PX = 192;
 /** When more of the screen than this has to be drawn again, all of it is drawn as if there were no picture. */
 const MOST_AGAIN = 0.55;
+/** While the zoom moves outward, a new picture is this much smaller than the screen needs, so that it lasts for several steps. */
+const ZOOM_OUT_AHEAD = 0.7;
+/** The picture is enlarged at most this much while the zoom moves inward. */
+const MOST_ENLARGED = 2;
 /** Keeps whatever lies exactly between two pixels on the same side in every frame. */
 const TIE_BREAK = 1e-4;
 const NOBODY: readonly Map2dActorPoint[] = [];
@@ -50,14 +54,19 @@ export class Map2dSceneCache {
   drop(): void { this.view = null; this.items = []; }
   dispose(): void { this.drop(); if (this.canvas) this.canvas.width = this.canvas.height = 0; this.canvas = null; this.props = null; this.layout = null; }
 
-  /** Brings the picture up to date. False while the whole scene has to be drawn as usual, for example during a zoom. */
-  prepare(p: Map2dProjection, scene: StandingScene): boolean {
-    const steady = this.lastScale === p.pxPerM;
+  /**
+   * Brings the picture up to date. False while the whole scene has to be drawn as usual, because pictures are missing.
+   * While `zooming`, a picture of another scale is good enough as long as it fills the screen; at rest it is drawn sharp.
+   */
+  prepare(p: Map2dProjection, scene: StandingScene, zooming = false): boolean {
+    const outward = p.pxPerM < this.lastScale;
     this.lastScale = p.pxPerM;
-    if (!steady || this.waiting) { if (!steady) this.drop(); return false; }
+    if (this.waiting) return false;
     const marginPx = Math.ceil(MARGIN_PX * p.dpr) / p.dpr, wide = { ...p, widthPx: p.widthPx + marginPx * 2, heightPx: p.heightPx + marginPx * 2 }, old = this.view;
     takeMissing();
     if (!old || this.props !== scene.props || this.layout !== scene.layout || old.heightAt !== p.heightAt || old.dpr !== p.dpr || old.widthPx !== wide.widthPx || old.heightPx !== wide.heightPx) this.drawAll(wide, scene);
+    else if (old.pxPerM !== p.pxPerM && !(zooming && fills(old, p) && p.pxPerM <= old.pxPerM * MOST_ENLARGED)) this.drawAll(zooming && outward ? { ...wide, pxPerM: Math.max(p.minPxPerM ?? 0, p.pxPerM * ZOOM_OUT_AHEAD) } : wide, scene);
+    else if (old.pxPerM !== p.pxPerM) { this.closeDoors(scene); this.nextTick(); }
     else {
       const x = this.moved(p.center.x - old.center.x), y = this.moved(p.center.z - old.center.z), most = marginPx * p.dpr;
       if (Math.abs(x) > most || Math.abs(y) > most) this.move(wide, scene, x, y);
@@ -78,14 +87,10 @@ export class Map2dSceneCache {
     const faint = this.items.filter((item) => item.fades?.(living.people));
     const holes = withoutOverlap(wholePixels([...living.items, ...faint, ...this.items.filter(({ doorId, propId }) => (doorId && movingDoors.has(doorId)) || (propId && living.instead.has(propId)))].map((item) => pixelsOf(p, item.seen())), screen));
     if (areaOf(holes) > areaOf([screen]) * MOST_AGAIN) return false;
-    const left = Math.round(((view.widthPx - p.widthPx) / 2) * p.dpr) + this.moved(p.center.x - view.center.x), top = Math.round(((view.heightPx - p.heightPx) / 2) * p.dpr) + this.moved(p.center.z - view.center.z);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    for (const part of around(screen, holes)) {
-      const width = part.right - part.left, height = part.bottom - part.top;
-      ctx.drawImage(canvas, part.left + left, part.top + top, width, height, part.left, part.top, width, height);
-    }
+    if (view.pxPerM === p.pxPerM) this.show(ctx, canvas, view, p, around(screen, holes));
+    else showScaled(ctx, canvas, view, p, around(screen, holes));
     ctx.restore();
     const now = living.items.map((item) => ({ item, box: item.seen() }));
     for (const hole of holes) {
@@ -95,6 +100,15 @@ export class Map2dSceneCache {
       clipped(ctx, p, hole, () => { for (const item of here.sort(inDrawingOrder)) item.draw(ctx, p, living.people, doors); });
     }
     return true;
+  }
+
+  private show(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, view: Map2dProjection, p: Map2dProjection, parts: readonly PixelRect[]): void {
+    const left = Math.round(((view.widthPx - p.widthPx) / 2) * p.dpr) + this.moved(p.center.x - view.center.x), top = Math.round(((view.heightPx - p.heightPx) / 2) * p.dpr) + this.moved(p.center.z - view.center.z);
+    ctx.imageSmoothingEnabled = false;
+    for (const part of parts) {
+      const width = part.right - part.left, height = part.bottom - part.top;
+      ctx.drawImage(canvas, part.left + left, part.top + top, width, height, part.left, part.top, width, height);
+    }
   }
 
   private moved(metres: number): number { return Math.round(metres * this.view!.pxPerM * this.view!.dpr); }
@@ -185,6 +199,20 @@ export class Map2dSceneCache {
   }
 }
 
+/** Whether the picture of `view` reaches past every side of the screen. */
+function fills(view: Map2dProjection, p: Map2dProjection): boolean {
+  const reaches = (viewPx: number, screenPx: number, movedM: number) => viewPx / 2 / view.pxPerM >= screenPx / 2 / p.pxPerM + Math.abs(movedM);
+  return reaches(view.widthPx, p.widthPx, p.center.x - view.center.x) && reaches(view.heightPx, p.heightPx, p.center.z - view.center.z);
+}
+/** Drawn in one go inside of the parts: one by one they would show seams. */
+function showScaled(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement, view: Map2dProjection, p: Map2dProjection, parts: readonly PixelRect[]): void {
+  const at = pixelsOf(p, metresOf(view, { left: 0, top: 0, right: canvas.width, bottom: canvas.height }));
+  ctx.beginPath();
+  for (const { left, top, right, bottom } of parts) ctx.rect(left, top, right - left, bottom - top);
+  ctx.clip();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, at.left, at.top, at.right - at.left, at.bottom - at.top);
+}
 function pixelsOf(p: Map2dProjection, { left, top, right, bottom }: SeenBox): PixelRect {
   const x = (metres: number) => (p.widthPx / 2 + (metres - p.center.x) * p.pxPerM) * p.dpr, y = (metres: number) => (p.heightPx / 2 + (metres - p.center.z) * p.pxPerM) * p.dpr;
   return { left: x(left), top: y(top), right: x(right), bottom: y(bottom) };

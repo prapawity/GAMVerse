@@ -1,0 +1,13 @@
+/* The colours of the rooms (--zone) are those of the office map: zoneColours.css. */
+.mini-map-ground { fill: #39584a; }
+.mini-map-path { fill: #c9b08a; }
+.mini-map-region { fill: var(--zone); stroke: #14202b; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.mini-map-people > path { fill: none; stroke: #14202b; stroke-width: 8px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.mini-map-people > path + path { stroke: #ffd54a; stroke-width: 5px; }
+.mini-map text { font-family: var(--font); font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.mini-map-signs text { fill: #10202c; stroke: #fff; stroke-width: 2px; paint-order: stroke; font-size: 9px; }
+.mini-map-goal { fill: none; stroke: #c62828; stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.mini-map-goal.is-edge { stroke: #fff; stroke-width: 6px; }
+.mini-map-north > circle { fill: #10202c; stroke: #fff; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.mini-map-north > text { fill: #fff; font-size: 6.6px; }
+.mini-map-me > path { fill: #c62828; stroke: #fff; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; vector-effect: non-scaling-stroke; }

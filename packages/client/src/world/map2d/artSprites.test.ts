@@ -13,17 +13,34 @@ beforeEach(() => {
   Object.defineProperty(globalThis, "document", { configurable: true, value: { createElement: (): FakeCanvas => {
     const canvas: FakeCanvas = { width: 0, height: 0, data: null, getContext: () => ({
       createImageData: (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
-      putImageData: (image: { data: Uint8ClampedArray }) => { canvas.data = image.data; },
+      putImageData: ({ data, width }: { data: Uint8ClampedArray; width: number }, left: number, top: number) => {
+        const all = canvas.data ??= new Uint8ClampedArray(canvas.width * canvas.height * 4);
+        for (let from = 0, row = top; from < data.length; from += width * 4, row += 1) all.set(data.subarray(from, from + width * 4), (row * canvas.width + left) * 4);
+      },
     }) };
     return canvas;
   } } });
 });
 afterEach(() => { endMap2dSpriteFrame(); if (document) Object.defineProperty(globalThis, "document", document); else Reflect.deleteProperty(globalThis, "document"); });
 
-type Drawn = { canvas: FakeCanvas; x: number; y: number; w: number; h: number; alpha: number; smooth: boolean };
+/** Pictures share canvases: the part that was drawn, always the same object for the same place. */
+type FakePicture = Pick<FakeCanvas, "width" | "height" | "data">;
+const pictures = new Map<FakeCanvas, Map<string, FakePicture>>();
+function partOf(canvas: FakeCanvas, left: number, top: number, width: number, height: number): FakePicture {
+  const known = pictures.get(canvas) ?? new Map<string, FakePicture>(), key = `${left}|${top}`;
+  pictures.set(canvas, known);
+  let part = known.get(key);
+  if (!part) {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let row = 0; row < height; row += 1) { const from = ((top + row) * canvas.width + left) * 4; data.set(canvas.data!.subarray(from, from + width * 4), row * width * 4); }
+    known.set(key, part = { width, height, data });
+  }
+  return part;
+}
+type Drawn = { canvas: FakePicture; x: number; y: number; w: number; h: number; alpha: number; smooth: boolean };
 function recorder() {
   const drawn: Drawn[] = [];
-  const ctx = { globalAlpha: 1, imageSmoothingEnabled: true, drawImage(canvas: FakeCanvas, x: number, y: number, w: number, h: number) { drawn.push({ canvas, x, y, w, h, alpha: this.globalAlpha, smooth: this.imageSmoothingEnabled }); } };
+  const ctx = { globalAlpha: 1, imageSmoothingEnabled: true, drawImage(sheet: FakeCanvas, left: number, top: number, width: number, height: number, x: number, y: number, w: number, h: number) { drawn.push({ canvas: partOf(sheet, left, top, width, height), x, y, w, h, alpha: this.globalAlpha, smooth: this.imageSmoothingEnabled }); } };
   return { drawn, ctx: ctx as unknown as CanvasRenderingContext2D };
 }
 const place = { rotationRad: 0, x: 100, y: 200, pxPerM: 64, dpr: 1 };

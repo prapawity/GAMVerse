@@ -9,7 +9,7 @@ const CORES_FOR_OTHERS = 2, MOST_THREADS = 3;
 /** One picture is painted and one waits, so that a thread never stands still between two frames. */
 const ORDERS_PER_THREAD = 2;
 /** After this time without work the threads end and give their memory back. */
-const REST_MS = 20_000;
+const REST_MS = 5_000;
 
 /** Paints pictures on a few threads of their own. */
 export class SpriteThreads {

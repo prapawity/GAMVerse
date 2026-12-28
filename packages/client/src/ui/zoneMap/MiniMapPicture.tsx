@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { isVillagePathFloor, type Position, type RoomLayout } from "@gammyverse/shared";
+import type { Position, RoomLayout } from "@gammyverse/shared";
+import { villagePathPreview } from "../../villagePathPreview";
 import { buildZoneMapRegions } from "./zoneMapModel";
 import { miniMapHeadingDeg, miniMapLocalView, MINIMAP_LOCAL_SPAN_M, miniMapRotationDeg } from "./miniMapGeometry";
+import { dotsOf, teamNumbers } from "./miniMapThings";
+import "./zoneColours.css";
+import "./miniMapPicture.css";
 
-const POSITION_POLL_INTERVAL_MS = 1000 / 60;
-const COMPASS_RADIUS_M = MINIMAP_LOCAL_SPAN_M * .405;
-const COMPASS_POINTS = [["N", 0, -1], ["E", 1, 0], ["S", 0, 1], ["W", -1, 0]] as const;
-const MARKER_RADIUS_M = 2.4;
+const POSITION_POLL_INTERVAL_MS = 1000 / 60, PEOPLE_POLL_INTERVAL_MS = 250;
+/** How far the mark of the north is from the middle. */
+const NORTH_M = MINIMAP_LOCAL_SPAN_M * .43;
+/** The paper reaches past the corners, also while the map turns in the 3D view. */
+const PAPER_M = MINIMAP_LOCAL_SPAN_M * 1.5;
+const MARKER_RADIUS_M = 2.6;
 export interface MiniMapPlayer { readonly x: number; readonly z: number; readonly rotation: number }
 
-/** Local geometry follows the authoritative player. The 3D compass follows the displayed camera bearing. */
+/** The surroundings of the own person in the colours of the office map. In 3D it turns with the displayed camera; letters stay upright. */
 export function MiniMapPicture({ layout, playersRef, localSessionIdRef, cameraYawRef, destination = null }: {
   /** Where the own person is walking to. */
   destination?: Position | null;
@@ -18,45 +24,50 @@ export function MiniMapPicture({ layout, playersRef, localSessionIdRef, cameraYa
   localSessionIdRef: RefObject<string | null>;
   cameraYawRef?: RefObject<number>;
 }) {
-  const regions = useMemo(() => buildZoneMapRegions(layout?.zones ?? [], layout ?? undefined), [layout]);
-  const canvas = useRef<SVGSVGElement>(null), marker = useRef<SVGGElement>(null), geography = useRef<SVGGElement>(null), goal = useRef<SVGGElement>(null), compass = useRef<SVGGElement>(null), paper = useRef<SVGCircleElement>(null);
+  const regions = useMemo(() => buildZoneMapRegions(layout?.zones ?? [], layout ?? undefined), [layout]), numbers = useMemo(() => teamNumbers(regions), [regions]);
+  const paths = useMemo(() => layout ? villagePathPreview(layout) : [], [layout]);
+  const canvas = useRef<SVGSVGElement>(null), marker = useRef<SVGGElement>(null), geography = useRef<SVGGElement>(null), goal = useRef<SVGGElement>(null), north = useRef<SVGGElement>(null), paper = useRef<SVGRectElement>(null), signs = useRef<SVGGElement>(null), others = useRef<SVGGElement>(null);
   const initial = miniMapLocalView(layout?.spawnPoint ?? { x: 0, z: 0 });
   useEffect(() => {
-    let last = "";
+    let last = "", lastRotation: number | null = null;
     const update = () => {
       const own = playersRef.current.get(localSessionIdRef.current ?? ""), dot = marker.current, svg = canvas.current;
       if (!dot || !svg) return;
       dot.setAttribute("visibility", own ? "visible" : "hidden");
-      compass.current?.setAttribute("visibility", own ? "visible" : "hidden");
+      north.current?.setAttribute("visibility", own ? "visible" : "hidden");
       if (!own) return;
       const yaw = cameraYawRef?.current ?? 0, rotation = miniMapRotationDeg(yaw);
       const key = `${own.x} ${own.z} ${own.rotation} ${yaw}`;
       if (last === key) return;
       last = key;
       const view = miniMapLocalView(own);
-      paper.current?.setAttribute("cx", String(own.x));
-      paper.current?.setAttribute("cy", String(own.z));
+      paper.current?.setAttribute("x", String(own.x - PAPER_M / 2));
+      paper.current?.setAttribute("y", String(own.z - PAPER_M / 2));
       svg.setAttribute("viewBox", `${view.x} ${view.z} ${view.width} ${view.depth}`);
-      for (const turned of [geography, goal]) turned.current?.setAttribute("transform", `rotate(${rotation} ${own.x} ${own.z})`);
-      compass.current?.setAttribute("transform", `translate(${own.x} ${own.z}) rotate(${rotation})`);
-      for (const [i, point] of COMPASS_POINTS.entries()) compass.current?.children[i]?.setAttribute("transform", `rotate(${-rotation} ${point[1] * COMPASS_RADIUS_M} ${point[2] * COMPASS_RADIUS_M})`);
+      for (const turned of [geography, others, signs, goal]) turned.current?.setAttribute("transform", `rotate(${rotation} ${own.x} ${own.z})`);
+      north.current?.setAttribute("transform", `translate(${own.x} ${own.z}) rotate(${rotation}) translate(0 ${-NORTH_M}) rotate(${-rotation})`);
       dot.setAttribute("transform", `translate(${own.x} ${own.z}) rotate(${miniMapHeadingDeg(own.rotation, yaw)})`);
+      if (rotation === lastRotation) return;
+      lastRotation = rotation;
+      for (const sign of signs.current?.children ?? []) sign.firstElementChild?.setAttribute("transform", `rotate(${-rotation})`);
     };
+    const updatePeople = () => { const dots = dotsOf(playersRef.current, localSessionIdRef.current); for (const path of others.current?.children ?? []) path.setAttribute("d", dots); };
     update();
-    const timer = window.setInterval(update, POSITION_POLL_INTERVAL_MS);
-    return () => window.clearInterval(timer);
+    updatePeople();
+    const timers = [window.setInterval(update, POSITION_POLL_INTERVAL_MS), window.setInterval(updatePeople, PEOPLE_POLL_INTERVAL_MS)];
+    return () => timers.forEach((timer) => window.clearInterval(timer));
   }, [playersRef, localSessionIdRef, cameraYawRef, layout]);
-  return <svg ref={canvas} viewBox={`${initial.x} ${initial.z} ${MINIMAP_LOCAL_SPAN_M} ${MINIMAP_LOCAL_SPAN_M}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  return <svg ref={canvas} className="mini-map" viewBox={`${initial.x} ${initial.z} ${MINIMAP_LOCAL_SPAN_M} ${MINIMAP_LOCAL_SPAN_M}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
     <g ref={geography} className="f-minimap-geography">
-      <circle ref={paper} className="f-minimap-paper" cx={initial.x + MINIMAP_LOCAL_SPAN_M / 2} cy={initial.z + MINIMAP_LOCAL_SPAN_M / 2} r={MINIMAP_LOCAL_SPAN_M / 2} />
-      {(layout?.floors ?? []).map(floor => <rect key={floor.id} className={isVillagePathFloor(floor) ? "f-minimap-path" : "f-minimap-floor"} x={floor.x - floor.width / 2} y={floor.z - floor.depth / 2} width={floor.width} height={floor.depth} rx={floor.shape === "round" ? Math.min(floor.width, floor.depth) / 2 : 0} style={floor.color ? {fill:floor.color} : undefined} />)}
-      {(layout?.roadways ?? []).map(road => <rect key={road.id} className="f-minimap-path" x={road.x - road.width / 2} y={road.z - road.depth / 2} width={road.width} height={road.depth} />)}
-      {regions.map(region => <rect key={region.id} className={`f-minimap-region is-${region.category}`} x={region.x - region.width / 2} y={region.z - region.depth / 2} width={region.width} height={region.depth} rx={.5} />)}
-      {(layout?.walls ?? []).map(wall => <line key={wall.id} className="f-minimap-wall" x1={wall.x - (wall.axis === "horizontal" ? wall.length / 2 : 0)} x2={wall.x + (wall.axis === "horizontal" ? wall.length / 2 : 0)} y1={wall.z - (wall.axis === "vertical" ? wall.length / 2 : 0)} y2={wall.z + (wall.axis === "vertical" ? wall.length / 2 : 0)} />)}
+      <rect ref={paper} className="mini-map-ground" x={initial.x} y={initial.z} width={PAPER_M} height={PAPER_M} />
+      {paths.map(path => <rect key={path.id} className="mini-map-path" x={path.x} y={path.z} width={path.width} height={path.depth} rx={path.round ? Math.min(path.width, path.depth) / 2 : 0} />)}
+      {(layout?.roadways ?? []).map(road => <rect key={road.id} className="mini-map-path" x={road.x - road.width / 2} y={road.z - road.depth / 2} width={road.width} height={road.depth} />)}
+      {regions.map(region => <rect key={region.id} className={`mini-map-region zone-map-${region.category}`} x={region.x - region.width / 2} y={region.z - region.depth / 2} width={region.width} height={region.depth} rx={1} />)}
     </g>
-    {/* Turns with the ground, at its full strength. */}
-    <g ref={goal}>{destination && <circle className="f-minimap-goal" cx={destination.x} cy={destination.z} r={MARKER_RADIUS_M} />}</g>
-    <g ref={compass} className="f-minimap-compass" visibility="hidden">{COMPASS_POINTS.map(([label, x, y]) => <text key={label} x={x * COMPASS_RADIUS_M} y={y * COMPASS_RADIUS_M}>{label}</text>)}</g>
-    <g ref={marker} className="f-minimap-me" visibility="hidden"><circle r={MARKER_RADIUS_M * 2.1} className="f-minimap-halo" /><path d={`M 0 ${-MARKER_RADIUS_M * 2} L ${MARKER_RADIUS_M * 1.4} ${MARKER_RADIUS_M * 1.5} L 0 ${MARKER_RADIUS_M * .65} L ${-MARKER_RADIUS_M * 1.4} ${MARKER_RADIUS_M * 1.5} Z`} /></g>
+    <g ref={others} className="mini-map-people"><path /><path /></g>
+    <g ref={signs} className="mini-map-signs">{numbers.map(({ id, text, x, z }) => <g key={id} transform={`translate(${x} ${z})`}><text>{text}</text></g>)}</g>
+    <g ref={goal}>{destination && <><circle className="mini-map-goal is-edge" cx={destination.x} cy={destination.z} r={MARKER_RADIUS_M} /><circle className="mini-map-goal" cx={destination.x} cy={destination.z} r={MARKER_RADIUS_M} /></>}</g>
+    <g ref={north} className="mini-map-north" visibility="hidden"><circle r={4.6} /><text>N</text></g>
+    <g ref={marker} className="mini-map-me" visibility="hidden"><path d={`M 0 ${-MARKER_RADIUS_M * 2} L ${MARKER_RADIUS_M * 1.5} ${MARKER_RADIUS_M * 1.6} L 0 ${MARKER_RADIUS_M * .7} L ${-MARKER_RADIUS_M * 1.5} ${MARKER_RADIUS_M * 1.6} Z`} /></g>
   </svg>;
 }

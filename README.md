@@ -204,6 +204,10 @@ The app opens the same office as the website, with its own sign-in session. Keep
 
 For local development, the optional second argument is a path to a trusted **public** CA certificate in PEM format. With this option the app validates the configured host and port against that CA, without modifying the Mac’s trust store. Use a single HTTPS origin for the web app, API and media signaling, or make sure the other services already have certificates trusted by macOS. Keep local certificates and built apps out of Git.
 
+The Rust/Tauri 2 version is available alongside Swift. With Xcode, Rust and the locked crates cached locally, run `bash apps/desktop/build.sh https://office.example.org` with the same optional public CA argument. The script runs Cargo tests offline and writes an ad hoc signed macOS 13+ app and ZIP to `apps/desktop/dist/release.*/`. It builds for Apple silicon and adds Intel when the `x86_64-apple-darwin` Rust target is installed. No Node or Tauri CLI is needed.
+
+Quit the Swift app before trying the Rust build. Both use the same bundle ID and default WebKit data store, so an active sign-in for the same office should carry over. Keep the bundled `ThirdPartyNotices.txt` and MPL source archive with the app.
+
 ### Google sign-in (optional)
 
 Google sign-in is off until the server has OAuth keys **and** a maintainer turns it on. Email addresses come only from Google: username registration has no email field, and an account's email is the verified address of its linked Google account.

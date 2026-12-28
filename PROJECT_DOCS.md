@@ -608,7 +608,9 @@ still requires live contract checks, replay, load measurements and a tested way 
 
 #### Rust slice 6 comparison
 
-The inventories below compare the TypeScript registrations with the Rust implementation. They describe source and fixture coverage. Live database, media and browser verification is still required.
+The inventories below compare the TypeScript registrations with the Rust implementation. They describe source and fixture coverage. The contracts also pass against live PostgreSQL 17. Three browser sessions with LiveKit checked chat, direct messages, reactions, hands, dance, held items, character, pet, status, spotlight and live desk assignment. Weapons and booking notices have contract coverage only.
+
+**Switching and going back.** Rust and Node use the same port, database, browser protocol and API contract, so a switch is a stop of one process and a start of the other. Room state is not handed over. Pages rejoin by themselves at their last position, in 1.5 to 8 s in the local rehearsal of 28 December 2026 (Rust to Node and back, three people). Held items, hands, dances, locks and running conversations end, as at any restart. Outside production, Colyseus `devMode` restores old rooms from `.devmode.json`; remove that file before comparing arrival places.
 
 **Office messages.** The 45 entries in `world/events.rs` match `CLIENT_EVENT_VALIDATORS`. The first column includes the handlers registered through helpers by `OfficeRoom.ts`. The last column covers all 52 server events, including messages produced by admission, timers and internal controls.
 

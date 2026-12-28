@@ -1,3 +1,4 @@
+use crate::pg_tls::{self, PgTls};
 use std::{collections::HashSet, env, time::Duration};
 use tokio_postgres::Config;
 use uuid::Uuid;
@@ -19,7 +20,7 @@ pub struct Settings {
     pub trust_proxy: bool,
     pub ping_ms: u64,
     pub map_url: Option<String>,
-    pub database: Option<Config>,
+    pub database: Option<(Config, PgTls)>,
     pub pool_max: usize,
     enabled: HashSet<String>,
 }
@@ -37,6 +38,11 @@ fn positive(value: Option<String>, default: usize, max: usize) -> Option<usize> 
 
 impl Settings {
     pub fn load() -> Result<Self, &'static str> {
+        for key in ["DATABASE_URL", "PGSSLMODE", "PGSSLROOTCERT", "PGSSLCERT", "PGSSLKEY"] {
+            if matches!(env::var(key), Err(env::VarError::NotUnicode(_))) {
+                return Err("PostgreSQL URL and TLS settings must be UTF-8.");
+            }
+        }
         Self::read(|key| env::var(key).ok())
     }
 
@@ -96,13 +102,13 @@ impl Settings {
     }
 }
 
-fn database_config(get: &impl Fn(&str) -> Option<String>) -> Result<Option<Config>, &'static str> {
+fn database_config(get: &impl Fn(&str) -> Option<String>) -> Result<Option<(Config, PgTls)>, &'static str> {
     let var = |name| get(name).filter(|v| !v.is_empty());
-    let mut pg = match var("DATABASE_URL") {
-        Some(url) => url.parse::<Config>().map_err(|_| "Invalid DATABASE_URL.")?,
-        None if var("PGHOST").is_none() && var("PGDATABASE").is_none() => return Ok(None),
-        None => Config::new(),
-    };
+    let url = var("DATABASE_URL");
+    let (mut pg, tls) = pg_tls::configure(url.as_deref(), get)?;
+    if url.is_none() && var("PGHOST").is_none() && var("PGDATABASE").is_none() {
+        return Ok(None);
+    }
     if pg.get_hosts().is_empty() {
         pg.host(var("PGHOST").unwrap_or_else(|| "localhost".into()));
     }
@@ -124,13 +130,10 @@ fn database_config(get: &impl Fn(&str) -> Option<String>) -> Result<Option<Confi
     {
         pg.dbname(db);
     }
-    if pg.get_ssl_mode() == tokio_postgres::config::SslMode::Require || !matches!(var("PGSSLMODE").as_deref(), None | Some("disable" | "allow" | "prefer")) {
-        return Err("This build cannot provide PostgreSQL TLS.");
-    }
     // Keep the caller's search_path (including the contract fixture's isolated schema).
     let options = pg.get_options().map(String::from).or_else(|| var("PGOPTIONS")).unwrap_or_default();
     pg.application_name("gammyverse-office").connect_timeout(QUERY_TIMEOUT).options(format!("{options} -c statement_timeout={}", QUERY_TIMEOUT.as_millis()));
-    Ok(Some(pg))
+    Ok(Some((pg, tls)))
 }
 
 #[cfg(test)]
@@ -151,7 +154,7 @@ mod tests {
         assert!(load(&[("NODE_ENV", "production"), ("INTERNAL_SERVICE_TOKEN", &token)]).is_err());
         assert!(load(&[("NODE_ENV", "production"), ("PGHOST", "postgres")]).is_err());
         assert!(load(&[("NODE_ENV", "production"), ("PGHOST", "postgres"), ("INTERNAL_SERVICE_TOKEN", &token)]).is_ok());
-        assert!(load(&[("DATABASE_URL", "postgres://user@localhost/db?sslmode=require")]).is_err());
+        assert!(load(&[("DATABASE_URL", "postgres://user@localhost/db?sslmode=require")]).is_ok());
     }
     #[test]
     fn protocol_opt_in_is_all_or_a_valid_list() {

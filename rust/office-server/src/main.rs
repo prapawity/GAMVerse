@@ -9,6 +9,7 @@ mod line;
 mod map;
 mod media;
 mod metrics;
+mod pg_tls;
 mod room;
 mod sessions;
 mod socket;
@@ -106,7 +107,7 @@ async fn main() -> ExitCode {
 async fn run() -> Result<(), &'static str> {
     let config = Arc::new(Settings::load()?);
     let pool = database::pool(&config).map_err(|_| "Could not create PostgreSQL pool.")?;
-    database::ready(pool.as_ref()).await.map_err(|_| "PostgreSQL unavailable or incomplete migration ledger.")?;
+    database::ready(pool.as_ref()).await.map_err(database::startup_error)?;
     let (shutdown, stop) = watch::channel(false);
     let (directory, rooms) = Directory::start(config.clone(), pool.clone(), stop.clone());
     metrics::start(stop.clone());

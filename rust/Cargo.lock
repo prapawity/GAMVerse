@@ -796,6 +796,8 @@ dependencies = [
  "office-rules",
  "rand 0.9.5",
  "reqwest",
+ "ring",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -803,8 +805,10 @@ dependencies = [
  "time",
  "tokio",
  "tokio-postgres",
+ "tokio-rustls",
  "tokio-tungstenite",
  "uuid",
+ "webpki-roots",
 ]
 
 [[package]]

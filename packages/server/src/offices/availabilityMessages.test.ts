@@ -13,18 +13,32 @@ function fixture() {
   const saves: AvailabilityProfile[] = [];
   const events: unknown[] = [];
   const errors: unknown[] = [];
+  const changes: unknown[] = [];
   let nowMs = 1_000_000;
   let failure: Error | undefined;
   let delay: Promise<void> | undefined;
   const controller = new AvailabilityMessages(OFFICE_ID, { onMessage() {}, broadcast(event, payload) { events.push({ event, payload }); } }, {
     username: id => players.has(id) ? USERNAME : undefined, player: id => players.get(id), sessions: () => players.keys(), maintainer: () => false,
+    changed: (id, status) => changes.push({ id, status }),
   }, {
     async load() { return saves.at(-1) ?? { status: "available", customStatus: CUSTOM }; },
     async save(username, officeId, profile) { assert.equal(username, USERNAME); assert.equal(officeId, OFFICE_ID); await delay; if (failure) throw failure; saves.push(profile); },
   }, () => nowMs);
   const client = { sessionId: SESSION_ID, send(event: string, payload: unknown) { errors.push({ event, payload }); } };
-  return { controller, player, players, saves, events, errors, client, advance() { nowMs += STATUS_UPDATE_MIN_INTERVAL_MS; }, fail(error: Error) { failure = error; }, delay(promise: Promise<void>) { delay = promise; } };
+  return { controller, player, players, saves, events, errors, changes, client, advance() { nowMs += STATUS_UPDATE_MIN_INTERVAL_MS; }, fail(error: Error) { failure = error; }, delay(promise: Promise<void>) { delay = promise; } };
 }
+test("only an acknowledged saved status reaches the journey cancellation hook", async () => {
+  const failed = fixture();
+  failed.fail(new Error("denied"));
+  await failed.controller.command(failed.client, { status: "back-soon", requestId: "failed" });
+  assert.deepEqual(failed.changes, []);
+  const saved = fixture();
+  await saved.controller.command(saved.client, { status: "toilet", requestId: "saved" });
+  assert.deepEqual(saved.changes, [{ id: SESSION_ID, status: "toilet" }]);
+  saved.advance();
+  await saved.controller.command(saved.client, { status: "back-soon", requestId: "changed" });
+  assert.deepEqual(saved.changes.at(-1), { id: SESSION_ID, status: "back-soon" });
+});
 test("legacy command preserves custom, explicit null clears, authenticated username owns update", async () => {
   const f = fixture();
   await f.controller.command(f.client, { status: "away", username: "victim" });

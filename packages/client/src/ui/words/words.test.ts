@@ -51,7 +51,7 @@ test("a name never sticks to a Thai word, whatever letters it is written in", ()
 
 test("Thai words of two halves stay on one line", () => {
   assert.equal(wordsIn("th", { th: "อยู่ตอนนี้", en: "Here now" }), "อยู่ตอน\u2060นี้");
-  assert.equal(plainWords(sayer("th")("voice.stopHearing")), "หยุดฟังเสียงทุกคน");
+  assert.equal(plainWords(sayer("th")("voice.stopHearing")), "ปิดหูฟังและตั้งสถานะไม่ว่าง");
   for (const word of KEPT_WHOLE) assert.equal(word.split("|").length, 2, word);
 });
 
@@ -80,3 +80,11 @@ export function refusedByTheTypeCheck(): void {
   const half = { "a.key": { th: "ไทย" } } as const satisfies Record<string, Words>;
   void half;
 }
+
+test("Office labels use consistent formal status and navigation terms", () => {
+ assert.equal(plainWords(sayer("th")("person.free")), "พร้อมสนทนา");
+ assert.equal(plainWords(sayer("en")("person.free")), "Available");
+ assert.equal(plainWords(sayer("th")("people.hereNow")), "ออนไลน์");
+ assert.equal(plainWords(sayer("th")("chat.wholeOffice")), "แชตส่วนกลาง");
+ assert.equal(plainWords(sayer("th")("places.shared")), "พื้นที่ส่วนกลาง");
+});

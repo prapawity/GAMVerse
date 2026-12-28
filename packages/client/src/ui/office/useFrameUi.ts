@@ -11,7 +11,7 @@ const NOT_YET: FrameState = {
   nowMs: Date.now(), office: { name: "", place: "", here: null, all: null }, me: { id: "", name: "", picture: null, state: "free", hasDesk: false, atDesk: false, hearsNobody: false },
   mic: { state: "off" }, camera: { state: "off" }, share: null, audience: { hear: 0, see: 0, toAll: false }, line: { state: "fine" }, talk: null, shared: null, large: null, matters: [], done: null,
   appointments: { state: "loading" }, chat: { list: { state: "loading" }, talk: null, unread: 0, mayAttach: false }, open: null, people: { state: "loading" }, chosen: null, places: [],
-  booking: { dayMs: Date.now(), rooms: { state: "loading" }, mine: [], busy: false, problem: null, done: null }, map: { view: "2d", whole: false, chairRide: null, behindMe: null, has3d: true }, furnish: null,
+  booking: { dayMs: Date.now(), rooms: { state: "loading" }, mine: [], busy: false, problem: null, done: null }, map: { view: "2d", whole: false, behindMe: null, has3d: true }, furnish: null,
   settings: { cameras: [], mics: [], speakers: [], camera: "", mic: "", speaker: "", behind: "real", lessNoise: false, messageSound: true, trying: false, trial: { micOpen: false, faults: { mic: null, camera: null }, tries: 0 }, noCamera: "settings.noDevice", noMic: "settings.noDevice", level: 0 },
   account: { signInName: "", google: false, mayInstall: false }, invite: EMPTY_INVITE, desks: { state: "loading" }, missed: { state: "loading" },
   may: { invite: false, furnish: false, runOffice: false, lookAfterSystem: false, speakToAll: false, hostTalk: false, record: false },

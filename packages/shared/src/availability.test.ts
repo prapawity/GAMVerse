@@ -5,6 +5,7 @@ const NOW_MS = 1_000_000;
 const STATUS = { text: "Writing", emoji: "✍️", expiresAtMs: NOW_MS + 1000 };
 
 test("legacy status commands remain accepted and explicit Away is distinct", () => {
+  assert.equal(isValidUserStatusCommand({ status: "back-soon" }, NOW_MS), true);
   for (const status of USER_STATUSES) assert.equal(isValidUserStatusCommand({ status }, NOW_MS), true);
   assert.equal(isValidUserStatusCommand({ status: "offline" }, NOW_MS), false);
 });
@@ -15,6 +16,7 @@ test("each status has one clear effect on voice and interruptions", () => {
     "do-not-disturb": ["off", "off", "off", true],
     "in-meeting": ["join", "join", "off", true],
     away: ["off", "off", "off", true],
+    "back-soon": ["listen", "listen", "listen", false],
     toilet: ["listen", "listen", "listen", false],
     lunch: ["listen", "listen", "listen", false],
     "coffee-break": ["listen", "listen", "listen", false],

@@ -21,7 +21,7 @@ import { OFFICE_MAX_MESSAGES_PER_SECOND_COUNT } from "./messageLimit.js";
 import { AccessCheck, RECONNECT_STATUS_LIMIT_MS, withinLimit, type PersonInside } from "./accessCheck.js";
 import { readRolesInside } from "./accessQueries.js";
 import { OfficeMapDelivery } from "./officeMapDelivery.js";
-import { proximityNeighbors } from "./proximityNeighbors.js";
+import { voiceAudienceNeighbors, voiceNeighbors } from "./proximityNeighbors.js";
 import { affectedDeskOwners, sendDeskAssignmentNotices } from "./deskAssignmentNotices.js";
 import { RoomSeatIndex, propDefinitionByAsset } from "./roomSeatIndex.js";
 import { VehicleCollisionIndex } from "./vehicleCollisionIndex.js";
@@ -214,6 +214,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private activityRefreshAtBySessionId = new Map<string, number>();
   private lastBlasterShotAtBySessionId = new Map<string, number>();
   private usernamesBySessionId = new Map<string, string>();
+  private outdoorNeighbors = new Map<string, Set<string>>();
   private proximityBySessionId = new Map<string, Set<string>>();
   private proximityGroups = new ProximityGroups();
   private readonly connectionGrace = new ConnectionGrace(CONNECTION_GRACE_MS);
@@ -310,6 +311,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       player: id => this.state.players.get(id),
       sessions: () => this.state.players.keys(),
       maintainer: id => this.officeRolesBySessionId.get(id) === "maintainer",
+      changed: (id, status) => { if (status !== "toilet") this.journeys.cancelRestroom(id); },
     });
     this.disposeAvailability = registerAvailabilityMessages(this, this.availability);
     registerSpatialStateMessages(this, id => ({
@@ -378,7 +380,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     this.onMessage("jump", (client: Client, payload: unknown) => {
       if (!isValidJumpInput(payload)) return;
       const player = this.state.players.get(client.sessionId);
-      if (!player || player.presence !== "online" || player.vehicleId || player.sittingPropId || player.rollingChair) return;
+      if (!player || player.presence !== "online" || player.vehicleId || player.sittingPropId || player.ridingHorse) return;
       const now = performance.now();
       if (now - (this.lastJumpAtBySessionId.get(client.sessionId) ?? -JUMP_DURATION_MS) < JUMP_DURATION_MS) return;
       this.lastJumpAtBySessionId.set(client.sessionId, now);
@@ -501,6 +503,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       player.vehiclePropZ = vehiclePosition.z;
       player.vehiclePropRotation = parked?.vehiclePropRotation ?? placed.rotation;
       player.rollingChair = false;
+      player.ridingHorse = false;
       player.vehicleId = vehicleId;
       player.vehicleMode = "manual";
       // The parked vehicle remains in the saved map as a collidable prop. If it
@@ -523,7 +526,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       player: sessionId => this.state.players.get(sessionId),
       start: (sessionId, player, zone, requestId) => this.startDeskRoute(sessionId, player, zone, requestId),
     });
-    registerRollingChairMessages(this, { player: id => this.state.players.get(id), busy: id => this.journeys.has(id) || this.following.has(id), withdrawSeatOffer: id => this.seatOffers.withdraw(id), cancelTravel: id => this.stopTravel(id) });
+    registerRollingChairMessages(this, { player: id => this.state.players.get(id) });
     registerDeskMessages(this, this.deskTravel);
     registerJourneyMessages(this, {
       travel: (sessionId, aim, options) => this.travel(sessionId, aim, options),
@@ -709,6 +712,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     // Voice and place are kept for a moment; without input the person stands still meanwhile.
     this.movementInputs.delete(client.sessionId);
     this.journeys.forget(client.sessionId);
+    if (player) { player.ridingHorse = false; player.rollingChair = false; }
     this.autoRoutes.delete(client.sessionId);
     this.connectionGrace.hold(client.sessionId, () => this.departAfterDrop(client.sessionId));
     const reconnection = this.allowReconnection(client, RECONNECTION_SEAT_TIMEOUT_SECONDS);
@@ -719,6 +723,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
   private departAfterDrop(sessionId: string) {
     this.revokeSpotlightSession(sessionId, "drop");
     this.prepareSessionDeparture(sessionId, this.state.players.get(sessionId));
+    this.outdoorNeighbors.delete(sessionId);
     this.proximityBySessionId.delete(sessionId);
     this.updateMeetingMembership();
     this.updatePrivateMembership();
@@ -835,7 +840,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     const collections = [
       this.usernamesBySessionId, this.officeRolesBySessionId, this.movementInputs,
       this.ghostModeBySessionId, this.ghostHintAtBySessionId, this.autoRoutes,
-      this.proximityBySessionId, this.proximityGroups, this.meetingMembersBySessionId,
+      this.outdoorNeighbors, this.proximityBySessionId, this.proximityGroups, this.meetingMembersBySessionId,
       this.privateZoneIdBySessionId, this.mediaZoneBySessionId, this.mediaIdentityBySessionId,
     ];
     for (const collection of collections) collection.delete(sessionId);
@@ -1417,7 +1422,9 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
 
   private updateProximity() {
     const online = [...this.state.players.entries()].filter(([sessionId, player]) => player.presence === "online" && !this.meetingMembersBySessionId.has(sessionId) && !this.privateZoneIdBySessionId.has(sessionId));
-    const { neighbors: next, candidatePairCount, possiblePairCount } = proximityNeighbors(online, this.proximityBySessionId, this.world.proximityRadius);
+    const { neighbors, indoor, candidatePairCount, possiblePairCount } = voiceNeighbors(online, this.outdoorNeighbors, this.world.proximityRadius, this.mapLayout);
+    this.outdoorNeighbors = neighbors;
+    const next = voiceAudienceNeighbors(neighbors, indoor, this.proximityBySessionId);
     realtimeRuntimeMetrics.increment("proximityPairChecks", candidatePairCount);
     realtimeRuntimeMetrics.increment("proximityPossiblePairs", possiblePairCount);
     for (const [sessionId, nearby] of next) {
@@ -1428,7 +1435,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     }
     this.proximityBySessionId = next;
 
-    const { moves, leavers } = this.proximityGroups.update(next, performance.now());
+    const { moves, leavers } = this.proximityGroups.update(neighbors, performance.now(), indoor);
     for (const [groupId, sessionIds] of leavers) {
       const identities = (ids: Iterable<string>, plannedStop = false) => leavingVoice(ids, this.mediaIdentityBySessionId, plannedStop, id => this.sessionSecurity.isRevoked(id));
       void removeProximityLeavers(this.officeId, groupId, identities(sessionIds, this.shuttingDown), new Set(identities(this.proximityGroups.members(groupId))))
@@ -1552,14 +1559,14 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       let intent: InputState = now - input.receivedAt > MOVEMENT_INPUT_TIMEOUT_MS ? { x: 0, z: 0, receivedAt: now } : input;
       const route = this.autoRoutes.get(sessionId);
       const standing = intent.x === 0 && intent.z === 0 && !route && !player.vehicleId;
-      if (standing && (player.sittingPropId || player.rollingChair || !this.seatOffers.due(sessionId, now))
+      if (standing && (player.sittingPropId || player.ridingHorse || !this.seatOffers.due(sessionId, now))
         && player.rotation === resolvePlayerFacing({ input: intent, seated: Boolean(player.sittingPropId), inVehicle: false, currentRotation: player.rotation })) {
         realtimeRuntimeMetrics.increment("stationaryTickSkips");
         continue;
       }
       const movementSpeed = route?.followTargetSessionId
         ? this.following.speedMps(route.followTargetSessionId)
-        : travelSpeedMps(this.world.movementSpeed, Boolean(player.vehicleId), player.rollingChair, route?.speedMps);
+        : travelSpeedMps(this.world.movementSpeed, Boolean(player.vehicleId), player.ridingHorse, route?.speedMps, intent.sprint);
       let movementWorld = player.vehicleId
         ? { ...this.worldForVehicle(player), playerRadius: Math.max(this.world.playerRadius, VEHICLE_COLLISION_RADIUS_M), movementSpeed }
         : { ...this.world, movementSpeed };
@@ -1592,7 +1599,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
       if (player.x !== next.x || player.z !== next.z) { clearWalkingGesture(player); this.spatialProjectionDirty = true; }
       player.x = next.x;
       player.z = next.z;
-      if (standing && !player.sittingPropId && !player.rollingChair) this.seatOffers.scan(sessionId, player, now);
+      if (standing && !player.sittingPropId && !player.ridingHorse) this.seatOffers.scan(sessionId, player, now);
       else this.seatOffers.moving(sessionId);
       // Keep the player seated when a collision blocks a direction. They can
       // steer away with another WASD direction; ejecting on a single blocked
@@ -1659,6 +1666,7 @@ export class OfficeRoom extends Room<{ state: InstanceType<typeof OfficeState> }
     // renderer anchors the avatar to the seat itself.
     player.rotation = Math.atan2(prop.x - player.x, prop.z - player.z);
     player.rollingChair = false;
+    player.ridingHorse = false;
     player.sittingPropId = canonicalSeatId;
     return true;
   }

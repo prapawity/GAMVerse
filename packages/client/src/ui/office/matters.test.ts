@@ -118,3 +118,7 @@ test("a mic that a loss has switched off is explained once: by the loss, not by 
  test("walking to a numbered meeting says the actual meeting rather than a generic destination", () => {
   assert.deepEqual(journeyMatter({ active:true, news:{kind:"walking"},problem:false, place:"Meeting room room 10 · People" }),{kind:"walking",to:"Meeting room room 10 · People"});
 });
+
+test("a restroom route failure states that no restroom is reachable", () => {
+ assert.deepEqual(journeyMatter({active:false,news:{kind:"stopped",reason:"no-way",aim:"restroom"},problem:true}),{kind:"trouble",id:"walk",text:["status.restroomUnavailable"]});
+});

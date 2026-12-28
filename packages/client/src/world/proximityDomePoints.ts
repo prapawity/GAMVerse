@@ -9,11 +9,11 @@ export type ProximityDomePlayer = {
 export function writeProximityDomePoints<T extends ProximityDomePlayer>(
   output: Map<string, T>,
   players: ReadonlyMap<string, T>,
-  isInExcludedZone: (player: T) => boolean,
+  isInExcludedZone: (player: T, id: string) => boolean,
 ): Map<string, T> {
   output.clear();
   for (const [id, player] of players) {
-    if (player.presence === "away" || player.hasDetailedPosition === false || isInExcludedZone(player)) continue;
+    if (player.presence === "away" || player.hasDetailedPosition === false || isInExcludedZone(player, id)) continue;
     output.set(id, player);
   }
   return output;

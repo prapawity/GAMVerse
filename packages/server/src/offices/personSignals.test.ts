@@ -221,57 +221,30 @@ test("accepted vehicle entry ends a loop and session cleanup resets signal limit
     },
   ));
 
-test("rolling chair keeps gestures while idle, refuses dance and clears only loops on manual rolling", () =>
-  withWalkRoom({ layout: { dimensions: { width: 60, depth: 60 } }, people: { ann: { x: -10, z: 0 } } }, async (kit) => {
-    const player = kit.player("ann");
-    const loop = GESTURES.find((gesture) => gesture.lasts === "loop")!;
-    const shot = GESTURES.find((gesture) => gesture.lasts !== "loop")!;
-    await kit.say("ann", "dance", { toggle: true });
-    assert.equal(player.dancing, true);
-    await kit.say("ann", "rollingChair", { seated: true });
-    assert.equal(player.dancing, false, "taking a chair ends the standing dance");
+test("automatic horse travel clears loops and manual movement dismounts", () =>
+  withWalkRoom({ layout: { dimensions: { width: 60, depth: 60 } }, people: { ann: { x: -10, z: 0 } } }, async kit => {
+    const player = kit.player("ann"), loop = GESTURES.find(gesture => gesture.lasts === "loop")!, shot = GESTURES.find(gesture => gesture.lasts !== "loop")!;
     await kit.say("ann", "gesture", { id: loop.id });
     await kit.say("ann", "thing", { id: HAND_THINGS[0]!.id });
-    await kit.tick(0.2);
-    assert.equal(player.x, -10);
-    assert.equal(player.gestureId, loop.id);
-    await kit.say("ann", "dance", { toggle: true });
-    assert.equal(player.dancing, false, "a rolling chair never starts a standing dance");
-    assert.equal(player.gestureId, loop.id, "a rejected dance preserves the chosen gesture");
-    await kit.say("ann", "input", { x: 1, z: 0 });
-    assert.equal(player.rollingChair, true, "manual direction rolls the chair rather than standing up");
+    await kit.say("ann", "auto-move", { x: 10, z: 0 });
+    assert.equal(player.ridingHorse, true);
+    assert.equal(player.rollingChair, false);
     assert.equal(player.gestureId, "");
-    assert.equal(player.gestureStartedAtMs, 0);
-    assert.equal(player.handThingId, HAND_THINGS[0]!.id);
-    await kit.tick(0.2);
+    await kit.say("ann", "dance", { toggle: true });
+    assert.equal(player.dancing, false);
+    await kit.tick(.2);
     await kit.say("ann", "gesture", { id: shot.id });
     await kit.say("ann", "input", { x: 1, z: 0 });
-    assert.equal(player.gestureId, shot.id, "a one-shot gesture survives movement as before");
+    assert.equal(player.ridingHorse, false);
+    assert.equal(player.gestureId, shot.id);
+    assert.equal(player.handThingId, HAND_THINGS[0]!.id);
     await kit.say("ann", "input", { x: 0, z: 0 });
-    await kit.tick(0.2);
-    await kit.say("ann", "gesture", { id: loop.id });
-    await kit.say("ann", "auto-move", { x: player.x + 4, z: 0 });
-    assert.equal(player.rollingChair, false, "a short journey stands from a manual chair");
-    assert.equal(player.gestureId, "", "accepted short travel ends the loop");
-    assert.equal(player.gestureStartedAtMs, 0);
-    assert.equal(player.handThingId, HAND_THINGS[0]!.id);
+    await kit.tick(.6);
+    await kit.say("ann", "auto-move", { x: 10, z: 0 });
+    assert.equal(player.ridingHorse, true);
     await kit.say("ann", "auto-move-cancel");
-    await kit.tick(0.2);
-    await kit.say("ann", "gesture", { id: loop.id });
-    assert.equal(player.gestureId, loop.id);
-    await kit.say("ann", "auto-move", { x: player.x + 18, z: 0 });
-    await kit.tick(0.5);
-    assert.equal(player.rollingChair, true, "an accepted long journey takes its own chair");
-    assert.equal(player.gestureId, "", "automatic rolling ends the loop too");
-    assert.equal(player.gestureStartedAtMs, 0);
-    assert.equal(player.handThingId, HAND_THINGS[0]!.id);
-    await kit.say("ann", "auto-move-cancel");
-    assert.equal(player.rollingChair, false, "cancelling ends the automatic chair");
-    const stoppedX = player.x;
-    await kit.tick(0.2);
-    assert.equal(player.x, stoppedX, "the cancelled trip does not resume");
-    await kit.say("ann", "input", { x: 1, z: 0 });
-    await kit.tick();
-    assert.ok(Math.abs(player.x - stoppedX - 6.3 * 0.05) < 1e-9, "manual movement resumes at walking speed");
-    assert.equal(player.handThingId, HAND_THINGS[0]!.id);
+    assert.equal(player.ridingHorse, false);
+    const at = player.x;
+    await kit.say("ann", "input", { x: 1, z: 0 }); await kit.tick();
+    assert.ok(Math.abs(player.x - at - 6.3 * .05) < 1e-9);
   }));

@@ -27,5 +27,21 @@ test("the settings in the office say which device does not work and the way out,
 
 test("devices that work show the level and no trouble", async () => {
   const works = await panel({ mic: null, camera: null }, true);
+  assert.doesNotMatch(works, />Account<|Change password|Sign out/);
+  assert.match(works, /class="f-speaker-test".*aria-label="Test speaker"/);
   assert.match(works, /role="meter"/); assert.doesNotMatch(works, /Check again/); assert.match(works, /Not requested/);
+});
+
+test("profile links to sign-in methods once and respects install availability", async () => {
+  const { ProfileButton, ProfilePanel } = await import("./ProfilePanel");
+  const render = (mayInstall: boolean) => renderToStaticMarkup(React.createElement(FrameProvider, {
+    store: new FrameStore({ ...EMPTY_STATE, open: "profile", account: { ...EMPTY_STATE.account, mayInstall } }),
+    wishes: {} as FrameWishes, views: {} as FrameViews,
+    children: React.createElement(React.Fragment, null, React.createElement(ProfileButton), React.createElement(ProfilePanel)),
+  }));
+  const html = render(true);
+  assert.match(html, /aria-expanded="true" aria-label="Profile"/);
+  assert.match(html, /Settings.*Change character.*Sign-in.*Install app.*Sign out/);
+  assert.doesNotMatch(html, /Sign in with Google|Change password/);
+  assert.doesNotMatch(render(false), /Install app/);
 });

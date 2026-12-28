@@ -1,0 +1,27 @@
+.f-chat-list { display: flex; flex: 1; flex-direction: column; min-height: 0; gap: var(--s2); overflow-y: auto; overscroll-behavior: contain; }
+.f-chat-list > .k-row { flex: none; gap: var(--s2); padding: var(--s2); border: 1px solid var(--line); background: var(--glass-sheen), color-mix(in srgb, var(--panel-2) 66%, transparent); border-radius: var(--round-l); }
+.f-chat-list > .k-row:hover { background: var(--pick); }
+.f-chat-list .k-row-name { font-size: var(--t-text); }
+.f-chat-list .f-chat-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.f-chat-list .f-after { padding-top: 0; font-size: var(--t-text); }
+.f-frame .k-panel:has(.f-write) > .k-panel-body { gap: var(--s2); overflow: hidden; }
+.f-frame .k-panel:has(.f-write) > header > h2 { overflow-wrap: anywhere; }
+.f-frame .k-panel:has(.f-write) > header > h2 > small { font-size: var(--t-text); font-weight: 400; }
+.f-frame .k-panel:has(.f-write) .f-lines { gap: var(--s2); padding-inline: var(--s1); overscroll-behavior: contain; }
+.f-frame .k-panel:has(.f-write) .f-lines::before { margin-bottom: calc(-1 * var(--s2)); }
+.f-frame .k-panel:has(.f-write) .f-message { max-width: 100%; gap: var(--s1) var(--s2); }
+.f-frame .k-panel:has(.f-write) .f-say { background: color-mix(in srgb, var(--panel-2) 80%, transparent); box-shadow: var(--glass-rim); padding: var(--s2) var(--s3); }
+.f-frame .k-panel:has(.f-write) .f-message.is-mine .f-say { background: var(--pick); }
+.f-frame .k-panel:has(.f-write) .f-write { width: 100%; flex-wrap: nowrap; align-items: end; gap: var(--s2); }
+.f-frame .k-panel:has(.f-write) .f-write > .k-field { flex: 1 1 0; order: 0; min-width: 0; }
+.f-frame .k-panel:has(.f-write) .f-write > .k-tool-button { flex: none; border-radius: 50%; }
+.f-frame .k-panel:has(.f-write) .f-write > .k-tool-button:last-child { background: var(--main); color: var(--main-ink); }
+.f-frame .k-panel:has(.f-write) .f-write > .k-tool-button[aria-disabled="true"] { opacity: .55; }
+.f-frame .k-panel:has(.f-write) .f-write textarea { min-height: var(--target); border-radius: var(--round-l); background: var(--panel); }
+.f-write-hint { margin: var(--s2) 0 0; color: var(--ink-2); }
+
+.f-frame .f-panel[data-sidebar="chat"] .k-panel > header { flex-wrap: nowrap; }
+.f-frame .f-panel[data-sidebar="chat"] .k-panel > header h2 { flex: 1 1 0; }
+.f-frame .f-panel[data-sidebar="chat"] .f-turn { align-items: center; flex: none; }
+.f-frame .f-panel[data-sidebar="chat"] .f-turn > span:empty { display: none; }
+.f-frame.is-tight .k-panel:has(.f-write) > header h2 small { display: none; }

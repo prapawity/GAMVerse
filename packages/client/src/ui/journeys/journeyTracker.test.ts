@@ -150,3 +150,21 @@ test("desk deduplication releases on terminal events, timeout, reset and another
   tracker.ask("follow", null);
   assert.equal(tracker.goingToDesk("mine"), false, "following replaces home immediately");
 });
+
+test("changing status, stopping or leaving the office retires old restroom route replies", () => {
+ for(const cancel of ["cancelRestroom","stop","reset"] as const) {
+  const tracker=new JourneyTracker();tracker.ask("restroom-one",null,undefined,"restroom");
+  tracker[cancel]();
+  assert.equal(tracker.receive({status:"started",aim:"restroom",requestId:"restroom-one",destination:REACHED}),false);
+  assert.equal(tracker.view.active,false);
+ }
+});
+
+test("restroom failures retain their aim for localized feedback and cannot cancel unrelated travel", () => {
+ const tracker=new JourneyTracker();tracker.ask("restroom-one",null,undefined,"restroom");
+ tracker.receive({status:"unreachable",reason:"no-way",requestId:"restroom-one"});
+ assert.deepEqual(tracker.view.news,{kind:"stopped",reason:"no-way",aim:"restroom"});
+ tracker.ask("place",PRESSED);assert.equal(tracker.cancelRestroom(),false);
+ assert.equal(tracker.receive({status:"started",aim:"restroom",requestId:"restroom-one"}),false);
+ assert.equal(tracker.view.active,true);
+});

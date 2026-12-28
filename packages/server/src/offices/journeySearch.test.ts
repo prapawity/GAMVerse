@@ -14,6 +14,19 @@ function garden(part: Partial<RoomLayout>) {
 }
 const PERSON = { x: 0, z: 0 };
 
+test("nearest restroom search skips a nearer enclosed room and finds reachable free floor", () => {
+  const near = { id: "near", kind: "restroom" as const, name: "Near", x: 5, z: 0, width: 4, depth: 4, color: "#ffffff" };
+  const far = { ...near, id: "far", name: "Far", x: -12 };
+  const closed = [wall("n", "horizontal", 5, -2, 4), wall("s", "horizontal", 5, 2, 4), wall("w", "vertical", 3, 0, 4), wall("e", "vertical", 7, 0, 4)];
+  const f = garden({ zones: [near, far], walls: closed });
+  const found = f.search(PERSON, { kind: "restroom", zoneIds: [near.id, far.id] });
+  assert.ok(found.points, JSON.stringify(found));
+  assert.ok(Math.abs(found.destination.x - far.x) < far.width / 2 && Math.abs(found.destination.z) < far.depth / 2);
+  const denied = f.search(PERSON, { kind: "restroom", zoneIds: [near.id] });
+  assert.equal(denied.points, null);
+  assert.equal(f.search(PERSON, { kind: "restroom", zoneIds: [] }).points, null);
+});
+
 test("a visitor outdoors ends on the side of the person, not behind a wall, water or a cliff", () => {
   const between: Array<[string, Partial<RoomLayout>]> = [
     ["wall", { walls: [wall("wall", "vertical", 0.8, 0, 20)] }],

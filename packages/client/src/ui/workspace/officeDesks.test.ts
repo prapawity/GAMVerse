@@ -235,3 +235,21 @@ test("closing a session during a claim cannot refresh another office or cause a 
   assert.equal(await operation, "failed");
   assert.equal(fake.requests.length, 2);
 });
+
+test("a read-only desk list cannot send a claim, and a membership refresh enables selection", async () => {
+  const fake = deferredFetch(), store = new OfficeDesksController(fake.fetcher);
+  store.configure(context);
+  const initial = store.refresh();
+  fake.respond(0, { ...snapshot(1), canClaimDesk: false });
+  await initial;
+  assert.equal(store.snapshot.canClaimDesk, false);
+  assert.equal(await store.claim(DESK_ID), null);
+  assert.equal(await store.choose(DESK_ID, () => assert.fail()), "failed");
+  assert.equal(fake.requests.length, 1);
+  const refresh = store.refresh();
+  fake.respond(1, { ...snapshot(1), canClaimDesk: true });
+  await refresh;
+  const claim = store.choose(DESK_ID, () => {});
+  fake.respond(2, { ...snapshot(2, "alice"), config: { version: 1, layout: { zones: [] } } });
+  assert.equal(await claim, "mine");
+});

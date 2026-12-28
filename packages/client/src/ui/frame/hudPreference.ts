@@ -1,4 +1,4 @@
-const HUD_DEFAULTS = { talkList: true, walkPad: false } as const;
+const HUD_DEFAULTS = { talkList: true, walkPad: false, miniVideo: false } as const;
 export type HudPreference = keyof typeof HUD_DEFAULTS;
 type HudStorage = Pick<Storage, "getItem" | "setItem">;
 

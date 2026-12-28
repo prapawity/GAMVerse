@@ -3,24 +3,24 @@ import test from "node:test";
 import { PlayerState } from "@gammyverse/shared";
 import { SignalClock } from "../../world/people/signalClock";
 import { playerSnapshot, playerSnapshots } from "./playerSnapshot";
-test("confirmed chair state survives full and coarse snapshots, incomplete positions are discarded", () => {
+test("confirmed horse state survives full and coarse snapshots, incomplete positions are discarded", () => {
   const player = new PlayerState();
   const clock = new SignalClock();
   player.username = "alice";
   player.displayName = "Alice";
-  player.rollingChair = true;
+  player.ridingHorse = true;
   player.rotation = 0;
   player.markerRotation = 0;
   player.markerZ = 0;
   player.hasDetailedPosition = true;
   player.x = 2;
   player.z = 3;
-  assert.equal(playerSnapshot(player, false, clock)?.rollingChair, true);
+  assert.equal(playerSnapshot(player, false, clock)?.ridingHorse, true);
   assert.equal(playerSnapshot(player, true, clock)?.x, 2);
   player.hasDetailedPosition = false;
   player.markerX = 8;
   assert.equal(playerSnapshot(player, true, clock)?.x, 8);
-  assert.equal(playerSnapshot(player, true, clock)?.rollingChair, true);
+  assert.equal(playerSnapshot(player, true, clock)?.ridingHorse, true);
   player.markerX = NaN;
   assert.equal(playerSnapshot(player, true, clock), null);
 });
@@ -60,19 +60,19 @@ test("a delayed time sample cannot freeze a new wave or move an earlier one back
   assert.equal(readStart(), 1_850, "a faster sample can still refine the offset");
 });
 
-test("one schema update keeps chair and signals while gating nearby metadata and dropping incomplete players", () => {
+test("one schema update keeps horse and signals while gating nearby metadata and dropping incomplete players", () => {
   const local = new PlayerState(), other = new PlayerState(), incomplete = new PlayerState();
   for (const player of [local, other, incomplete]) {
     Object.assign(player, { markerX: 2, markerZ: 3, markerRotation: 0 });
   }
-  Object.assign(local, { username: "alice", displayName: "Alice", rollingChair: true, lastMoveSeq: 19 });
+  Object.assign(local, { username: "alice", displayName: "Alice", ridingHorse: true, lastMoveSeq: 19 });
   Object.assign(other, { username: "bob", displayName: "Bob", gestureId: "wave", handThingId: "coffee", presence: "online" });
   Object.assign(incomplete, { username: "carol", displayName: "Carol", markerX: NaN });
   const players = new Map([["self", local], ["other", other], ["broken", incomplete]]);
   const nearby = new Set(["self", "other"]), clock = new SignalClock();
   const snapshot = playerSnapshots(players, "self", nearby, clock);
   assert.deepEqual([...snapshot.keys()], ["self", "other"]);
-  assert.equal(snapshot.get("self")?.rollingChair, true);
+  assert.equal(snapshot.get("self")?.ridingHorse, true);
   assert.equal(snapshot.get("self")?.lastMoveSeq, 19);
   assert.equal(snapshot.get("self")?.nearby, false);
   assert.equal(snapshot.get("other")?.nearby, true);

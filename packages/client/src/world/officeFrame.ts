@@ -1,6 +1,7 @@
-import { CAMPUS_WORLD, zoneAtWithExitMargin, type RoomLayoutProp } from "@gammyverse/shared";
+import { CAMPUS_WORLD, type RoomLayoutProp } from "@gammyverse/shared";
 import { hasCameraMovement } from "./camera/cameraInput";
 import { PersonSignalFrames } from "./people/personSignals";
+import { isInDomeRoom, proximityDomeRooms } from "./proximityDomeRooms";
 import { writeProximityDomePoints } from "./proximityDomePoints";
 import { ProximityDomeTopologyCache } from "./proximityDomeTopologyCache";
 import { createDomeSmoothers, type DomeEntry } from "./proximityGroupShape";
@@ -32,8 +33,8 @@ export function createOfficeFrame(changeHint: (driving: boolean, near: NearbyVeh
     const radius = CAMPUS_WORLD.proximityRadius;
     let sharedDomes: DomeEntry[] = [];
     if (!props.mapEditMode && localId && localPlayer) {
-      const zones = layout?.zones ?? [];
-      writeProximityDomePoints(points, players, (player) => Boolean(zoneAtWithExitMargin(player, zones)));
+      const rooms = proximityDomeRooms(layout);
+      writeProximityDomePoints(points, players, (player, id) => isInDomeRoom(player, rooms) || isInDomeRoom(props.playersRef.current.get(id) ?? player, rooms));
       sharedDomes = smooth(topology.update(localId, points, radius, Boolean(props.proximityGroupIdRef?.current) && points.has(localId)), nowMs);
     } else {
       points.clear();

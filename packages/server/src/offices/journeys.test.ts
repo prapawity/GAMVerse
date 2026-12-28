@@ -8,6 +8,24 @@ const ROOM: RoomLayoutZone = { id: "room", kind: "meeting", name: "Room", x: 20,
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z);
 const settle = () => new Promise<void>(resolve => setImmediate(resolve));
 
+test("a newer status cancels a pending restroom lookup and denied candidates never search", async () => {
+  const restroom = { ...ROOM, kind: "restroom" as const };
+  let finish!: (result: RouteSearchResult) => void;
+  const f = office(undefined, { zones: () => [restroom], search: () => new Promise(resolve => { finish = resolve; }) });
+  f.people.get("ann")!.status = "toilet";
+  f.journeys.start("ann", { kind: "restroom" });
+  assert.equal(f.journeys.cancelRestroom("ann"), true);
+  finish({ points: [{ x: 20, z: 0 }], destination: { x: 20, z: 0 } });
+  await settle();
+  assert.equal(f.walks.has("ann"), false);
+  assert.deepEqual(f.statuses("ann").map(status => status.status), ["cancelled"]);
+  const denied = office(undefined, { zones: () => [restroom], mayEnter: () => false });
+  denied.people.get("ann")!.status = "toilet";
+  denied.journeys.start("ann", { kind: "restroom" });
+  assert.equal(denied.calls.searches, 0);
+  assert.equal(denied.statuses("ann").at(-1)?.reason, "locked");
+});
+
 /** An office without furniture in which every search ends where `answer` says. */
 function office(answer: () => RouteSearchResult | null = () => ({ points: [{ x: 5, z: 0 }], destination: { x: 5, z: 0 } }), rules: Partial<JourneyRoom> = {}) {
   const people = new Map<string, PlayerState>(), sent: Array<[string, JourneyStatus]> = [], walks = new Map<string, Position[]>();
@@ -175,7 +193,7 @@ test("every started journey carries its own current movement acknowledgment, eve
   assert.equal(f.statuses("ann").at(-1)!.lastMoveSeq,24);
 });
 
-test("a desk seat taken at arrival clears only its automatic chair before searching again", async () => {
+test("a desk seat taken at arrival clears only its automatic horse before searching again", async () => {
   let release!: () => void;
   let searches = 0;
   const f = office(undefined, {
@@ -183,17 +201,17 @@ test("a desk seat taken at arrival clears only its automatic chair before search
       if (++searches > 1) await new Promise<void>(resolve => { release = resolve; });
       return { points: [{ x: 20, z: 0 }], destination: { x: 20, z: 0 }, propId: "seat" };
     },
-    walk: (_id, player, points) => { player.rollingChair = true; return { points, index: 0 }; },
+    walk: (_id, player, points) => { player.ridingHorse = true; return { points, index: 0 }; },
     sit: () => false,
   });
   f.journeys.start("ann", { kind: "desk", zoneId: ROOM.id });
   await settle();
-  assert.equal(f.people.get("ann")!.rollingChair, true);
+  assert.equal(f.people.get("ann")!.ridingHorse, true);
   f.journeys.arrived("ann");
   assert.equal(searches, 2);
-  assert.equal(f.people.get("ann")!.rollingChair, false, "no stationary automatic chair while choosing another seat");
+  assert.equal(f.people.get("ann")!.ridingHorse, false, "no stationary automatic horse while choosing another seat");
   f.journeys.cancel("ann");
-  f.people.get("ann")!.rollingChair = true;
+  f.people.get("ann")!.ridingHorse = true;
   release(); await settle();
-  assert.equal(f.people.get("ann")!.rollingChair, true, "a cancelled search cannot clear a later manual chair");
+  assert.equal(f.people.get("ann")!.ridingHorse, true, "a cancelled search cannot clear a later later mount");
 });

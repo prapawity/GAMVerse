@@ -45,8 +45,8 @@ const callInTalk = (language: Language): Partial<FrameState> => ({
 export function withStatus({ me, matters }: FrameState, state: FrameState["me"]["state"]) {
   const rest = matters.filter(matter => matter.kind !== "notFree");
   return {
-    me: { ...me, state },
-    matters: state === "free" ? rest : [...rest, { kind: "notFree", state, hearsNobody: me.hearsNobody } as const],
+    me: { ...me, state, hearsNobody: state === "busy" },
+    matters: state === "free" ? rest : [...rest, { kind: "notFree", state, hearsNobody: state === "busy" || state === "away" } as const],
   };
 }
 
@@ -206,7 +206,7 @@ export const STATES = {
   "desks-owned": () => ({ open: "desks" }),
   run: () => ({ open: "run" }), help: () => ({ open: "help" }), leave: () => ({ open: "leave" }), today: () => ({ open: "today" }),
   missed: (tell, language) => ({ open: "missed", missed: { state: "ready", items: [{ id: "1", atMs: at(8, 47), text: tell(`${nick(2, "th")} โบกมือให้คุณ`, "Manee waved to you"), person: "p2", picture: face(2) }, { id: "2", atMs: at(8, 20), text: tell(`${nick(8, "th")} เรียกให้ไปหา`, "Jiraporn asked you to come"), sub: tell("ไม่ได้ตอบ", "No answer"), person: "p8", picture: face(8) }] } }), "missed-none": () => ({ open: "missed" }),
-  "whole-map": () => ({ map: { ...EMPTY_STATE.map, whole: true } }), riding: () => ({ map: { ...EMPTY_STATE.map, chairRide: { state: "riding" } } }), "no-chair": (tell) => ({ map: { ...EMPTY_STATE.map, chairRide: { state: "unavailable", why: tell("ตอนนี้คุณนั่งอยู่บนรถ", "You are in a car now") } } }),
+  "whole-map": () => ({ map: { ...EMPTY_STATE.map, whole: true } }), riding: () => ({ map: { ...EMPTY_STATE.map, ridingHorse: true } }),
 } as const satisfies Record<string, Make>;
 export type StateName = keyof typeof STATES;
 export const stateOf = (name: StateName, language: Language, phone: boolean): FrameState => ({ ...base(language), ...(phone ? { share: null } : {}), ...(STATES[name] as Make)((th, en) => language === "th" ? th : en, language), ...(phone && name !== "share" ? { share: null } : {}) });

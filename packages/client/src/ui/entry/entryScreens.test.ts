@@ -86,7 +86,7 @@ test("waiting says when it is slow and has a button after a failure", async () =
   const wait = (state: Parameters<typeof EntryWait>[0]["state"]) => draw(React.createElement(EntryWait, { label: "Opening your account…", state, onTryNow() {} }));
   assert.doesNotMatch(wait({ phase: "loading", slow: false }), /button|longer/);
   assert.match(wait({ phase: "loading", slow: true }), /Taking longer than usual/);
-  assert.match(wait({ phase: "trouble", text: "GAMVerse is not answering.", trying: false }), /Retrying automatically\..*<button[^>]*>.*Try again.*<\/button>/);
+  assert.match(wait({ phase: "trouble", text: "GAMVerse is not answering.", trying: false }), /Retrying automatically\..*<button[^>]*>.*Retry.*<\/button>/);
 });
 
 test("before the first entry there is a way back after 5 seconds and after every failure, and never an empty text", () => {

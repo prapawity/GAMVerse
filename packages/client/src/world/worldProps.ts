@@ -26,6 +26,8 @@ export interface WorldProps {
   headingIntentRef?: MutableRefObject<number | null>;
   heldKeysRef?: MutableRefObject<Set<string>>;
   cameraYawRef: MutableRefObject<number>;
+  /** Horizontal bearing of the camera pose actually drawn, including smoothing. */
+  displayedCameraYawRef?: MutableRefObject<number>;
   cameraBehindCharacterRef: MutableRefObject<boolean>;
   firstPersonViewRef: MutableRefObject<boolean>;
   map2dDecorationsRef?: MutableRefObject<Map2dDecoration[]>;

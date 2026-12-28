@@ -16,7 +16,7 @@ export const OFFICE = {
   "invite.copiedMany": { th: "คัดลอกแล้ว ใช้ได้หลายคน {days} วัน", en: "Copied. Multiple people can use this link for {days} days." },
   "invite.next": { th: "สร้างลิงก์ใหม่", en: "Create another link" },
   "invite.ended": { th: "ลิงก์นี้ใช้ไม่ได้แล้ว สร้างลิงก์ใหม่", en: "Link unavailable. Create another link." },
-  "invite.wait": { th: "สร้างลิงก์หลายครั้งเกินไป รอสักครู่แล้วลองอีกครั้ง", en: "Too many links created. Wait a moment and try again." },
+  "invite.wait": { th: "สร้างลิงก์ถี่เกินไป โปรดเว้นช่วงก่อนสร้างอีกครั้ง", en: "Link creation limit reached. Wait before creating another link." },
   "invite.short": { th: "เชิญ", en: "Invite" },
   "desk.chooseShort": { th: "เลือกโต๊ะ", en: "Select desk" },
   "desk.choose": { th: "เลือกโต๊ะของฉัน", en: "Choose my desk" },

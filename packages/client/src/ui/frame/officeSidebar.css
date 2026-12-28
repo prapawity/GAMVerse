@@ -1,0 +1,173 @@
+/* Keep the map visible in the gap around each independent glass surface. */
+.f-frame:not(.is-low) .f-panel[data-sidebar] { margin: var(--s2); }
+.f-frame:not(.is-phone) .f-panel[data-sidebar] > .k-panel {
+  width: min(26.5rem, var(--panel-most) - 2 * var(--s2));
+}
+.f-frame .f-panel:is([data-sidebar], .f-personal) .k-panel > header {
+  padding: var(--s2) var(--s2) var(--s2) var(--s4);
+  gap: var(--s2);
+}
+.f-frame .f-panel:is([data-sidebar], .f-personal) .k-panel > header h2 { font-size: var(--t-name); }
+.f-frame .f-panel:is([data-sidebar], .f-personal) .k-panel-body {
+  padding: var(--s2) var(--s3) var(--s3);
+  gap: var(--s2);
+  overscroll-behavior: contain;
+}
+.f-frame .f-panel:is([data-sidebar], .f-personal) .k-panel > footer { padding: var(--s2) var(--s3); }
+
+.f-frame:not(.is-phone) .f-panel[data-sidebar="rooms"] > .k-panel {
+  width: min(39rem, var(--panel-most) - 2 * var(--s2));
+}
+
+.f-frame .f-panel[data-sidebar="rooms"] .k-panel-tabs { flex: none; padding: var(--s2) var(--s3) 0; }
+.f-frame:is(.is-tight, .is-low) .f-panel[data-sidebar="rooms"] .k-panel > header { flex-wrap: nowrap; }
+.f-frame:is(.is-tight, .is-low) .f-panel[data-sidebar="rooms"] .k-panel > header h2 { flex: 1 1 0; min-width: 0; max-width: none; }
+
+/* Settings stays centered between the navigation and the live video column. */
+.f-frame .f-over > .f-panel.f-personal {
+  position: absolute;
+  inset: var(--s2);
+  grid-area: 1 / 2 / -1 / 3;
+  margin: auto;
+  width: min(48rem, 100% - 2 * var(--s2));
+  height: min(46rem, 100% - 2 * var(--s2));
+  container-type: inline-size;
+}
+.f-frame.is-phone .f-over > .f-panel.f-personal { grid-area: 1 / 1 / -1 / -1; }
+.f-frame .f-personal > .k-panel.is-wide { width: 100%; }
+.f-personal .k-panel-body > .k-choice { flex: none; }
+.f-settings-list { display: grid; align-content: start; gap: var(--s3); overflow: hidden auto; padding: var(--s1); overscroll-behavior: contain; }
+.f-settings-list, .f-settings-list :is(.k-panel-part, .f-device, .f-trial) { grid-template-columns: minmax(0, 1fr); }
+.f-settings-list :is(.f-mirror > div, .k-field) { min-width: 0; }
+.f-settings-list .f-speaker-test { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--s2); }
+.f-settings-list .f-device select { width: 0; }
+@container (max-width: 40rem) {
+  .f-personal .f-settings-list .f-mirror { grid-template-columns: minmax(0, 1fr); }
+  .f-personal .f-settings-list .f-trial { min-height: 12rem; }
+  .f-personal .f-settings-list .f-meter { flex-wrap: wrap; }
+}
+
+/* Map actions sit above the media bar, inside the map's reserved area. */
+.f-frame:not(.is-phone) .f-map-tools { flex-wrap: wrap; justify-content: flex-end; align-items: center; overflow: visible; }
+.f-frame .f-low > .f-map-row {
+  order: 1;
+  display: grid;
+  width: 100%;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s2);
+  pointer-events: none;
+  container: map-row / inline-size;
+}
+.f-map-row > .f-map-tools { grid-column: 1; justify-self: start; }
+/* Two concentric quarter circles share the trigger's centre. Only discs catch presses. */
+.f-map-cluster {
+  position: relative; width: 50px; height: 50px; justify-self: start;
+  grid-column: 1; grid-row: 2; pointer-events: none;
+}
+.f-map-options {
+  position: absolute; left: 0; bottom: 0; width: 200px; height: 200px;
+  pointer-events: none; z-index: 2;
+}
+.f-frame .f-map-cluster .k-tool-button {
+  width: 50px; height: 50px; padding: 0; border-radius: 50%;
+  background: var(--glass-sheen), var(--glass-bar); color: var(--on-frame);
+  border: 1px solid var(--frame-line); box-shadow: var(--glass-depth);
+  backdrop-filter: var(--glass-frost); -webkit-backdrop-filter: var(--glass-frost);
+  pointer-events: auto;
+}
+.f-map-cluster .k-tool-button[aria-busy="true"]::after {
+  content: ""; position: absolute; inset: 2px; border-radius: 50%; pointer-events: none;
+  border: 3px solid currentColor; border-right-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .f-map-cluster .k-tool-button[aria-busy="true"]::after { animation: map-loading 900ms linear infinite; }
+}
+@keyframes map-loading { to { transform: rotate(1turn); } }
+.f-map-options .k-tool-button { position: absolute; bottom: var(--rise); left: var(--run); }
+.f-view-picker > :nth-child(1) { --run: 0px; --rise: 80px; }
+.f-view-picker > :nth-child(2) { --run: 58px; --rise: 58px; }
+.f-view-picker > :nth-child(3) { --run: 80px; --rise: 0px; }
+.f-map-navigation > :nth-child(1) { --run: 0px; --rise: 150px; }
+.f-map-navigation > :nth-child(2) { --run: 76px; --rise: 134px; }
+.f-map-navigation > :nth-child(3) { --run: 134px; --rise: 76px; }
+.f-map-navigation > :nth-child(4) { --run: 150px; --rise: 0px; }
+.f-frame .f-map-cluster .k-tool-button:hover { background: var(--frame-3); }
+.f-frame .f-map-cluster .k-tool-button:focus-visible { outline-color: var(--on-frame); outline-offset: -4px; }
+.f-frame .f-map-cluster .k-tool-button:is([aria-expanded="true"],[aria-pressed="true"]) { background: var(--f-chosen); color: var(--f-chosen-ink); border-color: var(--f-chosen-ink); }
+.f-map-options button:is(:hover,:focus-visible) { z-index: 3; }
+.f-frame:is(.is-phone,.has-panel) .f-map-cluster:has(.f-map-options) { height: 200px; display: grid; align-items: end; }
+@media (prefers-reduced-motion: no-preference) {
+  .f-map-options .k-tool-button { animation: reveal-map-tool 180ms ease-out; }
+  @keyframes reveal-map-tool {
+    from { opacity: 0; transform: translate(calc(-1 * var(--run)), var(--rise)) scale(.6); }
+  }
+}
+.f-mini-slot { grid-column: 2; grid-row: 1 / 3; pointer-events: auto; }
+.f-mini-slot > .k-tool-button { display: none; }
+.f-frame .f-view-picker button { font: 700 var(--t-text)/1 var(--font); padding: var(--s1); }
+.f-frame.is-phone .f-mini-slot { grid-row: 2; }
+.f-frame.is-phone .f-mini-slot > .k-tool-button { display: grid; }
+.f-frame.is-phone .f-map-tools { grid-column: 1 / -1; }
+@container map-row (max-width: 540px) {
+  .f-mini-slot { grid-row: 2; }
+  .f-mini-slot > .f-minimap { display: none; }
+  .f-mini-slot > .k-tool-button { display: grid; }
+  .f-map-row > .f-map-tools { grid-column: 1 / -1; }
+}
+
+/* Align to the viewport when both corners are free. Side panels keep their own gutters. */
+.f-frame:not(.is-phone):not(.has-panel):has(.f-map-row, .f-popover) {
+  --corner-gap: var(--s3);
+  --corner-size: 144px;
+  --corner-bottom: calc(var(--corner-gap) + env(safe-area-inset-bottom));
+}
+.f-frame:not(.is-phone):not(.has-panel) .f-map-row { container-type: normal; }
+.f-frame:not(.is-phone):not(.has-panel) .f-map-cluster {
+  position: fixed;
+  left: max(var(--corner-gap), env(safe-area-inset-left));
+  bottom: var(--corner-bottom);
+}
+.f-frame:not(.is-phone):not(.has-panel) .f-mini-slot {
+  position: fixed;
+  right: max(var(--corner-gap), env(safe-area-inset-right));
+  bottom: var(--corner-bottom);
+  line-height: 0;
+}
+.f-frame:not(.is-phone):not(.has-panel) .f-minimap { width: var(--corner-size); }
+.f-frame:not(.is-phone):not(.has-panel):has(.f-map-row, .f-popover) .f-bottom {
+  padding-right: calc(var(--rail-w) + var(--corner-gap));
+  padding-left: var(--corner-gap);
+}
+.f-frame:not(.is-phone):not(.has-panel):has(.f-map-row, .f-popover) .f-faces-place:has(.f-faces:not(.is-mini)) {
+  margin-bottom: calc(var(--corner-size) - 46px);
+}
+.f-frame:not(.is-phone):not(.has-panel):has(.f-map-row, .f-popover) .f-faces-place:has(.f-faces.is-mini) {
+  max-height: calc(100% - var(--corner-size) + 32px);
+}
+@media (min-width: 1280px) {
+  .f-frame:not(.is-phone):not(.has-panel):has(.f-map-row, .f-popover) .f-bottom > .k-bar-lines {
+    --clearance: calc(var(--corner-size) - var(--rail-w) + var(--corner-gap));
+    margin-right: var(--clearance);
+    max-width: calc(100% - var(--clearance));
+  }
+}
+@media (min-width:801px) and (max-width:1279px) {
+  .f-frame:not(.is-phone):not(.has-panel):has(.f-map-row, .f-popover) { --corner-size: 116px; }
+  .f-frame:not(.is-phone):not(.has-panel):has(.f-map-row, .f-popover) .f-bottom {
+    padding-right: calc(var(--corner-size) + 2 * var(--corner-gap));
+    padding-left: calc(var(--corner-size) + 2 * var(--corner-gap) - var(--rail-w));
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    gap: var(--s1);
+  }
+  .f-frame:not(.is-phone):not(.has-panel):has(.f-map-row, .f-popover) .f-media-dock { grid-area: 2 / 1 / 3 / -1; }
+  .f-frame:not(.is-phone):not(.has-panel):has(.f-map-options) .f-context { margin-left: 100px; max-width: calc(100% - 100px); }
+}
+
+/* Short landscape screens need enough width for the booking summary and action. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .f-frame.is-low:not(.is-phone) .f-panel[data-sidebar="rooms"] > .k-panel {
+    width: min(39rem, 100vw - var(--rail-w) - 2 * var(--s3));
+  }
+  .f-frame.is-low .f-panel[data-sidebar="rooms"] .k-panel > footer { max-height: 32dvh; overflow-y: auto; }
+}

@@ -57,3 +57,18 @@ test("no state of a bar button changes the width of its edge, so its neighbours 
   assert.ok(states.length > 3);
   for (const rules of states) assert.doesNotMatch(rules, /border(?:-width)?:/, rules);
 });
+
+test("Office glass controls use contrasting theme pairs in both palettes", () => {
+  const aliases = Object.fromEntries([...TOKENS.matchAll(/--(bar-[\w-]+):\s*var\(--([\w-]+)\)/g)].map(([, name, source]) => [name, source]));
+  const surface = aliases["bar-surface"], ink = aliases["bar-ink"];
+  assert.notEqual(DAY[surface], EVENING[surface]);
+  assert.notEqual(DAY[ink], EVENING[ink]);
+  for (const light of [DAY, EVENING]) {
+    for (const ground of [surface, aliases["bar-button"], aliases["bar-hover"]]) {
+      assert.ok(contrast(light, ink, ground) >= WORDS_MIN);
+      assert.ok(contrast(light, "bar-warning", ground) >= EDGE_MIN);
+    }
+    assert.ok(contrast(light, aliases["bar-selected-ink"], aliases["bar-selected"]) >= WORDS_MIN);
+    assert.ok(contrast(light, aliases["bar-secondary"], surface) >= WORDS_MIN);
+  }
+});

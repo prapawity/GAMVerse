@@ -56,12 +56,16 @@ export function resolveHeldMovement(frame: HeldMovementFrame): HeldMovement {
   const held = heldDirection(frame.keys), ownEyes = frame.firstPerson && !frame.map2d;
   // Through one's own eyes the left and right arrows turn the look (firstPerson/turning.ts); only A and D step aside.
   const direction = ownEyes ? { ...held, right: sideStep(frame.keys, frame.driving) } : held;
-  if (!frame.map2d && frame.behindCharacter && !frame.firstPerson && !frame.driving) return { ...lockedIntent(frame, direction), walk: null };
+  const sprint = !frame.driving && (frame.keys.has("ShiftLeft") || frame.keys.has("ShiftRight"));
+  if (!frame.map2d && frame.behindCharacter && !frame.firstPerson && !frame.driving) {
+    const intent = lockedIntent(frame, direction);
+    return { ...intent, input: { ...intent.input, sprint: sprint && (intent.input.x !== 0 || intent.input.z !== 0) }, walk: null };
+  }
   const yawRad = frame.map2d ? MAP2D_SCREEN_YAW_RAD : frame.cameraYawRad, onFoot = ownEyes && !frame.driving;
   const walk = onFoot ? stepWalk(frame.walk ?? null, direction, frame.nowMs) : null, way = onFoot ? walk ?? { right: 0, forward: 0 } : direction;
   return {
     // The server chooses the speed from its confirmed travel mode.
-    input: { ...screenMovementToWorld({ x: way.right, z: way.forward }, yawRad), sprint: false, facingYaw: frame.firstPerson ? frame.cameraYawRad + Math.PI : undefined },
+    input: { ...screenMovementToWorld({ x: way.right, z: way.forward }, yawRad), sprint: sprint && (way.right !== 0 || way.forward !== 0), facingYaw: frame.firstPerson ? frame.cameraYawRad + Math.PI : undefined },
     lockedTurn: null, walk,
   };
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
-import { PlayerState } from "@gammyverse/shared";
+import { generateVillage, PlayerState, type RoomLayout } from "@gammyverse/shared";
 import { realtimeRuntimeMetrics } from "../infra/realtimeRuntimeMetrics.js";
 import { OfficeRoom } from "./OfficeRoom.js";
 import { GROUP_JOIN_DWELL_MS, type ProximityGroups } from "./proximityGroups.js";
@@ -128,4 +128,50 @@ test("somebody walking past a conversation is the only one who is sent to a voic
     for (const [name, value] of Object.entries(environment)) { if (value === undefined) delete process.env[name]; else process.env[name] = value; }
     room.clock.stop(); mock.restoreAll();
   }
+});
+
+test("village team room spans beyond talk radius and never carries public audio across its doorway", () => {
+  const room = new OfficeRoom();
+  const internal = room as unknown as {
+    mapLayout: RoomLayout; proximityBySessionId: Map<string, Set<string>>; updateProximity(): void; refreshConversations(): void;
+    proximityGroups: ProximityGroups; world: { proximityRadius: number };
+  };
+  mock.method(internal, "refreshConversations", () => {});
+  try {
+    internal.mapLayout = generateVillage({ teamCount: 2, peoplePerTeam: 4, seed: 1 }).layout;
+    const add = (id: string, x: number, z: number) => {
+      const player = new PlayerState();
+      player.presence = "online"; player.x = x; player.z = z;
+      room.state.players.set(id, player);
+      return player;
+    };
+    // South wall at z=-25.2. Both players begin on the path.
+    const a = add("a", -18, -25), b = add("b", -19, -25);
+    internal.updateProximity();
+    const groups = internal.proximityGroups, street = groups.get("a");
+    assert.ok(street);
+    a.z = -25.4;
+    internal.updateProximity();
+    assert.equal(groups.size, 0);
+    assert.equal(groups.members(street).size, 0);
+    b.z = -25.5;
+    internal.updateProximity();
+    const team = groups.get("b");
+    assert.ok(team);
+    assert.notEqual(team, street);
+    a.x = -23.5; a.z = -30; b.x = -13; b.z = -30;
+    assert.ok(b.x - a.x > internal.world.proximityRadius);
+    add("outside", -12.4, -30);
+    internal.updateProximity();
+    assert.equal(groups.get("a"), team);
+    assert.equal(groups.get("b"), team);
+    assert.equal(groups.get("outside"), undefined);
+    assert.deepEqual(internal.proximityBySessionId.get("a"), new Set(["b"]));
+    assert.deepEqual(internal.proximityBySessionId.get("b"), new Set(["a"]));
+    assert.deepEqual(internal.proximityBySessionId.get("outside"), new Set());
+    a.x = -12.2; b.x = -12.3;
+    internal.updateProximity();
+    assert.equal(groups.members(team).size, 0);
+    assert.notEqual(groups.get("b"), team);
+  } finally { room.clock.stop(); mock.restoreAll(); }
 });

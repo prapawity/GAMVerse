@@ -1,3 +1,4 @@
+import { generateVillage } from "@gammyverse/shared";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { RemoteAudioOutput, speakerSupport, type OutputTrack } from "./remoteAudioOutput";
@@ -102,4 +103,14 @@ test("volume fades with the distance to the other person", () => {
   const players = new Map([["me", person("alice", 0)], ["b", person("Bob", 9)], ["c", person("carol", 3, "away")], ["mine", person("alice", 4)]]);
   assert.equal(distanceToPlayer(players, "me", "bob"), 9); assert.equal(distanceToPlayer(players, "me", "carol"), null); assert.equal(distanceToPlayer(players, null, "bob"), null);
   assert.deepEqual([0, 5, 10, 30].map(proximityFade), [1, 1, 0, 0]); assert.ok(proximityFade(9) > 0 && proximityFade(9) < proximityFade(7));
+});
+
+test("team conversations stay at full volume beyond the outdoor radius and mute across walls", () => {
+  const { layout } = generateVillage({ teamCount: 2, peoplePerTeam: 4, seed: 1 });
+  const person = (username: string, x: number) => ({ username, presence: "online", x, z: -30 });
+  const players = new Map([["a", person("ann", -23.5)], ["b", person("bob", -13)]]);
+  assert.equal(distanceToPlayer(players, "a", "bob", layout), 0);
+  players.set("b", person("bob", -12.4));
+  assert.equal(distanceToPlayer(players, "a", "bob", layout), null);
+  assert.equal(distanceToPlayer(players, "b", "ann", layout), null);
 });

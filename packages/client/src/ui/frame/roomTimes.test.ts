@@ -1,7 +1,8 @@
+import { MEETING_RESERVATION_MAX_AHEAD_MS } from "@gammyverse/shared";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { clock, dayWords, daysBetween, HOUR_MS, minutesUntil, MINUTE_MS, nextDay } from "./clock";
-import { chooseStart, dayEnd, firstStart, goodStarts, isFree, keepStart, moveStart, offersNow, onLine, roomNow, whyNotBook, type StartAsk } from "./roomTimes";
+import { bookingDateValue, bookingDayFromValue, bookingStartSlots, chooseStart, dayEnd, firstStart, goodStarts, isFree, keepStart, moveStart, offersNow, onLine, roomNow, whyNotBook, type StartAsk } from "./roomTimes";
 
 const at = (hour: number, minute = 0, day = 25) => new Date(2026, 11, day, hour, minute).getTime(), DAY = at(0);
 const room = { id: "one", name: "Room 1", seats: 8, taken: [{ fromMs: at(9, 30), toMs: at(10, 30) }, { fromMs: at(13), toMs: at(14, 30) }, { fromMs: at(14, 30), toMs: at(15) }] };
@@ -99,4 +100,37 @@ test("a chosen start lost during booking keeps the choice, but replaces every cl
   assert.deepEqual(offersNow(replacement, refreshed), offersNow(chosen, refreshed), "the new free choices stay after picking one");
   const full = ask({ room: { ...room, taken: [{ fromMs: at(8), toMs: at(18) }] } });
   assert.deepEqual(offersNow(chosen, full), [], "no unavailable time is offered on a full day");
+});
+
+test("booking form cannot submit a chosen start extending beyond closing after duration changes", () => {
+ assert.equal(whyNotBook(room,{fromMs:at(17),toMs:at(19)}),"rooms.outsideHours");
+ assert.equal(whyNotBook(room,{fromMs:at(7,45),toMs:at(8,15)}),"rooms.outsideHours");
+});
+
+test("native booking date values stay in the local calendar and reject invalid or past days", () => {
+ assert.equal(bookingDateValue(DAY),"2026-12-25");
+ assert.equal(bookingDayFromValue("2026-12-26",at(10)),at(0,0,26));
+ assert.equal(bookingDayFromValue("2026-02-31",at(0,0,1)),null);
+ assert.equal(bookingDayFromValue("2026-12-24",at(10)),null);
+ assert.equal(bookingDayFromValue("",at(10)),null);
+});
+
+test("native start slots preserve a clashing selected time while disabling occupied and out-of-hours choices", () => {
+ const slots=bookingStartSlots(ask(),at(13));
+ assert.ok(slots.some(slot=>slot.fromMs===at(10,45)&&slot.available));
+ assert.equal(slots.find(slot=>slot.fromMs===at(13))?.available,false);
+ assert.ok(slots.every(slot=>slot.fromMs>=at(10,45)&&slot.fromMs<=at(17)));
+ const extended=bookingStartSlots(ask({lengthMs:2*HOUR_MS}),at(17));
+ assert.equal(extended.find(slot=>slot.fromMs===at(17))?.available,false);
+ assert.equal(bookingStartSlots(ask({nowMs:at(19)}),null).length,0);
+});
+
+test("date and start selections obey the server booking horizon exactly", () => {
+ const now=at(10,40), last=now+MEETING_RESERVATION_MAX_AHEAD_MS, day=new Date(last).setHours(0,0,0,0);
+ assert.equal(bookingDayFromValue(bookingDateValue(last),now),day);
+ assert.equal(bookingDayFromValue(bookingDateValue(nextDay(day)),now),null);
+ const boundaryAsk=ask({dayMs:day,nowMs:now,room:{...room,taken:[]}});
+ assert.ok(bookingStartSlots(boundaryAsk,null).some(slot=>slot.available));
+ assert.ok(bookingStartSlots(boundaryAsk,null).filter(slot=>slot.available).every(slot=>slot.fromMs<=last));
+ assert.equal(whyNotBook(room,{fromMs:at(10),toMs:at(11)},now),"booking.invalidTime");
 });

@@ -30,26 +30,25 @@ test("deferred jump state expires at the normal animation deadline", () => {
   assert.equal(jumpHasExpired(100, 200, 100), true);
 });
 
-test("a rolling chair turns with its rider, rests on the floor and detaches when they stand", async () => {
+test("a horse follows its rider heading, stays on the ground and releases private resources on dismount", async () => {
   const { Group } = await import("three");
-  const { showRollingChair } = await import("./people/chairModel");
-  const { CHAIR_SEAT_M } = await import("./people/chairSeat");
-  const avatar = new Group();
-  avatar.position.y = CHAIR_SEAT_M;
-  showRollingChair(avatar, true, 0);
-  const chair = avatar.children[0]!;
-  assert.ok(CHAIR_SEAT_M > 0 && chair.children.length > 0);
-  assert.equal(chair.position.y + avatar.position.y, 0);
-  assert.equal(chair.rotation.y, Math.PI);
-  showRollingChair(avatar, true, Math.PI);
+  const { showHorseMount } = await import("./mounts/horseModel");
+  const { HORSE_RIDER_ROOT_M } = await import("./mounts/horseFigure");
+  const avatar = new Group(); avatar.position.y = HORSE_RIDER_ROOT_M;
+  showHorseMount(avatar, true, 0, .016, false, false);
+  const horse = avatar.children[0]!;
+  assert.ok(horse.children.length > 0);
+  assert.equal(horse.position.y + avatar.position.y, 0);
+  assert.ok(Math.abs(horse.rotation.y) < 1e-12);
+  showHorseMount(avatar, true, Math.PI, .016, false, false);
   assert.equal(avatar.children.length, 1);
-  assert.equal(chair.rotation.y, 0);
-  const mesh = chair.children[0] as import("three").Mesh;
+  assert.equal(horse.rotation.y, -Math.PI);
+  const mesh = horse.getObjectByProperty("isSkinnedMesh", true) as import("three").SkinnedMesh;
   const original = mesh.material;
-  showRollingChair(avatar, true, 0, true);
+  showHorseMount(avatar, true, 0, .016, false, true);
   assert.notEqual(mesh.material, original);
-  showRollingChair(avatar, false, 0);
-  assert.equal(mesh.material, original, "a detached chair releases its private faded material");
+  showHorseMount(avatar, false, 0, .016, false, false);
+  assert.equal(mesh.material, original, "dismount releases the private faded material");
   assert.equal(avatar.children.length, 0);
 });
 

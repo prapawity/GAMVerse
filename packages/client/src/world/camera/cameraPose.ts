@@ -15,6 +15,11 @@ export type CameraPoseInput = {
   shoulderOffset: number;
 };
 
+/** Horizontal camera bearing, with zero looking north, matching the map compass. */
+export function cameraPoseYawRad(pose: CameraPose): number {
+  return Math.atan2(pose.position.x - pose.lookAt.x, pose.position.z - pose.lookAt.z);
+}
+
 export function computeCameraPose(input: CameraPoseInput): CameraPose {
   const { mode, target, yaw, pitch, elevation, distance, shoulderOffset, eyeHeightM = FPP_EYE_HEIGHT_M } = input;
   if (mode === "fpp") {

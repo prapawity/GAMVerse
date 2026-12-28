@@ -46,13 +46,14 @@ export interface FrameState {
   readonly settings: DeviceSettings;
   readonly account: Account;
   readonly invite: Invite;
-  readonly desks: Listed<FreeDesk>;
+  readonly desks: Listed<FreeDesk> & { readonly canClaimDesk?: boolean };
   readonly missed: Listed<MissedEntry>;
+  readonly activities?: Listed<MissedEntry>;
   /** What this person may do here. A tool without the right has no button. */
   readonly may: Readonly<Record<"invite" | "furnish" | "runOffice" | "lookAfterSystem" | "speakToAll" | "hostTalk" | "record", boolean>>;
 }
 
-export const PANEL_NAMES = ["today", "people", "chat", "rooms", "menu", "me", "talk", "react", "settings", "furnish", "invite", "desks", "run", "missed", "help", "leave"] as const;
+export const PANEL_NAMES = ["today", "people", "chat", "rooms", "menu", "profile", "me", "talk", "react", "settings", "furnish", "invite", "desks", "run", "activities", "missed", "help", "leave"] as const;
 export type PanelName = (typeof PANEL_NAMES)[number];
 
 export interface Place { readonly teamNumber?: number; readonly id: string; readonly name: string; readonly kind: "shared" | "meeting" | "team" | "restroom" }
@@ -110,7 +111,7 @@ export type Matter =
   | { readonly kind: "noAnswer" | "walkingTo" | "following"; readonly person: string; readonly name: string }
   | { readonly kind: "knocking" | "locked"; readonly room: string; readonly name: string }
   | { readonly kind: "walking"; readonly to: string | null }
-  | { readonly kind: "noWay" | "deskGiven" | "seatHint" }
+  | { readonly kind: "noWay" | "deskGiven" }
   | { readonly kind: "freeDesk"; readonly desk: string }
   /** A chair or bed beside me, or the one I am on. */
   | { readonly kind: "seat"; readonly state: "free" | "freeBed" | "sitting" }
@@ -147,8 +148,7 @@ export interface BookableRoom { readonly id: string; readonly name: string; read
 export interface Span { readonly fromMs: number; readonly toMs: number }
 
 /** eyes: 3D through my own eyes. */
-export interface MapView { readonly view: "2d" | "3d" | "eyes"; readonly whole: boolean; /** null: this office has no rides by chair. */ readonly chairRide: ChairRide | null; /** The view turns with me; null where there is nothing to turn. */ readonly behindMe: boolean | null; /** false: this computer cannot show 3D. */ readonly has3d: boolean }
-export type ChairRide = { readonly state: "off" | "riding" } | { readonly state: "unavailable"; readonly why: string };
+export interface MapView { readonly view: "2d" | "3d" | "eyes"; readonly whole: boolean; readonly ridingHorse?: boolean; /** The view turns with me; null where there is nothing to turn. */ readonly behindMe: boolean | null; /** false: this computer cannot show 3D. */ readonly loading3d?: boolean; readonly has3d: boolean }
 
 export interface Furnish {
   readonly room: string; readonly kinds: readonly { readonly id: string; readonly name: string }[]; readonly kind: string; readonly find: string;
@@ -175,4 +175,4 @@ export interface DeviceSettings {
 export interface DeviceChoice { readonly id: string; readonly name: string }
 export interface Account { readonly signInName: string; readonly google: boolean; readonly mayInstall: boolean }
 export interface FreeDesk { readonly id: string; readonly zoneId: string; readonly name: string; readonly team?: string }
-export interface MissedEntry { readonly id: string; readonly atMs: number; readonly text: string; readonly sub?: string; readonly person?: string; readonly picture?: string | null; readonly icon?: "wave" | "bell" | "letter" | "desk" | "people" }
+export interface MissedEntry { readonly chat?: string; readonly id: string; readonly atMs: number; readonly text: string; readonly sub?: string; readonly person?: string; readonly picture?: string | null; readonly icon?: "wave" | "bell" | "letter" | "desk" | "people" }

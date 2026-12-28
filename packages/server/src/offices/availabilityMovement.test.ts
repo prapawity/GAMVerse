@@ -65,7 +65,7 @@ test("actual room ticks use parsed zones and indexed seats, recheck occupancy an
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
 });
 
-test("parsed room zones preserve overlaps, exit hysteresis and locked entry after accepted edits", async () => {
+test("parsed room zones preserve overlaps, strict voice boundaries and locked entry after accepted edits", async () => {
   const room = new OfficeRoom();
   mock.method(room, "setMetadata", async () => {});
   mock.method(room, "setFixedTimestep", () => {});
@@ -87,13 +87,12 @@ test("parsed room zones preserve overlaps, exit hysteresis and locked entry afte
     const player = new PlayerState(); player.presence = "online";
     room.state.players.set(SESSION_ID, player);
     internals.mapConfig = new Proxy({}, { get() { throw new Error("hot-path zone normalization"); } });
-    let previous: string | undefined;
     for (const x of [0, 2.3, 2.6, 4.3, 4.6, 0]) {
       player.x = x; player.z = 0;
-      const expected = roomLayoutZoneAt(player, config, previous)?.id;
+      const expected = roomLayoutZoneAt(player, config)?.id;
       internals.updatePrivateMembership();
       assert.equal(internals.mediaZoneBySessionId.get(SESSION_ID)?.id, expected, `x=${x}`);
-      previous = expected;
+
     }
     const edited = { ...config, layout: { ...config.layout, zones: [{ ...zone, x: 15 }] } };
     internals.applyMapConfig(edited, 3);

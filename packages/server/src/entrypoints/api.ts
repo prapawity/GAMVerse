@@ -19,6 +19,7 @@ import { registerVillageEndpoints } from "../http/villageEndpoints.js";
 import { registerOfficeMapEndpoint } from "../http/officeMapEndpoint.js";
 import { registerMeetingReservationEndpoints } from "../http/meetingReservationEndpoints.js";
 import { registerChatThreadEndpoints } from "../http/chatThreadEndpoints.js";
+import { registerChatActivityEndpoint } from "../http/chatActivityEndpoint.js";
 import { chatHistoryEndpoint } from "./chatHistoryEndpoint.js";
 import { accountRoleEndpoint } from "./accountRoleEndpoint.js";
 import { accountSuspensionEndpoint } from "./accountSuspensionEndpoint.js";
@@ -523,6 +524,7 @@ function configureApi() {
       registerHelpContactEndpoint(app);
   registerShareLinkEndpoints(app);
   registerChatThreadEndpoints(app);
+  registerChatActivityEndpoint(app);
   app.get("/offices/:officeId/chat", chatHistoryEndpoint);
   app.get("/health/live", (_request: AuthRequest, response: AuthResponse) => response.json({ status: "ok", service: "api" }));
   app.get("/health/ready", async (_request: AuthRequest, response: AuthResponse) => {

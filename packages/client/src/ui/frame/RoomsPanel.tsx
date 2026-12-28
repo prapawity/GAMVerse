@@ -1,27 +1,29 @@
 import "./compactBooking.css";
-import { MEETING_RESERVATION_MAX_TITLE_CHARS } from "@gammyverse/shared";
+import "./socialPanels.css";
+import { IconButton } from "../kit/IconButton";
+import { isMeetingReservationTitle } from "@gammyverse/shared";
 import { defaultMeetingTitle } from "../meetings/invitationText";
 import { useBookingInvitation } from "./BookingInvitation";
+import { BookingDate, BookingTimeFields, BookingTopicField } from "./BookingFields";
 import { compactBookingOrder } from "./roomEntry";
-import { CompactBookingConfirmation, CompactBookingFooter, CompactBookingRoom, CompactBookingSelect } from "./CompactBookingPlan";
+import { CompactBookingConfirmation, CompactBookingFooter, CompactBookingRoom, CompactBookingSchedule, CompactBookingSelect } from "./CompactBookingPlan";
 import { useState, type ReactNode } from "react";
 import { useShownSettings } from "../../settings/browserSettings";
 import { useWords } from "../words/useWords";
-import { Button, Choice, Icon, ListRow, Pages, Panel, Question, StateIcon, StateNote } from "../kit";
-import { clock, dayWords, isSameDay, MINUTE_MS, nextDay, startOfDay } from "./clock";
-import { useFrame, useMainPlace, useRoom, useWishes } from "./frameContext";
+import { Button, Icon, ListRow, Pages, Panel, Question, StateIcon, StateNote } from "../kit";
+import { clock, dayWords, isSameDay, MINUTE_MS, startOfDay } from "./clock";
+import { useFrame, useRoom, useWishes } from "./frameContext";
 import type { Appointment, BookableRoom, Span } from "./frameState";
 import { PlacesPanel, RoomsTabs } from "./PlacesPanel";
+import { TodayPanel } from "./TodayPanel";
 import { MyRoom } from "./SmallPanels";
 import { useSafePress } from "./frameSteps";
-import { chooseStart, DAY_FROM_H, DAY_TO_H, dayEnd, dayStart, keepStart, LENGTHS_MIN, moveStart, nextWorkDay, offersNow, onLine, roomNow, whyNotBook, type Start, type StartAsk } from "./roomTimes";
+import { chooseStart, DAY_FROM_H, DAY_TO_H, dayEnd, dayStart, keepStart, LENGTHS_MIN, onLine, roomNow, whyNotBook, type Start, type StartAsk } from "./roomTimes";
 
 const MARK_EVERY_H = 2;
 const HOURS = Array.from({ length: (DAY_TO_H - DAY_FROM_H) / MARK_EVERY_H + 1 }, (_, at) => DAY_FROM_H + at * MARK_EVERY_H);
 /** Where the numbers stand close: the beginning, noon and the end. */
 const FEW_HOURS: ReadonlySet<number> = new Set([DAY_FROM_H, 12, DAY_TO_H]);
-/** Starts that stand side by side; the rest is reached with "Other time". */
-const STARTS_SHOWN = 4;
 const share = (part: number) => `${part * 100}%`;
 
 /** A day and a time in words: "Today 11:00 to 12:00". */
@@ -42,17 +44,15 @@ export function RoomsPanel() {
   const when = useWhen();
   const { language } = useShownSettings();
   const { phone, low } = useRoom();
-  const main = useMainPlace();
   const nowMs = useFrame((state) => state.nowMs);
   const booking = useFrame((state) => state.booking);
   const myName = useFrame((state) => state.me.name);
   const places = useFrame((state) => state.places);
+  const showCurrentRoom = useFrame(state => state.talk === null && Boolean(state.myRoom));
   const [mine, setMine] = useState(false);
   const [walking, setWalking] = useState(booking.initialTab === "walk");
   const [roomId, setRoomId] = useState<string | null>(null);
   const [length, setLength] = useState<number>(LENGTHS_MIN[1]);
-  const [other, setOther] = useState(false);
-  const [otherDay, setOtherDay] = useState(false);
   const [about, setAbout] = useState("");
   const [kept, setKept] = useState<Start | null>(null);
   /** A booking that I have seen; from then on the panel is ready for the next one. */
@@ -70,83 +70,57 @@ export function RoomsPanel() {
   const span: Span | null = start.fromMs === null ? null : { fromMs: start.fromMs, toMs: start.fromMs + lengthMs };
   const safely = useSafePress(`${room?.id} ${start.fromMs} ${lengthMs}`);
 
-  const today = isSameDay(dayMs, nowMs);
-  const workDay = nextWorkDay(nowMs);
-  const narrow = phone || low;
-  const anew = () => { if (done) { setSeen(done.id); setKept(null); setAbout(""); setOther(false); } };
-  const seeDay = (next: number) => { setKept(null); setOther(false); wishes.seeDay(startOfDay(next)); };
+  const anew = () => { if (done) { setSeen(done.id); setKept(null); setAbout(""); } };
+  const seeDay = (next: number) => { setKept(null); wishes.seeDay(startOfDay(next)); };
   const chooseRoom = (next: BookableRoom) => { setRoomId(next.id); wishes.markRoom(next.id); };
   const startAt = (fromMs: number) => setKept(chooseStart(start, ask, fromMs));
   const close = () => { wishes.markRoom(null); wishes.open(null); };
   const defaultTitle = defaultMeetingTitle(myName, language);
-  const book = () => safely(() => { if (span && room) wishes.book({ ...span, room: room.id, about: about.trim() || defaultTitle, people: 1 }); });
+  const invalidTopic = !isMeetingReservationTitle(about.trim() || defaultTitle);
+  const book = () => safely(() => { if (!booking.busy && !invalidTopic && span && room && !whyNotBook(room, span, nowMs)) wishes.book({ ...span, room: room.id, about: about.trim() || defaultTitle, people: 1 }); });
 
-  const tabs = <RoomsTabs places={walking} onChoose={setWalking} />;
-  if (walking) return <PlacesPanel tabs={tabs} onClose={close} />;
+  const appointments = useFrame(state => state.open === "today");
+  const chooseTab = (places: boolean) => {
+    setWalking(places);
+    if (appointments) wishes.open("rooms", places ? "walk" : "book");
+  };
+  const tabs = <RoomsTabs places={walking} appointments={appointments} onChoose={chooseTab} />;
   if (mine) return <MyBookings onBack={() => setMine(false)} onClose={close} />;
-  const myBookings = <Button wide={phone} icon="clock" word={say("rooms.mine")} onPress={() => { anew(); setMine(true); }} />;
+  const myBookings = <IconButton icon="clock" word={say("rooms.mine")} onPress={() => { anew(); setMine(true); }} />;
+  if (appointments || walking) return <Panel width="wide" staysOpen title={say("rooms.title")} beside={myBookings} tabs={tabs} onClose={close}>
+    {appointments ? <TodayPanel /> : <PlacesPanel />}
+  </Panel>;
   if (done) return <Booked key={done.id} done={done} onClose={close} onAnother={anew} myBookings={myBookings} />;
 
-  const why = whyNotBook(room, span);
-  const offers = offersNow(start, ask).slice(0, STARTS_SHOWN);
+  const why = whyNotBook(room, span, nowMs);
   const moved = start.moved && !why && <span className="f-moved" role="status"><Icon name="warn" />{say(start.moved.why === "taken" ? "rooms.wasTaken" : "rooms.wasPassed", { time: clock(start.moved.fromMs) })}</span>;
-  const button = <Button wide={narrow} kind={main === "panel" ? "main" : "quiet"} icon="tick" word={say("rooms.bookThis")} busy={booking.busy} stopped={why !== null} onPress={book} />;
-  const chosenTime = span && !why ? `${when.day(dayMs)} ${when.span(span)}` : why ? say(why) : "";
-  const walkThere = room && <Button wide={narrow} icon="walk" word={say("rooms.walkThere")} onPress={() => wishes.goToRoom(room.id)} />;
-  const foot = room && (narrow
-    ? <CompactBookingFooter room={room.name} time={span && !why ? `${when.day(dayMs)} ${clock(span.fromMs)}–${clock(span.toMs)}` : chosenTime} timeIsSpan={false}>{button}</CompactBookingFooter>
-    : <><span className="f-booking-summary"><strong>{room.name}</strong><br />{chosenTime}{moved}</span>{walkThere}{button}</>);
+  const button = <Button wide kind="main" icon="tick" word={say("rooms.bookThis")} busy={booking.busy} stopped={why !== null || invalidTopic} onPress={book} />;
+  const chosenTime = span ? `${when.day(dayMs)} ${when.span(span)}` : why ? say(why) : "";
+  const foot = room && <CompactBookingFooter room={room.name} time={span ? `${when.day(dayMs)} ${clock(span.fromMs)}–${clock(span.toMs)}` : chosenTime} timeIsSpan={false}>{button}</CompactBookingFooter>;
 
-  return <Panel width="wide" staysOpen title={say("rooms.title")} beside={phone ? undefined : myBookings} onClose={close} foot={foot}>
-    {tabs}
-    <div className={narrow ? "f-booking-plan f-compact-booking" : "f-booking-plan"}>
-      <Choice<string> name={say("rooms.anotherDay")} value={otherDay ? "other" : today ? "today" : isSameDay(dayMs, workDay) ? "next" : "other"}
-        onChoose={(value) => { setOtherDay(value === "other"); seeDay(value === "today" ? nowMs : value === "next" ? workDay : nextDay(workDay)); }}
-        answers={[
-          { value: "today", word: narrow ? say("rooms.today") : `${say("rooms.today")} ${dayWords(nowMs, language, "short")}` },
-          { value: "next", word: dayWords(workDay, language, "short") },
-          { value: "other", word: say("rooms.anotherDay") },
-        ]} />
-      {(otherDay || !(today || isSameDay(dayMs, workDay))) && <div className="f-stepper">
-        <Button icon="left" word={say("rooms.dayBefore")} stopped={today} onPress={() => seeDay(nextDay(dayMs, -1))} />
-        <strong role="status">{dayWords(dayMs, language)}</strong>
-        <Button icon="right" word={say("rooms.dayAfter")} onPress={() => seeDay(nextDay(dayMs))} />
-      </div>}
+  const errors = <>{why && <p className="k-problem" role="alert"><Icon name="warn" />{say(why)}</p>}{booking.problem && <p className="k-problem" role="alert"><Icon name="warn" />{booking.problem}</p>}</>;
+  const schedule = <div className="f-room-timeline">
+    <h3>{say("rooms.scheduleAll")}</h3>
+    <div className="f-hours" aria-hidden="true">{HOURS.map((hour, at) => FEW_HOURS.has(hour) && <span key={hour} style={{ left: share(at / (HOURS.length - 1)) }}>{String(hour).padStart(2, "0")}:00</span>)}</div>
+    {rooms.map(one => <RoomLine key={one.id} room={one} dayMs={dayMs} nowMs={nowMs} mine={one === room ? span : null} onPress={() => chooseRoom(one)} />)}
+    <div className="f-key" aria-hidden="true"><span><i />{say("rooms.free")}</span><span className="is-taken"><i />{say("rooms.taken")}</span><span className="is-mine"><i />{say("rooms.yourTime")}</span></div>
+  </div>;
+  return <Panel width="wide" staysOpen title={say("rooms.title")} beside={myBookings} tabs={tabs} onClose={close} foot={foot}>
+    <div className="f-booking-plan f-compact-booking">
       {booking.rooms.state !== "ready" ? <StateNote state={booking.rooms.state} onTryAgain={() => wishes.seeDay(dayMs)} />
         : !room ? <StateNote state="empty" title={say("rooms.none")} text={say("rooms.noneHelp")} />
-        : <>
+        : <fieldset className="f-booking-fields" disabled={booking.busy}>
+          <legend className="k-heard-only">{say("rooms.book")}</legend>
           <CompactBookingSelect rooms={rooms} room={room} choose={chooseRoom} />
-          {narrow && moved}
-          {why === "rooms.chooseTime" && <p className="k-problem" role="alert"><Icon name="warn" />{say(why)} {offers.length ? say("rooms.freeStarts") : say("rooms.noFreeStarts")}</p>}
-          {booking.problem && <p className="k-problem" role="alert"><Icon name="warn" />{booking.problem}</p>}
-          {other && span && <div className="f-line"><span>{say("rooms.start")}</span>
-            <div className="f-stepper">
-              <Button icon="left" word={say(narrow ? "rooms.earlierShort" : "rooms.earlier")} onPress={() => startAt(moveStart(span.fromMs, -1, dayMs, nowMs, lengthMs))} />
-              <strong role="status">{clock(span.fromMs)}</strong>
-              <Button icon="right" word={say(narrow ? "rooms.laterShort" : "rooms.later")} onPress={() => startAt(moveStart(span.fromMs, 1, dayMs, nowMs, lengthMs))} />
-            </div>
-          </div>}
-          {span && (!other || why) && offers.length > 0 && <div className="f-line f-starts"><span>{say("rooms.start")}</span>
-            <Choice<number> name={say("rooms.start")} value={span.fromMs} onChoose={(value) => { setOther(value === 0); if (value) startAt(value); }}
-              answers={[...offers.map((at) => ({ value: at, word: clock(at) })), ...(other ? [] : [{ value: 0, word: say("rooms.otherTime") }])]} />
-          </div>}
-          <div className="f-line"><span>{say("rooms.length")}</span>
-            <Choice<number> name={say("rooms.length")} value={length} onChoose={setLength}
-              answers={LENGTHS_MIN.map((minutes) => ({ value: minutes, word: minutes < 60 ? say("rooms.minutes", { count: minutes }) : say("rooms.hours", { count: minutes / 60 }) }))} />
-          </div>
-          <label className="f-line"><span>{say("rooms.about")}</span>
-            <span className="k-field"><input value={about} placeholder={defaultTitle} maxLength={MEETING_RESERVATION_MAX_TITLE_CHARS} onChange={(event) => setAbout(event.target.value)} /></span>
-          </label>
-          {phone && myBookings}
-          {narrow && <CompactBookingRoom room={room} dayMs={dayMs} nowMs={nowMs} chosenTime={chosenTime} />}
-          {narrow && walkThere}
-          {!phone && <>
-            <div className="f-hours" aria-hidden="true">{HOURS.map((hour, at) => (!narrow || FEW_HOURS.has(hour)) && <span key={hour} style={{ left: share(at / (HOURS.length - 1)) }}>{String(hour).padStart(2, "0")}:00</span>)}</div>
-            {rooms.map((one) => <RoomLine key={one.id} room={one} dayMs={dayMs} nowMs={nowMs} mine={one === room ? span : null} onPress={() => chooseRoom(one)} />)}
-            <div className="f-key" aria-hidden="true"><span><i />{say("rooms.free")}</span><span className="is-taken"><i />{say("rooms.taken")}</span><span className="is-mine"><i />{say("rooms.yourTime")}</span></div>
-          </>}
-        </>}
-      <MyRoom />
+          <CompactBookingRoom room={room} dayMs={dayMs} nowMs={nowMs} onWalk={() => wishes.goToRoom(room.id)} />
+          <BookingDate dayMs={dayMs} nowMs={nowMs} choose={seeDay} />
+          {moved}
+          <BookingTimeFields ask={ask} fromMs={span?.fromMs ?? null} length={length} chooseStart={startAt} chooseLength={setLength}
+            invalid={why !== null} error={why || booking.problem ? errors : undefined} />
+          <BookingTopicField value={about} placeholder={defaultTitle} invalid={invalidTopic} change={setAbout} />
+          <CompactBookingSchedule room={room} dayMs={dayMs}>{schedule}</CompactBookingSchedule>
+        </fieldset>}
+      {showCurrentRoom && <details className="f-booking-current"><summary>{say("booking.currentRoom")}</summary><MyRoom /></details>}
     </div>
   </Panel>;
 }

@@ -1,3 +1,4 @@
+import { ACTIVITIES } from "./table/activities";
 import { DIAGNOSTICS } from "./table/diagnostics";
 import { MAINTAINER } from "./table/maintainer";
 import { VILLAGE } from "./table/village";
@@ -22,10 +23,11 @@ import { ROOMS } from "./table/rooms";
 import { SETTINGS } from "./table/settings";
 import { SHARE_LINE } from "./table/shareLine";
 import { SOUND } from "./table/sound";
+import { STATUS } from "./table/status";
 import { STATES } from "./table/states";
 import { STEPS } from "./table/steps";
 import { TALK } from "./table/talk";
 import { VOICE_LINE } from "./table/voiceLine";
 
-export const WORD_PARTS = [DIAGNOSTICS, MAINTAINER, VILLAGE, FRAME, STATES, TALK, PEOPLE, CHAT, ROOMS, SETTINGS, FURNISH, OFFICE, ENTRY, STEPS, NEWS, EDITING, WINDOWS, DOORS, ACCOUNT, LOBBY, VOICE_LINE, SHARE_LINE, SOUND, CHECK] as const;
-export const WORDS = { ...DIAGNOSTICS, ...MAINTAINER, ...VILLAGE, ...FRAME, ...STATES, ...TALK, ...PEOPLE, ...CHAT, ...ROOMS, ...SETTINGS, ...FURNISH, ...OFFICE, ...ENTRY, ...STEPS, ...NEWS, ...EDITING, ...WINDOWS, ...DOORS, ...ACCOUNT, ...LOBBY, ...VOICE_LINE, ...SHARE_LINE, ...SOUND, ...CHECK };
+export const WORD_PARTS = [ACTIVITIES, STATUS, DIAGNOSTICS, MAINTAINER, VILLAGE, FRAME, STATES, TALK, PEOPLE, CHAT, ROOMS, SETTINGS, FURNISH, OFFICE, ENTRY, STEPS, NEWS, EDITING, WINDOWS, DOORS, ACCOUNT, LOBBY, VOICE_LINE, SHARE_LINE, SOUND, CHECK] as const;
+export const WORDS = { ...ACTIVITIES, ...STATUS, ...DIAGNOSTICS, ...MAINTAINER, ...VILLAGE, ...FRAME, ...STATES, ...TALK, ...PEOPLE, ...CHAT, ...ROOMS, ...SETTINGS, ...FURNISH, ...OFFICE, ...ENTRY, ...STEPS, ...NEWS, ...EDITING, ...WINDOWS, ...DOORS, ...ACCOUNT, ...LOBBY, ...VOICE_LINE, ...SHARE_LINE, ...SOUND, ...CHECK };

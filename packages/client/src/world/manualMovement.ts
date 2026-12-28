@@ -22,7 +22,7 @@ type Command = {
 };
 type Walker = Position & {
   lastMoveSeq?: number;
-  rollingChair?: boolean;
+  ridingHorse?: boolean;
   vehicleId?: string;
   sittingPropId?: string;
   presence?: string;
@@ -298,9 +298,10 @@ export class ManualMovement {
     if (!stopped && this.shown && this.presentedAtMs !== null && this.presentedCommand &&
         this.presentedCommand.input.x === this.latest.input.x &&
         this.presentedCommand.input.z === this.latest.input.z &&
+        this.presentedCommand.input.sprint === this.latest.input.sprint &&
         this.presentedCommand.ghost === this.latest.ghost) {
       target = paceManualTarget(this.shown, target, this.latest.input, this.latest.ghost,
-        Boolean(own.rollingChair) && this.footTakeoverSeq === 0, layout, this.world, nowMs - this.presentedAtMs);
+        Boolean(own.ridingHorse) && this.footTakeoverSeq === 0, layout, this.world, nowMs - this.presentedAtMs);
     }
     this.shown = target;
     this.presentedAtMs = nowMs;
@@ -319,6 +320,6 @@ export class ManualMovement {
     });
   }
   private replay(own: Walker, layout: RoomLayout, nowMs: number): Position {
-    return replayManualRuns(this.footTakeoverSeq ? { x: own.x, z: own.z, rollingChair: false } : own, this.trail, layout, this.world!, nowMs, MANUAL_PREDICTION_LIMIT_MS);
+    return replayManualRuns(this.footTakeoverSeq ? { x: own.x, z: own.z, ridingHorse: false } : own, this.trail, layout, this.world!, nowMs, MANUAL_PREDICTION_LIMIT_MS);
   }
 }

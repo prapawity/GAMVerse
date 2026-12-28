@@ -3,6 +3,19 @@ import test from "node:test";
 import { AvatarPortraits, MAX_PORTRAITS } from "./avatarPortraits";
 import type { queueAvatarSnapshot } from "./avatarPortraitSnapshot";
 
+test("the existing map can load portraits after the first 3D visit", () => {
+  const portraits = new AvatarPortraits();
+  const requests: Parameters<typeof queueAvatarSnapshot>[0][] = [];
+  const queue: typeof queueAvatarSnapshot = request => requests.push(request);
+  portraits.get("custom-1");
+  portraits.enableSnapshots(queue);
+  portraits.get("custom-1");
+  portraits.enableSnapshots(queue);
+  assert.equal(portraits.revision, 1);
+  assert.equal(requests.length, 1);
+  portraits.dispose();
+});
+
 test("atlas budget includes pending snapshots, so a crowded scene cannot keep rebuilding its avatars", () => {
   const requests: Parameters<typeof queueAvatarSnapshot>[0][] = [];
   const portraits = new AvatarPortraits(request => requests.push(request));

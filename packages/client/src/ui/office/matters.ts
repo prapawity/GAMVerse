@@ -34,9 +34,10 @@ const withName = (reason: string, name: string): Said | null => reason === "lock
 export function journeyMatter({ active, news, problem, place }: MattersSource["journey"]): Matter | null {
   if (active) return news?.kind === "walking" && news.person ? { kind: "walkingTo", person: news.person, name: news.person } : { kind: "walking", to: place ?? null };
   if (!news) return null;
+  if (problem && news.kind === "stopped" && news.aim === "restroom" && ["no-way", "no-space", "outside"].includes(news.reason)) return { kind: "trouble", id: "walk", text: ["status.restroomUnavailable"] };
   if (problem) return { kind: "trouble", id: "walk", text: news.kind === "stopped" ? (news.person ? withName(news.reason, news.person) : null) ?? REASON[news.reason] : [news.kind === "mapChanged" ? "way.mapChanged" : "way.noAnswer"] };
   if (news.kind !== "arrived") return null;
-  return { kind: "news", id: "walk", icon: "tick", text: news.person ? ["way.withPerson", { name: news.person }] : [news.aim === "seat" ? "way.sitting" : "way.there"] };
+  return news.person ? { kind: "news", id: "walk", icon: "tick", text: ["way.withPerson", { name: news.person }] } : null;
 }
 
 /** News about somebody whom I asked to come. */

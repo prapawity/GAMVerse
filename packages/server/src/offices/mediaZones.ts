@@ -65,7 +65,7 @@ export class MediaZones {
 
   private updatePlayerMediaZone(sessionId: string, player: MediaZonePlayer): MediaZoneTransition[] {
     const previous = this.room.mediaZones.get(sessionId) ?? null;
-    const current = player.presence === "online" ? zoneAtWithExitMargin({ x: player.x, z: player.z }, this.room.zones(), previous?.id) : null;
+    const current = player.presence === "online" ? zoneAtWithExitMargin({ x: player.x, z: player.z }, this.room.zones()) : null;
     if (previous?.id === current?.id) return [];
     if (shouldClearHandRaise(previous?.id ?? "", current?.id ?? "", player.presence === "online")) player.handRaised = false;
     const transitions: MediaZoneTransition[] = [];

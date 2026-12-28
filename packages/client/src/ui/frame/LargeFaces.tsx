@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button, Icon } from "../kit";
 import { useWords } from "../words/useWords";
+import { useParticipantPage } from "./useParticipantPage";
 import { largeGrid, type FaceGrid } from "./facePlaces";
-import { MyFace, PersonFace, useShownFaces } from "./Faces";
+import { MyFace, PersonFace } from "./Faces";
 import { useFrame, useRoom, useWishes } from "./frameContext";
 
 /** The people of the talk in place of the map: everybody, or one of them alone. */
@@ -32,9 +33,9 @@ function Everybody() {
     measure();
     return () => watch.disconnect();
   }, [count]);
-  const shown = useShownFaces(grid.places - 1), say = useWords(), wishes = useWishes(), more = count - 1 - shown.length;
+  const { shown, back, next, label, paged } = useParticipantPage(grid.places - 1);
   return <>
     <div ref={box} className="f-large-room" style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))` }}>{shown.map((id) => <PersonFace key={id} id={id} size="large" />)}<MyFace size="large" /></div>
-    {more > 0 && <Button icon="people" word={say("talk.morePeople", { count: more })} onPress={() => wishes.open("talk")} />}
+    {paged && <div className="f-session-actions f-large-pages">{back}{label}{next}</div>}
   </>;
 }

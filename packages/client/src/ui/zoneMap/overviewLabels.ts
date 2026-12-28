@@ -33,8 +33,8 @@ export function overviewLabels(regions: readonly ZoneMapRegion[], pxPerM: number
   const ordered = [...regions].sort((a, b) => labelPriority(a) - labelPriority(b));
   for (const region of ordered) {
     const number = region.teamNumber;
-    if (!meetingNumbers && region.category === "meeting") continue;
-    const text = number ? villageTeamNumber(number) : region.id.startsWith("square-") || region.id.startsWith("cafe-") ? region.label : "";
+    if (region.category === "room" || (!meetingNumbers && number && region.category === "meeting")) continue;
+    const text = number ? villageTeamNumber(number) : region.label;
     if (!text) continue;
     const widthM = (text.length * fontPx * 0.65 + LABEL_PADDING_PX) / pxPerM, heightM = Math.max(LABEL_HEIGHT_PX, fontPx + LABEL_VERTICAL_PADDING_PX) / pxPerM;
     const item = { id: region.id, category: region.category, text, x: region.x, z: region.z, widthM, heightM };
@@ -45,7 +45,7 @@ export function overviewLabels(regions: readonly ZoneMapRegion[], pxPerM: number
     placed.push(item);
   }
   const meetings = regions.filter(region => region.category === "meeting" && region.teamNumber !== undefined);
-  const complete = placed.filter(label => label.category === "meeting").length === meetings.length;
+  const complete = meetings.every(room => placed.some(label => label.id === room.id));
   // Retry once without the meeting numbers so the shared landmarks can use their space.
   return meetingNumbers && !complete ? overviewLabels(regions, pxPerM, fontPx, false) : placed;
 }

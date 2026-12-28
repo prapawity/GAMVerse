@@ -63,6 +63,11 @@ export class Map2dGround {
   private readonly ordered = new Set<string>();
   private overview: Overview | null = null;
 
+  /** Read-only until the next edit. Never expose an overview still being filled. */
+  get completedOverview(): HTMLCanvasElement | null {
+    return this.overview?.plan === this.plan && this.overview?.missing === 0 ? this.overview.canvas : null;
+  }
+
   /** Draws the ground. True while some of it still has to be painted: draw again next frame. */
   draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, layout: GroundSource): boolean {
     if (!this.source || !this.plan || !sameGround(this.source, layout)) { this.source = layout; this.plan = this.pictures.show(withSurroundings(layout)); this.ordered.clear(); }

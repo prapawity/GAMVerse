@@ -354,6 +354,13 @@ function propPlace(p: Map2dProjection, prop: Pick<RoomLayoutProp, "x" | "z" | "e
 export function spritesOfMap(layout: Pick<RoomLayout, "props" | "walls">, from: { x: number; z: number }): SpriteOrder[] {
   const nearest = new Map<string, { order: SpriteOrder; away: number }>(), hung = wallThings(layout);
   for (const prop of layout.props) {
+    if (isCivicForestThicket(prop)) {
+      for (const tree of FOREST_TREES) {
+        const order = spriteOrder(tree.asset, prop.rotation);
+        if (order) nearest.set(spriteKey(order), { order, away: Math.hypot(prop.x - from.x, prop.z - from.z) });
+      }
+      continue;
+    }
     const onWall = hung.get(prop.id), { asset, rotation } = onWall?.shown ?? prop, order = onWall && !onWall.inSight ? undefined : spriteOrder(asset, rotation, isFlatGroundProp(PROP_DEFINITIONS.get(asset), prop.elevation));
     if (!order) continue;
     const key = spriteKey(order), away = Math.hypot(prop.x - from.x, prop.z - from.z), known = nearest.get(key);
@@ -389,7 +396,7 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   if (boxModelFor(prop.asset)) {
     const place = propPlace(p, prop), flat = isFlatGroundProp(definition, prop.elevation);
     drawArt(ctx, prop.asset, { ...place, flat, part: "body", motion: propMotion(p, prop.id) });
-    if (prop.interaction) drawInteractionBadge(ctx, place.x, place.y, widthPx, depthPx);
+    if (prop.interaction && !p.overview) drawInteractionBadge(ctx, place.x, place.y, widthPx, depthPx);
     return;
   }
   const ground = worldToScreen(p, prop);
@@ -403,7 +410,7 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   if (!tallLandmark) ctx.rotate(-prop.rotation);
   ctx.lineWidth = OUTLINE_WIDTH_PX;
   if (drawCivicSurface(ctx, prop, widthPx, depthPx)) { ctx.restore(); return; }
-  const useCompactLod = map2dPropUsesCompactLod(prop.id, Math.max(widthPx, depthPx));
+  const useCompactLod = map2dPropUsesCompactLod(prop.id, Math.max(widthPx, depthPx), !p.overview);
   // Trees and poles are read by their upright silhouette in this oblique map.
   // A footprint-fitted top-down/model thumbnail turns them into flat tiles when
   // zoomed out, so keep their landmark LOD at every zoom level.
@@ -421,5 +428,5 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
     PROP_DRAWERS[kind](ctx, detailVisible);
   }
   ctx.restore();
-  if (prop.interaction) drawInteractionBadge(ctx, screen.x, screen.y, widthPx, depthPx);
+  if (prop.interaction && !p.overview) drawInteractionBadge(ctx, screen.x, screen.y, widthPx, depthPx);
 }

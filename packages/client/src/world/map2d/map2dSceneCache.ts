@@ -33,6 +33,11 @@ export type StandingScene = { props: readonly RoomLayoutProp[]; layout: RoomLayo
 /** What moves or changes in this frame. `instead`: things that are drawn differently now, by the ones in `items`. */
 export type LivingScene = { items: readonly SceneItem[]; instead: ReadonlySet<string>; people: readonly Map2dActorPoint[] };
 
+/** The same static pass, whether drawing a part of the local cache or a batch of the whole office. */
+export function drawStanding(ctx: CanvasRenderingContext2D, view: Map2dProjection, items: readonly SceneItem[], doors: DoorProgress): void {
+  for (const item of items) item.draw(ctx, view, NOBODY, doors);
+}
+
 export class Map2dSceneCache {
   private canvas: HTMLCanvasElement | null = null;
   /** The view that the picture shows, larger than the screen by the margin. */
@@ -168,7 +173,7 @@ export class Map2dSceneCache {
     if (!this.boxes.length && !all) this.measure();
     for (const part of parts) {
       const items = all ? this.items : this.within(metresOf(view, part));
-      clipped(ctx, view, part, () => { ctx.clearRect(0, 0, view.widthPx, view.heightPx); for (const item of items) item.draw(ctx, view, NOBODY, this.doors); });
+      clipped(ctx, view, part, () => { ctx.clearRect(0, 0, view.widthPx, view.heightPx); drawStanding(ctx, view, items, this.doors); });
     }
     if (all) this.measure();
   }

@@ -17,6 +17,8 @@ export type Map2dProjection = {
   dpr: number;
   /** Height of the ground, on maps that have hills, steps or ponds. */
   heightAt?: GroundHeight;
+  /** Static navigation picture, without action badges or changes to the live zoom history. */
+  overview?: boolean;
   minPxPerM?: number;
 };
 

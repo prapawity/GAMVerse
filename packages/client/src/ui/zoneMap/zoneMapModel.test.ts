@@ -206,3 +206,11 @@ test("overflow and hand-written desk IDs stay in their physical team house", asy
   )!;
   assert.equal(sign.labels?.en, "Meeting 07");
 });
+
+test("room names that fit get paper on paired maps too, without displacing a team number", async () => {
+  const { overviewLabels } = await import("./overviewLabels");
+  const hall = { x: 0, z: 0, width: 30, depth: 8, seats: [], id: "atrium", category: "common" as const, label: "Atrium" };
+  const team = { ...hall, id: "team-1", teamNumber: 1, category: "team" as const };
+  assert.deepEqual(overviewLabels([hall, team], 4).map(label => label.text), ["01"]);
+  assert.deepEqual(overviewLabels([hall, { ...team, z: 25 }], 4).map(label => label.text), ["01", "Atrium"]);
+});

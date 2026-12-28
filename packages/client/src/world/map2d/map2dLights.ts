@@ -1,3 +1,4 @@
+import { artCanvas } from "./artCanvas";
 import { artModelDef, lightPoolOf, type RoomLayoutProp } from "@gammyverse/shared";
 import { quarterTurn, reachOf, type ArtReach } from "./artSprites";
 import { blit, type Picture } from "./spriteCanvas";
@@ -11,7 +12,7 @@ function poolOf(asset: string) {
   if (known !== undefined) return known;
   const def = artModelDef(asset), pool = def ? lightPoolOf(def) : null;
   if (!pool) { pools.set(asset, null); return null; }
-  const canvas = document.createElement("canvas");
+  const canvas = artCanvas();
   canvas.width = pool.width; canvas.height = pool.height;
   const ctx = canvas.getContext("2d")!, image = ctx.createImageData(pool.width, pool.height);
   pool.alpha.forEach((alpha, i) => image.data.set([(pool.colour >> 16) & 255, (pool.colour >> 8) & 255, pool.colour & 255, Math.round(alpha * 255)], i * 4));

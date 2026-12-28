@@ -38,6 +38,7 @@ import type { SendProblem } from "../social/chatDrafts";
 import { useOfficeDirectory } from "../workspace/useOfficeDirectory";
 import { useWords } from "../words/useWords";
 import { sayer } from "../words/words";
+import { OfficePictureProvider } from "../zoneMap/useOfficePicture";
 import { MiniMapPicture } from "../zoneMap/MiniMapPicture";
 import { ZoneMapPicture } from "../zoneMap/ZoneMapPicture";
 import { missedOf } from "./activity";
@@ -221,8 +222,8 @@ export function OfficeStage(props: OfficeStageProps) {
   const views = useMemo(() => ({
     camera: (person: string) => <CameraPicture shelf={shelf} person={person.toLocaleLowerCase()} mirrored={person === me} />, shared: () => <SharedPicture shelf={shelf} />, myScreen: () => <MyScreenPicture shelf={shelf} />, trialCamera: () => <TrialPicture shelf={shelf} />,
   }), [shelf, me]);
-  return <OfficeFrame store={ui.store} wishes={{...wishes,goToMyDesk:goHome}} drafts={chat.drafts} editing={props.editing}
-    views={{ ...views, ...furnishing.views, map: props.map, speech: props.speech, walkPad: props.walkPad, miniMap: () => <MiniMapPicture layout={named} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} cameraYawRef={props.look.view === "3d" ? props.displayedCameraYawRef : undefined} destination={journeys.view.destination} />, wholeMap: () => <ZoneMapPicture layout={named} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} destination={journeys.view.destination} onWalkTo={wishes.walkToPlace} /> }} />;
+  return <OfficePictureProvider layout={layout}><OfficeFrame store={ui.store} wishes={{...wishes,goToMyDesk:goHome}} drafts={chat.drafts} editing={props.editing}
+    views={{ ...views, ...furnishing.views, map: props.map, speech: props.speech, walkPad: props.walkPad, miniMap: () => <MiniMapPicture layout={named} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} cameraYawRef={props.look.view === "3d" ? props.displayedCameraYawRef : undefined} destination={journeys.view.destination} />, wholeMap: () => <ZoneMapPicture layout={named} playersRef={props.playersRef} localSessionIdRef={props.mySessionRef} destination={journeys.view.destination} onWalkTo={wishes.walkToPlace} /> }} /></OfficePictureProvider>;
 }
 const NO_ZONES: readonly RoomLayoutZone[] = [], NO_PLACES: readonly WalkablePlace[] = [];
 /** Rooms lie inside of larger places; the smaller one says more. */

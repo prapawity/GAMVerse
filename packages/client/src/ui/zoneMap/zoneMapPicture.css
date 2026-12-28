@@ -3,11 +3,16 @@
 .zone-map-canvas > svg { width: 100%; height: 100%; min-height: 0; cursor: pointer; }
 .zone-map-ground { fill: #39584a; }
 .zone-map-region > .zone-map-footprint { fill: var(--zone); stroke: #14202b; stroke-width: .4; }
+.zone-map-region.is-picture > .zone-map-footprint { fill: none; stroke: var(--zone); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.zone-map-region > .zone-map-footprint-edge { fill: none; stroke: #14202b; stroke-width: 3px; vector-effect: non-scaling-stroke; }
 .zone-map-region > .zone-map-seat { fill: #fff; fill-opacity: .75; stroke: #3f6d94; stroke-width: .2; }
-.zone-map-label { fill: #10202c; font-family: var(--font); font-weight: 700; paint-order: stroke; stroke: #ffffffd9; stroke-width: .6px; }
-.zone-map-me > circle { fill: #c62828; fill-opacity: .3; }
-.zone-map-me > .zone-map-me-dot { fill: #c62828; fill-opacity: 1; stroke: #fff; stroke-width: .6; }
+.zone-map-people > path { fill: none; stroke: #14202b; stroke-width: 8px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.zone-map-people > path + path { stroke: #ffd54a; stroke-width: 5px; }
+.zone-map-me > path { fill: #c62828; stroke: #fff; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.zone-map-north > circle { fill: #10202c; stroke: #fff; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.zone-map-north > text { fill: #fff; font-family: var(--font); font-weight: 700; }
 .zone-map-goal { fill: none; stroke: #c62828; stroke-width: 3px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.zone-map-goal.is-edge { stroke: #fff; stroke-width: 6px; }
 .zone-map-legend { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin: 0; padding: var(--s2) var(--s3); background: var(--frame); color: var(--on-frame); list-style: none; }
 .zone-map-legend > li { display: inline-flex; align-items: center; gap: var(--s2); }
 .zone-map-legend i { width: 1.1em; height: 1.1em; border: 1px solid #fff; border-radius: 3px; background: var(--zone); }
@@ -17,7 +22,7 @@
 .zone-map.is-paired { display: flex; flex-direction: column; height: 100%; overflow: auto; }
 .zone-map.is-paired .zone-map-canvas { flex: 1 0 var(--overview-min-height); }
 .zone-map.is-paired .zone-map-legend { flex: 0 0 auto; }
-.zone-map-number > rect { fill: #f3f6fc; stroke: #14202b; stroke-width: .5; }
+.zone-map-number > rect { fill: #f3f6fc; stroke: #14202b; stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .zone-map-number > text { fill: #10202c; font-family: var(--font); font-weight: 700; }
 .zone-map-number.zone-map-meeting > rect, .zone-map.is-paired .zone-map-meeting > .zone-map-footprint { stroke-dasharray: 1.5 1; }
 .zone-map.is-paired .zone-map-legend .zone-map-meeting { border: 2px dashed #fff; border-radius: 50%; }

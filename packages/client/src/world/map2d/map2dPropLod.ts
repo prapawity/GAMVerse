@@ -5,7 +5,8 @@ const COMPACT_PROP_INITIAL_PX = 14;
 const compactByPropId = new Map<string, boolean>();
 
 /** Keep the small-detail LOD from flapping when zoom rests around its boundary. */
-export function map2dPropUsesCompactLod(propId: string, footprintPx: number): boolean {
+export function map2dPropUsesCompactLod(propId: string, footprintPx: number, remember = true): boolean {
+  if (!remember) return footprintPx < COMPACT_PROP_INITIAL_PX;
   const previous = compactByPropId.get(propId);
   const compact = previous === undefined
     ? footprintPx < COMPACT_PROP_INITIAL_PX

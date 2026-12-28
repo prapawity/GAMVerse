@@ -1,6 +1,7 @@
 import * as THREE from "three";
+import { wallPlan } from "./wallPlan";
 import {
-  ART_VOXELS_PER_M, doorLeaves, doorPaint, groundHeight, SEE_THROUGH, standingLevel, WALL_REACH_M, WALL_LOOKS, WALL_REPEAT_PX, wallPieces, withShipWindows,
+  ART_VOXELS_PER_M, doorPaint, SEE_THROUGH, standingLevel, WALL_REACH_M, WALL_LOOKS, WALL_REPEAT_PX, withShipWindows,
   type DoorLeaf, type GroundHeight, type RoomLayout, type WallFace, type WallPaint, type WallPiece,
 } from "@gammyverse/shared";
 import type { FadingThing } from "../camera/cameraOcclusion";
@@ -35,8 +36,9 @@ export class MapWalls3d {
   private readonly heightAt: GroundHeight;
 
   constructor(layout: RoomLayout, private readonly offset: { x: number; z: number }) {
-    this.heightAt = groundHeight(layout);
-    const pieces = wallPieces(layout), leaves = doorLeaves(layout), isGlass = (piece: WallPiece) => !piece.post && Boolean(WALL_LOOKS[piece.front.finish].glass);
+    const { pieces, leaves, heightAt } = wallPlan(layout);
+    this.heightAt = heightAt;
+    const isGlass = (piece: WallPiece) => !piece.post && Boolean(WALL_LOOKS[piece.front.finish].glass);
     this.root.name = "Walls and doors";
     const solid = this.batch(pieces.filter((piece) => !isGlass(piece)), leaves), glass = this.batch(pieces.filter(isGlass), []);
     if (glass) glass.castShadow = false;

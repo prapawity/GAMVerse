@@ -48,8 +48,8 @@ export function planVillage(needs: VillageNeeds): VillagePlan {
 const besideGarden = ({ x, width }: Area): [west: number, east: number] => [x - (width + GARDEN_M.gap) / 2, x + (width + GARDEN_M.gap) / 2];
 
 /** The shared rooms that everybody needs come first, so that they stand nearest to the square, then the houses of the first teams. Other shared rooms, gardens and greens follow between the houses of later teams, or around the village when there are no more. */
-function itemsOf({ teamCount, peoplePerTeam, sharedWidths, variant }: VillageNeeds, { teamsPerPark, teamsPerGreen }: Detail, pick: SeededPick): RowItem[] {
-  const { width, depth } = variant ? teamCompoundSize(peoplePerTeam) : teamHouseSize(peoplePerTeam), shared = sharedWidths.map((wide, index): RowItem => ({ kind: "shared", index, width: wide, depth: SHARED_HOUSE_DEPTH_M })), items = shared.slice(0, FIRST_SHARED), open: RowItem[] = [], later = shared.slice(FIRST_SHARED);
+function itemsOf({ teamCount, peoplePerTeam, sharedWidths, sharedSizes, teamSize, variant }: VillageNeeds, { teamsPerPark, teamsPerGreen }: Detail, pick: SeededPick): RowItem[] {
+  const { width, depth } = teamSize ?? (variant ? teamCompoundSize(peoplePerTeam) : teamHouseSize(peoplePerTeam)), shared = sharedWidths.map((wide, index): RowItem => ({ kind: "shared", index, width: sharedSizes?.[index]?.width ?? wide, depth: sharedSizes?.[index]?.depth ?? SHARED_HOUSE_DEPTH_M })), items = shared.slice(0, FIRST_SHARED), open: RowItem[] = [], later = shared.slice(FIRST_SHARED);
   for (let index = 0; index < teamCount; index += 1) {
     items.push({ kind: "team", index, width, depth });
     if (index % teamsPerGreen === GREEN_AFTER && teamCount >= GREENS_FROM_TEAMS) (index * peoplePerTeam < EARLY_PEOPLE ? items : open).push({ kind: "green", index, ...GREEN_M });

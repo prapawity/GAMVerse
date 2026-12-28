@@ -1,5 +1,6 @@
 import { DEFAULT_MAP_SIZE_M, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { withSurroundings } from "./groundBeyond";
+import { isTownLayout } from "../city/cityBackdrop";
 
 // A forest that reaches the border of a painted map does not end there in a straight line: its trees are repeated beyond
 // the border as in a mirror, fewer and fewer. They are only painted, and nobody can walk there.
@@ -34,6 +35,7 @@ function beyondBorder(layout: RoomLayout): RoomLayoutProp[] {
 const treesByLayout = new WeakMap<RoomLayout, readonly RoomLayoutProp[]>();
 /** The trees beyond the border of this map. Maps without painted ground have none. */
 export function treesBeyond(layout: RoomLayout): readonly RoomLayoutProp[] {
+  if (isTownLayout(layout)) return [];
   let trees = treesByLayout.get(layout);
   if (!trees) treesByLayout.set(layout, (trees = layout.ground ? beyondBorder(layout) : []));
   return trees;

@@ -9,7 +9,7 @@ test("the preview uses actual paired house floors and real meeting capacities, w
   const preview = officeLayoutPreview(layout);
   assert.equal(preview.desks, 140);
   assert.equal(preview.square, layout.zones.find(zone => zone.id === "square-1"));
-  assert.equal(preview.paths.filter(path => path.id.endsWith("-table-entry")).length, 10);
+  assert.equal(layout.doors.filter(door => /^team-\d+-meeting-door$/.test(door.id)).length, 10);
   assert.ok(preview.paths.some(path => path.id.startsWith("ground-")));
   assert.ok(!preview.paths.some(path => path.id.startsWith("beach-") || /^team-\d+-rug/.test(path.id)));
   for (const path of preview.paths) {

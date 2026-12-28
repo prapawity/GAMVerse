@@ -41,13 +41,13 @@ test("each map kind renders its current limit and the actual minimum in both lan
     for (const language of ["en", "th"] as const) {
       personSettings.change({ language });
       const say = sayer(language);
-      for (const kind of ["village", "campus", "campus-empty"] as const) {
+      for (const kind of ["village", "town", "campus-empty"] as const) {
         const html = renderToStaticMarkup(React.createElement(CreateOfficeDialog, inputs(kind, 100, 1)));
         assert.ok(html.includes(say("create.tooFewTeams", { people: 100, teams: minimumTeamCount(100, kind), most: teamPeopleLimit(kind) })));
         assert.ok(html.includes(say("create.takeTeams", { teams: 7 })), "the recovery action retains the existing suggestion");
         assert.match(html, /<footer><button[^>]*aria-disabled="true"/);
         assert.ok(html.includes(say("create.villageHelp", { most: 30 })));
-        assert.ok(html.includes(say("create.campusHelp", { most: 16 })));
+        assert.ok(html.includes(say("create.townHelp")));
         assert.ok(html.includes(say("create.emptyHelp", { most: 16 })));
       }
     }
@@ -59,7 +59,7 @@ test("each map kind renders its current limit and the actual minimum in both lan
 test("a village size stays entered when a campus choice needs more teams", () => {
   const village = renderToStaticMarkup(React.createElement(CreateOfficeDialog, inputs("village", 30, 1)));
   assert.ok(village.includes(sayer("en")("create.fits", { teams: 1, desks: 30 })));
-  for (const kind of ["campus", "campus-empty"] as const) {
+  for (const kind of ["campus-empty"] as const) {
     const html = renderToStaticMarkup(React.createElement(CreateOfficeDialog, inputs(kind, 30, 1)));
     assert.ok(html.includes(sayer("en")("create.tooFewTeams", { people: 30, teams: 2, most: 16 })));
     assert.match(html, /value="Division"/);
@@ -68,22 +68,18 @@ test("a village size stays entered when a campus choice needs more teams", () =>
   }
 });
 
-test("the minimum capacity explains fourteen desks for a small member count in both languages", () => {
-  const previous = personSettings.shown().language;
+test("furnished maps describe private rooms while empty campuses retain their minimum", () => {
+  const previous=personSettings.shown().language;
   try {
-    for (const language of ["en", "th"] as const) {
-      personSettings.change({ language });
-      for (const kind of ["village", "campus", "campus-empty"] as const) {
-        const html = plainWords(renderToStaticMarkup(React.createElement(CreateOfficeDialog, inputs(kind, 20, 10))));
-        assert.ok(html.includes(language === "th"
-          ? kind === "campus-empty" ? "ทุกทีมมีพื้นที่สำหรับโต๊ะอย่างน้อย 14 โต๊ะ และที่นั่งประชุมอย่างน้อย 14 ที่" : "ทุกทีมมีโต๊ะอย่างน้อย 14 โต๊ะ และที่นั่งประชุมอย่างน้อย 14 ที่"
-          : kind === "campus-empty" ? "Each team has space for at least 14 desks and 14 meeting seats." : "Each team has at least 14 desks and 14 meeting seats."), `${kind} in ${language}`);
-        assert.ok(html.includes(plainWords(sayer(language)("create.fits", { teams: 10, desks: 14 }))));
+    for(const language of ["en","th"] as const){
+      personSettings.change({language});
+      for(const kind of ["village","town","campus-empty"] as const){
+        const html=plainWords(renderToStaticMarkup(React.createElement(CreateOfficeDialog,inputs(kind,20,10))));
+        assert.ok(html.includes(plainWords(sayer(language)(kind==="campus-empty"?"create.emptyText":"create.text",{least:14}))));
+        assert.ok(html.includes(plainWords(sayer(language)("create.fits",{teams:10,desks:kind==="campus-empty"?14:2}))));
       }
     }
-  } finally {
-    personSettings.change({ language: previous });
-  }
+  }finally{personSettings.change({language:previous})}
 });
 
 test("an excessive team count shows a fitting correction before creating anything", () => {
@@ -91,7 +87,7 @@ test("an excessive team count shows a fitting correction before creating anythin
   try {
     for (const language of ["en", "th"] as const) {
       personSettings.change({ language });
-      for (const [kind, teams] of [["village", 89], ["campus", 16], ["campus-empty", 16]] as const) {
+      for (const [kind, teams] of [["village", 20], ["town", 20], ["campus-empty", 16]] as const) {
         const html = plainWords(renderToStaticMarkup(React.createElement(CreateOfficeDialog, {
           ...inputs(kind, 20, teams + 1), preview: { layout: null, loading: true, failed: false },
         })));
@@ -112,7 +108,7 @@ test("a member count without a fitting campus has no ineffective correction acti
   try {
     for (const language of ["en", "th"] as const) {
       personSettings.change({ language });
-      for (const kind of ["campus", "campus-empty"] as const) {
+      for (const kind of ["campus-empty"] as const) {
         const html = plainWords(renderToStaticMarkup(React.createElement(CreateOfficeDialog, inputs(kind, 1000, 63))));
         assert.ok(html.includes(language === "th" ? "ลดจำนวนสมาชิก" : "Reduce the member count."));
         assert.ok(!html.includes(plainWords(sayer(language)("create.takeTeams", { teams: 63 }))));

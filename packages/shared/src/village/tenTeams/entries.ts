@@ -26,7 +26,16 @@ export function tenTeamVillageEntries(layout: EntryLayout): TenTeamVillageEntry[
   const insideDoor = (id: string, belongs: (point: Position) => boolean): Position | undefined => {
     const door = layout.doors!.find((door) => door.id === id);
     const wall = layout.walls!.find((wall) => wall.id === door?.wallId);
-    if (!door || !wall || wall.axis !== "horizontal") return;
+    if (!door || !wall) return;
+    if (wall.axis === "vertical") {
+      const direction = id.endsWith("-1") ? 1 : -1;
+      const outside = { x: wall.x - direction * ENTRY_OUTSIDE_M, z: wall.z + door.offset };
+      for (const depthM of ENTRY_DEPTHS_M) {
+        const point = { x: wall.x + direction * depthM, z: outside.z };
+        if (belongs(point) && isPositionWalkable(point, world) && walkGridLineFree(grid, outside, point)) return point;
+      }
+      return;
+    }
     const outside = { x: wall.x + door.offset, z: wall.z + ENTRY_OUTSIDE_M };
     for (const depthM of ENTRY_DEPTHS_M)
       for (const sideM of ENTRY_SIDES_M) {
@@ -43,8 +52,8 @@ export function tenTeamVillageEntries(layout: EntryLayout): TenTeamVillageEntry[
       (point) =>
         houseFloors.some((floor) => inside(point, floor)) &&
         !layout.zones.some((zone) => (zone.kind === "meeting" || zone.kind === "private") && inside(point, zone, world.playerRadius)),
-    );
-    const meetingEntry = room ? insideDoor(`${teamId}-table-door-s`, (point) => inside(point, room)) : undefined;
+    ) ?? insideDoor(`${teamId}-entrance--1`, (point) => houseFloors.some(floor => inside(point, floor)) && !layout.zones.some(zone => (zone.kind === "private" || zone.kind === "meeting") && inside(point, zone, world.playerRadius)));
+    const meetingEntry = room ? (insideDoor(`${teamId}-table-door-s`, (point) => inside(point, room)) ?? insideDoor(`${teamId}-meeting-door`, (point) => inside(point, room))) : undefined;
     const teamName = teamHouseName(teamId, room, tenTeamDeskZones(layout, teamId), true);
     return deskEntry
       ? [{ teamId, teamName, deskEntry, meetingId: room?.id ?? `${teamId}-table`, ...(meetingEntry ? { meetingEntry } : {}) }]

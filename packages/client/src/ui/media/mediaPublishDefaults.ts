@@ -23,6 +23,20 @@ export const CAMERA_SIMULCAST_LAYERS = [
 export const CAMERA_DEGRADATION_PREFERENCE = "balanced" as const;
 export const SCREEN_DEGRADATION_PREFERENCE = "maintain-resolution" as const;
 
+/**
+ * Music and film of a shared tab, in stereo. The defaults above are made for voices: 48 kbit/s, nothing sent while it is
+ * quiet, which cuts into soft passages, and every packet twice.
+ */
+export const SCREEN_SOUND = { audioPreset: { maxBitrate: 128_000 }, dtx: false, red: false } as const;
+
+/** More pixels than this for each CSS pixel are not worth their bandwidth in a moving picture. */
+const MAX_PICTURE_DENSITY = 2;
+/**
+ * How many pixels of a camera or a shared screen to ask for, for each CSS pixel of the place where it is shown. Without it
+ * LiveKit asks for one, also on a screen that has two: faces and text arrive in half the size and look soft.
+ */
+export const pictureDensity = (devicePixelRatio: number | undefined): number => Math.min(MAX_PICTURE_DENSITY, Math.max(1, devicePixelRatio || 1));
+
 type VideoPresetCtor<T> = new (width: number, height: number, maxBitrate: number, maxFramerate: number) => T;
 
 /** Room publishDefaults; `VideoPreset` is livekit-client's class, passed in so this module stays SDK-free for tests. */

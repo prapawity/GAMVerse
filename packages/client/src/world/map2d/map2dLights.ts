@@ -1,5 +1,5 @@
 import { artModelDef, lightPoolOf, type RoomLayoutProp } from "@gammyverse/shared";
-import { quarterTurn } from "./artSprites";
+import { quarterTurn, reachOf, type ArtReach } from "./artSprites";
 import { blit, type Picture } from "./spriteCanvas";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 
@@ -25,6 +25,12 @@ function poolOf(asset: string) {
 export function throwsLight(prop: Pick<RoomLayoutProp, "asset" | "rotation">): boolean {
   const light = poolOf(prop.asset);
   return Boolean(light && (light.originY >= 0 || quarterTurn(prop.rotation) === 0));
+}
+
+/** How far the light of a prop reaches around it, in metres. */
+export function lightReach(asset: string): ArtReach | undefined {
+  const light = poolOf(asset);
+  return light ? reachOf([light]) : undefined;
 }
 
 export function drawPropLight(ctx: CanvasRenderingContext2D, p: Map2dProjection, prop: Pick<RoomLayoutProp, "asset" | "x" | "z">): void {

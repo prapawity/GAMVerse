@@ -72,7 +72,8 @@ function cutOut(ctx: CanvasRenderingContext2D, p: Map2dProjection, { left, botto
   ctx.clip("evenodd");
 }
 
-type Wrap = <Args extends unknown[]>(draw: (...args: Args) => void) => (...args: Args) => void;
+type Draw<Args extends unknown[]> = (ctx: CanvasRenderingContext2D, p: Map2dProjection, ...args: Args) => void;
+type Wrap = <Args extends unknown[]>(draw: Draw<Args>) => Draw<Args>;
 const asItIs: Wrap = (draw) => draw;
 /** What the hills hide of things that stay where they are, by the hills and then by the thing. */
 const hiddenOfThings = new WeakMap<readonly RoomLayoutFloor[], WeakMap<object, HiddenArea[]>>();
@@ -80,7 +81,7 @@ const hiddenOfThings = new WeakMap<readonly RoomLayoutFloor[], WeakMap<object, H
  * Tells for a thing how to draw it so that hills in front of it hide it. Costs nothing on a map without hills.
  * `fixed` is an object that stands for the thing as long as it does not move: then it is worked out only once.
  */
-export function behindHills(ctx: CanvasRenderingContext2D, p: Map2dProjection, floors: readonly RoomLayoutFloor[] | undefined): (thing: StandingThing, fixed?: object) => Wrap {
+export function behindHills(p: Map2dProjection, floors: readonly RoomLayoutFloor[] | undefined): (thing: StandingThing, fixed?: object) => Wrap {
   const { heightAt } = p;
   if (!heightAt || !floors || !hillsOf(floors, heightAt).length) return () => asItIs;
   let known = hiddenOfThings.get(floors);
@@ -89,10 +90,10 @@ export function behindHills(ctx: CanvasRenderingContext2D, p: Map2dProjection, f
     const areas = (fixed && known.get(fixed)) ?? hiddenAreas(floors, heightAt, thing);
     if (fixed) known.set(fixed, areas);
     if (!areas.length) return asItIs;
-    return (draw) => (...args) => {
+    return (draw) => (ctx, to, ...args) => {
       ctx.save();
-      for (const area of areas) cutOut(ctx, p, area);
-      draw(...args);
+      for (const area of areas) cutOut(ctx, to, area);
+      draw(ctx, to, ...args);
       ctx.restore();
     };
   };

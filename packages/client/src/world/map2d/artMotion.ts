@@ -1,6 +1,6 @@
 /** Frames in the loop that all moving parts of the 2D map share. */
 export const ART_LOOP_FRAMES = 12;
-const STEAM_RISE_M = 0.18;
+export const STEAM_RISE_M = 0.18;
 
 /** The frame of one prop: the shared clock shifted by the prop's phase (0..1), so lights do not all pulse together. */
 export const artClockFrame = (tick: number, phase: number) => (((tick + Math.floor(phase * ART_LOOP_FRAMES)) % ART_LOOP_FRAMES) + ART_LOOP_FRAMES) % ART_LOOP_FRAMES;

@@ -24,6 +24,7 @@ import {
 import { isMap2dDrag, pickMap2dPlayer } from "./map2dInput";
 import { Map2dStaticLayer } from "./map2dStaticLayer";
 import { Map2dDetailTiles } from "./map2dDetailTiles";
+import { Map2dSceneCache, onWholePixels } from "./map2dSceneCache";
 import { Map2dGround } from "./map2dGround";
 import { AvatarPortraits } from "./avatarPortraits";
 import { PetCompanions } from "../pets/petCompanion";
@@ -110,6 +111,7 @@ export class Map2dRenderer {
   private readonly overviewLayer = new Map2dStaticLayer();
   private readonly detailTiles = new Map2dDetailTiles();
   private readonly ground = new Map2dGround();
+  private readonly scene = new Map2dSceneCache();
   private detailTilesPending = false;
   private readonly portraits: AvatarPortraits;
   private readonly pets = new PetCompanions();
@@ -417,7 +419,7 @@ export class Map2dRenderer {
   private readonly propIndexes = new WeakMap<readonly RoomLayoutProp[], Map<string, RoomLayoutProp>>();
 
   private drawFrame(state: Map2dFrame): void {
-    const p = this.projection;
+    const p = onWholePixels(this.projection);
     const ctx = this.canvas.getContext("2d");
     if (!ctx) return;
     beginMap2dSpriteFrame({ x: p.widthPx / 2, y: p.heightPx / 2 });
@@ -498,7 +500,7 @@ export class Map2dRenderer {
           editProps: Boolean(state.editProps),
           currentPrivateZoneId: state.currentPrivateZoneId,
           lockedZoneIds: state.lockedZoneIds,
-        }, signs, villageSigns); },
+        }, signs, villageSigns, { cache: this.scene, still: this.scenery, moving: movingVehicleProps }); },
       () => {
         if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.authoritativeLocal ?? (state.localId ? this.playerFrames.players.get(state.localId) : undefined));
         if (state.editProps) this.drawPropEditing(ctx, p, state);
@@ -563,6 +565,7 @@ export class Map2dRenderer {
     this.overviewLayer.dispose();
     this.detailTiles.dispose();
     this.ground.dispose();
+    this.scene.dispose();
     this.portraits.dispose();
     this.pets.clear();
     this.playerFrames.clear();

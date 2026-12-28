@@ -79,7 +79,7 @@ test("people glide up a step instead of jumping, and then need no more drawing",
 test("what a hill hides of a thing that stays in its place is worked out once, and of a person in every frame", () => {
   let asked = 0;
   const floors = [HILL], p = { ...view, heightAt: (x: number, z: number) => { asked += 1; return heightAt(x, z); } }, ctx = new Proxy({} as CanvasRenderingContext2D, { get: () => () => undefined, set: () => true });
-  const tree = {}, place = { x: 0, z: -3.2, halfWidthM: 0.5, halfDepthM: 0 }, questions = (fixed?: object) => { const before = asked; behindHills(ctx, p, floors)(place, fixed)(() => {})(); return asked - before; };
+  const tree = {}, place = { x: 0, z: -3.2, halfWidthM: 0.5, halfDepthM: 0 }, questions = (fixed?: object) => { const before = asked; behindHills(p, floors)(place, fixed)(() => {})(ctx, p); return asked - before; };
   questions();
   assert.ok(questions(tree) > 0);
   assert.equal(questions(tree), 0);

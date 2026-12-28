@@ -1,8 +1,8 @@
 import { ART_VOXELS_PER_M, bakeSprite, type ArtGrid } from "@gammyverse/shared";
 import { artGridOf, boxModelFor, sculptedGrid } from "../../assets/boxModels/modelGrids";
-import { artClockFrame, blinkOn, glowStrength, steamState } from "./artMotion";
+import { artClockFrame, blinkOn, glowStrength, STEAM_RISE_M, steamState } from "./artMotion";
 import type { ArtScale } from "./map2dPixels";
-import { blit, inSteps, markMoving, pictureOnCanvas, pixelsFromMiddle, withinBudget, type Picture } from "./spriteCanvas";
+import { blit, inSteps, markMissing, markMoving, pictureOnCanvas, pixelsFromMiddle, withinBudget, type Picture } from "./spriteCanvas";
 import { SpriteOrders } from "./spriteOrders";
 import { paintSprite, spriteKey, spritePicture, type PixelPicture, type SpriteOrder, type SpritePixels } from "./spritePixels";
 import { SpriteThreads } from "./spriteThreads";
@@ -27,7 +27,7 @@ export type ArtDrawing = ArtScale & {
   flat?: boolean;
   part?: ArtPart;
   /** The shared animation clock and this prop's place in the loop; without it nothing moves. */
-  motion?: { tick: number; phase: number };
+  motion?: { tick: number; phase: number; /** It is too small to see it move: it keeps the light that it has at this tick. */ still?: boolean };
 };
 
 /** Null for a model that cannot be painted. */
@@ -59,10 +59,36 @@ function spriteSet(asset: string, rotationRad: number, flat: boolean, x: number,
   if (!order) return undefined;
   const key = spriteKey(order), known = sets.get(key);
   if (known !== undefined) return known;
-  if (threads.usable) { orders.miss(order, pixelsFromMiddle(x, y)); return undefined; }
+  if (threads.usable) { orders.miss(order, pixelsFromMiddle(x, y)); markMissing(); return undefined; }
   const made = inSteps(key, () => paintSprite(order)), set = made && onCanvases(made);
   if (set) sets.set(key, set);
   return set;
+}
+
+/** How far pictures reach around the place where their model stands, in metres of the flat map. */
+export type ArtReach = { left: number; right: number; up: number; down: number };
+export function reachOf(pictures: readonly Picture[]): ArtReach {
+  const most = (sizeOf: (picture: Picture) => number) => Math.max(0, ...pictures.map(sizeOf)) / ART_VOXELS_PER_M;
+  return { left: most(({ originX }) => originX), right: most(({ originX, canvas }) => canvas.width - originX), up: most(({ originY }) => originY), down: most(({ originY, canvas }) => canvas.height - originY) };
+}
+const reaches = new WeakMap<SpriteSet, ArtReach>();
+const knownSet = (asset: string, rotationRad: number, flat: boolean) => { const order = spriteOrder(asset, rotationRad, flat); return order && sets.get(spriteKey(order)); };
+/** How far a model and its shadow, light and steam reach. Undefined while its pictures are not painted. */
+export function artReach(asset: string, rotationRad: number, flat: boolean): ArtReach | undefined {
+  const set = knownSet(asset, rotationRad, flat);
+  if (!set) return undefined;
+  let reach = reaches.get(set);
+  if (!reach) {
+    reach = reachOf(Object.values(set).filter((picture) => picture !== null));
+    if (set.steam) reach.up += STEAM_RISE_M;
+    reaches.set(set, reach);
+  }
+  return reach;
+}
+/** Whether a model glows, blinks or steams. */
+export function artMoves(asset: string, rotationRad: number, flat: boolean): boolean {
+  const set = knownSet(asset, rotationRad, flat);
+  return Boolean(set && (set.glow || set.blinkOff || set.steam));
 }
 
 const GLOW_MAX_ALPHA = 0.3, BLINK_OFF_ALPHA = 0.6, STEAM_ALPHA = 0.7;
@@ -76,7 +102,7 @@ export function drawArt(ctx: CanvasRenderingContext2D, asset: string, place: Art
   if (part === "ground") return true;
   blit(ctx, set.body, x, y, place);
   if (!motion || !(set.glow || set.blinkOff || set.steam)) return true;
-  markMoving();
+  if (!motion.still) markMoving();
   const at = artClockFrame(motion.tick, motion.phase), before = ctx.globalAlpha;
   if (set.glow) { ctx.globalAlpha = before * GLOW_MAX_ALPHA * glowStrength(at); blit(ctx, set.glow, x, y, place); }
   if (set.blinkOff && !blinkOn(at)) { ctx.globalAlpha = before * BLINK_OFF_ALPHA; blit(ctx, set.blinkOff, x, y, place); }

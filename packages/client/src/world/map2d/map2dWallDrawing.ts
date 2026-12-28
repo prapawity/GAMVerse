@@ -132,7 +132,7 @@ function hides(piece: WallPiece, actor: Map2dActorPoint): boolean {
 export const wallAlpha = (piece: WallPiece, actors: readonly Map2dActorPoint[]) => (actors.some((actor) => actor.local && hides(piece, actor)) ? OCCLUDED_ALPHA : 1);
 
 type Footprint = { left: number; right: number; far: number; near: number };
-type DoorProgress = ReadonlyMap<string, number>;
+export type DoorProgress = ReadonlyMap<string, number>;
 export type Map2dWallDrawItem = {
   /** Where it stands among people and things. A door leaf moves as it opens. */
   depth(doorProgress?: DoorProgress): number;
@@ -141,6 +141,10 @@ export type Map2dWallDrawItem = {
   stands: StandingThing;
   /** Ground of a wall that runs away from us, for the rule about people standing beside deep things. */
   bounds?: Footprint;
+  /** The door that a leaf belongs to. */
+  doorId?: string;
+  /** Whether a wall is drawn faintly because it hides the own person. */
+  fades?(actors: readonly Map2dActorPoint[]): boolean;
   draw(ctx: CanvasRenderingContext2D, p: Map2dProjection, actors?: readonly Map2dActorPoint[], doorProgress?: DoorProgress): void;
 };
 
@@ -171,6 +175,7 @@ function pieceItem(piece: WallPiece, doorways: readonly SideDoorway[]): Map2dWal
     // A wall lies in front of everything north of its near edge.
     depth: () => near, stands: { x: piece.x, z: piece.z, halfWidthM: width / 2, halfDepthM: depth / 2, levelReachM: WALL_REACH_M }, visualBounds: wallVisualBounds(piece.x, piece.z, width, depth, piece.height),
     ...(horizontal ? {} : { bounds: { left: piece.x - width / 2, right: piece.x + width / 2, far: piece.z - depth / 2, near } }),
+    ...(seeThrough ? {} : { fades: (actors: readonly Map2dActorPoint[]) => wallAlpha(piece, actors) < 1 }),
     draw(ctx, p, actors = []) {
       ctx.save();
       if (!seeThrough) ctx.globalAlpha = wallAlpha(piece, actors);
@@ -182,6 +187,7 @@ function pieceItem(piece: WallPiece, doorways: readonly SideDoorway[]): Map2dWal
 function leafItem(leaf: DoorLeaf): Map2dWallDrawItem {
   const progressOf = (doorProgress?: DoorProgress) => doorProgress?.get(leaf.doorId) ?? 0;
   return {
+    doorId: leaf.doorId,
     stands: { x: leaf.hingeX, z: leaf.hingeZ, halfWidthM: leaf.width, halfDepthM: 0, levelReachM: WALL_REACH_M },
     depth: (doorProgress) => leaf.hingeZ + Math.max(0, doorLeafReach(leaf, progressOf(doorProgress)).dz), visualBounds: wallVisualBounds(leaf.hingeX, leaf.hingeZ, leaf.width * 2, leaf.width * 2, leaf.height),
     draw: (ctx, p, _actors, doorProgress) => drawLeaf(ctx, onLevelOf(p, { x: leaf.hingeX, z: leaf.hingeZ }, WALL_REACH_M), leaf, progressOf(doorProgress)),

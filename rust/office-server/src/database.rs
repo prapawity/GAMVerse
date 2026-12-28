@@ -7,7 +7,7 @@ use deadpool_postgres::{Manager, Pool, Runtime};
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Arc};
 use tokio::time::timeout;
-use tokio_postgres::{NoTls, Row};
+use tokio_postgres::Row;
 use uuid::Uuid;
 
 const SCHEMA_VERSION: i32 = 53;
@@ -32,8 +32,8 @@ impl Account {
 }
 
 pub fn pool(settings: &Settings) -> StoreResult<Option<Pool>> {
-    let Some(config) = settings.database.clone() else { return Ok(None) };
-    let pool = Pool::builder(Manager::new(config, NoTls))
+    let Some((config, tls)) = settings.database.clone() else { return Ok(None) };
+    let pool = Pool::builder(Manager::new(config, tls))
         .max_size(settings.pool_max)
         .runtime(Runtime::Tokio1)
         .wait_timeout(Some(QUERY_TIMEOUT))
@@ -41,6 +41,16 @@ pub fn pool(settings: &Settings) -> StoreResult<Option<Pool>> {
         .recycle_timeout(Some(QUERY_TIMEOUT))
         .build()?;
     Ok(Some(pool))
+}
+
+pub fn startup_error(error: Box<dyn std::error::Error + Send + Sync>) -> &'static str {
+    // tokio-postgres has no is_tls(). Match its fixed error category, never log its source or server text.
+    if let Some(deadpool_postgres::PoolError::Backend(pg)) = error.downcast_ref()
+        && pg.to_string() == "error performing TLS handshake"
+    {
+        return "PostgreSQL refused TLS or the TLS handshake failed. Check the CA, server name and client certificate.";
+    }
+    "PostgreSQL unavailable or schema older than 53."
 }
 
 // Node owns migrations, including the migration ledger itself. A missing version is not a usable database.

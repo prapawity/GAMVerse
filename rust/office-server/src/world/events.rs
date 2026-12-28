@@ -1,6 +1,7 @@
 //! Every v1 client event is listed here. Later events are validated by the codec and ignored.
 //! They produce no side effects, replies or disconnections.
-//! There is no client teleport event. Desks, seating and vehicles remain later work.
+//! A deferred desk request receives an immediate journey refusal. The retired
+//! rollingChair command is accepted but never changes the person's mount.
 
 pub const CLIENT_EVENTS: &[(&str, &str)] = &[
     ("input", "done"),
@@ -11,7 +12,7 @@ pub const CLIENT_EVENTS: &[(&str, &str)] = &[
     ("gesture", "later"),
     ("thing", "later"),
     ("jump", "done"),
-    ("rollingChair", "later"),
+    ("rollingChair", "done"),
     ("character", "later"),
     ("nickname", "later"),
     ("pet", "later"),
@@ -24,8 +25,8 @@ pub const CLIENT_EVENTS: &[(&str, &str)] = &[
     ("request-office-map", "done"),
     ("map-edit-lock", "later"),
     ("blaster-shot", "later"),
-    ("vehicle", "later"),
-    ("vehicle-interact", "later"),
+    ("vehicle", "done"),
+    ("vehicle-interact", "done"),
     ("ghost-mode", "done"),
     ("wave", "later"),
     ("follow-player", "done"),
@@ -33,11 +34,11 @@ pub const CLIENT_EVENTS: &[(&str, &str)] = &[
     ("follow-cancel", "done"),
     ("auto-move", "done"),
     ("auto-move-to-player", "done"),
-    ("sit", "later"),
+    ("sit", "done"),
     ("auto-move-to-restroom", "done"),
     ("auto-move-cancel", "done"),
-    ("stand", "later"),
-    ("return-to-desk", "later"),
+    ("stand", "done"),
+    ("return-to-desk", "refused"),
     ("conversation-snapshot-request", "later"),
     ("public-conversations-request", "later"),
     ("approach-conversation", "later"),

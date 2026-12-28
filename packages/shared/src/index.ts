@@ -10,6 +10,7 @@ export * from "./templatePropAssets.js";
 export * from "./officeConnection.js";
 export * from "./travelSpeed.js";
 export * from "./rollingChair.js";
+export * from "./interactionReach.js";
 export * from "./personSignals.js";
 export * from "./signalTime.js";
 export * from "./characterModelUpload.js";

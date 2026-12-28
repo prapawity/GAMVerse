@@ -2,7 +2,7 @@
 mod walk_finder;
 use crate::{
     Position,
-    collision::{Blocker, BlockerGrid, World},
+    collision::{Blocker, BlockerGrid, World, crosses},
     js_math::hypot,
     walk_grid::{STEP_M, WalkGrid},
     zones::{VoiceZone, zone_at},
@@ -25,6 +25,13 @@ const SHUT_IN_BELOW_M2: f64 = 100.0;
 pub enum Goal {
     Place(Position),
     Beside(Position),
+    /// A legacy seat reference passed the room check but matched no canonical approach.
+    UnmatchedSeat,
+    Seat {
+        prop: Position,
+        approaches: [Position; 4],
+        occupied: bool,
+    },
     Restroom,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -36,6 +43,7 @@ pub struct Route {
 pub enum Problem {
     Outside,
     NoSpace,
+    SeatTaken,
     ShutIn,
     NoWay,
     Cancelled,
@@ -44,6 +52,7 @@ impl Problem {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Outside => "outside",
+            Self::SeatTaken => "seat-taken",
             Self::NoSpace => "no-space",
             Self::ShutIn => "shut-in",
             Self::NoWay => "no-way",
@@ -109,6 +118,9 @@ impl RouteMap {
         if cancelled() {
             return Err(Problem::Cancelled);
         }
+        if matches!(goal, Goal::Seat { occupied: true, .. }) {
+            return Err(Problem::SeatTaken);
+        }
         if let Goal::Place(at) = goal
             && (at.x.abs() > world.width / 2.0 || at.z.abs() > world.depth / 2.0)
         {
@@ -126,12 +138,20 @@ impl RouteMap {
             &self.grid
         };
         let goal_room = match goal {
-            Goal::Place(at) | Goal::Beside(at) => zone_at(at, &self.zones, None),
-            Goal::Restroom => None,
+            Goal::Place(at) | Goal::Beside(at) | Goal::Seat { prop: at, .. } => zone_at(at, &self.zones, None),
+            Goal::Restroom | Goal::UnmatchedSeat => None,
         };
         let ends = match goal {
             Goal::Place(at) => self.place_ends(grid, world, walls, at, taken, cancelled),
             Goal::Beside(at) => self.beside_ends(grid, walls, start, at, taken, full_volume_m, farthest_talk_m, cancelled),
+            // The seat is explicit, so all four sides have the same penalty.
+            // Only actual occupants count, not walkers reserving nearby floor.
+            Goal::Seat { approaches, .. } => approaches
+                .into_iter()
+                .filter(|&at| goal_room.is_none_or(|room| inside(at, room, crate::collision::PLAYER_RADIUS_M)) && world.is_walkable(at))
+                .map(|at| End { at, penalty_m: 0.0 })
+                .collect(),
+            Goal::UnmatchedSeat => Vec::new(),
             Goal::Restroom => self
                 .restrooms
                 .iter()
@@ -265,21 +285,4 @@ impl RouteMap {
 }
 fn near_wall(at: Position, reach: f64, wall: &Blocker) -> bool {
     (wall.x - at.x).abs() <= wall.width / 2.0 + reach && (wall.z - at.z).abs() <= wall.depth / 2.0 + reach
-}
-fn between(from: f64, to: f64, middle: f64, size: f64) -> (f64, f64) {
-    let length = to - from;
-    let near = middle - size / 2.0 - from;
-    let far = middle + size / 2.0 - from;
-    if length == 0.0 {
-        if near <= 0.0 && far >= 0.0 { (0.0, 1.0) } else { (1.0, 0.0) }
-    } else if length > 0.0 {
-        (near / length, far / length)
-    } else {
-        (far / length, near / length)
-    }
-}
-fn crosses(from: Position, to: Position, wall: &Blocker) -> bool {
-    let (west, east) = between(from.x, to.x, wall.x, wall.width);
-    let (north, south) = between(from.z, to.z, wall.z, wall.depth);
-    west.max(north).max(0.0) <= east.min(south).min(1.0)
 }

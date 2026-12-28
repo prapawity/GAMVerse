@@ -60,11 +60,11 @@ pub fn start(tasks: &mut JoinSet<()>, office: Uuid, settings: Arc<Settings>, poo
             log("error", "office.map.read.failed", json!({"officeId":office.to_string()}));
             return;
         };
-        let (activity, mut records) = mpsc::channel::<(String, &'static str)>(ACTIVITY_QUEUE);
+        let (activity, mut records) = mpsc::channel::<database::Activity>(ACTIVITY_QUEUE);
         let db = pool.clone();
         let writer = tokio::spawn(async move {
-            while let Some((user, kind)) = records.recv().await {
-                if !matches!(time::timeout(QUERY_TIMEOUT, database::activity(&db, office, &user, kind)).await, Ok(Ok(()))) {
+            while let Some((user, kind, location)) = records.recv().await {
+                if !matches!(time::timeout(QUERY_TIMEOUT, database::activity(&db, office, &user, kind, location.as_deref())).await, Ok(Ok(()))) {
                     log("error", "office.activity.failed", json!({"officeId":office.to_string()}));
                 }
             }

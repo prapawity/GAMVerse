@@ -4,6 +4,8 @@ use office_rules::{
     zones::VoiceZone,
 };
 use serde_json::Value;
+mod geometry;
+pub use geometry::{Seat, Vehicle};
 
 const VOICE_EDGE_M: f64 = 1.;
 const MAX_FINISHED_ITEMS: usize = 100_000;
@@ -30,7 +32,10 @@ pub struct FinishedMap {
     pub full_volume_m: f64,
     pub farthest_talk_m: f64,
     pub spawn_points: Vec<Position>,
-    pub seats: Vec<Value>,
+    pub seats: Vec<Seat>,
+    pub vehicles: Vec<Vehicle>,
+    pub vehicle_reach_m: f64,
+    pub seat_reach_m: f64,
     pub ground: office_rules::ground::Ground,
     pub recovery_zones: Vec<VoiceZone>,
 }
@@ -54,6 +59,10 @@ fn blockers(value: &Value, key: &str) -> Option<BlockerGrid> {
     let mut cells = 0.0;
     let mut result = Vec::new();
     for value in array(value, key)? {
+        // A second, immutable copy of a vehicle would block its old location forever.
+        if value.get("vehiclePropId").is_some() {
+            return None;
+        }
         let (x, z) = (number(value, "x")?, number(value, "z")?);
         if x.abs() > 100_000.0 || z.abs() > 100_000.0 {
             return None;
@@ -70,10 +79,7 @@ fn blockers(value: &Value, key: &str) -> Option<BlockerGrid> {
             depth,
             player_clearance_radius_m: optional_number(value, "playerClearanceRadius")?,
             edge_clearance_m: optional_number(value, "edgeClearanceM")?,
-            vehicle_prop_id: match value.get("vehiclePropId") {
-                None => None,
-                Some(v) => Some(v.as_str()?.to_owned()),
-            },
+            vehicle_prop_id: None,
         });
     }
     Some(BlockerGrid::new(result))
@@ -88,7 +94,7 @@ fn rectangle(v: &Value) -> Option<VoiceZone> {
 }
 impl FinishedMap {
     pub fn parse(value: &Value) -> Option<Self> {
-        if value.get("version")?.as_u64()? != 1 || value.get("officeId")?.as_str()?.is_empty() {
+        if value.get("version")?.as_u64()? != 2 || value.get("officeId")?.as_str()?.is_empty() {
             return None;
         }
         let dimensions = value.get("dimensions")?;
@@ -126,12 +132,19 @@ impl FinishedMap {
         }
         let spawn_points =
             array(value, "spawnPoints")?.iter().map(|v| Some(Position { x: number(v, "x")?, z: number(v, "z")? })).collect::<Option<Vec<_>>>()?;
-        let seats = array(value, "seats")?.clone();
-        for seat in &seats {
-            seat.get("id")?.as_str()?;
-            number(seat, "x")?;
-            number(seat, "z")?;
-            number(seat, "rotation")?;
+        let seats = array(value, "seats")?.iter().map(Seat::parse).collect::<Option<Vec<_>>>()?;
+        let vehicles = array(value, "vehicles")?.iter().map(Vehicle::parse).collect::<Option<Vec<_>>>()?;
+        // A rotating rectangle never spans more than width + depth on either axis.
+        // Bound all dynamic poses before the room allocates its overlay.
+        if vehicles.iter().filter(|v| v.collision).map(|v| ((v.width + v.depth) / GRID_CELL_M).ceil() + 2.).map(|side| side * side).sum::<f64>()
+            > MAX_GRID_CELLS
+        {
+            return None;
+        }
+        if seats.iter().map(|seat| &seat.id).collect::<std::collections::HashSet<_>>().len() != seats.len()
+            || vehicles.iter().map(|vehicle| &vehicle.id).collect::<std::collections::HashSet<_>>().len() != vehicles.len()
+        {
+            return None;
         }
         Some(Self {
             config_version: value.get("configVersion")?.as_u64()?,
@@ -154,6 +167,9 @@ impl FinishedMap {
             ground: ground(value.get("ground")?)?,
             recovery_zones,
             seats,
+            vehicles,
+            vehicle_reach_m: positive(value, "vehicleInteractionReachM")?,
+            seat_reach_m: positive(value, "seatOfferReachM")?,
         })
     }
     pub fn rules(&self, ghost: bool, sprint: bool) -> RulesWorld<'_> {
@@ -205,4 +221,42 @@ fn ground(v: &Value) -> Option<office_rules::ground::Ground> {
         return None;
     }
     Some(Ground { width_px: positive(v, "widthPx")?, depth_px: positive(v, "depthPx")?, pixels_per_metre: scale, floors })
+}
+
+#[cfg(test)]
+mod geometry_tests {
+    use super::*;
+    use serde_json::json;
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!("../../tests/finished-map.json")).expect("fixture")
+    }
+    #[test]
+    fn finished_map_requires_v2_and_unique_bounded_dynamic_geometry() {
+        let source = fixture();
+        assert!(FinishedMap::parse(&source).is_some());
+        for version in [0, 1, 3] {
+            let mut old = source.clone();
+            old["version"] = json!(version);
+            assert!(FinishedMap::parse(&old).is_none());
+        }
+        let mut shadow = source.clone();
+        shadow["blockers"][0]["vehiclePropId"] = json!("horse");
+        assert!(FinishedMap::parse(&shadow).is_none());
+        let mut repeated = source.clone();
+        repeated["seats"].as_array_mut().expect("seats").push(source["seats"][0].clone());
+        assert!(FinishedMap::parse(&repeated).is_none());
+        let vehicle = json!({"id":"horse","vehicleId":"mount-horse","x":0.,"z":0.,"rotation":0.,"width":0.9,"depth":2.2,
+            "clearanceM":0.25,"collision":true,"drivable":true});
+        let mut map = source.clone();
+        map["vehicles"] = json!([vehicle.clone()]);
+        assert!(FinishedMap::parse(&map).is_some());
+        map["vehicles"] = json!([vehicle.clone(), vehicle.clone()]);
+        assert!(FinishedMap::parse(&map).is_none());
+        map["vehicles"] = json!([vehicle]);
+        for (key, value) in [("width", json!(100_000)), ("rotation", json!(1e100)), ("vehicleId", json!(""))] {
+            let mut invalid = map.clone();
+            invalid["vehicles"][0][key] = value;
+            assert!(FinishedMap::parse(&invalid).is_none(), "{key}");
+        }
+    }
 }

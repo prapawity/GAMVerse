@@ -1,6 +1,6 @@
 //! Drive the same state transitions as the socket path with an explicit monotonic clock.
 use crate::{
-    database::{Account, Accounts},
+    database::{Account, Accounts, Activity},
     line::{self, Line, Receiver},
     map,
     room::{Input, Opening, Room},
@@ -10,8 +10,11 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
-fn room() -> (Room, mpsc::Receiver<(String, &'static str)>) {
+fn room() -> (Room, mpsc::Receiver<Activity>) {
     let value: Value = serde_json::from_str(include_str!("../tests/finished-map.json")).unwrap();
+    room_from_map(value)
+}
+fn room_from_map(value: Value) -> (Room, mpsc::Receiver<Activity>) {
     let office = Uuid::try_parse(value["officeId"].as_str().unwrap()).unwrap();
     let (map, geometry) = map::parse(office, value).unwrap();
     let (activity, records) = mpsc::channel(8);
@@ -179,6 +182,64 @@ fn movement_refreshes_activity_at_most_once_per_minute() {
     }
 }
 
+fn vehicle_activity_room() -> (Room, mpsc::Receiver<Activity>) {
+    let mut value: Value = serde_json::from_str(include_str!("../tests/finished-map.json")).unwrap();
+    value["version"] = json!(2);
+    value["vehicleInteractionReachM"] = json!(3.6);
+    value["seatOfferReachM"] = json!(1.5);
+    value["vehicles"] = json!([{
+        "id":"activity-car", "vehicleId":"mount-horse", "x":-8, "z":0, "rotation":0,
+        "width":1.2, "depth":2.2, "clearanceM":0.25, "collision":true, "drivable":true
+    }]);
+    room_from_map(value)
+}
+
+#[test]
+fn vehicle_activity_keeps_authenticated_actor_kind_and_vehicle_location() {
+    let (mut room, mut records) = vehicle_activity_room();
+    let (id, _rx, _, line_id) = join(&mut room, "alice");
+    assert_eq!(records.try_recv().unwrap(), ("alice".into(), "office.join", None));
+    let frame = json!({"event":"vehicle-interact","payload":{"propId":"activity-car","vehicleId":"forged-vehicle"}});
+    room.input(Input { session: id.clone(), line_id: Uuid::new_v4(), frame: frame.clone() }, 2);
+    room.input(Input { session: "unknown-session".into(), line_id, frame: frame.clone() }, 2);
+    assert!(records.try_recv().is_err());
+    room.input(Input { session: id.clone(), line_id, frame }, 3);
+    assert_eq!(records.try_recv().unwrap(), ("alice".into(), "vehicle.enter", Some("mount-horse".into())));
+    room.tick(50);
+    assert!(records.try_recv().is_err(), "ticks cannot duplicate a drained activity");
+    room.input(Input { session: id.clone(), line_id, frame: json!({"event":"vehicle","payload":""}) }, 51);
+    assert_eq!(records.try_recv().unwrap(), ("alice".into(), "vehicle.leave", Some("mount-horse".into())));
+    room.input(Input { session: id, line_id, frame: json!({"event":"vehicle","payload":""}) }, 52);
+    assert!(records.try_recv().is_err(), "an unmounted person creates no leave activity");
+}
+
+#[test]
+fn an_occupied_vehicle_refusal_does_not_create_an_enter_activity() {
+    let (mut room, mut records) = vehicle_activity_room();
+    let (driver, _first, _, driver_line) = join(&mut room, "alice");
+    let (other, _second, _, other_line) = join(&mut room, "bob");
+    while records.try_recv().is_ok() {}
+    let frame = json!({"event":"vehicle-interact","payload":{"propId":"activity-car"}});
+    room.input(Input { session: driver, line_id: driver_line, frame: frame.clone() }, 3);
+    assert_eq!(records.try_recv().unwrap(), ("alice".into(), "vehicle.enter", Some("mount-horse".into())));
+    room.input(Input { session: other, line_id: other_line, frame }, 4);
+    assert!(records.try_recv().is_err());
+}
+
+#[test]
+fn activity_queue_overflow_drops_the_record_and_keeps_vehicle_controls_usable() {
+    let (mut room, mut records) = vehicle_activity_room();
+    let (id, _rx, _, line_id) = join(&mut room, "alice");
+    while room.activity.capacity() > 0 {
+        room.activity.try_send(("alice".into(), "refresh", None)).unwrap();
+    }
+    room.input(Input { session: id.clone(), line_id, frame: json!({"event":"vehicle-interact","payload":{"propId":"activity-car"}}) }, 2);
+    assert_eq!(std::iter::from_fn(|| records.try_recv().ok()).count(), 8);
+    room.input(Input { session: id, line_id, frame: json!({"event":"vehicle","payload":""}) }, 3);
+    assert_eq!(records.try_recv().unwrap(), ("alice".into(), "vehicle.leave", Some("mount-horse".into())));
+    assert!(records.try_recv().is_err());
+}
+
 #[test]
 fn spatial_request_refreshes_the_zone_map_and_clock_on_the_requesting_line() {
     let (mut room, _records) = room();
@@ -250,7 +311,7 @@ async fn disposal_closes_lines_then_waits_for_the_last_activity_write() {
         let (_, mut alice, _, _) = join(&mut room, "alice");
         let (_, mut bob, _, _) = join(&mut room, "bob");
         while room.activity.capacity() > 0 {
-            room.activity.try_send(("alice".into(), "refresh")).unwrap();
+            room.activity.try_send(("alice".into(), "refresh", None)).unwrap();
         }
         let (start, paused) = oneshot::channel();
         let (ready, waiting) = oneshot::channel();
@@ -258,7 +319,7 @@ async fn disposal_closes_lines_then_waits_for_the_last_activity_write() {
         let writer = tokio::spawn(async move {
             paused.await.unwrap();
             let mut leaves = Vec::new();
-            while let Some((user, kind)) = records.recv().await {
+            while let Some((user, kind, _)) = records.recv().await {
                 if kind == "office.leave" {
                     leaves.push(user);
                 }

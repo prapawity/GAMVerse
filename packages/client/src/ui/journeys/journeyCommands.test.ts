@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decodeClientFrame, encodeClientFrame, type ClientFrame } from "@gammyverse/shared/officeProtocol";
+import { decodeClientFrame, decodeServerFrame, encodeClientFrame, encodeServerFrame, type ClientFrame, type ServerFrame } from "@gammyverse/shared/officeProtocol";
 import { createJourneyCommands } from "./journeyCommands";
 import { JourneyTracker } from "./journeyTracker";
 
@@ -52,4 +52,45 @@ test("the client's remaining journey commands survive v1 with their request iden
   roundTrip("stand", {}, false);
   commands.stop();
   roundTrip("auto-move-cancel", {}, false);
+});
+
+test("canonical offered seats survive the client's sit request and matching v1 answers finish its wait", () => {
+  for (const result of [
+    { status: "arrived" },
+    { status: "unreachable", reason: "seat-taken" },
+    { status: "blocked", reason: "seat-taken" },
+    { status: "unreachable", reason: "no-space" },
+    { status: "unreachable", reason: "busy" },
+    { status: "cancelled" },
+  ] as const) {
+    const tracker = new JourneyTracker();
+    const frames: ClientFrame[] = [];
+    let released = 0;
+    const commands = createJourneyCommands(tracker, {
+      room: () => ({ send: (event, payload) => { frames.push({ type: "event", event, payload }); } }),
+      letGoOfKeys: () => { released++; },
+    }, () => {});
+    const seatId = "bench::seat:2";
+    const offer = { type: "event", event: "seat-offer", payload: { seatId, lie: false } } satisfies ServerFrame;
+    assert.deepEqual(decodeServerFrame(encodeServerFrame(offer)), offer);
+    assert.equal(commands.sit(seatId), true);
+    assert.equal(released, 1);
+    const request = decodeClientFrame(encodeClientFrame(frames[0]!));
+    assert.ok(request?.type === "event" && request.event === "sit");
+    const payload = request.payload as { seatId: string; requestId: string };
+    assert.equal(payload.seatId, seatId);
+    assert.match(payload.requestId, /^[a-zA-Z0-9_-]+$/);
+    assert.equal(tracker.view.news?.kind, "searching");
+    const answer = (payload: object) => {
+      const frame = decodeServerFrame(encodeServerFrame({ type: "event", event: "auto-move-status", payload }));
+      assert.ok(frame?.type === "event");
+      return tracker.receive(frame.payload);
+    };
+    assert.equal(answer({ ...result, aim: "seat", requestId: "older-seat-request" }), false);
+    assert.equal(tracker.view.active, true);
+    assert.equal(answer({ status: "started", aim: "seat", destination: { x: 4, z: 5 }, lastMoveSeq: 0, requestId: payload.requestId }), true);
+    assert.equal(tracker.view.news?.kind, "walking");
+    assert.equal(answer({ ...result, aim: "seat", requestId: payload.requestId }), true);
+    assert.equal(tracker.view.active, false, "every final seat answer ends the client's wait");
+  }
 });

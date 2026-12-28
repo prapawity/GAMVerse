@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "officeId": "12345678-1234-1234-1234-123456789abc",
   "configVersion": 7,
   "propsVersion": 9,
@@ -78,6 +78,9 @@
       "depth": 8
     }
   ],
+  "vehicleInteractionReachM": 3.6,
+  "seatOfferReachM": 1.5,
+  "vehicles": [],
   "zones": [
     {
       "id": "studio",
@@ -92,9 +95,21 @@
   "seats": [
     {
       "id": "seat::seat:0",
+      "propId": "seat",
       "x": 0,
       "z": 10,
-      "rotation": 3.141592653589793
+      "rotation": 0,
+      "facing": 3.141592653589793,
+      "propX": 0,
+      "propZ": 10,
+      "width": 1,
+      "depth": 1,
+      "localX": 0,
+      "localZ": 0,
+      "bed": false,
+      "collisionWidth": 0.675,
+      "collisionDepth": 0.675,
+      "clearanceM": 0.2
     }
   ],
   "spawnPoints": [

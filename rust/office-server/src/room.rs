@@ -1,12 +1,13 @@
 use axum::body::Bytes;
 use office_server::{protocol::encode_server, world::World};
 use serde_json::{Value, json};
+use std::sync::Arc;
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use crate::{
     admission::{Refusal, SIGN_IN},
-    database::{Account, Accounts},
+    database::{Account, Accounts, Activity},
     line::{self, End, Line},
     log,
     map::PublicMap,
@@ -33,7 +34,7 @@ pub struct Room {
     pub map: PublicMap,
     pub capacity: usize,
     pub epoch_ms: u64,
-    pub activity: mpsc::Sender<(String, &'static str)>,
+    pub activity: mpsc::Sender<Activity>,
 }
 
 impl Room {
@@ -124,6 +125,9 @@ impl Room {
     }
 
     fn broadcast(&mut self) {
+        for (user, kind, vehicle) in self.world.take_vehicle_activity() {
+            self.record_location(&user, kind, Some(vehicle));
+        }
         for (id, frame) in self.world.take_directed() {
             if let Some(line) = self.seats.get(&id).and_then(|s| s.line.as_ref()) {
                 line.send(&frame);
@@ -280,7 +284,7 @@ impl Room {
         let ids: Vec<_> = self.seats.keys().cloned().collect();
         let users: Vec<_> = ids.iter().filter_map(|id| self.detach(id, end)).collect();
         for user in users {
-            if self.activity.send((user, "office.leave")).await.is_err() {
+            if self.activity.send((user, "office.leave", None)).await.is_err() {
                 log("error", "office.activity.failed", json!({"officeId":self.office.to_string()}));
             }
         }
@@ -296,7 +300,11 @@ impl Room {
     }
 
     fn record(&self, user: &str, kind: &'static str) {
-        if self.activity.try_send((user.to_owned(), kind)).is_err() {
+        self.record_location(user, kind, None);
+    }
+
+    fn record_location(&self, user: &str, kind: &'static str, location: Option<Arc<str>>) {
+        if self.activity.try_send((user.to_owned(), kind, location)).is_err() {
             log("error", "office.activity.failed", json!({"officeId":self.office.to_string()}));
         }
     }

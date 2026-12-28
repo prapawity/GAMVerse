@@ -2,7 +2,8 @@ import type { Position } from "@gammyverse/shared";
 
 export type Person = Position & {
   username: string; presence: string; rotation: number; lastMoveSeq: number; worldVersion: number;
-  sittingPropId: string; vehicleId: string; vehiclePropId: string; vehiclePropX: number;
+  sittingPropId: string; vehicleId: string; vehicleMode: string; vehiclePropId: string;
+  vehiclePropX: number; vehiclePropZ: number; vehiclePropRotation: number;
 };
 
 /** The scenarios see only a browser's data. A different protocol can translate at this boundary. */

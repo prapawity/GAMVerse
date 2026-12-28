@@ -97,6 +97,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // Run the server reference in its own package. Shared never imports server code.
     const server = fileURLToPath(new URL("../../server/", import.meta.url));
     execFileSync(process.execPath, ["--import", "tsx", "tools/routesCorpus.ts", resolve(dirname(target), "routes.txt")], { cwd: server, stdio: "inherit" });
+    execFileSync(process.execPath, ["--import", "tsx", "tools/vehiclesCorpus.ts", resolve(dirname(target), "vehicles.txt")], { cwd: server, stdio: "inherit" });
     const scenes = writeGroundCorpus().map(({ layout, ground, samples }) => {
       const rows = samples.map(sample => JSON.stringify(sample)).join(",\n");
       return `{"layout":${JSON.stringify(layout)},"ground":${JSON.stringify(ground)},"samples":[\n${rows}\n]}`;

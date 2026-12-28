@@ -50,6 +50,19 @@ fn cell(value: f64) -> i64 {
 }
 
 impl BlockerGrid {
+    /// Query the cells in the segment bounds. For unusually long ways a
+    /// direct wall scan is cheaper and bounds the work by the map size.
+    pub fn blocks_way(&self, from: Position, to: Position) -> bool {
+        let (x0, x1) = (cell(from.x.min(to.x)), cell(from.x.max(to.x)));
+        let (z0, z1) = (cell(from.z.min(to.z)), cell(from.z.max(to.z)));
+        let cells = x0.abs_diff(x1).saturating_add(1).saturating_mul(z0.abs_diff(z1).saturating_add(1));
+        if cells > self.blockers.len() as u64 {
+            return self.blockers.iter().any(|wall| crosses(from, to, wall));
+        }
+        (x0..=x1).any(|x| {
+            (z0..=z1).any(|z| self.cells.get(&(x, z)).is_some_and(|indices| indices.iter().any(|&index| crosses(from, to, &self.blockers[index as usize]))))
+        })
+    }
     pub fn blockers(&self) -> &[Blocker] {
         &self.blockers
     }
@@ -113,4 +126,22 @@ impl World<'_> {
             && !self.moving.is_some_and(|grid| grid.blocks(at, self.radius_m, self.own_vehicle))
             && !self.access.iter().any(|blocker| blocks(blocker, at, self.radius_m, self.own_vehicle))
     }
+}
+
+fn between(from: f64, to: f64, middle: f64, size: f64) -> (f64, f64) {
+    let length = to - from;
+    let near = middle - size / 2.0 - from;
+    let far = middle + size / 2.0 - from;
+    if length == 0.0 {
+        if near <= 0.0 && far >= 0.0 { (0.0, 1.0) } else { (1.0, 0.0) }
+    } else if length > 0.0 {
+        (near / length, far / length)
+    } else {
+        (far / length, near / length)
+    }
+}
+pub(crate) fn crosses(from: Position, to: Position, wall: &Blocker) -> bool {
+    let (west, east) = between(from.x, to.x, wall.x, wall.width);
+    let (north, south) = between(from.z, to.z, wall.z, wall.depth);
+    west.max(north).max(0.0) <= east.min(south).min(1.0)
 }

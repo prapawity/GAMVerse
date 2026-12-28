@@ -76,6 +76,7 @@ pub(super) struct Walk {
     points: Vec<Position>,
     index: usize,
     stalled: u8,
+    pub revision: u64,
 }
 pub(super) enum Step {
     Walking,
@@ -84,11 +85,15 @@ pub(super) enum Step {
 }
 
 impl Walk {
-    pub fn new(points: Vec<Position>) -> Self {
-        Self { points, index: 0, stalled: 0 }
+    pub fn new(points: Vec<Position>, revision: u64) -> Self {
+        Self { points, index: 0, stalled: 0, revision }
     }
 
+    pub fn remaining(&self) -> &[Position] {
+        &self.points[self.index..]
+    }
     pub fn advance(&mut self, player: &mut Person, rules: World) -> Step {
+        player.moving = true;
         let mut left = TICK_INTERVAL_MS as f64 / 1000.;
         while let Some(&to) = self.points.get(self.index) {
             let from = player.position;
@@ -104,7 +109,8 @@ impl Walk {
             let intent = Intent { x: (to.x - from.x) / metres, z: (to.z - from.z) / metres, facing_yaw: None };
             let time = left.min(metres / rules.speed_mps);
             player.position = move_player(from, intent, time, &rules);
-            player.rotation = facing(intent, false, false, player.rotation);
+            player.sitting = None;
+            player.rotation = facing(intent, false, player.mount.driving(), player.rotation);
             left -= time;
             if distance(from, player.position) < time * rules.speed_mps * HELD_UP_SHARE {
                 self.stalled += 1;

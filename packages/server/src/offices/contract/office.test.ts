@@ -6,6 +6,7 @@ import { type Connection, type Office, type Person, observe } from "./connection
 import type { TestConnection, SocketTestConnection } from "./socketConnection.js";
 import { OFFICE_MAX_MESSAGES_PER_SECOND_COUNT } from "../messageLimit.js";
 import { startRustOfficeServer } from "./rustOfficeServer.js";
+import { seatVehicleScenarios } from "./seatVehicleScenarios.js";
 
 const fixture = await startOfficeServer();
 const server = fixture.listeningOnLoopback ? fixture : undefined;
@@ -14,8 +15,6 @@ const rust = await startRustOfficeServer();
 after(async () => { if (rust.skip === undefined) await rust.stop(); });
 
 const RUST_LATER_SCENARIOS = new Set([
-  "sitting takes a real seat and standing releases it",
-  "enter, drive, park and step out of a vehicle",
   "a locked meeting bars travel until the guest knocks and is admitted",
   "nearby people start a conversation and walking away ends it",
   "office chat and reaction reach another connected person",
@@ -39,6 +38,8 @@ function scenario(name: string, run: (office: Office) => Promise<void>, requires
     await run(rust.office(t));
   });
 }
+
+seatVehicleScenarios(scenario);
 
 scenario("a member joins, an outsider is refused and a second tab cannot silently take over", async office => {
   await assert.rejects(office.join("visitor"), { code: 403 });

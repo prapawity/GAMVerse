@@ -11,6 +11,7 @@ pub mod ground;
 pub mod js_math;
 pub mod movement;
 pub mod routes;
+pub mod vehicles;
 pub mod walk_grid;
 pub mod zones;
 

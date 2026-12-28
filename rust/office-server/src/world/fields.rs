@@ -77,7 +77,13 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
             out.put(10, &now.vehicle.rotation.to_le_bytes());
         }
     }
-    if before.is_some_and(|p| std::sync::Arc::ptr_eq(&p.profile, &now.profile) && p.presence == now.presence && p.riding_horse == now.riding_horse) {
+    if before.is_some_and(|p| {
+        std::sync::Arc::ptr_eq(&p.profile, &now.profile)
+            && p.presence == now.presence
+            && p.riding_horse == now.riding_horse
+            && p.mount == now.mount
+            && p.sitting == now.sitting
+    }) {
         return out.finish();
     }
     // Deferred features stay at their v1 defaults for the whole session.
@@ -96,10 +102,19 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
         out.string(14, &profile.character_id);
     }
     if before.is_none() {
-        for index in 15..=19 {
-            // pet, vehicle and seat ids/mode
-            out.string(index, "");
-        }
+        out.string(15, ""); // petId
+    }
+    if before.is_none_or(|p| p.mount.vehicle != now.mount.vehicle) {
+        out.string(16, now.mount.vehicle.as_deref().unwrap_or_default());
+        out.string(17, if now.mount.driving() { "manual" } else { "" });
+    }
+    if before.is_none_or(|p| p.mount.prop != now.mount.prop) {
+        out.string(18, now.mount.prop.as_deref().unwrap_or_default());
+    }
+    if before.is_none_or(|p| p.sitting != now.sitting) {
+        out.string(19, now.sitting.as_deref().unwrap_or_default());
+    }
+    if before.is_none() {
         out.put(20, &[0]); // dancing
         out.put(21, &[0]); // handRaised
         out.string(22, ""); // weaponId

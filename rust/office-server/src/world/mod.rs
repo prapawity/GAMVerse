@@ -10,42 +10,32 @@ mod progress;
 mod projection;
 mod recovery;
 mod searches;
+mod seating;
+mod simulation;
+mod spawn;
 #[cfg(test)]
 mod tests;
 mod travel;
+mod vehicles;
+mod way_checks;
 use crate::protocol::{MAX_PEOPLE, SESSION_ID_BYTES};
 pub use finished::FinishedMap;
 use notices::Notice;
-use office_rules::{
-    Position,
-    arrival::can_walk_away,
-    facing::facing,
-    js_math::hypot,
-    movement::{Intent, move_player, move_player_with_collision},
-    zones::zone_at,
-};
-use person::{Input, Person, Pose};
+use office_rules::{Position, zones::zone_at};
+use person::{Person, Pose};
 pub use projection::{Projection, Snapshot};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 pub const TICK_INTERVAL_MS: u64 = 50;
 const INPUT_TIMEOUT_MS: u64 = 450;
-const MARKER_INTERVAL_MS: u64 = 1_000;
-const JUMP_DURATION_MS: u64 = 650;
-const GHOST_HINT_COOLDOWN_MS: u64 = 3_500;
-const BLOCKED_DISTANCE_M: f64 = 0.01;
-const LARGE_WORLD_WIDTH_M: f64 = 30.0;
-const LARGE_SPAWN_STEP_M: f64 = 2.2;
-const SMALL_SPAWN_STEP_M: f64 = 0.94;
-const BOUNDARY_INSET_M: f64 = 1.0;
-const MIN_SPAWN_SEPARATION_M: f64 = 0.9;
-const MAX_CLOSED_PLACES: usize = 20_000;
-
 pub struct World {
     pub map: Arc<FinishedMap>,
     searches: searches::Searches,
+    vehicles: vehicles::Vehicles,
+    seats: seating::SeatIndex,
+    ways: way_checks::WayChecks,
     people: BTreeMap<String, Person>,
     roster: Option<Arc<[String]>>,
     broadcasts: Vec<Value>,
@@ -59,6 +49,9 @@ fn event(name: &str, payload: Value) -> Value {
 impl World {
     pub fn new(map: FinishedMap) -> Self {
         Self {
+            vehicles: vehicles::Vehicles::new(&map),
+            seats: seating::SeatIndex::new(&map),
+            ways: Default::default(),
             map: Arc::new(map),
             searches: Default::default(),
             people: BTreeMap::new(),
@@ -82,7 +75,9 @@ impl World {
             Some(Position { x: finished::number(p, "x")?, z: finished::number(p, "z")? })
         });
         let occupied: Vec<_> = self.people.iter().filter(|(other, _)| Some(other.as_str()) != replace).map(|(_, p)| p.position).collect();
-        let Some(at) = self.spawn(preferred, &occupied) else {
+        let grid = self.vehicles.arrival(&self.map, replace.and_then(|old| self.people.get(old)));
+        let rules = vehicles::travel_rules(&self.map, grid.as_deref(), None, false, false);
+        let Some(at) = self.spawn(preferred, &occupied, rules) else {
             return false;
         };
         let Some(person) = Person::new(profile, at) else { return false };
@@ -93,52 +88,10 @@ impl World {
         self.roster = None;
         true
     }
-    fn spawn(&self, preferred: Option<Position>, occupied: &[Position]) -> Option<Position> {
-        let rules = self.map.rules(false, false);
-        let available = |p: Position| {
-            (p.x as f32).is_finite()
-                && (p.z as f32).is_finite()
-                && rules.is_walkable(p)
-                && occupied.iter().all(|o| hypot(o.x - p.x, o.z - p.z) >= MIN_SPAWN_SEPARATION_M)
-        };
-        let mut closed = HashSet::new();
-        let mut first = None;
-        let mut consider = |p: Position| {
-            if !available(p) {
-                return None;
-            }
-            if first.is_none() {
-                first = Some(p);
-            }
-            if closed.len() > MAX_CLOSED_PLACES {
-                return first;
-            }
-            can_walk_away(p, &rules, &mut closed).then_some(p)
-        };
-        for p in preferred.into_iter().chain(self.map.spawn_points.iter().copied()) {
-            if let Some(at) = consider(p) {
-                return Some(at);
-            }
-        }
-        let step = if self.map.width > LARGE_WORLD_WIDTH_M { LARGE_SPAWN_STEP_M } else { SMALL_SPAWN_STEP_M };
-        let columns = ((self.map.width - 2.0 * BOUNDARY_INSET_M) / step).floor().max(1.0) as usize;
-        let rows = ((self.map.depth - 2.0 * BOUNDARY_INSET_M) / step).floor().max(1.0) as usize;
-        for row in 0..rows {
-            for column in 0..columns {
-                let p = Position {
-                    x: -self.map.width / 2.0 + BOUNDARY_INSET_M + column as f64 * step,
-                    z: -self.map.depth / 2.0 + BOUNDARY_INSET_M + row as f64 * step,
-                };
-                if let Some(at) = consider(p) {
-                    return Some(at);
-                }
-            }
-        }
-        first
-    }
     pub fn remove(&mut self, id: &str) {
         self.depart(id);
-        if self.people.remove(id).is_some() {
+        if let Some(p) = self.people.remove(id) {
+            self.vehicles.release(&self.map, &p.mount);
             self.roster = None;
             self.broadcast(event("ghost-mode-status", json!({"sessionId":id,"enabled":false})));
         }
@@ -167,7 +120,9 @@ impl World {
         // Fence pending work and visits on that path too.
         self.depart(id);
         self.directed.retain(|(recipient, _)| recipient != id);
-        let p = self.people.get_mut(id).unwrap();
+        // Like restoreOfficeSession, a return resumes the same avatar,
+        // including its seat or vehicle. A takeover gets a fresh Person.
+        let Some(p) = self.people.get_mut(id) else { return false };
         p.profile = Arc::new(next);
         p.input = None;
         p.connected = true;
@@ -212,28 +167,16 @@ impl World {
             let current = zone_at(p.position, &self.map.zones, p.zone_id.as_deref());
             return vec![Notice::Zone(current.map(|z| z.id.clone())).frame(&self.map)];
         }
-        if name == "return-to-desk" {
-            // Validated desk requests use the reference admission budget. Desks stay deferred.
-            let _ = p.teleport_limiter.admit(now_ms);
-            return vec![];
+        if matches!(name, "return-to-desk" | "stand" | "sit" | "rollingChair" | "vehicle" | "vehicle-interact") {
+            return self.interaction(id, name, payload, now_ms);
         }
         match name {
             "input" if p.available() && crate::protocol::valid_event(name, payload, true) => {
-                let (x, z) = (payload["x"].as_f64().unwrap(), payload["z"].as_f64().unwrap());
-                if x != 0. || z != 0. {
+                if p.manual_input(payload, now_ms) {
                     self.stop_travel(id, true);
                 }
-                let p = self.people.get_mut(id).unwrap();
-                p.input = Some(Input {
-                    intent: Intent { x, z, facing_yaw: payload.get("facingYaw").and_then(Value::as_f64).filter(|v| v.is_finite()) },
-                    sprint: payload["sprint"] == true,
-                    at_ms: now_ms,
-                });
-                if let Some(seq) = payload.get("moveSeq").and_then(Value::as_u64).filter(|v| *v > 0 && *v <= u32::MAX as u64) {
-                    p.last_move_seq = seq as u32;
-                }
             }
-            "jump" if payload == true && p.online() && p.last_jump_ms.is_none_or(|at| now_ms.saturating_sub(at) >= JUMP_DURATION_MS) => {
+            "jump" if payload == true && p.can_jump(now_ms) => {
                 p.last_jump_ms = Some(now_ms);
                 self.broadcast(event("player-jump", json!({"sessionId":id})));
             }
@@ -259,45 +202,6 @@ impl World {
             _ => {}
         }
         vec![]
-    }
-    pub fn tick(&mut self, now_ms: u64) {
-        self.recover_blocked(now_ms);
-        self.advance_travel(now_ms);
-        for (id, person) in &mut self.people {
-            if !person.online() {
-                continue;
-            }
-            if let Some(input) = person.input {
-                let intent = if now_ms.saturating_sub(input.at_ms) > INPUT_TIMEOUT_MS { Intent::default() } else { input.intent };
-                let rules = self.map.rules(person.ghost, input.sprint);
-                let (next, blocked) = move_player_with_collision(person.position, intent, TICK_INTERVAL_MS as f64 / 1000.0, &rules);
-                if !person.ghost
-                    && (blocked || !self.map.ghost_is_subset)
-                    && (intent.x != 0.0 || intent.z != 0.0)
-                    && person.last_hint_ms.is_none_or(|at| now_ms.saturating_sub(at) >= GHOST_HINT_COOLDOWN_MS)
-                {
-                    let free = move_player(person.position, intent, TICK_INTERVAL_MS as f64 / 1000.0, &self.map.rules(true, input.sprint));
-                    if hypot(free.x - next.x, free.z - next.z) > BLOCKED_DISTANCE_M {
-                        person.last_hint_ms = Some(now_ms);
-                        self.directed.push((id.clone(), Notice::GhostHint));
-                    }
-                }
-                let rotation = facing(intent, false, false, person.rotation);
-                person.position = next;
-                person.rotation = rotation;
-            }
-            let next_zone = zone_at(person.position, &self.map.zones, person.zone_id.as_deref()).map(|z| z.id.as_str());
-            if next_zone != person.zone_id.as_deref() {
-                person.zone_id = next_zone.map(str::to_owned);
-                self.directed.push((id.clone(), Notice::Zone(person.zone_id.clone())));
-            }
-            if now_ms >= self.next_marker_ms {
-                person.marker = Pose::new(person.position, person.rotation);
-            }
-        }
-        if now_ms >= self.next_marker_ms {
-            self.next_marker_ms = now_ms.saturating_add(MARKER_INTERVAL_MS);
-        }
     }
     fn broadcast(&mut self, frame: Value) {
         // The owner drains after each command. If misused, drop the newest transient signal.

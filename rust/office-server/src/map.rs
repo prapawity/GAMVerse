@@ -51,7 +51,7 @@ fn validate(id: Uuid, v: &Value) -> Option<Versions> {
     let versions = Versions::deserialize(v).ok()?;
     let manifest: Value = serde_json::from_str(include_str!("../../../packages/shared/package.json")).ok()?;
     (v["officeId"] == id.to_string()
-        && v["version"] == 1
+        && v["version"] == 2
         && v["appVersion"] == manifest["version"]
         && versions.config_version >= 1
         && versions.props_version >= 0
@@ -112,7 +112,7 @@ mod tests {
     fn wrong_office_revision_format_or_catalogue_never_opens() {
         let id = Uuid::new_v4();
         let manifest: Value = serde_json::from_str(include_str!("../../../packages/shared/package.json")).unwrap();
-        let mut value = json!({"version":1,"officeId":id.to_string(),"configVersion":2,"desksVersion":1,
+        let mut value = json!({"version":2,"officeId":id.to_string(),"configVersion":2,"desksVersion":1,
             "propsVersion":3,"layoutKind":"original","appVersion":manifest["version"],
             "map":{"configVersion":2,"desksVersion":3}});
         assert!(validate(id, &value).is_some());

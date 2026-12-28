@@ -15,6 +15,7 @@ import {
 } from "./manualMovement";
 import { Map2dPlayerFrames } from "./map2d/map2dPlayerFrames";
 import { smoothAvatarPose } from "./map2d/avatarPoseSmoother";
+import { decodeClientFrame, encodeClientFrame, type ClientFrame } from "@gammyverse/shared/officeProtocol";
 const layout = (part: Partial<RoomLayout> = {}) =>
   readRoomLayout({
     version: 1,
@@ -30,6 +31,44 @@ const layout = (part: Partial<RoomLayout> = {}) =>
   });
 const forward = { x: 1, z: 0, sprint: false },
   stop = { x: 0, z: 0, sprint: false };
+
+test("the client's mount entry, exit and legacy chair actions survive v1 unchanged", () => {
+  const movement = new ManualMovement();
+  const frames: ClientFrame[] = [];
+  const room = { send: (event: string, payload: unknown) => { frames.push({ type: "event", event, payload }); } };
+  const requests = [
+    ["vehicle-interact", { vehicleId: "mount-horse", propId: "stable-horse" }],
+    ["vehicle-interact", { vehicleId: "car-sedan", propId: "parked-car" }],
+    ["vehicle-interact", ""],
+    ["vehicle", ""],
+    ["rollingChair", { seated: true }],
+    ["rollingChair", { seated: false }],
+    ["rollingChair", { toggle: true }],
+  ] as const;
+  for (const [event, payload] of requests) {
+    movement.action(room, event, payload, 0);
+    const expected = { type: "event", event, payload };
+    assert.deepEqual(frames.at(-1), expected);
+    assert.deepEqual(decodeClientFrame(encodeClientFrame(frames.at(-1)!)), expected);
+  }
+});
+
+test("driving movement keeps the client's intent, facing and sequence through v1", () => {
+  const movement = new ManualMovement();
+  const frames: ClientFrame[] = [];
+  const room = { isOpen: true, send: (event: string, payload: unknown) => { frames.push({ type: "event", event, payload }); } };
+  movement.reset("driver");
+  movement.available(true);
+  movement.action(room, "vehicle-interact", { vehicleId: "mount-horse", propId: "stable-horse" }, 0);
+  movement.send(room, { x: 0.6, z: 0.8, sprint: true, facingYaw: 1.2 }, 50, false);
+  movement.send(room, { x: 0, z: 0, sprint: false }, 100, false);
+  for (const frame of frames) assert.deepEqual(decodeClientFrame(encodeClientFrame(frame)), frame);
+  assert.deepEqual(frames.slice(1), [
+    { type: "event", event: "input", payload: { x: 0.6, z: 0.8, sprint: true, facingYaw: 1.2, moveSeq: 1 } },
+    { type: "event", event: "input", payload: { x: 0, z: 0, sprint: false, moveSeq: 2 } },
+  ]);
+});
+
 function office(map = layout()) {
   const movement = new ManualMovement(),
     sent: MovementInput[] = [];
@@ -366,6 +405,18 @@ test("vehicle entry cancels a pending manual stop and driving commands never bec
   h.send(forward, 450);
   h.send(stop, 500);
   assert.equal(h.movement.frame(driving, "me", h.map, 600), driving);
+});
+test("occupied and too-far vehicle replies release the client's pending entry immediately", () => {
+  for (const status of ["occupied", "too-far"]) {
+    const h = office();
+    h.movement.action(h.room, "vehicle-interact", { vehicleId: "mount-horse", propId: "stable-horse" }, 0);
+    h.send(forward, 50);
+    assert.equal(h.movement.frame(h.people(), "me", h.map, 100), h.people());
+    h.movement.vehicleStatus(status);
+    h.send(forward, 150);
+    assert.equal(h.draw(200).manualMoving, true, "a refusal immediately resumes walking prediction");
+    assert.ok(h.draw(250).x > 0, "walking advances after its reserved authoritative tick");
+  }
 });
 test("ghost state is captured per command, passes furniture and still respects walls, including release inside a prop", () => {
   const furniture = layout({

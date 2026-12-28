@@ -18,8 +18,16 @@ fn report(label: &str, mut times: Vec<Duration>) {
     println!("{label} (n={}): mean {mean:.3} ms, p99 {p99:.3} ms", times.len());
 }
 
-fn run(fixture: &Value, follow: bool) {
-    let value = &fixture["map"];
+enum Load {
+    Journeys,
+    Following,
+    Mixed,
+}
+fn run(fixture: &Value, load: Load) {
+    let follow = matches!(load, Load::Following);
+    let drivers = if matches!(load, Load::Mixed) { 40 } else { 0 };
+    let travellers = PEOPLE - drivers;
+    let value = &fixture[if drivers == 0 { "map" } else { "mixed" }];
     let office = Uuid::try_parse(value["officeId"].as_str().unwrap()).unwrap();
     let (map, geometry) = map::parse(office, value.clone()).unwrap();
     let count = if follow { PEOPLE + GROUPS } else { PEOPLE };
@@ -33,7 +41,9 @@ fn run(fixture: &Value, follow: bool) {
     let places = &fixture["workplaces"];
     assert_eq!(places.as_array().unwrap().len(), PEOPLE);
     for i in 0..count {
-        let at = if !follow {
+        let at = if drivers > 0 && i >= travellers {
+            &fixture["starts"][i - travellers]
+        } else if !follow {
             &lanes[i]
         } else if i < PEOPLE {
             &places[i]
@@ -50,13 +60,17 @@ fn run(fixture: &Value, follow: bool) {
     room.tick(TICK_INTERVAL_MS);
     let input =
         |i: usize, event: &str, payload: Value| Input { session: clients[i].0.clone(), line_id: clients[i].1, frame: json!({"event":event,"payload":payload}) };
-    for i in 0..PEOPLE {
+    for i in travellers..PEOPLE {
+        room.input(input(i, "vehicle-interact", json!({"propId":format!("driver-{}",i-travellers)})), TICK_INTERVAL_MS);
+    }
+    for i in 0..travellers {
         let cmd =
             if follow { input(i, "follow-player", json!({"targetSessionId": clients[PEOPLE+i%GROUPS].0})) } else { input(i, "auto-move", places[i].clone()) };
         room.input(cmd, TICK_INTERVAL_MS);
     }
     let mut samples = Vec::new();
     let mut accepted = 0;
+    let mut entered = 0;
     let mut moving = 0;
     let mut positions: Vec<_> = clients.iter().take(PEOPLE).map(|(id, _, _)| room.world.position(id)).collect();
     let start = Instant::now();
@@ -69,6 +83,12 @@ fn run(fixture: &Value, follow: bool) {
                 room.input(Input { session: id.clone(), line_id: *line_id, frame: json!({"event":"input","payload":{"x":x,"z":0}}) }, now);
             }
         }
+        if drivers > 0 && tick % 2 == 1 {
+            for (id, line_id, _) in &clients[travellers..] {
+                let x = if tick % 4 == 1 { 1 } else { -1 };
+                room.input(Input { session: id.clone(), line_id: *line_id, frame: json!({"event":"input","payload":{"x":x,"z":0}}) }, now);
+            }
+        }
         let before = Instant::now();
         room.tick(now);
         samples.push(before.elapsed());
@@ -76,6 +96,9 @@ fn run(fixture: &Value, follow: bool) {
         for (i, (id, _, packets)) in clients.iter_mut().enumerate() {
             if i < PEOPLE {
                 let at = room.world.position(id);
+                if i >= travellers {
+                    assert_ne!(at, positions[i], "driver {i} stopped on tick {tick}");
+                }
                 changed += usize::from(at != positions[i]);
                 positions[i] = at;
             }
@@ -85,6 +108,10 @@ fn run(fixture: &Value, follow: bool) {
                 }
                 let frame = decode_server(&packet.bytes).unwrap();
                 let status = &frame["payload"]["status"];
+                if frame["event"] == "vehicle-interact-status" {
+                    assert_eq!(status, "entered", "driver {i}: {frame}");
+                    entered += 1;
+                }
                 if frame["event"] == "follow-alert" || (frame["event"] == "auto-move-status" && status == "started") {
                     accepted += 1;
                 }
@@ -94,12 +121,20 @@ fn run(fixture: &Value, follow: bool) {
         moving = moving.max(changed);
     }
     let (wait, searches): (Vec<_>, Vec<_>) = rx.try_iter().unzip();
-    println!("Village, {PEOPLE} {}, peak {moving} moving, {accepted} accepted", if follow { "followers + 10 leaders" } else { "journeys" });
+    println!(
+        "Village, {PEOPLE} {}, peak {moving} moving, {accepted} accepted",
+        match load {
+            Load::Following => "followers + 10 leaders",
+            Load::Journeys => "journeys",
+            Load::Mixed => "people (40 drivers, 100 journeys)",
+        }
+    );
     report("Room tick", samples);
     report("Worker search (includes cold grid)", searches);
     report("Queue wait", wait);
     assert_eq!(room.seats.len(), count);
-    assert_eq!(accepted, PEOPLE);
+    assert_eq!(accepted, travellers);
+    assert_eq!(entered, drivers);
     assert_eq!(moving, PEOPLE);
 }
 
@@ -110,6 +145,7 @@ fn village_room_ticks() {
         Command::new("node").current_dir("../../packages/shared").args(["--import", "tsx", "../../rust/office-server/tests/travel-map.mjs"]).output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let fixture = serde_json::from_slice(&output.stdout).unwrap();
-    run(&fixture, false);
-    run(&fixture, true);
+    run(&fixture, Load::Journeys);
+    run(&fixture, Load::Following);
+    run(&fixture, Load::Mixed);
 }

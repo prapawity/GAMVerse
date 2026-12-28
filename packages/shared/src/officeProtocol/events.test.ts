@@ -62,7 +62,8 @@ test("every literal client send and room registration or delivery has an event c
     const files = readdirSync(directory, { recursive: true, encoding: "utf8" }).filter(name => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name));
     for (const name of files) {
       const source = readFileSync(`${directory}/${name}`, "utf8");
-      if (area === "client/src") {
+      // Contract scenarios drive a browser connection from both test transports.
+      if (area === "client/src" || /^contract[/\\].*Scenarios\.ts$/.test(name)) {
         for (const match of source.matchAll(/\.send\(\s*["']([^"'*]+)["']/g)) if (!Object.hasOwn(CLIENT_EVENT_VALIDATORS, match[1]!)) missing.add(`client ${match[1]}`);
       } else {
         for (const match of source.matchAll(/\.onMessage\(\s*["']([^"'*]+)["']/g)) if (!Object.hasOwn(CLIENT_EVENT_VALIDATORS, match[1]!)) missing.add(`client ${match[1]}`);

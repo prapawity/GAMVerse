@@ -6,7 +6,7 @@ fn frame(w: &mut World, view: &mut Projection) -> Option<Value> {
 }
 
 fn map() -> FinishedMap {
-    FinishedMap::parse(&json!({"version":1,"officeId":"office","configVersion":1,"propsVersion":2,"desksVersion":3,
+    FinishedMap::parse(&json!({"version":2,"vehicles":[],"seatOfferReachM":1.5,"vehicleInteractionReachM":3.6,"officeId":"office","configVersion":1,"propsVersion":2,"desksVersion":3,
         "dimensions":{"width":600,"depth":600},"playerRadius":0.25,"movementSpeed":4.2,"proximityRadius":10,"voiceFullVolumeRadius":5,
         "blockers":[{"x":3,"z":0,"width":0.3,"depth":8}],"ghostBlockers":[{"x":3,"z":0,"width":0.3,"depth":8}],
         "zones":[{"id":"meeting","kind":"meeting","name":"Meeting","x":12,"z":0,"width":6,"depth":6}],"seats":[],"ground":{"widthPx":19200,"depthPx":19200,"pixelsPerMetre":32,"floors":[]},"recoveryZones":[],"spawnPoints":[{"x":0,"z":0}]}))
@@ -379,4 +379,5 @@ fn a_patch_removes_departures_before_reusing_observer_slots_in_reverse_order() {
 
 mod projection;
 
+mod interactions;
 mod travel;

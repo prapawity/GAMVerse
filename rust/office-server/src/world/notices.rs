@@ -17,6 +17,10 @@ pub(super) enum Notice {
     Ended { follower: String, reason: &'static str },
     MovedAside(&'static str),
     Zone(Option<String>),
+    SeatOffer(Option<usize>),
+    VehicleStatus(&'static str),
+    Entered(std::sync::Arc<str>),
+    Exited,
     GhostHint,
 }
 
@@ -49,6 +53,12 @@ impl Notice {
             Self::Alert { follower, name } => event("follow-alert", json!({"followerSessionId":follower,"followerName":name})),
             Self::Ended { follower, reason } => event("follow-ended", json!({"followerSessionId":follower,"reason":reason})),
             Self::MovedAside(why) => event("moved-aside", json!({"why":why})),
+            Self::SeatOffer(index) => {
+                event("seat-offer", index.and_then(|i| map.seats.get(i)).map_or(Value::Null, |seat| json!({"seatId":seat.id.as_ref(),"lie":seat.bed})))
+            }
+            Self::VehicleStatus(status) => event("vehicle-interact-status", json!({"status":status})),
+            Self::Entered(vehicle) => event("vehicle-interact-status", json!({"status":"entered","vehicleId":vehicle.as_ref()})),
+            Self::Exited => event("vehicle-exited", json!({})),
             Self::GhostHint => event("ghost-mode-hint", json!({})),
             Self::Zone(id) => {
                 let zone = id.as_ref().and_then(|id| map.zone_metadata.get(id));

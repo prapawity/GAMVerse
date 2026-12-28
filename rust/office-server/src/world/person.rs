@@ -85,6 +85,8 @@ pub(super) struct Image {
     pub pose: Pose,
     pub marker: Pose,
     pub vehicle: Pose,
+    pub mount: super::vehicles::Mount,
+    pub sitting: Option<Arc<str>>,
     pub last_move_seq: u32,
     pub riding_horse: bool,
     pub presence: &'static str,
@@ -96,6 +98,8 @@ pub(super) struct Person {
     pub rotation: f64,
     pub marker: Pose,
     pub vehicle: Pose,
+    pub mount: super::vehicles::Mount,
+    pub sitting: Option<Arc<str>>,
     pub last_move_seq: u32,
     pub riding_horse: bool,
     pub presence: &'static str,
@@ -103,6 +107,9 @@ pub(super) struct Person {
     pub input: Option<Input>,
     pub connected: bool,
     pub next_search_ms: u64,
+    pub moving: bool,
+    pub offered: Option<usize>,
+    pub next_offer_ms: u64,
     pub travel: Option<super::travel::Travel>,
     pub ghost: bool,
     pub last_jump_ms: Option<u64>,
@@ -112,7 +119,34 @@ pub(super) struct Person {
     published: Option<Arc<Image>>,
 }
 
+const JUMP_DURATION_MS: u64 = 650;
 impl Person {
+    pub(super) fn can_jump(&self, now_ms: u64) -> bool {
+        self.available()
+            && !self.mount.driving()
+            && self.sitting.is_none()
+            && !self.riding_horse
+            && self.last_jump_ms.is_none_or(|at| now_ms.saturating_sub(at) >= JUMP_DURATION_MS)
+    }
+    /// A direction stands immediately, even when a stop follows before the tick.
+    /// Return whether the room should cancel travel.
+    pub(super) fn manual_input(&mut self, payload: &Value, now_ms: u64) -> bool {
+        let (Some(x), Some(z)) = (payload["x"].as_f64(), payload["z"].as_f64()) else { return false };
+        self.input = Some(Input {
+            intent: Intent { x, z, facing_yaw: payload.get("facingYaw").and_then(Value::as_f64).filter(|v| v.is_finite()) },
+            sprint: payload["sprint"] == true,
+            at_ms: now_ms,
+        });
+        if let Some(seq) = payload.get("moveSeq").and_then(Value::as_u64).filter(|v| *v > 0 && *v <= u32::MAX as u64) {
+            self.last_move_seq = seq as u32;
+        }
+        let moving = x != 0. || z != 0.;
+        if moving {
+            self.sitting = None;
+            self.riding_horse = false;
+        }
+        moving
+    }
     pub fn new(profile: &Value, at: Position) -> Option<Self> {
         let pose = Pose::new(at, 0.);
         Some(Self {
@@ -120,6 +154,11 @@ impl Person {
             rotation: 0.0,
             marker: pose,
             vehicle: pose,
+            mount: Default::default(),
+            sitting: None,
+            moving: false,
+            offered: None,
+            next_offer_ms: 0,
             last_move_seq: 0,
             presence: "online",
             profile: Arc::new(Profile::new(profile)?),
@@ -144,6 +183,8 @@ impl Person {
             pose: Pose::new(self.position, self.rotation),
             marker: self.marker,
             vehicle: self.vehicle,
+            mount: self.mount.clone(),
+            sitting: self.sitting.clone(),
             last_move_seq: self.last_move_seq,
             riding_horse: self.riding_horse,
             presence: self.presence,

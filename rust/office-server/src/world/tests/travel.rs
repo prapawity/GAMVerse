@@ -1,5 +1,6 @@
 use super::*;
 use crate::protocol::{decode_client, encode_client, encode_server};
+use office_rules::js_math::hypot;
 use std::{
     thread,
     time::{Duration, Instant},

@@ -15,7 +15,9 @@ fn allowed(p: &Person, detailed: bool) -> Value {
     let mut fields = json!({
         "markerX":f64::from(p.marker.x),"markerZ":f64::from(p.marker.z),"markerRotation":f64::from(p.marker.rotation),
         "hasDetailedPosition":detailed,"worldVersion":4,"displayName":profile.display_name,"username":profile.username,
-        "characterId":profile.character_id,"petId":"","vehicleId":"","vehicleMode":"","vehiclePropId":"","sittingPropId":"",
+        "characterId":profile.character_id,"petId":"","vehicleId":p.mount.vehicle.as_deref().unwrap_or_default(),
+        "vehicleMode": if p.mount.vehicle.is_some() {"manual"} else {""}, "vehiclePropId":p.mount.prop.as_deref().unwrap_or_default(),
+        "sittingPropId":p.sitting.as_deref().unwrap_or_default(),
         "dancing":false,"handRaised":false,"weaponId":"","status":profile.status,"presence":p.presence,
         "microphoneEnabled":false,"cameraEnabled":false,"screenShareEnabled":false,"isMaintainer":profile.is_maintainer,
         "customStatusText":profile.custom_status_text,"customStatusEmoji":profile.custom_status_emoji,
@@ -114,7 +116,7 @@ fn randomized_publications_rebuild_every_observers_allowed_image() {
     for step in 1..=250 {
         let now = step * 50;
         let id = clients.keys().nth(rng.random_range(0..clients.len())).unwrap().clone();
-        match rng.random_range(0..9) {
+        match rng.random_range(0..11) {
             0 if clients.len() < 10 => {
                 let name = format!("joined-{step}");
                 join(&mut w, &name, rng.random_range(-160.0..160.0), 1.);
@@ -137,6 +139,16 @@ fn randomized_publications_rebuild_every_observers_allowed_image() {
             6 => {
                 let person = w.people.get_mut(&id).unwrap();
                 person.riding_horse = !person.riding_horse;
+            }
+            7 => {
+                let person = w.people.get_mut(&id).unwrap();
+                person.sitting = rng.random_bool(0.75).then(|| format!("bench-{step}::seat:1").into());
+            }
+            8 | 9 => {
+                let person = w.people.get_mut(&id).unwrap();
+                person.mount.prop = rng.random_bool(0.8).then(|| format!("parked-{step}").into());
+                person.mount.vehicle = person.mount.prop.as_ref().filter(|_| rng.random_bool(0.6)).map(|_| "mount-elk".into());
+                person.vehicle = super::Pose::new(person.position, rng.random_range(-3.0..3.0));
             }
             5 => {
                 // Vary interest independently of movement, including stationary targets.

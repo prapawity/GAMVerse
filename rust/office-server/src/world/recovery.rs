@@ -29,10 +29,11 @@ impl World {
             return;
         }
         self.next_recovery_ms = now_ms.saturating_add(SCAN_INTERVAL_MS);
-        let rules = self.map.rules(false, false);
-        let blocked: Vec<_> = self.people.iter().filter(|(_, p)| !p.ghost && !rules.is_walkable(p.position)).map(|(id, _)| id.clone()).collect();
+        let rules = self.vehicles.rules(&self.map, None, false, false);
+        let blocked: Vec<_> =
+            self.people.iter().filter(|(_, p)| !p.ghost && !p.mount.driving() && !rules.is_walkable(p.position)).map(|(id, _)| id.clone()).collect();
         for id in blocked {
-            if self.free_near(&id) {
+            if self.free_near(&id) && self.people[&id].sitting.is_none() {
                 self.directed.push((id, Notice::MovedAside("placed")));
             }
         }
@@ -42,14 +43,19 @@ impl World {
         let Some(person) = self.people.get(id) else {
             return false;
         };
+        if person.mount.driving() {
+            return false;
+        }
         let from = person.position;
-        let rules = self.map.rules(false, false);
+        let rules = self.vehicles.rules(&self.map, None, false, false);
         if rules.is_walkable(from) {
             return false;
         }
         let others: Vec<_> = self.people.iter().filter(|(other, _)| other.as_str() != id).map(|(_, p)| p.position).collect();
-        if let Some(at) = self.map.free_place_near(from, &others, &|| false) {
-            self.people.get_mut(id).unwrap().position = at;
+        if let Some(at) = self.map.free_place_near(from, &others, rules, &|| false) {
+            if let Some(p) = self.people.get_mut(id) {
+                p.position = at;
+            }
             return true;
         }
         false
@@ -57,8 +63,13 @@ impl World {
 }
 
 impl FinishedMap {
-    pub(super) fn free_place_near(&self, from: Position, others: &[Position], cancelled: &dyn Fn() -> bool) -> Option<Position> {
-        let rules = self.rules(false, false);
+    pub(super) fn free_place_near(
+        &self,
+        from: Position,
+        others: &[Position],
+        rules: office_rules::collision::World,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Option<Position> {
         let height = self.ground.height(from.x, from.z);
         let room = |at: Position| {
             self.recovery_zones

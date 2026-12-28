@@ -3,9 +3,11 @@
 use super::{
     FinishedMap,
     progress::{Rejoin, rejoin, walkable_length},
+    vehicles::travel_rules,
 };
 use office_rules::{
     Position,
+    collision::{BlockerGrid, World as Rules},
     routes::{Goal, Problem, Route, RouteMap},
 };
 use std::{
@@ -44,14 +46,17 @@ struct Pool {
 // Only the cache and outstanding jobs keep fine grids alive. A cache miss
 // allocates an empty slot. The workers fill it without holding either lock.
 #[derive(Default)]
-struct GridCache(VecDeque<(u64, Arc<OnceLock<RouteMap>>)>);
+struct GridCache(VecDeque<(u64, Arc<Grids>)>);
+// Driver clearance changes static walkability too. Each radius is prepared
+// lazily and shared by every search, independent of the moving overlay.
+type Grids = [OnceLock<RouteMap>; 2];
 
 impl GridCache {
-    fn remove(&mut self, room: u64) -> Option<Arc<OnceLock<RouteMap>>> {
+    fn remove(&mut self, room: u64) -> Option<Arc<Grids>> {
         let index = self.0.iter().position(|entry| entry.0 == room)?;
         self.0.remove(index).map(|entry| entry.1)
     }
-    fn install(&mut self, room: u64, grid: Arc<OnceLock<RouteMap>>) -> Option<Arc<OnceLock<RouteMap>>> {
+    fn install(&mut self, room: u64, grid: Arc<Grids>) -> Option<Arc<Grids>> {
         let old = self.remove(room).or_else(|| if self.0.len() == MAX_SNAPSHOTS { self.0.pop_front().map(|entry| entry.1) } else { None });
         self.0.push_back((room, grid));
         old
@@ -143,7 +148,7 @@ impl Queue {
 pub(super) struct Searches {
     room: u64,
     geometry: Weak<FinishedMap>,
-    grid: Weak<OnceLock<RouteMap>>,
+    grid: Weak<Grids>,
     pub(super) search_timeout: Duration,
     // Optional non-blocking observation for the ignored release timing test.
     pub timings: Option<std::sync::mpsc::SyncSender<(Duration, Duration)>>,
@@ -167,6 +172,9 @@ impl Default for Searches {
 
 pub(super) struct Request {
     pub start: Position,
+    pub driver: Option<usize>,
+    pub overlay: Option<Arc<BlockerGrid>>,
+    pub revision: u64,
     pub goal: Goal,
     pub taken: Vec<Position>,
     pub follow: bool,
@@ -177,7 +185,7 @@ pub(super) struct Request {
 struct Job {
     key: (u64, String),
     map: Arc<FinishedMap>,
-    grid: Arc<OnceLock<RouteMap>>,
+    grid: Arc<Grids>,
     request: Request,
     cancel: Arc<AtomicBool>,
     reply: oneshot::Sender<Answer>,
@@ -198,19 +206,22 @@ pub(super) enum Answer {
 impl Job {
     fn run(&self) -> Answer {
         let map = &self.map;
-        let rules = map.rules(false, false);
+        let r = &self.request;
+        let rules = travel_rules(map, r.overlay.as_deref(), r.driver, false, false);
+        let cache = &self.grid[usize::from(r.driver.is_some())];
         // Cold map preparation has a separate budget. Concurrent first jobs
         // can build independently. Only a complete grid becomes visible.
-        if self.grid.get().is_none() {
+        if cache.get().is_none() {
             let until = Instant::now() + GRID_TIMEOUT;
             let stop = || self.cancel.load(Ordering::Relaxed) || Instant::now() >= until;
-            let Some(grid) = RouteMap::build(&rules, &map.zones, &map.restrooms, &stop) else { return Answer::Unavailable };
-            let _ = self.grid.set(grid);
+            let Some(grid) = RouteMap::build(&Rules { moving: None, own_vehicle: None, ..rules }, &map.zones, &map.restrooms, &stop) else {
+                return Answer::Unavailable;
+            };
+            let _ = cache.set(grid);
         }
-        let grid = self.grid.get().unwrap();
+        let Some(grid) = cache.get() else { return Answer::Unavailable };
         let until = Instant::now() + self.search_timeout;
         let cancelled = || self.cancel.load(Ordering::Relaxed) || Instant::now() >= until;
-        let r = &self.request;
         if cancelled() {
             return Answer::Unavailable;
         }
@@ -222,9 +233,11 @@ impl Job {
         let answer = match result {
             Ok(route) => walkable_length(r.start, &route.points, &rules, &cancelled).map_or(Answer::Blocked, |length| Answer::Found(route, length)),
             Err(Problem::Cancelled) => Answer::Retry,
-            Err(Problem::ShutIn) => {
-                r.recovery.as_ref().and_then(|others| map.free_place_near(r.start, others, &cancelled)).map_or(Answer::Refused(Problem::ShutIn), Answer::Free)
-            }
+            Err(Problem::ShutIn) => r
+                .recovery
+                .as_ref()
+                .and_then(|others| map.free_place_near(r.start, others, rules, &cancelled))
+                .map_or(Answer::Refused(Problem::ShutIn), Answer::Free),
             Err(reason) => Answer::Refused(reason),
         };
         if cancelled() { Answer::Unavailable } else { answer }
@@ -251,6 +264,7 @@ fn worker() {
 }
 
 pub(super) struct Pending {
+    pub revision: u64,
     start: Position,
     map: Weak<FinishedMap>,
     cancel: Option<Arc<AtomicBool>>,
@@ -267,13 +281,13 @@ impl Drop for Searches {
 }
 
 impl Searches {
-    fn grid(&mut self, map: &Arc<FinishedMap>) -> Arc<OnceLock<RouteMap>> {
+    fn grid(&mut self, map: &Arc<FinishedMap>) -> Arc<Grids> {
         if self.geometry.as_ptr() == Arc::as_ptr(map)
             && let Some(grid) = self.grid.upgrade()
         {
             return grid;
         }
-        let grid = Arc::new(OnceLock::new());
+        let grid = Arc::new(Grids::default());
         self.grid = Arc::downgrade(&grid);
         self.geometry = Arc::downgrade(map);
         let evicted = POOL.grids.lock().unwrap().install(self.room, grid.clone());
@@ -284,6 +298,7 @@ impl Searches {
         let (reply, rx) = oneshot::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let start = request.start;
+        let revision = request.revision;
         let job = Job {
             key: (self.room, id.to_owned()),
             map: map.clone(),
@@ -295,7 +310,7 @@ impl Searches {
             search_timeout: self.search_timeout,
             timings: self.timings.clone(),
         };
-        let pending = || Pending { start, map: Arc::downgrade(map), cancel: Some(cancel), reply: rx };
+        let pending = || Pending { revision, start, map: Arc::downgrade(map), cancel: Some(cancel), reply: rx };
         #[cfg(test)]
         if let Some(queue) = &mut self.manual {
             queue.push(job)?;
@@ -308,7 +323,7 @@ impl Searches {
 }
 
 impl Pending {
-    pub fn poll(&mut self, map: &Arc<FinishedMap>, at: Position) -> Option<Answer> {
+    pub fn poll(&mut self, map: &Arc<FinishedMap>, at: Position, rules: Rules) -> Option<Answer> {
         if self.map.as_ptr() != Arc::as_ptr(map) {
             return Some(Answer::Retry);
         }
@@ -324,7 +339,7 @@ impl Pending {
         // Refusals and shut-in recovery apply only at the old start. An
         // ordinary or adjusted route can still be used from the current one.
         let Answer::Found(mut route, length) = answer else { return Some(Answer::Retry) };
-        Some(match rejoin(self.start, at, &mut route.points, length, &map.rules(false, false)) {
+        Some(match rejoin(self.start, at, &mut route.points, length, &rules) {
             Rejoin::Clear(length) => Answer::Found(route, length),
             Rejoin::Blocked => Answer::Blocked,
             Rejoin::TooFar => Answer::Retry,
@@ -375,7 +390,7 @@ mod tests {
             key: (room, session.to_string()),
             map: map.clone(),
             grid: Arc::default(),
-            request: Request { start, goal: Goal::Place(start), follow, taken: vec![], recovery: None, adjust: None },
+            request: Request { driver: None, overlay: None, revision: 0, start, goal: Goal::Place(start), follow, taken: vec![], recovery: None, adjust: None },
             cancel: Arc::default(),
             reply: oneshot::channel().0,
             submitted: Instant::now(),
@@ -387,13 +402,13 @@ mod tests {
     #[test]
     fn snapshot_capacity_bounds_idle_grids_and_replacement_discards_the_old_grid() {
         let mut grids = GridCache::default();
-        let first = Arc::new(OnceLock::new());
+        let first = Arc::new(Grids::default());
         grids.install(0, first.clone());
         for room in 1..MAX_SNAPSHOTS as u64 {
             assert!(grids.install(room, Arc::default()).is_none());
         }
         assert!(Arc::ptr_eq(&first, &grids.install(MAX_SNAPSHOTS as u64, Arc::default()).unwrap()));
-        let next = Arc::new(OnceLock::new());
+        let next = Arc::new(Grids::default());
         assert!(grids.install(1, next.clone()).is_some());
         assert_eq!(grids.0.len(), MAX_SNAPSHOTS);
         assert!(Arc::ptr_eq(&next, &grids.remove(1).unwrap()));
@@ -449,8 +464,8 @@ mod tests {
         let start = Position { x: 1., z: 1. };
         let (tx, reply) = oneshot::channel();
         assert!(tx.send(Answer::Found(Route { points: vec![start], destination: start }, 0.)).is_ok());
-        let mut pending = Pending { start, map: Arc::downgrade(&map), reply, cancel: None };
-        assert!(matches!(pending.poll(&other, start), Some(Answer::Retry)));
+        let mut pending = Pending { revision: 0, start, map: Arc::downgrade(&map), reply, cancel: None };
+        assert!(matches!(pending.poll(&other, start, other.rules(false, false)), Some(Answer::Retry)));
     }
 
     #[test]
@@ -461,10 +476,10 @@ mod tests {
         let destination = Position { x: 24., z: 9. };
         let points = vec![Position { x: 24., z: 6. }, destination];
         let (tx, reply) = oneshot::channel();
-        let mut pending = Pending { start, map: Arc::downgrade(&map), reply, cancel: None };
-        assert!(pending.poll(&map, at).is_none());
+        let mut pending = Pending { revision: 0, start, map: Arc::downgrade(&map), reply, cancel: None };
+        assert!(pending.poll(&map, at, map.rules(false, false)).is_none());
         assert!(tx.send(Answer::Found(Route { points, destination }, 51.)).is_ok());
-        let Some(Answer::Found(route, length)) = pending.poll(&map, at) else { panic!("expected a route") };
+        let Some(Answer::Found(route, length)) = pending.poll(&map, at, map.rules(false, false)) else { panic!("expected a route") };
         assert!((length - 35.).abs() < 1e-9);
         assert!(route.points[0].x > at.x && route.points[0].x - at.x <= 12.8);
         assert_eq!(route.points.last(), Some(&destination));
@@ -476,8 +491,8 @@ mod tests {
         let start = Position { x: -20., z: 6. };
         let destination = Position { x: 20., z: 6. };
         let (tx, reply) = oneshot::channel();
-        let mut pending = Pending { start, map: Arc::downgrade(&map), reply, cancel: None };
+        let mut pending = Pending { revision: 0, start, map: Arc::downgrade(&map), reply, cancel: None };
         assert!(tx.send(Answer::Found(Route { points: vec![destination], destination }, 40.)).is_ok());
-        assert!(matches!(pending.poll(&map, Position { x: -20., z: 25. }), Some(Answer::Retry)));
+        assert!(matches!(pending.poll(&map, Position { x: -20., z: 25. }, map.rules(false, false)), Some(Answer::Retry)));
     }
 }

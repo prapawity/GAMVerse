@@ -5,7 +5,7 @@ use crate::{
 };
 use deadpool_postgres::{Manager, Pool, Runtime};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 use tokio::time::timeout;
 use tokio_postgres::{NoTls, Row};
 use uuid::Uuid;
@@ -14,6 +14,7 @@ const SCHEMA_VERSION: i32 = 53;
 const DAY_MS: i64 = 86_400_000;
 pub type StoreResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 pub type Accounts = HashMap<String, Account>;
+pub type Activity = (String, &'static str, Option<Arc<str>>);
 
 pub struct Account {
     pub username: String,
@@ -138,7 +139,7 @@ pub async fn admission(pool: Option<&Pool>, office: Uuid, hash: &String) -> Resu
     Ok(account)
 }
 
-pub async fn activity(pool: &Pool, office: Uuid, username: &str, kind: &str) -> StoreResult<()> {
+pub async fn activity(pool: &Pool, office: Uuid, username: &str, kind: &str, location: Option<&str>) -> StoreResult<()> {
     let db = pool.get().await?;
     if matches!(kind, "office.join" | "refresh") {
         db.execute(
@@ -157,7 +158,11 @@ pub async fn activity(pool: &Pool, office: Uuid, username: &str, kind: &str) -> 
     if kind == "refresh" {
         return Ok(());
     }
-    db.execute("INSERT INTO app_office_activity(office_id,actor_username,activity_type) VALUES ($1,$2,$3)", &[&office, &username, &kind]).await?;
+    db.execute(
+        "INSERT INTO app_office_activity(office_id,actor_username,activity_type,location_name) VALUES ($1,$2,$3,$4)",
+        &[&office, &username, &kind, &location],
+    )
+    .await?;
     Ok(())
 }
 

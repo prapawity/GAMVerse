@@ -1,10 +1,9 @@
-import { KENNEY_VEHICLE_IDS, roomPropCollisionFootprint, type PlayerState, type RoomLayoutProp, type WorldConfig } from "@gammyverse/shared";
+import { KENNEY_VEHICLE_IDS, VEHICLE_INTERACTION_REACH_M, roomPropCollisionFootprint, type PlayerState, type RoomLayoutProp, type WorldConfig } from "@gammyverse/shared";
 import { standForMovement } from "./personSignals.js";
 import { propDefinitionByAsset } from "./roomSeatIndex.js";
 import { vehicleExitPosition } from "./vehicleExitPosition.js";
 
 export const VEHICLE_COLLISION_RADIUS_M = 0.48;
-const INTERACTION_REACH_M = 3.6;
 
 type VehicleState = {
   players: ReadonlyMap<string, PlayerState>;
@@ -54,7 +53,7 @@ export class OfficeVehicles {
     const occupied = [...state.players].some(([otherId, other]) => otherId !== id && Boolean(other.vehicleId) && other.vehiclePropId === placed.id);
     const parked = [...state.players.values()].find(other => other.vehiclePropId === placed.id && !other.vehicleId);
     const position = parked ? { x: parked.vehiclePropX, z: parked.vehiclePropZ } : placed;
-    if (occupied || Math.hypot(player.x - position.x, player.z - position.z) > INTERACTION_REACH_M) {
+    if (occupied || Math.hypot(player.x - position.x, player.z - position.z) > VEHICLE_INTERACTION_REACH_M) {
       reply({ status: occupied ? "occupied" : "too-far" });
       return;
     }

@@ -132,6 +132,7 @@ export class Map2dRenderer {
   /** Everything that stands still, also beyond the border of the map. */
   private scenery: readonly RoomLayoutProp[] = [];
   private readonly zoomRest = new Map2dZoomRest();
+  private zooming = false;
   /** Where the wheel zoomed last, until the zoom has come to rest or the map is dragged. */
   private zoomedAt: ScreenPoint | null = null;
   private readonly projection: Map2dProjection = { center: { x: 0, z: 0 }, pxPerM: 0, widthPx: 0, heightPx: 0, dpr: 1 };
@@ -313,6 +314,9 @@ export class Map2dRenderer {
     if (pxPerM !== p.pxPerM && this.zoomedAt && !state.following) Object.assign(p.center, centerAfterZoom({ ...p, pxPerM: shownPxPerM }, this.zoomedAt, pxPerM));
     p.pxPerM = pxPerM;
     if (resting) this.zoomedAt = null;
+    // At rest the map is drawn sharp once more, also when the last step has not changed the zoom.
+    if (resting && this.zooming) this.changes.invalidate();
+    this.zooming = !resting;
     if (pxPerM !== state.projection.pxPerM) this.listener.zoom(pxPerM);
   }
   private propAt(point: ScreenPoint): string | null {
@@ -506,7 +510,7 @@ export class Map2dRenderer {
           editProps: Boolean(state.editProps),
           currentPrivateZoneId: state.currentPrivateZoneId,
           lockedZoneIds: state.lockedZoneIds,
-        }, signs, villageSigns, { cache: this.scene, still: this.scenery, moving: movingVehicleProps }); },
+        }, signs, villageSigns, { cache: this.scene, still: this.scenery, moving: movingVehicleProps, zooming: this.zooming }); },
       () => {
         if (state.presentation !== "simplified") drawMap2dInteraction(ctx, p, visibleProps, state.authoritativeLocal ?? (state.localId ? this.playerFrames.players.get(state.localId) : undefined));
         if (state.editProps) this.drawPropEditing(ctx, p, state);
@@ -537,6 +541,9 @@ export class Map2dRenderer {
   }
   private drawBackground(ctx: CanvasRenderingContext2D, p: Map2dProjection, state: Map2dFrame): void {
     if (this.staticLayout?.ground) {
+      // Shown until the map had arrived.
+      this.staticLayer.release();
+      this.overviewLayer.release();
       if (this.ground.draw(ctx, p, this.staticLayout)) this.detailTilesPending = true;
       return;
     }
@@ -557,6 +564,7 @@ export class Map2dRenderer {
     if (this.state) this.state = { ...this.state, visible: false };
     if (this.doorAnimationFrame) cancelAnimationFrame(this.doorAnimationFrame);
     this.doorAnimationFrame = 0;
+    this.scene.dispose();
     this.changes.invalidate();
     this.pointer = null;
     this.canvas.style.cursor = "";

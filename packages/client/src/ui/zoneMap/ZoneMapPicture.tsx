@@ -6,6 +6,7 @@ import { useWords } from "../words/useWords";
 import { buildZoneMapRegions, zoneMapViewBox } from "./zoneMapModel";
 import { pressedPlace } from "./mapPress";
 import { overviewLabels, OVERVIEW_LETTERS_PX } from "./overviewLabels";
+import "./zoneColours.css";
 import "./zoneMapPicture.css";
 import "./pairedWholeMap.css";
 

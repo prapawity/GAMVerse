@@ -1,11 +1,14 @@
 import { ART_VOXELS_PER_M } from "@gammyverse/shared";
 import { onScreenPixel, smoothsArt, type ArtScale } from "./map2dPixels";
 import { pixelBytes, type PixelPicture } from "./spritePixels";
+import { SpriteSheets } from "./spriteSheets";
 
 // Small pictures painted from cubes, shared by furniture (artSprites.ts) and people (personSprites.ts).
 
 /** A painted picture. The origin is the pixel that stands on the given ground point. */
-export type Picture = { canvas: HTMLCanvasElement; originX: number; originY: number };
+export type Picture = { canvas: HTMLCanvasElement; originX: number; originY: number; /** Its part of a canvas that it shares with others; without it the canvas is all its own. */ part?: PicturePart };
+export type PicturePart = { left: number; top: number; width: number; height: number };
+export const pictureSize = ({ canvas, part }: Picture): { width: number; height: number } => part ?? canvas;
 
 /**
  * Painting time per frame. The renderer draws again until nothing is left to paint. People have a share of their own,
@@ -76,19 +79,36 @@ export function markMoving(): void { if (frame) frame.moving = true; }
 export const paintCanvas = (width: number, height: number, pixelAt: (index: number) => number): HTMLCanvasElement => canvasOf(width, height, pixelBytes(width * height, pixelAt));
 export const pictureOnCanvas = ({ width, height, originX, originY, bytes }: PixelPicture): Picture => ({ canvas: canvasOf(width, height, bytes), originX, originY });
 
-function canvasOf(width: number, height: number, bytes: Uint8ClampedArray): HTMLCanvasElement {
+/** The same on a canvas that many small pictures share: for pictures that stay as long as the page. */
+export function pictureOnSheet({ width, height, originX, originY, bytes }: PixelPicture): Picture {
+  const { canvas, left, top } = sheets.place(width, height);
+  put(canvas, width, height, bytes, left, top);
+  return { canvas, originX, originY, part: { left, top, width, height } };
+}
+const sheets = new SpriteSheets(emptyCanvas);
+
+function emptyCanvas(width: number, height: number): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = width; canvas.height = height;
+  return canvas;
+}
+function canvasOf(width: number, height: number, bytes: Uint8ClampedArray): HTMLCanvasElement {
+  const canvas = emptyCanvas(width, height);
+  put(canvas, width, height, bytes, 0, 0);
+  return canvas;
+}
+function put(canvas: HTMLCanvasElement, width: number, height: number, bytes: Uint8ClampedArray, left: number, top: number): void {
   const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
+  if (!ctx) return;
   const image = ctx.createImageData(width, height);
   image.data.set(bytes);
-  ctx.putImageData(image, 0, 0);
-  return canvas;
+  ctx.putImageData(image, left, top);
 }
 
 export function blit(ctx: CanvasRenderingContext2D, image: Picture, x: number, y: number, p: ArtScale): void {
   const scale = p.pxPerM / ART_VOXELS_PER_M;
   ctx.imageSmoothingEnabled = smoothsArt(p);
-  ctx.drawImage(image.canvas, onScreenPixel(p, x - image.originX * scale), onScreenPixel(p, y - image.originY * scale), onScreenPixel(p, image.canvas.width * scale), onScreenPixel(p, image.canvas.height * scale));
+  const { canvas, part } = image, { width, height } = pictureSize(image), left = onScreenPixel(p, x - image.originX * scale), top = onScreenPixel(p, y - image.originY * scale), wide = onScreenPixel(p, width * scale), high = onScreenPixel(p, height * scale);
+  if (part) ctx.drawImage(canvas, part.left, part.top, width, height, left, top, wide, high);
+  else ctx.drawImage(canvas, left, top, wide, high);
 }

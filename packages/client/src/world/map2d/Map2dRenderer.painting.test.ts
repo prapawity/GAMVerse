@@ -118,7 +118,7 @@ test("trees go on beyond the border of a village", () => {
     painting.renderer.dispose();
     // The first frame of a map draws every thing by itself.
     const { renderer } = look();
-    const { length } = calls.filter(({ method, args }) => method === "drawImage" && args.length === 5);
+    const { length } = calls.filter(({ method, args }) => method === "drawImage" && args.length === 9);
     renderer.dispose();
     return length;
   };

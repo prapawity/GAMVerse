@@ -1,3 +1,4 @@
+import type { RoomZoneAccess } from "./roomZoneAccess.js";
 import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import { PlayerState, PRIVATE_ADMISSION_TTL_MS, ROOM_PROP_CATALOG, roomPropSeatReference, roomLayoutZoneAt, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
@@ -27,7 +28,7 @@ test("actual room ticks use parsed zones and indexed seats, recheck occupancy an
     await room.onCreate({ officeId: OFFICE_ID });
     const internals = room as unknown as {
       step(dt: number): void; applyMapConfig(config: unknown, version: number): void;
-      mapLayout: RoomLayout; mapConfig: unknown; seatIndex: RoomSeatIndex;
+      map: { layout: RoomLayout; config: unknown; seats: RoomSeatIndex };
       movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
     };
     const config = { version: 1, layout: { version: 1, dimensions: { width: 50, depth: 50 }, props: [seatProp("vx-chair-compact-wood-oak")], zones: [], walls: [], doors: [] } };
@@ -36,8 +37,8 @@ test("actual room ticks use parsed zones and indexed seats, recheck occupancy an
     room.state.players.set(SESSION_ID, player);
     internals.movementInputs.set(SESSION_ID, { x: 0, z: 0, sprint: false, receivedAt: nowMs });
     // A steady-state tick must not even read the raw map. Boundary parsing is done.
-    internals.mapConfig = new Proxy({}, { get() { throw new Error("hot-path map normalization"); } });
-    const nearest = mock.method(internals.seatIndex, "nearest");
+    internals.map.config = new Proxy({}, { get() { throw new Error("hot-path map normalization"); } });
+    const nearest = mock.method(internals.map.seats, "nearest");
     const seatId = roomPropSeatReference("vx-chair-compact-wood-oak", 0);
     const offers: unknown[] = [];
     (room.clients as unknown as unknown[]).push({ sessionId: SESSION_ID, send: (event: string, payload: unknown) => { if (event === "seat-offer") offers.push(payload); } });
@@ -61,7 +62,7 @@ test("actual room ticks use parsed zones and indexed seats, recheck occupancy an
     player.sittingPropId = seatId;
     internals.applyMapConfig({ ...config, layout: { ...config.layout, props: [] } }, 3);
     assert.equal(player.sittingPropId, "", "nobody sits on furniture that is gone");
-    assert.equal(internals.seatIndex.nearest(player, 3, new Set()), undefined);
+    assert.equal(internals.map.seats.nearest(player, 3, new Set()), undefined);
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
 });
 
@@ -76,17 +77,17 @@ test("parsed room zones preserve overlaps, strict voice boundaries and locked en
     const internals = room as unknown as {
       applyMapConfig(config: unknown, version: number): void; step(dt: number): void;
       updatePrivateMembership(): void;
-      canEnterMediaZone(session: string, zone: string): boolean;
+      zoneAccess: RoomZoneAccess;
       mediaZoneBySessionId: Map<string, { id: string }>;
       movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
-      mapConfig: unknown;
+      map: { config: unknown };
     };
     const zone = { id: "outer", kind: "meeting", name: "Outer", x: 0, z: 0, width: 8, depth: 8, color: "#ffffff" };
     const config = { version: 1, layout: { version: 1, props: [], walls: [], doors: [], zones: [zone, { ...zone, id: "inner", width: 4, depth: 4 }], dimensions: { width: 50, depth: 50 } } };
     internals.applyMapConfig(config, 2);
     const player = new PlayerState(); player.presence = "online";
     room.state.players.set(SESSION_ID, player);
-    internals.mapConfig = new Proxy({}, { get() { throw new Error("hot-path zone normalization"); } });
+    internals.map.config = new Proxy({}, { get() { throw new Error("hot-path zone normalization"); } });
     for (const x of [0, 2.3, 2.6, 4.3, 4.6, 0]) {
       player.x = x; player.z = 0;
       const expected = roomLayoutZoneAt(player, config)?.id;
@@ -97,10 +98,10 @@ test("parsed room zones preserve overlaps, strict voice boundaries and locked en
     const edited = { ...config, layout: { ...config.layout, zones: [{ ...zone, x: 15 }] } };
     internals.applyMapConfig(edited, 3);
     assert.equal(internals.mediaZoneBySessionId.has(SESSION_ID), false, "old zone membership is invalidated");
-    mock.method(internals, "canEnterMediaZone", () => false);
+    mock.method(internals.zoneAccess, "canEnter", () => false);
     player.x = 10.99; player.z = 0;
     internals.movementInputs.set(SESSION_ID, { x: 1, z: 0, sprint: false, receivedAt: performance.now() });
-    internals.mapConfig = new Proxy({}, { get() { throw new Error("hot-path locked entry normalization"); } });
+    internals.map.config = new Proxy({}, { get() { throw new Error("hot-path locked entry normalization"); } });
     internals.step(0.02);
     assert.ok(player.x < 11, "server rejects entry into a denied room");
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }
@@ -242,10 +243,9 @@ test("stationary realtime ticks expire unused private meeting reservations while
     const internals = room as unknown as {
       step(deltaSeconds: number): void;
       applyMapConfig(config: unknown, version: number): void;
-      refreshPrivateAccess(): void;
       privacy: PrivateConversations;
       sessionSecurity: SessionSecurity;
-      lockedZoneIds: Set<string>;
+      zoneAccess: RoomZoneAccess;
       movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
       seatOffers: { scan(...args: unknown[]): void };
     };
@@ -261,16 +261,16 @@ test("stationary realtime ticks expire unused private meeting reservations while
       internals.sessionSecurity.activate(player.username, sessionId);
       internals.movementInputs.set(sessionId, { x: 0, z: 0, sprint: false, receivedAt: performance.now() });
     }
-    internals.refreshPrivateAccess();
+    internals.zoneAccess.refresh();
     internals.privacy.access.lockForMeeting(zoneId, [SESSION_ID, "other-session"], nowMs);
     internals.step(0.02);
-    assert.equal(internals.lockedZoneIds.has(zoneId), true);
+    assert.equal(internals.zoneAccess.locks.has(zoneId), true);
     assert.equal(internals.privacy.canEnter("outsider", zoneId), false);
     assert.equal(seatScans.mock.callCount(), 3);
     nowMs += PRIVATE_ADMISSION_TTL_MS;
     internals.step(0.02);
     assert.equal(seatScans.mock.callCount(), 3, "nobody is looked at again so soon");
-    assert.equal(internals.lockedZoneIds.has(zoneId), false, "reservation expires without player movement");
+    assert.equal(internals.zoneAccess.locks.has(zoneId), false, "reservation expires without player movement");
     assert.equal(internals.privacy.lockedIds().has(zoneId), false);
     assert.equal(internals.privacy.canEnter("outsider", zoneId), true);
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }

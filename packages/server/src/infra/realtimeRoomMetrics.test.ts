@@ -14,8 +14,8 @@ test("real room ticks, map applications, seats and proximity populate runtime di
   mock.method(console, "info", () => {});
   const internals = room as unknown as {
     applyMapConfig(config: unknown, version: number): void;
-    step(dt: number): void; stepWork(dt: number): void; updateProximity(): void;
-    seatIndex: RoomSeatIndex;
+    step(dt: number): void; simulation: { tick(dt: number): void }; updateProximity(): void;
+    map: { seats: RoomSeatIndex };
   };
   try {
     await room.onCreate({ officeId: "00000000-0000-4000-8000-000000000057" });
@@ -32,7 +32,7 @@ test("real room ticks, map applications, seats and proximity populate runtime di
     internals.applyMapConfig({ version: 1, layout }, 1);
     assert.equal(realtimeRuntimeMetrics.snapshot().counters.mapApplies, afterMap.mapApplies, "stale maps do not count as applies");
     const beforeSeats = realtimeRuntimeMetrics.snapshot().counters.seatCandidates;
-    assert.ok(internals.seatIndex.nearest({ x: 0, z: 0 }, 3, new Set()));
+    assert.ok(internals.map.seats.nearest({ x: 0, z: 0 }, 3, new Set()));
     assert.ok(realtimeRuntimeMetrics.snapshot().counters.seatCandidates > beforeSeats);
     for (const id of ["first", "second"]) {
       const player = new PlayerState(); player.presence = "online"; player.x = 0; player.z = 0;
@@ -45,7 +45,7 @@ test("real room ticks, map applications, seats and proximity populate runtime di
     internals.step(0.02);
     assert.equal(realtimeRuntimeMetrics.snapshot().tick.count, beforeTick + 1);
     assert.ok(realtimeRuntimeMetrics.snapshot().tick.duration.sampleCount > 0);
-    mock.method(internals, "stepWork", () => { throw new Error("deliberate diagnostic failure"); });
+    mock.method(internals.simulation, "tick", () => { throw new Error("deliberate diagnostic failure"); });
     assert.throws(() => internals.step(0.02), /deliberate diagnostic failure/);
     assert.equal(realtimeRuntimeMetrics.snapshot().tick.count, beforeTick + 2, "finally records failed steps too");
   } finally { room.onDispose(); room.clock.stop(); mock.restoreAll(); }

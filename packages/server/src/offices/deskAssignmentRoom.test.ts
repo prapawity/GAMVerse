@@ -47,9 +47,9 @@ test("room registering after assignment commit and empty-room refresh must read 
     assert.equal(deskAssignmentFences.current(OFFICE_ID), undefined);
     resolveOldOwners({ rows: [{ id: DESK_ID, office_id: OFFICE_ID, zone_id: zone.id, owner_username: "alice" }] });
     await creating;
-    const internals = room as unknown as { mapConfigVersion: number; mapLayout: { zones: { ownerUsername: string }[] } };
-    assert.equal(internals.mapConfigVersion, 2);
-    assert.equal(internals.mapLayout.zones[0]?.ownerUsername, "bob");
+    const internals = room as unknown as { map: { configVersion: number; layout: { zones: { ownerUsername: string }[] } } };
+    assert.equal(internals.map.configVersion, 2);
+    assert.equal(internals.map.layout.zones[0]?.ownerUsername, "bob");
   } finally {
     room.onDispose();
     room.clock.stop();
@@ -61,18 +61,18 @@ test("assignment notices target previous and current owners only and follow cano
   const room = new OfficeRoom();
   const events: { target: string; event: string; payload: unknown }[] = [];
   const internals = room as unknown as {
-    officeId: string; mapLayout: unknown; usernamesBySessionId: Map<string, string>;
+    officeId: string; map: { layout: unknown }; usernamesBySessionId: Map<string, string>;
     applyMapConfig(config: unknown, version: number): void;
   };
   internals.officeId = OFFICE_ID;
-  internals.mapLayout = { version: 1, props: [], walls: [], doors: [], zones: [{ ...zone, ownerUsername: "alice" }] };
+  internals.map.layout = { version: 1, props: [], walls: [], doors: [], zones: [{ ...zone, ownerUsername: "alice" }] };
   for (const username of ["alice", "bob", "unrelated"]) {
     internals.usernamesBySessionId.set(username, username);
     room.clients.push({ sessionId: username, send: (event: string, payload: unknown) => events.push({ target: username, event, payload }) } as never);
   }
   mock.method(room, "broadcast", (event: string, payload: unknown) => { events.push({ target: "room", event, payload }); });
   try {
-    internals.applyMapConfig({ version: 1, layout: { ...internals.mapLayout as object, zones: [{ ...zone, ownerUsername: "bob" }] } }, 2);
+    internals.applyMapConfig({ version: 1, layout: { ...internals.map.layout as object, zones: [{ ...zone, ownerUsername: "bob" }] } }, 2);
     const notices = events.filter(event => event.event === "office-desks-changed");
     assert.deepEqual(notices.map(event => event.target), ["alice", "bob"]);
     assert.ok(events.findIndex(event => event.event === "office-map") < events.findIndex(event => event.event === "office-desks-changed"));

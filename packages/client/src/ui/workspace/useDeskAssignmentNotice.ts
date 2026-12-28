@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Room } from "@colyseus/sdk";
+import type { OfficeConnection } from "../../connection/officeConnection";
 import type { OfficeDesk } from "@gammyverse/shared";
 import { acceptNotice, currentNotice, DeskAssignmentNoticeState, observeDeskAssignmentChanges, type AcceptedNotice } from "./deskAssignmentNotice";
 
 export interface DeskAssignmentNoticeProps {
-  room: Room | null;
+  room: OfficeConnection | null;
   officeId: string | null;
   sessionKey: string | null;
   username: string | null;

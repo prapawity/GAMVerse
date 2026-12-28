@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import { NO_PLACE_CLOSE_CODE, PlayerState, ROOM_PROP_CATALOG, isPositionWalkable, isRoomWallProp } from "@gammyverse/shared";
 import { OfficeRoom } from "./OfficeRoom.js";
+import type { RoomZoneAccess } from "./roomZoneAccess.js";
 
 const DECORATION = ROOM_PROP_CATALOG.find(item => item.collision === false && !item.interaction && !item.vehicleId && !item.wallMounted)!;
 const BLOCKER = ROOM_PROP_CATALOG.find(item => item.collision === true && !item.interaction && !item.vehicleId && item.width >= 1.2)!;
@@ -10,7 +11,8 @@ const prop = (id: string, entry: typeof DECORATION, x: number, z: number) => ({ 
 const config = (props: unknown[]) => ({ version: 1, layout: { version: 1, props, zones: [], walls: [], doors: [], dimensions: { width: 60, depth: 60 } } });
 
 type Internals = {
-  mapLayout: unknown; mapConfig: unknown; world: Parameters<typeof isPositionWalkable>[1];
+  world: Parameters<typeof isPositionWalkable>[1];
+  zoneAccess: RoomZoneAccess;
   navigationGeometryRevision: number; worldVersion: number;
   applyMapConfig(config: unknown, version: number): void;
 };
@@ -105,8 +107,8 @@ test("a person for whom a saved map leaves no place to stand keeps the office an
     const player = new PlayerState(); player.presence = "online"; player.x = 0; player.z = 0;
     f.room.state.players.set("walker", player);
     f.room.clients.push({ sessionId: "walker", send() {}, leave: (...args: unknown[]) => { left.push(args); } } as never);
-    mock.method(f.room as unknown as { movementAccessWorld(id: string, world: object): object }, "movementAccessWorld",
-      (_id: string, world: object) => ({ ...world, accessOverlay: [{ x: 0, z: 0, width: 1_000, depth: 1_000 }] }));
+    mock.method(f.internals.zoneAccess, "world",
+      (_id: string, world: Internals["world"]) => ({ ...world, accessOverlay: [{ x: 0, z: 0, width: 1_000, depth: 1_000 }] }));
     f.internals.applyMapConfig(config([prop("sign", DECORATION, 10, 10), prop("wall", BLOCKER, 0, 0)]), 2);
     assert.deepEqual(left, [[NO_PLACE_CLOSE_CODE, "There is no free place to stand in this office."]]);
     assert.equal(player.presence, "away");

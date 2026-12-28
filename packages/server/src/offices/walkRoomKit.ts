@@ -1,3 +1,4 @@
+import type { RoomZoneAccess } from "./roomZoneAccess.js";
 import { mock } from "node:test";
 import { PlayerState, type JourneyStatus, type Position, type RoomLayout, type RoomLayoutZone, type WorldConfig } from "@gammyverse/shared";
 import { OfficeRoom } from "./OfficeRoom.js";
@@ -18,10 +19,10 @@ type Internals = {
   step(dt: number): void;
   applyMapConfig(config: unknown, version?: number): void;
   startDeskRoute(sessionId: string, player: PlayerState, zone: RoomLayoutZone): boolean;
-  refreshPrivateAccess(): void;
+
   privacy: PrivateConversations;
   sessionSecurity: SessionSecurity;
-  lockedZoneIds: Set<string>;
+  zoneAccess: RoomZoneAccess;
   usernamesBySessionId: Map<string, string>;
   movementInputs: Map<string, { x: number; z: number; sprint: boolean; receivedAt: number }>;
   autoRoutes: Map<string, { points: Position[]; index: number; speedMps?: number }>;
@@ -93,9 +94,9 @@ export async function openWalkRoom({ layout, people, answer = async (_request, f
     walk: async (id: string) => { await tick(); for (let passedS = 0; passedS < LONGEST_WALK_S && internals.journeys.has(id); passedS += TICK_S) await tick(); },
     /** Somebody inside locks the room behind them. */
     lock: (zoneId: string, insideId: string) => {
-      internals.refreshPrivateAccess();
+      internals.zoneAccess.refresh();
       internals.privacy.access.apply(insideId, { requestId: "lock", zoneId, expectedRevision: internals.privacy.access.revision(zoneId), action: "lock" }, Date.now(), "lock");
-      internals.refreshPrivateAccess();
+      internals.zoneAccess.refresh();
     },
     close: () => { room.onDispose(); room.clock.stop(); roomClass.routeSearchPool = previousPool; performance.now = clocks.performance; Date.now = clocks.date; mock.restoreAll(); },
   };

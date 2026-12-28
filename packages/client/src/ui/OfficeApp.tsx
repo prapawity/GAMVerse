@@ -83,8 +83,9 @@ import type { RoomPlan } from "./editing/roomDraft";
 import { checkOfficeCreationAvailability, createOfficeWithLayout } from "./workspace/officeCreation";
 import { availabilityPolicy, type UserStatus } from "@gammyverse/shared";
 import "./social/social.css";
-import { Client, type Room } from "@colyseus/sdk";
-import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, OfficeState, isValidJumpEvent, readRoomLayout, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type OfficeState as OfficeStateType, type RoomLayout, type RoomLayoutProp, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
+import type { OfficeConnection } from "../connection/officeConnection";
+import { createOfficeClient } from "./connection/officeSdk";
+import { type ServerMapState, MAP_REVISION_EVENT, OFFICE_ROLE_EVENT, SERVER_VERSION_EVENT, isOfficeRoleChange, INPUT_HEARTBEAT_INTERVAL_MS, type MovementInput, CAMPUS_WORLD, DEFAULT_CAMERA_YAW, DEFAULT_CHARACTER_ID, KENNEY_CHARACTER_IDS, KENNEY_PET_IDS, type OfficeState, isValidJumpEvent, readRoomLayout, ROOM_PROP_CATALOG, type KenneyCharacterId, type KenneyPetId, type RoomLayout, type RoomLayoutProp, JOURNEY_STATUS_EVENT, MOVED_ASIDE_EVENT, SEAT_OFFER_EVENT, isMovedAside } from "@gammyverse/shared";
 import { OfficeMapLoader, loadOfficeMap } from "./officeMapLoader";
 import { applyDeskOwners, createLeadingTrailingScheduler, OFFICE_MAP_APPLY_WINDOW_MS, readOfficeMapMessage, resolvePropsPatch, sameRoomLayout, afterFurnitureSave, afterMapSave } from "./officeMapUpdates";
 
@@ -158,7 +159,7 @@ import { playSocialNotificationSound, unlockSocialNotificationAudio } from "../a
 import { unlockMovementAudio } from "../audio/movementSounds";
 import { onNoiseFilterLost, setNoiseReduction } from "../audio/noiseReduction";
 import { createNoiseReductionControls } from "./media/noiseReductionControl";
-import { DROP_EVENT_LABEL, LEAVE_EVENT_LABEL, CONSENTED_CLOSE_CODE, installOfficeReconnection } from "./connection/officeReconnection";
+import { DROP_EVENT_LABEL, LEAVE_EVENT_LABEL } from "./connection/officeReconnection";
 import { endOfClose, endOfFailedJoin, joinInTime, messageOfClose, messageOfFailedJoin, triesAgain, type ConnectionEnd, type ConnectionProblem } from "./connection/officeRejoin";
 import { useOfficeRejoin } from "./connection/useOfficeRejoin";
 import { freshHttpLines } from "./connection/freshHttpLines";
@@ -201,8 +202,8 @@ export function OfficeApp() {
   const entryLink = entryLinkOf(routePath), inviteLinkToken = entryLink?.kind === "join" ? entryLink.token : null;
   const resetLinkToken = resetTokenOf(routePath);
   const meetingLinkOfficeId = getMeetingRouteOfficeId(routePath);
-  const client = useMemo(() => new Client(endpoint), []);
-  const roomRef = useRef<Room<OfficeStateType> | null>(null);
+  const client = useMemo(() => createOfficeClient(endpoint), []);
+  const roomRef = useRef<OfficeConnection | null>(null);
   const voiceHold = useVoiceHold();
   const [voiceRealtimeSessionKey, setVoiceRealtimeSessionKey] = useState<string | null>(null);
   const voiceTeardownRef = useRef<Promise<void>>(Promise.resolve());
@@ -1180,9 +1181,9 @@ export function OfficeApp() {
         const lastPosition = readLastOfficePosition(connectionUsername, connectionOfficeId);
         if ("comeback" in rejoin.options) await freshHttpLines();
         if (disposed) return;
-        const room = await joinInTime(client.joinOrCreate<OfficeStateType>("office", {
+        const room = await joinInTime(client.join({
           officeId: connectionOfficeId, mapByHttp: true, ...rejoin.options, ...(lastPosition ? { lastPosition } : {}),
-        }, OfficeState));
+        }));
         if (disposed) {
           await room.leave();
           return;
@@ -1190,7 +1191,7 @@ export function OfficeApp() {
         roomRef.current = room;
         reconnectingRef.current = false;
         manualMovementRef.current.reset(room.sessionId);
-        disposeReconnection = installOfficeReconnection(room);
+        disposeReconnection = room.watchConnection();
         localSessionIdRef.current = room.sessionId;
         setVoiceRealtimeSessionKey(room.sessionId);
         blasterEventsRef.current.length = 0;
@@ -1519,8 +1520,7 @@ export function OfficeApp() {
       officeMapSchedulerRef.current = null;
       const room = roomRef.current;
       roomRef.current = null;
-      if (room?.connection.isOpen) void room.leave();
-      else room?.onLeave.invoke(CONSENTED_CLOSE_CODE);
+      room?.close();
       reconnectingRef.current = false;
     };
   }, [client, connectionAttempt, authReady, connectionUsername, connectionOfficeId, hasCharacter]);

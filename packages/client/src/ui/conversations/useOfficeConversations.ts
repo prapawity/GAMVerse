@@ -1,4 +1,4 @@
-import type { Room } from "@colyseus/sdk";
+import type { OfficeConnection } from "../../connection/officeConnection";
 import { availabilityPolicy, type UserStatus } from "@gammyverse/shared";
 import { deriveConversationVoiceTarget } from "../media/conversationState";
 import { useConversation } from "../media/useConversation";
@@ -11,7 +11,7 @@ import type { ConversationAccessZone } from "./conversationAccessState";
 const AVAILABILITY_UNAVAILABLE_LABEL = "Go back to Available to use your microphone, camera or screen share.";
 const JOIN_TO_PUBLISH_LABEL = "Join the conversation before turning on your microphone, camera or screen share.";
 export interface OfficeConversationsProps {
-  room: Room | null;
+  room: OfficeConnection | null;
   beforeMeetTravel?(): void;
   officeId: string | null;
   sessionKey: string | null;

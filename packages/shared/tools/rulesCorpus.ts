@@ -8,6 +8,7 @@
  */
 import { finishGround } from "../src/finishedGround.js";
 import { groundHeight } from "../src/surfaces/groundPlan.js";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,6 +94,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const target = file ? resolve(file) : CORPUS_FILE;
   mkdirSync(dirname(target), { recursive: true }); writeFileSync(target, text);
   if (!file) {
+    // Run the server reference in its own package. Shared never imports server code.
+    const server = fileURLToPath(new URL("../../server/", import.meta.url));
+    execFileSync(process.execPath, ["--import", "tsx", "tools/routesCorpus.ts", resolve(dirname(target), "routes.txt")], { cwd: server, stdio: "inherit" });
     const scenes = writeGroundCorpus().map(({ layout, ground, samples }) => {
       const rows = samples.map(sample => JSON.stringify(sample)).join(",\n");
       return `{"layout":${JSON.stringify(layout)},"ground":${JSON.stringify(ground)},"samples":[\n${rows}\n]}`;

@@ -105,7 +105,7 @@ pub(super) fn input(v: &Value) -> bool {
         &["sprint", "moveSeq", "facingYaw"],
     )
 }
-pub(super) fn valid(name: &str, v: &Value, client: bool) -> bool {
+pub(crate) fn valid(name: &str, v: &Value, client: bool) -> bool {
     if client { client_event(name, v) } else { server_event(name, v) }
 }
 fn client_event(name: &str, v: &Value) -> bool {
@@ -216,7 +216,11 @@ fn client_event(name: &str, v: &Value) -> bool {
         "wave" => object(v, &[("targetSessionId", identifier)], &[]),
         "follow-player" | "auto-move-to-player" => object(v, &[("targetSessionId", |x| bounded(x, 1, 128)), ("requestId", request)], &["requestId"]),
         "follow-cancel" => object(v, &[("followerSessionId", identifier)], &[]),
-        "auto-move" => object(v, &[("x", finite), ("z", finite), ("randomVehicle", boolean), ("requestId", request)], &["randomVehicle", "requestId"]),
+        "auto-move" => object(
+            v,
+            &[("x", finite), ("z", finite), ("randomVehicle", boolean), ("doubleClick", boolean), ("requestId", request)],
+            &["randomVehicle", "doubleClick", "requestId"],
+        ),
         "sit" => object(v, &[("seatId", |x| bounded(x, 1, 200)), ("requestId", request)], &["requestId"]),
         "auto-move-to-restroom" => object(v, &[("requestId", request)], &["requestId"]),
         "return-to-desk" => object(v, &[("deskId", |x| uuid(x, false)), ("requestId", request)], &["requestId"]),

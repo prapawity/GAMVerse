@@ -10,6 +10,8 @@ pub mod facing;
 pub mod ground;
 pub mod js_math;
 pub mod movement;
+pub mod routes;
+pub mod walk_grid;
 pub mod zones;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

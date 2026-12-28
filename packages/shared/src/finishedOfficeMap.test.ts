@@ -24,6 +24,9 @@ test("finished map resolves catalogue, door, wall and ghost geometry with the re
   assert.deepEqual(finished.ghostBlockers, world.walls);
   assert.deepEqual(finished.spawnPoints, world.spawnPoints);
   assert.deepEqual(finished.zones.map(zone => zone.id), ["voice"]);
+  assert.deepEqual(finished.recoveryZones.filter(zone => zone.kind === "restroom").map(zone => zone.id), ["label"]);
+  assert.equal(finished.proximityRadius, world.proximityRadius);
+  assert.equal(finished.voiceFullVolumeRadius, world.voiceFullVolumeRadius);
   const anchor = roomPropSeatAnchors(config.layout.props[0]!, chair)[0]!;
   assert.deepEqual(finished.seats[0], { id: roomPropSeatReference("chair", anchor.index), x: anchor.x, z: anchor.z, rotation: anchor.facingRad });
   assert.equal(finished.propsVersion, 9);

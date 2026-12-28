@@ -1,6 +1,6 @@
-use super::{World, event};
+use super::{FinishedMap, World, notices::Notice};
 use office_rules::{Position, arrival::can_walk_away, js_math::hypot};
-use serde_json::json;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 const STEP_M: f64 = 0.25;
@@ -33,7 +33,7 @@ impl World {
         let blocked: Vec<_> = self.people.iter().filter(|(_, p)| !p.ghost && !rules.is_walkable(p.position)).map(|(id, _)| id.clone()).collect();
         for id in blocked {
             if self.free_near(&id) {
-                self.directed.insert((id, "moved-aside"), event("moved-aside", json!({"why":"placed"})));
+                self.directed.push((id, Notice::MovedAside("placed")));
             }
         }
     }
@@ -47,22 +47,34 @@ impl World {
         if rules.is_walkable(from) {
             return false;
         }
-        let height = self.map.ground.height(from.x, from.z);
+        let others: Vec<_> = self.people.iter().filter(|(other, _)| other.as_str() != id).map(|(_, p)| p.position).collect();
+        if let Some(at) = self.map.free_place_near(from, &others, &|| false) {
+            self.people.get_mut(id).unwrap().position = at;
+            return true;
+        }
+        false
+    }
+}
+
+impl FinishedMap {
+    pub(super) fn free_place_near(&self, from: Position, others: &[Position], cancelled: &dyn Fn() -> bool) -> Option<Position> {
+        let rules = self.rules(false, false);
+        let height = self.ground.height(from.x, from.z);
         let room = |at: Position| {
-            self.map
-                .recovery_zones
+            self.recovery_zones
                 .iter()
                 .find(|zone| (at.x - zone.x).abs() <= zone.width / 2.0 && (at.z - zone.z).abs() <= zone.depth / 2.0)
                 .map(|z| z.id.as_str())
         };
         let original_room = room(from);
-        let others: Vec<_> = self.people.iter().filter(|(other, _)| other.as_str() != id).map(|(_, p)| p.position).collect();
-        let mut destination = None;
         let mut open_cells = HashMap::new();
-        'search: for pass in 0..3 {
+        for pass in 0..3 {
             for offset in OFFSETS.iter() {
+                if cancelled() {
+                    return None;
+                }
                 let at = Position { x: from.x + offset.x, z: from.z + offset.z };
-                let level = (self.map.ground.height(at.x, at.z) - height).abs() <= MAX_STEP_M;
+                let level = (self.ground.height(at.x, at.z) - height).abs() <= MAX_STEP_M;
                 if (pass == 0 && (room(at) != original_room || !level)) || (pass == 1 && !level) {
                     continue;
                 }
@@ -81,15 +93,10 @@ impl World {
                     open
                 };
                 if open {
-                    destination = Some(at);
-                    break 'search;
+                    return Some(at);
                 }
             }
         }
-        if let (Some(at), Some(p)) = (destination, self.people.get_mut(id)) {
-            p.position = at;
-            return true;
-        }
-        false
+        None
     }
 }

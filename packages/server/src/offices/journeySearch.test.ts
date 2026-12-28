@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { writeRoutesCorpus } from "../../tools/routesCorpus.js";
 import { campusWorldFromConfig, isPositionWalkable, type Position, type RoomLayout, type RoomLayoutFloor } from "@gammyverse/shared";
 import { searchJourney, type JourneySearch } from "./journeySearch.js";
 import { walkAlong } from "./routeProgress.js";
@@ -76,4 +78,9 @@ test("walks over bridges and steps never touch the edge of water or of a cliff",
     walked += 1; if (start.x * end.x < 0) across += 1;
   }
   assert.ok(across > 40, `${across} of ${walked} over a bridge`);
+});
+
+test("the Rust route corpus retains the reference grids, destinations and ordered waypoints", () => {
+  const file = new URL("../../../../rust/office-rules/tests/corpus/routes.txt", import.meta.url);
+  assert.equal(readFileSync(file, "utf8"), writeRoutesCorpus(), "Regenerate with pnpm --filter @gammyverse/shared rules:corpus");
 });

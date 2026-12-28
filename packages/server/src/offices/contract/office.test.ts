@@ -14,9 +14,7 @@ const rust = await startRustOfficeServer();
 after(async () => { if (rust.skip === undefined) await rust.stop(); });
 
 const RUST_LATER_SCENARIOS = new Set([
-  "a single input times out on clear ground while another walker continues",
   "sitting takes a real seat and standing releases it",
-  "travel reaches a chosen place and then stops beside a person",
   "enter, drive, park and step out of a vehicle",
   "a locked meeting bars travel until the guest knocks and is admitted",
   "nearby people start a conversation and walking away ends it",
@@ -26,6 +24,7 @@ const RUST_LATER_SCENARIOS = new Set([
 ]);
 
 const SCENARIO_LIMIT_MS = 40_000;
+const WALK_INPUT_INTERVAL_MS = 100;
 function scenario(name: string, run: (office: Office) => Promise<void>, requiresSocket = false) {
   for (const line of ["colyseus", "office-v1"] as const) {
     if (!server && !requiresSocket) test(`${line} in memory: ${name}`, { timeout: SCENARIO_LIMIT_MS }, t => run(fixture.office(t, line)));
@@ -117,6 +116,96 @@ scenario("travel reaches a chosen place and then stops beside a person", async o
   assert.deepEqual([result.status, result.name], ["arrived", "bob"]);
   const beside = await untilPerson(alice, "beside Bob", p => Math.hypot(p.x, p.z - 6) < 2.5);
   assert.ok(Math.hypot(beside.x, beside.z - 6) >= 1);
+});
+
+scenario("a key press cancels travel and its route cannot resume after the input times out", async office => {
+  const walker = await office.join("key_walker", { x: -20, z: 6 });
+  const witness = await office.join("key_witness", { x: -20, z: 8 });
+  walker.send("auto-move", { x: 0, z: 6, requestId: "key-cancel" });
+  const started = await walker.message<JourneyStatus>("auto-move-status", m => m.requestId === "key-cancel" && m.status === "started");
+  assert.deepEqual([started.aim, started.lastMoveSeq], ["place", 0]);
+  await untilPerson(witness, "journey has begun", p => p.x > -19, walker.id);
+  walker.send("input", { x: 0, z: 1, moveSeq: 1 });
+  const cancelled = await walker.message<JourneyStatus>("auto-move-status", m => m.requestId === "key-cancel" && m.status === "cancelled");
+  assert.equal(cancelled.aim, "place");
+  const manual = await untilPerson(witness, "manual key replaces the route", p => p.lastMoveSeq === 1 && p.z > 6, walker.id);
+  const routeStoppedX = manual.x;
+  // Another complete journey gives the 450 ms manual input lifetime time to elapse.
+  assert.equal((await journey(witness, "auto-move", { x: -5, z: 8 }, "cancel-clock")).status, "arrived");
+  const stopped = { x: walker.person()!.x, z: walker.person()!.z };
+  assert.equal(stopped.x, routeStoppedX);
+  assert.ok(stopped.z > 6 && stopped.z < 9.5);
+  assert.equal((await journey(witness, "auto-move", { x: -20, z: 8 }, "cancel-clock-back")).status, "arrived");
+  assert.deepEqual([walker.person()!.x, walker.person()!.z], [stopped.x, stopped.z]);
+});
+
+async function walkEastTo(line: Connection, x: number) {
+  let moveSeq = 1;
+  const press = () => line.send("input", { x: 1, z: 0, moveSeq: moveSeq++ });
+  press();
+  const timer = setInterval(press, WALK_INPUT_INTERVAL_MS);
+  try { await untilPerson(line, "leader walks east", person => person.x >= x); }
+  finally {
+    clearInterval(timer);
+    line.send("input", { x: 0, z: 0, moveSeq: moveSeq++ });
+  }
+  return untilPerson(line, "leader releases the key", person => person.lastMoveSeq === moveSeq - 1);
+}
+
+scenario("following approaches a person and continues when that person walks", async office => {
+  const follower = await office.join("walking_follower", { x: -16, z: 6 });
+  const target = await office.join("walking_leader", { x: -9, z: 6 });
+  follower.send("follow-player", { targetSessionId: target.id });
+  assert.deepEqual(await follower.message("follow-status"), {
+    status: "started", targetSessionId: target.id, targetName: "walking_leader",
+  });
+  assert.deepEqual(await target.message("follow-alert"), { followerSessionId: follower.id, followerName: "walking_follower" });
+  await untilPerson(follower, "approach the stationary leader", p => p.x > -12);
+  const leader = await walkEastTo(target, -2);
+  const beside = await untilPerson(target, "follow the walking leader", p => Math.hypot(p.x - leader.x, p.z - leader.z) < 3, follower.id);
+  assert.ok(beside.x > -5, "the follower must leave the original approach point");
+  assert.ok(Math.hypot(beside.x - leader.x, beside.z - leader.z) >= 0.9);
+});
+
+scenario("stopping following ends both notifications and later leader movement cannot resume it", async office => {
+  const follower = await office.join("stopping_follower", { x: -12, z: 6 });
+  const target = await office.join("stopping_leader", { x: -10, z: 6 });
+  follower.send("follow-player", { targetSessionId: target.id });
+  await follower.message<{ status: string }>("follow-status", m => m.status === "started");
+  await target.message("follow-alert");
+  follower.send("follow-stop", {});
+  assert.deepEqual(await follower.message<{ status: string }>("follow-status", m => m.status === "stopped"), {
+    status: "stopped", targetSessionId: target.id,
+  });
+  assert.deepEqual(await target.message("follow-ended"), { followerSessionId: follower.id, reason: "stopped" });
+  const stopped = { x: follower.person()!.x, z: follower.person()!.z };
+  await walkEastTo(target, -2);
+  assert.deepEqual({ x: follower.person()!.x, z: follower.person()!.z }, stopped);
+});
+
+scenario("the followed person can cancel following and receives the ending notification", async office => {
+  const follower = await office.join("cancelled_follower", { x: -12, z: 6 });
+  const target = await office.join("cancelling_leader", { x: -10, z: 6 });
+  follower.send("follow-player", { targetSessionId: target.id });
+  await follower.message<{ status: string }>("follow-status", m => m.status === "started");
+  await target.message("follow-alert");
+  target.send("follow-cancel", { followerSessionId: follower.id });
+  assert.deepEqual(await follower.message<{ status: string }>("follow-status", m => m.status === "cancelled"), {
+    status: "cancelled", targetSessionId: target.id,
+  });
+  assert.deepEqual(await target.message("follow-ended"), { followerSessionId: follower.id, reason: "cancelled" });
+  const stopped = { x: follower.person()!.x, z: follower.person()!.z };
+  await walkEastTo(target, -2);
+  assert.deepEqual({ x: follower.person()!.x, z: follower.person()!.z }, stopped);
+});
+
+scenario("an outside travel destination is refused with a correlated reason and leaves the person still", async office => {
+  const walker = await office.join("refused_walker", { x: -12, z: 6 });
+  const witness = await office.join("refusal_witness", { x: -16, z: 8 });
+  const refused = await journey(walker, "auto-move", { x: 100, z: 6 }, "outside");
+  assert.deepEqual(refused, { status: "unreachable", aim: "place", reason: "outside", requestId: "outside" });
+  assert.equal((await journey(witness, "auto-move", { x: -1, z: 8 }, "refusal-clock")).status, "arrived");
+  assert.deepEqual([walker.person()!.x, walker.person()!.z], [-12, 6]);
 });
 
 scenario("enter, drive, park and step out of a vehicle", async office => {

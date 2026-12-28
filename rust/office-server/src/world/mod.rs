@@ -1,14 +1,21 @@
 pub mod events;
 mod fields;
 mod finished;
+mod following;
+mod journeys;
 pub mod limits;
+mod notices;
 mod person;
+mod progress;
 mod projection;
 mod recovery;
+mod searches;
 #[cfg(test)]
 mod tests;
+mod travel;
 use crate::protocol::{MAX_PEOPLE, SESSION_ID_BYTES};
 pub use finished::FinishedMap;
+use notices::Notice;
 use office_rules::{
     Position,
     arrival::can_walk_away,
@@ -37,11 +44,12 @@ const MIN_SPAWN_SEPARATION_M: f64 = 0.9;
 const MAX_CLOSED_PLACES: usize = 20_000;
 
 pub struct World {
-    pub map: FinishedMap,
+    pub map: Arc<FinishedMap>,
+    searches: searches::Searches,
     people: BTreeMap<String, Person>,
     roster: Option<Arc<[String]>>,
     broadcasts: Vec<Value>,
-    directed: BTreeMap<(String, &'static str), Value>,
+    directed: Vec<(String, Notice)>,
     next_marker_ms: u64,
     next_recovery_ms: u64,
 }
@@ -50,7 +58,16 @@ fn event(name: &str, payload: Value) -> Value {
 }
 impl World {
     pub fn new(map: FinishedMap) -> Self {
-        Self { map, people: BTreeMap::new(), roster: None, broadcasts: Vec::new(), directed: BTreeMap::new(), next_marker_ms: 0, next_recovery_ms: 0 }
+        Self {
+            map: Arc::new(map),
+            searches: Default::default(),
+            people: BTreeMap::new(),
+            roster: None,
+            broadcasts: Vec::new(),
+            directed: Vec::new(),
+            next_marker_ms: 0,
+            next_recovery_ms: 0,
+        }
     }
     pub fn join(&mut self, id: &str, replace: Option<&str>, profile: &Value, options: &Value, _now_ms: u64) -> bool {
         if id.is_empty() || id.len() > SESSION_ID_BYTES {
@@ -120,15 +137,18 @@ impl World {
         first
     }
     pub fn remove(&mut self, id: &str) {
+        self.depart(id);
         if self.people.remove(id).is_some() {
             self.roster = None;
             self.broadcast(event("ghost-mode-status", json!({"sessionId":id,"enabled":false})));
         }
-        self.directed.retain(|(recipient, _), _| recipient != id);
+        self.directed.retain(|(recipient, _)| recipient != id);
     }
     pub fn drop_input(&mut self, id: &str) {
+        self.depart(id);
         if let Some(p) = self.people.get_mut(id) {
             p.input = None;
+            p.connected = false;
         }
     }
     pub fn away(&mut self, id: &str) {
@@ -143,8 +163,14 @@ impl World {
         if next.apply(profile).is_none() {
             return false;
         }
+        // A return can replace its line before the actor observes a drop.
+        // Fence pending work and visits on that path too.
+        self.depart(id);
+        self.directed.retain(|(recipient, _)| recipient != id);
+        let p = self.people.get_mut(id).unwrap();
         p.profile = Arc::new(next);
         p.input = None;
+        p.connected = true;
         p.presence = "online";
         p.ghost = false;
         p.last_jump_ms = None;
@@ -184,24 +210,20 @@ impl World {
         };
         if name == "request-spatial-state" {
             let current = zone_at(p.position, &self.map.zones, p.zone_id.as_deref());
-            let zone = current.and_then(|current| self.map.zone_metadata.iter().find(|zone| zone["id"] == current.id));
-            let (id, kind, name) =
-                zone.map_or((Value::Null, "public", ""), |z| (z["id"].clone(), z["kind"].as_str().unwrap_or("public"), z["name"].as_str().unwrap_or("")));
-            return vec![event("media-zone", json!({"zoneId":id,"kind":kind,"name":name,"locked":false}))];
+            return vec![Notice::Zone(current.map(|z| z.id.clone())).frame(&self.map)];
         }
         if name == "return-to-desk" {
-            // Validated desk requests use the reference admission budget. Travel stays deferred.
+            // Validated desk requests use the reference admission budget. Desks stay deferred.
             let _ = p.teleport_limiter.admit(now_ms);
             return vec![];
         }
         match name {
-            "input" if p.online() => {
-                let Some(x) = finished::number(payload, "x").filter(|v| v.abs() <= 1.0) else {
-                    return vec![];
-                };
-                let Some(z) = finished::number(payload, "z").filter(|v| v.abs() <= 1.0) else {
-                    return vec![];
-                };
+            "input" if p.available() && crate::protocol::valid_event(name, payload, true) => {
+                let (x, z) = (payload["x"].as_f64().unwrap(), payload["z"].as_f64().unwrap());
+                if x != 0. || z != 0. {
+                    self.stop_travel(id, true);
+                }
+                let p = self.people.get_mut(id).unwrap();
                 p.input = Some(Input {
                     intent: Intent { x, z, facing_yaw: payload.get("facingYaw").and_then(Value::as_f64).filter(|v| v.is_finite()) },
                     sprint: payload["sprint"] == true,
@@ -220,10 +242,19 @@ impl World {
                     return vec![];
                 };
                 p.ghost = enabled;
-                if !enabled {
+                if enabled {
+                    self.stop_travel(id, true);
+                } else {
                     self.free_near(id);
                 }
                 self.broadcast(event("ghost-mode-status", json!({"sessionId":id,"enabled":enabled})));
+            }
+            "auto-move" | "auto-move-to-player" | "auto-move-to-restroom" | "auto-move-cancel" | "follow-player" | "follow-stop" | "follow-cancel" => {
+                if crate::protocol::valid_event(name, payload, true) {
+                    self.travel_event(id, name, payload, now_ms);
+                } else if name.starts_with("auto-move") {
+                    return vec![event("auto-move-status", json!({"status":"unreachable"}))];
+                }
             }
             _ => {}
         }
@@ -231,6 +262,7 @@ impl World {
     }
     pub fn tick(&mut self, now_ms: u64) {
         self.recover_blocked(now_ms);
+        self.advance_travel(now_ms);
         for (id, person) in &mut self.people {
             if !person.online() {
                 continue;
@@ -247,7 +279,7 @@ impl World {
                     let free = move_player(person.position, intent, TICK_INTERVAL_MS as f64 / 1000.0, &self.map.rules(true, input.sprint));
                     if hypot(free.x - next.x, free.z - next.z) > BLOCKED_DISTANCE_M {
                         person.last_hint_ms = Some(now_ms);
-                        self.directed.insert((id.clone(), "ghost-mode-hint"), event("ghost-mode-hint", json!({})));
+                        self.directed.push((id.clone(), Notice::GhostHint));
                     }
                 }
                 let rotation = facing(intent, false, false, person.rotation);
@@ -257,12 +289,7 @@ impl World {
             let next_zone = zone_at(person.position, &self.map.zones, person.zone_id.as_deref()).map(|z| z.id.as_str());
             if next_zone != person.zone_id.as_deref() {
                 person.zone_id = next_zone.map(str::to_owned);
-                let zone = person.zone_id.as_deref().and_then(|id| self.map.zone_metadata.iter().find(|z| z["id"] == id));
-                let payload = zone.map_or(
-                    json!({"zoneId":null,"kind":"public","name":"","locked":false}),
-                    |z| json!({"zoneId":z["id"],"kind":z["kind"],"name":z["name"],"locked":false}),
-                );
-                self.directed.insert((id.clone(), "media-zone"), event("media-zone", payload));
+                self.directed.push((id.clone(), Notice::Zone(person.zone_id.clone())));
             }
             if now_ms >= self.next_marker_ms {
                 person.marker = Pose::new(person.position, person.rotation);
@@ -277,9 +304,6 @@ impl World {
         if self.broadcasts.len() < 1024 {
             self.broadcasts.push(frame);
         }
-    }
-    pub fn take_directed(&mut self) -> Vec<(String, Value)> {
-        std::mem::take(&mut self.directed).into_iter().map(|((id, _), frame)| (id, frame)).collect()
     }
     pub fn take_broadcasts(&mut self) -> Vec<Value> {
         std::mem::take(&mut self.broadcasts)

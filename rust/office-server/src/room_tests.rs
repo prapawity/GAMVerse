@@ -283,3 +283,24 @@ async fn disposal_closes_lines_then_waits_for_the_last_activity_write() {
         timeout(Duration::from_secs(1), task).await.unwrap().unwrap();
     }
 }
+
+mod travel_timing;
+
+#[tokio::test]
+async fn retirement_and_shutdown_dispose_unclaimed_journey_and_follow_results() {
+    let (mut room, _records) = room();
+    let (a, first, _, line_a) = join(&mut room, "alice");
+    let (o, second) = opening(json!({"type":"join","options":{"lastPosition":{"x":-2,"z":6}}}), "bob");
+    let line_b = o.line.id;
+    let b = room.enter(o, Some(account("bob", Some("user"))), 2, 2).unwrap();
+    room.input(Input { session: a.clone(), line_id: line_a, frame: json!({"event":"auto-move","payload":{"x":-15,"z":-10}}) }, 5);
+    room.input(Input { session: b.clone(), line_id: line_b, frame: json!({"event":"follow-player","payload":{"targetSessionId":a}}) }, 5);
+    // The actor takes the same close path on a stale map and on process stop.
+    room.close(line::RESTART).await;
+    assert_eq!(*first.close.borrow(), Some(line::RESTART));
+    assert_eq!(*second.close.borrow(), Some(line::RESTART));
+    room.world.tick(50);
+    assert_eq!(room.world.position(&a), None);
+    assert_eq!(room.world.position(&b), None);
+    assert!(room.world.take_directed().is_empty());
+}

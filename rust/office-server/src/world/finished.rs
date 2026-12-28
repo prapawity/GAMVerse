@@ -5,8 +5,11 @@ use office_rules::{
 };
 use serde_json::Value;
 
+const VOICE_EDGE_M: f64 = 1.;
 const MAX_FINISHED_ITEMS: usize = 100_000;
-const MAX_WORLD_AREA_M2: f64 = 2_000_000.0;
+// readRoomLayout accepts at most 1,000 m per side. Bound the fine grid as
+// well as the coarser collision index before allocating worker scratch space.
+const MAX_MAP_SIDE_M: f64 = 1_000.0;
 const MAX_GRID_CELLS: f64 = 1_000_000.0;
 
 #[derive(Clone, Debug)]
@@ -22,7 +25,10 @@ pub struct FinishedMap {
     pub ghost: BlockerGrid,
     pub(super) ghost_is_subset: bool,
     pub zones: Vec<VoiceZone>,
-    pub zone_metadata: Vec<Value>,
+    pub(super) zone_metadata: std::collections::HashMap<String, (String, String)>,
+    pub restrooms: Vec<VoiceZone>,
+    pub full_volume_m: f64,
+    pub farthest_talk_m: f64,
     pub spawn_points: Vec<Position>,
     pub seats: Vec<Value>,
     pub ground: office_rules::ground::Ground,
@@ -72,6 +78,14 @@ fn blockers(value: &Value, key: &str) -> Option<BlockerGrid> {
     }
     Some(BlockerGrid::new(result))
 }
+fn rectangle(v: &Value) -> Option<VoiceZone> {
+    let x = number(v, "x")?;
+    let z = number(v, "z")?;
+    if x.abs() > 100_000. || z.abs() > 100_000. {
+        return None;
+    }
+    Some(VoiceZone { id: v.get("id")?.as_str()?.to_owned(), x, z, width: positive(v, "width")?, depth: positive(v, "depth")? })
+}
 impl FinishedMap {
     pub fn parse(value: &Value) -> Option<Self> {
         if value.get("version")?.as_u64()? != 1 || value.get("officeId")?.as_str()?.is_empty() {
@@ -82,25 +96,34 @@ impl FinishedMap {
         let depth = positive(dimensions, "depth")?;
         let radius_m = positive(value, "playerRadius")?;
         let speed_mps = positive(value, "movementSpeed")?;
-        if radius_m != PLAYER_RADIUS_M || radius_m * 2.0 >= width.min(depth) || width * depth > MAX_WORLD_AREA_M2 || speed_mps > 100.0 {
+        if radius_m != PLAYER_RADIUS_M || radius_m * 2.0 >= width.min(depth) || width.max(depth) > MAX_MAP_SIDE_M || speed_mps > 100.0 {
             return None;
         }
-        let zones = array(value, "zones")?
-            .iter()
-            .map(|v| {
-                if !matches!(v.get("kind")?.as_str()?, "private" | "meeting") || v.get("id")?.as_str()?.is_empty() {
-                    return None;
-                }
-                v.get("name")?.as_str()?;
-                Some(VoiceZone {
-                    id: v.get("id")?.as_str()?.to_owned(),
-                    x: number(v, "x")?,
-                    z: number(v, "z")?,
-                    width: positive(v, "width")?,
-                    depth: positive(v, "depth")?,
-                })
-            })
-            .collect::<Option<Vec<_>>>()?;
+        let full_volume_m = positive(value, "voiceFullVolumeRadius")?;
+        let farthest_talk_m = positive(value, "proximityRadius")? - VOICE_EDGE_M;
+        if farthest_talk_m < full_volume_m {
+            return None;
+        }
+        let mut zone_metadata = std::collections::HashMap::new();
+        let mut zones = Vec::new();
+        for v in array(value, "zones")? {
+            let zone = rectangle(v)?;
+            let kind = v.get("kind")?.as_str()?;
+            if !matches!(kind, "private" | "meeting") || zone.id.is_empty() {
+                return None;
+            }
+            zone_metadata.insert(zone.id.clone(), (kind.to_owned(), v.get("name")?.as_str()?.to_owned()));
+            zones.push(zone);
+        }
+        let mut recovery_zones = Vec::new();
+        let mut restrooms = Vec::new();
+        for v in array(value, "recoveryZones")? {
+            let zone = rectangle(v)?;
+            if v.get("kind")?.as_str()? == "restroom" {
+                restrooms.push(zone.clone());
+            }
+            recovery_zones.push(zone);
+        }
         let spawn_points =
             array(value, "spawnPoints")?.iter().map(|v| Some(Position { x: number(v, "x")?, z: number(v, "z")? })).collect::<Option<Vec<_>>>()?;
         let seats = array(value, "seats")?.clone();
@@ -123,21 +146,13 @@ impl FinishedMap {
             // The exporter puts walls first. Fall back to both simulations for other layouts.
             ghost_is_subset: array(value, "blockers")?.starts_with(array(value, "ghostBlockers")?),
             zones,
-            zone_metadata: array(value, "zones")?.clone(),
+            zone_metadata,
+            restrooms,
+            full_volume_m,
+            farthest_talk_m,
             spawn_points,
             ground: ground(value.get("ground")?)?,
-            recovery_zones: array(value, "recoveryZones")?
-                .iter()
-                .map(|v| {
-                    Some(VoiceZone {
-                        id: v.get("id")?.as_str()?.into(),
-                        x: number(v, "x")?,
-                        z: number(v, "z")?,
-                        width: positive(v, "width")?,
-                        depth: positive(v, "depth")?,
-                    })
-                })
-                .collect::<Option<Vec<_>>>()?,
+            recovery_zones,
             seats,
         })
     }

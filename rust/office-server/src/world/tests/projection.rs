@@ -20,7 +20,7 @@ fn allowed(p: &Person, detailed: bool) -> Value {
         "microphoneEnabled":false,"cameraEnabled":false,"screenShareEnabled":false,"isMaintainer":profile.is_maintainer,
         "customStatusText":profile.custom_status_text,"customStatusEmoji":profile.custom_status_emoji,
         "customStatusExpiresAtMs":profile.custom_status_expires_at_ms,"rollingChair":false,"gestureId":"",
-        "gestureStartedAtMs":0.0,"handThingId":"","ridingHorse":false
+        "gestureStartedAtMs":0.0,"handThingId":"","ridingHorse":p.riding_horse
     });
     if detailed {
         fields["x"] = json!(f64::from(p.position.x as f32));
@@ -134,6 +134,10 @@ fn randomized_publications_rebuild_every_observers_allowed_image() {
                 clients.insert(id, Observer::default()); // new line after return
             }
             4 => w.set_role(&id, "user"),
+            6 => {
+                let person = w.people.get_mut(&id).unwrap();
+                person.riding_horse = !person.riding_horse;
+            }
             5 => {
                 // Vary interest independently of movement, including stationary targets.
                 w.people.get_mut(&id).unwrap().position.x = rng.random_range(-200.0..200.0);

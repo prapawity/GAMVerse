@@ -1,0 +1,69 @@
+//! Preserve order (including an immediate start and arrival) and construct
+//! event envelopes only when the room drains directed messages.
+use super::{FinishedMap, World, event};
+use office_rules::Position;
+use serde_json::{Value, json};
+
+pub(super) enum JourneyStatus {
+    Started(Position, u32),
+    Arrived(Position),
+    Cancelled,
+    Refused(&'static str),
+}
+pub(super) enum Notice {
+    Journey { aim: &'static str, request_id: Option<String>, name: Option<String>, status: JourneyStatus },
+    Follow { status: &'static str, target: String, name: Option<String> },
+    Alert { follower: String, name: String },
+    Ended { follower: String, reason: &'static str },
+    MovedAside(&'static str),
+    Zone(Option<String>),
+    GhostHint,
+}
+
+impl Notice {
+    pub fn frame(self, map: &FinishedMap) -> Value {
+        match self {
+            Self::Journey { aim, request_id, name, status } => {
+                let mut payload = match status {
+                    JourneyStatus::Started(at, seq) => json!({"status":"started","lastMoveSeq":seq,"destination":{"x":at.x,"z":at.z}}),
+                    JourneyStatus::Arrived(at) => json!({"status":"arrived","destination":{"x":at.x,"z":at.z}}),
+                    JourneyStatus::Cancelled => json!({"status":"cancelled"}),
+                    JourneyStatus::Refused(reason) => json!({"status":if reason == "in-the-way" {"blocked"} else {"unreachable"},"reason":reason}),
+                };
+                payload["aim"] = aim.into();
+                if let Some(id) = request_id {
+                    payload["requestId"] = id.into();
+                }
+                if let Some(name) = name {
+                    payload["name"] = name.into();
+                }
+                event("auto-move-status", payload)
+            }
+            Self::Follow { status, target, name } => {
+                let mut payload = json!({"status":status,"targetSessionId":target});
+                if let Some(name) = name {
+                    payload["targetName"] = name.into();
+                }
+                event("follow-status", payload)
+            }
+            Self::Alert { follower, name } => event("follow-alert", json!({"followerSessionId":follower,"followerName":name})),
+            Self::Ended { follower, reason } => event("follow-ended", json!({"followerSessionId":follower,"reason":reason})),
+            Self::MovedAside(why) => event("moved-aside", json!({"why":why})),
+            Self::GhostHint => event("ghost-mode-hint", json!({})),
+            Self::Zone(id) => {
+                let zone = id.as_ref().and_then(|id| map.zone_metadata.get(id));
+                let (kind, name) = zone.map_or(("public", ""), |(kind, name)| (kind.as_str(), name.as_str()));
+                event("media-zone", json!({"zoneId":id,"kind":kind,"name":name,"locked":false}))
+            }
+        }
+    }
+}
+
+impl World {
+    pub(super) fn tell(&mut self, id: &str, notice: Notice) {
+        self.directed.push((id.to_owned(), notice));
+    }
+    pub fn take_directed(&mut self) -> Vec<(String, Value)> {
+        std::mem::take(&mut self.directed).into_iter().map(|(id, notice)| (id, notice.frame(&self.map))).collect()
+    }
+}

@@ -2,6 +2,7 @@
 mod complex;
 mod control;
 mod events;
+pub(crate) use events::valid as valid_event;
 mod state;
 #[cfg(test)]
 mod tests;

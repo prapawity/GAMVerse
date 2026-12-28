@@ -1,6 +1,6 @@
 //! Every v1 client event is listed here. Later events are validated by the codec and ignored.
-//! They produce no side effects, replies or disconnections in slice 1.
-//! There is no client teleport event. Desk and route movement remain later work.
+//! They produce no side effects, replies or disconnections.
+//! There is no client teleport event. Desks, seating and vehicles remain later work.
 
 pub const CLIENT_EVENTS: &[(&str, &str)] = &[
     ("input", "done"),
@@ -28,14 +28,14 @@ pub const CLIENT_EVENTS: &[(&str, &str)] = &[
     ("vehicle-interact", "later"),
     ("ghost-mode", "done"),
     ("wave", "later"),
-    ("follow-player", "later"),
-    ("follow-stop", "later"),
-    ("follow-cancel", "later"),
-    ("auto-move", "later"),
-    ("auto-move-to-player", "later"),
+    ("follow-player", "done"),
+    ("follow-stop", "done"),
+    ("follow-cancel", "done"),
+    ("auto-move", "done"),
+    ("auto-move-to-player", "done"),
     ("sit", "later"),
-    ("auto-move-to-restroom", "later"),
-    ("auto-move-cancel", "later"),
+    ("auto-move-to-restroom", "done"),
+    ("auto-move-cancel", "done"),
     ("stand", "later"),
     ("return-to-desk", "later"),
     ("conversation-snapshot-request", "later"),

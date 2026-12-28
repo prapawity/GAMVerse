@@ -1,0 +1,404 @@
+//! Process-wide worker budget from routeSearchPool.ts. The actor owns the
+//! only receiver for each request. Replacing the intent drops that receiver.
+use super::{FinishedMap, progress::walkable_length};
+use office_rules::{
+    Position,
+    routes::{Goal, Problem, Route, RouteMap},
+};
+use std::{
+    collections::{HashMap, HashSet, VecDeque},
+    sync::{
+        Arc, Condvar, LazyLock, Mutex, OnceLock, Weak,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
+};
+use tokio::sync::oneshot;
+
+const WORKERS: usize = 2;
+const MAX_QUEUED: usize = 512;
+const MAX_SNAPSHOTS: usize = 64;
+const MAX_ROOM_QUEUED: usize = 256;
+const GRID_TIMEOUT: Duration = Duration::from_secs(30);
+const SEARCH_TIMEOUT: Duration = Duration::from_secs(2);
+const PRIORITIES: [usize; 4] = [0, 0, 1, 0];
+static NEXT_ROOM: AtomicU64 = AtomicU64::new(1);
+static POOL: LazyLock<Pool> = LazyLock::new(|| {
+    let pool = Pool::default();
+    for _ in 0..WORKERS {
+        std::thread::spawn(worker);
+    }
+    pool
+});
+
+#[derive(Default)]
+struct Pool {
+    queue: Mutex<Queue>,
+    ready: Condvar,
+    grids: Mutex<GridCache>,
+}
+
+// Only the cache and outstanding jobs keep fine grids alive. A cache miss
+// allocates an empty slot. The workers fill it without holding either lock.
+#[derive(Default)]
+struct GridCache(VecDeque<(u64, Arc<OnceLock<RouteMap>>)>);
+
+impl GridCache {
+    fn remove(&mut self, room: u64) -> Option<Arc<OnceLock<RouteMap>>> {
+        let index = self.0.iter().position(|entry| entry.0 == room)?;
+        self.0.remove(index).map(|entry| entry.1)
+    }
+    fn install(&mut self, room: u64, grid: Arc<OnceLock<RouteMap>>) -> Option<Arc<OnceLock<RouteMap>>> {
+        let old = self.remove(room).or_else(|| if self.0.len() == MAX_SNAPSHOTS { self.0.pop_front().map(|entry| entry.1) } else { None });
+        self.0.push_back((room, grid));
+        old
+    }
+}
+
+#[derive(Default)]
+struct Queue {
+    by_priority: [VecDeque<RoomJobs>; 2],
+    cursor: usize,
+    counts: HashMap<u64, usize>,
+    outstanding: HashSet<(u64, String)>,
+    queued: usize,
+}
+struct RoomJobs {
+    room: u64,
+    jobs: VecDeque<Job>,
+}
+
+impl Queue {
+    fn push(&mut self, job: Job) -> bool {
+        let room = job.key.0;
+        if self.queued >= MAX_QUEUED || self.counts.get(&room).copied().unwrap_or(0) >= MAX_ROOM_QUEUED || !self.outstanding.insert(job.key.clone()) {
+            return false;
+        }
+        self.queued += 1;
+        *self.counts.entry(room).or_default() += 1;
+        let rooms = &mut self.by_priority[job.request.follow as usize];
+        if let Some(bucket) = rooms.iter_mut().find(|b| b.room == room) {
+            bucket.jobs.push_back(job);
+        } else {
+            rooms.push_back(RoomJobs { room, jobs: VecDeque::from([job]) });
+        }
+        true
+    }
+
+    fn dequeued(&mut self, room: u64) {
+        self.queued -= 1;
+        let count = self.counts.get_mut(&room).unwrap();
+        *count -= 1;
+        if *count == 0 {
+            self.counts.remove(&room);
+        }
+    }
+
+    fn pop(&mut self) -> Option<Job> {
+        while self.queued > 0 {
+            let rooms = &mut self.by_priority[PRIORITIES[self.cursor]];
+            self.cursor = (self.cursor + 1) % PRIORITIES.len();
+            let Some(mut bucket) = rooms.pop_front() else { continue };
+            let job = bucket.jobs.pop_front()?;
+            if !bucket.jobs.is_empty() {
+                rooms.push_back(bucket);
+            }
+            self.dequeued(job.key.0);
+            return Some(job);
+        }
+        None
+    }
+
+    fn cancel(&mut self, flag: &Arc<AtomicBool>) -> Option<Job> {
+        for rooms in &mut self.by_priority {
+            for i in 0..rooms.len() {
+                if let Some(j) = rooms[i].jobs.iter().position(|job| Arc::ptr_eq(flag, &job.cancel)) {
+                    let job = rooms[i].jobs.remove(j)?;
+                    if rooms[i].jobs.is_empty() {
+                        rooms.remove(i);
+                    }
+                    self.dequeued(job.key.0);
+                    self.outstanding.remove(&job.key);
+                    return Some(job);
+                }
+            }
+        }
+        None
+    }
+}
+
+pub(super) struct Searches {
+    room: u64,
+    geometry: Weak<FinishedMap>,
+    grid: Weak<OnceLock<RouteMap>>,
+    pub(super) search_timeout: Duration,
+    // Optional non-blocking observation for the ignored release timing test.
+    pub timings: Option<std::sync::mpsc::SyncSender<(Duration, Duration)>>,
+}
+
+impl Default for Searches {
+    fn default() -> Self {
+        Self { geometry: Weak::new(), room: NEXT_ROOM.fetch_add(1, Ordering::Relaxed), grid: Weak::new(), search_timeout: SEARCH_TIMEOUT, timings: None }
+    }
+}
+
+pub(super) struct Request {
+    pub start: Position,
+    pub goal: Goal,
+    pub taken: Vec<Position>,
+    pub follow: bool,
+    pub adjust: Option<Route>,
+    pub recovery: Option<Vec<Position>>,
+}
+
+struct Job {
+    key: (u64, String),
+    map: Arc<FinishedMap>,
+    grid: Arc<OnceLock<RouteMap>>,
+    request: Request,
+    cancel: Arc<AtomicBool>,
+    reply: oneshot::Sender<Answer>,
+    submitted: Instant,
+    search_timeout: Duration,
+    timings: Option<std::sync::mpsc::SyncSender<(Duration, Duration)>>,
+}
+
+pub(super) enum Answer {
+    Found(Route, f64),
+    Refused(Problem),
+    Free(Position),
+    Retry,
+    Unavailable,
+}
+
+impl Job {
+    fn run(&self) -> Answer {
+        let map = &self.map;
+        let rules = map.rules(false, false);
+        // Cold map preparation has a separate budget. Concurrent first jobs
+        // can build independently. Only a complete grid becomes visible.
+        if self.grid.get().is_none() {
+            let until = Instant::now() + GRID_TIMEOUT;
+            let stop = || self.cancel.load(Ordering::Relaxed) || Instant::now() >= until;
+            let Some(grid) = RouteMap::build(&rules, &map.zones, &map.restrooms, &stop) else { return Answer::Unavailable };
+            let _ = self.grid.set(grid);
+        }
+        let grid = self.grid.get().unwrap();
+        let until = Instant::now() + self.search_timeout;
+        let cancelled = || self.cancel.load(Ordering::Relaxed) || Instant::now() >= until;
+        let r = &self.request;
+        if cancelled() {
+            return Answer::Unavailable;
+        }
+        let result = if let Some(route) = &r.adjust {
+            super::journeys::adjust_spot(map, r, route, &cancelled).ok_or(Problem::Cancelled)
+        } else {
+            grid.search(&rules, &map.ghost, r.start, r.goal, &r.taken, map.full_volume_m, map.farthest_talk_m, &cancelled)
+        };
+        let answer = match result {
+            // The immutable map and exact start are checked again on receipt.
+            // Keep the 20 cm segment sampling off the simulation thread too.
+            Ok(route) => walkable_length(r.start, &route.points, &rules, &cancelled).map_or(Answer::Retry, |length| Answer::Found(route, length)),
+            Err(Problem::Cancelled) => Answer::Retry,
+            Err(Problem::ShutIn) => {
+                r.recovery.as_ref().and_then(|others| map.free_place_near(r.start, others, &cancelled)).map_or(Answer::Refused(Problem::ShutIn), Answer::Free)
+            }
+            Err(reason) => Answer::Refused(reason),
+        };
+        if cancelled() { Answer::Unavailable } else { answer }
+    }
+}
+
+fn worker() {
+    loop {
+        let job = {
+            let mut queue = POOL.queue.lock().unwrap();
+            while queue.queued == 0 {
+                queue = POOL.ready.wait(queue).unwrap();
+            }
+            queue.pop().unwrap()
+        };
+        let started = Instant::now();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job.run())).unwrap_or(Answer::Unavailable);
+        if let Some(tx) = job.timings {
+            let _ = tx.try_send((started - job.submitted, started.elapsed()));
+        }
+        POOL.queue.lock().unwrap().outstanding.remove(&job.key);
+        let _ = job.reply.send(result);
+    }
+}
+
+pub(super) struct Pending {
+    start: Position,
+    map: Weak<FinishedMap>,
+    cancel: Option<Arc<AtomicBool>>,
+    reply: oneshot::Receiver<Answer>,
+}
+
+impl Drop for Searches {
+    fn drop(&mut self) {
+        if self.grid.strong_count() > 0 {
+            let removed = POOL.grids.lock().unwrap().remove(self.room);
+            drop(removed);
+        }
+    }
+}
+
+impl Searches {
+    fn grid(&mut self, map: &Arc<FinishedMap>) -> Arc<OnceLock<RouteMap>> {
+        if self.geometry.as_ptr() == Arc::as_ptr(map)
+            && let Some(grid) = self.grid.upgrade()
+        {
+            return grid;
+        }
+        let grid = Arc::new(OnceLock::new());
+        self.grid = Arc::downgrade(&grid);
+        self.geometry = Arc::downgrade(map);
+        let evicted = POOL.grids.lock().unwrap().install(self.room, grid.clone());
+        drop(evicted);
+        grid
+    }
+    pub fn submit(&mut self, map: &Arc<FinishedMap>, id: &str, request: Request) -> Option<Pending> {
+        let (reply, rx) = oneshot::channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let start = request.start;
+        let job = Job {
+            key: (self.room, id.to_owned()),
+            map: map.clone(),
+            grid: self.grid(map),
+            request,
+            cancel: cancel.clone(),
+            reply,
+            submitted: Instant::now(),
+            search_timeout: self.search_timeout,
+            timings: self.timings.clone(),
+        };
+        if !POOL.queue.lock().unwrap().push(job) {
+            return None;
+        }
+        POOL.ready.notify_one();
+        Some(Pending { start, map: Arc::downgrade(map), cancel: Some(cancel), reply: rx })
+    }
+}
+
+impl Pending {
+    pub fn poll(&mut self, map: &Arc<FinishedMap>, at: Position) -> Option<Answer> {
+        if self.map.as_ptr() != Arc::as_ptr(map) || at != self.start {
+            return Some(Answer::Retry);
+        }
+        let answer = match self.reply.try_recv() {
+            Err(oneshot::error::TryRecvError::Empty) => return None,
+            Err(oneshot::error::TryRecvError::Closed) => Answer::Unavailable,
+            Ok(answer) => answer,
+        };
+        self.cancel = None;
+        Some(answer)
+    }
+}
+
+impl Drop for Pending {
+    fn drop(&mut self) {
+        if let Some(flag) = self.cancel.take() {
+            flag.store(true, Ordering::Relaxed);
+            // Release the map outside the queue lock if this was its last owner.
+            let removed = POOL.queue.lock().unwrap().cancel(&flag);
+            drop(removed);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn map() -> Arc<FinishedMap> {
+        let data = serde_json::from_str(include_str!("../../tests/finished-map.json")).unwrap();
+        Arc::new(FinishedMap::parse(&data).unwrap())
+    }
+
+    fn job(map: &Arc<FinishedMap>, room: u64, session: usize, follow: bool) -> Job {
+        let start = Position { x: 0., z: 0. };
+        Job {
+            key: (room, session.to_string()),
+            map: map.clone(),
+            grid: Arc::default(),
+            request: Request { start, goal: Goal::Place(start), follow, taken: vec![], recovery: None, adjust: None },
+            cancel: Arc::default(),
+            reply: oneshot::channel().0,
+            submitted: Instant::now(),
+            search_timeout: SEARCH_TIMEOUT,
+            timings: None,
+        }
+    }
+
+    #[test]
+    fn snapshot_capacity_bounds_idle_grids_and_replacement_discards_the_old_grid() {
+        let mut grids = GridCache::default();
+        let first = Arc::new(OnceLock::new());
+        grids.install(0, first.clone());
+        for room in 1..MAX_SNAPSHOTS as u64 {
+            assert!(grids.install(room, Arc::default()).is_none());
+        }
+        assert!(Arc::ptr_eq(&first, &grids.install(MAX_SNAPSHOTS as u64, Arc::default()).unwrap()));
+        let next = Arc::new(OnceLock::new());
+        assert!(grids.install(1, next.clone()).is_some());
+        assert_eq!(grids.0.len(), MAX_SNAPSHOTS);
+        assert!(Arc::ptr_eq(&next, &grids.remove(1).unwrap()));
+    }
+
+    #[test]
+    fn queue_rotates_rooms_weights_interactive_and_limits_running_sessions() {
+        let map = map();
+        let mut queue = Queue::default();
+        for (room, session, follow) in [(1, 1, false), (1, 2, false), (1, 3, false), (1, 4, true), (2, 1, false)] {
+            assert!(queue.push(job(&map, room, session, follow)));
+        }
+        let first = queue.pop().unwrap();
+        assert_eq!(first.key, (1, "1".into()));
+        // Active work counts even when the front of the room queue changes.
+        for _ in 0..1000 {
+            assert!(!queue.push(job(&map, 1, 1, true)));
+        }
+        assert_eq!(queue.pop().unwrap().key, (2, "1".into()));
+        assert!(queue.pop().unwrap().request.follow);
+        assert_eq!(queue.pop().unwrap().key, (1, "2".into()));
+        assert_eq!(queue.pop().unwrap().key, (1, "3".into()));
+        assert!(queue.pop().is_none());
+    }
+
+    #[test]
+    fn cancellation_returns_global_room_and_session_capacity_by_job_identity() {
+        let map = map();
+        let mut queue = Queue::default();
+        let mut flag = None;
+        for room in [1, 2] {
+            for session in 0..MAX_ROOM_QUEUED {
+                let work = job(&map, room, session, session % 2 == 0);
+                if room == 1 && session == 5 {
+                    flag = Some(work.cancel.clone());
+                }
+                assert!(queue.push(work));
+            }
+            assert!(!queue.push(job(&map, room, 999, false)));
+        }
+        assert_eq!(queue.queued, MAX_QUEUED);
+        assert!(!queue.push(job(&map, 3, 1, true)));
+        let removed = queue.cancel(&flag.unwrap()).unwrap();
+        assert_eq!(removed.key, (1, "5".into()));
+        assert!(queue.push(job(&map, 1, 5, true)));
+        assert_eq!(queue.queued, MAX_QUEUED);
+    }
+
+    #[test]
+    fn completed_answer_for_an_old_map_or_start_is_stale_even_if_already_in_the_mailbox() {
+        let map = map();
+        let other = Arc::new((*map).clone());
+        let start = Position { x: 1., z: 1. };
+        for (current, at) in [(&other, start), (&map, Position { x: 1.1, z: 1. })] {
+            let (tx, reply) = oneshot::channel();
+            assert!(tx.send(Answer::Found(Route { points: vec![start], destination: start }, 0.)).is_ok());
+            let mut pending = Pending { start, map: Arc::downgrade(&map), reply, cancel: None };
+            assert!(matches!(pending.poll(current, at), Some(Answer::Retry)));
+        }
+    }
+}

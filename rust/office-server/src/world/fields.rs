@@ -77,7 +77,7 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
             out.put(10, &now.vehicle.rotation.to_le_bytes());
         }
     }
-    if before.is_some_and(|p| std::sync::Arc::ptr_eq(&p.profile, &now.profile) && p.presence == now.presence) {
+    if before.is_some_and(|p| std::sync::Arc::ptr_eq(&p.profile, &now.profile) && p.presence == now.presence && p.riding_horse == now.riding_horse) {
         return out.finish();
     }
     // Deferred features stay at their v1 defaults for the whole session.
@@ -133,7 +133,9 @@ pub(super) fn encode(before: Option<&Image>, was_detailed: bool, now: &Image, de
         out.string(33, ""); // gestureId
         out.put(34, &0_f64.to_le_bytes()); // gestureStartedAtMs
         out.string(35, ""); // handThingId
-        out.put(36, &[0]); // ridingHorse
+    }
+    if before.is_none_or(|p| p.riding_horse != now.riding_horse) {
+        out.put(36, &[now.riding_horse.into()]);
     }
     out.finish()
 }

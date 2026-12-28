@@ -12,6 +12,8 @@
   },
   "playerRadius": 0.25,
   "movementSpeed": 4.2,
+  "proximityRadius": 10,
+  "voiceFullVolumeRadius": 5,
   "blockers": [
     {
       "x": 0,
@@ -117,6 +119,22 @@
       "z": 3
     }
   ],
+  "ground": {
+    "widthPx": 1920,
+    "depthPx": 1920,
+    "pixelsPerMetre": 32,
+    "floors": []
+  },
+  "recoveryZones": [
+    {
+      "id": "studio",
+      "kind": "meeting",
+      "x": 12,
+      "z": 0,
+      "width": 6,
+      "depth": 6
+    }
+  ],
   "map": {
     "config": {
       "version": 1,
@@ -167,20 +185,5 @@
     "configVersion": 7,
     "desksVersion": 10,
     "revision": 0
-  },
-  "ground": {
-    "widthPx": 1920,
-    "depthPx": 1920,
-    "pixelsPerMetre": 32,
-    "floors": []
-  },
-  "recoveryZones": [
-    {
-      "id": "studio",
-      "x": 12,
-      "z": 0,
-      "width": 6,
-      "depth": 6
-    }
-  ]
+  }
 }

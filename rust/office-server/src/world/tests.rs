@@ -7,7 +7,7 @@ fn frame(w: &mut World, view: &mut Projection) -> Option<Value> {
 
 fn map() -> FinishedMap {
     FinishedMap::parse(&json!({"version":1,"officeId":"office","configVersion":1,"propsVersion":2,"desksVersion":3,
-        "dimensions":{"width":600,"depth":600},"playerRadius":0.25,"movementSpeed":4.2,
+        "dimensions":{"width":600,"depth":600},"playerRadius":0.25,"movementSpeed":4.2,"proximityRadius":10,"voiceFullVolumeRadius":5,
         "blockers":[{"x":3,"z":0,"width":0.3,"depth":8}],"ghostBlockers":[{"x":3,"z":0,"width":0.3,"depth":8}],
         "zones":[{"id":"meeting","kind":"meeting","name":"Meeting","x":12,"z":0,"width":6,"depth":6}],"seats":[],"ground":{"widthPx":19200,"depthPx":19200,"pixelsPerMetre":32,"floors":[]},"recoveryZones":[],"spawnPoints":[{"x":0,"z":0}]}))
     .unwrap_or_else(|| unreachable!("test fixture"))
@@ -139,7 +139,7 @@ fn arrivals_refuse_solid_maps_and_avoid_occupied_spawn() {
     join(&mut w, "a", 0.0, 0.0);
     join(&mut w, "b", 0.0, 0.0);
     assert_ne!(w.position("a"), w.position("b"));
-    w.map.fixed =
+    Arc::make_mut(&mut w.map).fixed =
         office_rules::collision::BlockerGrid::new(vec![office_rules::collision::Blocker { x: 0.0, z: 0.0, width: 600.0, depth: 600.0, ..Default::default() }]);
     assert!(!w.join("c", None, &json!({}), &json!({}), 0));
 }
@@ -173,7 +173,7 @@ fn finished_maps_refuse_invalid_versions_geometry_and_clearance() {
     m["version"] = json!(1);
     assert!(FinishedMap::parse(&m).is_none());
     let mut w = world();
-    w.map.speed_mps = 4.2;
+    Arc::make_mut(&mut w.map).speed_mps = 4.2;
     assert_eq!(w.map.config_version, 1);
     assert_eq!(w.map.props_version, 2);
     assert_eq!(w.map.desks_version, 3);
@@ -226,7 +226,7 @@ fn every_terrain_height_sample_matches_the_typescript_corpus() {
 fn ghost_off_moves_a_trapped_person_to_free_ground() {
     let mut w = world();
     join(&mut w, "a", -10.0, 0.0);
-    w.map.fixed =
+    Arc::make_mut(&mut w.map).fixed =
         office_rules::collision::BlockerGrid::new(vec![office_rules::collision::Blocker { x: -10.0, z: 0.0, width: 1.0, depth: 1.0, ..Default::default() }]);
     w.event("a", "ghost-mode", &json!({"enabled":true}), 0);
     w.event("a", "ghost-mode", &json!({"enabled":false}), 1);
@@ -300,7 +300,7 @@ fn returning_from_ghost_mode_frees_a_place_now_blocked_by_furniture() {
     let mut w = world();
     join(&mut w, "a", -10.0, 0.0);
     w.event("a", "ghost-mode", &json!({"enabled":true}), 0);
-    w.map.fixed =
+    Arc::make_mut(&mut w.map).fixed =
         office_rules::collision::BlockerGrid::new(vec![office_rules::collision::Blocker { x: -10.0, z: 0.0, width: 1.0, depth: 1.0, ..Default::default() }]);
     w.drop_input("a");
     w.restore("a", &json!({"role":"user"}));
@@ -314,7 +314,7 @@ fn returning_from_ghost_mode_frees_a_place_now_blocked_by_furniture() {
 fn a_blocking_prop_hints_only_to_the_walker_and_observes_the_cooldown() {
     let mut w = world();
     join(&mut w, "alice", -10.0, 0.);
-    w.map.fixed =
+    Arc::make_mut(&mut w.map).fixed =
         office_rules::collision::BlockerGrid::new(vec![office_rules::collision::Blocker { x: -9.2, z: 0., width: 1., depth: 1., ..Default::default() }]);
     for at in [0, 100, 3499, 3500] {
         w.event("alice", "input", &json!({"x":1,"z":0}), at);
@@ -346,7 +346,7 @@ fn blocked_ground_is_rechecked_every_half_second_except_in_ghost_mode() {
     let mut w = world();
     join(&mut w, "a", -10.0, 0.0);
     w.tick(50);
-    w.map.fixed =
+    Arc::make_mut(&mut w.map).fixed =
         office_rules::collision::BlockerGrid::new(vec![office_rules::collision::Blocker { x: -10.0, z: 0.0, width: 1., depth: 1., ..Default::default() }]);
     w.tick(549);
     assert_eq!(w.position("a"), Some((-10., 0.)));
@@ -378,3 +378,5 @@ fn a_patch_removes_departures_before_reusing_observer_slots_in_reverse_order() {
 }
 
 mod projection;
+
+mod travel;

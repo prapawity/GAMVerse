@@ -215,6 +215,8 @@ The API reads the active layout, props, desks and their independent revision cou
 
 One Tokio task owns each office, its sessions, 50 ms simulation and per-observer state. Each tick captures typed player images once. Sockets keep individual slot tables and baselines. Observers with the same earlier image and visibility transition share the encoded field bytes. A return always gets a fresh full frame. Account and revision reads run in order while ticks and inputs continue. Checks recur every 15 s with a 3 s retry and a 60 s limit on unverified access. A return can reuse recent rights only after verifying the map. A dropped line stops movement at the next tick, becomes away after 8 s and expires after 20 s. A valid return rotates the ticket tied to the session and cookie hash. Socket writers run independently and shutdown requests bypass queued frames.
 
+Rust travel uses the private map export's voice radii, restroom rectangles and static blockers, including mount stops. The room owns each person's destination, follow relationship, movement and horse state. A process-wide pool of two workers builds the walk grid and runs `office-rules` searches. It rotates offices, giving three turns to journeys for each follow turn. At most 512 jobs wait globally and 256 per office. Each session can have one outstanding job and shares a 500 ms search interval across commands. Grid preparation has a 30 s budget and a search has 2 s. Cancellation removes queued jobs and signals running work. The room accepts a result only for the same request, session, map and start position. It checks target movement and destination occupancy again before walking. A replacement line, disconnect or departure also ends visits and follows targeting that person. Map retirement and shutdown dispose of the room's pending work.
+
 The directory rejects excess requests beyond 512 pending. Each office rejects excess controls beyond 256 and closes the sender on overflow of 2,048 pending inputs. During play its 256-entry activity queue drops excess records and logs the failure. On disposal the room closes all lines, waits for space for the final leaves and drains its writer. The directory tracks retiring rooms until they finish. Process shutdown shares one five-second deadline across HTTP, sockets and all rooms. Each socket permits 256 queued frames and 4 MiB plus 64 KiB in total. Overflow, a stalled write or two missed pongs end that line. The event table in `rust/office-server/src/world/events.rs` identifies every deferred event. Valid deferred requests consume the normal message budget and receive no reply or gameplay action.
 
 `offices/personSignals.ts` handles the room messages `gesture` and `thing`. Each takes a catalog ID in `{ id }`, or an empty ID to stop or put the item down. Shared validators check both catalogs. The room limits requests per person and writes `gestureId`, `gestureStartedAtMs` and `handThingId` on the sender’s player. The server time distinguishes a repeated gesture from the previous one. These fields last only for the room session. Online players may switch directly between dancing and gestures. Walking ends a looping gesture, and clearing an item or gesture works even immediately after choosing it.
@@ -507,17 +509,29 @@ networks remain production work. Each phase leaves the game playable.
    The 60 s replay with 140 moving people measured 39,297 B/s per connection on v1 and 44,781 B/s on Colyseus,
    including inputs and state. In-memory contracts passed. Loopback tests and a two-browser Compose check remain
    before rollout, including oversized messages, stalled receivers and live voice continuity.
-5. Slice 1 is implemented locally in `rust/office-server`. It covers the v1 codec, admission, takeover, drop and return,
+5. Slice 1 of `rust/office-server` is accepted on main. It covers the v1 codec, admission, takeover, drop and return,
    presence, spatial interest, manual movement, sprint, jump, ghost mode and zone membership. The API supplies finished maps.
    The offline tests include golden frames, mutations, room transitions and the TypeScript movement and terrain samples.
+   Slice 2 implements place, person and restroom journeys, cancellation and following locally. Place travel rides a horse,
+   visits ride from 12 m and restroom journeys walk. Rust accepts the optional `doubleClick` speed flag. The TypeScript
+   v1 event allowlist currently omits it. Restrooms require a saved `toilet` status on join or return. Rooms are unlocked.
+   A place on a seat or a parked vehicle resolves to nearby floor or a normal refusal. Direct seat, vehicle and desk
+   commands stay deferred. The private map exporter must include the voice radii and recovery zone kinds.
+   `pnpm --filter @gammyverse/shared rules:corpus` also runs the server's TypeScript reference search.
+   The route corpus specifies exact checks and the coordinate tolerance.
+   For release timings with workspace Node packages installed, run
+   `cargo test --release -p office-server room_ticks -- --ignored --test-threads=1 --nocapture` from `rust/`.
+   In a local 100-tick village run the mean/p99 times in ms for tick, worker search and queue wait were
+   0.546/0.790, 1.326/4.158 and 36.242/89.980 for 140 journeys. For 140 followers with ten additional leaders
+   they were 0.596/0.768, 2.301/6.954 and 42.236/258.337. Searches include cold grid preparation. The room
+   tick includes projections and outgoing queues. This check excludes network and database time.
    To verify against PostgreSQL, build `office-server` in the Rust workspace, then run
    `pnpm --filter @gammyverse/server exec tsx --test --test-name-pattern='^rust:' src/offices/contract/office.test.ts`
    with loopback and an isolated PostgreSQL role allowed to create databases via `PG*` or `GAMVERSE_TEST_DATABASE_URL`.
    The fixture creates and removes a unique database, initializes it with the existing Node code, serves the real map
-   exporter and runs the binary. Fourteen scenarios target this slice, including a SIGTERM check for persisted leaves
-   across rooms. Eleven are named skips, including the timeout scenario whose second walker needs auto travel and the
-   Colyseus compatibility cases.
-   Later slices cover routes, journeys and following, seating and vehicles, conversations, private rooms and LiveKit,
+   exporter and runs the binary. Twenty-one scenarios now target Rust, including travel, following and SIGTERM.
+   Nine remain named skips. Live PostgreSQL verification of slice 2 is pending.
+   Later slices cover seating and vehicles, conversations, private rooms and LiveKit,
    desks, live map updates, chat, bookings, signals and spotlight.
 6. Both servers get the same recorded input and must give the same result. Then the 140-person check, then one office at a time,
    with the way back tried before the first one.

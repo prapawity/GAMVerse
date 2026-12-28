@@ -16,6 +16,7 @@ export function finishOfficeMap(officeId: string, config: unknown, versions: Fin
     version: FINISHED_OFFICE_MAP_VERSION, officeId, ...versions, appVersion: APP_VERSION,
     dimensions: { width: world.width, depth: world.depth },
     playerRadius: world.playerRadius, movementSpeed: world.movementSpeed,
+    proximityRadius: world.proximityRadius, voiceFullVolumeRadius: world.voiceFullVolumeRadius,
     blockers: [...world.walls, ...world.obstacles], ghostBlockers: world.walls,
     zones: layout.zones.filter(hasVoiceRoom).map(({ id, kind, name, x, z, width, depth }) => ({ id, kind, name, x, z, width, depth })),
     seats: layout.props.flatMap(prop => {
@@ -26,7 +27,7 @@ export function finishOfficeMap(officeId: string, config: unknown, versions: Fin
     }),
     spawnPoints: world.spawnPoints,
     ground: finishGround(layout),
-    recoveryZones: layout.zones.map(({ id, x, z, width, depth }) => ({ id, x, z, width, depth })),
+    recoveryZones: layout.zones.map(({ id, kind, x, z, width, depth }) => ({ id, kind, x, z, width, depth })),
     map: { config, configVersion: versions.configVersion,
       desksVersion: versions.configVersion + versions.desksVersion, revision: 0 },
   };

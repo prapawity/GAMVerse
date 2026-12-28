@@ -25,6 +25,7 @@ import { isMap2dDrag, pickMap2dPlayer } from "./map2dInput";
 import { Map2dStaticLayer } from "./map2dStaticLayer";
 import { Map2dDetailTiles } from "./map2dDetailTiles";
 import { Map2dSceneCache, onWholePixels } from "./map2dSceneCache";
+import { pictureBases } from "./mapPictureBase";
 import { Map2dGround } from "./map2dGround";
 import { AvatarPortraits } from "./avatarPortraits";
 import { PetCompanions } from "../pets/petCompanion";
@@ -532,12 +533,16 @@ export class Map2dRenderer {
     if (sprites.pending) this.detailTilesPending = true;
     this.propsMove = sprites.moving;
   }
-  private preparedProps: readonly RoomLayoutProp[] | undefined;
+  private preparedLayout: RoomLayout | null = null;
   /** Has the pictures of the whole map painted in the background, once for each version of the map. */
   private prepareMap(layout: RoomLayout | null): void {
-    if (!layout || layout.props === this.preparedProps) return;
-    this.preparedProps = layout.props;
-    prepareArt(spritesOfMap(layout, this.projection.center));
+    if (layout === this.preparedLayout) return;
+    if (this.preparedLayout) pictureBases.delete(this.preparedLayout);
+    this.preparedLayout = layout;
+    if (!layout) return;
+    const sprites = spritesOfMap(layout, this.projection.center);
+    prepareArt(sprites);
+    pictureBases.set(layout, { ground: this.ground, heightAt: this.projection.heightAt, sprites, foregroundPending: () => this.detailTilesPending });
   }
   private drawBackground(ctx: CanvasRenderingContext2D, p: Map2dProjection, state: Map2dFrame): void {
     if (this.staticLayout?.ground) {
@@ -564,6 +569,7 @@ export class Map2dRenderer {
     if (this.state) this.state = { ...this.state, visible: false };
     if (this.doorAnimationFrame) cancelAnimationFrame(this.doorAnimationFrame);
     this.doorAnimationFrame = 0;
+    this.prepareMap(null);
     this.scene.dispose();
     this.changes.invalidate();
     this.pointer = null;
@@ -578,6 +584,7 @@ export class Map2dRenderer {
     this.staticLayer.dispose();
     this.overviewLayer.dispose();
     this.detailTiles.dispose();
+    this.prepareMap(null);
     this.ground.dispose();
     this.scene.dispose();
     this.portraits.dispose();

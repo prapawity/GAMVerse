@@ -1,5 +1,7 @@
+import { wallPlan } from "../surfaces/wallPlan";
+import { artCanvas } from "./artCanvas";
 import {
-  ART_VOXELS_PER_M, doorLeaves, doorPaint, SEE_THROUGH, toneRgb, WALL_LOOKS, WALL_REPEAT_PX, WALL_REACH_M, wallPieces, withShipWindows, rgbHex,
+  ART_VOXELS_PER_M, doorPaint, SEE_THROUGH, toneRgb, WALL_LOOKS, WALL_REPEAT_PX, WALL_REACH_M, withShipWindows, rgbHex,
   type DoorLeaf, type RoomLayout, type RoomLayoutWall, type WallFace, type WallPaint, type WallPiece,
 } from "@gammyverse/shared";
 import { MAP2D_VERTICAL_LIFT_RATIO, onLevelOf, worldToScreen, type Map2dProjection } from "./map2dProjection";
@@ -22,7 +24,7 @@ const faces = new Map<string, HTMLCanvasElement>();
 function paintedFace(key: string, width: number, height: number, paint: () => WallPaint): HTMLCanvasElement {
   const id = `${key}|${width}×${height}`, known = faces.get(id);
   if (known) return known;
-  const canvas = document.createElement("canvas"), colourAt = paint();
+  const canvas = artCanvas(), colourAt = paint();
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext("2d")!, image = ctx.createImageData(width, height);
   for (let v = 0; v < height; v += 1) for (let u = 0; u < width; u += 1) {
@@ -196,11 +198,11 @@ function leafItem(leaf: DoorLeaf): Map2dWallDrawItem {
 
 const itemsByLayout = new WeakMap<RoomLayout, readonly Map2dWallDrawItem[]>();
 /** Every wall, post and door leaf of the map as one thing to draw. */
-export function map2dWallDrawItems(layout: RoomLayout): readonly Map2dWallDrawItem[] {
+export function map2dWallDrawItems(layout: RoomLayout, heightAt?: Map2dProjection["heightAt"]): readonly Map2dWallDrawItem[] {
   let items = itemsByLayout.get(layout);
   if (!items) {
-    const doorways = sideDoorways(layout);
-    itemsByLayout.set(layout, (items = [...wallPieces(layout).map((piece) => pieceItem(piece, doorways)), ...doorLeaves(layout).map(leafItem)]));
+    const doorways = sideDoorways(layout), { pieces, leaves } = wallPlan(layout, heightAt);
+    itemsByLayout.set(layout, (items = [...pieces.map((piece) => pieceItem(piece, doorways)), ...leaves.map(leafItem)]));
   }
   return items;
 }

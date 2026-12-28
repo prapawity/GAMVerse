@@ -20,3 +20,10 @@ packages/server/.devmode.json
 .pixel-samples/
 
 rust/target/
+apps/desktop/target/
+apps/desktop/gen/
+apps/desktop/**/*.cer
+apps/desktop/**/*.crt
+apps/desktop/**/*.der
+apps/desktop/**/*.pem
+apps/desktop/**/*.key

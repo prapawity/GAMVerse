@@ -1,0 +1,15 @@
+{
+  "productName": "GAMVerse",
+  "version": "1.0.0",
+  "identifier": "io.github.prapawity.gamverse.mac",
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": { "capabilities": [] }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["../../packages/client/public/app-icon-512.png"],
+    "macOS": { "minimumSystemVersion": "13.0" }
+  }
+}

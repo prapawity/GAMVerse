@@ -178,3 +178,22 @@ export function artHead(asset: string, sizePx: number): string | null {
   ctx.drawImage(canvas, -x * scale, -y * scale, canvas.width * scale, canvas.height * scale);
   return card.toDataURL();
 }
+
+/** The renderer already ordered its sprites, nearest first. Observe that work without
+ * ever opening another frame or resetting its queues. */
+export function waitingForArt(sprites: readonly SpriteOrder[]): boolean {
+  return threads.usable && sprites.some(order => !sets.has(spriteKey(order)));
+}
+
+/** In a standalone worker, or when workers are unsupported, use the very same baker. */
+export function* preparePictureArt(sprites: readonly SpriteOrder[]): Generator<void> {
+  for (const order of sprites) {
+    const key = spriteKey(order);
+    if (!sets.has(key)) {
+      const pixels = yield* paintSprite(order, true);
+      if (!sets.has(key)) sets.set(key, onCanvases(pixels));
+      yield;
+    }
+    if (!sets.get(key)?.body) throw new Error("Missing office sprite");
+  }
+}

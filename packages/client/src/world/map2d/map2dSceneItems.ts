@@ -78,7 +78,7 @@ export function sceneItems(p: Map2dProjection, props: readonly RoomLayoutProp[],
   const screen = seenRect(p, { leftPx: 0, topPx: 0, widthPx: p.widthPx, heightPx: p.heightPx });
   let turn = firstTurn;
   const add = (item: Omit<SceneItem, "turn">) => items.push({ ...item, turn: (turn += 1) });
-  for (const wall of layout && !only ? map2dWallDrawItems(layout) : []) {
+  for (const wall of layout && !only ? map2dWallDrawItems(layout, p.heightAt) : []) {
     if (!wallVisible(wall.visualBounds, p)) continue;
     if (wall.bounds && wall.bounds.near - wall.bounds.far > DEEP_OBSTACLE_MIN_DEPTH_M) deepObstacles.push(wall.bounds);
     const { left, right, far, near } = wall.visualBounds;

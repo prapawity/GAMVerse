@@ -1,3 +1,4 @@
+import { artCanvas } from "./artCanvas";
 import { ART_VOXELS_PER_M } from "@gammyverse/shared";
 import { onScreenPixel, smoothsArt, type ArtScale } from "./map2dPixels";
 import { pixelBytes, type PixelPicture } from "./spritePixels";
@@ -88,7 +89,7 @@ export function pictureOnSheet({ width, height, originX, originY, bytes }: Pixel
 const sheets = new SpriteSheets(emptyCanvas);
 
 function emptyCanvas(width: number, height: number): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
+  const canvas = artCanvas();
   canvas.width = width; canvas.height = height;
   return canvas;
 }

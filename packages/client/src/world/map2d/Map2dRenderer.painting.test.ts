@@ -53,6 +53,26 @@ function paintOne(): boolean {
 const thing = (id: string, asset: string, x: number, z = 0) => ({ id, asset, x, z, width: 1, depth: 1, rotation: 0, collision: true });
 const plain = (props: RoomLayout["props"]): RoomLayout => ({ version: 1, dimensions: { width: 80, depth: 40 }, ground: { look: "grass" }, floors: [], zones: [], walls: [], doors: [], props });
 
+test("the navigation picture borrows completed ground and waits behind visible sprites without reordering them", async () => {
+  const { pictureBases } = await import("./mapPictureBase");
+  const { waitingForArt } = await import("./artSprites");
+  const layout = plain([{ ...thing("far", "vx-sofa-two-plum", -18), rotation: Math.PI }, { ...thing("near", "vx-chair-compact-wood-oak", 0), rotation: Math.PI }]);
+  const { frame, renderer } = open(layout);
+  frame(0);
+  const base = pictureBases.get(layout)!;
+  assert.ok(base.ground.completedOverview);
+  const before = [...ordered];
+  assert.ok(waitingForArt(base.sprites));
+  assert.deepEqual(ordered, before);
+  while (paintOne());
+  assert.equal(waitingForArt(base.sprites), false);
+  frame(100, { projection: { center: { x: 4, z: 1 }, pxPerM: 64, widthPx: 800, heightPx: 600, dpr: 1 } });
+  assert.equal(pictureBases.get(layout), base);
+  renderer.suspend();
+  assert.equal(pictureBases.has(layout), false);
+  renderer.dispose();
+});
+
 test("one frame has everything on the screen painted, nearest to its middle first, then the rest of the map, nearest first", () => {
   // On the map in another order than their distance. The screen is 12.5 m wide.
   const { frame, renderer } = open(plain([thing("d", "vx-sofa-two-teal", 30), thing("b", "vx-crate-big-oak", -4), thing("e", "vx-desk-dual-walnut", -36), thing("a", "vx-desk-computer-oak", 1), thing("c", "vx-desk-dual-oak", 20)]));

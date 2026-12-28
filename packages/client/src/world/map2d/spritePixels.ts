@@ -15,14 +15,18 @@ export const spriteKey = ({ id, quarter, flat }: SpriteOrder): string => `${id}|
  * So many cubes are looked at in one step. Only whole houses have more, up to 15 million. Building such a
  * model and turning it are one step each and hold up one frame for up to 40 ms.
  */
-const STEP_CUBES = 2_000_000;
+const STEP_CUBES = 2_000_000, IDLE_STEP_CUBES = 200_000;
 
 /** Splits the model into the pictures that are drawn one over the other. */
-export function* paintSprite({ id, quarter, flat }: SpriteOrder): Generator<void, SpritePixels> {
-  const built = artGridOf(id), steams = yield* hasSteam(built);
+export function* paintSprite({ id, quarter, flat }: SpriteOrder, idle = false): Generator<void, SpritePixels> {
+  const built = artGridOf(id);
+  if (idle) yield;
+  const steams = yield* hasSteam(built, idle ? IDLE_STEP_CUBES : STEP_CUBES);
+  if (idle) yield;
   const grid = built.turned(quarter), steam = steams ? grid.filtered(isSteam) : null, solid = steams ? grid.filtered((cell) => !isSteam(cell)) ?? grid : grid;
-  if (grid.cells.length > STEP_CUBES) yield;
+  if (idle || grid.cells.length > STEP_CUBES) yield;
   const sprite = yield* bakeSpriteInSteps(solid, { outline: !flat });
+  if (idle) yield;
   const only = (effect: number, colour: number): PixelPicture | null => (sprite.effects.includes(effect) ? spritePicture(solid, sprite, (_, i) => (sprite.effects[i] === effect ? colour : 0)) : null);
   return {
     body: spritePicture(solid, sprite),
@@ -34,9 +38,9 @@ export function* paintSprite({ id, quarter, flat }: SpriteOrder): Generator<void
 }
 
 const isSteam = (cell: number) => cellEffect(cell) === ART_EFFECT.steam;
-function* hasSteam({ cells }: ArtGrid): Generator<void, boolean> {
+function* hasSteam({ cells }: ArtGrid, step: number): Generator<void, boolean> {
   for (let i = 0; i < cells.length; i += 1) {
-    if (i % STEP_CUBES === STEP_CUBES - 1) yield;
+    if (i % step === step - 1) yield;
     if (isSteam(cells[i]!)) return true;
   }
   return false;

@@ -2,12 +2,14 @@ import { countMeetingRoomSeats, generateVillage, isTenTeamVillage, readRoomLayou
 import { createOfficeWithLayout } from "./officeCreation";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { desksPerTeam, keptTeamCount, minimumTeamCount, newOfficeMap, NEW_OFFICE_MAPS, officeCreationCounts, teamPeopleLimit, teamsNeeded, type NewOfficeMapKind } from "./newOfficeMap";
+import { desksPerTeam, keptTeamCount, minimumTeamCount, newOfficeMap, NEW_OFFICE_MAPS, officeCreationCounts, teamCorrection, teamPeopleLimit, teamsNeeded, type NewOfficeMapKind } from "./newOfficeMap";
+import { officeLayoutPreview } from "./officeLayoutPreview";
 
 test("people who do not divide evenly still get a desk each", () => {
-  assert.equal(desksPerTeam(20, 2), 10);
-  assert.equal(desksPerTeam(20, 3), 7);
-  assert.equal(desksPerTeam(1, 4), 1);
+  assert.equal(desksPerTeam(20, 2), 14);
+  assert.equal(desksPerTeam(20, 3), 14);
+  assert.equal(desksPerTeam(1, 4), 14);
+  assert.equal(desksPerTeam(43, 3), 15);
   for (const [people, teams] of [[0, 1], [10, 0], [1.5, 1], [61, 2], [Number.NaN, 1]] as const) assert.ok(Number.isNaN(desksPerTeam(people, teams)), `${people} people in ${teams} teams`);
 });
 
@@ -49,12 +51,83 @@ test("a village that cannot fit its desk zones is refused before creating an off
 test("every kind of map has a desk for everybody under the names of the teams", () => {
   for (const kind of Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]) {
     const { zones, props, spawnPoint } = newOfficeMap({ kind, people: 7, teamNames: ["Sales", "Design"], seed: 3, language: "en" }), desks = zones.filter((zone) => zone.kind === "private");
-    assert.equal(desks.length, 8, kind);
-    for (const team of ["Sales", "Design"]) assert.equal(desks.filter((desk) => desk.name.startsWith(team)).length, 4, kind);
+    assert.equal(desks.length, 28, kind);
+    const prefixes = kind === "village" ? ["01 Sales · ", "02 Design · "] : ["Sales Office ", "Design Office "];
+    for (const team of prefixes) assert.equal(desks.filter((desk) => desk.name.startsWith(team)).length, 14, kind);
     assert.ok(spawnPoint, kind);
     assert.equal(props.some((prop) => prop.asset.includes("-desk")), kind !== "campus-empty", kind);
   }
   assert.throws(() => newOfficeMap({ kind: "village", people: 40, teamNames: ["One"], seed: 1, language: "en" }), /Add more teams/);
+});
+
+for (const kind of ["village", "campus", "campus-empty"] as const) {
+  const largest = kind === "village" ? 89 : 16;
+  const make = (people: number, teams: number) => newOfficeMap({
+    kind, people, teamNames: Array.from({ length: teams }, (_, i) => `Team ${i + 1}`), seed: 7, language: "en",
+  });
+  test(`${kind} gives each team its desks and meeting room, including at the team limit`, () => {
+    for (const [people, chosen, expected] of [
+      [20, 10, 14], [20, 2, 14], [3, 1, 14], [140, 10, 14], [141, 10, 15],
+      [72, 3, 24], [100, null, 15], [20, largest, 14],
+    ] as const) {
+      const count = officeCreationCounts(people, chosen, kind), teams = chosen ?? 7;
+      if (expected > 16 && kind !== "village") {
+        assert.equal(count.valid, false);
+        assert.throws(() => make(people, teams), /Maximum 16/);
+        assert.equal(teamCorrection(people, teams, kind).teams, 5);
+        continue;
+      }
+      assert.deepEqual(count, { teams, desks: expected, valid: true, paired: kind === "village" });
+      const layout = make(people, teams), seats = countMeetingRoomSeats(layout.zones, layout.props);
+      if (kind === "village") {
+        assert.equal(isTenTeamVillage(layout), teams === 10 && expected === 14);
+        const preview = officeLayoutPreview(layout);
+        assert.equal(preview.meetingRooms, teams);
+        assert.equal(preview.desks, expected * teams);
+        assert.equal(new Set(preview.rectangles.filter(rect => rect.kind === "meeting").map(rect => rect.team)).size, teams);
+      }
+      for (let team = 1; team <= teams; team++) {
+        const id = `team-${team}`;
+        assert.equal(layout.zones.filter(zone => zone.kind === "private" && zone.id.startsWith(`${id}-office-`)).length, expected);
+        const room = layout.zones.find(zone => kind === "village" ? zone.id === `${id}-table` : zone.name === `Meeting ${team}`);
+        assert.ok(room && room.kind === "meeting", id);
+        if (kind === "village") assert.equal(seats[room.id], expected);
+        else if (kind === "campus") assert.ok((seats[room.id] ?? 0) >= expected, room.id);
+        else assert.equal(seats[room.id] ?? 0, 0, "the same room is left for custom furnishing");
+      }
+    }
+  });
+
+  test(`${kind} refuses the next team before generation and always offers a fitting count when possible`, () => {
+    const invalid = officeCreationCounts(20, largest + 1, kind);
+    assert.equal(invalid.valid, false);
+    assert.equal(invalid.paired, false);
+    const correction = teamCorrection(20, largest + 1, kind);
+    assert.equal(correction.teams, largest);
+    assert.throws(() => make(20, largest + 1), { message: correction.problem });
+    const maxPeople = kind === "village" ? 1290 : 225;
+    for (let people = 1; people <= maxPeople; people++) {
+      const automatic = officeCreationCounts(people, null, kind);
+      assert.ok(automatic.valid, `${people} members`);
+      const preferred = Math.ceil(people / 16);
+      if (officeCreationCounts(people, preferred, kind).valid) assert.equal(automatic.teams, preferred);
+      assert.ok(automatic.teams * automatic.desks >= people);
+      assert.ok(automatic.desks >= 14);
+    }
+    const none = officeCreationCounts(maxPeople + 1, null, kind);
+    assert.equal(none.valid, false);
+    assert.equal(teamCorrection(maxPeople + 1, none.teams, kind).teams, null);
+  });
+}
+
+test("when rounding exceeds the zone budget, suggestions and corrections work for the entered headcount", () => {
+  assert.deepEqual(officeCreationCounts(1249, null, "village"), { teams: 74, desks: 17, valid: true, paired: true });
+  assert.equal(teamCorrection(1249, 79, "village").teams, 74);
+  assert.equal(teamCorrection(1250, 52, "village").teams, 74, "the viable counts can have gaps");
+  for (const kind of ["campus", "campus-empty"] as const) {
+    assert.equal(teamCorrection(225, 16, kind).teams, 15);
+    assert.deepEqual(officeCreationCounts(225, null, kind), { teams: 15, desks: 15, valid: true, paired: false });
+  }
 });
 
 test("100 people are not refused: the number of teams is found by itself", () => {

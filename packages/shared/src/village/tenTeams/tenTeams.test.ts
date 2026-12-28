@@ -79,14 +79,14 @@ function openDoorPoints(layout: RoomLayout, team: number) {
 test("the rounded number of desks determines the village and incompatible presets are refused", () => {
   assert.equal(villageVariantForOffice(140, 10), TEN_TEAM_VILLAGE_VARIANT);
   assert.equal(villageVariantForOffice(131, 10), TEN_TEAM_VILLAGE_VARIANT);
-  for (const [people, teams] of [[141, 10], [140, 9], [14, 1], [600, 20]] as const)
+  assert.equal(villageVariantForOffice(130, 10), TEN_TEAM_VILLAGE_VARIANT);
+  assert.equal(villageVariantForOffice(20, 10), TEN_TEAM_VILLAGE_VARIANT);
+  for (const [people, teams] of [[141, 10], [140, 9], [140, 11], [14, 1], [3, 1], [20, 2], [600, 20]] as const)
     assert.equal(villageVariantForOffice(people, teams), TEAM_ROOMS_VARIANT);
   for (const [people, teams] of [
-    [130, 10],
     [301, 10],
     [14, 0],
     [27.5, 2],
-    [140, 11],
     [NaN, 10],
     [140, Infinity],
   ])

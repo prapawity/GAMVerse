@@ -5,7 +5,7 @@ import { createCampusOfficeDraft } from "./campusFurnishing.js";
 import { appendCampusStarterProps } from "./campusFurnishingPlacement.js";
 import { generateCampusMap } from "./campusMapGenerator.js";
 import { CAMPUS_FINISHED_BUILDING_LIMIT } from "./campusFinishedBuildings.js";
-import { campusWorldFromConfig, isPositionWalkable, type WorldConfig } from "./index.js";
+import { campusWorldFromConfig, countMeetingRoomSeats, isPositionWalkable, type WorldConfig } from "./index.js";
 import { readRoomLayout, ROOM_PROP_CATALOG, roomPropCollisionFootprint, roomPropPlacementSupport, type RoomLayout, type RoomLayoutProp, type RoomLayoutZone } from "./roomLayout.js";
 import { MAX_OFFICE_PROPS } from "./mapLimits.js";
 import { WALL_MOUNTED_ASSETS } from "./campusRoomDecor.js";
@@ -22,6 +22,39 @@ const SEAT_APPROACH_DISTANCE_M = 1.4;
 const FLOAT_TOLERANCE_M = 0.001;
 const STARTER_ID_MARKER = "-starter-";
 const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+
+test("new campuses give every team its own meeting room at the minimum and capacity boundaries", () => {
+  for (const [teamCount, peoplePerTeam] of [[2, 14], [11, 14], [16, 14], [15, 15], [14, 16]] as const) {
+    const input = { totalPeople: peoplePerTeam * teamCount, peoplePerTeam, teamCount, seed: 3 };
+    const { layout } = createCampusOfficeDraft(input, "furnished");
+    const seats = countMeetingRoomSeats(layout.zones, layout.props);
+    const rooms = layout.zones.filter(zone => /^meeting-(north|south)-/.test(zone.id));
+    assert.equal(new Set(rooms.map(zone => zone.name)).size, rooms.length, "meeting names are unique");
+    assert.ok(layout.zones.length <= 250, `${teamCount} teams of ${peoplePerTeam} fit the campus zone limit`);
+    const topTeams = Math.ceil(teamCount / 2);
+    for (let team = 1; team <= teamCount; team += 1) {
+      const edge = team <= topTeams ? "north" : "south";
+      const room = rooms.find(zone => zone.id === `meeting-${edge}-${team <= topTeams ? team : team - topTeams}`);
+      assert.ok(room, `team ${team} of ${teamCount} has a meeting room`);
+      assert.equal(room.name, `Meeting ${team}`, "the room belongs to its team");
+      assert.ok((seats[room.id] ?? 0) >= peoplePerTeam, `${room.id} seats all ${peoplePerTeam} people`);
+      assert.ok(layout.props.filter(prop => prop.id.startsWith(`${room.id}-starter-`) && prop.asset === "vx-chair-compact-wood-oak").length >= peoplePerTeam, "conference chairs alone seat the whole team");
+      for (const prop of layout.props.filter(prop => prop.id.startsWith(`${room.id}-starter-`))) assertCatalogPlacement(prop, layout);
+    }
+  }
+});
+
+test("new empty campuses retain the complete meeting plan without adding meeting furniture", () => {
+  const input = { totalPeople: 224, peoplePerTeam: 14, teamCount: 16, seed: 3 };
+  const { layout: empty } = createCampusOfficeDraft(input, "empty");
+  const { layout: furnished } = createCampusOfficeDraft(input, "furnished");
+  assert.deepEqual(empty.zones, furnished.zones);
+  assert.deepEqual(empty.walls, furnished.walls);
+  assert.deepEqual(empty.doors, furnished.doors);
+  assert.deepEqual(empty.roadways, furnished.roadways);
+  assert.equal(empty.zones.filter(zone => /^meeting-(north|south)-/.test(zone.id)).length, input.teamCount);
+  assert.equal(empty.props.some(prop => /^meeting-(north|south)-\d+-starter-/.test(prop.id)), false);
+});
 
 test("civic campus has fifty-seat meeting rooms, a two-hundred-seat townhall and finished buildings", () => {
   const { layout } = createCampusOfficeDraft(FIXTURES[2]!, "furnished");

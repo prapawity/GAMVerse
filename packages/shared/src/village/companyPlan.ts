@@ -1,5 +1,5 @@
 import { tenTeamPublicBuildings } from "./tenTeams/publicRooms.js";
-import { TEAM_ROOMS_VARIANT, teamRoomsForSize, villageVariantForOffice, type VillageVariant } from "./tenTeams/definition.js";
+import { TEAM_ROOMS_VARIANT, teamRoomsForSize, villageVariantForSize, type VillageVariant } from "./tenTeams/definition.js";
 import type { HouseDesign } from "./designTypes.js";
 import { bayOf } from "./houses/forms.js";
 import { HOUSE_DESIGNS } from "./houses/index.js";
@@ -17,7 +17,7 @@ export type CompanyPlan = {
 export function planCompany({ teamCount, peoplePerTeam, seed, variant: requested }: { teamCount: number; peoplePerTeam: number; seed: number; variant?: VillageVariant }): CompanyPlan {
   const variant = requested === TEAM_ROOMS_VARIANT
     ? teamRoomsForSize(teamCount, peoplePerTeam)
-    : villageVariantForOffice(teamCount * peoplePerTeam, teamCount);
+    : villageVariantForSize(teamCount, peoplePerTeam);
   if (requested !== undefined && requested !== variant) throw new RangeError("Incompatible village variant. The ten-team preset requires exactly ten teams of fourteen people.");
   const pick = seededPick(seed), first = pick.number() * HOUSE_DESIGNS.length | 0, buildings = variant ? tenTeamPublicBuildings(sharedBuildings(teamCount * peoplePerTeam)) : sharedBuildings(teamCount * peoplePerTeam);
   const houseOf = (team: number) => ({ design: HOUSE_DESIGNS[(first + team) % HOUSE_DESIGNS.length]!, round: Math.floor(team / HOUSE_DESIGNS.length) });

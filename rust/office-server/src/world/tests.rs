@@ -1,4 +1,10 @@
 use super::*;
+
+fn frame(w: &mut World, view: &mut Projection) -> Option<Value> {
+    let bytes = view.frame(&mut w.capture(), "a").unwrap()?;
+    Some(crate::protocol::decode_server(&bytes).expect("valid v1 state"))
+}
+
 fn map() -> FinishedMap {
     FinishedMap::parse(&json!({"version":1,"officeId":"office","configVersion":1,"propsVersion":2,"desksVersion":3,
         "dimensions":{"width":600,"depth":600},"playerRadius":0.25,"movementSpeed":4.2,
@@ -27,12 +33,12 @@ fn movement_is_authoritative_and_sequence_acknowledgement_is_immediate() {
     join(&mut w, "a", -10.0, 0.0);
     w.event("a", "input", &json!({"x":1,"z":0,"moveSeq":7}), 0);
     assert_eq!(w.position("a"), Some((-10.0, 0.0)));
-    assert_eq!(fields(&w.frame("a", true).unwrap_or(Value::Null), "a")["lastMoveSeq"], 7);
+    assert_eq!(fields(&frame(&mut w, &mut Projection::default()).unwrap_or(Value::Null), "a")["lastMoveSeq"], 7);
     w.tick(50);
     assert_eq!(w.position("a"), Some((-9.684999999999999, 0.0)));
     w.event("a", "input", &json!({"x":0,"z":0,"facingYaw":-1.5}), 50);
     w.tick(100);
-    assert_eq!(fields(&w.frame("a", true).unwrap_or(Value::Null), "a")["rotation"], -1.5);
+    assert_eq!(fields(&frame(&mut w, &mut Projection::default()).unwrap_or(Value::Null), "a")["rotation"], -1.5);
     assert_eq!(w.position("a"), Some((-9.684999999999999, 0.0)));
 }
 #[test]
@@ -61,42 +67,44 @@ fn walls_stop_walking_and_ghosts() {
 }
 #[test]
 fn hidden_positions_never_enter_frames_and_upgrades_include_all_details() {
+    let mut view = Projection::default();
     let mut w = world();
     join(&mut w, "a", -10.0, 0.0);
     join(&mut w, "b", 110.0, 0.0);
-    let frame = w.frame("a", true).unwrap_or(Value::Null);
-    let b = fields(&frame, "b");
+    let full = frame(&mut w, &mut view).unwrap_or(Value::Null);
+    let b = fields(&full, "b");
     assert_eq!(b["hasDetailedPosition"], false);
     assert!(b.get("x").is_none());
-    assert!(!frame.to_string().contains("secret"));
+    assert!(!full.to_string().contains("secret"));
     if let Some(person) = w.people.get_mut("b") {
         person.position.x = 50.0;
-        person.fields["x"] = json!(50.0);
-        person.invalidate();
     }
-    let patch = w.frame("a", false).unwrap_or(Value::Null);
+    let patch = frame(&mut w, &mut view).unwrap_or(Value::Null);
     let updated = &patch["changes"][0]["fields"];
     assert_eq!(updated["hasDetailedPosition"], true);
-    for name in person::DETAIL_FIELDS {
+    for name in crate::protocol::DETAIL {
         assert!(updated.get(name).is_some(), "{name}");
     }
 }
 #[test]
 fn exact_interest_has_half_metre_exit_hysteresis() {
+    let mut view = Projection::default();
     let mut w = world();
     join(&mut w, "a", -10.0, 0.0);
     join(&mut w, "b", 90.0, 0.0);
-    assert_eq!(fields(&w.frame("a", true).unwrap_or(Value::Null), "b")["hasDetailedPosition"], true);
+    assert_eq!(fields(&frame(&mut w, &mut view).unwrap_or(Value::Null), "b")["hasDetailedPosition"], true);
     if let Some(p) = w.people.get_mut("b") {
         p.position.x = 90.4;
     }
-    assert!(w.frame("a", false).is_none());
+    let patch = frame(&mut w, &mut view).unwrap();
+    assert!(patch["changes"][0]["fields"].get("hasDetailedPosition").is_none());
+    assert_eq!(patch["changes"][0]["fields"]["x"], f64::from(90.4_f32));
     if let Some(p) = w.people.get_mut("b") {
         p.position.x = 90.6;
     }
-    let frame = w.frame("a", false).unwrap_or(Value::Null);
+    let frame = frame(&mut w, &mut view).unwrap_or(Value::Null);
     assert_eq!(frame["changes"][0]["fields"]["hasDetailedPosition"], false);
-    for name in person::DETAIL_FIELDS {
+    for name in crate::protocol::DETAIL {
         assert!(frame["changes"][0]["fields"].get(name).is_none());
     }
 }
@@ -113,7 +121,7 @@ fn departure_does_not_move_and_return_resets_ghost_and_presence() {
     w.tick(100);
     assert_eq!(w.position("a"), Some((-10.0, 0.0)));
     w.restore("a", &json!({"role":"maintainer"}));
-    let frame = w.frame("a", true).unwrap_or(Value::Null);
+    let frame = frame(&mut w, &mut Projection::default()).unwrap_or(Value::Null);
     assert_eq!(fields(&frame, "a")["presence"], "online");
     assert_eq!(fields(&frame, "a")["isMaintainer"], true);
 }
@@ -271,10 +279,10 @@ fn custom_status_expiry_uses_unix_time_and_publishes_once() {
     let frames = w.take_broadcasts();
     assert_eq!(frames.len(), 1);
     assert_eq!(frames[0], json!({"type":"event","event":"user-status","payload":{"sessionId":"a","status":"available","customStatus":null}}));
-    let f = fields(&w.frame("a", true).unwrap_or(Value::Null), "a");
+    let f = fields(&frame(&mut w, &mut Projection::default()).unwrap_or(Value::Null), "a");
     assert_eq!(f["customStatusText"], "");
     assert_eq!(f["customStatusEmoji"], "");
-    assert_eq!(f["customStatusExpiresAtMs"], 0);
+    assert_eq!(f["customStatusExpiresAtMs"], 0.0);
     w.expire_status(6000);
     assert!(w.take_broadcasts().is_empty());
 }
@@ -349,15 +357,16 @@ fn blocked_ground_is_rechecked_every_half_second_except_in_ghost_mode() {
 
 #[test]
 fn a_patch_removes_departures_before_reusing_observer_slots_in_reverse_order() {
+    let mut view = Projection::default();
     let mut w = world();
     for (id, x) in [("a", -10.), ("b", -8.), ("c", -6.)] {
         join(&mut w, id, x, 0.);
     }
-    w.frame("a", true).unwrap();
+    frame(&mut w, &mut view).unwrap();
     w.remove("b");
     w.remove("c");
     join(&mut w, "d", -8., 0.);
-    let patch = w.frame("a", false).unwrap();
+    let patch = frame(&mut w, &mut view).unwrap();
     let changes = &patch["changes"];
     assert_eq!(changes[0], json!({"op":"remove","slot":1}));
     assert_eq!(changes[1], json!({"op":"remove","slot":2}));
@@ -365,5 +374,7 @@ fn a_patch_removes_departures_before_reusing_observer_slots_in_reverse_order() {
     assert_eq!(changes[2]["slot"], 2);
     assert!(crate::protocol::encode_server(&patch).is_some());
     join(&mut w, "e", -6., 0.);
-    assert_eq!(w.frame("a", false).unwrap()["changes"][0]["slot"], 1);
+    assert_eq!(frame(&mut w, &mut view).unwrap()["changes"][0]["slot"], 1);
 }
+
+mod projection;

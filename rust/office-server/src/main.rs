@@ -90,7 +90,7 @@ async fn run() -> Result<(), &'static str> {
     let pool = database::pool(&config).map_err(|_| "Could not create PostgreSQL pool.")?;
     database::ready(pool.as_ref()).await.map_err(|_| "PostgreSQL unavailable or schema older than 53.")?;
     let (shutdown, stop) = watch::channel(false);
-    let directory = Directory::start(config.clone(), pool.clone(), stop.clone());
+    let (directory, rooms) = Directory::start(config.clone(), pool.clone(), stop.clone());
     let sockets = Arc::new(Semaphore::new(MAX_SOCKETS as usize));
     let router = http::router(App { config: config.clone(), pool, directory, stop: stop.clone(), sockets: sockets.clone() });
     let bind = if config.node_env == "test" { "127.0.0.1" } else { "0.0.0.0" };
@@ -117,10 +117,13 @@ async fn run() -> Result<(), &'static str> {
         result = &mut server => return result.map_err(|_| "HTTP listener failed."),
     }
     shutdown.send_replace(true);
-    // Upgraded sockets outlive HTTP requests. Wait for each writer's restart close as well.
+    // One deadline covers HTTP, upgraded sockets and every room's activity drain.
     if timeout(STOP_LIMIT, async {
         let _ = server.await;
         let _permits = sockets.acquire_many(MAX_SOCKETS).await;
+        if rooms.await.is_err() {
+            log("error", "office.directory.failed", json!({}));
+        }
     })
     .await
     .is_err()

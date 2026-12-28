@@ -48,8 +48,8 @@ fn join(room: &mut Room, user: &str) -> (String, Receiver, Value, Uuid) {
     token["type"] = json!("return");
     (id, rx, token, line)
 }
-#[test]
-fn first_snapshot_then_only_the_browser_map_and_allowlisted_events() {
+#[tokio::test]
+async fn first_snapshot_then_only_the_browser_map_and_allowlisted_events() {
     let (mut room, _records) = room();
     let (id, mut rx, _, _) = join(&mut room, "alice");
     let map = read(&mut rx);
@@ -66,7 +66,7 @@ fn first_snapshot_then_only_the_browser_map_and_allowlisted_events() {
     assert_eq!(read(&mut second)["event"], "map-revision");
     room.tick(51);
     assert_eq!(read(&mut rx)["changes"][0]["op"], "add");
-    room.close(line::RESTART);
+    room.close(line::RESTART).await;
     assert_eq!(*rx.close.borrow(), Some(line::RESTART));
     assert!(room.world.position(&id).is_none());
 }
@@ -189,4 +189,97 @@ fn spatial_request_refreshes_the_zone_map_and_clock_on_the_requesting_line() {
         assert_eq!(read(&mut rx)["event"], name);
     }
     assert_eq!(read(&mut rx), json!({"type":"event","event":"signal-time","payload":{"nowMs":1125}}));
+}
+
+#[test]
+#[ignore = "release timing only: cargo test --release walking_room_ticks -- --ignored --nocapture"]
+fn walking_room_ticks() {
+    use office_server::world::TICK_INTERVAL_MS;
+    use std::time::Instant;
+
+    const WALKERS: usize = 140;
+    const TICKS: usize = 500;
+    let (mut room, mut records) = room();
+    room.capacity = WALKERS;
+    let mut clients = Vec::new();
+    for i in 0..WALKERS {
+        let (id, rx, _, line_id) = join(&mut room, &format!("walker{i}"));
+        clients.push((id, line_id, rx));
+        records.try_recv().unwrap();
+    }
+    // Establish every observer's baseline and drain the join traffic.
+    room.tick(TICK_INTERVAL_MS);
+    for (_, _, rx) in &mut clients {
+        while rx.packets.try_recv().is_ok() {}
+    }
+    let mut samples = Vec::with_capacity(TICKS);
+    let mut patches = 0;
+    for tick in 0..TICKS {
+        let now = (tick as u64 + 2) * TICK_INTERVAL_MS;
+        if tick % 2 == 0 {
+            let seq = tick / 2 + 1;
+            for (i, (id, line_id, _)) in clients.iter().enumerate() {
+                let angle = (seq / 15) as f64 * 2.4 + i as f64;
+                let frame = json!({"event":"input","payload":{"x":angle.cos(),"z":angle.sin(),"moveSeq":seq}});
+                room.input(Input { session: id.clone(), line_id: *line_id, frame }, now);
+            }
+        }
+        let start = Instant::now();
+        room.tick(now);
+        samples.push(start.elapsed().as_secs_f64() * 1000.);
+        for (_, _, rx) in &mut clients {
+            while let Ok(packet) = rx.packets.try_recv() {
+                patches += usize::from(packet.bytes[1] == 3);
+            }
+        }
+    }
+    assert_eq!(patches, WALKERS * TICKS);
+    samples.sort_unstable_by(f64::total_cmp);
+    let mean = samples.iter().sum::<f64>() / TICKS as f64;
+    let p99 = samples[TICKS * 99 / 100 - 1];
+    println!("{WALKERS} walkers, {TICKS} room ticks: mean {mean:.3} ms, p99 {p99:.3} ms");
+}
+
+#[tokio::test]
+async fn disposal_closes_lines_then_waits_for_the_last_activity_write() {
+    use tokio::sync::oneshot;
+    use tokio::time::{Duration, timeout};
+
+    for end in [line::RESTART, line::DELETED] {
+        let (mut room, mut records) = room();
+        let (_, mut alice, _, _) = join(&mut room, "alice");
+        let (_, mut bob, _, _) = join(&mut room, "bob");
+        while room.activity.capacity() > 0 {
+            room.activity.try_send(("alice".into(), "refresh")).unwrap();
+        }
+        let (start, paused) = oneshot::channel();
+        let (ready, waiting) = oneshot::channel();
+        let (release, blocked) = oneshot::channel();
+        let writer = tokio::spawn(async move {
+            paused.await.unwrap();
+            let mut leaves = Vec::new();
+            while let Some((user, kind)) = records.recv().await {
+                if kind == "office.leave" {
+                    leaves.push(user);
+                }
+            }
+            leaves.sort();
+            ready.send(leaves).unwrap();
+            blocked.await.unwrap();
+        });
+        let task = tokio::spawn(crate::actor::dispose(room, end, writer));
+        timeout(Duration::from_secs(1), async {
+            alice.close.changed().await.unwrap();
+            bob.close.changed().await.unwrap();
+        })
+        .await
+        .unwrap();
+        start.send(()).unwrap();
+        assert_eq!(timeout(Duration::from_secs(1), waiting).await.unwrap().unwrap(), ["alice", "bob"]);
+        assert_eq!(*alice.close.borrow(), Some(end));
+        assert_eq!(*bob.close.borrow(), Some(end));
+        assert!(!task.is_finished());
+        release.send(()).unwrap();
+        timeout(Duration::from_secs(1), task).await.unwrap().unwrap();
+    }
 }

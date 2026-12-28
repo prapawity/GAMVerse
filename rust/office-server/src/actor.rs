@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
 use tokio::{
     sync::{mpsc, oneshot, watch},
+    task::{JoinHandle, JoinSet},
     time::{self, MissedTickBehavior},
 };
 use uuid::Uuid;
@@ -45,19 +46,23 @@ pub enum Command {
     Close(line::End, oneshot::Sender<()>),
 }
 
-pub fn start(office: Uuid, settings: Arc<Settings>, pool: Pool, stop: watch::Receiver<bool>) -> Handle {
+pub fn start(tasks: &mut JoinSet<()>, office: Uuid, settings: Arc<Settings>, pool: Pool, mut stop: watch::Receiver<bool>) -> Handle {
     let (inputs, events) = mpsc::channel(INPUT_QUEUE);
     let (controls, commands) = mpsc::channel(CONTROL_QUEUE);
     let id = Uuid::new_v4().to_string();
     let handle = Handle { office, id: id.clone(), inputs, controls };
-    tokio::spawn(async move {
-        let Ok((map, geometry)) = map::load(&settings, office).await else {
+    tasks.spawn(async move {
+        let loaded = tokio::select! {
+            _ = stop.wait_for(|stopping| *stopping) => return,
+            result = map::load(&settings, office) => result,
+        };
+        let Ok((map, geometry)) = loaded else {
             log("error", "office.map.read.failed", json!({"officeId":office.to_string()}));
             return;
         };
         let (activity, mut records) = mpsc::channel::<(String, &'static str)>(ACTIVITY_QUEUE);
         let db = pool.clone();
-        tokio::spawn(async move {
+        let writer = tokio::spawn(async move {
             while let Some((user, kind)) = records.recv().await {
                 if !matches!(time::timeout(QUERY_TIMEOUT, database::activity(&db, office, &user, kind)).await, Ok(Ok(()))) {
                     log("error", "office.activity.failed", json!({"officeId":office.to_string()}));
@@ -70,10 +75,19 @@ pub fn start(office: Uuid, settings: Arc<Settings>, pool: Pool, stop: watch::Rec
         let fields = json!({"roomId":room.id,"officeId":office.to_string(),"capacity":room.capacity});
         log("info", "office.room.created", fields.clone());
         let end = run(&mut room, pool, stop, commands, events).await;
-        room.close(end);
+        dispose(room, end, writer).await;
         log("info", "office.room.disposed", fields);
     });
     handle
+}
+
+pub(crate) async fn dispose(mut room: Room, end: line::End, writer: JoinHandle<()>) {
+    room.close(end).await;
+    let office = room.office;
+    drop(room); // Close the sole sender so the writer drains and exits.
+    if writer.await.is_err() {
+        log("error", "office.activity.failed", json!({"officeId":office.to_string()}));
+    }
 }
 
 enum Check {

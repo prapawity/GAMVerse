@@ -5,6 +5,7 @@ use crate::{
     database::Account,
     line::{self, Line},
 };
+use office_server::world::Projection;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use subtle::ConstantTimeEq;
@@ -23,6 +24,7 @@ pub struct Seat {
     pub role: String,
     pub checked_ms: u64,
     pub line: Option<Line>,
+    pub projection: Projection,
     pub dropped_ms: Option<u64>,
     pub away: bool,
     pub by_http: bool,
@@ -40,6 +42,7 @@ impl Seat {
             hash,
             checked_ms: now_ms,
             line: None,
+            projection: Projection::default(),
             dropped_ms: None,
             away: false,
             by_http: options["mapByHttp"] == true,
@@ -54,6 +57,7 @@ impl Seat {
         if let Some(previous) = self.line.take() {
             previous.close(line::ABORT);
         }
+        self.projection = Projection::default();
         self.away = false;
         self.dropped_ms = None;
         self.map_request_ms = None;
@@ -87,6 +91,7 @@ impl Seat {
     pub fn disconnect(&mut self, now_ms: u64) {
         if self.line.take().is_some() {
             self.dropped_ms = Some(now_ms);
+            self.projection = Projection::default();
         }
     }
 }

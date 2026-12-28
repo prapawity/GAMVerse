@@ -1,4 +1,4 @@
-use super::{MAX_PEOPLE, SERVER_FRAME_BYTES};
+use super::{FIELD_STRING_BYTES, MAX_PEOPLE, SERVER_FRAME_BYTES, SESSION_ID_BYTES};
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 
@@ -41,7 +41,7 @@ pub const FIELDS: [(&str, &str); 37] = [
     ("handThingId", "str"),
     ("ridingHorse", "bool"),
 ];
-const DETAIL: [&str; 7] = ["x", "z", "rotation", "lastMoveSeq", "vehiclePropX", "vehiclePropZ", "vehiclePropRotation"];
+pub(crate) const DETAIL: [&str; 7] = ["x", "z", "rotation", "lastMoveSeq", "vehiclePropX", "vehiclePropZ", "vehiclePropRotation"];
 
 struct Reader<'a> {
     bytes: &'a [u8],
@@ -82,7 +82,7 @@ impl Reader<'_> {
     }
     fn field(&mut self, kind: &str) -> Option<Value> {
         Some(match kind {
-            "str" => json!(self.string(4096)?),
+            "str" => json!(self.string(FIELD_STRING_BYTES)?),
             "bool" => json!(self.bool()?),
             "u8" => json!(self.u8()?),
             "u32" => json!(self.u32()?),
@@ -115,7 +115,7 @@ fn string(out: &mut Vec<u8>, value: &Value, limit: usize) -> Option<()> {
 }
 fn field(out: &mut Vec<u8>, value: &Value, kind: &str) -> Option<()> {
     match kind {
-        "str" => string(out, value, 4096)?,
+        "str" => string(out, value, FIELD_STRING_BYTES)?,
         "bool" => out.push(u8::from(value.as_bool()?)),
         "f32" => {
             let n = value.as_f64()? as f32;
@@ -218,7 +218,7 @@ pub(super) fn decode(bytes: &[u8]) -> Option<Value> {
         let change = if word & 0x8000 != 0 {
             json!({"op":"remove","slot":slot})
         } else {
-            let session = if word & 0x4000 != 0 { Some(input.string(128)?) } else { None };
+            let session = if word & 0x4000 != 0 { Some(input.string(SESSION_ID_BYTES)?) } else { None };
             let low = input.u8()?;
             let high = if low & 0x80 != 0 { input.u32()? } else { 0 };
             if low & 0x80 != 0 && (high == 0 || high >= (1 << (FIELDS.len() - 7))) {
@@ -284,7 +284,7 @@ pub(super) fn encode(frame: &Value) -> Option<Vec<u8>> {
             continue;
         }
         if op == "add" {
-            string(&mut out, &change["sessionId"], 128)?;
+            string(&mut out, &change["sessionId"], SESSION_ID_BYTES)?;
         }
         let fields = change["fields"].as_object()?;
         let mut low = 0u8;

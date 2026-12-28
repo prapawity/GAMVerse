@@ -4,11 +4,14 @@ use crate::{
     actor::{self, Handle},
     admission::{ACCOUNT_JOINS, ADDRESS_JOINS, Attempts, Refusal},
     config::Settings,
-    now_ms,
+    log, now_ms,
 };
 use deadpool_postgres::Pool;
 use std::{collections::HashMap, sync::Arc};
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::{
+    sync::{mpsc, oneshot, watch},
+    task::{JoinHandle, JoinSet},
+};
 use uuid::Uuid;
 
 const DIRECTORY_QUEUE: usize = 512;
@@ -22,15 +25,22 @@ enum Request {
 }
 
 impl Directory {
-    pub fn start(settings: Arc<Settings>, pool: Option<Pool>, mut stop: watch::Receiver<bool>) -> Self {
+    pub fn start(settings: Arc<Settings>, pool: Option<Pool>, mut stop: watch::Receiver<bool>) -> (Self, JoinHandle<()>) {
         let (tx, mut rx) = mpsc::channel(DIRECTORY_QUEUE);
-        tokio::spawn(async move {
+        let task = tokio::spawn(async move {
+            // A retiring room can still be flushing records after its handle
+            // has been removed or a replacement has opened for this office.
+            let mut tasks = JoinSet::new();
             let mut rooms = HashMap::<Uuid, Handle>::new();
             let mut addresses = Attempts::default();
             let mut accounts = Attempts::default();
             loop {
                 let command = tokio::select! {
                     _ = stop.changed() => break,
+                    Some(result) = tasks.join_next(), if !tasks.is_empty() => {
+                        report(result);
+                        continue;
+                    }
                     command = rx.recv() => command,
                 };
                 let Some(command) = command else { break };
@@ -40,7 +50,7 @@ impl Directory {
                         if !accounts.take(user, now_ms(), ACCOUNT_JOINS) {
                             let _ = reply.send(Err(Refusal::too_many()));
                         } else if let Some(db) = pool.as_ref() {
-                            let handle = rooms.entry(office).or_insert_with(|| actor::start(office, settings.clone(), db.clone(), stop.clone()));
+                            let handle = rooms.entry(office).or_insert_with(|| actor::start(&mut tasks, office, settings.clone(), db.clone(), stop.clone()));
                             let _ = reply.send(Ok(handle.clone()));
                         } else {
                             let _ = reply.send(Err(Refusal::unavailable()));
@@ -57,8 +67,13 @@ impl Directory {
                     }
                 }
             }
+            drop(rx);
+            drop(rooms);
+            while let Some(result) = tasks.join_next().await {
+                report(result);
+            }
         });
-        Self(tx)
+        (Self(tx), task)
     }
 
     pub async fn check_address(&self, address: String) -> Result<(), Refusal> {
@@ -80,5 +95,11 @@ impl Directory {
         let (tx, rx) = oneshot::channel();
         self.0.try_send(Request::Lookup(id, tx)).ok()?;
         rx.await.ok()
+    }
+}
+
+fn report(result: Result<(), tokio::task::JoinError>) {
+    if result.is_err() {
+        log("error", "office.room.failed", serde_json::json!({}));
     }
 }

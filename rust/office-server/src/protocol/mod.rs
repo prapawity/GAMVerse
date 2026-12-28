@@ -10,6 +10,11 @@ use serde_json::{Value, json};
 
 pub const CLIENT_FRAME_BYTES: usize = 4_096;
 pub const SERVER_FRAME_BYTES: usize = 4 * 1024 * 1024;
+pub(crate) const FIELD_STRING_BYTES: usize = 4096;
+pub(crate) const SESSION_ID_BYTES: usize = 128;
+#[cfg(test)]
+pub(crate) use state::DETAIL;
+
 pub const MAX_PEOPLE: usize = 1_024;
 
 pub fn decode_client(bytes: &[u8]) -> Option<Value> {

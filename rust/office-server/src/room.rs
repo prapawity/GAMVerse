@@ -75,9 +75,11 @@ impl Room {
                 self.remove(&id, line::REVOKED);
                 return Err(Refusal::expired());
             };
+            if !self.world.restore(&id, &account.profile) {
+                return Err(Refusal::unavailable());
+            }
             seat.role = role;
             seat.checked_ms = checked_ms;
-            self.world.restore(&id, &account.profile);
             id
         } else {
             let account = account.ok_or_else(|| Refusal(401, SIGN_IN.into()))?;
@@ -105,8 +107,11 @@ impl Room {
         let seat = self.seats.get_mut(&id).ok_or_else(Refusal::unavailable)?;
         seat.bind(&self.id, &id, opening.line);
         let line = seat.line.as_ref().ok_or_else(Refusal::unavailable)?;
-        let full = self.world.frame(&id, true).ok_or_else(Refusal::unavailable)?;
-        line.send(&full);
+        let Ok(Some(full)) = seat.projection.frame(&mut self.world.capture(), &id) else {
+            line.close((4002, ""));
+            return Err(Refusal::unavailable());
+        };
+        line.bytes(full.into());
         if !returning {
             line.bytes(if seat.by_http { self.map.revision.clone() } else { self.map.event.clone() });
             line.send(&json!({"type":"event","event":"map-edit-lock","payload":{"editorUsername":null}}));
@@ -204,11 +209,14 @@ impl Room {
             self.remove(&id, reason);
         }
         self.world.tick(now_ms);
-        for (id, seat) in &self.seats {
-            if let Some(line) = &seat.line
-                && let Some(frame) = self.world.frame(id, false)
-            {
-                line.send(&frame);
+        let mut snapshot = self.world.capture();
+        for (id, seat) in &mut self.seats {
+            if let Some(line) = &seat.line {
+                match seat.projection.frame(&mut snapshot, id) {
+                    Ok(Some(frame)) => line.bytes(frame.into()),
+                    Ok(None) => {}
+                    Err(_) => line.close((4002, "")),
+                }
             }
         }
         self.broadcast();
@@ -250,20 +258,31 @@ impl Room {
         count
     }
 
+    fn detach(&mut self, id: &str, end: End) -> Option<String> {
+        let seat = self.seats.remove(id)?;
+        if let Some(line) = &seat.line {
+            line.close(end);
+        }
+        self.world.remove(id);
+        self.report("office.client.left", id, Some(end.0));
+        Some(seat.user)
+    }
+
     fn remove(&mut self, id: &str, end: End) {
-        if let Some(seat) = self.seats.remove(id) {
-            if let Some(line) = &seat.line {
-                line.close(end);
-            }
-            self.world.remove(id);
-            self.record(&seat.user, "office.leave");
-            self.report("office.client.left", id, Some(end.0));
+        if let Some(user) = self.detach(id, end) {
+            self.record(&user, "office.leave");
         }
     }
 
-    pub fn close(&mut self, end: End) {
-        for id in self.seats.keys().cloned().collect::<Vec<_>>() {
-            self.remove(&id, end);
+    pub async fn close(&mut self, end: End) {
+        // Close every line before waiting for queue capacity. There are no
+        // more ticks to stall, and a room can have more seats than queue slots.
+        let ids: Vec<_> = self.seats.keys().cloned().collect();
+        let users: Vec<_> = ids.iter().filter_map(|id| self.detach(id, end)).collect();
+        for user in users {
+            if self.activity.send((user, "office.leave")).await.is_err() {
+                log("error", "office.activity.failed", json!({"officeId":self.office.to_string()}));
+            }
         }
     }
 

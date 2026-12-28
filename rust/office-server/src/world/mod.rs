@@ -1,4 +1,5 @@
 pub mod events;
+mod fields;
 mod finished;
 pub mod limits;
 mod person;
@@ -6,19 +7,21 @@ mod projection;
 mod recovery;
 #[cfg(test)]
 mod tests;
+use crate::protocol::{MAX_PEOPLE, SESSION_ID_BYTES};
 pub use finished::FinishedMap;
 use office_rules::{
     Position,
     arrival::can_walk_away,
     facing::facing,
     js_math::hypot,
-    movement::{Intent, move_player},
+    movement::{Intent, move_player, move_player_with_collision},
     zones::zone_at,
 };
-use person::{Input, Person, apply_profile};
-use projection::Projection;
+use person::{Input, Person, Pose};
+pub use projection::{Projection, Snapshot};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
 
 pub const TICK_INTERVAL_MS: u64 = 50;
 const INPUT_TIMEOUT_MS: u64 = 450;
@@ -36,7 +39,7 @@ const MAX_CLOSED_PLACES: usize = 20_000;
 pub struct World {
     pub map: FinishedMap,
     people: BTreeMap<String, Person>,
-    projections: BTreeMap<String, Projection>,
+    roster: Option<Arc<[String]>>,
     broadcasts: Vec<Value>,
     directed: BTreeMap<(String, &'static str), Value>,
     next_marker_ms: u64,
@@ -47,18 +50,13 @@ fn event(name: &str, payload: Value) -> Value {
 }
 impl World {
     pub fn new(map: FinishedMap) -> Self {
-        Self {
-            map,
-            people: BTreeMap::new(),
-            projections: BTreeMap::new(),
-            broadcasts: Vec::new(),
-            directed: BTreeMap::new(),
-            next_marker_ms: 0,
-            next_recovery_ms: 0,
-        }
+        Self { map, people: BTreeMap::new(), roster: None, broadcasts: Vec::new(), directed: BTreeMap::new(), next_marker_ms: 0, next_recovery_ms: 0 }
     }
     pub fn join(&mut self, id: &str, replace: Option<&str>, profile: &Value, options: &Value, _now_ms: u64) -> bool {
-        if self.people.len() >= 1024 && !replace.is_some_and(|id| self.people.contains_key(id)) {
+        if id.is_empty() || id.len() > SESSION_ID_BYTES {
+            return false;
+        }
+        if self.people.len() >= MAX_PEOPLE && !replace.is_some_and(|id| self.people.contains_key(id)) {
             return false;
         }
         let takeover = replace.and_then(|id| self.people.get(id)).map(|p| p.position);
@@ -70,16 +68,21 @@ impl World {
         let Some(at) = self.spawn(preferred, &occupied) else {
             return false;
         };
+        let Some(person) = Person::new(profile, at) else { return false };
         if let Some(id) = replace {
             self.remove(id);
         }
-        self.people.insert(id.into(), Person::new(profile, at));
+        self.people.insert(id.into(), person);
+        self.roster = None;
         true
     }
     fn spawn(&self, preferred: Option<Position>, occupied: &[Position]) -> Option<Position> {
         let rules = self.map.rules(false, false);
         let available = |p: Position| {
-            p.x.is_finite() && p.z.is_finite() && rules.is_walkable(p) && occupied.iter().all(|o| hypot(o.x - p.x, o.z - p.z) >= MIN_SPAWN_SEPARATION_M)
+            (p.x as f32).is_finite()
+                && (p.z as f32).is_finite()
+                && rules.is_walkable(p)
+                && occupied.iter().all(|o| hypot(o.x - p.x, o.z - p.z) >= MIN_SPAWN_SEPARATION_M)
         };
         let mut closed = HashSet::new();
         let mut first = None;
@@ -118,51 +121,50 @@ impl World {
     }
     pub fn remove(&mut self, id: &str) {
         if self.people.remove(id).is_some() {
+            self.roster = None;
             self.broadcast(event("ghost-mode-status", json!({"sessionId":id,"enabled":false})));
         }
-        self.projections.remove(id);
         self.directed.retain(|(recipient, _), _| recipient != id);
     }
     pub fn drop_input(&mut self, id: &str) {
         if let Some(p) = self.people.get_mut(id) {
-            p.invalidate();
             p.input = None;
-            p.fields["rollingChair"] = json!(false);
-            p.fields["ridingHorse"] = json!(false);
         }
     }
     pub fn away(&mut self, id: &str) {
         self.drop_input(id);
         if let Some(p) = self.people.get_mut(id) {
-            p.fields["presence"] = json!("away");
-            p.fields["handRaised"] = json!(false);
+            p.presence = "away";
         }
     }
-    pub fn restore(&mut self, id: &str, profile: &Value) {
-        self.drop_input(id);
-        if let Some(p) = self.people.get_mut(id) {
-            apply_profile(&mut p.fields, profile);
-            p.fields["presence"] = json!("online");
-            p.ghost = false;
-            p.last_jump_ms = None;
-            p.last_hint_ms = None;
+    pub fn restore(&mut self, id: &str, profile: &Value) -> bool {
+        let Some(p) = self.people.get_mut(id) else { return false };
+        let mut next = (*p.profile).clone();
+        if next.apply(profile).is_none() {
+            return false;
         }
+        p.profile = Arc::new(next);
+        p.input = None;
+        p.presence = "online";
+        p.ghost = false;
+        p.last_jump_ms = None;
+        p.last_hint_ms = None;
         self.free_near(id);
-        self.projections.remove(id);
         self.broadcast(event("ghost-mode-status", json!({"sessionId":id,"enabled":false})));
+        true
     }
     pub fn expire_status(&mut self, unix_ms: u64) {
         let mut expired = Vec::new();
         for (id, p) in &mut self.people {
-            let deadline = p.fields["customStatusExpiresAtMs"].as_f64().unwrap_or(0.0);
+            let deadline = p.profile.custom_status_expires_at_ms;
             if deadline == 0.0 || deadline > unix_ms as f64 {
                 continue;
             }
-            p.invalidate();
-            p.fields["customStatusText"] = json!("");
-            p.fields["customStatusEmoji"] = json!("");
-            p.fields["customStatusExpiresAtMs"] = json!(0);
-            expired.push(event("user-status", json!({"sessionId":id,"status":p.fields["status"],"customStatus":null})));
+            let profile = Arc::make_mut(&mut p.profile);
+            profile.custom_status_text.clear();
+            profile.custom_status_emoji.clear();
+            profile.custom_status_expires_at_ms = 0.;
+            expired.push(event("user-status", json!({"sessionId":id,"status":profile.status,"customStatus":null})));
         }
         for frame in expired {
             self.broadcast(frame);
@@ -170,8 +172,7 @@ impl World {
     }
     pub fn set_role(&mut self, id: &str, role: &str) {
         if let Some(p) = self.people.get_mut(id) {
-            p.invalidate();
-            p.fields["isMaintainer"] = json!(role == "maintainer");
+            Arc::make_mut(&mut p.profile).is_maintainer = role == "maintainer";
         }
     }
     pub fn position(&self, id: &str) -> Option<(f64, f64)> {
@@ -193,7 +194,6 @@ impl World {
             let _ = p.teleport_limiter.admit(now_ms);
             return vec![];
         }
-        p.invalidate();
         match name {
             "input" if p.online() => {
                 let Some(x) = finished::number(payload, "x").filter(|v| v.abs() <= 1.0) else {
@@ -208,11 +208,7 @@ impl World {
                     at_ms: now_ms,
                 });
                 if let Some(seq) = payload.get("moveSeq").and_then(Value::as_u64).filter(|v| *v > 0 && *v <= u32::MAX as u64) {
-                    p.fields["lastMoveSeq"] = json!(seq);
-                }
-                if x != 0.0 || z != 0.0 {
-                    p.fields["rollingChair"] = json!(false);
-                    p.fields["sittingPropId"] = json!("");
+                    p.last_move_seq = seq as u32;
                 }
             }
             "jump" if payload == true && p.online() && p.last_jump_ms.is_none_or(|at| now_ms.saturating_sub(at) >= JUMP_DURATION_MS) => {
@@ -242,8 +238,9 @@ impl World {
             if let Some(input) = person.input {
                 let intent = if now_ms.saturating_sub(input.at_ms) > INPUT_TIMEOUT_MS { Intent::default() } else { input.intent };
                 let rules = self.map.rules(person.ghost, input.sprint);
-                let next = move_player(person.position, intent, TICK_INTERVAL_MS as f64 / 1000.0, &rules);
+                let (next, blocked) = move_player_with_collision(person.position, intent, TICK_INTERVAL_MS as f64 / 1000.0, &rules);
                 if !person.ghost
+                    && (blocked || !self.map.ghost_is_subset)
                     && (intent.x != 0.0 || intent.z != 0.0)
                     && person.last_hint_ms.is_none_or(|at| now_ms.saturating_sub(at) >= GHOST_HINT_COOLDOWN_MS)
                 {
@@ -254,18 +251,12 @@ impl World {
                     }
                 }
                 let rotation = facing(intent, false, false, person.rotation);
-                if next != person.position || rotation != person.rotation {
-                    person.invalidate();
-                }
                 person.position = next;
                 person.rotation = rotation;
-                person.fields["x"] = json!(person.position.x);
-                person.fields["z"] = json!(person.position.z);
-                person.fields["rotation"] = json!(person.rotation);
             }
-            let next_zone = zone_at(person.position, &self.map.zones, person.zone_id.as_deref()).map(|z| z.id.clone());
-            if next_zone != person.zone_id {
-                person.zone_id = next_zone;
+            let next_zone = zone_at(person.position, &self.map.zones, person.zone_id.as_deref()).map(|z| z.id.as_str());
+            if next_zone != person.zone_id.as_deref() {
+                person.zone_id = next_zone.map(str::to_owned);
                 let zone = person.zone_id.as_deref().and_then(|id| self.map.zone_metadata.iter().find(|z| z["id"] == id));
                 let payload = zone.map_or(
                     json!({"zoneId":null,"kind":"public","name":"","locked":false}),
@@ -274,10 +265,7 @@ impl World {
                 self.directed.insert((id.clone(), "media-zone"), event("media-zone", payload));
             }
             if now_ms >= self.next_marker_ms {
-                person.invalidate();
-                person.fields["markerX"] = json!(person.position.x);
-                person.fields["markerZ"] = json!(person.position.z);
-                person.fields["markerRotation"] = json!(person.rotation);
+                person.marker = Pose::new(person.position, person.rotation);
             }
         }
         if now_ms >= self.next_marker_ms {
@@ -300,8 +288,8 @@ impl World {
         let mut names = BTreeMap::new();
         let mut people = Vec::new();
         for person in self.people.values().filter(|p| p.online()) {
-            let username = person.fields["username"].as_str().unwrap_or("");
-            names.insert(username, person.fields["displayName"].as_str().unwrap_or(username));
+            let username = person.profile.username.as_str();
+            names.insert(username, person.profile.display_name.as_str());
             if !person.ghost {
                 people.push(json!({"username":username,"x":person.position.x,"z":person.position.z}));
             }

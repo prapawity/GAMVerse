@@ -20,6 +20,7 @@ pub struct FinishedMap {
     pub speed_mps: f64,
     pub fixed: BlockerGrid,
     pub ghost: BlockerGrid,
+    pub(super) ghost_is_subset: bool,
     pub zones: Vec<VoiceZone>,
     pub zone_metadata: Vec<Value>,
     pub spawn_points: Vec<Position>,
@@ -119,6 +120,8 @@ impl FinishedMap {
             speed_mps,
             fixed: blockers(value, "blockers")?,
             ghost: blockers(value, "ghostBlockers")?,
+            // The exporter puts walls first. Fall back to both simulations for other layouts.
+            ghost_is_subset: array(value, "blockers")?.starts_with(array(value, "ghostBlockers")?),
             zones,
             zone_metadata: array(value, "zones")?.clone(),
             spawn_points,

@@ -87,10 +87,7 @@ impl World {
             }
         }
         if let (Some(at), Some(p)) = (destination, self.people.get_mut(id)) {
-            p.invalidate();
             p.position = at;
-            p.fields["x"] = serde_json::json!(at.x);
-            p.fields["z"] = serde_json::json!(at.z);
             return true;
         }
         false

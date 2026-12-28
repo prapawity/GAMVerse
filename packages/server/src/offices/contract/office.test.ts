@@ -334,3 +334,27 @@ transportScenario("office-v1 rotates a used return ticket and refuses its reuse"
   alice.send("input", { x: 0, z: 1, moveSeq: 102 });
   await untilPerson(alice, "current return ticket remains active", p => p.lastMoveSeq === 102 && p.z > 3);
 });
+
+test("rust: SIGTERM drains leave activity for every room before exiting", { timeout: SCENARIO_LIMIT_MS }, async t => {
+  // Use a separate process so shutdown cannot affect any other contract scenario.
+  const stopping = await startRustOfficeServer();
+  if (stopping.skip !== undefined) return t.skip(stopping.skip);
+  t.after(() => stopping.stop());
+  const offices = [stopping.office(t), stopping.office(t)];
+  const people = [];
+  for (const office of offices) {
+    for (const username of ["shutdown_alice", "shutdown_bob"]) {
+      const connection = await office.join(username);
+      assert.equal((await office.activity(username)).includes("office.leave"), false);
+      people.push({ office, username, connection });
+    }
+  }
+  const result = await stopping.terminate();
+  assert.equal(result.signal, null, result.diagnostics);
+  assert.equal(result.code, 0, result.diagnostics);
+  assert.doesNotMatch(result.diagnostics, /office\.activity\.failed|service\.stop\.forced/);
+  for (const { office, username, connection } of people) {
+    assert.equal((await connection.closed()).code, 4001);
+    assert.deepEqual(await office.activity(username), ["office.join", "office.leave"]);
+  }
+});

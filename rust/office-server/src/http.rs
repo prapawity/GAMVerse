@@ -205,7 +205,7 @@ mod tests {
         let settings = Settings::read(|k| (k == "INTERNAL_SERVICE_TOKEN").then(|| TOKEN.to_owned())).unwrap();
         let config = Arc::new(settings);
         let (tx, stop) = watch::channel(false);
-        let directory = Directory::start(config.clone(), None, stop.clone());
+        let (directory, _task) = Directory::start(config.clone(), None, stop.clone());
         (App { config, directory, stop, pool: None, sockets: Arc::new(Semaphore::new(4)) }, tx)
     }
 

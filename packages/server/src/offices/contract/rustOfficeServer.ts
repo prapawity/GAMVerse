@@ -19,6 +19,7 @@ import { contractMap } from "./officeServer.js";
 const ORIGIN = "http://localhost:5173";
 const TOKEN = randomUUID();
 const START_LIMIT_MS = 30_000;
+const PROCESS_STOP_LIMIT_MS = 6_000;
 // Capture before the Node fixture sets PGDATABASE for its mocked database.
 const suppliedEnvironment = { ...process.env };
 const adminConfig: ClientConfig = suppliedEnvironment.GAMVERSE_TEST_DATABASE_URL
@@ -28,8 +29,13 @@ const adminConfig: ClientConfig = suppliedEnvironment.GAMVERSE_TEST_DATABASE_URL
     database: suppliedEnvironment.PGDATABASE ?? "postgres" };
 const configured = Boolean(suppliedEnvironment.GAMVERSE_TEST_DATABASE_URL || suppliedEnvironment.PGHOST || suppliedEnvironment.PGDATABASE);
 
+interface RustOffice extends Office {
+  activity(username: string): Promise<string[]>;
+}
+
 export async function startRustOfficeServer(): Promise<{ skip: string } | {
-  skip?: undefined; stop(): Promise<void>; office(t: TestContext): Office;
+  skip?: undefined; stop(): Promise<void>; office(t: TestContext): RustOffice;
+  terminate(): Promise<{ code: number | null; signal: NodeJS.Signals | null; diagnostics: string }>;
 }> {
   if (!configured) return { skip: "needs PG* variables or GAMVERSE_TEST_DATABASE_URL for a throwaway PostgreSQL database" };
   // These import infra/db, which must first see the Node fixture's mock configuration.
@@ -40,15 +46,20 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
   const name = `gamverse_rust_${process.pid}_${randomUUID().replaceAll("-", "")}`;
   const admin = new Client({ ...adminConfig, connectionTimeoutMillis: 5_000 });
   let store: Pool | undefined, child: ChildProcess | undefined;
+  let diagnostics = "";
   let created = false;
   const app: any = express(), http = createServer(app);
-  async function stop() {
+  async function terminate() {
     if (child && child.exitCode === null && child.signalCode === null) {
-      const exited = once(child, "exit");
+      const exited = once(child, "close");
       child.kill("SIGTERM");
-      const timer = setTimeout(() => child?.kill("SIGKILL"), 5_000);
+      const timer = setTimeout(() => child?.kill("SIGKILL"), PROCESS_STOP_LIMIT_MS);
       await exited.finally(() => clearTimeout(timer));
     }
+    return { code: child?.exitCode ?? null, signal: child?.signalCode ?? null, diagnostics };
+  }
+  async function stop() {
+    await terminate();
     if (http.listening) { http.close(); await once(http, "close"); }
     await store?.end();
     if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
@@ -94,7 +105,6 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
     const port = reserved.port;
     reservation.close();
     await once(reservation, "close");
-    let diagnostics = "";
     child = spawn(binary, [], { stdio: ["ignore", "pipe", "pipe"], env: {
       ...testEnvironment,
       PORT: String(port), CLIENT_ORIGIN: ORIGIN, NODE_ENV: "test", OFFICE_PROTOCOL: "all",
@@ -116,7 +126,7 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
         headers: { "content-type": "application/json", "x-internal-service-token": TOKEN }, body: JSON.stringify(body) });
       if (!response.ok) throw new Error(`Rust control ${path} failed with ${response.status}`);
     };
-    return { stop, office(t) {
+    return { stop, terminate, office(t) {
       const officeId = randomUUID(), prefix = randomUUID().replaceAll("-", "").slice(0, 12);
       const connections: Connection[] = [];
       const initialized = (async () => {
@@ -127,6 +137,13 @@ export async function startRustOfficeServer(): Promise<{ skip: string } | {
       const accounts = new Set<string>();
       t.after(async () => { await Promise.all(connections.map(person => person.leave())); });
       return {
+        async activity(username) {
+          const { rows } = await store!.query<{ activity_type: string }>(
+            "SELECT activity_type FROM app_office_activity WHERE office_id=$1 AND actor_username=$2 ORDER BY id",
+            [officeId, username],
+          );
+          return rows.map(row => row.activity_type);
+        },
         async join(name, lastPosition, comeback, options = {}) {
           await initialized;
           // Keep the public username asserted by scenarios and separate offices by membership.

@@ -19,6 +19,7 @@ import { registerVillageEndpoints } from "../http/villageEndpoints.js";
 import { registerOfficeMapEndpoint } from "../http/officeMapEndpoint.js";
 import { registerMeetingReservationEndpoints } from "../http/meetingReservationEndpoints.js";
 import { registerChatThreadEndpoints } from "../http/chatThreadEndpoints.js";
+import { registerChatActivityEndpoint } from "../http/chatActivityEndpoint.js";
 import { chatHistoryEndpoint } from "./chatHistoryEndpoint.js";
 import { accountRoleEndpoint } from "./accountRoleEndpoint.js";
 import { accountSuspensionEndpoint } from "./accountSuspensionEndpoint.js";
@@ -29,6 +30,7 @@ import { registerEntryLinkEndpoints } from "../http/entryLinkEndpoints.js";
 import { registerHelpContactEndpoint } from "../http/helpContactEndpoint.js";
 import { registerPasswordAuthEndpoints } from "../http/passwordAuthEndpoints.js";
 import { registerPasswordResetEndpoints } from "../http/passwordResetEndpoints.js";
+import { registerPasswordRecoveryEndpoints } from "../http/passwordRecoveryEndpoints.js";
 import { registerSessionEndpoints, setSessionCookie } from "../http/sessionEndpoints.js";
 import { listAccountsForMaintainer, setAccountPlatformRole, setAccountSuspended, updateAccountCharacter, updateAccountNickname } from "../auth/service.js";
 import { listUserCharacterModels, uploadUserCharacterModel } from "../auth/characterModels.js";
@@ -100,7 +102,7 @@ function isCharacterModelUpload(request: AuthRequest) {
 }
 
 function configureApi() {
-      app.use(originGuard(clientOrigins, ["/auth", "/offices", "/office-invites", "/maintainer", "/media"], ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]));
+  app.use(originGuard(clientOrigins, ["/auth", "/offices", "/office-invites", "/maintainer", "/media", "/health/live"], ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]));
       app.use((request: AuthRequest, response: AuthResponse, next: Next) => {
         const isCharacterUpload = isCharacterModelUpload(request);
         const requestLimit = request.path.endsWith("/props") || request.path.endsWith("/props/ops") ? MAX_OFFICE_PROPS_REQUEST_BYTES : request.path.endsWith("/map") ? MAX_OFFICE_MAP_REQUEST_BYTES : 8_192;
@@ -128,6 +130,7 @@ function configureApi() {
       });
       registerPasswordAuthEndpoints(app, { setSessionCookie });
       registerPasswordResetEndpoints(app);
+    registerPasswordRecoveryEndpoints(app);
       app.get("/maintainer/users", async (request: AuthRequest, response: AuthResponse) => {
         const session = await requestSession(request);
         if (hasLobbyPagination(request)) {
@@ -521,6 +524,7 @@ function configureApi() {
       registerHelpContactEndpoint(app);
   registerShareLinkEndpoints(app);
   registerChatThreadEndpoints(app);
+  registerChatActivityEndpoint(app);
   app.get("/offices/:officeId/chat", chatHistoryEndpoint);
   app.get("/health/live", (_request: AuthRequest, response: AuthResponse) => response.json({ status: "ok", service: "api" }));
   app.get("/health/ready", async (_request: AuthRequest, response: AuthResponse) => {

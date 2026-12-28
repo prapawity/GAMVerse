@@ -1,6 +1,8 @@
 @import "./wayIn.css";
 @import "../auth/authCard.css";
 @import "../characters/FirstFigure.css";
+@import "../lobby/OfficeLobby.css";
+@import "../maintainer/maintainer.css";
 /* The pages before the office: the dark frame of the app and one light sheet. Everything counts in rem, so it grows with the letters. */
 :root {
   --e-card-w: 30rem;
@@ -118,3 +120,10 @@
 
 /* The pages for the whole system keep their older look inside, on the light ground of the lobby. */
 :root .e-page > .lobby-content { flex: 1; box-sizing: border-box; width: 100%; height: auto; min-height: 0; margin: 0; padding: var(--s5) max(var(--s4), calc((100% - 66rem) / 2)) var(--s7, 3rem); overflow: auto; background: var(--panel-2); color: var(--ink); }
+
+.e-recover .e-card-body { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.e-recover .e-card-body > :not(h1, .k-tool-button) { grid-column: 1 / -1; }
+.e-recover .e-card-body > .k-tool-button { grid-area: 1 / 1; border-color: transparent; }
+.e-recover .e-card-body > .k-tool-button .k-tool-hint { inset: 100% auto auto 0; }
+
+.e-page:has(.e-recover) .e-tools { width: auto; margin-inline-start: auto; }

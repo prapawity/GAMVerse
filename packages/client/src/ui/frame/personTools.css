@@ -1,0 +1,14 @@
+.f-person-tools { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; container-type: inline-size; }
+.f-person-tools-back { display: flex; align-items: center; }
+.f-person-tool-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); }
+.f-person-tool-group.is-icons { display: flex; flex-wrap: wrap; }
+.f-frame .f-person-tool.k-btn { justify-content: flex-start; gap: var(--s2); min-width: 0; padding: var(--s2); border-color: transparent; box-shadow: none; border-radius: var(--round); text-align: start; }
+.f-person-tool > span { min-width: 0; overflow-wrap: anywhere; }
+.f-frame .f-person-tool[aria-pressed="true"] { background: var(--pick); box-shadow: inset 3px 0 var(--pick-line); }
+.f-person-volume { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.f-person-volume > .k-icon { flex: none; }
+.f-person-volume-value { flex: 1 1 auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.f-person-volume > button { flex: none; }
+@container (max-width: 16rem) { .f-person-tool-group:not(.is-icons) { grid-template-columns: minmax(0, 1fr); } }
+
+.f-person-more { display: flex; }

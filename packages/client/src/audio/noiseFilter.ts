@@ -27,7 +27,7 @@ export interface NoiseFilterDependencies {
  * The filter graph runs on a context the app owns. LiveKit offers the context of the current Room, but closes it on
  * disconnect, and a microphone that is kept for the next Room would then send silence.
  */
-class NoiseFilterProcessor implements TrackProcessor<Track.Kind.Audio, AudioProcessorOptions> {
+export class NoiseFilterProcessor implements TrackProcessor<Track.Kind.Audio, AudioProcessorOptions> {
   readonly name = "gammyverse-rnnoise";
   processedTrack?: MediaStreamTrack;
   private context?: AudioContext;

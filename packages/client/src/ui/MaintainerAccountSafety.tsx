@@ -1,3 +1,4 @@
+import { RecoveryQueue } from "./maintainer/RecoveryQueue";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { RESET_LINK_MINUTES } from "./entry/newPassword";
 import { CountChip } from "./lobby/LobbyCollectionControls";
@@ -56,6 +57,7 @@ export function MaintainerAccountSafety({
   const [selected, setSelected] = useState<MaintainerAccount | null>(null),
     [part, setPart] = useState<"overview" | "signIn" | "rights">("overview");
   const [unverified, setUnverified] = useState<readonly string[]>([]);
+  const [queueVersion, refreshQueue] = useState(0);
   const [resetUrl, setResetUrl] = useState<string | null>(null);
   const [question, setQuestion] = useState<AccountChange | null>(null),
     [busy, setBusy] = useState<"change" | "link" | "read" | null>(null),
@@ -135,6 +137,7 @@ export function MaintainerAccountSafety({
       // Requesting another link invalidates the one displayed, even if the answer is lost.
       setResetUrl(null);
       setResetUrl(await makeResetLink(endpoint, name, window.location.origin));
+      refreshQueue(version => version + 1);
       return { word: "maint.linkReady", problem: false };
     });
   const copy = async (url: string) => {
@@ -152,7 +155,14 @@ export function MaintainerAccountSafety({
         <h2 id="maintainer-accounts-title">{say("maint.accounts")}</h2>
         <CountChip total={total} />
       </div>
-      <p>{say("maint.accountHelp")}</p>
+      <RecoveryQueue endpoint={endpoint} version={queueVersion} open={async name => {
+        const at = selection.current;
+        const account = accounts.find(row => row.username === name) ?? await readCurrentAccount(endpoint, name);
+        if (!account || at !== selection.current) return false;
+        select(account);
+        setPart("signIn");
+        return true;
+      }} />
       {collectionControls}
       {loading ? (
         <p role="status">{say("maint.loading")}</p>
@@ -219,6 +229,7 @@ export function MaintainerAccountSafety({
                 {changes.map((item) => (
                   <Button
                     key={item}
+                    kind={accountChangeIsDangerous(item) ? "danger" : "quiet"}
                     name={item}
                     word={accountWords(say, item, account.username).action}
                     busy={busy !== null}
@@ -327,6 +338,7 @@ export function MaintainerAccountSafety({
                       <>
                         <section className="calm-part">
                           <h3>{say("maint.linkTitle")}</h3>
+                          <strong>{say("pass.verify")}</strong>
                           <p>
                             {say("maint.linkHelp", {
                               minutes: RESET_LINK_MINUTES,

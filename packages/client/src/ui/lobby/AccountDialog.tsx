@@ -1,25 +1,55 @@
-import { Button } from "../kit";
+import { useState } from "react";
+import { SignInMethods } from "../auth/SignInMethods";
+import type { SettingsReturn } from "../auth/settingsReturn";
+import { PasswordForm } from "../entry/PasswordForm";
+import { Button, Choice, Icon } from "../kit";
 import type { PwaInstallState } from "../pwa/usePwaInstall";
 import { useWords } from "../words/useWords";
 import { CalmDialog } from "../workspace/CalmDialog";
+import { ProfileForm } from "../workspace/ProfileForm";
 
-interface AccountDialogProps {
-  name: string; username: string; maintainer: boolean; install: PwaInstallState;
-  /** False: the account has no password, only Google. */
-  password: boolean;
-  onName(): void; onPassword(): void; onSettings(): void; onSignOut(): void; onClose(): void;
+export type AccountPart = "profile" | "account";
+interface Props<User> {
+  part: AccountPart;
+  onPart(part: AccountPart): void;
+  endpoint: string;
+  username: string;
+  nickname: string | null;
+  maintainer: boolean;
+  install: PwaInstallState;
+  returned: SettingsReturn | null;
+  onStatus(status: { hasPassword: boolean } | null): void;
+  onSaved(nickname: string | null): void;
+  onChanged(user: User): void;
+  onReauth(): void;
+  onSignOut(): void;
+  onClose(): void;
 }
 
-/** Everything about me before I am in an office. Each line leads to its own window. */
-export function AccountDialog({ name, username, maintainer, install, password, onName, onPassword, onSettings, onSignOut, onClose }: AccountDialogProps) {
+export function AccountDialog<User>(props: Props<User>) {
   const say = useWords();
-  return <CalmDialog title={say("lobby.account")} sub={name === username ? undefined : name} width="narrow" onClose={onClose}>
-    <p>{say("mine.signInName", { name: username })}</p>
-    <Button wide="start" icon="person" word={say("mine.showName")} onPress={onName} />
-    {password && <Button wide="start" icon="lock" word={say("pass.change")} onPress={onPassword} />}
-    <Button wide="start" icon="settings" word={say("settings")} onPress={onSettings} />
-    {install.canInstall && <Button wide="start" icon="download" word={say("mine.install")} onPress={() => void install.promptInstall()} />}
-    {maintainer && <Button wide="start" icon="help" word={say("mine.system")} sub={say("mine.systemHelp")} onPress={() => window.location.assign("/maintainer")} />}
-    <Button wide="start" icon="leave" word={say("settings.signOut")} onPress={onSignOut} />
+  const { part, endpoint, username, nickname, install, returned } = props;
+  const [changing, setChanging] = useState(false);
+  return <CalmDialog variant="account" title={say("lobby.account")} onClose={props.onClose}>
+    <Choice<AccountPart> look="tabs" name={say("lobby.account")} value={part}
+      onChoose={next => { if (next !== part) { setChanging(false); props.onPart(next); } }}
+      answers={[{ value: "profile", word: say("mine.profile") }, { value: "account", word: say("mine.security") }]} />
+    <div hidden={part !== "profile"} className="preference-content preference-profile">
+      <div className="account-identity">
+        <span className="account-avatar"><Icon name="person" /></span>
+        <div><strong>{username}</strong><span>{say(props.maintainer ? "manage.role.maintainer" : "manage.role.user")}</span></div>
+      </div>
+      <ProfileForm endpoint={endpoint} nickname={nickname} onSaved={props.onSaved} />
+      {install.canInstall && <Button wide="start" kind="plain" icon="download" word={say("mine.install")} onPress={() => void install.promptInstall()} />}
+      <div className="account-exit">
+        <Button wide="start" kind="plain" icon="leave" word={say("settings.signOut")} onPress={props.onSignOut} />
+      </div>
+    </div>
+    {part === "account" && <div className="preference-content preference-account">
+      {changing
+        ? <PasswordForm<User> endpoint={endpoint} username={username} onChanged={props.onChanged} onClose={() => setChanging(false)} />
+        : <SignInMethods onPassword={() => setChanging(true)} endpoint={endpoint} onStatus={props.onStatus}
+            onReauth={props.onReauth} notice={returned?.notice ?? null} initialError={returned?.error ?? null} />}
+    </div>}
   </CalmDialog>;
 }

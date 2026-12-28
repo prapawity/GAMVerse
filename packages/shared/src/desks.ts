@@ -9,7 +9,11 @@ export type OfficeDesk = {
   /** Only on my own desk. The version when somebody else gave it to me, or null for no such assignment. */
   givenVersion?: number | null;
 };
-export type OfficeDeskSnapshot = { desks: OfficeDesk[]; configVersion: number };
+export type OfficeDeskSnapshot = {
+  desks: OfficeDesk[]; configVersion: number;
+  /** A maintainer may inspect an office without belonging to it. Personal desks require membership. */
+  canClaimDesk?: boolean;
+};
 export type ReturnToDeskIntent = { deskId: string; requestId?: string };
 const DESK_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isValidReturnToDeskIntent(value: unknown): value is ReturnToDeskIntent {
@@ -43,6 +47,7 @@ export function isOfficeDeskSnapshot(value: unknown): value is OfficeDeskSnapsho
   const snapshot = value as Partial<OfficeDeskSnapshot>;
   const version = snapshot.configVersion;
   return configVersion(version)
+    && (snapshot.canClaimDesk === undefined || typeof snapshot.canClaimDesk === "boolean")
     && Array.isArray(snapshot.desks) && snapshot.desks.length <= MAP_LIMITS.zones && snapshot.desks.every(desk => isOfficeDesk(desk, version))
     && new Set(snapshot.desks.map(desk => desk.id)).size === snapshot.desks.length
     && new Set(snapshot.desks.map(desk => desk.zoneId)).size === snapshot.desks.length;

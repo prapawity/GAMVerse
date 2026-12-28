@@ -1,0 +1,80 @@
+.f-frame .f-tray-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--s2);
+}
+.f-frame :is(.f-tray-actions, .f-phone-row) > .k-tool-button {
+  color: var(--on-frame);
+  border-color: var(--frame-line);
+  background: var(--frame-2);
+  font: 600 var(--t-text)/1 var(--font);
+  padding: var(--s1);
+  border-radius: 50%;
+  align-self: center;
+  height: 50px;
+}
+.f-frame :is(.f-tray-actions, .f-phone-row) > .k-tool-button:hover { background: var(--frame-3); }
+.f-frame .f-phone-row > .k-tool-button:last-child { justify-self: end; }
+.f-frame .f-faces-place:has(.f-faces.is-mini) {
+  align-self: start;
+  height: min(410px, 100% - 2 * var(--s3));
+  margin: var(--s3) var(--s3) 0 0;
+}
+.f-frame .f-faces.is-mini { width: 190px; padding: var(--s2); }
+.f-frame .f-faces.is-mini figcaption { font-size: var(--t-text); }
+.f-frame .f-faces.is-mini .f-tray-actions { gap: var(--s1); }
+
+/* On the map, leave the space around the call available for walking. */
+.f-frame .f-faces-place.is-strip {
+  grid-area: 1 / 2;
+  align-self: start;
+  margin: 12px 76px 0;
+  pointer-events: none;
+}
+.f-frame.is-phone .f-faces-place.is-strip { grid-area: 1 / 1; margin: 6px 8px; }
+.f-session-space { display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; }
+.f-session-strip {
+  --tile-width: 152px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px;
+  pointer-events: auto;
+}
+.is-phone .f-session-strip { --tile-width: 96px; }
+.f-session-strip.is-mini { --tile-width: 84px; }
+.f-session-strip.is-stacked { flex-direction: column; }
+.f-session-tiles { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
+.f-session-tiles .f-face:last-child { grid-column: -2; }
+.f-session-strip .f-face { width: var(--tile-width); max-width: 100%; height: 104px; }
+.f-session-strip .k-tile { border-radius: var(--round-l); box-shadow: var(--glass-depth); }
+.f-session-strip .k-tile.is-live { box-shadow: 0 0 0 3px var(--live), var(--glass-depth); }
+.f-large-pages { justify-content: center; margin-bottom: var(--s2); }
+.is-phone .f-session-strip .f-face { height: 78px; }
+.f-session-strip.is-mini .f-face { height: 64px; }
+.f-session-strip .f-face.is-small figcaption > .k-icon {
+  display: block; position: static; padding: 0; width: 18px; height: 18px; flex: none;
+}
+
+.f-session-strip .k-tile-off > img { height: 100%; }
+.f-session-strip.is-anonymous figcaption .k-cut { display: none; }
+.f-session-actions { display: flex; gap: 8px; align-items: center; }
+.f-frame :is(.f-session-actions, .f-session-strip) .k-tool-button {
+  font: 600 16px/1 var(--font); padding: 4px; border-radius: 50%;
+  background: var(--glass-sheen), var(--glass-bar); color: var(--on-frame); border-color: var(--frame-line);
+  box-shadow: var(--glass-depth); backdrop-filter: var(--glass-frost);
+}
+.f-frame :is(.f-session-actions, .f-session-strip) .k-tool-button:hover { background: var(--frame-3); }
+
+.f-session-strip .k-tool-button[aria-disabled="true"] { opacity: .65; cursor: default; }
+.f-session-strip .f-face.is-small figcaption {
+  top: 5px; left: 5px; bottom: auto; width: auto; max-width: calc(100% - 10px);
+  gap: 4px; padding: 2px 6px; border-radius: var(--round-s); font-size: 16px;
+  background: var(--glass-bar); color: var(--on-frame);
+}
+.f-session-strip .f-face.is-small .is-live figcaption { background: var(--live); color: var(--live-ink); }
+.f-session-strip .f-face.is-small .k-tile-off { padding: 26px 0 4px; }
+.f-session-strip .f-face.is-small.is-micOff figcaption > .k-icon { color: var(--stop-line); }
+.f-session-strip .f-face.is-small .k-tile > video { object-position: center; }

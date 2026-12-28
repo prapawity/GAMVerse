@@ -3,6 +3,7 @@ import { EntryProblem } from "../entry/EntryPage";
 import { WAIT_TEXT } from "../entry/waitText";
 import { Button, Icon, SearchField, StateNote } from "../kit";
 import { useWords } from "../words/useWords";
+import { IconButton } from "../kit/IconButton";
 import type { OfficeInvite } from "./acceptInvitation";
 import { DeletedOffices } from "./DeletedOffices";
 import { guideWasSeen, rememberGuideSeen } from "./guideSeen";
@@ -34,38 +35,44 @@ export function LobbyPage(props: OfficeLobbyProps & { offices: Collection<Office
   const empty = offices.total === 0 && !offices.search && invites.total === 0;
   const whyNot = props.creation === false ? say("lobby.creationOff") : props.creation === null ? say("lobby.creationUnknown") : undefined, numbers = officeNumbers(offices.items);
   const closeGuide = () => { rememberGuideSeen(props.username); setSeen(true); props.onGuideClosed(); };
-  return <div className="e-lobby">
+  return <div className="e-lobby office-lobby">
     {props.children}
-    {(props.guide || !seen) && <LobbyGuide canEnter={offices.items.length > 0} canCreate={props.creation === true} onClose={closeGuide} />}
+    {props.guide && <LobbyGuide canEnter={offices.items.length > 0} canCreate={props.creation === true} onClose={closeGuide} />}
     {props.error && <EntryProblem text={props.error} />}
     <Invitations invites={invites} busy={props.busy} onAccept={props.onAccept} />
     <section className="e-list" aria-labelledby="offices-title">
-      <div className="e-list-head"><h1 id="offices-title">{say("lobby.title")}</h1>
+      <div className="e-list-head"><div className="office-lobby-heading"><h1 id="offices-title">{say("lobby.title")}</h1>{offices.known && <span className="office-lobby-count">{offices.total}</span>}</div>
+        {showsSearch(offices.total, offices.search) && <div className="office-lobby-search"><SearchField label={say("lobby.search")} value={offices.search} onChange={offices.setSearch} /></div>}
         <Button kind={empty ? "main" : "quiet"} icon="plus" word={say("entry.newOffice")} why={whyNot} busy={props.busy} onPress={props.onCreate} />
       </div>
-      {showsSearch(offices.total, offices.search) && <SearchField label={say("lobby.search")} value={offices.search} onChange={offices.setSearch} />}
+
       <ListState list={offices} />
       {offices.total === 0 && (offices.search ? <StateNote state="empty" title={say("lobby.nothingFound")} text={say("lobby.nothingFoundHelp")} /> : <StateNote state="empty" title={say("lobby.none")} text={empty ? say("lobby.noneHelp") : undefined} />)}
-      {offices.items.length > 0 && <ul className="e-rows">{offices.items.map((office) => <li key={office.id} className="e-row">
-        <div><strong>{office.name}</strong><small>{say(`manage.role.${office.role}`)}{office.role !== "owner" && ` · ${say("manage.owner", { name: office.ownerUsername })}`}{numbers.has(office.id) && ` · ${say("lobby.number", { id: numbers.get(office.id)! })}`}</small></div>
-        <div className="e-row-buttons">
-          {mayRunOffice(office.role) && <><Button icon="people" word={say("lobby.invite")} busy={props.busy} onPress={() => props.onShareOffice(office)} /><Button icon="settings" word={say("office.run")} busy={props.busy} onPress={() => props.onManage(office)} /></>}
-          <Button kind="main" icon="office" word={say("lobby.enter")} label={say("lobby.enterName", { office: office.name })} busy={props.busy} onPress={() => props.onEnter(office)} />
+      {offices.items.length > 0 && <ul className="office-lobby-cards">{offices.items.map((office) => <li key={office.id} className="office-lobby-card">
+        <div className="office-lobby-card-head"><span className="office-lobby-emblem"><Icon name="office" size="m" /></span><div><h2>{office.name}</h2><p>{say(`manage.role.${office.role}`)}{office.role !== "owner" && ` · ${say("manage.owner", { name: office.ownerUsername })}`}{numbers.has(office.id) && ` · ${say("lobby.number", { id: numbers.get(office.id)! })}`}</p></div></div>
+        <div className="office-lobby-card-actions">
+          <Button kind="main" word={say("lobby.enter")} label={say("lobby.enterName", { office: office.name })} busy={props.busy} onPress={() => props.onEnter(office)} />
+          {mayRunOffice(office.role) && <div className="office-lobby-tools"><IconButton icon="link" word={`${say("lobby.invite")} · ${office.name}`} busy={props.busy} onPress={() => props.onShareOffice(office)} /><IconButton icon="settings" word={`${say("office.run")} · ${office.name}`} busy={props.busy} onPress={() => props.onManage(office)} /></div>}
         </div>
       </li>)}</ul>}
       <Turner list={offices} />
     </section>
+    {!seen && !props.guide && <details className="guide-intro">
+      <summary>{say("guide.title")}</summary>
+      <LobbyGuide canEnter={offices.items.length > 0} canCreate={props.creation === true} onClose={closeGuide} />
+    </details>}
     <DeletedOffices endpoint={props.endpoint} revision={props.officesRevision} onRestored={() => { offices.retry(); props.onOfficesChanged(); }} />
   </div>;
 }
+
 
 /** Above the offices, because somebody waits for the answer. Without invitations there is nothing. */
 function Invitations({ invites, busy, onAccept }: Pick<OfficeLobbyProps, "busy" | "onAccept"> & { invites: Collection<OfficeInvite> }) {
   const say = useWords();
   if (invites.items.length === 0 && !invites.error) return null;
-  return <section className="e-list" aria-labelledby="invites-title"><h2 id="invites-title">{say("lobby.invitations")}</h2>
+  return <section className="e-list lobby-invitations" aria-labelledby="invites-title"><div className="office-lobby-heading"><h2 id="invites-title">{say("lobby.invitations")}</h2>{invites.known && <span className="office-lobby-count">{invites.total}</span>}</div>
     <ListState list={invites} automatic />
-    <ul className="e-rows">{invites.items.map((invite) => <li key={invite.id} className="e-row is-new"><div><strong>{invite.officeName}</strong><small>{say("lobby.invitedBy", { name: invite.inviter })}</small></div>
+    <ul className="e-rows">{invites.items.map((invite) => <li key={invite.id} className="e-row is-new"><div><strong>{invite.officeName}</strong><small>{say("maint.invitedBy", { name: invite.inviter, role: say(`manage.role.${invite.role}`) })}</small></div>
       <div className="e-row-buttons"><Button kind="main" icon="tick" word={say("lobby.accept")} label={say("lobby.acceptName", { office: invite.officeName })} busy={busy} onPress={() => onAccept(invite)} /></div></li>)}</ul>
     <Turner list={invites} />
   </section>;
@@ -88,6 +95,6 @@ function ListState({ list, automatic }: { list: Pick<Collection, "loading" | "er
 function Turner({ list }: { list: Pick<Collection, "page" | "setPage" | "total" | "loading"> }) {
   const say = useWords(), pages = pageCount(list.total);
   if (pages === 1) return null;
-  return <nav className="e-turner"><Button icon="left" word={say("pages.previous")} stopped={list.loading || list.page <= 1} onPress={() => list.setPage(list.page - 1)} /><p role="status">{say("pages.page", { page: list.page, all: pages })}</p>
-    <Button icon="right" word={say("pages.next")} stopped={list.loading || list.page >= pages} onPress={() => list.setPage(list.page + 1)} /></nav>;
+  return <nav className="e-turner"><IconButton icon="left" word={say("pages.previous")} stopped={list.loading || list.page <= 1} onPress={() => list.setPage(list.page - 1)} /><p role="status">{say("pages.page", { page: list.page, all: pages })}</p>
+    <IconButton icon="right" word={say("pages.next")} stopped={list.loading || list.page >= pages} onPress={() => list.setPage(list.page + 1)} /></nav>;
 }

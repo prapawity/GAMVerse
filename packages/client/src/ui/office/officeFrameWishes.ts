@@ -27,7 +27,7 @@ export interface OfficeActs {
   /** Mic, camera and share of the line to everybody. */ air: AirSwitch;
   readonly journeys: { toDesk(id: string): boolean; toPerson(session: string): boolean; toPlace(place: { x: number; z: number }): boolean; sit(seat: string): boolean; stand(): void; stop(): void; close(): void; leftTalk(): void; reset(): void };
   readonly meet: { create(kind: MeetOfferKind, session: string): boolean; act(offer: string, action: "accept" | "decline" | "cancel"): boolean; clearNotice(): void };
-  readonly voice: { mic(on: boolean): void; camera(on: boolean): void; share(on: boolean): void; /** What the presenter answers about the own screen. */ ownScreen(act: ShareAction): void; hearOthers(on: boolean): void; listen(mode: "off" | "join"): void; again(): void; unlock(): void; loudness(person: string, level: number): void; turnOff(what: "microphone" | "camera" | "screen_share", person: string | null): void; seeScreen(key: string): void; forgetTrouble(): void; /** The mic that a loss has switched off stays off. */ leaveMicOff(): void; helpMic: FrameWishes["helpMic"] };
+  readonly voice: { mic(on: boolean): void; camera(on: boolean): void; share(on: boolean): void; /** What the presenter answers about the own screen. */ ownScreen(act: ShareAction): void; listen(mode: "off" | "join"): void; again(): void; unlock(): void; loudness(person: string, level: number): void; turnOff(what: "microphone" | "camera" | "screen_share", person: string | null): void; seeScreen(key: string): void; forgetTrouble(): void; /** The mic that a loss has switched off stays off. */ leaveMicOff(): void; helpMic: FrameWishes["helpMic"] };
   readonly room: { command(action: PrivateZoneAction): boolean };
   readonly recording: { ask(): void; stop(): void; answer(yes: boolean): void };
   readonly desks: { choose: FrameWishes["chooseDesk"]; refresh(): void; goToMine(): void; take(zone: string): void; giveBack(): void; forgetNews(): void };
@@ -61,7 +61,7 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
     if (username !== now.me) ui.tell([on ? "speak.stopped" : "speak.asked", { name: nameOfUser(username) }]);
   };
   return {
-    setMic: (on) => device("mic", on), setCamera: (on) => device("camera", on), setShare: (on) => device("share", on), hearOthers: acts.voice.hearOthers,
+    setMic: (on) => device("mic", on), setCamera: (on) => device("camera", on), setShare: (on) => device("share", on), hearOthers: on => acts.app.saveStatus(on ? "available" : "do-not-disturb"),
     // The own screen in the talk, also while I speak to everybody: "again" must never send it to the whole office.
     ownScreen: (act) => { if (act === "again" && now.noVoice) ui.tell(now.noVoice, { problem: true }); else acts.voice.ownScreen(act); },
     open: ui.open, setMyState: (state) => acts.app.saveStatus(statusOf(state)),
@@ -72,7 +72,7 @@ export function officeFrameWishes(now: OfficeNow, ui: Open, acts: OfficeActs): F
     follow: (person) => { if (person === null) { acts.journeys.reset(); acts.send("follow-stop", undefined); } else withPerson(person, (session) => { acts.journeys.reset(); acts.send("follow-player", { targetSessionId: session }); }); },
     askToSpeakToAll: speaking, goToDeskOf: (person) => toZone(now.zones.find((zone) => zone.kind === "private" && zone.ownerUsername === person)), setLoudness: acts.voice.loudness,
     showOnMap: (person) => withPerson(person, acts.map.locate), sitDown: () => { if (now.seat) acts.journeys.sit(now.seat.seatId); }, standUp: acts.journeys.stand, giveDeskBack: acts.desks.giveBack,
-    goToRoom: (room) => toZone(now.places.find((place) => place.id === room)?.at ?? now.zones.find((zone) => zone.id === room)), goToMyDesk: () => { acts.desks.goToMine(); ui.open(null); }, stopWalking: acts.journeys.stop, setChairRide: (seated) => acts.send("rollingChair", { seated }),
+    goToRoom: (room) => toZone(now.places.find((place) => place.id === room)?.at ?? now.zones.find((zone) => zone.id === room)), goToMyDesk: () => { acts.desks.goToMine(); ui.open(null); }, stopWalking: acts.journeys.stop,
 
     gesture: (id) => acts.send("gesture", { id }), handThing: (id) => acts.send("thing", { id }),
     raiseHand: (raised) => acts.send("hand-raise", { raised }), react: (emoji) => acts.send("reaction", { emoji }),

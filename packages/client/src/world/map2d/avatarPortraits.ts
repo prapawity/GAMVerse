@@ -19,7 +19,13 @@ export class AvatarPortraits {
   private readyFrameId: number | null = null;
   revision = 0;
 
-  constructor(private readonly queueSnapshot?: typeof queueAvatarSnapshot) {}
+  constructor(private queueSnapshot?: typeof queueAvatarSnapshot) {}
+
+  enableSnapshots(queue: typeof queueAvatarSnapshot): void {
+    if (this.queueSnapshot === queue) return;
+    this.queueSnapshot = queue;
+    this.revision++;
+  }
 
   setActiveCharacters(characterIds: Iterable<string | undefined>): void {
     this.activeCharacters.clear();

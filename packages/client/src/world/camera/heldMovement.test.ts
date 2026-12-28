@@ -56,7 +56,7 @@ test("through one's own eyes the side arrows do not walk, A and D step aside", (
   assert.notEqual(held("ArrowLeft", { map2d: true }).x, 0, "the 2D map walks with the arrows");
 });
 
-test("Shift no longer changes the walking intent in any view", () => {
+test("Shift requests server-authoritative sprint on foot in any view", () => {
   const strength = (codes: string[], extra: Partial<HeldMovementFrame> = {}) => {
     let last = resolveHeldMovement({ ...FRAME, firstPerson: true, keys: new Set(codes), ...extra });
     for (let i = 1; i <= 60; i += 1) last = resolveHeldMovement({ ...FRAME, firstPerson: true, keys: new Set(codes), nowMs: TEST_NOW_MS + i * 16, walk: last.walk, ...extra });
@@ -64,10 +64,10 @@ test("Shift no longer changes the walking intent in any view", () => {
   };
   assert.ok(Math.abs(strength(["KeyW"]).length - CALM_WALK_SHARE) < 1e-6);
   assert.ok(Math.abs(strength(["KeyW", "KeyD"]).length - CALM_WALK_SHARE) < 1e-6, "not faster on the slant");
-  assert.deepEqual(strength(["KeyW", "ShiftLeft"]), { length: CALM_WALK_SHARE, sprint: false });
+  assert.deepEqual(strength(["KeyW", "ShiftLeft"]), { length: CALM_WALK_SHARE, sprint: true });
   assert.deepEqual(strength(["KeyW", "ShiftLeft"], { driving: true }), { length: 1, sprint: false }, "Shift does not accelerate a vehicle");
   const above = resolveHeldMovement({ ...FRAME, behindCharacter: false, keys: new Set(["KeyW", "ShiftLeft"]) });
-  assert.deepEqual([Math.hypot(above.input.x, above.input.z), above.input.sprint, above.walk], [1, false, null], "from above nothing changes");
+  assert.deepEqual([Math.hypot(above.input.x, above.input.z), above.input.sprint, above.walk], [1, true, null], "sprint keeps normalized movement intent");
 });
 
 test("driving stays camera-relative while behind-character mode is enabled", () => {
@@ -108,4 +108,12 @@ test("releasing the key keeps the heading, reversing turns the other way, and a 
   assert.ok(back.rotationRad > held.rotationRad);
   const stalled = advanceLockedTurn(held, 1, 0, held.lastStepAtMs + 900)!;
   assert.ok(Math.abs(stalled.rotationRad - held.rotationRad) <= CHARACTER_TURN_RATE_RAD_PER_S * 0.1 + 1e-9);
+});
+test("either Shift key requests sprint only while an on-foot direction is held", () => {
+  for (const code of ["ShiftLeft", "ShiftRight"]) for (const view of [{ map2d: true }, { firstPerson: true }, { behindCharacter: false }, {}]) {
+    const held = resolveHeldMovement({ ...FRAME, ...view, keys: new Set(["KeyW", code]) });
+    assert.equal(held.input.sprint, true);
+    assert.equal(resolveHeldMovement({ ...FRAME, ...view, keys: new Set([code]) }).input.sprint, false);
+    assert.equal(resolveHeldMovement({ ...FRAME, ...view, keys: new Set(["KeyW"]) }).input.sprint, false);
+  }
 });

@@ -1,0 +1,50 @@
+/* Only the user's office collection. The shared entry shell owns its backdrop and header. */
+.office-lobby { gap: 24px; }
+.office-lobby .e-list { gap: 16px; }
+.office-lobby-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.office-lobby .office-lobby-heading h1 { font-size: 1.75rem; line-height: 1.35; }
+.office-lobby-count { display: grid; place-items: center; min-width: 2.25rem; min-height: 2.25rem; padding: 2px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink-2); font-size: 1rem; font-weight: 600; }
+.office-lobby-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.office-lobby-card { display: flex; flex-direction: column; min-width: 0; gap: 18px; padding: 20px; border: 0; border-radius: 16px; background: var(--panel); color: var(--ink); }
+.office-lobby-card-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.office-lobby-card-head > div { flex: 1; min-width: 0; }
+.office-lobby-emblem { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--pick); color: var(--ink); }
+.office-lobby .office-lobby-card h2 { margin: 0; font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; }
+.office-lobby-card-head p { margin: 6px 0 0; color: var(--ink-2); font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; }
+.office-lobby-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.office-lobby-card-actions > .k-btn { flex: 1 1 5.5rem; min-width: 0; min-height: 50px; padding: 8px 12px; border-radius: 12px; }
+.office-lobby-tools { display: flex; align-items: center; gap: 8px; }
+.office-lobby-search { flex: 1 1 16rem; min-width: 0; }
+.office-lobby .e-list-head > .k-btn { max-width: 100%; }
+.lobby-shell .e-rows { gap: 0; }
+.lobby-shell .e-rows > .e-row { padding: 14px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+.lobby-shell .e-rows > .e-row:last-child { padding-bottom: 0; }
+.lobby-shell .e-rows > .e-row small { color: var(--ink-2); font-size: 1rem; line-height: 1.5; }
+
+.office-lobby .office-lobby-card .k-tool-button { border: 1px solid var(--edge); }
+.office-lobby .e-guide { border: 0; border-radius: 16px; }
+@media (max-width: 680px) {
+  .office-lobby-search { flex-basis: 100%; }
+  .office-lobby .e-list-head > .k-btn { width: 100%; }
+}
+.office-lobby .e-row.is-new .e-row-buttons > .k-btn { min-height: 50px; border-radius: 12px; }
+@media (max-width: 1100px) {
+  .office-lobby-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .office-lobby-cards { grid-template-columns: minmax(0, 1fr); }
+  .office-lobby .e-list-head { align-items: flex-start; }
+  .office-lobby .e-list-head > .k-btn { max-width: 100%; }
+  .office-lobby-card { gap: 20px; }
+  .office-lobby .e-row.is-new .e-row-buttons { width: 100%; }
+}
+
+@media (min-width: 1480px) {
+  .office-lobby-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.office-lobby .e-list-head { justify-content: flex-start; }
+.office-lobby .e-list-head > .k-btn { margin-inline-start: auto; }
+.office-lobby-search { max-width: 520px; }
+@media (max-width: 680px) { .office-lobby-search { max-width: none; } }
+.office-lobby .guide-intro > summary { min-height: 50px; padding: 12px; color: var(--ink-2); cursor: pointer; }
+.office-lobby .guide-intro > summary:focus-visible { outline: 3px solid var(--focus); }

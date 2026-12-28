@@ -1,4 +1,4 @@
-import { drawRollingChair } from "./rollingChairDrawing";
+import { drawHorseRider } from "./horseDrawing";
 import type { Map2dPresentation } from "./map2dPresentation";
 import { isComputerSeat, isRoomPropBed, parseRoomPropSeatReference, nearestInteractiveProp, type RoomLayoutProp } from "@gammyverse/shared";
 import { MAP2D_COLORS } from "./constants";
@@ -52,7 +52,7 @@ function drawAvatarBody(ctx: CanvasRenderingContext2D, p: Map2dProjection, id: s
     drawMap2dAvatar(ctx, p, { ...player, sittingPropId: undefined, thing: undefined, visual: { motion: "seated", stridePhaseRad: 0 } }, portraits);
     return;
   }
-  if (player.rollingChair) return drawRollingChair(ctx, p, player, portraits, idleNowMs);
+  if (player.ridingHorse) return drawHorseRider(ctx, p, player, portraits, idleNowMs);
   drawMap2dAvatar(ctx, p, player, portraits, restingPlace(player.sittingPropId, layoutProps), idleNowMs);
 }
 

@@ -9,6 +9,7 @@ import { PropInteractionEditor } from "../social/PropInteractionPanel";
 import { useShownSettings } from "../../settings/browserSettings";
 import { serverText } from "../words/serverText";
 import { useWords } from "../words/useWords";
+import { sayer } from "../words/words";
 import { FIRST_KIND, furnishOf, lineIn, nextColour, pictureAsset, setOfThing, thingsOf } from "./furnishing";
 
 /** The furniture editor as the office hands it in; null while nobody furnishes. Where things may stand is decided on the map. */
@@ -21,7 +22,11 @@ interface Furnishing { readonly state: FrameState["furnish"]; readonly views: Pi
 
 export function useFurnishing(now: FurnishingNow | null, room: string, open: FrameWishes["open"]): Furnishing {
   const say = useWords(), { language } = useShownSettings(), [kind, setKind] = useState<string>(FIRST_KIND), [find, setFind] = useState(""), on = now !== null, holds = now !== null && (now.inHand.asset ?? now.inHand.set) !== null;
-  const things = useMemo(() => on ? thingsOf({ kind, find, language, speak: (said) => speak(say, said) }) : [], [on, kind, find, language, say]);
+  // Keep catalog metadata stable while movement and voice update the rest of the office.
+  const things = useMemo(() => {
+    const words = sayer(language);
+    return on ? thingsOf({ kind, find, language, speak: (said) => speak(words, said) }) : [];
+  }, [on, kind, find, language]);
   // Esc puts away what is in the hand; only with empty hands it closes the list.
   const take = now?.take;
   useEffect(() => {

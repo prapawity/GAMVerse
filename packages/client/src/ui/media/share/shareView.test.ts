@@ -16,7 +16,7 @@ test("as long as the browser captures the screen there is a line about it with S
 test("every line is a whole sentence in both languages, with what is shared and with the people by name", () => {
   for (const view of [...CAPTURED, { state: "ended" } as const]) for (const language of ["th", "en"] as const) assert.doesNotMatch(said(view, language), /[{}]|undefined|shareLine/);
   assert.equal(said(CAPTURED[1]!), "You are sharing one window"); assert.equal(said({ state: "on", surface: { kind: "window", name: "Budget.xlsx" }, unseenBy: [] }), "You are sharing Budget.xlsx");
-  assert.equal(said({ state: "asking", surface, people: ["Bob", "Cleo", "Dan"].map(name => ({ username: name, name })) }), "Your screen is paused. Show it to Bob, Cleo and 1 more too?");
+  assert.equal(said({ state: "asking", surface, people: ["Bob", "Cleo", "Dan"].map(name => ({ username: name, name })) }), "Sharing paused. Allow Bob, Cleo and 1 more to view your screen?");
   assert.equal(new Set(CAPTURED.map(view => said(view))).size, CAPTURED.length, "each pause says its own reason");
 });
 

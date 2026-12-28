@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { mock } from "node:test";
 import { ROOM_PROP_CATALOG, roomPropSeatReference, type JourneyStatus, type Position, type RoomLayoutProp, type RoomLayoutZone } from "@gammyverse/shared";
 import { withWalkRoom, type WalkRoomOptions } from "./walkRoomKit.js";
+import { AvailabilityRepository } from "./availabilityRepository.js";
 
 const DIMENSIONS = { width: 60, depth: 60 };
 const SEAT = ROOM_PROP_CATALOG.find(item => item.interaction === "sit")!;
@@ -17,6 +18,57 @@ const ROOM_WALLS = [
 const office = (more: Partial<WalkRoomOptions["layout"]> = {}): WalkRoomOptions["layout"] => ({ dimensions: DIMENSIONS, zones: [ROOM], walls: ROOM_WALLS as never, ...more });
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z);
 const words = (statuses: JourneyStatus[]) => statuses.map(item => item.status);
+
+test("restroom travel requires saved status, rejects forged destinations, walks and can be cancelled", async () => {
+  const restroom = { ...ROOM, id: "restroom", kind: "restroom" as const };
+  await withWalkRoom({ layout: office({ zones: [restroom] }), people: { ann: { x: -10, z: 0 } } }, async kit => {
+    await kit.say("ann", "auto-move-to-restroom", { requestId: "wrong-status" });
+    assert.equal(kit.internals.journeys.has("ann"), false);
+    kit.player("ann").status = "toilet";
+    await kit.say("ann", "auto-move-to-restroom", { x: 5, z: 0, requestId: "forged" });
+    assert.equal(kit.internals.journeys.has("ann"), false);
+    await kit.say("ann", "auto-move-to-restroom", { requestId: "go-restroom" });
+    assert.equal(kit.journey("ann").at(-1)?.aim, "restroom");
+    assert.equal(kit.journey("ann").at(-1)?.requestId, "go-restroom");
+    await kit.walk("ann");
+    assert.equal(kit.journey("ann").at(-1)?.status, "arrived");
+    assert.ok(Math.abs(kit.player("ann").x - restroom.x) < restroom.width / 2);
+    kit.player("ann").x = -10;
+    await kit.say("ann", "auto-move-to-restroom", { requestId: "cancel-restroom" });
+    await kit.say("ann", "auto-move-cancel");
+    assert.equal(kit.internals.journeys.has("ann"), false);
+  });
+});
+
+test("a saved status change cancels the real room's pending restroom route", async () => {
+  let release!: () => void;
+  const restroom = { ...ROOM, id: "restroom", kind: "restroom" as const };
+  await withWalkRoom({ layout: office({ zones: [restroom] }), people: { ann: { x: -10, z: 0 } }, answer: (_request, find) => new Promise(resolve => { release = () => resolve(find()); }) }, async kit => {
+    mock.method(AvailabilityRepository.prototype, "save", async () => {});
+    kit.player("ann").status = "toilet";
+    await kit.say("ann", "auto-move-to-restroom", { requestId: "pending-restroom" });
+    assert.equal(kit.internals.journeys.has("ann"), true);
+    await kit.say("ann", "user-status", { status: "back-soon", requestId: "saved-status" });
+    assert.equal(kit.player("ann").status, "back-soon");
+    assert.equal(kit.internals.journeys.has("ann"), false);
+    release(); await kit.settle();
+    assert.equal(kit.journey("ann").at(-1)?.status, "cancelled");
+    assert.deepEqual([kit.player("ann").x, kit.player("ann").z], [-10, 0]);
+  });
+});
+
+test("two people requesting the same restroom arrive on separate free spots", () => withWalkRoom({
+  layout: office({ zones: [{ ...ROOM, kind: "restroom" }] }), people: { ann: { x: -10, z: 0 }, bob: { x: -12, z: 1 } },
+}, async kit => {
+  for (const id of ["ann", "bob"]) {
+    kit.player(id).status = "toilet";
+    await kit.say(id, "auto-move-to-restroom", { requestId: `restroom-${id}` });
+  }
+  await kit.walk("ann"); await kit.walk("bob");
+  assert.equal(kit.journey("ann").at(-1)?.status, "arrived");
+  assert.equal(kit.journey("bob").at(-1)?.status, "arrived");
+  assert.ok(distance(kit.player("ann"), kit.player("bob")) >= 0.89);
+}));
 
 test("a press on the ground is walked, visibly and faster on a long way, and not jumped", () => withWalkRoom({ layout: office(), people: { ann: { x: -20, z: 0 } } }, async kit => {
   await kit.say("ann", "auto-move", { x: 8, z: 0, requestId: "press" });

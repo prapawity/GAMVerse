@@ -24,7 +24,7 @@ const moving = (input: MovementInput) => input.x !== 0 || input.z !== 0;
 
 /** Direction/ghost runs share one reserved tick per continuous sequence. Stops and sharp reversals split sequences. */
 export function replayManualRuns(
-  own: Position & { rollingChair?: boolean },
+  own: Position & { ridingHorse?: boolean },
   commands: readonly ReplayCommand[],
   layout: RoomLayout,
   world: WorldConfig,
@@ -68,7 +68,8 @@ export function replayManualRuns(
       moving(previous.input) &&
       run.ghost === command.ghost &&
       run.input.x === command.input.x &&
-      run.input.z === command.input.z
+      run.input.z === command.input.z &&
+      run.input.sprint === command.input.sprint
     ) {
       run.endMs = endMs;
     } else {
@@ -83,12 +84,8 @@ export function replayManualRuns(
   }
   finishSequence(nowMs);
   let place = { x: own.x, z: own.z };
-  const speedMps = travelSpeedMps(
-    world.movementSpeed,
-    false,
-    Boolean(own.rollingChair),
-  );
   for (const run of runs) {
+    const speedMps = travelSpeedMps(world.movementSpeed, false, false, undefined, run.input.sprint);
     const startMs = Math.max(run.startMs, nowMs - predictionLimitMs);
     const endMs = Math.min(
       run.endMs,
@@ -140,13 +137,13 @@ export function paceManualTarget(
   target: Position,
   input: MovementInput,
   ghost: boolean,
-  rollingChair: boolean,
+  ridingHorse: boolean,
   layout: RoomLayout,
   world: WorldConfig,
   deltaMs: number,
 ): Position {
   if (deltaMs < 0 || deltaMs > MAX_CONTINUOUS_FRAME_MS) return target;
-  const speedMps = travelSpeedMps(world.movementSpeed, false, rollingChair);
+  const speedMps = travelSpeedMps(world.movementSpeed, false, false, undefined, input.sprint);
   const velocity = movementDelta(input, 1, speedMps);
   const speed = Math.hypot(velocity.x, velocity.z);
   if (speed === 0) return target;

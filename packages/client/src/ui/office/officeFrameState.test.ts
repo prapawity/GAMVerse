@@ -11,10 +11,12 @@ import { member, OPEN, person, source, zone } from "./testOffice";
 const state = (part: Partial<OfficeSource> = {}, before = EMPTY_STATE) => officeFrameState(source(part), OPEN, before);
 const meeting = { kind: "meeting" as const, members: [member("me"), member("ann")] }, lost = { status: "reconnecting" as const, problem: null, nextTryAtMs: null };
 
-test("only those who run the office may invite, furnish and run it", () => {
+test("office management stays privileged while every office member may furnish", () => {
   assert.deepEqual((["owner", "admin", "maintainer", "user"] as const).map(runsOffice), [true, true, true, false]);
   const may = (role: OfficeSource["office"]["role"]) => state({ office: { name: "", role } }).may;
   assert.deepEqual([may("user").invite, may("user").speakToAll, may("maintainer").furnish, may("maintainer").speakToAll, may("admin").hostTalk], [false, false, true, false, true]);
+  for (const role of ["owner", "admin", "maintainer", "user"] as const) assert.equal(may(role).furnish, true, role);
+  assert.equal(may("user").runOffice, false);
 });
 
 test("without a line nobody knows how many are here, and what was on is lost, not on", () => {
@@ -61,7 +63,7 @@ test("what everybody in the office gets of me is said, also outside a talk", () 
 });
 
 test("that I hear nobody, that I am recorded, and where one may record", () => {
-  assert.deepEqual([state({ voice: { ...voice, headphonesOff: true } }).me.hearsNobody, state().me.hearsNobody], [true, false]);
+  assert.deepEqual([state({ me: { ...source({}).me, status: "do-not-disturb" } }).me.hearsNobody, state().me.hearsNobody], [true, false]);
   assert.deepEqual(state({ conversation: meeting, recording: { name: "Ann", mine: false } }).talk?.recording, { name: "Ann", mine: false });
   assert.deepEqual([state({ conversation: meeting }).may.record, state({ conversation: { ...meeting, kind: "proximity" } }).may.record, state().may.record], [true, false, false]);
 });
@@ -97,7 +99,7 @@ test("sharing is left out where the browser cannot do it", () => assert.equal(st
 
 test("the loudness of my mic is kept, because it comes on its own way", () => assert.equal(state({}, { ...EMPTY_STATE, settings: { ...EMPTY_STATE.settings, level: 0.4 } }).settings.level, 0.4));
 
-test("until the first picture of the office is there the list of people is not empty but unknown", () => {
+test("Due the first picture of the office is there the list of people is not empty but unknown", () => {
   assert.equal(state({ here: [], line: lost }).people.state, "offline");
   assert.equal(state({ here: [["s-ann", person("ann")]] }).people.state, "ready");
 });
@@ -118,4 +120,13 @@ test("the phone menu's walking intent reaches the room panel and ordinary entry 
 test("a projected owner still has a desk while fresh descriptors load", () => {
   assert.equal(state({ zones: [zone("mine", { kind: "private", ownerUsername: "me" })], myDeskZone: null }).me.hasDesk, true);
   assert.deepEqual(state({ line: lost }).desks, { state: "offline" });
+});
+
+test("the map signals 3D loading on the controls until the scene is painted or cancelled", () => {
+  const look = source().look;
+  const loading = state({ look: { ...look, view: "2d", loading3d: true } });
+  assert.equal(loading.map.loading3d, true);
+  for (const view of ["2d", "3d"] as const) {
+    assert.equal(state({ look: { ...look, view, loading3d: false } }, loading).map.loading3d, false);
+  }
 });

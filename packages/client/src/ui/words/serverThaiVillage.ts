@@ -1,7 +1,7 @@
 /** Fallback messages for an older screen that receives an English server response without a recognized village code. */
 const LIMIT = "หมู่บ้านนี้ใหญ่เกินขนาดที่แผนที่รองรับ";
-const FULL = "จำนวนของเกินกว่าที่แผนที่รองรับ";
-const MISSING = "ของชิ้นนี้ไม่ได้อยู่บนชั้นแล้ว";
+const FULL = "จำนวนสิ่งของเกินขีดจำกัดของแผนที่";
+const MISSING = "ไม่พบสิ่งของนี้บนชั้น";
 const CHANGED = "ออฟฟิศเปลี่ยนไปหลังจากดูตัวอย่าง กรุณาดูตัวอย่างใหม่";
 const DESK = "แผนที่ปลายทางไม่มีห้องสำหรับโต๊ะที่มีเจ้าของอยู่แล้ว";
 const BOOKING = "แผนที่ปลายทางไม่มีห้องประชุมที่จองไว้";
@@ -13,14 +13,14 @@ export const VILLAGE_THAI: Readonly<Record<string, string>> = {
   "The ten-team village could not be built.": "สร้างผังหมู่บ้าน 10 ทีมไม่ได้",
   "Choose a saved office layout before restoring it.": "เลือกผังออฟฟิศที่เก็บไว้ก่อนยืนยันใช้ผังนั้น",
   "This saved office layout is no longer available.": "ผังออฟฟิศที่เก็บไว้นี้เปิดใช้ไม่ได้แล้ว",
-  "This office has reached its limit of 12 layout changes in 24 hours. Try again later.": "ออฟฟิศนี้เปลี่ยนผังครบ 12 ครั้งใน 24 ชั่วโมงแล้ว ลองใหม่ภายหลัง",
+  "This office has reached its limit of 12 layout changes in 24 hours. Try again later.": "ออฟฟิศนี้เปลี่ยนผังครบ 12 ครั้งใน 24 ชั่วโมงแล้ว โปรดลองอีกครั้งภายหลัง",
   "This work belongs to the other office layout.": "งานนี้เป็นของแผนที่อีกแบบหนึ่ง",
   "The saved work has an invalid layout kind.": "งานที่บันทึกไว้ระบุชนิดแผนที่ไม่ถูกต้อง",
   "Office layout type is invalid.": "ชนิดแผนที่ออฟฟิศไม่ถูกต้อง",
   "This office has reached its limit of 12 village entries in 24 hours. Try again later.": "ออฟฟิศนี้เข้าใช้หมู่บ้านครบ 12 ครั้งใน 24 ชั่วโมงแล้ว กรุณาลองใหม่ภายหลัง",
   "Check the office and preview again.": "ตรวจสอบออฟฟิศแล้วดูตัวอย่างอีกครั้ง",
   "Sign in to manage an office.": "เข้าสู่ระบบเพื่อจัดการออฟฟิศ",
-  "Please wait a moment and try again.": "รอสักครู่แล้วลองอีกครั้ง",
+  "Please wait a moment and try again.": "กรุณารอสักครู่แล้วลองอีกครั้ง",
   "The office could not be checked. Open it again.": "ตรวจสอบออฟฟิศไม่ได้ กรุณาเปิดอีกครั้ง",
   "Editing is disabled for now.": "ปิดการแก้ไขไว้ชั่วคราว",
   "This office is not using its village.": "ออฟฟิศนี้ไม่ได้ใช้แผนที่หมู่บ้านอยู่",
@@ -38,7 +38,7 @@ export const VILLAGE_THAI: Readonly<Record<string, string>> = {
   "An occupied desk has no matching room in the other office.": DESK,
   "A booked meeting room cannot be carried over.": BOOKING,
   "A booked meeting would no longer fit its room.": "ห้องปลายทางมีที่นั่งไม่พอสำหรับการประชุมที่จองไว้",
-  "The office is changing. Reload and try again.": "กำลังเปลี่ยนแปลงออฟฟิศ โหลดใหม่แล้วลองอีกครั้ง",
+  "The office is changing. Reload and try again.": "ข้อมูลออฟฟิศกำลังเปลี่ยนแปลง โปรดโหลดหน้าใหม่",
   "The destination has too many objects.": FULL,
   "This shelf item is no longer available.": MISSING,
   "The office has too many objects.": FULL,

@@ -1,3 +1,4 @@
+import { doublePressTravel } from "../controls/doublePressTravel";
 import { personSettings } from "../../settings/browserSettings";
 import type { Offset, FreeBox } from "../controls/freeMiddle";
 import { Map2dFollowFraming } from "./map2dFollowFraming";
@@ -37,6 +38,7 @@ import {
   type ScreenPoint,
 } from "./map2dProjection";
 import type { DomeEntry } from "../proximityGroupShape";
+import { proximityDomeRooms } from "../proximityDomeRooms";
 import { drawMap2dProximityDomes } from "./map2dProximityDome";
 import { drawMap2dSceneOverlay } from "./map2dSceneOverlay";
 import { personOnScreen } from "./map2dVisiblePeople";
@@ -196,7 +198,10 @@ export class Map2dRenderer {
     }
     if (!pointer || pointer.id !== event.pointerId || !state?.visible) return;
     const point = this.point(event);
-    pointer.dragged ||= isMap2dDrag(pointer.start, point);
+    if (!pointer.dragged && isMap2dDrag(pointer.start, point)) {
+      pointer.dragged = true;
+      if (!state.editProps) this.canvas.style.cursor = "grabbing";
+    }
     if (pointer.marquee) {
       pointer.marquee = point;
       pointer.previous = point;
@@ -224,11 +229,14 @@ export class Map2dRenderer {
       this.changes.invalidate();
     }
   };
+  private readonly travelPress = doublePressTravel();
   private readonly pointerUp = (event: PointerEvent): void => {
     const pointer = this.pointer;
     if (!pointer || pointer.id !== event.pointerId) return;
     this.pointer = null;
     if (this.state?.editProps) this.changes.invalidate();
+    this.canvas.style.cursor = "";
+    if (pointer.button !== 0 || pointer.dragged || this.state?.editProps) this.travelPress.reset();
     if (pointer.button !== 0) return;
     const state = this.state;
     const point = this.point(event);
@@ -242,7 +250,7 @@ export class Map2dRenderer {
       this.listener.editMove?.(pointer.moveProp.id, pointer.moveProp.target, { x: event.clientX, y: event.clientY });
       return;
     }
-    if (pointer.dragged || isMap2dDrag(pointer.start, point) || !state?.visible) return;
+    if (pointer.dragged || isMap2dDrag(pointer.start, point) || !state?.visible) return this.travelPress.reset();
     if (state.editProps) {
       this.listener.editClick?.(screenToGround(this.projection, point), this.propAt(point), event.shiftKey, { x: event.clientX, y: event.clientY });
       return;
@@ -255,13 +263,14 @@ export class Map2dRenderer {
       this.names,
     );
     if (playerId) {
+      this.travelPress.reset();
       this.listener.selectPlayer(playerId, event.clientX, event.clientY);
       return;
     }
     const world = screenToGround(this.projection, point);
     if (
       Math.abs(world.x) <= state.widthM / 2 &&
-      Math.abs(world.z) <= state.depthM / 2
+      Math.abs(world.z) <= state.depthM / 2 && this.travelPress.accept(event)
     )
       this.listener.walk(world);
   };
@@ -269,6 +278,8 @@ export class Map2dRenderer {
   private readonly pointerCancel = (event: PointerEvent): void => {
     if (this.pointer?.id === event.pointerId) {
       this.pointer = null;
+      this.canvas.style.cursor = "";
+      this.travelPress.reset();
       this.hoverWorld = null;
       this.changes.invalidate();
     }
@@ -360,6 +371,8 @@ export class Map2dRenderer {
       if (this.doorAnimationFrame) cancelAnimationFrame(this.doorAnimationFrame);
       this.doorAnimationFrame = 0;
       this.pointer = null;
+      this.canvas.style.cursor = "";
+      this.travelPress.reset();
       this.changes.invalidate();
       return;
     }
@@ -370,11 +383,11 @@ export class Map2dRenderer {
     const petsChanged = updateMap2dPets(this.pets, this.playerFrames.players, state.deltaS, this.projection.heightAt) && state.presentation !== "simplified";
     const p = this.projection, shownPxPerM = p.pxPerM;
     writeMap2dFollowProjection(p, state.projection, Boolean(state.following),
-      state.localId ? this.playerFrames.players.get(state.localId) : undefined, state.aside);
+      state.localId ? this.playerFrames.players.get(state.localId) : undefined);
     if (state.view === "2d") this.restZoom(state, shownPxPerM);
     const local = state.localId ? this.playerFrames.players.get(state.localId) : undefined;
-    if (state.view === "2d" && state.following && !state.editing && state.freeBox && local) {
-      this.followFraming.frame(p, state.freeBox, local, this.playerFrames.players, state.localId, state.focusSessionIds, nameScale(), this.framingContext);
+    if (state.view === "2d" && state.following && !state.editing && local) {
+      this.followFraming.frame(p, { left: 0, top: 0, right: p.widthPx, bottom: p.heightPx }, local, this.playerFrames.players, state.localId, state.focusSessionIds, nameScale(), this.framingContext);
     }
     this.resizeCanvas();
     const sceneChanged = this.changes.update(
@@ -462,7 +475,7 @@ export class Map2dRenderer {
     }
     const visibleProps = movingVehicleProps.length ? [...this.scenery, ...movingVehicleProps] : this.scenery;
     this.drawBackground(ctx, p, state);
-    if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes);
+    if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes, proximityDomeRooms(state.layout));
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
     const signs = placeMap2dRoomSigns(ctx, p, state.layout), ownUsername = state.localId ? this.playerFrames.players.get(state.localId)?.username : undefined;
     const villageSigns = state.layout ? placeVillageSigns(ctx, p, state.layout, ownUsername) : [];
@@ -525,6 +538,23 @@ export class Map2dRenderer {
     // Sharp floors at play zoom: full-resolution tiles over the capped whole-map bitmap (map2dDetailTiles.ts).
     if (this.staticLayout && state.presentation !== "simplified" && p.pxPerM > this.staticLayer.bitmapPxPerM * 1.25
         && this.detailTiles.draw(ctx, p, this.staticLayout, this.staticLayer.contentKey, state.nowMs)) this.detailTilesPending = true;
+  }
+  enableSnapshots(queue: Parameters<AvatarPortraits["enableSnapshots"]>[0]): void {
+    this.portraits.enableSnapshots(queue);
+  }
+  /** Cancel captured input and auxiliary drawing before another renderer takes over. */
+  suspend(): void {
+    const pointer = this.pointer;
+    // Leave the last frame visible until WebGL has submitted its first frame.
+    if (this.state) this.state = { ...this.state, visible: false };
+    if (this.doorAnimationFrame) cancelAnimationFrame(this.doorAnimationFrame);
+    this.doorAnimationFrame = 0;
+    this.changes.invalidate();
+    this.pointer = null;
+    this.canvas.style.cursor = "";
+    this.travelPress.reset();
+    this.hoverWorld = null;
+    if (pointer && this.canvas.hasPointerCapture?.(pointer.id)) this.canvas.releasePointerCapture(pointer.id);
   }
   dispose(): void {
     if (this.doorAnimationFrame) cancelAnimationFrame(this.doorAnimationFrame);

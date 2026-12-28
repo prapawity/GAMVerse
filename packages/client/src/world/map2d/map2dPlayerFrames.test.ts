@@ -54,26 +54,27 @@ test("a thing in the hand and the course of a gesture reach the picture", () => 
   assert.deepEqual({ thing: frames.players.get("alice")?.thing, gesture: frames.players.get("alice")?.gesture }, { thing: "coffee", gesture: { id: "drink", elapsedS: 0.4 } });
 });
 
-test("an arriving rider stays seated while rolling and stands on the same spot", () => {
+test("an arriving horse rider strides while travelling and stands on the same spot", () => {
   const frames = new Map2dPlayerFrames();
-  const rider = { x: 0, z: 0, rotation: 0, displayName: "Alice", username: "alice", rollingChair: true };
+  const rider = { x: 0, z: 0, rotation: 0, displayName: "Alice", username: "alice", ridingHorse: true };
   const targets = new Map([["rider", rider]]);
   const update = () => frames.update(targets, "someone-else", DELTA_S);
   update();
   const seen = frames.players.get("rider")!;
-  assert.equal(seen.visual.motion, "seated");
+  assert.equal(seen.visual.motion, "riding");
   rider.z = 2;
   update();
   assert.ok(seen.z > 0);
-  assert.deepEqual(seen.visual, { motion: "seated", stridePhaseRad: 0 });
+  assert.equal(seen.visual.motion, "riding");
+  assert.ok(seen.visual.stridePhaseRad > 0);
   for (let i = 0; i < 180; i++) update();
-  rider.rollingChair = false;
+  rider.ridingHorse = false;
   assert.equal(update(), true);
-  assert.equal(seen.rollingChair, false);
+  assert.equal(seen.ridingHorse, false);
   assert.equal(seen.visual.motion, "idle");
   assert.equal(update(), false);
-  rider.rollingChair = true;
+  rider.ridingHorse = true;
   assert.equal(update(), true);
-  assert.equal(seen.rollingChair, true);
+  assert.equal(seen.ridingHorse, true);
   assert.equal(seen.z, 2);
 });

@@ -1,0 +1,28 @@
+/* Shared compact rows inside the office social panels. */
+.f-people-search { flex: none; min-width: 0; }
+.f-people-search > .k-field { width: 100%; }
+.f-frame .k-panel:has(.f-people-search, .f-place, .f-compact-booking) > .k-panel-body { gap: var(--s2); }
+.f-frame .k-panel:has(.f-people-search) .k-row { padding: var(--s2); gap: var(--s2); min-height: var(--target); border-color: transparent; background: transparent; }
+.f-frame .k-panel:has(.f-people-search) :is(.k-opened-row, .k-closed-row) { border-radius: var(--round); }
+.f-frame .k-panel:has(.f-people-search) .k-opened-row { background: var(--glass-sheen), var(--glass-paper); border: 1px solid var(--line); }
+.f-frame .k-panel:has(.f-people-search) .k-row-more { padding: var(--s2); gap: var(--s2); }
+.f-person-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.f-person-actions > .is-wide { flex: 1 0 100%; }
+.f-person-actions > .k-tool-button { flex: none; }
+.f-frame .f-place { gap: var(--s2); padding: var(--s2); border-bottom: 1px solid var(--line); }
+.f-frame .f-place strong { font-size: var(--t-text); }
+.f-frame .f-place > .k-tool-button { flex: none; }
+.f-frame .f-booking-selected { padding: var(--s2); gap: var(--s1); background: var(--glass-sheen), var(--glass-paper); }
+.f-frame .f-compact-booking { gap: var(--s2); }
+.f-room-timeline { min-width: 0; }
+.f-room-timeline > summary { min-height: var(--target); padding-block: var(--s2); cursor: pointer; font-weight: 600; }
+.f-room-timeline > .f-hours { margin-top: var(--s3); }
+.f-frame .f-room-timeline .f-room { margin-top: var(--s2); }
+.f-frame .f-booking-selected { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); }
+.f-frame .f-booking-selected details[open] { flex-basis: 100%; }
+.f-frame .f-room-timeline .f-room-head { gap: var(--s1); }
+.f-frame .k-panel > header:has(.f-people-search) h2 { flex: none; }
+.f-frame .k-panel > header .f-people-search { flex: 1 1 0; }
+
+.f-frame .f-activity-entry { cursor: default; }
+.f-frame .f-activity-entry:hover { background: transparent; }

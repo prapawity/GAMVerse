@@ -9,7 +9,7 @@ const booking = { room: "booked room & B", title: "Planning", place: "Meeting ro
 
 test("the English invitation names the title, absolute day, start, end and booked room with a members-only link", () => {
   const text = invitationText(booking, "en", origin, officeId);
-  assert.equal(text, ["Planning", "Monday, 28 December 2026 11:30 to 12:30", "Meeting room B", createMeetingRoomUrl(origin, officeId, booking.room), "This link works only for members of this office"].join("\n"));
+  assert.equal(text, ["Planning", "Monday, 28 December 2026 11:30 to 12:30", "Meeting room B", createMeetingRoomUrl(origin, officeId, booking.room), "Only office members can use this link."].join("\n"));
   const url = new URL(text.split("\n")[3]);
   assert.equal(url.searchParams.get("room"), booking.room);
   assert.deepEqual([...url.searchParams.keys()], ["room"], "a booked-room destination contains no membership or media token");

@@ -12,7 +12,7 @@ test("a member's display name comes before the sign-in name and role, with both 
   const { MemberName } = await import("./ManageOfficeDialog");
   const render = (person: ManagedMember) => renderToStaticMarkup(React.createElement(MemberName, { member: person }));
   const named = { ...member("admin"), displayName: "มานี" };
-  assert.match(render(named), /<strong>มานี<\/strong><small>Sign-in name: bob<\/small><small>Admin<\/small>/);
+  assert.match(render(named), /<strong>มานี<\/strong><small>Username bob<\/small><small>Office admin<\/small>/);
   assert.equal(memberIdentity(named).label, "มานี (bob)");
   assert.equal(memberIdentity({ ...named, username: "alice" }).label, "มานี (alice)");
   for (const displayName of [undefined, "  ", "bob"]) {
@@ -34,12 +34,12 @@ test("only the owner and maintainers can hand an office over; admins remove memb
 
 test("removing somebody says that open links have to be sent again", () => {
   assert.equal(removalNotice("bob", 0), "bob was removed.");
-  assert.equal(removalNotice("bob", 1), "bob was removed. 1 open link or invitation to this office no longer works, so that bob cannot come back with it. Send a new one to people who have not joined yet.");
-  assert.equal(removalNotice("bob", 3), "bob was removed. 3 open links and invitations to this office no longer work, so that bob cannot come back with one. Send new ones to people who have not joined yet.");
+  assert.equal(removalNotice("bob", 1), "bob was removed. 1 link or invitation revoked to prevent bob from rejoining. Resend invitations to pending members.");
+  assert.equal(removalNotice("bob", 3), "bob was removed. 3 links and invitations revoked to prevent bob from rejoining. Resend invitations to pending members.");
 });
 
 test("people are told the periods the server uses", () => {
-  assert.match(deleteOfficeText(), new RegExp(`bring it back with everything in it for ${DELETED_OFFICE_UNDO_DAYS} days;`));
+  assert.match(deleteOfficeText(), new RegExp(`Restore within ${DELETED_OFFICE_UNDO_DAYS} days before permanent deletion\\.`));
   assert.match(versionsKeptText(), new RegExp(`the last ${DAILY_REVISION_DAYS} days\\.$`));
 });
 
@@ -47,11 +47,11 @@ test("a version says what it holds", () => {
   const version = { id: "1", kind: "props", itemCount: 2588, replacedBy: "bob", replacedAt: "" } as const;
   assert.equal(versionTitle(version), "Furniture, 2,588 items");
   assert.equal(versionTitle({ ...version, kind: "map", itemCount: 1 }), "Map, 1 room");
-  assert.match(versionQuestion(version), /^Put it back/);
+  assert.match(versionQuestion(version), /^Restore this version/);
   assert.equal(versionOrigin(version, "Dec 25"), "Dec 25, before a change by bob");
   const kept = { ...version, kind: "map", setAside: true } as const;
-  assert.equal(versionOrigin(kept, "Dec 25"), "Kept by bob, Dec 25. Not used yet.");
-  assert.match(versionQuestion(kept), /^Use this version/, "it was never there, so nothing is put back");
+  assert.equal(versionOrigin(kept, "Dec 25"), "Saved by bob at Dec 25. Not applied.");
+  assert.match(versionQuestion(kept), /^Apply this version/, "it was never there, so nothing is put back");
 });
 
 test("requests send JSON, accept an empty answer and show the server's reason", async () => {
@@ -65,12 +65,12 @@ test("requests send JSON, accept an empty answer and show the server's reason", 
 });
 
 test("the question before deleting names who is inside, and an unknown answer is not nobody", () => {
-  assert.equal(insideText([]), "Nobody is inside right now.");
-  assert.equal(insideText(["มานี"]), "มานี is inside now and has to leave.");
-  assert.equal(insideText(["A", "B"]), "A and B are inside now and have to leave.");
-  assert.equal(insideText(["A", "B", "C", "D", "E", "F"]), "A, B, C, D, E and F are inside now and have to leave.");
-  assert.equal(insideText(["A", "B", "C", "D", "E", "F", "G"]), "A, B, C, D, E and 2 others are inside now and have to leave.");
-  assert.match(insideText(null), /not known who is inside/);
+  assert.equal(insideText([]), "No current occupants.");
+  assert.equal(insideText(["มานี"]), "มานี is in the office and will be removed.");
+  assert.equal(insideText(["A", "B"]), "A and B are in the office and will be removed.");
+  assert.equal(insideText(["A", "B", "C", "D", "E", "F"]), "A, B, C, D, E and F are in the office and will be removed.");
+  assert.equal(insideText(["A", "B", "C", "D", "E", "F", "G"]), "A, B, C, D, E and 2 others are in the office and will be removed.");
+  assert.match(insideText(null), /Current occupants are unknown/);
 });
 
 test("the typed name counts with other capitals and spaces, but not another name", () => {

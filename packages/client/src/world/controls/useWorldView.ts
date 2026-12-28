@@ -21,7 +21,7 @@ type Scene = typeof import("../WorldCanvas");
 export type WorldView = ReturnType<typeof useWorldView>;
 
 /** The map owns the view choice, even while the optional renderer is on the way. */
-export function useWorldView(props: WorldProps) {
+export function useWorldView(props: WorldProps, paintedScene: boolean) {
   const {
     activeRoomKey,
     cameraRoomKey = activeRoomKey,
@@ -118,9 +118,10 @@ export function useWorldView(props: WorldProps) {
   };
   const isMap2d = cameraState.view === "2d",
     behindMe = cameraState.following && cameraState.followFacing;
+  const loading3d = !webglUnavailable && (progress === "loading" || (progress === null && !isMap2d && !paintedScene));
   useEffect(() => {
-    onLookChange?.({ view: cameraState.view, behindMe, has3d: !webglUnavailable });
-  }, [cameraState.view, behindMe, webglUnavailable, onLookChange]);
+    onLookChange?.({ view: cameraState.view, behindMe, loading3d, has3d: !webglUnavailable });
+  }, [cameraState.view, behindMe, loading3d, webglUnavailable, onLookChange]);
 
   useLayoutEffect(() => {
     cameraYawRef.current = MAP2D_SCREEN_YAW_RAD;
@@ -143,10 +144,9 @@ export function useWorldView(props: WorldProps) {
       },
       show: (view) => show(view),
       openToys() {
-        // Toys are used through one's own eyes. Use the same transition as V.
-        if (cameraStateRef.current.view !== "3d" || current.current.buildMode || current.current.mapEditMode || current.current.appPaused) return;
-        if (cameraStateRef.current.mode !== "fpp") toggleCameraView();
-        if (cameraStateRef.current.mode === "fpp") firstPersonStateRef.current.setToyBox(true);
+        // Inventory belongs to the existing first-person view.
+        if (cameraStateRef.current.mode !== "fpp" || current.current.buildMode || current.current.mapEditMode || current.current.appPaused) return;
+        firstPersonStateRef.current.setToyBox(true);
       },
       zoom(step) {
         if (cameraStateRef.current.mode === "fpp") {

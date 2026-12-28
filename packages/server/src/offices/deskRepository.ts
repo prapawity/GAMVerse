@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from "pg";
-import { projectDeskOwners, readRoomLayout, type OfficeDesk, type RoomLayout } from "@gammyverse/shared";
+import { projectDeskOwners, readRoomLayout, type OfficeDesk, type OfficeDeskSnapshot, type RoomLayout } from "@gammyverse/shared";
 import { database } from "../infra/db.js";
 
 const ACCESS_DENIED_LABEL = "Office not found or access denied.";
@@ -18,14 +18,17 @@ type MapRow = MapVersionRow & { config: unknown };
  * The version that a map draft is saved against counts only the saves: an owner of a desk is no change of the map.
  */
 export const desksVersionOf = (row: MapVersionRow | undefined) => (row?.config_version ?? 1) + (row?.desks_version ?? 0);
-export async function assertDeskMembership(client: Queryable, officeId: string, username: string, maintainer = false, requireMapEditor = false) {
+async function hasDeskMembership(client: Queryable, officeId: string, username: string, maintainer = false, requireMapEditor = false) {
   const result = await client.query(
     `SELECT 1 FROM app_offices offices LEFT JOIN app_office_memberships members
      ON members.office_id = offices.id AND members.username = $2
      WHERE offices.id = $1 AND offices.archived_at IS NULL
        AND (offices.owner_username = $2 OR members.username IS NOT NULL OR $3::boolean)
        AND (NOT $4::boolean OR $3::boolean OR offices.owner_username = $2 OR members.role = 'admin')`, [officeId, username, maintainer, requireMapEditor]);
-  if (!result.rowCount) throw new Error(ACCESS_DENIED_LABEL);
+  return Boolean(result.rowCount);
+}
+export async function assertDeskMembership(client: Queryable, officeId: string, username: string, maintainer = false, requireMapEditor = false) {
+  if (!await hasDeskMembership(client, officeId, username, maintainer, requireMapEditor)) throw new Error(ACCESS_DENIED_LABEL);
 }
 export async function readOfficeDesks(client: Queryable, officeId: string): Promise<OfficeDesk[]> {
   const result = await client.query<DeskRow>(
@@ -70,16 +73,17 @@ export async function persistDeskProjection(client: Queryable, officeId: string,
 export class DeskRepository {
   constructor(private readonly store: Pool | null = database) {}
   private storage() { if (!this.store) throw new Error(DESK_STORAGE_REQUIRED_LABEL); return this.store; }
-  async list(username: string, officeId: string, maintainer = false) {
+  async list(username: string, officeId: string, maintainer = false): Promise<OfficeDeskSnapshot> {
     const client = await this.storage().connect();
     try {
       await client.query("BEGIN");
       await client.query("SELECT config_version FROM app_office_map_layouts WHERE office_id = $1 FOR SHARE", [officeId]);
       await assertDeskMembership(client, officeId, username, maintainer);
+      const canClaimDesk = !maintainer || await hasDeskMembership(client, officeId, username);
       const maps = await client.query<MapRow>("SELECT config_version, desks_version FROM app_office_map_layouts WHERE office_id = $1", [officeId]);
       const desks = await readPersonalOfficeDesks(client, officeId, username);
       await client.query("COMMIT");
-      return { desks, configVersion: desksVersionOf(maps.rows[0]) };
+      return { desks, configVersion: desksVersionOf(maps.rows[0]), canClaimDesk };
     } catch (error) { await client.query("ROLLBACK"); throw error; }
     finally { client.release(); }
   }

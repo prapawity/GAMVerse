@@ -14,18 +14,18 @@ test("the length of a way counts every corner from where the person stands", () 
   assert.equal(routeLengthM({ x: 0, z: 0 }, []), 0);
 });
 
-test("automatic chair choice counts accepted bends and keeps vehicles and visits unchanged", async () => {
+test("automatic horse choice counts accepted bends and keeps vehicles and visits unchanged", async () => {
   const { PlayerState } = await import("@gammyverse/shared");
-  const { createJourneyRoute, AUTO_CHAIR_ROUTE_MIN_M } = await import("./journeyRoute.js");
+  const { createJourneyRoute, AUTO_HORSE_ROUTE_MIN_M } = await import("./journeyRoute.js");
   for (const kind of ["place", "desk", "seat", "person", "room"] as const) {
     const player = new PlayerState();
     player.x = 0; player.z = 0;
     const aim = kind === "place" ? { kind, at: { x: 0, z: 0 } } : kind === "seat" ? { kind, seatId: "seat" } : kind === "person" ? { kind, sessionId: "bob" } : { kind, zoneId: "room" };
     const points = [{ x: 6, z: 0 }, { x: 6, z: 6 }, { x: 0, z: 6 }];
     const route = createJourneyRoute(player, points, 4.2, aim);
-    assert.equal(AUTO_CHAIR_ROUTE_MIN_M, 12);
-    assert.equal(player.rollingChair, ["place", "desk", "seat"].includes(kind));
-    assert.ok(Math.abs(route.speedMps - (player.rollingChair ? 12.6 : 6.3)) < 1e-9);
+    assert.equal(AUTO_HORSE_ROUTE_MIN_M, 12);
+    assert.equal(player.ridingHorse, true);
+    assert.ok(Math.abs(route.speedMps - (player.ridingHorse ? 12.6 : 6.3)) < 1e-9);
     player.vehicleId = "car";
     const driving = createJourneyRoute(player, points, 4.2, aim);
     assert.equal(player.rollingChair, false);

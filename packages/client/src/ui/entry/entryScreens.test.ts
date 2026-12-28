@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { withDisplayName, withUsername, NO_NAMES, usernameLooksWrong } from "./nameEntry";
 import { officeEntryView } from "./officeEntryView";
 import { invitationSentence, readInvitationView } from "./invitation";
-import { forgottenPasswordText, passwordProblem, readResetLink, signOtherPersonOut, stepToSignIn, whoCanHelp } from "./newPassword";
+import { requestRecovery, passwordProblem, readResetLink, signOtherPersonOut, stepToSignIn } from "./newPassword";
 import { sayer } from "../words/words";
 import { ENTRY_NOTICES, noticeAfterLoss, noticeWords } from "./entryNotice";
 
@@ -70,7 +70,7 @@ test("every notice says what happened and what to do, stays until it is closed, 
     assert.ok(html.includes(what) && html.includes(next), kind);
     assert.match(html, />OK<.*<\/button>/);
   }
-  assert.match(draw(React.createElement(EntryNoticeBox, { notice: { kind: "notInvited", copy: "Please invite me" }, onClose() {} })), /Please invite me.*Copy the message/);
+  assert.match(draw(React.createElement(EntryNoticeBox, { notice: { kind: "notInvited", copy: "Please invite me" }, onClose() {} })), /Please invite me.*Copy invitation request/);
 });
 
 test("somebody who was inside reads that they were removed; a refused first entry keeps the reason of the server", () => {
@@ -85,8 +85,8 @@ test("waiting says when it is slow and has a button after a failure", async () =
   const { EntryWait } = await import("./EntryWait");
   const wait = (state: Parameters<typeof EntryWait>[0]["state"]) => draw(React.createElement(EntryWait, { label: "Opening your account…", state, onTryNow() {} }));
   assert.doesNotMatch(wait({ phase: "loading", slow: false }), /button|longer/);
-  assert.match(wait({ phase: "loading", slow: true }), /takes longer than usual/);
-  assert.match(wait({ phase: "trouble", text: "GAMVerse is not answering.", trying: false }), /Trying again by itself\..*<button[^>]*>.*Try again.*<\/button>/);
+  assert.match(wait({ phase: "loading", slow: true }), /Taking longer than usual/);
+  assert.match(wait({ phase: "trouble", text: "GAMVerse is not answering.", trying: false }), /Retrying automatically\..*<button[^>]*>.*Retry.*<\/button>/);
 });
 
 test("before the first entry there is a way back after 5 seconds and after every failure, and never an empty text", () => {
@@ -105,29 +105,33 @@ test("an invitation names the office and the person, and a strange answer is no 
   const page = (invitation: Parameters<typeof InvitationAnswer>[0]["invitation"]) => draw(React.createElement(InvitationAnswer, { invitation, onSignIn() {}, children: (sentence: string) => React.createElement("form", null, sentence) }));
   assert.match(page({ valid: true, officeName: "Garden House", inviterName: null }), /<form>You are invited to Garden House\.<\/form>/);
   assert.doesNotMatch(page({ valid: false }), /<form/);
-  assert.match(page({ valid: false }), /no longer works.*Ask the person who invited you.*<button[^>]*>.*Sign in.*<\/button>/);
+  assert.match(page({ valid: false }), /Invitation unavailable.*Request a new link from the sender.*<button[^>]*>.*Sign in.*<\/button>/);
   const link = { kind: "join", token: "t" } as const;
   assert.deepEqual(await readInvitationView("", link, answering(Response.json({ valid: false }))), { valid: false });
-  await assert.rejects(readInvitationView("", link, answering(Response.json({ hello: 1 }))), /Could not look at your invitation/);
+  await assert.rejects(readInvitationView("", link, answering(Response.json({ hello: 1 }))), /Unable to verify the invitation/);
 });
 
-test("a link for a new password is checked first, and the page for help gives a message to send", async () => {
+test("a link for a new password is checked first, and recovery submits a request without returning a link", async () => {
   assert.deepEqual(await readResetLink("", "t", answering(Response.json({ valid: true, username: "somsri" }))), { username: "somsri" });
   assert.equal(await readResetLink("", "t", answering(Response.json({ valid: false }))), null);
-  await assert.rejects(readResetLink("", "t", answering(Response.json({}))), /Could not check this link/);
-  assert.match(passwordProblem("short")!, /too short.*at least 8/);
+  await assert.rejects(readResetLink("", "t", answering(Response.json({}))), /Unable to verify this link/);
+  assert.match(passwordProblem("short")!, /at least 8/);
   assert.equal(passwordProblem("long-enough"), null);
-  assert.match(passwordProblem("x".repeat(129))!, /too long.*at most 128/);
-  assert.equal(forgottenPasswordText(" somsri "), "I forgot my password for GAMVerse. My sign-in name is somsri. Please make me a link for a new password.");
-  assert.doesNotMatch(forgottenPasswordText(""), /sign-in name/);
-  assert.equal(whoCanHelp("มานี 081"), "Ask มานี 081.");
-  assert.match(whoCanHelp(null), /looks after GAMVerse/);
+  assert.match(passwordProblem("x".repeat(129))!, /no more than 128/);
+  await requestRecovery("", "somsri", async (url, init) => {
+    assert.equal(url, "/auth/password/recovery-requests");
+    assert.equal(init?.method, "POST");
+    assert.deepEqual(JSON.parse(String(init?.body)), { username: "somsri" });
+    return Response.json({ ok: true }, { status: 202 });
+  });
   const { ForgotPasswordPage } = await import("./ForgotPasswordPage");
   const help = draw(React.createElement(ForgotPasswordPage, { endpoint: "", username: "", onBack() {} }));
   assert.doesNotMatch(help, /who invited you|You get a link/);
-  assert.match(help, /Only a system maintainer can make a password reset link/);
+  assert.match(help, /Request password reset/);
+  assert.doesNotMatch(help, /Copy the message/);
+  assert.match(help, /aria-label="Back to sign in"/);
   assert.doesNotMatch(sayer("th")("pass.askSomebody"), /เชิญ/);
-  assert.match(sayer("th")("pass.how"), /เฉพาะผู้ดูแลระบบ/);
+  assert.match(sayer("th")("pass.askSomebody"), /ผู้ดูแลระบบ/);
 });
 
 test("a page under its cover cannot be operated, and is free again without it", async () => {
@@ -142,19 +146,19 @@ test("after a reset the sign-in form opens only when nobody else is signed in in
   assert.deepEqual(await here(Response.json({ error: "x" }, { status: 401 })), { step: "signIn" });
   assert.deepEqual(await here(Response.json({ user: { username: "gil" } })), { step: "signIn" });
   assert.deepEqual(await here(Response.json({ user: { username: "ann" } })), { step: "otherPerson", username: "ann" });
-  assert.match(JSON.stringify(await here(new Response("<html>", { status: 502 }))), /"problem".*not answering/);
+  assert.match(JSON.stringify(await here(new Response("<html>", { status: 502 }))), /"problem".*not responding/);
   assert.deepEqual(await signOtherPersonOut("", answering(new Response(null, { status: 204 }))), { step: "signIn" });
-  assert.match(JSON.stringify(await signOtherPersonOut("", answering(new Response("", { status: 500 })))), /"problem".*Could not sign the other person out/);
+  assert.match(JSON.stringify(await signOtherPersonOut("", answering(new Response("", { status: 500 })))), /"problem".*Unable to sign out the current account/);
 });
 
 test("the pages behind a link for a new password say how it ended and what to press", async () => {
   const { DeadResetLink, PasswordSaved } = await import("./PasswordResetPage"), { PasswordChanged } = await import("./PasswordChanged");
-  assert.match(draw(React.createElement(DeadResetLink, { onForgot() {}, onSignIn() {} })), /no longer works.*Ask for a new link.*Sign in/);
+  assert.match(draw(React.createElement(DeadResetLink, { onForgot() {}, onSignIn() {} })), /Link unavailable.*Request a new link.*Sign in/);
   const saved = (first?: Parameters<typeof PasswordSaved>[0]["first"]) => draw(React.createElement(PasswordSaved, { endpoint: "", username: "gil", first, onSignIn() {}, onStay() {} }));
-  assert.match(saved(), /Your new password is saved.*>Sign in<.*<\/button>/);
-  assert.match(saved({ step: "otherPerson", username: "ann" }), /ann is still signed in in this browser\..*Sign ann out and go on<.*Stay signed in as ann</);
+  assert.match(saved(), /Password saved.*>Sign in<.*<\/button>/);
+  assert.match(saved({ step: "otherPerson", username: "ann" }), /ann is still signed in on this browser\..*Sign out ann to continue<.*Stay signed in as ann</);
   assert.match(saved({ step: "problem", text: "GAMVerse is not answering." }), /role="alert">.*GAMVerse is not answering\..*>Sign in</);
-  assert.match(draw(React.createElement(PasswordChanged, { onClose() {} })), /role="status">Your new password is saved\. Your other devices.*>Done</);
+  assert.match(draw(React.createElement(PasswordChanged, { onClose() {} })), /role="status">Password saved\. Other devices.*>Done</);
 });
 
 test("after a question the keyboard goes on at the button that asked, or at the one that took its place", async () => {
@@ -169,23 +173,26 @@ test("after a question the keyboard goes on at the button that asked, or at the 
 test("the settings do not speak of 'this page' where they mean the way in", async () => {
   const { SettingsWindow } = await import("../settings/SettingsWindow"), nothing = () => {}, onOff = { on: false, change: nothing };
   const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, micOn: false, micInUse: () => null, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const;
-  const html = draw(React.createElement(SettingsWindow, { part: "screen", onPart: nothing, idle: onOff, power: onOff, skipWayIn: onOff, devices, account: null, onClose: nothing }));
-  assert.match(html, /Go straight into the office, without the page that tries mic and camera/);
-  assert.doesNotMatch(html, /Without this page/);
+  const html = draw(React.createElement(SettingsWindow, { part: "screen", onPart: nothing, idle: onOff, power: onOff, skipWayIn: onOff, devices, onClose: nothing }));
+  assert.match(html, /Enter without checking devices/);
+  assert.doesNotMatch(html, /Without this page|Sign-in|Profile/);
+  assert.equal(html.match(/role="tab"/g)?.length, 3);
 });
 
 test("the first figure page says why it cannot go on, until a figure is chosen", async () => {
   const { FirstFigure } = await import("../characters/FirstFigure"), { KENNEY_CHARACTER_IDS } = await import("@gammyverse/shared"), id = KENNEY_CHARACTER_IDS[0]!;
   const page = (chosen: typeof id | null) => draw(React.createElement(FirstFigure, { endpoint: "", shown: id, chosen, busy: false, error: null, maintainer: false, onChoose() {}, onGoOn() {} }));
-  assert.match(page(null), /aria-disabled="true"[^>]*>.*Choose a figure first/);
-  assert.doesNotMatch(page(id), /Choose a figure first/);
+  assert.match(page(null), /aria-disabled="true"[^>]*>.*Select a character/);
+  assert.doesNotMatch(page(id), /Select a character/);
 });
 
-test("the switch of the way in stands before the devices, where nobody has to scroll for it", async () => {
+test("prejoin offers private screen testing and device controls before entering", async () => {
   const { WayIn } = await import("./WayIn"), nothing = () => {};
   const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, micOn: false, micInUse: () => null, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const;
   const html = draw(React.createElement(WayIn, { office: "Garden House", devices, skip: false, busy: false, error: null, onSkip: nothing, onBack: nothing, onGo: nothing }));
-  assert.ok(html.indexOf("Go in at once next time") < html.indexOf("e-check"));
+  assert.match(html, /Test screen sharing/);
+  assert.match(html, /Skip future device checks/);
+  assert.doesNotMatch(html, /<video/);
   assert.doesNotMatch(html, /f-meter/, "no meter before the mic is open");
 });
 
@@ -193,10 +200,11 @@ test("the line to an office can be tried on the way in and in the settings, and 
   const { WayIn } = await import("./WayIn"), { SettingsWindow } = await import("../settings/SettingsWindow"), nothing = () => {}, off = { on: false, change: nothing };
   const devices = { camera: "", mic: "", speaker: "", background: "off", lessNoise: true, noiseFallback: false, micOn: false, micInUse: () => null, onDevice: async () => {}, onBackground: async () => {}, onLessNoise: nothing } as const, line = { place: { endpoint: "", officeId: "o" }, inTalk: false };
   const wayIn = (given: object) => draw(React.createElement(WayIn, { office: "Garden House", devices: { ...devices, ...given }, skip: false, busy: false, error: null, onSkip: nothing, onBack: nothing, onGo: nothing }));
-  const settings = draw(React.createElement(SettingsWindow, { part: "sound", onPart: nothing, idle: off, power: off, skipWayIn: off, devices: { ...devices, line }, account: null, onClose: nothing }));
-  assert.match(wayIn({ line }), /<button.*Test my connection/);
-  assert.match(settings, /<button.*Test my connection/);
-  assert.doesNotMatch(wayIn({}), /Test my connection/);
+  const settings = draw(React.createElement(SettingsWindow, { part: "sound", onPart: nothing, idle: off, power: off, skipWayIn: off, devices: { ...devices, line }, onClose: nothing }));
+  assert.match(wayIn({ line }), /<button.*Test connection/);
+  assert.match(settings, /<button.*Test connection/);
+  assert.doesNotMatch(settings, /way-in-display/);
+  assert.doesNotMatch(wayIn({}), /Test connection/);
 });
 
 test("a sign-in that ended by itself does not sound like signing out", () => {
@@ -205,7 +213,7 @@ test("a sign-in that ended by itself does not sound like signing out", () => {
 
 test("a blocked mic and a blocked camera are both told, with the way to allow them and a button to check again", async () => {
   const { DeviceProblems } = await import("../settings/DeviceProblems"), page = (mic: "blocked" | null, camera: "blocked" | "missing" | null) => draw(React.createElement(DeviceProblems, { faults: { mic, camera }, tries: 1, onAgain() {} }));
-  assert.match(page("blocked", "blocked"), /does not allow the mic.*does not allow the camera.*Press the lock beside the web address.*<button.*Check again/);
+  assert.match(page("blocked", "blocked"), /does not allow the mic.*does not allow the camera.*Allow microphone or camera access in browser site settings.*<button.*Check again/);
   assert.doesNotMatch(page("blocked", null), /does not allow the camera/);
   assert.doesNotMatch(page(null, "missing"), /Press the lock/);
 });
@@ -216,4 +224,17 @@ test("the reset-page logout notifies siblings only after a successful server ans
   assert.deepEqual(await signOtherPersonOut("", answering(new Response(null, { status: 204 })), notify), { step: "signIn" });
   assert.equal(notices, 1);
   await signOtherPersonOut("", answering(new Response(null, { status: 500 })), notify); assert.equal(notices, 1);
+});
+
+test("account menu shows identity once, routes sign-in actions together and keeps install conditional", async () => {
+  const { AccountDialog } = await import("../lobby/AccountDialog");
+  const nothing = () => {};
+  const menu = (canInstall: boolean) => draw(React.createElement(AccountDialog, {
+    part: "profile", onPart: nothing, endpoint: "", nickname: "Ava", username: "ava-user", maintainer: true, returned: null, onSaved: nothing, onStatus: nothing, onChanged: nothing, onReauth: nothing, onSignOut: nothing, onClose: nothing,
+    install: { canInstall, installed: false, promptInstall: async () => {} },
+  }));
+  assert.match(menu(false), /Profile.*Sign-in.*ava-user.*System maintainer.*Ava.*Sign out/s);
+  assert.match(menu(false), /aria-label="Close"/);
+  assert.doesNotMatch(menu(false), /Look after the system|Install as an app|Settings/);
+  assert.match(menu(true), /Install as an app/);
 });

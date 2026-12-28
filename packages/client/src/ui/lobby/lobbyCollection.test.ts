@@ -22,6 +22,6 @@ test("a number that is not known is never shown as 0", async () => {
   assert.equal(renderToStaticMarkup(React.createElement(CountChip, { total: null })), "");
   assert.match(renderToStaticMarkup(React.createElement(CountChip, { total: 0 })), />0</);
   const feedback = (known: boolean) => renderToStaticMarkup(React.createElement(LobbyCollectionFeedback, { loading: false, error: PLAIN_WORDS.away, known, retry() {} }));
-  assert.match(feedback(false), /Nothing is lost.*Trying again by itself.*Try again/);
-  assert.match(feedback(true), /The list below is from before/);
+  assert.match(feedback(false), /Retrying automatically.*Try again/);
+  assert.match(feedback(true), /Showing the last loaded list/);
 });

@@ -1,0 +1,38 @@
+.f-profile-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(48px, var(--target), 54px);
+  aspect-ratio: 1;
+  border: 0;
+  padding: var(--s1);
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+  background: var(--glass-sheen), var(--glass-bar);
+  color: var(--on-frame);
+  box-shadow: var(--glass-depth);
+}
+.f-profile-button .k-face { width: 100%; height: 100%; }
+.f-profile-button:hover, .f-profile-button[aria-expanded="true"] { background: var(--frame-3); outline: 2px solid var(--f-main); }
+.f-profile-button:focus-visible { outline: 3px solid var(--on-frame); box-shadow: 0 0 0 6px var(--frame); }
+.f-frame .f-media-dock .f-me > .is-state { width: 30px; height: 30px; }
+
+/* The profile trigger stays in the free map column, clear of the camera strip. */
+.f-over > .f-profile-button {
+  grid-area: 1 / 2;
+  place-self: start end;
+  margin: var(--s3);
+  z-index: 2;
+  -webkit-backdrop-filter: var(--glass-frost);
+  backdrop-filter: var(--glass-frost);
+}
+.f-over > .f-profile-button ~ .f-speech { margin-right: calc(54px + var(--s3)); }
+.f-over:has(.f-whole-map, .f-large) > .f-profile-button { margin-top: calc(4rem + var(--s4)); }
+.f-identity { display: flex; align-items: center; gap: var(--s3); padding: var(--s2); overflow-wrap: anywhere; }
+.f-identity p { color: var(--ink-2); }
+.f-profile-group { display: grid; gap: var(--s2); padding-block-start: var(--s3); border-top: var(--edge-w) solid var(--line); }
+.f-profile-group .k-btn .k-words { text-align: left; }
+
+/* Reserve a target in the shared-screen header even when its actions wrap. */
+.f-over:has(> .f-profile-button) .f-shared > header { padding-right: calc(54px + 2 * var(--s3)); }

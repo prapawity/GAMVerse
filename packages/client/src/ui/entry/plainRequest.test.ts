@@ -66,7 +66,7 @@ test("texts of the browser and the program never reach a person, our own sentenc
 const NOT_ON_SCREEN = ["entry/plainRequest.ts", "media/voiceRoomSession.ts"];
 test("no screen shows the text of an unknown error", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
-  const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !NOT_ON_SCREEN.includes(file));
+  const files = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !NOT_ON_SCREEN.includes(file.replaceAll("\\", "/")));
   assert.ok(files.length > 100, "the folder was found");
   const showing = files.filter((file) => /instanceof Error \? \w+\.message|as Error\)\.message|\(cause: Error\) =>|String\((cause|error)\)/.test(readFileSync(join(root, file), "utf8")));
   assert.deepEqual(showing, []);

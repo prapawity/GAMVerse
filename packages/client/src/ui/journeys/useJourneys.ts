@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { SIT_EVENT, STAND_EVENT, isSeatOffer, type Position, type SeatOffer } from "@gammyverse/shared";
+import { SIT_EVENT, STAND_EVENT, isSeatOffer, type JourneyAimKind, type Position, type SeatOffer } from "@gammyverse/shared";
 import { JourneyTracker } from "./journeyTracker";
 
 type JourneyRoom = { send(event: string, payload: unknown): void };
@@ -22,29 +22,31 @@ export function useJourneys({ room, letGoOfKeys }: JourneyOptions) {
     return () => clearTimeout(timer);
   }, [view, tracker, show]);
 
-  const receive = useCallback((payload: unknown) => { if (tracker.receive(payload)) show(); }, [tracker, show]);
+  const receive = useCallback((payload: unknown) => { const accepted = tracker.receive(payload); if (accepted) show(); return accepted; }, [tracker, show]);
   const reset = useCallback(() => { tracker.reset(); show(); setSeat(null); }, [tracker, show]);
 
   const commands = useMemo(() => {
     /** `send` gives the press its number; false when it could not be sent. */
-    const ask = (destination: Position | null, send: (requestId: string) => boolean, deskId?: string): boolean => {
+    const ask = (destination: Position | null, send: (requestId: string) => boolean, deskId?: string, aim?: JourneyAimKind): boolean => {
       const requestId = crypto.randomUUID();
-      if (!tracker.ask(requestId, destination, deskId)) return false;
+      if (!tracker.ask(requestId, destination, deskId, aim)) return false;
       letGoOfKeys();
       const sent = send(requestId);
       if (!sent) tracker.reset();
       show();
       return sent;
     };
-    const tell = (event: string, payload: object, destination: Position | null = null, deskId?: string) => ask(destination, requestId => {
+    const tell = (event: string, payload: object, destination: Position | null = null, deskId?: string, aim?: JourneyAimKind) => ask(destination, requestId => {
       const office = room();
       office?.send(event, { ...payload, requestId });
       return Boolean(office);
-    }, deskId);
+    }, deskId, aim);
     return {
       ask,
       toPlace: ({ x, z }: Position) => tell("auto-move", { x, z }, { x, z }),
       toPerson: (targetSessionId: string) => tell("auto-move-to-player", { targetSessionId }),
+      toRestroom: () => tell("auto-move-to-restroom", {}, null, undefined, "restroom"),
+      cancelRestroom: () => { if (tracker.cancelRestroom()) { room()?.send("auto-move-cancel", {}); show(); } },
       toDesk: (deskId: string) => tell("return-to-desk", { deskId }, null, deskId),
       sit: (seatId: string) => tell(SIT_EVENT, { seatId }),
       stand: () => { room()?.send(STAND_EVENT, {}); },

@@ -1,3 +1,5 @@
+import { doublePressTravel } from "./controls/doublePressTravel";
+import { SceneFrameLoop } from "./renderActivity/sceneFrameLoop";
 import { editorFocus } from "./camera/viewHandoff";
 import type { WorldView } from "./controls/useWorldView";
 import type { ReadOfficeFrame } from "./officeFrame";
@@ -59,9 +61,10 @@ import { makeSign } from "./signTexture";
 import { NameTags3d, type TaggedPerson } from "./people/nameTags3d";
 import { applyAvatarDance, restoreAvatarDance } from "./avatarDanceVisual";
 import { SEATED_ROOT_OFFSET_M, updateProceduralHumanoidRig } from "./proceduralHumanoidMotion";
-import { avatarSeat, CHAIR_SEAT_M } from "./people/chairSeat";
+import { avatarSeat } from "./people/chairSeat";
 import { setGhostModelOpacity } from "./people/ghostOpacity";
-import { showRollingChair } from "./people/chairModel";
+import { showHorseMount } from "./mounts/horseModel";
+import { HORSE_RIDER_ROOT_M } from "./mounts/horseFigure";
 import { advanceStride, personActivity } from "./people/personActivity";
 import { advanceDeferredAvatarPosition, createAvatarModelVisual, giveToHold, jumpHasExpired, shouldCreateAvatarRoot, shouldLoadAvatarModel, showFigure, type AvatarAnimationState } from "./avatarModelVisual";
 import { advanceWorldAnimationPhase, updateWorldAnimationMixer, worldFramePolicy } from "./worldFramePolicy";
@@ -78,7 +81,7 @@ import { isLockedBackwardHeld } from "./camera/lockedMovement";
 import { computeCameraFrame, applyCameraProjection, campusOverviewDistance, NORTHWARD_YAW_RAD } from "./camera/cameraFrame";
 import { panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, pressedPerson, cameraWheelEvent, zoomAnchorTarget, wheelGesture, TRACKPAD_ROTATE_RAD_PER_PX, panEditorCamera, hasCameraMovement, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./camera/cameraInput";
 import { CameraOcclusion } from "./camera/cameraOcclusion";
-import { smoothCameraPose, type CameraPose } from "./camera/cameraPose";
+import { cameraPoseYawRad, smoothCameraPose, type CameraPose } from "./camera/cameraPose";
 import { CAMERA_MOVEMENT_KEY_CODES, CAMERA_FAR_MIN_M, CAMERA_NEAR_MAX_M, CAMERA_PAN_DRAG_SENSITIVITY, CAMPUS_3D_DISTANCE_LIMIT_RATIO, FOLLOW_FACING_RESPONSE_PER_SECOND, FPP_POINTER_SENSITIVITY_RAD_PER_PIXEL, TPP_FOV_DEG } from "./camera/constants";
 
 import { ThingTools } from "./ThingTools";
@@ -306,12 +309,16 @@ function fitVehicleToDriveScale(object: THREE.Object3D) {
  * to a grid line put one-cell props on grid intersections, straddling four cells.
  */
 
-export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, headingIntentRef, heldKeysRef, cameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, travelDestination = null, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, selectedPlayerId = null }: WorldProps & { view: WorldView; readFrame: ReadOfficeFrame }) {
+export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, cameraRoomKey = activeRoomKey, playersRef, localSessionIdRef, localPetIdRef, speakingUsernamesRef, headingIntentRef, heldKeysRef, cameraYawRef, displayedCameraYawRef, cameraBehindCharacterRef, firstPersonViewRef, map2dDecorationsRef, travelDestination = null, roomPortals = [], roomLayout: fullRoomLayout, currentPrivateZoneId = null, inboundAudioMuted = false, appPaused = false, idleAnimationsEnabled = true, powerSaverEnabled = false, ghostSessionIds = new Set<string>(), mapEditMode = false, spawnPlacementMode = false, onMoveSpawnPoint, zoneDrawing = false, onZoneAreaDrawn, onSelectDeskZone, onSelectMapZone, selectedMapZoneId = null, lockedZoneIds = [], onClaimDeskZone, canClaimDesk = true, deskClaimingZoneId = null, buildMode = false, buildTool = "select", selectedAsset = null, previewSet, onPlaceProp, onPlacementComplete, onMoveProp, onRotateProp, onDeleteProp, onSelectMapItems, onSelectMapItem, selectedMapItemId = null, selectedMapItemIds = [], onDrawPrivateZone, onAutoMove, onSelectPlayer, onGhostModeChange, onBlasterShot, onWeaponEquip, blasterEventsRef, jumpStartedAtRef, onJump, selectedPlayerId = null }: WorldProps & { view: WorldView; readFrame: ReadOfficeFrame; onSceneReady?(): void }) {
   const { cameraState, cameraStateRef, dispatchCamera, toggleCameraView, firstPersonState, firstPersonStateRef,
     previousWorldKeyRef, tppMaxDistanceMRef } = view;
   const toggleCameraViewRef = useRef(toggleCameraView);
   toggleCameraViewRef.current = toggleCameraView;
   const hostRef = useRef<HTMLDivElement>(null);
+  const wakeScene = useRef<(() => void) | null>(null);
+  const sceneReadyRef = useRef(onSceneReady);
+  sceneReadyRef.current = onSceneReady;
+  useEffect(() => { wakeScene.current?.(); }, [view.isMap2d]);
   const currentPrivateZoneIdRef = useRef(currentPrivateZoneId);
   currentPrivateZoneIdRef.current = currentPrivateZoneId;
   // The scene is rebuilt only when this structure changes. Adding, moving or removing
@@ -834,7 +841,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
       });
     };
     const positions = new Map<string, THREE.Vector3>();
-    let animationFrame = 0;
+
     let previousFrame = performance.now();
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const motionScale = reduceMotion ? 0 : 1;
@@ -846,6 +853,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
     cameraPanTargetRef.current = cameraPanTarget;
     const currentLookTarget = cameraPanTarget.clone();
     cameraLookTargetRef.current = currentLookTarget;
+    const travelPress = doublePressTravel();
     let cameraDrag: { pointerId: number; button: number; mode: "pan" | "rotate"; x: number; y: number; startX: number; startY: number; moved: boolean; cancelled: boolean } | null = null;
     let suppressNextContextMenu = false;
     let deskZonePress: { pointerId: number; zoneId: string | null } | null = null;
@@ -950,6 +958,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
       for (const entry of drag.hiddenVisuals) entry.object.visible = entry.visible;
     };
     const onCanvasContextMenu = (event: MouseEvent) => {
+      if (cameraStateRef.current.view === "2d") return;
       event.preventDefault();
       if (suppressNextContextMenu) { suppressNextContextMenu = false; return; }
       if (!buildModeRef.current || !campusOverviewRef.current) { setPropActionMenu(null); return; }
@@ -960,6 +969,8 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
     };
     const propMarquee = new PropMarquee(host);
     const onPointerDown = (event: PointerEvent) => {
+      if (cameraStateRef.current.view === "2d") return;
+      if (event.button !== 0 || cameraDrag || appPausedRef.current || firstPersonViewRef.current || buildModeRef.current || mapEditModeRef.current) travelPress.reset();
       if (appPausedRef.current && event.button !== 2) { event.preventDefault(); return; }
       // Never let a second button or pointer replace the gesture that already
       // owns the map. A chord cancels the pending click, so it cannot turn into
@@ -1122,16 +1133,12 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
           if (cameraStateRef.current.following) cameraPanTarget.copy(currentLookTarget);
           dispatchCamera({ type: "manual-drag" });
         }
-        // Right-drag pans the 2D map and orbits the camera in 3D, including
-        // Edit Map, campus overview, and Modify props.
-        cameraDrag = { pointerId: event.pointerId, button: event.button, mode: campusOverviewRef.current && cameraStateRef.current.view === "2d" ? "pan" : "rotate", x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false, cancelled: false };
+        cameraDrag = { pointerId: event.pointerId, button: event.button, mode: "rotate", x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false, cancelled: false };
       }
-      if (cameraDrag) {
-        renderer.domElement.setPointerCapture(event.pointerId);
-        renderer.domElement.style.cursor = "grabbing";
-      }
+      if (cameraDrag) renderer.domElement.setPointerCapture(event.pointerId);
     };
     const onPointerMove = (event: PointerEvent) => {
+      if (cameraStateRef.current.view === "2d") return;
       if (propMarquee.owns(event.pointerId)) { propMarquee.move(event.clientX, event.clientY); return; }
       if (cameraDrag?.pointerId !== event.pointerId && campusOverviewRef.current && !firstPersonViewRef.current && !mapEditModeRef.current && !buildModeRef.current && roomLayout) {
         const point = mapPositionFromPointer(event);
@@ -1210,6 +1217,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         }
       }
       if (!cameraDrag.moved) return;
+      renderer.domElement.style.cursor = "grabbing";
       if (cameraDrag.mode === "rotate") {
         if (firstPersonViewRef.current) {
           firstPerson.look(deltaX, deltaY, DRAG_TURN_RAD_PER_PX);
@@ -1227,13 +1235,14 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
       }
     };
     const onWheel = (event: WheelEvent) => {
+      if (cameraStateRef.current.view === "2d") return;
       event.preventDefault();
       // Some mice/trackpads emit wheel input during a right-button orbit
       // gesture. Keep that gesture dedicated to rotation instead of changing
       // the camera distance underneath it.
       if (cameraDrag?.mode === "rotate" || (event.buttons & 2) !== 0) return;
       // Two fingers sideways on a trackpad turn the 3D camera (the 2D map stays north-up).
-      if (cameraStateRef.current.view !== "2d" && !firstPersonViewRef.current && wheelGesture(event) === "rotate") {
+      if (!firstPersonViewRef.current && wheelGesture(event) === "rotate") {
         dispatchCamera({ type: "manual-rotate" });
         cameraYawRef.current -= event.deltaX * TRACKPAD_ROTATE_RAD_PER_PX;
         return;
@@ -1251,6 +1260,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
       }
     };
     const stopRotating = (event: PointerEvent) => {
+      if (cameraStateRef.current.view === "2d") return;
       if (propMarquee.owns(event.pointerId)) {
         const box = propMarquee.end();
         renderer.domElement.style.cursor = "";
@@ -1296,11 +1306,12 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         draggingMapProp = null;
         setMovePropArmedId(null);
         setPropActionMenu({ id: movedPropId, ...getOfficePropActionPosition(movedPropId, event.clientX, event.clientY) });
-        renderer.domElement.style.cursor = buildModeRef.current ? "crosshair" : "grab";
+        renderer.domElement.style.cursor = buildModeRef.current ? "crosshair" : "default";
         return;
       }
       if (event.pointerId !== cameraDrag?.pointerId) return;
       if (event.type !== "pointerup") {
+        travelPress.reset();
         cameraDrag = null;
         deskZonePress = null;
         renderer.domElement.style.cursor = "default";
@@ -1352,6 +1363,8 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         selectedPlayerId = firstPerson.personAt(((event.clientX - bounds.left) / bounds.width) * 2 - 1, 1 - ((event.clientY - bounds.top) / bounds.height) * 2, avatars, localSessionIdRef.current, performance.now());
       }
       const mapAction = classifyCampusMapPointerAction(cameraDrag.button, movementPx, MAP_GESTURE_THRESHOLD_PX, selectedPlayerId);
+      // Every ground press also probes for a desk, even when no desk is present.
+      if (mapAction !== "automove" || cameraDrag.moved) travelPress.reset();
       if (mapAction === "select-player" && selectedPlayerId) {
         deskZonePress = null;
         cameraDrag = null;
@@ -1370,9 +1383,9 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         }
         deskZonePress = null;
       }
-      if (mapAction === "automove" && isMapGesture) {
+      if (mapAction === "automove" && !cameraDrag.moved && isMapGesture) {
         const point = mapPositionFromPointer(event);
-        if (point && point.x >= 0 && point.x <= mapWorld.width && point.z >= 0 && point.z <= mapWorld.depth) {
+        if (point && point.x >= 0 && point.x <= mapWorld.width && point.z >= 0 && point.z <= mapWorld.depth && travelPress.accept(event)) {
           // Campus rendering uses map-space [0..width/depth] coordinates while
           // Colyseus player coordinates are centered around the origin.
           buildCallbacksRef.current.onAutoMove?.({ x: point.x - mapWorld.width / 2, z: point.z - mapWorld.depth / 2 });
@@ -1386,10 +1399,10 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
     const stopJumpKey = registerJumpKey(window, (focused) => {
       if (appPausedRef.current || buildModeRef.current || mapEditModeRef.current || cameraStateRef.current.mode === "map2d" || focused?.closest("[role='dialog']")) return;
       const player = playersRef.current.get(localSessionIdRef.current ?? "");
-      if (player && !player.vehicleId && !player.sittingPropId && !player.rollingChair) buildCallbacksRef.current.onJump?.();
+      if (player && !player.vehicleId && !player.sittingPropId && !player.ridingHorse) buildCallbacksRef.current.onJump?.();
     });
     const onMapEditKeyDown = (event: KeyboardEvent) => {
-      if (isKeyChord(event) || !mapEditModeRef.current || !mapEditMovementCodes.has(event.code)) return;
+      if (cameraStateRef.current.view !== "3d" || isKeyChord(event) || !mapEditModeRef.current || !mapEditMovementCodes.has(event.code)) return;
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
       event.preventDefault();
@@ -1434,12 +1447,13 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
 
     clientRuntimeMetrics.resetFrameSequence();
     let lastRenderedAtMs = 0;
+    let notifiedSceneReady = false;
     let lastShadowRefreshAtMs = Number.NEGATIVE_INFINITY;
     renderer.shadowMap.autoUpdate = false;
     const render = (now: number) => {
       const activity = renderActivity.current();
-      if (activity.mode === "paused") return;
-      if (shouldSkipFrame(activity, now, lastRenderedAtMs)) { animationFrame = requestAnimationFrame(render); return; }
+      if (activity.mode === "paused" || cameraStateRef.current.view === "2d") return;
+      if (shouldSkipFrame(activity, now, lastRenderedAtMs)) return;
       lastRenderedAtMs = now;
       const frameStartedAtMs = performance.now();
       const framePolicy = worldFramePolicy(cameraStateRef.current.mode, previousCameraMode);
@@ -1534,7 +1548,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         readFrame(view.current.current, performance.now(), reduceMotion);
       if (framePolicy.update3dPresentation) {
         // At eye level the rings on the ground are dashes that lead nowhere; the names and the voice panel say who hears whom.
-        proximityDomes.update(firstPersonViewRef.current ? NO_DOMES : sharedDomes, campusOverviewRef.current ? { x: mapWorld.width / 2, z: mapWorld.depth / 2 } : { x: 0, z: 0 });
+        proximityDomes.update(firstPersonViewRef.current ? NO_DOMES : sharedDomes, campusOverviewRef.current ? { x: mapWorld.width / 2, z: mapWorld.depth / 2 } : { x: 0, z: 0 }, fullLayoutRef.current);
       }
       mapDoors?.update(players.values(), now, delta, (doorId, progress) => mapWalls?.openDoor(doorId, progress));
       for (const prop of driveableProps) {
@@ -1612,7 +1626,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
           let current = positions.get(id);
           if (!current) { current = new THREE.Vector3(player.x + offsetX, 0, player.z + offsetZ); positions.set(id, current); }
           const moving = advanceDeferredAvatarPosition(current, { x: player.x + offsetX, z: player.z + offsetZ, manualMoving: player.manualMoving }, delta, id === localId);
-          if (id === localId) updateFootstepSound(moving && !player.vehicleId && !player.sittingPropId && !player.rollingChair);
+          if (id === localId) updateFootstepSound(moving && !player.vehicleId && !player.sittingPropId && !player.ridingHorse);
           if (id === localId) localVehicleMoving = moving && Boolean(player.vehicleId);
           const jumpStartedAt = jumpStartedAtRef?.current.get(id);
           if (jumpStartedAt !== undefined && jumpHasExpired(jumpStartedAt, now, JUMP_DURATION_MS)) jumpStartedAtRef?.current.delete(id);
@@ -1694,7 +1708,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
 
         const current = positions.get(id)!;
         const { sittingProp, sittingAnchor, lying } = avatarSeat(player.sittingPropId, fullLayoutRef.current?.props, renderedPropScales);
-        const riding = Boolean(player.rollingChair), seated = Boolean(sittingProp) || riding;
+        const riding = Boolean(player.ridingHorse), seated = Boolean(sittingProp) || riding;
         const campusOffset = campusOverviewRef.current ? mapWorld.width / 2 : 0;
         const renderX = sittingAnchor ? sittingAnchor.x + campusOffset : player.x + campusOffset;
         const renderZ = sittingAnchor ? sittingAnchor.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0) : player.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0);
@@ -1709,7 +1723,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         // The figure and the own hands in first person follow the same activity.
         const activity = personActivity({ moving, seated, working: Boolean(sittingProp && isComputerSeat(player.sittingPropId!, fullLayoutRef.current!.props)), lying, dancing, handRaised: player.handRaised, talking: Boolean(speakingBubble?.visible), thing: player.thing, gesture: player.gesture, stride: animation?.phase ?? 0 });
         if (drawsFigure) drawsFigure.update(activity, delta, !reduceMotion && (idleAnimationsEnabledRef.current || dancing));
-        if (id === localId) firstPerson.follow({ seatId: riding ? "rolling" : player.sittingPropId ?? "", seatFacingRad: sittingAnchor?.facingRad, characterId: avatarCharacterIds.get(id) ?? "", activity });
+        if (id === localId) firstPerson.follow({ seatId: riding ? "horse" : player.sittingPropId ?? "", seatFacingRad: sittingAnchor?.facingRad, characterId: avatarCharacterIds.get(id) ?? "", activity });
         if (framePolicy.update3dAnimation && animation?.proceduralRig) {
           const idleEnabled = idleAnimationsEnabledRef.current;
           const rigMoving = moving && !sittingProp && !vehicleId;
@@ -1768,8 +1782,8 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         if (jumpStartedAt !== undefined && jumpElapsedMs >= JUMP_DURATION_MS) jumpStartedAtRef?.current.delete(id);
         avatar.position.y = (sittingProp && sittingAnchor
           ? standsAt(sittingProp) + sittingAnchor.y
-          : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? CHAIR_SEAT_M : !seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0);
-        if (framePolicy.update3dPresentation) showRollingChair(avatar, riding, rotationOffset, ghostSessionIdsRef.current.has(id));
+          : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? HORSE_RIDER_ROOT_M : !seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0);
+        if (framePolicy.update3dPresentation) showHorseMount(avatar, riding, rotationOffset, delta, reduceMotion, ghostSessionIdsRef.current.has(id), animation?.model);
         avatar.scale.y = 1;
         avatar.rotation.y = pose.rotation;
         // While mounted, keep the avatar hidden even when the vehicle is idle.
@@ -1924,6 +1938,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
       const directPan = Boolean(cameraDrag?.moved && cameraDrag.mode === "pan");
       const pose = smoothCameraPose(previousCameraPose, frame.pose, delta, { reduceMotion: reduceMotion || directPan || frame.mode === "fpp", modeChanged, roomChanged });
       const visiblePose = firstPerson.throughGlide(cameraOcclusion.apply(pose, frame.mode, delta, reduceMotion || modeChanged || roomChanged || !previousCameraPose), frame.mode, delta, reduceMotion || roomChanged);
+      if (displayedCameraYawRef) displayedCameraYawRef.current = cameraPoseYawRad(visiblePose);
       camera.position.copy(visiblePose.position);
       camera.lookAt(visiblePose.lookAt);
       camera.updateMatrixWorld(true);
@@ -2110,7 +2125,7 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
           const heightM = player.vehicleId ? VEHICLE_NAME_TAG_HEIGHT_M
             : bodyHeightM === undefined ? CHARACTER_NAME_TAG_HEIGHT_M : bodyHeightM + CHARACTER_NAME_TAG_CLEARANCE_M;
           return { text: playerName(player, id === localId ? worldLabels().you : null), local: id === localId, chosen: ownView.bigNames && id === selectedPlayerIdRef.current, status: player.status, handRaised: player.handRaised,
-            speaking: speaking?.has(player.username.trim().toLocaleLowerCase()), x: anchor.x, y: anchor.y + firstPerson.nameHeight(id, anchor, heightM, Boolean(player.sittingPropId || player.rollingChair)), z: anchor.z };
+            speaking: speaking?.has(player.username.trim().toLocaleLowerCase()), x: anchor.x, y: anchor.y + firstPerson.nameHeight(id, anchor, heightM, Boolean(player.sittingPropId || player.ridingHorse)), z: anchor.z };
         };
         nameTags.frame(camera, host.clientWidth, host.clientHeight, Array.from(playersRef.current, ([id, player]) => [id, tagged(id, player)] as const), ownView.bigNames ? firstPerson.arrangeNames : undefined);
       }
@@ -2129,22 +2144,40 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
         renderer.render(scene, camera);
         clientRuntimeMetrics.recordRender(performance.now() - renderStartedAtMs, renderer.info.render.calls, renderer.info.render.triangles);
       }
-      if (renderActivity.current().mode !== "paused") {
-        clientRuntimeMetrics.recordFrame(performance.now() - frameStartedAtMs, now);
-        animationFrame = requestAnimationFrame(render);
-      }
+      clientRuntimeMetrics.recordFrame(performance.now() - frameStartedAtMs, now);
+      if (!notifiedSceneReady) { notifiedSceneReady = true; sceneReadyRef.current?.(); }
     };
     // Hidden tab or 10 min idle stops the loop; an unfocused window renders at a reduced rate. Audio/video live outside this loop.
     const renderActivity = createRenderActivityController((decision) => {
       clientRuntimeMetrics.resetFrameSequence();
       setRenderIdlePaused(decision.pauseReason === "idle");
-      cancelAnimationFrame(animationFrame);
-      if (decision.mode !== "paused") {
-        previousFrame = performance.now();
-        animationFrame = requestAnimationFrame(render);
-      }
+      previousFrame = performance.now();
+      frameLoop.wake();
     });
-    if (renderActivity.current().mode !== "paused") animationFrame = requestAnimationFrame(render);
+    const frameLoop = new SceneFrameLoop(() => cameraStateRef.current.view !== "2d" && renderActivity.current().mode !== "paused", render);
+    const wake = () => {
+      previousFrame = performance.now();
+      if (cameraStateRef.current.view === "2d") {
+        previousCameraMode = "map2d";
+        const captured = [cameraDrag?.pointerId, draggingMapProp?.pointerId, zoneAreaDrag?.pointerId];
+        if (draggingMapProp) {
+          const drag = draggingMapProp, prop = fullLayoutRef.current?.props.find(one => one.id === drag.id);
+          if (prop) mapSceneLayers.moveProp(campusMapProps, drag.id, dragStep({ ...drag.center, elevation: drag.elevation }, { x: prop.x + mapWorld.width / 2, z: prop.z + mapWorld.depth / 2, elevation: prop.elevation ?? 0 }, groundY));
+          endMapPropDrag(drag);
+        }
+        travelPress.reset();
+        draggingMapProp = null; cameraDrag = null; deskZonePress = null; zoneAreaDrag = null;
+        zoneDraftPreview.visible = false;
+        propMarquee.end();
+        mapEditMovementKeys.clear();
+        for (const id of captured) if (id !== undefined && renderer.domElement.hasPointerCapture(id)) renderer.domElement.releasePointerCapture(id);
+        updateFootstepSound(false);
+        updateVehicleEngineSound(false, false);
+      }
+      frameLoop.wake();
+    };
+    wakeScene.current = wake;
+    wake();
 
     return () => {
       if (draggingMapProp) endMapPropDrag(draggingMapProp);
@@ -2156,7 +2189,8 @@ export function WorldCanvas({ view, readFrame, activeRoomKey, cameraRoomKey = ac
       propMarquee.dispose();
       disposed = true;
       zoneLockIconsRef.current.clear();
-      cancelAnimationFrame(animationFrame);
+      if (wakeScene.current === wake) wakeScene.current = null;
+      frameLoop.dispose();
       renderActivity.dispose();
       renderer.domElement.removeEventListener("webglcontextlost", onWebglContextLost);
       observer.disconnect();

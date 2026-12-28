@@ -1,3 +1,4 @@
+import { CatalogPage } from "./CatalogPage";
 import { useRef, useState } from "react";
 import { useWords } from "../words/useWords";
 import { Button, Icon, Pages, Panel, SearchField, StateNote, useOpened } from "../kit";
@@ -32,9 +33,9 @@ export function FurnishPanel({ furnish }: { furnish: Furnish }) {
       </div>}
       {phone && furnish.problem && <p className="k-problem" role="alert"><Icon name="warn" />{furnish.problem}</p>}
       {allKinds && !furnish.find ? <Pages look="tiles" count="pages" columns={3}>{kinds.map(kindButton)}</Pages> : furnish.things.length === 0 ? <StateNote state="empty" title={say("furnish.nothing")} text={say("furnish.nothingHelp")} />
-        : <Pages look="tiles" columns={tileColumns(furnish.things.map(({ name }) => name), lowTiles)}>{furnish.things.map((thing) => <button key={thing.id} type="button" className={`k-row f-thing${thing.id === furnish.placing ? " is-chosen" : ""}`} aria-pressed={thing.id === furnish.placing} onClick={() => wishes.placeThing(thing.id)}>
+        : <CatalogPage items={furnish.things} resetKey={furnish.kind + "/" + furnish.find} columns={tileColumns(furnish.things.map(({ name }) => name), lowTiles)} render={(thing) => <button key={thing.id} type="button" className={`k-row f-thing${thing.id === furnish.placing ? " is-chosen" : ""}`} aria-pressed={thing.id === furnish.placing} onClick={() => wishes.placeThing(thing.id)}>
           <span className="f-thing-picture">{thing.picture ? <img src={thing.picture} alt="" draggable={false} /> : views.thing(thing.id)}</span><strong>{thing.name}</strong>{!lowTiles && <span>{thing.colours ?? thing.size}</span>}
-        </button>)}</Pages>}
+        </button>} />}
     </>
   </Panel>;
 }
@@ -74,7 +75,7 @@ function PickedTools({ id, name, card, shown }: { id?: string; name: string; car
       {shown && <strong>{name}</strong>}
       <Button icon="turn" word={say("furnish.turn")} onPress={() => wishes.furnish("turn")} />
       <Button icon="copy" word={say("furnish.oneMore")} onPress={() => wishes.furnish("oneMore")} />
-      <Button icon="trash" word={say("furnish.delete")} onPress={() => wishes.furnish("delete")} />
+      <Button kind="danger" icon="trash" word={say("furnish.delete")} onPress={() => wishes.furnish("delete")} />
       {id !== undefined && <Button icon="link" word={say("editor.thingNote")} opens={note !== null} onPress={() => setNoting(note ? null : id)} />}
     </div>
     {note && <div className="k-card f-thing-note">{note}</div>}

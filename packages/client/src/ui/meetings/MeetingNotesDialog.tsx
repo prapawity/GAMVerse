@@ -83,7 +83,7 @@ export function MeetingNotesDialog({ officeId, officeName, onClose }: { officeId
       {actionItems.length > 0 && <ul className="calm-list">{actionItems.map((item) => <li key={item.id} className={`calm-line${item.done ? " calm-done" : ""}`}>
         <span>{item.text}{(item.assignee || item.dueAt) && <small>{[item.assignee && say("book.taskWho", { name: item.assignee }), item.dueAt && say("book.taskWhen", { day: write.day(item.dueAt) })].filter(Boolean).join(" · ")}</small>}</span>
         <Button icon={item.done ? "undo" : "tick"} word={say(item.done ? "undo" : "book.done")} onPress={() => updateActionItems(actionItems.map((action) => action.id === item.id ? { ...action, done: !action.done } : action))} />
-        <Button icon="trash" word={say("furnish.delete")} onPress={() => removeTask(item.id)} /></li>)}</ul>}
+        <Button kind="danger" icon="trash" word={say("furnish.delete")} onPress={() => removeTask(item.id)} /></li>)}</ul>}
       {removed && <p className="calm-line" role="status"><span>{MEETING_TASK_WORDS.removed(removed.item.text)}{listFull && ` ${MEETING_TASK_WORDS.listFull}`}</span>{!listFull && <Button icon="undo" word={say("undo")} onPress={() => { updateActionItems(putBack(actionItems, removed)); removals.settle(); }} />}</p>}
       <form className="calm-ask" onSubmit={addActionItem}>
         <TextField label={say("book.task")} value={actionDraft} maxLength={TASK_LETTERS} onChange={setActionDraft} />

@@ -2,14 +2,30 @@ import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { IconButton } from "./IconButton";
 
 // The shared-package test runner uses classic JSX; supply the real React runtime.
 Object.assign(globalThis, { React });
 after(() => { Reflect.deleteProperty(globalThis, "React"); });
 const { personSettings } = await import("../../settings/browserSettings");
-const { BarButton, BarLine, Button, CameraTile, Choice, PersonRow, Question, StateNote, Switch } = await import("./index");
+const { RailItem, BarButton, BarLine, Button, CameraTile, Choice, PersonRow, Question, StateNote, Switch } = await import("./index");
 const noop = () => {}, h = React.createElement, html = renderToStaticMarkup;
 personSettings.change({ language: "en" });
+
+test("compact office controls retain their actions, panel state and unread count", () => {
+  const mic = html(h(BarButton, { compact: true, icon: "mic", state: "blocked", word: "Mic blocked", why: "Permission required", onPress: noop }));
+  assert.match(mic, /aria-label="Mic blocked"/);
+  assert.match(mic, /aria-describedby=/);
+  assert.match(mic, /class="k-tool-hint" aria-hidden="true">Mic blocked/);
+  assert.doesNotMatch(mic, /class="k-slot"/);
+  const chat = html(h(BarButton, { compact: true, expanded: true, icon: "chat", word: "Chat", count: 3, countName: "3 new messages", onPress: noop }));
+  assert.match(chat, /aria-expanded="true"/);
+  assert.match(chat, /aria-label="Chat .*3 new messages"/);
+  const rail = html(h(RailItem, { compact: true, icon: "people", chosen: true, word: "People", value: 12, onPress: noop }));
+  assert.match(rail, /aria-current="true"/);
+  assert.match(rail, /class="k-heard-only">People/);
+  assert.match(rail, /<span>12<\/span>/);
+});
 
 test("a bar button keeps the room of all its words, and only the word that is true is heard", () => {
   const shown = html(h(BarButton, { icon: "mic", state: "on", word: "Turn off mic", words: ["Turn on mic", "Turn off mic", "Mic blocked"], onPress: noop }));
@@ -42,14 +58,28 @@ test("a button that cannot be used says why and never sends the form", () => {
   assert.doesNotMatch(shown, / disabled/, "it must stay reachable with the keyboard");
 });
 
+test("a destructive icon tool keeps its accessible name and cannot submit while stopped", () => {
+  const shown = html(h(IconButton, { icon: "trash", kind: "danger", word: "Delete office", stopped: true, submit: true }));
+  assert.match(shown, /class="k-tool-button is-danger"/);
+  assert.match(shown, /aria-label="Delete office"/);
+  assert.match(shown, /aria-disabled="true"/);
+  assert.match(shown, /type="button"/);
+  assert.doesNotMatch(shown, /aria-busy="true"/);
+});
+
 test("one answer stands in the order of the Tab key and carries the tick", () => {
   const shown = html(h(Choice<string>, { name: "Size", value: "b", answers: [{ value: "a", word: "A" }, { value: "b", word: "B" }], onChoose: noop }));
   assert.equal(shown.match(/tabindex="0"/g)?.length, 1);
   assert.match(shown, /aria-checked="true" tabindex="0"[^>]*><svg/);
 });
 
-test("a switch says its state in a word", () => {
-  assert.match(html(h(Switch, { word: "Calm", on: true, onChange: noop })), /aria-checked="true".*<span>On<\/span>/);
+test("a switch exposes its state without a duplicate caption", () => {
+  for (const on of [true, false]) {
+    const view = html(h(Switch, { word: "Calm", on, onChange: noop }));
+    assert.match(view, new RegExp('role="switch" aria-checked="' + on + '"'));
+    assert.match(view, />Calm</);
+    assert.doesNotMatch(view, />(On|Off)</);
+  }
 });
 
 test("the safe answer comes first and the dangerous one is red", () => {
@@ -63,7 +93,7 @@ test("the five states of missing contents have five sentences, and only a failur
   const states = ["loading", "empty", "failed", "offline", "noRight"] as const;
   const notes = states.map((state) => html(h(StateNote, { state, onTryAgain: noop })));
   assert.equal(new Set(notes.map((note) => /<strong>(.*?)<\/strong>/.exec(note)?.[1])).size, states.length);
-  assert.deepEqual(notes.map((note) => note.includes("Try again")), [false, false, true, true, false]);
+  assert.deepEqual(notes.map((note) => note.includes("Retry")), [false, false, true, true, false]);
 });
 
 test("a person is told by words, not by the colour of a disc", () => {

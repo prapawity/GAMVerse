@@ -1,30 +1,33 @@
 import { rgbHex } from "@gammyverse/shared";
-import { MARKER } from "./map2dMarkers";
-import { VOICE_RING } from "../voiceRing";
 import type { DomeEntry } from "../proximityGroupShape";
+import { domeReachesRoom, type DomeRoom } from "../proximityDomeRooms";
+import { PROXIMITY_DOME } from "../proximityDomeStyle";
 import { worldToScreen, type Map2dProjection } from "./map2dProjection";
 
-const RING_COLOUR = rgbHex(VOICE_RING.colour);
-const MIN_WIDTH_PX = 2;
 const FULL_CIRCLE_RAD = Math.PI * 2;
-
-/** The same dashed rings as in 3D: how far voices carry. Each dash lies on a slightly larger dark one. Your own group is drawn last. */
-export function drawMap2dProximityDomes(ctx: CanvasRenderingContext2D, projection: Map2dProjection, entries: readonly DomeEntry[]): void {
-  const [ringPx, dashPx, gapPx] = [VOICE_RING.widthM, VOICE_RING.dashM, VOICE_RING.gapM].map((metres) => metres * projection.pxPerM) as [number, number, number];
-  const widthPx = Math.max(MIN_WIDTH_PX, ringPx), rimPx = Math.min(MARKER.rimPx, gapPx / 4);
-  ctx.save();
+/** A soft cap at 20% maximum opacity. Indoor footprints are cut out, including overlapping rooms. */
+export function drawMap2dProximityDomes(ctx: CanvasRenderingContext2D, projection: Map2dProjection, entries: readonly DomeEntry[], rooms: readonly DomeRoom[] = []): void {
   for (const { shape, own } of [...entries].sort((a, b) => Number(a.own) - Number(b.own))) {
-    const center = worldToScreen(projection, shape);
-    ctx.globalAlpha = own ? VOICE_RING.ownOpacity : VOICE_RING.otherOpacity;
-    ctx.beginPath();
-    ctx.arc(center.x, center.y, shape.radius * projection.pxPerM, 0, FULL_CIRCLE_RAD);
-    for (const [colour, extra] of [[MARKER.rim, rimPx], [RING_COLOUR, 0]] as const) {
-      ctx.strokeStyle = colour;
-      ctx.lineWidth = widthPx + extra * 2;
-      ctx.setLineDash([dashPx + extra * 2, gapPx - extra * 2]);
-      ctx.lineDashOffset = extra;
-      ctx.stroke();
+    ctx.save();
+    for (const room of rooms) {
+      if (!domeReachesRoom(shape, room)) continue;
+      const corner = worldToScreen(projection, { x: room.x - room.width / 2, z: room.z - room.depth / 2 });
+      ctx.beginPath();
+      ctx.rect(0, 0, projection.widthPx, projection.heightPx);
+      ctx.rect(corner.x, corner.y, room.width * projection.pxPerM, room.depth * projection.pxPerM);
+      ctx.clip("evenodd");
     }
+    const center = worldToScreen(projection, shape), radiusPx = shape.radius * projection.pxPerM;
+    const gradient = ctx.createRadialGradient(center.x - radiusPx * .3, center.y - radiusPx * .35, 0, center.x, center.y, radiusPx);
+    const colour = rgbHex(own ? PROXIMITY_DOME.ownColour : PROXIMITY_DOME.otherColour);
+    gradient.addColorStop(0, "#f2fbff");
+    gradient.addColorStop(.6, colour);
+    gradient.addColorStop(1, colour);
+    ctx.globalAlpha = PROXIMITY_DOME.opacity;
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, radiusPx, 0, FULL_CIRCLE_RAD);
+    ctx.fill();
+    ctx.restore();
   }
-  ctx.restore();
 }

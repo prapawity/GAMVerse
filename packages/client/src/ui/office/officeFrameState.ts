@@ -14,7 +14,7 @@ import { audienceOf, deviceOf, keepFast, lineOf, sharedOf, talkOf, type Screen, 
 export type OfficeRole = "owner" | "admin" | "user" | "maintainer";
 /** Everything the office knows now, as it comes from the line, the tracks and the server. Nothing in here is a wish. */
 export interface OfficeSource {
-  readonly chairRide?: import("../frame/frameState").ChairRide; readonly nowMs: number;
+  readonly ridingHorse?: boolean; readonly nowMs: number;
   readonly office: { readonly name: string; readonly role: OfficeRole };
   readonly me: { readonly username: string; readonly name: string; readonly characterId: string | null; readonly status: UserStatus; readonly maintainer: boolean; readonly google: boolean; readonly mayInstall: boolean };
   readonly line: { readonly status: "connecting" | "connected" | "reconnecting" | "disconnected"; readonly problem: ConnectionProblem | null; readonly nextTryAtMs: number | null };
@@ -26,10 +26,10 @@ export interface OfficeSource {
   readonly conversation: { readonly kind: ConversationKind; readonly members: NonNullable<TalkSource["conversation"]>["members"] } | null; readonly mode: TalkSource["mode"]; readonly talkSinceMs: number;
   readonly locked: boolean | null; readonly mayLock: boolean;
   readonly recording: { readonly name: string; readonly mine: boolean } | null;
-  readonly voice: { /** Who is in the voice room with me; null while I am not connected. */ readonly present: ReadonlySet<string> | null; readonly mic: boolean; /** My mic is on, but delivers nothing now. */ readonly micUnheard: boolean; readonly camera: boolean; /** My shared screen in the talk. */ readonly screen: ShareView; readonly mayShare: boolean; readonly headphonesOff: boolean; /** The line of the office is gone, but the one of the sound still runs. */ readonly held: boolean; /** The office line has only just gone, so nobody knows yet whether the sound stays. */ readonly unsure: boolean; /** Why the browser does not give a device, when it is so now. */ readonly trouble: { readonly mic?: string; readonly camera?: string } };
+  readonly voice: { /** Who is in the voice room with me; null while I am not connected. */ readonly present: ReadonlySet<string> | null; readonly mic: boolean; /** My mic is on, but delivers nothing now. */ readonly micUnheard: boolean; readonly camera: boolean; /** My shared screen in the talk. */ readonly screen: ShareView; readonly mayShare: boolean; /** The line of the office is gone, but the one of the sound still runs. */ readonly held: boolean; /** The office line has only just gone, so nobody knows yet whether the sound stays. */ readonly unsure: boolean; /** Why the browser does not give a device, when it is so now. */ readonly trouble: { readonly mic?: string; readonly camera?: string } };
   readonly screens: readonly Screen[]; readonly seenScreen: string | null;
   readonly reservations: Reservations; readonly bookingBusy: boolean; readonly booked: Appointment | null; readonly dayMs: number;
-  chats(people: readonly Person[]): Chats; readonly matters: readonly Matter[]; readonly missed: Listed<MissedEntry>; readonly invite: Invite; readonly desks: FrameState["desks"];
+  chats(people: readonly Person[]): Chats; readonly matters: readonly Matter[]; readonly missed: Listed<MissedEntry>; readonly activities?: Listed<MissedEntry>; readonly invite: Invite; readonly desks: FrameState["desks"];
   readonly settings: Omit<FrameState["settings"], "level">;
   readonly furnish: FrameState["furnish"]; readonly look: MapLook; readonly throughEyes: boolean;
   loudnessOf(username: string): number; pictureOf(characterId: string): string | null; speak(said: Said): string;
@@ -63,7 +63,7 @@ export function officeFrameState(source: OfficeSource, open: OpenNow, before: Fr
   const runs = runsOffice(office.role), leads = LEADS_TALKS.has(office.role), { trouble } = voice;
   return keepFast({
     nowMs, office: { name: office.name, place: placeOf(myZone), here: lost ? null : here.filter(([, person]) => person.presence === "online").length, all: source.members?.length ?? null },
-    me: { id: me.username, name: me.name, picture: me.characterId ? source.pictureOf(me.characterId) : null, state: stateOf(me.status), hasDesk: source.myDeskZone !== null || deskOwners.has(me.username), atDesk: source.myDeskZone !== null && myZone?.id === source.myDeskZone, hearsNobody: voice.headphonesOff, handUp: own?.handRaised ?? false },
+    me: { id: me.username, name: me.name, picture: me.characterId ? source.pictureOf(me.characterId) : null, state: stateOf(me.status), hasDesk: source.myDeskZone !== null || deskOwners.has(me.username), atDesk: source.myDeskZone !== null && myZone?.id === source.myDeskZone, hearsNobody: me.status === "do-not-disturb", handUp: own?.handRaised ?? false },
     mic: deviceOf(sent.mic, micSilent || (voice.mic && voice.micUnheard), trouble.mic), camera: deviceOf(sent.camera, silent, trouble.camera), share: voice.mayShare ? deviceOf(screenOut || capturing, silent || !screenOut) : null,
     audience: voice.held && !conversation ? before.audience : { ...(silent ? { hear: 0, see: 0 } : audienceOf({ conversation, me: me.username, mode, present: voice.present, nearby, unseen: unseenNames(voice.screen) })), ...airAudience },
     line: lineOf(source.line.status, source.line.problem, source.line.nextTryAtMs, voice.held && voice.unsure ? "unsure" : voice.held), talk, myRoom: myZone && !lost && (locked !== null || myZone.kind === "meeting") ? { name: placeOf(myZone), meeting: myZone.kind === "meeting", locked } : null, shared: sharedOf({ screens: source.screens, selected: source.seenScreen, mine: ownScreen(voice.screen, air?.share ?? false, source.speak), shown: open.sharedShown }),
@@ -71,9 +71,9 @@ export function officeFrameState(source: OfficeSource, open: OpenNow, before: Fr
     // Whoever has not come yet is no news: until the first picture of the office is there, nobody is known.
     people: lost && here.length === 0 ? { state: "offline" } : { state: "ready", items: people }, chosen: open.chosen,
     booking: { initialTab: open.roomsStart ?? "book", dayMs: source.dayMs, rooms: roomsOf(source.reservations, source.zones, source.seats), mine: bookingsToManage(source.reservations, me.username, nowMs, runs), busy: source.bookingBusy, problem: null, done: source.booked },
-    map: { view: source.look.view === "2d" ? "2d" : source.throughEyes ? "eyes" : "3d", whole: open.whole, chairRide: source.chairRide ?? null, behindMe: source.look.view === "2d" || source.throughEyes ? null : source.look.behindMe, has3d: source.look.has3d },
-    places: source.places, furnish: source.furnish, settings: { ...source.settings, level: 0 }, account: { signInName: me.username, google: me.google, mayInstall: me.mayInstall }, invite: source.invite, desks: lost ? { state: "offline" } : source.desks, missed: source.missed,
-    may: { invite: runs && source.invite.error !== "state.noRight", furnish: runs, runOffice: runs, lookAfterSystem: me.maintainer, speakToAll: leads, hostTalk: leads && people.length > 0, record: conversation?.kind === "meeting" },
+    map: { view: source.look.view === "2d" ? "2d" : source.throughEyes ? "eyes" : "3d", whole: open.whole, ridingHorse: source.ridingHorse, behindMe: source.look.view === "2d" || source.throughEyes ? null : source.look.behindMe, loading3d: source.look.loading3d, has3d: source.look.has3d },
+    places: source.places, furnish: source.furnish, settings: { ...source.settings, level: 0 }, account: { signInName: me.username, google: me.google, mayInstall: me.mayInstall }, invite: source.invite, desks: lost ? { state: "offline" } : source.desks, missed: source.missed, activities: source.activities,
+    may: { invite: runs && source.invite.error !== "state.noRight", furnish: runs || office.role === "user", runOffice: runs, lookAfterSystem: me.maintainer, speakToAll: leads, hostTalk: leads && people.length > 0, record: conversation?.kind === "meeting" },
   }, before);
 }
 /** A large face is there only while its person is in my talk. */

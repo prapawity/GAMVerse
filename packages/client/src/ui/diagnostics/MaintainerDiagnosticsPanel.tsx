@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { DIAGNOSTIC_RETENTION_DAYS, SERVER_DIAGNOSTIC_CODES } from "@gammyverse/shared";
 import { Button, TextField } from "../kit";
+import { IconButton } from "../kit/IconButton";
 import { useDayWriter } from "../words/useDayWriter";
 import { useWords } from "../words/useWords";
 import { DiagnosticEventCard } from "./DiagnosticEventCard";
 import { diagnosticEvent, diagnosticPage, DIAGNOSTIC_SOURCES, EVENTS_PER_PAGE } from "./diagnosticView";
 import { useDiagnosticPages } from "./useDiagnosticPages";
-import "./MaintainerDiagnosticsPanel.css";
 
 export function MaintainerDiagnosticsPanel({ endpoint }: { endpoint: string }) {
   const say = useWords(), date = useDayWriter();
@@ -26,7 +26,7 @@ export function MaintainerDiagnosticsPanel({ endpoint }: { endpoint: string }) {
         <h2 id="diag-heading">{say("diag.title", { days: DIAGNOSTIC_RETENTION_DAYS })}</h2>
         <p className="mw-muted">{say("diag.scope")}</p>
       </div>
-      <Button busy={loading} word={say("diag.refresh")} onPress={refresh} />
+      <IconButton icon="turn" busy={loading} word={say("diag.refresh")} onPress={refresh} />
     </div>
     <details className="diag-how">
       <summary>{say("diag.collection")}</summary>

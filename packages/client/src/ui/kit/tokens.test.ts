@@ -16,7 +16,7 @@ const WORDS_MIN = 10, EDGE_MIN = 4.5;
 const WORD_PAIRS: Record<string, string[]> = {
   "ink": ["panel", "panel-2", "field", "pick"], "ink-2": ["panel", "panel-2", "field"], "main-ink": ["main"], "tab-ink": ["tab"], "stop-ink": ["stop", "stop-2"],
   "on-frame": ["frame", "frame-2", "frame-3"], "on-frame-2": ["frame"], "live": ["frame"], "alert": ["frame"], "f-main-ink": ["f-main"], "f-chosen-ink": ["f-chosen"],
-  "live-ink": ["live"], "alert-ink": ["alert"], "found-ink": ["found"],
+  "live-ink": ["live"], "alert-ink": ["alert"], "found-ink": ["found"], "danger-ink": ["panel", "panel-2", "field"],
 };
 /** Edges, focus rings and pictures that carry a meaning, and the ground beside them. */
 const EDGE_PAIRS: Record<string, string[]> = {
@@ -56,4 +56,19 @@ test("no state of a bar button changes the width of its edge, so its neighbours 
   const states = [...PARTS.matchAll(/^\.k-bar-btn\.is-[^{]*\{([^}]*)\}/gm)].map(([, rules]) => rules);
   assert.ok(states.length > 3);
   for (const rules of states) assert.doesNotMatch(rules, /border(?:-width)?:/, rules);
+});
+
+test("Office glass controls use contrasting theme pairs in both palettes", () => {
+  const aliases = Object.fromEntries([...TOKENS.matchAll(/--(bar-[\w-]+):\s*var\(--([\w-]+)\)/g)].map(([, name, source]) => [name, source]));
+  const surface = aliases["bar-surface"], ink = aliases["bar-ink"];
+  assert.notEqual(DAY[surface], EVENING[surface]);
+  assert.notEqual(DAY[ink], EVENING[ink]);
+  for (const light of [DAY, EVENING]) {
+    for (const ground of [surface, aliases["bar-button"], aliases["bar-hover"]]) {
+      assert.ok(contrast(light, ink, ground) >= WORDS_MIN);
+      assert.ok(contrast(light, "bar-warning", ground) >= EDGE_MIN);
+    }
+    assert.ok(contrast(light, aliases["bar-selected-ink"], aliases["bar-selected"]) >= WORDS_MIN);
+    assert.ok(contrast(light, aliases["bar-secondary"], surface) >= WORDS_MIN);
+  }
 });

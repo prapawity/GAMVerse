@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { REACTION_EMOJIS } from "@gammyverse/shared";
 import { useWords } from "../words/useWords";
 import type { WordKey } from "../words/words";
-import { Button, Face, Icon, ListRow, Pages, Panel, PanelPart, PERSON_STATE_WORDS, Question, StateIcon, StateNote, Switch, type IconName, type PersonState } from "../kit";
+import { Button, Face, Icon, ListRow, Pages, Panel, PanelPart, Question, StateNote, Switch, type IconName } from "../kit";
 import { clock } from "./clock";
 import { anyCamera } from "./facePlaces";
 import { SeeLarge } from "./Faces";
@@ -13,24 +13,7 @@ import type { OfficeTool } from "./frameWishes";
 import { Loudness } from "./PeoplePanel";
 import { InviteContents, MakeLink } from "../workspace/ShareOfficeDialog";
 
-const MY_STATES = ["free", "busy", "meeting", "lunch", "coffee", "soon", "away"] as const satisfies readonly PersonState[];
-
-/** My state, and what belongs only to me. */
-export function MePanel() {
-  const say = useWords(), wishes = useWishes(), { low } = useRoom(), me = useFrame((state) => state.me), close = () => wishes.open(null);
-  return <Panel title={say("rail.me")} sub={low ? undefined : [me.name, me.job].filter(Boolean).join(" · ")} onClose={close}><Pages count="pages">
-    {!me.hasDesk && <Button wide icon="desk" word={say("desk.choose")} onPress={() => wishes.open("desks")} />}
-    <h3 className="f-heading">{say("me.freeOrBusy")}</h3>
-    {MY_STATES.map((state) => <ListRow key={state} picture={<StateIcon state={state} />} name={say(PERSON_STATE_WORDS[state])} chosen={state === me.state} after={state === me.state && <Icon name="tick" />} onPress={() => { wishes.setMyState(state); close(); }} />)}
-    <div className="f-two">
-      {me.hasDesk && me.atDesk && <Button icon="desk" word={say("desk.giveBack")} onPress={() => wishes.giveDeskBack()} />}
-      {me.hasDesk && !me.atDesk && <Button icon="desk" word={say("me.goToMyDesk")} onPress={() => wishes.goToMyDesk()} />}
-      <Button icon="person" word={say("me.changeFigure")} onPress={() => wishes.account("figure")} />
-      <Button icon="notes" word={say("me.notes")} onPress={() => wishes.account("notes")} />
-      <Button wide icon="sound" off={!me.hearsNobody} word={say(me.hearsNobody ? "voice.hearAgain" : "voice.stopHearing")} onPress={() => wishes.hearOthers(me.hearsNobody)} />
-    </div>
-  </Pages></Panel>;
-}
+export { StatusPanel as MePanel } from "./StatusPanel";
 
 function InTalk({ id }: { id: string }) {
   const say = useWords(), person = useFrame((state) => state.talk?.people.find((one) => one.id === id));
@@ -71,8 +54,16 @@ export function TalkPanel({ showNames, onShowNames }: { showNames: boolean; onSh
 
 const EMOJI_WORDS = { "👍": "react.good", "👏": "react.clap", "❤️": "react.love", "😂": "react.funny", "🎉": "react.party", "👋": "people.wave" } as const satisfies Record<(typeof REACTION_EMOJIS)[number], WordKey>;
 export function ReactPanel() {
-  const say = useWords(), wishes = useWishes(), inTalk = useFrame((state) => state.talk !== null), handUp = useFrame((state) => state.me.handUp ?? false);
-  return <Panel title={say("react")} onClose={() => wishes.open(null)}><SignalMenu emoji={<div className="f-two">{!inTalk && <Button icon="hand" word={say(handUp ? "hand.down" : "hand.up")} onPress={() => { wishes.raiseHand(!handUp); wishes.open(null); }} />}<Button icon="react" word={say("menu.dance")} onPress={() => { wishes.openTool("dance"); wishes.open(null); }} />{REACTION_EMOJIS.map((emoji) => <button key={emoji} type="button" className="k-btn is-quiet f-emoji" onClick={() => { wishes.react(emoji); wishes.open(null); }}><span aria-hidden="true">{emoji}</span>{say(EMOJI_WORDS[emoji])}</button>)}</div>} /></Panel>;
+  const say = useWords(), wishes = useWishes(), close = () => wishes.open(null);
+  return <Panel title={say("react")} onClose={close}>
+    <SignalMenu emoji={<>
+      <div className="f-emoji-grid">{REACTION_EMOJIS.map(emoji =>
+        <button key={emoji} type="button" className="k-btn is-quiet f-emoji" aria-label={say(EMOJI_WORDS[emoji])}
+          onClick={() => { wishes.react(emoji); close(); }}><span aria-hidden="true">{emoji}</span></button>)}
+      </div>
+      <Button icon="react" kind="plain" word={say("menu.dance")} onPress={() => { wishes.openTool("dance"); close(); }} />
+    </>} />
+  </Panel>;
 }
 
 export function InvitePanel() {
@@ -86,20 +77,16 @@ export function InvitePanel() {
 const RUN = [["people", "office.members", "members"], ["desk", "office.desks", "desks"], ["map", "office.map", "map"], ["office", "office.name", "name"], ["sound", "office.speakToAll", "speakToAll"], ["trash", "office.delete", "delete"]] as const satisfies readonly (readonly [IconName, WordKey, OfficeTool])[];
 export function RunPanel() {
   const say = useWords(), wishes = useWishes(), speak = useFrame((state) => state.may.speakToAll);
-  return <Panel title={say("office.run")} before={<Button icon="back" word={say("back")} onPress={() => wishes.open("menu")} />} onClose={() => wishes.open(null)}><Pages count="pages">{RUN.filter(([, , tool]) => tool !== "speakToAll" || speak).map(([icon, word, tool]) => <Button key={tool} wide="start" icon={icon} word={say(word)} onPress={() => wishes.runOffice(tool)} />)}</Pages></Panel>;
+  return <Panel title={say("office.run")} before={<Button icon="back" word={say("back")} onPress={() => wishes.open("menu")} />} onClose={() => wishes.open(null)}><Pages count="pages">{RUN.filter(([, , tool]) => tool !== "speakToAll" || speak).map(([icon, word, tool]) => <Button key={tool} wide="start" kind={tool === "delete" ? "danger" : "quiet"} icon={icon} word={say(word)} onPress={() => wishes.runOffice(tool)} />)}</Pages></Panel>;
 }
 
-export function MissedPanel() {
-  const say = useWords(), wishes = useWishes(), missed = useFrame((state) => state.missed);
-  return <Panel title={say("menu.missed")} onClose={() => wishes.open(null)}>{missed.state !== "ready" ? <StateNote state={missed.state} /> : missed.items.length === 0 ? <StateNote state="empty" title={say("missed.none")} text={say("missed.noneHelp")} />
-    : <Pages>{missed.items.map((entry) => <ListRow key={entry.id} picture={entry.picture ? <Face picture={entry.picture} /> : <span className="f-round"><Icon name={entry.icon ?? "bell"} /></span>} name={entry.text} sub={entry.sub} after={<time className="f-when">{clock(entry.atMs)}</time>} onPress={() => { if (entry.person) { wishes.choose(entry.person); wishes.open("people"); } }} />)}</Pages>}</Panel>;
-}
+export { ActivitiesPanel as MissedPanel } from "./ActivitiesPanel";
 
 const HELP_SHORTCUTS = [["H", "me.goToMyDesk"], ["F", "menu.backToMe"], ["M", "menu.wholeMap"], ["P", "rail.people"], ["R", "rooms.title"]] as const satisfies readonly (readonly [string, WordKey])[];
-const HELP = [["pin", "help.shortcuts", "help.shortcutsHow"], ["walk", "help.walk", "help.walkHow"], ["chair", "help.chair", "help.chairHow"], ["chair", "help.autoChair", "help.autoChairHow"], ["mic", "help.talk", "help.talkHow"], ["ear", "help.heard", "help.heardHow"], ["search", "help.find", "help.findHow"]] as const satisfies readonly (readonly [IconName, WordKey, WordKey])[];
+const HELP = [["pin", "help.shortcuts", "help.shortcutsHow"], ["walk", "help.walk", "help.walkHow"], ["walk", "help.sprint", "help.sprintHow"], ["pin", "help.travel", "help.travelHow"], ["mic", "help.talk", "help.talkHow"], ["ear", "help.heard", "help.heardHow"], ["search", "help.find", "help.findHow"]] as const satisfies readonly (readonly [IconName, WordKey, WordKey])[];
 export function HelpPanel() {
-  const say = useWords(), wishes = useWishes(), { phone } = useRoom(), chair = useFrame((state) => state.map.chairRide !== null);
-  return <Panel title={say("menu.howItWorks")} onClose={() => wishes.open(null)}><Pages count="pages">{HELP_SHORTCUTS.map(([key, word]) => <div key={key} className="f-who"><span className="f-round"><kbd>{key}</kbd></span><strong>{say(word)}</strong></div>)}{HELP.filter(([icon]) => icon !== "chair" || chair).map(([icon, word, how]): ReactNode => <div key={word} className="f-who"><span className="f-round"><Icon name={icon} /></span><span className="f-grow"><strong>{say(word)}</strong><span>{say(phone && how === "help.walkHow" ? "help.walkPhone" : how)}</span></span></div>)}</Pages></Panel>;
+  const say = useWords(), wishes = useWishes(), { phone } = useRoom();
+  return <Panel title={say("menu.howItWorks")} onClose={() => wishes.open(null)}><Pages count="pages">{HELP_SHORTCUTS.map(([key, word]) => <div key={key} className="f-who"><span className="f-round"><kbd>{key}</kbd></span><strong>{say(word)}</strong></div>)}{HELP.map(([icon, word, how]): ReactNode => <div key={word} className="f-who"><span className="f-round"><Icon name={icon} /></span><span className="f-grow"><strong>{say(word)}</strong><span>{say(phone && how === "help.walkHow" ? "help.walkPhone" : how)}</span></span></div>)}</Pages></Panel>;
 }
 
 /** Stands on the map, so mic and camera can still be pressed while it waits. */

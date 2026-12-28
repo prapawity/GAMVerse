@@ -1,3 +1,4 @@
+import { isMeetingReservationTime, MEETING_RESERVATION_MAX_AHEAD_MS } from "@gammyverse/shared";
 import { HOUR_MS, isSameDay, MINUTE_MS, nextDay, startOfDay } from "./clock";
 import type { BookableRoom, Span } from "./frameState";
 
@@ -103,8 +104,28 @@ export function keepStart(kept: Start | null, ask: StartAsk): Start {
 }
 
 /** Why this room cannot be booked now; null when it can. */
-export function whyNotBook(room: BookableRoom | null, span: Span | null): "rooms.chooseRoom" | "rooms.over" | "rooms.chooseTime" | null {
+export function whyNotBook(room: BookableRoom | null, span: Span | null, nowMs?: number): "rooms.chooseRoom" | "rooms.over" | "rooms.chooseTime" | "rooms.outsideHours" | "booking.invalidTime" | null {
   if (!room) return "rooms.chooseRoom";
   if (!span) return "rooms.over";
+  if (!Number.isFinite(span.fromMs) || !Number.isFinite(span.toMs) || span.fromMs >= span.toMs || span.fromMs < dayStart(span.fromMs) || span.toMs > dayEnd(span.fromMs)) return "rooms.outsideHours";
+  if (nowMs !== undefined && !isMeetingReservationTime(span.fromMs, span.toMs, nowMs)) return "booking.invalidTime";
   return isFree(room, span) ? null : "rooms.chooseTime";
+}
+
+/** Native date fields use local calendar dates, avoiding UTC midnight shifts. */
+export function bookingDateValue(dayMs: number): string {
+  const day = new Date(dayMs), two = (part: number) => String(part).padStart(2, "0");
+  return day.getFullYear() + "-" + two(day.getMonth() + 1) + "-" + two(day.getDate());
+}
+export function bookingDayFromValue(value: string, nowMs: number): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split("-").map(Number), at = new Date(year!, month! - 1, day!).getTime();
+  return Number.isFinite(at) && bookingDateValue(at) === value && at >= startOfDay(nowMs) && at <= startOfDay(nowMs + MEETING_RESERVATION_MAX_AHEAD_MS) ? at : null;
+}
+/** Every supported quarter-hour stays discoverable. Occupied or invalid current choices remain visible, never silently replaced. */
+export function bookingStartSlots(ask: StartAsk, currentMs: number | null): readonly { fromMs: number; available: boolean }[] {
+  const { room, dayMs, nowMs, lengthMs } = ask, first = firstStart(dayMs, nowMs), times: number[] = [];
+  if (first !== null) for (let at = first; at + lengthMs <= dayEnd(dayMs); at += STEP_MS) times.push(at);
+  if (currentMs !== null && Number.isFinite(currentMs) && !times.includes(currentMs)) times.push(currentMs);
+  return times.sort((a, b) => a - b).map(fromMs => ({ fromMs, available: first !== null && fromMs >= first && fromMs + lengthMs <= dayEnd(dayMs) && whyNotBook(room, { fromMs, toMs: fromMs + lengthMs }, nowMs) === null }));
 }

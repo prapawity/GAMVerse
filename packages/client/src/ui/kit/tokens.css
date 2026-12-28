@@ -1,4 +1,4 @@
-/* Every colour, size and distance of the screens. The frame is deep navy, day and evening; panels are light by day and dark in the evening.
+/* Every colour, size and distance of the screens. The media backdrop stays dark. Panels and Office bars follow the selected theme.
    Colours stand in fixed pairs (ground and what is written on it); tokens.test.ts measures each pair. --k is the size of the letters. */
 :root {
   --k: 1;
@@ -15,7 +15,7 @@
   --icon-s: 1.5rem; --icon-m: 1.75rem; --icon-l: 2.5rem;
   --rail-w: 6rem; --panel-most: calc(100vw - var(--rail-w) - 18rem);
 
-  /* the frame, the same day and evening */
+  /* media backdrop and fixed dark surfaces */
   --frame: #0f1b33; --frame-2: #1d2d50; --frame-3: #2a3e6b; --frame-line: #8397be; --frame-rule: #40527c; --on-frame: #ffffff; --on-frame-2: #d5e0f4;
   --f-main: #c3daff; --f-main-ink: #0b1830; /* the one next step, on the frame */
   --f-chosen: #ffffff; --f-chosen-ink: #0f1b33;
@@ -23,8 +23,15 @@
   --stop: #830f0f; --stop-2: #6d0b0b; --stop-ink: #ffffff; --stop-line: #ffa79e; /* leave or delete, nothing else */
   --alert: #ffd98a; --alert-ink: #2a1c00; /* a problem, or something new */
 
+  /* Office bars inherit the active panel palette, including live theme changes. */
+  --bar-surface: var(--panel); --bar-button: var(--panel-2); --bar-hover: var(--pick);
+  --bar-ink: var(--ink); --bar-secondary: var(--ink-2); --bar-edge: var(--edge);
+  --bar-selected: var(--main); --bar-selected-ink: var(--main-ink);
+  --bar-warning: #623700;
+
   /* panels: day */
   --panel: #ffffff; --panel-2: #eef2f8; --ink: #0f1b33; --ink-2: #2b364c; --line: #cbd4e2; --edge: #5b6983;
+  --danger-ink: #750909; /* destructive text and error messages on panel surfaces */
   --main: #0a3a8a; --main-2: #0d4aae; --main-ink: #ffffff; --on: #0a4a2d; --on-ink: #ffffff;
   --pick: #dfe9fb; --pick-line: #0a3a8a; --tab: #0f1b33; --tab-ink: #ffffff; --field: #ffffff;
   --found: #ffe08a; --found-ink: #1c1400; --focus: #0a55d6; --shade: 0 6px 22px #0f1b3340;
@@ -32,8 +39,10 @@
   --tag-line: #ffffff;
 }
 :root[data-theme="evening"] {
+  --bar-warning: #ffd98a;
   --frame: #0a1224; --frame-2: #1a294a; --frame-line: #7f93ba;
   --panel: #19243c; --panel-2: #1f2c49; --ink: #f3f6fc; --ink-2: #dbe4f5; --line: #3b4a6c; --edge: #93a5c8;
+  --danger-ink: #ffd1cc;
   --main: #c3daff; --main-2: #dbe8ff; --main-ink: #0b1830; --on: #8fe6b8; --on-ink: #06281a;
   --pick: #243760; --pick-line: #c3daff; --tab: #f3f6fc; --tab-ink: #0f1b33; --field: #111a2e;
   --focus: #9cc4ff; --shade: 0 6px 22px #00000088;

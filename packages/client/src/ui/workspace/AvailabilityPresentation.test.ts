@@ -16,8 +16,10 @@ test("canonical empty fields have no custom status and zero means no expiry", ()
   assert.deepEqual(customStatusFromFields({ customStatusEmoji: "☕", customStatusExpiresAtMs: 0 }), { text: "", emoji: "☕", expiresAtMs: null });
 });
 
-test("a short absence says Back soon everywhere and never why", () => {
-  const { label, icon, badgeIcon } = USER_STATUS_PRESENTATIONS.toilet;
+test("a short break and a restroom visit have distinct presentations", () => {
+  const { label, icon, badgeIcon } = USER_STATUS_PRESENTATIONS["back-soon"];
   assert.equal(label, "Back soon");
-  for (const sign of [icon, badgeIcon, personBadge({ status: "toilet" })?.icon]) assert.equal(sign, "↩");
+  assert.equal(USER_STATUS_PRESENTATIONS.toilet.label, "Restroom");
+  assert.equal(personBadge({ status: "toilet" })?.icon, "🚻");
+  for (const sign of [icon, badgeIcon, personBadge({ status: "back-soon" })?.icon]) assert.equal(sign, "↩");
 });

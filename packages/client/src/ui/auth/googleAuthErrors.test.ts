@@ -9,11 +9,12 @@ test("every server error code has a message and unknown codes have none", () => 
   assert.equal(googleErrorMessage(null), null);
 });
 
-test("conflict message points to password sign-in, settings and the person who can help", () => {
+test("conflict message identifies the linked account, password sign-in and account support", () => {
   const text = googleErrorMessage("google_conflict")!;
-  assert.match(text, /already used by another account/);
-  assert.match(text, /settings/);
-  assert.match(text, /looks after GAMVerse/);
+  assert.match(text, /linked to another account/);
+  assert.match(text, /username and password/);
+  assert.match(text, /My account/);
+  assert.match(text, /maintainer/);
 });
 
 test("the error parameter is removed while other parameters survive", () => {
@@ -23,5 +24,6 @@ test("the error parameter is removed while other parameters survive", () => {
 });
 
 test("disabled code explains Google is off", () => {
-  assert.equal(googleErrorMessage("google_disabled"), "Google sign-in is currently turned off. Sign in with your sign-in name and password.");
+  assert.match(googleErrorMessage("google_disabled")!, /Google sign-in is disabled/);
+  assert.match(googleErrorMessage("google_disabled")!, /username and password/);
 });

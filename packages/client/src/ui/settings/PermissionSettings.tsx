@@ -31,7 +31,7 @@ export function PermissionSettings() {
     if (kind !== "screen" && got.now) setNow((known) => ({ ...known, [kind]: got.now! }));
     setAnswer({ ...got, of: kind }); setAsking(null);
   };
-  const told = (kind: AskedFor) => answer?.of === kind && <p role="status">{say(answer.say)}</p>;
+  const told = (kind: AskedFor) => answer?.of === kind && <p role="status" className={answer.say === "set.nowAllowed" ? "k-heard-only" : undefined}>{say(answer.say)}</p>;
   return <><p>{say("set.permissionsText")}</p>
     {DEVICES.map((kind) => <section key={kind} className="calm-part"><div className="calm-line"><span>{say(kind === "microphone" ? "settings.mic" : "settings.camera")}<small>{say(permissionWord(now[kind]))}</small></span>
       {now[kind] !== "granted" && <Button icon="lock" word={say(now[kind] === "denied" ? "set.checkAgain" : "set.allow")} busy={asking !== null} onPress={() => void press(kind)} />}</div>{told(kind)}</section>)}

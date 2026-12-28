@@ -525,25 +525,25 @@ test("journey ordering handles the initial zero sequence and uint32 rollover", (
 });
 
 
-test("combined chair replay uses confirmed server mode, ignores sprint, and preserves gestures through an immediate stop", () => {
+test("manual input dismounts the horse, honors sprint and preserves gestures through an immediate stop", () => {
   const walk = office(), legacyShift = office(), chair = office();
-  Object.assign(chair.people().get("me")!, { rollingChair: true });
+  Object.assign(chair.people().get("me")!, { ridingHorse: true });
   walk.send(forward, 0);
   legacyShift.send({ ...forward, sprint: true }, 0);
   chair.send(forward, 0);
   const walkingX = walk.draw(100).x;
   assert.ok(walkingX > 0);
-  assert.equal(legacyShift.draw(100).x, walkingX, "a legacy sprint flag cannot change replay speed");
-  assert.ok(Math.abs(chair.draw(100).x - walkingX * 2) < 1e-9, "only the server chair state doubles travel");
+  assert.ok(Math.abs(legacyShift.draw(100).x - walkingX * 1.5) < 1e-9, "sprint matches the shared authoritative multiplier");
+  assert.ok(Math.abs(chair.draw(100).x - walkingX) < 1e-9, "manual input starts on-foot even before the dismount ACK");
   chair.send(stop, 120);
   const stopped = chair.draw(150);
   assert.equal(stopped.manualMoving, false);
-  const person = { ...stopped, rollingChair: true, handThingId: "coffee", gestureId: "wave", gestureLocalStartedAtMs: 0 };
+  const person = { ...stopped, ridingHorse: true, handThingId: "coffee", gestureId: "wave", gestureLocalStartedAtMs: 0 };
   const players = new Map([["me", person]]);
   const shown = new PersonSignalFrames<typeof person>().frame(players, 150);
   const frames = new Map2dPlayerFrames();
   frames.update(shown, "me", 0.05);
-  assert.equal(frames.players.get("me")?.visual.motion, "seated");
+  assert.equal(frames.players.get("me")?.visual.motion, "riding");
   assert.equal(shown.get("me")?.thing, "coffee");
   assert.equal(shown.get("me")?.gesture?.id, "wave");
   assert.equal(chair.draw(300).x, stopped.x, "late walking states cannot restart chair movement after release");
@@ -596,12 +596,12 @@ test("release freezes the last presented prediction instead of replaying a fresh
 });
 
 
-test("unacknowledged tap prediction reserves a tick so delayed release finishes forward, including chairs", () => {
-  for (const rollingChair of [false, true]) {
+test("unacknowledged tap prediction reserves a tick so delayed release finishes forward, including a pending horse dismount", () => {
+  for (const ridingHorse of [false, true]) {
     for (const durationMs of [22, 57, 68, 277]) {
       const h = office();
-      Object.assign(h.people().get("me")!, { rollingChair });
-      const speedMps = rollingChair ? 12.6 : 6.3;
+      Object.assign(h.people().get("me")!, { ridingHorse });
+      const speedMps = 6.3;
       h.send(forward, 0);
       for (let ms = 16; ms < durationMs; ms += 16) {
         if (ms % 48 === 0) h.send(forward, ms);
@@ -612,7 +612,7 @@ test("unacknowledged tap prediction reserves a tick so delayed release finishes 
       // Input can arrive just after a fixed tick. These are the fewest complete
       // ticks before its delayed stop, while no ACK has reached the browser.
       const serverEnd = Math.floor(durationMs / 50) * speedMps * 0.05;
-      assert.ok(released.x <= serverEnd + 1e-9, `${durationMs}ms chair=${rollingChair}: ${released.x} exceeds ${serverEnd}`);
+      assert.ok(released.x <= serverEnd + 1e-9, `${durationMs}ms chair=${ridingHorse}: ${released.x} exceeds ${serverEnd}`);
       assert.equal(released.manualMoving, false);
       h.news(serverEnd, h.sent.at(-1)!.moveSeq!);
       assert.ok(h.draw(durationMs + 520).x >= released.x);
@@ -624,9 +624,9 @@ test("unacknowledged tap prediction reserves a tick so delayed release finishes 
 });
 
 test("each independent pending tap retains its reserved tick after a restart", () => {
-  for (const rollingChair of [false, true]) {
+  for (const ridingHorse of [false, true]) {
     const h = office();
-    Object.assign(h.people().get("me")!, { rollingChair });
+    Object.assign(h.people().get("me")!, { ridingHorse });
     h.send(forward, 0);
     h.draw(80);
     h.send(stop, 90);
@@ -635,7 +635,7 @@ test("each independent pending tap retains its reserved tick after a restart", (
     const restarting = h.draw(239);
     h.send(stop, 240);
     const end = h.draw(250);
-    const serverEnd = rollingChair ? 0.63 : 0.315;
+    const serverEnd = 0.315;
     assert.ok(restarting.x <= serverEnd && end.x <= serverEnd, "a later tap cannot spend the earlier tap's reserve");
     h.news(serverEnd, h.sent.at(-1)!.moveSeq!);
     assert.ok(h.draw(750).x >= end.x);
@@ -660,14 +660,14 @@ test("irregular pending heartbeats cannot creep beyond a full authoritative wall
 });
 
 test("warm 16ms rendered motion stays steady with 50ms float32 snapshots, including off-center diagonals", () => {
-  for (const rollingChair of [false, true]) for (const diagonal of [false, true]) {
+  for (const ridingHorse of [false, true]) for (const diagonal of [false, true]) {
     const h = office(layout({ dimensions: { width: 250, depth: 250 } }));
     const start = diagonal ? { x: 60, z: 45 } : { x: 0, z: 0 };
     const input = diagonal ? { x: Math.cos(0.7), z: Math.sin(0.7) } : forward;
-    Object.assign(h.people().get("me")!, start, { rollingChair });
+    Object.assign(h.people().get("me")!, start, { ridingHorse });
     const frames = new Map2dPlayerFrames();
     let body = { ...start, rotation: 0 };
-    const speedMps = rollingChair ? 12.6 : 6.3;
+    const speedMps = 6.3;
     let nextCommandMs = 0;
     let previousMap = start, previousBody = start;
     const mapSpeeds: number[] = [], bodySpeeds: number[] = [];
@@ -779,18 +779,18 @@ test("analog acceleration and gentle direction changes share one reserve, while 
   assert.ok(outside.x < 2.1, "continuous turn replay still waits at the meeting entrance");
 });
 
-test("manual takeover of an active automatic chair predicts walking until its first command ACK, without changing the live chair pose", () => {
+test("manual takeover of an active automatic horse predicts walking until its first command ACK, without changing the live chair pose", () => {
   const walking = office(), automatic = office(), manualChair = office();
-  Object.assign(automatic.people().get("me")!, { rollingChair: true });
-  Object.assign(manualChair.people().get("me")!, { rollingChair: true });
+  Object.assign(automatic.people().get("me")!, { ridingHorse: true });
+  Object.assign(manualChair.people().get("me")!, { ridingHorse: true });
   automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
   for (const h of [walking, automatic, manualChair]) {
     h.send(forward, 0);
     h.send(forward, 60);
   }
   assert.equal(automatic.draw(100).x, walking.draw(100).x);
-  assert.equal(manualChair.draw(100).x, walking.draw(100).x * 2);
-  assert.equal((automatic.draw(100) as { rollingChair?: boolean }).rollingChair, true, "the server still owns the visible seated state");
+  assert.equal(manualChair.draw(100).x, walking.draw(100).x);
+  assert.equal((automatic.draw(100) as { ridingHorse?: boolean }).ridingHorse, true, "the server still owns the visible seated state");
   automatic.news(0.315, 0);
   walking.news(0.315, 0);
   assert.equal(automatic.draw(150).x, walking.draw(150).x, "an older ACK cannot restore chair prediction");
@@ -808,18 +808,18 @@ test("manual takeover of an active automatic chair predicts walking until its fi
   const automaticDistance = automatic.draw(340).x - 0.63;
   const chairDistance = manualChair.draw(340).x - 0.63;
   assert.ok(footDistance > 0, "the next press really moves");
-  assert.equal(automaticDistance, chairDistance, "the takeover ACK restores confirmed manual-chair speed for the next press");
-  assert.ok(Math.abs(automaticDistance - footDistance * 2) < 1e-9);
+  assert.equal(automaticDistance, chairDistance, "the takeover ACK restores confirmed manual horse takeover speed for the next press");
+  assert.ok(Math.abs(automaticDistance - footDistance) < 1e-9);
 });
 
-test("a finished automatic journey or a new session cannot turn an idle manual chair into foot prediction", () => {
+test("a finished automatic journey or a new session cannot turn an idle stale mounted snapshot into foot prediction", () => {
   for (const finish of ["arrived", "cancelled", "blocked", "unreachable", "reset"] as const) {
     const h = office(), chair = office();
     h.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
     if (finish === "reset") h.movement.reset("me");
     else h.movement.journeyStarted({ status: finish, destination: { x: 20, z: 0 } });
     for (const one of [h, chair]) {
-      Object.assign(one.people().get("me")!, { rollingChair: true });
+      Object.assign(one.people().get("me")!, { ridingHorse: true });
       one.send(forward, 0);
     }
     assert.equal(h.draw(100).x, chair.draw(100).x, finish);
@@ -827,37 +827,37 @@ test("a finished automatic journey or a new session cannot turn an idle manual c
 });
 
 for (const event of ["return-to-desk", "auto-move"] as const) {
-  test(`${event} replacement preserves automatic-chair takeover speed before a new started reply`, () => {
+  test(`${event} replacement preserves automatic horse takeover speed before a new started reply`, () => {
     for (const prepare of [false, true]) {
       const automatic = office(), walking = office();
-      Object.assign(automatic.people().get("me")!, { rollingChair: true });
+      Object.assign(automatic.people().get("me")!, { ridingHorse: true });
       automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
       if (prepare) automatic.movement.startTravel();
       automatic.movement.action(automatic.room, event, event === "auto-move" ? { x: 30, z: 0 } : { deskId: "mine" }, 0);
       for (const h of [automatic, walking]) { h.send(forward, 10); h.send(forward, 70); }
       assert.equal(automatic.draw(110).x, walking.draw(110).x, `prepare=${prepare}`);
-      assert.equal((automatic.draw(110) as { rollingChair?: boolean }).rollingChair, true, "the old seated snapshot stays authoritative");
+      assert.equal((automatic.draw(110) as { ridingHorse?: boolean }).ridingHorse, true, "the old seated snapshot stays authoritative");
     }
   });
 }
 
-test("standalone travel preparation keeps an active ride's takeover context but never invents one for a manual chair", () => {
+test("standalone travel preparation keeps an active ride's takeover context but never invents one for a stale mounted snapshot", () => {
   const automatic = office(), walking = office(), manualChair = office();
-  for (const h of [automatic, manualChair]) Object.assign(h.people().get("me")!, { rollingChair: true });
+  for (const h of [automatic, manualChair]) Object.assign(h.people().get("me")!, { ridingHorse: true });
   automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
   for (const h of [automatic, manualChair, walking]) { h.movement.startTravel(); h.send(forward, 10); }
   assert.equal(automatic.draw(110).x, walking.draw(110).x);
-  assert.equal(manualChair.draw(110).x, walking.draw(110).x * 2);
+  assert.equal(manualChair.draw(110).x, walking.draw(110).x);
 });
 
-test("terminal cancellation and reset discard replacement context before genuine manual-chair steering", () => {
+test("terminal cancellation and reset discard replacement context before genuine manual horse takeover steering", () => {
   for (const end of ["terminal", "reset"] as const) {
     const h = office(), manualChair = office();
     h.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
     h.movement.action(h.room, "auto-move", { x: 30, z: 0 }, 0);
     if (end === "terminal") h.movement.journeyStarted({ status: "cancelled" });
     else h.movement.reset("me");
-    for (const one of [h, manualChair]) { Object.assign(one.people().get("me")!, { rollingChair: true }); one.send(forward, 10); }
+    for (const one of [h, manualChair]) { Object.assign(one.people().get("me")!, { ridingHorse: true }); one.send(forward, 10); }
     assert.equal(h.draw(110).x, manualChair.draw(110).x, end);
   }
 });
@@ -865,7 +865,7 @@ test("terminal cancellation and reset discard replacement context before genuine
 
 test("replacement also retains automatic provenance during an already unacknowledged foot takeover", () => {
   const automatic = office(), walking = office();
-  Object.assign(automatic.people().get("me")!, { rollingChair: true });
+  Object.assign(automatic.people().get("me")!, { ridingHorse: true });
   automatic.movement.journeyStarted({ status: "started", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
   for (const h of [automatic, walking]) {
     h.send(forward, 0);
@@ -877,9 +877,9 @@ test("replacement also retains automatic provenance during an already unacknowle
   assert.equal(automatic.draw(220).x, walking.draw(220).x);
 });
 
-test("a matching desk lookup refusal before route selection keeps the previous automatic-chair ride for manual takeover", () => {
+test("a matching desk lookup refusal before route selection keeps the previous automatic horse ride for manual takeover", () => {
   const automatic = office(), walking = office();
-  Object.assign(automatic.people().get("me")!, { rollingChair: true });
+  Object.assign(automatic.people().get("me")!, { ridingHorse: true });
   automatic.movement.journeyStarted({ status: "started", requestId: "old-ride", lastMoveSeq: 0, destination: { x: 20, z: 0 } });
   automatic.movement.startTravel();
   automatic.movement.action(automatic.room, "return-to-desk", { deskId: "mine", requestId: "new-desk" }, 0);
@@ -888,18 +888,25 @@ test("a matching desk lookup refusal before route selection keeps the previous a
   assert.equal(automatic.draw(110).x, walking.draw(110).x);
 });
 
-test("a real refused replacement clears the old ride regardless of its request ID, while manual chairs stay manual", () => {
+test("a real refused replacement clears the old ride regardless of its request ID, while stale mounted snapshots stay manual", () => {
   for (const requestId of ["new-desk", "different-route"]) {
     const h = office(), chair = office();
     h.movement.journeyStarted({ status: "started", requestId: "old-ride", lastMoveSeq: 0 });
     h.movement.action(h.room, "return-to-desk", { deskId: "mine", requestId: "new-desk" }, 0);
     h.movement.journeyStarted({ status: "unreachable", aim: "desk", reason: "in-the-way", requestId });
-    for (const one of [h, chair]) { Object.assign(one.people().get("me")!, { rollingChair: true }); one.send(forward, 10); }
+    for (const one of [h, chair]) { Object.assign(one.people().get("me")!, { ridingHorse: true }); one.send(forward, 10); }
     assert.equal(h.draw(110).x, chair.draw(110).x, requestId);
   }
   const manual = office(), chair = office();
   manual.movement.action(manual.room, "return-to-desk", { deskId: "mine", requestId: "new-desk" }, 0);
   manual.movement.journeyStarted({ status: "unreachable", message: "Desk lookup is busy.", requestId: "new-desk" });
-  for (const h of [manual, chair]) { Object.assign(h.people().get("me")!, { rollingChair: true }); h.send(forward, 10); }
+  for (const h of [manual, chair]) { Object.assign(h.people().get("me")!, { ridingHorse: true }); h.send(forward, 10); }
   assert.equal(manual.draw(110).x, chair.draw(110).x);
+});
+test("changing Shift while holding one direction splits replay runs at the server sprint speed", () => {
+  const h = office();
+  h.send(forward, 0);
+  h.send({ ...forward, sprint: true }, 100);
+  const expectedM = .1 * 6.3 + .05 * 6.3 * 1.5;
+  assert.ok(Math.abs(h.draw(200).x - expectedM) < 1e-9);
 });

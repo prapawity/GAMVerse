@@ -1,7 +1,7 @@
+import { SceneFrameLoop } from "../renderActivity/sceneFrameLoop";
 import { useEffect, useRef, useState } from "react";
 import { CAMPUS_WORLD } from "@gammyverse/shared";
 import { clientRuntimeMetrics } from "../clientRuntimeMetrics";
-import { FreeMiddle } from "../controls/freeMiddle";
 import type { WorldView } from "../controls/useWorldView";
 import type { ReadOfficeFrame } from "../officeFrame";
 import { createRenderActivityController } from "../renderActivity/renderActivityController";
@@ -20,14 +20,15 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
   const canvas = useRef<HTMLCanvasElement>(null),
     labels = useWorldLabels();
   const [resting, setResting] = useState(false);
+  const wakeMap = useRef<(() => void) | null>(null);
+  useEffect(() => { wakeMap.current?.(); }, [view.isMap2d]);
   const { scene, current, cameraStateRef, dispatchCamera, findOnMap } = view;
   const { presentation } = useMap2dPresentation(view.cameraState.map2dScalePxPerM);
   useEffect(() => {
     const surface = canvas.current,
       host = surface?.parentElement;
     if (!surface || !host) return;
-    const freeMiddle = new FreeMiddle(),
-      reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     let center: Map2dPoint = { x: 0, z: 0 };
     const input = officeMapInput(view, (point) => {
       center = point;
@@ -35,15 +36,12 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
     const renderer = new Map2dRenderer(surface, input, scene.ready?.queueAvatarSnapshot);
     const sound = officeMapSound(() => current.current);
     let previous = performance.now(),
-      frameId = 0,
       renderedAtMs = 0;
     const draw = (nowMs: number) => {
+      if (scene.ready?.queueAvatarSnapshot) renderer.enableSnapshots(scene.ready.queueAvatarSnapshot);
       const activity = controller.current();
-      if (activity.mode === "paused") return;
-      if (shouldSkipFrame(activity, nowMs, renderedAtMs)) {
-        frameId = requestAnimationFrame(draw);
-        return;
-      }
+      if (activity.mode === "paused" || cameraStateRef.current.view !== "2d") return;
+      if (shouldSkipFrame(activity, nowMs, renderedAtMs)) return;
       renderedAtMs = nowMs;
       const started = performance.now();
       const deltaS = Math.min((nowMs - previous) / 1000, MAX_FRAME_S);
@@ -55,7 +53,6 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
       sound.frame(localPlayer, nowMs, deltaS);
       const located = findOnMap(started);
       if (located) center = located.center;
-      freeMiddle.free = props.freeBoxRef?.current ?? null;
       const widthPx = host.clientWidth,
         heightPx = host.clientHeight;
       const { width, depth } = props.roomLayout?.dimensions ?? CAMPUS_WORLD;
@@ -75,7 +72,6 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
           following: cameraStateRef.current.following,
           view: "2d",
           layout: props.roomLayout,
-          aside: freeMiddle.frame(widthPx, heightPx, deltaS, reduced.matches),
           freeBox: props.freeBoxRef?.current ?? undefined,
           focusSessionIds: props.mapFocusSessionIdsRef?.current,
           widthM: width,
@@ -95,22 +91,26 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
           proximityDomes: sharedDomes,
         }) ?? center;
       clientRuntimeMetrics.recordFrame(performance.now() - started, nowMs);
-      frameId = requestAnimationFrame(draw);
     };
     const controller = createRenderActivityController((decision) => {
       clientRuntimeMetrics.resetFrameSequence();
       setResting(decision.pauseReason === "idle");
-      cancelAnimationFrame(frameId);
       if (decision.mode === "paused") sound.silence();
-      else {
-        previous = performance.now();
-        frameId = requestAnimationFrame(draw);
-      }
+      previous = performance.now();
+      frameLoop.wake();
     });
     clientRuntimeMetrics.resetFrameSequence();
-    if (controller.current().mode !== "paused") frameId = requestAnimationFrame(draw);
+    const frameLoop = new SceneFrameLoop(() => cameraStateRef.current.view === "2d" && controller.current().mode !== "paused", draw);
+    const wake = () => {
+      previous = performance.now();
+      if (cameraStateRef.current.view !== "2d") { sound.silence(); renderer.suspend(); }
+      frameLoop.wake();
+    };
+    wakeMap.current = wake;
+    wake();
     return () => {
-      cancelAnimationFrame(frameId);
+      if (wakeMap.current === wake) wakeMap.current = null;
+      frameLoop.dispose();
       controller.dispose();
       renderer.dispose();
       sound.dispose();

@@ -6,6 +6,7 @@ import type { Position } from "./index.js";
 export const JOURNEY_STATUS_EVENT = "auto-move-status";
 export const SIT_EVENT = "sit";
 export const STAND_EVENT = "stand";
+export const RESTROOM_EVENT = "auto-move-to-restroom";
 export const SEAT_OFFER_EVENT = "seat-offer";
 const MAX_TARGET_SESSION_ID_CHARS = 128;
 const MAX_SEAT_ID_CHARS = 200;
@@ -14,7 +15,7 @@ export const MOVED_ASIDE_EVENT = "moved-aside";
 /** The office moved somebody without being asked, and says why. */
 export type MovedAside = { why: "placed" | "shut-in" };
 
-export type JourneyAimKind = "place" | "person" | "room" | "seat" | "desk";
+export type JourneyAimKind = "place" | "person" | "room" | "seat" | "desk" | "restroom";
 /** Why a journey ended before it arrived. */
 export type JourneyReason = "outside" | "locked" | "no-space" | "no-way" | "shut-in" | "in-the-way" | "person-left" | "seat-taken" | "busy";
 export type JourneyStatus = {
@@ -89,6 +90,12 @@ export function journeySentence(status: JourneyStatus): string | null {
 const record = (value: unknown): Record<string, unknown> | null => typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const text = (value: unknown, maxChars: number): value is string => typeof value === "string" && value.length > 0 && value.length <= maxChars;
 const requestId = (value: unknown) => value === undefined || isValidStatusRequestId(value);
+
+/** The room selects the nearest accessible restroom from its current map. */
+export function isValidRestroomInput(value: unknown): value is { requestId?: string } {
+  const input = record(value);
+  return input !== null && requestId(input.requestId) && Object.keys(input).every(key => key === "requestId");
+}
 
 /** A pressed place. `randomVehicle` comes from older pages and has no meaning any more. */
 export function isValidAutoMoveInput(value: unknown): value is { x: number; z: number; randomVehicle?: boolean; requestId?: string } {

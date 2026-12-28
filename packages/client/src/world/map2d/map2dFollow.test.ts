@@ -39,6 +39,8 @@ function harness() {
     const event = { pointerId: 1, button: 0, clientX: VIEWPORT_WIDTH_PX / 2 + CLICK_OFFSET_PX, clientY: VIEWPORT_HEIGHT_PX / 2 } as unknown as PointerEvent;
     handlers.get("pointerdown")?.(event);
     handlers.get("pointerup")?.(event);
+    handlers.get("pointerdown")?.(event);
+    handlers.get("pointerup")?.(event);
     return walkedX - CLICK_OFFSET_PX / SCALE_PX_PER_M;
   };
   return { renderer, frame, clickCenterX, canvas, zooms };

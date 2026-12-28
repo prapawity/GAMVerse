@@ -30,12 +30,12 @@ test("the phone counts me and listeners, keeping absent colleagues visible with 
   assert.deepEqual(talkRoster(people).shown.map(person => talkVoice(person, false).word), ["tile.micOff", "tile.notListening", "tile.lineLost"]);
   assert.equal(talkCount({ talk: null }), 0);
   const th = sayer("th"), en = sayer("en");
-  assert.equal(plainWords(talkButton(th, count)), "คนในวง 2");
-  assert.equal(talkButton(en, count), "In the talk 2");
+  assert.equal(plainWords(talkButton(th, count)), "ผู้ร่วมสนทนา 2");
+  assert.equal(talkButton(en, count), "Participants (2)");
   const alone = talkCount({ talk: { ...talk, people: people.slice(1) } });
   assert.equal(alone, 1);
-  assert.equal(plainWords(talkButton(th, alone)), "มีแค่คุณ");
-  assert.equal(talkButton(en, alone), "Just you");
+  assert.equal(plainWords(talkButton(th, alone)), "เฉพาะคุณ");
+  assert.equal(talkButton(en, alone), "Only you");
   assert.equal(plainWords(th("talk.showNames")), "แสดงรายชื่อบนแผนที่");
   assert.equal(en("talk.showNames"), "Show names on the map");
 });

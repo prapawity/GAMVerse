@@ -62,23 +62,23 @@ test("invalid sequence or direction and an absent or offline player cannot chang
     },
   ));
 
-test("accepted sequenced movement clears a loop while keeping the chair and rejected input preserves both", () =>
+test("accepted manual movement dismounts and clears loops only after valid intent", () =>
   withWalkRoom({ layout: { dimensions: { width: 60, depth: 60 } }, people: { ann: { x: -10, z: 0 } } }, async (kit) => {
     const player = kit.player("ann");
     const loop = GESTURES.find((gesture) => gesture.lasts === "loop")!;
-    await kit.say("ann", "rollingChair", { seated: true });
+    player.ridingHorse = true;
     await kit.say("ann", "gesture", { id: loop.id });
     await kit.say("ann", "input", { x: 1, z: 0, moveSeq: 0 });
     assert.equal(player.lastMoveSeq, 0);
     assert.equal(player.gestureId, loop.id);
-    assert.equal(player.rollingChair, true);
+    assert.equal(player.ridingHorse, true);
     await kit.say("ann", "input", { x: 0, z: 0, moveSeq: 12 });
     assert.equal(player.lastMoveSeq, 12);
     assert.equal(player.gestureId, loop.id, "a stationary stop does not end the chosen loop");
     await kit.say("ann", "input", { x: 1, z: 0, moveSeq: 13 });
     assert.equal(player.lastMoveSeq, 13);
     assert.equal(player.gestureId, "");
-    assert.equal(player.rollingChair, true);
+    assert.equal(player.ridingHorse, false);
     await kit.say("ann", "input", { x: 0, z: 0, moveSeq: 14 });
     await kit.say("ann", "input", { x: 0, z: 0, facingYaw: 1 });
     assert.equal(player.lastMoveSeq, 14);

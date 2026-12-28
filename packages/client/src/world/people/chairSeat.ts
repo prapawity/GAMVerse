@@ -1,11 +1,5 @@
 import { isRoomPropBed, parseRoomPropSeatReference, roomPropDefinition, roomPropSeatAnchors, type RoomLayoutProp } from "@gammyverse/shared";
 
-// The two views share a model and its real cushion height. The chair is never placed on the map.
-export const CHAIR_ASSET = "gv-chair-office-mustard";
-export const CHAIR_SEAT_M = roomPropDefinition(CHAIR_ASSET)!.seatHeight!;
-// Furniture faces -Z at rest, figures face +Z.
-export const chairYawRad = (facingRad: number) => facingRad + Math.PI;
-
 export function avatarSeat(sittingPropId: string | undefined, props: readonly RoomLayoutProp[] | undefined, scales: ReadonlyMap<string, number>) {
   const reference = sittingPropId ? parseRoomPropSeatReference(sittingPropId) : undefined;
   const sittingProp = reference && props?.find(prop => prop.id === reference.propId);

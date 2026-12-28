@@ -1,0 +1,16 @@
+.f-minimap { position: relative; width: 144px; aspect-ratio: 1; max-width: 100%; min-width: var(--target); min-height: var(--target); padding: 0; border: 2px solid var(--frame-line); border-radius: 50%; background: transparent; box-shadow: var(--glass-depth); backdrop-filter: var(--glass-frost); -webkit-backdrop-filter: var(--glass-frost); cursor: pointer; overflow: hidden; color: var(--ink); isolation: isolate; }
+/* Terrain remains at 40% opacity while the heading and compass stay legible. */
+.f-minimap > svg { display: block; width: 100%; height: 100%; pointer-events: none; border-radius: 50%; box-sizing: border-box; }
+.f-minimap-geography { opacity: .4; }
+.f-minimap-paper { fill: var(--panel-2); }
+.f-minimap-floor { fill: var(--panel-2); }
+.f-minimap-path { fill: var(--ink-2); fill-opacity: .6; }
+.f-minimap-region { fill: var(--pick); fill-opacity: .65; stroke: var(--ink-2); stroke-width: .8; vector-effect: non-scaling-stroke; }
+.f-minimap-region.is-room { fill: var(--panel); }
+.f-minimap-region.is-meeting { fill: var(--main); fill-opacity: .3; }
+.f-minimap-wall { stroke: var(--ink-2); stroke-width: 1.1; vector-effect: non-scaling-stroke; }
+.f-minimap-me > path { fill: var(--main); stroke: var(--main-ink); stroke-width: 1.8; paint-order: stroke fill; vector-effect: non-scaling-stroke; }
+.f-minimap-me > .f-minimap-halo { fill: var(--panel); fill-opacity: .8; stroke: var(--main); stroke-width: .6; vector-effect: non-scaling-stroke; }
+.f-minimap-compass { fill: var(--on-frame); stroke: var(--frame); stroke-width: .65; paint-order: stroke fill; font-size: 10px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.f-minimap:is(:hover, :focus-visible) { border-color: var(--pick-line); }
+.f-minimap:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }

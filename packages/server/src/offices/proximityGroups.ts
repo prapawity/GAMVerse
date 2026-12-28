@@ -16,6 +16,7 @@ export type ProximityGroupChanges = { moves: ProximityGroupMove[]; leavers: Map<
  * that forms again after it dissolved.
  */
 export class ProximityGroups {
+  private roomBySession: ReadonlyMap<string, number> = new Map();
   private groupBySession = new Map<string, string>();
   private membersByGroup = new Map<string, Set<string>>();
   /** Since when a pair that is not in one group yet has been near each other. */
@@ -30,9 +31,18 @@ export class ProximityGroups {
     this.groupBySession.delete(sessionId);
   }
 
-  update(neighbors: Neighbors, nowMs: number): ProximityGroupChanges {
+  update(neighbors: Neighbors, nowMs: number, indoor: ReadonlyMap<string, number> = new Map()): ProximityGroupChanges {
     const parts = connectedParts(this.links(neighbors, nowMs));
-    const next = this.assignIds(parts);
+    // Room membership takes effect immediately, without a quadratic graph or proximity dwell.
+    const occupants = new Map<number, Set<string>>();
+    for (const [session, room] of indoor) {
+      const members = occupants.get(room) ?? new Set<string>();
+      members.add(session);
+      occupants.set(room, members);
+    }
+    for (const members of occupants.values()) if (members.size > 1) parts.push(members);
+    const next = this.assignIds(parts, indoor);
+    this.roomBySession = indoor;
     const nextBySession = new Map<string, string>();
     for (const [groupId, members] of next) for (const member of members) nextBySession.set(member, groupId);
 
@@ -79,11 +89,13 @@ export class ProximityGroups {
   }
 
   /** Each earlier group goes to the part holding most of its members; every other part gets a new id. */
-  private assignIds(parts: readonly Set<string>[]): Map<string, Set<string>> {
+  private assignIds(parts: readonly Set<string>[], indoor: ReadonlyMap<string, number>): Map<string, Set<string>> {
     const claims: { part: Set<string>; groupId: string; count: number }[] = [];
     for (const part of parts) {
       const counts = new Map<string, number>();
       for (const member of part) {
+        // A media room must never follow a group through a wall or door.
+        if (this.roomBySession.get(member) !== indoor.get(member)) continue;
         const groupId = this.groupBySession.get(member);
         if (groupId) counts.set(groupId, (counts.get(groupId) ?? 0) + 1);
       }

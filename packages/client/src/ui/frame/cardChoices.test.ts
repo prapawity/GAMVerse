@@ -14,12 +14,13 @@ const talk: Talk = { kind: "talk", sinceMs: NINE, myHandUp: false, locked: null,
 const appointments = { state: "ready", items: [{ id: "a", fromMs: NINE, toMs: NINE + 60_000, title: "Team", room: "r", place: "Room", mine: true }] } as const;
 const withMatter = (matter: Matter): FrameState => ({ ...EMPTY_STATE, matters: [matter] });
 
-test("Not now belongs to one free desk for this visit only", () => {
+test("desk offers remain scoped to one visit and never open a floating card", () => {
   const desk: Matter = { kind: "freeDesk", desk: "east" }, another: Matter = { kind: "freeDesk", desk: "west" };
-  const state = withMatter(desk), card = placeSteps(steps(state), state, false).card!;
+  const state = withMatter(desk), card = steps(state)[0];
+  assert.equal(placeSteps(steps(state), state, false).card, null);
   const { decline, acts } = cardChoices(card);
   assert.deepEqual(acts.map(act => act.wish), [["putAway", "freeDesk east"], ["takeDesk", "east"]]);
-  assert.equal(speak(sayer("th"), decline!.word), "ไว้ก่อน");
+  assert.equal(speak(sayer("th"), decline!.word), "ภายหลัง");
   assert.equal(speak(sayer("en"), decline!.word), "Not now");
   const away = new Set([String(decline!.wish[1])]);
   assert.deepEqual(shownMatters([desk, another], away).shown, [another]);
@@ -77,7 +78,7 @@ test("the appointment precedes voice trouble only outside a talk, and retry has 
 test("button text stays short regardless of the sender's name", () => {
   const [wave] = steps(withMatter({ kind: "wave", name: "W".repeat(40), id: "w" }));
   const { acts } = cardChoices(wave);
-  assert.deepEqual(acts.map(act => speak(sayer("en"), cardWord(act))), ["Got it", "Walk over", "Wave back"]);
+  assert.deepEqual(acts.map(act => speak(sayer("en"), cardWord(act))), ["Acknowledged", "Walk over", "Nudge back"]);
   assert.deepEqual(acts[1].wish, ["walkTo", "w"]);
   assert.equal(sayer("th")("step.waiting", { count: 2 }), "ยังมีอีก 2 เรื่อง");
   assert.equal(sayer("en")("step.waiting", { count: 1 }), "1 more waiting");

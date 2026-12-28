@@ -74,22 +74,20 @@ export class EyeLevelWorld {
       () => { const plan = planGround(layout); this.edges = stepEdgeMesh(plan, groundRelief(plan)); if (this.edges) scene.add(this.edges); },
       () => { scene.add((this.tufts = new GrassTufts(layout, mapOffset)).root); this.tufts.root.visible = false; },
       () => { scene.add((this.roofs = new HouseRoofs(this.houses, this.doors, mapOffset)).root); this.roofs.show(0); },
-      () => this.paintOn(),
       () => { scene.add((this.backdrop = new Backdrop(size.width, size.depth)).root); this.backdrop.root.visible = false; },
     ];
   }
-  /** One picture of the far land per turn. */
-  private paintOn(): void { if (this.backdrop!.prepare(this.mood)) this.toMake.push(() => this.paintOn()); }
 
   /** `map2d` and `editing` show the map as it is stored. */
   frame({ shows, map2d, editing, nowMs }: { shows: FirstPersonShows; map2d: boolean; editing: boolean; nowMs: number }): void {
     if (!this.setting.painted) return;
     const { camera, reduceMotion } = this.setting, seen = !map2d && !editing;
-    this.make(shows.backdrop, nowMs);
+
     if (nowMs - this.moodCheckedAtMs > MOOD_CHECK_MS) {
       this.moodCheckedAtMs = nowMs;
       this.mood = skyMood(document.documentElement.dataset.appTheme, Boolean(this.prefersDark?.matches));
     }
+    this.make(shows.backdrop, nowMs);
     // One world: whoever goes from one view to the other stays in the same time of day.
     this.tint(seen ? this.mood : "day");
     this.extras.visible = seen;
@@ -102,12 +100,14 @@ export class EyeLevelWorld {
     if (this.tufts) { this.tufts.root.visible = shows.bigNames; if (shows.bigNames) this.tufts.frame(camera.position); }
   }
 
-  /** Makes what is missing: all of it when somebody looks, one part at a time before. */
+  /** Build one scene part per frame on entry. Backdrop.frame paints one visible sky layer in parallel. */
   private make(now: boolean, nowMs: number): void {
     this.firstFrameMs ??= nowMs;
     if (!now && (nowMs - this.firstFrameMs < BUILD_FROM_MS || nowMs - this.lastMadeMs < BUILD_EVERY_MS)) return;
     this.lastMadeMs = nowMs;
-    do this.toMake.pop()?.(); while (now && this.toMake.length);
+    const build = this.toMake.pop();
+    if (build) build();
+    else if (!now) this.backdrop?.prepare(this.mood);
   }
 
   /** Whether a wall is between the eyes and somebody. */

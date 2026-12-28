@@ -2,11 +2,13 @@ import { useEffect, useId, useRef, type FormEvent, type ReactNode } from "react"
 import { BrandMark } from "../BrandMark";
 import { BrandWordmark } from "../BrandWordmark";
 import { Icon } from "../kit";
+import { useWords } from "../words/useWords";
 import { EntrySettings } from "../settings/ScreenSettings";
 
 /** The dark line on top of every page before the office: where I am, and what I need to be able to read the rest. */
-export function EntryTop({ children }: { children?: ReactNode }) {
-  return <header className={`e-top${children ? " is-in" : ""}`}><span className="e-brand"><BrandMark /><BrandWordmark /></span><div className="e-tools"><EntrySettings />{children}</div></header>;
+export function EntryTop({ children, onSettings }: { children?: ReactNode; onSettings?(): void }) {
+  const say = useWords();
+  return <header className={`e-top${children ? " is-in" : ""}`}><span className="e-brand"><BrandMark /><BrandWordmark /></span><div className="e-tools">{onSettings ? <button type="button" className="k-btn is-quiet" aria-label={say("settings")} title={say("settings")} onClick={onSettings}><Icon name="settings" /></button> : <EntrySettings />}{children}</div></header>;
 }
 
 /** One page of the way in: the dark frame, and one light card with one next step. */

@@ -8,7 +8,7 @@ test("connected return opens settings, shows notice and cleans the URL", () => {
 });
 test("conflict on the home path shows the error and keeps other params", () => {
   const r = parseSettingsReturn("/", "?a=1&error=google_conflict")!;
-  assert.match(r.error!, /already used/);
+  assert.match(r.error!, /linked to another account/);
   assert.equal(r.cleanUrl, "/?a=1");
 });
 test("unrelated URLs are ignored", () => {

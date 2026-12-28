@@ -10,13 +10,13 @@ export interface OfficePerson extends CustomStatusFields {
   readonly username: string; readonly displayName: string; readonly characterId: string;
   readonly status: UserStatus; /** away: their line is lost and the office waits for them. */ readonly presence: "online" | "away";
   readonly nearby: boolean; readonly handRaised: boolean; readonly microphoneEnabled: boolean; readonly cameraEnabled: boolean; readonly screenShareEnabled: boolean;
-  readonly rollingChair?: boolean; readonly vehicleId?: string; readonly sittingPropId: string; readonly x: number; readonly z: number;
+  readonly ridingHorse?: boolean; readonly vehicleId?: string; readonly sittingPropId: string; readonly x: number; readonly z: number;
 }
 export type Here = readonly (readonly [sessionId: string, person: OfficePerson])[];
 export interface Zone { readonly id: string; readonly name: string; readonly kind: string; readonly ownerUsername?: string | null }
 
-const STATE_OF: Readonly<Record<UserStatus, PersonState>> = { available: "free", "do-not-disturb": "busy", "in-meeting": "meeting", away: "away", toilet: "soon", lunch: "lunch", "coffee-break": "coffee" };
-const STATUS_OF: Readonly<Record<Exclude<PersonState, "off">, UserStatus>> = { free: "available", busy: "do-not-disturb", meeting: "in-meeting", away: "away", soon: "toilet", lunch: "lunch", coffee: "coffee-break" };
+const STATE_OF: Readonly<Record<UserStatus, PersonState>> = { available: "free", "do-not-disturb": "busy", "in-meeting": "meeting", away: "away", toilet: "restroom", "back-soon": "soon", lunch: "lunch", "coffee-break": "coffee" };
+const STATUS_OF: Readonly<Record<Exclude<PersonState, "off">, UserStatus>> = { free: "available", busy: "do-not-disturb", meeting: "in-meeting", away: "away", soon: "back-soon", restroom: "toilet", lunch: "lunch", coffee: "coffee-break" };
 export const stateOf = (status: UserStatus): PersonState => STATE_OF[status] ?? "free";
 export const statusOf = (state: PersonState): UserStatus => state === "off" ? "away" : STATUS_OF[state];
 export const stateConfirmation = (state: PersonState, say: Say): Said => ["done.state", { state: say(`person.${state}` as const) }];

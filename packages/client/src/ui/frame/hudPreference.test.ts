@@ -69,3 +69,11 @@ test("unrecognized stored values use the default", () => {
     assert.equal(createHudPreferences(() => ({ getItem: () => value, setItem: () => undefined })).read("talkList"), true, value);
   assert.equal(createHudPreferences(() => ({ getItem: () => "false", setItem: () => undefined })).read("talkList"), false);
 });
+
+test("the video tray starts expanded and remembers mini mode independently", () => {
+  const storage = memoryStorage(), preferences = createHudPreferences(() => storage);
+  assert.equal(preferences.read("miniVideo"), false);
+  preferences.save("miniVideo", true);
+  assert.equal(createHudPreferences(() => storage).read("miniVideo"), true);
+  assert.equal(preferences.read("talkList"), true);
+});

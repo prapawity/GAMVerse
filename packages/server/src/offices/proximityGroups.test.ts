@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GROUP_JOIN_DWELL_MS, GROUP_MERGE_DWELL_MS, ProximityGroups } from "./proximityGroups.js";
-import { proximityNeighbors } from "./proximityNeighbors.js";
+import { proximityNeighbors, voiceNeighbors } from "./proximityNeighbors.js";
 
 const RADIUS = 10;
 const TICK_MS = 100;
@@ -85,4 +85,22 @@ test("removing a session leaves the rest of its group in place", () => {
   step(); groups.delete("c");
   assert.deepEqual([...groups.members("group-1")].sort(), ["a", "b"]);
   assert.equal(groups.get("c"), undefined);
+});
+
+test("a partition through a continuous floor separates adjacent rooms even under one roof", () => {
+  const wall = (id: string, x: number, z: number, axis: "horizontal" | "vertical", length: number) =>
+    ({ id, axis, x, z, length, thickness: 0.2, height: 3 });
+  const { neighbors, indoor } = voiceNeighbors(["a", "b", "c", "d"].map((id, i) =>
+    [id, { x: [-9, -0.25, 0.25, 9][i]!, z: 0 }] as const), new Map(), 2, {
+    version: 1, props: [], doors: [], zones: [],
+    floors: [{ id: "hall", x: 0, z: 0, width: 20, depth: 10, look: "planks" }],
+    walls: [wall("n", 0, -5, "horizontal", 20), wall("s", 0, 5, "horizontal", 20),
+      ...[-10, 0, 10].map(x => wall(String(x), x, 0, "vertical", 10))],
+  });
+  const groups = new ProximityGroups();
+  groups.update(neighbors, 0, indoor);
+  assert.equal(groups.size, 4);
+  assert.equal(groups.get("a"), groups.get("b"));
+  assert.equal(groups.get("c"), groups.get("d"));
+  assert.notEqual(groups.get("b"), groups.get("c"));
 });

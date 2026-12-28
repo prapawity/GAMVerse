@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { isVillagePathFloor, type RoomLayout } from "@gammyverse/shared";
+import { isVillagePathFloor, type Position, type RoomLayout } from "@gammyverse/shared";
 import { buildZoneMapRegions } from "./zoneMapModel";
 import { miniMapHeadingDeg, miniMapLocalView, MINIMAP_LOCAL_SPAN_M, miniMapRotationDeg } from "./miniMapGeometry";
 
@@ -10,14 +10,16 @@ const MARKER_RADIUS_M = 2.4;
 export interface MiniMapPlayer { readonly x: number; readonly z: number; readonly rotation: number }
 
 /** Local geometry follows the authoritative player. The 3D compass follows the displayed camera bearing. */
-export function MiniMapPicture({ layout, playersRef, localSessionIdRef, cameraYawRef }: {
+export function MiniMapPicture({ layout, playersRef, localSessionIdRef, cameraYawRef, destination = null }: {
+  /** Where the own person is walking to. */
+  destination?: Position | null;
   layout: RoomLayout | null;
   playersRef: RefObject<ReadonlyMap<string, MiniMapPlayer>>;
   localSessionIdRef: RefObject<string | null>;
   cameraYawRef?: RefObject<number>;
 }) {
   const regions = useMemo(() => buildZoneMapRegions(layout?.zones ?? [], layout ?? undefined), [layout]);
-  const canvas = useRef<SVGSVGElement>(null), marker = useRef<SVGGElement>(null), geography = useRef<SVGGElement>(null), compass = useRef<SVGGElement>(null), paper = useRef<SVGCircleElement>(null);
+  const canvas = useRef<SVGSVGElement>(null), marker = useRef<SVGGElement>(null), geography = useRef<SVGGElement>(null), goal = useRef<SVGGElement>(null), compass = useRef<SVGGElement>(null), paper = useRef<SVGCircleElement>(null);
   const initial = miniMapLocalView(layout?.spawnPoint ?? { x: 0, z: 0 });
   useEffect(() => {
     let last = "";
@@ -35,7 +37,7 @@ export function MiniMapPicture({ layout, playersRef, localSessionIdRef, cameraYa
       paper.current?.setAttribute("cx", String(own.x));
       paper.current?.setAttribute("cy", String(own.z));
       svg.setAttribute("viewBox", `${view.x} ${view.z} ${view.width} ${view.depth}`);
-      geography.current?.setAttribute("transform", `rotate(${rotation} ${own.x} ${own.z})`);
+      for (const turned of [geography, goal]) turned.current?.setAttribute("transform", `rotate(${rotation} ${own.x} ${own.z})`);
       compass.current?.setAttribute("transform", `translate(${own.x} ${own.z}) rotate(${rotation})`);
       for (const [i, point] of COMPASS_POINTS.entries()) compass.current?.children[i]?.setAttribute("transform", `rotate(${-rotation} ${point[1] * COMPASS_RADIUS_M} ${point[2] * COMPASS_RADIUS_M})`);
       dot.setAttribute("transform", `translate(${own.x} ${own.z}) rotate(${miniMapHeadingDeg(own.rotation, yaw)})`);
@@ -52,6 +54,8 @@ export function MiniMapPicture({ layout, playersRef, localSessionIdRef, cameraYa
       {regions.map(region => <rect key={region.id} className={`f-minimap-region is-${region.category}`} x={region.x - region.width / 2} y={region.z - region.depth / 2} width={region.width} height={region.depth} rx={.5} />)}
       {(layout?.walls ?? []).map(wall => <line key={wall.id} className="f-minimap-wall" x1={wall.x - (wall.axis === "horizontal" ? wall.length / 2 : 0)} x2={wall.x + (wall.axis === "horizontal" ? wall.length / 2 : 0)} y1={wall.z - (wall.axis === "vertical" ? wall.length / 2 : 0)} y2={wall.z + (wall.axis === "vertical" ? wall.length / 2 : 0)} />)}
     </g>
+    {/* Turns with the ground, at its full strength. */}
+    <g ref={goal}>{destination && <circle className="f-minimap-goal" cx={destination.x} cy={destination.z} r={MARKER_RADIUS_M} />}</g>
     <g ref={compass} className="f-minimap-compass" visibility="hidden">{COMPASS_POINTS.map(([label, x, y]) => <text key={label} x={x * COMPASS_RADIUS_M} y={y * COMPASS_RADIUS_M}>{label}</text>)}</g>
     <g ref={marker} className="f-minimap-me" visibility="hidden"><circle r={MARKER_RADIUS_M * 2.1} className="f-minimap-halo" /><path d={`M 0 ${-MARKER_RADIUS_M * 2} L ${MARKER_RADIUS_M * 1.4} ${MARKER_RADIUS_M * 1.5} L 0 ${MARKER_RADIUS_M * .65} L ${-MARKER_RADIUS_M * 1.4} ${MARKER_RADIUS_M * 1.5} Z`} /></g>
   </svg>;

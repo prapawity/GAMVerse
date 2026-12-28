@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useState, useRef, type CSSProperties, type RefObject } from "react";
-import { CAMPUS_WORLD, countMeetingRoomSeats, type RoomLayout } from "@gammyverse/shared";
+import { CAMPUS_WORLD, countMeetingRoomSeats, type Position, type RoomLayout } from "@gammyverse/shared";
 import { useShownSettings } from "../../settings/browserSettings";
 import { villagePathPreview } from "../../villagePathPreview";
 import { useWords } from "../words/useWords";
 import { buildZoneMapRegions, zoneMapViewBox } from "./zoneMapModel";
+import { pressedPlace } from "./mapPress";
 import { overviewLabels, OVERVIEW_LETTERS_PX } from "./overviewLabels";
 import "./zoneMapPicture.css";
 import "./pairedWholeMap.css";
@@ -15,7 +16,7 @@ const SEAT_GAP_M = 0.6;
 const LEGEND = ["team", "meeting", "townhall", "common", "restroom"] as const;
 
 /** The whole office at once: teams, rooms, and where I stand. */
-export function ZoneMapPicture({ layout, playersRef, localSessionIdRef }: { layout: RoomLayout | null; playersRef: RefObject<ReadonlyMap<string, { x: number; z: number }>>; localSessionIdRef: RefObject<string | null> }) {
+export function ZoneMapPicture({ layout, playersRef, localSessionIdRef, destination = null, onWalkTo }: { layout: RoomLayout | null; destination?: Position | null; onWalkTo(place: Position): void; playersRef: RefObject<ReadonlyMap<string, { x: number; z: number }>>; localSessionIdRef: RefObject<string | null> }) {
   const say = useWords(), { language, letters: textScale } = useShownSettings(), regions = useMemo(() => buildZoneMapRegions(layout?.zones ?? [], layout ?? undefined, language), [layout, language]), view = zoneMapViewBox(layout, CAMPUS_WORLD), letters = view.width * LETTERS_PART;
   const paired = regions.some(region => region.teamNumber !== undefined), canvas = useRef<HTMLDivElement>(null), [box, setBox] = useState({width: 600, height: 600});
   const scale = Math.max(0.01, Math.min(box.width / view.width, box.height / view.depth));
@@ -44,9 +45,9 @@ export function ZoneMapPicture({ layout, playersRef, localSessionIdRef }: { layo
     return () => window.clearInterval(timer);
   }, [playersRef, localSessionIdRef]);
   return <div className={`zone-map${paired ? " is-paired" : ""}`} style={paired ? { "--overview-min-height": `${Math.ceil(view.depth * Math.max(1.3, fontPx / 20))}px` } as CSSProperties : undefined}>
-    {paired && <p className="zone-map-scroll-hint">{say("map.scroll")}</p>}
+    {paired && <p className="zone-map-scroll-hint">{say("map.press")} · {say("map.scroll")}</p>}
     <div className="zone-map-canvas" ref={canvas}>
-    <svg viewBox={`${view.minX} ${view.minZ} ${view.width} ${view.depth}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={say("menu.wholeMap")}>
+    <svg viewBox={`${view.minX} ${view.minZ} ${view.width} ${view.depth}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={say("menu.wholeMap")} onClick={(event) => { const place = pressedPlace(event.currentTarget, event); if (place) onWalkTo(place); }}>
       <rect className="zone-map-ground" x={view.minX} y={view.minZ} width={view.width} height={view.depth} />
       {paths.map(path => <rect key={path.id} className="zone-map-path" x={path.x} y={path.z} width={path.width} height={path.depth} rx={path.round ? Math.min(path.width,path.depth)/2 : 0} />)}
       {regions.map((region) => <g key={region.id} className={`zone-map-region zone-map-${region.category}`}>
@@ -59,6 +60,7 @@ export function ZoneMapPicture({ layout, playersRef, localSessionIdRef }: { layo
         <rect x={label.x - label.widthM / 2} y={label.z - label.heightM / 2} width={label.widthM} height={label.heightM} rx={label.category === "meeting" ? label.heightM / 2 : 0.5} />
         <text x={label.x} y={label.z} fontSize={fontPx / scale} textAnchor="middle" dominantBaseline="central">{label.text}</text>
       </g>)}
+      {destination && <circle className="zone-map-goal" cx={destination.x} cy={destination.z} r={letters * 0.8} />}
       {me && <g className="zone-map-me" transform={`translate(${me.x} ${me.z})`}><circle r={letters * 1.1} /><circle className="zone-map-me-dot" r={letters * 0.55} /></g>}
     </svg>
     </div>

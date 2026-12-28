@@ -3,8 +3,10 @@ import type { GroundHeight } from "@gammyverse/shared";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { PetAnimator } from "../../assets/figures/petAnimator";
 import { loadPetModel } from "../../assets/figures/petRig";
+import { castIntoSunShadow, type MovingShades } from "../surfaces/movingShades";
 import { PetCompanions, type PetOwner } from "./petCompanion";
 
+const PET_HALF_WIDTH_M = 0.2, PET_HALF_LENGTH_M = 0.34, PET_HEIGHT_M = 0.5;
 type ShownPet = { petId: string; root: THREE.Group; animator: PetAnimator | null };
 export type PetFrame = {
   deltaS: number; heightAt: GroundHeight;
@@ -33,6 +35,13 @@ export class Pets3d {
     shown.root.rotation.y = pet.rotation;
     shown.animator?.update(pet, deltaS, motion && (idle || pet.clip === "happy"));
   }
+  /** Adds the shades of all pets of this frame. */
+  shade(shades: MovingShades): void {
+    for (const [id, { animator }] of this.shown) {
+      const pet = this.companions.get(id);
+      if (pet && animator) shades.add({ x: pet.x, z: pet.z, groundM: pet.groundM, aboveM: 0, halfWidthM: PET_HALF_WIDTH_M, halfLengthM: PET_HALF_LENGTH_M, heightM: PET_HEIGHT_M, rotation: pet.rotation });
+    }
+  }
   keepOnly(owners: { has(id: string): boolean }): void {
     this.companions.keepOnly(owners);
     for (const id of [...this.shown.keys()]) if (!owners.has(id)) this.remove(id);
@@ -47,6 +56,7 @@ export class Pets3d {
       // Its owner may have left or chosen another one by now.
       if (this.shown.get(ownerId) !== pet) return;
       const model = SkeletonUtils.clone(template);
+      castIntoSunShadow(model, false);
       pet.animator = new PetAnimator(model);
       pet.root.add(model);
     }).catch((error: unknown) => console.warn(`Could not build pet ${petId}.`, error));

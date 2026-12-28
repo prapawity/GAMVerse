@@ -417,7 +417,7 @@ The campus is a crewed ship in deep space .
   These props stay opaque when they block the camera. Walls still fade.
 - A room's walls and door frames merge into one mesh per material (`wallMerge.ts`), door leaves are one vertex-coloured
   mesh each (`doorLeafMesh.ts`) and zone outlines are one line batch. A room's walls fade together.
-- One light casts shadows and its shadow map refreshes every 200 ms; the render resolution is capped at 1.5×.
+- One light casts shadows and its shadow map refreshes every 200 ms; the render resolution is capped at 1.5×. Moving people, pets, horses and vehicles stay out of that map, because its shadows trailed metres behind a runner and made people seem to float: `world/surfaces/movingShades.ts` draws their shades in every frame with two draw calls. Whoever sits on furniture is back in the shadow map.
 - `__gammyverseRuntimeMetrics()` reports draw calls and triangles; `__gammyverseSceneBreakdown()` counts drawables by kind.
   A furnished 3,180-prop office measured about 240 draw calls and 2.4 ms render submission per frame.
 

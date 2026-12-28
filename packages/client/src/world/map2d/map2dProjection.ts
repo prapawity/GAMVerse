@@ -17,6 +17,7 @@ export type Map2dProjection = {
   dpr: number;
   /** Height of the ground, on maps that have hills, steps or ponds. */
   heightAt?: GroundHeight;
+  minPxPerM?: number;
 };
 
 /** How far a metre of height moves up the screen, compared with a metre of ground. The sprites are painted with it. */
@@ -112,12 +113,12 @@ export function campusOverviewMapScalePxPerM(
 }
 
 /** Keeps a zoom between the smallest one and the largest one of this screen, or of any screen. */
-export function clampMap2dScale(pxPerM: number, dpr = 1): number {
-  return Math.max(MAP2D_MIN_SCALE_PX_PER_M, Math.min(largestScale(dpr), pxPerM));
+export function clampMap2dScale(pxPerM: number, dpr = 1, minimumPxPerM = 0): number {
+  return Math.min(largestScale(dpr), Math.max(MAP2D_MIN_SCALE_PX_PER_M, minimumPxPerM, pxPerM));
 }
 
 /** Wheel zoom: scrolling up (negative deltaY) zooms in. A pinch (ctrl+wheel) follows the fingers. Result is clamped. */
-export function map2dWheelScale({ pxPerM, dpr }: ArtScale, deltaYPx: number, pinch = false): number {
+export function map2dWheelScale({ pxPerM, dpr, minPxPerM }: ArtScale & { minPxPerM?: number }, deltaYPx: number, pinch = false): number {
   const factor = pinch ? MAP2D_PINCH_FACTOR_PER_PX : MAP2D_ZOOM_WHEEL_FACTOR_PER_PX;
-  return clampMap2dScale(pxPerM * Math.exp(-deltaYPx * factor), dpr);
+  return clampMap2dScale(pxPerM * Math.exp(-deltaYPx * factor), dpr, minPxPerM);
 }

@@ -18,21 +18,21 @@ export class Map2dZoomRest {
   private changedAtMs = 0;
 
   /** The zoom to show for the one that was asked for, and whether it has come to rest. */
-  show({ pxPerM, dpr }: ArtScale, nowMs: number, reduceMotion: boolean): { pxPerM: number; resting: boolean } {
+  show({ pxPerM, dpr, minPxPerM = 0 }: ArtScale & { minPxPerM?: number }, nowMs: number, reduceMotion: boolean): { pxPerM: number; resting: boolean } {
     // The first picture, and the first one on another screen, is sharp at once.
     if (dpr !== this.dpr) {
       this.dpr = dpr;
-      this.shown = this.place = this.wanted = pxPerM = restingScale({ pxPerM, dpr });
+      this.shown = this.place = this.wanted = pxPerM = clampMap2dScale(restingScale({ pxPerM, dpr }), dpr, minPxPerM);
       this.changedAtMs = Number.NEGATIVE_INFINITY;
     }
     if (pxPerM !== this.shown) {
-      this.wanted = clampMap2dScale(pxPerM * (this.wanted / this.shown), dpr);
+      this.wanted = clampMap2dScale(pxPerM * (this.wanted / this.shown), dpr, minPxPerM);
       this.shown = this.from = pxPerM;
       this.changedAtMs = nowMs;
     }
     const waitedMs = nowMs - this.changedAtMs - REST_AFTER_MS;
     if (waitedMs < 0) return { pxPerM, resting: false };
-    const place = restingScale({ pxPerM: this.wanted, dpr }, this.place), way = reduceMotion ? 1 : Math.min(1, waitedMs / GLIDE_MS);
+    const place = clampMap2dScale(restingScale({ pxPerM: this.wanted, dpr }, this.place), dpr, minPxPerM), way = reduceMotion ? 1 : Math.min(1, waitedMs / GLIDE_MS);
     if (place !== this.place) this.place = this.wanted = place;
     this.shown = way < 1 ? this.from * (place / this.from) ** (way * (2 - way)) : place;
     return { pxPerM: this.shown, resting: way === 1 };

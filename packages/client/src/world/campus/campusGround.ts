@@ -8,6 +8,8 @@ import { createShipCivicLots } from "../shipCivicLots";
 import { CAMPUS_GRASS_COLOR, CAMPUS_STONE_COLOR } from "../zoneFloorColor";
 import { makeCampusFloor } from "./campusRooms";
 import { makeRoadSurfaceTexture } from "./roadSurface";
+import { isTownLayout } from "../city/cityBackdrop";
+import { createCityBackdrop } from "../city/cityBackdrop3d";
 
 const ROAD_TEXTURE_MAX_ANISOTROPY = 8;
 
@@ -25,6 +27,11 @@ export function createCampusGround({ campusRoot, roomLayout, mapWorld, activeFlo
   // A painted map brings its own ground. Older layouts keep the ship: coloured floor, hull, lots and roads.
   const mapGround = roomLayout?.ground ? makeGround(roomLayout) : null;
   if (mapGround) campusRoot.add(mapGround.root);
+  if (roomLayout && isTownLayout(roomLayout)) {
+    const city = createCityBackdrop(roomLayout);
+    city.position.set(mapWorld.width / 2, 0, mapWorld.depth / 2);
+    campusRoot.add(city);
+  }
   for (const floor of mapGround ? [] : [activeFloor]) {
     const floorGroup = new StaticSceneGroup();
     floorGroup.name = `Campus floor ${floor.id}`;

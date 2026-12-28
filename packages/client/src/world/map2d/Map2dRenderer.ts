@@ -30,6 +30,7 @@ import { PetCompanions } from "../pets/petCompanion";
 import { updateMap2dPets } from "./map2dPetDrawing";
 import {
   centerAfterZoom,
+  clampMap2dScale,
   map2dWheelScale,
   screenToGround,
   worldToScreen,
@@ -53,6 +54,7 @@ import { beginMap2dSpriteFrame, endMap2dSpriteFrame } from "./spriteCanvas";
 import { artRedrawDue, beginArtFrame, endArtFrame, prepareArt } from "./artSprites";
 import { spritesOfMap } from "./map2dPropDrawing";
 import { treesBeyond } from "./treesBeyond";
+import { drawCityBackdrop } from "../city/cityBackdrop2d";
 
 const MARQUEE_FILL = "rgba(255, 255, 255, 0.12)", MARQUEE_LINE_WIDTH_PX = 2;
 export interface Map2dListener {
@@ -293,6 +295,7 @@ export class Map2dRenderer {
       return;
     }
     const point = this.point(event), scale = map2dWheelScale(this.projection, event.deltaY, event.ctrlKey), center = centerAfterZoom(this.projection, point, scale);
+    if (scale === this.projection.pxPerM) return;
     this.zoomedAt = point;
     this.listener.zoom(scale);
     this.listener.pan(center);
@@ -303,7 +306,8 @@ export class Map2dRenderer {
   };
   /** Moves the zoom to where the art is sharp, around the place that the wheel zoomed at. */
   private restZoom(state: Map2dFrame, shownPxPerM: number): void {
-    const p = this.projection, { pxPerM, resting } = this.zoomRest.show(p, state.nowMs, Boolean(state.reduceMotion));
+    const p = this.projection, rest = this.zoomRest.show(p, state.nowMs, Boolean(state.reduceMotion));
+    const pxPerM = clampMap2dScale(rest.pxPerM, p.dpr, p.minPxPerM), resting = rest.resting;
     if (pxPerM !== p.pxPerM && this.zoomedAt && !state.following) Object.assign(p.center, centerAfterZoom({ ...p, pxPerM: shownPxPerM }, this.zoomedAt, pxPerM));
     p.pxPerM = pxPerM;
     if (resting) this.zoomedAt = null;
@@ -382,6 +386,7 @@ export class Map2dRenderer {
     const playersChanged = this.playerFrames.update(state.players, state.localId, state.deltaS, !state.reduceMotion, this.projection.heightAt);
     const petsChanged = updateMap2dPets(this.pets, this.playerFrames.players, state.deltaS, this.projection.heightAt) && state.presentation !== "simplified";
     const p = this.projection, shownPxPerM = p.pxPerM;
+    p.minPxPerM = state.projection.minPxPerM;
     writeMap2dFollowProjection(p, state.projection, Boolean(state.following),
       state.localId ? this.playerFrames.players.get(state.localId) : undefined);
     if (state.view === "2d") this.restZoom(state, shownPxPerM);
@@ -475,6 +480,7 @@ export class Map2dRenderer {
     }
     const visibleProps = movingVehicleProps.length ? [...this.scenery, ...movingVehicleProps] : this.scenery;
     this.drawBackground(ctx, p, state);
+    if (state.layout) drawCityBackdrop(ctx, p, state.layout);
     if (state.proximityDomes?.length) drawMap2dProximityDomes(ctx, p, state.proximityDomes, proximityDomeRooms(state.layout));
     if (state.destination) drawMap2dDestination(ctx, p, state.destination);
     const signs = placeMap2dRoomSigns(ctx, p, state.layout), ownUsername = state.localId ? this.playerFrames.players.get(state.localId)?.username : undefined;

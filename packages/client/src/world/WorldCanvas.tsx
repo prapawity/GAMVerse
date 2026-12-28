@@ -79,6 +79,8 @@ import { fitPropModelToFootprint, normalizePropModel } from "./props/propModelFi
 import { isBehindCharacterLocked } from "./camera/cameraState";
 import { isLockedBackwardHeld } from "./camera/lockedMovement";
 import { computeCameraFrame, applyCameraProjection, campusOverviewDistance, NORTHWARD_YAW_RAD } from "./camera/cameraFrame";
+import { occupiedMapSize, orbitZoomLimit, usableViewport } from "./camera/zoomBounds";
+import { disposeWorldObject } from "./disposeWorldObject";
 import { panCameraTarget, cameraPanDistanceM, hasExceededCameraDragThreshold, isCameraClickGesture, classifyCampusMapPointerAction, pressedPerson, cameraWheelEvent, zoomAnchorTarget, wheelGesture, TRACKPAD_ROTATE_RAD_PER_PX, panEditorCamera, hasCameraMovement, isConflictingCameraPointerDown, canFinishCameraPointerGesture } from "./camera/cameraInput";
 import { CameraOcclusion } from "./camera/cameraOcclusion";
 import { cameraPoseYawRad, smoothCameraPose, type CameraPose } from "./camera/cameraPose";
@@ -1923,6 +1925,13 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         cameraYawRef.current = lerpAngle(cameraYawRef.current, (headingIntentRef?.current ?? localPlayerState.rotation) + Math.PI, blend);
       }
       const eyeHeightM = firstPerson.beforeCamera({ active: cameraStateRef.current.mode === "fpp", body: local?.position, keys: heldKeys, vehicle: localId ? vehicleGroups.get(localId) : undefined, deltaS: delta, zoom: firstPersonStateRef.current.zoomRef.current });
+      if (campusOverviewRef.current) {
+        const size = occupiedMapSize(fullLayoutRef.current, activeFloor);
+        const viewport = usableViewport(host.clientWidth, host.clientHeight, view.current.current.freeBoxRef?.current);
+        const maximum = editing ? Math.max(CAMERA.minZoom, campusFitDistanceM) : orbitZoomLimit(size, viewport, cameraStateRef.current.elevationRad, TPP_FOV_DEG);
+        tppMaxDistanceMRef.current = maximum;
+        if (!editing && cameraStateRef.current.mode !== "fpp" && cameraStateRef.current.distanceM > maximum) dispatchCamera({ type: "distance", distanceM: maximum, maxDistanceM: maximum });
+      }
       const frame = computeCameraFrame({
         state: cameraStateRef.current, localPosition: local?.position, panTarget: cameraPanTarget,
         width: activeFloor.width, depth: activeFloor.depth, aspect: camera.aspect,
@@ -2225,16 +2234,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
       kenneyFloor.clear();
       kenneyWalls.clear();
       furniture.clear();
-      campusRoot.traverse((object) => {
-        if (object instanceof THREE.Mesh) {
-          if (!object.userData.sharedRoomPropGeometry) object.geometry.dispose();
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          if (!object.userData.sharedRoomPropMaterials) materials.forEach((material) => material.dispose());
-        } else if (object instanceof THREE.Sprite) {
-          object.material.map?.dispose();
-          object.material.dispose();
-        }
-      });
+      campusRoot.traverse(disposeWorldObject);
       for (const [id, avatar] of avatars) {
         scene.remove(avatar);
         disposeAvatar(avatar);

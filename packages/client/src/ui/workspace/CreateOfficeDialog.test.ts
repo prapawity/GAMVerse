@@ -46,9 +46,9 @@ test("each map kind renders its current limit and the actual minimum in both lan
         assert.ok(html.includes(say("create.tooFewTeams", { people: 100, teams: minimumTeamCount(100, kind), most: teamPeopleLimit(kind) })));
         assert.ok(html.includes(say("create.takeTeams", { teams: 7 })), "the recovery action retains the existing suggestion");
         assert.match(html, /<footer><button[^>]*aria-disabled="true"/);
-        assert.ok(html.includes(say("create.villageHelp", { most: 30 })));
+        assert.ok(html.includes(say("create.villageHelp")));
         assert.ok(html.includes(say("create.townHelp")));
-        assert.ok(html.includes(say("create.emptyHelp", { most: 16 })));
+        assert.ok(html.includes(say("create.emptyHelp")));
       }
     }
   } finally {

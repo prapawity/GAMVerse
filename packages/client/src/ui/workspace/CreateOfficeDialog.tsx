@@ -6,7 +6,7 @@ import { EntryProblem } from "../entry/EntryPage";
 import { Button, Choice, TextField } from "../kit";
 import { useWords } from "../words/useWords";
 import { CalmDialog } from "./CalmDialog";
-import { NEW_OFFICE_MAPS, maxPeopleForOfficeMap, PEOPLE_MIN_COUNT, peopleCountFits, teamCorrection, teamPeopleLimit, wholeNumber, type NewOfficeMapKind } from "./newOfficeMap";
+import { NEW_OFFICE_MAPS, maxPeopleForOfficeMap, PEOPLE_MIN_COUNT, peopleCountFits, teamCorrection, wholeNumber, type NewOfficeMapKind } from "./newOfficeMap";
 import { MAX_OFFICE_TEAM_COUNT } from "./teamNames";
 
 const OFFICE_NAME_MAX_CHARACTERS = 64;
@@ -44,7 +44,7 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
       {props.inputsValid && props.preview && <CreateLayoutPreview {...props.preview} />}
       <CreateTeamNames {...props} />
       <section className="calm-part calm-below"><Choice<NewOfficeMapKind> name={say("create.map")} nameShown value={props.mapKind} onChoose={props.onMapKindChange}
-        answers={(Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]).map((kind) => ({ value: kind, word: say(NEW_OFFICE_MAPS[kind].word), sub: say(NEW_OFFICE_MAPS[kind].help, { most: teamPeopleLimit(kind) }) }))} /></section>
+        answers={(Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]).map((kind) => ({ value: kind, word: say(NEW_OFFICE_MAPS[kind].word), sub: say(NEW_OFFICE_MAPS[kind].help) }))} /></section>
       <input type="submit" hidden />
     </form>
   </CalmDialog>;

@@ -3,7 +3,7 @@ import { characterLabel } from "../../assets/characterNames";
 import { SIGNATURE_MOVE_NAMES } from "../../assets/signatureMoveNames";
 import { boxModelThumbnailUrl } from "../../world/map2d/boxModelThumbnail";
 import { sayNow } from "../words/sayNow";
-import type { PersonalAvatarModel } from "./FigureDialog";
+import type { PersonalAvatarModel } from "./PersonalUploads";
 import { figureName } from "./figureNames";
 
 export type FigureId = KenneyCharacterId | PersonalAvatarModel["id"];

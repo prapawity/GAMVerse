@@ -257,3 +257,38 @@ test("reduced-motion gesture pictures do not request animation repainting", () =
   body(player({ gesture: { id: "wave", elapsedS: 0.5 }, gestureStill: true }));
   assert.equal(endMap2dSpriteFrame().moving, false);
 });
+
+test("original hero signatures have nine distinct timed silhouettes and leave idle avatars untouched", async () => {
+  const { originalSignatureEffect, drawOriginalSignatureEffect } = await import("./originalSignatureEffect");
+  const themes = ["cinder", "zephyr", "vesper", "umbra", "prism", "rill", "forge", "pulse", "aerie"];
+  const shapes = new Set<string>();
+  for (const theme of themes) {
+    const id = "character-original-" + theme + "-01";
+    const effect = originalSignatureEffect(id, 1.2)!;
+    assert.equal(effect.points.length, 25);
+    assert.equal(effect.sparks.length, 5);
+    assert.ok(effect.points.every(point => Number.isFinite(point.x) && Number.isFinite(point.y)));
+    shapes.add(JSON.stringify(effect.points));
+    assert.ok(Math.abs(originalSignatureEffect(id, 4.2)!.points[0]!.x - effect.points[0]!.x) < 1e-12);
+    for (const elapsed of [undefined, 0, 0.5, 2.9, -1, NaN]) assert.equal(originalSignatureEffect(id, elapsed), undefined);
+  }
+  assert.equal(shapes.size, 9);
+  assert.equal(originalSignatureEffect("custom-one", 1.2), undefined);
+  const { ctx, calls } = drawingContext();
+  assert.equal(drawOriginalSignatureEffect(ctx, "character-original-rill-01", 1.2, 20, 30, 12), true);
+  assert.equal(calls.filter(call => call.method === "fillRect").length, 5);
+  assert.equal(calls.filter(call => call.method === "lineTo").length, 24);
+  const before = calls.length;
+  assert.equal(drawOriginalSignatureEffect(ctx, "character-original-rill-01", undefined, 20, 30, 12), false);
+  assert.equal(calls.length, before);
+});
+
+test("an original hero paints its signature only while dancing", () => {
+  const idle = drawingContext();
+  drawMap2dAvatar(idle.ctx, projection, player({ characterId: "character-original-cinder-01" }));
+  assert.equal(idle.calls.filter(call => call.method === "stroke").length, 0);
+  const dancing = drawingContext();
+  drawMap2dAvatar(dancing.ctx, projection, player({ characterId: "character-original-cinder-01", visual: { motion: "idle", stridePhaseRad: 0, danceElapsedS: 1.2 } }));
+  assert.equal(dancing.calls.filter(call => call.method === "stroke").length, 1);
+  assert.equal(dancing.calls.filter(call => call.method === "fillRect").length, 5);
+});

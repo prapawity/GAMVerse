@@ -33,7 +33,7 @@ The public request endpoint returns the same accepted response for recognized an
 
 - Platform feature switches include `office_creation`, default on; the authenticated create-office API reads the current switch for every request and fails closed if it cannot read it. Only maintainers can change the switch.
 
-Occupied aircraft-style transporters rise an additional 0.65 m visually while using the existing server-authoritative ground movement and collision. Sword waves are cosmetic and do not extend the server-validated melee range.
+The active transporter list in `transporters.ts` supplies 20 creature mounts. The server checks proximity, occupancy and the catalog before boarding. Legacy models remain readable for saved layouts. Run `pnpm --filter @gammyverse/shared props:templates` after changing template assets to refresh the placement menus. Double-click journeys carry a boolean intent and the server applies the speed multiplier only to accepted place routes. Sword waves are cosmetic and do not extend the server-validated melee range.
 
 ### Product
 

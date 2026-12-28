@@ -1,12 +1,10 @@
 import { generateResidentialVillage, type ResidentialVillageInputs } from "../village/generateResidentialVillage.js";
-import { propPlacementIssue } from "../propPlacementRules.js";
 import { MAP_LIMITS } from "../mapLimits.js";
-import { roomPropDefinition, type RoomLayout } from "../roomLayout.js";
+import { type RoomLayout } from "../roomLayout.js";
 import { isTerrainTooDetailed } from "../surfaces/terrainBlockers.js";
 import { isFloorOutsideMap } from "../mapBounds.js";
 
 const CITY_EDGE_GARDEN_M = 8;
-const CITY_CAR_SPACING_M = 10;
 const CITY_STREET_MIN_LENGTH_M = 15;
 const CITY_STREET_MAX_WIDTH_M = 5;
 const CITY_MARKING_LENGTH_M = 3;
@@ -39,7 +37,6 @@ export function generateGardenTown(inputs: ResidentialVillageInputs) {
   // A planted buffer belongs to the town. Dense forest gives way to the city perimeter.
   layout.props = layout.props.filter(prop => !/gv-tree-/.test(prop.asset) || (Math.abs(prop.x) < width / 2 - CITY_EDGE_GARDEN_M && Math.abs(prop.z) < depth / 2 - CITY_EDGE_GARDEN_M));
   markCityStreets(layout);
-  addCityArrivalDetails(layout);
   return made;
 }
 
@@ -64,23 +61,4 @@ function markCityStreets(layout: RoomLayout): void {
   const marked = [...floors, ...markings.filter(floor => !isFloorOutsideMap(floor, layout.dimensions!))];
   // Optional paint must leave enough processing capacity for the original hills, river and gardens.
   layout.floors = isTerrainTooDetailed({ ...layout, floors: marked }) ? floors : marked;
-}
-
-function addCityArrivalDetails(layout: RoomLayout): void {
-  const square = layout.zones.find(zone => zone.id === "town-square");
-  if (!square) return;
-  // Park beside the public street only where the existing garden leaves enough space.
-  for (const side of [-1, 1]) for (let bay = 0; bay < 3; bay += 1) {
-    if (layout.props.length >= MAP_LIMITS.props - 20) return;
-    const x = square.x + side * (square.width / 2 + 6 + bay * CITY_CAR_SPACING_M), z = square.z - square.depth / 2 - 5;
-    // Cars are transporters, so use the catalog footprint that the props endpoint persists.
-    const asset = bay % 2 ? "car-taxi" : "car-sedan";
-    const definition = roomPropDefinition(asset);
-    if (!definition) continue;
-    const { collision, width, depth } = definition;
-    const prop = { id: `town-arrival-car-${side}-${bay}`, asset, x, z, rotation: Math.PI / 2, collision, width, depth };
-    if (layout.zones.some(zone => Math.abs(zone.x - x) < zone.width / 2 + 3 && Math.abs(zone.z - z) < zone.depth / 2 + 3)) continue;
-    if ((layout.floors ?? []).some(floor => floor.look === "water" && Math.abs(floor.x - x) < floor.width / 2 + 3 && Math.abs(floor.z - z) < floor.depth / 2 + 3)) continue;
-    if (!propPlacementIssue(prop, layout)) layout.props.push(prop);
-  }
 }

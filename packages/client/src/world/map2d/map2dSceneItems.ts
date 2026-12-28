@@ -1,4 +1,4 @@
-import { createRoomPropSupportIndex, MAX_FLOOR_RISE_M, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
+import { isCreatureMount, createRoomPropSupportIndex, MAX_FLOOR_RISE_M, roomPropDefinition, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
 import { boxModelFor } from "../../assets/boxModels/modelGrids";
 import { isCivicForestThicket } from "../civicForestPlan";
 import { artMoves, artReach, drawSeatFront, type ArtReach } from "./artSprites";
@@ -114,7 +114,7 @@ export function sceneItems(p: Map2dProjection, props: readonly RoomLayoutProp[],
     const nearEdgeZ = support ? support.prop.z + map2dHalfDepthM(support.prop) : prop.z + halfDepthM;
     // A seat in use draws just behind the person on it; its front parts are drawn again just in front (F3).
     const sitter = seated?.get(prop.id);
-    if (sitter && model) {
+    if (sitter && model && !isCreatureMount(prop.asset)) {
       const anchor = { z: sitter.z - prop.z, y: (sitter.elevation ?? 0) - elevation };
       add({ depth: sitter.z, elevation: (sitter.elevation ?? 0) + 1e-3, order: 3, propId: prop.id, seen,
         draw: covered((ctx, to) => { const place = worldToScreen(to, prop, elevation); drawSeatFront(ctx, prop.asset, anchor, { rotationRad: prop.rotation, x: place.x, y: place.y, pxPerM: to.pxPerM, dpr: to.dpr }); }) });

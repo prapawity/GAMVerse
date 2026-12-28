@@ -4,6 +4,37 @@ import { PlayerState, travelSpeedMps } from "@gammyverse/shared";
 import { createJourneyRoute } from "./journeyRoute.js";
 import { withWalkRoom } from "./walkRoomKit.js";
 
+test("only one player holds a mount's live position after riders swap", () => withWalkRoom({
+  layout: { dimensions: { width: 60, depth: 60 }, props: [
+    { id: "raptor", asset: "mount-raptor", x: 0, z: 0, rotation: 0, width: 1.5, depth: 2.5, collision: true },
+  ] },
+  people: { ann: { x: -1.5, z: 0 }, bob: { x: 1.5, z: 0 } },
+}, async kit => {
+  const press = (id: string) => kit.say(id, "vehicle-interact", { propId: "raptor" });
+  await press("ann");
+  assert.equal(kit.player("ann").vehicleId, "mount-raptor");
+  await press("bob");
+  assert.equal(kit.player("bob").vehicleId, "");
+  await press("ann");
+  assert.equal(kit.player("ann").vehiclePropId, "raptor");
+  await press("bob");
+  assert.equal(kit.player("bob").vehicleId, "mount-raptor");
+  assert.equal(kit.player("ann").vehiclePropId, "");
+}));
+
+test("double-click travel triples accepted route speed and stops at the destination", () => withWalkRoom({ layout: { dimensions: { width: 80, depth: 80 } }, people: { ann: { x: -20, z: 0 } } }, async kit => {
+  await kit.say("ann", "auto-move", { x: 20, z: 0 });
+  const normal = kit.internals.autoRoutes.get("ann")!.speedMps!;
+  await kit.say("ann", "auto-move-cancel");
+  await kit.tick(.6);
+  await kit.say("ann", "auto-move", { x: 20, z: 0, doubleClick: true });
+  assert.equal(kit.internals.autoRoutes.get("ann")!.speedMps, normal * 3);
+  await kit.walk("ann");
+  assert.ok(Math.abs(kit.player("ann").x - 20) < .1);
+  assert.equal(kit.internals.journeys.has("ann"), false);
+  assert.equal(kit.player("ann").ridingHorse, false);
+}));
+
 test("legacy chair commands cannot mount or accelerate a player", () => withWalkRoom({ layout: { dimensions: { width: 60, depth: 60 } }, people: { ann: { x: -10, z: 0 } } }, async kit => {
   for (const payload of [{ seated: true }, { toggle: true }, { seated: false }]) {
     await kit.say("ann", "rollingChair", payload);

@@ -1,3 +1,4 @@
+import { creatureRiderHeightM, creatureDriverVisible } from "./vehicles/creatureRider";
 import { doublePressTravel } from "./controls/doublePressTravel";
 import { SceneFrameLoop } from "./renderActivity/sceneFrameLoop";
 import { IdleDrawingBuffer } from "./renderActivity/idleDrawingBuffer";
@@ -1711,7 +1712,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
 
         const current = positions.get(id)!;
         const { sittingProp, sittingAnchor, lying } = avatarSeat(player.sittingPropId, fullLayoutRef.current?.props, renderedPropScales);
-        const riding = Boolean(player.ridingHorse), seated = Boolean(sittingProp) || riding;
+        const riding = Boolean(player.ridingHorse), seated = Boolean(sittingProp) || riding || creatureDriverVisible(vehicleId);
         const campusOffset = campusOverviewRef.current ? mapWorld.width / 2 : 0;
         const renderX = sittingAnchor ? sittingAnchor.x + campusOffset : player.x + campusOffset;
         const renderZ = sittingAnchor ? sittingAnchor.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0) : player.z + (campusOverviewRef.current ? mapWorld.depth / 2 : 0);
@@ -1785,12 +1786,12 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         if (jumpStartedAt !== undefined && jumpElapsedMs >= JUMP_DURATION_MS) jumpStartedAtRef?.current.delete(id);
         avatar.position.y = (sittingProp && sittingAnchor
           ? standsAt(sittingProp) + sittingAnchor.y
-          : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? HORSE_RIDER_ROOT_M : !seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0);
+          : climbing.follow(id, groundY(current.x, current.z), delta)) + (riding ? HORSE_RIDER_ROOT_M : creatureRiderHeightM(vehicleId) || (!seated && !vehicleId ? jumpHeightAt(jumpElapsedMs) : 0));
         if (framePolicy.update3dPresentation) showHorseMount(avatar, riding, rotationOffset, delta, reduceMotion, ghostSessionIdsRef.current.has(id), animation?.model);
         avatar.scale.y = 1;
         avatar.rotation.y = pose.rotation;
-        // While mounted, keep the avatar hidden even when the vehicle is idle.
-        avatar.visible = !vehicleId;
+        // Show the rider above the saddle on creature mounts.
+        avatar.visible = !vehicleId || creatureDriverVisible(vehicleId);
         const avatarModel = animation?.model;
         if (avatarModel) setGhostModelOpacity(avatarModel, ghostSessionIdsRef.current.has(id));
 
@@ -1822,7 +1823,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
           // Ride on the avatar's own smoothed position, so the car, its driver and the follow camera move together
           // instead of three separately smoothed positions jittering against each other.
           const vehiclePosition = vehiclePositions.get(id) ?? new THREE.Vector3(current.x, 0, current.z);
-          vehiclePosition.set(current.x, avatar.position.y + mountedVehicleHoverHeightM(vehicleId), current.z);
+          vehiclePosition.set(current.x, avatar.position.y - creatureRiderHeightM(vehicleId) + mountedVehicleHoverHeightM(vehicleId), current.z);
           vehiclePositions.set(id, vehiclePosition);
           vehicleRoot.position.copy(vehiclePosition);
           // Toy Car Kit models face local -Z; Car Kit cars and generated voxel vehicles face local +Z.
@@ -1832,7 +1833,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
           vehicleRoot.userData.steered = true;
         }
       }
-      updateVehicleEngineSound(Boolean(localPlayer?.vehicleId), localVehicleMoving);
+      updateVehicleEngineSound(Boolean(localPlayer?.vehicleId) && !creatureDriverVisible(localPlayer?.vehicleId), localVehicleMoving);
 
       for (const [id, avatar] of avatars) {
         if (!players.has(id)) {
@@ -1939,7 +1940,7 @@ export function WorldCanvas({ view, readFrame, onSceneReady, activeRoomKey, came
         yaw: cameraYawRef.current, pitch: firstPerson.pitch, eyeHeightM, campusFitDistanceM,
       });
       currentLookTarget.copy(frame.focus);
-      if (local) local.visible = !localPlayerState?.vehicleId;
+      if (local) local.visible = !localPlayerState?.vehicleId || creatureDriverVisible(localPlayerState.vehicleId);
       applyCameraProjection(camera, frame, campusOverviewRef.current);
       const roomChanged = previousCameraWorldKey !== previousWorldKeyRef.current;
       const modeChanged = previousCameraMode !== frame.mode;

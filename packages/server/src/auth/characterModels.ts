@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR } from "@gammyverse/shared";
+import { CHARACTER_MODEL_MAX_COUNT, CHARACTER_MODEL_MAX_BYTES, CHARACTER_MODEL_SIZE_ERROR } from "@gammyverse/shared";
 import { database } from "../infra/db.js";
 import { hasEmbeddedMeshoptFallback } from "./embeddedMeshopt.js";
 
-const maxModelsPerUser = 3;
 const customIdPattern = /^custom-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type CharacterModelSummary = { id: string; label: string; modelUrl: string };
@@ -106,9 +105,9 @@ export async function uploadUserCharacterModel(username: string, labelValue: unk
       [username],
     );
     const count = Number(usage.rows[0]?.count ?? 0);
-    if (count >= maxModelsPerUser) {
+    if (count >= CHARACTER_MODEL_MAX_COUNT) {
       await client.query("ROLLBACK");
-      return { error: `You can store up to ${maxModelsPerUser} models.` };
+      return { error: `You can store up to ${CHARACTER_MODEL_MAX_COUNT} models.` };
     }
     const id = randomUUID();
     await client.query("INSERT INTO app_user_character_models(id, username, label, model) VALUES ($1, $2, $3, $4)", [id, username, label, model]);

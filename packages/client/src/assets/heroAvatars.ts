@@ -1,3 +1,4 @@
+import { originalHeroMoves } from "./originalHeroMoves";
 import * as THREE from "three";
 import { animeAvatars } from "./animeAvatars";
 import { SIGNATURE_MOVE_NAMES } from "./signatureMoveNames";
@@ -130,6 +131,6 @@ const FIRST_MOVES: Record<string, HeroMove> = {
   },
 };
 
-export const HEROES: Readonly<Record<string, Hero>> = Object.fromEntries(Object.entries({ ...FIRST_MOVES, ...animeAvatars(), ...titanAvatars() }).map(([id, own]) => [id, { move: SIGNATURE_MOVE_NAMES[id]!, ...own }]));
+export const HEROES: Readonly<Record<string, Hero>> = Object.fromEntries(Object.entries({ ...FIRST_MOVES, ...originalHeroMoves(), ...animeAvatars(), ...titanAvatars() }).map(([id, own]) => [id, { move: SIGNATURE_MOVE_NAMES[id]!, ...own }]));
 
 export const heroFor = (id: string): Hero | undefined => HEROES[id];

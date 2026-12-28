@@ -58,6 +58,9 @@ export class OfficeVehicles {
       reply({ status: occupied ? "occupied" : "too-far" });
       return;
     }
+    // A parked mount's last rider supplied its pose. Retire that reference before
+    // the new rider moves, so renderers and collision see just one live pose.
+    if (parked && parked !== player) parked.vehiclePropId = "";
     player.vehiclePropId = placed.id;
     player.vehiclePropX = position.x;
     player.vehiclePropZ = position.z;

@@ -78,6 +78,6 @@ test("new Towns have collaborative team desks and furnished urban civic spaces",
     for (const asset of ["gv-coffee-table-birch", "gv-rug-round-teal", "gv-coffee-machine-cream", "gv-lamp-floor-cream"]) assert.ok(reception.some(prop => prop.asset === asset), asset);
     assert.ok(!reception.some(prop => prop.asset.startsWith("gv-desk-")), "reception furniture replaces desk rows");
   }
-  for (const asset of ["gv-fountain-large", "gv-kiosk-teal", "gv-lectern-walnut", "gv-speaker-tower-black", "car-sedan", "car-taxi", "gv-flowers-lavender"]) assert.ok(layout.props.some(prop => prop.asset === asset), asset);
+  for (const asset of ["gv-fountain-large", "gv-kiosk-teal", "gv-lectern-walnut", "gv-speaker-tower-black", "mount-horse", "mount-raptor", "gv-flowers-lavender"]) assert.ok(layout.props.some(prop => prop.asset === asset), asset);
   assert.ok(layout.floors?.some(floor => floor.id.startsWith("town-decor-park-curve")));
 });

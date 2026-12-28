@@ -9,6 +9,26 @@ const PROP = { id: "starter-desk", asset: "vx-desk-computer-oak", x: 1, z: 2, ro
 const furnishedLayout = (): RoomLayout => ({ props: [{ ...PROP }], zones: [], walls: [], doors: [] } as unknown as RoomLayout);
 const emptyLayout = (): RoomLayout => ({ props: [], zones: [], walls: [], doors: [] } as unknown as RoomLayout);
 
+test("an off-map floor is rejected before an office row is created", async () => {
+  const { calls, fetcher } = recorder({});
+  const layout = { ...emptyLayout(), dimensions: { width: 60, depth: 60 }, floors: [{ id: "outside", x: 35, z: 0, width: 10, depth: 10, look: "slabs" as const }] };
+  const outcome = await createOfficeWithLayout({ endpoint: ENDPOINT, name: "Studio", layout, fetcher });
+  assert.equal(outcome.ok, false);
+  assert.equal(outcome.office, null);
+  assert.equal(calls.length, 0);
+  assert.match(outcome.ok ? "" : outcome.error, /floor.*outside/i);
+});
+
+test("excessive ground detail is rejected before an office row is created", async () => {
+  const { calls, fetcher } = recorder({});
+  const layout = { ...emptyLayout(), dimensions: { width: 1000, depth: 1000 }, ground: { look: "grass" as const }, floors: Array.from({ length: 600 }, (_, i) => ({ id: `raised-${i}`, x: 0, z: 0, width: 1000 - i / 2, depth: 1000 - i / 2, look: "grass" as const, rise: 1 + i % 2 })) };
+  const outcome = await createOfficeWithLayout({ endpoint: ENDPOINT, name: "Studio", layout, fetcher });
+  assert.equal(outcome.ok, false);
+  assert.equal(outcome.office, null);
+  assert.equal(calls.length, 0);
+  assert.match(outcome.ok ? "" : outcome.error, /overlapping floors/i);
+});
+
 type Call = { url: string; method: string; body: Record<string, unknown> };
 
 function recorder(responses: Record<string, { status: number; body: unknown }>) {

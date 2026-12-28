@@ -110,6 +110,7 @@ function pretend(store: FrameStore, setFree: (box: PixelBox) => void, language: 
     },
     walkToClaimedDesk: () => set(() => ({ open: null, matters: [{ kind: "walking", to: null }] })),
     goToRoom: () => set(() => ({ open: null, matters: [{ kind: "walking", to: null }] })),
+    walkToPlace: () => set(({ map }) => ({ open: null, map: { ...map, whole: false }, matters: [{ kind: "walking", to: null }] })),
     book, giveBack, hearOthers: (on) => set(frame => withStatus(frame, on ? "free" : "busy")), putAway: id => set(({ done, matters }) => id === `done ${done?.id}` ? { done: null } : { matters: matters.filter(matter => awayName(matter) !== id) }),
     answerKnock: id => set(({ matters }) => ({ matters: matters.filter(matter => matter.kind !== "knock" || matter.id !== id) })),
     answerRecording: id => set(({ matters }) => ({ matters: matters.filter(matter => matter.kind !== "recordAsk" || matter.id !== id) })),

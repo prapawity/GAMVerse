@@ -16,6 +16,7 @@ import { rememberWebglFailure, webglFailedInThisTab } from "../webglFailureSessi
 import type { WorldProps } from "../worldProps";
 import { NO_MAP_CONTROLS, zoomEvent, type OfficeMapControls, type MapViewName } from "./mapControls";
 import { SceneRequest, type SceneProgress, type SceneTarget } from "./sceneRequest";
+import { clampMap2dScale } from "../map2d/map2dProjection";
 
 type Scene = typeof import("../WorldCanvas");
 export type WorldView = ReturnType<typeof useWorldView>;
@@ -44,6 +45,7 @@ export function useWorldView(props: WorldProps, paintedScene: boolean) {
     previousRoomKeyRef = useRef(cameraRoomKey);
   const mapYawRef = useRef<number | null>(null),
     tppMaxDistanceMRef = useRef<number>(CAMERA.maxZoom);
+  const mapMinScaleRef = useRef(0);
   const [webglUnavailable, setWebglUnavailable] = useState(webglFailedInThisTab);
   const [progress, setProgress] = useState<SceneProgress>(null);
   const publish = (next: typeof cameraState) => {
@@ -53,7 +55,7 @@ export function useWorldView(props: WorldProps, paintedScene: boolean) {
     cameraStateRef.current = next;
     setCameraState(next);
   };
-  const dispatchCamera = (event: CameraEvent) => publish(cameraReducer(cameraStateRef.current, event));
+  const dispatchCamera = (event: CameraEvent) => publish(cameraReducer(cameraStateRef.current, event.type === "map2d-scale" ? { ...event, pxPerM: clampMap2dScale(event.pxPerM, window.devicePixelRatio || 1, mapMinScaleRef.current) } : event));
   const toggleCameraView = () => {
     const before = cameraStateRef.current;
     dispatchCamera({ type: "toggle-fpp" });
@@ -220,6 +222,7 @@ export function useWorldView(props: WorldProps, paintedScene: boolean) {
     firstPersonState,
     firstPersonStateRef,
     tppMaxDistanceMRef,
+    mapMinScaleRef,
     previousWorldKeyRef,
   };
 }

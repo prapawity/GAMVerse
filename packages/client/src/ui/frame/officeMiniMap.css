@@ -11,6 +11,7 @@
 .f-minimap-wall { stroke: var(--ink-2); stroke-width: 1.1; vector-effect: non-scaling-stroke; }
 .f-minimap-me > path { fill: var(--main); stroke: var(--main-ink); stroke-width: 1.8; paint-order: stroke fill; vector-effect: non-scaling-stroke; }
 .f-minimap-me > .f-minimap-halo { fill: var(--panel); fill-opacity: .8; stroke: var(--main); stroke-width: .6; vector-effect: non-scaling-stroke; }
+.f-minimap-goal { fill: none; stroke: #c62828; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
 .f-minimap-compass { fill: var(--on-frame); stroke: var(--frame); stroke-width: .65; paint-order: stroke fill; font-size: 10px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .f-minimap:is(:hover, :focus-visible) { border-color: var(--pick-line); }
 .f-minimap:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }

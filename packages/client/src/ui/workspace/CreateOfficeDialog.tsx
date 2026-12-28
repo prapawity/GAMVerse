@@ -6,7 +6,7 @@ import { EntryProblem } from "../entry/EntryPage";
 import { Button, Choice, TextField } from "../kit";
 import { useWords } from "../words/useWords";
 import { CalmDialog } from "./CalmDialog";
-import { NEW_OFFICE_MAPS, PEOPLE_MAX_COUNT, PEOPLE_MIN_COUNT, peopleCountFits, teamCorrection, teamPeopleLimit, wholeNumber, type NewOfficeMapKind } from "./newOfficeMap";
+import { NEW_OFFICE_MAPS, maxPeopleForOfficeMap, PEOPLE_MIN_COUNT, peopleCountFits, teamCorrection, wholeNumber, type NewOfficeMapKind } from "./newOfficeMap";
 import { MAX_OFFICE_TEAM_COUNT } from "./teamNames";
 
 const OFFICE_NAME_MAX_CHARACTERS = 64;
@@ -23,7 +23,8 @@ export interface CreateOfficeDialogProps {
 /** A new office: its name, how many people, the names of the teams, and the kind of map. */
 export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
   const say = useWords(), nameField = useRef<HTMLInputElement>(null);
-  const correction = !props.inputsValid && peopleCountFits(props.totalPeople) ? teamCorrection(props.totalPeople, props.teamCount, props.mapKind) : null;
+  const most = maxPeopleForOfficeMap(props.mapKind);
+  const correction = !props.inputsValid && peopleCountFits(props.totalPeople, most) ? teamCorrection(props.totalPeople, props.teamCount, props.mapKind) : null;
   const whyNot = props.creationEnabled === false ? say("lobby.creationOff") : props.creationEnabled === null ? say("lobby.creationUnknown") : undefined;
   const shown = (count: number) => Number.isNaN(count) ? "" : String(count);
   return <CalmDialog title={say("entry.newOffice")} initialFocusRef={nameField} onClose={() => { if (!props.busy) props.onClose(); }} foot={<>
@@ -38,12 +39,12 @@ export function CreateOfficeDialog(props: CreateOfficeDialogProps) {
         <TextField label={say("create.teams")} inputMode="numeric" value={shown(props.teamCount)} onChange={(text) => props.onTeamCountChange(Math.min(wholeNumber(text), MAX_OFFICE_TEAM_COUNT))} />
       </div>
       <Button wide icon="people" word={say("create.tenTeams")} sub={say("create.tenTeamsHelp")} stopped={props.busy} onPress={props.onChooseTenTeams} />
-      {props.inputsValid ? <p>{say("create.fits", { teams: props.teamCount, desks: props.peoplePerTeam })}</p> : !peopleCountFits(props.totalPeople) ? <EntryProblem text={say("create.peopleRule", { least: PEOPLE_MIN_COUNT, most: PEOPLE_MAX_COUNT })} />
+      {props.inputsValid ? <p>{say("create.fits", { teams: props.teamCount, desks: props.peoplePerTeam })}</p> : !peopleCountFits(props.totalPeople, most) ? <EntryProblem text={say("create.peopleRule", { least: PEOPLE_MIN_COUNT, most })} />
         : correction && <><EntryProblem text={correction.problem} />{correction.teams !== null && <Button icon="tick" word={say("create.takeTeams", { teams: correction.teams })} onPress={() => props.onTeamCountChange(correction.teams!)} />}</>}
       {props.inputsValid && props.preview && <CreateLayoutPreview {...props.preview} />}
       <CreateTeamNames {...props} />
       <section className="calm-part calm-below"><Choice<NewOfficeMapKind> name={say("create.map")} nameShown value={props.mapKind} onChoose={props.onMapKindChange}
-        answers={(Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]).map((kind) => ({ value: kind, word: say(NEW_OFFICE_MAPS[kind].word), sub: say(NEW_OFFICE_MAPS[kind].help, { most: teamPeopleLimit(kind) }) }))} /></section>
+        answers={(Object.keys(NEW_OFFICE_MAPS) as NewOfficeMapKind[]).map((kind) => ({ value: kind, word: say(NEW_OFFICE_MAPS[kind].word), sub: say(NEW_OFFICE_MAPS[kind].help) }))} /></section>
       <input type="submit" hidden />
     </form>
   </CalmDialog>;

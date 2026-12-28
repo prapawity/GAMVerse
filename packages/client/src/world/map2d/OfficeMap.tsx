@@ -12,6 +12,8 @@ import { officeMapInput } from "./officeMapInput";
 import { officeMapSound } from "./officeMapSound";
 import { useMap2dPresentation } from "./useMap2dPresentation";
 import type { Map2dPoint } from "./map2dProjection";
+import { clampMap2dScale } from "./map2dProjection";
+import { minimumMapScale, occupiedMapSize, usableViewport } from "../camera/zoomBounds";
 
 const MAX_FRAME_S = 0.05;
 const SILENT: ReadonlySet<string> = new Set();
@@ -56,6 +58,10 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
       const widthPx = host.clientWidth,
         heightPx = host.clientHeight;
       const { width, depth } = props.roomLayout?.dimensions ?? CAMPUS_WORLD;
+      const minimumScale = props.mapEditMode || props.buildMode ? 0 : minimumMapScale(occupiedMapSize(props.roomLayout, { width, depth }), usableViewport(widthPx, heightPx, props.freeBoxRef?.current));
+      view.mapMinScaleRef.current = minimumScale;
+      const scale = clampMap2dScale(cameraStateRef.current.map2dScalePxPerM, window.devicePixelRatio || 1, minimumScale);
+      if (scale !== cameraStateRef.current.map2dScalePxPerM) dispatchCamera({ type: "map2d-scale", pxPerM: scale });
       const editProps = Boolean(props.buildMode && !props.mapEditMode);
       const chosen = props.selectedMapItemIds ?? [];
       center =
@@ -77,7 +83,7 @@ export function OfficeMap({ view, readFrame }: { view: WorldView; readFrame: Rea
           widthM: width,
           depthM: depth,
           configVersion: props.propsConfigVersion ?? 0,
-          projection: { center, pxPerM: cameraStateRef.current.map2dScalePxPerM, widthPx, heightPx, dpr: window.devicePixelRatio || 1 },
+          projection: { center, pxPerM: scale, minPxPerM: minimumScale, widthPx, heightPx, dpr: window.devicePixelRatio || 1 },
           players,
           authoritativeLocal,
           localId,

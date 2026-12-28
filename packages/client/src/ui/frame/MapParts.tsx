@@ -14,7 +14,7 @@ export function SharedOnMap() {
 export function WholeMap() {
   const say = useWords(), wishes = useWishes(), views = useViews(), place = useFrame((state) => state.office.place);
   return <section className="f-whole-map k-area" aria-label={say("menu.wholeMap")}>
-    <header><h2>{say("menu.wholeMap")}</h2><span>{say("step.atPlace", { name: place })}</span><Button icon="close" word={say("close")} onPress={() => wishes.showWholeMap(false)} /></header>
+    <header><h2>{say("menu.wholeMap")}</h2><span>{say("step.atPlace", { name: place })} · {say("map.press")}</span><Button icon="close" word={say("close")} onPress={() => wishes.showWholeMap(false)} /></header>
     <div className="f-whole-map-room">{views.wholeMap()}</div>
   </section>;
 }

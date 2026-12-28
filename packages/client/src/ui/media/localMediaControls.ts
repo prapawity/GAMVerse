@@ -2,14 +2,14 @@ import type { LocalParticipant, LocalVideoTrack, TrackPublishOptions } from "liv
 import { applyCameraBackgroundMode, type CameraBackgroundMode } from "./cameraBackground";
 import { enableForCall, type CaptureParticipant } from "./captureForCall";
 import { enableDevice } from "./deviceFallback";
-import { CAMERA_DEGRADATION_PREFERENCE, SCREEN_DEGRADATION_PREFERENCE, SCREEN_VIDEO_CODEC } from "./mediaPublishDefaults";
+import { CAMERA_DEGRADATION_PREFERENCE, SCREEN_DEGRADATION_PREFERENCE, SCREEN_SOUND, SCREEN_VIDEO_CODEC } from "./mediaPublishDefaults";
 import { ownText } from "../entry/plainRequest";
 
 const CAMERA_CAPTURE_720P30 = { resolution: { width: 1280, height: 720, frameRate: 30 }, frameRate: { ideal: 30, max: 30 } };
 export const SCREEN_CAPTURE_1080P30 = {
   resolution: { width: 1920, height: 1080, frameRate: 30 }, contentHint: "detail" as const,
-  // The sound of a shared tab as it is, not cleaned up like a voice.
-  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+  // The sound of a shared tab as it is, not cleaned up like a voice. LiveKit sends stereo only when it is asked for here.
+  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 },
   // The whole computer's sound, or the office's own tab, would play the others' voices back to them.
   systemAudio: "exclude" as const, selfBrowserSurface: "exclude" as const,
 };
@@ -20,6 +20,8 @@ export const SCREEN_PUBLISH_OPTIONS: TrackPublishOptions = {
   videoCodec: SCREEN_VIDEO_CODEC,
   screenShareEncoding: { maxBitrate: SCREEN_MAX_BITRATE_BPS, maxFramerate: MEDIA_MAX_FRAMERATE_FPS },
   degradationPreference: SCREEN_DEGRADATION_PREFERENCE,
+  // For the sound of a shared tab. The picture ignores it.
+  ...SCREEN_SOUND,
 };
 const SCREEN_AUDIO_SOURCE = "screen_share_audio";
 const SCREEN_SOURCES = ["screen_share", SCREEN_AUDIO_SOURCE];

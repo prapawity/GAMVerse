@@ -17,7 +17,7 @@ export interface FrameWishes extends InviteActions {
   follow(person: string | null): void; askToSpeakToAll(person: string): void; goToDeskOf(person: string): void; setLoudness(person: string, loudness: number): void;
   /** The map shows where somebody is, however far away. */ showOnMap(person: string): void; /** Both walk to a free meeting room. */ meetInRoom(person: string): void;
   sitDown(): void; standUp(): void; giveDeskBack(): void;
-  goToRoom(room: string): void; goToMyDesk(): void; stopWalking(): void;
+  goToRoom(room: string): void; /** A place in metres that was pressed on a map. */ walkToPlace(place: { readonly x: number; readonly z: number }): void; goToMyDesk(): void; stopWalking(): void;
 
   gesture(id: string): void; handThing(id: string): void; raiseHand(up: boolean): void; react(emoji: string): void; leaveTalk(): void; /** Back into the talk I stand beside. */ joinTalk(): void;
   allMicsOff(): void; allCamerasOff(): void; /** Of one person in the talk; they can turn it on again. */ turnOff(person: string, what: "microphone" | "camera" | "screen_share"): void; lockRoom(on: boolean): void; record(on: boolean): void; roomNotes(): void;

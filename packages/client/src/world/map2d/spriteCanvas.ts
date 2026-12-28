@@ -19,13 +19,13 @@ export type SpriteFrameResult = {
   /** Something on screen glows, blinks or steams: draw again when the animation clock ticks. */
   moving: boolean;
 };
-type Frame = SpriteFrameResult & { spentMs: Record<Painter, number>; asked: Set<string>; middle: { x: number; y: number } };
+type Frame = SpriteFrameResult & { missing: boolean;  spentMs: Record<Painter, number>; asked: Set<string>; middle: { x: number; y: number } };
 let frame: Frame | null = null;
 /** Pictures that take longer than one frame, half painted. */
 const unfinished = new Map<string, Generator<void, unknown>>();
 
 /** @param middle of the screen, in CSS pixels */
-export function beginMap2dSpriteFrame(middle = { x: 0, y: 0 }): void { frame = { middle, pending: false, moving: false, spentMs: { people: 0, things: 0 }, asked: new Set() }; }
+export function beginMap2dSpriteFrame(middle = { x: 0, y: 0 }): void { frame = { middle, missing: false, pending: false, moving: false, spentMs: { people: 0, things: 0 }, asked: new Set() }; }
 export function endMap2dSpriteFrame(): SpriteFrameResult {
   const result = { pending: frame?.pending ?? false, moving: frame?.moving ?? false };
   // What has left the screen gives its memory back.
@@ -40,7 +40,7 @@ export function endMap2dSpriteFrame(): SpriteFrameResult {
  */
 export function withinBudget<T>(painter: Painter, paint: () => T): T | undefined {
   if (!frame) return paint();
-  if (frame.spentMs[painter] >= FRAME_BUDGET_MS[painter]) { frame.pending = true; return undefined; }
+  if (frame.spentMs[painter] >= FRAME_BUDGET_MS[painter]) { frame.pending = true; if (painter === "things") frame.missing = true; return undefined; }
   const startedAtMs = performance.now(), made = paint();
   frame.spentMs[painter] += performance.now() - startedAtMs;
   return made;
@@ -59,6 +59,15 @@ export function inSteps<T>(key: string, start: () => Generator<void, T>): T | un
 
 /** How far a place on the screen is from its middle, where the own person is. */
 export const pixelsFromMiddle = (x: number, y: number): number => (frame ? Math.hypot(x - frame.middle.x, y - frame.middle.y) : 0);
+
+/** Says that the picture of a thing is not there yet. */
+export function markMissing(): void { if (frame) frame.missing = true; }
+/** Whether a thing had no picture since this was asked last. */
+export function takeMissing(): boolean {
+  const missing = frame?.missing ?? false;
+  if (frame) frame.missing = false;
+  return missing;
+}
 
 /** Says that something drawn in this frame moves by itself. */
 export function markMoving(): void { if (frame) frame.moving = true; }

@@ -147,3 +147,10 @@ test("looking at a free desk only walks to its zone, returning after a claim use
   wishes.walkToClaimedDesk("stable");
   assert.deepEqual(log, ["journeys.toDesk stable", "ui.open null"]);
 });
+
+test("a press on a map walks to that place and shows the way, and a walk that cannot begin leaves the map open", () => {
+  const goes = office(); goes.wishes.walkToPlace({ x: 4, z: -7 });
+  assert.deepEqual(goes.log, ['journeys.toPlace {"x":4,"z":-7}', "ui.open null", "ui.setWhole false"]);
+  const stays = office({}, { "journeys.toPlace": false }); stays.wishes.walkToPlace({ x: 4, z: -7 });
+  assert.deepEqual(stays.log, ['journeys.toPlace {"x":4,"z":-7}']);
+});

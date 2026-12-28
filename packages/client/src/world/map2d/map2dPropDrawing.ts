@@ -3,7 +3,7 @@ import { drawCivicSurface } from "./map2dCivicSurfaces";
 import { boxModelFor } from "../../assets/boxModels/modelGrids";
 import { drawArt, spriteOrder } from "./artSprites";
 import { spriteKey, type SpriteOrder } from "./spritePixels";
-import { map2dPropAnimationTick, propAnimationPhase } from "./map2dPropAnimation";
+import { propMotion } from "./map2dPropAnimation";
 import { isFlatGroundProp } from "./map2dPropLayering";
 import { wallThings } from "./map2dWallThings";
 import { ROOM_PROP_CATALOG, type RoomLayout, type RoomLayoutProp } from "@gammyverse/shared";
@@ -388,7 +388,7 @@ export function drawMap2dProp(ctx: CanvasRenderingContext2D, p: Map2dProjection,
   // Props with a sculpted model draw that same model, so 2D matches 3D and turns with the prop.
   if (boxModelFor(prop.asset)) {
     const place = propPlace(p, prop), flat = isFlatGroundProp(definition, prop.elevation);
-    drawArt(ctx, prop.asset, { ...place, flat, part: "body", motion: { tick: map2dPropAnimationTick(), phase: propAnimationPhase(prop.id) } });
+    drawArt(ctx, prop.asset, { ...place, flat, part: "body", motion: propMotion(p, prop.id) });
     if (prop.interaction) drawInteractionBadge(ctx, place.x, place.y, widthPx, depthPx);
     return;
   }
